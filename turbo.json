@@ -1,7 +1,15 @@
 {
   "$schema": "https://turbo.build/schema.json",
   "globalDependencies": ["tsconfig.base.json", "eslint.config.mjs"],
-  "globalPassThroughEnv": ["DATABASE_URL", "VALKEY_URL", "APP_ENV", "CI"],
+  "globalPassThroughEnv": [
+    "DATABASE_URL",
+    "VALKEY_URL",
+    "APP_ENV",
+    "CI",
+    "TEST_DATABASE_ADMIN_URL",
+    "TEST_VALKEY_URL",
+    "EXPO_PUBLIC_API_BASE_URL"
+  ],
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
