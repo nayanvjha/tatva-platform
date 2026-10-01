@@ -36,11 +36,13 @@ export async function createHarness(
     APP_ENV: 'test',
     DATABASE_URL: db.url,
     VALKEY_URL: valkeyUrl,
-    LOG_LEVEL: 'silent',
+    LOG_LEVEL: process.env.TEST_LOG_LEVEL ?? 'silent',
     SETTINGS_CACHE_MS: '0',
     TRUST_PROXY_HOPS: '0',
     OTP_HMAC_KEY: 'k'.repeat(40),
     SMS_PROVIDER: 'dev_log',
+    STAFF_SECRET_KEY: Buffer.alloc(32, 7).toString('base64'),
+    ADMIN_ORIGINS: 'http://admin.localhost:3000',
   });
 
   const moduleRef = await Test.createTestingModule({

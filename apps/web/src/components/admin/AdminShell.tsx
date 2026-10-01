@@ -1,19 +1,22 @@
 'use client';
 
-import { Menu, X } from 'lucide-react';
+import type { AdminMe } from '@tatva/contracts';
+import { LogOut, Menu, X } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Wordmark } from '../Wordmark';
 import styles from './admin-shell.module.css';
-import { ADMIN_NAV } from './nav';
+import { navFor } from './nav';
+
+const ROLE_LABEL = { ops: 'Operations', support: 'Support', super_admin: 'Super admin' } as const;
 
 /**
  * Admin console frame. At 1024 px and above the SideNav is a fixed rail; below it collapses
  * behind a menu button into a modal drawer (06 §12.6) with focus moved in, Esc to close, and
  * focus returned to the button.
  */
-export function AdminShell({ children }: { children: ReactNode }) {
+export function AdminShell({ me, children }: { me: AdminMe; children: ReactNode }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
@@ -40,7 +43,17 @@ export function AdminShell({ children }: { children: ReactNode }) {
     return () => document.removeEventListener('keydown', onKey);
   }, [open, close]);
 
-  const firstHref = ADMIN_NAV[0]?.items[0]?.href;
+  const nav = navFor(me.role);
+  const firstHref = nav[0]?.items[0]?.href;
+  const [signingOut, setSigningOut] = useState(false);
+
+  async function signOut() {
+    setSigningOut(true);
+    await fetch('/api/v1/admin/auth/logout', { method: 'POST', credentials: 'same-origin' }).catch(
+      () => undefined,
+    );
+    window.location.replace('/login'); // a full load drops any client state of the signed-out session
+  }
   return (
     <div className={styles.shell} data-rail-open={open}>
       <a className="skip-link" href="#content">
@@ -60,7 +73,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
           <span className="t-eyebrow t-tertiary">Operations</span>
         </div>
         <nav className={styles.nav} aria-label="Admin">
-          {ADMIN_NAV.map((group) => (
+          {nav.map((group) => (
             <div key={group.label} className={styles.group}>
               <h2 className={`${styles.groupLabel} t-eyebrow`}>{group.label}</h2>
               <ul className={styles.list}>
@@ -86,8 +99,18 @@ export function AdminShell({ children }: { children: ReactNode }) {
           ))}
         </nav>
         <div className={styles.railFooter}>
-          <span className="t-small">Not signed in</span>
-          <span className="t-caption t-tertiary">Staff sign-in with two-factor arrives in P3.</span>
+          <span className="t-small">{me.name}</span>
+          <span className="t-caption t-tertiary">{ROLE_LABEL[me.role]}</span>
+          <button
+            type="button"
+            className={styles.signOut}
+            onClick={() => void signOut()}
+            disabled={signingOut}
+            aria-busy={signingOut || undefined}
+          >
+            <LogOut size={16} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" />
+            Sign out
+          </button>
         </div>
       </aside>
       {/* While the drawer is open the page behind it is inert: focus cannot leave the drawer. */}

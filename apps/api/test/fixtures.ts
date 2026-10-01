@@ -75,3 +75,12 @@ export class GateTestController {
     return { ok: true };
   }
 }
+
+@Controller('admin/test')
+export class SuperAdminTestController {
+  @Get('super-only')
+  @Access({ realm: 'admin', auth: 'staff', staffRoles: ['super_admin'] })
+  superOnly() {
+    return { ok: true };
+  }
+}

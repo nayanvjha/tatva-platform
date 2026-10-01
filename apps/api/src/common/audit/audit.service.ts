@@ -28,7 +28,7 @@ export interface AuditWrite {
 @Injectable()
 export class AuditService {
   async write(tx: Tx, entry: AuditWrite): Promise<void> {
-    if (!/^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/.test(entry.action)) {
+    if (!/^[a-z][a-z0-9_]*(\.[a-z0-9][a-z0-9_]*)+$/.test(entry.action)) {
       throw new Error(`audit action must be dotted snake_case: ${entry.action}`);
     }
     await tx.insert(schema.auditLog).values({

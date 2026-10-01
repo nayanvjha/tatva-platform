@@ -41,6 +41,7 @@ describe('route coverage', () => {
       .map((r) => `${r.method} ${r.path} ${r.access?.auth}`)
       .sort();
     expect(surface).toEqual([
+      'GET /api/v1/admin/me staff',
       'GET /api/v1/app/status none',
       'GET /api/v1/health none',
       'GET /api/v1/health/ready none',
@@ -49,6 +50,12 @@ describe('route coverage', () => {
       'PATCH /api/v1/me session',
       'PATCH /api/v1/me/active-role session',
       'PATCH /api/v1/me/roles session',
+      'POST /api/v1/admin/auth/2fa none',
+      'POST /api/v1/admin/auth/2fa/enrol none',
+      'POST /api/v1/admin/auth/2fa/enrol/confirm none',
+      'POST /api/v1/admin/auth/login none',
+      'POST /api/v1/admin/auth/logout staff',
+      'POST /api/v1/admin/auth/password/set none',
       'POST /api/v1/auth/logout session',
       'POST /api/v1/auth/logout-all session',
       'POST /api/v1/auth/otp/request none',

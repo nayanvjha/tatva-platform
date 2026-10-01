@@ -8,9 +8,10 @@ import { AuthModule } from './modules/auth/auth.module';
 import { MeModule } from './modules/me/me.module';
 import { PlatformModule } from './modules/platform/platform.module';
 import { SettingsModule } from './modules/settings/settings.module';
+import { StaffModule } from './modules/staff/staff.module';
 
 /** Feature modules of the modular monolith, in dependency order. */
-export const FEATURE_MODULES: Type[] = [PlatformModule, MeModule, AuthModule];
+export const FEATURE_MODULES: Type[] = [PlatformModule, MeModule, AuthModule, StaffModule];
 
 @Module({})
 export class AppModule {

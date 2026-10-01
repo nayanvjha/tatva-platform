@@ -42,5 +42,5 @@ export function proxy(request: NextRequest) {
 // Every page request, including router prefetches, must pass through the host rewrite:
 // a prefetch that skipped it would miss the surface segment and 404.
 export const config = {
-  matcher: ['/((?!_next/static|_next/image|fonts/|brand/|favicon.ico|healthz).*)'],
+  matcher: ['/((?!api/|_next/static|_next/image|fonts/|brand/|favicon.ico|healthz).*)'],
 };

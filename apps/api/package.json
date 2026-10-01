@@ -11,7 +11,8 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test": "vitest run",
-    "staff:bootstrap": "node dist/cli/staff-bootstrap.js"
+    "staff:bootstrap": "node dist/cli/staff-bootstrap.js",
+    "staff:cli": "node dist/cli/staff.js"
   },
   "dependencies": {
     "@nestjs/common": "^11.2.7",
@@ -21,6 +22,7 @@
     "@tatva/contracts": "workspace:*",
     "@tatva/core": "workspace:*",
     "@tatva/db": "workspace:*",
+    "argon2": "^0.45.1",
     "drizzle-orm": "^0.45.3",
     "express": "^5.1.0",
     "helmet": "^8.3.0",

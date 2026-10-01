@@ -15,3 +15,14 @@ export const CurrentUser = createParamDecorator(
 
 /** Every non-deleted state; used by routes such as GET /me and logout that work in any state. */
 export const ANY_STATE = ['pending_consent', 'active', 'suspended', 'deletion_pending'] as const;
+
+export type StaffActor = Extract<Actor, { kind: 'staff' }>;
+
+/** The signed-in staff member resolved by AccessGuard. Only valid on `staff` routes. */
+export const CurrentStaff = createParamDecorator(
+  (_: unknown, context: ExecutionContext): StaffActor => {
+    const actor = context.switchToHttp().getRequest<ActorRequest>().actor;
+    if (actor?.kind !== 'staff') throw new ApiError('UNAUTHENTICATED');
+    return actor;
+  },
+);

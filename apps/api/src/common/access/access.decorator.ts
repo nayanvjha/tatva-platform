@@ -17,6 +17,7 @@ export type AccessPolicy =
       states: readonly UserState[];
       role: 'homeowner' | 'professional' | 'any';
     }
+  | { realm: 'admin'; auth: 'none' }
   | { realm: 'admin'; auth: 'staff'; staffRoles: readonly StaffRole[] };
 
 export const ACCESS_KEY = 'tatva:access';

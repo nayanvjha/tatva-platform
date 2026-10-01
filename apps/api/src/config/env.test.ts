@@ -6,6 +6,8 @@ const base = {
   DATABASE_URL: 'postgres://postgres@127.0.0.1:5433/tatva',
   VALKEY_URL: 'redis://127.0.0.1:6380',
   OTP_HMAC_KEY: 'k'.repeat(40),
+  STAFF_SECRET_KEY: Buffer.alloc(32, 7).toString('base64'),
+  ADMIN_ORIGINS: 'http://admin.localhost:3000',
 };
 
 describe('loadEnv', () => {

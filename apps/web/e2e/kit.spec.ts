@@ -1,8 +1,11 @@
 import { expect, test } from '@playwright/test';
+import { signInStaff } from './session';
 
 const KIT = 'http://admin.localhost:3000/kit';
 
 test.describe('web kit (P2)', () => {
+  test.beforeEach(async ({ context }) => signInStaff(context));
+
   test('DataTable is a real table: caption, column headers, aria-sort and row links in the first cell', async ({
     page,
   }) => {

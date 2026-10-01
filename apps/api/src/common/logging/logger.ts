@@ -43,7 +43,16 @@ export function loggerParams(env: Env): Params {
  * `parameters` and `detail`, which can contain submitted values and personal data.
  */
 export function serializeError(err: unknown): Record<string, unknown> {
-  if (!(err instanceof Error)) return { message: String(err) };
+  if (!(err instanceof Error)) {
+    // Some drivers throw plain objects; keep their code and message, nothing else.
+    const o = (err ?? {}) as { code?: unknown; message?: unknown; constraint_name?: unknown };
+    return {
+      type: 'NonError',
+      message: typeof o.message === 'string' ? o.message : String(err),
+      code: typeof o.code === 'string' ? o.code : undefined,
+      constraint: typeof o.constraint_name === 'string' ? o.constraint_name : undefined,
+    };
+  }
   const e = err as Error & { code?: unknown; constraint_name?: unknown };
   return {
     type: e.name,

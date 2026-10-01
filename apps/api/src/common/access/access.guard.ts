@@ -11,12 +11,23 @@ import { eq } from 'drizzle-orm';
 import type { Request } from 'express';
 import { DB } from '../../infra/infra.module';
 import { SessionService } from '../../modules/auth/session.service';
+import { StaffSessionService } from '../../modules/staff/staff-session.service';
+import { ADMIN_SESSION_COOKIE } from '@tatva/contracts';
+import { ENV, type Env } from '../../config/env';
 import { ApiError } from '../errors/api-error';
 import { ACCESS_KEY, type AccessPolicy, type UserState } from './access.decorator';
 import { isAdminPath } from './route-catalogue';
 
 export type Actor =
   | { kind: 'guest' }
+  | {
+      kind: 'staff';
+      staffId: string;
+      sessionId: string;
+      role: 'ops' | 'support' | 'super_admin';
+      expiresAt: Date;
+      idleExpiresAt: Date;
+    }
   | {
       kind: 'user';
       userId: string;
@@ -50,7 +61,9 @@ export class AccessGuard implements CanActivate {
   constructor(
     private readonly reflector: Reflector,
     private readonly sessions: SessionService,
+    private readonly staffSessions: StaffSessionService,
     @Inject(DB) private readonly db: DbHandle,
+    @Inject(ENV) private readonly env: Env,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -70,7 +83,7 @@ export class AccessGuard implements CanActivate {
       throw new ApiError('INTERNAL_ERROR');
     }
 
-    if (policy.auth === 'staff') throw new ApiError('UNAUTHENTICATED'); // staff realm: later in P3
+    if (policy.realm === 'admin') return this.staffRealm(policy, req);
     if (policy.auth === 'none') {
       req.actor = { kind: 'guest' };
       return true;
@@ -114,6 +127,57 @@ export class AccessGuard implements CanActivate {
     }
     return true;
   }
+
+  /**
+   * Staff realm (08 §4.1): every non-GET request must come from the admin origin (CSRF, §4.1.5);
+   * the member bearer token is ignored here; staff routes need the admin cookie, an active account
+   * and an allowed role (super admin holds every role).
+   */
+  private async staffRealm(
+    policy: Extract<AccessPolicy, { realm: 'admin' }>,
+    req: ActorRequest,
+  ): Promise<boolean> {
+    if (req.method !== 'GET' && req.method !== 'HEAD') {
+      const origin = req.get('origin');
+      const sameOrigin = !origin && req.get('sec-fetch-site') === 'same-origin';
+      if (!sameOrigin && !(origin && this.env.ADMIN_ORIGINS.includes(origin)))
+        throw new ApiError('CSRF_REJECTED');
+    }
+    if (policy.auth === 'none') {
+      req.actor = { kind: 'guest' };
+      return true;
+    }
+    const token = cookieValue(req, ADMIN_SESSION_COOKIE);
+    if (!token) throw new ApiError('UNAUTHENTICATED');
+    const session = await this.staffSessions.resolve(token);
+    if (!session) throw new ApiError('SESSION_EXPIRED');
+    const [staff] = await this.db.db
+      .select({ role: schema.staff.role, status: schema.staff.status })
+      .from(schema.staff)
+      .where(eq(schema.staff.id, session.staffId));
+    if (!staff || staff.status !== 'active') throw new ApiError('SESSION_EXPIRED');
+    req.actor = {
+      kind: 'staff',
+      staffId: session.staffId,
+      sessionId: session.sessionId,
+      role: staff.role,
+      expiresAt: session.expiresAt,
+      idleExpiresAt: session.idleExpiresAt,
+    };
+    req.userId = `staff:${session.staffId}`;
+    if (staff.role !== 'super_admin' && !policy.staffRoles.includes(staff.role))
+      throw new ApiError('STAFF_ROLE_REQUIRED');
+    return true;
+  }
+}
+
+/** Reads one cookie value without a parser dependency. */
+export function cookieValue(req: Request, name: string): string | null {
+  for (const part of (req.get('cookie') ?? '').split(';')) {
+    const [k, ...v] = part.trim().split('=');
+    if (k === name) return decodeURIComponent(v.join('='));
+  }
+  return null;
 }
 
 function bearerToken(req: Request): string | null {

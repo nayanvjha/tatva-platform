@@ -5,6 +5,7 @@ packages:
 # Native modules (bcrypt-free: argon2 arrives in P3) and Expo need their postinstall scripts.
 onlyBuiltDependencies:
   - '@swc/core'
+  - argon2
   - esbuild
   - sharp
   - unrs-resolver

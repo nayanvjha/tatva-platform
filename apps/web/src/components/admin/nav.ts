@@ -8,6 +8,8 @@ export interface AdminNavItem {
   screen: string;
   /** Phase that builds the screen (TATVA_DEVELOPMENT_SPECIFICATION v1.1 §10). */
   phase: string;
+  /** Staff roles that may open it (12 §6.1); super admin always may. */
+  roles: readonly ('ops' | 'support')[];
 }
 
 export interface AdminNavGroup {
@@ -25,29 +27,77 @@ export const ADMIN_NAV: AdminNavGroup[] = [
   {
     label: 'Waiting on us',
     items: [
-      { href: '/', label: 'Today', icon: House, screen: 'ADM-02', phase: 'P14' },
+      {
+        href: '/',
+        label: 'Today',
+        icon: House,
+        screen: 'ADM-02',
+        phase: 'P14',
+        roles: ['ops', 'support'],
+      },
       {
         href: '/verifications',
         label: 'Verifications',
         icon: ShieldCheck,
         screen: 'ADM-03',
         phase: 'P7',
+        roles: ['ops'],
       },
-      { href: '/reports', label: 'Reports', icon: Flag, screen: 'ADM-21', phase: 'P14' },
+      {
+        href: '/reports',
+        label: 'Reports',
+        icon: Flag,
+        screen: 'ADM-21',
+        phase: 'P14',
+        roles: ['ops', 'support'],
+      },
     ],
   },
   {
     label: 'Records',
-    items: [{ href: '/people', label: 'People', icon: Users, screen: 'ADM-04', phase: 'P14' }],
+    items: [
+      {
+        href: '/people',
+        label: 'People',
+        icon: Users,
+        screen: 'ADM-04',
+        phase: 'P14',
+        roles: ['ops', 'support'],
+      },
+    ],
   },
   {
     label: 'Platform',
     items: [
-      { href: '/categories', label: 'Categories', icon: LayoutGrid, screen: 'ADM-14', phase: 'P4' },
-      { href: '/areas', label: 'Areas', icon: MapPin, screen: 'ADM-15', phase: 'P4' },
+      {
+        href: '/categories',
+        label: 'Categories',
+        icon: LayoutGrid,
+        screen: 'ADM-14',
+        phase: 'P4',
+        roles: ['ops', 'support'],
+      },
+      {
+        href: '/areas',
+        label: 'Areas',
+        icon: MapPin,
+        screen: 'ADM-15',
+        phase: 'P4',
+        roles: ['ops'],
+      },
     ],
   },
 ];
+
+/** Sections a role may use; the others are not rendered (06 §12.6), and the API still checks. */
+export function navFor(role: 'ops' | 'support' | 'super_admin'): AdminNavGroup[] {
+  return ADMIN_NAV.map((g) => ({
+    ...g,
+    items: g.items.filter(
+      (i) => role === 'super_admin' || (i.roles as readonly string[]).includes(role),
+    ),
+  })).filter((g) => g.items.length > 0);
+}
 
 export function findNavItem(pathname: string): AdminNavItem | undefined {
   return ADMIN_NAV.flatMap((g) => g.items).find((i) => i.href === pathname);

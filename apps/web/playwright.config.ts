@@ -10,17 +10,26 @@ export default defineConfig({
   fullyParallel: true,
   reporter: [['list']],
   use: { trace: 'retain-on-failure' },
-  webServer: {
-    command: 'pnpm start',
-    url: 'http://localhost:3000/healthz',
-    reuseExistingServer: !process.env.CI,
-    env: {
-      PUBLIC_HOST: 'localhost:3000',
-      ADMIN_HOST: 'admin.localhost:3000',
-      APP_ENV: 'test',
-      PUBLIC_INDEXING: 'off',
+  webServer: [
+    {
+      // Stand-in for GET /api/v1/admin/me so the console can be exercised without the API.
+      command: 'node --no-warnings e2e/stub-api.ts',
+      url: 'http://127.0.0.1:4100/healthz',
+      reuseExistingServer: false,
     },
-  },
+    {
+      command: 'pnpm start',
+      url: 'http://localhost:3000/healthz',
+      reuseExistingServer: false,
+      env: {
+        PUBLIC_HOST: 'localhost:3000',
+        ADMIN_HOST: 'admin.localhost:3000',
+        APP_ENV: 'test',
+        PUBLIC_INDEXING: 'off',
+        API_INTERNAL_URL: 'http://127.0.0.1:4100',
+      },
+    },
+  ],
   projects: [
     {
       name: 'desktop',

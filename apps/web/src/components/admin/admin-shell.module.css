@@ -177,3 +177,18 @@
     display: none;
   }
 }
+
+.signOut {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--tv-space-8);
+  min-height: var(--tv-target-min);
+  margin-top: var(--tv-space-8);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--tv-action-tertiary-text);
+  font: inherit;
+  font-weight: var(--tv-font-weight-medium);
+  cursor: pointer;
+}

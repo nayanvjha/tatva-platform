@@ -25,3 +25,11 @@ Records every contract change with date and reason (08 §1.18).
 - `PATCH /me` (`name`, `locale` en-IN, `contact_warning_seen`), `PATCH /me/roles` (`add`), `PATCH /me/active-role` (`role`).
 - Native amendment (MVP-D-114): `PATCH /me/roles` returns `{ user: Me, session: { token, expires_at } }`
   because adding a role rotates the session and the app has no cookie.
+
+## 0.4.0 (1 October 2026, P3 identity, slice 3)
+
+- Staff realm under `/admin`: `POST /admin/auth/login`, `POST /admin/auth/2fa`, `POST /admin/auth/2fa/enrol`,
+  `POST /admin/auth/2fa/enrol/confirm`, `POST /admin/auth/password/set`, `POST /admin/auth/logout`, `GET /admin/me`.
+- Schemas `StaffRole`, `AdminLogin`, `AdminChallenge`, `AdminCode`, `AdminEnrolStart`, `AdminEnrolment`, `StaffPassword`
+  (at least 12 characters), `AdminPasswordSet`, `AdminMe`; constant `ADMIN_SESSION_COOKIE = "__Host-tatva_admin"`.
+- `AdminMe.active_grants` is always empty until break-glass grants are built (MVP-D-119).

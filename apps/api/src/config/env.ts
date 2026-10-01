@@ -43,6 +43,21 @@ export const EnvSchema = z
      * local and test (it replaces Rapidry's client-side DEV_OTP_CODE, which is never carried).
      */
     SMS_PROVIDER: z.enum(['msg91', 'dev_log']).default('dev_log'),
+    /** AES-256 key (base64, 32 bytes) for TOTP seeds at rest. From Secrets Manager when deployed. */
+    STAFF_SECRET_KEY: z
+      .string()
+      .refine((v) => Buffer.from(v, 'base64').length === 32, 'must be 32 bytes, base64'),
+    STAFF_SECRET_KEY_VERSION: z.coerce.number().int().min(1).max(32_000).default(1),
+    /** Origins of the admin console (08 §4.1.5 CSRF check), comma separated, e.g. https://admin.tatva.in */
+    ADMIN_ORIGINS: z
+      .string()
+      .min(1)
+      .transform((v) =>
+        v
+          .split(',')
+          .map((o) => o.trim())
+          .filter(Boolean),
+      ),
     MSG91_AUTH_KEY: z.string().min(10).optional(),
     MSG91_OTP_TEMPLATE_ID: z.string().min(5).optional(),
     RELEASE: z.string().min(1).max(64).default('dev'),

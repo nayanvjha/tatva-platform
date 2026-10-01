@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { signInStaff } from './session';
 
 const PUBLIC = 'http://localhost:3000';
 const ADMIN = 'http://admin.localhost:3000';
@@ -9,7 +10,18 @@ test.describe('host routing and headers', () => {
     expect((await request.get(`${ADMIN}/`)).status()).toBe(200);
     expect((await request.get(`${PUBLIC}/console`)).status()).toBe(404);
     expect((await request.get(`${PUBLIC}/verifications`)).status()).toBe(404);
-    expect((await request.get(`${ADMIN}/site`)).status()).toBe(404);
+    // Signed out, every admin path goes to sign-in first; signed in, the public surface is a 404.
+    const signedOut = await request.get(`${ADMIN}/site`, { maxRedirects: 0 });
+    expect(signedOut.status()).toBe(307);
+    expect(signedOut.headers()['location']).toBe('/login');
+  });
+
+  test('signed in, the public surface is still a 404 on the admin host', async ({
+    page,
+    context,
+  }) => {
+    await signInStaff(context);
+    expect((await page.request.get(`${ADMIN}/site`)).status()).toBe(404);
   });
 
   test('pages carry a nonce CSP, deny framing and stay out of search until launch', async ({
@@ -44,7 +56,24 @@ test.describe('public surface', () => {
   });
 });
 
+test.describe('admin sign-in gate', () => {
+  test('without a staff session every console path goes to sign-in', async ({ page }) => {
+    for (const path of ['/', '/verifications', '/kit']) {
+      await page.goto(`${ADMIN}${path}`);
+      await expect(page).toHaveURL(`${ADMIN}/login`);
+    }
+    await expect(page.getByRole('textbox', { name: 'Email' })).toBeVisible();
+  });
+
+  test('the setup page without a link says so', async ({ page }) => {
+    await page.goto(`${ADMIN}/setup`);
+    await expect(page.getByText('Setup link needed')).toBeVisible();
+  });
+});
+
 test.describe('admin console shell', () => {
+  test.beforeEach(async ({ context }) => signInStaff(context));
+
   test('lists the MVP sections and marks unbuilt ones plainly', async ({ page, isMobile }) => {
     await page.goto(`${ADMIN}/`);
     await expect(page.getByRole('heading', { level: 1, name: 'Today' })).toBeVisible();

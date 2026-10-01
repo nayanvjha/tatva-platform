@@ -30,9 +30,26 @@ Verified end to end on the local API: code request → verify → new `pending_c
 | Home, Messages, Portfolio tabs | PLACEHOLDER STATES (honest empty states naming what comes next) | built in P7, P8, P9, P6 |
 | Tests | 5 new API tests (72 total) | `apps/api/test/auth.e2e.test.ts` |
 
+## Slice 3 (day 8): staff realm
+
+| Item | Status | Where |
+|---|---|---|
+| Argon2id passwords (policy: 12+ characters, not the email, not common); same answer and timing for unknown email and wrong password | IMPLEMENTED | `apps/api/src/modules/staff/staff-auth.service.ts`, `password-policy.ts` |
+| TOTP with one step of tolerance and replay refusal; seeds sealed with AES-256-GCM | IMPLEMENTED | `apps/api/src/common/totp.ts`, `secret-box.ts` (D-P3-11, D-P3-12) |
+| Lockout: 5 failed passwords or codes lock for 15 min; a challenge allows 5 codes | IMPLEMENTED | same |
+| Staff cookie `__Host-tatva_admin` (HttpOnly, Secure, SameSite=Strict), 8 h absolute, 30 min idle, checked in the database each request | IMPLEMENTED | `staff-session.service.ts` (D-P3-10) |
+| Admin realm in the access guard: CSRF origin check on writes (`ADMIN_ORIGINS`), active staff, role check (super admin holds every role); member bearer tokens ignored | IMPLEMENTED | `apps/api/src/common/access/access.guard.ts` |
+| CLI: `staff:cli invite`, `reset-2fa`, `disable` (last super admin cannot be disabled); all audited | IMPLEMENTED | `apps/api/src/cli/staff.ts` |
+| Web: ADM-01 sign-in, two-factor step, ADM-23 first-time setup (password, then QR enrolment from the setup link fragment); console gated; nav filtered by role; sign out | IMPLEMENTED | `apps/web/src/app/console/(auth)`, `(app)/layout.tsx` |
+| Recovery codes | NOT BUILT (D-P3-13, REVIEW) | |
+| AL-6 alert on repeated failures | DEFERRED (D-P3-14) | audit rows written |
+| Break-glass access grants | DEFERRED (MVP-D-119, D-P3-16) | |
+| Tests | 4 unit (TOTP vectors, secret box) + 12 API end-to-end (89 API total); web Playwright 25 passing (sign-in gate, setup page, console with a stub `/admin/me`) | `apps/api/test/staff.e2e.test.ts`, `apps/web/e2e` |
+
+Verified in the browser against the local API: setup link → password → QR enrolment → console as super admin; sign out → `/login`; email and password → two-factor code → console.
+
 ## Remaining in P3
 
-1. Staff realm: Argon2id, TOTP with replay protection, lockout, staff cookie, ADM-01, ADM-23, CLI invite / 2FA reset / disable.
-2. Deletion with step-up OTP and 14-day grace (A-20), deletion executor; consent withdrawal; A-09 account.
-3. A-17 suspended, A-23 maintenance (done in P1), A-16 force update (`min_supported_version` on `GET /app/status`).
-4. Notification core (outbox, in-app rows) and the rest of batch M2 (`data_requests`, `notifications`, `notification_deliveries`, `notification_preferences`).
+1. Deletion with step-up OTP and 14-day grace (A-20), deletion executor; consent withdrawal; A-09 account.
+2. A-17 suspended, A-23 maintenance (done in P1), A-16 force update (`min_supported_version` on `GET /app/status`).
+3. Notification core (outbox, in-app rows) and the rest of batch M2 (`data_requests`, `notifications`, `notification_deliveries`, `notification_preferences`).
