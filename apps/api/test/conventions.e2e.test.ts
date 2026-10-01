@@ -77,7 +77,7 @@ describe('access control (08 §1.5, §1.6)', () => {
     expect(res.body).not.toHaveProperty('reachable');
   });
 
-  it('answers 401 UNAUTHENTICATED on session routes (sessions arrive in P3)', async () => {
+  it('answers 401 UNAUTHENTICATED on session routes without a bearer token', async () => {
     const res = await request(server()).get('/api/v1/test/private').expect(401);
     expect(res.body.error.code).toBe('UNAUTHENTICATED');
   });

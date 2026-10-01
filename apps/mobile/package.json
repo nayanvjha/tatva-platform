@@ -10,7 +10,7 @@
     "ios": "expo run:ios",
     "typecheck": "tsc --noEmit",
     "lint": "node ../../scripts/lint-tokens.mjs src && eslint .",
-    "test": "jest --ci",
+    "test": "jest --ci --maxWorkers=2",
     "doctor": "expo-doctor"
   },
   "dependencies": {

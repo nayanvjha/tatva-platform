@@ -34,7 +34,7 @@ describe('route coverage', () => {
     }
   });
 
-  it('exposes exactly the declared surface (P1 platform, P3 identity slices 1 to 4)', () => {
+  it('exposes exactly the declared surface (P1 platform and P3 identity)', () => {
     const surface = h.app
       .get(RouteCatalogue)
       .routes()
