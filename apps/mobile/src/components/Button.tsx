@@ -1,87 +1,129 @@
+import type { LucideIcon } from 'lucide-react-native';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
-import { color, radius, size, space, typography } from '@/theme';
+import { color, radius, size, typography } from '@/theme';
 import { Text } from './Text';
 
+export type ButtonVariant =
+  'primary' | 'secondary' | 'tertiary' | 'destructive' | 'destructive-confirm';
+
+const FILL: Record<ButtonVariant, { bg: string; pressed: string; text: string; border?: string }> =
+  {
+    primary: {
+      bg: color.actionPrimary,
+      pressed: color.actionPrimaryPressed,
+      text: color.textOnAction,
+    },
+    secondary: {
+      bg: 'transparent',
+      pressed: color.surfaceRaised,
+      text: color.textPrimary,
+      border: color.actionSecondaryBorder,
+    },
+    tertiary: {
+      bg: 'transparent',
+      pressed: color.actionTertiaryBgHover,
+      text: color.actionTertiaryText,
+    },
+    destructive: {
+      bg: 'transparent',
+      pressed: color.destructiveBgSoft,
+      text: color.destructiveText,
+      border: color.destructiveText,
+    },
+    'destructive-confirm': {
+      bg: color.destructiveBg,
+      pressed: color.destructiveBg,
+      text: color.textOnAction,
+    },
+  };
+
 /**
- * P1 subset of the Button (06 §12.7): primary and secondary, large, with loading and disabled
- * states and a 44 pt minimum target. The full kit arrives in P2.
+ * Button (06 §12.7). Pill shape; sizes sm 40 (hit area 44), md 48, lg 56. Loading keeps the
+ * width and shows a spinner with the present-participle label; disabled shows its reason below.
  */
 export function Button({
   label,
   onPress,
   variant = 'primary',
+  size: sz = 'lg',
+  icon: Icon,
   loading = false,
+  loadingLabel,
   disabled = false,
+  reason,
+  fullWidth = true,
   accessibilityHint,
 }: {
   label: string;
   onPress: () => void;
-  variant?: 'primary' | 'secondary';
+  variant?: ButtonVariant;
+  size?: 'sm' | 'md' | 'lg';
+  icon?: LucideIcon;
   loading?: boolean;
+  loadingLabel?: string;
   disabled?: boolean;
+  /** Why the button is disabled, shown under it when the reason is not obvious. */
+  reason?: string;
+  fullWidth?: boolean;
   accessibilityHint?: string;
 }) {
   const inactive = disabled || loading;
-  const primary = variant === 'primary';
+  const fill = FILL[variant];
+  const dims = size.button[sz];
+  const textColor = disabled ? color.textDisabled : fill.text;
+  const labelStyle =
+    sz === 'lg'
+      ? { ...typography.label, fontSize: typography.bodyLg.fontSize }
+      : sz === 'sm'
+        ? { ...typography.label, fontSize: typography.small.fontSize }
+        : typography.label;
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityHint={accessibilityHint}
-      accessibilityState={{ disabled: inactive, busy: loading }}
-      disabled={inactive}
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.base,
-        primary ? styles.primary : styles.secondary,
-        pressed && primary && styles.primaryPressed,
-        pressed && { transform: [{ scale: 0.98 }] },
-        disabled && styles.disabled,
-      ]}
-    >
-      <View style={styles.row}>
-        {loading && (
-          <ActivityIndicator
-            size="small"
-            color={primary ? color.textOnAction : color.textPrimary}
-          />
-        )}
-        <Text
-          variant="label"
-          style={[
-            typography.label,
-            {
-              color: disabled
-                ? color.textDisabled
-                : primary
-                  ? color.textOnAction
-                  : color.textPrimary,
-            },
-          ]}
-        >
-          {label}
+    <View style={[styles.wrap, fullWidth && styles.full]}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        accessibilityHint={accessibilityHint ?? (disabled ? reason : undefined)}
+        accessibilityState={{ disabled: inactive, busy: loading }}
+        disabled={inactive}
+        onPress={onPress}
+        hitSlop={sz === 'sm' ? (size.target - dims.height) / 2 : undefined}
+        style={({ pressed }) => [
+          styles.base,
+          { minHeight: dims.height, paddingHorizontal: dims.padX, backgroundColor: fill.bg },
+          fill.border ? { borderWidth: size.hairline, borderColor: fill.border } : null,
+          pressed && { backgroundColor: fill.pressed, transform: [{ scale: 0.98 }] },
+          disabled && styles.disabled,
+        ]}
+      >
+        <View style={styles.row}>
+          {loading ? (
+            <ActivityIndicator size="small" color={textColor} />
+          ) : Icon ? (
+            <Icon
+              size={size.iconMd}
+              strokeWidth={size.iconStroke}
+              absoluteStrokeWidth
+              color={textColor}
+            />
+          ) : null}
+          <Text style={[labelStyle, { color: textColor }]}>
+            {loading && loadingLabel ? loadingLabel : label}
+          </Text>
+        </View>
+      </Pressable>
+      {disabled && reason ? (
+        <Text variant="caption" tone="tertiary">
+          {reason}
         </Text>
-      </View>
-    </Pressable>
+      ) : null}
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  base: {
-    minHeight: size.buttonLg,
-    paddingHorizontal: size.buttonPadLg,
-    borderRadius: radius.ctl,
-    alignItems: 'center',
-    justifyContent: 'center',
-    alignSelf: 'stretch',
-  },
-  primary: { backgroundColor: color.actionPrimary },
-  primaryPressed: { backgroundColor: color.actionPrimaryPressed },
-  secondary: {
-    backgroundColor: 'transparent',
-    borderWidth: size.hairline,
-    borderColor: color.borderDefault,
-  },
+  wrap: { gap: size.buttonGap },
+  full: { alignSelf: 'stretch' },
+  base: { borderRadius: radius.ctl, alignItems: 'center', justifyContent: 'center' },
   disabled: { backgroundColor: color.bgSubtle, borderColor: color.bgSubtle },
-  row: { flexDirection: 'row', alignItems: 'center', gap: space[8] },
+  row: { flexDirection: 'row', alignItems: 'center', gap: size.buttonGap },
 });

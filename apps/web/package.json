@@ -8,7 +8,7 @@
     "build": "next build",
     "start": "next start --port 3000",
     "typecheck": "tsc --noEmit",
-    "lint": "eslint .",
+    "lint": "node ../../scripts/lint-tokens.mjs src && eslint .",
     "test": "vitest run",
     "e2e": "playwright test"
   },

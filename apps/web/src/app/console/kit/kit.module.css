@@ -1,0 +1,13 @@
+.stack {
+  display: grid;
+  gap: var(--tv-space-32);
+}
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--tv-space-8);
+}
+.list {
+  display: grid;
+  gap: var(--tv-space-12);
+}

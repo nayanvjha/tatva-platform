@@ -66,6 +66,14 @@ export default function AccountScreen() {
           />
         }
       />
+      {__DEV__ ? (
+        <Button
+          label="Component kit (development only)"
+          variant="tertiary"
+          size="md"
+          onPress={() => router.push('/dev/kit')}
+        />
+      ) : null}
       <View style={styles.status} accessibilityRole="text">
         <View style={[styles.dot, state.kind === 'ready' ? styles.dotOk : styles.dotIdle]} />
         <Text variant="small" tone="secondary" style={styles.statusText}>

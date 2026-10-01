@@ -19,6 +19,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   scheme: 'tatva',
   orientation: 'portrait',
   userInterfaceStyle: 'light',
+  icon: './assets/icon.png',
   backgroundColor: tokens.semantic.bg.page,
   runtimeVersion: { policy: 'appVersion' },
   ...(projectId
@@ -30,6 +31,10 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     infoPlist: { ITSAppUsesNonExemptEncryption: false },
   },
   android: {
+    adaptiveIcon: {
+      foregroundImage: './assets/adaptive-foreground.png',
+      backgroundColor: tokens.semantic.bg.page,
+    },
     package: `in.tatva.app${suffix}`,
     // Only what P1 needs; camera and photo permissions are requested at use (P5).
     permissions: ['INTERNET', 'ACCESS_NETWORK_STATE'],

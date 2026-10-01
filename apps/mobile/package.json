@@ -9,7 +9,7 @@
     "android": "expo run:android",
     "ios": "expo run:ios",
     "typecheck": "tsc --noEmit",
-    "lint": "eslint .",
+    "lint": "node ../../scripts/lint-tokens.mjs src && eslint .",
     "test": "jest --ci",
     "doctor": "expo-doctor"
   },

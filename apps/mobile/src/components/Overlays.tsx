@@ -1,0 +1,305 @@
+import { X } from 'lucide-react-native';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
+import {
+  AccessibilityInfo,
+  Animated,
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { color, elevation, motion, radius, size, space } from '@/theme';
+import { Button } from './Button';
+import { IconButton } from './IconButton';
+import { Text } from './Text';
+
+/**
+ * BottomSheet (06 §12.33): grab handle, title, close button (drag is never the only way out),
+ * scrollable content and a sticky footer. Uses the native modal, so focus stays inside and the
+ * Android back button closes it unless `dismissible` is false (while submitting).
+ */
+export function BottomSheet({
+  visible,
+  onClose,
+  title,
+  children,
+  footer,
+  dismissible = true,
+}: {
+  visible: boolean;
+  onClose: () => void;
+  title: string;
+  children: ReactNode;
+  footer?: ReactNode;
+  dismissible?: boolean;
+}) {
+  const insets = useSafeAreaInsets();
+  return (
+    <Modal
+      visible={visible}
+      transparent
+      animationType="slide"
+      onRequestClose={() => dismissible && onClose()}
+      statusBarTranslucent
+    >
+      <View style={styles.sheetHost}>
+        <Pressable
+          accessibilityLabel="Close"
+          accessibilityRole="button"
+          style={styles.scrim}
+          onPress={() => dismissible && onClose()}
+        />
+        <View
+          style={[styles.sheet, { paddingBottom: insets.bottom + space[16] }]}
+          accessibilityViewIsModal
+        >
+          <View style={styles.grab} />
+          <View style={styles.sheetHeader}>
+            <Text variant="title3" accessibilityRole="header" style={styles.flex}>
+              {title}
+            </Text>
+            <IconButton icon={X} label="Close" onPress={onClose} disabled={!dismissible} />
+          </View>
+          <ScrollView contentContainerStyle={styles.sheetBody} keyboardShouldPersistTaps="handled">
+            {children}
+          </ScrollView>
+          {footer ? <View style={styles.sheetFooter}>{footer}</View> : null}
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+/**
+ * Dialog (06 §12.32): states a decision and its consequences, Cancel plus one action that restates
+ * it. Destructive dialogs use the destructive-confirm button.
+ */
+export function Dialog({
+  visible,
+  title,
+  body,
+  confirmLabel,
+  onConfirm,
+  onCancel,
+  destructive = false,
+  submitting = false,
+  error,
+}: {
+  visible: boolean;
+  title: string;
+  body: string;
+  confirmLabel: string;
+  onConfirm: () => void;
+  onCancel: () => void;
+  destructive?: boolean;
+  submitting?: boolean;
+  error?: string | null;
+}) {
+  return (
+    <Modal
+      visible={visible}
+      transparent
+      animationType="fade"
+      onRequestClose={() => !submitting && onCancel()}
+      statusBarTranslucent
+    >
+      <View style={styles.dialogHost}>
+        <View style={styles.dialogScrim} />
+        <View style={styles.dialog} accessibilityViewIsModal accessibilityRole="alert">
+          <Text variant="title2" accessibilityRole="header">
+            {title}
+          </Text>
+          <Text variant="body" tone="secondary">
+            {body}
+          </Text>
+          {error ? (
+            <Text variant="small" tone="danger" accessibilityLiveRegion="polite">
+              {error}
+            </Text>
+          ) : null}
+          <View style={styles.dialogActions}>
+            <Button
+              label={confirmLabel}
+              variant={destructive ? 'destructive-confirm' : 'primary'}
+              size="md"
+              onPress={onConfirm}
+              loading={submitting}
+            />
+            <Button
+              label="Cancel"
+              variant="secondary"
+              size="md"
+              onPress={onCancel}
+              disabled={submitting}
+            />
+          </View>
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+interface ToastMessage {
+  id: number;
+  text: string;
+  action?: { label: string; onPress: () => void };
+}
+
+const ToastContext = createContext<
+  ((text: string, action?: ToastMessage['action']) => void) | null
+>(null);
+
+/**
+ * Toast (06 §12.34): one at a time, queued, 4 s, announced politely. Confirms what just happened;
+ * never the only record of an outcome and never used for errors that need action.
+ */
+export function ToastProvider({ children }: { children: ReactNode }) {
+  const [queue, setQueue] = useState<ToastMessage[]>([]);
+  const nextId = useRef(1);
+  const show = useCallback((text: string, action?: ToastMessage['action']) => {
+    setQueue((q) => [...q, { id: nextId.current++, text, action }]);
+  }, []);
+  const current = queue[0];
+  const [opacity] = useState(() => new Animated.Value(0));
+  const insets = useSafeAreaInsets();
+
+  useEffect(() => {
+    if (!current) return;
+    AccessibilityInfo.announceForAccessibility(current.text);
+    Animated.timing(opacity, {
+      toValue: 1,
+      duration: motion.colour,
+      useNativeDriver: true,
+    }).start();
+    const t = setTimeout(() => {
+      Animated.timing(opacity, {
+        toValue: 0,
+        duration: motion.colour,
+        useNativeDriver: true,
+      }).start(() => setQueue((q) => q.slice(1)));
+    }, motion.toast);
+    return () => clearTimeout(t);
+  }, [current, opacity]);
+
+  const value = useMemo(() => show, [show]);
+  return (
+    <ToastContext.Provider value={value}>
+      {children}
+      {current ? (
+        <Animated.View
+          pointerEvents="box-none"
+          style={[
+            styles.toastHost,
+            { bottom: insets.bottom + size.bottomNav + space[12], opacity },
+          ]}
+        >
+          <View style={styles.toast} accessibilityRole="text" accessibilityLiveRegion="polite">
+            <Text variant="small" tone="onInverse" style={styles.flex}>
+              {current.text}
+            </Text>
+            {current.action ? (
+              <Pressable
+                accessibilityRole="button"
+                onPress={current.action.onPress}
+                hitSlop={space[12]}
+              >
+                <Text variant="label" tone="onInverse">
+                  {current.action.label}
+                </Text>
+              </Pressable>
+            ) : null}
+          </View>
+        </Animated.View>
+      ) : null}
+    </ToastContext.Provider>
+  );
+}
+
+export function useToast() {
+  const show = useContext(ToastContext);
+  if (!show) throw new Error('useToast must be used inside ToastProvider');
+  return show;
+}
+
+const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  sheetHost: { flex: 1, justifyContent: 'flex-end' },
+  scrim: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    backgroundColor: color.scrim,
+  },
+  sheet: {
+    maxHeight: '90%',
+    width: '100%',
+    maxWidth: size.sheetMax,
+    alignSelf: 'center',
+    backgroundColor: color.surfaceRaised,
+    borderTopLeftRadius: radius.card,
+    borderTopRightRadius: radius.card,
+    paddingTop: space[8],
+    ...elevation.lift,
+  },
+  grab: {
+    width: space[32] + space[4],
+    height: space[4],
+    borderRadius: radius.ctl,
+    backgroundColor: color.borderDefault,
+    alignSelf: 'center',
+  },
+  sheetHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingLeft: space[20],
+    paddingRight: space[8],
+    paddingTop: space[8],
+  },
+  sheetBody: { paddingHorizontal: space[20], paddingBottom: space[16], gap: space[12] },
+  sheetFooter: { paddingHorizontal: space[20], paddingTop: space[8], gap: space[8] },
+  dialogHost: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: space[24] },
+  dialogScrim: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    backgroundColor: color.scrim,
+  },
+  dialog: {
+    width: '100%',
+    maxWidth: size.dialogMax,
+    gap: space[12],
+    padding: space[24],
+    borderRadius: radius.card,
+    backgroundColor: color.surfaceRaised,
+    ...elevation.lift,
+  },
+  dialogActions: { gap: space[8], marginTop: space[8] },
+  toastHost: { position: 'absolute', left: space[16], right: space[16], alignItems: 'center' },
+  toast: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space[16],
+    paddingHorizontal: space[16],
+    paddingVertical: space[12],
+    borderRadius: radius.tile,
+    backgroundColor: color.surfaceInverse,
+    maxWidth: size.dialogMax,
+    width: '100%',
+    ...elevation.lift,
+  },
+});

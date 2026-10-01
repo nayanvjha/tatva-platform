@@ -33,13 +33,46 @@ export const color = {
   actionPrimary: s.action.primary.bg,
   actionPrimaryPressed: s.action.primary['bg-pressed'],
   focusRing: s.focus.ring,
+  borderControl: s.border.control,
+  borderStrong: s.border.strong,
+  borderSelected: s.border.selected,
+  borderError: s.border.error,
+  actionPrimaryHover: s.action.primary['bg-hover'],
+  actionSecondaryBorder: s.action.secondary.border,
+  actionTertiaryText: s.action.tertiary.text,
+  actionTertiaryBgHover: s.action.tertiary['bg-hover'],
+  destructiveText: s.action.destructive.text,
+  destructiveBg: s.action.destructive.bg,
+  destructiveBgSoft: s.action.destructive['bg-soft'],
+  selectedBg: s.action.selected.bg,
+  selectedText: s.action.selected.text,
+  focusHalo: s.focus.halo,
+  successText: s.status.success.text,
+  successBg: s.status.success.bg,
+  warningText: s.status.warning.text,
+  warningBg: s.status.warning.bg,
   dangerText: s.status.danger.text,
   dangerBg: s.status.danger.bg,
   infoText: s.status.info.text,
   infoBg: s.status.info.bg,
   neutralText: s.status.neutral.text,
   neutralBg: s.status.neutral.bg,
+  verifiedIcon: s.verified.icon,
+  verifiedText: s.verified.text,
+  verifiedBg: s.verified.bg,
+  scrim: s.overlay.scrim,
 } as const;
+
+export type Tone = 'success' | 'warning' | 'danger' | 'info' | 'neutral';
+
+/** Text and fill per status tone (06 §3.6: status is colour + icon + label, never colour alone). */
+export const toneColor: Record<Tone, { text: string; bg: string }> = {
+  success: { text: color.successText, bg: color.successBg },
+  warning: { text: color.warningText, bg: color.warningBg },
+  danger: { text: color.dangerText, bg: color.dangerBg },
+  info: { text: color.infoText, bg: color.infoBg },
+  neutral: { text: color.neutralText, bg: color.neutralBg },
+};
 
 export const space = tokens.space;
 export const radius = tokens.radius;
@@ -56,11 +89,61 @@ export const size = {
   indicator: tokens.border.width.indicator,
   gutter: tokens.layout.gutter.compact,
   readingMax: tokens.layout['reading-max'],
+  iconSm: tokens.component.icon.size.sm,
+  iconButton: tokens.component['icon-button'].size,
+  button: {
+    sm: {
+      height: tokens.component.button.height.sm,
+      padX: tokens.component.button['padding-x'].sm,
+    },
+    md: {
+      height: tokens.component.button.height.md,
+      padX: tokens.component.button['padding-x'].md,
+    },
+    lg: {
+      height: tokens.component.button.height.lg,
+      padX: tokens.component.button['padding-x'].lg,
+    },
+  },
+  buttonGap: tokens.component.button.gap,
+  field: tokens.component.field.height,
+  fieldPadX: tokens.component.field['padding-x'],
+  search: tokens.component.search.height,
+  chip: tokens.component.chip.height,
+  chipPadX: tokens.component.chip['padding-x'],
+  tag: tokens.component.tag.height,
+  tagPadX: tokens.component.tag['padding-x'],
+  control: tokens.component.control.size,
+  switchW: tokens.component.switch.width,
+  switchH: tokens.component.switch.height,
+  badge: tokens.component.badge['min-size'],
+  pill: tokens.component['status-pill'].height,
+  row: tokens.component.row['min-height'],
+  rowDense: tokens.component.row['min-height-dense'],
+  avatar: tokens.component.avatar.size,
+  dialogMax: tokens.component.dialog['max-width'],
+  sheetMax: tokens.component.sheet['max-width'],
+  focus: tokens.border.width.focus,
+  halo: tokens.border.halo,
+} as const;
+
+export const motion = {
+  press: tokens.motion.duration.press,
+  colour: tokens.motion.duration.colour,
+  sheet: tokens.motion.duration.sheet,
+  toast: tokens.motion.duration.toast,
 } as const;
 
 type Role = keyof typeof tokens.type.mobile;
 
-function typeStyle(role: Role): TextStyle {
+interface TypeStyle extends TextStyle {
+  fontFamily: string;
+  fontSize: number;
+  lineHeight: number;
+  letterSpacing: number;
+}
+
+function typeStyle(role: Role): TypeStyle {
   const t = tokens.type.mobile[role];
   const display = t.fontFamily[0] === 'Spectral';
   const family = display ? FONT.display : t.fontWeight >= 500 ? FONT.textMedium : FONT.text;
@@ -84,7 +167,7 @@ export const typography = {
   caption: typeStyle('caption'),
   label: typeStyle('label'),
   eyebrow: typeStyle('eyebrow'),
-} satisfies Record<string, TextStyle>;
+} satisfies Record<string, TypeStyle>;
 
 export type TypeRole = keyof typeof typography;
 

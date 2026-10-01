@@ -14,3 +14,20 @@ jest.mock('expo-secure-store', () => {
     }),
   };
 });
+
+jest.mock('@react-native-community/netinfo', () => {
+  let listener: ((s: { isConnected: boolean; isInternetReachable: boolean }) => void) | null = null;
+  return {
+    __esModule: true,
+    default: {
+      addEventListener: jest.fn((cb: typeof listener) => {
+        listener = cb;
+        return () => {
+          listener = null;
+        };
+      }),
+      fetch: jest.fn(() => Promise.resolve({ isConnected: true, isInternetReachable: true })),
+    },
+    __emit: (s: { isConnected: boolean; isInternetReachable: boolean }) => listener?.(s),
+  };
+});

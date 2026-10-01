@@ -64,8 +64,8 @@ img {
 
 .visually-hidden {
   position: absolute;
-  width: 1px;
-  height: 1px;
+  width: 1px; /* token-lint-ignore: visually-hidden pattern */
+  height: 1px; /* token-lint-ignore */
   overflow: hidden;
   clip: rect(0 0 0 0);
   white-space: nowrap;

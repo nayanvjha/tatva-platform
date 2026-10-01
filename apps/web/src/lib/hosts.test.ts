@@ -36,7 +36,8 @@ describe('content security policy', () => {
     expect(csp).toContain("script-src 'self' 'nonce-abc' 'strict-dynamic'");
     expect(csp).toContain("frame-ancestors 'none'");
     expect(csp).not.toContain('unsafe-eval');
-    expect(csp).not.toContain('unsafe-inline');
+    expect(csp).not.toMatch(/(script|style)-src [^;]*unsafe-inline/);
+    expect(csp).toContain("style-src-attr 'unsafe-inline'");
     expect(csp).toContain('upgrade-insecure-requests');
     expect(buildCsp('abc', { dev: false, https: false })).not.toContain(
       'upgrade-insecure-requests',

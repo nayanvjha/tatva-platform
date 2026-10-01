@@ -8,6 +8,8 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppStatusGate } from '@/components/AppStatusGate';
+import { ToastProvider } from '@/components/Overlays';
+import { OfflineBanner } from '@/components/States';
 import { AppStatusProvider } from '@/lib/app-status';
 import { AuthProvider } from '@/lib/auth';
 import { color } from '@/theme';
@@ -39,12 +41,15 @@ function RootLayout() {
       <AppStatusProvider>
         <AppStatusGate>
           <AuthProvider>
-            <Stack
-              screenOptions={{
-                headerShown: false,
-                contentStyle: { backgroundColor: color.bgPage },
-              }}
-            />
+            <ToastProvider>
+              <Stack
+                screenOptions={{
+                  headerShown: false,
+                  contentStyle: { backgroundColor: color.bgPage },
+                }}
+              />
+              <OfflineBanner />
+            </ToastProvider>
           </AuthProvider>
         </AppStatusGate>
       </AppStatusProvider>

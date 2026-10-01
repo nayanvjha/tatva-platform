@@ -1,7 +1,8 @@
 /* Admin console shell: SideNav (06 §12.6) + content column. Dense density (DS-04). */
 .shell {
   display: grid;
-  grid-template-columns: 1fr;
+  /* minmax(0, 1fr): a wide table scrolls inside its own box instead of widening the page. */
+  grid-template-columns: minmax(0, 1fr);
   min-height: 100dvh;
   background: var(--tv-bg-page);
 }
@@ -118,7 +119,8 @@
 .topbar {
   position: sticky;
   top: 0;
-  z-index: var(--tv-z-sticky);
+  /* Above in-page sticky elements such as table headers. */
+  z-index: var(--tv-z-nav);
   display: flex;
   align-items: center;
   gap: var(--tv-space-8);
@@ -149,13 +151,14 @@
 
 .content {
   width: 100%;
+  min-width: 0;
   max-width: var(--tv-layout-content-max);
   padding: var(--tv-space-24) var(--tv-layout-gutter) var(--tv-space-64);
 }
 
 @media (min-width: 1024px) {
   .shell {
-    grid-template-columns: var(--tv-layout-side-nav-width) 1fr;
+    grid-template-columns: var(--tv-layout-side-nav-width) minmax(0, 1fr);
   }
   .rail {
     position: sticky;

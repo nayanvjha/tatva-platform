@@ -8,6 +8,9 @@ export function buildCsp(nonce: string, options: { dev: boolean; https: boolean 
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${options.dev ? " 'unsafe-eval'" : ''}`,
     `style-src 'self' 'nonce-${nonce}'${options.dev ? " 'unsafe-inline'" : ''}`,
+    // Style attributes only (no <style> elements, no scripts): Next.js's route announcer, which
+    // tells screen readers about page changes, hides itself with an inline style attribute.
+    "style-src-attr 'unsafe-inline'",
     "img-src 'self' blob: data:",
     "font-src 'self'",
     "connect-src 'self'",

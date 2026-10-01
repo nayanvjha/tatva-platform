@@ -1,0 +1,135 @@
+import { CircleAlert, Clock, ShieldCheck } from 'lucide-react';
+import type { Metadata } from 'next';
+import { notFound } from 'next/navigation';
+import { PageHeader } from '@/components/admin/PageHeader';
+import { Button } from '@/components/ui/Button';
+import { DataTable } from '@/components/ui/DataTable';
+import { Banner, StatusPill } from '@/components/ui/Status';
+import { DialogDemo } from './DialogDemo';
+import styles from './kit.module.css';
+
+export const metadata: Metadata = { title: { absolute: 'Component kit · Tatva operations' } };
+
+interface SampleCase {
+  id: string;
+  name: string;
+  category: string;
+  waiting: number;
+  status: 'pending' | 'needs_more';
+}
+
+// Sample rows for this local-only gallery. Never rendered in staging or production.
+const SAMPLE: SampleCase[] = [
+  {
+    id: 's1',
+    name: 'Sample studio one',
+    category: 'Interior Designer',
+    waiting: 3,
+    status: 'pending',
+  },
+  {
+    id: 's2',
+    name: 'Sample contractor two',
+    category: 'Contractor',
+    waiting: 27,
+    status: 'needs_more',
+  },
+  {
+    id: 's3',
+    name: 'Sample architect three',
+    category: 'Architect',
+    waiting: 51,
+    status: 'pending',
+  },
+];
+
+/** P2 web kit gallery for visual QA. Local and test only (404 when deployed). */
+export default function KitPage() {
+  if (process.env.APP_ENV !== 'local' && process.env.APP_ENV !== 'test') notFound();
+  const columns = [
+    { key: 'name', label: 'Professional', render: (r: SampleCase) => r.name },
+    { key: 'category', label: 'Category', render: (r: SampleCase) => r.category },
+    {
+      key: 'waiting',
+      label: 'Waiting (h)',
+      align: 'end' as const,
+      sortable: true,
+      render: (r: SampleCase) => r.waiting,
+    },
+    {
+      key: 'status',
+      label: 'Status',
+      render: (r: SampleCase) =>
+        r.status === 'pending' ? (
+          <StatusPill tone="info" icon={Clock} label="Pending" />
+        ) : (
+          <StatusPill tone="warning" icon={CircleAlert} label="Needs more" />
+        ),
+    },
+  ];
+  return (
+    <>
+      <PageHeader eyebrow="Development only" title="Component kit" />
+      <div className={styles.stack}>
+        <section className={styles.row}>
+          <Button>Verify professional</Button>
+          <Button variant="secondary">Ask for more</Button>
+          <Button
+            variant="tertiary"
+            icon={
+              <ShieldCheck size={20} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" />
+            }
+          >
+            See documents
+          </Button>
+          <Button disabled>Verify professional</Button>
+          <Button loading>Saving</Button>
+          <DialogDemo />
+        </section>
+        <section className={styles.list}>
+          <Banner
+            tone="info"
+            title="24 hour target"
+            message="Cases older than a day are shown first."
+          />
+          <Banner
+            tone="warning"
+            title="Needs more from the professional"
+            message="Waiting for a clearer ID photo."
+          />
+          <Banner tone="danger" title="Rejected" message="Registration number not found." />
+          <Banner tone="success" title="Verified" message="The profile is public." />
+        </section>
+        <DataTable
+          caption="Verification queue (sample)"
+          columns={columns}
+          rows={SAMPLE}
+          rowKey={(r) => r.id}
+          rowHref={() => '/kit'}
+          sort={{ key: 'waiting', dir: 'desc' }}
+          sortHref={() => '/kit'}
+          resultCount="3 cases"
+          empty={{ title: 'Nothing waiting', body: 'New verification cases appear here.' }}
+          pager={{ range: '1 to 3', nextHref: '/kit' }}
+        />
+        <DataTable
+          caption="Loading"
+          columns={columns}
+          rows={[]}
+          rowKey={(r) => r.id}
+          rowHref={() => '/kit'}
+          state="loading"
+          empty={{ title: '', body: '' }}
+        />
+        <DataTable
+          caption="Empty"
+          columns={columns}
+          rows={[]}
+          rowKey={(r) => r.id}
+          rowHref={() => '/kit'}
+          empty={{ title: 'Nothing waiting', body: 'New verification cases appear here.' }}
+        />
+      </div>
+    </>
+  );
+}
