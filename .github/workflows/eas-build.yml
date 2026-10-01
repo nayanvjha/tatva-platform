@@ -1,0 +1,49 @@
+name: eas-build
+
+# Manual EAS builds (spec §17 day 5: "EAS preview build job, manual trigger acceptable").
+# Needs the repository secret EXPO_TOKEN (an Expo access token for the account that owns
+# @nayanvjha/tatva) and the variable EAS_ENABLED=true. Credentials stay on EAS servers.
+
+on:
+  workflow_dispatch:
+    inputs:
+      profile:
+        description: eas.json build profile
+        required: true
+        default: development
+        type: choice
+        options: [development, development-simulator, preview]
+      platform:
+        description: Platform
+        required: true
+        default: android
+        type: choice
+        options: [android, ios, all]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: vars.EAS_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: apps/mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+      - name: Queue the build (does not wait; follow the link in the log)
+        env:
+          EAS_PROJECT_ID: ${{ vars.EAS_PROJECT_ID }}
+        run: eas build --profile "${{ inputs.profile }}" --platform "${{ inputs.platform }}" --non-interactive --no-wait

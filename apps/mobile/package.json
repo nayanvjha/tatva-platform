@@ -11,7 +11,8 @@
     "typecheck": "tsc --noEmit",
     "lint": "node ../../scripts/lint-tokens.mjs src && eslint .",
     "test": "jest --ci --maxWorkers=2",
-    "doctor": "expo-doctor"
+    "doctor": "expo-doctor",
+    "eas-build-post-install": "cd ../.. && pnpm turbo run build --filter=@tatva/mobile^..."
   },
   "dependencies": {
     "@expo-google-fonts/ibm-plex-sans": "^0.4.1",
