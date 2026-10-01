@@ -1,4 +1,4 @@
-import type { SmsSender } from './sms-sender';
+import type { OtpSmsKind, SmsSender } from './sms-sender';
 
 /**
  * MSG91 OTP send (DLT template), ported from Rapidry's client with its fixes: a hard timeout,
@@ -9,10 +9,18 @@ export class Msg91SmsSender implements SmsSender {
   constructor(
     private readonly authKey: string,
     private readonly templateId: string,
+    private readonly stepUpTemplateId: string | undefined,
     private readonly fetchImpl: typeof fetch = fetch,
   ) {}
 
-  async sendOtp(phoneE164: string, code: string): Promise<{ providerRef: string | null }> {
+  async sendOtp(
+    phoneE164: string,
+    code: string,
+    kind: OtpSmsKind,
+  ): Promise<{ providerRef: string | null }> {
+    const templateId = kind === 'step_up' ? this.stepUpTemplateId : this.templateId;
+    // No registered NTF-02 template: the send fails and the challenge is marked failed.
+    if (!templateId) throw new Error('MSG91 step-up template not configured');
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 5_000);
     try {
@@ -25,7 +33,7 @@ export class Msg91SmsSender implements SmsSender {
           accept: 'application/json',
         },
         body: JSON.stringify({
-          template_id: this.templateId,
+          template_id: templateId,
           short_url: '0',
           recipients: [{ mobiles: phoneE164.replace('+', ''), otp: code }],
         }),

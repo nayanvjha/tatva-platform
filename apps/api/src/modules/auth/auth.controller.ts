@@ -6,6 +6,8 @@ import {
   type OtpVerifyResult,
 } from '@tatva/contracts';
 import type { Request } from 'express';
+import type { ActorRequest } from '../../common/access/access.guard';
+import { ApiError } from '../../common/errors/api-error';
 import { Access, Public } from '../../common/access/access.decorator';
 import { ANY_STATE, CurrentUser, type UserActor } from '../../common/access/current-user.decorator';
 import { ZodPipe } from '../../common/validation/zod.pipe';
@@ -22,14 +24,25 @@ export class AuthController {
     private readonly auth: AuthService,
   ) {}
 
+  /**
+   * Sign-in needs no session; a step-up code (08 §1.4) needs one, and for `deletion_request` the
+   * account must be active or suspended (a pending deletion cannot be requested twice).
+   */
   @Post('otp/request')
   @HttpCode(202)
-  @Public()
+  @Access({ realm: 'app', auth: 'optional' })
   request(
     @Body(new ZodPipe(OtpRequest)) body: OtpRequest,
-    @Req() req: Request,
+    @Req() req: ActorRequest,
   ): Promise<OtpRequestAccepted> {
-    return this.otp.request(body.phone, req.ip);
+    if (!('purpose' in body) || body.purpose !== 'step_up') {
+      return this.otp.request(body.phone, req.ip);
+    }
+    const actor = req.actor;
+    if (actor?.kind !== 'user') throw new ApiError('UNAUTHENTICATED');
+    if (actor.status === 'pending_consent') throw new ApiError('CONSENT_REQUIRED');
+    if (actor.status === 'deletion_pending') throw new ApiError('DELETION_PENDING');
+    return this.otp.requestStepUp(actor.userId, body.step_up_action, req.ip);
   }
 
   @Post('otp/verify')

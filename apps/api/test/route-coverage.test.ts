@@ -34,19 +34,21 @@ describe('route coverage', () => {
     }
   });
 
-  it('exposes exactly the declared surface (P1 platform, P3 identity slices 1 and 2)', () => {
+  it('exposes exactly the declared surface (P1 platform, P3 identity slices 1 to 4)', () => {
     const surface = h.app
       .get(RouteCatalogue)
       .routes()
       .map((r) => `${r.method} ${r.path} ${r.access?.auth}`)
       .sort();
     expect(surface).toEqual([
+      'DELETE /api/v1/me/deletion-request session',
       'GET /api/v1/admin/me staff',
       'GET /api/v1/app/status none',
       'GET /api/v1/health none',
       'GET /api/v1/health/ready none',
       'GET /api/v1/legal/notices/current none',
       'GET /api/v1/me session',
+      'GET /api/v1/me/deletion-preview session',
       'PATCH /api/v1/me session',
       'PATCH /api/v1/me/active-role session',
       'PATCH /api/v1/me/roles session',
@@ -58,9 +60,10 @@ describe('route coverage', () => {
       'POST /api/v1/admin/auth/password/set none',
       'POST /api/v1/auth/logout session',
       'POST /api/v1/auth/logout-all session',
-      'POST /api/v1/auth/otp/request none',
+      'POST /api/v1/auth/otp/request optional',
       'POST /api/v1/auth/otp/verify none',
       'POST /api/v1/me/consents session',
+      'POST /api/v1/me/deletion-request session',
     ]);
   });
 });

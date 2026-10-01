@@ -30,6 +30,10 @@ export function messageFor(err: unknown): string {
       return `Too many attempts. Try again in ${minutes ?? 1} ${minutes === 1 ? 'minute' : 'minutes'}.`;
     case 'SERVICE_UNAVAILABLE':
       return 'Sign-in is briefly unavailable. Try again in a minute.';
+    case 'DELETION_ALREADY_PENDING':
+      return 'Deletion is already requested for this account.';
+    case 'DELETION_PENDING':
+      return 'This account is scheduled for deletion. Restore it to continue.';
     case 'MAINTENANCE':
       return 'Tatva is being updated. Try again shortly.';
     default:

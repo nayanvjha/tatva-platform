@@ -3,15 +3,23 @@ import { z } from './zod';
 const isoInstant = z.iso.datetime({ offset: false });
 
 /**
- * POST /auth/otp/request (08 §2.1). Native amendment (MVP-D-114): unchanged.
- * `purpose = step_up` arrives with account deletion in P3; until then only sign_in exists.
+ * POST /auth/otp/request (08 §2.1, §1.4). Sign-in carries the phone; a step-up request carries no
+ * phone (the server uses the account's number) and needs a session. Only the `deletion_request`
+ * action exists in P3; `data_export_download` arrives with the data export (SC-25).
  */
-export const OtpRequest = z
+export const OtpSignInRequest = z
   .object({
     phone: z.string().min(10).max(20),
     purpose: z.literal('sign_in').optional(),
   })
   .strict();
+export type OtpSignInRequest = z.infer<typeof OtpSignInRequest>;
+export const StepUpAction = z.enum(['deletion_request']);
+export type StepUpAction = z.infer<typeof StepUpAction>;
+export const OtpStepUpRequest = z
+  .object({ purpose: z.literal('step_up'), step_up_action: StepUpAction })
+  .strict();
+export const OtpRequest = z.union([OtpSignInRequest, OtpStepUpRequest]);
 export type OtpRequest = z.infer<typeof OtpRequest>;
 
 export const OtpRequestAccepted = z

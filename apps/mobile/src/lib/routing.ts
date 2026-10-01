@@ -12,8 +12,10 @@ export function routeFor(next: NextStep): Href {
       return '/onboarding/role';
     case 'home':
       return '/home';
+    case 'restore':
+      return '/account/delete';
     default:
-      // Suspended (A-17) and deletion restore (A-20) screens arrive later in P3.
+      // The suspended screen (A-17) arrives later in P3.
       return '/account';
   }
 }

@@ -26,5 +26,6 @@ describe('routeFor', () => {
     expect(routeFor('name')).toBe('/onboarding/name');
     expect(routeFor('role')).toBe('/onboarding/role');
     expect(routeFor('home')).toBe('/home');
+    expect(routeFor('restore')).toBe('/account/delete');
   });
 });

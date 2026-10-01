@@ -60,6 +60,7 @@ export const EnvSchema = z
       ),
     MSG91_AUTH_KEY: z.string().min(10).optional(),
     MSG91_OTP_TEMPLATE_ID: z.string().min(5).optional(),
+    MSG91_STEP_UP_TEMPLATE_ID: z.string().min(5).optional(),
     RELEASE: z.string().min(1).max(64).default('dev'),
   })
   .superRefine((env, ctx) => {

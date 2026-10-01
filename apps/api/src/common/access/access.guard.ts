@@ -7,7 +7,7 @@ import {
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { type DbHandle, schema } from '@tatva/db';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import type { Request } from 'express';
 import { DB } from '../../infra/infra.module';
 import { SessionService } from '../../modules/auth/session.service';
@@ -98,13 +98,27 @@ export class AccessGuard implements CanActivate {
       throw new ApiError('UNAUTHENTICATED');
     }
     const session = await this.sessions.resolve(token);
-    if (!session) throw new ApiError('SESSION_EXPIRED');
+    if (!session) {
+      // A stale token on an optional route (for example sign-in from a device that was signed
+      // out elsewhere) is treated as a guest rather than blocking the request.
+      if (policy.auth === 'optional') {
+        req.actor = { kind: 'guest' };
+        return true;
+      }
+      throw new ApiError('SESSION_EXPIRED');
+    }
 
     const [user] = await this.db.db
       .select({ status: schema.users.status, activeRole: schema.users.activeRole })
       .from(schema.users)
       .where(eq(schema.users.id, session.userId));
-    if (!user || user.status === 'deleted') throw new ApiError('SESSION_EXPIRED');
+    if (!user || user.status === 'deleted') {
+      if (policy.auth === 'optional') {
+        req.actor = { kind: 'guest' };
+        return true;
+      }
+      throw new ApiError('SESSION_EXPIRED');
+    }
 
     const actor: Actor = {
       kind: 'user',
@@ -120,12 +134,28 @@ export class AccessGuard implements CanActivate {
 
     if (!policy.states.includes(user.status)) {
       const code = STATE_ERROR[user.status];
-      throw new ApiError(code);
+      throw new ApiError(code, await this.stateDetails(session.userId, user.status));
     }
     if (policy.role !== 'any' && user.activeRole !== policy.role) {
       throw new ApiError('ROLE_REQUIRED', { required_role: policy.role });
     }
     return true;
+  }
+
+  /** DELETION_PENDING carries `execute_after` so the app can show A-20 without another call. */
+  private async stateDetails(userId: string, status: UserState): Promise<Record<string, unknown>> {
+    if (status !== 'deletion_pending') return {};
+    const [row] = await this.db.db
+      .select({ executeAfter: schema.dataRequests.executeAfter })
+      .from(schema.dataRequests)
+      .where(
+        and(
+          eq(schema.dataRequests.userId, userId),
+          eq(schema.dataRequests.kind, 'deletion'),
+          eq(schema.dataRequests.status, 'pending'),
+        ),
+      );
+    return { execute_after: row?.executeAfter?.toISOString() ?? null };
   }
 
   /**

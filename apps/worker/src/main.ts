@@ -4,6 +4,7 @@ import { Queue, Worker } from 'bullmq';
 import { Redis } from 'ioredis';
 import pino from 'pino';
 import { loadWorkerEnv } from './env';
+import { DELETION_JOB, runDeletion } from './jobs/deletion';
 import { PURGE_JOB, runPurge } from './jobs/purge';
 import { QUEUE, SCHEDULE } from './queues';
 
@@ -35,6 +36,14 @@ async function main(): Promise<void> {
       opts: { removeOnComplete: 100, removeOnFail: 500 },
     },
   );
+  await maintenance.upsertJobScheduler(
+    DELETION_JOB,
+    { pattern: SCHEDULE.every15min, tz: 'UTC' },
+    {
+      name: DELETION_JOB,
+      opts: { removeOnComplete: 100, removeOnFail: 500 },
+    },
+  );
 
   const worker = new Worker(
     QUEUE.maintenance,
@@ -42,6 +51,11 @@ async function main(): Promise<void> {
       if (job.name === PURGE_JOB) {
         const result = await runPurge(db.sql);
         log.info({ job: job.name, ...result }, 'purge completed');
+        return result;
+      }
+      if (job.name === DELETION_JOB) {
+        const result = await runDeletion(db.sql);
+        log.info({ job: job.name, ...result }, 'deletion completed');
         return result;
       }
       throw new Error(`unknown job ${job.name}`);

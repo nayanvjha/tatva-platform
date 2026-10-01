@@ -1,5 +1,5 @@
 import { Logger } from '@nestjs/common';
-import type { SmsSender } from './sms-sender';
+import type { OtpSmsKind, SmsSender } from './sms-sender';
 
 /**
  * Local and test only (refused elsewhere by env validation): writes the code to the API log so
@@ -7,11 +7,15 @@ import type { SmsSender } from './sms-sender';
  */
 export class DevLogSmsSender implements SmsSender {
   private readonly logger = new Logger('DevSms');
-  readonly sent: { phone: string; code: string }[] = [];
+  readonly sent: { phone: string; code: string; kind: OtpSmsKind }[] = [];
 
-  sendOtp(phoneE164: string, code: string): Promise<{ providerRef: string | null }> {
-    this.sent.push({ phone: phoneE164, code });
-    this.logger.warn({ phone_last2: phoneE164.slice(-2) }, `DEV ONLY one-time code: ${code}`);
+  sendOtp(
+    phoneE164: string,
+    code: string,
+    kind: OtpSmsKind = 'sign_in',
+  ): Promise<{ providerRef: string | null }> {
+    this.sent.push({ phone: phoneE164, code, kind });
+    this.logger.warn({ phone_last2: phoneE164.slice(-2), kind }, `DEV ONLY one-time code: ${code}`);
     return Promise.resolve({ providerRef: null });
   }
 }

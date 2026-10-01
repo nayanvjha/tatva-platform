@@ -6,4 +6,5 @@ export const QUEUE = {
 /** Repeatable schedules (cron, UTC). */
 export const SCHEDULE = {
   hourly: '5 * * * *',
+  every15min: '*/15 * * * *',
 } as const;

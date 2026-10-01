@@ -22,7 +22,7 @@ describe('migrations', () => {
   it('applies batch M1 once and skips it on the next run', async () => {
     const again = await migrate(temp.sql);
     expect(again.applied).toEqual([]);
-    expect(again.skipped).toEqual(['0001', '0002']);
+    expect(again.skipped).toEqual(['0001', '0002', '0003']);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });
 
@@ -136,5 +136,27 @@ describe('constraints that protect the data model', () => {
       temp.sql`INSERT INTO idempotency_keys (user_id, scope, key, request_hash)
                VALUES (${u!.id}, 'POST /x', gen_random_uuid(), 'nothex')`,
     ).rejects.toThrow(/idem_hash_ck/);
+  });
+
+  it('allows one open deletion per user and requires a future execute_after', async () => {
+    const [u] = await temp.sql<
+      { id: string }[]
+    >`INSERT INTO users (phone) VALUES ('+919812345672') RETURNING id`;
+    await expect(
+      temp.sql`INSERT INTO data_requests (user_id, kind, status) VALUES (${u!.id}, 'deletion', 'pending')`,
+    ).rejects.toThrow(/data_requests_deletion_ck/);
+    await expect(
+      temp.sql`INSERT INTO data_requests (user_id, kind, status, execute_after)
+               VALUES (${u!.id}, 'deletion', 'requested', now() + interval '14 days')`,
+    ).rejects.toThrow(/data_requests_status_kind_ck/);
+    await temp.sql`INSERT INTO data_requests (user_id, kind, status, execute_after)
+                   VALUES (${u!.id}, 'deletion', 'pending', now() + interval '14 days')`;
+    await expect(
+      temp.sql`INSERT INTO data_requests (user_id, kind, status, execute_after)
+               VALUES (${u!.id}, 'deletion', 'pending', now() + interval '14 days')`,
+    ).rejects.toThrow(/data_requests_open_uq/);
+    await expect(
+      temp.sql`UPDATE data_requests SET status = 'cancelled' WHERE user_id = ${u!.id}`,
+    ).rejects.toThrow(/data_requests_cancelled_ck/);
   });
 });

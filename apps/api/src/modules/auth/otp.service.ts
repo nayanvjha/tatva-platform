@@ -1,5 +1,5 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { type OtpRequestAccepted } from '@tatva/contracts';
+import { type OtpRequestAccepted, type StepUpAction } from '@tatva/contracts';
 import { normalisePhone } from '@tatva/core';
 import { type DbHandle, schema } from '@tatva/db';
 import { and, desc, eq, gt, isNull, lt, sql } from 'drizzle-orm';
@@ -32,6 +32,10 @@ const RateSettings = z
     otp_verify_fail_per_ip_hour: z.number().int().positive(),
   })
   .passthrough();
+
+type Target =
+  | { phone: string; purpose: 'sign_in' }
+  | { phone: string; purpose: 'step_up'; userId: string; action: StepUpAction };
 
 export interface VerifiedPhone {
   phone: string;
@@ -75,6 +79,29 @@ export class OtpService {
 
   async request(rawPhone: string, ip: string | undefined): Promise<OtpRequestAccepted> {
     const phone = this.normalise(rawPhone);
+    return this.issue({ phone, purpose: 'sign_in' }, ip);
+  }
+
+  /**
+   * Step-up code (08 §1.4): sent to the account's own number for one protected action. It lives in
+   * the same table with `purpose = step_up`, so it can never sign anyone in, and a sign-in code can
+   * never confirm the action. Phone limits (L-1 to L-3, locks) are shared with sign-in.
+   */
+  async requestStepUp(
+    userId: string,
+    action: StepUpAction,
+    ip: string | undefined,
+  ): Promise<OtpRequestAccepted> {
+    const [user] = await this.db.db
+      .select({ phone: schema.users.phone })
+      .from(schema.users)
+      .where(eq(schema.users.id, userId));
+    if (!user?.phone) throw new ApiError('UNAUTHENTICATED');
+    return this.issue({ phone: user.phone, purpose: 'step_up', userId, action }, ip);
+  }
+
+  private async issue(target: Target, ip: string | undefined): Promise<OtpRequestAccepted> {
+    const { phone } = target;
     const phoneHash = this.phoneHash(phone);
     const policy = await this.settings.get('auth.otp', OtpPolicy);
     const rate = await this.settings.get('limits.rate', RateSettings);
@@ -82,7 +109,7 @@ export class OtpService {
     await this.assertNotLocked(phoneHash);
     await this.strict(
       { id: 'L-1a', limit: 1, windowS: policy.resend_after_s },
-      `p:${phoneHash}`,
+      target.purpose === 'sign_in' ? `p:${phoneHash}` : `p:${phoneHash}:${target.action}`,
       'OTP_COOLDOWN',
     );
     await this.strict({ id: 'L-1', limit: policy.per_phone_15min, windowS: 900 }, `p:${phoneHash}`);
@@ -98,21 +125,17 @@ export class OtpService {
     const code = randomOtp();
     const id = randomUUID();
     await this.db.db.transaction(async (tx) => {
-      // A new request supersedes any open challenge for the same phone and purpose.
+      // A new request supersedes any open challenge for the same phone and purpose (and action).
       await tx
         .update(schema.otpChallenges)
         .set({ consumedAt: sql`now()` })
-        .where(
-          and(
-            eq(schema.otpChallenges.phoneHash, phoneHash),
-            eq(schema.otpChallenges.purpose, 'sign_in'),
-            isNull(schema.otpChallenges.consumedAt),
-          ),
-        );
+        .where(and(this.openFor(phoneHash, target), isNull(schema.otpChallenges.consumedAt)));
       await tx.insert(schema.otpChallenges).values({
         id,
         phoneHash,
-        purpose: 'sign_in',
+        purpose: target.purpose,
+        userId: target.purpose === 'step_up' ? target.userId : null,
+        stepUpAction: target.purpose === 'step_up' ? target.action : null,
         codeHash: this.codeHash(id, code),
         ip: ip ?? null,
         expiresAt: sql`now() + make_interval(secs => ${policy.ttl_s})`,
@@ -120,7 +143,7 @@ export class OtpService {
     });
 
     try {
-      const { providerRef } = await this.sms.sendOtp(phone, code);
+      const { providerRef } = await this.sms.sendOtp(phone, code, target.purpose);
       await this.db.db
         .update(schema.otpChallenges)
         .set({ smsStatus: 'sent', providerRef })
@@ -142,7 +165,43 @@ export class OtpService {
   /** Verifies and consumes the latest open sign-in code. Throws OTP_* errors on failure. */
   async verify(rawPhone: string, code: string, ip: string | undefined): Promise<VerifiedPhone> {
     const phone = this.normalise(rawPhone);
-    const phoneHash = this.phoneHash(phone);
+    const challengeId = await this.consume({ phone, purpose: 'sign_in' }, code, ip);
+    return { phone, challengeId };
+  }
+
+  /**
+   * Verifies and consumes the caller's latest open step-up code for `action` (08 §1.4): same
+   * attempt cap, single use, 5-minute expiry and phone lock as sign-in.
+   */
+  async verifyStepUp(
+    userId: string,
+    action: StepUpAction,
+    code: string,
+    ip: string | undefined,
+  ): Promise<void> {
+    const [user] = await this.db.db
+      .select({ phone: schema.users.phone })
+      .from(schema.users)
+      .where(eq(schema.users.id, userId));
+    if (!user?.phone) throw new ApiError('UNAUTHENTICATED');
+    await this.consume({ phone: user.phone, purpose: 'step_up', userId, action }, code, ip);
+  }
+
+  private openFor(phoneHash: string, target: Target) {
+    return target.purpose === 'sign_in'
+      ? and(
+          eq(schema.otpChallenges.phoneHash, phoneHash),
+          eq(schema.otpChallenges.purpose, 'sign_in'),
+        )
+      : and(
+          eq(schema.otpChallenges.userId, target.userId),
+          eq(schema.otpChallenges.purpose, 'step_up'),
+          eq(schema.otpChallenges.stepUpAction, target.action),
+        );
+  }
+
+  private async consume(target: Target, code: string, ip: string | undefined): Promise<string> {
+    const phoneHash = this.phoneHash(target.phone);
     const policy = await this.settings.get('auth.otp', OtpPolicy);
     const rate = await this.settings.get('limits.rate', RateSettings);
 
@@ -157,13 +216,7 @@ export class OtpService {
     const [challenge] = await this.db.db
       .select()
       .from(schema.otpChallenges)
-      .where(
-        and(
-          eq(schema.otpChallenges.phoneHash, phoneHash),
-          eq(schema.otpChallenges.purpose, 'sign_in'),
-          isNull(schema.otpChallenges.consumedAt),
-        ),
-      )
+      .where(and(this.openFor(phoneHash, target), isNull(schema.otpChallenges.consumedAt)))
       .orderBy(desc(schema.otpChallenges.createdAt))
       .limit(1);
     if (!challenge || challenge.expiresAt.getTime() <= Date.now())
@@ -200,7 +253,7 @@ export class OtpService {
       .returning({ id: schema.otpChallenges.id });
     if (!consumed) throw new ApiError('OTP_EXPIRED');
     await this.guarded(() => this.limits.reset(`otp-wrong:${phoneHash}`));
-    return { phone, challengeId: challenge.id };
+    return challenge.id;
   }
 
   private async recordFailure(

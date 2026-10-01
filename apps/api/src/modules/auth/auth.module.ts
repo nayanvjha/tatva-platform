@@ -11,6 +11,7 @@ import { SMS_SENDER } from './sms/sms-sender';
 @Module({
   imports: [MeModule],
   controllers: [AuthController],
+  exports: [OtpService],
   providers: [
     OtpService,
     AuthService,
@@ -19,7 +20,11 @@ import { SMS_SENDER } from './sms/sms-sender';
       inject: [ENV],
       useFactory: (env: Env) =>
         env.SMS_PROVIDER === 'msg91'
-          ? new Msg91SmsSender(env.MSG91_AUTH_KEY!, env.MSG91_OTP_TEMPLATE_ID!)
+          ? new Msg91SmsSender(
+              env.MSG91_AUTH_KEY!,
+              env.MSG91_OTP_TEMPLATE_ID!,
+              env.MSG91_STEP_UP_TEMPLATE_ID,
+            )
           : new DevLogSmsSender(),
     },
   ],

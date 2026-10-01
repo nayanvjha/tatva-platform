@@ -48,8 +48,26 @@ Verified end to end on the local API: code request → verify → new `pending_c
 
 Verified in the browser against the local API: setup link → password → QR enrolment → console as super admin; sign out → `/login`; email and password → two-factor code → console.
 
+## Slice 4 (day 9): account deletion (A-20)
+
+| Item | Status | Where |
+|---|---|---|
+| Step-up code (`purpose = step_up`, `deletion_request`): session required, no phone in the body, sent to the account's number, own cooldown, shared phone limits and locks; isolated from sign-in in both directions | IMPLEMENTED | `apps/api/src/modules/auth/otp.service.ts` (D-P3-18) |
+| Migration 0003 `data_requests` (07 §3.3.3) with the open-request unique index and all CHECKs | IMPLEMENTED | `packages/db/migrations/0003_data_requests.sql` (D-P3-19) |
+| `GET /me/deletion-preview` | IMPLEMENTED (conversation, consultation and portfolio counts are 0 because those tables do not exist yet) | `apps/api/src/modules/deletion` |
+| `POST /me/deletion-request`: step-up code, idempotency key, L-11 (3 a day), 14-day grace from `deletion.grace_days`, every session revoked, audited | IMPLEMENTED | same (D-P3-23) |
+| `DELETE /me/deletion-request`: restore to active (or suspended if it was), session rotated, audited; repeat answers 404 | IMPLEMENTED | same (D-P3-20) |
+| `GET /me` `deletion` block; `DELETION_PENDING` errors carry `execute_after`; sign-in during grace routes to `restore` | IMPLEMENTED | `me.service.ts`, `access.guard.ts` |
+| J-10 deletion job every 15 minutes: erases P3 data and writes the tombstone; the number can register again | PARTIAL (P3 tables only; later phases add their steps) | `apps/worker/src/jobs/deletion.ts` (D-P3-22) |
+| Cancel consultations at request (REQ-DEL-006), NTF-37/38/39, exception check, PostHog deletion, erasure ledger | DEFERRED / BLOCKED | D-P3-22 |
+| J-09 purge of `otp_challenges` after 24 hours | IMPLEMENTED | `apps/worker/src/jobs/purge.ts` (D-P3-25) |
+| App: A-20 consequences, step-up code, scheduled confirmation (device signed out), restore state; Account rows "Delete account" and, during grace, "Restore my account" | IMPLEMENTED | `apps/mobile/src/app/account/delete.tsx`, `(tabs)/account.tsx` (D-P3-24) |
+| Tests | 8 API end-to-end (`apps/api/test/deletion.e2e.test.ts`), 1 database constraint test, 3 worker tests (J-10 erasure, resume, J-09 codes), 2 app screen tests | |
+
+Verified against the local API with curl: sign in, consent, preview, step-up code, deletion (201; the old token answers 401), sign in again during grace (`next: restore`, `deletion` filled), restore (status `active`).
+
 ## Remaining in P3
 
-1. Deletion with step-up OTP and 14-day grace (A-20), deletion executor; consent withdrawal; A-09 account.
+1. Consent withdrawal and the rest of A-09 account.
 2. A-17 suspended, A-23 maintenance (done in P1), A-16 force update (`min_supported_version` on `GET /app/status`).
-3. Notification core (outbox, in-app rows) and the rest of batch M2 (`data_requests`, `notifications`, `notification_deliveries`, `notification_preferences`).
+3. Notification core (outbox, in-app rows) and the rest of batch M2 (`notifications`, `notification_deliveries`, `notification_preferences`).

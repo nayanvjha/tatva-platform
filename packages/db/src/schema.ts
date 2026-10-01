@@ -2,7 +2,7 @@
  * Drizzle mirror of the SQL migrations, used only for typed queries.
  * The SQL files in ../migrations are the source of truth (07 v1.1 §6); this file never
  * generates migrations. `schema.test.ts` checks it against the migrated database so the
- * two cannot drift. Batch M1 only (P1); later batches add their tables here.
+ * two cannot drift. Each migration adds its tables here.
  */
 import { sql } from 'drizzle-orm';
 import {
@@ -62,6 +62,26 @@ export const analyticsForwardState = pgEnum('analytics_forward_state', [
   'sent',
   'never',
   'held',
+]);
+
+export const dataRequestKind = pgEnum('data_request_kind', ['deletion', 'export']);
+export const dataRequestStatus = pgEnum('data_request_status', [
+  'pending',
+  'requested',
+  'processing',
+  'ready',
+  'completed',
+  'cancelled',
+  'expired',
+  'failed',
+  'exception',
+]);
+export const dataRequestResolution = pgEnum('data_request_resolution', [
+  'resume',
+  'legal_hold',
+  'cancelled',
+  'completed_manually',
+  'regenerated',
 ]);
 
 export const users = pgTable('users', {
@@ -270,6 +290,31 @@ export const consents = pgTable('consents', {
   createdAt: tstz('created_at').notNull().defaultNow(),
 });
 
+export const dataRequests = pgTable('data_requests', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id')
+    .notNull()
+    .references(() => users.id),
+  kind: dataRequestKind('kind').notNull(),
+  status: dataRequestStatus('status').notNull(),
+  requestedAt: tstz('requested_at').notNull().defaultNow(),
+  executeAfter: tstz('execute_after'),
+  startedAt: tstz('started_at'),
+  completedAt: tstz('completed_at'),
+  cancelledAt: tstz('cancelled_at'),
+  exportFileId: uuid('export_file_id'),
+  readyAt: tstz('ready_at'),
+  expiresAt: tstz('expires_at'),
+  failureCode: text('failure_code'),
+  exceptionNote: text('exception_note'),
+  resolution: dataRequestResolution('resolution'),
+  resolutionNote: text('resolution_note'),
+  resolvedAt: tstz('resolved_at'),
+  resolvedByStaffId: uuid('resolved_by_staff_id').references(() => staff.id),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
+});
+
 /** Tables owned by batch M1, in creation order. Used by the schema drift test. */
 export const M1_TABLES = [
   'users',
@@ -286,4 +331,7 @@ export const M1_TABLES = [
 /** Tables created by migration 0002 (first part of batch M2, P3). */
 export const M2_AUTH_TABLES = ['otp_challenges', 'sessions', 'consents'] as const;
 
-export const ALL_TABLES = [...M1_TABLES, ...M2_AUTH_TABLES] as const;
+/** Tables created by migration 0003 (P3 account deletion). */
+export const M2_DATA_REQUEST_TABLES = ['data_requests'] as const;
+
+export const ALL_TABLES = [...M1_TABLES, ...M2_AUTH_TABLES, ...M2_DATA_REQUEST_TABLES] as const;

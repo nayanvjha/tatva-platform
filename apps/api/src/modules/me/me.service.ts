@@ -2,7 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import type { Me, NextStep } from '@tatva/contracts';
 import { phoneLast2 } from '@tatva/core';
 import { type DbHandle, schema } from '@tatva/db';
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, desc, eq, inArray } from 'drizzle-orm';
 import { ApiError } from '../../common/errors/api-error';
 import { DB } from '../../infra/infra.module';
 import { LegalNoticesService } from './legal-notices.service';
@@ -63,6 +63,18 @@ export class MeService {
       .from(schema.userRoles)
       .where(eq(schema.userRoles.userId, userId));
     const consent = await this.consentState(userId, user.status, runner);
+    const [deletion] = await runner
+      .select()
+      .from(schema.dataRequests)
+      .where(
+        and(
+          eq(schema.dataRequests.userId, userId),
+          eq(schema.dataRequests.kind, 'deletion'),
+          inArray(schema.dataRequests.status, ['pending', 'processing', 'exception']),
+        ),
+      )
+      .orderBy(desc(schema.dataRequests.requestedAt))
+      .limit(1);
     const roleList = roles.map((r) => r.role).sort();
     return {
       id: user.id,
@@ -94,8 +106,15 @@ export class MeService {
         user.status === 'suspended' && user.suspendedAt && user.suspensionReasonCode
           ? { reason_code: user.suspensionReasonCode, since: user.suspendedAt.toISOString() }
           : null,
-      // data_requests (deletion) and professionals arrive later in P3 and in P4.
-      deletion: null,
+      deletion: deletion
+        ? {
+            request_id: deletion.id,
+            status: deletion.status,
+            requested_at: deletion.requestedAt.toISOString(),
+            execute_after: deletion.executeAfter?.toISOString() ?? null,
+          }
+        : null,
+      // Professionals arrive in P4.
       professional: null,
       created_at: user.createdAt.toISOString(),
     };

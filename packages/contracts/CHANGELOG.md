@@ -33,3 +33,13 @@ Records every contract change with date and reason (08 §1.18).
 - Schemas `StaffRole`, `AdminLogin`, `AdminChallenge`, `AdminCode`, `AdminEnrolStart`, `AdminEnrolment`, `StaffPassword`
   (at least 12 characters), `AdminPasswordSet`, `AdminMe`; constant `ADMIN_SESSION_COOKIE = "__Host-tatva_admin"`.
 - `AdminMe.active_grants` is always empty until break-glass grants are built (MVP-D-119).
+
+## 0.5.0 (1 October 2026, P3 identity, slice 4: account deletion)
+
+- `POST /auth/otp/request` accepts `{ purpose: "step_up", step_up_action: "deletion_request" }` with a session and
+  no phone (08 §1.4). `data_export_download` is not accepted yet (SC-25).
+- `GET /me/deletion-preview` (`DeletionPreview`), `POST /me/deletion-request` (`DeletionRequestCreate` →
+  201 `DeletionRequest`, `Idempotency-Key` required), `DELETE /me/deletion-request`.
+- Native amendment (MVP-D-114): `DELETE /me/deletion-request` answers 200 `DeletionRestoreResult { user, session }`
+  because restoring rotates the session and the app has no cookie.
+- `Me.deletion` is filled while a deletion request is pending; `DELETION_PENDING` errors carry `execute_after`.

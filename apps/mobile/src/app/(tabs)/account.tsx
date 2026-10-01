@@ -1,6 +1,6 @@
 import { Me, RoleAddResult } from '@tatva/contracts';
 import { router } from 'expo-router';
-import { ArrowLeftRight, LogOut, Plus, UserRound } from 'lucide-react-native';
+import { ArrowLeftRight, LogOut, Plus, Trash2, UserRound } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
@@ -9,6 +9,7 @@ import { Card, Divider, ListRow } from '@/components/Display';
 import { EmptyState } from '@/components/EmptyState';
 import { BottomSheet, useToast } from '@/components/Overlays';
 import { Screen } from '@/components/Screen';
+import { RestrictedNotice } from '@/components/States';
 import { Text } from '@/components/Text';
 import { api } from '@/lib/api';
 import { useAppStatus } from '@/lib/app-status';
@@ -21,7 +22,7 @@ const LABEL: Record<Role, string> = { homeowner: 'Homeowner', professional: 'Pro
 
 /**
  * Signed out: the sign-in entry. Signed in: A-09 Account (first part): who you are, role switch
- * (A-07) for dual-role accounts, adding the other role, and sign out.
+ * (A-07) for dual-role accounts, adding the other role, delete account (A-20) and sign out.
  */
 export default function AccountScreen() {
   const { state: auth, signOut, signIn, setMe } = useAuth();
@@ -119,6 +120,23 @@ export default function AccountScreen() {
     }
   }
 
+  if (me.status === 'deletion_pending') {
+    return (
+      <Screen title="Account">
+        <RestrictedNotice kind="deletion_pending" />
+        <View>
+          <ListRow
+            title="Restore my account"
+            icon={UserRound}
+            onPress={() => router.push('/account/delete')}
+          />
+          <Divider inset />
+          <ListRow title="Sign out" icon={LogOut} onPress={() => void signOut()} />
+        </View>
+      </Screen>
+    );
+  }
+
   return (
     <Screen title="Account">
       <Card>
@@ -157,6 +175,13 @@ export default function AccountScreen() {
         )}
         <Divider inset />
         <ListRow title="Sign out" icon={LogOut} onPress={() => void signOut()} />
+        <Divider inset />
+        <ListRow
+          title="Delete account"
+          icon={Trash2}
+          destructive
+          onPress={() => router.push('/account/delete')}
+        />
       </View>
       {error && !sheet ? (
         <Text variant="small" tone="danger" accessibilityRole="alert">

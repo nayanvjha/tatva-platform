@@ -28,7 +28,7 @@ describe('J-09 purge', () => {
         (${active!.id}, 'POST /x', gen_random_uuid(), ${hash}, now(), now() + interval '23 hours')`;
 
     const result = await runPurge(sql);
-    expect(result).toEqual({ idempotencyKeys: 1, pendingConsentUsers: 1 });
+    expect(result).toEqual({ otpChallenges: 0, idempotencyKeys: 1, pendingConsentUsers: 1 });
 
     const ids = (await sql<{ id: string }[]>`SELECT id FROM users`).map((r) => r.id).sort();
     expect(ids).toEqual([fresh!.id, active!.id].sort());
@@ -38,6 +38,24 @@ describe('J-09 purge', () => {
   });
 
   it('is safe to run again', async () => {
-    expect(await runPurge(temp.sql)).toEqual({ idempotencyKeys: 0, pendingConsentUsers: 0 });
+    expect(await runPurge(temp.sql)).toEqual({
+      otpChallenges: 0,
+      idempotencyKeys: 0,
+      pendingConsentUsers: 0,
+    });
+  });
+
+  it('drops one-time codes after 24 hours but keeps an active lock', async () => {
+    const sql = temp.sql;
+    const hash = 'b'.repeat(64);
+    await sql`
+      INSERT INTO otp_challenges (phone_hash, code_hash, created_at, expires_at, locked_until) VALUES
+        (${hash}, ${hash}, now() - interval '25 hours', now() - interval '24 hours', NULL),
+        (${hash}, ${hash}, now() - interval '25 hours', now() - interval '24 hours', now() + interval '1 hour'),
+        (${hash}, ${hash}, now(), now() + interval '5 minutes', NULL)`;
+    const result = await runPurge(sql);
+    expect(result.otpChallenges).toBe(1);
+    const [left] = await sql<{ n: number }[]>`SELECT count(*)::int AS n FROM otp_challenges`;
+    expect(left?.n).toBe(2);
   });
 });
