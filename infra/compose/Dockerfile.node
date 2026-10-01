@@ -1,11 +1,14 @@
 # Builds the API or the worker (ARG APP=api|worker) as a small arm64 image for the t4g box.
 # Build from the repository root: docker build -f infra/compose/Dockerfile.node --build-arg APP=api .
+# The context is filtered by the root .dockerignore (no .env files, local data or the mobile app).
+# Migrations ship inside the api image: node node_modules/@tatva/db/dist/cli.js migrate
 FROM node:22.22.0-bookworm-slim AS build
 ARG APP
 WORKDIR /repo
 RUN corepack enable
 COPY . .
-RUN pnpm install --frozen-lockfile \
+RUN test -n "${APP}" \
+ && pnpm install --frozen-lockfile --filter "@tatva/${APP}..." \
  && pnpm turbo run build --filter=@tatva/${APP}... \
  && pnpm --filter @tatva/${APP} deploy --prod --legacy /out
 

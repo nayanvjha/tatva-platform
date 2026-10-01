@@ -4,6 +4,9 @@
   "private": true,
   "description": "Tatva background jobs (BullMQ on Valkey): purges, and later notifications, media and deletion",
   "main": "dist/main.js",
+  "files": [
+    "dist"
+  ],
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "dev": "tsc -p tsconfig.build.json --watch --preserveWatchOutput & node --watch --env-file-if-exists=.env dist/main.js",

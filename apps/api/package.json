@@ -4,6 +4,9 @@
   "private": true,
   "description": "Tatva NestJS modular monolith (member realm /api/v1, staff realm /api/v1/admin)",
   "main": "dist/main.js",
+  "files": [
+    "dist"
+  ],
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "dev": "tsc -p tsconfig.build.json --watch --preserveWatchOutput & node --watch --env-file-if-exists=.env dist/main.js",

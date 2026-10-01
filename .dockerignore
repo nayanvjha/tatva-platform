@@ -1,0 +1,27 @@
+# Build context for infra/compose/Dockerfile.*: source only. Never secrets, local data or
+# build output from the developer's machine (pnpm deploy copies whole package directories).
+**/.env
+**/.env.*
+!**/.env.example
+**/*.local
+.local
+.git
+.github
+.turbo
+**/.turbo
+**/node_modules
+**/dist
+**/.next
+**/coverage
+**/test-results
+**/playwright-report
+**/*.log
+apps/mobile
+infra/terraform
+**/*.p8
+**/*.p12
+**/*.jks
+**/*.keystore
+**/google-services.json
+**/GoogleService-Info.plist
+**/credentials.json

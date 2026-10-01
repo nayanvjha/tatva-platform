@@ -50,6 +50,20 @@ services:
     restart: unless-stopped
     env_file: [./env/web.env]
 
+  # One-off, run by the deploy step before `up -d`: docker compose run --rm migrate
+  # Uses the migration owner's connection (env/migrate.env), not the API's application role.
+  migrate:
+    image: ${ECR_REGISTRY:?}/tatva-api:${RELEASE:?}
+    profiles: ['migrate']
+    env_file: [./env/migrate.env]
+    command: ['node', 'node_modules/@tatva/db/dist/cli.js', 'migrate']
+
+  seed:
+    image: ${ECR_REGISTRY:?}/tatva-api:${RELEASE:?}
+    profiles: ['migrate']
+    env_file: [./env/migrate.env]
+    command: ['node', 'node_modules/@tatva/db/dist/cli.js', 'seed']
+
   valkey:
     image: valkey/valkey:8
     restart: unless-stopped
