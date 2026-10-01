@@ -5,7 +5,7 @@ const base = {
   APP_ENV: 'local',
   DATABASE_URL: 'postgres://postgres@127.0.0.1:5433/tatva',
   VALKEY_URL: 'redis://127.0.0.1:6380',
-  OTP_HMAC_KEY: 'test-only-otp-hmac-key-0123456789abcdef',
+  OTP_HMAC_KEY: 'k'.repeat(40),
 };
 
 describe('loadEnv', () => {
@@ -40,7 +40,7 @@ describe('loadEnv', () => {
         SENTRY_DSN: 'https://key@o0.ingest.sentry.io/1',
         TRUST_PROXY_HOPS: '1',
         SMS_PROVIDER: 'msg91',
-        MSG91_AUTH_KEY: 'test-only-msg91-key',
+        MSG91_AUTH_KEY: 'm'.repeat(20),
         MSG91_OTP_TEMPLATE_ID: 'tmpl-1',
       }).APP_ENV,
     ).toBe('production');

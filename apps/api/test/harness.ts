@@ -39,7 +39,7 @@ export async function createHarness(
     LOG_LEVEL: 'silent',
     SETTINGS_CACHE_MS: '0',
     TRUST_PROXY_HOPS: '0',
-    OTP_HMAC_KEY: 'test-only-otp-hmac-key-0123456789abcdef',
+    OTP_HMAC_KEY: 'k'.repeat(40),
     SMS_PROVIDER: 'dev_log',
   });
 
