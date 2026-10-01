@@ -180,11 +180,61 @@
           "server_time": {
             "type": "string",
             "format": "date-time"
+          },
+          "min_supported_version": {
+            "type": "object",
+            "properties": {
+              "android": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "pattern": "^\\d+\\.\\d+\\.\\d+$"
+              },
+              "ios": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "pattern": "^\\d+\\.\\d+\\.\\d+$"
+              }
+            },
+            "required": [
+              "android",
+              "ios"
+            ],
+            "additionalProperties": false
+          },
+          "latest_version": {
+            "type": "object",
+            "properties": {
+              "android": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "pattern": "^\\d+\\.\\d+\\.\\d+$"
+              },
+              "ios": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "pattern": "^\\d+\\.\\d+\\.\\d+$"
+              }
+            },
+            "required": [
+              "android",
+              "ios"
+            ],
+            "additionalProperties": false
           }
         },
         "required": [
           "maintenance",
-          "server_time"
+          "server_time",
+          "min_supported_version",
+          "latest_version"
         ],
         "additionalProperties": false
       }
