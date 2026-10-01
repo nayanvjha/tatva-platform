@@ -1,0 +1,17 @@
+import { SetMetadata } from '@nestjs/common';
+
+export interface RateLimitPolicy {
+  id: string;
+  limit: number;
+  windowS: number;
+  key: 'ip' | 'user';
+}
+
+export const RATE_LIMIT_KEY = 'tatva:rate-limit';
+export const SKIP_RATE_LIMIT_KEY = 'tatva:skip-rate-limit';
+
+/** A route-specific bucket (a row of 08 §1.13). Routes without one get L-29 or L-30. */
+export const RateLimit = (policy: RateLimitPolicy) => SetMetadata(RATE_LIMIT_KEY, policy);
+
+/** Health probes only: the load balancer polls them from one address. */
+export const SkipRateLimit = () => SetMetadata(SKIP_RATE_LIMIT_KEY, true);

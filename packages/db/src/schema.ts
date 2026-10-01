@@ -1,0 +1,229 @@
+/**
+ * Drizzle mirror of the SQL migrations, used only for typed queries.
+ * The SQL files in ../migrations are the source of truth (07 v1.1 §6); this file never
+ * generates migrations. `schema.test.ts` checks it against the migrated database so the
+ * two cannot drift. Batch M1 only (P1); later batches add their tables here.
+ */
+import { sql } from 'drizzle-orm';
+import {
+  bigint,
+  boolean,
+  customType,
+  inet,
+  jsonb,
+  pgEnum,
+  pgTable,
+  primaryKey,
+  smallint,
+  text,
+  timestamp,
+  uuid,
+} from 'drizzle-orm/pg-core';
+
+const citext = customType<{ data: string }>({ dataType: () => 'citext' });
+const bytea = customType<{ data: Buffer }>({ dataType: () => 'bytea' });
+const tstz = (name: string) => timestamp(name, { withTimezone: true, mode: 'date' });
+
+export const userRole = pgEnum('user_role', ['homeowner', 'professional']);
+export const userStatus = pgEnum('user_status', [
+  'pending_consent',
+  'active',
+  'suspended',
+  'deletion_pending',
+  'deleted',
+]);
+export const staffRole = pgEnum('staff_role', ['ops', 'support', 'super_admin']);
+export const staffStatus = pgEnum('staff_status', ['invited', 'active', 'disabled']);
+export const legalNoticeKind = pgEnum('legal_notice_kind', ['privacy', 'terms']);
+export const moderationReasonCode = pgEnum('moderation_reason_code', [
+  'spam',
+  'abuse',
+  'fake',
+  'copyright',
+  'inappropriate',
+  'unsafe_image',
+  'no_violation',
+  'fake_identity',
+  'copyright_repeat',
+  'fraud_suspected',
+  'verification_revoked',
+  'other',
+]);
+export const actorType = pgEnum('actor_type', ['user', 'staff', 'system']);
+export const analyticsSource = pgEnum('analytics_source', ['server', 'client']);
+export const analyticsActor = pgEnum('analytics_actor', ['user', 'guest', 'staff', 'system']);
+export const analyticsForwardState = pgEnum('analytics_forward_state', [
+  'pending',
+  'sent',
+  'never',
+  'held',
+]);
+
+export const users = pgTable('users', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  phone: text('phone'),
+  name: text('name'),
+  email: citext('email'),
+  emailVerifiedAt: tstz('email_verified_at'),
+  emailVerificationTokenHash: text('email_verification_token_hash'),
+  emailVerificationExpiresAt: tstz('email_verification_expires_at'),
+  citySlug: text('city_slug').notNull().default('gurugram'),
+  activeRole: userRole('active_role'),
+  status: userStatus('status').notNull().default('pending_consent'),
+  suspendedAt: tstz('suspended_at'),
+  suspensionReasonCode: moderationReasonCode('suspension_reason_code'),
+  locale: text('locale').notNull().default('en-IN'),
+  pushQuietHours: boolean('push_quiet_hours').notNull().default(true),
+  homeownerOnboardedAt: tstz('homeowner_onboarded_at'),
+  contactWarningSeenAt: tstz('contact_warning_seen_at'),
+  lastSeenAt: tstz('last_seen_at'),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
+  deletedAt: tstz('deleted_at'),
+});
+
+export const userRoles = pgTable(
+  'user_roles',
+  {
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    role: userRole('role').notNull(),
+    createdAt: tstz('created_at').notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.role] })],
+);
+
+export const staff = pgTable('staff', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  email: citext('email').notNull(),
+  name: text('name').notNull(),
+  role: staffRole('role').notNull(),
+  status: staffStatus('status').notNull().default('invited'),
+  passwordHash: text('password_hash'),
+  totpSecretEncrypted: bytea('totp_secret_encrypted'),
+  totpKeyVersion: smallint('totp_key_version'),
+  totpEnrolledAt: tstz('totp_enrolled_at'),
+  totpLastStep: bigint('totp_last_step', { mode: 'number' }),
+  inviteTokenHash: text('invite_token_hash'),
+  inviteExpiresAt: tstz('invite_expires_at'),
+  invitedByStaffId: uuid('invited_by_staff_id'),
+  failedLogins: smallint('failed_logins').notNull().default(0),
+  lockedUntil: tstz('locked_until'),
+  lastLoginAt: tstz('last_login_at'),
+  disabledAt: tstz('disabled_at'),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
+});
+
+export const staffSessions = pgTable('staff_sessions', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  staffId: uuid('staff_id')
+    .notNull()
+    .references(() => staff.id, { onDelete: 'cascade' }),
+  tokenHash: text('token_hash'),
+  mfaVerifiedAt: tstz('mfa_verified_at'),
+  mfaAttempts: smallint('mfa_attempts').notNull().default(0),
+  ip: inet('ip'),
+  userAgent: text('user_agent'),
+  expiresAt: tstz('expires_at').notNull(),
+  lastSeenAt: tstz('last_seen_at'),
+  revokedAt: tstz('revoked_at'),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+});
+
+export const legalNotices = pgTable('legal_notices', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  kind: legalNoticeKind('kind').notNull(),
+  version: text('version').notNull(),
+  language: text('language').notNull().default('en'),
+  bodyUrl: text('body_url').notNull(),
+  summary: jsonb('summary').notNull(),
+  purposes: text('purposes')
+    .array()
+    .notNull()
+    .default(sql`'{}'`),
+  materialChange: boolean('material_change').notNull().default(false),
+  isPlaceholder: boolean('is_placeholder').notNull().default(true),
+  effectiveAt: tstz('effective_at').notNull(),
+  createdByStaffId: uuid('created_by_staff_id').references(() => staff.id),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+});
+
+export const auditLog = pgTable('audit_log', {
+  id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
+  actorType: actorType('actor_type').notNull(),
+  actorId: uuid('actor_id'),
+  action: text('action').notNull(),
+  entityType: text('entity_type').notNull(),
+  entityId: uuid('entity_id'),
+  before: jsonb('before'),
+  after: jsonb('after'),
+  reason: text('reason'),
+  requestId: text('request_id'),
+  ip: inet('ip'),
+  userAgent: text('user_agent'),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+});
+
+export const settings = pgTable('settings', {
+  key: text('key').primaryKey(),
+  value: jsonb('value').notNull(),
+  description: text('description'),
+  updatedByStaffId: uuid('updated_by_staff_id').references(() => staff.id),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
+});
+
+export const analyticsEvents = pgTable('analytics_events', {
+  id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
+  eventId: uuid('event_id').notNull(),
+  name: text('name').notNull(),
+  schemaVersion: smallint('schema_version').notNull(),
+  source: analyticsSource('source').notNull(),
+  actorType: analyticsActor('actor_type').notNull(),
+  userId: uuid('user_id'),
+  anonymousId: uuid('anonymous_id'),
+  staffId: uuid('staff_id'),
+  role: userRole('role'),
+  entityId: uuid('entity_id'),
+  props: jsonb('props')
+    .notNull()
+    .default(sql`'{}'::jsonb`),
+  occurredAt: tstz('occurred_at').notNull(),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  forwardState: analyticsForwardState('forward_state').notNull().default('pending'),
+  forwardedAt: tstz('forwarded_at'),
+});
+
+export const idempotencyKeys = pgTable(
+  'idempotency_keys',
+  {
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    scope: text('scope').notNull(),
+    key: uuid('key').notNull(),
+    requestHash: text('request_hash').notNull(),
+    responseStatus: smallint('response_status'),
+    resourceType: text('resource_type'),
+    resourceId: uuid('resource_id'),
+    createdAt: tstz('created_at').notNull().defaultNow(),
+    expiresAt: tstz('expires_at')
+      .notNull()
+      .default(sql`now() + interval '24 hours'`),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.scope, t.key] })],
+);
+
+/** Tables owned by batch M1, in creation order. Used by the schema drift test. */
+export const M1_TABLES = [
+  'users',
+  'user_roles',
+  'staff',
+  'staff_sessions',
+  'legal_notices',
+  'audit_log',
+  'settings',
+  'analytics_events',
+  'idempotency_keys',
+] as const;

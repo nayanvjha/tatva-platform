@@ -1,0 +1,39 @@
+{
+  "name": "@tatva/db",
+  "version": "0.1.0",
+  "private": true,
+  "description": "PostgreSQL 16 schema (SQL-first migrations), migration runner, seeds and the Drizzle schema",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist",
+    "migrations",
+    "seeds"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "migrate": "node dist/cli.js migrate",
+    "seed": "node dist/cli.js seed",
+    "status": "node dist/cli.js status"
+  },
+  "dependencies": {
+    "drizzle-orm": "^0.45.3",
+    "postgres": "^3.4.9"
+  },
+  "devDependencies": {
+    "vitest": "^3.2.4"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./testing": {
+      "types": "./dist/testing/temp-database.d.ts",
+      "default": "./dist/testing/temp-database.js"
+    }
+  }
+}

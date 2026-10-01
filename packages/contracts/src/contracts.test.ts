@@ -1,0 +1,72 @@
+import { describe, expect, it } from 'vitest';
+import {
+  AppStatus,
+  ERROR_CODES,
+  ERROR_STATUS,
+  ErrorEnvelope,
+  MaintenanceSetting,
+  UUID_PATTERN,
+} from './index';
+import { buildOpenApiDocument } from './openapi/document';
+
+describe('error catalogue', () => {
+  it('maps every code to a 4xx or 5xx status', () => {
+    for (const code of ERROR_CODES) {
+      expect(ERROR_STATUS[code]).toBeGreaterThanOrEqual(400);
+      expect(ERROR_STATUS[code]).toBeLessThan(600);
+    }
+  });
+
+  it('keeps the statuses the API contract fixes', () => {
+    expect(ERROR_STATUS.MAINTENANCE).toBe(503);
+    expect(ERROR_STATUS.OTP_LOCKED).toBe(423);
+    expect(ERROR_STATUS.IDEMPOTENCY_KEY_REUSED).toBe(422);
+    expect(ERROR_STATUS.NOT_FOUND).toBe(404);
+  });
+});
+
+describe('schemas', () => {
+  it('accepts a well-formed error envelope and rejects unknown codes and extra keys', () => {
+    const ok = {
+      error: { code: 'NOT_FOUND', message: 'Not found.', details: {}, request_id: 'r' },
+    };
+    expect(ErrorEnvelope.safeParse(ok).success).toBe(true);
+    expect(ErrorEnvelope.safeParse({ error: { ...ok.error, code: 'NOPE' } }).success).toBe(false);
+    expect(ErrorEnvelope.safeParse({ ...ok, stack: 'x' }).success).toBe(false);
+  });
+
+  it('validates the maintenance setting strictly', () => {
+    const seed = { enabled: false, message_key: null, starts_at: null, ends_at: null };
+    expect(MaintenanceSetting.safeParse(seed).success).toBe(true);
+    expect(MaintenanceSetting.safeParse({ enabled: 'yes' }).success).toBe(false);
+    expect(
+      MaintenanceSetting.safeParse({ ...seed, ends_at: '2026-10-07T11:00:00+05:30' }).success,
+    ).toBe(false);
+  });
+
+  it('requires server_time in AppStatus', () => {
+    const maintenance = { enabled: false, message_key: null, starts_at: null, ends_at: null };
+    expect(AppStatus.safeParse({ maintenance }).success).toBe(false);
+    expect(
+      AppStatus.safeParse({ maintenance, server_time: '2026-10-01T10:00:00.000Z' }).success,
+    ).toBe(true);
+  });
+
+  it('recognises UUIDs for request ids and idempotency keys', () => {
+    expect(UUID_PATTERN.test('3f8e8a4e-2b1c-4d8e-9a57-0f6c2d1b7e10')).toBe(true);
+    expect(UUID_PATTERN.test('not-a-uuid')).toBe(false);
+  });
+});
+
+describe('openapi', () => {
+  it('generates a 3.1 document with the P1 paths', () => {
+    const doc = buildOpenApiDocument();
+    expect(doc.openapi).toBe('3.1.0');
+    expect(Object.keys(doc.paths ?? {}).sort()).toEqual([
+      '/app/status',
+      '/health',
+      '/health/ready',
+    ]);
+    expect(doc.components?.schemas?.AppStatus).toBeDefined();
+  });
+});

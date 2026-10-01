@@ -1,0 +1,308 @@
+/*
+ * Tatva MVP design tokens v1.0, 30 September 2026
+ * Status: PROPOSED. Depends on MVP-D-006 (blocker B-6, PENDING FOUNDER DECISION).
+ * Source of truth: tatva-tokens.json in this folder. This file is the reference CSS output.
+ * Palette: ivory + bronze, copied from tatva-website/src/styles/base.css (branch v6), commit 3ded639.
+ *   tatva-website/src/styles/tokens.css on v6 is a stale file (retired terracotta, not imported) and is not a source.
+ * Rule: a palette change edits only the primitive colour block below. Screen code uses semantic and component tokens only.
+ * Dark theme: LATER. The ember primitives are dark-section colours, used by the ImageViewer only. No dark theme block ships.
+ * Spec: 14-MVP-DEFINITION/06-TATVA-DESIGN-SYSTEM.md
+ */
+
+/* Metric fallbacks, as in tatva-website/src/styles/base.css (branch v6) (Spectral is 100.6% of Georgia's width, Plex is 100% of Arial's). */
+@font-face { font-family: 'Spectral Fallback'; src: local('Georgia'); size-adjust: 100.6%; }
+@font-face { font-family: 'Plex Fallback'; src: local('Arial'), local('Helvetica Neue'); size-adjust: 100%; }
+
+:root {
+  color-scheme: light;
+
+  /* 1. Primitive colours (tier 1). Values exactly as tatva-website/src/styles/base.css (branch v6) unless marked ADDED. */
+  --tv-color-chalk-1: #F9F6EE;
+  --tv-color-chalk-2: #F3EEE4;
+  --tv-color-chalk-3: #EAE4D8;
+  --tv-color-surface: #FCFAF7;
+  --tv-color-white: #FFFFFF;
+  --tv-color-ink-1: #1E1D1A;
+  --tv-color-ink-2: #4A453E;
+  --tv-color-ink-3: #6B675F;
+  --tv-color-n1: #E3DCD0;
+  --tv-color-n2: #CFC6B8;
+  --tv-color-n3: #A69C90;
+  --tv-color-n4: #7C7466;  /* ADDED, doc 41 */
+  --tv-color-n5: #57514A;
+  --tv-color-brand: #7D5D2E;
+  --tv-color-brand-hover: #8A6A3C;
+  --tv-color-brand-pressed: #6E5228;
+  --tv-color-brand-soft: #EFE6D6;
+  --tv-color-brand-subtle: #F5EFE4;
+  --tv-color-on-brand: #FFFFFF;
+  --tv-color-tag: #ECE8E4;
+  --tv-color-olive: #6F7358;
+  --tv-color-olive-soft: #E6E7DC;
+  --tv-color-ok: #2E7256;
+  --tv-color-ok-soft: #DBEDE3;
+  --tv-color-warn: #8A5A10;
+  --tv-color-warn-soft: #F6E3D2;
+  --tv-color-err: #8E1B33;
+  --tv-color-err-soft: #F5DBD4;
+  --tv-color-info: #2F5D7C;  /* ADDED, doc 41 */
+  --tv-color-info-soft: #DCE7EF;  /* ADDED, doc 41 */
+  --tv-color-ember-bg: #1E1D1A;
+  --tv-color-ember-bg2: #26241F;
+  --tv-color-ember-surface: #2A2723;
+  --tv-color-ember-border: #3E3933;
+  --tv-color-ember-text: #F3EEE7;
+  --tv-color-ember-text2: #BEB4A9;
+  --tv-color-ember-text3: #9E9488;
+  --tv-color-ember-brand: #C9A46B;
+  --tv-color-ember-on-brand: #1E1D1A;
+  --tv-color-ember-ok: #57B487;
+  --tv-color-ember-err: #E5786A;
+
+  /* 2. Semantic colours (tier 2). Screen code uses these. */
+  --tv-bg-page: var(--tv-color-chalk-1);
+  --tv-bg-subtle: var(--tv-color-chalk-2);
+  --tv-bg-sunken: var(--tv-color-chalk-3);
+  --tv-surface-card: var(--tv-color-surface);
+  --tv-surface-raised: var(--tv-color-white);
+  --tv-surface-selected: var(--tv-color-brand-soft);
+  --tv-surface-inverse: var(--tv-color-ink-1);
+  --tv-text-primary: var(--tv-color-ink-1);
+  --tv-text-secondary: var(--tv-color-ink-2);
+  --tv-text-tertiary: var(--tv-color-ink-3);
+  --tv-text-placeholder: var(--tv-color-ink-3);
+  --tv-text-disabled: var(--tv-color-n3);
+  --tv-text-link: var(--tv-color-brand);
+  --tv-text-on-action: var(--tv-color-on-brand);
+  --tv-text-on-inverse: var(--tv-color-white);
+  --tv-text-on-image: var(--tv-color-white);
+  --tv-border-subtle: var(--tv-color-n1);
+  --tv-border-default: var(--tv-color-n2);
+  --tv-border-control: var(--tv-color-n4);
+  --tv-border-strong: var(--tv-color-ink-1);
+  --tv-border-selected: var(--tv-color-brand);
+  --tv-border-error: var(--tv-color-err);
+  --tv-action-primary-bg: var(--tv-color-brand);
+  --tv-action-primary-bg-hover: var(--tv-color-brand-hover);
+  --tv-action-primary-bg-pressed: var(--tv-color-brand-pressed);
+  --tv-action-primary-text: var(--tv-color-on-brand);
+  --tv-action-secondary-text: var(--tv-color-ink-1);
+  --tv-action-secondary-border: var(--tv-color-n2);
+  --tv-action-secondary-bg-hover: var(--tv-color-white);
+  --tv-action-tertiary-text: var(--tv-color-brand);
+  --tv-action-tertiary-bg-hover: var(--tv-color-brand-subtle);
+  --tv-action-destructive-text: var(--tv-color-err);
+  --tv-action-destructive-bg: var(--tv-color-err);
+  --tv-action-destructive-bg-soft: var(--tv-color-err-soft);
+  --tv-action-selected-bg: var(--tv-color-brand);
+  --tv-action-selected-text: var(--tv-color-on-brand);
+  --tv-focus-ring: var(--tv-color-brand);
+  --tv-focus-halo: var(--tv-color-brand-soft);
+  --tv-status-success-text: var(--tv-color-ok);
+  --tv-status-success-bg: var(--tv-color-ok-soft);
+  --tv-status-warning-text: var(--tv-color-warn);
+  --tv-status-warning-bg: var(--tv-color-warn-soft);
+  --tv-status-danger-text: var(--tv-color-err);
+  --tv-status-danger-bg: var(--tv-color-err-soft);
+  --tv-status-info-text: var(--tv-color-info);
+  --tv-status-info-bg: var(--tv-color-info-soft);
+  --tv-status-neutral-text: var(--tv-color-ink-2);
+  --tv-status-neutral-bg: var(--tv-color-tag);
+  --tv-verified-icon: var(--tv-color-brand);
+  --tv-verified-text: var(--tv-color-ink-1);
+  --tv-verified-bg: var(--tv-color-brand-soft);
+  --tv-viewer-bg: var(--tv-color-ember-bg);
+  --tv-viewer-text: var(--tv-color-ember-text);
+  --tv-viewer-text-secondary: var(--tv-color-ember-text2);
+  --tv-selection-bg: var(--tv-color-brand-soft);
+  --tv-overlay-scrim: rgba(30, 29, 26, 0.55); /* [PROPOSED] */
+  --tv-overlay-image: linear-gradient(to top, rgba(30, 29, 26, 0.72) 0%, rgba(30, 29, 26, 0.35) 55%, rgba(30, 29, 26, 0) 100%);
+
+  /* 3. Type */
+  --tv-font-family-display: 'Spectral', 'Spectral Fallback', Georgia, serif;
+  --tv-font-family-text: 'IBM Plex Sans', 'Plex Fallback', system-ui, sans-serif;
+  --tv-font-family-devanagari: 'IBM Plex Sans Devanagari', 'Noto Sans Devanagari', sans-serif; /* [PROPOSED] */
+  --tv-font-weight-regular: 400;
+  --tv-font-weight-medium: 500;
+  --tv-type-numeric: tabular-nums lining-nums;
+  --tv-type-display-family: var(--tv-font-family-display);
+  --tv-type-display-weight: 500;
+  --tv-type-display-size: 32px;
+  --tv-type-display-line: 36px;
+  --tv-type-display-tracking: -0.02em;
+  --tv-type-title-1-family: var(--tv-font-family-display);
+  --tv-type-title-1-weight: 500;
+  --tv-type-title-1-size: 26px;
+  --tv-type-title-1-line: 32px;
+  --tv-type-title-1-tracking: -0.01em;
+  --tv-type-title-2-family: var(--tv-font-family-display);
+  --tv-type-title-2-weight: 500;
+  --tv-type-title-2-size: 21px;
+  --tv-type-title-2-line: 27px;
+  --tv-type-title-2-tracking: 0em;
+  --tv-type-title-3-family: var(--tv-font-family-text);
+  --tv-type-title-3-weight: 500;
+  --tv-type-title-3-size: 18px;
+  --tv-type-title-3-line: 24px;
+  --tv-type-title-3-tracking: 0em;
+  --tv-type-body-lg-family: var(--tv-font-family-text);
+  --tv-type-body-lg-weight: 400;
+  --tv-type-body-lg-size: 17px;
+  --tv-type-body-lg-line: 28px;
+  --tv-type-body-lg-tracking: 0em;
+  --tv-type-body-family: var(--tv-font-family-text);
+  --tv-type-body-weight: 400;
+  --tv-type-body-size: 15px;
+  --tv-type-body-line: 22px;
+  --tv-type-body-tracking: 0em;
+  --tv-type-small-family: var(--tv-font-family-text);
+  --tv-type-small-weight: 400;
+  --tv-type-small-size: 14px;
+  --tv-type-small-line: 22px;
+  --tv-type-small-tracking: 0em;
+  --tv-type-caption-family: var(--tv-font-family-text);
+  --tv-type-caption-weight: 400;
+  --tv-type-caption-size: 13px;
+  --tv-type-caption-line: 20px;
+  --tv-type-caption-tracking: 0em;
+  --tv-type-label-family: var(--tv-font-family-text);
+  --tv-type-label-weight: 500;
+  --tv-type-label-size: 15px;
+  --tv-type-label-line: 20px;
+  --tv-type-label-tracking: 0em;
+  --tv-type-eyebrow-family: var(--tv-font-family-text);
+  --tv-type-eyebrow-weight: 500;
+  --tv-type-eyebrow-size: 12px;
+  --tv-type-eyebrow-line: 20px;
+  --tv-type-eyebrow-tracking: 0.12em;
+
+  /* 4. Spacing (4 px base) */
+  --tv-space-0: 0px;
+  --tv-space-2: 2px;
+  --tv-space-4: 4px;
+  --tv-space-8: 8px;
+  --tv-space-12: 12px;
+  --tv-space-16: 16px;
+  --tv-space-20: 20px;
+  --tv-space-24: 24px;
+  --tv-space-32: 32px;
+  --tv-space-40: 40px;
+  --tv-space-48: 48px;
+  --tv-space-56: 56px;
+  --tv-space-64: 64px;
+  --tv-space-80: 80px;
+
+  /* 5. Radius */
+  --tv-radius-ctl: 9999px;
+  --tv-radius-img: 16px;
+  --tv-radius-card: 20px;
+  --tv-radius-tile: 12px;
+  --tv-radius-field: 14px;
+  --tv-radius-xs: 4px;
+
+  /* 6. Borders */
+  --tv-border-width-hairline: 1px;
+  --tv-border-width-focus: 2px;
+  --tv-border-width-indicator: 2px;
+  --tv-border-focus-offset: 3px;
+  --tv-border-halo: 3px;
+
+  /* 7. Elevation (tatva-website/src/styles/base.css, branch v6) */
+  --tv-shadow-soft: 0 1px 2px rgba(30, 29, 26, 0.04), 0 10px 30px -12px rgba(30, 29, 26, 0.12);
+  --tv-shadow-lift: 0 2px 6px rgba(30, 29, 26, 0.05), 0 24px 48px -20px rgba(30, 29, 26, 0.18);
+
+  /* 8. Motion */
+  --tv-motion-easing-enter: cubic-bezier(0.16, 1, 0.3, 1);
+  --tv-motion-easing-micro: cubic-bezier(0.2, 0, 0, 1);
+  --tv-motion-duration-press: 120ms;
+  --tv-motion-duration-colour: 150ms;
+  --tv-motion-duration-hover: 180ms;
+  --tv-motion-duration-page: 200ms;
+  --tv-motion-duration-lift: 220ms;
+  --tv-motion-duration-sheet: 240ms;
+  --tv-motion-duration-toast: 4000ms;
+
+  /* 9. Layout */
+  --tv-layout-gutter: 20px;
+  --tv-layout-content-max: 1280px;
+  --tv-layout-reading-max: 720px; /* [PROPOSED] */
+  --tv-layout-measure: 34em;
+  --tv-layout-nav-height: 64px;
+  --tv-layout-bottom-nav-height: 64px; /* [PROPOSED] */
+  --tv-layout-side-nav-width: 240px; /* [PROPOSED] */
+  /* Breakpoints cannot be used inside media queries as custom properties; they are listed for JS: md 768px, lg 1024px, xl 1280px. */
+  --tv-z-base: 0;
+  --tv-z-sticky: 10;
+  --tv-z-nav: 20;
+  --tv-z-overlay: 30;
+  --tv-z-dialog: 40;
+  --tv-z-toast: 50;
+
+  /* 10. Component tokens (tier 3) */
+  --tv-button-height-sm: 40px;
+  --tv-button-height-md: 48px;
+  --tv-button-height-lg: 56px;
+  --tv-button-padding-x-sm: 20px;
+  --tv-button-padding-x-md: 24px;
+  --tv-button-padding-x-lg: 32px;
+  --tv-button-gap: 8px;
+  --tv-icon-button-size: 44px;
+  --tv-field-height: 52px;
+  --tv-field-padding-x: 18px;
+  --tv-search-height: 56px;
+  --tv-chip-height: 44px;
+  --tv-chip-padding-x: 18px;
+  --tv-tag-height: 28px;
+  --tv-tag-padding-x: 12px;
+  --tv-icon-tile-size: 52px;
+  --tv-category-size: 64px;
+  --tv-avatar-size-xs: 24px;
+  --tv-avatar-size-sm: 32px;
+  --tv-avatar-size-md: 40px;
+  --tv-avatar-size-lg: 56px;
+  --tv-avatar-size-xl: 96px;
+  --tv-icon-size-sm: 16px;
+  --tv-icon-size-md: 20px;
+  --tv-icon-size-lg: 24px;
+  --tv-icon-stroke: 1.5px;
+  --tv-dialog-max-width: 480px;
+  --tv-sheet-max-width: 640px;
+  --tv-bubble-max-width: 75%;
+  --tv-otp-cell-width: 48px;
+  --tv-otp-cell-height: 52px;
+  --tv-row-min-height: 56px;
+  --tv-row-min-height-dense: 44px;
+  --tv-status-pill-height: 28px;
+  --tv-badge-min-size: 20px;
+  --tv-control-size: 20px;
+  --tv-switch-width: 44px;
+  --tv-switch-height: 24px;
+  --tv-target-min: 44px;
+  --tv-target-gap: 8px;
+}
+
+@media (min-width: 768px) {
+  :root { --tv-layout-gutter: 40px; }
+}
+@media (min-width: 1024px) {
+  :root {
+    --tv-type-display-size: 40px;
+    --tv-type-display-line: 44px;
+    --tv-type-title-1-size: 32px;
+    --tv-type-title-1-line: 36px;
+  }
+}
+@media (min-width: 1280px) {
+  :root { --tv-layout-gutter: 64px; --tv-layout-nav-height: 76px; }
+}
+
+/* Hindi (SC-32, SHOULD) [PROPOSED]: Plex Sans Devanagari for all roles; line heights checked in Hindi QA. */
+:root:lang(hi) {
+  --tv-font-family-display: var(--tv-font-family-devanagari);
+  --tv-font-family-text: var(--tv-font-family-devanagari);
+}
+
+/* Reduced motion, as tatva-website/src/styles/base.css (branch v6). */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0.01ms !important; animation: none !important; }
+}

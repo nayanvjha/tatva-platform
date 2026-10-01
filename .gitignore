@@ -1,0 +1,55 @@
+# dependencies and build output
+node_modules/
+dist/
+.next/
+.turbo/
+coverage/
+*.tsbuildinfo
+out/
+
+# environment and secrets: never committed (P1 security order 1)
+.env
+.env.*
+!.env.example
+*.local
+*.pem
+*.p8
+*.p12
+*.jks
+*.keystore
+*.mobileprovision
+credentials/
+credentials.json
+google-services.json
+GoogleService-Info.plist
+
+# expo / native
+apps/mobile/.expo/
+apps/mobile/ios/
+apps/mobile/android/
+apps/mobile/web-build/
+*.ipa
+*.apk
+*.aab
+
+# local services (Postgres 16 cluster, Valkey data) started by infra/local/up.sh
+.local/
+
+# terraform
+**/.terraform/*
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+crash.log
+
+# test artefacts
+playwright-report/
+test-results/
+.maestro/screenshots/
+
+# os
+.DS_Store
+
+# deploy-time env files written from Secrets Manager
+infra/compose/env/*.env

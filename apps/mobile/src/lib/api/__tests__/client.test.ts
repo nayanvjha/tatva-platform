@@ -1,0 +1,97 @@
+import { AppStatus } from '@tatva/contracts';
+import { ApiError, NetworkError, createApiClient } from '../client';
+
+const status = {
+  maintenance: { enabled: false, message_key: null, starts_at: null, ends_at: null },
+  server_time: '2026-10-01T10:00:00.000Z',
+};
+
+function json(body: unknown, init: { status?: number; headers?: Record<string, string> } = {}) {
+  return new Response(JSON.stringify(body), {
+    status: init.status ?? 200,
+    headers: { 'content-type': 'application/json', ...init.headers },
+  });
+}
+
+function client(fetchImpl: jest.Mock, token: string | null = null) {
+  return createApiClient({
+    baseUrl: 'https://api.tatva.test/api/v1',
+    getToken: () => Promise.resolve(token),
+    appVersion: '0.1.0',
+    platform: 'android',
+    fetchImpl: fetchImpl,
+  });
+}
+
+describe('api client', () => {
+  it('sends a UUID request id, app headers and the bearer token, and validates the response', async () => {
+    const fetchImpl = jest.fn().mockResolvedValue(json(status));
+    const result = await client(fetchImpl, 'tok').request('/app/status', { schema: AppStatus });
+    expect(result).toEqual(status);
+    const [url, init] = fetchImpl.mock.calls[0] as [string, RequestInit];
+    const headers = init.headers as Record<string, string>;
+    expect(url).toBe('https://api.tatva.test/api/v1/app/status');
+    expect(headers['x-request-id']).toMatch(/^[0-9a-f-]{36}$/);
+    expect(headers.Authorization).toBe('Bearer tok');
+    expect(headers['x-tatva-platform']).toBe('android');
+  });
+
+  it('omits Authorization when there is no session', async () => {
+    const fetchImpl = jest.fn().mockResolvedValue(json(status));
+    await client(fetchImpl).request('/app/status', { schema: AppStatus });
+    const headers = (fetchImpl.mock.calls[0] as [string, RequestInit])[1].headers as Record<
+      string,
+      string
+    >;
+    expect(headers.Authorization).toBeUndefined();
+  });
+
+  it('turns the error envelope into an ApiError with the server code and request id', async () => {
+    const fetchImpl = jest.fn().mockResolvedValue(
+      json(
+        {
+          error: {
+            code: 'MAINTENANCE',
+            message: 'x',
+            details: { ends_at: null },
+            request_id: 'r-1',
+          },
+        },
+        { status: 503 },
+      ),
+    );
+    await expect(client(fetchImpl).request('/x', { schema: AppStatus })).rejects.toMatchObject({
+      code: 'MAINTENANCE',
+      status: 503,
+      requestId: 'r-1',
+    });
+  });
+
+  it('rejects a response that does not match the contract', async () => {
+    const fetchImpl = jest.fn().mockResolvedValue(json({ maintenance: {} }));
+    await expect(
+      client(fetchImpl).request('/app/status', { schema: AppStatus }),
+    ).rejects.toBeInstanceOf(ApiError);
+  });
+
+  it('retries a GET once after a connection failure, keeping the same request id', async () => {
+    const fetchImpl = jest
+      .fn()
+      .mockRejectedValueOnce(new TypeError('Network request failed'))
+      .mockResolvedValue(json(status));
+    await client(fetchImpl).request('/app/status', { schema: AppStatus });
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+    const ids = fetchImpl.mock.calls.map(
+      (c) => ((c as [string, RequestInit])[1].headers as Record<string, string>)['x-request-id'],
+    );
+    expect(ids[0]).toBe(ids[1]);
+  });
+
+  it('never retries a write', async () => {
+    const fetchImpl = jest.fn().mockRejectedValue(new TypeError('Network request failed'));
+    await expect(
+      client(fetchImpl).request('/x', { method: 'POST', body: {}, schema: AppStatus }),
+    ).rejects.toBeInstanceOf(NetworkError);
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+});

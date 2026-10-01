@@ -1,0 +1,46 @@
+import { NextResponse, type NextRequest } from 'next/server';
+import { buildCsp, createNonce } from './lib/csp';
+import { hostConfigFrom, internalPath, surfaceFor } from './lib/hosts';
+
+/**
+ * Runs before every page: picks the surface from the Host header, rewrites into it, and sets
+ * the per-request CSP nonce, robots policy and HSTS. Static assets are excluded by `matcher`.
+ */
+export function proxy(request: NextRequest) {
+  const config = hostConfigFrom(process.env);
+  const surface = surfaceFor(request.headers.get('host'), config);
+  if (!surface) {
+    return new NextResponse('Not found', {
+      status: 404,
+      headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' },
+    });
+  }
+
+  const deployed = process.env.APP_ENV === 'staging' || process.env.APP_ENV === 'production';
+  const nonce = createNonce();
+  const csp = buildCsp(nonce, { dev: process.env.NODE_ENV === 'development', https: deployed });
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.set('x-nonce', nonce);
+  requestHeaders.set('x-tatva-surface', surface);
+  requestHeaders.set('Content-Security-Policy', csp);
+
+  const url = request.nextUrl.clone();
+  url.pathname = internalPath(surface, url.pathname);
+  const response = NextResponse.rewrite(url, { request: { headers: requestHeaders } });
+
+  response.headers.set('Content-Security-Policy', csp);
+  response.headers.set('X-Frame-Options', 'DENY');
+  const indexable = surface === 'public' && process.env.PUBLIC_INDEXING === 'on';
+  response.headers.set('X-Robots-Tag', indexable ? 'index, follow' : 'noindex, nofollow');
+  if (surface === 'admin') response.headers.set('Cache-Control', 'no-store');
+  if (deployed) {
+    response.headers.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  }
+  return response;
+}
+
+// Every page request, including router prefetches, must pass through the host rewrite:
+// a prefetch that skipped it would miss the surface segment and 404.
+export const config = {
+  matcher: ['/((?!_next/static|_next/image|fonts/|brand/|favicon.ico|healthz).*)'],
+};

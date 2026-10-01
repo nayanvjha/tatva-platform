@@ -1,0 +1,49 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { RouteCatalogue } from '../src/common/access/route-catalogue';
+import { createHarness, type Harness } from './harness';
+
+/**
+ * The permission-coverage gate (spec P1: "an unguarded route fails CI"). It walks every
+ * route of the real application (no test controllers) and fails when a route has no access
+ * policy or declares a realm that does not match its prefix. Unlike Rapidry's test, it does
+ * not rely on a hand-maintained list: a new route is covered the moment it exists.
+ */
+let h: Harness;
+beforeAll(async () => {
+  h = await createHarness({ valkeyDb: 13 });
+});
+afterAll(async () => {
+  await h?.close();
+});
+
+describe('route coverage', () => {
+  it('every route declares an access policy', () => {
+    const routes = h.app.get(RouteCatalogue).routes();
+    expect(routes.length).toBeGreaterThan(0);
+    const missing = routes.filter((r) => !r.access).map((r) => `${r.method} ${r.path}`);
+    expect(missing).toEqual([]);
+  });
+
+  it('admin-realm policies live under /api/v1/admin and nowhere else', () => {
+    for (const r of h.app.get(RouteCatalogue).routes()) {
+      const underAdmin = r.path.startsWith('/api/v1/admin');
+      expect({ route: `${r.method} ${r.path}`, admin: r.access?.realm === 'admin' }).toEqual({
+        route: `${r.method} ${r.path}`,
+        admin: underAdmin,
+      });
+    }
+  });
+
+  it('exposes exactly the P1 surface', () => {
+    const surface = h.app
+      .get(RouteCatalogue)
+      .routes()
+      .map((r) => `${r.method} ${r.path} ${r.access?.auth}`)
+      .sort();
+    expect(surface).toEqual([
+      'GET /api/v1/app/status none',
+      'GET /api/v1/health none',
+      'GET /api/v1/health/ready none',
+    ]);
+  });
+});

@@ -1,0 +1,140 @@
+import { cpSync, mkdtempSync, appendFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { getTableColumns, getTableName, is } from 'drizzle-orm';
+import { PgTable } from 'drizzle-orm/pg-core';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { MIGRATIONS_DIR, migrate, seed, status } from './migrator';
+import * as schema from './schema';
+import { createTempDatabase } from './testing/temp-database';
+
+type Temp = Awaited<ReturnType<typeof createTempDatabase>>;
+let temp: Temp;
+
+beforeAll(async () => {
+  temp = await createTempDatabase();
+});
+afterAll(async () => {
+  await temp?.drop();
+});
+
+describe('migrations', () => {
+  it('applies batch M1 once and skips it on the next run', async () => {
+    const again = await migrate(temp.sql);
+    expect(again.applied).toEqual([]);
+    expect(again.skipped).toContain('0001');
+    expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
+  });
+
+  it('creates exactly the M1 tables', async () => {
+    const rows = await temp.sql<{ table_name: string }[]>`
+      SELECT table_name FROM information_schema.tables
+      WHERE table_schema = 'public' AND table_type = 'BASE TABLE' AND table_name <> 'schema_migrations'`;
+    expect(rows.map((r) => r.table_name).sort()).toEqual([...schema.M1_TABLES].sort());
+  });
+
+  it('refuses to run when an applied migration was edited', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'tatva-mig-'));
+    cpSync(MIGRATIONS_DIR, dir, { recursive: true });
+    appendFileSync(join(dir, '0001_foundation.sql'), '\n-- edited\n');
+    await expect(migrate(temp.sql, dir)).rejects.toThrow(/changed after it was applied/);
+  });
+
+  it('keeps the Drizzle mirror in step with the database columns', async () => {
+    const exported: unknown[] = Object.values(schema);
+    const tables = exported.filter((v): v is PgTable => is(v, PgTable));
+    expect(tables.length).toBe(schema.M1_TABLES.length);
+    for (const table of tables) {
+      const name = getTableName(table);
+      const rows = await temp.sql<{ column_name: string }[]>`
+        SELECT column_name FROM information_schema.columns
+        WHERE table_schema = 'public' AND table_name = ${name}`;
+      const dbColumns = rows.map((r) => r.column_name).sort();
+      const drizzleColumns = Object.values(getTableColumns(table))
+        .map((c) => c.name)
+        .sort();
+      expect({ table: name, columns: drizzleColumns }).toEqual({ table: name, columns: dbColumns });
+    }
+  });
+});
+
+describe('seeds', () => {
+  it('are idempotent', async () => {
+    await seed(temp.sql);
+    const [settingsCount] = await temp.sql<
+      { n: number }[]
+    >`SELECT count(*)::int AS n FROM settings`;
+    const [noticeCount] = await temp.sql<
+      { n: number }[]
+    >`SELECT count(*)::int AS n FROM legal_notices`;
+    expect(settingsCount?.n).toBe(23);
+    expect(noticeCount?.n).toBe(2);
+  });
+
+  it('seed maintenance switched off', async () => {
+    const [row] = await temp.sql<
+      { value: unknown }[]
+    >`SELECT value FROM settings WHERE key = 'maintenance'`;
+    expect(row?.value).toEqual({
+      enabled: false,
+      message_key: null,
+      starts_at: null,
+      ends_at: null,
+    });
+  });
+});
+
+describe('constraints that protect the data model', () => {
+  it('makes audit_log append-only, even for the owner', async () => {
+    await temp.sql`INSERT INTO audit_log (actor_type, action, entity_type) VALUES ('system', 'test.write', 'test')`;
+    await expect(temp.sql`UPDATE audit_log SET action = 'x'`).rejects.toThrow(/append-only/);
+    await expect(temp.sql`DELETE FROM audit_log`).rejects.toThrow(/append-only/);
+  });
+
+  it('requires a reason on staff audit rows', async () => {
+    const [s] = await temp.sql<{ id: string }[]>`
+      INSERT INTO staff (email, name, role) VALUES ('ops@example.test', 'Ops', 'ops') RETURNING id`;
+    await expect(
+      temp.sql`INSERT INTO audit_log (actor_type, actor_id, action, entity_type) VALUES ('staff', ${s!.id}, 'x.y', 'z')`,
+    ).rejects.toThrow(/audit_reason_ck/);
+  });
+
+  it('keeps a pending_consent user free of profile data', async () => {
+    await expect(
+      temp.sql`INSERT INTO users (phone, name) VALUES ('+919812345670', 'Asha')`,
+    ).rejects.toThrow(/users_pending_consent_ck/);
+    await expect(temp.sql`INSERT INTO users (phone) VALUES ('9812345670')`).rejects.toThrow(
+      /users_phone_e164_ck/,
+    );
+  });
+
+  it('never activates staff without a password hash and TOTP', async () => {
+    await expect(
+      temp.sql`INSERT INTO staff (email, name, role, status) VALUES ('x@example.test', 'X', 'ops', 'active')`,
+    ).rejects.toThrow(/staff_active_password_ck/);
+  });
+
+  it('bumps updated_at on update', async () => {
+    // drizzle() switches postgres.js to raw strings for timestamp types; parse explicitly.
+    const [before] = await temp.sql<{ updated_at: string }[]>`
+      SELECT updated_at FROM settings WHERE key = 'maintenance'`;
+    await temp.sql`SELECT pg_sleep(0.01)`;
+    await temp.sql`UPDATE settings SET description = description WHERE key = 'maintenance'`;
+    const [after] = await temp.sql<{ updated_at: string }[]>`
+      SELECT updated_at FROM settings WHERE key = 'maintenance'`;
+    expect(Date.parse(after!.updated_at)).toBeGreaterThan(Date.parse(before!.updated_at));
+  });
+
+  it('validates settings keys and idempotency hashes', async () => {
+    await expect(
+      temp.sql`INSERT INTO settings (key, value) VALUES ('Bad Key', '1')`,
+    ).rejects.toThrow(/settings_key_ck/);
+    const [u] = await temp.sql<
+      { id: string }[]
+    >`INSERT INTO users (phone) VALUES ('+919812345671') RETURNING id`;
+    await expect(
+      temp.sql`INSERT INTO idempotency_keys (user_id, scope, key, request_hash)
+               VALUES (${u!.id}, 'POST /x', gen_random_uuid(), 'nothex')`,
+    ).rejects.toThrow(/idem_hash_ck/);
+  });
+});

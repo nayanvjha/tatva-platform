@@ -1,0 +1,38 @@
+/* EmptyState and ErrorState (06 §12.36, §12.37). */
+.state {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--tv-space-12);
+  max-width: var(--tv-layout-reading-max);
+  padding: var(--tv-space-32) 0;
+}
+
+.icon {
+  display: grid;
+  place-items: center;
+  width: var(--tv-category-size);
+  height: var(--tv-category-size);
+  border-radius: var(--tv-radius-ctl);
+  background: var(--tv-surface-raised);
+  border: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+  color: var(--tv-text-secondary);
+}
+
+.iconDanger {
+  color: var(--tv-status-danger-text);
+}
+
+.body {
+  margin: 0;
+  color: var(--tv-text-secondary);
+  max-width: var(--tv-layout-measure);
+}
+
+.code {
+  margin: 0;
+  color: var(--tv-text-tertiary);
+  font-size: var(--tv-type-caption-size);
+  line-height: var(--tv-type-caption-line);
+  font-variant-numeric: var(--tv-type-numeric);
+}

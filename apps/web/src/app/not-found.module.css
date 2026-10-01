@@ -1,0 +1,5 @@
+.main {
+  max-width: var(--tv-layout-content-max);
+  margin: 0 auto;
+  padding: var(--tv-space-48) var(--tv-layout-gutter);
+}

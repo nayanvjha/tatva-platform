@@ -1,0 +1,112 @@
+import { ErrorEnvelope, HEADER, type ErrorCode } from '@tatva/contracts';
+import { uuidV4 } from '@tatva/core';
+import type { ZodType } from 'zod';
+
+/**
+ * Bearer-session API client (ported from Rapidry customer-app/src/services/api.ts with its
+ * defects fixed): a cryptographic X-Request-Id that stays the same across the one retry,
+ * a retry only for GET after a connection failure (never after a timeout, never for writes),
+ * errors normalised to the API envelope code, and responses validated against the contract.
+ */
+export class ApiError extends Error {
+  constructor(
+    readonly code: ErrorCode | 'UNEXPECTED_RESPONSE',
+    readonly status: number,
+    readonly requestId: string,
+    readonly details: Record<string, unknown> = {},
+  ) {
+    super(code);
+    this.name = 'ApiError';
+  }
+}
+
+/** No response reached the app (offline, DNS, refused, timed out). */
+export class NetworkError extends Error {
+  constructor(
+    readonly requestId: string,
+    readonly timedOut: boolean,
+  ) {
+    super(timedOut ? 'Request timed out' : 'Network request failed');
+    this.name = 'NetworkError';
+  }
+}
+
+export interface ApiClientOptions {
+  baseUrl: string;
+  getToken: () => Promise<string | null>;
+  appVersion: string;
+  platform: 'android' | 'ios' | 'web';
+  timeoutMs?: number;
+  fetchImpl?: typeof fetch;
+}
+
+export interface RequestOptions<T> {
+  method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+  body?: unknown;
+  schema: ZodType<T>;
+  idempotencyKey?: string;
+}
+
+export function createApiClient(options: ApiClientOptions) {
+  const fetchImpl = options.fetchImpl ?? fetch;
+  const timeoutMs = options.timeoutMs ?? 12_000;
+
+  async function once(path: string, init: RequestInit, requestId: string): Promise<Response> {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      return await fetchImpl(`${options.baseUrl}${path}`, { ...init, signal: controller.signal });
+    } catch {
+      throw new NetworkError(requestId, controller.signal.aborted);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  async function request<T>(path: string, req: RequestOptions<T>): Promise<T> {
+    const method = req.method ?? 'GET';
+    const requestId = uuidV4();
+    const token = await options.getToken();
+    const headers: Record<string, string> = {
+      Accept: 'application/json',
+      [HEADER.requestId]: requestId,
+      [HEADER.appVersion]: options.appVersion,
+      [HEADER.platform]: options.platform,
+    };
+    if (token) headers.Authorization = `Bearer ${token}`;
+    if (req.idempotencyKey) headers[HEADER.idempotencyKey] = req.idempotencyKey;
+    if (req.body !== undefined) headers['Content-Type'] = 'application/json';
+    const init: RequestInit = {
+      method,
+      headers,
+      body: req.body === undefined ? undefined : JSON.stringify(req.body),
+    };
+
+    let res: Response;
+    try {
+      res = await once(path, init, requestId);
+    } catch (err) {
+      const retryable = method === 'GET' && err instanceof NetworkError && !err.timedOut;
+      if (!retryable) throw err;
+      res = await once(path, init, requestId);
+    }
+
+    const payload: unknown = await res.json().catch(() => undefined);
+    const serverRequestId = res.headers.get(HEADER.requestId) ?? requestId;
+    if (!res.ok) {
+      const envelope = ErrorEnvelope.safeParse(payload);
+      if (envelope.success) {
+        const e = envelope.data.error;
+        throw new ApiError(e.code, res.status, e.request_id, e.details);
+      }
+      throw new ApiError('UNEXPECTED_RESPONSE', res.status, serverRequestId);
+    }
+    const parsed = req.schema.safeParse(payload);
+    if (!parsed.success) throw new ApiError('UNEXPECTED_RESPONSE', res.status, serverRequestId);
+    return parsed.data;
+  }
+
+  return { request };
+}
+
+export type ApiClient = ReturnType<typeof createApiClient>;

@@ -1,0 +1,1409 @@
+{
+  "$schema-note": "W3C Design Tokens Community Group format ($value, $type, $description). Aliases use {group.token}.",
+  "$description": "Tatva MVP design tokens v1.0, 30 September 2026. Status: PROPOSED, depends on MVP-D-006 (B-6, PENDING FOUNDER DECISION). Palette: ivory + bronze from tatva-website/src/styles/base.css (branch v6), commit 3ded639. In descriptions, 'website' means that file and branch; src/styles/tokens.css on v6 is a stale file and is not a source. A palette change edits the color group only. Spec: 14-MVP-DEFINITION/06-TATVA-DESIGN-SYSTEM.md.",
+  "color": {
+    "chalk-1": {
+      "$value": "#F9F6EE",
+      "$type": "color",
+      "$description": "tatva-website/src/styles/base.css (branch v6) @theme --color-chalk-1 (page ivory)"
+    },
+    "chalk-2": {
+      "$value": "#F3EEE4",
+      "$type": "color",
+      "$description": "tatva-website/src/styles/base.css (branch v6) @theme --color-chalk-2 (cream band)"
+    },
+    "chalk-3": {
+      "$value": "#EAE4D8",
+      "$type": "color",
+      "$description": "tatva-website/src/styles/base.css (branch v6) @theme --color-chalk-3 (stone: image backdrops, skeletons)"
+    },
+    "surface": {
+      "$value": "#FCFAF7",
+      "$type": "color",
+      "$description": "tatva-website/src/styles/base.css (branch v6) @theme --color-surface (card surface, needs a hairline or shadow)"
+    },
+    "white": {
+      "$value": "#FFFFFF",
+      "$type": "color",
+      "$description": "tatva-website/src/styles/base.css (branch v6) @theme --color-white (inputs, chrome over photographs)"
+    },
+    "ink-1": {
+      "$value": "#1E1D1A",
+      "$type": "color",
+      "$description": "tatva-website/src/styles/base.css (branch v6) @theme --color-ink-1"
+    },
+    "ink-2": {
+      "$value": "#4A453E",
+      "$type": "color",
+      "$description": "tatva-website/src/styles/base.css (branch v6) @theme --color-ink-2"
+    },
+    "ink-3": {
+      "$value": "#6B675F",
+      "$type": "color",
+      "$description": "tatva-website/src/styles/base.css (branch v6) @theme --color-ink-3"
+    },
+    "n1": {
+      "$value": "#E3DCD0",
+      "$type": "color",
+      "$description": "tatva-website/src/styles/base.css (branch v6) @theme --color-n1"
+    },
+    "n2": {
+      "$value": "#CFC6B8",
+      "$type": "color",
+      "$description": "tatva-website/src/styles/base.css (branch v6) @theme --color-n2"
+    },
+    "n3": {
+      "$value": "#A69C90",
+      "$type": "color",
+      "$description": "tatva-website/src/styles/base.css (branch v6) @theme --color-n3"
+    },
+    "n4": {
+      "$value": "#7C7466",
+      "$type": "color",
+      "$description": "ADDED: TATVA_CTO_MEETING_PREP/41_TATVA_COLOR_SYSTEM.md s6 Neutral 4. Not in v6. Needed for control borders at 3:1 (WCAG 1.4.11)"
+    },
+    "n5": {
+      "$value": "#57514A",
+      "$type": "color",
+      "$description": "tatva-website/src/styles/base.css (branch v6) @theme --color-n5"
+    },
+    "brand": {
+      "$value": "#7D5D2E",
+      "$type": "color",
+      "$description": "tatva-website/src/styles/base.css (branch v6) @theme --color-brand (bronze: every action)"
+    },
+    "brand-hover": {
+      "$value": "#8A6A3C",
+      "$type": "color",
+      "$description": "tatva-website/src/styles/base.css (branch v6) @theme --color-brand-hover"
+    },
+    "brand-pressed": {
+      "$value": "#6E5228",
+      "$type": "color",
+      "$description": "tatva-website/src/styles/base.css (branch v6) @theme --color-brand-pressed"
+    },
+    "brand-soft": {
+      "$value": "#EFE6D6",
+      "$type": "color",
+      "$description": "tatva-website/src/styles/base.css (branch v6) @theme --color-brand-soft (selected fills, quiet highlights)"
+    },
+    "brand-subtle": {
+      "$value": "#F5EFE4",
+      "$type": "color",
+      "$description": "tatva-website/src/styles/base.css (branch v6) @theme --color-brand-subtle"
+    },
+    "on-brand": {
+      "$value": "#FFFFFF",
+      "$type": "color",
+      "$description": "tatva-website/src/styles/base.css (branch v6) @theme --color-on-brand"
+    },
+    "tag": {
+      "$value": "#ECE8E4",
+      "$type": "color",
+      "$description": "tatva-website/src/styles/base.css (branch v6) @theme --color-tag (grey-beige tag chip)"
+    },
+    "olive": {
+      "$value": "#6F7358",
+      "$type": "color",
+      "$description": "tatva-website/src/styles/base.css (branch v6) @theme --color-olive. Carried; no MVP semantic role"
+    },
+    "olive-soft": {
+      "$value": "#E6E7DC",
+      "$type": "color",
+      "$description": "tatva-website/src/styles/base.css (branch v6) @theme --color-olive-soft. Carried; no MVP semantic role"
+    },
+    "ok": {
+      "$value": "#2E7256",
+      "$type": "color",
+      "$description": "tatva-website/src/styles/base.css (branch v6) @theme --color-ok"
+    },
+    "ok-soft": {
+      "$value": "#DBEDE3",
+      "$type": "color",
+      "$description": "tatva-website/src/styles/base.css (branch v6) @theme --color-ok-soft"
+    },
+    "warn": {
+      "$value": "#8A5A10",
+      "$type": "color",
+      "$description": "tatva-website/src/styles/base.css (branch v6) @theme --color-warn"
+    },
+    "warn-soft": {
+      "$value": "#F6E3D2",
+      "$type": "color",
+      "$description": "tatva-website/src/styles/base.css (branch v6) @theme --color-warn-soft"
+    },
+    "err": {
+      "$value": "#8E1B33",
+      "$type": "color",
+      "$description": "tatva-website/src/styles/base.css (branch v6) @theme --color-err"
+    },
+    "err-soft": {
+      "$value": "#F5DBD4",
+      "$type": "color",
+      "$description": "tatva-website/src/styles/base.css (branch v6) @theme --color-err-soft"
+    },
+    "info": {
+      "$value": "#2F5D7C",
+      "$type": "color",
+      "$description": "ADDED: TATVA_CTO_MEETING_PREP/41_TATVA_COLOR_SYSTEM.md s6 Info. Not in v6"
+    },
+    "info-soft": {
+      "$value": "#DCE7EF",
+      "$type": "color",
+      "$description": "ADDED: TATVA_CTO_MEETING_PREP/41_TATVA_COLOR_SYSTEM.md s6 Info soft. Not in v6"
+    },
+    "ember-bg": {
+      "$value": "#1E1D1A",
+      "$type": "color",
+      "$description": "tatva-website/src/styles/base.css (branch v6) @theme --color-ember-bg. Dark section primitive, not a theme"
+    },
+    "ember-bg2": {
+      "$value": "#26241F",
+      "$type": "color",
+      "$description": "tatva-website/src/styles/base.css (branch v6) @theme --color-ember-bg2"
+    },
+    "ember-surface": {
+      "$value": "#2A2723",
+      "$type": "color",
+      "$description": "tatva-website/src/styles/base.css (branch v6) @theme --color-ember-surface"
+    },
+    "ember-border": {
+      "$value": "#3E3933",
+      "$type": "color",
+      "$description": "tatva-website/src/styles/base.css (branch v6) @theme --color-ember-border"
+    },
+    "ember-text": {
+      "$value": "#F3EEE7",
+      "$type": "color",
+      "$description": "tatva-website/src/styles/base.css (branch v6) @theme --color-ember-text"
+    },
+    "ember-text2": {
+      "$value": "#BEB4A9",
+      "$type": "color",
+      "$description": "tatva-website/src/styles/base.css (branch v6) @theme --color-ember-text2"
+    },
+    "ember-text3": {
+      "$value": "#9E9488",
+      "$type": "color",
+      "$description": "tatva-website/src/styles/base.css (branch v6) @theme --color-ember-text3"
+    },
+    "ember-brand": {
+      "$value": "#C9A46B",
+      "$type": "color",
+      "$description": "tatva-website/src/styles/base.css (branch v6) @theme --color-ember-brand"
+    },
+    "ember-on-brand": {
+      "$value": "#1E1D1A",
+      "$type": "color",
+      "$description": "tatva-website/src/styles/base.css (branch v6) @theme --color-ember-on-brand"
+    },
+    "ember-ok": {
+      "$value": "#57B487",
+      "$type": "color",
+      "$description": "tatva-website/src/styles/base.css (branch v6) @theme --color-ember-ok"
+    },
+    "ember-err": {
+      "$value": "#E5786A",
+      "$type": "color",
+      "$description": "tatva-website/src/styles/base.css (branch v6) @theme --color-ember-err"
+    }
+  },
+  "semantic": {
+    "bg": {
+      "page": {
+        "$value": "{color.chalk-1}",
+        "$type": "color",
+        "$description": "Page ground. text.primary on it 15.61:1"
+      },
+      "subtle": {
+        "$value": "{color.chalk-2}",
+        "$type": "color",
+        "$description": "Bands, row hover (website .row-hover)"
+      },
+      "sunken": {
+        "$value": "{color.chalk-3}",
+        "$type": "color",
+        "$description": "Image placeholder, skeleton (base.css comment). Never put text.tertiary on it (4.45:1 fails)"
+      }
+    },
+    "surface": {
+      "card": {
+        "$value": "{color.surface}",
+        "$type": "color",
+        "$description": "Card fill. Always with border.subtle or shadow.soft (1.04:1 against bg.page)"
+      },
+      "raised": {
+        "$value": "{color.white}",
+        "$type": "color",
+        "$description": "Inputs, sheets, dialogs, chrome over photographs"
+      },
+      "selected": {
+        "$value": "{color.brand-soft}",
+        "$type": "color",
+        "$description": "Selected row or option fill"
+      },
+      "inverse": {
+        "$value": "{color.ink-1}",
+        "$type": "color",
+        "$description": "[PROPOSED] Toast background. text.on-inverse on it 16.86:1"
+      }
+    },
+    "text": {
+      "primary": {
+        "$value": "{color.ink-1}",
+        "$type": "color",
+        "$description": "15.61:1 on bg.page"
+      },
+      "secondary": {
+        "$value": "{color.ink-2}",
+        "$type": "color",
+        "$description": "8.79:1 on bg.page"
+      },
+      "tertiary": {
+        "$value": "{color.ink-3}",
+        "$type": "color",
+        "$description": "5.21:1 on bg.page, 4.87:1 on bg.subtle; fails on bg.sunken"
+      },
+      "placeholder": {
+        "$value": "{color.ink-3}",
+        "$type": "color",
+        "$description": "website .field::placeholder"
+      },
+      "disabled": {
+        "$value": "{color.n3}",
+        "$type": "color",
+        "$description": "2.50:1 on bg.page. Below 4.5 by design: WCAG 1.4.3 exempts inactive controls; pair with a reason line in text.tertiary"
+      },
+      "link": {
+        "$value": "{color.brand}",
+        "$type": "color",
+        "$description": "5.59:1 on bg.page, 6.04:1 on white"
+      },
+      "on-action": {
+        "$value": "{color.on-brand}",
+        "$type": "color",
+        "$description": "6.04:1 on action.primary.bg"
+      },
+      "on-inverse": {
+        "$value": "{color.white}",
+        "$type": "color",
+        "$description": "[PROPOSED] 16.86:1 on surface.inverse"
+      },
+      "on-image": {
+        "$value": "{color.white}",
+        "$type": "color",
+        "$description": "Over overlay.image only (6.68:1 at the 72% stop over a white photograph)"
+      }
+    },
+    "border": {
+      "subtle": {
+        "$value": "{color.n1}",
+        "$type": "color",
+        "$description": "Hairline for cards, dividers, rules. Decorative (1.26:1); never the only boundary of a control"
+      },
+      "default": {
+        "$value": "{color.n2}",
+        "$type": "color",
+        "$description": "Secondary button and chip outline (label carries identity)"
+      },
+      "control": {
+        "$value": "{color.n4}",
+        "$type": "color",
+        "$description": "[PROPOSED] Input, checkbox, radio, switch-track boundary. 4.62:1 on white, 4.28:1 on bg.page (WCAG 1.4.11 needs 3:1)"
+      },
+      "strong": {
+        "$value": "{color.ink-1}",
+        "$type": "color",
+        "$description": "Secondary button hover (website Button secondary)"
+      },
+      "selected": {
+        "$value": "{color.brand}",
+        "$type": "color",
+        "$description": "Selected card, option or tab"
+      },
+      "error": {
+        "$value": "{color.err}",
+        "$type": "color",
+        "$description": "Field in error (website Field border-err)"
+      }
+    },
+    "action": {
+      "primary": {
+        "bg": {
+          "$value": "{color.brand}",
+          "$type": "color",
+          "$description": "White text 6.04:1"
+        },
+        "bg-hover": {
+          "$value": "{color.brand-hover}",
+          "$type": "color",
+          "$description": "White text 4.99:1 (computed; V6-RESEARCH states 4.44)"
+        },
+        "bg-pressed": {
+          "$value": "{color.brand-pressed}",
+          "$type": "color",
+          "$description": "White text 7.24:1"
+        },
+        "text": {
+          "$value": "{color.on-brand}",
+          "$type": "color",
+          "$description": "[PROPOSED] role mapping"
+        }
+      },
+      "secondary": {
+        "text": {
+          "$value": "{color.ink-1}",
+          "$type": "color",
+          "$description": "website Button secondary"
+        },
+        "border": {
+          "$value": "{color.n2}",
+          "$type": "color",
+          "$description": "website Button secondary"
+        },
+        "bg-hover": {
+          "$value": "{color.white}",
+          "$type": "color",
+          "$description": "website Button secondary hover"
+        }
+      },
+      "tertiary": {
+        "text": {
+          "$value": "{color.brand}",
+          "$type": "color",
+          "$description": "website Button ghost; 5.28:1 on brand-subtle hover"
+        },
+        "bg-hover": {
+          "$value": "{color.brand-subtle}",
+          "$type": "color",
+          "$description": "website Button ghost hover"
+        }
+      },
+      "destructive": {
+        "text": {
+          "$value": "{color.err}",
+          "$type": "color",
+          "$description": "[PROPOSED] 8.26:1 on bg.page"
+        },
+        "bg": {
+          "$value": "{color.err}",
+          "$type": "color",
+          "$description": "[PROPOSED] Dialog confirm only; white text 8.92:1"
+        },
+        "bg-soft": {
+          "$value": "{color.err-soft}",
+          "$type": "color",
+          "$description": "[PROPOSED] Hover wash for destructive outline"
+        }
+      },
+      "selected": {
+        "bg": {
+          "$value": "{color.brand}",
+          "$type": "color",
+          "$description": "website .chip-on / .cat-on"
+        },
+        "text": {
+          "$value": "{color.on-brand}",
+          "$type": "color",
+          "$description": "website .chip-on"
+        }
+      }
+    },
+    "focus": {
+      "ring": {
+        "$value": "{color.brand}",
+        "$type": "color",
+        "$description": "website :focus-visible 2px outline; 5.59:1 on bg.page"
+      },
+      "halo": {
+        "$value": "{color.brand-soft}",
+        "$type": "color",
+        "$description": "website .field:focus / .search:focus-within 3px halo; decorative, border carries focus"
+      }
+    },
+    "status": {
+      "success": {
+        "text": {
+          "$value": "{color.ok}",
+          "$type": "color",
+          "$description": "5.32:1 on bg.page, 4.71:1 on its soft fill"
+        },
+        "bg": {
+          "$value": "{color.ok-soft}",
+          "$type": "color",
+          "$description": "[PROPOSED] role mapping"
+        }
+      },
+      "warning": {
+        "text": {
+          "$value": "{color.warn}",
+          "$type": "color",
+          "$description": "5.48:1 on bg.page, 4.74:1 on its soft fill"
+        },
+        "bg": {
+          "$value": "{color.warn-soft}",
+          "$type": "color",
+          "$description": "[PROPOSED] role mapping"
+        }
+      },
+      "danger": {
+        "text": {
+          "$value": "{color.err}",
+          "$type": "color",
+          "$description": "8.26:1 on bg.page, 6.78:1 on its soft fill"
+        },
+        "bg": {
+          "$value": "{color.err-soft}",
+          "$type": "color",
+          "$description": "[PROPOSED] role mapping"
+        }
+      },
+      "info": {
+        "text": {
+          "$value": "{color.info}",
+          "$type": "color",
+          "$description": "6.53:1 on bg.page, 5.62:1 on its soft fill"
+        },
+        "bg": {
+          "$value": "{color.info-soft}",
+          "$type": "color",
+          "$description": "[PROPOSED] role mapping"
+        }
+      },
+      "neutral": {
+        "text": {
+          "$value": "{color.ink-2}",
+          "$type": "color",
+          "$description": "7.79:1 on tag"
+        },
+        "bg": {
+          "$value": "{color.tag}",
+          "$type": "color",
+          "$description": "[PROPOSED] role mapping"
+        }
+      }
+    },
+    "verified": {
+      "icon": {
+        "$value": "{color.brand}",
+        "$type": "color",
+        "$description": "[PROPOSED] 4.88:1 on verified.bg (3:1 needed for a graphic)"
+      },
+      "text": {
+        "$value": "{color.ink-1}",
+        "$type": "color",
+        "$description": "[PROPOSED] 13.61:1 on verified.bg"
+      },
+      "bg": {
+        "$value": "{color.brand-soft}",
+        "$type": "color",
+        "$description": "[PROPOSED]"
+      }
+    },
+    "viewer": {
+      "bg": {
+        "$value": "{color.ember-bg}",
+        "$type": "color",
+        "$description": "[PROPOSED] ImageViewer backdrop only"
+      },
+      "text": {
+        "$value": "{color.ember-text}",
+        "$type": "color",
+        "$description": "14.60:1 on viewer.bg"
+      },
+      "text-secondary": {
+        "$value": "{color.ember-text2}",
+        "$type": "color",
+        "$description": "8.26:1 on viewer.bg"
+      }
+    },
+    "selection": {
+      "bg": {
+        "$value": "{color.brand-soft}",
+        "$type": "color",
+        "$description": "website ::selection"
+      }
+    },
+    "overlay": {
+      "scrim": {
+        "$value": "rgba(30, 29, 26, 0.55)",
+        "$type": "color",
+        "$description": "[PROPOSED] doc 41 s6 scrim opacity 0.55 applied to v6 ink-1 (30,29,26). Behind dialogs and sheets"
+      },
+      "image": {
+        "$value": "linear-gradient(to top, rgba(30, 29, 26, 0.72) 0%, rgba(30, 29, 26, 0.35) 55%, rgba(30, 29, 26, 0) 100%)",
+        "$type": "gradient",
+        "$description": "tatva-website/src/styles/base.css (branch v6) .on-image. Text over photographs"
+      }
+    }
+  },
+  "font": {
+    "family": {
+      "display": {
+        "$value": [
+          "Spectral",
+          "Spectral Fallback",
+          "Georgia",
+          "serif"
+        ],
+        "$type": "fontFamily",
+        "$description": "tatva-website/src/styles/base.css (branch v6) @theme --font-display"
+      },
+      "text": {
+        "$value": [
+          "IBM Plex Sans",
+          "Plex Fallback",
+          "system-ui",
+          "sans-serif"
+        ],
+        "$type": "fontFamily",
+        "$description": "tatva-website/src/styles/base.css (branch v6) @theme --font-sans"
+      },
+      "devanagari": {
+        "$value": [
+          "IBM Plex Sans Devanagari",
+          "Noto Sans Devanagari",
+          "sans-serif"
+        ],
+        "$type": "fontFamily",
+        "$description": "[PROPOSED] Hindi (SC-32 SHOULD). Loaded only when lang=hi"
+      }
+    },
+    "weight": {
+      "regular": {
+        "$value": 400,
+        "$type": "fontWeight",
+        "$description": "tatva-website (branch v6) self-hosts plex-400.woff2"
+      },
+      "medium": {
+        "$value": 500,
+        "$type": "fontWeight",
+        "$description": "tatva-website (branch v6) self-hosts spectral-500.woff2 and plex-500.woff2. No 600 file is shipped"
+      }
+    }
+  },
+  "type": {
+    "mobile": {
+      "display": {
+        "$value": {
+          "fontFamily": "{font.family.display}",
+          "fontWeight": 500,
+          "fontSize": "32px",
+          "lineHeight": "36px",
+          "letterSpacing": "-0.02em"
+        },
+        "$type": "typography",
+        "$description": "[PROPOSED] within website .h2 clamp(2rem..2.875rem), lh 1.08, -0.02em; line heights rounded to the 4 px grid lineHeight in px (documented deviation from DTCG number form)"
+      },
+      "title-1": {
+        "$value": {
+          "fontFamily": "{font.family.display}",
+          "fontWeight": 500,
+          "fontSize": "26px",
+          "lineHeight": "32px",
+          "letterSpacing": "-0.01em"
+        },
+        "$type": "typography",
+        "$description": "Mobile = website .h3 (1.625rem/2rem, -0.01em). Desktop [PROPOSED] lineHeight in px (documented deviation from DTCG number form)"
+      },
+      "title-2": {
+        "$value": {
+          "fontFamily": "{font.family.display}",
+          "fontWeight": 500,
+          "fontSize": "21px",
+          "lineHeight": "27px",
+          "letterSpacing": "0em"
+        },
+        "$type": "typography",
+        "$description": "website .h4 (1.3125rem/1.6875rem) lineHeight in px (documented deviation from DTCG number form)"
+      },
+      "title-3": {
+        "$value": {
+          "fontFamily": "{font.family.text}",
+          "fontWeight": 500,
+          "fontSize": "18px",
+          "lineHeight": "24px",
+          "letterSpacing": "0em"
+        },
+        "$type": "typography",
+        "$description": "doc 44 heading/3 18/24 (SANS); weight 500 because 600 is not shipped lineHeight in px (documented deviation from DTCG number form)"
+      },
+      "body-lg": {
+        "$value": {
+          "fontFamily": "{font.family.text}",
+          "fontWeight": 400,
+          "fontSize": "17px",
+          "lineHeight": "28px",
+          "letterSpacing": "0em"
+        },
+        "$type": "typography",
+        "$description": "website body and .body (1.0625rem/1.75rem) lineHeight in px (documented deviation from DTCG number form)"
+      },
+      "body": {
+        "$value": {
+          "fontFamily": "{font.family.text}",
+          "fontWeight": 400,
+          "fontSize": "15px",
+          "lineHeight": "22px",
+          "letterSpacing": "0em"
+        },
+        "$type": "typography",
+        "$description": "figma/01 type/body 15/22; doc 44 body/base 15/22 lineHeight in px (documented deviation from DTCG number form)"
+      },
+      "small": {
+        "$value": {
+          "fontFamily": "{font.family.text}",
+          "fontWeight": 400,
+          "fontSize": "14px",
+          "lineHeight": "22px",
+          "letterSpacing": "0em"
+        },
+        "$type": "typography",
+        "$description": "website .small (0.875rem/1.375rem) lineHeight in px (documented deviation from DTCG number form)"
+      },
+      "caption": {
+        "$value": {
+          "fontFamily": "{font.family.text}",
+          "fontWeight": 400,
+          "fontSize": "13px",
+          "lineHeight": "20px",
+          "letterSpacing": "0em"
+        },
+        "$type": "typography",
+        "$description": "website .caption (0.8125rem/1.25rem) lineHeight in px (documented deviation from DTCG number form)"
+      },
+      "label": {
+        "$value": {
+          "fontFamily": "{font.family.text}",
+          "fontWeight": 500,
+          "fontSize": "15px",
+          "lineHeight": "20px",
+          "letterSpacing": "0em"
+        },
+        "$type": "typography",
+        "$description": "[PROPOSED] website Button md is 15.5px/500; rounded to 15 lineHeight in px (documented deviation from DTCG number form)"
+      },
+      "eyebrow": {
+        "$value": {
+          "fontFamily": "{font.family.text}",
+          "fontWeight": 500,
+          "fontSize": "12px",
+          "lineHeight": "20px",
+          "letterSpacing": "0.12em"
+        },
+        "$type": "typography",
+        "$description": "website .eyebrow (0.75rem/1.25rem, 500, 0.12em, uppercase). Uppercase. lineHeight in px (documented deviation from DTCG number form)"
+      }
+    },
+    "desktop": {
+      "display": {
+        "$value": {
+          "fontFamily": "{font.family.display}",
+          "fontWeight": 500,
+          "fontSize": "40px",
+          "lineHeight": "44px",
+          "letterSpacing": "-0.02em"
+        },
+        "$type": "typography",
+        "$description": "[PROPOSED] within website .h2 clamp(2rem..2.875rem), lh 1.08, -0.02em; line heights rounded to the 4 px grid lineHeight in px (documented deviation from DTCG number form)"
+      },
+      "title-1": {
+        "$value": {
+          "fontFamily": "{font.family.display}",
+          "fontWeight": 500,
+          "fontSize": "32px",
+          "lineHeight": "36px",
+          "letterSpacing": "-0.01em"
+        },
+        "$type": "typography",
+        "$description": "Mobile = website .h3 (1.625rem/2rem, -0.01em). Desktop [PROPOSED] lineHeight in px (documented deviation from DTCG number form)"
+      },
+      "title-2": {
+        "$value": {
+          "fontFamily": "{font.family.display}",
+          "fontWeight": 500,
+          "fontSize": "21px",
+          "lineHeight": "27px",
+          "letterSpacing": "0em"
+        },
+        "$type": "typography",
+        "$description": "website .h4 (1.3125rem/1.6875rem) lineHeight in px (documented deviation from DTCG number form)"
+      },
+      "title-3": {
+        "$value": {
+          "fontFamily": "{font.family.text}",
+          "fontWeight": 500,
+          "fontSize": "18px",
+          "lineHeight": "24px",
+          "letterSpacing": "0em"
+        },
+        "$type": "typography",
+        "$description": "doc 44 heading/3 18/24 (SANS); weight 500 because 600 is not shipped lineHeight in px (documented deviation from DTCG number form)"
+      },
+      "body-lg": {
+        "$value": {
+          "fontFamily": "{font.family.text}",
+          "fontWeight": 400,
+          "fontSize": "17px",
+          "lineHeight": "28px",
+          "letterSpacing": "0em"
+        },
+        "$type": "typography",
+        "$description": "website body and .body (1.0625rem/1.75rem) lineHeight in px (documented deviation from DTCG number form)"
+      },
+      "body": {
+        "$value": {
+          "fontFamily": "{font.family.text}",
+          "fontWeight": 400,
+          "fontSize": "15px",
+          "lineHeight": "22px",
+          "letterSpacing": "0em"
+        },
+        "$type": "typography",
+        "$description": "figma/01 type/body 15/22; doc 44 body/base 15/22 lineHeight in px (documented deviation from DTCG number form)"
+      },
+      "small": {
+        "$value": {
+          "fontFamily": "{font.family.text}",
+          "fontWeight": 400,
+          "fontSize": "14px",
+          "lineHeight": "22px",
+          "letterSpacing": "0em"
+        },
+        "$type": "typography",
+        "$description": "website .small (0.875rem/1.375rem) lineHeight in px (documented deviation from DTCG number form)"
+      },
+      "caption": {
+        "$value": {
+          "fontFamily": "{font.family.text}",
+          "fontWeight": 400,
+          "fontSize": "13px",
+          "lineHeight": "20px",
+          "letterSpacing": "0em"
+        },
+        "$type": "typography",
+        "$description": "website .caption (0.8125rem/1.25rem) lineHeight in px (documented deviation from DTCG number form)"
+      },
+      "label": {
+        "$value": {
+          "fontFamily": "{font.family.text}",
+          "fontWeight": 500,
+          "fontSize": "15px",
+          "lineHeight": "20px",
+          "letterSpacing": "0em"
+        },
+        "$type": "typography",
+        "$description": "[PROPOSED] website Button md is 15.5px/500; rounded to 15 lineHeight in px (documented deviation from DTCG number form)"
+      },
+      "eyebrow": {
+        "$value": {
+          "fontFamily": "{font.family.text}",
+          "fontWeight": 500,
+          "fontSize": "12px",
+          "lineHeight": "20px",
+          "letterSpacing": "0.12em"
+        },
+        "$type": "typography",
+        "$description": "website .eyebrow (0.75rem/1.25rem, 500, 0.12em, uppercase). Uppercase. lineHeight in px (documented deviation from DTCG number form)"
+      }
+    },
+    "numeric": {
+      "$value": "tabular-nums lining-nums",
+      "$type": "other",
+      "$description": "website .tnum (font-variant-numeric)"
+    }
+  },
+  "space": {
+    "0": {
+      "$value": "0px",
+      "$type": "dimension",
+      "$description": "zero"
+    },
+    "2": {
+      "$value": "2px",
+      "$type": "dimension",
+      "$description": "figma/01 s3.1 4pt scale (2 to 80)"
+    },
+    "4": {
+      "$value": "4px",
+      "$type": "dimension",
+      "$description": "figma/01 s3.1 4pt scale (2 to 80)"
+    },
+    "8": {
+      "$value": "8px",
+      "$type": "dimension",
+      "$description": "figma/01 s3.1 4pt scale (2 to 80)"
+    },
+    "12": {
+      "$value": "12px",
+      "$type": "dimension",
+      "$description": "figma/01 s3.1 4pt scale (2 to 80)"
+    },
+    "16": {
+      "$value": "16px",
+      "$type": "dimension",
+      "$description": "figma/01 s3.1 4pt scale (2 to 80)"
+    },
+    "20": {
+      "$value": "20px",
+      "$type": "dimension",
+      "$description": "figma/01 s3.1 4pt scale (2 to 80)"
+    },
+    "24": {
+      "$value": "24px",
+      "$type": "dimension",
+      "$description": "figma/01 s3.1 4pt scale (2 to 80)"
+    },
+    "32": {
+      "$value": "32px",
+      "$type": "dimension",
+      "$description": "figma/01 s3.1 4pt scale (2 to 80)"
+    },
+    "40": {
+      "$value": "40px",
+      "$type": "dimension",
+      "$description": "figma/01 s3.1 4pt scale (2 to 80)"
+    },
+    "48": {
+      "$value": "48px",
+      "$type": "dimension",
+      "$description": "figma/01 s3.1 4pt scale (2 to 80)"
+    },
+    "56": {
+      "$value": "56px",
+      "$type": "dimension",
+      "$description": "doc 44 s4.3"
+    },
+    "64": {
+      "$value": "64px",
+      "$type": "dimension",
+      "$description": "figma/01 s3.1 4pt scale (2 to 80)"
+    },
+    "80": {
+      "$value": "80px",
+      "$type": "dimension",
+      "$description": "figma/01 s3.1 4pt scale (2 to 80)"
+    }
+  },
+  "radius": {
+    "ctl": {
+      "$value": "9999px",
+      "$type": "dimension",
+      "$description": "tatva-website/src/styles/base.css (branch v6) @theme --radius-ctl (buttons, chips, search: pills)"
+    },
+    "img": {
+      "$value": "16px",
+      "$type": "dimension",
+      "$description": "tatva-website/src/styles/base.css (branch v6) @theme --radius-img (photographs)"
+    },
+    "card": {
+      "$value": "20px",
+      "$type": "dimension",
+      "$description": "tatva-website/src/styles/base.css (branch v6) @theme --radius-card (cards and tiles)"
+    },
+    "tile": {
+      "$value": "12px",
+      "$type": "dimension",
+      "$description": "tatva-website/src/styles/base.css (branch v6) @theme --radius-tile (icon squares)"
+    },
+    "field": {
+      "$value": "14px",
+      "$type": "dimension",
+      "$description": "ADDED: website base.css .field border-radius 14px (raw value there, tokenised here)"
+    },
+    "xs": {
+      "$value": "4px",
+      "$type": "dimension",
+      "$description": "ADDED: website base.css :focus-visible border-radius 4px and .ledger-square 4px. Checkbox, focus outline"
+    }
+  },
+  "border": {
+    "width": {
+      "hairline": {
+        "$value": "1px",
+        "$type": "dimension",
+        "$description": "website .card, .rule, .field"
+      },
+      "focus": {
+        "$value": "2px",
+        "$type": "dimension",
+        "$description": "website :focus-visible outline 2px"
+      },
+      "indicator": {
+        "$value": "2px",
+        "$type": "dimension",
+        "$description": "website Nav active underline (h-0.5)"
+      }
+    },
+    "focus-offset": {
+      "$value": "3px",
+      "$type": "dimension",
+      "$description": "website :focus-visible outline-offset 3px"
+    },
+    "halo": {
+      "$value": "3px",
+      "$type": "dimension",
+      "$description": "website .field:focus box-shadow 0 0 0 3px"
+    }
+  },
+  "shadow": {
+    "soft": {
+      "$value": [
+        {
+          "color": "rgba(30, 29, 26, 0.04)",
+          "offsetX": "0px",
+          "offsetY": "1px",
+          "blur": "2px",
+          "spread": "0px"
+        },
+        {
+          "color": "rgba(30, 29, 26, 0.12)",
+          "offsetX": "0px",
+          "offsetY": "10px",
+          "blur": "30px",
+          "spread": "-12px"
+        }
+      ],
+      "$type": "shadow",
+      "$description": "tatva-website/src/styles/base.css (branch v6) @theme --shadow-soft. Cards, search, floating chrome"
+    },
+    "lift": {
+      "$value": [
+        {
+          "color": "rgba(30, 29, 26, 0.05)",
+          "offsetX": "0px",
+          "offsetY": "2px",
+          "blur": "6px",
+          "spread": "0px"
+        },
+        {
+          "color": "rgba(30, 29, 26, 0.18)",
+          "offsetX": "0px",
+          "offsetY": "24px",
+          "blur": "48px",
+          "spread": "-20px"
+        }
+      ],
+      "$type": "shadow",
+      "$description": "tatva-website/src/styles/base.css (branch v6) @theme --shadow-lift. Hover lift, sheets, dialogs, toasts"
+    }
+  },
+  "motion": {
+    "easing": {
+      "enter": {
+        "$value": [
+          0.16,
+          1,
+          0.3,
+          1
+        ],
+        "$type": "cubicBezier",
+        "$description": "tatva-website/src/styles/base.css (branch v6) @theme --ease-enter"
+      },
+      "micro": {
+        "$value": [
+          0.2,
+          0,
+          0,
+          1
+        ],
+        "$type": "cubicBezier",
+        "$description": "tatva-website/src/styles/base.css (branch v6) @theme --ease-micro"
+      }
+    },
+    "duration": {
+      "press": {
+        "$value": "120ms",
+        "$type": "duration",
+        "$description": "website .btn-press transform 120ms"
+      },
+      "colour": {
+        "$value": "150ms",
+        "$type": "duration",
+        "$description": "website .btn-press / .chip colour transitions 150ms"
+      },
+      "hover": {
+        "$value": "180ms",
+        "$type": "duration",
+        "$description": "website .row-hover, .icon-round 180ms"
+      },
+      "page": {
+        "$value": "200ms",
+        "$type": "duration",
+        "$description": "website view-transition crossfade 200ms"
+      },
+      "lift": {
+        "$value": "220ms",
+        "$type": "duration",
+        "$description": "website .lift, .u-draw 220ms"
+      },
+      "sheet": {
+        "$value": "240ms",
+        "$type": "duration",
+        "$description": "figma/01 motion/base 240ms (sheets, page transitions)"
+      },
+      "toast": {
+        "$value": "4000ms",
+        "$type": "duration",
+        "$description": "figma/02 s8.1 toast 4 s"
+      }
+    }
+  },
+  "layout": {
+    "gutter": {
+      "compact": {
+        "$value": "20px",
+        "$type": "dimension",
+        "$description": "tatva-website/src/styles/base.css (branch v6) :root --gutter (below 768)"
+      },
+      "medium": {
+        "$value": "40px",
+        "$type": "dimension",
+        "$description": "tatva-website/src/styles/base.css (branch v6) :root --gutter at min-width 768"
+      },
+      "expanded": {
+        "$value": "64px",
+        "$type": "dimension",
+        "$description": "tatva-website/src/styles/base.css (branch v6) :root --gutter at min-width 1280"
+      }
+    },
+    "content-max": {
+      "$value": "1280px",
+      "$type": "dimension",
+      "$description": "tatva-website/src/styles/base.css (branch v6) :root --content-max"
+    },
+    "reading-max": {
+      "$value": "720px",
+      "$type": "dimension",
+      "$description": "[PROPOSED] single-column app screens (forms, conversation, settings)"
+    },
+    "measure": {
+      "$value": "34em",
+      "$type": "dimension",
+      "$description": "website .measure (running text)"
+    },
+    "nav-height": {
+      "compact": {
+        "$value": "64px",
+        "$type": "dimension",
+        "$description": "tatva-website/src/styles/base.css (branch v6) :root --nav-h"
+      },
+      "expanded": {
+        "$value": "76px",
+        "$type": "dimension",
+        "$description": "tatva-website/src/styles/base.css (branch v6) :root --nav-h at min-width 1280"
+      }
+    },
+    "bottom-nav-height": {
+      "$value": "64px",
+      "$type": "dimension",
+      "$description": "[PROPOSED] mirrors --nav-h; plus env(safe-area-inset-bottom)"
+    },
+    "side-nav-width": {
+      "$value": "240px",
+      "$type": "dimension",
+      "$description": "[PROPOSED] TD admin .rail was 206px; widened for labels plus count badges"
+    }
+  },
+  "breakpoint": {
+    "md": {
+      "$value": "768px",
+      "$type": "dimension",
+      "$description": "website base.css media query; bottom nav to top nav [PROPOSED]"
+    },
+    "lg": {
+      "$value": "1024px",
+      "$type": "dimension",
+      "$description": "[PROPOSED] Tailwind v4 default lg; desktop type steps, admin side nav"
+    },
+    "xl": {
+      "$value": "1280px",
+      "$type": "dimension",
+      "$description": "website base.css media query"
+    }
+  },
+  "z": {
+    "base": {
+      "$value": 0,
+      "$type": "number",
+      "$description": "[PROPOSED]"
+    },
+    "sticky": {
+      "$value": 10,
+      "$type": "number",
+      "$description": "[PROPOSED]"
+    },
+    "nav": {
+      "$value": 20,
+      "$type": "number",
+      "$description": "[PROPOSED]"
+    },
+    "overlay": {
+      "$value": 30,
+      "$type": "number",
+      "$description": "[PROPOSED]"
+    },
+    "dialog": {
+      "$value": 40,
+      "$type": "number",
+      "$description": "[PROPOSED]"
+    },
+    "toast": {
+      "$value": 50,
+      "$type": "number",
+      "$description": "[PROPOSED]"
+    }
+  },
+  "component": {
+    "button": {
+      "height": {
+        "sm": {
+          "$value": "40px",
+          "$type": "dimension",
+          "$description": "website Button sm h-10. Admin (pointer) only; touch surfaces use md or lg"
+        },
+        "md": {
+          "$value": "48px",
+          "$type": "dimension",
+          "$description": "website Button md h-12"
+        },
+        "lg": {
+          "$value": "56px",
+          "$type": "dimension",
+          "$description": "website Button lg h-14"
+        }
+      },
+      "padding-x": {
+        "sm": {
+          "$value": "20px",
+          "$type": "dimension",
+          "$description": "website Button sm px-5"
+        },
+        "md": {
+          "$value": "24px",
+          "$type": "dimension",
+          "$description": "website Button md px-6"
+        },
+        "lg": {
+          "$value": "32px",
+          "$type": "dimension",
+          "$description": "website Button lg px-8"
+        }
+      },
+      "gap": {
+        "$value": "8px",
+        "$type": "dimension",
+        "$description": "website Button gap-2"
+      }
+    },
+    "icon-button": {
+      "size": {
+        "$value": "44px",
+        "$type": "dimension",
+        "$description": "website .icon-round 44px"
+      }
+    },
+    "field": {
+      "height": {
+        "$value": "52px",
+        "$type": "dimension",
+        "$description": "website .field 52px"
+      },
+      "padding-x": {
+        "$value": "18px",
+        "$type": "dimension",
+        "$description": "website .field padding 0 18px"
+      }
+    },
+    "search": {
+      "height": {
+        "$value": "56px",
+        "$type": "dimension",
+        "$description": "website .search 56px"
+      }
+    },
+    "chip": {
+      "height": {
+        "$value": "44px",
+        "$type": "dimension",
+        "$description": "[PROPOSED] website .chip is 40px, below the 44 px target in NFR-8"
+      },
+      "padding-x": {
+        "$value": "18px",
+        "$type": "dimension",
+        "$description": "website .chip padding 0 18px"
+      }
+    },
+    "tag": {
+      "height": {
+        "$value": "28px",
+        "$type": "dimension",
+        "$description": "website .tag 28px (non-interactive)"
+      },
+      "padding-x": {
+        "$value": "12px",
+        "$type": "dimension",
+        "$description": "website .tag padding 0 12px"
+      }
+    },
+    "icon-tile": {
+      "size": {
+        "$value": "52px",
+        "$type": "dimension",
+        "$description": "website .icon-tile 52px"
+      }
+    },
+    "category": {
+      "size": {
+        "$value": "64px",
+        "$type": "dimension",
+        "$description": "website .cat circle 64px"
+      }
+    },
+    "avatar": {
+      "size": {
+        "xs": {
+          "$value": "24px",
+          "$type": "dimension",
+          "$description": "figma/02 s7.4"
+        },
+        "sm": {
+          "$value": "32px",
+          "$type": "dimension",
+          "$description": "figma/02 s7.4"
+        },
+        "md": {
+          "$value": "40px",
+          "$type": "dimension",
+          "$description": "figma/02 s7.4"
+        },
+        "lg": {
+          "$value": "56px",
+          "$type": "dimension",
+          "$description": "figma/02 s7.4"
+        },
+        "xl": {
+          "$value": "96px",
+          "$type": "dimension",
+          "$description": "[PROPOSED] profile header on H-32 and P-12"
+        }
+      }
+    },
+    "icon": {
+      "size": {
+        "sm": {
+          "$value": "16px",
+          "$type": "dimension",
+          "$description": "figma/01 s5 (16 px variant)"
+        },
+        "md": {
+          "$value": "20px",
+          "$type": "dimension",
+          "$description": "website Icons.tsx default size 20"
+        },
+        "lg": {
+          "$value": "24px",
+          "$type": "dimension",
+          "$description": "figma/01 s5 optical size 24; website viewBox 24"
+        }
+      },
+      "stroke": {
+        "$value": "1.5px",
+        "$type": "dimension",
+        "$description": "website Icons.tsx strokeWidth 1.5; figma/01 s5 stroke 1.5"
+      }
+    },
+    "dialog": {
+      "max-width": {
+        "$value": "480px",
+        "$type": "dimension",
+        "$description": "[PROPOSED]"
+      }
+    },
+    "sheet": {
+      "max-width": {
+        "$value": "640px",
+        "$type": "dimension",
+        "$description": "[PROPOSED] sheets become centred panels at md and above"
+      }
+    },
+    "bubble": {
+      "max-width": {
+        "$value": "75%",
+        "$type": "dimension",
+        "$description": "[PROPOSED]"
+      }
+    },
+    "otp": {
+      "cell": {
+        "width": {
+          "$value": "48px",
+          "$type": "dimension",
+          "$description": "[PROPOSED] six cells plus five 8px gaps = 328px, fits a 375px screen with 20px gutters"
+        },
+        "height": {
+          "$value": "52px",
+          "$type": "dimension",
+          "$description": "[PROPOSED] equals field.height"
+        }
+      }
+    },
+    "row": {
+      "min-height": {
+        "$value": "56px",
+        "$type": "dimension",
+        "$description": "figma/01 s3.2 comfortable row 56"
+      },
+      "min-height-dense": {
+        "$value": "44px",
+        "$type": "dimension",
+        "$description": "[PROPOSED] admin rows; NFR-8 44px target (figma/01 dense 40 is below it)"
+      }
+    },
+    "status-pill": {
+      "height": {
+        "$value": "28px",
+        "$type": "dimension",
+        "$description": "[PROPOSED] equals website .tag height"
+      }
+    },
+    "badge": {
+      "min-size": {
+        "$value": "20px",
+        "$type": "dimension",
+        "$description": "[PROPOSED]"
+      }
+    },
+    "control": {
+      "size": {
+        "$value": "20px",
+        "$type": "dimension",
+        "$description": "[PROPOSED] checkbox and radio box; hit area 44px. website .radio is 16px"
+      }
+    },
+    "switch": {
+      "width": {
+        "$value": "44px",
+        "$type": "dimension",
+        "$description": "[PROPOSED]"
+      },
+      "height": {
+        "$value": "24px",
+        "$type": "dimension",
+        "$description": "[PROPOSED]"
+      }
+    },
+    "target": {
+      "min": {
+        "$value": "44px",
+        "$type": "dimension",
+        "$description": "SRS-06 NFR-8, figma/01 s7, doc 44 s4.3"
+      },
+      "gap": {
+        "$value": "8px",
+        "$type": "dimension",
+        "$description": "figma/01 s7, doc 44 s4.3"
+      }
+    }
+  }
+}

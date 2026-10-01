@@ -1,0 +1,26 @@
+{
+  "name": "@tatva/worker",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Tatva background jobs (BullMQ on Valkey): purges, and later notifications, media and deletion",
+  "main": "dist/main.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "dev": "tsc -p tsconfig.build.json --watch --preserveWatchOutput & node --watch --env-file-if-exists=.env dist/main.js",
+    "start": "node dist/main.js",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@sentry/node": "^10.75.3",
+    "@tatva/db": "workspace:*",
+    "bullmq": "^5.81.5",
+    "ioredis": "^5.11.1",
+    "pino": "^10.3.1",
+    "zod": "^4.1.12"
+  },
+  "devDependencies": {
+    "vitest": "^3.2.4"
+  }
+}

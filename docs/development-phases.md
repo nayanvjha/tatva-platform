@@ -1,0 +1,53 @@
+# Development phases
+
+Source of truth: `TATVA-DOCS/15-SOLO-EXECUTION/TATVA_DEVELOPMENT_SPECIFICATION_v1.1.md` (native edition, 1 October 2026), which follows `TATVA_MVP_SRS_v1.0` as amended by founder decisions MVP-D-111 to MVP-D-113. This file is the working summary kept next to the code; when they disagree, the specification wins.
+
+## Clients
+
+| Client | Built with | Who uses it |
+|---|---|---|
+| Native app (Android, iOS) | Expo, expo-router (`apps/mobile`) | Homeowners and professionals (MVP-D-111). No member web app, no PWA |
+| Web host, public surface | Next.js (`apps/web`, `/site`) | Guests and search engines: verified profile pages only (MVP-D-112), from P8 |
+| Web host, admin surface | Next.js (`apps/web`, `/console`) | Tatva staff with TOTP (from P3) |
+| API | NestJS modular monolith (`apps/api`) | All clients: `/api/v1`, staff realm `/api/v1/admin` |
+| Worker | BullMQ on Valkey (`apps/worker`) | Scheduled and queued jobs |
+
+## Phases (about 55 developer-days, launch week 11)
+
+| Phase | Objective | Days | State |
+|---|---|---|---|
+| P0 Freeze | Founder sign-offs, store enrolment, DLT, counsel, domains | 0 | Founder actions, outside the code |
+| **P1 Foundation** | Deployable, secure, observable empty system with all clients building | 10 | **In progress: code foundation implemented locally; cloud items blocked (see phase-01-implementation.md)** |
+| P2 Design system | Native kit and small web kit with every state | 3.5 | Planned |
+| P3 Identity and access | OTP, bearer sessions, consent, roles, deletion, staff TOTP, force update | 5.5 | Planned |
+| P4 Taxonomy and profiles | Categories, localities, professional onboarding and profile | 3 | Planned |
+| P5 Media | Picker, camera, presigned uploads, re-encode, moderation | 2.5 | Planned |
+| P6 Portfolio | Projects and images | 2.5 | Planned |
+| P7 Verification | Member and admin verification | 5 | Planned |
+| P8 Discovery and public web | Native discovery, public profile pages, app links | 4.5 | Planned |
+| P9 Enquiry and messaging | Conversations, text messages | 3 | Planned |
+| P10 Safety | Block and report | 1.5 | Planned |
+| P11 Notifications | Expo push and in-app | 1.5 | Planned |
+| P12 Call link in chat | Allowlisted call links | 0.5 | Planned |
+| P13 Follow and Updates | After launch (MVP-D-119) | 0 | Deferred |
+| P14 Admin operations | Suspend, reports, holds, maintenance toggle | 2 | Planned |
+| P15 Analytics | Server events, `screen_viewed` | 0.5 | Planned |
+| P16 QA and hardening | Device matrix, Maestro, security, load, restore | 5 | Planned |
+| P17 Stores and launch | Listings, review, staged rollout | 4.5 | Planned |
+
+## Order inside the first two weeks (spec §17)
+
+1. Day 1: repository, tooling, CI (done locally; push to GitHub pending the founder's GitHub organisation).
+2. Day 2: Terraform staging (blocked: AWS account owner and domains).
+3. Day 3: API and database foundation, batch M1 (done).
+4. Day 4: Expo app foundation, EAS profiles (done locally; EAS cloud builds blocked on the EAS project and store accounts).
+5. Day 5: web host, worker, CI/CD (web and worker done; deploy pipeline blocked with Terraform).
+6. Days 6 to 10: the first vertical slice (P3 core, thin P4, P7, P8): OTP sign-in to a verified public profile.
+
+## Rules that apply to every phase
+
+- A screen is built in the same phase as its API and data, never against mocks.
+- Every route declares an access policy; the route-coverage test fails CI otherwise.
+- Tables of cut features are not migrated. One migration batch per phase.
+- Tokens only in UI code; status is colour plus icon plus label.
+- Nothing is called implemented unless UI, API, data, validation, security, tests and error states are connected.

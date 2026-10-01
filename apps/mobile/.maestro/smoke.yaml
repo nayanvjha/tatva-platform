@@ -1,0 +1,13 @@
+# Native smoke (spec §21; Rapidry .maestro pattern). Needs a development build and the API on
+# staging or local. Run: maestro test apps/mobile/.maestro/smoke.yaml
+appId: in.tatva.app.development
+---
+- launchApp:
+    clearState: true
+- assertVisible: 'Discover'
+- assertVisible: 'Verified professionals appear here'
+- tapOn: 'Sign in'
+- assertVisible: 'Sign in with your phone number'
+- assertVisible:
+    text: 'Connected to Tatva.*'
+- takeScreenshot: 'p1-smoke'

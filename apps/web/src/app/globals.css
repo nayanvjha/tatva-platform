@@ -1,0 +1,152 @@
+/* Global base on Tatva tokens (@tatva/tokens/css). Self-hosted fonts, as website v6. */
+@font-face {
+  font-family: 'Spectral';
+  font-style: normal;
+  font-weight: 500;
+  font-display: fallback;
+  src: url('/fonts/spectral-500.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'IBM Plex Sans';
+  font-style: normal;
+  font-weight: 400;
+  font-display: fallback;
+  src: url('/fonts/plex-400.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'IBM Plex Sans';
+  font-style: normal;
+  font-weight: 500;
+  font-display: fallback;
+  src: url('/fonts/plex-500.woff2') format('woff2');
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  background: var(--tv-bg-page);
+  color: var(--tv-text-primary);
+  font-family: var(--tv-type-body-family);
+  font-size: var(--tv-type-body-size);
+  line-height: var(--tv-type-body-line);
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background: var(--tv-selection-bg);
+}
+
+:focus-visible {
+  outline: var(--tv-border-width-focus) solid var(--tv-focus-ring);
+  outline-offset: var(--tv-border-focus-offset);
+  border-radius: var(--tv-radius-xs);
+}
+
+a {
+  color: var(--tv-text-link);
+}
+
+img {
+  display: block;
+  max-width: 100%;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.skip-link {
+  position: absolute;
+  left: var(--tv-space-16);
+  top: calc(-1 * var(--tv-space-64));
+  z-index: var(--tv-z-toast);
+  padding: var(--tv-space-8) var(--tv-space-16);
+  background: var(--tv-surface-inverse);
+  color: var(--tv-text-on-inverse);
+  border-radius: var(--tv-radius-ctl);
+  font-weight: var(--tv-font-weight-medium);
+  text-decoration: none;
+}
+.skip-link:focus-visible {
+  top: var(--tv-space-16);
+}
+
+/* Type roles (06 §4.2). Titles switch to the desktop scale at 1024 px through the tokens. */
+.t-display,
+.t-title-1,
+.t-title-2 {
+  margin: 0;
+  font-family: var(--tv-font-family-display);
+  font-weight: var(--tv-font-weight-medium);
+  text-wrap: balance;
+}
+.t-display {
+  font-size: var(--tv-type-display-size);
+  line-height: var(--tv-type-display-line);
+  letter-spacing: var(--tv-type-display-tracking);
+}
+.t-title-1 {
+  font-size: var(--tv-type-title-1-size);
+  line-height: var(--tv-type-title-1-line);
+  letter-spacing: var(--tv-type-title-1-tracking);
+}
+.t-title-2 {
+  font-size: var(--tv-type-title-2-size);
+  line-height: var(--tv-type-title-2-line);
+}
+.t-title-3 {
+  margin: 0;
+  font-size: var(--tv-type-title-3-size);
+  line-height: var(--tv-type-title-3-line);
+  font-weight: var(--tv-font-weight-medium);
+}
+.t-body-lg {
+  font-size: var(--tv-type-body-lg-size);
+  line-height: var(--tv-type-body-lg-line);
+}
+.t-small {
+  font-size: var(--tv-type-small-size);
+  line-height: var(--tv-type-small-line);
+}
+.t-caption {
+  font-size: var(--tv-type-caption-size);
+  line-height: var(--tv-type-caption-line);
+}
+.t-eyebrow {
+  font-size: var(--tv-type-eyebrow-size);
+  line-height: var(--tv-type-eyebrow-line);
+  letter-spacing: var(--tv-type-eyebrow-tracking);
+  font-weight: var(--tv-font-weight-medium);
+  text-transform: uppercase;
+}
+.t-secondary {
+  color: var(--tv-text-secondary);
+}
+.t-tertiary {
+  color: var(--tv-text-tertiary);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation: none !important;
+  }
+}

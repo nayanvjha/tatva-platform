@@ -1,0 +1,10 @@
+packages:
+  - apps/*
+  - packages/*
+
+# Native modules (bcrypt-free: argon2 arrives in P3) and Expo need their postinstall scripts.
+onlyBuiltDependencies:
+  - '@swc/core'
+  - esbuild
+  - sharp
+  - unrs-resolver

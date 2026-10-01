@@ -1,0 +1,405 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Tatva API",
+    "version": "0.1.0"
+  },
+  "servers": [
+    {
+      "url": "/api/v1"
+    }
+  ],
+  "components": {
+    "schemas": {
+      "ErrorEnvelope": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": [
+                  "VALIDATION_FAILED",
+                  "MALFORMED_JSON",
+                  "INVALID_CURSOR",
+                  "IDEMPOTENCY_KEY_REQUIRED",
+                  "UNAUTHENTICATED",
+                  "SESSION_EXPIRED",
+                  "FORBIDDEN",
+                  "CSRF_REJECTED",
+                  "NOT_FOUND",
+                  "METHOD_NOT_ALLOWED",
+                  "INVALID_STATE",
+                  "IDEMPOTENCY_IN_PROGRESS",
+                  "PAYLOAD_TOO_LARGE",
+                  "UNSUPPORTED_MEDIA_TYPE",
+                  "IDEMPOTENCY_KEY_REUSED",
+                  "RATE_LIMITED",
+                  "INTERNAL_ERROR",
+                  "SERVICE_UNAVAILABLE",
+                  "MAINTENANCE",
+                  "OTP_INVALID",
+                  "OTP_EXPIRED",
+                  "OTP_LOCKED",
+                  "OTP_COOLDOWN",
+                  "STEP_UP_REQUIRED",
+                  "CONSENT_REQUIRED",
+                  "NOTICE_NOT_CURRENT",
+                  "CONSENT_INCOMPLETE",
+                  "ACCOUNT_SUSPENDED",
+                  "DELETION_PENDING",
+                  "ROLE_REQUIRED",
+                  "ROLE_NOT_HELD",
+                  "ROLE_ALREADY_HELD",
+                  "EMAIL_TOKEN_INVALID",
+                  "DELETION_ALREADY_PENDING",
+                  "EXPORT_IN_PROGRESS",
+                  "EXPORT_NOT_READY",
+                  "LOCKED_PREFERENCE",
+                  "PROFESSIONAL_PROFILE_EXISTS",
+                  "COA_REQUIRED",
+                  "CATEGORY_INACTIVE",
+                  "CATEGORY_LIMIT",
+                  "SERVICE_NOT_IN_CATEGORY",
+                  "FILE_TOO_LARGE",
+                  "FILE_TYPE_NOT_ALLOWED",
+                  "FILE_PURPOSE_NOT_ALLOWED",
+                  "UPLOAD_MISSING",
+                  "FILE_NOT_READY",
+                  "FILE_IN_USE",
+                  "LIMIT_REACHED",
+                  "ORDER_MISMATCH",
+                  "PAIR_INVALID",
+                  "CANNOT_PUBLISH",
+                  "PROJECT_HELD",
+                  "PUBLISHING_SUSPENDED",
+                  "MISSING_DOCUMENTS",
+                  "VERIFICATION_OPEN",
+                  "NO_OPEN_CASE",
+                  "DOCUMENT_NOT_REPLACEABLE",
+                  "BLOCKED",
+                  "PRO_NOT_ACCEPTING",
+                  "SELF_TARGET",
+                  "ENQUIRY_LIMIT",
+                  "CONVERSATION_CLOSED",
+                  "DECLINE_NOT_ALLOWED",
+                  "INVALID_SLOTS",
+                  "CONSULTATION_LIMIT",
+                  "NOT_REQUESTED",
+                  "EXPIRED",
+                  "CALL_LINK_INVALID",
+                  "BLOCK_EXISTS",
+                  "REPORT_EXISTS",
+                  "INVALID_CREDENTIALS",
+                  "STAFF_LOCKED",
+                  "CHALLENGE_EXPIRED",
+                  "TOTP_INVALID",
+                  "TOTP_ENROLMENT_REQUIRED",
+                  "INVITE_INVALID",
+                  "STAFF_ROLE_REQUIRED",
+                  "REASON_REQUIRED",
+                  "REASON_CODE_REQUIRED",
+                  "COA_CHECK_REQUIRED",
+                  "USE_BODY_SEARCH",
+                  "IN_USE",
+                  "LAST_SUPER_ADMIN",
+                  "SELF_ACTION_NOT_ALLOWED",
+                  "SETTING_INVALID",
+                  "IP_NOT_ALLOWED",
+                  "ALREADY_EXISTS",
+                  "DECISION_INCOMPLETE",
+                  "ACTION_NOT_APPLICABLE",
+                  "GRANT_REQUIRED"
+                ]
+              },
+              "message": {
+                "type": "string"
+              },
+              "details": {
+                "type": "object",
+                "additionalProperties": {}
+              },
+              "request_id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "details",
+              "request_id"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "error"
+        ],
+        "additionalProperties": false
+      },
+      "AppStatus": {
+        "type": "object",
+        "properties": {
+          "maintenance": {
+            "type": "object",
+            "properties": {
+              "enabled": {
+                "type": "boolean"
+              },
+              "message_key": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "pattern": "^[a-z0-9_.]{1,64}$"
+              },
+              "starts_at": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              },
+              "ends_at": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              }
+            },
+            "required": [
+              "enabled",
+              "message_key",
+              "starts_at",
+              "ends_at"
+            ],
+            "additionalProperties": false
+          },
+          "server_time": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "maintenance",
+          "server_time"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "parameters": {}
+  },
+  "paths": {
+    "/app/status": {
+      "get": {
+        "operationId": "getAppStatus",
+        "summary": "Maintenance state and server time (never blocked by maintenance)",
+        "tags": [
+          "App"
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppStatus"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited (L-30)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal error",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/health": {
+      "get": {
+        "operationId": "getHealth",
+        "summary": "Liveness probe",
+        "tags": [
+          "Operations"
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Alive",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "ok"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "status"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/health/ready": {
+      "get": {
+        "operationId": "getReadiness",
+        "summary": "Readiness probe (database and Valkey)",
+        "tags": [
+          "Operations"
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Ready",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "ready",
+                        "not_ready"
+                      ]
+                    },
+                    "checks": {
+                      "type": "object",
+                      "properties": {
+                        "database": {
+                          "type": "string",
+                          "enum": [
+                            "up",
+                            "down"
+                          ]
+                        },
+                        "valkey": {
+                          "type": "string",
+                          "enum": [
+                            "up",
+                            "down"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "database",
+                        "valkey"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "checks"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Not ready",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "ready",
+                        "not_ready"
+                      ]
+                    },
+                    "checks": {
+                      "type": "object",
+                      "properties": {
+                        "database": {
+                          "type": "string",
+                          "enum": [
+                            "up",
+                            "down"
+                          ]
+                        },
+                        "valkey": {
+                          "type": "string",
+                          "enum": [
+                            "up",
+                            "down"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "database",
+                        "valkey"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "checks"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "webhooks": {}
+}

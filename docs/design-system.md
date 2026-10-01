@@ -1,0 +1,64 @@
+# Design system (foundation)
+
+## Sources and authority
+
+| Source | Role here |
+|---|---|
+| `TATVA-DOCS/14-MVP-DEFINITION/tokens/tatva-tokens.json` | **Machine source of truth**, copied verbatim to `packages/tokens/src/tatva-tokens.json`. Ivory and bronze, from website v6 `base.css` (commit 3ded639). Status in its own header: PROPOSED, pending MVP-D-006 |
+| `TATVA-DOCS/14-MVP-DEFINITION/tokens/tatva-tokens.css` | Reference CSS output, copied verbatim to `packages/tokens/css/tatva-tokens.css` and used by the web |
+| `TATVA-DOCS/14-MVP-DEFINITION/06-TATVA-DESIGN-SYSTEM.md` | Component anatomy and states (AppBar, BottomNav, SideNav, EmptyState, ErrorState, Button, Banner) |
+| `TATVA-DESIGN/` (7 Sep 2026 artboards) | Layout and composition reference. Its palette (paper `#F3EDE7`, gold `#B58124`, ink-filled buttons, dark admin rail) is **superseded** and not used for colour |
+| `TATVA-DESIGN/02-ASSETS/brand/` | Official wordmark and symbol PNGs (no SVG exists) |
+| `tatva-website` v6 `public/fonts/` | Self-hosted Spectral 500 and IBM Plex Sans 400/500 (web) |
+
+A palette change edits only the `color` group of the JSON, then `pnpm --filter @tatva/tokens generate`.
+
+## How tokens reach each client
+
+```
+tatva-tokens.json ──generate.mjs──► packages/tokens/src/generated.ts ──► apps/mobile/src/theme (RN styles)
+tatva-tokens.css  ─────────────────────────────────────────────────────► apps/web (CSS variables --tv-*)
+```
+
+Drift is tested (`packages/tokens/src/tokens.test.ts`): the generated TS must equal a fresh generation, and every primitive colour in the CSS must equal the JSON.
+
+## Values in use
+
+| Group | Values |
+|---|---|
+| Grounds | page `#F9F6EE`, subtle `#F3EEE4`, sunken `#EAE4D8`, card `#FCFAF7`, raised `#FFFFFF` |
+| Text | primary `#1E1D1A`, secondary `#4A453E`, tertiary `#6B675F`, disabled `#A69C90`, link `#7D5D2E` |
+| Action | primary bronze `#7D5D2E` with white text; pressed `#6E5228` |
+| Borders | subtle `#E3DCD0`, default `#CFC6B8`, control `#7C7466` |
+| Status | success `#2E7256`, warning `#8A5A10`, danger `#8E1B33`, info `#2F5D7C`, each with a soft background |
+| Type | Spectral 500 for display, title-1, title-2; IBM Plex Sans 400/500 for everything else. Mobile scale display 32/36, title-1 26/32, title-2 21/27, title-3 18/24, body-lg 17/28, body 15/22, small 14/22, caption 13/20, label 15/20, eyebrow 12/20 uppercase. Desktop display 40/44, title-1 32/36 |
+| Space | 0, 2, 4, 8, 12, 16, 20, 24, 32, 40, 48, 56, 64, 80 |
+| Radius | control 9999 (pills), card 20, image 16, field 14, tile 12, xs 4 |
+| Elevation | soft (cards, bottom bar), lift (sheets, drawers, dialogs) |
+| Layout | gutter 20 / 40 / 64 at 0 / 768 / 1280; content max 1280; reading max 720; nav 64 (76 at 1280); bottom nav 64; side nav 240 |
+| Components | button 40/48/56; field 52; icon button and touch target 44; icons 16/20/24 at 1.5 stroke (Lucide) |
+
+## Built in P1
+
+| Component | Where | Notes |
+|---|---|---|
+| Web base styles and type roles | `apps/web/src/app/globals.css` | Fonts self-hosted; focus ring 2 px bronze, offset 3; reduced motion honoured |
+| Wordmark | `apps/web/src/components/Wordmark.tsx` | Brand PNGs cleaned of an alpha haze by `scripts/clean-brand-png.py` |
+| AdminShell (SideNav + top bar) | `apps/web/src/components/admin/` | 240 px light rail, bronze 2 px active indicator, collapses to a modal drawer below 1024 px (focus in, Esc, focus return, background inert) |
+| PageHeader | `apps/web/src/components/admin/PageHeader.tsx` | Eyebrow + single h1 in title-1 |
+| PublicShell | `apps/web/src/components/public/` | One centred column for header, main and footer |
+| EmptyState, NotAvailable (ErrorState "not available") | `apps/web/src/components/states/` and `apps/mobile/src/components/EmptyState.tsx` | 64 px icon circle, title-2, one line, one action; error code shown |
+| Native theme | `apps/mobile/src/theme/index.ts` | Semantic colours, type roles with em tracking converted to points, elevation |
+| Text, Button, Screen, StatusScreen, BottomNav (guest) | `apps/mobile/src/components`, `src/app/(tabs)/_layout.tsx` | Button: primary and secondary, loading and disabled; BottomNav: white bar, 2 × 24 bronze indicator, labels always visible |
+
+The full component kit (inputs, OTP field, bottom sheet, toast, skeleton, banners, data table, dialog) is P2.
+
+## Conflicts recorded
+
+| Conflict | Resolution | Log |
+|---|---|---|
+| Palette: TATVA-DESIGN gold and paper vs tokens.json ivory and bronze | tokens.json (06 declares it authoritative; gold fails contrast for text) | D-P1-12 |
+| Admin rail: dark ink 206 px (TATVA-DESIGN) vs light 240 px (06 §12.6) | 06 §12.6 | D-P1-13 |
+| Tab bar: TATVA-DESIGN "Activity/Leads/Projects" tabs, no indicator vs 06 §12.4 tabs and bronze indicator | 06 §12.4 (MVP navigation) | D-P1-13 |
+| A-15 offline copy says actions "wait until you're back" (implies queueing) vs MVP-D-053 (nothing queued) | MVP copy when A-15 is built (P2/P3) | noted |
+| A-23 Maintenance has no drawing | Built in the Tatva language: bronze rule, Spectral title, one paragraph, one action | D-P1-14 |

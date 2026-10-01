@@ -1,0 +1,135 @@
+/**
+ * The single ErrorCode catalogue for both realms (08 §1.9). Statuses are fixed per code.
+ * Clients branch on `code`, never on `message`. Adding a code means adding it here and
+ * recording it in CHANGELOG.md.
+ */
+export const ERROR_STATUS = {
+  // Generic and platform
+  VALIDATION_FAILED: 400,
+  MALFORMED_JSON: 400,
+  INVALID_CURSOR: 400,
+  IDEMPOTENCY_KEY_REQUIRED: 400,
+  UNAUTHENTICATED: 401,
+  SESSION_EXPIRED: 401,
+  FORBIDDEN: 403,
+  CSRF_REJECTED: 403,
+  NOT_FOUND: 404,
+  METHOD_NOT_ALLOWED: 405,
+  INVALID_STATE: 409,
+  IDEMPOTENCY_IN_PROGRESS: 409,
+  PAYLOAD_TOO_LARGE: 413,
+  UNSUPPORTED_MEDIA_TYPE: 415,
+  IDEMPOTENCY_KEY_REUSED: 422,
+  RATE_LIMITED: 429,
+  INTERNAL_ERROR: 500,
+  SERVICE_UNAVAILABLE: 503,
+  MAINTENANCE: 503,
+  // Account, auth and consent (app)
+  OTP_INVALID: 401,
+  OTP_EXPIRED: 401,
+  OTP_LOCKED: 423,
+  OTP_COOLDOWN: 429,
+  STEP_UP_REQUIRED: 403,
+  CONSENT_REQUIRED: 403,
+  NOTICE_NOT_CURRENT: 409,
+  CONSENT_INCOMPLETE: 422,
+  ACCOUNT_SUSPENDED: 403,
+  DELETION_PENDING: 403,
+  ROLE_REQUIRED: 403,
+  ROLE_NOT_HELD: 403,
+  ROLE_ALREADY_HELD: 409,
+  EMAIL_TOKEN_INVALID: 422,
+  DELETION_ALREADY_PENDING: 409,
+  EXPORT_IN_PROGRESS: 409,
+  EXPORT_NOT_READY: 409,
+  LOCKED_PREFERENCE: 422,
+  // Professional, taxonomy, files, portfolio, verification (app)
+  PROFESSIONAL_PROFILE_EXISTS: 409,
+  COA_REQUIRED: 422,
+  CATEGORY_INACTIVE: 422,
+  CATEGORY_LIMIT: 422,
+  SERVICE_NOT_IN_CATEGORY: 422,
+  FILE_TOO_LARGE: 413,
+  FILE_TYPE_NOT_ALLOWED: 400,
+  FILE_PURPOSE_NOT_ALLOWED: 403,
+  UPLOAD_MISSING: 409,
+  FILE_NOT_READY: 422,
+  FILE_IN_USE: 409,
+  LIMIT_REACHED: 409,
+  ORDER_MISMATCH: 409,
+  PAIR_INVALID: 422,
+  CANNOT_PUBLISH: 422,
+  PROJECT_HELD: 409,
+  PUBLISHING_SUSPENDED: 403,
+  MISSING_DOCUMENTS: 422,
+  VERIFICATION_OPEN: 409,
+  NO_OPEN_CASE: 409,
+  DOCUMENT_NOT_REPLACEABLE: 422,
+  // Messaging, consultations, safety, network (app)
+  BLOCKED: 403,
+  PRO_NOT_ACCEPTING: 422,
+  SELF_TARGET: 422,
+  ENQUIRY_LIMIT: 429,
+  CONVERSATION_CLOSED: 409,
+  DECLINE_NOT_ALLOWED: 409,
+  INVALID_SLOTS: 422,
+  CONSULTATION_LIMIT: 429,
+  NOT_REQUESTED: 409,
+  EXPIRED: 409,
+  CALL_LINK_INVALID: 422,
+  BLOCK_EXISTS: 409,
+  REPORT_EXISTS: 409,
+  // Admin realm
+  INVALID_CREDENTIALS: 401,
+  STAFF_LOCKED: 423,
+  CHALLENGE_EXPIRED: 401,
+  TOTP_INVALID: 401,
+  TOTP_ENROLMENT_REQUIRED: 403,
+  INVITE_INVALID: 422,
+  STAFF_ROLE_REQUIRED: 403,
+  REASON_REQUIRED: 400,
+  REASON_CODE_REQUIRED: 422,
+  COA_CHECK_REQUIRED: 422,
+  USE_BODY_SEARCH: 422,
+  IN_USE: 409,
+  LAST_SUPER_ADMIN: 409,
+  SELF_ACTION_NOT_ALLOWED: 403,
+  SETTING_INVALID: 422,
+  IP_NOT_ALLOWED: 403,
+  ALREADY_EXISTS: 409,
+  DECISION_INCOMPLETE: 422,
+  ACTION_NOT_APPLICABLE: 422,
+  GRANT_REQUIRED: 403,
+} as const;
+
+export type ErrorCode = keyof typeof ERROR_STATUS;
+
+export const ERROR_CODES = Object.keys(ERROR_STATUS) as [ErrorCode, ...ErrorCode[]];
+
+export function statusForCode(code: ErrorCode): number {
+  return ERROR_STATUS[code];
+}
+
+/**
+ * Default developer-facing messages. They never echo input or contain personal data
+ * (08 §1.8). Screens show their own copy keyed by `code`.
+ */
+export const DEFAULT_ERROR_MESSAGE: Partial<Record<ErrorCode, string>> = {
+  VALIDATION_FAILED: 'The request failed validation.',
+  MALFORMED_JSON: 'The request body is not valid JSON.',
+  UNAUTHENTICATED: 'Sign in to continue.',
+  SESSION_EXPIRED: 'Your session has ended. Sign in again.',
+  FORBIDDEN: 'This action is not allowed.',
+  NOT_FOUND: 'Not found.',
+  METHOD_NOT_ALLOWED: 'This method is not allowed on this route.',
+  PAYLOAD_TOO_LARGE: 'The request body is too large.',
+  UNSUPPORTED_MEDIA_TYPE: 'Send the body as application/json.',
+  RATE_LIMITED: 'Too many requests. Try again shortly.',
+  INTERNAL_ERROR:
+    'We could not complete this request. Try again; quote the request id if it keeps failing.',
+  SERVICE_UNAVAILABLE: 'A service Tatva depends on is unavailable. Try again shortly.',
+  MAINTENANCE: 'Tatva is undergoing scheduled maintenance.',
+  IDEMPOTENCY_KEY_REQUIRED: 'This request needs an Idempotency-Key header (UUID).',
+  IDEMPOTENCY_IN_PROGRESS: 'A request with this Idempotency-Key is still running.',
+  IDEMPOTENCY_KEY_REUSED: 'This Idempotency-Key was used with a different request body.',
+};

@@ -1,0 +1,21 @@
+# gitleaks configuration: default rules plus Tatva-specific ones.
+# CI runs `gitleaks git` over the pushed range; a match fails the build.
+[extend]
+useDefault = true
+
+[[rules]]
+id = "tatva-env-secret"
+description = "Tatva secret-looking env assignment (keys, peppers, HMAC secrets)"
+regex = '''(?i)(TATVA_[A-Z_]*(SECRET|PEPPER|KEY)|SESSION_SECRET|OTP_HMAC_KEY|MSG91_AUTH_KEY)\s*[:=]\s*['"]?[A-Za-z0-9+/=_\-]{16,}'''
+keywords = ["secret", "pepper", "key"]
+
+[allowlist]
+description = "Documented placeholders and test fixtures"
+paths = [
+  '''\.env\.example$''',
+  '''docs/''',
+]
+regexes = [
+  '''change-me''',
+  '''test-only-[a-z0-9-]+''',
+]

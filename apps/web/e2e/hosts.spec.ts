@@ -1,0 +1,72 @@
+import { expect, test } from '@playwright/test';
+
+const PUBLIC = 'http://localhost:3000';
+const ADMIN = 'http://admin.localhost:3000';
+
+test.describe('host routing and headers', () => {
+  test('each host serves its own surface; the other surface is a 404', async ({ request }) => {
+    expect((await request.get(`${PUBLIC}/`)).status()).toBe(200);
+    expect((await request.get(`${ADMIN}/`)).status()).toBe(200);
+    expect((await request.get(`${PUBLIC}/console`)).status()).toBe(404);
+    expect((await request.get(`${PUBLIC}/verifications`)).status()).toBe(404);
+    expect((await request.get(`${ADMIN}/site`)).status()).toBe(404);
+  });
+
+  test('pages carry a nonce CSP, deny framing and stay out of search until launch', async ({
+    request,
+  }) => {
+    const res = await request.get(`${PUBLIC}/`);
+    const csp = res.headers()['content-security-policy'] ?? '';
+    expect(csp).toMatch(/script-src 'self' 'nonce-[A-Za-z0-9+/=]+' 'strict-dynamic'/);
+    expect(csp).toContain("frame-ancestors 'none'");
+    expect(res.headers()['x-frame-options']).toBe('DENY');
+    expect(res.headers()['x-robots-tag']).toBe('noindex, nofollow');
+    expect((await request.get(`${ADMIN}/`)).headers()['cache-control']).toContain('no-store');
+  });
+});
+
+test.describe('public surface', () => {
+  test('renders the holding page with one h1 and no console errors', async ({ page }) => {
+    const errors: string[] = [];
+    page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+    await page.goto(`${PUBLIC}/`);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+      'Verified home professionals in Gurugram.',
+    );
+    await expect(page.getByRole('img', { name: 'Tatva' })).toBeVisible();
+    expect(errors).toEqual([]);
+  });
+
+  test('unknown paths answer 404 inside the public shell', async ({ page }) => {
+    const res = await page.goto(`${PUBLIC}/professionals/not-a-profile`);
+    expect(res?.status()).toBe(404);
+    await expect(page.getByRole('heading', { name: 'This page is not available' })).toBeVisible();
+  });
+});
+
+test.describe('admin console shell', () => {
+  test('lists the MVP sections and marks unbuilt ones plainly', async ({ page, isMobile }) => {
+    await page.goto(`${ADMIN}/`);
+    await expect(page.getByRole('heading', { level: 1, name: 'Today' })).toBeVisible();
+    if (isMobile) await page.getByRole('button', { name: 'Open menu' }).click();
+    const nav = page.getByRole('navigation', { name: 'Admin' });
+    for (const label of ['Today', 'Verifications', 'Reports', 'People', 'Categories', 'Areas']) {
+      await expect(nav.getByRole('link', { name: label })).toBeVisible();
+    }
+    await nav.getByRole('link', { name: 'Verifications' }).click();
+    await expect(page).toHaveURL(`${ADMIN}/verifications`);
+    await expect(page.getByText('Verifications is not built yet')).toBeVisible();
+    await expect(page.getByText('Code: NOT_BUILT')).toBeVisible();
+  });
+
+  test('the mobile drawer traps focus and closes on Escape', async ({ page, isMobile }) => {
+    test.skip(!isMobile, 'drawer exists below 1024 px only');
+    await page.goto(`${ADMIN}/`);
+    const toggle = page.getByRole('button', { name: 'Open menu' });
+    await toggle.click();
+    await expect(page.getByRole('link', { name: 'Today' })).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(toggle).toBeFocused();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  });
+});

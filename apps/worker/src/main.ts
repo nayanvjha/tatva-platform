@@ -1,0 +1,75 @@
+import * as Sentry from '@sentry/node';
+import { createDb } from '@tatva/db';
+import { Queue, Worker } from 'bullmq';
+import { Redis } from 'ioredis';
+import pino from 'pino';
+import { loadWorkerEnv } from './env';
+import { PURGE_JOB, runPurge } from './jobs/purge';
+import { QUEUE, SCHEDULE } from './queues';
+
+async function main(): Promise<void> {
+  const env = loadWorkerEnv();
+  const log = pino({
+    level: env.LOG_LEVEL,
+    base: { service: 'tatva-worker', release: env.RELEASE },
+  });
+  if (env.SENTRY_DSN) {
+    Sentry.init({
+      dsn: env.SENTRY_DSN,
+      environment: env.APP_ENV,
+      release: env.RELEASE,
+      sendDefaultPii: false,
+    });
+  }
+
+  const db = createDb({ url: env.DATABASE_URL, max: 4, applicationName: 'tatva-worker' });
+  // BullMQ workers need maxRetriesPerRequest: null (blocking commands must not time out).
+  const connection = new Redis(env.VALKEY_URL, { maxRetriesPerRequest: null });
+
+  const maintenance = new Queue(QUEUE.maintenance, { connection });
+  await maintenance.upsertJobScheduler(
+    PURGE_JOB,
+    { pattern: SCHEDULE.hourly, tz: 'UTC' },
+    {
+      name: PURGE_JOB,
+      opts: { removeOnComplete: 100, removeOnFail: 500 },
+    },
+  );
+
+  const worker = new Worker(
+    QUEUE.maintenance,
+    async (job) => {
+      if (job.name === PURGE_JOB) {
+        const result = await runPurge(db.sql);
+        log.info({ job: job.name, ...result }, 'purge completed');
+        return result;
+      }
+      throw new Error(`unknown job ${job.name}`);
+    },
+    { connection, concurrency: 1 },
+  );
+  worker.on('failed', (job, err) => {
+    log.error({ job: job?.name, err: { type: err.name, message: err.message } }, 'job failed');
+    Sentry.captureException(err);
+  });
+
+  log.info({ queues: Object.values(QUEUE) }, 'worker started');
+
+  const shutdown = async (signal: string) => {
+    log.info({ signal }, 'worker stopping');
+    await worker.close();
+    await maintenance.close();
+    await connection.quit();
+    await db.close();
+    process.exit(0);
+  };
+  process.on('SIGTERM', () => void shutdown('SIGTERM'));
+  process.on('SIGINT', () => void shutdown('SIGINT'));
+}
+
+main().catch((err: unknown) => {
+  process.stderr.write(
+    `worker failed to start: ${err instanceof Error ? err.message : String(err)}\n`,
+  );
+  process.exit(1);
+});

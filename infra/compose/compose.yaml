@@ -1,0 +1,61 @@
+# One EC2 box per environment (T-1): Caddy terminates TLS and routes /api/* to the API and
+# everything else to the web host; Valkey runs as a container (T-4); PostgreSQL is RDS.
+# Secrets arrive as env files written from Secrets Manager by the deploy step, never committed.
+name: tatva
+
+services:
+  caddy:
+    image: caddy:2.10
+    restart: unless-stopped
+    ports: ['80:80', '443:443']
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+    environment:
+      PUBLIC_HOST: ${PUBLIC_HOST:?set PUBLIC_HOST}
+      ADMIN_HOST: ${ADMIN_HOST:?set ADMIN_HOST}
+    depends_on: [api, web]
+
+  api:
+    image: ${ECR_REGISTRY:?}/tatva-api:${RELEASE:?}
+    restart: unless-stopped
+    env_file: [./env/api.env]
+    environment:
+      VALKEY_URL: redis://valkey:6379
+      TRUST_PROXY_HOPS: '1'
+      RELEASE: ${RELEASE}
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:4000/api/v1/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))",
+        ]
+      interval: 10s
+      retries: 5
+    depends_on: [valkey]
+
+  worker:
+    image: ${ECR_REGISTRY:?}/tatva-worker:${RELEASE:?}
+    restart: unless-stopped
+    env_file: [./env/worker.env]
+    environment:
+      VALKEY_URL: redis://valkey:6379
+      RELEASE: ${RELEASE}
+    depends_on: [valkey]
+
+  web:
+    image: ${ECR_REGISTRY:?}/tatva-web:${RELEASE:?}
+    restart: unless-stopped
+    env_file: [./env/web.env]
+
+  valkey:
+    image: valkey/valkey:8
+    restart: unless-stopped
+    command: ['valkey-server', '--appendonly', 'yes', '--maxmemory-policy', 'noeviction']
+    volumes: [valkey_data:/data]
+
+volumes:
+  caddy_data:
+  valkey_data:
