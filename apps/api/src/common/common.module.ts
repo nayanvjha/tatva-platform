@@ -8,6 +8,7 @@ import { RouteTemplateGuard } from './logging/route-template.guard';
 import { MaintenanceGuard } from './maintenance/maintenance.guard';
 import { RateLimitGuard } from './rate-limit/rate-limit.guard';
 import { RateLimitService } from './rate-limit/rate-limit.service';
+import { SessionService } from '../modules/auth/session.service';
 
 /**
  * Cross-cutting conventions every module relies on. Global guards run in this order
@@ -22,11 +23,12 @@ import { RateLimitService } from './rate-limit/rate-limit.service';
     AuditService,
     IdempotencyService,
     RateLimitService,
+    SessionService,
     { provide: APP_GUARD, useClass: RouteTemplateGuard },
     { provide: APP_GUARD, useClass: MaintenanceGuard },
     { provide: APP_GUARD, useClass: AccessGuard },
     { provide: APP_GUARD, useClass: RateLimitGuard },
   ],
-  exports: [RouteCatalogue, AuditService, IdempotencyService, RateLimitService],
+  exports: [RouteCatalogue, AuditService, IdempotencyService, RateLimitService, SessionService],
 })
 export class CommonModule {}

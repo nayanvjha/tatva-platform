@@ -2,11 +2,13 @@ import { Tabs } from 'expo-router';
 import { Compass, UserRound, type LucideIcon } from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useAuth } from '@/lib/auth';
 import { color, elevation, FONT, size, space, typography } from '@/theme';
 
 /**
- * Guest navigation (06 §12.4): Discover and Sign in. Signed-in homeowners get Home, Discover,
- * Messages, Account and professionals Home, Messages, Portfolio, Account from P3.
+ * Guest navigation (06 §12.4): Discover and Sign in; signed in, the second tab is Account. Role
+ * tabs (homeowner Home, Discover, Messages, Account; professional Home, Messages, Portfolio, Account)
+ * arrive with role choice (A-06).
  * White floating bar, subtle top edge, soft shadow, 2 × 24 bronze indicator above the
  * active icon, labels always visible.
  */
@@ -26,6 +28,7 @@ function TabIcon({ icon: Icon, focused }: { icon: LucideIcon; focused: boolean }
 
 export default function TabsLayout() {
   const insets = useSafeAreaInsets();
+  const { state } = useAuth();
   return (
     <Tabs
       screenOptions={{
@@ -53,9 +56,9 @@ export default function TabsLayout() {
         }}
       />
       <Tabs.Screen
-        name="sign-in"
+        name="account"
         options={{
-          title: 'Sign in',
+          title: state.kind === 'signed_in' ? 'Account' : 'Sign in',
           tabBarIcon: ({ focused }) => <TabIcon icon={UserRound} focused={focused} />,
         }}
       />

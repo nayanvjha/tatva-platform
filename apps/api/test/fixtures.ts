@@ -66,3 +66,12 @@ export class AdminTestController {
     return { pong: true };
   }
 }
+
+@Controller('test')
+export class GateTestController {
+  @Get('homeowner-only')
+  @Access({ realm: 'app', auth: 'session', states: ['active'], role: 'homeowner' })
+  homeownerOnly() {
+    return { ok: true };
+  }
+}

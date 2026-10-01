@@ -13,7 +13,4 @@ export function resolveApiBaseUrl(raw: string | undefined, isDev: boolean): stri
   return raw.replace(/\/+$/, '');
 }
 
-export const API_BASE_URL = resolveApiBaseUrl(
-  process.env.EXPO_PUBLIC_API_BASE_URL as string | undefined,
-  __DEV__,
-);
+export const API_BASE_URL = resolveApiBaseUrl(process.env.EXPO_PUBLIC_API_BASE_URL, __DEV__);

@@ -9,8 +9,9 @@ description = "Tatva secret-looking env assignment (keys, peppers, HMAC secrets)
 regex = '''(?i)(TATVA_[A-Z_]*(SECRET|PEPPER|KEY)|SESSION_SECRET|OTP_HMAC_KEY|MSG91_AUTH_KEY)\s*[:=]\s*['"]?[A-Za-z0-9+/=_\-]{16,}'''
 keywords = ["secret", "pepper", "key"]
 
-[allowlist]
+[[allowlists]]
 description = "Documented placeholders and test fixtures"
+regexTarget = "match"
 paths = [
   '''\.env\.example$''',
   '''docs/''',

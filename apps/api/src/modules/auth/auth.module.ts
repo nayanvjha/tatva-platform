@@ -1,0 +1,27 @@
+import { Module } from '@nestjs/common';
+import { ENV, type Env } from '../../config/env';
+import { MeModule } from '../me/me.module';
+import { AuthController } from './auth.controller';
+import { AuthService } from './auth.service';
+import { OtpService } from './otp.service';
+import { DevLogSmsSender } from './sms/dev-log.sender';
+import { Msg91SmsSender } from './sms/msg91.sender';
+import { SMS_SENDER } from './sms/sms-sender';
+
+@Module({
+  imports: [MeModule],
+  controllers: [AuthController],
+  providers: [
+    OtpService,
+    AuthService,
+    {
+      provide: SMS_SENDER,
+      inject: [ENV],
+      useFactory: (env: Env) =>
+        env.SMS_PROVIDER === 'msg91'
+          ? new Msg91SmsSender(env.MSG91_AUTH_KEY!, env.MSG91_OTP_TEMPLATE_ID!)
+          : new DevLogSmsSender(),
+    },
+  ],
+})
+export class AuthModule {}

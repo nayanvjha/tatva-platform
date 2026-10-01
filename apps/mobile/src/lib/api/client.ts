@@ -91,7 +91,8 @@ export function createApiClient(options: ApiClientOptions) {
       res = await once(path, init, requestId);
     }
 
-    const payload: unknown = await res.json().catch(() => undefined);
+    const payload: unknown =
+      res.status === 204 ? undefined : await res.json().catch(() => undefined);
     const serverRequestId = res.headers.get(HEADER.requestId) ?? requestId;
     if (!res.ok) {
       const envelope = ErrorEnvelope.safeParse(payload);

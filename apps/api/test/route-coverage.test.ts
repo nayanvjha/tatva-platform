@@ -34,7 +34,7 @@ describe('route coverage', () => {
     }
   });
 
-  it('exposes exactly the P1 surface', () => {
+  it('exposes exactly the declared surface (P1 platform, P3 identity slice 1)', () => {
     const surface = h.app
       .get(RouteCatalogue)
       .routes()
@@ -44,6 +44,13 @@ describe('route coverage', () => {
       'GET /api/v1/app/status none',
       'GET /api/v1/health none',
       'GET /api/v1/health/ready none',
+      'GET /api/v1/legal/notices/current none',
+      'GET /api/v1/me session',
+      'POST /api/v1/auth/logout session',
+      'POST /api/v1/auth/logout-all session',
+      'POST /api/v1/auth/otp/request none',
+      'POST /api/v1/auth/otp/verify none',
+      'POST /api/v1/me/consents session',
     ]);
   });
 });

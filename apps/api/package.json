@@ -19,6 +19,7 @@
     "@nestjs/platform-express": "^11.2.7",
     "@sentry/node": "^10.75.3",
     "@tatva/contracts": "workspace:*",
+    "@tatva/core": "workspace:*",
     "@tatva/db": "workspace:*",
     "drizzle-orm": "^0.45.3",
     "express": "^5.1.0",

@@ -9,11 +9,12 @@ import { useEffect } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppStatusGate } from '@/components/AppStatusGate';
 import { AppStatusProvider } from '@/lib/app-status';
+import { AuthProvider } from '@/lib/auth';
 import { color } from '@/theme';
 
 void SplashScreen.preventAutoHideAsync();
 
-const dsn = process.env.EXPO_PUBLIC_SENTRY_DSN as string | undefined;
+const dsn = process.env.EXPO_PUBLIC_SENTRY_DSN;
 if (dsn) {
   // No personal data, no screenshots, no session replay (SRS privacy rules).
   Sentry.init({ dsn, sendDefaultPii: false, attachScreenshot: false, tracesSampleRate: 0 });
@@ -37,9 +38,14 @@ function RootLayout() {
       <StatusBar style="dark" />
       <AppStatusProvider>
         <AppStatusGate>
-          <Stack
-            screenOptions={{ headerShown: false, contentStyle: { backgroundColor: color.bgPage } }}
-          />
+          <AuthProvider>
+            <Stack
+              screenOptions={{
+                headerShown: false,
+                contentStyle: { backgroundColor: color.bgPage },
+              }}
+            />
+          </AuthProvider>
         </AppStatusGate>
       </AppStatusProvider>
     </SafeAreaProvider>

@@ -5,6 +5,7 @@ const base = {
   APP_ENV: 'local',
   DATABASE_URL: 'postgres://postgres@127.0.0.1:5433/tatva',
   VALKEY_URL: 'redis://127.0.0.1:6380',
+  OTP_HMAC_KEY: 'test-only-otp-hmac-key-0123456789abcdef',
 };
 
 describe('loadEnv', () => {
@@ -38,8 +39,17 @@ describe('loadEnv', () => {
         DATABASE_URL: 'postgres://u@rds.example:5432/tatva?sslmode=require',
         SENTRY_DSN: 'https://key@o0.ingest.sentry.io/1',
         TRUST_PROXY_HOPS: '1',
+        SMS_PROVIDER: 'msg91',
+        MSG91_AUTH_KEY: 'test-only-msg91-key',
+        MSG91_OTP_TEMPLATE_ID: 'tmpl-1',
       }).APP_ENV,
     ).toBe('production');
+  });
+
+  it('refuses the dev SMS logger outside local and test', () => {
+    expect(() => loadEnv({ ...base, APP_ENV: 'staging', SMS_PROVIDER: 'dev_log' })).toThrow(
+      /SMS_PROVIDER/,
+    );
   });
 
   it('caps the settings cache at 60 s (REQ-PLAT-004)', () => {

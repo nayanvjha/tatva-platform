@@ -9,3 +9,13 @@ Records every contract change with date and reason (08 §1.18).
 - `GET /app/status` with `maintenance` and `server_time` (08 §2.3). The native version fields
   (`min_supported_version`, `latest_version`, MVP-D-118) are added in P3 with force update.
 - `settings.maintenance` value schema (08 §1.15).
+
+## 0.2.0 (1 October 2026, P3 identity, slice 1)
+
+- `POST /auth/otp/request`, `POST /auth/otp/verify`, `POST /auth/logout`, `POST /auth/logout-all`, `GET /me`,
+  `GET /legal/notices/current`, `POST /me/consents` (`given`, `declined`).
+- Native amendment (MVP-D-114): `OtpVerify.client.platform` accepts `android` and `ios`; `OtpVerifyResult`
+  carries `session { token, expires_at }` for the device keychain, and every authenticated call sends
+  `Authorization: Bearer <token>`. No session cookie in the member realm.
+- `purpose = step_up` and consent `withdrawn` are not accepted yet; they arrive with account deletion (A-20)
+  and the account screen (A-09).

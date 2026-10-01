@@ -1,0 +1,282 @@
+import { Inject, Injectable, Logger } from '@nestjs/common';
+import { type OtpRequestAccepted } from '@tatva/contracts';
+import { normalisePhone } from '@tatva/core';
+import { type DbHandle, schema } from '@tatva/db';
+import { and, desc, eq, gt, isNull, lt, sql } from 'drizzle-orm';
+import { randomUUID } from 'node:crypto';
+import { z } from 'zod';
+import { AuditService } from '../../common/audit/audit.service';
+import { equalHex, hmacHex, randomOtp } from '../../common/crypto';
+import { ApiError } from '../../common/errors/api-error';
+import { RateLimitService, type Bucket } from '../../common/rate-limit/rate-limit.service';
+import { ENV, type Env } from '../../config/env';
+import { DB } from '../../infra/infra.module';
+import { SettingsService } from '../settings/settings.service';
+import { SMS_SENDER, type SmsSender } from './sms/sms-sender';
+
+const OtpPolicy = z
+  .object({
+    ttl_s: z.number().int().positive(),
+    resend_after_s: z.number().int().positive(),
+    max_attempts: z.number().int().positive(),
+    lock_min: z.number().int().positive(),
+    per_phone_15min: z.number().int().positive(),
+    per_ip_hour: z.number().int().positive(),
+  })
+  .passthrough();
+
+const RateSettings = z
+  .object({
+    otp_per_phone_24h: z.number().int().positive(),
+    otp_lock_24h_after_locks: z.number().int().positive(),
+    otp_verify_fail_per_ip_hour: z.number().int().positive(),
+  })
+  .passthrough();
+
+export interface VerifiedPhone {
+  phone: string;
+  challengeId: string;
+}
+
+/**
+ * Phone one-time codes (08 §2.1, 10 §2.1). The phone is stored only as an HMAC; the code only as
+ * HMAC(challenge id, code). New and existing numbers do identical work (REQ-AUTH-007). Every limit
+ * on this path fails closed: if Valkey is down the API answers 503 instead of sending unlimited SMS.
+ */
+@Injectable()
+export class OtpService {
+  private readonly logger = new Logger(OtpService.name);
+
+  constructor(
+    @Inject(DB) private readonly db: DbHandle,
+    @Inject(ENV) private readonly env: Env,
+    @Inject(SMS_SENDER) private readonly sms: SmsSender,
+    private readonly limits: RateLimitService,
+    private readonly settings: SettingsService,
+    private readonly audit: AuditService,
+  ) {}
+
+  phoneHash(e164: string): string {
+    return hmacHex(this.env.OTP_HMAC_KEY, `phone:${e164}`);
+  }
+
+  private codeHash(challengeId: string, code: string): string {
+    return hmacHex(this.env.OTP_HMAC_KEY, `otp:${challengeId}:${code}`);
+  }
+
+  normalise(raw: string): string {
+    const phone = normalisePhone(raw);
+    if (!phone)
+      throw new ApiError('VALIDATION_FAILED', {
+        fields: [{ path: 'phone', rule: 'invalid_phone' }],
+      });
+    return phone;
+  }
+
+  async request(rawPhone: string, ip: string | undefined): Promise<OtpRequestAccepted> {
+    const phone = this.normalise(rawPhone);
+    const phoneHash = this.phoneHash(phone);
+    const policy = await this.settings.get('auth.otp', OtpPolicy);
+    const rate = await this.settings.get('limits.rate', RateSettings);
+
+    await this.assertNotLocked(phoneHash);
+    await this.strict(
+      { id: 'L-1a', limit: 1, windowS: policy.resend_after_s },
+      `p:${phoneHash}`,
+      'OTP_COOLDOWN',
+    );
+    await this.strict({ id: 'L-1', limit: policy.per_phone_15min, windowS: 900 }, `p:${phoneHash}`);
+    await this.strict(
+      { id: 'L-2', limit: policy.per_ip_hour, windowS: 3600 },
+      `ip:${ip ?? 'unknown'}`,
+    );
+    await this.strict(
+      { id: 'L-3', limit: rate.otp_per_phone_24h, windowS: 86_400 },
+      `p:${phoneHash}`,
+    );
+
+    const code = randomOtp();
+    const id = randomUUID();
+    await this.db.db.transaction(async (tx) => {
+      // A new request supersedes any open challenge for the same phone and purpose.
+      await tx
+        .update(schema.otpChallenges)
+        .set({ consumedAt: sql`now()` })
+        .where(
+          and(
+            eq(schema.otpChallenges.phoneHash, phoneHash),
+            eq(schema.otpChallenges.purpose, 'sign_in'),
+            isNull(schema.otpChallenges.consumedAt),
+          ),
+        );
+      await tx.insert(schema.otpChallenges).values({
+        id,
+        phoneHash,
+        purpose: 'sign_in',
+        codeHash: this.codeHash(id, code),
+        ip: ip ?? null,
+        expiresAt: sql`now() + make_interval(secs => ${policy.ttl_s})`,
+      });
+    });
+
+    try {
+      const { providerRef } = await this.sms.sendOtp(phone, code);
+      await this.db.db
+        .update(schema.otpChallenges)
+        .set({ smsStatus: 'sent', providerRef })
+        .where(eq(schema.otpChallenges.id, id));
+    } catch (err) {
+      // The answer stays identical (no enumeration); the person can resend after the cooldown.
+      this.logger.error(
+        { err: err instanceof Error ? err.message : 'unknown' },
+        'OTP SMS send failed',
+      );
+      await this.db.db
+        .update(schema.otpChallenges)
+        .set({ smsStatus: 'failed' })
+        .where(eq(schema.otpChallenges.id, id));
+    }
+    return { resend_after_s: policy.resend_after_s, expires_in_s: policy.ttl_s };
+  }
+
+  /** Verifies and consumes the latest open sign-in code. Throws OTP_* errors on failure. */
+  async verify(rawPhone: string, code: string, ip: string | undefined): Promise<VerifiedPhone> {
+    const phone = this.normalise(rawPhone);
+    const phoneHash = this.phoneHash(phone);
+    const policy = await this.settings.get('auth.otp', OtpPolicy);
+    const rate = await this.settings.get('limits.rate', RateSettings);
+
+    const ipKey = `otp-verify-fail:${ip ?? 'unknown'}`;
+    if ((await this.guarded(() => this.limits.count(ipKey))) >= rate.otp_verify_fail_per_ip_hour) {
+      throw new ApiError('RATE_LIMITED', { retry_after_s: 3600 }, undefined, {
+        'Retry-After': '3600',
+      });
+    }
+    await this.assertNotLocked(phoneHash);
+
+    const [challenge] = await this.db.db
+      .select()
+      .from(schema.otpChallenges)
+      .where(
+        and(
+          eq(schema.otpChallenges.phoneHash, phoneHash),
+          eq(schema.otpChallenges.purpose, 'sign_in'),
+          isNull(schema.otpChallenges.consumedAt),
+        ),
+      )
+      .orderBy(desc(schema.otpChallenges.createdAt))
+      .limit(1);
+    if (!challenge || challenge.expiresAt.getTime() <= Date.now())
+      throw new ApiError('OTP_EXPIRED');
+
+    // Atomic attempt count before the comparison (fixes D-1): concurrent guesses cannot exceed the cap.
+    const [counted] = await this.db.db
+      .update(schema.otpChallenges)
+      .set({ attempts: sql`${schema.otpChallenges.attempts} + 1` })
+      .where(
+        and(
+          eq(schema.otpChallenges.id, challenge.id),
+          lt(schema.otpChallenges.attempts, policy.max_attempts),
+          isNull(schema.otpChallenges.consumedAt),
+        ),
+      )
+      .returning({ attempts: schema.otpChallenges.attempts });
+    if (!counted) throw new ApiError('OTP_EXPIRED');
+
+    if (!equalHex(this.codeHash(challenge.id, code), challenge.codeHash)) {
+      await this.recordFailure(phoneHash, challenge.id, ipKey, policy, rate);
+      throw new ApiError('OTP_INVALID', {
+        attempts_left: Math.max(0, policy.max_attempts - counted.attempts),
+      });
+    }
+
+    // Single use (fixes D-5): only one concurrent verify can consume the code.
+    const [consumed] = await this.db.db
+      .update(schema.otpChallenges)
+      .set({ consumedAt: sql`now()` })
+      .where(
+        and(eq(schema.otpChallenges.id, challenge.id), isNull(schema.otpChallenges.consumedAt)),
+      )
+      .returning({ id: schema.otpChallenges.id });
+    if (!consumed) throw new ApiError('OTP_EXPIRED');
+    await this.guarded(() => this.limits.reset(`otp-wrong:${phoneHash}`));
+    return { phone, challengeId: challenge.id };
+  }
+
+  private async recordFailure(
+    phoneHash: string,
+    challengeId: string,
+    ipKey: string,
+    policy: z.infer<typeof OtpPolicy>,
+    rate: z.infer<typeof RateSettings>,
+  ): Promise<void> {
+    await this.guarded(() => this.limits.increment(ipKey, 3600));
+    const wrong = await this.guarded(() => this.limits.increment(`otp-wrong:${phoneHash}`, 900));
+    if (wrong < policy.max_attempts) return;
+    // L-5: lock the phone after 5 wrong codes across challenges in 15 minutes; L-6: 24 h after 3 locks a day.
+    const locks = await this.guarded(() => this.limits.increment(`otp-locks:${phoneHash}`, 86_400));
+    const minutes = locks >= rate.otp_lock_24h_after_locks ? 24 * 60 : policy.lock_min;
+    await this.db.db.transaction(async (tx) => {
+      await tx
+        .update(schema.otpChallenges)
+        .set({
+          lockedUntil: sql`now() + make_interval(mins => ${minutes})`,
+          consumedAt: sql`coalesce(consumed_at, now())`,
+        })
+        .where(eq(schema.otpChallenges.id, challengeId));
+      await this.audit.write(tx, {
+        actor: { actorType: 'system' },
+        action: 'auth.otp_locked',
+        entityType: 'otp_challenge',
+        entityId: challengeId,
+        after: { lock_min: minutes },
+      });
+    });
+    await this.guarded(() => this.limits.reset(`otp-wrong:${phoneHash}`));
+  }
+
+  private async assertNotLocked(phoneHash: string): Promise<void> {
+    const [locked] = await this.db.db
+      .select({ until: schema.otpChallenges.lockedUntil })
+      .from(schema.otpChallenges)
+      .where(
+        and(
+          eq(schema.otpChallenges.phoneHash, phoneHash),
+          gt(schema.otpChallenges.lockedUntil, sql`now()`),
+        ),
+      )
+      .orderBy(desc(schema.otpChallenges.lockedUntil))
+      .limit(1);
+    if (locked?.until) {
+      const retry = Math.max(1, Math.ceil((locked.until.getTime() - Date.now()) / 1000));
+      throw new ApiError('OTP_LOCKED', { retry_after_s: retry });
+    }
+  }
+
+  private async strict(
+    bucket: Bucket,
+    subject: string,
+    code: 'RATE_LIMITED' | 'OTP_COOLDOWN' = 'RATE_LIMITED',
+  ) {
+    const result = await this.guarded(() => this.limits.consumeStrict(bucket, subject));
+    if (!result.allowed) {
+      throw new ApiError(code, { retry_after_s: result.retryAfterS }, undefined, {
+        'Retry-After': String(result.retryAfterS),
+      });
+    }
+  }
+
+  /** REQ-AUTH-004: when the limits store is down, OTP fails closed. */
+  private async guarded<T>(fn: () => Promise<T>): Promise<T> {
+    try {
+      return await fn();
+    } catch (err) {
+      if (err instanceof ApiError) throw err;
+      this.logger.error(
+        { err: err instanceof Error ? err.message : 'unknown' },
+        'OTP limits store unavailable',
+      );
+      throw new ApiError('SERVICE_UNAVAILABLE');
+    }
+  }
+}

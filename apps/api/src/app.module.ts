@@ -4,11 +4,13 @@ import { CommonModule } from './common/common.module';
 import { loggerParams } from './common/logging/logger';
 import { ENV, type Env } from './config/env';
 import { InfraModule } from './infra/infra.module';
+import { AuthModule } from './modules/auth/auth.module';
+import { MeModule } from './modules/me/me.module';
 import { PlatformModule } from './modules/platform/platform.module';
 import { SettingsModule } from './modules/settings/settings.module';
 
-/** Feature modules of the modular monolith, in dependency order. P1 ships Platform only. */
-export const FEATURE_MODULES: Type[] = [PlatformModule];
+/** Feature modules of the modular monolith, in dependency order. */
+export const FEATURE_MODULES: Type[] = [PlatformModule, MeModule, AuthModule];
 
 @Module({})
 export class AppModule {

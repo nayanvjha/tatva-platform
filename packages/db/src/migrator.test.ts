@@ -22,15 +22,15 @@ describe('migrations', () => {
   it('applies batch M1 once and skips it on the next run', async () => {
     const again = await migrate(temp.sql);
     expect(again.applied).toEqual([]);
-    expect(again.skipped).toContain('0001');
+    expect(again.skipped).toEqual(['0001', '0002']);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });
 
-  it('creates exactly the M1 tables', async () => {
+  it('creates exactly the migrated tables', async () => {
     const rows = await temp.sql<{ table_name: string }[]>`
       SELECT table_name FROM information_schema.tables
       WHERE table_schema = 'public' AND table_type = 'BASE TABLE' AND table_name <> 'schema_migrations'`;
-    expect(rows.map((r) => r.table_name).sort()).toEqual([...schema.M1_TABLES].sort());
+    expect(rows.map((r) => r.table_name).sort()).toEqual([...schema.ALL_TABLES].sort());
   });
 
   it('refuses to run when an applied migration was edited', async () => {
@@ -43,7 +43,7 @@ describe('migrations', () => {
   it('keeps the Drizzle mirror in step with the database columns', async () => {
     const exported: unknown[] = Object.values(schema);
     const tables = exported.filter((v): v is PgTable => is(v, PgTable));
-    expect(tables.length).toBe(schema.M1_TABLES.length);
+    expect(tables.length).toBe(schema.ALL_TABLES.length);
     for (const table of tables) {
       const name = getTableName(table);
       const rows = await temp.sql<{ column_name: string }[]>`

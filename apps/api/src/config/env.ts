@@ -36,9 +36,32 @@ export const EnvSchema = z
     /** 08 §1.15: settings (maintenance, limits) are cached for at most 60 s. */
     SETTINGS_CACHE_MS: z.coerce.number().int().min(0).max(60_000).default(60_000),
     SENTRY_DSN: z.string().url().optional(),
+    /** HMAC key for phone hashes and OTP code hashes (07 principle 10). 32+ characters, from Secrets Manager. */
+    OTP_HMAC_KEY: z.string().min(32),
+    /**
+     * `msg91` sends real SMS. `dev_log` writes the code to the local API log and is refused outside
+     * local and test (it replaces Rapidry's client-side DEV_OTP_CODE, which is never carried).
+     */
+    SMS_PROVIDER: z.enum(['msg91', 'dev_log']).default('dev_log'),
+    MSG91_AUTH_KEY: z.string().min(10).optional(),
+    MSG91_OTP_TEMPLATE_ID: z.string().min(5).optional(),
     RELEASE: z.string().min(1).max(64).default('dev'),
   })
   .superRefine((env, ctx) => {
+    if (env.SMS_PROVIDER === 'dev_log' && env.APP_ENV !== 'local' && env.APP_ENV !== 'test') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['SMS_PROVIDER'],
+        message: 'dev_log is allowed only in local and test',
+      });
+    }
+    if (env.SMS_PROVIDER === 'msg91' && (!env.MSG91_AUTH_KEY || !env.MSG91_OTP_TEMPLATE_ID)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['MSG91_AUTH_KEY'],
+        message: 'msg91 needs MSG91_AUTH_KEY and MSG91_OTP_TEMPLATE_ID',
+      });
+    }
     const deployed = env.APP_ENV === 'staging' || env.APP_ENV === 'production';
     if (deployed) {
       const url = new URL(env.DATABASE_URL);

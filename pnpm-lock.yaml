@@ -50,6 +50,9 @@ importers:
       '@tatva/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@tatva/core':
+        specifier: workspace:*
+        version: link:../../packages/core
       '@tatva/db':
         specifier: workspace:*
         version: link:../../packages/db

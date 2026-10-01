@@ -62,6 +62,29 @@ export class RateLimitService {
     }
   }
 
+  /**
+   * Fixed-window counter: increments and returns the count within `windowS`. Throws when Valkey is
+   * unreachable (callers on OTP paths turn that into 503, failing closed).
+   */
+  async increment(key: string, windowS: number): Promise<number> {
+    const results = await this.valkey
+      .multi()
+      .incr(`cnt:${key}`)
+      .expire(`cnt:${key}`, windowS, 'NX')
+      .exec();
+    const count = results?.[0]?.[1];
+    if (typeof count !== 'number') throw new Error('counter unavailable');
+    return count;
+  }
+
+  async count(key: string): Promise<number> {
+    return Number((await this.valkey.get(`cnt:${key}`)) ?? 0);
+  }
+
+  async reset(key: string): Promise<void> {
+    await this.valkey.del(`cnt:${key}`);
+  }
+
   async consumeStrict(bucket: Bucket, subject: string): Promise<ConsumeResult> {
     const refillPerMs = bucket.limit / (bucket.windowS * 1000);
     const [allowed, retryMs] = (await this.valkey.eval(

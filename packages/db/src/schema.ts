@@ -52,6 +52,11 @@ export const moderationReasonCode = pgEnum('moderation_reason_code', [
 export const actorType = pgEnum('actor_type', ['user', 'staff', 'system']);
 export const analyticsSource = pgEnum('analytics_source', ['server', 'client']);
 export const analyticsActor = pgEnum('analytics_actor', ['user', 'guest', 'staff', 'system']);
+export const otpPurpose = pgEnum('otp_purpose', ['sign_in', 'step_up']);
+export const clientPlatform = pgEnum('client_platform', ['web', 'android', 'ios']);
+export const deliveryStatus = pgEnum('delivery_status', ['queued', 'sent', 'failed', 'suppressed']);
+export const consentAction = pgEnum('consent_action', ['given', 'withdrawn']);
+export const consentChannel = pgEnum('consent_channel', ['app', 'website']);
 export const analyticsForwardState = pgEnum('analytics_forward_state', [
   'pending',
   'sent',
@@ -215,6 +220,56 @@ export const idempotencyKeys = pgTable(
   (t) => [primaryKey({ columns: [t.userId, t.scope, t.key] })],
 );
 
+export const otpChallenges = pgTable('otp_challenges', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  phoneHash: text('phone_hash').notNull(),
+  purpose: otpPurpose('purpose').notNull().default('sign_in'),
+  userId: uuid('user_id').references(() => users.id, { onDelete: 'cascade' }),
+  stepUpAction: text('step_up_action'),
+  codeHash: text('code_hash').notNull(),
+  attempts: smallint('attempts').notNull().default(0),
+  ip: inet('ip'),
+  smsStatus: deliveryStatus('sms_status').notNull().default('queued'),
+  providerRef: text('provider_ref'),
+  expiresAt: tstz('expires_at').notNull(),
+  consumedAt: tstz('consumed_at'),
+  lockedUntil: tstz('locked_until'),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+});
+
+export const sessions = pgTable('sessions', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  tokenHash: text('token_hash').notNull(),
+  platform: clientPlatform('platform').notNull().default('web'),
+  appVersion: text('app_version'),
+  userAgent: text('user_agent'),
+  ip: inet('ip'),
+  expiresAt: tstz('expires_at').notNull(),
+  lastSeenAt: tstz('last_seen_at'),
+  revokedAt: tstz('revoked_at'),
+  revokedReason: text('revoked_reason'),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+});
+
+export const consents = pgTable('consents', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id')
+    .notNull()
+    .references(() => users.id),
+  noticeId: uuid('notice_id')
+    .notNull()
+    .references(() => legalNotices.id),
+  purposes: text('purposes').array().notNull(),
+  action: consentAction('action').notNull(),
+  channel: consentChannel('channel').notNull().default('app'),
+  ip: inet('ip'),
+  userAgent: text('user_agent'),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+});
+
 /** Tables owned by batch M1, in creation order. Used by the schema drift test. */
 export const M1_TABLES = [
   'users',
@@ -227,3 +282,8 @@ export const M1_TABLES = [
   'analytics_events',
   'idempotency_keys',
 ] as const;
+
+/** Tables created by migration 0002 (first part of batch M2, P3). */
+export const M2_AUTH_TABLES = ['otp_challenges', 'sessions', 'consents'] as const;
+
+export const ALL_TABLES = [...M1_TABLES, ...M2_AUTH_TABLES] as const;
