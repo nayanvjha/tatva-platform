@@ -35,9 +35,12 @@ const ConsentItem = z
   .object({ notice_id: z.uuid(), purposes: z.array(z.string().min(1).max(64)).min(1).max(10) })
   .strict();
 
-/** POST /me/consents. `withdrawn` arrives with the account screens (A-09) later in P3. */
+/** POST /me/consents (08 §2.2): give, withdraw (REQ-CNS-006) or decline. */
 export const ConsentRequest = z.discriminatedUnion('action', [
   z.object({ action: z.literal('given'), consents: z.array(ConsentItem).min(1).max(2) }).strict(),
+  z
+    .object({ action: z.literal('withdrawn'), consents: z.array(ConsentItem).min(1).max(2) })
+    .strict(),
   z.object({ action: z.literal('declined') }).strict(),
 ]);
 export type ConsentRequest = z.infer<typeof ConsentRequest>;
@@ -69,3 +72,42 @@ export const ConsentResult = z
   })
   .strict();
 export type ConsentResult = z.infer<typeof ConsentResult>;
+
+/** Purposes the person currently holds for one notice: given minus later withdrawn. */
+export const HeldConsent = z
+  .object({
+    notice: z
+      .object({
+        id: z.uuid(),
+        kind: z.enum(['privacy', 'terms']),
+        version: z.string(),
+        effective_at: isoInstant,
+      })
+      .strict(),
+    purposes: z.array(z.string()),
+    essential_purposes: z.array(z.string()),
+    given_at: isoInstant,
+  })
+  .strict();
+export type HeldConsent = z.infer<typeof HeldConsent>;
+
+export const ConsentHistoryQuery = z
+  .object({
+    cursor: z.string().max(200).optional(),
+    limit: z.coerce.number().int().min(1).max(50).optional(),
+  })
+  .strict();
+export type ConsentHistoryQuery = z.infer<typeof ConsentHistoryQuery>;
+
+/**
+ * GET /me/consents (08 §2.2): history newest first. Contract addition: `current` lists the
+ * purposes still held per notice, so A-18 view mode can offer withdrawal without replaying history.
+ */
+export const ConsentHistory = z
+  .object({
+    data: z.array(Consent),
+    next_cursor: z.string().nullable(),
+    current: z.array(HeldConsent),
+  })
+  .strict();
+export type ConsentHistory = z.infer<typeof ConsentHistory>;

@@ -1,14 +1,18 @@
+import Constants from 'expo-constants';
 import type { ReactNode } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Linking, Platform, StyleSheet, View } from 'react-native';
 import { ApiError, NetworkError } from '@/lib/api';
 import { useAppStatus } from '@/lib/app-status';
+import { needsUpdate, storeUrl } from '@/lib/version';
 import { color } from '@/theme';
 import { Button } from './Button';
+import { ForceUpdateScreen } from './States';
 import { StatusScreen } from './StatusScreen';
 
 /**
  * Checks GET /app/status before showing the app. Maintenance (A-23) and "cannot reach Tatva"
- * are full-screen states with a retry; the error code is shown so support can trace it.
+ * are full-screen states with a retry; the error code is shown so support can trace it. Below the
+ * server's minimum version the app is blocked by the update screen (A-16, MVP-D-118).
  */
 export function AppStatusGate({ children }: { children: ReactNode }) {
   const { state, refresh } = useAppStatus();
@@ -37,6 +41,16 @@ export function AppStatusGate({ children }: { children: ReactNode }) {
         action={<Button label="Try again" onPress={() => void refresh()} />}
       />
     );
+  }
+
+  const platform = Platform.OS === 'ios' ? 'ios' : 'android';
+  if (needsUpdate(state.status, platform, Constants.expoConfig?.version)) {
+    const url = storeUrl(
+      platform,
+      Constants.expoConfig?.android?.package,
+      process.env.EXPO_PUBLIC_IOS_APP_STORE_ID,
+    );
+    return <ForceUpdateScreen onUpdate={url ? () => void Linking.openURL(url) : undefined} />;
   }
 
   if (state.status.maintenance.enabled) {

@@ -13,7 +13,9 @@ import {
 } from '@nestjs/common';
 import {
   AddRole,
+  ConsentHistoryQuery,
   ConsentRequest,
+  type ConsentHistory,
   LegalNoticesQuery,
   SwitchRole,
   UpdateMe,
@@ -94,6 +96,20 @@ export class MeController {
     res.status(result.status);
     if (result.replayed) res.setHeader('Idempotent-Replayed', 'true');
     return result.body ?? undefined;
+  }
+
+  @Get('me/consents')
+  @Access({
+    realm: 'app',
+    auth: 'session',
+    states: ['active', 'suspended', 'deletion_pending'],
+    role: 'any',
+  })
+  consentHistory(
+    @CurrentUser() actor: UserActor,
+    @Query(new ZodPipe(ConsentHistoryQuery)) query: ConsentHistoryQuery,
+  ): Promise<ConsentHistory> {
+    return this.consents.history(actor.userId, query);
   }
 
   @Get('legal/notices/current')

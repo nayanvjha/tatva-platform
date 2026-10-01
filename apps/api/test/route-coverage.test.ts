@@ -48,6 +48,7 @@ describe('route coverage', () => {
       'GET /api/v1/health/ready none',
       'GET /api/v1/legal/notices/current none',
       'GET /api/v1/me session',
+      'GET /api/v1/me/consents session',
       'GET /api/v1/me/deletion-preview session',
       'PATCH /api/v1/me session',
       'PATCH /api/v1/me/active-role session',

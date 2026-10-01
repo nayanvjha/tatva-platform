@@ -55,6 +55,9 @@ describe('GET /api/v1/app/status', () => {
     expect(body.maintenance.enabled).toBe(false);
     expect(Math.abs(Date.parse(body.server_time) - Date.now())).toBeLessThan(5_000);
     expect(res.headers['cache-control']).toBe('public, max-age=30');
+    // No version gate is seeded (MVP-D-118): every platform is null until ops sets one.
+    expect(body.min_supported_version).toEqual({ android: null, ios: null });
+    expect(body.latest_version).toEqual({ android: null, ios: null });
   });
 });
 

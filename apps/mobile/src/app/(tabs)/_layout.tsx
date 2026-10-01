@@ -1,4 +1,4 @@
-import { Tabs } from 'expo-router';
+import { Redirect, Tabs } from 'expo-router';
 import { Compass, House, Images, MessageCircle, UserRound } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { TabIcon, tabBarOptions } from '@/components/TabBar';
@@ -13,6 +13,11 @@ export default function TabsLayout() {
   const insets = useSafeAreaInsets();
   const { state } = useAuth();
   const role = state.kind === 'signed_in' ? state.me.active_role : null;
+  // A restricted account has its own screen (A-17, A-20); the tabs never show behind it.
+  if (state.kind === 'signed_in' && state.me.status === 'suspended')
+    return <Redirect href="/suspended" />;
+  if (state.kind === 'signed_in' && state.me.status === 'deletion_pending')
+    return <Redirect href="/account/delete" />;
   const show = (visible: boolean) => (visible ? {} : { href: null });
   return (
     <Tabs screenOptions={tabBarOptions(insets)}>

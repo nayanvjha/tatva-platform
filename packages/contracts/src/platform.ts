@@ -20,10 +20,27 @@ export const MaintenanceSetting = z
 export type MaintenanceSetting = z.infer<typeof MaintenanceSetting>;
 
 /** GET /app/status, 200 (08 §2.3). Never blocked by maintenance. */
+const AppVersion = z.string().regex(/^\d+\.\d+\.\d+$/);
+const PerPlatformVersion = z
+  .object({ android: AppVersion.nullable(), ios: AppVersion.nullable() })
+  .strict();
+
+/** `settings.app.versions` (MVP-D-118): null means no gate for that platform. */
+export const AppVersionsSetting = z
+  .object({ min_supported: PerPlatformVersion, latest: PerPlatformVersion })
+  .strict();
+export type AppVersionsSetting = z.infer<typeof AppVersionsSetting>;
+
+/**
+ * GET /app/status (08 §2.3). Contract addition (MVP-D-118, A-16): `min_supported_version` and
+ * `latest_version` per platform; below the minimum the app shows the blocking update screen.
+ */
 export const AppStatus = z
   .object({
     maintenance: MaintenanceSetting,
     server_time: isoInstant,
+    min_supported_version: PerPlatformVersion,
+    latest_version: PerPlatformVersion,
   })
   .strict();
 export type AppStatus = z.infer<typeof AppStatus>;

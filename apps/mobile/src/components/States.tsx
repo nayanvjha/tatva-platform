@@ -236,12 +236,12 @@ export function RestrictedNotice({
 }
 
 /** A-16 Force update: the installed version can no longer talk to Tatva safely (MVP-D-118). */
-export function ForceUpdateScreen({ onUpdate }: { onUpdate: () => void }) {
+export function ForceUpdateScreen({ onUpdate }: { onUpdate?: () => void }) {
   return (
     <StatusScreen
       title="Time for an update."
       body="This version of Tatva can no longer connect safely. Update from the store; everything will be where you left it."
-      action={<Button label="Update Tatva" onPress={onUpdate} />}
+      action={onUpdate ? <Button label="Update Tatva" onPress={onUpdate} /> : undefined}
     />
   );
 }

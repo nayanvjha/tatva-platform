@@ -67,6 +67,12 @@ export class PlatformController {
       SETTING.maintenance.key,
       SETTING.maintenance.schema,
     );
-    return { maintenance, server_time: new Date().toISOString() };
+    const versions = await this.settings.get(SETTING.appVersions.key, SETTING.appVersions.schema);
+    return {
+      maintenance,
+      server_time: new Date().toISOString(),
+      min_supported_version: versions.min_supported,
+      latest_version: versions.latest,
+    };
   }
 }

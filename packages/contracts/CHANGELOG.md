@@ -43,3 +43,12 @@ Records every contract change with date and reason (08 §1.18).
 - Native amendment (MVP-D-114): `DELETE /me/deletion-request` answers 200 `DeletionRestoreResult { user, session }`
   because restoring rotates the session and the app has no cookie.
 - `Me.deletion` is filled while a deletion request is pending; `DELETION_PENDING` errors carry `execute_after`.
+
+## 0.6.0 (1 October 2026, P3 identity, slice 5: consent withdrawal, A-17, A-16)
+
+- `POST /me/consents` accepts `action = withdrawn` (purposes still held only); `next = "delete_account"` when an
+  essential purpose is withdrawn (REQ-CNS-006).
+- `GET /me/consents` (`ConsentHistoryQuery` → `ConsentHistory { data, next_cursor, current }`). Contract addition:
+  `current` lists the purposes held per notice (`HeldConsent`).
+- `GET /app/status` adds `min_supported_version` and `latest_version` (`{ android, ios }`, `x.y.z` or null)
+  (MVP-D-118); schema `AppVersionsSetting` for `settings.app.versions`.

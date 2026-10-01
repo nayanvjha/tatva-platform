@@ -14,8 +14,7 @@ export function routeFor(next: NextStep): Href {
       return '/home';
     case 'restore':
       return '/account/delete';
-    default:
-      // The suspended screen (A-17) arrives later in P3.
-      return '/account';
+    case 'suspended':
+      return '/suspended';
   }
 }

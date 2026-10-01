@@ -44,12 +44,21 @@ describe('schemas', () => {
     ).toBe(false);
   });
 
-  it('requires server_time in AppStatus', () => {
+  it('requires server_time and the version gates in AppStatus', () => {
     const maintenance = { enabled: false, message_key: null, starts_at: null, ends_at: null };
-    expect(AppStatus.safeParse({ maintenance }).success).toBe(false);
+    const none = { android: null, ios: null };
+    const base = { maintenance, server_time: '2026-10-01T10:00:00.000Z' };
+    expect(AppStatus.safeParse(base).success).toBe(false);
     expect(
-      AppStatus.safeParse({ maintenance, server_time: '2026-10-01T10:00:00.000Z' }).success,
+      AppStatus.safeParse({ ...base, min_supported_version: none, latest_version: none }).success,
     ).toBe(true);
+    expect(
+      AppStatus.safeParse({
+        ...base,
+        min_supported_version: { android: '1.2', ios: null },
+        latest_version: none,
+      }).success,
+    ).toBe(false);
   });
 
   it('recognises UUIDs for request ids and idempotency keys', () => {

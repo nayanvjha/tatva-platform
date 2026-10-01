@@ -4,6 +4,8 @@ import { ApiError, NetworkError, createApiClient } from '../client';
 const status = {
   maintenance: { enabled: false, message_key: null, starts_at: null, ends_at: null },
   server_time: '2026-10-01T10:00:00.000Z',
+  min_supported_version: { android: null, ios: null },
+  latest_version: { android: null, ios: null },
 };
 
 function json(body: unknown, init: { status?: number; headers?: Record<string, string> } = {}) {

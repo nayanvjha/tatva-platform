@@ -67,7 +67,7 @@ describe('seeds', () => {
     const [noticeCount] = await temp.sql<
       { n: number }[]
     >`SELECT count(*)::int AS n FROM legal_notices`;
-    expect(settingsCount?.n).toBe(23);
+    expect(settingsCount?.n).toBe(25);
     expect(noticeCount?.n).toBe(2);
   });
 

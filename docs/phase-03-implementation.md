@@ -66,8 +66,21 @@ Verified in the browser against the local API: setup link → password → QR en
 
 Verified against the local API with curl: sign in, consent, preview, step-up code, deletion (201; the old token answers 401), sign in again during grace (`next: restore`, `deletion` filled), restore (status `active`).
 
+## Slice 5 (day 10): consent withdrawal, account on hold, force update
+
+| Item | Status | Where |
+|---|---|---|
+| `POST /me/consents` `withdrawn`: purposes still held only, rows appended, audited, idempotent; essential purposes answer `next = delete_account` | IMPLEMENTED (essential list is a placeholder setting, D-P3-26) | `apps/api/src/modules/me/consent.service.ts` |
+| `GET /me/consents`: history newest first with cursor, plus purposes held per notice | IMPLEMENTED | same (D-P3-30) |
+| Effect of withdrawing optional purposes on processing (analytics forwarding, notifications) | PLANNED | each consumer checks held purposes when it is built (P11, P14) |
+| `GET /app/status` version gates from `settings.app.versions` | IMPLEMENTED (no gate seeded) | `apps/api/src/modules/platform` (D-P3-29) |
+| App A-16: blocking update screen below the minimum version | IMPLEMENTED (iOS store link BLOCKED) | `apps/mobile/src/components/AppStatusGate.tsx`, `src/lib/version.ts` |
+| App A-17 `/suspended`: reason in plain words, what still works, delete, sign out; reinstated accounts go home | IMPLEMENTED (appeal button needs a support address, D-P3-27) | `apps/mobile/src/app/suspended.tsx` |
+| App A-18 view mode `/account/privacy`: purposes held, withdrawal with confirmation, essential withdrawal continues to A-20 | IMPLEMENTED | `apps/mobile/src/app/account/privacy.tsx` |
+| Restricted accounts never see the tabs | IMPLEMENTED | `(tabs)/_layout.tsx` (D-P3-31) |
+| Tests | 5 API end-to-end (`consent.e2e.test.ts`), app status contract and e2e, 3 version unit tests, 3 app screen tests | |
+
 ## Remaining in P3
 
-1. Consent withdrawal and the rest of A-09 account.
-2. A-17 suspended, A-23 maintenance (done in P1), A-16 force update (`min_supported_version` on `GET /app/status`).
-3. Notification core (outbox, in-app rows) and the rest of batch M2 (`notifications`, `notification_deliveries`, `notification_preferences`).
+1. Notification core (outbox, in-app rows) and the rest of batch M2 (`notifications`, `notification_deliveries`, `notification_preferences`).
+2. `POST /events` (deferred from P1, D-P1-08).
