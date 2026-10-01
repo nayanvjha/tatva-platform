@@ -71,7 +71,7 @@ jobs:
             -e OTP_HMAC_KEY="$(openssl rand -hex 32)" -e SMS_PROVIDER=dev_log \
             -e STAFF_SECRET_KEY="$(openssl rand -base64 32)" -e ADMIN_ORIGINS=http://admin.localhost:3000 \
             tatva-api:ci
-          for i in $(seq 1 30); do
+          for _ in $(seq 1 30); do
             if curl -fsS http://127.0.0.1:4000/api/v1/health/ready; then echo; exit 0; fi
             sleep 2
           done
@@ -80,7 +80,7 @@ jobs:
         run: |
           docker run -d --name worker --network host \
             -e APP_ENV=test -e DATABASE_URL="$DB_URL" -e VALKEY_URL=redis://127.0.0.1:6379 tatva-worker:ci
-          for i in $(seq 1 30); do
+          for _ in $(seq 1 30); do
             if docker logs worker 2>&1 | grep -q 'worker started'; then docker logs worker; exit 0; fi
             sleep 2
           done
@@ -90,7 +90,7 @@ jobs:
           docker run -d --name web --network host \
             -e APP_ENV=test -e PUBLIC_HOST=localhost:3000 -e ADMIN_HOST=admin.localhost:3000 \
             -e PUBLIC_INDEXING=off -e API_INTERNAL_URL=http://127.0.0.1:4000 tatva-web:ci
-          for i in $(seq 1 30); do
+          for _ in $(seq 1 30); do
             if curl -fsS -H 'Host: localhost:3000' http://127.0.0.1:3000/healthz; then echo; break; fi
             sleep 2
           done

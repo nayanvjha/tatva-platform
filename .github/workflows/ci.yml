@@ -28,6 +28,30 @@ jobs:
           curl -sSL https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz | tar -xz gitleaks
           ./gitleaks git --config .gitleaks.toml --redact --no-banner .
 
+  infra:
+    name: infrastructure (terraform, workflows, scripts)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.16.4
+      - name: terraform fmt
+        run: terraform fmt -check -recursive infra/terraform
+      # No credentials and no backend: validates syntax, types and module wiring only.
+      - name: terraform validate
+        run: |
+          for env in staging production; do
+            terraform -chdir=infra/terraform/$env init -backend=false -input=false
+            terraform -chdir=infra/terraform/$env validate
+          done
+      - name: actionlint
+        run: |
+          bash <(curl -sSL https://raw.githubusercontent.com/rhysd/actionlint/v1.7.12/scripts/download-actionlint.bash) 1.7.12
+          ./actionlint -color
+      - name: shellcheck
+        run: shellcheck infra/compose/deploy.sh .github/scripts/deploy-via-ssm.sh infra/terraform/modules/compute/user-data.sh
+
   check:
     name: lint, typecheck, test, build
     runs-on: ubuntu-latest
