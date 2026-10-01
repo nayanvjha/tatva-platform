@@ -1,15 +1,19 @@
 import type { NextStep } from '@tatva/contracts';
 import type { Href } from 'expo-router';
 
-/**
- * Where the app goes for the server's `next` step. Name (A-05) and role (A-06) are the next
- * slice of P3; until they exist, a signed-in account lands on the Account tab, which says so.
- */
+/** Where the app goes for the server's `next` step (A-04, A-18, A-05, A-06). */
 export function routeFor(next: NextStep): Href {
   switch (next) {
     case 'consent':
       return '/onboarding/consent';
+    case 'name':
+      return '/onboarding/name';
+    case 'role':
+      return '/onboarding/role';
+    case 'home':
+      return '/home';
     default:
+      // Suspended (A-17) and deletion restore (A-20) screens arrive later in P3.
       return '/account';
   }
 }

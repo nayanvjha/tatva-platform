@@ -5,14 +5,19 @@ import {
   Header,
   Headers,
   HttpCode,
+  Patch,
   Post,
   Query,
   Req,
   Res,
 } from '@nestjs/common';
 import {
+  AddRole,
   ConsentRequest,
   LegalNoticesQuery,
+  SwitchRole,
+  UpdateMe,
+  type RoleAddResult,
   type ConsentResult,
   type LegalNoticeList,
   type Me,
@@ -20,7 +25,9 @@ import {
 import type { Request, Response } from 'express';
 import { Access, Public } from '../../common/access/access.decorator';
 import { ANY_STATE, CurrentUser, type UserActor } from '../../common/access/current-user.decorator';
+import { RateLimit } from '../../common/rate-limit/rate-limit.decorator';
 import { ZodPipe } from '../../common/validation/zod.pipe';
+import { AccountService } from './account.service';
 import { ConsentService } from './consent.service';
 import { LegalNoticesService } from './legal-notices.service';
 import { MeService } from './me.service';
@@ -32,7 +39,36 @@ export class MeController {
     private readonly me: MeService,
     private readonly consents: ConsentService,
     private readonly notices: LegalNoticesService,
+    private readonly account: AccountService,
   ) {}
+
+  @Patch('me')
+  @Access({ realm: 'app', auth: 'session', states: ['active'], role: 'any' })
+  @RateLimit({ id: 'L-10', limit: 30, windowS: 3600, key: 'user' })
+  updateMe(
+    @CurrentUser() actor: UserActor,
+    @Body(new ZodPipe(UpdateMe)) body: UpdateMe,
+  ): Promise<Me> {
+    return this.account.update(actor.userId, body);
+  }
+
+  @Patch('me/roles')
+  @Access({ realm: 'app', auth: 'session', states: ['active'], role: 'any' })
+  addRole(
+    @CurrentUser() actor: UserActor,
+    @Body(new ZodPipe(AddRole)) body: AddRole,
+  ): Promise<RoleAddResult> {
+    return this.account.addRole(actor.userId, actor.sessionId, body.add);
+  }
+
+  @Patch('me/active-role')
+  @Access({ realm: 'app', auth: 'session', states: ['active'], role: 'any' })
+  switchRole(
+    @CurrentUser() actor: UserActor,
+    @Body(new ZodPipe(SwitchRole)) body: SwitchRole,
+  ): Promise<Me> {
+    return this.account.switchRole(actor.userId, body.role);
+  }
 
   @Get('me')
   @Access({ realm: 'app', auth: 'session', states: ANY_STATE, role: 'any' })

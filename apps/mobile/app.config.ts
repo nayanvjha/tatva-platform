@@ -44,7 +44,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     ],
   },
   plugins: [
-    'expo-router',
+    // Routes live in src/app; Metro otherwise looks for ./app and bundles an empty route tree.
+    ['expo-router', { root: './src/app' }],
     'expo-secure-store',
     [
       'expo-splash-screen',

@@ -19,3 +19,9 @@ Records every contract change with date and reason (08 §1.18).
   `Authorization: Bearer <token>`. No session cookie in the member realm.
 - `purpose = step_up` and consent `withdrawn` are not accepted yet; they arrive with account deletion (A-20)
   and the account screen (A-09).
+
+## 0.3.0 (1 October 2026, P3 identity, slice 2)
+
+- `PATCH /me` (`name`, `locale` en-IN, `contact_warning_seen`), `PATCH /me/roles` (`add`), `PATCH /me/active-role` (`role`).
+- Native amendment (MVP-D-114): `PATCH /me/roles` returns `{ user: Me, session: { token, expires_at } }`
+  because adding a role rotates the session and the app has no cookie.

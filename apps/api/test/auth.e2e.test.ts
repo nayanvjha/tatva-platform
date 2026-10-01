@@ -5,6 +5,7 @@ import {
   LegalNoticeList,
   Me,
   OtpVerifyResult,
+  RoleAddResult,
 } from '@tatva/contracts';
 import type { Redis } from 'ioredis';
 import request from 'supertest';
@@ -322,5 +323,133 @@ describe('consent (A-18, MVP-D-050)', () => {
       .send({ action: 'declined' })
       .expect(409);
     expect(res.body.error.code).toBe('INVALID_STATE');
+  });
+});
+
+describe('name and roles (A-05, A-06, A-07)', () => {
+  async function activeUser() {
+    const { result } = await signIn();
+    await giveConsent(result.session.token).then((r) => expect(r.status).toBe(201));
+    return result.session.token;
+  }
+  const auth = (t: string) => ({ Authorization: `Bearer ${t}` });
+
+  it('accepts a name in any script and rejects digits and symbols', async () => {
+    const token = await activeUser();
+    const ok = await request(server())
+      .patch('/api/v1/me')
+      .set(auth(token))
+      .send({ name: 'आशा कपूर' })
+      .expect(200);
+    expect(Me.parse(ok.body).name).toBe('आशा कपूर');
+    const bad = await request(server())
+      .patch('/api/v1/me')
+      .set(auth(token))
+      .send({ name: 'Asha99' })
+      .expect(400);
+    expect(bad.body.error.details.fields[0]).toEqual({
+      path: 'name',
+      rule: 'letters_and_spaces_only',
+    });
+    await request(server()).patch('/api/v1/me').set(auth(token)).send({}).expect(400);
+    await request(server())
+      .patch('/api/v1/me')
+      .set(auth(token))
+      .send({ email: 'a@b.test' })
+      .expect(400);
+  });
+
+  it('needs a name before the first role', async () => {
+    const token = await activeUser();
+    const res = await request(server())
+      .patch('/api/v1/me/roles')
+      .set(auth(token))
+      .send({ add: 'homeowner' })
+      .expect(400);
+    expect(res.body.error.details.fields[0].rule).toBe('name_required');
+  });
+
+  it('the first role becomes active, the session rotates, and the old token stops working', async () => {
+    const token = await activeUser();
+    await request(server())
+      .patch('/api/v1/me')
+      .set(auth(token))
+      .send({ name: 'Asha Kapoor' })
+      .expect(200);
+    const res = await request(server())
+      .patch('/api/v1/me/roles')
+      .set(auth(token))
+      .send({ add: 'homeowner' })
+      .expect(200);
+    const result = RoleAddResult.parse(res.body);
+    expect(result.user).toMatchObject({ roles: ['homeowner'], active_role: 'homeowner' });
+    expect(result.session.token).not.toBe(token);
+    await request(server()).get('/api/v1/me').set(auth(token)).expect(401);
+    await request(server())
+      .get('/api/v1/test/homeowner-only')
+      .set(auth(result.session.token))
+      .expect(200);
+    const again = await request(server())
+      .patch('/api/v1/me/roles')
+      .set(auth(result.session.token))
+      .send({ add: 'homeowner' })
+      .expect(409);
+    expect(again.body.error.code).toBe('ROLE_ALREADY_HELD');
+  });
+
+  it('a second role keeps the active role; switching needs a held role', async () => {
+    const token = await activeUser();
+    await request(server())
+      .patch('/api/v1/me')
+      .set(auth(token))
+      .send({ name: 'Ravi Mehta' })
+      .expect(200);
+    const first = RoleAddResult.parse(
+      (
+        await request(server())
+          .patch('/api/v1/me/roles')
+          .set(auth(token))
+          .send({ add: 'homeowner' })
+      ).body,
+    );
+    const notHeld = await request(server())
+      .patch('/api/v1/me/active-role')
+      .set(auth(first.session.token))
+      .send({ role: 'professional' })
+      .expect(403);
+    expect(notHeld.body.error.code).toBe('ROLE_NOT_HELD');
+    const second = RoleAddResult.parse(
+      (
+        await request(server())
+          .patch('/api/v1/me/roles')
+          .set(auth(first.session.token))
+          .send({ add: 'professional' })
+      ).body,
+    );
+    expect(second.user.active_role).toBe('homeowner');
+    const switched = await request(server())
+      .patch('/api/v1/me/active-role')
+      .set(auth(second.session.token))
+      .send({ role: 'professional' })
+      .expect(200);
+    expect(Me.parse(switched.body).active_role).toBe('professional');
+    const blocked = await request(server())
+      .get('/api/v1/test/homeowner-only')
+      .set(auth(second.session.token))
+      .expect(403);
+    expect(blocked.body.error).toMatchObject({
+      code: 'ROLE_REQUIRED',
+      details: { required_role: 'homeowner' },
+    });
+  });
+
+  it('refuses profile changes before consent', async () => {
+    const { result } = await signIn();
+    const res = await request(server())
+      .patch('/api/v1/me')
+      .set(auth(result.session.token))
+      .send({ name: 'Asha' })
+      .expect(403);
+    expect(res.body.error.code).toBe('CONSENT_REQUIRED');
   });
 });

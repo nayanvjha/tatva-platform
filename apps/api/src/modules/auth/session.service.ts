@@ -63,6 +63,30 @@ export class SessionService {
     return { token, sessionId: row!.id, expiresAt };
   }
 
+  /**
+   * Replaces a session with a new one on the same device (10 §2.2.3: rotation on role change).
+   * The old row is revoked with reason `rotation` in the same transaction.
+   */
+  async rotate(
+    tx: Tx,
+    sessionId: string,
+  ): Promise<{ token: string; sessionId: string; expiresAt: Date }> {
+    const [old] = await tx
+      .update(schema.sessions)
+      .set({ revokedAt: sql`now()`, revokedReason: 'rotation' })
+      .where(and(eq(schema.sessions.id, sessionId), isNull(schema.sessions.revokedAt)))
+      .returning();
+    if (!old) throw new Error('session to rotate is not live');
+    await this.cacheDelete([old.tokenHash]);
+    return this.create(tx, {
+      userId: old.userId,
+      platform: old.platform,
+      appVersion: old.appVersion ?? undefined,
+      ip: old.ip ?? undefined,
+      userAgent: old.userAgent ?? undefined,
+    });
+  }
+
   /** Returns the live session for a bearer token, or null (unknown, revoked, expired or idle). */
   async resolve(token: string): Promise<ResolvedSession | null> {
     if (!/^[A-Za-z0-9_-]{40,64}$/.test(token)) return null;

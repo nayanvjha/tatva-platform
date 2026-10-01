@@ -34,7 +34,7 @@ describe('route coverage', () => {
     }
   });
 
-  it('exposes exactly the declared surface (P1 platform, P3 identity slice 1)', () => {
+  it('exposes exactly the declared surface (P1 platform, P3 identity slices 1 and 2)', () => {
     const surface = h.app
       .get(RouteCatalogue)
       .routes()
@@ -46,6 +46,9 @@ describe('route coverage', () => {
       'GET /api/v1/health/ready none',
       'GET /api/v1/legal/notices/current none',
       'GET /api/v1/me session',
+      'PATCH /api/v1/me session',
+      'PATCH /api/v1/me/active-role session',
+      'PATCH /api/v1/me/roles session',
       'POST /api/v1/auth/logout session',
       'POST /api/v1/auth/logout-all session',
       'POST /api/v1/auth/otp/request none',

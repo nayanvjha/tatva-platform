@@ -21,8 +21,10 @@ describe('messageFor', () => {
 });
 
 describe('routeFor', () => {
-  it('sends consent to A-18 and everything else to the account tab for now', () => {
+  it('routes each next step to its screen', () => {
     expect(routeFor('consent')).toBe('/onboarding/consent');
-    expect(routeFor('name')).toBe('/account');
+    expect(routeFor('name')).toBe('/onboarding/name');
+    expect(routeFor('role')).toBe('/onboarding/role');
+    expect(routeFor('home')).toBe('/home');
   });
 });

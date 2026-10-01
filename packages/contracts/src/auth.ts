@@ -115,3 +115,36 @@ export const OtpVerifyResult = z
   .object({ user: Me, is_new: z.boolean(), next: NextStep, session: SessionGrant })
   .strict();
 export type OtpVerifyResult = z.infer<typeof OtpVerifyResult>;
+
+/** Letters (any script), combining marks and single spaces; 2 to 60 characters (REQ-AUTH-009). */
+export const PersonName = z
+  .string()
+  .min(2)
+  .max(60)
+  .regex(/^\p{L}[\p{L}\p{M}]*( [\p{L}\p{M}]+)*$/u, 'letters_and_spaces_only');
+
+/** PATCH /me (08 §2.2). Email is not accepted here; Hindi arrives only if SC-32 ships. */
+export const UpdateMe = z
+  .object({
+    name: PersonName.optional(),
+    locale: z.literal('en-IN').optional(),
+    contact_warning_seen: z.literal(true).optional(),
+  })
+  .strict()
+  .refine((v) => Object.keys(v).length > 0, 'at_least_one_field');
+export type UpdateMe = z.infer<typeof UpdateMe>;
+
+/** PATCH /me/roles. */
+export const AddRole = z.object({ add: UserRole }).strict();
+export type AddRole = z.infer<typeof AddRole>;
+
+/**
+ * Response of PATCH /me/roles. Native amendment (MVP-D-114): the session is rotated, and the new
+ * bearer token travels in the body because the app has no cookie.
+ */
+export const RoleAddResult = z.object({ user: Me, session: SessionGrant }).strict();
+export type RoleAddResult = z.infer<typeof RoleAddResult>;
+
+/** PATCH /me/active-role. */
+export const SwitchRole = z.object({ role: UserRole }).strict();
+export type SwitchRole = z.infer<typeof SwitchRole>;

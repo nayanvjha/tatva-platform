@@ -66,7 +66,11 @@ export default function ConsentScreen() {
       });
       keys.release('consent-given');
       setMe(result.me);
-      router.replace(routeFor(result.next === 'name' ? 'name' : 'home'));
+      router.replace(
+        routeFor(
+          result.next === 'name' ? 'name' : result.me.onboarding.role_done ? 'home' : 'role',
+        ),
+      );
     } catch (err) {
       setError(messageFor(err));
     } finally {

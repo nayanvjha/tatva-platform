@@ -20,7 +20,8 @@ export class ZodPipe<T> implements PipeTransform<unknown, T> {
     if (result.success) return result.data;
     const fields: ValidationFieldIssue[] = result.error.issues.map((issue) => ({
       path: issue.path.map(String).join('.') || '(root)',
-      rule: issue.code === 'custom' ? (issue.message ?? 'custom') : issue.code,
+      // A schema may name its own rule (e.g. 'letters_and_spaces_only'); otherwise zod's issue code.
+      rule: /^[a-z][a-z0-9_]*$/.test(issue.message) ? issue.message : issue.code,
     }));
     throw new ApiError('VALIDATION_FAILED', { fields });
   }
