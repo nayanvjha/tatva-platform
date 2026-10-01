@@ -1,6 +1,6 @@
 # Phase 1 (P1 Foundation): implementation record
 
-Specification: `TATVA_DEVELOPMENT_SPECIFICATION_v1.1.md` §2 row P1, §7 M1, §8 A1, §11, §17 days 1 to 5, §22 orders 1 to 5. Updated 1 October 2026.
+Specification: `TATVA_DEVELOPMENT_SPECIFICATION_v1.1.md` §2 row P1, §7 M1, §8 A1, §11, §17 days 1 to 5, §22 orders 1 to 5. Updated 2 October 2026 (baseline re-verified from a fresh clone; see "Baseline re-verification").
 
 ## Scope
 
@@ -8,17 +8,17 @@ P1 objective: a deployable, secure, observable empty system with all three clien
 
 | Spec item | Status | Where / why |
 |---|---|---|
-| Monorepo, strict TypeScript, ESLint, Prettier, Vitest, gitleaks config, CI workflow | IMPLEMENTED (local) | Root config, `.github/workflows/ci.yml`. CI has not run on GitHub: the repository is not pushed (no GitHub organisation yet) |
+| Monorepo, strict TypeScript, ESLint, Prettier, Vitest, gitleaks config, CI workflow | IMPLEMENTED | Root config, `.github/workflows/ci.yml`. Runs on GitHub for every push to the private repository `nayanvjha/tatva-platform` (a personal account, not an organisation; see open question 4 in `phase-01-playbook.md`); green on `b656d2c` |
 | `.env*` and store credential files cannot be committed; planted secret blocked | IMPLEMENTED | `.gitignore` checked with `git check-ignore`; gitleaks found both planted secrets in a test file and nothing in the source |
 | NestJS conventions: env, request id, log redaction, envelope, zod validation, rate limits, idempotency, RBAC guard + coverage test, audit writer, maintenance, health | IMPLEMENTED | `apps/api/src/common`, `apps/api/src/config`; 46 tests |
 | Batch M1 migration and seeds | IMPLEMENTED | `packages/db/migrations/0001_foundation.sql` (9 tables from 07 v1.1 §6), `seeds/001_settings_and_notices.sql` (23 settings, 2 placeholder notices); 12 tests on PostgreSQL 16.14 |
 | `GET /api/v1/health`, readiness, `GET /api/v1/app/status` | IMPLEMENTED | `apps/api/src/modules/platform` |
-| `POST /events` | DEFERRED to P3 | D-P1-08 |
+| `POST /events` | DEFERRED to P3, not built yet | D-P1-08; one of the two items left in P3 |
 | OpenAPI | IMPLEMENTED (document), not served | Generated from the zod contracts to `packages/contracts/openapi/tatva-api.generated.json`; CI fails if it drifts. No public OpenAPI UI (spec lists it as cuttable; staff-only serving arrives with the staff realm) |
 | CLI `staff:bootstrap` | IMPLEMENTED | `apps/api/src/cli/staff-bootstrap.ts`, 07 §8.7 |
 | Worker with BullMQ | IMPLEMENTED | `apps/worker`: hourly J-09 purge (M1 parts). The notification outbox sweeper needs batch M2 (P3) |
-| Web host with host routing (public, admin), admin shell, security headers, cross-host 404 test | IMPLEMENTED | `apps/web`; unit + Playwright |
-| Expo app (expo-router), SecureStore API client, Sentry, theme from tokens, tabs placeholder, calls `GET /app/status` | IMPLEMENTED | `apps/mobile`; 12 Jest tests; development build on the iOS simulator: see Verification |
+| Web host with host routing (public, admin), admin shell, security headers, cross-host 404 test | IMPLEMENTED | `apps/web`; unit + Playwright. Since P3 the console needs a staff session with two-factor (D-P1-16a) |
+| Expo app (expo-router), SecureStore API client, Sentry, theme from tokens, tabs placeholder, calls `GET /app/status` | IMPLEMENTED | `apps/mobile`; 12 Jest tests at P1. A local Android development build (expo prebuild) runs on the Android emulator. The iOS development build fails locally: Expo SDK 57 needs Xcode 26 and this Mac has Xcode 16.4 |
 | EAS profiles | IMPLEMENTED (config) | `apps/mobile/eas.json`; values from EAS environment variables |
 | EAS development builds on physical Android and iOS devices | BLOCKED | EAS project, Apple Developer and Google Play enrolment (P0) |
 | Terraform staging (VPC, EC2 t4g + SSM, RDS 16 with PITR, S3, CloudFront, ECR, OIDC, Secrets Manager, CloudTrail, Route 53, ACM) | BLOCKED | AWS account owner and domains (D-P1-24) |
@@ -82,7 +82,7 @@ Every other path: 404 `NOT_FOUND` or 405 `METHOD_NOT_ALLOWED`. Contract: `packag
 - API run locally against PostgreSQL 16.14 and Valkey 9.1: endpoints answer as specified; logs show route templates only.
 - Worker run locally: scheduler registered in Valkey, graceful SIGTERM stop.
 - Web run locally (`next start`), visual QA in the browser at 375, 768 and 1440 px on both hosts.
-- App: see the final report of this session for the iOS simulator result.
+- App: local Android development build ran on the Android emulator. iOS simulator build not possible on this Mac (Xcode 16.4; Expo SDK 57 needs Xcode 26).
 
 ## Visual QA findings fixed
 
@@ -95,12 +95,44 @@ Every other path: 404 `NOT_FOUND` or 405 `METHOD_NOT_ALLOWED`. Contract: `packag
 
 ## Known limitations
 
-- No sessions yet: every non-public route answers 401 by design until P3.
-- The admin console shell is visible without sign-in (D-P1-16); it must not be deployed to production before P3.
-- App fonts load at runtime (D-P1-19); no app icon yet (Expo default) until the brand icon is produced in P2.
+- App fonts load at runtime (D-P1-19). The app icon is generated from the raster symbol in P2 (D-P2-04, a vector logo is still needed).
 - Terraform, deploy pipelines, EAS cloud builds and device installs are blocked on accounts (see Scope).
-- CI has never run on GitHub; it has been exercised only by running the same commands locally.
+- Sessions (P3) and the staff-gated console (D-P1-16a) were added after P1; the limitations about them recorded at P1 no longer apply.
 
 ## Next phase dependencies
 
 P3 needs: MSG91 account and DLT templates (production OTP), the counsel-approved notices (placeholders are seeded), the founder's choice of the first super admin email (for `staff:bootstrap`), and the contract additions `min_supported_version` / `latest_version` on `GET /app/status` and `POST /me/devices` (P11).
+
+## P1 exit status (2 October 2026)
+
+| Exit criterion (spec §2) | Status | Unblocked by |
+|---|---|---|
+| A merge deploys API and web to staging | NOT MET | Founder: AWS account (root MFA, SSO, budgets) and domains; then P1-PROMPT-08, 09, 11, 12, 13 |
+| An EAS development build installs on an Android and an iOS device | NOT MET | Founder: EAS project; Apple Developer enrolment (iOS device) or Xcode 26 (local iOS); then P1-PROMPT-14 |
+
+| Blocked item | Owner | Next prompt |
+|---|---|---|
+| Terraform staging and production | Founder (AWS account, domains), then agent | P1-PROMPT-08 and 10 (authoring can start now), 11, 15 |
+| CI/CD deploy to staging, promote to production | Founder (AWS), then agent | P1-PROMPT-09 (authoring can start now), 12, 13 |
+| Release images | Agent (no account needed) | P1-PROMPT-07 |
+| EAS development builds and EAS build job | Founder (EAS project, Apple and Google enrolment) | P1-PROMPT-14 |
+| AWS root MFA, SSO, budgets; SSM; IMDSv2 | Founder | P1-PROMPT-11 |
+| Push the parked `tatva-app` to a private remote | Founder | D-P1-25 |
+
+## Baseline re-verification (2 October 2026)
+
+Fresh clone of `nayanvjha/tatva-platform` at `b656d2c` into a scratch directory, no `.env` files, local PostgreSQL 16 (5433) and Valkey (6380).
+
+| Step | Result | Duration |
+|---|---|---|
+| `pnpm install --frozen-lockfile` | Pass | 140 s |
+| `pnpm turbo run build lint typecheck test` (first run, cold caches) | **Fail**: 2 mobile tests timed out at 20 s (`delete-account.test.tsx`, `account-screens.test.tsx`; each file took about 360 s under full parallel load); turbo then stopped the API tests | 430 s |
+| `vitest run` in `apps/api` alone | Pass, 101 tests | 49 s |
+| `jest` in `apps/mobile` alone | Pass, 38 tests | 69 s |
+| `pnpm turbo run build lint typecheck test --force` (second run, Jest cache warm) | Pass, 31 of 31 tasks | 285 s |
+| `pnpm format:check` | Pass | 7 s |
+| `node scripts/lint-tokens.mjs` | Pass | under 1 s |
+| OpenAPI regenerate + `git diff --exit-code` | Pass, no drift | 2 s |
+| `pnpm --filter @tatva/web build && e2e` | Pass, 25 passed, 1 skipped by design | 32 s |
+
+Finding: the mobile screen tests are load-sensitive on a cold Jest transform cache. GitHub CI is green, but a fresh local full run can fail. Not fixed here (documentation-only task); proposed follow-up: run the mobile Jest task with limited workers or give the first render a warm-up, then re-run from a fresh clone.
