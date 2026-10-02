@@ -30,6 +30,16 @@ export function messageFor(err: unknown): string {
       return `Too many attempts. Try again in ${minutes ?? 1} ${minutes === 1 ? 'minute' : 'minutes'}.`;
     case 'SERVICE_UNAVAILABLE':
       return 'Sign-in is briefly unavailable. Try again in a minute.';
+    case 'COA_REQUIRED':
+      return 'Enter your Council of Architecture registration number to continue.';
+    case 'CATEGORY_INACTIVE':
+      return 'One of your choices is no longer offered. Choose another.';
+    case 'SERVICE_NOT_IN_CATEGORY':
+      return 'Your categories changed. Review your services.';
+    case 'PROFESSIONAL_PROFILE_EXISTS':
+      return 'Your professional profile already exists.';
+    case 'ROLE_REQUIRED':
+      return 'Switch to your professional role to do this.';
     case 'DELETION_ALREADY_PENDING':
       return 'Deletion is already requested for this account.';
     case 'DELETION_PENDING':

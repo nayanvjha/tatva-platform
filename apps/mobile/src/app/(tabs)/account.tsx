@@ -1,6 +1,14 @@
 import { Me, RoleAddResult } from '@tatva/contracts';
 import { router } from 'expo-router';
-import { ArrowLeftRight, LogOut, Plus, ShieldCheck, Trash2, UserRound } from 'lucide-react-native';
+import {
+  ArrowLeftRight,
+  Briefcase,
+  LogOut,
+  Plus,
+  ShieldCheck,
+  Trash2,
+  UserRound,
+} from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
@@ -156,6 +164,17 @@ export default function AccountScreen() {
           />
         )}
         <Divider inset />
+        {me.active_role === 'professional' && me.professional ? (
+          <>
+            <ListRow
+              title="Edit profile"
+              supporting="Your professional details"
+              icon={Briefcase}
+              onPress={() => router.push('/pro/profile')}
+            />
+            <Divider inset />
+          </>
+        ) : null}
         <ListRow
           title="Privacy and consent"
           supporting="What you agreed to, and withdrawing it"

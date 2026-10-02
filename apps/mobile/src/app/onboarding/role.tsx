@@ -33,7 +33,8 @@ export default function RoleScreen() {
       });
       // Adding a role rotates the session: keep the new token.
       await signIn(result.session.token, result.user);
-      router.replace('/home');
+      // A professional continues to the profile set-up (P-01); a homeowner goes home.
+      router.replace(role === 'professional' ? '/onboarding/pro' : '/home');
     } catch (err) {
       setError(messageFor(err));
     } finally {
