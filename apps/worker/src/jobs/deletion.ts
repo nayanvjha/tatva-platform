@@ -53,7 +53,7 @@ export async function runDeletion(sql: Sql): Promise<DeletionResult> {
   return { erased };
 }
 
-/** 07 §9.2 steps 5, 7 and 9 for the P3 tables; consents stay as proof (07 §9.1 KEEP). */
+/** 07 §9.2 steps 5, 6, 7 and 9 for the P3 tables; consents stay as proof (07 §9.1 KEEP). */
 async function eraseUser(tx: TransactionSql, userId: string): Promise<void> {
   // Step 5: access and transient rows.
   await tx`DELETE FROM sessions WHERE user_id = ${userId}`;
@@ -61,6 +61,12 @@ async function eraseUser(tx: TransactionSql, userId: string): Promise<void> {
   await tx`DELETE FROM otp_challenges WHERE user_id = ${userId}`;
   await tx`DELETE FROM data_requests WHERE user_id = ${userId} AND kind = 'export'`;
   await tx`DELETE FROM user_roles WHERE user_id = ${userId}`;
+  await tx`DELETE FROM notification_preferences WHERE user_id = ${userId}`;
+  await tx`DELETE FROM notifications WHERE user_id = ${userId}`; // deliveries cascade
+
+  // Step 6: other members' notifications no longer point at the person ("Former member" is
+  // rendered by the API for a null actor; notifications with an actor arrive with messaging, P9).
+  await tx`UPDATE notifications SET actor_user_id = NULL WHERE actor_user_id = ${userId}`;
 
   // Step 7: analytics rows lose the person.
   await tx`

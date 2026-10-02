@@ -80,7 +80,19 @@ Verified against the local API with curl: sign in, consent, preview, step-up cod
 | Restricted accounts never see the tabs | IMPLEMENTED | `(tabs)/_layout.tsx` (D-P3-31) |
 | Tests | 5 API end-to-end (`consent.e2e.test.ts`), app status contract and e2e, 3 version unit tests, 3 app screen tests | |
 
+## Slice 6 (day 11): notification core and client events
+
+| Item | Status | Where |
+|---|---|---|
+| Migration 0004: `notifications`, `notification_deliveries` (without the web-push column), `notification_preferences` | IMPLEMENTED | `packages/db/migrations/0004_notifications.sql` (D-P3-32) |
+| `NotificationService.emit` in the business transaction, dedupe key per event; NTF-37 on deletion request, NTF-38 on restore | IMPLEMENTED (in-app only) | `apps/api/src/modules/notifications` (D-P3-33) |
+| `GET /notifications` (cursor, unread count, `stale`), `POST /notifications/read` (own rows only) | IMPLEMENTED | same (D-P3-36) |
+| Delivery channels, outbox sweeper, preferences endpoints, notification centre A-13, push | PLANNED (P11) | D-P3-33 |
+| `POST /events`: client catalogue with strict props, per-event results, duplicates refused, time clamped, guest rows held, event-count limit | IMPLEMENTED | `apps/api/src/modules/events`, `packages/contracts/src/events.ts` (D-P3-34, D-P3-35) |
+| App sending analytics events | PLANNED (P15) | |
+| J-10 erases the person's notifications and preferences and clears them as actor on others' rows | IMPLEMENTED | `apps/worker/src/jobs/deletion.ts` |
+| Tests | 6 API end-to-end (`notifications-events.e2e.test.ts`), 1 database constraint test, J-10 test extended | |
+
 ## Remaining in P3
 
-1. Notification core (outbox, in-app rows) and the rest of batch M2 (`notifications`, `notification_deliveries`, `notification_preferences`).
-2. `POST /events` (deferred from P1, D-P1-08).
+Nothing to build. Open items: device runs of the P3 screens on a physical Android phone and an iPhone (P3 definition of done says "on both platforms"; needs the founder's phone and Apple enrolment), MSG91 DLT templates for real SMS (D-P3-02, D-P3-18), and the REVIEW rows D-P3-08, 13, 26, 28.

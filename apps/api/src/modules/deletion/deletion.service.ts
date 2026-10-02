@@ -16,6 +16,8 @@ import { OtpService } from '../auth/otp.service';
 import { SessionService } from '../auth/session.service';
 import { SettingsService } from '../settings/settings.service';
 import { MeService } from '../me/me.service';
+import { NTF } from '../notifications/catalogue';
+import { NotificationService } from '../notifications/notification.service';
 
 const DAY_MS = 86_400_000;
 const UNIQUE_VIOLATION = '23505';
@@ -41,6 +43,7 @@ export class DeletionService {
     private readonly idempotency: IdempotencyService,
     private readonly audit: AuditService,
     private readonly me: MeService,
+    private readonly notifications: NotificationService,
   ) {}
 
   private graceDays(): Promise<number> {
@@ -118,6 +121,13 @@ export class DeletionService {
               ip: caller.ip,
               userAgent: caller.userAgent,
             });
+            // NTF-37: read after signing in during grace (every session was just revoked).
+            await this.notifications.emit(tx, {
+              userId: caller.userId,
+              copy: NTF.deletionRequested(row!.executeAfter!),
+              entity: { type: 'data_request', id: row!.id },
+              dedupeKey: `ntf37:${row!.id}`,
+            });
             await this.audit.write(tx, {
               actor: { actorType: 'user', actorId: caller.userId },
               action: 'auth.sign_out_all',
@@ -181,6 +191,12 @@ export class DeletionService {
         .where(eq(schema.users.id, caller.userId))
         .returning({ status: schema.users.status });
       const session = await this.sessions.rotate(tx, caller.sessionId);
+      await this.notifications.emit(tx, {
+        userId: caller.userId,
+        copy: NTF.deletionCancelled(),
+        entity: { type: 'data_request', id: pending.id },
+        dedupeKey: `ntf38:${pending.id}`,
+      });
       await this.audit.write(tx, {
         actor: { actorType: 'user', actorId: caller.userId },
         action: 'deletion.cancelled',

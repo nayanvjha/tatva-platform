@@ -31,6 +31,9 @@ async function memberInGrace(phone: string, executeAfter: string) {
   await sql`
     INSERT INTO analytics_events (event_id, name, schema_version, source, actor_type, user_id, occurred_at)
     VALUES (gen_random_uuid(), 'otp_verified', 1, 'server', 'user', ${id}, now())`;
+  await sql`
+    INSERT INTO notifications (user_id, event_code, event_group, title)
+    VALUES (${id}, 'NTF-37', 'security', 'Your account will be deleted')`;
   const [request] = await sql<{ id: string }[]>`
     INSERT INTO data_requests (user_id, kind, status, requested_at, execute_after)
     VALUES (${id}, 'deletion', 'pending', now() - interval '15 days', ${sql.unsafe(executeAfter)})
@@ -56,7 +59,14 @@ describe('J-10 deletion', () => {
       active_role: null,
     });
     expect(tomb!.deleted_at).not.toBeNull();
-    for (const table of ['sessions', 'user_roles', 'otp_challenges', 'idempotency_keys']) {
+    for (const table of [
+      'sessions',
+      'user_roles',
+      'otp_challenges',
+      'idempotency_keys',
+      'notifications',
+      'notification_preferences',
+    ]) {
       const rows = await sql`SELECT 1 FROM ${sql(table)} WHERE user_id = ${due.id}`;
       expect(rows.length, table).toBe(0);
     }

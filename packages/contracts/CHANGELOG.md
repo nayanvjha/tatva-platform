@@ -52,3 +52,11 @@ Records every contract change with date and reason (08 §1.18).
   `current` lists the purposes held per notice (`HeldConsent`).
 - `GET /app/status` adds `min_supported_version` and `latest_version` (`{ android, ios }`, `x.y.z` or null)
   (MVP-D-118); schema `AppVersionsSetting` for `settings.app.versions`.
+
+## 0.7.0 (3 October 2026, P3 identity, slice 6: notification core and events)
+
+- `GET /notifications` (`NotificationsQuery` → `NotificationList { data, next_cursor, unread_count }`) and
+  `POST /notifications/read` (`MarkNotificationsRead`: exactly one of `ids` or `all`).
+- `POST /events` (`EventsBatch` → `EventsResult` with a status per event). Client catalogue `CLIENT_EVENT_PROPS` with a
+  strict property schema per event (13 §2.2). Native amendments: `platform` android, ios or web; permission prompt stage
+  `system` instead of `browser` (D-P3-34).

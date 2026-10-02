@@ -6,3 +6,5 @@ export * from './auth';
 export * from './consent';
 export * from './admin';
 export * from './deletion';
+export * from './notifications';
+export * from './events';

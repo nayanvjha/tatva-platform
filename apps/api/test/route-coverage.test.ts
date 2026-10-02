@@ -50,6 +50,7 @@ describe('route coverage', () => {
       'GET /api/v1/me session',
       'GET /api/v1/me/consents session',
       'GET /api/v1/me/deletion-preview session',
+      'GET /api/v1/notifications session',
       'PATCH /api/v1/me session',
       'PATCH /api/v1/me/active-role session',
       'PATCH /api/v1/me/roles session',
@@ -63,8 +64,10 @@ describe('route coverage', () => {
       'POST /api/v1/auth/logout-all session',
       'POST /api/v1/auth/otp/request optional',
       'POST /api/v1/auth/otp/verify none',
+      'POST /api/v1/events optional',
       'POST /api/v1/me/consents session',
       'POST /api/v1/me/deletion-request session',
+      'POST /api/v1/notifications/read session',
     ]);
   });
 });

@@ -22,7 +22,7 @@ describe('migrations', () => {
   it('applies batch M1 once and skips it on the next run', async () => {
     const again = await migrate(temp.sql);
     expect(again.applied).toEqual([]);
-    expect(again.skipped).toEqual(['0001', '0002', '0003']);
+    expect(again.skipped).toEqual(['0001', '0002', '0003', '0004']);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });
 
@@ -158,5 +158,29 @@ describe('constraints that protect the data model', () => {
     await expect(
       temp.sql`UPDATE data_requests SET status = 'cancelled' WHERE user_id = ${u!.id}`,
     ).rejects.toThrow(/data_requests_cancelled_ck/);
+  });
+
+  it('keeps notifications to one recipient and preferences off locked groups', async () => {
+    const [u] = await temp.sql<
+      { id: string }[]
+    >`INSERT INTO users (phone) VALUES ('+919812345673') RETURNING id`;
+    await expect(
+      temp.sql`INSERT INTO notifications (event_code, event_group, title)
+               VALUES ('NTF-37', 'security', 'x')`,
+    ).rejects.toThrow(/notifications_one_recipient_ck/);
+    const [n] = await temp.sql<{ id: string }[]>`
+      INSERT INTO notifications (user_id, event_code, event_group, title, dedupe_key)
+      VALUES (${u!.id}, 'NTF-37', 'security', 'x', 'ntf37:a') RETURNING id`;
+    await expect(
+      temp.sql`INSERT INTO notifications (user_id, event_code, event_group, title, dedupe_key)
+               VALUES (${u!.id}, 'NTF-37', 'security', 'x', 'ntf37:a')`,
+    ).rejects.toThrow(/notifications_dedupe_uq/);
+    await expect(
+      temp.sql`INSERT INTO notification_deliveries (notification_id, channel) VALUES (${n!.id}, 'in_app')`,
+    ).rejects.toThrow(/deliveries_channel_ck/);
+    await expect(
+      temp.sql`INSERT INTO notification_preferences (user_id, event_group, channel, enabled)
+               VALUES (${u!.id}, 'security', 'push', false)`,
+    ).rejects.toThrow(/prefs_locked_ck/);
   });
 });

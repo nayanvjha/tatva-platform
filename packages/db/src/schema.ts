@@ -10,6 +10,7 @@ import {
   boolean,
   customType,
   inet,
+  integer,
   jsonb,
   pgEnum,
   pgTable,
@@ -82,6 +83,29 @@ export const dataRequestResolution = pgEnum('data_request_resolution', [
   'cancelled',
   'completed_manually',
   'regenerated',
+]);
+
+export const notificationChannel = pgEnum('notification_channel', [
+  'push',
+  'sms',
+  'email',
+  'in_app',
+]);
+export const notificationGroup = pgEnum('notification_group', [
+  'security',
+  'account',
+  'messages',
+  'consultations',
+  'verification',
+  'safety',
+  'updates',
+  'ops',
+]);
+export const notificationPriority = pgEnum('notification_priority', [
+  'critical',
+  'high',
+  'normal',
+  'low',
 ]);
 
 export const users = pgTable('users', {
@@ -315,6 +339,55 @@ export const dataRequests = pgTable('data_requests', {
   updatedAt: tstz('updated_at').notNull().defaultNow(),
 });
 
+export const notifications = pgTable('notifications', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id').references(() => users.id, { onDelete: 'cascade' }),
+  staffId: uuid('staff_id').references(() => staff.id, { onDelete: 'cascade' }),
+  actorUserId: uuid('actor_user_id').references(() => users.id, { onDelete: 'set null' }),
+  eventCode: text('event_code').notNull(),
+  eventGroup: notificationGroup('event_group').notNull(),
+  priority: notificationPriority('priority').notNull().default('normal'),
+  title: text('title').notNull(),
+  body: text('body'),
+  deepLink: text('deep_link'),
+  entityType: text('entity_type'),
+  entityId: uuid('entity_id'),
+  dedupeKey: text('dedupe_key'),
+  readAt: tstz('read_at'),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+});
+
+export const notificationDeliveries = pgTable('notification_deliveries', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  notificationId: uuid('notification_id')
+    .notNull()
+    .references(() => notifications.id, { onDelete: 'cascade' }),
+  channel: notificationChannel('channel').notNull(),
+  templateVersion: integer('template_version'),
+  status: deliveryStatus('status').notNull().default('queued'),
+  attempts: smallint('attempts').notNull().default(0),
+  nextAttemptAt: tstz('next_attempt_at'),
+  providerRef: text('provider_ref'),
+  reasonCode: text('reason_code'),
+  sentAt: tstz('sent_at'),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
+});
+
+export const notificationPreferences = pgTable(
+  'notification_preferences',
+  {
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    eventGroup: notificationGroup('event_group').notNull(),
+    channel: notificationChannel('channel').notNull(),
+    enabled: boolean('enabled').notNull(),
+    updatedAt: tstz('updated_at').notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.eventGroup, t.channel] })],
+);
+
 /** Tables owned by batch M1, in creation order. Used by the schema drift test. */
 export const M1_TABLES = [
   'users',
@@ -334,4 +407,16 @@ export const M2_AUTH_TABLES = ['otp_challenges', 'sessions', 'consents'] as cons
 /** Tables created by migration 0003 (P3 account deletion). */
 export const M2_DATA_REQUEST_TABLES = ['data_requests'] as const;
 
-export const ALL_TABLES = [...M1_TABLES, ...M2_AUTH_TABLES, ...M2_DATA_REQUEST_TABLES] as const;
+/** Tables created by migration 0004 (P3 notification core). */
+export const M2_NOTIFICATION_TABLES = [
+  'notifications',
+  'notification_deliveries',
+  'notification_preferences',
+] as const;
+
+export const ALL_TABLES = [
+  ...M1_TABLES,
+  ...M2_AUTH_TABLES,
+  ...M2_DATA_REQUEST_TABLES,
+  ...M2_NOTIFICATION_TABLES,
+] as const;

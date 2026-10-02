@@ -66,10 +66,10 @@ export class RateLimitService {
    * Fixed-window counter: increments and returns the count within `windowS`. Throws when Valkey is
    * unreachable (callers on OTP paths turn that into 503, failing closed).
    */
-  async increment(key: string, windowS: number): Promise<number> {
+  async increment(key: string, windowS: number, by = 1): Promise<number> {
     const results = await this.valkey
       .multi()
-      .incr(`cnt:${key}`)
+      .incrby(`cnt:${key}`, by)
       .expire(`cnt:${key}`, windowS, 'NX')
       .exec();
     const count = results?.[0]?.[1];
