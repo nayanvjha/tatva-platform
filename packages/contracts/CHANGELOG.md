@@ -78,3 +78,8 @@ Records every contract change with date and reason (08 §1.18).
 - `GET`, `POST`, `PATCH /admin/taxonomy/services` (`AdminServicesQuery`, `CreateService`, `UpdateService` → `AdminService`).
 - `GET`, `POST`, `PATCH /admin/locations` (`AdminLocationsQuery`, `CreateLocality`, `UpdateLocality` → `AdminLocality`).
 - Every staff write takes `X-Action-Reason` (D-P4-06).
+
+## 0.10.0 (3 October 2026, P4 slice 5: homeowner preferences)
+
+- `GET /me/homeowner-profile` and `PATCH /me/homeowner-profile` (`HomeownerProfile`, `UpdateHomeownerProfile`, `HomeStage`,
+  `HomeType`). No address field exists; `budget_band` is refused until `homeowner.budget_bands` has values (MVP-D-043).

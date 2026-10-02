@@ -67,6 +67,18 @@ P4 objective: professional onboarding and profile; categories as data. Definitio
 | Tests | 3 Playwright tests x 2 viewports (`e2e/taxonomy.spec.ts`) against the stub API; writes and role rules are in the API tests | |
 | Visual check (local API, super admin and ops sessions) | IMPLEMENTED | add, add service, publish, deactivate with the C2 rule, area edit with pincode check, ops read-only state; audit rows carry each reason |
 
+## Slice 5 (3 October 2026): H-04 homeowner locality, asked in context
+
+| Item | Status | Where |
+|---|---|---|
+| `GET /me/homeowner-profile` (role held; missing row reads as nulls; `budget_bands_available`) and `PATCH /me/homeowner-profile` (active homeowner; active Gurugram locality; interests checked against active categories, 422 `CATEGORY_INACTIVE`; band refused while none exist; `mark_onboarded` keeps the first time) | IMPLEMENTED | `apps/api/src/modules/homeowner` |
+| H-04 screen: search, Gurugram areas, "My area isn't listed" with the Gurugram-only message, Continue, Skip; edit mode from Account starts on the saved area | IMPLEMENTED | `apps/mobile/src/app/onboarding/homeowner/place.tsx` (D-P4-07) |
+| Asked in context on the homeowner home until answered or skipped; "Your area" row in Account | IMPLEMENTED | `(tabs)/home.tsx`, `(tabs)/account.tsx` |
+| Budget band chips | BLOCKED | band values `[MISSING]` (MVP-D-043, founder decision); the API already refuses any band until they exist |
+| Analytics `ho_onboarding_step_completed` | PLANNED (P13) | client analytics pipeline |
+| Tests | 5 API end-to-end (in `professionals.e2e.test.ts`), 4 screen tests (`src/lib/homeowner-place.test.tsx`) | |
+| Visual check on the simulator | NOT DONE | the local signed-in test account is a professional; covered by the screen tests |
+
 ## Remaining in P4
 
-1. H-04 homeowner locality, asked in context.
+Nothing buildable. Blocked on the founder: services per category (D-P4-02, ops can now add them on ADM-14) and budget band values (MVP-D-043).

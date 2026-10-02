@@ -11,3 +11,4 @@ export * from './events';
 export * from './taxonomy';
 export * from './professionals';
 export * from './admin-taxonomy';
+export * from './homeowner';

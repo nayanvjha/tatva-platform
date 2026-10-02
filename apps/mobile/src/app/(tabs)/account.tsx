@@ -4,6 +4,7 @@ import {
   ArrowLeftRight,
   Briefcase,
   LogOut,
+  MapPin,
   Plus,
   ShieldCheck,
   Trash2,
@@ -164,6 +165,17 @@ export default function AccountScreen() {
           />
         )}
         <Divider inset />
+        {me.active_role === 'homeowner' ? (
+          <>
+            <ListRow
+              title="Your area"
+              supporting="Where your home is in Gurugram"
+              icon={MapPin}
+              onPress={() => router.push('/onboarding/homeowner/place?mode=edit')}
+            />
+            <Divider inset />
+          </>
+        ) : null}
         {me.active_role === 'professional' && me.professional ? (
           <>
             <ListRow

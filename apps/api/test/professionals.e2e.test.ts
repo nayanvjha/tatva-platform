@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import {
   CategoryList,
   ErrorEnvelope,
+  HomeownerProfile,
   LegalNoticeList,
   LocalitiesResult,
   LocalityList,
@@ -338,5 +339,90 @@ describe('professional self-service (08 §2.6)', () => {
       .expect(403);
     expect(errorCode(res.body)).toBe('ROLE_REQUIRED');
     await request(server()).get('/api/v1/professionals/me').expect(401);
+  });
+});
+
+describe('homeowner preferences (08 §2.2, H-04)', () => {
+  const profile = (token: string) =>
+    request(server()).get('/api/v1/me/homeowner-profile').set(bearer(token));
+  const patch = (token: string, body: object) =>
+    request(server()).patch('/api/v1/me/homeowner-profile').set(bearer(token)).send(body);
+
+  it('reads all nulls before anything is saved; bands are not offered yet', async () => {
+    const ho = await member('Meera Iyer', 'homeowner');
+    const empty = HomeownerProfile.parse((await profile(ho.token).expect(200)).body);
+    expect(empty).toEqual({
+      locality: null,
+      interest_category_ids: [],
+      stage: null,
+      home_type: null,
+      budget_band: null,
+      onboarded_at: null,
+      budget_bands_available: false,
+    });
+  });
+
+  it('saves an active Gurugram locality, marks onboarding done and clears with null', async () => {
+    const ho = await member('Kabir Shah', 'homeowner');
+    const localities = LocalityList.parse(
+      (await request(server()).get('/api/v1/locations').expect(200)).body,
+    ).data;
+    const saved = HomeownerProfile.parse(
+      (await patch(ho.token, { locality_id: localities[3]!.id, mark_onboarded: true }).expect(200))
+        .body,
+    );
+    expect(saved.locality).toEqual({
+      id: localities[3]!.id,
+      slug: localities[3]!.slug,
+      name: localities[3]!.name,
+    });
+    expect(saved.onboarded_at).not.toBeNull();
+    const me = Me.parse((await request(server()).get('/api/v1/me').set(bearer(ho.token))).body);
+    expect(me.onboarding.homeowner_done).toBe(true);
+
+    // Marking again keeps the first time; null clears the locality.
+    const again = HomeownerProfile.parse(
+      (await patch(ho.token, { locality_id: null, mark_onboarded: true }).expect(200)).body,
+    );
+    expect(again.locality).toBeNull();
+    expect(again.onboarded_at).toBe(saved.onboarded_at);
+  });
+
+  it('refuses unknown or inactive localities, budget bands while none exist, and addresses', async () => {
+    const ho = await member('Ira Bose', 'homeowner');
+    const [off] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO localities (slug, name, active) VALUES ('closed-area', 'Closed Area', false) RETURNING id`;
+    const bad = await patch(ho.token, { locality_id: off!.id }).expect(400);
+    expect(ErrorEnvelope.parse(bad.body).error.details).toMatchObject({
+      fields: [{ field: 'locality_id' }],
+    });
+    await patch(ho.token, { locality_id: randomUUID() }).expect(400);
+    const band = await patch(ho.token, { budget_band: 'under_5l' }).expect(400);
+    expect(ErrorEnvelope.parse(band.body).error.details).toMatchObject({
+      fields: [{ field: 'budget_band', rule: 'unknown_band' }],
+    });
+    await patch(ho.token, { address: 'House 12' }).expect(400);
+  });
+
+  it('checks interests against active categories', async () => {
+    const ho = await member('Tara Sen', 'homeowner');
+    const [furniture] = await h.db.sql<{ id: string }[]>`
+      SELECT id FROM categories WHERE slug = 'furniture'`;
+    const res = await patch(ho.token, { interest_category_ids: [furniture!.id] }).expect(422);
+    expect(errorCode(res.body)).toBe('CATEGORY_INACTIVE');
+    const ok = HomeownerProfile.parse(
+      (
+        await patch(ho.token, {
+          interest_category_ids: [category('carpenters').id, category('carpenters').id],
+        }).expect(200)
+      ).body,
+    );
+    expect(ok.interest_category_ids).toEqual([category('carpenters').id]);
+  });
+
+  it('needs the homeowner role: a professional cannot read or write it', async () => {
+    const pro = await member('Dev Malik');
+    expect(errorCode((await profile(pro.token).expect(403)).body)).toBe('ROLE_NOT_HELD');
+    expect(errorCode((await patch(pro.token, {}).expect(403)).body)).toBe('ROLE_REQUIRED');
   });
 });
