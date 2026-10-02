@@ -70,3 +70,11 @@ Records every contract change with date and reason (08 §1.18).
   `PUT /professionals/me/localities` (`SetLocalities` → `LocalitiesResult`), `PUT /professionals/me/services`
   (`SetServices` → `ServicesResult`). `cover_file_id` is not accepted until uploads exist (P5).
 - `Me.professional` and `Me.onboarding.professional_step` / `professional_done` are filled.
+
+## 0.9.0 (3 October 2026, P4 slice 3: admin taxonomy)
+
+- `GET`, `POST /admin/taxonomy/categories` (`AdminCategoriesQuery`, `CreateCategory` → `AdminCategory`),
+  `PATCH /admin/taxonomy/categories/{id}` (`UpdateCategory`), `POST /admin/taxonomy/categories/{id}/publish`.
+- `GET`, `POST`, `PATCH /admin/taxonomy/services` (`AdminServicesQuery`, `CreateService`, `UpdateService` → `AdminService`).
+- `GET`, `POST`, `PATCH /admin/locations` (`AdminLocationsQuery`, `CreateLocality`, `UpdateLocality` → `AdminLocality`).
+- Every staff write takes `X-Action-Reason` (D-P4-06).

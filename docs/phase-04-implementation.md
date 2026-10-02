@@ -39,7 +39,19 @@ P4 objective: professional onboarding and profile; categories as data. Definitio
 | Tests | 4 screen tests (`src/lib/pro-onboarding.test.tsx`): COA field only for Architect and the create call, All of Gurugram, empty services continue, preview items | |
 | Visual check on the iOS simulator (EAS development build, local API) | PARTIAL | P-01 and P-02 render with the live categories; simulator input stopped responding mid-run, so P-03 to P-12 are covered by the screen tests only. Full walk-through on the founder's phone pending |
 
+## Slice 3 (3 October 2026): admin taxonomy API
+
+| Item | Status | Where |
+|---|---|---|
+| `GET`, `POST /admin/taxonomy/categories`; `PATCH /admin/taxonomy/categories/{id}`; `POST /admin/taxonomy/categories/{id}/publish` | IMPLEMENTED | `apps/api/src/modules/admin-taxonomy` |
+| Ops edit only a draft's descriptive fields; targets, publish, deactivate and reactivate are super admin; support reads without targets | IMPLEMENTED | D-P4-06 |
+| Deactivation in use needs an active `replacement_id` (409 `IN_USE` with `primary_count`); the answer carries `affected` counts | IMPLEMENTED | moving professionals to the replacement is not automatic: they keep the old category until they edit (ops follow-up, P8 queue) |
+| `GET`, `POST`, `PATCH /admin/taxonomy/services` (support 403; ops create inactive; edit is super admin) | IMPLEMENTED | |
+| `GET`, `POST`, `PATCH /admin/locations` (Gurugram only; slug fixed; write is super admin) | IMPLEMENTED | |
+| Reason header with levels R, C1, C2 and audit rows carrying the reason | IMPLEMENTED | `apps/api/src/common/http/action-reason.ts` |
+| Tests | 9 API end-to-end (`admin-taxonomy.e2e.test.ts`): roles, reason errors, publish, IN_USE, services, areas, audit | |
+
 ## Remaining in P4
 
-1. Admin: ADM-14 categories and services, ADM-15 areas, with the staff endpoints of 08 §4.8.
+1. Admin console pages ADM-14 (categories and services) and ADM-15 (areas) on the API above.
 2. H-04 homeowner locality, asked in context.
