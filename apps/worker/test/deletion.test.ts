@@ -31,6 +31,14 @@ async function memberInGrace(phone: string, executeAfter: string) {
   await sql`
     INSERT INTO analytics_events (event_id, name, schema_version, source, actor_type, user_id, occurred_at)
     VALUES (gen_random_uuid(), 'otp_verified', 1, 'server', 'user', ${id}, now())`;
+  const [category] = await sql<{ id: string }[]>`SELECT id FROM categories WHERE slug = 'painters'`;
+  const [locality] = await sql<{ id: string }[]>`SELECT id FROM localities LIMIT 1`;
+  const [pro] = await sql<{ id: string }[]>`
+    INSERT INTO professionals (user_id, slug, display_name, business_name, bio, primary_category_id, gstin)
+    VALUES (${id}, ${'asha-rao-' + phone.slice(-4)}, 'Asha Rao', 'Rao Paints', 'Paint work', ${category!.id}, '06ABCDE1234F1Z5')
+    RETURNING id`;
+  await sql`INSERT INTO professional_localities (professional_id, locality_id) VALUES (${pro!.id}, ${locality!.id})`;
+  await sql`INSERT INTO homeowner_profiles (user_id, locality_id) VALUES (${id}, ${locality!.id})`;
   await sql`
     INSERT INTO notifications (user_id, event_code, event_group, title)
     VALUES (${id}, 'NTF-37', 'security', 'Your account will be deleted')`;
@@ -70,6 +78,22 @@ describe('J-10 deletion', () => {
       const rows = await sql`SELECT 1 FROM ${sql(table)} WHERE user_id = ${due.id}`;
       expect(rows.length, table).toBe(0);
     }
+    const [tombstone] = await sql`
+      SELECT display_name, business_name, bio, gstin, slug, deleted_at FROM professionals
+      WHERE user_id = ${due.id}`;
+    expect(tombstone).toMatchObject({
+      display_name: 'Former member',
+      business_name: null,
+      bio: null,
+      gstin: null,
+    });
+    expect(tombstone!.slug).toMatch(/^former-[0-9a-f]{32}$/);
+    expect(tombstone!.deleted_at).not.toBeNull();
+    expect(await sql`SELECT 1 FROM homeowner_profiles WHERE user_id = ${due.id}`).toHaveLength(0);
+    expect(
+      await sql`SELECT 1 FROM professional_localities pl JOIN professionals p ON p.id = pl.professional_id
+                WHERE p.user_id = ${due.id}`,
+    ).toHaveLength(0);
     const consents = await sql`SELECT 1 FROM consents WHERE user_id = ${due.id}`;
     expect(consents.length).toBe(1);
     const events = await sql`SELECT user_id, forward_state FROM analytics_events

@@ -1,0 +1,82 @@
+import { Inject, Injectable } from '@nestjs/common';
+import type { Category, Locality, Service } from '@tatva/contracts';
+import { type DbHandle, schema } from '@tatva/db';
+import { and, asc, eq, inArray } from 'drizzle-orm';
+import { ApiError } from '../../common/errors/api-error';
+import type { Tx } from '../../common/database/transaction';
+import { DB } from '../../infra/infra.module';
+
+type Runner = DbHandle['db'] | Tx;
+type CategoryRow = typeof schema.categories.$inferSelect;
+
+export const toCategory = (c: CategoryRow): Category => ({
+  id: c.id,
+  slug: c.slug,
+  name: c.name,
+  description: c.description,
+  sort_order: c.sortOrder,
+  requires_registration: c.requiresRegistration ?? null,
+  version: c.version,
+});
+
+export const toService = (s: typeof schema.services.$inferSelect): Service => ({
+  id: s.id,
+  category_id: s.categoryId,
+  slug: s.slug,
+  name: s.name,
+  sort_order: s.sortOrder,
+});
+
+export const toLocality = (l: typeof schema.localities.$inferSelect): Locality => ({
+  id: l.id,
+  slug: l.slug,
+  name: l.name,
+  zone: l.zone,
+  sort_order: l.sortOrder,
+});
+
+/**
+ * Categories, services and localities are data (CATEGORY-001): every read goes to the database,
+ * so an admin change is live on the next request; HTTP caching adds at most 60 s.
+ */
+@Injectable()
+export class TaxonomyService {
+  constructor(@Inject(DB) private readonly db: DbHandle) {}
+
+  async activeCategories(): Promise<Category[]> {
+    const rows = await this.db.db
+      .select()
+      .from(schema.categories)
+      .where(eq(schema.categories.status, 'active'))
+      .orderBy(asc(schema.categories.sortOrder), asc(schema.categories.name));
+    return rows.map(toCategory);
+  }
+
+  async servicesOf(categoryId: string): Promise<Service[]> {
+    const [category] = await this.db.db
+      .select({ status: schema.categories.status })
+      .from(schema.categories)
+      .where(eq(schema.categories.id, categoryId));
+    if (category?.status !== 'active') throw new ApiError('NOT_FOUND');
+    const rows = await this.db.db
+      .select()
+      .from(schema.services)
+      .where(and(eq(schema.services.categoryId, categoryId), eq(schema.services.active, true)))
+      .orderBy(asc(schema.services.sortOrder), asc(schema.services.name));
+    return rows.map(toService);
+  }
+
+  async activeLocalities(): Promise<Locality[]> {
+    const rows = await this.db.db
+      .select()
+      .from(schema.localities)
+      .where(and(eq(schema.localities.citySlug, 'gurugram'), eq(schema.localities.active, true)))
+      .orderBy(asc(schema.localities.sortOrder), asc(schema.localities.name));
+    return rows.map(toLocality);
+  }
+
+  async categoriesByIds(ids: string[], runner: Runner = this.db.db): Promise<CategoryRow[]> {
+    if (ids.length === 0) return [];
+    return runner.select().from(schema.categories).where(inArray(schema.categories.id, ids));
+  }
+}

@@ -63,6 +63,18 @@ export class MeService {
       .from(schema.userRoles)
       .where(eq(schema.userRoles.userId, userId));
     const consent = await this.consentState(userId, user.status, runner);
+    const [pro] = await runner
+      .select({
+        id: schema.professionals.id,
+        slug: schema.professionals.slug,
+        verificationStatus: schema.professionals.verificationStatus,
+        onboardingStep: schema.professionals.onboardingStep,
+        onboardingCompletedAt: schema.professionals.onboardingCompletedAt,
+        deletedAt: schema.professionals.deletedAt,
+      })
+      .from(schema.professionals)
+      .where(eq(schema.professionals.userId, userId));
+    const professional = pro && !pro.deletedAt ? pro : null;
     const [deletion] = await runner
       .select()
       .from(schema.dataRequests)
@@ -99,8 +111,13 @@ export class MeService {
         role_done: user.activeRole !== null,
         // Homeowner and professional onboarding are built in P4.
         homeowner_done: roleList.includes('homeowner') ? user.homeownerOnboardedAt !== null : null,
-        professional_step: null,
-        professional_done: roleList.includes('professional') ? false : null,
+        // P-01 until the first save (P-02) creates the row; then the saved step.
+        professional_step: roleList.includes('professional')
+          ? (professional?.onboardingStep ?? 'P-01')
+          : null,
+        professional_done: roleList.includes('professional')
+          ? professional?.onboardingCompletedAt != null
+          : null,
       },
       suspension:
         user.status === 'suspended' && user.suspendedAt && user.suspensionReasonCode
@@ -114,8 +131,13 @@ export class MeService {
             execute_after: deletion.executeAfter?.toISOString() ?? null,
           }
         : null,
-      // Professionals arrive in P4.
-      professional: null,
+      professional: professional
+        ? {
+            id: professional.id,
+            slug: professional.slug,
+            verification_status: professional.verificationStatus,
+          }
+        : null,
       created_at: user.createdAt.toISOString(),
     };
   }

@@ -22,7 +22,7 @@ describe('migrations', () => {
   it('applies batch M1 once and skips it on the next run', async () => {
     const again = await migrate(temp.sql);
     expect(again.applied).toEqual([]);
-    expect(again.skipped).toEqual(['0001', '0002', '0003', '0004']);
+    expect(again.skipped).toEqual(['0001', '0002', '0003', '0004', '0005']);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });
 
@@ -69,6 +69,11 @@ describe('seeds', () => {
     >`SELECT count(*)::int AS n FROM legal_notices`;
     expect(settingsCount?.n).toBe(25);
     expect(noticeCount?.n).toBe(2);
+    const [categories] = await temp.sql<{ active: number; total: number }[]>`
+      SELECT count(*) FILTER (WHERE status = 'active')::int AS active, count(*)::int AS total FROM categories`;
+    expect(categories).toEqual({ active: 15, total: 16 });
+    const [localities] = await temp.sql<{ n: number }[]>`SELECT count(*)::int AS n FROM localities`;
+    expect(localities?.n).toBe(26);
   });
 
   it('seed maintenance switched off', async () => {

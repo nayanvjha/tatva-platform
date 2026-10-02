@@ -8,3 +8,5 @@ export * from './admin';
 export * from './deletion';
 export * from './notifications';
 export * from './events';
+export * from './taxonomy';
+export * from './professionals';

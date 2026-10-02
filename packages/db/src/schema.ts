@@ -108,6 +108,31 @@ export const notificationPriority = pgEnum('notification_priority', [
   'low',
 ]);
 
+export const categoryStatus = pgEnum('category_status', ['draft', 'active', 'inactive']);
+export const registrationBody = pgEnum('registration_body', ['coa']);
+export const homeType = pgEnum('home_type', [
+  'apartment',
+  'independent_house',
+  'villa',
+  'plot',
+  'office',
+]);
+export const homeStage = pgEnum('home_stage', [
+  'planning',
+  'under_construction',
+  'furnishing',
+  'renovating',
+  'living',
+]);
+export const verificationStatus = pgEnum('verification_status', [
+  'not_started',
+  'pending',
+  'needs_more',
+  'verified',
+  'rejected',
+  'suspended',
+]);
+
 export const users = pgTable('users', {
   id: uuid('id').primaryKey().defaultRandom(),
   phone: text('phone'),
@@ -388,6 +413,150 @@ export const notificationPreferences = pgTable(
   (t) => [primaryKey({ columns: [t.userId, t.eventGroup, t.channel] })],
 );
 
+export const localities = pgTable('localities', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  citySlug: text('city_slug').notNull().default('gurugram'),
+  slug: text('slug').notNull(),
+  name: text('name').notNull(),
+  zone: text('zone'),
+  pincode: text('pincode'),
+  sortOrder: integer('sort_order').notNull().default(0),
+  active: boolean('active').notNull().default(true),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
+});
+
+export const categories = pgTable('categories', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  slug: text('slug').notNull(),
+  name: text('name').notNull(),
+  description: text('description'),
+  sortOrder: integer('sort_order').notNull().default(0),
+  status: categoryStatus('status').notNull().default('draft'),
+  requiresRegistration: registrationBody('requires_registration'),
+  targetCount: integer('target_count'),
+  version: integer('version').notNull().default(1),
+  publishedAt: tstz('published_at'),
+  replacementCategoryId: uuid('replacement_category_id'),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
+});
+
+export const services = pgTable('services', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  categoryId: uuid('category_id')
+    .notNull()
+    .references(() => categories.id),
+  slug: text('slug').notNull(),
+  name: text('name').notNull(),
+  sortOrder: integer('sort_order').notNull().default(0),
+  active: boolean('active').notNull().default(true),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
+});
+
+export const homeownerProfiles = pgTable('homeowner_profiles', {
+  userId: uuid('user_id')
+    .primaryKey()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  localityId: uuid('locality_id').references(() => localities.id),
+  interestCategoryIds: uuid('interest_category_ids')
+    .array()
+    .notNull()
+    .default(sql`'{}'`),
+  stage: homeStage('stage'),
+  homeType: homeType('home_type'),
+  budgetBand: text('budget_band'),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
+});
+
+export const professionals = pgTable('professionals', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id')
+    .notNull()
+    .references(() => users.id),
+  slug: text('slug').notNull(),
+  previousSlugs: text('previous_slugs')
+    .array()
+    .notNull()
+    .default(sql`'{}'`),
+  displayName: text('display_name').notNull(),
+  businessName: text('business_name'),
+  headline: text('headline'),
+  bio: text('bio'),
+  primaryCategoryId: uuid('primary_category_id')
+    .notNull()
+    .references(() => categories.id),
+  yearsExperience: smallint('years_experience'),
+  teamSize: smallint('team_size'),
+  gstin: text('gstin'),
+  coaRegistrationNo: text('coa_registration_no'),
+  coaCheckedAt: tstz('coa_checked_at'),
+  coaCheckedByStaffId: uuid('coa_checked_by_staff_id').references(() => staff.id),
+  coverFileId: uuid('cover_file_id'),
+  verificationStatus: verificationStatus('verification_status').notNull().default('not_started'),
+  verifiedAt: tstz('verified_at'),
+  onboardingStep: text('onboarding_step'),
+  onboardingCompletedAt: tstz('onboarding_completed_at'),
+  profileMissingItems: text('profile_missing_items')
+    .array()
+    .notNull()
+    .default(sql`'{}'`),
+  lastPortfolioPublishedAt: tstz('last_portfolio_published_at'),
+  publishingSuspendedAt: tstz('publishing_suspended_at'),
+  firstReplyMedianS: integer('first_reply_median_s'),
+  firstReplySampleSize: integer('first_reply_sample_size').notNull().default(0),
+  searchText: text('search_text').generatedAlwaysAs(
+    sql`lower(display_name || ' ' || coalesce(business_name, ''))`,
+  ),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
+  deletedAt: tstz('deleted_at'),
+});
+
+export const professionalCategories = pgTable(
+  'professional_categories',
+  {
+    professionalId: uuid('professional_id')
+      .notNull()
+      .references(() => professionals.id, { onDelete: 'cascade' }),
+    categoryId: uuid('category_id')
+      .notNull()
+      .references(() => categories.id),
+    createdAt: tstz('created_at').notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.professionalId, t.categoryId] })],
+);
+
+export const professionalServices = pgTable(
+  'professional_services',
+  {
+    professionalId: uuid('professional_id')
+      .notNull()
+      .references(() => professionals.id, { onDelete: 'cascade' }),
+    serviceId: uuid('service_id')
+      .notNull()
+      .references(() => services.id),
+    createdAt: tstz('created_at').notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.professionalId, t.serviceId] })],
+);
+
+export const professionalLocalities = pgTable(
+  'professional_localities',
+  {
+    professionalId: uuid('professional_id')
+      .notNull()
+      .references(() => professionals.id, { onDelete: 'cascade' }),
+    localityId: uuid('locality_id')
+      .notNull()
+      .references(() => localities.id),
+    createdAt: tstz('created_at').notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.professionalId, t.localityId] })],
+);
+
 /** Tables owned by batch M1, in creation order. Used by the schema drift test. */
 export const M1_TABLES = [
   'users',
@@ -414,9 +583,22 @@ export const M2_NOTIFICATION_TABLES = [
   'notification_preferences',
 ] as const;
 
+/** Tables created by migration 0005 (batch M3, P4). */
+export const M3_TABLES = [
+  'localities',
+  'categories',
+  'services',
+  'homeowner_profiles',
+  'professionals',
+  'professional_categories',
+  'professional_services',
+  'professional_localities',
+] as const;
+
 export const ALL_TABLES = [
   ...M1_TABLES,
   ...M2_AUTH_TABLES,
   ...M2_DATA_REQUEST_TABLES,
   ...M2_NOTIFICATION_TABLES,
+  ...M3_TABLES,
 ] as const;

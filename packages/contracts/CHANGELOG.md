@@ -60,3 +60,13 @@ Records every contract change with date and reason (08 §1.18).
 - `POST /events` (`EventsBatch` → `EventsResult` with a status per event). Client catalogue `CLIENT_EVENT_PROPS` with a
   strict property schema per event (13 §2.2). Native amendments: `platform` android, ios or web; permission prompt stage
   `system` instead of `browser` (D-P3-34).
+
+## 0.8.0 (3 October 2026, P4 slice 1: taxonomy and professional self-service)
+
+- `GET /taxonomy/categories` (`CategoryList`), `GET /taxonomy/categories/{id}/services` (`ServiceList`), `GET /locations`
+  (`LocationsQuery` → `LocalityList`).
+- `GET /professionals/me` (`ProfessionalSelf`), `POST /professionals/me` (`CreateProfessional`), `PATCH /professionals/me`
+  (`UpdateProfessional` → `ProfessionalUpdateResult`), `POST /professionals/me/categories` (`SetCategories`),
+  `PUT /professionals/me/localities` (`SetLocalities` → `LocalitiesResult`), `PUT /professionals/me/services`
+  (`SetServices` → `ServicesResult`). `cover_file_id` is not accepted until uploads exist (P5).
+- `Me.professional` and `Me.onboarding.professional_step` / `professional_done` are filled.

@@ -8,6 +8,8 @@ import { AuthModule } from './modules/auth/auth.module';
 import { DeletionModule } from './modules/deletion/deletion.module';
 import { EventsModule } from './modules/events/events.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
+import { ProfessionalsModule } from './modules/professionals/professionals.module';
+import { TaxonomyModule } from './modules/taxonomy/taxonomy.module';
 import { MeModule } from './modules/me/me.module';
 import { PlatformModule } from './modules/platform/platform.module';
 import { SettingsModule } from './modules/settings/settings.module';
@@ -21,6 +23,8 @@ export const FEATURE_MODULES: Type[] = [
   DeletionModule,
   NotificationsModule,
   EventsModule,
+  TaxonomyModule,
+  ProfessionalsModule,
   StaffModule,
 ];
 
