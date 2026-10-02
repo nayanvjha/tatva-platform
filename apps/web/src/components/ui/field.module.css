@@ -39,3 +39,28 @@
   font-size: var(--tv-type-small-size);
   color: var(--tv-status-danger-text);
 }
+.textarea {
+  min-height: calc(var(--tv-field-height) * 2);
+  padding: var(--tv-space-12) var(--tv-field-padding-x);
+  font-size: var(--tv-type-body-size);
+  line-height: var(--tv-type-body-line);
+  resize: vertical;
+}
+.input:disabled {
+  color: var(--tv-text-disabled);
+  background: var(--tv-bg-subtle);
+}
+.check {
+  display: flex;
+  gap: var(--tv-space-12);
+  align-items: flex-start;
+}
+.check input {
+  width: var(--tv-icon-size-md);
+  height: var(--tv-icon-size-md);
+  margin: var(--tv-space-2) 0 0;
+  accent-color: var(--tv-color-brand);
+}
+.checkLabel {
+  color: var(--tv-text-primary);
+}

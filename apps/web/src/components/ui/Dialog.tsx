@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useId, useRef } from 'react';
+import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { Button } from './Button';
 import styles from './ui.module.css';
 
@@ -18,7 +18,9 @@ export function Dialog({
   onClose,
   destructive = false,
   submitting = false,
+  confirmDisabled = false,
   error,
+  children,
 }: {
   open: boolean;
   title: string;
@@ -28,7 +30,11 @@ export function Dialog({
   onClose: () => void;
   destructive?: boolean;
   submitting?: boolean;
+  /** Keeps the confirm button inactive until the fields inside are valid. */
+  confirmDisabled?: boolean;
   error?: string | null;
+  /** Fields between the text and the actions, e.g. the reason (08 §4.1.4). */
+  children?: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
@@ -71,8 +77,9 @@ export function Dialog({
         <p id={bodyId} className={styles.dialogText}>
           {body}
         </p>
+        {children}
         {error ? (
-          <p role="alert" className={styles.dialogText}>
+          <p role="alert" className={styles.dialogError}>
             {error}
           </p>
         ) : null}
@@ -84,6 +91,7 @@ export function Dialog({
             variant={destructive ? 'destructive-confirm' : 'primary'}
             onClick={onConfirm}
             loading={submitting}
+            disabled={confirmDisabled}
           >
             {confirmLabel}
           </Button>

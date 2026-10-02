@@ -51,7 +51,22 @@ P4 objective: professional onboarding and profile; categories as data. Definitio
 | Reason header with levels R, C1, C2 and audit rows carrying the reason | IMPLEMENTED | `apps/api/src/common/http/action-reason.ts` |
 | Tests | 9 API end-to-end (`admin-taxonomy.e2e.test.ts`): roles, reason errors, publish, IN_USE, services, areas, audit | |
 
+## Slice 4 (3 October 2026): admin console ADM-14 and ADM-15
+
+| Item | Status | Where |
+|---|---|---|
+| ADM-14 list: name, status pill, registration, services, verified professionals, target (hidden for support), version, published on; status filter in the URL | IMPLEMENTED | `apps/web/src/app/console/(app)/categories/page.tsx` |
+| Add category (draft; slug from the name, editable until saved) with a reason | IMPLEMENTED | `categories/AddCategory.tsx` |
+| Editor: fields, Save draft or Save, Publish (C1 with impact statement), Deactivate (C2; on 409 `IN_USE` asks for the suggested replacement), Reactivate (C1); ops edit drafts only, super admin actions shown disabled with "Requires Super admin role" | IMPLEMENTED | `categories/[id]/CategoryEditor.tsx` |
+| Services: list, Add service (ops: switched off), Switch on or off (super admin, C1 to switch off) | IMPLEMENTED | `categories/[id]/ServicesPanel.tsx` |
+| ADM-15 areas: name, slug, zone, pincode, professionals serving, status; Add locality, Edit, Turn off or on with reasons; 6-digit pincode check; read only for ops | IMPLEMENTED | `apps/web/src/app/console/(app)/areas` |
+| Drag to reorder categories | PARTIAL | sort order is a field in the editor |
+| "Proposed by {staff}" pill on ops drafts | DEFERRED | needs a `created_by_staff_id` column; the audit log already records who created it |
+| NTF-60 to professionals whose primary category is deactivated; P-10 asking for a new primary | PLANNED | with the notification catalogue growth and P-10 (MVP-D-061); the replacement is stored on the category now |
+| Offline and maintenance banners on these pages | PLANNED (P14) | as the rest of the console |
+| Tests | 3 Playwright tests x 2 viewports (`e2e/taxonomy.spec.ts`) against the stub API; writes and role rules are in the API tests | |
+| Visual check (local API, super admin and ops sessions) | IMPLEMENTED | add, add service, publish, deactivate with the C2 rule, area edit with pincode check, ops read-only state; audit rows carry each reason |
+
 ## Remaining in P4
 
-1. Admin console pages ADM-14 (categories and services) and ADM-15 (areas) on the API above.
-2. H-04 homeowner locality, asked in context.
+1. H-04 homeowner locality, asked in context.

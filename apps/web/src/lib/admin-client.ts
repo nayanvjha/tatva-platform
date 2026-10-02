@@ -12,13 +12,32 @@ export class AdminApiError extends Error {
 }
 
 /** Browser calls to the admin API on the same origin (the cookie travels; CORS stays off). */
-export async function adminPost<T>(path: string, body: unknown, schema: ZodType<T>): Promise<T> {
+export function adminPost<T>(path: string, body: unknown, schema: ZodType<T>): Promise<T> {
+  return adminSend('POST', path, body, schema);
+}
+
+/**
+ * A staff write. `reason` travels in `X-Action-Reason`, URL-encoded so any language survives
+ * the header (08 §4.1.4, D-P4-06); the API records it in the audit log.
+ */
+export async function adminSend<T>(
+  method: 'POST' | 'PATCH',
+  path: string,
+  body: unknown,
+  schema: ZodType<T>,
+  reason?: string,
+): Promise<T> {
   let res: Response;
+  const headers: Record<string, string> = {
+    'content-type': 'application/json',
+    accept: 'application/json',
+  };
+  if (reason !== undefined) headers['x-action-reason'] = encodeURIComponent(reason);
   try {
     res = await fetch(`/api/v1/admin${path}`, {
-      method: 'POST',
+      method,
       credentials: 'same-origin',
-      headers: { 'content-type': 'application/json', accept: 'application/json' },
+      headers,
       body: JSON.stringify(body ?? {}),
     });
   } catch {
@@ -38,6 +57,53 @@ export async function adminPost<T>(path: string, body: unknown, schema: ZodType<
   const parsed = schema.safeParse(payload);
   if (!parsed.success) throw new AdminApiError('UNEXPECTED_RESPONSE');
   return parsed.data;
+}
+
+/** The first field the API rejected, from a VALIDATION_FAILED answer. */
+export function rejectedField(err: unknown): string | null {
+  if (!(err instanceof AdminApiError) || err.code !== 'VALIDATION_FAILED') return null;
+  const fields = err.details.fields as { field?: string }[] | undefined;
+  return fields?.[0]?.field ?? (typeof err.details.field === 'string' ? err.details.field : null);
+}
+
+/** Plain-language messages for console writes (ADM-14, ADM-15). `subject` names the record. */
+export function writeMessage(err: unknown, subject: string): string {
+  if (!(err instanceof AdminApiError)) return `We couldn't save ${subject}. Try again.`;
+  switch (err.code) {
+    case 'ALREADY_EXISTS':
+      return 'This slug is already used. Choose another.';
+    case 'REASON_REQUIRED':
+      return typeof err.details.min_length === 'number'
+        ? `Give a reason of at least ${err.details.min_length} characters.`
+        : 'Give a reason for this change.';
+    case 'STAFF_ROLE_REQUIRED':
+      return 'Requires Super admin role.';
+    case 'INVALID_STATE':
+      return `${subject} changed since this page opened. Refresh the page.`;
+    case 'NOT_FOUND':
+      return `${subject} no longer exists. Refresh the page.`;
+    case 'UNAUTHENTICATED':
+    case 'SESSION_EXPIRED':
+      return 'Your session has ended. Sign in again; this change was not saved.';
+    case 'CSRF_REJECTED':
+      return 'This page must be opened on the Tatva operations address.';
+    case 'NETWORK':
+      return 'Tatva cannot be reached. Check your connection. Nothing was saved.';
+    case 'VALIDATION_FAILED':
+      return 'Check the fields and try again.';
+    default:
+      return `We couldn't save ${subject}. Try again. (Code: ${err.code})`;
+  }
+}
+
+/** Lower-case words joined by hyphens, as the API's slug rule. */
+export function slugify(name: string): string {
+  return name
+    .normalize('NFKD')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 60);
 }
 
 /** Plain-language messages for staff sign-in failures (06 §12.37). */

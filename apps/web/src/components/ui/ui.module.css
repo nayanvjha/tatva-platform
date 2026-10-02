@@ -164,6 +164,10 @@
   margin: 0;
   color: var(--tv-text-secondary);
 }
+.dialogError {
+  margin: 0;
+  color: var(--tv-status-danger-text);
+}
 .dialogActions {
   display: flex;
   flex-wrap: wrap;

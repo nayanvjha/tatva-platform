@@ -42,7 +42,8 @@ export function DataTable<Row>({
   columns: Column<Row>[];
   rows: Row[];
   rowKey: (row: Row) => string;
-  rowHref: (row: Row) => string;
+  /** Where the first cell links; without it the first cell is plain text. */
+  rowHref?: (row: Row) => string;
   sort?: { key: string; dir: 'asc' | 'desc' };
   sortHref?: (key: string, dir: 'asc' | 'desc') => string;
   state?: TableState;
@@ -153,9 +154,13 @@ export function DataTable<Row>({
                   <tr key={rowKey(row)}>
                     {first ? (
                       <td>
-                        <Link className={styles.rowLink} href={rowHref(row)}>
-                          {first.render(row)}
-                        </Link>
+                        {rowHref ? (
+                          <Link className={styles.rowLink} href={rowHref(row)}>
+                            {first.render(row)}
+                          </Link>
+                        ) : (
+                          first.render(row)
+                        )}
                       </td>
                     ) : null}
                     {rest.map((c) => (
