@@ -1,5 +1,8 @@
 {
-  "cli": { "version": ">= 16.0.0", "appVersionSource": "remote" },
+  "cli": {
+    "version": ">= 16.0.0",
+    "appVersionSource": "remote"
+  },
   "build": {
     "base": {
       "node": "22.22.0",
@@ -11,25 +14,38 @@
       "distribution": "internal",
       "channel": "development",
       "environment": "development",
-      "env": { "APP_ENV": "development" }
+      "env": {
+        "APP_ENV": "development"
+      }
     },
     "development-simulator": {
       "extends": "development",
-      "ios": { "simulator": true }
+      "ios": {
+        "simulator": true
+      }
     },
     "preview": {
       "extends": "base",
       "distribution": "internal",
       "channel": "preview",
       "environment": "preview",
-      "env": { "APP_ENV": "staging" }
+      "env": {
+        "APP_ENV": "staging"
+      }
     },
     "production": {
       "extends": "base",
       "autoIncrement": true,
       "channel": "production",
       "environment": "production",
-      "env": { "APP_ENV": "production" }
+      "env": {
+        "APP_ENV": "production"
+      }
+    }
+  },
+  "submit": {
+    "production": {
+      "ios": {}
     }
   }
 }
