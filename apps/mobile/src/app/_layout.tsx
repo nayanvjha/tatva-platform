@@ -1,3 +1,5 @@
+// Must stay first: installs crypto for request ids before any module can call the API.
+import '@/lib/crypto-polyfill';
 import { IBMPlexSans_400Regular, IBMPlexSans_500Medium } from '@expo-google-fonts/ibm-plex-sans';
 import { Spectral_500Medium } from '@expo-google-fonts/spectral';
 import * as Sentry from '@sentry/react-native';
