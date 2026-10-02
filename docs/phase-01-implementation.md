@@ -110,7 +110,7 @@ P3 needs: MSG91 account and DLT templates (production OTP), the counsel-approved
 | Exit criterion (spec §2) | Status | Unblocked by |
 |---|---|---|
 | A merge deploys API and web to staging | NOT MET | Everything that needs no account is written and checked (Terraform, images, workflows). Founder: AWS account (root MFA, SSO, budgets), domains, alarm email; then P1-PROMPT-11, 12, 13 |
-| An EAS development build installs on an Android and an iOS device | NOT MET | See "EAS development builds" below; an iOS device build needs Apple Developer enrolment |
+| An EAS development build installs on an Android and an iOS device | PARTLY MET | EAS builds succeed for Android and the iOS simulator, and the iOS simulator build runs against the API. Remaining: install the Android build on a physical phone (founder), and an iOS device build after Apple Developer enrolment |
 
 | Blocked item | Owner | Next prompt |
 |---|---|---|
@@ -159,7 +159,7 @@ Prompts from `phase-01-playbook.md`, run in order.
 | 11 Staging apply | **BLOCKED** | No AWS account access on this machine (no AWS CLI profile); founder: account, domains |
 | 12 Staging bring-up | **BLOCKED** | Needs 11 |
 | 13 Live deploy and rollback | **BLOCKED** | Needs 12 |
-| 14 EAS development builds | See "EAS development builds" | EAS project `@nayanvjha/tatva` created (D-P1-32) |
+| 14 EAS development builds | Done for Android (build) and the iOS simulator (build and run); iOS device BLOCKED | See "EAS development builds" |
 | 15 Production and restore rehearsal | **BLOCKED** | Needs 13 and the week-3 schedule (spec §23) |
 | 16 Exit verification | Done: exit criteria not met | See P1 exit status |
 
@@ -181,3 +181,14 @@ Prompts from `phase-01-playbook.md`, run in order.
 | Health and readiness | `test/platform.e2e.test.ts` |
 | Migration checksum refusal, Drizzle drift, seeds idempotent | `packages/db/src/migrator.test.ts` |
 | `staff:bootstrap` | `test/staff-bootstrap.test.ts` |
+
+### EAS development builds (P1-PROMPT-14)
+
+| Build | Result |
+|---|---|
+| Project | `@nayanvjha/tatva` (id in the EAS and GitHub variable `EAS_PROJECT_ID`, D-P1-32); Android keystore generated and held by EAS |
+| First attempts | Failed reading the app config on EAS: `app.config.ts` imported the built `@tatva/tokens`, which does not exist before the workspace builds. Fixed by reading the page colour from the source tokens (`159c695`); `eas-build-post-install` builds the workspace packages for JS bundles |
+| Android `development` | Finished: build `13975c31-96ac-4d26-8424-b249813b1cad` (APK on EAS). Not yet installed on a physical phone |
+| iOS `development-simulator` | Finished: build `a7a53466-1034-4c94-bd57-d7d937af061c`. Installed on the iOS 18.6 simulator (minimum iOS 16.4) and run against the local API: guest tabs render, the Sign in tab shows "Connected to Tatva. Server time ... IST." |
+| Defect found and fixed | The first simulator run showed "Tatva could not start" (code UNKNOWN): React Native has no Web Crypto, so `uuidV4` threw before the first request. `expo-crypto` now installs `crypto.getRandomValues` and `crypto.randomUUID` first thing in the root layout (`c02fadc`, with a test). This affected every device; Jest never saw it because Node has Web Crypto |
+| iOS physical device | BLOCKED: Apple Developer enrolment |

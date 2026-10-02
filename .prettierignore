@@ -18,3 +18,4 @@ apps/web/.env.local
 test-results
 playwright-report
 apps/web/next-env.d.ts
+**/expo-env.d.ts
