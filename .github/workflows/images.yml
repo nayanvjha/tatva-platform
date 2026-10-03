@@ -68,7 +68,8 @@ jobs:
         run: |
           docker run -d --name s3 -p 9002:8333 \
             -v "$PWD/infra/local/s3-identities.json:/etc/s3-identities.json:ro" \
-            chrislusf/seaweedfs:4.48 server -s3 -s3.config=/etc/s3-identities.json
+            chrislusf/seaweedfs:4.48 server -s3 -s3.config=/etc/s3-identities.json \
+            -volume.max=100 -master.volumeSizeLimitMB=64
           printf '%s\n' S3_ENDPOINT=http://127.0.0.1:9002 S3_FORCE_PATH_STYLE=true \
             S3_PRIVATE_BUCKET=tatva-smoke-private S3_MEDIA_BUCKET=tatva-smoke-media \
             S3_ACCESS_KEY_ID=tatva-local S3_SECRET_ACCESS_KEY=test-only-s3-secret > s3.env

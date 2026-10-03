@@ -68,7 +68,8 @@ export async function prepareImage(picked: PickedImage): Promise<PreparedImage> 
   return {
     uri: saved.uri,
     size: bytes.byteLength,
-    sha256: hex(await digest(CryptoDigestAlgorithm.SHA256, bytes)),
+    // The native digest takes a typed array; an ArrayBuffer is refused at runtime.
+    sha256: hex(await digest(CryptoDigestAlgorithm.SHA256, new Uint8Array(bytes))),
     mime: 'image/jpeg',
   };
 }

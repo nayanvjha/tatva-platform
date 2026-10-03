@@ -32,7 +32,11 @@ jest.mock('expo-file-system', () => ({
 }));
 jest.mock('expo-crypto', () => ({
   CryptoDigestAlgorithm: { SHA256: 'SHA-256' },
-  digest: () => Promise.resolve(new Uint8Array(32).fill(171).buffer),
+  // The native module refuses anything but a typed array (found on the simulator, 3 Oct 2026).
+  digest: (_: string, data: unknown) =>
+    data instanceof Uint8Array
+      ? Promise.resolve(new Uint8Array(32).fill(171).buffer)
+      : Promise.reject(new Error('NotTypedArrayException')),
 }));
 const mockLibrary = jest.fn<Promise<unknown>, []>();
 const mockCameraPermission = jest.fn<Promise<{ granted: boolean }>, []>();

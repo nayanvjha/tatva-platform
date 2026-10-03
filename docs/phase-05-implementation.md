@@ -29,7 +29,7 @@ P5 objective: safe images. Presigned POST; worker re-encode, metadata strip, mod
 | UploadRow (06 §12.39): thumbnail, size, progress bar with percentage, status line (preparing, uploading, checking, ready, held, blocked, failed with the reason), Cancel, Try again, Remove | IMPLEMENTED | `apps/mobile/src/components/UploadRow.tsx` |
 | P-12 profile image: current image, Choose photo, Take photo, Remove; held and blocked images explained and never applied | IMPLEMENTED | `apps/mobile/src/components/ProfileImage.tsx` |
 | Camera and photo permission text | IMPLEMENTED | `app.config.ts` (`expo-image-picker` plugin; no microphone) |
-| New development builds containing the three native modules | PARTIAL | EAS builds started after this commit; the earlier builds do not contain the modules |
+| New development build containing the three native modules | IMPLEMENTED (iOS simulator) | EAS build 1598cf96 (3 Oct 2026); Android development build not rebuilt yet |
 | Tests | 1 API end-to-end (cover rules and signed link), 5 app tests (declared type, size and checksum; signed fields; held; blocked; retry; camera denied) | |
 
 ## Slice 3 (3 October 2026): staff access to private files
@@ -41,7 +41,11 @@ P5 objective: safe images. Presigned POST; worker re-encode, metadata strip, mod
 | ADM-21 held-images filter in the console | PLANNED (P14) | spec P5 row "Held images in ADM-21 filter (P14)" |
 | Tests | 3 API end-to-end (link, audit and reason; role entitlement; reason, pending, blocked, deleted, signed out) | |
 
+## Visual check (3 October 2026, iPhone 16 Pro simulator, local API, worker and S3 stand-in)
+
+Chose a photo carrying EXIF GPS in the system picker; the app re-encoded it (113 KB), uploaded it to the presigned POST, the worker processed and approved it, and P-12 showed it from its signed link with Change photo, Take photo and Remove. The stored original, display and thumb have no EXIF and no camera make. The run found and fixed two defects: `expo-crypto` `digest` refuses an ArrayBuffer at runtime (now a typed array, guarded by the test mock), and the local SeaweedFS ran out of volume slots (now `-volume.max=100`, also in CI). The failed state (Upload failed, Try again, Remove) was seen on the way.
+
 ## Remaining in P5
 
-1. Visual check of the profile image flow on the new development build (EAS iOS simulator build started 3 Oct 2026).
+1. Android development build with the new native modules (EAS), and the flow on the founder's phone.
 2. Blocked on AWS: Rekognition against the real service, S3 and the CloudFront media domain (Terraform apply).

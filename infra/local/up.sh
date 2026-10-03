@@ -41,6 +41,7 @@ if ! s3_up; then
   # Double fork so the server outlives this script's shell (weed has no daemon flag).
   (nohup weed server -dir="$S3_DIR" -ip=127.0.0.1 -ip.bind=0.0.0.0 -master.port=9333 \
     -volume.port=8085 -filer.port=8888 -s3 -s3.port=9002 \
+    -volume.max=100 -master.volumeSizeLimitMB=64 \
     -s3.config="$ROOT/infra/local/s3-identities.json" > "$ROOT/.local/seaweed.log" 2>&1 &)
   for _ in $(seq 1 60); do s3_up && break; sleep 0.5; done
 fi
