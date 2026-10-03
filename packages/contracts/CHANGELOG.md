@@ -89,3 +89,8 @@ Records every contract change with date and reason (08 §1.18).
 - `POST /files` (`CreateFile` → `CreateFileResult`), `POST /files/{id}/complete` and `GET /files/{id}/status` (`FileStatus`),
   `GET /files/{id}` (`FileVariantQuery`, 302), `DELETE /files/{id}`. `MAX_UPLOAD_BYTES`, `UPLOAD_MIME` (JPEG, PNG, WebP;
   D-P5-02), `FilePurpose`.
+
+## 0.12.0 (3 October 2026, P5 slice 2: profile image)
+
+- `UpdateProfessional.cover_file_id` (uuid or null; own, `cover`, clean and approved).
+- `ProfessionalSelf.cover_file_id`; `cover_image_url` is now filled for the owner with a 5-minute signed link.

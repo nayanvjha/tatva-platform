@@ -68,6 +68,17 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig => {
       ['expo-router', { root: './src/app' }],
       'expo-secure-store',
       [
+        // Photos for the profile image and portfolio (P5). No microphone: the app never records video.
+        'expo-image-picker',
+        {
+          photosPermission:
+            'Tatva opens your photos when you choose one for your profile or your portfolio.',
+          cameraPermission:
+            'Tatva uses the camera when you take a photo for your profile or your portfolio.',
+          microphonePermission: false,
+        },
+      ],
+      [
         'expo-splash-screen',
         {
           backgroundColor: background,

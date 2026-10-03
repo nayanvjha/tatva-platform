@@ -37,7 +37,7 @@ export type PublicReason = z.infer<typeof PublicReason>;
 
 /**
  * GET /professionals/me (08 §2.6): the owner's full profile. Fields of features built later are
- * present and empty: portfolio (P6), cover image (P5), verification documents (P7).
+ * present and empty: portfolio (P6), verification documents (P7).
  */
 export const ProfessionalSelf = z
   .object({
@@ -53,6 +53,9 @@ export const ProfessionalSelf = z
     localities: z.array(Locality),
     years_experience: z.number().int().nullable(),
     team_size: z.number().int().nullable(),
+    /** The profile image (purpose `cover`), set only once it is clean and approved (08 §2.6). */
+    cover_file_id: z.uuid().nullable(),
+    /** For the owner: a 5-minute signed link to the display derivative; refetch rather than store. */
     cover_image_url: z.string().nullable(),
     verification: z
       .object({
@@ -101,7 +104,7 @@ export const CreateProfessional = z
   .strict();
 export type CreateProfessional = z.infer<typeof CreateProfessional>;
 
-/** PATCH /professionals/me. `cover_file_id` arrives with uploads (P5). */
+/** PATCH /professionals/me. `cover_file_id`: own, purpose `cover`, clean and approved, or null. */
 export const UpdateProfessional = z
   .object({
     display_name: DisplayName.optional(),
@@ -112,6 +115,7 @@ export const UpdateProfessional = z
     team_size: TeamSize.nullable().optional(),
     gstin: Gstin.nullable().optional(),
     coa_registration_no: CoaNumber.nullable().optional(),
+    cover_file_id: z.uuid().nullable().optional(),
     onboarding_step: OnboardingStep.optional(),
     onboarding_completed: z.literal(true).optional(),
   })

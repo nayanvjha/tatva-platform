@@ -1,5 +1,10 @@
 import { createHash } from 'node:crypto';
-import { CreateFileResult, ErrorEnvelope, FileStatus } from '@tatva/contracts';
+import {
+  CreateFileResult,
+  ErrorEnvelope,
+  FileStatus,
+  ProfessionalUpdateResult,
+} from '@tatva/contracts';
 import { keys, MEDIA_QUEUE, type Storage } from '@tatva/storage';
 import { Queue } from 'bullmq';
 import request from 'supertest';
@@ -232,5 +237,67 @@ describe('DELETE /files/{id}', () => {
       .delete(`/api/v1/files/${a.file_id}`)
       .set(bearer(other.token))
       .expect(404);
+  });
+});
+
+describe('cover image (PATCH /professionals/me cover_file_id)', () => {
+  /** Uploads, completes and marks the file as J-12 would leave it. */
+  async function processedCover(token: string, moderation = 'approved') {
+    const created = await presign(token);
+    await upload(created.upload, JPEG);
+    await request(server())
+      .post(`/api/v1/files/${created.file_id}/complete`)
+      .set(bearer(token))
+      .expect(202);
+    const display = keys.variant(created.file_id, 'display');
+    await storage.write(display, JPEG, 'image/jpeg');
+    await h.db.sql`UPDATE files SET scan_status = 'clean', exif_stripped = true,
+      moderation_status = ${moderation}::moderation_status,
+      variants = ${JSON.stringify({ display })}::jsonb WHERE id = ${created.file_id}`;
+    return created.file_id;
+  }
+  const patch = (token: string, body: object) =>
+    request(server()).patch('/api/v1/professionals/me').set(bearer(token)).send(body);
+
+  it('accepts only an own, clean, approved cover file and shows it to the owner by signed link', async () => {
+    const pro = await member('Ira Bose');
+    const [cat] = await h.db.sql`SELECT id FROM categories WHERE slug = 'carpenters'`;
+    await request(server())
+      .post('/api/v1/professionals/me')
+      .set(bearer(pro.token))
+      .send({ primary_category_id: cat!.id })
+      .expect(201);
+
+    const pending = await presign(pro.token);
+    const notReady = await patch(pro.token, { cover_file_id: pending.file_id }).expect(422);
+    expect(errorCode(notReady.body)).toBe('FILE_NOT_READY');
+    const held = await processedCover(pro.token, 'flagged');
+    expect(errorCode((await patch(pro.token, { cover_file_id: held }).expect(422)).body)).toBe(
+      'FILE_NOT_READY',
+    );
+    const someoneElse = await member('Other Pro');
+    const theirs = await processedCover(someoneElse.token);
+    expect(errorCode((await patch(pro.token, { cover_file_id: theirs }).expect(400)).body)).toBe(
+      'VALIDATION_FAILED',
+    );
+
+    const first = await processedCover(pro.token);
+    const saved = ProfessionalUpdateResult.parse(
+      (await patch(pro.token, { cover_file_id: first }).expect(200)).body,
+    ).professional;
+    expect(saved.cover_file_id).toBe(first);
+    const image = await fetch(saved.cover_image_url!);
+    expect(image.status).toBe(200);
+    expect(Buffer.from(await image.arrayBuffer()).equals(JPEG)).toBe(true);
+
+    // Replacing the cover retires the old file; clearing it retires the new one.
+    const second = await processedCover(pro.token);
+    await patch(pro.token, { cover_file_id: second }).expect(200);
+    const [old] = await h.db.sql`SELECT deleted_at FROM files WHERE id = ${first}`;
+    expect(old!.deleted_at).not.toBeNull();
+    const cleared = ProfessionalUpdateResult.parse(
+      (await patch(pro.token, { cover_file_id: null }).expect(200)).body,
+    ).professional;
+    expect(cleared).toMatchObject({ cover_file_id: null, cover_image_url: null });
   });
 });

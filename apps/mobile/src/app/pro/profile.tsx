@@ -7,6 +7,7 @@ import { Button } from '@/components/Button';
 import { Divider, ListRow } from '@/components/Display';
 import { FieldMessage } from '@/components/FieldMessage';
 import { Stack } from '@/components/Layout';
+import { ProfileImage } from '@/components/ProfileImage';
 import { useToast } from '@/components/Overlays';
 import { ErrorState, Skeleton } from '@/components/States';
 import { TaskScreen } from '@/components/TaskScreen';
@@ -127,6 +128,7 @@ export default function EditProfile() {
         <Skeleton lines={8} />
       ) : (
         <Stack gap={16}>
+          {pro ? <ProfileImage pro={pro} onChanged={reload} /> : null}
           <TextField
             label="Display name"
             value={form.display_name}

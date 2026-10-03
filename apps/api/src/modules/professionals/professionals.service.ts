@@ -12,12 +12,14 @@ import type {
   UpdateProfessional,
 } from '@tatva/contracts';
 import { type DbHandle, schema } from '@tatva/db';
+import type { Storage } from '@tatva/storage';
 import { and, asc, eq, inArray, notInArray, or, sql } from 'drizzle-orm';
 import { randomBytes } from 'node:crypto';
 import { AuditService } from '../../common/audit/audit.service';
 import type { Tx } from '../../common/database/transaction';
 import { ApiError } from '../../common/errors/api-error';
-import { DB } from '../../infra/infra.module';
+import { DB, STORAGE } from '../../infra/infra.module';
+import { isReady } from '../files/files.service';
 import { TaxonomyService, toCategory, toLocality, toService } from '../taxonomy/taxonomy.service';
 
 type Runner = DbHandle['db'] | Tx;
@@ -43,6 +45,7 @@ export class ProfessionalsService {
     @Inject(DB) private readonly db: DbHandle,
     private readonly taxonomy: TaxonomyService,
     private readonly audit: AuditService,
+    @Inject(STORAGE) private readonly storage: Storage,
   ) {}
 
   async get(userId: string): Promise<ProfessionalSelf> {
@@ -117,6 +120,18 @@ export class ProfessionalsService {
       if (body.gstin !== undefined) set.gstin = body.gstin;
       if (body.coa_registration_no !== undefined) set.coaRegistrationNo = body.coa_registration_no;
       if (body.onboarding_step !== undefined) set.onboardingStep = body.onboarding_step;
+      if (body.cover_file_id !== undefined && body.cover_file_id !== row.coverFileId) {
+        if (body.cover_file_id !== null)
+          await this.checkCover(caller.userId, body.cover_file_id, tx);
+        set.coverFileId = body.cover_file_id;
+        // The replaced image has no other use (D-P5-09); J-15 removes it.
+        if (row.coverFileId) {
+          await tx
+            .update(schema.files)
+            .set({ deletedAt: sql`now()` })
+            .where(eq(schema.files.id, row.coverFileId));
+        }
+      }
       if (body.onboarding_completed && !row.onboardingCompletedAt) {
         set.onboardingCompletedAt = new Date();
       }
@@ -355,6 +370,40 @@ export class ProfessionalsService {
   }
 
   /** REQ-PRO-008: named missing items, recomputed on every write. */
+  /** 08 §2.6: own file, purpose `cover`, clean and approved (422 `FILE_NOT_READY` otherwise). */
+  private async checkCover(userId: string, fileId: string, tx: Tx): Promise<void> {
+    const [file] = await tx
+      .select()
+      .from(schema.files)
+      .where(
+        and(
+          eq(schema.files.id, fileId),
+          eq(schema.files.ownerUserId, userId),
+          eq(schema.files.purpose, 'cover'),
+          sql`${schema.files.deletedAt} IS NULL`,
+        ),
+      );
+    if (!file) {
+      throw new ApiError('VALIDATION_FAILED', {
+        fields: [{ field: 'cover_file_id', rule: 'not_own_cover_file' }],
+      });
+    }
+    if (!isReady(file)) {
+      throw new ApiError('FILE_NOT_READY', {
+        scan_status: file.scanStatus,
+        moderation_status: file.moderationStatus,
+      });
+    }
+  }
+
+  /** The owner's view: a fresh 5-minute signed link to the display derivative (10 §6.3). */
+  private async coverUrl(fileId: string | null, runner: Runner): Promise<string | null> {
+    if (!fileId) return null;
+    const [file] = await runner.select().from(schema.files).where(eq(schema.files.id, fileId));
+    if (!file || file.deletedAt || !isReady(file) || !file.variants.display) return null;
+    return (await this.storage.signedRead(file.variants.display, 'image/jpeg')).url;
+  }
+
   private async refreshMissing(professionalId: string, tx: Tx): Promise<void> {
     const [row] = await tx
       .select()
@@ -436,7 +485,8 @@ export class ProfessionalsService {
       localities: localities.map((r) => toLocality(r.l)),
       years_experience: row.yearsExperience,
       team_size: row.teamSize,
-      cover_image_url: null,
+      cover_file_id: row.coverFileId,
+      cover_image_url: await this.coverUrl(row.coverFileId, runner),
       verification: {
         verified_at: row.verifiedAt?.toISOString() ?? null,
         checked_doc_types: [],

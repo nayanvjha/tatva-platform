@@ -64,12 +64,28 @@ jobs:
         run: |
           docker run --rm --network host -e DATABASE_URL="$DB_URL" tatva-api:ci node node_modules/@tatva/db/dist/cli.js migrate
           docker run --rm --network host -e DATABASE_URL="$DB_URL" tatva-api:ci node node_modules/@tatva/db/dist/cli.js seed
+      - name: S3 stand-in (SeaweedFS, test-only identities)
+        run: |
+          docker run -d --name s3 -p 9002:8333 \
+            -v "$PWD/infra/local/s3-identities.json:/etc/s3-identities.json:ro" \
+            chrislusf/seaweedfs:4.48 server -s3 -s3.config=/etc/s3-identities.json
+          printf '%s\n' S3_ENDPOINT=http://127.0.0.1:9002 S3_FORCE_PATH_STYLE=true \
+            S3_PRIVATE_BUCKET=tatva-smoke-private S3_MEDIA_BUCKET=tatva-smoke-media \
+            S3_ACCESS_KEY_ID=tatva-local S3_SECRET_ACCESS_KEY=test-only-s3-secret > s3.env
+          for _ in $(seq 1 60); do
+            [ "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:9002/)" != 000 ] && exit 0
+            sleep 1
+          done
+          docker logs s3; exit 1
+      - name: Worker image decodes images (sharp's Linux binary is present)
+        run: docker run --rm --entrypoint node tatva-worker:ci -e "require('sharp'); console.log('sharp ok')"
       - name: API answers ready
         run: |
           docker run -d --name api --network host \
             -e APP_ENV=test -e PORT=4000 -e DATABASE_URL="$DB_URL" -e VALKEY_URL=redis://127.0.0.1:6379 \
             -e OTP_HMAC_KEY="$(openssl rand -hex 32)" -e SMS_PROVIDER=dev_log \
             -e STAFF_SECRET_KEY="$(openssl rand -base64 32)" -e ADMIN_ORIGINS=http://admin.localhost:3000 \
+            --env-file s3.env \
             tatva-api:ci
           for _ in $(seq 1 30); do
             if curl -fsS http://127.0.0.1:4000/api/v1/health/ready; then echo; exit 0; fi
@@ -79,7 +95,8 @@ jobs:
       - name: Worker starts and registers its schedulers
         run: |
           docker run -d --name worker --network host \
-            -e APP_ENV=test -e DATABASE_URL="$DB_URL" -e VALKEY_URL=redis://127.0.0.1:6379 tatva-worker:ci
+            -e APP_ENV=test -e DATABASE_URL="$DB_URL" -e VALKEY_URL=redis://127.0.0.1:6379 \
+            -e MODERATION_PROVIDER=dev_approve --env-file s3.env tatva-worker:ci
           for _ in $(seq 1 30); do
             if docker logs worker 2>&1 | grep -q 'worker started'; then docker logs worker; exit 0; fi
             sleep 2

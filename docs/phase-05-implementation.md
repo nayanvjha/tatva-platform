@@ -19,3 +19,15 @@ P5 objective: safe images. Presigned POST; worker re-encode, metadata strip, mod
 | Local and CI S3 stand-in | IMPLEMENTED | SeaweedFS (D-P5-05): `pnpm local:up`, CI `check` job |
 | NTF-14 "image held for review" notification | PLANNED (P6) | the notification concerns portfolio projects, which arrive in P6 |
 | Tests | 5 API end-to-end (real presigned uploads; S3 refuses a changed size, type or key), 9 worker (EXIF GPS removal, orientation, 1.5 MB cap, polyglot payloads, six block reasons, moderation outcomes, purge, env rule), 1 schema constraint test, 2 sniffing unit tests, 1 env test | |
+
+## Slice 2 (3 October 2026): profile image, upload in the app
+
+| Item | Status | Where |
+|---|---|---|
+| `PATCH /professionals/me` accepts `cover_file_id` (own, purpose `cover`, clean and approved; 422 `FILE_NOT_READY`, 400 for someone else's file); replaced image retired; owner sees a 5-minute signed `cover_image_url` | IMPLEMENTED | `apps/api/src/modules/professionals` (D-P5-09) |
+| App upload library: library or camera (`expo-image-picker`), resize and JPEG re-encode (`expo-image-manipulator`), SHA-256, presigned multipart POST with progress and cancel (`expo-file-system`), complete, status polling | IMPLEMENTED | `apps/mobile/src/lib/upload.ts` (D-P5-10) |
+| UploadRow (06 §12.39): thumbnail, size, progress bar with percentage, status line (preparing, uploading, checking, ready, held, blocked, failed with the reason), Cancel, Try again, Remove | IMPLEMENTED | `apps/mobile/src/components/UploadRow.tsx` |
+| P-12 profile image: current image, Choose photo, Take photo, Remove; held and blocked images explained and never applied | IMPLEMENTED | `apps/mobile/src/components/ProfileImage.tsx` |
+| Camera and photo permission text | IMPLEMENTED | `app.config.ts` (`expo-image-picker` plugin; no microphone) |
+| New development builds containing the three native modules | PARTIAL | EAS builds started after this commit; the earlier builds do not contain the modules |
+| Tests | 1 API end-to-end (cover rules and signed link), 5 app tests (declared type, size and checksum; signed fields; held; blocked; retry; camera denied) | |

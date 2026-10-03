@@ -66,6 +66,7 @@ const pro: ProfessionalSelf = {
   localities: [],
   years_experience: 8,
   team_size: null,
+  cover_file_id: null,
   cover_image_url: null,
   verification: { verified_at: null, checked_doc_types: [], coa_checked_at: null },
   projects: [],
