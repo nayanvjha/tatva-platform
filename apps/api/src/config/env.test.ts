@@ -8,6 +8,8 @@ const base = {
   OTP_HMAC_KEY: 'k'.repeat(40),
   STAFF_SECRET_KEY: Buffer.alloc(32, 7).toString('base64'),
   ADMIN_ORIGINS: 'http://admin.localhost:3000',
+  S3_PRIVATE_BUCKET: 'tatva-local-private',
+  S3_MEDIA_BUCKET: 'tatva-local-media',
 };
 
 describe('loadEnv', () => {
@@ -56,5 +58,25 @@ describe('loadEnv', () => {
 
   it('caps the settings cache at 60 s (REQ-PLAT-004)', () => {
     expect(() => loadEnv({ ...base, SETTINGS_CACHE_MS: '120000' })).toThrow(EnvError);
+  });
+
+  it('refuses static storage keys and custom endpoints when deployed', () => {
+    const deployed = {
+      ...base,
+      APP_ENV: 'production',
+      DATABASE_URL: 'postgres://u@rds.example:5432/tatva?sslmode=require',
+      SENTRY_DSN: 'https://key@o0.ingest.sentry.io/1',
+      TRUST_PROXY_HOPS: '1',
+      SMS_PROVIDER: 'msg91',
+      MSG91_AUTH_KEY: 'm'.repeat(20),
+      MSG91_OTP_TEMPLATE_ID: 'tmpl-1',
+    };
+    expect(() =>
+      loadEnv({ ...deployed, S3_ACCESS_KEY_ID: 'abc', S3_SECRET_ACCESS_KEY: 'x'.repeat(20) }),
+    ).toThrow(/S3_ACCESS_KEY_ID/);
+    expect(() => loadEnv({ ...deployed, S3_ENDPOINT: 'http://s3.local:9000' })).toThrow(
+      /S3_ACCESS_KEY_ID/,
+    );
+    expect(() => loadEnv({ ...base, S3_ACCESS_KEY_ID: 'abc' })).toThrow(/S3_SECRET_ACCESS_KEY/);
   });
 });

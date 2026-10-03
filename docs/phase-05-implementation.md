@@ -1,0 +1,21 @@
+# Phase 5 (P5 Media): implementation record
+
+Specification: `TATVA_DEVELOPMENT_SPECIFICATION_v1.1` §2 row P5, §7 M4; `08-TATVA-MVP-API.md` §2.7; `10-TATVA-MVP-SECURITY.md` §6; `07-TATVA-MVP-DATABASE.md` §3.6.1; `15-SOLO-EXECUTION` §3 T-4 (MVP-D-096). Status key as in the P1 record.
+
+P5 objective: safe images. Presigned POST; worker re-encode, metadata strip, moderation, held-for-review; signed URLs; batch M4 (`files`). Definition of done: FILE MUSTs pass (minus ClamAV, D-P5-01).
+
+## Slice 1 (3 October 2026): files table, files API, J-12 media worker
+
+| Item | Status | Where |
+|---|---|---|
+| Migration 0006 (batch M4): `files` with every 07 constraint; foreign keys `professionals.cover_file_id` (D-P4-01) and `data_requests.export_file_id` (D-P3-19) | IMPLEMENTED | `packages/db/migrations/0006_files.sql` |
+| `@tatva/storage`: keys, presigned POST (exact key, type and size, 10 minutes), 5-minute signed GET with the stored type, object I/O, magic-byte sniffing | IMPLEMENTED | `packages/storage` (D-P5-06) |
+| `POST /files` (purpose rules, 413, 400, 403, L-16 100 per hour), `POST /files/{id}/complete` (409 `UPLOAD_MISSING`, queues J-12, re-queues while pending), `GET /files/{id}/status`, `GET /files/{id}` (302, owner only), `DELETE /files/{id}` (409 `FILE_IN_USE` for a cover) | IMPLEMENTED | `apps/api/src/modules/files` (D-P5-07) |
+| J-12: size and checksum re-check, magic bytes (JPEG, PNG, WebP only), full decode and re-encode, orientation applied, all metadata removed (EXIF GPS absent), 50 MP limit, three derivatives, display at most 1.5 MB | IMPLEMENTED | `apps/worker/src/media/process-file.ts` (D-P5-01, D-P5-02, D-P5-03) |
+| Moderation of cover and portfolio images; flagged images held (`moderation_status = flagged`); verification and message images never sent | IMPLEMENTED (Rekognition call untested against AWS: BLOCKED on the AWS account) | `apps/worker/src/media/moderation.ts` (D-P5-04) |
+| ClamAV malware scan (FILE-005) | DEFERRED | T-4, D-P5-01 |
+| J-15: abandoned uploads after 24 hours, deleted files with their objects; erasure marks the person's files | IMPLEMENTED | `apps/worker/src/media/purge-files.ts`, `jobs/deletion.ts` (D-P5-08) |
+| Box role: S3 object and list permissions on both buckets, `rekognition:DetectModerationLabels`; lifecycle rule on `incoming/` | IMPLEMENTED (not applied: AWS) | `infra/terraform/modules/compute`, `modules/storage` |
+| Local and CI S3 stand-in | IMPLEMENTED | SeaweedFS (D-P5-05): `pnpm local:up`, CI `check` job |
+| NTF-14 "image held for review" notification | PLANNED (P6) | the notification concerns portfolio projects, which arrive in P6 |
+| Tests | 5 API end-to-end (real presigned uploads; S3 refuses a changed size, type or key), 9 worker (EXIF GPS removal, orientation, 1.5 MB cap, polyglot payloads, six block reasons, moderation outcomes, purge, env rule), 1 schema constraint test, 2 sniffing unit tests, 1 env test | |

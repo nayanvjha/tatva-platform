@@ -1,0 +1,178 @@
+import { randomUUID } from 'node:crypto';
+import { Inject, Injectable } from '@nestjs/common';
+import {
+  MAX_UPLOAD_BYTES,
+  UPLOAD_MIME,
+  type CreateFile,
+  type CreateFileResult,
+  type FileStatus,
+  type FileVariantQuery,
+} from '@tatva/contracts';
+import { type DbHandle, schema } from '@tatva/db';
+import { keys, PROCESS_FILE_JOB, type ProcessFileData, type Storage } from '@tatva/storage';
+import type { Queue } from 'bullmq';
+import { and, eq, isNull, sql } from 'drizzle-orm';
+import { ApiError } from '../../common/errors/api-error';
+import { DB, MEDIA_JOBS, STORAGE } from '../../infra/infra.module';
+
+type FileRow = typeof schema.files.$inferSelect;
+
+/** Purposes that need the professional role held (08 §2.7 purpose rules). */
+const PROFESSIONAL_PURPOSES = new Set(['cover', 'portfolio', 'verification']);
+/** Never sent to Rekognition: they never become public (10 §6.2 step 7). */
+const NOT_MODERATED = new Set(['verification', 'message', 'data_export']);
+
+export function isReady(f: Pick<FileRow, 'scanStatus' | 'exifStripped' | 'moderationStatus'>) {
+  return (
+    f.scanStatus === 'clean' &&
+    f.exifStripped &&
+    (f.moderationStatus === 'approved' || f.moderationStatus === 'not_applicable')
+  );
+}
+
+export function toStatus(f: FileRow): FileStatus {
+  return {
+    file_id: f.id,
+    purpose: f.purpose,
+    scan_status: f.scanStatus,
+    moderation_status: f.moderationStatus,
+    exif_stripped: f.exifStripped,
+    ready: isReady(f),
+    width: f.width,
+    height: f.height,
+  };
+}
+
+/**
+ * Files (08 §2.7, 10 §6). Bytes go from the app straight to S3 with a presigned POST; the API
+ * records, verifies arrival, queues J-12 and later hands out 5-minute signed links.
+ */
+@Injectable()
+export class FilesService {
+  constructor(
+    @Inject(DB) private readonly db: DbHandle,
+    @Inject(STORAGE) private readonly storage: Storage,
+    @Inject(MEDIA_JOBS) private readonly media: Queue<ProcessFileData>,
+  ) {}
+
+  async create(userId: string, body: CreateFile): Promise<CreateFileResult> {
+    if (body.purpose === 'data_export') throw new ApiError('FILE_PURPOSE_NOT_ALLOWED');
+    if (PROFESSIONAL_PURPOSES.has(body.purpose)) {
+      const held = await this.db.db
+        .select({ role: schema.userRoles.role })
+        .from(schema.userRoles)
+        .where(and(eq(schema.userRoles.userId, userId), eq(schema.userRoles.role, 'professional')));
+      if (held.length === 0)
+        throw new ApiError('FILE_PURPOSE_NOT_ALLOWED', { purpose: body.purpose });
+    }
+    if (body.size_bytes > MAX_UPLOAD_BYTES) {
+      throw new ApiError('FILE_TOO_LARGE', { max_bytes: MAX_UPLOAD_BYTES });
+    }
+    if (!(UPLOAD_MIME as readonly string[]).includes(body.mime)) {
+      throw new ApiError('FILE_TYPE_NOT_ALLOWED', { allowed: [...UPLOAD_MIME] });
+    }
+
+    const id = randomUUID();
+    const key = keys.incoming(id);
+    await this.db.db.insert(schema.files).values({
+      id,
+      ownerUserId: userId,
+      purpose: body.purpose,
+      storageKey: key,
+      mime: body.mime,
+      sizeBytes: body.size_bytes,
+      sha256: body.sha256,
+      moderationStatus: NOT_MODERATED.has(body.purpose) ? 'not_applicable' : 'pending',
+    });
+    const upload = await this.storage.presignUpload(key, body.mime, body.size_bytes);
+    return {
+      file_id: id,
+      upload: {
+        url: upload.url,
+        fields: upload.fields,
+        expires_at: upload.expiresAt.toISOString(),
+      },
+    };
+  }
+
+  /** Natural idempotency: a repeat answers with the current state (08 §2.7). */
+  async complete(userId: string, id: string): Promise<FileStatus> {
+    const file = await this.own(userId, id);
+    if (!file.uploadCompletedAt) {
+      const object = await this.storage.head(file.storageKey);
+      if (!object) throw new ApiError('UPLOAD_MISSING');
+      await this.db.db
+        .update(schema.files)
+        .set({ uploadCompletedAt: sql`now()` })
+        .where(and(eq(schema.files.id, id), isNull(schema.files.uploadCompletedAt)));
+    }
+    // Queued on every call while still pending, so a lost enqueue heals on retry; the jobId
+    // makes a duplicate a no-op.
+    if (file.scanStatus === 'pending') {
+      await this.media.add(PROCESS_FILE_JOB, { fileId: id }, { jobId: `j12-${id}` });
+    }
+    return toStatus(await this.own(userId, id));
+  }
+
+  async status(userId: string, id: string): Promise<FileStatus> {
+    return toStatus(await this.own(userId, id));
+  }
+
+  /**
+   * 302 target for `GET /files/{id}` (10 §3.3, §6.3). Only clean, metadata-free files are ever
+   * served. Today the only entitled reader is the owner: public copies arrive with publishing
+   * (P6) and verification (P7), message participants with messaging (P9).
+   */
+  async signedUrl(
+    userId: string | null,
+    id: string,
+    variant: FileVariantQuery['variant'],
+  ): Promise<string> {
+    const [file] = await this.db.db
+      .select()
+      .from(schema.files)
+      .where(and(eq(schema.files.id, id), isNull(schema.files.deletedAt)));
+    if (!file) throw new ApiError('NOT_FOUND');
+    if (file.purpose === 'data_export') throw new ApiError('STEP_UP_REQUIRED');
+    const owner = userId !== null && file.ownerUserId === userId;
+    if (!owner) throw new ApiError('NOT_FOUND');
+    if (file.scanStatus !== 'clean' || !file.exifStripped) throw new ApiError('NOT_FOUND');
+    const key = file.variants[variant];
+    if (!key) throw new ApiError('NOT_FOUND');
+    return (await this.storage.signedRead(key, 'image/jpeg')).url;
+  }
+
+  /** Soft delete; J-15 purges the objects within 24 hours (08 §2.7). Idempotent. */
+  async remove(userId: string, id: string): Promise<void> {
+    const [file] = await this.db.db
+      .select()
+      .from(schema.files)
+      .where(and(eq(schema.files.id, id), eq(schema.files.ownerUserId, userId)));
+    if (!file) throw new ApiError('NOT_FOUND');
+    if (file.deletedAt) return;
+    const [cover] = await this.db.db
+      .select({ id: schema.professionals.id })
+      .from(schema.professionals)
+      .where(eq(schema.professionals.coverFileId, id));
+    if (cover) throw new ApiError('FILE_IN_USE', { used_as: 'cover' });
+    await this.db.db
+      .update(schema.files)
+      .set({ deletedAt: sql`now()` })
+      .where(and(eq(schema.files.id, id), isNull(schema.files.deletedAt)));
+  }
+
+  private async own(userId: string, id: string): Promise<FileRow> {
+    const [file] = await this.db.db
+      .select()
+      .from(schema.files)
+      .where(
+        and(
+          eq(schema.files.id, id),
+          eq(schema.files.ownerUserId, userId),
+          isNull(schema.files.deletedAt),
+        ),
+      );
+    if (!file) throw new ApiError('NOT_FOUND');
+    return file;
+  }
+}

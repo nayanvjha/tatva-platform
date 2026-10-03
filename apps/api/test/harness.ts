@@ -43,6 +43,14 @@ export async function createHarness(
     SMS_PROVIDER: 'dev_log',
     STAFF_SECRET_KEY: Buffer.alloc(32, 7).toString('base64'),
     ADMIN_ORIGINS: 'http://admin.localhost:3000',
+    // The SeaweedFS S3 stand-in (pnpm local:up; a container in CI).
+    S3_ENDPOINT: process.env.TEST_S3_ENDPOINT ?? 'http://127.0.0.1:9002',
+    S3_PUBLIC_ENDPOINT: process.env.TEST_S3_ENDPOINT ?? 'http://127.0.0.1:9002',
+    S3_FORCE_PATH_STYLE: 'true',
+    S3_PRIVATE_BUCKET: 'tatva-test-private',
+    S3_MEDIA_BUCKET: 'tatva-test-media',
+    S3_ACCESS_KEY_ID: 'tatva-local',
+    S3_SECRET_ACCESS_KEY: 'test-only-s3-secret',
   });
 
   const moduleRef = await Test.createTestingModule({

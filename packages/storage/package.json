@@ -1,0 +1,26 @@
+{
+  "name": "@tatva/storage",
+  "version": "0.1.0",
+  "private": true,
+  "description": "S3 object storage for the API and worker: keys, presigned POST and GET, object I/O (10 §6)",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "vitest": "^3.2.4"
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "^3.1146.0",
+    "@aws-sdk/s3-presigned-post": "^3.1146.0",
+    "@aws-sdk/s3-request-presigner": "^3.1146.0",
+    "zod": "^4.1.12"
+  }
+}

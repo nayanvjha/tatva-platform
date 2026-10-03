@@ -36,6 +36,11 @@ variable "ecr_repository_arns" {
   type = list(string)
 }
 
+variable "bucket_arns" {
+  description = "The private and media buckets of this environment (API and worker read and write)."
+  type        = list(string)
+}
+
 data "aws_ssm_parameter" "al2023_arm64" {
   name = "/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-arm64"
 }
@@ -110,6 +115,25 @@ data "aws_iam_policy_document" "box" {
     sid       = "EcrPull"
     actions   = ["ecr:BatchGetImage", "ecr:GetDownloadUrlForLayer", "ecr:BatchCheckLayerAvailability"]
     resources = var.ecr_repository_arns
+  }
+  # Files (10 §6): presigned POST and GET are signed with this role; the worker reads quarantine,
+  # writes derivatives and copies published ones to the media bucket. ListBucket lets a missing
+  # object answer 404 (UPLOAD_MISSING) instead of 403.
+  statement {
+    sid       = "FileObjects"
+    actions   = ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"]
+    resources = [for arn in var.bucket_arns : "${arn}/*"]
+  }
+  statement {
+    sid       = "FileBuckets"
+    actions   = ["s3:ListBucket"]
+    resources = var.bucket_arns
+  }
+  # Image moderation (MVP-D-097). The action has no resource-level permissions.
+  statement {
+    sid       = "ImageModeration"
+    actions   = ["rekognition:DetectModerationLabels"]
+    resources = ["*"]
   }
 }
 

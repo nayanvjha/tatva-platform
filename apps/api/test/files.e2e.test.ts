@@ -1,0 +1,236 @@
+import { createHash } from 'node:crypto';
+import { CreateFileResult, ErrorEnvelope, FileStatus } from '@tatva/contracts';
+import { keys, MEDIA_QUEUE, type Storage } from '@tatva/storage';
+import { Queue } from 'bullmq';
+import request from 'supertest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { STORAGE } from '../src/infra/infra.module';
+import { createHarness, type Harness } from './harness';
+import { bearer, memberFactory } from './member';
+
+let h: Harness;
+let member: ReturnType<typeof memberFactory>;
+let storage: Storage;
+const server = () => h.app.getHttpServer();
+const errorCode = (body: unknown) => ErrorEnvelope.parse(body).error.code;
+
+beforeAll(async () => {
+  h = await createHarness({ valkeyDb: 3 });
+  member = memberFactory(h, '98761');
+  storage = h.app.get<Storage>(STORAGE);
+});
+afterAll(async () => {
+  await h?.close();
+});
+beforeEach(async () => {
+  const keys = await h.valkey.keys('rl:*');
+  if (keys.length) await h.valkey.del(...keys);
+});
+
+// A tiny real JPEG header is enough here: the API never decodes; the worker test does.
+const JPEG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(2_000, 7)]);
+const sha = (b: Buffer) => createHash('sha256').update(b).digest('hex');
+
+const createFile = (token: string, body: Record<string, unknown>) =>
+  request(server()).post('/api/v1/files').set(bearer(token)).send(body);
+
+async function presign(token: string, bytes = JPEG, purpose = 'cover', mime = 'image/jpeg') {
+  const res = await createFile(token, {
+    purpose,
+    mime,
+    size_bytes: bytes.length,
+    sha256: sha(bytes),
+  }).expect(201);
+  return CreateFileResult.parse(res.body);
+}
+
+/** What the app does: multipart POST of the signed fields, then the file. */
+async function upload(
+  target: CreateFileResult['upload'],
+  bytes: Buffer,
+  override: Record<string, string> = {},
+) {
+  const form = new FormData();
+  for (const [k, v] of Object.entries({ ...target.fields, ...override })) form.append(k, v);
+  form.append('file', new Blob([new Uint8Array(bytes)]));
+  return fetch(target.url, { method: 'POST', body: form });
+}
+
+describe('POST /files (08 §2.7)', () => {
+  it('records a pending private file and signs an upload for exactly that key, type and size', async () => {
+    const pro = await member('Asha Rao');
+    const created = await presign(pro.token);
+    expect(created.upload.fields.key).toBe(keys.incoming(created.file_id));
+    const [row] = await h.db.sql`SELECT * FROM files WHERE id = ${created.file_id}`;
+    expect(row).toMatchObject({
+      purpose: 'cover',
+      visibility: 'private',
+      scan_status: 'pending',
+      moderation_status: 'pending',
+      exif_stripped: false,
+      upload_completed_at: null,
+    });
+
+    // S3 itself refuses bytes that do not match the signed size or type.
+    expect((await upload(created.upload, Buffer.concat([JPEG, Buffer.alloc(10)]))).ok).toBe(false);
+    expect((await upload(created.upload, JPEG, { 'Content-Type': 'text/html' })).ok).toBe(false);
+    expect((await upload(created.upload, JPEG, { key: 'incoming/other' })).ok).toBe(false);
+    expect((await upload(created.upload, JPEG)).status).toBe(204);
+  });
+
+  it('applies the purpose, size and type rules before signing', async () => {
+    const pro = await member('Ravi Das');
+    const ho = await member('Neha Jain', 'homeowner');
+    const base = { mime: 'image/jpeg', size_bytes: 10, sha256: 'a'.repeat(64) };
+    expect(
+      errorCode((await createFile(ho.token, { ...base, purpose: 'cover' }).expect(403)).body),
+    ).toBe('FILE_PURPOSE_NOT_ALLOWED');
+    await createFile(ho.token, { ...base, purpose: 'message' }).expect(201);
+    expect(
+      errorCode(
+        (await createFile(pro.token, { ...base, purpose: 'data_export' }).expect(403)).body,
+      ),
+    ).toBe('FILE_PURPOSE_NOT_ALLOWED');
+    await createFile(pro.token, { ...base, purpose: 'avatar' }).expect(400);
+    await createFile(pro.token, { ...base, purpose: 'cover', file_name: 'me.jpg' }).expect(400);
+    const big = await createFile(pro.token, {
+      ...base,
+      purpose: 'cover',
+      size_bytes: 15_728_641,
+    }).expect(413);
+    expect(ErrorEnvelope.parse(big.body).error).toMatchObject({
+      code: 'FILE_TOO_LARGE',
+      details: { max_bytes: 15_728_640 },
+    });
+    for (const mime of [
+      'image/gif',
+      'image/svg+xml',
+      'image/heic',
+      'application/pdf',
+      'text/html',
+    ]) {
+      expect(
+        errorCode(
+          (await createFile(pro.token, { ...base, purpose: 'cover', mime }).expect(400)).body,
+        ),
+      ).toBe('FILE_TYPE_NOT_ALLOWED');
+    }
+    const [msg] = await h.db.sql`
+      SELECT moderation_status FROM files WHERE owner_user_id = ${ho.userId} AND purpose = 'message'`;
+    expect(msg!.moderation_status).toBe('not_applicable');
+  });
+});
+
+describe('POST /files/{id}/complete', () => {
+  it('refuses before the bytes arrive, then queues J-12 once', async () => {
+    const pro = await member('Kiran Shah');
+    const created = await presign(pro.token);
+    const missing = await request(server())
+      .post(`/api/v1/files/${created.file_id}/complete`)
+      .set(bearer(pro.token))
+      .expect(409);
+    expect(errorCode(missing.body)).toBe('UPLOAD_MISSING');
+
+    expect((await upload(created.upload, JPEG)).status).toBe(204);
+    const done = FileStatus.parse(
+      (
+        await request(server())
+          .post(`/api/v1/files/${created.file_id}/complete`)
+          .set(bearer(pro.token))
+          .expect(202)
+      ).body,
+    );
+    expect(done).toMatchObject({ scan_status: 'pending', ready: false, exif_stripped: false });
+    await request(server())
+      .post(`/api/v1/files/${created.file_id}/complete`)
+      .set(bearer(pro.token))
+      .expect(202);
+
+    const queue = new Queue(MEDIA_QUEUE, { connection: { url: process.env.VALKEY_URL! } });
+    const jobs = await queue.getJobs(['waiting', 'delayed', 'active']);
+    expect(jobs.filter((j) => j.data.fileId === created.file_id)).toHaveLength(1);
+    await queue.close();
+
+    // Another member sees nothing.
+    const other = await member('Other Person');
+    await request(server())
+      .get(`/api/v1/files/${created.file_id}/status`)
+      .set(bearer(other.token))
+      .expect(404);
+  });
+});
+
+describe('GET /files/{id}', () => {
+  it('serves only processed files, only to the owner, through a short signed link', async () => {
+    const pro = await member('Mira Kapoor');
+    const created = await presign(pro.token);
+    await upload(created.upload, JPEG);
+    await request(server())
+      .post(`/api/v1/files/${created.file_id}/complete`)
+      .set(bearer(pro.token))
+      .expect(202);
+    // Unprocessed: never served.
+    await request(server())
+      .get(`/api/v1/files/${created.file_id}`)
+      .set(bearer(pro.token))
+      .expect(404);
+
+    // What J-12 leaves behind (the worker tests cover the processing itself).
+    const display = keys.variant(created.file_id, 'display');
+    await storage.write(display, JPEG, 'image/jpeg');
+    await h.db.sql`UPDATE files SET scan_status = 'clean', exif_stripped = true,
+      moderation_status = 'approved', variants = ${JSON.stringify({ display })}::jsonb
+      WHERE id = ${created.file_id}`;
+
+    const res = await request(server())
+      .get(`/api/v1/files/${created.file_id}`)
+      .set(bearer(pro.token))
+      .expect(302);
+    expect(res.headers['cache-control']).toBe('private, no-store');
+    const signed = new URL(res.headers.location as string);
+    expect(Number(signed.searchParams.get('X-Amz-Expires'))).toBe(300);
+    const fetched = await fetch(signed);
+    expect(fetched.headers.get('content-type')).toBe('image/jpeg');
+    expect(Buffer.from(await fetched.arrayBuffer()).equals(JPEG)).toBe(true);
+
+    await request(server())
+      .get(`/api/v1/files/${created.file_id}?variant=thumb`)
+      .set(bearer(pro.token))
+      .expect(404);
+    const other = await member('Not Owner', 'homeowner');
+    await request(server())
+      .get(`/api/v1/files/${created.file_id}`)
+      .set(bearer(other.token))
+      .expect(404);
+    await request(server()).get(`/api/v1/files/${created.file_id}`).expect(404);
+    await request(server()).get('/api/v1/files/not-a-uuid').expect(404);
+  });
+});
+
+describe('DELETE /files/{id}', () => {
+  it('refuses a file in use as the cover, otherwise soft-deletes idempotently', async () => {
+    const pro = await member('Tara Sen');
+    const a = await presign(pro.token);
+    const b = await presign(pro.token);
+    const [cat] = await h.db.sql`SELECT id FROM categories WHERE slug = 'carpenters'`;
+    await h.db
+      .sql`INSERT INTO professionals (user_id, slug, display_name, primary_category_id, cover_file_id)
+      VALUES (${pro.userId}, 'tara-sen', 'Tara Sen', ${cat!.id}, ${a.file_id})`;
+    const inUse = await request(server())
+      .delete(`/api/v1/files/${a.file_id}`)
+      .set(bearer(pro.token))
+      .expect(409);
+    expect(errorCode(inUse.body)).toBe('FILE_IN_USE');
+    await request(server()).delete(`/api/v1/files/${b.file_id}`).set(bearer(pro.token)).expect(204);
+    await request(server()).delete(`/api/v1/files/${b.file_id}`).set(bearer(pro.token)).expect(204);
+    await request(server())
+      .get(`/api/v1/files/${b.file_id}/status`)
+      .set(bearer(pro.token))
+      .expect(404);
+    const other = await member('Someone Else');
+    await request(server())
+      .delete(`/api/v1/files/${a.file_id}`)
+      .set(bearer(other.token))
+      .expect(404);
+  });
+});

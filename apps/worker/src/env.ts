@@ -1,14 +1,38 @@
+import { checkStorageEnv, storageEnvShape } from '@tatva/storage';
 import { z } from 'zod';
 
 /** Worker environment. Same rules as the API: validated at boot, no fallback secrets. */
-export const WorkerEnv = z.object({
-  APP_ENV: z.enum(['local', 'test', 'staging', 'production']),
-  DATABASE_URL: z.string().url(),
-  VALKEY_URL: z.string().url(),
-  LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
-  SENTRY_DSN: z.string().url().optional(),
-  RELEASE: z.string().min(1).max(64).default('dev'),
-});
+export const WorkerEnv = z
+  .object({
+    APP_ENV: z.enum(['local', 'test', 'staging', 'production']),
+    DATABASE_URL: z.string().url(),
+    VALKEY_URL: z.string().url(),
+    LOG_LEVEL: z
+      .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
+      .default('info'),
+    SENTRY_DSN: z.string().url().optional(),
+    RELEASE: z.string().min(1).max(64).default('dev'),
+    /**
+     * Image moderation (10 §6.2 step 7, MVP-D-097). `dev_approve` approves every image and is
+     * refused outside local and test, like the dev SMS logger.
+     */
+    MODERATION_PROVIDER: z.enum(['rekognition', 'dev_approve']).default('rekognition'),
+    ...storageEnvShape,
+  })
+  .superRefine((env, ctx) => {
+    checkStorageEnv(env, ctx);
+    if (
+      env.MODERATION_PROVIDER === 'dev_approve' &&
+      env.APP_ENV !== 'local' &&
+      env.APP_ENV !== 'test'
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['MODERATION_PROVIDER'],
+        message: 'dev_approve is allowed only in local and test',
+      });
+    }
+  });
 export type WorkerEnv = z.infer<typeof WorkerEnv>;
 
 export function loadWorkerEnv(source: NodeJS.ProcessEnv = process.env): WorkerEnv {

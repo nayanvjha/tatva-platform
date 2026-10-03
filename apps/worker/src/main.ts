@@ -1,11 +1,15 @@
 import * as Sentry from '@sentry/node';
 import { createDb } from '@tatva/db';
+import { MEDIA_QUEUE, PROCESS_FILE_JOB, Storage, type ProcessFileData } from '@tatva/storage';
 import { Queue, Worker } from 'bullmq';
 import { Redis } from 'ioredis';
 import pino from 'pino';
 import { loadWorkerEnv } from './env';
 import { DELETION_JOB, runDeletion } from './jobs/deletion';
 import { PURGE_JOB, runPurge } from './jobs/purge';
+import { DevApproveModerator, RekognitionModerator } from './media/moderation';
+import { processFile } from './media/process-file';
+import { FILE_PURGE_JOB, runFilePurge } from './media/purge-files';
 import { QUEUE, SCHEDULE } from './queues';
 
 async function main(): Promise<void> {
@@ -27,7 +31,19 @@ async function main(): Promise<void> {
   // BullMQ workers need maxRetriesPerRequest: null (blocking commands must not time out).
   const connection = new Redis(env.VALKEY_URL, { maxRetriesPerRequest: null });
 
+  const storage = new Storage(env);
+  if (env.APP_ENV === 'local' || env.APP_ENV === 'test') await storage.ensureBuckets();
+  const moderator =
+    env.MODERATION_PROVIDER === 'rekognition'
+      ? new RekognitionModerator(env.S3_REGION)
+      : new DevApproveModerator();
+
   const maintenance = new Queue(QUEUE.maintenance, { connection });
+  await maintenance.upsertJobScheduler(
+    FILE_PURGE_JOB,
+    { pattern: SCHEDULE.hourly, tz: 'UTC' },
+    { name: FILE_PURGE_JOB, opts: { removeOnComplete: 100, removeOnFail: 500 } },
+  );
   await maintenance.upsertJobScheduler(
     PURGE_JOB,
     { pattern: SCHEDULE.hourly, tz: 'UTC' },
@@ -53,6 +69,11 @@ async function main(): Promise<void> {
         log.info({ job: job.name, ...result }, 'purge completed');
         return result;
       }
+      if (job.name === FILE_PURGE_JOB) {
+        const result = await runFilePurge(db.sql, storage);
+        log.info({ job: job.name, ...result }, 'file purge completed');
+        return result;
+      }
       if (job.name === DELETION_JOB) {
         const result = await runDeletion(db.sql);
         log.info({ job: job.name, ...result }, 'deletion completed');
@@ -62,16 +83,33 @@ async function main(): Promise<void> {
     },
     { connection, concurrency: 1 },
   );
+  // J-12: two files at a time keeps sharp's memory bounded on a small box.
+  const media = new Worker<ProcessFileData>(
+    MEDIA_QUEUE,
+    async (job) => {
+      if (job.name !== PROCESS_FILE_JOB) throw new Error(`unknown job ${job.name}`);
+      const outcome = await processFile({ sql: db.sql, storage, moderator, log }, job.data.fileId);
+      log.info({ job: job.name, fileId: job.data.fileId, ...outcome }, 'file processed');
+      return outcome;
+    },
+    { connection, concurrency: 2 },
+  );
+  media.on('failed', (job, err) => {
+    log.error({ job: job?.name, err: { type: err.name, message: err.message } }, 'job failed');
+    Sentry.captureException(err);
+  });
+
   worker.on('failed', (job, err) => {
     log.error({ job: job?.name, err: { type: err.name, message: err.message } }, 'job failed');
     Sentry.captureException(err);
   });
 
-  log.info({ queues: Object.values(QUEUE) }, 'worker started');
+  log.info({ queues: [...Object.values(QUEUE), MEDIA_QUEUE] }, 'worker started');
 
   const shutdown = async (signal: string) => {
     log.info({ signal }, 'worker stopping');
     await worker.close();
+    await media.close();
     await maintenance.close();
     await connection.quit();
     await db.close();

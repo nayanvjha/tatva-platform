@@ -2,6 +2,9 @@
 # Starts local development services without Docker:
 #   PostgreSQL 16 on 127.0.0.1:5433 (project-local cluster in .local/pg16, trust auth, loopback only)
 #   Valkey on 127.0.0.1:6380 (data in .local/valkey)
+#   SeaweedFS S3 on port 9002 as the local S3 stand-in (data in .local/seaweed; test-only
+#   credentials in s3-identities.json; listens on all interfaces so a phone or emulator on this
+#   machine's network can upload). MinIO's open-source server was archived in 2025 (D-P5-05).
 # CI uses the postgres:16 and valkey service containers instead (.github/workflows/ci.yml).
 set -euo pipefail
 # macOS: the postmaster refuses to start without a valid locale in the environment.
@@ -10,7 +13,8 @@ ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 PG_BIN="${PG_BIN:-/opt/homebrew/opt/postgresql@16/bin}"
 PGDATA="$ROOT/.local/pg16"
 VK_DIR="$ROOT/.local/valkey"
-mkdir -p "$ROOT/.local" "$VK_DIR"
+S3_DIR="$ROOT/.local/seaweed"
+mkdir -p "$ROOT/.local" "$VK_DIR" "$S3_DIR"
 
 if [ ! -f "$PGDATA/PG_VERSION" ]; then
   "$PG_BIN/initdb" -D "$PGDATA" -U postgres --auth=trust --encoding=UTF8 --locale=C >/dev/null
@@ -32,5 +36,14 @@ if ! valkey-cli -p 6380 ping >/dev/null 2>&1; then
     --logfile "$ROOT/.local/valkey.log" --save "" --appendonly no >/dev/null
 fi
 for _ in $(seq 1 25); do valkey-cli -p 6380 ping >/dev/null 2>&1 \&\& break; sleep 0.2; done
+s3_up() { [ "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:9002/)" != 000 ]; }
+if ! s3_up; then
+  # Double fork so the server outlives this script's shell (weed has no daemon flag).
+  (nohup weed server -dir="$S3_DIR" -ip=127.0.0.1 -ip.bind=0.0.0.0 -master.port=9333 \
+    -volume.port=8085 -filer.port=8888 -s3 -s3.port=9002 \
+    -s3.config="$ROOT/infra/local/s3-identities.json" > "$ROOT/.local/seaweed.log" 2>&1 &)
+  for _ in $(seq 1 60); do s3_up && break; sleep 0.5; done
+fi
 echo "postgres: postgres://postgres@127.0.0.1:5433/tatva"
 echo "valkey:   redis://127.0.0.1:6380"
+echo "s3:       http://127.0.0.1:9002 (SeaweedFS; buckets are created by the API on boot in local)"

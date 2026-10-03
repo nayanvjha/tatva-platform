@@ -1,0 +1,9 @@
+{
+  "identities": [
+    {
+      "name": "tatva-local",
+      "credentials": [{ "accessKey": "tatva-local", "secretKey": "test-only-s3-secret" }],
+      "actions": ["Admin", "Read", "Write", "List", "Tagging"]
+    }
+  ]
+}

@@ -1,3 +1,4 @@
+import { checkStorageEnv, storageEnvShape } from '@tatva/storage';
 import { z } from 'zod';
 
 /**
@@ -62,8 +63,10 @@ export const EnvSchema = z
     MSG91_OTP_TEMPLATE_ID: z.string().min(5).optional(),
     MSG91_STEP_UP_TEMPLATE_ID: z.string().min(5).optional(),
     RELEASE: z.string().min(1).max(64).default('dev'),
+    ...storageEnvShape,
   })
   .superRefine((env, ctx) => {
+    checkStorageEnv(env, ctx);
     if (env.SMS_PROVIDER === 'dev_log' && env.APP_ENV !== 'local' && env.APP_ENV !== 'test') {
       ctx.addIssue({
         code: 'custom',

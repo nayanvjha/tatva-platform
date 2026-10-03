@@ -58,13 +58,18 @@ async function eraseUser(tx: TransactionSql, userId: string): Promise<void> {
   // Step 3 (P4 part): the professional row becomes a tombstone (07 §3.5.2: id, user, primary
   // category and verification state kept; display name literally "Former member"); the slug was
   // built from the person's name, so it is replaced. Links to categories, services and localities
-  // are deleted. Portfolio and verification files join this step in P5 to P7.
+  // are deleted. Their files (cover now; portfolio and verification images later) are marked
+  // deleted and J-15 removes the objects; message attachments stay for the other person
+  // (07 §3.6.1, FND-DEL-3).
   await tx`
     UPDATE professionals
     SET display_name = 'Former member', business_name = NULL, headline = NULL, bio = NULL,
         gstin = NULL, coa_registration_no = NULL, cover_file_id = NULL, previous_slugs = '{}',
         slug = 'former-' || replace(id::text, '-', ''), deleted_at = coalesce(deleted_at, now())
     WHERE user_id = ${userId}`;
+  await tx`
+    UPDATE files SET deleted_at = coalesce(deleted_at, now())
+    WHERE owner_user_id = ${userId} AND purpose <> 'message'`;
   await tx`
     DELETE FROM professional_categories WHERE professional_id IN
       (SELECT id FROM professionals WHERE user_id = ${userId})`;

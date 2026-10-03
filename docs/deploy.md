@@ -46,8 +46,8 @@ Each secret is a JSON object of environment variables:
 
 | Secret | Keys |
 |---|---|
-| `tatva-<env>/api` | `APP_ENV`, `PORT`, `DATABASE_URL` (application role, `sslmode=require`), `LOG_LEVEL`, `TRUST_PROXY_HOPS=1`, `SENTRY_DSN`, `OTP_HMAC_KEY`, `SMS_PROVIDER` (`msg91` only once DLT templates exist), `MSG91_*`, `STAFF_SECRET_KEY`, `STAFF_SECRET_KEY_VERSION`, `ADMIN_ORIGINS` |
-| `tatva-<env>/worker` | `APP_ENV`, `DATABASE_URL`, `LOG_LEVEL`, `SENTRY_DSN` |
+| `tatva-<env>/api` | `APP_ENV`, `PORT`, `DATABASE_URL` (application role, `sslmode=require`), `LOG_LEVEL`, `TRUST_PROXY_HOPS=1`, `SENTRY_DSN`, `OTP_HMAC_KEY`, `SMS_PROVIDER` (`msg91` only once DLT templates exist), `MSG91_*`, `STAFF_SECRET_KEY`, `STAFF_SECRET_KEY_VERSION`, `ADMIN_ORIGINS`, `S3_REGION=ap-south-1`, `S3_PRIVATE_BUCKET`, `S3_MEDIA_BUCKET` (Terraform outputs `private_bucket`, `media_bucket`; no S3 keys or endpoint: the instance role signs) |
+| `tatva-<env>/worker` | `APP_ENV`, `DATABASE_URL`, `LOG_LEVEL`, `SENTRY_DSN`, `S3_REGION=ap-south-1`, `S3_PRIVATE_BUCKET`, `S3_MEDIA_BUCKET`, `MODERATION_PROVIDER=rekognition` |
 | `tatva-<env>/web` | `APP_ENV`, `PUBLIC_HOST`, `ADMIN_HOST`, `PUBLIC_INDEXING=off`, `API_INTERNAL_URL=http://api:4000` |
 
 `VALKEY_URL` and `RELEASE` are set by `compose.yaml`. Generate keys with a CSPRNG (`openssl rand -hex 32`, `openssl rand -base64 32`) and never print them.

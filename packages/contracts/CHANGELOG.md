@@ -83,3 +83,9 @@ Records every contract change with date and reason (08 §1.18).
 
 - `GET /me/homeowner-profile` and `PATCH /me/homeowner-profile` (`HomeownerProfile`, `UpdateHomeownerProfile`, `HomeStage`,
   `HomeType`). No address field exists; `budget_band` is refused until `homeowner.budget_bands` has values (MVP-D-043).
+
+## 0.11.0 (3 October 2026, P5 slice 1: files)
+
+- `POST /files` (`CreateFile` → `CreateFileResult`), `POST /files/{id}/complete` and `GET /files/{id}/status` (`FileStatus`),
+  `GET /files/{id}` (`FileVariantQuery`, 302), `DELETE /files/{id}`. `MAX_UPLOAD_BYTES`, `UPLOAD_MIME` (JPEG, PNG, WebP;
+  D-P5-02), `FilePurpose`.

@@ -41,12 +41,15 @@ describe('route coverage', () => {
       .map((r) => `${r.method} ${r.path} ${r.access?.auth}`)
       .sort();
     expect(surface).toEqual([
+      'DELETE /api/v1/files/:id session',
       'DELETE /api/v1/me/deletion-request session',
       'GET /api/v1/admin/locations staff',
       'GET /api/v1/admin/me staff',
       'GET /api/v1/admin/taxonomy/categories staff',
       'GET /api/v1/admin/taxonomy/services staff',
       'GET /api/v1/app/status none',
+      'GET /api/v1/files/:id optional',
+      'GET /api/v1/files/:id/status session',
       'GET /api/v1/health none',
       'GET /api/v1/health/ready none',
       'GET /api/v1/legal/notices/current none',
@@ -82,6 +85,8 @@ describe('route coverage', () => {
       'POST /api/v1/auth/otp/request optional',
       'POST /api/v1/auth/otp/verify none',
       'POST /api/v1/events optional',
+      'POST /api/v1/files session',
+      'POST /api/v1/files/:id/complete session',
       'POST /api/v1/me/consents session',
       'POST /api/v1/me/deletion-request session',
       'POST /api/v1/notifications/read session',

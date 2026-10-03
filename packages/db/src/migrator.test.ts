@@ -22,7 +22,7 @@ describe('migrations', () => {
   it('applies batch M1 once and skips it on the next run', async () => {
     const again = await migrate(temp.sql);
     expect(again.applied).toEqual([]);
-    expect(again.skipped).toEqual(['0001', '0002', '0003', '0004', '0005']);
+    expect(again.skipped).toEqual(['0001', '0002', '0003', '0004', '0005', '0006']);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });
 
@@ -187,5 +187,33 @@ describe('constraints that protect the data model', () => {
       temp.sql`INSERT INTO notification_preferences (user_id, event_group, channel, enabled)
                VALUES (${u!.id}, 'security', 'push', false)`,
     ).rejects.toThrow(/prefs_locked_ck/);
+  });
+
+  it('keeps unprocessed and private-only files out of the public bucket', async () => {
+    const [u] = await temp.sql<
+      { id: string }[]
+    >`INSERT INTO users (phone) VALUES ('+919812345674') RETURNING id`;
+    const file = (purpose: string, key: string) => temp.sql<{ id: string }[]>`
+      INSERT INTO files (owner_user_id, purpose, storage_key, mime, size_bytes)
+      VALUES (${u!.id}, ${purpose}::file_purpose, ${key}, 'image/jpeg', 1000) RETURNING id`;
+    const [cover] = await file('cover', 'incoming/a');
+    await expect(
+      temp.sql`UPDATE files SET visibility = 'public' WHERE id = ${cover!.id}`,
+    ).rejects.toThrow(/files_public_clean_ck/);
+    await temp.sql`UPDATE files SET scan_status = 'clean', moderation_status = 'approved',
+      exif_stripped = true, visibility = 'public' WHERE id = ${cover!.id}`;
+    const [doc] = await file('verification', 'incoming/b');
+    await expect(
+      temp.sql`UPDATE files SET scan_status = 'clean', moderation_status = 'approved',
+        exif_stripped = true, visibility = 'public' WHERE id = ${doc!.id}`,
+    ).rejects.toThrow(/files_private_ck/);
+    await expect(
+      temp.sql`UPDATE files SET moderation_status = 'not_applicable' WHERE id = ${cover!.id}`,
+    ).rejects.toThrow(/files_not_moderated_ck/);
+    await expect(file('cover', 'incoming/a')).rejects.toThrow(/files_storage_key_uq/);
+    await expect(
+      temp.sql`INSERT INTO files (owner_user_id, purpose, storage_key, mime, size_bytes)
+               VALUES (${u!.id}, 'cover', 'incoming/c', 'image/jpeg', 15728641)`,
+    ).rejects.toThrow(/files_size_ck/);
   });
 });

@@ -1,20 +1,25 @@
 import { Global, Inject, Injectable, Module, type OnApplicationShutdown } from '@nestjs/common';
 import { createDb, type DbHandle } from '@tatva/db';
+import { MEDIA_QUEUE, Storage } from '@tatva/storage';
+import { Queue } from 'bullmq';
 import { Redis } from 'ioredis';
 import { ENV, loadEnv, type Env } from '../config/env';
 
 export const DB = Symbol('DB');
 export const VALKEY = Symbol('VALKEY');
+export const STORAGE = Symbol('STORAGE');
+export const MEDIA_JOBS = Symbol('MEDIA_JOBS');
 
 @Injectable()
 class InfraShutdown implements OnApplicationShutdown {
   constructor(
     @Inject(DB) private readonly db: DbHandle,
     @Inject(VALKEY) private readonly valkey: Redis,
+    @Inject(MEDIA_JOBS) private readonly media: Queue,
   ) {}
 
   async onApplicationShutdown(): Promise<void> {
-    await Promise.allSettled([this.db.close(), this.valkey.quit()]);
+    await Promise.allSettled([this.db.close(), this.valkey.quit(), this.media.close()]);
   }
 }
 
@@ -46,8 +51,33 @@ class InfraShutdown implements OnApplicationShutdown {
           lazyConnect: false,
         }),
     },
+    {
+      provide: STORAGE,
+      inject: [ENV],
+      useFactory: async (env: Env): Promise<Storage> => {
+        const storage = new Storage(env);
+        // The local S3 stand-in starts empty; AWS buckets come from Terraform.
+        if (env.APP_ENV === 'local' || env.APP_ENV === 'test') await storage.ensureBuckets();
+        return storage;
+      },
+    },
+    {
+      // J-12 producer (08 §2.7). Its own connection: BullMQ needs blocking-safe settings.
+      provide: MEDIA_JOBS,
+      inject: [ENV],
+      useFactory: (env: Env): Queue =>
+        new Queue(MEDIA_QUEUE, {
+          connection: { url: env.VALKEY_URL, maxRetriesPerRequest: null },
+          defaultJobOptions: {
+            attempts: 5,
+            backoff: { type: 'exponential', delay: 5_000 },
+            removeOnComplete: 1_000,
+            removeOnFail: 5_000,
+          },
+        }),
+    },
     InfraShutdown,
   ],
-  exports: [ENV, DB, VALKEY],
+  exports: [ENV, DB, VALKEY, STORAGE, MEDIA_JOBS],
 })
 export class InfraModule {}

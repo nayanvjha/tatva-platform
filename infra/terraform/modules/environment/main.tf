@@ -109,6 +109,7 @@ module "compute" {
   instance_type       = var.instance_type
   secret_arns         = concat(values(module.secrets.arns), [module.database.master_secret_arn])
   ecr_repository_arns = module.registry.repository_arns
+  bucket_arns         = module.storage.bucket_arns
 }
 
 module "database" {

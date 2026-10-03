@@ -557,6 +557,54 @@ export const professionalLocalities = pgTable(
   (t) => [primaryKey({ columns: [t.professionalId, t.localityId] })],
 );
 
+export const filePurpose = pgEnum('file_purpose', [
+  'cover',
+  'portfolio',
+  'verification',
+  'message',
+  'data_export',
+]);
+export const fileVisibility = pgEnum('file_visibility', ['public', 'private']);
+export const scanStatus = pgEnum('scan_status', ['pending', 'clean', 'blocked']);
+export const moderationStatus = pgEnum('moderation_status', [
+  'pending',
+  'approved',
+  'flagged',
+  'removed',
+  'not_applicable',
+]);
+
+/** Keys of the stored derivatives (07 §3.6.1 `variants`). */
+export interface FileVariants {
+  original?: string;
+  display?: string;
+  thumb?: string;
+}
+
+export const files = pgTable('files', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  ownerUserId: uuid('owner_user_id')
+    .notNull()
+    .references(() => users.id),
+  purpose: filePurpose('purpose').notNull(),
+  visibility: fileVisibility('visibility').notNull().default('private'),
+  storageKey: text('storage_key').notNull().unique(),
+  mime: text('mime').notNull(),
+  sniffedMime: text('sniffed_mime'),
+  sizeBytes: integer('size_bytes').notNull(),
+  width: integer('width'),
+  height: integer('height'),
+  sha256: text('sha256'),
+  variants: jsonb('variants').$type<FileVariants>().notNull().default({}),
+  scanStatus: scanStatus('scan_status').notNull().default('pending'),
+  moderationStatus: moderationStatus('moderation_status').notNull().default('pending'),
+  exifStripped: boolean('exif_stripped').notNull().default(false),
+  uploadCompletedAt: tstz('upload_completed_at'),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
+  deletedAt: tstz('deleted_at'),
+});
+
 /** Tables owned by batch M1, in creation order. Used by the schema drift test. */
 export const M1_TABLES = [
   'users',
@@ -595,10 +643,14 @@ export const M3_TABLES = [
   'professional_localities',
 ] as const;
 
+/** Tables created by migration 0006 (batch M4, P5). */
+export const M4_TABLES = ['files'] as const;
+
 export const ALL_TABLES = [
   ...M1_TABLES,
   ...M2_AUTH_TABLES,
   ...M2_DATA_REQUEST_TABLES,
   ...M2_NOTIFICATION_TABLES,
   ...M3_TABLES,
+  ...M4_TABLES,
 ] as const;

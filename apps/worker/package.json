@@ -16,11 +16,14 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@aws-sdk/client-rekognition": "^3.1146.0",
     "@sentry/node": "^10.75.3",
     "@tatva/db": "workspace:*",
+    "@tatva/storage": "workspace:*",
     "bullmq": "^5.81.5",
     "ioredis": "^5.11.1",
     "pino": "^10.3.1",
+    "sharp": "^0.35.5",
     "zod": "^4.1.12"
   },
   "devDependencies": {

@@ -135,12 +135,34 @@ resource "aws_s3_bucket_policy" "media" {
   depends_on = [aws_s3_bucket_public_access_block.media]
 }
 
+# 10 §6.2 step 8: anything left in upload quarantine is deleted after a day, even if J-15 misses it.
+resource "aws_s3_bucket_lifecycle_configuration" "private" {
+  bucket = aws_s3_bucket.private.id
+  rule {
+    id     = "expire-incoming"
+    status = "Enabled"
+    filter {
+      prefix = "incoming/"
+    }
+    expiration {
+      days = 1
+    }
+    abort_incomplete_multipart_upload {
+      days_after_initiation = 1
+    }
+  }
+}
+
 output "private_bucket" {
   value = aws_s3_bucket.private.id
 }
 
 output "media_bucket" {
   value = aws_s3_bucket.media.id
+}
+
+output "bucket_arns" {
+  value = [aws_s3_bucket.private.arn, aws_s3_bucket.media.arn]
 }
 
 output "media_domain" {

@@ -1,0 +1,66 @@
+import { z } from './zod';
+
+const isoInstant = z.iso.datetime({ offset: false });
+
+/** 15 x 1,048,576 bytes (07 §3.6.1 `files_size_ck`, FND-PORT-3). */
+export const MAX_UPLOAD_BYTES = 15_728_640;
+
+/**
+ * Types the API accepts (T-4, MVP-D-096: images only). The app converts iPhone HEIC photos to
+ * JPEG before upload, so HEIC never reaches the API; PDF is not accepted (documents are photos).
+ */
+export const UPLOAD_MIME = ['image/jpeg', 'image/png', 'image/webp'] as const;
+export type UploadMime = (typeof UPLOAD_MIME)[number];
+
+/** `data_export` is server-only: a client request answers 403 `FILE_PURPOSE_NOT_ALLOWED`. */
+export const FilePurpose = z.enum(['cover', 'portfolio', 'verification', 'message', 'data_export']);
+export type FilePurpose = z.infer<typeof FilePurpose>;
+
+/**
+ * 08 §2.7 `POST /files`. Type and size are checked by the service so they answer with their own
+ * codes (400 `FILE_TYPE_NOT_ALLOWED`, 413 `FILE_TOO_LARGE`); file names are never accepted.
+ */
+export const CreateFile = z
+  .object({
+    purpose: FilePurpose,
+    mime: z.string().min(1).max(100),
+    size_bytes: z.number().int().min(1),
+    sha256: z.string().regex(/^[0-9a-f]{64}$/, 'sha256_hex'),
+  })
+  .strict();
+export type CreateFile = z.infer<typeof CreateFile>;
+
+export const CreateFileResult = z
+  .object({
+    file_id: z.uuid(),
+    upload: z
+      .object({
+        /** Presigned POST: send `fields` then the file as multipart form data to `url`. */
+        url: z.string().url(),
+        fields: z.record(z.string(), z.string()),
+        expires_at: isoInstant,
+      })
+      .strict(),
+  })
+  .strict();
+export type CreateFileResult = z.infer<typeof CreateFileResult>;
+
+/** 08 §2.7 `GET /files/{id}/status`. `ready`: clean, metadata removed and, if moderated, approved. */
+export const FileStatus = z
+  .object({
+    file_id: z.uuid(),
+    purpose: FilePurpose,
+    scan_status: z.enum(['pending', 'clean', 'blocked']),
+    moderation_status: z.enum(['pending', 'approved', 'flagged', 'removed', 'not_applicable']),
+    exif_stripped: z.boolean(),
+    ready: z.boolean(),
+    width: z.number().int().nullable(),
+    height: z.number().int().nullable(),
+  })
+  .strict();
+export type FileStatus = z.infer<typeof FileStatus>;
+
+export const FileVariantQuery = z
+  .object({ variant: z.enum(['display', 'thumb', 'original']).default('display') })
+  .strict();
+export type FileVariantQuery = z.infer<typeof FileVariantQuery>;
