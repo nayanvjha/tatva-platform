@@ -94,3 +94,4 @@ Records every contract change with date and reason (08 §1.18).
 
 - `UpdateProfessional.cover_file_id` (uuid or null; own, `cover`, clean and approved).
 - `ProfessionalSelf.cover_file_id`; `cover_image_url` is now filled for the owner with a 5-minute signed link.
+- `AdminFileLink` for `GET /admin/files/{id}` (staff, `X-Access-Reason`).

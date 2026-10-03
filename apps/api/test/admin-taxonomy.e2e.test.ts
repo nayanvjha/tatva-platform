@@ -1,8 +1,6 @@
 import {
   AdminCategory,
   AdminCategoryList,
-  AdminChallenge,
-  AdminEnrolment,
   AdminLocality,
   AdminLocalityList,
   AdminService,
@@ -14,43 +12,16 @@ import {
 } from '@tatva/contracts';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { bootstrapSuperAdmin } from '../src/cli/staff-bootstrap';
-import { inviteStaff } from '../src/cli/staff';
-import { base32Decode, hotp, stepAt } from '../src/common/totp';
 import { createHarness, type Harness } from './harness';
+import { ADMIN_ORIGIN as ORIGIN, staffSession, type StaffRole as Role } from './staff-session';
 
-const ORIGIN = 'http://admin.localhost:3000';
-const STAFF_PASSWORD = 'test-only-taxonomy-ledger-42';
 let h: Harness;
 const server = () => h.app.getHttpServer();
 const errorCode = (body: unknown) => ErrorEnvelope.parse(body).error.code;
 
-type Role = 'ops' | 'support' | 'super_admin';
 const cookies: Partial<Record<Role, string>> = {};
 
-async function signIn(email: string, role: Role) {
-  const invite =
-    role === 'super_admin'
-      ? await bootstrapSuperAdmin(h.db.db, { email, name: 'Founder Person' })
-      : await inviteStaff(h.db.db, { email, name: 'Staff Person', role });
-  const token = 'inviteToken' in invite ? invite.inviteToken! : '';
-  const post = (path: string, body: object) =>
-    request(server()).post(`/api/v1/admin${path}`).set('Origin', ORIGIN).send(body);
-  const ch = AdminChallenge.parse(
-    (await post('/auth/password/set', { token, password: STAFF_PASSWORD }).expect(200)).body,
-  );
-  const en = AdminEnrolment.parse(
-    (await post('/auth/2fa/enrol', { challenge_id: ch.challenge_id }).expect(200)).body,
-  );
-  const res = await post('/auth/2fa/enrol/confirm', {
-    challenge_id: ch.challenge_id,
-    code: hotp(base32Decode(en.secret_base32), stepAt(Date.now() / 1000)),
-  }).expect(200);
-  const raw = ([] as string[])
-    .concat(res.headers['set-cookie'] ?? [])
-    .find((c) => c.startsWith('__Host-tatva_admin='))!;
-  return raw.split(';')[0]!;
-}
+const signIn = (email: string, role: Role) => staffSession(h, email, role);
 
 const as = (role: Role) => ({
   get: (path: string) =>

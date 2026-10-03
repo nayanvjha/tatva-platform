@@ -43,6 +43,7 @@ describe('route coverage', () => {
     expect(surface).toEqual([
       'DELETE /api/v1/files/:id session',
       'DELETE /api/v1/me/deletion-request session',
+      'GET /api/v1/admin/files/:id staff',
       'GET /api/v1/admin/locations staff',
       'GET /api/v1/admin/me staff',
       'GET /api/v1/admin/taxonomy/categories staff',

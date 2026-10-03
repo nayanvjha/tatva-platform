@@ -31,3 +31,17 @@ P5 objective: safe images. Presigned POST; worker re-encode, metadata strip, mod
 | Camera and photo permission text | IMPLEMENTED | `app.config.ts` (`expo-image-picker` plugin; no microphone) |
 | New development builds containing the three native modules | PARTIAL | EAS builds started after this commit; the earlier builds do not contain the modules |
 | Tests | 1 API end-to-end (cover rules and signed link), 5 app tests (declared type, size and checksum; signed fields; held; blocked; retry; camera denied) | |
+
+## Slice 3 (3 October 2026): staff access to private files
+
+| Item | Status | Where |
+|---|---|---|
+| `GET /admin/files/{id}`: JSON `{ url, expires_at, mime, width, height }` with a 5-minute link; `X-Access-Reason` required; `file.read_private` audit row with the reason; 422 `FILE_NOT_READY` while scanning; blocked, deleted and unentitled files answer 404 | IMPLEMENTED | `apps/api/src/modules/admin-files` (D-P5-11) |
+| Entitlement through reports and access grants | PLANNED (P7, P14) | D-P5-11 |
+| ADM-21 held-images filter in the console | PLANNED (P14) | spec P5 row "Held images in ADM-21 filter (P14)" |
+| Tests | 3 API end-to-end (link, audit and reason; role entitlement; reason, pending, blocked, deleted, signed out) | |
+
+## Remaining in P5
+
+1. Visual check of the profile image flow on the new development build (EAS iOS simulator build started 3 Oct 2026).
+2. Blocked on AWS: Rekognition against the real service, S3 and the CloudFront media domain (Terraform apply).

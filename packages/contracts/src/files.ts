@@ -64,3 +64,15 @@ export const FileVariantQuery = z
   .object({ variant: z.enum(['display', 'thumb', 'original']).default('display') })
   .strict();
 export type FileVariantQuery = z.infer<typeof FileVariantQuery>;
+
+/** 08 §4.4.3 `GET /admin/files/{id}`: JSON (not a redirect) so the console viewer can render it. */
+export const AdminFileLink = z
+  .object({
+    url: z.string().url(),
+    expires_at: isoInstant,
+    mime: z.string(),
+    width: z.number().int().nullable(),
+    height: z.number().int().nullable(),
+  })
+  .strict();
+export type AdminFileLink = z.infer<typeof AdminFileLink>;

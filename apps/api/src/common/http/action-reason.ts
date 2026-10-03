@@ -5,7 +5,6 @@ import { ApiError } from '../errors/api-error';
 /** 12 §3 confirmation levels: R (reason), C1 (confirm), C2 (destructive, at least 10 characters). */
 export type ReasonLevel = 'R' | 'C1' | 'C2';
 
-const HEADER = 'X-Action-Reason';
 const MAX = 500;
 
 /**
@@ -13,7 +12,11 @@ const MAX = 500;
  * characters. Absent: 400 VALIDATION_FAILED with `details.field`. Empty: 400 REASON_REQUIRED.
  * C2 under 10 characters: 400 REASON_REQUIRED with `min_length`. The text goes to `audit_log.reason`.
  */
-export function readActionReason(req: Request, level: ReasonLevel): string {
+export function readActionReason(
+  req: Request,
+  level: ReasonLevel,
+  HEADER: 'X-Action-Reason' | 'X-Access-Reason' = 'X-Action-Reason',
+): string {
   const raw = req.get(HEADER);
   if (raw === undefined) {
     throw new ApiError('VALIDATION_FAILED', {
@@ -46,4 +49,12 @@ export function readActionReason(req: Request, level: ReasonLevel): string {
 /** The validated reason for an admin write; the level is the endpoint's strictest. */
 export const ActionReason = createParamDecorator((level: ReasonLevel, ctx: ExecutionContext) =>
   readActionReason(ctx.switchToHttp().getRequest<Request>(), level),
+);
+
+/**
+ * `X-Access-Reason` for staff reads of private files (08 §4.4.3, FND-VER-2): same encoding and
+ * limits as the action reason; recorded with the `file.read_private` audit row.
+ */
+export const AccessReason = createParamDecorator((_: unknown, ctx: ExecutionContext) =>
+  readActionReason(ctx.switchToHttp().getRequest<Request>(), 'R', 'X-Access-Reason'),
 );

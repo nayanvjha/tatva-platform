@@ -6,6 +6,7 @@ import { ENV, type Env } from './config/env';
 import { InfraModule } from './infra/infra.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { AdminTaxonomyModule } from './modules/admin-taxonomy/admin-taxonomy.module';
+import { AdminFilesModule } from './modules/admin-files/admin-files.module';
 import { FilesModule } from './modules/files/files.module';
 import { HomeownerModule } from './modules/homeowner/homeowner.module';
 import { DeletionModule } from './modules/deletion/deletion.module';
@@ -31,6 +32,7 @@ export const FEATURE_MODULES: Type[] = [
   AdminTaxonomyModule,
   HomeownerModule,
   FilesModule,
+  AdminFilesModule,
   StaffModule,
 ];
 
