@@ -13,6 +13,7 @@ import {
   RoleAddResult,
   ServiceList,
   ServicesResult,
+  VerificationRequirements,
 } from '@tatva/contracts';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -127,6 +128,22 @@ describe('taxonomy (08 §2.4)', () => {
     expect(live.map((c) => c.slug)).toContain('furniture');
     await h.db
       .sql`UPDATE categories SET status = 'inactive', published_at = NULL WHERE slug = 'furniture'`;
+  });
+});
+
+describe('verification requirements (P-01)', () => {
+  it('lists the configured documents, references and photos without a session', async () => {
+    const res = await request(server()).get('/api/v1/professionals/requirements').expect(200);
+    const body = VerificationRequirements.parse(res.body);
+    expect(body).toEqual({
+      documents: [
+        { doc_type: 'government_photo_id', required: true },
+        { doc_type: 'business_proof', one_of: ['gst', 'trade_licence', 'udyam'], required: true },
+      ],
+      references_required: 2,
+      min_portfolio_images: 3,
+    });
+    expect(res.headers['cache-control']).toBe('public, max-age=60');
   });
 });
 

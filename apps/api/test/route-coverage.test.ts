@@ -62,6 +62,7 @@ describe('route coverage', () => {
       'GET /api/v1/me/homeowner-profile session',
       'GET /api/v1/notifications session',
       'GET /api/v1/professionals/me session',
+      'GET /api/v1/professionals/requirements none',
       'GET /api/v1/taxonomy/categories none',
       'GET /api/v1/taxonomy/categories/:id/services none',
       'PATCH /api/v1/admin/locations/:id staff',
