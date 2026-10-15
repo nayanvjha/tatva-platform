@@ -22,7 +22,7 @@ Staging was created on 15 Oct 2026: project `tatva`, environment `staging` with 
 
 1. A push to `main` runs `ci` and `images` in GitHub Actions.
 2. The `staging` environment is connected to `main` with "Wait for CI" on, so Railway builds and deploys only after the checks pass. Railway builds each service from its Dockerfile in the repository.
-3. The `api` pre-deploy command migrates and seeds. If it fails, the deploy stops and the previous release keeps serving.
+3. The `api` pre-deploy command migrates, ensures the login roles and seeds. If it fails, the deploy stops and the previous release keeps serving.
 4. Health checks: `api` on `/api/v1/health/ready`, `web` on `/healthz`. A release that fails its health check never receives traffic.
 5. Production is connected to the `production` branch [PROPOSED, D-RW-06]. Promote by fast-forwarding `production` to a commit already proven on staging: `git push origin <sha>:production`.
 
@@ -42,14 +42,7 @@ Set in Railway (sealed for secrets). Use variable references for anything Railwa
 ## First deploy of an environment
 
 1. Create the services and the bucket, set the variables, deploy. The first `api` deploy runs migrations `0001` to `0006` and the seeds.
-2. Create the least-privilege login roles once (D-RW-05). The database has no public address, so run `psql` inside the Postgres container. Generate two passwords, store them as variables on the Postgres service (`TATVA_API_DB_PASSWORD`, `TATVA_WORKER_DB_PASSWORD`), copy the contents of `infra/railway/bootstrap-roles.sql` into the session, and run:
-
-   ```bash
-   railway ssh --service Postgres
-   psql -U "$PGUSER" -d "$PGDATABASE" -v api_password="$TATVA_API_DB_PASSWORD" -v worker_password="$TATVA_WORKER_DB_PASSWORD"
-   ```
-
-   Then set `api` `DATABASE_URL` to `postgresql://tatva_api:${{Postgres.TATVA_API_DB_PASSWORD}}@${{Postgres.PGHOST}}:${{Postgres.PGPORT}}/${{Postgres.PGDATABASE}}?sslmode=require` and `worker` likewise with `tatva_worker_svc`.
+2. The least-privilege login roles are created by the same pre-deploy step (`cli.js roles`, D-RW-05): `tatva_api` and `tatva_worker_svc`, with the passwords in the `api` variables `TATVA_API_DB_PASSWORD` and `TATVA_WORKER_DB_PASSWORD`. Changing a password variable rotates the role on the next deploy. The `api` and `worker` `DATABASE_URL`s reference the same variables, so no manual database step is needed.
 3. Bootstrap the founder's staff account and deliver the one-time link privately:
 
    ```bash

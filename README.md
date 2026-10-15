@@ -18,7 +18,7 @@ Roadmap: `../TATVA-DOCS/15-SOLO-EXECUTION/TATVA_DEVELOPMENT_SPECIFICATION_v1.1.m
 | `packages/tokens` | Design tokens: JSON source, generated TS theme, reference CSS |
 | `infra/local` | PostgreSQL 16 and Valkey for local development, without Docker |
 | `infra/compose` | Dockerfiles for the API, worker and web images |
-| `infra/railway` | Railway service configs, edge router (Caddy) and the database role bootstrap (`docs/deploy.md`) |
+| `infra/railway` | Railway service configs and the edge router (Caddy) (`docs/deploy.md`) |
 | `docs` | Phase notes, design system, reuse and decision logs, ADRs |
 
 ## Local development
