@@ -8,15 +8,29 @@ One Railway project, `tatva`, with two environments, `staging` and `production`.
 
 | Service | Built from | What it does |
 |---|---|---|
-| `edge` | `infra/railway/edge.json` (Caddy) | The only public service. Gets the public and admin domains. Sends `/api/*` to `api` and everything else to `web` over Railway's private network (D-RW-02) |
-| `api` | `infra/railway/api.json` (`infra/compose/Dockerfile.node`, build variable `APP=api`) | NestJS API. Its pre-deploy command runs migrations and seeds as the database owner before the new release starts |
-| `worker` | `infra/railway/worker.json` (`Dockerfile.node`, `APP=worker`) | BullMQ jobs: J-09, J-10, J-12, J-15 |
-| `web` | `infra/railway/web.json` (`infra/compose/Dockerfile.web`) | Public profile pages and the admin console, chosen by `Host` |
+| `edge` | `infra/railway/Dockerfile.edge` (Caddy) | Public host. Sends `/api/*` to `api` and everything else to `web` over Railway's private network (D-RW-02) |
+| `edge-admin` | same image as `edge` | Admin (console) host. Railway gives one generated domain per service, so the two hosts are two router services until custom domains exist |
+| `api` | `infra/compose/Dockerfile.node`, build variable `APP=api` | NestJS API. Its pre-deploy command migrates, creates the runtime login roles and seeds as the database owner before the new release starts |
+| `worker` | `infra/compose/Dockerfile.node`, `APP=worker` | BullMQ jobs: J-09, J-10, J-12, J-15 |
+| `web` | `infra/compose/Dockerfile.web` | Public profile pages and the admin console, chosen by `Host` |
 | `Postgres` | Railway Postgres template, image pinned to `postgres-ssl:16` (the template defaults to 18) | No public address. Switch on point-in-time recovery in the Backups tab |
 | `Redis` | Railway Redis template (Redis 8.2, password required, no `maxmemory`, so nothing is evicted) | Queues, rate limits, session cache. `VALKEY_URL` points at it |
 | `files` bucket | Railway Bucket | Private object storage for every file, both the private and media roles (D-RW-03) |
 
-Staging was created on 15 Oct 2026: project `tatva`, environment `staging` with `Postgres`, `Redis` and the `files` bucket, all in Singapore. In each service's settings, set "Config file path" to its `infra/railway/<service>.json`. The files pin the region (`asia-southeast1-eqsg3a`), health checks and restart policy.
+Staging was created on 15 Oct 2026 (project `tatva`, environment `staging`, all in Singapore). Public host `edge-staging-19d3.up.railway.app`, console host `edge-admin-staging.up.railway.app`.
+
+### Service settings
+
+Railway's per-service `railway.json` files are deprecated and cannot be used by new services, so these settings are set on each service (dashboard or API) until they move into Railway's `.railway/railway.ts` (D-RW-09):
+
+| Service | Dockerfile | Start | Pre-deploy | Health check | Restart |
+|---|---|---|---|---|---|
+| `api` | `infra/compose/Dockerfile.node` | `node dist/main.js` | `sh -c 'export DATABASE_URL=$MIGRATE_DATABASE_URL; node node_modules/@tatva/db/dist/cli.js migrate && node node_modules/@tatva/db/dist/cli.js roles && node node_modules/@tatva/db/dist/cli.js seed'` | `/api/v1/health/ready`, 60 s | on failure, 5 |
+| `worker` | `infra/compose/Dockerfile.node` | `node dist/main.js` | none | none | on failure, 10 |
+| `web` | `infra/compose/Dockerfile.web` | `node apps/web/server.js` | none | `/healthz` | on failure, 5 |
+| `edge`, `edge-admin` | `infra/railway/Dockerfile.edge` | image default | none | none | always |
+
+Every service runs one replica in `asia-southeast1-eqsg3a`.
 
 ## Flow
 
@@ -34,10 +48,10 @@ Set in Railway (sealed for secrets). Use variable references for anything Railwa
 
 | Service | Variables |
 |---|---|
-| `api` | `APP=api` (build), `APP_ENV`, `PORT=4000`, `DATABASE_URL` (login role `tatva_api`, `sslmode=require`), `MIGRATE_DATABASE_URL` (the Postgres owner, used only by the pre-deploy command), `VALKEY_URL`, `TRUST_PROXY_HOPS=2` (Railway proxy, then the edge), `SENTRY_DSN` (required in production; optional on staging until a Sentry project exists), `OTP_HMAC_KEY`, `SMS_PROVIDER` (`msg91` once DLT templates exist; until then staging uses `disabled` and members cannot sign in, D-RW-08), `MSG91_*`, `STAFF_SECRET_KEY`, `STAFF_SECRET_KEY_VERSION`, `ADMIN_ORIGINS` (`https://<admin host>`), `S3_PROVIDER=railway`, `S3_REGION=auto`, `S3_ENDPOINT`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_PRIVATE_BUCKET` and `S3_MEDIA_BUCKET` (both the bucket's `BUCKET` value) |
+| `api` | `APP=api` (build), `APP_ENV`, `PORT=4000`, `DATABASE_URL` (login role `tatva_api`, `sslmode=require`), `MIGRATE_DATABASE_URL` (the Postgres owner, used only by the pre-deploy command), `VALKEY_URL`, `TRUST_PROXY_HOPS=2` (Railway proxy, then the edge), `SENTRY_DSN` (required in production; optional on staging until a Sentry project exists), `OTP_HMAC_KEY`, `SMS_PROVIDER` (`msg91` once DLT templates exist; until then staging uses `disabled` and members cannot sign in, D-RW-08), `MSG91_*`, `STAFF_SECRET_KEY`, `STAFF_SECRET_KEY_VERSION`, `ADMIN_ORIGINS` (`https://${{edge-admin.RAILWAY_PUBLIC_DOMAIN}}`), `S3_PROVIDER=railway`, `S3_REGION=auto`, `S3_ENDPOINT`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_PRIVATE_BUCKET` and `S3_MEDIA_BUCKET` (both the bucket's `BUCKET` value) |
 | `worker` | `APP=worker` (build), `APP_ENV`, `DATABASE_URL` (login role `tatva_worker_svc`), `VALKEY_URL`, `SENTRY_DSN`, `MODERATION_PROVIDER=staff_review`, the same `S3_*` as `api` |
-| `web` | `APP_ENV`, `PORT=3000`, `PUBLIC_HOST`, `ADMIN_HOST`, `PUBLIC_INDEXING=off`, `API_INTERNAL_URL=http://api.railway.internal:4000`, `IMAGE_ORIGINS=https://*.storageapi.dev` (the bucket host that serves signed image links) |
-| `edge` | `API_UPSTREAM=api.railway.internal:4000`, `WEB_UPSTREAM=web.railway.internal:3000` |
+| `web` | `APP_ENV`, `PORT=3000`, `PUBLIC_HOST=${{edge.RAILWAY_PUBLIC_DOMAIN}}`, `ADMIN_HOST=${{edge-admin.RAILWAY_PUBLIC_DOMAIN}}`, `HOSTNAME=::`, `PUBLIC_INDEXING=off`, `API_INTERNAL_URL=http://api.railway.internal:4000`, `IMAGE_ORIGINS=https://*.storageapi.dev` (the bucket host that serves signed image links) |
+| `edge`, `edge-admin` | `PORT=8080`, `API_UPSTREAM=api.railway.internal:4000`, `WEB_UPSTREAM=web.railway.internal:3000` |
 
 ## First deploy of an environment
 
