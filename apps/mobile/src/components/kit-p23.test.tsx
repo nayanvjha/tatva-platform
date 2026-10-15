@@ -819,27 +819,32 @@ describe('feedback', () => {
   });
 });
 
-describe('UploadRow refused and queued states', () => {
+describe('UploadRow refused and queued states (media-upload 23.3)', () => {
   const base = { progress: 0, fileId: null, previewUri: null, message: null, size: 23_488_102 };
   it.each([
-    ['queued', 'Waiting to upload'],
-    ['too_large', 'Photos can be up to 15 MB.'],
-    ['wrong_type', 'Upload a photo (JPEG, PNG, HEIC or WebP) under 15 MB.'],
-  ] as const)('%s', (phase, line) => {
+    ['queued', '22.4 MB · Queued', 'Cancel'],
+    ['too_large', 'This file is larger than 15 MB.', 'Remove'],
+    [
+      'wrong_type',
+      "This file type can't be used. Choose a JPEG, PNG, HEIC or WebP photo.",
+      'Remove',
+    ],
+  ] as const)('%s', (phase, line, action) => {
     const onRemove = jest.fn();
+    const onCancel = jest.fn();
     const state: UploadRowState = { ...base, phase };
     render(
       <UploadRow
         state={state}
         label="Kitchen photo"
-        onCancel={jest.fn()}
+        onCancel={onCancel}
         onRetry={jest.fn()}
         onRemove={onRemove}
       />,
     );
     expect(screen.getByText(line)).toBeTruthy();
-    fireEvent.press(screen.getByRole('button', { name: 'Remove' }));
-    expect(onRemove).toHaveBeenCalled();
+    fireEvent.press(screen.getByRole('button', { name: action }));
+    expect(action === 'Remove' ? onRemove : onCancel).toHaveBeenCalled();
   });
 });
 

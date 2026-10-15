@@ -3,12 +3,17 @@ import {
   CircleCheck,
   Clock,
   Image as ImageIcon,
+  ImageOff,
   ShieldAlert,
+  X,
+  type LucideIcon,
 } from 'lucide-react-native';
-import { Image, StyleSheet, View } from 'react-native';
-import { color, radius, size, space } from '@/theme';
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, Animated, Easing, Image, StyleSheet, View } from 'react-native';
+import { color, motion, radius, size, space } from '@/theme';
 import type { UploadState } from '@/lib/upload';
 import { Button } from './Button';
+import { IconButton } from './IconButton';
 import { Text } from './Text';
 
 /** Photo limits as the app enforces them before upload (D-P5-02, D-P5-10). */
@@ -22,31 +27,80 @@ export type UploadRowState = Omit<UploadState, 'phase'> & {
   phase: UploadState['phase'] | 'queued' | 'too_large' | 'wrong_type';
 };
 
-const STATUS: Record<
-  Exclude<UploadRowState['phase'], 'idle'>,
-  { line: string; tone: 'secondary' | 'danger' }
-> = {
-  queued: { line: 'Waiting to upload', tone: 'secondary' },
-  too_large: { line: `Photos can be up to ${UPLOAD_LIMIT_MB} MB.`, tone: 'danger' },
-  wrong_type: {
-    line: `Upload a photo (JPEG, PNG, HEIC or WebP) under ${UPLOAD_LIMIT_MB} MB.`,
+type Tone = 'neutral' | 'success' | 'warning' | 'danger';
+type Phase = Exclude<UploadRowState['phase'], 'idle'>;
+
+/** Status words per state (media-upload sheet 23.3): icon plus text, never colour alone. */
+const STATUS: Record<Phase, { line: string; tone: Tone; icon: LucideIcon | 'spin' | null }> = {
+  queued: { line: 'Queued', tone: 'neutral', icon: Clock },
+  too_large: {
+    line: `This file is larger than ${UPLOAD_LIMIT_MB} MB.`,
     tone: 'danger',
+    icon: CircleAlert,
   },
-  preparing: { line: 'Preparing the photo', tone: 'secondary' },
-  uploading: { line: 'Uploading', tone: 'secondary' },
-  checking: { line: 'Checking the file', tone: 'secondary' },
-  ready: { line: 'Ready', tone: 'secondary' },
-  held: { line: 'Held for review by Tatva', tone: 'secondary' },
-  blocked: { line: 'This file was blocked by our safety check', tone: 'danger' },
-  failed: { line: 'Upload failed', tone: 'danger' },
+  wrong_type: {
+    line: "This file type can't be used. Choose a JPEG, PNG, HEIC or WebP photo.",
+    tone: 'danger',
+    icon: CircleAlert,
+  },
+  preparing: { line: 'Preparing', tone: 'neutral', icon: null },
+  uploading: { line: 'Uploading', tone: 'neutral', icon: null },
+  checking: { line: 'Checking photo', tone: 'neutral', icon: 'spin' },
+  ready: { line: 'Ready', tone: 'success', icon: CircleCheck },
+  held: { line: 'Held for review', tone: 'warning', icon: Clock },
+  blocked: {
+    line: 'This file could not be accepted. Choose a different photo.',
+    tone: 'danger',
+    icon: ShieldAlert,
+  },
+  failed: { line: 'Upload failed', tone: 'danger', icon: CircleAlert },
+};
+
+const INK: Record<Tone, string> = {
+  neutral: color.textTertiary,
+  success: color.successText,
+  warning: color.warningText,
+  danger: color.dangerText,
 };
 
 const formatSize = (bytes: number) =>
   bytes >= 1_048_576 ? `${(bytes / 1_048_576).toFixed(1)} MB` : `${Math.ceil(bytes / 1024)} KB`;
 
+/** A 4 pt bar that runs while the length of the wait is unknown (Preparing, Checking). */
+function IndeterminateBar({ label }: { label: string }) {
+  const [x] = useState(() => new Animated.Value(0));
+  const [width, setWidth] = useState(0);
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.timing(x, {
+        toValue: 1,
+        duration: motion.toast / 3,
+        easing: Easing.inOut(Easing.ease),
+        useNativeDriver: true,
+      }),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [x]);
+  const translateX = x.interpolate({ inputRange: [0, 1], outputRange: [-width * 0.4, width] });
+  return (
+    <View
+      accessibilityRole="progressbar"
+      accessibilityLabel={label}
+      style={styles.track}
+      onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
+    >
+      <Animated.View style={[styles.fill, styles.indeterminate, { transform: [{ translateX }] }]} />
+    </View>
+  );
+}
+
 /**
- * UploadRow (06 §12.39): thumbnail, size, a 4 px progress bar with a percentage while uploading,
- * the status line, and Cancel, Try again or Remove. Status changes are announced politely.
+ * UploadRow (06 §12.39, media-upload sheet 23.3): thumbnail 48 radius 12, the file's human name,
+ * a 4 pt bar (a percentage while uploading, running while preparing or checking), the status as
+ * icon plus "size · words", an optional caption, and the row actions at the end: Cancel while it
+ * moves, Try again and Remove after a failure, Remove when refused. A held photo is dimmed.
+ * Status changes are announced politely.
  */
 export function UploadRow({
   state,
@@ -54,55 +108,49 @@ export function UploadRow({
   onCancel,
   onRetry,
   onRemove,
+  heldCaption = 'Our team will check this photo.',
 }: {
   state: UploadRowState;
-  /** What the file is, e.g. "Profile image"; file names are never shown or sent. */
+  /** What the file is, e.g. "Profile photo"; file names are never shown or sent. */
   label: string;
   onCancel: () => void;
   onRetry: () => void;
   onRemove: () => void;
+  /** The line under a held photo; the host says what happens to it. */
+  heldCaption?: string;
 }) {
   if (state.phase === 'idle') return null;
-  const status = STATUS[state.phase];
+  const phase: Phase = state.phase;
+  const status = STATUS[phase];
   const percent = Math.round(state.progress * 100);
-  const busy =
-    state.phase === 'preparing' || state.phase === 'uploading' || state.phase === 'checking';
-  const Icon =
-    state.phase === 'ready'
-      ? CircleCheck
-      : state.phase === 'held'
-        ? Clock
-        : state.phase === 'blocked'
-          ? ShieldAlert
-          : state.phase === 'failed' || state.phase === 'too_large' || state.phase === 'wrong_type'
-            ? CircleAlert
-            : null;
+  const moving = phase === 'queued' || phase === 'preparing' || phase === 'uploading';
+  const refused = phase === 'blocked' || phase === 'too_large' || phase === 'wrong_type';
+  const words = phase === 'uploading' ? `${status.line} ${percent}%` : status.line;
+  const line = state.size && !refused ? `${formatSize(state.size)} · ${words}` : words;
+  const caption =
+    phase === 'held' ? heldCaption : phase === 'failed' && state.message ? state.message : null;
+  const ink = INK[status.tone];
+  const Icon = status.icon && status.icon !== 'spin' ? status.icon : null;
+  const ThumbIcon = phase === 'blocked' ? ImageOff : ImageIcon;
   return (
     <View style={styles.row}>
-      {state.previewUri ? (
+      {state.previewUri && phase !== 'blocked' ? (
         <Image
           source={{ uri: state.previewUri }}
-          style={styles.thumb}
+          style={[styles.thumb, phase === 'held' && styles.dim]}
           accessibilityIgnoresInvertColors
           accessibilityLabel={`${label} preview`}
         />
       ) : (
         <View style={[styles.thumb, styles.placeholder]}>
-          <ImageIcon size={size.iconMd} strokeWidth={size.iconStroke} color={color.textTertiary} />
+          <ThumbIcon size={size.iconLg} strokeWidth={size.iconStroke} color={color.textTertiary} />
         </View>
       )}
       <View style={styles.body}>
-        <View style={styles.titleLine}>
-          <Text variant="small" numberOfLines={1} style={styles.flex}>
-            {label}
-          </Text>
-          {state.size ? (
-            <Text variant="caption" tone="tertiary">
-              {formatSize(state.size)}
-            </Text>
-          ) : null}
-        </View>
-        {state.phase === 'uploading' ? (
+        <Text variant="small" numberOfLines={1}>
+          {label}
+        </Text>
+        {phase === 'uploading' ? (
           <View
             accessibilityRole="progressbar"
             accessibilityLabel={`Uploading ${label}`}
@@ -111,74 +159,94 @@ export function UploadRow({
           >
             <View style={[styles.fill, { width: `${percent}%` }]} />
           </View>
+        ) : phase === 'preparing' || phase === 'checking' ? (
+          <IndeterminateBar label={`${status.line}, ${label}`} />
         ) : null}
         <View style={styles.statusLine} accessibilityLiveRegion="polite">
-          {Icon ? (
-            <Icon
-              size={size.iconSm}
-              strokeWidth={size.iconStroke}
-              color={status.tone === 'danger' ? color.dangerText : color.textSecondary}
-            />
+          {status.icon === 'spin' ? (
+            <ActivityIndicator size="small" color={ink} style={styles.spin} />
+          ) : Icon ? (
+            <View style={styles.statusIcon}>
+              <Icon size={size.iconSm} strokeWidth={size.iconStroke} color={ink} />
+            </View>
           ) : null}
-          <Text variant="caption" tone={status.tone}>
-            {state.phase === 'uploading' ? `${status.line} ${percent}%` : status.line}
-            {state.phase === 'failed' && state.message ? `. ${state.message}` : ''}
+          <Text variant="caption" style={[styles.flex, { color: ink }]}>
+            {line}
           </Text>
         </View>
-        <View style={styles.actions}>
-          {busy ? (
-            <Button
-              label="Cancel"
-              variant="tertiary"
-              size="sm"
-              fullWidth={false}
-              onPress={onCancel}
-            />
-          ) : null}
-          {state.phase === 'failed' ? (
+        {caption ? (
+          <Text variant="caption" tone="tertiary">
+            {caption}
+          </Text>
+        ) : null}
+      </View>
+      <View style={styles.actions}>
+        {moving ? (
+          <Button
+            label="Cancel"
+            variant="tertiary"
+            size="sm"
+            fullWidth={false}
+            onPress={onCancel}
+          />
+        ) : null}
+        {phase === 'failed' ? (
+          <>
             <Button
               label="Try again"
-              variant="secondary"
+              variant="tertiary"
               size="sm"
               fullWidth={false}
               onPress={onRetry}
             />
-          ) : null}
-          {state.phase === 'failed' ||
-          state.phase === 'blocked' ||
-          state.phase === 'held' ||
-          state.phase === 'queued' ||
-          state.phase === 'too_large' ||
-          state.phase === 'wrong_type' ? (
-            <Button
-              label="Remove"
-              variant="tertiary"
-              size="sm"
-              fullWidth={false}
-              accessibilityHint={`Removes ${label}`}
-              onPress={onRemove}
-            />
-          ) : null}
-        </View>
+            <IconButton icon={X} label="Remove" iconSize={size.iconMd} onPress={onRemove} />
+          </>
+        ) : null}
+        {refused || phase === 'ready' ? (
+          <Button
+            label="Remove"
+            variant="tertiary"
+            size="sm"
+            fullWidth={false}
+            accessibilityHint={`Removes ${label}`}
+            onPress={onRemove}
+          />
+        ) : null}
       </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', gap: space[12], alignItems: 'flex-start' },
-  thumb: { width: 48, height: 48, borderRadius: radius.tile, backgroundColor: color.bgSunken },
+  row: {
+    flexDirection: 'row',
+    gap: space[12],
+    alignItems: 'center',
+    paddingVertical: space[12],
+  },
+  thumb: {
+    width: space[48],
+    height: space[48],
+    borderRadius: radius.tile,
+    backgroundColor: color.bgSunken,
+    overflow: 'hidden',
+  },
+  dim: { opacity: 0.45 },
   placeholder: { alignItems: 'center', justifyContent: 'center' },
-  body: { flex: 1, gap: space[4] },
-  titleLine: { flexDirection: 'row', alignItems: 'center', gap: space[8] },
+  body: { flex: 1, gap: space[2], minWidth: 0 },
   flex: { flex: 1 },
   track: {
-    height: 4,
+    height: space[4],
     borderRadius: radius.ctl,
     backgroundColor: color.borderSubtle,
     overflow: 'hidden',
+    marginTop: space[4],
+    marginBottom: space[2],
   },
-  fill: { height: 4, backgroundColor: color.actionPrimary },
-  statusLine: { flexDirection: 'row', alignItems: 'center', gap: space[4] },
-  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: space[8] },
+  fill: { height: space[4], backgroundColor: color.actionPrimary },
+  indeterminate: { width: '40%' },
+  statusLine: { flexDirection: 'row', alignItems: 'flex-start', gap: space[8] },
+  statusIcon: { paddingTop: space[2] },
+  spin: { transform: [{ scale: 0.7 }] },
+  actions: { flexDirection: 'row', alignItems: 'center' },
 });

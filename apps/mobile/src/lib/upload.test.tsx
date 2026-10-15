@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import type { ProfessionalSelf } from '@tatva/contracts';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { ToastProvider } from '@/components/Overlays';
 import { ProfileImage } from '@/components/ProfileImage';
 import type * as ApiModule from '@/lib/api';
 
@@ -68,7 +69,24 @@ const status = (patch: Record<string, unknown> = {}) => ({
   height: 900,
   ...patch,
 });
-const pro = { cover_file_id: null, cover_image_url: null } as unknown as ProfessionalSelf;
+const pro = {
+  display_name: 'Rajesh Kumar',
+  cover_file_id: null,
+  cover_image_url: null,
+} as unknown as ProfessionalSelf;
+const withPhoto = {
+  ...pro,
+  cover_file_id: '00000000-0000-4000-8000-0000000000aa',
+  cover_image_url: 'https://cdn.example/me.jpg',
+} as ProfessionalSelf;
+const mount = (p: ProfessionalSelf = pro, onChanged = jest.fn(), offline = false) =>
+  render(
+    <SafeAreaProvider initialMetrics={metrics}>
+      <ToastProvider>
+        <ProfileImage pro={p} onChanged={onChanged} offline={offline} />
+      </ToastProvider>
+    </SafeAreaProvider>,
+  );
 const metrics = {
   frame: { x: 0, y: 0, width: 390, height: 844 },
   insets: { top: 0, left: 0, right: 0, bottom: 0 },
@@ -94,11 +112,7 @@ function serve(final: Record<string, unknown>) {
 }
 
 async function choosePhoto(onChanged = jest.fn()) {
-  render(
-    <SafeAreaProvider initialMetrics={metrics}>
-      <ProfileImage pro={pro} onChanged={onChanged} />
-    </SafeAreaProvider>,
-  );
+  mount(pro, onChanged);
   await act(async () => {
     fireEvent.press(screen.getByRole('button', { name: 'Choose photo' }));
     await Promise.resolve();
@@ -124,10 +138,74 @@ beforeEach(() => {
 });
 
 describe('profile image upload', () => {
-  it('resizes, declares type, size and checksum, posts the signed fields, then sets the cover', async () => {
+  it('no photo: initials at 96, Choose photo and Take photo, and the caption', () => {
+    mount();
+    expect(screen.getByLabelText('Rajesh Kumar')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Choose photo' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Take photo' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Remove' })).toBeNull();
+    expect(
+      screen.getByText("Shown at the top of your public profile once you're verified."),
+    ).toBeTruthy();
+  });
+
+  it('a photo: Change photo, Take photo and Remove, which asks first', async () => {
+    serve(status());
+    const onChanged = jest.fn();
+    mount(withPhoto, onChanged);
+    expect(screen.getByRole('button', { name: 'Change photo' })).toBeTruthy();
+    fireEvent.press(screen.getByRole('button', { name: 'Remove' }));
+    expect(screen.getByText('Remove your profile photo?')).toBeTruthy();
+    expect(screen.getByText('Your profile will show your initials.')).toBeTruthy();
+    fireEvent.press(screen.getByRole('button', { name: 'Keep' }));
+    expect(mockRequest).not.toHaveBeenCalled();
+    fireEvent.press(screen.getByRole('button', { name: 'Remove' }));
+    await act(async () => {
+      fireEvent.press(screen.getAllByRole('button', { name: 'Remove' }).at(-1)!);
+      await Promise.resolve();
+    });
+    await waitFor(() => expect(onChanged).toHaveBeenCalled());
+    const patch = mockRequest.mock.calls.find(([p]) => p === '/professionals/me');
+    expect(patch?.[1]?.body).toEqual({ cover_file_id: null });
+  });
+
+  it('offline: the photo actions are off and the caption says why', () => {
+    mount(withPhoto, jest.fn(), true);
+    expect(screen.getByText('Connect to the internet to upload.')).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: 'Change photo' }).props.accessibilityState,
+    ).toMatchObject({ disabled: true });
+  });
+
+  it('checking: the row says "Checking photo" while the worker decides', async () => {
+    serve(status({ ready: false, moderation_status: 'pending', scan_status: 'pending' }));
+    mockRequest.mockImplementation((path, opts) => {
+      if (path.endsWith('/status')) return new Promise(() => undefined);
+      if (path.endsWith('/complete'))
+        return Promise.resolve(
+          status({ ready: false, moderation_status: 'pending', scan_status: 'pending' }),
+        );
+      if (path === '/files')
+        return Promise.resolve({
+          file_id: FILE_ID,
+          upload: {
+            url: 'https://s3.example/x',
+            fields: {},
+            expires_at: '2026-10-03T10:00:00.000Z',
+          },
+        });
+      return Promise.reject(new Error(`unexpected ${path} ${opts?.method ?? ''}`));
+    });
+    await choosePhoto();
+    expect(await screen.findByText(/Checking photo/)).toBeTruthy();
+    expect(screen.getByText('Profile photo')).toBeTruthy();
+  });
+
+  it('resizes, declares type, size and checksum, posts the signed fields, then sets the photo', async () => {
     serve(status());
     const onChanged = await choosePhoto();
     await waitFor(() => expect(onChanged).toHaveBeenCalled());
+    expect(await screen.findByText('Saved')).toBeTruthy();
     expect(mockResize).toHaveBeenCalledWith({ width: 3000 });
     const create = mockRequest.mock.calls.find(([p]) => p === '/files');
     expect(create?.[1]?.body).toEqual({
@@ -152,15 +230,20 @@ describe('profile image upload', () => {
   it('shows a held image as held and never sets it', async () => {
     serve(status({ moderation_status: 'flagged', ready: false }));
     await choosePhoto();
-    expect(await screen.findByText('Held for review by Tatva')).toBeTruthy();
+    expect(await screen.findByText(/Held for review/)).toBeTruthy();
+    expect(
+      screen.getByText('This photo is held for review by Tatva. Your current photo stays.'),
+    ).toBeTruthy();
     expect(mockRequest.mock.calls.some(([p]) => p === '/professionals/me')).toBe(false);
-    expect(screen.getByRole('button', { name: 'Remove' })).toBeTruthy();
   });
 
   it('explains a blocked file', async () => {
     serve(status({ scan_status: 'blocked', exif_stripped: false, ready: false }));
     await choosePhoto();
-    expect(await screen.findByText('This file was blocked by our safety check')).toBeTruthy();
+    expect(
+      await screen.findByText('This file could not be accepted. Choose a different photo.'),
+    ).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Remove' })).toBeTruthy();
   });
 
   it('offers Try again after a failed transfer, and the retry succeeds', async () => {
@@ -177,16 +260,17 @@ describe('profile image upload', () => {
 
   it('says why when the camera is not allowed', async () => {
     mockCameraPermission.mockResolvedValue({ granted: false });
-    render(
-      <SafeAreaProvider initialMetrics={metrics}>
-        <ProfileImage pro={pro} onChanged={jest.fn()} />
-      </SafeAreaProvider>,
-    );
+    mount();
     await act(async () => {
       fireEvent.press(screen.getByRole('button', { name: 'Take photo' }));
       await Promise.resolve();
     });
-    expect(await screen.findByText(/Allow camera access/)).toBeTruthy();
+    expect(await screen.findByText("Tatva can't use the camera.")).toBeTruthy();
+    expect(
+      screen.getByText('Allow camera access in Settings, or choose from your photos instead.'),
+    ).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Open settings' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Choose from photos' })).toBeTruthy();
     expect(mockRequest).not.toHaveBeenCalled();
   });
 });
