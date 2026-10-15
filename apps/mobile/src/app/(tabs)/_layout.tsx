@@ -1,8 +1,10 @@
 import { Redirect, Tabs } from 'expo-router';
 import { Compass, House, Images, MessageCircle, UserRound } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SessionCheck } from '@/components/SignInParts';
 import { TabIcon, tabBarOptions } from '@/components/TabBar';
 import { useAuth } from '@/lib/auth';
+import { homeFor, useSignInFlow } from '@/lib/sign-in-flow';
 
 /**
  * Bottom navigation per role (06 §12.4, scope §5.4):
@@ -12,7 +14,18 @@ import { useAuth } from '@/lib/auth';
 export default function TabsLayout() {
   const insets = useSafeAreaInsets();
   const { state } = useAuth();
+  const { browsing } = useSignInFlow();
   const role = state.kind === 'signed_in' ? state.me.active_role : null;
+  // A-02: the session check shows the wordmark only; signed out starts on Welcome until the guest
+  // chooses "Browse without signing in".
+  if (state.kind === 'loading') return <SessionCheck />;
+  if (state.kind === 'signed_out' && !browsing) return <Redirect href="/welcome" />;
+  // A-18 (first consent and re-consent), A-05 and A-06 hold the app until they are answered.
+  if (state.kind === 'signed_in' && state.me.status !== 'suspended') {
+    const o = state.me.onboarding;
+    if (state.me.consent.required || !o.name_done || !o.role_done)
+      return <Redirect href={homeFor(state.me)} />;
+  }
   // A restricted account has its own screen (A-17, A-20); the tabs never show behind it.
   if (state.kind === 'signed_in' && state.me.status === 'suspended')
     return <Redirect href="/suspended" />;

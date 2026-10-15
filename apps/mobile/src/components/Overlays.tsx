@@ -101,6 +101,8 @@ export function Dialog({
   error,
   banner,
   children,
+  cancelLabel = 'Cancel',
+  onRequestClose,
 }: {
   visible: boolean;
   title: string;
@@ -115,6 +117,10 @@ export function Dialog({
   error?: string | null;
   banner?: ReactNode;
   children?: ReactNode;
+  /** The second button's label when it is not "Cancel" (A-18: "Go back" and "Leave"). */
+  cancelLabel?: string;
+  /** Android back and the system dismiss; defaults to `onCancel`. */
+  onRequestClose?: () => void;
 }) {
   const cancelRef = useRef<View>(null);
   useEffect(() => {
@@ -130,7 +136,7 @@ export function Dialog({
       visible={visible}
       transparent
       animationType="fade"
-      onRequestClose={() => !submitting && onCancel()}
+      onRequestClose={() => !submitting && (onRequestClose ?? onCancel)()}
       statusBarTranslucent
     >
       <View style={styles.dialogHost}>
@@ -155,7 +161,7 @@ export function Dialog({
             />
             <Button
               ref={cancelRef}
-              label="Cancel"
+              label={cancelLabel}
               variant="secondary"
               onPress={onCancel}
               disabled={submitting}

@@ -6,11 +6,13 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
 import { api, ApiError } from './api';
 import { sessionStore } from './session/store';
+import { signInFlow } from './sign-in-flow';
 
 type AuthState = { kind: 'loading' } | { kind: 'signed_out' } | { kind: 'signed_in'; me: Me };
 
@@ -49,6 +51,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           (err.code === 'SESSION_EXPIRED' || err.code === 'UNAUTHENTICATED')
         ) {
           await sessionStore.clear();
+          // A-03 / Session expired: the next sign-in screen says so once.
+          if (err.code === 'SESSION_EXPIRED') signInFlow.set({ sessionExpired: true });
           if (active) setState({ kind: 'signed_out' });
         } else if (active) {
           // Offline or server trouble: keep the token, show signed out until the next launch.
@@ -68,7 +72,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const setMe = useCallback((me: Me) => setState({ kind: 'signed_in', me }), []);
 
+  const current = useRef(state);
+  useEffect(() => {
+    current.current = state;
+  }, [state]);
+
   const forget = useCallback(async () => {
+    // A-02 / Deletion scheduled note: shown once on Welcome after a deletion request signs out.
+    const was = current.current;
+    const deletionOn = was.kind === 'signed_in' ? was.me.deletion?.execute_after : null;
+    if (deletionOn) signInFlow.set({ deletionOn });
     await sessionStore.clear();
     setState({ kind: 'signed_out' });
   }, []);

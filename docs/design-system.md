@@ -63,18 +63,18 @@ Every component and state is in the galleries: app `/dev/kit` (development build
 | Component | Props worth knowing |
 |---|---|
 | `AppBar` | `variant` root, back or modal; `title` (string, two lines at most, or a node such as `ProgressSteps`); `back`; `onBack`; `onClose`; `actions` (at most two `{ icon, label, onPress, badge?, selected? }`, the count in the label); `action` (`{ label, onPress, disabled?, loading? }`); `trailing`; `scrolled` |
-| `TaskScreen` | `title`, `lede`, `context`, `footer`, `footerEdge`, `canGoBack`, `onBack`, `progress` (`{ step, total, label }`, drawn in the app bar), `appBarTitle`, `appBarActions`, `appBarAction`, `banner` |
+| `TaskScreen` | `title`, `lede`, `context`, `footer`, `footerEdge`, `canGoBack`, `onBack`, `progress` (`{ step, total, label }`, drawn in the app bar), `appBarTitle`, `appBarActions`, `appBarAction`, `banner`; `appBar={false}` (no bar), `lead` (above the title: ProgressSteps in the body, a banner), `caption` (above the rule), `fill` (content takes the free height) |
 | `Screen` | `title`, `eyebrow`, `appBar` (AppBar props, root by default, `false` for none), `banner` |
 | `ProgressSteps`, `Timeline` | `step`, `total`, `label`; `steps: { state: done, current, upcoming or blocked; title; detail? }[]` |
 | `Stepper` | `label`, `value` (number or null), `onChange`, `min`, `max`, `noun` ("years" gives "Decrease years"), `helper`, `error`, `disabled` |
 | `OtpField` | `value`, `onChangeText`, `state` (default, verifying, invalid, expired, locked, success), `message` (tries left, countdown), `label` |
 | `PhoneField` | `value` (10 digits), `onChangeText`, `helper`, `error`, `disabled`; `normaliseIndianMobile`, `groupIndianMobile` |
-| `TextField` | `disabled` and `readOnly` differ; `status` validating or success; `action` (`{ label, onPress, icon? }`, 44 target) |
+| `TextField` | `disabled` and `readOnly` differ; `status` validating or success; `action` (`{ label, onPress, icon? }`, 44 target); `counterStyle` slash ("7/60") or of ("55 of 60") |
 | `Checkbox`, `Radio`, `ChoiceCard`, `Switch` | `checked="mixed"`; `disabled` with `reason` (or `disabledReason`); ChoiceCard `image` (A-06 picture panels); Switch `error` |
 | `Select`, `SearchField` | Select `disabled`, `helper`, `loading`, `loadError`, `noMatchHint`; SearchField `disabled`, `disabledReason`, `onFilters`, `filterCount` |
 | `ListRow`, `Disclosure` | `value`, `badge`, `disabledReason`, `expanded`; `Disclosure` for the A-18 notice sections |
 | `IconButton` | `variant` plain, on-image, filled, outline; `selected` (soft bronze fill); `badge` |
-| `Banner`, `Dialog`, `Skeleton`, `ErrorState`, `UploadRow` | Banner `onDismiss`; Dialog `banner`, `children`, `submittingLabel`; Skeleton `preset` card, image, row; ErrorState `retrying` (region retry is secondary); UploadRow phases `queued`, `too_large`, `wrong_type` |
+| `Banner`, `Dialog`, `Skeleton`, `ErrorState`, `UploadRow` | Banner `onDismiss`; Dialog `banner`, `children`, `submittingLabel`, `cancelLabel`, `onRequestClose`; Skeleton `preset` card, image, row; ErrorState `retrying` (region retry is secondary); UploadRow phases `queued`, `too_large`, `wrong_type` |
 
 Large text: the bottom bar labels stop at 115 percent (`TAB_LABEL_MAX_SCALE`); everything else grows, so controls use minimum heights. Fonts are embedded at build time (D-P2-07).
 

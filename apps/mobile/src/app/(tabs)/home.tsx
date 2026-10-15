@@ -1,9 +1,14 @@
 import { Redirect, router } from 'expo-router';
-import { Compass, MapPin, ShieldCheck } from 'lucide-react-native';
+import { Compass, ShieldCheck } from 'lucide-react-native';
+import { StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
+import { Card } from '@/components/Display';
 import { EmptyState } from '@/components/EmptyState';
 import { Screen } from '@/components/Screen';
+import { Text } from '@/components/Text';
 import { useAuth } from '@/lib/auth';
+import { useSignInFlow } from '@/lib/sign-in-flow';
+import { space } from '@/theme';
 
 /**
  * Home per role. Homeowner home (H-10, H-11) is built with discovery in P8 and asks for the
@@ -13,23 +18,28 @@ import { useAuth } from '@/lib/auth';
  */
 export default function HomeScreen() {
   const { state } = useAuth();
+  const { areaPromptHidden } = useSignInFlow();
   if (state.kind !== 'signed_in' || !state.me.active_role) return <Redirect href="/" />;
   const first = state.me.name?.split(' ')[0];
   return state.me.active_role === 'homeowner' ? (
     <Screen eyebrow="Home" title={first ? `Hello, ${first}.` : 'Hello.'}>
-      {state.me.onboarding.homeowner_done ? null : (
-        // H-04 asked in context (MVP-D-119): once answered or skipped, it moves to Account.
-        <EmptyState
-          icon={MapPin}
-          title="Where is your home?"
-          body="Choose your Gurugram area so we can suggest professionals who work there."
-          action={
+      {state.me.onboarding.homeowner_done || areaPromptHidden ? null : (
+        // H-10 area prompt card: H-04 asked in context (MVP-D-119); once saved it moves to Account.
+        <Card style={styles.areaCard}>
+          <Text variant="title3">Where is your home?</Text>
+          <Text variant="small" tone="secondary">
+            Tell us your area to see professionals who work there first.
+          </Text>
+          <View style={styles.start}>
             <Button
               label="Choose your area"
-              onPress={() => router.push('/onboarding/homeowner/place')}
+              variant="secondary"
+              size="sm"
+              fullWidth={false}
+              onPress={() => router.push('/locality')}
             />
-          }
-        />
+          </View>
+        </Card>
       )}
       <EmptyState
         icon={Compass}
@@ -70,3 +80,8 @@ export default function HomeScreen() {
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  areaCard: { gap: space[8] },
+  start: { alignSelf: 'flex-start', marginTop: space[4] },
+});

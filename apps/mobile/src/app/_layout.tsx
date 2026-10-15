@@ -52,7 +52,17 @@ function RootLayout() {
                   headerShown: false,
                   contentStyle: { backgroundColor: color.bgPage },
                 }}
-              />
+              >
+                {/* H-04 is a bottom sheet: the screen behind it (Home, Account) stays drawn. */}
+                <Stack.Screen
+                  name="locality"
+                  options={{
+                    presentation: 'transparentModal',
+                    animation: 'none',
+                    contentStyle: { backgroundColor: 'transparent' },
+                  }}
+                />
+              </Stack>
               <OfflineBanner />
             </ToastProvider>
           </AuthProvider>
