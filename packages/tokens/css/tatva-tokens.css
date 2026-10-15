@@ -129,12 +129,12 @@
   --tv-type-display-weight: 500;
   --tv-type-display-size: 32px;
   --tv-type-display-line: 36px;
-  --tv-type-display-tracking: -0.02em;
+  --tv-type-display-tracking: 0em;
   --tv-type-title-1-family: var(--tv-font-family-display);
   --tv-type-title-1-weight: 500;
   --tv-type-title-1-size: 26px;
   --tv-type-title-1-line: 32px;
-  --tv-type-title-1-tracking: -0.01em;
+  --tv-type-title-1-tracking: 0em;
   --tv-type-title-2-family: var(--tv-font-family-display);
   --tv-type-title-2-weight: 500;
   --tv-type-title-2-size: 21px;

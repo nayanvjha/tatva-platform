@@ -590,10 +590,10 @@
           "fontWeight": 500,
           "fontSize": "32px",
           "lineHeight": "36px",
-          "letterSpacing": "-0.02em"
+          "letterSpacing": "0em"
         },
         "$type": "typography",
-        "$description": "[PROPOSED] within website .h2 clamp(2rem..2.875rem), lh 1.08, -0.02em; line heights rounded to the 4 px grid lineHeight in px (documented deviation from DTCG number form)"
+        "$description": "[PROPOSED] within website .h2 clamp(2rem..2.875rem), lh 1.08, -0.02em; line heights rounded to the 4 px grid lineHeight in px (documented deviation from DTCG number form). Tracking set to 0 on 16 Oct 2026: no letter-spacing outside the eyebrow (DESIGN QA-10, D-P2-06)"
       },
       "title-1": {
         "$value": {
@@ -601,10 +601,10 @@
           "fontWeight": 500,
           "fontSize": "26px",
           "lineHeight": "32px",
-          "letterSpacing": "-0.01em"
+          "letterSpacing": "0em"
         },
         "$type": "typography",
-        "$description": "Mobile = website .h3 (1.625rem/2rem, -0.01em). Desktop [PROPOSED] lineHeight in px (documented deviation from DTCG number form)"
+        "$description": "Mobile = website .h3 (1.625rem/2rem, -0.01em). Desktop [PROPOSED] lineHeight in px (documented deviation from DTCG number form). Tracking set to 0 on 16 Oct 2026: no letter-spacing outside the eyebrow (DESIGN QA-10, D-P2-06)"
       },
       "title-2": {
         "$value": {
@@ -702,10 +702,10 @@
           "fontWeight": 500,
           "fontSize": "40px",
           "lineHeight": "44px",
-          "letterSpacing": "-0.02em"
+          "letterSpacing": "0em"
         },
         "$type": "typography",
-        "$description": "[PROPOSED] within website .h2 clamp(2rem..2.875rem), lh 1.08, -0.02em; line heights rounded to the 4 px grid lineHeight in px (documented deviation from DTCG number form)"
+        "$description": "[PROPOSED] within website .h2 clamp(2rem..2.875rem), lh 1.08, -0.02em; line heights rounded to the 4 px grid lineHeight in px (documented deviation from DTCG number form). Tracking set to 0 on 16 Oct 2026: no letter-spacing outside the eyebrow (DESIGN QA-10, D-P2-06)"
       },
       "title-1": {
         "$value": {
@@ -713,10 +713,10 @@
           "fontWeight": 500,
           "fontSize": "32px",
           "lineHeight": "36px",
-          "letterSpacing": "-0.01em"
+          "letterSpacing": "0em"
         },
         "$type": "typography",
-        "$description": "Mobile = website .h3 (1.625rem/2rem, -0.01em). Desktop [PROPOSED] lineHeight in px (documented deviation from DTCG number form)"
+        "$description": "Mobile = website .h3 (1.625rem/2rem, -0.01em). Desktop [PROPOSED] lineHeight in px (documented deviation from DTCG number form). Tracking set to 0 on 16 Oct 2026: no letter-spacing outside the eyebrow (DESIGN QA-10, D-P2-06)"
       },
       "title-2": {
         "$value": {

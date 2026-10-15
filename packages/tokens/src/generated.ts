@@ -182,7 +182,7 @@ export const tokens = {
         "fontWeight": 500,
         "fontSize": 32,
         "lineHeight": 36,
-        "letterSpacing": "-0.02em"
+        "letterSpacing": "0em"
       },
       "title-1": {
         "fontFamily": [
@@ -194,7 +194,7 @@ export const tokens = {
         "fontWeight": 500,
         "fontSize": 26,
         "lineHeight": 32,
-        "letterSpacing": "-0.01em"
+        "letterSpacing": "0em"
       },
       "title-2": {
         "fontFamily": [
@@ -304,7 +304,7 @@ export const tokens = {
         "fontWeight": 500,
         "fontSize": 40,
         "lineHeight": 44,
-        "letterSpacing": "-0.02em"
+        "letterSpacing": "0em"
       },
       "title-1": {
         "fontFamily": [
@@ -316,7 +316,7 @@ export const tokens = {
         "fontWeight": 500,
         "fontSize": 32,
         "lineHeight": 36,
-        "letterSpacing": "-0.01em"
+        "letterSpacing": "0em"
       },
       "title-2": {
         "fontFamily": [
