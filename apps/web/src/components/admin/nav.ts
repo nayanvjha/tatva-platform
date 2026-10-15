@@ -1,4 +1,13 @@
-import { Flag, House, LayoutGrid, MapPin, ShieldCheck, Users, type LucideIcon } from 'lucide-react';
+import {
+  Flag,
+  House,
+  ImageIcon,
+  LayoutGrid,
+  MapPin,
+  ShieldCheck,
+  Users,
+  type LucideIcon,
+} from 'lucide-react';
 
 export interface AdminNavItem {
   href: string;
@@ -42,6 +51,15 @@ export const ADMIN_NAV: AdminNavGroup[] = [
         screen: 'ADM-03',
         phase: 'P7',
         roles: ['ops'],
+      },
+      {
+        // Held images (MVP-D-064) as their own queue while every upload waits for staff (D-RW-04).
+        href: '/images',
+        label: 'Image review',
+        icon: ImageIcon,
+        screen: 'ADM-21',
+        phase: 'P5',
+        roles: ['ops', 'support'],
       },
       {
         href: '/reports',

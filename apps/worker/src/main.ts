@@ -4,10 +4,15 @@ import { MEDIA_QUEUE, PROCESS_FILE_JOB, Storage, type ProcessFileData } from '@t
 import { Queue, Worker } from 'bullmq';
 import { Redis } from 'ioredis';
 import pino from 'pino';
-import { loadWorkerEnv } from './env';
+import { loadWorkerEnv, type WorkerEnv } from './env';
 import { DELETION_JOB, runDeletion } from './jobs/deletion';
 import { PURGE_JOB, runPurge } from './jobs/purge';
-import { DevApproveModerator, RekognitionModerator } from './media/moderation';
+import {
+  DevApproveModerator,
+  RekognitionModerator,
+  StaffReviewModerator,
+  type ImageModerator,
+} from './media/moderation';
 import { processFile } from './media/process-file';
 import { FILE_PURGE_JOB, runFilePurge } from './media/purge-files';
 import { QUEUE, SCHEDULE } from './queues';
@@ -33,10 +38,12 @@ async function main(): Promise<void> {
 
   const storage = new Storage(env);
   if (env.APP_ENV === 'local' || env.APP_ENV === 'test') await storage.ensureBuckets();
-  const moderator =
-    env.MODERATION_PROVIDER === 'rekognition'
-      ? new RekognitionModerator(env.S3_REGION)
-      : new DevApproveModerator();
+  const moderators: Record<WorkerEnv['MODERATION_PROVIDER'], () => ImageModerator> = {
+    staff_review: () => new StaffReviewModerator(),
+    rekognition: () => new RekognitionModerator(env.REKOGNITION_REGION),
+    dev_approve: () => new DevApproveModerator(),
+  };
+  const moderator = moderators[env.MODERATION_PROVIDER]();
 
   const maintenance = new Queue(QUEUE.maintenance, { connection });
   await maintenance.upsertJobScheduler(

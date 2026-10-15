@@ -7,12 +7,15 @@ const bool = z
 
 /**
  * Storage settings shared by the API and the worker (10 §6.1). Spread into each process's own
- * environment schema so boot validation stays in one place. Deployed environments use the
- * instance role; static keys and a custom endpoint exist only for the local S3 stand-in stand-in.
+ * environment schema so boot validation stays in one place. `S3_PROVIDER` says where deployed
+ * files live: `railway` (Railway Buckets, S3-compatible, static keys and an endpoint; D-RW-03)
+ * or `aws` (instance role, no keys, no endpoint). Locally anything goes for the S3 stand-in.
  */
 export const storageEnvShape = {
+  S3_PROVIDER: z.enum(['railway', 'aws']).default('railway'),
+  /** Railway Buckets take `auto`; set it in the Railway variables (D-RW-03). */
   S3_REGION: z.string().min(1).default('ap-south-1'),
-  /** S3-compatible endpoint (local S3 stand-in). Unset in AWS. */
+  /** S3-compatible endpoint (Railway Buckets, local S3 stand-in). Unset for AWS. */
   S3_ENDPOINT: z.string().url().optional(),
   /** Endpoint the app is given in presigned URLs when it differs (Android emulator: 10.0.2.2). */
   S3_PUBLIC_ENDPOINT: z.string().url().optional(),
@@ -25,6 +28,7 @@ export const storageEnvShape = {
 
 export interface StorageEnv {
   APP_ENV: 'local' | 'test' | 'staging' | 'production';
+  S3_PROVIDER: 'railway' | 'aws';
   S3_REGION: string;
   S3_ENDPOINT?: string;
   S3_PUBLIC_ENDPOINT?: string;
@@ -38,12 +42,32 @@ export interface StorageEnv {
 /** Cross-field rules; call from the process schema's superRefine. */
 export function checkStorageEnv(env: StorageEnv, ctx: z.RefinementCtx): void {
   const deployed = env.APP_ENV === 'staging' || env.APP_ENV === 'production';
-  if (deployed && (env.S3_ACCESS_KEY_ID || env.S3_SECRET_ACCESS_KEY || env.S3_ENDPOINT)) {
+  if (
+    deployed &&
+    env.S3_PROVIDER === 'aws' &&
+    (env.S3_ACCESS_KEY_ID || env.S3_SECRET_ACCESS_KEY || env.S3_ENDPOINT)
+  ) {
     ctx.addIssue({
       code: 'custom',
       path: ['S3_ACCESS_KEY_ID'],
-      message: 'deployed environments use the instance role and AWS S3 only',
+      message: 'S3_PROVIDER=aws uses the instance role: no keys and no endpoint',
     });
+  }
+  if (deployed && env.S3_PROVIDER === 'railway') {
+    if (!env.S3_ENDPOINT?.startsWith('https://')) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['S3_ENDPOINT'],
+        message: 'S3_PROVIDER=railway needs the https bucket endpoint',
+      });
+    }
+    if (!env.S3_ACCESS_KEY_ID) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['S3_ACCESS_KEY_ID'],
+        message: 'S3_PROVIDER=railway needs the bucket keys',
+      });
+    }
   }
   if (Boolean(env.S3_ACCESS_KEY_ID) !== Boolean(env.S3_SECRET_ACCESS_KEY)) {
     ctx.addIssue({

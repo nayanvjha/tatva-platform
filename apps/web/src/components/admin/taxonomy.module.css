@@ -58,3 +58,14 @@
   font-size: var(--tv-type-small-size);
   color: var(--tv-text-secondary);
 }
+
+/* Image review (D-RW-04): the image under review fits the dialog without upscaling. */
+.reviewImage {
+  display: block;
+  max-inline-size: 100%;
+  max-block-size: 60vh;
+  block-size: auto;
+  inline-size: auto;
+  border-radius: var(--tv-radius-card);
+  object-fit: contain;
+}

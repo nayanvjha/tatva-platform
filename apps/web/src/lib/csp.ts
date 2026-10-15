@@ -1,9 +1,14 @@
 /**
  * Per-request Content-Security-Policy with a nonce (Next.js 16 CSP guide). No third-party
- * origins: fonts and images are self-hosted. `unsafe-eval` only in development (React
- * uses eval for debugging stacks).
+ * origins except `imageOrigins`: the object storage host that serves short-lived signed image
+ * links (D-RW-03), from `IMAGE_ORIGINS`. `unsafe-eval` only in development (React uses eval for
+ * debugging stacks).
  */
-export function buildCsp(nonce: string, options: { dev: boolean; https: boolean }): string {
+export function buildCsp(
+  nonce: string,
+  options: { dev: boolean; https: boolean; imageOrigins?: readonly string[] },
+): string {
+  const images = (options.imageOrigins ?? []).map((o) => ` ${o}`).join('');
   return [
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${options.dev ? " 'unsafe-eval'" : ''}`,
@@ -11,7 +16,7 @@ export function buildCsp(nonce: string, options: { dev: boolean; https: boolean 
     // Style attributes only (no <style> elements, no scripts): Next.js's route announcer, which
     // tells screen readers about page changes, hides itself with an inline style attribute.
     "style-src-attr 'unsafe-inline'",
-    "img-src 'self' blob: data:",
+    `img-src 'self' blob: data:${images}`,
     "font-src 'self'",
     "connect-src 'self'",
     "object-src 'none'",
@@ -25,4 +30,24 @@ export function buildCsp(nonce: string, options: { dev: boolean; https: boolean 
 
 export function createNonce(): string {
   return btoa(crypto.randomUUID());
+}
+
+/**
+ * `IMAGE_ORIGINS` (comma separated) as CSP sources. Only bare origins are kept, https outside
+ * local, so a typo cannot widen the policy to a path or a wildcard scheme.
+ */
+export function imageOriginsFrom(raw: string | undefined, allowHttp: boolean): string[] {
+  return (raw ?? '')
+    .split(',')
+    .map((o) => o.trim())
+    .filter((o) => {
+      if (!o) return false;
+      try {
+        const url = new URL(o.replace('://*.', '://wildcard.'));
+        const scheme = url.protocol === 'https:' || (allowHttp && url.protocol === 'http:');
+        return scheme && `${url.protocol}//${url.host}` === o.replace('://*.', '://wildcard.');
+      } catch {
+        return false;
+      }
+    });
 }

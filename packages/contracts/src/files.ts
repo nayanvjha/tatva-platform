@@ -76,3 +76,38 @@ export const AdminFileLink = z
   })
   .strict();
 export type AdminFileLink = z.infer<typeof AdminFileLink>;
+
+/**
+ * Image review queue (D-RW-04): cover and portfolio images that are processed and waiting for a
+ * staff decision (`pending` under staff review, `flagged` by an automated moderator), oldest first.
+ */
+export const AdminReviewItem = z
+  .object({
+    file_id: z.uuid(),
+    purpose: z.enum(['cover', 'portfolio']),
+    moderation_status: z.enum(['pending', 'flagged']),
+    owner_user_id: z.uuid(),
+    owner_name: z.string().nullable(),
+    width: z.number().int().nullable(),
+    height: z.number().int().nullable(),
+    created_at: isoInstant,
+  })
+  .strict();
+export type AdminReviewItem = z.infer<typeof AdminReviewItem>;
+
+export const AdminReviewList = z
+  .object({ data: z.array(AdminReviewItem), total: z.number().int().min(0) })
+  .strict();
+export type AdminReviewList = z.infer<typeof AdminReviewList>;
+
+/** `POST /admin/files/{id}/moderation`: approve makes the image usable; remove keeps it private. */
+export const ModerationDecision = z.object({ decision: z.enum(['approve', 'remove']) }).strict();
+export type ModerationDecision = z.infer<typeof ModerationDecision>;
+
+export const ModerationDecisionResult = z
+  .object({
+    file_id: z.uuid(),
+    moderation_status: z.enum(['approved', 'removed']),
+  })
+  .strict();
+export type ModerationDecisionResult = z.infer<typeof ModerationDecisionResult>;

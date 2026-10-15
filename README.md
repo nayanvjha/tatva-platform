@@ -17,7 +17,8 @@ Roadmap: `../TATVA-DOCS/15-SOLO-EXECUTION/TATVA_DEVELOPMENT_SPECIFICATION_v1.1.m
 | `packages/core` | Plain TypeScript shared by every client (UUIDs, idempotency keys) |
 | `packages/tokens` | Design tokens: JSON source, generated TS theme, reference CSS |
 | `infra/local` | PostgreSQL 16 and Valkey for local development, without Docker |
-| `infra/compose` | Single-box deployment: Caddy, API, worker, web, Valkey |
+| `infra/compose` | Dockerfiles for the API, worker and web images |
+| `infra/railway` | Railway service configs, edge router (Caddy) and the database role bootstrap (`docs/deploy.md`) |
 | `docs` | Phase notes, design system, reuse and decision logs, ADRs |
 
 ## Local development

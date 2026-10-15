@@ -16,7 +16,9 @@ const MODERATED = new Set(['cover', 'portfolio']);
 export type ProcessOutcome =
   | { result: 'skipped' }
   | { result: 'blocked'; reason: BlockReason }
-  | { result: 'processed'; moderation: 'approved' | 'flagged' | 'not_applicable' };
+  | { result: 'processed'; moderation: Moderation };
+
+type Moderation = 'approved' | 'flagged' | 'pending' | 'not_applicable';
 
 export type BlockReason =
   | 'size_mismatch'
@@ -125,13 +127,13 @@ export async function processFile(deps: MediaDeps, fileId: string): Promise<Proc
   await storage.write(variants.display, display, 'image/jpeg');
   await storage.write(variants.thumb, thumb, 'image/jpeg');
 
-  let moderation: 'approved' | 'flagged' | 'not_applicable' = 'not_applicable';
+  let moderation: Moderation = 'not_applicable';
   if (MODERATED.has(file.purpose)) {
     const [row] = await sql<{ value: unknown }[]>`
       SELECT value FROM settings WHERE key = 'moderation.image'`;
     const setting = ModerationSetting.parse(row?.value);
     const verdict = await deps.moderator.check(display, setting);
-    moderation = verdict.flagged ? 'flagged' : 'approved';
+    moderation = verdict.needsReview ? 'pending' : verdict.flagged ? 'flagged' : 'approved';
     if (verdict.flagged) {
       log.info({ fileId: file.id, categories: verdict.categories }, 'image held for review');
     }

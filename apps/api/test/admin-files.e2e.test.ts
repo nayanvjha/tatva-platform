@@ -1,4 +1,9 @@
-import { AdminFileLink, ErrorEnvelope } from '@tatva/contracts';
+import {
+  AdminFileLink,
+  AdminReviewList,
+  ErrorEnvelope,
+  ModerationDecisionResult,
+} from '@tatva/contracts';
 import { keys, type Storage } from '@tatva/storage';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -92,5 +97,84 @@ describe('GET /admin/files/{id} (08 §4.4.3)', () => {
     await h.db.sql`UPDATE files SET deleted_at = now() WHERE id = ${held}`;
     await read('super_admin', held).expect(404);
     await request(server()).get(`/api/v1/admin/files/${held}`).expect(401);
+  });
+});
+
+describe('image review queue (D-RW-04)', () => {
+  const decide = (role: StaffRole, id: string, decision: string, reason = 'Checked the photo') =>
+    request(server())
+      .post(`/api/v1/admin/files/${id}/moderation`)
+      .set('Cookie', cookies[role]!)
+      .set('Origin', 'http://admin.localhost:3000')
+      .set('X-Action-Reason', encodeURIComponent(reason))
+      .send({ decision });
+
+  it('lists waiting cover and portfolio images oldest first, never documents', async () => {
+    const waiting = await file('cover', { moderation: 'pending' });
+    const flagged = await file('portfolio', { moderation: 'flagged' });
+    await file('portfolio', { moderation: 'approved' });
+    await file('verification');
+    await file('portfolio', { moderation: 'pending', scan: 'pending' });
+    const res = AdminReviewList.parse(
+      (
+        await request(server())
+          .get('/api/v1/admin/files/review')
+          .set('Cookie', cookies.support!)
+          .expect(200)
+      ).body,
+    );
+    const ids = res.data.map((i) => i.file_id);
+    expect(ids).toContain(waiting);
+    expect(ids).toContain(flagged);
+    expect(ids.indexOf(waiting)).toBeLessThan(ids.indexOf(flagged));
+    expect(res.data.every((i) => i.purpose !== ('verification' as string))).toBe(true);
+    expect(res.data.find((i) => i.file_id === waiting)).toMatchObject({
+      moderation_status: 'pending',
+      owner_user_id: owner,
+      owner_name: 'Pro Person',
+    });
+    expect(res.total).toBeGreaterThanOrEqual(2);
+    // Support may look at a pending image (held), the same entitlement as flagged.
+    await read('support', waiting).expect(200);
+  });
+
+  it('lets ops approve or remove, audits the decision and refuses a second decision', async () => {
+    const a = await file('cover', { moderation: 'pending' });
+    const b = await file('portfolio', { moderation: 'flagged' });
+    expect(
+      ModerationDecisionResult.parse((await decide('ops', a, 'approve').expect(200)).body),
+    ).toEqual({ file_id: a, moderation_status: 'approved' });
+    await decide('super_admin', b, 'remove').expect(200);
+    const rows = await h.db.sql<{ id: string; moderation_status: string }[]>`
+      SELECT id, moderation_status FROM files WHERE id IN (${a}, ${b})`;
+    expect(Object.fromEntries(rows.map((r) => [r.id, r.moderation_status]))).toEqual({
+      [a]: 'approved',
+      [b]: 'removed',
+    });
+    const [audit] = await h.db.sql`
+      SELECT actor_type, reason, before, after FROM audit_log
+      WHERE action = 'file.moderation_decided' AND entity_id = ${a}`;
+    expect(audit).toMatchObject({
+      actor_type: 'staff',
+      reason: 'Checked the photo',
+      before: { moderation_status: 'pending' },
+      after: { moderation_status: 'approved' },
+    });
+    const again = await decide('ops', a, 'remove').expect(409);
+    expect(ErrorEnvelope.parse(again.body).error.code).toBe('INVALID_STATE');
+  });
+
+  it('refuses support, documents, bad input and a missing reason', async () => {
+    const a = await file('cover', { moderation: 'pending' });
+    await decide('support', a, 'approve').expect(403);
+    await decide('ops', await file('verification'), 'approve').expect(404);
+    await decide('ops', a, 'maybe').expect(400);
+    await request(server())
+      .post(`/api/v1/admin/files/${a}/moderation`)
+      .set('Cookie', cookies.ops!)
+      .set('Origin', 'http://admin.localhost:3000')
+      .send({ decision: 'approve' })
+      .expect(400);
+    await request(server()).get('/api/v1/admin/files/review').expect(401);
   });
 });

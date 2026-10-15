@@ -14,6 +14,8 @@ export interface ModerationResult {
   flagged: boolean;
   /** Top-level category names that matched; stored nowhere public, logged without the image. */
   categories: string[];
+  /** No automated verdict: the image stays `pending` until staff decide (D-RW-04). */
+  needsReview?: boolean;
 }
 
 export interface ImageModerator {
@@ -66,6 +68,16 @@ export function decide(
     ),
   ];
   return { flagged: categories.length > 0, categories };
+}
+
+/**
+ * No automated check (D-RW-04): every cover and portfolio image waits in the console's image
+ * review queue, and nothing becomes public until a staff member approves it.
+ */
+export class StaffReviewModerator implements ImageModerator {
+  check(): Promise<ModerationResult> {
+    return Promise.resolve({ flagged: false, categories: [], needsReview: true });
+  }
 }
 
 /** Local and test only (refused elsewhere by the env schema): approves every image. */

@@ -46,6 +46,9 @@ describe('loadEnv', () => {
         SMS_PROVIDER: 'msg91',
         MSG91_AUTH_KEY: 'm'.repeat(20),
         MSG91_OTP_TEMPLATE_ID: 'tmpl-1',
+        S3_ENDPOINT: 'https://t3.storageapi.dev',
+        S3_ACCESS_KEY_ID: 'tid_abc',
+        S3_SECRET_ACCESS_KEY: 'x'.repeat(20),
       }).APP_ENV,
     ).toBe('production');
   });
@@ -60,21 +63,31 @@ describe('loadEnv', () => {
     expect(() => loadEnv({ ...base, SETTINGS_CACHE_MS: '120000' })).toThrow(EnvError);
   });
 
-  it('refuses static storage keys and custom endpoints when deployed', () => {
+  it('checks storage by provider when deployed (D-RW-03)', () => {
     const deployed = {
       ...base,
       APP_ENV: 'production',
-      DATABASE_URL: 'postgres://u@rds.example:5432/tatva?sslmode=require',
+      DATABASE_URL: 'postgres://u@db.example:5432/tatva?sslmode=require',
       SENTRY_DSN: 'https://key@o0.ingest.sentry.io/1',
       TRUST_PROXY_HOPS: '1',
       SMS_PROVIDER: 'msg91',
       MSG91_AUTH_KEY: 'm'.repeat(20),
       MSG91_OTP_TEMPLATE_ID: 'tmpl-1',
     };
+    const railwayKeys = {
+      S3_ENDPOINT: 'https://t3.storageapi.dev',
+      S3_ACCESS_KEY_ID: 'tid_abc',
+      S3_SECRET_ACCESS_KEY: 'x'.repeat(20),
+    };
+    // Railway Buckets (the default provider) need the https endpoint and both keys.
+    expect(loadEnv({ ...deployed, ...railwayKeys }).S3_PROVIDER).toBe('railway');
+    expect(() => loadEnv(deployed)).toThrow(/S3_ENDPOINT[\s\S]*S3_ACCESS_KEY_ID/);
     expect(() =>
-      loadEnv({ ...deployed, S3_ACCESS_KEY_ID: 'abc', S3_SECRET_ACCESS_KEY: 'x'.repeat(20) }),
-    ).toThrow(/S3_ACCESS_KEY_ID/);
-    expect(() => loadEnv({ ...deployed, S3_ENDPOINT: 'http://s3.local:9000' })).toThrow(
+      loadEnv({ ...deployed, ...railwayKeys, S3_ENDPOINT: 'http://s3.local:9000' }),
+    ).toThrow(/S3_ENDPOINT/);
+    // AWS uses the instance role: static keys or a custom endpoint are refused.
+    expect(loadEnv({ ...deployed, S3_PROVIDER: 'aws' }).S3_PROVIDER).toBe('aws');
+    expect(() => loadEnv({ ...deployed, ...railwayKeys, S3_PROVIDER: 'aws' })).toThrow(
       /S3_ACCESS_KEY_ID/,
     );
     expect(() => loadEnv({ ...base, S3_ACCESS_KEY_ID: 'abc' })).toThrow(/S3_SECRET_ACCESS_KEY/);

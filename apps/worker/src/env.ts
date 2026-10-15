@@ -13,10 +13,15 @@ export const WorkerEnv = z
     SENTRY_DSN: z.string().url().optional(),
     RELEASE: z.string().min(1).max(64).default('dev'),
     /**
-     * Image moderation (10 §6.2 step 7, MVP-D-097). `dev_approve` approves every image and is
-     * refused outside local and test, like the dev SMS logger.
+     * Image moderation (10 §6.2 step 7, MVP-D-097). `staff_review` leaves every public-bound
+     * image pending until staff approve it in the console (D-RW-04, the launch default on
+     * Railway). `rekognition` asks Amazon Rekognition in `REKOGNITION_REGION`. `dev_approve`
+     * approves every image and is refused outside local and test, like the dev SMS logger.
      */
-    MODERATION_PROVIDER: z.enum(['rekognition', 'dev_approve']).default('rekognition'),
+    MODERATION_PROVIDER: z
+      .enum(['staff_review', 'rekognition', 'dev_approve'])
+      .default('staff_review'),
+    REKOGNITION_REGION: z.string().min(1).default('ap-south-1'),
     ...storageEnvShape,
   })
   .superRefine((env, ctx) => {

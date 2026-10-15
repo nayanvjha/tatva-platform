@@ -29,28 +29,17 @@ jobs:
           ./gitleaks git --config .gitleaks.toml --redact --no-banner .
 
   infra:
-    name: infrastructure (terraform, workflows, scripts)
+    name: infrastructure (workflows, Railway config)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: hashicorp/setup-terraform@v3
-        with:
-          terraform_version: 1.16.4
-      - name: terraform fmt
-        run: terraform fmt -check -recursive infra/terraform
-      # No credentials and no backend: validates syntax, types and module wiring only.
-      - name: terraform validate
-        run: |
-          for env in staging production; do
-            terraform -chdir=infra/terraform/$env init -backend=false -input=false
-            terraform -chdir=infra/terraform/$env validate
-          done
       - name: actionlint
         run: |
           bash <(curl -sSL https://raw.githubusercontent.com/rhysd/actionlint/v1.7.12/scripts/download-actionlint.bash) 1.7.12
           ./actionlint -color
-      - name: shellcheck
-        run: shellcheck infra/compose/deploy.sh .github/scripts/deploy-via-ssm.sh infra/terraform/modules/compute/user-data.sh
+      # Railway reads these per service (D-RW-02); a broken file would only fail at deploy time.
+      - name: railway config is valid JSON
+        run: for f in infra/railway/*.json; do jq empty "$f" || exit 1; done
 
   check:
     name: lint, typecheck, test, build

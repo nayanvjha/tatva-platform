@@ -4,7 +4,7 @@ import { keys, Storage } from '@tatva/storage';
 import sharp from 'sharp';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { loadWorkerEnv } from '../src/env';
-import { decide, type ImageModerator } from '../src/media/moderation';
+import { decide, StaffReviewModerator, type ImageModerator } from '../src/media/moderation';
 import { processFile } from '../src/media/process-file';
 import { runFilePurge } from '../src/media/purge-files';
 
@@ -14,6 +14,7 @@ let owner: string;
 const endpoint = process.env.TEST_S3_ENDPOINT ?? 'http://127.0.0.1:9002';
 const storage = new Storage({
   APP_ENV: 'test',
+  S3_PROVIDER: 'railway' as const,
   S3_REGION: 'ap-south-1',
   S3_ENDPOINT: endpoint,
   S3_FORCE_PATH_STYLE: true,
@@ -219,6 +220,23 @@ describe('J-12 processing', () => {
     expect(spy).not.toHaveBeenCalled();
     expect((await fileRow(doc)).moderation_status).toBe('not_applicable');
   });
+
+  it('leaves public-bound images pending for staff review under staff_review (D-RW-04)', async () => {
+    const photo = await sharp({
+      create: { width: 32, height: 32, channels: 3, background: '#0a0' },
+    })
+      .jpeg()
+      .toBuffer();
+    const cover = await uploaded(photo, { purpose: 'cover' });
+    expect(await processFile(deps(new StaffReviewModerator()), cover)).toEqual({
+      result: 'processed',
+      moderation: 'pending',
+    });
+    expect(await fileRow(cover)).toMatchObject({
+      scan_status: 'clean',
+      moderation_status: 'pending',
+    });
+  });
 });
 
 describe('moderation rule', () => {
@@ -276,13 +294,23 @@ describe('worker environment', () => {
     S3_PRIVATE_BUCKET: 'a-private',
     S3_MEDIA_BUCKET: 'a-media',
   };
-  it('refuses the approve-everything moderator outside local and test', () => {
+  it('defaults to staff review and refuses the approve-everything moderator outside local and test', () => {
     expect(loadWorkerEnv({ ...base, MODERATION_PROVIDER: 'dev_approve' }).MODERATION_PROVIDER).toBe(
       'dev_approve',
     );
     expect(() =>
       loadWorkerEnv({ ...base, APP_ENV: 'staging', MODERATION_PROVIDER: 'dev_approve' }),
     ).toThrow(/MODERATION_PROVIDER/);
-    expect(loadWorkerEnv(base).MODERATION_PROVIDER).toBe('rekognition');
+    expect(loadWorkerEnv(base).MODERATION_PROVIDER).toBe('staff_review');
+    expect(
+      loadWorkerEnv({
+        ...base,
+        APP_ENV: 'staging',
+        MODERATION_PROVIDER: 'staff_review',
+        S3_ENDPOINT: 'https://t3.storageapi.dev',
+        S3_ACCESS_KEY_ID: 'tid_a',
+        S3_SECRET_ACCESS_KEY: 'x'.repeat(20),
+      }).MODERATION_PROVIDER,
+    ).toBe('staff_review');
   });
 });

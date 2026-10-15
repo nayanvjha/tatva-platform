@@ -14,7 +14,8 @@ async function bootstrap(): Promise<void> {
     bufferLogs: true,
   });
   configureApp(app);
-  await app.listen(env.PORT, '0.0.0.0');
+  // `::` is dual-stack: IPv4 locally and in CI, IPv6 on Railway's private network (D-RW-02).
+  await app.listen(env.PORT, '::');
 }
 
 bootstrap().catch((err: unknown) => {

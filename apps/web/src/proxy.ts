@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { buildCsp, createNonce } from './lib/csp';
+import { buildCsp, createNonce, imageOriginsFrom } from './lib/csp';
 import { hostConfigFrom, internalPath, surfaceFor } from './lib/hosts';
 
 /**
@@ -18,7 +18,11 @@ export function proxy(request: NextRequest) {
 
   const deployed = process.env.APP_ENV === 'staging' || process.env.APP_ENV === 'production';
   const nonce = createNonce();
-  const csp = buildCsp(nonce, { dev: process.env.NODE_ENV === 'development', https: deployed });
+  const csp = buildCsp(nonce, {
+    dev: process.env.NODE_ENV === 'development',
+    https: deployed,
+    imageOrigins: imageOriginsFrom(process.env.IMAGE_ORIGINS, !deployed),
+  });
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set('x-nonce', nonce);
   requestHeaders.set('x-tatva-surface', surface);
