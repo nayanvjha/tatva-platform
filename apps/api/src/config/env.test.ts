@@ -59,6 +59,23 @@ describe('loadEnv', () => {
     );
   });
 
+  it('lets staging run without SMS or Sentry, never production (D-RW-08)', () => {
+    const staging = {
+      ...base,
+      APP_ENV: 'staging',
+      DATABASE_URL: 'postgres://u@db.example:5432/tatva?sslmode=require',
+      TRUST_PROXY_HOPS: '2',
+      SMS_PROVIDER: 'disabled',
+      S3_ENDPOINT: 'https://t3.storageapi.dev',
+      S3_ACCESS_KEY_ID: 'tid_abc',
+      S3_SECRET_ACCESS_KEY: 'x'.repeat(20),
+    };
+    expect(loadEnv(staging).SMS_PROVIDER).toBe('disabled');
+    expect(() => loadEnv({ ...staging, APP_ENV: 'production' })).toThrow(
+      /SMS_PROVIDER[\s\S]*SENTRY_DSN/,
+    );
+  });
+
   it('caps the settings cache at 60 s (REQ-PLAT-004)', () => {
     expect(() => loadEnv({ ...base, SETTINGS_CACHE_MS: '120000' })).toThrow(EnvError);
   });

@@ -42,8 +42,9 @@ export const EnvSchema = z
     /**
      * `msg91` sends real SMS. `dev_log` writes the code to the local API log and is refused outside
      * local and test (it replaces Rapidry's client-side DEV_OTP_CODE, which is never carried).
+     * `disabled` sends nothing (every OTP send fails closed); staging only, until DLT (D-RW-08).
      */
-    SMS_PROVIDER: z.enum(['msg91', 'dev_log']).default('dev_log'),
+    SMS_PROVIDER: z.enum(['msg91', 'dev_log', 'disabled']).default('dev_log'),
     /** AES-256 key (base64, 32 bytes) for TOTP seeds at rest. From Secrets Manager when deployed. */
     STAFF_SECRET_KEY: z
       .string()
@@ -74,6 +75,13 @@ export const EnvSchema = z
         message: 'dev_log is allowed only in local and test',
       });
     }
+    if (env.SMS_PROVIDER === 'disabled' && env.APP_ENV === 'production') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['SMS_PROVIDER'],
+        message: 'production must send real SMS (msg91)',
+      });
+    }
     if (env.SMS_PROVIDER === 'msg91' && (!env.MSG91_AUTH_KEY || !env.MSG91_OTP_TEMPLATE_ID)) {
       ctx.addIssue({
         code: 'custom',
@@ -89,21 +97,22 @@ export const EnvSchema = z
         ctx.addIssue({
           code: 'custom',
           path: ['DATABASE_URL'],
-          message: 'deployed environments must connect to RDS with sslmode=require or verify-full',
+          message: 'deployed environments must connect with sslmode=require or verify-full',
         });
       }
-      if (!env.SENTRY_DSN) {
+      // Staging may run without error reporting until a Sentry project exists (D-RW-08).
+      if (!env.SENTRY_DSN && env.APP_ENV === 'production') {
         ctx.addIssue({
           code: 'custom',
           path: ['SENTRY_DSN'],
-          message: 'required in staging and production',
+          message: 'required in production',
         });
       }
       if (env.TRUST_PROXY_HOPS < 1) {
         ctx.addIssue({
           code: 'custom',
           path: ['TRUST_PROXY_HOPS'],
-          message: 'deployed environments sit behind Caddy; set to 1 or more',
+          message: 'deployed environments sit behind a proxy; set to 1 or more',
         });
       }
     }

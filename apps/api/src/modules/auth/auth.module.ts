@@ -5,6 +5,7 @@ import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import { OtpService } from './otp.service';
 import { DevLogSmsSender } from './sms/dev-log.sender';
+import { DisabledSmsSender } from './sms/disabled.sender';
 import { Msg91SmsSender } from './sms/msg91.sender';
 import { SMS_SENDER } from './sms/sms-sender';
 
@@ -18,14 +19,16 @@ import { SMS_SENDER } from './sms/sms-sender';
     {
       provide: SMS_SENDER,
       inject: [ENV],
-      useFactory: (env: Env) =>
-        env.SMS_PROVIDER === 'msg91'
-          ? new Msg91SmsSender(
-              env.MSG91_AUTH_KEY!,
-              env.MSG91_OTP_TEMPLATE_ID!,
-              env.MSG91_STEP_UP_TEMPLATE_ID,
-            )
-          : new DevLogSmsSender(),
+      useFactory: (env: Env) => {
+        if (env.SMS_PROVIDER === 'msg91') {
+          return new Msg91SmsSender(
+            env.MSG91_AUTH_KEY!,
+            env.MSG91_OTP_TEMPLATE_ID!,
+            env.MSG91_STEP_UP_TEMPLATE_ID,
+          );
+        }
+        return env.SMS_PROVIDER === 'disabled' ? new DisabledSmsSender() : new DevLogSmsSender();
+      },
     },
   ],
 })
