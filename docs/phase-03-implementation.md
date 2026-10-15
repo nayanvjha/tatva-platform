@@ -96,3 +96,34 @@ Verified against the local API with curl: sign in, consent, preview, step-up cod
 ## Remaining in P3
 
 Nothing to build. Open items: device runs of the P3 screens on a physical Android phone and an iPhone (P3 definition of done says "on both platforms"; needs the founder's phone and Apple enrolment), MSG91 DLT templates for real SMS (D-P3-02, D-P3-18), and the REVIEW rows D-P3-08, 13, 26, 28.
+
+## Design alignment, sign-in (16 Oct 2026)
+
+Rebuilt A-02, A-03, A-04, A-18, A-05, A-06 and H-04 to `DESIGN/02-DESIGN-SHEETS/src/tatva-sign-in.html` (the main sheet) under the rules in `TATVA-DOCS/17-BUILD-ROADMAP/phases/DESIGN-ALIGNMENT-P3-P5.md`. Copy is the sheet's, including PROPOSED strings. No API or contract change was needed: `POST /me/consents` keeps the purposes each notice lists, and the 409 `NOTICE_NOT_CURRENT`, `OTP_*` and `ROLE_ALREADY_HELD` answers already carry what the screens show. Decisions D-DA-S-01 to D-DA-S-16.
+
+| Screen | States built (each has a screen test) | Where |
+|---|---|---|
+| A-02 Welcome (new) | Default (full-bleed photograph, wordmark on the scrim band, rule, headline, line, "Get started", "Browse without signing in", Terms and Privacy); loading, session check (wordmark only); photograph failed (subtle ground, ink type); offline (banner, both buttons live); deletion scheduled note (dismissible); signed-in redirect | `app/welcome.tsx`, `(tabs)/_layout.tsx` |
+| A-03 Phone number | Default (title, line, boxed "Mobile number", legal line above the button, no caption below); validate on tap with the sheet's invalid line; 5 + 5 grouping and +91 paste; sending ("Sending code"); send failed (danger banner, Try again); rate limited (warning banner, counting button, "Need help?"); locked (lock banner, field disabled, countdown); offline (primary off, reason); sent from a gated action (context line); session expired (info banner); back from "Change number" (prefilled) | `app/sign-in/index.tsx` |
+| A-04 Verify code | Default (masked "ending 10", inline "Change number", "6-digit code", "Resend code in 0:24"); incomplete; verifying ("Checking", "Checking your code"); wrong code (attempts left, cells cleared); expired (clock, "Send a new code"); could not check (digits kept); locked (banner, countdown, cells and Verify off); fifth wrong code locks; resend available; new code sent; resend rate limited (banner); help row after 60 s; offline with digits kept; success ("Code accepted", "Signing you in", then the route) | `app/sign-in/verify.tsx` |
+| A-18 Consent | Default (Step 1 of 3, no app bar, title, line, draft pill, seven ruled disclosure rows, two links, version caption, unticked checkbox); rows open with the counsel placeholder; checkbox not ticked (validate on tap); saving; save failed; "Not now" dialog (Go back, Leave, which declines and returns to A-02; Android back opens it); loading skeleton (footer off with its reason); notice failed (ErrorState, "Not now" kept); notice updated while reading (409, info banner, checkbox cleared); offline; re-consent (no steps, "What changed" open first) | `app/onboarding/consent.tsx` |
+| A-05 Your name | Default (Step 2 of 3, no app bar, sheet line, one field, no helper); validation error (validate on tap); long name counter "n of 60" past 50; filled; saving (read-only); save failed; offline; resumed caption | `app/onboarding/name.tsx` |
+| A-06 Choose role | Nothing selected (Step 3 of 3, back arrow, two photographic panels, note above the button); homeowner and professional selected (2 pt bronze edge, check circle); nothing-selected error (validate on tap); saving (panels locked); save failed ("already held" counts as success); offline; photographs failed | `app/onboarding/role.tsx`, `components/SignInParts.tsx` (RolePanel) |
+| H-04 Locality | H-10 prompt card on Home; sheet default (title, Amendment A line, "Search areas", list, "Save area" off with "Choose an area to save", no Skip); search filtered (count, matched letters, no request per key); row selected; no match; "My area isn't listed" (info banner, Continue saves nothing and hides the card this session); loading (skeleton rows, search and button off); list failed (region error, sheet closable); saving (rows locked); save failed; offline; edit from Account (saved area selected, "Remove my area"); "Area saved" toast | `app/locality.tsx`, `(tabs)/home.tsx` |
+
+Every screen hides the global A-15 banner while it is in front and draws the sheet's own offline banner and reason line (`useScreenOffline`). Headers follow the kit: AppBar with back only (A-03, A-04, A-06), none on A-18 and A-05.
+
+Sheet conflicts and how they were resolved:
+
+| Conflict | Resolution |
+|---|---|
+| Kit TaskScreen puts ProgressSteps in the app bar; the sign-in sheet draws it in the body and draws no bar on A-18 and A-05 | Sheet. TaskScreen gains `appBar`, `lead`, `caption`, `fill` (D-DA-S-09) |
+| Kit ChoiceCard picture variant (photo above the label) vs the sheet's x-role panels (text over the photo, panels share the height) | Sheet: local `RolePanel` (D-DA-S-09) |
+| Kit TextField counter "7/60" vs A-05 "55 of 60" | Sheet: `counterStyle="of"` (D-DA-S-09) |
+| A-02 deletion note "Sign in before then if you want to restore it." vs MVP-D-119 (restore is support only) | Decision wins: "To keep it, contact support before that date." from the A-04 restricted frame (D-DA-S-02) |
+| India-first copy for A-03 invalid, the A-04 masked line, H-04 no match and its "Sohna Road" sample | Main sheet copy kept; listed for the founder (D-DA-S-10) |
+| A-18 skeleton draws the title and intro as bars | Real title and intro kept (known before the notice loads); rows and footer as drawn |
+
+Later-phase or other-owner frames not built here: A-03 shop-browse gates (4, Shop), media-upload session expiry (P5 media), pro-onboarding moments 3a and 3b (professional group), the guest pattern G1 to G6 (H-30, H-32, M-03 in P8 and P9; `signInFlow.startGated` is ready for the context line), A-04 restricted StatusScreen (A-20 file), A-18 view mode and withdraw (A-09 group), H-04 alias variant (gated on alias data), the H-10 rail and its retitle after saving (P8), budget band (MVP-D-043), and the A-02 60 / 40 alternative (drawn for comparison only). iOS autofill and the Android consent sheet are system UI; the field keeps `oneTimeCode` and `sms-otp`. 200 percent text and 360 frames rely on minimum heights and flex, with no separate tests.
+
+Tests: 82 screen tests in `apps/mobile/src/lib/sign-in-screens.test.tsx` (67) and `locality-sheet.test.tsx` (15); the old full-screen H-04 test is replaced. Mobile total 208.
