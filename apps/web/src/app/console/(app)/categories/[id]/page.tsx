@@ -33,7 +33,14 @@ export default async function CategoryPage({
   if (!list.ok) {
     return (
       <>
-        <PageHeader eyebrow="ADM-14 · Categories" title="Category" />
+        <PageHeader
+          eyebrow={
+            <>
+              Platform / <Link href="/categories">Categories</Link>
+            </>
+          }
+          title="Category"
+        />
         <NotAvailable title="We could not load this category" code={`HTTP_${list.status}`}>
           Refresh the page to try again.
         </NotAvailable>
@@ -57,7 +64,11 @@ export default async function CategoryPage({
         </Link>
       </div>
       <PageHeader
-        eyebrow="ADM-14 · Categories"
+        eyebrow={
+          <>
+            Platform / <Link href="/categories">Categories</Link>
+          </>
+        }
         title={category.name}
         actions={<CategoryStatus status={category.status} />}
       />

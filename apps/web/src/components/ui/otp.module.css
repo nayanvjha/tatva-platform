@@ -1,0 +1,98 @@
+/* OtpField (kit 40.6): six boxed cells over one real input. */
+.wrap {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-space-8);
+}
+.label {
+  font-size: var(--tv-type-small-size);
+  line-height: var(--tv-type-small-line);
+  font-weight: var(--tv-font-weight-medium);
+  color: var(--tv-text-secondary);
+}
+.row {
+  position: relative;
+  display: flex;
+  gap: var(--tv-space-8);
+  width: 100%;
+  max-width: calc(var(--tv-otp-cell-width) * 6 + var(--tv-space-8) * 5);
+}
+.cell {
+  flex: 1 1 var(--tv-otp-cell-width);
+  min-width: var(--tv-target-min);
+  max-width: var(--tv-otp-cell-width);
+  min-height: var(--tv-otp-cell-height);
+  display: grid;
+  place-items: center;
+  border: var(--tv-border-width-hairline) solid var(--tv-border-control);
+  border-radius: var(--tv-radius-field);
+  background: var(--tv-surface-raised);
+  color: var(--tv-text-primary);
+  font-size: var(--tv-type-title-2-size);
+  line-height: var(--tv-type-title-2-line);
+  font-weight: var(--tv-font-weight-medium);
+  font-variant-numeric: var(--tv-type-numeric);
+}
+.cell[data-current] {
+  border-color: var(--tv-border-selected);
+  box-shadow: 0 0 0 var(--tv-border-halo) var(--tv-focus-halo);
+}
+/* The real input covers the cells: clicks, paste and autofill land on it; its text is hidden. */
+.input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: transparent;
+  caret-color: transparent;
+  font-size: var(--tv-type-body-lg-size);
+  outline: none;
+}
+.wrap[data-state='invalid'] .cell,
+.wrap[data-state='expired'] .cell {
+  border-color: var(--tv-border-error);
+  color: var(--tv-status-danger-text);
+}
+.wrap[data-state='success'] .cell {
+  border-color: var(--tv-status-success-text);
+  color: var(--tv-status-success-text);
+}
+.wrap[data-state='verifying'] .cell {
+  background: var(--tv-bg-subtle);
+  border-color: var(--tv-border-default);
+}
+.wrap[data-state='locked'] .cell {
+  background: var(--tv-bg-subtle);
+  border-color: var(--tv-border-default);
+  color: var(--tv-text-disabled);
+}
+.line {
+  display: flex;
+  gap: var(--tv-space-8);
+  align-items: center;
+  margin: 0;
+  font-size: var(--tv-type-small-size);
+  line-height: var(--tv-type-small-line);
+  color: var(--tv-text-tertiary);
+}
+.line[data-tone='danger'] {
+  color: var(--tv-status-danger-text);
+}
+.line[data-tone='success'] {
+  color: var(--tv-status-success-text);
+}
+.spinner {
+  width: var(--tv-icon-size-sm);
+  height: var(--tv-icon-size-sm);
+  border: var(--tv-border-width-focus) solid currentColor;
+  border-right-color: transparent;
+  border-radius: var(--tv-radius-ctl);
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

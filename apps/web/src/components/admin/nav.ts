@@ -120,3 +120,8 @@ export function navFor(role: 'ops' | 'support' | 'super_admin'): AdminNavGroup[]
 export function findNavItem(pathname: string): AdminNavItem | undefined {
   return ADMIN_NAV.flatMap((g) => g.items).find((i) => i.href === pathname);
 }
+
+/** The rail group a section belongs to; PageHeader shows it as the eyebrow (admin shell 31.2). */
+export function groupFor(pathname: string): string | undefined {
+  return ADMIN_NAV.find((g) => g.items.some((i) => i.href === pathname))?.label;
+}

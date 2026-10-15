@@ -1,0 +1,54 @@
+/* Toast (kit 40.37). Bottom of the content column, 24 from the edge. */
+.host {
+  position: fixed;
+  left: var(--tv-layout-gutter);
+  right: var(--tv-layout-gutter);
+  bottom: var(--tv-space-24);
+  z-index: var(--tv-z-toast);
+  display: flex;
+  justify-content: flex-start;
+  pointer-events: none;
+}
+@media (min-width: 1024px) {
+  .host {
+    left: calc(var(--tv-layout-side-nav-width) + var(--tv-layout-gutter));
+  }
+}
+.toast {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--tv-space-16);
+  width: 100%;
+  max-width: var(--tv-dialog-max-width);
+  padding: var(--tv-space-12) var(--tv-space-16);
+  border-radius: var(--tv-radius-tile);
+  background: var(--tv-surface-inverse);
+  color: var(--tv-text-on-inverse);
+  box-shadow: var(--tv-shadow-lift);
+  font-size: var(--tv-type-small-size);
+  line-height: var(--tv-type-small-line);
+}
+.action {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--tv-target-min);
+  min-height: var(--tv-target-min);
+  margin: calc(-1 * var(--tv-space-12)) calc(-1 * var(--tv-space-8)) calc(-1 * var(--tv-space-12)) 0;
+  padding: 0 var(--tv-space-8);
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: var(--tv-font-weight-medium);
+  text-decoration: underline;
+  text-underline-offset: var(--tv-border-focus-offset);
+  cursor: pointer;
+}
+.action:focus-visible {
+  outline: var(--tv-border-width-focus) solid var(--tv-text-on-inverse);
+  outline-offset: calc(-1 * var(--tv-border-focus-offset));
+}

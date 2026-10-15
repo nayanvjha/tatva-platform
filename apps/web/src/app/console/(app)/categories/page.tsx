@@ -34,7 +34,7 @@ export default async function CategoriesPage({
   if (!res.ok && res.status === 403) {
     return (
       <>
-        <PageHeader eyebrow="ADM-14" title="Categories" />
+        <PageHeader eyebrow="Platform" title="Categories" />
         <NotAvailable title="Your role cannot open categories" code="STAFF_ROLE_REQUIRED">
           Ask a super admin if you need access.
         </NotAvailable>
@@ -76,7 +76,7 @@ export default async function CategoriesPage({
   return (
     <>
       <PageHeader
-        eyebrow="ADM-14"
+        eyebrow="Platform"
         title="Categories"
         actions={canEdit ? <AddCategory role={me.role} /> : undefined}
       />

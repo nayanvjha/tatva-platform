@@ -20,7 +20,8 @@ export function buttonClass(variant: Variant = 'primary', size: 'sm' | 'md' = 'm
 
 /**
  * Button (06 §12.7). Disabled uses aria-disabled so the reason stays reachable by keyboard;
- * navigation uses <a> (ButtonLink).
+ * navigation uses <a> (ButtonLink). Loading keeps the width and can swap the label for its
+ * present participle (`loadingLabel`).
  */
 export function Button({
   variant = 'primary',
@@ -28,6 +29,7 @@ export function Button({
   icon,
   disabled,
   loading,
+  loadingLabel,
   children,
   onClick,
   ...rest
@@ -37,6 +39,8 @@ export function Button({
   /** An icon element, e.g. <ShieldCheck size={20} strokeWidth={1.5} aria-hidden />. */
   icon?: ReactNode;
   loading?: boolean;
+  /** The present participle shown while loading, e.g. "Signing in" (kit Button). */
+  loadingLabel?: ReactNode;
   children: ReactNode;
   ref?: Ref<HTMLButtonElement>;
 }) {
@@ -51,7 +55,7 @@ export function Button({
       onClick={inactive ? (e) => e.preventDefault() : onClick}
     >
       {loading ? <span className={styles.spinner} aria-hidden="true" /> : icon}
-      {children}
+      {loading && loadingLabel ? loadingLabel : children}
     </button>
   );
 }

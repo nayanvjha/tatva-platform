@@ -11,3 +11,6 @@
   display: grid;
   gap: var(--tv-space-12);
 }
+.narrow {
+  max-width: calc(var(--tv-space-80) * 4);
+}

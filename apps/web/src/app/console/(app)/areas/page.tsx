@@ -21,7 +21,7 @@ export default async function AreasPage() {
   if (!res.ok && res.status === 403) {
     return (
       <>
-        <PageHeader eyebrow="ADM-15" title="Areas" />
+        <PageHeader eyebrow="Platform" title="Areas" />
         <NotAvailable title="Your role cannot open areas" code="STAFF_ROLE_REQUIRED">
           Areas are managed by a super admin; ops can read them.
         </NotAvailable>
@@ -50,7 +50,7 @@ export default async function AreasPage() {
   const rows = res.ok ? res.data.data : [];
   return (
     <>
-      <PageHeader eyebrow="ADM-15" title="Areas" actions={<AddArea canEdit={isSuper} />} />
+      <PageHeader eyebrow="Platform" title="Areas" actions={<AddArea canEdit={isSuper} />} />
       {isSuper ? null : (
         <p className={styles.note}>Read only. Adding and editing areas: {SUPER_ONLY}</p>
       )}

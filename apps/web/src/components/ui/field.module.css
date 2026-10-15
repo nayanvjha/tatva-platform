@@ -49,6 +49,42 @@
 .input:disabled {
   color: var(--tv-text-disabled);
   background: var(--tv-bg-subtle);
+  border-color: var(--tv-border-default);
+}
+/* Read-only keeps the value in primary ink; only the fill and edge change (kit is-readonly). */
+.input:read-only:not(:disabled):not(select) {
+  background: var(--tv-bg-subtle);
+  border-color: var(--tv-border-default);
+}
+
+/* PasswordField: the show or hide control sits inside the field's right edge, 44 × 44. */
+.box {
+  position: relative;
+  display: flex;
+}
+.box .input {
+  flex: 1;
+  min-width: 0;
+  padding-right: calc(var(--tv-target-min) + var(--tv-space-4));
+}
+.reveal {
+  position: absolute;
+  top: 50%;
+  right: var(--tv-space-4);
+  transform: translateY(-50%);
+  display: inline-grid;
+  place-items: center;
+  width: var(--tv-target-min);
+  height: var(--tv-target-min);
+  border: 0;
+  border-radius: var(--tv-radius-ctl);
+  background: transparent;
+  color: var(--tv-text-tertiary);
+  cursor: pointer;
+}
+.reveal:focus-visible {
+  outline: var(--tv-border-width-focus) solid var(--tv-focus-ring);
+  outline-offset: calc(-1 * var(--tv-border-width-focus));
 }
 .check {
   display: flex;

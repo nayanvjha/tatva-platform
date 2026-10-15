@@ -1,28 +1,50 @@
+/* FilterTabs (kit .k-filtertabs): 44 high, small 500, tertiary ink, 2 px bronze underline. */
 .tabs {
   display: flex;
-  flex-wrap: wrap;
   gap: var(--tv-space-4);
+  overflow-x: auto;
+  border-bottom: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+  scrollbar-width: none;
 }
 .tab {
+  flex: none;
   display: inline-flex;
   align-items: center;
-  min-height: var(--tv-chip-height);
-  padding: 0 var(--tv-chip-padding-x);
-  border: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
-  border-radius: var(--tv-radius-ctl);
-  color: var(--tv-text-secondary);
+  gap: var(--tv-space-8);
+  min-height: var(--tv-target-min);
+  padding: 0 var(--tv-space-12);
+  border-bottom: var(--tv-border-width-indicator) solid transparent;
+  color: var(--tv-text-tertiary);
   font-size: var(--tv-type-small-size);
+  line-height: var(--tv-type-small-line);
+  font-weight: var(--tv-font-weight-medium);
+  white-space: nowrap;
   text-decoration: none;
 }
-.tab:hover {
-  background: var(--tv-bg-subtle);
+@media (hover: hover) {
+  .tab:hover {
+    color: var(--tv-text-primary);
+  }
 }
 .tab[aria-current='page'] {
-  border-color: var(--tv-border-selected);
-  background: var(--tv-action-selected-bg);
-  color: var(--tv-action-selected-text);
+  color: var(--tv-text-primary);
+  border-bottom-color: var(--tv-action-primary-bg);
 }
 .tab:focus-visible {
   outline: var(--tv-border-width-focus) solid var(--tv-focus-ring);
-  outline-offset: var(--tv-border-focus-offset);
+  outline-offset: calc(-1 * var(--tv-border-width-focus));
+}
+/* Neutral count badge (kit k-badge--neutral): 20 high, padding 8, caption 500, tabular. */
+.count {
+  display: inline-grid;
+  place-items: center;
+  min-width: var(--tv-badge-min-size);
+  min-height: var(--tv-badge-min-size);
+  padding: 0 var(--tv-space-8);
+  border-radius: var(--tv-radius-ctl);
+  background: var(--tv-status-neutral-bg);
+  color: var(--tv-status-neutral-text);
+  font-size: var(--tv-type-caption-size);
+  line-height: var(--tv-type-caption-line);
+  font-variant-numeric: var(--tv-type-numeric);
 }

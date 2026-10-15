@@ -33,7 +33,7 @@ export default async function ImageReviewPage() {
   if (!res.ok && res.status === 403) {
     return (
       <>
-        <PageHeader eyebrow="ADM-21" title="Image review" />
+        <PageHeader eyebrow="Waiting on us" title="Image review" />
         <NotAvailable title="Your role cannot open image review" code="STAFF_ROLE_REQUIRED">
           Image review is for ops, support and super admins.
         </NotAvailable>
@@ -59,7 +59,7 @@ export default async function ImageReviewPage() {
   const rows = res.ok ? res.data.data : [];
   return (
     <>
-      <PageHeader eyebrow="ADM-21" title="Image review" />
+      <PageHeader eyebrow="Waiting on us" title="Image review" />
       <DataTable
         caption="Images waiting for review, oldest first"
         columns={columns}

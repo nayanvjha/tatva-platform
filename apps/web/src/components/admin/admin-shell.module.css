@@ -117,15 +117,12 @@
 }
 
 .topbar {
-  position: sticky;
-  top: 0;
-  /* Above in-page sticky elements such as table headers. */
-  z-index: var(--tv-z-nav);
   display: flex;
   align-items: center;
   gap: var(--tv-space-8);
-  min-height: var(--tv-layout-nav-height);
-  padding: 0 var(--tv-layout-gutter);
+  /* 56 high with 40 side padding (admin shell sheet, x-topbar). */
+  min-height: var(--tv-space-56);
+  padding: 0 var(--tv-space-20);
   background: var(--tv-bg-page);
   border-bottom: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
 }
@@ -149,11 +146,25 @@
   }
 }
 
+/* The top bar and the offline banner stay in view, above in-page sticky table headers. */
+.topStack {
+  position: sticky;
+  top: 0;
+  z-index: var(--tv-z-nav);
+}
+
+/* Page padding 32 top, 48 bottom; side gutter 40, 64 at 1280 (admin shell sheet, x-page). */
 .content {
   width: 100%;
   min-width: 0;
   max-width: var(--tv-layout-content-max);
-  padding: var(--tv-space-24) var(--tv-layout-gutter) var(--tv-space-64);
+  padding: var(--tv-space-32) var(--tv-layout-gutter) var(--tv-space-48);
+}
+
+@media (min-width: 768px) {
+  .topbar {
+    padding: 0 var(--tv-space-40);
+  }
 }
 
 @media (min-width: 1024px) {

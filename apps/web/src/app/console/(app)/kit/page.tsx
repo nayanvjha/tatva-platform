@@ -1,11 +1,18 @@
 import { CircleAlert, Clock, ShieldCheck } from 'lucide-react';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
+import { FilterTabs } from '@/components/admin/FilterTabs';
+import { OfflineBannerView } from '@/components/admin/OfflineBanner';
 import { PageHeader } from '@/components/admin/PageHeader';
+import { Avatar } from '@/components/ui/Avatar';
 import { Button } from '@/components/ui/Button';
 import { DataTable } from '@/components/ui/DataTable';
+import { SearchField } from '@/components/ui/SearchField';
+import { Skeleton } from '@/components/ui/Skeleton';
 import { Banner, StatusPill } from '@/components/ui/Status';
+import { ToastView } from '@/components/ui/Toast';
 import { DialogDemo } from './DialogDemo';
+import { KitDemos } from './KitDemos';
 import styles from './kit.module.css';
 
 export const metadata: Metadata = { title: { absolute: 'Component kit · Tatva operations' } };
@@ -69,8 +76,50 @@ export default function KitPage() {
   ];
   return (
     <>
-      <PageHeader eyebrow="Development only" title="Component kit" />
+      <PageHeader
+        eyebrow="Development only"
+        title="Component kit"
+        description="Every console kit part and state, for visual QA. Sample data."
+        actions={<Button size="sm">Add category</Button>}
+      />
       <div className={styles.stack}>
+        <OfflineBannerView />
+        <PageHeader
+          eyebrow="Waiting on us / Verifications"
+          title="Case page header with its rule"
+          ruled
+        />
+        <FilterTabs
+          label="Verification status"
+          current="pending"
+          tabs={[
+            { href: '/kit', label: 'All', value: undefined, count: 17 },
+            { href: '/kit?s=pending', label: 'Pending', value: 'pending', count: 12 },
+            { href: '/kit?s=more', label: 'Needs more', value: 'more', count: 5 },
+          ]}
+        />
+        <KitDemos />
+        <section className={styles.row} aria-label="Avatars">
+          <Avatar name="Priya Nair" size={24} />
+          <Avatar name="Priya Nair" size={32} />
+          <Avatar name="Priya Nair" size={40} />
+          <Avatar name="Priya Nair" size={56} />
+          <Avatar name="Priya Nair" size={96} />
+          <Avatar name="Priya Nair" size={56} loading />
+        </section>
+        <section className={styles.list} aria-label="Skeletons">
+          <Skeleton variant="text" />
+          <Skeleton variant="avatar" />
+          <Skeleton variant="row" />
+          <Skeleton variant="pill" />
+          <div className={styles.narrow}>
+            <Skeleton variant="card" />
+          </div>
+        </section>
+        <section className={styles.list} aria-label="Toasts">
+          <ToastView text="Category published" />
+          <ToastView text="Locality turned off" action="Undo" />
+        </section>
         <section className={styles.row}>
           <Button>Verify professional</Button>
           <Button variant="secondary">Ask for more</Button>
@@ -99,6 +148,7 @@ export default function KitPage() {
           />
           <Banner tone="danger" title="Rejected" message="Registration number not found." />
           <Banner tone="success" title="Verified" message="The profile is public." />
+          <Banner tone="neutral" title="Draft saved" />
         </section>
         <DataTable
           caption="Verification queue (sample)"
@@ -108,6 +158,9 @@ export default function KitPage() {
           rowHref={() => '/kit'}
           sort={{ key: 'waiting', dir: 'desc' }}
           sortHref={() => '/kit'}
+          toolbar={
+            <SearchField label="Search by name" placeholder="Search by name" action="/kit" />
+          }
           resultCount="3 cases"
           empty={{ title: 'Nothing waiting', body: 'New verification cases appear here.' }}
           pager={{ range: '1 to 3', nextHref: '/kit' }}

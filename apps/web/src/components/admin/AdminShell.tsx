@@ -8,6 +8,8 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Wordmark } from '../Wordmark';
 import styles from './admin-shell.module.css';
 import { navFor } from './nav';
+import { OfflineBanner } from './OfflineBanner';
+import { ToastProvider } from '../ui/Toast';
 
 const ROLE_LABEL = { ops: 'Operations', support: 'Support', super_admin: 'Super admin' } as const;
 
@@ -115,26 +117,29 @@ export function AdminShell({ me, children }: { me: AdminMe; children: ReactNode 
       </aside>
       {/* While the drawer is open the page behind it is inert: focus cannot leave the drawer. */}
       <div className={styles.main} inert={open}>
-        <header className={styles.topbar}>
-          <button
-            ref={menuButton}
-            type="button"
-            className={styles.menuButton}
-            aria-label={open ? 'Close menu' : 'Open menu'}
-            aria-expanded={open}
-            aria-controls="admin-rail"
-            onClick={() => (open ? close() : setOpen(true))}
-          >
-            {open ? (
-              <X size={24} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" />
-            ) : (
-              <Menu size={24} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" />
-            )}
-          </button>
-          <span className="t-small t-secondary">Tatva operations console</span>
-        </header>
+        <div className={styles.topStack}>
+          <header className={styles.topbar}>
+            <button
+              ref={menuButton}
+              type="button"
+              className={styles.menuButton}
+              aria-label={open ? 'Close menu' : 'Open menu'}
+              aria-expanded={open}
+              aria-controls="admin-rail"
+              onClick={() => (open ? close() : setOpen(true))}
+            >
+              {open ? (
+                <X size={24} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" />
+              ) : (
+                <Menu size={24} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" />
+              )}
+            </button>
+            <span className="t-small t-secondary">Tatva operations console</span>
+          </header>
+          <OfflineBanner />
+        </div>
         <main id="content" className={styles.content} tabIndex={-1}>
-          {children}
+          <ToastProvider>{children}</ToastProvider>
         </main>
       </div>
     </div>

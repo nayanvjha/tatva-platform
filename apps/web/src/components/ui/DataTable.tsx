@@ -20,7 +20,8 @@ export type TableState = 'ready' | 'loading' | 'error';
  * DataTable (06 §12.44): server-rendered; sorting and paging are links, so the URL is the state.
  * A real <table> with column headers and aria-sort; the first cell holds the row link; the first
  * column stays fixed when the table scrolls sideways below 1024 px. States: loading (5 skeleton
- * rows), empty, filtered empty, error.
+ * rows), empty, filtered empty, error. As the kit draws it (k-table), the toolbar (admin
+ * SearchField, 44, and the result count), the table and the pager share one bordered box.
  */
 export function DataTable<Row>({
   caption,
@@ -66,32 +67,39 @@ export function DataTable<Row>({
   }
   if (state === 'ready' && rows.length === 0) {
     return (
-      <div className={styles.table}>
-        {toolbar ? <div className={styles.toolbar}>{toolbar}</div> : null}
-        {filtered ? (
-          <EmptyState
-            icon={CircleAlert}
-            title="No results for these filters"
-            action={
-              clearFiltersHref ? (
-                <ButtonLink href={clearFiltersHref}>Clear filters</ButtonLink>
-              ) : undefined
-            }
-          >
-            Try fewer filters or a different search.
-          </EmptyState>
-        ) : (
-          <EmptyState icon={CircleAlert} title={empty.title}>
-            {empty.body}
-          </EmptyState>
-        )}
+      <div className={`${styles.table} ${styles.frame}`}>
+        {toolbar || resultCount ? (
+          <div className={styles.toolbar}>
+            {toolbar}
+            {resultCount ? <span className={styles.count}>{resultCount}</span> : null}
+          </div>
+        ) : null}
+        <div className={styles.emptyCell}>
+          {filtered ? (
+            <EmptyState
+              icon={CircleAlert}
+              title="No results for these filters"
+              action={
+                clearFiltersHref ? (
+                  <ButtonLink href={clearFiltersHref}>Clear filters</ButtonLink>
+                ) : undefined
+              }
+            >
+              Try fewer filters or a different search.
+            </EmptyState>
+          ) : (
+            <EmptyState icon={CircleAlert} title={empty.title}>
+              {empty.body}
+            </EmptyState>
+          )}
+        </div>
       </div>
     );
   }
 
   const [first, ...rest] = columns;
   return (
-    <div className={styles.table}>
+    <div className={`${styles.table} ${styles.frame}`}>
       {toolbar || resultCount ? (
         <div className={styles.toolbar}>
           {toolbar}

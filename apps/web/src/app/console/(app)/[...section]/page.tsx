@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { findNavItem } from '@/components/admin/nav';
+import { findNavItem, groupFor } from '@/components/admin/nav';
 import { PageHeader } from '@/components/admin/PageHeader';
 import { NotAvailable } from '@/components/states/NotAvailable';
 
@@ -26,7 +26,7 @@ export default async function ConsoleSection({ params }: { params: Promise<Param
   if (!item) notFound();
   return (
     <>
-      <PageHeader eyebrow={item.screen} title={item.label} />
+      <PageHeader eyebrow={groupFor(item.href)} title={item.label} />
       <NotAvailable
         title={`${item.label} is not built yet`}
         code="NOT_BUILT"
