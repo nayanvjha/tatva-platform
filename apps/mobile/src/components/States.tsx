@@ -254,13 +254,40 @@ export function useOffline(): boolean {
 }
 
 /**
+ * Screens whose sheet draws their own offline banner (the sign-in screens) hide the global one
+ * while they are in front: call the returned function to give the global banner back.
+ */
+const ownOffline = { count: 0, listeners: new Set<() => void>() };
+export function claimOfflineBanner(): () => void {
+  ownOffline.count += 1;
+  ownOffline.listeners.forEach((l) => l());
+  return () => {
+    ownOffline.count -= 1;
+    ownOffline.listeners.forEach((l) => l());
+  };
+}
+function useOfflineBannerClaimed(): boolean {
+  const [claimed, setClaimed] = useState(ownOffline.count > 0);
+  useEffect(() => {
+    const l = () => setClaimed(ownOffline.count > 0);
+    ownOffline.listeners.add(l);
+    l();
+    return () => {
+      ownOffline.listeners.delete(l);
+    };
+  }, []);
+  return claimed;
+}
+
+/**
  * A-15 offline banner (06 §12.31): global, neutral. Reading cached screens works; writes are
  * disabled and nothing is queued (MVP-D-053).
  */
 export function OfflineBanner() {
   const offline = useOffline();
+  const claimed = useOfflineBannerClaimed();
   const insets = useSafeAreaInsets();
-  if (!offline) return null;
+  if (!offline || claimed) return null;
   return (
     <View style={[styles.overlay, { paddingTop: insets.top }]}>
       <Banner

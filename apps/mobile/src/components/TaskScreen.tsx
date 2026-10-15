@@ -26,6 +26,10 @@ export function TaskScreen({
   appBarActions,
   appBarAction,
   banner,
+  appBar = true,
+  lead,
+  caption,
+  fill = false,
 }: {
   title: string;
   lede?: ReactNode;
@@ -45,6 +49,14 @@ export function TaskScreen({
   appBarAction?: AppBarTextAction;
   /** Global banner under the app bar (offline, restricted). */
   banner?: ReactNode;
+  /** false draws no app bar at all (A-18, A-05: no back and no bar title, so no empty bar). */
+  appBar?: boolean;
+  /** Content above the title block: ProgressSteps in the body, a banner above the title. */
+  lead?: ReactNode;
+  /** One quiet caption above the rule ("Pick up where you left off."). */
+  caption?: string;
+  /** The content fills the free height (A-06 panels share it equally). */
+  fill?: boolean;
 }) {
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom', 'left', 'right']}>
@@ -52,18 +64,29 @@ export function TaskScreen({
         style={styles.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        <AppBar
-          variant="back"
-          back={canGoBack}
-          onBack={onBack}
-          title={progress ? <ProgressSteps {...progress} /> : appBarTitle}
-          actions={appBarActions}
-          action={appBarAction}
-        />
+        {appBar ? (
+          <AppBar
+            variant="back"
+            back={canGoBack}
+            onBack={onBack}
+            title={progress ? <ProgressSteps {...progress} /> : appBarTitle}
+            actions={appBarActions}
+            action={appBarAction}
+          />
+        ) : null}
         {banner}
-        <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
-          <View style={styles.column}>
+        <ScrollView
+          contentContainerStyle={[styles.scroll, !appBar && styles.scrollBare]}
+          keyboardShouldPersistTaps="handled"
+        >
+          <View style={[styles.column, fill && styles.fill]}>
+            {lead}
             <View style={styles.titles}>
+              {caption ? (
+                <Text variant="caption" tone="tertiary">
+                  {caption}
+                </Text>
+              ) : null}
               <View style={styles.rule} />
               {context ? (
                 <Text variant="eyebrow" style={styles.context}>
@@ -101,7 +124,9 @@ const styles = StyleSheet.create({
     paddingTop: space[8],
     paddingBottom: space[24],
   },
+  scrollBare: { paddingTop: space[24] },
   column: { width: '100%', maxWidth: size.readingMax, alignSelf: 'center', gap: space[24] },
+  fill: { flex: 1 },
   titles: { gap: space[8] },
   rule: {
     width: space[32],
