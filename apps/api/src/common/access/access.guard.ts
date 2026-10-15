@@ -179,13 +179,16 @@ export class AccessGuard implements CanActivate {
     }
     const token = cookieValue(req, ADMIN_SESSION_COOKIE);
     if (!token) throw new ApiError('UNAUTHENTICATED');
-    const session = await this.staffSessions.resolve(token);
-    if (!session) throw new ApiError('SESSION_EXPIRED');
+    const resolved = await this.staffSessions.resolveWithReason(token);
+    if (!('session' in resolved))
+      throw new ApiError('SESSION_EXPIRED', { reason: resolved.expired });
+    const { session } = resolved;
     const [staff] = await this.db.db
       .select({ role: schema.staff.role, status: schema.staff.status })
       .from(schema.staff)
       .where(eq(schema.staff.id, session.staffId));
-    if (!staff || staff.status !== 'active') throw new ApiError('SESSION_EXPIRED');
+    if (!staff || staff.status !== 'active')
+      throw new ApiError('SESSION_EXPIRED', { reason: 'revoked' });
     req.actor = {
       kind: 'staff',
       staffId: session.staffId,

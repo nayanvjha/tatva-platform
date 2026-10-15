@@ -214,6 +214,31 @@ describe('staff realm guards', () => {
     expect(String(out.headers['set-cookie'])).toMatch(/__Host-tatva_admin=;/);
     await request(server()).get('/api/v1/admin/me').set('Cookie', cookie).expect(401);
   });
+
+  it('says why a session ended: idle, 8 hours or revoked (ADM-01 notices)', async () => {
+    const reasonFor = async (cookie: string) => {
+      const res = await request(server()).get('/api/v1/admin/me').set('Cookie', cookie).expect(401);
+      expect(res.body.error.code).toBe('SESSION_EXPIRED');
+      return res.body.error.details.reason as string;
+    };
+    const idle = await onboard('ops10@tatva.test');
+    await h.db.sql`UPDATE staff_sessions SET last_seen_at = now() - interval '31 minutes'
+      WHERE staff_id = (SELECT id FROM staff WHERE email = 'ops10@tatva.test')`;
+    expect(await reasonFor(idle.cookie)).toBe('idle');
+    // The idle session is now revoked; a later request still reads as idle.
+    expect(await reasonFor(idle.cookie)).toBe('idle');
+
+    const long = await onboard('ops11@tatva.test');
+    await h.db.sql`UPDATE staff_sessions SET expires_at = now() - interval '1 second'
+      WHERE staff_id = (SELECT id FROM staff WHERE email = 'ops11@tatva.test')`;
+    expect(await reasonFor(long.cookie)).toBe('absolute');
+
+    const elsewhere = await onboard('ops12@tatva.test');
+    await h.db.sql`UPDATE staff_sessions SET revoked_at = now()
+      WHERE staff_id = (SELECT id FROM staff WHERE email = 'ops12@tatva.test')`;
+    expect(await reasonFor(elsewhere.cookie)).toBe('revoked');
+    expect(await reasonFor('__Host-tatva_admin=' + 'x'.repeat(43))).toBe('revoked');
+  });
 });
 
 describe('staff CLI', () => {

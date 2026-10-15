@@ -95,3 +95,13 @@ Records every contract change with date and reason (08 §1.18).
 - `UpdateProfessional.cover_file_id` (uuid or null; own, `cover`, clean and approved).
 - `ProfessionalSelf.cover_file_id`; `cover_image_url` is now filled for the owner with a 5-minute signed link.
 - `AdminFileLink` for `GET /admin/files/{id}` (staff, `X-Access-Reason`).
+
+## 0.13.0 (16 October 2026, design alignment of the admin console)
+
+- `UpdateCategory.if_updated_at` and `PublishCategory { if_updated_at }` (optional): when the category changed after the
+  editor loaded it, the write answers 409 `INVALID_STATE` with `ChangedSince` details
+  (`{ reason: "changed", changed_by, changed_at }`), so ADM-14 can name who saved first (conflict on save).
+- `GET /admin/taxonomy/services` is readable by Support (the ADM-14 editor shows Support the services, read only).
+- 401 `SESSION_EXPIRED` in the staff realm carries `details.reason`: `idle` (30 minutes without activity),
+  `absolute` (8 hours) or `revoked` (signed out elsewhere, account disabled or two-step verification reset), so ADM-01
+  can say why the person was signed out.

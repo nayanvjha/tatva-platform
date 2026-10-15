@@ -238,6 +238,59 @@ describe('ADM-14 categories', () => {
     expect(await auditRows('category.reactivate', target.id)).toHaveLength(1);
   });
 
+  it('refuses a save over a newer version and names who saved first (conflict on save)', async () => {
+    const draft = AdminCategory.parse(
+      (
+        await as('ops')
+          .write('post', '/taxonomy/categories', { slug: 'stairs', name: 'Stairs' }, 'new trade')
+          .expect(201)
+      ).body,
+    );
+    const loaded = draft.updated_at;
+    await new Promise((r) => setTimeout(r, 5));
+    const first = AdminCategory.parse(
+      (
+        await as('super_admin')
+          .write(
+            'patch',
+            `/taxonomy/categories/${draft.id}`,
+            { description: 'Staircases and railings', if_updated_at: loaded },
+            'Description added',
+          )
+          .expect(200)
+      ).body,
+    );
+    expect(first.updated_at).not.toBe(loaded);
+    const stale = await as('ops')
+      .write(
+        'patch',
+        `/taxonomy/categories/${draft.id}`,
+        { description: 'Stairs only', if_updated_at: loaded },
+        'Description shortened',
+      )
+      .expect(409);
+    expect(ErrorEnvelope.parse(stale.body).error).toMatchObject({
+      code: 'INVALID_STATE',
+      details: { reason: 'changed', changed_by: 'Founder Person', changed_at: first.updated_at },
+    });
+    const stalePublish = await as('super_admin')
+      .write('post', `/taxonomy/categories/${draft.id}/publish`, { if_updated_at: loaded }, 'go')
+      .expect(409);
+    expect(ErrorEnvelope.parse(stalePublish.body).error.details).toMatchObject({
+      reason: 'changed',
+    });
+    // Nothing was written by the refused requests.
+    expect(await auditRows('category.update', draft.id)).toHaveLength(1);
+    await as('super_admin')
+      .write(
+        'post',
+        `/taxonomy/categories/${draft.id}/publish`,
+        { if_updated_at: first.updated_at },
+        'Ready',
+      )
+      .expect(200);
+  });
+
   it('answers 404 for an unknown or malformed id', async () => {
     await as('super_admin')
       .write(
@@ -254,8 +307,8 @@ describe('ADM-14 categories', () => {
 });
 
 describe('ADM-14 services', () => {
-  it('support cannot read; ops create inactive; only a super admin edits', async () => {
-    await as('support').get('/taxonomy/services').expect(403);
+  it('support reads; ops create inactive; only a super admin edits', async () => {
+    AdminServiceList.parse((await as('support').get('/taxonomy/services').expect(200)).body);
     const cats = AdminCategoryList.parse(
       (await as('ops').get('/taxonomy/categories?status=active').expect(200)).body,
     );
