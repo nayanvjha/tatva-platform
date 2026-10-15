@@ -1,3 +1,4 @@
+import { normalisePhone } from '@tatva/core';
 import { checkStorageEnv, storageEnvShape } from '@tatva/storage';
 import { z } from 'zod';
 
@@ -60,6 +61,24 @@ export const EnvSchema = z
           .map((o) => o.trim())
           .filter(Boolean),
       ),
+    /**
+     * Test sign-in (D-P0-01): comma-separated phone numbers that receive `OTP_TEST_CODE` instead
+     * of a random code, with no SMS sent. Every other rule (hashing, attempts, lockout, rate
+     * limits, consent) still applies. Local, test and staging only; production refuses it.
+     */
+    OTP_TEST_NUMBERS: z
+      .string()
+      .optional()
+      .transform((v) =>
+        (v ?? '')
+          .split(',')
+          .map((n) => n.trim())
+          .filter(Boolean),
+      ),
+    OTP_TEST_CODE: z
+      .string()
+      .regex(/^\d{6}$/, 'must be 6 digits')
+      .optional(),
     MSG91_AUTH_KEY: z.string().min(10).optional(),
     MSG91_OTP_TEMPLATE_ID: z.string().min(5).optional(),
     MSG91_STEP_UP_TEMPLATE_ID: z.string().min(5).optional(),
@@ -74,6 +93,42 @@ export const EnvSchema = z
         path: ['SMS_PROVIDER'],
         message: 'dev_log is allowed only in local and test',
       });
+    }
+    if (env.OTP_TEST_NUMBERS.length > 0 || env.OTP_TEST_CODE) {
+      if (env.APP_ENV === 'production') {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['OTP_TEST_NUMBERS'],
+          message: 'test sign-in is refused in production',
+        });
+      }
+      if (env.OTP_TEST_NUMBERS.length === 0 || !env.OTP_TEST_CODE) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['OTP_TEST_CODE'],
+          message: 'set both OTP_TEST_NUMBERS and OTP_TEST_CODE, or neither',
+        });
+      }
+      if (env.OTP_TEST_CODE && /^(\d)\1{5}$|^(123456|654321)$/.test(env.OTP_TEST_CODE)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['OTP_TEST_CODE'],
+          message: 'too easy to guess',
+        });
+      }
+      if (env.OTP_TEST_NUMBERS.length > 10) {
+        ctx.addIssue({ code: 'custom', path: ['OTP_TEST_NUMBERS'], message: 'at most 10 numbers' });
+      }
+      for (const n of env.OTP_TEST_NUMBERS) {
+        if (!normalisePhone(n)) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['OTP_TEST_NUMBERS'],
+            message: 'every entry must be an Indian mobile number',
+          });
+          break;
+        }
+      }
     }
     if (env.SMS_PROVIDER === 'disabled' && env.APP_ENV === 'production') {
       ctx.addIssue({

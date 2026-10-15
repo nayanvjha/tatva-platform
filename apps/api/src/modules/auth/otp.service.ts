@@ -60,6 +60,13 @@ export class OtpService {
     private readonly audit: AuditService,
   ) {}
 
+  /** The fixed code for an allow-listed test number (D-P0-01), else null. */
+  private testCodeFor(e164: string): string | null {
+    const { OTP_TEST_NUMBERS: numbers, OTP_TEST_CODE: code } = this.env;
+    if (!code || this.env.APP_ENV === 'production') return null;
+    return numbers.some((n) => normalisePhone(n) === e164) ? code : null;
+  }
+
   phoneHash(e164: string): string {
     return hmacHex(this.env.OTP_HMAC_KEY, `phone:${e164}`);
   }
@@ -122,7 +129,9 @@ export class OtpService {
       `p:${phoneHash}`,
     );
 
-    const code = randomOtp();
+    // Test numbers get the fixed test code and no SMS (D-P0-01); it is stored and checked like any code.
+    const testCode = this.testCodeFor(phone);
+    const code = testCode ?? randomOtp();
     const id = randomUUID();
     await this.db.db.transaction(async (tx) => {
       // A new request supersedes any open challenge for the same phone and purpose (and action).
@@ -142,6 +151,14 @@ export class OtpService {
       });
     });
 
+    if (testCode) {
+      await this.db.db
+        .update(schema.otpChallenges)
+        .set({ smsStatus: 'suppressed' })
+        .where(eq(schema.otpChallenges.id, id));
+      this.logger.log({ phone_last2: phone.slice(-2) }, 'test number: code issued without SMS');
+      return { resend_after_s: policy.resend_after_s, expires_in_s: policy.ttl_s };
+    }
     try {
       const { providerRef } = await this.sms.sendOtp(phone, code, target.purpose);
       await this.db.db

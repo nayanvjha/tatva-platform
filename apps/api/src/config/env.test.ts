@@ -76,6 +76,16 @@ describe('loadEnv', () => {
     );
   });
 
+  it('allows test sign-in numbers outside production only, with a strong code (D-P0-01)', () => {
+    const t = { OTP_TEST_NUMBERS: '9876543210, +91 98765 43211', OTP_TEST_CODE: '482915' };
+    expect(loadEnv({ ...base, ...t }).OTP_TEST_NUMBERS).toEqual(['9876543210', '+91 98765 43211']);
+    expect(() => loadEnv({ ...base, ...t, APP_ENV: 'production' })).toThrow(/OTP_TEST_NUMBERS/);
+    expect(() => loadEnv({ ...base, OTP_TEST_NUMBERS: '9876543210' })).toThrow(/OTP_TEST_CODE/);
+    expect(() => loadEnv({ ...base, ...t, OTP_TEST_CODE: '111111' })).toThrow(/too easy/);
+    expect(() => loadEnv({ ...base, ...t, OTP_TEST_CODE: '12ab56' })).toThrow(/6 digits/);
+    expect(() => loadEnv({ ...base, ...t, OTP_TEST_NUMBERS: '12345' })).toThrow(/Indian mobile/);
+  });
+
   it('caps the settings cache at 60 s (REQ-PLAT-004)', () => {
     expect(() => loadEnv({ ...base, SETTINGS_CACHE_MS: '120000' })).toThrow(EnvError);
   });

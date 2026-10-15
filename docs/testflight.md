@@ -1,5 +1,21 @@
 # TestFlight (iOS)
 
+## Staging app on TestFlight (15 Oct 2026)
+
+The `testflight` profile builds "Tatva (staging)" (`in.tatva.app.staging`) against Railway staging. Sign in with a number from `OTP_TEST_NUMBERS` and the code in `OTP_TEST_CODE` (Railway `api` variables; read them with `railway variables -s api --kv`), D-P0-01.
+
+Run once the Apple Developer membership is active (EAS asks for your Apple ID, password and two-factor code; the agent never handles them):
+
+```bash
+cd apps/mobile
+EAS_PROJECT_ID=568055cd-fd89-41f5-9ff1-a53900730f8a eas build --platform ios --profile testflight --auto-submit-with-profile testflight
+```
+
+JavaScript-only changes after that: `eas update --channel preview --environment preview`.
+
+---
+
+
 What is ready in the repository and what needs the founder. Status 3 October 2026.
 
 ## Ready

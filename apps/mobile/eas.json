@@ -41,10 +41,23 @@
       "env": {
         "APP_ENV": "production"
       }
+    },
+    "testflight": {
+      "extends": "base",
+      "distribution": "store",
+      "autoIncrement": true,
+      "channel": "preview",
+      "environment": "preview",
+      "env": {
+        "APP_ENV": "staging"
+      }
     }
   },
   "submit": {
     "production": {
+      "ios": {}
+    },
+    "testflight": {
       "ios": {}
     }
   }
