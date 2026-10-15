@@ -7,6 +7,7 @@
 | `TATVA-DOCS/14-MVP-DEFINITION/tokens/tatva-tokens.json` | **Machine source of truth**, copied verbatim to `packages/tokens/src/tatva-tokens.json`. Ivory and bronze, from website v6 `base.css` (commit 3ded639). Status in its own header: PROPOSED, pending MVP-D-006 |
 | `TATVA-DOCS/14-MVP-DEFINITION/tokens/tatva-tokens.css` | Reference CSS output, copied verbatim to `packages/tokens/css/tatva-tokens.css` and used by the web |
 | `TATVA-DOCS/14-MVP-DEFINITION/06-TATVA-DESIGN-SYSTEM.md` | Component anatomy and states (AppBar, BottomNav, SideNav, EmptyState, ErrorState, Button, Banner) |
+| `DESIGN/02-DESIGN-SHEETS/src` (design kit, 6 Oct 2026) | **The truth for components since P2.3**: `_kit.css` and `_kit.js` (sizes, states), the controls and content sheets, mobile foundations, admin shell, and `tatva-design-qa.html` (kit decisions, fix round 1). Where it differs from 06, the kit wins |
 | `TATVA-DESIGN/` (7 Sep 2026 artboards) | Layout and composition reference. Its palette (paper `#F3EDE7`, gold `#B58124`, ink-filled buttons, dark admin rail) is **superseded** and not used for colour |
 | `TATVA-DESIGN/02-ASSETS/brand/` | Official wordmark and symbol PNGs (no SVG exists) |
 | `tatva-website` v6 `public/fonts/` | Self-hosted Spectral 500 and IBM Plex Sans 400/500 (web) |
@@ -31,7 +32,7 @@ Drift is tested (`packages/tokens/src/tokens.test.ts`): the generated TS must eq
 | Action | primary bronze `#7D5D2E` with white text; pressed `#6E5228` |
 | Borders | subtle `#E3DCD0`, default `#CFC6B8`, control `#7C7466` |
 | Status | success `#2E7256`, warning `#8A5A10`, danger `#8E1B33`, info `#2F5D7C`, each with a soft background |
-| Type | Spectral 500 for display, title-1, title-2; IBM Plex Sans 400/500 for everything else. Mobile scale display 32/36, title-1 26/32, title-2 21/27, title-3 18/24, body-lg 17/28, body 15/22, small 14/22, caption 13/20, label 15/20, eyebrow 12/20 uppercase. Desktop display 40/44, title-1 32/36 |
+| Type | Spectral 500 for display, title-1, title-2; IBM Plex Sans 400/500 for everything else. Mobile scale display 32/36, title-1 26/32, title-2 21/27, title-3 18/24, body-lg 17/28, body 15/22, small 14/22, caption 13/20, label 15/20, eyebrow 12/20 uppercase. Desktop display 40/44, title-1 32/36. No letter-spacing except the eyebrow (0.12em; QA-10, D-P2-06) |
 | Space | 0, 2, 4, 8, 12, 16, 20, 24, 32, 40, 48, 56, 64, 80 |
 | Radius | control 9999 (pills), card 20, image 16, field 14, tile 12, xs 4 |
 | Elevation | soft (cards, bottom bar), lift (sheets, drawers, dialogs) |
@@ -51,7 +52,35 @@ Drift is tested (`packages/tokens/src/tokens.test.ts`): the generated TS must eq
 | Native theme | `apps/mobile/src/theme/index.ts` | Semantic colours, type roles with em tracking converted to points, elevation |
 | Text, Button, Screen, StatusScreen, BottomNav (guest) | `apps/mobile/src/components`, `src/app/(tabs)/_layout.tsx` | Button: primary and secondary, loading and disabled; BottomNav: white bar, 2 × 24 bronze indicator, labels always visible |
 
-The full component kit (inputs, OTP field, bottom sheet, toast, skeleton, banners, data table, dialog) is P2.
+The full component kit (inputs, OTP field, bottom sheet, toast, skeleton, banners, data table, dialog) is P2, aligned with the design kit in P2.3 (below).
+
+## Kit after P2.3 (16 Oct 2026)
+
+Every component and state is in the galleries: app `/dev/kit` (development builds), console `/kit` (local and test). Record: `docs/phase-02-implementation.md`, section P2.3.
+
+### Native components screens use next
+
+| Component | Props worth knowing |
+|---|---|
+| `AppBar` | `variant` root, back or modal; `title` (string, two lines at most, or a node such as `ProgressSteps`); `back`; `onBack`; `onClose`; `actions` (at most two `{ icon, label, onPress, badge?, selected? }`, the count in the label); `action` (`{ label, onPress, disabled?, loading? }`); `trailing`; `scrolled` |
+| `TaskScreen` | `title`, `lede`, `context`, `footer`, `footerEdge`, `canGoBack`, `onBack`, `progress` (`{ step, total, label }`, drawn in the app bar), `appBarTitle`, `appBarActions`, `appBarAction`, `banner` |
+| `Screen` | `title`, `eyebrow`, `appBar` (AppBar props, root by default, `false` for none), `banner` |
+| `ProgressSteps`, `Timeline` | `step`, `total`, `label`; `steps: { state: done, current, upcoming or blocked; title; detail? }[]` |
+| `Stepper` | `label`, `value` (number or null), `onChange`, `min`, `max`, `noun` ("years" gives "Decrease years"), `helper`, `error`, `disabled` |
+| `OtpField` | `value`, `onChangeText`, `state` (default, verifying, invalid, expired, locked, success), `message` (tries left, countdown), `label` |
+| `PhoneField` | `value` (10 digits), `onChangeText`, `helper`, `error`, `disabled`; `normaliseIndianMobile`, `groupIndianMobile` |
+| `TextField` | `disabled` and `readOnly` differ; `status` validating or success; `action` (`{ label, onPress, icon? }`, 44 target) |
+| `Checkbox`, `Radio`, `ChoiceCard`, `Switch` | `checked="mixed"`; `disabled` with `reason` (or `disabledReason`); ChoiceCard `image` (A-06 picture panels); Switch `error` |
+| `Select`, `SearchField` | Select `disabled`, `helper`, `loading`, `loadError`, `noMatchHint`; SearchField `disabled`, `disabledReason`, `onFilters`, `filterCount` |
+| `ListRow`, `Disclosure` | `value`, `badge`, `disabledReason`, `expanded`; `Disclosure` for the A-18 notice sections |
+| `IconButton` | `variant` plain, on-image, filled, outline; `selected` (soft bronze fill); `badge` |
+| `Banner`, `Dialog`, `Skeleton`, `ErrorState`, `UploadRow` | Banner `onDismiss`; Dialog `banner`, `children`, `submittingLabel`; Skeleton `preset` card, image, row; ErrorState `retrying` (region retry is secondary); UploadRow phases `queued`, `too_large`, `wrong_type` |
+
+Large text: the bottom bar labels stop at 115 percent (`TAB_LABEL_MAX_SCALE`); everything else grows, so controls use minimum heights. Fonts are embedded at build time (D-P2-07).
+
+### Web console parts
+
+`OtpField` (with `onComplete`), `ToastProvider` and `useToast` (mounted in AdminShell), `Tabs`, `SearchField` (admin, a GET form for the DataTable toolbar), `Avatar`, `Skeleton`, `PasswordField`, `Button loadingLabel`, `Banner global`, `FilterTabs` with counts, `PageHeader` (`eyebrow` is the rail group, `ruled` for case pages, `description`), `OfflineBanner`. Shell: top bar 56 high with 40 side padding, page padding 32 top and 48 bottom.
 
 ## Conflicts recorded
 
@@ -62,3 +91,6 @@ The full component kit (inputs, OTP field, bottom sheet, toast, skeleton, banner
 | Tab bar: TATVA-DESIGN "Activity/Leads/Projects" tabs, no indicator vs 06 §12.4 tabs and bronze indicator | 06 §12.4 (MVP navigation) | D-P1-13 |
 | A-15 offline copy says actions "wait until you're back" (implies queueing) vs MVP-D-053 (nothing queued) | MVP copy when A-15 is built (P2/P3) | noted |
 | A-23 Maintenance has no drawing | Built in the Tatva language: bronze rule, Spectral title, one paragraph, one action | D-P1-14 |
+| Phone and code fields: underline composition (TATVA-DESIGN) vs boxed (design kit) | Boxed, as the kit decided | D-P2-08 |
+| Tab bar labels at large text: cap at 115 percent (mobile foundations) vs no cap (file 55.2) | Cap, pending the owner (A11Y-49) | D-P2-11 |
+| UploadRow wrong-type line offers PDF (kit) vs photos only (D-P5-02) | Photos only until the document variant (P7) | D-P2-10 |
