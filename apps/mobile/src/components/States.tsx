@@ -2,9 +2,11 @@ import NetInfo from '@react-native-community/netinfo';
 import {
   CircleAlert,
   CircleCheck,
+  CircleDashed,
+  CircleX,
   Info,
-  TriangleAlert,
   WifiOff,
+  X,
   type LucideIcon,
 } from 'lucide-react-native';
 import { useEffect, useState, type ReactNode } from 'react';
@@ -12,22 +14,26 @@ import { StyleSheet, View, type DimensionValue } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { color, elevation, radius, size, space, toneColor, type Tone } from '@/theme';
 import { Button } from './Button';
+import { IconButton } from './IconButton';
 import { StatusScreen } from './StatusScreen';
 import { Text } from './Text';
 
 const elevationLift = elevation.lift;
 
+/** Banner icons per tone (kit K.banner). */
 const TONE_ICON: Record<Tone, LucideIcon> = {
   success: CircleCheck,
-  warning: TriangleAlert,
-  danger: CircleAlert,
+  warning: CircleAlert,
+  danger: CircleX,
   info: Info,
-  neutral: Info,
+  neutral: CircleDashed,
 };
 
 /**
- * Banner (06 §12.31): status-tone panel with icon, title, message and an optional action.
+ * Banner (06 §12.31, kit 40.36): status-tone panel, padding 12 × 16, radius 12, with icon 20,
+ * title 15/20 500, message, an optional action and, for non-critical banners, a 44 "Dismiss".
  * `role` is status for information that appears on its own; alert only for the user's own action.
+ * Global banners run full width under the app bar, with no radius or edge.
  */
 export function Banner({
   tone,
@@ -37,6 +43,7 @@ export function Banner({
   icon,
   global = false,
   urgent = false,
+  onDismiss,
 }: {
   tone: Tone;
   title: string;
@@ -45,6 +52,7 @@ export function Banner({
   icon?: LucideIcon;
   global?: boolean;
   urgent?: boolean;
+  onDismiss?: () => void;
 }) {
   const c = toneColor[tone];
   const Icon = icon ?? TONE_ICON[tone];
@@ -54,7 +62,14 @@ export function Banner({
       accessibilityLiveRegion={urgent ? 'assertive' : 'polite'}
       style={[styles.banner, { backgroundColor: c.bg }, global && styles.bannerGlobal]}
     >
-      <Icon size={size.iconMd} strokeWidth={size.iconStroke} absoluteStrokeWidth color={c.text} />
+      <View style={styles.bannerIcon}>
+        <Icon
+          size={size.iconMd}
+          strokeWidth={size.iconStroke}
+          absoluteStrokeWidth
+          color={tone === 'neutral' ? color.textSecondary : c.text}
+        />
+      </View>
       <View style={styles.bannerText}>
         <Text variant="label">{title}</Text>
         {message ? (
@@ -64,28 +79,90 @@ export function Banner({
         ) : null}
         {action}
       </View>
+      {onDismiss ? (
+        <View style={styles.dismiss}>
+          <IconButton icon={X} label="Dismiss" iconSize={size.iconMd} onPress={onDismiss} />
+        </View>
+      ) : null}
     </View>
   );
 }
 
+export type SkeletonPreset = 'lines' | 'card' | 'image' | 'row' | 'avatar';
+
 /**
- * Skeleton (06 §12.35): static blocks shaped like the content, shown only if loading takes longer
- * than 300 ms so fast loads never flash. The container is busy; blocks are hidden from readers.
+ * Skeleton (06 §12.35, kit 40.33): static blocks in the sunken ground shaped like the content,
+ * shown only if loading takes longer than 300 ms so fast loads never flash. No shimmer. The
+ * container is busy and labelled "Loading"; blocks are hidden from readers. Presets: `lines`
+ * (text, last line 60%), `card` (4:3 image and three lines, ProfessionalCard), `image` (4:3,
+ * radius 16), `row` (a 56 list row) and `avatar` (circle beside lines).
  */
 export function Skeleton({
   lines = 3,
   avatar = false,
   block,
+  preset,
 }: {
   lines?: number;
   avatar?: boolean;
   block?: number;
+  preset?: SkeletonPreset;
 }) {
   const [shown, setShown] = useState(false);
   useEffect(() => {
     const t = setTimeout(() => setShown(true), 300);
     return () => clearTimeout(t);
   }, []);
+  const kind: SkeletonPreset = preset ?? (avatar ? 'avatar' : 'lines');
+  const textLines = (n: number, widths?: DimensionValue[]) =>
+    Array.from({ length: n }, (_, i) => (
+      <View
+        key={i}
+        style={[
+          styles.bone,
+          styles.line,
+          { width: widths?.[i] ?? ((i === n - 1 ? '60%' : '100%') as DimensionValue) },
+        ]}
+      />
+    ));
+  let shape: ReactNode;
+  if (kind === 'card') {
+    shape = (
+      <View style={styles.skeletonCard} testID="skeleton-card">
+        <View style={[styles.bone, styles.image]} />
+        <View style={styles.skeletonCardBody}>
+          <View style={[styles.bone, styles.titleLine]} />
+          {textLines(2, ['50%', '40%'])}
+        </View>
+      </View>
+    );
+  } else if (kind === 'image') {
+    shape = <View testID="skeleton-image" style={[styles.bone, styles.image]} />;
+  } else if (kind === 'row') {
+    shape = (
+      <View style={styles.skeletonRowItem} testID="skeleton-row">
+        <View style={[styles.bone, styles.rowIcon]} />
+        <View style={styles.flex}>{textLines(1, ['60%'])}</View>
+      </View>
+    );
+  } else {
+    shape = (
+      <>
+        {block ? <View style={[styles.bone, { height: block, borderRadius: radius.img }]} /> : null}
+        <View style={styles.skeletonRow}>
+          {kind === 'avatar' ? (
+            <View
+              style={[
+                styles.bone,
+                { width: size.avatar.md, height: size.avatar.md, borderRadius: radius.ctl },
+              ]}
+            />
+          ) : null}
+          <View style={styles.flex}>{textLines(lines)}</View>
+        </View>
+      </>
+    );
+  }
   return (
     <View accessibilityLabel="Loading" accessibilityState={{ busy: true }} style={styles.skeleton}>
       {shown ? (
@@ -94,31 +171,7 @@ export function Skeleton({
           accessibilityElementsHidden
           style={styles.skeleton}
         >
-          {block ? (
-            <View style={[styles.bone, { height: block, borderRadius: radius.img }]} />
-          ) : null}
-          <View style={styles.skeletonRow}>
-            {avatar ? (
-              <View
-                style={[
-                  styles.bone,
-                  { width: size.avatar.md, height: size.avatar.md, borderRadius: radius.ctl },
-                ]}
-              />
-            ) : null}
-            <View style={styles.flex}>
-              {Array.from({ length: lines }, (_, i) => (
-                <View
-                  key={i}
-                  style={[
-                    styles.bone,
-                    styles.line,
-                    { width: (i === lines - 1 ? '60%' : '100%') as DimensionValue },
-                  ]}
-                />
-              ))}
-            </View>
-          </View>
+          {shape}
         </View>
       ) : null}
     </View>
@@ -126,14 +179,18 @@ export function Skeleton({
 }
 
 /**
- * ErrorState (06 §12.37): what failed, what to do, Try again, and the API code for support.
- * Variants: region (inside a list or card), page, not-available (404 and hidden objects).
+ * ErrorState (06 §12.37, kit 40.35): what failed, what to do, Try again, and the API code for
+ * support, aligned to the leading edge. Variants: region (inside a list or card), page,
+ * not-available (404 and hidden objects). A region sits inside a view that already has its one
+ * primary action, so its retry is secondary md (QA-05); a page keeps the filled lg button.
+ * `retrying` shows the retry loading as "Trying again".
  */
 export function ErrorState({
   title,
   message,
   code,
   onRetry,
+  retrying = false,
   variant = 'region',
   action,
 }: {
@@ -141,11 +198,13 @@ export function ErrorState({
   message: string;
   code?: string;
   onRetry?: () => void;
+  retrying?: boolean;
   variant?: 'region' | 'page' | 'not-available';
   action?: ReactNode;
 }) {
+  const region = variant === 'region';
   return (
-    <View style={[styles.error, variant === 'page' && styles.errorPage]}>
+    <View accessibilityRole="alert" style={[styles.error, variant === 'page' && styles.errorPage]}>
       <View style={styles.errorIcon}>
         <CircleAlert
           size={size.iconLg}
@@ -161,7 +220,15 @@ export function ErrorState({
         {message}
       </Text>
       {onRetry && variant !== 'not-available' ? (
-        <Button label="Try again" onPress={onRetry} />
+        <Button
+          label="Try again"
+          loadingLabel="Trying again"
+          loading={retrying}
+          onPress={onRetry}
+          variant={region ? 'secondary' : 'primary'}
+          size={region ? 'md' : 'lg'}
+          fullWidth={!region}
+        />
       ) : null}
       {action}
       {code ? (
@@ -201,7 +268,7 @@ export function OfflineBanner() {
         tone="neutral"
         icon={WifiOff}
         title="You are offline"
-        message="You can read what is already loaded. Changes are not saved until you reconnect."
+        message="You can read what is already loaded. Connect to make changes."
       />
     </View>
   );
@@ -250,13 +317,17 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   banner: {
     flexDirection: 'row',
+    alignItems: 'flex-start',
     gap: space[12],
-    padding: space[16],
+    paddingVertical: space[12],
+    paddingHorizontal: space[16],
     borderRadius: radius.tile,
     borderWidth: size.hairline,
     borderColor: color.borderSubtle,
   },
-  bannerGlobal: { borderRadius: 0, borderWidth: 0 },
+  bannerGlobal: { borderRadius: 0, borderWidth: 0, paddingHorizontal: space[20] },
+  bannerIcon: { paddingTop: space[2] },
+  dismiss: { marginVertical: -space[12], marginRight: -space[8] },
   overlay: {
     position: 'absolute',
     top: 0,
@@ -270,6 +341,34 @@ const styles = StyleSheet.create({
   skeletonRow: { flexDirection: 'row', gap: space[12] },
   bone: { backgroundColor: color.bgSunken },
   line: { height: space[12], borderRadius: radius.xs, marginBottom: space[8] },
+  titleLine: {
+    height: space[20],
+    width: '70%',
+    borderRadius: radius.xs,
+    marginBottom: space[8],
+  },
+  image: { width: '100%', aspectRatio: 4 / 3, borderRadius: radius.img },
+  skeletonCard: {
+    borderRadius: radius.card,
+    borderWidth: size.hairline,
+    borderColor: color.borderSubtle,
+    backgroundColor: color.surfaceCard,
+    padding: space[16],
+    gap: space[12],
+  },
+  skeletonCardBody: { gap: space[4] },
+  skeletonRowItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space[12],
+    minHeight: size.row,
+  },
+  rowIcon: {
+    width: size.iconMd,
+    height: size.iconMd,
+    borderRadius: radius.xs,
+    marginHorizontal: space[8] + space[2],
+  },
   error: { gap: space[12], paddingVertical: space[24] },
   errorPage: { flex: 1, justifyContent: 'center' },
   errorIcon: {

@@ -11,10 +11,27 @@ import type { UploadState } from '@/lib/upload';
 import { Button } from './Button';
 import { Text } from './Text';
 
+/** Photo limits as the app enforces them before upload (D-P5-02, D-P5-10). */
+export const UPLOAD_LIMIT_MB = 15;
+
+/**
+ * The row also draws three states that never reach the upload pipeline (kit UploadRow): queued
+ * (waiting for its turn), too large and wrong type (refused before upload).
+ */
+export type UploadRowState = Omit<UploadState, 'phase'> & {
+  phase: UploadState['phase'] | 'queued' | 'too_large' | 'wrong_type';
+};
+
 const STATUS: Record<
-  Exclude<UploadState['phase'], 'idle'>,
+  Exclude<UploadRowState['phase'], 'idle'>,
   { line: string; tone: 'secondary' | 'danger' }
 > = {
+  queued: { line: 'Waiting to upload', tone: 'secondary' },
+  too_large: { line: `Photos can be up to ${UPLOAD_LIMIT_MB} MB.`, tone: 'danger' },
+  wrong_type: {
+    line: `Upload a photo (JPEG, PNG, HEIC or WebP) under ${UPLOAD_LIMIT_MB} MB.`,
+    tone: 'danger',
+  },
   preparing: { line: 'Preparing the photo', tone: 'secondary' },
   uploading: { line: 'Uploading', tone: 'secondary' },
   checking: { line: 'Checking the file', tone: 'secondary' },
@@ -38,7 +55,7 @@ export function UploadRow({
   onRetry,
   onRemove,
 }: {
-  state: UploadState;
+  state: UploadRowState;
   /** What the file is, e.g. "Profile image"; file names are never shown or sent. */
   label: string;
   onCancel: () => void;
@@ -57,7 +74,7 @@ export function UploadRow({
         ? Clock
         : state.phase === 'blocked'
           ? ShieldAlert
-          : state.phase === 'failed'
+          : state.phase === 'failed' || state.phase === 'too_large' || state.phase === 'wrong_type'
             ? CircleAlert
             : null;
   return (
@@ -127,7 +144,12 @@ export function UploadRow({
               onPress={onRetry}
             />
           ) : null}
-          {state.phase === 'failed' || state.phase === 'blocked' || state.phase === 'held' ? (
+          {state.phase === 'failed' ||
+          state.phase === 'blocked' ||
+          state.phase === 'held' ||
+          state.phase === 'queued' ||
+          state.phase === 'too_large' ||
+          state.phase === 'wrong_type' ? (
             <Button
               label="Remove"
               variant="tertiary"

@@ -1,6 +1,7 @@
 import type { LucideIcon } from 'lucide-react-native';
+import type { Ref } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
-import { color, radius, size, typography } from '@/theme';
+import { color, radius, size, space, typography } from '@/theme';
 import { Text } from './Text';
 
 export type ButtonVariant =
@@ -53,6 +54,7 @@ export function Button({
   reason,
   fullWidth = true,
   accessibilityHint,
+  ref,
 }: {
   label: string;
   onPress: () => void;
@@ -66,6 +68,8 @@ export function Button({
   reason?: string;
   fullWidth?: boolean;
   accessibilityHint?: string;
+  /** For moving focus, e.g. a destructive dialog puts the first focus on Cancel. */
+  ref?: Ref<View>;
 }) {
   const inactive = disabled || loading;
   const fill = FILL[variant];
@@ -80,6 +84,7 @@ export function Button({
   return (
     <View style={[styles.wrap, fullWidth && styles.full]}>
       <Pressable
+        ref={ref}
         accessibilityRole="button"
         accessibilityLabel={label}
         accessibilityHint={accessibilityHint ?? (disabled ? reason : undefined)}
@@ -106,7 +111,7 @@ export function Button({
               color={textColor}
             />
           ) : null}
-          <Text style={[labelStyle, { color: textColor }]}>
+          <Text style={[labelStyle, styles.label, { color: textColor }]}>
             {loading && loadingLabel ? loadingLabel : label}
           </Text>
         </View>
@@ -123,7 +128,13 @@ export function Button({
 const styles = StyleSheet.create({
   wrap: { gap: size.buttonGap },
   full: { alignSelf: 'stretch' },
-  base: { borderRadius: radius.ctl, alignItems: 'center', justifyContent: 'center' },
+  base: {
+    borderRadius: radius.ctl,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: space[8],
+  },
+  label: { flexShrink: 1, textAlign: 'center' },
   disabled: { backgroundColor: color.bgSubtle, borderColor: color.bgSubtle },
   row: { flexDirection: 'row', alignItems: 'center', gap: size.buttonGap },
 });

@@ -1,23 +1,31 @@
 import { Redirect, router } from 'expo-router';
 import {
+  ArrowUp,
   Bell,
   Bookmark,
+  BookmarkCheck,
+  Ellipsis,
   House,
   Images,
+  Link,
   LogOut,
   MapPin,
+  Search,
   Settings,
   ShieldCheck,
+  ShoppingBag,
   Trash2,
 } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { AppBar } from '@/components/AppBar';
 import { Button } from '@/components/Button';
 import { Checkbox, ChoiceCard, Radio, Switch } from '@/components/Choice';
 import {
   Avatar,
   Badge,
   Card,
+  Disclosure,
   Divider,
   FilterChip,
   ListRow,
@@ -32,15 +40,20 @@ import { EmptyState } from '@/components/EmptyState';
 import { IconButton } from '@/components/IconButton';
 import { Row, Stack } from '@/components/Layout';
 import { BottomSheet, Dialog, useToast } from '@/components/Overlays';
-import { OtpField } from '@/components/OtpField';
+import { OtpField, type OtpState } from '@/components/OtpField';
 import { PhoneField } from '@/components/PhoneField';
+import { ProgressSteps, Timeline } from '@/components/ProgressSteps';
 import { Screen } from '@/components/Screen';
 import { SearchField } from '@/components/SearchField';
 import { Select } from '@/components/Select';
 import { Banner, ErrorState, RestrictedNotice, Skeleton } from '@/components/States';
+import { Stepper } from '@/components/Stepper';
 import { Text } from '@/components/Text';
 import { TextField } from '@/components/TextField';
-import { color, space } from '@/theme';
+import { UploadRow, type UploadRowState } from '@/components/UploadRow';
+import { color, size, space } from '@/theme';
+import roleHomeowner from '../../../assets/role-homeowner.jpg';
+import roleProfessional from '../../../assets/role-professional.jpg';
 
 const LOCALITIES = [
   'DLF Phase 1',
@@ -54,9 +67,29 @@ const LOCALITIES = [
   'Sushant Lok',
 ].map((l) => ({ value: l, label: l }));
 
+const OTP_STATES: { state: OtpState; value: string; message?: string }[] = [
+  { state: 'default', value: '' },
+  { state: 'default', value: '482913' },
+  { state: 'verifying', value: '482913' },
+  { state: 'invalid', value: '482913', message: 'That code is not right. You have 3 tries left.' },
+  { state: 'expired', value: '482913' },
+  { state: 'locked', value: '', message: 'Too many tries. You can try again in 14:59.' },
+  { state: 'success', value: '482913' },
+];
+
+const UPLOAD_BASE = { progress: 0, fileId: null, previewUri: null, message: null };
+const UPLOADS: UploadRowState[] = [
+  { ...UPLOAD_BASE, phase: 'queued', size: 4_404_019 },
+  { ...UPLOAD_BASE, phase: 'uploading', progress: 0.64, size: 4_404_019 },
+  { ...UPLOAD_BASE, phase: 'too_large', size: 23_488_102 },
+  { ...UPLOAD_BASE, phase: 'wrong_type', size: 1_200_000 },
+  { ...UPLOAD_BASE, phase: 'held', size: 2_100_000 },
+];
+
 /**
  * P2 component kit gallery: every component with its states, for visual QA on a device.
- * Development builds only; release builds redirect home.
+ * Development builds only; release builds redirect home. P2.3 adds the AppBar, ProgressSteps,
+ * Timeline, Stepper and every state the 6 Oct 2026 design kit draws.
  */
 export default function Kit() {
   const toast = useToast();
@@ -74,11 +107,25 @@ export default function Kit() {
   const [tab, setTab] = useState<'work' | 'about'>('work');
   const [sheet, setSheet] = useState(false);
   const [dialog, setDialog] = useState(false);
+  const [years, setYears] = useState<number | null>(8);
+  const [team, setTeam] = useState<number | null>(1);
+  const [saved, setSaved] = useState(false);
+  const [banner, setBanner] = useState(true);
 
   if (!__DEV__) return <Redirect href="/" />;
 
   return (
-    <Screen eyebrow="Development only" title="Component kit">
+    <Screen
+      eyebrow="Development only"
+      title="Component kit"
+      appBar={{
+        variant: 'root',
+        actions: [
+          { icon: Search, label: 'Search', onPress: () => toast('Search') },
+          { icon: Bell, label: 'Notifications, 3 unread', badge: 3, onPress: () => undefined },
+        ],
+      }}
+    >
       <Section title="Type">
         <Text variant="display">Display 32</Text>
         <Text variant="title1">Title 1, 26</Text>
@@ -95,6 +142,69 @@ export default function Kit() {
         <Text variant="eyebrow" tone="tertiary">
           Eyebrow 12
         </Text>
+      </Section>
+
+      <Section title="App bar">
+        <View style={styles.frame}>
+          <AppBar
+            variant="root"
+            actions={[
+              { icon: ShoppingBag, label: 'Cart, 2 items', badge: 2, onPress: () => undefined },
+              { icon: Bell, label: 'Notifications', onPress: () => undefined },
+            ]}
+          />
+        </View>
+        <View style={styles.frame}>
+          <AppBar variant="back" title="Edit profile" onBack={() => toast('Back')} />
+        </View>
+        <View style={styles.frame}>
+          <AppBar
+            variant="modal"
+            title="Add a project"
+            onClose={() => toast('Closed')}
+            action={{ label: 'Save', onPress: () => toast('Saved') }}
+          />
+        </View>
+        <View style={styles.frame}>
+          <AppBar
+            variant="back"
+            scrolled
+            title="Three-bedroom apartment on Golf Course Road, Sector 56"
+            onBack={() => undefined}
+            actions={[{ icon: Ellipsis, label: 'More options', onPress: () => undefined }]}
+          />
+        </View>
+        <View style={styles.frame}>
+          <AppBar
+            variant="back"
+            onBack={() => undefined}
+            title={<ProgressSteps step={3} total={7} label="Service area" />}
+          />
+        </View>
+      </Section>
+
+      <Section title="Progress">
+        <ProgressSteps step={1} total={7} label="Professional intro" />
+        <ProgressSteps step={4} total={7} label="Services" />
+        <ProgressSteps step={7} total={7} label="Profile preview" />
+        <Timeline
+          steps={[
+            { state: 'done', title: 'Documents received', detail: 'Thu 2 Oct 2026' },
+            { state: 'current', title: 'In review', detail: 'Started Fri 3 Oct 2026' },
+            { state: 'upcoming', title: 'Decision', detail: 'Not yet' },
+          ]}
+        />
+        <Timeline
+          steps={[
+            { state: 'done', title: 'Documents received', detail: 'Thu 2 Oct 2026' },
+            {
+              state: 'blocked',
+              title: 'Needs more from you',
+              detail: 'Mon 6 Oct 2026. Your business proof needs a new copy.',
+            },
+            { state: 'upcoming', title: 'Decision', detail: 'Not yet' },
+          ]}
+        />
       </Section>
 
       <Section title="Buttons">
@@ -121,17 +231,44 @@ export default function Kit() {
           icon={Trash2}
           onPress={() => setDialog(true)}
         />
-        <Row gap={8}>
-          <IconButton icon={Bell} label="Notifications" onPress={() => undefined} />
-          <IconButton icon={Bookmark} label="Save" selected onPress={() => undefined} />
+        <Row gap={8} wrap>
+          <IconButton icon={Ellipsis} label="More options" onPress={() => undefined} />
+          <IconButton
+            icon={Bell}
+            label="Notifications, 3 unread"
+            badge={3}
+            onPress={() => undefined}
+          />
+          <IconButton
+            icon={saved ? BookmarkCheck : Bookmark}
+            label={saved ? 'Saved to a board' : 'Save to a board'}
+            selected={saved}
+            onPress={() => setSaved((s) => !s)}
+          />
           <IconButton icon={Settings} label="Settings" loading onPress={() => undefined} />
+          <IconButton icon={Ellipsis} label="More options" disabled onPress={() => undefined} />
+          <IconButton
+            icon={ArrowUp}
+            label="Send message"
+            variant="filled"
+            iconSize={20}
+            onPress={() => undefined}
+          />
+          <IconButton
+            icon={ArrowUp}
+            label="Send message"
+            variant="filled"
+            iconSize={20}
+            disabled
+            onPress={() => undefined}
+          />
           <View style={styles.imageBack}>
             <IconButton icon={Images} label="Photos" variant="on-image" onPress={() => undefined} />
           </View>
         </Row>
       </Section>
 
-      <Section title="Inputs">
+      <Section title="Text fields">
         <TextField
           label="Your name"
           value={name}
@@ -143,25 +280,103 @@ export default function Kit() {
           label="Your name"
           value="A"
           onChangeText={() => undefined}
-          error="Use at least 2 characters."
+          error="Enter your name as you want professionals to see it."
         />
         <TextField
-          label="About you"
+          label="Call link"
+          value="https://meet.google.com/kzr-pfhd-wqe"
+          onChangeText={() => undefined}
+          status="validating"
+          helper="Checking the link"
+        />
+        <TextField
+          label="Call link"
+          value="https://meet.google.com/kzr-pfhd-wqe"
+          onChangeText={() => undefined}
+          status="success"
+          helper="This link can be shared."
+        />
+        <TextField
+          label="Call link"
+          value=""
+          placeholder="Paste a meeting link"
+          onChangeText={() => undefined}
+          helper="Google Meet or Zoom links only."
+          action={{ label: 'Paste', onPress: () => toast('Pasted') }}
+        />
+        <TextField
+          label="Call link"
+          value="https://meet.google.com/kzr"
+          onChangeText={() => undefined}
+          action={{ label: 'Clear link', icon: Link, onPress: () => undefined }}
+        />
+        <TextField
+          label="Business name"
+          value="Studio Aangan"
+          disabled
+          onChangeText={() => undefined}
+          helper="Locked while your documents are in review."
+        />
+        <TextField
+          label="Category key"
+          value="interior-designer"
+          readOnly
+          onChangeText={() => undefined}
+          helper="Set when the category was created."
+        />
+        <TextField
+          label="About your practice"
           value={bio}
           onChangeText={setBio}
           multiline
           maxLength={400}
           showCounter
           optional
+          helper="For example: what you do best and where you work."
         />
-        <TextField label="City" value="Gurugram" readOnly onChangeText={() => undefined} />
-        <PhoneField value={phone} onChangeText={setPhone} />
+      </Section>
+
+      <Section title="Phone and code">
+        <PhoneField
+          value={phone}
+          onChangeText={setPhone}
+          helper="We will send a 6-digit code by SMS."
+        />
+        <PhoneField
+          value="987654321"
+          onChangeText={() => undefined}
+          error="Enter all 10 digits of your mobile number."
+        />
+        <PhoneField value="9876543210" onChangeText={() => undefined} disabled />
         <OtpField value={otp} onChangeText={setOtp} />
+        {OTP_STATES.map((o, i) => (
+          <OtpField
+            key={i}
+            value={o.value}
+            onChangeText={() => undefined}
+            state={o.state}
+            message={o.message}
+          />
+        ))}
+      </Section>
+
+      <Section title="Select, search, stepper">
         <SearchField
           value={query}
           onChangeText={setQuery}
           label="Search professionals"
-          placeholder="Search by name or trade"
+          placeholder="Search by name, category or service"
+          onFilters={() => toast('Filters')}
+          filterCount={2}
+        />
+        <SearchField
+          value=""
+          onChangeText={() => undefined}
+          label="Search professionals"
+          placeholder="Search by name, category or service"
+          disabled
+          disabledReason="You are offline. Connect to search."
+          onFilters={() => undefined}
         />
         <Select label="Locality" value={locality} onChange={setLocality} options={LOCALITIES} />
         <Select
@@ -171,6 +386,46 @@ export default function Kit() {
           options={LOCALITIES}
           error="Choose where your home is."
         />
+        <Select
+          label="Locality"
+          value={null}
+          onChange={() => undefined}
+          options={LOCALITIES}
+          disabled
+          helper="Choose a city first."
+        />
+        <Stepper
+          label="Years of experience"
+          noun="years"
+          value={years}
+          onChange={setYears}
+          max={60}
+        />
+        <Stepper
+          label="Team size"
+          noun="team size"
+          value={team}
+          onChange={setTeam}
+          min={1}
+          max={500}
+          helper="Include yourself."
+        />
+        <Stepper
+          label="Years of experience"
+          noun="years"
+          value={140}
+          onChange={() => undefined}
+          max={60}
+          error="Enter a number from 0 to 60."
+        />
+        <Stepper
+          label="Years of experience"
+          noun="years"
+          value={9}
+          onChange={() => undefined}
+          disabled
+          helper="Locked while your documents are in review."
+        />
       </Section>
 
       <Section title="Choices">
@@ -179,27 +434,72 @@ export default function Kit() {
           checked={agree}
           onChange={setAgree}
         />
-        <Checkbox label="Disabled option" checked={false} onChange={() => undefined} disabled />
+        <Checkbox label="All services" checked="mixed" onChange={() => undefined} />
+        <Checkbox
+          label="Home automation"
+          checked={false}
+          onChange={() => undefined}
+          disabled
+          reason="Not offered in your category."
+        />
         <View accessibilityRole="radiogroup">
-          <Radio label="Spam" selected={radio === 'a'} onSelect={() => setRadio('a')} />
-          <Radio label="Abuse" selected={radio === 'b'} onSelect={() => setRadio('b')} />
+          <Radio label="Builder floor" selected={radio === 'a'} onSelect={() => setRadio('a')} />
+          <Radio label="Apartment" selected={radio === 'b'} onSelect={() => setRadio('b')} />
+          <Radio
+            label="Villa"
+            selected={false}
+            onSelect={() => undefined}
+            disabled
+            reason="Not available in this locality."
+          />
         </View>
         <ChoiceCard
-          title="I am a homeowner"
-          description="Find and talk to verified professionals."
+          title="I am planning work on my home"
+          description="Find and message verified professionals."
           selected={role === 'homeowner'}
           onSelect={() => setRole('homeowner')}
           icon={<House size={24} strokeWidth={1.5} color={color.textSecondary} />}
         />
         <ChoiceCard
           title="I am a professional"
-          description="Show your verified work to homeowners."
-          selected={role === 'professional'}
-          onSelect={() => setRole('professional')}
+          description="Show your work and receive enquiries."
+          selected={false}
+          onSelect={() => undefined}
+          disabled
+          reason="Professional sign-up opens in Gurugram first."
         />
-        <Switch label="Message notifications" value={push} onChange={setPush} />
+        <Row gap={12} align="stretch">
+          <ChoiceCard
+            title="Planning my home"
+            description="Find verified professionals."
+            image={roleHomeowner}
+            selected={role === 'homeowner'}
+            onSelect={() => setRole('homeowner')}
+          />
+          <ChoiceCard
+            title="I am a professional"
+            description="Show your work."
+            image={roleProfessional}
+            selected={role === 'professional'}
+            onSelect={() => setRole('professional')}
+          />
+        </Row>
+        <Switch label="New messages" value={push} onChange={setPush} />
         <Switch label="Saving a preference" value onChange={() => undefined} saving />
         <Switch label="Security notices" value onChange={() => undefined} locked />
+        <Switch
+          label="New messages"
+          value={false}
+          onChange={() => undefined}
+          disabled
+          disabledReason="You are offline. Connect to change this."
+        />
+        <Switch
+          label="Verification updates"
+          value={false}
+          onChange={() => undefined}
+          error="We could not save this. Check your connection and try again."
+        />
       </Section>
 
       <Section title="Data display">
@@ -218,25 +518,23 @@ export default function Kit() {
         </Card>
         <VerifiedBadge onPress={() => setSheet(true)} />
         <Row gap={8} wrap>
-          {(
-            [
-              'verification.pending',
-              'verification.needs_more',
-              'verification.verified',
-              'verification.rejected',
-              'file.pending',
-              'portfolio.draft',
-            ] as const
-          ).map((k) => {
+          {Object.keys(STATUS).map((k) => {
             const s = STATUS[k]!;
             return <StatusPill key={k} tone={s.tone} icon={s.icon} label={s.label} />;
           })}
         </Row>
-        <Row gap={12}>
+        <Row gap={12} wrap>
+          <Avatar name="Rahul Mehta" size="xs" />
           <Avatar name="Rahul Mehta" size="sm" />
           <Avatar name="Rahul Mehta" />
+          <Avatar name="Rahul Mehta" size="lg" />
+          <Avatar name="Rahul Mehta" size="xl" />
+          <Avatar name="Loading" size="lg" loading />
           <Avatar name="Broken Image" uri="https://invalid.example/x.jpg" />
+        </Row>
+        <Row gap={12}>
           <Badge count={3} />
+          <Badge count={12} />
           <Badge count={120} />
           <Badge count={7} tone="neutral" />
         </Row>
@@ -259,7 +557,12 @@ export default function Kit() {
           onChange={setTab}
         />
         <View>
-          <ListRow title="Notification preferences" icon={Bell} onPress={() => undefined} />
+          <ListRow
+            title="Notification preferences"
+            icon={Bell}
+            badge={3}
+            onPress={() => undefined}
+          />
           <Divider inset />
           <ListRow
             title="Locality"
@@ -268,25 +571,60 @@ export default function Kit() {
             onPress={() => undefined}
           />
           <Divider inset />
-          <ListRow title="Sign out" icon={LogOut} onPress={() => undefined} />
+          <ListRow title="App version" value="1.0.0" />
+          <Divider inset />
+          <ListRow
+            title="Switch to professional"
+            icon={LogOut}
+            disabled
+            disabledReason="You are offline. Connect to switch."
+            onPress={() => undefined}
+          />
           <Divider inset />
           <ListRow title="Delete account" icon={Trash2} destructive onPress={() => undefined} />
+        </View>
+        <View>
+          <Divider />
+          <Disclosure title="What we collect">
+            <Text variant="small" tone="secondary">
+              [Counsel text: what we collect. Not final.]
+            </Text>
+          </Disclosure>
+          <Divider />
+          <Disclosure title="Why we collect it">
+            <Text variant="small" tone="secondary">
+              [Counsel text: why we collect it. Not final.]
+            </Text>
+          </Disclosure>
+          <Divider />
+        </View>
+        <View>
+          {UPLOADS.map((u, i) => (
+            <UploadRow
+              key={i}
+              state={u}
+              label="Kitchen photo"
+              onCancel={() => undefined}
+              onRetry={() => undefined}
+              onRemove={() => undefined}
+            />
+          ))}
         </View>
       </Section>
 
       <Section title="States">
         <Banner
           tone="info"
-          title="Verification in review"
-          message="We usually decide within a working day."
+          title="Your documents are in review"
+          message="We will tell you when there is a decision."
         />
         <Banner
           tone="warning"
           title="Needs more from you"
-          message="Upload a clearer photo of your ID."
+          message="Your business proof is hard to read."
           action={
             <Button
-              label="Add document"
+              label="Upload a new copy"
               variant="tertiary"
               size="sm"
               fullWidth={false}
@@ -297,28 +635,57 @@ export default function Kit() {
         <Banner
           tone="danger"
           title="Not approved"
-          message="The registration number could not be found."
+          message="We could not confirm your business proof."
         />
-        <Banner tone="success" title="Verified" message="Your profile is now public." />
+        <Banner
+          tone="success"
+          title="Your profile is public"
+          message="Homeowners in Gurugram can now find you."
+        />
+        {banner ? (
+          <Banner
+            tone="neutral"
+            title="Your draft is saved on this phone"
+            message="Publish it when the photos are ready."
+            onDismiss={() => setBanner(false)}
+          />
+        ) : null}
         <RestrictedNotice kind="deletion_pending" />
         <Skeleton avatar lines={3} />
+        <Skeleton preset="card" />
+        <Skeleton preset="image" />
+        <Skeleton preset="row" />
         <EmptyState
           icon={Images}
           title="Add your first project"
-          body="Homeowners decide on real work. Add three or more photos of one project."
+          body="Homeowners look at finished work first. Add at least 3 photos of one project."
           action={<Button label="Add a project" size="md" onPress={() => undefined} />}
         />
         <ErrorState
           title="We could not load your messages"
           message="Check your connection and try again."
-          code="NETWORK"
+          code="MSG_LOAD_FAILED"
           onRetry={() => toast('Retrying')}
+        />
+        <ErrorState
+          title="We could not load your messages"
+          message="Check your connection and try again."
+          code="MSG_LOAD_FAILED"
+          retrying
+          onRetry={() => undefined}
+        />
+        <ErrorState
+          variant="page"
+          title="We could not load this project"
+          message="Check your connection and try again."
+          code="PROJECT_LOAD_FAILED"
+          onRetry={() => undefined}
         />
         <ErrorState
           variant="not-available"
           title="This profile is not available"
-          message="It may have been removed or is not public."
-          code="NOT_FOUND"
+          message="Go back to Discover to find verified professionals."
+          code="NOT_AVAILABLE"
           action={
             <Button
               label="Back to Discover"
@@ -365,8 +732,9 @@ export default function Kit() {
       <Dialog
         visible={dialog}
         title="Delete this project?"
-        body="Its photos are removed from your profile. This cannot be undone."
+        body="The project and its photos will be removed from your profile. This cannot be undone."
         confirmLabel="Delete project"
+        submittingLabel="Deleting project"
         destructive
         onConfirm={() => {
           setDialog(false);
@@ -393,4 +761,5 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   imageBack: { padding: space[4], backgroundColor: color.bgSunken, borderRadius: space[8] },
+  frame: { borderWidth: size.hairline, borderColor: color.borderSubtle, borderRadius: space[12] },
 });

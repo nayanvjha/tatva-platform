@@ -2,24 +2,34 @@ import type { ReactNode } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { color, size, space } from '@/theme';
+import { AppBar, type AppBarProps } from './AppBar';
 import { Text } from './Text';
 
 /**
- * Root-screen frame: safe areas, page background, gutter, and the screen's single title in
- * the body (06 §12.3: root screens put title-1 in the page). Tablets use the phone layout
- * centred with a maximum width (spec §4.1).
+ * Root-screen frame: safe areas, the AppBar (root variant by default: wordmark and at most two
+ * trailing icons), the page background and gutter, and the screen's single title in the body
+ * (06 §12.3: root screens put title-1 in the page). Tablets use the phone layout centred with a
+ * maximum width (spec §4.1). Pass `appBar={{ variant: 'back' }}` for a pushed screen, or
+ * `appBar={false}` for none.
  */
 export function Screen({
   title,
   eyebrow,
   children,
+  appBar = { variant: 'root' },
+  banner,
 }: {
   title: string;
   eyebrow?: string;
   children: ReactNode;
+  appBar?: AppBarProps | false;
+  /** Global banner under the app bar (offline, restricted). */
+  banner?: ReactNode;
 }) {
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
+      {appBar ? <AppBar {...appBar} /> : null}
+      {banner}
       <ScrollView contentContainerStyle={styles.scroll}>
         <View style={styles.column}>
           {eyebrow && (
@@ -42,9 +52,9 @@ const styles = StyleSheet.create({
   scroll: {
     flexGrow: 1,
     paddingHorizontal: size.gutter,
-    paddingTop: space[24],
+    paddingTop: space[16],
     paddingBottom: space[48],
   },
   column: { width: '100%', maxWidth: size.readingMax, alignSelf: 'center', gap: space[4] },
-  body: { marginTop: space[32], gap: space[24] },
+  body: { marginTop: space[24], gap: space[24] },
 });

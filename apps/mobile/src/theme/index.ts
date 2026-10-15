@@ -1,15 +1,30 @@
 import { emToPx, tokens } from '@tatva/tokens';
-import type { TextStyle, ViewStyle } from 'react-native';
+import { Platform, type TextStyle, type ViewStyle } from 'react-native';
 
 /**
  * React Native theme built from @tatva/tokens (spec §9 step 1). Screens read semantic names
  * only; no raw hex, spacing or font values in components (token rule, Rapidry lint pattern).
  */
-export const FONT = {
-  display: 'Spectral_500Medium',
-  text: 'IBMPlexSans_400Regular',
-  textMedium: 'IBMPlexSans_500Medium',
-} as const;
+/**
+ * Font family names. The fonts are embedded by the expo-font config plugin (D-P2-07): iOS
+ * names an embedded font by its PostScript name, Android by its file name. The root layout
+ * also registers the same names at runtime, so a binary built before embedding still works.
+ */
+export const FONT = Platform.select({
+  ios: {
+    display: 'Spectral-Medium',
+    text: 'IBMPlexSans-Regular',
+    textMedium: 'IBMPlexSans-Medium',
+  },
+  default: {
+    display: 'Spectral_500Medium',
+    text: 'IBMPlexSans_400Regular',
+    textMedium: 'IBMPlexSans_500Medium',
+  },
+});
+
+/** Large text: the bottom bar labels stop growing at 115 percent (mobile foundations, QA Q33). */
+export const TAB_LABEL_MAX_SCALE = 1.15;
 
 const s = tokens.semantic;
 
@@ -121,6 +136,14 @@ export const size = {
   row: tokens.component.row['min-height'],
   rowDense: tokens.component.row['min-height-dense'],
   avatar: tokens.component.avatar.size,
+  otpCell: tokens.component.otp.cell,
+  appBar: tokens.layout['nav-height'].compact,
+  /** TextArea minimum height, 140 in the kit (k-field--area). */
+  textArea: tokens.space['80'] + tokens.space['56'] + tokens.space['4'],
+  /** Stepper value box, 88 wide in the kit (k-stepper__value). */
+  stepperValue: tokens.space['80'] + tokens.space['8'],
+  /** Inset divider starts at the text column: 40 icon area plus the 12 gap (k-divider--inset). */
+  dividerInset: tokens.space['40'] + tokens.space['12'],
   dialogMax: tokens.component.dialog['max-width'],
   sheetMax: tokens.component.sheet['max-width'],
   focus: tokens.border.width.focus,

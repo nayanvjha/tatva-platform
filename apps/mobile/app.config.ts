@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import type { ConfigContext, ExpoConfig } from 'expo/config';
 
@@ -17,6 +18,19 @@ function pageBackground(projectRoot: string): string {
   while (value.startsWith('{')) value = at(value.slice(1, -1)).$value ?? '';
   if (!/^#[0-9A-Fa-f]{6}$/.test(value)) throw new Error('semantic.bg.page did not resolve');
   return value;
+}
+
+/**
+ * The three font files the app uses, from the @expo-google-fonts packages already installed,
+ * embedded at build time by the expo-font config plugin (D-P2-07) so the first frame has them.
+ */
+function fontFiles(projectRoot: string): string[] {
+  const require = createRequire(join(projectRoot, 'package.json'));
+  return [
+    '@expo-google-fonts/spectral/500Medium/Spectral_500Medium.ttf',
+    '@expo-google-fonts/ibm-plex-sans/400Regular/IBMPlexSans_400Regular.ttf',
+    '@expo-google-fonts/ibm-plex-sans/500Medium/IBMPlexSans_500Medium.ttf',
+  ].map((file) => require.resolve(file));
 }
 
 /**
@@ -67,6 +81,7 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig => {
       // Routes live in src/app; Metro otherwise looks for ./app and bundles an empty route tree.
       ['expo-router', { root: './src/app' }],
       'expo-secure-store',
+      ['expo-font', { fonts: fontFiles(projectRoot) }],
       [
         // Photos for the profile image and portfolio (P5). No microphone: the app never records video.
         'expo-image-picker',

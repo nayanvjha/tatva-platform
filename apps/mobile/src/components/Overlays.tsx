@@ -19,9 +19,10 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { color, elevation, motion, radius, size, space } from '@/theme';
+import { color, elevation, FONT, motion, radius, size, space } from '@/theme';
 import { Button } from './Button';
 import { IconButton } from './IconButton';
+import { Banner } from './States';
 import { Text } from './Text';
 
 /**
@@ -82,30 +83,48 @@ export function BottomSheet({
 }
 
 /**
- * Dialog (06 §12.32): states a decision and its consequences, Cancel plus one action that restates
- * it. Destructive dialogs use the destructive-confirm button.
+ * Dialog (06 §12.32, kit 40.24): states a decision and its consequences, Cancel plus one action
+ * that restates it, stacked with the confirming action first on phones. Destructive dialogs use
+ * the destructive-confirm button and put the first focus on Cancel. A failure shows as a danger
+ * banner at the top (`error`), or pass any `banner`; `children` hold inputs such as a reason.
  */
 export function Dialog({
   visible,
   title,
   body,
   confirmLabel,
+  submittingLabel,
   onConfirm,
   onCancel,
   destructive = false,
   submitting = false,
   error,
+  banner,
+  children,
 }: {
   visible: boolean;
   title: string;
   body: string;
   confirmLabel: string;
+  /** Present participle while submitting, e.g. "Deleting project". */
+  submittingLabel?: string;
   onConfirm: () => void;
   onCancel: () => void;
   destructive?: boolean;
   submitting?: boolean;
   error?: string | null;
+  banner?: ReactNode;
+  children?: ReactNode;
 }) {
+  const cancelRef = useRef<View>(null);
+  useEffect(() => {
+    if (!visible || !destructive) return;
+    // After the modal has mounted, move the screen reader to Cancel.
+    const t = setTimeout(() => {
+      if (cancelRef.current) AccessibilityInfo.sendAccessibilityEvent(cancelRef.current, 'focus');
+    }, motion.colour);
+    return () => clearTimeout(t);
+  }, [visible, destructive]);
   return (
     <Modal
       visible={visible}
@@ -117,29 +136,27 @@ export function Dialog({
       <View style={styles.dialogHost}>
         <View style={styles.dialogScrim} />
         <View style={styles.dialog} accessibilityViewIsModal accessibilityRole="alert">
+          {banner}
+          {error ? <Banner tone="danger" title={error} urgent /> : null}
           <Text variant="title2" accessibilityRole="header">
             {title}
           </Text>
           <Text variant="body" tone="secondary">
             {body}
           </Text>
-          {error ? (
-            <Text variant="small" tone="danger" accessibilityLiveRegion="polite">
-              {error}
-            </Text>
-          ) : null}
+          {children}
           <View style={styles.dialogActions}>
             <Button
               label={confirmLabel}
+              loadingLabel={submittingLabel}
               variant={destructive ? 'destructive-confirm' : 'primary'}
-              size="md"
               onPress={onConfirm}
               loading={submitting}
             />
             <Button
+              ref={cancelRef}
               label="Cancel"
               variant="secondary"
-              size="md"
               onPress={onCancel}
               disabled={submitting}
             />
@@ -211,10 +228,11 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             {current.action ? (
               <Pressable
                 accessibilityRole="button"
+                accessibilityLabel={current.action.label}
                 onPress={current.action.onPress}
-                hitSlop={space[12]}
+                style={styles.toastAction}
               >
-                <Text variant="label" tone="onInverse">
+                <Text variant="small" tone="onInverse" style={styles.toastActionText}>
                   {current.action.label}
                 </Text>
               </Pressable>
@@ -290,6 +308,15 @@ const styles = StyleSheet.create({
   },
   dialogActions: { gap: space[8], marginTop: space[8] },
   toastHost: { position: 'absolute', left: space[16], right: space[16], alignItems: 'center' },
+  toastAction: {
+    minWidth: size.target,
+    minHeight: size.target,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginVertical: -space[12],
+    marginRight: -space[8],
+  },
+  toastActionText: { fontFamily: FONT.textMedium, textDecorationLine: 'underline' },
   toast: {
     flexDirection: 'row',
     alignItems: 'center',

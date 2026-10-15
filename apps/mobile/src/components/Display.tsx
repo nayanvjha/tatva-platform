@@ -1,17 +1,20 @@
 import {
+  Archive,
   Ban,
-  CalendarCheck,
-  CalendarClock,
-  CalendarX,
+  ChevronDown,
   ChevronRight,
+  ChevronUp,
   CircleAlert,
   CircleCheck,
   CircleDashed,
   CircleMinus,
   CircleX,
   Clock,
+  Eye,
   EyeOff,
+  Flag,
   Loader,
+  MessageCircleX,
   Pencil,
   ShieldAlert,
   ShieldCheck,
@@ -20,7 +23,17 @@ import {
 } from 'lucide-react-native';
 import { useState, type ReactNode } from 'react';
 import { Image, Pressable, StyleSheet, View, type ViewProps } from 'react-native';
-import { color, elevation, radius, size, space, toneColor, typography, type Tone } from '@/theme';
+import {
+  color,
+  elevation,
+  FONT,
+  radius,
+  size,
+  space,
+  toneColor,
+  typography,
+  type Tone,
+} from '@/theme';
 import { Text } from './Text';
 
 /** Card: surface with a hairline and soft shadow; never cards inside cards. */
@@ -32,7 +45,7 @@ export function Card({ children, style, ...rest }: ViewProps & { children: React
   );
 }
 
-/** Divider (06 §12.46), decorative by default. */
+/** Divider (06 §12.46), decorative by default. Inset starts at the text column (52). */
 export function Divider({ inset = false }: { inset?: boolean }) {
   return (
     <View
@@ -44,8 +57,10 @@ export function Divider({ inset = false }: { inset?: boolean }) {
 }
 
 /**
- * ListRow (06 §12.47): the whole row is one control. Trailing slot holds a chevron (navigation),
- * a value, or a Badge. Destructive rows use the destructive text colour.
+ * ListRow (06 §12.47, kit 40.32): the whole row is one control. Trailing slot holds a chevron
+ * (navigation), a `value` (no chevron: it does not navigate), a Badge, or a Switch. Destructive
+ * rows use the danger colour. A disabled row says why in the supporting line. `expanded` makes it
+ * a disclosure row (A-18 notice sections): chevron down or up and the expanded state.
  */
 export function ListRow({
   title,
@@ -53,19 +68,36 @@ export function ListRow({
   icon: Icon,
   onPress,
   trailing,
+  value,
+  badge,
   destructive = false,
   dense = false,
   disabled = false,
+  disabledReason,
+  expanded,
 }: {
   title: string;
   supporting?: string;
   icon?: LucideIcon;
   onPress?: () => void;
   trailing?: ReactNode;
+  value?: string;
+  badge?: number;
   destructive?: boolean;
   dense?: boolean;
   disabled?: boolean;
+  /** Why the row cannot be used, shown in the supporting line. */
+  disabledReason?: string;
+  expanded?: boolean;
 }) {
+  const disclosure = expanded !== undefined;
+  const ink = disabled
+    ? color.textDisabled
+    : destructive
+      ? color.destructiveText
+      : color.textPrimary;
+  const sub = disabled && disabledReason ? disabledReason : supporting;
+  const Chevron = disclosure ? (expanded ? ChevronUp : ChevronDown) : ChevronRight;
   const body = (
     <>
       {Icon ? (
@@ -74,48 +106,80 @@ export function ListRow({
             size={size.iconMd}
             strokeWidth={size.iconStroke}
             absoluteStrokeWidth
-            color={destructive ? color.destructiveText : color.textSecondary}
+            color={disabled ? color.textDisabled : destructive ? ink : color.textSecondary}
           />
         </View>
       ) : null}
       <View style={styles.rowText}>
-        <Text variant="body" style={destructive ? { color: color.destructiveText } : undefined}>
+        <Text variant={dense ? 'small' : 'body'} style={{ color: ink }}>
           {title}
         </Text>
-        {supporting ? (
+        {sub ? (
           <Text variant="small" tone="tertiary">
-            {supporting}
+            {sub}
           </Text>
         ) : null}
       </View>
-      {trailing ??
-        (onPress ? (
-          <ChevronRight
-            size={size.iconMd}
-            strokeWidth={size.iconStroke}
-            absoluteStrokeWidth
-            color={color.textTertiary}
-          />
-        ) : null)}
+      {trailing ?? (
+        <>
+          {value ? (
+            <Text variant="small" tone="tertiary">
+              {value}
+            </Text>
+          ) : null}
+          {badge ? <Badge count={badge} /> : null}
+          {onPress && (!value || disclosure) ? (
+            <Chevron
+              size={dense ? size.iconSm : size.iconMd}
+              strokeWidth={size.iconStroke}
+              absoluteStrokeWidth
+              color={disabled ? color.textDisabled : color.textTertiary}
+            />
+          ) : null}
+        </>
+      )}
     </>
   );
-  const rowStyle = [styles.row, { minHeight: dense ? size.rowDense : size.row }];
+  const rowStyle = [styles.row, dense && styles.rowDense];
   if (!onPress) return <View style={rowStyle}>{body}</View>;
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={supporting ? `${title}, ${supporting}` : title}
-      accessibilityState={{ disabled }}
+      accessibilityLabel={[title, supporting, value].filter(Boolean).join(', ')}
+      accessibilityHint={disabled ? disabledReason : undefined}
+      accessibilityState={{ disabled, ...(disclosure ? { expanded } : {}) }}
       disabled={disabled}
       onPress={onPress}
-      style={({ pressed }) => [...rowStyle, pressed && styles.rowPressed, disabled && styles.off]}
+      style={({ pressed }) => [...rowStyle, pressed && styles.rowPressed]}
     >
       {body}
     </Pressable>
   );
 }
 
-/** Count badge (06 §12.20); hidden from assistive tech because the parent label carries the count. */
+/** A disclosure section: a ListRow that shows or hides its content (A-18 notice sections). */
+export function Disclosure({
+  title,
+  children,
+  defaultExpanded = false,
+}: {
+  title: string;
+  children: ReactNode;
+  defaultExpanded?: boolean;
+}) {
+  const [expanded, setExpanded] = useState(defaultExpanded);
+  return (
+    <View>
+      <ListRow title={title} expanded={expanded} onPress={() => setExpanded((e) => !e)} />
+      {expanded ? <View style={styles.disclosureBody}>{children}</View> : null}
+    </View>
+  );
+}
+
+/**
+ * Count badge (06 §12.20, kit Badge): 20 high, padding 8, caption 500, tabular. Bronze for
+ * unread, neutral for queues. Hidden from assistive tech because the parent label carries it.
+ */
 export function Badge({
   count,
   tone = 'primary',
@@ -142,8 +206,9 @@ export function Badge({
 }
 
 /**
- * VerifiedBadge (06 §12.21): rendered only for verified professionals; never a score. Pressing
- * opens the verification facts (H-33) where the caller provides `onPress`.
+ * VerifiedBadge (06 §12.21, kit): shield-check 16 in bronze and "Verified" small 500 in ink,
+ * gap 8. Full: a 28 pill on the soft bronze fill (profile header). Compact: no pill (cards, rows).
+ * Rendered only for verified professionals; never a score. `onPress` opens the facts (H-33).
  */
 export function VerifiedBadge({
   compact = false,
@@ -178,7 +243,11 @@ export function VerifiedBadge({
   );
 }
 
-/** Status per 06 §3.6. Labels are drafts for the content owner. */
+/**
+ * Status map (06 §3.6 as drawn on the content sheet, consultation removed). Labels are what the
+ * owner or member sees; drafts for the content owner. Report states are seen by staff and the
+ * reporting member only.
+ */
 export const STATUS: Record<string, { tone: Tone; icon: LucideIcon; label: string }> = {
   'verification.not_started': { tone: 'neutral', icon: CircleDashed, label: 'Not started' },
   'verification.pending': { tone: 'info', icon: Clock, label: 'In review' },
@@ -186,6 +255,10 @@ export const STATUS: Record<string, { tone: Tone; icon: LucideIcon; label: strin
   'verification.verified': { tone: 'success', icon: ShieldCheck, label: 'Verified' },
   'verification.rejected': { tone: 'danger', icon: CircleX, label: 'Not approved' },
   'verification.suspended': { tone: 'danger', icon: Ban, label: 'Suspended' },
+  'document.pending': { tone: 'info', icon: Clock, label: 'In review' },
+  'document.accepted': { tone: 'success', icon: CircleCheck, label: 'Accepted' },
+  'document.needs_new_copy': { tone: 'warning', icon: CircleAlert, label: 'Needs a new copy' },
+  'document.rejected': { tone: 'danger', icon: CircleX, label: 'Not accepted' },
   'file.pending': { tone: 'info', icon: Loader, label: 'Checking' },
   'file.clean': { tone: 'success', icon: CircleCheck, label: 'Ready' },
   'file.blocked': { tone: 'danger', icon: ShieldAlert, label: 'Blocked' },
@@ -193,15 +266,20 @@ export const STATUS: Record<string, { tone: Tone; icon: LucideIcon; label: strin
   'portfolio.published': { tone: 'success', icon: CircleCheck, label: 'Published' },
   'portfolio.hidden': { tone: 'neutral', icon: EyeOff, label: 'Hidden' },
   'portfolio.held_for_review': { tone: 'warning', icon: Clock, label: 'Held for review' },
-  'consultation.requested': { tone: 'info', icon: CalendarClock, label: 'Requested' },
-  'consultation.scheduled': { tone: 'success', icon: CalendarCheck, label: 'Scheduled' },
-  'consultation.declined': { tone: 'neutral', icon: CalendarX, label: 'Declined' },
+  'portfolio.removed': { tone: 'danger', icon: CircleX, label: 'Removed' },
+  'conversation.declined': { tone: 'neutral', icon: MessageCircleX, label: 'Declined' },
+  'conversation.closed': { tone: 'neutral', icon: Archive, label: 'Closed' },
+  'conversation.blocked': { tone: 'danger', icon: Ban, label: 'Blocked' },
+  'report.open': { tone: 'warning', icon: Flag, label: 'Open' },
+  'report.in_review': { tone: 'info', icon: Eye, label: 'In review' },
+  'report.actioned': { tone: 'success', icon: CircleCheck, label: 'Actioned' },
+  'report.dismissed': { tone: 'neutral', icon: CircleMinus, label: 'Dismissed' },
   'account.suspended': { tone: 'danger', icon: Ban, label: 'Suspended' },
   'account.deletion_pending': { tone: 'warning', icon: Clock, label: 'Deletion scheduled' },
   'data_request.cancelled': { tone: 'neutral', icon: CircleMinus, label: 'Cancelled' },
 };
 
-/** StatusPill (06 §12.22): tone fill, icon and label; non-interactive. */
+/** StatusPill (06 §12.22, kit): tone fill, icon 16, gap 8, caption 500 label; non-interactive. */
 export function StatusPill({
   tone,
   icon: Icon,
@@ -222,15 +300,32 @@ export function StatusPill({
   );
 }
 
-/** Avatar (06 §12.23): photo or up to two initials; falls back to initials if the image fails. */
+type AvatarSize = keyof typeof size.avatar;
+
+/** Initials size per avatar size (kit k-avatar: 32 at 13, 40 at 14, 56 at 18, 96 at 30). */
+const INITIALS: Record<AvatarSize, number> = {
+  xs: 0,
+  sm: typography.caption.fontSize,
+  md: typography.small.fontSize,
+  lg: typography.title3.fontSize,
+  xl: space[24] + space[4] + space[2],
+};
+
+/**
+ * Avatar (06 §12.23, kit): photo, or up to two initials on the neutral fill; falls back to
+ * initials if the image fails. Avatar 24 (xs) never prints initials, which would fall below
+ * caption 13 (QA-10): it is the photo or a neutral disc. `loading` shows a sunken circle.
+ */
 export function Avatar({
   name,
   uri,
   size: sz = 'md',
+  loading = false,
 }: {
   name: string;
   uri?: string | null;
-  size?: keyof typeof size.avatar;
+  size?: AvatarSize;
+  loading?: boolean;
 }) {
   const [failed, setFailed] = useState(false);
   const d = size.avatar[sz];
@@ -241,6 +336,15 @@ export function Avatar({
     .map((w) => w[0]?.toUpperCase())
     .join('');
   const frame = { width: d, height: d, borderRadius: radius.ctl };
+  if (loading) {
+    return (
+      <View
+        accessibilityLabel="Loading"
+        accessibilityState={{ busy: true }}
+        style={[frame, styles.avatarLoading]}
+      />
+    );
+  }
   if (uri && !failed) {
     return (
       <Image
@@ -257,15 +361,17 @@ export function Avatar({
       accessibilityRole="image"
       style={[frame, styles.avatarInitials]}
     >
-      <Text
-        variant="label"
-        style={{
-          color: color.textSecondary,
-          fontSize: Math.max(typography.caption.fontSize, d * 0.38),
-        }}
-      >
-        {initials}
-      </Text>
+      {sz === 'xs' ? null : (
+        <Text
+          style={[
+            typography.label,
+            styles.avatarText,
+            { fontSize: INITIALS[sz], lineHeight: INITIALS[sz] + space[4] },
+          ]}
+        >
+          {initials}
+        </Text>
+      )}
     </View>
   );
 }
@@ -380,22 +486,30 @@ const styles = StyleSheet.create({
     ...elevation.soft,
   },
   divider: { height: size.hairline, backgroundColor: color.borderSubtle },
-  dividerInset: { marginLeft: space[48] },
-  row: { flexDirection: 'row', alignItems: 'center', gap: space[12], paddingVertical: space[8] },
+  dividerInset: { marginLeft: size.dividerInset },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space[12],
+    paddingVertical: space[8],
+    minHeight: size.row,
+  },
+  rowDense: { minHeight: size.rowDense, paddingVertical: space[4] },
   rowPressed: { backgroundColor: color.bgSubtle },
   rowIcon: { width: space[40], alignItems: 'center' },
   rowText: { flex: 1, gap: space[2] },
-  off: { opacity: 0.5 },
+  disclosureBody: { paddingBottom: space[12], gap: space[8] },
   badge: {
     minWidth: size.badge,
-    height: size.badge,
+    minHeight: size.badge,
     borderRadius: radius.ctl,
-    paddingHorizontal: space[4] + space[2],
+    paddingHorizontal: space[8],
     alignItems: 'center',
     justifyContent: 'center',
+    alignSelf: 'center',
   },
-  badgeText: { fontVariant: ['tabular-nums'] },
-  verified: { flexDirection: 'row', alignItems: 'center', gap: space[4] },
+  badgeText: { fontFamily: FONT.textMedium, fontVariant: ['tabular-nums'] },
+  verified: { flexDirection: 'row', alignItems: 'center', gap: space[8] },
   verifiedPill: {
     minHeight: size.pill,
     paddingHorizontal: space[12],
@@ -403,26 +517,30 @@ const styles = StyleSheet.create({
     backgroundColor: color.verifiedBg,
     alignSelf: 'flex-start',
   },
-  verifiedText: { color: color.verifiedText },
+  verifiedText: { color: color.verifiedText, fontFamily: FONT.textMedium },
   pill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: space[4],
+    gap: space[8],
     minHeight: size.pill,
     paddingHorizontal: space[12],
+    paddingVertical: space[4],
     borderRadius: radius.ctl,
     alignSelf: 'flex-start',
   },
-  pillText: { fontVariant: ['tabular-nums'] },
+  pillText: { fontFamily: FONT.textMedium, fontVariant: ['tabular-nums'] },
   avatarImg: { backgroundColor: color.bgSunken },
+  avatarLoading: { backgroundColor: color.bgSunken },
   avatarInitials: {
     backgroundColor: color.neutralBg,
     alignItems: 'center',
     justifyContent: 'center',
   },
+  avatarText: { color: color.textSecondary },
   tag: {
     minHeight: size.tag,
     paddingHorizontal: size.tagPadX,
+    paddingVertical: space[4],
     borderRadius: radius.ctl,
     backgroundColor: color.neutralBg,
     justifyContent: 'center',

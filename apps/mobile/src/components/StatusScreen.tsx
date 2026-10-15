@@ -6,7 +6,7 @@ import { Text } from './Text';
 
 /**
  * Full-screen state used before the app can run normally: maintenance (A-23), cannot reach
- * Tatva, and from P3 force update (A-16) and suspended (A-17). A bronze rule, a Spectral
+ * Tatva, and from P3 force update (A-16) and suspended (A-17). A 32 × 2 bronze rule, a Spectral
  * title, one paragraph, one action; the MVP system uses the page ground (no dark theme).
  */
 export function StatusScreen({
@@ -52,7 +52,7 @@ const styles = StyleSheet.create({
     maxWidth: size.readingMax,
     alignSelf: 'center',
   },
-  rule: { width: space[32], height: size.hairline, backgroundColor: color.actionPrimary },
+  rule: { width: space[32], height: size.indicator, backgroundColor: color.actionPrimary },
   footer: {
     paddingHorizontal: space[24],
     paddingBottom: space[24],

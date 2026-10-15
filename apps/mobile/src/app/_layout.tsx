@@ -14,7 +14,7 @@ import { ToastProvider } from '@/components/Overlays';
 import { OfflineBanner } from '@/components/States';
 import { AppStatusProvider } from '@/lib/app-status';
 import { AuthProvider } from '@/lib/auth';
-import { color } from '@/theme';
+import { color, FONT } from '@/theme';
 
 void SplashScreen.preventAutoHideAsync();
 
@@ -25,10 +25,13 @@ if (dsn) {
 }
 
 function RootLayout() {
+  // The fonts are embedded at build time (D-P2-07), so on a current binary these names are
+  // already loaded on the first frame and nothing waits. A binary built before embedding (an
+  // update over the air, an older development build) still loads them here.
   const [fontsLoaded, fontError] = useFonts({
-    Spectral_500Medium,
-    IBMPlexSans_400Regular,
-    IBMPlexSans_500Medium,
+    [FONT.display]: Spectral_500Medium,
+    [FONT.text]: IBMPlexSans_400Regular,
+    [FONT.textMedium]: IBMPlexSans_500Medium,
   });
   const ready = fontsLoaded || fontError !== null;
 
