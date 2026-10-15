@@ -5,71 +5,195 @@ import {
   type Category,
 } from '@tatva/contracts';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import {
+  Armchair,
+  BrickWall,
+  ChevronDown,
+  CircleAlert,
+  Clock,
+  DraftingCompass,
+  FileText,
+  Grid2x2,
+  Hammer,
+  HardHat,
+  HouseWifi,
+  LampCeiling,
+  LayoutPanelLeft,
+  PaintRoller,
+  PanelTop,
+  Shapes,
+  Sofa,
+  UserRound,
+  Wrench,
+  Zap,
+  type LucideIcon,
+} from 'lucide-react-native';
+import { useEffect, useRef, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
-import { FilterChip } from '@/components/Display';
-import { FieldMessage } from '@/components/FieldMessage';
+import { ListRow } from '@/components/Display';
+import { EmptyState } from '@/components/EmptyState';
 import { Row, Stack } from '@/components/Layout';
-import { ErrorState, Skeleton } from '@/components/States';
-import { TaskScreen } from '@/components/TaskScreen';
+import { BottomSheet, useToast } from '@/components/Overlays';
+import {
+  Bone,
+  Bones,
+  CategoryTile,
+  LinkAction,
+  RoleCard,
+  SelectedChip,
+  TileCell,
+  TileGrid,
+  ToneLine,
+} from '@/components/pro/parts';
+import { ProScreen, StepAction } from '@/components/pro/ProScreen';
+import { Banner, ErrorState, useOffline } from '@/components/States';
+import { Stepper } from '@/components/Stepper';
 import { Text } from '@/components/Text';
 import { TextField } from '@/components/TextField';
 import { api, ApiError } from '@/lib/api';
-import { messageFor } from '@/lib/errors';
+import { useAuth } from '@/lib/auth';
+import {
+  categoryDraft,
+  OFFLINE_CONTINUE,
+  saveProblem,
+  useProfessionalRole,
+  useRateLimit,
+} from '@/lib/pro-onboarding';
 import { fieldErrors, saveStep, useProfessional } from '@/lib/professional';
+import { space } from '@/theme';
 
 const MAX_ADDITIONAL = 3;
-const digits = (v: string) => v.replace(/[^0-9]/g, '');
+const GSTIN = /^[0-9]{2}[A-Z0-9]{13}$/;
+const GSTIN_ERROR =
+  "This GSTIN doesn't look right. A GSTIN has 15 characters. Check it or leave the field empty.";
+const COA_HELP =
+  "The title 'Architect' appears on your profile only after we check this number with the Council of Architecture. This is required by the Architects Act, 1972.";
+const COA_ERROR = 'Enter your Council of Architecture registration number to continue.';
 
-/** P-02 Category and experience (04 P-02). `?from=preview|edit` returns there after saving. */
+/** Lucide icons per category (pro-onboarding sheet); tiles without a fitting icon are text only. */
+const ICON: Record<string, LucideIcon> = {
+  'interior-designers': Sofa,
+  contractors: HardHat,
+  carpenters: Hammer,
+  architects: DraftingCompass,
+  electricians: Zap,
+  furniture: Armchair,
+  plumbers: Wrench,
+  painters: PaintRoller,
+  modular: LayoutPanelLeft,
+  lighting: LampCeiling,
+  flooring: Grid2x2,
+  'false-ceiling': PanelTop,
+  'civil-site': BrickWall,
+  'home-automation': HouseWifi,
+};
+
+/**
+ * P-02 Category and experience (pro-onboarding sheet). The first save creates the profile.
+ * `?from=preview|edit` is edit mode: a plain title, "Save", then back with the toast "Saved".
+ */
 export default function CategoryStep() {
   const { from } = useLocalSearchParams<{ from?: string }>();
-  const { pro, loading: proLoading } = useProfessional();
+  const edit = !!from;
+  const toast = useToast();
+  const offline = useOffline();
+  const { forget } = useAuth();
+  const role = useProfessionalRole();
+  const rate = useRateLimit();
+  const { pro, loading: proLoading, errorCode, reload } = useProfessional();
+  const seen = useRef(new Map<string, string>());
   const [categories, setCategories] = useState<Category[] | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [primary, setPrimary] = useState<string | null>(null);
   const [additional, setAdditional] = useState<string[]>([]);
-  const [years, setYears] = useState('');
-  const [team, setTeam] = useState('');
+  const [othersOpen, setOthersOpen] = useState(false);
+  const [years, setYears] = useState<number | null>(null);
+  const [team, setTeam] = useState<number | null>(1);
   const [business, setBusiness] = useState('');
   const [gstin, setGstin] = useState('');
   const [coa, setCoa] = useState('');
   const [prefilled, setPrefilled] = useState(false);
   const [limitHit, setLimitHit] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [error, setError] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [dropped, setDropped] = useState<string | null>(null);
+  const [whyOpen, setWhyOpen] = useState(false);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     let active = true;
     api
       .request('/taxonomy/categories', { schema: CategoryList })
-      .then((r) => active && setCategories(r.data))
-      .catch((err: unknown) => active && setLoadError(messageFor(err)));
+      .then((r) => {
+        for (const c of r.data) seen.current.set(c.id, c.name);
+        if (active) setCategories(r.data);
+      })
+      .catch(() => active && setLoadError(true));
     return () => {
       active = false;
     };
   }, [attempt]);
 
-  if (pro && !prefilled) {
-    setPrefilled(true);
-    setPrimary(pro.primary_category.id);
-    setAdditional(pro.categories.filter((c) => c.id !== pro.primary_category.id).map((c) => c.id));
-    setYears(pro.years_experience?.toString() ?? '');
-    setTeam(pro.team_size?.toString() ?? '');
-    setBusiness(pro.business_name ?? '');
-    setGstin(pro.gstin ?? '');
-    setCoa(pro.coa_registration_no ?? '');
+  // Saved answers first; a local draft kept when the session ended wins over them (Moment 3c).
+  useEffect(() => {
+    if (prefilled || proLoading) return;
+    let active = true;
+    void categoryDraft.read().then((draft) => {
+      if (!active) return;
+      setPrefilled(true);
+      if (draft) {
+        setPrimary(draft.primary);
+        setAdditional(draft.additional);
+        setYears(draft.years);
+        setTeam(draft.team);
+        setBusiness(draft.business);
+        setGstin(draft.gstin);
+        setCoa(draft.coa);
+        return;
+      }
+      if (!pro) return;
+      setPrimary(pro.primary_category.id);
+      setAdditional(
+        pro.categories.filter((c) => c.id !== pro.primary_category.id).map((c) => c.id),
+      );
+      setYears(pro.years_experience);
+      setTeam(pro.team_size ?? 1);
+      setBusiness(pro.business_name ?? '');
+      setGstin(pro.gstin ?? '');
+      setCoa(pro.coa_registration_no ?? '');
+    });
+    return () => {
+      active = false;
+    };
+  }, [pro, proLoading, prefilled]);
+
+  // A category no longer offered: the tile goes and the choice is cleared, with a banner.
+  useEffect(() => {
+    if (!categories || !prefilled) return;
+    const live = new Set(categories.map((c) => c.id));
+    const gone = [primary, ...additional].filter((id): id is string => !!id && !live.has(id));
+    if (gone.length === 0) return;
+    const name = seen.current.get(gone[0]!) ?? pro?.categories.find((c) => c.id === gone[0])?.name;
+    setDropped(name ?? 'A category you chose');
+    if (primary && !live.has(primary)) setPrimary(null);
+    setAdditional((a) => a.filter((id) => live.has(id)));
+  }, [categories, prefilled, primary, additional, pro]);
+
+  const byId = new Map((categories ?? []).map((c) => [c.id, c]));
+  const chosen = [primary, ...additional].filter(Boolean) as string[];
+  const needsCoa = chosen.some((id) => byId.get(id)?.requires_registration === 'coa');
+  const coaMissing = needsCoa && coa.trim() === '';
+
+  function choosePrimary(id: string) {
+    setPrimary(id);
+    setDropped(null);
+    // Choosing a main category that was among the others moves it.
+    setAdditional((a) => a.filter((x) => x !== id));
   }
 
-  const chosen = [primary, ...additional].filter(Boolean) as string[];
-  const needsCoa = (categories ?? []).some(
-    (c) => chosen.includes(c.id) && c.requires_registration === 'coa',
-  );
-
   function toggleAdditional(id: string) {
-    if (id === primary) return;
     if (additional.includes(id)) {
       setAdditional(additional.filter((a) => a !== id));
       setLimitHit(false);
@@ -80,14 +204,32 @@ export default function CategoryStep() {
     }
   }
 
+  function checkGstin() {
+    const v = gstin.trim();
+    setErrors((e) => {
+      const next = { ...e };
+      if (v && !GSTIN.test(v)) next.gstin = GSTIN_ERROR;
+      else delete next.gstin;
+      return next;
+    });
+  }
+
   async function save() {
-    if (!primary || years === '') return;
+    if (!primary || years === null) return;
+    if (coaMissing) {
+      setErrors((e) => ({ ...e, coa: COA_ERROR }));
+      return;
+    }
+    if (gstin.trim() && !GSTIN.test(gstin.trim())) {
+      setErrors((e) => ({ ...e, gstin: GSTIN_ERROR }));
+      return;
+    }
     setSaving(true);
-    setError(null);
+    setFailed(false);
     setErrors({});
     const fields = {
-      years_experience: Number(years),
-      team_size: team ? Number(team) : undefined,
+      years_experience: years,
+      team_size: team ?? undefined,
       business_name: business.trim() || undefined,
       gstin: gstin.trim().toUpperCase() || undefined,
       coa_registration_no: needsCoa ? coa.trim() || undefined : undefined,
@@ -117,7 +259,9 @@ export default function CategoryStep() {
           schema: ProfessionalUpdateResult,
         });
       }
-      if (from) {
+      await categoryDraft.clear();
+      if (edit) {
+        toast('Saved');
         router.back();
         return;
       }
@@ -125,144 +269,329 @@ export default function CategoryStep() {
       router.push('/onboarding/pro/area');
     } catch (err) {
       if (err instanceof ApiError && err.code === 'COA_REQUIRED') {
-        setErrors({ coa: 'Enter your Council of Architecture registration number to continue.' });
+        setErrors({ coa: COA_ERROR });
       } else if (err instanceof ApiError && err.code === 'CATEGORY_INACTIVE') {
-        setError('A category you chose is no longer offered. Choose another category.');
         setAttempt((a) => a + 1);
       } else {
         const byField = fieldErrors(err);
+        const problem = saveProblem(err);
         if (Object.keys(byField).length > 0) setErrors(byField);
-        else setError(messageFor(err));
+        else if (problem.kind === 'rate') rate.start(problem.minutes);
+        else if (problem.kind === 'role') role.markRefused();
+        else if (problem.kind === 'session') {
+          await categoryDraft.save({
+            primary,
+            additional,
+            years,
+            team,
+            business,
+            gstin,
+            coa,
+          });
+          await forget();
+          router.replace('/sign-in');
+        } else setFailed(true);
       }
     } finally {
       setSaving(false);
     }
   }
 
-  const loading = proLoading || (categories === null && !loadError);
-  return (
-    <TaskScreen
-      title="What do you do?"
-      footer={
-        <Button
-          label="Continue"
-          loading={saving}
-          loadingLabel="Saving"
-          disabled={!primary || years === '' || loading}
-          reason={
-            !primary
-              ? 'Choose your main category.'
-              : years === ''
-                ? 'Add your years of experience.'
-                : undefined
+  const frame = {
+    progress: edit ? undefined : { step: 2, label: 'Category' },
+    appBarTitle: edit ? 'Categories' : undefined,
+  };
+  const head = (
+    <Text variant="title1" accessibilityRole="header">
+      What do you do?
+    </Text>
+  );
+
+  if (role.mismatch || errorCode === 'ROLE_REQUIRED') {
+    return (
+      <ProScreen {...frame}>
+        <RoleCard
+          switching={role.switching}
+          error={role.error}
+          onSwitch={() => void role.switchToProfessional().then((ok) => ok && reload())}
+        />
+      </ProScreen>
+    );
+  }
+  if (loadError) {
+    return (
+      <ProScreen {...frame}>
+        {head}
+        <ErrorState
+          title="We couldn't load the categories"
+          message="Check your connection and try again."
+          onRetry={() => {
+            setLoadError(false);
+            setAttempt((a) => a + 1);
+          }}
+        />
+      </ProScreen>
+    );
+  }
+  if (categories && categories.length === 0) {
+    return (
+      <ProScreen {...frame}>
+        {head}
+        <EmptyState
+          icon={Shapes}
+          title="Categories aren't available right now"
+          body="Try again in a few minutes."
+          action={
+            <Button
+              label="Try again"
+              size="md"
+              fullWidth={false}
+              onPress={() => setAttempt((a) => a + 1)}
+            />
           }
+        />
+      </ProScreen>
+    );
+  }
+
+  const loading = proLoading || categories === null || !prefilled;
+  const reason = loading
+    ? 'Loading categories'
+    : offline
+      ? OFFLINE_CONTINUE
+      : rate.limited
+        ? `You can save again in ${rate.minutes} ${rate.minutes === 1 ? 'minute' : 'minutes'}.`
+        : !primary
+          ? 'Choose a main category to continue'
+          : years === null
+            ? 'Add your years of experience to continue'
+            : coaMissing
+              ? COA_ERROR
+              : null;
+  const others = (categories ?? []).filter((c) => c.id !== primary);
+  const ro = saving;
+
+  return (
+    <ProScreen
+      {...frame}
+      footer={
+        <StepAction
+          label={edit ? 'Save' : 'Continue'}
+          loading={saving}
+          disabled={!!reason}
+          reason={reason}
           onPress={() => void save()}
         />
       }
     >
-      {loadError ? (
-        <ErrorState
-          title="We couldn't load the categories."
-          message="Check your connection and try again."
-          onRetry={() => {
-            setLoadError(null);
-            setAttempt((a) => a + 1);
-          }}
+      {failed ? (
+        <Banner
+          tone="danger"
+          title="We couldn't save your answers. They're still here. Try again."
+          urgent
+          action={
+            <Button
+              label="Try again"
+              variant="secondary"
+              size="sm"
+              fullWidth={false}
+              onPress={() => void save()}
+            />
+          }
         />
-      ) : loading ? (
-        <Skeleton lines={6} />
-      ) : (categories ?? []).length === 0 ? (
-        <ErrorState
-          title="Categories aren't available right now."
-          message="Try again in a few minutes."
-          onRetry={() => setAttempt((a) => a + 1)}
+      ) : null}
+      {rate.limited ? (
+        <Banner
+          tone="warning"
+          title={`You've made a lot of changes in a short time. Try again in ${rate.minutes} ${rate.minutes === 1 ? 'minute' : 'minutes'}.`}
         />
-      ) : (
-        <Stack gap={24}>
-          <Stack gap={8}>
-            <Text variant="label">Your main category</Text>
-            <Row gap={8} wrap accessibilityRole="radiogroup">
-              {categories!.map((c) => (
-                <FilterChip
-                  key={c.id}
-                  label={c.name}
-                  single
-                  selected={primary === c.id}
-                  onPress={() => {
-                    setPrimary(c.id);
-                    setAdditional(additional.filter((a) => a !== c.id));
-                  }}
-                />
+      ) : null}
+      {dropped ? (
+        <Banner
+          tone="warning"
+          title={`${dropped} is no longer offered. Choose another category.`}
+        />
+      ) : null}
+      {head}
+      <Stack gap={12}>
+        <Text variant="label">Your main category</Text>
+        {loading ? (
+          <Bones label="Loading categories">
+            <View style={styles.grid}>
+              {Array.from({ length: 8 }, (_, i) => (
+                <TileCell key={i}>
+                  <Bone height={space[64]} />
+                </TileCell>
               ))}
+            </View>
+          </Bones>
+        ) : (
+          <TileGrid label="Your main category">
+            {categories.map((c) => (
+              <TileCell key={c.id}>
+                <CategoryTile
+                  label={c.name}
+                  icon={ICON[c.slug]}
+                  selected={primary === c.id}
+                  disabled={ro}
+                  onPress={() => choosePrimary(c.id)}
+                />
+              </TileCell>
+            ))}
+          </TileGrid>
+        )}
+      </Stack>
+      {loading ? null : (
+        <>
+          <Stack gap={12}>
+            <Row justify="space-between">
+              <Text variant="label">Other categories (optional)</Text>
+              {additional.length ? (
+                <Text variant="caption" tone="tertiary" accessibilityLiveRegion="polite">
+                  {additional.length} of 3 added
+                </Text>
+              ) : null}
             </Row>
-          </Stack>
-          <Stack gap={8}>
-            <Text variant="label">Other categories (optional)</Text>
-            <Text variant="small" tone={limitHit ? 'danger' : 'secondary'}>
-              {limitHit
-                ? 'You can add up to 3 more categories. Remove one to choose another.'
-                : 'Add up to 3 more.'}
-            </Text>
-            <Row gap={8} wrap>
-              {categories!
-                .filter((c) => c.id !== primary)
-                .map((c) => (
-                  <FilterChip
-                    key={c.id}
-                    label={c.name}
-                    selected={additional.includes(c.id)}
-                    onPress={() => toggleAdditional(c.id)}
+            {limitHit && additional.length >= MAX_ADDITIONAL ? (
+              <ToneLine
+                icon={CircleAlert}
+                text="You can add up to 3 more categories. Remove one to choose another."
+              />
+            ) : (
+              <Text variant="caption" tone="tertiary">
+                Add up to 3 more.
+              </Text>
+            )}
+            {additional.length ? (
+              <Row gap={8} wrap>
+                {additional.map((id) => (
+                  <SelectedChip
+                    key={id}
+                    label={byId.get(id)?.name ?? ''}
+                    disabled={ro}
+                    onRemove={() => toggleAdditional(id)}
                   />
                 ))}
-            </Row>
+              </Row>
+            ) : null}
+            {othersOpen ? (
+              <TileGrid label="Other categories, optional, up to 3" multi>
+                {others.map((c) => (
+                  <TileCell key={c.id}>
+                    <CategoryTile
+                      multi
+                      label={c.name}
+                      icon={ICON[c.slug]}
+                      selected={additional.includes(c.id)}
+                      disabled={ro}
+                      onPress={() => toggleAdditional(c.id)}
+                    />
+                  </TileCell>
+                ))}
+              </TileGrid>
+            ) : (
+              <LinkAction
+                label="Add other categories"
+                icon={ChevronDown}
+                onPress={() => setOthersOpen(true)}
+              />
+            )}
           </Stack>
-          <TextField
-            label="Years of experience"
-            keyboardType="number-pad"
-            value={years}
-            maxLength={2}
-            onChangeText={(v) => {
-              const d = digits(v);
-              setYears(d === '' ? '' : String(Math.min(70, Number(d))));
-            }}
-          />
-          <TextField
-            label="Team size"
-            optional
-            keyboardType="number-pad"
-            value={team}
-            maxLength={4}
-            onChangeText={(v) => setTeam(digits(v).replace(/^0+/, ''))}
-          />
-          <TextField
-            label="Business name"
-            optional
-            value={business}
-            maxLength={120}
-            onChangeText={setBusiness}
-          />
-          <TextField
-            label="GSTIN"
-            optional
-            autoCapitalize="characters"
-            value={gstin}
-            maxLength={15}
-            error={errors.gstin}
-            onChangeText={setGstin}
-          />
           {needsCoa ? (
-            <TextField
-              label="Council of Architecture registration number"
-              helper="The title 'Architect' appears on your profile only after we check this number with the Council of Architecture. This is required by the Architects Act, 1972."
-              value={coa}
-              maxLength={40}
-              error={errors.coa}
-              onChangeText={setCoa}
-            />
+            <Stack gap={8}>
+              <TextField
+                label="Council of Architecture registration number"
+                value={coa}
+                maxLength={40}
+                readOnly={ro}
+                error={errors.coa}
+                onChangeText={(v) => {
+                  setCoa(v);
+                  if (v.trim()) setErrors(({ coa: _c, ...rest }) => rest);
+                }}
+              />
+              <Text variant="caption" tone="tertiary">
+                {COA_HELP}
+              </Text>
+              <LinkAction label="Why we ask" onPress={() => setWhyOpen(true)} />
+            </Stack>
           ) : null}
-          {error ? <FieldMessage message={error} /> : null}
-        </Stack>
+          <Stack gap={16}>
+            <Stepper
+              label="Years of experience"
+              noun="years of experience"
+              value={years}
+              min={0}
+              max={70}
+              disabled={ro}
+              onChange={(v) => setYears(v === null ? null : Math.min(70, v))}
+            />
+            <Stepper
+              label="Team size"
+              noun="team size"
+              value={team}
+              min={1}
+              max={10_000}
+              helper="Include yourself."
+              disabled={ro}
+              onChange={setTeam}
+            />
+            <TextField
+              label="Business or studio name"
+              optional
+              value={business}
+              maxLength={120}
+              readOnly={ro}
+              onChangeText={setBusiness}
+            />
+            <TextField
+              label="GSTIN"
+              optional
+              autoCapitalize="characters"
+              value={gstin}
+              maxLength={15}
+              readOnly={ro}
+              helper="Never shown on your profile."
+              error={errors.gstin}
+              onChangeText={(v) => setGstin(v.toUpperCase())}
+              onBlur={checkGstin}
+            />
+          </Stack>
+        </>
       )}
-    </TaskScreen>
+      <BottomSheet
+        visible={whyOpen}
+        onClose={() => setWhyOpen(false)}
+        title="About the Architect title"
+        footer={
+          <Button label="Got it" variant="secondary" size="md" onPress={() => setWhyOpen(false)} />
+        }
+      >
+        <Text variant="small" tone="secondary">
+          {COA_HELP}
+        </Text>
+        <View>
+          <ListRow
+            icon={FileText}
+            title="What we check"
+            supporting="Your registration number and the name on the Council's register."
+          />
+          <ListRow
+            icon={Clock}
+            title="When"
+            supporting="During verification, by a member of Tatva's team."
+          />
+          <ListRow
+            icon={UserRound}
+            title="What homeowners see"
+            supporting="The Architect title after the check. Your number is never shown."
+          />
+        </View>
+      </BottomSheet>
+    </ProScreen>
   );
 }
+
+const styles = StyleSheet.create({
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space[8] },
+});
