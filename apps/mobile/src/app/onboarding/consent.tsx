@@ -1,58 +1,163 @@
 import { ConsentResult, LegalNoticeList, type LegalNotice } from '@tatva/contracts';
 import { IdempotencyKeys } from '@tatva/core';
 import { router } from 'expo-router';
+import { ChevronDown, ChevronUp, FilePen } from 'lucide-react-native';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, StyleSheet, View } from 'react-native';
+import { BackHandler, Linking, Pressable, StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
+import { Checkbox } from '@/components/Choice';
+import { Divider, StatusPill } from '@/components/Display';
 import { FieldMessage } from '@/components/FieldMessage';
+import { Dialog } from '@/components/Overlays';
+import { ProgressSteps } from '@/components/ProgressSteps';
+import { ScreenOfflineBanner } from '@/components/SignInParts';
+import { Banner, ErrorState } from '@/components/States';
 import { TaskScreen } from '@/components/TaskScreen';
 import { Text } from '@/components/Text';
-import { api } from '@/lib/api';
+import { api, ApiError } from '@/lib/api';
 import { NoContent, useAuth } from '@/lib/auth';
 import { messageFor } from '@/lib/errors';
+import { siteUrl } from '@/lib/links';
 import { routeFor } from '@/lib/routing';
-import { color, radius, size, space } from '@/theme';
+import { useScreenOffline } from '@/lib/screen-offline';
+import { shortDate } from '@/lib/sign-in-flow';
+import { color, FONT, radius, size, space } from '@/theme';
 
 const keys = new IdempotencyKeys();
 
-const PURPOSE_LABEL: Record<string, string> = {
-  account: 'Running your account and signing you in',
-  profile: 'Showing your profile to the people you choose to contact',
-  messaging: 'Delivering your messages',
-  notifications: 'Sending you notices about your account and messages',
-  analytics: 'Measuring how the app is used, without your name or number',
-  terms_acceptance: 'Accepting the terms of use',
-};
+/** The notice as a ruled contents page of seven plain questions (sheet NROWS). */
+const ROWS = [
+  'What we collect',
+  'Why we collect it',
+  'Who can see it',
+  'Where it is processed',
+  'How long we keep it',
+  'How to withdraw or delete',
+  'Grievance officer',
+];
+/** Seven row bars of the loading skeleton, widths as drawn. */
+const BONES = [40, 44, 34, 48, 40, 52, 36] as const;
+const CHANGED = 'What changed';
+const AGREE = 'I have read and agree to the Terms of Use.';
+const LEDE =
+  'Please read what we collect and why. You can change your choices later in Account, then Privacy.';
+
+/** A summary entry from the notice for one row, keyed by its snake-case name, when counsel gave one. */
+function rowText(notices: LegalNotice[], row: string): string | null {
+  const key = row.toLowerCase().replace(/[^a-z]+/g, '_');
+  for (const n of notices) {
+    const v = n.summary[key];
+    if (!n.is_placeholder && typeof v === 'string') return v;
+  }
+  return null;
+}
+
+/** One disclosure row (A-18 list): 56 high, hairlines, chevron turns on open. */
+function NoticeRow({
+  title,
+  open,
+  onToggle,
+  text,
+}: {
+  title: string;
+  open: boolean;
+  onToggle: () => void;
+  text: string | null;
+}) {
+  const Chevron = open ? ChevronUp : ChevronDown;
+  return (
+    <View>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={title}
+        accessibilityState={{ expanded: open }}
+        onPress={onToggle}
+        style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
+      >
+        <Text variant="body" style={styles.rowTitle}>
+          {title}
+        </Text>
+        <Chevron
+          size={size.iconMd}
+          strokeWidth={size.iconStroke}
+          absoluteStrokeWidth
+          color={color.textTertiary}
+        />
+      </Pressable>
+      {open ? (
+        text ? (
+          <Text variant="body" tone="secondary" style={styles.rowBody}>
+            {text}
+          </Text>
+        ) : (
+          <View style={styles.counsel}>
+            <StatusPill tone="warning" icon={FilePen} label="Placeholder" />
+            <Text variant="small" tone="secondary">
+              [Counsel text: {title}. Not final.]
+            </Text>
+          </View>
+        )
+      ) : null}
+      <Divider />
+    </View>
+  );
+}
 
 /**
- * A-18 Consent and privacy notice (REQ-CNS-001 to 004). Privacy notice and terms are accepted
- * together; declining removes the number from Tatva (MVP-D-050). Not drawn in TATVA-DESIGN.
+ * A-18 Consent and privacy notice (prompt 06.4; REQ-CNS-001 to 004). Step 1 of 3, no back
+ * arrow. The notice is a ruled list of seven questions; the checkbox is never pre-ticked and gates
+ * "Agree and continue" (validated on tap). Privacy notice and Terms are accepted together with the
+ * purposes each notice lists. "Not now" asks once, then removes the phone-only account and
+ * returns to Welcome (MVP-D-050). Re-consent for an existing member drops the step indicator and
+ * opens "What changed" first.
  */
 export default function ConsentScreen() {
-  const { setMe, forget } = useAuth();
+  const { state, setMe, forget } = useAuth();
+  const offline = useScreenOffline();
+  const reconsent = state.kind === 'signed_in' && state.me.consent.reason === 'material_change';
   const [notices, setNotices] = useState<LegalNotice[] | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [retrying, setRetrying] = useState(false);
+  const [updated, setUpdated] = useState(false);
+  const [open, setOpen] = useState<string[]>(reconsent ? [CHANGED] : []);
+  const [ticked, setTicked] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState<'agree' | 'decline' | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [leaveAsk, setLeaveAsk] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+  const [leaveError, setLeaveError] = useState<string | null>(null);
 
-  const fetchNotices = useCallback(
+  const load = useCallback(
     () =>
       api.request('/legal/notices/current', { schema: LegalNoticeList }).then(
         (list) => {
-          setError(null);
           setNotices(list.data);
+          setLoadFailed(false);
         },
-        (err: unknown) => setError(messageFor(err)),
+        () => setLoadFailed(true),
       ),
     [],
   );
   useEffect(() => {
-    void fetchNotices();
-  }, [fetchNotices]);
-  const load = () => void fetchNotices();
+    void load();
+  }, [load]);
+
+  // Android back asks the same question as "Not now".
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      setLeaveAsk(true);
+      return true;
+    });
+    return () => sub.remove();
+  }, []);
 
   async function agree() {
-    if (!notices) return;
-    setBusy('agree');
+    if (!notices || saving || offline) return;
+    if (!ticked) {
+      setError('Tick the box to agree to the Terms of Use.');
+      return;
+    }
+    setSaving(true);
     setError(null);
     try {
       const result = await api.request('/me/consents', {
@@ -72,133 +177,258 @@ export default function ConsentScreen() {
         ),
       );
     } catch (err) {
-      setError(messageFor(err));
+      if (err instanceof ApiError && err.code === 'NOTICE_NOT_CURRENT') {
+        // 409: the notice changed while the person was reading. Reload and clear the tick.
+        keys.release('consent-given');
+        setUpdated(true);
+        setTicked(false);
+        setNotices(null);
+        await load();
+      } else {
+        setError("We couldn't save your agreement. Nothing has been stored yet. Try again.");
+      }
     } finally {
-      setBusy(null);
+      setSaving(false);
     }
   }
 
-  function decline() {
-    Alert.alert(
-      'Decline and leave?',
-      'Tatva cannot run your account without this consent. Declining removes your number from Tatva. You can sign up again later.',
-      [
-        { text: 'Go back', style: 'cancel' },
-        {
-          text: 'Decline',
-          style: 'destructive',
-          onPress: () => {
-            void (async () => {
-              setBusy('decline');
-              try {
-                await api.request('/me/consents', {
-                  method: 'POST',
-                  idempotencyKey: keys.keyFor('consent-declined'),
-                  body: { action: 'declined' },
-                  schema: NoContent,
-                });
-                keys.release('consent-declined');
-                await forget();
-                router.replace('/');
-              } catch (err) {
-                setError(messageFor(err));
-              } finally {
-                setBusy(null);
-              }
-            })();
-          },
-        },
-      ],
+  async function leave() {
+    setLeaving(true);
+    setLeaveError(null);
+    try {
+      await api.request('/me/consents', {
+        method: 'POST',
+        idempotencyKey: keys.keyFor('consent-declined'),
+        body: { action: 'declined' },
+        schema: NoContent,
+      });
+      keys.release('consent-declined');
+      setLeaveAsk(false);
+      await forget();
+      router.replace('/welcome');
+    } catch (err) {
+      setLeaveError(messageFor(err));
+    } finally {
+      setLeaving(false);
+    }
+  }
+
+  const notNow = (
+    <Button
+      label="Not now"
+      variant="tertiary"
+      size="md"
+      disabled={saving}
+      onPress={() => setLeaveAsk(true)}
+    />
+  );
+  const dialog = (
+    <Dialog
+      visible={leaveAsk}
+      title="Leave without an account?"
+      body="Tatva can't create your account without this agreement. You can come back any time."
+      confirmLabel="Go back"
+      cancelLabel="Leave"
+      onConfirm={() => setLeaveAsk(false)}
+      onCancel={() => void leave()}
+      onRequestClose={() => setLeaveAsk(false)}
+      submitting={leaving}
+      submittingLabel="Leaving"
+      error={leaveError}
+    />
+  );
+  const steps = reconsent ? null : <ProgressSteps step={1} total={3} />;
+  const title = reconsent
+    ? "We've updated our privacy notice"
+    : 'Before we begin: how Tatva uses your information';
+  const offlineBanner = offline ? (
+    <ScreenOfflineBanner message="The notice you loaded stays readable." />
+  ) : null;
+
+  if (loadFailed && !notices) {
+    return (
+      <TaskScreen title={title} lede={LEDE} appBar={false} lead={steps} banner={offlineBanner}>
+        <ErrorState
+          variant="page"
+          title="We couldn't load the privacy notice"
+          message="You can't continue without reading it. Try again."
+          retrying={retrying}
+          onRetry={() => {
+            setRetrying(true);
+            void load().finally(() => setRetrying(false));
+          }}
+        />
+        {notNow}
+        {dialog}
+      </TaskScreen>
     );
   }
 
-  const placeholder = notices?.some((n) => n.is_placeholder);
-  const purposes = notices ? [...new Set(notices.flatMap((n) => n.purposes))] : [];
-
-  return (
-    <TaskScreen
-      title="Before you start."
-      lede="Tatva uses your number and what you add only for the purposes below."
-      canGoBack={false}
-      footer={
-        <>
-          <Button
-            label="Agree and continue"
-            onPress={() => void agree()}
-            loading={busy === 'agree'}
-            disabled={!notices || busy !== null}
-          />
-          <Button
-            label="Decline"
-            variant="secondary"
-            onPress={decline}
-            loading={busy === 'decline'}
-            disabled={busy !== null}
-          />
-        </>
-      }
-    >
-      {notices === null && !error ? (
-        <ActivityIndicator color={color.textSecondary} accessibilityLabel="Loading the notices" />
-      ) : null}
-      {placeholder ? (
-        <View style={styles.banner} accessibilityRole="text">
-          <Text variant="label">Draft notice</Text>
-          <Text variant="small" tone="secondary">
-            The final privacy notice and terms are being written by counsel. This build is for
-            testing only.
-          </Text>
-        </View>
-      ) : null}
-      {purposes.length > 0 ? (
-        <View style={styles.list}>
-          {purposes.map((p) => (
-            <View key={p} style={styles.item}>
-              <View style={styles.dot} />
-              <Text variant="body" style={styles.itemText}>
-                {PURPOSE_LABEL[p] ?? p}
-              </Text>
+  if (!notices) {
+    return (
+      <TaskScreen
+        title={title}
+        lede={LEDE}
+        appBar={false}
+        lead={steps}
+        banner={offlineBanner}
+        footerEdge
+        footer={
+          <>
+            <Checkbox label={AGREE} checked={false} onChange={() => undefined} disabled />
+            <Button
+              label="Agree and continue"
+              onPress={() => undefined}
+              disabled
+              reason="Loading the notice"
+            />
+            {notNow}
+          </>
+        }
+      >
+        <View
+          accessibilityLabel="Loading the privacy notice"
+          accessibilityState={{ busy: true }}
+          style={styles.skeleton}
+        >
+          {BONES.map((w, i) => (
+            <View key={i} style={styles.row}>
+              <View style={[styles.bone, { width: `${w}%` }]} />
             </View>
           ))}
         </View>
-      ) : null}
-      {notices ? (
-        <Text variant="small" tone="tertiary">
-          By agreeing you accept the privacy notice (
-          {notices.find((n) => n.kind === 'privacy')?.version}) and the terms (
-          {notices.find((n) => n.kind === 'terms')?.version}). You can withdraw consent from your
-          account.
-        </Text>
-      ) : null}
-      {error ? (
-        <View style={styles.list}>
-          <FieldMessage message={error} />
-          {notices === null ? (
-            <Button label="Try again" variant="secondary" onPress={load} />
-          ) : null}
+        {dialog}
+      </TaskScreen>
+    );
+  }
+
+  const privacy = notices.find((n) => n.kind === 'privacy');
+  const terms = notices.find((n) => n.kind === 'terms');
+  const draft = notices.some((n) => n.is_placeholder);
+  const rows = reconsent ? [CHANGED, ...ROWS] : ROWS;
+  const toggle = (r: string) =>
+    setOpen((o) => (o.includes(r) ? o.filter((x) => x !== r) : [...o, r]));
+
+  return (
+    <TaskScreen
+      title={title}
+      lede={LEDE}
+      appBar={false}
+      lead={
+        steps || updated ? (
+          <>
+            {steps}
+            {updated ? (
+              <Banner
+                tone="info"
+                title="The privacy notice was updated a moment ago"
+                message="Please read the new version to continue."
+              />
+            ) : null}
+          </>
+        ) : undefined
+      }
+      banner={offlineBanner}
+      footerEdge
+      footer={
+        <>
+          <Checkbox
+            label={AGREE}
+            checked={ticked}
+            onChange={(v) => {
+              setTicked(v);
+              if (v) setError(null);
+            }}
+            disabled={saving}
+          />
+          {error ? <FieldMessage message={error} /> : null}
+          <Button
+            label="Agree and continue"
+            loadingLabel="Saving"
+            loading={saving}
+            disabled={offline}
+            reason={offline ? "You're offline. Connect to read and accept the notice." : undefined}
+            onPress={() => void agree()}
+          />
+          {notNow}
+        </>
+      }
+    >
+      {draft ? (
+        <View style={styles.start}>
+          <StatusPill tone="warning" icon={FilePen} label="Draft pending legal review" />
         </View>
       ) : null}
+      <View>
+        <Divider />
+        {rows.map((r) => (
+          <NoticeRow
+            key={r}
+            title={r}
+            open={open.includes(r)}
+            onToggle={() => toggle(r)}
+            text={rowText(notices, r)}
+          />
+        ))}
+      </View>
+      <View style={styles.links}>
+        {privacy ? (
+          <Text
+            variant="label"
+            tone="link"
+            accessibilityRole="link"
+            onPress={() => void Linking.openURL(siteUrl(privacy.body_url))}
+            style={styles.link}
+          >
+            Read the full privacy notice
+          </Text>
+        ) : null}
+        {terms ? (
+          <Text
+            variant="label"
+            tone="link"
+            accessibilityRole="link"
+            onPress={() => void Linking.openURL(siteUrl(terms.body_url))}
+            style={styles.link}
+          >
+            Read the Terms of Use
+          </Text>
+        ) : null}
+        {privacy ? (
+          <Text variant="caption" tone="tertiary">
+            Notice version {privacy.version}
+            {privacy.is_placeholder ? ' (draft)' : ''}, {shortDate(privacy.effective_at)}
+          </Text>
+        ) : null}
+      </View>
+      {dialog}
     </TaskScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  banner: {
-    gap: space[4],
-    padding: space[12],
-    borderRadius: radius.tile,
-    backgroundColor: color.infoBg,
+  start: { alignSelf: 'flex-start' },
+  row: {
+    minHeight: size.row,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space[12],
+  },
+  rowPressed: { backgroundColor: color.bgSubtle },
+  rowTitle: { flex: 1, fontFamily: FONT.textMedium },
+  rowBody: { paddingBottom: space[16] },
+  counsel: {
     borderWidth: size.hairline,
-    borderColor: color.borderSubtle,
+    borderStyle: 'dashed',
+    borderColor: color.borderControl,
+    borderRadius: radius.tile,
+    padding: space[12],
+    marginBottom: space[16],
+    gap: space[8],
+    alignItems: 'flex-start',
   },
-  list: { gap: space[12] },
-  item: { flexDirection: 'row', gap: space[12], alignItems: 'flex-start' },
-  dot: {
-    width: space[4] + space[2],
-    height: space[4] + space[2],
-    borderRadius: radius.ctl,
-    backgroundColor: color.actionPrimary,
-    marginTop: space[8],
-  },
-  itemText: { flex: 1 },
+  links: { gap: space[4] },
+  link: { minHeight: size.target, textAlignVertical: 'center', paddingVertical: space[12] },
+  skeleton: { gap: 0 },
+  bone: { height: space[16], borderRadius: radius.xs, backgroundColor: color.bgSunken },
 });

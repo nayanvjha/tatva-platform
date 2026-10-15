@@ -1,43 +1,88 @@
 import { OtpRequestAccepted, OtpVerifyResult } from '@tatva/contracts';
-import { displayPhone, normalisePhone } from '@tatva/core';
-import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
-import { Platform, Pressable, StyleSheet, type TextInput, View } from 'react-native';
 import Constants from 'expo-constants';
+import { Redirect, router } from 'expo-router';
+import { Lock } from 'lucide-react-native';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Platform, StyleSheet, type TextInput, View } from 'react-native';
 import { Button } from '@/components/Button';
-import { FieldMessage } from '@/components/FieldMessage';
-import { OtpField } from '@/components/OtpField';
+import { Divider, ListRow } from '@/components/Display';
+import { OtpField, type OtpState } from '@/components/OtpField';
+import { ScreenOfflineBanner, TextLink } from '@/components/SignInParts';
+import { Banner } from '@/components/States';
 import { TaskScreen } from '@/components/TaskScreen';
 import { Text } from '@/components/Text';
-import { api, ApiError } from '@/lib/api';
+import { api, ApiError, NetworkError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { messageFor } from '@/lib/errors';
+import { openSignInHelp } from '@/lib/links';
 import { routeFor } from '@/lib/routing';
+import { useScreenOffline } from '@/lib/screen-offline';
+import { countdown, retryAfterS, signInFlow, useCountdown } from '@/lib/sign-in-flow';
 import { space } from '@/theme';
 
-const RESEND_S = 30;
+/** SRS OTP facts: 5-minute codes, 5 attempts, a 15-minute lock; the help row after 60 s. */
+const LOCK_S = 15 * 60;
+const HELP_AFTER_MS = 60_000;
+/** Cells confirm for a beat before the next screen (no success screen, no toast). */
+const SUCCESS_BEAT_MS = 600;
 
-/** A-04 Verify code: auto-submits at six digits, resend after 30 s, edit number. */
+const wrongCode = (left: number) =>
+  `That code doesn't match. You have ${left} ${left === 1 ? 'attempt' : 'attempts'} left before this number is locked for 15 minutes.`;
+const EXPIRED = 'This code has expired. Codes last 5 minutes. Send a new one.';
+const COULD_NOT_CHECK = "We couldn't check your code. Nothing was lost. Try again.";
+
+/**
+ * A-04 Verify code (prompt 06.3). The number is masked to its last two digits and read from
+ * memory, never from the route. "Verify" also runs by itself on the sixth digit; tapping it early
+ * says "Enter all 6 digits.". Wrong, expired and locked each have their own icon and sentence.
+ */
 export default function VerifyScreen() {
-  const { phone = '' } = useLocalSearchParams<{ phone: string }>();
-  const e164 = normalisePhone(phone);
+  const offline = useScreenOffline();
   const { signIn } = useAuth();
+  const [phone] = useState(() => signInFlow.get().phone);
   const [code, setCode] = useState('');
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [wait, setWait] = useState(RESEND_S);
+  const [phase, setPhase] = useState<'entry' | 'verifying' | 'success'>('entry');
+  const [stored, setOtp] = useState<{ state: OtpState; message?: string }>({ state: 'default' });
+  const resendClock = useCountdown(signInFlow.get().resendAfterS);
+  const limitClock = useCountdown();
+  const lockClock = useCountdown();
+  const [sentAgain, setSentAgain] = useState(false);
+  const [resending, setResending] = useState(false);
+  const [sendFailed, setSendFailed] = useState(false);
+  const [helpRow, setHelpRow] = useState(false);
   const input = useRef<TextInput>(null);
 
   useEffect(() => {
-    if (wait <= 0) return;
-    const t = setTimeout(() => setWait((w) => w - 1), 1000);
+    const t = setTimeout(() => setHelpRow(true), HELP_AFTER_MS);
     return () => clearTimeout(t);
-  }, [wait]);
+  }, []);
+
+  if (!phone) return <Redirect href="/sign-in" />;
+
+  // Countdowns end by themselves: at zero the lock lifts and the resend limit goes.
+  const locked = lockClock.left > 0;
+  const limited = limitClock.left > 0;
+  const otp = stored.state === 'locked' && !locked ? { state: 'default' as const } : stored;
+  const resendLeft = resendClock.left;
+  const lockLeft = lockClock.left;
+  const limitLeft = limitClock.left;
+  const busy = phase !== 'entry';
+
+  function lock(seconds: number) {
+    lockClock.start(seconds);
+    setCode('');
+    setOtp({ state: 'locked', message: '' });
+    input.current?.blur();
+  }
 
   async function verify(value: string) {
-    if (busy) return;
-    setBusy(true);
-    setError(null);
+    if (busy || locked || offline) return;
+    if (value.length < 6) {
+      setOtp({ state: 'invalid', message: 'Enter all 6 digits.' });
+      input.current?.focus();
+      return;
+    }
+    setPhase('verifying');
+    setOtp({ state: 'verifying', message: 'Checking your code' });
     try {
       const result = await api.request('/auth/otp/verify', {
         method: 'POST',
@@ -51,42 +96,144 @@ export default function VerifyScreen() {
         },
         schema: OtpVerifyResult,
       });
-      await signIn(result.session.token, result.user);
-      router.replace(routeFor(result.next));
+      setPhase('success');
+      setOtp({ state: 'success' });
+      setTimeout(() => {
+        void signIn(result.session.token, result.user).then(() => {
+          signInFlow.finish();
+          router.replace(routeFor(result.next));
+        });
+      }, SUCCESS_BEAT_MS);
     } catch (err) {
-      setError(messageFor(err));
-      if (err instanceof ApiError && err.code === 'OTP_INVALID') setCode('');
-      input.current?.focus();
-    } finally {
-      setBusy(false);
+      setPhase('entry');
+      if (err instanceof ApiError && err.code === 'OTP_INVALID') {
+        const left = typeof err.details.attempts_left === 'number' ? err.details.attempts_left : 0;
+        if (left <= 0) {
+          lock(LOCK_S);
+          return;
+        }
+        setCode('');
+        setOtp({ state: 'invalid', message: wrongCode(left) });
+        input.current?.focus();
+      } else if (err instanceof ApiError && err.code === 'OTP_EXPIRED') {
+        setCode('');
+        setOtp({ state: 'expired', message: EXPIRED });
+      } else if (
+        err instanceof ApiError &&
+        (err.code === 'OTP_LOCKED' || err.code === 'RATE_LIMITED')
+      ) {
+        lock(retryAfterS(err.details, LOCK_S));
+      } else {
+        setOtp({
+          state: 'invalid',
+          message:
+            err instanceof NetworkError && !err.timedOut
+              ? "You're offline. Your code works for up to 5 minutes; connect and tap Verify."
+              : COULD_NOT_CHECK,
+        });
+      }
     }
   }
 
   async function resend() {
-    setError(null);
+    if (resending || offline) return;
+    setResending(true);
+    setSendFailed(false);
     try {
       const res = await api.request('/auth/otp/request', {
         method: 'POST',
         body: { phone },
         schema: OtpRequestAccepted,
       });
-      setWait(res.resend_after_s);
+      resendClock.start(res.resend_after_s);
+      setSentAgain(true);
       setCode('');
+      setOtp({ state: 'default' });
+      input.current?.focus();
     } catch (err) {
-      setError(messageFor(err));
+      if (err instanceof ApiError && err.code === 'RATE_LIMITED') {
+        limitClock.start(retryAfterS(err.details, 15 * 60));
+      } else if (err instanceof ApiError && err.code === 'OTP_COOLDOWN') {
+        resendClock.start(retryAfterS(err.details, 30));
+      } else if (err instanceof ApiError && err.code === 'OTP_LOCKED') {
+        lock(retryAfterS(err.details, LOCK_S));
+      } else {
+        setSendFailed(true);
+      }
+    } finally {
+      setResending(false);
     }
   }
 
+  const sendNew = (label: string) => (
+    <View style={styles.start}>
+      <Button
+        label={label}
+        variant="tertiary"
+        size="md"
+        fullWidth={false}
+        loading={resending}
+        onPress={() => void resend()}
+      />
+    </View>
+  );
+
+  let resendLine: ReactNode = null;
+  if (busy || locked || limited) resendLine = null;
+  else if (offline)
+    resendLine = (
+      <Text variant="small" tone="tertiary">
+        Resend code
+      </Text>
+    );
+  else if (otp.state === 'expired') resendLine = sendNew('Send a new code');
+  else if (resendLeft > 0)
+    resendLine = (
+      <Text variant="small" tone="tertiary" style={styles.tabular}>
+        {sentAgain ? 'New code sent. ' : ''}Resend code in {countdown(resendLeft)}
+      </Text>
+    );
+  else resendLine = sendNew('Resend code');
+
+  const help = <TextLink label="Need help?" onPress={openSignInHelp} />;
+  const last2 = phone.slice(-2);
+
   return (
     <TaskScreen
-      title="Enter the code."
-      lede={`Sent by SMS to ${e164 ? displayPhone(e164) : phone}.`}
+      title="Enter the code"
+      lede={
+        <>
+          We sent a 6-digit code to your number ending {last2}.{' '}
+          <TextLink
+            label="Change number"
+            onPress={() => {
+              if (busy) return;
+              if (router.canGoBack()) router.back();
+              else router.replace('/sign-in');
+            }}
+          />
+        </>
+      }
+      canGoBack={!busy}
+      banner={
+        offline ? <ScreenOfflineBanner message="Checking a code needs a connection." /> : null
+      }
       footer={
         <Button
           label="Verify"
+          loadingLabel="Checking"
           onPress={() => void verify(code)}
-          loading={busy}
-          disabled={code.length !== 6}
+          loading={phase === 'verifying'}
+          disabled={phase === 'success' || locked || offline}
+          reason={
+            phase === 'success'
+              ? 'Signing you in'
+              : locked
+                ? `Locked for ${countdown(lockLeft)}`
+                : offline
+                  ? 'Connect to verify'
+                  : undefined
+          }
         />
       }
     >
@@ -94,38 +241,58 @@ export default function VerifyScreen() {
         <OtpField
           ref={input}
           value={code}
-          invalid={!!error}
-          editable={!busy}
+          state={offline && otp.state === 'default' ? 'default' : otp.state}
+          message={
+            offline && !busy
+              ? "You're offline. Your code works for up to 5 minutes; connect and tap Verify."
+              : otp.message
+          }
+          editable={!busy && !locked}
           onChangeText={(v) => {
             setCode(v);
+            if (otp.state === 'invalid' || otp.state === 'expired') setOtp({ state: 'default' });
             if (v.length === 6) void verify(v);
           }}
         />
-        {error ? <FieldMessage message={error} /> : null}
+        {resendLine}
       </View>
-      <View style={styles.links}>
-        {wait > 0 ? (
-          <Text variant="small" tone="tertiary">
-            You can ask for a new code in {wait} s.
-          </Text>
-        ) : (
-          <Pressable accessibilityRole="button" onPress={() => void resend()} hitSlop={space[8]}>
-            <Text variant="label" tone="link">
-              Send a new code
-            </Text>
-          </Pressable>
-        )}
-        <Pressable accessibilityRole="button" onPress={() => router.back()} hitSlop={space[8]}>
-          <Text variant="label" tone="link">
-            Change number
-          </Text>
-        </Pressable>
-      </View>
+      {locked ? (
+        <Banner
+          tone="warning"
+          icon={Lock}
+          title="Too many wrong codes"
+          message={`For your security, this number is locked for ${countdown(lockLeft)}. You can try again after that.`}
+          action={help}
+        />
+      ) : null}
+      {limited ? (
+        <Banner
+          tone="warning"
+          title="You've asked for several codes"
+          message={`You can request another in ${countdown(limitLeft)}.`}
+          action={help}
+        />
+      ) : null}
+      {sendFailed ? (
+        <Banner
+          tone="danger"
+          title="We couldn't send the code just now"
+          message="Your number is fine. Try again in a minute."
+          urgent
+        />
+      ) : null}
+      {helpRow && !busy && !locked ? (
+        <View>
+          <Divider />
+          <ListRow title="Didn't get a code?" onPress={openSignInHelp} />
+        </View>
+      ) : null}
     </TaskScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  block: { gap: space[16] },
-  links: { gap: space[16] },
+  block: { gap: space[8] },
+  start: { alignSelf: 'flex-start' },
+  tabular: { fontVariant: ['tabular-nums'] },
 });
