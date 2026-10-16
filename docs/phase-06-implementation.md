@@ -20,7 +20,7 @@ A professional's portfolio end to end:
 | 1.4 | Kit components (T22, T23) | IMPLEMENTED (this record) |
 | 1.5 | App data layer and upload queue (T24 to T26) | IMPLEMENTED (this record) |
 | 1.6 | Screens P-05 and P-13 (T27, T28) | IMPLEMENTED (this record) |
-| 1.7 | Screen P-14, then P-07, P-12 and the deep link (T29 to T32) | PLANNED |
+| 1.7 | Screen P-14, then P-07, P-12 and the deep link (T29 to T32) | IMPLEMENTED (this record) |
 | 1.8 | End to end on staging and the phone, records (T33 to T35) | PLANNED |
 
 ## Phase 1.1 (16 October 2026): data and contracts
@@ -322,6 +322,67 @@ D-P6-83 to D-P6-93. D-P6-83, -85, -87, -88 and -89 are REVIEW for the founder (p
 - **P-07 and P-12 (T32):** P-07 Work from `pro.own_projects` with `PublicPortfolioCard` for published projects, "1 draft is not shown. Homeowners see published projects only." and the held count, "Open portfolio" to `/onboarding/pro/portfolio` during onboarding and `/portfolio` after; P-12 row 6 to `/portfolio` and remove `MISSING_LATER.portfolio_images` (and update D-DA-P-14, D-DA-P-17).
 - **Deep link:** NTF-14 and NTF-33 use `/pro/portfolio/[projectId]`, which already resolves (to the placeholder now); the route test can render the route with `useLocalSearchParams` mocked.
 - **Tests:** copy the mocks at the top of `portfolio-screens.test.tsx` (expo-router with a capturing `useNavigation`, `@/lib/api`, `@/lib/upload`, `expo-image-picker`, `@/lib/auth`); call `resetUploadSession()` and `resetProjectsCache()` in `beforeEach`; use `findByText` for anything that appears after the first read.
+
+## Phase 1.7 (16 October 2026): P-14, then P-07, P-12 and the deep link
+
+| Item | Status | Where |
+|---|---|---|
+| T29 P-14 replaces the placeholder at the same path `/pro/portfolio/[projectId]` (P-13 cards, Edit, the name sheet and the Show-refused "Edit project" all push it). Pushed screen on ProScreen: AppBar with the project title, the status pill (five canonical labels) and "More actions for {title}"; "Step n of 4: {name}" and the four steps as tabs; opens on Photos for a Draft, Details otherwise, `?step=` overrides | IMPLEMENTED | `apps/mobile/src/app/pro/portfolio/[projectId].tsx` (D-P6-94) |
+| Header states: Draft, Published, Hidden, Held for review (warning banner, no Publish, overflow Delete only), Removed by Tatva (read only, no steps or tabs, "Contact support", Delete project), loading (real tabs, skeleton grid, Next and Save draft off), not available ("Back to portfolio"), could not load (Try again) | IMPLEMENTED | same (D-P6-106) |
+| Step 1 Photos: count "{n} of 20", intro on an empty project, ImageGrid with UploadTiles and the P-05 upload wiring (`useProject`, `usePortfolioUploads`), every in-tile state, "New photos appear on your profile after they are checked." while a photo waits for review, the held caption, "Location data is removed from every photo.", Add reasons (offline, publishing paused, the P-14 limit line), the rate limit banner (title and server minutes), the dropped banner with "Try all again", source sheet, camera and photo library notices | IMPLEMENTED | same, `components/pro/PhotoSource.tsx` (D-P6-96) |
+| Step 2 Arrange: "{n} photos", the helper, More options on ready, checking and held photos; photo actions "Photo n of m": Set as cover, Edit caption (sheet, 300 counter, "Save caption"), Move earlier and Move later (order saved, "Moved to position n of m" announced, a refused order reloads with "We couldn't save the new order. Try again."), Crop (sheet), Remove (dialog, P6-N15); the last-visible-photo dialog ("Hide project", "Save as draft", "Cancel"); no photos ("Add photos first.", "Go to Photos") | IMPLEMENTED | same, `components/pro/CropSheet.tsx`, kit `ImageGrid` `morePhases` (D-P6-99, D-P6-100, D-P6-105) |
+| Step 3 Details: name (counter, short-name error on blur), category from the owner's categories (removed category: "Choose" with its error), services in the category as chips (row absent when none), room type, locality (searchable Select over `GET /locations`), year, description (counter turns danger past 600), rights confirmation (placeholder wording); field errors from the server inline | IMPLEMENTED | same (D-P6-98, D-P6-110, D-P6-111) |
+| Step 4 Preview and publish: "Preview: this is what homeowners see", "Only you can see this until you're verified." when not verified, ready photos only with the cover first, meta, owner and VerifiedBadge, description, services; Publish ("Publishing" on the button) saves fields then sends the status alone; every `CANNOT_PUBLISH` reason listed with "Fix" (step 1 or 3) and "Close"; publish failed banner; success toasts (live, not verified, held); "Save changes" on a published or held project; "Show on profile" on a hidden one; offline reason "Connect to the internet to publish." | IMPLEMENTED | same (D-P6-97, D-P6-101, D-P6-102, D-P6-103, D-P6-108) |
+| Overflow and dialogs: Hide from profile (with the only-published question), Show on profile, Delete project (P-13 dialog, "Deleting", failure banner, "Project deleted." and back); leave guard for uploads and for unsaved Details; session expiry signs in again; unsaved Details registered for the role switch | IMPLEMENTED | same (D-P6-104, D-P6-107) |
+| Kit: Dialog `hideCancel` (publish-blocked "Close"), ImageGrid and UploadTile `morePhases` | IMPLEMENTED | `components/Overlays.tsx`, `components/ImageGrid.tsx`, `docs/design-system.md` |
+| T32 P-07 Work from `own_projects`: published projects as `PublicPortfolioCard`s (ready photo count), drafts and held counted, the dashed box only while none is published, "Open portfolio" and Work Edit to P-05 during onboarding and P-13 after, "Still to add" row "Publish your first project" while none is published | IMPLEMENTED | `apps/mobile/src/app/onboarding/pro/preview.tsx` (D-P6-109, D-DA-P-14 updated) |
+| T32 P-12 "Finish your profile" row "Add at least 3 project photos" opens P-13; `MISSING_LATER.portfolio_images` removed (P-07 uses the same row, to P-05 while onboarding) | IMPLEMENTED | `apps/mobile/src/lib/professional.ts` (D-P6-95, D-DA-P-17 updated) |
+| NTF-14 and NTF-33 deep link `/pro/portfolio/[projectId]` (`portfolioProjectLink` in `@tatva/core`) opens P-14 | IMPLEMENTED | route test in `portfolio-editor.test.tsx` |
+
+### Tests added in 1.7
+
+| Suite | Tests | What |
+|---|---|---|
+| `src/lib/portfolio-editor.test.tsx` (new) | 61 | Rules (first step, Photos reason, move order, form changes, crop maths); frame: loading, not available, could not load, removed read only, the deep link route and its file, no id; Photos: new project, default, tabs, source sheet with uploading, queued and checking tiles, waiting for review line, failed and too large, connection lost then "Try all again", 20 of 20, rate limit, publishing paused, camera denied, library unavailable, one held photo, removed photo with the dialog, leave with uploads; Arrange: default, waiting photo arrangeable, actions sheet and Move later with the announcement and order body, first photo rows, order refused, set cover, caption, crop 1:1 with a nudge, no photos, last visible photo (phone and server); Details: default, no services, invalid name with Next saving the rest, category removed and the 600 counter, locality search and Save draft, server field error, published editing with Save changes, leave with changes, session expired; Preview: verified, not verified, waiting line, publish (status alone), publish after a field change (field then status), held toast, publish blocked with Fix, publish failed, offline, hidden Show on profile, held project; overflow: draft, published hide, hidden, delete with failure then success |
+| `src/lib/pro-profile.test.tsx` | 4 new | P-07 Work cards, order, drafts and held lines, Open portfolio and Edit to P-05 in onboarding; no published project: dashed box, "Publish your first project" and the photos row to P-05; after onboarding Open portfolio to P-13; P-12 photos row to P-13 without the "later build" line |
+| `src/components/kit-p6.test.tsx` | 3 new | Dialog with one action; `morePhases` on checking and held, none on removed; default More options on ready only |
+
+`pnpm check` green: mobile 539 tests in 25 suites (471 before); every other package as in 1.6 (cached). The screens were not walked on the simulator in this phase (phase 1.8 walks them against staging). Some screen tests print React "not wrapped in act" warnings, as the P-05, P-13 and P-12 suites already did; every test passes.
+
+### Frames not built or not tested on their own (P-14, 90 frames)
+
+| Frame | Reason |
+|---|---|
+| Arrange, before and after pairing (GATED) | NOT BUILT: pairing is gated (D-P6-03) |
+| Asking in context (global-states) | SUPERSEDED by the main source sheet |
+| Full-screen modal anatomy, Camera pre-prompt, Photos pre-prompt (mobile-foundations) | PROPOSED-only, superseded: P-14 is pushed; no pre-prompt (F13, F15) |
+| Limited photo access (global-states) | NOT APPLICABLE: the system picker needs no library permission (F16) |
+| Grid tiles motion, Live press Play, Reduced motion end state | MOTION specs; the kit tiles carry the timings |
+| Older single-form frames (Camera denied, Photos denied, Both denied, 5 Held, Failed upload, Remove photo, Some uploads ready) | Built as states inside the four-step layout with main-sheet copy; "Both denied" shows the two notices one after the other, there is no combined notice |
+| Small Android 360, Large iPhone 430, Arrange photo actions at 360 | Layout only: the responsive grid (kit tests for `gridColumns`) and the sticky action bar; no width-specific code |
+| 1 Slot limit fallback Toast, 4 Cancel, 5 Duplicate skipped, Slow connection after 30 seconds, Background on return, Upload link expired after "Try again" | Built by the queue (phase 1.5) and tested in `portfolio-uploads.test.tsx`; P-14 uses the same hook |
+| App closed by the system on reopening, Session expired after sign-in | The normal load: attached photos come from the server read, unfinished ones are absent; covered by the default load and the session-expiry test |
+| 6 Held photo was the last approved one (media-upload banner "This project is held for review") | SUPERSEDED copy: the main sheet's held banner is used (F5) |
+
+### Decisions
+
+D-P6-94 to D-P6-111. D-P6-96, -97, -101, -109 and -110 are REVIEW for the founder (Next under staff review, the action set per status and Save changes without a toast, publish toast copy for owners hidden for other reasons, P-07 plural captions, the locality load copy); the rest follow the sheets and the API. D-DA-P-14 and D-DA-P-17 are updated in place.
+
+### Where the sheets and the code differ
+
+- Next on Photos and Arrange is on with a photo still checking or waiting for review, not only with a ready photo (D-P6-96).
+- The project name is a one-line field; the sheet draws an 80-character name wrapping (D-P6-111).
+- The Arrange helper "Tap a photo to set the cover, ..." is kept as drawn although the corner button is the target (A11Y-10, P6-N13, listed for the copy review).
+- P-07 cards are not pressable until H-34 exists (P8); the cover stays the placeholder (D-DA-P-14).
+
+### For phase 1.8
+
+- **What to walk:** P-13 "Add project", the name sheet, P-14 Photos with three photos (tiles "Checking photo", then the line "New photos appear on your profile after they are checked." once the worker has finished), Arrange (caption, move, crop), Details, Preview, Publish. Under staff review Publish answers "This project can't be published yet" with "Add at least one photo that has finished checking." until ops approve on Image review. P-14 does not poll for photos waiting for review (P6-N5): after approving, go back to P-13 and open the project again (or leave and return to the app) so P-14 reads the project again; then Publish shows "Saved. It will go live when you're verified." and the P-13 card reads "Published (not public yet)".
+- **Maestro:** the editor's controls have stable names: tabs "Photos", "Arrange", "Details", "Preview"; buttons "Add photos", "Choose from photos", "Next", "Save draft", "Publish", "Back to edit", "More actions for {title}", "More options for photo n"; dialogs "Close", "Keep", "Remove". The system photo picker needs photos in the simulator library first (`xcrun simctl addmedia booted <files>`); with `MODERATION_PROVIDER=dev_approve` locally photos become ready within seconds and P-14 polls while they are checking.
+- **Phone build:** phase 1.7 added no native module (`Image.getSize`, `AccessibilityInfo` and the picker are already in the binary), so an EAS Update to the preview channel carries P-14, unless something else changed native code since the last build.
+- **Deep link:** NTF-14 and NTF-33 rows carry `/pro/portfolio/{projectId}`; the notifications list (M-06) is a placeholder until P11, so on the phone the link can only be tried with `xcrun simctl openurl booted tatva://pro/portfolio/{id}`.
+- **Records still open:** `docs/deploy.md` line 70 (addendum A2.4), `docs/development-phases.md` P6 status, `05-STATUS-AND-SEQUENCE.md`, `PART-1-TEST-SCRIPT.md`. Founder REVIEW rows from 1.7: D-P6-96, -97, -101, -109, -110.
+- **Bypasses:** none added in 1.7.
 
 ## Rollback
 
