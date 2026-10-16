@@ -16,7 +16,7 @@ A professional's portfolio end to end:
 | 1.0 | Plan refresh and design extraction (no code) | IMPLEMENTED (`P6-PLAN-ADDENDUM.md`, `.p6-design-frames.txt`) |
 | 1.1 | Data and contracts (T01 to T04, T06) | IMPLEMENTED (this record) |
 | 1.2 | Owner API (T05, T07 to T15) | IMPLEMENTED (this record) |
-| 1.3 | Worker, moderation and staff review (T17b, T17c, T18 to T21) | PLANNED |
+| 1.3 | Worker, moderation and staff review (T17b, T17c, T18 to T21) | IMPLEMENTED (this record) |
 | 1.4 | Kit components (T22, T23) | PLANNED |
 | 1.5 | App data layer and upload queue (T24 to T26) | PLANNED |
 | 1.6 | Screens P-05 and P-13 (T27, T28) | PLANNED |
@@ -116,6 +116,58 @@ D-P6-44 to D-P6-54 (crop render producer, owner transitions, pairing switch, fie
 - NTF-14 copy and dedupe key: `ntf14PortfolioImageHeld`, `ntf14DedupeKey` in `@tatva/core`; add NTF-15 and NTF-33 beside them. The API's hold rule for a removed image (staff hook) can reuse `imageReady` over the loaded project (`PortfolioViews.load`).
 - Image review context (B5): `PortfolioViews` has no admin method; the review list needs a join from `portfolio_images` to `portfolio_projects` (title, status, `deleted_at IS NULL`).
 - `ServerEventsService` is global (`CommonModule`); the worker has no equivalent and P6 sends no server event from the worker (addendum B4).
+
+## Phase 1.3 (16 October 2026): worker, moderation and staff review
+
+T16 (public keys, CDN) and T17 (J-13 converge) are removed by the addendum (A1): Railway has no public bucket.
+
+| Item | Status | Where |
+|---|---|---|
+| Shared hold rule and completeness SQL: `withholdPortfolioImage` (published project with no other ready photo becomes `held_for_review`, audit `portfolio.project_hold` with actor system, prior status and the file; a draft or hidden project only withholds; optional cover move), `refreshPortfolioCompleteness` (only `portfolio_images`, other items kept in `MISSING_ITEM_ORDER`), `SqlRunner` | IMPLEMENTED | `packages/db/src/portfolio-hold.ts`; API adapter `runnerOf` in `apps/api/src/common/database/transaction.ts` (D-P6-55) |
+| T20 J-12 portfolio hook: file update and hook in one transaction; projects locked before the file row; flagged photo: NTF-14 (dedupe `ntf14:{image_id}`) and the hold rule; approved or pending: completeness only; pending is never held or notified | IMPLEMENTED | `apps/worker/src/media/portfolio-hook.ts`, `process-file.ts` (D-P6-56) |
+| T20 shared copy: NTF-15 (decision and auto-hide, unused in P6) and NTF-33 ("A photo you posted was hidden.", dedupe `ntf33:file:{file_id}`) beside NTF-14 | IMPLEMENTED | `packages/core/src/notifications.ts` (D-P6-25, D-P6-58) |
+| T20 `MODERATION_PROVIDER=dev_marker`: magenta top-left 16 by 16 flags, everything else approves; refused outside local and test; fixture | IMPLEMENTED | `apps/worker/src/media/moderation.ts`, `env.ts`, `test/fixtures/marked.jpg` (D-P6-17, D-P6-61) |
+| T17b staff decision hook in `POST /admin/files/{id}/moderation`: projects locked before the file; approve recomputes completeness and publishes nothing (a held project stays held); remove applies the hold rule, moves the stored cover to the next ready photo, writes one NTF-33 without the staff reason, recomputes completeness | IMPLEMENTED | `apps/api/src/modules/admin-files/admin-files.service.ts` (D-P6-24, D-P6-25, D-P6-57) |
+| T17c Image review context: `AdminReviewItem.project` `{ id, title, status } \| null`; portfolio photos queued only while attached to a non-deleted project; console list shows "Portfolio photo" over the project title and status pill, the review dialog shows the same line; no link | IMPLEMENTED | `packages/contracts/src/files.ts` (0.15.0), `apps/web/src/app/console/(app)/images/{columns,ReviewActions}.tsx` (D-P6-26, D-P6-62) |
+| T18 crop render: `crop-render` consumer on the `media` queue renders `files/{file_id}/crop-{v}-display.jpg` and `-thumb.jpg` from `original`, sets `variants.crop_display`, `crop_thumb`, `crop_version`, deletes the previous version's keys; stale or gone jobs do nothing; a null version clears; a photo still checking is rendered by J-12 | IMPLEMENTED | `apps/worker/src/media/crop-render.ts`, `keys.cropVariant` in `packages/storage/src/storage.ts`, `FileVariants` in `packages/db/src/schema.ts` (D-P6-20, D-P6-59) |
+| T19 J-16 `j16-portfolio-purge` daily (`SCHEDULE.daily`): projects deleted more than 30 days ago; image files marked deleted first, then the projects (images cascade) | IMPLEMENTED | `apps/worker/src/media/purge-portfolio.ts`, `queues.ts`, `main.ts` (D-P6-60) |
+| T19 J-15 extension: unattached completed portfolio uploads after 24 hours, crop derivative keys, never a file still referenced by an image | IMPLEMENTED | `apps/worker/src/media/purge-files.ts` (D-P6-10, D-P6-60) |
+| T21 J-10 portfolio step before the tombstone: image files marked deleted, every project deleted | IMPLEMENTED | `apps/worker/src/jobs/deletion.ts` (D-P6-16, D-P6-63) |
+| `docs/deploy.md` worker row lists J-16 and crop render | IMPLEMENTED | `docs/deploy.md` |
+
+### Tests added in 1.3
+
+| Suite | Tests | What |
+|---|---|---|
+| `apps/worker/test/portfolio.test.ts` (new) | 14 | `dev_marker` flags the fixture, approves a plain photo, refused on staging; J-12 hook: one-photo published project held with audit and exactly one NTF-14 across retries, three-photo project stays published, draft only withholds, pending neither held nor notified, completeness clears at the third approved photo and not for pending, unattached upload untouched; crop: 1:1 gives a square derivative without EXIF or ICC, original byte-identical, same version skipped, stale skipped, new version replaces old keys, null clears, gone image, J-12 renders a crop saved while checking; J-16 at 31 days purged and 29 kept, then J-15 removes the files; J-15 unattached purge with crop keys, young and attached kept, a deleted but referenced file kept; J-10 erasure deletes projects and marks files, the next J-15 run succeeds |
+| `apps/api/test/admin-files.e2e.test.ts` | 3 new, 1 changed | Queue carries the project (title, status) for a portfolio photo and null for a profile image; orphans and photos of deleted projects left out; approve: completeness clears at three approved photos, project stays Draft, no notification; remove: published project held with audit, cover moved, one NTF-33 without the reason, completeness back; remove with another ready photo keeps Published and moves the cover; a draft only withholds; a removed photo cannot be attached again |
+| `apps/api/src/modules/portfolio/rules.test.ts` | 1 | `MISSING_ITEM_ORDER` equals contracts `MissingItem` |
+| `packages/core/src/core.test.ts` | 2 | NTF-15 and NTF-33 copy and dedupe keys |
+| `packages/contracts/src/portfolio.test.ts` | 1 | `AdminReviewItem.project` shape |
+| `packages/storage/src/jobs.test.ts` | 1 | Crop derivative keys |
+| `apps/web/src/app/console/console-screens.test.tsx` | 2 | Project line and pill for every status, none for a profile image, no link; Review control names and the Support rule |
+| `apps/web/e2e/images.spec.ts` (Playwright, new) | 3 x 2 viewports | List row with project and status, profile image without; review dialog shows the project line; Support sees the control disabled |
+
+`pnpm check` green: API 219 tests in 28 files, mobile 330, web 99, worker 29, db 19, contracts 18, core 7, storage 5, tokens 4. Web rebuilt and Playwright 65 passed, 1 skipped (as before). The ioredis "Connection is closed" rejection noted in 1.2 did not appear.
+
+### Decisions
+
+D-P6-55 to D-P6-63. D-P6-57 (approval does not release a held project; release is P14) is REVIEW; the rest are engineering choices.
+
+### Where the plan and the code differ
+
+- No J-13, reconcile, CDN or public keys (addendum A1). The worker test "no public object exists" is replaced by the API rule and the owner-only links (1.2).
+- J-15 now skips a deleted file still referenced by a portfolio image instead of failing the batch on the RESTRICT key.
+- The NTF-33 copy uses content type "photo" and leaves out the reason clause (D-P6-25).
+
+### For phase 1.4
+
+- Kit scope is addendum C2 (the 1.4 prompt list matches it): ImageGrid edit and view, UploadTile with the 11 in-tile states, UploadRow `stopped` and `removed`, PortfolioCard owner and minimal public variants, ImageViewer with 44 Previous and Next buttons, Dialog third action, StatusPill `portfolio.published_not_public`. CropSheet and the publish-blocked list are local to P-14 (1.7), not kit parts.
+- Map tiles from `PortfolioImage.file_state.stage` (contracts `ImageStage`): `checking` and `waiting_for_review` both draw "Checking photo"; `held` the dimmed held tile with the owner's thumb; `removed` the image-off placeholder with Remove; `blocked` never reaches a tile (P-05 removes it with the toast); `ready` no strip. Owner links exist for `waiting_for_review`, `held` and `ready` only (null otherwise), so the tile must draw a no-thumbnail form for `checking` and `removed`.
+- Owner screens apply the crop at display time from `crop` `{x, y, w, h, aspect}` (0 to 1) on the uncropped owner links; the rendered `variants.crop_*` are for P8 public links and are not in the owner contract.
+- Project status pills in the console (`PROJECT_STATUS` in `apps/web/src/app/console/(app)/images/columns.tsx`) mirror the app's `portfolio.*` keys in `apps/mobile/src/components/Display.tsx`; if 1.4 changes a label or tone there, change the console map too. `published_not_public` is app-only.
+- To see a held tile on the simulator: run the worker locally with `MODERATION_PROVIDER=dev_marker` and upload a photo with a pure magenta square of at least 32 by 32 pixels in the top-left corner (D-P6-61); staff review flows use `staff_review` and the local console Image review page.
+- No new native dependency is needed (D-P6-18).
 
 ## Rollback
 

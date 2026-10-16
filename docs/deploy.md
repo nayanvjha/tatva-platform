@@ -11,7 +11,7 @@ One Railway project, `tatva`, with two environments, `staging` and `production`.
 | `edge` | `infra/railway/Dockerfile.edge` (Caddy) | Public host. Sends `/api/*` to `api` and everything else to `web` over Railway's private network (D-RW-02) |
 | `edge-admin` | same image as `edge` | Admin (console) host. Railway gives one generated domain per service, so the two hosts are two router services until custom domains exist |
 | `api` | `infra/compose/Dockerfile.node`, build variable `APP=api` | NestJS API. Its pre-deploy command migrates, creates the runtime login roles and seeds as the database owner before the new release starts |
-| `worker` | `infra/compose/Dockerfile.node`, `APP=worker` | BullMQ jobs: J-09, J-10, J-12, J-15 |
+| `worker` | `infra/compose/Dockerfile.node`, `APP=worker` | BullMQ jobs: J-09, J-10, J-12 (with the portfolio hook), J-15, J-16, crop render |
 | `web` | `infra/compose/Dockerfile.web` | Public profile pages and the admin console, chosen by `Host` |
 | `Postgres` | Railway Postgres template, image pinned to `postgres-ssl:16` (the template defaults to 18) | No public address. Switch on point-in-time recovery in the Backups tab |
 | `Redis` | Railway Redis template (Redis 8.2, password required, no `maxmemory`, so nothing is evicted) | Queues, rate limits, session cache. `VALKEY_URL` points at it |
