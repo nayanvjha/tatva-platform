@@ -21,7 +21,7 @@ A professional's portfolio end to end:
 | 1.5 | App data layer and upload queue (T24 to T26) | IMPLEMENTED (this record) |
 | 1.6 | Screens P-05 and P-13 (T27, T28) | IMPLEMENTED (this record) |
 | 1.7 | Screen P-14, then P-07, P-12 and the deep link (T29 to T32) | IMPLEMENTED (this record) |
-| 1.8 | End to end on staging and the phone, records (T33 to T35) | PLANNED |
+| 1.8 | End to end on staging and the phone, records (T33 to T35) | IMPLEMENTED (this record); phone test by the founder pending |
 
 ## Phase 1.1 (16 October 2026): data and contracts
 
@@ -383,6 +383,75 @@ D-P6-94 to D-P6-111. D-P6-96, -97, -101, -109 and -110 are REVIEW for the founde
 - **Deep link:** NTF-14 and NTF-33 rows carry `/pro/portfolio/{projectId}`; the notifications list (M-06) is a placeholder until P11, so on the phone the link can only be tried with `xcrun simctl openurl booted tatva://pro/portfolio/{id}`.
 - **Records still open:** `docs/deploy.md` line 70 (addendum A2.4), `docs/development-phases.md` P6 status, `05-STATUS-AND-SEQUENCE.md`, `PART-1-TEST-SCRIPT.md`. Founder REVIEW rows from 1.7: D-P6-96, -97, -101, -109, -110.
 - **Bypasses:** none added in 1.7.
+
+## Phase 1.8 (16 October 2026): end to end on staging and the phone, records
+
+| Item | Status | Where |
+|---|---|---|
+| T33 Maestro flow: sign in with a test number, consent, name, professional, P-01 to P-04, P-05 with three photos from the system picker, P-07 with the Work card. Ran green on the iOS simulator (iPhone 16 Pro, iOS 18.6, development build 0c8804af) against the local API and worker (`dev_approve`), test number 9000000006, 69 steps | IMPLEMENTED | `apps/mobile/.maestro/onboarding-with-photo.yaml` (D-P6-113) |
+| Simulator fix: the system picker and the camera never opened from the source sheet on P-05 and P-14 | IMPLEMENTED | `onboarding/pro/portfolio.tsx`, `pro/portfolio/[projectId].tsx` (D-P6-112) |
+| Simulator fix: the P-13 name sheet sat under the keyboard | IMPLEMENTED | `components/Overlays.tsx` `BottomSheet` (D-P6-115) |
+| Full check: `pnpm check` green; web rebuilt and Playwright 65 passed, 1 skipped | IMPLEMENTED | counts below |
+| Push `main`; deploy staging api, worker and web with `railway up`; all SUCCESS; api pre-deploy applied 0007, ensured the roles, seeded 001 to 004 | IMPLEMENTED | deploy ids below |
+| Staging smoke: `/api/v1/health/ready` ready (database, valkey up); the nine owner routes and `GET /admin/files/review` answer 401 signed out; `POST /admin/files/{id}/moderation` 403 (D-P6-119); the console `/console/images` sends a signed-out visitor to `/login?next=/console/images` | IMPLEMENTED | |
+| T34 simulator walk on staging as 9000000001 (code passed to Maestro from `railway variables`, never printed): onboarding to P-05, three photos uploaded and processed by the staging worker as `pending`, P-05 Continue to P-07 ("Publish your first project" still to add), P-13 card, P-14 Photos with "New photos appear on your profile after they are checked.", Publish refused with "This project can't be published yet" / "Add at least one photo that has finished checking." | IMPLEMENTED up to the staff step | screenshots `staging-*` |
+| Staff approval on staging Image review | BLOCKED: no staff account on staging (D-P6-116) | founder step in `PART-1-TEST-SCRIPT.md` |
+| The approve-then-publish half walked locally instead: worker on `staff_review`; P-13 "Add project", name sheet, P-14 with three photos waiting for review; an ops account invited with `staff:cli` approved the three photos through the Image review API; P-14 reopened, Publish listed "Confirm you have the right to publish these photos." with Fix to Details; after the tick, Publish showed "Saved. It will go live when you're verified." and P-13 shows "Published (not public yet)" | IMPLEMENTED | screenshots `local-*` |
+| Deep link: `xcrun simctl openurl booted tatva://pro/portfolio/{id}` opens P-14 for the project | IMPLEMENTED | `local-deeplink-p14.png` |
+| The phone: no EAS Update published, nothing to land on (only development-simulator builds); TestFlight waits for Apple | NOT DONE (D-P6-117) | |
+| T35 records: this section, decision rows, `docs/deploy.md` images line (addendum A2.4), `docs/development-phases.md`, `05-STATUS-AND-SEQUENCE.md`, `PART-1-TEST-SCRIPT.md` | IMPLEMENTED | |
+
+Screenshots of the walks are in `TATVA-DOCS/17-BUILD-ROADMAP/phases/part1-screens/` (16 files). Compared with `tatva-pro-portfolio.html` and `tatva-pro-onboarding.html`: copy and states match the sheets as built in 1.6 and 1.7; P-14's header pill reads "Published" while the P-13 card reads "Published (not public yet)", as the sheet draws (the long pill is for P-13 cards only).
+
+### Tests and suites at the end of Part 1
+
+| Suite | Count |
+|---|---|
+| `@tatva/api` (vitest, real Postgres and SeaweedFS) | 219 tests, 28 files |
+| `@tatva/worker` | 29 tests, 4 files |
+| `@tatva/mobile` (jest) | 541 tests, 25 suites (539 before 1.8; 2 added) |
+| `@tatva/web` (vitest) | 99 tests, 6 files |
+| `@tatva/db` | 19 |
+| `@tatva/contracts` | 18 |
+| `@tatva/core` | 7 |
+| `@tatva/storage` | 5 |
+| `@tatva/tokens` | 4 |
+| Web Playwright (`apps/web` e2e, production build) | 65 passed, 1 skipped |
+| Maestro `onboarding-with-photo.yaml` (iOS simulator, local) | 1 flow, passed |
+
+`pnpm check`: 32 of 32 tasks green.
+
+### Staging deploys (16 Oct 2026, from `34e0ba0`)
+
+| Service | Deployment | Status |
+|---|---|---|
+| api | `10fa953a-85c5-4d9b-93f1-5a239fcd9e41` | SUCCESS (pre-deploy: `applied: 0007`, roles, seeds 001 to 004) |
+| worker | `ac634395-1671-45a1-9107-65aa6d4cd71b` | SUCCESS (`MODERATION_PROVIDER=staff_review`) |
+| web | `1fc83fe0-80c9-4c05-86ac-3a07247e9a38` | SUCCESS |
+
+The 1.8 commits after `34e0ba0` change only the app (picker order, sheet keyboard, Maestro flow), so the staging services are current; the app reaches staging through a development build pointed at the staging API (`EXPO_PUBLIC_API_BASE_URL`) until a preview build exists.
+
+### Bypasses still on (staging)
+
+- Test sign-in: `OTP_TEST_NUMBERS` 9000000001 to 9000000003 with `OTP_TEST_CODE` (D-P0-01); production refuses it.
+- `SMS_PROVIDER=disabled` until MSG91 DLT templates exist (D-RW-08): only the test numbers can sign in.
+- `SENTRY_DSN` unset on staging.
+- Rekognition off; every image waits for staff review (D-RW-04). No other bypass was added in Part 1.
+
+### Frames not built (Part 1 total)
+
+As listed in the 1.6 and 1.7 sections (P-05 and P-13 in 1.6, P-14's 90 frames in 1.7); 1.8 built no new frames.
+
+### Open decisions for the founder
+
+REVIEW rows from Part 1 that need an answer: D-P6-09, -11, -25, -39 (first project rule, MVP-D-082), -96, -97, -101, -109, -110, and from 1.8 D-P6-114 (attach order), -116 (staging staff account), -117 (Apple, TestFlight), -118 (Home copy).
+
+### For Part 2 (P7 Verification)
+
+- P7 needs a staff account on staging for ADM-03 as well; the same founder step (SSH key, `staff:bootstrap`) unblocks both.
+- `firstProjectState(professionalId)` is ready for the MVP-D-082 rule (D-P6-39). Under staff review a first project stays a Draft until ops approve and the owner publishes.
+- The Maestro flow is the pattern for "Maestro onboarding with photo and verification submit": extend it after P-07 rather than starting a new one; keep the Tools button step.
+- Locally, run the worker with `MODERATION_PROVIDER=staff_review` and invite an ops account with `pnpm --filter @tatva/api staff:cli invite` to walk staff steps without the console UI.
 
 ## Rollback
 

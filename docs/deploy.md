@@ -67,7 +67,7 @@ Set in Railway (sealed for secrets). Use variable references for anything Railwa
 
 ## Images and moderation
 
-- Every file sits in the private bucket. The app and the console get 5-minute signed links (D-RW-03). Railway Buckets have no public access and no CDN; public profile photos (P6, P8) will use longer signed links or a cache in front, decided when P6 is built.
+- Every file sits in the private bucket. The app and the console get 5-minute signed links (D-RW-03). Railway Buckets have no public access and no CDN; how public profile and portfolio photos are served (longer signed links or a cache in front) is decided in P8; P6 serves owners only (D-P6-19, addendum A2.4).
 - Every profile and portfolio image waits in the console's **Image review** queue until ops approve it (`MODERATION_PROVIDER=staff_review`, D-RW-04). Nothing is shown to others before that.
 
 ## Rollback
