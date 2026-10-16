@@ -18,7 +18,7 @@ Manual verification end to end:
 | 2.3 | Admin API, CLI and effects across the product (T13 to T25) | IMPLEMENTED (this record) |
 | 2.4 | Kit additions, native and web (T26, T27) | IMPLEMENTED (this record) |
 | 2.5 | Screens P-06 and P-11, onboarding order, header chip (T28 to T30) | IMPLEMENTED (this record) |
-| 2.6 | Screen P-10 professional home (T31) | PLANNED |
+| 2.6 | Screen P-10 professional home (T31) | IMPLEMENTED (this record) |
 | 2.7 | Console ADM-03 and ADM-24 (T32, T33) | PLANNED |
 | 2.8 | End to end on staging and the phone, records (T34 to T37) | PLANNED |
 
@@ -312,3 +312,56 @@ D-P7-95 to D-P7-105. REVIEW for the founder: D-P7-95 (summary only from the serv
 - **Reason text on the phone:** use `ownerReasonText()` (photos-only wording, D-P7-99), not `verificationReasonText` directly.
 - **Test pattern:** `lib/verification-screens.test.tsx` mocks `@/lib/api` with a route table and `@/lib/upload`; reset `resetVerificationCache()` between tests because the dashboard and status caches are module-level.
 - **Flakiness seen:** none in this phase (the run used `--concurrency=1`).
+
+## Phase 2.6 (17 October 2026): screen P-10 professional home
+
+| Item | Status | Where |
+|---|---|---|
+| P-10 replaces the professional face of Home once the profile is set up (before that the set-up card stays): root AppBar with the verification chip opening P-11 (owner state, "Verified" only in the first session after the decision, then the wordmark alone), the greeting by the time in India, pull to refresh, re-read on focus | IMPLEMENTED | `apps/mobile/src/components/home/ProfessionalHome.tsx`, `app/(tabs)/home.tsx` (D-P7-106, D-P7-109) |
+| Ordered slots `P10_SLOTS`: deletion, verification, refresh, new_primary, checklist, enquiries, counts, preview; each block renders in a `p10-{slot}` view so P9 and Amendment A insert theirs in place | IMPLEMENTED | `lib/dashboard.ts` |
+| Verification banner from route 5 (`bannerInput`): not started, draft (a fresh device draft of this professional and no case; the chip stays "Not started"), in review, needs more (one document, two documents with both reasons, three or more with "and N more", a reference not named), not approved (announced as an alert), suspended (the paused line with the date); none once verified (D-P7-22); every action routed (`bannerRoute`) | IMPLEMENTED | `lib/dashboard.ts`, `components/verification/VerificationBanner.tsx` (D-P7-107, D-P7-110) |
+| "Finish your profile": only what is missing, main sheet names, "Add a cover photo" from `cover_file_id`, each row opening its fix (P-12, P-02, P-04, P-03, Portfolio tab, P-06); absent when nothing is missing | IMPLEMENTED | `homeChecklist()` (D-P7-111) |
+| New-primary-category prompt when the server lists `primary_category` (the main category is no longer active) | IMPLEMENTED | `needsNewPrimary()` (D-P7-108) |
+| 7-day counts: real once verified, "Stats appear once you are verified" otherwise (suspended too); verified shows "No enquiries yet." with "Add a project" (Portfolio tab) | IMPLEMENTED | `WeekCounts`, enquiries slot (D-P7-114) |
+| "Preview your profile" opens P-07 | IMPLEMENTED | preview slot |
+| Loading (header and greeting at once, banner, three rows and two count skeletons after 300 ms), error with nothing loaded ("We could not load your home", "Code: TVA-HOME-503", Try again), refresh failed with the session's last answer ("Last updated 9:40 am", the notice beneath the last known banner, Try again), offline cached (banner action off with "Connect to the internet to continue.") | IMPLEMENTED | `useVerificationDashboard()` now returns `error`, `at`, `reload` (D-P7-114) |
+| Scheduled for deletion reminder ("Your account will be deleted on Mon 19 Oct 2026", "Open Account") | IMPLEMENTED, not reachable in the app today | (D-P7-42, D-P7-113) |
+| Active role is homeowner: `/home?as=professional` asks "Switch to your professional account?" with "Switch and open" and "Stay as homeowner" | IMPLEMENTED | `app/(tabs)/home.tsx` (D-P7-112) |
+| Stale "Adding your work and getting verified arrive in the next builds." copy removed | IMPLEMENTED | D-P6-118 closed |
+
+### Tests added in 2.6
+
+| Layer | Tests | Where |
+|---|---|---|
+| Native unit | 3: greeting boundaries in India time; checklist order, names, cover placement and routes; banner per dashboard state (verified none, draft, a revocation code dropped from the rejected reason, suspended without a date) and every action's route | `apps/mobile/src/lib/home-screens.test.tsx` |
+| Native screens | 23: first run (390, with every route pressed), first run at 360 (chip collapsed, banner and checklist before the counts), in review, needs more (one document, two documents with a long note never truncated, three items "and 2 more" with one banner, a reference), not approved (alert), suspended (support link), just verified first open, verified later session (wordmark alone), draft, another professional's draft ignored, refresh failed with the last known banner then Try again, offline cached, loading, error with the code then Try again, scheduled for deletion, nothing missing, deactivated main category, profile not finished, active role is homeowner (stay, and switch) | same file |
+| Native kit, updated | The suspended banner line and the two-documents form | `components/kit-p7.test.tsx` |
+
+`pnpm check`: format green; `pnpm turbo run lint typecheck test --concurrency=1` green, 32 of 32 tasks (API 303 tests in 35 files ran against local services; mobile 671 tests in 29 suites, 645 before, 26 new); a plain `pnpm check` afterwards was green (all cached). No flake this time. No web change, so no rebuild or Playwright run. `apps/mobile/.expo/types/router.d.ts` was deleted before the type check.
+
+### Frames not built, with reasons
+
+- LATER (8): "Verified and active" (390, 360, full scroll), "Returning, 99+ unread, cart, median row", "AI limit reached", "AI unavailable, AI block error", "Choose a conversation" and the home-navigation Amendment A delta: enquiry rows and Reply need messaging (P9); Draft with AI and "Your purchases and boards" are Amendment A; "Median first reply" is SHOULD. The parts of IN frames that belong to them are also left out: the in review "New enquiries" line, the AI caption on the verified frames, the offline Reply and AI rows.
+- SUPERSEDED (22): the pro-verification, onboarding, global-states, trust-safety, mobile-foundations, pro-profile and account frames. Their banner states are built from the main sheet copy; the one-time "You're verified" success banner is not drawn on P-10 (D-P7-22).
+- MOTION (3): the banner appearing by opacity and the 150 ms fade of a finished checklist row. The page re-reads in place; nothing animates, as in 2.5.
+- The portfolio block: only the superseded pro-verification frames draw "Portfolio, 2 projects"; the main sheet has none, so it is not built (the Portfolio tab and the checklist row cover it).
+- Header with the leading Account avatar and no wordmark while the chip shows: waits for the Amendment A navigation (D-P7-106).
+
+### Where the plan and the code differ
+
+- The plan put the P-10 rules in `lib/dashboard.ts` and the screen in `(tabs)/home.tsx`; the screen body is `components/home/ProfessionalHome.tsx` so the route file stays a role switch.
+- D-P7-19 left the new-primary prompt out for want of a signal; the signal already exists in `profile_missing_items` (D-P7-108).
+- The 2.5 note mapped `verified_first` to the banner; the main sheet and D-P7-22 draw no success banner on P-10, so it is not used (D-P7-110).
+- The deletion banner cannot be reached while the tabs layout holds a `deletion_pending` account on the deletion screen (D-P7-113).
+
+### Decisions
+
+D-P7-106 to D-P7-114; D-P6-118 closed. REVIEW for the founder: D-P7-106 (header form), D-P7-107, D-P7-108, D-P7-109, D-P7-111 (copy), D-P7-113 (deletion banner unreachable).
+
+## For phase 2.7
+
+- **2.6 touched only the mobile app.** The web app, API and contracts are unchanged since 2.4 and 2.3; the console parts and their mapping notes are in "For phase 2.5" above, bullet "Console (2.7)".
+- **Banner copy on the phone changed** (D-P7-107): suspended now reads "We paused your verification on {day}..." without the reason. The shared sentences in `@tatva/core` are unchanged, so nothing in the console moves.
+- **The P-10 needs-more banner names documents from `DOC_LABEL`** and quotes the per-document note, or else the reason sentence. A note written in ADM-24's per-document control is what the professional reads on P-10 and P-11, so the console's live preview of that quote (`DocumentDecisionControl`) matches the phone.
+- **Decisions continue from D-P7-115.**
+- **Flakiness seen:** none in this phase (`--concurrency=1`). The known ones remain: mobile `portfolio-editor` timeout under load, one-off API 401 or socket hang up under load, the kit Playwright page needing the 90 second timeout.
