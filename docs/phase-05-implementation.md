@@ -45,6 +45,17 @@ P5 objective: safe images. Presigned POST; worker re-encode, metadata strip, mod
 
 Chose a photo carrying EXIF GPS in the system picker; the app re-encoded it (113 KB), uploaded it to the presigned POST, the worker processed and approved it, and P-12 showed it from its signed link with Change photo, Take photo and Remove. The stored original, display and thumb have no EXIF and no camera make. The run found and fixed two defects: `expo-crypto` `digest` refuses an ArrayBuffer at runtime (now a typed array, guarded by the test mock), and the local SeaweedFS ran out of volume slots (now `-volume.max=100`, also in CI). The failed state (Upload failed, Try again, Remove) was seen on the way.
 
+## Design alignment, profile photo (16 Oct 2026)
+
+The profile image flow was aligned to `tatva-media-upload` 23.3 and 23.11 (and `tatva-pro-profile` where it does not conflict). The image stays the avatar `cover_file_id`; a separate cover waits for P8.
+
+| Item | Now matches | Where |
+|---|---|---|
+| Profile photo block | 96 Avatar with initials when there is none; tertiary "Choose photo" and "Take photo", then "Change photo", "Take photo" and "Remove" once set; caption "Shown at the top of your public profile once you're verified."; offline caption "Connect to the internet to upload." with the actions off | `components/ProfileImage.tsx` (D-DA-P-08) |
+| States | First photo dimmed in the frame while it uploads; "Checking photo" with a running bar; applied by itself with the toast "Saved"; held: "This photo is held for review by Tatva. Your current photo stays."; not accepted: "This file could not be accepted. Choose a different photo." with Remove; upload failed with Try again and Remove; camera denied notice with "Open settings" and "Choose from photos"; "Remove your profile photo?" dialog with Keep; Save on P-12 while checking answers "Your photo is still being checked. Try again in a moment." | `ProfileImage.tsx`, `app/pro/profile.tsx` (D-DA-P-09, D-DA-P-10, D-DA-P-19) |
+| UploadRow | Status words of 23.3 (Queued, Preparing, Uploading n%, Checking photo, Ready, Upload failed, Held for review, too large, wrong type, not accepted), "size · status" line, running bar while preparing or checking, actions at the row end, dimmed held thumbnail, host caption | `components/UploadRow.tsx` (D-DA-P-18) |
+| Tests | 9 app tests (`src/lib/upload.test.tsx`) and 3 kit rows (`kit-p23.test.tsx`) | |
+
 ## Remaining in P5
 
 1. Android development build with the new native modules (EAS), and the flow on the founder's phone.
