@@ -20,15 +20,17 @@ export default function TabsLayout() {
   // chooses "Browse without signing in".
   if (state.kind === 'loading') return <SessionCheck />;
   if (state.kind === 'signed_out' && !browsing) return <Redirect href="/welcome" />;
+  // A restricted account has its own screen (A-17, A-20); the tabs never show behind it. A
+  // suspended account with a deletion pending stays on A-17, which shows the deletion banner.
+  const suspended =
+    state.kind === 'signed_in' && (state.me.status === 'suspended' || state.me.suspension !== null);
   // A-18 (first consent and re-consent), A-05 and A-06 hold the app until they are answered.
-  if (state.kind === 'signed_in' && state.me.status !== 'suspended') {
+  if (state.kind === 'signed_in' && !suspended) {
     const o = state.me.onboarding;
     if (state.me.consent.required || !o.name_done || !o.role_done)
       return <Redirect href={homeFor(state.me)} />;
   }
-  // A restricted account has its own screen (A-17, A-20); the tabs never show behind it.
-  if (state.kind === 'signed_in' && state.me.status === 'suspended')
-    return <Redirect href="/suspended" />;
+  if (suspended) return <Redirect href="/suspended" />;
   if (state.kind === 'signed_in' && state.me.status === 'deletion_pending')
     return <Redirect href="/account/delete" />;
   const show = (visible: boolean) => (visible ? {} : { href: null });

@@ -38,6 +38,8 @@ export interface ApiClientOptions {
   platform: 'android' | 'ios' | 'web';
   timeoutMs?: number;
   fetchImpl?: typeof fetch;
+  /** Sees every error response before it is thrown (A-23 maintenance, A-17 suspended). */
+  onError?: (err: ApiError) => void;
 }
 
 export interface RequestOptions<T> {
@@ -96,11 +98,16 @@ export function createApiClient(options: ApiClientOptions) {
     const serverRequestId = res.headers.get(HEADER.requestId) ?? requestId;
     if (!res.ok) {
       const envelope = ErrorEnvelope.safeParse(payload);
-      if (envelope.success) {
-        const e = envelope.data.error;
-        throw new ApiError(e.code, res.status, e.request_id, e.details);
-      }
-      throw new ApiError('UNEXPECTED_RESPONSE', res.status, serverRequestId);
+      const err = envelope.success
+        ? new ApiError(
+            envelope.data.error.code,
+            res.status,
+            envelope.data.error.request_id,
+            envelope.data.error.details,
+          )
+        : new ApiError('UNEXPECTED_RESPONSE', res.status, serverRequestId);
+      options.onError?.(err);
+      throw err;
     }
     const parsed = req.schema.safeParse(payload);
     if (!parsed.success) throw new ApiError('UNEXPECTED_RESPONSE', res.status, serverRequestId);

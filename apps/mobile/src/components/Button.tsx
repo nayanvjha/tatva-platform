@@ -48,11 +48,13 @@ export function Button({
   variant = 'primary',
   size: sz = 'lg',
   icon: Icon,
+  trailingIcon: TrailingIcon,
   loading = false,
   loadingLabel,
   disabled = false,
   reason,
   fullWidth = true,
+  accessibilityLabel,
   accessibilityHint,
   ref,
 }: {
@@ -61,12 +63,16 @@ export function Button({
   variant?: ButtonVariant;
   size?: 'sm' | 'md' | 'lg';
   icon?: LucideIcon;
+  /** After the label, e.g. external-link on a button that leaves the app. */
+  trailingIcon?: LucideIcon;
   loading?: boolean;
   loadingLabel?: string;
   disabled?: boolean;
   /** Why the button is disabled, shown under it when the reason is not obvious. */
   reason?: string;
   fullWidth?: boolean;
+  /** When the name says more than the label: "Update Tatva, opens the store". */
+  accessibilityLabel?: string;
   accessibilityHint?: string;
   /** For moving focus, e.g. a destructive dialog puts the first focus on Cancel. */
   ref?: Ref<View>;
@@ -86,7 +92,7 @@ export function Button({
       <Pressable
         ref={ref}
         accessibilityRole="button"
-        accessibilityLabel={label}
+        accessibilityLabel={accessibilityLabel ?? label}
         accessibilityHint={accessibilityHint ?? (disabled ? reason : undefined)}
         accessibilityState={{ disabled: inactive, busy: loading }}
         disabled={inactive}
@@ -114,6 +120,14 @@ export function Button({
           <Text style={[labelStyle, styles.label, { color: textColor }]}>
             {loading && loadingLabel ? loadingLabel : label}
           </Text>
+          {TrailingIcon && !loading ? (
+            <TrailingIcon
+              size={size.iconMd}
+              strokeWidth={size.iconStroke}
+              absoluteStrokeWidth
+              color={textColor}
+            />
+          ) : null}
         </View>
       </Pressable>
       {disabled && reason ? (

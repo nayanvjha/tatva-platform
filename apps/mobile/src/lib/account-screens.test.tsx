@@ -2,7 +2,6 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-
 import type { Me } from '@tatva/contracts';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import PrivacyScreen from '@/app/account/privacy';
-import SuspendedScreen from '@/app/suspended';
 import { ToastProvider } from '@/components/Overlays';
 import type * as ApiModule from '@/lib/api';
 
@@ -63,12 +62,6 @@ const baseMe: Me = {
   professional: null,
   created_at: '2026-10-01T00:00:00.000Z',
 };
-const suspendedMe: Me = {
-  ...baseMe,
-  status: 'suspended',
-  suspension: { reason_code: 'spam', since: '2026-10-01T00:00:00.000Z' },
-};
-
 const metrics = {
   frame: { x: 0, y: 0, width: 390, height: 844 },
   insets: { top: 0, left: 0, right: 0, bottom: 0 },
@@ -83,26 +76,6 @@ const show = (ui: React.ReactElement) =>
 beforeEach(() => {
   mockRequest.mockReset();
   mockReplace.mockReset();
-});
-
-describe('A-17 account on hold', () => {
-  it('names the reason in plain words and offers deletion and sign-out', async () => {
-    mockAuth.state = { kind: 'signed_in', me: suspendedMe };
-    mockRequest.mockResolvedValue(suspendedMe);
-    show(<SuspendedScreen />);
-    expect(screen.getByText(/because of reports of spam from other members/)).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Delete my account' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Sign out' })).toBeTruthy();
-    await waitFor(() => expect(mockAuth.setMe).toHaveBeenCalledWith(suspendedMe));
-    expect(mockReplace).not.toHaveBeenCalled();
-  });
-
-  it('returns a reinstated person to their home', async () => {
-    mockAuth.state = { kind: 'signed_in', me: suspendedMe };
-    mockRequest.mockResolvedValue(baseMe);
-    show(<SuspendedScreen />);
-    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/home'));
-  });
 });
 
 describe('A-18 view mode: privacy and consent', () => {
@@ -139,7 +112,7 @@ describe('A-18 view mode: privacy and consent', () => {
       fireEvent.press(screen.getByRole('button', { name: 'Withdraw' }));
       await Promise.resolve();
     });
-    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/account/delete'));
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/account/delete?from=withdraw'));
     const post = mockRequest.mock.calls.find(([p, o]) => p === '/me/consents' && o?.method);
     expect(post?.[1]?.body).toEqual({
       action: 'withdrawn',

@@ -1,44 +1,68 @@
-import { Me, RoleAddResult } from '@tatva/contracts';
+import { HomeownerProfile, Me, ProfessionalSelf } from '@tatva/contracts';
+import Constants from 'expo-constants';
 import { router } from 'expo-router';
-import {
-  ArrowLeftRight,
-  Briefcase,
-  LogOut,
-  MapPin,
-  Plus,
-  ShieldCheck,
-  Trash2,
-  UserRound,
-} from 'lucide-react-native';
-import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { ArrowLeftRight, Bell, ExternalLink, Trash2, UserRound } from 'lucide-react-native';
+import { useCallback, useEffect, useState } from 'react';
+import { Linking, ScrollView, StyleSheet, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { ExternalMark, RowGroup, ValueChevron } from '@/components/AccountParts';
+import { AppBar } from '@/components/AppBar';
 import { Button } from '@/components/Button';
-import { Radio } from '@/components/Choice';
-import { Card, Divider, ListRow } from '@/components/Display';
+import { Avatar, ListRow, STATUS, StatusPill, Tag } from '@/components/Display';
 import { EmptyState } from '@/components/EmptyState';
-import { BottomSheet, useToast } from '@/components/Overlays';
+import { BottomSheet, Dialog } from '@/components/Overlays';
+import { SupportContact } from '@/components/Placeholder';
+import { RoleSwitchSheet } from '@/components/RoleSwitchSheet';
 import { Screen } from '@/components/Screen';
+import { Banner, ErrorState } from '@/components/States';
 import { Text } from '@/components/Text';
-import { api } from '@/lib/api';
+import { api, NetworkError } from '@/lib/api';
 import { useAppStatus } from '@/lib/app-status';
-import { useAuth } from '@/lib/auth';
-import { messageFor } from '@/lib/errors';
+import { NoContent, useAuth } from '@/lib/auth';
+import { useIsOffline } from '@/lib/connection';
+import { formatTime } from '@/lib/dates';
+import { supportMailto, websiteUrl } from '@/lib/links';
 import { color, radius, size, space } from '@/theme';
 
-type Role = 'homeowner' | 'professional';
-const LABEL: Record<Role, string> = { homeowner: 'Homeowner', professional: 'Professional' };
+type Load = 'loading' | 'ready' | 'failed';
+
+/** "Tatva 1.0.0 (build 12)": the build number only when the binary reports one. */
+function versionCaption(): string {
+  const cfg = Constants.expoConfig;
+  const build = cfg?.ios?.buildNumber ?? cfg?.android?.versionCode;
+  return `Tatva ${cfg?.version ?? '0.0.0'}${build ? ` (build ${build})` : ''}`;
+}
+
+function openExternal(path: string) {
+  const url = websiteUrl(path);
+  if (url) void Linking.openURL(url);
+}
+
+/** A row that opens a page on the Tatva website. */
+function ExternalRow({ title, path, dense }: { title: string; path: string; dense?: boolean }) {
+  const ready = websiteUrl(path) !== null;
+  return (
+    <ListRow
+      title={title}
+      dense={dense}
+      trailing={<ExternalMark />}
+      accessibilityLabel={`${title}, opens the Tatva website`}
+      onPress={() => openExternal(path)}
+      disabled={!ready}
+    />
+  );
+}
 
 /**
- * Signed out: the sign-in entry. Signed in: A-09 Account (first part): who you are, role switch
- * (A-07) for dual-role accounts, adding the other role, delete account (A-20) and sign out.
+ * Signed out: the sign-in entry. Signed in: A-09 Account and settings (account sheet), the
+ * homeowner and the professional view: identity block, the role switch row for dual-role
+ * accounts (A-07), groups You or Your profile, Role, Privacy, Help and Account, then "Log out"
+ * and the version. Rows of later phases (Orders, Addresses, My AI designs, Notifications,
+ * Blocked people) are not drawn until their screens exist.
  */
 export default function AccountScreen() {
-  const { state: auth, signOut, signIn, setMe } = useAuth();
+  const { state: auth } = useAuth();
   const { state } = useAppStatus();
-  const toast = useToast();
-  const [sheet, setSheet] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
   if (auth.kind !== 'signed_in') {
     const connection =
@@ -86,166 +110,420 @@ export default function AccountScreen() {
     );
   }
 
-  const me = auth.me;
-  const other: Role | null = me.active_role
-    ? me.active_role === 'homeowner'
-      ? 'professional'
-      : 'homeowner'
-    : null;
-  const holdsOther = other !== null && me.roles.includes(other);
+  return <AccountSettings me={auth.me} />;
+}
 
-  async function switchTo(role: Role) {
-    setBusy(true);
-    setError(null);
-    try {
-      setMe(await api.request('/me/active-role', { method: 'PATCH', body: { role }, schema: Me }));
-      setSheet(false);
-      toast(`Switched to ${LABEL[role].toLowerCase()}`);
-      router.replace('/home');
-    } catch (err) {
-      setError(messageFor(err));
-    } finally {
-      setBusy(false);
-    }
-  }
+function AccountSettings({ me }: { me: Me }) {
+  const { setMe, signOut, forget } = useAuth();
+  const offline = useIsOffline();
+  const pro = me.active_role === 'professional';
+  const dual = me.roles.includes('homeowner') && me.roles.includes('professional');
 
-  async function addOther() {
-    if (!other) return;
-    setBusy(true);
-    setError(null);
-    try {
-      const result = await api.request('/me/roles', {
-        method: 'PATCH',
-        body: { add: other },
-        schema: RoleAddResult,
+  const [load, setLoad] = useState<Load>('loading');
+  const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
+  const [locality, setLocality] = useState<string | null | undefined>(undefined);
+  const [profile, setProfile] = useState<ProfessionalSelf | null | undefined>(undefined);
+  const [attempt, setAttempt] = useState(0);
+
+  const [roleSheet, setRoleSheet] = useState(false);
+  const [logoutOpen, setLogoutOpen] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
+  const [everywhere, setEverywhere] = useState(false);
+  const [everywhereBusy, setEverywhereBusy] = useState(false);
+  const [everywhereFailed, setEverywhereFailed] = useState(false);
+  const [numberSheet, setNumberSheet] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    api
+      .request('/me', { schema: Me })
+      .then((fresh) => {
+        if (!active) return;
+        setMe(fresh);
+        setUpdatedAt(new Date());
+        setLoad('ready');
+      })
+      .catch((err: unknown) => {
+        if (!active) return;
+        // Offline keeps the cached details with their time; anything else is "details failed".
+        setLoad(err instanceof NetworkError ? 'ready' : 'failed');
       });
-      await signIn(result.session.token, result.user);
-      toast(`${LABEL[other]} role added`);
-    } catch (err) {
-      setError(messageFor(err));
+    return () => {
+      active = false;
+    };
+  }, [attempt, setMe]);
+
+  const role = me.active_role;
+  useEffect(() => {
+    let active = true;
+    if (role === 'homeowner') {
+      api
+        .request('/me/homeowner-profile', { schema: HomeownerProfile })
+        .then((p) => active && setLocality(p.locality?.name ?? null))
+        .catch(() => active && setLocality((l) => (l === undefined ? null : l)));
+    } else if (role === 'professional') {
+      api
+        .request('/professionals/me', { schema: ProfessionalSelf })
+        .then((p) => active && setProfile(p))
+        .catch(() => active && setProfile((p) => (p === undefined ? null : p)));
+    }
+    return () => {
+      active = false;
+    };
+  }, [role, attempt]);
+
+  const retry = useCallback(() => {
+    setLoad('loading');
+    setAttempt((a) => a + 1);
+  }, []);
+
+  async function signOutEverywhere() {
+    setEverywhereBusy(true);
+    setEverywhereFailed(false);
+    try {
+      await api.request('/auth/logout-all', { method: 'POST', schema: NoContent });
+      setEverywhere(false);
+      await forget();
+      router.replace('/');
+    } catch {
+      setEverywhereFailed(true);
     } finally {
-      setBusy(false);
+      setEverywhereBusy(false);
     }
   }
 
-  return (
-    <Screen title="Account">
-      <Card>
-        <Text variant="eyebrow" tone="tertiary">
-          {me.active_role ? LABEL[me.active_role] : 'Signed in'}
-        </Text>
-        <Text variant="title3">{me.name ?? 'Your account'}</Text>
-        <Text variant="small" tone="secondary">
-          Mobile number ending {me.phone_last2}
-        </Text>
-      </Card>
-      <View>
-        {holdsOther ? (
+  async function logOut() {
+    setLoggingOut(true);
+    // Clears the device even when the network fails, then retries nothing (A-09 note).
+    await signOut();
+    setLoggingOut(false);
+    setLogoutOpen(false);
+    router.replace('/');
+  }
+
+  const lastUpdated = offline && updatedAt ? formatTime(updatedAt) : null;
+  const name = me.name ?? '';
+
+  const identity =
+    load === 'loading' ? (
+      <View style={styles.idRow} accessibilityLabel="Loading your details">
+        <Avatar name="" size="lg" loading />
+        <View style={[styles.flex, styles.idSkeleton]}>
+          <View style={[styles.bone, styles.boneName]} />
+          <View style={[styles.bone, styles.boneTag]} />
+          <View style={[styles.bone, styles.boneLine]} />
+        </View>
+      </View>
+    ) : load === 'failed' ? (
+      <ErrorState
+        title="We couldn't load your account details"
+        message="Your settings haven't changed. Try again."
+        onRetry={retry}
+      />
+    ) : pro ? (
+      <View style={styles.idRow}>
+        <Avatar name={name} uri={profile?.cover_image_url} size="lg" />
+        <View style={[styles.flex, styles.idTextPro]}>
+          <Text variant="title3">{name}</Text>
+          <Text variant="small" tone="secondary">
+            Mobile number ending {me.phone_last2}
+          </Text>
+          <Text variant="caption" tone="tertiary">
+            Viewing as Professional{lastUpdated ? `. Last updated ${lastUpdated}` : ''}
+          </Text>
+        </View>
+      </View>
+    ) : (
+      <View style={styles.idRow}>
+        <Avatar name={name} size="lg" />
+        <View style={[styles.flex, styles.idText]}>
+          <Text variant="title2">{name}</Text>
+          <Tag label="Homeowner" />
+          <Text variant="small" tone="secondary">
+            Mobile number ending {me.phone_last2}
+          </Text>
+          {lastUpdated ? (
+            <Text variant="caption" tone="tertiary">
+              Last updated {lastUpdated}
+            </Text>
+          ) : null}
+        </View>
+      </View>
+    );
+
+  const switchRow = dual ? (
+    <RowGroup>
+      <ListRow
+        title={pro ? 'Switch to homeowner' : 'Switch to professional'}
+        supporting={pro ? 'Viewing as Professional' : 'Viewing as Homeowner'}
+        icon={ArrowLeftRight}
+        onPress={() => setRoleSheet(true)}
+      />
+    </RowGroup>
+  ) : null;
+
+  const helpGroup = (
+    <RowGroup title="Help">
+      <ExternalRow title="Help and support" path="/help" dense={pro} />
+      <ListRow title="Changed your number?" dense={pro} onPress={() => setNumberSheet(true)} />
+      <ExternalRow title="Terms" path="/terms" dense={pro} />
+      <ExternalRow title="Privacy notice" path="/privacy" dense={pro} />
+    </RowGroup>
+  );
+
+  const accountGroup = (
+    <RowGroup title="Account">
+      <ListRow
+        title="Sign out of all devices"
+        dense={pro}
+        disabled={offline}
+        onPress={() => {
+          setEverywhereFailed(false);
+          setEverywhere(true);
+        }}
+      />
+      <ListRow
+        title="Delete account"
+        icon={Trash2}
+        destructive
+        dense={pro}
+        supporting={offline && !pro ? 'Connect to make changes.' : undefined}
+        onPress={() => router.push('/account/delete')}
+      />
+    </RowGroup>
+  );
+
+  let body;
+  if (pro) {
+    const status = profile?.verification_status ?? me.professional?.verification_status;
+    const pill = status ? STATUS[`verification.${status}`] : undefined;
+    const verified = status === 'verified';
+    const unfinished = me.onboarding.professional_done === false;
+    body = (
+      <>
+        <RowGroup
+          title="Your profile"
+          note={
+            verified
+              ? undefined
+              : status === 'suspended'
+                ? "Your public link shows 'not available' for now."
+                : "Your public link works once you're verified."
+          }
+        >
+          <ListRow title="Your details" dense onPress={() => router.push('/account/details')} />
           <ListRow
-            title="Switch role"
-            supporting={`You are using Tatva as a ${LABEL[me.active_role!].toLowerCase()}`}
-            icon={ArrowLeftRight}
-            onPress={() => setSheet(true)}
+            title={unfinished ? 'Finish your profile' : 'Edit profile'}
+            dense
+            onPress={() => router.push(unfinished ? '/onboarding/pro' : '/pro/profile')}
           />
-        ) : other ? (
           <ListRow
-            title={`Also join as a ${LABEL[other].toLowerCase()}`}
-            icon={Plus}
-            onPress={() => void addOther()}
-            disabled={busy}
-          />
-        ) : (
-          <ListRow
-            title="Finish setting up"
-            supporting="Your name and role"
-            icon={UserRound}
-            onPress={() =>
-              router.push(me.onboarding.name_done ? '/onboarding/role' : '/onboarding/name')
+            title="Verification"
+            dense
+            accessibilityLabel={pill ? `Verification, ${pill.label}` : 'Verification'}
+            trailing={
+              profile === undefined ? (
+                <View style={[styles.bone, styles.bonePill]} />
+              ) : pill ? (
+                <StatusPill tone={pill.tone} icon={pill.icon} label={pill.label} />
+              ) : null
             }
           />
-        )}
-        <Divider inset />
-        {me.active_role === 'homeowner' ? (
-          <>
+          <ListRow
+            title={verified ? 'My public profile' : 'Preview my profile'}
+            dense
+            onPress={() => router.push('/onboarding/pro/preview')}
+          />
+        </RowGroup>
+        {me.roles.includes('homeowner') ? null : (
+          <RowGroup title="Roles">
             <ListRow
-              title="Your area"
-              supporting="Where your home is in Gurugram"
-              icon={MapPin}
+              title="Add homeowner role"
+              supporting="Browse and message professionals with the same phone number."
+              onPress={() => setRoleSheet(true)}
+            />
+          </RowGroup>
+        )}
+        <RowGroup title="Privacy">
+          <ListRow
+            title="Privacy and consent"
+            dense
+            onPress={() => router.push('/account/privacy')}
+          />
+        </RowGroup>
+        {helpGroup}
+        {accountGroup}
+      </>
+    );
+  } else {
+    body = (
+      <>
+        <RowGroup title="You">
+          <ListRow title="Your details" onPress={() => router.push('/account/details')} />
+          {locality === null ? (
+            <ListRow
+              title="Add your locality"
               onPress={() => router.push('/onboarding/homeowner/place?mode=edit')}
             />
-            <Divider inset />
-          </>
-        ) : null}
-        {me.active_role === 'professional' && me.professional ? (
-          <>
+          ) : (
             <ListRow
-              title="Edit profile"
-              supporting="Your professional details"
-              icon={Briefcase}
-              onPress={() => router.push('/pro/profile')}
+              title="Your locality"
+              accessibilityLabel={locality ? `Your locality, ${locality}` : 'Your locality'}
+              trailing={
+                <ValueChevron
+                  value={locality ?? <View style={[styles.bone, styles.boneValue]} />}
+                />
+              }
+              onPress={() => router.push('/onboarding/homeowner/place?mode=edit')}
             />
-            <Divider inset />
-          </>
-        ) : null}
-        <ListRow
-          title="Privacy and consent"
-          supporting="What you agreed to, and withdrawing it"
-          icon={ShieldCheck}
-          onPress={() => router.push('/account/privacy')}
-        />
-        <Divider inset />
-        <ListRow title="Sign out" icon={LogOut} onPress={() => void signOut()} />
-        <Divider inset />
-        <ListRow
-          title="Delete account"
-          icon={Trash2}
-          destructive
-          onPress={() => router.push('/account/delete')}
-        />
-      </View>
-      {error && !sheet ? (
-        <Text variant="small" tone="danger" accessibilityRole="alert">
-          {error}
-        </Text>
-      ) : null}
-      {__DEV__ ? (
-        <Button
-          label="Component kit (development only)"
-          variant="tertiary"
-          size="md"
-          onPress={() => router.push('/dev/kit')}
-        />
-      ) : null}
+          )}
+        </RowGroup>
+        {dual ? null : (
+          <RowGroup title="Role">
+            <ListRow
+              title="Join as a professional"
+              supporting="Create a profile, add your work and get verified by Tatva"
+              onPress={() => setRoleSheet(true)}
+            />
+          </RowGroup>
+        )}
+        <RowGroup title="Privacy">
+          <ListRow title="Privacy and consent" onPress={() => router.push('/account/privacy')} />
+        </RowGroup>
+        {helpGroup}
+        {accountGroup}
+      </>
+    );
+  }
+
+  const mail = supportMailto('Changed my mobile number');
+  return (
+    <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
+      <AppBar
+        variant="back"
+        back={false}
+        title="Account"
+        actions={[
+          { icon: Bell, label: 'Notifications', onPress: () => router.push('/notifications') },
+        ]}
+      />
+      <ScrollView contentContainerStyle={styles.scroll}>
+        <View style={[styles.column, pro ? styles.compact : styles.spacious]}>
+          {identity}
+          {switchRow}
+          {body}
+          <View style={styles.end}>
+            <Button label="Log out" variant="secondary" onPress={() => setLogoutOpen(true)} />
+            <Text variant="caption" tone="tertiary">
+              {versionCaption()}
+            </Text>
+            {__DEV__ ? (
+              <Button
+                label="Component kit (development only)"
+                variant="tertiary"
+                size="md"
+                onPress={() => router.push('/dev/kit')}
+              />
+            ) : null}
+          </View>
+        </View>
+      </ScrollView>
+
+      <RoleSwitchSheet
+        visible={roleSheet}
+        onClose={() => setRoleSheet(false)}
+        me={me}
+        businessName={pro ? (profile?.business_name ?? profile?.display_name) : null}
+      />
+
+      <Dialog
+        visible={logoutOpen}
+        title="Log out of Tatva on this device?"
+        body="You'll need a code sent to your mobile number to sign in again."
+        confirmLabel="Log out"
+        submittingLabel="Logging out"
+        submitting={loggingOut}
+        onConfirm={() => void logOut()}
+        onCancel={() => setLogoutOpen(false)}
+      />
 
       <BottomSheet
-        visible={sheet}
-        onClose={() => setSheet(false)}
-        title="Use Tatva as"
-        dismissible={!busy}
-      >
-        <View accessibilityRole="radiogroup">
-          {me.roles.map((role) => (
-            <Radio
-              key={role}
-              label={LABEL[role]}
-              selected={me.active_role === role}
-              onSelect={() => void switchTo(role)}
-              disabled={busy}
+        visible={everywhere}
+        onClose={() => setEverywhere(false)}
+        title="Sign out of all devices?"
+        dismissible={!everywhereBusy}
+        footer={
+          <>
+            <Button
+              label="Sign out everywhere"
+              loading={everywhereBusy}
+              loadingLabel="Signing out"
+              onPress={() => void signOutEverywhere()}
             />
-          ))}
-        </View>
-        {error ? (
-          <Text variant="small" tone="danger" accessibilityRole="alert">
-            {error}
-          </Text>
+            <Button
+              label="Cancel"
+              variant="secondary"
+              disabled={everywhereBusy}
+              onPress={() => setEverywhere(false)}
+            />
+          </>
+        }
+      >
+        <Text variant="body">
+          You&apos;ll be signed out on this phone and anywhere else you&apos;re signed in.
+        </Text>
+        {everywhereFailed ? (
+          <Banner tone="danger" title="We couldn't sign you out everywhere. Try again." urgent />
         ) : null}
       </BottomSheet>
-    </Screen>
+
+      <BottomSheet
+        visible={numberSheet}
+        onClose={() => setNumberSheet(false)}
+        title="Changed your number?"
+        footer={
+          <Button
+            label="Contact support"
+            trailingIcon={ExternalLink}
+            disabled={!mail}
+            onPress={() => mail && void Linking.openURL(mail)}
+          />
+        }
+      >
+        <Text variant="body">
+          Your mobile number is how you sign in, so it can&apos;t be changed in the app. Contact
+          Tatva support from the number ending {me.phone_last2} and we&apos;ll move your account to
+          the new one.
+        </Text>
+        <SupportContact />
+      </BottomSheet>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
+  safe: { flex: 1, backgroundColor: color.bgPage },
   flex: { flex: 1 },
+  scroll: {
+    flexGrow: 1,
+    paddingHorizontal: size.gutter,
+    paddingTop: space[8],
+    paddingBottom: space[48],
+  },
+  column: { width: '100%', maxWidth: size.readingMax, alignSelf: 'center' },
+  spacious: { gap: space[32] },
+  compact: { gap: space[24] },
+  idRow: { flexDirection: 'row', alignItems: 'center', gap: space[16], paddingTop: space[8] },
+  idText: { gap: space[4] },
+  idTextPro: { gap: space[2] },
+  idSkeleton: { gap: space[8] },
+  bone: { backgroundColor: color.bgSunken, borderRadius: radius.xs },
+  boneName: { height: space[20], width: '60%' },
+  boneTag: { height: space[24], width: space[80] + space[16], borderRadius: radius.ctl },
+  boneLine: { height: space[12], width: '50%' },
+  boneValue: { height: space[12], width: space[64] + space[8] },
+  bonePill: { height: space[24] + space[4], width: space[80] + space[8], borderRadius: radius.ctl },
+  end: { gap: space[16], paddingTop: space[8] },
   status: {
     flexDirection: 'row',
     alignItems: 'center',

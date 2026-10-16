@@ -43,7 +43,7 @@ export function messageFor(err: unknown): string {
     case 'DELETION_ALREADY_PENDING':
       return 'Deletion is already requested for this account.';
     case 'DELETION_PENDING':
-      return 'This account is scheduled for deletion. Restore it to continue.';
+      return 'This account is scheduled for deletion. Contact Tatva support to keep it.';
     case 'MAINTENANCE':
       return 'Tatva is being updated. Try again shortly.';
     default:

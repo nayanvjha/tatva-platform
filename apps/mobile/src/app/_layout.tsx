@@ -12,6 +12,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppStatusGate } from '@/components/AppStatusGate';
 import { ToastProvider } from '@/components/Overlays';
 import { OfflineBanner } from '@/components/States';
+import { SystemNotices } from '@/components/SystemNotices';
 import { AppStatusProvider } from '@/lib/app-status';
 import { AuthProvider } from '@/lib/auth';
 import { color, FONT } from '@/theme';
@@ -64,6 +65,7 @@ function RootLayout() {
                 />
               </Stack>
               <OfflineBanner />
+              <SystemNotices />
             </ToastProvider>
           </AuthProvider>
         </AppStatusGate>

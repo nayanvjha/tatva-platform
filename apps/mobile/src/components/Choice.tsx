@@ -90,19 +90,27 @@ function RadioMark({ selected, disabled }: { selected: boolean; disabled?: boole
   );
 }
 
-/** Radio (06 §12.15, kit 40.9): 20 pt circle; selected is a 2 pt bronze ring with a 10 pt dot. */
+/**
+ * Radio (06 §12.15, kit 40.9): 20 pt circle; selected is a 2 pt bronze ring with a 10 pt dot.
+ * `description` is the caption under the label (kit opt `sub`); `trailing` sits at the row end,
+ * for example a StatusPill (A-07 role rows, 56 high).
+ */
 export function Radio({
   label,
   selected,
   onSelect,
   disabled,
   reason,
+  description,
+  trailing,
 }: {
   label: string;
   selected: boolean;
   onSelect: () => void;
   disabled?: boolean;
   reason?: string;
+  description?: string;
+  trailing?: ReactNode;
 }) {
   return (
     <View>
@@ -113,12 +121,28 @@ export function Radio({
         accessibilityState={{ checked: selected, disabled }}
         disabled={disabled}
         onPress={onSelect}
-        style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
+        style={({ pressed }) => [
+          styles.row,
+          !!description && styles.rowTall,
+          pressed && styles.rowPressed,
+        ]}
       >
         <RadioMark selected={selected} disabled={disabled} />
-        <Text variant="body" style={[styles.texts, disabled ? styles.inkOff : undefined]}>
-          {label}
-        </Text>
+        {description ? (
+          <View style={styles.texts}>
+            <Text variant="body" style={disabled ? styles.inkOff : undefined}>
+              {label}
+            </Text>
+            <Text variant="caption" tone="tertiary">
+              {description}
+            </Text>
+          </View>
+        ) : (
+          <Text variant="body" style={[styles.texts, disabled ? styles.inkOff : undefined]}>
+            {label}
+          </Text>
+        )}
+        {trailing}
       </Pressable>
       {disabled ? <Reason text={reason} /> : null}
     </View>
@@ -303,6 +327,7 @@ const KNOB = size.control;
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: space[12], minHeight: size.target },
   rowTop: { alignItems: 'flex-start', paddingVertical: space[12] },
+  rowTall: { minHeight: size.row },
   rowPressed: { backgroundColor: color.bgSubtle },
   texts: { flex: 1, gap: space[2] },
   inkOff: { color: color.textDisabled },

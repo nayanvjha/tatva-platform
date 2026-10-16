@@ -93,6 +93,11 @@ export const Me = z
         professional_done: z.boolean().nullable(),
       })
       .strict(),
+    /**
+     * The account hold, reported while `status` is suspended and also while a deletion is
+     * pending for a suspended account (A-17 "Deletion also scheduled"; `next` is then
+     * `suspended`). `since` is when the hold started (A-17 "This started on ...").
+     */
     suspension: z.object({ reason_code: z.string(), since: isoInstant }).strict().nullable(),
     deletion: z
       .object({

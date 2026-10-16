@@ -1,18 +1,28 @@
 import { Me } from '@tatva/contracts';
 import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { Linking, StyleSheet, View } from 'react-native';
+import { Ban, Clock, Trash2 } from 'lucide-react-native';
+import { useCallback, useEffect, useState } from 'react';
+import { Linking, ScrollView, StyleSheet, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { AppBar } from '@/components/AppBar';
 import { Button } from '@/components/Button';
-import { useToast } from '@/components/Overlays';
+import { Divider, ListRow, StatusPill } from '@/components/Display';
+import { Dialog, useToast } from '@/components/Overlays';
 import { Banner } from '@/components/States';
-import { TaskScreen } from '@/components/TaskScreen';
 import { Text } from '@/components/Text';
-import { api } from '@/lib/api';
+import { api, NetworkError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { messageFor } from '@/lib/errors';
-import { space } from '@/theme';
+import { OFFLINE_REASON, useIsOffline } from '@/lib/connection';
+import { formatDay } from '@/lib/dates';
+import { supportMailto } from '@/lib/links';
+import { color, radius, size, space } from '@/theme';
 
-/** Plain words for `users.suspension_reason_code` (07 suspension subset). Copy is REVIEW (D-P3-28). */
+/**
+ * Plain words for `users.suspension_reason_code` (07 suspension subset), completing "Our team has
+ * paused your account because of ...". Copy is REVIEW (D-P3-28). A missing or unknown category
+ * reads "a review by our team" (global-states, partial data); words such as banned or violation
+ * are never used.
+ */
 const REASON: Record<string, string> = {
   fake_identity: 'concerns about the identity on the account',
   abuse: 'reports of abusive behaviour from other members',
@@ -20,21 +30,28 @@ const REASON: Record<string, string> = {
   copyright_repeat: 'repeated copyright complaints',
   fraud_suspected: 'a suspected fraud',
   verification_revoked: 'the withdrawal of your verification',
-  other: 'a breach of our terms of use',
 };
+const NO_CATEGORY = 'a review by our team';
 
-/** Appeal goes to the support address once it exists (A-14; D-P3-27). */
-const SUPPORT_EMAIL = process.env.EXPO_PUBLIC_SUPPORT_EMAIL;
+type Load = 'loading' | 'ready' | 'failed';
 
 /**
- * A-17 Account on hold (04 A-17): what happened, what still works, how to appeal. The next
- * GET /me that answers active returns the person to their home.
+ * A-17 Suspended account (global-states, prompt 54.3): root bar with the wordmark only, no
+ * bottom bar. One danger pill "Suspended", "Your account is on hold", the reason and the date it
+ * started, what is paused, "What you can still do" (delete the account; reading messages joins
+ * with M-01), "Think this is a mistake?" with the support contact (a placeholder until MVP-D-046
+ * names the channel), and "Log out" behind a dialog. A deletion already scheduled shows a warning
+ * banner. The next GET /me that answers active returns the person to their home with a toast.
  */
 export default function SuspendedScreen() {
   const { state, setMe, signOut } = useAuth();
   const toast = useToast();
-  const [error, setError] = useState<string | null>(null);
+  const offline = useIsOffline();
   const me = state.kind === 'signed_in' ? state.me : null;
+  const [load, setLoad] = useState<Load>(me?.suspension ? 'ready' : 'loading');
+  const [attempt, setAttempt] = useState(0);
+  const [logoutOpen, setLogoutOpen] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -43,76 +60,181 @@ export default function SuspendedScreen() {
       .then((fresh) => {
         if (!active) return;
         setMe(fresh);
+        setLoad('ready');
         if (fresh.status === 'active') {
           toast('Your account is active again.');
           router.replace(fresh.active_role ? '/home' : '/account');
         }
       })
-      .catch((err: unknown) => active && setError(messageFor(err)));
+      .catch((err: unknown) => {
+        if (!active) return;
+        // Offline keeps the cached text; anything else replaces the reason paragraph.
+        setLoad((l) => (err instanceof NetworkError && l === 'ready' ? 'ready' : 'failed'));
+      });
     return () => {
       active = false;
     };
-  }, [setMe, toast]);
+  }, [attempt, setMe, toast]);
 
-  const reason = me?.suspension ? (REASON[me.suspension.reason_code] ?? REASON.other) : null;
+  const retry = useCallback(() => {
+    setLoad('loading');
+    setAttempt((a) => a + 1);
+  }, []);
+
+  const suspension = me?.suspension ?? null;
+  const reason = suspension ? (REASON[suspension.reason_code] ?? NO_CATEGORY) : NO_CATEGORY;
   const isProfessional = me?.roles.includes('professional') ?? false;
+  const deletionAt = me?.deletion?.execute_after ?? null;
+  const mail = supportMailto('Account on hold');
+
+  async function logOut() {
+    setLoggingOut(true);
+    await signOut();
+    setLoggingOut(false);
+    setLogoutOpen(false);
+    router.replace('/');
+  }
 
   return (
-    <TaskScreen
-      title="Your account is on hold"
-      canGoBack={false}
-      footer={
-        <View style={styles.actions}>
-          {SUPPORT_EMAIL ? (
-            <Button
-              label="Contact support to appeal"
-              onPress={() =>
-                void Linking.openURL(
-                  `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent('Appeal: account on hold')}`,
-                )
-              }
+    <SafeAreaView style={styles.safe} edges={['top', 'bottom', 'left', 'right']}>
+      <AppBar variant="root" />
+      <ScrollView contentContainerStyle={styles.scroll}>
+        <View style={styles.column}>
+          <StatusPill tone="danger" icon={Ban} label="Suspended" />
+          <Text variant="title1" accessibilityRole="header">
+            Your account is on hold
+          </Text>
+          {deletionAt ? (
+            <Banner
+              tone="warning"
+              icon={Clock}
+              title="Deletion scheduled"
+              message={`Your account will be deleted on ${formatDay(deletionAt)}.`}
             />
           ) : null}
-          <Button
-            label="Delete my account"
-            variant="secondary"
-            onPress={() => router.push('/account/delete')}
-          />
-          <Button
-            label="Sign out"
-            variant="tertiary"
-            onPress={() => void signOut().then(() => router.replace('/'))}
-          />
+          {load === 'loading' ? (
+            <View style={styles.reasonSkeleton} accessibilityLabel="Loading">
+              <View style={[styles.bone, styles.boneFull]} />
+              <View style={[styles.bone, styles.boneShort]} />
+            </View>
+          ) : load === 'failed' ? (
+            <View style={styles.failed}>
+              <Text variant="body">
+                We couldn&apos;t load the details of this hold. Your account is still on hold.
+              </Text>
+              <Button label="Try again" variant="tertiary" fullWidth={false} onPress={retry} />
+            </View>
+          ) : (
+            <Text variant="body">
+              Our team has paused your account because of {reason}.
+              {suspension ? ` This started on ${formatDay(suspension.since)}.` : ''}
+            </Text>
+          )}
+          <View style={styles.paused}>
+            <Text variant="body">While it is on hold</Text>
+            <View accessibilityRole="list" style={styles.bullets}>
+              {isProfessional ? <Bullet text="Your public profile is hidden." /> : null}
+              <Bullet text="You cannot send messages or enquiries." />
+            </View>
+          </View>
+
+          <Text variant="title3" accessibilityRole="header" style={styles.section}>
+            What you can still do
+          </Text>
+          <View accessibilityRole="list">
+            <ListRow
+              title="Delete my account"
+              icon={Trash2}
+              destructive={!offline}
+              disabled={offline}
+              disabledReason={OFFLINE_REASON}
+              onPress={() => router.push('/account/delete')}
+            />
+            <Divider />
+          </View>
+
+          <Text variant="title3" accessibilityRole="header" style={styles.section}>
+            Think this is a mistake?
+          </Text>
+          <Text variant="body">Contact Tatva support and mention the date above.</Text>
+          {mail ? (
+            <Button
+              label="Contact support"
+              disabled={offline}
+              reason={offline ? OFFLINE_REASON : undefined}
+              onPress={() => void Linking.openURL(mail)}
+            />
+          ) : (
+            <Text variant="caption" tone="tertiary">
+              [Placeholder: support contact. Channel and review period are pending the founder,
+              MVP-D-046.]
+            </Text>
+          )}
+          <View>
+            <Button
+              label="Log out"
+              variant="tertiary"
+              fullWidth={false}
+              onPress={() => setLogoutOpen(true)}
+            />
+          </View>
         </View>
-      }
-    >
-      <Text variant="body">
-        {reason
-          ? `Our team has paused your account because of ${reason}. While it's on hold:`
-          : "Our team has paused your account. While it's on hold:"}
+      </ScrollView>
+      <Dialog
+        visible={logoutOpen}
+        title="Log out of Tatva?"
+        body="Your account stays on hold. You can sign in again at any time."
+        confirmLabel="Log out"
+        submittingLabel="Logging out"
+        submitting={loggingOut}
+        onConfirm={() => void logOut()}
+        onCancel={() => setLogoutOpen(false)}
+      />
+    </SafeAreaView>
+  );
+}
+
+function Bullet({ text }: { text: string }) {
+  return (
+    <View style={styles.bullet} accessibilityRole="text">
+      <View style={styles.dot} />
+      <Text variant="body" style={styles.flex}>
+        {text}
       </Text>
-      <View style={styles.list}>
-        <Text variant="body">You can delete your account.</Text>
-        <Text variant="body">
-          You can&apos;t send messages, start enquiries or book consultations.
-        </Text>
-        {isProfessional ? (
-          <Text variant="body">Your profile and portfolio are hidden from homeowners.</Text>
-        ) : null}
-      </View>
-      {SUPPORT_EMAIL ? (
-        <Text variant="body">
-          If you think this is a mistake, tell us. A person on our team will review your appeal.
-        </Text>
-      ) : null}
-      {error ? (
-        <Banner tone="danger" title="We couldn't load your account status." message={error} />
-      ) : null}
-    </TaskScreen>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  list: { gap: space[12] },
-  actions: { gap: space[8] },
+  safe: { flex: 1, backgroundColor: color.bgPage },
+  flex: { flex: 1 },
+  scroll: {
+    flexGrow: 1,
+    paddingHorizontal: size.gutter,
+    paddingTop: space[8],
+    paddingBottom: space[48],
+  },
+  column: {
+    width: '100%',
+    maxWidth: space[80] * 7,
+    alignSelf: 'center',
+    gap: space[16],
+  },
+  section: { paddingTop: space[8] },
+  paused: { gap: space[8] },
+  bullets: { gap: space[4] },
+  bullet: { flexDirection: 'row', gap: space[12], alignItems: 'flex-start' },
+  dot: {
+    width: space[4] + space[2],
+    height: space[4] + space[2],
+    borderRadius: radius.ctl,
+    backgroundColor: color.textSecondary,
+    marginTop: space[8],
+    marginLeft: space[8],
+  },
+  failed: { gap: space[4], alignItems: 'flex-start' },
+  reasonSkeleton: { gap: space[12] },
+  bone: { height: space[12], borderRadius: radius.xs, backgroundColor: color.bgSunken },
+  boneFull: { width: '100%' },
+  boneShort: { width: '80%' },
 });

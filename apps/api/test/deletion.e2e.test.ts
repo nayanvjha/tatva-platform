@@ -239,6 +239,37 @@ describe('account deletion (A-20)', () => {
     expect(row!.cancelled_at).not.toBeNull();
   });
 
+  it('a suspended member signing in during the grace period still sees the hold (A-17)', async () => {
+    const m = await member();
+    await h.db.sql`UPDATE users SET status = 'suspended', suspended_at = '2026-10-03T06:30:00Z',
+                     suspension_reason_code = 'spam' WHERE id = ${m.userId}`;
+    await stepUp(m.token).expect(202);
+    await deletionRequest(m.token, lastCode()).expect(201);
+    await h.valkey.flushdb();
+    const grace = await signIn(m.phone);
+    expect(grace.next).toBe('suspended');
+    expect(grace.user.status).toBe('deletion_pending');
+    expect(grace.user.suspension).toEqual({
+      reason_code: 'spam',
+      since: '2026-10-03T06:30:00.000Z',
+    });
+    expect(grace.user.deletion?.execute_after).not.toBeNull();
+    const me = Me.parse(
+      (await request(server()).get('/api/v1/me').set(bearer(grace.session.token)).expect(200)).body,
+    );
+    expect(me.suspension?.since).toBe('2026-10-03T06:30:00.000Z');
+  });
+
+  it('a member who was never suspended has no hold while deletion is pending', async () => {
+    const m = await member();
+    await stepUp(m.token).expect(202);
+    await deletionRequest(m.token, lastCode()).expect(201);
+    await h.valkey.flushdb();
+    const grace = await signIn(m.phone);
+    expect(grace.next).toBe('restore');
+    expect(grace.user.suspension).toBeNull();
+  });
+
   it('a suspended member may ask for deletion and stays suspended after restore', async () => {
     const m = await member();
     await h.db.sql`UPDATE users SET status = 'suspended', suspended_at = now(),
