@@ -9,6 +9,7 @@ import taxonomy from '@/components/admin/taxonomy.module.css';
 import { useToast } from '@/components/ui/Toast';
 import { useOnline } from '@/components/ui/useOnline';
 import { adminSend, OFFLINE_LINE, writeError } from '@/lib/admin-client';
+import { ProjectLine } from './columns';
 
 /** The private file read is audited with this reason (08 §4.4.3, `X-Access-Reason`). */
 const ACCESS_REASON = 'Image review before the image can be shown';
@@ -108,6 +109,7 @@ export function ReviewActions({ item, canDecide }: { item: AdminReviewItem; canD
           setLink(null);
         }}
       >
+        {item.project ? <ProjectLine project={item.project} /> : null}
         {link ? (
           // eslint-disable-next-line @next/next/no-img-element -- short-lived signed link, not a static asset
           <img

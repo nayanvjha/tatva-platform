@@ -1,8 +1,9 @@
-import type { AdminReviewItem } from '@tatva/contracts';
-import { Clock } from 'lucide-react';
+import type { AdminReviewItem, PortfolioStatus } from '@tatva/contracts';
+import { CircleCheck, Clock, EyeOff, Pencil, type LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
+import taxonomy from '@/components/admin/taxonomy.module.css';
 import type { Column } from '@/components/ui/DataTable';
-import { StatusPill } from '@/components/ui/Status';
+import { StatusPill, type Tone } from '@/components/ui/Status';
 import { past24h, waitText } from '@/lib/admin-list';
 
 const PURPOSE: Record<AdminReviewItem['purpose'], string> = {
@@ -10,17 +11,53 @@ const PURPOSE: Record<AdminReviewItem['purpose'], string> = {
   portfolio: 'Portfolio photo',
 };
 
+/** Project status pills, the app's `portfolio.*` StatusPill keys (tone, icon and label). */
+export const PROJECT_STATUS: Record<
+  PortfolioStatus,
+  { tone: Tone; icon: LucideIcon; label: string }
+> = {
+  draft: { tone: 'neutral', icon: Pencil, label: 'Draft' },
+  published: { tone: 'success', icon: CircleCheck, label: 'Published' },
+  hidden: { tone: 'neutral', icon: EyeOff, label: 'Hidden' },
+  held_for_review: { tone: 'warning', icon: Clock, label: 'Held for review' },
+};
+
+/**
+ * Which project a portfolio photo belongs to (D-P6-26): the professional's own title and the
+ * project's status pill. No link: the console has no project page until P14.
+ */
+export function ProjectLine({ project }: { project: NonNullable<AdminReviewItem['project']> }) {
+  const pill = PROJECT_STATUS[project.status];
+  return (
+    <span className={taxonomy.reviewProject}>
+      <span>{project.title}</span>
+      <StatusPill tone={pill.tone} icon={pill.icon} label={pill.label} />
+    </span>
+  );
+}
+
+/** "Portfolio photo" with its project line, or "Profile image". */
+export function ImageKind({ item }: { item: AdminReviewItem }) {
+  if (!item.project) return <>{PURPOSE[item.purpose]}</>;
+  return (
+    <span className={taxonomy.reviewKind}>
+      <span>{PURPOSE[item.purpose]}</span>
+      <ProjectLine project={item.project} />
+    </span>
+  );
+}
+
 /**
  * Image review columns, in the ADM-21 queue pattern (admin moderation sheet): what it is, whose,
  * why it waits, how long (tabular, right-aligned) and one pill, "Past 24 h", only when late.
- * No thumbnail in the list.
+ * No thumbnail in the list. A portfolio photo names its project and the project's status.
  */
 export function imageColumns(
   actions: ((i: AdminReviewItem) => ReactNode) | null,
   now = Date.now(),
 ): Column<AdminReviewItem>[] {
   return [
-    { key: 'kind', label: 'Image', render: (i) => PURPOSE[i.purpose] },
+    { key: 'kind', label: 'Image', render: (i) => <ImageKind item={i} /> },
     { key: 'person', label: 'Uploaded by', render: (i) => i.owner_name ?? 'No name yet' },
     {
       key: 'reason',

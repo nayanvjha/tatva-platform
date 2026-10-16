@@ -98,7 +98,33 @@ const READS: Record<string, unknown> = {
       locality(3, 'Sushant Lok Phase 1', { active: false }),
     ],
   },
-  '/api/v1/admin/files/review': { data: [], total: 0 },
+  '/api/v1/admin/files/review': {
+    data: [
+      {
+        file_id: id(31),
+        purpose: 'portfolio',
+        moderation_status: 'pending',
+        owner_user_id: id(32),
+        owner_name: 'Sharma Woodworks',
+        width: 800,
+        height: 600,
+        created_at: '2026-10-15T08:00:00.000Z',
+        project: { id: id(33), title: 'Kitchen in Sector 56', status: 'draft' },
+      },
+      {
+        file_id: id(34),
+        purpose: 'cover',
+        moderation_status: 'pending',
+        owner_user_id: id(35),
+        owner_name: 'Asha Rao',
+        width: 800,
+        height: 600,
+        created_at: '2026-10-16T08:00:00.000Z',
+        project: null,
+      },
+    ],
+    total: 2,
+  },
 };
 
 const STATUS = {

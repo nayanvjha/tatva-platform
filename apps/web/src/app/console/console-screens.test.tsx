@@ -26,6 +26,7 @@ const { areaColumns } = await import('./(app)/areas/columns');
 const { AreaRowActions, AddLocality, localityErrors, turnOffBody } =
   await import('./(app)/areas/AreaDialogs');
 const { imageColumns } = await import('./(app)/images/columns');
+const { ReviewActions } = await import('./(app)/images/ReviewActions');
 
 const html = (ui: ReactElement) =>
   renderToStaticMarkup(ui)
@@ -545,10 +546,63 @@ describe('Image review (ADM-21 pattern)', () => {
       width: null,
       height: null,
       created_at,
+      project: null,
     });
     const status = c.find((x) => x.key === 'status')!;
     expect(html(<>{status.render(row('2026-10-04T10:00:00.000Z'))}</>)).toContain('Past 24 h');
     expect(status.render(row('2026-10-05T06:00:00.000Z'))).toBeNull();
     expect(c.find((x) => x.key === 'waiting')!.render(row('2026-10-05T06:00:00.000Z'))).toBe('6 h');
+  });
+
+  const item = (
+    project: { title: string; status: 'draft' | 'published' | 'hidden' | 'held_for_review' } | null,
+  ) => ({
+    file_id: '00000000-0000-4000-8000-0000000000c1',
+    purpose: project ? ('portfolio' as const) : ('cover' as const),
+    moderation_status: 'pending' as const,
+    owner_user_id: '00000000-0000-4000-8000-0000000000c2',
+    owner_name: 'Sharma Woodworks',
+    width: 800,
+    height: 600,
+    created_at: '2026-10-05T06:00:00.000Z',
+    project: project ? { id: '00000000-0000-4000-8000-0000000000c3', ...project } : null,
+  });
+
+  it('a portfolio photo names its project and the project status (D-P6-26); a profile image does not', () => {
+    const kind = imageColumns(null).find((x) => x.key === 'kind')!;
+    const portfolio = html(
+      <>{kind.render(item({ title: 'Kitchen in Sector 56', status: 'draft' }))}</>,
+    );
+    expect(portfolio).toContain('Portfolio photo');
+    expect(portfolio).toContain('Kitchen in Sector 56');
+    expect(portfolio).toContain('Draft');
+    expect(portfolio).not.toContain('<a ');
+    for (const [status, label] of [
+      ['published', 'Published'],
+      ['hidden', 'Hidden'],
+      ['held_for_review', 'Held for review'],
+    ] as const) {
+      expect(html(<>{kind.render(item({ title: 'Study', status }))}</>)).toContain(label);
+    }
+    const cover = html(<>{kind.render(item(null))}</>);
+    expect(cover).toBe('Profile image');
+  });
+
+  it('the review control keeps its name and role rule', () => {
+    const ops = html(
+      <ToastProvider>
+        <ReviewActions item={item({ title: 'Study', status: 'published' })} canDecide />
+      </ToastProvider>,
+    );
+    expect(ops).toContain('aria-label="Review portfolio photo from Sharma Woodworks"');
+    expect(ops).not.toContain('title="Requires Ops role"');
+    const support = html(
+      <ToastProvider>
+        <ReviewActions item={item(null)} canDecide={false} />
+      </ToastProvider>,
+    );
+    expect(support).toContain('aria-label="Review profile image from Sharma Woodworks"');
+    expect(support).toContain('aria-disabled="true"');
+    expect(support).toContain('title="Requires Ops role"');
   });
 });

@@ -8,3 +8,16 @@
   border-radius: var(--tv-radius-card);
   object-fit: contain;
 }
+
+/* Image review: "Portfolio photo" over the project title and its status pill (D-P6-26). */
+.reviewKind {
+  display: grid;
+  gap: var(--tv-space-4);
+  justify-items: start;
+}
+.reviewProject {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tv-space-8);
+}
