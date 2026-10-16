@@ -12,7 +12,9 @@ import {
 import {
   AccessibilityInfo,
   Animated,
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -63,7 +65,12 @@ export function BottomSheet({
       onRequestClose={() => dismissible && onClose()}
       statusBarTranslucent
     >
-      <View style={[styles.sheetHost, panel && styles.panelHost]}>
+      {/* The sheet rides above the keyboard on iOS, so a field and its action stay visible
+          (P-13 name sheet, found on the simulator in phase 1.8, D-P6-115). */}
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        style={[styles.sheetHost, panel && styles.panelHost]}
+      >
         <Pressable
           accessibilityLabel="Close"
           accessibilityRole="button"
@@ -95,7 +102,7 @@ export function BottomSheet({
           </ScrollView>
           {footer ? <View style={styles.sheetFooter}>{footer}</View> : null}
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }

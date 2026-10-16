@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { AccessibilityInfo, Image, StyleSheet } from 'react-native';
+import { AccessibilityInfo, Image, KeyboardAvoidingView, StyleSheet } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { color, size, space } from '@/theme';
 import { STATUS } from './Display';
@@ -12,7 +12,7 @@ import {
   type TilePhase,
 } from './ImageGrid';
 import { ImageViewer, VIEWER_FAILED, type ViewerImage } from './ImageViewer';
-import { Dialog } from './Overlays';
+import { BottomSheet, Dialog } from './Overlays';
 import {
   cardMeta,
   HELD_LINE,
@@ -626,5 +626,16 @@ describe('P-14 kit additions (phase 1.7)', () => {
       />,
     );
     expect(screen.queryByRole('button', { name: 'More options for photo 1' })).toBeNull();
+  });
+});
+
+describe('Phase 1.8 simulator fixes', () => {
+  it('BottomSheet rides above the keyboard on iOS (P-13 name sheet, D-P6-115)', () => {
+    wrap(
+      <BottomSheet visible title="Name your project" onClose={jest.fn()}>
+        <></>
+      </BottomSheet>,
+    );
+    expect(screen.UNSAFE_getByType(KeyboardAvoidingView).props.behavior).toBe('padding');
   });
 });
