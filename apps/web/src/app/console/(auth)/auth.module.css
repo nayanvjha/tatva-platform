@@ -1,66 +1,159 @@
+/* The sign-in door (admin shell x-door, x-panel): empty ivory page, one panel max 480 at a top
+   offset of 80, card ground, 1 px subtle border, radius 20, padding 40; below 1024 the offset is
+   24, the side gutter 20 and the padding 24. No shadow, no rail, no top bar. */
 .page {
   display: grid;
-  place-items: center;
+  justify-items: center;
+  align-content: start;
   min-height: 100dvh;
-  padding: var(--tv-space-48) var(--tv-layout-gutter);
-  background: var(--tv-bg-subtle);
+  padding: var(--tv-space-24) var(--tv-space-20) var(--tv-space-40);
+  background: var(--tv-bg-page);
 }
-.column {
+.panel {
   display: flex;
   flex-direction: column;
   gap: var(--tv-space-24);
   width: 100%;
   max-width: var(--tv-dialog-max-width);
-  padding: var(--tv-space-40) var(--tv-space-32);
+  min-width: 0;
+  padding: var(--tv-space-24);
   border: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
   border-radius: var(--tv-radius-card);
   background: var(--tv-surface-card);
-  box-shadow: var(--tv-shadow-soft);
 }
-.titles {
+@media (min-width: 1024px) {
+  .page {
+    padding: var(--tv-space-80) var(--tv-space-20) var(--tv-space-64);
+  }
+  .panel {
+    padding: var(--tv-space-40);
+  }
+}
+.brand {
   display: flex;
   flex-direction: column;
-  gap: var(--tv-space-8);
+  gap: var(--tv-space-4);
 }
-.rule {
-  width: var(--tv-space-24);
-  height: var(--tv-border-width-hairline);
-  background: var(--tv-action-primary-bg);
-}
-.lede {
+.title {
   margin: 0;
-  color: var(--tv-text-secondary);
 }
-.form {
+.stack {
   display: flex;
   flex-direction: column;
   gap: var(--tv-space-16);
 }
+.titled {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-space-8);
+}
+.notes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-space-8);
+}
 .note {
   margin: 0;
-  font-size: var(--tv-type-caption-size);
+  font-size: var(--tv-type-small-size);
+  line-height: var(--tv-type-small-line);
   color: var(--tv-text-tertiary);
 }
+.body {
+  margin: 0;
+}
+.links {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+.link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--tv-space-4);
+  min-height: var(--tv-target-min);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--tv-text-link);
+  font: inherit;
+  font-weight: var(--tv-font-weight-medium);
+  text-decoration: none;
+  cursor: pointer;
+}
+.divider {
+  height: var(--tv-border-width-hairline);
+  margin: 0;
+  border: 0;
+  background: var(--tv-border-subtle);
+}
+/* A long email scrolls inside the field; the panel never grows. */
+.panel input {
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+
+/* QR block (x-qr): white square, 1 px subtle border, radius 12, padding 16, 208 drawn, 240 at most. */
 .qr {
-  align-self: center;
-  width: calc(var(--tv-space-80) * 2.5);
-  height: calc(var(--tv-space-80) * 2.5);
-  border-radius: var(--tv-radius-tile);
+  display: grid;
+  place-items: center;
+  width: calc(var(--tv-space-80) * 2.6);
+  max-width: 100%;
+  aspect-ratio: 1;
+  padding: var(--tv-space-16);
   border: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
-  background: var(--tv-color-white);
-}
-.secret {
-  margin: 0;
-  padding: var(--tv-space-12);
   border-radius: var(--tv-radius-tile);
-  background: var(--tv-bg-subtle);
-  font-size: var(--tv-type-small-size);
-  word-break: break-all;
-  font-variant-numeric: var(--tv-type-numeric);
+  background: var(--tv-surface-raised);
 }
-.steps {
-  margin: 0;
-  padding-left: var(--tv-space-20);
+.qr img {
+  width: 100%;
+  height: auto;
+}
+.qrSkeleton {
+  width: calc(var(--tv-space-80) * 2.6);
+  max-width: 100%;
+  aspect-ratio: 1;
+  border-radius: var(--tv-radius-tile);
+  background: var(--tv-bg-sunken);
+}
+.keySkeleton {
+  width: calc(var(--tv-space-80) * 3.5);
+  max-width: 100%;
+  height: var(--tv-space-12);
+  border-radius: var(--tv-radius-xs);
+  background: var(--tv-bg-sunken);
+}
+.key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--tv-space-4);
+  align-items: center;
+}
+.keyText {
+  min-width: 0;
+  color: var(--tv-text-primary);
+  font-variant-numeric: var(--tv-type-numeric);
+  user-select: all;
+  overflow-wrap: anywhere;
+}
+.copy {
+  display: inline-grid;
+  place-items: center;
+  width: var(--tv-icon-button-size);
+  height: var(--tv-icon-button-size);
+  border: 0;
+  border-radius: var(--tv-radius-ctl);
+  background: transparent;
   color: var(--tv-text-secondary);
+  cursor: pointer;
+}
+.copied {
+  font-size: var(--tv-type-caption-size);
+  line-height: var(--tv-type-caption-line);
+  color: var(--tv-text-tertiary);
+}
+.small {
+  margin: 0;
   font-size: var(--tv-type-small-size);
+  line-height: var(--tv-type-small-line);
+  color: var(--tv-text-secondary);
 }

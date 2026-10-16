@@ -1,24 +1,58 @@
 'use client';
 
 import type { AdminMe } from '@tatva/contracts';
-import { LogOut, Menu, X } from 'lucide-react';
+import { LogOut, Menu, Wrench, X } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { safeNext, signInHref } from '@/lib/admin-paths';
 import { Wordmark } from '../Wordmark';
-import styles from './admin-shell.module.css';
-import { navFor } from './nav';
-import { OfflineBanner } from './OfflineBanner';
+import { Button } from '../ui/Button';
+import { Banner } from '../ui/Status';
 import { ToastProvider } from '../ui/Toast';
+import styles from './admin-shell.module.css';
+import { navFor, type AdminNavItem } from './nav';
+import { OfflineBanner } from './OfflineBanner';
 
 const ROLE_LABEL = { ops: 'Operations', support: 'Support', super_admin: 'Super admin' } as const;
 
+/** Waiting items per queue, keyed by the rail item's href; `late` are past 24 hours. */
+export type QueueCounts = Record<string, { count: number; late: number }>;
+
+export const MAINTENANCE_COPY = 'Maintenance mode is on. App users see the maintenance screen.';
+
+/** "Image review, 3 waiting, 1 past 24 hours" (admin shell spec, accessible names). */
+export function badgeName(label: string, q: { count: number; late: number }) {
+  return `${label}, ${q.count} waiting${q.late > 0 ? `, ${q.late} past 24 hours` : ''}`;
+}
+
+/** The rail item for a path: exact for Today, by section for the rest (/categories/abc). */
+export function isCurrent(item: AdminNavItem, pathname: string) {
+  return item.href === '/'
+    ? pathname === '/'
+    : pathname === item.href || pathname.startsWith(`${item.href}/`);
+}
+
 /**
- * Admin console frame. At 1024 px and above the SideNav is a fixed rail; below it collapses
- * behind a menu button into a modal drawer (06 §12.6) with focus moved in, Esc to close, and
- * focus returned to the button.
+ * Admin console frame (admin shell 31.1). At 1024 px and above the SideNav is a fixed 240 rail
+ * on the subtle ground; below it collapses behind a 44 menu button into a modal drawer with focus
+ * moved in, Esc and the scrim to close, and focus returned to the button. The rail carries the
+ * brand block, role-filtered groups with queue badges (warning tone once anything is past 24
+ * hours), and the footer with name, role and Sign out ("Signing out" while it runs). Console
+ * banners sit under the top bar in the order offline, then maintenance. At the absolute 8-hour
+ * limit the console is replaced by ADM-01 with its notice.
  */
-export function AdminShell({ me, children }: { me: AdminMe; children: ReactNode }) {
+export function AdminShell({
+  me,
+  counts = {},
+  maintenance = false,
+  children,
+}: {
+  me: AdminMe;
+  counts?: QueueCounts;
+  maintenance?: boolean;
+  children: ReactNode;
+}) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
@@ -44,6 +78,20 @@ export function AdminShell({ me, children }: { me: AdminMe; children: ReactNode 
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   }, [open, close]);
+
+  // 8 hours absolute (08 §4.1.2): no extension, no countdown dialog; ADM-01 says why.
+  useEffect(() => {
+    const left = Date.parse(me.session_expires_at) - Date.now();
+    if (!Number.isFinite(left) || left > 2_147_000_000) return;
+    const timer = setTimeout(
+      () => {
+        const here = `${window.location.pathname}${window.location.search}`;
+        window.location.replace(signInHref('absolute', safeNext(here)));
+      },
+      Math.max(0, left),
+    );
+    return () => clearTimeout(timer);
+  }, [me.session_expires_at]);
 
   const nav = navFor(me.role);
   const firstHref = nav[0]?.items[0]?.href;
@@ -81,6 +129,7 @@ export function AdminShell({ me, children }: { me: AdminMe; children: ReactNode 
               <ul className={styles.list}>
                 {group.items.map((item) => {
                   const Icon = item.icon;
+                  const queue = counts[item.href];
                   return (
                     <li key={item.href}>
                       <Link
@@ -88,10 +137,20 @@ export function AdminShell({ me, children }: { me: AdminMe; children: ReactNode 
                         href={item.href}
                         className={styles.item}
                         onClick={() => setOpen(false)}
-                        aria-current={pathname === item.href ? 'page' : undefined}
+                        aria-current={isCurrent(item, pathname) ? 'page' : undefined}
+                        aria-label={queue ? badgeName(item.label, queue) : undefined}
                       >
                         <Icon size={20} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" />
                         {item.label}
+                        {queue ? (
+                          <span
+                            className={styles.badge}
+                            data-late={queue.late > 0 || undefined}
+                            aria-hidden="true"
+                          >
+                            {queue.count > 99 ? '99+' : queue.count}
+                          </span>
+                        ) : null}
                       </Link>
                     </li>
                   );
@@ -103,16 +162,16 @@ export function AdminShell({ me, children }: { me: AdminMe; children: ReactNode 
         <div className={styles.railFooter}>
           <span className="t-small">{me.name}</span>
           <span className="t-caption t-tertiary">{ROLE_LABEL[me.role]}</span>
-          <button
-            type="button"
-            className={styles.signOut}
+          <Button
+            variant="tertiary"
+            size="sm"
+            icon={<LogOut size={16} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" />}
+            loading={signingOut}
+            loadingLabel="Signing out"
             onClick={() => void signOut()}
-            disabled={signingOut}
-            aria-busy={signingOut || undefined}
           >
-            <LogOut size={16} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" />
             Sign out
-          </button>
+          </Button>
         </div>
       </aside>
       {/* While the drawer is open the page behind it is inert: focus cannot leave the drawer. */}
@@ -137,6 +196,9 @@ export function AdminShell({ me, children }: { me: AdminMe; children: ReactNode 
             <span className="t-small t-secondary">Tatva operations console</span>
           </header>
           <OfflineBanner />
+          {maintenance ? (
+            <Banner tone="warning" icon={Wrench} global title={MAINTENANCE_COPY} />
+          ) : null}
         </div>
         <main id="content" className={styles.content} tabIndex={-1}>
           <ToastProvider>{children}</ToastProvider>

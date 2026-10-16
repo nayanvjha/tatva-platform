@@ -1,11 +1,13 @@
 import { ErrorEnvelope, type ErrorCode } from '@tatva/contracts';
 import type { ZodType } from 'zod';
+import { safeNext, sessionEndFrom, signInHref } from './admin-paths';
 
 export class AdminApiError extends Error {
   constructor(
     readonly code: ErrorCode | 'NETWORK' | 'UNEXPECTED_RESPONSE',
     readonly details: Record<string, unknown> = {},
     readonly requestId?: string,
+    readonly status?: number,
   ) {
     super(code);
   }
@@ -18,7 +20,8 @@ export function adminPost<T>(path: string, body: unknown, schema: ZodType<T>): P
 
 /**
  * A staff write. `reason` travels in `X-Action-Reason`, URL-encoded so any language survives
- * the header (08 §4.1.4, D-P4-06); the API records it in the audit log.
+ * the header (08 §4.1.4, D-P4-06); the API records it in the audit log. When the staff session
+ * has ended, the console is replaced by ADM-01 with the reason and the route to return to.
  */
 export async function adminSend<T>(
   method: 'POST' | 'PATCH',
@@ -46,54 +49,62 @@ export async function adminSend<T>(
   const payload: unknown = res.status === 204 ? undefined : await res.json().catch(() => undefined);
   if (!res.ok) {
     const env = ErrorEnvelope.safeParse(payload);
-    if (env.success)
-      throw new AdminApiError(
-        env.data.error.code,
-        env.data.error.details,
-        env.data.error.request_id,
-      );
-    throw new AdminApiError('UNEXPECTED_RESPONSE');
+    if (!env.success) throw new AdminApiError('UNEXPECTED_RESPONSE', {}, undefined, res.status);
+    const err = new AdminApiError(
+      env.data.error.code,
+      env.data.error.details,
+      env.data.error.request_id,
+      res.status,
+    );
+    if (!path.startsWith('/auth/')) leaveIfSignedOut(err);
+    throw err;
   }
   const parsed = schema.safeParse(payload);
-  if (!parsed.success) throw new AdminApiError('UNEXPECTED_RESPONSE');
+  if (!parsed.success) throw new AdminApiError('UNEXPECTED_RESPONSE', {}, undefined, res.status);
   return parsed.data;
+}
+
+/** A console write found the session over: ADM-01 with the notice, then back here. */
+function leaveIfSignedOut(err: AdminApiError) {
+  if (err.code !== 'SESSION_EXPIRED' && err.code !== 'UNAUTHENTICATED') return;
+  if (typeof window === 'undefined') return;
+  const here = `${window.location.pathname}${window.location.search}`;
+  window.location.assign(signInHref(sessionEndFrom(err.details.reason), safeNext(here)));
 }
 
 /** The first field the API rejected, from a VALIDATION_FAILED answer. */
 export function rejectedField(err: unknown): string | null {
   if (!(err instanceof AdminApiError) || err.code !== 'VALIDATION_FAILED') return null;
-  const fields = err.details.fields as { field?: string }[] | undefined;
-  return fields?.[0]?.field ?? (typeof err.details.field === 'string' ? err.details.field : null);
+  const fields = err.details.fields as { field?: string; path?: string }[] | undefined;
+  const first = fields?.[0];
+  return (
+    first?.field ??
+    first?.path ??
+    (typeof err.details.field === 'string' ? err.details.field : null)
+  );
 }
 
-/** Plain-language messages for console writes (ADM-14, ADM-15). `subject` names the record. */
-export function writeMessage(err: unknown, subject: string): string {
-  if (!(err instanceof AdminApiError)) return `We couldn't save ${subject}. Try again.`;
-  switch (err.code) {
-    case 'ALREADY_EXISTS':
-      return 'This slug is already used. Choose another.';
-    case 'REASON_REQUIRED':
-      return typeof err.details.min_length === 'number'
-        ? `Give a reason of at least ${err.details.min_length} characters.`
-        : 'Give a reason for this change.';
-    case 'STAFF_ROLE_REQUIRED':
-      return 'Requires Super admin role.';
-    case 'INVALID_STATE':
-      return `${subject} changed since this page opened. Refresh the page.`;
-    case 'NOT_FOUND':
-      return `${subject} no longer exists. Refresh the page.`;
-    case 'UNAUTHENTICATED':
-    case 'SESSION_EXPIRED':
-      return 'Your session has ended. Sign in again; this change was not saved.';
-    case 'CSRF_REJECTED':
-      return 'This page must be opened on the Tatva operations address.';
-    case 'NETWORK':
-      return 'Tatva cannot be reached. Check your connection. Nothing was saved.';
-    case 'VALIDATION_FAILED':
-      return 'Check the fields and try again.';
-    default:
-      return `We couldn't save ${subject}. Try again. (Code: ${err.code})`;
+/** The console's one line for a write that failed (admin shell, ADM-14 "Save failed"). */
+export const SAVE_FAILED = "We couldn't save this change. Nothing was changed. Try again.";
+/** The console offline line, also shown inside an open dialog (admin shell 38.3). */
+export const OFFLINE_LINE = "You're offline. Actions are disabled until you reconnect.";
+
+/** Message for a failed console write shown inside its dialog. */
+export function writeError(err: unknown): string {
+  if (err instanceof AdminApiError && err.code === 'NETWORK') {
+    if (typeof navigator !== 'undefined' && !navigator.onLine) return OFFLINE_LINE;
   }
+  return SAVE_FAILED;
+}
+
+/** Someone else saved first (409 INVALID_STATE with reason "changed"). */
+export function changedSince(err: unknown): { by: string | null; at: string } | null {
+  if (!(err instanceof AdminApiError) || err.code !== 'INVALID_STATE') return null;
+  if (err.details.reason !== 'changed' || typeof err.details.changed_at !== 'string') return null;
+  return {
+    by: typeof err.details.changed_by === 'string' ? err.details.changed_by : null,
+    at: err.details.changed_at,
+  };
 }
 
 /** Lower-case words joined by hyphens, as the API's slug rule. */
@@ -106,47 +117,125 @@ export function slugify(name: string): string {
     .slice(0, 60);
 }
 
-/** Plain-language messages for staff sign-in failures (06 §12.37). */
-export function adminMessage(err: unknown): string {
-  if (!(err instanceof AdminApiError)) return 'We could not complete this. Try again.';
-  const s =
-    typeof err.details.retry_after_s === 'number'
-      ? Math.ceil(err.details.retry_after_s / 60)
-      : null;
-  switch (err.code) {
-    case 'INVALID_CREDENTIALS':
-      return 'Email or password is incorrect.';
-    case 'STAFF_LOCKED':
-      return `Too many failed attempts. The account is locked for ${s ?? 15} minutes.`;
-    case 'TOTP_INVALID':
-      return `That code is not right.${typeof err.details.attempts_left === 'number' ? ` ${err.details.attempts_left} tries left.` : ''}`;
-    case 'CHALLENGE_EXPIRED':
-      return 'This sign-in has expired. Start again with your email and password.';
-    case 'INVITE_INVALID':
-      return 'This setup link has expired or was already used. Ask a super admin for a new one.';
-    case 'VALIDATION_FAILED':
-      return (err.details.fields as { rule?: string }[] | undefined)?.some(
-        (f) => f.rule === 'password_policy' || f.rule === 'too_small',
-      )
-        ? 'Choose a longer, less common password: at least 12 characters, not based on your email.'
-        : 'Check the fields and try again.';
-    case 'RATE_LIMITED':
-      return 'Too many attempts from this network. Try again later.';
-    case 'CSRF_REJECTED':
-      return 'This page must be opened on the Tatva operations address.';
-    case 'NETWORK':
-      return 'Tatva cannot be reached. Check your connection.';
-    default:
-      return `We could not complete this. Try again. (Code: ${err.code})`;
+/** Minutes and seconds in tabular form, as the lock countdown shows it ("14:32"). */
+export function clock(seconds: number): string {
+  const s = Math.max(0, Math.ceil(seconds));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
+function retryAfter(err: AdminApiError): number | null {
+  return typeof err.details.retry_after_s === 'number' ? err.details.retry_after_s : null;
+}
+
+/** "10 minutes", "1 minute": whole minutes, rounded up, at least one. */
+export function minutesText(seconds: number | null, fallback = 10): string {
+  const m = seconds === null ? fallback : Math.max(1, Math.ceil(seconds / 60));
+  return `${m} minute${m === 1 ? '' : 's'}`;
+}
+
+export type SignInProblem =
+  | { kind: 'credentials'; text: string }
+  | { kind: 'locked'; until: number }
+  | { kind: 'rate'; text: string; until: number }
+  | { kind: 'server'; text: string }
+  | { kind: 'network'; text: string };
+
+/** ADM-01 notices for a failed sign-in, as the admin shell sheet words them. */
+export function signInProblem(err: unknown, now = Date.now()): SignInProblem {
+  if (err instanceof AdminApiError) {
+    switch (err.code) {
+      case 'INVALID_CREDENTIALS':
+      case 'VALIDATION_FAILED':
+        return { kind: 'credentials', text: 'Email or password is incorrect.' };
+      case 'STAFF_LOCKED':
+        return { kind: 'locked', until: now + (retryAfter(err) ?? 15 * 60) * 1000 };
+      case 'RATE_LIMITED':
+        return {
+          kind: 'rate',
+          text: `Too many sign-in attempts from this network. Try again in ${minutesText(retryAfter(err))}.`,
+          until: now + (retryAfter(err) ?? 10 * 60) * 1000,
+        };
+      case 'NETWORK':
+        return {
+          kind: 'network',
+          text: "We couldn't reach Tatva. Check your connection and try again.",
+        };
+      default:
+        // Server faults and anything unexpected read the same: the person can only try again.
+        break;
+    }
   }
+  return {
+    kind: 'server',
+    text: "We couldn't sign you in because of a problem on our side. Try again in a minute.",
+  };
+}
+
+/** ADM-23: the wrong-code line, the same in verify and enrol. */
+export const WRONG_CODE =
+  "That code didn't match. Check the time on your phone is set automatically and enter the newest code.";
+
+export type CodeProblem =
+  | { kind: 'wrong' }
+  | { kind: 'expired' }
+  | { kind: 'locked'; until: number }
+  | { kind: 'rate'; text: string; until: number }
+  | { kind: 'failed' };
+
+/** ADM-23 outcomes for a refused or failed code. */
+export function codeProblem(err: unknown, now = Date.now()): CodeProblem {
+  if (err instanceof AdminApiError) {
+    switch (err.code) {
+      case 'TOTP_INVALID':
+      case 'VALIDATION_FAILED':
+        return { kind: 'wrong' };
+      case 'CHALLENGE_EXPIRED':
+      case 'TOTP_ENROLMENT_REQUIRED':
+        return { kind: 'expired' };
+      case 'STAFF_LOCKED':
+        return { kind: 'locked', until: now + (retryAfter(err) ?? 15 * 60) * 1000 };
+      case 'RATE_LIMITED':
+        return {
+          kind: 'rate',
+          text: `Too many attempts. Try again in ${minutesText(retryAfter(err))}.`,
+          until: now + (retryAfter(err) ?? 10 * 60) * 1000,
+        };
+      default:
+        return { kind: 'failed' };
+    }
+  }
+  return { kind: 'failed' };
+}
+
+/** The invite password step (setup link), before the two designed ADM-23 steps. */
+export function setupMessage(err: unknown): string {
+  if (err instanceof AdminApiError) {
+    if (err.code === 'INVITE_INVALID')
+      return 'This setup link has expired or was already used. Ask a super admin for a new one.';
+    if (err.code === 'VALIDATION_FAILED')
+      return 'Choose a longer, less common password: at least 12 characters, not based on your email.';
+    if (err.code === 'RATE_LIMITED')
+      return `Too many attempts. Try again in ${minutesText(retryAfter(err))}.`;
+    if (err.code === 'NETWORK')
+      return "We couldn't reach Tatva. Check your connection and try again.";
+  }
+  return "We couldn't save your password because of a problem on our side. Try again in a minute.";
 }
 
 const CHALLENGE_KEY = 'tatva.admin.challenge';
+const NEXT_KEY = 'tatva.admin.next';
 
-/** The sign-in challenge lives only in this tab, only for its 5 minutes. */
+/** The sign-in challenge lives only in this tab, only for its 5 minutes, with the route to return to. */
 export const challengeStore = {
-  set(id: string) {
-    sessionStorage.setItem(CHALLENGE_KEY, id);
+  set(id: string, next?: string | null) {
+    try {
+      sessionStorage.setItem(CHALLENGE_KEY, id);
+      const back = safeNext(next);
+      if (back) sessionStorage.setItem(NEXT_KEY, back);
+      else sessionStorage.removeItem(NEXT_KEY);
+    } catch {
+      // Storage refused (private mode): the code step then asks to sign in again.
+    }
   },
   get(): string | null {
     try {
@@ -155,7 +244,20 @@ export const challengeStore = {
       return null;
     }
   },
+  /** Where to go once the code is accepted: the requested route, else Today. */
+  next(): string {
+    try {
+      return safeNext(sessionStorage.getItem(NEXT_KEY)) ?? '/';
+    } catch {
+      return '/';
+    }
+  },
   clear() {
-    sessionStorage.removeItem(CHALLENGE_KEY);
+    try {
+      sessionStorage.removeItem(CHALLENGE_KEY);
+      sessionStorage.removeItem(NEXT_KEY);
+    } catch {
+      // Nothing stored.
+    }
   },
 };

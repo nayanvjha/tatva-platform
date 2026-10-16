@@ -1,9 +1,7 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { findNavItem, groupFor } from '@/components/admin/nav';
-import { PageHeader } from '@/components/admin/PageHeader';
-import { NotAvailable } from '@/components/states/NotAvailable';
+import { PageState } from '@/components/admin/PageState';
 
 type Params = { section: string[] };
 
@@ -18,23 +16,22 @@ export async function generateMetadata({ params }: { params: Promise<Params> }):
 }
 
 /**
- * Console sections that exist in the MVP but are built in later phases. Each is marked
- * plainly as not built (with its phase) rather than drawn with sample data.
+ * Console sections that exist in the MVP but are built in later phases (Verifications, Reports,
+ * People). Each is marked plainly as not built, with its phase, in the page-state block of the
+ * admin shell sheet, rather than drawn with sample data.
  */
 export default async function ConsoleSection({ params }: { params: Promise<Params> }) {
   const item = await itemFor(params);
   if (!item) notFound();
   return (
-    <>
-      <PageHeader eyebrow={groupFor(item.href)} title={item.label} />
-      <NotAvailable
-        title={`${item.label} is not built yet`}
-        code="NOT_BUILT"
-        action={<Link href="/">Back to Today</Link>}
-      >
-        This section is built in phase {item.phase}, together with its API, data and permissions.
-        Nothing is shown until then.
-      </NotAvailable>
-    </>
+    <PageState
+      eyebrow={groupFor(item.href)}
+      title={`${item.label} is not built yet`}
+      action={{ href: '/', label: 'Back to Today' }}
+      code="NOT_BUILT"
+    >
+      This section is built in phase {item.phase}, together with its API, data and permissions.
+      Nothing is shown until then.
+    </PageState>
   );
 }

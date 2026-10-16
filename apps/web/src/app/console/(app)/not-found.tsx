@@ -1,14 +1,15 @@
-import Link from 'next/link';
-import { NotAvailable } from '@/components/states/NotAvailable';
+import { PageState } from '@/components/admin/PageState';
 
+/** Not available (admin shell 38.2): the shell stays; "This page isn't available." */
 export default function ConsoleNotFound() {
   return (
-    <NotAvailable
-      title="This page is not available"
+    <PageState
+      eyebrow="Not available"
+      title="This page isn't available."
+      action={{ href: '/', label: 'Back to Today' }}
       code="NOT_FOUND"
-      action={<Link href="/">Back to Today</Link>}
     >
-      Check the address, or choose a section from the menu.
-    </NotAvailable>
+      It may have been removed, or the link may be wrong.
+    </PageState>
   );
 }
