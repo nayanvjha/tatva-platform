@@ -9,6 +9,7 @@ import {
   bigint,
   boolean,
   customType,
+  date,
   inet,
   integer,
   jsonb,
@@ -505,6 +506,12 @@ export const professionals = pgTable('professionals', {
     .default(sql`'{}'`),
   lastPortfolioPublishedAt: tstz('last_portfolio_published_at'),
   publishingSuspendedAt: tstz('publishing_suspended_at'),
+  /** Revocation by CLI (D-P7-13): set together, only while `verification_status = 'suspended'`. */
+  verificationSuspendedAt: tstz('verification_suspended_at'),
+  verificationSuspensionReasonCode: moderationReasonCode('verification_suspension_reason_code'),
+  verificationSuspendedByStaffId: uuid('verification_suspended_by_staff_id').references(
+    () => staff.id,
+  ),
   firstReplyMedianS: integer('first_reply_median_s'),
   firstReplySampleSize: integer('first_reply_sample_size').notNull().default(0),
   searchText: text('search_text').generatedAlwaysAs(
@@ -690,6 +697,132 @@ export const portfolioImages = pgTable('portfolio_images', {
   updatedAt: tstz('updated_at').notNull().defaultNow(),
 });
 
+export const verificationCaseKind = pgEnum('verification_case_kind', ['initial', 're_review']);
+export const verificationCaseStatus = pgEnum('verification_case_status', [
+  'pending',
+  'needs_more',
+  'verified',
+  'rejected',
+  'withdrawn',
+]);
+export const verificationDocStatus = pgEnum('verification_doc_status', [
+  'pending',
+  'accepted',
+  'needs_more',
+  'rejected',
+]);
+export const verificationReasonCode = pgEnum('verification_reason_code', [
+  'document_unreadable',
+  'document_expired',
+  'document_mismatch',
+  'document_missing',
+  'document_type_not_accepted',
+  'registration_not_found',
+  'reference_unreachable',
+  'reference_negative',
+  'duplicate_account',
+  'other',
+]);
+export const verificationEventKind = pgEnum('verification_event_kind', [
+  'submitted',
+  'resubmitted',
+  'needs_more',
+  'verified',
+  'rejected',
+  'withdrawn',
+  'suspended',
+  'reinstated',
+  'change_submitted',
+  'change_verified',
+  'change_not_approved',
+]);
+export const coaCheckResult = pgEnum('coa_check_result', ['match', 'not_found', 'name_mismatch']);
+
+/**
+ * One reference in `verification_cases.references_data` (D-P7-10). Sealed values are base64 text
+ * (AES-256-GCM, opened by the key named by `enc_key_version`). An erased item keeps its outcome
+ * and relation only; the `verification_refs_valid` CHECK enforces both shapes.
+ */
+export interface VerificationReferenceItem {
+  name_enc: string | null;
+  phone_enc: string | null;
+  phone_last4: string | null;
+  enc_key_version: number | null;
+  relation: string;
+  outcome: 'pending' | 'confirmed' | 'not_confirmed' | 'unreachable';
+  outcome_note: string | null;
+  needs_replacement: boolean;
+  contacted_at: string | null;
+  contacted_by_staff_id: string | null;
+  erased_at: string | null;
+}
+
+export const verificationCases = pgTable('verification_cases', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  professionalId: uuid('professional_id')
+    .notNull()
+    .references(() => professionals.id),
+  kind: verificationCaseKind('kind').notNull().default('initial'),
+  status: verificationCaseStatus('status').notNull().default('pending'),
+  requirementsVersion: text('requirements_version').notNull(),
+  referencesData: jsonb('references_data')
+    .$type<VerificationReferenceItem[]>()
+    .notNull()
+    .default(sql`'[]'`),
+  /** Re-review only (D-P7-17): `{ field: { from, to } }`; the public value stays until ops verify. */
+  proposedChanges: jsonb('proposed_changes').$type<Record<string, unknown>>(),
+  submittedAt: tstz('submitted_at').notNull().defaultNow(),
+  slaDueAt: tstz('sla_due_at').notNull(),
+  slaAlertedAt: tstz('sla_alerted_at'),
+  decidedAt: tstz('decided_at'),
+  decidedByStaffId: uuid('decided_by_staff_id').references(() => staff.id),
+  decisionReasonCode: verificationReasonCode('decision_reason_code'),
+  decisionNote: text('decision_note'),
+  coaResult: coaCheckResult('coa_result'),
+  coaCheckedOn: date('coa_checked_on', { mode: 'string' }),
+  coaCheckedByStaffId: uuid('coa_checked_by_staff_id').references(() => staff.id),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
+});
+
+export const verificationDocuments = pgTable('verification_documents', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  caseId: uuid('case_id')
+    .notNull()
+    .references(() => verificationCases.id, { onDelete: 'cascade' }),
+  slot: text('slot').notNull(),
+  docType: text('doc_type').notNull(),
+  fileId: uuid('file_id').references(() => files.id, { onDelete: 'set null' }),
+  /** Optional second photo of the same document (D-P7-06). */
+  backFileId: uuid('back_file_id').references(() => files.id, { onDelete: 'set null' }),
+  /** Business proof numbers only (D-P7-03): sealed, blind index, last 4, key version together. */
+  idNumberEnc: bytea('id_number_enc'),
+  idNumberHmac: bytea('id_number_hmac'),
+  idNumberLast4: text('id_number_last4'),
+  encKeyVersion: smallint('enc_key_version'),
+  status: verificationDocStatus('status').notNull().default('pending'),
+  reasonCode: verificationReasonCode('reason_code'),
+  note: text('note'),
+  replacedAt: tstz('replaced_at'),
+  decidedAt: tstz('decided_at'),
+  decidedByStaffId: uuid('decided_by_staff_id').references(() => staff.id),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
+});
+
+/** Append-only history (D-P7-32); only the worker deletes, on account erasure. */
+export const verificationEvents = pgTable('verification_events', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  professionalId: uuid('professional_id')
+    .notNull()
+    .references(() => professionals.id),
+  caseId: uuid('case_id').references(() => verificationCases.id, { onDelete: 'set null' }),
+  kind: verificationEventKind('kind').notNull(),
+  staffId: uuid('staff_id').references(() => staff.id),
+  reasonCode: text('reason_code'),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+});
+
 /** Tables owned by batch M1, in creation order. Used by the schema drift test. */
 export const M1_TABLES = [
   'users',
@@ -734,6 +867,13 @@ export const M4_TABLES = ['files'] as const;
 /** Tables created by migration 0007 (batch M4 rest, P6). */
 export const M4_PORTFOLIO_TABLES = ['portfolio_projects', 'portfolio_images'] as const;
 
+/** Tables created by migration 0008 (batch M5, P7). */
+export const M5_VERIFICATION_TABLES = [
+  'verification_cases',
+  'verification_documents',
+  'verification_events',
+] as const;
+
 export const ALL_TABLES = [
   ...M1_TABLES,
   ...M2_AUTH_TABLES,
@@ -742,4 +882,5 @@ export const ALL_TABLES = [
   ...M3_TABLES,
   ...M4_TABLES,
   ...M4_PORTFOLIO_TABLES,
+  ...M5_VERIFICATION_TABLES,
 ] as const;

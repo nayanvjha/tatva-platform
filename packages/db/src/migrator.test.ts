@@ -22,7 +22,7 @@ describe('migrations', () => {
   it('applies batch M1 once and skips it on the next run', async () => {
     const again = await migrate(temp.sql);
     expect(again.applied).toEqual([]);
-    expect(again.skipped).toEqual(['0001', '0002', '0003', '0004', '0005', '0006', '0007']);
+    expect(again.skipped).toEqual(['0001', '0002', '0003', '0004', '0005', '0006', '0007', '0008']);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });
 
@@ -81,6 +81,51 @@ describe('seeds', () => {
       { value: unknown }[]
     >`SELECT value FROM settings WHERE key = 'features.portfolio'`;
     expect(row?.value).toEqual({ pairing: false });
+  });
+
+  it('seeds the FD-1 default verification standard over the placeholder (D-P7-05, D-P7-08)', async () => {
+    const [row] = await temp.sql<{ value: Record<string, unknown> }[]>`
+      SELECT value FROM settings WHERE key = 'verification.requirements'`;
+    expect(row?.value).toMatchObject({
+      version: 'fd1-default-1',
+      is_placeholder: true,
+      max_photos_per_document: 2,
+      references: { required: 2 },
+      first_project: { required: true, min_attached_photos: 3 },
+    });
+    const slots = (row!.value.slots as { slot: string; required: string }[]).map((s) => [
+      s.slot,
+      s.required,
+    ]);
+    expect(slots).toEqual([
+      ['photo_id', 'always'],
+      ['business_proof', 'when_business_name'],
+    ]);
+    const [sla] = await temp.sql<{ value: unknown }[]>`
+      SELECT value FROM settings WHERE key = 'verification.sla_hours'`;
+    expect(sla?.value).toBe(24);
+  });
+
+  it('upgrades a database still holding the placeholder standard, and leaves a newer one alone', async () => {
+    const placeholder = {
+      version: 'placeholder-1',
+      documents: [{ doc_type: 'government_photo_id', required: true }],
+      references_required: 2,
+    };
+    await temp.sql`UPDATE settings SET value = ${JSON.stringify(placeholder)}::jsonb
+                   WHERE key = 'verification.requirements'`;
+    await seed(temp.sql);
+    const [upgraded] = await temp.sql<{ version: string }[]>`
+      SELECT value->>'version' AS version FROM settings WHERE key = 'verification.requirements'`;
+    expect(upgraded?.version).toBe('fd1-default-1');
+    await temp.sql`UPDATE settings SET value = jsonb_set(value, '{version}', '"ops-2"')
+                   WHERE key = 'verification.requirements'`;
+    await seed(temp.sql);
+    const [kept] = await temp.sql<{ version: string }[]>`
+      SELECT value->>'version' AS version FROM settings WHERE key = 'verification.requirements'`;
+    expect(kept?.version).toBe('ops-2');
+    await temp.sql`UPDATE settings SET value = jsonb_set(value, '{version}', '"fd1-default-1"')
+                   WHERE key = 'verification.requirements'`;
   });
 
   it('seed maintenance switched off', async () => {
@@ -313,5 +358,253 @@ describe('constraints that protect the data model', () => {
     const [left] = await temp.sql<{ n: number }[]>`
       SELECT count(*)::int AS n FROM portfolio_images WHERE file_id = ${f2}`;
     expect(left?.n).toBe(0);
+  });
+
+  it('keeps verification rules in the database (0008, MIG-04)', async () => {
+    const [u] = await temp.sql<
+      { id: string }[]
+    >`INSERT INTO users (phone) VALUES ('+919812345676') RETURNING id`;
+    const [cat] = await temp.sql<{ id: string }[]>`
+      INSERT INTO categories (slug, name) VALUES ('p7-test', 'P7 test') RETURNING id`;
+    const [pro] = await temp.sql<{ id: string }[]>`
+      INSERT INTO professionals (user_id, slug, display_name, primary_category_id)
+      VALUES (${u!.id}, 'p7-test-pro', 'Asha Rao', ${cat!.id}) RETURNING id`;
+    const [ops] = await temp.sql<{ id: string }[]>`
+      INSERT INTO staff (email, name, role) VALUES ('p7-ops@example.test', 'Ops', 'ops') RETURNING id`;
+    const sealed = 'c2VhbGVk'; // a base64 stand-in, never a real value
+    const ref = (over: Record<string, unknown> = {}) => ({
+      name_enc: sealed,
+      phone_enc: sealed,
+      phone_last4: '4321',
+      enc_key_version: 1,
+      relation: 'Client, kitchen',
+      outcome: 'pending',
+      outcome_note: null,
+      needs_replacement: false,
+      contacted_at: null,
+      contacted_by_staff_id: null,
+      erased_at: null,
+      ...over,
+    });
+    const newCase = (refs: unknown = [ref(), ref()]) => temp.sql<{ id: string }[]>`
+      INSERT INTO verification_cases (professional_id, requirements_version, references_data, sla_due_at)
+      VALUES (${pro!.id}, 'fd1-default-1', ${JSON.stringify(refs)}::jsonb, now() + interval '24 hours')
+      RETURNING id`;
+
+    // References: an array of at most 5 objects; a live item holds the sealed name and phone, the
+    // last 4 digits and the key version together; an erased item holds no contact data.
+    await expect(newCase({ not: 'an array' })).rejects.toThrow(/verification_refs_ck/);
+    await expect(newCase(Array.from({ length: 6 }, () => ref()))).rejects.toThrow(
+      /verification_refs_ck/,
+    );
+    await expect(newCase([ref({ phone_enc: null })])).rejects.toThrow(/verification_refs_ck/);
+    await expect(newCase([ref({ enc_key_version: null })])).rejects.toThrow(/verification_refs_ck/);
+    await expect(newCase([ref({ phone_last4: '43' })])).rejects.toThrow(/verification_refs_ck/);
+    await expect(newCase([ref({ outcome: 'maybe' })])).rejects.toThrow(/verification_refs_ck/);
+    await expect(newCase([ref({ relation: 'x' })])).rejects.toThrow(/verification_refs_ck/);
+    await expect(newCase([ref({ outcome_note: 'x'.repeat(501) })])).rejects.toThrow(
+      /verification_refs_ck/,
+    );
+    await expect(
+      newCase([ref({ erased_at: '2026-10-17T00:00:00Z', outcome: 'confirmed' })]),
+    ).rejects.toThrow(/verification_refs_ck/);
+    const erased = ref({
+      name_enc: null,
+      phone_enc: null,
+      phone_last4: null,
+      enc_key_version: null,
+      outcome: 'confirmed',
+      erased_at: '2026-10-17T00:00:00Z',
+    });
+    const [c1] = await newCase([erased, ref()]);
+
+    // One open case of either kind per professional (MIG-04).
+    await expect(newCase()).rejects.toThrow(/verification_open_uq/);
+    const set = (id: string, assignments: string) =>
+      temp.sql.unsafe(`UPDATE verification_cases SET ${assignments} WHERE id = '${id}'`);
+
+    // A decided or sent-back case names who and when; sent back and rejected need a reason code.
+    await expect(set(c1!.id, `status = 'verified'`)).rejects.toThrow(/verification_decided_ck/);
+    await expect(
+      set(c1!.id, `status = 'needs_more', decided_at = now(), decided_by_staff_id = '${ops!.id}'`),
+    ).rejects.toThrow(/verification_reason_ck/);
+    await set(
+      c1!.id,
+      `status = 'needs_more', decided_at = now(), decided_by_staff_id = '${ops!.id}',
+       decision_reason_code = 'document_unreadable'`,
+    );
+    // Still open while sent back.
+    await expect(newCase()).rejects.toThrow(/verification_open_uq/);
+    // A resubmit returns it to pending and keeps who sent it back.
+    await set(c1!.id, `status = 'pending'`);
+    await expect(set(c1!.id, `decision_note = repeat('x', 1001)`)).rejects.toThrow(
+      /verification_note_ck/,
+    );
+    // The COA record is all or nothing.
+    await expect(set(c1!.id, `coa_result = 'match'`)).rejects.toThrow(/verification_coa_ck/);
+    await set(
+      c1!.id,
+      `coa_result = 'match', coa_checked_on = current_date, coa_checked_by_staff_id = '${ops!.id}'`,
+    );
+    await expect(set(c1!.id, `sla_due_at = submitted_at`)).rejects.toThrow(/verification_sla_ck/);
+    await set(
+      c1!.id,
+      `status = 'rejected', decided_at = now(), decided_by_staff_id = '${ops!.id}',
+       decision_reason_code = 'document_mismatch'`,
+    );
+    // A decided case frees the slot; a withdrawn case needs no decider.
+    const [c2] = await newCase();
+    await set(c2!.id, `status = 'withdrawn'`);
+    // A re-review carries its proposed changes, as an object.
+    await expect(
+      temp.sql`INSERT INTO verification_cases (professional_id, kind, requirements_version, sla_due_at)
+               VALUES (${pro!.id}, 're_review', 'fd1-default-1', now() + interval '1 day')`,
+    ).rejects.toThrow(/verification_rereview_ck/);
+    await expect(
+      temp.sql`INSERT INTO verification_cases (professional_id, kind, requirements_version, proposed_changes, sla_due_at)
+               VALUES (${pro!.id}, 're_review', 'fd1-default-1', '[1]'::jsonb, now() + interval '1 day')`,
+    ).rejects.toThrow(/verification_changes_ck/);
+    const [rr] = await temp.sql<{ id: string }[]>`
+      INSERT INTO verification_cases (professional_id, kind, requirements_version, proposed_changes, sla_due_at)
+      VALUES (${pro!.id}, 're_review', 'fd1-default-1', '{"business_name":{"from":"A","to":"B"}}'::jsonb,
+              now() + interval '1 day') RETURNING id`;
+    await expect(newCase()).rejects.toThrow(/verification_open_uq/);
+
+    // Documents: one per slot; sealed number, blind index, last 4 and key version together.
+    const file = async (key: string) => {
+      const [f] = await temp.sql<{ id: string }[]>`
+        INSERT INTO files (owner_user_id, purpose, storage_key, mime, size_bytes, moderation_status)
+        VALUES (${u!.id}, 'verification', ${key}, 'image/jpeg', 1000, 'not_applicable') RETURNING id`;
+      return f!.id;
+    };
+    const front = await file('incoming/p7-front');
+    const back = await file('incoming/p7-back');
+    const sealedNumber = Buffer.from('sealed');
+    const hmac = Buffer.alloc(32, 1);
+    const doc = (
+      slot: string,
+      v: {
+        back?: string | null;
+        enc?: Buffer | null;
+        hmac?: Buffer | null;
+        last4?: string | null;
+        version?: number | null;
+      } = {},
+    ) => temp.sql<{ id: string }[]>`
+      INSERT INTO verification_documents (case_id, slot, doc_type, file_id, back_file_id,
+                                          id_number_enc, id_number_hmac, id_number_last4, enc_key_version)
+      VALUES (${rr!.id}, ${slot}, 'gst_certificate', ${front}, ${v.back ?? null},
+              ${v.enc ?? null}, ${v.hmac ?? null}, ${v.last4 ?? null}, ${v.version ?? null})
+      RETURNING id`;
+    await expect(doc('business_proof', { enc: sealedNumber })).rejects.toThrow(/vdoc_enc_ck/);
+    await expect(doc('business_proof', { enc: sealedNumber, hmac, last4: 'K1Z7' })).rejects.toThrow(
+      /vdoc_enc_ck/,
+    );
+    await expect(
+      doc('business_proof', {
+        enc: sealedNumber,
+        hmac: Buffer.alloc(8),
+        last4: 'K1Z7',
+        version: 1,
+      }),
+    ).rejects.toThrow(/vdoc_enc_shape_ck/);
+    await expect(doc('Bad Slot')).rejects.toThrow(/vdoc_slot_ck/);
+    await expect(doc('photo_id', { back: front })).rejects.toThrow(/vdoc_back_ck/);
+    const [d1] = await doc('business_proof', {
+      back,
+      enc: sealedNumber,
+      hmac,
+      last4: 'K1Z7',
+      version: 1,
+    });
+    await expect(doc('business_proof')).rejects.toThrow(/vdocs_case_slot_uq/);
+    const setDoc = (assignments: string) =>
+      temp.sql.unsafe(`UPDATE verification_documents SET ${assignments} WHERE id = '${d1!.id}'`);
+    await expect(setDoc(`status = 'accepted'`)).rejects.toThrow(/vdoc_decided_ck/);
+    await expect(
+      setDoc(`status = 'needs_more', decided_at = now(), decided_by_staff_id = '${ops!.id}'`),
+    ).rejects.toThrow(/vdoc_reason_ck/);
+    await expect(setDoc(`note = repeat('x', 1001)`)).rejects.toThrow(/vdoc_note_ck/);
+    // Retention: the number goes with its index, last 4 and version together, never one alone.
+    await expect(setDoc(`id_number_enc = NULL`)).rejects.toThrow(/vdoc_enc_ck/);
+    await setDoc(
+      `id_number_enc = NULL, id_number_hmac = NULL, id_number_last4 = NULL, enc_key_version = NULL`,
+    );
+    // A purged file leaves the document row without that photo.
+    await temp.sql`DELETE FROM files WHERE id = ${back}`;
+    const [afterPurge] = await temp.sql<{ back_file_id: string | null }[]>`
+      SELECT back_file_id FROM verification_documents WHERE id = ${d1!.id}`;
+    expect(afterPurge?.back_file_id).toBeNull();
+
+    // History is append-only for the app and admin roles; only the worker deletes (erasure).
+    await temp.sql`INSERT INTO verification_events (professional_id, case_id, kind)
+                   VALUES (${pro!.id}, ${rr!.id}, 'change_submitted')`;
+    await expect(
+      temp.sql`INSERT INTO verification_events (professional_id, kind, reason_code)
+               VALUES (${pro!.id}, 'rejected', 'Free text')`,
+    ).rejects.toThrow(/vevents_reason_ck/);
+    const [grants] = await temp.sql<Record<string, boolean>[]>`
+      SELECT has_table_privilege('tatva_app', 'verification_events', 'INSERT') AS app_insert,
+             has_table_privilege('tatva_app', 'verification_events', 'UPDATE') AS app_update,
+             has_table_privilege('tatva_app', 'verification_events', 'DELETE') AS app_delete,
+             has_table_privilege('tatva_admin', 'verification_events', 'UPDATE') AS admin_update,
+             has_table_privilege('tatva_admin', 'verification_events', 'DELETE') AS admin_delete,
+             has_table_privilege('tatva_worker', 'verification_events', 'UPDATE') AS worker_update,
+             has_table_privilege('tatva_worker', 'verification_events', 'DELETE') AS worker_delete,
+             has_table_privilege('tatva_app', 'verification_cases', 'UPDATE') AS app_case_update,
+             has_table_privilege('tatva_worker', 'verification_documents', 'DELETE') AS worker_doc_delete`;
+    expect(grants).toEqual({
+      app_insert: true,
+      app_update: false,
+      app_delete: false,
+      admin_update: false,
+      admin_delete: false,
+      worker_update: false,
+      worker_delete: true,
+      app_case_update: true,
+      worker_doc_delete: true,
+    });
+
+    // Deleting a case removes its documents; its history keeps the row without the case.
+    await temp.sql`DELETE FROM verification_cases WHERE id = ${rr!.id}`;
+    const [left] = await temp.sql<{ docs: number; events: number }[]>`
+      SELECT (SELECT count(*)::int FROM verification_documents WHERE id = ${d1!.id}) AS docs,
+             (SELECT count(*)::int FROM verification_events
+               WHERE professional_id = ${pro!.id} AND case_id IS NULL) AS events`;
+    expect(left).toEqual({ docs: 0, events: 1 });
+    // A professional with a case or history cannot be hard-deleted (erasure tombstones the row).
+    await expect(temp.sql`DELETE FROM professionals WHERE id = ${pro!.id}`).rejects.toThrow(
+      /professional_id_fkey/,
+    );
+  });
+
+  it('keeps the revocation record together and only while suspended (D-P7-13)', async () => {
+    const [u] = await temp.sql<
+      { id: string }[]
+    >`INSERT INTO users (phone) VALUES ('+919812345677') RETURNING id`;
+    const [cat] = await temp.sql<{ id: string }[]>`
+      INSERT INTO categories (slug, name) VALUES ('p7-revoke', 'P7 revoke') RETURNING id`;
+    const [ops] = await temp.sql<{ id: string }[]>`
+      INSERT INTO staff (email, name, role) VALUES ('p7-revoke@example.test', 'Ops', 'ops') RETURNING id`;
+    const [pro] = await temp.sql<{ id: string }[]>`
+      INSERT INTO professionals (user_id, slug, display_name, primary_category_id, verification_status, verified_at)
+      VALUES (${u!.id}, 'p7-revoke-pro', 'Asha Rao', ${cat!.id}, 'verified', now()) RETURNING id`;
+    const set = (assignments: string) =>
+      temp.sql.unsafe(`UPDATE professionals SET ${assignments} WHERE id = '${pro!.id}'`);
+    await expect(
+      set(`verification_status = 'suspended', verification_suspended_at = now()`),
+    ).rejects.toThrow(/professionals_vsuspension_ck/);
+    await expect(
+      set(`verification_suspended_at = now(), verification_suspension_reason_code = 'fraud_suspected',
+           verification_suspended_by_staff_id = '${ops!.id}'`),
+    ).rejects.toThrow(/professionals_vsuspension_ck/);
+    await set(`verification_status = 'suspended', verification_suspended_at = now(),
+               verification_suspension_reason_code = 'fraud_suspected',
+               verification_suspended_by_staff_id = '${ops!.id}'`);
+    await expect(set(`verification_status = 'verified'`)).rejects.toThrow(
+      /professionals_vsuspension_ck/,
+    );
+    await set(`verification_status = 'verified', verification_suspended_at = NULL,
+               verification_suspension_reason_code = NULL, verification_suspended_by_staff_id = NULL`);
   });
 });

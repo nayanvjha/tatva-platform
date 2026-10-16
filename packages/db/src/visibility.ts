@@ -36,6 +36,19 @@ export function ownerPublicSql(pro = 'pr', usr = 'u'): string {
 }
 
 /**
+ * A professional's public profile may be served (D-P7-18, DS §18): the profile row is not deleted,
+ * the account is active, and the owner rule above holds (verified only, PROFILE-015). P8 answers
+ * 404 for any professional this is false for. `pro` aliases `professionals`, `usr` aliases `users`.
+ */
+export function professionalPublicSql(pro = 'pr', usr = 'u'): string {
+  const p = alias(pro);
+  const u = alias(usr);
+  return `(${p}.deleted_at IS NULL
+    AND ${u}.status = 'active'
+    AND ${ownerPublicSql(p, u)})`;
+}
+
+/**
  * A project is public: published, not deleted, not removed by Tatva, and its owner is public.
  * `project` aliases `portfolio_projects`.
  */
