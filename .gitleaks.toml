@@ -19,4 +19,6 @@ paths = [
 regexes = [
   '''change-me''',
   '''test-only-[a-z0-9-]+''',
+  # The well-known sample TOTP key in the ADM-23 enrol screen test, not a secret (D-P6-120).
+  '''JBSWY3DPEHPK3PXP[A-Z2-7]*''',
 ]
