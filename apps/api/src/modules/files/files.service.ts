@@ -11,7 +11,7 @@ import {
 import { type DbHandle, schema } from '@tatva/db';
 import { keys, PROCESS_FILE_JOB, type ProcessFileData, type Storage } from '@tatva/storage';
 import type { Queue } from 'bullmq';
-import { and, eq, isNull, sql } from 'drizzle-orm';
+import { and, eq, isNull, or, sql } from 'drizzle-orm';
 import { ApiError } from '../../common/errors/api-error';
 import { DB, MEDIA_JOBS, STORAGE } from '../../infra/infra.module';
 
@@ -161,6 +161,17 @@ export class FilesService {
       .from(schema.portfolioImages)
       .where(eq(schema.portfolioImages.fileId, id));
     if (image) throw new ApiError('FILE_IN_USE', { used_as: 'portfolio' });
+    // A submitted verification photo stays with its case until staff decide (P7-PLAN §5).
+    const [document] = await this.db.db
+      .select({ id: schema.verificationDocuments.id })
+      .from(schema.verificationDocuments)
+      .where(
+        or(
+          eq(schema.verificationDocuments.fileId, id),
+          eq(schema.verificationDocuments.backFileId, id),
+        ),
+      );
+    if (document) throw new ApiError('FILE_IN_USE', { used_as: 'verification' });
     await this.db.db
       .update(schema.files)
       .set({ deletedAt: sql`now()` })

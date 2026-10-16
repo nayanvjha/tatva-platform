@@ -24,6 +24,7 @@ import { ownerPublicReason } from '../portfolio/rules';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
 import { TaxonomyService, toCategory, toLocality, toService } from '../taxonomy/taxonomy.service';
+import { checkedDocTypes, verificationStillMissing } from '../verification/verification-reads';
 
 type Runner = DbHandle['db'] | Tx;
 type ProRow = typeof schema.professionals.$inferSelect;
@@ -456,8 +457,10 @@ export class ProfessionalsService {
       sql`SELECT ${sql.raw(readyPortfolioImageCountSql('pr'))} AS n FROM professionals pr WHERE pr.id = ${professionalId}`,
     );
     if (Number(ready?.n ?? 0) < minImages) missing.push('portfolio_images');
-    // Verification (P7) cannot be complete yet: it is named as missing.
-    missing.push('verification_documents');
+    // Verification leaves the list once a case is in review, sent back or verified (D-P7-41).
+    if (await verificationStillMissing(tx, professionalId, row!.verificationStatus)) {
+      missing.push('verification_documents');
+    }
     await tx
       .update(schema.professionals)
       .set({ profileMissingItems: missing })
@@ -512,7 +515,7 @@ export class ProfessionalsService {
       cover_image_url: await this.coverUrl(row.coverFileId, runner),
       verification: {
         verified_at: row.verifiedAt?.toISOString() ?? null,
-        checked_doc_types: [],
+        checked_doc_types: await checkedDocTypes(runner, row.id, row.verificationStatus),
         coa_checked_at: row.coaCheckedAt?.toISOString() ?? null,
       },
       projects: ownProjects.filter((p) => p.public),
