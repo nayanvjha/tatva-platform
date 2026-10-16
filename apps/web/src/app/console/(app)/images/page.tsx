@@ -1,76 +1,60 @@
-import { AdminReviewList, type AdminReviewItem } from '@tatva/contracts';
+import { AdminReviewList } from '@tatva/contracts';
 import type { Metadata } from 'next';
-import { redirect } from 'next/navigation';
 import { PageHeader } from '@/components/admin/PageHeader';
-import { NotAvailable } from '@/components/states/NotAvailable';
-import { DataTable, type Column } from '@/components/ui/DataTable';
+import { DataTable, loadFailed } from '@/components/ui/DataTable';
 import { adminGet } from '@/lib/admin-api';
-import { getAdminMe } from '@/lib/admin-session';
+import { hrefWith, pageOf, param } from '@/lib/admin-list';
+import { requireStaff, signInAgain } from '@/lib/admin-session';
+import { imageColumns } from './columns';
 import { ReviewActions } from './ReviewActions';
 
 export const metadata: Metadata = { title: 'Image review' };
 
-const PURPOSE: Record<AdminReviewItem['purpose'], string> = {
-  cover: 'Profile image',
-  portfolio: 'Portfolio photo',
-};
-
-const when = new Intl.DateTimeFormat('en-IN', {
-  dateStyle: 'medium',
-  timeStyle: 'short',
-  timeZone: 'Asia/Kolkata',
-});
-
 /**
- * Image review (D-RW-04): every profile and portfolio image waits here until ops approve it,
- * because launch runs without an automated moderator. Support can look; ops decide.
+ * Image review (D-RW-04, not a designed screen): every profile and portfolio image waits here
+ * until Operations approve it, because launch runs without an automated moderator. Drawn in the
+ * ADM-21 queue pattern: oldest first, the count in the toolbar, pages of 50, the four table
+ * states. Support can look; Operations and Super admin decide.
  */
-export default async function ImageReviewPage() {
-  const me = await getAdminMe();
-  if (!me) redirect('/login');
+export default async function ImageReviewPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const me = await requireStaff();
+  const sp = await searchParams;
   const res = await adminGet('/files/review', AdminReviewList);
-  if (!res.ok && res.status === 401) redirect('/login');
-  if (!res.ok && res.status === 403) {
-    return (
-      <>
-        <PageHeader eyebrow="Waiting on us" title="Image review" />
-        <NotAvailable title="Your role cannot open image review" code="STAFF_ROLE_REQUIRED">
-          Image review is for ops, support and super admins.
-        </NotAvailable>
-      </>
-    );
-  }
+  if (!res.ok && res.status === 401) await signInAgain(res.ended ?? null);
   const canDecide = me.role === 'ops' || me.role === 'super_admin';
-  const columns: Column<AdminReviewItem>[] = [
-    { key: 'kind', label: 'Image', render: (i) => PURPOSE[i.purpose] },
-    { key: 'person', label: 'Uploaded by', render: (i) => i.owner_name ?? 'No name yet' },
-    { key: 'when', label: 'Uploaded', render: (i) => when.format(new Date(i.created_at)) },
-    {
-      key: 'status',
-      label: 'Why it waits',
-      render: (i) => (i.moderation_status === 'flagged' ? 'Flagged by the checker' : 'New upload'),
-    },
-    {
-      key: 'actions',
-      label: 'Actions',
-      render: (i) => <ReviewActions item={i} canDecide={canDecide} />,
-    },
-  ];
-  const rows = res.ok ? res.data.data : [];
+  const page = res.ok ? pageOf(res.data.data, Number(param(sp.page) ?? 1)) : null;
+  const total = res.ok ? res.data.total : 0;
   return (
     <>
       <PageHeader eyebrow="Waiting on us" title="Image review" />
       <DataTable
         caption="Images waiting for review, oldest first"
-        columns={columns}
-        rows={rows}
+        columns={imageColumns((i) => (
+          <ReviewActions item={i} canDecide={canDecide} />
+        ))}
+        rows={page?.rows ?? []}
         rowKey={(i) => i.file_id}
-        state={res.ok ? 'ready' : 'error'}
+        state={page ? 'ready' : 'error'}
+        resultCount={page ? `${total} waiting` : null}
         empty={{
-          title: 'Nothing to review',
-          body: 'New profile and portfolio images appear here until someone approves them.',
+          kind: 'cleared',
+          title: 'No images waiting.',
+          line: 'New profile and portfolio images appear here until someone approves them.',
         }}
-        resultCount={res.ok ? `${res.data.total} waiting` : undefined}
+        error={loadFailed("We couldn't load images.", '/images')}
+        pager={
+          page
+            ? {
+                range: page.range,
+                prevHref: page.hasPrev ? hrefWith('/images', { page: page.page - 1 }) : null,
+                nextHref: page.hasNext ? hrefWith('/images', { page: page.page + 1 }) : null,
+              }
+            : undefined
+        }
       />
     </>
   );

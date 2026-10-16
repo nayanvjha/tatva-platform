@@ -1,0 +1,21 @@
+/* ADM-15 Edit dialog below 1024: the on or off row (dense ListRow with a switch). */
+.toggleRow {
+  display: flex;
+  align-items: center;
+  gap: var(--tv-space-12);
+  min-height: var(--tv-row-min-height-dense);
+}
+.toggleText {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: var(--tv-space-2);
+  font-size: var(--tv-type-small-size);
+  line-height: var(--tv-type-small-line);
+}
+.toggleSub {
+  color: var(--tv-text-tertiary);
+}
+.roleRow {
+  margin: 0 0 var(--tv-space-16);
+}

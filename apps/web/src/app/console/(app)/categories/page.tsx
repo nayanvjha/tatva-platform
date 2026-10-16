@@ -1,119 +1,110 @@
-import { AdminCategoryList, type AdminCategory } from '@tatva/contracts';
+import { AdminCategoryList } from '@tatva/contracts';
+import { Plus } from 'lucide-react';
 import type { Metadata } from 'next';
-import { redirect } from 'next/navigation';
 import { FilterTabs } from '@/components/admin/FilterTabs';
+import { ActionLink, DropChangedParam } from '@/components/admin/OnlineOnly';
 import { PageHeader } from '@/components/admin/PageHeader';
-import { CategoryStatus, formatDate } from '@/components/admin/taxonomy';
-import { NotAvailable } from '@/components/states/NotAvailable';
-import { DataTable, type Column } from '@/components/ui/DataTable';
-import { Banner } from '@/components/ui/Status';
+import { DataTable, loadFailed, noResults } from '@/components/ui/DataTable';
+import { SearchField } from '@/components/ui/SearchField';
 import { adminGet } from '@/lib/admin-api';
-import { getAdminMe } from '@/lib/admin-session';
-import { AddCategory } from './AddCategory';
+import { hrefWith, param } from '@/lib/admin-list';
+import { requireStaff, signInAgain } from '@/lib/admin-session';
+import { CATEGORY_TABS, categoriesText, categoryList, categoryTab } from '@/lib/taxonomy-model';
+import { categoryColumns } from './columns';
 
 export const metadata: Metadata = { title: 'Categories' };
 
-const STATUSES = ['draft', 'active', 'inactive'] as const;
-type Status = (typeof STATUSES)[number];
+type Search = Record<string, string | string[] | undefined>;
 
-/** ADM-14 Categories and services (04 §ADM-14, 08 §4.8). */
-export default async function CategoriesPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ status?: string }>;
-}) {
-  const me = await getAdminMe();
-  if (!me) redirect('/login');
-  const { status: raw } = await searchParams;
-  const status = STATUSES.includes(raw as Status) ? (raw as Status) : undefined;
-  const res = await adminGet(
-    `/taxonomy/categories${status ? `?status=${status}` : ''}`,
-    AdminCategoryList,
-  );
-  if (!res.ok && res.status === 401) redirect('/login');
-  if (!res.ok && res.status === 403) {
-    return (
-      <>
-        <PageHeader eyebrow="Platform" title="Categories" />
-        <NotAvailable title="Your role cannot open categories" code="STAFF_ROLE_REQUIRED">
-          Ask a super admin if you need access.
-        </NotAvailable>
-      </>
-    );
-  }
+const plus = <Plus size={16} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" />;
 
-  const canEdit = me.role !== 'support';
-  const columns: Column<AdminCategory>[] = [
-    { key: 'name', label: 'Name', render: (c) => c.name },
-    { key: 'status', label: 'Status', render: (c) => <CategoryStatus status={c.status} /> },
-    {
-      key: 'registration',
-      label: 'Registration',
-      render: (c) => (c.requires_registration === 'coa' ? 'COA' : ''),
-    },
-    { key: 'services', label: 'Services', align: 'end', render: (c) => c.services_count },
-    {
-      key: 'verified',
-      label: 'Verified professionals',
-      align: 'end',
-      render: (c) => c.verified_count,
-    },
-    ...(me.role === 'support'
-      ? []
-      : [
-          {
-            key: 'target',
-            label: 'Target (internal)',
-            align: 'end' as const,
-            render: (c: AdminCategory) => c.target_count ?? '',
-          },
-        ]),
-    { key: 'version', label: 'Version', align: 'end', render: (c) => c.version },
-    { key: 'published', label: 'Published on', render: (c) => formatDate(c.published_at) },
-  ];
-  const rows = res.ok ? res.data.data : [];
+/**
+ * ADM-14 Categories and services, the list (admin shell 31.7): tabs with counts in the URL, the
+ * search and the result count in the toolbar, pages of 50. Operations and Super admin add a
+ * category (created as a draft); Support reads, without the Target column.
+ */
+export default async function CategoriesPage({ searchParams }: { searchParams: Promise<Search> }) {
+  const me = await requireStaff();
+  const sp = await searchParams;
+  const tab = categoryTab(param(sp.status));
+  const q = param(sp.q);
+  const pageNo = Number(param(sp.page) ?? 1);
+  const changed = param(sp.changed);
+  const res = await adminGet('/taxonomy/categories', AdminCategoryList);
+  if (!res.ok && res.status === 401) await signInAgain(res.ended ?? null);
+
+  const status = tab === 'all' ? undefined : tab;
+  const here = (extra: Record<string, string | number | undefined> = {}) =>
+    hrefWith('/categories', { status, q, ...extra });
+  const canAdd = me.role !== 'support';
+  const model = res.ok ? categoryList(res.data.data, { tab, q, page: pageNo }) : null;
+  const seededEmpty = model !== null && model.counts.all === 0;
 
   return (
     <>
+      <DropChangedParam />
       <PageHeader
         eyebrow="Platform"
         title="Categories"
-        actions={canEdit ? <AddCategory role={me.role} /> : undefined}
+        actions={
+          canAdd && !seededEmpty ? (
+            <ActionLink href="/categories/new" icon={plus}>
+              Add category
+            </ActionLink>
+          ) : undefined
+        }
       />
-      {canEdit ? null : (
-        <Banner
-          tone="info"
-          title="Read only"
-          message="Editing requires the Ops or Super admin role."
-        />
-      )}
+      <FilterTabs
+        label="Filter by status"
+        current={tab}
+        tabs={CATEGORY_TABS.map((t) => ({
+          href: hrefWith('/categories', { status: t.value === 'all' ? undefined : t.value, q }),
+          label: t.label,
+          value: t.value,
+          count: model ? model.counts[t.value] : undefined,
+        }))}
+      />
       <DataTable
         caption="Categories"
-        columns={columns}
-        rows={rows}
+        columns={categoryColumns(me.role)}
+        rows={model?.page.rows ?? []}
         rowKey={(c) => c.id}
         rowHref={(c) => `/categories/${c.id}`}
-        state={res.ok ? 'ready' : 'error'}
-        filtered={status !== undefined}
-        clearFiltersHref="/categories"
-        empty={{
-          title: 'No categories yet',
-          body: canEdit ? 'Add the first one.' : 'A super admin adds them.',
-        }}
+        state={model ? 'ready' : 'error'}
+        highlight={changed}
         toolbar={
-          <FilterTabs
-            label="Filter by status"
-            current={status}
-            tabs={[
-              { href: '/categories', label: 'All', value: undefined },
-              { href: '/categories?status=draft', label: 'Draft', value: 'draft' },
-              { href: '/categories?status=active', label: 'Active', value: 'active' },
-              { href: '/categories?status=inactive', label: 'Inactive', value: 'inactive' },
-            ]}
+          <SearchField
+            label="Search by name"
+            placeholder="Search by name"
+            defaultValue={q}
+            keep={{ status }}
+            clearHref={hrefWith('/categories', { status })}
           />
         }
-        resultCount={
-          res.ok ? `${rows.length} ${rows.length === 1 ? 'category' : 'categories'}` : undefined
+        resultCount={model ? categoriesText(model.page.total) : null}
+        empty={
+          model?.filtered
+            ? noResults('/categories')
+            : {
+                kind: 'cleared',
+                title: 'No categories yet.',
+                line: 'Create the first one.',
+                action: canAdd ? (
+                  <ActionLink href="/categories/new" icon={plus}>
+                    Add category
+                  </ActionLink>
+                ) : undefined,
+              }
+        }
+        error={loadFailed("We couldn't load this list.", here())}
+        pager={
+          model
+            ? {
+                range: model.page.range,
+                prevHref: model.page.hasPrev ? here({ page: model.page.page - 1 }) : null,
+                nextHref: model.page.hasNext ? here({ page: model.page.page + 1 }) : null,
+              }
+            : undefined
         }
       />
     </>

@@ -1,71 +1,115 @@
-import { AdminLocalityList, type AdminLocality } from '@tatva/contracts';
+import { AdminLocalityList } from '@tatva/contracts';
 import type { Metadata } from 'next';
-import { redirect } from 'next/navigation';
+import { FilterTabs } from '@/components/admin/FilterTabs';
+import { DropChangedParam } from '@/components/admin/OnlineOnly';
 import { PageHeader } from '@/components/admin/PageHeader';
-import { ActiveStatus, SUPER_ONLY } from '@/components/admin/taxonomy';
-import styles from '@/components/admin/taxonomy.module.css';
-import { NotAvailable } from '@/components/states/NotAvailable';
-import { DataTable, type Column } from '@/components/ui/DataTable';
+import { PageState } from '@/components/admin/PageState';
+import { DataTable, loadFailed, noResults } from '@/components/ui/DataTable';
+import { SearchField } from '@/components/ui/SearchField';
 import { adminGet } from '@/lib/admin-api';
-import { getAdminMe } from '@/lib/admin-session';
-import { AddArea, AreaActions } from './AreaDialogs';
+import { hrefWith, param } from '@/lib/admin-list';
+import { requireStaff, signInAgain } from '@/lib/admin-session';
+import { AREA_TABS, areaList, areaTab, localitiesText, zonesOf } from '@/lib/taxonomy-model';
+import { AddLocality, AreaRowActions } from './AreaDialogs';
+import { areaColumns } from './columns';
 
 export const metadata: Metadata = { title: 'Areas' };
 
-/** ADM-15 Areas: the Gurugram locality list (04 §ADM-15, 08 §4.8.8). */
-export default async function AreasPage() {
-  const me = await getAdminMe();
-  if (!me) redirect('/login');
-  const res = await adminGet('/locations', AdminLocalityList);
-  if (!res.ok && res.status === 401) redirect('/login');
-  if (!res.ok && res.status === 403) {
+type Search = Record<string, string | string[] | undefined>;
+
+/**
+ * ADM-15 Areas (admin shell 31.8): the one register of Gurugram localities, A to Z, with tabs,
+ * search by name or pincode and pages of 50. A super admin adds, edits and turns localities off
+ * or on through dialogs with a reason; Operations reads, without the Actions column. Support has
+ * no Areas item, so this page is reached only by a typed URL: no data is requested.
+ */
+export default async function AreasPage({ searchParams }: { searchParams: Promise<Search> }) {
+  const me = await requireStaff();
+  if (me.role === 'support') {
     return (
-      <>
-        <PageHeader eyebrow="Platform" title="Areas" />
-        <NotAvailable title="Your role cannot open areas" code="STAFF_ROLE_REQUIRED">
-          Areas are managed by a super admin; ops can read them.
-        </NotAvailable>
-      </>
+      <PageState
+        eyebrow="Not allowed"
+        title="Areas require the Operations or Super admin role."
+        action={{ href: '/', label: 'Back to Today' }}
+        code="STAFF_ROLE_REQUIRED"
+      >
+        You are signed in as Support. Ask an Operations colleague to handle this, or go back to
+        Today.
+      </PageState>
     );
   }
+  const sp = await searchParams;
+  const tab = areaTab(param(sp.status));
+  const q = param(sp.q);
+  const pageNo = Number(param(sp.page) ?? 1);
+  const changed = param(sp.changed);
+  const res = await adminGet('/locations', AdminLocalityList);
+  if (!res.ok && res.status === 401) await signInAgain(res.ended ?? null);
+
+  const status = tab === 'all' ? undefined : tab;
+  const here = (extra: Record<string, string | number | undefined> = {}) =>
+    hrefWith('/areas', { status, q, ...extra });
   const isSuper = me.role === 'super_admin';
-  const columns: Column<AdminLocality>[] = [
-    { key: 'name', label: 'Name', render: (l) => l.name },
-    { key: 'slug', label: 'Slug', render: (l) => <span className={styles.mono}>{l.slug}</span> },
-    { key: 'zone', label: 'Zone', render: (l) => l.zone ?? '' },
-    { key: 'pincode', label: 'Pincode', render: (l) => l.pincode ?? '' },
-    {
-      key: 'pros',
-      label: 'Professionals serving',
-      align: 'end',
-      render: (l) => l.verified_professionals,
-    },
-    { key: 'status', label: 'Status', render: (l) => <ActiveStatus active={l.active} /> },
-    {
-      key: 'actions',
-      label: 'Actions',
-      render: (l) => <AreaActions locality={l} canEdit={isSuper} />,
-    },
-  ];
-  const rows = res.ok ? res.data.data : [];
+  const model = res.ok ? areaList(res.data.data, { tab, q, page: pageNo }) : null;
+  const zones = res.ok ? zonesOf(res.data.data) : [];
+  const seededEmpty = model !== null && model.counts.all === 0;
+
   return (
     <>
-      <PageHeader eyebrow="Platform" title="Areas" actions={<AddArea canEdit={isSuper} />} />
-      {isSuper ? null : (
-        <p className={styles.note}>Read only. Adding and editing areas: {SUPER_ONLY}</p>
-      )}
+      <DropChangedParam />
+      <PageHeader
+        eyebrow="Platform"
+        title="Areas"
+        actions={
+          seededEmpty && isSuper ? undefined : <AddLocality canAdd={isSuper} zones={zones} />
+        }
+      />
+      <FilterTabs
+        label="Filter by status"
+        current={tab}
+        tabs={AREA_TABS.map((t) => ({
+          href: hrefWith('/areas', { status: t.value === 'all' ? undefined : t.value, q }),
+          label: t.label,
+          value: t.value,
+          count: model ? model.counts[t.value] : undefined,
+        }))}
+      />
       <DataTable
-        caption="Gurugram areas"
-        columns={columns}
-        rows={rows}
+        caption="Localities"
+        columns={areaColumns(isSuper ? (l) => <AreaRowActions locality={l} zones={zones} /> : null)}
+        rows={model?.page.rows ?? []}
         rowKey={(l) => l.id}
-        state={res.ok ? 'ready' : 'error'}
-        empty={{
-          title: 'No localities yet',
-          body: 'Add Gurugram localities to let professionals choose where they work.',
-        }}
-        resultCount={
-          res.ok ? `${rows.length} areas, ${rows.filter((l) => l.active).length} active` : undefined
+        state={model ? 'ready' : 'error'}
+        highlight={changed}
+        toolbar={
+          <SearchField
+            label="Search by name or pincode"
+            placeholder="Search by name or pincode"
+            defaultValue={q}
+            keep={{ status }}
+            clearHref={hrefWith('/areas', { status })}
+          />
+        }
+        resultCount={model ? localitiesText(model.page.total) : null}
+        empty={
+          model?.filtered
+            ? noResults('/areas')
+            : {
+                kind: 'cleared',
+                title: 'No localities yet.',
+                line: 'Add the first one.',
+                action: isSuper ? <AddLocality canAdd zones={zones} /> : undefined,
+              }
+        }
+        error={loadFailed("We couldn't load localities.", here())}
+        pager={
+          model
+            ? {
+                range: model.page.range,
+                prevHref: model.page.hasPrev ? here({ page: model.page.page - 1 }) : null,
+                nextHref: model.page.hasNext ? here({ page: model.page.page + 1 }) : null,
+              }
+            : undefined
         }
       />
     </>
