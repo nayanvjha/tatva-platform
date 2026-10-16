@@ -5,7 +5,6 @@ import type {
   MissingItem,
   ProfessionalSelf,
   ProfessionalUpdateResult,
-  PublicReason,
   Service,
   SetCategories,
   SetLocalities,
@@ -20,6 +19,7 @@ import type { Tx } from '../../common/database/transaction';
 import { ApiError } from '../../common/errors/api-error';
 import { DB, STORAGE } from '../../infra/infra.module';
 import { isReady } from '../files/files.service';
+import { ownerPublicReason } from '../portfolio/rules';
 import { TaxonomyService, toCategory, toLocality, toService } from '../taxonomy/taxonomy.service';
 
 type Runner = DbHandle['db'] | Tx;
@@ -471,7 +471,11 @@ export class ProfessionalsService {
       .select({ status: schema.users.status })
       .from(schema.users)
       .where(eq(schema.users.id, row.userId));
-    const reason = publicReason(row, user?.status ?? 'active', categories);
+    const reason = ownerPublicReason({
+      userStatus: user?.status ?? 'active',
+      verificationStatus: row.verificationStatus,
+      hasActiveCategory: categories.some((c) => c.status === 'active'),
+    });
     return {
       id: row.id,
       slug: row.slug,
@@ -508,18 +512,4 @@ export class ProfessionalsService {
       public_reason: reason,
     };
   }
-}
-
-/** Why the profile is not public (PROFILE-015: unverified is never public). */
-function publicReason(
-  row: ProRow,
-  userStatus: string,
-  categories: CategoryRow[],
-): PublicReason | null {
-  if (userStatus === 'deletion_pending') return 'deletion_pending';
-  if (userStatus === 'suspended') return 'account_suspended';
-  if (row.verificationStatus === 'suspended') return 'verification_suspended';
-  if (row.verificationStatus !== 'verified') return 'not_verified';
-  if (!categories.some((c) => c.status === 'active')) return 'no_active_category';
-  return null;
 }

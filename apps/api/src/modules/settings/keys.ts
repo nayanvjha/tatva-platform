@@ -1,4 +1,9 @@
-import { AppVersionsSetting, MaintenanceSetting } from '@tatva/contracts';
+import {
+  AppVersionsSetting,
+  MaintenanceSetting,
+  PortfolioFeaturesSetting,
+  PortfolioLimitsSetting,
+} from '@tatva/contracts';
 import { z } from 'zod';
 
 /** Schemas for the settings keys the API reads. One entry per key, named as in 07 §8.5. */
@@ -27,6 +32,10 @@ export const SETTING = {
     key: 'limits.professional',
     schema: z.object({ min_onboarding_images: z.number().int().min(0) }).passthrough(),
   },
+  /** Images per project (L-17, 409 LIMIT_REACHED), upload size and description length (P6). */
+  portfolioLimits: { key: 'limits.portfolio', schema: PortfolioLimitsSetting },
+  /** Portfolio switches; `pairing` false refuses pair input (D-P6-03, D-P6-13). */
+  portfolioFeatures: { key: 'features.portfolio', schema: PortfolioFeaturesSetting },
   rateLimits: {
     key: 'limits.rate',
     schema: z
