@@ -7,6 +7,7 @@ import {
   Pause,
   ShieldAlert,
   CircleX,
+  FileText,
   X,
   type LucideIcon,
 } from 'lucide-react-native';
@@ -27,8 +28,17 @@ export const UPLOAD_LIMIT_MB = 15;
  * upload), stopped (the connection or the app went away mid-transfer) and removed (by Tatva).
  */
 export type UploadRowState = Omit<UploadState, 'phase'> & {
-  phase: UploadState['phase'] | 'queued' | 'too_large' | 'wrong_type' | 'stopped' | 'removed';
+  phase:
+    UploadState['phase'] | 'queued' | 'too_large' | 'wrong_type' | 'stopped' | 'removed' | 'sent';
 };
+
+/**
+ * Where the row is used. `document` is the verification form (P-06, pro-verification "Rows /
+ * Before submit"): "Checking file", "Ready to submit" with Replace and Remove, a refused file
+ * offers "Upload another", a failed upload offers "Try again" only, and `sent` is the read-only
+ * line after submit ("Sent Thu 1 Oct 2026", passed as `message`). Documents have no held state.
+ */
+export type UploadRowKind = 'photo' | 'document';
 
 type Tone = 'neutral' | 'success' | 'warning' | 'danger';
 type Phase = Exclude<UploadRowState['phase'], 'idle'>;
@@ -59,6 +69,14 @@ const STATUS: Record<Phase, { line: string; tone: Tone; icon: LucideIcon | 'spin
   failed: { line: 'Upload failed', tone: 'danger', icon: CircleAlert },
   stopped: { line: 'Upload stopped', tone: 'neutral', icon: Pause },
   removed: { line: 'Removed by Tatva', tone: 'danger', icon: CircleX },
+  sent: { line: 'Sent', tone: 'neutral', icon: null },
+};
+
+/** The document form's own words (pro-verification P-06 rows, media-upload 23.3 documents). */
+const DOCUMENT_LINE: Partial<Record<Phase, string>> = {
+  checking: 'Checking file',
+  ready: 'Ready to submit',
+  blocked: 'This file could not be accepted. Take a clear photo of the document.',
 };
 
 const INK: Record<Tone, string> = {
@@ -113,7 +131,10 @@ export function UploadRow({
   onCancel,
   onRetry,
   onRemove,
+  onReplace,
+  onUploadAnother,
   heldCaption = 'Our team will check this photo.',
+  kind = 'photo',
 }: {
   state: UploadRowState;
   /** What the file is, e.g. "Profile photo"; file names are never shown or sent. */
@@ -123,23 +144,40 @@ export function UploadRow({
   onRemove: () => void;
   /** The line under a held photo; the host says what happens to it. */
   heldCaption?: string;
+  /** Document form: "Replace" beside "Remove" on a ready file. */
+  onReplace?: () => void;
+  /** Document form: "Upload another" on a file the system could not accept. */
+  onUploadAnother?: () => void;
+  kind?: UploadRowKind;
 }) {
   if (state.phase === 'idle') return null;
   const phase: Phase = state.phase;
-  const status = STATUS[phase];
+  const doc = kind === 'document';
+  const status =
+    doc && DOCUMENT_LINE[phase] ? { ...STATUS[phase], line: DOCUMENT_LINE[phase] } : STATUS[phase];
   const percent = Math.round(state.progress * 100);
   const moving = phase === 'queued' || phase === 'preparing' || phase === 'uploading';
   const refused =
     phase === 'blocked' || phase === 'too_large' || phase === 'wrong_type' || phase === 'removed';
   const retryable = phase === 'failed' || phase === 'stopped';
-  const words = phase === 'uploading' ? `${status.line} ${percent}%` : status.line;
-  const line = state.size && !refused ? `${formatSize(state.size)} · ${words}` : words;
+  const words =
+    phase === 'uploading'
+      ? `${status.line} ${percent}%`
+      : phase === 'sent'
+        ? (state.message ?? status.line)
+        : status.line;
+  const line =
+    state.size && !refused && phase !== 'sent' ? `${formatSize(state.size)} · ${words}` : words;
   const caption =
-    phase === 'held' ? heldCaption : phase === 'failed' && state.message ? state.message : null;
+    phase === 'held'
+      ? heldCaption
+      : phase === 'failed' && state.message && !doc
+        ? state.message
+        : null;
   const ink = INK[status.tone];
   const Icon = status.icon && status.icon !== 'spin' ? status.icon : null;
   const noThumb = phase === 'blocked' || phase === 'removed';
-  const ThumbIcon = noThumb ? ImageOff : ImageIcon;
+  const ThumbIcon = noThumb ? ImageOff : doc ? FileText : ImageIcon;
   return (
     <View style={styles.row}>
       {state.previewUri && !noThumb ? (
@@ -207,10 +245,32 @@ export function UploadRow({
               fullWidth={false}
               onPress={onRetry}
             />
-            <IconButton icon={X} label="Remove" iconSize={size.iconMd} onPress={onRemove} />
+            {doc ? null : (
+              <IconButton icon={X} label="Remove" iconSize={size.iconMd} onPress={onRemove} />
+            )}
           </>
         ) : null}
-        {refused || phase === 'ready' ? (
+        {doc && phase === 'blocked' ? (
+          <Button
+            label="Upload another"
+            variant="tertiary"
+            size="sm"
+            fullWidth={false}
+            accessibilityHint={`Replaces ${label}`}
+            onPress={onUploadAnother ?? onRemove}
+          />
+        ) : null}
+        {doc && phase === 'ready' && onReplace ? (
+          <Button
+            label="Replace"
+            variant="tertiary"
+            size="sm"
+            fullWidth={false}
+            accessibilityHint={`Replaces ${label}`}
+            onPress={onReplace}
+          />
+        ) : null}
+        {(refused && !(doc && phase === 'blocked')) || phase === 'ready' ? (
           <Button
             label="Remove"
             variant="tertiary"

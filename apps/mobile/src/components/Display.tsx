@@ -299,23 +299,31 @@ export const STATUS: Record<string, { tone: Tone; icon: LucideIcon; label: strin
   'data_request.cancelled': { tone: 'neutral', icon: CircleMinus, label: 'Cancelled' },
 };
 
-/** StatusPill (06 §12.22, kit): tone fill, icon 16, gap 8, caption 500 label; non-interactive. */
+/**
+ * StatusPill (06 §12.22, kit): tone fill, icon 16, gap 8, caption 500 label; non-interactive.
+ * `iconOnly` is the 28 round form the header chip collapses to on narrow phones
+ * (x-chipbtn--icon); the label then lives in the host's accessible name.
+ */
 export function StatusPill({
   tone,
   icon: Icon,
   label,
+  iconOnly = false,
 }: {
   tone: Tone;
   icon: LucideIcon;
   label: string;
+  iconOnly?: boolean;
 }) {
   const c = toneColor[tone];
   return (
-    <View style={[styles.pill, { backgroundColor: c.bg }]}>
+    <View style={[styles.pill, iconOnly && styles.pillIcon, { backgroundColor: c.bg }]}>
       <Icon size={size.iconSm} strokeWidth={size.iconStroke} absoluteStrokeWidth color={c.text} />
-      <Text variant="caption" style={[styles.pillText, { color: c.text }]}>
-        {label}
-      </Text>
+      {iconOnly ? null : (
+        <Text variant="caption" style={[styles.pillText, { color: c.text }]}>
+          {label}
+        </Text>
+      )}
     </View>
   );
 }
@@ -547,6 +555,11 @@ const styles = StyleSheet.create({
     paddingVertical: space[4],
     borderRadius: radius.ctl,
     alignSelf: 'flex-start',
+  },
+  pillIcon: {
+    width: size.pill,
+    paddingHorizontal: 0,
+    justifyContent: 'center',
   },
   pillText: { fontFamily: FONT.textMedium, fontVariant: ['tabular-nums'] },
   avatarImg: { backgroundColor: color.bgSunken },

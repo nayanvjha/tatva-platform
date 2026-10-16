@@ -59,6 +59,7 @@ import { Stepper } from '@/components/Stepper';
 import { Text } from '@/components/Text';
 import { TextField } from '@/components/TextField';
 import { UploadRow, type UploadRowState } from '@/components/UploadRow';
+import { VerificationKit } from '@/components/verification/VerificationKit';
 import { color, size, space } from '@/theme';
 import roleHomeowner from '../../../assets/role-homeowner.jpg';
 import roleProfessional from '../../../assets/role-professional.jpg';
@@ -866,6 +867,9 @@ export default function Kit() {
           }
         />
       </Section>
+
+      <VerificationKit toast={(t) => toast(t)} />
+      <Divider />
 
       <Section title="Overlays">
         <Button

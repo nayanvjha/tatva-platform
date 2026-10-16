@@ -39,6 +39,9 @@ export const PhoneField = forwardRef<
     helper?: string;
     label?: string;
     disabled?: boolean;
+    /** Validate on blur (P-06 references). */
+    onBlur?: () => void;
+    placeholder?: string;
   } & Pick<TextInputProps, 'onSubmitEditing' | 'editable' | 'autoFocus'>
 >(function PhoneField(
   {
@@ -50,6 +53,8 @@ export const PhoneField = forwardRef<
     label = 'Mobile number',
     disabled = false,
     editable,
+    onBlur,
+    placeholder = '98765 43210',
     ...rest
   },
   ref,
@@ -78,12 +83,15 @@ export const PhoneField = forwardRef<
           value={groupIndianMobile(value)}
           onChangeText={(v) => onChangeText(normaliseIndianMobile(v))}
           onFocus={() => setFocused(true)}
-          onBlur={() => setFocused(false)}
+          onBlur={() => {
+            setFocused(false);
+            onBlur?.();
+          }}
           keyboardType="phone-pad"
           textContentType="telephoneNumber"
           autoComplete="tel"
           editable={!off}
-          placeholder="98765 43210"
+          placeholder={placeholder}
           placeholderTextColor={off ? color.textDisabled : color.textTertiary}
           accessibilityLabel={`${label}, India +91`}
           accessibilityHint={error ?? helper}
