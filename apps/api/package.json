@@ -15,7 +15,8 @@
     "lint": "eslint .",
     "test": "vitest run",
     "staff:bootstrap": "node dist/cli/staff-bootstrap.js",
-    "staff:cli": "node dist/cli/staff.js"
+    "staff:cli": "node dist/cli/staff.js",
+    "verification:cli": "node dist/cli/verification.js"
   },
   "dependencies": {
     "@nestjs/common": "^11.2.7",

@@ -22,13 +22,17 @@ type FileRow = typeof schema.files.$inferSelect;
 /**
  * Per-record entitlement of 08 §4.4.3 with the records that exist today (D-P5-11): ops read
  * verification images and held images; support reads held images, never verification files;
- * a super admin reads any file. Report targets and access grants join with P7 and P14.
+ * a super admin reads any file. P7 (D-P7-29): ops also read the cover and portfolio images of a
+ * professional who has a verification case, for the ADM-24 public profile preview. Report
+ * targets and access grants join with P10 and P14.
  */
 const REVIEWED = ['cover', 'portfolio'] as const;
 const WAITING = ['pending', 'flagged'] as const;
 const REVIEW_PAGE = 100;
-function entitled(staff: StaffActor, file: FileRow): boolean {
+const PREVIEWED = ['cover', 'portfolio'] as const;
+function entitled(staff: StaffActor, file: FileRow, underReview: boolean): boolean {
   if (staff.role === 'super_admin') return true;
+  if (staff.role === 'ops' && underReview) return true;
   // Held means waiting for a staff decision: flagged by a moderator or pending review (D-RW-04).
   const held = file.moderationStatus === 'flagged' || file.moderationStatus === 'pending';
   if (staff.role === 'ops') return held || file.purpose === 'verification';
@@ -51,7 +55,9 @@ export class AdminFilesService {
       .from(schema.files)
       .where(and(eq(schema.files.id, id), isNull(schema.files.deletedAt)));
     // Outside the entitlement, blocked and missing all answer the same 404.
-    if (!file || !entitled(staff, file) || file.scanStatus === 'blocked') {
+    const underReview =
+      file !== undefined && staff.role === 'ops' && (await this.ownerHasCase(file));
+    if (!file || !entitled(staff, file, underReview) || file.scanStatus === 'blocked') {
       throw new ApiError('NOT_FOUND');
     }
     if (file.scanStatus === 'pending') throw new ApiError('FILE_NOT_READY');
@@ -75,6 +81,21 @@ export class AdminFilesService {
       width: file.width,
       height: file.height,
     };
+  }
+
+  /** A cover or portfolio image whose owner has a verification case (D-P7-29). */
+  private async ownerHasCase(file: FileRow): Promise<boolean> {
+    if (!(PREVIEWED as readonly string[]).includes(file.purpose)) return false;
+    const [row] = await this.db.db
+      .select({ id: schema.verificationCases.id })
+      .from(schema.verificationCases)
+      .innerJoin(
+        schema.professionals,
+        eq(schema.professionals.id, schema.verificationCases.professionalId),
+      )
+      .where(eq(schema.professionals.userId, file.ownerUserId))
+      .limit(1);
+    return row !== undefined;
   }
 
   /**

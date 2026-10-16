@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import type {
   CreateProfessional,
   Locality,
@@ -11,20 +11,36 @@ import type {
   UpdateProfessional,
 } from '@tatva/contracts';
 import { type DbHandle, readyPortfolioImageCountSql, schema } from '@tatva/db';
-import type { Storage } from '@tatva/storage';
+import type { Storage, VerificationSlaData } from '@tatva/storage';
+import type { Queue } from 'bullmq';
 import { and, asc, eq, inArray, notInArray, or, sql } from 'drizzle-orm';
 import { randomBytes } from 'node:crypto';
 import { AuditService } from '../../common/audit/audit.service';
 import type { Tx } from '../../common/database/transaction';
 import { ApiError } from '../../common/errors/api-error';
-import { DB, STORAGE } from '../../infra/infra.module';
+import { DB, MAINTENANCE_JOBS, STORAGE } from '../../infra/infra.module';
 import { isReady } from '../files/files.service';
 import { PortfolioViews } from '../portfolio/portfolio-views';
 import { ownerPublicReason } from '../portfolio/rules';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
 import { TaxonomyService, toCategory, toLocality, toService } from '../taxonomy/taxonomy.service';
-import { checkedDocTypes, verificationStillMissing } from '../verification/verification-reads';
+import { requirementsStandard } from '../verification/requirements';
+import {
+  GUARDED_PROFILE_FIELDS,
+  proposeChanges,
+  type CategorySet,
+  type GuardedProfileField,
+  type ProposedChanges,
+} from '../verification/rereview';
+import { enqueueSlaJob } from '../verification/sla-job';
+import { OPEN_CASE_STATUSES } from '../verification/state';
+import {
+  checkedDocTypes,
+  latestCase,
+  verificationStillMissing,
+  type CaseRow,
+} from '../verification/verification-reads';
 
 type Runner = DbHandle['db'] | Tx;
 type ProRow = typeof schema.professionals.$inferSelect;
@@ -39,12 +55,15 @@ const RESERVED_SLUGS = new Set(['me', 'new', 'edit', 'admin', 'api']);
 
 /**
  * Professional self-service (08 §2.6, REQ-PRO). Every write recomputes
- * `profile_missing_items` in the same transaction. The re-review rule for verified professionals
- * arrives with verification (P7); nobody can be verified before then, so every change applies at
- * once and `review_required` is false (D-P4-03).
+ * `profile_missing_items` in the same transaction. For a verified professional, changes to the
+ * business name, GSTIN, COA number, the primary category or a new COA category wait on a
+ * re-review case and `review_required` is true; everything else applies at once (VERIFY-021,
+ * D-P7-17, closing D-P4-03).
  */
 @Injectable()
 export class ProfessionalsService {
+  private readonly logger = new Logger(ProfessionalsService.name);
+
   constructor(
     @Inject(DB) private readonly db: DbHandle,
     private readonly taxonomy: TaxonomyService,
@@ -52,6 +71,7 @@ export class ProfessionalsService {
     @Inject(STORAGE) private readonly storage: Storage,
     private readonly settings: SettingsService,
     private readonly portfolio: PortfolioViews,
+    @Inject(MAINTENANCE_JOBS) private readonly maintenance: Queue<VerificationSlaData>,
   ) {}
 
   async get(userId: string): Promise<ProfessionalSelf> {
@@ -110,8 +130,9 @@ export class ProfessionalsService {
   }
 
   async update(caller: Caller, body: UpdateProfessional): Promise<ProfessionalUpdateResult> {
-    return this.db.db.transaction(async (tx) => {
-      const row = await this.requireRow(caller.userId, tx);
+    let reReview: CaseRow | null = null;
+    const result = await this.db.db.transaction(async (tx) => {
+      const row = await this.requireRow(caller.userId, tx, true);
       if (body.coa_registration_no === null) {
         const held = await this.heldCategories(row, tx);
         this.checkCoa(held, null);
@@ -141,6 +162,26 @@ export class ProfessionalsService {
       if (body.onboarding_completed && !row.onboardingCompletedAt) {
         set.onboardingCompletedAt = new Date();
       }
+      // A verified professional's sensitive details wait for ops (D-P7-17).
+      const changes: ProposedChanges = {};
+      if (row.verificationStatus === 'verified') {
+        const current: Record<GuardedProfileField, string | null> = {
+          business_name: row.businessName,
+          gstin: row.gstin,
+          coa_registration_no: row.coaRegistrationNo,
+        };
+        const setKey = {
+          business_name: 'businessName',
+          gstin: 'gstin',
+          coa_registration_no: 'coaRegistrationNo',
+        } as const;
+        for (const field of GUARDED_PROFILE_FIELDS) {
+          const value = body[field];
+          if (value === undefined) continue;
+          delete set[setKey[field]];
+          if (value !== current[field]) changes[field] = { from: current[field], to: value };
+        }
+      }
       if (Object.keys(set).length > 0) {
         await tx.update(schema.professionals).set(set).where(eq(schema.professionals.id, row.id));
       }
@@ -152,16 +193,22 @@ export class ProfessionalsService {
         entityId: row.id,
         after: { fields: Object.keys(body).sort() },
       });
+      if (Object.keys(changes).length > 0) {
+        reReview = await this.proposeReReview(caller.userId, row.id, changes, tx);
+      }
       return {
         professional: await this.self((await this.row(caller.userId, tx))!, tx),
-        review_required: false,
+        review_required: Object.keys(changes).length > 0,
       };
     });
+    if (reReview) await enqueueSlaJob(this.maintenance, reReview, this.logger);
+    return result;
   }
 
   async setCategories(caller: Caller, body: SetCategories): Promise<ProfessionalUpdateResult> {
-    return this.db.db.transaction(async (tx) => {
-      const row = await this.requireRow(caller.userId, tx);
+    let reReview: CaseRow | null = null;
+    const result = await this.db.db.transaction(async (tx) => {
+      const row = await this.requireRow(caller.userId, tx, true);
       const categories = await this.checkCategories(
         body.primary_category_id,
         body.additional_category_ids,
@@ -169,37 +216,46 @@ export class ProfessionalsService {
       );
       this.checkCoa(categories, row.coaRegistrationNo);
       const before = [row.primaryCategoryId, ...(await this.additionalIds(row.id, tx))];
-      await tx
-        .update(schema.professionals)
-        .set({ primaryCategoryId: body.primary_category_id })
-        .where(eq(schema.professionals.id, row.id));
-      await tx
-        .delete(schema.professionalCategories)
-        .where(eq(schema.professionalCategories.professionalId, row.id));
-      if (body.additional_category_ids.length > 0) {
-        await tx.insert(schema.professionalCategories).values(
-          body.additional_category_ids.map((categoryId) => ({
-            professionalId: row.id,
-            categoryId,
-          })),
-        );
-      }
-      // Services must belong to a held category: drop the ones that no longer do.
       const held = [body.primary_category_id, ...body.additional_category_ids];
-      await tx
-        .delete(schema.professionalServices)
-        .where(
-          and(
-            eq(schema.professionalServices.professionalId, row.id),
-            inArray(
-              schema.professionalServices.serviceId,
-              tx
-                .select({ id: schema.services.id })
-                .from(schema.services)
-                .where(notInArray(schema.services.categoryId, held)),
-            ),
-          ),
+      // A verified professional's new primary category, or a new category that needs COA
+      // registration, waits for ops as one change of the whole set (D-P7-17, D-P7-71).
+      if (row.verificationStatus === 'verified') {
+        const heldBefore = await this.heldCategories(row, tx);
+        const coaBefore = new Set(
+          heldBefore.filter((c) => c.requiresRegistration === 'coa').map((c) => c.id),
         );
+        const addsCoa = categories.some(
+          (c) => c.requiresRegistration === 'coa' && !coaBefore.has(c.id),
+        );
+        const primaryChanges = body.primary_category_id !== row.primaryCategoryId;
+        if (primaryChanges || addsCoa) {
+          const from: CategorySet = {
+            primary_category_id: row.primaryCategoryId,
+            additional_category_ids: before.slice(1),
+          };
+          const to: CategorySet = {
+            primary_category_id: body.primary_category_id,
+            additional_category_ids: [...body.additional_category_ids],
+          };
+          const changes: ProposedChanges = primaryChanges
+            ? { primary_category: { from, to } }
+            : { coa_category: { from, to } };
+          await this.audit.write(tx, {
+            actor: { actorType: 'user', actorId: caller.userId },
+            action: 'professional.categories_update',
+            entityType: 'professional',
+            entityId: row.id,
+            before: { category_ids: before },
+            after: { category_ids: held, review_required: true },
+          });
+          reReview = await this.proposeReReview(caller.userId, row.id, changes, tx);
+          return {
+            professional: await this.self((await this.row(caller.userId, tx))!, tx),
+            review_required: true,
+          };
+        }
+      }
+      await this.applyCategories(tx, row.id, to(body));
       await this.refreshMissing(row.id, tx);
       await this.audit.write(tx, {
         actor: { actorType: 'user', actorId: caller.userId },
@@ -214,6 +270,114 @@ export class ProfessionalsService {
         review_required: false,
       };
     });
+    if (reReview) await enqueueSlaJob(this.maintenance, reReview, this.logger);
+    return result;
+  }
+
+  /**
+   * Writes a categories set: primary, additional, and drops services no held category offers.
+   * Shared by the owner route and the re-review decision (D-P7-17).
+   */
+  private async applyCategories(tx: Tx, professionalId: string, set: CategorySet): Promise<void> {
+    await tx
+      .update(schema.professionals)
+      .set({ primaryCategoryId: set.primary_category_id })
+      .where(eq(schema.professionals.id, professionalId));
+    await tx
+      .delete(schema.professionalCategories)
+      .where(eq(schema.professionalCategories.professionalId, professionalId));
+    const additional = set.additional_category_ids.filter((id) => id !== set.primary_category_id);
+    if (additional.length > 0) {
+      await tx
+        .insert(schema.professionalCategories)
+        .values(additional.map((categoryId) => ({ professionalId, categoryId })));
+    }
+    // Services must belong to a held category: drop the ones that no longer do.
+    const held = [set.primary_category_id, ...additional];
+    await tx
+      .delete(schema.professionalServices)
+      .where(
+        and(
+          eq(schema.professionalServices.professionalId, professionalId),
+          inArray(
+            schema.professionalServices.serviceId,
+            tx
+              .select({ id: schema.services.id })
+              .from(schema.services)
+              .where(notInArray(schema.services.categoryId, held)),
+          ),
+        ),
+      );
+  }
+
+  /**
+   * A re-review approved (route 12, D-P7-17): the proposed values replace the public ones in the
+   * decision's transaction. A category that has become inactive since is refused (422
+   * `CATEGORY_INACTIVE`) so ops can ask for more instead.
+   */
+  async applyProposedChanges(
+    tx: Tx,
+    professionalId: string,
+    changes: Record<string, unknown>,
+  ): Promise<void> {
+    const c = changes as ProposedChanges;
+    const set: Partial<typeof schema.professionals.$inferInsert> = {};
+    if (c.business_name) set.businessName = c.business_name.to;
+    if (c.gstin) set.gstin = c.gstin.to;
+    if (c.coa_registration_no) set.coaRegistrationNo = c.coa_registration_no.to;
+    if (Object.keys(set).length > 0) {
+      await tx
+        .update(schema.professionals)
+        .set(set)
+        .where(eq(schema.professionals.id, professionalId));
+    }
+    const categories = c.primary_category?.to ?? c.coa_category?.to;
+    if (categories) {
+      const rows = await this.checkCategories(
+        categories.primary_category_id,
+        categories.additional_category_ids.filter((id) => id !== categories.primary_category_id),
+        tx,
+      );
+      const [pro] = await tx
+        .select({ coa: schema.professionals.coaRegistrationNo })
+        .from(schema.professionals)
+        .where(eq(schema.professionals.id, professionalId));
+      this.checkCoa(rows, pro?.coa ?? null);
+      await this.applyCategories(tx, professionalId, categories);
+    }
+    await this.refreshMissing(professionalId, tx);
+  }
+
+  private async proposeReReview(
+    userId: string,
+    professionalId: string,
+    changes: ProposedChanges,
+    tx: Tx,
+  ): Promise<CaseRow> {
+    const standard = requirementsStandard(
+      await this.settings.get(
+        SETTING.verificationRequirements.key,
+        SETTING.verificationRequirements.schema,
+      ),
+    );
+    const slaHours = await this.settings.get(
+      SETTING.verificationSlaHours.key,
+      SETTING.verificationSlaHours.schema,
+    );
+    const c = await proposeChanges(tx, {
+      professionalId,
+      changes,
+      requirementsVersion: standard.version,
+      slaHours,
+    });
+    await this.audit.write(tx, {
+      actor: { actorType: 'user', actorId: userId },
+      action: 'verification.change_submitted',
+      entityType: 'verification_case',
+      entityId: c.id,
+      after: { fields: Object.keys(changes).sort() },
+    });
+    return c;
   }
 
   async setLocalities(caller: Caller, body: SetLocalities): Promise<{ localities: Locality[] }> {
@@ -299,10 +463,20 @@ export class ProfessionalsService {
     return row && !row.deletedAt ? row : null;
   }
 
-  private async requireRow(userId: string, tx: Tx): Promise<ProRow> {
-    const row = await this.row(userId, tx);
+  private async requireRow(userId: string, tx: Tx, lock = false): Promise<ProRow> {
+    const row = lock ? await this.lockedRow(userId, tx) : await this.row(userId, tx);
     if (!row) throw new ApiError('NOT_FOUND', { reason: 'not_started' });
     return row;
+  }
+
+  /** The row locked for update, so a re-review and a staff decision never interleave. */
+  private async lockedRow(userId: string, tx: Tx): Promise<ProRow | null> {
+    const [row] = await tx
+      .select()
+      .from(schema.professionals)
+      .where(eq(schema.professionals.userId, userId))
+      .for('update');
+    return row && !row.deletedAt ? row : null;
   }
 
   private async additionalIds(professionalId: string, runner: Runner): Promise<string[]> {
@@ -467,6 +641,16 @@ export class ProfessionalsService {
       .where(eq(schema.professionals.id, professionalId));
   }
 
+  /** The proposals on an open re-review case (`{ field: { from, to } }`), else empty. */
+  private async pendingChanges(
+    professionalId: string,
+    runner: Runner,
+  ): Promise<Record<string, unknown>> {
+    const c = await latestCase(runner, professionalId);
+    if (!c || c.kind !== 're_review' || !OPEN_CASE_STATUSES.has(c.status)) return {};
+    return c.proposedChanges ?? {};
+  }
+
   private async self(row: ProRow, runner: Runner = this.db.db): Promise<ProfessionalSelf> {
     const categories = await this.heldCategories(row, runner);
     const primary = categories.find((c) => c.id === row.primaryCategoryId)!;
@@ -528,10 +712,17 @@ export class ProfessionalsService {
       onboarding_completed_at: row.onboardingCompletedAt?.toISOString() ?? null,
       profile_missing_items: row.profileMissingItems as MissingItem[],
       publishing_suspended_at: row.publishingSuspendedAt?.toISOString() ?? null,
-      pending_changes: {},
+      pending_changes: await this.pendingChanges(row.id, runner),
       own_projects: ownProjects,
       public: reason === null,
       public_reason: reason,
     };
   }
+}
+
+function to(body: SetCategories): CategorySet {
+  return {
+    primary_category_id: body.primary_category_id,
+    additional_category_ids: [...body.additional_category_ids],
+  };
 }

@@ -125,7 +125,8 @@ export type DecisionOutcome = 'verified' | 'needs_more' | 'rejected';
  * - Verify: every document accepted, no file still being checked, both references confirmed
  *   (initial cases), a COA `match` when a held category requires it.
  * - Request more: at least one document marked "Needs a new copy" or a reference unreachable or
- *   not confirmed.
+ *   not confirmed (initial cases; a re-review has no items, so its reason code and note say what
+ *   to change, and the owner answers by editing again, D-P7-72).
  * - Reject: no item rule (its reason code, note and C2 reason are request rules).
  * `coa_not_matched` answers 422 `COA_CHECK_REQUIRED`; every other rule `DECISION_INCOMPLETE`.
  */
@@ -145,7 +146,7 @@ export function decisionBlockers(outcome: DecisionOutcome, f: DecisionFacts): De
     const sentBack =
       f.documents.some((d) => d.status === 'needs_more') ||
       f.references.some((r) => r.outcome === 'unreachable' || r.outcome === 'not_confirmed');
-    if (!sentBack) rules.push('nothing_sent_back');
+    if (!sentBack && f.kind === 'initial') rules.push('nothing_sent_back');
   }
   return rules;
 }

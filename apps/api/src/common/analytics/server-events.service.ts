@@ -4,6 +4,7 @@ import {
   SERVER_EVENT_ACTOR,
   SERVER_EVENT_ENTITY,
   SERVER_EVENT_PROPS,
+  SERVER_EVENTS_NEVER_FORWARDED,
   type ServerEventName,
   type ServerEventProps,
 } from '@tatva/contracts';
@@ -13,9 +14,27 @@ import type { Tx } from '../database/transaction';
 /** Server events carry schema version 1 until a props schema changes shape (13 §2). */
 export const SERVER_EVENT_SCHEMA_VERSION = 1;
 
-export interface ServerEventActor {
+/** A member acting (the default shape every P6 and P7 owner write passes). */
+export interface UserEventActor {
   userId: string;
   role: 'homeowner' | 'professional';
+}
+/** A staff member acting (D-P7-35): `staff_id` set, never forwarded (`analytics_staff_ck`). */
+export interface StaffEventActor {
+  staffId: string;
+}
+/** The system acting on a member's record: the member is the subject, not the actor. */
+export interface SystemEventActor {
+  system: true;
+  subjectUserId?: string;
+  role?: 'homeowner' | 'professional';
+}
+export type ServerEventActor = UserEventActor | StaffEventActor | SystemEventActor;
+
+function actorKind(actor: ServerEventActor): 'user' | 'staff' | 'system' {
+  if ('staffId' in actor) return 'staff';
+  if ('system' in actor) return 'system';
+  return 'user';
 }
 
 const isServerEvent = (name: string): name is ServerEventName =>
@@ -25,7 +44,8 @@ const isServerEvent = (name: string): name is ServerEventName =>
  * Server analytics events (13 §2, D-P6-06): one `analytics_events` row written inside the
  * business transaction, so a rolled-back action never counts. `source = server`,
  * `actor_type = user`, `forward_state = pending` (J-20 applies analytics consent when it
- * forwards, P15). Props are checked against the strict schema in `@tatva/contracts`: an unknown
+ * forwards, P15). Staff events (`actor_type = staff`) are written `never`; system events carry
+ * the member they concern as `user_id` (P7, D-P7-35). Props are checked against the strict schema in `@tatva/contracts`: an unknown
  * name or an extra prop is a defect and throws, which rolls the business change back with it.
  */
 @Injectable()
@@ -37,9 +57,10 @@ export class ServerEventsService {
     props: ServerEventProps<N>,
   ): Promise<void> {
     if (!isServerEvent(name)) throw new Error(`unknown server event: ${String(name)}`);
-    // Staff and system events (verification_decided, professional_verified) need their own actor
-    // rows (D-P7-35); until that writer exists they must not be recorded as a user's action.
-    if (SERVER_EVENT_ACTOR[name] !== 'user') {
+    // Each event has one actor kind (13 §2.3, D-P7-35): a staff decision is never written as a
+    // member's action, and a member's action never as staff work.
+    const kind = actorKind(actor);
+    if (SERVER_EVENT_ACTOR[name] !== kind) {
       throw new Error(`server event ${name} needs a ${SERVER_EVENT_ACTOR[name]} actor`);
     }
     const parsed = SERVER_EVENT_PROPS[name].safeParse(props);
@@ -50,18 +71,22 @@ export class ServerEventsService {
     }
     const data = parsed.data as Record<string, unknown>;
     const entityId = data[SERVER_EVENT_ENTITY[name]];
+    // Staff work is not product analytics (`analytics_staff_ck`, SERVER_EVENTS_NEVER_FORWARDED).
+    const never = kind === 'staff' || SERVER_EVENTS_NEVER_FORWARDED.has(name);
     await tx.insert(schema.analyticsEvents).values({
       eventId: randomUUID(),
       name,
       schemaVersion: SERVER_EVENT_SCHEMA_VERSION,
       source: 'server',
-      actorType: 'user',
-      userId: actor.userId,
-      role: actor.role,
+      actorType: kind,
+      userId:
+        'userId' in actor ? actor.userId : 'system' in actor ? (actor.subjectUserId ?? null) : null,
+      staffId: 'staffId' in actor ? actor.staffId : null,
+      role: 'role' in actor ? (actor.role ?? null) : null,
       entityId: typeof entityId === 'string' ? entityId : null,
       props: data,
       occurredAt: new Date(),
-      forwardState: 'pending',
+      forwardState: never ? 'never' : 'pending',
     });
   }
 }

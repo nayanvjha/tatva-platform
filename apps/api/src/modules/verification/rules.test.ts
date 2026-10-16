@@ -235,6 +235,15 @@ describe('decision rules (D-P7-11, SRS D-14-3, D-14-4)', () => {
 
   it('asks for more only when something is sent back', () => {
     expect(decisionBlockers('needs_more', allGood)).toEqual(['nothing_sent_back']);
+    // A re-review has no items to flag: its reason code and note say what to change (D-P7-72).
+    expect(
+      decisionBlockers('needs_more', {
+        ...allGood,
+        kind: 're_review',
+        documents: [],
+        references: [],
+      }),
+    ).toEqual([]);
     expect(
       decisionBlockers('needs_more', {
         ...allGood,

@@ -92,7 +92,55 @@ describe('ServerEventsService (T05, D-P6-06)', () => {
     expect(rows[0]).toMatchObject({ name: 'verification_submitted', entityId: case_id });
   });
 
-  it('refuses staff and system events until their actors exist (D-P7-35)', async () => {
+  it('writes a staff decision as staff work, never forwarded (D-P7-35)', async () => {
+    const { tx, rows } = fakeTx();
+    const staffId = randomUUID();
+    const case_id = randomUUID();
+    await events.write(tx, { staffId }, 'verification_decided', {
+      case_id,
+      professional_id,
+      outcome: 'needs_more',
+      reason_codes: ['document_unreadable'],
+      docs_needing_action: 1,
+      coa_checked: false,
+      hours_since_submitted: 3,
+    });
+    expect(rows[0]).toMatchObject({
+      name: 'verification_decided',
+      actorType: 'staff',
+      staffId,
+      userId: null,
+      role: null,
+      entityId: case_id,
+      forwardState: 'never',
+    });
+  });
+
+  it('writes a system event with the member it concerns as the subject', async () => {
+    const { tx, rows } = fakeTx();
+    await events.write(
+      tx,
+      { system: true, subjectUserId: actor.userId, role: 'professional' },
+      'professional_verified',
+      {
+        professional_id,
+        category_id: randomUUID(),
+        locality_count: 2,
+        is_first_verification: true,
+        hours_since_submitted: 5,
+      },
+    );
+    expect(rows[0]).toMatchObject({
+      actorType: 'system',
+      userId: actor.userId,
+      staffId: null,
+      role: 'professional',
+      entityId: professional_id,
+      forwardState: 'pending',
+    });
+  });
+
+  it('refuses an event written with the wrong kind of actor', async () => {
     const { tx, rows } = fakeTx();
     await expect(
       events.write(tx, actor, 'professional_verified', {
@@ -103,6 +151,13 @@ describe('ServerEventsService (T05, D-P6-06)', () => {
         hours_since_submitted: 5,
       }),
     ).rejects.toThrow(/needs a system actor/);
+    await expect(
+      events.write(tx, { staffId: randomUUID() }, 'portfolio_deleted', {
+        professional_id,
+        project_id,
+        was_published: false,
+      }),
+    ).rejects.toThrow(/needs a user actor/);
     expect(rows).toHaveLength(0);
   });
 });

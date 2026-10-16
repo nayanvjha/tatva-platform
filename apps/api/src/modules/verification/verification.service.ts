@@ -13,11 +13,7 @@ import {
   type VerificationStatusView,
 } from '@tatva/contracts';
 import { type DbHandle, schema } from '@tatva/db';
-import {
-  VERIFICATION_SLA_JOB,
-  verificationSlaJobId,
-  type VerificationSlaData,
-} from '@tatva/storage';
+import type { VerificationSlaData } from '@tatva/storage';
 import type { Queue } from 'bullmq';
 import { and, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import type { UserActor } from '../../common/access/current-user.decorator';
@@ -33,6 +29,7 @@ import { PortfolioViews } from '../portfolio/portfolio-views';
 import { ProfessionalsService } from '../professionals/professionals.service';
 import type { RequirementsStandard } from './requirements';
 import { evaluateSubmission, nothingMissing, type SubmittedDocument } from './rules';
+import { enqueueSlaJob } from './sla-job';
 import { caseTransition, refusalCode } from './state';
 import { firstProjectPhotos, latestCase, type CaseRow } from './verification-reads';
 import { VerificationViews, type ProRow } from './verification-views';
@@ -652,28 +649,8 @@ export class VerificationService {
     };
   }
 
-  /**
-   * After commit: the J-08 delayed job at `sla_due_at` (D-P7-15). A lost enqueue is logged, not
-   * an error: the 15-minute sweeper (phase 2.3) catches every case past its clock.
-   */
   private async enqueueSla(c: CaseRow): Promise<void> {
-    try {
-      await this.maintenance.add(
-        VERIFICATION_SLA_JOB,
-        { caseId: c.id, dueAt: c.slaDueAt.toISOString() },
-        {
-          jobId: verificationSlaJobId(c.id, c.slaDueAt),
-          delay: Math.max(0, c.slaDueAt.getTime() - Date.now()),
-          removeOnComplete: true,
-          removeOnFail: 100,
-        },
-      );
-    } catch (err) {
-      this.logger.error(
-        { case_id: c.id, err: err instanceof Error ? err.message : 'unknown' },
-        'verification sla enqueue failed',
-      );
-    }
+    await enqueueSlaJob(this.maintenance, c, this.logger);
   }
 }
 
