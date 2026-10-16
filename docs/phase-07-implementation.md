@@ -17,7 +17,7 @@ Manual verification end to end:
 | 2.2 | Professional API and dashboard API (T07 to T12) | IMPLEMENTED (this record) |
 | 2.3 | Admin API, CLI and effects across the product (T13 to T25) | IMPLEMENTED (this record) |
 | 2.4 | Kit additions, native and web (T26, T27) | IMPLEMENTED (this record) |
-| 2.5 | Screens P-06 and P-11, onboarding order, header chip (T28 to T30) | PLANNED |
+| 2.5 | Screens P-06 and P-11, onboarding order, header chip (T28 to T30) | IMPLEMENTED (this record) |
 | 2.6 | Screen P-10 professional home (T31) | PLANNED |
 | 2.7 | Console ADM-03 and ADM-24 (T32, T33) | PLANNED |
 | 2.8 | End to end on staging and the phone, records (T34 to T37) | PLANNED |
@@ -258,3 +258,57 @@ D-P7-83 to D-P7-94. REVIEW for the founder: D-P7-83 (photo row labels), D-P7-84,
 - **P-10 banner (2.6):** `VerificationBanner` with `VerificationBannerInput` mapped from `ProfessionalDashboard.banner` (`draft` is the phone's own state when a device draft exists and no case; `verified_first` when `chip.first_session_after_decision`); `WeekCounts` takes `counts` or null.
 - **Console (2.7):** web parts in `apps/web/src/components/verification/`: `ProfessionalCell`, `AgeCell` (`waiting_s`, `submitted_at`, `replaced_at`), `LatePill` (`sla_breached`), `Workspace`, `Region`, `Fact`, `Comparison` (`proposed_change`), `CheckRow`, `DocumentViewer` (map `file_state` and the `GET /admin/files/{id}` answer to `ViewerState`: 404 is `deleted`, an expired link `expired`, the 30-minute reason timer `reason`), `AccessReasonDialog` (send its text as `X-Access-Reason`), `RevealControl` (route 8), `DocumentDecisionControl` (its `onSave` gets `documentDecisionRequest()` output: send `body` to route 9 with `reason` as `X-Action-Reason`; resolve with the saved time), `ReferenceOutcomeControl` (route 10), `CoaCheckGroup` (route 11), `DecisionBar` with `decisionSummary()`, `DecidedBar`, `VerifyDialog`, `RequestMoreDialog`, `RejectDialog` (pass `{ kind: 'rule', message }` for 422 rules), `SidePanel`. The console gallery is `/kit`, section "Verification (P7)".
 - **Flakiness seen:** the known mobile `portfolio-editor` timeout and two one-off API failures under load (401, socket hang up), each green alone; the kit Playwright page needs the longer timeout under load.
+
+## Phase 2.5 (17 October 2026): screens P-06 and P-11, onboarding order, header chip
+
+| Item | Status | Where |
+|---|---|---|
+| T28 data layer: `useVerificationRequirements` (route 1), `useVerificationStatus` (route 4, with the session cache for "Offline, cached"), `useVerificationDashboard` and `chipState()` (route 5), the device draft in SecureStore (file ids only, per professional, 24-hour expiry), the P-06 rules (`gapsReason`, `resubmitReason`, `numberReason`, `ownerReasonText`, `reasonClause`) and the verification dates (`dayOnly`, `monthOnly`, `lastUpdated`) | IMPLEMENTED | `apps/mobile/src/lib/verification.ts` (D-P7-96, D-P7-99) |
+| T28 upload queue for documents: photos per slot (front and an optional second), full size, purpose `verification`, polled until the scan decides; refused on the phone before anything is sent; cancel and remove delete the file record; `slotPillFor()` and `slotReady()` | IMPLEMENTED | `lib/verification-uploads.ts`; `lib/upload.ts` gains `fullSize`, `pollUntilSettled`, exported `settle` and `failureMessage` (D-P7-105) |
+| P-06 on the ProScreen frame: onboarding "Step 6 of 7: Verification" at `onboarding/pro/verification.tsx`, pushed "Verification" at `pro/verification/documents.tsx` (`?mode=resubmit`) | IMPLEMENTED | `components/verification/DocumentsScreen.tsx` |
+| P-06 states: default (onboarding and pushed), loading skeleton with the real privacy statement, requirements failed, slots from the setting (three-slot fixture), "Which document?" before upload, some uploaded ("Uploading 42%", Cancel), checking and not accepted ("Upload another"), upload failed ("Not added" kept, "Try again"), source sheet, guidance sheet on the first "Take a photo" in a session (photo ID line on the photo ID only), camera denied inside the slot, review sheet, type or size refused, ID number by rule with format and Aadhaar refusal, references validated on blur and at submit, keyboard open (action bar hidden), ready to submit, submitting, success (onboarding: saves P-07, P-07 with the toast; pushed: replaced by P-11), missing at submit (server), field errors from the server (own number, same number twice, format, Aadhaar), submit failed ("Try again" with the same idempotency key), too many attempts (minutes from the server), offline, draft restored, draft expired, case already in review (read-only, "Sent Thu 1 Oct 2026", "Saved. Not shown again."), nothing to resubmit, remove dialog, leaving while uploading dialog (Back, gesture, Finish later), change kind dialog, resubmit mode (flagged items with reason and note, accepted rows locked, "Send for review" to route 3), submit again after Not approved (last reason banner), architect COA number added and missing (links to P-12), owner's own view, role mismatch switch card | IMPLEMENTED | `DocumentsScreen.tsx`, `OwnDocumentView.tsx`, `RoleSwitchCard.tsx` (D-P7-95, D-P7-97, D-P7-98, D-P7-101 to D-P7-103) |
+| Onboarding order P-04, P-05, P-06, P-07: P-05 Continue saves P-06 and opens P-06; `routeForStep('P-06')` resumes on P-06; `MISSING_ROUTE.verification_documents` opens P-06 from P-07 and P-12; the "Verification arrives in a later build." line is gone | IMPLEMENTED | `lib/professional.ts`, `app/onboarding/pro/portfolio.tsx`, `preview.tsx` (D-P7-23) |
+| P-07 verification frames: in review with "View status", needs more ("Not public yet", the document named, "Upload again"), not approved ("Not public", the reason, "See what to do"), suspended (the date, "See why"), verified ("My profile", "This is your public profile", VerifiedBadge, the change-under-review line, the verified caption), not started with "Submit documents" (in the frame after onboarding; the footer primary in onboarding after "Finish later") | IMPLEMENTED | `app/onboarding/pro/preview.tsx` (D-P7-97, D-P7-104) |
+| P-11 at `pro/verification/index.tsx` (the notices' deep link): not started, in review, arrived after resubmitting, needs more (one item; three items with a long note), verified (what homeowners see, what changes now, what Tatva checked; architect; change under review; verified again after a suspension), not approved (reason, note, "Submit again"; duplicate account with "Contact support"), suspended, loading skeleton, load failed, offline cached with "Last updated", role mismatch; history timeline; dates as the sheet writes them | IMPLEMENTED | `components/verification/VerificationStatusScreen.tsx` (D-P7-24, D-P7-100) |
+| Header chip opening P-11 on P-13 (Portfolio tab) and on P-07 when returning and not verified | IMPLEMENTED | `app/(tabs)/portfolio.tsx`, `preview.tsx` (D-P7-21, D-P7-22, D-P7-104) |
+| UploadRow and DocumentPhotos: tapping a ready thumbnail opens the owner's own view (`onOpen`) | IMPLEMENTED | `components/UploadRow.tsx`, `components/verification/DocumentSlot.tsx` |
+
+### Tests added in 2.5
+
+| Layer | Tests | Where |
+|---|---|---|
+| Native unit | 10: device draft (fresh, another professional, expiry at 24 hours, nothing typed stored), the disabled reasons and resubmit reasons, the number line, slot pills, chip rule, owner reason text and dates in India time | `apps/mobile/src/lib/verification.test.ts` |
+| Native screens | 49: P-06 (32, one per frame above, including onboarding success with the request body and idempotency key, retry with the same key, the 409 read-only follow-up) and P-11 (16, one per frame) | `apps/mobile/src/lib/verification-screens.test.tsx` |
+| Native screens, updated | P-07: five new frame tests (needs more, not approved, suspended, verified with a change under review, not started after onboarding), the in review test now presses "View status" and the chip, the onboarding test presses "Submit documents"; P-12 "Submit your verification documents" opens P-06; P-05 continues to P-06 and the resume order; P-13 chip opens P-11 and hides after the first verified session | `lib/pro-profile.test.tsx`, `lib/portfolio-screens.test.tsx` |
+
+`pnpm check`: format green; `pnpm turbo run lint typecheck test --concurrency=1` green, 32 of 32 tasks (the API, worker, web and packages were cache hits: 2.5 changes only the mobile app). Mobile 645 tests in 28 suites (580 before, 65 new). The machine's load average was 34 during the run; no flake this time. No web change, so no rebuild or Playwright run. `apps/mobile/.expo/types/router.d.ts` was deleted so the new routes type-check (it is regenerated by `expo start`).
+
+### Frames not built, with reasons
+
+- P-06 "Aadhaar last 4 digits" (NOT BUILT, pending counsel) and "Frame guide overlay" (PROPOSED-only); the 15 SUPERSEDED secondary frames (their states are built from the main sheet); the two MOTION frames (P-06 has no disclosure that animates; nothing moves) and the A11Y layer (UploadRow already keeps progress updating with reduced motion).
+- P-11 MOTION frames (the status changes in place after a refresh; there is no animation to build) and the five SUPERSEDED frames.
+- P-06 and P-11 at 360: the layout rules live in the kit parts (pill on the name line, the name wraps before the pill), tested in 2.4; no separate screen test at 360.
+- P-07 verified "View public page", share sheet, link copied and copy failed: they need the public page (P8, D-P7-104).
+
+### Where the plan and the code differ
+
+- The prompt names `pro/verification.tsx` for P-11; the plan's routes win: P-11 is `pro/verification/index.tsx` (`/pro/verification`, the notices' deep link) and the pushed P-06 is `pro/verification/documents.tsx`.
+- The plan has P-06 redirect to P-11 when a case is open; the read-only frame is drawn in place instead, since the sheet draws it (D-P7-101).
+- The status view has no reference count after erasure for a re-review case; "Two references" falls back to the standard's count from route 1.
+- `ProfessionalSelf.pending_changes` (route 4 names only the field) gives P-11 and P-07 the old and new business name.
+
+### Decisions
+
+D-P7-95 to D-P7-105. REVIEW for the founder: D-P7-95 (summary only from the server), D-P7-96, D-P7-98, D-P7-99, D-P7-100 (copy), D-P7-97 (the PROPOSED P-07 arrangement), D-P7-103 (owner view loader, a device check in 2.8).
+
+## For phase 2.6
+
+- **Dashboard:** `useVerificationDashboard()` in `lib/verification.ts` reads route 5 and keeps the last answer for the session; `chipState(pro.verification_status, dash)` gives the chip state or null (the wordmark alone). Put `VerificationChip` in the root `AppBar` `trailing` slot as P-13 does (`app/(tabs)/portfolio.tsx`), after the Account avatar.
+- **Banner:** map `dash.banner` to `VerificationBannerInput`: `not_started`, `pending`, `needs_more` (`items` as they come), `rejected` (`reasonCode` from `banner.reason_code`, `note` null; the dashboard sends no note), `suspended` (`suspendedAt` from `banner.suspended_at`, `reasonCode`), `verified_first` when `dash.chip.first_session_after_decision` (city "Gurugram" until a city exists on the profile). `draft` is the phone's own state: read `verificationDraft.read(me.id)` and show it when it answers `fresh` and the state is `not_started`.
+- **Where the banner actions go:** Submit documents and Continue open `/pro/verification/documents`; "Upload {doc}" and "Give another reference" open `/pro/verification/documents?mode=resubmit`; "View status" and "Submit again" open `/pro/verification` and `/pro/verification/documents`; "Contact support" uses `supportMailto('Verification') ?? websiteUrl('/help')` as P-11 does; "View public page" opens P-07 (D-P7-24).
+- **Completeness rows:** `MISSING_ROUTE` now routes every item (`verification_documents` to P-06); `MISSING_LATER` is empty. `dash.missing_items` follows `refreshMissing()` (D-P7-41).
+- **Counts:** `dash.counts` is null unless verified; pass `{ views: counts.profile_views_7d, enquiries: counts.enquiries_7d }` to `WeekCounts`.
+- **Deletion banner:** `dash.deletion.execute_after` (D-P7-42); the P-07 deletion frame words it the same way.
+- **Reason text on the phone:** use `ownerReasonText()` (photos-only wording, D-P7-99), not `verificationReasonText` directly.
+- **Test pattern:** `lib/verification-screens.test.tsx` mocks `@/lib/api` with a route table and `@/lib/upload`; reset `resetVerificationCache()` between tests because the dashboard and status caches are module-level.
+- **Flakiness seen:** none in this phase (the run used `--concurrency=1`).
