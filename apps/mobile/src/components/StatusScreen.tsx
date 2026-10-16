@@ -1,13 +1,15 @@
 import type { ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { color, size, space } from '@/theme';
 import { Text } from './Text';
 
 /**
- * Full-screen state used before the app can run normally: maintenance (A-23), cannot reach
- * Tatva, and from P3 force update (A-16) and suspended (A-17). A 32 × 2 bronze rule, a Spectral
- * title, one paragraph, one action; the MVP system uses the page ground (no dark theme).
+ * StatusScreen (global-states spec): A-15 full screen, A-16 force update and A-23 maintenance.
+ * A 32 × 2 bronze rule, a Spectral display title (the single heading), one body-lg paragraph,
+ * a caption footnote, 16 apart and 24 from the sides, and one lg action pinned 24 from the
+ * bottom. The column is centred and scrolls when large text needs it (A-16 at 200 percent);
+ * the action stays pinned. The MVP system uses the page ground (no dark theme).
  */
 export function StatusScreen({
   title,
@@ -22,7 +24,7 @@ export function StatusScreen({
 }) {
   return (
     <SafeAreaView style={styles.safe}>
-      <View style={styles.content}>
+      <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.rule} />
         <Text variant="display" accessibilityRole="header">
           {title}
@@ -35,7 +37,7 @@ export function StatusScreen({
             {footnote}
           </Text>
         )}
-      </View>
+      </ScrollView>
       {action && <View style={styles.footer}>{action}</View>}
     </SafeAreaView>
   );
@@ -44,8 +46,9 @@ export function StatusScreen({
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: color.bgPage },
   content: {
-    flex: 1,
+    flexGrow: 1,
     justifyContent: 'center',
+    paddingVertical: space[24],
     paddingHorizontal: space[24],
     gap: space[16],
     width: '100%',

@@ -75,6 +75,7 @@ export function ListRow({
   disabled = false,
   disabledReason,
   expanded,
+  accessibilityLabel,
 }: {
   title: string;
   supporting?: string;
@@ -89,6 +90,8 @@ export function ListRow({
   /** Why the row cannot be used, shown in the supporting line. */
   disabledReason?: string;
   expanded?: boolean;
+  /** When the name says more than the text: "Help and support, opens the Tatva website". */
+  accessibilityLabel?: string;
 }) {
   const disclosure = expanded !== undefined;
   const ink = disabled
@@ -141,11 +144,22 @@ export function ListRow({
     </>
   );
   const rowStyle = [styles.row, dense && styles.rowDense];
-  if (!onPress) return <View style={rowStyle}>{body}</View>;
+  const name = accessibilityLabel ?? [title, supporting, value].filter(Boolean).join(', ');
+  if (!onPress)
+    return (
+      <View
+        style={rowStyle}
+        accessible={!!accessibilityLabel}
+        accessibilityLabel={accessibilityLabel}
+        accessibilityState={disabled ? { disabled } : undefined}
+      >
+        {body}
+      </View>
+    );
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={[title, supporting, value].filter(Boolean).join(', ')}
+      accessibilityLabel={name}
       accessibilityHint={disabled ? disabledReason : undefined}
       accessibilityState={{ disabled, ...(disclosure ? { expanded } : {}) }}
       disabled={disabled}

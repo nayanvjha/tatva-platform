@@ -146,6 +146,8 @@ export const size = {
   dividerInset: tokens.space['40'] + tokens.space['12'],
   dialogMax: tokens.component.dialog['max-width'],
   sheetMax: tokens.component.sheet['max-width'],
+  /** From this width a sheet may become a centred panel (A-07 tablet frame). */
+  tabletMin: tokens.breakpoint.md,
   focus: tokens.border.width.focus,
   halo: tokens.border.halo,
 } as const;

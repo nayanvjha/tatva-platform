@@ -16,6 +16,7 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -37,6 +38,8 @@ export function BottomSheet({
   children,
   footer,
   dismissible = true,
+  notice,
+  tabletPanel = false,
 }: {
   visible: boolean;
   onClose: () => void;
@@ -44,8 +47,14 @@ export function BottomSheet({
   children: ReactNode;
   footer?: ReactNode;
   dismissible?: boolean;
+  /** Shown above the sheet, inside the modal: a Toast that must not hide behind it (A-07). */
+  notice?: ReactNode;
+  /** From 768 wide the sheet is a centred panel, max 640, no grab handle (A-07 tablet frame). */
+  tabletPanel?: boolean;
 }) {
   const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  const panel = tabletPanel && width >= size.tabletMin;
   return (
     <Modal
       visible={visible}
@@ -54,7 +63,7 @@ export function BottomSheet({
       onRequestClose={() => dismissible && onClose()}
       statusBarTranslucent
     >
-      <View style={styles.sheetHost}>
+      <View style={[styles.sheetHost, panel && styles.panelHost]}>
         <Pressable
           accessibilityLabel="Close"
           accessibilityRole="button"
@@ -62,10 +71,19 @@ export function BottomSheet({
           onPress={() => dismissible && onClose()}
         />
         <View
-          style={[styles.sheet, { paddingBottom: insets.bottom + space[16] }]}
+          style={[
+            styles.sheet,
+            { paddingBottom: (panel ? 0 : insets.bottom) + space[16] },
+            panel && styles.panel,
+          ]}
           accessibilityViewIsModal
         >
-          <View style={styles.grab} />
+          {notice ? (
+            <View style={styles.sheetNotice} pointerEvents="box-none">
+              {notice}
+            </View>
+          ) : null}
+          {panel ? null : <View style={styles.grab} />}
           <View style={styles.sheetHeader}>
             <Text variant="title3" accessibilityRole="header" style={styles.flex}>
               {title}
@@ -101,11 +119,14 @@ export function Dialog({
   error,
   banner,
   children,
+  cancelLabel = 'Cancel',
 }: {
   visible: boolean;
   title: string;
   body: string;
   confirmLabel: string;
+  /** The safe action when it is not "Cancel": "Keep editing", "Keep my consent". */
+  cancelLabel?: string;
   /** Present participle while submitting, e.g. "Deleting project". */
   submittingLabel?: string;
   onConfirm: () => void;
@@ -155,7 +176,7 @@ export function Dialog({
             />
             <Button
               ref={cancelRef}
-              label="Cancel"
+              label={cancelLabel}
               variant="secondary"
               onPress={onCancel}
               disabled={submitting}
@@ -171,6 +192,17 @@ interface ToastMessage {
   id: number;
   text: string;
   action?: { label: string; onPress: () => void };
+}
+
+/** The Toast surface on its own, for a toast that must sit inside a modal (A-07 switch failed). */
+export function Toast({ text }: { text: string }) {
+  return (
+    <View style={styles.toast} accessibilityRole="text" accessibilityLiveRegion="polite">
+      <Text variant="small" tone="onInverse" style={styles.flex}>
+        {text}
+      </Text>
+    </View>
+  );
 }
 
 const ToastContext = createContext<
@@ -253,6 +285,17 @@ export function useToast() {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   sheetHost: { flex: 1, justifyContent: 'flex-end' },
+  panelHost: { justifyContent: 'center', padding: space[24] },
+  panel: { borderRadius: radius.card },
+  sheetNotice: {
+    position: 'absolute',
+    bottom: '100%',
+    left: 0,
+    right: 0,
+    paddingHorizontal: space[16],
+    paddingBottom: space[12],
+    alignItems: 'center',
+  },
   scrim: {
     position: 'absolute',
     top: 0,

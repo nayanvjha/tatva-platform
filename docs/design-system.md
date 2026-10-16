@@ -76,6 +76,8 @@ Every component and state is in the galleries: app `/dev/kit` (development build
 | `IconButton` | `variant` plain, on-image, filled, outline; `selected` (soft bronze fill); `badge` |
 | `Banner`, `Dialog`, `Skeleton`, `ErrorState`, `UploadRow` | Banner `onDismiss`; Dialog `banner`, `children`, `submittingLabel`; Skeleton `preset` card, image, row; ErrorState `retrying` (region retry is secondary); UploadRow phases `queued`, `too_large`, `wrong_type` |
 
+Added in the account and system alignment (16 Oct 2026): Button `trailingIcon` and `accessibilityLabel`; Radio `description` and `trailing` (A-07 rows with a StatusPill); ListRow `accessibilityLabel`; Dialog `cancelLabel`; BottomSheet `notice` (a `Toast` inside the modal) and `tabletPanel` (centred panel from 768); `PushedScreen`, `RowGroup`, `Placeholder` and `SupportContact`; the A-15 write-blocking pattern `useOfflineGate()` from `@/lib/connection` (reason "You are offline").
+
 Large text: the bottom bar labels stop at 115 percent (`TAB_LABEL_MAX_SCALE`); everything else grows, so controls use minimum heights. Fonts are embedded at build time (D-P2-07).
 
 ### Web console parts
