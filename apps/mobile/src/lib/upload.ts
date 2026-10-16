@@ -58,11 +58,14 @@ const IDLE: UploadState = {
 const hex = (buf: ArrayBuffer) =>
   Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, '0')).join('');
 
-/** Resizes, re-encodes as JPEG (dropping the camera's metadata) and hashes the bytes. */
-export async function prepareImage(picked: PickedImage): Promise<PreparedImage> {
+/**
+ * Resizes, re-encodes as JPEG (dropping the camera's metadata) and hashes the bytes. `fullSize`
+ * keeps every pixel (verification documents are sent as taken, D-P7-33); HEIC still becomes JPEG.
+ */
+export async function prepareImage(picked: PickedImage, fullSize = false): Promise<PreparedImage> {
   const context = ImageManipulator.manipulate(picked.uri);
   const longEdge = Math.max(picked.width, picked.height);
-  if (longEdge > MAX_EDGE) {
+  if (!fullSize && longEdge > MAX_EDGE) {
     context.resize(picked.width >= picked.height ? { width: MAX_EDGE } : { height: MAX_EDGE });
   }
   const rendered = await context.renderAsync();
@@ -104,7 +107,7 @@ export function refuseOnPhone(picked: PickedImage): 'wrong_type' | 'too_large' |
   return null;
 }
 
-function failureMessage(err: unknown): string {
+export function failureMessage(err: unknown): string {
   if (err instanceof UploadFailed) return err.userMessage;
   if (err instanceof NetworkError)
     return 'The upload stopped. Check your connection and try again.';
@@ -121,6 +124,8 @@ export interface UploadFileOptions {
   signal?: AbortSignal;
   /** Already prepared bytes (a retry): preparing is skipped. */
   prepared?: PreparedImage;
+  /** No resize: verification documents keep their full size (D-P7-33). */
+  fullSize?: boolean;
   onPhase?: (phase: 'preparing' | 'uploading' | 'checking') => void;
   /** 0 to 1 during the transfer to storage. */
   onProgress?: (progress: number) => void;
@@ -152,7 +157,7 @@ export async function uploadFile(
   let prepared = options.prepared;
   if (!prepared) {
     options.onPhase?.('preparing');
-    prepared = await prepareImage(picked);
+    prepared = await prepareImage(picked, options.fullSize);
   }
   if (prepared.size > MAX_UPLOAD_BYTES) {
     throw new UploadFailed('This photo is over 15 MB. Choose a smaller one.', 'too_large');
@@ -195,7 +200,7 @@ export async function uploadFile(
   return { fileId: created.file_id, prepared, status };
 }
 
-const settle = (s: FileStatus): UploadPhase | null =>
+export const settle = (s: FileStatus): UploadPhase | null =>
   s.scan_status === 'blocked'
     ? 'blocked'
     : s.moderation_status === 'flagged' || s.moderation_status === 'removed'
@@ -205,6 +210,25 @@ const settle = (s: FileStatus): UploadPhase | null =>
         : null;
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/**
+ * Polls `GET /files/{id}/status` every 2 seconds until the worker has decided (08 §2.7), for at
+ * most 90 seconds; null when it is still checking then, or when `signal` aborts.
+ */
+export async function pollUntilSettled(
+  fileId: string,
+  first: FileStatus,
+  signal?: AbortSignal,
+): Promise<UploadPhase | null> {
+  let status = first;
+  const started = Date.now();
+  while (settle(status) === null && Date.now() - started < POLL_LIMIT_MS) {
+    await wait(POLL_MS);
+    if (signal?.aborted) return null;
+    status = await api.request(`/files/${fileId}/status`, { schema: FileStatus });
+  }
+  return settle(status);
+}
 
 /**
  * One image through the pipeline (08 §2.7): POST /files, presigned multipart POST straight to
