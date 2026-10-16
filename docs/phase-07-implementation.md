@@ -14,7 +14,7 @@ Manual verification end to end:
 |---|---|---|
 | 2.0 | Detailed plan and design extraction (no code) | IMPLEMENTED (`P7-PLAN.md`, `.p7-design-frames.txt`) |
 | 2.1 | Data, settings, field encryption, contracts (T01 to T06) | IMPLEMENTED (this record) |
-| 2.2 | Professional API and dashboard API (T07 to T12) | PLANNED |
+| 2.2 | Professional API and dashboard API (T07 to T12) | IMPLEMENTED (this record) |
 | 2.3 | Admin API, CLI and effects across the product (T13 to T25) | PLANNED |
 | 2.4 | Kit additions, native and web (T26, T27) | PLANNED |
 | 2.5 | Screens P-06 and P-11, onboarding order, header chip (T28 to T30) | PLANNED |
@@ -87,3 +87,54 @@ D-P7-01 to D-P7-43 as P7-PLAN numbered them; D-P7-44 to D-P7-54 are this phase's
 - **Route coverage:** add the five owner routes to `apps/api/test/route-coverage.test.ts` with their `@Access`.
 - **Analytics actors (asked by the brief):** the plan puts staff and system actors for `ServerEventsService` in phase 2.3 (T25), so they are not built here; contracts already say which actor each event needs.
 - **Staging (2.8):** the API now refuses to boot in staging without `VERIFICATION_ENC_KEY` and `VERIFICATION_HMAC_KEY`; set them on the `api` service with `--set-from-stdin` before the first deploy of this code. The worker needs neither key (D-P7-02).
+
+## Phase 2.2 (17 October 2026): professional API and dashboard API
+
+| Item | Status | Where |
+|---|---|---|
+| T07 Module `VerificationModule` (controller, service, views, shared reads), registered in `AppModule`; route 1 `GET /verification/requirements` (session, any role, active): the standard from `requirementsStandard()`, `required_for_me` per slot from `slotRequiredFor()`, the COA block from active `requires_registration = 'coa'` categories and the held categories | IMPLEMENTED | `apps/api/src/modules/verification/{verification.module,verification.controller,verification-views,verification-reads}.ts` (D-P7-65) |
+| T08 Route 2 submit: Idempotency-Key; contract first (`SubmitVerification`, Aadhaar rule first), then the state machine (`caseTransition`, `refusalCode`), the photos (own `verification` file, not deleted, uploaded, not blocked, allowed type, one document each), then `evaluateSubmission()` (400 problems, too many references, own number; 422 `MISSING_DOCUMENTS` with every gap; 422 `COA_REQUIRED`); case, documents (sealed number, blind index, last 4, key version), references (sealed name and phone, last 4), `sla_due_at` from `verification.sla_hours`, professional `pending`, history `submitted`, audit `verification.submit` (types and counts only), event `verification_submitted`, completeness refresh; J-08 enqueued after commit; `verification_open_uq` violation answers 409 `VERIFICATION_OPEN`; 503 `SERVICE_UNAVAILABLE` without keys | IMPLEMENTED | `verification.service.ts` (D-P7-57, D-P7-59, D-P7-62, D-P7-63) |
+| T09 Route 4 status (P-11): latest case, per-item results only once decided, reference names opened for the owner, history, revocation, last rejection, proposed change (re-review, 2.3), facts | IMPLEMENTED | `verification-views.ts` (D-P7-37, D-P7-66) |
+| T10 Route 3 resubmit: only items sent back, accepted or undecided items 422 `DOCUMENT_NOT_REPLACEABLE`, every flagged item required (422 `MISSING_DOCUMENTS`), another document of the same slot allowed with its number checked, kept references not repeated; clock and `sla_alerted_at` reset, replaced photos deleted, history `resubmitted`, audit `verification.resubmit`, event with `is_resubmission: true`, new J-08; nothing waiting answers 409 `NO_OPEN_CASE`, never `VERIFICATION_OPEN` | IMPLEMENTED | `verification.service.ts` (D-P7-60, D-P7-64) |
+| Duplicate flags (VERIFY-007): `possibleDuplicates(caseId)` on read, by blind index under the same document type on another professional's case and by profile GSTIN (another live profile or another account's GST certificate); kind of match only; never blocks a submit. Used by the 2.3 case route | IMPLEMENTED | `verification-views.ts` (D-P7-12, D-P7-67) |
+| T11 Route 5 dashboard (P-10): banner with named items (documents and references sent back), decision date and reason code, suspension; chip with the 24-hour "Verified" window; `profile_missing_items`; counts only when verified (`profile_viewed` events, 0 until P8; enquiries 0 until P9); open deletion request; onboarding done | IMPLEMENTED | `verification-views.ts` (D-P7-19, D-P7-56, D-P7-61) |
+| `refreshMissing()` drops `verification_documents` once a case is pending, needs more or verified, or the professional is verified or suspended; `GET /professionals/me` `verification.checked_doc_types` now from verified cases | IMPLEMENTED | `professionals.service.ts`, `verification-reads.ts` (D-P7-41) |
+| `DELETE /files/{id}` of a photo in a verification document answers 409 `FILE_IN_USE` (`used_as: verification`) | IMPLEMENTED | `files.service.ts` (D-P7-62) |
+| J-08 producer: `MAINTENANCE_QUEUE`, `VERIFICATION_SLA_JOB` (`j08-sla`), `verificationSlaJobId()` in `@tatva/storage`; `MAINTENANCE_JOBS` queue in `InfraModule`; delayed job `j08-<caseId>-<epoch>` at `sla_due_at`; the worker accepts the name and does nothing until 2.3 | IMPLEMENTED | `packages/storage/src/jobs.ts`, `apps/api/src/infra/infra.module.ts`, `apps/worker/src/{main,queues}.ts` (D-P7-15, D-P7-58) |
+| T12 Access suite and route coverage (five owner routes added) | IMPLEMENTED | `apps/api/test/verification-access.e2e.test.ts`, `route-coverage.test.ts` |
+| NTF-07 for ops | NOT A ROW | The rail badge count from the 2.3 queue endpoint (D-P7-14, D-P7-55) |
+
+### Tests added in 2.2
+
+| Layer | Tests | Where |
+|---|---|---|
+| API e2e (real presigned uploads to the S3 stand-in) | 20: route 1 (FD-1 resolution, business name switch, architect COA, any role, 401); submit happy path (ciphertext in the column and opened back, 32-byte index, last 4, references hold no phone in clear, status `pending`, completeness, audit with types only, analytics event, J-08 job with its delay, submitted photo cannot be deleted); replay, reused key, missing key, second case 409; race of two submits (201 and 409 `VERIFICATION_OPEN`); Aadhaar refusal stores nothing and deletes that document's photos only; every gap at once (slot, reference, first project; a held photo does not count; no project); COA required; validation rules (own number, same phone twice, too many references, number on a photo ID, GSTIN format, number missing, wrong slot, same file twice); photos (another member's, a portfolio file, unknown, never uploaded, blocked, front and back accepted); 503 without keys; duplicates by index (case and spacing ignored) and by profile GSTIN, a loner unflagged; P-11 not started, mid-review marks hidden, needs more with items, 404 without a profile, last rejection and submitting again; resubmit (accepted item refused, flagged reference missing, kept phone repeated, success with clock reset, replay, old photo deleted, history, event, audit, new J-08, then 409 `NO_OPEN_CASE`), replacement number format and Aadhaar, no case and another case's document; dashboard through not started, pending, needs more (document and reference items), verified (counts, chip window), facts and the self view; suspension and pending deletion | `apps/api/test/verification.e2e.test.ts`, kit `apps/api/test/verification.ts` |
+| Access (T12) | 4: another professional (resubmit naming A's document is 409 for B, A's photo is 404, reads show B only, A untouched); homeowner 403 `ROLE_REQUIRED` on routes 2 to 5 and 200 on route 1, signed out 401 on all five; suspended and deletion pending read but cannot write (`ACCOUNT_SUSPENDED`, `DELETION_PENDING`); ops, support and super admin sessions 401 on every owner route | `apps/api/test/verification-access.e2e.test.ts` |
+| Route coverage | Five owner routes in the exact surface list | `apps/api/test/route-coverage.test.ts` |
+| Storage | J-08 job id without a colon, queue name | `packages/storage/src/jobs.test.ts` |
+
+`pnpm check` green on the first fully parallel run: API 278 in 34 files, mobile 541 in 25 suites, web 99, worker 29, db 23, contracts 38, core 7, storage 6, tokens 4. No flaky failures this time (load average about 6).
+
+### Where the plan and the code differ
+
+- The plan's route 4 errors list 403 `ROLE_NOT_HELD`; the access guard answers 403 `ROLE_REQUIRED` for a member whose active role is not professional, as every owner route does. A member with no professional profile gets 404 `not_started`.
+- The plan's owner delete of a submitted photo answered 409 `INVALID_STATE`; it is 409 `FILE_IN_USE` like covers and portfolio photos (D-P7-62).
+- Staff decisions in the tests are written straight to the database by the kit (`sendBack`, `decide`); the decision route and its effects are phase 2.3.
+- Duplicate by phone is not built: phones are unique on `users`, and reference phones are not compared across accounts (D-P7-12).
+- NTF-60 (new primary category prompt) is omitted from the dashboard until a signal exists (D-P7-19).
+
+### Decisions
+
+D-P7-55 to D-P7-67. REVIEW for the founder: D-P7-56 (chip window), D-P7-59 (first project rule, with D-P7-05).
+
+## For phase 2.3
+
+- **Reads to reuse:** `VerificationViews` (exported by `VerificationModule`) has `standard()`, `slaHours()`, `documents(caseId)`, `heldCategories(pro)`, `possibleDuplicates(caseId)` (returns `[{ matched_on }]`, never ids), `facts(pro)` and `status(pro)`. `verification-reads.ts` has `latestCase`, `checkedDocTypes`, `verificationStillMissing`, `firstProjectPhotos` as plain functions over a runner.
+- **Decision route:** lock the case `FOR UPDATE`, ask `caseTransition()` with the case kind and `decide_*`, check `decisionBlockers()` (file states from `files.scan_status` and `deleted_at`), then write in one transaction: documents final, professional status and `verified_at` (first verify only), `coa_checked_*` copied, reference erasure via the rules helpers on final outcomes (null `name_enc`, `phone_enc`, `phone_last4`, `outcome_note`; set `erased_at`), a `verification_events` row with `staff_id` and reason code, audit, NTF-10, 11 or 12, and `refreshMissing()` (a rejection puts `verification_documents` back on the list).
+- **What the owner sees:** P-11 and the dashboard show per-item results only for case statuses `needs_more`, `verified`, `rejected`; documents marked `needs_more` or `rejected` and references with `needs_replacement: true` are what resubmit accepts. Set `needs_replacement` with `referenceNeedsReplacement()` when recording an outcome.
+- **J-08 consumer:** the API already enqueues `j08-sla` with `{ caseId, dueAt }` (`VerificationSlaData`) on the `maintenance` queue at `sla_due_at`, job id `verificationSlaJobId(caseId, dueAt)`. Replace the worker's deferral branch in `apps/worker/src/main.ts` with the consumer: do nothing unless the case is `pending`, `sla_due_at` equals `dueAt` and `sla_alerted_at` is null. Add the 15-minute sweeper over `verification_sla_idx`. Resubmit already resets `sla_alerted_at` to null.
+- **Server events:** `verification_decided` (staff) and `professional_verified` (system) still throw in `ServerEventsService` until T25 adds the actors.
+- **Re-review:** submit and resubmit already handle `kind = 're_review'` through the state machine (resubmit keeps the professional `verified`); 2.3 creates re-review cases from guarded edits and fills `proposed_changes` (P-11 shows the field name from it).
+- **Rail badge:** NTF-07 and NTF-09 are the queue counts (D-P7-55); nothing is written on submit.
+- **Admin files:** verification photos are never moderated; a photo replaced on resubmit is marked deleted at once, so `GET /admin/files/{id}` for it answers 404 (show "Replaced" from `replaced_at`).
+- **Staging (2.8):** no new variable in 2.2; the API still needs `VERIFICATION_ENC_KEY` and `VERIFICATION_HMAC_KEY` before its first deploy, and the worker image must ship with the 2.2 change so it accepts `j08-sla`.
