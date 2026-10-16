@@ -155,6 +155,12 @@ export class FilesService {
       .from(schema.professionals)
       .where(eq(schema.professionals.coverFileId, id));
     if (cover) throw new ApiError('FILE_IN_USE', { used_as: 'cover' });
+    // A portfolio photo is removed through its project (DELETE .../images/{imageId}).
+    const [image] = await this.db.db
+      .select({ id: schema.portfolioImages.id })
+      .from(schema.portfolioImages)
+      .where(eq(schema.portfolioImages.fileId, id));
+    if (image) throw new ApiError('FILE_IN_USE', { used_as: 'portfolio' });
     await this.db.db
       .update(schema.files)
       .set({ deletedAt: sql`now()` })

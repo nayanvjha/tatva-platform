@@ -1,28 +1,24 @@
-import { createHash } from 'node:crypto';
-import {
-  CreateFileResult,
-  ErrorEnvelope,
-  FileStatus,
-  ProfessionalUpdateResult,
-} from '@tatva/contracts';
+import { ErrorEnvelope, FileStatus, ProfessionalUpdateResult } from '@tatva/contracts';
 import { keys, MEDIA_QUEUE, type Storage } from '@tatva/storage';
 import { Queue } from 'bullmq';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { STORAGE } from '../src/infra/infra.module';
 import { createHarness, type Harness } from './harness';
 import { bearer, memberFactory } from './member';
+import { JPEG, uploads } from './uploads';
 
 let h: Harness;
 let member: ReturnType<typeof memberFactory>;
 let storage: Storage;
+let presign: ReturnType<typeof uploads>['presign'];
+let upload: ReturnType<typeof uploads>['upload'];
 const server = () => h.app.getHttpServer();
 const errorCode = (body: unknown) => ErrorEnvelope.parse(body).error.code;
 
 beforeAll(async () => {
   h = await createHarness({ valkeyDb: 3 });
   member = memberFactory(h, '98761');
-  storage = h.app.get<Storage>(STORAGE);
+  ({ storage, presign, upload } = uploads(h));
 });
 afterAll(async () => {
   await h?.close();
@@ -32,34 +28,8 @@ beforeEach(async () => {
   if (keys.length) await h.valkey.del(...keys);
 });
 
-// A tiny real JPEG header is enough here: the API never decodes; the worker test does.
-const JPEG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(2_000, 7)]);
-const sha = (b: Buffer) => createHash('sha256').update(b).digest('hex');
-
 const createFile = (token: string, body: Record<string, unknown>) =>
   request(server()).post('/api/v1/files').set(bearer(token)).send(body);
-
-async function presign(token: string, bytes = JPEG, purpose = 'cover', mime = 'image/jpeg') {
-  const res = await createFile(token, {
-    purpose,
-    mime,
-    size_bytes: bytes.length,
-    sha256: sha(bytes),
-  }).expect(201);
-  return CreateFileResult.parse(res.body);
-}
-
-/** What the app does: multipart POST of the signed fields, then the file. */
-async function upload(
-  target: CreateFileResult['upload'],
-  bytes: Buffer,
-  override: Record<string, string> = {},
-) {
-  const form = new FormData();
-  for (const [k, v] of Object.entries({ ...target.fields, ...override })) form.append(k, v);
-  form.append('file', new Blob([new Uint8Array(bytes)]));
-  return fetch(target.url, { method: 'POST', body: form });
-}
 
 describe('POST /files (08 §2.7)', () => {
   it('records a pending private file and signs an upload for exactly that key, type and size', async () => {

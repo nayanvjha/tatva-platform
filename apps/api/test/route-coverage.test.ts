@@ -34,7 +34,7 @@ describe('route coverage', () => {
     }
   });
 
-  it('exposes exactly the declared surface (P1 platform and P3 identity)', () => {
+  it('exposes exactly the declared surface (P1 platform to P6 portfolio)', () => {
     const surface = h.app
       .get(RouteCatalogue)
       .routes()
@@ -43,6 +43,8 @@ describe('route coverage', () => {
     expect(surface).toEqual([
       'DELETE /api/v1/files/:id session',
       'DELETE /api/v1/me/deletion-request session',
+      'DELETE /api/v1/professionals/me/portfolio-projects/:id session',
+      'DELETE /api/v1/professionals/me/portfolio-projects/:id/images/:imageId session',
       'GET /api/v1/admin/files/:id staff',
       'GET /api/v1/admin/files/review staff',
       'GET /api/v1/admin/locations staff',
@@ -62,6 +64,8 @@ describe('route coverage', () => {
       'GET /api/v1/me/homeowner-profile session',
       'GET /api/v1/notifications session',
       'GET /api/v1/professionals/me session',
+      'GET /api/v1/professionals/me/portfolio-projects session',
+      'GET /api/v1/professionals/me/portfolio-projects/:id session',
       'GET /api/v1/professionals/requirements none',
       'GET /api/v1/taxonomy/categories none',
       'GET /api/v1/taxonomy/categories/:id/services none',
@@ -73,6 +77,9 @@ describe('route coverage', () => {
       'PATCH /api/v1/me/homeowner-profile session',
       'PATCH /api/v1/me/roles session',
       'PATCH /api/v1/professionals/me session',
+      'PATCH /api/v1/professionals/me/portfolio-projects/:id session',
+      'PATCH /api/v1/professionals/me/portfolio-projects/:id/images/:imageId session',
+      'PATCH /api/v1/professionals/me/portfolio-projects/:id/images/order session',
       'POST /api/v1/admin/auth/2fa none',
       'POST /api/v1/admin/auth/2fa/enrol none',
       'POST /api/v1/admin/auth/2fa/enrol/confirm none',
@@ -96,6 +103,8 @@ describe('route coverage', () => {
       'POST /api/v1/notifications/read session',
       'POST /api/v1/professionals/me session',
       'POST /api/v1/professionals/me/categories session',
+      'POST /api/v1/professionals/me/portfolio-projects session',
+      'POST /api/v1/professionals/me/portfolio-projects/:id/images session',
       'PUT /api/v1/professionals/me/localities session',
       'PUT /api/v1/professionals/me/services session',
     ]);

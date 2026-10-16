@@ -16,6 +16,7 @@ import { ProfessionalsModule } from './modules/professionals/professionals.modul
 import { TaxonomyModule } from './modules/taxonomy/taxonomy.module';
 import { MeModule } from './modules/me/me.module';
 import { PlatformModule } from './modules/platform/platform.module';
+import { PortfolioModule } from './modules/portfolio/portfolio.module';
 import { SettingsModule } from './modules/settings/settings.module';
 import { StaffModule } from './modules/staff/staff.module';
 
@@ -29,6 +30,7 @@ export const FEATURE_MODULES: Type[] = [
   EventsModule,
   TaxonomyModule,
   ProfessionalsModule,
+  PortfolioModule,
   AdminTaxonomyModule,
   HomeownerModule,
   FilesModule,
