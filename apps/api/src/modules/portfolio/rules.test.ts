@@ -198,3 +198,11 @@ describe('effectiveCover', () => {
     expect(effectiveCover(null, [])).toBeNull();
   });
 });
+
+describe('completeness item order shared with the worker', () => {
+  it('MISSING_ITEM_ORDER in @tatva/db is the contracts MissingItem list', async () => {
+    const { MISSING_ITEM_ORDER } = await import('@tatva/db');
+    const { MissingItem } = await import('@tatva/contracts');
+    expect([...MISSING_ITEM_ORDER]).toEqual(MissingItem.options);
+  });
+});

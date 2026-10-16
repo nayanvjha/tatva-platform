@@ -1,3 +1,4 @@
+import { PortfolioStatus } from './portfolio';
 import { z } from './zod';
 
 const isoInstant = z.iso.datetime({ offset: false });
@@ -91,6 +92,15 @@ export const AdminReviewItem = z
     width: z.number().int().nullable(),
     height: z.number().int().nullable(),
     created_at: isoInstant,
+    /**
+     * The project a portfolio photo belongs to (D-P6-26): the professional's own title and the
+     * project status; null for a profile image. Only photos attached to a non-deleted project are
+     * queued, so a portfolio item always carries one.
+     */
+    project: z
+      .object({ id: z.uuid(), title: z.string(), status: PortfolioStatus })
+      .strict()
+      .nullable(),
   })
   .strict();
 export type AdminReviewItem = z.infer<typeof AdminReviewItem>;

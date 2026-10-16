@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   AddPortfolioImage,
+  AdminReviewItem,
   CreatePortfolioProject,
   DeleteImageQuery,
   ERROR_STATUS,
@@ -269,5 +270,34 @@ describe('portfolio openapi', () => {
     for (const name of ['PortfolioProjectOwn', 'PortfolioProjectDetail', 'PortfolioImage']) {
       expect(schemas[name]).toBeDefined();
     }
+  });
+});
+
+describe('Image review context (D-P6-26)', () => {
+  const base = {
+    file_id: '00000000-0000-4000-8000-000000000001',
+    purpose: 'portfolio',
+    moderation_status: 'pending',
+    owner_user_id: '00000000-0000-4000-8000-000000000002',
+    owner_name: 'Asha Rao',
+    width: 800,
+    height: 600,
+    created_at: '2026-10-16T10:00:00.000Z',
+  };
+  it('carries the project id, title and status, or null for a profile image', () => {
+    const project = {
+      id: '00000000-0000-4000-8000-000000000003',
+      title: 'Kitchen',
+      status: 'draft',
+    };
+    expect(AdminReviewItem.parse({ ...base, project }).project).toEqual(project);
+    expect(AdminReviewItem.parse({ ...base, purpose: 'cover', project: null }).project).toBeNull();
+    expect(AdminReviewItem.safeParse(base).success).toBe(false);
+    expect(
+      AdminReviewItem.safeParse({ ...base, project: { ...project, status: 'removed' } }).success,
+    ).toBe(false);
+    expect(
+      AdminReviewItem.safeParse({ ...base, project: { ...project, description: 'x' } }).success,
+    ).toBe(false);
   });
 });

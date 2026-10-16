@@ -129,3 +129,11 @@ Records every contract change with date and reason (08 §1.18).
   `portfolio_hidden`, `portfolio_deleted`: ids, counts, booleans and a screen id only (D-P6-06).
 - OpenAPI: the nine owner portfolio operations under `/professionals/me/portfolio-projects` (D-P6-14). The routes
   themselves are built in phase 1.2; until then they answer 404.
+
+## 0.15.0 (16 October 2026, P6 portfolio, phase 1.3: worker, moderation and staff review)
+
+- `AdminReviewItem.project` `{ id, title, status } | null` (D-P6-26): Image review names the project a portfolio photo
+  belongs to; null for a profile image. `GET /admin/files/review` lists portfolio photos only while attached to a
+  non-deleted project (uploads never attached are purged by J-15 after 24 hours).
+- `POST /admin/files/{id}/moderation` keeps its shape; deciding a portfolio photo now applies the portfolio effects in
+  the same transaction (approve: completeness; remove: the hold rule, the cover move, one NTF-33 row; D-P6-24, D-P6-25).

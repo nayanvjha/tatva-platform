@@ -9,11 +9,13 @@ import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { STORAGE } from '../src/infra/infra.module';
 import { createHarness, type Harness } from './harness';
+import { portfolioKit } from './portfolio';
 import { staffSession, type StaffRole } from './staff-session';
 
 let h: Harness;
 let storage: Storage;
 let owner: string;
+let kit: ReturnType<typeof portfolioKit>;
 const cookies: Partial<Record<StaffRole, string>> = {};
 const server = () => h.app.getHttpServer();
 const JPEG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(300, 9)]);
@@ -28,6 +30,7 @@ beforeAll(async () => {
     INSERT INTO users (phone, name, status, active_role) VALUES ('+919876500099', 'Pro Person', 'active', 'professional')
     RETURNING id`;
   owner = u!.id;
+  kit = portfolioKit(h, '98761');
 });
 afterAll(async () => {
   await h?.close();
@@ -111,7 +114,18 @@ describe('image review queue (D-RW-04)', () => {
 
   it('lists waiting cover and portfolio images oldest first, never documents', async () => {
     const waiting = await file('cover', { moderation: 'pending' });
-    const flagged = await file('portfolio', { moderation: 'flagged' });
+    const pro = await kit.professional('Queue Owner');
+    const p = await kit.project(pro.token, { title: 'Kitchen in Sector 56' });
+    const flagged = (await kit.photo(pro.token, p.id, 'flagged')).file_id;
+    // Never attached (the app closed mid-flow): left out, J-15 purges it (D-P6-26).
+    const orphan = await file('portfolio', { moderation: 'pending' });
+    // Attached to a deleted project: left out too.
+    const gone = await kit.project(pro.token, { title: 'Old bathroom' });
+    const goneFile = (await kit.photo(pro.token, gone.id, 'pending')).file_id;
+    await request(server())
+      .delete(`/api/v1/professionals/me/portfolio-projects/${gone.id}`)
+      .set('Authorization', `Bearer ${pro.token}`)
+      .expect(204);
     await file('portfolio', { moderation: 'approved' });
     await file('verification');
     await file('portfolio', { moderation: 'pending', scan: 'pending' });
@@ -128,10 +142,18 @@ describe('image review queue (D-RW-04)', () => {
     expect(ids).toContain(flagged);
     expect(ids.indexOf(waiting)).toBeLessThan(ids.indexOf(flagged));
     expect(res.data.every((i) => i.purpose !== ('verification' as string))).toBe(true);
+    expect(ids).not.toContain(orphan);
+    expect(ids).not.toContain(goneFile);
     expect(res.data.find((i) => i.file_id === waiting)).toMatchObject({
       moderation_status: 'pending',
       owner_user_id: owner,
       owner_name: 'Pro Person',
+      project: null,
+    });
+    expect(res.data.find((i) => i.file_id === flagged)).toMatchObject({
+      purpose: 'portfolio',
+      owner_name: 'Queue Owner',
+      project: { id: p.id, title: 'Kitchen in Sector 56', status: 'draft' },
     });
     expect(res.total).toBeGreaterThanOrEqual(2);
     // Support may look at a pending image (held), the same entitlement as flagged.
@@ -176,5 +198,107 @@ describe('image review queue (D-RW-04)', () => {
       .send({ decision: 'approve' })
       .expect(400);
     await request(server()).get('/api/v1/admin/files/review').expect(401);
+  });
+});
+
+describe('staff decision on a portfolio photo (addendum B4)', () => {
+  const decide = (id: string, decision: 'approve' | 'remove') =>
+    request(server())
+      .post(`/api/v1/admin/files/${id}/moderation`)
+      .set('Cookie', cookies.ops!)
+      .set('Origin', 'http://admin.localhost:3000')
+      .set('X-Action-Reason', encodeURIComponent('Checked the photo'))
+      .send({ decision })
+      .expect(200);
+  const ntf = (userId: string, code: string) =>
+    h.db.sql`SELECT title, body, deep_link, dedupe_key, priority::text, entity_id FROM notifications
+             WHERE user_id = ${userId} AND event_code = ${code}`;
+  const projectRow = async (id: string) =>
+    (
+      await h.db.sql`SELECT status::text, cover_image_id FROM portfolio_projects WHERE id = ${id}`
+    )[0]!;
+
+  it('approve makes the photo ready, recomputes completeness and publishes nothing', async () => {
+    const pro = await kit.professional('Approve Owner');
+    const p = await kit.project(pro.token, { title: 'Pooja room', rights_confirmed: true });
+    const photos = [];
+    for (let i = 0; i < 3; i += 1) photos.push(await kit.photo(pro.token, p.id, 'pending'));
+    expect((await kit.self(pro.token)).profile_missing_items).toContain('portfolio_images');
+    for (const photo of photos.slice(0, 2)) await decide(photo.file_id, 'approve');
+    expect((await kit.self(pro.token)).profile_missing_items).toContain('portfolio_images');
+    await decide(photos[2]!.file_id, 'approve');
+    expect((await kit.self(pro.token)).profile_missing_items).not.toContain('portfolio_images');
+    const detail = await kit.detail(pro.token, p.id);
+    expect(detail.status).toBe('draft');
+    expect(detail.images.map((i) => i.file_state.stage)).toEqual(['ready', 'ready', 'ready']);
+    expect(detail.publishable).toBe(true);
+    expect(await ntf(pro.userId, 'NTF-33')).toHaveLength(0);
+    expect(await ntf(pro.userId, 'NTF-14')).toHaveLength(0);
+  });
+
+  it('remove holds a published project left without a ready photo, moves the cover and sends one NTF-33', async () => {
+    const pro = await kit.professional('Remove Owner');
+    const p = await kit.published(pro.token, 1, 'Terrace garden');
+    const coverImage = p.images[0]!;
+    // Under the current route only a waiting photo can be decided; make the cover photo waiting
+    // again so the shared hold branch is reached through the staff hook.
+    await h.db.sql`UPDATE files SET moderation_status = 'pending' WHERE id = ${coverImage.file_id}`;
+    const waiting = await kit.photo(pro.token, p.id, 'pending');
+    await decide(coverImage.file_id, 'remove');
+
+    expect(await projectRow(p.id)).toEqual({ status: 'held_for_review', cover_image_id: null });
+    const [audit] = await h.db.sql`
+      SELECT actor_type::text, before, after FROM audit_log
+      WHERE action = 'portfolio.project_hold' AND entity_id = ${p.id}`;
+    expect(audit).toMatchObject({
+      actor_type: 'system',
+      before: { status: 'published' },
+      after: { status: 'held_for_review', file_id: coverImage.file_id },
+    });
+    const rows = await ntf(pro.userId, 'NTF-33');
+    expect(rows).toEqual([
+      {
+        title: 'A photo you posted was hidden.',
+        body: null,
+        deep_link: `/pro/portfolio/${p.id}`,
+        dedupe_key: `ntf33:file:${coverImage.file_id}`,
+        priority: 'critical',
+        entity_id: p.id,
+      },
+    ]);
+    // The staff reason never reaches the member.
+    expect(JSON.stringify(rows)).not.toContain('Checked the photo');
+    const detail = await kit.detail(pro.token, p.id);
+    expect(detail.images.find((i) => i.id === coverImage.id)!.file_state.stage).toBe('removed');
+    expect(detail.images.find((i) => i.id === waiting.id)!.file_state.stage).toBe(
+      'waiting_for_review',
+    );
+    expect((await kit.self(pro.token)).profile_missing_items).toContain('portfolio_images');
+  });
+
+  it('remove in a project with another ready photo keeps it published; a draft only withholds', async () => {
+    const pro = await kit.professional('Keep Owner');
+    const p = await kit.published(pro.token, 1, 'Study');
+    const second = await kit.photo(pro.token, p.id, 'pending');
+    await h.db
+      .sql`UPDATE files SET moderation_status = 'pending' WHERE id = ${p.images[0]!.file_id}`;
+    await decide(second.file_id, 'approve');
+    await decide(p.images[0]!.file_id, 'remove');
+    expect(await projectRow(p.id)).toEqual({ status: 'published', cover_image_id: second.id });
+
+    const draft = await kit.project(pro.token, { title: 'Balcony' });
+    const only = await kit.photo(pro.token, draft.id, 'pending');
+    await decide(only.file_id, 'remove');
+    expect((await projectRow(draft.id)).status).toBe('draft');
+    const holds = await h.db.sql`
+      SELECT 1 FROM audit_log WHERE action = 'portfolio.project_hold' AND entity_id IN (${p.id}, ${draft.id})`;
+    expect(holds).toHaveLength(0);
+    expect(await ntf(pro.userId, 'NTF-33')).toHaveLength(2);
+    // A removed photo cannot be attached again.
+    const again = await kit.attachRaw(pro.token, draft.id, { file_id: only.file_id }).expect(422);
+    expect(ErrorEnvelope.parse(again.body).error).toMatchObject({
+      code: 'FILE_NOT_READY',
+      details: { rule: 'removed' },
+    });
   });
 });

@@ -5,13 +5,17 @@ import type {
   ModerationDecision,
   ModerationDecisionResult,
 } from '@tatva/contracts';
-import { type DbHandle, schema } from '@tatva/db';
+import { ntf33FileDedupeKey, ntf33PortfolioPhotoHidden } from '@tatva/core';
+import { type DbHandle, schema, withholdPortfolioImage } from '@tatva/db';
 import type { Storage } from '@tatva/storage';
-import { and, asc, eq, inArray, isNull } from 'drizzle-orm';
+import { and, asc, eq, exists, inArray, isNull, or, sql } from 'drizzle-orm';
 import type { StaffActor } from '../../common/access/current-user.decorator';
 import { AuditService } from '../../common/audit/audit.service';
+import { runnerOf, type Tx } from '../../common/database/transaction';
 import { ApiError } from '../../common/errors/api-error';
 import { DB, STORAGE } from '../../infra/infra.module';
+import { NotificationService } from '../notifications/notification.service';
+import { ProfessionalsService } from '../professionals/professionals.service';
 
 type FileRow = typeof schema.files.$inferSelect;
 
@@ -37,6 +41,8 @@ export class AdminFilesService {
     @Inject(DB) private readonly db: DbHandle,
     @Inject(STORAGE) private readonly storage: Storage,
     private readonly audit: AuditService,
+    private readonly professionals: ProfessionalsService,
+    private readonly notifications: NotificationService,
   ) {}
 
   async link(staff: StaffActor, id: string, reason: string): Promise<AdminFileLink> {
@@ -71,13 +77,27 @@ export class AdminFilesService {
     };
   }
 
-  /** The image review queue (D-RW-04): processed cover and portfolio images awaiting a decision. */
+  /**
+   * The image review queue (D-RW-04): processed cover and portfolio images awaiting a decision.
+   * A portfolio photo is listed only while attached to a non-deleted project, with that project's
+   * title and status (D-P6-26); uploads never attached are left to J-15 (D-P6-10).
+   */
   async reviewQueue(): Promise<AdminReviewList> {
+    const pi = schema.portfolioImages;
+    const pp = schema.portfolioProjects;
+    const attached = exists(
+      this.db.db
+        .select({ one: sql`1` })
+        .from(pi)
+        .innerJoin(pp, eq(pp.id, pi.projectId))
+        .where(and(eq(pi.fileId, schema.files.id), isNull(pp.deletedAt))),
+    );
     const waiting = and(
       inArray(schema.files.purpose, [...REVIEWED]),
       inArray(schema.files.moderationStatus, [...WAITING]),
       eq(schema.files.scanStatus, 'clean'),
       isNull(schema.files.deletedAt),
+      or(eq(schema.files.purpose, 'cover'), attached),
     );
     const rows = await this.db.db
       .select({
@@ -89,9 +109,15 @@ export class AdminFilesService {
         width: schema.files.width,
         height: schema.files.height,
         createdAt: schema.files.createdAt,
+        projectId: pp.id,
+        projectTitle: pp.title,
+        projectStatus: pp.status,
       })
       .from(schema.files)
       .innerJoin(schema.users, eq(schema.users.id, schema.files.ownerUserId))
+      // One file is attached at most once (D-P6-38), so this join adds no rows.
+      .leftJoin(pi, eq(pi.fileId, schema.files.id))
+      .leftJoin(pp, and(eq(pp.id, pi.projectId), isNull(pp.deletedAt)))
       .where(waiting)
       .orderBy(asc(schema.files.createdAt))
       .limit(REVIEW_PAGE);
@@ -106,6 +132,10 @@ export class AdminFilesService {
         width: r.width,
         height: r.height,
         created_at: new Date(r.createdAt).toISOString(),
+        project:
+          r.purpose === 'portfolio' && r.projectId && r.projectTitle && r.projectStatus
+            ? { id: r.projectId, title: r.projectTitle, status: r.projectStatus }
+            : null,
       })),
       total,
     };
@@ -123,6 +153,8 @@ export class AdminFilesService {
   ): Promise<ModerationDecisionResult> {
     const next = body.decision === 'approve' ? 'approved' : 'removed';
     return this.db.db.transaction(async (tx) => {
+      // Lock order as the owner API and the worker: project rows first, then the file row.
+      await this.lockProjectsOf(tx, id);
       const [current] = await tx
         .select({
           purpose: schema.files.purpose,
@@ -150,7 +182,71 @@ export class AdminFilesService {
         before: { moderation_status: current.moderationStatus },
         after: { moderation_status: next },
       });
+      if (current.purpose === 'portfolio') await this.portfolioEffects(tx, id, next);
       return { file_id: id, moderation_status: next };
     });
+  }
+
+  private async lockProjectsOf(tx: Tx, fileId: string): Promise<void> {
+    const uses = await tx
+      .select({ projectId: schema.portfolioImages.projectId })
+      .from(schema.portfolioImages)
+      .where(eq(schema.portfolioImages.fileId, fileId));
+    if (uses.length === 0) return;
+    await tx
+      .select({ id: schema.portfolioProjects.id })
+      .from(schema.portfolioProjects)
+      .where(
+        inArray(
+          schema.portfolioProjects.id,
+          uses.map((u) => u.projectId),
+        ),
+      )
+      .orderBy(asc(schema.portfolioProjects.id))
+      .for('update');
+  }
+
+  /**
+   * Portfolio effects of a staff decision, in the decision's transaction (addendum B4):
+   * - approve: the photo is ready; completeness is recomputed. Nothing is published, and a held
+   *   project stays held (staff release is P14) (D-P6-24, D-P6-57).
+   * - remove: the shared hold rule (a published project left with no ready photo is held and
+   *   audited), the stored cover moves to the next ready photo, one in-app NTF-33 row without the
+   *   staff reason (D-P6-25), and completeness.
+   */
+  private async portfolioEffects(
+    tx: Tx,
+    fileId: string,
+    next: 'approved' | 'removed',
+  ): Promise<void> {
+    const images = await tx
+      .select({
+        id: schema.portfolioImages.id,
+        professionalId: schema.portfolioProjects.professionalId,
+      })
+      .from(schema.portfolioImages)
+      .innerJoin(
+        schema.portfolioProjects,
+        eq(schema.portfolioProjects.id, schema.portfolioImages.projectId),
+      )
+      .where(
+        and(eq(schema.portfolioImages.fileId, fileId), isNull(schema.portfolioProjects.deletedAt)),
+      );
+    const professionals = new Set<string>();
+    for (const image of images) {
+      professionals.add(image.professionalId);
+      if (next !== 'removed') continue;
+      const result = await withholdPortfolioImage(runnerOf(tx), image.id, { moveCover: true });
+      if (!result) continue;
+      await this.notifications.emit(tx, {
+        userId: result.ownerUserId,
+        copy: ntf33PortfolioPhotoHidden(result.projectId),
+        entity: { type: 'portfolio_project', id: result.projectId },
+        dedupeKey: ntf33FileDedupeKey(fileId),
+      });
+    }
+    for (const professionalId of professionals) {
+      await this.professionals.refreshMissing(professionalId, tx);
+    }
   }
 }
