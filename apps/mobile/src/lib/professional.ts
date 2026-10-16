@@ -60,8 +60,8 @@ export async function saveStep(step: OnboardingStep): Promise<void> {
 }
 
 /**
- * Where each saved step resumes. P-05 is the first portfolio project (P6); P-06 (verification,
- * P7) is not built yet, so it resumes at the preview (D-P6-11, the P-05 half of D-P4-05 retired).
+ * Where each saved step resumes: P-05 the first portfolio project (P6), P-06 verification (P7),
+ * P-07 the preview. The order is P-04, P-05, P-06, P-07 (D-P7-23 retires the D-P6-11 skip).
  */
 export function routeForStep(step: string | null | undefined): Href {
   switch (step) {
@@ -72,6 +72,7 @@ export function routeForStep(step: string | null | undefined): Href {
     case 'P-05':
       return '/onboarding/pro/portfolio';
     case 'P-06':
+      return '/onboarding/pro/verification';
     case 'P-07':
       return '/onboarding/pro/preview';
     default:
@@ -102,21 +103,20 @@ export const MISSING_ORDER: MissingItem[] = [
   'verification_documents',
 ];
 
-/** Where each item is fixed (pro-profile sheet): P-12 fields, P-02, P-04, P-03, P-13; later P-06. */
+/** Where each item is fixed (pro-profile sheet): P-12 fields, P-02, P-04, P-03, P-13, P-06. */
 export const MISSING_ROUTE: Partial<Record<MissingItem, Href>> = {
   primary_category: '/onboarding/pro/category?from=edit',
   services: '/onboarding/pro/services?from=edit',
   localities: '/onboarding/pro/area?from=edit',
   portfolio_images: '/portfolio',
+  verification_documents: '/pro/verification/documents',
 };
 
 /**
- * Items that later builds make possible; the app says so instead of offering a dead end. Project
- * photos open the Portfolio tab since P6 (D-DA-P-17 as updated by D-P6-95).
+ * Items that later builds make possible; the app says so instead of offering a dead end. Empty
+ * since P7: project photos open the Portfolio tab (D-P6-95) and verification opens P-06.
  */
-export const MISSING_LATER: Partial<Record<MissingItem, string>> = {
-  verification_documents: 'Verification arrives in a later build.',
-};
+export const MISSING_LATER: Partial<Record<MissingItem, string>> = {};
 
 /** Field-level message for a 400 VALIDATION_FAILED, keyed by field path. */
 export function fieldErrors(err: unknown): Record<string, string> {

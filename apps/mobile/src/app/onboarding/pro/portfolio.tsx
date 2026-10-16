@@ -104,7 +104,7 @@ const oldest = (list: PortfolioProjectOwn[]) =>
  * (on blur, or when a finished photo needs it); a photo chosen before the name is valid uploads
  * and waits to attach until the name is valid (D-P6-83). Resume opens the oldest project.
  * Continue publishes; a refusal whose only reason is photos still being checked continues too
- * (the project stays a Draft) and onboarding moves to P-06, which opens P-07 until P7 (D-P6-11).
+ * (the project stays a Draft) and onboarding moves to P-06, verification (D-P7-23).
  */
 export default function PortfolioStep() {
   const toast = useToast();
@@ -319,7 +319,7 @@ export default function PortfolioStep() {
         if (!onlyWaitingForPhotos(err)) throw err;
       }
       await saveStep('P-06');
-      router.push('/onboarding/pro/preview');
+      router.push('/onboarding/pro/verification');
     } catch (err) {
       if (err instanceof ApiError && err.code === 'UNAUTHENTICATED') {
         await forget();

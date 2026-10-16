@@ -89,7 +89,7 @@ export default function ServicesStep() {
         router.back();
         return;
       }
-      // Onboarding order P-04, P-05, P-07 while P-06 (verification) waits for P7 (D-P6-11).
+      // Onboarding order P-04, P-05, P-06, P-07 (D-P7-23).
       await saveStep('P-05');
       router.push('/onboarding/pro/portfolio');
     } catch (err) {

@@ -1,11 +1,21 @@
 import { ProfessionalUpdateResult, type ProfessionalSelf } from '@tatva/contracts';
 import type { Href } from 'expo-router';
 import { router, useFocusEffect } from 'expo-router';
-import { Clock, EyeOff, Image as ImageIcon, MapPin } from 'lucide-react-native';
+import {
+  Ban,
+  CircleAlert,
+  CircleX,
+  Clock,
+  EyeOff,
+  Image as ImageIcon,
+  Info,
+  MapPin,
+  ShieldCheck,
+} from 'lucide-react-native';
 import { useCallback, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
-import { Avatar, StatusPill, STATUS, Tag } from '@/components/Display';
+import { Avatar, Tag, VerifiedBadge } from '@/components/Display';
 import { Row, Stack } from '@/components/Layout';
 import { Dialog, useToast } from '@/components/Overlays';
 import { PublicPortfolioCard } from '@/components/PortfolioCard';
@@ -14,7 +24,10 @@ import { ProScreen } from '@/components/pro/ProScreen';
 import { ProgressSteps } from '@/components/ProgressSteps';
 import { Banner, ErrorState, useOffline } from '@/components/States';
 import { Text } from '@/components/Text';
+import { DOC_LABEL } from '@/components/verification/copy';
+import { VerificationChip } from '@/components/verification/VerificationChip';
 import { api } from '@/lib/api';
+import { formatDay } from '@/lib/dates';
 import { messageFor } from '@/lib/errors';
 import { projectMeta } from '@/lib/portfolio';
 import { shortDate, shownCategories, useProfessionalRole } from '@/lib/pro-onboarding';
@@ -25,6 +38,7 @@ import {
   MISSING_ORDER,
   useProfessional,
 } from '@/lib/professional';
+import { ownerReasonText, reasonClause, useVerificationDashboard } from '@/lib/verification';
 import { color, radius, size, space } from '@/theme';
 
 /** Total seeded Gurugram localities; holding them all reads "All of Gurugram" (P-07 long content). */
@@ -71,16 +85,24 @@ const timeOf = (at: number) =>
 /**
  * P-07 Profile preview (pro-profile sheet): the profile as H-32 renders it for a homeowner, under
  * a pinned frame that says who can see it today. Onboarding chrome ("Step 7 of 7: Preview", no
- * tab bar) until onboarding is complete. The verification frames after submission (in review
- * actions, needs more, not approved, verified, suspended, share) arrive with verification (P7).
+ * tab bar) until onboarding is complete. The frame follows the verification state (pro-profile
+ * P-07 frames): not started, in review, needs more, not approved, verified ("This is your public
+ * profile", the VerifiedBadge) and suspended, each with its one way to P-06 or P-11. Sharing and
+ * "View public page" wait for the public page (P8).
  */
 export default function PreviewStep() {
   const toast = useToast();
   const offline = useOffline();
   const role = useProfessionalRole();
   const { pro: live, error, errorCode, reload, refresh, loading } = useProfessional();
+  const { dash, refresh: refreshDash } = useVerificationDashboard();
   const [finishing, setFinishing] = useState(false);
-  useFocusEffect(useCallback(() => refresh(), [refresh]));
+  useFocusEffect(
+    useCallback(() => {
+      refresh();
+      refreshDash();
+    }, [refresh, refreshDash]),
+  );
 
   // Only a connection failure falls back to this session's last read; a server error never shows
   // older data (pro-profile "Load failed").
@@ -110,6 +132,24 @@ export default function PreviewStep() {
   }
 
   const deletion = role.me?.deletion?.execute_after ?? null;
+  const vstate = pro?.verification_status ?? null;
+  const toStatus = () => router.push('/pro/verification');
+  const toDocuments = () =>
+    router.push(onboarding ? '/onboarding/pro/verification' : '/pro/verification/documents');
+  const frameAction = (label: string, onPress: () => void) => (
+    <View style={styles.start}>
+      <Button
+        label={label}
+        variant="tertiary"
+        size="sm"
+        fullWidth={false}
+        disabled={editOff}
+        onPress={onPress}
+      />
+    </View>
+  );
+  const firstItem = dash?.banner.state === 'needs_more' ? dash.banner.items[0] : undefined;
+  const changing = !!pro && Object.keys(pro.pending_changes ?? {}).length > 0;
   const frame = !pro ? (
     loading ? (
       <Bones label="Loading your preview">
@@ -133,14 +173,76 @@ export default function PreviewStep() {
           : 'Your profile is hidden until your account is deleted'
       }
     />
-  ) : pro.verification_status === 'pending' ? (
+  ) : vstate === 'pending' ? (
     <Banner
       global
       tone="info"
       icon={Clock}
       title="Only you can see this"
       message="We're checking your documents. We usually review within 24 hours."
+      action={frameAction('View status', toStatus)}
     />
+  ) : vstate === 'needs_more' ? (
+    <Banner
+      global
+      tone="warning"
+      icon={CircleAlert}
+      title="Not public yet"
+      message={
+        firstItem?.kind === 'document' && firstItem.doc_type
+          ? `We need another copy of your ${DOC_LABEL[firstItem.doc_type]}.`
+          : firstItem?.kind === 'reference'
+            ? 'We need another reference.'
+            : 'We need more from you.'
+      }
+      action={frameAction('Upload again', toStatus)}
+    />
+  ) : vstate === 'rejected' ? (
+    <Banner
+      global
+      tone="danger"
+      icon={CircleX}
+      title="Not public"
+      message={`Verification not approved: ${reasonClause(
+        ownerReasonText(dash?.banner.state === 'rejected' ? dash.banner.reason_code : null, null),
+      )}.`}
+      action={frameAction('See what to do', toStatus)}
+    />
+  ) : vstate === 'suspended' ? (
+    <Banner
+      global
+      tone="danger"
+      icon={Ban}
+      title="Your profile is hidden from homeowners"
+      message={`${
+        dash?.banner.suspended_at
+          ? `Your verification was paused on ${formatDay(dash.banner.suspended_at)}.`
+          : 'Your verification was paused.'
+      } Your existing conversations stay open. Your shared link shows 'not available' until this is resolved.`}
+      action={frameAction('See why', toStatus)}
+    />
+  ) : vstate === 'verified' ? (
+    <View>
+      <Banner
+        global
+        tone="success"
+        icon={ShieldCheck}
+        title="This is your public profile"
+        message="Homeowners in Gurugram can find you and send enquiries."
+      />
+      {changing ? (
+        <Banner
+          global
+          tone="info"
+          icon={Info}
+          title={
+            pro.pending_changes.business_name !== undefined
+              ? 'Your new business name shows after we review it. The earlier name stays public until then.'
+              : 'Your change shows after we review it. The earlier details stay public until then.'
+          }
+        />
+      ) : null}
+    </View>
   ) : (
     <Banner
       global
@@ -148,12 +250,20 @@ export default function PreviewStep() {
       icon={EyeOff}
       title="Only you can see this"
       message="Homeowners see only verified professionals. Submit your documents to start the check."
+      action={onboarding ? undefined : frameAction('Submit documents', toDocuments)}
     />
   );
 
-  const status = pro ? STATUS[`verification.${pro.verification_status}`] : undefined;
+  const verified = vstate === 'verified';
   const work = portfolioHref(onboarding);
-  const route = (m: string) => (m === 'portfolio_images' ? work : P07_ROUTE[m]);
+  const route = (m: string) =>
+    m === 'portfolio_images'
+      ? work
+      : m === 'verification_documents'
+        ? onboarding
+          ? '/onboarding/pro/verification'
+          : '/pro/verification/documents'
+        : P07_ROUTE[m];
   const missing = pro
     ? MISSING_ORDER.filter((m) => pro.profile_missing_items.includes(m)).map((m) => {
         const href = route(m);
@@ -174,11 +284,11 @@ export default function PreviewStep() {
 
   return (
     <ProScreen
-      appBarTitle="Preview"
+      appBarTitle={verified ? 'My profile' : 'Preview'}
       trailing={
-        !onboarding && status ? (
+        !onboarding && vstate && !verified ? (
           <View style={styles.pill}>
-            <StatusPill tone={status.tone} icon={status.icon} label={status.label} />
+            <VerificationChip state={vstate} onPress={toStatus} />
           </View>
         ) : undefined
       }
@@ -191,13 +301,28 @@ export default function PreviewStep() {
       }
       banner={frame}
       footer={
-        <Button
-          label="Done"
-          size="md"
-          loading={finishing}
-          loadingLabel="Saving"
-          onPress={() => void done()}
-        />
+        onboarding && vstate === 'not_started' ? (
+          // After "Finish later" on P-06 the one thing left is the primary (decision PROPOSED).
+          <>
+            <Button label="Submit documents" size="md" disabled={editOff} onPress={toDocuments} />
+            <Button
+              label="Done"
+              variant="secondary"
+              size="md"
+              loading={finishing}
+              loadingLabel="Saving"
+              onPress={() => void done()}
+            />
+          </>
+        ) : (
+          <Button
+            label="Done"
+            size="md"
+            loading={finishing}
+            loadingLabel="Saving"
+            onPress={() => void done()}
+          />
+        )
       }
     >
       {stale && cache ? (
@@ -218,7 +343,7 @@ export default function PreviewStep() {
       ) : (
         <>
           {missing.length ? <FinishList title="Still to add" eyebrow card items={missing} /> : null}
-          <Profile pro={pro} editOff={editOff} onboarding={onboarding} />
+          <Profile pro={pro} editOff={editOff} onboarding={onboarding} verified={verified} />
         </>
       )}
       <Dialog
@@ -242,10 +367,12 @@ function Profile({
   pro,
   editOff,
   onboarding,
+  verified,
 }: {
   pro: ProfessionalSelf;
   editOff: boolean;
   onboarding: boolean;
+  verified: boolean;
 }) {
   const go = (href: Href) => () => router.push(href);
   const work = portfolioHref(onboarding);
@@ -288,6 +415,11 @@ function Profile({
             <Text variant="body" tone="secondary">
               {pro.business_name}
             </Text>
+          ) : null}
+          {verified ? (
+            <View style={styles.start}>
+              <VerifiedBadge />
+            </View>
           ) : null}
         </Stack>
         <Row gap={8} wrap>
@@ -395,7 +527,9 @@ function Profile({
           onPress={() => undefined}
         />
         <Text variant="caption" tone="tertiary">
-          Preview only. Homeowners see this button once you&apos;re verified
+          {verified
+            ? 'Preview only. Homeowners see this button filled and tap it to message you.'
+            : "Preview only. Homeowners see this button once you're verified"}
         </Text>
       </Stack>
     </View>
@@ -449,6 +583,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   steps: { paddingHorizontal: size.gutter, paddingBottom: space[12] },
   pill: { paddingRight: space[12] },
+  start: { alignSelf: 'flex-start' },
   frameSkeleton: {
     flexDirection: 'row',
     gap: space[12],

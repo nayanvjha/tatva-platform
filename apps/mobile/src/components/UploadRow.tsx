@@ -12,7 +12,15 @@ import {
   type LucideIcon,
 } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Animated, Easing, Image, StyleSheet, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Animated,
+  Easing,
+  Image,
+  Pressable,
+  StyleSheet,
+  View,
+} from 'react-native';
 import { color, motion, radius, size, space } from '@/theme';
 import type { UploadState } from '@/lib/upload';
 import { Button } from './Button';
@@ -135,6 +143,7 @@ export function UploadRow({
   onUploadAnother,
   heldCaption = 'Our team will check this photo.',
   kind = 'photo',
+  onOpen,
 }: {
   state: UploadRowState;
   /** What the file is, e.g. "Profile photo"; file names are never shown or sent. */
@@ -149,6 +158,8 @@ export function UploadRow({
   /** Document form: "Upload another" on a file the system could not accept. */
   onUploadAnother?: () => void;
   kind?: UploadRowKind;
+  /** Document form: tapping the 48 thumbnail opens the owner's own view (P-06). */
+  onOpen?: () => void;
 }) {
   if (state.phase === 'idle') return null;
   const phase: Phase = state.phase;
@@ -178,19 +189,27 @@ export function UploadRow({
   const Icon = status.icon && status.icon !== 'spin' ? status.icon : null;
   const noThumb = phase === 'blocked' || phase === 'removed';
   const ThumbIcon = noThumb ? ImageOff : doc ? FileText : ImageIcon;
+  const thumb =
+    state.previewUri && !noThumb ? (
+      <Image
+        source={{ uri: state.previewUri }}
+        style={[styles.thumb, phase === 'held' && styles.dim]}
+        accessibilityIgnoresInvertColors
+        accessibilityLabel={`${label} preview`}
+      />
+    ) : (
+      <View style={[styles.thumb, styles.placeholder]}>
+        <ThumbIcon size={size.iconLg} strokeWidth={size.iconStroke} color={color.textTertiary} />
+      </View>
+    );
   return (
     <View style={styles.row}>
-      {state.previewUri && !noThumb ? (
-        <Image
-          source={{ uri: state.previewUri }}
-          style={[styles.thumb, phase === 'held' && styles.dim]}
-          accessibilityIgnoresInvertColors
-          accessibilityLabel={`${label} preview`}
-        />
+      {onOpen && !noThumb ? (
+        <Pressable accessibilityRole="button" accessibilityLabel={`Open ${label}`} onPress={onOpen}>
+          {thumb}
+        </Pressable>
       ) : (
-        <View style={[styles.thumb, styles.placeholder]}>
-          <ThumbIcon size={size.iconLg} strokeWidth={size.iconStroke} color={color.textTertiary} />
-        </View>
+        thumb
       )}
       <View style={styles.body}>
         <Text variant="small" numberOfLines={1}>

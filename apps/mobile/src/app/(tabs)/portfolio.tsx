@@ -29,6 +29,8 @@ import {
 } from '@/lib/portfolio';
 import { useProfessionalRole } from '@/lib/pro-onboarding';
 import { useProfessional } from '@/lib/professional';
+import { chipState, useVerificationDashboard } from '@/lib/verification';
+import { VerificationChip } from '@/components/verification/VerificationChip';
 import { color, size, space } from '@/theme';
 
 type Filter = 'all' | 'published' | 'draft' | 'hidden' | 'attention';
@@ -109,6 +111,10 @@ export default function PortfolioTab() {
   const role = useProfessionalRole();
   const { projects, setProjects, error, reload, refresh } = useProjects();
   const { pro, refresh: refreshPro } = useProfessional();
+  const { dash, refresh: refreshDash } = useVerificationDashboard(
+    role.me?.active_role !== 'homeowner',
+  );
+  const chip = chipState(pro?.verification_status, dash);
   const [filter, setFilter] = useState<Filter>('all');
   const [menu, setMenu] = useState<PortfolioProjectOwn | null>(null);
   const [hideOnly, setHideOnly] = useState<PortfolioProjectOwn | null>(null);
@@ -132,7 +138,8 @@ export default function PortfolioTab() {
       }
       refresh();
       refreshPro();
-    }, [refresh, refreshPro]),
+      refreshDash();
+    }, [refresh, refreshPro, refreshDash]),
   );
 
   const patchLocal = (id: string, change: Partial<PortfolioProjectOwn>) =>
@@ -392,7 +399,15 @@ export default function PortfolioTab() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
-      <AppBar variant="root" />
+      <AppBar
+        variant="root"
+        trailing={
+          chip ? (
+            // The header verification chip opens P-11 (D-P7-21, D-P7-22).
+            <VerificationChip state={chip} onPress={() => router.push('/pro/verification')} />
+          ) : undefined
+        }
+      />
       <ScrollView
         contentContainerStyle={styles.scroll}
         refreshControl={

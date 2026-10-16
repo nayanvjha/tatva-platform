@@ -128,6 +128,7 @@ export function DocumentPhotos({
   onRemove,
   onReplace,
   onUploadAnother,
+  onOpen,
 }: {
   docType: VerificationDocType;
   photos: UploadRowState[];
@@ -139,6 +140,8 @@ export function DocumentPhotos({
   onRemove: (index: number) => void;
   onReplace: (index: number) => void;
   onUploadAnother: (index: number) => void;
+  /** Opens the owner's own view of a photo (tapping its thumbnail). */
+  onOpen?: (index: number) => void;
 }) {
   const shown = photos.filter((p) => p.phase !== 'idle');
   const canAdd =
@@ -159,6 +162,7 @@ export function DocumentPhotos({
           onRemove={() => onRemove(i)}
           onReplace={disabled ? undefined : () => onReplace(i)}
           onUploadAnother={() => onUploadAnother(i)}
+          onOpen={onOpen && p.phase === 'ready' ? () => onOpen(i) : undefined}
         />
       ))}
       {canAdd ? (

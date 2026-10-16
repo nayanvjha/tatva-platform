@@ -210,6 +210,9 @@ describe('P-07 profile preview', () => {
     expect(mockPush).toHaveBeenCalledWith('/onboarding/pro/services?from=preview');
     fireEvent.press(screen.getByRole('button', { name: 'Edit service area' }));
     expect(mockPush).toHaveBeenCalledWith('/onboarding/pro/area?from=preview');
+    // After "Finish later" on P-06 the one thing left is the primary (pro-profile, PROPOSED).
+    fireEvent.press(screen.getByRole('button', { name: 'Submit documents' }));
+    expect(mockPush).toHaveBeenCalledWith('/onboarding/pro/verification');
     await press('Done');
     await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/home'));
     const patch = mockRequest.mock.calls.find(([, o]) => o?.method === 'PATCH');
@@ -267,7 +270,7 @@ describe('P-07 profile preview', () => {
     ).toBeTruthy();
   });
 
-  it('in review and returning: info frame, the status pill and no step bar', async () => {
+  it('in review and returning: info frame with View status, the chip and no step bar', async () => {
     serve({
       'GET /professionals/me': ok({
         ...PRO,
@@ -281,6 +284,122 @@ describe('P-07 profile preview', () => {
     ).toBeTruthy();
     expect(screen.getByText('In review')).toBeTruthy();
     expect(screen.queryByLabelText('Step 7 of 7: Preview')).toBeNull();
+    fireEvent.press(screen.getByRole('button', { name: 'View status' }));
+    expect(mockPush).toHaveBeenCalledWith('/pro/verification');
+    fireEvent.press(
+      screen.getByRole('button', { name: 'Verification: In review. Opens verification status' }),
+    );
+    expect(mockPush).toHaveBeenCalledTimes(2);
+  });
+
+  const returning = { onboarding_completed_at: '2026-10-10T10:00:00.000Z' };
+
+  it('needs more: "Not public yet" names the document; Upload again opens P-11', async () => {
+    serve({
+      'GET /professionals/me': ok({ ...PRO, ...returning, verification_status: 'needs_more' }),
+      'GET /professionals/me/dashboard': ok({
+        banner: {
+          state: 'needs_more',
+          items: [{ kind: 'document', doc_type: 'gst_certificate', reason_code: null, note: null }],
+          decided_at: null,
+          suspended_at: null,
+          reason_code: null,
+        },
+        chip: { state: 'needs_more', first_session_after_decision: false },
+      }),
+    });
+    show(<PreviewStep />);
+    expect(await screen.findByText('Not public yet')).toBeTruthy();
+    expect(await screen.findByText('We need another copy of your GST certificate.')).toBeTruthy();
+    fireEvent.press(screen.getByRole('button', { name: 'Upload again' }));
+    expect(mockPush).toHaveBeenCalledWith('/pro/verification');
+  });
+
+  it('not approved: "Not public" with the reason; See what to do opens P-11', async () => {
+    serve({
+      'GET /professionals/me': ok({ ...PRO, ...returning, verification_status: 'rejected' }),
+      'GET /professionals/me/dashboard': ok({
+        banner: {
+          state: 'rejected',
+          items: [],
+          decided_at: null,
+          suspended_at: null,
+          reason_code: 'document_mismatch',
+        },
+        chip: { state: 'rejected', first_session_after_decision: false },
+      }),
+    });
+    show(<PreviewStep />);
+    expect(await screen.findByText('Not public')).toBeTruthy();
+    expect(
+      await screen.findByText(
+        'Verification not approved: the details on this document do not match your profile.',
+      ),
+    ).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'See what to do' })).toBeTruthy();
+  });
+
+  it('suspended: hidden from homeowners with the date; See why opens P-11', async () => {
+    serve({
+      'GET /professionals/me': ok({ ...PRO, ...returning, verification_status: 'suspended' }),
+      'GET /professionals/me/dashboard': ok({
+        banner: {
+          state: 'suspended',
+          items: [],
+          decided_at: null,
+          suspended_at: '2026-10-02T04:30:00.000Z',
+          reason_code: 'fake_identity',
+        },
+        chip: { state: 'suspended', first_session_after_decision: false },
+      }),
+    });
+    show(<PreviewStep />);
+    expect(await screen.findByText('Your profile is hidden from homeowners')).toBeTruthy();
+    expect(
+      await screen.findByText(
+        "Your verification was paused on Fri 2 Oct 2026. Your existing conversations stay open. Your shared link shows 'not available' until this is resolved.",
+      ),
+    ).toBeTruthy();
+    fireEvent.press(screen.getByRole('button', { name: 'See why' }));
+    expect(mockPush).toHaveBeenCalledWith('/pro/verification');
+  });
+
+  it('verified: My profile, the public frame and badge; a change under review says what stays', async () => {
+    serve({
+      'GET /professionals/me': ok({
+        ...PRO,
+        ...returning,
+        verification_status: 'verified',
+        public: true,
+        public_reason: null,
+        pending_changes: { business_name: { from: 'Khanna Design Studio', to: 'Khanna Studio' } },
+      }),
+    });
+    show(<PreviewStep />);
+    expect(await screen.findByText('This is your public profile')).toBeTruthy();
+    expect(screen.getByText('My profile')).toBeTruthy();
+    expect(
+      screen.getByText('Homeowners in Gurugram can find you and send enquiries.'),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(
+        'Your new business name shows after we review it. The earlier name stays public until then.',
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(
+        'Preview only. Homeowners see this button filled and tap it to message you.',
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Verification: / })).toBeNull();
+  });
+
+  it('not started after onboarding: the frame carries Submit documents to P-06', async () => {
+    serve({ 'GET /professionals/me': ok({ ...PRO, ...returning }) });
+    show(<PreviewStep />);
+    expect(await screen.findByText('Only you can see this')).toBeTruthy();
+    fireEvent.press(screen.getByRole('button', { name: 'Submit documents' }));
+    expect(mockPush).toHaveBeenCalledWith('/pro/verification/documents');
   });
 
   it('active role is homeowner: the role dialog', async () => {
@@ -562,6 +681,8 @@ describe('P-12 edit profile', () => {
     fireEvent.press(await screen.findByRole('button', { name: 'Add at least 3 project photos' }));
     expect(mockPush).toHaveBeenCalledWith('/portfolio');
     expect(screen.queryByText('Adding photos arrives in the next build.')).toBeNull();
-    expect(screen.getByText('Verification arrives in a later build.')).toBeTruthy();
+    expect(screen.queryByText('Verification arrives in a later build.')).toBeNull();
+    fireEvent.press(screen.getByRole('button', { name: 'Submit your verification documents' }));
+    expect(mockPush).toHaveBeenCalledWith('/pro/verification/documents');
   });
 });

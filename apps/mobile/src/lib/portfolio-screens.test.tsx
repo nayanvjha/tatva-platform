@@ -266,9 +266,10 @@ describe('P-05 First portfolio project', () => {
     expect(photoReason(2, 2)).toBe('2 more photos are still uploading');
   });
 
-  it('onboarding order: P-05 resumes on this screen; P-06 resumes at the preview', () => {
+  it('onboarding order P-04, P-05, P-06, P-07: each step resumes on its own screen (D-P7-23)', () => {
     expect(routeForStep('P-05')).toBe('/onboarding/pro/portfolio');
-    expect(routeForStep('P-06')).toBe('/onboarding/pro/preview');
+    expect(routeForStep('P-06')).toBe('/onboarding/pro/verification');
+    expect(routeForStep('P-07')).toBe('/onboarding/pro/preview');
   });
 
   it('empty, first time: the step frame, three placeholders, the name reason, nothing created', async () => {
@@ -360,7 +361,7 @@ describe('P-05 First portfolio project', () => {
     expect(disabled(continueButton())).toBe(false);
   });
 
-  it('photos still being checked: Continue is on; a refusal for photos only continues to P-07', async () => {
+  it('photos still being checked: Continue is on; a refusal for photos only continues to P-06', async () => {
     const images = [image(1, 'ready'), image(2, 'waiting_for_review'), image(3, 'checking')];
     serve({
       [BASE]: ok({ data: [own(1, { id: PROJECT })] }),
@@ -383,14 +384,14 @@ describe('P-05 First portfolio project', () => {
     });
     expect(disabled(continueButton())).toBe(false);
     await press('Continue');
-    await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/onboarding/pro/preview'));
+    await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/onboarding/pro/verification'));
     const patches = calls(`PATCH ${P}`).map(([, o]) => o?.body);
     expect(patches).toContainEqual({ rights_confirmed: true });
     expect(patches[patches.length - 1]).toEqual({ status: 'published' });
     expect(calls('PATCH /professionals/me')[0]![1]?.body).toEqual({ onboarding_step: 'P-06' });
   });
 
-  it('Continue publishes when photos are ready, then saves P-06 and opens P-07', async () => {
+  it('Continue publishes when photos are ready, then saves P-06 and opens P-06', async () => {
     const images = [1, 2, 3].map((n) => image(n, 'ready'));
     serve({
       [BASE]: ok({ data: [own(1, { id: PROJECT })] }),
@@ -401,7 +402,7 @@ describe('P-05 First portfolio project', () => {
     show(<PortfolioStep />);
     expect(await screen.findByText('3 photos ready. You can add up to 20.')).toBeTruthy();
     await press('Continue');
-    await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/onboarding/pro/preview'));
+    await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/onboarding/pro/verification'));
     expect(calls(`PATCH ${P}`).map(([, o]) => o?.body)).toEqual([{ status: 'published' }]);
   });
 
@@ -837,6 +838,27 @@ describe('P-13 Portfolio manager', () => {
     ).toBeTruthy();
     expect(screen.getByText('Published (not public yet)')).toBeTruthy();
     expect(screen.queryByRole('radio', { name: 'All' })).toBeNull();
+    // The header verification chip opens P-11 (D-P7-21).
+    const chip = screen.getByRole('button', {
+      name: 'Verification: In review. Opens verification status',
+    });
+    fireEvent.press(chip);
+    expect(mockPush).toHaveBeenCalledWith('/pro/verification');
+  });
+
+  it('verified after the first session: no chip, the wordmark alone (D-P7-22)', async () => {
+    serveTab(
+      [own(1)],
+      {},
+      {
+        '/professionals/me/dashboard': ok({
+          chip: { state: 'verified', first_session_after_decision: false },
+        }),
+      },
+    );
+    show(<PortfolioTab />);
+    expect(await screen.findByText('Portfolio')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Verification: / })).toBeNull();
   });
 
   it('verification suspended and publishing paused: the account notices', async () => {
