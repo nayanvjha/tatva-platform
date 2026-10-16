@@ -8,6 +8,7 @@ import { Button } from '@/components/Button';
 import { Avatar, StatusPill, STATUS, Tag } from '@/components/Display';
 import { Row, Stack } from '@/components/Layout';
 import { Dialog, useToast } from '@/components/Overlays';
+import { PublicPortfolioCard } from '@/components/PortfolioCard';
 import { Bone, Bones, DashedBox, FinishList, LinkAction } from '@/components/pro/parts';
 import { ProScreen } from '@/components/pro/ProScreen';
 import { ProgressSteps } from '@/components/ProgressSteps';
@@ -15,6 +16,7 @@ import { Banner, ErrorState, useOffline } from '@/components/States';
 import { Text } from '@/components/Text';
 import { api } from '@/lib/api';
 import { messageFor } from '@/lib/errors';
+import { projectMeta } from '@/lib/portfolio';
 import { shortDate, shownCategories, useProfessionalRole } from '@/lib/pro-onboarding';
 import {
   cachedProfessional,
@@ -35,6 +37,26 @@ const P07_ROUTE: Partial<Record<string, Href>> = {
   services: '/onboarding/pro/services?from=preview',
   localities: '/onboarding/pro/area?from=preview',
 };
+
+/** "Open portfolio": P-05 while onboarding, the Portfolio tab (P-13) after (addendum C1). */
+export const portfolioHref = (onboarding: boolean): Href =>
+  onboarding ? '/onboarding/pro/portfolio' : '/portfolio';
+
+/** The pro-profile sheet's Work section words. */
+export const P07_WORK = {
+  empty: 'Your first project will appear here once it is published',
+  publishFirst: 'Publish your first project',
+  drafts: (n: number) =>
+    n === 1
+      ? '1 draft is not shown. Homeowners see published projects only.'
+      : `${n} drafts are not shown. Homeowners see published projects only.`,
+  held: (n: number) =>
+    n === 1 ? '1 project is held for review.' : `${n} projects are held for review.`,
+} as const;
+
+/** Published projects that homeowners would see, newest first as the API orders them. */
+export const workProjects = (pro: Pick<ProfessionalSelf, 'own_projects'>) =>
+  pro.own_projects.filter((p) => p.status === 'published' && !p.moderation_hidden);
 
 const timeOf = (at: number) =>
   new Intl.DateTimeFormat('en-IN', {
@@ -130,13 +152,25 @@ export default function PreviewStep() {
   );
 
   const status = pro ? STATUS[`verification.${pro.verification_status}`] : undefined;
+  const work = portfolioHref(onboarding);
+  const route = (m: string) => (m === 'portfolio_images' ? work : P07_ROUTE[m]);
   const missing = pro
-    ? MISSING_ORDER.filter((m) => pro.profile_missing_items.includes(m)).map((m) => ({
-        label: MISSING_LABEL[m],
-        later: MISSING_LATER[m],
-        onPress: P07_ROUTE[m] && !editOff ? () => router.push(P07_ROUTE[m]!) : undefined,
-      }))
+    ? MISSING_ORDER.filter((m) => pro.profile_missing_items.includes(m)).map((m) => {
+        const href = route(m);
+        return {
+          label: MISSING_LABEL[m],
+          later: MISSING_LATER[m],
+          onPress: href && !editOff ? () => router.push(href) : undefined,
+        };
+      })
     : [];
+  // "Still to add" names the first project while none is published (pro-profile P-07 frames).
+  if (pro && workProjects(pro).length === 0)
+    missing.push({
+      label: P07_WORK.publishFirst,
+      later: undefined,
+      onPress: editOff ? undefined : () => router.push(work),
+    });
 
   return (
     <ProScreen
@@ -184,7 +218,7 @@ export default function PreviewStep() {
       ) : (
         <>
           {missing.length ? <FinishList title="Still to add" eyebrow card items={missing} /> : null}
-          <Profile pro={pro} editOff={editOff} />
+          <Profile pro={pro} editOff={editOff} onboarding={onboarding} />
         </>
       )}
       <Dialog
@@ -204,8 +238,22 @@ export default function PreviewStep() {
 }
 
 /** The H-32 body in preview: no badge, every part with its Edit link, the contact action inert. */
-function Profile({ pro, editOff }: { pro: ProfessionalSelf; editOff: boolean }) {
+function Profile({
+  pro,
+  editOff,
+  onboarding,
+}: {
+  pro: ProfessionalSelf;
+  editOff: boolean;
+  onboarding: boolean;
+}) {
   const go = (href: Href) => () => router.push(href);
+  const work = portfolioHref(onboarding);
+  const published = workProjects(pro);
+  const drafts = pro.own_projects.filter((p) => p.status === 'draft').length;
+  const held = pro.own_projects.filter(
+    (p) => p.status === 'held_for_review' && !p.moderation_hidden,
+  ).length;
   const first = pro.display_name.split(/\s+/)[0] ?? pro.display_name;
   const area =
     pro.localities.length >= ALL_LOCALITIES
@@ -266,13 +314,44 @@ function Profile({ pro, editOff }: { pro: ProfessionalSelf; editOff: boolean }) 
           {pro.team_size != null ? <Text variant="small">Team of {pro.team_size}</Text> : null}
         </Row>
         <View style={styles.gap} />
-        <Heading title="Work" what="portfolio" editOff={editOff} onEdit={go('/portfolio')} />
-        <DashedBox>
-          <Text variant="small" tone="secondary">
-            Your first project will appear here once it is published
-          </Text>
-          <LinkAction label="Open portfolio" disabled={editOff} onPress={go('/portfolio')} />
-        </DashedBox>
+        <Heading title="Work" what="portfolio" editOff={editOff} onEdit={go(work)} />
+        {published.length ? (
+          <Stack gap={16}>
+            {published.map((p) => (
+              <PublicPortfolioCard
+                key={p.id}
+                title={p.title}
+                meta={projectMeta(p)}
+                photoCount={p.ready_image_count}
+                coverUri={p.cover_image_url}
+              />
+            ))}
+          </Stack>
+        ) : (
+          <DashedBox>
+            <Text variant="small" tone="secondary">
+              {P07_WORK.empty}
+            </Text>
+            <LinkAction label="Open portfolio" disabled={editOff} onPress={go(work)} />
+          </DashedBox>
+        )}
+        {drafts || held ? (
+          <Stack gap={4}>
+            {drafts ? (
+              <Text variant="caption" tone="secondary">
+                {P07_WORK.drafts(drafts)}
+              </Text>
+            ) : null}
+            {held ? (
+              <Text variant="caption" tone="secondary">
+                {P07_WORK.held(held)}
+              </Text>
+            ) : null}
+            {published.length ? (
+              <LinkAction label="Open portfolio" disabled={editOff} onPress={go(work)} />
+            ) : null}
+          </Stack>
+        ) : null}
         <View style={styles.gap} />
         <Heading title="About" what="bio" editOff={editOff} onEdit={go('/pro/profile')} />
         {pro.bio ? (

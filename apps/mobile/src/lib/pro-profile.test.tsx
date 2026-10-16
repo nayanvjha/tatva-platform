@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import type { ProfessionalSelf } from '@tatva/contracts';
+import type { PortfolioProjectOwn, ProfessionalSelf } from '@tatva/contracts';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import PreviewStep from '@/app/onboarding/pro/preview';
 import EditProfile from '@/app/pro/profile';
@@ -294,6 +294,102 @@ describe('P-07 profile preview', () => {
     fireEvent.press(screen.getByRole('button', { name: 'Not now' }));
     expect(mockBack).toHaveBeenCalled();
   });
+
+  const project = (n: number, over: Partial<PortfolioProjectOwn> = {}): PortfolioProjectOwn => ({
+    id: id(0xb00 + n),
+    title: `Project ${n}`,
+    status: 'published',
+    moderation_hidden: false,
+    public: false,
+    public_reason: 'not_verified',
+    cover_image_url: `https://store.test/cover-${n}`,
+    room_type: 'kitchen',
+    locality: { id: id(101), name: 'DLF Phase 2' },
+    year: 2026,
+    image_count: 6,
+    ready_image_count: 5,
+    held_image_count: 0,
+    checking_image_count: 1,
+    ai_edited: false,
+    rights_confirmed: true,
+    sort_order: n,
+    first_published_at: '2026-10-01T00:00:00.000Z',
+    published_at: '2026-10-01T00:00:00.000Z',
+    created_at: '2026-10-01T00:00:00.000Z',
+    updated_at: '2026-10-01T00:00:00.000Z',
+    ...over,
+  });
+
+  it('Work: published projects as public cards, newest first; the draft and held lines', async () => {
+    serve({
+      'GET /professionals/me': ok({
+        ...PRO,
+        profile_missing_items: [],
+        own_projects: [
+          project(3, { title: 'Villa living room, Golf Course Road' }),
+          project(2, { status: 'draft', public_reason: 'draft' }),
+          project(1, { title: 'Modular kitchen, Sushant Lok' }),
+          project(4, { status: 'held_for_review', public_reason: 'held_for_review' }),
+          project(5, { status: 'hidden', public_reason: 'hidden' }),
+        ],
+      }),
+    });
+    show(<PreviewStep />);
+    const first = await screen.findByLabelText('Villa living room, Golf Course Road, 5 photos');
+    const second = screen.getByLabelText('Modular kitchen, Sushant Lok, 5 photos');
+    expect(first).toBeTruthy();
+    expect(second).toBeTruthy();
+    expect(screen.getAllByText('Kitchen · DLF Phase 2 · 2026')).toHaveLength(2);
+    expect(screen.queryByText('Project 2')).toBeNull();
+    expect(screen.queryByText('Project 5')).toBeNull();
+    expect(
+      screen.queryByText('Your first project will appear here once it is published'),
+    ).toBeNull();
+    expect(
+      screen.getByText('1 draft is not shown. Homeowners see published projects only.'),
+    ).toBeTruthy();
+    expect(screen.getByText('1 project is held for review.')).toBeTruthy();
+    expect(screen.queryByText('Publish your first project')).toBeNull();
+    // Onboarding: "Open portfolio" and the Work Edit link open P-05.
+    fireEvent.press(screen.getByRole('button', { name: 'Open portfolio' }));
+    expect(mockPush).toHaveBeenCalledWith('/onboarding/pro/portfolio');
+    fireEvent.press(screen.getByRole('button', { name: 'Edit portfolio' }));
+    expect(mockPush).toHaveBeenLastCalledWith('/onboarding/pro/portfolio');
+  });
+
+  it('Work: no published project, the dashed box, "Publish your first project" and photos row open P-05', async () => {
+    serve({
+      'GET /professionals/me': ok({
+        ...PRO,
+        own_projects: [project(2, { status: 'draft', public_reason: 'draft' })],
+      }),
+    });
+    show(<PreviewStep />);
+    expect(
+      await screen.findByText('Your first project will appear here once it is published'),
+    ).toBeTruthy();
+    expect(
+      screen.getByText('1 draft is not shown. Homeowners see published projects only.'),
+    ).toBeTruthy();
+    expect(screen.queryByText('Adding photos arrives in the next build.')).toBeNull();
+    fireEvent.press(screen.getByRole('button', { name: 'Publish your first project' }));
+    expect(mockPush).toHaveBeenLastCalledWith('/onboarding/pro/portfolio');
+    fireEvent.press(screen.getByRole('button', { name: 'Add at least 3 project photos' }));
+    expect(mockPush).toHaveBeenLastCalledWith('/onboarding/pro/portfolio');
+  });
+
+  it('Work after onboarding: Open portfolio opens the Portfolio tab', async () => {
+    serve({
+      'GET /professionals/me': ok({
+        ...PRO,
+        onboarding_completed_at: '2026-10-02T00:00:00.000Z',
+        verification_status: 'pending',
+      }),
+    });
+    show(<PreviewStep />);
+    fireEvent.press(await screen.findByRole('button', { name: 'Open portfolio' }));
+    expect(mockPush).toHaveBeenCalledWith('/portfolio');
+  });
 });
 
 describe('P-12 edit profile', () => {
@@ -458,5 +554,14 @@ describe('P-12 edit profile', () => {
     show(<EditProfile />);
     expect(screen.getByLabelText('Loading your profile')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Save' })).toBeTruthy();
+  });
+
+  it('Finish your profile: project photos open the Portfolio tab, no "later build" line', async () => {
+    edit();
+    show(<EditProfile />);
+    fireEvent.press(await screen.findByRole('button', { name: 'Add at least 3 project photos' }));
+    expect(mockPush).toHaveBeenCalledWith('/portfolio');
+    expect(screen.queryByText('Adding photos arrives in the next build.')).toBeNull();
+    expect(screen.getByText('Verification arrives in a later build.')).toBeTruthy();
   });
 });

@@ -102,16 +102,19 @@ export const MISSING_ORDER: MissingItem[] = [
   'verification_documents',
 ];
 
-/** Where each item is fixed (pro-profile sheet): P-12 fields, P-02, P-04, P-03; later P-13, P-06. */
+/** Where each item is fixed (pro-profile sheet): P-12 fields, P-02, P-04, P-03, P-13; later P-06. */
 export const MISSING_ROUTE: Partial<Record<MissingItem, Href>> = {
   primary_category: '/onboarding/pro/category?from=edit',
   services: '/onboarding/pro/services?from=edit',
   localities: '/onboarding/pro/area?from=edit',
+  portfolio_images: '/portfolio',
 };
 
-/** Items that later builds make possible; the app says so instead of offering a dead end. */
+/**
+ * Items that later builds make possible; the app says so instead of offering a dead end. Project
+ * photos open the Portfolio tab since P6 (D-DA-P-17 as updated by D-P6-95).
+ */
 export const MISSING_LATER: Partial<Record<MissingItem, string>> = {
-  portfolio_images: 'Adding photos arrives in the next build.',
   verification_documents: 'Verification arrives in a later build.',
 };
 
