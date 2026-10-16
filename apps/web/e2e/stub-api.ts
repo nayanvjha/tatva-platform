@@ -1,5 +1,6 @@
 // Test double for the API in the web smoke: answers the server-side reads of the console
-// (GET /api/v1/admin/me, the ADM-14 and ADM-15 lists, the image queue and GET /api/v1/app/status)
+// (GET /api/v1/admin/me, the ADM-14 and ADM-15 lists, the image queue, the verification counts and
+// GET /api/v1/app/status)
 // with fixed rows. The real endpoints are covered by apps/api/test. The cookie value picks the
 // staff role; an "expired" value answers 401 SESSION_EXPIRED with its reason, anything else 401.
 // Browser-side writes are intercepted per test with page.route (see the specs).
@@ -124,6 +125,13 @@ const READS: Record<string, unknown> = {
       },
     ],
     total: 2,
+  },
+  // The rail badge read (D-P7-55): ops and super admin only; the queue rows arrive with ADM-03.
+  '/api/v1/admin/verifications?status=pending': {
+    items: [],
+    counts: { pending: 3, needs_more: 1, past_24h: 1 },
+    total: 3,
+    page: 1,
   },
 };
 
