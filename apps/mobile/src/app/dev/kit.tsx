@@ -17,7 +17,7 @@ import {
   Trash2,
 } from 'lucide-react-native';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Image, StyleSheet, View } from 'react-native';
 import { AppBar } from '@/components/AppBar';
 import { Button } from '@/components/Button';
 import { Checkbox, ChoiceCard, Radio, Switch } from '@/components/Choice';
@@ -38,10 +38,18 @@ import {
 } from '@/components/Display';
 import { EmptyState } from '@/components/EmptyState';
 import { IconButton } from '@/components/IconButton';
+import { ImageGrid, type GridPhoto } from '@/components/ImageGrid';
+import { ImageViewer } from '@/components/ImageViewer';
 import { Row, Stack } from '@/components/Layout';
 import { BottomSheet, Dialog, useToast } from '@/components/Overlays';
 import { OtpField, type OtpState } from '@/components/OtpField';
 import { PhoneField } from '@/components/PhoneField';
+import {
+  cardMeta,
+  PortfolioCard,
+  PublicPortfolioCard,
+  type OwnerCardStatus,
+} from '@/components/PortfolioCard';
 import { ProgressSteps, Timeline } from '@/components/ProgressSteps';
 import { Screen } from '@/components/Screen';
 import { SearchField } from '@/components/SearchField';
@@ -84,7 +92,62 @@ const UPLOADS: UploadRowState[] = [
   { ...UPLOAD_BASE, phase: 'too_large', size: 23_488_102 },
   { ...UPLOAD_BASE, phase: 'wrong_type', size: 1_200_000 },
   { ...UPLOAD_BASE, phase: 'held', size: 2_100_000 },
+  { ...UPLOAD_BASE, phase: 'stopped', size: 2_516_582 },
+  { ...UPLOAD_BASE, phase: 'removed', size: null },
 ];
+
+const PHOTO = Image.resolveAssetSource(roleProfessional).uri;
+const PHOTO_2 = Image.resolveAssetSource(roleHomeowner).uri;
+const KIT_TITLE = 'Living room, DLF Phase 3';
+
+/** Every in-tile state (media-upload "UploadRow / In-tile form, 11 states"), in sheet order. */
+const TILES: GridPhoto[] = [
+  { key: 'queued', phase: 'queued', uri: PHOTO_2 },
+  { key: 'preparing', phase: 'preparing', uri: PHOTO },
+  { key: 'uploading', phase: 'uploading', uri: PHOTO_2, progress: 0.68 },
+  { key: 'checking', phase: 'checking', uri: null },
+  { key: 'ready', phase: 'ready', uri: PHOTO, cover: true },
+  { key: 'failed', phase: 'failed', uri: PHOTO_2 },
+  { key: 'stopped', phase: 'stopped', uri: PHOTO },
+  { key: 'too_large', phase: 'too_large' },
+  { key: 'wrong_type', phase: 'wrong_type' },
+  { key: 'held', phase: 'held', uri: PHOTO_2 },
+  { key: 'removed', phase: 'removed' },
+  { key: 'slow', phase: 'uploading', uri: PHOTO, progress: 0.12, slow: true },
+];
+
+const CARDS: { status: OwnerCardStatus; title: string; meta: string; n: number; extra?: string }[] =
+  [
+    {
+      status: 'published',
+      title: 'Modular kitchen, Sector 56',
+      meta: cardMeta('Kitchen', 'Sector 56', 2026),
+      n: 8,
+      extra: '1 photo held for review',
+    },
+    {
+      status: 'published_not_public',
+      title: 'Living room, DLF Phase 3',
+      meta: cardMeta(null, 'DLF Phase 3', 2026),
+      n: 4,
+    },
+    {
+      status: 'draft',
+      title: '3 BHK builder floor, Sushant Lok',
+      meta: cardMeta(null, 'Sushant Lok', 2026),
+      n: 12,
+      extra: '2 being checked',
+    },
+    { status: 'hidden', title: 'Wardrobes, Golf Course Road', meta: '2025', n: 5 },
+    { status: 'held_for_review', title: 'Master bedroom, Sector 54', meta: '2025', n: 6 },
+    { status: 'removed', title: 'Villa lobby, Nirvana Country', meta: '2024', n: 7 },
+    {
+      status: 'draft',
+      title: 'Guest bathroom, Sector 57',
+      meta: cardMeta('Sector 57', 2026),
+      n: 0,
+    },
+  ];
 
 /**
  * P2 component kit gallery: every component with its states, for visual QA on a device.
@@ -111,6 +174,9 @@ export default function Kit() {
   const [team, setTeam] = useState<number | null>(1);
   const [saved, setSaved] = useState(false);
   const [banner, setBanner] = useState(true);
+  const [lastPhoto, setLastPhoto] = useState(false);
+  const [viewer, setViewer] = useState(false);
+  const [gridOff, setGridOff] = useState(false);
 
   if (!__DEV__) return <Redirect href="/" />;
 
@@ -612,6 +678,110 @@ export default function Kit() {
         </View>
       </Section>
 
+      <Section title="Portfolio">
+        <Text variant="small" tone="secondary">
+          ImageGrid, edit: every in-tile state, then the slow-connection caption.
+        </Text>
+        <ImageGrid
+          title={KIT_TITLE}
+          photos={TILES}
+          add={{
+            onPress: () => toast('Add photos'),
+            disabled: gridOff,
+            reason: gridOff ? 'Connect to the internet to upload.' : null,
+          }}
+          onCancel={(k) => toast(`Cancel ${k}`)}
+          onRetry={(k) => toast(`Try again ${k}`)}
+          onRemove={(k) => toast(`Remove ${k}`)}
+          onMore={(k) => toast(`More options ${k}`)}
+        />
+        <Button
+          label={gridOff ? 'Enable the Add tile' : 'Disable the Add tile with its reason'}
+          variant="tertiary"
+          size="sm"
+          fullWidth={false}
+          onPress={() => setGridOff((v) => !v)}
+        />
+        <Text variant="small" tone="secondary">
+          P-05: one photo and the dashed targets.
+        </Text>
+        <ImageGrid
+          title={KIT_TITLE}
+          photos={[{ key: 'p1', phase: 'ready', uri: PHOTO, cover: true }]}
+          add={{ onPress: () => toast('Add photos') }}
+          placeholders={3}
+          onMore={() => toast('Photo actions')}
+        />
+        <Text variant="small" tone="secondary">
+          View mode (tap a photo), cropped 1:1 on the second, and loading.
+        </Text>
+        <ImageGrid
+          mode="view"
+          title={KIT_TITLE}
+          photos={[
+            {
+              key: 'v1',
+              phase: 'ready',
+              uri: PHOTO,
+              caption: 'Teak panelling with a recessed niche',
+            },
+            {
+              key: 'v2',
+              phase: 'ready',
+              uri: PHOTO_2,
+              crop: { x: 0.25, y: 0, w: 0.5, h: 0.75, aspect: '1:1' },
+            },
+            { key: 'v3', phase: 'ready', uri: PHOTO },
+          ]}
+        />
+        <ImageGrid title={KIT_TITLE} photos={[]} loading />
+        <Button
+          label="Open the viewer with a broken photo"
+          variant="secondary"
+          size="md"
+          onPress={() => setViewer(true)}
+        />
+        <Text variant="small" tone="secondary">
+          PortfolioCard, owner: every status, a project with no photo.
+        </Text>
+        {CARDS.map((c) => (
+          <PortfolioCard
+            key={`${c.status}-${c.title}`}
+            title={c.title}
+            meta={c.meta}
+            photoCount={c.n}
+            status={c.status}
+            coverUri={c.n ? PHOTO : null}
+            extra={c.extra}
+            onPress={() => toast(`Open ${c.title}`)}
+            onMore={() => toast(`More actions for ${c.title}`)}
+            onContactSupport={() => toast('Contact support')}
+          />
+        ))}
+        <Text variant="small" tone="secondary">
+          PortfolioCard, public (minimal): default and image failed.
+        </Text>
+        <PublicPortfolioCard
+          title="Kitchen and dining, Sector 56"
+          meta={cardMeta('Kitchen', 'Sector 56', 2026)}
+          photoCount={8}
+          coverUri={PHOTO}
+          onPress={() => toast('Open project')}
+        />
+        <PublicPortfolioCard
+          title="Living room, Golf Course Road"
+          meta={cardMeta('Living room', 'Golf Course Road', 2026)}
+          photoCount={6}
+          coverUri="file:///missing.jpg"
+        />
+        <Button
+          label="Dialog with a third action"
+          variant="secondary"
+          size="md"
+          onPress={() => setLastPhoto(true)}
+        />
+      </Section>
+
       <Section title="States">
         <Banner
           tone="info"
@@ -729,6 +899,38 @@ export default function Kit() {
         <ListRow title="Business proof" supporting="GST registration" icon={ShieldCheck} />
         <ListRow title="Two references" supporting="Both called" icon={ShieldCheck} />
       </BottomSheet>
+      <ImageViewer
+        visible={viewer}
+        index={0}
+        onClose={() => setViewer(false)}
+        images={[
+          {
+            key: 'ok',
+            uri: PHOTO,
+            alt: `${KIT_TITLE}, photo 1 of 2`,
+            caption: 'Lounge from the entry.',
+          },
+          { key: 'broken', uri: 'file:///missing.jpg', alt: `${KIT_TITLE}, photo 2 of 2` },
+        ]}
+      />
+      <Dialog
+        visible={lastPhoto}
+        title="This is the last photo homeowners can see"
+        body="Hide the project or save it as a draft to remove it."
+        confirmLabel="Hide project"
+        secondary={{
+          label: 'Save as draft',
+          onPress: () => {
+            setLastPhoto(false);
+            toast('Saved as a draft');
+          },
+        }}
+        onConfirm={() => {
+          setLastPhoto(false);
+          toast('Project hidden');
+        }}
+        onCancel={() => setLastPhoto(false)}
+      />
       <Dialog
         visible={dialog}
         title="Delete this project?"

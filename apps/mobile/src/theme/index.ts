@@ -76,6 +76,10 @@ export const color = {
   verifiedText: s.verified.text,
   verifiedBg: s.verified.bg,
   scrim: s.overlay.scrim,
+  /** ImageViewer, the only dark surface in the product (kit k-viewer). */
+  viewerBg: s.viewer.bg,
+  viewerText: s.viewer.text,
+  viewerTextSecondary: s.viewer['text-secondary'],
 } as const;
 
 export type Tone = 'success' | 'warning' | 'danger' | 'info' | 'neutral';
@@ -90,6 +94,8 @@ export const toneColor: Record<Tone, { text: string; bg: string }> = {
 };
 
 export const space = tokens.space;
+/** Window widths where layouts change (768 tablet, 1024 large tablet and desktop). */
+export const breakpoint = tokens.breakpoint;
 export const radius = tokens.radius;
 export const size = {
   target: tokens.component.target.min,

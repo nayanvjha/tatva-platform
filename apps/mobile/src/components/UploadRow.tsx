@@ -4,7 +4,9 @@ import {
   Clock,
   Image as ImageIcon,
   ImageOff,
+  Pause,
   ShieldAlert,
+  CircleX,
   X,
   type LucideIcon,
 } from 'lucide-react-native';
@@ -20,11 +22,12 @@ import { Text } from './Text';
 export const UPLOAD_LIMIT_MB = 15;
 
 /**
- * The row also draws three states that never reach the upload pipeline (kit UploadRow): queued
- * (waiting for its turn), too large and wrong type (refused before upload).
+ * The row also draws states that never come from the single-photo pipeline (media-upload 23.3,
+ * row form, 12 states): queued (waiting for its turn), too large and wrong type (refused before
+ * upload), stopped (the connection or the app went away mid-transfer) and removed (by Tatva).
  */
 export type UploadRowState = Omit<UploadState, 'phase'> & {
-  phase: UploadState['phase'] | 'queued' | 'too_large' | 'wrong_type';
+  phase: UploadState['phase'] | 'queued' | 'too_large' | 'wrong_type' | 'stopped' | 'removed';
 };
 
 type Tone = 'neutral' | 'success' | 'warning' | 'danger';
@@ -54,6 +57,8 @@ const STATUS: Record<Phase, { line: string; tone: Tone; icon: LucideIcon | 'spin
     icon: ShieldAlert,
   },
   failed: { line: 'Upload failed', tone: 'danger', icon: CircleAlert },
+  stopped: { line: 'Upload stopped', tone: 'neutral', icon: Pause },
+  removed: { line: 'Removed by Tatva', tone: 'danger', icon: CircleX },
 };
 
 const INK: Record<Tone, string> = {
@@ -67,7 +72,7 @@ const formatSize = (bytes: number) =>
   bytes >= 1_048_576 ? `${(bytes / 1_048_576).toFixed(1)} MB` : `${Math.ceil(bytes / 1024)} KB`;
 
 /** A 4 pt bar that runs while the length of the wait is unknown (Preparing, Checking). */
-function IndeterminateBar({ label }: { label: string }) {
+export function IndeterminateBar({ label }: { label: string }) {
   const [x] = useState(() => new Animated.Value(0));
   const [width, setWidth] = useState(0);
   useEffect(() => {
@@ -124,17 +129,20 @@ export function UploadRow({
   const status = STATUS[phase];
   const percent = Math.round(state.progress * 100);
   const moving = phase === 'queued' || phase === 'preparing' || phase === 'uploading';
-  const refused = phase === 'blocked' || phase === 'too_large' || phase === 'wrong_type';
+  const refused =
+    phase === 'blocked' || phase === 'too_large' || phase === 'wrong_type' || phase === 'removed';
+  const retryable = phase === 'failed' || phase === 'stopped';
   const words = phase === 'uploading' ? `${status.line} ${percent}%` : status.line;
   const line = state.size && !refused ? `${formatSize(state.size)} · ${words}` : words;
   const caption =
     phase === 'held' ? heldCaption : phase === 'failed' && state.message ? state.message : null;
   const ink = INK[status.tone];
   const Icon = status.icon && status.icon !== 'spin' ? status.icon : null;
-  const ThumbIcon = phase === 'blocked' ? ImageOff : ImageIcon;
+  const noThumb = phase === 'blocked' || phase === 'removed';
+  const ThumbIcon = noThumb ? ImageOff : ImageIcon;
   return (
     <View style={styles.row}>
-      {state.previewUri && phase !== 'blocked' ? (
+      {state.previewUri && !noThumb ? (
         <Image
           source={{ uri: state.previewUri }}
           style={[styles.thumb, phase === 'held' && styles.dim]}
@@ -190,7 +198,7 @@ export function UploadRow({
             onPress={onCancel}
           />
         ) : null}
-        {phase === 'failed' ? (
+        {retryable ? (
           <>
             <Button
               label="Try again"

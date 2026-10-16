@@ -121,6 +121,7 @@ export function Dialog({
   banner,
   children,
   onRequestClose,
+  secondary,
 }: {
   visible: boolean;
   title: string;
@@ -139,6 +140,12 @@ export function Dialog({
   children?: ReactNode;
   /** Android back and the system dismiss; defaults to `onCancel`. */
   onRequestClose?: () => void;
+  /**
+   * A second way forward between the main action and the way out (pro-portfolio "This is the
+   * last photo homeowners can see": "Hide project", "Save as draft", "Cancel"). With it the way
+   * out becomes a tertiary button.
+   */
+  secondary?: { label: string; onPress: () => void };
 }) {
   const cancelRef = useRef<View>(null);
   useEffect(() => {
@@ -177,10 +184,19 @@ export function Dialog({
               onPress={onConfirm}
               loading={submitting}
             />
+            {secondary ? (
+              <Button
+                label={secondary.label}
+                variant="secondary"
+                onPress={secondary.onPress}
+                disabled={submitting}
+              />
+            ) : null}
             <Button
               ref={cancelRef}
               label={cancelLabel}
-              variant="secondary"
+              variant={secondary ? 'tertiary' : 'secondary'}
+              size={secondary ? 'md' : 'lg'}
               onPress={onCancel}
               disabled={submitting}
             />

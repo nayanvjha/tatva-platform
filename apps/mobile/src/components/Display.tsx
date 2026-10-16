@@ -278,6 +278,12 @@ export const STATUS: Record<string, { tone: Tone; icon: LucideIcon; label: strin
   'file.blocked': { tone: 'danger', icon: ShieldAlert, label: 'Blocked' },
   'portfolio.draft': { tone: 'neutral', icon: Pencil, label: 'Draft' },
   'portfolio.published': { tone: 'success', icon: CircleCheck, label: 'Published' },
+  /** Published by an owner who is not public yet (pro-portfolio PILL.pubnp, P-13 cards only). */
+  'portfolio.published_not_public': {
+    tone: 'success',
+    icon: CircleCheck,
+    label: 'Published (not public yet)',
+  },
   'portfolio.hidden': { tone: 'neutral', icon: EyeOff, label: 'Hidden' },
   'portfolio.held_for_review': { tone: 'warning', icon: Clock, label: 'Held for review' },
   'portfolio.removed': { tone: 'danger', icon: CircleX, label: 'Removed' },
