@@ -72,3 +72,20 @@ export function imagePublicSql(
 ): string {
   return `(${readyImageSql(image, file)} AND ${projectPublicSql(project, pro, usr)})`;
 }
+
+/**
+ * How many ready images a professional has across non-deleted projects (D-P6-09, P6-Q5): the
+ * `portfolio_images` completeness item clears at `limits.professional.min_onboarding_images`.
+ * Pending staff review, held and removed photos do not count. A scalar subquery; `pro` aliases
+ * `professionals`. The API and the worker (J-12 hook, staff decision hook) both use it.
+ */
+export function readyPortfolioImageCountSql(pro = 'pr'): string {
+  const p = alias(pro);
+  return `(SELECT count(*)::int
+    FROM portfolio_images cnt_pi
+    JOIN portfolio_projects cnt_pp ON cnt_pp.id = cnt_pi.project_id
+    JOIN files cnt_f ON cnt_f.id = cnt_pi.file_id
+    WHERE cnt_pp.professional_id = ${p}.id
+      AND cnt_pp.deleted_at IS NULL
+      AND ${readyImageSql('cnt_pi', 'cnt_f')})`;
+}

@@ -1,0 +1,80 @@
+import { randomUUID } from 'node:crypto';
+import { describe, expect, it } from 'vitest';
+import type { Tx } from '../database/transaction';
+import { ServerEventsService } from './server-events.service';
+
+/** Captures the values a real transaction would insert. */
+function fakeTx() {
+  const rows: Record<string, unknown>[] = [];
+  const tx = {
+    insert: () => ({
+      values: (v: Record<string, unknown>) => {
+        rows.push(v);
+        return Promise.resolve();
+      },
+    }),
+  } as unknown as Tx;
+  return { tx, rows };
+}
+
+const actor = { userId: randomUUID(), role: 'professional' as const };
+const professional_id = randomUUID();
+const project_id = randomUUID();
+
+describe('ServerEventsService (T05, D-P6-06)', () => {
+  const events = new ServerEventsService();
+
+  it('writes one pending server row with the entity id taken from the props', async () => {
+    const { tx, rows } = fakeTx();
+    await events.write(tx, actor, 'portfolio_deleted', {
+      professional_id,
+      project_id,
+      was_published: true,
+    });
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      name: 'portfolio_deleted',
+      schemaVersion: 1,
+      source: 'server',
+      actorType: 'user',
+      userId: actor.userId,
+      role: 'professional',
+      entityId: project_id,
+      forwardState: 'pending',
+      props: { professional_id, project_id, was_published: true },
+    });
+  });
+
+  it('refuses an unknown name', async () => {
+    const { tx, rows } = fakeTx();
+    await expect(
+      events.write(tx, actor, 'portfolio_renamed' as never, { project_id } as never),
+    ).rejects.toThrow(/unknown server event/);
+    expect(rows).toHaveLength(0);
+  });
+
+  it('refuses extra props, free text and missing props', async () => {
+    const { tx, rows } = fakeTx();
+    await expect(
+      events.write(tx, actor, 'portfolio_hidden', {
+        professional_id,
+        project_id,
+        is_moderation: false,
+        title: 'Kitchen',
+      } as never),
+    ).rejects.toThrow(/props invalid/);
+    await expect(
+      events.write(tx, actor, 'portfolio_created', {
+        professional_id,
+        project_id,
+        has_locality: true,
+        ai_edited: false,
+        source_screen_id: 'my kitchen',
+      }),
+    ).rejects.toThrow(/props invalid/);
+    await expect(
+      events.write(tx, actor, 'portfolio_hidden', { professional_id, project_id } as never),
+    ).rejects.toThrow(/props invalid/);
+    expect(rows).toHaveLength(0);
+  });
+});

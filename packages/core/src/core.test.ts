@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { IdempotencyKeys, normalisePhone, phoneLast2, uuidV4 } from './index';
+import {
+  IdempotencyKeys,
+  normalisePhone,
+  ntf14DedupeKey,
+  ntf14PortfolioImageHeld,
+  phoneLast2,
+  uuidV4,
+} from './index';
 
 const V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
@@ -41,5 +48,19 @@ describe('normalisePhone', () => {
       expect(normalisePhone(raw)).toBeNull();
     }
     expect(phoneLast2('+919812345670')).toBe('70');
+  });
+});
+
+describe('NTF-14 copy', () => {
+  it('names the project, links to P-14 and dedupes per image', () => {
+    expect(ntf14PortfolioImageHeld('Kitchen in Sector 56', 'p1')).toEqual({
+      code: 'NTF-14',
+      group: 'verification',
+      priority: 'low',
+      title: 'We are checking an image in "Kitchen in Sector 56" before it can be public.',
+      body: 'You do not need to do anything.',
+      deepLink: '/pro/portfolio/p1',
+    });
+    expect(ntf14DedupeKey('i1')).toBe('ntf14:i1');
   });
 });

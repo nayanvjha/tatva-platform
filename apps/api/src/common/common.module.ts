@@ -1,6 +1,7 @@
 import { Global, Module } from '@nestjs/common';
 import { APP_GUARD, DiscoveryModule } from '@nestjs/core';
 import { AccessGuard } from './access/access.guard';
+import { ServerEventsService } from './analytics/server-events.service';
 import { RouteCatalogue } from './access/route-catalogue';
 import { AuditService } from './audit/audit.service';
 import { IdempotencyService } from './idempotency/idempotency.service';
@@ -24,6 +25,7 @@ import { StaffSessionService } from '../modules/staff/staff-session.service';
     AuditService,
     IdempotencyService,
     RateLimitService,
+    ServerEventsService,
     SessionService,
     StaffSessionService,
     { provide: APP_GUARD, useClass: RouteTemplateGuard },
@@ -36,6 +38,7 @@ import { StaffSessionService } from '../modules/staff/staff-session.service';
     AuditService,
     IdempotencyService,
     RateLimitService,
+    ServerEventsService,
     SessionService,
     StaffSessionService,
   ],

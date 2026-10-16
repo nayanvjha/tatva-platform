@@ -1,0 +1,16 @@
+import { describe, expect, it } from 'vitest';
+import { cropRenderJobId, cropVersion } from './jobs';
+
+describe('crop render job', () => {
+  it('derives one 8 hex version per rectangle, whatever the key order', () => {
+    const a = cropVersion({ x: 0, y: 0.1, w: 0.5, h: 0.5, aspect: '1:1' });
+    expect(a).toMatch(/^[0-9a-f]{8}$/);
+    expect(cropVersion({ aspect: '1:1', h: 0.5, w: 0.5, y: 0.1, x: 0 })).toBe(a);
+    expect(cropVersion({ x: 0, y: 0.1, w: 0.5, h: 0.5, aspect: '4:3' })).not.toBe(a);
+  });
+
+  it('names jobs without a colon', () => {
+    expect(cropRenderJobId('img', 'abcd1234')).toBe('crop-img-abcd1234');
+    expect(cropRenderJobId('img', null)).toBe('crop-img-none');
+  });
+});
