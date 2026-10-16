@@ -61,6 +61,19 @@ async function eraseUser(tx: TransactionSql, userId: string): Promise<void> {
   // are deleted. Their files (cover now; portfolio and verification images later) are marked
   // deleted and J-15 removes the objects; message attachments stay for the other person
   // (07 §3.6.1, FND-DEL-3).
+  // P6 portfolio step (D-P6-16): the professional's portfolio image files are marked deleted,
+  // then every project (soft-deleted or not) is deleted, its images cascading, so no image row
+  // still points at a file and the next J-15 run removes objects and rows.
+  await tx`
+    UPDATE files SET deleted_at = coalesce(deleted_at, now())
+    WHERE id IN (
+      SELECT pi.file_id FROM portfolio_images pi
+      JOIN portfolio_projects pp ON pp.id = pi.project_id
+      JOIN professionals pr ON pr.id = pp.professional_id
+      WHERE pr.user_id = ${userId})`;
+  await tx`
+    DELETE FROM portfolio_projects WHERE professional_id IN
+      (SELECT id FROM professionals WHERE user_id = ${userId})`;
   await tx`
     UPDATE professionals
     SET display_name = 'Former member', business_name = NULL, headline = NULL, bio = NULL,

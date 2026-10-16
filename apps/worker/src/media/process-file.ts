@@ -1,9 +1,18 @@
 import { createHash } from 'node:crypto';
-import { keys, sniffImage, type Storage, type Variant } from '@tatva/storage';
+import {
+  cropVersion,
+  keys,
+  sniffImage,
+  type CropRect,
+  type Storage,
+  type Variant,
+} from '@tatva/storage';
 import type { Logger } from 'pino';
 import type { Sql } from 'postgres';
 import sharp from 'sharp';
+import { renderCrop } from './crop-render';
 import { ModerationSetting, type ImageModerator } from './moderation';
+import { lockProjectsOfFile, runPortfolioHook, type PortfolioHookOutcome } from './portfolio-hook';
 
 /** 07 §3.6.1 `files_size_ck`. */
 const MAX_BYTES = 15_728_640;
@@ -16,7 +25,7 @@ const MODERATED = new Set(['cover', 'portfolio']);
 export type ProcessOutcome =
   | { result: 'skipped' }
   | { result: 'blocked'; reason: BlockReason }
-  | { result: 'processed'; moderation: Moderation };
+  | { result: 'processed'; moderation: Moderation; portfolio?: PortfolioHookOutcome };
 
 type Moderation = 'approved' | 'flagged' | 'pending' | 'not_applicable';
 
@@ -139,18 +148,38 @@ export async function processFile(deps: MediaDeps, fileId: string): Promise<Proc
     }
   }
 
-  await sql`
-    UPDATE files
-    SET scan_status = 'clean',
-        sniffed_mime = ${sniffed},
-        exif_stripped = true,
-        width = ${decoded.width},
-        height = ${decoded.height},
-        variants = ${JSON.stringify(variants)}::jsonb,
-        storage_key = ${variants.original},
-        moderation_status = CASE WHEN moderation_status = 'not_applicable'
-                                 THEN moderation_status ELSE ${moderation}::moderation_status END
-    WHERE id = ${file.id} AND scan_status = 'pending'`;
+  // The file update and the J-12 portfolio hook commit together; projects are locked first,
+  // as the API locks them (project row, then file row).
+  let portfolio: PortfolioHookOutcome | undefined;
+  await sql.begin(async (tx) => {
+    if (file.purpose === 'portfolio') await lockProjectsOfFile(tx, file.id);
+    const updated = await tx`
+      UPDATE files
+      SET scan_status = 'clean',
+          sniffed_mime = ${sniffed},
+          exif_stripped = true,
+          width = ${decoded.width},
+          height = ${decoded.height},
+          variants = ${JSON.stringify(variants)}::jsonb,
+          storage_key = ${variants.original},
+          moderation_status = CASE WHEN moderation_status = 'not_applicable'
+                                   THEN moderation_status ELSE ${moderation}::moderation_status END
+      WHERE id = ${file.id} AND scan_status = 'pending'
+      RETURNING moderation_status`;
+    const [row] = updated as unknown as { moderation_status: string }[];
+    if (row && file.purpose === 'portfolio') {
+      portfolio = await runPortfolioHook(tx, file.id, row.moderation_status);
+    }
+  });
   await storage.remove(incoming);
+  // A crop saved while the photo was still being checked is rendered now (D-P6-20).
+  if (file.purpose === 'portfolio') {
+    const cropped = await sql<{ id: string; crop: CropRect }[]>`
+      SELECT id, crop FROM portfolio_images WHERE file_id = ${file.id} AND crop IS NOT NULL`;
+    for (const image of cropped) {
+      await renderCrop({ sql, storage, log }, image.id, cropVersion(image.crop));
+    }
+  }
+  if (portfolio && portfolio.images > 0) return { result: 'processed', moderation, portfolio };
   return { result: 'processed', moderation };
 }

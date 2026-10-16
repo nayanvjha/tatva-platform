@@ -7,17 +7,25 @@ export const FILE_PURGE_JOB = 'j15-file-purge';
  * J-15 (07 §3.6.1 retention, 08 §2.7): uploads never completed are removed after 24 hours, and
  * soft-deleted files lose their objects and rows. Objects go first, so a crash leaves a row that
  * the next run retries, never an orphaned object without a row.
+ *
+ * P6 (D-P6-10): completed portfolio uploads never attached to a project are marked deleted after
+ * 24 hours (the app was closed between upload and attach), and a file's crop derivatives
+ * (D-P6-20) are removed with it. A file still referenced by a portfolio image is never purged.
  */
 export async function runFilePurge(
   sql: Sql,
   storage: Storage,
   batch = 200,
-): Promise<{ abandoned: number; deleted: number }> {
-  const rows = await sql<{ id: string; storage_key: string; deleted: boolean }[]>`
-    SELECT id, storage_key, deleted_at IS NOT NULL AS deleted
+): Promise<{ abandoned: number; deleted: number; unattached: number }> {
+  const unattached = await markUnattachedPortfolio(sql, batch);
+  const rows = await sql<
+    { id: string; storage_key: string; deleted: boolean; variants: Record<string, string> }[]
+  >`
+    SELECT id, storage_key, deleted_at IS NOT NULL AS deleted, variants
     FROM files
-    WHERE deleted_at IS NOT NULL
-       OR (upload_completed_at IS NULL AND created_at < now() - interval '24 hours')
+    WHERE (deleted_at IS NOT NULL
+       OR (upload_completed_at IS NULL AND created_at < now() - interval '24 hours'))
+      AND NOT EXISTS (SELECT 1 FROM portfolio_images pi WHERE pi.file_id = files.id)
     ORDER BY created_at
     LIMIT ${batch}`;
   let abandoned = 0;
@@ -26,7 +34,15 @@ export async function runFilePurge(
     const variantKeys = (['original', 'display', 'thumb'] as Variant[]).map((v) =>
       keys.variant(row.id, v),
     );
-    for (const key of new Set([keys.incoming(row.id), row.storage_key, ...variantKeys])) {
+    const cropKeys = [row.variants?.crop_display, row.variants?.crop_thumb].filter(
+      (k): k is string => typeof k === 'string',
+    );
+    for (const key of new Set([
+      keys.incoming(row.id),
+      row.storage_key,
+      ...variantKeys,
+      ...cropKeys,
+    ])) {
       await storage.remove(key);
       await storage.remove(key, 'media');
     }
@@ -35,5 +51,29 @@ export async function runFilePurge(
     if (row.deleted) deleted += 1;
     else abandoned += 1;
   }
-  return { abandoned, deleted };
+  return { abandoned, deleted, unattached };
+}
+
+/**
+ * Marks completed portfolio uploads older than 24 hours that no image uses as deleted. The rows
+ * are locked first and re-checked in a later statement, so an attach that held the file row
+ * (`FOR SHARE`) is seen, and an attach that comes after sees `deleted_at` and is refused.
+ */
+async function markUnattachedPortfolio(sql: Sql, batch: number): Promise<number> {
+  return sql.begin(async (tx) => {
+    const candidates = await tx<{ id: string }[]>`
+      SELECT id FROM files
+      WHERE purpose = 'portfolio' AND deleted_at IS NULL AND upload_completed_at IS NOT NULL
+        AND created_at < now() - interval '24 hours'
+        AND NOT EXISTS (SELECT 1 FROM portfolio_images pi WHERE pi.file_id = files.id)
+      ORDER BY created_at
+      LIMIT ${batch}
+      FOR UPDATE SKIP LOCKED`;
+    if (candidates.length === 0) return 0;
+    const marked = await tx`
+      UPDATE files SET deleted_at = now()
+      WHERE id IN ${tx(candidates.map((c) => c.id))}
+        AND NOT EXISTS (SELECT 1 FROM portfolio_images pi WHERE pi.file_id = files.id)`;
+    return marked.count;
+  });
 }

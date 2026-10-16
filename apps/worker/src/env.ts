@@ -17,9 +17,11 @@ export const WorkerEnv = z
      * image pending until staff approve it in the console (D-RW-04, the launch default on
      * Railway). `rekognition` asks Amazon Rekognition in `REKOGNITION_REGION`. `dev_approve`
      * approves every image and is refused outside local and test, like the dev SMS logger.
+     * `dev_marker` flags an image whose top-left 16 by 16 pixels are pure magenta and approves the
+     * rest (D-P6-17); also local and test only.
      */
     MODERATION_PROVIDER: z
-      .enum(['staff_review', 'rekognition', 'dev_approve'])
+      .enum(['staff_review', 'rekognition', 'dev_approve', 'dev_marker'])
       .default('staff_review'),
     REKOGNITION_REGION: z.string().min(1).default('ap-south-1'),
     ...storageEnvShape,
@@ -27,14 +29,14 @@ export const WorkerEnv = z
   .superRefine((env, ctx) => {
     checkStorageEnv(env, ctx);
     if (
-      env.MODERATION_PROVIDER === 'dev_approve' &&
+      (env.MODERATION_PROVIDER === 'dev_approve' || env.MODERATION_PROVIDER === 'dev_marker') &&
       env.APP_ENV !== 'local' &&
       env.APP_ENV !== 'test'
     ) {
       ctx.addIssue({
         code: 'custom',
         path: ['MODERATION_PROVIDER'],
-        message: 'dev_approve is allowed only in local and test',
+        message: `${env.MODERATION_PROVIDER} is allowed only in local and test`,
       });
     }
   });

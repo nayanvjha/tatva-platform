@@ -1,20 +1,30 @@
 import * as Sentry from '@sentry/node';
 import { createDb } from '@tatva/db';
-import { MEDIA_QUEUE, PROCESS_FILE_JOB, Storage, type ProcessFileData } from '@tatva/storage';
+import {
+  CROP_RENDER_JOB,
+  MEDIA_QUEUE,
+  PROCESS_FILE_JOB,
+  Storage,
+  type CropRenderData,
+  type ProcessFileData,
+} from '@tatva/storage';
 import { Queue, Worker } from 'bullmq';
 import { Redis } from 'ioredis';
 import pino from 'pino';
 import { loadWorkerEnv, type WorkerEnv } from './env';
 import { DELETION_JOB, runDeletion } from './jobs/deletion';
 import { PURGE_JOB, runPurge } from './jobs/purge';
+import { renderCrop } from './media/crop-render';
 import {
   DevApproveModerator,
+  DevMarkerModerator,
   RekognitionModerator,
   StaffReviewModerator,
   type ImageModerator,
 } from './media/moderation';
 import { processFile } from './media/process-file';
 import { FILE_PURGE_JOB, runFilePurge } from './media/purge-files';
+import { PORTFOLIO_PURGE_JOB, runPortfolioPurge } from './media/purge-portfolio';
 import { QUEUE, SCHEDULE } from './queues';
 
 async function main(): Promise<void> {
@@ -42,6 +52,7 @@ async function main(): Promise<void> {
     staff_review: () => new StaffReviewModerator(),
     rekognition: () => new RekognitionModerator(env.REKOGNITION_REGION),
     dev_approve: () => new DevApproveModerator(),
+    dev_marker: () => new DevMarkerModerator(),
   };
   const moderator = moderators[env.MODERATION_PROVIDER]();
 
@@ -58,6 +69,11 @@ async function main(): Promise<void> {
       name: PURGE_JOB,
       opts: { removeOnComplete: 100, removeOnFail: 500 },
     },
+  );
+  await maintenance.upsertJobScheduler(
+    PORTFOLIO_PURGE_JOB,
+    { pattern: SCHEDULE.daily, tz: 'UTC' },
+    { name: PORTFOLIO_PURGE_JOB, opts: { removeOnComplete: 100, removeOnFail: 500 } },
   );
   await maintenance.upsertJobScheduler(
     DELETION_JOB,
@@ -81,6 +97,11 @@ async function main(): Promise<void> {
         log.info({ job: job.name, ...result }, 'file purge completed');
         return result;
       }
+      if (job.name === PORTFOLIO_PURGE_JOB) {
+        const result = await runPortfolioPurge(db.sql);
+        log.info({ job: job.name, ...result }, 'portfolio purge completed');
+        return result;
+      }
       if (job.name === DELETION_JOB) {
         const result = await runDeletion(db.sql);
         log.info({ job: job.name, ...result }, 'deletion completed');
@@ -91,13 +112,22 @@ async function main(): Promise<void> {
     { connection, concurrency: 1 },
   );
   // J-12: two files at a time keeps sharp's memory bounded on a small box.
-  const media = new Worker<ProcessFileData>(
+  const media = new Worker<ProcessFileData | CropRenderData>(
     MEDIA_QUEUE,
     async (job) => {
-      if (job.name !== PROCESS_FILE_JOB) throw new Error(`unknown job ${job.name}`);
-      const outcome = await processFile({ sql: db.sql, storage, moderator, log }, job.data.fileId);
-      log.info({ job: job.name, fileId: job.data.fileId, ...outcome }, 'file processed');
-      return outcome;
+      if (job.name === PROCESS_FILE_JOB) {
+        const { fileId } = job.data as ProcessFileData;
+        const outcome = await processFile({ sql: db.sql, storage, moderator, log }, fileId);
+        log.info({ job: job.name, fileId, ...outcome }, 'file processed');
+        return outcome;
+      }
+      if (job.name === CROP_RENDER_JOB) {
+        const { imageId, version } = job.data as CropRenderData;
+        const outcome = await renderCrop({ sql: db.sql, storage, log }, imageId, version);
+        log.info({ job: job.name, imageId, ...outcome }, 'crop render done');
+        return outcome;
+      }
+      throw new Error(`unknown job ${job.name}`);
     },
     { connection, concurrency: 2 },
   );

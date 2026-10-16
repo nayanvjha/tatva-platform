@@ -1,4 +1,5 @@
 import { DetectModerationLabelsCommand, RekognitionClient } from '@aws-sdk/client-rekognition';
+import sharp from 'sharp';
 import { z } from 'zod';
 
 /** `moderation.image` setting (07 §10 settings): confidence floor and the categories that hold. */
@@ -84,5 +85,42 @@ export class StaffReviewModerator implements ImageModerator {
 export class DevApproveModerator implements ImageModerator {
   check(): Promise<ModerationResult> {
     return Promise.resolve({ flagged: false, categories: [] });
+  }
+}
+
+/** Size of the dev marker square, from the top-left corner (D-P6-17). */
+const MARKER_EDGE = 16;
+/** JPEG re-encoding moves channel values a little; the marker stays far from any real photo. */
+const MARKER_TOLERANCE = 24;
+
+/**
+ * Local and test only (refused elsewhere by the env schema, D-P6-17, D-P6-28): flags an image
+ * whose top-left 16 by 16 pixels are pure magenta (#FF00FF) and approves everything else, so the
+ * held flows can be walked on a device without an automated moderator. The check reads the
+ * display derivative, whose JPEG chroma blends the marker's edge with its neighbours, so a marker
+ * painted on a photo should be at least 32 by 32 pixels (the test fixture's is).
+ */
+export class DevMarkerModerator implements ImageModerator {
+  async check(image: Buffer): Promise<ModerationResult> {
+    const meta = await sharp(image).metadata();
+    if ((meta.width ?? 0) < MARKER_EDGE || (meta.height ?? 0) < MARKER_EDGE) {
+      return { flagged: false, categories: [] };
+    }
+    const { data, info } = await sharp(image)
+      .extract({ left: 0, top: 0, width: MARKER_EDGE, height: MARKER_EDGE })
+      .removeAlpha()
+      .raw()
+      .toBuffer({ resolveWithObject: true });
+    let marked = true;
+    for (let i = 0; i < data.length; i += info.channels) {
+      const [r, g, b] = [data[i]!, data[i + 1]!, data[i + 2]!];
+      if (r < 255 - MARKER_TOLERANCE || g > MARKER_TOLERANCE || b < 255 - MARKER_TOLERANCE) {
+        marked = false;
+        break;
+      }
+    }
+    return marked
+      ? { flagged: true, categories: ['dev_marker'] }
+      : { flagged: false, categories: [] };
   }
 }
