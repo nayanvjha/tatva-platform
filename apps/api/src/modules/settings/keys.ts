@@ -6,6 +6,27 @@ export const SETTING = {
   maintenance: { key: 'maintenance', schema: MaintenanceSetting },
   appVersions: { key: 'app.versions', schema: AppVersionsSetting },
   essentialPurposes: { key: 'consent.essential_purposes', schema: z.array(z.string()) },
+  verificationRequirements: {
+    key: 'verification.requirements',
+    schema: z
+      .object({
+        documents: z.array(
+          z
+            .object({
+              doc_type: z.string(),
+              one_of: z.array(z.string()).optional(),
+              required: z.boolean(),
+            })
+            .passthrough(),
+        ),
+        references_required: z.number().int().min(0),
+      })
+      .passthrough(),
+  },
+  professionalLimits: {
+    key: 'limits.professional',
+    schema: z.object({ min_onboarding_images: z.number().int().min(0) }).passthrough(),
+  },
   rateLimits: {
     key: 'limits.rate',
     schema: z

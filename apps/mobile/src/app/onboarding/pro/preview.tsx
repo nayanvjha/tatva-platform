@@ -1,155 +1,403 @@
+import { ProfessionalUpdateResult, type ProfessionalSelf } from '@tatva/contracts';
 import type { Href } from 'expo-router';
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback } from 'react';
-import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Clock, EyeOff, Image as ImageIcon, MapPin } from 'lucide-react-native';
+import { useCallback, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
-import { Card } from '@/components/Display';
+import { Avatar, StatusPill, STATUS, Tag } from '@/components/Display';
 import { Row, Stack } from '@/components/Layout';
-import { Banner, ErrorState, Skeleton } from '@/components/States';
-import { TaskScreen } from '@/components/TaskScreen';
+import { Dialog, useToast } from '@/components/Overlays';
+import { Bone, Bones, DashedBox, FinishList, LinkAction } from '@/components/pro/parts';
+import { ProScreen } from '@/components/pro/ProScreen';
+import { ProgressSteps } from '@/components/ProgressSteps';
+import { Banner, ErrorState, useOffline } from '@/components/States';
 import { Text } from '@/components/Text';
-import { MISSING_LABEL, MISSING_LATER, useProfessional } from '@/lib/professional';
+import { api } from '@/lib/api';
+import { messageFor } from '@/lib/errors';
+import { shortDate, shownCategories, useProfessionalRole } from '@/lib/pro-onboarding';
+import {
+  cachedProfessional,
+  MISSING_LABEL,
+  MISSING_LATER,
+  MISSING_ORDER,
+  useProfessional,
+} from '@/lib/professional';
 import { color, radius, size, space } from '@/theme';
 
-function Section({
-  title,
-  edit,
-  empty,
-  children,
-}: {
-  title: string;
-  edit: Href;
-  empty?: boolean;
-  children?: ReactNode;
-}) {
+/** Total seeded Gurugram localities; holding them all reads "All of Gurugram" (P-07 long content). */
+const ALL_LOCALITIES = 26;
+
+const P07_ROUTE: Partial<Record<string, Href>> = {
+  business_name: '/pro/profile',
+  bio: '/pro/profile',
+  primary_category: '/onboarding/pro/category?from=preview',
+  services: '/onboarding/pro/services?from=preview',
+  localities: '/onboarding/pro/area?from=preview',
+};
+
+const timeOf = (at: number) =>
+  new Intl.DateTimeFormat('en-IN', {
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true,
+    timeZone: 'Asia/Kolkata',
+  })
+    .format(new Date(at))
+    .toLowerCase();
+
+/**
+ * P-07 Profile preview (pro-profile sheet): the profile as H-32 renders it for a homeowner, under
+ * a pinned frame that says who can see it today. Onboarding chrome ("Step 7 of 7: Preview", no
+ * tab bar) until onboarding is complete. The verification frames after submission (in review
+ * actions, needs more, not approved, verified, suspended, share) arrive with verification (P7).
+ */
+export default function PreviewStep() {
+  const toast = useToast();
+  const offline = useOffline();
+  const role = useProfessionalRole();
+  const { pro: live, error, errorCode, reload, refresh, loading } = useProfessional();
+  const [finishing, setFinishing] = useState(false);
+  useFocusEffect(useCallback(() => refresh(), [refresh]));
+
+  // Only a connection failure falls back to this session's last read; a server error never shows
+  // older data (pro-profile "Load failed").
+  const cache = error && !errorCode ? cachedProfessional() : null;
+  const pro = live ?? cache?.pro ?? null;
+  const stale = !live && !!cache;
+  const onboarding = pro ? pro.onboarding_completed_at === null : true;
+  const editOff = stale || offline;
+
+  async function done() {
+    if (pro && onboarding && !stale) {
+      setFinishing(true);
+      try {
+        await api.request('/professionals/me', {
+          method: 'PATCH',
+          body: { onboarding_completed: true },
+          schema: ProfessionalUpdateResult,
+        });
+      } catch (err) {
+        setFinishing(false);
+        toast(messageFor(err));
+        return;
+      }
+      setFinishing(false);
+    }
+    router.replace('/home');
+  }
+
+  const deletion = role.me?.deletion?.execute_after ?? null;
+  const frame = !pro ? (
+    loading ? (
+      <Bones label="Loading your preview">
+        <View style={styles.frameSkeleton}>
+          <Bone width={size.iconMd} height={size.iconMd} round />
+          <View style={styles.flex}>
+            <Bone width={168} height={space[12] + space[2]} />
+            <Bone width="92%" height={space[12]} />
+          </View>
+        </View>
+      </Bones>
+    ) : null
+  ) : pro.public_reason === 'deletion_pending' || role.me?.status === 'deletion_pending' ? (
+    <Banner
+      global
+      tone="neutral"
+      icon={EyeOff}
+      title={
+        deletion
+          ? `Your profile is hidden until ${shortDate(deletion)}, when your account is deleted`
+          : 'Your profile is hidden until your account is deleted'
+      }
+    />
+  ) : pro.verification_status === 'pending' ? (
+    <Banner
+      global
+      tone="info"
+      icon={Clock}
+      title="Only you can see this"
+      message="We're checking your documents. We usually review within 24 hours."
+    />
+  ) : (
+    <Banner
+      global
+      tone="neutral"
+      icon={EyeOff}
+      title="Only you can see this"
+      message="Homeowners see only verified professionals. Submit your documents to start the check."
+    />
+  );
+
+  const status = pro ? STATUS[`verification.${pro.verification_status}`] : undefined;
+  const missing = pro
+    ? MISSING_ORDER.filter((m) => pro.profile_missing_items.includes(m)).map((m) => ({
+        label: MISSING_LABEL[m],
+        later: MISSING_LATER[m],
+        onPress: P07_ROUTE[m] && !editOff ? () => router.push(P07_ROUTE[m]!) : undefined,
+      }))
+    : [];
+
   return (
-    <Stack gap={8}>
-      <Row justify="space-between">
-        <Text variant="label">{title}</Text>
-        <Pressable accessibilityRole="link" hitSlop={space[8]} onPress={() => router.push(edit)}>
-          <Text variant="label" tone="link">
-            {empty ? 'Add' : 'Edit'}
-          </Text>
-        </Pressable>
-      </Row>
-      {empty ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`Add ${title.toLowerCase()}`}
-          style={styles.dashed}
-          onPress={() => router.push(edit)}
-        >
-          <Text variant="small" tone="secondary">
-            Add
-          </Text>
-        </Pressable>
+    <ProScreen
+      appBarTitle="Preview"
+      trailing={
+        !onboarding && status ? (
+          <View style={styles.pill}>
+            <StatusPill tone={status.tone} icon={status.icon} label={status.label} />
+          </View>
+        ) : undefined
+      }
+      belowBar={
+        onboarding ? (
+          <View style={styles.steps}>
+            <ProgressSteps step={7} total={7} label="Preview" />
+          </View>
+        ) : undefined
+      }
+      banner={frame}
+      footer={
+        <Button
+          label="Done"
+          size="md"
+          loading={finishing}
+          loadingLabel="Saving"
+          onPress={() => void done()}
+        />
+      }
+    >
+      {stale && cache ? (
+        <Text variant="caption" tone="tertiary">
+          Last updated {timeOf(cache.at)}. Connect to the internet to continue.
+        </Text>
+      ) : null}
+      {error && !pro && errorCode !== 'ROLE_REQUIRED' ? (
+        <ErrorState
+          title="We couldn't load your preview. Your details are saved."
+          message="Check your connection and try again."
+          onRetry={reload}
+        />
+      ) : !pro ? (
+        loading ? (
+          <PreviewSkeleton />
+        ) : null
       ) : (
-        children
+        <>
+          {missing.length ? <FinishList title="Still to add" eyebrow card items={missing} /> : null}
+          <Profile pro={pro} editOff={editOff} />
+        </>
       )}
-    </Stack>
+      <Dialog
+        visible={role.mismatch || errorCode === 'ROLE_REQUIRED'}
+        title="You're using Tatva as a homeowner"
+        body="Switch to your professional side to preview this profile."
+        confirmLabel="Switch to Professional"
+        submittingLabel="Switching"
+        submitting={role.switching}
+        error={role.error}
+        cancelLabel="Not now"
+        onConfirm={() => void role.switchToProfessional().then((ok) => ok && reload())}
+        onCancel={() => router.back()}
+      />
+    </ProScreen>
   );
 }
 
-/**
- * P-07 Profile preview (04 P-07): the profile as homeowners will see it once verified, with an
- * edit link per section and the named items still missing. Cover photo and projects arrive in
- * P5 and P6.
- */
-export default function PreviewStep() {
-  const { pro, error, reload, loading } = useProfessional();
-  useFocusEffect(useCallback(() => reload(), [reload]));
+/** The H-32 body in preview: no badge, every part with its Edit link, the contact action inert. */
+function Profile({ pro, editOff }: { pro: ProfessionalSelf; editOff: boolean }) {
+  const go = (href: Href) => () => router.push(href);
+  const first = pro.display_name.split(/\s+/)[0] ?? pro.display_name;
+  const area =
+    pro.localities.length >= ALL_LOCALITIES
+      ? 'All of Gurugram'
+      : pro.localities.map((l) => l.name).join(', ');
+  const years =
+    pro.years_experience != null
+      ? `${pro.years_experience} ${pro.years_experience === 1 ? 'year' : 'years'}`
+      : null;
   return (
-    <TaskScreen
-      title="Your profile"
-      footer={<Button label="Done" onPress={() => router.replace('/home')} />}
-    >
-      <Banner
-        tone="info"
-        title="Preview: only you can see this."
-        message="Your profile goes public when you're verified."
-      />
-      {error ? (
-        <ErrorState
-          title="We couldn't load your preview."
-          message="Your details are saved. Try again."
-          onRetry={reload}
-        />
-      ) : loading || !pro ? (
-        <Skeleton lines={8} />
-      ) : (
-        <Stack gap={24}>
-          <Card>
-            <Text variant="title3">{pro.display_name}</Text>
-            {pro.business_name ? (
-              <Text variant="body" tone="secondary">
-                {pro.business_name}
-              </Text>
-            ) : null}
-            {pro.headline ? <Text variant="body">{pro.headline}</Text> : null}
-          </Card>
-          <Section title="What you do" edit="/onboarding/pro/category?from=preview">
-            <Text variant="body">{pro.categories.map((c) => c.name).join(', ')}</Text>
-            <Text variant="small" tone="secondary">
-              {[
-                pro.years_experience != null
-                  ? `${pro.years_experience} ${pro.years_experience === 1 ? 'year' : 'years'} of experience`
-                  : null,
-                pro.team_size != null ? `Team of ${pro.team_size}` : null,
-              ]
-                .filter(Boolean)
-                .join(' · ')}
+    <View style={styles.body}>
+      <View accessibilityRole="image" accessibilityLabel="No cover photo yet" style={styles.cover}>
+        <ImageIcon size={size.iconLg} strokeWidth={size.iconStroke} color={color.textTertiary} />
+      </View>
+      <Stack gap={12} style={styles.section}>
+        <Row justify="space-between" align="flex-end" style={styles.over}>
+          <View style={styles.ring}>
+            <Avatar name={pro.display_name} uri={pro.cover_image_url} size="lg" />
+          </View>
+          <LinkAction
+            label="Edit"
+            accessibilityLabel="Edit name and business"
+            disabled={editOff}
+            onPress={go('/pro/profile')}
+          />
+        </Row>
+        <Stack gap={4}>
+          <Text variant="title1" accessibilityRole="header">
+            {pro.display_name}
+          </Text>
+          {pro.business_name ? (
+            <Text variant="body" tone="secondary">
+              {pro.business_name}
             </Text>
-          </Section>
-          <Section
-            title="Where you work"
-            edit="/onboarding/pro/area?from=preview"
-            empty={pro.localities.length === 0}
-          >
-            <Text variant="body">
-              {pro.localities.length >= 26
-                ? 'All of Gurugram'
-                : pro.localities.map((l) => l.name).join(', ')}
-            </Text>
-          </Section>
-          <Section
-            title="Services"
-            edit="/onboarding/pro/services?from=preview"
-            empty={pro.services.length === 0}
-          >
-            <Text variant="body">{pro.services.map((s) => s.name).join(', ')}</Text>
-          </Section>
-          <Section title="About" edit="/pro/profile" empty={!pro.bio}>
-            <Text variant="body">{pro.bio}</Text>
-          </Section>
-          {pro.profile_missing_items.length > 0 ? (
-            <Stack gap={8}>
-              <Text variant="label">Still to do</Text>
-              <View>
-                {pro.profile_missing_items.map((item) => (
-                  <Text key={item} variant="body">
-                    {MISSING_LABEL[item]}
-                    {MISSING_LATER[item] ? (
-                      <Text variant="small" tone="secondary">{` ${MISSING_LATER[item]}`}</Text>
-                    ) : null}
-                  </Text>
-                ))}
-              </View>
-            </Stack>
           ) : null}
         </Stack>
-      )}
-    </TaskScreen>
+        <Row gap={8} wrap>
+          {shownCategories(pro).map((c) => (
+            <Tag key={c.id} label={c.name} />
+          ))}
+        </Row>
+        <Row justify="space-between" align="flex-start">
+          <View style={styles.loc}>
+            <MapPin size={size.iconSm} strokeWidth={size.iconStroke} color={color.textTertiary} />
+            <Text variant="small" tone="secondary" style={styles.flex}>
+              {area || 'No areas yet'}
+            </Text>
+          </View>
+          <LinkAction
+            label="Edit"
+            accessibilityLabel="Edit service area"
+            disabled={editOff}
+            onPress={go('/onboarding/pro/area?from=preview')}
+          />
+        </Row>
+        <Row gap={16}>
+          {years ? <Text variant="small">{years}</Text> : null}
+          {pro.team_size != null ? <Text variant="small">Team of {pro.team_size}</Text> : null}
+        </Row>
+        <View style={styles.gap} />
+        <Heading title="Work" what="portfolio" editOff={editOff} onEdit={go('/portfolio')} />
+        <DashedBox>
+          <Text variant="small" tone="secondary">
+            Your first project will appear here once it is published
+          </Text>
+          <LinkAction label="Open portfolio" disabled={editOff} onPress={go('/portfolio')} />
+        </DashedBox>
+        <View style={styles.gap} />
+        <Heading title="About" what="bio" editOff={editOff} onEdit={go('/pro/profile')} />
+        {pro.bio ? (
+          <Text variant="body">{pro.bio}</Text>
+        ) : (
+          <DashedBox>
+            <LinkAction label="Add a short bio" disabled={editOff} onPress={go('/pro/profile')} />
+          </DashedBox>
+        )}
+        <View style={styles.gap} />
+        <Heading
+          title="Services"
+          what="services"
+          editOff={editOff}
+          onEdit={go('/onboarding/pro/services?from=preview')}
+        />
+        {pro.services.length ? (
+          <Row gap={8} wrap>
+            {pro.services.map((s) => (
+              <Tag key={s.id} label={s.name} />
+            ))}
+          </Row>
+        ) : (
+          <DashedBox>
+            <LinkAction
+              label="Add the services you offer"
+              disabled={editOff}
+              onPress={go('/onboarding/pro/services?from=preview')}
+            />
+          </DashedBox>
+        )}
+        <View style={styles.gap} />
+        <Text variant="caption" tone="tertiary">
+          Tatva never shares phone numbers. Message {first} here to start.
+        </Text>
+        <Button
+          label={`Message ${first}`}
+          variant="secondary"
+          disabled
+          accessibilityHint="Unavailable: homeowners see this button once you're verified"
+          onPress={() => undefined}
+        />
+        <Text variant="caption" tone="tertiary">
+          Preview only. Homeowners see this button once you&apos;re verified
+        </Text>
+      </Stack>
+    </View>
+  );
+}
+
+function Heading({
+  title,
+  what,
+  editOff,
+  onEdit,
+}: {
+  title: string;
+  what: string;
+  editOff: boolean;
+  onEdit: () => void;
+}) {
+  return (
+    <Row justify="space-between">
+      <Text variant="title3" accessibilityRole="header">
+        {title}
+      </Text>
+      <LinkAction
+        label="Edit"
+        accessibilityLabel={`Edit ${what}`}
+        disabled={editOff}
+        onPress={onEdit}
+      />
+    </Row>
+  );
+}
+
+function PreviewSkeleton() {
+  return (
+    <Bones label="Loading your preview">
+      <Bone height={space[80] * 3} />
+      <Bone width={size.avatar.lg} height={size.avatar.lg} round />
+      <Bone width="70%" height={space[24] + space[2]} />
+      <Bone width="50%" height={space[12] + space[2]} />
+      <Row gap={8}>
+        <Bone width={120} height={space[24] + space[4]} round />
+        <Bone width={88} height={space[24] + space[4]} round />
+        <Bone width={96} height={space[24] + space[4]} round />
+      </Row>
+      <Bone height={space[80] * 2} />
+    </Bones>
   );
 }
 
 const styles = StyleSheet.create({
-  dashed: {
-    borderWidth: size.hairline,
-    borderStyle: 'dashed',
-    borderColor: color.borderDefault,
-    borderRadius: radius.tile,
-    padding: space[16],
-    alignItems: 'center',
+  flex: { flex: 1 },
+  steps: { paddingHorizontal: size.gutter, paddingBottom: space[12] },
+  pill: { paddingRight: space[12] },
+  frameSkeleton: {
+    flexDirection: 'row',
+    gap: space[12],
+    paddingVertical: space[12],
+    paddingHorizontal: space[20],
+    backgroundColor: color.bgSubtle,
   },
+  body: { marginHorizontal: -size.gutter },
+  cover: {
+    width: '100%',
+    aspectRatio: 4 / 3,
+    backgroundColor: color.bgSunken,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  section: { paddingHorizontal: size.gutter, paddingTop: space[16], paddingBottom: space[24] },
+  over: { marginTop: -space[48] },
+  ring: {
+    borderWidth: space[2] + size.hairline,
+    borderColor: color.bgPage,
+    borderRadius: radius.ctl,
+  },
+  loc: {
+    flex: 1,
+    flexDirection: 'row',
+    gap: space[8],
+    alignItems: 'flex-start',
+    paddingTop: space[12],
+  },
+  gap: { height: space[16] },
 });

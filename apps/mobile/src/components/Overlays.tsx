@@ -93,6 +93,7 @@ export function Dialog({
   title,
   body,
   confirmLabel,
+  cancelLabel = 'Cancel',
   submittingLabel,
   onConfirm,
   onCancel,
@@ -108,6 +109,8 @@ export function Dialog({
   title: string;
   body: string;
   confirmLabel: string;
+  /** The way out, restating it when the kit dialog does ("Keep", "Not now"). */
+  cancelLabel?: string;
   /** Present participle while submitting, e.g. "Deleting project". */
   submittingLabel?: string;
   onConfirm: () => void;

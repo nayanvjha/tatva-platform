@@ -1,0 +1,462 @@
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import type { ProfessionalSelf } from '@tatva/contracts';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import PreviewStep from '@/app/onboarding/pro/preview';
+import EditProfile from '@/app/pro/profile';
+import { ToastProvider } from '@/components/Overlays';
+import type * as ApiModule from '@/lib/api';
+import type React from 'react';
+import type { UploadPhase } from '@/lib/upload';
+
+// Tests live outside src/app so expo-router never treats them as routes.
+type RequestOpts = { method?: string; body?: unknown };
+const mockRequest = jest.fn<Promise<unknown>, [string, RequestOpts?]>();
+jest.mock('@/lib/api', () => {
+  const actual = jest.requireActual<typeof ApiModule>('@/lib/api');
+  return {
+    ...actual,
+    api: { request: (path: string, opts?: RequestOpts) => mockRequest(path, opts) },
+  };
+});
+
+const mockPush = jest.fn<void, unknown[]>();
+const mockReplace = jest.fn<void, unknown[]>();
+const mockBack = jest.fn<void, []>();
+jest.mock('expo-router', () => ({
+  router: {
+    push: (...a: unknown[]) => {
+      mockPush(...a);
+    },
+    replace: (...a: unknown[]) => {
+      mockReplace(...a);
+    },
+    back: () => {
+      mockBack();
+    },
+    canGoBack: () => true,
+  },
+  useLocalSearchParams: () => ({}),
+  useFocusEffect: () => undefined,
+  useNavigation: () => ({ addListener: () => () => undefined, dispatch: jest.fn() }),
+}));
+
+let mockActiveRole: 'homeowner' | 'professional' = 'professional';
+let mockDeletion: { execute_after: string } | null = null;
+jest.mock('@/lib/auth', () => ({
+  useAuth: () => ({
+    state: {
+      kind: 'signed_in',
+      me: {
+        active_role: mockActiveRole,
+        roles: ['homeowner', 'professional'],
+        status: mockDeletion ? 'deletion_pending' : 'active',
+        deletion: mockDeletion,
+      },
+    },
+    setMe: jest.fn(),
+    forget: jest.fn(() => Promise.resolve()),
+  }),
+}));
+
+// The photo flow has its own tests (upload.test.tsx); here a stand-in reports a phase.
+let mockPhotoPhase: UploadPhase = 'idle';
+jest.mock('@/components/ProfileImage', () => ({
+  ProfileImage: ({ onPhase }: { onPhase?: (p: UploadPhase) => void }) => {
+    const { useEffect: mockUseEffect } = jest.requireActual<typeof React>('react');
+    mockUseEffect(() => onPhase?.(mockPhotoPhase), [onPhase]);
+    return null;
+  },
+}));
+
+const { ApiError, NetworkError } = jest.requireActual<typeof ApiModule>('@/lib/api');
+const apiError = (code: string, status: number, details: Record<string, unknown> = {}) =>
+  Promise.reject(new ApiError(code as never, status, 'r', details));
+
+const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+const cat = (n: number, name: string, coa = false) => ({
+  id: id(n),
+  slug: name.toLowerCase(),
+  name,
+  description: null,
+  sort_order: n,
+  requires_registration: coa ? ('coa' as const) : null,
+  version: 1,
+});
+const DESIGNER = cat(1, 'Interior Designer');
+const ARCHITECT = cat(4, 'Architect', true);
+const loc = (n: number, name: string) => ({
+  id: id(100 + n),
+  slug: `l${n}`,
+  name,
+  zone: null,
+  sort_order: n,
+});
+
+const PRO: ProfessionalSelf = {
+  id: id(900),
+  slug: 'meera-khanna',
+  display_name: 'Meera Khanna',
+  business_name: 'Khanna Design Studio',
+  headline: 'Kitchens and full-home interiors',
+  bio: 'We design calm, practical homes.',
+  primary_category: DESIGNER,
+  categories: [DESIGNER],
+  services: [],
+  localities: [
+    loc(1, 'DLF Phase 2'),
+    loc(2, 'Sushant Lok'),
+    loc(3, 'Golf Course Road'),
+    loc(4, 'Sector 54'),
+    loc(5, 'Sohna Road'),
+  ],
+  years_experience: 11,
+  team_size: 6,
+  cover_file_id: null,
+  cover_image_url: null,
+  verification: { verified_at: null, checked_doc_types: [], coa_checked_at: null },
+  projects: [],
+  gstin: null,
+  coa_registration_no: null,
+  coa_checked_at: null,
+  verification_status: 'not_started',
+  verified_at: null,
+  onboarding_step: 'P-07',
+  onboarding_completed_at: null,
+  profile_missing_items: ['services', 'portfolio_images', 'verification_documents'],
+  publishing_suspended_at: null,
+  pending_changes: {},
+  own_projects: [],
+  public: false,
+  public_reason: 'not_verified',
+};
+
+const metrics = {
+  frame: { x: 0, y: 0, width: 390, height: 844 },
+  insets: { top: 0, left: 0, right: 0, bottom: 0 },
+};
+const show = (ui: React.ReactElement) =>
+  render(
+    <SafeAreaProvider initialMetrics={metrics}>
+      <ToastProvider>{ui}</ToastProvider>
+    </SafeAreaProvider>,
+  );
+type Route = (opts?: RequestOpts) => Promise<unknown>;
+function serve(routes: Record<string, Route>) {
+  mockRequest.mockImplementation((path, opts) => {
+    const key = `${opts?.method ?? 'GET'} ${path}`;
+    const hit =
+      routes[key] ??
+      routes[path] ??
+      (path.endsWith('/services') ? () => Promise.resolve({ data: [] }) : undefined);
+    return hit ? hit(opts) : Promise.reject(new Error(`unexpected ${key}`));
+  });
+}
+const ok = (v: unknown) => () => Promise.resolve(v);
+const press = async (name: string | RegExp) => {
+  await act(async () => {
+    fireEvent.press(screen.getByRole('button', { name }));
+    await Promise.resolve();
+  });
+};
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const netinfo = () => require('@react-native-community/netinfo') as { __emit: (s: object) => void };
+
+beforeEach(() => {
+  mockRequest.mockReset();
+  mockPush.mockReset();
+  mockReplace.mockReset();
+  mockBack.mockReset();
+  mockActiveRole = 'professional';
+  mockDeletion = null;
+  mockPhotoPhase = 'idle';
+  act(() => netinfo().__emit({ isConnected: true, isInternetReachable: true }));
+});
+
+describe('P-07 profile preview', () => {
+  it('onboarding: Step 7 of 7, the frame, Still to add, the H-32 body and Done completes', async () => {
+    serve({
+      'GET /professionals/me': ok(PRO),
+      'PATCH /professionals/me': ok({ professional: PRO, review_required: false }),
+    });
+    show(<PreviewStep />);
+    expect(await screen.findByText('Meera Khanna')).toBeTruthy();
+    expect(screen.getByText('Preview')).toBeTruthy();
+    expect(screen.getByLabelText('Step 7 of 7: Preview')).toBeTruthy();
+    expect(screen.getByText('Only you can see this')).toBeTruthy();
+    expect(
+      screen.getByText(
+        'Homeowners see only verified professionals. Submit your documents to start the check.',
+      ),
+    ).toBeTruthy();
+    expect(screen.getByText('Still to add')).toBeTruthy();
+    expect(screen.getByText('Add at least 3 project photos')).toBeTruthy();
+    expect(screen.getByText('Submit your verification documents')).toBeTruthy();
+    expect(screen.getByText('Khanna Design Studio')).toBeTruthy();
+    expect(screen.getByText('11 years')).toBeTruthy();
+    expect(screen.getByText('Team of 6')).toBeTruthy();
+    expect(screen.getByText('Work')).toBeTruthy();
+    expect(
+      screen.getByText('Your first project will appear here once it is published'),
+    ).toBeTruthy();
+    expect(screen.getByText('We design calm, practical homes.')).toBeTruthy();
+    const message = screen.getByRole('button', { name: 'Message Meera' });
+    expect(message.props.accessibilityState).toMatchObject({ disabled: true });
+    expect(
+      screen.getByText("Preview only. Homeowners see this button once you're verified"),
+    ).toBeTruthy();
+    // The row in "Still to add" and the empty Services box both go to P-04.
+    for (const b of screen.getAllByRole('button', { name: 'Add the services you offer' }))
+      fireEvent.press(b);
+    expect(mockPush).toHaveBeenCalledWith('/onboarding/pro/services?from=preview');
+    fireEvent.press(screen.getByRole('button', { name: 'Edit service area' }));
+    expect(mockPush).toHaveBeenCalledWith('/onboarding/pro/area?from=preview');
+    await press('Done');
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/home'));
+    const patch = mockRequest.mock.calls.find(([, o]) => o?.method === 'PATCH');
+    expect(patch?.[1]?.body).toEqual({ onboarding_completed: true });
+  });
+
+  it('the Architect title waits for the Council of Architecture check', async () => {
+    serve({ 'GET /professionals/me': ok({ ...PRO, categories: [DESIGNER, ARCHITECT] }) });
+    show(<PreviewStep />);
+    expect(await screen.findByText('Interior Designer')).toBeTruthy();
+    expect(screen.queryByText('Architect')).toBeNull();
+  });
+
+  it('empty bio: a dashed box with its one link', async () => {
+    serve({ 'GET /professionals/me': ok({ ...PRO, bio: null }) });
+    show(<PreviewStep />);
+    fireEvent.press(await screen.findByRole('button', { name: 'Add a short bio' }));
+    expect(mockPush).toHaveBeenCalledWith('/pro/profile');
+  });
+
+  it('load failed: the ErrorState; Done still leaves', async () => {
+    serve({ 'GET /professionals/me': () => apiError('INTERNAL', 500) });
+    show(<PreviewStep />);
+    expect(
+      await screen.findByText("We couldn't load your preview. Your details are saved."),
+    ).toBeTruthy();
+    await press('Done');
+    expect(mockReplace).toHaveBeenCalledWith('/home');
+  });
+
+  it('offline: the cached preview, dated, with Edit links off', async () => {
+    serve({ 'GET /professionals/me': ok(PRO) });
+    const first = show(<PreviewStep />);
+    await screen.findByText('Meera Khanna');
+    first.unmount();
+    serve({ 'GET /professionals/me': () => Promise.reject(new NetworkError('r', false)) });
+    show(<PreviewStep />);
+    expect(
+      await screen.findByText(/^Last updated .*Connect to the internet to continue\.$/),
+    ).toBeTruthy();
+    expect(screen.getByText('Meera Khanna')).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: 'Edit service area' }).props.accessibilityState,
+    ).toMatchObject({ disabled: true });
+  });
+
+  it('deletion pending: the frame names the date and has no action', async () => {
+    mockDeletion = { execute_after: '2026-10-18T06:30:00.000Z' };
+    serve({ 'GET /professionals/me': ok({ ...PRO, public_reason: 'deletion_pending' }) });
+    show(<PreviewStep />);
+    expect(
+      await screen.findByText(
+        'Your profile is hidden until 18 Oct 2026, when your account is deleted',
+      ),
+    ).toBeTruthy();
+  });
+
+  it('in review and returning: info frame, the status pill and no step bar', async () => {
+    serve({
+      'GET /professionals/me': ok({
+        ...PRO,
+        verification_status: 'pending',
+        onboarding_completed_at: '2026-10-10T10:00:00.000Z',
+      }),
+    });
+    show(<PreviewStep />);
+    expect(
+      await screen.findByText("We're checking your documents. We usually review within 24 hours."),
+    ).toBeTruthy();
+    expect(screen.getByText('In review')).toBeTruthy();
+    expect(screen.queryByLabelText('Step 7 of 7: Preview')).toBeNull();
+  });
+
+  it('active role is homeowner: the role dialog', async () => {
+    mockActiveRole = 'homeowner';
+    serve({ 'GET /professionals/me': () => apiError('ROLE_REQUIRED', 403) });
+    show(<PreviewStep />);
+    expect(await screen.findByText("You're using Tatva as a homeowner")).toBeTruthy();
+    expect(
+      screen.getByText('Switch to your professional side to preview this profile.'),
+    ).toBeTruthy();
+    fireEvent.press(screen.getByRole('button', { name: 'Not now' }));
+    expect(mockBack).toHaveBeenCalled();
+  });
+});
+
+describe('P-12 edit profile', () => {
+  const edit = (pro: ProfessionalSelf = PRO, extra: Record<string, Route> = {}) =>
+    serve({
+      'GET /professionals/me': ok(pro),
+      'PATCH /professionals/me': ok({ professional: pro, review_required: false }),
+      ...extra,
+    });
+
+  it('sections, Preview in the app bar, the first-visit line and Finish your profile', async () => {
+    edit();
+    show(<EditProfile />);
+    expect(await screen.findByText('Identity')).toBeTruthy();
+    for (const h of ['About', 'Trade', 'Registration', 'Service area', 'Services'])
+      expect(screen.getByText(h)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Preview' })).toBeTruthy();
+    expect(screen.getByText("Changes show on your profile once you're verified.")).toBeTruthy();
+    expect(screen.getByText('Finish your profile')).toBeTruthy();
+    expect(screen.getByText('Add the services you offer')).toBeTruthy();
+    expect(screen.getByText('Interior Designer (main)')).toBeTruthy();
+    expect(screen.getByText('Areas you serve')).toBeTruthy();
+    expect(screen.getByText('DLF Phase 2, Sushant Lok, Golf Course Road and 2 more')).toBeTruthy();
+    expect(screen.getByText('Services you offer')).toBeTruthy();
+    expect(await screen.findByText('No services are listed for your categories yet.')).toBeTruthy();
+    expect(screen.getByText('These numbers are never shown on your profile.')).toBeTruthy();
+    expect(screen.getByPlaceholderText('15 characters')).toBeTruthy();
+    expect(screen.getByText('32/400')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Save' }).props.accessibilityState).toMatchObject({
+      disabled: true,
+    });
+  });
+
+  it('a change turns Save on; Save sends only what changed and confirms with "Saved"', async () => {
+    edit();
+    show(<EditProfile />);
+    fireEvent.changeText(await screen.findByLabelText('Headline (optional)'), 'Calm family homes');
+    fireEvent.press(screen.getByRole('button', { name: 'Increase team size' }));
+    await press('Save');
+    expect(await screen.findByText('Saved')).toBeTruthy();
+    const patch = mockRequest.mock.calls.find(([, o]) => o?.method === 'PATCH');
+    expect(patch?.[1]?.body).toEqual({ headline: 'Calm family homes', team_size: 7 });
+  });
+
+  it('validation on Save: messages under each field; the bio is not cut at 400', async () => {
+    edit();
+    show(<EditProfile />);
+    fireEvent.changeText(await screen.findByLabelText('Display name'), 'M');
+    fireEvent.changeText(screen.getByLabelText('Bio (optional)'), 'x'.repeat(412));
+    expect(screen.getByText('412/400')).toBeTruthy();
+    await press('Save');
+    expect(screen.getByText('Enter a name of 2 to 80 characters.')).toBeTruthy();
+    expect(screen.getByText('Keep your bio to 400 characters.')).toBeTruthy();
+    expect(mockRequest.mock.calls.some(([, o]) => o?.method === 'PATCH')).toBe(false);
+  });
+
+  it('registration required: the Council of Architecture field while an Architect category is held', async () => {
+    edit({ ...PRO, categories: [ARCHITECT], primary_category: ARCHITECT });
+    show(<EditProfile />);
+    expect(await screen.findByPlaceholderText('Registration number')).toBeTruthy();
+    fireEvent.changeText(screen.getByLabelText('GSTIN (optional)'), '06aakck4821m1');
+    fireEvent(screen.getByLabelText('GSTIN (optional)'), 'blur');
+    expect(screen.getByText(/This GSTIN doesn't look right/)).toBeTruthy();
+    fireEvent.changeText(screen.getByLabelText('GSTIN (optional)'), '06AAKCK4821M1Z7');
+    await press('Save');
+    expect(
+      screen.getByText(
+        "Enter your Council of Architecture registration number. It's required for the Architect category.",
+      ),
+    ).toBeTruthy();
+  });
+
+  it('save failed and too many saves: banners above the first section', async () => {
+    edit(PRO, { 'PATCH /professionals/me': () => apiError('INTERNAL', 500) });
+    const a = show(<EditProfile />);
+    fireEvent.changeText(await screen.findByLabelText('Headline (optional)'), 'New line');
+    await press('Save');
+    expect(
+      await screen.findByText("We couldn't save your changes. They're still here. Try again."),
+    ).toBeTruthy();
+    expect(screen.getByDisplayValue('New line')).toBeTruthy();
+    a.unmount();
+    edit(PRO, {
+      'PATCH /professionals/me': () => apiError('RATE_LIMITED', 429, { retry_after_s: 720 }),
+    });
+    show(<EditProfile />);
+    fireEvent.changeText(await screen.findByLabelText('Headline (optional)'), 'New line');
+    await press('Save');
+    expect(
+      await screen.findByText(
+        "You've saved many changes in a short time. Try again in 12 minutes.",
+      ),
+    ).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Save' }).props.accessibilityState).toMatchObject({
+      disabled: true,
+    });
+  });
+
+  it('offline: edits stay, the reason sits above the disabled Save', async () => {
+    edit();
+    show(<EditProfile />);
+    fireEvent.changeText(await screen.findByLabelText('Headline (optional)'), 'New line');
+    act(() => netinfo().__emit({ isConnected: false, isInternetReachable: false }));
+    expect(screen.getByText('Connect to the internet to save.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Save' }).props.accessibilityState).toMatchObject({
+      disabled: true,
+    });
+  });
+
+  it('leaving with changes asks first; Discard goes, Keep editing stays', async () => {
+    edit();
+    show(<EditProfile />);
+    fireEvent.changeText(await screen.findByLabelText('Headline (optional)'), 'New line');
+    fireEvent.press(screen.getByRole('button', { name: 'Preview' }));
+    expect(screen.getByText('Discard your changes?')).toBeTruthy();
+    expect(screen.getByText("You changed 1 field. It hasn't been saved.")).toBeTruthy();
+    fireEvent.press(screen.getByRole('button', { name: 'Keep editing' }));
+    expect(mockPush).not.toHaveBeenCalled();
+    fireEvent.changeText(screen.getByLabelText('Display name'), 'Meera K');
+    fireEvent.press(screen.getAllByRole('button', { name: 'Change' })[0]!);
+    expect(screen.getByText("You changed 2 fields. They haven't been saved.")).toBeTruthy();
+    fireEvent.press(screen.getByRole('button', { name: 'Discard' }));
+    expect(mockPush).toHaveBeenCalledWith('/onboarding/pro/category?from=edit');
+  });
+
+  it('Save while the photo is still being checked says so and waits', async () => {
+    mockPhotoPhase = 'checking';
+    edit();
+    show(<EditProfile />);
+    fireEvent.changeText(await screen.findByLabelText('Headline (optional)'), 'New line');
+    await press('Save');
+    expect(
+      await screen.findByText('Your photo is still being checked. Try again in a moment.'),
+    ).toBeTruthy();
+    expect(mockRequest.mock.calls.some(([, o]) => o?.method === 'PATCH')).toBe(false);
+  });
+
+  it('no active main category: the banner opens P-02 in edit mode', async () => {
+    edit({ ...PRO, profile_missing_items: ['primary_category'] });
+    show(<EditProfile />);
+    expect(
+      await screen.findByText('Your main category is no longer offered on Tatva'),
+    ).toBeTruthy();
+    expect(screen.getByText('No main category')).toBeTruthy();
+    fireEvent.press(screen.getByRole('button', { name: 'Choose a category' }));
+    expect(mockPush).toHaveBeenCalledWith('/onboarding/pro/category?from=edit');
+  });
+
+  it('active role is homeowner: one action, no form and no Save', async () => {
+    mockActiveRole = 'homeowner';
+    edit();
+    show(<EditProfile />);
+    expect(
+      await screen.findByText('Switch to your professional side to edit this profile.'),
+    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Preview' })).toBeNull();
+  });
+
+  it('loading: the skeleton, with the real app bar and Save bar', () => {
+    mockRequest.mockImplementation(() => new Promise(() => undefined));
+    show(<EditProfile />);
+    expect(screen.getByLabelText('Loading your profile')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Save' })).toBeTruthy();
+  });
+});

@@ -151,3 +151,25 @@ export type LocalitiesResult = z.infer<typeof LocalitiesResult>;
 
 export const ServicesResult = z.object({ services: z.array(Service) }).strict();
 export type ServicesResult = z.infer<typeof ServicesResult>;
+
+/**
+ * GET /professionals/requirements (P-01): what verification will ask for, read from the
+ * `verification.requirements` and `limits.professional` settings, so the intro screen lists
+ * the current set rather than a copy in the app. Not personal; public and cacheable.
+ */
+export const VerificationRequirements = z
+  .object({
+    documents: z.array(
+      z
+        .object({
+          doc_type: z.string(),
+          one_of: z.array(z.string()).optional(),
+          required: z.boolean(),
+        })
+        .strict(),
+    ),
+    references_required: z.number().int().min(0),
+    min_portfolio_images: z.number().int().min(0),
+  })
+  .strict();
+export type VerificationRequirements = z.infer<typeof VerificationRequirements>;

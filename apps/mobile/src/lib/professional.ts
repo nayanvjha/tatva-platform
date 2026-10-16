@@ -9,20 +9,31 @@ import { useCallback, useEffect, useState } from 'react';
 import { api, ApiError } from './api';
 import { messageFor } from './errors';
 
+/** The last profile read in this session, for the offline preview (P-07 "Offline, cached"). */
+let cached: { pro: ProfessionalSelf; at: number } | null = null;
+export const cachedProfessional = () => cached;
+
 /** Loads the caller's professional profile; `null` means not started yet (404 not_started). */
 export function useProfessional() {
   const [pro, setPro] = useState<ProfessionalSelf | null | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
+  const [errorCode, setErrorCode] = useState<string | null>(null);
   const [version, setVersion] = useState(0);
   useEffect(() => {
     let active = true;
     api
       .request('/professionals/me', { schema: ProfessionalSelf })
-      .then((p) => active && setPro(p))
+      .then((p) => {
+        cached = { pro: p, at: Date.now() };
+        if (active) setPro(p);
+      })
       .catch((err: unknown) => {
         if (!active) return;
         if (err instanceof ApiError && err.status === 404) setPro(null);
-        else setError(messageFor(err));
+        else {
+          setError(messageFor(err));
+          setErrorCode(err instanceof ApiError ? err.code : null);
+        }
       });
     return () => {
       active = false;
@@ -30,10 +41,13 @@ export function useProfessional() {
   }, [version]);
   const reload = useCallback(() => {
     setError(null);
+    setErrorCode(null);
     setPro(undefined);
     setVersion((v) => v + 1);
   }, []);
-  return { pro, setPro, error, reload, loading: pro === undefined && !error };
+  /** Re-reads without clearing what is on screen (return from an edit screen). */
+  const refresh = useCallback(() => setVersion((v) => v + 1), []);
+  return { pro, setPro, error, errorCode, reload, refresh, loading: pro === undefined && !error };
 }
 
 /** Saves the onboarding step reached (PROFILE-012: resume where the professional left off). */
@@ -64,15 +78,34 @@ export function routeForStep(step: string | null | undefined): Href {
   }
 }
 
-/** Named completeness items (REQ-PRO-008), never a percentage. */
+/**
+ * Named completeness items (REQ-PRO-008), never a percentage; wording and order from the
+ * pro-profile sheet ("Finish your profile, all seven items", VERIFY-026).
+ */
 export const MISSING_LABEL: Record<MissingItem, string> = {
   business_name: 'Add your business name',
   bio: 'Add a short bio',
-  primary_category: 'Choose a main category that is still offered',
-  services: 'Choose the services you offer',
-  localities: 'Choose where you work',
-  portfolio_images: 'Add at least 3 photos of your work',
+  primary_category: 'Choose your main category',
+  services: 'Add the services you offer',
+  localities: 'Add the areas you serve',
+  portfolio_images: 'Add at least 3 project photos',
   verification_documents: 'Submit your verification documents',
+};
+export const MISSING_ORDER: MissingItem[] = [
+  'business_name',
+  'bio',
+  'primary_category',
+  'services',
+  'localities',
+  'portfolio_images',
+  'verification_documents',
+];
+
+/** Where each item is fixed (pro-profile sheet): P-12 fields, P-02, P-04, P-03; later P-13, P-06. */
+export const MISSING_ROUTE: Partial<Record<MissingItem, Href>> = {
+  primary_category: '/onboarding/pro/category?from=edit',
+  services: '/onboarding/pro/services?from=edit',
+  localities: '/onboarding/pro/area?from=edit',
 };
 
 /** Items that later builds make possible; the app says so instead of offering a dead end. */
