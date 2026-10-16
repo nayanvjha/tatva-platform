@@ -24,6 +24,17 @@ export const PERSONAL_FIELDS = new Set([
   'cancel_reason',
   'references_data',
   'id_number',
+  // P7 verification (D-P7-03, D-P7-10): sealed values, their display hints and staff notes.
+  'id_number_enc',
+  'id_number_hmac',
+  'id_number_last4',
+  'name_enc',
+  'phone_enc',
+  'phone_last4',
+  'relation',
+  'decision_note',
+  'outcome_note',
+  'proposed_changes',
   'ip',
   'user_agent',
   'token',
@@ -40,9 +51,14 @@ export function redactForAudit(
   const out: Record<string, unknown> = {};
   for (const [key, v] of Object.entries(value)) {
     if (PERSONAL_FIELDS.has(key)) out[key] = REDACTED;
-    else if (v && typeof v === 'object' && !Array.isArray(v))
-      out[key] = redactForAudit(v as Record<string, unknown>);
-    else out[key] = v;
+    else out[key] = redactValue(v);
   }
   return out;
+}
+
+/** Objects and objects inside arrays are redacted too (a list of documents or references). */
+function redactValue(v: unknown): unknown {
+  if (Array.isArray(v)) return v.map(redactValue);
+  if (v && typeof v === 'object') return redactForAudit(v as Record<string, unknown>);
+  return v;
 }

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import {
+  SERVER_EVENT_ACTOR,
   SERVER_EVENT_ENTITY,
   SERVER_EVENT_PROPS,
   type ServerEventName,
@@ -36,6 +37,11 @@ export class ServerEventsService {
     props: ServerEventProps<N>,
   ): Promise<void> {
     if (!isServerEvent(name)) throw new Error(`unknown server event: ${String(name)}`);
+    // Staff and system events (verification_decided, professional_verified) need their own actor
+    // rows (D-P7-35); until that writer exists they must not be recorded as a user's action.
+    if (SERVER_EVENT_ACTOR[name] !== 'user') {
+      throw new Error(`server event ${name} needs a ${SERVER_EVENT_ACTOR[name]} actor`);
+    }
     const parsed = SERVER_EVENT_PROPS[name].safeParse(props);
     if (!parsed.success) {
       throw new Error(

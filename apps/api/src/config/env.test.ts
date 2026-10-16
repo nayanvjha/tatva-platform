@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EnvError, loadEnv } from './env';
+import { EnvError, loadEnv, parsePreviousKeys } from './env';
 
 const base = {
   APP_ENV: 'local',
@@ -10,6 +10,12 @@ const base = {
   ADMIN_ORIGINS: 'http://admin.localhost:3000',
   S3_PRIVATE_BUCKET: 'tatva-local-private',
   S3_MEDIA_BUCKET: 'tatva-local-media',
+};
+
+/** Fixed test values only: deployed environments must carry both verification keys (D-P7-02). */
+const verificationKeys = {
+  VERIFICATION_ENC_KEY: Buffer.alloc(32, 3).toString('base64'),
+  VERIFICATION_HMAC_KEY: Buffer.alloc(32, 4).toString('base64'),
 };
 
 describe('loadEnv', () => {
@@ -39,6 +45,7 @@ describe('loadEnv', () => {
     expect(
       loadEnv({
         ...base,
+        ...verificationKeys,
         APP_ENV: 'production',
         DATABASE_URL: 'postgres://u@rds.example:5432/tatva?sslmode=require',
         SENTRY_DSN: 'https://key@o0.ingest.sentry.io/1',
@@ -62,6 +69,7 @@ describe('loadEnv', () => {
   it('lets staging run without SMS or Sentry, never production (D-RW-08)', () => {
     const staging = {
       ...base,
+      ...verificationKeys,
       APP_ENV: 'staging',
       DATABASE_URL: 'postgres://u@db.example:5432/tatva?sslmode=require',
       TRUST_PROXY_HOPS: '2',
@@ -93,6 +101,7 @@ describe('loadEnv', () => {
   it('checks storage by provider when deployed (D-RW-03)', () => {
     const deployed = {
       ...base,
+      ...verificationKeys,
       APP_ENV: 'production',
       DATABASE_URL: 'postgres://u@db.example:5432/tatva?sslmode=require',
       SENTRY_DSN: 'https://key@o0.ingest.sentry.io/1',
@@ -118,5 +127,66 @@ describe('loadEnv', () => {
       /S3_ACCESS_KEY_ID/,
     );
     expect(() => loadEnv({ ...base, S3_ACCESS_KEY_ID: 'abc' })).toThrow(/S3_SECRET_ACCESS_KEY/);
+  });
+
+  it('requires the verification keys when deployed, as a distinct pair (D-P7-02)', () => {
+    const staging = {
+      ...base,
+      APP_ENV: 'staging',
+      DATABASE_URL: 'postgres://u@db.example:5432/tatva?sslmode=require',
+      TRUST_PROXY_HOPS: '2',
+      SMS_PROVIDER: 'disabled',
+      S3_ENDPOINT: 'https://t3.storageapi.dev',
+      S3_ACCESS_KEY_ID: 'tid_abc',
+      S3_SECRET_ACCESS_KEY: 'x'.repeat(20),
+    };
+    expect(() => loadEnv(staging)).toThrow(/VERIFICATION_ENC_KEY[\s\S]*VERIFICATION_HMAC_KEY/);
+    expect(loadEnv({ ...staging, ...verificationKeys }).VERIFICATION_ENC_KEY_VERSION).toBe(1);
+    // Locally the pair may be absent (or empty, as copied from .env.example), never half present.
+    expect(loadEnv(base).VERIFICATION_ENC_KEY).toBeUndefined();
+    expect(
+      loadEnv({ ...base, VERIFICATION_ENC_KEY: '', VERIFICATION_HMAC_KEY: '' })
+        .VERIFICATION_HMAC_KEY,
+    ).toBeUndefined();
+    expect(() =>
+      loadEnv({ ...base, VERIFICATION_ENC_KEY: verificationKeys.VERIFICATION_ENC_KEY }),
+    ).toThrow(/set both/);
+    // Not base64 of 32 bytes; the same key for both jobs.
+    expect(() => loadEnv({ ...base, ...verificationKeys, VERIFICATION_HMAC_KEY: 'short' })).toThrow(
+      /VERIFICATION_HMAC_KEY: must be 32 bytes/,
+    );
+    expect(() =>
+      loadEnv({
+        ...base,
+        ...verificationKeys,
+        VERIFICATION_HMAC_KEY: verificationKeys.VERIFICATION_ENC_KEY,
+      }),
+    ).toThrow(/must differ/);
+  });
+
+  it('parses earlier encryption keys by version and names no value when they are wrong', () => {
+    const old = Buffer.alloc(32, 5).toString('base64');
+    const env = loadEnv({
+      ...base,
+      ...verificationKeys,
+      VERIFICATION_ENC_KEY_VERSION: '2',
+      VERIFICATION_ENC_KEY_PREVIOUS: `1:${old}`,
+    });
+    expect(parsePreviousKeys(env.VERIFICATION_ENC_KEY_PREVIOUS)).toEqual([
+      { version: 1, key: Buffer.alloc(32, 5) },
+    ]);
+    expect(() =>
+      loadEnv({ ...base, ...verificationKeys, VERIFICATION_ENC_KEY_PREVIOUS: `1:${old}` }),
+    ).toThrow(/versions must differ/);
+    try {
+      loadEnv({ ...base, ...verificationKeys, VERIFICATION_ENC_KEY_PREVIOUS: 'oops-secret-ish' });
+      expect.unreachable();
+    } catch (err) {
+      expect((err as Error).message).toMatch(/VERIFICATION_ENC_KEY_PREVIOUS: each entry/);
+      expect((err as Error).message).not.toContain('oops-secret-ish');
+    }
+    expect(() => loadEnv({ ...base, VERIFICATION_ENC_KEY_PREVIOUS: `1:${old}` })).toThrow(
+      /needs VERIFICATION_ENC_KEY/,
+    );
   });
 });

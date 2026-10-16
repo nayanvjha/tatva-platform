@@ -23,6 +23,31 @@ const valkeyUrl = z
     'must be a redis:// or rediss:// URL',
   );
 
+const base64Key = z
+  .string()
+  .refine((v) => Buffer.from(v, 'base64').length === 32, 'must be 32 bytes, base64');
+
+/** An empty value (`NAME=` copied from .env.example) counts as not set. */
+const emptyAsUnset = <T extends z.ZodType>(schema: T) =>
+  z.preprocess((v) => (v === '' ? undefined : v), schema.optional());
+
+/**
+ * Parses `VERIFICATION_ENC_KEY_PREVIOUS` (`<version>:<base64>[,<version>:<base64>...]`). Throws
+ * with a message that names the rule, never the value.
+ */
+export function parsePreviousKeys(value: string | undefined): { version: number; key: Buffer }[] {
+  if (!value || !value.trim()) return [];
+  return value.split(',').map((entry) => {
+    const match = /^\s*(\d{1,5}):([A-Za-z0-9+/=]+)\s*$/.exec(entry);
+    const version = match ? Number(match[1]) : NaN;
+    const key = match ? Buffer.from(match[2]!, 'base64') : Buffer.alloc(0);
+    if (!match || version < 1 || version > 32_000 || key.length !== 32) {
+      throw new Error('each entry must be <version>:<32 bytes, base64>');
+    }
+    return { version, key };
+  });
+}
+
 export const EnvSchema = z
   .object({
     APP_ENV: z.enum(['local', 'test', 'staging', 'production']),
@@ -51,6 +76,17 @@ export const EnvSchema = z
       .string()
       .refine((v) => Buffer.from(v, 'base64').length === 32, 'must be 32 bytes, base64'),
     STAFF_SECRET_KEY_VERSION: z.coerce.number().int().min(1).max(32_000).default(1),
+    /**
+     * Verification field encryption (D-P7-02; no KMS on Railway, same accepted risk as D-RW-07).
+     * AES-256 key (base64, 32 bytes) for ID numbers and reference contacts, its version, and the
+     * earlier keys still needed to open older values (`<version>:<base64>`, comma separated).
+     * Required in staging and production; optional locally (verification routes then answer 503).
+     */
+    VERIFICATION_ENC_KEY: emptyAsUnset(base64Key),
+    VERIFICATION_ENC_KEY_VERSION: z.coerce.number().int().min(1).max(32_000).default(1),
+    VERIFICATION_ENC_KEY_PREVIOUS: emptyAsUnset(z.string()),
+    /** Blind-index key (base64, 32 bytes) for ID number duplicates; never the encryption key. */
+    VERIFICATION_HMAC_KEY: emptyAsUnset(base64Key),
     /** Origins of the admin console (08 §4.1.5 CSRF check), comma separated, e.g. https://admin.tatva.in */
     ADMIN_ORIGINS: z
       .string()
@@ -145,6 +181,7 @@ export const EnvSchema = z
       });
     }
     const deployed = env.APP_ENV === 'staging' || env.APP_ENV === 'production';
+    checkVerificationKeys(env, deployed, ctx);
     if (deployed) {
       const url = new URL(env.DATABASE_URL);
       const sslmode = url.searchParams.get('sslmode');
@@ -174,6 +211,79 @@ export const EnvSchema = z
   });
 
 export type Env = z.infer<typeof EnvSchema>;
+
+/** The verification keys come as a set, stay apart from each other, and are required when deployed. */
+function checkVerificationKeys(
+  env: {
+    VERIFICATION_ENC_KEY?: string;
+    VERIFICATION_ENC_KEY_VERSION: number;
+    VERIFICATION_ENC_KEY_PREVIOUS?: string;
+    VERIFICATION_HMAC_KEY?: string;
+  },
+  deployed: boolean,
+  ctx: z.RefinementCtx,
+): void {
+  const enc = env.VERIFICATION_ENC_KEY;
+  const mac = env.VERIFICATION_HMAC_KEY;
+  if (deployed) {
+    if (!enc) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['VERIFICATION_ENC_KEY'],
+        message: 'required when deployed',
+      });
+    }
+    if (!mac) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['VERIFICATION_HMAC_KEY'],
+        message: 'required when deployed',
+      });
+    }
+  } else if (Boolean(enc) !== Boolean(mac)) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['VERIFICATION_HMAC_KEY'],
+      message: 'set both VERIFICATION_ENC_KEY and VERIFICATION_HMAC_KEY, or neither',
+    });
+  }
+  if (enc && mac && Buffer.from(enc, 'base64').equals(Buffer.from(mac, 'base64'))) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['VERIFICATION_HMAC_KEY'],
+      message: 'must differ from VERIFICATION_ENC_KEY',
+    });
+  }
+  let previous: { version: number; key: Buffer }[] = [];
+  try {
+    previous = parsePreviousKeys(env.VERIFICATION_ENC_KEY_PREVIOUS);
+  } catch (err) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['VERIFICATION_ENC_KEY_PREVIOUS'],
+      message: (err as Error).message,
+    });
+  }
+  if (previous.length > 0 && !enc) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['VERIFICATION_ENC_KEY_PREVIOUS'],
+      message: 'needs VERIFICATION_ENC_KEY',
+    });
+  }
+  const versions = new Set([env.VERIFICATION_ENC_KEY_VERSION]);
+  for (const p of previous) {
+    if (versions.has(p.version)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['VERIFICATION_ENC_KEY_PREVIOUS'],
+        message: 'versions must differ from VERIFICATION_ENC_KEY_VERSION and from each other',
+      });
+      break;
+    }
+    versions.add(p.version);
+  }
+}
 
 export class EnvError extends Error {
   constructor(public readonly problems: string[]) {

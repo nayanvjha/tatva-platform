@@ -3,6 +3,7 @@ import { createDb, type DbHandle } from '@tatva/db';
 import { MEDIA_QUEUE, Storage } from '@tatva/storage';
 import { Queue } from 'bullmq';
 import { Redis } from 'ioredis';
+import { FIELD_CRYPTO, FieldCrypto } from '../common/field-crypto';
 import { ENV, loadEnv, type Env } from '../config/env';
 
 export const DB = Symbol('DB');
@@ -76,8 +77,14 @@ class InfraShutdown implements OnApplicationShutdown {
           },
         }),
     },
+    {
+      // Verification field encryption and blind index (D-P7-02); keys from the environment.
+      provide: FIELD_CRYPTO,
+      inject: [ENV],
+      useFactory: (env: Env): FieldCrypto => FieldCrypto.fromEnv(env),
+    },
     InfraShutdown,
   ],
-  exports: [ENV, DB, VALKEY, STORAGE, MEDIA_JOBS],
+  exports: [ENV, DB, VALKEY, STORAGE, MEDIA_JOBS, FIELD_CRYPTO],
 })
 export class InfraModule {}

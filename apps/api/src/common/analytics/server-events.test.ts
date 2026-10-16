@@ -77,4 +77,32 @@ describe('ServerEventsService (T05, D-P6-06)', () => {
     ).rejects.toThrow(/props invalid/);
     expect(rows).toHaveLength(0);
   });
+
+  it('writes the P7 submit event for the owner, entity the case (13 §2.3)', async () => {
+    const { tx, rows } = fakeTx();
+    const case_id = randomUUID();
+    await events.write(tx, actor, 'verification_submitted', {
+      professional_id,
+      case_id,
+      doc_types: ['gov_photo_id', 'gst_certificate'],
+      is_resubmission: false,
+      category_id: randomUUID(),
+      requires_registration: false,
+    });
+    expect(rows[0]).toMatchObject({ name: 'verification_submitted', entityId: case_id });
+  });
+
+  it('refuses staff and system events until their actors exist (D-P7-35)', async () => {
+    const { tx, rows } = fakeTx();
+    await expect(
+      events.write(tx, actor, 'professional_verified', {
+        professional_id,
+        category_id: randomUUID(),
+        locality_count: 2,
+        is_first_verification: true,
+        hours_since_submitted: 5,
+      }),
+    ).rejects.toThrow(/needs a system actor/);
+    expect(rows).toHaveLength(0);
+  });
 });

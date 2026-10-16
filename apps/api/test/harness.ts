@@ -1,4 +1,5 @@
 import 'reflect-metadata';
+import { randomBytes } from 'node:crypto';
 import type { Type } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
@@ -42,6 +43,10 @@ export async function createHarness(
     OTP_HMAC_KEY: 'k'.repeat(40),
     SMS_PROVIDER: 'dev_log',
     STAFF_SECRET_KEY: Buffer.alloc(32, 7).toString('base64'),
+    // Fresh random verification keys per harness (D-P7-02); never a fixed or real key.
+    VERIFICATION_ENC_KEY: randomBytes(32).toString('base64'),
+    VERIFICATION_ENC_KEY_VERSION: '1',
+    VERIFICATION_HMAC_KEY: randomBytes(32).toString('base64'),
     ADMIN_ORIGINS: 'http://admin.localhost:3000',
     // The SeaweedFS S3 stand-in (pnpm local:up; a container in CI).
     S3_ENDPOINT: process.env.TEST_S3_ENDPOINT ?? 'http://127.0.0.1:9002',
