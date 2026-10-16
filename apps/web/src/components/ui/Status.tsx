@@ -58,20 +58,23 @@ export function Banner({
   urgent = false,
   icon,
   global = false,
+  live = true,
 }: {
   tone: Tone;
-  title: string;
-  message?: string;
+  title: ReactNode;
+  message?: ReactNode;
   action?: ReactNode;
   urgent?: boolean;
   icon?: LucideIcon;
   global?: boolean;
+  /** False for text that changes every second (a countdown announces itself separately). */
+  live?: boolean;
 }) {
   const Icon = icon ?? TONE_ICON[tone];
   return (
     <div
       className={`${styles.banner} ${TONE[tone]} ${global ? styles.bannerGlobal : ''}`}
-      role={urgent ? 'alert' : 'status'}
+      role={live ? (urgent ? 'alert' : 'status') : undefined}
     >
       <Icon size={20} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" />
       <div className={styles.bannerText}>

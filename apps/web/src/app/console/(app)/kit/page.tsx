@@ -6,7 +6,7 @@ import { OfflineBannerView } from '@/components/admin/OfflineBanner';
 import { PageHeader } from '@/components/admin/PageHeader';
 import { Avatar } from '@/components/ui/Avatar';
 import { Button } from '@/components/ui/Button';
-import { DataTable } from '@/components/ui/DataTable';
+import { DataTable, loadFailed, noResults } from '@/components/ui/DataTable';
 import { SearchField } from '@/components/ui/SearchField';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { Banner, StatusPill } from '@/components/ui/Status';
@@ -162,8 +162,8 @@ export default function KitPage() {
             <SearchField label="Search by name" placeholder="Search by name" action="/kit" />
           }
           resultCount="3 cases"
-          empty={{ title: 'Nothing waiting', body: 'New verification cases appear here.' }}
-          pager={{ range: '1 to 3', nextHref: '/kit' }}
+          empty={{ kind: 'cleared', title: 'Nothing waiting' }}
+          pager={{ range: '1 to 3 of 3', nextHref: '/kit' }}
         />
         <DataTable
           caption="Loading"
@@ -172,7 +172,7 @@ export default function KitPage() {
           rowKey={(r) => r.id}
           rowHref={() => '/kit'}
           state="loading"
-          empty={{ title: '', body: '' }}
+          empty={{ kind: 'cleared', title: '' }}
         />
         <DataTable
           caption="Empty"
@@ -180,7 +180,27 @@ export default function KitPage() {
           rows={[]}
           rowKey={(r) => r.id}
           rowHref={() => '/kit'}
-          empty={{ title: 'Nothing waiting', body: 'New verification cases appear here.' }}
+          empty={{
+            kind: 'cleared',
+            title: 'Nothing waiting',
+            line: 'New verification cases appear here.',
+          }}
+        />
+        <DataTable
+          caption="Filtered empty"
+          columns={columns}
+          rows={[]}
+          rowKey={(r) => r.id}
+          empty={noResults('/kit')}
+        />
+        <DataTable
+          caption="Load failed"
+          columns={columns}
+          rows={[]}
+          rowKey={(r) => r.id}
+          state="error"
+          empty={{ kind: 'cleared', title: '' }}
+          error={loadFailed("We couldn't load this list.", '/kit')}
         />
       </div>
     </>

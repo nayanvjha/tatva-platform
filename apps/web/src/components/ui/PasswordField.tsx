@@ -1,7 +1,7 @@
 'use client';
 
 import { CircleAlert, Eye, EyeOff } from 'lucide-react';
-import { useId, useState, type InputHTMLAttributes } from 'react';
+import { useId, useState, type InputHTMLAttributes, type Ref } from 'react';
 import styles from './field.module.css';
 
 /**
@@ -18,6 +18,7 @@ export function PasswordField({
   label: string;
   helper?: string;
   error?: string | null;
+  ref?: Ref<HTMLInputElement>;
 }) {
   const id = useId();
   const [shown, setShown] = useState(false);

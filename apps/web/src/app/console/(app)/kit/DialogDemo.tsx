@@ -17,6 +17,7 @@ export function DialogDemo() {
         title="Suspend this account?"
         body="The person is signed out everywhere and cannot start new conversations until reinstated."
         confirmLabel="Suspend account"
+        confirmLoadingLabel="Suspending"
         onConfirm={() => setOpen(false)}
         onClose={() => setOpen(false)}
       />

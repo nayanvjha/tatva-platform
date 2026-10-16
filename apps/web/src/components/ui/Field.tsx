@@ -2,6 +2,7 @@ import { CircleAlert } from 'lucide-react';
 import {
   useId,
   type InputHTMLAttributes,
+  type Ref,
   type ReactNode,
   type SelectHTMLAttributes,
   type TextareaHTMLAttributes,
@@ -16,8 +17,9 @@ export function Field({
   ...input
 }: InputHTMLAttributes<HTMLInputElement> & {
   label: string;
-  helper?: string;
+  helper?: ReactNode;
   error?: string | null;
+  ref?: Ref<HTMLInputElement>;
 }) {
   const id = useId();
   const describedBy = error ? `${id}-error` : helper ? `${id}-help` : undefined;
@@ -70,6 +72,7 @@ export function TextAreaField({
   label: string;
   helper?: ReactNode;
   error?: string | null;
+  ref?: Ref<HTMLTextAreaElement>;
 }) {
   const id = useId();
   return (
@@ -101,6 +104,7 @@ export function SelectField({
   helper?: ReactNode;
   error?: string | null;
   children: ReactNode;
+  ref?: Ref<HTMLSelectElement>;
 }) {
   const id = useId();
   return (

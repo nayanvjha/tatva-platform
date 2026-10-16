@@ -1,0 +1,171 @@
+/* Console page parts from the admin shell sheet (x-region, x-cols, x-two, x-actions, x-ctl,
+   x-block). Tokens only. */
+
+/* Bordered admin region: card ground, 1 px subtle border, radius 12, padding 20, 16 inside. */
+.region {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--tv-space-16);
+  align-content: start;
+  min-width: 0;
+  padding: var(--tv-space-20);
+  border: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+  border-radius: var(--tv-radius-tile);
+  background: var(--tv-surface-card);
+}
+.regionHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--tv-space-12);
+}
+
+/* The record editor: 8 of 12 for the fields, 4 for the side region; stacked below 1280. */
+.cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--tv-space-24);
+  align-items: start;
+}
+@media (min-width: 1280px) {
+  .cols {
+    grid-template-columns: minmax(0, 8fr) minmax(0, 4fr);
+  }
+}
+.stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--tv-space-24);
+  align-content: start;
+}
+.two {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--tv-space-16);
+  align-items: start;
+}
+@media (min-width: 768px) {
+  .two {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Actions: the primary group, and a destructive outline set 24 apart at the far end. */
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--tv-space-8);
+  align-items: flex-start;
+}
+.apart {
+  margin-left: auto;
+  padding-left: var(--tv-space-24);
+}
+
+/* A disabled control with its role line directly under it (x-ctl). */
+.ctl {
+  display: inline-grid;
+  gap: var(--tv-space-4);
+  justify-items: start;
+}
+.roleLine {
+  margin: 0;
+  font-size: var(--tv-type-caption-size);
+  line-height: var(--tv-type-caption-line);
+  color: var(--tv-text-tertiary);
+}
+
+/* Page states (x-block): top-left under the header, max 720, never centred. */
+.block {
+  display: grid;
+  gap: var(--tv-space-12);
+  justify-items: start;
+  max-width: var(--tv-layout-reading-max);
+  padding-top: var(--tv-space-8);
+}
+.block p {
+  margin: 0;
+}
+.blockBody {
+  color: var(--tv-text-primary);
+}
+.blockActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--tv-space-16);
+  align-items: center;
+}
+.code {
+  font-size: var(--tv-type-caption-size);
+  line-height: var(--tv-type-caption-line);
+  color: var(--tv-text-tertiary);
+  font-variant-numeric: var(--tv-type-numeric);
+}
+
+/* The typed reason kept after a conflict, in a collapsed block to copy (x-region). */
+.unsaved summary {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--tv-space-8);
+  min-height: var(--tv-target-min);
+  cursor: pointer;
+  font-size: var(--tv-type-small-size);
+  font-weight: var(--tv-font-weight-medium);
+  color: var(--tv-text-secondary);
+}
+.unsaved summary::-webkit-details-marker {
+  display: none;
+}
+.unsaved[open] summary svg {
+  transform: rotate(180deg);
+}
+.unsavedText {
+  margin: 0;
+  font-size: var(--tv-type-small-size);
+  line-height: var(--tv-type-small-line);
+  color: var(--tv-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+/* A text control that reads as a link (row actions "Edit", "Turn off"; kit k-link, 44 high). */
+.linkButton {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tv-target-min);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--tv-text-link);
+  font: inherit;
+  font-weight: var(--tv-font-weight-medium);
+  cursor: pointer;
+}
+.linkButton[aria-disabled='true'] {
+  color: var(--tv-text-disabled);
+  cursor: not-allowed;
+}
+.rowActions {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  gap: var(--tv-space-16);
+  white-space: nowrap;
+}
+/* Below 1024 the row actions collapse into one "Edit" whose dialog holds the on or off control. */
+.wideOnly {
+  display: none;
+}
+@media (min-width: 1024px) {
+  .wideOnly {
+    display: inline-flex;
+  }
+  .narrowOnly {
+    display: none;
+  }
+}
+
+.tertiary {
+  color: var(--tv-text-tertiary);
+}
+.nowrap {
+  white-space: nowrap;
+}
