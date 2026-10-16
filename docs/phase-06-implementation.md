@@ -15,7 +15,7 @@ A professional's portfolio end to end:
 |---|---|---|
 | 1.0 | Plan refresh and design extraction (no code) | IMPLEMENTED (`P6-PLAN-ADDENDUM.md`, `.p6-design-frames.txt`) |
 | 1.1 | Data and contracts (T01 to T04, T06) | IMPLEMENTED (this record) |
-| 1.2 | Owner API (T05, T07 to T15) | PLANNED |
+| 1.2 | Owner API (T05, T07 to T15) | IMPLEMENTED (this record) |
 | 1.3 | Worker, moderation and staff review (T17b, T17c, T18 to T21) | PLANNED |
 | 1.4 | Kit components (T22, T23) | PLANNED |
 | 1.5 | App data layer and upload queue (T24 to T26) | PLANNED |
@@ -63,6 +63,59 @@ D-P6-01 to D-P6-18 as P6-PLAN proposed them, amended by the addendum (D-P6-04, -
 - Use `ownerPublicReason`, `projectPublicReason`, `imageStage`, `effectiveCover` and `evaluatePublish` from `rules.ts`; do not restate the rules in the service.
 - Owner links per `STAGES_WITH_OWNER_LINKS`; publish has no J-13 effect; a crop change enqueues `crop-render` after commit (job built in 1.3).
 - `SERVER_EVENT_PROPS` and `SERVER_EVENT_ENTITY` are ready for the `ServerEventsService` (T05).
+
+## Phase 1.2 (16 October 2026): owner API
+
+| Item | Status | Where |
+|---|---|---|
+| T05 `ServerEventsService`: one `analytics_events` row in the business transaction (`source = server`, `actor_type = user`, `forward_state = pending`, schema version 1, `entity_id` from `SERVER_EVENT_ENTITY`); props parsed with the strict contracts schema; an unknown name or an extra prop throws and rolls the change back | IMPLEMENTED | `apps/api/src/common/analytics/server-events.service.ts`, registered in `CommonModule` (D-P6-06) |
+| Module `PortfolioModule`, controller `professionals/me/portfolio-projects` with the nine routes, `portfolio.service.ts` (projects), `images.service.ts` (photos); reads allow active, suspended and deletion pending, writes need active, role professional; malformed ids are 404 | IMPLEMENTED | `apps/api/src/modules/portfolio/` |
+| Read model `PortfolioViews`: cards (`PortfolioProjectOwn`), detail (`PortfolioProjectDetail` with `publishable` and every `unmet_reasons`), one image, `firstProjectState`. Every rule comes from `rules.ts` (`imageStage`, `evaluatePublish`, `projectPublicReason`, `effectiveCover`, `STAGES_WITH_OWNER_LINKS`); none is restated | IMPLEMENTED | `portfolio-views.ts`, provided by `ProfessionalsModule` (D-P6-50) |
+| T07 GET list (`sort_order DESC, id DESC`) and detail with fresh 5-minute owner links: `thumb_url` and `display_url` for stages `waiting_for_review`, `held` and `ready` (addendum B3, P6-N14); the card's `cover_image_url` is the thumb of the effective cover (ready photos only) | IMPLEMENTED | D-P6-04, D-P6-32 |
+| T08 POST project: Idempotency-Key (scope `POST /professionals/me/portfolio-projects`), category defaults to the primary, `CATEGORY_NOT_HELD`, `CATEGORY_INACTIVE`, `SERVICE_NOT_IN_CATEGORY`, inactive locality and future year (400, D-P6-47), audit `portfolio.project_create` (field names only), event `portfolio_created` with `source_screen_id` from `X-Tatva-Screen-Id` | IMPLEMENTED | D-P6-15 |
+| T09 and T10 PATCH in the order of P6-PLAN "PATCH rules" 1 to 10: lock, `PROJECT_HELD`, removed by Tatva (422 `[MODERATION_HIDDEN]` or 409), SRS §13.2 transitions, `PUBLISHING_SUSPENDED`, field checks, cover (ready photo of this project), rights withdrawal only with a move to draft or hidden, `evaluatePublish` with every reason at once, `published_at` set once, `last_portfolio_published_at` only when the owner is public, audits, events, completeness. Nothing is copied or enqueued on a status change (D-P6-19) | IMPLEMENTED | D-P6-37, D-P6-45, D-P6-53 |
+| T11 DELETE project (soft delete, `status = draft`, 204 then 404), audit and `portfolio_deleted`; `GET /me/deletion-preview` counts published, non-deleted projects; no work on deletion request (no public copies exist) | IMPLEMENTED | `deletion.service.ts` |
+| T12 POST image: project lock then file `FOR SHARE`, publishing suspended 403, own completed portfolio file not blocked, removed or deleted (pending is accepted), `already_attached` and `attached_elsewhere` 409, 20 per project `LIMIT_REACHED`, pairing refused, first photo becomes the stored cover, NTF-14 for an already flagged file (dedupe `ntf14:{image_id}`), `portfolio_image_added`, completeness; `DELETE /files/{id}` answers 409 `FILE_IN_USE` `used_as: portfolio` | IMPLEMENTED | D-P6-38, D-P6-48, D-P6-49 |
+| T13 DELETE image: last ready photo of a published project refused without `then_status`; `then_status` applied with the transition rules; image row deleted before the file is marked deleted; cover moves to the next ready photo; audit `portfolio.image_delete`; `portfolio_hidden` on a move to hidden | IMPLEMENTED | D-P6-52 |
+| T14 PATCH order (every photo once, else 409 `ORDER_MISMATCH`, order unchanged); PATCH caption and crop (bounds from the contract); a crop change enqueues `crop-render` after commit | IMPLEMENTED | D-P6-44 |
+| Crop render producer: `CROP_RENDER_JOB`, `CropRenderData`, `cropVersion()`, `cropRenderJobId()` | IMPLEMENTED (consumer in 1.3) | `packages/storage/src/jobs.ts` |
+| NTF-14 copy shared by API and worker | IMPLEMENTED | `packages/core/src/notifications.ts` (D-P6-49) |
+| `GET /professionals/me`: `own_projects` and `projects` filled; `profile_missing_items` drops `portfolio_images` at `limits.professional.min_onboarding_images` (3) ready photos across non-deleted projects. **Photos waiting for staff review do not count**, nor held, removed or blocked photos, nor photos of deleted projects. Under staff review (D-RW-04) the item therefore stays missing until ops approve three photos | IMPLEMENTED | `professionals.service.ts`, `readyPortfolioImageCountSql()` in `packages/db/src/visibility.ts` (D-P6-09, D-P6-51) |
+| T15 access suite and the route surface | IMPLEMENTED | `apps/api/test/portfolio-access.e2e.test.ts`, `route-coverage.test.ts` |
+
+### Tests added in 1.2
+
+| Suite | Tests | What |
+|---|---|---|
+| `src/common/analytics/server-events.test.ts` | 3 | Row shape and entity id; unknown name refused; extra prop, free text and missing prop refused |
+| `test/portfolio.e2e.test.ts` (Valkey 9) | 12 | Create and replay by key, key reuse, key missing, one event with the screen id, audit without text; category, services, locality, year checks; list order and counts and a fetchable cover link; 404 for another owner, deleted, malformed and no profile; every field and audit redaction, held project editable; cover rules; rights withdrawal; every `CANNOT_PUBLISH` reason together, refused publish saves nothing, unverified `public: false`, re-show keeps `published_at`, event and audit sequence; transitions refused, removed by Tatva, `PUBLISHING_SUSPENDED`; verified owner public with the recency stamp; delete then 404 and the deletion preview; completeness at three ready photos only |
+| `test/portfolio-images.e2e.test.ts` (Valkey 0) | 10 | Real presigned uploads: pending photo accepted, first photo is the cover, replay, signed links after processing; every `FILE_NOT_READY` case; one file once, 20 per project, pairing refused; one NTF-14 for a flagged file, publishing suspended; `FILE_IN_USE`; last ready photo rule with and without `then_status`, file marked deleted, events and audits; cover moves, held project; order and `ORDER_MISMATCH`; caption, crop bounds, pairing, crop render jobs on change, clear and attach |
+| `test/portfolio-access.e2e.test.ts` (Valkey 1) | 5 | Nine routes for another owner (404, nothing changed), an image under another project (404), homeowner (403 `ROLE_REQUIRED`), signed out (401), suspended and deletion pending (reads 200, writes 403); a stranger cannot read a portfolio photo through `GET /files/{id}` |
+| `packages/storage/src/jobs.test.ts` | 2 | Crop version stable across key order; job ids without a colon |
+| `packages/core/src/core.test.ts` | 1 | NTF-14 copy and dedupe key |
+
+Shared helpers: `apps/api/test/uploads.ts` (presigned upload, complete, and the J-12 end state, moved out of `files.e2e.test.ts`) and `apps/api/test/portfolio.ts` (professional, project, photo, published project).
+
+`pnpm check` green: API 215 tests in 28 files, mobile 330, web 97, worker 15, db 19, contracts 17, core 5, storage 4, tokens 4. One earlier full run had an unhandled ioredis "Connection is closed" rejection reported during `route-coverage.test.ts` with every test passing; it did not recur in two further full runs of the API suite. It looks like a connection closed while still opening at harness shutdown; noted for 1.3, no app code changed for it.
+
+### Decisions
+
+D-P6-44 to D-P6-54 (crop render producer, owner transitions, pairing switch, field errors, file checks and locks, NTF-14 copy, read model placement, completeness SQL, `then_status`, audit rows, `firstProjectState`). D-P6-46 and D-P6-54 are REVIEW for the founder; the rest are engineering choices.
+
+### Where the plan and the code differ
+
+- `VALIDATION_FAILED` is 400 in the error catalogue; P6-PLAN wrote 422 for an inactive locality (D-P6-47).
+- `POST /me/deletion-request` and status changes enqueue nothing: there are no public copies on Railway (addendum A1).
+- With the pairing switch on, pairing is still refused (`pairing_not_built`, D-P6-46).
+
+### For phase 1.3
+
+- The API now enqueues `crop-render` (`CROP_RENDER_JOB`, data `{ imageId, version }`, id `crop-{image_id}-{v}` or `-none`). The worker's media processor still throws on unknown job names, so until 1.3 adds the consumer these jobs fail; nothing is deployed before 1.8. The consumer must ignore a job whose `version` no longer equals `cropVersion(image.crop)` (or whose image is gone) and clear the three variant fields when `version` is null.
+- Lock order: the API takes the project row `FOR UPDATE`, then the file row `FOR SHARE`. The J-12 hook should lock the image's project before it updates the file row (or accept a deadlock retry through BullMQ attempts).
+- Use `readyPortfolioImageCountSql()` and `limits.professional.min_onboarding_images` to recompute `portfolio_images` in the worker and the staff decision hook; add or remove only that item, or reuse the API's full recompute from the staff hook (`ProfessionalsService.refreshMissing` is public).
+- NTF-14 copy and dedupe key: `ntf14PortfolioImageHeld`, `ntf14DedupeKey` in `@tatva/core`; add NTF-15 and NTF-33 beside them. The API's hold rule for a removed image (staff hook) can reuse `imageReady` over the loaded project (`PortfolioViews.load`).
+- Image review context (B5): `PortfolioViews` has no admin method; the review list needs a join from `portfolio_images` to `portfolio_projects` (title, status, `deleted_at IS NULL`).
+- `ServerEventsService` is global (`CommonModule`); the worker has no equivalent and P6 sends no server event from the worker (addendum B4).
 
 ## Rollback
 
