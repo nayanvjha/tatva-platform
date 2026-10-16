@@ -1,10 +1,12 @@
-import NetInfo from '@react-native-community/netinfo';
 import {
   CircleAlert,
   CircleCheck,
   CircleDashed,
   CircleX,
+  ExternalLink,
   Info,
+  RefreshCw,
+  Wifi,
   WifiOff,
   X,
   type LucideIcon,
@@ -12,7 +14,8 @@ import {
 import { useEffect, useState, type ReactNode } from 'react';
 import { StyleSheet, View, type DimensionValue } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { color, elevation, radius, size, space, toneColor, type Tone } from '@/theme';
+import { useConnection } from '@/lib/connection';
+import { color, elevation, motion, radius, size, space, toneColor, type Tone } from '@/theme';
 import { Button } from './Button';
 import { IconButton } from './IconButton';
 import { StatusScreen } from './StatusScreen';
@@ -240,36 +243,55 @@ export function ErrorState({
   );
 }
 
-/** True when the device has no usable internet (captive portals count as offline). */
+/**
+ * True when the device has no usable internet (captive portals count as offline) or a connection
+ * is still being checked. One shared NetInfo subscription (`@/lib/connection`).
+ */
 export function useOffline(): boolean {
-  const [offline, setOffline] = useState(false);
-  useEffect(
-    () =>
-      NetInfo.addEventListener((s) => {
-        setOffline(s.isConnected === false || s.isInternetReachable === false);
-      }),
-    [],
-  );
-  return offline;
+  return useConnection() !== 'online';
 }
 
 /**
- * A-15 offline banner (06 §12.31): global, neutral. Reading cached screens works; writes are
- * disabled and nothing is queued (MVP-D-053).
+ * A-15 offline strip (global-states, prompt 54.1): a layer under the app bar on the neutral ground
+ * with the lift shadow, so content keeps its position when it appears. "You are offline" while
+ * there is no connection, "Reconnecting" while a returning connection is checked, then "Back
+ * online" once for the toast duration before it leaves. Writes are off and nothing is queued
+ * (MVP-D-053); `useOfflineGate` gives screens the reason line.
  */
 export function OfflineBanner() {
-  const offline = useOffline();
+  const connection = useConnection();
   const insets = useSafeAreaInsets();
-  if (!offline) return null;
+  const [previous, setPrevious] = useState(connection);
+  const [backOnline, setBackOnline] = useState(false);
+  if (connection !== previous) {
+    setPrevious(connection);
+    setBackOnline(connection === 'online');
+  }
+  useEffect(() => {
+    if (!backOnline) return;
+    const t = setTimeout(() => setBackOnline(false), motion.toast);
+    return () => clearTimeout(t);
+  }, [backOnline]);
+  if (connection === 'online' && !backOnline) return null;
   return (
-    <View style={[styles.overlay, { paddingTop: insets.top }]}>
-      <Banner
-        global
-        tone="neutral"
-        icon={WifiOff}
-        title="You are offline"
-        message="You can read what is already loaded. Connect to make changes."
-      />
+    <View
+      pointerEvents="box-none"
+      style={[styles.overlay, { top: insets.top + size.appBar }]}
+      testID="offline-strip"
+    >
+      {connection === 'offline' ? (
+        <Banner
+          global
+          tone="neutral"
+          icon={WifiOff}
+          title="You are offline"
+          message="You can read what is already loaded. Changes are not saved until you reconnect."
+        />
+      ) : connection === 'reconnecting' ? (
+        <Banner global tone="neutral" icon={RefreshCw} title="Reconnecting" />
+      ) : (
+        <Banner global tone="neutral" icon={Wifi} title="Back online" />
+      )}
     </View>
   );
 }
@@ -302,13 +324,30 @@ export function RestrictedNotice({
   );
 }
 
-/** A-16 Force update: the installed version can no longer talk to Tatva safely (MVP-D-118). */
+const A16_BODY =
+  'This version of Tatva can no longer connect safely. Update from the store; everything will be where you left it.';
+
+/**
+ * A-16 Force update (global-states, prompt 54.2): the installed version is below the minimum
+ * (MVP-D-118). One action that leaves the app for the store, named "Update Tatva, opens the
+ * store". With no store link on this device the button is absent and the paragraph ends with
+ * the instruction. At 200 percent text the column scrolls and the button stays pinned.
+ */
 export function ForceUpdateScreen({ onUpdate }: { onUpdate?: () => void }) {
   return (
     <StatusScreen
       title="Time for an update."
-      body="This version of Tatva can no longer connect safely. Update from the store; everything will be where you left it."
-      action={onUpdate ? <Button label="Update Tatva" onPress={onUpdate} /> : undefined}
+      body={onUpdate ? A16_BODY : `${A16_BODY} Open the Play Store or App Store and update Tatva.`}
+      action={
+        onUpdate ? (
+          <Button
+            label="Update Tatva"
+            accessibilityLabel="Update Tatva, opens the store"
+            trailingIcon={ExternalLink}
+            onPress={onUpdate}
+          />
+        ) : undefined
+      }
     />
   );
 }
@@ -330,7 +369,6 @@ const styles = StyleSheet.create({
   dismiss: { marginVertical: -space[12], marginRight: -space[8] },
   overlay: {
     position: 'absolute',
-    top: 0,
     left: 0,
     right: 0,
     backgroundColor: color.neutralBg,

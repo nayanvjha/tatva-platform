@@ -38,6 +38,30 @@ describe('api client', () => {
     expect(headers['x-tatva-platform']).toBe('android');
   });
 
+  it('shows every error response to onError before throwing it (A-23, A-17)', async () => {
+    const onError = jest.fn();
+    const fetchImpl = jest
+      .fn()
+      .mockResolvedValue(
+        json(
+          { error: { code: 'MAINTENANCE', message: 'm', request_id: 'r1', details: {} } },
+          { status: 503 },
+        ),
+      );
+    const api = createApiClient({
+      baseUrl: 'https://api.tatva.test/api/v1',
+      getToken: () => Promise.resolve(null),
+      appVersion: '0.1.0',
+      platform: 'android',
+      fetchImpl,
+      onError,
+    });
+    await expect(api.request('/me', { schema: AppStatus })).rejects.toBeInstanceOf(ApiError);
+    expect(onError).toHaveBeenCalledWith(
+      expect.objectContaining({ code: 'MAINTENANCE', status: 503 }),
+    );
+  });
+
   it('omits Authorization when there is no session', async () => {
     const fetchImpl = jest.fn().mockResolvedValue(json(status));
     await client(fetchImpl).request('/app/status', { schema: AppStatus });

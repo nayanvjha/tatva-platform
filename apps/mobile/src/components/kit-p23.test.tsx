@@ -723,14 +723,16 @@ describe('feedback', () => {
     expect(onDismiss).toHaveBeenCalled();
   });
 
-  it('OfflineBanner copy matches the kit', () => {
+  it('OfflineBanner copy matches the A-15 sheet (global-states)', () => {
     wrap(<OfflineBanner />);
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const netinfo = require('@react-native-community/netinfo') as { __emit: (s: object) => void };
     act(() => netinfo.__emit({ isConnected: false, isInternetReachable: false }));
     expect(screen.getByText('You are offline')).toBeTruthy();
     expect(
-      screen.getByText('You can read what is already loaded. Connect to make changes.'),
+      screen.getByText(
+        'You can read what is already loaded. Changes are not saved until you reconnect.',
+      ),
     ).toBeTruthy();
   });
 
