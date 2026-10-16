@@ -18,7 +18,7 @@ A professional's portfolio end to end:
 | 1.2 | Owner API (T05, T07 to T15) | IMPLEMENTED (this record) |
 | 1.3 | Worker, moderation and staff review (T17b, T17c, T18 to T21) | IMPLEMENTED (this record) |
 | 1.4 | Kit components (T22, T23) | IMPLEMENTED (this record) |
-| 1.5 | App data layer and upload queue (T24 to T26) | PLANNED |
+| 1.5 | App data layer and upload queue (T24 to T26) | IMPLEMENTED (this record) |
 | 1.6 | Screens P-05 and P-13 (T27, T28) | PLANNED |
 | 1.7 | Screen P-14, then P-07, P-12 and the deep link (T29 to T32) | PLANNED |
 | 1.8 | End to end on staging and the phone, records (T33 to T35) | PLANNED |
@@ -215,6 +215,55 @@ D-P6-64 to D-P6-70. D-P6-64 (the Cancel name) and D-P6-69 (no pinch zoom on Andr
 - Polling (B2): poll the project only while some image's stage is `checking`; `waiting_for_review` draws the same tile but is never polled. The P-14 line "New photos appear on your profile after they are checked." belongs to the screen, not the grid.
 - `ownerCardStatus` and `cardMeta` need a room label map (`room_type` enum to words) from the data layer; P-13's extra caption is "{held} photo(s) held for review" or "{checking} being checked" from `held_image_count` and `checking_image_count`.
 - ImageViewer takes `images` with `uri = display_url` (owner links expire after 5 minutes: refetch the project, do not cache links).
+
+## Phase 1.5 (16 October 2026): app data layer and upload queue
+
+| Item | Status | Where |
+|---|---|---|
+| T24 `uploadFile()` split out of `useImageUpload`: prepare (resize, JPEG, SHA-256), `POST /files`, presigned multipart transfer with progress, `POST /files/{id}/complete`; no polling; reports phases, progress, the prepared bytes (`onPrepared` may stop it before anything is sent), the new file record; accepts prepared bytes for a retry; `UploadFailed.kind` (`too_large`, `wrong_type`, `transfer`, `rejected`). The profile photo hook uses it and keeps its own status polling and messages | IMPLEMENTED | `apps/mobile/src/lib/upload.ts` (D-P6-76) |
+| T24 `pickImages(limit)`: the system picker in multi-select, `selectionLimit` = free places, ordered selection, no EXIF; extra photos dropped and counted where the picker cannot limit; `PickedImage` now carries `mimeType` and `fileSize`; `refuseOnPhone()` | IMPLEMENTED | same (D-P6-78, D-P6-82) |
+| API client option `screenId` (`X-Tatva-Screen-Id`) | IMPLEMENTED | `apps/mobile/src/lib/api/client.ts` (D-P6-80) |
+| T25 `UploadQueue`: 3 at a time, queued, selection order kept, cancel without a Toast, failed keeps its place, offline stops running uploads and keeps queued ones, nothing restarts after a drop until Try again or Try all again, app in the background turns a failed transfer into stopped, duplicate checksum skipped with the Toast, attach with its own Idempotency-Key (P-05 can create the draft on the first photo through `ensureProject`), new file record on a transfer retry, same file and key on an attach retry, rate limit holds the queue for the server minutes, 21st photo and blocked file refused with their Toasts, slow caption after 30 s | IMPLEMENTED | `apps/mobile/src/lib/portfolio-uploads.ts` (D-P6-73 to D-P6-77, D-P6-81) |
+| `gridPhotos(images, slots)` builds the `GridPhoto[]`: project photos in order (stage through `TILE_FOR_STAGE`, `thumb_url`, `crop`, `is_cover`, `caption`), then this screen's chosen photos in the order chosen, a finished one at the same place keyed by its image id; blocked left out. `newlyBlocked()` announces each blocked photo once per app session | IMPLEMENTED | same |
+| `usePortfolioUploads({ projectId, ensureProject, images, onAttached, onBlockedRemoved })`: photos, `attachedCount`, `inFlight`, `notUploaded`, `freeSlots`, `busy`, `paused`, `addBlock` (`offline`, `rate_limited`, `limit`), `rateLimit` copy, `chooseFromLibrary`, `takePhoto` (answers `'denied'`), `cancel`, `retry`, `remove` (false for an attached photo), `retryAll`, `forgetImage`; wired to `useIsOffline` and `AppState`; removes blocked photos from the project | IMPLEMENTED | same (D-P6-77, D-P6-82) |
+| T26 `portfolioApi`: the nine owner routes, request bodies parsed with the contracts schemas before sending, answers validated by the client | IMPLEMENTED | `apps/mobile/src/lib/portfolio.ts` |
+| T26 `useProjects` (offline cache of the last list) and `useProject(id)` (null id is an empty loaded state for P-05; `notFound`; one poll for the whole project every 3 s while a photo is `checking`, at most 90 s per window, new window on focus, `refresh` and a new checking photo; never for `waiting_for_review`; `mergeImage`, `dropImage`) | IMPLEMENTED | same (D-P6-80) |
+| T26 copy: `CANNOT_PUBLISH_COPY` and `CANNOT_PUBLISH_FIX` for every reason, `cannotPublishReasons()` in display order, `onlyWaitingForPhotos()` for P-05 Continue, `portfolioErrorCopy()` for every SRS §13.8 code and more, `portfolioFieldErrors()`, `rateLimitMinutes()` and `rateLimitCopy()`, `PORTFOLIO_COPY` fixed lines, `actionFailed()`, `notUploadedTitle()`, `pickerDropped()`, `RIGHTS_CONFIRMATION` (placeholder, D-P6-40) | IMPLEMENTED | same (D-P6-79) |
+| Labels: `ROOM_LABEL`, `projectMeta()` ("Kitchen · Sector 56 · 2026"), `projectExtra()` from `held_image_count` and `checking_image_count` | IMPLEMENTED | same (D-P6-71, D-P6-72) |
+
+### Tests added in 1.5
+
+| Suite | Tests | What |
+|---|---|---|
+| `src/lib/portfolio-uploads.test.tsx` (new) | 20 | 6 chosen, 3 run and 3 queue, each finished photo starts the next; one Idempotency-Key per file; finished photo replaced in place by its image id, then drawn from the project read; failure keeps its place, others carry on, Try again makes a new record with the prepared bytes and the abandoned record is deleted; attach retry with the same file and key; offline stops running and keeps queued, nothing restarts on reconnect until Try all again; Try again on one stopped tile; queued wait offline and start on reconnect when nothing stopped; online drop is failed, background drop is stopped; duplicate checksum skipped with the Toast and remembered by a new queue for the same project; cancel without a Toast; too large and wrong type never sent; rate limit holds and resumes after the server minutes; 21st photo and blocked file Toasts; slow caption at 30 s; every stage to its tile with blocked left out; one announcement per blocked photo; the hook: blocked photo dropped once and deleted from the project, Add off offline and at 20, library pick limited to free places with the dropped Toast |
+| `src/lib/portfolio.test.tsx` (new) | 17 | Every publish reason's words and Fix step; reasons in display order; P-05 continue rule; every SRS §13.8 code and the extra codes; field errors; rate limit minutes and copy; fixed lines; room labels cover the enum, card meta, extra caption; wrappers: create with key and screen id, a bad body never sent, every route's method, path and body, a bad answer refused; `useProjects` keeps the list offline; `useProject` not available, null id, polls every 3 s while checking and stops within 90 s, focus restarts, never polls for waiting for review, stops once checked and restarts on a new checking photo |
+| `src/lib/upload.test.tsx` | 6 new (9 kept) | `uploadFile` phases, progress, checksum, record, no polling; prepared bytes skip preparing, refused transfer is `transfer`; a duplicate at `onPrepared` sends nothing; phone refusals; `pickImages` options and order; dropped extras, cancel, zero places |
+| `src/lib/api/__tests__/client.test.ts` | 1 | Idempotency key and screen id headers only when given |
+
+`pnpm check` green: mobile 424 tests in 23 suites (380 before), API 219, web 99, worker 29, db 19, contracts 18, core 7, storage 5, tokens 4. No screen changed, so the app was not run on the simulator in this phase.
+
+### Decisions
+
+D-P6-71 to D-P6-82. D-P6-71, -72, -73, -74, -75, -77 and -79 are REVIEW for the founder (room words, the caption, reconnect behaviour, duplicate scope, rate limit, blocked photo removal, copy); the rest are engineering choices.
+
+### Where the prompt, the sheets and the code differ
+
+- The 1.5 prompt says the queue "stops when offline and resumes"; the main sheet says nothing restarts by itself after a drop. Built to the sheet (D-P6-73): only a queue with nothing stopped resumes by itself.
+- The 1.5 prompt says the project polls "while any attached image is checking or waiting for review"; the addendum (B2, P6-N5) and the 1.4 notes say checking only. Built to the addendum.
+- `UploadState` in `lib/upload.ts` still has no `stopped` or `removed`; the queue has its own phases and maps them to tile phases (`LOCAL_TILE`), as the 1.4 notes asked.
+- Duplicates are detected only for photos prepared in this app session (D-P6-74).
+
+### For phase 1.6
+
+- **Data:** `useProjects()` for P-13 (`projects`, `loading`, `error`, `reload`, `refresh`; offline keeps the last list). Card props: `status = ownerCardStatus(p)`, `meta = projectMeta(p)`, `photoCount = p.image_count`, `extra = projectExtra(p)`, `coverUri = p.cover_image_url` (no crop is in the list contract; pass none). `useProject(id)` for P-05 (null until the draft exists: `project` is null and not loading).
+- **P-05 draft:** create with `portfolioApi.create({ title }, key, 'P-05')`, one `uuidV4()` key kept for the screen session (a retry replays). Pass `ensureProject` to `usePortfolioUploads` so the first photo can create the draft when the name is already valid; when the name is not valid yet, keep Add photos usable but have `ensureProject` wait for or refuse without a valid name (decide in 1.6; the sheet makes the draft "on the first valid name (blur or first photo)"). Resume: the oldest non-deleted project (P6-PLAN §7), its title and photos from the server; finished photos come back, unfinished ones are simply absent.
+- **Uploads on P-05 and P-14:** `const up = usePortfolioUploads({ projectId, ensureProject, images: project?.images ?? [], onAttached: mergeImage, onBlockedRemoved: dropImage })`. Grid: `photos={up.photos}`, `onCancel={up.cancel}`, `onRetry={up.retry}`, `onRemove={(k) => up.remove(k) || removeAttached(k)}` (an attached removed-by-Tatva photo goes through `portfolioApi.removeImage` with the remove dialog, P6-N15). Add tile: disabled when `up.addBlock` is set; reason `PORTFOLIO_COPY.offlineUpload` (offline), `up.rateLimit.line` (P-05) or title and message (P-14), `PORTFOLIO_COPY.limitOnboarding` (P-05) or `PORTFOLIO_COPY.limit` (P-14). Source sheet: "Choose from photos" calls `up.chooseFromLibrary()`; "Take a photo" calls `up.takePhoto()` and shows the camera notice on `'denied'`.
+- **Banners:** after a drop (online again) show `notUploadedTitle(up.notUploaded)` with `PORTFOLIO_COPY.droppedBody`; P-14 adds `PORTFOLIO_COPY.tryAllAgain` calling `up.retryAll()`. Offline uses the OfflineBanner; the queue already stops itself through `useIsOffline`.
+- **P-05 counts and Continue:** "{n} of 3 photos ready" counts `file_state.stage === 'ready'` only; photos counted toward the 3 are `STAGES_COUNTED_FOR_ONBOARDING` (checking, waiting for review, ready), so in app terms: tiles `checking` or `ready` that are attached (`up.attachedCount` minus held and removed). The photo reason uses `up.inFlight` for "{n} more photo(s) still uploading" (F18). Continue sends `portfolioApi.update(id, { status: 'published' })`; success or `onlyWaitingForPhotos(err)` both save `P-06` and open P-07 (addendum C1); other refusals list `CANNOT_PUBLISH_COPY`.
+- **Leaving with uploads:** when `up.busy`, ask with `PORTFOLIO_COPY.leaveTitle` and `leaveBody`, "Stay" primary, "Leave" tertiary.
+- **P-13 actions:** hide and show and delete with `portfolioApi.update` and `portfolioApi.remove`; failures as `actionFailed(title)` Toast with "Try again", delete failure inside the dialog with `deleteFailedTitle` and `deleteFailedBody` (P6-N12); `PUBLISHING_SUSPENDED` and `PROJECT_HELD` words from `portfolioErrorCopy`. Refresh the list on focus (return from P-14).
+- **Viewer:** `ImageViewer` images from `display_url`; links last 5 minutes, so call `refresh()` before opening when the read is old rather than keeping links.
+- **Tests:** mock `expo-router` (`useFocusEffect`) and `@/lib/api` as `portfolio.test.tsx` does; mock `@/lib/upload` (`uploadFile`, `pickImages`, `pickImage`) as `portfolio-uploads.test.tsx` does; call `resetUploadSession()` in `beforeEach`.
 
 ## Rollback
 
