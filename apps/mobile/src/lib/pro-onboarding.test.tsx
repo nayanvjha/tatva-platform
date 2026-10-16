@@ -1,5 +1,7 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import type { ProfessionalSelf } from '@tatva/contracts';
+import * as ReactNative from 'react-native';
+import { StyleSheet } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import AreaStep from '@/app/onboarding/pro/area';
 import CategoryStep from '@/app/onboarding/pro/category';
@@ -517,6 +519,18 @@ describe('P-02 category and experience', () => {
     expect(screen.getByDisplayValue('Kumar Interior Works')).toBeTruthy();
     await press('Continue');
     await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/onboarding/pro/area'));
+  });
+
+  it('text at 200%: tiles drop to one column', async () => {
+    const dims = jest
+      .spyOn(ReactNative, 'useWindowDimensions')
+      .mockReturnValue({ width: 390, height: 844, scale: 3, fontScale: 2 });
+    fresh();
+    show(<CategoryStep />);
+    await screen.findByRole('radio', { name: 'Carpenter' });
+    const cell = screen.getAllByTestId('tile-cell')[0]!;
+    expect(StyleSheet.flatten(cell.props.style as object)).toMatchObject({ width: '100%' });
+    dims.mockRestore();
   });
 
   it('active role is homeowner: the role card, no Continue', async () => {

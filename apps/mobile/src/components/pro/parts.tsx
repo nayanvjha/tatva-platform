@@ -1,6 +1,12 @@
 import { Check, CircleDashed, X, type LucideIcon } from 'lucide-react-native';
 import { useEffect, useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, View, type DimensionValue } from 'react-native';
+import {
+  Pressable,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+  type DimensionValue,
+} from 'react-native';
 import { color, FONT, radius, size, space } from '@/theme';
 import { Button } from '../Button';
 import { Card, ListRow } from '../Display';
@@ -76,9 +82,17 @@ export function TileGrid({
   );
 }
 
-/** One cell of the tile grid: half the width less half the gap. */
+/**
+ * One cell of the tile grid: half the width less half the gap; the full width from a font scale
+ * of 1.5 so single words such as "Contractor" never break (pro-onboarding, Text at 200%).
+ */
 export function TileCell({ children }: { children: ReactNode }) {
-  return <View style={styles.cell}>{children}</View>;
+  const { fontScale } = useWindowDimensions();
+  return (
+    <View testID="tile-cell" style={fontScale >= 1.5 ? styles.cellFull : styles.cell}>
+      {children}
+    </View>
+  );
 }
 
 /**
@@ -374,6 +388,7 @@ const styles = StyleSheet.create({
   pressed: { transform: [{ scale: 0.98 }] },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space[8] },
   cell: { width: '48.5%', flexGrow: 1 },
+  cellFull: { width: '100%' },
   tile: {
     minHeight: space[64],
     flexDirection: 'row',
