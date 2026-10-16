@@ -22,7 +22,7 @@ describe('migrations', () => {
   it('applies batch M1 once and skips it on the next run', async () => {
     const again = await migrate(temp.sql);
     expect(again.applied).toEqual([]);
-    expect(again.skipped).toEqual(['0001', '0002', '0003', '0004', '0005', '0006']);
+    expect(again.skipped).toEqual(['0001', '0002', '0003', '0004', '0005', '0006', '0007']);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });
 
@@ -67,13 +67,20 @@ describe('seeds', () => {
     const [noticeCount] = await temp.sql<
       { n: number }[]
     >`SELECT count(*)::int AS n FROM legal_notices`;
-    expect(settingsCount?.n).toBe(25);
+    expect(settingsCount?.n).toBe(26);
     expect(noticeCount?.n).toBe(2);
     const [categories] = await temp.sql<{ active: number; total: number }[]>`
       SELECT count(*) FILTER (WHERE status = 'active')::int AS active, count(*)::int AS total FROM categories`;
     expect(categories).toEqual({ active: 15, total: 16 });
     const [localities] = await temp.sql<{ n: number }[]>`SELECT count(*)::int AS n FROM localities`;
     expect(localities?.n).toBe(26);
+  });
+
+  it('seeds the portfolio switches with pairing off', async () => {
+    const [row] = await temp.sql<
+      { value: unknown }[]
+    >`SELECT value FROM settings WHERE key = 'features.portfolio'`;
+    expect(row?.value).toEqual({ pairing: false });
   });
 
   it('seed maintenance switched off', async () => {
@@ -215,5 +222,96 @@ describe('constraints that protect the data model', () => {
       temp.sql`INSERT INTO files (owner_user_id, purpose, storage_key, mime, size_bytes)
                VALUES (${u!.id}, 'cover', 'incoming/c', 'image/jpeg', 15728641)`,
     ).rejects.toThrow(/files_size_ck/);
+  });
+
+  it('keeps portfolio rules in the database', async () => {
+    const [u] = await temp.sql<
+      { id: string }[]
+    >`INSERT INTO users (phone) VALUES ('+919812345675') RETURNING id`;
+    const [cat] = await temp.sql<{ id: string }[]>`
+      INSERT INTO categories (slug, name) VALUES ('p6-test', 'P6 test') RETURNING id`;
+    const [pro] = await temp.sql<{ id: string }[]>`
+      INSERT INTO professionals (user_id, slug, display_name, primary_category_id)
+      VALUES (${u!.id}, 'p6-test-pro', 'Asha Rao', ${cat!.id}) RETURNING id`;
+    const project = (title = 'Modular kitchen') => temp.sql<{ id: string }[]>`
+      INSERT INTO portfolio_projects (professional_id, title, category_id)
+      VALUES (${pro!.id}, ${title}, ${cat!.id}) RETURNING id`;
+
+    // Title 3 to 80 characters.
+    await expect(project('Ab')).rejects.toThrow(/portfolio_title_ck/);
+    await expect(project('x'.repeat(81))).rejects.toThrow(/portfolio_title_ck/);
+    const [p] = await project();
+    const fail = (set: string) =>
+      temp.sql.unsafe(`UPDATE portfolio_projects SET ${set} WHERE id = '${p!.id}'`);
+
+    // Publishing needs confirmed rights and a first publication time.
+    await expect(fail(`status = 'published'`)).rejects.toThrow(/portfolio_publish_rights_ck/);
+    await expect(fail(`status = 'published', rights_confirmed_at = now()`)).rejects.toThrow(
+      /portfolio_publish_rights_ck/,
+    );
+    await expect(fail(`status = 'published', published_at = now()`)).rejects.toThrow(
+      /portfolio_publish_rights_ck/,
+    );
+    // A deleted project cannot be published; a removed-by-Tatva project cannot be published.
+    await expect(
+      fail(
+        `status = 'published', rights_confirmed_at = now(), published_at = now(), deleted_at = now()`,
+      ),
+    ).rejects.toThrow(/portfolio_deleted_ck/);
+    await expect(
+      fail(
+        `status = 'published', rights_confirmed_at = now(), published_at = now(), moderation_hidden_at = now()`,
+      ),
+    ).rejects.toThrow(/portfolio_moderation_ck/);
+    await fail(`status = 'published', rights_confirmed_at = now(), published_at = now()`);
+    // At most 20 services, a description of at most 600 characters, a year from 1980.
+    await expect(fail(`service_ids = array_fill(gen_random_uuid(), ARRAY[21])`)).rejects.toThrow(
+      /portfolio_services_ck/,
+    );
+    await expect(fail(`description = repeat('x', 601)`)).rejects.toThrow(/portfolio_desc_ck/);
+    await expect(fail(`year = 1979`)).rejects.toThrow(/portfolio_year_ck/);
+
+    const file = async (key: string) => {
+      const [f] = await temp.sql<{ id: string }[]>`
+        INSERT INTO files (owner_user_id, purpose, storage_key, mime, size_bytes)
+        VALUES (${u!.id}, 'portfolio', ${key}, 'image/jpeg', 1000) RETURNING id`;
+      return f!.id;
+    };
+    const f1 = await file('incoming/p6-1');
+    const f2 = await file('incoming/p6-2');
+    const [img] = await temp.sql<{ id: string }[]>`
+      INSERT INTO portfolio_images (project_id, file_id) VALUES (${p!.id}, ${f1}) RETURNING id`;
+    // One file once per project; pair fields together; caption at most 300; crop an object.
+    await expect(
+      temp.sql`INSERT INTO portfolio_images (project_id, file_id) VALUES (${p!.id}, ${f1})`,
+    ).rejects.toThrow(/portfolio_images_file_uq/);
+    await expect(
+      temp.sql`INSERT INTO portfolio_images (project_id, file_id, pair_role) VALUES (${p!.id}, ${f2}, 'before')`,
+    ).rejects.toThrow(/portfolio_images_pair_ck/);
+    await expect(
+      temp.sql`INSERT INTO portfolio_images (project_id, file_id, pair_key) VALUES (${p!.id}, ${f2}, gen_random_uuid())`,
+    ).rejects.toThrow(/portfolio_images_pair_ck/);
+    await expect(
+      temp.sql`INSERT INTO portfolio_images (project_id, file_id, caption) VALUES (${p!.id}, ${f2}, ${'x'.repeat(301)})`,
+    ).rejects.toThrow(/portfolio_images_caption_ck/);
+    await expect(
+      temp.sql`INSERT INTO portfolio_images (project_id, file_id, crop) VALUES (${p!.id}, ${f2}, '[1,2]'::jsonb)`,
+    ).rejects.toThrow(/portfolio_images_crop_ck/);
+
+    // The cover is cleared when its image goes; a file in use cannot be deleted under it.
+    await fail(`cover_image_id = '${img!.id}'`);
+    await expect(temp.sql`DELETE FROM files WHERE id = ${f1}`).rejects.toThrow(
+      /portfolio_images_file_id_fkey/,
+    );
+    await temp.sql`DELETE FROM portfolio_images WHERE id = ${img!.id}`;
+    const [after] = await temp.sql<{ cover_image_id: string | null }[]>`
+      SELECT cover_image_id FROM portfolio_projects WHERE id = ${p!.id}`;
+    expect(after?.cover_image_id).toBeNull();
+    // Deleting the project deletes its images (cascade).
+    await temp.sql`INSERT INTO portfolio_images (project_id, file_id) VALUES (${p!.id}, ${f2})`;
+    await temp.sql`DELETE FROM portfolio_projects WHERE id = ${p!.id}`;
+    const [left] = await temp.sql<{ n: number }[]>`
+      SELECT count(*)::int AS n FROM portfolio_images WHERE file_id = ${f2}`;
+    expect(left?.n).toBe(0);
   });
 });

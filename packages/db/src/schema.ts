@@ -605,6 +605,87 @@ export const files = pgTable('files', {
   deletedAt: tstz('deleted_at'),
 });
 
+export const roomType = pgEnum('room_type', [
+  'living',
+  'bedroom',
+  'master_bedroom',
+  'kids_bedroom',
+  'kitchen',
+  'dining',
+  'bathroom',
+  'balcony',
+  'study',
+  'pooja',
+  'foyer',
+  'utility',
+  'other',
+]);
+export const portfolioStatus = pgEnum('portfolio_status', [
+  'draft',
+  'published',
+  'hidden',
+  'held_for_review',
+]);
+export const imagePairRole = pgEnum('image_pair_role', ['before', 'after']);
+
+/** Normalised crop rectangle, 0 to 1 of the original (P6-PLAN §5 `ImageCrop`). */
+export interface PortfolioCrop {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  aspect: '4:3' | '1:1';
+}
+
+export const portfolioProjects = pgTable('portfolio_projects', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  professionalId: uuid('professional_id')
+    .notNull()
+    .references(() => professionals.id, { onDelete: 'cascade' }),
+  title: text('title').notNull(),
+  categoryId: uuid('category_id')
+    .notNull()
+    .references(() => categories.id),
+  serviceIds: uuid('service_ids')
+    .array()
+    .notNull()
+    .default(sql`'{}'`),
+  roomType: roomType('room_type'),
+  localityId: uuid('locality_id').references(() => localities.id),
+  year: smallint('year'),
+  description: text('description'),
+  /** Foreign key to portfolio_images (ON DELETE SET NULL), added after both tables in 0007. */
+  coverImageId: uuid('cover_image_id'),
+  aiEdited: boolean('ai_edited').notNull().default(false),
+  rightsConfirmedAt: tstz('rights_confirmed_at'),
+  status: portfolioStatus('status').notNull().default('draft'),
+  moderationHiddenAt: tstz('moderation_hidden_at'),
+  sortOrder: integer('sort_order').notNull().default(0),
+  /** Set once at first publication and never moved (G-21; the API also returns it as `first_published_at`). */
+  publishedAt: tstz('published_at'),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
+  deletedAt: tstz('deleted_at'),
+});
+
+export const portfolioImages = pgTable('portfolio_images', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  projectId: uuid('project_id')
+    .notNull()
+    .references(() => portfolioProjects.id, { onDelete: 'cascade' }),
+  fileId: uuid('file_id')
+    .notNull()
+    .references(() => files.id),
+  caption: text('caption'),
+  pairRole: imagePairRole('pair_role'),
+  pairKey: uuid('pair_key'),
+  crop: jsonb('crop').$type<PortfolioCrop>(),
+  sortOrder: integer('sort_order').notNull().default(0),
+  moderationHiddenAt: tstz('moderation_hidden_at'),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
+});
+
 /** Tables owned by batch M1, in creation order. Used by the schema drift test. */
 export const M1_TABLES = [
   'users',
@@ -646,6 +727,9 @@ export const M3_TABLES = [
 /** Tables created by migration 0006 (batch M4, P5). */
 export const M4_TABLES = ['files'] as const;
 
+/** Tables created by migration 0007 (batch M4 rest, P6). */
+export const M4_PORTFOLIO_TABLES = ['portfolio_projects', 'portfolio_images'] as const;
+
 export const ALL_TABLES = [
   ...M1_TABLES,
   ...M2_AUTH_TABLES,
@@ -653,4 +737,5 @@ export const ALL_TABLES = [
   ...M2_NOTIFICATION_TABLES,
   ...M3_TABLES,
   ...M4_TABLES,
+  ...M4_PORTFOLIO_TABLES,
 ] as const;
