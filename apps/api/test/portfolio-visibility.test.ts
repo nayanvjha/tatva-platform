@@ -1,4 +1,10 @@
-import { imagePublicSql, ownerPublicSql, projectPublicSql, readyImageSql } from '@tatva/db';
+import {
+  imagePublicSql,
+  ownerPublicSql,
+  professionalPublicSql,
+  projectPublicSql,
+  readyImageSql,
+} from '@tatva/db';
 import { createTempDatabase } from '@tatva/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
@@ -6,6 +12,8 @@ import {
   imagePublic,
   imageReady,
   ownerPublicReason,
+  type ProfileFacts,
+  professionalPublic,
   type ProjectFacts,
   projectPublic,
 } from '../src/modules/portfolio/rules';
@@ -14,6 +22,8 @@ import {
  * Parity of the portfolio visibility rule (P6-PLAN T06, P6-N1): the TypeScript rules in
  * `rules.ts` and their SQL twin in `@tatva/db` `visibility.ts` give the same answer for every
  * owner, project and image fixture below. Fixtures cover every combination the database allows.
+ * P7 (D-P7-18) extends it to every verification status and to the public profile rule
+ * (`professionalPublic` and `professionalPublicSql`): only a verified owner is ever public.
  */
 
 const NOW = '2026-10-16T08:00:00.000Z';
@@ -22,7 +32,14 @@ type Temp = Awaited<ReturnType<typeof createTempDatabase>>;
 let temp: Temp;
 
 const USER_STATUSES = ['active', 'suspended', 'deletion_pending'] as const;
-const VERIFICATION = ['verified', 'pending', 'suspended', 'not_started'] as const;
+const VERIFICATION = [
+  'verified',
+  'pending',
+  'needs_more',
+  'rejected',
+  'suspended',
+  'not_started',
+] as const;
 /** primary active; primary inactive only; primary inactive with an active additional category. */
 const CATEGORY_SHAPES = ['active', 'inactive', 'inactive_plus_active'] as const;
 const PROJECT_STATUSES = ['draft', 'published', 'hidden', 'held_for_review'] as const;
@@ -40,6 +57,8 @@ interface Owner {
 const owners: Owner[] = [];
 const projects: { id: string; owner: Owner; facts: ProjectFacts }[] = [];
 const images: { id: string; projectId: string; hidden: boolean; file: FileFacts }[] = [];
+/** Profile-only fixtures: every owner above (not deleted) plus erased and unconsented accounts. */
+const profiles: { proId: string; facts: ProfileFacts }[] = [];
 
 beforeAll(async () => {
   temp = await createTempDatabase({ seed: false });
@@ -83,6 +102,40 @@ beforeAll(async () => {
         });
       }
     }
+  }
+
+  for (const o of owners) profiles.push({ proId: o.proId, facts: { ...o, deletedAt: null } });
+  // A verified owner with an active category whose profile is tombstoned, whose account is erased,
+  // or who has not consented yet: never public, whatever the verification status says.
+  const extra = [
+    { userStatus: 'active', deleted: true },
+    { userStatus: 'deleted', deleted: true },
+    { userStatus: 'deleted', deleted: false },
+    { userStatus: 'pending_consent', deleted: false },
+  ];
+  for (const e of extra) {
+    n += 1;
+    const erased = e.userStatus === 'deleted';
+    const [u] = await sql<{ id: string }[]>`
+      INSERT INTO users (phone, status, deleted_at)
+      VALUES (${erased ? null : `+9190000${String(n).padStart(5, '0')}`}, ${e.userStatus},
+              ${erased ? NOW : null}::timestamptz)
+      RETURNING id`;
+    const [p] = await sql<{ id: string }[]>`
+      INSERT INTO professionals (user_id, slug, display_name, primary_category_id,
+                                 verification_status, verified_at, deleted_at)
+      VALUES (${u!.id}, ${`parity-${n}`}, 'Parity owner', ${active!.id}, 'verified', ${NOW},
+              ${e.deleted ? NOW : null}::timestamptz)
+      RETURNING id`;
+    profiles.push({
+      proId: p!.id,
+      facts: {
+        userStatus: e.userStatus,
+        verificationStatus: 'verified',
+        hasActiveCategory: true,
+        deletedAt: e.deleted ? new Date(NOW) : null,
+      },
+    });
   }
 
   for (const owner of owners) {
@@ -167,7 +220,7 @@ describe('portfolio visibility: TypeScript and SQL agree', () => {
       SELECT pr.id, ${ownerPublicSql('pr', 'u')} AS public
       FROM professionals pr JOIN users u ON u.id = pr.user_id`);
     const sqlPublic = new Map(rows.map((r) => [r.id, r.public]));
-    expect(owners).toHaveLength(36);
+    expect(owners).toHaveLength(54);
     let publicCount = 0;
     for (const o of owners) {
       const ts = ownerPublicReason(o) === null;
@@ -175,6 +228,27 @@ describe('portfolio visibility: TypeScript and SQL agree', () => {
       expect({ owner: o, public: sqlPublic.get(o.proId) }).toEqual({ owner: o, public: ts });
     }
     // Active and verified with an active category, held as primary or as an additional one.
+    expect(publicCount).toBe(2);
+  });
+
+  it('on every public profile: only verified, active, not deleted (D-P7-18)', async () => {
+    const rows = await temp.sql.unsafe<{ id: string; public: boolean }[]>(`
+      SELECT pr.id, ${professionalPublicSql('pr', 'u')} AS public
+      FROM professionals pr JOIN users u ON u.id = pr.user_id`);
+    const sqlPublic = new Map(rows.map((r) => [r.id, r.public]));
+    expect(profiles).toHaveLength(58);
+    let publicCount = 0;
+    for (const p of profiles) {
+      const ts = professionalPublic(p.facts);
+      if (ts) {
+        publicCount += 1;
+        expect(p.facts.verificationStatus).toBe('verified');
+      }
+      expect({ profile: p.facts, public: sqlPublic.get(p.proId) }).toEqual({
+        profile: p.facts,
+        public: ts,
+      });
+    }
     expect(publicCount).toBe(2);
   });
 

@@ -1,8 +1,11 @@
 import {
   AppVersionsSetting,
+  LegacyVerificationRequirementsSetting,
   MaintenanceSetting,
   PortfolioFeaturesSetting,
   PortfolioLimitsSetting,
+  VerificationRequirementsSetting,
+  VerificationSlaHoursSetting,
 } from '@tatva/contracts';
 import { z } from 'zod';
 
@@ -11,23 +14,17 @@ export const SETTING = {
   maintenance: { key: 'maintenance', schema: MaintenanceSetting },
   appVersions: { key: 'app.versions', schema: AppVersionsSetting },
   essentialPurposes: { key: 'consent.essential_purposes', schema: z.array(z.string()) },
+  /**
+   * The verification standard (D-P7-05, D-P7-08): version `fd1-default-1` onward, or the old
+   * `placeholder-1` shape. Read through `requirementsStandard()` in the verification module,
+   * which turns either into slots.
+   */
   verificationRequirements: {
     key: 'verification.requirements',
-    schema: z
-      .object({
-        documents: z.array(
-          z
-            .object({
-              doc_type: z.string(),
-              one_of: z.array(z.string()).optional(),
-              required: z.boolean(),
-            })
-            .passthrough(),
-        ),
-        references_required: z.number().int().min(0),
-      })
-      .passthrough(),
+    schema: z.union([VerificationRequirementsSetting, LegacyVerificationRequirementsSetting]),
   },
+  /** The J-08 clock in calendar hours (FND-VER-5, D-P7-38). */
+  verificationSlaHours: { key: 'verification.sla_hours', schema: VerificationSlaHoursSetting },
   professionalLimits: {
     key: 'limits.professional',
     schema: z.object({ min_onboarding_images: z.number().int().min(0) }).passthrough(),

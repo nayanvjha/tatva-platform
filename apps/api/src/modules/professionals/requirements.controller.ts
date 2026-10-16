@@ -3,10 +3,12 @@ import type { VerificationRequirements } from '@tatva/contracts';
 import { Public } from '../../common/access/access.decorator';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
+import { p01Requirements, requirementsStandard } from '../verification/requirements';
 
 /**
  * P-01 Professional intro: the verification requirements as configured (FND-VER-1, MVP-D-009
  * pending), so the list on the intro follows the setting. Public: it holds no personal data.
+ * Either setting shape is read (D-P7-08); the answer keeps the P-01 shape the app reads.
  */
 @Controller('professionals')
 export class RequirementsController {
@@ -23,14 +25,6 @@ export class RequirementsController {
       ),
       this.settings.get(SETTING.professionalLimits.key, SETTING.professionalLimits.schema),
     ]);
-    return {
-      documents: verification.documents.map((d) => ({
-        doc_type: d.doc_type,
-        ...(d.one_of ? { one_of: d.one_of } : {}),
-        required: d.required,
-      })),
-      references_required: verification.references_required,
-      min_portfolio_images: limits.min_onboarding_images,
-    };
+    return p01Requirements(requirementsStandard(verification), limits.min_onboarding_images);
   }
 }

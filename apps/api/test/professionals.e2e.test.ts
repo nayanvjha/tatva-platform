@@ -138,7 +138,8 @@ describe('verification requirements (P-01)', () => {
     expect(body).toEqual({
       documents: [
         { doc_type: 'government_photo_id', required: true },
-        { doc_type: 'business_proof', one_of: ['gst', 'trade_licence', 'udyam'], required: true },
+        // FD-1 default (D-P7-05): business proof only when a business name is shown.
+        { doc_type: 'business_proof', one_of: ['gst', 'trade_licence', 'udyam'], required: false },
       ],
       references_required: 2,
       min_portfolio_images: 3,

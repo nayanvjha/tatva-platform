@@ -32,6 +32,21 @@ export function ownerPublicReason(o: OwnerFacts): PublicReason | null {
   return null;
 }
 
+/** What the public profile rule needs beyond the owner facts. */
+export interface ProfileFacts extends OwnerFacts {
+  /** `professionals.deleted_at` (erasure tombstones the row). */
+  deletedAt: Date | null;
+}
+
+/**
+ * A professional's public profile may be served (D-P7-18): not deleted, account active, and the
+ * owner rule holds, so only verified professionals are ever public. P8 answers 404 otherwise.
+ * Mirrors `professionalPublicSql` in `@tatva/db`.
+ */
+export function professionalPublic(p: ProfileFacts): boolean {
+  return p.deletedAt === null && p.userStatus === 'active' && ownerPublicReason(p) === null;
+}
+
 /** The file columns the image rules read (`files`). */
 export interface FileFacts {
   scanStatus: 'pending' | 'clean' | 'blocked';
