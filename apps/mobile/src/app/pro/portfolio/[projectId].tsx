@@ -635,21 +635,26 @@ export default function ProjectEditor() {
     }
   }
 
+  // The picker and the camera open over the source sheet, which closes once they return: iOS
+  // refuses to present them while the sheet's modal is still sliding away (found on the
+  // simulator in phase 1.8, D-P6-112).
   async function chooseFromLibrary() {
-    setSource(false);
     try {
       await up.chooseFromLibrary();
       setLibraryOff(false);
     } catch {
       setLibraryOff(true);
+    } finally {
+      setSource(false);
     }
   }
   async function takePhoto() {
-    setSource(false);
     try {
       setCameraDenied((await up.takePhoto()) === 'denied');
     } catch {
       setCameraDenied(true);
+    } finally {
+      setSource(false);
     }
   }
 

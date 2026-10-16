@@ -611,6 +611,24 @@ describe('P-14 step 1 Photos', () => {
     expect(disabled(button('Next'))).toBe(false);
   });
 
+  it('the source sheet stays open under the picker and closes when it returns (D-P6-112)', async () => {
+    let finish: (v: null) => void = () => {};
+    upload().pickImages.mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+    await open(full({ title: 'Villa interiors, Golf Course Road' }));
+    await press('Add photos');
+    await pressText('Choose from photos');
+    expect(upload().pickImages).toHaveBeenCalled();
+    const note =
+      'You can choose several photos at once. Location data is removed from every photo.';
+    expect(screen.getByText(note)).toBeTruthy();
+    act(() => finish(null));
+    await waitFor(() => expect(screen.queryByText(note)).toBeNull());
+  });
+
   it('publishing paused on the account: Add off with the reason', async () => {
     await open(full({ images: [image(1), image(2), image(3)] }), {}, {
       ...PRO,
