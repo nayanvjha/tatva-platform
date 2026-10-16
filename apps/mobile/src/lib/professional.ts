@@ -60,8 +60,8 @@ export async function saveStep(step: OnboardingStep): Promise<void> {
 }
 
 /**
- * Where each saved step resumes. P-05 (portfolio, P6) and P-06 (verification, P7) are not built
- * yet, so they resume at the preview (D-P4-05).
+ * Where each saved step resumes. P-05 is the first portfolio project (P6); P-06 (verification,
+ * P7) is not built yet, so it resumes at the preview (D-P6-11, the P-05 half of D-P4-05 retired).
  */
 export function routeForStep(step: string | null | undefined): Href {
   switch (step) {
@@ -70,6 +70,7 @@ export function routeForStep(step: string | null | undefined): Href {
     case 'P-04':
       return '/onboarding/pro/services';
     case 'P-05':
+      return '/onboarding/pro/portfolio';
     case 'P-06':
     case 'P-07':
       return '/onboarding/pro/preview';

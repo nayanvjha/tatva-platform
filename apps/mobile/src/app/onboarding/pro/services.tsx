@@ -89,9 +89,9 @@ export default function ServicesStep() {
         router.back();
         return;
       }
-      // P-05 (portfolio) and P-06 (verification) arrive in P6 and P7 (D-P4-05).
-      await saveStep('P-07');
-      router.push('/onboarding/pro/preview');
+      // Onboarding order P-04, P-05, P-07 while P-06 (verification) waits for P7 (D-P6-11).
+      await saveStep('P-05');
+      router.push('/onboarding/pro/portfolio');
     } catch (err) {
       if (err instanceof ApiError && err.code === 'SERVICE_NOT_IN_CATEGORY') {
         // Categories changed on another device: reload the groups, keep the valid choices.

@@ -666,7 +666,7 @@ describe('P-04 services', () => {
       screen.getByText(/No services are listed for Carpenter yet\. You can continue/),
     ).toBeTruthy();
     await press('Continue');
-    await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/onboarding/pro/preview'));
+    await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/onboarding/pro/portfolio'));
     expect(mockRequest.mock.calls.some(([p]) => p === '/professionals/me/services')).toBe(false);
   });
 
