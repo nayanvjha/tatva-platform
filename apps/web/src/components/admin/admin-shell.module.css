@@ -37,17 +37,18 @@
   padding: 0;
 }
 
+/* Brand block (x-rail__brand): wordmark 112 at 16 from the edge, eyebrow "Operations". */
 .brand {
   display: flex;
   flex-direction: column;
   gap: var(--tv-space-4);
-  padding: var(--tv-space-24) var(--tv-space-20) var(--tv-space-16);
+  padding: var(--tv-space-24) var(--tv-space-16) var(--tv-space-8);
 }
 
 .nav {
   flex: 1;
   overflow-y: auto;
-  padding: 0 var(--tv-space-8) var(--tv-space-16);
+  padding: var(--tv-space-8) 0 var(--tv-space-16);
 }
 
 .group + .group {
@@ -56,7 +57,7 @@
 
 .groupLabel {
   margin: 0;
-  padding: var(--tv-space-8) var(--tv-space-12);
+  padding: 0 var(--tv-space-16) var(--tv-space-4);
   color: var(--tv-text-tertiary);
 }
 
@@ -66,14 +67,15 @@
   padding: 0;
 }
 
+/* Rail item (kit k-rail__item): 44 high, icon 20, small 500; active is fill, 2 px bronze edge
+   and ink text, never colour alone. */
 .item {
-  position: relative;
   display: flex;
   align-items: center;
   gap: var(--tv-space-12);
   min-height: var(--tv-row-min-height-dense);
-  padding: 0 var(--tv-space-12);
-  border-radius: var(--tv-radius-xs);
+  padding: 0 var(--tv-space-16);
+  border-left: var(--tv-border-width-indicator) solid transparent;
   color: var(--tv-text-secondary);
   font-size: var(--tv-type-small-size);
   line-height: var(--tv-type-small-line);
@@ -85,29 +87,53 @@
 @media (hover: hover) {
   .item:hover {
     background: var(--tv-bg-page);
-    color: var(--tv-text-primary);
   }
 }
 
 .item[aria-current='page'] {
   background: var(--tv-surface-selected);
   color: var(--tv-text-primary);
+  border-left-color: var(--tv-action-primary-bg);
 }
 
-.item[aria-current='page']::before {
-  content: '';
-  position: absolute;
-  inset: var(--tv-space-8) auto var(--tv-space-8) 0;
-  width: var(--tv-border-width-indicator);
-  background: var(--tv-action-primary-bg);
+.item:focus-visible {
+  outline-offset: calc(-1 * var(--tv-border-width-focus));
 }
 
+/* Queue badge: caption, tabular, neutral tag ground; warning once anything is past 24 hours. */
+.badge {
+  display: inline-grid;
+  place-items: center;
+  min-width: var(--tv-badge-min-size);
+  min-height: var(--tv-badge-min-size);
+  margin-left: auto;
+  padding: 0 var(--tv-space-8);
+  border-radius: var(--tv-radius-ctl);
+  background: var(--tv-status-neutral-bg);
+  color: var(--tv-status-neutral-text);
+  font-size: var(--tv-type-caption-size);
+  line-height: var(--tv-type-caption-line);
+  font-variant-numeric: var(--tv-type-numeric);
+}
+
+.badge[data-late] {
+  background: var(--tv-status-warning-bg);
+  color: var(--tv-status-warning-text);
+}
+
+/* Footer pinned with a 1 px top border: name, role, tertiary Sign out. */
 .railFooter {
   display: flex;
   flex-direction: column;
+  align-items: flex-start;
   gap: var(--tv-space-2);
-  padding: var(--tv-space-16) var(--tv-space-20) var(--tv-space-24);
+  padding: var(--tv-space-16) var(--tv-space-16) var(--tv-space-20);
   border-top: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+}
+
+.railFooter > button {
+  min-height: var(--tv-target-min);
+  padding: 0;
 }
 
 .main {
@@ -187,19 +213,4 @@
   .menuButton {
     display: none;
   }
-}
-
-.signOut {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--tv-space-8);
-  min-height: var(--tv-target-min);
-  margin-top: var(--tv-space-8);
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--tv-action-tertiary-text);
-  font: inherit;
-  font-weight: var(--tv-font-weight-medium);
-  cursor: pointer;
 }

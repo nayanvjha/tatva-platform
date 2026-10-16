@@ -1,78 +1,101 @@
 'use client';
 
-import { AdminMe } from '@tatva/contracts';
-import { useRouter } from 'next/navigation';
-import { useState, type FormEvent } from 'react';
-import { Button, ButtonLink } from '@/components/ui/Button';
-import { Field } from '@/components/ui/Field';
-import { AdminApiError, adminMessage, adminPost, challengeStore } from '@/lib/admin-client';
+import { useState, type FormEvent, type ReactNode, type Ref } from 'react';
+import { Button } from '@/components/ui/Button';
+import { OtpField, type OtpState } from '@/components/ui/OtpField';
 import styles from '../../auth.module.css';
-import { Titles } from '../../Titles';
+import { CodeLinks, ExpiredPanel, useCodeStep } from '../../code';
 
-/** ADM-23 (verify): the 6-digit code from the authenticator app (08 §4.2.2). */
-export default function TwoFactorView() {
-  const router = useRouter();
-  const [code, setCode] = useState('');
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  // Rendered only in the browser (see page.tsx), so storage can be read at first render.
-  const [challenge] = useState<string | null>(() => challengeStore.get());
-
-  async function submit(e: FormEvent) {
-    e.preventDefault();
-    if (!challenge) return;
-    setBusy(true);
-    setError(null);
-    try {
-      await adminPost('/auth/2fa', { challenge_id: challenge, code }, AdminMe);
-      challengeStore.clear();
-      router.replace('/');
-      router.refresh();
-    } catch (err) {
-      setError(adminMessage(err));
-      setCode('');
-      if (
-        err instanceof AdminApiError &&
-        (err.code === 'CHALLENGE_EXPIRED' || err.code === 'STAFF_LOCKED')
-      )
-        challengeStore.clear();
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  if (challenge === null) {
-    return (
-      <>
-        <Titles title="Start again" lede="This sign-in has expired or was opened in another tab." />
-        <ButtonLink href="/login" variant="primary">
-          Sign in
-        </ButtonLink>
-      </>
-    );
-  }
+/**
+ * ADM-23 verify as drawn: "Enter your code", the line about the authenticator app, six cells,
+ * "Verify" (full width, "Verifying"), then the lost-access disclosure and "Use a different
+ * account". Presentational, so every designed state can be rendered in a test.
+ */
+export function VerifyPanel({
+  notice,
+  code,
+  otpState,
+  otpMessage,
+  busy,
+  disabled,
+  lostOpen,
+  onCode,
+  onComplete,
+  onSubmit,
+  onToggleLost,
+  onDifferentAccount,
+  otpRef,
+}: {
+  notice: ReactNode;
+  code: string;
+  otpState: OtpState;
+  otpMessage: string;
+  busy: boolean;
+  disabled: boolean;
+  lostOpen: boolean;
+  onCode: (v: string) => void;
+  onComplete: (v: string) => void;
+  onSubmit: (e: FormEvent) => void;
+  onToggleLost: () => void;
+  onDifferentAccount: () => void;
+  otpRef?: Ref<HTMLInputElement>;
+}) {
   return (
     <>
-      <Titles title="Two-factor code" lede="Enter the 6-digit code from your authenticator app." />
-      <form className={styles.form} onSubmit={(e) => void submit(e)} noValidate>
-        <Field
-          label="6-digit code"
-          inputMode="numeric"
-          autoComplete="one-time-code"
-          pattern="[0-9]{6}"
-          maxLength={6}
-          autoFocus
+      {notice}
+      <div className={styles.titled}>
+        <h1 className={`t-title-1 ${styles.title}`}>Enter your code</h1>
+        <p className={styles.body}>
+          Open your authenticator app and enter the 6-digit code for Tatva.
+        </p>
+      </div>
+      <form className={styles.stack} onSubmit={onSubmit} noValidate>
+        <OtpField
+          ref={otpRef}
           value={code}
-          onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
-          error={error}
+          onChange={onCode}
+          onComplete={onComplete}
+          state={otpState}
+          message={otpMessage}
+          autoFocus
         />
-        <Button type="submit" loading={busy} disabled={code.length !== 6 || !challenge}>
-          Sign in
+        <Button type="submit" full loading={busy} loadingLabel="Verifying" disabled={disabled}>
+          Verify
         </Button>
       </form>
-      <p className={styles.note}>
-        Lost your phone? A super admin can reset two-factor for your account.
-      </p>
+      <CodeLinks
+        lost
+        lostOpen={lostOpen}
+        onToggleLost={onToggleLost}
+        onDifferentAccount={onDifferentAccount}
+      />
     </>
+  );
+}
+
+/** ADM-23 verify (/login/2fa): the 6-digit code at every sign-in (08 §4.2.2). No toast. */
+export default function TwoFactorView() {
+  const step = useCodeStep({ endpoint: '/auth/2fa' });
+  const [lostOpen, setLostOpen] = useState(false);
+  if (step.expired) return <ExpiredPanel title="Enter your code" onBack={step.restart} />;
+  return (
+    <VerifyPanel
+      notice={step.notice}
+      code={step.code}
+      otpState={step.otpState}
+      otpMessage={step.otpMessage}
+      busy={step.busy}
+      disabled={step.disabled}
+      lostOpen={lostOpen}
+      onCode={step.setCode}
+      onComplete={(v) => step.submit(v)}
+      onSubmit={(e) => {
+        e.preventDefault();
+        step.submit();
+      }}
+      onToggleLost={() => setLostOpen((o) => !o)}
+      onDifferentAccount={step.restart}
+      otpRef={step.otpRef}
+    />
   );
 }

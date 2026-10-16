@@ -1,17 +1,8 @@
 'use client';
 
 import { WifiOff } from 'lucide-react';
-import { useSyncExternalStore } from 'react';
 import { Banner } from '../ui/Status';
-
-function subscribe(onChange: () => void) {
-  window.addEventListener('online', onChange);
-  window.addEventListener('offline', onChange);
-  return () => {
-    window.removeEventListener('online', onChange);
-    window.removeEventListener('offline', onChange);
-  };
-}
+import { useOnline } from '../ui/useOnline';
 
 /** The copy as the admin shell sheet writes it. */
 export const OFFLINE_COPY = "You're offline. Actions are disabled until you reconnect.";
@@ -21,11 +12,7 @@ export const OFFLINE_COPY = "You're offline. Actions are disabled until you reco
  * the browser reports no connection. Nothing is queued while offline.
  */
 export function OfflineBanner() {
-  const online = useSyncExternalStore(
-    subscribe,
-    () => navigator.onLine,
-    () => true,
-  );
+  const online = useOnline();
   if (online) return null;
   return <OfflineBannerView />;
 }

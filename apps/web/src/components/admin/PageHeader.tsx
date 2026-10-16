@@ -16,7 +16,7 @@ export function PageHeader({
   ruled = false,
 }: {
   eyebrow: ReactNode;
-  title: string;
+  title: ReactNode;
   actions?: ReactNode;
   description?: ReactNode;
   ruled?: boolean;

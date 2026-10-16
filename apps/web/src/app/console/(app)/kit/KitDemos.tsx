@@ -4,6 +4,8 @@ import { useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { OtpField, type OtpState } from '@/components/ui/OtpField';
 import { PasswordField } from '@/components/ui/PasswordField';
+import { Stepper } from '@/components/ui/Stepper';
+import { Switch } from '@/components/ui/Switch';
 import { tabPanelId, Tabs } from '@/components/ui/Tabs';
 import { useToast } from '@/components/ui/Toast';
 import styles from './kit.module.css';
@@ -23,8 +25,15 @@ export function KitDemos() {
   const [submitted, setSubmitted] = useState<string | null>(null);
   const [tab, setTab] = useState<'profile' | 'documents' | 'history'>('profile');
   const [signingIn, setSigningIn] = useState(false);
+  const [on, setOn] = useState(true);
+  const [sort, setSort] = useState(4);
   return (
     <div className={styles.stack}>
+      <section className={styles.row} aria-label="Switch and stepper">
+        <Switch checked={on} label={`Sample service, ${on ? 'active' : 'off'}`} onRequest={setOn} />
+        <Switch checked={false} label="Sample service, off" disabled />
+        <Stepper label="Sort order" value={sort} onChange={setSort} />
+      </section>
       <section className={styles.list} aria-label="Code field">
         <OtpField
           value={code}

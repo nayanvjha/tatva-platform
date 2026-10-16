@@ -66,6 +66,9 @@
     background: var(--tv-action-destructive-bg-soft);
   }
 }
+.full {
+  width: 100%;
+}
 .button[aria-disabled='true'] {
   background: var(--tv-bg-subtle);
   color: var(--tv-text-disabled);
@@ -139,7 +142,10 @@
 }
 .bannerText {
   display: flex;
+  flex: 1;
+  min-width: 0;
   flex-direction: column;
+  align-items: flex-start;
   gap: var(--tv-space-4);
   color: var(--tv-text-primary);
 }
@@ -153,7 +159,13 @@
 }
 
 /* Dialog (12.32) */
+/* A dialog opened from a table row lives in its cell: reset what the cell sets (nowrap, small). */
 .dialog {
+  white-space: normal;
+  text-align: start;
+  font-size: var(--tv-type-body-size);
+  line-height: var(--tv-type-body-line);
+  font-weight: var(--tv-font-weight-regular);
   width: min(var(--tv-dialog-max-width), calc(100vw - 2 * var(--tv-space-24)));
   padding: var(--tv-space-24);
   border: none;
@@ -168,22 +180,43 @@
 .dialogBody {
   display: flex;
   flex-direction: column;
-  gap: var(--tv-space-12);
+  gap: var(--tv-space-16);
 }
 .dialogText {
   margin: 0;
+  font-size: var(--tv-type-small-size);
+  line-height: var(--tv-type-small-line);
   color: var(--tv-text-secondary);
 }
+/* The failure inside a dialog (kit k-reason__error): danger ground, icon 16, small text. */
 .dialogError {
+  display: flex;
+  gap: var(--tv-space-8);
+  align-items: flex-start;
   margin: 0;
+  padding: var(--tv-space-12);
+  border-radius: var(--tv-radius-tile);
+  background: var(--tv-status-danger-bg);
   color: var(--tv-status-danger-text);
+  font-size: var(--tv-type-small-size);
+  line-height: var(--tv-type-small-line);
+}
+.dialogError > svg {
+  flex: none;
+  margin-top: var(--tv-space-4);
 }
 .dialogActions {
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: var(--tv-space-8);
-  margin-top: var(--tv-space-8);
+}
+.dialogFootnote {
+  margin: calc(-1 * var(--tv-space-8)) 0 0;
+  text-align: right;
+  font-size: var(--tv-type-caption-size);
+  line-height: var(--tv-type-caption-line);
+  color: var(--tv-text-tertiary);
 }
 
 /* DataTable (12.44, kit k-table): toolbar, table and pager in one bordered box. */
@@ -209,11 +242,9 @@
   white-space: nowrap;
   margin-left: auto;
 }
-.emptyCell {
-  padding: 0 var(--tv-space-16);
-}
 .count {
   font-size: var(--tv-type-caption-size);
+  line-height: var(--tv-type-caption-line);
   color: var(--tv-text-tertiary);
   font-variant-numeric: var(--tv-type-numeric);
 }
@@ -231,22 +262,25 @@
   position: sticky;
   top: 0;
   z-index: var(--tv-z-sticky);
-  padding: var(--tv-space-12) var(--tv-space-16);
+  padding: var(--tv-space-8) var(--tv-space-12);
   background: var(--tv-surface-raised);
-  border-bottom: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+  border-bottom: var(--tv-border-width-hairline) solid var(--tv-border-control);
   color: var(--tv-text-tertiary);
   font-size: var(--tv-type-eyebrow-size);
+  line-height: var(--tv-type-eyebrow-line);
   font-weight: var(--tv-font-weight-medium);
   letter-spacing: var(--tv-type-eyebrow-tracking);
   text-transform: uppercase;
   text-align: left;
+  vertical-align: bottom;
   white-space: nowrap;
 }
 .grid td {
   height: var(--tv-row-min-height-dense);
-  padding: 0 var(--tv-space-16);
+  padding: 0 var(--tv-space-12);
   border-bottom: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
   color: var(--tv-text-primary);
+  vertical-align: middle;
   white-space: nowrap;
 }
 .grid tbody tr:last-child td {
@@ -263,9 +297,31 @@
   left: 0;
   background: var(--tv-surface-raised);
 }
+.grid th:first-child {
+  z-index: calc(var(--tv-z-sticky) + 1);
+}
+/* Below 1024 the table scrolls sideways with the first column fixed and a 1 px edge on it. */
+@media (max-width: 1023px) {
+  .grid th:first-child,
+  .grid td:first-child {
+    box-shadow: inset calc(-1 * var(--tv-border-width-hairline)) 0 0 var(--tv-border-default);
+  }
+}
+/* Columns that leave the list below 1280 (the 1024 frame) and stay in the editor. */
+@media (max-width: 1279px) {
+  .wide {
+    display: none;
+  }
+}
 .end {
   text-align: right !important;
   font-variant-numeric: var(--tv-type-numeric);
+}
+/* A long name wraps to two lines and the row grows; numbers and pills never wrap. */
+.wrapCell {
+  white-space: normal !important;
+  max-width: calc(var(--tv-space-80) * 2.75);
+  padding-block: var(--tv-space-8) !important;
 }
 .sortLink {
   display: inline-flex;
@@ -277,16 +333,64 @@
 .rowLink {
   color: var(--tv-text-primary);
   font-weight: var(--tv-font-weight-medium);
-  text-decoration: none;
+  text-decoration: underline;
+  text-decoration-color: var(--tv-border-default);
+  text-underline-offset: var(--tv-border-focus-offset);
 }
 .rowLink:hover {
-  text-decoration: underline;
+  text-decoration-color: currentColor;
+}
+/* The row just saved holds the subtle ground for the toast duration (admin shell, PROPOSED). */
+.changed td {
+  animation: hold var(--tv-motion-duration-toast) step-end;
+}
+@keyframes hold {
+  0% {
+    background: var(--tv-bg-subtle);
+  }
+  100% {
+    background: transparent;
+  }
 }
 .bone {
   display: block;
+  width: 60%;
   height: var(--tv-space-12);
   border-radius: var(--tv-radius-xs);
   background: var(--tv-bg-sunken);
+}
+.boneLong {
+  width: 70%;
+}
+.end .bone {
+  width: var(--tv-space-32);
+  margin-left: auto;
+}
+td.emptyCell {
+  height: auto;
+  padding: var(--tv-space-32) var(--tv-space-16);
+  text-align: center;
+  white-space: normal;
+}
+td.emptyCell > div {
+  display: grid;
+  gap: var(--tv-space-8);
+  justify-items: center;
+}
+.emptyIcon {
+  color: var(--tv-text-tertiary);
+}
+.emptyIcon[data-kind='cleared'] {
+  color: var(--tv-status-success-text);
+}
+.emptyIcon[data-kind='error'] {
+  color: var(--tv-status-danger-text);
+}
+.emptyLine {
+  margin: 0;
+  font-size: var(--tv-type-small-size);
+  line-height: var(--tv-type-small-line);
+  color: var(--tv-text-secondary);
 }
 .pager {
   display: flex;
@@ -296,4 +400,8 @@
   gap: var(--tv-space-12);
   padding: var(--tv-space-8) var(--tv-space-12);
   border-top: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+}
+.pagerButtons {
+  display: flex;
+  gap: var(--tv-space-8);
 }

@@ -13,7 +13,7 @@ test.describe('host routing and headers', () => {
     // Signed out, every admin path goes to sign-in first; signed in, the public surface is a 404.
     const signedOut = await request.get(`${ADMIN}/site`, { maxRedirects: 0 });
     expect(signedOut.status()).toBe(307);
-    expect(signedOut.headers()['location']).toBe('/login');
+    expect(signedOut.headers()['location']).toBe('/login?next=%2Fsite');
   });
 
   test('signed in, the public surface is still a 404 on the admin host', async ({
@@ -60,9 +60,11 @@ test.describe('admin sign-in gate', () => {
   test('without a staff session every console path goes to sign-in', async ({ page }) => {
     for (const path of ['/', '/verifications', '/kit']) {
       await page.goto(`${ADMIN}${path}`);
-      await expect(page).toHaveURL(`${ADMIN}/login`);
+      await expect(page).toHaveURL(
+        path === '/' ? `${ADMIN}/login` : `${ADMIN}/login?next=${encodeURIComponent(path)}`,
+      );
     }
-    await expect(page.getByRole('textbox', { name: 'Email' })).toBeVisible();
+    await expect(page.getByRole('textbox', { name: 'Work email' })).toBeVisible();
   });
 
   test('the setup page without a link says so', async ({ page }) => {
@@ -84,8 +86,10 @@ test.describe('admin console shell', () => {
     }
     await nav.getByRole('link', { name: 'Verifications' }).click();
     await expect(page).toHaveURL(`${ADMIN}/verifications`);
-    await expect(page.getByText('Verifications is not built yet')).toBeVisible();
-    await expect(page.getByText('Code: NOT_BUILT')).toBeVisible();
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Verifications is not built yet' }),
+    ).toBeVisible();
+    await expect(page.getByText('Error code NOT_BUILT')).toBeVisible();
   });
 
   test('the mobile drawer traps focus and closes on Escape', async ({ page, isMobile }) => {

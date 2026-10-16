@@ -2,12 +2,18 @@ import type { ReactNode } from 'react';
 import { Wordmark } from '@/components/Wordmark';
 import styles from './auth.module.css';
 
-/** Staff sign-in frame (ADM-01 composition: wordmark, bronze rule, Spectral title, one column). */
+/**
+ * The door to the console (ADM-01, ADM-23): one quiet panel on the empty ivory page, so the two
+ * steps feel like one door. Brand block: wordmark 112 and the eyebrow "Operations".
+ */
 export default function AuthLayout({ children }: { children: ReactNode }) {
   return (
     <main id="content" className={styles.page}>
-      <div className={styles.column}>
-        <Wordmark width={128} />
+      <div className={styles.panel}>
+        <div className={styles.brand}>
+          <Wordmark width={112} />
+          <span className="t-eyebrow t-tertiary">Operations</span>
+        </div>
         {children}
       </div>
     </main>

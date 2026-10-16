@@ -20,7 +20,9 @@ test.describe('web kit (P2)', () => {
     );
     await expect(table.getByRole('link', { name: 'Sample studio one' })).toBeVisible();
     await expect(page.getByRole('table', { name: 'Loading' })).toHaveAttribute('aria-busy', 'true');
-    await expect(page.getByRole('heading', { name: 'Nothing waiting' })).toBeVisible();
+    await expect(
+      page.getByRole('table', { name: 'Empty' }).getByText('Nothing waiting'),
+    ).toBeVisible();
   });
 
   test('destructive Dialog focuses Cancel, closes on Escape and returns focus', async ({

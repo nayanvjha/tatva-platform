@@ -17,6 +17,7 @@ import {
   CreateCategory,
   CreateLocality,
   CreateService,
+  PublishCategory,
   UpdateCategory,
   UpdateLocality,
   UpdateService,
@@ -85,12 +86,14 @@ export class AdminTaxonomyController {
     @CurrentStaff() staff: StaffActor,
     @Param('id', uuid) id: string,
     @ActionReason('C1') reason: string,
+    @Body(new ZodPipe(PublishCategory)) body: PublishCategory,
   ): Promise<AdminCategory> {
-    return this.taxonomy.publishCategory(staff, id, reason);
+    return this.taxonomy.publishCategory(staff, id, reason, body.if_updated_at);
   }
 
+  /** Support reads too: the ADM-14 editor shows Support the services, read only. */
   @Get('taxonomy/services')
-  @Access({ realm: 'admin', auth: 'staff', staffRoles: OPS })
+  @Access({ realm: 'admin', auth: 'staff', staffRoles: ALL })
   async services(
     @Query(new ZodPipe(AdminServicesQuery)) query: AdminServicesQuery,
   ): Promise<AdminServiceList> {

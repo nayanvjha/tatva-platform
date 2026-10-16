@@ -44,6 +44,12 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   }, []);
   const current = queue[0];
 
+  // A toast handed over from a page that has just been left (sign-in, a new draft).
+  useEffect(() => {
+    const text = takePendingToast();
+    if (text) show(text);
+  }, [show]);
+
   useEffect(() => {
     if (!current || paused) return;
     const t = setTimeout(() => setQueue((q) => q.slice(1)), TOAST_MS);
@@ -82,6 +88,27 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       </div>
     </ToastContext.Provider>
   );
+}
+
+const PENDING_KEY = 'tatva.admin.toast';
+
+/** Shows `text` on the next console page, for a write that ends with a full navigation. */
+export function toastAfterNavigation(text: string) {
+  try {
+    sessionStorage.setItem(PENDING_KEY, text);
+  } catch {
+    // Storage refused: the result is still visible on the page itself.
+  }
+}
+
+function takePendingToast(): string | null {
+  try {
+    const text = sessionStorage.getItem(PENDING_KEY);
+    if (text) sessionStorage.removeItem(PENDING_KEY);
+    return text;
+  } catch {
+    return null;
+  }
 }
 
 export function useToast(): Show {

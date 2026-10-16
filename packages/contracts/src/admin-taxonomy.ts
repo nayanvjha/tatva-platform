@@ -59,10 +59,33 @@ export const UpdateCategory = z
     target_count: z.number().int().min(0).nullable().optional(),
     status: z.enum(['inactive', 'active']).optional(),
     replacement_id: z.uuid().optional(),
+    /**
+     * The `updated_at` the editor loaded. When it no longer matches, the write is refused with
+     * 409 `INVALID_STATE` and details `{ reason: 'changed', changed_by, changed_at }` (ADM-14
+     * conflict on save). Optional: a write without it is not checked.
+     */
+    if_updated_at: isoInstant.optional(),
   })
   .strict()
-  .refine((v) => Object.keys(v).length > 0, 'at_least_one_field');
+  .refine(
+    (v) => Object.keys(v).filter((k) => k !== 'if_updated_at').length > 0,
+    'at_least_one_field',
+  );
 export type UpdateCategory = z.infer<typeof UpdateCategory>;
+
+/** POST /admin/taxonomy/categories/{id}/publish. The same optional check as UpdateCategory. */
+export const PublishCategory = z.object({ if_updated_at: isoInstant.optional() }).strict();
+export type PublishCategory = z.infer<typeof PublishCategory>;
+
+/** Details of a 409 `INVALID_STATE` when someone else saved the record first. */
+export const ChangedSince = z
+  .object({
+    reason: z.literal('changed'),
+    changed_by: z.string().nullable(),
+    changed_at: isoInstant,
+  })
+  .strict();
+export type ChangedSince = z.infer<typeof ChangedSince>;
 
 /** 08 §4.8.5. */
 export const AdminService = z

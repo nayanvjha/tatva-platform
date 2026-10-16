@@ -1,38 +1,49 @@
 'use client';
 
+import { CircleAlert } from 'lucide-react';
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { Button } from './Button';
 import styles from './ui.module.css';
 
 /**
- * Dialog (06 §12.32) on the native <dialog> element: showModal() makes the page inert and keeps
- * focus inside; Esc and the backdrop close it except while submitting; focus returns to the
- * element that opened it. Destructive dialogs focus Cancel first.
+ * Dialog (06 §12.32, kit K.dialog and K.reason) on the native <dialog> element: showModal() makes
+ * the page inert and keeps focus inside; Esc and the backdrop close it except while submitting;
+ * focus returns to the element that opened it. Destructive dialogs are alertdialogs and focus
+ * Cancel first. Order inside: title, what happens, the error (if any), the fields, the buttons,
+ * then an optional caption under the buttons. While submitting the confirm shows its participle
+ * ("Publishing") and the dialog cannot be dismissed.
  */
 export function Dialog({
   open,
   title,
   body,
   confirmLabel,
+  confirmLoadingLabel,
   onConfirm,
+  onConfirmBlocked,
   onClose,
   destructive = false,
   submitting = false,
   confirmDisabled = false,
   error,
+  footnote,
   children,
 }: {
   open: boolean;
   title: string;
-  body: string;
+  body?: ReactNode;
   confirmLabel: string;
+  confirmLoadingLabel?: string;
   onConfirm: () => void;
+  /** Pressed while the confirm is not ready: show what is missing. */
+  onConfirmBlocked?: () => void;
   onClose: () => void;
   destructive?: boolean;
   submitting?: boolean;
   /** Keeps the confirm button inactive until the fields inside are valid. */
   confirmDisabled?: boolean;
   error?: string | null;
+  footnote?: ReactNode;
   /** Fields between the text and the actions, e.g. the reason (08 §4.1.4). */
   children?: ReactNode;
 }) {
@@ -61,7 +72,7 @@ export function Dialog({
       className={styles.dialog}
       role={destructive ? 'alertdialog' : 'dialog'}
       aria-labelledby={titleId}
-      aria-describedby={bodyId}
+      aria-describedby={body ? bodyId : undefined}
       onCancel={(e) => {
         e.preventDefault();
         if (!submitting) onClose();
@@ -74,15 +85,18 @@ export function Dialog({
         <h2 id={titleId} className="t-title-2">
           {title}
         </h2>
-        <p id={bodyId} className={styles.dialogText}>
-          {body}
-        </p>
-        {children}
-        {error ? (
-          <p role="alert" className={styles.dialogError}>
-            {error}
+        {body ? (
+          <p id={bodyId} className={styles.dialogText}>
+            {body}
           </p>
         ) : null}
+        {error ? (
+          <p role="alert" className={styles.dialogError}>
+            <CircleAlert size={16} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" />
+            <span>{error}</span>
+          </p>
+        ) : null}
+        {children}
         <div className={styles.dialogActions}>
           <Button ref={cancelRef} variant="secondary" onClick={onClose} disabled={submitting}>
             Cancel
@@ -90,12 +104,15 @@ export function Dialog({
           <Button
             variant={destructive ? 'destructive-confirm' : 'primary'}
             onClick={onConfirm}
+            onInactiveClick={onConfirmBlocked}
             loading={submitting}
+            loadingLabel={confirmLoadingLabel}
             disabled={confirmDisabled}
           >
             {confirmLabel}
           </Button>
         </div>
+        {footnote ? <p className={styles.dialogFootnote}>{footnote}</p> : null}
       </div>
     </dialog>
   );

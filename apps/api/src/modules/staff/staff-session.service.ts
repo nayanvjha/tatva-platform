@@ -11,6 +11,9 @@ export const STAFF_SESSION_MS = 8 * 60 * 60_000;
 export const STAFF_IDLE_MS = 30 * 60_000;
 export const MAX_MFA_ATTEMPTS = 5;
 
+/** Why a staff session ended (`SESSION_EXPIRED` details.reason). */
+export type StaffExpiry = 'idle' | 'absolute' | 'revoked';
+
 export interface StaffSession {
   sessionId: string;
   staffId: string;
@@ -99,21 +102,35 @@ export class StaffSessionService {
   }
 
   async resolve(token: string): Promise<StaffSession | null> {
-    if (!/^[A-Za-z0-9_-]{40,64}$/.test(token)) return null;
+    const result = await this.resolveWithReason(token);
+    return 'session' in result ? result.session : null;
+  }
+
+  /**
+   * As `resolve`, but says why there is no session, so the console can tell the person (ADM-01
+   * notices): `idle` after 30 minutes without a request, `absolute` after 8 hours, `revoked` when
+   * the session was ended elsewhere (sign-out, account disabled, two-step verification reset).
+   * An unknown or malformed token is `revoked` too: nothing about it is disclosed.
+   */
+  async resolveWithReason(
+    token: string,
+  ): Promise<{ session: StaffSession } | { expired: StaffExpiry }> {
+    if (!/^[A-Za-z0-9_-]{40,64}$/.test(token)) return { expired: 'revoked' };
     const [row] = await this.db.db
       .select()
       .from(schema.staffSessions)
-      .where(
-        and(
-          eq(schema.staffSessions.tokenHash, sha256Hex(token)),
-          isNull(schema.staffSessions.revokedAt),
-        ),
-      );
-    if (!row || !row.mfaVerifiedAt || row.expiresAt.getTime() <= Date.now()) return null;
+      .where(eq(schema.staffSessions.tokenHash, sha256Hex(token)));
+    if (!row || !row.mfaVerifiedAt) return { expired: 'revoked' };
     const lastSeen = (row.lastSeenAt ?? row.mfaVerifiedAt).getTime();
+    if (row.revokedAt) {
+      // An idle session is revoked on the request that finds it idle; later requests still say idle.
+      const idleAtRevoke = row.revokedAt.getTime() - lastSeen > STAFF_IDLE_MS;
+      return { expired: idleAtRevoke ? 'idle' : 'revoked' };
+    }
+    if (row.expiresAt.getTime() <= Date.now()) return { expired: 'absolute' };
     if (Date.now() - lastSeen > STAFF_IDLE_MS) {
       await this.revoke(row.id);
-      return null;
+      return { expired: 'idle' };
     }
     let seen = lastSeen;
     if (Date.now() - lastSeen > 60_000) {
@@ -124,10 +141,12 @@ export class StaffSessionService {
         .where(eq(schema.staffSessions.id, row.id));
     }
     return {
-      sessionId: row.id,
-      staffId: row.staffId,
-      expiresAt: row.expiresAt,
-      idleExpiresAt: new Date(Math.min(seen + STAFF_IDLE_MS, row.expiresAt.getTime())),
+      session: {
+        sessionId: row.id,
+        staffId: row.staffId,
+        expiresAt: row.expiresAt,
+        idleExpiresAt: new Date(Math.min(seen + STAFF_IDLE_MS, row.expiresAt.getTime())),
+      },
     };
   }
 

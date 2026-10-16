@@ -2,196 +2,216 @@
 
 import { AdminService } from '@tatva/contracts';
 import { Plus } from 'lucide-react';
-import { usePathname, useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { Fragment, useId, useState } from 'react';
 import { ReasonDialog } from '@/components/admin/ReasonDialog';
-import { ActiveStatus, SUPER_ONLY } from '@/components/admin/taxonomy';
-import styles from '@/components/admin/taxonomy.module.css';
+import { SUPER_LINE } from '@/components/admin/RoleLocked';
+import styles from '@/components/admin/console.module.css';
+import { ActiveStatus } from '@/components/admin/taxonomy';
 import { Button } from '@/components/ui/Button';
-import { DataTable } from '@/components/ui/DataTable';
 import { Field } from '@/components/ui/Field';
-import { Banner } from '@/components/ui/Status';
-import { AdminApiError, adminSend, slugify, writeMessage } from '@/lib/admin-client';
+import { Switch } from '@/components/ui/Switch';
+import { useToast } from '@/components/ui/Toast';
+import { AdminApiError, adminSend, slugify, writeError } from '@/lib/admin-client';
+import local from './editor.module.css';
 
-type Pending = { kind: 'add' } | { kind: 'toggle'; service: AdminService };
+type Role = 'ops' | 'support' | 'super_admin';
+type Pending = { kind: 'add' } | { kind: 'toggle'; service: AdminService; next: boolean };
+
+/** "3 active, 1 off", or "None". */
+export const servicesSummary = (list: AdminService[]) =>
+  list.length === 0
+    ? 'None'
+    : `${list.filter((s) => s.active).length} active, ${list.filter((s) => !s.active).length} off`;
 
 /**
- * Services of one category (ADM-14). Ops add services switched off; a super admin switches them
- * on or off (12 §6.1 row 23). Professionals choose from the active ones on P-04.
+ * The Services region of the ADM-14 editor (admin shell 31.7): one dense row per service with its
+ * pill and a switch. Support sees the rows and pills only. Operations sees the switches disabled
+ * with the role line, and adds services (not on an inactive category). Every service is created
+ * switched off; a super admin turns it on. The switch moves only after its dialog is confirmed.
  */
 export function ServicesPanel({
   categoryId,
   categoryName,
+  categoryStatus,
   services,
   role,
+  offline,
+  frozen,
 }: {
-  categoryId: string;
+  categoryId: string | null;
   categoryName: string;
-  services: AdminService[];
-  role: 'ops' | 'super_admin' | 'support';
+  categoryStatus: 'draft' | 'active' | 'inactive';
+  /** null: the services could not be read. */
+  services: AdminService[] | null;
+  role: Role;
+  offline: boolean;
+  /** After a conflict on save: nothing can be changed until the page is reloaded. */
+  frozen: boolean;
 }) {
   const router = useRouter();
-  const pathname = usePathname();
+  const toast = useToast();
+  const lineId = useId();
   const isSuper = role === 'super_admin';
   const [pending, setPending] = useState<Pending | null>(null);
   const [name, setName] = useState('');
+  const [nameError, setNameError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [nameError, setNameError] = useState<string | null>(null);
-  const [done, setDone] = useState<string | null>(null);
 
-  const slug = slugify(name);
+  const list = services ?? [];
+  const showSwitch = role !== 'support';
+  const switchOff = !isSuper || offline || frozen;
+  const canAdd =
+    categoryId !== null &&
+    role !== 'support' &&
+    !frozen &&
+    !(role === 'ops' && categoryStatus === 'inactive');
+
   async function run(reason: string) {
-    if (!pending) return;
+    if (!pending || !categoryId) return;
     setSubmitting(true);
     setError(null);
-    setNameError(null);
     try {
       if (pending.kind === 'add') {
-        const created = await adminSend(
+        await adminSend(
           'POST',
           '/taxonomy/services',
-          { category_id: categoryId, name: name.trim(), slug },
+          { category_id: categoryId, name: name.trim(), slug: slugify(name), active: false },
           AdminService,
           reason,
         );
-        setDone(
-          created.active
-            ? `${created.name} added and active.`
-            : `${created.name} added, switched off. A super admin must switch it on.`,
-        );
+        toast('Service added');
       } else {
-        const next = !pending.service.active;
         await adminSend(
           'PATCH',
           `/taxonomy/services/${pending.service.id}`,
-          { active: next },
+          { active: pending.next },
           AdminService,
           reason,
         );
-        setDone(next ? `${pending.service.name} is on.` : `${pending.service.name} is off.`);
+        toast(pending.next ? 'Service turned on' : 'Service turned off');
       }
       setPending(null);
-      router.replace(pathname, { scroll: false });
+      router.refresh();
     } catch (err) {
-      if (err instanceof AdminApiError && err.code === 'ALREADY_EXISTS')
+      if (err instanceof AdminApiError && err.code === 'ALREADY_EXISTS') {
         setNameError('A service with this name already exists in this category.');
-      else
-        setError(
-          writeMessage(
-            err,
-            pending.kind === 'add' ? name.trim() || 'the service' : pending.service.name,
-          ),
-        );
+      } else setError(writeError(err));
     } finally {
       setSubmitting(false);
     }
   }
 
-  const toggling = pending?.kind === 'toggle' ? pending.service : null;
+  const toggling = pending?.kind === 'toggle' ? pending : null;
   return (
-    <section className={styles.section} aria-labelledby="services-heading">
-      <div className={styles.sectionHead}>
+    <section className={styles.region} aria-labelledby="services-heading">
+      <div className={styles.regionHead}>
         <h2 id="services-heading" className="t-title-3">
           Services
         </h2>
-        <Button
-          variant="secondary"
-          size="sm"
-          icon={<Plus size={16} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" />}
-          onClick={() => {
-            setName('');
-            setError(null);
-            setNameError(null);
-            setPending({ kind: 'add' });
-          }}
-        >
-          Add service
-        </Button>
+        <span className="t-caption t-tertiary">{services ? servicesSummary(list) : ''}</span>
       </div>
-      {done ? <Banner tone="success" title={done} urgent /> : null}
-      {!isSuper ? (
-        <p className={styles.note}>
-          New services start switched off. Switching on or off: {SUPER_ONLY}
+      {services === null ? (
+        <p className={local.small}>
+          We couldn&apos;t load the services. Reload the page to try again.
         </p>
+      ) : list.length === 0 ? (
+        <p className={local.small}>
+          No services yet. Professionals in this category skip the services step until you add some.
+        </p>
+      ) : (
+        <div>
+          {list.map((s, i) => (
+            <Fragment key={s.id}>
+              {i > 0 ? <hr className={local.rule} /> : null}
+              <div className={local.serviceRow}>
+                <span className={local.serviceName}>{s.name}</span>
+                <ActiveStatus active={s.active} />
+                {showSwitch ? (
+                  <Switch
+                    checked={s.active}
+                    label={`${s.name}, ${s.active ? 'active' : 'off'}`}
+                    disabled={switchOff}
+                    describedBy={!isSuper ? lineId : undefined}
+                    onRequest={(next) => {
+                      setError(null);
+                      setPending({ kind: 'toggle', service: s, next });
+                    }}
+                  />
+                ) : null}
+              </div>
+            </Fragment>
+          ))}
+        </div>
+      )}
+      {showSwitch && !isSuper && list.length > 0 ? (
+        <span id={lineId} className={styles.roleLine}>
+          Switches: {SUPER_LINE}
+        </span>
       ) : null}
-      <DataTable
-        caption={`Services of ${categoryName}`}
-        columns={[
-          { key: 'name', label: 'Service', render: (s: AdminService) => s.name },
-          {
-            key: 'status',
-            label: 'Status',
-            render: (s: AdminService) => <ActiveStatus active={s.active} />,
-          },
-          {
-            key: 'pros',
-            label: 'Professionals',
-            align: 'end',
-            render: (s: AdminService) => s.professionals_count,
-          },
-          {
-            key: 'action',
-            label: 'Action',
-            render: (s: AdminService) => (
-              <Button
-                variant="tertiary"
-                size="sm"
-                disabled={!isSuper}
-                aria-label={`${s.active ? 'Switch off' : 'Switch on'} ${s.name}`}
-                onClick={() => {
-                  setError(null);
-                  setPending({ kind: 'toggle', service: s });
-                }}
-              >
-                {s.active ? 'Switch off' : 'Switch on'}
-              </Button>
-            ),
-          },
-        ]}
-        rows={services}
-        rowKey={(s) => s.id}
-        empty={{
-          title: 'No services yet',
-          body: `Professionals in ${categoryName} can continue without choosing services until some are added.`,
-        }}
-      />
-      <ReasonDialog
-        open={pending !== null}
-        title={
-          toggling
-            ? `${toggling.active ? 'Switch off' : 'Switch on'} ${toggling.name}?`
-            : `Add a service to ${categoryName}`
-        }
-        body={
-          toggling
-            ? toggling.active
-              ? `Professionals can no longer choose it. ${toggling.professionals_count} professionals have it now.`
-              : 'Professionals can choose it within 60 seconds.'
-            : isSuper
-              ? 'It is active as soon as it is added.'
-              : 'It starts switched off until a super admin switches it on.'
-        }
-        confirmLabel={toggling ? (toggling.active ? 'Switch off' : 'Switch on') : 'Add service'}
-        level={toggling?.active ? 'C1' : 'R'}
-        destructive={toggling?.active ?? false}
-        submitting={submitting}
-        error={error}
-        confirmDisabled={!toggling && (name.trim().length < 2 || !slug)}
-        onConfirm={(reason) => void run(reason)}
-        onClose={() => setPending(null)}
-      >
-        {toggling ? null : (
-          <Field
-            label="Service name"
-            value={name}
-            maxLength={80}
-            error={nameError}
-            helper={slug ? `Slug: ${slug}` : undefined}
-            onChange={(e) => setName(e.target.value)}
-          />
-        )}
-      </ReasonDialog>
+      {canAdd ? (
+        <div>
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={offline}
+            icon={<Plus size={16} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" />}
+            onClick={() => {
+              setName('');
+              setNameError(null);
+              setError(null);
+              setPending({ kind: 'add' });
+            }}
+          >
+            Add service
+          </Button>
+        </div>
+      ) : null}
+      {role === 'support' ? null : (
+        <ReasonDialog
+          open={pending !== null}
+          title={
+            toggling
+              ? `${toggling.next ? 'Turn on' : 'Turn off'} ${toggling.service.name}?`
+              : `Add a service to ${categoryName}`
+          }
+          body={
+            toggling
+              ? toggling.next
+                ? 'It appears in the service picker within 60 seconds.'
+                : 'It leaves the service picker within 60 seconds.'
+              : 'The service is created switched off. A super admin turns it on.'
+          }
+          confirmLabel={
+            toggling ? (toggling.next ? 'Turn on service' : 'Turn off service') : 'Add service'
+          }
+          confirmLoadingLabel={toggling ? (toggling.next ? 'Turning on' : 'Turning off') : 'Adding'}
+          level={toggling && !toggling.next ? 'C1' : 'R'}
+          destructive={toggling ? !toggling.next : false}
+          submitting={submitting}
+          error={offline ? "You're offline. Actions are disabled until you reconnect." : error}
+          confirmDisabled={offline || (!toggling && name.trim().length < 2)}
+          onConfirmBlocked={() => {
+            if (!toggling && name.trim().length < 2) setNameError('Enter a service name.');
+          }}
+          onConfirm={(reason) => void run(reason)}
+          onClose={() => setPending(null)}
+        >
+          {toggling ? null : (
+            <Field
+              label="Service name"
+              value={name}
+              maxLength={80}
+              error={nameError}
+              onChange={(e) => {
+                setName(e.target.value);
+                if (nameError) setNameError(null);
+              }}
+            />
+          )}
+        </ReasonDialog>
+      )}
     </section>
   );
 }

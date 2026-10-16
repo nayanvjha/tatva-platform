@@ -14,7 +14,7 @@ import type {
   UpdateService,
 } from '@tatva/contracts';
 import { type DbHandle, schema } from '@tatva/db';
-import { and, asc, eq, isNull, ne, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, isNull, ne, sql } from 'drizzle-orm';
 import type { StaffActor } from '../../common/access/current-user.decorator';
 import { AuditService } from '../../common/audit/audit.service';
 import type { Tx } from '../../common/database/transaction';
@@ -105,7 +105,8 @@ export class AdminTaxonomyService {
   ): Promise<AdminCategory> {
     return this.db.db.transaction(async (tx) => {
       const current = await this.category(id, tx);
-      const fields = Object.keys(body);
+      await this.assertUnchanged(current, body.if_updated_at, tx);
+      const fields = Object.keys(body).filter((f) => f !== 'if_updated_at');
       if (staff.role !== 'super_admin') {
         if (current.status !== 'draft' || fields.some((f) => !DESCRIPTIVE.has(f))) {
           throw new ApiError('STAFF_ROLE_REQUIRED');
@@ -175,9 +176,15 @@ export class AdminTaxonomyService {
     });
   }
 
-  async publishCategory(staff: StaffActor, id: string, reason: string): Promise<AdminCategory> {
+  async publishCategory(
+    staff: StaffActor,
+    id: string,
+    reason: string,
+    ifUpdatedAt?: string,
+  ): Promise<AdminCategory> {
     return this.db.db.transaction(async (tx) => {
       const current = await this.category(id, tx);
+      await this.assertUnchanged(current, ifUpdatedAt, tx);
       if (current.status !== 'draft')
         throw new ApiError('INVALID_STATE', { status: current.status });
       const [row] = await tx
@@ -385,9 +392,41 @@ export class AdminTaxonomyService {
   // Helpers ------------------------------------------------------------------------------------
 
   private async category(id: string, runner: Runner = this.db.db): Promise<CategoryRow> {
-    const [row] = await runner.select().from(schema.categories).where(eq(schema.categories.id, id));
+    const [row] = await runner
+      .select()
+      .from(schema.categories)
+      .where(eq(schema.categories.id, id))
+      .for('update');
     if (!row) throw new ApiError('NOT_FOUND');
     return row;
+  }
+
+  /**
+   * Conflict on save (ADM-14): the editor sends the `updated_at` it loaded. If the row has moved
+   * on, the answer names the staff member who last wrote it and when, from the audit log.
+   * Compared at millisecond precision, as the API reports `updated_at`.
+   */
+  private async assertUnchanged(current: CategoryRow, ifUpdatedAt: string | undefined, tx: Tx) {
+    if (ifUpdatedAt === undefined) return;
+    if (current.updatedAt.getTime() === Date.parse(ifUpdatedAt)) return;
+    const [last] = await tx
+      .select({ name: schema.staff.name, at: schema.auditLog.createdAt })
+      .from(schema.auditLog)
+      .leftJoin(schema.staff, eq(schema.staff.id, schema.auditLog.actorId))
+      .where(
+        and(
+          eq(schema.auditLog.entityType, 'category'),
+          eq(schema.auditLog.entityId, current.id),
+          eq(schema.auditLog.actorType, 'staff'),
+        ),
+      )
+      .orderBy(desc(schema.auditLog.createdAt), desc(schema.auditLog.id))
+      .limit(1);
+    throw new ApiError('INVALID_STATE', {
+      reason: 'changed',
+      changed_by: last?.name ?? null,
+      changed_at: current.updatedAt.toISOString(),
+    });
   }
 
   private async usage(id: string, runner: Runner) {

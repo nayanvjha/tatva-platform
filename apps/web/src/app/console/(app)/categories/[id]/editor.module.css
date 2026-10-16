@@ -1,0 +1,97 @@
+/* ADM-14 editor parts (admin shell 31.7). */
+.small {
+  margin: 0;
+  font-size: var(--tv-type-small-size);
+  line-height: var(--tv-type-small-line);
+  color: var(--tv-text-secondary);
+}
+.rule {
+  height: var(--tv-border-width-hairline);
+  margin: 0;
+  border: 0;
+  background: var(--tv-border-subtle);
+}
+/* A dense ListRow: 44 high, name, then the pill and the switch at the end. */
+.serviceRow {
+  display: flex;
+  align-items: center;
+  gap: var(--tv-space-12);
+  min-height: var(--tv-row-min-height-dense);
+  padding: var(--tv-space-4) 0;
+  font-size: var(--tv-type-small-size);
+  line-height: var(--tv-type-small-line);
+}
+.serviceName {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.meta {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tv-space-8);
+}
+.metaText {
+  font-variant-numeric: var(--tv-type-numeric);
+}
+.skeletonTitle {
+  display: block;
+  width: calc(var(--tv-space-80) * 2.75);
+  max-width: 100%;
+  height: var(--tv-space-32);
+  border-radius: var(--tv-radius-xs);
+  background: var(--tv-bg-sunken);
+}
+.skeletonLine {
+  display: block;
+  width: calc(var(--tv-space-80) * 3.25);
+  max-width: 100%;
+  height: var(--tv-space-12);
+  border-radius: var(--tv-radius-xs);
+  background: var(--tv-bg-sunken);
+}
+.skeletonField {
+  display: grid;
+  gap: var(--tv-space-8);
+}
+.skeletonLabel {
+  display: block;
+  width: calc(var(--tv-space-80) + var(--tv-space-16));
+  height: var(--tv-space-12);
+  border-radius: var(--tv-radius-xs);
+  background: var(--tv-bg-sunken);
+}
+.skeletonBox {
+  display: block;
+  width: 100%;
+  height: var(--tv-field-height);
+  border-radius: var(--tv-radius-field);
+  background: var(--tv-bg-sunken);
+}
+.skeletonRow {
+  display: flex;
+  align-items: center;
+  gap: var(--tv-space-12);
+  min-height: var(--tv-row-min-height-dense);
+}
+.skeletonName {
+  flex: 1;
+  height: var(--tv-space-12);
+  max-width: 55%;
+  border-radius: var(--tv-radius-xs);
+  background: var(--tv-bg-sunken);
+}
+.skeletonPill {
+  margin-left: auto;
+  width: var(--tv-space-56);
+  height: var(--tv-space-20);
+  border-radius: var(--tv-radius-ctl);
+  background: var(--tv-bg-sunken);
+}
+.skeletonSwitch {
+  width: var(--tv-switch-width);
+  height: var(--tv-switch-height);
+  border-radius: var(--tv-radius-ctl);
+  background: var(--tv-bg-sunken);
+}

@@ -26,6 +26,8 @@ export function proxy(request: NextRequest) {
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set('x-nonce', nonce);
   requestHeaders.set('x-tatva-surface', surface);
+  // The address the person asked for, so a signed-out console page can send them back to it.
+  requestHeaders.set('x-tatva-path', `${request.nextUrl.pathname}${request.nextUrl.search}`);
   requestHeaders.set('Content-Security-Policy', csp);
 
   const url = request.nextUrl.clone();
