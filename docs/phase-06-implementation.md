@@ -19,7 +19,7 @@ A professional's portfolio end to end:
 | 1.3 | Worker, moderation and staff review (T17b, T17c, T18 to T21) | IMPLEMENTED (this record) |
 | 1.4 | Kit components (T22, T23) | IMPLEMENTED (this record) |
 | 1.5 | App data layer and upload queue (T24 to T26) | IMPLEMENTED (this record) |
-| 1.6 | Screens P-05 and P-13 (T27, T28) | PLANNED |
+| 1.6 | Screens P-05 and P-13 (T27, T28) | IMPLEMENTED (this record) |
 | 1.7 | Screen P-14, then P-07, P-12 and the deep link (T29 to T32) | PLANNED |
 | 1.8 | End to end on staging and the phone, records (T33 to T35) | PLANNED |
 
@@ -264,6 +264,64 @@ D-P6-71 to D-P6-82. D-P6-71, -72, -73, -74, -75, -77 and -79 are REVIEW for the 
 - **P-13 actions:** hide and show and delete with `portfolioApi.update` and `portfolioApi.remove`; failures as `actionFailed(title)` Toast with "Try again", delete failure inside the dialog with `deleteFailedTitle` and `deleteFailedBody` (P6-N12); `PUBLISHING_SUSPENDED` and `PROJECT_HELD` words from `portfolioErrorCopy`. Refresh the list on focus (return from P-14).
 - **Viewer:** `ImageViewer` images from `display_url`; links last 5 minutes, so call `refresh()` before opening when the read is old rather than keeping links.
 - **Tests:** mock `expo-router` (`useFocusEffect`) and `@/lib/api` as `portfolio.test.tsx` does; mock `@/lib/upload` (`uploadFile`, `pickImages`, `pickImage`) as `portfolio-uploads.test.tsx` does; call `resetUploadSession()` in `beforeEach`.
+
+## Phase 1.6 (16 October 2026): screens P-05 and P-13
+
+| Item | Status | Where |
+|---|---|---|
+| Onboarding order P-04, P-05, P-07: P-04 Continue saves `P-05` and opens P-05; `routeForStep('P-05')` resumes P-05; `P-06` still resumes the preview (D-P6-11) | IMPLEMENTED | `apps/mobile/src/app/onboarding/pro/services.tsx`, `src/lib/professional.ts` |
+| T27 P-05 on ProScreen "Step 5 of 7: Your work": head copy, project name (helper, counter, short-name error on blur), ImageGrid with the Add tile and three placeholders, "{n} of 3 photos ready" (ready only) and "{n} photos ready. You can add up to 20.", rights checkbox (placeholder wording, never pre-ticked, the counsel annotation not shown), "Location data is removed from every photo." | IMPLEMENTED | `apps/mobile/src/app/onboarding/pro/portfolio.tsx` |
+| P-05 Continue reasons in order: name, photos ("Add {n} more photo(s) to continue" or "{n} more photo(s) still uploading", F18), rights, then offline; held, removed and in-flight photos do not count; checking and waiting for review do | IMPLEMENTED | same |
+| P-05 draft: created on the first valid name (blur) or when a finished photo needs it; a photo chosen before the name waits to attach (D-P6-83); one key per body; resume opens the oldest project and restores name, tick and photos in one render; "Loading your project" skeleton | IMPLEMENTED | same (D-P6-83, D-P6-87) |
+| P-05 Continue: name and rights PATCH, then publish; success or only `IMAGES_NOT_READY` saves `P-06` and opens P-07; any other refusal lists every reason in a danger banner; session expiry signs in again; role refusal shows the role card | IMPLEMENTED | same (D-P6-84) |
+| P-05 states: uploading, queued, checking, held (tile and the "Held for review" note), removed tile through the remove dialog, too large, wrong type, not accepted (Toast, tile removed), failed with Try again and Remove plus "One photo didn't upload", offline (Add off with "Connect to the internet to upload."), rate limit (server minutes), 20 photo limit, duplicate Toast (queue), source sheet ("Choose from photos", "Pick up to {n}", "Take a photo", the note), camera denied notice and its return from Settings, photo library unavailable notice, tile actions sheet ("Set as cover", "Remove"), remove dialog, leave dialog while uploads run (Back, Android back, gesture) | IMPLEMENTED | same (D-P6-85, D-P6-88) |
+| T28 P-13 as the professional Portfolio tab: "Portfolio" with "Add project", PortfolioCards newest first (`ownerCardStatus`, `projectMeta`, `projectExtra`, owner cover link), the not verified line and "Published (not public yet)" pill, verification suspended and publishing paused notices with Contact support, filter from 6 projects with no-match "Show all", "Preview profile" | IMPLEMENTED | `apps/mobile/src/app/(tabs)/portfolio.tsx` (D-P6-89, D-P6-92, D-P6-93) |
+| P-13 overflow per status (Published and not public: Edit, Hide from profile, Delete; Draft and Held: Edit, Delete; Hidden: Edit, Show on profile, Delete; Removed: View, Delete); hide instant with the toast, "Hide your only published project?" for the last one; show with the toast or the refusal dialog; delete dialog with "Deleting" and the in-dialog failure banner, "Project deleted."; action failed toast with Try again | IMPLEMENTED | same (D-P6-91) |
+| P-13 empty ("Show your best work", one Add project), loading (three card skeletons after 300 ms), could not load, offline (reason line, Add project and every overflow off, cached list), project with no photo, waiting for review count, role mismatch card, pull to refresh, refresh on focus | IMPLEMENTED | same (D-P6-90) |
+| P-13 name sheet: "Name your project", counter, Continue at 3 characters, "Give the project a name of 3 to 80 characters." on blur, creates the Draft with its key and screen id `P-13`, opens P-14 | IMPLEMENTED | same |
+| `/pro/portfolio` redirects to the tab; placeholder `/pro/portfolio/[projectId]` until 1.7 | IMPLEMENTED | `apps/mobile/src/app/pro/portfolio/` (D-P6-86) |
+| `resetProjectsCache()` test hook | IMPLEMENTED | `apps/mobile/src/lib/portfolio.ts` |
+
+### Tests added in 1.6
+
+`apps/mobile/src/lib/portfolio-screens.test.tsx` (new), 47 tests. P-05 (22): count line and photo reason rules; step routing; empty first time; short name and the draft created once on blur with key and screen id; loading a saved draft; returning to the oldest draft with an 80 character name, tick and photos; photos still checking continue to P-07 with the rights PATCH then the publish and `P-06`; ready photos publish; other refusals listed; held photo; 20 photo limit; offline; source sheet, in-flight reason and the leave dialog (Stay and Leave); too large, wrong type, failed with Try again and Remove and the not-uploaded banner; rate limit minutes; camera denied; photo library unavailable; a photo chosen before the name waits to attach; tile actions with Set as cover and the remove dialog; not accepted Toast and removal; role card; resume load failure and Try again. P-13 (25): redirect; empty; loading; could not load and Try again; six projects with every status, counts, held and removed lines, filter chips and filtering; no match and Show all; not verified line and pill without filter; suspended and paused notices; being checked count; no photo; overflow rows for five statuses; card opens P-14; hide the only published project; hide failure toast with Try again; show toast; show refused dialog; delete success; delete failure in the dialog; offline; name sheet to P-14; role card. `pro-onboarding.test.tsx`: P-04 Continue now opens P-05.
+
+`pnpm check` green: mobile 471 tests in 24 suites (424 before); every other package as in 1.5 (cached). The screens were not walked on the simulator in this phase (phase 1.8 walks them against staging).
+
+### Frames not built
+
+| Frame | Reason |
+|---|---|
+| P-05 / Uploads one by one (india-first) | SUPERSEDED by the grid |
+| P-05 / Camera, first request, iOS and Android | System dialogs; the purpose string was set in P5 |
+| P-13 / First run, Delete project (global-states), trust-safety owner frames, Reversible hide with Undo | SUPERSEDED copy (F2 to F6); their states are built from the main sheet |
+| P-13 / Released by staff | LATER P14; renders as the normal card |
+| P-13 / motion frames (5) | Timing specs; the kit Dialog and Toast carry the motion |
+| P-13 "Tools" link and the AppBar verification chip | No screen yet; P7 owns the chip (D-P6-89) |
+| P-13 / Long titles, more loading on scroll (page skeletons) | No pagination in the owner list (D-P6-90); long titles wrap |
+| P-13 / Removed by Tatva "Reason: {reason category}." | Omitted until P14 (P6-N11) |
+
+### Decisions
+
+D-P6-83 to D-P6-93. D-P6-83, -85, -87, -88 and -89 are REVIEW for the founder (photo before the name, reason placement, resume failure copy, dialog order, Tools and chip); the rest follow the sheets and the API.
+
+### Where the sheets and the code differ
+
+- Dialog order: the kit puts the restating action first; the sheet says "Keep comes first". Focus starts on Keep (D-P6-88).
+- The P-05 offline, rate limit and limit lines sit above the grid (media-upload placement), not under it (D-P6-85).
+- The P-05 held note is a warning Banner with a clock under the count line; the sheet draws it as a note in the same place.
+- P-05 tile actions on a photo still checking or waiting for review: none (only ready photos have the actions sheet; failed, refused and removed tiles have Remove), as the sheets draw.
+
+### For phase 1.7
+
+- **Route:** replace the placeholder `apps/mobile/src/app/pro/portfolio/[projectId].tsx` with P-14 (keep the file name: P-13 pushes `/pro/portfolio/{id}`, the name sheet pushes the same, the Show-refused dialog's "Edit project" too). Accept `?step=` if a Fix action needs it; P-13 does not pass one, so default to step 1 Photos for a Draft with no photo and step 4 otherwise, or as the sheet says.
+- **Data and uploads:** reuse the P-05 wiring: `useProject(id)` (`setProject` after each PATCH, `mergeImage`, `dropImage`), `usePortfolioUploads({ projectId: id, images: project?.images ?? [], onAttached: mergeImage, onBlockedRemoved: dropImage })`, grid `onRemove={(k) => { if (!up.remove(k)) openRemoveDialog(k) }}`, `onMore` opens the photo actions. P-14 uses `PORTFOLIO_COPY.limit` (with "Remove one to add another.") and `up.rateLimit` title and message; add the "New photos appear on your profile after they are checked." line when any image is `waiting_for_review`; add `PORTFOLIO_COPY.tryAllAgain` to the dropped banner.
+- **Patterns to copy from P-05:** leave confirmation through `navigation.addListener('beforeRemove', ...)` with refs synced in effects (the react-hooks lint refuses ref writes during render); seed form state during render (`if (project && !seeded)`) so the first render with data never shows stale reasons; source sheet, camera and library notices. Consider moving the source sheet and notices into a shared `components/pro/PhotoSource.tsx` when P-14 needs them.
+- **Publish:** a refused publish rolls back the whole PATCH, so save fields first, then send the status alone (D-P6-84). `cannotPublishReasons(err)` lists every reason; `CANNOT_PUBLISH_FIX` gives the step for each Fix.
+- **Lists after P-14:** P-13 re-reads on focus, so P-14 needs no callback. P-13 local patches use `setProjects`; the list re-read wins.
+- **P-07 and P-12 (T32):** P-07 Work from `pro.own_projects` with `PublicPortfolioCard` for published projects, "1 draft is not shown. Homeowners see published projects only." and the held count, "Open portfolio" to `/onboarding/pro/portfolio` during onboarding and `/portfolio` after; P-12 row 6 to `/portfolio` and remove `MISSING_LATER.portfolio_images` (and update D-DA-P-14, D-DA-P-17).
+- **Deep link:** NTF-14 and NTF-33 use `/pro/portfolio/[projectId]`, which already resolves (to the placeholder now); the route test can render the route with `useLocalSearchParams` mocked.
+- **Tests:** copy the mocks at the top of `portfolio-screens.test.tsx` (expo-router with a capturing `useNavigation`, `@/lib/api`, `@/lib/upload`, `expo-image-picker`, `@/lib/auth`); call `resetUploadSession()` and `resetProjectsCache()` in `beforeEach`; use `findByText` for anything that appears after the first read.
 
 ## Rollback
 
