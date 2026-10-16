@@ -89,6 +89,10 @@ export const portfolioApi = {
 /** The last list read in this session, for "You can read what is already loaded" offline. */
 let cachedList: PortfolioProjectOwn[] | null = null;
 export const cachedProjects = () => cachedList;
+/** Test hook: forget the session's last list. */
+export function resetProjectsCache(): void {
+  cachedList = null;
+}
 
 /** P-13: the owner's projects, newest first as the API orders them. */
 export function useProjects() {
