@@ -5,6 +5,7 @@ import {
   MEDIA_QUEUE,
   PROCESS_FILE_JOB,
   Storage,
+  VERIFICATION_SLA_JOB,
   type CropRenderData,
   type ProcessFileData,
 } from '@tatva/storage';
@@ -106,6 +107,13 @@ async function main(): Promise<void> {
         const result = await runDeletion(db.sql);
         log.info({ job: job.name, ...result }, 'deletion completed');
         return result;
+      }
+      if (job.name === VERIFICATION_SLA_JOB) {
+        // The API enqueues J-08 from phase 2.2; its consumer (the NTF-08 alert) lands in phase
+        // 2.3. Until then the job is accepted and does nothing: the 2.3 sweeper raises every
+        // case past its clock with no alert, so nothing is lost (D-P7-58).
+        log.info({ job: job.name }, 'verification sla job deferred to the sweeper');
+        return { deferred: true };
       }
       throw new Error(`unknown job ${job.name}`);
     },

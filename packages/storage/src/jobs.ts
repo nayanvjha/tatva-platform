@@ -45,3 +45,23 @@ export function cropVersion(crop: CropRect): string {
 export function cropRenderJobId(imageId: string, version: string | null): string {
   return `crop-${imageId}-${version ?? 'none'}`;
 }
+
+/** The worker's maintenance queue (cron jobs, J-08). The API produces only J-08 on it. */
+export const MAINTENANCE_QUEUE = 'maintenance';
+
+/**
+ * J-08 verification SLA (D-P7-15): the API enqueues one delayed job per submit and resubmit,
+ * due at the case's `sla_due_at`; the 15-minute sweeper (phase 2.3) catches any job that was
+ * lost. A job whose case was decided, resubmitted or already alerted does nothing.
+ */
+export const VERIFICATION_SLA_JOB = 'j08-sla';
+export interface VerificationSlaData {
+  caseId: string;
+  /** `sla_due_at` as an ISO instant; a job for an older clock does nothing. */
+  dueAt: string;
+}
+
+/** BullMQ job id `j08-{case_id}-{sla_due_at epoch seconds}` (ids may not contain ":"). */
+export function verificationSlaJobId(caseId: string, dueAt: Date): string {
+  return `j08-${caseId}-${Math.floor(dueAt.getTime() / 1000)}`;
+}

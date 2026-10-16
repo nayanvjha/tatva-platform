@@ -1,6 +1,9 @@
+import { MAINTENANCE_QUEUE } from '@tatva/storage';
+
 /** Queue names. One queue per concern keeps retries and concurrency independent. */
 export const QUEUE = {
-  maintenance: 'maintenance',
+  /** Shared with the API, which produces J-08 on it (`@tatva/storage`). */
+  maintenance: MAINTENANCE_QUEUE,
 } as const;
 
 /** Repeatable schedules (cron, UTC). */

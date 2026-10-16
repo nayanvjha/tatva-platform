@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cropRenderJobId, cropVersion } from './jobs';
+import { cropRenderJobId, cropVersion, MAINTENANCE_QUEUE, verificationSlaJobId } from './jobs';
 import { keys } from './storage';
 
 describe('crop render job', () => {
@@ -13,6 +13,17 @@ describe('crop render job', () => {
   it('names jobs without a colon', () => {
     expect(cropRenderJobId('img', 'abcd1234')).toBe('crop-img-abcd1234');
     expect(cropRenderJobId('img', null)).toBe('crop-img-none');
+  });
+});
+
+describe('verification SLA job', () => {
+  it('names one job per case and clock, without a colon', () => {
+    const due = new Date('2026-10-18T10:00:00.900Z');
+    expect(verificationSlaJobId('case1', due)).toBe(
+      `j08-case1-${Math.floor(due.getTime() / 1000)}`,
+    );
+    expect(verificationSlaJobId('case1', due)).not.toContain(':');
+    expect(MAINTENANCE_QUEUE).toBe('maintenance');
   });
 });
 

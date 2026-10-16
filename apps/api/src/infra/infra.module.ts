@@ -1,6 +1,6 @@
 import { Global, Inject, Injectable, Module, type OnApplicationShutdown } from '@nestjs/common';
 import { createDb, type DbHandle } from '@tatva/db';
-import { MEDIA_QUEUE, Storage } from '@tatva/storage';
+import { MAINTENANCE_QUEUE, MEDIA_QUEUE, Storage } from '@tatva/storage';
 import { Queue } from 'bullmq';
 import { Redis } from 'ioredis';
 import { FIELD_CRYPTO, FieldCrypto } from '../common/field-crypto';
@@ -10,6 +10,7 @@ export const DB = Symbol('DB');
 export const VALKEY = Symbol('VALKEY');
 export const STORAGE = Symbol('STORAGE');
 export const MEDIA_JOBS = Symbol('MEDIA_JOBS');
+export const MAINTENANCE_JOBS = Symbol('MAINTENANCE_JOBS');
 
 @Injectable()
 class InfraShutdown implements OnApplicationShutdown {
@@ -17,10 +18,16 @@ class InfraShutdown implements OnApplicationShutdown {
     @Inject(DB) private readonly db: DbHandle,
     @Inject(VALKEY) private readonly valkey: Redis,
     @Inject(MEDIA_JOBS) private readonly media: Queue,
+    @Inject(MAINTENANCE_JOBS) private readonly maintenance: Queue,
   ) {}
 
   async onApplicationShutdown(): Promise<void> {
-    await Promise.allSettled([this.db.close(), this.valkey.quit(), this.media.close()]);
+    await Promise.allSettled([
+      this.db.close(),
+      this.valkey.quit(),
+      this.media.close(),
+      this.maintenance.close(),
+    ]);
   }
 }
 
@@ -78,6 +85,21 @@ class InfraShutdown implements OnApplicationShutdown {
         }),
     },
     {
+      // J-08 producer (D-P7-15): delayed SLA jobs on the worker's maintenance queue.
+      provide: MAINTENANCE_JOBS,
+      inject: [ENV],
+      useFactory: (env: Env): Queue =>
+        new Queue(MAINTENANCE_QUEUE, {
+          connection: { url: env.VALKEY_URL, maxRetriesPerRequest: null },
+          defaultJobOptions: {
+            attempts: 5,
+            backoff: { type: 'exponential', delay: 5_000 },
+            removeOnComplete: 1_000,
+            removeOnFail: 5_000,
+          },
+        }),
+    },
+    {
       // Verification field encryption and blind index (D-P7-02); keys from the environment.
       provide: FIELD_CRYPTO,
       inject: [ENV],
@@ -85,6 +107,6 @@ class InfraShutdown implements OnApplicationShutdown {
     },
     InfraShutdown,
   ],
-  exports: [ENV, DB, VALKEY, STORAGE, MEDIA_JOBS, FIELD_CRYPTO],
+  exports: [ENV, DB, VALKEY, STORAGE, MEDIA_JOBS, MAINTENANCE_JOBS, FIELD_CRYPTO],
 })
 export class InfraModule {}
