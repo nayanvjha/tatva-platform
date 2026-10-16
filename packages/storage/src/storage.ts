@@ -25,6 +25,9 @@ export type Variant = 'original' | 'display' | 'thumb';
 export const keys = {
   incoming: (fileId: string) => `incoming/${fileId}`,
   variant: (fileId: string, variant: Variant) => `files/${fileId}/${variant}.jpg`,
+  /** Private crop derivative of a portfolio image (D-P6-20), one pair per crop version. */
+  cropVariant: (fileId: string, version: string, variant: 'display' | 'thumb') =>
+    `files/${fileId}/crop-${version}-${variant}.jpg`,
 };
 
 export interface PresignedUpload {

@@ -579,6 +579,10 @@ export interface FileVariants {
   original?: string;
   display?: string;
   thumb?: string;
+  /** Private crop derivatives of a portfolio image (D-P6-20), and the crop version they show. */
+  crop_display?: string;
+  crop_thumb?: string;
+  crop_version?: string;
 }
 
 export const files = pgTable('files', {

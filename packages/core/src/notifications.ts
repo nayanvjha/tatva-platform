@@ -8,7 +8,7 @@ export interface SharedInAppCopy {
   code: string;
   /** A `NotificationGroup` value from `@tatva/contracts`. */
   group: 'verification';
-  priority: 'low' | 'normal' | 'high';
+  priority: 'low' | 'normal' | 'high' | 'critical';
   title: string;
   body: string | null;
   deepLink: string;
@@ -34,3 +34,60 @@ export function ntf14PortfolioImageHeld(projectTitle: string, projectId: string)
 }
 
 export const ntf14DedupeKey = (imageId: string) => `ntf14:${imageId}`;
+
+/**
+ * NTF-15: a portfolio project was hidden by a moderation decision (11 NTF-15, in-app "decision"
+ * copy). Priority high, group G2. Dedupe `ntf15:{moderation_action_id}`. Nothing triggers it in
+ * P6: report decisions arrive with P10 and P14 (addendum B4), which call this.
+ */
+export function ntf15PortfolioProjectHidden(
+  projectTitle: string,
+  projectId: string,
+  reasonText: string,
+): SharedInAppCopy {
+  return {
+    code: 'NTF-15',
+    group: 'verification',
+    priority: 'high',
+    title: `"${projectTitle}" was hidden from your profile. Reason: ${reasonText}.`,
+    body: null,
+    deepLink: portfolioProjectLink(projectId),
+  };
+}
+
+/** NTF-15 in-app "auto-hide" copy: hidden after reports from three distinct members (FND-SAFE-3). */
+export function ntf15PortfolioProjectAutoHidden(
+  projectTitle: string,
+  projectId: string,
+): SharedInAppCopy {
+  return {
+    code: 'NTF-15',
+    group: 'verification',
+    priority: 'high',
+    title: `"${projectTitle}" is hidden while we review reports about it.`,
+    body: null,
+    deepLink: portfolioProjectLink(projectId),
+  };
+}
+
+export const ntf15DedupeKey = (moderationActionId: string) => `ntf15:${moderationActionId}`;
+
+/**
+ * NTF-33 for a portfolio photo removed by staff on Image review (D-P6-25, P6-N7): "A {content_type}
+ * you posted was hidden." with content type "photo". The "Reason: {reason_text}" clause is left
+ * out because the console reason is written for the audit log, not for the member. Priority
+ * critical as 11 lists it; in-app only until push and email exist (D-P3-33).
+ */
+export function ntf33PortfolioPhotoHidden(projectId: string): SharedInAppCopy {
+  return {
+    code: 'NTF-33',
+    group: 'verification',
+    priority: 'critical',
+    title: 'A photo you posted was hidden.',
+    body: null,
+    deepLink: portfolioProjectLink(projectId),
+  };
+}
+
+/** One NTF-33 row per removed file, whatever the number of decisions (D-P6-25). */
+export const ntf33FileDedupeKey = (fileId: string) => `ntf33:file:${fileId}`;

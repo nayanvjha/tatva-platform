@@ -4,6 +4,11 @@ import {
   normalisePhone,
   ntf14DedupeKey,
   ntf14PortfolioImageHeld,
+  ntf15DedupeKey,
+  ntf15PortfolioProjectAutoHidden,
+  ntf15PortfolioProjectHidden,
+  ntf33FileDedupeKey,
+  ntf33PortfolioPhotoHidden,
   phoneLast2,
   uuidV4,
 } from './index';
@@ -62,5 +67,34 @@ describe('NTF-14 copy', () => {
       deepLink: '/pro/portfolio/p1',
     });
     expect(ntf14DedupeKey('i1')).toBe('ntf14:i1');
+  });
+});
+
+describe('NTF-15 and NTF-33 copy', () => {
+  it('NTF-15 decision and auto-hide copy name the project and link to P-14', () => {
+    expect(ntf15PortfolioProjectHidden('Kitchen', 'p1', 'Not your own work')).toEqual({
+      code: 'NTF-15',
+      group: 'verification',
+      priority: 'high',
+      title: '"Kitchen" was hidden from your profile. Reason: Not your own work.',
+      body: null,
+      deepLink: '/pro/portfolio/p1',
+    });
+    expect(ntf15PortfolioProjectAutoHidden('Kitchen', 'p1').title).toBe(
+      '"Kitchen" is hidden while we review reports about it.',
+    );
+    expect(ntf15DedupeKey('m1')).toBe('ntf15:m1');
+  });
+
+  it('NTF-33 for a removed portfolio photo carries no reason and dedupes per file', () => {
+    expect(ntf33PortfolioPhotoHidden('p1')).toEqual({
+      code: 'NTF-33',
+      group: 'verification',
+      priority: 'critical',
+      title: 'A photo you posted was hidden.',
+      body: null,
+      deepLink: '/pro/portfolio/p1',
+    });
+    expect(ntf33FileDedupeKey('f1')).toBe('ntf33:file:f1');
   });
 });

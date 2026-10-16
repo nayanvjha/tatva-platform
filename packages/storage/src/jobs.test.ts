@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { cropRenderJobId, cropVersion } from './jobs';
+import { keys } from './storage';
 
 describe('crop render job', () => {
   it('derives one 8 hex version per rectangle, whatever the key order', () => {
@@ -12,5 +13,14 @@ describe('crop render job', () => {
   it('names jobs without a colon', () => {
     expect(cropRenderJobId('img', 'abcd1234')).toBe('crop-img-abcd1234');
     expect(cropRenderJobId('img', null)).toBe('crop-img-none');
+  });
+});
+
+describe('crop derivative keys', () => {
+  it('sit under the file prefix with the crop version, so J-15 and a new version can find them', () => {
+    expect(keys.cropVariant('f1', 'abcd1234', 'display')).toBe(
+      'files/f1/crop-abcd1234-display.jpg',
+    );
+    expect(keys.cropVariant('f1', 'abcd1234', 'thumb')).toBe('files/f1/crop-abcd1234-thumb.jpg');
   });
 });
