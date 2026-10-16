@@ -63,6 +63,7 @@ export const cachedStatus = () => statusCache;
 export const resetVerificationCache = () => {
   statusCache = null;
   chipCache = null;
+  chipCacheAt = null;
 };
 
 /** `GET /professionals/me/verification` (P-11, P-06 mode). */
@@ -103,9 +104,20 @@ export function useVerificationStatus() {
 
 /** The chip and banner read (`GET /professionals/me/dashboard`), kept for the session. */
 let chipCache: ProfessionalDashboard | null = null;
+/** When the session's dashboard was last read (P-10 "Last updated"). */
+let chipCacheAt: number | null = null;
+export const cachedDashboard = () => (chipCache ? { dash: chipCache, at: chipCacheAt ?? 0 } : null);
 
+/**
+ * The dashboard for the header chip (P-13, P-07) and P-10. The last answer of this session stays
+ * on screen when a later read fails: `error` says the refresh failed and `at` when the shown
+ * answer was read. Nothing is kept beyond the app session, so a banner is never guessed from an
+ * older cache (P-10 "Refresh failed, cached").
+ */
 export function useVerificationDashboard(enabled = true) {
   const [dash, setDash] = useState<ProfessionalDashboard | null>(chipCache);
+  const [at, setAt] = useState<number | null>(chipCacheAt);
+  const [error, setError] = useState<string | null>(null);
   const [version, setVersion] = useState(0);
   useEffect(() => {
     if (!enabled) return;
@@ -114,15 +126,27 @@ export function useVerificationDashboard(enabled = true) {
       .request('/professionals/me/dashboard', { schema: ProfessionalDashboard })
       .then((d) => {
         chipCache = d;
-        if (active) setDash(d);
+        chipCacheAt = Date.now();
+        if (!active) return;
+        setDash(d);
+        setAt(chipCacheAt);
+        setError(null);
       })
-      .catch(() => undefined); // The chip falls back to the profile's status.
+      // The chip falls back to the profile's status; P-10 shows the failure.
+      .catch((err: unknown) => {
+        if (active) setError(messageFor(err));
+      });
     return () => {
       active = false;
     };
   }, [enabled, version]);
   const refresh = useCallback(() => setVersion((v) => v + 1), []);
-  return { dash, refresh };
+  /** Reads again after a failure with nothing loaded ("Try again" on the error state). */
+  const reload = useCallback(() => {
+    setError(null);
+    setVersion((v) => v + 1);
+  }, []);
+  return { dash, at, error, refresh, reload, loading: !dash && !error };
 }
 
 /**

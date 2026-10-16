@@ -515,6 +515,19 @@ describe('Verification banner (P-10, one banner)', () => {
     });
     expect(two.title).toBe('We need another document: Government photo ID, and 1 more');
     expect(two.message).toBe('"This document has expired. Upload a current one."');
+    const both = verificationBannerCopy({
+      state: 'needs_more',
+      items: [
+        { kind: 'document', doc_type: 'gst_certificate', reason_code: null, note: NOTE },
+        { kind: 'document', doc_type: 'gov_photo_id', reason_code: 'document_expired', note: null },
+      ],
+    });
+    expect(both).toMatchObject({
+      title: 'We need two more documents: GST certificate and government photo ID',
+      message:
+        'GST certificate: the lower half of the certificate is cut off. Please include the full page. Government photo ID: this document has expired. Upload a current one.',
+      action: 'Upload documents',
+    });
     const ref = verificationBannerCopy({
       state: 'needs_more',
       items: [
@@ -543,7 +556,7 @@ describe('Verification banner (P-10, one banner)', () => {
     });
     expect(sus.title).toBe('Your profile is hidden from homeowners');
     expect(sus.message).toBe(
-      "We suspended your verification on 21 Oct 2026. Reason: an identity we could not confirm. Your existing conversations stay open, but you can't receive new enquiries.",
+      "We paused your verification on Wed 21 Oct 2026. Your existing conversations continue, but you can't receive new enquiries.",
     );
     expect(sus.action).toBe('Contact support');
   });

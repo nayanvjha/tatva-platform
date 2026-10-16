@@ -1,4 +1,4 @@
-import { REVOCATION_REASON_TEXT, verificationReasonText } from '@tatva/core';
+import { verificationReasonText } from '@tatva/core';
 import type {
   VerificationDocType,
   VerificationReasonCode,
@@ -66,8 +66,8 @@ function firstSentence(s: string): string {
   const end = t.indexOf('. ');
   return end === -1 ? t : t.slice(0, end + 1);
 }
-/** "21 Oct 2026": the day without the weekday. */
-const dayOnly = (iso: string) => formatDay(iso).split(' ').slice(1).join(' ');
+/** "address proof", but "GST certificate" keeps its capitals (a leading acronym). */
+const lowerName = (s: string) => (/^[A-Z]{2}/.test(s) ? s : lowerFirst(s));
 
 /** The banner's words for each state, as the main sheet writes them. */
 export function verificationBannerCopy(input: VerificationBannerInput): BannerCopy {
@@ -101,9 +101,21 @@ export function verificationBannerCopy(input: VerificationBannerInput): BannerCo
       const docs = input.items.filter((i) => i.kind === 'document' && i.doc_type);
       const first = docs[0] ?? input.items[0];
       const total = input.items.length;
-      const sentence = first
-        ? quoted(first.note?.trim() || verificationReasonText(first.reason_code, null))
-        : '';
+      const text = (i: BannerItem) => i.note?.trim() || verificationReasonText(i.reason_code, null);
+      const sentence = first ? quoted(text(first)) : '';
+      // Two documents: the main sheet names both and prints both reasons (D-P7-107).
+      if (total === 2 && docs.length === 2) {
+        const [a, b] = docs.map((d) => DOC_LABEL[d.doc_type!]) as [string, string];
+        return {
+          tone: 'warning',
+          title: `We need two more documents: ${a} and ${lowerName(b)}`,
+          message: docs
+            .map((d) => `${DOC_LABEL[d.doc_type!]}: ${lowerFirst(clause(text(d)))}.`)
+            .join(' '),
+          action: 'Upload documents',
+          dismissible: false,
+        };
+      }
       if (first?.kind === 'document' && first.doc_type) {
         const doc = DOC_LABEL[first.doc_type];
         return {
@@ -139,18 +151,16 @@ export function verificationBannerCopy(input: VerificationBannerInput): BannerCo
         action: 'Submit again',
         dismissible: false,
       };
-    case 'suspended': {
-      const reason =
-        (input.reasonCode && REVOCATION_REASON_TEXT[input.reasonCode]) || 'a review by our team';
+    case 'suspended':
+      // Main sheet and account sheet wording (D-P7-107); the reason is on P-11.
       return {
         tone: 'danger',
         icon: Ban,
         title: 'Your profile is hidden from homeowners',
-        message: `We suspended your verification on ${dayOnly(input.suspendedAt)}. Reason: ${reason}. Your existing conversations stay open, but you can't receive new enquiries.`,
+        message: `We paused your verification on ${formatDay(input.suspendedAt)}. Your existing conversations continue, but you can't receive new enquiries.`,
         action: 'Contact support',
         dismissible: false,
       };
-    }
   }
 }
 
@@ -163,11 +173,14 @@ export function VerificationBanner({
   onAction,
   onDismiss,
   offline = false,
+  urgent = false,
 }: {
   input: VerificationBannerInput;
   onAction: () => void;
   onDismiss?: () => void;
   offline?: boolean;
+  /** Announced once as an alert: the state was caused by a decision (P-10 Not approved). */
+  urgent?: boolean;
 }) {
   const copy = verificationBannerCopy(input);
   return (
@@ -177,6 +190,7 @@ export function VerificationBanner({
         icon={copy.icon}
         title={copy.title}
         message={copy.message}
+        urgent={urgent}
         onDismiss={copy.dismissible ? onDismiss : undefined}
         action={
           <Button
