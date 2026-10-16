@@ -17,7 +17,7 @@ A professional's portfolio end to end:
 | 1.1 | Data and contracts (T01 to T04, T06) | IMPLEMENTED (this record) |
 | 1.2 | Owner API (T05, T07 to T15) | IMPLEMENTED (this record) |
 | 1.3 | Worker, moderation and staff review (T17b, T17c, T18 to T21) | IMPLEMENTED (this record) |
-| 1.4 | Kit components (T22, T23) | PLANNED |
+| 1.4 | Kit components (T22, T23) | IMPLEMENTED (this record) |
 | 1.5 | App data layer and upload queue (T24 to T26) | PLANNED |
 | 1.6 | Screens P-05 and P-13 (T27, T28) | PLANNED |
 | 1.7 | Screen P-14, then P-07, P-12 and the deep link (T29 to T32) | PLANNED |
@@ -168,6 +168,53 @@ D-P6-55 to D-P6-63. D-P6-57 (approval does not release a held project; release i
 - Project status pills in the console (`PROJECT_STATUS` in `apps/web/src/app/console/(app)/images/columns.tsx`) mirror the app's `portfolio.*` keys in `apps/mobile/src/components/Display.tsx`; if 1.4 changes a label or tone there, change the console map too. `published_not_public` is app-only.
 - To see a held tile on the simulator: run the worker locally with `MODERATION_PROVIDER=dev_marker` and upload a photo with a pure magenta square of at least 32 by 32 pixels in the top-left corner (D-P6-61); staff review flows use `staff_review` and the local console Image review page.
 - No new native dependency is needed (D-P6-18).
+
+## Phase 1.4 (16 October 2026): kit components
+
+Scope is addendum C2. CropSheet and the publish-blocked list are local to P-14 and are built in 1.7. No new native dependency (D-P6-18).
+
+| Item | Status | Where |
+|---|---|---|
+| `ImageGrid` edit mode: Add tile first (disabled with its reason on the line above the grid), photos in their order, dashed "Photo n" placeholders up to a target (P-05), skeleton tiles; square tiles, radius 12, gap 8; 2 columns under 768, 3 from 768, 4 from 1024 (`gridColumns`, F7) | IMPLEMENTED | `apps/mobile/src/components/ImageGrid.tsx` |
+| `ImageGrid` view mode: each photo a button named by its caption or "{title}, photo n of m" (A11Y-24), opens `ImageViewer`, focus returns to the tile on close | IMPLEMENTED | same |
+| `UploadTile`: the 11 in-tile states (queued, preparing, uploading with percent, checking, ready with Cover, failed, stopped, too large, wrong type, held, removed), the slow-connection caption; status on a raised strip at the foot (A11Y-06); 44 corner actions 8 apart (A11Y-10, A11Y-11); names and polite announcements; no-thumbnail forms for checking without a link, too large, wrong type and removed | IMPLEMENTED | same (D-P6-64 to D-P6-67) |
+| `TILE_FOR_STAGE`: `checking` and `waiting_for_review` to Checking, `held`, `removed`, `ready`; `blocked` has no tile | IMPLEMENTED | same |
+| `CroppedImage`: display-time crop from `ImageCrop` for tiles and card covers | IMPLEMENTED | same (D-P6-70) |
+| `ImageViewer`: dark viewer ground, contained photo, counter, caption never truncated, 44 Close, Previous and Next (hidden at the ends, A11Y-16), swipe by paging, iOS pinch by ScrollView zoom, per-photo failed state with "Try again", no Report for the owner, fade off under reduced motion | IMPLEMENTED | `apps/mobile/src/components/ImageViewer.tsx` (D-P6-69) |
+| `PortfolioCard` owner variant: 4:3 cover with one pill on a raised chip, title 2, meta, "{n} photos" with " · {extra}", held and removed lines, "Contact support", held and no-photo marks on the subtle ground (A11Y-07), one card control "{title}, {status}, {n} photos" and a separate 44 "More actions for {title}"; `ownerCardStatus`, `cardMeta` | IMPLEMENTED | `apps/mobile/src/components/PortfolioCard.tsx` (D-P6-68) |
+| `PublicPortfolioCard` (minimal): cover, title, meta, count, image-failed ground; no pill | IMPLEMENTED (pressed and loading polish in P8) | same |
+| `UploadRow` phases `stopped` ("Upload stopped", Try again, Remove) and `removed` ("Removed by Tatva", no thumbnail, Remove); `IndeterminateBar` exported | IMPLEMENTED | `apps/mobile/src/components/UploadRow.tsx` |
+| `Dialog` `secondary` third action ("Hide project", "Save as draft", "Cancel") | IMPLEMENTED | `apps/mobile/src/components/Overlays.tsx` |
+| StatusPill `portfolio.published_not_public` (success, circle-check, "Published (not public yet)"); the console map is unchanged because the key is app only | IMPLEMENTED | `apps/mobile/src/components/Display.tsx` |
+| Theme: `color.viewerBg`, `viewerText`, `viewerTextSecondary`; `breakpoint` | IMPLEMENTED | `apps/mobile/src/theme/index.ts` |
+| `/dev/kit` section "Portfolio": every tile state, P-05 placeholders, disabled Add with reason, view mode with a 1:1 crop, loading, viewer with a broken photo, every owner card status and no photo, public card and failed cover, the three-action dialog; UploadRow gains stopped and removed | IMPLEMENTED | `apps/mobile/src/app/dev/kit.tsx` |
+| Design system notes | IMPLEMENTED | `docs/design-system.md` |
+
+### Tests added in 1.4
+
+`apps/mobile/src/components/kit-p6.test.tsx`, 50 tests: every tile state (strip words, the strip is raised at the foot and never over the photo, name, live region, exact actions and their handlers, 44 targets, 8 apart), uploading percent and bar, slow caption, no-thumbnail forms, held dimming, thumbnail failure, ready tile name, Cover and More options, caption as the name, display-time crop; stage map and column rule; grid order, placeholders, rows and padding, disabled Add with its reason, square radius 12 tiles, loading; view mode opening the viewer and returning focus; viewer counter, Previous and Next at the ends, caption not truncated, contained photo, single photo, failed and Try again, Close, no Report; owner card for all six statuses (pill, card name, separate overflow, meta), held mark and line, removed line and Contact support, no photo, the extra caption, disabled overflow, `ownerCardStatus` and `cardMeta`; public card name, no pill, failed cover; UploadRow stopped and removed; the three-action dialog order and handlers; the new pill.
+
+`pnpm check` green: mobile 380 tests in 21 suites (330 before), every other package as in 1.3 (cached). The gallery was not walked on the simulator in this phase; 1.6 sees these parts on real screens.
+
+### Decisions
+
+D-P6-64 to D-P6-70. D-P6-64 (the Cancel name) and D-P6-69 (no pinch zoom on Android) are REVIEW; the rest follow the sheets and the addendum.
+
+### Where the sheets and the code differ
+
+- Tile actions are corner icon buttons on P-05 too; the main sheet draws text actions on the strip (D-P6-64).
+- The held tile uses the strip, not the main sheet's tag on the photo (D-P6-66).
+- Too large keeps no thumbnail although media-upload draws one (D-P6-65).
+
+### For phase 1.5
+
+- Build the queue's view model as `GridPhoto[]`: local items carry `key` (a local id), `phase` (queued, preparing, uploading with `progress`, failed, stopped, too_large, wrong_type), `uri` (the local preview) and `slow` (set after 30 seconds of slow progress); attached items come from `PortfolioImage` with `phase = TILE_FOR_STAGE[file_state.stage]`, `uri = thumb_url`, `crop`, `cover = is_cover`, `caption`, and `key = image id`. Drop `blocked` images from the grid and raise the Toast "This file could not be accepted. Choose a different photo." once per image.
+- Keep tiles in selection order: a failed tile keeps its place, a cancelled tile disappears without a Toast, a finished upload is replaced in place by its attached image (same position). Make the local id the React key until attach, then switch to the image id at the same index.
+- Offline: running uploads become `stopped` (Try again restarts that tile), queued stay `queued`; the Add tile is disabled with "Connect to the internet to upload." (`add.reason`). Rate limit disables Add with the sheet's banner; the 20 photo limit uses "A project can have up to 20 photos. Remove one to add another." on P-14 and "A project can have up to 20 photos." on P-05.
+- `UploadRow` now has `stopped` and `removed`; `UploadState` (`lib/upload.ts`) does not, so a split `uploadFile()` should keep its own phases and let the queue map to tile phases.
+- Polling (B2): poll the project only while some image's stage is `checking`; `waiting_for_review` draws the same tile but is never polled. The P-14 line "New photos appear on your profile after they are checked." belongs to the screen, not the grid.
+- `ownerCardStatus` and `cardMeta` need a room label map (`room_type` enum to words) from the data layer; P-13's extra caption is "{held} photo(s) held for review" or "{checking} being checked" from `held_image_count` and `checking_image_count`.
+- ImageViewer takes `images` with `uri = display_url` (owner links expire after 5 minutes: refetch the project, do not cache links).
 
 ## Rollback
 

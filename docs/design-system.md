@@ -76,6 +76,17 @@ Every component and state is in the galleries: app `/dev/kit` (development build
 | `IconButton` | `variant` plain, on-image, filled, outline; `selected` (soft bronze fill); `badge` |
 | `Banner`, `Dialog`, `Skeleton`, `ErrorState`, `UploadRow` | Banner `onDismiss`; Dialog `banner`, `children`, `submittingLabel`, `cancelLabel`, `onRequestClose`; Skeleton `preset` card, image, row; ErrorState `retrying` (region retry is secondary); UploadRow phases `queued`, `too_large`, `wrong_type` |
 
+Added for P6 Portfolio (phase 1.4, 16 Oct 2026):
+
+| Component | Props worth knowing |
+|---|---|
+| `ImageGrid` (`components/ImageGrid.tsx`) | `title` (project title, for names), `photos: GridPhoto[]` (`key`, `phase`, `uri`, `crop`, `progress`, `cover`, `caption`, `slow`), `mode` edit or view, `add` (`{ onPress, disabled?, reason? }`, the reason sits on the line above the grid), `placeholders` (P-05 dashed "Photo n" targets), `loading`, `columns` (else 2 under 768, 3 from 768, 4 from 1024), `onCancel`, `onRetry`, `onRemove`, `onMore` (all take the photo key). View mode opens `ImageViewer` and returns focus to the tile. `TILE_FOR_STAGE` maps the server `ImageStage` to a tile phase |
+| `UploadTile` | The in-tile UploadRow, 11 phases: queued, preparing, uploading, checking, ready, failed, stopped, too_large, wrong_type, held, removed. Status on a raised strip at the tile foot; Cancel, Try again, Remove as 44 corner buttons named "Cancel, photo 3", "Try again, photo 3", "Remove photo 3"; ready photos carry the Cover tag and "More options for photo n" |
+| `CroppedImage` | Display-time crop from the normalised `ImageCrop`; `frameAspect` 1 for tiles, 4/3 for card covers |
+| `ImageViewer` | `visible`, `images` (`key`, `uri`, `caption`, `alt`), `index`, `onClose`, `onIndexChange`, `returnFocusTo`; dark viewer tokens `color.viewerBg`, `viewerText`, `viewerTextSecondary` |
+| `PortfolioCard`, `PublicPortfolioCard` (`components/PortfolioCard.tsx`) | Owner: `title`, `meta` (`cardMeta(room, locality, year)`), `photoCount`, `status` (`ownerCardStatus(project)`), `coverUri`, `coverCrop`, `extra` ("1 photo held for review", "2 being checked"), `onPress`, `onMore`, `moreDisabled`, `onContactSupport`. Public (minimal until P8): `title`, `meta`, `photoCount`, `coverUri`, `onPress` |
+| `Dialog`, `UploadRow`, `STATUS` | Dialog `secondary` (`{ label, onPress }`, a third action; the way out becomes tertiary); UploadRow phases `stopped` and `removed`; StatusPill key `portfolio.published_not_public` (app only) |
+
 Added in the account and system alignment (16 Oct 2026): Button `trailingIcon` and `accessibilityLabel`; Radio `description` and `trailing` (A-07 rows with a StatusPill); ListRow `accessibilityLabel`; Dialog `cancelLabel`; BottomSheet `notice` (a `Toast` inside the modal) and `tabletPanel` (centred panel from 768); `PushedScreen`, `RowGroup`, `Placeholder` and `SupportContact`; the A-15 write-blocking pattern `useOfflineGate()` from `@/lib/connection` (reason "You are offline").
 
 Large text: the bottom bar labels stop at 115 percent (`TAB_LABEL_MAX_SCALE`); everything else grows, so controls use minimum heights. Fonts are embedded at build time (D-P2-07).
