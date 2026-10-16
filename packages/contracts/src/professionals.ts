@@ -1,3 +1,4 @@
+import { PortfolioProjectOwn } from './portfolio';
 import { Category, Locality, Service } from './taxonomy';
 import { z } from './zod';
 
@@ -37,7 +38,8 @@ export type PublicReason = z.infer<typeof PublicReason>;
 
 /**
  * GET /professionals/me (08 §2.6): the owner's full profile. Fields of features built later are
- * present and empty: portfolio (P6), verification documents (P7).
+ * present and empty: verification documents (P7). `projects` are the owner's projects that are
+ * publicly visible now; `own_projects` are all non-deleted projects (P6).
  */
 export const ProfessionalSelf = z
   .object({
@@ -64,7 +66,7 @@ export const ProfessionalSelf = z
         coa_checked_at: isoInstant.nullable(),
       })
       .strict(),
-    projects: z.array(z.unknown()),
+    projects: z.array(PortfolioProjectOwn),
     gstin: z.string().nullable(),
     coa_registration_no: z.string().nullable(),
     coa_checked_at: isoInstant.nullable(),
@@ -82,7 +84,7 @@ export const ProfessionalSelf = z
     profile_missing_items: z.array(MissingItem),
     publishing_suspended_at: isoInstant.nullable(),
     pending_changes: z.record(z.string(), z.unknown()),
-    own_projects: z.array(z.unknown()),
+    own_projects: z.array(PortfolioProjectOwn),
     public: z.boolean(),
     public_reason: PublicReason.nullable(),
   })

@@ -112,3 +112,20 @@ Records every contract change with date and reason (08 §1.18).
 - 401 `SESSION_EXPIRED` in the staff realm carries `details.reason`: `idle` (30 minutes without activity),
   `absolute` (8 hours) or `revoked` (signed out elsewhere, account disabled or two-step verification reset), so ADM-01
   can say why the person was signed out.
+
+## 0.14.0 (16 October 2026, P6 portfolio, phase 1.1: data and contracts)
+
+- New `portfolio.ts` (08 §2.8, P6-PLAN §5 as amended by the addendum): `RoomType`, `PortfolioStatus`,
+  `CannotPublishReason`, `ProjectPublicReason`, `ImageCrop` (0 to 1, inside the photo, `4:3` or `1:1`), `ImageStage`,
+  `PortfolioImage` (with `file_state.stage`, the derived per-photo stage, and owner-only 5-minute `thumb_url` and
+  `display_url`), `PortfolioProjectOwn`, `PortfolioProjectList`, `PortfolioProjectDetail` (`publishable`,
+  `unmet_reasons`, effective `cover_image_id`), `CreatePortfolioProject`, `UpdatePortfolioProject`, `AddPortfolioImage`,
+  `UpdatePortfolioImage`, `UpdatePortfolioImageResult`, `PortfolioImageOrder`, `DeleteImageQuery`,
+  `CannotPublishDetails`, and the settings schemas `PortfolioLimitsSetting`, `PortfolioFeaturesSetting`.
+- `CATEGORY_NOT_HELD` (422): a project's category must be one the professional holds (D-P6-15).
+- `ProfessionalSelf.projects` (publicly visible projects) and `own_projects` (all non-deleted projects) are typed as
+  `PortfolioProjectOwn[]` instead of `unknown[]`. Both are still empty until the owner API ships (phase 1.2).
+- Server event props `SERVER_EVENT_PROPS` for `portfolio_created`, `portfolio_image_added`, `portfolio_published`,
+  `portfolio_hidden`, `portfolio_deleted`: ids, counts, booleans and a screen id only (D-P6-06).
+- OpenAPI: the nine owner portfolio operations under `/professionals/me/portfolio-projects` (D-P6-14). The routes
+  themselves are built in phase 1.2; until then they answer 404.

@@ -1,6 +1,7 @@
 import { OpenAPIRegistry, OpenApiGeneratorV31 } from '@asteasolutions/zod-to-openapi';
 import { ErrorEnvelope } from '../envelope';
 import { AppStatus, HealthLive, HealthReady } from '../platform';
+import { registerPortfolio } from './portfolio';
 
 /**
  * The OpenAPI 3.1 document is generated from the same zod schemas the API validates with
@@ -63,6 +64,8 @@ export function buildOpenApiDocument(version = '0.1.0') {
       503: { description: 'Not ready', content: { 'application/json': { schema: HealthReady } } },
     },
   });
+
+  registerPortfolio(registry, { error, requestIdHeader });
 
   return new OpenApiGeneratorV31(registry.definitions).generateDocument({
     openapi: '3.1.0',

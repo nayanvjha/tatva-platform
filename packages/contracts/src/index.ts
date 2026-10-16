@@ -13,3 +13,4 @@ export * from './professionals';
 export * from './admin-taxonomy';
 export * from './homeowner';
 export * from './files';
+export * from './portfolio';

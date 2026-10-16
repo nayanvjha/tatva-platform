@@ -178,3 +178,58 @@ export const EventsResult = z
   })
   .strict();
 export type EventsResult = z.infer<typeof EventsResult>;
+
+/**
+ * Server events (13 §2; D-P6-06): written by the API inside the business transaction with
+ * `source = server`. Ids, counts and booleans only: never a title, description, caption, URL or
+ * file id (13 §2.3, SRS §13.7). `source_screen_id` is a screen id such as P-05, never free text.
+ */
+export const SERVER_EVENT_PROPS = {
+  portfolio_created: z
+    .object({
+      professional_id: id,
+      project_id: id,
+      has_locality: z.boolean(),
+      ai_edited: z.boolean(),
+      source_screen_id: screenOrNull,
+    })
+    .strict(),
+  portfolio_image_added: z
+    .object({
+      professional_id: id,
+      project_id: id,
+      image_count_after: count,
+      is_held_for_review: z.boolean(),
+      is_pair: z.boolean(),
+    })
+    .strict(),
+  portfolio_published: z
+    .object({
+      professional_id: id,
+      project_id: id,
+      image_count: count,
+      is_first_published: z.boolean(),
+      days_since_created: count,
+      rights_confirmed: z.boolean(),
+    })
+    .strict(),
+  portfolio_hidden: z
+    .object({ professional_id: id, project_id: id, is_moderation: z.boolean() })
+    .strict(),
+  portfolio_deleted: z
+    .object({ professional_id: id, project_id: id, was_published: z.boolean() })
+    .strict(),
+} as const;
+
+export type ServerEventName = keyof typeof SERVER_EVENT_PROPS;
+export const SERVER_EVENT_NAMES = Object.keys(SERVER_EVENT_PROPS) as ServerEventName[];
+export type ServerEventProps<N extends ServerEventName> = z.infer<(typeof SERVER_EVENT_PROPS)[N]>;
+
+/** The id prop stored in `analytics_events.entity_id` for each server event. */
+export const SERVER_EVENT_ENTITY: Record<ServerEventName, string> = {
+  portfolio_created: 'project_id',
+  portfolio_image_added: 'project_id',
+  portfolio_published: 'project_id',
+  portfolio_hidden: 'project_id',
+  portfolio_deleted: 'project_id',
+};

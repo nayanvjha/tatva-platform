@@ -68,13 +68,18 @@ describe('schemas', () => {
 });
 
 describe('openapi', () => {
-  it('generates a 3.1 document with the P1 paths', () => {
+  it('generates a 3.1 document with the P1 and P6 paths', () => {
     const doc = buildOpenApiDocument();
     expect(doc.openapi).toBe('3.1.0');
     expect(Object.keys(doc.paths ?? {}).sort()).toEqual([
       '/app/status',
       '/health',
       '/health/ready',
+      '/professionals/me/portfolio-projects',
+      '/professionals/me/portfolio-projects/{id}',
+      '/professionals/me/portfolio-projects/{id}/images',
+      '/professionals/me/portfolio-projects/{id}/images/order',
+      '/professionals/me/portfolio-projects/{id}/images/{imageId}',
     ]);
     expect(doc.components?.schemas?.AppStatus).toBeDefined();
   });
