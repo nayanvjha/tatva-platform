@@ -13,6 +13,7 @@ import { Banner, StatusPill } from '@/components/ui/Status';
 import { ToastView } from '@/components/ui/Toast';
 import { DialogDemo } from './DialogDemo';
 import { KitDemos } from './KitDemos';
+import { VerificationKit } from './VerificationKit';
 import styles from './kit.module.css';
 
 export const metadata: Metadata = { title: { absolute: 'Component kit · Tatva operations' } };
@@ -202,6 +203,7 @@ export default function KitPage() {
           empty={{ kind: 'cleared', title: '' }}
           error={loadFailed("We couldn't load this list.", '/kit')}
         />
+        <VerificationKit />
       </div>
     </>
   );

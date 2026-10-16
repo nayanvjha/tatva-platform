@@ -27,6 +27,7 @@ export function Dialog({
   confirmDisabled = false,
   error,
   footnote,
+  notice,
   children,
 }: {
   open: boolean;
@@ -44,6 +45,8 @@ export function Dialog({
   confirmDisabled?: boolean;
   error?: string | null;
   footnote?: ReactNode;
+  /** A Banner above the title: a failed save or a rule the server named (ADM-24 dialogs). */
+  notice?: ReactNode;
   /** Fields between the text and the actions, e.g. the reason (08 §4.1.4). */
   children?: ReactNode;
 }) {
@@ -82,6 +85,7 @@ export function Dialog({
       }}
     >
       <div className={styles.dialogBody}>
+        {notice}
         <h2 id={titleId} className="t-title-2">
           {title}
         </h2>

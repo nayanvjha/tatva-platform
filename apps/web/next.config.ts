@@ -8,7 +8,7 @@ const nextConfig: NextConfig = {
   output: 'standalone',
   poweredByHeader: false,
   reactStrictMode: true,
-  transpilePackages: ['@tatva/tokens', '@tatva/contracts'],
+  transpilePackages: ['@tatva/tokens', '@tatva/contracts', '@tatva/core'],
   /**
    * Locally the API runs on its own port; the browser must still call it on the console's own
    * origin (the staff cookie is host-only and CORS stays off). On the server, Caddy routes /api/*

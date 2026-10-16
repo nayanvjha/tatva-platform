@@ -238,6 +238,9 @@ importers:
       '@tatva/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@tatva/core':
+        specifier: workspace:*
+        version: link:../../packages/core
       '@tatva/tokens':
         specifier: workspace:*
         version: link:../../packages/tokens

@@ -14,3 +14,8 @@
 .narrow {
   max-width: calc(var(--tv-space-80) * 4);
 }
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(calc(var(--tv-space-80) * 4), 1fr));
+  gap: var(--tv-space-16);
+}
