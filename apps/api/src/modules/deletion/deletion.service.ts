@@ -6,7 +6,7 @@ import {
   type DeletionRestoreResult,
 } from '@tatva/contracts';
 import { type DbHandle, schema } from '@tatva/db';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { AuditService } from '../../common/audit/audit.service';
 import { ApiError } from '../../common/errors/api-error';
@@ -60,15 +60,30 @@ export class DeletionService {
       .select({ role: schema.userRoles.role })
       .from(schema.userRoles)
       .where(eq(schema.userRoles.userId, userId));
+    // Published projects that disappear with the account (P6). Deleted projects never count.
+    const [published] = await this.db.db
+      .select({ n: sql<number>`count(*)::int` })
+      .from(schema.portfolioProjects)
+      .innerJoin(
+        schema.professionals,
+        eq(schema.professionals.id, schema.portfolioProjects.professionalId),
+      )
+      .where(
+        and(
+          eq(schema.professionals.userId, userId),
+          eq(schema.portfolioProjects.status, 'published'),
+          isNull(schema.portfolioProjects.deletedAt),
+        ),
+      );
     return {
       grace_days: graceDays,
       execute_after_if_requested_now: new Date(Date.now() + graceDays * DAY_MS).toISOString(),
-      // Conversations (P7), consultations (P9) and portfolio projects (P6) do not exist yet.
+      // Conversations (P7) and consultations (P9) do not exist yet.
       open_conversations: 0,
       upcoming_consultations: 0,
       requested_consultations: 0,
       is_professional: roles.some((r) => r.role === 'professional'),
-      published_projects: 0,
+      published_projects: Number(published?.n ?? 0),
       has_verified_email: Boolean(user?.emailVerifiedAt),
     };
   }

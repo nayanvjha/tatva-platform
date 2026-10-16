@@ -10,7 +10,7 @@ import type {
   SetLocalities,
   UpdateProfessional,
 } from '@tatva/contracts';
-import { type DbHandle, schema } from '@tatva/db';
+import { type DbHandle, readyPortfolioImageCountSql, schema } from '@tatva/db';
 import type { Storage } from '@tatva/storage';
 import { and, asc, eq, inArray, notInArray, or, sql } from 'drizzle-orm';
 import { randomBytes } from 'node:crypto';
@@ -19,7 +19,10 @@ import type { Tx } from '../../common/database/transaction';
 import { ApiError } from '../../common/errors/api-error';
 import { DB, STORAGE } from '../../infra/infra.module';
 import { isReady } from '../files/files.service';
+import { PortfolioViews } from '../portfolio/portfolio-views';
 import { ownerPublicReason } from '../portfolio/rules';
+import { SETTING } from '../settings/keys';
+import { SettingsService } from '../settings/settings.service';
 import { TaxonomyService, toCategory, toLocality, toService } from '../taxonomy/taxonomy.service';
 
 type Runner = DbHandle['db'] | Tx;
@@ -46,6 +49,8 @@ export class ProfessionalsService {
     private readonly taxonomy: TaxonomyService,
     private readonly audit: AuditService,
     @Inject(STORAGE) private readonly storage: Storage,
+    private readonly settings: SettingsService,
+    private readonly portfolio: PortfolioViews,
   ) {}
 
   async get(userId: string): Promise<ProfessionalSelf> {
@@ -369,7 +374,6 @@ export class ProfessionalsService {
     throw new ApiError('INTERNAL_ERROR');
   }
 
-  /** REQ-PRO-008: named missing items, recomputed on every write. */
   /** 08 §2.6: own file, purpose `cover`, clean and approved (422 `FILE_NOT_READY` otherwise). */
   private async checkCover(userId: string, fileId: string, tx: Tx): Promise<void> {
     const [file] = await tx
@@ -404,7 +408,11 @@ export class ProfessionalsService {
     return (await this.storage.signedRead(file.variants.display, 'image/jpeg')).url;
   }
 
-  private async refreshMissing(professionalId: string, tx: Tx): Promise<void> {
+  /**
+   * REQ-PRO-008: recomputes `profile_missing_items` in the caller's transaction. The portfolio
+   * module calls it after every change that can move the ready photo count.
+   */
+  async refreshMissing(professionalId: string, tx: Tx): Promise<void> {
     const [row] = await tx
       .select()
       .from(schema.professionals)
@@ -438,8 +446,18 @@ export class ProfessionalsService {
       .from(schema.professionalLocalities)
       .where(eq(schema.professionalLocalities.professionalId, professionalId));
     if ((localities?.n ?? 0) === 0) missing.push('localities');
-    // Portfolio (P6) and verification (P7) cannot be complete yet: they are named as missing.
-    missing.push('portfolio_images', 'verification_documents');
+    // D-P6-09: at least `min_onboarding_images` ready photos across non-deleted projects.
+    // Photos waiting for staff review, held or removed do not count (D-RW-04).
+    const { min_onboarding_images: minImages } = await this.settings.get(
+      SETTING.professionalLimits.key,
+      SETTING.professionalLimits.schema,
+    );
+    const [ready] = await tx.execute<{ n: number }>(
+      sql`SELECT ${sql.raw(readyPortfolioImageCountSql('pr'))} AS n FROM professionals pr WHERE pr.id = ${professionalId}`,
+    );
+    if (Number(ready?.n ?? 0) < minImages) missing.push('portfolio_images');
+    // Verification (P7) cannot be complete yet: it is named as missing.
+    missing.push('verification_documents');
     await tx
       .update(schema.professionals)
       .set({ profileMissingItems: missing })
@@ -476,6 +494,7 @@ export class ProfessionalsService {
       verificationStatus: row.verificationStatus,
       hasActiveCategory: categories.some((c) => c.status === 'active'),
     });
+    const ownProjects = await this.portfolio.ownList(row, runner);
     return {
       id: row.id,
       slug: row.slug,
@@ -496,7 +515,7 @@ export class ProfessionalsService {
         checked_doc_types: [],
         coa_checked_at: row.coaCheckedAt?.toISOString() ?? null,
       },
-      projects: [],
+      projects: ownProjects.filter((p) => p.public),
       gstin: row.gstin,
       coa_registration_no: row.coaRegistrationNo,
       coa_checked_at: row.coaCheckedAt?.toISOString() ?? null,
@@ -507,7 +526,7 @@ export class ProfessionalsService {
       profile_missing_items: row.profileMissingItems as MissingItem[],
       publishing_suspended_at: row.publishingSuspendedAt?.toISOString() ?? null,
       pending_changes: {},
-      own_projects: [],
+      own_projects: ownProjects,
       public: reason === null,
       public_reason: reason,
     };
