@@ -572,3 +572,59 @@ describe('Dialog third action and the new pill', () => {
     });
   });
 });
+
+describe('P-14 kit additions (phase 1.7)', () => {
+  it('Dialog with one action: the reasons and "Close" only; Android back closes', () => {
+    const onConfirm = jest.fn();
+    render(
+      <Dialog
+        visible
+        title="This project can't be published yet"
+        body="Fix these and publish again."
+        confirmLabel="Close"
+        hideCancel
+        onConfirm={onConfirm}
+        onCancel={jest.fn()}
+      />,
+    );
+    expect(screen.getAllByRole('button').map((b) => b.props.accessibilityLabel as string)).toEqual([
+      'Close',
+    ]);
+    fireEvent.press(screen.getByRole('button', { name: 'Close' }));
+    expect(onConfirm).toHaveBeenCalled();
+  });
+
+  it('ImageGrid morePhases: a photo still checking or held carries More options in Arrange', () => {
+    const onMore = jest.fn();
+    render(
+      <ImageGrid
+        title="Kitchen"
+        photos={[
+          { key: 'a', phase: 'checking', uri: 'https://x.test/a' },
+          { key: 'b', phase: 'held', uri: 'https://x.test/b' },
+          { key: 'c', phase: 'removed' },
+        ]}
+        morePhases={['ready', 'checking', 'held']}
+        onMore={onMore}
+        onRemove={jest.fn()}
+      />,
+    );
+    fireEvent.press(screen.getByRole('button', { name: 'More options for photo 1' }));
+    expect(onMore).toHaveBeenCalledWith('a');
+    expect(screen.getByRole('button', { name: 'More options for photo 2' })).toBeTruthy();
+    // A removed photo keeps its Remove action and gets no More options.
+    expect(screen.queryByRole('button', { name: 'More options for photo 3' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Remove photo 3' })).toBeTruthy();
+  });
+
+  it('ImageGrid default: More options only on a ready photo', () => {
+    render(
+      <ImageGrid
+        title="Kitchen"
+        photos={[{ key: 'a', phase: 'checking', uri: 'https://x.test/a' }]}
+        onMore={jest.fn()}
+      />,
+    );
+    expect(screen.queryByRole('button', { name: 'More options for photo 1' })).toBeNull();
+  });
+});

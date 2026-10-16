@@ -122,6 +122,7 @@ export function Dialog({
   children,
   onRequestClose,
   secondary,
+  hideCancel = false,
 }: {
   visible: boolean;
   title: string;
@@ -146,6 +147,11 @@ export function Dialog({
    * out becomes a tertiary button.
    */
   secondary?: { label: string; onPress: () => void };
+  /**
+   * One action only (pro-portfolio "Publish blocked": the reasons and "Close"). The confirm
+   * action is then the way out, drawn secondary; Android back runs `onConfirm`.
+   */
+  hideCancel?: boolean;
 }) {
   const cancelRef = useRef<View>(null);
   useEffect(() => {
@@ -161,7 +167,9 @@ export function Dialog({
       visible={visible}
       transparent
       animationType="fade"
-      onRequestClose={() => !submitting && (onRequestClose ?? onCancel)()}
+      onRequestClose={() =>
+        !submitting && (onRequestClose ?? (hideCancel ? onConfirm : onCancel))()
+      }
       statusBarTranslucent
     >
       <View style={styles.dialogHost}>
@@ -180,7 +188,7 @@ export function Dialog({
             <Button
               label={confirmLabel}
               loadingLabel={submittingLabel}
-              variant={destructive ? 'destructive-confirm' : 'primary'}
+              variant={destructive ? 'destructive-confirm' : hideCancel ? 'secondary' : 'primary'}
               onPress={onConfirm}
               loading={submitting}
             />
@@ -192,14 +200,16 @@ export function Dialog({
                 disabled={submitting}
               />
             ) : null}
-            <Button
-              ref={cancelRef}
-              label={cancelLabel}
-              variant={secondary ? 'tertiary' : 'secondary'}
-              size={secondary ? 'md' : 'lg'}
-              onPress={onCancel}
-              disabled={submitting}
-            />
+            {hideCancel ? null : (
+              <Button
+                ref={cancelRef}
+                label={cancelLabel}
+                variant={secondary ? 'tertiary' : 'secondary'}
+                size={secondary ? 'md' : 'lg'}
+                onPress={onCancel}
+                disabled={submitting}
+              />
+            )}
           </View>
         </View>
       </View>

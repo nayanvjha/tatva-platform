@@ -255,6 +255,7 @@ export function UploadTile({
   onRetry,
   onRemove,
   onMore,
+  morePhases = ['ready'],
 }: {
   photo: GridPhoto;
   /** 1-based place in the grid. */
@@ -267,6 +268,11 @@ export function UploadTile({
   onRemove?: (key: string) => void;
   /** Opens the photo actions for a ready photo (edit mode). */
   onMore?: (key: string) => void;
+  /**
+   * Phases whose tile carries "More options" (default ready only). P-14 Arrange adds checking and
+   * held so a photo waiting for staff review can be captioned, moved and removed (addendum B1).
+   */
+  morePhases?: TilePhase[];
 }) {
   const [failed, setFailed] = useState(false);
   const { phase } = photo;
@@ -376,7 +382,7 @@ export function UploadTile({
           })}
         </View>
       ) : null}
-      {phase === 'ready' && onMore ? (
+      {morePhases.includes(phase) && onMore && actions.length === 0 ? (
         <View style={styles.actions}>
           <CornerButton
             small
@@ -495,6 +501,7 @@ export function ImageGrid({
   onRetry,
   onRemove,
   onMore,
+  morePhases,
 }: {
   title: string;
   photos: GridPhoto[];
@@ -508,6 +515,8 @@ export function ImageGrid({
   onRetry?: (key: string) => void;
   onRemove?: (key: string) => void;
   onMore?: (key: string) => void;
+  /** Phases whose tile carries "More options" (UploadTile `morePhases`). */
+  morePhases?: TilePhase[];
 }) {
   const { width } = useWindowDimensions();
   const cols = columns ?? gridColumns(width);
@@ -588,6 +597,7 @@ export function ImageGrid({
           onRetry={onRetry}
           onRemove={onRemove}
           onMore={onMore}
+          morePhases={morePhases}
         />
       </View>,
     ),
