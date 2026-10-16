@@ -85,7 +85,8 @@ describe('UploadRow, document form (P-06 rows)', () => {
         {...extra}
       />,
     );
-  const buttons = () => screen.queryAllByRole('button').map((b) => b.props.accessibilityLabel as string);
+  const buttons = () =>
+    screen.queryAllByRole('button').map((b) => b.props.accessibilityLabel as string);
 
   it('uploading: size, percent and Cancel', () => {
     row({ ...BASE, phase: 'uploading', progress: 0.42 });
