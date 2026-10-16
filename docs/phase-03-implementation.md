@@ -93,6 +93,26 @@ Verified against the local API with curl: sign in, consent, preview, step-up cod
 | J-10 erases the person's notifications and preferences and clears them as actor on others' rows | IMPLEMENTED | `apps/worker/src/jobs/deletion.ts` |
 | Tests | 6 API end-to-end (`notifications-events.e2e.test.ts`), 1 database constraint test, J-10 test extended | |
 
+## Design alignment, admin console (16 Oct 2026)
+
+ADM-01, ADM-23 and the console shell rebuilt to `DESIGN/02-DESIGN-SHEETS/src/tatva-admin-shell.html` (31.1, 31.4 to 31.6, 38.3), with the staff maintenance banner from `tatva-global-states.html` (rules in `TATVA-DOCS/17-BUILD-ROADMAP/phases/DESIGN-ALIGNMENT-P3-P5.md`). Copy is the sheet's, including PROPOSED strings.
+
+| Item | Status | Where |
+|---|---|---|
+| Shell: rail brand block, groups, 44 items with the 2 px bronze edge, footer with name, role and "Sign out" ("Signing out" while it runs); Image review queue badge, warning tone once anything is past 24 hours, named "Image review, 5 waiting, 2 past 24 hours"; offline then maintenance banners under the top bar; ADM-01 at the 8-hour limit | IMPLEMENTED | `apps/web/src/components/admin/AdminShell.tsx`, `(app)/layout.tsx` |
+| Verifications and Reports badges | PLANNED (P7, P14) | the queues do not exist yet |
+| ADM-01: door on ivory (panel max 480, offset 80, 24 below 1024, no shadow), wordmark 112 with "Operations", "Tatva operations", `name@tatva.example`, show or hide password, "Sign in" / "Signing in", the two helper lines | IMPLEMENTED | `(auth)/layout.tsx`, `(auth)/login/SignInForm.tsx` |
+| ADM-01 states: empty fields on submit (field errors, focus on the first), wrong email or password (one notice, password cleared, email kept), locked with a ticking countdown and the button disabled, network limit, server fault, request failed, offline, session ended (idle, 8 hours, signed out elsewhere) with return to the requested route, staff during app maintenance | IMPLEMENTED | `SignInForm.tsx`, `notices.tsx`, `lib/admin-paths.ts` (D-DA-W-04, D-DA-W-07) |
+| ADM-01 "Network not allowed" | NOT BUILT | PROPOSED in the sheet; no allowlist exists |
+| ADM-23 verify (`/login/2fa`): six cells with auto-submit, "Verify" / "Verifying", wrong code line, challenge expired (locked cells, "Back to sign-in"), locked countdown, too many attempts, request failed keeps the code, offline, "Lost access to your authenticator?" panel, "Use a different account" | IMPLEMENTED | `(auth)/login/2fa/TwoFactorView.tsx`, `(auth)/code.tsx` |
+| ADM-23 enrol at `/setup-2fa`: "Set up two-step verification", two numbered steps, QR square with the key in groups of four as its text alternative, copy with "Copied", QR loading and failed with "Try again", "Turn on" / "Turning on", toast "Two-step verification is on." on the console. No authenticator product named, no recovery codes | IMPLEMENTED | `(auth)/setup-2fa/EnrolView.tsx` |
+| Invite password step kept before the two designed steps (alignment default), styled to the panel; `/setup` with a challenge and no token goes to `/setup-2fa` | IMPLEMENTED | `(auth)/setup/SetupView.tsx` |
+| "Two-step verification" on every screen; "two-factor", "2FA" and "TOTP" removed from the console | IMPLEMENTED | |
+| API: 401 `SESSION_EXPIRED` carries `details.reason` (`idle`, `absolute`, `revoked`) | IMPLEMENTED | `staff-session.service.ts` `resolveWithReason`, `access.guard.ts` |
+| Idle warning banner; reason restored after expiry | NOT BUILT | both PROPOSED in the sheet (31.6 frames 2 and 3), wait for the owner |
+| Tests | 21 screen tests (`apps/web/src/app/console/auth-screens.test.tsx`), 13 rule tests (`src/lib/console-rules.test.ts`), 8 Playwright flows x 2 viewports (`e2e/auth.spec.ts`), 1 API end-to-end (session end reasons, `staff.e2e.test.ts`) | |
+| Visual check | IMPLEMENTED | built app against the stub API at 1280 and 390; screenshots compared with the sheet frames |
+
 ## Remaining in P3
 
 Nothing to build. Open items: device runs of the P3 screens on a physical Android phone and an iPhone (P3 definition of done says "on both platforms"; needs the founder's phone and Apple enrolment), MSG91 DLT templates for real SMS (D-P3-02, D-P3-18), and the REVIEW rows D-P3-08, 13, 26, 28.

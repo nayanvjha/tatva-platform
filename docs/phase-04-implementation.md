@@ -79,6 +79,27 @@ P4 objective: professional onboarding and profile; categories as data. Definitio
 | Tests | 5 API end-to-end (in `professionals.e2e.test.ts`), 4 screen tests (`src/lib/homeowner-place.test.tsx`) | |
 | Visual check on the simulator | NOT DONE | the local signed-in test account is a professional; covered by the screen tests |
 
+## Design alignment, admin console (16 Oct 2026)
+
+ADM-14, ADM-15 and the Image review page rebuilt to `tatva-admin-shell.html` 31.7, 31.8, 38.1, 38.2 and 38.4 (Image review, not a designed screen, follows the ADM-21 queue pattern in `tatva-admin-moderation.html`), with the QA-05 fix from `tatva-design-qa.html` (region "Try again" is secondary).
+
+| Item | Status | Where |
+|---|---|---|
+| Kit: DataTable keeps the toolbar and real headers in every state (loading five rows, cleared tick, filtered empty, region error), Previous and Next always shown, changed row held for the toast; ReasonDialog as K.reason; Switch; Stepper; role line under a disabled control; page-state block | IMPLEMENTED | `apps/web/src/components/ui`, `components/admin` |
+| ADM-14 list: All, Active, Draft, Inactive with counts; search; "16 categories"; pages of 50; Registration "Council of Architecture" or "None"; Target (not for Support); Version and Published on leave below 1280; fixed Name column below 1024 | IMPLEMENTED | `(app)/categories/page.tsx`, `columns.tsx`, `lib/taxonomy-model.ts` (D-DA-W-01) |
+| ADM-14 list states: loading (`loading.tsx`), empty before seeding ("No categories yet.", "Create the first one.", "Add category"), filtered empty, load failed with tabs and toolbar kept, offline (Add category disabled), saved (toast and the changed row) | IMPLEMENTED | same |
+| ADM-14 editor: 8 and 4 columns, stacked below 1280; pill and "Version 3 · published Sat 3 Oct 2026"; Name, Slug, Description, Sort order Stepper, "Registration required" Select with its info banner, Internal target; services as rows with pill and switch | IMPLEMENTED | `(app)/categories/[id]` |
+| ADM-14 roles: Super admin actions by status (Publish category and Save draft; Save changes and, apart, Deactivate category; Reactivate category); Operations with the role line on what it cannot do and the live read-only line; Support reads the fields and services with one line instead of the actions | IMPLEMENTED | `CategoryEditor.tsx`, `ServicesPanel.tsx` (D-DA-W-05) |
+| ADM-14 dialogs and results: Save draft, Publish, Save changes, Add service, Turn off service, Reactivate, Deactivate with the replacement Select on 409 `IN_USE`, missing reason, participles, save failed; toasts "Draft saved", "Published. Version 1 is live.", "Saved. Version 4 is live.", "Category deactivated", "Category reactivated", "Service added", "Service turned off" | IMPLEMENTED | same (D-DA-W-06) |
+| ADM-14 conflict on save: warning naming who and when, "Reload", the action row removed, the typed reason kept to copy; not available ("This category isn't available.", "Back to Categories"); loading | IMPLEMENTED | `CategoryEditor.tsx`, `EditorHeader.tsx`, `[id]/loading.tsx` (D-DA-W-03) |
+| Add category as the unsaved draft editor at `/categories/new` | IMPLEMENTED | `(app)/categories/new` (D-DA-W-02) |
+| ADM-15: All, Active, Off with counts; search by name or pincode; "City: Gurugram · 26 localities"; A to Z with numbers in order; "Not set"; Slug leaves below 1280; row actions "Edit" and "Turn off" or "Turn on" named with the locality, one "Edit" below 1024 whose dialog holds the switch; Operations without Actions, Add locality disabled with the role line; Support by URL forbidden with no data read | IMPLEMENTED | `(app)/areas` |
+| ADM-15 dialogs: Add locality, Edit (read-only Slug), field errors, Saving, save failed, Turn off and Turn on (C1) with the affected count; toasts and the changed row | IMPLEMENTED | `areas/AreaDialogs.tsx` (D-DA-W-10) |
+| Image review restyled: Image, Uploaded by, Reason, "Past 24 h" pill, Waiting in hours, Review; the four table states; toasts | IMPLEMENTED | `(app)/images` (D-DA-W-12) |
+| API: `if_updated_at` on category PATCH and publish with the 409 naming who saved first; Support reads services | IMPLEMENTED | `apps/api/src/modules/admin-taxonomy` |
+| Keyboard shortcuts, shortcuts sheet, "Back online" banner, stale list banners | NOT BUILT | PROPOSED in the sheet or owed by later screens |
+| Tests | 29 screen tests (`apps/web/src/app/console/console-screens.test.tsx`), list and date rules in `console-rules.test.ts`, 9 Playwright flows x 2 viewports (`e2e/taxonomy.spec.ts`), 1 API end-to-end (conflict on save) and the Support read in `admin-taxonomy.e2e.test.ts` | |
+
 ## Remaining in P4
 
 Nothing buildable. Blocked on the founder: services per category (D-P4-02, ops can now add them on ADM-14) and budget band values (MVP-D-043).

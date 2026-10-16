@@ -3,7 +3,7 @@
 // with fixed rows. The real endpoints are covered by apps/api/test. The cookie value picks the
 // staff role; an "expired" value answers 401 SESSION_EXPIRED with its reason, anything else 401.
 // Browser-side writes are intercepted per test with page.route (see the specs).
-import { createServer } from 'node:http';
+import { createServer, type ServerResponse } from 'node:http';
 
 export const STUB_PORT = 4100;
 export const E2E_SESSION = 'e2e-staff-session';
@@ -108,7 +108,7 @@ const STATUS = {
   latest_version: { ios: '1.0.0', android: '1.0.0' },
 };
 
-const json = (res: import('node:http').ServerResponse, status: number, body: unknown) => {
+const json = (res: ServerResponse, status: number, body: unknown) => {
   res.writeHead(status, { 'content-type': 'application/json' });
   res.end(JSON.stringify(body));
 };
