@@ -104,7 +104,7 @@ export default function PrivacyScreen() {
       setMe(result.me);
       setConfirming(false);
       if (result.next === 'delete_account') {
-        router.replace('/account/delete');
+        router.replace('/account/delete?from=withdraw');
         return;
       }
       toast('Consent withdrawn');
