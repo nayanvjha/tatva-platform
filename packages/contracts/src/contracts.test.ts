@@ -68,18 +68,29 @@ describe('schemas', () => {
 });
 
 describe('openapi', () => {
-  it('generates a 3.1 document with the P1 and P6 paths', () => {
+  it('generates a 3.1 document with the P1, P6 and P7 paths', () => {
     const doc = buildOpenApiDocument();
     expect(doc.openapi).toBe('3.1.0');
     expect(Object.keys(doc.paths ?? {}).sort()).toEqual([
+      '/admin/verifications',
+      '/admin/verifications/{id}',
+      '/admin/verifications/{id}/coa-check',
+      '/admin/verifications/{id}/decision',
+      '/admin/verifications/{id}/documents/{documentId}',
+      '/admin/verifications/{id}/references/{index}',
+      '/admin/verifications/{id}/reveal',
       '/app/status',
       '/health',
       '/health/ready',
+      '/professionals/me/dashboard',
       '/professionals/me/portfolio-projects',
       '/professionals/me/portfolio-projects/{id}',
       '/professionals/me/portfolio-projects/{id}/images',
       '/professionals/me/portfolio-projects/{id}/images/order',
       '/professionals/me/portfolio-projects/{id}/images/{imageId}',
+      '/professionals/me/verification',
+      '/professionals/me/verification/documents',
+      '/verification/requirements',
     ]);
     expect(doc.components?.schemas?.AppStatus).toBeDefined();
   });

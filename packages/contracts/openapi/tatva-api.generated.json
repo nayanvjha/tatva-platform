@@ -15,6 +15,12 @@
         "type": "http",
         "scheme": "bearer",
         "description": "Member session token from POST /auth/otp/verify (MVP-D-114)"
+      },
+      "staffSession": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "__Host-tatva_admin",
+        "description": "Staff session cookie after password and TOTP (08 §4.2)"
       }
     },
     "schemas": {
@@ -1400,6 +1406,2633 @@
         },
         "required": [
           "images"
+        ],
+        "additionalProperties": false
+      },
+      "VerificationReasonCode": {
+        "type": "string",
+        "enum": [
+          "document_unreadable",
+          "document_expired",
+          "document_mismatch",
+          "document_missing",
+          "document_type_not_accepted",
+          "registration_not_found",
+          "reference_unreachable",
+          "reference_negative",
+          "duplicate_account",
+          "other"
+        ]
+      },
+      "VerificationFacts": {
+        "type": "object",
+        "properties": {
+          "verified_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "checked_doc_types": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "gov_photo_id",
+                "gst_certificate",
+                "trade_licence",
+                "udyam_registration"
+              ]
+            }
+          },
+          "coa_checked_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "verified_at",
+          "checked_doc_types",
+          "coa_checked_at"
+        ],
+        "additionalProperties": false
+      },
+      "VerificationRequirementsDetail": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "string"
+          },
+          "is_placeholder": {
+            "type": "boolean"
+          },
+          "slots": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "slot": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9_]{1,39}$"
+                },
+                "required": {
+                  "type": "string",
+                  "enum": [
+                    "always",
+                    "when_business_name"
+                  ]
+                },
+                "required_for_me": {
+                  "type": "boolean"
+                },
+                "documents": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "doc_type": {
+                        "type": "string",
+                        "enum": [
+                          "gov_photo_id",
+                          "gst_certificate",
+                          "trade_licence",
+                          "udyam_registration"
+                        ]
+                      },
+                      "accepts_id_number": {
+                        "type": "boolean"
+                      },
+                      "id_number_rule": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "enum": [
+                          "gstin",
+                          "trade_licence",
+                          "udyam",
+                          null
+                        ]
+                      }
+                    },
+                    "required": [
+                      "doc_type",
+                      "accepts_id_number",
+                      "id_number_rule"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "slot",
+                "required",
+                "required_for_me",
+                "documents"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "mime_allowed": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "max_photos_per_document": {
+            "type": "integer"
+          },
+          "references": {
+            "type": "object",
+            "properties": {
+              "required": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "required"
+            ],
+            "additionalProperties": false
+          },
+          "first_project": {
+            "type": "object",
+            "properties": {
+              "required": {
+                "type": "boolean"
+              },
+              "min_attached_photos": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "required",
+              "min_attached_photos"
+            ],
+            "additionalProperties": false
+          },
+          "coa": {
+            "type": "object",
+            "properties": {
+              "required_for_category_ids": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
+              "required_for_me": {
+                "type": "boolean"
+              },
+              "number_on_profile": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "required_for_category_ids",
+              "required_for_me",
+              "number_on_profile"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "version",
+          "is_placeholder",
+          "slots",
+          "mime_allowed",
+          "max_photos_per_document",
+          "references",
+          "first_project",
+          "coa"
+        ],
+        "additionalProperties": false
+      },
+      "VerificationStatusView": {
+        "type": "object",
+        "properties": {
+          "verification_status": {
+            "type": "string",
+            "enum": [
+              "not_started",
+              "pending",
+              "needs_more",
+              "verified",
+              "rejected",
+              "suspended"
+            ]
+          },
+          "verified_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "coa_checked_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "current_case": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "initial",
+                  "re_review"
+                ]
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "pending",
+                  "needs_more",
+                  "verified",
+                  "rejected",
+                  "withdrawn"
+                ]
+              },
+              "submitted_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "decided_at": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              },
+              "decision_reason_code": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "document_unreadable",
+                  "document_expired",
+                  "document_mismatch",
+                  "document_missing",
+                  "document_type_not_accepted",
+                  "registration_not_found",
+                  "reference_unreachable",
+                  "reference_negative",
+                  "duplicate_account",
+                  "other",
+                  null
+                ]
+              },
+              "decision_note": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "documents": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "slot": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9_]{1,39}$"
+                    },
+                    "doc_type": {
+                      "type": "string",
+                      "enum": [
+                        "gov_photo_id",
+                        "gst_certificate",
+                        "trade_licence",
+                        "udyam_registration"
+                      ]
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "pending",
+                        "accepted",
+                        "needs_more",
+                        "rejected"
+                      ]
+                    },
+                    "reason_code": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "document_unreadable",
+                        "document_expired",
+                        "document_mismatch",
+                        "document_missing",
+                        "document_type_not_accepted",
+                        "registration_not_found",
+                        "reference_unreachable",
+                        "reference_negative",
+                        "duplicate_account",
+                        "other",
+                        null
+                      ]
+                    },
+                    "note": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "decided_at": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    },
+                    "has_back": {
+                      "type": "boolean"
+                    },
+                    "file_id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "uuid"
+                    },
+                    "replaced_at": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "slot",
+                    "doc_type",
+                    "status",
+                    "reason_code",
+                    "note",
+                    "decided_at",
+                    "has_back",
+                    "file_id",
+                    "replaced_at"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "references": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "index": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "name": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "relation": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "pending",
+                        "confirmed",
+                        "not_confirmed",
+                        "unreachable"
+                      ]
+                    },
+                    "needs_replacement": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "index",
+                    "name",
+                    "relation",
+                    "status",
+                    "needs_replacement"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "id",
+              "kind",
+              "status",
+              "submitted_at",
+              "decided_at",
+              "decision_reason_code",
+              "decision_note",
+              "documents",
+              "references"
+            ],
+            "additionalProperties": false
+          },
+          "proposed_change": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "field": {
+                "type": "string",
+                "enum": [
+                  "business_name",
+                  "gstin",
+                  "coa_registration_no",
+                  "primary_category",
+                  "coa_category"
+                ]
+              },
+              "submitted_at": {
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            "required": [
+              "field",
+              "submitted_at"
+            ],
+            "additionalProperties": false
+          },
+          "revocation": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "reason_code": {
+                "type": "string",
+                "enum": [
+                  "spam",
+                  "abuse",
+                  "fake",
+                  "copyright",
+                  "inappropriate",
+                  "unsafe_image",
+                  "no_violation",
+                  "fake_identity",
+                  "copyright_repeat",
+                  "fraud_suspected",
+                  "verification_revoked",
+                  "other"
+                ]
+              },
+              "since": {
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            "required": [
+              "reason_code",
+              "since"
+            ],
+            "additionalProperties": false
+          },
+          "last_rejection": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "reason_code": {
+                "type": "string",
+                "enum": [
+                  "document_unreadable",
+                  "document_expired",
+                  "document_mismatch",
+                  "document_missing",
+                  "document_type_not_accepted",
+                  "registration_not_found",
+                  "reference_unreachable",
+                  "reference_negative",
+                  "duplicate_account",
+                  "other"
+                ]
+              },
+              "note": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "at": {
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            "required": [
+              "reason_code",
+              "note",
+              "at"
+            ],
+            "additionalProperties": false
+          },
+          "history": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "submitted",
+                    "resubmitted",
+                    "needs_more",
+                    "verified",
+                    "rejected",
+                    "withdrawn",
+                    "suspended",
+                    "reinstated",
+                    "change_submitted",
+                    "change_verified",
+                    "change_not_approved"
+                  ]
+                },
+                "at": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              },
+              "required": [
+                "kind",
+                "at"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "facts": {
+            "type": "object",
+            "properties": {
+              "verified_at": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              },
+              "checked_doc_types": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "gov_photo_id",
+                    "gst_certificate",
+                    "trade_licence",
+                    "udyam_registration"
+                  ]
+                }
+              },
+              "coa_checked_at": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              }
+            },
+            "required": [
+              "verified_at",
+              "checked_doc_types",
+              "coa_checked_at"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "verification_status",
+          "verified_at",
+          "coa_checked_at",
+          "current_case",
+          "proposed_change",
+          "revocation",
+          "last_rejection",
+          "history",
+          "facts"
+        ],
+        "additionalProperties": false
+      },
+      "ProfessionalDashboard": {
+        "type": "object",
+        "properties": {
+          "banner": {
+            "type": "object",
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": [
+                  "not_started",
+                  "pending",
+                  "needs_more",
+                  "verified",
+                  "rejected",
+                  "suspended"
+                ]
+              },
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "document",
+                        "reference"
+                      ]
+                    },
+                    "doc_type": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "gov_photo_id",
+                        "gst_certificate",
+                        "trade_licence",
+                        "udyam_registration",
+                        null
+                      ]
+                    },
+                    "reason_code": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "document_unreadable",
+                        "document_expired",
+                        "document_mismatch",
+                        "document_missing",
+                        "document_type_not_accepted",
+                        "registration_not_found",
+                        "reference_unreachable",
+                        "reference_negative",
+                        "duplicate_account",
+                        "other",
+                        null
+                      ]
+                    },
+                    "note": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "doc_type",
+                    "reason_code",
+                    "note"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "decided_at": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              },
+              "suspended_at": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              },
+              "reason_code": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "document_unreadable",
+                      "document_expired",
+                      "document_mismatch",
+                      "document_missing",
+                      "document_type_not_accepted",
+                      "registration_not_found",
+                      "reference_unreachable",
+                      "reference_negative",
+                      "duplicate_account",
+                      "other"
+                    ]
+                  },
+                  {
+                    "type": "string",
+                    "enum": [
+                      "spam",
+                      "abuse",
+                      "fake",
+                      "copyright",
+                      "inappropriate",
+                      "unsafe_image",
+                      "no_violation",
+                      "fake_identity",
+                      "copyright_repeat",
+                      "fraud_suspected",
+                      "verification_revoked",
+                      "other"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "state",
+              "items",
+              "decided_at",
+              "suspended_at",
+              "reason_code"
+            ],
+            "additionalProperties": false
+          },
+          "chip": {
+            "type": "object",
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": [
+                  "not_started",
+                  "pending",
+                  "needs_more",
+                  "verified",
+                  "rejected",
+                  "suspended"
+                ]
+              },
+              "first_session_after_decision": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "state",
+              "first_session_after_decision"
+            ],
+            "additionalProperties": false
+          },
+          "missing_items": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "counts": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "profile_views_7d": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "enquiries_7d": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "profile_views_7d",
+              "enquiries_7d"
+            ],
+            "additionalProperties": false
+          },
+          "deletion": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "execute_after": {
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            "required": [
+              "execute_after"
+            ],
+            "additionalProperties": false
+          },
+          "onboarding_done": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "banner",
+          "chip",
+          "missing_items",
+          "counts",
+          "deletion",
+          "onboarding_done"
+        ],
+        "additionalProperties": false
+      },
+      "AdminVerificationList": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "initial",
+                    "re_review"
+                  ]
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "pending",
+                    "needs_more",
+                    "verified",
+                    "rejected",
+                    "withdrawn"
+                  ]
+                },
+                "professional": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "display_name": {
+                      "type": "string"
+                    },
+                    "business_name": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "primary_category": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "display_name",
+                    "business_name",
+                    "primary_category"
+                  ],
+                  "additionalProperties": false
+                },
+                "submitted_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "waiting_s": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "sla_due_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "sla_breached": {
+                  "type": "boolean"
+                },
+                "replaced_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time"
+                },
+                "documents_count": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "documents_scanning": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "possible_duplicate": {
+                  "type": "boolean"
+                },
+                "requires_coa": {
+                  "type": "boolean"
+                },
+                "decided_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time"
+                },
+                "decided_by_name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "kind",
+                "status",
+                "professional",
+                "submitted_at",
+                "waiting_s",
+                "sla_due_at",
+                "sla_breached",
+                "replaced_at",
+                "documents_count",
+                "documents_scanning",
+                "possible_duplicate",
+                "requires_coa",
+                "decided_at",
+                "decided_by_name"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "counts": {
+            "type": "object",
+            "properties": {
+              "pending": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "needs_more": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "past_24h": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "pending",
+              "needs_more",
+              "past_24h"
+            ],
+            "additionalProperties": false
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "items",
+          "counts",
+          "total",
+          "page"
+        ],
+        "additionalProperties": false
+      },
+      "AdminVerificationCase": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "initial",
+              "re_review"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "needs_more",
+              "verified",
+              "rejected",
+              "withdrawn"
+            ]
+          },
+          "requirements_version": {
+            "type": "string"
+          },
+          "requirements_is_placeholder": {
+            "type": "boolean"
+          },
+          "submitted_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "sla_due_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "sla_breached": {
+            "type": "boolean"
+          },
+          "decided": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "at": {
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            "required": [
+              "name",
+              "at"
+            ],
+            "additionalProperties": false
+          },
+          "decision_reason_code": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "document_unreadable",
+              "document_expired",
+              "document_mismatch",
+              "document_missing",
+              "document_type_not_accepted",
+              "registration_not_found",
+              "reference_unreachable",
+              "reference_negative",
+              "duplicate_account",
+              "other",
+              null
+            ]
+          },
+          "decision_note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "professional": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "display_name": {
+                "type": "string"
+              },
+              "business_name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "categories": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "requires_coa": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "requires_coa"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "primary_category_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "localities": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "years_experience": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "gstin_last4": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "coa_registration_no": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "portfolio_count": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "verification_status": {
+                "type": "string",
+                "enum": [
+                  "not_started",
+                  "pending",
+                  "needs_more",
+                  "verified",
+                  "rejected",
+                  "suspended"
+                ]
+              },
+              "deletion_requested_at": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              },
+              "erase_after": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              }
+            },
+            "required": [
+              "id",
+              "display_name",
+              "business_name",
+              "categories",
+              "primary_category_id",
+              "localities",
+              "years_experience",
+              "gstin_last4",
+              "coa_registration_no",
+              "portfolio_count",
+              "verification_status",
+              "deletion_requested_at",
+              "erase_after"
+            ],
+            "additionalProperties": false
+          },
+          "documents": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "slot": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9_]{1,39}$"
+                },
+                "doc_type": {
+                  "type": "string",
+                  "enum": [
+                    "gov_photo_id",
+                    "gst_certificate",
+                    "trade_licence",
+                    "udyam_registration"
+                  ]
+                },
+                "file_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                },
+                "back_file_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                },
+                "file_state": {
+                  "type": "string",
+                  "enum": [
+                    "scanning",
+                    "ready",
+                    "blocked",
+                    "deleted"
+                  ]
+                },
+                "has_id_number": {
+                  "type": "boolean"
+                },
+                "id_number_last4": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "pending",
+                    "accepted",
+                    "needs_more",
+                    "rejected"
+                  ]
+                },
+                "reason_code": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "document_unreadable",
+                    "document_expired",
+                    "document_mismatch",
+                    "document_missing",
+                    "document_type_not_accepted",
+                    "registration_not_found",
+                    "reference_unreachable",
+                    "reference_negative",
+                    "duplicate_account",
+                    "other",
+                    null
+                  ]
+                },
+                "note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "decided": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "at": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "at"
+                  ],
+                  "additionalProperties": false
+                },
+                "replaced_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time"
+                }
+              },
+              "required": [
+                "id",
+                "slot",
+                "doc_type",
+                "file_id",
+                "back_file_id",
+                "file_state",
+                "has_id_number",
+                "id_number_last4",
+                "status",
+                "reason_code",
+                "note",
+                "decided",
+                "replaced_at"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "references": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "index": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "relation": {
+                  "type": "string"
+                },
+                "phone_last4": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "outcome": {
+                  "type": "string",
+                  "enum": [
+                    "pending",
+                    "confirmed",
+                    "not_confirmed",
+                    "unreachable"
+                  ]
+                },
+                "outcome_note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "needs_replacement": {
+                  "type": "boolean"
+                },
+                "contacted": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "at": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "at"
+                  ],
+                  "additionalProperties": false
+                },
+                "erased_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time"
+                }
+              },
+              "required": [
+                "index",
+                "name",
+                "relation",
+                "phone_last4",
+                "outcome",
+                "outcome_note",
+                "needs_replacement",
+                "contacted",
+                "erased_at"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "coa": {
+            "type": "object",
+            "properties": {
+              "required": {
+                "type": "boolean"
+              },
+              "result": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "match",
+                  "not_found",
+                  "name_mismatch",
+                  null
+                ]
+              },
+              "checked_on": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date"
+              },
+              "checked_by_name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "required",
+              "result",
+              "checked_on",
+              "checked_by_name"
+            ],
+            "additionalProperties": false
+          },
+          "possible_duplicates": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "matched_on": {
+                  "type": "string",
+                  "enum": [
+                    "gstin",
+                    "id_number",
+                    "phone"
+                  ]
+                }
+              },
+              "required": [
+                "matched_on"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "previous_decisions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "submitted",
+                    "resubmitted",
+                    "needs_more",
+                    "verified",
+                    "rejected",
+                    "withdrawn",
+                    "suspended",
+                    "reinstated",
+                    "change_submitted",
+                    "change_verified",
+                    "change_not_approved"
+                  ]
+                },
+                "at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "by_name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "reason_code": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "kind",
+                "at",
+                "by_name",
+                "reason_code"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "proposed_change": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "field": {
+                "type": "string"
+              },
+              "from": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "to": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "field",
+              "from",
+              "to"
+            ],
+            "additionalProperties": false
+          },
+          "preview": {
+            "type": "object",
+            "properties": {
+              "headline": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "bio": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "cover_file_id": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "uuid"
+              },
+              "projects": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "image_file_ids": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "format": "uuid"
+                      }
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "title",
+                    "image_file_ids"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "headline",
+              "bio",
+              "cover_file_id",
+              "projects"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "status",
+          "requirements_version",
+          "requirements_is_placeholder",
+          "submitted_at",
+          "sla_due_at",
+          "sla_breached",
+          "decided",
+          "decision_reason_code",
+          "decision_note",
+          "professional",
+          "documents",
+          "references",
+          "coa",
+          "possible_duplicates",
+          "previous_decisions",
+          "proposed_change",
+          "preview"
+        ],
+        "additionalProperties": false
+      },
+      "RevealResult": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string",
+            "enum": [
+              "id_number",
+              "reference_phone"
+            ]
+          },
+          "target_id": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "field",
+          "target_id",
+          "value"
+        ],
+        "additionalProperties": false
+      },
+      "AdminVerificationDocument": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "slot": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{1,39}$"
+          },
+          "doc_type": {
+            "type": "string",
+            "enum": [
+              "gov_photo_id",
+              "gst_certificate",
+              "trade_licence",
+              "udyam_registration"
+            ]
+          },
+          "file_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "back_file_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "file_state": {
+            "type": "string",
+            "enum": [
+              "scanning",
+              "ready",
+              "blocked",
+              "deleted"
+            ]
+          },
+          "has_id_number": {
+            "type": "boolean"
+          },
+          "id_number_last4": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "accepted",
+              "needs_more",
+              "rejected"
+            ]
+          },
+          "reason_code": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "document_unreadable",
+              "document_expired",
+              "document_mismatch",
+              "document_missing",
+              "document_type_not_accepted",
+              "registration_not_found",
+              "reference_unreachable",
+              "reference_negative",
+              "duplicate_account",
+              "other",
+              null
+            ]
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "decided": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "at": {
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            "required": [
+              "name",
+              "at"
+            ],
+            "additionalProperties": false
+          },
+          "replaced_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "slot",
+          "doc_type",
+          "file_id",
+          "back_file_id",
+          "file_state",
+          "has_id_number",
+          "id_number_last4",
+          "status",
+          "reason_code",
+          "note",
+          "decided",
+          "replaced_at"
+        ],
+        "additionalProperties": false
+      },
+      "AdminVerificationReference": {
+        "type": "object",
+        "properties": {
+          "index": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "relation": {
+            "type": "string"
+          },
+          "phone_last4": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "confirmed",
+              "not_confirmed",
+              "unreachable"
+            ]
+          },
+          "outcome_note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "needs_replacement": {
+            "type": "boolean"
+          },
+          "contacted": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "at": {
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            "required": [
+              "name",
+              "at"
+            ],
+            "additionalProperties": false
+          },
+          "erased_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "index",
+          "name",
+          "relation",
+          "phone_last4",
+          "outcome",
+          "outcome_note",
+          "needs_replacement",
+          "contacted",
+          "erased_at"
+        ],
+        "additionalProperties": false
+      },
+      "AdminVerificationCoa": {
+        "type": "object",
+        "properties": {
+          "required": {
+            "type": "boolean"
+          },
+          "result": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "match",
+              "not_found",
+              "name_mismatch",
+              null
+            ]
+          },
+          "checked_on": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "checked_by_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "required",
+          "result",
+          "checked_on",
+          "checked_by_name"
+        ],
+        "additionalProperties": false
+      },
+      "VerificationDecisionResult": {
+        "type": "object",
+        "properties": {
+          "case": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "initial",
+                  "re_review"
+                ]
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "pending",
+                  "needs_more",
+                  "verified",
+                  "rejected",
+                  "withdrawn"
+                ]
+              },
+              "requirements_version": {
+                "type": "string"
+              },
+              "requirements_is_placeholder": {
+                "type": "boolean"
+              },
+              "submitted_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "sla_due_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "sla_breached": {
+                "type": "boolean"
+              },
+              "decided": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "at": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                },
+                "required": [
+                  "name",
+                  "at"
+                ],
+                "additionalProperties": false
+              },
+              "decision_reason_code": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "document_unreadable",
+                  "document_expired",
+                  "document_mismatch",
+                  "document_missing",
+                  "document_type_not_accepted",
+                  "registration_not_found",
+                  "reference_unreachable",
+                  "reference_negative",
+                  "duplicate_account",
+                  "other",
+                  null
+                ]
+              },
+              "decision_note": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "professional": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "display_name": {
+                    "type": "string"
+                  },
+                  "business_name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "categories": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "requires_coa": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name",
+                        "requires_coa"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "primary_category_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "localities": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "years_experience": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "gstin_last4": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "coa_registration_no": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "portfolio_count": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "verification_status": {
+                    "type": "string",
+                    "enum": [
+                      "not_started",
+                      "pending",
+                      "needs_more",
+                      "verified",
+                      "rejected",
+                      "suspended"
+                    ]
+                  },
+                  "deletion_requested_at": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date-time"
+                  },
+                  "erase_after": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date-time"
+                  }
+                },
+                "required": [
+                  "id",
+                  "display_name",
+                  "business_name",
+                  "categories",
+                  "primary_category_id",
+                  "localities",
+                  "years_experience",
+                  "gstin_last4",
+                  "coa_registration_no",
+                  "portfolio_count",
+                  "verification_status",
+                  "deletion_requested_at",
+                  "erase_after"
+                ],
+                "additionalProperties": false
+              },
+              "documents": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "slot": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9_]{1,39}$"
+                    },
+                    "doc_type": {
+                      "type": "string",
+                      "enum": [
+                        "gov_photo_id",
+                        "gst_certificate",
+                        "trade_licence",
+                        "udyam_registration"
+                      ]
+                    },
+                    "file_id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "uuid"
+                    },
+                    "back_file_id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "uuid"
+                    },
+                    "file_state": {
+                      "type": "string",
+                      "enum": [
+                        "scanning",
+                        "ready",
+                        "blocked",
+                        "deleted"
+                      ]
+                    },
+                    "has_id_number": {
+                      "type": "boolean"
+                    },
+                    "id_number_last4": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "pending",
+                        "accepted",
+                        "needs_more",
+                        "rejected"
+                      ]
+                    },
+                    "reason_code": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "document_unreadable",
+                        "document_expired",
+                        "document_mismatch",
+                        "document_missing",
+                        "document_type_not_accepted",
+                        "registration_not_found",
+                        "reference_unreachable",
+                        "reference_negative",
+                        "duplicate_account",
+                        "other",
+                        null
+                      ]
+                    },
+                    "note": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "decided": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "at": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "at"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "replaced_at": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "slot",
+                    "doc_type",
+                    "file_id",
+                    "back_file_id",
+                    "file_state",
+                    "has_id_number",
+                    "id_number_last4",
+                    "status",
+                    "reason_code",
+                    "note",
+                    "decided",
+                    "replaced_at"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "references": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "index": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "name": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "relation": {
+                      "type": "string"
+                    },
+                    "phone_last4": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "outcome": {
+                      "type": "string",
+                      "enum": [
+                        "pending",
+                        "confirmed",
+                        "not_confirmed",
+                        "unreachable"
+                      ]
+                    },
+                    "outcome_note": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "needs_replacement": {
+                      "type": "boolean"
+                    },
+                    "contacted": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "at": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "at"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "erased_at": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "index",
+                    "name",
+                    "relation",
+                    "phone_last4",
+                    "outcome",
+                    "outcome_note",
+                    "needs_replacement",
+                    "contacted",
+                    "erased_at"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "coa": {
+                "type": "object",
+                "properties": {
+                  "required": {
+                    "type": "boolean"
+                  },
+                  "result": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "match",
+                      "not_found",
+                      "name_mismatch",
+                      null
+                    ]
+                  },
+                  "checked_on": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date"
+                  },
+                  "checked_by_name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "required",
+                  "result",
+                  "checked_on",
+                  "checked_by_name"
+                ],
+                "additionalProperties": false
+              },
+              "possible_duplicates": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "matched_on": {
+                      "type": "string",
+                      "enum": [
+                        "gstin",
+                        "id_number",
+                        "phone"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "matched_on"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "previous_decisions": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "submitted",
+                        "resubmitted",
+                        "needs_more",
+                        "verified",
+                        "rejected",
+                        "withdrawn",
+                        "suspended",
+                        "reinstated",
+                        "change_submitted",
+                        "change_verified",
+                        "change_not_approved"
+                      ]
+                    },
+                    "at": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "by_name": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "reason_code": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "at",
+                    "by_name",
+                    "reason_code"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "proposed_change": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "field": {
+                    "type": "string"
+                  },
+                  "from": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "to": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "field",
+                  "from",
+                  "to"
+                ],
+                "additionalProperties": false
+              },
+              "preview": {
+                "type": "object",
+                "properties": {
+                  "headline": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "bio": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "cover_file_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "projects": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "title": {
+                          "type": "string"
+                        },
+                        "image_file_ids": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "format": "uuid"
+                          }
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "title",
+                        "image_file_ids"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": [
+                  "headline",
+                  "bio",
+                  "cover_file_id",
+                  "projects"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "id",
+              "kind",
+              "status",
+              "requirements_version",
+              "requirements_is_placeholder",
+              "submitted_at",
+              "sla_due_at",
+              "sla_breached",
+              "decided",
+              "decision_reason_code",
+              "decision_note",
+              "professional",
+              "documents",
+              "references",
+              "coa",
+              "possible_duplicates",
+              "previous_decisions",
+              "proposed_change",
+              "preview"
+            ],
+            "additionalProperties": false
+          },
+          "next_case_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "case",
+          "next_case_id"
         ],
         "additionalProperties": false
       }
@@ -3305,6 +5938,2138 @@
           },
           "429": {
             "description": "Rate limited (L-29)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/verification/requirements": {
+      "get": {
+        "operationId": "getVerificationRequirements",
+        "summary": "The verification standard, resolved for the signed-in professional (P-06)",
+        "tags": [
+          "Verification"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VerificationRequirementsDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ROLE_REQUIRED, ACCOUNT_SUSPENDED or DELETION_PENDING",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/professionals/me/verification": {
+      "post": {
+        "operationId": "submitVerification",
+        "summary": "Submit documents and references for review (P-06)",
+        "tags": [
+          "Verification"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "idempotency-key",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "documents": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "slot": {
+                          "type": "string",
+                          "pattern": "^[a-z][a-z0-9_]{1,39}$"
+                        },
+                        "doc_type": {
+                          "type": "string",
+                          "enum": [
+                            "gov_photo_id",
+                            "gst_certificate",
+                            "trade_licence",
+                            "udyam_registration"
+                          ]
+                        },
+                        "file_id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "back_file_id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "id_number": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 40
+                        }
+                      },
+                      "required": [
+                        "slot",
+                        "doc_type",
+                        "file_id"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "minItems": 1,
+                    "maxItems": 10
+                  },
+                  "references": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string",
+                          "minLength": 2,
+                          "maxLength": 60
+                        },
+                        "phone": {
+                          "type": "string",
+                          "pattern": "^\\+91[6-9][0-9]{9}$"
+                        },
+                        "relation": {
+                          "type": "string",
+                          "minLength": 2,
+                          "maxLength": 40
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "phone",
+                        "relation"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "maxItems": 5
+                  }
+                },
+                "required": [
+                  "documents",
+                  "references"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Submitted",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VerificationStatusView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED (format, aadhaar_not_accepted, own number, same number twice)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ROLE_REQUIRED, ACCOUNT_SUSPENDED or DELETION_PENDING",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "A file that does not belong to the caller or is not a verification file",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "VERIFICATION_OPEN",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "MISSING_DOCUMENTS, FILE_NOT_READY, COA_REQUIRED or IDEMPOTENCY_KEY_REUSED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited (L-29)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "SERVICE_UNAVAILABLE: verification keys are not configured",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "operationId": "getVerificationStatus",
+        "summary": "Where the case stands (P-11)",
+        "tags": [
+          "Verification"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VerificationStatusView"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ROLE_REQUIRED, ACCOUNT_SUSPENDED or DELETION_PENDING",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/professionals/me/verification/documents": {
+      "post": {
+        "operationId": "resubmitVerification",
+        "summary": "Send the items that were sent back (P-06 resubmit mode)",
+        "tags": [
+          "Verification"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "idempotency-key",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "documents": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "replaces_document_id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "file_id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "back_file_id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "doc_type": {
+                          "type": "string",
+                          "enum": [
+                            "gov_photo_id",
+                            "gst_certificate",
+                            "trade_licence",
+                            "udyam_registration"
+                          ]
+                        },
+                        "id_number": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 40
+                        }
+                      },
+                      "required": [
+                        "replaces_document_id",
+                        "file_id"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "maxItems": 10
+                  },
+                  "references": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string",
+                          "minLength": 2,
+                          "maxLength": 60
+                        },
+                        "phone": {
+                          "type": "string",
+                          "pattern": "^\\+91[6-9][0-9]{9}$"
+                        },
+                        "relation": {
+                          "type": "string",
+                          "minLength": 2,
+                          "maxLength": 40
+                        },
+                        "replaces_index": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 4
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "phone",
+                        "relation",
+                        "replaces_index"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "maxItems": 2
+                  }
+                },
+                "required": [
+                  "documents",
+                  "references"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Resubmitted",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VerificationStatusView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED (format, aadhaar_not_accepted, own number, same number twice)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ROLE_REQUIRED, ACCOUNT_SUSPENDED or DELETION_PENDING",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "A file that does not belong to the caller or is not a verification file",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "NO_OPEN_CASE",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "DOCUMENT_NOT_REPLACEABLE, MISSING_DOCUMENTS, FILE_NOT_READY or IDEMPOTENCY_KEY_REUSED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited (L-29)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "SERVICE_UNAVAILABLE: verification keys are not configured",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/professionals/me/dashboard": {
+      "get": {
+        "operationId": "getProfessionalDashboard",
+        "summary": "Banner, chip, missing items and 7-day counts for the professional home (P-10)",
+        "tags": [
+          "Verification"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfessionalDashboard"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ROLE_REQUIRED, ACCOUNT_SUSPENDED or DELETION_PENDING",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/verifications": {
+      "get": {
+        "operationId": "listVerifications",
+        "summary": "Verification queue, oldest first (ADM-03). Not audited",
+        "tags": [
+          "Admin verification"
+        ],
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "pending",
+                "needs_more",
+                "verified",
+                "rejected"
+              ],
+              "default": "pending"
+            },
+            "required": false,
+            "name": "status",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "initial",
+                "re_review"
+              ]
+            },
+            "required": false,
+            "name": "kind",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            },
+            "required": false,
+            "name": "past_24h",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 80
+            },
+            "required": false,
+            "name": "q",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "waiting",
+                "newest"
+              ]
+            },
+            "required": false,
+            "name": "sort",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000,
+              "default": 1
+            },
+            "required": false,
+            "name": "page",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminVerificationList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No staff session, or it ended",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "STAFF_ROLE_REQUIRED (support), CSRF_REJECTED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such case",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/verifications/{id}": {
+      "get": {
+        "operationId": "getVerificationCase",
+        "summary": "One case (ADM-24). The access reason is audited before data is returned",
+        "tags": [
+          "Admin verification"
+        ],
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "x-access-reason",
+            "in": "header"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminVerificationCase"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED or REASON_REQUIRED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No staff session, or it ended",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "STAFF_ROLE_REQUIRED (support), CSRF_REJECTED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such case",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/verifications/{id}/reveal": {
+      "post": {
+        "operationId": "revealVerificationValue",
+        "summary": "Show one ID number or reference phone; audited, never logged, not stored",
+        "tags": [
+          "Admin verification"
+        ],
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "x-access-reason",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "field": {
+                        "type": "string",
+                        "enum": [
+                          "id_number"
+                        ]
+                      },
+                      "document_id": {
+                        "type": "string",
+                        "format": "uuid"
+                      }
+                    },
+                    "required": [
+                      "field",
+                      "document_id"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "field": {
+                        "type": "string",
+                        "enum": [
+                          "reference_phone"
+                        ]
+                      },
+                      "reference_index": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 4
+                      }
+                    },
+                    "required": [
+                      "field",
+                      "reference_index"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The value, with Cache-Control: no-store",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RevealResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED or REASON_REQUIRED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No staff session, or it ended",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "STAFF_ROLE_REQUIRED (support), CSRF_REJECTED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such case",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "INVALID_STATE: the value was erased",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited: 30 reveals per hour per staff member",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/verifications/{id}/documents/{documentId}": {
+      "patch": {
+        "operationId": "decideVerificationDocument",
+        "summary": "Accept a document, ask for a new copy, or refuse it",
+        "tags": [
+          "Admin verification"
+        ],
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "documentId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "x-action-reason",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "accepted",
+                      "needs_more",
+                      "rejected"
+                    ]
+                  },
+                  "reason_code": {
+                    "type": "string",
+                    "enum": [
+                      "document_unreadable",
+                      "document_expired",
+                      "document_mismatch",
+                      "document_missing",
+                      "document_type_not_accepted",
+                      "registration_not_found",
+                      "reference_unreachable",
+                      "reference_negative",
+                      "duplicate_account",
+                      "other"
+                    ]
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 1000
+                  }
+                },
+                "required": [
+                  "status"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The updated document",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminVerificationDocument"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED or REASON_REQUIRED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No staff session, or it ended",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "STAFF_ROLE_REQUIRED (support), CSRF_REJECTED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such case",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "INVALID_STATE: the case is decided or not open",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "FILE_NOT_READY or REASON_CODE_REQUIRED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/verifications/{id}/references/{index}": {
+      "patch": {
+        "operationId": "recordReferenceOutcome",
+        "summary": "Record the outcome of a reference call",
+        "tags": [
+          "Admin verification"
+        ],
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0,
+              "maximum": 4
+            },
+            "required": false,
+            "name": "index",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "x-action-reason",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "outcome": {
+                    "type": "string",
+                    "enum": [
+                      "confirmed",
+                      "not_confirmed",
+                      "unreachable"
+                    ]
+                  },
+                  "outcome_note": {
+                    "type": "string",
+                    "maxLength": 500
+                  }
+                },
+                "required": [
+                  "outcome"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The updated reference, masked",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminVerificationReference"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED or REASON_REQUIRED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No staff session, or it ended",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "STAFF_ROLE_REQUIRED (support), CSRF_REJECTED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such case",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "INVALID_STATE: erased or decided",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/verifications/{id}/coa-check": {
+      "post": {
+        "operationId": "recordCoaCheck",
+        "summary": "Record the Council of Architecture register check (Architect cases)",
+        "tags": [
+          "Admin verification"
+        ],
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "x-action-reason",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "result": {
+                    "type": "string",
+                    "enum": [
+                      "match",
+                      "not_found",
+                      "name_mismatch"
+                    ]
+                  },
+                  "checked_on": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 500
+                  }
+                },
+                "required": [
+                  "result",
+                  "checked_on"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The case COA block",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminVerificationCoa"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED or REASON_REQUIRED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No staff session, or it ended",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "STAFF_ROLE_REQUIRED (support), CSRF_REJECTED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such case",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "INVALID_STATE",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "ACTION_NOT_APPLICABLE: no category needs a COA check",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/verifications/{id}/decision": {
+      "post": {
+        "operationId": "decideVerification",
+        "summary": "Verify, ask for more, or reject (C1; C2 for reject)",
+        "tags": [
+          "Admin verification"
+        ],
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "x-action-reason",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "outcome": {
+                    "type": "string",
+                    "enum": [
+                      "verified",
+                      "needs_more",
+                      "rejected"
+                    ]
+                  },
+                  "reason_code": {
+                    "type": "string",
+                    "enum": [
+                      "document_unreadable",
+                      "document_expired",
+                      "document_mismatch",
+                      "document_missing",
+                      "document_type_not_accepted",
+                      "registration_not_found",
+                      "reference_unreachable",
+                      "reference_negative",
+                      "duplicate_account",
+                      "other"
+                    ]
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 1000
+                  }
+                },
+                "required": [
+                  "outcome"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Decided, with the next oldest pending case",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VerificationDecisionResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED or REASON_REQUIRED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No staff session, or it ended",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "STAFF_ROLE_REQUIRED (support), CSRF_REJECTED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such case",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "INVALID_STATE: already decided (details name who and when)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "FILE_NOT_READY, DECISION_INCOMPLETE, REASON_CODE_REQUIRED, COA_CHECK_REQUIRED or VALIDATION_FAILED",
             "headers": {
               "X-Request-Id": {
                 "schema": {

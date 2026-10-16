@@ -9,6 +9,25 @@ import { z } from './zod';
 const id = z.uuid();
 const count = z.number().int().nonnegative();
 const role = z.enum(['homeowner', 'professional']);
+/** Listed here, not imported from `verification.ts`, to keep events free of other modules. */
+const verificationDocType = z.enum([
+  'gov_photo_id',
+  'gst_certificate',
+  'trade_licence',
+  'udyam_registration',
+]);
+const verificationReasonCode = z.enum([
+  'document_unreadable',
+  'document_expired',
+  'document_mismatch',
+  'document_missing',
+  'document_type_not_accepted',
+  'registration_not_found',
+  'reference_unreachable',
+  'reference_negative',
+  'duplicate_account',
+  'other',
+]);
 
 /** Canonical screen ids (scope §5.2), e.g. A-04, H-32, ADM-03. */
 export const ScreenId = z.string().regex(/^(A|H|P|M|N|ADM)-\d{2}$/);
@@ -219,6 +238,39 @@ export const SERVER_EVENT_PROPS = {
   portfolio_deleted: z
     .object({ professional_id: id, project_id: id, was_published: z.boolean() })
     .strict(),
+  /** P7 (13 §2.3): the owner submits or resubmits. Document types only, never a number. */
+  verification_submitted: z
+    .object({
+      professional_id: id,
+      case_id: id,
+      doc_types: z.array(verificationDocType).max(10),
+      is_resubmission: z.boolean(),
+      category_id: id,
+      requires_registration: z.boolean(),
+    })
+    .strict(),
+  /** P7: a staff decision. Staff actor, never forwarded (D-P7-35). */
+  verification_decided: z
+    .object({
+      case_id: id,
+      professional_id: id,
+      outcome: z.enum(['verified', 'needs_more', 'rejected']),
+      reason_codes: z.array(verificationReasonCode).max(20),
+      docs_needing_action: count,
+      coa_checked: z.boolean(),
+      hours_since_submitted: count,
+    })
+    .strict(),
+  /** P7: the professional became (or became again) verified. System actor. */
+  professional_verified: z
+    .object({
+      professional_id: id,
+      category_id: id,
+      locality_count: count,
+      is_first_verification: z.boolean(),
+      hours_since_submitted: count,
+    })
+    .strict(),
 } as const;
 
 export type ServerEventName = keyof typeof SERVER_EVENT_PROPS;
@@ -232,4 +284,27 @@ export const SERVER_EVENT_ENTITY: Record<ServerEventName, string> = {
   portfolio_published: 'project_id',
   portfolio_hidden: 'project_id',
   portfolio_deleted: 'project_id',
+  verification_submitted: 'case_id',
+  verification_decided: 'case_id',
+  professional_verified: 'professional_id',
 };
+
+/**
+ * Who each server event is written for (13 §2.3; D-P7-35). `analytics_events.actor_type`; the
+ * API's `ServerEventsService` writes user actors today and gains staff and system in phase 2.3.
+ */
+export const SERVER_EVENT_ACTOR: Record<ServerEventName, 'user' | 'staff' | 'system'> = {
+  portfolio_created: 'user',
+  portfolio_image_added: 'user',
+  portfolio_published: 'user',
+  portfolio_hidden: 'user',
+  portfolio_deleted: 'user',
+  verification_submitted: 'user',
+  verification_decided: 'staff',
+  professional_verified: 'system',
+};
+
+/** Server events kept inside Tatva (`forward_state = never`): staff work is not product analytics. */
+export const SERVER_EVENTS_NEVER_FORWARDED: ReadonlySet<ServerEventName> = new Set([
+  'verification_decided',
+]);

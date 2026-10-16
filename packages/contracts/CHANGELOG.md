@@ -137,3 +137,28 @@ Records every contract change with date and reason (08 §1.18).
   non-deleted project (uploads never attached are purged by J-15 after 24 hours).
 - `POST /admin/files/{id}/moderation` keeps its shape; deciding a portfolio photo now applies the portfolio effects in
   the same transaction (approve: completeness; remove: the hold rule, the cover move, one NTF-33 row; D-P6-24, D-P6-25).
+
+## 0.16.0 (17 October 2026, P7 verification, phase 2.1: data, settings, field encryption, contracts)
+
+- New `verification.ts` (08 §2.9 and §4.4, SRS §14, P7-PLAN §5): enums `ProfessionalVerificationStatus`,
+  `VerificationCaseKind`, `VerificationCaseStatus`, `VerificationDocStatus`, `VerificationReasonCode` (the ten 07 codes,
+  MVP-D-073), `VerificationEventKind`, `CoaCheckResult`, `ReferenceOutcome`, `RevocationReasonCode`, `VerificationDocType`
+  (SRS codes `gov_photo_id`, `gst_certificate`, `trade_licence`, `udyam_registration`), `IdNumberRule`.
+- ID number helpers shared by the app and the API: `normaliseIdNumber`, `looksLikeAadhaar` (12 digits are refused in
+  every number field, rule `aadhaar_not_accepted`, MVP-D-083), `checkIdNumber` (GSTIN, Udyam, trade licence),
+  `idNumberLast4`, `ID_NUMBER_RULE_BY_DOC_TYPE` (the photo ID takes no number, D-P7-03).
+- Settings: `VerificationRequirementsSetting` (version `fd1-default-1` with `slots[]`, D-P7-08),
+  `LegacyVerificationRequirementsSetting` (the `placeholder-1` shape, still readable), `VerificationSlaHoursSetting`.
+- Owner requests and responses: `VerificationRequirementsDetail` (route 1; `VerificationRequirements` stays the P-01 shape
+  of `GET /professionals/requirements`), `SubmitVerification`, `ResubmitVerification`, `ReferenceInput`,
+  `VerificationStatusView` (P-11), `ProfessionalDashboard` (P-10), `VerificationFacts` (H-33 payload for P8). No response
+  carries an ID number, a reference phone or a staff name except `RevealResult`.
+- Staff requests and responses: `AdminVerificationQuery`, `AdminVerificationList`, `AdminVerificationCase`,
+  `AdminVerificationDocument`, `AdminVerificationReference`, `AdminVerificationCoa`, `RevealRequest`, `RevealResult`,
+  `DocumentDecision`, `ReferenceOutcomeUpdate`, `CoaCheck`, `VerificationDecision`, `VerificationDecisionResult`, and
+  error details `DecidedFirstDetails` (409 `INVALID_STATE`), `DecisionIncompleteDetails`, `MissingDocumentsDetails`.
+- No new error code: the fifteen codes P7 uses were already in the catalogue.
+- Server events `verification_submitted` (user), `verification_decided` (staff, never forwarded) and
+  `professional_verified` (system), with `SERVER_EVENT_ACTOR` and `SERVER_EVENTS_NEVER_FORWARDED` (D-P7-35).
+- OpenAPI: the five owner operations and seven staff operations, with a `staffSession` cookie scheme. The routes are
+  built in phases 2.2 and 2.3; until then they answer 404.

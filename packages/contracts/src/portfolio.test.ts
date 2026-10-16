@@ -188,14 +188,15 @@ describe('portfolio schemas', () => {
 
 describe('server events', () => {
   it('names the five portfolio events and their entity id', () => {
-    expect([...SERVER_EVENT_NAMES].sort()).toEqual([
+    const portfolio = SERVER_EVENT_NAMES.filter((n) => n.startsWith('portfolio_'));
+    expect([...portfolio].sort()).toEqual([
       'portfolio_created',
       'portfolio_deleted',
       'portfolio_hidden',
       'portfolio_image_added',
       'portfolio_published',
     ]);
-    for (const name of SERVER_EVENT_NAMES) expect(SERVER_EVENT_ENTITY[name]).toBe('project_id');
+    for (const name of portfolio) expect(SERVER_EVENT_ENTITY[name]).toBe('project_id');
   });
 
   it('carries ids, counts and booleans only: free text and extra props are refused', () => {
@@ -225,7 +226,7 @@ describe('server events', () => {
       portfolio_hidden: { professional_id: ID, project_id: ID2, is_moderation: false },
       portfolio_deleted: { professional_id: ID, project_id: ID2, was_published: true },
     };
-    for (const name of SERVER_EVENT_NAMES) {
+    for (const name of SERVER_EVENT_NAMES.filter((n) => n.startsWith('portfolio_'))) {
       const schema = SERVER_EVENT_PROPS[name];
       const props = valid[name]!;
       expect(schema.safeParse(props).success).toBe(true);
