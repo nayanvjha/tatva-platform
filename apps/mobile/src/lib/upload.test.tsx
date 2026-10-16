@@ -4,6 +4,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ToastProvider } from '@/components/Overlays';
 import { ProfileImage } from '@/components/ProfileImage';
 import type * as ApiModule from '@/lib/api';
+import { pickImages, refuseOnPhone, uploadFile, UploadFailed } from '@/lib/upload';
 
 // Native modules are replaced: the pipeline logic is under test, not the platform.
 const mockResize = jest.fn();
@@ -39,11 +40,11 @@ jest.mock('expo-crypto', () => ({
       ? Promise.resolve(new Uint8Array(32).fill(171).buffer)
       : Promise.reject(new Error('NotTypedArrayException')),
 }));
-const mockLibrary = jest.fn<Promise<unknown>, []>();
+const mockLibrary = jest.fn<Promise<unknown>, [Record<string, unknown>?]>();
 const mockCameraPermission = jest.fn<Promise<{ granted: boolean }>, []>();
 jest.mock('expo-image-picker', () => ({
-  launchImageLibraryAsync: () => mockLibrary(),
-  launchCameraAsync: () => mockLibrary(),
+  launchImageLibraryAsync: (o: Record<string, unknown>) => mockLibrary(o),
+  launchCameraAsync: (o: Record<string, unknown>) => mockLibrary(o),
   requestCameraPermissionsAsync: () => mockCameraPermission(),
 }));
 
@@ -272,5 +273,132 @@ describe('profile image upload', () => {
     expect(screen.getByRole('button', { name: 'Open settings' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Choose from photos' })).toBeTruthy();
     expect(mockRequest).not.toHaveBeenCalled();
+  });
+});
+
+describe('uploadFile, pickImages and the phone checks (P6 split)', () => {
+  it('runs prepare, create, transfer and complete, reporting each phase, without polling', async () => {
+    serve(status({ ready: false, scan_status: 'pending', moderation_status: 'pending' }));
+    const phases: string[] = [];
+    const progress: number[] = [];
+    const onCreated = jest.fn();
+    const onPrepared = jest.fn();
+    const result = await uploadFile(
+      { uri: 'file:///picked.jpg', width: 1200, height: 900 },
+      'portfolio',
+      {
+        onPhase: (p) => phases.push(p),
+        onProgress: (p) => progress.push(p),
+        onCreated,
+        onPrepared,
+      },
+    );
+    expect(phases).toEqual(['preparing', 'uploading', 'checking']);
+    expect(progress).toEqual([600 / 1234, 1]);
+    expect(onPrepared).toHaveBeenCalledWith(expect.objectContaining({ sha256: 'ab'.repeat(32) }));
+    expect(onCreated).toHaveBeenCalledWith(FILE_ID);
+    expect(result).toMatchObject({ fileId: FILE_ID, status: { scan_status: 'pending' } });
+    expect(mockRequest.mock.calls.map(([p]) => p)).toEqual([
+      '/files',
+      `/files/${FILE_ID}/complete`,
+    ]);
+    const create = mockRequest.mock.calls[0]![1]?.body as { purpose: string };
+    expect(create.purpose).toBe('portfolio');
+  });
+
+  it('a retry with prepared bytes skips preparing; a refused transfer is a transfer failure', async () => {
+    serve(status());
+    mockUploadAsync.mockResolvedValueOnce({ status: 403 });
+    const phases: string[] = [];
+    const prepared = {
+      uri: 'file:///p.jpg',
+      size: 10,
+      sha256: 'cd'.repeat(32),
+      mime: 'image/jpeg' as const,
+    };
+    const attempt = uploadFile({ uri: 'file:///p.jpg', width: 10, height: 10 }, 'portfolio', {
+      prepared,
+      onPhase: (p) => phases.push(p),
+    });
+    await expect(attempt).rejects.toMatchObject({ kind: 'transfer' });
+    await expect(attempt).rejects.toBeInstanceOf(UploadFailed);
+    expect(phases).toEqual(['uploading']);
+    expect(mockResize).not.toHaveBeenCalled();
+  });
+
+  it('a duplicate found at onPrepared stops before anything is sent', async () => {
+    serve(status());
+    const attempt = uploadFile({ uri: 'file:///d.jpg', width: 10, height: 10 }, 'portfolio', {
+      onPrepared: () => {
+        throw new Error('duplicate');
+      },
+    });
+    await expect(attempt).rejects.toThrow('duplicate');
+    expect(mockRequest).not.toHaveBeenCalled();
+  });
+
+  it('refuses the wrong type and files over 15 MB on the phone', () => {
+    const base = { uri: 'file:///x', width: 10, height: 10 };
+    expect(refuseOnPhone({ ...base, mimeType: 'image/gif' })).toBe('wrong_type');
+    expect(refuseOnPhone({ ...base, mimeType: 'image/heic', fileSize: 15_728_641 })).toBe(
+      'too_large',
+    );
+    expect(refuseOnPhone({ ...base, mimeType: 'image/heic', fileSize: 15_728_640 })).toBeNull();
+    expect(refuseOnPhone({ ...base, mimeType: 'IMAGE/PNG' })).toBeNull();
+    expect(refuseOnPhone(base)).toBeNull();
+  });
+
+  it('pickImages opens the multi-select picker limited to the free places, in selection order', async () => {
+    mockLibrary.mockResolvedValue({
+      canceled: false,
+      assets: [
+        {
+          uri: 'file:///a.heic',
+          width: 4032,
+          height: 3024,
+          mimeType: 'image/heic',
+          fileSize: 3_000_000,
+        },
+        { uri: 'file:///b.jpg', width: 3000, height: 2000 },
+      ],
+    });
+    const result = await pickImages(6);
+    expect(mockLibrary).toHaveBeenCalledWith(
+      expect.objectContaining({
+        allowsMultipleSelection: true,
+        selectionLimit: 6,
+        orderedSelection: true,
+        mediaTypes: ['images'],
+        exif: false,
+      }),
+    );
+    expect(result).toEqual({
+      picked: [
+        {
+          uri: 'file:///a.heic',
+          width: 4032,
+          height: 3024,
+          mimeType: 'image/heic',
+          fileSize: 3_000_000,
+        },
+        { uri: 'file:///b.jpg', width: 3000, height: 2000, mimeType: null, fileSize: null },
+      ],
+      dropped: 0,
+    });
+  });
+
+  it('pickImages drops what the picker could not limit, and answers null when nothing is chosen', async () => {
+    mockLibrary.mockResolvedValue({
+      canceled: false,
+      assets: [1, 2, 3].map((n) => ({ uri: `file:///${n}.jpg`, width: 10, height: 10 })),
+    });
+    const result = await pickImages(2);
+    expect(result?.picked.map((p) => p.uri)).toEqual(['file:///1.jpg', 'file:///2.jpg']);
+    expect(result?.dropped).toBe(1);
+    mockLibrary.mockResolvedValue({ canceled: true, assets: [] });
+    expect(await pickImages(2)).toBeNull();
+    mockLibrary.mockClear();
+    expect(await pickImages(0)).toBeNull();
+    expect(mockLibrary).not.toHaveBeenCalled();
   });
 });

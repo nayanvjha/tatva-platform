@@ -47,6 +47,8 @@ export interface RequestOptions<T> {
   body?: unknown;
   schema: ZodType<T>;
   idempotencyKey?: string;
+  /** The screen that made the request (`X-Tatva-Screen-Id`, server events' `source_screen_id`). */
+  screenId?: string;
 }
 
 export function createApiClient(options: ApiClientOptions) {
@@ -77,6 +79,7 @@ export function createApiClient(options: ApiClientOptions) {
     };
     if (token) headers.Authorization = `Bearer ${token}`;
     if (req.idempotencyKey) headers[HEADER.idempotencyKey] = req.idempotencyKey;
+    if (req.screenId) headers[HEADER.screenId] = req.screenId;
     if (req.body !== undefined) headers['Content-Type'] = 'application/json';
     const init: RequestInit = {
       method,

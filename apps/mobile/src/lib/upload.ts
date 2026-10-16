@@ -18,6 +18,10 @@ export interface PickedImage {
   uri: string;
   width: number;
   height: number;
+  /** The picker's type when it reports one (checked on the phone before anything is sent). */
+  mimeType?: string | null;
+  /** The original file's size in bytes when the picker reports it. */
+  fileSize?: number | null;
 }
 
 export interface PreparedImage {
@@ -74,10 +78,30 @@ export async function prepareImage(picked: PickedImage): Promise<PreparedImage> 
   };
 }
 
+/**
+ * Why a single upload stopped short. `too_large` and `wrong_type` are decided on the phone and
+ * nothing is sent; `transfer` is the storage POST not finishing; `rejected` is anything else.
+ */
+export type UploadFailureKind = 'too_large' | 'wrong_type' | 'transfer' | 'rejected';
+
 export class UploadFailed extends Error {
-  constructor(readonly userMessage: string) {
+  constructor(
+    readonly userMessage: string,
+    readonly kind: UploadFailureKind = 'rejected',
+  ) {
     super(userMessage);
   }
+}
+
+/** Types the picker may hand over that the phone can convert to JPEG (media-upload 23.3). */
+export const PICKABLE_MIME = ['image/jpeg', 'image/png', 'image/heic', 'image/heif', 'image/webp'];
+
+/** Refused on the phone before any request: wrong type first, then over 15 MB as picked. */
+export function refuseOnPhone(picked: PickedImage): 'wrong_type' | 'too_large' | null {
+  const mime = picked.mimeType?.toLowerCase();
+  if (mime && !PICKABLE_MIME.includes(mime)) return 'wrong_type';
+  if (picked.fileSize != null && picked.fileSize > MAX_UPLOAD_BYTES) return 'too_large';
+  return null;
 }
 
 function failureMessage(err: unknown): string {
@@ -91,6 +115,84 @@ function failureMessage(err: unknown): string {
     if (err.code === 'RATE_LIMITED') return 'Too many uploads in the last hour. Try again later.';
   }
   return "We couldn't upload this photo. Try again.";
+}
+
+export interface UploadFileOptions {
+  signal?: AbortSignal;
+  /** Already prepared bytes (a retry): preparing is skipped. */
+  prepared?: PreparedImage;
+  onPhase?: (phase: 'preparing' | 'uploading' | 'checking') => void;
+  /** 0 to 1 during the transfer to storage. */
+  onProgress?: (progress: number) => void;
+  /** The bytes are ready and nothing is sent yet; throw to stop here (a duplicate photo). */
+  onPrepared?: (prepared: PreparedImage) => void;
+  /** The file record exists (so the caller can delete it if it gives up). */
+  onCreated?: (fileId: string) => void;
+}
+
+export interface UploadedFile {
+  fileId: string;
+  prepared: PreparedImage;
+  /** The answer of `POST /files/{id}/complete`: usually still being checked. */
+  status: FileStatus;
+}
+
+/**
+ * One file through the 08 §2.7 pipeline, without waiting for the worker: prepare on the phone
+ * (resize, JPEG, checksum), `POST /files`, the presigned multipart POST straight to storage with
+ * progress, then `POST /files/{id}/complete`. Used by the profile photo hook and the portfolio
+ * upload queue. Every call makes a new file record; an abandoned one is purged by J-15.
+ */
+export async function uploadFile(
+  picked: PickedImage,
+  purpose: Exclude<FilePurpose, 'data_export'>,
+  options: UploadFileOptions = {},
+): Promise<UploadedFile> {
+  const { signal } = options;
+  let prepared = options.prepared;
+  if (!prepared) {
+    options.onPhase?.('preparing');
+    prepared = await prepareImage(picked);
+  }
+  if (prepared.size > MAX_UPLOAD_BYTES) {
+    throw new UploadFailed('This photo is over 15 MB. Choose a smaller one.', 'too_large');
+  }
+  options.onPrepared?.(prepared);
+  options.onPhase?.('uploading');
+  const created = await api.request('/files', {
+    method: 'POST',
+    body: { purpose, mime: prepared.mime, size_bytes: prepared.size, sha256: prepared.sha256 },
+    schema: CreateFileResult,
+  });
+  options.onCreated?.(created.file_id);
+  const task = new File(prepared.uri).createUploadTask(created.upload.url, {
+    httpMethod: 'POST',
+    uploadType: UploadType.MULTIPART,
+    fieldName: 'file',
+    mimeType: prepared.mime,
+    parameters: created.upload.fields,
+    signal,
+    onProgress: ({ bytesSent, totalBytes }) => {
+      if (totalBytes > 0) options.onProgress?.(Math.min(1, bytesSent / totalBytes));
+    },
+  });
+  let sent: { status: number } | null;
+  try {
+    sent = await task.uploadAsync();
+  } catch (err) {
+    if (signal?.aborted) throw err;
+    throw new UploadFailed('The upload stopped. Check your connection and try again.', 'transfer');
+  }
+  if (!sent || sent.status < 200 || sent.status >= 300) {
+    throw new UploadFailed('The upload stopped. Check your connection and try again.', 'transfer');
+  }
+  options.onProgress?.(1);
+  options.onPhase?.('checking');
+  const status = await api.request(`/files/${created.file_id}/complete`, {
+    method: 'POST',
+    schema: FileStatus,
+  });
+  return { fileId: created.file_id, prepared, status };
 }
 
 const settle = (s: FileStatus): UploadPhase | null =>
@@ -127,47 +229,19 @@ export function useImageUpload(purpose: Exclude<FilePurpose, 'data_export'>) {
       };
       update({});
       try {
-        const prepared = await prepareImage(picked);
-        if (prepared.size > MAX_UPLOAD_BYTES) {
-          throw new UploadFailed('This photo is over 15 MB. Choose a smaller one.');
-        }
-        update({ size: prepared.size, phase: 'uploading' });
-        const created = await api.request('/files', {
-          method: 'POST',
-          body: {
-            purpose,
-            mime: prepared.mime,
-            size_bytes: prepared.size,
-            sha256: prepared.sha256,
-          },
-          schema: CreateFileResult,
-        });
-        update({ fileId: created.file_id });
-        const task = new File(prepared.uri).createUploadTask(created.upload.url, {
-          httpMethod: 'POST',
-          uploadType: UploadType.MULTIPART,
-          fieldName: 'file',
-          mimeType: prepared.mime,
-          parameters: created.upload.fields,
+        const uploaded = await uploadFile(picked, purpose, {
           signal: controller.signal,
-          onProgress: ({ bytesSent, totalBytes }) => {
-            if (totalBytes > 0) update({ progress: Math.min(1, bytesSent / totalBytes) });
-          },
+          onPhase: (phase) => update({ phase }),
+          onPrepared: (prepared) => update({ size: prepared.size }),
+          onCreated: (fileId) => update({ fileId }),
+          onProgress: (progress) => update({ progress }),
         });
-        const sent = await task.uploadAsync();
-        if (sent.status < 200 || sent.status >= 300) {
-          throw new UploadFailed('The upload stopped. Check your connection and try again.');
-        }
-        update({ progress: 1, phase: 'checking' });
-        let status = await api.request(`/files/${created.file_id}/complete`, {
-          method: 'POST',
-          schema: FileStatus,
-        });
+        let status = uploaded.status;
         const started = Date.now();
         while (settle(status) === null && Date.now() - started < POLL_LIMIT_MS) {
           await wait(POLL_MS);
           if (controller.signal.aborted) return current;
-          status = await api.request(`/files/${created.file_id}/status`, { schema: FileStatus });
+          status = await api.request(`/files/${uploaded.fileId}/status`, { schema: FileStatus });
         }
         update({ phase: settle(status) ?? 'checking' });
       } catch (err) {
@@ -218,5 +292,41 @@ export async function pickImage(
       ? await ImagePicker.launchCameraAsync(options)
       : await ImagePicker.launchImageLibraryAsync(options);
   const asset = result.canceled ? null : result.assets[0];
-  return asset ? { uri: asset.uri, width: asset.width, height: asset.height } : null;
+  return asset ? toPicked(asset) : null;
+}
+
+const toPicked = (asset: ImagePicker.ImagePickerAsset): PickedImage => ({
+  uri: asset.uri,
+  width: asset.width,
+  height: asset.height,
+  mimeType: asset.mimeType ?? null,
+  fileSize: asset.fileSize ?? null,
+});
+
+export interface PickedImages {
+  picked: PickedImage[];
+  /** Chosen beyond `limit` where the system picker could not enforce it (dropped here). */
+  dropped: number;
+}
+
+/**
+ * The system photo picker in multi-select, limited to the free slots (media-upload "System /
+ * Photo picker", P-14 "1 Slot limit, system picker"); selection order is kept. The library needs
+ * no permission. `null` when the person cancels or chooses nothing. Where the picker cannot
+ * enforce the limit, the extra photos are dropped and counted ("1 Slot limit, fallback Toast").
+ */
+export async function pickImages(limit: number): Promise<PickedImages | null> {
+  if (limit <= 0) return null;
+  const result = await ImagePicker.launchImageLibraryAsync({
+    mediaTypes: ['images'],
+    quality: 1,
+    exif: false,
+    allowsEditing: false,
+    allowsMultipleSelection: true,
+    selectionLimit: limit,
+    orderedSelection: true,
+  });
+  if (result.canceled || result.assets.length === 0) return null;
+  const picked = result.assets.map(toPicked);
+  return { picked: picked.slice(0, limit), dropped: Math.max(0, picked.length - limit) };
 }

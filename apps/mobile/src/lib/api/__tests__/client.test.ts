@@ -38,6 +38,19 @@ describe('api client', () => {
     expect(headers['x-tatva-platform']).toBe('android');
   });
 
+  it('sends the idempotency key and the screen id only when given', async () => {
+    const fetchImpl = jest.fn().mockImplementation(() => Promise.resolve(json(status)));
+    const api = client(fetchImpl);
+    await api.request('/x', { schema: AppStatus, idempotencyKey: 'k1', screenId: 'P-05' });
+    await api.request('/x', { schema: AppStatus });
+    const headersOf = (i: number) =>
+      (fetchImpl.mock.calls[i] as [string, RequestInit])[1].headers as Record<string, string>;
+    expect(headersOf(0)['idempotency-key']).toBe('k1');
+    expect(headersOf(0)['x-tatva-screen-id']).toBe('P-05');
+    expect(headersOf(1)['idempotency-key']).toBeUndefined();
+    expect(headersOf(1)['x-tatva-screen-id']).toBeUndefined();
+  });
+
   it('shows every error response to onError before throwing it (A-23, A-17)', async () => {
     const onError = jest.fn();
     const fetchImpl = jest
