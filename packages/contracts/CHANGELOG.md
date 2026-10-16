@@ -162,3 +162,12 @@ Records every contract change with date and reason (08 §1.18).
   `professional_verified` (system), with `SERVER_EVENT_ACTOR` and `SERVER_EVENTS_NEVER_FORWARDED` (D-P7-35).
 - OpenAPI: the five owner operations and seven staff operations, with a `staffSession` cookie scheme. The routes are
   built in phases 2.2 and 2.3; until then they answer 404.
+
+## 0.17.0 (17 October 2026, P7 verification, phase 2.3: staff API, CLI and effects)
+
+- `DocumentDecision.aadhaar_unmasked` (optional `true`, only with `needs_more` and `document_type_not_accepted`): the
+  unmasked Aadhaar path of route 9 (MVP-D-083, D-P7-04). The API uses the fixed note `AADHAAR_UNMASKED_NOTE` and deletes
+  the document's photos at once.
+- The staff routes 6 to 12 now answer (they were 404 since 0.16.0). `ProfessionalUpdateResult.review_required` is true
+  when a verified professional's business name, GSTIN, COA number, primary category or a new COA category waits for
+  re-review, and `ProfessionalSelf.pending_changes` carries `{ field: { from, to } }` for it (D-P7-17).

@@ -284,6 +284,32 @@ describe('staff requests', () => {
     expect(
       issues(DocumentDecision.safeParse({ status: 'accepted', reason_code: 'document_expired' })),
     ).toEqual(['not_for_accepted']);
+    // The unmasked Aadhaar path is "Needs a new copy" with document_type_not_accepted only (D-P7-04).
+    expect(
+      DocumentDecision.safeParse({
+        status: 'needs_more',
+        reason_code: 'document_type_not_accepted',
+        aadhaar_unmasked: true,
+      }).success,
+    ).toBe(true);
+    expect(
+      issues(
+        DocumentDecision.safeParse({
+          status: 'rejected',
+          reason_code: 'document_type_not_accepted',
+          aadhaar_unmasked: true,
+        }),
+      ),
+    ).toEqual(['aadhaar_rule']);
+    expect(
+      issues(
+        DocumentDecision.safeParse({
+          status: 'needs_more',
+          reason_code: 'document_unreadable',
+          aadhaar_unmasked: true,
+        }),
+      ),
+    ).toEqual(['aadhaar_rule']);
   });
 
   it('uses the ten 07 reason codes (MVP-D-073)', () => {

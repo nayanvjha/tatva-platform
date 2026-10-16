@@ -751,17 +751,31 @@ export type RevealResult = z.infer<typeof RevealResult>;
 
 const DecisionNote = z.string().trim().max(VERIFICATION_LIMITS.decision_note_max);
 
+/** The note an unmasked Aadhaar image is sent back with (D-P7-04, ADM-24 frame). */
+export const AADHAAR_UNMASKED_NOTE = 'Upload a masked Aadhaar showing only the last 4 digits.';
+
 /** 9. PATCH /admin/verifications/{id}/documents/{documentId} (X-Action-Reason, D-P7-34). */
 export const DocumentDecision = z
   .object({
     status: z.enum(['accepted', 'needs_more', 'rejected']),
     reason_code: VerificationReasonCode.optional(),
     note: DecisionNote.optional(),
+    /**
+     * An unmasked Aadhaar image (MVP-D-083, D-P7-04): only with "Needs a new copy" and
+     * `document_type_not_accepted`; the photos are deleted at once and the fixed note is used.
+     */
+    aadhaar_unmasked: z.literal(true).optional(),
   })
   .strict()
   .superRefine((d, ctx) => {
     if (d.status === 'accepted' && d.reason_code) {
       ctx.addIssue({ code: 'custom', path: ['reason_code'], message: 'not_for_accepted' });
+    }
+    if (
+      d.aadhaar_unmasked &&
+      (d.status !== 'needs_more' || d.reason_code !== 'document_type_not_accepted')
+    ) {
+      ctx.addIssue({ code: 'custom', path: ['aadhaar_unmasked'], message: 'aadhaar_rule' });
     }
     if (d.reason_code === 'other' && !d.note) {
       ctx.addIssue({ code: 'custom', path: ['note'], message: 'note_required_for_other' });

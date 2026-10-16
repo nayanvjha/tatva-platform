@@ -7367,6 +7367,12 @@
                   "note": {
                     "type": "string",
                     "maxLength": 1000
+                  },
+                  "aadhaar_unmasked": {
+                    "type": "boolean",
+                    "enum": [
+                      true
+                    ]
                   }
                 },
                 "required": [

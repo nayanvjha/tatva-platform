@@ -6,8 +6,8 @@
 
 export interface SharedInAppCopy {
   code: string;
-  /** A `NotificationGroup` value from `@tatva/contracts`. */
-  group: 'verification';
+  /** A `NotificationGroup` value from `@tatva/contracts` (`ops` only for staff rows). */
+  group: 'verification' | 'ops';
   priority: 'low' | 'normal' | 'high' | 'critical';
   title: string;
   body: string | null;
