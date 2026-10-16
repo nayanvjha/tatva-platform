@@ -53,6 +53,44 @@ export async function runDeletion(sql: Sql): Promise<DeletionResult> {
   return { erased };
 }
 
+/** The verification part of step 3 (D-P7-16), before the profile becomes a tombstone. */
+export async function eraseVerification(tx: TransactionSql, userId: string): Promise<void> {
+  const cases = await tx<{ id: string; professional_id: string; open: boolean }[]>`
+    SELECT vc.id, vc.professional_id, vc.status IN ('pending', 'needs_more') AS open
+      FROM verification_cases vc
+      JOIN professionals pr ON pr.id = vc.professional_id
+     WHERE pr.user_id = ${userId}
+     FOR UPDATE OF vc`;
+  if (cases.length === 0) return;
+  const ids = cases.map((c) => c.id);
+  for (const c of cases.filter((x) => x.open)) {
+    await tx`
+      INSERT INTO verification_events (professional_id, case_id, kind)
+      VALUES (${c.professional_id}, ${c.id}, 'withdrawn')`;
+  }
+  await tx`
+    UPDATE verification_cases
+    SET status = CASE WHEN status IN ('pending', 'needs_more') THEN 'withdrawn'::verification_case_status
+                      ELSE status END,
+        decision_note = NULL,
+        proposed_changes = CASE WHEN kind = 're_review' THEN '{}'::jsonb END,
+        references_data = (
+          SELECT coalesce(jsonb_agg(
+                   CASE WHEN r.item->>'erased_at' IS NOT NULL THEN r.item
+                        ELSE r.item || jsonb_build_object(
+                          'name_enc', NULL, 'phone_enc', NULL, 'phone_last4', NULL,
+                          'enc_key_version', NULL, 'outcome_note', NULL,
+                          'erased_at', to_jsonb(now()))
+                   END ORDER BY r.ord), '[]'::jsonb)
+            FROM jsonb_array_elements(references_data) WITH ORDINALITY AS r(item, ord))
+    WHERE id IN ${tx(ids)}`;
+  await tx`
+    UPDATE verification_documents
+    SET id_number_enc = NULL, id_number_hmac = NULL, id_number_last4 = NULL,
+        enc_key_version = NULL, note = NULL
+    WHERE case_id IN ${tx(ids)}`;
+}
+
 /** 07 §9.2 steps 3 to 7 and 9 for the tables built so far; consents stay as proof (07 §9.1 KEEP). */
 async function eraseUser(tx: TransactionSql, userId: string): Promise<void> {
   // Step 3 (P4 part): the professional row becomes a tombstone (07 §3.5.2: id, user, primary
@@ -74,6 +112,11 @@ async function eraseUser(tx: TransactionSql, userId: string): Promise<void> {
   await tx`
     DELETE FROM portfolio_projects WHERE professional_id IN
       (SELECT id FROM professionals WHERE user_id = ${userId})`;
+  // P7 verification step (D-P7-16): open cases are withdrawn, reference contacts erased (the
+  // outcome stays), sealed ID numbers with their blind index and last 4 removed, and staff notes
+  // and proposed changes cleared. The photos are marked deleted with the person's other files
+  // below. History rows stay: they hold kinds, dates, staff ids and reason codes only.
+  await eraseVerification(tx, userId);
   await tx`
     UPDATE professionals
     SET display_name = 'Former member', business_name = NULL, headline = NULL, bio = NULL,

@@ -8,6 +8,7 @@ import {
   VERIFICATION_SLA_JOB,
   type CropRenderData,
   type ProcessFileData,
+  type VerificationSlaData,
 } from '@tatva/storage';
 import { Queue, Worker } from 'bullmq';
 import { Redis } from 'ioredis';
@@ -15,6 +16,7 @@ import pino from 'pino';
 import { loadWorkerEnv, type WorkerEnv } from './env';
 import { DELETION_JOB, runDeletion } from './jobs/deletion';
 import { PURGE_JOB, runPurge } from './jobs/purge';
+import { runSlaCheck, runSlaSweep, VERIFICATION_SLA_SWEEP_JOB } from './jobs/verification-sla';
 import { renderCrop } from './media/crop-render';
 import {
   DevApproveModerator,
@@ -85,6 +87,13 @@ async function main(): Promise<void> {
     },
   );
 
+  // J-08 sweeper (D-P7-15): catches any delayed SLA job that was lost.
+  await maintenance.upsertJobScheduler(
+    VERIFICATION_SLA_SWEEP_JOB,
+    { pattern: SCHEDULE.every15min, tz: 'UTC' },
+    { name: VERIFICATION_SLA_SWEEP_JOB, opts: { removeOnComplete: 100, removeOnFail: 500 } },
+  );
+
   const worker = new Worker(
     QUEUE.maintenance,
     async (job) => {
@@ -109,11 +118,14 @@ async function main(): Promise<void> {
         return result;
       }
       if (job.name === VERIFICATION_SLA_JOB) {
-        // The API enqueues J-08 from phase 2.2; its consumer (the NTF-08 alert) lands in phase
-        // 2.3. Until then the job is accepted and does nothing: the 2.3 sweeper raises every
-        // case past its clock with no alert, so nothing is lost (D-P7-58).
-        log.info({ job: job.name }, 'verification sla job deferred to the sweeper');
-        return { deferred: true };
+        const result = await runSlaCheck(db.sql, job.data as VerificationSlaData);
+        log.info({ job: job.name, ...result }, 'verification sla checked');
+        return result;
+      }
+      if (job.name === VERIFICATION_SLA_SWEEP_JOB) {
+        const result = await runSlaSweep(db.sql);
+        log.info({ job: job.name, ...result }, 'verification sla sweep completed');
+        return result;
       }
       throw new Error(`unknown job ${job.name}`);
     },

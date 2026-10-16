@@ -11,13 +11,19 @@ export const FILE_PURGE_JOB = 'j15-file-purge';
  * P6 (D-P6-10): completed portfolio uploads never attached to a project are marked deleted after
  * 24 hours (the app was closed between upload and attach), and a file's crop derivatives
  * (D-P6-20) are removed with it. A file still referenced by a portfolio image is never purged.
+ *
+ * P7 (D-P7-07): completed verification photos that no document uses 24 hours after upload (the
+ * "Finish later" draft lives on the phone for 24 hours) are marked deleted the same way. A
+ * deleted file that a document still names is purged too; the document keeps its row and the
+ * reference becomes null (ON DELETE SET NULL), which ADM-24 shows as no longer available.
  */
 export async function runFilePurge(
   sql: Sql,
   storage: Storage,
   batch = 200,
 ): Promise<{ abandoned: number; deleted: number; unattached: number }> {
-  const unattached = await markUnattachedPortfolio(sql, batch);
+  const unattached =
+    (await markUnattachedPortfolio(sql, batch)) + (await markUnusedVerification(sql, batch));
   const rows = await sql<
     { id: string; storage_key: string; deleted: boolean; variants: Record<string, string> }[]
   >`
@@ -74,6 +80,28 @@ async function markUnattachedPortfolio(sql: Sql, batch: number): Promise<number>
       UPDATE files SET deleted_at = now()
       WHERE id IN ${tx(candidates.map((c) => c.id))}
         AND NOT EXISTS (SELECT 1 FROM portfolio_images pi WHERE pi.file_id = files.id)`;
+    return marked.count;
+  });
+}
+
+/** Completed verification uploads older than 24 hours that no document (front or back) uses. */
+async function markUnusedVerification(sql: Sql, batch: number): Promise<number> {
+  return sql.begin(async (tx) => {
+    const candidates = await tx<{ id: string }[]>`
+      SELECT id FROM files
+      WHERE purpose = 'verification' AND deleted_at IS NULL AND upload_completed_at IS NOT NULL
+        AND created_at < now() - interval '24 hours'
+        AND NOT EXISTS (SELECT 1 FROM verification_documents d
+                         WHERE d.file_id = files.id OR d.back_file_id = files.id)
+      ORDER BY created_at
+      LIMIT ${batch}
+      FOR UPDATE SKIP LOCKED`;
+    if (candidates.length === 0) return 0;
+    const marked = await tx`
+      UPDATE files SET deleted_at = now()
+      WHERE id IN ${tx(candidates.map((c) => c.id))}
+        AND NOT EXISTS (SELECT 1 FROM verification_documents d
+                         WHERE d.file_id = files.id OR d.back_file_id = files.id)`;
     return marked.count;
   });
 }
