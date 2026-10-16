@@ -95,3 +95,10 @@ Records every contract change with date and reason (08 §1.18).
 - `UpdateProfessional.cover_file_id` (uuid or null; own, `cover`, clean and approved).
 - `ProfessionalSelf.cover_file_id`; `cover_image_url` is now filled for the owner with a 5-minute signed link.
 - `AdminFileLink` for `GET /admin/files/{id}` (staff, `X-Access-Reason`).
+
+## 0.12.1 (16 October 2026, design alignment: account and system)
+
+- No shape change. `Me.suspension` is also reported while a deletion is pending for a suspended account, and
+  `OtpVerifyResult.next` is then `suspended` instead of `restore`, so A-17 shows the hold with the "Deletion
+  scheduled" banner. `suspension.since` is the date A-17 prints ("This started on ...").
+- The app no longer calls `DELETE /me/deletion-request` (restore is by support only, MVP-D-119); the route stays.

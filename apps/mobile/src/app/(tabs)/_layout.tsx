@@ -13,8 +13,12 @@ export default function TabsLayout() {
   const insets = useSafeAreaInsets();
   const { state } = useAuth();
   const role = state.kind === 'signed_in' ? state.me.active_role : null;
-  // A restricted account has its own screen (A-17, A-20); the tabs never show behind it.
-  if (state.kind === 'signed_in' && state.me.status === 'suspended')
+  // A restricted account has its own screen (A-17, A-20); the tabs never show behind it. A
+  // suspended account with a deletion pending stays on A-17, which shows the deletion banner.
+  if (
+    state.kind === 'signed_in' &&
+    (state.me.status === 'suspended' || state.me.suspension !== null)
+  )
     return <Redirect href="/suspended" />;
   if (state.kind === 'signed_in' && state.me.status === 'deletion_pending')
     return <Redirect href="/account/delete" />;

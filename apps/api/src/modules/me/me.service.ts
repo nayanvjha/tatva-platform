@@ -119,8 +119,13 @@ export class MeService {
           ? professional?.onboardingCompletedAt != null
           : null,
       },
+      // A suspended member who asked for deletion keeps the hold on record (restore returns them
+      // to suspended), so the hold is still reported while the deletion is pending (A-17
+      // "Deletion also scheduled").
       suspension:
-        user.status === 'suspended' && user.suspendedAt && user.suspensionReasonCode
+        (user.status === 'suspended' || user.status === 'deletion_pending') &&
+        user.suspendedAt &&
+        user.suspensionReasonCode
           ? { reason_code: user.suspensionReasonCode, since: user.suspendedAt.toISOString() }
           : null,
       deletion: deletion
@@ -144,7 +149,7 @@ export class MeService {
 
   /** Where the app goes after sign-in or consent (08 §2.1 POST /auth/otp/verify `next`). */
   next(me: Me): NextStep {
-    if (me.status === 'suspended') return 'suspended';
+    if (me.status === 'suspended' || me.suspension) return 'suspended';
     if (me.status === 'deletion_pending') return 'restore';
     if (me.consent.required) return 'consent';
     if (!me.onboarding.name_done) return 'name';
