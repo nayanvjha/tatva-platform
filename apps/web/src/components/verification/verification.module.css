@@ -607,3 +607,13 @@
   outline: var(--tv-border-width-focus) solid var(--tv-focus-ring);
   outline-offset: var(--tv-border-focus-offset);
 }
+
+/* A line that appears only where a column has folded into the cell (ADM-03 at 1024). */
+.narrowOnly {
+  display: none;
+}
+@media (max-width: 1279px) {
+  .narrowOnly {
+    display: block;
+  }
+}

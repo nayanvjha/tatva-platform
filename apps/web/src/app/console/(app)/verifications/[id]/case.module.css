@@ -1,0 +1,115 @@
+/* ADM-24 page: notices above the workspace, the workspace, then the sticky decision bar. */
+.page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--tv-space-16);
+}
+.notices {
+  display: grid;
+  gap: var(--tv-space-8);
+}
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tv-space-8);
+  color: var(--tv-text-secondary);
+}
+.eyebrowLink {
+  color: inherit;
+}
+
+/*
+ * Workspace order (ADM-24 "Two columns" and "Stacked"): at 1280 Profile, Viewer, Checks; at 1024
+ * the Profile becomes a summary strip across the top with Viewer and Checks side by side; below
+ * 1024 the Checks summary comes first, then the Viewer, the Checks, the Profile.
+ */
+.summary {
+  display: none;
+}
+.strip {
+  display: none;
+}
+@media (max-width: 1023px) {
+  .summary {
+    display: block;
+    order: 1;
+  }
+  .viewer {
+    order: 2;
+  }
+  .checks {
+    order: 3;
+  }
+  .profile {
+    order: 4;
+  }
+}
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .profile {
+    grid-column: 1 / -1;
+  }
+  .strip {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--tv-space-12);
+  }
+  .profile[data-open='false'] .full {
+    display: none;
+  }
+}
+.profile,
+.viewer,
+.checks {
+  min-width: 0;
+}
+.list {
+  display: grid;
+  gap: var(--tv-space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.small {
+  font-size: var(--tv-type-small-size);
+  line-height: var(--tv-type-small-line);
+}
+.secondary {
+  color: var(--tv-text-secondary);
+}
+
+/* The public profile preview (x-panel body). */
+.preview {
+  display: grid;
+  gap: var(--tv-space-12);
+}
+.projects {
+  display: grid;
+  gap: var(--tv-space-12);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.project {
+  display: grid;
+  grid-template-columns: calc(var(--tv-space-80) + var(--tv-space-16)) minmax(0, 1fr);
+  gap: var(--tv-space-12);
+  align-items: center;
+}
+.thumb {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  border-radius: var(--tv-radius-img);
+  background: var(--tv-bg-sunken);
+  object-fit: cover;
+}
+.cover {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: var(--tv-radius-img);
+  background: var(--tv-bg-sunken);
+  object-fit: cover;
+}

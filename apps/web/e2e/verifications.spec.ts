@@ -3,8 +3,7 @@ import { signInStaff } from './session';
 
 const ADMIN = 'http://admin.localhost:3000';
 
-// The counts come from the stub API (stub-api.ts); the queue itself is covered by
-// apps/api/test/admin-verification.e2e.test.ts until ADM-03 is built (phase 2.7).
+// The counts come from the stub API (stub-api.ts); ADM-03 itself is verification-queue.spec.ts.
 test.describe('Verifications rail badge (D-P7-55, NTF-07 to NTF-09)', () => {
   test('ops see the pending count with the past 24 hours warning', async ({ page, context }) => {
     await signInStaff(context, 'ops');

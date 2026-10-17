@@ -19,6 +19,13 @@ import {
 import { Quote } from './Parts';
 import styles from './verification.module.css';
 
+/** Typed text kept when the session ends mid-review, restored when the dialog opens again. */
+export interface DialogText {
+  code: VerificationReasonCode | '';
+  note: string;
+  reason: string;
+}
+
 /** What went wrong with the last attempt: the save, or a rule the server named (422). */
 export type DialogFailure = { kind: 'save' } | { kind: 'rule'; message: string } | null;
 
@@ -82,6 +89,8 @@ export function VerifyDialog({
   summary,
   submitting,
   failure,
+  draft,
+  onDraft,
   onConfirm,
   onClose,
 }: {
@@ -91,10 +100,12 @@ export function VerifyDialog({
   summary: string[];
   submitting: boolean;
   failure: DialogFailure;
+  draft?: DialogText | null;
+  onDraft?: (t: DialogText) => void;
   onConfirm: (reason: string) => void;
   onClose: () => void;
 }) {
-  const [reason, setReason] = useFresh(open, '');
+  const [reason, setReason] = useFresh(open, draft?.reason ?? '');
   const [shown, setShown] = useFresh(open, false);
   const missing = !reason.trim();
   return (
@@ -124,7 +135,10 @@ export function VerifyDialog({
         readOnly={submitting}
         error={shown && missing ? ADD_REASON : null}
         helper={AUDIT_HELP}
-        onChange={(e) => setReason(e.target.value)}
+        onChange={(e) => {
+          setReason(e.target.value);
+          onDraft?.({ code: '', note: '', reason: e.target.value });
+        }}
       />
     </Dialog>
   );
@@ -140,6 +154,8 @@ export function RequestMoreDialog({
   items,
   submitting,
   failure,
+  draft,
+  onDraft,
   onConfirm,
   onClose,
 }: {
@@ -148,11 +164,21 @@ export function RequestMoreDialog({
   items: { label: string; sentence: string }[];
   submitting: boolean;
   failure: DialogFailure;
+  draft?: DialogText | null;
+  onDraft?: (t: DialogText) => void;
   onConfirm: (v: { reason_code: VerificationReasonCode; reason: string }) => void;
   onClose: () => void;
 }) {
-  const [code, setCode] = useFresh<VerificationReasonCode | ''>(open, '');
-  const [reason, setReason] = useFresh(open, '');
+  const [code, setCodeState] = useFresh<VerificationReasonCode | ''>(open, draft?.code ?? '');
+  const [reason, setReasonState] = useFresh(open, draft?.reason ?? '');
+  const setCode = (v: VerificationReasonCode | '') => {
+    setCodeState(v);
+    onDraft?.({ code: v, note: '', reason });
+  };
+  const setReason = (v: string) => {
+    setReasonState(v);
+    onDraft?.({ code, note: '', reason: v });
+  };
   const [shown, setShown] = useFresh(open, false);
   const missing = !code || !reason.trim();
   return (
@@ -206,6 +232,8 @@ export function RejectDialog({
   name,
   submitting,
   failure,
+  draft,
+  onDraft,
   onConfirm,
   onClose,
 }: {
@@ -213,12 +241,26 @@ export function RejectDialog({
   name: string;
   submitting: boolean;
   failure: DialogFailure;
+  draft?: DialogText | null;
+  onDraft?: (t: DialogText) => void;
   onConfirm: (v: { reason_code: VerificationReasonCode; note: string; reason: string }) => void;
   onClose: () => void;
 }) {
-  const [code, setCode] = useFresh<VerificationReasonCode | ''>(open, '');
-  const [note, setNote] = useFresh(open, '');
-  const [reason, setReason] = useFresh(open, '');
+  const [code, setCodeState] = useFresh<VerificationReasonCode | ''>(open, draft?.code ?? '');
+  const [note, setNoteState] = useFresh(open, draft?.note ?? '');
+  const [reason, setReasonState] = useFresh(open, draft?.reason ?? '');
+  const setCode = (v: VerificationReasonCode | '') => {
+    setCodeState(v);
+    onDraft?.({ code: v, note, reason });
+  };
+  const setNote = (v: string) => {
+    setNoteState(v);
+    onDraft?.({ code, note: v, reason });
+  };
+  const setReason = (v: string) => {
+    setReasonState(v);
+    onDraft?.({ code, note, reason: v });
+  };
   const [shown, setShown] = useFresh(open, false);
   const short = reason.trim().length < 10;
   const missing = !code || !note.trim() || short;

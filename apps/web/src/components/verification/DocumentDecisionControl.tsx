@@ -41,6 +41,7 @@ const AADHAAR_INFO = "An Aadhaar image showing the full number can't be accepted
 const AADHAAR_HELP = 'Keep this instruction so the professional knows what to upload.';
 const ALTERED_HELP = 'Keep the note factual. Consider rejecting the case.';
 export const WAIT_FOR_CHECK = 'Wait for the file check to finish.';
+export const READ_ONLY = 'Read-only. Reload to see the decision.';
 const MAX = VERIFICATION_LIMITS.decision_note_max;
 
 /** "Saved 11:48 am. You can change this until the case is decided." (accept), "Saved 11:52 am." */
@@ -69,6 +70,8 @@ export function DocumentDecisionControl({
   fileState,
   initial = null,
   offline = false,
+  readOnly = false,
+  onDraft,
   onSave,
 }: {
   name: string;
@@ -77,18 +80,36 @@ export function DocumentDecisionControl({
   /** A decision already saved on this case (selections shown again). */
   initial?: { outcome: DocumentOutcome; choice: ReasonChoice | null; note: string } | null;
   offline?: boolean;
+  /** A colleague decided the case first: the choices stay visible, nothing can be saved. */
+  readOnly?: boolean;
+  /** Told of every change, so the page can keep a draft when the session ends. */
+  onDraft?: (d: {
+    outcome: DocumentOutcome | null;
+    choice: ReasonChoice | null;
+    note: string;
+  }) => void;
   /** Sends route 9; resolves to the saved time ("11:48 am"). */
   onSave: (req: ReturnType<typeof documentDecisionRequest>) => Promise<string>;
 }) {
   const blocked = fileState === 'blocked' || fileState === 'deleted';
   const scanning = fileState === 'scanning';
-  const [pick, setPick] = useState<DocumentOutcome | null>(
-    blocked ? 'needs_more' : (initial?.outcome ?? null),
+  const [pick, setPickState] = useState<DocumentOutcome | null>(
+    initial?.outcome ?? (blocked ? 'needs_more' : null),
   );
-  const [choice, setChoice] = useState<ReasonChoice | null>(
-    blocked ? 'file_blocked' : (initial?.choice ?? null),
+  const [choice, setChoiceState] = useState<ReasonChoice | null>(
+    initial ? initial.choice : blocked ? 'file_blocked' : null,
   );
-  const [note, setNote] = useState(blocked ? BLOCKED_NOTE : (initial?.note ?? ''));
+  const [note, setNoteState] = useState(initial ? initial.note : blocked ? BLOCKED_NOTE : '');
+  // Each change is also handed to the page's draft (kept if the session ends mid-review).
+  const draft = { outcome: pick, choice, note };
+  const setPick = (v: DocumentOutcome | null) => {
+    setPickState(v);
+    onDraft?.({ ...draft, outcome: v });
+  };
+  const setNote = (v: string) => {
+    setNoteState(v);
+    onDraft?.({ ...draft, note: v });
+  };
   const [errors, setErrors] = useState<{ reason?: string; note?: string }>({});
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -98,14 +119,17 @@ export function DocumentDecisionControl({
   const reasons = documentReasons(docType, blocked ? 'blocked' : fileState);
   const sentence = choice ? professionalSentence(choice, docType) : null;
   const quote = sentence ?? (choice === 'other' && note.trim() ? note.trim() : null);
-  const locked = scanning || saving;
+  const locked = scanning || saving || readOnly;
 
   function choose(next: ReasonChoice | null) {
-    setChoice(next);
+    setChoiceState(next);
     setErrors((e) => ({ ...e, reason: undefined }));
     if (next === 'aadhaar_unmasked') {
-      setPick('needs_more');
-      setNote(AADHAAR_UNMASKED_NOTE);
+      setPickState('needs_more');
+      setNoteState(AADHAAR_UNMASKED_NOTE);
+      onDraft?.({ outcome: 'needs_more', choice: next, note: AADHAAR_UNMASKED_NOTE });
+    } else {
+      onDraft?.({ ...draft, choice: next });
     }
   }
 
@@ -216,21 +240,24 @@ export function DocumentDecisionControl({
         </>
       ) : null}
       {scanning ? <p className={styles.reasonLine}>{WAIT_FOR_CHECK}</p> : null}
+      {readOnly ? <p className={styles.reasonLine}>{READ_ONLY}</p> : null}
       {saved && !saving ? (
         <p className={styles.reasonLine} role="status">
           {saved}
         </p>
       ) : null}
-      <Button
-        variant="secondary"
-        size="sm"
-        loading={saving}
-        loadingLabel="Saving"
-        disabled={offline || scanning || !pick}
-        onClick={() => void save()}
-      >
-        Save
-      </Button>
+      {readOnly ? null : (
+        <Button
+          variant="secondary"
+          size="sm"
+          loading={saving}
+          loadingLabel="Saving"
+          disabled={offline || scanning || !pick}
+          onClick={() => void save()}
+        >
+          Save
+        </Button>
+      )}
     </fieldset>
   );
 }

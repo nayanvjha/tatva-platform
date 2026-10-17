@@ -20,12 +20,15 @@ export function ProfessionalCell({
   href,
   business,
   extra,
+  narrow,
   tags = [],
 }: {
   name: string;
   href?: string;
   business?: string | null;
   extra?: string | null;
+  /** A line shown only below 1280, where a folded column moves into the cell (ADM-03 1024). */
+  narrow?: string | null;
   tags?: string[];
 }) {
   return (
@@ -38,6 +41,7 @@ export function ProfessionalCell({
       </span>
       {business ? <span className={styles.cap}>{business}</span> : null}
       {extra ? <span className={styles.cap}>{extra}</span> : null}
+      {narrow ? <span className={`${styles.cap} ${styles.narrowOnly}`}>{narrow}</span> : null}
     </span>
   );
 }
@@ -55,17 +59,20 @@ export function AgeCell({
   seconds,
   submittedAt,
   replacedAt = null,
+  tooltip,
 }: {
   seconds: number;
   submittedAt: string;
   replacedAt?: string | null;
+  /** Another moment for the tooltip ("Sent back Thu 1 Oct 2026, 5:00 pm" on Needs more). */
+  tooltip?: string;
 }) {
   const id = useId();
   return (
     <span className={styles.tipCell} tabIndex={0} aria-describedby={id}>
       {ageText(seconds)}
       <span id={id} role="tooltip" className={styles.tip}>
-        {ageTooltip(submittedAt, replacedAt)}
+        {tooltip ?? ageTooltip(submittedAt, replacedAt)}
       </span>
     </span>
   );

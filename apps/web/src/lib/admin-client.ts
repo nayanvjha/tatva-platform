@@ -29,19 +29,50 @@ export async function adminSend<T>(
   body: unknown,
   schema: ZodType<T>,
   reason?: string,
+  options: { accessReason?: string } = {},
 ): Promise<T> {
-  let res: Response;
   const headers: Record<string, string> = {
     'content-type': 'application/json',
     accept: 'application/json',
   };
   if (reason !== undefined) headers['x-action-reason'] = encodeURIComponent(reason);
+  if (options.accessReason !== undefined) {
+    headers['x-access-reason'] = encodeURIComponent(options.accessReason);
+  }
+  return adminFetch(method, path, headers, JSON.stringify(body ?? {}), schema);
+}
+
+/**
+ * A browser read from the admin API. `accessReason` travels in `X-Access-Reason` for the
+ * private reads that are audited with it (the ADM-24 case, a document photo; 08 §4.4.3).
+ */
+export function adminRead<T>(
+  path: string,
+  schema: ZodType<T>,
+  options: { accessReason?: string } = {},
+): Promise<T> {
+  const headers: Record<string, string> = { accept: 'application/json' };
+  if (options.accessReason !== undefined) {
+    headers['x-access-reason'] = encodeURIComponent(options.accessReason);
+  }
+  return adminFetch('GET', path, headers, undefined, schema);
+}
+
+async function adminFetch<T>(
+  method: 'GET' | 'POST' | 'PATCH',
+  path: string,
+  headers: Record<string, string>,
+  body: string | undefined,
+  schema: ZodType<T>,
+): Promise<T> {
+  let res: Response;
   try {
     res = await fetch(`/api/v1/admin${path}`, {
       method,
       credentials: 'same-origin',
+      cache: 'no-store',
       headers,
-      body: JSON.stringify(body ?? {}),
+      ...(body === undefined ? {} : { body }),
     });
   } catch {
     throw new AdminApiError('NETWORK');
@@ -64,12 +95,36 @@ export async function adminSend<T>(
   return parsed.data;
 }
 
-/** A console write found the session over: ADM-01 with the notice, then back here. */
+type SignedOutHandler = (href: string) => void;
+let signedOutHandler: SignedOutHandler | null = null;
+
+/**
+ * A page that keeps work in progress (ADM-24) can take over the session-ended moment: it saves
+ * its draft and shows "Sign in again to continue" instead of leaving at once. Returns the undo.
+ */
+export function onSignedOut(handler: SignedOutHandler): () => void {
+  signedOutHandler = handler;
+  return () => {
+    if (signedOutHandler === handler) signedOutHandler = null;
+  };
+}
+
+/** A console call found the session over: ADM-01 with the notice, then back here. */
 function leaveIfSignedOut(err: AdminApiError) {
   if (err.code !== 'SESSION_EXPIRED' && err.code !== 'UNAUTHENTICATED') return;
   if (typeof window === 'undefined') return;
   const here = `${window.location.pathname}${window.location.search}`;
-  window.location.assign(signInHref(sessionEndFrom(err.details.reason), safeNext(here)));
+  const href = signInHref(sessionEndFrom(err.details.reason), safeNext(here));
+  if (signedOutHandler) signedOutHandler(href);
+  else window.location.assign(href);
+}
+
+/** The session ended (the caller has already been sent to, or offered, ADM-01). */
+export function isSignedOut(err: unknown): boolean {
+  return (
+    err instanceof AdminApiError &&
+    (err.code === 'SESSION_EXPIRED' || err.code === 'UNAUTHENTICATED')
+  );
 }
 
 /** The first field the API rejected, from a VALIDATION_FAILED answer. */

@@ -128,6 +128,7 @@ export function DocumentViewer({
   onRetry,
   onGiveReason,
   onImageError,
+  idleNotice = null,
   short = false,
 }: {
   document: ViewerDocument | null;
@@ -145,6 +146,8 @@ export function DocumentViewer({
   onRetry?: () => void;
   onGiveReason?: () => void;
   onImageError?: () => void;
+  /** With nothing selected on a decided case: "Opening a document ... is still a recorded read." */
+  idleNotice?: string | null;
   short?: boolean;
 }) {
   const [zoom, setZoom] = useState(100);
@@ -287,10 +290,15 @@ export function DocumentViewer({
       </>
     ) : null;
 
-  const notice = RECORDED.includes(state) ? (
+  const noticeText = RECORDED.includes(state)
+    ? RECORDED_VIEW
+    : state === 'none' && idleNotice
+      ? idleNotice
+      : null;
+  const notice = noticeText ? (
     <p className={styles.notice}>
       <Eye size={16} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" />
-      <span>{RECORDED_VIEW}</span>
+      <span>{noticeText}</span>
     </p>
   ) : null;
 

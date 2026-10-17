@@ -126,14 +126,100 @@ const READS: Record<string, unknown> = {
     ],
     total: 2,
   },
-  // The rail badge read (D-P7-55): ops and super admin only; the queue rows arrive with ADM-03.
-  '/api/v1/admin/verifications?status=pending': {
-    items: [],
-    counts: { pending: 3, needs_more: 1, past_24h: 1 },
-    total: 3,
-    page: 1,
-  },
 };
+
+// ADM-03 queue rows (route 6), relative to the time of the request. The pending count (3, one
+// past 24 hours) is also the rail badge (D-P7-55). Search "stub-error" answers 500.
+const HOUR = 3_600_000;
+const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
+function queueRows() {
+  const row = (
+    n: number,
+    name: string,
+    category: string,
+    status: 'pending' | 'needs_more' | 'verified' | 'rejected',
+    submittedMs: number,
+    extra: Record<string, unknown> = {},
+  ) => ({
+    id: id(n),
+    kind: 'initial',
+    status,
+    professional: {
+      id: id(n + 100),
+      display_name: name,
+      business_name: null,
+      primary_category: { id: id(n + 200), name: category },
+    },
+    submitted_at: ago(submittedMs),
+    waiting_s: Math.floor(submittedMs / 1000),
+    sla_due_at: ago(submittedMs - 24 * HOUR),
+    sla_breached: status === 'pending' && submittedMs > 24 * HOUR,
+    replaced_at: null,
+    documents_count: 2,
+    documents_scanning: 0,
+    possible_duplicate: false,
+    requires_coa: false,
+    decided_at: null,
+    decided_by_name: null,
+    ...extra,
+  });
+  return [
+    row(51, 'Anil Verma Interiors', 'Interior Designer', 'pending', 31 * HOUR),
+    row(52, 'Sharma Woodworks', 'Carpenter', 'pending', 6 * HOUR, { replaced_at: ago(6 * HOUR) }),
+    row(53, 'Deepak Yadav', 'Tile and stone contractor', 'pending', 42 * 60_000, {
+      professional: {
+        id: id(153),
+        display_name: 'Deepak Yadav',
+        business_name: 'Gurugram Tile and Stone Works',
+        primary_category: { id: id(253), name: 'Tile and stone contractor' },
+      },
+      possible_duplicate: true,
+      documents_scanning: 1,
+    }),
+    row(54, 'Ritu Malhotra Design', 'Interior Designer', 'needs_more', 70 * HOUR, {
+      decided_at: ago(43 * HOUR),
+      decided_by_name: 'Meera Nair',
+    }),
+    row(55, 'Meera Krishnan Design Studio', 'Interior Designer', 'verified', 30 * HOUR, {
+      decided_at: ago(20 * HOUR),
+      decided_by_name: 'Meera Nair',
+    }),
+    row(56, 'Decor Point Gurugram', 'Interior Designer', 'rejected', 50 * HOUR, {
+      decided_at: ago(40 * HOUR),
+      decided_by_name: 'Kabir Sethi',
+    }),
+  ];
+}
+
+function queue(search: URLSearchParams) {
+  const all = queueRows();
+  const status = search.get('status') ?? 'pending';
+  const kind = search.get('kind');
+  const q = search.get('q')?.toLowerCase();
+  let items = all.filter((r) => r.status === status);
+  if (kind === 're_review') items = items.filter((r) => r.kind === 're_review' || r.replaced_at);
+  if (kind === 'initial') items = items.filter((r) => r.kind === 'initial' && !r.replaced_at);
+  if (search.get('past_24h') === 'true') items = items.filter((r) => r.sla_breached);
+  if (q) {
+    items = items.filter((r) =>
+      [r.professional.display_name, r.professional.business_name].some((v) =>
+        v?.toLowerCase().includes(q),
+      ),
+    );
+  }
+  const open = status === 'pending' || status === 'needs_more';
+  if (open && search.get('sort') === 'newest') items = [...items].reverse();
+  return {
+    items,
+    counts: {
+      pending: all.filter((r) => r.status === 'pending').length,
+      needs_more: all.filter((r) => r.status === 'needs_more').length,
+      past_24h: all.filter((r) => r.sla_breached).length,
+    },
+    total: items.length,
+    page: Number(search.get('page') ?? 1),
+  };
+}
 
 const STATUS = {
   maintenance: { enabled: false, message_key: null, starts_at: null, ends_at: null },
@@ -168,6 +254,12 @@ createServer((req, res) => {
     // Support never sees the internal target (12 §8.5 item 3).
     const rows = CATEGORIES.map((c) => (role === 'support' ? { ...c, target_count: null } : c));
     return json(res, 200, { data: rows });
+  }
+  const url = new URL(req.url ?? '/', 'http://stub');
+  if (req.method === 'GET' && url.pathname === '/api/v1/admin/verifications') {
+    if (role === 'support') return json(res, 403, error('STAFF_ROLE_REQUIRED'));
+    if (url.searchParams.get('q') === 'stub-error') return json(res, 500, error('INTERNAL_ERROR'));
+    return json(res, 200, queue(url.searchParams));
   }
   const read = READS[req.url ?? ''];
   if (req.method === 'GET' && read) return json(res, 200, read);

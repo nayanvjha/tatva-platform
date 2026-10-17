@@ -84,10 +84,11 @@ test.describe('admin console shell', () => {
     for (const label of ['Today', 'Verifications', 'Reports', 'People', 'Categories', 'Areas']) {
       await expect(nav.getByRole('link', { name: label })).toBeVisible();
     }
-    await nav.getByRole('link', { name: 'Verifications' }).click();
-    await expect(page).toHaveURL(`${ADMIN}/verifications`);
+    // Verifications is built (P7 phase 2.7); Reports is still a later phase.
+    await nav.getByRole('link', { name: 'Reports' }).click();
+    await expect(page).toHaveURL(`${ADMIN}/reports`);
     await expect(
-      page.getByRole('heading', { level: 1, name: 'Verifications is not built yet' }),
+      page.getByRole('heading', { level: 1, name: 'Reports is not built yet' }),
     ).toBeVisible();
     await expect(page.getByText('Error code NOT_BUILT')).toBeVisible();
   });
