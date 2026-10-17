@@ -459,6 +459,8 @@ Screenshots of the walks are in `TATVA-DOCS/17-BUILD-ROADMAP/phases/part2-screen
 
 CI on the pushed `bbc89d1`: `images` green; `ci` failed in the web Playwright job on "Return after a decision" (desktop and mobile): the spec set the sessionStorage hand-off after `goto`, and on CI the first page hydrated late and took the notice before the reload. The spec now seeds it with `addInitScript` once per tab (test-only change; passes 6 of 6 with `--repeat-each 3`); the next CI run then failed only on the mobile `portfolio-editor` picker test, the flake also seen locally; it now resolves the pick inside an async `act` and waits up to 5 seconds for the sheet to close (test-only change); the run after that failed once on the ADM-03 keyboard spec ("/" pressed before hydration attached the listener), which now presses until the search box takes focus (test-only).
 
+CI is green on `3a268f2` (all four jobs). The commits after `bbc89d1` change only tests and docs, so the staging services are current.
+
 ### Staging deploys (17 Oct 2026, from `bbc89d1`)
 
 | Service | Deployment | Status |
