@@ -41,6 +41,7 @@ jest.mock('expo-router', () => ({
 }));
 
 let mockActiveRole: 'homeowner' | 'professional' = 'professional';
+const mockSetMe = jest.fn();
 let mockDeletion: { execute_after: string } | null = null;
 jest.mock('@/lib/auth', () => ({
   useAuth: () => ({
@@ -53,7 +54,7 @@ jest.mock('@/lib/auth', () => ({
         deletion: mockDeletion,
       },
     },
-    setMe: jest.fn(),
+    setMe: mockSetMe,
     forget: jest.fn(() => Promise.resolve()),
   }),
 }));
@@ -217,6 +218,8 @@ describe('P-07 profile preview', () => {
     await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/home'));
     const patch = mockRequest.mock.calls.find(([, o]) => o?.method === 'PATCH');
     expect(patch?.[1]?.body).toEqual({ onboarding_completed: true });
+    // Home needs the member read again to open P-10 (D-P7-127).
+    expect(mockRequest.mock.calls.some(([p]) => p === '/me')).toBe(true);
   });
 
   it('the Architect title waits for the Council of Architecture check', async () => {

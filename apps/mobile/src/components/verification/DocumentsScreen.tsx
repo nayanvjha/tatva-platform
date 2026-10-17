@@ -649,6 +649,10 @@ export function DocumentsScreen({ onboarding }: { onboarding: boolean }) {
     }
     leaveForLater();
   }
+  async function continueToPreview() {
+    await saveStep('P-07').catch(() => undefined);
+    router.push('/onboarding/pro/preview');
+  }
   function leaveForLater() {
     if (owner && mode === 'form') void verificationDraft.save(owner, readyDraft);
     if (onboarding) router.push('/onboarding/pro/preview');
@@ -720,7 +724,13 @@ export function DocumentsScreen({ onboarding }: { onboarding: boolean }) {
     mode === 'read_only' || mode === 'nothing' ? undefined : (
       <StepAction label={P.submit} disabled onPress={() => undefined} />
     )
-  ) : mode === 'read_only' || mode === 'nothing' ? undefined : (
+  ) : mode === 'read_only' || mode === 'nothing' ? (
+    // Onboarding with a case already open or decided (submitted from the pushed P-06, or
+    // verified before P-07 was reached): nothing to send, so Continue moves on to P-07 (D-P7-126).
+    onboarding ? (
+      <StepAction label={P.continue} onPress={() => void continueToPreview()} />
+    ) : undefined
+  ) : (
     <>
       {problem?.kind === 'missing' ? (
         <Text variant="caption" tone="tertiary">

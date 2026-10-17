@@ -1,4 +1,4 @@
-import { ProfessionalUpdateResult, type ProfessionalSelf } from '@tatva/contracts';
+import { Me, ProfessionalUpdateResult, type ProfessionalSelf } from '@tatva/contracts';
 import type { Href } from 'expo-router';
 import { router, useFocusEffect } from 'expo-router';
 import {
@@ -27,6 +27,7 @@ import { Text } from '@/components/Text';
 import { DOC_LABEL } from '@/components/verification/copy';
 import { VerificationChip } from '@/components/verification/VerificationChip';
 import { api } from '@/lib/api';
+import { useAuth } from '@/lib/auth';
 import { formatDay } from '@/lib/dates';
 import { messageFor } from '@/lib/errors';
 import { projectMeta } from '@/lib/portfolio';
@@ -94,6 +95,7 @@ export default function PreviewStep() {
   const toast = useToast();
   const offline = useOffline();
   const role = useProfessionalRole();
+  const { setMe } = useAuth();
   const { pro: live, error, errorCode, reload, refresh, loading } = useProfessional();
   const { dash, refresh: refreshDash } = useVerificationDashboard();
   const [finishing, setFinishing] = useState(false);
@@ -121,6 +123,12 @@ export default function PreviewStep() {
           body: { onboarding_completed: true },
           schema: ProfessionalUpdateResult,
         });
+        // Home reads `onboarding.professional_done` from the signed-in member: read it again so
+        // Home opens P-10 rather than the set-up card (found in the 2.8 walk, D-P7-127).
+        await api
+          .request('/me', { schema: Me })
+          .then(setMe)
+          .catch(() => undefined);
       } catch (err) {
         setFinishing(false);
         toast(messageFor(err));

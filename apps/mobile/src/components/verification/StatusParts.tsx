@@ -222,7 +222,9 @@ const styles = StyleSheet.create({
     gap: space[12],
   },
   itemName: { flex: 1, minWidth: 0 },
-  facts: { gap: space[12] },
+  // Stretch: inside the x-public card (alignItems flex-start, for the badge) a shrunken list
+  // gave each line's flex text zero width, so the facts vanished on the simulator (D-P7-128).
+  facts: { gap: space[12], alignSelf: 'stretch' },
   fact: { flexDirection: 'row', gap: space[12] },
   factIcon: { width: space[20], paddingTop: space[4] },
   factText: { flex: 1 },

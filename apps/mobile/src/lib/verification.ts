@@ -241,6 +241,8 @@ export const P06_COPY = {
   submit: 'Submit for review',
   submitting: 'Submitting',
   finishLater: 'Finish later',
+  /** Onboarding with a case already open or decided (D-P7-126). */
+  continue: 'Continue',
   draftCaption: "Files you've uploaded are kept for 24 hours on this phone.",
   loadingLabel: 'Loading requirements',
   loadingLine: 'Loading what is needed.',

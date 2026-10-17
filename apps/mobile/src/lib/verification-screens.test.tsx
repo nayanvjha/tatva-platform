@@ -819,6 +819,37 @@ describe('P-06 verification documents', () => {
     expect(screen.getAllByText('Accepted')).toHaveLength(2);
   });
 
+  it('onboarding with a case already decided or open: Continue saves P-07 and opens P-07 (D-P7-126)', async () => {
+    serve({
+      ...standard({
+        ...BASE_STATUS,
+        verification_status: 'verified',
+        current_case: caseOf({
+          status: 'verified',
+          documents: [doc(1, { status: 'accepted' }), doc(2, { status: 'accepted' })],
+        }),
+      }),
+      'PATCH /professionals/me': ok({ professional: {}, review_required: false }),
+    });
+    show(<VerificationStep />);
+    expect(await screen.findByText('There is nothing to resubmit right now.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Submit for review' })).toBeNull();
+    await press('Continue');
+    await flush();
+    const patch = mockRequest.mock.calls.find(
+      ([p, o]) => p === '/professionals/me' && o?.method === 'PATCH',
+    );
+    expect(patch?.[1]?.body).toEqual({ onboarding_step: 'P-07' });
+    expect(mockPush).toHaveBeenCalledWith('/onboarding/pro/preview');
+  });
+
+  it('onboarding with a case in review: the read-only frame offers Continue too', async () => {
+    serve(standard({ ...BASE_STATUS, verification_status: 'pending', current_case: caseOf() }));
+    show(<VerificationStep />);
+    expect(await screen.findByText('Your documents are already with our team.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Continue' })).toBeTruthy();
+  });
+
   it('resubmit mode: only flagged items open, with reason and note; Send for review sends only them', async () => {
     const note = 'The lower half of the certificate is cut off. Please include the full page.';
     serve({
@@ -1183,6 +1214,38 @@ describe('P-11 verification status', () => {
     expect(mockPush).toHaveBeenCalledWith('/pro/verification/documents?mode=resubmit');
   });
 
+  it('needs more before any reference call: the references are not called accepted (D-P7-129)', async () => {
+    serve(
+      statusRoutes({
+        ...BASE_STATUS,
+        verification_status: 'needs_more',
+        current_case: caseOf({
+          status: 'needs_more',
+          decided_at: FRI,
+          documents: [
+            doc(1, {
+              status: 'needs_more',
+              reason_code: 'document_unreadable',
+              note: null,
+              decided_at: FRI,
+            }),
+          ],
+          references: [ref(0, { status: 'pending' }), ref(1, { status: 'pending' })],
+        }),
+        history: [
+          { kind: 'submitted', at: THU },
+          { kind: 'needs_more', at: FRI },
+        ],
+      }),
+    );
+    show(<VerificationStatus />);
+    expect(await screen.findByText('We need more from you.')).toBeTruthy();
+    expect(screen.queryByText(/Both accepted/)).toBeNull();
+    expect(screen.queryByText('Accepted')).toBeNull();
+    expect(screen.getByText('Still to check')).toBeTruthy();
+    expect(screen.getByText('We may call them before we decide. Nothing to do.')).toBeTruthy();
+  });
+
   it('needs more, three items and a long note: nothing is truncated', async () => {
     const long =
       'The licence is in the name of Kumar Interiors and Decor, while your profile says Kumar Interior Works. If you trade under both names, upload the licence that shows Kumar Interior Works, or change the business name on your profile first and then send this again. Either way we only need this one item from you.';
@@ -1384,6 +1447,26 @@ describe('P-11 verification status', () => {
     ).toBeTruthy();
     await press('Submit again');
     expect(mockPush).toHaveBeenCalledWith('/pro/verification/documents');
+  });
+
+  it('not approved with a document left undecided: the row is plain, never In review (D-P7-130)', async () => {
+    serve(
+      statusRoutes({
+        ...BASE_STATUS,
+        verification_status: 'rejected',
+        current_case: caseOf({
+          status: 'rejected',
+          decided_at: SAT,
+          decision_reason_code: 'document_mismatch',
+          decision_note: null,
+          documents: [doc(1, { status: 'pending' })],
+        }),
+      }),
+    );
+    show(<VerificationStatus />);
+    expect(await screen.findByText('What we looked at')).toBeTruthy();
+    expect(screen.getByText('Government photo ID')).toBeTruthy();
+    expect(screen.queryByText('In review')).toBeNull();
   });
 
   it('not approved, duplicate account: Contact support is the primary', async () => {

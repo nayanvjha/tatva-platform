@@ -430,6 +430,13 @@ describe('Status parts (P-11)', () => {
     ).toBeTruthy();
     expect(screen.getByText(C.notGuarantee)).toBeTruthy();
     expect(screen.getByText(C.neverSee)).toBeTruthy();
+    // The fact list fills the card (its parent aligns to the start for the badge), so the lines
+    // keep their width (D-P7-128).
+    const lists = screen.UNSAFE_queryAllByProps({ accessibilityRole: 'list' });
+    expect(lists.length).toBeGreaterThan(0);
+    for (const list of lists) {
+      expect(StyleSheet.flatten(list.props.style)).toMatchObject({ alignSelf: 'stretch' });
+    }
   });
 
   it('7-day counts appear only once verified', () => {

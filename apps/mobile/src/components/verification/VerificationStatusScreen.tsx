@@ -62,6 +62,9 @@ export const P11_COPY = {
   needsSentence: 'We need more from you.',
   needsAttention: 'Needs your attention',
   accepted: 'Accepted',
+  /** Written for the build (D-P7-129): references kept but not called before a send-back. */
+  stillToCheck: 'Still to check',
+  uncalledLine: 'We may call them before we decide. Nothing to do.',
   stayLine: 'Everything else is accepted and stays as it is.',
   privateClosing: 'Your documents are stored privately and never shown to homeowners.',
   verifiedLine:
@@ -397,7 +400,10 @@ function StatusBody({
     const docs = c.documents.filter(flagged);
     const refs = c.references.filter((r) => r.needs_replacement);
     const accepted = c.documents.filter((d) => !flagged(d));
-    const kept = c.references.filter((r) => !r.needs_replacement);
+    // Only references staff confirmed count as accepted; one not called yet is kept as it is and
+    // said so (D-P7-129: a send-back can come before any call).
+    const kept = c.references.filter((r) => !r.needs_replacement && r.status === 'confirmed');
+    const uncalled = c.references.filter((r) => !r.needs_replacement && r.status === 'pending');
     const total = docs.length + refs.length;
     const onlyPill = total === 1 ? (docs[0] ? docPill(docs[0]) : slotPill('needs_new_copy')) : null;
     const line =
@@ -463,6 +469,15 @@ function StatusBody({
                 ]}
               />
             ) : null}
+          </VerificationSection>
+        ) : null}
+        {uncalled.length ? (
+          <VerificationSection title={P11_COPY.stillToCheck}>
+            <VerificationItem
+              first
+              name={referencesLabel(uncalled.length)}
+              lines={[P11_COPY.uncalledLine]}
+            />
           </VerificationSection>
         ) : null}
         <History view={view} />
@@ -585,7 +600,9 @@ function StatusBody({
                 key={d.id}
                 first={i === 0}
                 name={itemName(d.doc_type)}
-                pill={docPill(d)}
+                // A case rejected as a whole can leave a document undecided: it was not "In
+                // review" any more, so the row is plain (found in the 2.8 walk, D-P7-130).
+                pill={d.status === 'pending' ? undefined : docPill(d)}
                 lines={
                   flagged(d)
                     ? [
