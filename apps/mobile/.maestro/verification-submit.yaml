@@ -1,0 +1,73 @@
+# Part 2 end to end (P7 phase 2.8, T34): a new professional onboards to P-06 (shared subflow),
+# adds a Government photo ID from the photo library and two references, submits for review,
+# lands on P-07 with the toast and the In review frame, then opens P-11 (In review).
+# Runs on the iOS simulator "Tatva walk" (iPhone 16 Pro, 402 by 874 points) with the EAS
+# development build, Metro on 8081, and the local API and worker (SMS_PROVIDER=dev_log).
+#
+# Before running: as for onboarding-with-photo.yaml (photos in the simulator library, the local
+# API with OTP_TEST_NUMBERS listing PHONE and a local OTP_TEST_CODE that is never printed, a
+# number that has not signed in on this database before).
+#
+# Run:
+#   maestro test -e PHONE=9000000008 -e OTP_CODE="$LOCAL_OTP_CODE" apps/mobile/.maestro/verification-submit.yaml
+appId: in.tatva.app.development
+---
+- runFlow: subflows/onboard-to-p06.yaml
+- assertVisible: 'Get verified'
+- assertVisible: 'Add the photo ID and 2 references to submit.'
+- takeScreenshot: '2.8-p06-empty'
+
+# Photo ID: Upload, the source sheet, the system picker (single photo, closes on the tap).
+- tapOn: 'Upload'
+- extendedWaitUntil:
+    visible: 'Add your photo ID'
+    timeout: 10000
+- tapOn: 'Choose from photos'
+- waitForAnimationToEnd
+# Wait for the system picker itself (it can take seconds to open on a busy machine).
+- extendedWaitUntil:
+    visible: 'Search your library.*'
+    timeout: 20000
+- tapOn:
+    point: '66,385'
+- extendedWaitUntil:
+    visible: 'Photo ID, 1 photo'
+    timeout: 30000
+- extendedWaitUntil:
+    visible: '.*Ready to submit'
+    timeout: 60000
+
+# Two references (own number refused by the server is covered by screen tests).
+- runFlow:
+    file: subflows/reference.yaml
+    env:
+      N: '1'
+      REF_NAME: 'Asha Reference'
+      REF_PHONE: '9811100001'
+      REF_RELATION: 'Client, living room in DLF Phase 1'
+- runFlow:
+    file: subflows/reference.yaml
+    env:
+      N: '2'
+      REF_NAME: 'Ravi Reference'
+      REF_PHONE: '9811100002'
+      REF_RELATION: 'Contractor on a kitchen in Sector 56'
+- takeScreenshot: '2.8-p06-ready'
+- tapOn: 'Submit for review'
+
+# P-07 with the toast and the In review frame.
+- extendedWaitUntil:
+    visible: 'Step 7 of 7: Preview'
+    timeout: 20000
+- assertVisible: 'Submitted. We usually review within 24 hours.'
+- takeScreenshot: '2.8-p07-in-review'
+- scrollUntilVisible:
+    element: 'View status'
+    direction: DOWN
+- tapOn: 'View status'
+
+# P-11 In review.
+- extendedWaitUntil:
+    visible: 'In review'
+    timeout: 15000
+- takeScreenshot: '2.8-p11-in-review'

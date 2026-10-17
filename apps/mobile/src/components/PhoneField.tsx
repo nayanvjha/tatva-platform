@@ -42,7 +42,7 @@ export const PhoneField = forwardRef<
     /** Validate on blur (P-06 references). */
     onBlur?: () => void;
     placeholder?: string;
-  } & Pick<TextInputProps, 'onSubmitEditing' | 'editable' | 'autoFocus'>
+  } & Pick<TextInputProps, 'onSubmitEditing' | 'editable' | 'autoFocus' | 'testID'>
 >(function PhoneField(
   {
     value,

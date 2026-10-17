@@ -101,6 +101,7 @@ export function ReferenceFields({
       ) : null}
       <TextField
         label={C.referenceName}
+        testID={`reference-${index}-name`}
         value={value.name}
         placeholder={C.referenceNamePlaceholder}
         maxLength={VERIFICATION_LIMITS.reference_name_max}
@@ -113,6 +114,7 @@ export function ReferenceFields({
       />
       <PhoneField
         label={C.referencePhone}
+        testID={`reference-${index}-phone`}
         value={value.phone}
         placeholder={C.referencePhonePlaceholder}
         helper={C.referencePhoneHelper}
@@ -123,6 +125,7 @@ export function ReferenceFields({
       />
       <TextField
         label={C.referenceRelation}
+        testID={`reference-${index}-relation`}
         value={value.relation}
         placeholder={C.referenceRelationPlaceholder}
         maxLength={VERIFICATION_LIMITS.relation_max}

@@ -1,0 +1,167 @@
+# Shared steps (P7 phase 2.8): a new professional signs in, consents, names themselves, chooses
+# professional, completes P-01 to P-04, adds a first project with three photos on P-05 and
+# lands on P-06 (Step 6 of 7). Used by onboarding-with-photo.yaml and verification-submit.yaml;
+# the parent flow passes PHONE and OTP_CODE.
+appId: in.tatva.app.development
+env:
+  METRO: http%3A%2F%2F127.0.0.1%3A8081
+---
+- clearKeychain
+- launchApp:
+    clearState: true
+- openLink: exp+tatva://expo-development-client/?url=${METRO}
+- runFlow:
+    when:
+      visible: 'Open'
+    commands:
+      - tapOn: 'Open'
+- extendedWaitUntil:
+    visible: 'This is the developer menu.*|Get started'
+    timeout: 120000
+# Developer menu: first-run explainer, then the Tools button off.
+- runFlow:
+    when:
+      visible: 'This is the developer menu.*'
+    commands:
+      - tapOn: 'Continue'
+- runFlow:
+    when:
+      visible: 'Get started'
+    commands:
+      - tapOn: 'gearshape.fill'
+- scrollUntilVisible:
+    element: 'Tools button'
+    direction: DOWN
+- tapOn:
+    text: '1'
+    rightOf: 'Tools button'
+    below: 'Fast refresh'
+- tapOn: 'Close'
+- extendedWaitUntil:
+    visible: 'Get started'
+    timeout: 30000
+- takeScreenshot: 'flow-welcome'
+
+# Sign in (A-01 to A-03).
+- tapOn: 'Get started'
+# Text fields sometimes miss the first tap on the simulator: type until the value shows.
+- repeat:
+    times: 4
+    while:
+      notVisible: '9000.*'
+    commands:
+      - tapOn: 'Mobile number, India +91'
+      - waitForAnimationToEnd
+      - eraseText
+      - inputText: ${PHONE}
+- tapOn: 'Send code'
+- extendedWaitUntil:
+    visible: 'Enter the code'
+    timeout: 15000
+- tapOn:
+    point: '20%,36%'
+- inputText: ${OTP_CODE}
+
+# Consent (A-04) and name (A-05).
+- extendedWaitUntil:
+    visible: 'Before we begin: how Tatva uses your information'
+    timeout: 15000
+- tapOn: 'I have read and agree to the Terms of Use.'
+- tapOn: 'Agree and continue'
+- extendedWaitUntil:
+    visible: 'What should we call you\?'
+    timeout: 15000
+- repeat:
+    times: 4
+    while:
+      notVisible: 'Maestro Pro'
+    commands:
+      - tapOn:
+          text: 'Your name'
+          index: 1
+      - waitForAnimationToEnd
+      - inputText: 'Maestro Pro'
+- tapOn: 'Continue'
+
+# Role (A-06) and the professional introduction.
+- extendedWaitUntil:
+    visible: 'How will you use Tatva\?'
+    timeout: 15000
+- tapOn: "I'm a home professional.*"
+- tapOn: 'Continue'
+- tapOn: 'Start'
+
+# P-01 category, years of experience.
+- extendedWaitUntil:
+    visible: 'Step 2 of 7: Category'
+    timeout: 15000
+- tapOn: 'Interior Designer'
+- scrollUntilVisible:
+    element: 'Increase years of experience'
+    direction: DOWN
+- tapOn: 'Increase years of experience'
+- tapOn: 'Increase years of experience'
+- tapOn: 'Continue'
+
+# P-02 service area.
+- extendedWaitUntil:
+    visible: 'Step 3 of 7: Service area'
+    timeout: 15000
+- tapOn: 'DLF Phase 1'
+- tapOn: 'Continue'
+
+# P-03 and P-04 services (the seed lists none yet for Interior Designer).
+- extendedWaitUntil:
+    visible: 'Step 4 of 7: Services'
+    timeout: 15000
+- tapOn: 'Continue'
+
+# P-05 first project with three photos.
+- extendedWaitUntil:
+    visible: 'Step 5 of 7: Your work'
+    timeout: 15000
+- takeScreenshot: 'flow-p05-empty'
+- repeat:
+    times: 4
+    while:
+      notVisible: 'Maestro living room'
+    commands:
+      - tapOn:
+          text: 'Project name'
+          index: 1
+      - waitForAnimationToEnd
+      - inputText: 'Maestro living room'
+- tapOn: 'Show your work'
+- tapOn: 'Add photos'
+- tapOn: 'Choose from photos.*'
+# The system picker runs in its own process, so it is driven by position: wait for it, tap three
+# tiles in the row at y 400 (the first row while the picker shows its private access note, the
+# second row once that note is closed), then Add.
+- waitForAnimationToEnd
+# Wait for the system picker itself (it can take seconds to open on a busy machine).
+- extendedWaitUntil:
+    visible: 'Search your library.*'
+    timeout: 20000
+- tapOn:
+    point: '80,400'
+- tapOn:
+    point: '201,400'
+- tapOn:
+    point: '320,400'
+- tapOn:
+    point: '369,100'
+- extendedWaitUntil:
+    visible: '3 photos ready.*'
+    timeout: 60000
+- takeScreenshot: 'flow-p05-ready'
+- scrollUntilVisible:
+    element: 'I have the right to publish these photos.*'
+    direction: DOWN
+    centerElement: true
+- tapOn: 'I have the right to publish these photos.*'
+- tapOn: 'Continue'
+
+# P-06 verification (Step 6 of 7) since P7: P-05 Continue saves P-06 and opens it.
+- extendedWaitUntil:
+    visible: 'Step 6 of 7: Verification'
+    timeout: 20000

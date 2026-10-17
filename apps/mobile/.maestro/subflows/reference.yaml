@@ -1,0 +1,59 @@
+# One P-06 reference (P7 phase 2.8). The parent passes N (1 or 2), REF_NAME, REF_PHONE (10 digits)
+# and REF_RELATION. Each field is found by its testID, cleared and typed until it holds the value:
+# text fields on the simulator sometimes miss the first tap. No hideKeyboard: on iOS Maestro
+# hides the keyboard with a swipe that scrolls the form back to the top.
+appId: in.tatva.app.development
+---
+- repeat:
+    times: 4
+    while:
+      notVisible:
+        id: 'reference-${N}-name'
+        text: '${REF_NAME}'
+    commands:
+      - scrollUntilVisible:
+          element:
+            id: 'reference-${N}-name'
+          direction: DOWN
+          centerElement: true
+      - tapOn:
+          id: 'reference-${N}-name'
+      - waitForAnimationToEnd
+      - eraseText: 60
+      - inputText: '${REF_NAME}'
+- repeat:
+    times: 4
+    while:
+      notVisible:
+        id: 'reference-${N}-phone'
+        text: '\d{5} ?\d{5}'
+    commands:
+      - scrollUntilVisible:
+          element:
+            id: 'reference-${N}-phone'
+          direction: DOWN
+          centerElement: true
+      - tapOn:
+          id: 'reference-${N}-phone'
+      - waitForAnimationToEnd
+      - eraseText: 20
+      - inputText: '${REF_PHONE}'
+- repeat:
+    times: 4
+    while:
+      notVisible:
+        id: 'reference-${N}-relation'
+        text: '${REF_RELATION}'
+    commands:
+      - scrollUntilVisible:
+          element:
+            id: 'reference-${N}-relation'
+          direction: DOWN
+          centerElement: true
+      - tapOn:
+          id: 'reference-${N}-relation'
+      - waitForAnimationToEnd
+      - eraseText: 80
+      - inputText: '${REF_RELATION}'
+# Return on the last field closes the keyboard so the action bar (Submit) shows again.
+- pressKey: Enter
