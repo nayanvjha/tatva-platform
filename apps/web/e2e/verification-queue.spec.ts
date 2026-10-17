@@ -212,14 +212,18 @@ test.describe('ADM-03 verification queue (P7 phase 2.7)', () => {
   test('Return after a decision: the page-top success Banner and focus on the first row', async ({
     page,
   }) => {
-    await page.goto(QUEUE);
-    await page.evaluate(() =>
+    // Seed the hand-off before the page's scripts run, once per tab: setting it after goto could
+    // race the first page's late hydration, which would take the notice before the reload (seen
+    // on CI after phase 2.8).
+    await page.addInitScript(() => {
+      if (sessionStorage.getItem('e2e.decided.seeded')) return;
+      sessionStorage.setItem('e2e.decided.seeded', '1');
       sessionStorage.setItem(
         'tatva.admin.verification.decided',
         'Decision saved. Anil Verma Interiors has been notified.',
-      ),
-    );
-    await page.reload();
+      );
+    });
+    await page.goto(QUEUE);
     await expect(
       page.getByText('Decision saved. Anil Verma Interiors has been notified.'),
     ).toBeVisible();
