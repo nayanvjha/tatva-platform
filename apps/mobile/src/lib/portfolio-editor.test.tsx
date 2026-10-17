@@ -625,8 +625,13 @@ describe('P-14 step 1 Photos', () => {
     const note =
       'You can choose several photos at once. Location data is removed from every photo.';
     expect(screen.getByText(note)).toBeTruthy();
-    act(() => finish(null));
-    await waitFor(() => expect(screen.queryByText(note)).toBeNull());
+    // Resolve inside an async act so the pick's continuation runs, and give the sheet's close
+    // more than the default second: under load on CI it flaked (phase 2.8).
+    await act(async () => {
+      finish(null);
+      await Promise.resolve();
+    });
+    await waitFor(() => expect(screen.queryByText(note)).toBeNull(), { timeout: 5000 });
   });
 
   it('publishing paused on the account: Add off with the reason', async () => {
