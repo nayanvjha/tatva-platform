@@ -11,7 +11,20 @@ import {
   type VerificationDocType,
 } from '@tatva/contracts';
 import { type DbHandle, schema } from '@tatva/db';
-import { and, asc, desc, eq, ilike, inArray, isNull, lt, or, sql, type SQL } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  ilike,
+  inArray,
+  isNull,
+  lt,
+  not,
+  or,
+  sql,
+  type SQL,
+} from 'drizzle-orm';
 import { ApiError } from '../../common/errors/api-error';
 import { FIELD_CRYPTO, type FieldCrypto } from '../../common/field-crypto';
 import { DB } from '../../infra/infra.module';
@@ -62,7 +75,12 @@ export class AdminVerificationViews {
     const vc = schema.verificationCases;
     const pr = schema.professionals;
     const filters: (SQL | undefined)[] = [eq(vc.status, q.status)];
-    if (q.kind) filters.push(eq(vc.kind, q.kind));
+    // ADM-03 reads a pending case whose new copy has arrived as "Re-review" (D-P7-115), so the
+    // Kind filter follows the same rule: re-review cases plus resubmitted initial ones.
+    const resubmitted = sql`(${vc.status} = 'pending' AND EXISTS (SELECT 1
+      FROM verification_documents d WHERE d.case_id = ${vc.id} AND d.replaced_at IS NOT NULL))`;
+    if (q.kind === 're_review') filters.push(or(eq(vc.kind, 're_review'), resubmitted));
+    if (q.kind === 'initial') filters.push(and(eq(vc.kind, 'initial'), not(resubmitted)));
     if (q.past_24h === 'true') filters.push(eq(vc.status, 'pending'), lt(vc.slaDueAt, sql`now()`));
     if (q.q) {
       const like = `%${q.q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
@@ -277,6 +295,7 @@ export class AdminVerificationViews {
         : null,
       decision_reason_code: DECIDED.has(c.status) ? c.decisionReasonCode : null,
       decision_note: DECIDED.has(c.status) ? c.decisionNote : null,
+      decision_reason: DECIDED.has(c.status) ? await this.decisionReason(c.id, runner) : null,
       professional: {
         id: pro.id,
         display_name: pro.displayName,
@@ -326,6 +345,7 @@ export class AdminVerificationViews {
       file_id: d.fileId,
       back_file_id: d.backFileId,
       file_state: documentFileState(d, files),
+      uploaded_at: d.fileId ? (files.get(d.fileId)?.createdAt.toISOString() ?? null) : null,
       has_id_number: d.idNumberEnc !== null,
       id_number_last4: d.idNumberLast4,
       status: d.status,
@@ -376,6 +396,23 @@ export class AdminVerificationViews {
         ? (names.get(c.coaCheckedByStaffId) ?? 'Former staff')
         : null,
     };
+  }
+
+  /** The reason the last decision on this case was recorded with (its audit row). */
+  private async decisionReason(caseId: string, runner: Runner): Promise<string | null> {
+    const [row] = await runner
+      .select({ reason: schema.auditLog.reason })
+      .from(schema.auditLog)
+      .where(
+        and(
+          eq(schema.auditLog.entityType, 'verification_case'),
+          eq(schema.auditLog.entityId, caseId),
+          inArray(schema.auditLog.action, ['verification.decide', 'verification.decide_rereview']),
+        ),
+      )
+      .orderBy(desc(schema.auditLog.id))
+      .limit(1);
+    return row?.reason ?? null;
   }
 
   /** The files behind the documents (front and second photo), by id. */

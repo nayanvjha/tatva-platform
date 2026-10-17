@@ -2525,6 +2525,12 @@
               "null"
             ]
           },
+          "decision_reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "professional": {
             "type": "object",
             "properties": {
@@ -2699,6 +2705,13 @@
                     "deleted"
                   ]
                 },
+                "uploaded_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time"
+                },
                 "has_id_number": {
                   "type": "boolean"
                 },
@@ -2777,6 +2790,7 @@
                 "file_id",
                 "back_file_id",
                 "file_state",
+                "uploaded_at",
                 "has_id_number",
                 "id_number_last4",
                 "status",
@@ -3080,6 +3094,7 @@
           "decided",
           "decision_reason_code",
           "decision_note",
+          "decision_reason",
           "professional",
           "documents",
           "references",
@@ -3157,6 +3172,13 @@
               "blocked",
               "deleted"
             ]
+          },
+          "uploaded_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
           },
           "has_id_number": {
             "type": "boolean"
@@ -3236,6 +3258,7 @@
           "file_id",
           "back_file_id",
           "file_state",
+          "uploaded_at",
           "has_id_number",
           "id_number_last4",
           "status",
@@ -3456,6 +3479,12 @@
                   "null"
                 ]
               },
+              "decision_reason": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "professional": {
                 "type": "object",
                 "properties": {
@@ -3630,6 +3659,13 @@
                         "deleted"
                       ]
                     },
+                    "uploaded_at": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    },
                     "has_id_number": {
                       "type": "boolean"
                     },
@@ -3708,6 +3744,7 @@
                     "file_id",
                     "back_file_id",
                     "file_state",
+                    "uploaded_at",
                     "has_id_number",
                     "id_number_last4",
                     "status",
@@ -4011,6 +4048,7 @@
               "decided",
               "decision_reason_code",
               "decision_note",
+              "decision_reason",
               "professional",
               "documents",
               "references",

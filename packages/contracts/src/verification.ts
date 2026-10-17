@@ -621,6 +621,8 @@ export const AdminVerificationDocument = z
     file_id: id.nullable(),
     back_file_id: id.nullable(),
     file_state: z.enum(['scanning', 'ready', 'blocked', 'deleted']),
+    /** When the front photo was uploaded (the ADM-24 facts row, "uploaded ..."). */
+    uploaded_at: isoInstant.nullable(),
     has_id_number: z.boolean(),
     id_number_last4: z.string().nullable(),
     status: VerificationDocStatus,
@@ -672,6 +674,8 @@ export const AdminVerificationCase = z
     decided: StaffStamp.nullable(),
     decision_reason_code: VerificationReasonCode.nullable(),
     decision_note: z.string().nullable(),
+    /** The staff reason recorded with the decision (the audit row), for the read-only case. */
+    decision_reason: z.string().nullable(),
     professional: z
       .object({
         id,

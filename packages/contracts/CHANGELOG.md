@@ -163,6 +163,14 @@ Records every contract change with date and reason (08 §1.18).
 - OpenAPI: the five owner operations and seven staff operations, with a `staffSession` cookie scheme. The routes are
   built in phases 2.2 and 2.3; until then they answer 404.
 
+## 0.18.0 (17 October 2026, P7 verification, phase 2.7: console ADM-03 and ADM-24)
+
+- `AdminVerificationDocument.uploaded_at`: when the front photo was uploaded, for the ADM-24 facts row.
+- `AdminVerificationCase.decision_reason`: the staff reason recorded with the last decision (its audit row), shown on
+  the read-only case.
+- Route 6 `kind`: `re_review` also lists a pending initial case whose new copy has arrived, and `initial` leaves it
+  out, as ADM-03 labels such a case "Re-review" (D-P7-115).
+
 ## 0.17.0 (17 October 2026, P7 verification, phase 2.3: staff API, CLI and effects)
 
 - `DocumentDecision.aadhaar_unmasked` (optional `true`, only with `needs_more` and `document_type_not_accepted`): the

@@ -548,6 +548,9 @@ describe('POST /admin/verifications/{id}/decision (route 12)', () => {
     );
     expect(res.case).toMatchObject({ status: 'verified', decided: { name: 'Staff Person' } });
     expect(res.case.references.every((r) => r.erased_at !== null && r.name === null)).toBe(true);
+    // The read-only case shows the recorded reason and each photo's upload time (0.18.0).
+    expect(res.case.decision_reason).toBe('Every document checked and fine');
+    expect(res.case.documents.every((d) => d.uploaded_at !== null)).toBe(true);
 
     const self = await kit.self(p.token);
     expect(self).toMatchObject({
@@ -681,6 +684,13 @@ describe('POST /admin/verifications/{id}/decision (route 12)', () => {
         references: [{ replaces_index: 1, ...REF_C }],
       })
       .expect(200);
+    // ADM-03 reads a resubmitted initial case as "Re-review"; the Kind filter agrees (D-P7-115).
+    const ids = async (kind: string) =>
+      AdminVerificationList.parse(
+        (await get('ops', `?kind=${kind}`, null).expect(200)).body,
+      ).items.map((i) => i.id);
+    expect(await ids('re_review')).toContain(p.caseId);
+    expect(await ids('initial')).not.toContain(p.caseId);
     await cleanPhotos(p.caseId);
     await allGood(p.caseId);
     await decide('ops', p.caseId, { outcome: 'verified' }).expect(200);
