@@ -20,7 +20,7 @@ Manual verification end to end:
 | 2.5 | Screens P-06 and P-11, onboarding order, header chip (T28 to T30) | IMPLEMENTED (this record) |
 | 2.6 | Screen P-10 professional home (T31) | IMPLEMENTED (this record) |
 | 2.7 | Console ADM-03 and ADM-24 (T32, T33) | IMPLEMENTED (this record) |
-| 2.8 | End to end on staging and the phone, records (T34 to T37) | PLANNED |
+| 2.8 | End to end on staging and the phone, records (T34 to T37) | IMPLEMENTED (this record); phone test by the founder pending |
 
 ## Phase 2.1 (17 October 2026): data, settings, field encryption, contracts
 
@@ -417,4 +417,83 @@ D-P7-115 to D-P7-125. REVIEW for the founder: D-P7-115 (Re-review label and filt
 - **Playwright:** the stub API serves the queue rows (`e2e/stub-api.ts`, three pending); browser calls on ADM-24 are answered by `e2e/verification-routes.ts`. Tests that wait for the background queue read use `returnToTab()` (the event can fire before hydration).
 - **Decisions continue from D-P7-126.**
 - **Flakiness seen:** under a load average of 25 the known mobile `portfolio-editor` timeout and one API socket hang up, both green at `--concurrency=1`; Playwright clicks on `aria-disabled` buttons need `force: true` (the console disables by `aria-disabled` so reasons stay reachable).
+
+## Phase 2.8 (17 October 2026): end to end on staging and the phone, records
+
+| Item | Status | Where |
+|---|---|---|
+| T34 Maestro `verification-submit.yaml`: sign in with a test number, consent, name, professional, P-01 to P-05 with three photos (shared subflow), P-06 "Step 6 of 7" with the photo ID from the library and two references, Submit for review, P-07 with the toast "Submitted. We usually review within 24 hours." and the In review frame, "View status", P-11 In review. Green on the iOS simulator "Tatva walk" (1A7229A7, iPhone 16 Pro, iOS 18.6, development build 0c8804af) against the local API and worker: 9000000011, 9000000013, 9000000014 and, after the picker wait change, 9000000015 (125 steps) | IMPLEMENTED | `apps/mobile/.maestro/verification-submit.yaml`, `subflows/onboard-to-p06.yaml`, `subflows/reference.yaml` (D-P7-131) |
+| `onboarding-with-photo.yaml` follows the new order: the shared subflow to P-06, then Finish later to P-07 with the Work card. Green (9000000012, 73 steps) | IMPLEMENTED | same |
+| T36 local staff walk in the browser pane (console host `admin.localhost:3000`, `APP_ENV=local`): an ops account invited with `staff:cli` (a super admin already exists locally, so `staff:bootstrap` inserts nothing), password and TOTP set through the API, sign-in with two-step code; ADM-03 pending rows with age; ADM-24 access reason first; every document open a recorded read; "Show number" on a GST business proof (reason "Verification review") and "Show phone" on a reference (reason "Reference call"); both reference outcomes; Verify with a reason. The database then held the case `verified`, both reference contacts erased (`name_enc`, `phone_enc`, `phone_last4` null, `erased_at` set), and 12 audit rows for that case (`verification.read_private`, `file.read_private`, `verification.reveal_id_number`, `verification.reveal_reference_phone`, `verification.document_decide`, `verification.reference_update`, `verification.decide`) with no GSTIN, phone or reference name in `before`, `after` or `reason` | IMPLEMENTED | screenshots `local-adm03-*`, `local-adm24-*` |
+| Needs more: the photo ID "Needs a new copy" (Unreadable, with a note), Request more with the case reason; the phone showed the P-10 needs-more banner with the note and "Upload Government photo ID", P-11 "We need more from you." with the reason and note; P-06 resubmit with a new photo, "Send for review", P-11 In review with the three-step history; ADM-03 listed it as Re-review; staff accepted, confirmed both references and verified | IMPLEMENTED | `local-p10-needs-more`, `local-p11-needs-more`, `local-p06-resubmit*`, `local-p11-resubmitted`, `local-adm24-sent-back` |
+| Reject: "Details do not match the profile" with a note and an audit reason; the phone showed the P-10 "We couldn't verify your profile" banner, the Not approved chip, P-11 "Not approved on 17 Oct 2026" with the reason, the note, "Submit again" and "Their details have been erased" | IMPLEMENTED | `local-p10-rejected`, `local-p11-rejected`, `local-adm24-rejected` |
+| Approve: P-07 "This is your public profile", P-10 with the Verified chip (first session) and then the wordmark alone, real 7-day counts, P-11 "Verified on 17 Oct 2026" with the three dated public facts, P-13 card "Published" (the P-05 project is public; before verification it read "Published (not public yet)") | IMPLEMENTED | `local-p07-verified`, `local-p10-verified*`, `local-p11-verified*`, `local-p13-verified` |
+| CLI revoke (`verification:cli revoke`, reason code `spam`, ops) hid the profile and one published project: P-11 "Verification suspended on 17 Oct 2026", P-13 the suspended banner and "Published (not public yet)"; reinstate by the same staff member refused ("ask a colleague"), reinstate by another ops member restored Verified | IMPLEMENTED | `local-p11-suspended`, `local-p13-suspended`, `local-p11-reinstated` |
+| D-P7-103 device check (restored draft photo, owner view) | IMPLEMENTED on iOS (D-P7-132) | `local-p06-draft-restored`, `local-p06-own-view-restored` |
+| Fixes found by the walk: P-06 Continue in onboarding (D-P7-126), Home after P-07 Done (D-P7-127), P-11 public facts width (D-P7-128), uncalled references on a send-back (D-P7-129), undecided document on a rejected case (D-P7-130), each with a screen or kit test | IMPLEMENTED | `DocumentsScreen.tsx`, `onboarding/pro/preview.tsx`, `StatusParts.tsx`, `VerificationStatusScreen.tsx` |
+| T35 staging: `VERIFICATION_ENC_KEY`, `VERIFICATION_HMAC_KEY` (each `openssl rand -base64 32`, piped into `--set-from-stdin`, never printed; checked 32 bytes each and different) and `VERIFICATION_ENC_KEY_VERSION=1` on `api` only (the worker reads neither key); `main` pushed (2.1 to 2.8); api, worker and web deployed with `railway up`; all SUCCESS | IMPLEMENTED | deploy ids below |
+| Staging smoke: `/api/v1/health/ready` ready; routes 1 to 5 and the admin case, decision and reveal routes answer 401 signed out; a member session (9000000001, code read from Railway into a file, never printed) gets 200 on requirements (slots `photo_id`, `business_proof`, two references), status and dashboard (the keys and migration 0008 are live), 401 on the admin reads, 403 on an admin write; a foreign origin gets 403; the console `/verifications` sends a signed-out visitor to `/login?next=/verifications` | IMPLEMENTED | |
+| Staging staff walk (ADM-03, ADM-24) | BLOCKED: no staff account on staging (D-P6-116) | founder steps in `PART-2-TEST-SCRIPT.md` |
+| The phone: no EAS Update channel has a build to land on (only development-simulator builds exist) and TestFlight waits for Apple | NOT DONE (D-P6-117) | |
+| T37 records: this section, decision rows D-P7-126 to D-P7-132, `docs/development-phases.md`, `05-STATUS-AND-SEQUENCE.md`, `phases/PART-2-TEST-SCRIPT.md` | IMPLEMENTED | |
+
+Screenshots of the walks are in `TATVA-DOCS/17-BUILD-ROADMAP/phases/part2-screens/` (`maestro-*` from the flow, `local-*` from the walks). Compared with `tatva-pro-verification.html`, `tatva-admin-verification.html` and `tatva-home-navigation.html`: copy and states match the main sheets as built in 2.5 to 2.7, apart from the walk fixes above.
+
+### Tests and suites at the end of Part 2
+
+| Suite | Count |
+|---|---|
+| `@tatva/api` (vitest, real Postgres and SeaweedFS) | 303 tests, 35 files |
+| `@tatva/worker` | 35 tests, 5 files |
+| `@tatva/mobile` (jest) | 675 tests, 29 suites (671 before 2.8; 4 added, 1 extended) |
+| `@tatva/web` (vitest) | 194 tests, 10 files |
+| `@tatva/contracts` | 38 |
+| `@tatva/db` | 23 |
+| `@tatva/core` | 10 |
+| `@tatva/storage` | 6 |
+| `@tatva/tokens` | 4 |
+| Web Playwright (production build, desktop and mobile) | 146 passed, 2 skipped |
+| Maestro `verification-submit.yaml` and `onboarding-with-photo.yaml` (iOS simulator, local) | 2 flows, passed |
+
+`pnpm check`: format green; `pnpm turbo run lint typecheck test --concurrency=1` failed once on the known flake, `portfolio-editor` "the source sheet stays open under the picker" (`waitFor` timing under load); the file alone passed (62 of 62), the mobile suite rerun passed (675), and `pnpm check` then reported 32 of 32 tasks green.
+
+CI on the pushed `bbc89d1`: `images` green; `ci` failed in the web Playwright job on "Return after a decision" (desktop and mobile): the spec set the sessionStorage hand-off after `goto`, and on CI the first page hydrated late and took the notice before the reload. The spec now seeds it with `addInitScript` once per tab (test-only change; passes 6 of 6 with `--repeat-each 3`); see the docs commit for its CI run.
+
+### Staging deploys (17 Oct 2026, from `bbc89d1`)
+
+| Service | Deployment | Status |
+|---|---|---|
+| api | `e81ad859-62a8-4496-9aaa-07941de52c0e` | SUCCESS (pre-deploy migrated to 0008, roles, seeds 001 to 005) |
+| worker | `44507159-ceaa-4a83-b216-2709ebca4d45` | SUCCESS (J-08 SLA consumer and sweeper, J-10 and J-15 steps) |
+| web | `5201be97-8609-4341-a431-e03a14876ce5` | SUCCESS (console ADM-03 and ADM-24, contracts 0.18.0) |
+
+### Bypasses still on (staging)
+
+- Test sign-in: `OTP_TEST_NUMBERS` 9000000001 to 9000000003 with `OTP_TEST_CODE` (D-P0-01); production refuses it.
+- `SMS_PROVIDER=disabled` until MSG91 DLT templates exist (D-RW-08).
+- `SENTRY_DSN` unset on staging.
+- Every image waits for staff review (D-RW-04); verification photos are never moderated.
+- Verification keys are Railway variables, not a KMS (D-P7-02, accepted risk as D-RW-07).
+- The document standard is the interim `fd1-default-1` (the "Interim document standard" banner on ADM-24) until the founder confirms FD-1.
+
+### Known, not fixed in 2.8
+
+- ADM-03 shows "Decision saved. {name} has been notified." once more after an idle sign-out and sign-in in the same tab (the sessionStorage hand-off of D-P7-119 survives the sign-in). Harmless; clear it on sign-in in a later console change.
+- ADM-24 on a case rejected as a whole keeps an undecided document "Pending" (D-P7-130).
+- Metro on the external volume does not see file edits: restart it with `npx expo start --dev-client --clear` after changing app code before a simulator walk.
+
+### Open decisions for the founder
+
+REVIEW rows from Part 2 (51): D-P7-02, -03, -04, -05, -06, -13, -14, -19, -20, -21, -22, -25, -29, -30, -31, -36, -38, -46, -53, -56, -59, -70, -73, -76, -83, -84, -86 to -90, -95 to -100 (-99: the console's "photo or PDF" against the phone's photos-only line), -103 (Android check left), -106 to -109, -111, -113, -115, -117, -122, -123, and from 2.8 -126 (Continue on P-06), -129 (uncalled references copy), -130 (undecided document on reject). The ones that change what launches: -02 (keys without KMS), -03 and -25 (encrypted ID number with reveal, counsel L-10), -04 (Aadhaar), -05 (FD-1 standard), -13 (revoke by CLI only), -30 and -36 (counsel placeholder copy). Product questions P7-Q1 to P7-Q12 in `P7-PLAN.md` keep their built defaults; P7-Q10 (staging staff account) blocks the staging staff walk.
+
+## For Part 3 (P8 Discovery and public web)
+
+- **The verified-only rule is live.** `professionalPublic()` / `professionalPublicSql()` and `projectPublicSql()` decide who and what is public; P8's search and profile reads must use them, never `verification_status` alone. Revoke hides the profile and its published projects at once; reinstate restores both.
+- **Public facts:** route 4's `facts` (`VerificationFacts`: `verified_at`, `checked_doc_types`, `coa_checked_at`) is what H-33 shows; P-11 builds the same lines in `publicFacts()` (`VerificationStatusScreen.tsx`), so move that wording to `@tatva/core` when the web profile needs it.
+- **"View public page"** on P-07 and P-11 waits for the public page (D-P7-104); wire it in P8.
+- **Public photos:** still owner-only signed links (D-RW-03, D-P6-19); P8 decides how verified professionals' photos are served.
+- **Staging data:** 9000000001 ("Staging Pro") is a professional with a Draft project and no case; the local database has verified, rejected and suspended-then-reinstated professionals from the walks (numbers 9000000010 to 9000000015).
+- **Staff on staging** is still the founder step (SSH key, `staff-bootstrap`), needed for P8 moderation checks too.
+- **Decisions continue from D-P7-133** for any P7 follow-up; P8 starts its own series.
+- **Flakiness seen:** the mobile `portfolio-editor` picker test under load (green alone); Maestro taps on the system picker need the explicit wait for "Search your library" (in the flows now).
 

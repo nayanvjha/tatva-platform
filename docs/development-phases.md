@@ -23,7 +23,7 @@ Source of truth: `TATVA-DOCS/15-SOLO-EXECUTION/TATVA_DEVELOPMENT_SPECIFICATION_v
 | P4 Taxonomy and profiles | Categories, localities, professional onboarding and profile | 3 | Planned |
 | P5 Media | Picker, camera, presigned uploads, re-encode, moderation | 2.5 | Planned |
 | P6 Portfolio | Projects and images | 2.5 | **Ready for phone test (16 Oct 2026):** Part 1 phases 1.0 to 1.8 built; staging deployed; simulator walks done (see phase-06-implementation.md); staff step on staging and the iPhone run wait for the founder |
-| P7 Verification | Member and admin verification | 5 | Planned |
+| P7 Verification | Member and admin verification | 5 | **Ready for phone test (17 Oct 2026):** Part 2 phases 2.0 to 2.8 built; staging api, worker and web deployed with migration 0008 and the verification keys; Maestro verification submit green; staff verify, request more, reject, revoke and reinstate walked locally (see phase-07-implementation.md); the staging staff walk and the iPhone run wait for the founder |
 | P8 Discovery and public web | Native discovery, public profile pages, app links | 4.5 | Planned |
 | P9 Enquiry and messaging | Conversations, text messages | 3 | Planned |
 | P10 Safety | Block and report | 1.5 | Planned |

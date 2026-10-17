@@ -17,7 +17,7 @@ One Railway project, `tatva`, with two environments, `staging` and `production`.
 | `Redis` | Railway Redis template (Redis 8.2, password required, no `maxmemory`, so nothing is evicted) | Queues, rate limits, session cache. `VALKEY_URL` points at it |
 | `files` bucket | Railway Bucket | Private object storage for every file, both the private and media roles (D-RW-03) |
 
-Staging was created on 15 Oct 2026 (project `tatva`, environment `staging`, all in Singapore). Public host `edge-staging-19d3.up.railway.app`, console host `edge-admin-staging.up.railway.app`.
+Staging was created on 15 Oct 2026 (project `tatva`, environment `staging`, all in Singapore). Public host `edge-staging-19d3.up.railway.app`, console host `edge-admin-staging.up.railway.app`. The P7 verification keys (`VERIFICATION_ENC_KEY`, `VERIFICATION_HMAC_KEY`, `VERIFICATION_ENC_KEY_VERSION=1`) were set on staging `api` on 17 Oct 2026 before the deploy that ran migration 0008; the worker needs neither key. Production still needs its own, different keys.
 
 ### Service settings
 
