@@ -19,7 +19,7 @@ Manual verification end to end:
 | 2.4 | Kit additions, native and web (T26, T27) | IMPLEMENTED (this record) |
 | 2.5 | Screens P-06 and P-11, onboarding order, header chip (T28 to T30) | IMPLEMENTED (this record) |
 | 2.6 | Screen P-10 professional home (T31) | IMPLEMENTED (this record) |
-| 2.7 | Console ADM-03 and ADM-24 (T32, T33) | PLANNED |
+| 2.7 | Console ADM-03 and ADM-24 (T32, T33) | IMPLEMENTED (this record) |
 | 2.8 | End to end on staging and the phone, records (T34 to T37) | PLANNED |
 
 ## Phase 2.1 (17 October 2026): data, settings, field encryption, contracts
@@ -365,3 +365,56 @@ D-P7-106 to D-P7-114; D-P6-118 closed. REVIEW for the founder: D-P7-106 (header 
 - **The P-10 needs-more banner names documents from `DOC_LABEL`** and quotes the per-document note, or else the reason sentence. A note written in ADM-24's per-document control is what the professional reads on P-10 and P-11, so the console's live preview of that quote (`DocumentDecisionControl`) matches the phone.
 - **Decisions continue from D-P7-115.**
 - **Flakiness seen:** none in this phase (`--concurrency=1`). The known ones remain: mobile `portfolio-editor` timeout under load, one-off API 401 or socket hang up under load, the kit Playwright page needing the 90 second timeout.
+
+## Phase 2.7 (17 October 2026): console ADM-03 and ADM-24
+
+| Item | Status | Where |
+|---|---|---|
+| T32 ADM-03 replaces the "not built yet" Verifications page: Pending (oldest first), Needs more (the wait is on the professional, no late pill), Verified and Rejected (decided, by whom, the status pill); tab counts for Pending and Needs more; Kind, the "Past 24 hours" chip, search (300 ms pause or Enter, two characters at least) and "Clear filters"; the wait column sorts; pages of 50 with the range; "Open oldest" (the row in view that waited longest); the URL holds tab, Kind, chip, search, sort and page | IMPLEMENTED | `apps/web/src/app/console/(app)/verifications/page.tsx`, `columns.tsx`, `QueueToolbar.tsx`, `lib/verification-queue.ts` (D-P7-115, D-P7-116) |
+| ADM-03 states: loading (five skeleton rows, "Loading verifications"), error with nothing loaded ("We couldn't load the queue.", Try again keeps tab and filters), refresh failed with rows kept, stale on return, return after a decision (page-top success Banner, focus on the first row), offline (controls disabled, rows do not open), session ended (dialog, back to the same view), search no match, filtered empty, pending cleared, needs more empty, decided empty, long names and paging, 1024 (Submitted hidden, Documents folded into the cell), drawer, support forbidden (no read), keyboard `/`, `j`, `k`, Enter, `o` | IMPLEMENTED | `QueueClient.tsx`, `loading.tsx`, `components/verification/SessionEnded.tsx` (D-P7-117, D-P7-118, D-P7-119, D-P7-125) |
+| T33 ADM-24: the access reason before any case data (Cancel returns to the queue; kept 30 minutes per case in this tab), the case read in the browser with `X-Access-Reason`; header with one pill and the line; placeholder, sent back, re-review, duplicate, deletion and colleague notices; Profile (facts, re-review comparison, "Preview public profile", previous decisions; the 1024 summary strip with "Show profile details"); the private viewer (every open a new audited `GET /admin/files/{id}`, two photos paged, expiry after 5 minutes, reason asked again after 30, 404 read as removed, offline); Checks (one row per document with its pill and line, the per-document control on the selected row, "Show number" on the business proof, Photo ID rules, references with outcomes and "Show phone", the COA group for architects); the Checks summary first below 1024; the decision bar with the live status and the first unmet rule ("Reconnect to decide." offline); Verify, Request more and Reject dialogs with the server's 422 rule or failure inside; the decided bar with "Back to queue" and "Next case", the toast and the queue hand-off; colleague decided first (read-only, Reload); the decided read-only case (who decided, "Reason: ...", nothing selected); not available (404); support forbidden; session ended with the draft kept | IMPLEMENTED | `verifications/[id]/page.tsx`, `CaseWorkspace.tsx`, `CaseParts.tsx`, `useCaseViewer.ts`, `case.module.css`, `lib/verification-case.ts`, `lib/verification-session.ts` (D-P7-120, D-P7-122, D-P7-123, D-P7-124) |
+| Kit changes: `DocumentDecisionControl` gains `readOnly` and `onDraft` (a saved decision now wins over the blocked preset); the decision dialogs take `draft` and `onDraft`; `DocumentViewer` takes `idleNotice`; `ProfessionalCell` a `narrow` line; `AgeCell` a `tooltip` | IMPLEMENTED | `components/verification/*` |
+| `admin-client`: `adminRead` (browser GET with an optional access reason), `adminSend` with `accessReason`, `onSignedOut` and `isSignedOut` | IMPLEMENTED | `apps/web/src/lib/admin-client.ts` |
+| API: route 6 `kind` follows the "Re-review" label; route 7 adds `uploaded_at` per document and `decision_reason`; contracts 0.18.0, OpenAPI regenerated | IMPLEMENTED | `admin-verification-views.ts`, `packages/contracts` (D-P7-115, D-P7-121) |
+
+### Tests added in 2.7
+
+| Layer | Tests | Where |
+|---|---|---|
+| Web unit | 13 queue rules (URL parsing and building, captions, Kind label, document counts, short time in India time, pages, Open oldest, wait on the professional, change signature, empty states) and 16 case rules (header and pill, profile facts and strip, previous decisions, document lines, earlier acceptance, facts row, saved decisions with presets, decision input, Verify summary and re-review body, Request more items, colleague and 422 rules, notices, checks summary) | `src/lib/verification-queue.test.ts`, `src/lib/verification-case.test.ts` |
+| Web screens (ST-ADM-03, ST-ADM-24) | 20: every ADM-03 state the server renders (pending, needs more, verified, rejected, search and no match, filtered empty, cleared, needs more empty, decided empty, error, paging, support, loading, session dialog); ADM-24 access reason with no read, support, malformed id, header on time and late, profile and comparison, checks summary, preview panel, read-only control, decided viewer, fixtures valid against the contract | `src/app/console/verification-screens.test.tsx` |
+| Web Playwright (desktop and mobile) | ADM-03, 13 specs: pending, sort, tabs, filters and Clear filters, search, error, keyboard (desktop only), offline, stale, refresh failed, session ended, return after a decision, support. ADM-24, 14 specs: access reason first with no request and Cancel, opening with the reason on the case and photo reads, per-document decision with its recorded reason, reveals of a phone and a GSTIN each with its reason, reference outcome and COA check, approve to the queue notice, needs more, reject, a 422 rule, colleague decided first, decided read-only, offline, session ended with the draft, support | `e2e/verification-queue.spec.ts`, `e2e/verification-case.spec.ts`, helpers `e2e/verification-routes.ts`, stub queue in `e2e/stub-api.ts`, fixture `src/lib/verification-case.fixture.ts` |
+| Web Playwright, updated | The shell spec now opens Reports for the "not built yet" page | `e2e/hosts.spec.ts` |
+| API e2e | The Kind filter with a resubmitted case; `decision_reason` and `uploaded_at` on verify | `apps/api/test/admin-verification.e2e.test.ts` |
+
+That every reveal and every case or photo read writes an audit row is proven by the API e2e (2.3); the Playwright specs prove the console sends the reason those rows are written with (`X-Access-Reason` on the case read, each photo and each reveal; `X-Action-Reason` on each write).
+
+`pnpm check`: format green. The fully parallel run (load average about 25 from outside work) failed on the known mobile `portfolio-editor` timeout and one API test, `admin-verification.e2e` "answers 404 for an unknown or malformed id and 403 for support" (socket hang up); the rerun with `pnpm turbo run lint typecheck test --concurrency=1` was green, 32 of 32 tasks. Counts: API 303 in 35 files, mobile 671 in 29 suites, web 194 (145 before, 49 new), worker 35, contracts 38, db 23, core 10, storage 6, tokens 4. The web app was rebuilt and the whole Playwright suite run: 146 passed and 2 skipped (the pre-existing skip and the mobile keyboard spec) after the shell spec was updated.
+
+### Frames not built, with reasons
+
+- ADM-03: the 9 SUPERSEDED pattern frames (global-states and admin-shell, older columns and tab names; their behaviour rules are built), 2 MOTION and the A11Y layer (behaviour only: the skip link, sort arrow and live counts exist).
+- ADM-24: "Viewer, PDF page" (photos only, D-P5-02) and the Aadhaar-with-number facts row (pending founder) as the frame list says; "Person record" and "Open the other record" stay hidden until ADM-25 (P14, D-P7-28) while the duplicate banner shows; the global-states "Reason dialog reopened after sign-in" and the admin-shell "Rule conflict" (superseded; the draft is kept instead, D-P7-122, and the 422 shows in the dialog); 2 MOTION.
+- The decision guide frames 1 to 8 are the per-document control with each reason; they are covered by the control and the reason sentences, with no separate guide panel.
+
+### Where the plan and the code differ
+
+- The plan read the ADM-24 case on the server; it is read in the browser so the access reason travels in its header (D-P7-120).
+- The plan's case payload had no upload time or decision reason; contracts 0.18.0 add them (D-P7-121).
+- Route 6 `kind` changed meaning to match the sheet's label (D-P7-115).
+- At 768 the queue keeps the 1024 column rule rather than the sheet's sideways table with every column (D-P7-117).
+
+### Decisions
+
+D-P7-115 to D-P7-125. REVIEW for the founder: D-P7-115 (Re-review label and filter), D-P7-117 (768 columns), D-P7-122 (what the session-ended draft keeps), D-P7-123 (copy written for the build).
+
+## For phase 2.8
+
+- **Where things are:** ADM-03 at `/verifications`, ADM-24 at `/verifications/{id}` on the console host; the rail badge links there for ops and super admin. Revoke and reinstate remain CLI only (`verification:cli`).
+- **Local staff walk:** bootstrap a staff account with the CLI, sign in on the console host, open the queue, open a case (the access reason dialog comes first; the reason is kept 30 minutes per case in this tab, a reload asks again), open each document (a recorded read each time), "Show number" on the business proof and "Show phone" on a reference (each with its own reason, 30 an hour), record the references and, for an architect, the COA check, then Verify, Request more or Reject. After a decision the bar offers "Next case"; "Back to queue" shows the success banner. The walk needs `APP_ENV=local` so `/api/*` is rewritten to the API (next.config.ts).
+- **Photos:** the viewer shows the original verification photo through `GET /admin/files/{id}` (5-minute link). A photo that is still scanning keeps the case undecidable; walk only after the worker has processed the uploads.
+- **Contracts 0.18.0** are not on staging yet: deploy api and web together (route 7 now answers `uploaded_at` and `decision_reason`, which the console parses strictly).
+- **Playwright:** the stub API serves the queue rows (`e2e/stub-api.ts`, three pending); browser calls on ADM-24 are answered by `e2e/verification-routes.ts`. Tests that wait for the background queue read use `returnToTab()` (the event can fire before hydration).
+- **Decisions continue from D-P7-126.**
+- **Flakiness seen:** under a load average of 25 the known mobile `portfolio-editor` timeout and one API socket hang up, both green at `--concurrency=1`; Playwright clicks on `aria-disabled` buttons need `force: true` (the console disables by `aria-disabled` so reasons stay reachable).
+
