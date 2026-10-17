@@ -132,10 +132,13 @@ test.describe('ADM-03 verification queue (P7 phase 2.7)', () => {
     test.skip(isMobile, 'Keyboard shortcuts are a desktop console behaviour (D-P7-27).');
     await page.goto(QUEUE);
     await page.locator('body').click({ position: { x: 5, y: 5 } });
-    await page.keyboard.press('/');
-    await expect(
-      page.getByRole('searchbox', { name: 'Search by professional or business name' }),
-    ).toBeFocused();
+    // The shortcut listener attaches on hydration, which can come after `goto` resolves (seen on
+    // CI after phase 2.8): press again until it takes.
+    const search = page.getByRole('searchbox', { name: 'Search by professional or business name' });
+    await expect(async () => {
+      await page.keyboard.press('/');
+      await expect(search).toBeFocused({ timeout: 500 });
+    }).toPass({ timeout: 10_000 });
     await page.locator('h1').click();
     await page.keyboard.press('j');
     await expect(table(page).getByRole('link', { name: 'Anil Verma Interiors' })).toBeFocused();
