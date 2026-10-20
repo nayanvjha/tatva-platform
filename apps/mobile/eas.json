@@ -58,7 +58,13 @@
       "ios": {}
     },
     "testflight": {
-      "ios": {}
+      "ios": {
+        "ascAppId": "6824857337",
+        "appleTeamId": "7577QZ45L3",
+        "ascApiKeyPath": "/Volumes/Crucial/Tatva/AuthKey_A669MNS55F.p8",
+        "ascApiKeyIssuerId": "80b0d237-8805-4dd7-9e56-1d593eb3d014",
+        "ascApiKeyId": "A669MNS55F"
+      }
     }
   }
 }
