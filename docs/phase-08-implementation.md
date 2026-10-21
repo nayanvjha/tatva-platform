@@ -15,7 +15,7 @@ Discovery in the app and the public web profile:
 |---|---|---|
 | 3.0 | Detailed plan and design extraction (no code) | IMPLEMENTED (`P8-PLAN.md`, `.p8-design-frames.txt`) |
 | 3.1 | Data, contracts and pure rules (T01 to T08) | IMPLEMENTED (this record) |
-| 3.2 | Discovery API: list, search, suggestions, limits, events (T09 to T14) | NOT STARTED |
+| 3.2 | Discovery API: list, search, suggestions, limits, events (T09 to T14) | IMPLEMENTED (this record) |
 | 3.3 | Profile, project and home API, public photo serving (T15 to T19) | NOT STARTED |
 | 3.4 | Sitemap backend, leads, erasure, sizes (T20 to T24) | NOT STARTED |
 | 3.5 | Kit additions, native and web (T25, T26) | NOT STARTED |
@@ -86,3 +86,52 @@ None in 3.1: there are no screens in this phase.
 - **Local env:** `apps/api/.env` now holds generated `DISCOVERY_CURSOR_KEY` and `WEB_FORWARD_SECRET` values (gitignored).
 - **Test environment:** SeaweedFS died twice during this phase (`InternalError`, then connection refused). Restart it with `pkill -f "weed server -dir="` and `bash infra/local/up.sh`, or run the `weed server` command from `up.sh` directly. A stale SeaweedFS also fails the worker suite under `pnpm check`, which aborts the mobile tasks with it.
 - **App links:** the Apple team id is known (`7577QZ45L3`, D-P8-48); Android signing and the production domain are still missing.
+
+## Phase 3.2 (21 October 2026): discovery API
+
+| Item | Status | Where |
+|---|---|---|
+| T09 Module `discovery` (controller, service, module) registered in `AppModule`; read-only transaction with `statement_timeout` from `discovery.timeouts`, a cancelled statement answers 503 with `Retry-After` (D-P8-13, D-P8-60); 503 when `DISCOVERY_CURSOR_KEY` is unset (local only, D-P8-54) | IMPLEMENTED | `apps/api/src/modules/discovery/discovery.{module,controller,service}.ts` |
+| T10 `GET /professionals`: structured filters (category by slug or id, up to 5 localities, `years_min`), `count_only`, `limit` 20 to 50, signed cursor; unknown category or locality 400 (D-P8-56); page-one `meta` with `ORDERING_EXPLAINED`, `result_count`, `match` (D-P8-61); cards from one query (`cards.ts`, D-P8-59) with signed cover links (`images.ts`, D-P8-20) | IMPLEMENTED | `discovery.service.ts`, `cards.ts`, `images.ts` |
+| T11 `POST /professionals/search`: normalised text in the body only, `digits_not_allowed`, cursor bound to the text and filters, `meta.match` from the best category, service, locality or name match (`match.ts`), Origin rule (D-P8-12, D-P8-55) | IMPLEMENTED | `discovery.controller.ts`, `match.ts` |
+| T12 Zero-result suggestions: up to five listed related categories with counts, `all_gurugram` without the locality filter (D-P8-10) | IMPLEMENTED | `match.ts` `suggestions` |
+| T13 L-13 shared bucket from `limits.rate.search_per_ip_min` (D-P8-58); the limiter keys guests by the signed forwarded visitor IP when present (D-P8-24) | IMPLEMENTED | `common/rate-limit/*`, `common/http/client-ip.ts` |
+| T14 Server events `search_performed` (page one, never `count_only`) and `search_no_results`, guest or member actor, `query_length` only | IMPLEMENTED | `discovery.service.ts` `searchEvents` |
+| `X-Robots-Tag: noindex` on every API response (D-P8-57) | IMPLEMENTED | `app.factory.ts` |
+
+### Tests added in 3.2
+
+| Suite | Tests |
+|---|---|
+| `apps/api/test/discovery.e2e.test.ts` (13) | verified-only list with unverified, suspended, deletion-pending, revoked and deleted professionals absent and no private field in the body; category by slug and id with primary holders first; localities in request order; experience; `count_only`; refusals (`q`, `availability`, unknown category and locality, six localities, band, page size); cursor paging, tampering and reuse with other filters; suggestions at zero; professionals see their own card; search by name, category and locality without echoing the text; `digits_not_allowed`, short text, unknown field; text-bound cursor; Origin refusal; events carry `query_length` only; L-13 shared by both routes from settings, a second forwarded visitor has its own bucket, a forged signature is ignored |
+| `apps/api/src/modules/discovery/discovery.service.test.ts` (2) | 503 without the cursor key; statement timeout to 503 with `Retry-After` |
+| `apps/api/src/common/http/client-ip.test.ts` (2) | signed forward this minute or the last; forged, stale, unsigned, wrong-secret, malformed and no-secret cases fall back to `req.ip` |
+| `route-coverage.test.ts` | lists `GET /api/v1/professionals optional` and `POST /api/v1/professionals/search optional` |
+
+`pnpm check`: 32 of 32 tasks green. API 343, worker 42, web 194; mobile 675 (unchanged, cached).
+
+### Where the plan and the code differ
+
+- **Search origins:** D-P8-12 left the allow list open; it is `ADMIN_ORIGINS` until the public site has a search form (D-P8-55).
+- **Image sizes:** card covers carry `width` and `height` null until phase 3.4 writes `variants_meta`; the contract allows null.
+- **Statement timeout:** it is unit-tested with a cancelled-statement error, not triggered against PostgreSQL. Phase 3.10 measures real timings at 10,000 profiles.
+
+### Frames not built, with reasons
+
+None: no screens in this phase.
+
+### Decisions
+
+D-P8-55 to D-P8-61.
+
+## For phase 3.3
+
+- **Public images:** `images.ts` `publicImage(storage, { variants, variants_meta }, 'display' | 'thumb', alt)` signs a derivative, preferring the crop derivative. The caller must have checked visibility first.
+  - `cards.ts` shows the SQL for the approved-cover rule and the latest-public-project cover; reuse it for H-32 projects and H-34 images.
+  - D-P8-21's stable route `GET /public/images/{fileId}/{variant}` is still to build, in 3.3.
+- **Timestamps:** `isoSql(column)` in `cards.ts` formats a timestamp column as the API's ISO instant. The raw postgres.js client returns timestamps as strings.
+- **Route order:** the discovery controller sits at `professionals`. `GET /professionals/{slug}` must not catch `professionals/me...` routes (owned by `ProfessionalsController`) or `search`. Reserved slugs `me`, `search` and `former-*` answer 404 (`isReservedSlug` in contracts).
+- **Viewer actor:** read it from `req.actor` (`{ kind: 'guest' }` or `{ kind: 'user', userId, activeRole, status }`) for the `viewer` object (D-P8-19).
+- **Limits:** L-14 is `profile_read_per_ip_min` (60) with `limitSetting`, as L-13 is built.
+- **Seeding for tests:** `test/discovery.e2e.test.ts` shows how to make verified, suspended, deletion-pending, revoked and deleted professionals. Revocation needs a staff row (`professionals_vsuspension_ck`).
+- **Test environment:** SeaweedFS stayed up for this phase when run as a tracked `weed server` process.
