@@ -10,6 +10,7 @@ import { AdminFilesModule } from './modules/admin-files/admin-files.module';
 import { FilesModule } from './modules/files/files.module';
 import { HomeownerModule } from './modules/homeowner/homeowner.module';
 import { DeletionModule } from './modules/deletion/deletion.module';
+import { DiscoveryModule } from './modules/discovery/discovery.module';
 import { EventsModule } from './modules/events/events.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
 import { ProfessionalsModule } from './modules/professionals/professionals.module';
@@ -40,6 +41,7 @@ export const FEATURE_MODULES: Type[] = [
   StaffModule,
   VerificationModule,
   AdminVerificationModule,
+  DiscoveryModule,
 ];
 
 @Module({})

@@ -34,7 +34,7 @@ describe('route coverage', () => {
     }
   });
 
-  it('exposes exactly the declared surface (P1 platform to P7 verification owner routes)', () => {
+  it('exposes exactly the declared surface (P1 platform to P8 discovery routes)', () => {
     const surface = h.app
       .get(RouteCatalogue)
       .routes()
@@ -65,6 +65,7 @@ describe('route coverage', () => {
       'GET /api/v1/me/deletion-preview session',
       'GET /api/v1/me/homeowner-profile session',
       'GET /api/v1/notifications session',
+      'GET /api/v1/professionals optional',
       'GET /api/v1/professionals/me session',
       'GET /api/v1/professionals/me/dashboard session',
       'GET /api/v1/professionals/me/portfolio-projects session',
@@ -117,6 +118,7 @@ describe('route coverage', () => {
       'POST /api/v1/professionals/me/portfolio-projects/:id/images session',
       'POST /api/v1/professionals/me/verification session',
       'POST /api/v1/professionals/me/verification/documents session',
+      'POST /api/v1/professionals/search optional',
       'PUT /api/v1/professionals/me/localities session',
       'PUT /api/v1/professionals/me/services session',
     ]);
