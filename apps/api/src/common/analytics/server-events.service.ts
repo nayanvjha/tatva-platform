@@ -17,7 +17,8 @@ export const SERVER_EVENT_SCHEMA_VERSION = 1;
 /** A member acting (the default shape every P6 and P7 owner write passes). */
 export interface UserEventActor {
   userId: string;
-  role: 'homeowner' | 'professional';
+  /** Null for a member who has not chosen a role yet (P8 public reads). */
+  role: 'homeowner' | 'professional' | null;
 }
 /** A staff member acting (D-P7-35): `staff_id` set, never forwarded (`analytics_staff_ck`). */
 export interface StaffEventActor {

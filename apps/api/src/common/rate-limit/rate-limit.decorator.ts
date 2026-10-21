@@ -5,6 +5,11 @@ export interface RateLimitPolicy {
   limit: number;
   windowS: number;
   key: 'ip' | 'user';
+  /**
+   * A key of `settings.limits.rate` that overrides `limit` (08 §1.13 values live in settings,
+   * DISCOVERY-018 rule 1); `limit` is the fallback when the key is missing.
+   */
+  limitSetting?: string;
 }
 
 export const RATE_LIMIT_KEY = 'tatva:rate-limit';

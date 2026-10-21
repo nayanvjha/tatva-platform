@@ -33,6 +33,8 @@ export function configureApp(app: NestExpressApplication): NestExpressApplicatio
   app.use((_req: Request, res: Response, next: NextFunction) => {
     // Default for every response; public cacheable endpoints override per route.
     res.setHeader('Cache-Control', 'no-store');
+    // No API response is ever a search result page (SEO-008 rule 3).
+    res.setHeader('X-Robots-Tag', 'noindex');
     next();
   });
   app.use(requireJsonBody);
