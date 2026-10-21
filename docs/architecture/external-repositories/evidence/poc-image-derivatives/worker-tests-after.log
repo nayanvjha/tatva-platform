@@ -1,0 +1,22 @@
+
+> @tatva/worker@0.1.0 test /Volumes/Crucial/Tatva/tatva-platform/apps/worker
+> vitest run
+
+
+ RUN  v3.2.7 /Volumes/Crucial/Tatva/tatva-platform/apps/worker
+
+ ✓ src/media/derivatives.test.ts (7 tests) 19831ms
+   ✓ encodeDerivative > gives the same bytes as the code it replaced, for a plain photo and a noisy 12 MP one  14667ms
+   ✓ encodeDerivative > walks the ladder until the display fits the budget, never enlarging  4446ms
+ ✓ test/media.test.ts (10 tests) 9885ms
+   ✓ J-12 processing > keeps the display image at or under 1.5 MB even for a large noisy photo  8621ms
+ ✓ test/portfolio.test.ts (14 tests) 1506ms
+ ✓ test/verification.test.ts (6 tests) 849ms
+ ✓ test/purge.test.ts (3 tests) 638ms
+ ✓ test/deletion.test.ts (2 tests) 875ms
+
+ Test Files  6 passed (6)
+      Tests  42 passed (42)
+   Start at  01:18:48
+   Duration  37.30s (transform 216ms, setup 0ms, collect 1.91s, tests 33.58s, environment 1ms, prepare 422ms)
+

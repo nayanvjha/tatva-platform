@@ -1,0 +1,338 @@
+{
+  "database": {
+    "advisory-count": 1348,
+    "last-commit": "e6f94f3760d5e6c54c1b05f204002263bc025524",
+    "last-updated": "2026-10-20T21:24:19+02:00"
+  },
+  "lockfile": { "dependency-count": 458 },
+  "settings": {
+    "target_arch": [],
+    "target_os": [],
+    "severity": null,
+    "ignore": [],
+    "informational_warnings": ["unmaintained", "unsound", "notice"]
+  },
+  "vulnerabilities": {
+    "found": true,
+    "count": 3,
+    "list": [
+      {
+        "advisory": {
+          "id": "RUSTSEC-2026-0382",
+          "package": "rustls-webpki",
+          "title": "Certificate verification may accept distrusted intermediates",
+          "description": "Affected versions may accept certificate paths containing distrusted emSign\nintermediate public keys when the configured trust anchors allow such paths.\nThe private keys corresponding to these intermediates are now well known.\n\nVersions 0.103.16 and 0.104.0-alpha.8 reject paths containing these public keys.",
+          "date": "2026-10-20",
+          "aliases": ["CVE-2026-111943"],
+          "related": [],
+          "collection": "crates",
+          "categories": ["crypto-failure"],
+          "keywords": ["certificate", "distrust", "x509"],
+          "cvss": null,
+          "informational": null,
+          "references": [
+            "https://emudhra.we-have-a-problem.com/",
+            "https://bugzilla.mozilla.org/show_bug.cgi?id=2083449"
+          ],
+          "source": null,
+          "url": "https://github.com/rustls/webpki/pull/546",
+          "withdrawn": null,
+          "license": "CC0-1.0",
+          "expect-deleted": false
+        },
+        "versions": {
+          "patched": [">=0.103.16, <0.104.0-alpha.1", ">=0.104.0-alpha.8"],
+          "unaffected": []
+        },
+        "affected": null,
+        "package": {
+          "name": "rustls-webpki",
+          "version": "0.103.15",
+          "source": "registry+https://github.com/rust-lang/crates.io-index",
+          "checksum": "f3c3cf1d8b1e7d4927e2d154c3fcb02979afb9939629c62cd9048d4f07b60ac2",
+          "dependencies": [
+            {
+              "name": "ring",
+              "version": "0.17.14",
+              "source": "registry+https://github.com/rust-lang/crates.io-index"
+            },
+            {
+              "name": "rustls-pki-types",
+              "version": "1.15.1",
+              "source": "registry+https://github.com/rust-lang/crates.io-index"
+            },
+            {
+              "name": "untrusted",
+              "version": "0.9.0",
+              "source": "registry+https://github.com/rust-lang/crates.io-index"
+            }
+          ],
+          "replace": null
+        }
+      },
+      {
+        "advisory": {
+          "id": "RUSTSEC-2026-0383",
+          "package": "webpki-root-certs",
+          "title": "Bundled root certificates allow trust in distrusted emSign intermediates",
+          "description": "Affected versions include `emSign ECC Root CA - G3`, which can allow certificate\npaths through distrusted emSign intermediates.\n\nAffected versions may accept certificate paths containing distrusted emSign\nintermediate public keys. The private keys corresponding to these intermediates\nare now well known.\n\nVersion 1.0.10+ removes this root.",
+          "date": "2026-10-19",
+          "aliases": ["CVE-2026-111943"],
+          "related": [],
+          "collection": "crates",
+          "categories": ["crypto-failure"],
+          "keywords": ["certificate", "distrust", "x509"],
+          "cvss": null,
+          "informational": null,
+          "references": [
+            "https://emudhra.we-have-a-problem.com/",
+            "https://bugzilla.mozilla.org/show_bug.cgi?id=2083449"
+          ],
+          "source": null,
+          "url": "https://github.com/rustls/webpki-roots/pull/133",
+          "withdrawn": null,
+          "license": "CC0-1.0",
+          "expect-deleted": false
+        },
+        "versions": { "patched": [">=1.0.10"], "unaffected": [] },
+        "affected": null,
+        "package": {
+          "name": "webpki-root-certs",
+          "version": "1.0.9",
+          "source": "registry+https://github.com/rust-lang/crates.io-index",
+          "checksum": "b96554aa2acc8ccdb7e1c9a58a7a68dd5d13bccc69cd124cb09406db612a1c9b",
+          "dependencies": [
+            {
+              "name": "rustls-pki-types",
+              "version": "1.15.1",
+              "source": "registry+https://github.com/rust-lang/crates.io-index"
+            }
+          ],
+          "replace": null
+        }
+      },
+      {
+        "advisory": {
+          "id": "RUSTSEC-2026-0381",
+          "package": "webpki-roots",
+          "title": "Bundled root certificates allow trust in distrusted emSign intermediates",
+          "description": "Affected versions include `emSign ECC Root CA - G3`, which can allow certificate\npaths through distrusted emSign intermediates.\n\nAffected versions may accept certificate paths containing distrusted emSign\nintermediate public keys. The private keys corresponding to these intermediates\nare now well known.\n\nVersion 1.0.10+ removes this root.",
+          "date": "2026-10-19",
+          "aliases": ["CVE-2026-111943"],
+          "related": [],
+          "collection": "crates",
+          "categories": ["crypto-failure"],
+          "keywords": ["certificate", "distrust", "x509"],
+          "cvss": null,
+          "informational": null,
+          "references": [
+            "https://emudhra.we-have-a-problem.com/",
+            "https://bugzilla.mozilla.org/show_bug.cgi?id=2083449"
+          ],
+          "source": null,
+          "url": "https://github.com/rustls/webpki-roots/pull/133",
+          "withdrawn": null,
+          "license": "CC0-1.0",
+          "expect-deleted": false
+        },
+        "versions": { "patched": [">=1.0.10"], "unaffected": [] },
+        "affected": null,
+        "package": {
+          "name": "webpki-roots",
+          "version": "1.0.9",
+          "source": "registry+https://github.com/rust-lang/crates.io-index",
+          "checksum": "7dcd9d09a39985f5344844e66b0c530a33843579125f23e21e9f0f220850f22a",
+          "dependencies": [
+            {
+              "name": "rustls-pki-types",
+              "version": "1.15.1",
+              "source": "registry+https://github.com/rust-lang/crates.io-index"
+            }
+          ],
+          "replace": null
+        }
+      }
+    ]
+  },
+  "warnings": {
+    "unmaintained": [
+      {
+        "kind": "unmaintained",
+        "package": {
+          "name": "zbus_names",
+          "version": "4.3.4",
+          "source": "registry+https://github.com/rust-lang/crates.io-index",
+          "checksum": "d8bf88b4a3ff53e883001e0e0115b297a9d53c31b9c1edd2bfdd853e3428624e",
+          "dependencies": [
+            {
+              "name": "serde",
+              "version": "1.0.229",
+              "source": "registry+https://github.com/rust-lang/crates.io-index"
+            },
+            {
+              "name": "winnow",
+              "version": "1.0.4",
+              "source": "registry+https://github.com/rust-lang/crates.io-index"
+            },
+            {
+              "name": "zvariant",
+              "version": "5.15.0",
+              "source": "registry+https://github.com/rust-lang/crates.io-index"
+            }
+          ],
+          "replace": null
+        },
+        "advisory": {
+          "id": "RUSTSEC-2026-0371",
+          "package": "zbus_names",
+          "title": "`zbus_names` is unmaintained",
+          "description": "The `zbus_names` crate is no longer maintained as a standalone crate.\n\nIt has been merged into [`zbus`](https://crates.io/crates/zbus) starting with version `6.0.0`, as its `names` module.\n\nUsers should migrate to [`zbus`](https://crates.io/crates/zbus), with its default features disabled if they only need the D-Bus name types.",
+          "date": "2026-10-16",
+          "aliases": [],
+          "related": [],
+          "collection": "crates",
+          "categories": [],
+          "keywords": [],
+          "cvss": null,
+          "informational": "unmaintained",
+          "references": [],
+          "source": null,
+          "url": "https://github.com/z-galaxy/zbus/issues/2043",
+          "withdrawn": null,
+          "license": "CC0-1.0",
+          "expect-deleted": false
+        },
+        "affected": null,
+        "versions": { "patched": [], "unaffected": [] }
+      },
+      {
+        "kind": "unmaintained",
+        "package": {
+          "name": "zvariant",
+          "version": "5.15.0",
+          "source": "registry+https://github.com/rust-lang/crates.io-index",
+          "checksum": "c1d34c27cc6cdd1f458427519dd6b8612f7b7e3f7b9a0b2355d041dda9869147",
+          "dependencies": [
+            {
+              "name": "endi",
+              "version": "1.1.1",
+              "source": "registry+https://github.com/rust-lang/crates.io-index"
+            },
+            {
+              "name": "enumflags2",
+              "version": "0.7.12",
+              "source": "registry+https://github.com/rust-lang/crates.io-index"
+            },
+            {
+              "name": "serde",
+              "version": "1.0.229",
+              "source": "registry+https://github.com/rust-lang/crates.io-index"
+            },
+            {
+              "name": "winnow",
+              "version": "1.0.4",
+              "source": "registry+https://github.com/rust-lang/crates.io-index"
+            },
+            {
+              "name": "zcheapstr",
+              "version": "1.1.0",
+              "source": "registry+https://github.com/rust-lang/crates.io-index"
+            },
+            {
+              "name": "zvariant_derive",
+              "version": "5.15.0",
+              "source": "registry+https://github.com/rust-lang/crates.io-index"
+            },
+            {
+              "name": "zvariant_utils",
+              "version": "4.2.0",
+              "source": "registry+https://github.com/rust-lang/crates.io-index"
+            }
+          ],
+          "replace": null
+        },
+        "advisory": {
+          "id": "RUSTSEC-2026-0370",
+          "package": "zvariant",
+          "title": "`zvariant` is unmaintained",
+          "description": "The `zvariant` crate is no longer maintained as a standalone crate.\n\nIt has been merged into [`zbus`](https://crates.io/crates/zbus) starting with version `6.0.0`, as its `wire` module.\n\nUsers should migrate to [`zbus`](https://crates.io/crates/zbus), with its default features disabled if they only need the D-Bus wire format. Users of the GVariant format should migrate to [`zgvariant`](https://crates.io/crates/zgvariant).",
+          "date": "2026-10-16",
+          "aliases": [],
+          "related": [],
+          "collection": "crates",
+          "categories": [],
+          "keywords": [],
+          "cvss": null,
+          "informational": "unmaintained",
+          "references": [],
+          "source": null,
+          "url": "https://github.com/z-galaxy/zbus/issues/2043",
+          "withdrawn": null,
+          "license": "CC0-1.0",
+          "expect-deleted": false
+        },
+        "affected": null,
+        "versions": { "patched": [], "unaffected": [] }
+      },
+      {
+        "kind": "unmaintained",
+        "package": {
+          "name": "zvariant_derive",
+          "version": "5.15.0",
+          "source": "registry+https://github.com/rust-lang/crates.io-index",
+          "checksum": "864155e69b4352db0c7f374917bf45d1e0c8d17659c8b3dbf9795f3673f8c497",
+          "dependencies": [
+            {
+              "name": "proc-macro-crate",
+              "version": "3.5.0",
+              "source": "registry+https://github.com/rust-lang/crates.io-index"
+            },
+            {
+              "name": "proc-macro2",
+              "version": "1.0.107",
+              "source": "registry+https://github.com/rust-lang/crates.io-index"
+            },
+            {
+              "name": "quote",
+              "version": "1.0.47",
+              "source": "registry+https://github.com/rust-lang/crates.io-index"
+            },
+            {
+              "name": "syn",
+              "version": "3.0.7",
+              "source": "registry+https://github.com/rust-lang/crates.io-index"
+            },
+            {
+              "name": "zvariant_utils",
+              "version": "4.2.0",
+              "source": "registry+https://github.com/rust-lang/crates.io-index"
+            }
+          ],
+          "replace": null
+        },
+        "advisory": {
+          "id": "RUSTSEC-2026-0372",
+          "package": "zvariant_derive",
+          "title": "`zvariant_derive` is unmaintained",
+          "description": "The `zvariant_derive` crate is no longer maintained as a standalone crate.\n\nIts derive macros are provided by [`zbus`](https://crates.io/crates/zbus) starting with version `6.0.0`.\n\nUsers should migrate to [`zbus`](https://crates.io/crates/zbus), with its default features disabled if they only need the D-Bus wire format.",
+          "date": "2026-10-16",
+          "aliases": [],
+          "related": [],
+          "collection": "crates",
+          "categories": [],
+          "keywords": [],
+          "cvss": null,
+          "informational": "unmaintained",
+          "references": [],
+          "source": null,
+          "url": "https://github.com/z-galaxy/zbus/issues/2043",
+          "withdrawn": null,
+          "license": "CC0-1.0",
+          "expect-deleted": false
+        },
+        "affected": null,
+        "versions": { "patched": [], "unaffected": [] }
+      }
+    ]
+  }
+}
