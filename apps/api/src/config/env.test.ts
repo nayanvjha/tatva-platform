@@ -18,6 +18,13 @@ const verificationKeys = {
   VERIFICATION_HMAC_KEY: Buffer.alloc(32, 4).toString('base64'),
 };
 
+/** Fixed test values: deployed environments also carry the discovery keys (D-P8-08, D-P8-24). */
+const discoveryKeys = {
+  DISCOVERY_CURSOR_KEY: Buffer.alloc(32, 5).toString('base64'),
+  WEB_FORWARD_SECRET: Buffer.alloc(32, 6).toString('base64'),
+};
+const deployedKeys = { ...verificationKeys, ...discoveryKeys };
+
 describe('loadEnv', () => {
   it('parses a valid local environment with defaults', () => {
     const env = loadEnv(base);
@@ -45,7 +52,7 @@ describe('loadEnv', () => {
     expect(
       loadEnv({
         ...base,
-        ...verificationKeys,
+        ...deployedKeys,
         APP_ENV: 'production',
         DATABASE_URL: 'postgres://u@rds.example:5432/tatva?sslmode=require',
         SENTRY_DSN: 'https://key@o0.ingest.sentry.io/1',
@@ -69,7 +76,7 @@ describe('loadEnv', () => {
   it('lets staging run without SMS or Sentry, never production (D-RW-08)', () => {
     const staging = {
       ...base,
-      ...verificationKeys,
+      ...deployedKeys,
       APP_ENV: 'staging',
       DATABASE_URL: 'postgres://u@db.example:5432/tatva?sslmode=require',
       TRUST_PROXY_HOPS: '2',
@@ -101,7 +108,7 @@ describe('loadEnv', () => {
   it('checks storage by provider when deployed (D-RW-03)', () => {
     const deployed = {
       ...base,
-      ...verificationKeys,
+      ...deployedKeys,
       APP_ENV: 'production',
       DATABASE_URL: 'postgres://u@db.example:5432/tatva?sslmode=require',
       SENTRY_DSN: 'https://key@o0.ingest.sentry.io/1',
@@ -141,7 +148,7 @@ describe('loadEnv', () => {
       S3_SECRET_ACCESS_KEY: 'x'.repeat(20),
     };
     expect(() => loadEnv(staging)).toThrow(/VERIFICATION_ENC_KEY[\s\S]*VERIFICATION_HMAC_KEY/);
-    expect(loadEnv({ ...staging, ...verificationKeys }).VERIFICATION_ENC_KEY_VERSION).toBe(1);
+    expect(loadEnv({ ...staging, ...deployedKeys }).VERIFICATION_ENC_KEY_VERSION).toBe(1);
     // Locally the pair may be absent (or empty, as copied from .env.example), never half present.
     expect(loadEnv(base).VERIFICATION_ENC_KEY).toBeUndefined();
     expect(
@@ -152,13 +159,13 @@ describe('loadEnv', () => {
       loadEnv({ ...base, VERIFICATION_ENC_KEY: verificationKeys.VERIFICATION_ENC_KEY }),
     ).toThrow(/set both/);
     // Not base64 of 32 bytes; the same key for both jobs.
-    expect(() => loadEnv({ ...base, ...verificationKeys, VERIFICATION_HMAC_KEY: 'short' })).toThrow(
+    expect(() => loadEnv({ ...base, ...deployedKeys, VERIFICATION_HMAC_KEY: 'short' })).toThrow(
       /VERIFICATION_HMAC_KEY: must be 32 bytes/,
     );
     expect(() =>
       loadEnv({
         ...base,
-        ...verificationKeys,
+        ...deployedKeys,
         VERIFICATION_HMAC_KEY: verificationKeys.VERIFICATION_ENC_KEY,
       }),
     ).toThrow(/must differ/);
@@ -168,7 +175,7 @@ describe('loadEnv', () => {
     const old = Buffer.alloc(32, 5).toString('base64');
     const env = loadEnv({
       ...base,
-      ...verificationKeys,
+      ...deployedKeys,
       VERIFICATION_ENC_KEY_VERSION: '2',
       VERIFICATION_ENC_KEY_PREVIOUS: `1:${old}`,
     });
@@ -176,10 +183,10 @@ describe('loadEnv', () => {
       { version: 1, key: Buffer.alloc(32, 5) },
     ]);
     expect(() =>
-      loadEnv({ ...base, ...verificationKeys, VERIFICATION_ENC_KEY_PREVIOUS: `1:${old}` }),
+      loadEnv({ ...base, ...deployedKeys, VERIFICATION_ENC_KEY_PREVIOUS: `1:${old}` }),
     ).toThrow(/versions must differ/);
     try {
-      loadEnv({ ...base, ...verificationKeys, VERIFICATION_ENC_KEY_PREVIOUS: 'oops-secret-ish' });
+      loadEnv({ ...base, ...deployedKeys, VERIFICATION_ENC_KEY_PREVIOUS: 'oops-secret-ish' });
       expect.unreachable();
     } catch (err) {
       expect((err as Error).message).toMatch(/VERIFICATION_ENC_KEY_PREVIOUS: each entry/);
@@ -188,5 +195,33 @@ describe('loadEnv', () => {
     expect(() => loadEnv({ ...base, VERIFICATION_ENC_KEY_PREVIOUS: `1:${old}` })).toThrow(
       /needs VERIFICATION_ENC_KEY/,
     );
+  });
+
+  it('requires the discovery keys when deployed, as a distinct pair (D-P8-08, D-P8-24)', () => {
+    const staging = {
+      ...base,
+      ...verificationKeys,
+      APP_ENV: 'staging',
+      DATABASE_URL: 'postgres://u@db.example:5432/tatva?sslmode=require',
+      TRUST_PROXY_HOPS: '2',
+      SMS_PROVIDER: 'disabled',
+      S3_ENDPOINT: 'https://t3.storageapi.dev',
+      S3_ACCESS_KEY_ID: 'tid_abc',
+      S3_SECRET_ACCESS_KEY: 'x'.repeat(20),
+    };
+    expect(() => loadEnv(staging)).toThrow(/DISCOVERY_CURSOR_KEY[\s\S]*WEB_FORWARD_SECRET/);
+    expect(() =>
+      loadEnv({
+        ...staging,
+        ...discoveryKeys,
+        WEB_FORWARD_SECRET: discoveryKeys.DISCOVERY_CURSOR_KEY,
+      }),
+    ).toThrow(/WEB_FORWARD_SECRET/);
+    expect(loadEnv({ ...staging, ...discoveryKeys }).WEBSITE_ORIGINS).toEqual([]);
+    expect(
+      loadEnv({ ...base, WEBSITE_ORIGINS: 'https://tatva.in, https://www.tatva.in' })
+        .WEBSITE_ORIGINS,
+    ).toEqual(['https://tatva.in', 'https://www.tatva.in']);
+    expect(loadEnv(base).DISCOVERY_CURSOR_KEY).toBeUndefined();
   });
 });

@@ -4,7 +4,7 @@ import { SETTING } from '../src/modules/settings/keys';
 import { requirementsStandard } from '../src/modules/verification/requirements';
 
 /**
- * Every settings key the API reads parses against its schema as seeded (seeds 001 to 005), so a
+ * Every settings key the API reads parses against its schema as seeded (seeds 001 to 006), so a
  * seed and its schema cannot drift apart (P6-PLAN T02).
  */
 type Temp = Awaited<ReturnType<typeof createTempDatabase>>;

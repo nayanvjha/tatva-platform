@@ -87,6 +87,25 @@ export const EnvSchema = z
     VERIFICATION_ENC_KEY_PREVIOUS: emptyAsUnset(z.string()),
     /** Blind-index key (base64, 32 bytes) for ID number duplicates; never the encryption key. */
     VERIFICATION_HMAC_KEY: emptyAsUnset(base64Key),
+    /**
+     * Discovery (P8). HMAC key (base64, 32 bytes) signing list and search cursors (DISCOVERY-006,
+     * D-P8-08); a shared secret (base64, 32 bytes) the web app uses to sign the visitor IP it
+     * forwards from server rendering (DISCOVERY-018 rule 3, D-P8-24); and the marketing website
+     * origins allowed to post leads (D-P8-25), comma separated. Keys are required in staging and
+     * production; locally the list and search routes answer 503 without the cursor key, and a
+     * forwarded IP is ignored without the shared secret.
+     */
+    DISCOVERY_CURSOR_KEY: emptyAsUnset(base64Key),
+    WEB_FORWARD_SECRET: emptyAsUnset(base64Key),
+    WEBSITE_ORIGINS: z
+      .string()
+      .optional()
+      .transform((v) =>
+        (v ?? '')
+          .split(',')
+          .map((o) => o.trim())
+          .filter(Boolean),
+      ),
     /** Origins of the admin console (08 §4.1.5 CSRF check), comma separated, e.g. https://admin.tatva.in */
     ADMIN_ORIGINS: z
       .string()
@@ -182,6 +201,19 @@ export const EnvSchema = z
     }
     const deployed = env.APP_ENV === 'staging' || env.APP_ENV === 'production';
     checkVerificationKeys(env, deployed, ctx);
+    if (deployed) {
+      for (const name of ['DISCOVERY_CURSOR_KEY', 'WEB_FORWARD_SECRET'] as const) {
+        if (!env[name])
+          ctx.addIssue({ code: 'custom', path: [name], message: 'required when deployed' });
+      }
+      if (env.DISCOVERY_CURSOR_KEY && env.DISCOVERY_CURSOR_KEY === env.WEB_FORWARD_SECRET) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['WEB_FORWARD_SECRET'],
+          message: 'must differ from DISCOVERY_CURSOR_KEY',
+        });
+      }
+    }
     if (deployed) {
       const url = new URL(env.DATABASE_URL);
       const sslmode = url.searchParams.get('sslmode');

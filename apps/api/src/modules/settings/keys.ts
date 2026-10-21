@@ -1,5 +1,8 @@
 import {
   AppVersionsSetting,
+  DiscoveryLaunchSetting,
+  DiscoverySearchSetting,
+  DiscoveryTimeoutsSetting,
   LegacyVerificationRequirementsSetting,
   MaintenanceSetting,
   PortfolioFeaturesSetting,
@@ -33,6 +36,12 @@ export const SETTING = {
   portfolioLimits: { key: 'limits.portfolio', schema: PortfolioLimitsSetting },
   /** Portfolio switches; `pairing` false refuses pair input (D-P6-03, D-P6-13). */
   portfolioFeatures: { key: 'features.portfolio', schema: PortfolioFeaturesSetting },
+  /** pg_trgm thresholds for `POST /professionals/search` (DISCOVERY-002, seed 001). */
+  discoverySearch: { key: 'discovery.search', schema: DiscoverySearchSetting },
+  /** Categories listed from this many public professionals (MVP-D-085, D-P8-07, seed 006). */
+  discoveryLaunch: { key: 'discovery.launch', schema: DiscoveryLaunchSetting },
+  /** Statement timeout for discovery reads (DISCOVERY-017, D-P8-13, seed 006). */
+  discoveryTimeouts: { key: 'discovery.timeouts', schema: DiscoveryTimeoutsSetting },
   rateLimits: {
     key: 'limits.rate',
     schema: z

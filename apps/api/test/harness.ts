@@ -47,6 +47,10 @@ export async function createHarness(
     VERIFICATION_ENC_KEY: randomBytes(32).toString('base64'),
     VERIFICATION_ENC_KEY_VERSION: '1',
     VERIFICATION_HMAC_KEY: randomBytes(32).toString('base64'),
+    // Fresh random discovery keys per harness (D-P8-08, D-P8-24).
+    DISCOVERY_CURSOR_KEY: randomBytes(32).toString('base64'),
+    WEB_FORWARD_SECRET: randomBytes(32).toString('base64'),
+    WEBSITE_ORIGINS: 'http://website.localhost:3001',
     ADMIN_ORIGINS: 'http://admin.localhost:3000',
     // The SeaweedFS S3 stand-in (pnpm local:up; a container in CI).
     S3_ENDPOINT: process.env.TEST_S3_ENDPOINT ?? 'http://127.0.0.1:9002',
