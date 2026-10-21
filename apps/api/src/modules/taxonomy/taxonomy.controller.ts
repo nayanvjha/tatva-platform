@@ -1,5 +1,6 @@
 import { Controller, Get, Header, Param, ParseUUIDPipe, Query, Req, Res } from '@nestjs/common';
 import {
+  CategoriesQuery,
   LocationsQuery,
   type CategoryList,
   type LocalityList,
@@ -22,10 +23,17 @@ export class TaxonomyController {
   @Public()
   @Header('Cache-Control', 'public, max-age=60')
   async categories(
+    @Query(new ZodPipe(CategoriesQuery)) query: CategoriesQuery,
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ): Promise<CategoryList | undefined> {
-    const body = { data: await this.taxonomy.activeCategories() };
+    // `listed=true` keeps the categories listed publicly (D-P8-07, D-P8-62): H-30 tiles.
+    const body = {
+      data:
+        query.listed === 'true'
+          ? await this.taxonomy.listedCategories()
+          : await this.taxonomy.activeCategories(),
+    };
     const etag = `"${createHash('sha256').update(JSON.stringify(body)).digest('base64url').slice(0, 27)}"`;
     res.setHeader('ETag', etag);
     if (req.get('if-none-match') === etag) {

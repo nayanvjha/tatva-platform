@@ -121,7 +121,11 @@ export const PublicSlug = z
   .string()
   .max(100)
   .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/);
-export const RESERVED_SLUGS = ['me', 'search'] as const;
+/**
+ * Slugs that never name a professional (SEO-001): `me`, `search`, anything starting `former-`,
+ * and `requirements`, a route of its own under `/professionals` (D-P8-63).
+ */
+export const RESERVED_SLUGS = ['me', 'search', 'requirements'] as const;
 export function isReservedSlug(slug: string): boolean {
   return (RESERVED_SLUGS as readonly string[]).includes(slug) || slug.startsWith('former-');
 }
@@ -281,7 +285,7 @@ export const PublicProjectSummary = z
   .object({
     id,
     title: z.string(),
-    room_type: RoomType,
+    room_type: RoomType.nullable(),
     cover: PublicImage.nullable(),
     image_count: z.number().int().min(0),
     ai_edited: z.boolean(),
@@ -339,7 +343,7 @@ export const PortfolioProjectPublic = z
   .object({
     id,
     title: z.string(),
-    room_type: RoomType,
+    room_type: RoomType.nullable(),
     locality: LocalityRef.nullable(),
     year: z.number().int().nullable(),
     description: z.string().nullable(),
@@ -449,3 +453,14 @@ export type CreateLead = z.infer<typeof CreateLead>;
 
 export const LeadCreated = z.object({ lead_id: id }).strict();
 export type LeadCreated = z.infer<typeof LeadCreated>;
+
+// ---------------------------------------------------------------------------------------------
+// Taxonomy (D-P8-62)
+
+/**
+ * `GET /taxonomy/categories?listed=true`: only the categories listed publicly (active, with at
+ * least `discovery.launch.min_public_per_category` public professionals, D-P8-07). The response
+ * shape is unchanged, so installed apps that parse it strictly keep working.
+ */
+export const CategoriesQuery = z.object({ listed: z.enum(['true', 'false']).optional() }).strict();
+export type CategoriesQuery = z.infer<typeof CategoriesQuery>;

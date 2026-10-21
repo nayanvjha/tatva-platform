@@ -155,6 +155,27 @@ export function registerDiscovery(registry: OpenAPIRegistry, { error, requestIdH
   });
 
   registry.registerPath({
+    method: 'get',
+    path: '/public/images/{fileId}/{variant}',
+    operationId: 'getPublicImage',
+    summary: "The web's stable image URL: checks visibility, then 302 to a 5-minute link (D-P8-21)",
+    tags,
+    security: [],
+    request: { params: z.object({ fileId: z.uuid(), variant: z.enum(['display', 'thumb']) }) },
+    responses: {
+      302: {
+        description: 'Signed link to the derivative',
+        headers: {
+          ...requestIdHeader,
+          Location: { schema: { type: 'string' }, description: 'Signed URL' },
+        },
+      },
+      404: error('Not a public image'),
+      429: error('Rate limited (L-30)'),
+    },
+  });
+
+  registry.registerPath({
     method: 'post',
     path: '/leads',
     operationId: 'createLead',

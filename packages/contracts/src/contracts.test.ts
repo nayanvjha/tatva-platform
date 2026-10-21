@@ -96,6 +96,7 @@ describe('openapi', () => {
       '/professionals/me/verification/documents',
       '/professionals/search',
       '/professionals/{slug}',
+      '/public/images/{fileId}/{variant}',
       '/seo/sitemap/{kind}',
       '/verification/requirements',
     ]);

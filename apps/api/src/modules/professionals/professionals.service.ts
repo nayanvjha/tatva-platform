@@ -10,6 +10,7 @@ import type {
   SetLocalities,
   UpdateProfessional,
 } from '@tatva/contracts';
+import { RESERVED_SLUGS as PUBLIC_RESERVED_SLUGS } from '@tatva/contracts';
 import { type DbHandle, readyPortfolioImageCountSql, schema } from '@tatva/db';
 import type { Storage, VerificationSlaData } from '@tatva/storage';
 import type { Queue } from 'bullmq';
@@ -51,7 +52,8 @@ interface Caller {
   status: string;
 }
 
-const RESERVED_SLUGS = new Set(['me', 'new', 'edit', 'admin', 'api']);
+/** Never generated: route words, plus the public reserved slugs (SEO-001, D-P8-63). */
+const RESERVED_SLUGS = new Set(['me', 'new', 'edit', 'admin', 'api', ...PUBLIC_RESERVED_SLUGS]);
 
 /**
  * Professional self-service (08 §2.6, REQ-PRO). Every write recomputes

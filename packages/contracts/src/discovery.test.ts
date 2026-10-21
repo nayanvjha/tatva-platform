@@ -68,10 +68,11 @@ describe('POST /professionals/search body (DISCOVERY-002)', () => {
 });
 
 describe('slugs (SEO-001)', () => {
-  it('reserves me, search and former-*', () => {
+  it('reserves me, search, requirements and former-*', () => {
     expect(isReservedSlug('me')).toBe(true);
     expect(isReservedSlug('search')).toBe(true);
     expect(isReservedSlug('former-sharma')).toBe(true);
+    expect(isReservedSlug('requirements')).toBe(true);
     expect(isReservedSlug('sharma-interiors')).toBe(false);
   });
 });

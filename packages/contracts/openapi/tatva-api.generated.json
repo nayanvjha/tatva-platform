@@ -4677,7 +4677,10 @@
                   "type": "string"
                 },
                 "room_type": {
-                  "type": "string",
+                  "type": [
+                    "string",
+                    "null"
+                  ],
                   "enum": [
                     "living",
                     "bedroom",
@@ -4691,7 +4694,8 @@
                     "pooja",
                     "foyer",
                     "utility",
-                    "other"
+                    "other",
+                    null
                   ]
                 },
                 "cover": {
@@ -4859,7 +4863,10 @@
             "type": "string"
           },
           "room_type": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "enum": [
               "living",
               "bedroom",
@@ -4873,7 +4880,8 @@
               "pooja",
               "foyer",
               "utility",
-              "other"
+              "other",
+              null
             ]
           },
           "locality": {
@@ -10173,6 +10181,94 @@
           },
           "503": {
             "description": "SERVICE_UNAVAILABLE, with Retry-After (never an empty list)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/public/images/{fileId}/{variant}": {
+      "get": {
+        "operationId": "getPublicImage",
+        "summary": "The web's stable image URL: checks visibility, then 302 to a 5-minute link (D-P8-21)",
+        "tags": [
+          "Discovery"
+        ],
+        "security": [],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "fileId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "display",
+                "thumb"
+              ]
+            },
+            "required": true,
+            "name": "variant",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "302": {
+            "description": "Signed link to the derivative",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              },
+              "Location": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Signed URL"
+              }
+            }
+          },
+          "404": {
+            "description": "Not a public image",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited (L-30)",
             "headers": {
               "X-Request-Id": {
                 "schema": {

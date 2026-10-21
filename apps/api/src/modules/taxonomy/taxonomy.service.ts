@@ -1,10 +1,12 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { Category, Locality, Service } from '@tatva/contracts';
-import { type DbHandle, schema } from '@tatva/db';
-import { and, asc, eq, inArray } from 'drizzle-orm';
+import { categoryListedSql, type DbHandle, schema } from '@tatva/db';
+import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { ApiError } from '../../common/errors/api-error';
 import type { Tx } from '../../common/database/transaction';
 import { DB } from '../../infra/infra.module';
+import { SETTING } from '../settings/keys';
+import { SettingsService } from '../settings/settings.service';
 
 type Runner = DbHandle['db'] | Tx;
 type CategoryRow = typeof schema.categories.$inferSelect;
@@ -41,13 +43,30 @@ export const toLocality = (l: typeof schema.localities.$inferSelect): Locality =
  */
 @Injectable()
 export class TaxonomyService {
-  constructor(@Inject(DB) private readonly db: DbHandle) {}
+  constructor(
+    @Inject(DB) private readonly db: DbHandle,
+    private readonly settings: SettingsService,
+  ) {}
 
   async activeCategories(): Promise<Category[]> {
     const rows = await this.db.db
       .select()
       .from(schema.categories)
       .where(eq(schema.categories.status, 'active'))
+      .orderBy(asc(schema.categories.sortOrder), asc(schema.categories.name));
+    return rows.map(toCategory);
+  }
+
+  /** Active categories with enough public professionals to be listed (D-P8-07). */
+  async listedCategories(): Promise<Category[]> {
+    const launch = await this.settings.get(
+      SETTING.discoveryLaunch.key,
+      SETTING.discoveryLaunch.schema,
+    );
+    const rows = await this.db.db
+      .select()
+      .from(schema.categories)
+      .where(sql.raw(categoryListedSql('categories', launch.min_public_per_category)))
       .orderBy(asc(schema.categories.sortOrder), asc(schema.categories.name));
     return rows.map(toCategory);
   }

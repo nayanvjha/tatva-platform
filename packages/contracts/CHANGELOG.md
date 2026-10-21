@@ -208,3 +208,13 @@ Records every contract change with date and reason (08 §1.18).
 - OpenAPI: the seven P8 operations (`GET /professionals`, `POST /professionals/search`, `GET /professionals/{slug}`,
   `GET /portfolio-projects/{id}`, `GET /home`, `GET /seo/sitemap/{kind}`, `POST /leads`). The routes are built in
   phases 3.2 to 3.4; until then they answer 404.
+
+## 0.20.0 (22 October 2026, P8 discovery and public web, phase 3.3: profile, project, home)
+
+- `GET /taxonomy/categories` takes `?listed=true` (`CategoriesQuery`): only the categories listed publicly (D-P8-07).
+  The response shape is unchanged, so installed apps that parse `CategoryList` strictly keep working (D-P8-62,
+  superseding the additive `publicly_listed` field of D-P8-47).
+- `RESERVED_SLUGS` adds `requirements`, a route of its own under `/professionals` (D-P8-63).
+- `room_type` is nullable in `PublicProjectSummary` and `PortfolioProjectPublic`, as the column is.
+- OpenAPI: `GET /public/images/{fileId}/{variant}` (PROPOSED, D-P8-21), a 302 to a 5-minute signed link.
+- The routes `GET /professionals/{slug}`, `GET /portfolio-projects/{id}` and `GET /home` now answer.
