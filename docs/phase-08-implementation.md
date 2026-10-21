@@ -16,7 +16,7 @@ Discovery in the app and the public web profile:
 | 3.0 | Detailed plan and design extraction (no code) | IMPLEMENTED (`P8-PLAN.md`, `.p8-design-frames.txt`) |
 | 3.1 | Data, contracts and pure rules (T01 to T08) | IMPLEMENTED (this record) |
 | 3.2 | Discovery API: list, search, suggestions, limits, events (T09 to T14) | IMPLEMENTED (this record) |
-| 3.3 | Profile, project and home API, public photo serving (T15 to T19) | NOT STARTED |
+| 3.3 | Profile, project and home API, public photo serving (T15 to T19) | IMPLEMENTED (this record) |
 | 3.4 | Sitemap backend, leads, erasure, sizes (T20 to T24) | NOT STARTED |
 | 3.5 | Kit additions, native and web (T25, T26) | NOT STARTED |
 | 3.6 | Screens H-30 and H-31, tab sets (T27 to T30) | NOT STARTED |
@@ -135,3 +135,54 @@ D-P8-55 to D-P8-61.
 - **Limits:** L-14 is `profile_read_per_ip_min` (60) with `limitSetting`, as L-13 is built.
 - **Seeding for tests:** `test/discovery.e2e.test.ts` shows how to make verified, suspended, deletion-pending, revoked and deleted professionals. Revocation needs a staff row (`professionals_vsuspension_ck`).
 - **Test environment:** SeaweedFS stayed up for this phase when run as a tracked `weed server` process.
+
+## Phase 3.3 (22 October 2026): profile, project and home API, public photo serving
+
+| Item | Status | Where |
+|---|---|---|
+| T15 Public images: every payload signs derivatives after the visibility check (`images.ts`, D-P8-20); the web's stable route `GET /public/images/{fileId}/{variant}` checks a public portfolio photo or an approved cover of a public professional on every request and answers 302 to a 5-minute link, else 404 (D-P8-21) | IMPLEMENTED | `modules/discovery/public.service.ts` `imageLink`, `public-reads.controller.ts` |
+| T16 `GET /professionals/{slug}`: public fields only; the same 404 for unverified, suspended, deletion-pending, revoked, deleted, unknown, reserved and malformed slugs; 301 with `Location` and `{ canonical_slug }` from a previous slug (D-P8-18); verification with per-check dates (D-P8-50, D-P8-66); published projects with covers and ready photo counts (D-P8-65); `share_url` (D-P8-64); `viewer` for signed-in callers (D-P8-19); L-14 from `profile_read_per_ip_min` | IMPLEMENTED | `discovery.controller.ts` `profile`, `public.service.ts` |
+| T17 `GET /portfolio-projects/{id}`: published, visible project of a public professional, public photos only in order with alt text and pairs (D-P8-68), the professional strip with the Architect rule (D-P8-67); the same 404 otherwise; L-14 shared with the profile | IMPLEMENTED | `public.service.ts` `project` |
+| T18 `GET /home`: active homeowners only; listed categories; up to 10 cards in the homeowner's saved locality (all Gurugram without one) in the published order; empty conversations, consultations and updates; `is_first_run` true (D-P8-40, D-P8-41) | IMPLEMENTED | `public.service.ts` `home`, `HomeController` |
+| T19 `GET /taxonomy/categories?listed=true` (D-P8-62, superseding D-P8-47) | IMPLEMENTED | `modules/taxonomy` |
+| Slugs: `requirements` reserved; the generator uses the shared list (D-P8-63) | IMPLEMENTED | contracts `RESERVED_SLUGS`, `professionals.service.ts` |
+| `PUBLIC_WEB_URL` env (required when deployed) | IMPLEMENTED | `config/env.ts`, `.env.example`, harness |
+| Contracts 0.20.0: `CategoriesQuery`, nullable `room_type` on public projects, the image route in OpenAPI | IMPLEMENTED | `packages/contracts` |
+
+### Tests added in 3.3
+
+| Suite | Tests |
+|---|---|
+| `apps/api/test/discovery-public.e2e.test.ts` (13) | the guest profile with checks, projects, share link and no private field; one 404 body for every unavailable cause; 301 from a previous slug; suspension hides at once and reinstatement shows again; viewer for a homeowner, the owner and another professional; the project with public photos only, alt text and cover; 404 for a draft, an unverified owner, a hidden project and bad ids (and the hidden project leaves the profile); home rail in the saved area with listed categories; home refuses guests and professionals; image redirects for a photo, a cover and a thumb; image 404s for pending, hidden and unverified photos and bad variants; `?listed=true` against the threshold; L-14 shared by profile and project |
+| `apps/api/src/modules/discovery/public.service.test.ts` (3) | `viewerOf` for guests, a homeowner, the owner, a restricted account and a professional |
+| `env.test.ts`, `route-coverage.test.ts`, contracts | `PUBLIC_WEB_URL` when deployed; the four new routes; reserved `requirements`; the image route in OpenAPI |
+
+`pnpm check`: 32 of 32 tasks green. API 359, contracts 48, worker 42, web 194; mobile unchanged.
+
+### Where the plan and the code differ
+
+- **Listed categories:** `publicly_listed` became a query (`?listed=true`), so installed apps keep parsing the list (D-P8-62).
+- **`GET /home`:** it reads `homeowner_profiles.locality_id`. A homeowner who never saved an area gets the all-Gurugram rail with `locality` null.
+- **Image sizes:** images still carry `width` and `height` null until phase 3.4 writes `variants_meta`.
+
+### Frames not built, with reasons
+
+None: no screens in this phase.
+
+### Decisions
+
+D-P8-62 to D-P8-68; D-P8-47 superseded.
+
+## For phase 3.4
+
+- **Sitemap paths:**
+  - Profiles are `/professionals/{slug}`.
+  - Projects are `/professionals/{slug}/work/{projectId}` (D-P8-04).
+  - `lastmod` for profiles is the later of `professionals.updated_at` and `last_portfolio_published_at`; for projects it is `portfolio_projects.updated_at`.
+  - Use `professionalPublicSql` and `projectPublicSql`, and leave out projects with no public photo (D-P8-65), so the sitemap never lists a page that answers 404.
+- **Derivative sizes:** `files.variants_meta` is empty for every file so far.
+  - With D-P8-01 merged, `apps/worker/src/media/derivatives.ts` `encodeDerivative` returns `{ bytes, width, height, rendition }`. Record `{ w, h, bytes }` per variant in J-12 (`process-file.ts`) and the crop render (`crop-render.ts`, `crop_display` and `crop_thumb`).
+  - Backfill existing files with `sharp(...).metadata()`.
+- **Leads:** the API needs `WEBSITE_ORIGINS` for CORS (`env.WEBSITE_ORIGINS`). `consent_notice_id` is any `legal_notices` row (D-P8-26). `lead_submitted` is a `guest` event and never forwarded.
+- **Rate limits:** the leads bucket key in settings is `leads_per_ip_hour` (5); the sitemap uses L-30, the public default.
+
