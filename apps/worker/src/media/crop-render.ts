@@ -2,9 +2,8 @@ import { cropVersion, keys, type CropRect, type Storage } from '@tatva/storage';
 import type { Logger } from 'pino';
 import type { Sql } from 'postgres';
 import sharp from 'sharp';
+import { cropToPixels, DERIVATIVES, encodeDerivative, MAX_INPUT_PIXELS } from './derivatives';
 
-/** NFR-10: stored display images are at most 1.5 MB (same ladder as J-12, D-P5-03). */
-const DISPLAY_MAX_BYTES = 1_572_864;
 /** The `original` derivative is at most 50 megapixels of JPEG; this bounds the read. */
 const MAX_READ_BYTES = 80_000_000;
 
@@ -66,33 +65,13 @@ export async function renderCrop(
   }
 
   const original = await storage.read(row.variants.original, MAX_READ_BYTES);
-  const meta = await sharp(original).metadata();
-  const W = meta.width ?? 0;
-  const H = meta.height ?? 0;
-  const left = Math.min(W - 1, Math.max(0, Math.round(row.crop.x * W)));
-  const top = Math.min(H - 1, Math.max(0, Math.round(row.crop.y * H)));
-  const width = Math.max(1, Math.min(W - left, Math.round(row.crop.w * W)));
-  const height = Math.max(1, Math.min(H - top, Math.round(row.crop.h * H)));
+  const decode = () => sharp(original, { limitInputPixels: MAX_INPUT_PIXELS });
+  const meta = await decode().metadata();
+  const rect = cropToPixels(row.crop, meta.width ?? 0, meta.height ?? 0);
   // sharp writes no metadata unless asked (withMetadata); the source has none anyway (D-P5-03).
-  const cut = () => sharp(original).extract({ left, top, width, height });
-  const jpeg = (img: sharp.Sharp, quality: number) =>
-    img.jpeg({ quality, progressive: true, mozjpeg: true }).toBuffer();
-  let display = await jpeg(
-    cut().resize(2048, 2048, { fit: 'inside', withoutEnlargement: true }),
-    82,
-  );
-  for (const [edge, quality] of [
-    [2048, 72],
-    [1600, 70],
-    [1280, 65],
-  ] as const) {
-    if (display.length <= DISPLAY_MAX_BYTES) break;
-    display = await jpeg(
-      cut().resize(edge, edge, { fit: 'inside', withoutEnlargement: true }),
-      quality,
-    );
-  }
-  const thumb = await jpeg(cut().resize(640, 640, { fit: 'inside', withoutEnlargement: true }), 75);
+  const cut = () => decode().extract(rect);
+  const display = (await encodeDerivative(cut, DERIVATIVES.display)).bytes;
+  const thumb = (await encodeDerivative(cut, DERIVATIVES.thumb)).bytes;
   const next = {
     crop_display: keys.cropVariant(row.file_id, version, 'display'),
     crop_thumb: keys.cropVariant(row.file_id, version, 'thumb'),
@@ -109,7 +88,7 @@ export async function renderCrop(
     if (key !== next.crop_display && key !== next.crop_thumb) await storage.remove(key);
   }
   deps.log.info({ imageId, version }, 'crop rendered');
-  return { result: 'rendered', version, width, height };
+  return { result: 'rendered', version, width: rect.width, height: rect.height };
 }
 
 /**

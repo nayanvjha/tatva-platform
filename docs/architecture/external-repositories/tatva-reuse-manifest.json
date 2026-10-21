@@ -1,0 +1,423 @@
+{
+  "$schema_note": "fields documented in 09_TATVA_REUSE_CATALOG.md; validated 21 Oct 2026 for unique ids, required fields, priority enum, hash formats, archive presence, evidence paths and ADR references",
+  "manifest_version": "1.0.0",
+  "generated": "2026-10-21",
+  "branch": "docs/external-repositories",
+  "tatva_base_commit": "7727b8a",
+  "part3": {
+    "roadmap_phase": "P8 Discovery and public web",
+    "external_code_required": false,
+    "blockers": [],
+    "improvements": ["EXT-101"],
+    "parked": ["EXT-102"],
+    "decision": "ADR-EXT-01"
+  },
+  "repositories": {
+    "lightcraft": {
+      "url": "https://github.com/storytold/lightcraft",
+      "archive": "/Volumes/Crucial/Tatva/lightcraft-main.zip",
+      "archive_sha256": "f22414c967e82758b9f8590aae160f88ec57afaa8d960ea44df727a0fd810164",
+      "version": "0.9.1",
+      "head_2026_10_20": "d999e382bafbb5d5c54482fdb1d11f6a63bfdf69",
+      "license": "MIT OR Apache-2.0",
+      "decision": "do_not_integrate",
+      "cargo_audit": {
+        "locked": 672,
+        "vulnerabilities": 17
+      }
+    },
+    "photocraft": {
+      "url": "https://github.com/storytold/photocraft",
+      "archive": "/Volumes/Crucial/Tatva/photocraft-main.zip",
+      "archive_sha256": "845a3f6d462f37e7ee201dc2c23f6274fb9f033e683dcfdb22cf55c51fea15d0",
+      "version": "0.10.0",
+      "head_2026_10_20": "03d0c7e3b39cfb401cdbba590431141ee4c6c8fa",
+      "license": "MIT OR Apache-2.0",
+      "decision": "link_engine_crates_in_worker",
+      "cargo_audit": {
+        "locked": 837,
+        "vulnerabilities": 6,
+        "reach_planned_crates": false
+      }
+    },
+    "cadcraft": {
+      "url": "https://github.com/storytold/cadcraft",
+      "archive": "/Volumes/Crucial/Tatva/cadcraft-main.zip",
+      "archive_sha256": "6c51d92b8abe304181b6594e669d3deb1b9d8f4c7faef7bb6eab64733326da3a",
+      "version": "0.9.0",
+      "head_2026_10_20": "0b32c2e6a14c761835ea62c01e7b20845971d781",
+      "license": "MIT OR Apache-2.0; acadrust MPL-2.0",
+      "decision": "link_engine_crates_in_worker_later",
+      "cargo_audit": {
+        "locked": 485,
+        "vulnerabilities": 0
+      }
+    },
+    "craft-libs": {
+      "url": "https://github.com/storytold/craft-libs",
+      "archive": "/Volumes/Crucial/Tatva/craft-libs-main.zip",
+      "archive_sha256": "3b9218aa8c0d13fbb2550471e05a57982bfa57804fdac880bba427f2635e7683",
+      "version": "0.1.0",
+      "head_2026_10_20": "ae2f796b673f29cf3161f36eb6a8933f0a3fe028",
+      "license": "MIT OR Apache-2.0",
+      "decision": "link_docpath_and_atomic",
+      "cargo_audit": {
+        "locked": 574,
+        "vulnerabilities": 6,
+        "reach_planned_crates": false
+      }
+    },
+    "craft-ai-integrations": {
+      "url": "https://github.com/storytold/craft-ai-integrations",
+      "archive": "/Volumes/Crucial/Tatva/craft-ai-integrations-main.zip",
+      "archive_sha256": "88db8b4841f855f1f4b7a01e53b75abedb35069e20ad1dc3673585c9cf7bd560",
+      "version": "0.1.0",
+      "head_2026_10_20": "ea85917afe35afcd48a6d19a27daca0621c74db2",
+      "license": "MIT OR Apache-2.0",
+      "decision": "reference_only",
+      "cargo_audit": {
+        "locked": 458,
+        "vulnerabilities": 3,
+        "reach_planned_crates": false
+      }
+    }
+  },
+  "components": [
+    {
+      "id": "R-01",
+      "component": "Image engine: decode, adjust, crop, resize, export",
+      "repository": "photocraft",
+      "paths": "photocraft crates/{io,doc,compose,algo,raster,color,cms,geom}",
+      "maturity": "Verified implemented",
+      "integration": "Rust crates linked into apps/media-worker-rs, pinned git rev",
+      "tatva_feature": "edited image derivatives, moodboard tile renders, room photo correction",
+      "phase": "A0 foundation, used by A3/A4",
+      "priority": "P0",
+      "link_as_code": true,
+      "part3_required": false
+    },
+    {
+      "id": "R-02",
+      "component": "Editable image document .pcraft",
+      "repository": "photocraft",
+      "paths": "photocraft crates/format",
+      "maturity": "Verified implemented",
+      "integration": "worker reads and writes; Tatva stores blobs in S3 with its own manifest row",
+      "tatva_feature": "non-destructive image versions",
+      "phase": "A3/A4",
+      "priority": "P1",
+      "link_as_code": true,
+      "part3_required": false
+    },
+    {
+      "id": "R-03",
+      "component": "Inpainting, mask refinement, perspective",
+      "repository": "photocraft",
+      "paths": "photocraft crates/algo/src/{inpaint,refine,perspective}.rs",
+      "maturity": "Partially verified (compiled, not run in isolation)",
+      "integration": "same worker, behind a feature flag",
+      "tatva_feature": "remove an object, straighten a wall photo",
+      "phase": "A4 or later",
+      "priority": "P2",
+      "link_as_code": true,
+      "part3_required": false
+    },
+    {
+      "id": "R-04",
+      "component": "2D CAD engine: geometry, document, units, dimensions",
+      "repository": "cadcraft",
+      "paths": "cadcraft crates/{geom,doc,engine}",
+      "maturity": "Verified implemented",
+      "integration": "same worker",
+      "tatva_feature": "plan generation from a room record; area and perimeter checks",
+      "phase": "CAD Studio phase (post-Part 7)",
+      "priority": "P1",
+      "link_as_code": true,
+      "part3_required": false
+    },
+    {
+      "id": "R-05",
+      "component": "DXF read and write",
+      "repository": "cadcraft",
+      "paths": "cadcraft crates/{dxf,io}",
+      "maturity": "Verified implemented (lossy for unmodelled entities)",
+      "integration": "same worker; note cadcraft-io pulls acadrust (MPL-2.0) unconditionally, see 10",
+      "tatva_feature": "import architect DXF, export plans",
+      "phase": "CAD Studio",
+      "priority": "P1",
+      "link_as_code": true,
+      "part3_required": false
+    },
+    {
+      "id": "R-06",
+      "component": "SVG, PDF, PNG plan export",
+      "repository": "cadcraft",
+      "paths": "cadcraft crates/{io,render}",
+      "maturity": "Verified implemented",
+      "integration": "same worker",
+      "tatva_feature": "plan thumbnails and printable sheets",
+      "phase": "CAD Studio",
+      "priority": "P1",
+      "link_as_code": true,
+      "part3_required": false
+    },
+    {
+      "id": "R-07",
+      "component": "Browser CAD editor with host bridge",
+      "repository": "cadcraft",
+      "paths": "cadcraft apps/cadcraft-web, src/host.rs",
+      "maturity": "Partially verified (built upstream; host bridge read, not run here)",
+      "integration": "same-origin iframe, postMessage; storage stays in Tatva",
+      "tatva_feature": "professional plan editing on web",
+      "phase": "post-MVP",
+      "priority": "P2",
+      "link_as_code": true,
+      "part3_required": false
+    },
+    {
+      "id": "R-08",
+      "component": "DWG import",
+      "repository": "cadcraft",
+      "paths": "cadcraft crates/dwg via acadrust (MPL-2.0)",
+      "maturity": "Partially implemented",
+      "integration": "worker feature flag after counsel",
+      "tatva_feature": "open client DWG files",
+      "phase": "after legal review",
+      "priority": "P3",
+      "link_as_code": false,
+      "part3_required": false
+    },
+    {
+      "id": "R-09",
+      "component": "Path safety",
+      "repository": "craft-libs",
+      "paths": "craft-libs crates/docpath",
+      "maturity": "Verified implemented",
+      "integration": "linked into worker",
+      "tatva_feature": "refuse links inside uploaded DXF, SVG, PDF",
+      "phase": "A0, with R-01",
+      "priority": "P0",
+      "link_as_code": true,
+      "part3_required": false
+    },
+    {
+      "id": "R-10",
+      "component": "Atomic writes",
+      "repository": "craft-libs",
+      "paths": "craft-libs crates/atomic",
+      "maturity": "Verified implemented",
+      "integration": "linked into worker for local scratch outputs",
+      "tatva_feature": "no half-written outputs",
+      "phase": "A0, with R-01",
+      "priority": "P0",
+      "link_as_code": true,
+      "part3_required": false
+    },
+    {
+      "id": "R-11",
+      "component": "Guarded PDF write and bounded read",
+      "repository": "craft-libs",
+      "paths": "craft-libs crates/pdf",
+      "maturity": "Verified implemented (5 tests; features off by default)",
+      "integration": "worker feature, carries [patch.crates-io]",
+      "tatva_feature": "proposal and board PDF export",
+      "phase": "later, compared against a TypeScript library",
+      "priority": "P2",
+      "link_as_code": true,
+      "part3_required": false
+    },
+    {
+      "id": "R-12",
+      "component": "AI contract: capabilities, request validation, job states, consent with expiry, history",
+      "repository": "craft-ai-integrations",
+      "paths": "craft-ai-integrations crates/ai-core",
+      "maturity": "Verified implemented",
+      "integration": "**reference only**; re-expressed as zod schemas in packages/contracts and a NestJS module",
+      "tatva_feature": "Tatva AI gateway",
+      "phase": "A8/A9",
+      "priority": "P1",
+      "link_as_code": false,
+      "part3_required": false
+    },
+    {
+      "id": "R-13",
+      "component": "Provider safety rules",
+      "repository": "craft-ai-integrations",
+      "paths": "craft-ai-integrations crates/ai-openai/src/http.rs, crates/ai-http",
+      "maturity": "Partially verified (scripted servers only)",
+      "integration": "reference only; reimplemented in Node with undici settings",
+      "tatva_feature": "outbound AI calls",
+      "phase": "A8/A9",
+      "priority": "P1",
+      "link_as_code": false,
+      "part3_required": false
+    },
+    {
+      "id": "R-14",
+      "component": "Result persistence with SSRF guards",
+      "repository": "craft-ai-integrations",
+      "paths": "craft-ai-integrations crates/ai-media",
+      "maturity": "Partially verified",
+      "integration": "reference only",
+      "tatva_feature": "fetching provider result URLs into S3",
+      "phase": "A8/A9",
+      "priority": "P1",
+      "link_as_code": false,
+      "part3_required": false
+    },
+    {
+      "id": "R-15",
+      "component": "Edit-settings model",
+      "repository": "lightcraft",
+      "paths": "lightcraft crates/develop/src/settings.rs",
+      "maturity": "Verified implemented (upstream tests)",
+      "integration": "reference only",
+      "tatva_feature": "Tatva image-edit JSON schema",
+      "phase": "A3",
+      "priority": "P2",
+      "link_as_code": false,
+      "part3_required": false
+    },
+    {
+      "id": "R-16",
+      "component": "Second DXF reader and SVG writer",
+      "repository": "vectorcraft",
+      "paths": "vectorcraft crates/{cad,svg}",
+      "maturity": "Verified (55 tests here)",
+      "integration": "evaluate if R-05 fails on real files",
+      "tatva_feature": "DXF fallback",
+      "phase": "CAD Studio",
+      "priority": "P2",
+      "link_as_code": false,
+      "part3_required": false
+    },
+    {
+      "id": "R-17",
+      "component": "PDF/X-4, PPTX export",
+      "repository": "designcraft",
+      "paths": "designcraft crates/{pdf,pptx}",
+      "maturity": "Verified compiles",
+      "integration": "evaluate",
+      "tatva_feature": "board export",
+      "phase": "A4 or later",
+      "priority": "P2",
+      "link_as_code": false,
+      "part3_required": false
+    },
+    {
+      "id": "R-18",
+      "component": "PDF organise and sign",
+      "repository": "pdfcraft",
+      "paths": "pdfcraft",
+      "maturity": "Verified (229 tests here)",
+      "integration": "evaluate",
+      "tatva_feature": "professional deliverables",
+      "phase": "later",
+      "priority": "P3",
+      "link_as_code": false,
+      "part3_required": false
+    },
+    {
+      "id": "R-19",
+      "component": "Every egui app UI, launchers, desktop stores",
+      "repository": "all",
+      "paths": "all apps' ui-egui, craft-ui, craft-settings, ai-native, ai-egui",
+      "maturity": "Verified implemented (desktop)",
+      "integration": "none",
+      "tatva_feature": "none",
+      "phase": "never",
+      "priority": "P3",
+      "link_as_code": false,
+      "part3_required": false
+    },
+    {
+      "id": "R-20",
+      "component": "AI runtime crates",
+      "repository": "craft-ai-integrations",
+      "paths": "craft-ai-integrations ai-client, adapters, ai-comfyui, ai-sam3",
+      "maturity": "Prototype for Tatva's use",
+      "integration": "none",
+      "tatva_feature": "none",
+      "phase": "never as code",
+      "priority": "P3",
+      "link_as_code": false,
+      "part3_required": false
+    },
+    {
+      "id": "R-21",
+      "component": "LightCraft as a whole",
+      "repository": "lightcraft",
+      "paths": "lightcraft",
+      "maturity": "Verified implemented (RAW scope)",
+      "integration": "none",
+      "tatva_feature": "none",
+      "phase": "never",
+      "priority": "P3",
+      "link_as_code": false,
+      "part3_required": false
+    }
+  ],
+  "pins": {
+    "photocraft": "03d0c7e3b39cfb401cdbba590431141ee4c6c8fa",
+    "cadcraft": "0b32c2e6a14c761835ea62c01e7b20845971d781",
+    "craft-docpath": "82a24b006eefa036b43c09a67fb9a3fbd17ffe63",
+    "craft-atomic": "ae2f796b673f29cf3161f36eb6a8933f0a3fe028"
+  },
+  "first_poc": {
+    "id": "PoC-N1",
+    "name": "Tatva-owned JPEG derivative and crop module",
+    "location": "apps/worker/src/media/derivatives.ts",
+    "status": "implemented, uncommitted, branch poc/native-image-derivatives",
+    "tests": "apps/worker/src/media/derivatives.test.ts",
+    "evidence": "evidence/poc-image-derivatives/",
+    "supersedes": "PoC-1 image.apply (Rust), deferred by IMP-02"
+  },
+  "implemented": [
+    {
+      "id": "N-01",
+      "component": "encodeDerivative, DERIVATIVES ladder",
+      "strategy": "native rewrite + retained sharp",
+      "path": "apps/worker/src/media/derivatives.ts",
+      "verified": "byte-identical to replaced code; 42/42 worker tests"
+    },
+    {
+      "id": "N-02",
+      "component": "cropToPixels with CropGeometryError",
+      "strategy": "algorithm adaptation (PhotoCraft validation discipline)",
+      "path": "apps/worker/src/media/derivatives.ts",
+      "verified": "identical to replaced arithmetic on 100+ cases; pixel-identical to photocraft-cli image.crop on 9 cases"
+    }
+  ],
+  "implementation_decisions": ["IMP-01", "IMP-02", "IMP-03", "IMP-04", "IMP-05"],
+  "decisions": [
+    "ADR-EXT-01",
+    "ADR-EXT-02",
+    "ADR-EXT-03",
+    "ADR-EXT-04",
+    "ADR-EXT-05",
+    "ADR-EXT-06",
+    "ADR-EXT-07"
+  ],
+  "never_delegated": [
+    "payments and payouts",
+    "authorisation",
+    "project state",
+    "approvals",
+    "consent records",
+    "credentials"
+  ],
+  "unverified": [
+    "Linux build of the planned worker",
+    "Railway deployment of a Rust binary",
+    "cargo deny",
+    "performance on large photos",
+    "CADCraft DXF reader on real architect files",
+    "any AI adapter against a real provider",
+    "cadcraft-web host bridge at runtime"
+  ],
+  "evidence": {
+    "sbom": "sbom-planned-media-worker.cdx.json",
+    "cargo_audit": "evidence/cargo-audit/",
+    "poc_n1": "evidence/poc-image-derivatives/"
+  }
+}

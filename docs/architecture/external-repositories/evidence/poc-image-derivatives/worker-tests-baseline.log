@@ -1,0 +1,19 @@
+
+> @tatva/worker@0.1.0 test /Volumes/Crucial/Tatva/tatva-platform/apps/worker
+> vitest run
+
+
+ RUN  v3.2.7 /Volumes/Crucial/Tatva/tatva-platform/apps/worker
+
+ ✓ test/media.test.ts (10 tests) 9594ms
+   ✓ J-12 processing > keeps the display image at or under 1.5 MB even for a large noisy photo  8406ms
+ ✓ test/verification.test.ts (6 tests) 879ms
+ ✓ test/portfolio.test.ts (14 tests) 1510ms
+ ✓ test/deletion.test.ts (2 tests) 723ms
+ ✓ test/purge.test.ts (3 tests) 738ms
+
+ Test Files  5 passed (5)
+      Tests  35 passed (35)
+   Start at  01:14:58
+   Duration  16.72s (transform 208ms, setup 0ms, collect 1.79s, tests 13.45s, environment 1ms, prepare 354ms)
+

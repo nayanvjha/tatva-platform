@@ -11,15 +11,12 @@ import type { Logger } from 'pino';
 import type { Sql } from 'postgres';
 import sharp from 'sharp';
 import { renderCrop } from './crop-render';
+import { DERIVATIVES, encodeDerivative, MAX_INPUT_PIXELS } from './derivatives';
 import { ModerationSetting, type ImageModerator } from './moderation';
 import { lockProjectsOfFile, runPortfolioHook, type PortfolioHookOutcome } from './portfolio-hook';
 
 /** 07 §3.6.1 `files_size_ck`. */
 const MAX_BYTES = 15_728_640;
-/** Decompression-bomb guard: 50 megapixels is far above any phone camera. */
-const MAX_PIXELS = 50_000_000;
-/** NFR-10: stored display images are at most 1.5 MB. */
-const DISPLAY_MAX_BYTES = 1_572_864;
 const MODERATED = new Set(['cover', 'portfolio']);
 
 export type ProcessOutcome =
@@ -89,9 +86,12 @@ export async function processFile(deps: MediaDeps, fileId: string): Promise<Proc
   let decoded: { data: Buffer; width: number; height: number };
   try {
     const meta = await sharp(bytes, { failOn: 'error' }).metadata();
-    if ((meta.width ?? 0) * (meta.height ?? 0) > MAX_PIXELS) return block('too_many_pixels');
+    if ((meta.width ?? 0) * (meta.height ?? 0) > MAX_INPUT_PIXELS) return block('too_many_pixels');
     // Raw pixels only: nothing of the original container survives past this point.
-    const { data, info } = await sharp(bytes, { failOn: 'error', limitInputPixels: MAX_PIXELS })
+    const { data, info } = await sharp(bytes, {
+      failOn: 'error',
+      limitInputPixels: MAX_INPUT_PIXELS,
+    })
       .rotate() // apply the EXIF orientation before the metadata is dropped
       .removeAlpha()
       .raw()
@@ -103,29 +103,9 @@ export async function processFile(deps: MediaDeps, fileId: string): Promise<Proc
 
   const fromRaw = () =>
     sharp(decoded.data, { raw: { width: decoded.width, height: decoded.height, channels: 3 } });
-  const jpeg = (img: sharp.Sharp, quality: number) =>
-    img.jpeg({ quality, progressive: true, mozjpeg: true }).toBuffer();
-
-  const original = await jpeg(fromRaw(), 90);
-  let display = await jpeg(
-    fromRaw().resize(2048, 2048, { fit: 'inside', withoutEnlargement: true }),
-    82,
-  );
-  for (const [edge, quality] of [
-    [2048, 72],
-    [1600, 70],
-    [1280, 65],
-  ] as const) {
-    if (display.length <= DISPLAY_MAX_BYTES) break;
-    display = await jpeg(
-      fromRaw().resize(edge, edge, { fit: 'inside', withoutEnlargement: true }),
-      quality,
-    );
-  }
-  const thumb = await jpeg(
-    fromRaw().resize(640, 640, { fit: 'inside', withoutEnlargement: true }),
-    75,
-  );
+  const original = (await encodeDerivative(fromRaw, DERIVATIVES.original)).bytes;
+  const display = (await encodeDerivative(fromRaw, DERIVATIVES.display)).bytes;
+  const thumb = (await encodeDerivative(fromRaw, DERIVATIVES.thumb)).bytes;
 
   const variants: Record<Variant, string> = {
     original: keys.variant(file.id, 'original'),
