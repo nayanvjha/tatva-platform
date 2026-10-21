@@ -3,7 +3,7 @@ import type {
   VerificationStatusView,
   VerificationDocType,
 } from '@tatva/contracts';
-import { REVOCATION_REASON_TEXT } from '@tatva/core';
+import { publicFacts as corePublicFacts, REVOCATION_REASON_TEXT } from '@tatva/core';
 import { router, useFocusEffect } from 'expo-router';
 import { ShieldCheck } from 'lucide-react-native';
 import { useCallback, type ReactNode } from 'react';
@@ -16,7 +16,6 @@ import {
   cachedStatus,
   dayOnly,
   lastUpdated,
-  monthOnly,
   ownerReasonText,
   P06_COPY,
   reasonClause,
@@ -32,7 +31,7 @@ import { ProScreen } from '../pro/ProScreen';
 import { Timeline, type TimelineState } from '../ProgressSteps';
 import { ErrorState, useOffline } from '../States';
 import { Text } from '../Text';
-import { DOC_LABEL, itemName, OWNER_STATE, slotPill, type PillSpec } from './copy';
+import { itemName, OWNER_STATE, slotPill, type PillSpec } from './copy';
 import { RoleSwitchCard } from './RoleSwitchCard';
 import {
   FactList,
@@ -128,26 +127,19 @@ export function historySteps(
   return steps;
 }
 
-/** What homeowners read (H-33): types and months, never numbers (VerificationFacts). */
+/**
+ * What homeowners read (H-33): types and months, never numbers (VerificationFacts). The wording
+ * lives in `@tatva/core` so H-33 and WEB-PROFILE say the same thing (P8 phase 3.1).
+ */
 export function publicFacts(view: VerificationStatusView, references: number): string[] {
-  const at = view.facts.verified_at ?? view.verified_at;
-  const month = at ? ` Checked ${monthOnly(at)}.` : '';
-  const out: string[] = [];
-  for (const t of view.facts.checked_doc_types) {
-    out.push(
-      t === 'gov_photo_id'
-        ? `Government photo ID: name and photo match the profile.${month}`
-        : `Business proof (${DOC_LABEL[t]}): business is registered.${month}`,
-    );
-  }
-  if (references > 0) {
-    out.push(
-      `${word(references)} ${references === 1 ? 'reference' : 'references'}: contacted and confirmed.${month}`,
-    );
-  }
-  const coa = view.facts.coa_checked_at ?? view.coa_checked_at;
-  if (coa) out.push(`Council of Architecture registration: checked ${monthOnly(coa)}.`);
-  return out;
+  return corePublicFacts(
+    {
+      verified_at: view.facts.verified_at ?? view.verified_at,
+      checked_doc_types: view.facts.checked_doc_types,
+      coa_checked_at: view.facts.coa_checked_at ?? view.coa_checked_at,
+    },
+    references,
+  );
 }
 
 const flagged = (d: CaseDoc) => d.status === 'needs_more' || d.status === 'rejected';
