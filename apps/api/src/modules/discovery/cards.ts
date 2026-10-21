@@ -30,7 +30,8 @@ export const isoSql = (column: string) =>
  * Card fields for public professionals, in the order of `ids` (DISCOVERY-007). The caller has
  * already applied the public scope; the cover is the professional's own cover when it is a clean,
  * approved image, else the cover of their latest public project (its chosen cover, or its first
- * ready image), else none. Only public fields are read (PROFILE-017).
+ * ready image), else none. A category that needs a registration (Architect) shows only after the
+ * COA check (MVP-D-059). Only public fields are read (PROFILE-017).
  */
 export async function loadCards(
   sql: Sql,
@@ -47,6 +48,7 @@ export async function loadCards(
                             ORDER BY (c.id = pr.primary_category_id) DESC, c.sort_order, c.name)
               FROM categories c
              WHERE c.status = 'active'
+               AND (c.requires_registration IS NULL OR pr.coa_checked_at IS NOT NULL)
                AND (c.id = pr.primary_category_id
                  OR c.id IN (SELECT category_id FROM professional_categories
                              WHERE professional_id = pr.id))) AS categories,

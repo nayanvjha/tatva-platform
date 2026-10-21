@@ -51,6 +51,7 @@ export async function createHarness(
     DISCOVERY_CURSOR_KEY: randomBytes(32).toString('base64'),
     WEB_FORWARD_SECRET: randomBytes(32).toString('base64'),
     WEBSITE_ORIGINS: 'http://website.localhost:3001',
+    PUBLIC_WEB_URL: 'http://public.localhost:3000',
     ADMIN_ORIGINS: 'http://admin.localhost:3000',
     // The SeaweedFS S3 stand-in (pnpm local:up; a container in CI).
     S3_ENDPOINT: process.env.TEST_S3_ENDPOINT ?? 'http://127.0.0.1:9002',

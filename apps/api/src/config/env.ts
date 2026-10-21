@@ -95,6 +95,17 @@ export const EnvSchema = z
      * production; locally the list and search routes answer 503 without the cursor key, and a
      * forwarded IP is ignored without the shared secret.
      */
+    /**
+     * The public web origin that serves WEB-PROFILE (no trailing slash), for `share_url` and
+     * canonical links (SEO-005). Required in staging and production; locally `share_url` is the
+     * path alone.
+     */
+    PUBLIC_WEB_URL: emptyAsUnset(
+      z
+        .string()
+        .url()
+        .transform((v) => v.replace(/\/+$/, '')),
+    ),
     DISCOVERY_CURSOR_KEY: emptyAsUnset(base64Key),
     WEB_FORWARD_SECRET: emptyAsUnset(base64Key),
     WEBSITE_ORIGINS: z
@@ -202,7 +213,11 @@ export const EnvSchema = z
     const deployed = env.APP_ENV === 'staging' || env.APP_ENV === 'production';
     checkVerificationKeys(env, deployed, ctx);
     if (deployed) {
-      for (const name of ['DISCOVERY_CURSOR_KEY', 'WEB_FORWARD_SECRET'] as const) {
+      for (const name of [
+        'DISCOVERY_CURSOR_KEY',
+        'WEB_FORWARD_SECRET',
+        'PUBLIC_WEB_URL',
+      ] as const) {
         if (!env[name])
           ctx.addIssue({ code: 'custom', path: [name], message: 'required when deployed' });
       }

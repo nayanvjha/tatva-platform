@@ -22,6 +22,7 @@ const verificationKeys = {
 const discoveryKeys = {
   DISCOVERY_CURSOR_KEY: Buffer.alloc(32, 5).toString('base64'),
   WEB_FORWARD_SECRET: Buffer.alloc(32, 6).toString('base64'),
+  PUBLIC_WEB_URL: 'https://edge-staging.example/',
 };
 const deployedKeys = { ...verificationKeys, ...discoveryKeys };
 
@@ -218,6 +219,9 @@ describe('loadEnv', () => {
       }),
     ).toThrow(/WEB_FORWARD_SECRET/);
     expect(loadEnv({ ...staging, ...discoveryKeys }).WEBSITE_ORIGINS).toEqual([]);
+    expect(loadEnv({ ...staging, ...discoveryKeys }).PUBLIC_WEB_URL).toBe(
+      'https://edge-staging.example',
+    );
     expect(
       loadEnv({ ...base, WEBSITE_ORIGINS: 'https://tatva.in, https://www.tatva.in' })
         .WEBSITE_ORIGINS,
