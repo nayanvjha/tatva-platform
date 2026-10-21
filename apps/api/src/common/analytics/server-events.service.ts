@@ -29,12 +29,23 @@ export interface SystemEventActor {
   subjectUserId?: string;
   role?: 'homeowner' | 'professional';
 }
-export type ServerEventActor = UserEventActor | StaffEventActor | SystemEventActor;
+/** A visitor with no account (P8 public reads and website leads): no user id is stored. */
+export interface GuestEventActor {
+  guest: true;
+}
+export type ServerEventActor =
+  UserEventActor | StaffEventActor | SystemEventActor | GuestEventActor;
 
-function actorKind(actor: ServerEventActor): 'user' | 'staff' | 'system' {
+function actorKind(actor: ServerEventActor): 'user' | 'staff' | 'system' | 'guest' {
   if ('staffId' in actor) return 'staff';
   if ('system' in actor) return 'system';
+  if ('guest' in actor) return 'guest';
   return 'user';
+}
+
+/** `viewer` events (P8) accept a member or a guest; every other event has exactly one kind. */
+function actorAllowed(expected: (typeof SERVER_EVENT_ACTOR)[ServerEventName], kind: string) {
+  return expected === 'viewer' ? kind === 'user' || kind === 'guest' : expected === kind;
 }
 
 const isServerEvent = (name: string): name is ServerEventName =>
@@ -60,7 +71,7 @@ export class ServerEventsService {
     // Each event has one actor kind (13 §2.3, D-P7-35): a staff decision is never written as a
     // member's action, and a member's action never as staff work.
     const kind = actorKind(actor);
-    if (SERVER_EVENT_ACTOR[name] !== kind) {
+    if (!actorAllowed(SERVER_EVENT_ACTOR[name], kind)) {
       throw new Error(`server event ${name} needs a ${SERVER_EVENT_ACTOR[name]} actor`);
     }
     const parsed = SERVER_EVENT_PROPS[name].safeParse(props);
@@ -70,7 +81,8 @@ export class ServerEventsService {
       );
     }
     const data = parsed.data as Record<string, unknown>;
-    const entityId = data[SERVER_EVENT_ENTITY[name]];
+    const entityKey = SERVER_EVENT_ENTITY[name];
+    const entityId = entityKey === null ? null : data[entityKey];
     // Staff work is not product analytics (`analytics_staff_ck`, SERVER_EVENTS_NEVER_FORWARDED).
     const never = kind === 'staff' || SERVER_EVENTS_NEVER_FORWARDED.has(name);
     await tx.insert(schema.analyticsEvents).values({

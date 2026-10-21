@@ -203,6 +203,24 @@ export type EventsResult = z.infer<typeof EventsResult>;
  * `source = server`. Ids, counts and booleans only: never a title, description, caption, URL or
  * file id (13 §2.3, SRS §13.7). `source_screen_id` is a screen id such as P-05, never free text.
  */
+const utmToken = z
+  .string()
+  .regex(/^[a-z0-9_-]{1,40}$/)
+  .nullable();
+const searchProps = z
+  .object({
+    query_length: count,
+    matched_kind: z.enum(['category', 'locality', 'professional_name', 'service', 'none']),
+    matched_category_id: id.nullable(),
+    matched_service_id: id.nullable(),
+    matched_locality_id: id.nullable(),
+    category_id: id.nullable(),
+    locality_id: id.nullable(),
+    years_min: z.union([z.literal(3), z.literal(5), z.literal(10)]).nullable(),
+    result_count: count,
+  })
+  .strict();
+
 export const SERVER_EVENT_PROPS = {
   portfolio_created: z
     .object({
@@ -271,6 +289,24 @@ export const SERVER_EVENT_PROPS = {
       hours_since_submitted: count,
     })
     .strict(),
+  /**
+   * P8 (13 §2.3.4): first page of a filter or text search, never `count_only` or later pages.
+   * The text is never stored: only its length (13 §1.3). `query_length` is 0 for the GET.
+   */
+  search_performed: searchProps,
+  /** P8: the same request when `result_count` is 0, in addition to `search_performed`. */
+  search_no_results: searchProps.extend({ suggestion_count: count }).strict(),
+  /** P8 (13 §2.3.11): `POST /leads` returned 201. Guest, never forwarded; no personal data. */
+  lead_submitted: z
+    .object({
+      lead_kind: z.enum(['pro_interest', 'homeowner_interest', 'category_waitlist', 'contact']),
+      category_id: id.nullable(),
+      locality_id: id.nullable(),
+      utm_source: utmToken,
+      utm_medium: utmToken,
+      utm_campaign: utmToken,
+    })
+    .strict(),
 } as const;
 
 export type ServerEventName = keyof typeof SERVER_EVENT_PROPS;
@@ -278,7 +314,7 @@ export const SERVER_EVENT_NAMES = Object.keys(SERVER_EVENT_PROPS) as ServerEvent
 export type ServerEventProps<N extends ServerEventName> = z.infer<(typeof SERVER_EVENT_PROPS)[N]>;
 
 /** The id prop stored in `analytics_events.entity_id` for each server event. */
-export const SERVER_EVENT_ENTITY: Record<ServerEventName, string> = {
+export const SERVER_EVENT_ENTITY: Record<ServerEventName, string | null> = {
   portfolio_created: 'project_id',
   portfolio_image_added: 'project_id',
   portfolio_published: 'project_id',
@@ -287,13 +323,19 @@ export const SERVER_EVENT_ENTITY: Record<ServerEventName, string> = {
   verification_submitted: 'case_id',
   verification_decided: 'case_id',
   professional_verified: 'professional_id',
+  search_performed: null,
+  search_no_results: null,
+  lead_submitted: null,
 };
 
 /**
  * Who each server event is written for (13 §2.3; D-P7-35). `analytics_events.actor_type`; the
  * API's `ServerEventsService` writes user actors today and gains staff and system in phase 2.3.
  */
-export const SERVER_EVENT_ACTOR: Record<ServerEventName, 'user' | 'staff' | 'system'> = {
+export const SERVER_EVENT_ACTOR: Record<
+  ServerEventName,
+  'user' | 'staff' | 'system' | 'guest' | 'viewer'
+> = {
   portfolio_created: 'user',
   portfolio_image_added: 'user',
   portfolio_published: 'user',
@@ -302,9 +344,14 @@ export const SERVER_EVENT_ACTOR: Record<ServerEventName, 'user' | 'staff' | 'sys
   verification_submitted: 'user',
   verification_decided: 'staff',
   professional_verified: 'system',
+  /** `viewer`: a signed-in member, or a guest with no id (P8 public reads). */
+  search_performed: 'viewer',
+  search_no_results: 'viewer',
+  lead_submitted: 'guest',
 };
 
 /** Server events kept inside Tatva (`forward_state = never`): staff work is not product analytics. */
 export const SERVER_EVENTS_NEVER_FORWARDED: ReadonlySet<ServerEventName> = new Set([
   'verification_decided',
+  'lead_submitted',
 ]);

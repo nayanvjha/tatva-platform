@@ -160,4 +160,46 @@ describe('ServerEventsService (T05, D-P6-06)', () => {
     ).rejects.toThrow(/needs a user actor/);
     expect(rows).toHaveLength(0);
   });
+
+  const search = {
+    query_length: 8,
+    matched_kind: 'category' as const,
+    matched_category_id: randomUUID(),
+    matched_service_id: null,
+    matched_locality_id: null,
+    category_id: null,
+    locality_id: null,
+    years_min: null,
+    result_count: 0,
+  };
+
+  it('writes a P8 search event for a guest or a member, with no entity and no text', async () => {
+    const { tx, rows } = fakeTx();
+    await events.write(tx, { guest: true }, 'search_performed', search);
+    await events.write(tx, { userId: actor.userId, role: 'homeowner' }, 'search_no_results', {
+      ...search,
+      suggestion_count: 2,
+    });
+    expect(rows[0]).toMatchObject({ actorType: 'guest', userId: null, entityId: null });
+    expect(rows[1]).toMatchObject({ actorType: 'user', userId: actor.userId, entityId: null });
+    await expect(
+      events.write(tx, { guest: true }, 'search_performed', { ...search, q: 'wardrobe' } as never),
+    ).rejects.toThrow(/props invalid/);
+    await expect(
+      events.write(tx, { staffId: randomUUID() }, 'search_performed', search),
+    ).rejects.toThrow(/needs a viewer actor/);
+  });
+
+  it('writes a lead as a guest event that is never forwarded', async () => {
+    const { tx, rows } = fakeTx();
+    await events.write(tx, { guest: true }, 'lead_submitted', {
+      lead_kind: 'contact',
+      category_id: null,
+      locality_id: null,
+      utm_source: 'whatsapp',
+      utm_medium: null,
+      utm_campaign: null,
+    });
+    expect(rows[0]).toMatchObject({ actorType: 'guest', forwardState: 'never', entityId: null });
+  });
 });

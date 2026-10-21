@@ -397,14 +397,16 @@ describe('verification server events (13 §2.3, D-P7-35)', () => {
   };
 
   it('names the three events, their entity, actor and forwarding', () => {
-    const names = SERVER_EVENT_NAMES.filter((n) => !n.startsWith('portfolio_'));
+    const names = SERVER_EVENT_NAMES.filter(
+      (n) => n.startsWith('verification_') || n === 'professional_verified',
+    );
     expect([...names].sort()).toEqual(Object.keys(valid).sort());
     expect(SERVER_EVENT_ENTITY.verification_submitted).toBe('case_id');
     expect(SERVER_EVENT_ENTITY.professional_verified).toBe('professional_id');
     expect(SERVER_EVENT_ACTOR.verification_submitted).toBe('user');
     expect(SERVER_EVENT_ACTOR.verification_decided).toBe('staff');
     expect(SERVER_EVENT_ACTOR.professional_verified).toBe('system');
-    expect([...SERVER_EVENTS_NEVER_FORWARDED]).toEqual(['verification_decided']);
+    expect(SERVER_EVENTS_NEVER_FORWARDED.has('verification_decided')).toBe(true);
     for (const name of SERVER_EVENT_NAMES) expect(SERVER_EVENT_ACTOR[name]).toBeDefined();
   });
 

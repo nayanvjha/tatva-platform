@@ -179,3 +179,32 @@ Records every contract change with date and reason (08 §1.18).
 - The staff routes 6 to 12 now answer (they were 404 since 0.16.0). `ProfessionalUpdateResult.review_required` is true
   when a verified professional's business name, GSTIN, COA number, primary category or a new COA category waits for
   re-review, and `ProfessionalSelf.pending_changes` carries `{ field: { from, to } }` for it (D-P7-17).
+
+## 0.19.0 (21 October 2026, P8 discovery and public web, phase 3.1: data, contracts and rules)
+
+- New `discovery.ts` (08 §2.5 and §2.16, SRS DISCOVERY-001 to 021 and SEO-001 to 011, P8-PLAN §5):
+  - Requests: `ListProfessionalsQuery` (structured filters only; `q`, `availability` and other keys refused, MVP-D-077;
+    `locality` repeats up to 5; `years_min` 3, 5 or 10, MVP-D-042), `SearchProfessionalsBody` (`.strict()`, `q` 2 to
+    100 characters after `normaliseSearchText`, six or more consecutive digits refused with rule `digits_not_allowed`),
+    `PublicSlug`, `RESERVED_SLUGS` and `isReservedSlug` (`me`, `search`, `former-*`).
+  - Responses: `ProfessionalCard`, `DiscoveryMeta` (`ordering_explained`, `result_count`, `match`, `suggestions`),
+    `ProfessionalList`, `ProfessionalCount`, `ProfessionalProfile` with `ProfileViewer`, `PublicVerification` and
+    `PublicCheck`, `PublicProjectSummary`, `CanonicalSlug`, `PortfolioProjectPublic` with `PublicProjectImage`,
+    `HomeFeed`, `SitemapKind`, `SitemapEntries`, `CreateLead`, `LeadCreated`.
+  - Settings: `DiscoverySearchSetting`, `DiscoveryLaunchSetting` (D-P8-07), `DiscoveryTimeoutsSetting` (D-P8-13).
+- Changes against 08 (P8-PLAN, recorded as decisions):
+  - Images are `cover: { url, width, height, alt } | null` instead of `cover_image_url`, so pages reserve space and
+    share previews state their size (SEO-004, D-P8-20, D-P8-23). Project images carry `alt` as well.
+  - `verification` adds `references_confirmed` and `checks[]` (one row per check with its own date) to the
+    `{ verified_at, checked_doc_types, coa_checked_at }` of 08, for the H-33 rows the sheet draws (D-P8-50).
+  - `HomeFeed.conversations`, `upcoming_consultations` and `updates` are empty lists in P8 (P9; consultations and
+    follow cut, MVP-D-119; D-P8-40).
+  - `CreateLead` drops `utm` values that are not plain tokens to null (13 §2.2) and accepts any existing notice id
+    (08: "a current or earlier legal_notices row").
+- Server events `search_performed`, `search_no_results` (actor `viewer`: a member or a guest; `query_length` only,
+  never the text, 13 §1.3) and `lead_submitted` (actor `guest`, never forwarded). `SERVER_EVENT_ENTITY` values may be
+  null (no entity), and `SERVER_EVENT_ACTOR` gains `guest` and `viewer`.
+- No new error code: `digits_not_allowed` is a `VALIDATION_FAILED` rule; `INVALID_CURSOR` and `CSRF_REJECTED` exist.
+- OpenAPI: the seven P8 operations (`GET /professionals`, `POST /professionals/search`, `GET /professionals/{slug}`,
+  `GET /portfolio-projects/{id}`, `GET /home`, `GET /seo/sitemap/{kind}`, `POST /leads`). The routes are built in
+  phases 3.2 to 3.4; until then they answer 404.
