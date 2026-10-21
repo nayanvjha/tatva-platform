@@ -592,6 +592,16 @@ export interface FileVariants {
   crop_version?: string;
 }
 
+/** Pixel and byte size of each stored derivative (D-P8-23), keyed as `FileVariants`. */
+export interface DerivativeSize {
+  w: number;
+  h: number;
+  bytes: number;
+}
+export type FileVariantsMeta = Partial<
+  Record<'original' | 'display' | 'thumb' | 'crop_display' | 'crop_thumb', DerivativeSize>
+>;
+
 export const files = pgTable('files', {
   id: uuid('id').primaryKey().defaultRandom(),
   ownerUserId: uuid('owner_user_id')
@@ -607,6 +617,7 @@ export const files = pgTable('files', {
   height: integer('height'),
   sha256: text('sha256'),
   variants: jsonb('variants').$type<FileVariants>().notNull().default({}),
+  variantsMeta: jsonb('variants_meta').$type<FileVariantsMeta>().notNull().default({}),
   scanStatus: scanStatus('scan_status').notNull().default('pending'),
   moderationStatus: moderationStatus('moderation_status').notNull().default('pending'),
   exifStripped: boolean('exif_stripped').notNull().default(false),
@@ -823,6 +834,37 @@ export const verificationEvents = pgTable('verification_events', {
   createdAt: tstz('created_at').notNull().defaultNow(),
 });
 
+export const leadKind = pgEnum('lead_kind', [
+  'pro_interest',
+  'homeowner_interest',
+  'category_waitlist',
+  'contact',
+]);
+export const leadStatus = pgEnum('lead_status', ['new', 'contacted', 'converted', 'closed']);
+
+/** Website form submissions (07 §3.14.4, migration 0009, P8). */
+export const leads = pgTable('leads', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  kind: leadKind('kind').notNull(),
+  name: text('name'),
+  phone: text('phone'),
+  email: citext('email'),
+  categoryId: uuid('category_id').references(() => categories.id),
+  localityId: uuid('locality_id').references(() => localities.id),
+  message: text('message'),
+  source: text('source'),
+  utm: jsonb('utm').$type<Record<string, string>>(),
+  consentNoticeId: uuid('consent_notice_id')
+    .notNull()
+    .references(() => legalNotices.id),
+  status: leadStatus('status').notNull().default('new'),
+  handledByStaffId: uuid('handled_by_staff_id').references(() => staff.id),
+  convertedUserId: uuid('converted_user_id').references(() => users.id),
+  erasedAt: tstz('erased_at'),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
+});
+
 /** Tables owned by batch M1, in creation order. Used by the schema drift test. */
 export const M1_TABLES = [
   'users',
@@ -874,6 +916,9 @@ export const M5_VERIFICATION_TABLES = [
   'verification_events',
 ] as const;
 
+/** Tables created by migration 0009 (batch M6, P8). */
+export const M6_DISCOVERY_TABLES = ['leads'] as const;
+
 export const ALL_TABLES = [
   ...M1_TABLES,
   ...M2_AUTH_TABLES,
@@ -883,4 +928,5 @@ export const ALL_TABLES = [
   ...M4_TABLES,
   ...M4_PORTFOLIO_TABLES,
   ...M5_VERIFICATION_TABLES,
+  ...M6_DISCOVERY_TABLES,
 ] as const;

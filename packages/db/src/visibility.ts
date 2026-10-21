@@ -102,3 +102,24 @@ export function readyPortfolioImageCountSql(pro = 'pr'): string {
       AND cnt_pp.deleted_at IS NULL
       AND ${readyImageSql('cnt_pi', 'cnt_f')})`;
 }
+
+/**
+ * A category is listed publicly (D-P8-07, MVP-D-085): it is active and at least `minPublic`
+ * publicly visible professionals hold it, as primary or additional category. Listing decides the
+ * H-30 tiles, filter chips, zero-result suggestions and sitemap listing data; it never decides
+ * whether a professional is visible (that stays `professionalPublicSql`). `minPublic` comes from
+ * the `discovery.launch` setting. `category` aliases `categories`.
+ */
+export function categoryListedSql(category = 'c', minPublic = 1): string {
+  const c = alias(category);
+  if (!Number.isInteger(minPublic) || minPublic < 0) {
+    throw new Error(`visibility: bad minPublic ${JSON.stringify(minPublic)}`);
+  }
+  return `(${c}.status = 'active'
+    AND (SELECT count(*) FROM professionals lst_pr
+         JOIN users lst_u ON lst_u.id = lst_pr.user_id
+         WHERE (lst_pr.primary_category_id = ${c}.id
+           OR EXISTS (SELECT 1 FROM professional_categories lst_pc
+                      WHERE lst_pc.professional_id = lst_pr.id AND lst_pc.category_id = ${c}.id))
+           AND ${professionalPublicSql('lst_pr', 'lst_u')}) >= ${minPublic})`;
+}

@@ -22,7 +22,17 @@ describe('migrations', () => {
   it('applies batch M1 once and skips it on the next run', async () => {
     const again = await migrate(temp.sql);
     expect(again.applied).toEqual([]);
-    expect(again.skipped).toEqual(['0001', '0002', '0003', '0004', '0005', '0006', '0007', '0008']);
+    expect(again.skipped).toEqual([
+      '0001',
+      '0002',
+      '0003',
+      '0004',
+      '0005',
+      '0006',
+      '0007',
+      '0008',
+      '0009',
+    ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });
 
@@ -67,7 +77,7 @@ describe('seeds', () => {
     const [noticeCount] = await temp.sql<
       { n: number }[]
     >`SELECT count(*)::int AS n FROM legal_notices`;
-    expect(settingsCount?.n).toBe(26);
+    expect(settingsCount?.n).toBe(28);
     expect(noticeCount?.n).toBe(2);
     const [categories] = await temp.sql<{ active: number; total: number }[]>`
       SELECT count(*) FILTER (WHERE status = 'active')::int AS active, count(*)::int AS total FROM categories`;
@@ -606,5 +616,43 @@ describe('constraints that protect the data model', () => {
     );
     await set(`verification_status = 'verified', verification_suspended_at = NULL,
                verification_suspension_reason_code = NULL, verification_suspended_by_staff_id = NULL`);
+  });
+});
+
+describe('0009 discovery and leads (P8)', () => {
+  it('keeps a lead reachable until erased, and erased means no contact data (07 §3.14.4)', async () => {
+    const [notice] = await temp.sql<{ id: string }[]>`SELECT id FROM legal_notices LIMIT 1`;
+    const contact = (
+      name: string | null,
+      phone: string | null,
+      email: string | null,
+      source: string | null,
+    ) =>
+      temp.sql`INSERT INTO leads (kind, consent_notice_id, name, phone, email, source)
+               VALUES ('contact', ${notice!.id}, ${name}, ${phone}, ${email}, ${source})`;
+    await expect(contact('Ravi', null, null, null)).rejects.toThrow(/leads_contact_ck/);
+    await expect(contact(null, '9876543210', null, null)).rejects.toThrow(/leads_phone_ck/);
+    await expect(contact(null, null, 'a@b.in', 'Bad Source')).rejects.toThrow(/leads_source_ck/);
+    const [lead] = await temp.sql<{ id: string; status: string }[]>`
+      INSERT INTO leads (kind, consent_notice_id, name, phone, message)
+      VALUES ('contact', ${notice!.id}, 'Ravi', '+919876543210', 'Please call') RETURNING id, status`;
+    expect(lead!.status).toBe('new');
+    await expect(
+      temp.sql`UPDATE leads SET erased_at = now() WHERE id = ${lead!.id}`,
+    ).rejects.toThrow(/leads_erased_ck/);
+    await temp.sql`UPDATE leads SET erased_at = now(), name = NULL, phone = NULL, email = NULL, message = NULL
+                   WHERE id = ${lead!.id}`;
+    await expect(
+      temp.sql`INSERT INTO leads (kind, consent_notice_id, email, utm)
+               VALUES ('contact', ${notice!.id}, 'a@b.in', '[]'::jsonb)`,
+    ).rejects.toThrow(/leads_utm_ck/);
+  });
+
+  it('adds variants_meta to files as an object (D-P8-23)', async () => {
+    const [col] = await temp.sql<{ column_default: string; is_nullable: string }[]>`
+      SELECT column_default, is_nullable FROM information_schema.columns
+      WHERE table_name = 'files' AND column_name = 'variants_meta'`;
+    expect(col).toMatchObject({ is_nullable: 'NO' });
+    expect(col!.column_default).toContain("'{}'");
   });
 });
