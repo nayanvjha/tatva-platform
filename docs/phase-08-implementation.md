@@ -17,7 +17,7 @@ Discovery in the app and the public web profile:
 | 3.1 | Data, contracts and pure rules (T01 to T08) | IMPLEMENTED (this record) |
 | 3.2 | Discovery API: list, search, suggestions, limits, events (T09 to T14) | IMPLEMENTED (this record) |
 | 3.3 | Profile, project and home API, public photo serving (T15 to T19) | IMPLEMENTED (this record) |
-| 3.4 | Sitemap backend, leads, erasure, sizes (T20 to T24) | NOT STARTED |
+| 3.4 | Sitemap backend, leads, erasure, sizes (T20 to T24) | IMPLEMENTED (this record) |
 | 3.5 | Kit additions, native and web (T25, T26) | NOT STARTED |
 | 3.6 | Screens H-30 and H-31, tab sets (T27 to T30) | NOT STARTED |
 | 3.7 | Screens H-32, H-33, H-34, guest return, routes (T31 to T36) | NOT STARTED |
@@ -185,4 +185,58 @@ D-P8-62 to D-P8-68; D-P8-47 superseded.
   - Backfill existing files with `sharp(...).metadata()`.
 - **Leads:** the API needs `WEBSITE_ORIGINS` for CORS (`env.WEBSITE_ORIGINS`). `consent_notice_id` is any `legal_notices` row (D-P8-26). `lead_submitted` is a `guest` event and never forwarded.
 - **Rate limits:** the leads bucket key in settings is `leads_per_ip_hour` (5); the sitemap uses L-30, the public default.
+
+## Phase 3.4 (22 October 2026): sitemap backend, leads, erasure, sizes
+
+| Item | Status | Where |
+|---|---|---|
+| T20 `GET /seo/sitemap/{kind}`: `listings` (empty, SEO-002 cut), `professionals` and `projects` from the shared builder (D-P8-75); cached an hour in Valkey; built when missing; 503 with `Retry-After` when the database fails (never an empty list); L-30 | IMPLEMENTED | `apps/api/src/modules/seo`, `packages/db/src/sitemap.ts` |
+| T21 Sitemap refresh job, hourly and once at worker start (D-P8-69) | IMPLEMENTED | `apps/worker/src/jobs/sitemap.ts`, `main.ts` |
+| T22 `POST /leads`: Origin must be a website origin (D-P8-70) with CORS and preflight for that route only (D-P8-25); honeypot first (D-P8-71); `CreateLead` rules; phone normalised (D-P8-72); category, locality and notice checked; lead, `lead.create` audit row (system, no personal values) and `lead_submitted` (guest, never forwarded) in one transaction; L-25 from `leads_per_ip_hour`; no ops notification (D-P8-73) | IMPLEMENTED | `apps/api/src/modules/leads`, `app.factory.ts` `leadsCors` |
+| T23 J-18 lead contact erasure, daily (D-P8-45) | IMPLEMENTED | `apps/worker/src/jobs/lead-erasure.ts` |
+| T24 Derivative sizes: J-12 and the crop render write `variants_meta` with each derivative (crop sizes removed with the crop); the hourly backfill fills older files (D-P8-74) | IMPLEMENTED | `apps/worker/src/media/{process-file,crop-render,derivatives,sizes-backfill}.ts` |
+
+### Tests added in 3.4
+
+| Suite | Tests |
+|---|---|
+| `apps/api/test/leads-sitemap.e2e.test.ts` (7) | a lead stored with a normalised phone, audit row and guest event with no personal data; honeypot 202 with nothing stored even for a bad body; per-kind rules, invalid phone, unknown category and notice, unknown field; website origin only (other origin and none refused), preflight allowed and refused, no CORS header elsewhere; L-25 from settings; sitemap lists public profiles and projects only, cached an hour, served from cache until refreshed; listings empty; unknown kind 400 |
+| `apps/worker/test/p8-jobs.test.ts` (3) | J-18 erases only leads older than 12 months and not converted, once; the sitemap refresh caches public profiles and projects with a public photo for an hour and drops a suspended professional; the backfill fills sizes from stored derivatives, counts an unreadable one, and does nothing the second time |
+| `media.test.ts`, `portfolio.test.ts` | J-12 records `{ w, h, bytes }` for original, display and thumb; the crop render records `crop_display` and `crop_thumb` sizes and removes them when the crop is cleared |
+| `route-coverage.test.ts` | `GET /api/v1/seo/sitemap/:kind none`, `POST /api/v1/leads none` |
+
+`pnpm check`: 32 of 32 tasks green. API 366, worker 45, db 25, contracts 48, web 194, mobile 675.
+
+### Where the plan and the code differ
+
+- **Sitemap freshness:** no cache-bust calls; the hourly refresh and the one-hour lifetime keep SEO-009's hour (D-P8-69).
+- **Lead origin:** leads need a browser `Origin` from the website. The website relay or the form's exact origin is a founder and website item (D-P8-70).
+- **Ops notifications:** no notification for leads (D-P8-73).
+
+### Frames not built, with reasons
+
+None: no screens in this phase.
+
+### Decisions
+
+D-P8-69 to D-P8-75.
+
+## For phase 3.5
+
+- **Image sizes:** payloads now carry `width` and `height` for every new derivative. Older files get them within a few hourly backfill runs; until then a size can be null, and the kit must still reserve the aspect box (4:3 covers, 1:1 or 4:3 crops).
+- **Native kit:** most parts exist (P8-PLAN section 7). New parts:
+  - `ProfessionalCard` (list, lead, compact rail);
+  - the trade circle row and grid with the expander;
+  - the area pill and a reusable area sheet extracted from `app/locality.tsx`;
+  - the ordering sheet (server text, `\n` separated lines);
+  - the filter sheet with the live count;
+  - the sticky contact bar;
+  - the pair toggle;
+  - the verification row and facts sheet body (`@tatva/core` `checkRows`, `verifiedLine`).
+- **Web kit** (`apps/web/src/components/public`):
+  - the profile header, facts section, work grid and project gallery;
+  - the action bar and card;
+  - store badges, hidden while store URLs are missing;
+  - a 404 block for `NotAvailable`.
+- **Web images:** use `GET /api/v1/public/images/{fileId}/{variant}` for image URLs. Payload images carry signed URLs, so the web renderer needs the file id; phase 3.9 decides whether payloads gain it or the web uses the signed URL directly.
 
