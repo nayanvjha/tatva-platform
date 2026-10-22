@@ -385,3 +385,48 @@ D-P8-97 to D-P8-105.
 - **Home (H-10 basic):** `discoveryApi` has no home read yet; add `GET /home` (`HomeFeed`) to `lib/discovery.ts` with `usePublicRead` for its offline copy. The rail uses `ProfessionalCard` compact and `openProfile(card, 'H-10')` from `components/discovery/ResultParts.tsx`.
 - **Trades:** `useListedTrades` and `TradeMarks`; a trade opens H-30 with that trade (pass the id as a route param).
 - **Area prompt (H-04):** keep the existing prompt card; the saved area is `discoveryApi.homeArea()`.
+
+## Phase 3.8 (22 October 2026): H-10 basic home
+
+P8-Q1 is still at its default (no: the basic H-10 in P8), so the phase was built, not skipped.
+
+| Item | Status | Where |
+|---|---|---|
+| T37 H-10 from `GET /home` as ordered slots: greeting (first arrival "Welcome to Tatva"), purpose line, search link to H-31, the H-04 area card, the trades row (from the feed, else the category list), "Verified professionals near {area}" or "in Gurugram" with the reason line, a lead card and a rail of compact cards (no rail and no "See all" for one or two), empty rail with "See all of Gurugram", rail loading, rail error with Try again, offline copy with "Last updated" and search off, "How Tatva works" with "How verification works"; pull to refresh and a reload on focus | IMPLEMENTED | `components/home/HomeownerHome.tsx`, `app/(tabs)/home.tsx` |
+| H-30 opened from Home with a trade or with all of Gurugram | IMPLEMENTED | `app/(tabs)/index.tsx` |
+| `discoveryApi.home` with its offline copy | IMPLEMENTED | `lib/discovery.ts` |
+| The professional face of Home (P-10) | UNCHANGED | |
+| H-11 active home | NOT BUILT (D-P8-40): with no conversations until P9 every homeowner sees H-10 | |
+
+### Tests added in 3.8
+
+| Suite | Tests |
+|---|---|
+| `apps/mobile/src/lib/home-h10.test.tsx` (10) | default with an area (greeting, search link, trade link, See all, lead and rail, card link, How Tatva works); no saved area (area card, all of Gurugram); first arrival; one or two professionals; empty rail; loading; rail error with the category fallback and Try again; offline copy; slot order; H-30 opened with a trade |
+| Updated | `home-screens.test.tsx` (new purpose line), `sign-in-screens.test.tsx` (A-06 to `/home?welcome=1`), `locality-sheet.test.tsx` (router mock) |
+
+`pnpm check`: green. API 366, worker 45, db 25, contracts 48, core 19, web 209, mobile 777.
+
+### Where the plan and the code differ
+
+- **How Tatva works:** two lines, not three (D-P8-106).
+- **Greeting size:** the root title, not display (D-P8-107).
+
+### Frames not built, with reasons
+
+- The Amendment A faces: Professionals, Shop and Canvas tiles, the AI bands and their states, the cart (LATER A1, A5, A9).
+- REFERENCE frames (default at 360, 390 and 430, full scroll height, text at 200 percent): used for the rail, spacing and type only.
+- "Pending consent": render only; the A-18 gate shows first.
+- H-11 (D-P8-40).
+
+### Decisions
+
+D-P8-106 to D-P8-113.
+
+## For phase 3.9
+
+- **Web components:** `apps/web/src/components/public/*` (phase 3.5) build WEB-PROFILE and the project page; the console kit page shows them in every state.
+- **Images:** payload images are 5-minute signed links (D-P8-20); the web uses `GET /api/v1/public/images/{fileId}/{variant}` for stable URLs (D-P8-21). The payloads carry no file id yet: decide whether the public payloads gain it or the web renders the signed URL (per request, `Cache-Control: private, no-cache`, D-P8-46).
+- **Wording:** the verified line and check rows come from `@tatva/core` (D-P8-76); room words from `ROOM_LABEL`.
+- **App links:** associated domains stay out (D-P8-48); write the `.well-known` files marked BLOCKED.
+- **Local data:** the local dev database needed `pnpm db:migrate` and `pnpm db:seed` for 0009; `DISCOVERY_CURSOR_KEY` must be set locally for list routes.
