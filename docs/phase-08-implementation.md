@@ -336,3 +336,52 @@ D-P8-86 to D-P8-96.
 - **Routes:** cards push `/professionals/{slug}` (D-P8-94); build `app/professionals/[slug]/index.tsx`, `app/professionals/[slug]/work/[projectId].tsx` and `app/projects/[id].tsx` (D-P8-11).
 - **Parts:** `ContactBar`, `VerificationRow`, `FactsSheet`, `PairToggle`, `OrderingSheet` in `components/discovery`; `useResults` and `problemOf` in `lib/discovery.ts` show the error kinds; `lib/offline-cache.ts` caches profiles and projects (D-P8-37); `track` in `lib/analytics.ts` sends `profile_viewed`, `verification_facts_opened` and `portfolio_project_viewed` (ids only).
 - **Tab bar on pushed screens:** D-P8-86 is open; if the founder wants the bar kept, nest a stack in the Discover tab for H-31, H-32 and H-34 together.
+
+## Phase 3.7 (22 October 2026): H-32 profile, H-33 facts, H-34 project, guest return, routes
+
+| Item | Status | Where |
+|---|---|---|
+| T31 H-32: cover (or the trade monogram), avatar, name, business, the verification row, fact lines (trades, "Works in" with "and n more" and its sheet, years, team, reply time), Work (W1 to W5: full cards, lead plus two across, six then "Show all n projects", empty), About with "Read more", Services; bar over the cover turning solid with the name and the compact mark; share; sticky "Message {first}" for guest (sign-in and return), homeowner (pre-P9 Toast), professional (V7, V8 Dialogs to A-07), restricted, offline; own profile banner with "Edit profile" and no bar; loading (with the card's name at once), not available (one screen), failure, offline copy with "Last updated"; previous slug replaced (D-P8-18); `profile_viewed` | IMPLEMENTED | `app/professionals/[slug]/index.tsx` |
+| T32 H-33: the facts sheet from the verification row (centred panel from 768), rows from `@tatva/core`, ordering sheet link, "How verification works" to the website `/trust`, offline caption; `verification_facts_opened` | IMPLEMENTED | `components/discovery/FactsSheet.tsx` |
+| T33 H-34: cover at its crop, title, facts split by rules, AI declaration, description, photos with captions, pair blocks with the toggle, failed photo retry in place, professional strip, sticky Message (owner sees none), share, loading, not available, failure, offline; the viewer opens at a photo or at the `image` route param, a pair is one position with its toggle, offline photo line; `portfolio_project_viewed` | IMPLEMENTED | `components/discovery/ProjectScreen.tsx`, `app/projects/[id].tsx`, `app/professionals/[slug]/work/[projectId].tsx`, `components/ImageViewer.tsx` |
+| T34 Guest return (D-P8-35b, D-P8-98) | IMPLEMENTED | `lib/sign-in-flow.ts`, `lib/routing.ts`, `app/onboarding/role.tsx`, `components/discovery/MessageAction.tsx` |
+| T35 Routes: `tatva://` and web paths match the file routes; associated domains left out (D-P8-103) | IMPLEMENTED | routes above |
+| "View public page" on P-07 and P-11 (D-P8-104) | IMPLEMENTED | `app/onboarding/pro/preview.tsx`, `components/verification/VerificationStatusScreen.tsx` |
+| Data: `discoveryApi.profile` and `.project`, `usePublicRead` with the offline copy (dropped on not available), the card peek store, the last ordering text; `lib/share.ts` | IMPLEMENTED | `lib/discovery.ts`, `lib/offline-cache.ts`, `lib/share.ts` |
+
+### Tests added in 3.7
+
+| Suite | Tests |
+|---|---|
+| `apps/mobile/src/lib/profile-screens.test.tsx` (26) | H-32 homeowner content and order, Toast, `profile_viewed`; project link; guest sign-in and return; own profile; V7 and V8 Dialogs; restricted; not available; failure and retry; offline copy; previous slug; arriving from a card; long content (areas sheet, show all projects, Read more); no projects and optional lines absent; share. H-33 rows, dates, no numbers, `verification_facts_opened`, offline link. H-34 content, pair toggle, strip, `portfolio_project_viewed`; viewer at a photo and at the route's photo with the pair toggle; failed photo retry; owner; guest return; not available with and without the profile; failure. Return path rules |
+
+`pnpm check`: green. API 366, worker 45, db 25, contracts 48, core 19, web 209, mobile 767.
+
+### Simulator
+
+The "Tatva walk" simulator (development build) against the local API: `xcrun simctl openurl ... tatva://professionals/maestro-pro-eeb4` opened H-32; H-33, the scrolled bar, H-34 and the viewer were walked. Screenshots in `phases/part3-screens/3.7-*.png`. The local dev database was behind (migration 0009 not applied): `pnpm db:migrate` and `pnpm db:seed` were run on the local database only.
+
+### Where the plan and the code differ
+
+- **Share fallback:** none without a clipboard module (D-P8-97).
+- **Support codes:** not shown on the failure screens (D-P8-100).
+- **Viewer polish:** zoom hint, chrome hiding, caption expansion, landscape (D-P8-105).
+
+### Frames not built, with reasons
+
+- V2, V3 (LATER P9), V4, V5, "Reported by this viewer", "Opened by a direct link", H4 overflow, the viewer overflow and "Report sent" (LATER P10; D-P8-33).
+- "Not taking enquiries" (LATER P9, open item).
+- H-33 opened from M-02 (LATER P9).
+- ImageViewer bookmark (LATER A3).
+- Viewer zoom hint, chrome hidden, long caption expanded, landscape pair (D-P8-105).
+- "Sticky action replaces the bar": H-32 and H-34 are root-stack routes, so the tab bar is already hidden (D-P8-86).
+
+### Decisions
+
+D-P8-97 to D-P8-105.
+
+## For phase 3.8
+
+- **Home (H-10 basic):** `discoveryApi` has no home read yet; add `GET /home` (`HomeFeed`) to `lib/discovery.ts` with `usePublicRead` for its offline copy. The rail uses `ProfessionalCard` compact and `openProfile(card, 'H-10')` from `components/discovery/ResultParts.tsx`.
+- **Trades:** `useListedTrades` and `TradeMarks`; a trade opens H-30 with that trade (pass the id as a route param).
+- **Area prompt (H-04):** keep the existing prompt card; the saved area is `discoveryApi.homeArea()`.
