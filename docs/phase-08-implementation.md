@@ -288,3 +288,51 @@ D-P8-76 to D-P8-85.
 - **Area sheet:** pass `noSavedArea` only for a signed-in homeowner without a home area; guests see no caption. Pass `state` and `onRetry` from the localities query.
 - **Ordering:** pass `ordering_explained` from the list response; null shows the text-missing state.
 - **Segment control:** keep space above the search for the Amendment A segments (D-P8-30).
+
+## Phase 3.6 (22 October 2026): H-30 Discover, H-31 results and filters
+
+| Item | Status | Where |
+|---|---|---|
+| T27 App data layer: list and search reads (text only in the POST body), field rules (2 characters, 80 limit, no digit runs), error kinds (offline, rate limited with the wait, invalid filter, failed), `useResults` (pages by cursor, keeps cards while a new source loads, ignores stale answers, offline copy for lists, rate-limit countdown), `useLiveCount` (300 ms debounce), listed trades, localities, saved area | IMPLEMENTED | `apps/mobile/src/lib/discovery.ts` |
+| Offline copy: JSON in the cache directory for 24 hours (D-P8-37); lists only (D-P8-92) | IMPLEMENTED | `lib/offline-cache.ts` |
+| Analytics sender: batches of 20 to `POST /events`, anonymous id, dropped on failure (D-P8-39, D-P8-93) | IMPLEMENTED | `lib/analytics.ts` |
+| T28 H-30: title, search link (no caret) to H-31, area pill and sheet (saved area for homeowners, "for now" caption when none), trade marks, heading, the list with Load more, end line and ordering link, thin supply, zero for trade and area (related trades, "Search all of Gurugram (n)", Clear filters), empty area, first load failed, refresh failed kept, searching too quickly, invalid filter cleared, offline with "Last updated", pull to refresh, ordering sheet; same list for guests, homeowners and professionals; `category_opened` | IMPLEMENTED | `app/(tabs)/index.tsx` |
+| T29 H-31: the field with its states (focused trade chips, 1 character, 80 limit, digits, searching, filled, cleared, disabled), count in a live region, removable chips with Clear all, the filter sheet with the live count and zero advice, Z1, Z2, Z3, P1 to P4, first search failed, results kept on failure, searching too quickly, invalid filter cleared, offline, ordering sheet; `filter_applied` | IMPLEMENTED | `app/discover/results.tsx` |
+| T30 Tab sets: professionals see Discover (D-P8-31) | IMPLEMENTED | `app/(tabs)/_layout.tsx` |
+| Kit: SearchField gains the link mode, `autoFocus`, `maxLength` and a caption; Screen gains pull to refresh; FilterSheet uses the lib filter types and shows the zero advice; shared result parts | IMPLEMENTED | `components/SearchField.tsx`, `Screen.tsx`, `discovery/FilterSheet.tsx`, `discovery/ResultParts.tsx` |
+
+### Tests added in 3.6
+
+| Suite | Tests |
+|---|---|
+| `apps/mobile/src/lib/discovery.test.tsx` (14) | request shapes (ids in the URL, text only in the body); filter groups; field rules; error kinds and invalid filters; offline cache life and a broken copy; analytics batches of 20, one anonymous id, no retry; live count debounce, stale answer ignored, text counted in the body, offline; results paging, cards kept while loading, offline copy, no cache for text, rate-limit countdown |
+| `apps/mobile/src/lib/discover-screens.test.tsx` (26) | H-30 guest, homeowner saved area, professional; trade filter with `category_opened`; area sheet; Load more and its failure; zero for trade and area; empty area; thin supply; first load failed; refresh failed kept; rate limited; invalid area cleared; offline copy with its time; ordering sheet; search link with ids only and card link. H-31 focused trade chips; field rules and the POST body, no text in any route; chips from H-30; Z1; filter sheet live count, apply, `filter_applied`, chip removal, Clear all; Z2 and Z3; failures; offline and rate limited. Tab sets for professionals, homeowners and guests |
+
+`pnpm check`: green. API 366, worker 45, db 25, contracts 48, core 19, web 209, mobile 741.
+
+No simulator, Metro or local API was running, so no screenshots were taken in this phase; the local walk with screenshots is in phase 3.10.
+
+### Where the plan and the code differ
+
+- **H-31 and the tab bar:** H-31 sits on the root stack, so the bar hides (D-P8-86).
+- **Heading with a trade:** stays "Verified professionals in {area}" (D-P8-87).
+- **Filters button:** beside the field (D-P8-90).
+
+### Frames not built, with reasons
+
+- Professionals and Shop segments, the cart, the Canvas tab (LATER A1, A2, A5; space kept, D-P8-30).
+- "Discover after the block" (LATER P10).
+- "Root scrolled" title in the bar and the pinned search row, the 150 ms cross-fade, the cover carrying into H-32 (D-P8-96).
+- Tablet frames: check only; the app's centred column is used.
+- The mobile-foundations tablet frame's "Sort by" sheet: superseded by DISCOVERY-004 (no sort control).
+- Service tags on cards (D-P8-80).
+
+### Decisions
+
+D-P8-86 to D-P8-96.
+
+## For phase 3.7
+
+- **Routes:** cards push `/professionals/{slug}` (D-P8-94); build `app/professionals/[slug]/index.tsx`, `app/professionals/[slug]/work/[projectId].tsx` and `app/projects/[id].tsx` (D-P8-11).
+- **Parts:** `ContactBar`, `VerificationRow`, `FactsSheet`, `PairToggle`, `OrderingSheet` in `components/discovery`; `useResults` and `problemOf` in `lib/discovery.ts` show the error kinds; `lib/offline-cache.ts` caches profiles and projects (D-P8-37); `track` in `lib/analytics.ts` sends `profile_viewed`, `verification_facts_opened` and `portfolio_project_viewed` (ids only).
+- **Tab bar on pushed screens:** D-P8-86 is open; if the founder wants the bar kept, nest a stack in the Discover tab for H-31, H-32 and H-34 together.
