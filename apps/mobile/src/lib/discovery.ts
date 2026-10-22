@@ -1,6 +1,7 @@
 import {
   CategoryList,
   hasDigitRun,
+  HomeFeed,
   HomeownerProfile,
   LocalityList,
   normaliseSearchText,
@@ -107,6 +108,8 @@ export const discoveryApi = {
       schema: PortfolioProjectPublic,
       screenId,
     }),
+  /** H-10 (homeowners only): listed trades and up to 10 cards near the saved area (D-P8-41). */
+  home: async () => api.request('/home', { schema: HomeFeed, screenId: 'H-10' }),
   homeArea: async () =>
     api.request('/me/homeowner-profile', { schema: HomeownerProfile }).then((r) => r.locality),
 };

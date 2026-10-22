@@ -221,3 +221,33 @@ export const PROJECT = {
   viewProfile: 'View profile',
   photoAlt: (n: number, total: number, title: string) => `Photo ${n} of ${total}, ${title}`,
 } as const;
+
+/** H-10 basic face (prompt 07.1; tatva-home-navigation shared parts). */
+export const HOME = {
+  hello: (first: string | null) => (first ? `Hello, ${first}` : 'Hello'),
+  welcome: (first: string | null) => (first ? `Welcome to Tatva, ${first}.` : 'Welcome to Tatva.'), // PROPOSED
+  line: 'Find a verified professional for your home in Gurugram.',
+  welcomeLine: 'Here are verified professionals who work in Gurugram.', // PROPOSED
+  search: 'Search by name, trade or service',
+  searchLabel: 'Search professionals',
+  areaTitle: 'Where is your home?', // PROPOSED
+  areaBody: 'Tell us your area to see professionals who work there first.', // PROPOSED
+  areaAction: 'Choose your area', // PROPOSED
+  trades: 'Trades',
+  near: (locality: string) => `Verified professionals near ${locality}`,
+  inGurugram: 'Verified professionals in Gurugram',
+  reason: 'They work in your area.', // PROPOSED
+  seeAll: 'See all',
+  empty: (locality: string) => `We're still verifying professionals near ${locality}.`,
+  seeAllGurugram: 'See all of Gurugram',
+  failed: "We couldn't load professionals near you",
+  failedBody: 'You can still search for professionals.',
+  retry: 'Try again',
+  loading: 'Loading professionals near you',
+  howTitle: 'How Tatva works',
+  how: [
+    'Our team checks every professional before they appear.', // PROPOSED
+    'See their real work, then message them on Tatva.', // PROPOSED
+  ],
+  howLink: 'How verification works',
+} as const;

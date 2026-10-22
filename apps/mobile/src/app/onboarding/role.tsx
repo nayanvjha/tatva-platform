@@ -33,7 +33,13 @@ export default function RoleScreen() {
 
   function next(chosen: Role) {
     // A professional continues to the profile set-up (P-01); a homeowner goes home.
-    router.replace(chosen === 'professional' ? '/onboarding/pro' : routeFor('home'));
+    if (chosen === 'professional') router.replace('/onboarding/pro');
+    else {
+      // H-10 "First arrival after sign-up": the welcome greeting, once (unless a gated action
+      // returns the person to the screen it came from).
+      const to = routeFor('home');
+      router.replace(to === '/home' ? '/home?welcome=1' : to);
+    }
   }
 
   async function save() {

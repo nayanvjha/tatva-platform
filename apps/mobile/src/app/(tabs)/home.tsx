@@ -1,23 +1,15 @@
-import { Redirect, router, useLocalSearchParams } from 'expo-router';
-import { Compass, ShieldCheck } from 'lucide-react-native';
-import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Redirect, router } from 'expo-router';
+import { ShieldCheck } from 'lucide-react-native';
 import { Button } from '@/components/Button';
-import { Card } from '@/components/Display';
 import { EmptyState } from '@/components/EmptyState';
+import { HomeownerHome } from '@/components/home/HomeownerHome';
 import { ProfessionalHome } from '@/components/home/ProfessionalHome';
-import { Dialog } from '@/components/Overlays';
 import { Screen } from '@/components/Screen';
-import { Text } from '@/components/Text';
 import { useAuth } from '@/lib/auth';
-import { P10_COPY } from '@/lib/dashboard';
-import { useProfessionalRole } from '@/lib/pro-onboarding';
-import { useSignInFlow } from '@/lib/sign-in-flow';
-import { space } from '@/theme';
 
 /**
- * Home per role. Homeowner home (H-10, H-11) is built with discovery in P8 and asks for the
- * homeowner's area in context until it is answered (H-04). Professional home is P-10 once the
+ * Home per role. Homeowner home is the basic H-10 (P8 phase 3.8, `components/home/HomeownerHome`),
+ * which asks for the homeowner's area in context until it is answered (H-04). Professional home is P-10 once the
  * profile is set up; before that it leads into profile set-up (P-01).
  */
 export default function HomeScreen() {
@@ -42,67 +34,3 @@ export default function HomeScreen() {
     </Screen>
   );
 }
-
-function HomeownerHome() {
-  const { state } = useAuth();
-  const { areaPromptHidden } = useSignInFlow();
-  const params = useLocalSearchParams<{ as?: string }>();
-  const [stayed, setStayed] = useState(false);
-  if (state.kind !== 'signed_in') return null;
-  const me = state.me;
-  const first = me.name?.split(' ')[0];
-  // P-10 "Active role is homeowner": a link to the professional home asks before switching,
-  // never a silent switch (D-P7-112).
-  const askSwitch = params.as === 'professional' && me.roles.includes('professional') && !stayed;
-  return (
-    <Screen eyebrow="Home" title={first ? `Hello, ${first}.` : 'Hello.'}>
-      {me.onboarding.homeowner_done || areaPromptHidden ? null : (
-        // H-10 area prompt card: H-04 asked in context (MVP-D-119); once saved it moves to Account.
-        <Card style={styles.areaCard}>
-          <Text variant="title3">Where is your home?</Text>
-          <Text variant="small" tone="secondary">
-            Tell us your area to see professionals who work there first.
-          </Text>
-          <View style={styles.start}>
-            <Button
-              label="Choose your area"
-              variant="secondary"
-              size="sm"
-              fullWidth={false}
-              onPress={() => router.push('/locality')}
-            />
-          </View>
-        </Card>
-      )}
-      <EmptyState
-        icon={Compass}
-        title="Find someone for your home"
-        body="Verified professionals in Gurugram appear here once discovery opens in a later build."
-      />
-      {askSwitch ? <RoleSwitchPrompt onStay={() => setStayed(true)} /> : null}
-    </Screen>
-  );
-}
-
-function RoleSwitchPrompt({ onStay }: { onStay: () => void }) {
-  const role = useProfessionalRole();
-  return (
-    <Dialog
-      visible
-      title={P10_COPY.roleTitle}
-      body={P10_COPY.roleBody}
-      confirmLabel={P10_COPY.roleConfirm}
-      submittingLabel="Switching"
-      cancelLabel={P10_COPY.roleStay}
-      submitting={role.switching}
-      error={role.error}
-      onConfirm={() => void role.switchToProfessional()}
-      onCancel={onStay}
-    />
-  );
-}
-
-const styles = StyleSheet.create({
-  areaCard: { gap: space[8] },
-  start: { alignSelf: 'flex-start', marginTop: space[4] },
-});

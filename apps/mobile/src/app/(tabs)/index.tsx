@@ -1,5 +1,5 @@
 import type { CategoryRef, LocalityRef } from '@tatva/contracts';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
@@ -32,6 +32,7 @@ import {
 import { size, space } from '@/theme';
 
 const SCREEN = 'H-30';
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 /** The homeowner's saved area (A-06, H-04), the starting point of the area pill. */
 function useSavedArea(enabled: boolean) {
@@ -69,6 +70,17 @@ export default function DiscoverScreen() {
   const [categoryId, setCategoryId] = useState<string | null>(null);
   const [sheet, setSheet] = useState<'area' | 'ordering' | null>(null);
   const [cleared, setCleared] = useState(false);
+
+  // From Home (H-10): a trade circle opens this list with that trade; "See all of Gurugram" with
+  // no area. Applied once per link (state adjusted during render).
+  const params = useLocalSearchParams<{ category?: string; area?: string }>();
+  const linkKey = `${params.category ?? ''}|${params.area ?? ''}`;
+  const [linked, setLinked] = useState('|');
+  if (linkKey !== linked) {
+    setLinked(linkKey);
+    if (params.category && UUID.test(params.category)) setCategoryId(params.category);
+    if (params.area === 'all') setPicked({ area: null });
+  }
 
   const waitingForSaved = homeowner && !picked && !saved;
   const area = picked ? picked.area : homeowner ? (saved?.area ?? null) : null;

@@ -581,7 +581,9 @@ describe('P-10 active role is homeowner', () => {
     expect(screen.getByText('This screen is part of your professional account.')).toBeTruthy();
     await press('Stay as homeowner');
     expect(screen.queryByText('Switch to your professional account?')).toBeNull();
-    expect(screen.getByText('Find someone for your home')).toBeTruthy();
+    expect(
+      screen.getByText('Find a verified professional for your home in Gurugram.'),
+    ).toBeTruthy();
     expect(mockRequest).not.toHaveBeenCalledWith('/me/active-role', expect.anything());
   });
 

@@ -890,7 +890,7 @@ describe('A-06 Choose role', () => {
       body: { add: 'homeowner' },
       schema: expect.anything() as unknown,
     });
-    expect(mockReplace).toHaveBeenCalledWith('/home');
+    expect(mockReplace).toHaveBeenCalledWith('/home?welcome=1');
   });
 
   it('Professional selected moves the selection and continues to P-01', async () => {
@@ -924,7 +924,7 @@ describe('A-06 Choose role', () => {
       .mockRejectedValueOnce(apiError('ROLE_ALREADY_HELD', {}, 409))
       .mockResolvedValueOnce({ ...baseMe, roles: ['homeowner'], active_role: 'homeowner' });
     await press('Continue');
-    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/home'));
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/home?welcome=1'));
   });
 
   it('Offline: selection kept, Continue off with its reason', () => {
