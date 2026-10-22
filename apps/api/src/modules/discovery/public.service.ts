@@ -120,7 +120,7 @@ export class PublicService {
                               ORDER BY l.sort_order, l.name)
                 FROM professional_localities pl JOIN localities l ON l.id = pl.locality_id
                WHERE pl.professional_id = pr.id AND l.active) AS localities,
-             (SELECT json_build_object('variants', cf.variants, 'variants_meta', cf.variants_meta)
+             (SELECT json_build_object('id', cf.id, 'variants', cf.variants, 'variants_meta', cf.variants_meta)
                 FROM files cf
                WHERE cf.id = pr.cover_file_id AND cf.scan_status = 'clean' AND cf.exif_stripped
                  AND cf.moderation_status = 'approved' AND cf.deleted_at IS NULL) AS cover
@@ -178,7 +178,7 @@ export class PublicService {
              ${sql.unsafe(isoSql('pp.published_at'))} AS first_published_at,
              (SELECT count(*)::int FROM portfolio_images ci JOIN files cf ON cf.id = ci.file_id
                WHERE ci.project_id = pp.id AND ${sql.unsafe(readyImageSql('ci', 'cf'))}) AS image_count,
-             (SELECT json_build_object('variants', f.variants, 'variants_meta', f.variants_meta)
+             (SELECT json_build_object('id', f.id, 'variants', f.variants, 'variants_meta', f.variants_meta)
                 FROM portfolio_images pi JOIN files f ON f.id = pi.file_id
                WHERE pi.project_id = pp.id AND ${sql.unsafe(readyImageSql('pi', 'f'))}
                ORDER BY (pi.id = pp.cover_image_id) DESC, pi.sort_order, pi.id
@@ -317,7 +317,7 @@ export class PublicService {
       }[]
     >`
       SELECT pi.id, pi.caption, pi.crop, pi.pair_key, pi.pair_role,
-             json_build_object('variants', f.variants, 'variants_meta', f.variants_meta) AS file
+             json_build_object('id', f.id, 'variants', f.variants, 'variants_meta', f.variants_meta) AS file
         FROM portfolio_images pi
         JOIN files f ON f.id = pi.file_id
         JOIN portfolio_projects pp ON pp.id = pi.project_id
@@ -428,7 +428,7 @@ export class PublicService {
     if (!UUID.test(fileId)) throw notFound();
     const sql = this.db.sql;
     const [row] = await sql<{ file: PublicFile }[]>`
-      SELECT json_build_object('variants', f.variants, 'variants_meta', f.variants_meta) AS file
+      SELECT json_build_object('id', f.id, 'variants', f.variants, 'variants_meta', f.variants_meta) AS file
         FROM files f
        WHERE f.id = ${fileId}
          AND (EXISTS (SELECT 1 FROM portfolio_images pi

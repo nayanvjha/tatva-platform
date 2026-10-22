@@ -86,7 +86,13 @@ const card = {
   categories: [],
   localities: [{ id: ID, slug: 'sector-56', name: 'Sector 56' }],
   years_experience: 9,
-  cover: { url: 'https://x/y.jpg', width: 2048, height: 1536, alt: 'Work by Kavya Rao: Kitchen' },
+  cover: {
+    file_id: '00000000-0000-4000-8000-000000000077',
+    url: 'https://x/y.jpg',
+    width: 2048,
+    height: 1536,
+    alt: 'Work by Kavya Rao: Kitchen',
+  },
   verified_at: '2026-08-12T05:00:00.000Z',
   first_reply_median_s: null,
 };

@@ -9,6 +9,7 @@ import type { Storage } from '@tatva/storage';
  * `files.variants_meta` (D-P8-23) and are null until the derivative's size is recorded.
  */
 export interface PublicFile {
+  id: string;
   variants: schema.FileVariants;
   variants_meta: schema.FileVariantsMeta;
 }
@@ -25,5 +26,5 @@ export async function publicImage(
   if (!key) return null;
   const meta: schema.DerivativeSize | undefined = file.variants_meta[variant];
   const { url } = await storage.signedRead(key, 'image/jpeg');
-  return { url, width: meta?.w ?? null, height: meta?.h ?? null, alt };
+  return { file_id: file.id, url, width: meta?.w ?? null, height: meta?.h ?? null, alt };
 }

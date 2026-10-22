@@ -101,7 +101,13 @@ describe('ProfessionalCard (kit k-procard)', () => {
   it('falls back to the monogram when the cover fails', () => {
     const card = {
       ...KIT_CARD,
-      cover: { url: 'https://x.test/a.jpg', width: 800, height: 600, alt: 'Work' },
+      cover: {
+        file_id: '00000000-0000-4000-8000-000000000077',
+        url: 'https://x.test/a.jpg',
+        width: 800,
+        height: 600,
+        alt: 'Work',
+      },
     };
     const { UNSAFE_getByType } = render(<ProfessionalCard card={card} />);
     fireEvent(UNSAFE_getByType(Image), 'error');

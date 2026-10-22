@@ -56,7 +56,7 @@ export async function loadCards(
                             ORDER BY l.sort_order, l.name)
               FROM localities l JOIN professional_localities pl ON pl.locality_id = l.id
              WHERE pl.professional_id = pr.id AND l.active) AS localities,
-           (SELECT json_build_object('variants', cf.variants, 'variants_meta', cf.variants_meta)
+           (SELECT json_build_object('id', cf.id, 'variants', cf.variants, 'variants_meta', cf.variants_meta)
               FROM files cf
              WHERE cf.id = pr.cover_file_id AND cf.scan_status = 'clean' AND cf.exif_stripped
                AND cf.moderation_status = 'approved' AND cf.deleted_at IS NULL) AS own_cover,
@@ -66,7 +66,7 @@ export async function loadCards(
     JOIN users u ON u.id = pr.user_id
     LEFT JOIN LATERAL (
       SELECT pp.title,
-             json_build_object('variants', f.variants, 'variants_meta', f.variants_meta) AS file
+             json_build_object('id', f.id, 'variants', f.variants, 'variants_meta', f.variants_meta) AS file
         FROM portfolio_projects pp
         JOIN portfolio_images pi ON pi.project_id = pp.id
         JOIN files f ON f.id = pi.file_id

@@ -142,11 +142,12 @@ export type ServiceRef = z.infer<typeof ServiceRef>;
 
 /**
  * A public image: a short-lived signed link in app payloads (D-P8-20), the checked redirect
- * route on the web (D-P8-21). Width and height come from `files.variants_meta` (D-P8-23) and
- * are null only for a derivative written before the backfill.
+ * route on the web (D-P8-21) built from `file_id` (D-P8-114). Width and height come from
+ * `files.variants_meta` (D-P8-23) and are null only for a derivative written before the backfill.
  */
 export const PublicImage = z
   .object({
+    file_id: id,
     url: z.string().min(1),
     width: z.number().int().positive().nullable(),
     height: z.number().int().positive().nullable(),
@@ -328,6 +329,7 @@ export type CanonicalSlug = z.infer<typeof CanonicalSlug>;
 export const PublicProjectImage = z
   .object({
     id,
+    file_id: id,
     url: z.string().min(1),
     width: z.number().int().positive().nullable(),
     height: z.number().int().positive().nullable(),
