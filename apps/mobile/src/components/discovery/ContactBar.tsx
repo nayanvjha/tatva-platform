@@ -5,7 +5,7 @@ import { Button } from '../Button';
 import { Text } from '../Text';
 import { CONTACT } from './copy';
 
-export type ContactState = 'ready' | 'offline' | 'restricted' | 'own';
+export type ContactState = 'ready' | 'loading' | 'offline' | 'restricted' | 'own';
 
 /**
  * The sticky contact bar (H-32): one caption that Tatva never shares phone numbers and one
@@ -17,10 +17,13 @@ export function ContactBar({
   firstName,
   state = 'ready',
   onMessage,
+  loadingReason,
 }: {
   firstName: string;
   state?: ContactState;
   onMessage: () => void;
+  /** Why the button waits while the screen loads ("Loading the profile"). */
+  loadingReason?: string;
 }) {
   const insets = useSafeAreaInsets();
   if (state === 'own') return null;
@@ -29,7 +32,9 @@ export function ContactBar({
       ? CONTACT.offline(firstName)
       : state === 'restricted'
         ? CONTACT.restricted
-        : undefined;
+        : state === 'loading'
+          ? loadingReason
+          : undefined;
   return (
     <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, space[12]) }]}>
       <Text variant="caption" tone="secondary">

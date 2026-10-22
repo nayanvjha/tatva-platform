@@ -193,6 +193,7 @@ export default function DiscoverScreen() {
           hasMore={!!r.nextCursor}
           onLoadMore={r.loadMore}
           disabled={locked}
+          from={SCREEN}
         />
         {ended && area && items.length === 2 ? (
           <Text variant="small" tone="secondary">

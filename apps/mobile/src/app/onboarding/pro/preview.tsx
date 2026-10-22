@@ -88,8 +88,8 @@ const timeOf = (at: number) =>
  * a pinned frame that says who can see it today. Onboarding chrome ("Step 7 of 7: Preview", no
  * tab bar) until onboarding is complete. The frame follows the verification state (pro-profile
  * P-07 frames): not started, in review, needs more, not approved, verified ("This is your public
- * profile", the VerifiedBadge) and suspended, each with its one way to P-06 or P-11. Sharing and
- * "View public page" wait for the public page (P8).
+ * profile", the VerifiedBadge, and "View public page" to H-32) and suspended, each with its one
+ * way to P-06 or P-11.
  */
 export default function PreviewStep() {
   const toast = useToast();
@@ -237,6 +237,19 @@ export default function PreviewStep() {
         icon={ShieldCheck}
         title="This is your public profile"
         message="Homeowners in Gurugram can find you and send enquiries."
+        action={
+          <View style={styles.start}>
+            <Button
+              label="View public page"
+              variant="tertiary"
+              size="sm"
+              fullWidth={false}
+              onPress={() =>
+                router.push({ pathname: '/professionals/[slug]', params: { slug: pro.slug } })
+              }
+            />
+          </View>
+        }
       />
       {changing ? (
         <Banner

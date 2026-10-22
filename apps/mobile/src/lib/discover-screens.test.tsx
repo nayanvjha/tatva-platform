@@ -483,7 +483,10 @@ describe('H-30 Discover', () => {
       params: { focus: '1', locality: SECTOR56.id },
     });
     fireEvent.press(screen.getByRole('link', { name: 'Pro 1, Carpenter, verified' }));
-    expect(mockPush).toHaveBeenLastCalledWith('/professionals/pro-1');
+    expect(mockPush).toHaveBeenLastCalledWith({
+      pathname: '/professionals/[slug]',
+      params: { slug: 'pro-1', from: 'H-30' },
+    });
   });
 });
 

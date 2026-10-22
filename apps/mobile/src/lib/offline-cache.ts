@@ -56,3 +56,13 @@ export function writeCache(key: string, value: unknown, now = new Date()): void 
     // A full or unavailable cache directory only means no offline copy.
   }
 }
+
+/** Forgets one copy (a profile or project that is no longer available). */
+export function dropCache(key: string): void {
+  try {
+    const file = fileFor(key);
+    if (file.exists) file.delete();
+  } catch {
+    // Nothing to forget.
+  }
+}

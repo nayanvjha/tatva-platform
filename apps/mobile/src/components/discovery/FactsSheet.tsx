@@ -6,7 +6,7 @@ import { Button } from '../Button';
 import { BottomSheet } from '../Overlays';
 import { Bone } from '../pro/parts';
 import { Text } from '../Text';
-import { FACTS } from './copy';
+import { FACTS, PROFILE } from './copy';
 
 export type FactsState = 'ready' | 'loading' | 'failed';
 
@@ -26,6 +26,7 @@ export function FactsSheet({
   state = 'ready',
   onOrdering,
   onHowItWorks,
+  offline = false,
 }: {
   visible: boolean;
   onClose: () => void;
@@ -37,6 +38,8 @@ export function FactsSheet({
   state?: FactsState;
   onOrdering: () => void;
   onHowItWorks: () => void;
+  /** "How verification works" opens the website, so it waits for a connection. */
+  offline?: boolean;
 }) {
   const rows = checkRows(checks, verifiedAt);
   return (
@@ -126,6 +129,8 @@ export function FactsSheet({
               size="md"
               fullWidth={false}
               onPress={onHowItWorks}
+              disabled={offline}
+              reason={offline ? PROFILE.howItWorksOffline : undefined}
             />
           </View>
         </View>

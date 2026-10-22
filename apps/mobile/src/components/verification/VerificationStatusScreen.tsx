@@ -187,8 +187,8 @@ function openSupport() {
  * calm block (StatusPill, a sentence as the heading, dates as captions), the items with their
  * pills, reasons and Tatva's note, what homeowners see once verified, and the history. The
  * deep link of every verification notice (`/pro/verification`). No per-document result shows
- * until the case is decided (D-P7-37). "View public page" opens the P-07 preview until P8
- * (D-P7-24). Offline the last read of this session shows with "Last updated".
+ * until the case is decided (D-P7-37). "View public page" opens H-32 (P8), or the P-07 preview
+ * while the slug is not known (D-P7-24). Offline the last read of this session shows with "Last updated".
  */
 export function VerificationStatusScreen() {
   const offline = useOffline();
@@ -244,6 +244,7 @@ export function VerificationStatusScreen() {
         view={view}
         references={requirements.req?.references.required ?? 0}
         pending={pro?.pending_changes}
+        slug={pro?.slug ?? null}
         writesOff={writesOff}
         onDocuments={toDocuments}
       />
@@ -312,12 +313,15 @@ function StatusBody({
   view,
   references,
   pending,
+  slug,
   writesOff,
   onDocuments,
 }: {
   view: VerificationStatusView;
   references: number;
   pending: Record<string, unknown> | undefined;
+  /** The professional's slug: "View public page" opens H-32 (D-P7-104 as built in P8). */
+  slug: string | null;
   writesOff: boolean;
   onDocuments: (resubmit: boolean) => void;
 }) {
@@ -501,7 +505,11 @@ function StatusBody({
             variant="tertiary"
             size="sm"
             fullWidth={false}
-            onPress={() => router.push('/onboarding/pro/preview')}
+            onPress={() =>
+              slug
+                ? router.push({ pathname: '/professionals/[slug]', params: { slug } })
+                : router.push('/onboarding/pro/preview')
+            }
           />
         </View>
         {change ? (

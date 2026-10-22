@@ -1,6 +1,7 @@
 import type { CategoryRef, ProfessionalCard as Card } from '@tatva/contracts';
 import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
+import { peekCard } from '@/lib/discovery';
 import { space } from '@/theme';
 import { Button } from '../Button';
 import { FilterChip } from '../Display';
@@ -9,9 +10,16 @@ import { Text } from '../Text';
 import { DISCOVER } from './copy';
 import { ProfessionalCard, ProfessionalCardSkeleton } from './ProfessionalCard';
 
-/** Opens H-32 by slug (D-P8-11); the profile screen arrives in phase 3.7. */
-export function openProfile(slug: string): void {
-  router.push(`/professionals/${encodeURIComponent(slug)}`);
+/**
+ * Opens H-32 by slug (D-P8-11). The card is kept so its name and cover show at once; `from` is
+ * the screen id for `profile_viewed` (a screen id, never personal).
+ */
+export function openProfile(card: Card, from?: string): void {
+  peekCard(card);
+  router.push({
+    pathname: '/professionals/[slug]',
+    params: { slug: card.slug, ...(from ? { from } : {}) },
+  });
 }
 
 /** Three skeleton cards in the final layout after 300 ms (H-30 and H-31 loading). */
@@ -36,8 +44,11 @@ export function CardList({
   hasMore,
   onLoadMore,
   disabled = false,
+  from,
 }: {
   items: readonly Card[];
+  /** The screen the cards are on (H-30, H-31). */
+  from?: string;
   more: 'idle' | 'loading' | 'failed';
   hasMore: boolean;
   onLoadMore: () => void;
@@ -46,7 +57,7 @@ export function CardList({
   return (
     <View style={styles.list}>
       {items.map((c) => (
-        <ProfessionalCard key={c.id} card={c} onPress={() => openProfile(c.slug)} />
+        <ProfessionalCard key={c.id} card={c} onPress={() => openProfile(c, from)} />
       ))}
       {more === 'loading' ? <CardSkeletons label={DISCOVER.loadingMore} /> : null}
       {hasMore ? (

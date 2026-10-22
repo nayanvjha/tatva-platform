@@ -167,3 +167,57 @@ export const RESULTS = {
   seenAll: (n: number) => `You've seen all ${n} verified professionals.`, // PROPOSED
   years: (n: number) => `${n}+ years`,
 } as const;
+
+/** H-32 profile (tatva-professional-profile, tatva-global-states). */
+export const PROFILE = {
+  loading: 'Loading the profile',
+  share: 'Share profile',
+  back: 'Back',
+  worksIn: (names: string) => `Works in ${names}`,
+  andMore: (n: number) => `and ${n} more`, // PROPOSED
+  areasTitle: 'Works in', // PROPOSED
+  years: (n: number) => `${n} ${n === 1 ? 'year' : 'years'} of experience`,
+  team: (n: number) => `Team of ${n}`,
+  work: 'Work',
+  noWork: (first: string) => `${first} hasn't published any projects right now.`,
+  showAllProjects: (n: number) => `Show all ${n} projects`, // PROPOSED
+  photos: (n: number) => `${n} ${n === 1 ? 'photo' : 'photos'}`,
+  aiShort: 'Edited or created with AI',
+  about: 'About',
+  readMore: 'Read more', // PROPOSED
+  services: 'Services',
+  failed: "We couldn't load this profile",
+  failedBody: 'Check your connection and try again.',
+  goneTitle: 'This professional is no longer available',
+  goneBody: 'You can find other verified professionals in Discover.', // PROPOSED
+  backToDiscover: 'Back to Discover',
+  ownTitle: 'This is how homeowners see your profile', // PROPOSED
+  editProfile: 'Edit profile',
+  messagingSoon: 'Messaging opens in the next update.', // PROPOSED (D-P8-34)
+  signInContext: (first: string) => `Sign in to message ${first}`,
+  switchTitle: 'Switch to your homeowner profile', // PROPOSED
+  switchBody: 'Switch to your homeowner profile to send enquiries.',
+  switchRole: 'Switch role',
+  addTitle: 'Add a homeowner profile', // PROPOSED
+  addBody: "You don't have a homeowner profile yet. Add one to switch.",
+  addAction: 'Add a homeowner profile',
+  notNow: 'Not now',
+  howItWorksOffline: 'Connect to open this page.', // PROPOSED
+} as const;
+
+/** H-34 project (tatva-professional-profile). */
+export const PROJECT = {
+  loading: 'Loading the project',
+  share: 'Share project',
+  aiLong: 'Edited or created with AI, as declared by the professional', // D-P8-42
+  photoFailed: "This photo didn't load. Tap to try again.",
+  photoOffline: 'Connect to load this photo.',
+  failed: "We couldn't load this project",
+  failedBody: 'Check your connection and try again.',
+  goneTitle: 'This project is no longer available',
+  goneBody: 'The professional may have hidden or removed it.',
+  seeProfile: (first: string) => `See ${first}'s profile`,
+  strip: (name: string, trade: string) => `${name}, ${trade}, verified. View profile`,
+  viewProfile: 'View profile',
+  photoAlt: (n: number, total: number, title: string) => `Photo ${n} of ${total}, ${title}`,
+} as const;

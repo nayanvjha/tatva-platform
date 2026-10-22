@@ -14,7 +14,14 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { color, elevation, motion, radius, size, space } from '@/theme';
+import { PairToggle, type PairSide } from './discovery/PairToggle';
 import { Text } from './Text';
+
+export interface ViewerSide {
+  uri: string;
+  alt: string;
+  caption?: string | null;
+}
 
 export interface ViewerImage {
   key: string;
@@ -22,9 +29,13 @@ export interface ViewerImage {
   caption?: string | null;
   /** "{project title}, photo n of m" when there is no caption (A11Y-24). */
   alt: string;
+  /** A before and after pair is one position; its sides are reached by the toggle (H-34). */
+  pair?: { before: ViewerSide; after: ViewerSide };
 }
 
 export const VIEWER_FAILED = 'This photo could not be loaded';
+export const VIEWER_OFFLINE = "You're offline"; // PROPOSED
+export const VIEWER_OFFLINE_LINE = 'Connect to load this photo.';
 
 /** Pinch zoom on iOS through ScrollView zoom; no native module (D-P6-18). */
 const MAX_ZOOM = 3;
@@ -71,6 +82,7 @@ export function ImageViewer({
   onClose,
   onIndexChange,
   returnFocusTo,
+  offline = false,
 }: {
   visible: boolean;
   images: ViewerImage[];
@@ -79,6 +91,8 @@ export function ImageViewer({
   onClose: () => void;
   onIndexChange?: (index: number) => void;
   returnFocusTo?: RefObject<View | null>;
+  /** A photo that fails while offline says so instead of offering a retry. */
+  offline?: boolean;
 }) {
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -86,6 +100,7 @@ export function ImageViewer({
   const [failed, setFailed] = useState<Record<string, number>>({});
   const [attempt, setAttempt] = useState<Record<string, number>>({});
   const [reduce, setReduce] = useState(false);
+  const [sides, setSides] = useState<Record<string, PairSide>>({});
   const scroller = useRef<ScrollView>(null);
   const wasVisible = useRef(visible);
 
@@ -131,7 +146,9 @@ export function ImageViewer({
       onIndexChange?.(i);
     }
   };
-  const image = images[current];
+  const item = images[current];
+  const side = item?.pair ? item.pair[sides[item.key] ?? 'after'] : null;
+  const image = side ? { ...item, ...side } : item;
   const stageHeight = height - insets.top - insets.bottom - size.target * 3;
 
   return (
@@ -170,11 +187,15 @@ export function ImageViewer({
             onMomentumScrollEnd={onScrollEnd}
             scrollEnabled={count > 1}
           >
-            {images.map((img) => {
+            {images.map((item) => {
+              const side = item.pair ? item.pair[sides[item.key] ?? 'after'] : null;
+              const img = side
+                ? { ...item, ...side, key: `${item.key}-${sides[item.key] ?? 'after'}` }
+                : item;
               const isFailed = failed[img.key] !== undefined;
               return (
                 <ScrollView
-                  key={img.key}
+                  key={item.key}
                   style={{ width }}
                   contentContainerStyle={[styles.page, { width, height: stageHeight }]}
                   maximumZoomScale={MAX_ZOOM}
@@ -183,7 +204,16 @@ export function ImageViewer({
                   showsHorizontalScrollIndicator={false}
                   showsVerticalScrollIndicator={false}
                 >
-                  {isFailed ? (
+                  {isFailed && offline ? (
+                    <View style={styles.failed} accessibilityRole="alert">
+                      <Text variant="body" style={styles.viewerText}>
+                        {VIEWER_OFFLINE}
+                      </Text>
+                      <Text variant="small" style={styles.viewerText}>
+                        {VIEWER_OFFLINE_LINE}
+                      </Text>
+                    </View>
+                  ) : isFailed ? (
                     <View style={styles.failed} accessibilityRole="alert">
                       <Text variant="body" style={styles.viewerText}>
                         {VIEWER_FAILED}
@@ -233,6 +263,13 @@ export function ImageViewer({
           ) : null}
         </View>
         <View style={styles.captionArea}>
+          {item?.pair ? (
+            <PairToggle
+              tone="viewer"
+              value={sides[item.key] ?? 'after'}
+              onChange={(v) => setSides((s) => ({ ...s, [item.key]: v }))}
+            />
+          ) : null}
           {image?.caption ? (
             <Text variant="small" style={styles.viewerText}>
               {image.caption}
@@ -281,5 +318,5 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   ghostPressed: { opacity: 0.8 },
-  captionArea: { padding: space[16], minHeight: space[56] },
+  captionArea: { padding: space[16], minHeight: space[56], gap: space[12] },
 });

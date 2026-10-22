@@ -244,6 +244,7 @@ export default function ResultsScreen() {
           hasMore={!!r.nextCursor}
           onLoadMore={r.loadMore}
           disabled={locked}
+          from={SCREEN}
         />
         {!r.nextCursor ? (
           <OrderingFooter

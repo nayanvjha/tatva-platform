@@ -12,12 +12,16 @@ export type PairSide = 'before' | 'after';
 export function PairToggle({
   value,
   onChange,
+  tone = 'page',
 }: {
   value: PairSide;
   onChange: (side: PairSide) => void;
+  /** On the viewer: the selected segment filled in viewer text, the other outlined. */
+  tone?: 'page' | 'viewer';
 }) {
+  const viewer = tone === 'viewer';
   return (
-    <View accessibilityRole="tablist" style={styles.track}>
+    <View accessibilityRole="tablist" style={[styles.track, viewer && styles.trackViewer]}>
       {(['before', 'after'] as const).map((side) => {
         const on = side === value;
         return (
@@ -26,9 +30,20 @@ export function PairToggle({
             accessibilityRole="tab"
             accessibilityState={{ selected: on }}
             onPress={() => onChange(side)}
-            style={[styles.segment, on && styles.on]}
+            style={[styles.segment, on && (viewer ? styles.onViewer : styles.on)]}
           >
-            <Text variant="label" style={{ color: on ? color.textPrimary : color.textSecondary }}>
+            <Text
+              variant="label"
+              style={{
+                color: viewer
+                  ? on
+                    ? color.viewerBg
+                    : color.viewerText
+                  : on
+                    ? color.textPrimary
+                    : color.textSecondary,
+              }}
+            >
               {PAIR[side]}
             </Text>
           </Pressable>
@@ -57,4 +72,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   on: { backgroundColor: color.surfaceSelected },
+  trackViewer: { backgroundColor: color.viewerBg, borderColor: color.viewerTextSecondary },
+  onViewer: { backgroundColor: color.viewerText },
 });

@@ -4,16 +4,19 @@ import {
   HomeownerProfile,
   LocalityList,
   normaliseSearchText,
+  PortfolioProjectPublic,
   ProfessionalCount,
   ProfessionalList,
+  ProfessionalProfile,
   type Category,
   type DiscoveryMeta,
   type Locality,
   type ProfessionalCard,
 } from '@tatva/contracts';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import type { ZodType } from 'zod';
 import { api, ApiError, NetworkError } from './api';
-import { readCache, writeCache } from './offline-cache';
+import { dropCache, readCache, writeCache } from './offline-cache';
 
 /**
  * The app's discovery data layer (P8 phase 3.6, T27): the list and search reads, the live filter
@@ -94,6 +97,16 @@ export const discoveryApi = {
   trades: async () =>
     api.request('/taxonomy/categories?listed=true', { schema: CategoryList }).then((r) => r.data),
   localities: async () => api.request('/locations', { schema: LocalityList }).then((r) => r.data),
+  profile: async (slug: string, screenId?: string) =>
+    api.request(`/professionals/${encodeURIComponent(slug)}`, {
+      schema: ProfessionalProfile,
+      screenId,
+    }),
+  project: async (id: string, screenId?: string) =>
+    api.request(`/portfolio-projects/${encodeURIComponent(id)}`, {
+      schema: PortfolioProjectPublic,
+      screenId,
+    }),
   homeArea: async () =>
     api.request('/me/homeowner-profile', { schema: HomeownerProfile }).then((r) => r.locality),
 };
@@ -182,6 +195,12 @@ function sourceOf(key: string): Source | null {
 
 const cacheKey = (f: Filters) => `list:${JSON.stringify(f)}`;
 
+let lastOrdering: string | null = null;
+/** The ordering text from the last list (H-33's "How results are ordered" opens it). */
+export function lastOrderingText(): string | null {
+  return lastOrdering;
+}
+
 export interface Results {
   items: ProfessionalCard[] | null;
   /** First-page meta: count, ordering text, match, suggestions. */
@@ -266,6 +285,7 @@ export function useResults(
           fromCache: false,
         });
         setSettled({ token: here, problem: null });
+        if (res.meta?.ordering_explained) lastOrdering = res.meta.ordering_explained;
         if (cache && !s.text) writeCache(cacheKey(s.filters), res);
       })
       .catch(async (err: unknown) => {
@@ -451,8 +471,121 @@ export function useLocalities() {
   );
 }
 
+// ---------------------------------------------------------------------------------------------
+// Profile and project reads (H-32, H-34)
+
+const peeks = new Map<string, ProfessionalCard>();
+/** A card the person just tapped: H-32 shows its name and cover at once ("arriving from a card"). */
+export function peekCard(card: ProfessionalCard): void {
+  peeks.set(card.slug, card);
+}
+export function peekOf(slug: string): ProfessionalCard | null {
+  return peeks.get(slug) ?? null;
+}
+
+export interface Read<T> {
+  data: T | null;
+  /** not_found is one state for every cause (PROFILE-017): never a reason. */
+  status: 'loading' | 'ready' | 'not_found' | 'failed';
+  problem: Problem | null;
+  loadedAt: string | null;
+  fromCache: boolean;
+  retry: () => void;
+}
+
+/**
+ * One public read with its offline copy (D-P8-37): the copy shows when the device is offline and
+ * nothing newer has loaded. A not-available answer drops the copy, so nothing about a removed
+ * profile stays on the phone.
+ */
+export function usePublicRead<T>(
+  key: string | null,
+  load: () => Promise<T>,
+  schema: ZodType<T>,
+): Read<T> {
+  const [attempt, setAttempt] = useState(0);
+  const token = `${attempt}#${key ?? ''}`;
+  const [state, setState] = useState<{
+    token: string;
+    data: T | null;
+    status: Read<T>['status'];
+    problem: Problem | null;
+    loadedAt: string | null;
+    fromCache: boolean;
+  } | null>(null);
+  const loader = useRef(load);
+  useEffect(() => {
+    loader.current = load;
+  });
+  useEffect(() => {
+    if (!key) return;
+    let active = true;
+    const here = `${attempt}#${key}`;
+    loader
+      .current()
+      .then((data) => {
+        if (!active) return;
+        writeCache(key, data);
+        setState({
+          token: here,
+          data,
+          status: 'ready',
+          problem: null,
+          loadedAt: new Date().toISOString(),
+          fromCache: false,
+        });
+      })
+      .catch(async (err: unknown) => {
+        if (!active) return;
+        if (err instanceof ApiError && err.code === 'NOT_FOUND') {
+          dropCache(key);
+          setState({
+            token: here,
+            data: null,
+            status: 'not_found',
+            problem: null,
+            loadedAt: null,
+            fromCache: false,
+          });
+          return;
+        }
+        const p = problemOf(err);
+        const copy = p.kind === 'offline' ? await readCache(key, schema) : null;
+        if (!active) return;
+        setState((prev) => ({
+          token: here,
+          data: copy?.value ?? (prev?.status === 'ready' ? prev.data : null),
+          status: copy || prev?.status === 'ready' ? 'ready' : 'failed',
+          problem: p,
+          loadedAt: copy?.savedAt ?? prev?.loadedAt ?? null,
+          fromCache: !!copy,
+        }));
+      });
+    return () => {
+      active = false;
+    };
+  }, [key, attempt, schema]);
+  const retry = useCallback(() => setAttempt((a) => a + 1), []);
+  const current = state && state.token.endsWith(`#${key ?? ''}`) ? state : null;
+  const settled = current?.token === token;
+  return {
+    data: current?.data ?? null,
+    status: current
+      ? settled || current.status === 'ready'
+        ? current.status
+        : 'loading'
+      : 'loading',
+    problem: settled ? (current?.problem ?? null) : null,
+    loadedAt: current?.loadedAt ?? null,
+    fromCache: current?.fromCache ?? false,
+    retry,
+  };
+}
+
 /** Tests only. */
 export function resetDiscoveryCache(): void {
   tradesCache = null;
   localitiesCache = null;
+  lastOrdering = null;
+  peeks.clear();
 }
