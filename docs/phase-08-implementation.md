@@ -493,3 +493,80 @@ D-P8-114 to D-P8-125.
 - **Measure:** run `WEB_VITALS=1` against staging pages (or Lighthouse) and compare with the table above.
 - **Flake:** two intermittent 401s under the full parallel API run (3.5 `verification.e2e`, 3.9 `discovery.e2e`); both pass alone. Worth one look before the final records.
 - **Local data:** `pnpm db:migrate` and `pnpm db:seed` on the local database; `DISCOVERY_CURSOR_KEY` set locally for list routes.
+
+## Phase 3.10 (22 October 2026): verify and record
+
+| Item | Status | Where |
+|---|---|---|
+| T46 Verified-only sweep: one professional per way of not being public (unverified, revoked, suspended, deletion pending, deleted, no active trade) and projects hidden, held and removed, through list, search, profile, project, photos, sitemaps and Home, with a control; a project's unapproved photo; the launch threshold (D-P8-129) | IMPLEMENTED, green | `apps/api/test/verified-only-sweep.e2e.test.ts` |
+| T47 Load at 10,000 profiles: seed, k6 script, Node runner, plans; tuning (D-P8-126) | IMPLEMENTED: p95 under 500 ms at 20 clients | `infra/load/` |
+| T48 Maestro `discovery-journey.yaml` (guest: H-30, a trade, H-31, H-32, H-33, H-34, the viewer, Message to sign-in), `discovery-homeowner.yaml` (new homeowner to H-10, Discover), `discovery-professional.yaml` (Discover tab, own card, P-11 View public page, own H-32) | PASSED on the iOS simulator "Tatva walk" (development build) against the local API | `apps/mobile/.maestro/` |
+| T49 Local walk with screenshots; the same profile on the local public host in the browser pane (cover from local storage, 404 for an unknown slug, the sitemap listing the verified profiles) | DONE | `TATVA-DOCS/17-BUILD-ROADMAP/phases/part3-screens/3.10-*.png` |
+| T50 Staging variables, deploy, smoke | BLOCKED: the Railway login expired (D-P8-128); `main` pushed | steps below |
+| T51 `PART-3-TEST-SCRIPT.md` and records | DONE | `TATVA-DOCS/17-BUILD-ROADMAP/phases/PART-3-TEST-SCRIPT.md` |
+| P8.5-04 app link part | BLOCKED (P8.4-06: Apple membership, Android signing, domain) | `apps/web/well-known-templates/README.md` |
+| The phone | No TestFlight until Apple is active; no EAS Update has a build to land on (only development-simulator builds exist) | D-P6-117 |
+
+### Load (P8.5-02)
+
+Apple M1, local PostgreSQL 16.14, one API process, 10,000 verified professionals with one published project each (`infra/load/seed-10k.sql`), 60% lists and 40% searches (D-P8-127).
+
+| Clients | List p95 | Search p95 | Errors |
+|---|---|---|---|
+| 1 | 26 ms | 103 ms | 0 |
+| 5 | 69 ms | 177 ms | 0 |
+| 10 | 145 ms | 246 ms | 0 |
+| 20 | 266 ms | 407 ms | 0 |
+
+Before D-P8-126, at 20 clients: list p95 2,368 ms, search p95 4,092 ms, 75 searches over the statement timeout. `infra/load/explain.txt`: the name search uses `professionals_search_trgm` (3 ms); the unfiltered list scope runs in 16 ms. The MVP-D-015 trigger does not fire. Found on the way: a verified Architect without the Council of Architecture check is counted but has no card (D-P8-67), so a page can come back short; real verification never produces that state, and the seed was corrected.
+
+### Suites
+
+| Suite | Count | Result |
+|---|---|---|
+| API (vitest, real PostgreSQL, Valkey, SeaweedFS) | 371 in 45 files | green alone and in a full API run; see D-P8-130 for the intermittent failures under `pnpm check` |
+| Worker | 45 | green |
+| db | 25 | green |
+| contracts | 48 | green |
+| core | 19 | green |
+| storage, tokens | 6, 4 | green |
+| Web unit | 225 | green |
+| Mobile (jest) | 777 in 34 suites | green |
+| Web Playwright (production build, desktop and Pixel 7) | 176 passed, 10 skipped (8 vitals on request, 2 by viewport) | 6 failed: `hosts.spec.ts` needs Node to resolve `admin.localhost` (machine setting, phase 3.5 record) |
+| Web vitals (`WEB_VITALS=1`) | 4 | within budget (phase 3.9 table) |
+| Maestro | 3 flows | passed |
+
+### Staging: steps to finish (founder first)
+
+1. `railway login` in your own terminal.
+2. Then Claude (or you):
+   - generate `DISCOVERY_CURSOR_KEY` and `WEB_FORWARD_SECRET` (each `openssl rand -base64 32`, different) and set them with `railway variables -s <service> --set-from-stdin <NAME> --skip-deploys`: the cursor key on `api`, the forward secret on `api` and `web` (the same value);
+   - set `WEBSITE_ORIGINS` on `api` (the website origin, or leave it empty until the website posts leads), `PUBLIC_WEB_URL=https://edge-staging-19d3.up.railway.app` on `api` and `web`;
+   - deploy `api` (pre-deploy migrates 0009 and runs seed 006), `worker` and `web` with `railway up`, poll each to SUCCESS;
+   - smoke: `GET /api/v1/professionals` 200 (empty until someone is verified), `POST /api/v1/professionals/search` 200, `GET /api/v1/professionals/nobody` 404, `GET /api/v1/home` 401 signed out, `GET /api/v1/seo/sitemap/professionals` 200, the 429 shape after the L-13 limit, `/robots.txt` `Disallow: /`, a public profile with `noindex`.
+3. The rest is the test script's "Before you start".
+
+### Bypasses still on
+
+- Test sign-in (`OTP_TEST_NUMBERS`, `OTP_TEST_CODE`, D-P0-01) on staging; production refuses it.
+- `SMS_PROVIDER=disabled` on staging (D-RW-08).
+- `PUBLIC_INDEXING=off`: every public page `noindex`, robots `Disallow: /`.
+- Images wait for staff review (D-RW-04); no staff account on staging yet (D-P6-116).
+- App links and store badges off until the identities exist (D-P8-48, D-P8-79).
+
+### Decisions for the founder
+
+REVIEW rows for Part 3 (37): D-P8-01, -04, -05, -07, -10, -20, -21, -29, -32, -34, -35, -38, -40, -42, -48, -49, -70, -73, -76, -77, -79, -80, -86, -87, -96, -97, -99, -100, -105, -106, -107, -115, -117, -121, -127, -128, -130. The ones that change what launches: -07 (launch threshold), -34 (what "Message" does before P9), -42 and -49 (AI and counsel copy), -48 (app links), -70 and -73 (leads), -86 (the tab bar under H-31, H-32 and H-34), -115 (308 redirects), -128 (staging login). Product questions P8-Q1 to P8-Q11 in `P8-PLAN.md` keep their built defaults.
+
+### Frames not built, with reasons
+
+Listed per phase above (3.6 to 3.9): Amendment A faces and parts, P9 and P10 states, and the motion and viewer polish in D-P8-96 and D-P8-105.
+
+## For Part 4 (P9 Enquiry and messaging, P12 call link)
+
+- **Message:** `useMessageAction` (`components/discovery/MessageAction.tsx`) is the one place that decides what "Message {first}" does; P9 replaces the homeowner Toast with M-03 and keeps the guest return (`signInFlow.startGated(context, returnTo)`).
+- **Viewer fields:** `ProfessionalProfile.viewer` carries `conversation_id`, `conversation_status`, `reenquiry_after` and `contact_disabled_reason` (`blocked`, `declined_wait`) as nulls today (D-P8-19); the contact bar already has its disabled states.
+- **H-11:** Home is ordered slots (`HomeSlot`); the active face adds a conversations slot ahead of `near_you` (D-P8-40). `HomeFeed.conversations` is an empty list today.
+- **Reply time:** `first_reply_median_s` shows "Usually replies in" once ten replies exist (DISCOVERY-007).
+- **Events:** `lib/analytics.ts` sends client events; P9 adds `conversation_opened`.
+- **Before deploying Part 4:** finish the Part 3 staging steps above.
