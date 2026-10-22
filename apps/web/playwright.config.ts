@@ -27,6 +27,8 @@ export default defineConfig({
         APP_ENV: 'test',
         PUBLIC_INDEXING: 'off',
         API_INTERNAL_URL: 'http://127.0.0.1:4100',
+        // The stub serves the stand-in signed image links (e2e/stub-api.ts).
+        IMAGE_ORIGINS: 'http://127.0.0.1:4100',
       },
     },
   ],

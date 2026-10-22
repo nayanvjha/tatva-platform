@@ -40,12 +40,20 @@ export function ProfileHeader({
   const v = profile.verification;
   const line = verifiedLine(v.checks, v.verified_at);
   const others = profile.categories.filter((c) => c.id !== profile.primary_category.id);
+  // Devanagari names are set in the Devanagari face (WEB-PROFILE "Hindi name").
+  const lang = (text: string | null) => (text && /[\u0900-\u097F]/.test(text) ? 'hi' : undefined);
   return (
     <header className={styles.identity}>
       <Avatar name={profile.display_name} size={56} decorative />
       <div className={styles.names}>
-        <h1 className={`t-title-1 ${styles.name}`}>{profile.display_name}</h1>
-        {profile.business_name ? <p className={styles.business}>{profile.business_name}</p> : null}
+        <h1 className={`t-title-1 ${styles.name}`} lang={lang(profile.display_name)}>
+          {profile.display_name}
+        </h1>
+        {profile.business_name ? (
+          <p className={`${styles.business} ${styles.name}`} lang={lang(profile.business_name)}>
+            {profile.business_name}
+          </p>
+        ) : null}
       </div>
       <VerifiedPill />
       {line ? (

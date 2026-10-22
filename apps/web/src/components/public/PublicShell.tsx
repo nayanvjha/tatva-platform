@@ -3,7 +3,14 @@ import type { ReactNode } from 'react';
 import { Wordmark } from '../Wordmark';
 import styles from './public-shell.module.css';
 
+/**
+ * The public host frame (prompt 52.1, tatva-public-web SHELL): the wordmark, the main column and
+ * the footer line. Footer links appear only when the website address is set, since the website
+ * owns its legal pages (D-P8-121); "Help" waits for A-14.
+ */
 export function PublicShell({ children }: { children: ReactNode }) {
+  const site = process.env.WEBSITE_URL?.replace(/\/+$/, '');
+  const legal = site ? `${site}/legal` : null;
   return (
     <>
       <a className="skip-link" href="#content">
@@ -19,7 +26,15 @@ export function PublicShell({ children }: { children: ReactNode }) {
       <main id="content" className={`${styles.column} ${styles.main}`} tabIndex={-1}>
         {children}
       </main>
-      <footer className={`${styles.column} ${styles.footer}`}>Tatva Environment · Gurugram</footer>
+      <footer className={`${styles.column} ${styles.footer}`}>
+        <span>Tatva Environment · Gurugram</span>
+        {legal ? (
+          <nav aria-label="Legal" className={styles.footerLinks}>
+            <a href={`${legal}#privacy`}>Privacy notice</a>
+            <a href={`${legal}#terms`}>Terms</a>
+          </nav>
+        ) : null}
+      </footer>
     </>
   );
 }

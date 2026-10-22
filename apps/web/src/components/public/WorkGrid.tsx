@@ -1,6 +1,7 @@
 import type { PublicProjectSummary } from '@tatva/contracts';
 import { ROOM_LABEL } from '@tatva/core';
 import Link from 'next/link';
+import { imagePath } from '@/lib/public-paths';
 import { PROFILE } from './copy';
 import styles from './public.module.css';
 
@@ -39,7 +40,7 @@ export function WorkGrid({
                   {p.cover ? (
                     // eslint-disable-next-line @next/next/no-img-element -- signed redirect route, sizes from variants_meta
                     <img
-                      src={p.cover.url}
+                      src={imagePath(p.cover.file_id)}
                       alt={p.cover.alt}
                       width={p.cover.width ?? undefined}
                       height={p.cover.height ?? undefined}

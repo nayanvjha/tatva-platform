@@ -44,6 +44,19 @@ export function surfaceFor(host: string | null, config: HostConfig): Surface | n
 }
 
 export function internalPath(surface: Surface, pathname: string): string {
-  const clean = pathname.startsWith('/') ? pathname : `/${pathname}`;
+  let clean = pathname.startsWith('/') ? pathname : `/${pathname}`;
+  // Public sitemaps are `/sitemap-{kind}.xml` (SEO-007); the route lives at `/sitemaps/{kind}`.
+  const sitemap = surface === 'public' ? /^\/sitemap-([a-z]+)\.xml$/.exec(clean) : null;
+  if (sitemap) clean = `/sitemaps/${sitemap[1]}`;
   return clean === '/' ? SURFACE_SEGMENT[surface] : `${SURFACE_SEGMENT[surface]}${clean}`;
+}
+
+/**
+ * The canonical form of a public path (SEO-005, D-P8-44): lower case, no trailing slash. The
+ * admin host only drops the trailing slash. Null when the path is already canonical.
+ */
+export function canonicalPath(pathname: string, lower = true): string | null {
+  let next = lower ? pathname.toLowerCase() : pathname;
+  if (next.length > 1) next = next.replace(/\/+$/, '') || '/';
+  return next === pathname ? null : next;
 }

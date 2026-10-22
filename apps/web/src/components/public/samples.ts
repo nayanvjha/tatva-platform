@@ -61,6 +61,7 @@ export const SAMPLE_PROFILE: ProfessionalProfile = {
 /** Eight photos with no files behind them: each box shows its alt text on the subtle ground. */
 export const SAMPLE_IMAGES: PublicProjectImage[] = Array.from({ length: 8 }, (_, i) => ({
   id: `00000000-0000-4000-8000-0000000001${String(i).padStart(2, '0')}`,
+  file_id: `00000000-0000-4000-8000-0000000003${String(i).padStart(2, '0')}`,
   url: `/kit-sample/photo-${i + 1}.jpg`,
   width: 1600,
   height: 1200,

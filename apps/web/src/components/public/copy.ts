@@ -53,6 +53,8 @@ export const UNAVAILABLE = {
   title: "This professional isn't available on Tatva.",
   body: 'The profile may have been removed, or the link may be wrong.',
   website: 'Go to the Tatva website',
+  projectTitle: 'This project is no longer available',
+  projectBody: 'The professional may have hidden or removed it.',
   failedTitle: "We couldn't load this page", // PROPOSED
   failedBody: 'Try again in a moment.',
   retry: 'Try again',
@@ -61,4 +63,12 @@ export const UNAVAILABLE = {
 /** A first name for "To message {first}" (QA-13): the display name's first word. */
 export function firstName(displayName: string): string {
   return displayName.trim().split(/\s+/)[0] ?? displayName;
+}
+
+/** "Interior Designer" to "ID", "Carpenter" to "Ca": the trade mark used when there is no cover. */
+export function monogram(name: string): string {
+  const words = name.split(/[\s/]+/).filter(Boolean);
+  if (words.length >= 2) return `${words[0]![0]}${words[1]![0]}`.toUpperCase();
+  const w = words[0] ?? '';
+  return `${w.charAt(0).toUpperCase()}${w.charAt(1).toLowerCase()}`;
 }

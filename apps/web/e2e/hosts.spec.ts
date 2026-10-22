@@ -50,7 +50,8 @@ test.describe('public surface', () => {
   });
 
   test('unknown paths answer 404 inside the public shell', async ({ page }) => {
-    const res = await page.goto(`${PUBLIC}/professionals/not-a-profile`);
+    // Profile paths have their own not-available page (P8 phase 3.9, public-profile.spec.ts).
+    const res = await page.goto(`${PUBLIC}/no-such-page`);
     expect(res?.status()).toBe(404);
     await expect(page.getByRole('heading', { name: 'This page is not available' })).toBeVisible();
   });

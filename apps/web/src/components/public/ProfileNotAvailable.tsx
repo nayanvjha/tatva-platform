@@ -10,9 +10,14 @@ import { StoreBadges, type StoreLinks } from './StoreBadges';
 export function ProfileNotAvailable({
   websiteUrl,
   stores,
+  title = UNAVAILABLE.title,
+  body = UNAVAILABLE.body,
 }: {
   websiteUrl: string;
   stores: StoreLinks;
+  /** The project page uses H-34's words. */
+  title?: string;
+  body?: string;
 }) {
   const hasStores = !!(stores.appStore || stores.googlePlay);
   return (
@@ -26,9 +31,9 @@ export function ProfileNotAvailable({
         height={56}
       />
       <h1 id="unavailable-title" className="t-title-1">
-        {UNAVAILABLE.title}
+        {title}
       </h1>
-      <p className="t-secondary">{UNAVAILABLE.body}</p>
+      <p className="t-secondary">{body}</p>
       {hasStores ? (
         <>
           <h2 className="t-title-3">{ACTION.getApp}</h2>

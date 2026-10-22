@@ -1,0 +1,12 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": ["7577QZ45L3.in.tatva.app"],
+        "components": [
+          { "/": "/professionals/*", "comment": "WEB-PROFILE and project pages open H-32 and H-34" }
+        ]
+      }
+    ]
+  }
+}

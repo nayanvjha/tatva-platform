@@ -1,4 +1,5 @@
 import type { PublicProjectImage } from '@tatva/contracts';
+import { imagePath } from '@/lib/public-paths';
 import { PROFILE } from './copy';
 import styles from './public.module.css';
 
@@ -14,9 +15,15 @@ export const GALLERY_FOLDED = 6;
 export function ProjectGallery({
   images,
   title,
+  signedFirst = false,
 }: {
   images: readonly PublicProjectImage[];
   title: string;
+  /**
+   * The first photo uses its fresh signed link (no redirect hop) on a page that is never stored
+   * (D-P8-118); the rest load lazily through the stable route, which outlives five minutes.
+   */
+  signedFirst?: boolean;
 }) {
   const n = images.length;
   const shown = images.slice(0, GALLERY_FOLDED);
@@ -27,7 +34,7 @@ export function ProjectGallery({
         <span className={styles.photoBox}>
           {/* eslint-disable-next-line @next/next/no-img-element -- signed redirect route, sizes from variants_meta */}
           <img
-            src={img.url}
+            src={signedFirst && i === 0 ? img.url : imagePath(img.file_id)}
             alt={img.alt || PROFILE.photoAlt(i + 1, n, title)}
             width={img.width ?? 4}
             height={img.height ?? 3}

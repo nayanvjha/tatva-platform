@@ -4,6 +4,7 @@
 // with fixed rows. The real endpoints are covered by apps/api/test. The cookie value picks the
 // staff role; an "expired" value answers 401 SESSION_EXPIRED with its reason, anything else 401.
 // Browser-side writes are intercepted per test with page.route (see the specs).
+import { readFileSync } from 'node:fs';
 import { createServer, type ServerResponse } from 'node:http';
 
 export const STUB_PORT = 4100;
@@ -236,9 +237,195 @@ const error = (code: string, details: Record<string, unknown> = {}) => ({
   error: { code, message: code, details, request_id: 'e2e' },
 });
 
+// ---------------------------------------------------------------------------------------------
+const pid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+const AT = '2026-09-08T05:30:00.000Z';
+export const PUBLIC_PROJECT = pid(9501);
+export const HELD_PROJECT = pid(9599);
+
+const ref = (n: number, name: string) => ({
+  id: pid(n),
+  slug: name.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+  name,
+});
+const img = (n: number, extra: Record<string, unknown> = {}) => ({
+  id: pid(9600 + n),
+  file_id: pid(9700 + n),
+  url: `http://127.0.0.1:4100/img/${n}.jpg`,
+  width: 1600,
+  height: 1200,
+  alt: `Photo ${n} of 4, Compact modular kitchen for a 3 BHK`,
+  caption: null,
+  crop: null,
+  pair: null,
+  ...extra,
+});
+
+export const PROFILE = {
+  id: pid(9001),
+  slug: 'rohit-bansal',
+  display_name: 'Rohit Bansal',
+  business_name: 'Studio Aangan',
+  headline: null,
+  bio: 'We design calm, practical homes for families in Gurugram.',
+  primary_category: ref(9100, 'Interior Designer'),
+  categories: [ref(9100, 'Interior Designer'), ref(9101, 'Modular kitchens')],
+  services: [ref(9200, 'Full-home interiors'), ref(9201, 'Wardrobes and storage')],
+  localities: [ref(9300, 'Sushant Lok'), ref(9301, 'DLF Phase 2'), ref(9302, 'Golf Course Road')],
+  years_experience: 12,
+  team_size: 6,
+  cover: {
+    file_id: pid(9800),
+    url: 'http://127.0.0.1:4100/img/cover.jpg',
+    width: 2048,
+    height: 1536,
+    alt: 'Work by Rohit Bansal: Compact modular kitchen for a 3 BHK',
+  },
+  verification: {
+    verified_at: AT,
+    checked_doc_types: ['gov_photo_id', 'gst_certificate'],
+    coa_checked_at: null,
+    references_confirmed: 0,
+    checks: [
+      { kind: 'gov_photo_id', doc_type: 'gov_photo_id', count: null, checked_at: AT },
+      { kind: 'business_proof', doc_type: 'gst_certificate', count: null, checked_at: AT },
+    ],
+  },
+  first_reply_median_s: null,
+  projects: [
+    {
+      id: PUBLIC_PROJECT,
+      title: 'Compact modular kitchen for a 3 BHK',
+      room_type: 'kitchen',
+      cover: {
+        file_id: pid(9701),
+        url: 'http://127.0.0.1:4100/img/1.jpg',
+        width: 1600,
+        height: 1200,
+        alt: 'Work by Rohit Bansal: Compact modular kitchen for a 3 BHK',
+      },
+      image_count: 4,
+      ai_edited: true,
+      first_published_at: AT,
+    },
+  ],
+  share_url: 'http://localhost:3000/professionals/rohit-bansal',
+  viewer: null,
+};
+
+const HINDI = {
+  ...PROFILE,
+  slug: 'rohit-hindi',
+  display_name: 'रोहित बंसल',
+  business_name: 'स्टूडियो आँगन',
+  cover: null,
+  projects: [],
+};
+
+const PROJECT = {
+  id: PUBLIC_PROJECT,
+  title: 'Compact modular kitchen for a 3 BHK',
+  room_type: 'kitchen',
+  locality: ref(9301, 'DLF Phase 2'),
+  year: 2025,
+  description: 'A 9 by 11 foot kitchen that needed room for two cooks.',
+  ai_edited: true,
+  first_published_at: AT,
+  professional: {
+    id: PROFILE.id,
+    slug: PROFILE.slug,
+    display_name: PROFILE.display_name,
+    primary_category: PROFILE.primary_category,
+  },
+  images: [
+    img(1, { caption: 'Tall storage around the door.' }),
+    img(2),
+    img(3, { pair: { key: pid(9900), role: 'before', with_image_id: pid(9604) } }),
+    img(4, { pair: { key: pid(9900), role: 'after', with_image_id: pid(9603) } }),
+  ],
+  cover_image_id: pid(9601),
+};
+
+const SITEMAPS: Record<string, unknown> = {
+  listings: { entries: [] },
+  professionals: { entries: [{ path: '/professionals/rohit-bansal', lastmod: AT }] },
+  projects: {
+    entries: [{ path: `/professionals/rohit-bansal/work/${PUBLIC_PROJECT}`, lastmod: AT }],
+  },
+};
+
+const send = (
+  res: ServerResponse,
+  status: number,
+  body: unknown,
+  headers: Record<string, string> = {},
+) => {
+  res.writeHead(status, { 'content-type': 'application/json', ...headers });
+  res.end(JSON.stringify(body));
+};
+const notFound = (res: ServerResponse) =>
+  send(res, 404, {
+    error: { code: 'NOT_FOUND', message: 'NOT_FOUND', details: {}, request_id: 'e2e' },
+  });
+
+/** Answers a public read; false when the path is not one of these routes. */
+export function publicRoute(path: string, res: ServerResponse): boolean {
+  let m = /^\/api\/v1\/professionals\/([a-z0-9-]+)$/.exec(path);
+  if (m) {
+    const slug = m[1];
+    if (slug === PROFILE.slug) send(res, 200, PROFILE);
+    else if (slug === HINDI.slug) send(res, 200, HINDI);
+    else if (slug === 'studio-aangan-old')
+      send(
+        res,
+        301,
+        { canonical_slug: PROFILE.slug },
+        { location: `/api/v1/professionals/${PROFILE.slug}` },
+      );
+    else if (slug === 'broken-pro')
+      send(res, 500, {
+        error: { code: 'INTERNAL_ERROR', message: 'x', details: {}, request_id: 'e2e' },
+      });
+    else notFound(res);
+    return true;
+  }
+  m = /^\/api\/v1\/portfolio-projects\/([0-9a-f-]+)$/.exec(path);
+  if (m) {
+    if (m[1] === PUBLIC_PROJECT) send(res, 200, PROJECT);
+    else notFound(res);
+    return true;
+  }
+  m = /^\/api\/v1\/public\/images\/([0-9a-f-]+)\/(display|thumb)$/.exec(path);
+  if (m) {
+    // A stand-in for the signed storage link: a same-origin brand image the CSP allows.
+    res.writeHead(302, { location: '/brand/tatva-share.png', 'cache-control': 'no-store' });
+    res.end();
+    return true;
+  }
+  m = /^\/api\/v1\/seo\/sitemap\/(\w+)$/.exec(path);
+  if (m) {
+    const body = SITEMAPS[m[1]!];
+    if (body) send(res, 200, body);
+    else
+      send(res, 400, {
+        error: { code: 'VALIDATION_FAILED', message: 'x', details: {}, request_id: 'e2e' },
+      });
+    return true;
+  }
+  return false;
+}
+
+// A stand-in for signed storage links: the brand share image, served from here.
+const SIGNED_IMAGE = readFileSync(new URL('../public/brand/tatva-share.png', import.meta.url));
+
 createServer((req, res) => {
   if (req.url === '/healthz') return res.writeHead(200).end('ok');
+  if (req.url?.startsWith('/img/')) {
+    res.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'no-store' });
+    return res.end(SIGNED_IMAGE);
+  }
   if (req.method === 'GET' && req.url === '/api/v1/app/status') return json(res, 200, STATUS);
+  if (req.method === 'GET' && publicRoute(req.url ?? '', res)) return;
   const cookie = /__Host-tatva_admin=([^;]+)/.exec(req.headers.cookie ?? '')?.[1] ?? '';
   if (cookie.startsWith('e2e-expired-')) {
     return json(

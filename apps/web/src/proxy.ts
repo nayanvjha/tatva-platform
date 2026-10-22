@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { buildCsp, createNonce, imageOriginsFrom } from './lib/csp';
-import { hostConfigFrom, internalPath, surfaceFor } from './lib/hosts';
+import { canonicalPath, hostConfigFrom, internalPath, surfaceFor } from './lib/hosts';
 
 /**
  * Runs before every page: picks the surface from the Host header, rewrites into it, and sets
@@ -14,6 +14,15 @@ export function proxy(request: NextRequest) {
       status: 404,
       headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' },
     });
+  }
+
+  // SEO-005: upper case or a trailing slash answers 301 to the canonical public path; the admin
+  // host only loses the trailing slash (next.config turns the built-in redirect off).
+  const canonical = canonicalPath(request.nextUrl.pathname, surface === 'public');
+  if (canonical) {
+    // A plain URL: a cloned NextURL would put the trailing slash back.
+    const to = new URL(`${canonical}${request.nextUrl.search}`, request.url);
+    return NextResponse.redirect(to, 301);
   }
 
   const deployed = process.env.APP_ENV === 'staging' || process.env.APP_ENV === 'production';

@@ -7,6 +7,9 @@ import type { NextConfig } from 'next';
 const nextConfig: NextConfig = {
   output: 'standalone',
   poweredByHeader: false,
+  // proxy.ts answers a trailing slash with 301 to the canonical public path (SEO-005), so the
+  // built-in 308 is turned off.
+  skipTrailingSlashRedirect: true,
   reactStrictMode: true,
   transpilePackages: ['@tatva/tokens', '@tatva/contracts', '@tatva/core'],
   /**
