@@ -111,6 +111,20 @@ describe('J-12 processing', () => {
     expect(
       (await sharp(await storage.read(keys.variant(id, 'thumb'), 1e7)).metadata()).height,
     ).toBe(640);
+    // Each derivative's size is recorded with it (D-P8-23).
+    const [sizes] = await temp.sql<
+      { variants_meta: Record<string, { w: number; h: number; bytes: number }> }[]
+    >`
+      SELECT variants_meta FROM files WHERE id = ${id}`;
+    for (const variant of ['original', 'display', 'thumb'] as const) {
+      const out = await storage.read(keys.variant(id, variant), 20_000_000);
+      const meta = await sharp(out).metadata();
+      expect(sizes!.variants_meta[variant]).toEqual({
+        w: meta.width,
+        h: meta.height,
+        bytes: out.length,
+      });
+    }
     expect(await processFile(deps(), id)).toEqual({ result: 'skipped' });
   });
 

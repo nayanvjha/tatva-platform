@@ -352,6 +352,12 @@ describe('crop render (D-P6-20)', () => {
     });
     expect(await storage.head(keys.cropVariant(file, first, 'display'))).toBeNull();
     expect(await storage.head(keys.cropVariant(file, second, 'display'))).not.toBeNull();
+    // The crop derivatives' sizes are recorded with them (D-P8-23).
+    const metaOf = async () =>
+      (await temp.sql`SELECT variants_meta FROM files WHERE id = ${file}`)[0]!
+        .variants_meta as Record<string, { w: number; h: number; bytes: number }>;
+    expect((await metaOf()).crop_display).toMatchObject({ w: 1200, h: 600 });
+    expect((await metaOf()).crop_thumb).toMatchObject({ w: 640, h: 320 });
 
     await temp.sql`UPDATE portfolio_images SET crop = NULL WHERE id = ${image}`;
     expect(await renderCrop({ sql: temp.sql, storage, log }, image, null)).toEqual({
@@ -363,6 +369,7 @@ describe('crop render (D-P6-20)', () => {
     expect(variants.crop_version).toBeUndefined();
     expect(variants.display).toBe(keys.variant(file, 'display'));
     expect(await storage.head(keys.cropVariant(file, second, 'thumb'))).toBeNull();
+    expect(Object.keys(await metaOf()).filter((k) => k.startsWith('crop_'))).toEqual([]);
   });
 
   it('does nothing for a removed image, and J-12 renders a crop saved while checking', async () => {

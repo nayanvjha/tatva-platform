@@ -11,7 +11,7 @@ import type { Logger } from 'pino';
 import type { Sql } from 'postgres';
 import sharp from 'sharp';
 import { renderCrop } from './crop-render';
-import { DERIVATIVES, encodeDerivative, MAX_INPUT_PIXELS } from './derivatives';
+import { DERIVATIVES, encodeDerivative, MAX_INPUT_PIXELS, sizesOf } from './derivatives';
 import { ModerationSetting, type ImageModerator } from './moderation';
 import { lockProjectsOfFile, runPortfolioHook, type PortfolioHookOutcome } from './portfolio-hook';
 
@@ -103,9 +103,16 @@ export async function processFile(deps: MediaDeps, fileId: string): Promise<Proc
 
   const fromRaw = () =>
     sharp(decoded.data, { raw: { width: decoded.width, height: decoded.height, channels: 3 } });
-  const original = (await encodeDerivative(fromRaw, DERIVATIVES.original)).bytes;
-  const display = (await encodeDerivative(fromRaw, DERIVATIVES.display)).bytes;
-  const thumb = (await encodeDerivative(fromRaw, DERIVATIVES.thumb)).bytes;
+  const encoded = {
+    original: await encodeDerivative(fromRaw, DERIVATIVES.original),
+    display: await encodeDerivative(fromRaw, DERIVATIVES.display),
+    thumb: await encodeDerivative(fromRaw, DERIVATIVES.thumb),
+  };
+  const original = encoded.original.bytes;
+  const display = encoded.display.bytes;
+  const thumb = encoded.thumb.bytes;
+  // Pixel and byte size of each derivative (D-P8-23): public payloads and share previews state them.
+  const variantsMeta = sizesOf(encoded);
 
   const variants: Record<Variant, string> = {
     original: keys.variant(file.id, 'original'),
@@ -141,6 +148,8 @@ export async function processFile(deps: MediaDeps, fileId: string): Promise<Proc
           width = ${decoded.width},
           height = ${decoded.height},
           variants = ${JSON.stringify(variants)}::jsonb,
+          variants_meta = (variants_meta - 'original' - 'display' - 'thumb')
+                          || ${JSON.stringify(variantsMeta)}::jsonb,
           storage_key = ${variants.original},
           moderation_status = CASE WHEN moderation_status = 'not_applicable'
                                    THEN moderation_status ELSE ${moderation}::moderation_status END

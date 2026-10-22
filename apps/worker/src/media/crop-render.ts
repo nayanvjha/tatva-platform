@@ -2,7 +2,13 @@ import { cropVersion, keys, type CropRect, type Storage } from '@tatva/storage';
 import type { Logger } from 'pino';
 import type { Sql } from 'postgres';
 import sharp from 'sharp';
-import { cropToPixels, DERIVATIVES, encodeDerivative, MAX_INPUT_PIXELS } from './derivatives';
+import {
+  cropToPixels,
+  DERIVATIVES,
+  encodeDerivative,
+  MAX_INPUT_PIXELS,
+  sizesOf,
+} from './derivatives';
 
 /** The `original` derivative is at most 50 megapixels of JPEG; this bounds the read. */
 const MAX_READ_BYTES = 80_000_000;
@@ -55,7 +61,7 @@ export async function renderCrop(
     if (previous.length === 0 && !row.variants.crop_version) {
       return { result: 'skipped', reason: 'current' };
     }
-    const cleared = await saveVariants(sql, imageId, row.file_id, null, {});
+    const cleared = await saveVariants(sql, imageId, row.file_id, null, {}, {});
     if (cleared) for (const key of previous) await storage.remove(key);
     return cleared ? { result: 'cleared' } : { result: 'skipped', reason: 'stale' };
   }
@@ -70,15 +76,19 @@ export async function renderCrop(
   const rect = cropToPixels(row.crop, meta.width ?? 0, meta.height ?? 0);
   // sharp writes no metadata unless asked (withMetadata); the source has none anyway (D-P5-03).
   const cut = () => decode().extract(rect);
-  const display = (await encodeDerivative(cut, DERIVATIVES.display)).bytes;
-  const thumb = (await encodeDerivative(cut, DERIVATIVES.thumb)).bytes;
+  const encoded = {
+    crop_display: await encodeDerivative(cut, DERIVATIVES.display),
+    crop_thumb: await encodeDerivative(cut, DERIVATIVES.thumb),
+  };
+  const display = encoded.crop_display.bytes;
+  const thumb = encoded.crop_thumb.bytes;
   const next = {
     crop_display: keys.cropVariant(row.file_id, version, 'display'),
     crop_thumb: keys.cropVariant(row.file_id, version, 'thumb'),
   };
   await storage.write(next.crop_display, display, 'image/jpeg');
   await storage.write(next.crop_thumb, thumb, 'image/jpeg');
-  const saved = await saveVariants(sql, imageId, row.file_id, version, next);
+  const saved = await saveVariants(sql, imageId, row.file_id, version, next, sizesOf(encoded));
   if (!saved) {
     // The crop changed while rendering: the newer job renders its own version.
     for (const key of Object.values(next)) await storage.remove(key);
@@ -101,6 +111,7 @@ async function saveVariants(
   fileId: string,
   version: string | null,
   next: Partial<Record<(typeof CROP_KEYS)[number], string>>,
+  sizes: Record<string, { w: number; h: number; bytes: number }>,
 ): Promise<boolean> {
   return sql.begin(async (tx) => {
     const [image] = await tx<{ crop: CropRect | null }[]>`
@@ -111,7 +122,9 @@ async function saveVariants(
     await tx`
       UPDATE files
       SET variants = (variants - 'crop_display' - 'crop_thumb' - 'crop_version')
-                     || ${JSON.stringify(patch)}::jsonb
+                     || ${JSON.stringify(patch)}::jsonb,
+          variants_meta = (variants_meta - 'crop_display' - 'crop_thumb')
+                          || ${JSON.stringify(version === null ? {} : sizes)}::jsonb
       WHERE id = ${fileId}`;
     return true;
   });

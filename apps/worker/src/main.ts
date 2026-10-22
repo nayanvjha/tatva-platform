@@ -15,7 +15,9 @@ import { Redis } from 'ioredis';
 import pino from 'pino';
 import { loadWorkerEnv, type WorkerEnv } from './env';
 import { DELETION_JOB, runDeletion } from './jobs/deletion';
+import { LEAD_ERASURE_JOB, runLeadErasure } from './jobs/lead-erasure';
 import { PURGE_JOB, runPurge } from './jobs/purge';
+import { runSitemapRefresh, SITEMAP_REFRESH_JOB } from './jobs/sitemap';
 import { runSlaCheck, runSlaSweep, VERIFICATION_SLA_SWEEP_JOB } from './jobs/verification-sla';
 import { renderCrop } from './media/crop-render';
 import {
@@ -28,6 +30,7 @@ import {
 import { processFile } from './media/process-file';
 import { FILE_PURGE_JOB, runFilePurge } from './media/purge-files';
 import { PORTFOLIO_PURGE_JOB, runPortfolioPurge } from './media/purge-portfolio';
+import { runSizesBackfill, SIZES_BACKFILL_JOB } from './media/sizes-backfill';
 import { QUEUE, SCHEDULE } from './queues';
 
 async function main(): Promise<void> {
@@ -94,6 +97,21 @@ async function main(): Promise<void> {
     { name: VERIFICATION_SLA_SWEEP_JOB, opts: { removeOnComplete: 100, removeOnFail: 500 } },
   );
 
+  // P8: sitemap refresh and the derivative size backfill (hourly), J-18 lead erasure (daily).
+  for (const [name, pattern] of [
+    [SITEMAP_REFRESH_JOB, SCHEDULE.hourly],
+    [SIZES_BACKFILL_JOB, SCHEDULE.hourly],
+    [LEAD_ERASURE_JOB, SCHEDULE.daily],
+  ] as const) {
+    await maintenance.upsertJobScheduler(
+      name,
+      { pattern, tz: 'UTC' },
+      { name, opts: { removeOnComplete: 100, removeOnFail: 500 } },
+    );
+  }
+  // Fill the sitemap cache once at start, so the first crawl after a deploy needs no rebuild.
+  await maintenance.add(SITEMAP_REFRESH_JOB, {}, { removeOnComplete: 100, removeOnFail: 500 });
+
   const worker = new Worker(
     QUEUE.maintenance,
     async (job) => {
@@ -115,6 +133,21 @@ async function main(): Promise<void> {
       if (job.name === DELETION_JOB) {
         const result = await runDeletion(db.sql);
         log.info({ job: job.name, ...result }, 'deletion completed');
+        return result;
+      }
+      if (job.name === SITEMAP_REFRESH_JOB) {
+        const result = await runSitemapRefresh(db.sql, connection);
+        log.info({ job: job.name, ...result }, 'sitemap refreshed');
+        return result;
+      }
+      if (job.name === SIZES_BACKFILL_JOB) {
+        const result = await runSizesBackfill(db.sql, storage);
+        log.info({ job: job.name, ...result }, 'derivative sizes backfilled');
+        return result;
+      }
+      if (job.name === LEAD_ERASURE_JOB) {
+        const result = await runLeadErasure(db.sql);
+        log.info({ job: job.name, ...result }, 'lead contacts erased');
         return result;
       }
       if (job.name === VERIFICATION_SLA_JOB) {

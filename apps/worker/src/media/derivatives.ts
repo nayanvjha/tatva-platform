@@ -112,3 +112,15 @@ export function cropToPixels(
     height: Math.max(1, Math.min(height - top, Math.round(crop.h * height))),
   };
 }
+
+/** `files.variants_meta` entries (D-P8-23): `{ w, h, bytes }` per derivative written. */
+export function sizesOf<K extends string>(
+  encoded: Record<K, EncodedDerivative>,
+): Record<K, { w: number; h: number; bytes: number }> {
+  const out = {} as Record<K, { w: number; h: number; bytes: number }>;
+  for (const key of Object.keys(encoded) as K[]) {
+    const e = encoded[key];
+    out[key] = { w: e.width, h: e.height, bytes: e.bytes.length };
+  }
+  return out;
+}
