@@ -1,3 +1,4 @@
+import { ROOM_LABEL as CORE_ROOM_LABEL } from '@tatva/core';
 import {
   AddPortfolioImage,
   CannotPublishDetails,
@@ -245,25 +246,8 @@ export function useProject(id: string | null) {
 /* Labels                                                                                         */
 /* -------------------------------------------------------------------------------------------- */
 
-/**
- * Room type words for the card meta line and the P-14 Select. The sheets draw only "Kitchen",
- * "Living room", "Bedroom" and "Master bedroom"; the rest follow the same pattern (D-P6-71).
- */
-export const ROOM_LABEL: Record<RoomType, string> = {
-  living: 'Living room',
-  bedroom: 'Bedroom',
-  master_bedroom: 'Master bedroom',
-  kids_bedroom: "Kids' bedroom",
-  kitchen: 'Kitchen',
-  dining: 'Dining',
-  bathroom: 'Bathroom',
-  balcony: 'Balcony',
-  study: 'Study',
-  pooja: 'Pooja room',
-  foyer: 'Foyer',
-  utility: 'Utility',
-  other: 'Other',
-};
+/** Room type words, shared with the web (@tatva/core, P8 phase 3.5). */
+export const ROOM_LABEL: Readonly<Record<RoomType, string>> = CORE_ROOM_LABEL;
 
 /** "Kitchen · Sector 56 · 2026" (pro-portfolio card meta, F8): the parts that exist. */
 export function projectMeta(
