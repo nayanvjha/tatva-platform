@@ -13,6 +13,7 @@ import { Banner, StatusPill } from '@/components/ui/Status';
 import { ToastView } from '@/components/ui/Toast';
 import { DialogDemo } from './DialogDemo';
 import { KitDemos } from './KitDemos';
+import { PublicKit } from './PublicKit';
 import { VerificationKit } from './VerificationKit';
 import styles from './kit.module.css';
 
@@ -204,6 +205,7 @@ export default function KitPage() {
           error={loadFailed("We couldn't load this list.", '/kit')}
         />
         <VerificationKit />
+        <PublicKit />
       </div>
     </>
   );
