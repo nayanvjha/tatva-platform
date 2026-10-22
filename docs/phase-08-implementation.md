@@ -430,3 +430,66 @@ D-P8-106 to D-P8-113.
 - **Wording:** the verified line and check rows come from `@tatva/core` (D-P8-76); room words from `ROOM_LABEL`.
 - **App links:** associated domains stay out (D-P8-48); write the `.well-known` files marked BLOCKED.
 - **Local data:** the local dev database needed `pnpm db:migrate` and `pnpm db:seed` for 0009; `DISCOVERY_CURSOR_KEY` must be set locally for list routes.
+
+## Phase 3.9 (22 October 2026): public web
+
+| Item | Status | Where |
+|---|---|---|
+| T38 PublicShell: wordmark header, footer line with the website's legal links when set (D-P8-121) | IMPLEMENTED | `components/public/PublicShell.tsx` |
+| T39 WEB-PROFILE: server-rendered from `GET /professionals/{slug}` with the visitor's signed IP (D-P8-24); cover (signed, preloaded, D-P8-118) or monogram; identity, About, Services, Work, What Tatva verified, Contact in the app; action card (desktop variant by User-Agent, D-P8-120) and the fixed bar under 768; layout D-P8-122; Hindi names in the Devanagari face; previous slug 308 (D-P8-115); not available 404 (one page); server failure 500 (D-P8-116); readable without script | IMPLEMENTED | `app/site/professionals/[slug]/{page,not-found,error}.tsx`, `lib/public-api.ts`, `lib/public-pages.ts`, `app/site/professionals/profile.module.css` |
+| T40 Project page at `/professionals/{slug}/work/{id}`: title, facts, AI declaration, description, gallery (six, then details), professional strip, action card and bar; wrong slug 308; not available 404 in H-34's words | IMPLEMENTED | `app/site/professionals/[slug]/work/[projectId]/*` |
+| T41 SEO-003 to SEO-006: titles and descriptions with the 60 and 155 cuts, OpenGraph and Twitter tags with `og:image` and its size and alt (else the 1200 by 630 brand image), one absolute canonical, one JSON-LD graph with the allow-list test (D-P8-43, D-P8-117); "Not available \| Tatva" with `noindex` on 404s | IMPLEMENTED | `lib/seo.ts`, `public/brand/tatva-share.png` |
+| T42 Canonical redirects: upper case and trailing slash 301 (D-P8-44); `skipTrailingSlashRedirect` | IMPLEMENTED | `proxy.ts`, `lib/hosts.ts`, `next.config.ts` |
+| Stable images: `/images/{fileId}/{variant}` (D-P8-114); contracts 0.21.0 add `file_id` to public images | IMPLEMENTED | `app/site/images/[fileId]/[variant]/route.ts`, `packages/contracts/src/discovery.ts`, `apps/api/src/modules/discovery/{images,cards,public.service}.ts` |
+| T43 robots.txt (Disallow all while `PUBLIC_INDEXING` is off; SEO-008 rules and AI groups when on), admin robots, `/sitemap.xml` index and `/sitemap-{listings,professionals,projects}.xml` from the API, 503 with `Retry-After` when it fails | IMPLEMENTED | `app/site/robots.txt`, `app/console/robots.txt`, `app/site/sitemap.xml`, `app/site/sitemaps/[kind]`, `lib/robots.ts`, `lib/sitemap.ts` |
+| T44 App link association templates, not served | BLOCKED (Apple membership for team 7577QZ45L3, Android release signing, the domain) | `apps/web/well-known-templates/` with the steps |
+| T45 Core Web Vitals | MEASURED (below) | `e2e/web-vitals.spec.ts` |
+| P8.4-09 public root | UNCHANGED: the holding statement (D-P1-15 REVIEW) | |
+
+### Core Web Vitals (P8.4-08)
+
+Production build, stub API, Lighthouse mobile throttling (4x CPU, 150 ms latency, 1.6 Mbps), warm server, cold browser cache, one worker (`WEB_VITALS=1`). Budgets: LCP 2.5 s, CLS 0.1.
+
+| Page | Width | LCP | CLS |
+|---|---|---|---|
+| Profile | 360 | 1516 ms | 0.000 |
+| Profile | 1280 | 660 ms | 0.000 |
+| Project | 360 | 1592 ms | 0.001 |
+| Project | 1280 | 2312 ms | 0.022 |
+
+Before D-P8-118 the cover went through the redirect route and the profile measured about 3.0 s and the project 4.2 to 5.4 s at LCP. Interaction to Next Paint needs real input and is not measured. The stub's images are a 46 KB PNG on the same machine, so staging is measured again in phase 3.10.
+
+### Tests added in 3.9
+
+| Suite | Tests |
+|---|---|
+| `apps/web/src/lib/seo.test.ts` (16) | titles and the SEO-003 acceptance description, missing parts, the 60 and 155 cuts, project patterns, full month names; share image and fallback; profile and project graphs, the allow-list failing on a rating, a forbidden type or property, `</script>` escaping; robots off and on; sitemap index and urlset; sitemap path mapping and canonical paths; the forwarded-IP signature and visitor IP; the public origin and store links |
+| `apps/web/e2e/public-profile.spec.ts` (12, desktop and Pixel 7) | verified profile with headers, title, description, canonical, OpenGraph, Twitter, JSON-LD and content; action by device; previous slug and non-canonical redirects; 404 for unknown, reserved and held paths with noindex and no canonical; server failure; Hindi name; project page with its facts, AI declaration, pair, signed and stable image addresses, strip and graph; project under another slug; the image route; robots and sitemaps; the public root; script off |
+| `apps/web/e2e/web-vitals.spec.ts` (4, on request) | the table above |
+| Updated | `hosts.spec.ts` (generic 404 path), contracts and mobile fixtures (`file_id`) |
+
+`pnpm check`: green (API 366, worker 45, db 25, contracts 48, core 19, web 225, mobile 777). One API test (`discovery.e2e`, a 401) failed once under the full parallel run and passed alone and in a full API rerun; the same kind of 401 appeared in phase 3.5 (`verification.e2e`). Web build rebuilt; Playwright 174 passed, 6 skipped; the failures were the six `hosts.spec.ts` checks that need Node to resolve `admin.localhost` (machine setting, phase 3.5 record) and three verification-kit tests and one vitals test that timed out under the full parallel run and pass alone.
+
+### Where the plan and the code differ
+
+- **Previous slug status:** 308, not 301 (D-P8-115).
+- **Breadcrumbs:** not on the profile (D-P8-117).
+- **Vary:** not sent (D-P8-119).
+
+### Frames not built, with reasons
+
+- SHELL privacy and terms reading pages (LATER, the website owns them), "Help" (A-14), the shell's header "Open in the app" (D-P8-121).
+- The composed Open Graph image (PROPOSED-only, D-P8-22); the QR code (D-P8-27).
+- The in-app browser frame is the same page; no frame-specific build.
+
+### Decisions
+
+D-P8-114 to D-P8-125.
+
+## For phase 3.10
+
+- **Staging web env:** set `WEB_FORWARD_SECRET` (the API's value), `PUBLIC_WEB_URL` (the staging public origin), and keep `PUBLIC_INDEXING=off`; `IMAGE_ORIGINS` must include the storage origin for the signed covers (D-P8-118). `WEBSITE_URL`, `APP_STORE_URL` and `PLAY_STORE_URL` stay unset.
+- **API:** contracts 0.21.0 (`file_id`) ship with this deploy; the app and web read it together. Migration 0009 must run on staging.
+- **Measure:** run `WEB_VITALS=1` against staging pages (or Lighthouse) and compare with the table above.
+- **Flake:** two intermittent 401s under the full parallel API run (3.5 `verification.e2e`, 3.9 `discovery.e2e`); both pass alone. Worth one look before the final records.
+- **Local data:** `pnpm db:migrate` and `pnpm db:seed` on the local database; `DISCOVERY_CURSOR_KEY` set locally for list routes.
