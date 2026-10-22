@@ -240,3 +240,51 @@ D-P8-69 to D-P8-75.
   - a 404 block for `NotAvailable`.
 - **Web images:** use `GET /api/v1/public/images/{fileId}/{variant}` for image URLs. Payload images carry signed URLs, so the web renderer needs the file id; phase 3.9 decides whether payloads gain it or the web uses the signed URL directly.
 
+
+## Phase 3.5 (22 October 2026): kit additions
+
+| Item | Status | Where |
+|---|---|---|
+| T25 Native kit: `ProfessionalCard` (list, lead, compact 240 wide, skeleton; cover falls back to the trade monogram; one link named "{name}, {trade}, verified"); `TradeMarks` (64 circles, four across, eight then "Show all trades" and "Show fewer trades", one at a time with toggle-off); `AreaPill`; `AreaSheet` (single choice that closes, "Anywhere in Gurugram" first, local search, no saved area caption, loading, no match, load failed); `OrderingSheet` (server lines, last in weight 500, text missing); `FilterSheet` (trade, up to five areas with the warning caption, experience, live count states, Clear all); `ContactBar` (offline, restricted, own profile); `PairToggle`; `VerificationRow`; `FactsSheet` (rows from core, limit panel, links, loading, failed). Chips gain a 44 minimum width (A11Y-36) | IMPLEMENTED | `apps/mobile/src/components/discovery/*`, `Display.tsx` |
+| Native gallery: the Discovery (P8) section with every state | IMPLEMENTED | `components/discovery/DiscoveryKit.tsx`, `app/dev/kit.tsx` |
+| T26 Web kit: `ProfileHeader` (one h1, Verified pill, verified line as an in-page link, fact list without empty labels); `VerificationSection`; `WorkGrid` (4:3 boxes, AI-edited Tag, empty line); `ProjectGallery` (six, then a native details element; pair labels; alt text kept when a photo fails); `ActionBar` (fixed under 768, full-height target); `ActionCard` (default, desktop without button or QR, outlined, closing section); `CopyLink` (only once script runs); `StoreBadges` (hidden without URLs); `ProfileNotAvailable` and `ProfileLoadFailed` | IMPLEMENTED | `apps/web/src/components/public/*` |
+| Web gallery: "Public profile parts (P8)" on the console kit page (D-P8-84) | IMPLEMENTED | `app/console/(app)/kit/PublicKit.tsx` |
+| Room labels shared through `@tatva/core` (`ROOM_LABEL`), re-exported by the mobile portfolio lib | IMPLEMENTED | `packages/core/src/rooms.ts` |
+
+No new native dependency.
+
+### Tests added in 3.5
+
+| Suite | Tests |
+|---|---|
+| `apps/mobile/src/components/kit-p8.test.tsx` (26) | copy helpers; card name, role, meta, no price, phone, rating or featured, singular year, monogram without and after a failed cover; trade marks expand, fold, select, clear, 44 target, no expander at eight; area pill name and target; area sheet choose and close, search, no match, loading, failed with retry; ordering lines and text missing; filter sheet count states (five), trade, area, experience, five-area limit, show all areas, Anywhere, Clear all; contact bar ready, offline reason, restricted, own profile hidden; pair toggle tabs and target; verification row line and target; facts rows, dates, limit, links, no numbers, loading, failed; gallery renders |
+| `apps/web/src/components/public/public.test.tsx` (15) | header h1, facts, optional facts left out; verification rows, dates, limit, ordering, no numbers; work links, meta, AI tag, empty; gallery fold, alt text, sizes, pair labels; bar link and caption; card, desktop card without button or QR; copy link not server-rendered; badges hidden; 404 one h1 and one link; load failed; room labels match the contracts enum |
+| `apps/web/e2e/public-kit.spec.ts` (6, desktop and Pixel 7) | heading outline and the verified line moving to the section; gallery disclosure from the keyboard; action cards, targets, no QR, copy link with script; the bar under 768 only, its hit area above and below the drawn button; the 404 block's one link; script off: plain links, details opens, no copy link |
+
+`pnpm check`: lint, typecheck and format green; tests API 366, worker 45, db 25, contracts 48, core 19, web 209, mobile 701. One API test (`verification.e2e`, a 401 on a replacement upload) failed once under the full parallel run and passed alone and in a full API rerun (366 of 366).
+
+Web build rebuilt; Playwright 152 passed, 2 skipped, 6 failed. The six are `hosts.spec.ts` on both projects: Node cannot resolve `admin.localhost` on this machine (`getaddrinfo ENOTFOUND`; the browser resolves `*.localhost` itself, Node's request client does not). Not caused by this phase; it needs a hosts entry for `admin.localhost` and `website.localhost`, which is a machine setting left to the founder.
+
+### Where the plan and the code differ
+
+- **Area sheet:** new, not extracted from `app/locality.tsx` (D-P8-83).
+- **Card services:** no service tags; the contract has none (D-P8-80).
+- **Web wording:** the verified line and check rows use the shared core wording (D-P8-76).
+- **Web work meta:** room and photo count only (D-P8-78).
+
+### Frames not built, with reasons
+
+None skipped. These parts are wired into screens in phases 3.6 to 3.9; the screen frames are built there.
+
+### Decisions
+
+D-P8-76 to D-P8-85.
+
+## For phase 3.6
+
+- **Parts to use** (`apps/mobile/src/components/discovery`): `ProfessionalCard` and `ProfessionalCardSkeleton` (wrap lists in `Bones`), `TradeMarks`, `AreaPill`, `AreaSheet`, `OrderingSheet`, `FilterSheet` with `Filters`, `NO_FILTERS`, `FilterCount`, `AREA_LIMIT` and `EXPERIENCE`. Copy constants are in `copy.ts`.
+- **Live count:** `FilterSheet` is controlled. The screen owns the draft, asks `POST /professionals/search` with `count_only` (debounced 300 ms, D-P8-16) and passes `{ state: 'counting' | 'ready' | 'failed' | 'offline' }`.
+- **Trades:** pass only `GET /taxonomy/categories?listed=true` trades; never draw a trade disabled.
+- **Area sheet:** pass `noSavedArea` only for a signed-in homeowner without a home area; guests see no caption. Pass `state` and `onRetry` from the localities query.
+- **Ordering:** pass `ordering_explained` from the list response; null shows the text-missing state.
+- **Segment control:** keep space above the search for the Amendment A segments (D-P8-30).

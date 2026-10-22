@@ -35,7 +35,8 @@ export function ProfessionalCard({
   const trades = card.categories.map((c) => c.name);
   const primary = card.primary_category.name;
   const areas = shortList(card.localities.map((l) => l.name));
-  const years = card.years_experience === null ? null : `${card.years_experience} years`;
+  const n = card.years_experience;
+  const years = n === null ? null : `${n} ${n === 1 ? 'year' : 'years'}`;
   const replies = repliesIn(card.first_reply_median_s);
   const compact = variant === 'compact';
   const uri = !failed ? card.cover?.url : undefined;

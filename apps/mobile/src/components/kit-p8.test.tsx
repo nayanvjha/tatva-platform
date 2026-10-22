@@ -82,6 +82,11 @@ describe('ProfessionalCard (kit k-procard)', () => {
     for (const t of [/₹/, /rating/i, /featured/i, /\+91/]) expect(screen.queryByText(t)).toBeNull();
   });
 
+  it('says one year in the singular', () => {
+    render(<ProfessionalCard card={{ ...KIT_CARD, years_experience: 1 }} />);
+    expect(screen.getByText('1 year')).toBeTruthy();
+  });
+
   it('shows the trade monogram without a cover, and hides unknown years and reply time', () => {
     render(
       <ProfessionalCard
