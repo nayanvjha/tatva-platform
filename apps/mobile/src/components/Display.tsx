@@ -582,8 +582,11 @@ const styles = StyleSheet.create({
   chip: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
     gap: space[8],
     minHeight: size.chip,
+    // A11Y-36: short labels never make a target under 44 wide.
+    minWidth: size.target,
     paddingHorizontal: size.chipPadX,
     borderRadius: radius.ctl,
     backgroundColor: color.surfaceRaised,
