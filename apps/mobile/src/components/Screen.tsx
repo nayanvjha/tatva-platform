@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { color, size, space } from '@/theme';
 import { AppBar, type AppBarProps } from './AppBar';
@@ -18,6 +18,8 @@ export function Screen({
   children,
   appBar = { variant: 'root' },
   banner,
+  refreshing,
+  onRefresh,
 }: {
   title: string;
   eyebrow?: string;
@@ -25,12 +27,27 @@ export function Screen({
   appBar?: AppBarProps | false;
   /** Global banner under the app bar (offline, restricted). */
   banner?: ReactNode;
+  /** Pull to refresh (H-30). */
+  refreshing?: boolean;
+  onRefresh?: () => void;
 }) {
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
       {appBar ? <AppBar {...appBar} /> : null}
       {banner}
-      <ScrollView contentContainerStyle={styles.scroll}>
+      <ScrollView
+        contentContainerStyle={styles.scroll}
+        keyboardShouldPersistTaps="handled"
+        refreshControl={
+          onRefresh ? (
+            <RefreshControl
+              refreshing={refreshing ?? false}
+              onRefresh={onRefresh}
+              tintColor={color.textSecondary}
+            />
+          ) : undefined
+        }
+      >
         <View style={styles.column}>
           {eyebrow && (
             <Text variant="eyebrow" tone="tertiary">

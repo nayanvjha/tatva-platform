@@ -41,6 +41,19 @@ export const FILTERS = {
   counting: 'Show professionals',
   countFailed: 'Show results',
   none: 'No matches',
+  /** Names the choices to loosen (H-31 "Filter sheet, zero with advice"). */
+  zeroAdvice: (f: {
+    categoryId: string | null;
+    localityIds: readonly string[];
+    minYears: number | null;
+  }) => {
+    const ways = [
+      f.minYears ? 'removing Experience' : null,
+      f.localityIds.length > 0 ? 'choosing Anywhere in Gurugram' : null,
+      f.categoryId && !f.minYears && f.localityIds.length === 0 ? 'choosing another trade' : null,
+    ].filter(Boolean);
+    return `No verified professionals match all of these.${ways.length ? ` Try ${ways.join(' or ')}.` : ''}`;
+  },
   offline: 'Search needs a connection.',
 } as const;
 
@@ -98,3 +111,59 @@ export function repliesIn(seconds: number | null): string | null {
   const days = Math.round(hours / 24);
   return `Usually replies in ${days} ${days === 1 ? 'day' : 'days'}`;
 }
+
+/** H-30 Discover (tatva-discover). */
+export const DISCOVER = {
+  title: 'Discover',
+  search: 'Search professionals',
+  heading: (area: string | null) => `Verified professionals in ${area ?? 'Gurugram'}`,
+  loading: 'Loading professionals',
+  loadMore: 'Load more',
+  loadingMore: 'Loading',
+  moreFailed: "We couldn't load more. Try again.", // PROPOSED
+  verifiedOnly: 'Only verified professionals appear on Tatva.',
+  ordering: 'How results are ordered',
+  seenBoth: (area: string) => `You've seen both verified professionals in ${area}.`, // PROPOSED
+  showAllGurugram: 'Show all of Gurugram',
+  zeroTrade: (trade: string, area: string | null) =>
+    `No verified ${trade} professionals in ${area ?? 'Gurugram'} yet.`,
+  related: 'Related trades:',
+  searchAll: (n: number) => `Search all of Gurugram (${n})`,
+  clearFilters: 'Clear filters',
+  emptyArea: (area: string) => `We're verifying professionals in ${area}.`,
+  emptyAreaBody: 'Nobody in this area has finished verification yet.', // PROPOSED
+  refreshFailed: "We couldn't refresh results.",
+  refreshFailedBody: 'Showing what we last loaded.',
+  loadFailed: "We couldn't load professionals.", // PROPOSED
+  loadFailedBody: 'Check your connection and try again.',
+  retry: 'Try again',
+  invalid: "Some filters weren't valid and were cleared.",
+  waitCaption: (s: number) => `You can search again in ${s} ${s === 1 ? 'second' : 'seconds'}.`, // PROPOSED
+  waitBanner: (s: number) =>
+    `You're searching very quickly. Please wait ${s} ${s === 1 ? 'second' : 'seconds'} and try again.`,
+  offline: 'Search needs a connection.',
+  lastUpdated: (time: string) => `Last updated ${time}`,
+} as const;
+
+/** H-31 results and the search field (tatva-discover). */
+export const RESULTS = {
+  label: 'Search professionals',
+  placeholder: 'Search by name, business, trade or service',
+  byTrade: 'Search by trade', // PROPOSED
+  short: 'Type at least 2 characters.', // PROPOSED
+  tooLong: 'Searches can be up to 80 characters.', // PROPOSED
+  digits: 'Search by name, trade or service',
+  count: (n: number) => `${n} verified ${n === 1 ? 'professional' : 'professionals'}`,
+  loading: 'Loading results',
+  noText: (q: string) => `No professionals match '${q}'.`,
+  noTextHelp: "Check the spelling or search by trade, like 'carpenter' or 'false ceiling'.",
+  noFilters: 'No verified professionals match all of this.',
+  clearAllFilters: 'Clear all filters',
+  clearAll: 'Clear all',
+  failed: "We couldn't run this search.", // PROPOSED
+  failedBody: 'Check your connection and try again.',
+  keptFailed: "We couldn't refresh results. Try again.",
+  seenOne: "You've seen the 1 verified professional.", // PROPOSED
+  seenAll: (n: number) => `You've seen all ${n} verified professionals.`, // PROPOSED
+  years: (n: number) => `${n}+ years`,
+} as const;

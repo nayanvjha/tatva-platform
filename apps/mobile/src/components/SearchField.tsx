@@ -22,6 +22,10 @@ export function SearchField({
   disabledReason,
   onFilters,
   filterCount = 0,
+  autoFocus = false,
+  maxLength,
+  caption,
+  onPressLink,
 }: {
   value: string;
   onChangeText: (v: string) => void;
@@ -33,9 +37,49 @@ export function SearchField({
   disabledReason?: string;
   onFilters?: () => void;
   filterCount?: number;
+  autoFocus?: boolean;
+  maxLength?: number;
+  /** A note under the field while it is usable ("Type at least 2 characters."). */
+  caption?: string;
+  /** Resting on H-30 the field is a link with no caret: a tap opens H-31 (field state 1). */
+  onPressLink?: () => void;
 }) {
   const [focused, setFocused] = useState(false);
   const ink = disabled ? color.textDisabled : color.textSecondary;
+  if (onPressLink) {
+    return (
+      <View style={styles.wrap}>
+        <Pressable
+          accessibilityRole="search"
+          accessibilityLabel={label}
+          accessibilityHint={disabled ? disabledReason : undefined}
+          accessibilityState={{ disabled }}
+          disabled={disabled}
+          onPress={onPressLink}
+          style={[styles.field, disabled && styles.disabled]}
+        >
+          <Search
+            size={size.iconMd}
+            strokeWidth={size.iconStroke}
+            absoluteStrokeWidth
+            color={ink}
+          />
+          <Text
+            variant="bodyLg"
+            style={[styles.flex, { color: disabled ? color.textDisabled : color.textTertiary }]}
+            numberOfLines={1}
+          >
+            {placeholder}
+          </Text>
+        </Pressable>
+        {disabled && disabledReason ? (
+          <Text variant="caption" tone="tertiary">
+            {disabledReason}
+          </Text>
+        ) : null}
+      </View>
+    );
+  }
   const field = (
     <View
       style={[styles.field, focused && styles.focused, disabled && styles.disabled]}
@@ -56,6 +100,8 @@ export function SearchField({
         accessibilityState={{ disabled, busy: searching }}
         editable={!disabled}
         returnKeyType="search"
+        autoFocus={autoFocus}
+        maxLength={maxLength}
         onSubmitEditing={onSubmit}
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
@@ -97,6 +143,10 @@ export function SearchField({
       {disabled && disabledReason ? (
         <Text variant="caption" tone="tertiary">
           {disabledReason}
+        </Text>
+      ) : caption && !disabled ? (
+        <Text variant="caption" tone="tertiary" accessibilityLiveRegion="polite">
+          {caption}
         </Text>
       ) : null}
     </View>

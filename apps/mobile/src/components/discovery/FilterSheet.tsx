@@ -10,31 +10,19 @@ import { BottomSheet } from '../Overlays';
 import { SearchField } from '../SearchField';
 import { Text } from '../Text';
 import { ANYWHERE, FILTERS } from './copy';
+import { NO_FILTERS, type Experience, type Filters, type LiveCount } from '@/lib/discovery';
 
 /** A homeowner can pick up to five areas at once (DISCOVERY-003, 08 §2.4 `locality_ids`). */
 export const AREA_LIMIT = 5;
 /** The areas shown before "Show all areas" (the sheet draws one row of chips). */
 export const AREAS_FOLDED = 6;
 export const EXPERIENCE = [null, 3, 5, 10] as const;
-export type Experience = (typeof EXPERIENCE)[number];
 
-export interface Filters {
-  categoryId: string | null;
-  localityIds: string[];
-  minYears: Experience;
-}
+export { NO_FILTERS };
+export type { Experience, Filters };
 
-export const NO_FILTERS: Filters = { categoryId: null, localityIds: [], minYears: null };
-
-/**
- * The live count under the filters (H-31 filter sheet): the screen asks the server for the count
- * of the draft filters and passes the answer here. `null` while counting.
- */
-export type FilterCount =
-  | { state: 'counting' }
-  | { state: 'ready'; total: number }
-  | { state: 'failed' }
-  | { state: 'offline' };
+/** The live count under the filters (H-31 filter sheet), from `useLiveCount`. */
+export type FilterCount = LiveCount;
 
 /**
  * The filter sheet (H-31, 08.2): trade (one), area (up to five, "Anywhere in Gurugram" clears
@@ -92,7 +80,12 @@ export function FilterSheet({
         return <Button label={FILTERS.countFailed} onPress={onApply} />;
       case 'ready':
         return count.total === 0 ? (
-          <Button label={FILTERS.none} onPress={onApply} disabled />
+          <View style={styles.footer}>
+            <Text variant="small" tone="secondary" accessibilityLiveRegion="polite">
+              {FILTERS.zeroAdvice(draft)}
+            </Text>
+            <Button label={FILTERS.none} onPress={onApply} disabled />
+          </View>
         ) : (
           <Button label={FILTERS.show(count.total)} onPress={onApply} />
         );
@@ -214,6 +207,7 @@ function Group({ title, children }: { title: string; children: React.ReactNode }
 
 const styles = StyleSheet.create({
   clear: { alignItems: 'flex-end' },
+  footer: { gap: space[12] },
   group: { gap: space[12], paddingBottom: space[24] },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space[8] },
   limit: { flexDirection: 'row', alignItems: 'center', gap: space[4] },

@@ -9,7 +9,8 @@ import { homeFor, useSignInFlow } from '@/lib/sign-in-flow';
 /**
  * Bottom navigation per role (06 §12.4, scope §5.4):
  * guest: Discover, Sign in; homeowner: Home, Discover, Messages, Account;
- * professional: Home, Messages, Portfolio, Account. Hidden tabs keep their routes for deep links.
+ * professional: Home, Discover, Messages, Portfolio, Account (P8.3-08, DISCOVERY-016, D-P8-31).
+ * Hidden tabs keep their routes for deep links.
  */
 export default function TabsLayout() {
   const insets = useSafeAreaInsets();
@@ -48,7 +49,6 @@ export default function TabsLayout() {
         name="index"
         options={{
           title: 'Discover',
-          ...show(role !== 'professional'),
           tabBarIcon: ({ focused }) => <TabIcon icon={Compass} focused={focused} />,
         }}
       />
