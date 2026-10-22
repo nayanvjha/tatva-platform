@@ -10,6 +10,7 @@ import { TaskScreen } from '@/components/TaskScreen';
 import { Text } from '@/components/Text';
 import { api, ApiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { routeFor } from '@/lib/routing';
 import { useScreenOffline } from '@/lib/screen-offline';
 import { space } from '@/theme';
 import homeownerPhoto from '../../../assets/role-homeowner.jpg';
@@ -32,7 +33,7 @@ export default function RoleScreen() {
 
   function next(chosen: Role) {
     // A professional continues to the profile set-up (P-01); a homeowner goes home.
-    router.replace(chosen === 'professional' ? '/onboarding/pro' : '/home');
+    router.replace(chosen === 'professional' ? '/onboarding/pro' : routeFor('home'));
   }
 
   async function save() {

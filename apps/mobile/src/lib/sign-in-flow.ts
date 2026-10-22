@@ -22,6 +22,11 @@ interface FlowState {
   browsing: boolean;
   /** H-04 "My area isn't listed": the Home prompt card stays hidden this session. */
   areaPromptHidden: boolean;
+  /**
+   * AUTH-014: the screen a gated action came from ("/professionals/kavya-rao"). Sign-in, consent
+   * and onboarding end there instead of Home; the action is offered again, never sent by itself.
+   */
+  returnTo: string | null;
 }
 
 const initial: FlowState = {
@@ -32,6 +37,7 @@ const initial: FlowState = {
   deletionOn: null,
   browsing: false,
   areaPromptHidden: false,
+  returnTo: null,
 };
 
 let state: FlowState = { ...initial };
@@ -54,9 +60,15 @@ export const signInFlow = {
   get,
   set,
   subscribe,
-  /** A gated action sends the guest to A-03 with its context line. */
-  startGated(context: string) {
-    set({ context });
+  /** A gated action sends the guest to A-03 with its context line, and back to `returnTo`. */
+  startGated(context: string, returnTo?: string) {
+    set({ context, returnTo: returnTo && isReturnPath(returnTo) ? returnTo : null });
+  },
+  /** The screen to end on after sign-in and onboarding, once; then it is forgotten. */
+  takeReturn(): string | null {
+    const to = state.returnTo;
+    if (to) set({ returnTo: null });
+    return to;
   },
   /** Signed in: forget the number and the one-off notes. */
   finish() {
@@ -127,6 +139,16 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 export function shortDate(iso: string): string {
   const d = new Date(new Date(iso).getTime() + 330 * 60 * 1000);
   return `${DAYS[d.getUTCDay()]} ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+}
+
+/**
+ * Only in-app discovery screens may be returned to (D-P8-35b): a profile or a project, never a
+ * full URL or another flow, so a crafted link cannot send someone elsewhere after sign-in.
+ */
+export function isReturnPath(path: string): boolean {
+  return /^\/(professionals\/[a-z0-9-]+(\/work\/[0-9a-f-]{36})?|projects\/[0-9a-f-]{36})$/.test(
+    path,
+  );
 }
 
 /** Where a signed-in person belongs when they open the app (A-02 session check). */
