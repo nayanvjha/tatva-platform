@@ -1,0 +1,66 @@
+# Part 3 walk (P8 phase 3.10): a new homeowner signs in, consents, gives a name, chooses the
+# homeowner role and lands on H-10 with the first-arrival greeting; then Discover. The local API
+# must list PHONE in OTP_TEST_NUMBERS with a local OTP_TEST_CODE (kept in a file, never printed);
+# PHONE must not have signed in on this database before.
+#   maestro test -e PHONE=9000000016 -e OTP_CODE="$LOCAL_OTP_CODE" apps/mobile/.maestro/discovery-homeowner.yaml
+appId: in.tatva.app.development
+---
+- runFlow: subflows/launch-dev-client.yaml
+- tapOn: 'Get started'
+- repeat:
+    times: 4
+    while:
+      notVisible: '9000.*'
+    commands:
+      - tapOn: 'Mobile number, India +91'
+      - waitForAnimationToEnd
+      - eraseText
+      - inputText: ${PHONE}
+- tapOn: 'Send code'
+- extendedWaitUntil:
+    visible: 'Enter the code'
+    timeout: 15000
+- tapOn:
+    point: '20%,36%'
+- inputText: ${OTP_CODE}
+- extendedWaitUntil:
+    visible: 'Before we begin: how Tatva uses your information'
+    timeout: 15000
+- tapOn: 'I have read and agree to the Terms of Use.'
+- tapOn: 'Agree and continue'
+- extendedWaitUntil:
+    visible: 'What should we call you\?'
+    timeout: 15000
+- repeat:
+    times: 4
+    while:
+      notVisible: 'Asha Menon'
+    commands:
+      - tapOn:
+          text: 'Your name'
+          index: 1
+      - waitForAnimationToEnd
+      - inputText: 'Asha Menon'
+- tapOn: 'Continue'
+- extendedWaitUntil:
+    visible: 'How will you use Tatva\?'
+    timeout: 15000
+- tapOn: "I'm planning work on my home.*"
+- tapOn: 'Continue'
+
+# H-10, first arrival: no area yet, so the area card shows and the rail covers Gurugram.
+- extendedWaitUntil:
+    visible: 'Welcome to Tatva, Asha.'
+    timeout: 20000
+- assertVisible: 'Where is your home?'
+- assertVisible: 'Verified professionals in Gurugram'
+- takeScreenshot: '3.10-h10-first-arrival'
+- scrollUntilVisible:
+    element: 'How Tatva works'
+    direction: DOWN
+- takeScreenshot: '3.10-h10-how-it-works'
+- tapOn: 'Discover'
+- extendedWaitUntil:
+    visible: 'Verified professionals in Gurugram'
+    timeout: 15000
+- takeScreenshot: '3.10-h30-homeowner'

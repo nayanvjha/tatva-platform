@@ -5,7 +5,7 @@ appId: in.tatva.app.development
 - launchApp:
     clearState: true
 - assertVisible: 'Discover'
-- assertVisible: 'Verified professionals appear here'
+- assertVisible: 'Verified professionals in Gurugram'
 - tapOn: 'Sign in'
 - assertVisible: 'Sign in with your phone number'
 - assertVisible:

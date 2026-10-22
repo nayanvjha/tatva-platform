@@ -1,0 +1,81 @@
+# Part 3 end to end (P8 phase 3.10, P8.5-03): a guest browses Discover (H-30), picks a trade,
+# searches (H-31), opens a verified profile (H-32), reads what Tatva checked (H-33), opens a
+# project (H-34) and its viewer, then taps Message and reaches sign-in with the context line
+# (AUTH-014). Runs on the iOS simulator with the EAS development build, Metro on 8081 and the
+# local API on a database holding a verified professional with a published project
+# (VERIFIED_NAME, first word in FIRST, PROJECT the project title).
+#
+# Run:
+#   maestro test -e VERIFIED_NAME="Maestro Pro" -e FIRST=Maestro -e PROJECT="Maestro living room" \
+#     apps/mobile/.maestro/discovery-journey.yaml
+appId: in.tatva.app.development
+env:
+  METRO: http%3A%2F%2F127.0.0.1%3A8081
+---
+- runFlow: subflows/launch-dev-client.yaml
+
+# H-30 as a guest.
+- tapOn: 'Browse without signing in'
+- extendedWaitUntil:
+    visible: 'Verified professionals in Gurugram'
+    timeout: 20000
+- assertVisible: 'Area: Anywhere in Gurugram. Change area'
+- takeScreenshot: '3.10-h30-guest'
+- tapOn: 'Interior Designer'
+- extendedWaitUntil:
+    visible: '${VERIFIED_NAME}, Interior Designer, verified'
+    timeout: 15000
+- takeScreenshot: '3.10-h30-trade'
+
+# H-31: text search runs on the search key; the text stays out of every route.
+- tapOn: 'Search professionals'
+- extendedWaitUntil:
+    visible: 'Search by trade'
+    timeout: 10000
+- inputText: ${FIRST}
+- pressKey: Enter
+- extendedWaitUntil:
+    visible: '.*verified professionals?'
+    timeout: 15000
+- takeScreenshot: '3.10-h31-results'
+
+# H-32, H-33.
+- tapOn: '${VERIFIED_NAME}, Interior Designer, verified'
+- extendedWaitUntil:
+    visible: 'Message ${FIRST}'
+    timeout: 15000
+- takeScreenshot: '3.10-h32'
+- tapOn: 'Verified by Tatva. See what was checked'
+- extendedWaitUntil:
+    visible: 'What Tatva checked'
+    timeout: 10000
+- takeScreenshot: '3.10-h33'
+- tapOn:
+    text: 'Close'
+    index: 1
+
+# H-34 and the viewer.
+- scrollUntilVisible:
+    element: '${PROJECT}.*'
+    direction: DOWN
+- tapOn: '${PROJECT}.*'
+- extendedWaitUntil:
+    visible: '${PROJECT}'
+    timeout: 15000
+- takeScreenshot: '3.10-h34'
+- scrollUntilVisible:
+    element: 'Photo 2 of .*'
+    direction: DOWN
+- tapOn: 'Photo 2 of .*'
+- extendedWaitUntil:
+    visible: 'Photo 2 of .*'
+    timeout: 10000
+- takeScreenshot: '3.10-h34-viewer'
+- tapOn: 'Close'
+
+# Message as a guest: sign-in with the context line, then back here after (AUTH-014).
+- tapOn: 'Message ${FIRST}'
+- extendedWaitUntil:
+    visible: 'Sign in to message ${FIRST}'
+    timeout: 10000
+- takeScreenshot: '3.10-guest-message-sign-in'

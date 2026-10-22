@@ -1,0 +1,40 @@
+# Shared steps (P8 phase 3.10): a clean launch of the development build on Metro, the
+# developer menu's first-run explainer and the Tools button off, ending on Welcome (A-02).
+appId: in.tatva.app.development
+env:
+  METRO: http%3A%2F%2F127.0.0.1%3A8081
+---
+- clearKeychain
+- launchApp:
+    clearState: true
+- openLink: exp+tatva://expo-development-client/?url=${METRO}
+- runFlow:
+    when:
+      visible: 'Open'
+    commands:
+      - tapOn: 'Open'
+- extendedWaitUntil:
+    visible: 'This is the developer menu.*|Get started'
+    timeout: 120000
+# Developer menu: first-run explainer, then the Tools button off (as the sign-in subflow).
+- runFlow:
+    when:
+      visible: 'This is the developer menu.*'
+    commands:
+      - tapOn: 'Continue'
+- runFlow:
+    when:
+      visible: 'Get started'
+    commands:
+      - tapOn: 'gearshape.fill'
+- scrollUntilVisible:
+    element: 'Tools button'
+    direction: DOWN
+- tapOn:
+    text: '1'
+    rightOf: 'Tools button'
+    below: 'Fast refresh'
+- tapOn: 'Close'
+- extendedWaitUntil:
+    visible: 'Get started'
+    timeout: 30000

@@ -1,0 +1,43 @@
+# Part 3 walk (P8 phase 3.10): a verified professional signs in, sees Discover in their tab bar
+# (P8.3-08) and their own card, then opens their public page from P-11 ("View public page").
+#   maestro test -e PHONE=9000000010 -e OTP_CODE="$LOCAL_OTP_CODE" -e NAME="Maestro Pro" \
+#     apps/mobile/.maestro/discovery-professional.yaml
+appId: in.tatva.app.development
+---
+- runFlow: subflows/launch-dev-client.yaml
+- tapOn: 'Get started'
+- repeat:
+    times: 4
+    while:
+      notVisible: '9000.*'
+    commands:
+      - tapOn: 'Mobile number, India +91'
+      - waitForAnimationToEnd
+      - eraseText
+      - inputText: ${PHONE}
+- tapOn: 'Send code'
+- extendedWaitUntil:
+    visible: 'Enter the code'
+    timeout: 15000
+- tapOn:
+    point: '20%,36%'
+- inputText: ${OTP_CODE}
+- extendedWaitUntil:
+    visible: 'Discover'
+    timeout: 20000
+- takeScreenshot: '3.10-pro-home-tabs'
+- tapOn: 'Discover'
+- extendedWaitUntil:
+    visible: '${NAME}, .*, verified'
+    timeout: 15000
+- takeScreenshot: '3.10-h30-professional'
+- openLink: tatva://pro/verification
+- extendedWaitUntil:
+    visible: 'View public page'
+    timeout: 20000
+- takeScreenshot: '3.10-p11-verified'
+- tapOn: 'View public page'
+- extendedWaitUntil:
+    visible: 'This is how homeowners see your profile'
+    timeout: 15000
+- takeScreenshot: '3.10-h32-own'
