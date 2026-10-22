@@ -37,9 +37,31 @@ export function configureApp(app: NestExpressApplication): NestExpressApplicatio
     res.setHeader('X-Robots-Tag', 'noindex');
     next();
   });
+  app.use('/api/v1/leads', leadsCors(env.WEBSITE_ORIGINS));
   app.use(requireJsonBody);
   app.use(jsonBodyParser);
 
   app.useGlobalFilters(new ApiExceptionFilter(app.get(RouteCatalogue)));
   return app;
+}
+
+/**
+ * CORS for `POST /leads` only (08 §2.16, D-P8-25): the marketing website's origins, no
+ * credentials, preflight cached 10 minutes. Every other route is same-origin (08 §1.1).
+ */
+function leadsCors(origins: readonly string[]) {
+  return (req: Request, res: Response, next: NextFunction) => {
+    const origin = req.get('origin');
+    const allowed = !!origin && origins.includes(origin);
+    if (allowed) {
+      res.setHeader('Access-Control-Allow-Origin', origin);
+      res.setHeader('Vary', 'Origin');
+    }
+    if (req.method !== 'OPTIONS') return next();
+    if (!allowed) return void res.status(403).end();
+    res.setHeader('Access-Control-Allow-Methods', 'POST');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+    res.setHeader('Access-Control-Max-Age', '600');
+    res.status(204).end();
+  };
 }
