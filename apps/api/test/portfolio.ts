@@ -14,6 +14,15 @@ export const BASE = '/api/v1/professionals/me/portfolio-projects';
 export const errorOf = (body: unknown) => ErrorEnvelope.parse(body).error;
 
 /** Professionals with a profile, projects and photos, through the real routes. */
+/**
+ * `.expect(status)` that names the error body when the status differs, so an intermittent
+ * failure says which code it was (a bare supertest message gives the status only).
+ */
+export const statusWithBody = (status: number) => (res: { status: number; body: unknown }) => {
+  if (res.status !== status)
+    throw new Error(`expected ${status}, got ${res.status}: ${JSON.stringify(res.body)}`);
+};
+
 export function portfolioKit(h: Harness, phonePrefix: string) {
   const server = () => h.app.getHttpServer();
   const member = memberFactory(h, phonePrefix);
@@ -33,7 +42,7 @@ export function portfolioKit(h: Harness, phonePrefix: string) {
           .post('/api/v1/professionals/me')
           .set(bearer(m.token))
           .send({ primary_category_id: await categoryId(primary) })
-          .expect(201)
+          .expect(statusWithBody(201))
       ).body,
     );
     return { ...m, proId: self.id };
