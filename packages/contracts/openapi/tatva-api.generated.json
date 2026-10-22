@@ -4180,6 +4180,10 @@
                     "null"
                   ],
                   "properties": {
+                    "file_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
                     "url": {
                       "type": "string",
                       "minLength": 1
@@ -4203,6 +4207,7 @@
                     }
                   },
                   "required": [
+                    "file_id",
                     "url",
                     "width",
                     "height",
@@ -4536,6 +4541,10 @@
               "null"
             ],
             "properties": {
+              "file_id": {
+                "type": "string",
+                "format": "uuid"
+              },
               "url": {
                 "type": "string",
                 "minLength": 1
@@ -4559,6 +4568,7 @@
               }
             },
             "required": [
+              "file_id",
               "url",
               "width",
               "height",
@@ -4704,6 +4714,10 @@
                     "null"
                   ],
                   "properties": {
+                    "file_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
                     "url": {
                       "type": "string",
                       "minLength": 1
@@ -4727,6 +4741,7 @@
                     }
                   },
                   "required": [
+                    "file_id",
                     "url",
                     "width",
                     "height",
@@ -4979,6 +4994,10 @@
                   "type": "string",
                   "format": "uuid"
                 },
+                "file_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
                 "url": {
                   "type": "string",
                   "minLength": 1
@@ -5081,6 +5100,7 @@
               },
               "required": [
                 "id",
+                "file_id",
                 "url",
                 "width",
                 "height",
@@ -5276,6 +5296,10 @@
                         "null"
                       ],
                       "properties": {
+                        "file_id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
                         "url": {
                           "type": "string",
                           "minLength": 1
@@ -5299,6 +5323,7 @@
                         }
                       },
                       "required": [
+                        "file_id",
                         "url",
                         "width",
                         "height",
