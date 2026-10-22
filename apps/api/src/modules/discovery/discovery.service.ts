@@ -24,7 +24,7 @@ import { SettingsService } from '../settings/settings.service';
 import { loadCards } from './cards';
 import { filterMatch, suggestions, textMatch } from './match';
 import { ORDERING_EXPLAINED } from './ordering';
-import { countMatches, type DiscoveryFilter, pagePositions } from './query';
+import { countMatches, type DiscoveryFilter, pagePositions, setTextThresholds } from './query';
 
 /** The structured part shared by the list query and the search body. */
 interface Filters {
@@ -104,10 +104,11 @@ export class DiscoveryService {
             }
           : null,
       };
+      if (filter.text) await setTextThresholds(sql, filter.text);
       if (input.count_only)
         return { kind: 'count', count: await countMatches(sql, filter) } as const;
 
-      const positions = await pagePositions(sql, filter, after, limit);
+      const { positions, total } = await pagePositions(sql, filter, after, limit);
       const page = positions.slice(0, limit);
       const last = page.at(-1);
       const next_cursor = positions.length > limit && last ? encodeCursor(key, last, hash) : null;
@@ -118,7 +119,7 @@ export class DiscoveryService {
       );
       let meta: DiscoveryMeta | null = null;
       if (!after) {
-        const result_count = await countMatches(sql, filter);
+        const result_count = total ?? (await countMatches(sql, filter));
         meta = {
           ordering_explained: ORDERING_EXPLAINED,
           result_count,

@@ -167,7 +167,7 @@ async function all(f: DiscoveryFilter, pageSize = 50) {
   const out: { id: string }[] = [];
   let after = null;
   for (;;) {
-    const page = await pagePositions(temp.sql, f, after, pageSize);
+    const { positions: page } = await pagePositions(temp.sql, f, after, pageSize);
     out.push(...page.slice(0, pageSize));
     if (page.length <= pageSize) return out;
     after = page[pageSize - 1]!;

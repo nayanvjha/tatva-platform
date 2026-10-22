@@ -385,7 +385,7 @@ export class PublicService {
                 FROM localities l WHERE l.id = hp.locality_id AND l.active) AS locality
         FROM homeowner_profiles hp WHERE hp.user_id = ${userId}`;
     const locality = area?.locality ?? null;
-    const positions = await pagePositions(
+    const { positions } = await pagePositions(
       sql,
       {
         categoryId: null,

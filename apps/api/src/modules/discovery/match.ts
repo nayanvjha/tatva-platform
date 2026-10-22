@@ -6,7 +6,8 @@ import { countMatches, type DiscoveryFilter, type TextMatch } from './query';
 /**
  * `meta.match` for a text search (08 §2.5): the kind and id of the best single match among the
  * active category, service and locality names similar to the text and the names of the public
- * professionals in scope. Ties go to category, then service, then locality, then name.
+ * professionals in scope. Ties go to category, then service, then locality, then name. Names
+ * come through the trigram index (`<%`, threshold set by `setTextThresholds`).
  */
 export async function textMatch(sql: Sql, text: TextMatch): Promise<DiscoveryMatch> {
   const [row] = await sql<{ kind: DiscoveryMatch['matched_kind']; id: string | null }[]>`
@@ -25,7 +26,8 @@ export async function textMatch(sql: Sql, text: TextMatch): Promise<DiscoveryMat
       UNION ALL
       (SELECT 'professional_name', NULL::uuid, coalesce(max(word_similarity(${text.q}, pr.search_text)), 0), 4
          FROM professionals pr JOIN users u ON u.id = pr.user_id
-        WHERE ${sql.unsafe(professionalPublicSql('pr', 'u'))}))
+        WHERE ${text.q} <% pr.search_text
+          AND ${sql.unsafe(professionalPublicSql('pr', 'u'))}))
     SELECT kind, id FROM best
      WHERE s >= CASE WHEN kind = 'professional_name' THEN ${text.wordSimilarity}::float8
                      ELSE ${text.similarity}::float8 END
@@ -84,11 +86,14 @@ export async function suggestions(
                         WHERE sl.professional_id = pr.id
                           AND sl.locality_id = ANY(${f.localityIds as string[]}::uuid[]))`;
   const related = await sql<{ id: string; slug: string; name: string; count: number }[]>`
+    WITH members AS (
+      SELECT primary_category_id AS category_id, id AS professional_id FROM professionals
+      UNION
+      SELECT category_id, professional_id FROM professional_categories)
     SELECT c.id, c.slug, c.name, count(DISTINCT pr.id)::int AS count
       FROM categories c
-      JOIN professionals pr
-        ON pr.primary_category_id = c.id
-        OR pr.id IN (SELECT professional_id FROM professional_categories WHERE category_id = c.id)
+      JOIN members m ON m.category_id = c.id
+      JOIN professionals pr ON pr.id = m.professional_id
       JOIN users u ON u.id = pr.user_id
      WHERE ${sql.unsafe(categoryListedSql('c', minPublic))}
        AND ${sql.unsafe(professionalPublicSql('pr', 'u'))}

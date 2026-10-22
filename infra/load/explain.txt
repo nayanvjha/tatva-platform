@@ -1,0 +1,46 @@
+# EXPLAIN (ANALYZE) at 10,000 profiles, local throwaway database, 2026-10-22T13:50Z
+
+## Name candidates through the trigram index (search, D-P8-53), threshold 0.6 as settings.discovery.search
+SET
+                                            QUERY PLAN                                            
+--------------------------------------------------------------------------------------------------
+ Bitmap Heap Scan on professionals np (actual time=0.252..2.881 rows=455 loops=1)
+   Filter: ('sharma'::text <% search_text)
+   Heap Blocks: exact=357
+   ->  Bitmap Index Scan on professionals_search_trgm (actual time=0.204..0.204 rows=546 loops=1)
+         Index Cond: (search_text %> 'sharma'::text)
+ Planning Time: 2.328 ms
+ Execution Time: 2.985 ms
+(7 rows)
+
+## Unfiltered list scope and order (after the visibility rewrite)
+                                                                                     QUERY PLAN                                                                                      
+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit (actual time=15.488..15.493 rows=21 loops=1)
+   ->  Sort (actual time=15.488..15.490 rows=21 loops=1)
+         Sort Key: (cardinality(pr.profile_missing_items)), (COALESCE((- (EXTRACT(epoch FROM pr.last_portfolio_published_at))::double precision), '1e+15'::double precision)), pr.id
+         Sort Method: top-N heapsort  Memory: 28kB
+         ->  WindowAgg (actual time=10.490..14.357 rows=10000 loops=1)
+               ->  Hash Join (actual time=2.863..7.959 rows=10000 loops=1)
+                     Hash Cond: (pr.user_id = u.id)
+                     ->  Seq Scan on professionals pr (actual time=0.021..3.656 rows=10000 loops=1)
+                           Filter: ((deleted_at IS NULL) AND (verification_status = 'verified'::verification_status) AND ((hashed SubPlan 2) OR (hashed SubPlan 4)))
+                           SubPlan 2
+                             ->  Seq Scan on categories vis_c (actual time=0.006..0.008 rows=15 loops=1)
+                                   Filter: (status = 'active'::category_status)
+                                   Rows Removed by Filter: 1
+                           SubPlan 4
+                             ->  Hash Join (never executed)
+                                   Hash Cond: (vis_c2.id = vis_pc.category_id)
+                                   ->  Seq Scan on categories vis_c2 (never executed)
+                                         Filter: (status = 'active'::category_status)
+                                   ->  Hash (never executed)
+                                         ->  Seq Scan on professional_categories vis_pc (never executed)
+                     ->  Hash (actual time=2.817..2.817 rows=10000 loops=1)
+                           Buckets: 16384  Batches: 1  Memory Usage: 597kB
+                           ->  Seq Scan on users u (actual time=0.005..1.993 rows=10000 loops=1)
+                                 Filter: ((status <> ALL ('{suspended,deletion_pending}'::user_status[])) AND (status = 'active'::user_status))
+ Planning Time: 3.023 ms
+ Execution Time: 15.602 ms
+(26 rows)
+

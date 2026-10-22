@@ -19,7 +19,8 @@ function alias(name: string): string {
 
 /**
  * The owner is publicly visible (PROFILE-015): account neither suspended nor pending deletion,
- * verified, and holding at least one active category (primary or additional).
+ * verified, and holding at least one active category (primary or additional). Two EXISTS rather
+ * than one with an OR inside, so each is an index lookup (P8.5-02: 68 ms to 13 ms at 10,000).
  * `pro` aliases `professionals`, `usr` aliases `users`.
  */
 export function ownerPublicSql(pro = 'pr', usr = 'u'): string {
@@ -27,12 +28,11 @@ export function ownerPublicSql(pro = 'pr', usr = 'u'): string {
   const u = alias(usr);
   return `(${u}.status NOT IN ('suspended', 'deletion_pending')
     AND ${p}.verification_status = 'verified'
-    AND EXISTS (
-      SELECT 1 FROM categories vis_c
-      WHERE vis_c.status = 'active'
-        AND (vis_c.id = ${p}.primary_category_id
-          OR vis_c.id IN (SELECT vis_pc.category_id FROM professional_categories vis_pc
-                          WHERE vis_pc.professional_id = ${p}.id))))`;
+    AND (EXISTS (SELECT 1 FROM categories vis_c
+                 WHERE vis_c.status = 'active' AND vis_c.id = ${p}.primary_category_id)
+      OR EXISTS (SELECT 1 FROM professional_categories vis_pc
+                 JOIN categories vis_c2 ON vis_c2.id = vis_pc.category_id
+                 WHERE vis_pc.professional_id = ${p}.id AND vis_c2.status = 'active')))`;
 }
 
 /**
@@ -115,11 +115,20 @@ export function categoryListedSql(category = 'c', minPublic = 1): string {
   if (!Number.isInteger(minPublic) || minPublic < 0) {
     throw new Error(`visibility: bad minPublic ${JSON.stringify(minPublic)}`);
   }
+  // Stops at `minPublic` holders, primary and additional as separate branches (an additional
+  // category equal to the primary one is counted once), so no category counts every profile
+  // (P8.5-02).
   return `(${c}.status = 'active'
-    AND (SELECT count(*) FROM professionals lst_pr
-         JOIN users lst_u ON lst_u.id = lst_pr.user_id
-         WHERE (lst_pr.primary_category_id = ${c}.id
-           OR EXISTS (SELECT 1 FROM professional_categories lst_pc
-                      WHERE lst_pc.professional_id = lst_pr.id AND lst_pc.category_id = ${c}.id))
-           AND ${professionalPublicSql('lst_pr', 'lst_u')}) >= ${minPublic})`;
+    AND (SELECT count(*) FROM (
+          (SELECT lst_pr.id FROM professionals lst_pr
+             JOIN users lst_u ON lst_u.id = lst_pr.user_id
+            WHERE lst_pr.primary_category_id = ${c}.id
+              AND ${professionalPublicSql('lst_pr', 'lst_u')})
+          UNION ALL
+          (SELECT lst_pr.id FROM professional_categories lst_pc
+             JOIN professionals lst_pr ON lst_pr.id = lst_pc.professional_id
+             JOIN users lst_u ON lst_u.id = lst_pr.user_id
+            WHERE lst_pc.category_id = ${c}.id AND lst_pr.primary_category_id <> ${c}.id
+              AND ${professionalPublicSql('lst_pr', 'lst_u')})
+          LIMIT ${minPublic}) lst) >= ${minPublic})`;
 }

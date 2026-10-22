@@ -45,7 +45,13 @@ type Fragment = PendingQuery<Row[]>;
  */
 const NEVER_PUBLISHED = 1e15;
 
-/** Active taxonomy rows whose name is similar to the text, with their similarity. */
+/**
+ * Active taxonomy rows whose name is similar to the text, with their similarity, and `cand`: the
+ * professionals the text can select. Names come through the trigram index with `<%`, which is
+ * `word_similarity(text, search_text) >= pg_trgm.word_similarity_threshold`; the caller sets that
+ * threshold from `settings.discovery.search` for the transaction (`setTextThresholds`, D-P8-53).
+ * Only these candidates are scored and ordered, so a search never scores every profile.
+ */
 function taxonomyMatches(sql: Sql, text: TextMatch): Fragment {
   return sql`
     cat_m AS (
@@ -56,7 +62,19 @@ function taxonomyMatches(sql: Sql, text: TextMatch): Fragment {
       WHERE sv.active AND similarity(lower(sv.name), ${text.q}) >= ${text.similarity}),
     loc_m AS (
       SELECT l.id, similarity(lower(l.name), ${text.q}) AS s FROM localities l
-      WHERE l.active AND similarity(lower(l.name), ${text.q}) >= ${text.similarity})`;
+      WHERE l.active AND similarity(lower(l.name), ${text.q}) >= ${text.similarity}),
+    cand AS (
+      SELECT np.id FROM professionals np WHERE ${text.q} <% np.search_text
+      UNION SELECT cp.id FROM professionals cp WHERE cp.primary_category_id IN (SELECT id FROM cat_m)
+      UNION SELECT mc.professional_id FROM professional_categories mc JOIN cat_m m ON m.id = mc.category_id
+      UNION SELECT ms.professional_id FROM professional_services ms JOIN svc_m m ON m.id = ms.service_id
+      UNION SELECT ml.professional_id FROM professional_localities ml JOIN loc_m m ON m.id = ml.locality_id)`;
+}
+
+/** Sets the pg_trgm thresholds for this transaction, so `<%` matches the settings (D-P8-53). */
+export async function setTextThresholds(sql: Sql, text: TextMatch): Promise<void> {
+  await sql`SELECT set_config('pg_trgm.word_similarity_threshold', ${String(text.wordSimilarity)}, true),
+                   set_config('pg_trgm.similarity_threshold', ${String(text.similarity)}, true)`;
 }
 
 /** The rows the filter selects, with their sort keys (k0 to k3). */
@@ -82,17 +100,7 @@ function scoped(sql: Sql, f: DiscoveryFilter): Fragment {
         coalesce((SELECT max(m.s) FROM loc_m m JOIN professional_localities pl
                     ON pl.locality_id = m.id AND pl.professional_id = pr.id), 0))`
     : sql`0`;
-  const textFilter = t
-    ? sql`AND (
-        word_similarity(${t.q}, pr.search_text) >= ${t.wordSimilarity}
-        OR pr.primary_category_id IN (SELECT id FROM cat_m)
-        OR EXISTS (SELECT 1 FROM professional_categories mc JOIN cat_m m ON m.id = mc.category_id
-                   WHERE mc.professional_id = pr.id)
-        OR EXISTS (SELECT 1 FROM professional_services ms JOIN svc_m m ON m.id = ms.service_id
-                   WHERE ms.professional_id = pr.id)
-        OR EXISTS (SELECT 1 FROM professional_localities ml JOIN loc_m m ON m.id = ml.locality_id
-                   WHERE ml.professional_id = pr.id))`
-    : sql``;
+  const textFilter = t ? sql`AND pr.id IN (SELECT id FROM cand)` : sql``;
   return sql`
     SELECT pr.id,
            ${tier}::int AS k0,
@@ -121,31 +129,36 @@ function withText(sql: Sql, f: DiscoveryFilter, body: Fragment): Fragment {
 
 /**
  * One page of positions after `after` (exclusive), in the published order. Asks for one more
- * row than `limit` so the caller knows whether a next page exists.
+ * row than `limit` so the caller knows whether a next page exists. On the first page `total` is
+ * the whole match count, from a window over the same scan, so the first page reads once.
  */
 export async function pagePositions(
   sql: Sql,
   f: DiscoveryFilter,
   after: CursorPosition | null,
   limit: number,
-): Promise<Position[]> {
+): Promise<{ positions: Position[]; total: number | null }> {
   const continueAfter = after
     ? sql`WHERE (t.k0, t.k1, t.k2, t.k3, t.id) >
             (${after.k[0] as number}::int, ${after.k[1] as number}::float8,
              ${after.k[2] as number}::int, ${after.k[3] as number}::float8, ${after.id}::uuid)`
     : sql``;
+  const total = after ? sql`NULL::int` : sql`(count(*) OVER ())::int`;
   const rows = await withText(
     sql,
     f,
-    sql`SELECT t.id, t.k0, t.k1, t.k2, t.k3 FROM (${scoped(sql, f)}) t
+    sql`SELECT t.id, t.k0, t.k1, t.k2, t.k3, ${total} AS total FROM (${scoped(sql, f)}) t
         ${continueAfter}
         ORDER BY t.k0, t.k1, t.k2, t.k3, t.id
         LIMIT ${limit + 1}`,
   );
-  return rows.map((r) => ({
-    id: r.id as string,
-    k: [Number(r.k0), Number(r.k1), Number(r.k2), Number(r.k3)],
-  }));
+  return {
+    positions: rows.map((r) => ({
+      id: r.id as string,
+      k: [Number(r.k0), Number(r.k1), Number(r.k2), Number(r.k3)],
+    })),
+    total: after ? null : rows.length > 0 ? Number(rows[0]!.total) : 0,
+  };
 }
 
 /** How many professionals the filter selects (the live count, `count_only`). */
