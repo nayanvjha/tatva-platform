@@ -20,7 +20,7 @@ Contact inside Tatva:
 | 4.3 | Send, decline and call links, API (T17 to T22) | IMPLEMENTED (this record) |
 | 4.4 | Lifecycle and wiring (T23 to T29) | IMPLEMENTED (this record) |
 | 4.5 | Kit additions (T30 to T35) | IMPLEMENTED (this record) |
-| 4.6 | M-03 and the Message action (T36 to T39) | NOT STARTED |
+| 4.6 | M-03 and the Message action (T36 to T39) | IMPLEMENTED (this record) |
 | 4.7 | M-01, tab badge, P-10 block, H-11 slot (T40 to T45) | NOT STARTED |
 | 4.8 | M-02, decline and call link (T46 to T51) | NOT STARTED |
 | 4.9 | Verify, deploy, TestFlight, records (T52 to T58) | NOT STARTED |
@@ -152,7 +152,30 @@ Nothing ran on the laptop (founder rule): every part is proved by jest and shown
 | `src/components/kit-p9.test.tsx` | 36 | Row name, unread, own prefix, Call link preview, pills, former member, New and 99+; tab badge 9+; hostile text stays text; hidden placeholder; registry and fallback; system lines per side; decline note; delivery states and retry; composer empty, counter, limit, paused; header link and former member; all seven footers and offline; phone notice; decline sheet (reasons, Other note, submit, 409, offline); call-link sheet (blur validation, paste and send, network, 429, closed, offline); card (host only, Join, recovery line, sending, Edit, failed retry, replaced, closed, offline); leaving dialog; pill; gallery |
 | `src/lib/use-polling.test.tsx` | 4 | Immediate and 10 s polls, disable, background and return, no overlap, backoff and reset |
 
-## For phase 4.6
+## Phase 4.6 (25 October 2026): M-03 and the Message action
+
+| Task | What was built | Status |
+|---|---|---|
+| T36 Data | `apps/mobile/src/lib/messaging.ts`: `messagingApi` (create, detail, messages), `enquiryKeys` (D-P9-67), `enquiryProblem` (every answer to a state), `drafts` (D-P9-68), `phoneNotice` | IMPLEMENTED |
+| T37 M-03 | `app/messages/new/[slug].tsx` and `components/messaging/EnquiryScreen.tsx`: strip (skeleton while loading), trade and area pickers (optional, trade prefilled), "Your message" with the countdown under 20 and the counter from 3,500, privacy line with or without the area, Send enquiry and Sending, draft restored, offline (the global banner, Send off with its reason), enquiry limit with "Go to messages", declined inside the wait, closed, 429, send failed (text kept, same key), not accepting and not found replacing the form, discard dialog, phone notice once, the professional-role offer. Success replaces with `/messages/{id}` (interim M-02, D-P9-64) | IMPLEMENTED |
+| T38 Message action | `MessageAction.tsx` (`messageTarget`, guests return to M-03, homeowners to M-02 or M-03, professionals to the role offer; H-34 reads the profile on tap); `ContactBar` `open` and `waiting`; H-32 derives them from the viewer fields; `isReturnPath` accepts `/messages/new/{slug}` | IMPLEMENTED |
+| T39 Maestro | `apps/mobile/.maestro/enquiry-start.yaml` written, not run (D-P9-30) | IMPLEMENTED |
+| API | `ENQUIRY_LIMIT` details carry `limit` (D-P9-65); contract and e2e updated | IMPLEMENTED |
+
+### Tests added
+
+| Suite | Tests | Covers |
+|---|---|---|
+| `src/lib/enquiry-screens.test.tsx` | 16 | Default with prefilled trade and privacy line; countdown and too short; send with the trade, key, replace to the conversation and draft cleared; network failure keeps text and reuses the key and `client_msg_id`; limit with time and "Go to messages"; wait date; 422 and 404 replace the form; role offer; draft restored; discard dialog; phone notice then send as typed; `messageTarget`; contact bar open and waiting; return path; error mapping |
+| `src/lib/profile-screens.test.tsx` | 3 updated | P8 placeholders replaced: the homeowner opens M-03, guests return to M-03 from H-32 and H-34 |
+
+## For phase 4.7
+
+- The inbox reads `GET /conversations` (add `messagingApi.list`), its rows are `ConversationRow`, the tab badge is `TabIcon badge` from `meta.unread_conversations`.
+- `/messages` is the tab route (M-03's "Go to messages" replaces to it).
+- The interim `app/messages/[id].tsx` is replaced in 4.8; the inbox already links to `/messages/{id}`.
+
+## For phase 4.6 (done)
 
 - M-03 uses `Composer` only if its frames draw it; the M-03 sheet draws its own field with the minimum-length line ("Write at least 20 characters so {first} understands what you need."): build that on `TextField` in the screen.
 - `PhoneNumberNotice` with `findPhoneNumbers` before the first send; remember "shown" per conversation (or per professional on M-03) on the device.
