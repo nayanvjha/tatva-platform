@@ -35,7 +35,7 @@ Every service runs one replica in `asia-southeast1-eqsg3a`.
 ## Flow
 
 1. A push to `main` runs `ci` and `images` in GitHub Actions.
-2. The `staging` environment is connected to `main` with "Wait for CI" on, so Railway builds and deploys only after the checks pass. Railway builds each service from its Dockerfile in the repository.
+2. The `staging` environment is connected to `main` with "Wait for CI" on, so Railway builds and deploys only after the checks pass (in place since 24 Oct 2026, D-RW-14; a failing `secret scan` holds every automatic deploy). Railway builds each service from its Dockerfile in the repository.
 3. The `api` pre-deploy command migrates, ensures the login roles and seeds. If it fails, the deploy stops and the previous release keeps serving.
 4. Health checks: `api` on `/api/v1/health/ready`, `web` on `/healthz`. A release that fails its health check never receives traffic.
 5. Production is connected to the `production` branch [PROPOSED, D-RW-06]. Promote by fast-forwarding `production` to a commit already proven on staging: `git push origin <sha>:production`.
