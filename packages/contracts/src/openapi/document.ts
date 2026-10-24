@@ -1,6 +1,7 @@
 import { OpenAPIRegistry, OpenApiGeneratorV31 } from '@asteasolutions/zod-to-openapi';
 import { ErrorEnvelope } from '../envelope';
 import { AppStatus, HealthLive, HealthReady } from '../platform';
+import { registerConversations } from './conversations';
 import { registerDiscovery } from './discovery';
 import { registerPortfolio } from './portfolio';
 import { registerVerification } from './verification';
@@ -70,6 +71,7 @@ export function buildOpenApiDocument(version = '0.1.0') {
   registerPortfolio(registry, { error, requestIdHeader });
   registerVerification(registry, { error, requestIdHeader });
   registerDiscovery(registry, { error, requestIdHeader });
+  registerConversations(registry, { error, requestIdHeader });
 
   return new OpenApiGeneratorV31(registry.definitions).generateDocument({
     openapi: '3.1.0',

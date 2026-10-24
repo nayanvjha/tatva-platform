@@ -1,10 +1,12 @@
 import {
   AppVersionsSetting,
+  CallLinkHostsSetting,
   DiscoveryLaunchSetting,
   DiscoverySearchSetting,
   DiscoveryTimeoutsSetting,
   LegacyVerificationRequirementsSetting,
   MaintenanceSetting,
+  MessagingLimitsSetting,
   PortfolioFeaturesSetting,
   PortfolioLimitsSetting,
   VerificationRequirementsSetting,
@@ -30,7 +32,13 @@ export const SETTING = {
   verificationSlaHours: { key: 'verification.sla_hours', schema: VerificationSlaHoursSetting },
   professionalLimits: {
     key: 'limits.professional',
-    schema: z.object({ min_onboarding_images: z.number().int().min(0) }).passthrough(),
+    schema: z
+      .object({
+        min_onboarding_images: z.number().int().min(0),
+        /** "Usually replies in" shows only from this many first replies (DISCOVERY-007, J-19). */
+        first_reply_min_sample: z.number().int().min(1),
+      })
+      .passthrough(),
   },
   /** Images per project (L-17, 409 LIMIT_REACHED), upload size and description length (P6). */
   portfolioLimits: { key: 'limits.portfolio', schema: PortfolioLimitsSetting },
@@ -42,12 +50,18 @@ export const SETTING = {
   discoveryLaunch: { key: 'discovery.launch', schema: DiscoveryLaunchSetting },
   /** Statement timeout for discovery reads (DISCOVERY-017, D-P8-13, seed 006). */
   discoveryTimeouts: { key: 'discovery.timeouts', schema: DiscoveryTimeoutsSetting },
+  /** Enquiry, message and re-enquiry limits (ENQUIRY-002, 004, 007; L-18, L-20; seed 001). */
+  messagingLimits: { key: 'limits.messaging', schema: MessagingLimitsSetting },
+  /** Hosts a call link may use (CONSULT-006, P12, D-P12-04; seed 001). */
+  callLinkHosts: { key: 'consult.call_link_hosts', schema: CallLinkHostsSetting },
   rateLimits: {
     key: 'limits.rate',
     schema: z
       .object({
         public_default_per_ip_min: z.number().int().positive(),
         authenticated_default_per_min: z.number().int().positive(),
+        /** L-19 message reads per minute (08 §1.13). */
+        messages_read_per_min: z.number().int().positive(),
       })
       .passthrough(),
   },

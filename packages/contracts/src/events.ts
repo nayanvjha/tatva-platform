@@ -307,6 +307,46 @@ export const SERVER_EVENT_PROPS = {
       utm_campaign: utmToken,
     })
     .strict(),
+  /**
+   * P9 (13 §2.3.5): `POST /conversations` returned 201 (new or reopened) or 200 (appended).
+   * Never the message text (13 §1.2). `attachment_count` is 0 while images are cut.
+   */
+  enquiry_created: z
+    .object({
+      conversation_id: id,
+      professional_id: id,
+      category_id: id.nullable(),
+      locality_id: id.nullable(),
+      is_new_conversation: z.boolean(),
+      attachment_count: count,
+    })
+    .strict(),
+  /** P9: a message was stored (a replay does not fire). No body, length or content flag. */
+  message_sent: z
+    .object({
+      conversation_id: id,
+      sender_role: role,
+      attachment_count: count,
+      is_first_reply: z.boolean(),
+      seconds_since_enquiry: count.nullable(),
+    })
+    .strict(),
+  /** P9: the professional declined. `has_note` only, never the note. */
+  enquiry_declined: z
+    .object({
+      conversation_id: id,
+      professional_id: id,
+      reason_code: z.enum([
+        'not_my_service',
+        'outside_service_area',
+        'fully_booked',
+        'project_size_mismatch',
+        'other',
+      ]),
+      has_note: z.boolean(),
+      hours_since_enquiry: count,
+    })
+    .strict(),
 } as const;
 
 export type ServerEventName = keyof typeof SERVER_EVENT_PROPS;
@@ -326,6 +366,9 @@ export const SERVER_EVENT_ENTITY: Record<ServerEventName, string | null> = {
   search_performed: null,
   search_no_results: null,
   lead_submitted: null,
+  enquiry_created: 'conversation_id',
+  message_sent: 'conversation_id',
+  enquiry_declined: 'conversation_id',
 };
 
 /**
@@ -348,6 +391,9 @@ export const SERVER_EVENT_ACTOR: Record<
   search_performed: 'viewer',
   search_no_results: 'viewer',
   lead_submitted: 'guest',
+  enquiry_created: 'user',
+  message_sent: 'user',
+  enquiry_declined: 'user',
 };
 
 /** Server events kept inside Tatva (`forward_state = never`): staff work is not product analytics. */

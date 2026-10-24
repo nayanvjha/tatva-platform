@@ -1,4 +1,6 @@
 import { ImageCrop, ImagePair, RoomType } from './portfolio';
+import { ConversationStatus, ConversationSummary } from './conversations';
+import { CategoryRef, LocalityRef, PublicImage, ServiceRef } from './refs';
 import { VerificationDocType } from './verification';
 import { z } from './zod';
 
@@ -133,28 +135,7 @@ export function isReservedSlug(slug: string): boolean {
 // ---------------------------------------------------------------------------------------------
 // Shared parts
 
-export const CategoryRef = z.object({ id, slug: z.string(), name: z.string() }).strict();
-export type CategoryRef = z.infer<typeof CategoryRef>;
-export const LocalityRef = z.object({ id, slug: z.string(), name: z.string() }).strict();
-export type LocalityRef = z.infer<typeof LocalityRef>;
-export const ServiceRef = z.object({ id, slug: z.string(), name: z.string() }).strict();
-export type ServiceRef = z.infer<typeof ServiceRef>;
-
-/**
- * A public image: a short-lived signed link in app payloads (D-P8-20), the checked redirect
- * route on the web (D-P8-21) built from `file_id` (D-P8-114). Width and height come from
- * `files.variants_meta` (D-P8-23) and are null only for a derivative written before the backfill.
- */
-export const PublicImage = z
-  .object({
-    file_id: id,
-    url: z.string().min(1),
-    width: z.number().int().positive().nullable(),
-    height: z.number().int().positive().nullable(),
-    alt: z.string(),
-  })
-  .strict();
-export type PublicImage = z.infer<typeof PublicImage>;
+export { CategoryRef, LocalityRef, PublicImage, ServiceRef } from './refs';
 
 // ---------------------------------------------------------------------------------------------
 // Lists (H-30, H-31, H-10 rail)
@@ -266,14 +247,15 @@ export type ContactDisabledReason = z.infer<typeof ContactDisabledReason>;
 
 /**
  * Signed-in callers only (08 §2.5). Saved professionals and follow are cut (MVP-D-119), so
- * `saved` and `following` are false; conversation fields are null until P9 (D-P8-19).
+ * `saved` and `following` are false. The conversation fields describe the viewer's conversation
+ * with this professional, filled for a signed-in homeowner since P9 (D-P8-19).
  */
 export const ProfileViewer = z
   .object({
     is_self: z.boolean(),
     saved: z.boolean().nullable(),
     conversation_id: id.nullable(),
-    conversation_status: z.string().nullable(),
+    conversation_status: ConversationStatus.nullable(),
     can_contact: z.boolean(),
     contact_disabled_reason: ContactDisabledReason.nullable(),
     reenquiry_after: isoInstant.nullable(),
@@ -364,8 +346,9 @@ export type PortfolioProjectPublic = z.infer<typeof PortfolioProjectPublic>;
 // Home (H-10)
 
 /**
- * `GET /home` (08 §2.5). Conversations arrive in P9; consultations and follow updates are cut
- * (MVP-D-119), so those lists are empty in P8 and `is_first_run` is true (D-P8-40).
+ * `GET /home` (08 §2.5). `conversations` holds the homeowner's most recent conversations for
+ * the H-11 slot (P9, D-P9-36); consultations and follow updates are cut (MVP-D-119), so those
+ * lists are empty. `is_first_run` is true until the homeowner has a conversation (D-P8-40).
  */
 export const HomeFeed = z
   .object({
@@ -376,7 +359,7 @@ export const HomeFeed = z
         professionals: z.array(ProfessionalCard).max(10),
       })
       .strict(),
-    conversations: z.array(z.unknown()).max(0),
+    conversations: z.array(ConversationSummary).max(10),
     upcoming_consultations: z.array(z.unknown()).max(0),
     updates: z.array(z.unknown()).max(0),
     is_first_run: z.boolean(),

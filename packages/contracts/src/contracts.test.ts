@@ -68,7 +68,7 @@ describe('schemas', () => {
 });
 
 describe('openapi', () => {
-  it('generates a 3.1 document with the P1, P6, P7 and P8 paths', () => {
+  it('generates a 3.1 document with the P1, P6, P7, P8 and P9 paths', () => {
     const doc = buildOpenApiDocument();
     expect(doc.openapi).toBe('3.1.0');
     expect(Object.keys(doc.paths ?? {}).sort()).toEqual([
@@ -80,6 +80,11 @@ describe('openapi', () => {
       '/admin/verifications/{id}/references/{index}',
       '/admin/verifications/{id}/reveal',
       '/app/status',
+      '/conversations',
+      '/conversations/{id}',
+      '/conversations/{id}/decline',
+      '/conversations/{id}/messages',
+      '/conversations/{id}/read',
       '/health',
       '/health/ready',
       '/home',
