@@ -16,7 +16,7 @@ Contact inside Tatva:
 |---|---|---|
 | 4.0 | Detailed plan and design extraction (no code) | IMPLEMENTED (`P9-PLAN.md`, `.p9-design-frames.txt`) |
 | 4.1 | Data, contracts and pure rules (T01 to T09) | IMPLEMENTED (this record) |
-| 4.2 | Start an enquiry and read conversations, API (T10 to T16) | NOT STARTED |
+| 4.2 | Start an enquiry and read conversations, API (T10 to T16) | IMPLEMENTED (this record) |
 | 4.3 | Send, decline and call links, API (T17 to T22) | NOT STARTED |
 | 4.4 | Lifecycle and wiring (T23 to T29) | NOT STARTED |
 | 4.5 | Kit additions (T30 to T35) | NOT STARTED |
@@ -69,7 +69,36 @@ Contact inside Tatva:
 - `SharedInAppCopy` in `@tatva/core` covers the verification and ops groups; messaging copy uses its own `MessagingInAppCopy` with group `messages`. The API's catalogue adds NTF-16, 17 and 18 in 4.2 and 4.3.
 - `HomeFeed.conversations` is typed but the API still returns `[]` until 4.4; `ProfileViewer` conversation fields stay null until 4.4.
 
-## For phase 4.2
+## Phase 4.2 (25 October 2026): start an enquiry and read conversations
+
+| Task | What was built | Status |
+|---|---|---|
+| T10 Module | `apps/api/src/modules/conversations` (`ConversationsModule` after `LeadsModule`): controller, service and `conversation-views.ts` (one SQL column list per conversation for a viewer, the summary, detail and message mappers). Five routes added to the route-coverage surface | IMPLEMENTED |
+| T11 `POST /conversations` | Homeowner role, active state, `Idempotency-Key` through `IdempotencyService.run` (scope `POST /conversations`, replay re-reads the message). Unknown professional 404, own profile 422 `SELF_TARGET`, not public 422 `PRO_NOT_ACCEPTING`, inactive category or locality 400, first message shorter than `min_first_message_chars` 400 with `min`. An advisory lock per pair, then `enquiryOutcome`: create 201, append 200, reopen 201 after the wait (system line `enquiry_reopened`), refuse 409 `CONVERSATION_CLOSED` with `reason` and `reenquiry_after`. L-18 from the table (new and reopened in 24 hours) with `retry_after_s`, `resets_at` and `Retry-After`; L-20 from the table (messages in the last hour). The homeowner's marker moves to their message. NTF-16 (new, reopened) or NTF-17 (append); audit `conversation.enquiry_created` or `conversation.reopened` without text; event `enquiry_created` on 201 and 200 | IMPLEMENTED |
+| T12 `GET /conversations` | Active role scope (homeowner side or professional side); `all` newest activity first, `new` (professional only) oldest first; `consultations` and `new` for a homeowner 400; signed cursor bound to side and filter; rows with counterpart, category, last message (snippet 100), unread count, `can_send`; meta `unread_conversations`, `new_total` (professional) | IMPLEMENTED |
+| T13 `GET /conversations/{id}` | Participant in the active role (other role 403 `ROLE_REQUIRED` with `required_role`), non-participants 404; detail with locality, `declined`, `reenquiry_after` (homeowner), `read_only_reason`, `can_decline` | IMPLEMENTED |
+| T14 `GET .../messages` | History by signed cursor (30 per page, newest page first, oldest first within), poll by `since` (at most 50, oldest first); both 400; `server_time` 10 s behind the clock (D-P9-43); L-19 from `messages_read_per_min`; `client_msg_id` on own messages only; call links mapped with host label and `replaced` | IMPLEMENTED |
+| T15 `POST .../read` | Moves only the caller's marker, forward only; a message of another conversation 400; marks the caller's NTF-16 and NTF-17 rows for the conversation read (D-P9-17) | IMPLEMENTED |
+| T16 Access suite | `apps/api/test/conversations-access.e2e.test.ts` | IMPLEMENTED |
+
+### Tests added
+
+| Suite | Tests | Covers |
+|---|---|---|
+| `apps/api/test/conversations.e2e.test.ts` | 10 | E2E-20 at the API level (create, replay, key reuse, NTF-16, audit and event without text), append (200, NTF-17, no audit), validation (minimum length, files, unknown, unverified, own profile), role and signed out, re-enquiry inside and after the wait, closed pairs, the 24-hour limit with appends not counted, lists per role with unread, filters and badge meta, read markers forward only and notification rows cleared, history pages, polls, cursor and since together, tampered cursor, no phone or counterpart id in lists |
+| `apps/api/test/conversations-access.e2e.test.ts` | 7 | Participants read; other homeowner and professional 404 on every id route and lists; other active role `ROLE_REQUIRED`; suspended reads but cannot start, and the professional sees `counterpart_unavailable`; deletion pending refused; signed out 401 on all five routes; staff session 401 |
+| `apps/api/test/conversations.ts` | helper | Verified professionals, homeowners, enquiries; clears the OTP buckets before each member |
+| `apps/api/test/route-coverage.test.ts` | updated | Five P9 routes |
+
+## For phase 4.3
+
+- `ConversationsService` already has `insertText`, `systemLine`, `notifyMessage` (NTF-17 keyed by the recipient's first unread message) and `checkMessageRate` (L-20 from the table): reuse them for `POST .../messages`.
+- Send rules: `sendRefusal` from `@tatva/core` with the sender's and counterpart's states from `conversation-views.ts` (`memberState`, `counterpartState`); lock the conversation with `loadConversation(tx, id, me, true)`.
+- First reply: `isFirstReply` (a call link is not one, D-P12-03); set `first_reply_at`, `status = active`, and enqueue J-19 in 4.4 (leave a hook).
+- The read route already clears NTF-16 and NTF-17 rows; decline adds NTF-18 and a system line `enquiry_declined` with `reason_code`.
+- Tests create messages with `conversationKit(...).insertMessage` until the send route exists; switch the read tests to the route where it helps.
+
+## For phase 4.2 (done)
 
 - Build `apps/api/src/modules/conversations` on the 4.1 pieces: `sendRefusal`, `enquiryOutcome`, `enquiryLimitResetsAt`, `canDecline` and `isFirstReply` from `@tatva/core`; `SETTING.messagingLimits` for the first-message minimum (20), the 24-hour cap (10) and the wait (30 days); `SETTING.rateLimits` `messages_read_per_min` for L-19.
 - `POST /conversations` must use `IdempotencyService.run` (its comment already names this route). Appends answer 200, new and reopened 201 (D-P9-16).
