@@ -2,11 +2,13 @@ import * as Sentry from '@sentry/node';
 import { createDb } from '@tatva/db';
 import {
   CROP_RENDER_JOB,
+  FIRST_REPLY_STATS_JOB,
   MEDIA_QUEUE,
   PROCESS_FILE_JOB,
   Storage,
   VERIFICATION_SLA_JOB,
   type CropRenderData,
+  type FirstReplyStatsData,
   type ProcessFileData,
   type VerificationSlaData,
 } from '@tatva/storage';
@@ -15,6 +17,7 @@ import { Redis } from 'ioredis';
 import pino from 'pino';
 import { loadWorkerEnv, type WorkerEnv } from './env';
 import { DELETION_JOB, runDeletion } from './jobs/deletion';
+import { runFirstReplyStats } from './jobs/first-reply';
 import { LEAD_ERASURE_JOB, runLeadErasure } from './jobs/lead-erasure';
 import { PURGE_JOB, runPurge } from './jobs/purge';
 import { runSitemapRefresh, SITEMAP_REFRESH_JOB } from './jobs/sitemap';
@@ -153,6 +156,12 @@ async function main(): Promise<void> {
       if (job.name === VERIFICATION_SLA_JOB) {
         const result = await runSlaCheck(db.sql, job.data as VerificationSlaData);
         log.info({ job: job.name, ...result }, 'verification sla checked');
+        return result;
+      }
+      if (job.name === FIRST_REPLY_STATS_JOB) {
+        const { professionalId } = job.data as FirstReplyStatsData;
+        const result = await runFirstReplyStats(db.sql, professionalId);
+        log.info({ job: job.name, ...result }, 'first-reply statistics updated');
         return result;
       }
       if (job.name === VERIFICATION_SLA_SWEEP_JOB) {

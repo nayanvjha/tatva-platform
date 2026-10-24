@@ -3,7 +3,8 @@ import type { Sql, TransactionSql } from 'postgres';
 /**
  * J-10 deletion (07 §9.2), every 15 minutes: erases accounts whose grace period has ended.
  * Built for the tables that exist in P3; each later phase adds its own step here (consultations,
- * conversations, professional data, homeowner data, notifications, files, leads, reports).
+ * professional data, homeowner data, notifications, files, leads, reports). Conversations are
+ * step 2 since P9.
  *
  * Steps run in one transaction per request, so a crash leaves the row `processing` with all or
  * nothing applied; a `processing` row older than 15 minutes is picked up again.
@@ -91,8 +92,58 @@ export async function eraseVerification(tx: TransactionSql, userId: string): Pro
     WHERE case_id IN ${tx(ids)}`;
 }
 
-/** 07 §9.2 steps 3 to 7 and 9 for the tables built so far; consents stay as proof (07 §9.1 KEEP). */
+/**
+ * Step 2 (07 §9.2 line 3471, ENQUIRY-009, D-P9-23): the person's conversations close with a
+ * `member_left` line and their messages stay for the other person (retention KEEP, shown as a
+ * former member, MSG-014). A conversation whose other participant was already erased has nobody
+ * left to read it, so it is erased whole (07 line 3491).
+ */
+export async function closeConversations(tx: TransactionSql, userId: string): Promise<void> {
+  const mine = await tx<{ id: string; status: string; other_deleted: boolean }[]>`
+    SELECT c.id, c.status,
+           CASE WHEN c.homeowner_user_id = ${userId} THEN pu.status = 'deleted' OR pr.deleted_at IS NOT NULL
+                ELSE hu.status = 'deleted' END AS other_deleted
+      FROM conversations c
+      JOIN professionals pr ON pr.id = c.professional_id
+      JOIN users pu ON pu.id = pr.user_id
+      JOIN users hu ON hu.id = c.homeowner_user_id
+     WHERE c.homeowner_user_id = ${userId} OR pr.user_id = ${userId}
+     FOR UPDATE OF c`;
+  if (mine.length === 0) return;
+  const gone = mine.filter((c) => c.other_deleted).map((c) => c.id);
+  if (gone.length > 0) {
+    await tx`
+      UPDATE conversations SET homeowner_last_read_message_id = NULL,
+                               professional_last_read_message_id = NULL
+       WHERE id IN ${tx(gone)}`;
+    await tx`DELETE FROM messages WHERE conversation_id IN ${tx(gone)}`;
+    await tx`DELETE FROM conversations WHERE id IN ${tx(gone)}`;
+  }
+  const kept = mine.filter((c) => !c.other_deleted).map((c) => c.id);
+  if (kept.length === 0) return;
+  const open = mine.filter((c) => !c.other_deleted && c.status !== 'closed').map((c) => c.id);
+  if (open.length > 0) {
+    await tx`
+      UPDATE conversations SET status = 'closed', closed_at = now() WHERE id IN ${tx(open)}`;
+    for (const id of open) {
+      await tx`
+        INSERT INTO messages (conversation_id, kind, system_event, created_at)
+        VALUES (${id}, 'system', ${JSON.stringify({ type: 'member_left' })}::jsonb, clock_timestamp())`;
+    }
+  }
+  // The person's own read marker goes with them; the other side's marker stays.
+  await tx`
+    UPDATE conversations c
+       SET homeowner_last_read_message_id = CASE WHEN c.homeowner_user_id = ${userId}
+                                                 THEN NULL ELSE c.homeowner_last_read_message_id END,
+           professional_last_read_message_id = CASE WHEN c.homeowner_user_id = ${userId}
+                                                    THEN c.professional_last_read_message_id ELSE NULL END
+     WHERE c.id IN ${tx(kept)}`;
+}
+
+/** 07 §9.2 steps 2 to 7 and 9 for the tables built so far; consents stay as proof (07 §9.1 KEEP). */
 async function eraseUser(tx: TransactionSql, userId: string): Promise<void> {
+  await closeConversations(tx, userId);
   // Step 3 (P4 part): the professional row becomes a tombstone (07 §3.5.2: id, user, primary
   // category and verification state kept; display name literally "Former member"); the slug was
   // built from the person's name, so it is replaced. Links to categories, services and localities

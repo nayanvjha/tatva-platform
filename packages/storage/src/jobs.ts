@@ -65,3 +65,16 @@ export interface VerificationSlaData {
 export function verificationSlaJobId(caseId: string, dueAt: Date): string {
   return `j08-${caseId}-${Math.floor(dueAt.getTime() / 1000)}`;
 }
+
+/**
+ * J-19 first-reply statistics (08 line 1804, DISCOVERY-007, D-P9-14): the API enqueues one job
+ * after a professional's first reply commits; the worker recomputes that professional's median
+ * first-reply time and sample size. Idempotent, so a repeat or a late job is harmless.
+ */
+export const FIRST_REPLY_STATS_JOB = 'j19-first-reply';
+export interface FirstReplyStatsData {
+  professionalId: string;
+}
+
+/** One waiting job per professional (`j19-{professional_id}`); later replies reuse it. */
+export const firstReplyStatsJobId = (professionalId: string) => `j19-${professionalId}`;
