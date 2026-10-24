@@ -17,7 +17,7 @@ Contact inside Tatva:
 | 4.0 | Detailed plan and design extraction (no code) | IMPLEMENTED (`P9-PLAN.md`, `.p9-design-frames.txt`) |
 | 4.1 | Data, contracts and pure rules (T01 to T09) | IMPLEMENTED (this record) |
 | 4.2 | Start an enquiry and read conversations, API (T10 to T16) | IMPLEMENTED (this record) |
-| 4.3 | Send, decline and call links, API (T17 to T22) | NOT STARTED |
+| 4.3 | Send, decline and call links, API (T17 to T22) | IMPLEMENTED (this record) |
 | 4.4 | Lifecycle and wiring (T23 to T29) | NOT STARTED |
 | 4.5 | Kit additions (T30 to T35) | NOT STARTED |
 | 4.6 | M-03 and the Message action (T36 to T39) | NOT STARTED |
@@ -90,7 +90,34 @@ Contact inside Tatva:
 | `apps/api/test/conversations.ts` | helper | Verified professionals, homeowners, enquiries; clears the OTP buckets before each member |
 | `apps/api/test/route-coverage.test.ts` | updated | Five P9 routes |
 
-## For phase 4.3
+## Phase 4.3 (25 October 2026): send, decline and call links
+
+| Task | What was built | Status |
+|---|---|---|
+| T17 `POST /conversations/{id}/messages` | Participant in the active role, active state. A replay of the sender's `client_msg_id` returns the stored message with `Idempotent-Replayed: true` and nothing else (D-P9-47); the same id in another conversation 400. `sendRefusal` with both members' states; L-20 from the table; the sender's marker moves to their message; the professional's first text sets `first_reply_at` and `status = active` (ENQUIRY-005); NTF-17 to the other side; `message_sent` with `is_first_reply` and `seconds_since_enquiry`. J-19 is enqueued from 4.4 (hook comment in place) | IMPLEMENTED |
+| T18 Send rules end to end | Counterpart suspended 409 `counterpart_unavailable`; counterpart deleted 409 `closed` and shown as a former member; closed 409; declined 409 with `reenquiry_after` for the homeowner; suspended sender 403 at the gate; non-participant 404; a professional with suspended verification keeps messaging while new enquiries to them answer `PRO_NOT_ACCEPTING` (MVP-D-056, D-P9-06) | IMPLEMENTED |
+| T19 Call links (P12.1-4) | `kind: call_link` with `url`: professional only (`ROLE_REQUIRED` for the homeowner), validated against `consult.call_link_hosts` (422 `CALL_LINK_INVALID` with `rule`), stored normalised (D-P12-08), never fetched; does not accept the enquiry (D-P12-03); older cards come back `replaced` | IMPLEMENTED |
+| T20 `POST /conversations/{id}/decline` | Professional role and side; `status = new` only (409 `DECLINE_NOT_ALLOWED` with `current_status`, so a second call is 409); note required for `other`; system line `enquiry_declined` with the code; audit without the note (D-P9-48); NTF-18 with the thread label; `enquiry_declined` with `has_note` and `hours_since_enquiry`; answers the detail | IMPLEMENTED |
+| T21 Notifications and events | NTF-17 one unread row per burst, a new row after reading; NTF-18 label only | IMPLEMENTED |
+| T22 Privacy | `logger.test.ts` adds a messaging request (body, phone, call link and note never logged); `sentry-scrub.ts` and its test (D-P9-49); contract tests from 4.1 refuse free-text event props; canary checks in the e2e suite | IMPLEMENTED |
+
+### Tests added
+
+| Suite | Tests | Covers |
+|---|---|---|
+| `apps/api/test/conversations-send.e2e.test.ts` | 24 | E2E-21 (both sides, first reply accepts, events, polls), replay (one row, one event; reuse elsewhere refused), NTF-17 bursts, L-20 from settings with `Retry-After`, send rules (counterpart suspended, deleted, closed), MVP-D-056, non-participant and suspended sender, E2E-22 for all five reasons (detail, homeowner and professional refusals, NTF-18 label, system line, audit and event without the note, second decline 409), note for other, decline of an active enquiry, homeowner decline, call links (Meet and Zoom, no fetch, replaced, no link in notifications, audit or events), eight invalid link classes, homeowner call link, canary text never outside the thread |
+| `src/common/logging/logger.test.ts` | +1 | Messaging request log |
+| `src/common/logging/sentry-scrub.test.ts` | 1 | Sentry drops body, cookies, headers, query |
+| `apps/api/test/route-coverage.test.ts` | updated | Seven P9 routes |
+
+## For phase 4.4
+
+- Enqueue J-19 where `send()` sets `first_reply_at` (the comment marks the spot), following `apps/api/src/modules/verification/sla-job.ts`.
+- `systemLine(tx, id, { type })` writes the lines; 4.4 adds `professional_unavailable`, `professional_available` (CLI revoke and reinstate) and `member_left` (J-10, in the worker: write the row there with the same shape).
+- Former members already read as `is_former_member` from `users.status = 'deleted'` or `professionals.deleted_at`.
+- `ProfileViewer` and `HomeFeed.conversations` still return the Part 3 values.
+
+## For phase 4.3 (done)
 
 - `ConversationsService` already has `insertText`, `systemLine`, `notifyMessage` (NTF-17 keyed by the recipient's first unread message) and `checkMessageRate` (L-20 from the table): reuse them for `POST .../messages`.
 - Send rules: `sendRefusal` from `@tatva/core` with the sender's and counterpart's states from `conversation-views.ts` (`memberState`, `counterpartState`); lock the conversation with `loadConversation(tx, id, me, true)`.
