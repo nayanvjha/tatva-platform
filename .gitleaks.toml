@@ -22,3 +22,13 @@ regexes = [
   # The well-known sample TOTP key in the ADM-23 enrol screen test, not a secret (D-P6-120).
   '''JBSWY3DPEHPK3PXP[A-Z2-7]*''',
 ]
+
+[[allowlists]]
+# The App Store Connect API key issuer ID in the EAS submit profile is an Apple account
+# identifier, not a credential: the private .p8 key it pairs with stays outside the repository
+# (D-P8-133). Only that key in that file is allowed.
+description = "App Store Connect issuer ID in eas.json"
+condition = "AND"
+regexTarget = "line"
+paths = ['''^apps/mobile/eas\.json$''']
+regexes = ['''"ascApiKeyIssuerId"\s*:''']
