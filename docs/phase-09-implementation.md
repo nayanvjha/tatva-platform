@@ -18,7 +18,7 @@ Contact inside Tatva:
 | 4.1 | Data, contracts and pure rules (T01 to T09) | IMPLEMENTED (this record) |
 | 4.2 | Start an enquiry and read conversations, API (T10 to T16) | IMPLEMENTED (this record) |
 | 4.3 | Send, decline and call links, API (T17 to T22) | IMPLEMENTED (this record) |
-| 4.4 | Lifecycle and wiring (T23 to T29) | NOT STARTED |
+| 4.4 | Lifecycle and wiring (T23 to T29) | IMPLEMENTED (this record) |
 | 4.5 | Kit additions (T30 to T35) | NOT STARTED |
 | 4.6 | M-03 and the Message action (T36 to T39) | NOT STARTED |
 | 4.7 | M-01, tab badge, P-10 block, H-11 slot (T40 to T45) | NOT STARTED |
@@ -110,7 +110,38 @@ Contact inside Tatva:
 | `src/common/logging/sentry-scrub.test.ts` | 1 | Sentry drops body, cookies, headers, query |
 | `apps/api/test/route-coverage.test.ts` | updated | Seven P9 routes |
 
-## For phase 4.4
+## Phase 4.4 (25 October 2026): lifecycle and wiring
+
+| Task | What was built | Status |
+|---|---|---|
+| T23 System lines | API `systemLine` (4.2) for `enquiry_reopened` and `enquiry_declined`; `standing-lines.ts` `professionalStandingLine` for verification changes; the worker writes `member_left` the same way | IMPLEMENTED |
+| T24 Former member, counterpart unavailable | Built in 4.2 and 4.3 (`is_former_member`, `counterpart_unavailable`); tested again through J-10 | IMPLEMENTED |
+| T25 J-10 conversation step | `apps/worker/src/jobs/deletion.ts` `closeConversations` (D-P9-52); `deletion.service.ts` preview counts new and active conversations on either side | IMPLEMENTED |
+| T26 J-19 | `@tatva/storage` `FIRST_REPLY_STATS_JOB`, `firstReplyStatsJobId`; `apps/worker/src/jobs/first-reply.ts` (median with `percentile_cont`, sample always, median from 10); registered in `apps/worker/src/main.ts`; the API enqueues after commit (D-P9-50) | IMPLEMENTED |
+| T27 Verification hooks | `apps/api/src/cli/verification.ts` revoke and reinstate write the standing lines (D-P9-53) | IMPLEMENTED |
+| T28 Viewer fields | `public.service.ts` `viewerConversation` and `viewerOf` (D-P9-54) | IMPLEMENTED |
+| T29 Home feed | `GET /home` `conversations` (up to 3) and `is_first_run` (D-P9-55) | IMPLEMENTED |
+| Shutdown fix | `apps/api/src/infra/infra.module.ts` waits for the queues before closing them (D-P9-56) | IMPLEMENTED |
+| P9.11 (API part) | The P-10 count is `GET /conversations?filter=new` meta `new_total` (built in 4.2, D-P9-35) | IMPLEMENTED |
+
+### Tests added
+
+| Suite | Tests | Covers |
+|---|---|---|
+| `apps/worker/test/p9-jobs.test.ts` | 3 | J-10 closes with `member_left`, keeps messages and the other marker, tombstones the user; a pair erased whole when both have left; J-19 sample 9 gives no median, 10 gives 55 minutes, repeat runs change nothing |
+| `apps/api/test/conversations-lifecycle.e2e.test.ts` | 5 | Viewer fields through new, declined inside and after the wait, own profile unchanged; Home first run then three recent; J-19 queued only after the professional's first reply; revoke and reinstate lines with the thread continuing; deletion preview count |
+| `src/modules/discovery/public.service.test.ts` | +3 | `viewerOf` with open, waiting, after-wait and closed conversations |
+
+## For phase 4.5
+
+- The app now receives: `ProfileViewer` conversation fields (`conversation_id`, `conversation_status`, `can_contact`, `contact_disabled_reason` with `declined_wait`, `reenquiry_after`); `HomeFeed.conversations` (up to 3 `ConversationSummary`) and `is_first_run`; the inbox, detail, history and polls; send, decline and call links.
+- System line types the renderer must show (copy in the app): `enquiry_declined` (with `reason_code`, labels in `@tatva/core` `DECLINE_REASON_LABEL`), `enquiry_reopened`, `professional_unavailable`, `professional_available`, `member_left`.
+- A message with an unknown `kind` must render the safe fallback (renderer registry, P9.10-5).
+- Previews: `@tatva/core` `messagePreview` (null for system lines: show the status pill).
+- Phone notice: `@tatva/core` `findPhoneNumbers` and `maskPhoneNumber`; call-link entry: `validateCallLink` and `callLinkHostLabel`.
+- Never run the app on the laptop: jest only.
+
+## For phase 4.4 (done)
 
 - Enqueue J-19 where `send()` sets `first_reply_at` (the comment marks the spot), following `apps/api/src/modules/verification/sla-job.ts`.
 - `systemLine(tx, id, { type })` writes the lines; 4.4 adds `professional_unavailable`, `professional_available` (CLI revoke and reinstate) and `member_left` (J-10, in the worker: write the row there with the same shape).
