@@ -154,6 +154,7 @@ export function ProjectScreen({
   const { onMessage, dialogs } = useMessageAction(
     first,
     slug ? `${profilePath}/work/${id}` : `/projects/${id}`,
+    { slug: p?.professional.slug ?? slug ?? null },
   );
 
   const cover = p ? (p.images.find((i) => i.id === p.cover_image_id) ?? p.images[0] ?? null) : null;

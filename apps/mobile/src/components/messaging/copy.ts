@@ -172,3 +172,53 @@ export const JOIN = {
 export const PILL = {
   newMessages: (n: number) => (n === 1 ? '1 new message' : `${n} new messages`),
 } as const;
+
+/** M-03 Start an enquiry (tatva-messaging-homeowner section m-03, prompt 14.1). */
+export const ENQUIRY = {
+  title: (first: string) => `Message ${first}`,
+  category: 'What is it about?',
+  locality: 'Where is the work?',
+  message: 'Your message',
+  helper: "Describe the work, the rooms and when you'd like to start.",
+  moreNeeded: (n: number) => `${n} more ${n === 1 ? 'character' : 'characters'} needed`,
+  tooShort: (first: string, min: number) =>
+    `Write at least ${min} characters so ${first} understands what you need.`,
+  privacyArea: (first: string) =>
+    `${first} will see your name, this message and your area. Tatva doesn't share your phone number.`,
+  privacy: (first: string) =>
+    `${first} will see your name and this message. Tatva doesn't share your phone number.`, // PROPOSED
+  send: 'Send enquiry',
+  sending: 'Sending',
+  draftRestored: 'Draft restored', // PROPOSED
+  offlineReason: 'Connect to send a message.', // PROPOSED
+  limitTitle: (n: number) =>
+    `You've started ${n} new enquiries in the last 24 hours, which is the limit`,
+  limitBody: (time: string) =>
+    `You can still message professionals you've already contacted, or start a new enquiry after ${time}.`,
+  goToMessages: 'Go to messages',
+  waitTitle: (first: string, date: string) => `You can contact ${first} again from ${date}`,
+  closedTitle: 'This conversation is closed.',
+  notAcceptingTitle: (name: string) => `${name} isn't accepting new enquiries right now`,
+  notAcceptingBody: "Your message wasn't sent.",
+  findSimilar: 'Find similar professionals',
+  notFoundTitle: (name: string) => `${name} isn't available on Tatva right now`,
+  notFoundBody: 'You can look for other professionals near you.',
+  backToDiscover: 'Back to Discover',
+  failedTitle: "We couldn't send your enquiry",
+  failedBody: 'Your message is saved here. Try again.',
+  discardTitle: 'Discard this message?',
+  discardBody: (first: string) => `Your message to ${first} hasn't been sent.`,
+  discard: 'Discard',
+  keepWriting: 'Keep writing',
+  roleTitle: 'This needs your homeowner profile', // PROPOSED
+  roleBody:
+    "You're using Tatva as a professional. Switch to your homeowner profile to send an enquiry.", // PROPOSED
+  roleSwitch: 'Switch to Homeowner', // PROPOSED
+  notNow: 'Not now',
+} as const;
+
+/** The contact bar's P9 states (H-32 and H-34 contact frames, prompt 14.3). */
+export const CONTACT_P9 = {
+  openConversation: 'Open conversation', // PROPOSED
+  waiting: (first: string, date: string) => `You can message ${first} again from ${date}.`,
+} as const;

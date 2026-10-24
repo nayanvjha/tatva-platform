@@ -29,7 +29,7 @@ import { Banner, ErrorState, useOffline } from '@/components/States';
 import { Text } from '@/components/Text';
 import { track } from '@/lib/analytics';
 import { useAuth } from '@/lib/auth';
-import { formatTime } from '@/lib/dates';
+import { formatDay, formatTime } from '@/lib/dates';
 import { discoveryApi, lastOrderingText, peekOf, usePublicRead } from '@/lib/discovery';
 import { siteUrl } from '@/lib/links';
 import { publicUrl, shareLink } from '@/lib/share';
@@ -189,7 +189,10 @@ export default function ProfileScreen() {
   const name = p?.display_name ?? peek?.display_name ?? '';
   const first = firstOf(name);
   const shareUrl = p ? publicUrl(p.share_url) : null;
-  const { onMessage, dialogs } = useMessageAction(first, `/professionals/${p?.slug ?? slug}`);
+  const { onMessage, dialogs } = useMessageAction(first, `/professionals/${p?.slug ?? slug}`, {
+    slug: p?.slug ?? slug ?? null,
+    viewer: p ? p.viewer : undefined,
+  });
   const back = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
   if (read.status === 'not_found') {
@@ -235,7 +238,13 @@ export default function ProfileScreen() {
         ? 'offline'
         : p.viewer?.contact_disabled_reason === 'account_restricted'
           ? 'restricted'
-          : 'ready';
+          : p.viewer?.contact_disabled_reason === 'declined_wait'
+            ? 'waiting'
+            : p.viewer?.conversation_id &&
+                (p.viewer.conversation_status === 'new' ||
+                  p.viewer.conversation_status === 'active')
+              ? 'open'
+              : 'ready';
   const cover = p ? (p.cover ?? null) : (peek?.cover ?? null);
   const trade = p?.primary_category.name ?? peek?.primary_category.name ?? '';
   const areas = p?.localities.map((l) => l.name) ?? [];
@@ -476,6 +485,7 @@ export default function ProfileScreen() {
           state={contact}
           onMessage={onMessage}
           loadingReason={PROFILE.loading}
+          waitDate={p?.viewer?.reenquiry_after ? formatDay(p.viewer.reenquiry_after) : undefined}
         />
       ) : null}
 

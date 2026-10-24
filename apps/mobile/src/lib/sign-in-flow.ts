@@ -142,11 +142,12 @@ export function shortDate(iso: string): string {
 }
 
 /**
- * Only in-app discovery screens may be returned to (D-P8-35b): a profile or a project, never a
+ * Only in-app discovery screens may be returned to (D-P8-35b): a profile, a project or, since P9,
+ * M-03 for one professional (AUTH-014: the guest lands on the action they asked for). Never a
  * full URL or another flow, so a crafted link cannot send someone elsewhere after sign-in.
  */
 export function isReturnPath(path: string): boolean {
-  return /^\/(professionals\/[a-z0-9-]+(\/work\/[0-9a-f-]{36})?|projects\/[0-9a-f-]{36})$/.test(
+  return /^\/(professionals\/[a-z0-9-]+(\/work\/[0-9a-f-]{36})?|projects\/[0-9a-f-]{36}|messages\/new\/[a-z0-9-]+)$/.test(
     path,
   );
 }

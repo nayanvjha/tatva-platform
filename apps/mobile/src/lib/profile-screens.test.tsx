@@ -318,7 +318,8 @@ describe('H-32 profile', () => {
       screen.getByText('Tatva never shares phone numbers. Message Kavya here to start.'),
     ).toBeTruthy();
     await press('Message Kavya');
-    expect(screen.getByText('Messaging opens in the next update.')).toBeTruthy();
+    // P9: with no conversation the homeowner opens M-03 for this professional.
+    expect(mockPush).toHaveBeenCalledWith('/messages/new/kavya-rao');
     expect((await events()).find((e) => e.name === 'profile_viewed')?.props).toEqual({
       professional_id: PRO_ID,
       source_screen_id: 'H-30',
@@ -336,7 +337,7 @@ describe('H-32 profile', () => {
     });
   });
 
-  it('guest: Message signs in and comes back to this profile (AUTH-014)', async () => {
+  it('guest: Message signs in and lands on M-03 for this professional (AUTH-014, P9)', async () => {
     mockAuth.state = { kind: 'signed_out' };
     onProfile = () => PROFILE;
     show(<ProfileScreen />);
@@ -345,7 +346,7 @@ describe('H-32 profile', () => {
     expect(signInFlow.get().context).toBe('Sign in to message Kavya');
     expect(mockPush).toHaveBeenCalledWith('/sign-in');
     signInFlow.finish();
-    expect(routeFor('home')).toBe('/professionals/kavya-rao');
+    expect(routeFor('home')).toBe('/messages/new/kavya-rao');
     expect(routeFor('home')).toBe('/home');
   });
 
@@ -626,12 +627,12 @@ describe('H-34 project', () => {
     expect((await events()).some((e) => e.name === 'portfolio_project_viewed')).toBe(false);
   });
 
-  it('guest: Message signs in and returns to this project', async () => {
+  it('guest: Message signs in and lands on M-03 for the project’s professional (P9)', async () => {
     mockAuth.state = { kind: 'signed_out' };
     show(<ProjectAtWebPathRoute />);
     await flush();
     await press('Message Kavya');
-    expect(routeFor('home')).toBe(`/professionals/kavya-rao/work/${id(501)}`);
+    expect(routeFor('home')).toBe('/messages/new/kavya-rao');
   });
 
   it('not available: back to the profile while it exists, else to Discover', async () => {

@@ -1,0 +1,43 @@
+# Part 4 (P9 phase 4.6, D-P9-30): a guest taps "Message {first}" on a verified profile, signs in
+# with a test number (AUTH-014) and lands on M-03 for that professional, writes the first message
+# and sends; the conversation (M-02) opens. Written, not run: the app is never run on the laptop
+# (founder rule, 24 Oct 2026). The founder walks the same steps on the iPhone (PART-4-TEST-SCRIPT).
+#
+# Run (on a machine with a simulator, against an API with a verified professional):
+#   maestro test -e VERIFIED_NAME="Maestro Pro" -e FIRST=Maestro -e PHONE=9000000001 \
+#     -e CODE=<the test code, never committed> apps/mobile/.maestro/enquiry-start.yaml
+appId: in.tatva.app.development
+env:
+  METRO: http%3A%2F%2F127.0.0.1%3A8081
+---
+- runFlow: subflows/launch-dev-client.yaml
+
+- tapOn: 'Browse without signing in'
+- extendedWaitUntil:
+    visible: '${VERIFIED_NAME}, Interior Designer, verified'
+    timeout: 20000
+- tapOn: '${VERIFIED_NAME}, Interior Designer, verified'
+- extendedWaitUntil:
+    visible: 'Message ${FIRST}'
+    timeout: 15000
+- tapOn: 'Message ${FIRST}'
+
+# A-03 with the context line, then the code.
+- assertVisible: 'Sign in to message ${FIRST}'
+- tapOn: 'Mobile number'
+- inputText: '${PHONE}'
+- tapOn: 'Send code'
+- inputText: '${CODE}'
+
+# M-03 for the same professional.
+- extendedWaitUntil:
+    visible: 'Message ${FIRST}'
+    timeout: 20000
+- assertVisible: 'What is it about? (optional)'
+- tapOn: 'Your message'
+- inputText: 'Hello, we have a 3 BHK in Sector 56 and want the kitchen redone before March.'
+- tapOn: 'Send enquiry'
+- extendedWaitUntil:
+    visible: 'Hello, we have a 3 BHK in Sector 56 and want the kitchen redone before March.'
+    timeout: 20000
+- takeScreenshot: '4.6-m03-sent'
