@@ -32,6 +32,7 @@ describe('migrations', () => {
       '0007',
       '0008',
       '0009',
+      '0010',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });
@@ -654,5 +655,135 @@ describe('0009 discovery and leads (P8)', () => {
       WHERE table_name = 'files' AND column_name = 'variants_meta'`;
     expect(col).toMatchObject({ is_nullable: 'NO' });
     expect(col!.column_default).toContain("'{}'");
+  });
+});
+
+describe('0010 messaging (P9, P12)', () => {
+  const setup = async () => {
+    const [ho] = await temp.sql<{ id: string }[]>`
+      INSERT INTO users (phone) VALUES ('+919812345690') RETURNING id`;
+    const [proUser] = await temp.sql<{ id: string }[]>`
+      INSERT INTO users (phone) VALUES ('+919812345691') RETURNING id`;
+    const [cat] = await temp.sql<{ id: string }[]>`
+      INSERT INTO categories (slug, name) VALUES ('p9-msg', 'P9 messaging') RETURNING id`;
+    const [pro] = await temp.sql<{ id: string }[]>`
+      INSERT INTO professionals (user_id, slug, display_name, primary_category_id)
+      VALUES (${proUser!.id}, 'p9-msg-pro', 'Meera Shah', ${cat!.id}) RETURNING id`;
+    return { ho: ho!.id, proUser: proUser!.id, pro: pro!.id };
+  };
+
+  it('keeps one conversation per pair and the status rules (ENQUIRY-001, 003)', async () => {
+    const { ho, pro } = await setup();
+    const [c] = await temp.sql<{ id: string; status: string; origin: string }[]>`
+      INSERT INTO conversations (homeowner_user_id, professional_id, last_message_at)
+      VALUES (${ho}, ${pro}, now()) RETURNING id, status, origin`;
+    expect(c).toMatchObject({ status: 'new', origin: 'enquiry' });
+    await expect(
+      temp.sql`INSERT INTO conversations (homeowner_user_id, professional_id) VALUES (${ho}, ${pro})`,
+    ).rejects.toThrow(/conversations_pair_uq/);
+    const set = (assignments: string) =>
+      temp.sql.unsafe(`UPDATE conversations SET ${assignments} WHERE id = '${c!.id}'`);
+    await expect(set(`first_reply_at = now()`)).rejects.toThrow(/conversations_new_ck/);
+    await expect(set(`status = 'active'`)).rejects.toThrow(/conversations_active_ck/);
+    await expect(set(`status = 'declined', declined_at = now()`)).rejects.toThrow(
+      /conversations_declined_ck/,
+    );
+    await expect(set(`status = 'closed'`)).rejects.toThrow(/conversations_closed_ck/);
+    await expect(
+      set(
+        `status = 'declined', declined_at = now(), declined_reason_code = 'other', declined_note = ''`,
+      ),
+    ).rejects.toThrow(/conversations_note_ck/);
+    await set(`status = 'declined', declined_at = now() - interval '1 hour',
+               declined_reason_code = 'fully_booked'`);
+    // A decline after the first reply is impossible (07 conversations_decline_before_reply_ck).
+    await expect(
+      set(`status = 'active', first_reply_at = now() - interval '2 hours'`),
+    ).rejects.toThrow(/conversations_decline_before_reply_ck/);
+    await set(`status = 'active', declined_at = NULL, declined_reason_code = NULL,
+               first_reply_at = now(), reopened_at = now()`);
+  });
+
+  it('checks message kinds, length and replays (07 §3.9.2, D-P12-02)', async () => {
+    const [convRow] = await temp.sql<{ id: string }[]>`
+      SELECT id FROM conversations ORDER BY created_at DESC LIMIT 1`;
+    const conv = convRow!.id;
+    const [hoRow] = await temp.sql<{ homeowner_user_id: string }[]>`
+      SELECT homeowner_user_id FROM conversations WHERE id = ${conv}`;
+    const ho = hoRow!.homeowner_user_id;
+    const msg = (
+      kind: string,
+      sender: string | null,
+      body: string | null,
+      client: string | null,
+      event: unknown,
+    ) =>
+      temp.sql`INSERT INTO messages (conversation_id, kind, sender_user_id, body, client_msg_id, system_event)
+               VALUES (${conv}, ${kind}::message_kind, ${sender}, ${body}, ${client},
+                       ${event === null ? null : JSON.stringify(event)}::jsonb)`;
+    const id = () => crypto.randomUUID();
+    await expect(msg('text', ho, 'Hello', null, null)).rejects.toThrow(/messages_text_ck/);
+    await expect(msg('text', null, 'Hello', id(), null)).rejects.toThrow(/messages_text_ck/);
+    await expect(msg('text', ho, '', id(), null)).rejects.toThrow(/messages_text_ck/);
+    await expect(msg('text', ho, 'x'.repeat(4001), id(), null)).rejects.toThrow(
+      /messages_body_len_ck/,
+    );
+    await expect(msg('system', ho, null, null, { type: 'enquiry_declined' })).rejects.toThrow(
+      /messages_system_ck/,
+    );
+    await expect(msg('system', null, 'Text', null, { type: 'enquiry_declined' })).rejects.toThrow(
+      /messages_system_ck/,
+    );
+    await expect(msg('system', null, null, null, ['x'])).rejects.toThrow(/messages_event_ck/);
+    await expect(msg('call_link', ho, 'https://' + 'a'.repeat(500), id(), null)).rejects.toThrow(
+      /messages_call_link_ck/,
+    );
+    await msg('call_link', ho, 'https://meet.google.com/abc-defg-hij', id(), null);
+    await msg('system', null, null, null, { type: 'enquiry_declined', reason_code: 'other' });
+    await msg('text', ho, 'x'.repeat(4000), id(), null);
+    const replay = id();
+    await msg('text', ho, 'Once', replay, null);
+    await expect(msg('text', ho, 'Twice', replay, null)).rejects.toThrow(/messages_idem_uq/);
+  });
+
+  it('clears a read marker when its message is erased and grants by role', async () => {
+    const [convRow] = await temp.sql<{ id: string }[]>`
+      SELECT id FROM conversations ORDER BY created_at DESC LIMIT 1`;
+    const conv = convRow!.id;
+    const [lastRow] = await temp.sql<{ id: string }[]>`
+      SELECT id FROM messages WHERE conversation_id = ${conv} ORDER BY created_at DESC LIMIT 1`;
+    const last = lastRow!.id;
+    await temp.sql`UPDATE conversations SET homeowner_last_read_message_id = ${last} WHERE id = ${conv}`;
+    await temp.sql`DELETE FROM messages WHERE id = ${last}`;
+    const [after] = await temp.sql<{ marker: string | null }[]>`
+      SELECT homeowner_last_read_message_id AS marker FROM conversations WHERE id = ${conv}`;
+    expect(after!.marker).toBeNull();
+    const [grants] = await temp.sql<Record<string, boolean>[]>`
+      SELECT has_table_privilege('tatva_app', 'messages', 'INSERT') AS app_msg_insert,
+             has_table_privilege('tatva_app', 'messages', 'UPDATE') AS app_msg_update,
+             has_table_privilege('tatva_app', 'messages', 'DELETE') AS app_msg_delete,
+             has_table_privilege('tatva_app', 'conversations', 'UPDATE') AS app_conv_update,
+             has_table_privilege('tatva_app', 'conversations', 'DELETE') AS app_conv_delete,
+             has_table_privilege('tatva_admin', 'messages', 'SELECT') AS admin_msg_select,
+             has_table_privilege('tatva_admin', 'messages', 'INSERT') AS admin_msg_insert,
+             has_table_privilege('tatva_admin', 'conversations', 'UPDATE') AS admin_conv_update,
+             has_table_privilege('tatva_worker', 'messages', 'DELETE') AS worker_msg_delete,
+             has_table_privilege('tatva_worker', 'conversations', 'DELETE') AS worker_conv_delete`;
+    expect(grants).toEqual({
+      app_msg_insert: true,
+      app_msg_update: false,
+      app_msg_delete: false,
+      app_conv_update: true,
+      app_conv_delete: false,
+      admin_msg_select: true,
+      admin_msg_insert: false,
+      admin_conv_update: false,
+      worker_msg_delete: true,
+      worker_conv_delete: true,
+    });
+    // Messages hold conversations: a conversation cannot be deleted under its messages.
+    await expect(temp.sql`DELETE FROM conversations WHERE id = ${conv}`).rejects.toThrow(
+      /messages_conversation_id_fkey/,
+    );
   });
 });

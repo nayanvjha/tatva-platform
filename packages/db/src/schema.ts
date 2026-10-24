@@ -865,6 +865,63 @@ export const leads = pgTable('leads', {
   updatedAt: tstz('updated_at').notNull().defaultNow(),
 });
 
+export const conversationOrigin = pgEnum('conversation_origin', ['enquiry', 'consultation']);
+export const conversationStatus = pgEnum('conversation_status', [
+  'new',
+  'active',
+  'declined',
+  'closed',
+]);
+export const messageKind = pgEnum('message_kind', ['text', 'system', 'call_link']);
+export const enquiryDeclineReason = pgEnum('enquiry_decline_reason', [
+  'not_my_service',
+  'outside_service_area',
+  'fully_booked',
+  'project_size_mismatch',
+  'other',
+]);
+
+/** One conversation per homeowner and professional pair (07 §3.9.1, migration 0010, P9). */
+export const conversations = pgTable('conversations', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  homeownerUserId: uuid('homeowner_user_id')
+    .notNull()
+    .references(() => users.id),
+  professionalId: uuid('professional_id')
+    .notNull()
+    .references(() => professionals.id),
+  origin: conversationOrigin('origin').notNull().default('enquiry'),
+  status: conversationStatus('status').notNull().default('new'),
+  categoryId: uuid('category_id').references(() => categories.id),
+  localityId: uuid('locality_id').references(() => localities.id),
+  declinedAt: tstz('declined_at'),
+  declinedReasonCode: enquiryDeclineReason('declined_reason_code'),
+  declinedNote: text('declined_note'),
+  reopenedAt: tstz('reopened_at'),
+  firstReplyAt: tstz('first_reply_at'),
+  lastMessageAt: tstz('last_message_at'),
+  homeownerLastReadMessageId: uuid('homeowner_last_read_message_id'),
+  professionalLastReadMessageId: uuid('professional_last_read_message_id'),
+  closedAt: tstz('closed_at'),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
+});
+
+/** Messages: text, system lines and call links (07 §3.9.2, migration 0010; call_link is P12). */
+export const messages = pgTable('messages', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  conversationId: uuid('conversation_id')
+    .notNull()
+    .references(() => conversations.id),
+  senderUserId: uuid('sender_user_id').references(() => users.id),
+  kind: messageKind('kind').notNull().default('text'),
+  body: text('body'),
+  clientMsgId: uuid('client_msg_id'),
+  systemEvent: jsonb('system_event').$type<{ type: string; reason_code?: string }>(),
+  moderationHiddenAt: tstz('moderation_hidden_at'),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+});
+
 /** Tables owned by batch M1, in creation order. Used by the schema drift test. */
 export const M1_TABLES = [
   'users',
@@ -919,6 +976,9 @@ export const M5_VERIFICATION_TABLES = [
 /** Tables created by migration 0009 (batch M6, P8). */
 export const M6_DISCOVERY_TABLES = ['leads'] as const;
 
+/** Tables created by migration 0010 (batch M7, P9 and P12). */
+export const M7_MESSAGING_TABLES = ['conversations', 'messages'] as const;
+
 export const ALL_TABLES = [
   ...M1_TABLES,
   ...M2_AUTH_TABLES,
@@ -929,4 +989,5 @@ export const ALL_TABLES = [
   ...M4_PORTFOLIO_TABLES,
   ...M5_VERIFICATION_TABLES,
   ...M6_DISCOVERY_TABLES,
+  ...M7_MESSAGING_TABLES,
 ] as const;
