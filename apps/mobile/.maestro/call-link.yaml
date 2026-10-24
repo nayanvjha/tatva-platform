@@ -1,0 +1,29 @@
+# Part 4 (P12 phase 4.8): in an active conversation the professional shares a Google Meet link;
+# the card shows with "Join call" and "Edit link", and "Join call" asks before leaving Tatva.
+# Written, not run (founder rule, 24 Oct 2026); the founder walks it on the iPhone.
+#
+# Run (signed in as the professional, after conversation-reply.yaml):
+#   maestro test -e HOMEOWNER="Maestro Home" apps/mobile/.maestro/call-link.yaml
+appId: in.tatva.app.development
+env:
+  METRO: http%3A%2F%2F127.0.0.1%3A8081
+---
+- runFlow: subflows/launch-dev-client.yaml
+
+- tapOn: 'Messages'
+- tapOn:
+    text: '${HOMEOWNER}.*'
+- extendedWaitUntil:
+    visible: 'Share a call link'
+    timeout: 15000
+- tapOn: 'Share a call link'
+- tapOn: 'Call link'
+- inputText: 'https://meet.google.com/abc-defg-hij'
+- tapOn: 'Send link'
+- extendedWaitUntil:
+    visible: 'Edit link'
+    timeout: 15000
+- takeScreenshot: '4.8-m02-call-link-card'
+- tapOn: 'Join call'
+- assertVisible: "You're leaving Tatva"
+- tapOn: 'Cancel'

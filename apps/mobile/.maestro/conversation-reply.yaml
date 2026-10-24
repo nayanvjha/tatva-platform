@@ -1,0 +1,40 @@
+# Part 4 (P9 phase 4.8): a verified professional opens the new enquiry from Messages (M-01 New
+# enquiries), sees the context strip and "Replying accepts this enquiry", replies, and the strip
+# collapses. Written, not run: the app is never run on the laptop (founder rule, 24 Oct 2026). The
+# founder walks the same steps on the iPhone (PART-4-TEST-SCRIPT).
+#
+# Run (on a machine with a simulator, signed in as the professional who received the enquiry from
+# enquiry-start.yaml):
+#   maestro test -e HOMEOWNER="Maestro Home" -e FIRST=Maestro apps/mobile/.maestro/conversation-reply.yaml
+appId: in.tatva.app.development
+env:
+  METRO: http%3A%2F%2F127.0.0.1%3A8081
+---
+- runFlow: subflows/launch-dev-client.yaml
+
+- tapOn: 'Messages'
+- extendedWaitUntil:
+    visible:
+      text: 'New enquiries.*'
+    timeout: 20000
+- tapOn:
+    text: 'New enquiries.*'
+- tapOn:
+    text: '${HOMEOWNER}, Enquiry.*'
+
+# M-02 new enquiry: strip, Decline, the helper and "Reply to {first}".
+- extendedWaitUntil:
+    visible: 'New enquiry'
+    timeout: 15000
+- assertVisible: 'Replying accepts this enquiry. You can decline instead.'
+- assertVisible: 'Decline'
+- takeScreenshot: '4.8-m02-new-enquiry'
+- tapOn: 'Reply to ${FIRST}'
+- inputText: 'Hello, thank you for writing. Would Thursday evening suit you for a short call?'
+- tapOn: 'Send'
+- extendedWaitUntil:
+    visible:
+      text: 'Sent · .*'
+    timeout: 15000
+- assertNotVisible: 'Replying accepts this enquiry. You can decline instead.'
+- takeScreenshot: '4.8-m02-first-reply'

@@ -1,0 +1,27 @@
+# Part 4 (P9 phase 4.8): a verified professional declines a new enquiry from M-02 with a reason;
+# the thread shows the system line and the closed footer. Written, not run (founder rule,
+# 24 Oct 2026); the founder walks it on the iPhone with staging-act.mjs as the homeowner.
+#
+# Run (signed in as the professional, with a second new enquiry waiting):
+#   maestro test -e HOMEOWNER="Maestro Home" apps/mobile/.maestro/decline.yaml
+appId: in.tatva.app.development
+env:
+  METRO: http%3A%2F%2F127.0.0.1%3A8081
+---
+- runFlow: subflows/launch-dev-client.yaml
+
+- tapOn: 'Messages'
+- tapOn:
+    text: '${HOMEOWNER}, Enquiry.*'
+- extendedWaitUntil:
+    visible: 'New enquiry'
+    timeout: 15000
+- tapOn: 'Decline'
+- assertVisible: 'Decline this enquiry'
+- tapOn: 'Fully booked'
+- tapOn: 'Decline enquiry'
+- extendedWaitUntil:
+    visible: 'You declined this enquiry. Reason: Fully booked right now.'
+    timeout: 15000
+- assertVisible: 'You declined this enquiry. This conversation is closed.'
+- takeScreenshot: '4.8-m02-declined'

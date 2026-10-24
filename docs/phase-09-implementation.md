@@ -195,7 +195,35 @@ Nothing ran on the laptop (founder rule): every part is proved by jest and shown
 | `src/lib/discover-screens.test.tsx` | 1 changed | Tab sets compared as sets (the badge refresh re-renders) |
 | `apps/api/test/conversations.e2e.test.ts` | 2 changed | `locality`, `enquiry_at` and the reopened wait |
 
-## For phase 4.8
+## Phase 4.8 (25 October 2026): M-02 and the call link
+
+| Task | What was built | Status |
+|---|---|---|
+| T46 Thread data | `apps/mobile/src/lib/thread.ts` `useThread`: detail and newest page, earlier pages by cursor, 10 s `since` poll through `usePolling` while focused and in front, `mergeMessages` (D-P9-80); `messagingApi.send`, `markRead`, `decline` in `lib/messaging.ts` | IMPLEMENTED |
+| T47 Send, retry, drafts, read | Optimistic bubbles with one `client_msg_id`, retry, 429 countdown, refusals with Edit (D-P9-81); draft per conversation; read marker at the bottom (D-P9-82) | IMPLEMENTED |
+| T48 Homeowner face | `components/messaging/ConversationScreen.tsx` on `app/messages/[id].tsx`: default, enquiry-sent line, loading, no messages, gone 404, could not load, sending, not sent, not sent with a reason, limit, long and plain-text messages, earlier messages, arrival at the bottom and scrolled up (pill), offline, phone notice, declined (five reasons, note), re-enquiry open, declined while typing, former member, counterpart unavailable, not taking new enquiries, own suspension (D-P9-83, D-P9-85, D-P9-86, D-P9-89) | IMPLEMENTED |
+| T49 Professional face | Strip and its variants, Decline, helper, "Reply to {first}", first reply collapsing the strip, active, send failed, 429, counter and limit, loading, failed with TVA-MSG-504, gone, former member, verification paused, re-enquiry line; DeclineSheet from the header with the 409 answer (D-P9-84) | IMPLEMENTED |
+| T50 Call link | Composer button for the professional only while sending is allowed, CallLinkSheet (also "Edit link"), card on both sides, Join with the leaving dialog, could not open, copy, read-only threads | IMPLEMENTED |
+| T51 Event and flows | `conversation_opened` (D-P9-88); M-03 success passes `from=M-03`; `.maestro/conversation-reply.yaml`, `decline.yaml`, `call-link.yaml` written, not run | IMPLEMENTED |
+| Composer | `placeholder` option ("Reply to {first}") | IMPLEMENTED |
+
+Not built: see D-P9-87.
+
+### Tests added
+
+| Suite | Tests | Covers |
+|---|---|---|
+| `src/lib/conversation-screens.test.tsx` | 40 | `mergeMessages`; homeowner: default with read marker and event, deep link source, loading, gone, could not load, empty guard, optimistic send, not sent and retry with the same id, limit countdown, declined while typing with Edit, plain and hostile text, earlier messages, 10 s poll, scrolled-up pill, declined with note, re-enquiry, former member, counterpart unavailable, not taking enquiries, own suspension, offline, draft restored, phone notice, Copy text, call link received (Join, open, copy) and could not open; professional: strip, strip with neither, first reply, decline and its 409, 429 and failed words, counter and limit, call link sent with Edit link, call link closed, failed and gone, verification paused, former member, re-enquiry line |
+| `src/lib/enquiry-screens.test.tsx` | 1 changed | M-03 success opens M-02 with `from=M-03` |
+
+## For phase 4.9
+
+- The app now polls `GET /conversations/{id}/messages?since=` every 10 s per open thread; the L-29 budget and the staging smoke should include one open thread.
+- `scripts/staging-act.mjs` stands in for the second phone: reply, decline (with each reason) and a call link from the professional side, so the founder sees M-02 change within 10 s on the iPhone.
+- The test script should walk: enquiry from M-03, M-02 awaiting reply, the professional's reply (act script), the read marker clearing the badge, the declined footer, the call link card and Join.
+- Every REVIEW row from D-P9-71 to D-P9-89 goes into the founder's list.
+
+## For phase 4.8 (done)
 
 - Replace the interim `app/messages/[id].tsx` with full M-02; read the `from` param for `conversation_opened`.
 - Rows opened from M-01, P-10 and H-11 already call `markConversationRead`; M-02's `POST /read` keeps the server in step, and `refreshBadge()` after it keeps the tab honest when M-02 is opened from elsewhere (a link, M-03).
