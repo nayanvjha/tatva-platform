@@ -2,12 +2,22 @@ import type { LucideIcon } from 'lucide-react-native';
 import { StyleSheet, Text, View } from 'react-native';
 import type { EdgeInsets } from 'react-native-safe-area-context';
 import { color, elevation, FONT, size, space, TAB_LABEL_MAX_SCALE, typography } from '@/theme';
+import { Badge } from './Display';
 
 /**
  * BottomNav (06 §12.4): white bar, subtle top edge, soft shadow, labels always visible, and a
  * 2 × 24 bronze indicator above the active icon. Shared by the guest and role tab layouts.
  */
-export function TabIcon({ icon: Icon, focused }: { icon: LucideIcon; focused: boolean }) {
+export function TabIcon({
+  icon: Icon,
+  focused,
+  badge = 0,
+}: {
+  icon: LucideIcon;
+  focused: boolean;
+  /** Messages: conversations with unread for the active role, "9+" above nine (51.12). */
+  badge?: number;
+}) {
   return (
     <View style={styles.iconWrap}>
       <View style={[styles.indicator, focused && styles.indicatorOn]} />
@@ -17,6 +27,11 @@ export function TabIcon({ icon: Icon, focused }: { icon: LucideIcon; focused: bo
         absoluteStrokeWidth
         color={focused ? color.textPrimary : color.textSecondary}
       />
+      {badge > 0 ? (
+        <View style={styles.badge} testID="tab-badge">
+          <Badge count={badge} cap={9} />
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -70,4 +85,5 @@ const styles = StyleSheet.create({
     backgroundColor: 'transparent',
   },
   indicatorOn: { backgroundColor: color.actionPrimary },
+  badge: { position: 'absolute', top: space[4], left: '50%', marginLeft: space[8] },
 });

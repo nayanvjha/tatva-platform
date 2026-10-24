@@ -25,3 +25,32 @@ export function formatTime(value: string | Date): string {
   const m = String(d.getUTCMinutes()).padStart(2, '0');
   return `${h % 12 === 0 ? 12 : h % 12}:${m} ${h < 12 ? 'am' : 'pm'}`;
 }
+
+function sameIstDay(a: Date, b: Date): boolean {
+  return (
+    a.getUTCFullYear() === b.getUTCFullYear() &&
+    a.getUTCMonth() === b.getUTCMonth() &&
+    a.getUTCDate() === b.getUTCDate()
+  );
+}
+
+/**
+ * The thread's day separator (51.4): "Today", "Yesterday", then the full date "Fri 2 Oct 2026".
+ */
+export function dayLabel(value: string | Date, now: Date = new Date()): string {
+  const d = ist(value);
+  const today = ist(now);
+  if (sameIstDay(d, today)) return 'Today';
+  if (sameIstDay(d, new Date(today.getTime() - 86_400_000))) return 'Yesterday';
+  return formatDay(value);
+}
+
+/** An inbox row's time (51.1): "4:12 pm" today, "Yesterday", then "Sat 3 Oct" (the year when it differs). */
+export function inboxTime(value: string | Date, now: Date = new Date()): string {
+  const d = ist(value);
+  const today = ist(now);
+  if (sameIstDay(d, today)) return formatTime(value);
+  if (sameIstDay(d, new Date(today.getTime() - 86_400_000))) return 'Yesterday';
+  const short = `${DAYS[d.getUTCDay()]} ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`;
+  return d.getUTCFullYear() === today.getUTCFullYear() ? short : `${short} ${d.getUTCFullYear()}`;
+}

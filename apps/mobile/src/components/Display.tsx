@@ -197,9 +197,12 @@ export function Disclosure({
 export function Badge({
   count,
   tone = 'primary',
+  cap = 99,
 }: {
   count: number;
   tone?: 'primary' | 'neutral';
+  /** Above this the badge reads "{cap}+": 99 on rows, 9 on the tab bar (51.12). */
+  cap?: number;
 }) {
   if (count <= 0) return null;
   const primary = tone === 'primary';
@@ -213,7 +216,7 @@ export function Badge({
         variant="caption"
         style={[styles.badgeText, { color: primary ? color.textOnAction : color.neutralText }]}
       >
-        {count > 99 ? '99+' : String(count)}
+        {count > cap ? `${cap}+` : String(count)}
       </Text>
     </View>
   );
