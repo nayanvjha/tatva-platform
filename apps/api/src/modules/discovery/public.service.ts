@@ -22,7 +22,9 @@ import {
   readyImageSql,
   type DbHandle,
 } from '@tatva/db';
+import { reenquiryAfter, type ConversationStatus } from '@tatva/core';
 import type { Storage } from '@tatva/storage';
+import { sql as dsql } from 'drizzle-orm';
 import type { Sql } from 'postgres';
 import type { Actor } from '../../common/access/access.guard';
 import { ApiError } from '../../common/errors/api-error';
@@ -33,6 +35,12 @@ import { SettingsService } from '../settings/settings.service';
 import { FIRST_REPLY_MIN_SAMPLE, isoSql, loadCards } from './cards';
 import { publicImage, type PublicFile } from './images';
 import { pagePositions } from './query';
+import {
+  CONVERSATION_JOINS,
+  conversationColumns,
+  toSummary,
+  type ConversationRow,
+} from '../conversations/conversation-views';
 
 /** The answer for every unavailable cause: same code, same body (DISCOVERY-013, SEO-009). */
 const notFound = () => new ApiError('NOT_FOUND');
@@ -163,7 +171,35 @@ export class PublicService {
       first_reply_median_s: row.first_reply_median_s,
       projects,
       share_url: this.publicUrl(`/professionals/${row.slug}`),
-      viewer: viewerOf(actor, row.user_id),
+      viewer: viewerOf(actor, row.user_id, await this.viewerConversation(actor, row.id)),
+    };
+  }
+
+  /**
+   * The signed-in homeowner's conversation with this professional, for the contact bar
+   * (D-P8-19, P9): its id and status, and when a declined pair may enquire again.
+   */
+  private async viewerConversation(
+    actor: Actor | undefined,
+    professionalId: string,
+  ): Promise<ViewerConversation | null> {
+    if (actor?.kind !== 'user' || actor.activeRole !== 'homeowner') return null;
+    const [row] = await this.db.sql<
+      { id: string; status: ConversationStatus; declined_at: string | null }[]
+    >`SELECT id, status, declined_at FROM conversations
+       WHERE homeowner_user_id = ${actor.userId} AND professional_id = ${professionalId}`;
+    if (!row) return null;
+    const { reenquiry_after_days: days } = await this.settings.get(
+      SETTING.messagingLimits.key,
+      SETTING.messagingLimits.schema,
+    );
+    return {
+      id: row.id,
+      status: row.status,
+      reenquiryAfter:
+        row.status === 'declined' && row.declined_at
+          ? reenquiryAfter(new Date(row.declined_at), days)
+          : null,
     };
   }
 
@@ -401,6 +437,15 @@ export class PublicService {
       this.storage,
       positions.slice(0, 10).map((p) => p.id),
     );
+    // H-11 (D-P8-40, D-P9-36): the homeowner's most recent conversations.
+    const recent = (await this.db.db.execute(dsql`
+      SELECT ${conversationColumns(userId)} ${CONVERSATION_JOINS}
+       WHERE c.homeowner_user_id = ${userId}
+       ORDER BY coalesce(c.last_message_at, c.created_at) DESC, c.id DESC
+       LIMIT ${HOME_CONVERSATIONS}`)) as unknown as ConversationRow[];
+    const conversations = await Promise.all(
+      recent.map((r) => toSummary(r, { userId, side: 'homeowner', state: 'active' }, this.storage)),
+    );
     return {
       categories: categories.map((c) => ({
         id: c.id,
@@ -409,11 +454,11 @@ export class PublicService {
         sort_order: c.sort_order,
       })),
       near_you: { locality, professionals },
-      // Conversations arrive in P9; consultations and follow updates are cut (D-P8-40).
-      conversations: [],
+      conversations,
+      // Consultations and follow updates are cut (MVP-D-119).
       upcoming_consultations: [],
       updates: [],
-      is_first_run: true,
+      is_first_run: conversations.length === 0,
     };
   }
 
@@ -454,24 +499,52 @@ export class PublicService {
   }
 }
 
+/** H-11 shows up to this many conversations (an estimate from the sheet, D-P9-36). */
+export const HOME_CONVERSATIONS = 3;
+
+export interface ViewerConversation {
+  id: string;
+  status: ConversationStatus;
+  /** Set for a declined pair: when the homeowner may enquire again (ENQUIRY-007). */
+  reenquiryAfter: Date | null;
+}
+
 /**
- * Signed-in callers only (08 §2.5, D-P8-19). Saved professionals and follow are cut; the
- * conversation fields arrive with P9. A professional viewer cannot enquire in that role
- * (DISCOVERY-016): `can_contact` is false with no reason, and the app offers the role switch.
+ * Signed-in callers only (08 §2.5, D-P8-19). Saved professionals and follow are cut. A
+ * professional viewer cannot enquire in that role (DISCOVERY-016): `can_contact` is false with
+ * no reason, and the app offers the role switch. A homeowner's conversation with the professional
+ * fills the conversation fields (P9): inside the re-enquiry wait contact is off with
+ * `declined_wait`; a closed conversation cannot be contacted again.
  */
-export function viewerOf(actor: Actor | undefined, ownerUserId: string): ProfileViewer | null {
+export function viewerOf(
+  actor: Actor | undefined,
+  ownerUserId: string,
+  conversation: ViewerConversation | null = null,
+  now = new Date(),
+): ProfileViewer | null {
   if (actor?.kind !== 'user') return null;
   const isSelf = actor.userId === ownerUserId;
   const restricted = actor.status !== 'active';
   const homeowner = actor.activeRole === 'homeowner';
+  const waiting =
+    conversation?.status === 'declined' &&
+    conversation.reenquiryAfter !== null &&
+    conversation.reenquiryAfter.getTime() > now.getTime();
+  const closed = conversation?.status === 'closed';
   return {
     is_self: isSelf,
     saved: homeowner ? false : null,
-    conversation_id: null,
-    conversation_status: null,
-    can_contact: homeowner && !isSelf && !restricted,
-    contact_disabled_reason: isSelf ? 'own_profile' : restricted ? 'account_restricted' : null,
-    reenquiry_after: null,
+    conversation_id: conversation?.id ?? null,
+    conversation_status: conversation?.status ?? null,
+    can_contact: homeowner && !isSelf && !restricted && !waiting && !closed,
+    contact_disabled_reason: isSelf
+      ? 'own_profile'
+      : restricted
+        ? 'account_restricted'
+        : waiting
+          ? 'declined_wait'
+          : null,
+    reenquiry_after: waiting ? conversation.reenquiryAfter!.toISOString() : null,
     following: false,
   };
 }

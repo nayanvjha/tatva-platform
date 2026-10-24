@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import type {
   ConversationCreated,
   ConversationDetail,
@@ -29,7 +29,13 @@ import {
   type ParticipantSide,
 } from '@tatva/core';
 import { professionalPublicSql, type DbHandle } from '@tatva/db';
-import type { Storage } from '@tatva/storage';
+import {
+  FIRST_REPLY_STATS_JOB,
+  firstReplyStatsJobId,
+  type FirstReplyStatsData,
+  type Storage,
+} from '@tatva/storage';
+import type { Queue } from 'bullmq';
 import { sql } from 'drizzle-orm';
 import type { UserActor } from '../../common/access/current-user.decorator';
 import { ServerEventsService } from '../../common/analytics/server-events.service';
@@ -39,7 +45,7 @@ import { ApiError } from '../../common/errors/api-error';
 import { IdempotencyService } from '../../common/idempotency/idempotency.service';
 import { decodeCursor, encodeCursor, inputHash } from '../../common/pagination/cursor';
 import { ENV, type Env } from '../../config/env';
-import { DB, STORAGE } from '../../infra/infra.module';
+import { DB, MAINTENANCE_JOBS, STORAGE } from '../../infra/infra.module';
 import { NotificationService } from '../notifications/notification.service';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
@@ -81,6 +87,7 @@ const POLL_OVERLAP_S = 10;
 @Injectable()
 export class ConversationsService {
   private readonly cursorKey: Buffer;
+  private readonly logger = new Logger(ConversationsService.name);
 
   constructor(
     @Inject(DB) private readonly db: DbHandle,
@@ -91,6 +98,7 @@ export class ConversationsService {
     private readonly audit: AuditService,
     private readonly events: ServerEventsService,
     private readonly notifications: NotificationService,
+    @Inject(MAINTENANCE_JOBS) private readonly maintenance: Queue<FirstReplyStatsData>,
   ) {
     // Deployed environments always set the key (env.ts); locally a per-process key keeps
     // cursors working until a restart (D-P9-42).
@@ -586,7 +594,7 @@ export class ConversationsService {
   ): Promise<{ message: Message; replayed: boolean }> {
     const limits = await this.limits();
     const kind = body.kind ?? 'text';
-    return this.db.db.transaction(async (tx) => {
+    const result = await this.db.db.transaction(async (tx) => {
       const { row, viewer } = await this.participant(tx, actor, id, true);
       const me = actor.userId;
 
@@ -602,7 +610,11 @@ export class ConversationsService {
         if (seen.conversation_id !== id) {
           throw new ApiError('VALIDATION_FAILED', { field: 'client_msg_id', rule: 'reused' });
         }
-        return { message: toMessage(await loadMessage(tx, seen.id), me), replayed: true };
+        return {
+          message: toMessage(await loadMessage(tx, seen.id), me),
+          replayed: true,
+          firstReplyOf: null as string | null,
+        };
       }
 
       const refusal = sendRefusal({
@@ -660,8 +672,8 @@ export class ConversationsService {
           ? 'homeowner_last_read_message_id'
           : 'professional_last_read_message_id',
       );
-      // The professional's first text reply accepts the enquiry (ENQUIRY-005). J-19 (first-reply
-      // statistics) is enqueued here from phase 4.4.
+      // The professional's first text reply accepts the enquiry (ENQUIRY-005); J-19 recomputes
+      // the professional's first-reply time after commit (D-P9-14).
       await tx.execute(sql`
         UPDATE conversations
            SET last_message_at = now(), ${marker} = ${messageId}
@@ -686,8 +698,33 @@ export class ConversationsService {
           ? Math.max(0, Math.floor((now.getTime() - startedAt.getTime()) / 1000))
           : null,
       });
-      return { message: toMessage(await loadMessage(tx, messageId), me), replayed: false };
+      return {
+        message: toMessage(await loadMessage(tx, messageId), me),
+        replayed: false,
+        firstReplyOf: firstReply ? row.professional_id : null,
+      };
     });
+    if (result.firstReplyOf) await this.enqueueFirstReplyStats(result.firstReplyOf);
+    return { message: result.message, replayed: result.replayed };
+  }
+
+  /**
+   * After commit: J-19 for the professional (D-P9-14). A lost enqueue is logged, not an error:
+   * the next first reply recomputes the same figures from the table.
+   */
+  private async enqueueFirstReplyStats(professionalId: string): Promise<void> {
+    try {
+      await this.maintenance.add(
+        FIRST_REPLY_STATS_JOB,
+        { professionalId },
+        { jobId: firstReplyStatsJobId(professionalId), removeOnComplete: true, removeOnFail: 100 },
+      );
+    } catch (err) {
+      this.logger.error(
+        { professional_id: professionalId, err: err instanceof Error ? err.message : 'unknown' },
+        'first-reply statistics enqueue failed',
+      );
+    }
   }
 
   // ---------------------------------------------------------------------------------------------

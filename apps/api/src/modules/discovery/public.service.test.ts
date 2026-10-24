@@ -43,3 +43,38 @@ describe('viewerOf (D-P8-19)', () => {
     });
   });
 });
+
+describe('viewerOf with a conversation (P9, D-P8-19)', () => {
+  const now = new Date('2026-10-25T10:00:00Z');
+  const conv = (status: 'new' | 'active' | 'declined' | 'closed', after: string | null = null) => ({
+    id: 'c0ffee00-0000-4000-8000-000000000001',
+    status,
+    reenquiryAfter: after ? new Date(after) : null,
+  });
+
+  it('shows an open conversation and keeps contact on', () => {
+    expect(viewerOf(user(), OWNER, conv('active'), now)).toMatchObject({
+      conversation_id: 'c0ffee00-0000-4000-8000-000000000001',
+      conversation_status: 'active',
+      can_contact: true,
+      contact_disabled_reason: null,
+    });
+  });
+
+  it('turns contact off inside the re-enquiry wait and back on after it (ENQUIRY-007)', () => {
+    expect(viewerOf(user(), OWNER, conv('declined', '2026-11-01T10:00:00Z'), now)).toMatchObject({
+      can_contact: false,
+      contact_disabled_reason: 'declined_wait',
+      reenquiry_after: '2026-11-01T10:00:00.000Z',
+    });
+    expect(viewerOf(user(), OWNER, conv('declined', '2026-10-20T10:00:00Z'), now)).toMatchObject({
+      can_contact: true,
+      contact_disabled_reason: null,
+      reenquiry_after: null,
+    });
+  });
+
+  it('keeps a closed conversation closed', () => {
+    expect(viewerOf(user(), OWNER, conv('closed'), now)).toMatchObject({ can_contact: false });
+  });
+});

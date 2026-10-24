@@ -5,6 +5,7 @@ import { and, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { AuditService } from '../common/audit/audit.service';
 import type { Tx } from '../common/database/transaction';
+import { professionalStandingLine } from '../modules/conversations/standing-lines';
 import { NotificationService } from '../modules/notifications/notification.service';
 import { professionalTransition } from '../modules/verification/state';
 
@@ -101,12 +102,14 @@ export async function revokeVerification(
       entity: { type: 'professional', id: pro.id },
       dedupeKey: verificationStandingDedupeKey('NTF-13', pro.id, event!.id),
     });
+    const conversations = await professionalStandingLine(tx, pro.id, 'professional_unavailable');
     const published = await publishedProjects(tx, pro.id);
     return {
       ok: true,
       message:
         `Revoked verification of professional ${pro.id}. The profile and ${published} published ` +
-        `project${published === 1 ? '' : 's'} are hidden; conversations continue.`,
+        `project${published === 1 ? '' : 's'} are hidden; ${conversations} open ` +
+        `conversation${conversations === 1 ? '' : 's'} continue.`,
     } as const;
   });
 }
@@ -169,6 +172,7 @@ export async function reinstateVerification(
       entity: { type: 'professional', id: pro.id },
       dedupeKey: verificationStandingDedupeKey('NTF-51', pro.id, event!.id),
     });
+    await professionalStandingLine(tx, pro.id, 'professional_available');
     const published = await publishedProjects(tx, pro.id);
     return {
       ok: true,

@@ -75,11 +75,17 @@ export class DeletionService {
           isNull(schema.portfolioProjects.deletedAt),
         ),
       );
+    const [open] = (await this.db.db.execute(sql`
+      SELECT count(*)::int AS n FROM conversations c
+        JOIN professionals pr ON pr.id = c.professional_id
+       WHERE (c.homeowner_user_id = ${userId} OR pr.user_id = ${userId})
+         AND c.status IN ('new', 'active')`)) as unknown as { n: number }[];
     return {
       grace_days: graceDays,
       execute_after_if_requested_now: new Date(Date.now() + graceDays * DAY_MS).toISOString(),
-      // Conversations (P7) and consultations (P9) do not exist yet.
-      open_conversations: 0,
+      // New and active conversations on either side close when the account is erased (J-10, P9);
+      // consultations are cut (MVP-D-119).
+      open_conversations: Number(open?.n ?? 0),
       upcoming_consultations: 0,
       requested_consultations: 0,
       is_professional: roles.some((r) => r.role === 'professional'),
