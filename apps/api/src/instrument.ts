@@ -1,4 +1,5 @@
 import * as Sentry from '@sentry/node';
+import { scrubSentryEvent } from './common/logging/sentry-scrub';
 
 /**
  * Sentry initialises before anything else loads. Only 5xx errors are captured (by the
@@ -12,14 +13,6 @@ if (dsn) {
     release: process.env.RELEASE,
     sendDefaultPii: false,
     tracesSampleRate: 0,
-    beforeSend(event) {
-      if (event.request) {
-        delete event.request.data;
-        delete event.request.cookies;
-        delete event.request.headers;
-        delete event.request.query_string;
-      }
-      return event;
-    },
+    beforeSend: scrubSentryEvent,
   });
 }

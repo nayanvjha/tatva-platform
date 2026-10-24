@@ -13,11 +13,14 @@ import {
 import {
   ConversationsQuery,
   CreateConversation,
+  DeclineEnquiry,
   MarkRead,
   MessagesQuery,
+  SendMessage,
   type ConversationCreated,
   type ConversationDetail,
   type ConversationList,
+  type Message,
   type MessageList,
 } from '@tatva/contracts';
 import type { Response } from 'express';
@@ -48,9 +51,13 @@ const L19 = {
   limitSetting: 'messages_read_per_min',
 } as const;
 
+/** Writes need an active account (08 §2.11). */
+const WRITE = { realm: 'app', auth: 'session', states: ['active'], role: 'any' } as const;
+
 /**
- * A11 Conversations (08 §2.11, P9-PLAN §5): start an enquiry and read. Sending, declining and
- * call links arrive in phase 4.3. Other routes keep the default bucket (L-29).
+ * A11 Conversations (08 §2.11, P9-PLAN §5): start an enquiry, read, send (text or a P12 call
+ * link) and decline. L-20 is counted from the messages table in the service; other routes keep
+ * the default bucket (L-29).
  */
 @Controller('conversations')
 export class ConversationsController {
@@ -105,5 +112,30 @@ export class ConversationsController {
     @Body(new ZodPipe(MarkRead)) body: MarkRead,
   ): Promise<void> {
     return this.conversations.markRead(actor, id, body);
+  }
+
+  @Post(':id/messages')
+  @HttpCode(201)
+  @Access(WRITE)
+  async send(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Body(new ZodPipe(SendMessage)) body: SendMessage,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<Message> {
+    const result = await this.conversations.send(actor, id, body);
+    if (result.replayed) res.setHeader('Idempotent-Replayed', 'true');
+    return result.message;
+  }
+
+  @Post(':id/decline')
+  @HttpCode(200)
+  @Access({ realm: 'app', auth: 'session', states: ['active'], role: 'professional' })
+  decline(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Body(new ZodPipe(DeclineEnquiry)) body: DeclineEnquiry,
+  ): Promise<ConversationDetail> {
+    return this.conversations.decline(actor, id, body);
   }
 }

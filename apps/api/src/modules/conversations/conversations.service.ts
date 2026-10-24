@@ -6,13 +6,22 @@ import type {
   ConversationList,
   ConversationsQuery,
   CreateConversation,
+  DeclineEnquiry,
   MarkRead,
+  Message,
   MessageList,
   MessagesQuery,
+  SendMessage,
 } from '@tatva/contracts';
 import {
   enquiryLimitResetsAt,
   enquiryOutcome,
+  isFirstReply,
+  ntf18DedupeKey,
+  ntf18EnquiryDeclined,
+  reenquiryAfter,
+  sendRefusal,
+  validateCallLink,
   ntf16DedupeKey,
   ntf16NewEnquiry,
   ntf17DedupeKey,
@@ -37,6 +46,7 @@ import { SettingsService } from '../settings/settings.service';
 import {
   CONVERSATION_JOINS,
   conversationColumns,
+  counterpartState,
   firstName,
   loadConversation,
   loadMessage,
@@ -350,10 +360,11 @@ export class ConversationsService {
     sender: string,
     body: string,
     clientMsgId: string,
+    kind: 'text' | 'call_link' = 'text',
   ) {
     const rows = (await tx.execute(sql`
       INSERT INTO messages (conversation_id, sender_user_id, kind, body, client_msg_id, created_at)
-      VALUES (${conversationId}, ${sender}, 'text', ${body}, ${clientMsgId}, clock_timestamp())
+      VALUES (${conversationId}, ${sender}, ${kind}::message_kind, ${body}, ${clientMsgId}, clock_timestamp())
       ON CONFLICT (sender_user_id, client_msg_id) WHERE client_msg_id IS NOT NULL DO NOTHING
       RETURNING id`)) as unknown as { id: string }[];
     // The same client_msg_id under another Idempotency-Key: the message already exists.
@@ -562,6 +573,177 @@ export class ConversationsService {
         UPDATE notifications SET read_at = now()
          WHERE user_id = ${actor.userId} AND entity_type = 'conversation' AND entity_id = ${id}
            AND event_code IN ('NTF-16', 'NTF-17') AND read_at IS NULL`);
+    });
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // POST /conversations/{id}/messages (MSG-003, MSG-009, MSG-011; P12 call links)
+
+  async send(
+    actor: UserActor,
+    id: string,
+    body: SendMessage,
+  ): Promise<{ message: Message; replayed: boolean }> {
+    const limits = await this.limits();
+    const kind = body.kind ?? 'text';
+    return this.db.db.transaction(async (tx) => {
+      const { row, viewer } = await this.participant(tx, actor, id, true);
+      const me = actor.userId;
+
+      // A replay of the same client_msg_id returns the stored message and does nothing else
+      // (08 line 1803): no event, no notification (13 line 308).
+      const [seen] = (await tx.execute(sql`
+        SELECT id, conversation_id FROM messages
+         WHERE sender_user_id = ${me} AND client_msg_id = ${body.client_msg_id}`)) as unknown as {
+        id: string;
+        conversation_id: string;
+      }[];
+      if (seen) {
+        if (seen.conversation_id !== id) {
+          throw new ApiError('VALIDATION_FAILED', { field: 'client_msg_id', rule: 'reused' });
+        }
+        return { message: toMessage(await loadMessage(tx, seen.id), me), replayed: true };
+      }
+
+      const refusal = sendRefusal({
+        status: row.status,
+        side: viewer.side,
+        activeRole: actor.activeRole,
+        senderState: viewer.state,
+        counterpartState: counterpartState(row, viewer.side),
+        blocked: false, // Blocks arrive with P10 (SAFETY-003).
+        kind,
+      });
+      if (refusal) {
+        if (refusal.code === 'ROLE_REQUIRED') {
+          throw new ApiError('ROLE_REQUIRED', { required_role: refusal.requiredRole });
+        }
+        if (refusal.code === 'CONVERSATION_CLOSED') {
+          const after =
+            refusal.reason === 'declined' && viewer.side === 'homeowner' && row.declined_at
+              ? reenquiryAfter(new Date(row.declined_at), limits.reenquiry_after_days).toISOString()
+              : null;
+          throw new ApiError('CONVERSATION_CLOSED', {
+            reason: refusal.reason,
+            reenquiry_after: after,
+          });
+        }
+        throw new ApiError(refusal.code);
+      }
+
+      // P12 (CONSULT-006, D-P12-04): validated, never fetched, never logged.
+      let text: string;
+      if (body.kind === 'call_link') {
+        const hosts = await this.settings.get(
+          SETTING.callLinkHosts.key,
+          SETTING.callLinkHosts.schema,
+        );
+        const result = validateCallLink(body.url, hosts);
+        if (!result.ok) throw new ApiError('CALL_LINK_INVALID', { rule: result.rule });
+        text = result.url;
+      } else {
+        text = body.body;
+      }
+
+      const now = await this.dbNow(tx);
+      await this.checkMessageRate(tx, me, now, limits.messages_per_hour);
+      const messageId = await this.insertText(tx, id, me, text, body.client_msg_id, kind);
+
+      const firstReply = isFirstReply(
+        row.status,
+        viewer.side,
+        kind,
+        row.first_reply_at ? new Date(row.first_reply_at) : null,
+      );
+      const marker = sql.raw(
+        viewer.side === 'homeowner'
+          ? 'homeowner_last_read_message_id'
+          : 'professional_last_read_message_id',
+      );
+      // The professional's first text reply accepts the enquiry (ENQUIRY-005). J-19 (first-reply
+      // statistics) is enqueued here from phase 4.4.
+      await tx.execute(sql`
+        UPDATE conversations
+           SET last_message_at = now(), ${marker} = ${messageId}
+               ${firstReply ? sql`, status = 'active', first_reply_at = now()` : sql``}
+         WHERE id = ${id}`);
+
+      const recipientSide: ParticipantSide =
+        viewer.side === 'homeowner' ? 'professional' : 'homeowner';
+      const recipientUserId =
+        recipientSide === 'homeowner' ? row.homeowner_user_id : row.pro_user_id;
+      const senderName =
+        viewer.side === 'homeowner' ? (row.ho_name ?? firstName(null)) : row.display_name;
+      await this.notifyMessage(tx, id, recipientUserId, recipientSide, senderName, me);
+
+      const startedAt = new Date(row.reopened_at ?? row.created_at);
+      await this.events.write(tx, { userId: me, role: viewer.side }, 'message_sent', {
+        conversation_id: id,
+        sender_role: viewer.side,
+        attachment_count: 0,
+        is_first_reply: firstReply,
+        seconds_since_enquiry: firstReply
+          ? Math.max(0, Math.floor((now.getTime() - startedAt.getTime()) / 1000))
+          : null,
+      });
+      return { message: toMessage(await loadMessage(tx, messageId), me), replayed: false };
+    });
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // POST /conversations/{id}/decline (ENQUIRY-006)
+
+  async decline(actor: UserActor, id: string, body: DeclineEnquiry): Promise<ConversationDetail> {
+    const limits = await this.limits();
+    return this.db.db.transaction(async (tx) => {
+      const { row, viewer } = await this.participant(tx, actor, id, true);
+      if (viewer.side !== 'professional') {
+        throw new ApiError('ROLE_REQUIRED', { required_role: 'professional' });
+      }
+      if (row.status !== 'new') {
+        throw new ApiError('DECLINE_NOT_ALLOWED', { current_status: row.status });
+      }
+      const note = body.note ?? null;
+      await tx.execute(sql`
+        UPDATE conversations
+           SET status = 'declined', declined_at = now(), declined_reason_code = ${body.reason_code},
+               declined_note = ${note}
+         WHERE id = ${id}`);
+      await this.systemLine(tx, id, { type: 'enquiry_declined', reason_code: body.reason_code });
+      await this.audit.write(tx, {
+        actor: { actorType: 'user', actorId: actor.userId },
+        action: 'conversation.declined',
+        entityType: 'conversation',
+        entityId: id,
+        // The note stays in the thread only (11 line 279); audit keeps the code and presence.
+        after: { reason_code: body.reason_code, has_note: note !== null },
+      });
+      await this.notifications.emit(tx, {
+        userId: row.homeowner_user_id,
+        copy: ntf18EnquiryDeclined(row.display_name, body.reason_code, id),
+        entity: { type: 'conversation', id },
+        dedupeKey: ntf18DedupeKey(id),
+        actorUserId: actor.userId,
+      });
+      const now = await this.dbNow(tx);
+      const startedAt = new Date(row.reopened_at ?? row.created_at);
+      await this.events.write(
+        tx,
+        { userId: actor.userId, role: 'professional' },
+        'enquiry_declined',
+        {
+          conversation_id: id,
+          professional_id: row.professional_id,
+          reason_code: body.reason_code,
+          has_note: note !== null,
+          hours_since_enquiry: Math.max(
+            0,
+            Math.floor((now.getTime() - startedAt.getTime()) / 3_600_000),
+          ),
+        },
+      );
+      const fresh = await loadConversation(tx, id, actor.userId);
+      return toDetail(fresh!, viewer, this.storage, limits.reenquiry_after_days);
     });
   }
 }

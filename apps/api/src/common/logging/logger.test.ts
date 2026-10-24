@@ -59,4 +59,36 @@ describe('request logs (08 §1.17 P-3)', () => {
     ])
       expect(lines[0]).not.toContain(secret);
   });
+
+  it('keep message text, decline notes and call links out of the log (MSG-018, P9.4-5)', async () => {
+    const lines: string[] = [];
+    const stream = { write: (line: string) => lines.push(line) };
+    const params = loggerParams({ LOG_LEVEL: 'info', RELEASE: 'test', APP_ENV: 'test' } as Env)
+      .pinoHttp as Options;
+    const log = pinoHttp({ ...params, transport: undefined }, stream);
+    const server = createServer((req, res) => {
+      Object.assign(req, { id: 'req-2', routeTemplate: '/api/v1/conversations/:id/messages' });
+      log(req, res);
+      res.statusCode = 201;
+      res.end('{}');
+    });
+    await request(server)
+      .post('/api/v1/conversations/7d1c0a6e-0000-4000-8000-000000000001/messages')
+      .set('Authorization', 'Bearer test-only-bearer-token-value')
+      .send({
+        body: 'canary-message-text, call me on 9876543210',
+        url: 'https://meet.google.com/canary-call-link',
+        note: 'canary-decline-note',
+      })
+      .expect(201);
+    expect(lines).toHaveLength(1);
+    expect(JSON.parse(lines[0]!)).toMatchObject({ route: '/api/v1/conversations/:id/messages' });
+    for (const secret of [
+      'canary-message-text',
+      '9876543210',
+      'canary-call-link',
+      'canary-decline-note',
+    ])
+      expect(lines[0]).not.toContain(secret);
+  });
 });
