@@ -24,6 +24,7 @@ export function Composer({
   notice,
   sendDisabled = false,
   leading,
+  placeholder,
 }: {
   value: string;
   onChange: (text: string) => void;
@@ -33,7 +34,10 @@ export function Composer({
   notice?: string | null;
   sendDisabled?: boolean;
   leading?: ReactNode;
+  /** Replaces "Message {first}" ("Reply to {first}" before a professional's first reply). */
+  placeholder?: string;
 }) {
+  const hint = placeholder ?? COMPOSER.placeholder(placeholderName);
   const [emptyTapped, setEmptyTapped] = useState(false);
   const length = value.length;
   const atLimit = length >= MESSAGE_MAX;
@@ -65,8 +69,8 @@ export function Composer({
       <View style={styles.row}>
         {leading}
         <TextInput
-          accessibilityLabel={COMPOSER.placeholder(placeholderName)}
-          placeholder={COMPOSER.placeholder(placeholderName)}
+          accessibilityLabel={hint}
+          placeholder={hint}
           placeholderTextColor={color.textTertiary}
           value={value}
           onChangeText={(t) => onChange(t.slice(0, MESSAGE_MAX))}

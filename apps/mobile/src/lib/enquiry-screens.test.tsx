@@ -229,7 +229,10 @@ describe('M-03 default (ENQUIRY-002)', () => {
       body: { professional_id: id(10), category_id: id(100), first_message: { body: MESSAGE } },
     });
     expect(call[1]!.idempotencyKey).toMatch(/^[0-9a-f-]{36}$/);
-    expect(mockReplace).toHaveBeenCalledWith(`/messages/${id(900)}`);
+    expect(mockReplace).toHaveBeenCalledWith({
+      pathname: '/messages/[id]',
+      params: { id: id(900), from: 'M-03' },
+    });
     expect(await drafts.read('enquiry-kavya-rao')).toBeNull();
   });
 });

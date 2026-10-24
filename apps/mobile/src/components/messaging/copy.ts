@@ -280,3 +280,40 @@ export const H11 = {
   title: 'Pick up where you left off',
   allMessages: 'All messages',
 } as const;
+
+/** M-02 Conversation, both faces (tatva-messaging-homeowner m-02, tatva-messaging-professional). */
+export const THREAD = {
+  loadEarlier: 'Load earlier messages',
+  /** The disabled composer while the thread loads, before the name is known. PROPOSED */
+  loadingComposer: 'Message',
+  empty: 'No messages to show.',
+  goneHome: "This conversation isn't available",
+  gonePro: 'This conversation is no longer available.',
+  goneBody: 'It may have been removed, or you may no longer have access.',
+  backToMessages: 'Back to messages',
+  allMessages: 'All messages',
+  failedHome: "We couldn't load this conversation", // PROPOSED
+  failedPro: 'We could not load this conversation',
+  failedBody: 'Check your connection and try again.',
+  tryAgain: 'Try again',
+  failedCode: 'TVA-MSG-504',
+  suspendedTitle: 'Your account is suspended',
+  suspendedBody: 'You can read your messages.',
+  seeDetails: 'See details',
+  notTaking: (first: string) => `${first} isn't taking new enquiries right now`,
+  notTakingBody: 'You can continue this conversation.',
+  profileHidden:
+    "Your profile is hidden, so you won't receive new enquiries. This conversation stays open.", // PROPOSED
+  keepOnTatva: 'Keep the conversation on Tatva. Tatva never shows your phone number to anyone.',
+  newEnquiry: 'New enquiry',
+  received: (when: string) => `Received ${when}`,
+  about: (context: string) => `Enquiry about ${context}`, // PROPOSED
+  replyTo: (first: string) => `Reply to ${first}`,
+  refusedClosed: "This conversation is closed, so your message wasn't sent.",
+  refusedDeclined: 'This enquiry was closed before your message was sent.', // PROPOSED
+  edit: 'Edit',
+  messageFrom: (first: string) => `Message from ${first}`,
+  yourMessage: 'Your message', // PROPOSED
+  /** The 429 wait as "12:40" (minutes and seconds). */
+  wait: (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`,
+} as const;

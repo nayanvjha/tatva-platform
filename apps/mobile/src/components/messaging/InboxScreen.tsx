@@ -17,7 +17,7 @@ import { Text } from '../Text';
 import { ConversationRow } from './ConversationRow';
 import { INBOX } from './copy';
 
-/** Where a row was opened from, for `conversation_opened` (sent from M-02 in phase 4.8). */
+/** Where a row was opened from, for `conversation_opened` (M-02 sends it; M-03 adds its own). */
 export type OpenedFrom = 'M-01' | 'P-10' | 'H-11';
 
 export function openConversation(c: ConversationSummary, from: OpenedFrom): void {

@@ -130,7 +130,10 @@ export function EnquiryScreen({ slug }: { slug: string }) {
       enquiryKeys.release(action);
       enquiryKeys.release(`${action}#msg`);
       drafts.clear(`enquiry-${slug}`);
-      router.replace(`/messages/${created.conversation.id}`);
+      router.replace({
+        pathname: '/messages/[id]',
+        params: { id: created.conversation.id, from: 'M-03' },
+      });
     } catch (err) {
       const pr = enquiryProblem(err);
       setProblem(pr);
