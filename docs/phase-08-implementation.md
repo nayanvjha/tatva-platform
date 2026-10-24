@@ -18,11 +18,11 @@ Discovery in the app and the public web profile:
 | 3.2 | Discovery API: list, search, suggestions, limits, events (T09 to T14) | IMPLEMENTED (this record) |
 | 3.3 | Profile, project and home API, public photo serving (T15 to T19) | IMPLEMENTED (this record) |
 | 3.4 | Sitemap backend, leads, erasure, sizes (T20 to T24) | IMPLEMENTED (this record) |
-| 3.5 | Kit additions, native and web (T25, T26) | NOT STARTED |
-| 3.6 | Screens H-30 and H-31, tab sets (T27 to T30) | NOT STARTED |
-| 3.7 | Screens H-32, H-33, H-34, guest return, routes (T31 to T36) | NOT STARTED |
-| 3.8 | Screen H-10 basic (T37) | NOT STARTED |
-| 3.9 | Public web (T38 to T45) | NOT STARTED |
+| 3.5 | Kit additions, native and web (T25, T26) | IMPLEMENTED (this record) |
+| 3.6 | Screens H-30 and H-31, tab sets (T27 to T30) | IMPLEMENTED (this record) |
+| 3.7 | Screens H-32, H-33, H-34, guest return, routes (T31 to T36) | IMPLEMENTED (this record) |
+| 3.8 | Screen H-10 basic (T37) | IMPLEMENTED (this record) |
+| 3.9 | Public web (T38 to T45) | IMPLEMENTED (this record) |
 | 3.10 | Load, end to end, staging, records (T46 to T51) | DONE (staging 24 Oct 2026) |
 
 ## Phase 3.1 (21 October 2026): data, contracts and pure rules
