@@ -339,7 +339,7 @@ export class ConversationsService {
     const retryAfterS = Math.max(1, Math.ceil((resetsAt.getTime() - now.getTime()) / 1000));
     throw new ApiError(
       'ENQUIRY_LIMIT',
-      { retry_after_s: retryAfterS, resets_at: resetsAt.toISOString() },
+      { retry_after_s: retryAfterS, resets_at: resetsAt.toISOString(), limit },
       undefined,
       { 'Retry-After': String(retryAfterS) },
     );

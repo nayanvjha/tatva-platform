@@ -309,7 +309,12 @@ export type DeclineEnquiry = z.infer<typeof DeclineEnquiry>;
 // Error details (08 lines 176 to 227)
 
 export const EnquiryLimitDetails = z
-  .object({ retry_after_s: z.number().int().min(0), resets_at: isoInstant })
+  .object({
+    retry_after_s: z.number().int().min(0),
+    resets_at: isoInstant,
+    /** The limit that applies (`limits.messaging.enquiries_per_24h`), for the M-03 sentence. */
+    limit: z.number().int().min(1),
+  })
   .strict();
 export const ConversationClosedDetails = z
   .object({

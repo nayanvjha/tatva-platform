@@ -250,7 +250,8 @@ describe('the rolling 24-hour enquiry limit (ENQUIRY-004, L-18, D-P9-15)', () =>
       const res = await k.start(limited.token, k.enquiryBody(c.proId)).expect(429);
       const err = errorOf(res.body);
       expect(err.code).toBe('ENQUIRY_LIMIT');
-      const details = err.details as { retry_after_s: number; resets_at: string };
+      const details = err.details as { retry_after_s: number; resets_at: string; limit: number };
+      expect(details.limit).toBe(2);
       expect(details.retry_after_s).toBeGreaterThan(23 * 3600);
       expect(res.headers['retry-after']).toBe(String(details.retry_after_s));
       expect(new Date(details.resets_at).getTime()).toBeGreaterThan(Date.now());
