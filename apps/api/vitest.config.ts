@@ -6,7 +6,9 @@ export default defineConfig({
   plugins: [swc.vite({ module: { type: 'es6' } })],
   test: {
     include: ['src/**/*.test.ts', 'test/**/*.test.ts'],
-    testTimeout: 30_000,
+    // The full parallel `pnpm check` (mobile, worker, web and lint beside this) slows the photo
+    // set-ups several times over on an 8 GB machine; 30 s was hit there (D-P8-132).
+    testTimeout: 60_000,
     hookTimeout: 60_000,
     // Integration suites create their own databases; run files one at a time for stable timing.
     fileParallelism: false,

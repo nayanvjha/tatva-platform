@@ -30,6 +30,7 @@ let owner = '';
 beforeAll(async () => {
   temp = await createTempDatabase();
   await storage.ensureBuckets();
+  // Valkey 8 is the worker's alone; API files share the others one at a time (D-P8-132).
   valkey = new Redis(`${process.env.TEST_VALKEY_URL ?? 'redis://127.0.0.1:6380'}/8`);
   await valkey.flushdb();
   const [n] = await temp.sql<{ id: string }[]>`SELECT id FROM legal_notices LIMIT 1`;

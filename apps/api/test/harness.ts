@@ -69,6 +69,11 @@ export async function createHarness(
   const app = moduleRef.createNestApplication<NestExpressApplication>({ bodyParser: false });
   configureApp(app);
   await app.init();
+  // Listen once, on 127.0.0.1 exactly (D-P8-132). Left alone, supertest calls `listen(0)` on
+  // every request on all interfaces and then connects to 127.0.0.1; on macOS another local
+  // process listening on 127.0.0.1 at that port takes the request (a foreign 401 or 400, or a
+  // hang-up). Owning the exact address makes such a bind fail and keeps one server per file.
+  await app.listen(0, '127.0.0.1');
 
   return {
     app,

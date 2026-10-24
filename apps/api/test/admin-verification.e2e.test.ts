@@ -19,7 +19,7 @@ import type { Queue } from 'bullmq';
 import { MAINTENANCE_JOBS } from '../src/infra/infra.module';
 import { createHarness, type Harness } from './harness';
 import { bearer } from './member';
-import { errorOf } from './portfolio';
+import { errorOf, statusWithBody } from './portfolio';
 import { ADMIN_ORIGIN, staffSession, type StaffRole } from './staff-session';
 import { GSTIN, REF_A, REF_B, REF_C, verificationKit } from './verification';
 
@@ -124,11 +124,13 @@ async function caseView(id: string, who: Who = 'ops') {
 async function allGood(id: string) {
   const c = await caseView(id);
   for (const d of c.documents) {
-    await send('ops', 'patch', `/${id}/documents/${d.id}`, { status: 'accepted' }).expect(200);
+    await send('ops', 'patch', `/${id}/documents/${d.id}`, { status: 'accepted' }).expect(
+      statusWithBody(200),
+    );
   }
   for (const r of c.references) {
     await send('ops', 'patch', `/${id}/references/${r.index}`, { outcome: 'confirmed' }).expect(
-      200,
+      statusWithBody(200),
     );
   }
 }

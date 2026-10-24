@@ -3,7 +3,7 @@ import { ProfessionalSelf, VerificationStatusView } from '@tatva/contracts';
 import request from 'supertest';
 import { inviteStaff } from '../src/cli/staff';
 import type { Harness } from './harness';
-import { bearer } from './member';
+import { bearer, statusWithBody } from './member';
 import { portfolioKit } from './portfolio';
 
 export const SUBMIT = '/api/v1/professionals/me/verification';
@@ -53,7 +53,7 @@ export function verificationKit(h: Harness, phonePrefix: string) {
             primary_category_id: await kit.categoryId('architects'),
             coa_registration_no: 'CA/2019/12345',
           })
-          .expect(201)
+          .expect(statusWithBody(201))
       ).body,
     );
     return { ...m, proId: self.id };

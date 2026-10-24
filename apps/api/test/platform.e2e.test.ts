@@ -1,3 +1,5 @@
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { AppStatus, ErrorEnvelope, HealthReady } from '@tatva/contracts';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -12,6 +14,22 @@ afterAll(async () => {
 });
 
 const server = () => h.app.getHttpServer();
+
+describe('test harness', () => {
+  it('serves from one listener on 127.0.0.1 that another local process cannot share (D-P8-132)', async () => {
+    const before = server().address();
+    expect(before).toMatchObject({ address: '127.0.0.1', family: 'IPv4' });
+    // supertest reuses a listening server instead of opening a new port per request.
+    await request(server()).get('/api/v1/health').expect(200);
+    expect(server().address()).toEqual(before);
+    const other = createServer();
+    const err = await new Promise<NodeJS.ErrnoException>((resolve) => {
+      other.once('error', resolve);
+      other.listen((before as AddressInfo).port, '127.0.0.1');
+    });
+    expect(err.code).toBe('EADDRINUSE');
+  });
+});
 
 describe('GET /api/v1/health', () => {
   it('answers ok with a generated request id and no-store', async () => {

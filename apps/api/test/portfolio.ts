@@ -7,21 +7,15 @@ import {
 } from '@tatva/contracts';
 import request from 'supertest';
 import type { Harness } from './harness';
-import { bearer, memberFactory } from './member';
+import { bearer, memberFactory, statusWithBody } from './member';
+
+export { statusWithBody };
 import { uploads } from './uploads';
 
 export const BASE = '/api/v1/professionals/me/portfolio-projects';
 export const errorOf = (body: unknown) => ErrorEnvelope.parse(body).error;
 
 /** Professionals with a profile, projects and photos, through the real routes. */
-/**
- * `.expect(status)` that names the error body when the status differs, so an intermittent
- * failure says which code it was (a bare supertest message gives the status only).
- */
-export const statusWithBody = (status: number) => (res: { status: number; body: unknown }) => {
-  if (res.status !== status)
-    throw new Error(`expected ${status}, got ${res.status}: ${JSON.stringify(res.body)}`);
-};
 
 export function portfolioKit(h: Harness, phonePrefix: string) {
   const server = () => h.app.getHttpServer();

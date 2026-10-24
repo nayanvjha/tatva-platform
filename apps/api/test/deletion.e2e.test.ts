@@ -19,7 +19,8 @@ let sms: DevLogSmsSender;
 const server = () => h.app.getHttpServer();
 
 beforeAll(async () => {
-  h = await createHarness({ valkeyDb: 8 });
+  // Valkey 8 belongs to the worker tests, which run in parallel and flush it (D-P8-132).
+  h = await createHarness({ valkeyDb: 1 });
   sms = h.app.get(SMS_SENDER);
 });
 afterAll(async () => {
