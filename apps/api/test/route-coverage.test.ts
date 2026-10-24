@@ -34,7 +34,7 @@ describe('route coverage', () => {
     }
   });
 
-  it('exposes exactly the declared surface (P1 platform to P8 discovery routes)', () => {
+  it('exposes exactly the declared surface (P1 platform to P9 conversation routes)', () => {
     const surface = h.app
       .get(RouteCatalogue)
       .routes()
@@ -54,6 +54,9 @@ describe('route coverage', () => {
       'GET /api/v1/admin/verifications staff',
       'GET /api/v1/admin/verifications/:id staff',
       'GET /api/v1/app/status none',
+      'GET /api/v1/conversations session',
+      'GET /api/v1/conversations/:id session',
+      'GET /api/v1/conversations/:id/messages session',
       'GET /api/v1/files/:id optional',
       'GET /api/v1/files/:id/status session',
       'GET /api/v1/health none',
@@ -111,6 +114,8 @@ describe('route coverage', () => {
       'POST /api/v1/auth/logout-all session',
       'POST /api/v1/auth/otp/request optional',
       'POST /api/v1/auth/otp/verify none',
+      'POST /api/v1/conversations session',
+      'POST /api/v1/conversations/:id/read session',
       'POST /api/v1/events optional',
       'POST /api/v1/files session',
       'POST /api/v1/files/:id/complete session',
