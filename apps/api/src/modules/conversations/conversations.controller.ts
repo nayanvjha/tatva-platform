@@ -1,0 +1,109 @@
+import {
+  Body,
+  Controller,
+  Get,
+  Headers,
+  HttpCode,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  Query,
+  Res,
+} from '@nestjs/common';
+import {
+  ConversationsQuery,
+  CreateConversation,
+  MarkRead,
+  MessagesQuery,
+  type ConversationCreated,
+  type ConversationDetail,
+  type ConversationList,
+  type MessageList,
+} from '@tatva/contracts';
+import type { Response } from 'express';
+import { Access } from '../../common/access/access.decorator';
+import { CurrentUser, type UserActor } from '../../common/access/current-user.decorator';
+import { ApiError } from '../../common/errors/api-error';
+import { RateLimit } from '../../common/rate-limit/rate-limit.decorator';
+import { ZodPipe } from '../../common/validation/zod.pipe';
+import { ConversationsService } from './conversations.service';
+
+/** A malformed id answers 404 like another member's conversation (10 §3, D-P9-24). */
+const uuid = new ParseUUIDPipe({ exceptionFactory: () => new ApiError('NOT_FOUND') });
+
+/** Reads: active and suspended (MVP-D-080: suspended members keep read-only messages). */
+const READ = {
+  realm: 'app',
+  auth: 'session',
+  states: ['active', 'suspended'],
+  role: 'any',
+} as const;
+
+/** L-19 (08 §1.13): message reads, 120 per minute per member from `limits.rate`. */
+const L19 = {
+  id: 'L-19',
+  limit: 120,
+  windowS: 60,
+  key: 'user',
+  limitSetting: 'messages_read_per_min',
+} as const;
+
+/**
+ * A11 Conversations (08 §2.11, P9-PLAN §5): start an enquiry and read. Sending, declining and
+ * call links arrive in phase 4.3. Other routes keep the default bucket (L-29).
+ */
+@Controller('conversations')
+export class ConversationsController {
+  constructor(private readonly conversations: ConversationsService) {}
+
+  @Post()
+  @Access({ realm: 'app', auth: 'session', states: ['active'], role: 'homeowner' })
+  async create(
+    @CurrentUser() actor: UserActor,
+    @Body(new ZodPipe(CreateConversation)) body: CreateConversation,
+    @Headers('idempotency-key') idempotencyKey: string | undefined,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<ConversationCreated> {
+    const result = await this.conversations.create(actor, body, idempotencyKey);
+    res.status(result.status);
+    if (result.replayed) res.setHeader('Idempotent-Replayed', 'true');
+    return result.body;
+  }
+
+  @Get()
+  @Access(READ)
+  list(
+    @CurrentUser() actor: UserActor,
+    @Query(new ZodPipe(ConversationsQuery)) query: ConversationsQuery,
+  ): Promise<ConversationList> {
+    return this.conversations.list(actor, query);
+  }
+
+  @Get(':id')
+  @Access(READ)
+  get(@CurrentUser() actor: UserActor, @Param('id', uuid) id: string): Promise<ConversationDetail> {
+    return this.conversations.get(actor, id);
+  }
+
+  @Get(':id/messages')
+  @Access(READ)
+  @RateLimit(L19)
+  messages(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Query(new ZodPipe(MessagesQuery)) query: MessagesQuery,
+  ): Promise<MessageList> {
+    return this.conversations.messages(actor, id, query);
+  }
+
+  @Post(':id/read')
+  @HttpCode(204)
+  @Access(READ)
+  markRead(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Body(new ZodPipe(MarkRead)) body: MarkRead,
+  ): Promise<void> {
+    return this.conversations.markRead(actor, id, body);
+  }
+}

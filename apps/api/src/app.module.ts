@@ -10,6 +10,7 @@ import { AdminFilesModule } from './modules/admin-files/admin-files.module';
 import { FilesModule } from './modules/files/files.module';
 import { HomeownerModule } from './modules/homeowner/homeowner.module';
 import { DeletionModule } from './modules/deletion/deletion.module';
+import { ConversationsModule } from './modules/conversations/conversations.module';
 import { DiscoveryModule } from './modules/discovery/discovery.module';
 import { LeadsModule } from './modules/leads/leads.module';
 import { SeoModule } from './modules/seo/seo.module';
@@ -46,6 +47,7 @@ export const FEATURE_MODULES: Type[] = [
   DiscoveryModule,
   SeoModule,
   LeadsModule,
+  ConversationsModule,
 ];
 
 @Module({})

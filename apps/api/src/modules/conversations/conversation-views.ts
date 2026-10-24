@@ -1,0 +1,307 @@
+import type {
+  CategoryRef,
+  ConversationDetail,
+  ConversationSummary,
+  Counterpart,
+  EnquiryDeclineReason,
+  LocalityRef,
+  Message,
+  SystemEvent,
+} from '@tatva/contracts';
+import {
+  callLinkHostLabel,
+  canDecline,
+  readOnlyReason,
+  reenquiryAfter,
+  type ConversationStatus,
+  type MemberState,
+  type ParticipantSide,
+} from '@tatva/core';
+import { professionalPublicSql } from '@tatva/db';
+import type { Storage } from '@tatva/storage';
+import { sql, type SQL } from 'drizzle-orm';
+import type { Tx } from '../../common/database/transaction';
+import { isoSql } from '../discovery/cards';
+import { publicImage, type PublicFile } from '../discovery/images';
+
+/** Something that runs drizzle SQL: the database or a transaction. */
+export interface Runner {
+  execute: Tx['execute'];
+}
+
+/** The member reading: their user id and which side of the conversation they are on. */
+export interface Viewer {
+  userId: string;
+  side: ParticipantSide;
+  /** The viewer's own account state (MVP-D-080: suspended members read only). */
+  state: MemberState;
+}
+
+/** One conversation as the views need it, for one viewer. Instants are ISO strings. */
+export interface ConversationRow {
+  id: string;
+  status: ConversationStatus;
+  origin: 'enquiry' | 'consultation';
+  homeowner_user_id: string;
+  professional_id: string;
+  pro_user_id: string;
+  declined_reason_code: EnquiryDeclineReason | null;
+  declined_note: string | null;
+  declined_at: string | null;
+  first_reply_at: string | null;
+  reopened_at: string | null;
+  last_message_at: string | null;
+  created_at: string;
+  ho_status: string;
+  ho_name: string | null;
+  pro_user_status: string;
+  pro_deleted: boolean;
+  slug: string;
+  display_name: string;
+  pro_public: boolean;
+  cover: PublicFile | null;
+  category: CategoryRef | null;
+  locality: LocalityRef | null;
+  last_message: {
+    kind: Message['kind'];
+    body: string | null;
+    sender_user_id: string | null;
+    hidden: boolean;
+    created_at: string;
+  } | null;
+  unread_count: number;
+}
+
+const iso = (column: string) => sql.raw(isoSql(column));
+
+/**
+ * The columns every conversation read selects, for the member `me`. The unread count is the
+ * messages after the viewer's own read marker that the viewer did not send, not hidden (D-P9-19).
+ * The cover is the professional's own approved cover only (no project lookup in a list).
+ */
+export function conversationColumns(me: string): SQL {
+  return sql`
+    c.id, c.status, c.origin, c.homeowner_user_id, c.professional_id, pr.user_id AS pro_user_id,
+    c.declined_reason_code, c.declined_note,
+    ${iso('c.declined_at')} AS declined_at, ${iso('c.first_reply_at')} AS first_reply_at,
+    ${iso('c.reopened_at')} AS reopened_at, ${iso('c.last_message_at')} AS last_message_at,
+    ${iso('c.created_at')} AS created_at,
+    hu.status AS ho_status, hu.name AS ho_name, pu.status AS pro_user_status,
+    (pr.deleted_at IS NOT NULL) AS pro_deleted, pr.slug, pr.display_name,
+    ${sql.raw(professionalPublicSql('pr', 'pu'))} AS pro_public,
+    (SELECT json_build_object('id', cf.id, 'variants', cf.variants, 'variants_meta', cf.variants_meta)
+       FROM files cf
+      WHERE cf.id = pr.cover_file_id AND cf.scan_status = 'clean' AND cf.exif_stripped
+        AND cf.moderation_status = 'approved' AND cf.deleted_at IS NULL
+        AND pr.deleted_at IS NULL) AS cover,
+    (SELECT json_build_object('id', cat.id, 'slug', cat.slug, 'name', cat.name)
+       FROM categories cat WHERE cat.id = c.category_id) AS category,
+    (SELECT json_build_object('id', loc.id, 'slug', loc.slug, 'name', loc.name)
+       FROM localities loc WHERE loc.id = c.locality_id) AS locality,
+    (SELECT json_build_object('kind', lm.kind, 'body', lm.body, 'sender_user_id', lm.sender_user_id,
+                              'hidden', lm.moderation_hidden_at IS NOT NULL,
+                              'created_at', ${iso('lm.created_at')})
+       FROM messages lm WHERE lm.conversation_id = c.id
+      ORDER BY lm.created_at DESC, lm.id DESC LIMIT 1) AS last_message,
+    (SELECT count(*)::int FROM messages um
+       LEFT JOIN messages mk ON mk.id = CASE WHEN c.homeowner_user_id = ${me}
+                                             THEN c.homeowner_last_read_message_id
+                                             ELSE c.professional_last_read_message_id END
+      WHERE um.conversation_id = c.id AND um.moderation_hidden_at IS NULL
+        AND um.sender_user_id IS DISTINCT FROM ${me}
+        AND (mk.id IS NULL OR (um.created_at, um.id) > (mk.created_at, mk.id))) AS unread_count`;
+}
+
+/** The joins `conversationColumns` needs. */
+export const CONVERSATION_JOINS = sql`
+  FROM conversations c
+  JOIN professionals pr ON pr.id = c.professional_id
+  JOIN users pu ON pu.id = pr.user_id
+  JOIN users hu ON hu.id = c.homeowner_user_id`;
+
+/** A conversation the member takes part in, or null (non-participants read as not found). */
+export async function loadConversation(
+  runner: Runner,
+  id: string,
+  me: string,
+  lock = false,
+): Promise<ConversationRow | null> {
+  const rows = await runner.execute(sql`
+    SELECT ${conversationColumns(me)} ${CONVERSATION_JOINS}
+    WHERE c.id = ${id} AND (c.homeowner_user_id = ${me} OR pr.user_id = ${me})
+    ${lock ? sql`FOR UPDATE OF c` : sql``}`);
+  return (rows[0] as unknown as ConversationRow | undefined) ?? null;
+}
+
+/** `users.status` as a member state; a deleted professional profile counts as deleted. */
+export function memberState(status: string, profileDeleted = false): MemberState {
+  if (profileDeleted || status === 'deleted') return 'deleted';
+  if (status === 'suspended') return 'suspended';
+  if (status === 'deletion_pending') return 'deletion_pending';
+  return 'active';
+}
+
+export const sideOf = (row: ConversationRow, me: string): ParticipantSide =>
+  row.homeowner_user_id === me ? 'homeowner' : 'professional';
+
+export function counterpartState(row: ConversationRow, side: ParticipantSide): MemberState {
+  return side === 'homeowner'
+    ? memberState(row.pro_user_status, row.pro_deleted)
+    : memberState(row.ho_status);
+}
+
+/** The first word of a member's name, for notification copy (11 `{ho_first_name}`). */
+export const firstName = (name: string | null) => name?.trim().split(/\s+/)[0] || 'A homeowner';
+
+async function counterpartOf(
+  row: ConversationRow,
+  viewer: Viewer,
+  storage: Storage,
+): Promise<Counterpart> {
+  if (viewer.side === 'professional') {
+    const gone = row.ho_status === 'deleted';
+    return { kind: 'homeowner', name: gone ? null : row.ho_name, is_former_member: gone };
+  }
+  const gone = row.pro_deleted || row.pro_user_status === 'deleted';
+  return {
+    kind: 'professional',
+    professional_id: row.professional_id,
+    slug: row.slug,
+    display_name: gone ? '' : row.display_name,
+    cover:
+      gone || !row.cover ? null : await publicImage(storage, row.cover, 'thumb', row.display_name),
+    is_former_member: gone,
+    available: row.pro_public,
+  };
+}
+
+function lastMessageOf(row: ConversationRow, me: string): ConversationSummary['last_message'] {
+  const m = row.last_message;
+  if (!m) return null;
+  const visibleText = m.kind === 'text' && !m.hidden;
+  return {
+    snippet: visibleText && m.body ? m.body.slice(0, 100) : null,
+    kind: m.kind,
+    sender_is_me: m.sender_user_id === me,
+    created_at: m.created_at,
+  };
+}
+
+function readOnlyOf(row: ConversationRow, viewer: Viewer) {
+  return readOnlyReason({
+    status: row.status,
+    side: viewer.side,
+    senderState: viewer.state,
+    counterpartState: counterpartState(row, viewer.side),
+    blocked: false,
+  });
+}
+
+export async function toSummary(
+  row: ConversationRow,
+  viewer: Viewer,
+  storage: Storage,
+): Promise<ConversationSummary> {
+  return {
+    id: row.id,
+    status: row.status,
+    origin: row.origin,
+    counterpart: await counterpartOf(row, viewer, storage),
+    category: row.category,
+    last_message: lastMessageOf(row, viewer.userId),
+    last_message_at: row.last_message_at,
+    unread_count: Number(row.unread_count),
+    can_send: readOnlyOf(row, viewer) === null,
+    has_open_consultation: false,
+    created_at: row.created_at,
+  };
+}
+
+export async function toDetail(
+  row: ConversationRow,
+  viewer: Viewer,
+  storage: Storage,
+  reenquiryAfterDays: number,
+): Promise<ConversationDetail> {
+  const declined =
+    row.declined_at && row.declined_reason_code
+      ? {
+          reason_code: row.declined_reason_code,
+          note: row.declined_note,
+          declined_at: row.declined_at,
+        }
+      : null;
+  const after =
+    viewer.side === 'homeowner' && row.status === 'declined' && row.declined_at
+      ? reenquiryAfter(new Date(row.declined_at), reenquiryAfterDays).toISOString()
+      : null;
+  return {
+    ...(await toSummary(row, viewer, storage)),
+    locality: row.locality,
+    declined,
+    reenquiry_after: after,
+    read_only_reason: readOnlyOf(row, viewer),
+    can_decline: canDecline(row.status, viewer.side) && viewer.state === 'active',
+    counterpart_last_read_at: null,
+    consultations: [],
+  };
+}
+
+/** One message as `messages` returns it. */
+export interface MessageRow {
+  id: string;
+  kind: Message['kind'];
+  sender_user_id: string | null;
+  body: string | null;
+  client_msg_id: string | null;
+  system_event: SystemEvent | null;
+  hidden: boolean;
+  replaced: boolean;
+  created_at: string;
+}
+
+/** The columns a message read selects; `replaced` when a newer call link exists (D-P12-05). */
+export const MESSAGE_COLUMNS = sql`
+  m.id, m.kind, m.sender_user_id, m.body, m.client_msg_id, m.system_event,
+  (m.moderation_hidden_at IS NOT NULL) AS hidden,
+  (m.kind = 'call_link' AND EXISTS (
+     SELECT 1 FROM messages nm WHERE nm.conversation_id = m.conversation_id AND nm.kind = 'call_link'
+        AND (nm.created_at, nm.id) > (m.created_at, m.id))) AS replaced,
+  ${iso('m.created_at')} AS created_at`;
+
+/**
+ * A message for the viewer (08 line 1785): `body` only for visible text, the call link only for
+ * that kind, `client_msg_id` only on the viewer's own messages, never a sender id.
+ */
+export function toMessage(row: MessageRow, me: string): Message {
+  const mine = row.sender_user_id === me;
+  const showCallLink = row.kind === 'call_link' && !row.hidden && row.body;
+  return {
+    id: row.id,
+    kind: row.kind,
+    sender: row.sender_user_id === null ? 'system' : mine ? 'me' : 'counterpart',
+    body: row.kind === 'text' && !row.hidden ? row.body : null,
+    call_link: showCallLink
+      ? {
+          url: row.body!,
+          host_label: callLinkHostLabel(new URL(row.body!).hostname),
+          replaced: row.replaced,
+        }
+      : null,
+    system_event: row.kind === 'system' ? row.system_event : null,
+    attachments: [],
+    hidden: row.hidden,
+    client_msg_id: mine ? row.client_msg_id : null,
+    created_at: row.created_at,
+  };
+}
+
+export async function loadMessage(
+  runner: Runner,
+  id: string,
+): Promise<MessageRow & { conversation_id: string }> {
+  const rows = await runner.execute(
+    sql`SELECT ${MESSAGE_COLUMNS}, m.conversation_id FROM messages m WHERE m.id = ${id}`,
+  );
+  return rows[0] as unknown as MessageRow & { conversation_id: string };
+}

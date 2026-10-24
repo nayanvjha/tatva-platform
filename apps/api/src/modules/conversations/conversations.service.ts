@@ -1,0 +1,567 @@
+import { randomBytes } from 'node:crypto';
+import { Inject, Injectable } from '@nestjs/common';
+import type {
+  ConversationCreated,
+  ConversationDetail,
+  ConversationList,
+  ConversationsQuery,
+  CreateConversation,
+  MarkRead,
+  MessageList,
+  MessagesQuery,
+} from '@tatva/contracts';
+import {
+  enquiryLimitResetsAt,
+  enquiryOutcome,
+  ntf16DedupeKey,
+  ntf16NewEnquiry,
+  ntf17DedupeKey,
+  ntf17NewMessage,
+  type ParticipantSide,
+} from '@tatva/core';
+import { professionalPublicSql, type DbHandle } from '@tatva/db';
+import type { Storage } from '@tatva/storage';
+import { sql } from 'drizzle-orm';
+import type { UserActor } from '../../common/access/current-user.decorator';
+import { ServerEventsService } from '../../common/analytics/server-events.service';
+import { AuditService } from '../../common/audit/audit.service';
+import type { Tx } from '../../common/database/transaction';
+import { ApiError } from '../../common/errors/api-error';
+import { IdempotencyService } from '../../common/idempotency/idempotency.service';
+import { decodeCursor, encodeCursor, inputHash } from '../../common/pagination/cursor';
+import { ENV, type Env } from '../../config/env';
+import { DB, STORAGE } from '../../infra/infra.module';
+import { NotificationService } from '../notifications/notification.service';
+import { SETTING } from '../settings/keys';
+import { SettingsService } from '../settings/settings.service';
+import {
+  CONVERSATION_JOINS,
+  conversationColumns,
+  firstName,
+  loadConversation,
+  loadMessage,
+  MESSAGE_COLUMNS,
+  memberState,
+  sideOf,
+  toDetail,
+  toMessage,
+  toSummary,
+  type ConversationRow,
+  type MessageRow,
+  type Runner,
+  type Viewer,
+} from './conversation-views';
+
+const HOUR_MS = 3_600_000;
+/** History page (an estimate, D-P9-33); polls return at most 50 (08 line 1781). */
+const HISTORY_PAGE = 30;
+const POLL_MAX = 50;
+/**
+ * A poll's `server_time` trails the database clock by this much, so a message whose transaction
+ * started before a poll and committed after it is still returned by the next poll; the app drops
+ * the repeats by id (D-P9-43).
+ */
+const POLL_OVERLAP_S = 10;
+
+/**
+ * P9 conversations (08 §2.11, P9-PLAN §5). Every read is scoped to the caller's own
+ * conversations in SQL; anything else is 404 (D-P9-24). Message text never reaches the audit
+ * log, analytics or notifications (MSG-018).
+ */
+@Injectable()
+export class ConversationsService {
+  private readonly cursorKey: Buffer;
+
+  constructor(
+    @Inject(DB) private readonly db: DbHandle,
+    @Inject(STORAGE) private readonly storage: Storage,
+    @Inject(ENV) env: Env,
+    private readonly settings: SettingsService,
+    private readonly idempotency: IdempotencyService,
+    private readonly audit: AuditService,
+    private readonly events: ServerEventsService,
+    private readonly notifications: NotificationService,
+  ) {
+    // Deployed environments always set the key (env.ts); locally a per-process key keeps
+    // cursors working until a restart (D-P9-42).
+    this.cursorKey = env.DISCOVERY_CURSOR_KEY
+      ? Buffer.from(env.DISCOVERY_CURSOR_KEY, 'base64')
+      : randomBytes(32);
+  }
+
+  private limits() {
+    return this.settings.get(SETTING.messagingLimits.key, SETTING.messagingLimits.schema);
+  }
+
+  private viewerOf(actor: UserActor, row: ConversationRow): Viewer {
+    const side = sideOf(row, actor.userId);
+    // The participant's role must equal the active role (08 §2.11).
+    if (actor.activeRole !== side) throw new ApiError('ROLE_REQUIRED', { required_role: side });
+    return { userId: actor.userId, side, state: memberState(actor.status) };
+  }
+
+  private async participant(runner: Runner, actor: UserActor, id: string, lock = false) {
+    const row = await loadConversation(runner, id, actor.userId, lock);
+    if (!row) throw new ApiError('NOT_FOUND');
+    return { row, viewer: this.viewerOf(actor, row) };
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // POST /conversations
+
+  async create(
+    actor: UserActor,
+    body: CreateConversation,
+    idempotencyKey: string | undefined,
+  ): Promise<{ status: number; body: ConversationCreated; replayed: boolean }> {
+    const limits = await this.limits();
+    return this.db.db.transaction((tx) =>
+      this.idempotency.run(
+        tx,
+        { userId: actor.userId, scope: 'POST /conversations', key: idempotencyKey, body },
+        async () => {
+          const result = await this.startEnquiry(tx, actor, body, limits);
+          return {
+            status: result.status,
+            resourceType: 'message',
+            resourceId: result.messageId,
+            body: result.body,
+          };
+        },
+        async (_type, messageId) => {
+          const message = await loadMessage(tx, messageId);
+          const { row, viewer } = await this.participant(tx, actor, message.conversation_id);
+          return {
+            conversation: await toDetail(row, viewer, this.storage, limits.reenquiry_after_days),
+            message: toMessage(message, actor.userId),
+          };
+        },
+      ),
+    );
+  }
+
+  private async startEnquiry(
+    tx: Tx,
+    actor: UserActor,
+    body: CreateConversation,
+    limits: Awaited<ReturnType<ConversationsService['limits']>>,
+  ) {
+    const me = actor.userId;
+    const [pro] = (await tx.execute(sql`
+      SELECT pr.id, pr.user_id, pr.display_name,
+             ${sql.raw(professionalPublicSql('pr', 'pu'))} AS public
+        FROM professionals pr JOIN users pu ON pu.id = pr.user_id
+       WHERE pr.id = ${body.professional_id}`)) as unknown as {
+      id: string;
+      user_id: string;
+      display_name: string;
+      public: boolean;
+    }[];
+    if (!pro) throw new ApiError('NOT_FOUND');
+    if (pro.user_id === me) throw new ApiError('SELF_TARGET');
+    if (!pro.public) throw new ApiError('PRO_NOT_ACCEPTING');
+    await this.checkActive(tx, 'categories', "status = 'active'", body.category_id, 'category_id');
+    await this.checkActive(tx, 'localities', 'active', body.locality_id, 'locality_id');
+    const text = body.first_message.body;
+    if (text.length < limits.min_first_message_chars) {
+      throw new ApiError('VALIDATION_FAILED', {
+        field: 'first_message.body',
+        rule: 'too_short',
+        min: limits.min_first_message_chars,
+      });
+    }
+
+    // One writer per pair at a time, so two first enquiries cannot race the unique index.
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`conv:${me}:${pro.id}`}))`);
+    const [existing] = (await tx.execute(sql`
+      SELECT id, status, declined_at FROM conversations
+       WHERE homeowner_user_id = ${me} AND professional_id = ${pro.id} FOR UPDATE`)) as unknown as {
+      id: string;
+      status: ConversationRow['status'];
+      declined_at: string | null;
+    }[];
+    const now = await this.dbNow(tx);
+    const outcome = enquiryOutcome(
+      existing
+        ? {
+            status: existing.status,
+            declinedAt: existing.declined_at ? new Date(existing.declined_at) : null,
+          }
+        : null,
+      now,
+      limits.reenquiry_after_days,
+    );
+    if (outcome.action === 'refuse') {
+      throw new ApiError('CONVERSATION_CLOSED', {
+        reason: outcome.reason,
+        reenquiry_after: outcome.reenquiryAfter?.toISOString() ?? null,
+      });
+    }
+    if (outcome.action !== 'append')
+      await this.checkEnquiryLimit(tx, me, now, limits.enquiries_per_24h);
+    await this.checkMessageRate(tx, me, now, limits.messages_per_hour);
+
+    let conversationId: string;
+    if (outcome.action === 'create') {
+      const [row] = (await tx.execute(sql`
+        INSERT INTO conversations (homeowner_user_id, professional_id, category_id, locality_id)
+        VALUES (${me}, ${pro.id}, ${body.category_id ?? null}, ${body.locality_id ?? null})
+        RETURNING id`)) as unknown as { id: string }[];
+      conversationId = row!.id;
+    } else {
+      conversationId = existing!.id;
+    }
+    if (outcome.action === 'reopen') {
+      await tx.execute(sql`
+        UPDATE conversations
+           SET status = 'new', reopened_at = now(), declined_at = NULL, declined_reason_code = NULL,
+               declined_note = NULL, first_reply_at = NULL,
+               category_id = coalesce(${body.category_id ?? null}::uuid, category_id),
+               locality_id = coalesce(${body.locality_id ?? null}::uuid, locality_id)
+         WHERE id = ${conversationId}`);
+      await this.systemLine(tx, conversationId, { type: 'enquiry_reopened' });
+    }
+    const messageId = await this.insertText(
+      tx,
+      conversationId,
+      me,
+      text,
+      body.first_message.client_msg_id,
+    );
+    await tx.execute(sql`
+      UPDATE conversations SET last_message_at = now(), homeowner_last_read_message_id = ${messageId}
+       WHERE id = ${conversationId}`);
+
+    const [ho] = (await tx.execute(sql`SELECT name FROM users WHERE id = ${me}`)) as unknown as {
+      name: string | null;
+    }[];
+    if (outcome.action === 'append') {
+      await this.notifyMessage(
+        tx,
+        conversationId,
+        pro.user_id,
+        'professional',
+        ho?.name ?? firstName(null),
+        me,
+      );
+    } else {
+      await this.notifications.emit(tx, {
+        userId: pro.user_id,
+        copy: ntf16NewEnquiry(firstName(ho?.name ?? null), conversationId),
+        entity: { type: 'conversation', id: conversationId },
+        dedupeKey: ntf16DedupeKey(conversationId, messageId),
+        actorUserId: me,
+      });
+      await this.audit.write(tx, {
+        actor: { actorType: 'user', actorId: me },
+        action:
+          outcome.action === 'create' ? 'conversation.enquiry_created' : 'conversation.reopened',
+        entityType: 'conversation',
+        entityId: conversationId,
+        after: {
+          professional_id: pro.id,
+          category_id: body.category_id ?? null,
+          locality_id: body.locality_id ?? null,
+        },
+      });
+    }
+    const { row, viewer } = await this.participant(tx, actor, conversationId);
+    await this.events.write(tx, { userId: me, role: 'homeowner' }, 'enquiry_created', {
+      conversation_id: conversationId,
+      professional_id: pro.id,
+      category_id: row.category?.id ?? null,
+      locality_id: row.locality?.id ?? null,
+      is_new_conversation: outcome.action === 'create',
+      attachment_count: 0,
+    });
+    const message = toMessage(await loadMessage(tx, messageId), me);
+    return {
+      status: outcome.action === 'append' ? 200 : 201,
+      messageId,
+      body: {
+        conversation: await toDetail(row, viewer, this.storage, limits.reenquiry_after_days),
+        message,
+      },
+    };
+  }
+
+  private async checkActive(
+    tx: Tx,
+    table: 'categories' | 'localities',
+    activeSql: string,
+    id: string | undefined,
+    field: string,
+  ) {
+    if (!id) return;
+    const rows = await tx.execute(
+      sql`SELECT 1 FROM ${sql.raw(table)} WHERE id = ${id} AND ${sql.raw(activeSql)}`,
+    );
+    if (rows.length === 0) throw new ApiError('VALIDATION_FAILED', { field, rule: 'not_active' });
+  }
+
+  private async dbNow(runner: Runner): Promise<Date> {
+    const [row] = (await runner.execute(sql`SELECT now() AS now`)) as unknown as { now: string }[];
+    return new Date(row!.now);
+  }
+
+  /** L-18: new or reopened enquiries in the rolling 24 hours (D-P9-15, MVP-D-060). */
+  private async checkEnquiryLimit(tx: Tx, me: string, now: Date, limit: number) {
+    const rows = (await tx.execute(sql`
+      SELECT greatest(created_at, coalesce(reopened_at, created_at)) AS started
+        FROM conversations
+       WHERE homeowner_user_id = ${me}
+         AND (created_at > now() - interval '24 hours' OR reopened_at > now() - interval '24 hours')`)) as unknown as {
+      started: string;
+    }[];
+    if (rows.length < limit) return;
+    const resetsAt = enquiryLimitResetsAt(
+      rows.map((r) => new Date(r.started)),
+      now,
+    );
+    const retryAfterS = Math.max(1, Math.ceil((resetsAt.getTime() - now.getTime()) / 1000));
+    throw new ApiError(
+      'ENQUIRY_LIMIT',
+      { retry_after_s: retryAfterS, resets_at: resetsAt.toISOString() },
+      undefined,
+      { 'Retry-After': String(retryAfterS) },
+    );
+  }
+
+  /** L-20: messages sent in the last hour, counted from the table (`messages_sender_idx`). */
+  async checkMessageRate(runner: Runner, me: string, now: Date, limit: number) {
+    const [row] = (await runner.execute(sql`
+      SELECT count(*)::int AS n, min(created_at) AS oldest FROM messages
+       WHERE sender_user_id = ${me} AND created_at > now() - interval '1 hour'`)) as unknown as {
+      n: number;
+      oldest: string | null;
+    }[];
+    if (Number(row?.n ?? 0) < limit) return;
+    const until = new Date(row!.oldest!).getTime() + HOUR_MS;
+    const retryAfterS = Math.max(1, Math.ceil((until - now.getTime()) / 1000));
+    throw new ApiError('RATE_LIMITED', { retry_after_s: retryAfterS }, undefined, {
+      'Retry-After': String(retryAfterS),
+    });
+  }
+
+  /** Inserts a text message; each insert takes its own clock time so order follows writes. */
+  async insertText(
+    tx: Tx,
+    conversationId: string,
+    sender: string,
+    body: string,
+    clientMsgId: string,
+  ) {
+    const rows = (await tx.execute(sql`
+      INSERT INTO messages (conversation_id, sender_user_id, kind, body, client_msg_id, created_at)
+      VALUES (${conversationId}, ${sender}, 'text', ${body}, ${clientMsgId}, clock_timestamp())
+      ON CONFLICT (sender_user_id, client_msg_id) WHERE client_msg_id IS NOT NULL DO NOTHING
+      RETURNING id`)) as unknown as { id: string }[];
+    // The same client_msg_id under another Idempotency-Key: the message already exists.
+    if (rows.length === 0)
+      throw new ApiError('VALIDATION_FAILED', { field: 'client_msg_id', rule: 'reused' });
+    return rows[0]!.id;
+  }
+
+  async systemLine(tx: Tx, conversationId: string, event: { type: string; reason_code?: string }) {
+    await tx.execute(sql`
+      INSERT INTO messages (conversation_id, kind, system_event, created_at)
+      VALUES (${conversationId}, 'system', ${JSON.stringify(event)}::jsonb, clock_timestamp())`);
+  }
+
+  /**
+   * NTF-17 to the other participant (D-P9-18): keyed by the first message they have not read, so
+   * a burst leaves one unread row per conversation; a new row comes only after they read.
+   */
+  async notifyMessage(
+    tx: Tx,
+    conversationId: string,
+    recipientUserId: string,
+    recipientSide: ParticipantSide,
+    senderName: string,
+    senderUserId: string,
+  ) {
+    const marker =
+      recipientSide === 'homeowner'
+        ? sql.raw('c.homeowner_last_read_message_id')
+        : sql.raw('c.professional_last_read_message_id');
+    const [first] = (await tx.execute(sql`
+      SELECT m.id FROM conversations c
+        JOIN messages m ON m.conversation_id = c.id
+        LEFT JOIN messages mk ON mk.id = ${marker}
+       WHERE c.id = ${conversationId} AND m.sender_user_id = ${senderUserId}
+         AND (mk.id IS NULL OR (m.created_at, m.id) > (mk.created_at, mk.id))
+       ORDER BY m.created_at, m.id LIMIT 1`)) as unknown as { id: string }[];
+    if (!first) return;
+    await this.notifications.emit(tx, {
+      userId: recipientUserId,
+      copy: ntf17NewMessage(senderName, conversationId),
+      entity: { type: 'conversation', id: conversationId },
+      dedupeKey: ntf17DedupeKey(conversationId, first.id),
+      actorUserId: senderUserId,
+    });
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // GET /conversations
+
+  async list(actor: UserActor, query: ConversationsQuery): Promise<ConversationList> {
+    const side: ParticipantSide = actor.activeRole ?? 'homeowner';
+    const filter = query.filter ?? 'all';
+    if (filter === 'consultations') {
+      throw new ApiError('VALIDATION_FAILED', { field: 'filter', rule: 'consultations_cut' });
+    }
+    if (filter === 'new' && side !== 'professional') {
+      throw new ApiError('VALIDATION_FAILED', { field: 'filter', rule: 'professional_only' });
+    }
+    const me = actor.userId;
+    const limit = query.limit ?? 20;
+    const mine = side === 'homeowner' ? sql`c.homeowner_user_id = ${me}` : sql`pr.user_id = ${me}`;
+    const hash = inputHash({ side, filter });
+    const after = query.cursor ? decodeCursor(this.cursorKey, query.cursor, hash) : null;
+
+    let where = sql`${mine}`;
+    let order;
+    if (filter === 'new') {
+      where = sql`${where} AND c.status = 'new'`;
+      order = sql`coalesce(c.reopened_at, c.created_at), c.id`;
+      if (after) {
+        where = sql`${where} AND (coalesce(c.reopened_at, c.created_at), c.id) >
+                                 (${after.k[0] as string}::timestamptz, ${after.id}::uuid)`;
+      }
+    } else {
+      order = sql`coalesce(c.last_message_at, c.created_at) DESC, c.id DESC`;
+      if (after) {
+        where = sql`${where} AND (coalesce(c.last_message_at, c.created_at), c.id) <
+                                 (${after.k[0] as string}::timestamptz, ${after.id}::uuid)`;
+      }
+    }
+    const rows = (await this.db.db.execute(sql`
+      SELECT ${conversationColumns(me)},
+             to_char(coalesce(${filter === 'new' ? sql.raw('c.reopened_at') : sql.raw('c.last_message_at')}, c.created_at)
+                     AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS sort_at
+      ${CONVERSATION_JOINS}
+      WHERE ${where}
+      ORDER BY ${order}
+      LIMIT ${limit + 1}`)) as unknown as (ConversationRow & { sort_at: string })[];
+    const page = rows.slice(0, limit);
+    const viewer: Viewer = { userId: me, side, state: memberState(actor.status) };
+    const data = await Promise.all(page.map((r) => toSummary(r, viewer, this.storage)));
+    const last = page.at(-1);
+    const [meta] = (await this.db.db.execute(sql`
+      SELECT count(*) FILTER (WHERE EXISTS (
+               SELECT 1 FROM messages um
+                 LEFT JOIN messages mk ON mk.id = ${side === 'homeowner' ? sql.raw('c.homeowner_last_read_message_id') : sql.raw('c.professional_last_read_message_id')}
+                WHERE um.conversation_id = c.id AND um.moderation_hidden_at IS NULL
+                  AND um.sender_user_id IS DISTINCT FROM ${me}
+                  AND (mk.id IS NULL OR (um.created_at, um.id) > (mk.created_at, mk.id))))::int AS unread,
+             count(*) FILTER (WHERE c.status = 'new')::int AS new_total
+        FROM conversations c JOIN professionals pr ON pr.id = c.professional_id
+       WHERE ${mine}`)) as unknown as { unread: number; new_total: number }[];
+    return {
+      data,
+      next_cursor:
+        rows.length > limit && last
+          ? encodeCursor(this.cursorKey, { k: [last.sort_at], id: last.id }, hash)
+          : null,
+      meta: {
+        unread_conversations: Number(meta?.unread ?? 0),
+        new_total: side === 'professional' ? Number(meta?.new_total ?? 0) : null,
+      },
+    };
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // GET /conversations/{id}
+
+  async get(actor: UserActor, id: string): Promise<ConversationDetail> {
+    const { row, viewer } = await this.participant(this.db.db, actor, id);
+    const limits = await this.limits();
+    return toDetail(row, viewer, this.storage, limits.reenquiry_after_days);
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // GET /conversations/{id}/messages
+
+  async messages(actor: UserActor, id: string, query: MessagesQuery): Promise<MessageList> {
+    await this.participant(this.db.db, actor, id);
+    const me = actor.userId;
+    const [clock] = (await this.db.db.execute(
+      sql`SELECT ${sql.raw(`to_char((now() - interval '${POLL_OVERLAP_S} seconds') AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`)} AS t`,
+    )) as unknown as { t: string }[];
+    const serverTime = clock!.t;
+
+    if (query.since) {
+      const rows = (await this.db.db.execute(sql`
+        SELECT ${MESSAGE_COLUMNS} FROM messages m
+         WHERE m.conversation_id = ${id} AND m.created_at > ${query.since}::timestamptz
+         ORDER BY m.created_at, m.id
+         LIMIT ${Math.min(query.limit ?? POLL_MAX, POLL_MAX)}`)) as unknown as MessageRow[];
+      return {
+        data: rows.map((r) => toMessage(r, me)),
+        next_cursor: null,
+        server_time: serverTime,
+      };
+    }
+
+    const limit = query.limit ?? HISTORY_PAGE;
+    const hash = inputHash({ conversation: id });
+    const after = query.cursor ? decodeCursor(this.cursorKey, query.cursor, hash) : null;
+    const before = after
+      ? sql`AND (m.created_at, m.id) < (${after.k[0] as string}::timestamptz, ${after.id}::uuid)`
+      : sql``;
+    const rows = (await this.db.db.execute(sql`
+      SELECT ${MESSAGE_COLUMNS},
+             to_char(m.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS sort_at
+        FROM messages m
+       WHERE m.conversation_id = ${id} ${before}
+       ORDER BY m.created_at DESC, m.id DESC
+       LIMIT ${limit + 1}`)) as unknown as (MessageRow & { sort_at: string })[];
+    const page = rows.slice(0, limit);
+    const oldest = page.at(-1);
+    return {
+      // Newest page first; rows oldest first within the page (08 line 1785).
+      data: page.reverse().map((r) => toMessage(r, me)),
+      next_cursor:
+        rows.length > limit && oldest
+          ? encodeCursor(this.cursorKey, { k: [oldest.sort_at], id: oldest.id }, hash)
+          : null,
+      server_time: serverTime,
+    };
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // POST /conversations/{id}/read
+
+  async markRead(actor: UserActor, id: string, body: MarkRead): Promise<void> {
+    await this.db.db.transaction(async (tx) => {
+      const { viewer } = await this.participant(tx, actor, id, true);
+      const [message] = (await tx.execute(sql`
+        SELECT id FROM messages WHERE id = ${body.last_read_message_id} AND conversation_id = ${id}`)) as unknown as {
+        id: string;
+      }[];
+      if (!message) {
+        throw new ApiError('VALIDATION_FAILED', {
+          field: 'last_read_message_id',
+          rule: 'not_in_conversation',
+        });
+      }
+      const column = sql.raw(
+        viewer.side === 'homeowner'
+          ? 'homeowner_last_read_message_id'
+          : 'professional_last_read_message_id',
+      );
+      // Forward only: the marker never moves back to an earlier message (08 line 1821).
+      await tx.execute(sql`
+        UPDATE conversations c SET ${column} = ${message.id}
+         WHERE c.id = ${id}
+           AND (c.${column} IS NULL OR (SELECT (n.created_at, n.id) > (o.created_at, o.id)
+                                          FROM messages n, messages o
+                                         WHERE n.id = ${message.id} AND o.id = c.${column}))`);
+      // The caller's unread NTF-16 and NTF-17 rows for this conversation (D-P9-17).
+      await tx.execute(sql`
+        UPDATE notifications SET read_at = now()
+         WHERE user_id = ${actor.userId} AND entity_type = 'conversation' AND entity_id = ${id}
+           AND event_code IN ('NTF-16', 'NTF-17') AND read_at IS NULL`);
+    });
+  }
+}
