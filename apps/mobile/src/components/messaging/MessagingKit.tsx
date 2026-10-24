@@ -32,6 +32,7 @@ export const KIT_ROW: ConversationSummary = {
   origin: 'enquiry',
   counterpart: KIT_PRO,
   category: null,
+  locality: null,
   last_message: {
     snippet: 'Which rooms get the morning light?',
     kind: 'text',
@@ -43,6 +44,7 @@ export const KIT_ROW: ConversationSummary = {
   can_send: true,
   has_open_consultation: false,
   created_at: NOW,
+  enquiry_at: NOW,
 };
 const message = (over: Partial<Message>): Message => ({
   id: id(10),

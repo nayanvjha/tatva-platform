@@ -1,29 +1,38 @@
 import type { ConversationSummary } from '@tatva/contracts';
 import { messagePreview } from '@tatva/core';
-import { CircleSlash, Inbox, Lock } from 'lucide-react-native';
+import { CircleSlash, Lock } from 'lucide-react-native';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { inboxTime } from '@/lib/dates';
+import { inboxTime, waitingAge } from '@/lib/dates';
 import { color, size, space } from '@/theme';
-import { Avatar, Badge, StatusPill, VerifiedBadge } from '../Display';
+import { Avatar, Badge, StatusPill, Tag, VerifiedBadge } from '../Display';
 import { Text } from '../Text';
 import { ROW } from './copy';
 
 /**
  * ConversationRow (kit `convrow`, 51.1): avatar, name, the verified mark, one line of preview and
- * the time. One pill at most, and it replaces the preview (Declined, Closed; the professional's
- * New). Unread is weight, a darker preview and a bronze count. A former member has a neutral
- * avatar and no badge. The row is one button whose name says it all.
+ * the time. One pill at most, and it replaces the preview (Declined, Closed). A professional's
+ * new enquiry carries the "Enquiry" tag after the name and a context line ("{trade}, {area}", or
+ * the area alone, or no line; never "Unknown"). In New enquiries and on P-10 the time reads
+ * "Waiting {age}" from when the enquiry started, in neutral caption text. Unread is weight, a
+ * darker preview and a bronze count. A former member has a neutral avatar and no badge. The row
+ * is one button whose name says it all.
  */
 export function ConversationRow({
   conversation: c,
   onPress,
   showNewPill = false,
+  showContext = showNewPill,
+  waiting = false,
   now = new Date(),
 }: {
   conversation: ConversationSummary;
   onPress: () => void;
-  /** The professional's New enquiries pill (M-01 professional). */
+  /** The professional's "Enquiry" tag on a new enquiry (M-01 professional). */
   showNewPill?: boolean;
+  /** The trade and area line under a new enquiry's name (M-01; not on P-10). */
+  showContext?: boolean;
+  /** "Waiting {age}" in place of the time (New enquiries, P-10). */
+  waiting?: boolean;
   now?: Date;
 }) {
   const cp = c.counterpart;
@@ -35,15 +44,18 @@ export function ConversationRow({
       : (cp.name ?? ROW.formerMember);
   const verified = cp.kind === 'professional' && !former;
   const unread = c.unread_count;
-  const time = inboxTime(c.last_message_at ?? c.created_at, now);
+  const isNew = c.status === 'new' && !former;
+  const time =
+    waiting && isNew
+      ? ROW.waiting(waitingAge(c.enquiry_at, now))
+      : inboxTime(c.last_message_at ?? c.created_at, now);
+  const tag = showNewPill && isNew;
+  const context =
+    tag && showContext
+      ? [c.category?.name, c.locality?.name].filter(Boolean).join(', ') || null
+      : null;
   const pill =
-    c.status === 'declined'
-      ? ROW.declined
-      : c.status === 'closed' || former
-        ? ROW.closed
-        : showNewPill && c.status === 'new'
-          ? ROW.newEnquiry
-          : null;
+    c.status === 'declined' ? ROW.declined : c.status === 'closed' || former ? ROW.closed : null;
   const preview = c.last_message
     ? messagePreview({
         kind: c.last_message.kind,
@@ -54,7 +66,7 @@ export function ConversationRow({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={ROW.a11y(name, verified, unread, time)}
+      accessibilityLabel={ROW.a11y(name, verified, unread, time, tag ? ROW.newEnquiry : null)}
       onPress={onPress}
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}
     >
@@ -68,16 +80,22 @@ export function ConversationRow({
             {name}
           </Text>
           {verified ? <VerifiedBadge compact /> : null}
-          <Text variant="caption" tone="secondary" style={styles.time}>
+          {tag ? <Tag label={ROW.newEnquiry} /> : null}
+          <Text variant="caption" tone="secondary" style={[styles.time, styles.tabular]}>
             {time}
           </Text>
         </View>
+        {context ? (
+          <Text variant="caption" tone="secondary" numberOfLines={1}>
+            {context}
+          </Text>
+        ) : null}
         <View style={styles.line}>
           {pill ? (
             <StatusPill
               label={pill}
-              tone={pill === ROW.newEnquiry ? 'info' : 'neutral'}
-              icon={pill === ROW.declined ? CircleSlash : pill === ROW.closed ? Lock : Inbox}
+              tone="neutral"
+              icon={pill === ROW.declined ? CircleSlash : Lock}
             />
           ) : (
             <Text
@@ -111,5 +129,6 @@ const styles = StyleSheet.create({
   line: { flexDirection: 'row', alignItems: 'center', gap: space[8] },
   name: { flexShrink: 1 },
   time: { marginLeft: 'auto' },
+  tabular: { fontVariant: ['tabular-nums'] },
   preview: { flex: 1 },
 });

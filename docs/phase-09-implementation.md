@@ -169,7 +169,39 @@ Nothing ran on the laptop (founder rule): every part is proved by jest and shown
 | `src/lib/enquiry-screens.test.tsx` | 16 | Default with prefilled trade and privacy line; countdown and too short; send with the trade, key, replace to the conversation and draft cleared; network failure keeps text and reuses the key and `client_msg_id`; limit with time and "Go to messages"; wait date; 422 and 404 replace the form; role offer; draft restored; discard dialog; phone notice then send as typed; `messageTarget`; contact bar open and waiting; return path; error mapping |
 | `src/lib/profile-screens.test.tsx` | 3 updated | P8 placeholders replaced: the homeowner opens M-03, guests return to M-03 from H-32 and H-34 |
 
-## For phase 4.7
+## Phase 4.7 (25 October 2026): the inbox, the tab badge, P-10 and H-11
+
+| Task | What was built | Status |
+|---|---|---|
+| Contract and API | `ConversationSummary` gains `locality` and `enquiry_at` (D-P9-72); `toSummary` fills both; OpenAPI regenerated; e2e asserts the list fields and that a reopened enquiry waits from the reopening | IMPLEMENTED |
+| Data | `apps/mobile/src/lib/inbox.ts`: `inboxApi.list`, `useInbox(owner, filter)` (focus, foreground and pull; Load more; in-memory snapshot per member and side, D-P9-71), the badge store (`useUnreadBadge`, `refreshBadge`, `useBadgeRefresh`, `markConversationRead`), D-P9-75 | IMPLEMENTED |
+| M-01 | `components/messaging/InboxScreen.tsx` on `(tabs)/messages.tsx`: homeowner list; professional chips "All" and "New enquiries {n}" (opened on New by `?filter=new`); first run per role and verification; New cleared; six skeleton rows; refresh failed per role; error per role (code TVA-MSG-503 for professionals); offline with and without rows; Load more. `app/messages/on-hold.tsx` from A-17 (D-P9-74) | IMPLEMENTED |
+| Row | `ConversationRow`: "Enquiry" tag, context line, "Waiting {age}" (`waitingAge` in `lib/dates.ts`), tabular time (D-P9-73) | IMPLEMENTED |
+| Tab badge | `(tabs)/_layout.tsx` passes the unread count to `TabIcon` (9+) | IMPLEMENTED |
+| P-10 | `components/messaging/EnquiryBlock.tsx` in the `enquiries` slot (D-P9-76) | IMPLEMENTED |
+| H-11 | `conversations` slot first in `HomeownerHome` (D-P9-77) | IMPLEMENTED |
+| Opened from | Rows push `/messages/[id]` with `from` M-01, P-10 or H-11 for `conversation_opened` in 4.8 | IMPLEMENTED |
+| Maestro | `apps/mobile/.maestro/inbox.yaml` written, not run (founder rule) | IMPLEMENTED |
+
+### Tests added
+
+| Suite | Tests | Covers |
+|---|---|---|
+| `src/lib/inbox-screens.test.tsx` | 21 | Homeowner default and badge, first run, loading, open row (read at once, badge drop, `from`), error, offline empty, refresh failed, offline cached, cache per member, Load more; professional chips, tag and context, New with Waiting, `?filter=new` and Show all, empty verified and not verified, error code, refresh failed; on-hold inbox; badge refresh; P-10 block and its offline Reply |
+| `src/components/kit-p9.test.tsx` | 1 changed, 1 added | Enquiry tag with preview and context; Waiting and no empty context line |
+| `src/lib/home-screens.test.tsx` | 1 added | P-10 with new enquiries (focus mock now runs on mount) |
+| `src/lib/home-h10.test.tsx` | 2 added | H-11 rows, `from`, All messages; absent without conversations |
+| `src/lib/suspended.test.tsx` | 1 changed | "Read your messages" opens the read-only inbox |
+| `src/lib/discover-screens.test.tsx` | 1 changed | Tab sets compared as sets (the badge refresh re-renders) |
+| `apps/api/test/conversations.e2e.test.ts` | 2 changed | `locality`, `enquiry_at` and the reopened wait |
+
+## For phase 4.8
+
+- Replace the interim `app/messages/[id].tsx` with full M-02; read the `from` param for `conversation_opened`.
+- Rows opened from M-01, P-10 and H-11 already call `markConversationRead`; M-02's `POST /read` keeps the server in step, and `refreshBadge()` after it keeps the tab honest when M-02 is opened from elsewhere (a link, M-03).
+- On a suspended account M-02 opened from `/messages/on-hold` is read-only (`can_send` false from the API).
+
+## For phase 4.7 (done)
 
 - The inbox reads `GET /conversations` (add `messagingApi.list`), its rows are `ConversationRow`, the tab badge is `TabIcon badge` from `meta.unread_conversations`.
 - `/messages` is the tab route (M-03's "Go to messages" replaces to it).

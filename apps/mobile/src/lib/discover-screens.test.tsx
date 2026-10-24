@@ -656,10 +656,14 @@ describe('H-31 results and filters', () => {
 });
 
 describe('tab sets (D-P8-31)', () => {
-  const visible = () =>
-    mockTabScreens
-      .filter((s) => !('href' in s.options && s.options.href === null))
-      .map((s) => String(s.options.title));
+  // A re-render (the Messages badge refresh) records the screens again: the set is what counts.
+  const visible = () => [
+    ...new Set(
+      mockTabScreens
+        .filter((s) => !('href' in s.options && s.options.href === null))
+        .map((s) => String(s.options.title)),
+    ),
+  ];
 
   it('professionals see Discover (P8.3-08)', () => {
     mockAuth.state = {
@@ -671,8 +675,9 @@ describe('tab sets (D-P8-31)', () => {
   });
   it('homeowners and guests keep theirs', () => {
     mockAuth.state = { kind: 'signed_in', me: ME };
-    show(<TabsLayout />);
+    const first = show(<TabsLayout />);
     expect(visible()).toEqual(['Home', 'Discover', 'Messages', 'Account']);
+    first.unmount();
     mockTabScreens.length = 0;
     mockAuth.state = { kind: 'signed_out' };
     show(<TabsLayout />);

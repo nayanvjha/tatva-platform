@@ -73,6 +73,9 @@ describe('A-17 suspended account', () => {
     expect(screen.getByText(/Placeholder: support contact/)).toBeTruthy();
     fireEvent.press(screen.getByRole('button', { name: 'Delete my account' }));
     expect(mockPush).toHaveBeenCalledWith('/account/delete');
+    // Messages stay readable (MVP-D-080): the read-only M-01.
+    fireEvent.press(screen.getByRole('button', { name: 'Read your messages' }));
+    expect(mockPush).toHaveBeenCalledWith('/messages/on-hold');
     await waitFor(() => expect(mockAuth.setMe).toHaveBeenCalledWith(suspendedPro));
     expect(mockReplace).not.toHaveBeenCalled();
   });

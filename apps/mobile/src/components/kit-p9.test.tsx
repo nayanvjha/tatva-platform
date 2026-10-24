@@ -113,7 +113,7 @@ describe('ConversationRow (51.1)', () => {
     expect(screen.queryByText('Verified')).toBeNull();
   });
 
-  it('shows the professional New pill and 99+ counts', () => {
+  it('tags a professional new enquiry, keeps the preview, adds the context line and 99+', () => {
     wrap(
       <ConversationRow
         conversation={{
@@ -121,14 +121,38 @@ describe('ConversationRow (51.1)', () => {
           status: 'new',
           unread_count: 120,
           counterpart: { kind: 'homeowner', name: 'Ritu Sharma', is_former_member: false },
+          category: { id: KIT_ROW.id, slug: 'interior-designer', name: 'Interior Designer' },
+          locality: { id: KIT_ROW.id, slug: 'sector-56', name: 'Sector 56' },
         }}
         showNewPill
         onPress={jest.fn()}
         now={NOW}
       />,
     );
-    expect(screen.getByText('New')).toBeTruthy();
+    expect(screen.getByText('Enquiry')).toBeTruthy();
+    expect(screen.getByText('Interior Designer, Sector 56')).toBeTruthy();
+    expect(screen.getByText('Which rooms get the morning light?')).toBeTruthy();
     expect(screen.getByText('99+', { includeHiddenElements: true })).toBeTruthy();
+  });
+
+  it('reads "Waiting {age}" from when the enquiry started and drops an empty context line', () => {
+    wrap(
+      <ConversationRow
+        conversation={{
+          ...KIT_ROW,
+          status: 'new',
+          counterpart: { kind: 'homeowner', name: 'Aditya Kapoor', is_former_member: false },
+          enquiry_at: new Date(NOW.getTime() - 5 * 3_600_000).toISOString(),
+        }}
+        showNewPill
+        waiting
+        onPress={jest.fn()}
+        now={NOW}
+      />,
+    );
+    expect(screen.getByText('Waiting 5 h')).toBeTruthy();
+    expect(screen.queryByText(/Unknown/)).toBeNull();
+    expect(screen.getByLabelText(/Aditya Kapoor, Enquiry/)).toBeTruthy();
   });
 });
 

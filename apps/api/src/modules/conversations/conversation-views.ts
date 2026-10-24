@@ -208,12 +208,14 @@ export async function toSummary(
     origin: row.origin,
     counterpart: await counterpartOf(row, viewer, storage),
     category: row.category,
+    locality: row.locality,
     last_message: lastMessageOf(row, viewer.userId),
     last_message_at: row.last_message_at,
     unread_count: Number(row.unread_count),
     can_send: readOnlyOf(row, viewer) === null,
     has_open_consultation: false,
     created_at: row.created_at,
+    enquiry_at: row.reopened_at ?? row.created_at,
   };
 }
 
@@ -237,7 +239,6 @@ export async function toDetail(
       : null;
   return {
     ...(await toSummary(row, viewer, storage)),
-    locality: row.locality,
     declined,
     reenquiry_after: after,
     read_only_reason: readOnlyOf(row, viewer),

@@ -1,16 +1,6 @@
-import { MessageCircle } from 'lucide-react-native';
-import { EmptyState } from '@/components/EmptyState';
-import { Screen } from '@/components/Screen';
+import { InboxScreen } from '@/components/messaging/InboxScreen';
 
-/** M-01 Inbox is built with enquiries and messaging (P9). */
+/** M-01 Inbox for the active role (P9, phase 4.7). */
 export default function MessagesScreen() {
-  return (
-    <Screen title="Messages">
-      <EmptyState
-        icon={MessageCircle}
-        title="No conversations yet"
-        body="Conversations with professionals and homeowners appear here once messaging opens."
-      />
-    </Screen>
-  );
+  return <InboxScreen />;
 }

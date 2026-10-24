@@ -3,6 +3,9 @@ import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useRef, useState, type ReactNode } from 'react';
 import { Linking, ScrollView, StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
+import { H11 } from '@/components/messaging/copy';
+import { ConversationRow } from '@/components/messaging/ConversationRow';
+import { openConversation } from '@/components/messaging/InboxScreen';
 import { HOME } from '@/components/discovery/copy';
 import {
   ProfessionalCard,
@@ -24,15 +27,17 @@ import { discoveryApi, useListedTrades, usePublicRead } from '@/lib/discovery';
 import { siteUrl } from '@/lib/links';
 import { useProfessionalRole } from '@/lib/pro-onboarding';
 import { useSignInFlow } from '@/lib/sign-in-flow';
-import { color, radius, space } from '@/theme';
+import { color, radius, size, space } from '@/theme';
 
 const SCREEN = 'H-10';
 /** With one or two professionals the rail is not drawn and "See all" is absent (H-10 frame). */
 const RAIL_FROM = 3;
+/** H-11 "Conversation only": at most two rows (tatva-home-navigation). */
+const H11_ROWS = 2;
 
 /** One block of Home. A1 (hub redesign) replaces or adds slots without rewriting the screen. */
 export interface HomeSlot {
-  key: 'area' | 'search' | 'trades' | 'near_you' | 'how_it_works';
+  key: 'conversations' | 'area' | 'search' | 'trades' | 'near_you' | 'how_it_works';
   node: ReactNode;
 }
 
@@ -43,8 +48,8 @@ function openDiscover(params: { category?: string; area?: 'all' } = {}) {
 /**
  * H-10 Home, the basic homeowner face (prompt 07.1; P8 phase 3.8): greeting, purpose line, the
  * search link into H-31, the H-04 area card until it is answered, the trades row, "Verified
- * professionals near {area}" as a lead card and a rail, and "How Tatva works". H-11 waits for
- * conversations (P9, D-P8-40), so every homeowner sees this face. The blocks are ordered slots
+ * professionals near {area}" as a lead card and a rail, and "How Tatva works". Since P9 the
+ * H-11 "Pick up where you left off" slot leads once conversations exist (D-P8-40). The blocks are ordered slots
  * (`HomeSlot`) so the Amendment A hub can replace them. Tiles, bands, Shop and the cart are A1.
  */
 export function HomeownerHome() {
@@ -144,22 +149,57 @@ export function HomeownerHome() {
     );
   }
 
-  const slots: HomeSlot[] = [
-    {
-      key: 'search',
+  const conversations = (feed?.conversations ?? []).slice(0, H11_ROWS);
+  const slots: HomeSlot[] = [];
+  if (conversations.length > 0)
+    // H-11 "Pick up where you left off" (D-P8-40, P9.13): conversation rows only; order, board
+    // and AI rows join with Amendment A (A3, A7, A9).
+    slots.push({
+      key: 'conversations',
       node: (
-        <SearchField
-          value=""
-          onChangeText={() => undefined}
-          label={HOME.searchLabel}
-          placeholder={HOME.search}
-          onPressLink={() => router.push({ pathname: '/discover/results', params: { focus: '1' } })}
-          disabled={offline}
-          disabledReason="Search needs a connection."
-        />
+        <View style={styles.section}>
+          <Text variant="title2" accessibilityRole="header">
+            {H11.title}
+          </Text>
+          {(offline || read.fromCache) && read.loadedAt ? (
+            <Text variant="caption" tone="tertiary">
+              {`Last updated ${formatTime(read.loadedAt)}`}
+            </Text>
+          ) : null}
+          <View style={styles.conversations} accessibilityRole="list">
+            {conversations.map((c) => (
+              <View key={c.id}>
+                <ConversationRow conversation={c} onPress={() => openConversation(c, 'H-11')} />
+                <Divider />
+              </View>
+            ))}
+          </View>
+          <View style={styles.start}>
+            <Button
+              label={H11.allMessages}
+              variant="tertiary"
+              size="sm"
+              fullWidth={false}
+              onPress={() => router.navigate('/messages')}
+            />
+          </View>
+        </View>
       ),
-    },
-  ];
+    });
+  slots.push({
+    key: 'search',
+    node: (
+      <SearchField
+        value=""
+        onChangeText={() => undefined}
+        label={HOME.searchLabel}
+        placeholder={HOME.search}
+        onPressLink={() => router.push({ pathname: '/discover/results', params: { focus: '1' } })}
+        disabled={offline}
+        disabledReason="Search needs a connection."
+      />
+    ),
+  });
   if (!me.onboarding.homeowner_done && !areaPromptHidden)
     slots.push({
       key: 'area',
@@ -297,6 +337,11 @@ const styles = StyleSheet.create({
   areaCard: { gap: space[8], backgroundColor: color.surfaceSelected, borderWidth: 0 },
   start: { alignSelf: 'flex-start', marginTop: space[4] },
   section: { gap: space[16], paddingTop: space[16] },
+  conversations: {
+    marginHorizontal: -size.gutter,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: color.borderSubtle,
+  },
   headingRow: { flexDirection: 'row', alignItems: 'flex-start', gap: space[8] },
   flex: { flex: 1, gap: space[4] },
   cards: { gap: space[12] },

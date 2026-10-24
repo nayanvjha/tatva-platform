@@ -208,6 +208,10 @@ describe('re-enquiry after a decline (ENQUIRY-007, D-P9-01)', () => {
       declined: null,
       read_only_reason: null,
     });
+    // "Waiting" counts from the reopening, not the first enquiry (M-01 New enquiries, P-10).
+    expect(Date.parse(reopened.conversation.enquiry_at)).toBeGreaterThan(
+      Date.parse(reopened.conversation.created_at),
+    );
     const kinds = await h.db.sql<{ kind: string; system_event: { type: string } | null }[]>`
       SELECT kind, system_event FROM messages WHERE conversation_id = ${id} ORDER BY created_at, id`;
     expect(kinds.map((m) => m.system_event?.type ?? m.kind)).toEqual([
@@ -274,6 +278,8 @@ describe('reading conversations (MSG-001, 002, 005, 006)', () => {
     expect(proList.data.map((c) => c.id)).toEqual([id]);
     expect(proList.data[0]).toMatchObject({
       status: 'new',
+      locality: null,
+      enquiry_at: created.conversation.created_at,
       unread_count: 1,
       counterpart: { kind: 'homeowner', name: 'Neha Bhatia', is_former_member: false },
       last_message: { kind: 'text', sender_is_me: false },

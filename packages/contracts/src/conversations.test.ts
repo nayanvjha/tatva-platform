@@ -118,6 +118,7 @@ describe('conversation contracts (P9, P12)', () => {
       can_send: false,
       has_open_consultation: false,
       created_at: now,
+      enquiry_at: now,
       locality: null,
       declined: { reason_code: 'fully_booked', note: null, declined_at: now },
       reenquiry_after: null,

@@ -11,13 +11,21 @@ export const ROW = {
   formerMember: 'Former member',
   declined: 'Declined',
   closed: 'Closed',
-  newEnquiry: 'New',
+  newEnquiry: 'Enquiry',
+  waiting: (age: string) => `Waiting ${age}`,
   callLink: 'Call link',
   /** Screen-reader name of a row (51.1 note). */
-  a11y: (name: string, verified: boolean, unread: number, time: string) =>
+  a11y: (
+    name: string,
+    verified: boolean,
+    unread: number,
+    time: string,
+    tag: string | null = null,
+  ) =>
     [
       name,
       verified ? 'verified' : null,
+      tag,
       unread > 0 ? `${unread} unread` : null,
       `last message ${time}`,
     ]
@@ -221,4 +229,54 @@ export const ENQUIRY = {
 export const CONTACT_P9 = {
   openConversation: 'Open conversation', // PROPOSED
   waiting: (first: string, date: string) => `You can message ${first} again from ${date}.`,
+} as const;
+
+/** M-01 Inbox, both faces (tatva-messaging-homeowner, tatva-messaging-professional, global states). */
+export const INBOX = {
+  title: 'Messages',
+  all: 'All',
+  newEnquiries: (n: number | null) => (n ? `New enquiries ${n > 99 ? '99+' : n}` : 'New enquiries'),
+  emptyHomeTitle: 'No messages yet',
+  emptyHomeBody: 'Find a professional and message them from their profile.',
+  discover: 'Discover professionals',
+  emptyProTitle: 'No conversations yet',
+  emptyProVerified: 'Enquiries from homeowners appear here.',
+  improvePortfolio: 'Improve your portfolio',
+  emptyProUnverified: "Homeowners can message you once you're verified.",
+  checkVerification: 'Check verification',
+  newEmpty: "No new enquiries. You're up to date.",
+  showAll: 'Show all',
+  refreshFailedHome: "We couldn't refresh your messages",
+  refreshFailedHomeBody: 'Showing what we last loaded.',
+  tryAgain: 'Try again',
+  refreshFailedPro: "Couldn't refresh.",
+  refreshFailedProBody: (time: string) => `Showing what we last loaded at ${time}.`, // PROPOSED in the sheet
+  retry: 'Retry',
+  errorHome: "We couldn't load your messages",
+  errorPro: 'We could not load your messages',
+  errorBody: 'Check your connection and try again.',
+  errorCode: 'TVA-MSG-503',
+  offlineTitle: "You're offline",
+  offlineBody: "Your messages will appear here when you're back online.",
+  lastUpdated: (time: string) => `Last updated ${time}`,
+  onHoldTitle: 'Your account is on hold',
+  onHoldBody: "You can read messages but can't reply.",
+  loadMore: 'Load more',
+  /** A-17 row into the read-only inbox. PROPOSED */
+  readMessages: 'Read your messages',
+} as const;
+
+/** P-10 "New enquiries" block (tatva-messaging-professional). */
+export const P10_ENQUIRIES = {
+  title: 'New enquiries',
+  waiting: (n: number) => `${n} waiting for your reply`,
+  oldest: (age: string) => `Oldest: ${age}`,
+  reply: 'Reply',
+  offline: 'Connect to the internet to continue.',
+} as const;
+
+/** H-11 conversations slot (tatva-home-navigation; heading PROPOSED in the sheet). */
+export const H11 = {
+  title: 'Pick up where you left off',
+  allMessages: 'All messages',
 } as const;

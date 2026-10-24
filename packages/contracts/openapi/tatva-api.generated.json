@@ -5531,6 +5531,30 @@
                   ],
                   "additionalProperties": false
                 },
+                "locality": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "slug": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "slug",
+                    "name"
+                  ],
+                  "additionalProperties": false
+                },
                 "last_message": {
                   "type": [
                     "object",
@@ -5588,6 +5612,10 @@
                 "created_at": {
                   "type": "string",
                   "format": "date-time"
+                },
+                "enquiry_at": {
+                  "type": "string",
+                  "format": "date-time"
                 }
               },
               "required": [
@@ -5596,12 +5624,14 @@
                 "origin",
                 "counterpart",
                 "category",
+                "locality",
                 "last_message",
                 "last_message_at",
                 "unread_count",
                 "can_send",
                 "has_open_consultation",
-                "created_at"
+                "created_at",
+                "enquiry_at"
               ],
               "additionalProperties": false
             },
@@ -5834,6 +5864,30 @@
                   ],
                   "additionalProperties": false
                 },
+                "locality": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "slug": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "slug",
+                    "name"
+                  ],
+                  "additionalProperties": false
+                },
                 "last_message": {
                   "type": [
                     "object",
@@ -5891,6 +5945,10 @@
                 "created_at": {
                   "type": "string",
                   "format": "date-time"
+                },
+                "enquiry_at": {
+                  "type": "string",
+                  "format": "date-time"
                 }
               },
               "required": [
@@ -5899,12 +5957,14 @@
                 "origin",
                 "counterpart",
                 "category",
+                "locality",
                 "last_message",
                 "last_message_at",
                 "unread_count",
                 "can_send",
                 "has_open_consultation",
-                "created_at"
+                "created_at",
+                "enquiry_at"
               ],
               "additionalProperties": false
             }
@@ -6099,6 +6159,30 @@
             ],
             "additionalProperties": false
           },
+          "locality": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "slug": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "slug",
+              "name"
+            ],
+            "additionalProperties": false
+          },
           "last_message": {
             "type": [
               "object",
@@ -6157,29 +6241,9 @@
             "type": "string",
             "format": "date-time"
           },
-          "locality": {
-            "type": [
-              "object",
-              "null"
-            ],
-            "properties": {
-              "id": {
-                "type": "string",
-                "format": "uuid"
-              },
-              "slug": {
-                "type": "string"
-              },
-              "name": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "id",
-              "slug",
-              "name"
-            ],
-            "additionalProperties": false
+          "enquiry_at": {
+            "type": "string",
+            "format": "date-time"
           },
           "declined": {
             "type": [
@@ -6254,13 +6318,14 @@
           "origin",
           "counterpart",
           "category",
+          "locality",
           "last_message",
           "last_message_at",
           "unread_count",
           "can_send",
           "has_open_consultation",
           "created_at",
-          "locality",
+          "enquiry_at",
           "declined",
           "reenquiry_after",
           "read_only_reason",
@@ -6428,6 +6493,30 @@
                 ],
                 "additionalProperties": false
               },
+              "locality": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "slug": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "slug",
+                  "name"
+                ],
+                "additionalProperties": false
+              },
               "last_message": {
                 "type": [
                   "object",
@@ -6486,29 +6575,9 @@
                 "type": "string",
                 "format": "date-time"
               },
-              "locality": {
-                "type": [
-                  "object",
-                  "null"
-                ],
-                "properties": {
-                  "id": {
-                    "type": "string",
-                    "format": "uuid"
-                  },
-                  "slug": {
-                    "type": "string"
-                  },
-                  "name": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "id",
-                  "slug",
-                  "name"
-                ],
-                "additionalProperties": false
+              "enquiry_at": {
+                "type": "string",
+                "format": "date-time"
               },
               "declined": {
                 "type": [
@@ -6583,13 +6652,14 @@
               "origin",
               "counterpart",
               "category",
+              "locality",
               "last_message",
               "last_message_at",
               "unread_count",
               "can_send",
               "has_open_consultation",
               "created_at",
-              "locality",
+              "enquiry_at",
               "declined",
               "reenquiry_after",
               "read_only_reason",

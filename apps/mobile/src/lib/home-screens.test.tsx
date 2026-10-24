@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import type { ProfessionalDashboard } from '@tatva/contracts';
+import type * as ReactModule from 'react';
 import * as SecureStore from 'expo-secure-store';
 import { Linking, useWindowDimensions } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -8,6 +9,7 @@ import { ToastProvider } from '@/components/Overlays';
 import type { VerificationBannerInput } from '@/components/verification/VerificationBanner';
 import type * as ApiModule from '@/lib/api';
 import { bannerInput, bannerRoute, greeting, homeChecklist, P10_SLOTS } from '@/lib/dashboard';
+import { resetInbox } from '@/lib/inbox';
 import { resetVerificationCache, verificationDraft } from '@/lib/verification';
 
 // Tests live outside src/app so expo-router never treats them as routes.
@@ -23,19 +25,25 @@ jest.mock('@/lib/api', () => {
 
 const mockPush = jest.fn<void, unknown[]>();
 let mockParams: Record<string, string> = {};
-jest.mock('expo-router', () => ({
-  router: {
-    push: (...a: unknown[]) => {
-      mockPush(...a);
+const mockNavigate = jest.fn<void, unknown[]>();
+jest.mock('expo-router', () => {
+  const { useEffect } = jest.requireActual<typeof ReactModule>('react');
+  return {
+    router: {
+      push: (...a: unknown[]) => {
+        mockPush(...a);
+      },
+      navigate: (...a: unknown[]) => mockNavigate(...a),
+      replace: jest.fn(),
+      back: jest.fn(),
+      canGoBack: () => true,
     },
-    replace: jest.fn(),
-    back: jest.fn(),
-    canGoBack: () => true,
-  },
-  Redirect: () => null,
-  useLocalSearchParams: () => mockParams,
-  useFocusEffect: () => undefined,
-}));
+    Redirect: () => null,
+    useLocalSearchParams: () => mockParams,
+    // Runs once on mount, as the first focus does.
+    useFocusEffect: (cb: () => void | (() => void)) => useEffect(cb, [cb]),
+  };
+});
 
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
   __esModule: true,
@@ -110,12 +118,20 @@ const PRO = {
   profile_missing_items: [],
 };
 
+/** New enquiries for the P-10 block (P9.13); the New filter answers oldest first. */
+let mockEnquiries: unknown[] = [];
 type Route = (opts?: RequestOpts) => Promise<unknown>;
 function serve(d: ProfessionalDashboard | Route, pro: Record<string, unknown> = PRO) {
   mockRequest.mockImplementation((path, opts) => {
     if (path === '/professionals/me/dashboard')
       return typeof d === 'function' ? d(opts) : Promise.resolve(d);
     if (path === '/professionals/me') return Promise.resolve(pro);
+    if (path.startsWith('/conversations?filter=new'))
+      return Promise.resolve({
+        data: mockEnquiries,
+        next_cursor: null,
+        meta: { unread_conversations: mockEnquiries.length, new_total: mockEnquiries.length },
+      });
     if (path === '/me/active-role' && opts?.method === 'PATCH')
       return Promise.resolve({ ...mockMe, active_role: 'professional' });
     return Promise.reject(new Error(`unexpected ${opts?.method ?? 'GET'} ${path}`));
@@ -182,6 +198,8 @@ beforeEach(async () => {
   mockSetMe.mockClear();
   mockParams = {};
   mockMe = { ...ME };
+  mockEnquiries = [];
+  resetInbox();
   resetVerificationCache();
   await SecureStore.deleteItemAsync('tatva.pro.p06-draft');
   act(() => netinfo().__emit({ isConnected: true, isInternetReachable: true }));
@@ -436,6 +454,43 @@ describe('P-10 professional home', () => {
     expect(screen.getByText('No enquiries yet.')).toBeTruthy();
     await press('Add a project');
     expect(mockPush).toHaveBeenLastCalledWith('/portfolio');
+  });
+
+  it('verified with new enquiries: the count, the oldest, two rows, and Reply', async () => {
+    const enquiry = (n: number, hours: number) => ({
+      id: `00000000-0000-4000-8000-00000000010${n}`,
+      status: 'new',
+      origin: 'enquiry',
+      counterpart: { kind: 'homeowner', name: `Ritu ${n}`, is_former_member: false },
+      category: null,
+      locality: null,
+      last_message: {
+        snippet: `We have a 3 BHK ${n}`,
+        kind: 'text',
+        sender_is_me: false,
+        created_at: new Date(Date.now() - hours * 3_600_000).toISOString(),
+      },
+      last_message_at: new Date(Date.now() - hours * 3_600_000).toISOString(),
+      unread_count: 1,
+      can_send: true,
+      has_open_consultation: false,
+      created_at: new Date(Date.now() - hours * 3_600_000).toISOString(),
+      enquiry_at: new Date(Date.now() - hours * 3_600_000).toISOString(),
+    });
+    mockEnquiries = [enquiry(1, 5), enquiry(2, 2), enquiry(3, 1)];
+    await open(dash('verified', { counts: { profile_views_7d: 38, enquiries_7d: 4 } }), {
+      ...PRO,
+      verification_status: 'verified',
+    });
+    expect(screen.queryByText('No enquiries yet.')).toBeNull();
+    expect(screen.getByText('3 waiting for your reply')).toBeTruthy();
+    expect(screen.getByText('Oldest: 5 h')).toBeTruthy();
+    expect(screen.getByText('We have a 3 BHK 1')).toBeTruthy();
+    expect(screen.getByText('We have a 3 BHK 2')).toBeTruthy();
+    expect(screen.queryByText('We have a 3 BHK 3')).toBeNull();
+    expect(slots()[0]).toBe('enquiries');
+    await press('Reply');
+    expect(mockNavigate).toHaveBeenCalledWith({ pathname: '/messages', params: { filter: 'new' } });
   });
 
   it('verified, no enquiries yet, later session: the wordmark alone, no chip', async () => {

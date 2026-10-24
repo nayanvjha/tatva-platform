@@ -54,3 +54,15 @@ export function inboxTime(value: string | Date, now: Date = new Date()): string 
   const short = `${DAYS[d.getUTCDay()]} ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`;
   return d.getUTCFullYear() === today.getUTCFullYear() ? short : `${short} ${d.getUTCFullYear()}`;
 }
+
+/**
+ * How long an enquiry has waited (M-01 New enquiries, P-10): "40 min", "5 h", then "3 d"
+ * (days PROPOSED). Neutral words, never a countdown.
+ */
+export function waitingAge(since: string | Date, now: Date = new Date()): string {
+  const minutes = Math.max(1, Math.floor((now.getTime() - new Date(since).getTime()) / 60_000));
+  if (minutes < 60) return `${minutes} min`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 48) return `${hours} h`;
+  return `${Math.floor(hours / 24)} d`;
+}

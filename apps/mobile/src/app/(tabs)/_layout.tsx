@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SessionCheck } from '@/components/SignInParts';
 import { TabIcon, tabBarOptions } from '@/components/TabBar';
 import { useAuth } from '@/lib/auth';
+import { useBadgeRefresh, useUnreadBadge } from '@/lib/inbox';
 import { homeFor, useSignInFlow } from '@/lib/sign-in-flow';
 
 /**
@@ -17,6 +18,10 @@ export default function TabsLayout() {
   const { state } = useAuth();
   const { browsing } = useSignInFlow();
   const role = state.kind === 'signed_in' ? state.me.active_role : null;
+  // The Messages badge counts conversations with unread messages for the active role (D-P9-19).
+  const badgeKey = state.kind === 'signed_in' && role ? `${state.me.id}|${role}` : null;
+  useBadgeRefresh(badgeKey);
+  const unread = useUnreadBadge();
   // A-02: the session check shows the wordmark only; signed out starts on Welcome until the guest
   // chooses "Browse without signing in".
   if (state.kind === 'loading') return <SessionCheck />;
@@ -57,7 +62,9 @@ export default function TabsLayout() {
         options={{
           title: 'Messages',
           ...show(role !== null),
-          tabBarIcon: ({ focused }) => <TabIcon icon={MessageCircle} focused={focused} />,
+          tabBarIcon: ({ focused }) => (
+            <TabIcon icon={MessageCircle} focused={focused} badge={unread} />
+          ),
         }}
       />
       <Tabs.Screen

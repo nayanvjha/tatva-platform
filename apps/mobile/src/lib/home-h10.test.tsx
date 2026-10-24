@@ -324,6 +324,67 @@ describe('H-10 Home, basic face', () => {
     expect(at('Carpenter')).toBeLessThan(at('Verified professionals near Sector 56'));
     expect(at('Verified professionals near Sector 56')).toBeLessThan(at('How Tatva works'));
   });
+
+  it('H-11: "Pick up where you left off" leads with at most two conversation rows', async () => {
+    const conversation = (n: number) => ({
+      id: id(300 + n),
+      status: 'active',
+      origin: 'enquiry',
+      counterpart: {
+        kind: 'professional',
+        professional_id: id(n),
+        slug: `pro-${n}`,
+        display_name: `Kavya ${n}`,
+        cover: null,
+        is_former_member: false,
+        available: true,
+      },
+      category: null,
+      locality: null,
+      last_message: {
+        snippet: `Hello ${n}`,
+        kind: 'text',
+        sender_is_me: n === 2,
+        created_at: '2026-10-25T08:00:00.000Z',
+      },
+      last_message_at: '2026-10-25T08:00:00.000Z',
+      unread_count: n === 1 ? 1 : 0,
+      can_send: true,
+      has_open_consultation: false,
+      created_at: '2026-10-20T08:00:00.000Z',
+      enquiry_at: '2026-10-20T08:00:00.000Z',
+    });
+    onHome = () => ({
+      ...feed(5),
+      conversations: [conversation(1), conversation(2), conversation(3)],
+      is_first_run: false,
+    });
+    show(<HomeownerHome />);
+    await flush();
+    expect(screen.getByText('Pick up where you left off')).toBeTruthy();
+    expect(screen.getByText('Hello 1')).toBeTruthy();
+    expect(screen.getByText('You: Hello 2')).toBeTruthy();
+    expect(screen.queryByText('Hello 3')).toBeNull();
+    await act(async () => {
+      fireEvent.press(screen.getByRole('button', { name: /^Kavya 1/ }));
+      await Promise.resolve();
+    });
+    expect(mockPush).toHaveBeenCalledWith({
+      pathname: '/messages/[id]',
+      params: { id: id(301), from: 'H-11' },
+    });
+    await act(async () => {
+      fireEvent.press(screen.getByRole('button', { name: 'All messages' }));
+      await Promise.resolve();
+    });
+    expect(mockNavigate).toHaveBeenCalledWith('/messages');
+  });
+
+  it('H-11 is absent with no conversations', async () => {
+    show(<HomeownerHome />);
+    await flush();
+    expect(screen.queryByText('Pick up where you left off')).toBeNull();
+  });
 });
 
 describe('H-30 opened from Home', () => {

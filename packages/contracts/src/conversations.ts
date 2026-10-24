@@ -129,12 +129,15 @@ export const ConversationSummary = z
     origin: ConversationOrigin,
     counterpart: Counterpart,
     category: CategoryRef.nullable(),
+    locality: LocalityRef.nullable(),
     last_message: LastMessage.nullable(),
     last_message_at: isoInstant.nullable(),
     unread_count: z.number().int().min(0),
     can_send: z.boolean(),
     has_open_consultation: z.boolean(),
     created_at: isoInstant,
+    /** When the current enquiry started: the reopening for a reopened pair (08 line 1747, "Waiting"). */
+    enquiry_at: isoInstant,
   })
   .strict();
 export type ConversationSummary = z.infer<typeof ConversationSummary>;
@@ -177,7 +180,6 @@ export type DeclineInfo = z.infer<typeof DeclineInfo>;
  * null (D-P9-08); consultations are cut, so `consultations` is empty (D-P9-09).
  */
 export const ConversationDetail = ConversationSummary.extend({
-  locality: LocalityRef.nullable(),
   declined: DeclineInfo.nullable(),
   reenquiry_after: isoInstant.nullable(),
   read_only_reason: ReadOnlyReason.nullable(),

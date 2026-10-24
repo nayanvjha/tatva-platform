@@ -1,6 +1,6 @@
 import { Me } from '@tatva/contracts';
 import { router } from 'expo-router';
-import { Ban, Clock, Trash2 } from 'lucide-react-native';
+import { Ban, Clock, MessageCircle, Trash2 } from 'lucide-react-native';
 import { useCallback, useEffect, useState } from 'react';
 import { Linking, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -8,6 +8,7 @@ import { AppBar } from '@/components/AppBar';
 import { Button } from '@/components/Button';
 import { Divider, ListRow, StatusPill } from '@/components/Display';
 import { Dialog, useToast } from '@/components/Overlays';
+import { INBOX } from '@/components/messaging/copy';
 import { Banner } from '@/components/States';
 import { Text } from '@/components/Text';
 import { api, NetworkError } from '@/lib/api';
@@ -38,8 +39,8 @@ type Load = 'loading' | 'ready' | 'failed';
 /**
  * A-17 Suspended account (global-states, prompt 54.3): root bar with the wordmark only, no
  * bottom bar. One danger pill "Suspended", "Your account is on hold", the reason and the date it
- * started, what is paused, "What you can still do" (delete the account; reading messages joins
- * with M-01), "Think this is a mistake?" with the support contact (a placeholder until MVP-D-046
+ * started, what is paused, "What you can still do" (read messages in the read-only M-01,
+ * delete the account), "Think this is a mistake?" with the support contact (a placeholder until MVP-D-046
  * names the channel), and "Log out" behind a dialog. A deletion already scheduled shows a warning
  * banner. The next GET /me that answers active returns the person to their home with a toast.
  */
@@ -142,6 +143,16 @@ export default function SuspendedScreen() {
             What you can still do
           </Text>
           <View accessibilityRole="list">
+            {me?.active_role ? (
+              <>
+                <ListRow
+                  title={INBOX.readMessages}
+                  icon={MessageCircle}
+                  onPress={() => router.push('/messages/on-hold')}
+                />
+                <Divider />
+              </>
+            ) : null}
             <ListRow
               title="Delete my account"
               icon={Trash2}
