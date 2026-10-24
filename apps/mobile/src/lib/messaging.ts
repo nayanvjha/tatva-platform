@@ -1,11 +1,15 @@
 import {
   ConversationCreated,
   ConversationDetail,
+  Message,
   MessageList,
   type CreateConversation,
+  type DeclineEnquiry,
+  type SendMessage,
 } from '@tatva/contracts';
 import { IdempotencyKeys } from '@tatva/core';
 import { File, Paths } from 'expo-file-system';
+import { z } from 'zod';
 import * as SecureStore from 'expo-secure-store';
 import { api, ApiError, NetworkError } from './api';
 
@@ -29,6 +33,29 @@ export const messagingApi = {
   messages: (id: string, query = '') =>
     api.request(`/conversations/${encodeURIComponent(id)}/messages${query}`, {
       schema: MessageList,
+    }),
+  /** `POST /conversations/{id}/messages` (08 line 1795): a replay of `client_msg_id` is safe. */
+  send: (id: string, body: SendMessage) =>
+    api.request(`/conversations/${encodeURIComponent(id)}/messages`, {
+      method: 'POST',
+      body,
+      schema: Message,
+      screenId: 'M-02',
+    }),
+  /** `POST /conversations/{id}/read` (P9.10-6): 204. */
+  markRead: (id: string, lastReadMessageId: string) =>
+    api.request(`/conversations/${encodeURIComponent(id)}/read`, {
+      method: 'POST',
+      body: { last_read_message_id: lastReadMessageId },
+      schema: z.undefined(),
+    }),
+  /** `POST /conversations/{id}/decline` (P9.10-4): the updated conversation. */
+  decline: (id: string, body: DeclineEnquiry) =>
+    api.request(`/conversations/${encodeURIComponent(id)}/decline`, {
+      method: 'POST',
+      body,
+      schema: ConversationDetail,
+      screenId: 'M-02',
     }),
 };
 
