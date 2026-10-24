@@ -22,6 +22,11 @@ class InfraShutdown implements OnApplicationShutdown {
   ) {}
 
   async onApplicationShutdown(): Promise<void> {
+    // A queue closed while its connection is still opening rejects that pending connect with
+    // "Connection is closed" and nobody is listening (seen when an app starts and stops at once,
+    // as in tests). Let each queue finish connecting first; a queue that cannot connect is
+    // closed anyway.
+    await Promise.allSettled([this.media.waitUntilReady(), this.maintenance.waitUntilReady()]);
     await Promise.allSettled([
       this.db.close(),
       this.valkey.quit(),
