@@ -23,7 +23,7 @@ Discovery in the app and the public web profile:
 | 3.7 | Screens H-32, H-33, H-34, guest return, routes (T31 to T36) | NOT STARTED |
 | 3.8 | Screen H-10 basic (T37) | NOT STARTED |
 | 3.9 | Public web (T38 to T45) | NOT STARTED |
-| 3.10 | Load, end to end, staging, records (T46 to T51) | NOT STARTED |
+| 3.10 | Load, end to end, staging, records (T46 to T51) | DONE (staging 24 Oct 2026) |
 
 ## Phase 3.1 (21 October 2026): data, contracts and pure rules
 
@@ -502,7 +502,7 @@ D-P8-114 to D-P8-125.
 | T47 Load at 10,000 profiles: seed, k6 script, Node runner, plans; tuning (D-P8-126) | IMPLEMENTED: p95 under 500 ms at 20 clients | `infra/load/` |
 | T48 Maestro `discovery-journey.yaml` (guest: H-30, a trade, H-31, H-32, H-33, H-34, the viewer, Message to sign-in), `discovery-homeowner.yaml` (new homeowner to H-10, Discover), `discovery-professional.yaml` (Discover tab, own card, P-11 View public page, own H-32) | PASSED on the iOS simulator "Tatva walk" (development build) against the local API | `apps/mobile/.maestro/` |
 | T49 Local walk with screenshots; the same profile on the local public host in the browser pane (cover from local storage, 404 for an unknown slug, the sitemap listing the verified profiles) | DONE | `TATVA-DOCS/17-BUILD-ROADMAP/phases/part3-screens/3.10-*.png` |
-| T50 Staging variables, deploy, smoke | BLOCKED: the Railway login expired (D-P8-128); `main` pushed | steps below |
+| T50 Staging variables, deploy, smoke | DONE 24 Oct 2026 on the rebuilt staging (D-RW-12, D-P8-131) | smoke below |
 | T51 `PART-3-TEST-SCRIPT.md` and records | DONE | `TATVA-DOCS/17-BUILD-ROADMAP/phases/PART-3-TEST-SCRIPT.md` |
 | P8.5-04 app link part | BLOCKED (P8.4-06: Apple membership, Android signing, domain) | `apps/web/well-known-templates/README.md` |
 | The phone | No TestFlight until Apple is active; no EAS Update has a build to land on (only development-simulator builds exist) | D-P6-117 |
@@ -536,15 +536,30 @@ Before D-P8-126, at 20 clients: list p95 2,368 ms, search p95 4,092 ms, 75 searc
 | Web vitals (`WEB_VITALS=1`) | 4 | within budget (phase 3.9 table) |
 | Maestro | 3 flows | passed |
 
-### Staging: steps to finish (founder first)
+### Staging deploy (24 Oct 2026)
 
-1. `railway login` in your own terminal.
-2. Then Claude (or you):
-   - generate `DISCOVERY_CURSOR_KEY` and `WEB_FORWARD_SECRET` (each `openssl rand -base64 32`, different) and set them with `railway variables -s <service> --set-from-stdin <NAME> --skip-deploys`: the cursor key on `api`, the forward secret on `api` and `web` (the same value);
-   - set `WEBSITE_ORIGINS` on `api` (the website origin, or leave it empty until the website posts leads), `PUBLIC_WEB_URL=https://edge-staging-19d3.up.railway.app` on `api` and `web`;
-   - deploy `api` (pre-deploy migrates 0009 and runs seed 006), `worker` and `web` with `railway up`, poll each to SUCCESS;
-   - smoke: `GET /api/v1/professionals` 200 (empty until someone is verified), `POST /api/v1/professionals/search` 200, `GET /api/v1/professionals/nobody` 404, `GET /api/v1/home` 401 signed out, `GET /api/v1/seo/sitemap/professionals` 200, the 429 shape after the L-13 limit, `/robots.txt` `Disallow: /`, a public profile with `noindex`.
-3. The rest is the test script's "Before you start".
+Rebuilt on the founder's current Railway account (D-RW-12): public `https://edge-staging-32ac.up.railway.app`, console `https://edge-admin-staging-990c.up.railway.app`, all in Singapore. Deployed `main` at `8e1799a` plus the Caddyfile fix (D-RW-13). The api pre-deploy step applied migrations 0001 to 0009, created `tatva_api` and `tatva_worker_svc`, and ran seeds 001 to 006. Every key was generated new and set from stdin, never printed.
+
+| Service | Status |
+|---|---|
+| api, worker, web, edge, edge-admin, Postgres 16, Redis | SUCCESS (one replica each, Singapore) |
+| `files` bucket | Singapore, empty |
+
+| Smoke | Result |
+|---|---|
+| `GET /api/v1/health/ready`, web `/healthz` | 200, 200 |
+| `GET /api/v1/professionals` | 200, empty list with the ordering text (nobody verified yet) |
+| `POST /api/v1/professionals/search` | 200 without an Origin (app and server render); 403 `CSRF_REJECTED` from a browser Origin that is not allowed |
+| `GET /api/v1/professionals/nobody`, web `/professionals/nobody-here` | 404, 404 |
+| `GET /api/v1/home` signed out | 401 |
+| `GET /api/v1/seo/sitemap/professionals`, `/sitemap.xml` | 200, 200 |
+| L-13 shared bucket | 60 a minute pass, then 429 `RATE_LIMITED` with `Retry-After` on list and search (after D-RW-13) |
+| `/robots.txt`; a public page | `Disallow: /`; `X-Robots-Tag: noindex, nofollow` |
+| Console host | 307 to sign-in, HSTS present |
+| `POST /api/v1/auth/otp/request` | 202 for a test number and for any other number (no SMS sent, D-RW-08) |
+| Worker | started; sitemap refresh, J-10 and J-08 sweeps ran |
+
+Not measured on staging: web vitals (nothing public to render until a professional is verified). The founder's staff account does not exist yet on the new staging (test script, "Before you start").
 
 ### Bypasses still on
 
@@ -569,4 +584,4 @@ Listed per phase above (3.6 to 3.9): Amendment A faces and parts, P9 and P10 sta
 - **H-11:** Home is ordered slots (`HomeSlot`); the active face adds a conversations slot ahead of `near_you` (D-P8-40). `HomeFeed.conversations` is an empty list today.
 - **Reply time:** `first_reply_median_s` shows "Usually replies in" once ten replies exist (DISCOVERY-007).
 - **Events:** `lib/analytics.ts` sends client events; P9 adds `conversation_opened`.
-- **Before deploying Part 4:** finish the Part 3 staging steps above.
+- **Before deploying Part 4:** staging is the rebuilt one (D-RW-12); deploy with `railway up` from a clean export of `main`.

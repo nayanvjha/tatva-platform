@@ -7,7 +7,8 @@
 	auto_https off
 	servers {
 		# Railway's proxy is the only client; keep its X-Forwarded-For for the API's rate limits.
-		trusted_proxies static private_ranges
+		# It connects from the shared address range 100.64.0.0/10, which private_ranges leaves out.
+		trusted_proxies static private_ranges 100.64.0.0/10
 	}
 }
 
