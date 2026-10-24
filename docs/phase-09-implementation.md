@@ -19,7 +19,7 @@ Contact inside Tatva:
 | 4.2 | Start an enquiry and read conversations, API (T10 to T16) | IMPLEMENTED (this record) |
 | 4.3 | Send, decline and call links, API (T17 to T22) | IMPLEMENTED (this record) |
 | 4.4 | Lifecycle and wiring (T23 to T29) | IMPLEMENTED (this record) |
-| 4.5 | Kit additions (T30 to T35) | NOT STARTED |
+| 4.5 | Kit additions (T30 to T35) | IMPLEMENTED (this record) |
 | 4.6 | M-03 and the Message action (T36 to T39) | NOT STARTED |
 | 4.7 | M-01, tab badge, P-10 block, H-11 slot (T40 to T45) | NOT STARTED |
 | 4.8 | M-02, decline and call link (T46 to T51) | NOT STARTED |
@@ -132,7 +132,34 @@ Contact inside Tatva:
 | `apps/api/test/conversations-lifecycle.e2e.test.ts` | 5 | Viewer fields through new, declined inside and after the wait, own profile unchanged; Home first run then three recent; J-19 queued only after the professional's first reply; revoke and reinstate lines with the thread continuing; deletion preview count |
 | `src/modules/discovery/public.service.test.ts` | +3 | `viewerOf` with open, waiting, after-wait and closed conversations |
 
-## For phase 4.5
+## Phase 4.5 (25 October 2026): messaging kit
+
+Nothing ran on the laptop (founder rule): every part is proved by jest and shown in the gallery (`app/dev/kit.tsx`, "Messaging (P9, P12)") for the TestFlight check.
+
+| Task | What was built | Status |
+|---|---|---|
+| T30 Rows, bubbles, renderer | `components/messaging/ConversationRow.tsx` (51.1: name, verified mark, preview from `messagePreview`, time from `inboxTime`, one pill replacing the preview, bronze count, former member, screen-reader name); `ThreadParts.tsx` (`MessageBubble` text only and selectable with no data detectors, `DeliveryLine` sending, sent and failed with retry, `SystemLine`, `DaySeparator`, `NewMessagePill`, `copyText`); `MessageRenderer.tsx` (registry for text, system and call links, `systemText` per viewer side, decline note line, safe fallback for unknown kinds) | IMPLEMENTED |
+| T31 Composer, header, footer | `Composer.tsx` (51.5: leading slot, field to six lines, Send 44 by 44, empty refusal, counter from 3,500, stop at 4,000, paused notice); `ConversationHeader.tsx` (51.6); `ReadOnlyFooter.tsx` (declined with date, re-enquiry, declined by you, former member per side, unavailable, suspended; action off when offline) | IMPLEMENTED |
+| T32 Notice and decline | `PhoneNumberNotice.tsx` (sheet and banner fallback); `DeclineSheet.tsx` (five reasons, note required for Other with counter from 450, submitting, 409 and 403 leave Close, network keeps input, offline reason) | IMPLEMENTED |
+| T33 Call link | `CallLink.tsx`: `CallLinkSheet` (Paste, clear, validation on blur or send, the one invalid sentence, the host confirmation, network, 429, closed, offline, Send new link), `CallLinkCard` (host text, Join with the external cue, Copy, Edit on the sender's latest card, sending, failed retry, replaced collapse, closed without buttons, offline reason, the receiver's recovery line), `JoinCallDialog` | IMPLEMENTED |
+| T34 Badge and polling | `TabIcon` gains `badge` (9+); `Badge` gains `cap`; `lib/use-polling.ts` (D-P9-61); `lib/dates.ts` `dayLabel`, `inboxTime` | IMPLEMENTED |
+| T35 Gallery | `components/messaging/MessagingKit.tsx` in `app/dev/kit.tsx` | IMPLEMENTED |
+
+### Tests added
+
+| Suite | Tests | Covers |
+|---|---|---|
+| `src/components/kit-p9.test.tsx` | 36 | Row name, unread, own prefix, Call link preview, pills, former member, New and 99+; tab badge 9+; hostile text stays text; hidden placeholder; registry and fallback; system lines per side; decline note; delivery states and retry; composer empty, counter, limit, paused; header link and former member; all seven footers and offline; phone notice; decline sheet (reasons, Other note, submit, 409, offline); call-link sheet (blur validation, paste and send, network, 429, closed, offline); card (host only, Join, recovery line, sending, Edit, failed retry, replaced, closed, offline); leaving dialog; pill; gallery |
+| `src/lib/use-polling.test.tsx` | 4 | Immediate and 10 s polls, disable, background and return, no overlap, backoff and reset |
+
+## For phase 4.6
+
+- M-03 uses `Composer` only if its frames draw it; the M-03 sheet draws its own field with the minimum-length line ("Write at least 20 characters so {first} understands what you need."): build that on `TextField` in the screen.
+- `PhoneNumberNotice` with `findPhoneNumbers` before the first send; remember "shown" per conversation (or per professional on M-03) on the device.
+- The Message action should open `/messages/new/[professionalId]` or `/messages/[id]` (D-P9-25) from the viewer fields.
+- `expo-clipboard` is in `package.json` but not in the installed TestFlight build 3; 4.9 builds a new one.
+
+## For phase 4.5 (done)
 
 - The app now receives: `ProfileViewer` conversation fields (`conversation_id`, `conversation_status`, `can_contact`, `contact_disabled_reason` with `declined_wait`, `reenquiry_after`); `HomeFeed.conversations` (up to 3 `ConversationSummary`) and `is_first_run`; the inbox, detail, history and polls; send, decline and call links.
 - System line types the renderer must show (copy in the app): `enquiry_declined` (with `reason_code`, labels in `@tatva/core` `DECLINE_REASON_LABEL`), `enquiry_reopened`, `professional_unavailable`, `professional_available`, `member_left`.
