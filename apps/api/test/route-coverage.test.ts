@@ -115,6 +115,8 @@ describe('route coverage', () => {
       'POST /api/v1/auth/otp/request optional',
       'POST /api/v1/auth/otp/verify none',
       'POST /api/v1/conversations session',
+      'POST /api/v1/conversations/:id/decline session',
+      'POST /api/v1/conversations/:id/messages session',
       'POST /api/v1/conversations/:id/read session',
       'POST /api/v1/events optional',
       'POST /api/v1/files session',
