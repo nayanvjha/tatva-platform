@@ -19,6 +19,15 @@ export type CallLinkResult =
   { ok: true; url: string; host: string; hostLabel: string } | { ok: false; rule: CallLinkRule };
 
 export const CALL_LINK_MAX_LENGTH = 500;
+/**
+ * The seeded `consult.call_link_hosts` (seed 001 line 24). The app uses it to explain a link
+ * before sending; the API checks against the live setting and is the authority.
+ */
+export const DEFAULT_CALL_LINK_HOSTS: readonly string[] = [
+  'meet.google.com',
+  'zoom.us',
+  '*.zoom.us',
+];
 const NEVER_ALLOWED = new Set(['wa.me']);
 
 function hostAllowed(host: string, allowed: readonly string[]): boolean {
