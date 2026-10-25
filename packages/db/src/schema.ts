@@ -15,6 +15,7 @@ import {
   integer,
   jsonb,
   pgEnum,
+  real,
   pgTable,
   primaryKey,
   smallint,
@@ -577,6 +578,10 @@ export const filePurpose = pgEnum('file_purpose', [
   'verification',
   'message',
   'data_export',
+  // 0013 (MB-2): own photos on boards, AI input photos, AI outputs.
+  'board_photo',
+  'ai_input',
+  'ai_output',
 ]);
 export const fileVisibility = pgEnum('file_visibility', ['public', 'private']);
 export const scanStatus = pgEnum('scan_status', ['pending', 'clean', 'blocked']);
@@ -597,6 +602,9 @@ export interface FileVariants {
   crop_display?: string;
   crop_thumb?: string;
   crop_version?: string;
+  /** WebP tile rungs (MB-2, 21/04 section 3.3): 400 and 800 px on the long edge. */
+  w400?: string;
+  w800?: string;
 }
 
 /** Pixel and byte size of each stored derivative (D-P8-23), keyed as `FileVariants`. */
@@ -606,8 +614,33 @@ export interface DerivativeSize {
   bytes: number;
 }
 export type FileVariantsMeta = Partial<
-  Record<'original' | 'display' | 'thumb' | 'crop_display' | 'crop_thumb', DerivativeSize>
+  Record<
+    'original' | 'display' | 'thumb' | 'crop_display' | 'crop_thumb' | 'w400' | 'w800',
+    DerivativeSize
+  >
 >;
+
+/** `files.rights` (MB-2, 21/07 section 9): required for licensed and Tatva-owned files. */
+export interface FileRights {
+  licence_id: string;
+  source_url?: string;
+  source_id?: string;
+  author?: string;
+  author_url?: string;
+  attribution_text?: string;
+  pulled_at?: string;
+  expires_at?: string;
+  review_due_at?: string;
+  model_release?: boolean;
+  restrictions?: string;
+}
+
+/** One `file_features.dominant_colours` entry (MB-2): lower-case hex, weight 0 to 1. */
+export interface DominantColour {
+  hex: string;
+  weight: number;
+  role: string;
+}
 
 export const files = pgTable('files', {
   id: uuid('id').primaryKey().defaultRandom(),
@@ -632,6 +665,15 @@ export const files = pgTable('files', {
   createdAt: tstz('created_at').notNull().defaultNow(),
   updatedAt: tstz('updated_at').notNull().defaultNow(),
   deletedAt: tstz('deleted_at'),
+  // 0013 (MB-2): provenance and image features.
+  sourceFileId: uuid('source_file_id').references((): AnyPgColumn => files.id, {
+    onDelete: 'set null',
+  }),
+  derivation: text('derivation'),
+  sourceKind: text('source_kind').notNull().default('user_upload'),
+  rights: jsonb('rights').$type<FileRights>(),
+  placeholderHash: text('placeholder_hash'),
+  phash: bigint('phash', { mode: 'bigint' }),
 });
 
 export const roomType = pgEnum('room_type', [
@@ -1047,6 +1089,89 @@ export const devices = pgTable('devices', {
   lastSeenAt: tstz('last_seen_at').notNull().defaultNow(),
 });
 
+/** 0013 (MB-2): computed image features; missing means not computed yet, never a broken file. */
+export const fileFeatures = pgTable('file_features', {
+  fileId: uuid('file_id')
+    .primaryKey()
+    .references(() => files.id, { onDelete: 'cascade' }),
+  dominantColours: jsonb('dominant_colours').$type<DominantColour[]>().notNull().default([]),
+  paletteVersion: smallint('palette_version').notNull().default(1),
+  tagSuggestions: jsonb('tag_suggestions'),
+  taggerModel: text('tagger_model'),
+  taggerPromptVersion: text('tagger_prompt_version'),
+  taggedAt: tstz('tagged_at'),
+  computedAt: tstz('computed_at').notNull().defaultNow(),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
+});
+
+export const taxonomyVersions = pgTable('taxonomy_versions', {
+  version: integer('version').primaryKey(),
+  publishedAt: tstz('published_at').notNull().defaultNow(),
+  publishedBy: uuid('published_by').references(() => staff.id, { onDelete: 'set null' }),
+  changelog: text('changelog').notNull(),
+});
+
+export const tagKind = pgEnum('tag_kind', [
+  'material',
+  'colour_family',
+  'furniture',
+  'lighting',
+  'feature',
+  'theme',
+]);
+export const tagStatus = pgEnum('tag_status', ['draft', 'active', 'inactive']);
+export const tagSource = pgEnum('tag_source', [
+  'professional',
+  'staff',
+  'confirmed',
+  'model_suggested',
+]);
+
+export const tags = pgTable('tags', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  kind: tagKind('kind').notNull(),
+  slug: citext('slug').notNull(),
+  name: text('name').notNull(),
+  status: tagStatus('status').notNull().default('active'),
+  sortOrder: integer('sort_order').notNull().default(0),
+  meta: jsonb('meta').$type<Record<string, unknown>>().notNull().default({}),
+  replacementId: uuid('replacement_id').references((): AnyPgColumn => tags.id, {
+    onDelete: 'set null',
+  }),
+  introducedIn: integer('introduced_in')
+    .notNull()
+    .references(() => taxonomyVersions.version),
+  retiredIn: integer('retired_in').references(() => taxonomyVersions.version),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
+});
+
+export const tagSynonyms = pgTable('tag_synonyms', {
+  tagId: uuid('tag_id')
+    .notNull()
+    .references(() => tags.id, { onDelete: 'cascade' }),
+  term: citext('term').primaryKey(),
+});
+
+export const fileTags = pgTable(
+  'file_tags',
+  {
+    fileId: uuid('file_id')
+      .notNull()
+      .references(() => files.id, { onDelete: 'cascade' }),
+    tagId: uuid('tag_id')
+      .notNull()
+      .references(() => tags.id, { onDelete: 'restrict' }),
+    source: tagSource('source').notNull(),
+    confidence: real('confidence'),
+    createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+    staffId: uuid('staff_id').references(() => staff.id, { onDelete: 'set null' }),
+    reason: text('reason'),
+    createdAt: tstz('created_at').notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.fileId, t.tagId] })],
+);
+
 /** Tables owned by batch M1, in creation order. Used by the schema drift test. */
 export const M1_TABLES = [
   'users',
@@ -1110,6 +1235,15 @@ export const M9_DEVICE_TABLES = ['devices'] as const;
 /** Tables created by migration 0011 (batch M8, P10). */
 export const M8_SAFETY_TABLES = ['blocks', 'reports', 'moderation_actions'] as const;
 
+/** Tables created by migration 0013 (batch M10 visual foundation, MB-2). */
+export const M10_VISUAL_FOUNDATION_TABLES = [
+  'file_features',
+  'taxonomy_versions',
+  'tags',
+  'tag_synonyms',
+  'file_tags',
+] as const;
+
 export const ALL_TABLES = [
   ...M1_TABLES,
   ...M2_AUTH_TABLES,
@@ -1123,4 +1257,5 @@ export const ALL_TABLES = [
   ...M7_MESSAGING_TABLES,
   ...M8_SAFETY_TABLES,
   ...M9_DEVICE_TABLES,
+  ...M10_VISUAL_FOUNDATION_TABLES,
 ] as const;

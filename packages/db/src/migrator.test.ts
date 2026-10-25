@@ -36,6 +36,8 @@ describe('migrations', () => {
       '0010',
       '0011',
       '0012',
+      '0013',
+      '0014',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });
@@ -1030,5 +1032,155 @@ describe('0012 devices (P11)', () => {
       admin_select: true,
       admin_update: false,
     });
+  });
+});
+
+describe('0013 and 0014 visual foundation (MB-2)', () => {
+  let owner: string;
+  let n = 0;
+  const file = (purpose = 'portfolio', extra: { kind?: string; rights?: unknown } = {}) => {
+    n += 1;
+    return temp.sql<{ id: string }[]>`
+      INSERT INTO files (owner_user_id, purpose, storage_key, mime, size_bytes, source_kind, rights)
+      VALUES (${owner}, ${purpose}::file_purpose, ${`incoming/mb2-${n}`}, 'image/jpeg', 1000,
+              ${extra.kind ?? 'user_upload'},
+              ${extra.rights === undefined ? null : JSON.stringify(extra.rights)}::jsonb)
+      RETURNING id`;
+  };
+  beforeAll(async () => {
+    const [u] = await temp.sql<
+      { id: string }[]
+    >`INSERT INTO users (phone) VALUES ('+919812345900') RETURNING id`;
+    owner = u!.id;
+  });
+
+  it('adds the provenance and feature columns with their checks', async () => {
+    const [plain] = await file();
+    const [row] = await temp.sql<{ source_kind: string; phash: string | null }[]>`
+      SELECT source_kind, phash FROM files WHERE id = ${plain!.id}`;
+    expect(row).toEqual({ source_kind: 'user_upload', phash: null });
+    await expect(file('portfolio', { kind: 'scraped' })).rejects.toThrow(/files_source_kind_ck/);
+    await expect(file('portfolio', { kind: 'licensed' })).rejects.toThrow(/files_rights_ck/);
+    await file('portfolio', { kind: 'licensed', rights: { licence_id: 'cc0' } });
+    await expect(
+      temp.sql`UPDATE files SET derivation = 'crop' WHERE id = ${plain!.id}`,
+    ).rejects.toThrow(/files_derived_ck/);
+    await expect(
+      temp.sql`UPDATE files SET derivation = 'magic' WHERE id = ${plain!.id}`,
+    ).rejects.toThrow(/files_derivation_ck/);
+    const [child] = await file();
+    await temp.sql`UPDATE files SET derivation = 'crop', source_file_id = ${plain!.id}
+                   WHERE id = ${child!.id}`;
+    // A 64-bit pHash fits, including the sign bit.
+    await temp.sql`UPDATE files SET phash = ${'-9223372036854775808'}::bigint WHERE id = ${plain!.id}`;
+  });
+
+  it('never lets source_kind change after insert', async () => {
+    const [f] = await file();
+    await expect(
+      temp.sql`UPDATE files SET source_kind = 'tatva_owned', rights = '{"licence_id":"own"}'
+               WHERE id = ${f!.id}`,
+    ).rejects.toThrow(/source_kind is immutable/);
+    await temp.sql`UPDATE files SET placeholder_hash = 'abc' WHERE id = ${f!.id}`;
+  });
+
+  it('keeps AI outputs, AI inputs and board photos private (0014)', async () => {
+    await expect(file('ai_output')).rejects.toThrow(/files_ai_output_ck/);
+    const [out] = await file('ai_output', { kind: 'ai_output' });
+    await expect(
+      temp.sql`UPDATE files SET scan_status = 'clean', moderation_status = 'approved',
+               exif_stripped = true, visibility = 'public' WHERE id = ${out!.id}`,
+    ).rejects.toThrow(/files_ai_output_ck/);
+    for (const purpose of ['ai_input', 'board_photo']) {
+      const [f] = await file(purpose);
+      await expect(
+        temp.sql`UPDATE files SET scan_status = 'clean', moderation_status = 'approved',
+                 exif_stripped = true, visibility = 'public' WHERE id = ${f!.id}`,
+      ).rejects.toThrow(/files_private_new_ck/);
+    }
+  });
+
+  it('limits dominant colours to six and cascades features and tags with the file', async () => {
+    const [f] = await file();
+    const colours = (k: number) =>
+      JSON.stringify(Array.from({ length: k }, () => ({ hex: '#7d5d2e', weight: 0.1, role: 'x' })));
+    await expect(
+      temp.sql`INSERT INTO file_features (file_id, dominant_colours) VALUES (${f!.id}, ${colours(7)}::jsonb)`,
+    ).rejects.toThrow(/file_features_colours_ck/);
+    await temp.sql`INSERT INTO file_features (file_id, dominant_colours) VALUES (${f!.id}, ${colours(6)}::jsonb)`;
+    await temp.sql`INSERT INTO taxonomy_versions (version, changelog) VALUES (900, 'test') ON CONFLICT DO NOTHING`;
+    const [tag] = await temp.sql<{ id: string }[]>`
+      INSERT INTO tags (kind, slug, name, introduced_in) VALUES ('material', 'test-oak', 'Test oak', 900)
+      RETURNING id`;
+    await temp.sql`INSERT INTO file_tags (file_id, tag_id, source) VALUES (${f!.id}, ${tag!.id}, 'professional')`;
+    await temp.sql`DELETE FROM files WHERE id = ${f!.id}`;
+    const [left] = await temp.sql<{ features: number; tags: number }[]>`
+      SELECT (SELECT count(*)::int FROM file_features WHERE file_id = ${f!.id}) AS features,
+             (SELECT count(*)::int FROM file_tags WHERE file_id = ${f!.id}) AS tags`;
+    expect(left).toEqual({ features: 0, tags: 0 });
+  });
+
+  it('checks tag slugs, names, staff reasons and confidence', async () => {
+    await temp.sql`INSERT INTO taxonomy_versions (version, changelog) VALUES (901, 'test') ON CONFLICT DO NOTHING`;
+    await expect(
+      temp.sql`INSERT INTO tags (kind, slug, name, introduced_in) VALUES ('material', 'Bad Slug', 'Bad', 901)`,
+    ).rejects.toThrow(/tags_slug_ck/);
+    await expect(
+      temp.sql`INSERT INTO tags (kind, slug, name, introduced_in) VALUES ('material', 'ok-slug', 'X', 901)`,
+    ).rejects.toThrow(/tags_name_ck/);
+    const [tag] = await temp.sql<{ id: string }[]>`
+      INSERT INTO tags (kind, slug, name, introduced_in) VALUES ('theme', 'test-theme', 'Test theme', 901)
+      RETURNING id`;
+    const [f] = await file();
+    await expect(
+      temp.sql`INSERT INTO file_tags (file_id, tag_id, source) VALUES (${f!.id}, ${tag!.id}, 'staff')`,
+    ).rejects.toThrow(/file_tags_staff_ck/);
+    await expect(
+      temp.sql`INSERT INTO file_tags (file_id, tag_id, source, confidence)
+               VALUES (${f!.id}, ${tag!.id}, 'model_suggested', 1.5)`,
+    ).rejects.toThrow(/file_tags_conf_ck/);
+  });
+
+  it('creates the tatva_ai group role and grants by role', async () => {
+    const [role] = await temp.sql<{ rolcanlogin: boolean }[]>`
+      SELECT rolcanlogin FROM pg_roles WHERE rolname = 'tatva_ai'`;
+    expect(role).toEqual({ rolcanlogin: false });
+    const [g] = await temp.sql<Record<string, boolean>[]>`
+      SELECT has_table_privilege('tatva_app', 'file_features', 'INSERT') AS app_write_features,
+             has_table_privilege('tatva_app', 'file_features', 'SELECT') AS app_read_features,
+             has_table_privilege('tatva_worker', 'file_features', 'UPDATE') AS worker_write_features,
+             has_table_privilege('tatva_ai', 'file_features', 'INSERT') AS ai_write_features,
+             has_table_privilege('tatva_ai', 'files', 'UPDATE') AS ai_update_files,
+             has_table_privilege('tatva_ai', 'files', 'DELETE') AS ai_delete_files,
+             has_table_privilege('tatva_ai', 'users', 'SELECT') AS ai_read_users,
+             has_table_privilege('tatva_ai', 'sessions', 'SELECT') AS ai_read_sessions,
+             has_table_privilege('tatva_ai', 'consents', 'SELECT') AS ai_read_consents,
+             has_table_privilege('tatva_ai', 'otp_challenges', 'SELECT') AS ai_read_otp,
+             has_table_privilege('tatva_ai', 'verification_documents', 'SELECT') AS ai_read_documents,
+             has_table_privilege('tatva_app', 'tags', 'INSERT') AS app_write_tags,
+             has_table_privilege('tatva_admin', 'tags', 'UPDATE') AS admin_write_tags,
+             has_table_privilege('tatva_worker', 'file_tags', 'DELETE') AS worker_delete_file_tags`;
+    expect(g).toEqual({
+      app_write_features: false,
+      app_read_features: true,
+      worker_write_features: true,
+      ai_write_features: true,
+      ai_update_files: true,
+      ai_delete_files: false,
+      ai_read_users: false,
+      ai_read_sessions: false,
+      ai_read_consents: false,
+      ai_read_otp: false,
+      ai_read_documents: false,
+      app_write_tags: false,
+      admin_write_tags: true,
+      worker_delete_file_tags: false,
+    });
+  });
+
+  it('computes a pHash distance with bit_count on a 64-bit cast (PostgreSQL 16)', async () => {
+    const [r] = await temp.sql<{ d: number }[]>`
+      SELECT bit_count((${'5'}::bigint # ${'3'}::bigint)::bit(64))::int AS d`;
+    expect(r!.d).toBe(2);
   });
 });
