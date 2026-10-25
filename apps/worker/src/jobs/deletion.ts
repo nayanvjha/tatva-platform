@@ -4,13 +4,13 @@ import type { Sql, TransactionSql } from 'postgres';
  * J-10 deletion (07 §9.2), every 15 minutes: erases accounts whose grace period has ended.
  * Built for the tables that exist in P3; each later phase adds its own step here (consultations,
  * professional data, homeowner data, notifications, files, leads, reports). Conversations are
- * step 2 since P9.
+ * step 2 since P9; blocks and report notes since P10 (steps 5 and 8, D-P10-31).
  *
  * Steps run in one transaction per request, so a crash leaves the row `processing` with all or
  * nothing applied; a `processing` row older than 15 minutes is picked up again.
  *
- * Not done yet (recorded in docs/phase-03-implementation.md): the exception check (reports and
- * legal hold, P10 and ADM-22), the NTF-39 completion email (notification core), the PostHog person
+ * Not done yet (recorded in docs/phase-03-implementation.md): the legal hold exception (ADM-22,
+ * P14; open reports do not stop an erasure, 07 §9.2 and D-P10-31), the NTF-39 completion email (notification core), the PostHog person
  * deletion (P14) and the S3 erasure ledger (needs AWS).
  */
 export const DELETION_JOB = 'j10-deletion';
@@ -198,6 +198,9 @@ async function eraseUser(tx: TransactionSql, userId: string): Promise<void> {
   await tx`DELETE FROM user_roles WHERE user_id = ${userId}`;
   await tx`DELETE FROM notification_preferences WHERE user_id = ${userId}`;
   await tx`DELETE FROM notifications WHERE user_id = ${userId}`; // deliveries cascade
+  // P10 (07 step 5, blocks ERASE): the person's blocks, both ways. The user row stays as a
+  // tombstone, so the foreign key cascade alone would never remove them.
+  await tx`DELETE FROM blocks WHERE blocker_user_id = ${userId} OR blocked_user_id = ${userId}`;
 
   // Step 6: other members' notifications no longer point at the person ("Former member" is
   // rendered by the API for a null actor; notifications with an actor arrive with messaging, P9).
@@ -211,6 +214,9 @@ async function eraseUser(tx: TransactionSql, userId: string): Promise<void> {
         forward_state = CASE WHEN forward_state = 'pending' THEN 'never'::analytics_forward_state
                              ELSE forward_state END
     WHERE user_id = ${userId}`;
+
+  // Step 8 (P10): reports are kept (07 §9.1 KEEP) but lose what the person wrote in them.
+  await tx`UPDATE reports SET note = NULL WHERE reporter_user_id = ${userId} AND note IS NOT NULL`;
 
   // Step 9: tombstone (07 §9.1 users ANONYMISE, §9.3). The phone can register a new account.
   await tx`

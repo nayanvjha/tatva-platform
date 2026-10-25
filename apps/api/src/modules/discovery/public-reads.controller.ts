@@ -1,7 +1,8 @@
-import { Controller, Get, Param, Res } from '@nestjs/common';
+import { Controller, Get, Param, Req, Res } from '@nestjs/common';
 import type { HomeFeed, PortfolioProjectPublic } from '@tatva/contracts';
 import type { Response } from 'express';
 import { Access, Public } from '../../common/access/access.decorator';
+import type { ActorRequest } from '../../common/access/access.guard';
 import { CurrentUser, type UserActor } from '../../common/access/current-user.decorator';
 import { ApiError } from '../../common/errors/api-error';
 import { RateLimit } from '../../common/rate-limit/rate-limit.decorator';
@@ -16,8 +17,8 @@ export class PublicProjectsController {
   @Get(':id')
   @Access({ realm: 'app', auth: 'optional' })
   @RateLimit(L14)
-  project(@Param('id') id: string): Promise<PortfolioProjectPublic> {
-    return this.publicReads.project(id);
+  project(@Param('id') id: string, @Req() req: ActorRequest): Promise<PortfolioProjectPublic> {
+    return this.publicReads.project(id, req.actor);
   }
 }
 

@@ -17,7 +17,7 @@ import {
   type MemberState,
   type ParticipantSide,
 } from '@tatva/core';
-import { professionalPublicSql } from '@tatva/db';
+import { blockedBetweenSql, professionalPublicSql } from '@tatva/db';
 import type { Storage } from '@tatva/storage';
 import { sql, type SQL } from 'drizzle-orm';
 import type { Tx } from '../../common/database/transaction';
@@ -59,6 +59,8 @@ export interface ConversationRow {
   slug: string;
   display_name: string;
   pro_public: boolean;
+  /** A block between the two participants, either way (SAFETY-003); never which way. */
+  blocked: boolean;
   cover: PublicFile | null;
   category: CategoryRef | null;
   locality: LocalityRef | null;
@@ -89,6 +91,7 @@ export function conversationColumns(me: string): SQL {
     hu.status AS ho_status, hu.name AS ho_name, pu.status AS pro_user_status,
     (pr.deleted_at IS NOT NULL) AS pro_deleted, pr.slug, pr.display_name,
     ${sql.raw(professionalPublicSql('pr', 'pu'))} AS pro_public,
+    ${sql.raw(blockedBetweenSql('c.homeowner_user_id', 'pr.user_id'))} AS blocked,
     (SELECT json_build_object('id', cf.id, 'variants', cf.variants, 'variants_meta', cf.variants_meta)
        FROM files cf
       WHERE cf.id = pr.cover_file_id AND cf.scan_status = 'clean' AND cf.exif_stripped
@@ -131,6 +134,18 @@ export async function loadConversation(
     WHERE c.id = ${id} AND (c.homeowner_user_id = ${me} OR pr.user_id = ${me})
     ${lock ? sql`FOR UPDATE OF c` : sql``}`);
   return (rows[0] as unknown as ConversationRow | undefined) ?? null;
+}
+
+/**
+ * Whether either member has blocked the other (SAFETY-003). Two lookups, each on an index; the
+ * result never says which way (D-P10-04).
+ */
+export async function blockedBetween(runner: Runner, a: string, b: string): Promise<boolean> {
+  const [row] = (await runner.execute(sql`
+    SELECT EXISTS (SELECT 1 FROM blocks WHERE blocker_user_id = ${a} AND blocked_user_id = ${b})
+        OR EXISTS (SELECT 1 FROM blocks WHERE blocker_user_id = ${b} AND blocked_user_id = ${a})
+           AS blocked`)) as unknown as { blocked: boolean }[];
+  return row?.blocked === true;
 }
 
 /** `users.status` as a member state; a deleted professional profile counts as deleted. */
@@ -193,7 +208,7 @@ function readOnlyOf(row: ConversationRow, viewer: Viewer) {
     side: viewer.side,
     senderState: viewer.state,
     counterpartState: counterpartState(row, viewer.side),
-    blocked: false,
+    blocked: row.blocked,
   });
 }
 
@@ -242,7 +257,7 @@ export async function toDetail(
     ...(await toSummary(row, viewer, storage)),
     declined,
     reenquiry_after: after,
-    can_decline: canDecline(row.status, viewer.side) && viewer.state === 'active',
+    can_decline: canDecline(row.status, viewer.side) && viewer.state === 'active' && !row.blocked,
     counterpart_last_read_at: null,
     consultations: [],
   };

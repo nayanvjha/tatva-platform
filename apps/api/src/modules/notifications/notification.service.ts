@@ -27,7 +27,19 @@ export interface EmitInput {
 export class NotificationService {
   constructor(@Inject(DB) private readonly db: DbHandle) {}
 
+  /**
+   * Writes nothing when the notice comes from a member who is blocked by, or has blocked, the
+   * recipient (11 principle 1.14, NQA-06, D-P10-13). System notices carry no actor and always go.
+   */
   async emit(tx: Tx, input: EmitInput): Promise<string | null> {
+    if (input.actorUserId && input.actorUserId !== input.userId) {
+      const blocked = (await tx.execute(sql`
+        SELECT 1 FROM blocks
+         WHERE (blocker_user_id = ${input.actorUserId} AND blocked_user_id = ${input.userId})
+            OR (blocker_user_id = ${input.userId} AND blocked_user_id = ${input.actorUserId})
+         LIMIT 1`)) as unknown as unknown[];
+      if (blocked.length > 0) return null;
+    }
     const [row] = await tx
       .insert(schema.notifications)
       .values({

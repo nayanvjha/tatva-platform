@@ -125,4 +125,35 @@ describe('J-10 deletion', () => {
     const [user] = await sql`SELECT status FROM users WHERE id = ${stuck.id}`;
     expect(user!.status).toBe('deleted');
   });
+
+  it("erases the person's blocks both ways and their report notes, keeping the reports (P10)", async () => {
+    const sql = temp.sql;
+    const due = await memberInGrace('+919800000030', "now() - interval '1 hour'");
+    const [other] = await sql<{ id: string }[]>`
+      INSERT INTO users (phone, name, status) VALUES ('+919800000031', 'Ravi Mehta', 'active') RETURNING id`;
+    const [third] = await sql<{ id: string }[]>`
+      INSERT INTO users (phone, name, status) VALUES ('+919800000032', 'Neha Jain', 'active') RETURNING id`;
+    await sql`INSERT INTO blocks (blocker_user_id, blocked_user_id) VALUES
+              (${due.id}, ${other!.id}), (${other!.id}, ${due.id}), (${other!.id}, ${third!.id})`;
+    const target = crypto.randomUUID();
+    await sql`INSERT INTO reports (reporter_user_id, subject_user_id, target_type, target_id, reason, note)
+              VALUES (${due.id}, ${other!.id}, 'message', ${target}, 'other', 'Asked me to pay in cash'),
+                     (${other!.id}, ${due.id}, 'user', ${due.id}, 'spam', 'Kept sending links')`;
+
+    expect(await runDeletion(sql)).toEqual({ erased: 1 });
+
+    const blocks = await sql<{ blocker_user_id: string; blocked_user_id: string }[]>`
+      SELECT blocker_user_id, blocked_user_id FROM blocks
+       WHERE ${[due.id, other!.id, third!.id]}::uuid[] && ARRAY[blocker_user_id, blocked_user_id]`;
+    expect(blocks).toEqual([{ blocker_user_id: other!.id, blocked_user_id: third!.id }]);
+    const reports = await sql<{ reporter_user_id: string; note: string | null }[]>`
+      SELECT reporter_user_id, note FROM reports
+       WHERE reporter_user_id IN ${sql([due.id, other!.id])}
+       ORDER BY (reporter_user_id = ${due.id}) DESC`;
+    // The erased reporter's note goes; a report about them (by someone else) keeps its note.
+    expect(reports).toEqual([
+      { reporter_user_id: due.id, note: null },
+      { reporter_user_id: other!.id, note: 'Kept sending links' },
+    ]);
+  });
 });

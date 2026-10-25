@@ -57,6 +57,7 @@ import {
   loadConversation,
   loadMessage,
   MESSAGE_COLUMNS,
+  blockedBetween,
   memberState,
   sideOf,
   toDetail,
@@ -178,6 +179,8 @@ export class ConversationsService {
     if (!pro) throw new ApiError('NOT_FOUND');
     if (pro.user_id === me) throw new ApiError('SELF_TARGET');
     if (!pro.public) throw new ApiError('PRO_NOT_ACCEPTING');
+    // SAFETY-003: no enquiry across a block, either way, and the answer never says which way.
+    if (await blockedBetween(tx, me, pro.user_id)) throw new ApiError('BLOCKED');
     await this.checkActive(tx, 'categories', "status = 'active'", body.category_id, 'category_id');
     await this.checkActive(tx, 'localities', 'active', body.locality_id, 'locality_id');
     const text = body.first_message.body;
@@ -623,7 +626,7 @@ export class ConversationsService {
         activeRole: actor.activeRole,
         senderState: viewer.state,
         counterpartState: counterpartState(row, viewer.side),
-        blocked: false, // Blocks arrive with P10 (SAFETY-003).
+        blocked: row.blocked,
         kind,
       });
       if (refusal) {
@@ -737,6 +740,8 @@ export class ConversationsService {
       if (viewer.side !== 'professional') {
         throw new ApiError('ROLE_REQUIRED', { required_role: 'professional' });
       }
+      // SAFETY-003: nothing crosses a block, a decline included (MSG-009 order: before the state).
+      if (row.blocked) throw new ApiError('BLOCKED');
       if (row.status !== 'new') {
         throw new ApiError('DECLINE_NOT_ALLOWED', { current_status: row.status });
       }

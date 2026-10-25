@@ -31,6 +31,11 @@ export interface DiscoveryFilter {
   localityIds: readonly string[];
   yearsMin: number | null;
   text: TextMatch | null;
+  /**
+   * The signed-in member reading, so a block either way hides each from the other (SAFETY-003,
+   * D-P10-14). Null or absent for guests, the web and the sitemap.
+   */
+  viewerId?: string | null;
 }
 
 export interface Position extends CursorPosition {
@@ -120,6 +125,14 @@ function scoped(sql: Sql, f: DiscoveryFilter): Fragment {
                               AND fl.locality_id = ANY(${f.localityIds as string[]}::uuid[]))`
       }
       ${f.yearsMin === null ? sql`` : sql`AND pr.years_experience >= ${f.yearsMin}`}
+      ${
+        f.viewerId
+          ? sql`AND NOT EXISTS (SELECT 1 FROM blocks bk_a WHERE bk_a.blocker_user_id = ${f.viewerId}::uuid
+                                                         AND bk_a.blocked_user_id = pr.user_id)
+                AND NOT EXISTS (SELECT 1 FROM blocks bk_b WHERE bk_b.blocker_user_id = pr.user_id
+                                                         AND bk_b.blocked_user_id = ${f.viewerId}::uuid)`
+          : sql``
+      }
       ${textFilter}`;
 }
 

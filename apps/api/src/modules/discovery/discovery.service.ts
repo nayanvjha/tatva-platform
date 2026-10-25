@@ -103,6 +103,7 @@ export class DiscoveryService {
               wordSimilarity: search.word_similarity_threshold,
             }
           : null,
+        viewerId: actor?.kind === 'user' ? actor.userId : null,
       };
       if (filter.text) await setTextThresholds(sql, filter.text);
       if (input.count_only)

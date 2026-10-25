@@ -16,7 +16,7 @@ Members control who can reach them and can tell Tatva about a problem:
 | 5.0 | Detailed plan and design extraction (no code) | IMPLEMENTED (`P10-PLAN.md`, `.p10-design-frames.txt`) |
 | 5.1 | Data, contracts and pure rules (T01 to T09) | IMPLEMENTED (this record) |
 | 5.2 | Blocks API (T10 to T13) | IMPLEMENTED (this record) |
-| 5.3 | Block effects (T14 to T18) | NOT STARTED |
+| 5.3 | Block effects (T14 to T18) | IMPLEMENTED (this record) |
 | 5.4 | Reports and auto-hide (T19 to T25) | NOT STARTED |
 | 5.5 | Kit (T26 to T30) | NOT STARTED |
 | 5.6 | Entry points and host states (T31 to T37) | NOT STARTED |
@@ -94,3 +94,30 @@ D-P10-01 to D-P10-36 (`decision-log.md`). REVIEW for the founder: D-P10-02 (no c
 - `BlocksService` is exported from `SafetyModule`; the both-ways check for other modules is `blockedBetweenSql` from `@tatva/db` (spliced with `sql.raw` or `sql.unsafe`, positional parameters or columns only).
 - Wire the block into `conversations.service.ts` (`blocked: false` at the send rules, after `PRO_NOT_ACCEPTING` in `startEnquiry`, decline) and `conversation-views.ts` (`readOnlyOf` and `conversationColumns`); discovery `query.ts` `scoped()` with the viewer; `public.service.ts` `viewerOf` and the project `viewer`; `NotificationService.emit` (D-P10-13); J-10.
 - The blocks list query and the both-ways check both use indexes (5.1 EXPLAIN). The sweep for 5.3 can reuse `homeownerInThread()` from the blocks test as a pattern.
+
+## Phase 5.3 (25 October 2026): block effects everywhere
+
+| Task | What was built | Status |
+|---|---|---|
+| T14 Conversations | `conversation-views.ts`: `blocked` on every conversation row (`blockedBetweenSql` on the two participants), `readOnlyOf` passes it, `can_decline` false across a block, and `blockedBetween(runner, a, b)`. `conversations.service.ts`: `startEnquiry` refuses with `BLOCKED` (D-P10-41), `send` passes the real flag to `sendRefusal` (text and call link), `decline` refuses with `BLOCKED` before the state check (D-P10-42) | IMPLEMENTED |
+| T15 Discovery, profile, project, home | `query.ts` `DiscoveryFilter.viewerId` with two `NOT EXISTS` on `blocks` inside `scoped()`; `DiscoveryService.run` and `PublicService.home` pass the member (D-P10-43). `viewerOf` gains `facts { blocked, reportedAt }` and gives `contact_disabled_reason = blocked` after `own_profile` and `account_restricted`; the profile and the project (now reading the optional session, D-P10-44) fill it | IMPLEMENTED |
+| T16 Notifications | `NotificationService.emit` writes nothing when the actor and recipient are blocked either way; system notices without an actor are unchanged (D-P10-13) | IMPLEMENTED |
+| T17 J-10 | `apps/worker/src/jobs/deletion.ts`: deletes the person's blocks both ways (the user row is a tombstone, so the cascade never fires) and nulls the notes of reports they made; reports and actions stay; header updated (D-P10-31) | IMPLEMENTED |
+| T18 Tests | `apps/api/test/blocked-pair-sweep.e2e.test.ts` (Valkey db 9, phone prefix 9884) and a J-10 case | IMPLEMENTED |
+
+### Tests added
+
+| Suite | Count | Covers |
+|---|---|---|
+| `blocked-pair-sweep.e2e.test.ts` | 5 | The homeowner blocks, the professional blocks (identical answers for the homeowner), a mutual block needing both unblocks: enquiry, both sides' sends, call link and decline 403 `BLOCKED`; detail, messages and inbox rows readable with `read_only_reason = blocked` for both; list, search and home exclude the professional with matching totals while guests and other members still see them; profile and project by direct link with contact off; everything back after the unblock. NQA-06 (a member's notice across a block writes nothing, a system notice still goes). SAFETY-013 (another member's order unchanged by blocks and open reports) |
+| worker `deletion.test.ts` | 1 | Blocks both ways erased, a third party's block kept; the erased reporter's note nulled, a report about them kept with its note |
+
+A defect found by the sweep and fixed: `can_decline` stayed true across a block.
+
+### For phase 5.4
+
+- `POST /reports` goes in `SafetyController` with `Idempotency-Key` through `IdempotencyService.run`; active accounts only (a separate access rule from blocks).
+- Hiding a message: `UPDATE messages SET moderation_hidden_at` is allowed for the app role (0011); the reads already blank hidden bodies and drop them from unread counts, and `hidden_state` follows the latest `moderation_actions` hold or hide on the message.
+- Fill `reported_by_me` (message reads), `ProfileViewer.reported_at` and the project viewer's `reported_at` through `viewerOf(..., facts.reportedAt)`.
+- A project hold is the status `held_for_review` only (D-P10-10); a photo hold is the file's `flagged` state plus `withholdPortfolioImage` (D-P10-11).
+- `NotificationService.emit` ignores rows with an actor across a block, so author notices (system, no actor) always go.

@@ -171,8 +171,53 @@ export class PublicService {
       first_reply_median_s: row.first_reply_median_s,
       projects,
       share_url: this.publicUrl(`/professionals/${row.slug}`),
-      viewer: viewerOf(actor, row.user_id, await this.viewerConversation(actor, row.id)),
+      viewer: viewerOf(
+        actor,
+        row.user_id,
+        await this.viewerConversation(actor, row.id),
+        new Date(),
+        {
+          blocked: await this.blockedWith(actor, row.user_id),
+        },
+      ),
     };
+  }
+
+  /**
+   * H-34's viewer (D-P10-14): the same contact rule as the profile, so a block either way turns
+   * the project's contact action off too. Null for guests and the public web.
+   */
+  private async projectViewer(
+    actor: Actor | undefined,
+    professionalId: string,
+    ownerUserId: string,
+  ): Promise<PortfolioProjectPublic['viewer']> {
+    const v = viewerOf(
+      actor,
+      ownerUserId,
+      await this.viewerConversation(actor, professionalId),
+      new Date(),
+      { blocked: await this.blockedWith(actor, ownerUserId) },
+    );
+    return v
+      ? {
+          is_self: v.is_self,
+          can_contact: v.can_contact,
+          contact_disabled_reason: v.contact_disabled_reason,
+          reported_at: v.reported_at,
+        }
+      : null;
+  }
+
+  /** A block between the signed-in member and the profile's owner, either way (SAFETY-003). */
+  private async blockedWith(actor: Actor | undefined, ownerUserId: string): Promise<boolean> {
+    if (actor?.kind !== 'user' || actor.userId === ownerUserId) return false;
+    const [row] = await this.db.sql<{ blocked: boolean }[]>`
+      SELECT EXISTS (SELECT 1 FROM blocks WHERE blocker_user_id = ${actor.userId}
+                                            AND blocked_user_id = ${ownerUserId})
+          OR EXISTS (SELECT 1 FROM blocks WHERE blocker_user_id = ${ownerUserId}
+                                            AND blocked_user_id = ${actor.userId}) AS blocked`;
+    return row?.blocked === true;
   }
 
   /**
@@ -300,7 +345,7 @@ export class PublicService {
   // ---------------------------------------------------------------------------------------------
   // H-34
 
-  async project(id: string): Promise<PortfolioProjectPublic> {
+  async project(id: string, actor?: Actor): Promise<PortfolioProjectPublic> {
     if (!UUID.test(id)) throw notFound();
     const sql = this.db.sql;
     const [p] = await sql<
@@ -315,6 +360,7 @@ export class PublicService {
         cover_image_id: string | null;
         locality: LocalityRef | null;
         pro_id: string;
+        pro_user_id: string;
         pro_slug: string;
         pro_name: string;
         categories: CategoryRef[] | null;
@@ -324,7 +370,7 @@ export class PublicService {
              ${sql.unsafe(isoSql('pp.published_at'))} AS first_published_at, pp.cover_image_id,
              (SELECT json_build_object('id', l.id, 'slug', l.slug, 'name', l.name)
                 FROM localities l WHERE l.id = pp.locality_id AND l.active) AS locality,
-             pr.id AS pro_id, pr.slug AS pro_slug, pr.display_name AS pro_name,
+             pr.id AS pro_id, pr.user_id AS pro_user_id, pr.slug AS pro_slug, pr.display_name AS pro_name,
              (SELECT json_agg(json_build_object('id', c.id, 'slug', c.slug, 'name', c.name)
                               ORDER BY (c.id = pr.primary_category_id) DESC, c.sort_order)
                 FROM categories c
@@ -400,8 +446,7 @@ export class PublicService {
       },
       images: out,
       cover_image_id: coverIsPublic ? p.cover_image_id : (out[0]?.id ?? null),
-      // The signed-in viewer's contact state and open report arrive in phases 5.3 and 5.4 (D-P10-14).
-      viewer: null,
+      viewer: await this.projectViewer(actor, p.pro_id, p.pro_user_id),
     };
   }
 
@@ -430,6 +475,7 @@ export class PublicService {
         localityIds: locality ? [locality.id] : [],
         yearsMin: null,
         text: null,
+        viewerId: userId,
       },
       null,
       10,
@@ -516,13 +562,15 @@ export interface ViewerConversation {
  * professional viewer cannot enquire in that role (DISCOVERY-016): `can_contact` is false with
  * no reason, and the app offers the role switch. A homeowner's conversation with the professional
  * fills the conversation fields (P9): inside the re-enquiry wait contact is off with
- * `declined_wait`; a closed conversation cannot be contacted again.
+ * `declined_wait`; a closed conversation cannot be contacted again. A block either way turns
+ * contact off with `blocked` for both people, never saying which way (SAFETY-003, MVP-D-041).
  */
 export function viewerOf(
   actor: Actor | undefined,
   ownerUserId: string,
   conversation: ViewerConversation | null = null,
   now = new Date(),
+  facts: { blocked?: boolean; reportedAt?: string | null } = {},
 ): ProfileViewer | null {
   if (actor?.kind !== 'user') return null;
   const isSelf = actor.userId === ownerUserId;
@@ -533,22 +581,25 @@ export function viewerOf(
     conversation.reenquiryAfter !== null &&
     conversation.reenquiryAfter.getTime() > now.getTime();
   const closed = conversation?.status === 'closed';
+  const blocked = facts.blocked === true && !isSelf;
   return {
     is_self: isSelf,
     saved: homeowner ? false : null,
     conversation_id: conversation?.id ?? null,
     conversation_status: conversation?.status ?? null,
-    can_contact: homeowner && !isSelf && !restricted && !waiting && !closed,
+    can_contact: homeowner && !isSelf && !restricted && !blocked && !waiting && !closed,
     contact_disabled_reason: isSelf
       ? 'own_profile'
       : restricted
         ? 'account_restricted'
-        : waiting
-          ? 'declined_wait'
-          : null,
+        : blocked
+          ? 'blocked'
+          : waiting
+            ? 'declined_wait'
+            : null,
     reenquiry_after: waiting ? conversation.reenquiryAfter!.toISOString() : null,
     following: false,
-    // The viewer's open report on this professional, filled in phase 5.4 (D-P10-25).
-    reported_at: null,
+    // The viewer's open report on this professional (D-P10-25), from phase 5.4.
+    reported_at: facts.reportedAt ?? null,
   };
 }
