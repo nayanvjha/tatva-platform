@@ -13,7 +13,7 @@
     "test": "turbo run test",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "check": "pnpm format:check && turbo run lint typecheck test",
+    "check": "pnpm format:check && turbo run lint typecheck test && pnpm test:scripts",
     "local:up": "bash infra/local/up.sh",
     "local:down": "bash infra/local/down.sh",
     "db:migrate": "pnpm --filter @tatva/db migrate",
@@ -21,7 +21,8 @@
     "dev:api": "pnpm --filter @tatva/api dev",
     "dev:web": "pnpm --filter @tatva/web dev",
     "dev:worker": "pnpm --filter @tatva/worker dev",
-    "dev:mobile": "pnpm --filter @tatva/mobile start"
+    "dev:mobile": "pnpm --filter @tatva/mobile start",
+    "test:scripts": "node --test scripts/staging-act.test.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.0",
