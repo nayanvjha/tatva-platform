@@ -188,6 +188,8 @@ export const PILL = {
 /** M-03 Start an enquiry (tatva-messaging-homeowner section m-03, prompt 14.1). */
 export const ENQUIRY = {
   title: (first: string) => `Message ${first}`,
+  /** M-03 "Blocked" (messaging-homeowner 252), the same for both directions (P10). */
+  blocked: "You can't message this professional",
   category: 'What is it about?',
   locality: 'Where is the work?',
   message: 'Your message',

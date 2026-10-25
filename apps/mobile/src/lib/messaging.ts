@@ -71,6 +71,8 @@ export type EnquiryProblem =
   | { kind: 'not_found' }
   | { kind: 'role' }
   | { kind: 'suspended' }
+  /** A block either way (SAFETY-003): M-03 "You can't message this professional". */
+  | { kind: 'blocked' }
   | { kind: 'rate_limited'; retryAfterS: number }
   | { kind: 'offline' }
   | { kind: 'failed' };
@@ -105,6 +107,8 @@ export function enquiryProblem(err: unknown): EnquiryProblem {
       return { kind: 'role' };
     case 'ACCOUNT_SUSPENDED':
       return { kind: 'suspended' };
+    case 'BLOCKED':
+      return { kind: 'blocked' };
     case 'RATE_LIMITED':
       return { kind: 'rate_limited', retryAfterS: Number(d.retry_after_s ?? 60) };
     default:

@@ -62,6 +62,8 @@ export interface Thread {
   rateLimit: { from: number; until: number } | null;
   reload: () => void;
   loadEarlier: () => void;
+  /** Reads the detail and polls now: after a block or a report elsewhere (P10). */
+  refresh: () => void;
   send: (text: string) => void;
   retry: (clientMsgId: string) => void;
   /** Removes a refused bubble and returns its text for the composer ("Edit"). */
@@ -191,7 +193,13 @@ export function useThread(id: string, { focused }: { focused: boolean }): Thread
             const s = Number(err.details.retry_after_s ?? 60);
             const from = Date.now();
             setRateLimit({ from, until: from + Math.max(1, s) * 1000 });
-          } else if (err.code === 'CONVERSATION_CLOSED' || err.code === 'ACCOUNT_SUSPENDED') {
+          } else if (
+            err.code === 'CONVERSATION_CLOSED' ||
+            err.code === 'ACCOUNT_SUSPENDED' ||
+            err.code === 'BLOCKED'
+          ) {
+            // A block placed meanwhile (SAFETY-003) reads like a closed thread: the draft stays,
+            // there is no retry, and the detail turns the footer to the blocked one.
             reason = err.details.reason === 'declined' ? 'declined' : 'closed';
             void refreshDetail();
             void poll().catch(() => undefined);
@@ -257,7 +265,10 @@ export function useThread(id: string, { focused }: { focused: boolean }): Thread
         if (!(err instanceof ApiError)) return 'network';
         if (err.code === 'RATE_LIMITED') return 'quickly';
         if (err.code === 'CALL_LINK_INVALID') return 'invalid';
-        if (err.code === 'BLOCKED') return 'blocked';
+        if (err.code === 'BLOCKED') {
+          void refreshDetail();
+          return 'blocked';
+        }
         if (err.code === 'CONVERSATION_CLOSED' || err.code === 'ACCOUNT_SUSPENDED') {
           void refreshDetail();
           return 'closed';
@@ -281,7 +292,10 @@ export function useThread(id: string, { focused }: { focused: boolean }): Thread
           void refreshDetail();
           return 'already';
         }
-        if (err instanceof ApiError && err.code === 'BLOCKED') return 'blocked';
+        if (err instanceof ApiError && err.code === 'BLOCKED') {
+          void refreshDetail();
+          return 'blocked';
+        }
         return 'network';
       }
     },
@@ -304,6 +318,11 @@ export function useThread(id: string, { focused }: { focused: boolean }): Thread
     [id],
   );
 
+  const refresh = useCallback(() => {
+    void refreshDetail();
+    void poll().catch(() => undefined);
+  }, [refreshDetail, poll]);
+
   return {
     status,
     offline,
@@ -318,6 +337,7 @@ export function useThread(id: string, { focused }: { focused: boolean }): Thread
       setAttempt((a) => a + 1);
     },
     loadEarlier,
+    refresh,
     send,
     retry,
     edit,

@@ -13615,6 +13615,10 @@
                     "type": "string",
                     "format": "uuid"
                   },
+                  "conversation_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
                   "source_screen_id": {
                     "type": "string",
                     "pattern": "^(A|H|P|M|N|ADM)-\\d{2}$"
@@ -14015,6 +14019,10 @@
                     "format": "uuid"
                   },
                   "professional_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "conversation_id": {
                     "type": "string",
                     "format": "uuid"
                   },

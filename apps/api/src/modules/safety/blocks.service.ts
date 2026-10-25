@@ -22,7 +22,7 @@ import { isoSql } from '../discovery/cards';
 import { publicImage, type PublicFile } from '../discovery/images';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
-import { visibleTo } from './visibility';
+import { otherParticipant, visibleTo } from './visibility';
 
 const DAY_MS = 86_400_000;
 const PAGE = 20;
@@ -96,11 +96,13 @@ export class BlocksService {
   }
 
   /** The user a block body names, or 404. A professional id names its owner. */
-  private async targetUser(runner: Runner, body: CreateBlock): Promise<string> {
+  private async targetUser(runner: Runner, me: string, body: CreateBlock): Promise<string> {
     const rows = (await runner.execute(
       body.professional_id
         ? sql`SELECT user_id FROM professionals WHERE id = ${body.professional_id} AND deleted_at IS NULL`
-        : sql`SELECT id AS user_id FROM users WHERE id = ${body.user_id!}`,
+        : body.conversation_id
+          ? otherParticipant(me, body.conversation_id)
+          : sql`SELECT id AS user_id FROM users WHERE id = ${body.user_id!}`,
     )) as unknown as { user_id: string }[];
     if (!rows[0]) throw new ApiError('NOT_FOUND');
     return rows[0].user_id;
@@ -141,7 +143,7 @@ export class BlocksService {
   async create(actor: UserActor, body: CreateBlock, now = new Date()): Promise<BlockCreated> {
     const me = actor.userId;
     return this.db.db.transaction(async (tx) => {
-      const target = await this.targetUser(tx, body);
+      const target = await this.targetUser(tx, me, body);
       if (target === me) throw new ApiError('SELF_TARGET');
       const [visible] = (await tx.execute(
         sql`SELECT ${visibleTo(me, sql`${target}::uuid`)} AS ok`,

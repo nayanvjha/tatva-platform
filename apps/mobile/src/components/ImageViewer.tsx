@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, X, type LucideIcon } from 'lucide-react-native';
+import { ChevronLeft, ChevronRight, Flag, X, type LucideIcon } from 'lucide-react-native';
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import {
   AccessibilityInfo,
@@ -36,6 +36,8 @@ export interface ViewerImage {
 export const VIEWER_FAILED = 'This photo could not be loaded';
 export const VIEWER_OFFLINE = "You're offline"; // PROPOSED
 export const VIEWER_OFFLINE_LINE = 'Connect to load this photo.';
+/** C-6, D-P10-18. */
+export const REPORT_PHOTO = 'Report this photo';
 
 /** Pinch zoom on iOS through ScrollView zoom; no native module (D-P6-18). */
 const MAX_ZOOM = 3;
@@ -72,7 +74,8 @@ function RoundButton({
  * truncated. Swipe moves between photos and 44 "Previous photo" and "Next photo" buttons do the
  * same (A11Y-16); they are hidden at the ends. A photo that fails says "This photo could not be
  * loaded" with "Try again". Close, Android back and the system dismiss call `onClose`, then focus
- * returns to `returnFocusTo` (the tile that opened it). No "Report image" for the owner (P10).
+ * returns to `returnFocusTo` (the tile that opened it). "Report this photo" when the host passes
+ * `onReport` (P10), never for the owner.
  * Opens and closes with a fade, instantly under reduced motion.
  */
 export function ImageViewer({
@@ -83,6 +86,7 @@ export function ImageViewer({
   onIndexChange,
   returnFocusTo,
   offline = false,
+  onReport,
 }: {
   visible: boolean;
   images: ViewerImage[];
@@ -93,6 +97,11 @@ export function ImageViewer({
   returnFocusTo?: RefObject<View | null>;
   /** A photo that fails while offline says so instead of offering a retry. */
   offline?: boolean;
+  /**
+   * "Report this photo" (A-22 entry, P10, D-P10-56): a labelled button in the viewer's bar, never
+   * for the owner. The host closes the viewer and opens the sheet.
+   */
+  onReport?: (index: number) => void;
 }) {
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -176,6 +185,9 @@ export function ImageViewer({
             </Text>
           ) : null}
           <View style={styles.spacer} />
+          {onReport ? (
+            <RoundButton icon={Flag} label={REPORT_PHOTO} onPress={() => onReport(current)} />
+          ) : null}
         </View>
         <View style={styles.stage}>
           <ScrollView

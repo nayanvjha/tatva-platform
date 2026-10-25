@@ -467,6 +467,19 @@ describe('the contact action in P9 (prompt 14.3)', () => {
       kind: 'rate_limited',
       retryAfterS: 40,
     });
+    expect(enquiryProblem(apiError('BLOCKED', 403))).toEqual({ kind: 'blocked' });
     expect(enquiryProblem(new Error('x'))).toEqual({ kind: 'failed' });
+  });
+
+  it('a block either way says so and keeps Send off (P10, messaging-homeowner 252)', async () => {
+    onCreate = () => Promise.reject(apiError('BLOCKED', 403));
+    show();
+    await flush();
+    await type(MESSAGE);
+    await send();
+    expect(screen.getByText("You can't message this professional")).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: /Send enquiry/ }).props.accessibilityState,
+    ).toMatchObject({ disabled: true });
   });
 });

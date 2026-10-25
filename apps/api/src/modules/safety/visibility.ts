@@ -14,3 +14,15 @@ export function visibleTo(me: string, target: SQL): SQL {
                        WHERE pr2.user_id = ${target}
                          AND ${sql.raw(professionalPublicSql('pr2', 'u2'))}))`;
 }
+
+/**
+ * The other person in one of the caller's conversations, as `user_id` (D-P10-55); no row when
+ * the caller is not a participant, so it reads as not found.
+ */
+export function otherParticipant(me: string, conversationId: string): SQL {
+  return sql`SELECT CASE WHEN c.homeowner_user_id = ${me} THEN pr.user_id ELSE c.homeowner_user_id END
+                    AS user_id
+               FROM conversations c JOIN professionals pr ON pr.id = c.professional_id
+              WHERE c.id = ${conversationId}
+                AND (c.homeowner_user_id = ${me} OR pr.user_id = ${me})`;
+}

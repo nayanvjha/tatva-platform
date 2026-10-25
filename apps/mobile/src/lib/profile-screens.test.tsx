@@ -675,3 +675,177 @@ describe('guest return paths (D-P8-35b)', () => {
     expect(signInFlow.get().returnTo).toBeNull();
   });
 });
+
+describe('H-32 and H-34 block and report (P10, phase 5.6)', () => {
+  const posts = (path: string) =>
+    mockRequest.mock.calls.filter(([p, o]) => p === path && o?.method === 'POST');
+  beforeEach(() => {
+    const base = mockRequest.getMockImplementation()!;
+    mockRequest.mockImplementation((path, opts) => {
+      if (path === '/reports') return Promise.resolve({ report_id: id(800), status: 'open' });
+      if (path === '/blocks')
+        return Promise.resolve({
+          blocked_user_id: id(11),
+          created_at: AT,
+          blocked_user: {
+            user_id: id(11),
+            display_name: 'Kavya Rao',
+            is_professional: true,
+            avatar: null,
+            blocked_at: AT,
+          },
+        });
+      if (path.startsWith('/conversations?'))
+        return Promise.resolve({
+          data: [],
+          next_cursor: null,
+          meta: { unread_conversations: 0, new_total: null },
+        });
+      return base(path, opts);
+    });
+  });
+  const pressText = async (text: string) => {
+    await act(async () => {
+      fireEvent.press(screen.getByText(text));
+      await Promise.resolve();
+    });
+    await flush();
+  };
+
+  it('H-32: the top bar overflow reports the professional by profile', async () => {
+    show(<ProfileScreen />);
+    await flush();
+    await press('More options');
+    await pressText('Block or report');
+    await pressText('Report Kavya');
+    await act(async () => {
+      fireEvent.press(screen.getByRole('radio', { name: 'Fake or misleading' }));
+      await Promise.resolve();
+    });
+    await press('Send report');
+    expect(posts('/reports')[0]![1]?.body).toEqual({
+      target_type: 'user',
+      professional_id: PRO_ID,
+      reason: 'fake',
+      source_screen_id: 'H-32',
+    });
+    expect(screen.getByText('Thanks. Our team will review this.')).toBeTruthy();
+  });
+
+  it('H-32: blocking from the sheet reads the profile again', async () => {
+    show(<ProfileScreen />);
+    await flush();
+    const reads = () =>
+      mockRequest.mock.calls.filter(([p]) => p.startsWith('/professionals/')).length;
+    const before = reads();
+    onProfile = () => ({
+      ...PROFILE,
+      viewer: { ...VIEWER, can_contact: false, contact_disabled_reason: 'blocked' },
+    });
+    await press('More options');
+    await pressText('Block or report');
+    await pressText('Block Kavya');
+    await press('Block Kavya');
+    expect(posts('/blocks')[0]![1]?.body).toEqual({
+      professional_id: PRO_ID,
+      source_screen_id: 'H-32',
+    });
+    expect(reads()).toBeGreaterThan(before);
+    expect(screen.getByText("You can't contact this professional.")).toBeTruthy();
+  });
+
+  it("H-32: no overflow on one's own profile (H5)", async () => {
+    onProfile = () => ({
+      ...PROFILE,
+      viewer: { ...VIEWER, is_self: true, contact_disabled_reason: 'own_profile' },
+    });
+    show(<ProfileScreen />);
+    await flush();
+    expect(screen.queryByRole('button', { name: 'More options' })).toBeNull();
+  });
+
+  it('H-32: a guest signs in first and comes back to the profile', async () => {
+    mockAuth.state = { kind: 'signed_out' };
+    onProfile = () => PROFILE;
+    show(<ProfileScreen />);
+    await flush();
+    await press('More options');
+    await pressText('Block or report');
+    expect(signInFlow.get().context).toBe('Sign in to report this');
+    expect(mockPush).toHaveBeenCalledWith('/sign-in');
+    expect(posts('/reports')).toHaveLength(0);
+  });
+
+  it('H-32: blocked either way turns contact off and the reporter sees their report', async () => {
+    onProfile = () => ({
+      ...PROFILE,
+      viewer: {
+        ...VIEWER,
+        can_contact: false,
+        contact_disabled_reason: 'blocked',
+        reported_at: '2026-10-01T05:30:00.000Z',
+      },
+    });
+    show(<ProfileScreen />);
+    await flush();
+    expect(screen.getByText("You can't contact this professional.")).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: /Message Kavya/ }).props.accessibilityState,
+    ).toMatchObject({ disabled: true });
+    expect(
+      screen.getByText('You reported this profile on Thu 1 Oct 2026. Our team is reviewing it.'),
+    ).toBeTruthy();
+  });
+
+  it('H-34: the overflow reports the project, and the viewer reports a photo', async () => {
+    mockParams = { slug: 'kavya-rao', projectId: id(501), from: 'H-32' };
+    show(<ProjectAtWebPathRoute />);
+    await flush();
+    await press('More options');
+    await pressText('Report this project');
+    expect(screen.getByText('Report this project', { exact: true })).toBeTruthy();
+    await act(async () => {
+      fireEvent.press(screen.getByRole('radio', { name: 'Copyright' }));
+      await Promise.resolve();
+    });
+    await press('Send report');
+    expect(posts('/reports')[0]![1]?.body).toEqual({
+      target_type: 'portfolio_project',
+      target_id: id(501),
+      reason: 'copyright',
+      source_screen_id: 'H-34',
+    });
+    await press('Passage storage', 'imagebutton');
+    await press('Report this photo');
+    await act(async () => {
+      fireEvent.press(screen.getByRole('radio', { name: 'Inappropriate content' }));
+      await Promise.resolve();
+    });
+    await press('Send report');
+    expect(posts('/reports')[1]![1]?.body).toEqual({
+      target_type: 'portfolio_image',
+      target_id: id(702),
+      reason: 'inappropriate',
+      source_screen_id: 'H-34',
+    });
+  });
+
+  it("H-34: blocked turns contact off and shows the reporter's banner", async () => {
+    mockParams = { slug: 'kavya-rao', projectId: id(501), from: 'H-32' };
+    onProject = () => ({
+      ...PROJECT,
+      viewer: {
+        is_self: false,
+        can_contact: false,
+        contact_disabled_reason: 'blocked',
+        reported_at: '2026-10-01T05:30:00.000Z',
+      },
+    });
+    show(<ProjectAtWebPathRoute />);
+    await flush();
+    expect(screen.getByText("You can't contact this professional.")).toBeTruthy();
+    expect(
+      screen.getByText("You reported this on Thu 1 Oct 2026. It's being reviewed."),
+    ).toBeTruthy();
+  });
+});

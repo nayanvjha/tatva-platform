@@ -32,7 +32,7 @@ import { DB } from '../../infra/infra.module';
 import { NotificationService } from '../notifications/notification.service';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
-import { visibleTo } from './visibility';
+import { otherParticipant, visibleTo } from './visibility';
 
 const DAY_MS = 86_400_000;
 const UNIQUE_VIOLATION = '23505';
@@ -123,10 +123,11 @@ export class ReportsService {
     const targetId =
       body.target_id ??
       (
-        (await runner.execute(sql`
-          SELECT user_id FROM professionals WHERE id = ${body.professional_id!}`)) as unknown as {
-          user_id: string;
-        }[]
+        (await runner.execute(
+          body.conversation_id
+            ? otherParticipant(me, body.conversation_id)
+            : sql`SELECT user_id FROM professionals WHERE id = ${body.professional_id!}`,
+        )) as unknown as { user_id: string }[]
       )[0]?.user_id;
     if (!targetId) return null;
     const [row] = (await runner.execute(sql`
@@ -278,7 +279,9 @@ export class ReportsService {
           body.professional_id
             ? sql`SELECT user_id FROM professionals
                    WHERE id = ${body.professional_id} AND deleted_at IS NULL`
-            : sql`SELECT id AS user_id FROM users WHERE id = ${body.target_id!}`,
+            : body.conversation_id
+              ? otherParticipant(me, body.conversation_id)
+              : sql`SELECT id AS user_id FROM users WHERE id = ${body.target_id!}`,
         );
         if (!u) throw new ApiError('NOT_FOUND');
         if (u.user_id === me) throw new ApiError('SELF_TARGET');

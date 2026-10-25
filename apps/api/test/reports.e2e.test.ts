@@ -102,6 +102,35 @@ describe('POST /reports (SAFETY-005)', () => {
     expect(row).toEqual({ severity: 'normal', status: 'open', note: null });
   });
 
+  it('reports the other person of a conversation by conversation_id (D-P10-55)', async () => {
+    const ho = await k.homeowner(NAMES.shift()!, 'homeowner');
+    const conv = await k.enquire(ho.token, pro.proId);
+    const id = created(
+      await report(pro.token, {
+        target_type: 'user',
+        conversation_id: conv.conversation.id,
+        reason: 'spam',
+      }).expect(201),
+    );
+    const [row] = await h.db.sql<{ target_id: string; subject_user_id: string }[]>`
+      SELECT target_id, subject_user_id FROM reports WHERE id = ${id}`;
+    expect(row).toEqual({ target_id: ho.userId, subject_user_id: ho.userId });
+    const again = await report(pro.token, {
+      target_type: 'user',
+      conversation_id: conv.conversation.id,
+      reason: 'fake',
+    }).expect(409);
+    expect(errorOf(again.body)).toMatchObject({
+      code: 'REPORT_EXISTS',
+      details: { report_id: id },
+    });
+    await report(homeowners[0]!.token, {
+      target_type: 'user',
+      conversation_id: conv.conversation.id,
+      reason: 'spam',
+    }).expect(404);
+  });
+
   it('sets severity from the reason (SRS rule 19, D-P10-08)', async () => {
     const project = await publishedProject('Severity study');
     const [, b] = homeowners;

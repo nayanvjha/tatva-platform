@@ -55,16 +55,24 @@ export const REPORT_NOTE_MAX = 1000;
 // ---------------------------------------------------------------------------------------------
 // Blocks
 
-/** Exactly one of the two ids (08 line 2003): a professional by profile, anyone else by user id. */
+const exactlyOne = (...values: (string | undefined)[]) =>
+  values.filter((v) => v !== undefined).length === 1;
+
+/**
+ * Exactly one target (08 line 2003): a professional by profile, a member by user id, or the other
+ * person in one of the caller's conversations by `conversation_id` (D-P10-55: M-02 never carries
+ * a homeowner's user id, MSG-014).
+ */
 export const CreateBlock = z
   .object({
     user_id: id.optional(),
     professional_id: id.optional(),
+    conversation_id: id.optional(),
     source_screen_id: ScreenId.optional(),
   })
   .strict()
-  .refine((b) => (b.user_id === undefined) !== (b.professional_id === undefined), {
-    message: 'Give exactly one of user_id or professional_id',
+  .refine((b) => exactlyOne(b.user_id, b.professional_id, b.conversation_id), {
+    message: 'Give exactly one of user_id, professional_id or conversation_id',
     path: ['user_id'],
   });
 export type CreateBlock = z.infer<typeof CreateBlock>;
@@ -112,20 +120,24 @@ export const CreateReport = z
     target_type: ReportTarget,
     target_id: id.optional(),
     professional_id: id.optional(),
+    /** A person named as the other participant of the caller's conversation (D-P10-55). */
+    conversation_id: id.optional(),
     reason: ReportReason,
     note: z.string().trim().min(1).max(REPORT_NOTE_MAX).optional(),
     context: z.object({}).strict().optional(),
     source_screen_id: ScreenId.optional(),
   })
   .strict()
-  .refine((r) => (r.target_id === undefined) !== (r.professional_id === undefined), {
-    message: 'Give exactly one of target_id or professional_id',
+  .refine((r) => exactlyOne(r.target_id, r.professional_id, r.conversation_id), {
+    message: 'Give exactly one of target_id, professional_id or conversation_id',
     path: ['target_id'],
   })
-  .refine((r) => r.professional_id === undefined || r.target_type === 'user', {
-    message: 'professional_id names a person',
-    path: ['professional_id'],
-  })
+  .refine(
+    (r) =>
+      (r.professional_id === undefined && r.conversation_id === undefined) ||
+      r.target_type === 'user',
+    { message: 'professional_id and conversation_id name a person', path: ['professional_id'] },
+  )
   .refine((r) => r.reason !== 'other' || r.note !== undefined, {
     message: 'A note is needed when the reason is other',
     path: ['note'],

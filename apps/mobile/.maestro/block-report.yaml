@@ -1,0 +1,41 @@
+# Part 5 (P10 phase 5.6): a homeowner reports a message from M-02 (long press), reports and then
+# blocks the professional from the header overflow, and sees the read-only footer. Written, not
+# run (founder rule, 24 Oct 2026); the founder walks it on the iPhone with staging-act.mjs as the
+# professional (PART-5-TEST-SCRIPT.md).
+#
+# Run (signed in as a homeowner with a conversation with PRO, who has sent a message):
+#   maestro test -e PRO="Meera Shah" -e PRO_FIRST="Meera" -e TEXT="Thursday works." \
+#     apps/mobile/.maestro/block-report.yaml
+appId: in.tatva.app.development
+env:
+  METRO: http%3A%2F%2F127.0.0.1%3A8081
+---
+- runFlow: subflows/launch-dev-client.yaml
+
+- tapOn: 'Messages'
+- tapOn:
+    text: '${PRO}.*'
+- extendedWaitUntil:
+    visible: '${TEXT}'
+    timeout: 15000
+- longPressOn: '${TEXT}'
+- tapOn: 'Report message'
+- assertVisible: 'Report this message'
+- tapOn: 'Spam'
+- tapOn: 'Send report'
+- extendedWaitUntil:
+    visible: 'Thanks. Our team will review this.'
+    timeout: 15000
+- assertVisible: 'You reported this message.'
+- takeScreenshot: '5.6-m02-reported'
+
+- tapOn: 'More options'
+- tapOn: 'Block or report'
+- assertVisible: 'Block or report'
+- tapOn: 'Block ${PRO_FIRST}'
+- assertVisible: 'Block ${PRO_FIRST}?'
+- tapOn: 'Block'
+- extendedWaitUntil:
+    visible: "You can't message this person."
+    timeout: 15000
+- takeScreenshot: '5.6-m02-blocked'

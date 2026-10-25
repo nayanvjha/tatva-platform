@@ -19,7 +19,7 @@ Members control who can reach them and can tell Tatva about a problem:
 | 5.3 | Block effects (T14 to T18) | IMPLEMENTED (this record) |
 | 5.4 | Reports and auto-hide (T19 to T25) | IMPLEMENTED (this record) |
 | 5.5 | Kit (T26 to T30) | IMPLEMENTED (this record) |
-| 5.6 | Entry points and host states (T31 to T37) | NOT STARTED |
+| 5.6 | Entry points and host states (T31 to T37) | IMPLEMENTED (this record) |
 | 5.7 | Blocked people and author side (T38 to T41) | NOT STARTED |
 | 5.8 | Verify, deploy, TestFlight, records (T42 to T48) | NOT STARTED |
 
@@ -171,3 +171,32 @@ A finding recorded as D-P10-46: a message can only be reported by the other pers
 - `footerFor` in `ConversationScreen.tsx` still sends `blocked` to the suspended footer: map it to `{ kind: 'blocked' }`. Fix `lib/thread.ts` text send and `lib/messaging.ts` `enquiryProblem` for `BLOCKED`.
 - Wire `BlockReportSheet` and `OverflowMenu` into M-02 (header overflow and long press), H-32 (top bar), H-34 and the image viewer; the long-press item reads "Report message" (C-4) and opens A-22 with the message target.
 - Map API errors: `BLOCK_EXISTS` is success; `REPORT_EXISTS` is `already`; `SELF_TARGET` and 404 are `gone`; `RATE_LIMITED` is `limit`; network is `failed`.
+
+## Phase 5.6 (25 October 2026): A-22 entry points and blocked states on host screens
+
+| Task | What was built | Status |
+|---|---|---|
+| T31 Data layer | `apps/mobile/src/lib/safety.ts`: `safetyApi` (block, list, unblock, report), `blockOutcome` and `reportOutcome` (`BLOCK_EXISTS` is success; `REPORT_EXISTS` already; 404 and `SELF_TARGET` gone; `RATE_LIMITED` limit), `blockPerson`, `unblockPerson`, `reportTarget` with one idempotency key per sheet opening, `onSafetyChange` (D-P10-58). `components/safety/useBlockReport.tsx` hosts A-22 for a screen, shows the toasts, blocks after a report when "Also block" is ticked | IMPLEMENTED |
+| T32 Part 4 gaps | `footerFor` maps `blocked` to the blocked footer; `lib/thread.ts` text send treats `BLOCKED` like a closed thread (draft kept, no retry, detail read again) and the call-link and decline paths read the detail again; `enquiryProblem` maps `BLOCKED`; `useThread` exposes a stable `refresh` | IMPLEMENTED |
+| T33 M-02 | Header trailing holds Decline and the overflow ("More options": "View profile" for a professional counterpart, "Block or report"), none for a former member; the person is reported and blocked by `conversation_id` (D-P10-55); the long-press sheet adds "Report message" for the other person's messages only; the thread refreshes after a block or report | IMPLEMENTED |
+| T34 M-01 and M-03 | The inbox row's "Blocked" pill comes from `read_only_reason` (5.5); M-03 shows "You can't message this professional" and keeps Send off when the profile says blocked or the send answers `BLOCKED` | IMPLEMENTED |
+| T35 H-32 | A "More options" round button in the top bar (not on one's own profile), "Block or report" by `professional_id`; a guest signs in first (D-P10-59); the contact bar's `blocked` state; the reporter's banner "You reported this profile on {date}. Our team is reviewing it." | IMPLEMENTED |
+| T36 H-34 and viewer | AppBar overflow "Report this project"; the viewer's "Report this photo" (D-P10-56); the contact bar's `blocked` state; the reporter's banner; refresh after a change | IMPLEMENTED |
+| T37 Maestro | `apps/mobile/.maestro/block-report.yaml`, `maestro check-syntax` OK; not run | IMPLEMENTED |
+
+API addition for D-P10-55: `CreateBlock` and `CreateReport` accept `conversation_id`; `otherParticipant()` in `apps/api/src/modules/safety/visibility.ts`; OpenAPI regenerated; API tests added to `blocks.e2e.test.ts` and `reports.e2e.test.ts`.
+
+### Tests added
+
+| Suite | Count | Covers |
+|---|---|---|
+| `conversation-screens.test.tsx` "M-02 block and report" | 8 | Overflow report by conversation with an idempotency key and the toast; block with the toast (no Undo) and the refreshed footer; long press "Report message" with the quote and the message id; own message Copy only; blocked footer without a composer; a send refused with `BLOCKED`; a held message under review with the reporter's line; no overflow for a former member |
+| `profile-screens.test.tsx` "H-32 and H-34 block and report" | 7 | H-32 report by profile; block and re-read with the contact bar off; no overflow on one's own profile; guest to sign-in; blocked with the reporter's banner; H-34 project report and photo report from the viewer; H-34 blocked with the banner |
+| `enquiry-screens.test.tsx` | 2 | `BLOCKED` mapping; M-03 blocked banner with Send off |
+| API `blocks.e2e.test.ts`, `reports.e2e.test.ts` | 2 | Block and report by `conversation_id`, both sides; another's conversation is 404 |
+
+### For phase 5.7
+
+- `safetyApi.blocks(cursor)` and `unblockPerson(userId)` are ready for A-09 Blocked people; `BlockedPersonRow` and `UnblockDialog` are in the kit (5.5).
+- After an unblock call `unblockPerson`, which notifies `onSafetyChange` and refreshes the badge.
+- The author side: a held project already reads "Held for review" through the P6 mapping; check a held photo (file `flagged`) reads as held, not removed.

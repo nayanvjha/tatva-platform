@@ -28,6 +28,9 @@ const NAMES = [
   'Hina Shaikh',
   'Indu Pillai',
   'Jatin Arora',
+  'Komal Sethi',
+  'Lalit Bose',
+  'Mira Kapoor',
 ];
 
 beforeAll(async () => {
@@ -139,6 +142,29 @@ describe('POST, GET and DELETE /blocks (P10)', () => {
     // DELETE: no block, or a malformed id, is the unknown-id 404.
     expect(bodyOf(await unblock(ho.token, randomUUID()).expect(404))).toEqual(bodyOf(unknown));
     await unblock(ho.token, 'not-a-uuid').expect(404);
+  });
+
+  it('names the other person of a conversation by conversation_id (D-P10-55)', async () => {
+    const ho = await k.homeowner(NAMES.shift()!, 'homeowner');
+    const created = await k.enquire(ho.token, pro.proId);
+    const stranger = await k.homeowner(NAMES.shift()!, 'homeowner');
+    // Someone else's conversation reads as unknown.
+    const unknown = await block(stranger.token, { user_id: randomUUID() }).expect(404);
+    const foreign = await block(stranger.token, {
+      conversation_id: created.conversation.id,
+    }).expect(404);
+    expect(bodyOf(foreign)).toEqual(bodyOf(unknown));
+    const res = BlockCreated.parse(
+      (await block(pro.token, { conversation_id: created.conversation.id }).expect(201)).body,
+    );
+    expect(res.blocked_user_id).toBe(ho.userId);
+    await unblock(pro.token, ho.userId).expect(204);
+    // And from the homeowner's side, the professional.
+    const back = BlockCreated.parse(
+      (await block(ho.token, { conversation_id: created.conversation.id }).expect(201)).body,
+    );
+    expect(back.blocked_user_id).toBe(pro.userId);
+    await unblock(ho.token, pro.userId).expect(204);
   });
 
   it('limits blocks per day from limits.safety with Retry-After (L-23, D-P10-05)', async () => {

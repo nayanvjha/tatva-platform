@@ -909,3 +909,140 @@ describe('M-02 professional', () => {
     expect(screen.getByText('New enquiry')).toBeTruthy();
   });
 });
+
+describe('M-02 block and report (P10, phase 5.6)', () => {
+  let onReport: (body: Record<string, unknown>) => unknown;
+  let onBlock: (body: Record<string, unknown>) => unknown;
+  beforeEach(() => {
+    onReport = () => ({ report_id: id(800), status: 'open' });
+    onBlock = () => ({
+      blocked_user_id: id(10),
+      created_at: at(0),
+      blocked_user: {
+        user_id: id(10),
+        display_name: 'Ananya Sethi',
+        is_professional: true,
+        avatar: null,
+        blocked_at: at(0),
+      },
+    });
+    const base = mockRequest.getMockImplementation()!;
+    mockRequest.mockImplementation((path, opts) => {
+      if (path === '/reports') return answer(onReport(opts?.body as Record<string, unknown>));
+      if (path === '/blocks') return answer(onBlock(opts?.body as Record<string, unknown>));
+      return base(path, opts);
+    });
+  });
+  const calls = (path: string) => mockRequest.mock.calls.filter(([p]) => p === path);
+
+  it('the header overflow opens A-22 for the person and reports them by conversation', async () => {
+    await open();
+    await press('More options');
+    expect(screen.getByText('View profile')).toBeTruthy();
+    await act(async () => {
+      fireEvent.press(screen.getByText('Block or report'));
+      await Promise.resolve();
+    });
+    await act(async () => {
+      fireEvent.press(screen.getByText('Report Ananya'));
+      await Promise.resolve();
+    });
+    await press('Spam', 'radio');
+    await press('Send report');
+    const [[, opts]] = calls('/reports') as [[string, RequestOpts & { idempotencyKey?: string }]];
+    expect(opts.body).toEqual({
+      target_type: 'user',
+      conversation_id: CID,
+      reason: 'spam',
+      source_screen_id: 'M-02',
+    });
+    expect(opts.idempotencyKey).toMatch(/^[0-9a-f-]{36}$/);
+    expect(screen.getByText('Thanks. Our team will review this.')).toBeTruthy();
+  });
+
+  it('blocks from the overflow: the toast, then the thread refreshes', async () => {
+    await open();
+    await press('More options');
+    await act(async () => {
+      fireEvent.press(screen.getByText('Block or report'));
+      await Promise.resolve();
+    });
+    await act(async () => {
+      fireEvent.press(screen.getByText('Block Ananya'));
+      await Promise.resolve();
+    });
+    const detailsBefore = calls(`/conversations/${CID}`).length;
+    onDetail = () => detail({ can_send: false, read_only_reason: 'blocked' });
+    await press('Block Ananya');
+    expect(calls('/blocks')[0]![1]).toMatchObject({
+      method: 'POST',
+      body: { conversation_id: CID, source_screen_id: 'M-02' },
+    });
+    expect(screen.getByText("Blocked. You won't get messages from Ananya.")).toBeTruthy();
+    expect(screen.queryByText('Undo')).toBeNull();
+    expect(calls(`/conversations/${CID}`).length).toBeGreaterThan(detailsBefore);
+    expect(screen.getByText("You can't message this person.")).toBeTruthy();
+  });
+
+  it('a long press on their message offers "Report message" with the quote', async () => {
+    await open();
+    act(() => {
+      fireEvent(screen.getByText('Message 1'), 'longPress');
+    });
+    await press('Report message');
+    expect(screen.getByText('Report this message')).toBeTruthy();
+    expect(screen.getAllByText('Message 1').length).toBeGreaterThan(1);
+    await press('Abuse or harassment', 'radio');
+    await press('Send report');
+    expect(calls('/reports')[0]![1]?.body).toEqual({
+      target_type: 'message',
+      target_id: id(601),
+      reason: 'abuse',
+      source_screen_id: 'M-02',
+    });
+  });
+
+  it("a long press on one's own message offers Copy only", async () => {
+    await open();
+    act(() => {
+      fireEvent(screen.getByText('Hello Ananya, we have a 3 BHK in Sector 56.'), 'longPress');
+    });
+    expect(screen.getByText('Copy text')).toBeTruthy();
+    expect(screen.queryByText('Report message')).toBeNull();
+  });
+
+  it('shows the blocked footer for both people and no composer (SAFETY-003)', async () => {
+    onDetail = () => detail({ can_send: false, read_only_reason: 'blocked' });
+    await open();
+    expect(screen.getByText("You can't message this person.")).toBeTruthy();
+    expect(screen.queryByLabelText(/Message Ananya/)).toBeNull();
+  });
+
+  it('a send refused with BLOCKED keeps the draft and reads the conversation again', async () => {
+    onSend = () => Promise.reject(apiError('BLOCKED', 403));
+    await open();
+    const before = calls(`/conversations/${CID}`).length;
+    onDetail = () => detail({ can_send: false, read_only_reason: 'blocked' });
+    type(/Message Ananya/, 'Are you there?');
+    await press('Send');
+    expect(calls(`/conversations/${CID}`).length).toBeGreaterThan(before);
+    expect(screen.getByText("You can't message this person.")).toBeTruthy();
+  });
+
+  it("shows a held message as under review and the reporter's line (SRS C-27)", async () => {
+    onPage = () =>
+      page([
+        FIRST,
+        msg(1, { hidden: true, hidden_state: 'under_review', body: null, reported_by_me: true }),
+      ]);
+    await open();
+    expect(screen.getByText('This message is under review.')).toBeTruthy();
+    expect(screen.getByText('You reported this message.')).toBeTruthy();
+  });
+
+  it('offers no overflow for a former member', async () => {
+    onDetail = () => detail({ counterpart: { ...PRO_CP, is_former_member: true } });
+    await open();
+    expect(screen.queryByRole('button', { name: 'More options' })).toBeNull();
+  });
+});

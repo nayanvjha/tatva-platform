@@ -1,7 +1,7 @@
 import { PortfolioProjectPublic, type PublicProjectImage } from '@tatva/contracts';
 import { ROOM_LABEL } from '@tatva/core';
 import { router } from 'expo-router';
-import { ChevronRight, Info, Share2 } from 'lucide-react-native';
+import { ChevronRight, EllipsisVertical, Flag, Info, Share2 } from 'lucide-react-native';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Image,
@@ -15,8 +15,10 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { track } from '@/lib/analytics';
 import { useAuth } from '@/lib/auth';
-import { formatTime } from '@/lib/dates';
+import { formatDay, formatTime } from '@/lib/dates';
 import { discoveryApi, usePublicRead } from '@/lib/discovery';
+import { onSafetyChange } from '@/lib/safety';
+import { signInFlow } from '@/lib/sign-in-flow';
 import { publicUrl, shareLink } from '@/lib/share';
 import { color, radius, size, space } from '@/theme';
 import { AppBar } from '../AppBar';
@@ -24,7 +26,10 @@ import { Button } from '../Button';
 import { Avatar, VerifiedBadge } from '../Display';
 import { ImageViewer, type ViewerImage } from '../ImageViewer';
 import { Bone, Bones } from '../pro/parts';
-import { ErrorState, useOffline } from '../States';
+import { AFTER, MENU } from '../safety/copy';
+import { OverflowMenu } from '../safety/OverflowMenu';
+import { useBlockReport, type BlockReportRequest } from '../safety/useBlockReport';
+import { Banner, ErrorState, useOffline } from '../States';
 import { Text } from '../Text';
 import { ContactBar, type ContactState } from './ContactBar';
 import { firstName as firstOf, PROFILE, PROJECT } from './copy';
@@ -157,6 +162,34 @@ export function ProjectScreen({
     { slug: p?.professional.slug ?? slug ?? null },
   );
 
+  // A-22 from the bar's overflow and the viewer (SAFETY-001): never on one's own project.
+  const safety = useBlockReport('H-34');
+  const [menu, setMenu] = useState(false);
+  const retry = read.retry;
+  useEffect(() => onSafetyChange(retry), [retry]);
+  const report = (request: BlockReportRequest) => {
+    if (!me) {
+      // A guest signs in first and comes back here (AUTH-014, trust-safety 176).
+      signInFlow.startGated(AFTER.signIn, slug ? `${profilePath}/work/${id}` : `/projects/${id}`);
+      router.push('/sign-in');
+      return;
+    }
+    safety.open({ ...request, onDone: retry });
+  };
+  const reportProject = () => {
+    if (!p) return;
+    report({
+      target: {
+        kind: 'portfolio_project',
+        first,
+        title: p.title,
+        thumbUri: p.images[0]?.url ?? null,
+      },
+      report: { target_type: 'portfolio_project', target_id: p.id },
+      block: { professional_id: p.professional.id },
+    });
+  };
+
   const cover = p ? (p.images.find((i) => i.id === p.cover_image_id) ?? p.images[0] ?? null) : null;
   const positions = useMemo(() => (p ? positionsOf(p.images) : []), [p]);
   const total = p?.images.length ?? 0;
@@ -262,7 +295,15 @@ export function ProjectScreen({
   }
 
   const shareUrl = p ? publicUrl(`/professionals/${p.professional.slug}/work/${p.id}`) : null;
-  const contact: ContactState = !p ? 'loading' : own ? 'own' : offline ? 'offline' : 'ready';
+  const contact: ContactState = !p
+    ? 'loading'
+    : own
+      ? 'own'
+      : offline
+        ? 'offline'
+        : p.viewer?.contact_disabled_reason === 'blocked'
+          ? 'blocked'
+          : 'ready';
   const facts = p
     ? [
         p.room_type ? ROOM_LABEL[p.room_type] : null,
@@ -280,8 +321,8 @@ export function ProjectScreen({
       <AppBar
         variant="back"
         title={titleInBar && p ? p.title : undefined}
-        actions={
-          shareUrl && p
+        actions={[
+          ...(shareUrl && p
             ? [
                 {
                   icon: Share2,
@@ -289,8 +330,11 @@ export function ProjectScreen({
                   onPress: () => void shareLink(p.title, shareUrl).catch(() => undefined),
                 },
               ]
-            : []
-        }
+            : []),
+          ...(p && !own
+            ? [{ icon: EllipsisVertical, label: MENU.more, onPress: () => setMenu(true) }]
+            : []),
+        ]}
       />
       <ScrollView
         onScroll={onScroll}
@@ -327,6 +371,12 @@ export function ProjectScreen({
               <Text variant="title1" accessibilityRole="header">
                 {p.title}
               </Text>
+              {p.viewer?.reported_at ? (
+                <Banner
+                  tone="info"
+                  title={AFTER.reportedProject(formatDay(p.viewer.reported_at))}
+                />
+              ) : null}
               <View style={styles.facts}>
                 {facts.map((f, i) => (
                   <View key={f} style={styles.factItem}>
@@ -449,7 +499,34 @@ export function ProjectScreen({
         index={viewer ?? 0}
         onClose={() => setViewer(null)}
         offline={offline}
+        onReport={
+          p && !own
+            ? (i) => {
+                const pos = positions[i];
+                const img = pos ? (pos.single ?? pos.pair!.after) : null;
+                setViewer(null);
+                if (!img) return;
+                report({
+                  target: {
+                    kind: 'portfolio_image',
+                    first,
+                    caption: img.caption,
+                    thumbUri: img.url,
+                  },
+                  report: { target_type: 'portfolio_image', target_id: img.id },
+                  block: { professional_id: p.professional.id },
+                });
+              }
+            : undefined
+        }
       />
+      <OverflowMenu
+        visible={menu}
+        title={MENU.more}
+        onClose={() => setMenu(false)}
+        items={[{ label: MENU.reportProject, icon: Flag, onPress: reportProject }]}
+      />
+      {safety.sheet}
     </SafeAreaView>
   );
 }

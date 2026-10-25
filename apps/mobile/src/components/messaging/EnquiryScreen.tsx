@@ -1,7 +1,7 @@
 import { ProfessionalProfile } from '@tatva/contracts';
 import { containsPhoneNumber } from '@tatva/core';
 import { router } from 'expo-router';
-import { CircleSlash, SearchX } from 'lucide-react-native';
+import { Ban, CircleSlash, SearchX } from 'lucide-react-native';
 import { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useAuth } from '@/lib/auth';
@@ -180,7 +180,13 @@ export function EnquiryScreen({ slug }: { slug: string }) {
     );
   }
 
-  const banner = bannerFor(problem, first, offline);
+  // A block either way (SAFETY-003): known from the profile's viewer or from the send itself.
+  const blocked = problem?.kind === 'blocked' || p?.viewer?.contact_disabled_reason === 'blocked';
+  const banner = blocked ? (
+    <Banner tone="neutral" icon={Ban} title={ENQUIRY.blocked} />
+  ) : (
+    bannerFor(problem, first, offline)
+  );
   const min = problem?.kind === 'too_short' ? problem.min : FIRST_MESSAGE_MIN;
   const tooShortError =
     (tapped && short) || problem?.kind === 'too_short' ? ENQUIRY.tooShort(first, min) : null;
@@ -204,7 +210,7 @@ export function EnquiryScreen({ slug }: { slug: string }) {
             loading={sending}
             loadingLabel={ENQUIRY.sending}
             onPress={() => void send()}
-            disabled={offline || !p}
+            disabled={offline || !p || blocked}
             reason={offline ? ENQUIRY.offlineReason : undefined}
           />
         </View>

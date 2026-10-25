@@ -1,7 +1,7 @@
 import type { ConversationDetail, Message } from '@tatva/contracts';
 import { containsPhoneNumber } from '@tatva/core';
 import { router, useFocusEffect } from 'expo-router';
-import { Copy, MessageCircle, SearchX, Video } from 'lucide-react-native';
+import { Copy, Flag, MessageCircle, SearchX, Video } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   KeyboardAvoidingView,
@@ -18,6 +18,7 @@ import { track } from '@/lib/analytics';
 import { useAuth } from '@/lib/auth';
 import { dayLabel, formatDay, formatTime } from '@/lib/dates';
 import { drafts, phoneNotice } from '@/lib/messaging';
+import { onSafetyChange } from '@/lib/safety';
 import { useThread, type Pending, type Thread } from '@/lib/thread';
 import { color, space } from '@/theme';
 import { AppBar } from '../AppBar';
@@ -29,6 +30,9 @@ import { BottomSheet, useToast } from '../Overlays';
 import { Banner, ErrorState, Skeleton, useOffline } from '../States';
 import { Text } from '../Text';
 import { firstName } from '../discovery/copy';
+import { MENU } from '../safety/copy';
+import { OverflowButton, OverflowMenu } from '../safety/OverflowMenu';
+import { useBlockReport } from '../safety/useBlockReport';
 import { CallLinkSheet, JoinCallDialog, type CallLinkOutcome } from './CallLink';
 import { Composer } from './Composer';
 import { ConversationHeader } from './ConversationHeader';
@@ -213,8 +217,20 @@ function Loaded({
     | { kind: 'link'; url?: string }
     | { kind: 'join'; url: string }
     | { kind: 'phone'; text: string }
-    | { kind: 'copy'; message: { text: string; mine: boolean } }
+    | { kind: 'copy'; message: { id: string; text: string; mine: boolean } }
   >(null);
+  const [menu, setMenu] = useState(false);
+  const safety = useBlockReport('M-02');
+  // A block or report anywhere refreshes this thread (footer, hidden messages, P10).
+  const refresh = thread.refresh;
+  useEffect(() => onSafetyChange(refresh), [refresh]);
+  const reportPerson = () =>
+    safety.open({
+      target: { kind: 'user', first },
+      report: { target_type: 'user', conversation_id: id },
+      block: { conversation_id: id },
+      onDone: () => thread.refresh(),
+    });
   const [now, setNow] = useState(() => Date.now());
 
   // The draft for this conversation stays on the phone until it is sent (MVP-D-053, D-P9-26).
@@ -299,7 +315,7 @@ function Loaded({
     latestOwnCallLinkId: readOnly ? null : latestOwnCallLinkId,
     onLongPress: (m) =>
       m.body
-        ? setSheet({ kind: 'copy', message: { text: m.body, mine: m.sender === 'me' } })
+        ? setSheet({ kind: 'copy', message: { id: m.id, text: m.body, mine: m.sender === 'me' } })
         : null,
     onJoin: (url) => setSheet({ kind: 'join', url }),
     onCopyLink: (url) => void copyText(url).then((ok) => ok && toast(CARD.copied)),
@@ -342,16 +358,20 @@ function Loaded({
               : undefined
           }
           trailing={
-            newEnquiry && d.can_decline ? (
-              <Button
-                label={DECLINE.open}
-                variant="tertiary"
-                size="sm"
-                fullWidth={false}
-                disabled={offline}
-                onPress={() => setSheet({ kind: 'decline' })}
-              />
-            ) : null
+            <View style={styles.trailing}>
+              {newEnquiry && d.can_decline ? (
+                <Button
+                  label={DECLINE.open}
+                  variant="tertiary"
+                  size="sm"
+                  fullWidth={false}
+                  disabled={offline}
+                  onPress={() => setSheet({ kind: 'decline' })}
+                />
+              ) : null}
+              {/* M-02 overflow (A-22 entry, SAFETY-001): not for a former member. */}
+              {cp.is_former_member ? null : <OverflowButton onPress={() => setMenu(true)} />}
+            </View>
           }
         />
         {banner}
@@ -518,7 +538,40 @@ function Loaded({
             void copyText(value).then((ok) => ok && toast(BUBBLE.copied));
           }}
         />
+        {sheet?.kind === 'copy' && !sheet.message.mine && !cp.is_former_member ? (
+          <ListRow
+            title={MENU.reportMessage}
+            icon={Flag}
+            onPress={() => {
+              const m = sheet.message;
+              setSheet(null);
+              safety.open({
+                target: { kind: 'message', first, quote: m.text },
+                report: { target_type: 'message', target_id: m.id },
+                block: { conversation_id: id },
+                onDone: () => thread.refresh(),
+              });
+            }}
+          />
+        ) : null}
       </BottomSheet>
+      <OverflowMenu
+        visible={menu}
+        title={MENU.more}
+        onClose={() => setMenu(false)}
+        items={[
+          ...(cp.kind === 'professional'
+            ? [
+                {
+                  label: MENU.viewProfile,
+                  onPress: () => router.push(`/professionals/${encodeURIComponent(cp.slug)}`),
+                },
+              ]
+            : []),
+          { label: MENU.blockOrReport, icon: Flag, onPress: reportPerson },
+        ]}
+      />
+      {safety.sheet}
     </SafeAreaView>
   );
 }
@@ -683,6 +736,9 @@ function footerFor(
       return { kind: 'unavailable', name: first };
     case 'account_suspended':
       return { kind: 'suspended' };
+    case 'blocked':
+      // The same footer for both people: it never says who blocked whom (SAFETY-003, C-1).
+      return { kind: 'blocked' };
     case 'closed':
       return viewer === 'professional'
         ? { kind: 'formerMember', viewer }
@@ -717,4 +773,5 @@ const styles = StyleSheet.create({
     borderBottomColor: color.borderSubtle,
   },
   tags: { flexDirection: 'row', flexWrap: 'wrap', gap: space[8] },
+  trailing: { flexDirection: 'row', alignItems: 'center', gap: space[4] },
 });

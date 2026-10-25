@@ -1,7 +1,7 @@
 import { ProfessionalProfile, type PublicProjectSummary } from '@tatva/contracts';
 import { istMonth, ROOM_LABEL } from '@tatva/core';
 import { router, useLocalSearchParams } from 'expo-router';
-import { ChevronLeft, Share2, type LucideIcon } from 'lucide-react-native';
+import { ChevronLeft, EllipsisVertical, Flag, Share2, type LucideIcon } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import {
   Image,
@@ -26,12 +26,17 @@ import { Avatar, Tag, VerifiedBadge } from '@/components/Display';
 import { BottomSheet } from '@/components/Overlays';
 import { Bone, Bones } from '@/components/pro/parts';
 import { Banner, ErrorState, useOffline } from '@/components/States';
+import { AFTER, MENU } from '@/components/safety/copy';
+import { OverflowMenu } from '@/components/safety/OverflowMenu';
+import { useBlockReport } from '@/components/safety/useBlockReport';
 import { Text } from '@/components/Text';
 import { track } from '@/lib/analytics';
 import { useAuth } from '@/lib/auth';
 import { formatDay, formatTime } from '@/lib/dates';
 import { discoveryApi, lastOrderingText, peekOf, usePublicRead } from '@/lib/discovery';
 import { siteUrl } from '@/lib/links';
+import { onSafetyChange } from '@/lib/safety';
+import { signInFlow } from '@/lib/sign-in-flow';
 import { publicUrl, shareLink } from '@/lib/share';
 import { color, elevation, radius, size, space } from '@/theme';
 
@@ -195,6 +200,27 @@ export default function ProfileScreen() {
   });
   const back = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
+  // A-22 from the top bar's overflow (SAFETY-001, D-P8-33): a person target, by profile.
+  const safety = useBlockReport('H-32');
+  const [menu, setMenu] = useState(false);
+  const retry = read.retry;
+  useEffect(() => onSafetyChange(retry), [retry]);
+  const openSafety = () => {
+    if (!p) return;
+    if (!me) {
+      // A guest signs in first and comes back to this profile (AUTH-014, trust-safety 176).
+      signInFlow.startGated(AFTER.signIn, `/professionals/${p.slug}`);
+      router.push('/sign-in');
+      return;
+    }
+    safety.open({
+      target: { kind: 'user', first },
+      report: { target_type: 'user', professional_id: p.id },
+      block: { professional_id: p.id },
+      onDone: retry,
+    });
+  };
+
   if (read.status === 'not_found') {
     return (
       <SafeAreaView style={styles.safe} edges={['top', 'bottom', 'left', 'right']}>
@@ -236,15 +262,17 @@ export default function ProfileScreen() {
       ? 'own'
       : offline
         ? 'offline'
-        : p.viewer?.contact_disabled_reason === 'account_restricted'
-          ? 'restricted'
-          : p.viewer?.contact_disabled_reason === 'declined_wait'
-            ? 'waiting'
-            : p.viewer?.conversation_id &&
-                (p.viewer.conversation_status === 'new' ||
-                  p.viewer.conversation_status === 'active')
-              ? 'open'
-              : 'ready';
+        : p.viewer?.contact_disabled_reason === 'blocked'
+          ? 'blocked'
+          : p.viewer?.contact_disabled_reason === 'account_restricted'
+            ? 'restricted'
+            : p.viewer?.contact_disabled_reason === 'declined_wait'
+              ? 'waiting'
+              : p.viewer?.conversation_id &&
+                  (p.viewer.conversation_status === 'new' ||
+                    p.viewer.conversation_status === 'active')
+                ? 'open'
+                : 'ready';
   const cover = p ? (p.cover ?? null) : (peek?.cover ?? null);
   const trade = p?.primary_category.name ?? peek?.primary_category.name ?? '';
   const areas = p?.localities.map((l) => l.name) ?? [];
@@ -320,6 +348,12 @@ export default function ProfileScreen() {
                 <Text variant="body" tone="secondary">
                   {p.business_name}
                 </Text>
+              ) : null}
+              {p.viewer?.reported_at ? (
+                <Banner
+                  tone="info"
+                  title={AFTER.reportedProfile(formatDay(p.viewer.reported_at))}
+                />
               ) : null}
               <VerificationRow
                 checks={p.verification.checks}
@@ -476,6 +510,10 @@ export default function ProfileScreen() {
               onPress={() => void shareLink(name, shareUrl).catch(() => undefined)}
             />
           ) : null}
+          {/* H4: never on one's own profile (H5, trust-safety 175). */}
+          {p && !own ? (
+            <RoundButton icon={EllipsisVertical} label={MENU.more} onPress={() => setMenu(true)} />
+          ) : null}
         </View>
       </View>
 
@@ -490,6 +528,13 @@ export default function ProfileScreen() {
       ) : null}
 
       {dialogs}
+      <OverflowMenu
+        visible={menu}
+        title={MENU.more}
+        onClose={() => setMenu(false)}
+        items={[{ label: MENU.blockOrReport, icon: Flag, onPress: openSafety }]}
+      />
+      {safety.sheet}
       {p ? (
         <>
           <FactsSheet
