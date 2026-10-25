@@ -40,7 +40,9 @@ describe('MasonryGrid columns (never four)', () => {
   });
 
   it('shows every item exactly once, in a list named for screen readers', () => {
-    wrap(<MasonryGrid items={make(10)} status="loaded" listLabel="Ideas for Kitchen" width={390} />);
+    wrap(
+      <MasonryGrid items={make(10)} status="loaded" listLabel="Ideas for Kitchen" width={390} />,
+    );
     for (let i = 0; i < 10; i += 1) expect(screen.getAllByText(`tile ${i}`)).toHaveLength(1);
     expect(screen.getByLabelText('Ideas for Kitchen')).toBeTruthy();
   });
@@ -89,13 +91,25 @@ describe('MasonryGrid states', () => {
   });
 
   it('end of feed: the designed end, never a spinner or a loop', () => {
-    wrap(<MasonryGrid items={make(6)} status="end" listLabel="Ideas" width={390} endRoom="Bedroom" />);
-    expect(screen.getByRole('header', { name: "You've seen every Bedroom idea so far." })).toBeTruthy();
+    wrap(
+      <MasonryGrid items={make(6)} status="end" listLabel="Ideas" width={390} endRoom="Bedroom" />,
+    );
+    expect(
+      screen.getByRole('header', { name: "You've seen every Bedroom idea so far." }),
+    ).toBeTruthy();
   });
 
   it('error loading more: an inline row, the loaded tiles stay, Try again retries', () => {
     const onRetry = jest.fn();
-    wrap(<MasonryGrid items={make(6)} status="error" listLabel="Ideas" width={390} onRetry={onRetry} />);
+    wrap(
+      <MasonryGrid
+        items={make(6)}
+        status="error"
+        listLabel="Ideas"
+        width={390}
+        onRetry={onRetry}
+      />,
+    );
     expect(screen.getByText("Couldn't load more ideas.")).toBeTruthy();
     expect(screen.getByText('tile 0')).toBeTruthy();
     fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
@@ -111,7 +125,15 @@ describe('MasonryGrid states', () => {
   });
 
   it('empty: delegates to EmptyFeed, with the variant the screen chose', () => {
-    wrap(<MasonryGrid items={[]} status="empty" listLabel="Ideas" width={390} emptyVariant="thin_supply" />);
+    wrap(
+      <MasonryGrid
+        items={[]}
+        status="empty"
+        listLabel="Ideas"
+        width={390}
+        emptyVariant="thin_supply"
+      />,
+    );
     expect(screen.getByTestId('empty-feed-thin_supply')).toBeTruthy();
     wrap(<MasonryGrid items={[]} status="empty" listLabel="Ideas" width={390} />);
     expect(screen.getByTestId('empty-feed-empty')).toBeTruthy();
@@ -137,12 +159,24 @@ describe('MasonryGrid states', () => {
   it('asks for the next page only while loaded', () => {
     const onEndReached = jest.fn();
     const { rerender } = wrap(
-      <MasonryGrid items={make(6)} status="loaded" listLabel="Ideas" width={390} onEndReached={onEndReached} />,
+      <MasonryGrid
+        items={make(6)}
+        status="loaded"
+        listLabel="Ideas"
+        width={390}
+        onEndReached={onEndReached}
+      />,
     );
     fireEvent(screen.getByLabelText('Ideas'), 'endReached');
     expect(onEndReached).toHaveBeenCalledTimes(1);
     rerender(
-      <MasonryGrid items={make(6)} status="end" listLabel="Ideas" width={390} onEndReached={onEndReached} />,
+      <MasonryGrid
+        items={make(6)}
+        status="end"
+        listLabel="Ideas"
+        width={390}
+        onEndReached={onEndReached}
+      />,
     );
     fireEvent(screen.getByLabelText('Ideas'), 'endReached');
     expect(onEndReached).toHaveBeenCalledTimes(1);

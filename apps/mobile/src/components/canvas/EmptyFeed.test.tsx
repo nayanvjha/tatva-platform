@@ -16,7 +16,14 @@ describe('EmptyFeed', () => {
   });
 
   it('empty, first board: the editorial block with Create a board and Browse ideas', () => {
-    wrap(<EmptyFeed variant="empty" reason="no_boards" onAction={jest.fn()} onSecondaryAction={jest.fn()} />);
+    wrap(
+      <EmptyFeed
+        variant="empty"
+        reason="no_boards"
+        onAction={jest.fn()}
+        onSecondaryAction={jest.fn()}
+      />,
+    );
     expect(screen.getByText('Boards')).toBeTruthy();
     expect(screen.getByRole('header', { name: 'Gather a room before you build it.' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Create a board' })).toBeTruthy();
@@ -31,7 +38,14 @@ describe('EmptyFeed', () => {
   });
 
   it('empty, new board: the board-is-empty line, Browse ideas and Add a note', () => {
-    wrap(<EmptyFeed variant="empty" reason="empty_board" onAction={jest.fn()} onSecondaryAction={jest.fn()} />);
+    wrap(
+      <EmptyFeed
+        variant="empty"
+        reason="empty_board"
+        onAction={jest.fn()}
+        onSecondaryAction={jest.fn()}
+      />,
+    );
     expect(screen.getByRole('header', { name: 'This board is empty.' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Browse ideas' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Add a note' })).toBeTruthy();
@@ -57,7 +71,9 @@ describe('EmptyFeed', () => {
         onSecondaryAction={onSecondaryAction}
       />,
     );
-    expect(screen.getByRole('header', { name: "You've seen every Bedroom idea so far." })).toBeTruthy();
+    expect(
+      screen.getByRole('header', { name: "You've seen every Bedroom idea so far." }),
+    ).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Browse professionals for bedrooms' })).toBeTruthy();
     fireEvent.press(screen.getByRole('button', { name: 'Clear filters' }));
     expect(onSecondaryAction).toHaveBeenCalledTimes(1);
@@ -66,7 +82,9 @@ describe('EmptyFeed', () => {
   it('thin supply: honest copy, no counts, no fake content', () => {
     wrap(<EmptyFeed variant="thin_supply" onAction={jest.fn()} />);
     expect(screen.getByText('Canvas is new')).toBeTruthy();
-    expect(screen.getByRole('header', { name: 'The first finished rooms are on their way.' })).toBeTruthy();
+    expect(
+      screen.getByRole('header', { name: 'The first finished rooms are on their way.' }),
+    ).toBeTruthy();
     expect(screen.getByText(/real work by professionals Tatva has verified/)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Browse professionals' })).toBeTruthy();
   });

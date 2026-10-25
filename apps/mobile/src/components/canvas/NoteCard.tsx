@@ -100,7 +100,12 @@ export function NoteCard({
       {onEdit || onRemove ? (
         <View style={styles.actions}>
           {onEdit ? (
-            <IconButton icon={Pencil} label={COPY['B02.note.edit']} iconSize={size.iconMd} onPress={onEdit} />
+            <IconButton
+              icon={Pencil}
+              label={COPY['B02.note.edit']}
+              iconSize={size.iconMd}
+              onPress={onEdit}
+            />
           ) : null}
           {onRemove ? (
             <IconButton

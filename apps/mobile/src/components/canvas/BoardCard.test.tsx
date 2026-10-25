@@ -24,13 +24,17 @@ describe('BoardCard card variant', () => {
   it('is named "{name}, {n} items, {privacy}" so privacy is always stated', () => {
     const onPress = jest.fn();
     wrap(<BoardCard {...base} onPress={onPress} />);
-    fireEvent.press(screen.getByRole('button', { name: 'Living room, Sector 56, 9 items, Private' }));
+    fireEvent.press(
+      screen.getByRole('button', { name: 'Living room, Sector 56, 9 items, Private' }),
+    );
     expect(onPress).toHaveBeenCalledTimes(1);
   });
 
   it('says Shared in the name and as the one tag when shared', () => {
     wrap(<BoardCard {...base} shared onPress={jest.fn()} />);
-    expect(screen.getByRole('button', { name: 'Living room, Sector 56, 9 items, Shared' })).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: 'Living room, Sector 56, 9 items, Shared' }),
+    ).toBeTruthy();
     expect(screen.getByText('Shared')).toBeTruthy();
   });
 
@@ -44,7 +48,9 @@ describe('BoardCard card variant', () => {
   it('shows one tag only, and the AITag stays on the cover when shared and AI-made', () => {
     wrap(<BoardCard {...base} shared madeWithAi onPress={jest.fn()} />);
     expect(screen.getAllByText('Shared')).toHaveLength(1);
-    expect(screen.queryByText('Made with AI', { exact: true, includeHiddenElements: true })).toBeTruthy();
+    expect(
+      screen.queryByText('Made with AI', { exact: true, includeHiddenElements: true }),
+    ).toBeTruthy();
     // The corner chip is the only "Made with AI" element when "Shared" wins the tag slot.
     expect(screen.getAllByLabelText('Made with AI')).toHaveLength(1);
   });
@@ -57,7 +63,9 @@ describe('BoardCard card variant', () => {
   });
 
   it('keeps the cover 4:5', () => {
-    wrap(<BoardCard {...base} cover={{ uri: 'https://example.test/c.webp' }} onPress={jest.fn()} />);
+    wrap(
+      <BoardCard {...base} cover={{ uri: 'https://example.test/c.webp' }} onPress={jest.fn()} />,
+    );
     expect(styleOf(screen.getByTestId('board-cover')).aspectRatio).toBeCloseTo(0.8);
   });
 
@@ -97,7 +105,8 @@ describe('BoardCard card variant', () => {
 
   it('scales on press, and not under reduced motion', () => {
     const { rerender } = wrap(<BoardCard {...base} onPress={jest.fn()} />);
-    const card = () => screen.getByRole('button', { name: 'Living room, Sector 56, 9 items, Private' });
+    const card = () =>
+      screen.getByRole('button', { name: 'Living room, Sector 56, 9 items, Private' });
     expect(pressedStyle(card()).transform).toEqual([{ scale: 0.98 }]);
     mockReduce.value = true;
     rerender(<BoardCard {...base} onPress={jest.fn()} />);
@@ -117,7 +126,8 @@ describe('BoardCard row variant (C-04)', () => {
 
   it('marks the chosen or already-saved board in state', () => {
     const { rerender } = wrap(<BoardCard {...base} variant="row" onPress={jest.fn()} />);
-    const row = () => screen.getByRole('button', { name: 'Save to Living room, Sector 56, 9 items' });
+    const row = () =>
+      screen.getByRole('button', { name: 'Save to Living room, Sector 56, 9 items' });
     expect(row().props.accessibilityState).toMatchObject({ selected: false });
     rerender(<BoardCard {...base} variant="row" selected onPress={jest.fn()} />);
     expect(row().props.accessibilityState).toMatchObject({ selected: true });
@@ -129,7 +139,9 @@ describe('BoardCard row variant (C-04)', () => {
     const onPress = jest.fn();
     wrap(<BoardCard {...base} variant="row" full={200} onPress={onPress} />);
     expect(screen.getByText('Full (200 items)')).toBeTruthy();
-    fireEvent.press(screen.getByRole('button', { name: 'Save to Living room, Sector 56, 9 items' }));
+    fireEvent.press(
+      screen.getByRole('button', { name: 'Save to Living room, Sector 56, 9 items' }),
+    );
     expect(onPress).not.toHaveBeenCalled();
   });
 });

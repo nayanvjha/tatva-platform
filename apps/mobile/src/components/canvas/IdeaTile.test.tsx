@@ -44,12 +44,12 @@ describe('IdeaTile', () => {
   });
 
   it('clamps a 9:16 photograph to 3:4 and a very wide one to 4:3', () => {
-    const { rerender } = wrap(<IdeaTile {...base} image={{ ...image, width: 900, height: 1600 }} />);
+    const { rerender } = wrap(
+      <IdeaTile {...base} image={{ ...image, width: 900, height: 1600 }} />,
+    );
     expect(styleOf(screen.getByTestId('idea-photo')).height).toBeCloseTo(240);
     rerender(<IdeaTile {...base} image={{ ...image, width: 2100, height: 900 }} />);
-    expect(styleOf(screen.getByTestId('idea-photo')).height).toBeCloseTo(
-      180 / (4 / 3),
-    );
+    expect(styleOf(screen.getByTestId('idea-photo')).height).toBeCloseTo(180 / (4 / 3));
   });
 
   it('saves from a 44 point control with its own name, and says when it is saved', () => {
@@ -70,7 +70,9 @@ describe('IdeaTile', () => {
     const rgba = new Uint8Array(4 * 4 * 4).fill(200);
     const hash = Buffer.from(rgbaToThumbHash(4, 4, rgba)).toString('base64');
     wrap(<IdeaTile {...base} image={{ ...image, placeholderHash: hash }} />);
-    const uris = screen.UNSAFE_getAllByType(Image).map((i) => (i.props.source as { uri: string }).uri);
+    const uris = screen
+      .UNSAFE_getAllByType(Image)
+      .map((i) => (i.props.source as { uri: string }).uri);
     expect(uris[0]!.startsWith('data:image/png;base64,')).toBe(true);
     expect(uris[1]).toBe(image.uri);
   });

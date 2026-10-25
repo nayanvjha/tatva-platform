@@ -27,7 +27,10 @@ describe('useReducedMotion', () => {
   it('follows a change made while the screen is open', async () => {
     jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(false);
     let emit: (v: boolean) => void = () => undefined;
-    jest.spyOn(AccessibilityInfo, 'addEventListener').mockImplementation(((_: string, cb: (v: boolean) => void) => {
+    jest.spyOn(AccessibilityInfo, 'addEventListener').mockImplementation(((
+      _: string,
+      cb: (v: boolean) => void,
+    ) => {
       emit = cb;
       return { remove: jest.fn() };
     }) as never);

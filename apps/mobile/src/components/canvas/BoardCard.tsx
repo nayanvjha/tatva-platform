@@ -78,7 +78,11 @@ export function BoardCard({
         accessibilityState={{ selected: selected || saved, disabled: blocked }}
         disabled={blocked || !onPress}
         onPress={onPress}
-        style={({ pressed }) => [styles.row, selected && styles.rowOn, pressed && styles.rowPressed]}
+        style={({ pressed }) => [
+          styles.row,
+          selected && styles.rowOn,
+          pressed && styles.rowPressed,
+        ]}
       >
         <View style={[styles.thumb, { width: ROW_THUMB, height: ROW_THUMB }]}>
           <CoverArt cover={cover} thumbs={thumbs} name={name} itemCount={itemCount} compact />
@@ -178,7 +182,12 @@ function CoverArt({
     return (
       <View style={styles.mosaic} testID="board-mosaic">
         {four.map((uri, i) => (
-          <Image key={`${uri}-${i}`} source={{ uri }} style={styles.mosaicCell} resizeMode="cover" />
+          <Image
+            key={`${uri}-${i}`}
+            source={{ uri }}
+            style={styles.mosaicCell}
+            resizeMode="cover"
+          />
         ))}
       </View>
     );
@@ -259,7 +268,12 @@ const styles = StyleSheet.create({
   rowPressed: { backgroundColor: color.bgSubtle },
   rowText: { flex: 1, gap: space[2] },
   thumb: { overflow: 'hidden', borderRadius: radius.tile, backgroundColor: color.bgSunken },
-  checkWrap: { width: size.target, height: size.target, alignItems: 'center', justifyContent: 'center' },
+  checkWrap: {
+    width: size.target,
+    height: size.target,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   check: {
     width: space[24],
     height: space[24],

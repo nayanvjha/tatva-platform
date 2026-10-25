@@ -72,7 +72,11 @@ export function FilterChips({
             <Text
               variant="label"
               style={{
-                color: on ? color.selectedText : disabled ? color.textDisabled : color.textSecondary,
+                color: on
+                  ? color.selectedText
+                  : disabled
+                    ? color.textDisabled
+                    : color.textSecondary,
               }}
             >
               {fmt.chipLabel(chip.label, chip.count)}

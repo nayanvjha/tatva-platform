@@ -53,9 +53,15 @@ const BOARDS: BoardOption[] = [
   { id: 'b1', name: 'Our bedroom', itemCount: 9, roomLabel: 'Bedroom', cover: { uri: PHOTO_A } },
   { id: 'b2', name: 'Kitchen', itemCount: 12, roomLabel: 'Kitchen', thumbs: [PHOTO_A, PHOTO_B] },
 ];
-const ROOMS = ['Bedroom', 'Living room', 'Kitchen', 'Bathroom', 'Dining', 'Balcony', 'Pooja room'].map(
-  (label) => ({ value: label.toLowerCase().replace(' ', '_'), label }),
-);
+const ROOMS = [
+  'Bedroom',
+  'Living room',
+  'Kitchen',
+  'Bathroom',
+  'Dining',
+  'Balcony',
+  'Pooja room',
+].map((label) => ({ value: label.toLowerCase().replace(' ', '_'), label }));
 
 /** Sample user colours: swatch fills are data, the one place a non-token colour may appear. */
 const SAMPLE_COLOURS = [
@@ -79,21 +85,15 @@ const ROOM_CHIPS = ['All', 'Living', 'Bedroom', 'Kitchen', 'Dining'].map((l) => 
   id: l.toLowerCase(),
   label: l,
 }));
-const STYLE_CHIPS = ['Warm modern', 'Japandi', 'Contemporary', 'Modern Indian', 'Minimal'].map((l) => ({
-  id: l.toLowerCase().replace(' ', '-'),
-  label: l,
-}));
+const STYLE_CHIPS = ['Warm modern', 'Japandi', 'Contemporary', 'Modern Indian', 'Minimal'].map(
+  (l) => ({
+    id: l.toLowerCase().replace(' ', '-'),
+    label: l,
+  }),
+);
 
 type SheetKey =
-  | 'choosing'
-  | 'saved'
-  | 'duplicate'
-  | 'error'
-  | 'gone'
-  | 'first'
-  | 'guest'
-  | 'offline'
-  | 'limit';
+  'choosing' | 'saved' | 'duplicate' | 'error' | 'gone' | 'first' | 'guest' | 'offline' | 'limit';
 
 const SHEETS: { key: SheetKey; label: string }[] = [
   { key: 'choosing', label: 'Suggested board' },
@@ -172,9 +172,29 @@ export function CanvasKit({ toast }: { toast: (text: string) => void }) {
       <Text variant="caption" tone="tertiary">
         First load (skeleton after 300 ms), end of feed, error, offline.
       </Text>
-      <MasonryGrid nested items={[]} status="loading" listLabel="Loading ideas" placeholderCount={4} />
-      <MasonryGrid nested items={items.slice(0, 2)} status="end" listLabel="Ideas" endRoom="Bedroom" filtered browseLabel="Browse professionals for bedrooms" />
-      <MasonryGrid nested items={items.slice(0, 2)} status="error" listLabel="Ideas" onRetry={() => toast('Retry')} />
+      <MasonryGrid
+        nested
+        items={[]}
+        status="loading"
+        listLabel="Loading ideas"
+        placeholderCount={4}
+      />
+      <MasonryGrid
+        nested
+        items={items.slice(0, 2)}
+        status="end"
+        listLabel="Ideas"
+        endRoom="Bedroom"
+        filtered
+        browseLabel="Browse professionals for bedrooms"
+      />
+      <MasonryGrid
+        nested
+        items={items.slice(0, 2)}
+        status="error"
+        listLabel="Ideas"
+        onRetry={() => toast('Retry')}
+      />
       <MasonryGrid nested items={items.slice(0, 2)} status="loaded" offline listLabel="Ideas" />
 
       <Head title="IdeaTile" rows={OD13_MARKERS.ideaTile} />
@@ -220,16 +240,31 @@ export function CanvasKit({ toast }: { toast: (text: string) => void }) {
 
       <Head title="EmptyFeed" rows={OD13_MARKERS.emptyFeed} />
       <EmptyFeed variant="empty" onAction={() => undefined} onSecondaryAction={() => undefined} />
-      <EmptyFeed variant="empty" reason="no_boards" onAction={() => undefined} onSecondaryAction={() => undefined} />
+      <EmptyFeed
+        variant="empty"
+        reason="no_boards"
+        onAction={() => undefined}
+        onSecondaryAction={() => undefined}
+      />
       <EmptyFeed variant="empty" reason="guest_boards" onAction={() => undefined} />
-      <EmptyFeed variant="empty" reason="empty_board" onAction={() => undefined} onSecondaryAction={() => undefined} />
+      <EmptyFeed
+        variant="empty"
+        reason="empty_board"
+        onAction={() => undefined}
+        onSecondaryAction={() => undefined}
+      />
       <EmptyFeed variant="end" onAction={() => undefined} />
       <EmptyFeed variant="thin_supply" onAction={() => undefined} />
       <EmptyFeed variant="error" onAction={() => toast('Retry')} />
       <EmptyFeed variant="offline" />
 
       <Head title="FilterChips" rows={OD13_MARKERS.filterChips} />
-      <FilterChips chips={ROOM_CHIPS} selected={chips} variant="room" onToggle={(id) => setChips([id])} />
+      <FilterChips
+        chips={ROOM_CHIPS}
+        selected={chips}
+        variant="room"
+        onToggle={(id) => setChips([id])}
+      />
       <FilterChips
         chips={STYLE_CHIPS}
         selected={styles2}
@@ -239,13 +274,31 @@ export function CanvasKit({ toast }: { toast: (text: string) => void }) {
           setStyles2((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]))
         }
       />
-      <FilterChips chips={[...CHIPS, { id: 'zero', label: 'Swatches', count: 0 }]} selected={['all']} variant="board_type" hideZero onToggle={() => undefined} />
-      <FilterChips chips={ROOM_CHIPS.slice(0, 3)} selected={[]} variant="search" onToggle={() => undefined} />
+      <FilterChips
+        chips={[...CHIPS, { id: 'zero', label: 'Swatches', count: 0 }]}
+        selected={['all']}
+        variant="board_type"
+        hideZero
+        onToggle={() => undefined}
+      />
+      <FilterChips
+        chips={ROOM_CHIPS.slice(0, 3)}
+        selected={[]}
+        variant="search"
+        onToggle={() => undefined}
+      />
 
       <Head title="SaveSheet" rows={OD13_MARKERS.saveSheet} />
       <View style={styles.wrap}>
         {SHEETS.map((s) => (
-          <Button key={s.key} label={s.label} variant="secondary" size="sm" fullWidth={false} onPress={() => setSheet(s.key)} />
+          <Button
+            key={s.key}
+            label={s.label}
+            variant="secondary"
+            size="sm"
+            fullWidth={false}
+            onPress={() => setSheet(s.key)}
+          />
         ))}
       </View>
       <SaveSheet
@@ -257,7 +310,10 @@ export function CanvasKit({ toast }: { toast: (text: string) => void }) {
         suggestedBoard={sheet === 'first' ? null : BOARDS[0]!}
         result={
           (
-            { saved: 'saved', duplicate: 'duplicate', error: 'error', gone: 'gone' } as Record<string, SaveSheetResult>
+            { saved: 'saved', duplicate: 'duplicate', error: 'error', gone: 'gone' } as Record<
+              string,
+              SaveSheetResult
+            >
           )[sheet ?? ''] ?? null
         }
         roomOptions={ROOMS}
@@ -275,57 +331,170 @@ export function CanvasKit({ toast }: { toast: (text: string) => void }) {
       <Head title="BoardCard" rows={OD13_MARKERS.boardCard} />
       <View style={styles.row}>
         <View style={styles.half}>
-          <BoardCard name="Living room, Sector 56" itemCount={9} roomLabel="Living room" cover={{ uri: PHOTO_A }} shared onPress={() => toast('Open')} />
+          <BoardCard
+            name="Living room, Sector 56"
+            itemCount={9}
+            roomLabel="Living room"
+            cover={{ uri: PHOTO_A }}
+            shared
+            onPress={() => toast('Open')}
+          />
         </View>
         <View style={styles.half}>
-          <BoardCard name="Warm minimal concept" itemCount={6} roomLabel="Living room" cover={{ uri: PHOTO_B }} madeWithAi onPress={() => toast('Open')} />
+          <BoardCard
+            name="Warm minimal concept"
+            itemCount={6}
+            roomLabel="Living room"
+            cover={{ uri: PHOTO_B }}
+            madeWithAi
+            onPress={() => toast('Open')}
+          />
         </View>
       </View>
       <View style={styles.row}>
         <View style={styles.half}>
-          <BoardCard name="Kitchen" itemCount={12} roomLabel="Kitchen" thumbs={[PHOTO_A, PHOTO_B, PHOTO_B, PHOTO_A]} onPress={() => toast('Open')} />
+          <BoardCard
+            name="Kitchen"
+            itemCount={12}
+            roomLabel="Kitchen"
+            thumbs={[PHOTO_A, PHOTO_B, PHOTO_B, PHOTO_A]}
+            onPress={() => toast('Open')}
+          />
         </View>
         <View style={styles.half}>
-          <BoardCard name="Parents' flat, Sushant Lok" itemCount={3} roomLabel="Whole home" onPress={() => toast('Open')} />
+          <BoardCard
+            name="Parents' flat, Sushant Lok"
+            itemCount={3}
+            roomLabel="Whole home"
+            onPress={() => toast('Open')}
+          />
         </View>
       </View>
       <View style={styles.row}>
         <View style={styles.half}>
-          <BoardCard name="Balcony" itemCount={0} roomLabel="Balcony" onPress={() => toast('Open')} />
+          <BoardCard
+            name="Balcony"
+            itemCount={0}
+            roomLabel="Balcony"
+            onPress={() => toast('Open')}
+          />
         </View>
         <View style={styles.half}>
-          <BoardCard name="Study" itemCount={4} roomLabel="Study" unavailableOffline onPress={() => toast('Open')} />
+          <BoardCard
+            name="Study"
+            itemCount={4}
+            roomLabel="Study"
+            unavailableOffline
+            onPress={() => toast('Open')}
+          />
         </View>
       </View>
-      <BoardCard variant="row" name="Our bedroom" itemCount={9} cover={{ uri: PHOTO_A }} selected onPress={() => toast('Pick')} />
-      <BoardCard variant="row" name="Kitchen" itemCount={12} thumbs={[PHOTO_A, PHOTO_B]} saved onPress={() => toast('Pick')} />
-      <BoardCard variant="row" name="Dining" itemCount={200} full={200} onPress={() => toast('Pick')} />
+      <BoardCard
+        variant="row"
+        name="Our bedroom"
+        itemCount={9}
+        cover={{ uri: PHOTO_A }}
+        selected
+        onPress={() => toast('Pick')}
+      />
+      <BoardCard
+        variant="row"
+        name="Kitchen"
+        itemCount={12}
+        thumbs={[PHOTO_A, PHOTO_B]}
+        saved
+        onPress={() => toast('Pick')}
+      />
+      <BoardCard
+        variant="row"
+        name="Dining"
+        itemCount={200}
+        full={200}
+        onPress={() => toast('Pick')}
+      />
 
       <Head title="PaletteStrip" rows={OD13_MARKERS.paletteStrip} />
-      <PaletteStrip colours={PALETTE} onPress={(h) => toast(h)} onInfo={() => toast('Where colours come from')} />
+      <PaletteStrip
+        colours={PALETTE}
+        onPress={(h) => toast(h)}
+        onInfo={() => toast('Where colours come from')}
+      />
       <PaletteStrip colours={[]} loading />
       <Text variant="caption" tone="tertiary">
         Under three colours the strip is hidden (nothing is drawn).
       </Text>
 
       <Head title="NoteCard" rows={OD13_MARKERS.noteCard} />
-      <NoteCard text="Keep the teak swing from my mother's house. It has to stay near the window." editedLabel="Edited Thu 2 Oct 2026" onEdit={() => setEditing(true)} onRemove={() => toast('Remove')} />
-      <NoteCard text={`${'Keep the window seat and the old teak swing, and ask about the false ceiling. '.repeat(4)}`} />
-      <NoteCard text={draft} editing={editing} draft={draft} limit={editing ? 200 : undefined} onChangeDraft={setDraft} onDone={() => setEditing(false)} onEdit={() => setEditing(true)} />
+      <NoteCard
+        text="Keep the teak swing from my mother's house. It has to stay near the window."
+        editedLabel="Edited Thu 2 Oct 2026"
+        onEdit={() => setEditing(true)}
+        onRemove={() => toast('Remove')}
+      />
+      <NoteCard
+        text={`${'Keep the window seat and the old teak swing, and ask about the false ceiling. '.repeat(4)}`}
+      />
+      <NoteCard
+        text={draft}
+        editing={editing}
+        draft={draft}
+        limit={editing ? 200 : undefined}
+        onChangeDraft={setDraft}
+        onDone={() => setEditing(false)}
+        onEdit={() => setEditing(true)}
+      />
 
       <Head title="SwatchChip" rows={OD13_MARKERS.swatchChip} />
       <View style={styles.row}>
         <SwatchChip hex={SAND.hex} name={SAND.name} onPress={() => toast('Swatch')} />
-        <SwatchChip hex={BRONZE.hex} name={BRONZE.name} selected={swatch} onPress={() => setSwatch((v) => !v)} />
-        <SwatchChip hex={PALE.hex} name={PALE.name} onPress={() => toast('Swatch')} onRemove={() => toast('Remove')} />
+        <SwatchChip
+          hex={BRONZE.hex}
+          name={BRONZE.name}
+          selected={swatch}
+          onPress={() => setSwatch((v) => !v)}
+        />
+        <SwatchChip
+          hex={PALE.hex}
+          name={PALE.name}
+          onPress={() => toast('Swatch')}
+          onRemove={() => toast('Remove')}
+        />
         <SwatchChip hex={IVORY.hex} name={IVORY.name} side={space[56]} />
       </View>
 
       <Head title="BoardMessageCard" rows={OD13_MARKERS.boardMessageCard} />
-      <BoardMessageCard boardName="Living room, Sector 56" itemCount={14} roomLabel="Living room" cover={[PHOTO_A, PHOTO_B, PHOTO_A]} state="sent" from="Priya M." time="5:00 pm" onOpen={() => toast('Open board')} />
-      <BoardMessageCard boardName="Living room, Sector 56" itemCount={14} roomLabel="Living room" cover={[PHOTO_A, PHOTO_B, PHOTO_A]} state="sending" />
-      <BoardMessageCard boardName="Warm minimal concept" itemCount={6} roomLabel="Living room" cover={[PHOTO_B, PHOTO_A]} state="sent" madeWithAi onOpen={() => toast('Open board')} />
-      <BoardMessageCard boardName="Living room, Sector 56" itemCount={14} roomLabel="Living room" state="no_longer_shared" />
+      <BoardMessageCard
+        boardName="Living room, Sector 56"
+        itemCount={14}
+        roomLabel="Living room"
+        cover={[PHOTO_A, PHOTO_B, PHOTO_A]}
+        state="sent"
+        from="Priya M."
+        time="5:00 pm"
+        onOpen={() => toast('Open board')}
+      />
+      <BoardMessageCard
+        boardName="Living room, Sector 56"
+        itemCount={14}
+        roomLabel="Living room"
+        cover={[PHOTO_A, PHOTO_B, PHOTO_A]}
+        state="sending"
+      />
+      <BoardMessageCard
+        boardName="Warm minimal concept"
+        itemCount={6}
+        roomLabel="Living room"
+        cover={[PHOTO_B, PHOTO_A]}
+        state="sent"
+        madeWithAi
+        onOpen={() => toast('Open board')}
+      />
+      <BoardMessageCard
+        boardName="Living room, Sector 56"
+        itemCount={14}
+        roomLabel="Living room"
+        state="no_longer_shared"
+      />
     </Stack>
   );
 }

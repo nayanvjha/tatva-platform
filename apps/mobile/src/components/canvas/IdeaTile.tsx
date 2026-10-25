@@ -64,7 +64,10 @@ export function IdeaTile({
     setFailed(false);
     setAttempt((n) => n + 1);
   };
-  const blur = useMemo(() => decodeThumbhashToDataUri(image.placeholderHash), [image.placeholderHash]);
+  const blur = useMemo(
+    () => decodeThumbhashToDataUri(image.placeholderHash),
+    [image.placeholderHash],
+  );
 
   return (
     <View style={{ width }}>

@@ -49,7 +49,12 @@ export function PaletteStrip({
           {COPY['B02.palette.eyebrow']}
         </Text>
         {onInfo ? (
-          <IconButton icon={Info} label={COPY['B02.palette.info']} onPress={onInfo} iconSize={size.iconMd} />
+          <IconButton
+            icon={Info}
+            label={COPY['B02.palette.info']}
+            onPress={onInfo}
+            iconSize={size.iconMd}
+          />
         ) : null}
       </View>
       <View style={styles.row} accessibilityState={{ busy: loading }}>

@@ -3,7 +3,7 @@ import { NOTE_CLAMP_LINES, NOTE_MORE_THRESHOLD, NoteCard } from './NoteCard';
 import { color, radius, size } from '@/theme';
 import { hitArea, styleOf, TARGET, wrap } from './test-utils';
 
-const SHORT = 'Keep the teak swing from my mother\'s house. It has to stay near the window.';
+const SHORT = "Keep the teak swing from my mother's house. It has to stay near the window.";
 const LONG = `${SHORT} `.repeat(4);
 
 describe('NoteCard', () => {

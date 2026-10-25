@@ -22,7 +22,8 @@ export function wrap(ui: ReactElement) {
 /** The tapped area of a host node: its own size plus the hit slop on both sides. */
 export function hitArea(node: { props: Record<string, unknown> }): { w: number; h: number } {
   const style = StyleSheet.flatten(node.props.style as StyleProp<ViewStyle>) ?? {};
-  const slop = node.props.hitSlop as number | { top?: number; bottom?: number; left?: number; right?: number } | undefined;
+  const slop = node.props.hitSlop as
+    number | { top?: number; bottom?: number; left?: number; right?: number } | undefined;
   const sides = (k: 'top' | 'bottom' | 'left' | 'right') =>
     typeof slop === 'number' ? slop : (slop?.[k] ?? 0);
   const num = (v: unknown) => (typeof v === 'number' ? v : 0);

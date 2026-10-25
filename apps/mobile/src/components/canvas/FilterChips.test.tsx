@@ -22,7 +22,9 @@ describe('FilterChips', () => {
 
   it('puts the count in the label, toggles by id and reports selection in state', () => {
     const onToggle = jest.fn();
-    wrap(<FilterChips chips={chips} selected={['ideas']} onToggle={onToggle} variant="board_type" />);
+    wrap(
+      <FilterChips chips={chips} selected={['ideas']} onToggle={onToggle} variant="board_type" />,
+    );
     const ideas = screen.getByRole('button', { name: 'Ideas 2' });
     expect(ideas.props.accessibilityState).toMatchObject({ selected: true });
     expect(screen.getByRole('button', { name: 'All 9' }).props.accessibilityState).toMatchObject({
@@ -40,7 +42,15 @@ describe('FilterChips', () => {
   });
 
   it('hides a chip with no items when asked (board item types)', () => {
-    wrap(<FilterChips chips={chips} selected={[]} onToggle={jest.fn()} variant="board_type" hideZero />);
+    wrap(
+      <FilterChips
+        chips={chips}
+        selected={[]}
+        onToggle={jest.fn()}
+        variant="board_type"
+        hideZero
+      />,
+    );
     expect(screen.queryByRole('button', { name: 'Notes 0' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Ideas 2' })).toBeTruthy();
   });
@@ -60,7 +70,15 @@ describe('FilterChips', () => {
   it('disables the chips left over once the cap is reached (styles at most 2)', () => {
     const onToggle = jest.fn();
     const styles = ['a', 'b', 'c'].map((id) => ({ id, label: id.toUpperCase() }));
-    wrap(<FilterChips chips={styles} selected={['a', 'b']} onToggle={onToggle} variant="style" maxSelected={2} />);
+    wrap(
+      <FilterChips
+        chips={styles}
+        selected={['a', 'b']}
+        onToggle={onToggle}
+        variant="style"
+        maxSelected={2}
+      />,
+    );
     const c = screen.getByRole('button', { name: 'C' });
     expect(c.props.accessibilityState).toMatchObject({ disabled: true });
     fireEvent.press(c);

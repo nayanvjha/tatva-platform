@@ -81,7 +81,12 @@ export function BoardMessageCard({
             {fmt.boardMeta(roomLabel, itemCount)}
           </Text>
           <View style={styles.viewOnly}>
-            <Eye size={size.iconSm} strokeWidth={size.iconStroke} absoluteStrokeWidth color={color.textTertiary} />
+            <Eye
+              size={size.iconSm}
+              strokeWidth={size.iconStroke}
+              absoluteStrokeWidth
+              color={color.textTertiary}
+            />
             <Text variant="caption" tone="tertiary">
               {COPY['B05.card.viewOnly']}
             </Text>
@@ -109,14 +114,24 @@ export function BoardMessageCard({
       )}
       {state === 'sending' ? (
         <View style={styles.status}>
-          <Clock size={size.iconSm} strokeWidth={size.iconStroke} absoluteStrokeWidth color={color.textTertiary} />
+          <Clock
+            size={size.iconSm}
+            strokeWidth={size.iconStroke}
+            absoluteStrokeWidth
+            color={color.textTertiary}
+          />
           <Text variant="caption" tone="tertiary">
             {COPY['B05.card.sending']}
           </Text>
         </View>
       ) : state === 'sent' ? (
         <View style={styles.status}>
-          <Check size={size.iconSm} strokeWidth={size.iconStroke} absoluteStrokeWidth color={color.textTertiary} />
+          <Check
+            size={size.iconSm}
+            strokeWidth={size.iconStroke}
+            absoluteStrokeWidth
+            color={color.textTertiary}
+          />
           <Text variant="caption" tone="tertiary">
             {COPY['B05.card.sent']}
           </Text>
@@ -170,7 +185,12 @@ const styles = StyleSheet.create({
   big: { flex: 2, height: '100%' },
   stack: { flex: 1, gap: size.indicator },
   small: { flex: 1, width: '100%' },
-  closed: { flex: 1, justifyContent: 'center', padding: space[12], backgroundColor: color.bgSubtle },
+  closed: {
+    flex: 1,
+    justifyContent: 'center',
+    padding: space[12],
+    backgroundColor: color.bgSubtle,
+  },
   display: { color: color.textPrimary },
   viewOnly: { flexDirection: 'row', alignItems: 'center', gap: space[4] },
   status: { flexDirection: 'row', alignItems: 'center', gap: space[4], alignSelf: 'flex-end' },

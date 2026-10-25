@@ -63,9 +63,13 @@ describe('SaveSheet choosing a board', () => {
     const onOpenBoards = jest.fn();
     wrap(<SaveSheet {...base} boardLimitReached={12} onOpenBoards={onOpenBoards} />);
     expect(
-      screen.getByText('You have 12 boards, the most you can keep. Remove one to make a new board.'),
+      screen.getByText(
+        'You have 12 boards, the most you can keep. Remove one to make a new board.',
+      ),
     ).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Create a board' }).props.accessibilityState).toMatchObject({
+    expect(
+      screen.getByRole('button', { name: 'Create a board' }).props.accessibilityState,
+    ).toMatchObject({
       disabled: true,
     });
     fireEvent.press(screen.getByRole('button', { name: 'Open my boards' }));
@@ -134,7 +138,9 @@ describe('SaveSheet after the one-tap save (resolution R2)', () => {
 
   it('an idea that is gone offers only Done', () => {
     wrap(<SaveSheet {...base} result="gone" />);
-    expect(screen.getByText("This idea is no longer available on Tatva, so it can't be saved.")).toBeTruthy();
+    expect(
+      screen.getByText("This idea is no longer available on Tatva, so it can't be saved."),
+    ).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Done' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Create a board' })).toBeNull();
   });
@@ -156,7 +162,7 @@ describe('SaveSheet creating a board', () => {
     expect(base.onCreateBoard).toHaveBeenCalledWith('Our bedroom', 'bedroom');
   });
 
-  it('refuses an empty name with the prompt\'s line, and does not create', () => {
+  it("refuses an empty name with the prompt's line, and does not create", () => {
     wrap(<SaveSheet {...base} boards={[]} suggestedBoard={null} />);
     fireEvent.press(screen.getByRole('button', { name: 'Create and save' }));
     expect(screen.getByText('Give the board a name. A room or a home works well.')).toBeTruthy();
@@ -176,7 +182,9 @@ describe('SaveSheet creating a board', () => {
     wrap(<SaveSheet {...base} boards={[]} suggestedBoard={null} defaultRoom={rooms[0]} creating />);
     expect(screen.getByText('Creating')).toBeTruthy();
     const close = screen.getAllByRole('button', { name: 'Close' });
-    expect(close.some((b) => (b.props.accessibilityState as { disabled?: boolean }).disabled)).toBe(true);
+    expect(close.some((b) => (b.props.accessibilityState as { disabled?: boolean }).disabled)).toBe(
+      true,
+    );
   });
 
   it('Not now closes without saving', () => {
@@ -204,7 +212,9 @@ describe('SaveSheet for a guest and offline', () => {
     expect(screen.getAllByText('Saving needs a connection.').length).toBeGreaterThanOrEqual(2);
     fireEvent.press(screen.getByRole('button', { name: 'Save to Kitchen, 12 items' }));
     expect(base.onSave).not.toHaveBeenCalled();
-    expect(screen.getByRole('button', { name: 'Create a board' }).props.accessibilityState).toMatchObject({
+    expect(
+      screen.getByRole('button', { name: 'Create a board' }).props.accessibilityState,
+    ).toMatchObject({
       disabled: true,
     });
   });

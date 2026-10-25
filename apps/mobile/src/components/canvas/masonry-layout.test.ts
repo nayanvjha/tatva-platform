@@ -37,7 +37,12 @@ describe('gutters (resolution R8: 16 outer, 12 gap)', () => {
   });
 
   it('splits the width into equal columns that sum back to the row', () => {
-    for (const [w, n] of [[360, 2], [390, 2], [768, 3], [1024, 3]] as const) {
+    for (const [w, n] of [
+      [360, 2],
+      [390, 2],
+      [768, 3],
+      [1024, 3],
+    ] as const) {
       const c = columnWidth(w, n);
       expect(c * n + MASONRY_GAP * (n - 1) + MASONRY_OUTER * 2).toBeCloseTo(w, 5);
     }

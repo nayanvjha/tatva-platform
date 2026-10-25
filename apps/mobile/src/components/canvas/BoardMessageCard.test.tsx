@@ -32,7 +32,13 @@ describe('BoardMessageCard', () => {
   });
 
   it('draws the first three images as one 4:3 block', () => {
-    wrap(<BoardMessageCard {...base} cover={[...base.cover, 'https://example.test/d.webp']} state="sent" />);
+    wrap(
+      <BoardMessageCard
+        {...base}
+        cover={[...base.cover, 'https://example.test/d.webp']}
+        state="sent"
+      />,
+    );
     expect(screen.UNSAFE_getAllByType(Image)).toHaveLength(3);
     expect(styleOf(screen.getByTestId('card-cover')).aspectRatio).toBeCloseTo(4 / 3);
   });
@@ -72,7 +78,9 @@ describe('BoardMessageCard', () => {
   });
 
   it('copes with one image, or none', () => {
-    const { rerender } = wrap(<BoardMessageCard {...base} cover={['https://example.test/a.webp']} state="sent" />);
+    const { rerender } = wrap(
+      <BoardMessageCard {...base} cover={['https://example.test/a.webp']} state="sent" />,
+    );
     expect(screen.UNSAFE_getAllByType(Image)).toHaveLength(1);
     rerender(<BoardMessageCard {...base} cover={[]} state="sent" />);
     expect(screen.UNSAFE_queryAllByType(Image)).toHaveLength(0);

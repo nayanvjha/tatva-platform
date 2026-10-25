@@ -80,6 +80,8 @@ describe('CanvasKit (the "Canvas and boards" gallery section)', () => {
     wrap(<CanvasKit toast={toast} />);
     const save = screen.getAllByRole('button', { name: 'Save Bedroom to a board' })[0]!;
     fireEvent.press(save);
-    expect(screen.getAllByRole('button', { name: 'Bedroom is saved. Change board' }).length).toBeGreaterThanOrEqual(1);
+    expect(
+      screen.getAllByRole('button', { name: 'Bedroom is saved. Change board' }).length,
+    ).toBeGreaterThanOrEqual(1);
   });
 });

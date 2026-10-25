@@ -238,7 +238,12 @@ export function SaveSheet({
               style={styles.createRow}
             >
               <View style={styles.plus}>
-                <Plus size={size.iconMd} strokeWidth={size.iconStroke} absoluteStrokeWidth color={color.textPrimary} />
+                <Plus
+                  size={size.iconMd}
+                  strokeWidth={size.iconStroke}
+                  absoluteStrokeWidth
+                  color={color.textPrimary}
+                />
               </View>
               <Text variant="label">{COPY['C04.create']}</Text>
             </Pressable>
@@ -307,7 +312,11 @@ export function SaveSheet({
             {first ? (
               <Button label={COPY['C04.notNow']} variant="tertiary" onPress={onClose} />
             ) : (
-              <Button label={COPY['C04.change']} variant="tertiary" onPress={() => setView('choosing')} />
+              <Button
+                label={COPY['C04.change']}
+                variant="tertiary"
+                onPress={() => setView('choosing')}
+              />
             )}
           </View>
         ) : null}

@@ -41,7 +41,11 @@ export function EmptyFeed({
       testID={`empty-feed-${variant}`}
       style={[styles.root, f.rule && styles.rule]}
     >
-      {f.eyebrow ? <Text variant="eyebrow" tone="tertiary">{f.eyebrow}</Text> : null}
+      {f.eyebrow ? (
+        <Text variant="eyebrow" tone="tertiary">
+          {f.eyebrow}
+        </Text>
+      ) : null}
       <Text variant="title2" accessibilityRole="header">
         {f.title}
       </Text>
@@ -150,6 +154,11 @@ function frame(
 }
 
 const styles = StyleSheet.create({
-  root: { gap: space[12], paddingHorizontal: size.gutter, paddingVertical: space[32], alignItems: 'flex-start' },
+  root: {
+    gap: space[12],
+    paddingHorizontal: size.gutter,
+    paddingVertical: space[32],
+    alignItems: 'flex-start',
+  },
   rule: { borderTopWidth: size.hairline, borderTopColor: color.borderSubtle, marginTop: space[32] },
 });

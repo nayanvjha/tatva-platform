@@ -12,7 +12,12 @@ import { COPY } from './copy';
  */
 export function AITag() {
   return (
-    <View accessible accessibilityRole="text" accessibilityLabel={COPY['AI.tag']} style={styles.tag}>
+    <View
+      accessible
+      accessibilityRole="text"
+      accessibilityLabel={COPY['AI.tag']}
+      style={styles.tag}
+    >
       <Wand
         size={size.iconSm}
         strokeWidth={size.iconStroke}
