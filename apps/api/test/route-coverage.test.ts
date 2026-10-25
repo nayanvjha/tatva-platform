@@ -34,13 +34,14 @@ describe('route coverage', () => {
     }
   });
 
-  it('exposes exactly the declared surface (P1 platform to P9 conversation routes)', () => {
+  it('exposes exactly the declared surface (P1 platform to P10 safety routes)', () => {
     const surface = h.app
       .get(RouteCatalogue)
       .routes()
       .map((r) => `${r.method} ${r.path} ${r.access?.auth}`)
       .sort();
     expect(surface).toEqual([
+      'DELETE /api/v1/blocks/:userId session',
       'DELETE /api/v1/files/:id session',
       'DELETE /api/v1/me/deletion-request session',
       'DELETE /api/v1/professionals/me/portfolio-projects/:id session',
@@ -54,6 +55,7 @@ describe('route coverage', () => {
       'GET /api/v1/admin/verifications staff',
       'GET /api/v1/admin/verifications/:id staff',
       'GET /api/v1/app/status none',
+      'GET /api/v1/blocks session',
       'GET /api/v1/conversations session',
       'GET /api/v1/conversations/:id session',
       'GET /api/v1/conversations/:id/messages session',
@@ -114,6 +116,7 @@ describe('route coverage', () => {
       'POST /api/v1/auth/logout-all session',
       'POST /api/v1/auth/otp/request optional',
       'POST /api/v1/auth/otp/verify none',
+      'POST /api/v1/blocks session',
       'POST /api/v1/conversations session',
       'POST /api/v1/conversations/:id/decline session',
       'POST /api/v1/conversations/:id/messages session',

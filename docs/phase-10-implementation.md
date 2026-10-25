@@ -1,0 +1,96 @@
+# Phase 10 (P10 Safety: block and report): implementation record
+
+Plan: `TATVA-DOCS/17-BUILD-ROADMAP/phases/P10-PLAN.md` (25 Oct 2026, written in phase 5.0; it wins over `02-MASTER-ROADMAP.md` "## P10 Safety (block and report)" where they disagree) and the frame list `phases/.p10-design-frames.txt` (191 frames, 95 in scope). Build prompts: `phases/PART-5/`, phases 5.0 to 5.8. Specification: SRS §21 Block and Report (SAFETY-001 to 013), ACCOUNT-001, MSG-009, MSG-010; `07-TATVA-MVP-DATABASE.md` §3.12; `08-TATVA-MVP-API.md` §2.13; `11-TATVA-MVP-NOTIFICATIONS.md` principle 1.14 and §4.7; `13-TATVA-MVP-ANALYTICS.md` §2.3.7. Status key as in the P1 record. Decisions `D-P10-01` onward in `decision-log.md`.
+
+## Scope
+
+Members control who can reach them and can tell Tatva about a problem:
+
+- **Block:** from a conversation (M-02) or a profile (H-32). Both ways and silent: no enquiry, message, call link or decline across a block; each drops out of the other's Discover lists and home; a direct link to the profile still opens with contact off. Unblock from A-09 Blocked people restores messaging in the same conversation.
+- **Report:** a person, a message, a project or a photo (A-22), six reasons, an optional note (required for "Something else"). The reporter is never named. Three distinct reporters hold a message, project or photo pending staff review; a person is never hidden by reports.
+- **Not here:** the staff queue and decisions, restore in the product and the outcome notice to the reporter (P14); push and the notification list (P11); email (cut); board and AI output targets (Amendment A).
+- **How it is checked:** the app never runs on the laptop (founder rule, 24 Oct 2026). jest and typecheck prove the code; the founder walks it on the iPhone through TestFlight (phase 5.8).
+
+| Part 5 phase | What | Status |
+|---|---|---|
+| 5.0 | Detailed plan and design extraction (no code) | IMPLEMENTED (`P10-PLAN.md`, `.p10-design-frames.txt`) |
+| 5.1 | Data, contracts and pure rules (T01 to T09) | IMPLEMENTED (this record) |
+| 5.2 | Blocks API (T10 to T13) | IMPLEMENTED (this record) |
+| 5.3 | Block effects (T14 to T18) | NOT STARTED |
+| 5.4 | Reports and auto-hide (T19 to T25) | NOT STARTED |
+| 5.5 | Kit (T26 to T30) | NOT STARTED |
+| 5.6 | Entry points and host states (T31 to T37) | NOT STARTED |
+| 5.7 | Blocked people and author side (T38 to T41) | NOT STARTED |
+| 5.8 | Verify, deploy, TestFlight, records (T42 to T48) | NOT STARTED |
+
+## Phase 5.1 (25 October 2026): data, contracts and pure rules
+
+The founder's Part 4 phone walk had not been reported, so there were no 4.x fixes (T00a onward) to make first (D-P10-36).
+
+| Task | What was built | Status |
+|---|---|---|
+| T01 Migration 0011 | `packages/db/migrations/0011_safety.sql`: enums `report_target`, `report_reason`, `report_status`, `report_severity`, `moderation_source`, `moderation_target`, `moderation_action_type` (`moderation_reason_code` from 0001 reused); `blocks` (pair primary key, `blocks_not_self_ck`, cascades with the user rows); `reports` (note 1 to 1,000, decision check, `reports_dedupe_uq` while open or in review, no consultation column, D-P10-02, D-P10-34); `moderation_actions` with every 07 check (actor, automated hold only, note for staff, no-violation, suspend reasons, automated reasons); eight indexes including `reports_reporter_idx` for L-24 (D-P10-05); `set_updated_at` on reports; grants (app and worker insert and remove blocks, file and update reports, insert actions; staff read only until P14) and `UPDATE (moderation_hidden_at) ON messages` for the app (D-P10-12) | IMPLEMENTED |
+| T02 Drizzle and the both-ways check | `schema.ts`: the seven enums, `blocks`, `reports`, `moderationActions`, `M8_SAFETY_TABLES` in `ALL_TABLES`. `packages/db/src/blocks.ts`: `blockedBetweenSql(a, b)` and `notBlockedSql(a, b)` over column references or positional parameters, checked before splicing (D-P10-03, D-P10-04) | IMPLEMENTED |
+| T03 Migrator tests | "0011 safety (P10)": no self block, pair unique, mutual blocks and one-sided unblock read both ways through the helper, the helper refuses unsafe text; note length, decision check, dedupe while open and a new report after a decision; every moderation action check; grants including the one messages column | IMPLEMENTED |
+| T04 Settings | `SETTING.safetyLimits` (`limits.safety`) with `SafetyLimitsSetting`; `settings-keys.test.ts` parses the seed through its table-driven case | IMPLEMENTED |
+| T05 Contracts 0.23.0 | `packages/contracts/src/safety.ts`: `SafetyLimitsSetting`, `ReportTarget`, `ReportReason`, `ReportStatus`, `ReportSeverity`, `CreateBlock` (exactly one id), `BlockedUser`, `BlockCreated`, `BlocksQuery`, `BlockedUserPage`, `CreateReport` (one of `target_id` or `professional_id`, the latter for a person only; note required for other; `context` empty only), `ReportCreated`, `ReportExistsDetails`. `ConversationSummary.read_only_reason` (D-P10-15), `Message.hidden_state` and `reported_by_me` (D-P10-12, D-P10-25), `ProfileViewer.reported_at`, `ProjectViewer` and `PortfolioProjectPublic.viewer` (D-P10-14). OpenAPI `openapi/safety.ts` registers the four routes (404 until 5.2 and 5.4); document regenerated (D-P10-35) | IMPLEMENTED |
+| T06 Rules | `packages/core/src/safety.ts`: `REPORT_REASONS` (A-22 order and labels), `reportTitle`, `reportNoteProblem`, `REPORT_NOTE_COUNTER_FROM` 900, `initialSeverity` (D-P10-08), `distinctReporters`, `autoHideOutcome` (hold once at the threshold, never a person, D-P10-09), `holdReason` (SRS C-23), `copyrightPublishingSuspended` (D-P10-29) | IMPLEMENTED |
+| T07 Notice copy | `packages/core/src/notifications.ts`: `ntf33MessageUnderReview`, `ntf33PhotoUnderReview`, `ntf33DedupeKey` (D-P10-22, PROPOSED); `ntf15PortfolioProjectAutoHidden` (from P6) fits as is | IMPLEMENTED |
+| T08 Server events | `block_created` (`source_screen_id`, `blocker_role`), `block_removed` (none), `report_created` (`report_id`, `target_type`, `reason`, `has_note`, `source_screen_id`); entity and actor maps | IMPLEMENTED |
+| T09 Records | This record; `decision-log.md` D-P10-01 to D-P10-36 | IMPLEMENTED |
+
+Wiring so the new fields are always present: the API fills `read_only_reason` on every inbox row and `hidden_state` on every message from the latest hold or hide (`conversation-views.ts`); `reported_by_me`, `reported_at` and the project `viewer` are false or null until phases 5.3 and 5.4. The kit's hidden sample message is a `removed` one. Mobile fixtures gained the new fields.
+
+### Index check (EXPLAIN, a temporary database with 20,000 users, 5,000 blocks and 20,003 reports)
+
+| Query | Plan |
+|---|---|
+| Both-ways block check (`blockedBetweenSql`) | Two index scans on `blocks_blocked_idx`, one per direction |
+| The caller's blocks, newest first | `blocks_pkey` on the blocker, then a small sort |
+| Distinct open reporters on one target | `reports_target_idx` |
+| A reporter's reports in the last 24 hours | Index-only scan on `reports_reporter_idx` |
+
+### Tests added
+
+| Suite | Count | Covers |
+|---|---|---|
+| `packages/db` migrator "0011 safety (P10)" | 4 | Blocks and the both-ways helper, report checks and dedupe, moderation action checks, grants |
+| `packages/contracts` `safety.test.ts` | 4 | Seeded limits, block shape, report targets, note and context, event props without other people's ids or text |
+| `packages/contracts` (updated) | 2 | OpenAPI paths include `/blocks`, `/blocks/{userId}`, `/reports`; fixtures with the new fields |
+| `packages/core` `safety.test.ts` | 14 | Reasons and titles, the note rule (8 cases), severity, the auto-hide table, the hold reason, the copyright rule, the NTF-33 review copy |
+
+### Decisions (this phase)
+
+D-P10-01 to D-P10-36 (`decision-log.md`). REVIEW for the founder: D-P10-02 (no consultation context), D-P10-08 (severity), D-P10-11 (photo hold through the held state), D-P10-16 (neutral footer, unblock only in Account), D-P10-17 (no Undo), D-P10-18 (labels), D-P10-20 ("Also block"), D-P10-21 (no V4), D-P10-22 (NTF-33 review copy), D-P10-25 (reported-by-me facts), D-P10-30 (clean-up CLI), D-P10-32 (extra test numbers), D-P10-36 (Part 4 walk pending).
+
+### For phase 5.2
+
+- Build `apps/api/src/modules/safety` for `POST /blocks`, `GET /blocks`, `DELETE /blocks/{userId}` with the contracts in `@tatva/contracts` `safety.ts`; limits from `SETTING.safetyLimits` counted from `blocks` (there is no `created_at` index on `blocks` beyond the primary key on the blocker: the day count scans the caller's own rows, at most a few dozen).
+- `blockedBetweenSql` is in `@tatva/db`; use it in SQL text with positional parameters or columns. For Drizzle templates, splice it with `sql.unsafe` exactly as the visibility helpers are.
+- Who can be blocked is D-P10-27; the 404 body must equal the unknown-id body.
+- Add the routes to `apps/api/test/route-coverage.test.ts` and retitle it to include P10.
+- `block_created` takes `blocker_role` (the caller's active role) and never the blocked id.
+
+## Phase 5.2 (25 October 2026): blocks API
+
+| Task | What was built | Status |
+|---|---|---|
+| T10 Module | `apps/api/src/modules/safety`: `SafetyModule` (in `app.module.ts`), `SafetyController` (one access rule for blocks: app session, active and suspended, any role; deletion pending is refused by the guard), `BlocksService`. Routes added to the pinned surface in `route-coverage.test.ts`, retitled "P1 platform to P10 safety routes" | IMPLEMENTED |
+| T11 `POST /blocks` | One of `user_id` or `professional_id` (a professional id names its owner). Checks: known (404), self (422 `SELF_TARGET`, D-P10-37), visible (404 with the unknown-id body: a member the caller shares a conversation with, either side, or the owner of a public professional profile, D-P10-27), already blocked (409 `BLOCK_EXISTS`, also when two requests race), daily limit (429, D-P10-38). One transaction: insert, audit `block.create` (entity the blocked user, no before or after), event `block_created` (`source_screen_id`, `blocker_role`). No notification (SRS rule 5). 201 `{ blocked_user_id, created_at, blocked_user }` | IMPLEMENTED |
+| T12 `GET` and `DELETE /blocks` | The caller's own blocks only, newest first, signed cursor (D-P10-40), `BlockedUser` naming (D-P10-39). DELETE removes only the caller's own row (a block the other person placed stays), 204, audit `block.remove`, event `block_removed`; no block or a malformed id is the unknown-id 404 | IMPLEMENTED |
+| T13 Tests | `apps/api/test/blocks.e2e.test.ts` (Valkey db 8, phone prefix 9883) | IMPLEMENTED |
+
+### Tests added
+
+| Suite | Count | Covers |
+|---|---|---|
+| `blocks.e2e.test.ts` routes | 5 | E2E-28 at the API level (both ways, lists only your own, one-sided unblock, re-block); 400 shapes; unknown, invisible and unknown-professional 404s with one body; self in both forms; a public professional without a conversation; 409 repeat; DELETE 404s; L-23 at a lowered setting with `Retry-After` and an unblock freeing a place; paging and a forged cursor; "Former member" |
+| `blocks.e2e.test.ts` access | 4 | Signed out 401 on all three; suspended may block, list and unblock; deletion pending 403 `DELETION_PENDING` on all three; a staff session 401 |
+| `blocks.e2e.test.ts` privacy | 1 | Audit rows hold ids only; event props exactly as documented and never the blocked person's id; no notification |
+| `route-coverage.test.ts` | (updated) | The three block routes in the surface |
+
+### For phase 5.3
+
+- `BlocksService` is exported from `SafetyModule`; the both-ways check for other modules is `blockedBetweenSql` from `@tatva/db` (spliced with `sql.raw` or `sql.unsafe`, positional parameters or columns only).
+- Wire the block into `conversations.service.ts` (`blocked: false` at the send rules, after `PRO_NOT_ACCEPTING` in `startEnquiry`, decline) and `conversation-views.ts` (`readOnlyOf` and `conversationColumns`); discovery `query.ts` `scoped()` with the viewer; `public.service.ts` `viewerOf` and the project `viewer`; `NotificationService.emit` (D-P10-13); J-10.
+- The blocks list query and the both-ways check both use indexes (5.1 EXPLAIN). The sweep for 5.3 can reuse `homeownerInThread()` from the blocks test as a pattern.
