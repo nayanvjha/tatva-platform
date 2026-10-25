@@ -21,7 +21,7 @@ Members control who can reach them and can tell Tatva about a problem:
 | 5.5 | Kit (T26 to T30) | IMPLEMENTED (this record) |
 | 5.6 | Entry points and host states (T31 to T37) | IMPLEMENTED (this record) |
 | 5.7 | Blocked people and author side (T38 to T41) | IMPLEMENTED (this record) |
-| 5.8 | Verify, deploy, TestFlight, records (T42 to T48) | NOT STARTED |
+| 5.8 | Verify, deploy, TestFlight, records (T42 to T48) | IMPLEMENTED: on staging, TestFlight build 5, ready for phone test |
 
 ## Phase 5.1 (25 October 2026): data, contracts and pure rules
 
@@ -223,3 +223,57 @@ API addition for D-P10-55: `CreateBlock` and `CreateReport` accept `conversation
 - Part 5 is complete on the code side: verify (access sweep over the four routes, block sweep completeness, privacy), extend `scripts/staging-act.mjs` (`block`, `unblock`, `blocks`, `report`, `report-project`), push, TestFlight build 5, `PART-5-TEST-SCRIPT.md`, records.
 - The staging clean-up is `railway ssh --service api -- node dist/cli/safety.js restore ...` (as `docs/deploy.md` runs staff sign-up; needs the founder's SSH key, D-P6-116).
 - The message hold cannot be reached with two people (D-P10-46): the test script shows the hold on a project or photo, with four or more test numbers (C-17).
+
+## Phase 5.8 (25 October 2026): verify, deploy, TestFlight, test script
+
+| Task | What was done | Status |
+|---|---|---|
+| T42 Sweeps | `apps/api/test/safety-sweep.e2e.test.ts` (7): the four safety routes for signed out (401), an active homeowner, the professional (by conversation), both roles with the other active, suspended (blocks yes, reports 403 `ACCOUNT_SUSPENDED`), deletion pending (403 everywhere), a stranger to the conversation (404) and a staff session (401). The blocked-pair sweep (5.3) still covers every route that returns people (D-P10-66). Privacy: the canary note test (5.4) and the request-log template test from P9 stand | IMPLEMENTED |
+| T43 Stand-in script | `scripts/staging-act.mjs`: `block`, `blocks`, `unblock`, `report <conversation> <person\|last> <reason> [note]`, `report-project <id> <reason> [note]`; `staging-act.test.mjs` 5 tests (D-P10-64) | IMPLEMENTED |
+| T44 Full check | `pnpm check` green; web rebuilt and Playwright run (table below). Maestro `block-report.yaml` and `blocked-people.yaml` pass `maestro check-syntax`, not run (D-P10-65) | IMPLEMENTED |
+| T45 Push and deploy | `main` pushed (`e7adf55..5716c7b`); CI run 40215466538 green (secret scan, workflows, lint/typecheck/test/build, web smoke); every staging service on `5716c7b`; the api log shows "applied: 0011" | IMPLEMENTED |
+| T46 TestFlight | EAS build `a270794c-d4e6-45c1-b956-6fcf2f8bcd51`, 0.1.0 build 5, FINISHED; submission `206b1ddd-d6a2-4741-a8f3-c940c7753f75` FINISHED with no error. Apple's processing is not visible from here | IMPLEMENTED |
+| T47 Test script | `TATVA-DOCS/17-BUILD-ROADMAP/phases/PART-5-TEST-SCRIPT.md`: sections A (report from a conversation), B (block and both people's view), C (Blocked people, unblock), D (the professional's side), E (profile, project, photo, guest), F (a hold, optional: needs two more test numbers the founder adds), states worth trying, known and not in Part 5 | IMPLEMENTED |
+| T48 Records | This record, `decision-log.md`, `development-phases.md` P10 row, `05-STATUS-AND-SEQUENCE.md` P10 row | IMPLEMENTED |
+
+### Suites and counts (`pnpm check`, 25 Oct 2026)
+
+| Suite | Count |
+|---|---|
+| api | 471 |
+| mobile | 949 |
+| web | 225 |
+| worker | 49 |
+| core | 98 |
+| contracts | 60 |
+| db | 32 |
+| storage | 6 |
+| tokens | 4 |
+| scripts | 5 |
+| Playwright (web rebuilt) | 176 passed, 10 skipped, 6 failed: all six `hosts.spec` (the `admin.localhost` name does not resolve on this Mac; unchanged since Part 3) |
+
+### Staging deploy
+
+| Service | Commit | State |
+|---|---|---|
+| api | `5716c7b` | SUCCESS, migration 0011 applied |
+| worker | `5716c7b` | SUCCESS |
+| web | `5716c7b` | SUCCESS |
+| edge | `5716c7b` | SUCCESS |
+| edge-admin | `5716c7b` | SUCCESS |
+
+Smoke on `https://edge-staging-32ac.up.railway.app`: `GET /api/v1/health` 200, `/health/ready` 200, `GET /api/v1/professionals?limit=1` 200, `/` 200; signed out `GET /api/v1/blocks`, `POST /api/v1/blocks`, `DELETE /api/v1/blocks/{id}`, `POST /api/v1/reports`, `GET /api/v1/conversations` all 401; the console `healthz` 200.
+
+### Still switched on (as in Part 4)
+
+Test sign-in numbers on staging (9000000001 to 9000000003), search engines blocked, app links not yet set up.
+
+### Founder decisions (REVIEW rows)
+
+D-P10-02, D-P10-08, D-P10-11, D-P10-16, D-P10-17, D-P10-18, D-P10-20, D-P10-21, D-P10-22, D-P10-25, D-P10-30, D-P10-32, D-P10-36, D-P10-45, D-P10-46, D-P10-51, D-P10-52, D-P10-53, D-P10-55, D-P10-56, D-P10-61. The ones you would notice on the phone: neutral blocked footer for both people with unblocking only in Account (D-P10-16, D-P10-21); no Undo after a block (D-P10-17); "Block or report" as the menu label (D-P10-18); the "Also block" box (D-P10-20); the NTF-33 review wording (D-P10-22); a professional names a homeowner through the conversation (D-P10-55); the viewer's direct "Report this photo" (D-P10-56); a message is never held by reports in a two-person conversation (D-P10-46); seeing a hold needs two more test numbers you add (D-P10-32); the Part 4 walk was still pending when Part 5 started (D-P10-36).
+
+### For Part 6 (P11 notifications)
+
+- Push is next. On the iPhone it needs an APNs key in your Apple developer account, set up by you (Claude never registers keys); Android needs the FCM key.
+- The notification list (A-13, `app/notifications.tsx` is still a placeholder) will show the rows Part 5 already writes: NTF-15 and NTF-33 review notices to authors, and Part 4's NTF-16, 17 and 18. `NotificationService.emit` already skips notices across a block (D-P10-13); the push sender must apply the same check again at send time (11 §3.1 line 140).
+- Walk `PART-4-TEST-SCRIPT.md` and `PART-5-TEST-SCRIPT.md` on the iPhone before Part 6 starts; fold findings into 4.x or 5.x fixes first.
