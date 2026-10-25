@@ -218,3 +218,18 @@ Records every contract change with date and reason (08 §1.18).
 - `room_type` is nullable in `PublicProjectSummary` and `PortfolioProjectPublic`, as the column is.
 - OpenAPI: `GET /public/images/{fileId}/{variant}` (PROPOSED, D-P8-21), a 302 to a 5-minute signed link.
 - The routes `GET /professionals/{slug}`, `GET /portfolio-projects/{id}` and `GET /home` now answer.
+
+## 0.25.0 (26 October 2026, MB-2 visual foundation)
+
+- `FilePurpose` gains `board_photo`, `ai_input`, `ai_output`. `ai_input` and `ai_output` are server-only like
+  `data_export`; `board_photo` is refused with 403 `FILE_PURPOSE_NOT_ALLOWED` until the own-photo policy exists
+  (OD-12). `SERVER_ONLY_PURPOSES` lists the server-only values.
+- `FileVariant` (`original`, `display`, `thumb`, `w400`, `w800`) and `FileVariantQuery` accept the two WebP rungs.
+- `FileSourceKind` (`user_upload`, `ai_output`, `licensed`, `tatva_owned`).
+- `GET /taxonomy/tags` with `TagList` and `TagKind` (MB-2 vocabulary v1).
+- `GET /app/flags` with `AppFlags { canvas, boards }`. Deliberately not new keys on `AppStatus` or `FileStatus`:
+  installed builds parse both strictly and would reject unknown keys (D-MB2-03).
+- `GET /public/images/{fileId}/{variant}/{v}`: approved public derivative as bytes with
+  `Cache-Control: public, max-age=31536000, immutable` and an `ETag`; the versionless route redirects to it
+  for `w400` and `w800`, and keeps the P8 302 for `display` and `thumb` (D-MB2-08).
+- Settings schemas: `FeatureSwitchSetting`, `MediaFeaturesSetting`, `PublicDeliverySetting`, `PhashHammingSetting`.

@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
+  AppFlags,
   AppStatus,
+  FilePurpose,
+  FileVariant,
+  PublicDeliverySetting,
+  SERVER_ONLY_PURPOSES,
   ERROR_CODES,
   ERROR_STATUS,
   ErrorEnvelope,
@@ -68,7 +73,7 @@ describe('schemas', () => {
 });
 
 describe('openapi', () => {
-  it('generates a 3.1 document with the P1, P6, P7, P8, P9, P10 and P11 paths', () => {
+  it('generates a 3.1 document with the P1, P6, P7, P8, P9, P10, P11 and MB-2 paths', () => {
     const doc = buildOpenApiDocument();
     expect(doc.openapi).toBe('3.1.0');
     expect(Object.keys(doc.paths ?? {}).sort()).toEqual([
@@ -79,6 +84,7 @@ describe('openapi', () => {
       '/admin/verifications/{id}/documents/{documentId}',
       '/admin/verifications/{id}/references/{index}',
       '/admin/verifications/{id}/reveal',
+      '/app/flags',
       '/app/status',
       '/blocks',
       '/blocks/{userId}',
@@ -110,10 +116,28 @@ describe('openapi', () => {
       '/professionals/search',
       '/professionals/{slug}',
       '/public/images/{fileId}/{variant}',
+      '/public/images/{fileId}/{variant}/{v}',
       '/reports',
       '/seo/sitemap/{kind}',
+      '/taxonomy/tags',
       '/verification/requirements',
     ]);
     expect(doc.components?.schemas?.AppStatus).toBeDefined();
+  });
+});
+
+describe('MB-2 contracts', () => {
+  it('keeps AppStatus strict so installed builds never meet an unknown key (D-MB2-03)', () => {
+    expect(AppFlags.safeParse({ canvas: false, boards: false }).success).toBe(true);
+    expect(AppFlags.safeParse({ canvas: false }).success).toBe(false);
+    expect(FileVariant.options).toEqual(['original', 'display', 'thumb', 'w400', 'w800']);
+    for (const p of SERVER_ONLY_PURPOSES) expect(FilePurpose.options).toContain(p);
+    expect(
+      PublicDeliverySetting.safeParse({ mode: 'stream', legacy_302_for: ['display', 'thumb'] })
+        .success,
+    ).toBe(true);
+    expect(PublicDeliverySetting.safeParse({ mode: 'cdn', legacy_302_for: [] }).success).toBe(
+      false,
+    );
   });
 });

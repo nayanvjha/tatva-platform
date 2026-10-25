@@ -161,16 +161,48 @@ export function registerDiscovery(registry: OpenAPIRegistry, { error, requestIdH
     summary: "The web's stable image URL: checks visibility, then 302 to a 5-minute link (D-P8-21)",
     tags,
     security: [],
-    request: { params: z.object({ fileId: z.uuid(), variant: z.enum(['display', 'thumb']) }) },
+    request: {
+      params: z.object({
+        fileId: z.uuid(),
+        variant: z.enum(['display', 'thumb', 'w400', 'w800']),
+      }),
+    },
     responses: {
       302: {
-        description: 'Signed link to the derivative',
+        description:
+          'display and thumb in redirect mode: signed link to the derivative; otherwise the versioned address (MB-2)',
         headers: {
           ...requestIdHeader,
-          Location: { schema: { type: 'string' }, description: 'Signed URL' },
+          Location: { schema: { type: 'string' }, description: 'Signed URL or versioned path' },
         },
       },
       404: error('Not a public image'),
+      429: error('Rate limited (L-30)'),
+    },
+  });
+
+  registry.registerPath({
+    method: 'get',
+    path: '/public/images/{fileId}/{variant}/{v}',
+    operationId: 'getPublicImageVersioned',
+    summary:
+      'Approved public derivative as bytes with long immutable caching (MB-2, OD-04 option A, D-MB2-08)',
+    tags,
+    security: [],
+    request: {
+      params: z.object({
+        fileId: z.uuid(),
+        variant: z.enum(['display', 'thumb', 'w400', 'w800']),
+        v: z.string().regex(/^[0-9a-f]{8}$/),
+      }),
+    },
+    responses: {
+      200: {
+        description: 'Image bytes; Cache-Control public, max-age=31536000, immutable; ETag',
+        content: { 'image/webp': { schema: { type: 'string', format: 'binary' } } },
+      },
+      304: { description: 'Not modified (If-None-Match matched the ETag)' },
+      404: error('Not a public image, or a stale version'),
       429: error('Rate limited (L-30)'),
     },
   });

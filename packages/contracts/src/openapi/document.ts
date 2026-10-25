@@ -1,6 +1,7 @@
 import { OpenAPIRegistry, OpenApiGeneratorV31 } from '@asteasolutions/zod-to-openapi';
 import { ErrorEnvelope } from '../envelope';
-import { AppStatus, HealthLive, HealthReady } from '../platform';
+import { AppFlags, AppStatus, HealthLive, HealthReady } from '../platform';
+import { TagList } from '../taxonomy';
 import { registerConversations } from './conversations';
 import { registerDiscovery } from './discovery';
 import { registerNotifications } from './notifications';
@@ -42,6 +43,40 @@ export function buildOpenApiDocument(version = '0.1.0') {
       },
       429: error('Rate limited (L-30)'),
       500: error('Internal error'),
+    },
+  });
+
+  registry.registerPath({
+    method: 'get',
+    path: '/app/flags',
+    operationId: 'getAppFlags',
+    summary: 'Amendment A area switches (MB-2); both false until a phase turns them on',
+    tags: ['App'],
+    security: [],
+    responses: {
+      200: {
+        description: 'OK',
+        headers: requestIdHeader,
+        content: { 'application/json': { schema: registry.register('AppFlags', AppFlags) } },
+      },
+      429: error('Rate limited (L-30)'),
+    },
+  });
+
+  registry.registerPath({
+    method: 'get',
+    path: '/taxonomy/tags',
+    operationId: 'getTaxonomyTags',
+    summary: 'Active tags of the published vocabulary version (MB-2, 21/04 section 5)',
+    tags: ['Taxonomy'],
+    security: [],
+    responses: {
+      200: {
+        description: 'OK',
+        headers: requestIdHeader,
+        content: { 'application/json': { schema: registry.register('TagList', TagList) } },
+      },
+      429: error('Rate limited (L-30)'),
     },
   });
 

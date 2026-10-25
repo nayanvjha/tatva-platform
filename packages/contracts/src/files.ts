@@ -13,9 +13,36 @@ export const MAX_UPLOAD_BYTES = 15_728_640;
 export const UPLOAD_MIME = ['image/jpeg', 'image/png', 'image/webp'] as const;
 export type UploadMime = (typeof UPLOAD_MIME)[number];
 
-/** `data_export` is server-only: a client request answers 403 `FILE_PURPOSE_NOT_ALLOWED`. */
-export const FilePurpose = z.enum(['cover', 'portfolio', 'verification', 'message', 'data_export']);
+/**
+ * `data_export`, `ai_input` and `ai_output` are server-only: a client request answers 403
+ * `FILE_PURPOSE_NOT_ALLOWED`. `board_photo` (MB-2, own photos on boards) is refused the same way
+ * until the own-photo moderation policy exists (OD-12, D-MB2-04).
+ */
+export const FilePurpose = z.enum([
+  'cover',
+  'portfolio',
+  'verification',
+  'message',
+  'data_export',
+  'board_photo',
+  'ai_input',
+  'ai_output',
+]);
 export type FilePurpose = z.infer<typeof FilePurpose>;
+
+/** Purposes a client may never create (403 `FILE_PURPOSE_NOT_ALLOWED`). */
+export const SERVER_ONLY_PURPOSES = ['data_export', 'ai_input', 'ai_output'] as const;
+
+/**
+ * Stored derivatives (MB-2, 21/04 section 3.3): the three JPEG rungs from P5 and the two WebP
+ * rungs for tiles (`w400` for 1x and 2x tiles, `w800` for 3x, tablets and detail).
+ */
+export const FileVariant = z.enum(['original', 'display', 'thumb', 'w400', 'w800']);
+export type FileVariant = z.infer<typeof FileVariant>;
+
+/** Where a file came from (MB-2, `files.source_kind`); immutable after insert. */
+export const FileSourceKind = z.enum(['user_upload', 'ai_output', 'licensed', 'tatva_owned']);
+export type FileSourceKind = z.infer<typeof FileSourceKind>;
 
 /**
  * 08 §2.7 `POST /files`. Type and size are checked by the service so they answer with their own
@@ -61,9 +88,7 @@ export const FileStatus = z
   .strict();
 export type FileStatus = z.infer<typeof FileStatus>;
 
-export const FileVariantQuery = z
-  .object({ variant: z.enum(['display', 'thumb', 'original']).default('display') })
-  .strict();
+export const FileVariantQuery = z.object({ variant: FileVariant.default('display') }).strict();
 export type FileVariantQuery = z.infer<typeof FileVariantQuery>;
 
 /** 08 §4.4.3 `GET /admin/files/{id}`: JSON (not a redirect) so the console viewer can render it. */
