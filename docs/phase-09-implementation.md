@@ -21,9 +21,9 @@ Contact inside Tatva:
 | 4.4 | Lifecycle and wiring (T23 to T29) | IMPLEMENTED (this record) |
 | 4.5 | Kit additions (T30 to T35) | IMPLEMENTED (this record) |
 | 4.6 | M-03 and the Message action (T36 to T39) | IMPLEMENTED (this record) |
-| 4.7 | M-01, tab badge, P-10 block, H-11 slot (T40 to T45) | NOT STARTED |
-| 4.8 | M-02, decline and call link (T46 to T51) | NOT STARTED |
-| 4.9 | Verify, deploy, TestFlight, records (T52 to T58) | NOT STARTED |
+| 4.7 | M-01, tab badge, P-10 block, H-11 slot (T40 to T45) | IMPLEMENTED (this record) |
+| 4.8 | M-02, decline and call link (T46 to T51) | IMPLEMENTED (this record) |
+| 4.9 | Verify, deploy, TestFlight, records (T52 to T58) | IMPLEMENTED: on staging, TestFlight build 4, ready for phone test |
 
 ## Phase 4.1 (25 October 2026): data, contracts and pure rules
 
@@ -216,7 +216,74 @@ Not built: see D-P9-87.
 | `src/lib/conversation-screens.test.tsx` | 40 | `mergeMessages`; homeowner: default with read marker and event, deep link source, loading, gone, could not load, empty guard, optimistic send, not sent and retry with the same id, limit countdown, declined while typing with Edit, plain and hostile text, earlier messages, 10 s poll, scrolled-up pill, declined with note, re-enquiry, former member, counterpart unavailable, not taking enquiries, own suspension, offline, draft restored, phone notice, Copy text, call link received (Join, open, copy) and could not open; professional: strip, strip with neither, first reply, decline and its 409, 429 and failed words, counter and limit, call link sent with Edit link, call link closed, failed and gone, verification paused, former member, re-enquiry line |
 | `src/lib/enquiry-screens.test.tsx` | 1 changed | M-03 success opens M-02 with `from=M-03` |
 
-## For phase 4.9
+## Phase 4.9 (25 October 2026): verify, deploy, TestFlight and records
+
+| Task | What was done | Status |
+|---|---|---|
+| T52 Access sweep | `apps/api/test/messaging-sweep.e2e.test.ts` (9 tests): the 7 routes plus the call-link send for signed out, the homeowner and the professional participant, non-participants (404 on every id route; the decline route answers a homeowner 403 `ROLE_REQUIRED` first, D-P9-91), both roles with each active, suspended (reads and marks read, never writes; the professional's side closes), deletion pending (403 everywhere), a deleted counterpart after J-10 (D-P9-92) and a staff session (401 everywhere) | IMPLEMENTED |
+| T53 Privacy | `apps/api/test/messaging-privacy.e2e.test.ts` (2 tests): `enquiry_created`, `message_sent` and `enquiry_declined` carry exactly their catalogue props; canaries in an enquiry, a reply, a decline note and a call link never reach notifications, audit rows or server events; `conversation_opened` is accepted with its five props and refused (`EVENT_INVALID`) with anything more. The request log and Sentry payloads are covered with the same canaries by `logger.test.ts` and `sentry-scrub.test.ts` (phase 4.3) | IMPLEMENTED |
+| Bypass suite (SEC-07) | Already green from phase 4.3: core `messaging.test.ts` refuses 22 links (http, javascript:, data:, userinfo both ways, a backslash trick, a port, four IP forms, a trailing dot, over 480 characters, look-alike and suffix hosts, punycode and a homoglyph, a subdomain of Meet, wa.me even when configured) and decodes a percent-encoded host before checking; the API refuses 8 with `CALL_LINK_INVALID` and its rule, never fetches a link, and refuses a homeowner's link | GREEN |
+| Maestro | `enquiry-start`, `inbox`, `conversation-reply`, `decline`, `call-link`: `maestro check-syntax` OK for all five; not run, replaced by the founder's TestFlight walk (D-P9-93) | WRITTEN |
+| T54 Stand-in script | `scripts/staging-act.mjs` and `scripts/staging-act.test.mjs` (4 tests, `pnpm test:scripts`, now part of `pnpm check`, D-P9-94); staging host and test numbers only; not run against staging (D-P9-90) | IMPLEMENTED |
+| T55 Full check | See the counts below | GREEN |
+| T56 Push and deploy | `main` pushed at `4e51768`; CI green (secret scan, workflows, lint/typecheck/test/build, web smoke); staging deployed itself | DONE |
+| T57 TestFlight | EAS build `782bc822-cfad-4f68-8390-db86cb9d9fb8`, version 0.1.0 build **4**, FINISHED; auto-submitted to TestFlight (submission `df93b0f5-e312-4e97-ad13-8587ee4d9085`); the preview environment points at `edge-staging-32ac` | DONE |
+| T58 Records | `phases/PART-4-TEST-SCRIPT.md`; this record; decisions D-P9-90 to D-P9-94; `development-phases.md` and `05-STATUS-AND-SEQUENCE.md` P9 and P12 rows | DONE |
+
+### Counts (`pnpm check`, 25 Oct 2026)
+
+| Suite | Tests |
+|---|---|
+| API (vitest, real Postgres and Valkey) | 436 passed (P9 adds 70 since Part 3's 366) |
+| Mobile (jest) | 898 passed |
+| Web (vitest) | 225 passed |
+| Worker | 48 passed |
+| Core | 84 passed |
+| Contracts | 56 passed |
+| DB | 28 passed |
+| Storage | 6 passed |
+| Tokens | 4 passed |
+| Scripts (`node --test`) | 4 passed |
+| Web Playwright (production build, desktop and Pixel 7) | 176 passed, 10 skipped; 6 failed: `hosts.spec.ts` needs Node to resolve `admin.localhost` (machine setting, phase 3.5 record) |
+
+Test environment notes: the project's local stack was down at the start (`bash infra/local/up.sh` starts Postgres 16 on 5433, Valkey on 6380 and SeaweedFS on 9002); a stale SeaweedFS failed 80 upload tests until it was restarted (phase 3.x note); Playwright needed `npx playwright install chromium` for its current browser build.
+
+### Staging (25 Oct 2026, `4e51768`)
+
+| Service | Deployment |
+|---|---|
+| api | SUCCESS; pre-deploy log "applied: 0010" |
+| worker | SUCCESS |
+| web | SUCCESS |
+| edge | SUCCESS |
+| edge-admin | SUCCESS |
+
+| Smoke | Result |
+|---|---|
+| `GET /healthz`, `GET /api/v1/health` | 200, 200 |
+| `GET /api/v1/conversations` signed out | 401 `UNAUTHENTICATED` |
+| `POST /api/v1/conversations` signed out | 401 |
+| Part 3: `GET /api/v1/taxonomy/categories?listed=true`, `GET /api/v1/professionals`, `/robots.txt`, `/professionals/nobody-here` | 200, 200, 200, 404 |
+| Console `edge-admin` `/healthz` | 200 |
+
+### Bypasses still on
+
+- `OTP_TEST_NUMBERS` and `OTP_TEST_CODE` on staging (test sign-in, D-P0-01).
+- Search engines off on staging (`PUBLIC_INDEXING`).
+- App links blocked until the Apple team id, Android signing and the domain exist (Part 3).
+
+### Founder decisions (every REVIEW row of Part 4)
+
+D-P9-01 re-enquiry after 30 days reopens the same conversation; D-P9-02 phone numbers sent as typed after a one-time notice (MVP-D-010 pending); D-P9-03 links are plain text; D-P9-04 the decline note is optional except for "Other"; D-P9-06 lost verification keeps conversations open; D-P9-12 no inbox timer, 10 s thread poll; D-P9-13 no "Asking for a call" chip; D-P9-28 `conversation_opened` only; D-P9-29 the stand-in script; D-P9-31 "Message {first}"; D-P9-32 no AI reads messages; D-P9-36 and D-P9-55 up to 3 home conversations (H-11 shows 2, D-P9-77); D-P9-37 card kinds added later; D-P12-03 only professionals send call links and a link is not a first reply; D-P9-57 `expo-clipboard`; D-P9-58 PROPOSED copy; D-P9-66 M-03 prefills the trade; D-P9-69 "Open conversation"; D-P9-71 inbox cache in memory only; D-P9-73 the "Enquiry" tag and "Waiting {age}"; D-P9-74 the read-only inbox from A-17; D-P9-77 H-11 slot; D-P9-78 and D-P9-87 what is not built; D-P9-81 optimistic sends; D-P9-83 banners; D-P9-85 no business name in headers and rows; D-P9-86 the phone notice sheet; D-P9-89 a closed thread without a former member; D-P9-92 declining before J-10 runs.
+
+## For Part 5
+
+- P10 safety (block and report) fills the reserved places: `read_only_reason = blocked`, the Blocked pill on M-01, the overflow and "Report message" on M-02, `sendRefusal` already orders the block check.
+- P11 push sends NTF-16, 17 and 18 (copy and dedupe keys are in `packages/core/src/messaging-notifications.ts`); a push should refresh the badge (`refreshBadge`) and open `/messages/{id}`.
+- The counterpart has no business name; adding it to `Counterpart` closes D-P9-78 and D-P9-85.
+- Walk `PART-4-TEST-SCRIPT.md` on the iPhone before Part 5 starts; fold any finding into a 4.x fix.
+
+## For phase 4.9 (done)
 
 - The app now polls `GET /conversations/{id}/messages?since=` every 10 s per open thread; the L-29 budget and the staging smoke should include one open thread.
 - `scripts/staging-act.mjs` stands in for the second phone: reply, decline (with each reason) and a call link from the professional side, so the founder sees M-02 change within 10 s on the iPhone.
