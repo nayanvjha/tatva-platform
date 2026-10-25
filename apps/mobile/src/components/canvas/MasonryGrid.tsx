@@ -57,6 +57,7 @@ export function MasonryGrid({
   filtered = false,
   onEmptyAction,
   onEmptySecondary,
+  nested = false,
 }: {
   items: readonly MasonryItem[];
   status: MasonryStatus;
@@ -79,6 +80,11 @@ export function MasonryGrid({
   filtered?: boolean;
   onEmptyAction?: () => void;
   onEmptySecondary?: () => void;
+  /**
+   * Draw every batch inline instead of in a FlatList, for a screen that already scrolls (the kit
+   * gallery). A feed screen never sets it, so windowing stays on.
+   */
+  nested?: boolean;
 }) {
   const win = useWindowDimensions();
   const width = widthProp ?? win.width;
@@ -163,6 +169,28 @@ export function MasonryGrid({
       </View>
     ) : null;
 
+  const renderBatch = (cols: (typeof batches)[number], key: string) => (
+    <View key={key} style={styles.batch} testID="masonry-batch">
+      {cols.map((col, c) => (
+        <View key={c} style={{ width: colWidth, gap: MASONRY_GAP }} testID="masonry-column">
+          {col.map(({ item, index }) => (
+            <View key={item.id}>{item.render({ width: colWidth, index })}</View>
+          ))}
+        </View>
+      ))}
+    </View>
+  );
+
+  if (nested) {
+    return (
+      <View accessibilityRole="list" accessibilityLabel={listLabel}>
+        {header ? <View>{header}</View> : null}
+        {batches.map((cols, i) => renderBatch(cols, `batch-${i}`))}
+        {footer}
+      </View>
+    );
+  }
+
   return (
     <FlatList
       accessibilityRole="list"
@@ -174,17 +202,7 @@ export function MasonryGrid({
       // Two screens of content before the end (resolution R8).
       onEndReachedThreshold={2}
       onEndReached={() => status === 'loaded' && !offline && onEndReached?.()}
-      renderItem={({ item: cols }) => (
-        <View style={styles.batch} testID="masonry-batch">
-          {cols.map((col, c) => (
-            <View key={c} style={{ width: colWidth, gap: MASONRY_GAP }} testID="masonry-column">
-              {col.map(({ item, index }) => (
-                <View key={item.id}>{item.render({ width: colWidth, index })}</View>
-              ))}
-            </View>
-          ))}
-        </View>
-      )}
+      renderItem={({ item: cols, index }) => renderBatch(cols, `batch-${index}`)}
     />
   );
 }

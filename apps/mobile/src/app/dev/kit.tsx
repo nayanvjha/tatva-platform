@@ -61,6 +61,7 @@ import { TextField } from '@/components/TextField';
 import { UploadRow, type UploadRowState } from '@/components/UploadRow';
 import { DiscoveryKit } from '@/components/discovery/DiscoveryKit';
 import { MessagingKit } from '@/components/messaging/MessagingKit';
+import { CanvasKit } from '@/components/canvas/CanvasKit';
 import { SafetyKit } from '@/components/safety/SafetyKit';
 import { VerificationKit } from '@/components/verification/VerificationKit';
 import { color, size, space } from '@/theme';
@@ -878,6 +879,10 @@ export default function Kit() {
       <MessagingKit toast={(t) => toast(t)} />
       <SafetyKit toast={(t) => toast(t)} />
       <Divider />
+
+      <Section title="Canvas and boards">
+        <CanvasKit toast={(t) => toast(t)} />
+      </Section>
 
       <Section title="Overlays">
         <Button

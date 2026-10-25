@@ -136,8 +136,8 @@ function ThreeUp({ uris }: { uris: readonly string[] }) {
     <View style={styles.threeUp}>
       <Image source={{ uri: uris[0]! }} style={styles.big} resizeMode="cover" />
       <View style={styles.stack}>
-        {uris.slice(1).map((uri) => (
-          <Image key={uri} source={{ uri }} style={styles.small} resizeMode="cover" />
+        {uris.slice(1).map((uri, i) => (
+          <Image key={`${i}-${uri}`} source={{ uri }} style={styles.small} resizeMode="cover" />
         ))}
       </View>
     </View>

@@ -153,3 +153,12 @@ describe('MasonryGrid states', () => {
     expect(screen.getByLabelText('Ideas').props.onEndReachedThreshold).toBe(2);
   });
 });
+
+describe('MasonryGrid nested (inside a screen that already scrolls)', () => {
+  it('draws the same columns inline, with no windowed list', () => {
+    wrap(<MasonryGrid nested items={make(10)} status="loaded" listLabel="Ideas" width={390} />);
+    expect(screen.getAllByTestId('masonry-column')).toHaveLength(2);
+    for (let i = 0; i < 10; i += 1) expect(screen.getAllByText(`tile ${i}`)).toHaveLength(1);
+    expect(screen.getByLabelText('Ideas').props.onEndReachedThreshold).toBeUndefined();
+  });
+});
