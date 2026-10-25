@@ -97,6 +97,25 @@ Large text: the bottom bar labels stop at 115 percent (`TAB_LABEL_MAX_SCALE`); e
 
 `OtpField` (with `onComplete`), `ToastProvider` and `useToast` (mounted in AdminShell), `Tabs`, `SearchField` (admin, a GET form for the DataTable toolbar), `Avatar`, `Skeleton`, `PasswordField`, `Button loadingLabel`, `Banner global`, `FilterTabs` with counts, `PageHeader` (`eyebrow` is the rail group, `ruled` for case pages, `description`), `OfflineBanner`. Shell: top bar 56 high with 40 side padding, page padding 32 top and 48 bottom.
 
+## Canvas and boards kit (MB-1, 26 Oct 2026)
+
+Ten components in `apps/mobile/src/components/canvas/`, all pure props, tokens only, 44 pt targets, labels on every control, no press scale under reduced motion. They are built to the PROPOSED resolutions in `DESIGN/01-DESIGN-PROMPTS/71-AMENDMENT-A-DESIGN-RESOLUTIONS.md`; the gallery (`/dev/kit`, section "Canvas and boards") prints the OD-13 rows each piece depends on.
+
+| Component | What it is | Notes |
+|---|---|---|
+| `MasonryGrid` | Two columns under 768 wide, three from 768, never four; 16 outer, 12 gap; shortest column first; loading, loading more, end, error, empty, offline | FlatList of batches; layout maths in `masonry-layout.ts` |
+| `IdeaTile` | A photo at its own aspect clamped 3:4 to 4:3, caption under it (room, maker), save control at the top-end corner | thumbhash blur under the image, failed state "Tap to try again" |
+| `SaveSheet` | One tap saves to the suggested board, "Saved to {board}" with Change and Undo (4,000 ms), inline create, guest and offline states | no sharing switch |
+| `BoardCard` | 4:5 cover (cover, mosaic, name, empty), meta line, at most one tag; row variant for the save sheet | "Shared" wins over "Made with AI" |
+| `PaletteStrip` | Up to 8 approximate colours, hidden under 3 | hairline on every swatch |
+| `NoteCard` | A plain note on the card ground, six-line clamp, inline edit | counter only when a limit is passed |
+| `SwatchChip` | A colour square with its name and value in text | the only non-token fill |
+| `FilterChips` | Variants room, style, search, board_type; cap and hide-zero | counts in the accessible name |
+| `BoardMessageCard` | The board card in a conversation (shell 69.0B) | sending, sent, no longer shared |
+| `EmptyFeed` | Variants empty, end, thin_supply, error, offline | exact copy from prompts 60 and 61 |
+
+Also: `AITag` ("Made with AI", the `wand` icon, bottom-start corner; a kit asset until MB-8), `copy.ts` (every string, keyed by screen), `placeholder.ts` (thumbhash to a data URI), `useReducedMotion` in `src/lib`.
+
 ## Conflicts recorded
 
 | Conflict | Resolution | Log |
