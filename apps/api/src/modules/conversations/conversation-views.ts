@@ -213,6 +213,7 @@ export async function toSummary(
     last_message_at: row.last_message_at,
     unread_count: Number(row.unread_count),
     can_send: readOnlyOf(row, viewer) === null,
+    read_only_reason: readOnlyOf(row, viewer),
     has_open_consultation: false,
     created_at: row.created_at,
     enquiry_at: row.reopened_at ?? row.created_at,
@@ -241,7 +242,6 @@ export async function toDetail(
     ...(await toSummary(row, viewer, storage)),
     declined,
     reenquiry_after: after,
-    read_only_reason: readOnlyOf(row, viewer),
     can_decline: canDecline(row.status, viewer.side) && viewer.state === 'active',
     counterpart_last_read_at: null,
     consultations: [],
@@ -257,14 +257,25 @@ export interface MessageRow {
   client_msg_id: string | null;
   system_event: SystemEvent | null;
   hidden: boolean;
+  hidden_state: Message['hidden_state'];
   replaced: boolean;
   created_at: string;
 }
 
-/** The columns a message read selects; `replaced` when a newer call link exists (D-P12-05). */
+/**
+ * The columns a message read selects; `replaced` when a newer call link exists (D-P12-05).
+ * `hidden_state` follows the latest hold or hide on the message: an automated hold is
+ * `under_review`, a staff hide (P14) `removed` (SRS C-27, D-P10-12).
+ */
 export const MESSAGE_COLUMNS = sql`
   m.id, m.kind, m.sender_user_id, m.body, m.client_msg_id, m.system_event,
   (m.moderation_hidden_at IS NOT NULL) AS hidden,
+  CASE WHEN m.moderation_hidden_at IS NULL THEN NULL
+       ELSE COALESCE((SELECT CASE ma.action WHEN 'hide' THEN 'removed' ELSE 'under_review' END
+                      FROM moderation_actions ma
+                      WHERE ma.target_type = 'message' AND ma.target_id = m.id
+                        AND ma.action IN ('hold', 'hide')
+                      ORDER BY ma.created_at DESC LIMIT 1), 'under_review') END AS hidden_state,
   (m.kind = 'call_link' AND EXISTS (
      SELECT 1 FROM messages nm WHERE nm.conversation_id = m.conversation_id AND nm.kind = 'call_link'
         AND (nm.created_at, nm.id) > (m.created_at, m.id))) AS replaced,
@@ -292,6 +303,9 @@ export function toMessage(row: MessageRow, me: string): Message {
     system_event: row.kind === 'system' ? row.system_event : null,
     attachments: [],
     hidden: row.hidden,
+    hidden_state: row.hidden ? (row.hidden_state ?? 'under_review') : null,
+    // Filled from the viewer's open reports in phase 5.4 (D-P10-25).
+    reported_by_me: false,
     client_msg_id: mine ? row.client_msg_id : null,
     created_at: row.created_at,
   };

@@ -9,6 +9,7 @@ import {
   MessagingLimitsSetting,
   PortfolioFeaturesSetting,
   PortfolioLimitsSetting,
+  SafetyLimitsSetting,
   VerificationRequirementsSetting,
   VerificationSlaHoursSetting,
 } from '@tatva/contracts';
@@ -52,6 +53,8 @@ export const SETTING = {
   discoveryTimeouts: { key: 'discovery.timeouts', schema: DiscoveryTimeoutsSetting },
   /** Enquiry, message and re-enquiry limits (ENQUIRY-002, 004, 007; L-18, L-20; seed 001). */
   messagingLimits: { key: 'limits.messaging', schema: MessagingLimitsSetting },
+  /** Block and report limits and the auto-hide threshold (L-23, L-24, SAFETY-006; seed 001, P10). */
+  safetyLimits: { key: 'limits.safety', schema: SafetyLimitsSetting },
   /** Hosts a call link may use (CONSULT-006, P12, D-P12-04; seed 001). */
   callLinkHosts: { key: 'consult.call_link_hosts', schema: CallLinkHostsSetting },
   rateLimits: {

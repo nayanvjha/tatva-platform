@@ -473,6 +473,7 @@ describe('P-10 professional home', () => {
       last_message_at: new Date(Date.now() - hours * 3_600_000).toISOString(),
       unread_count: 1,
       can_send: true,
+      read_only_reason: null,
       has_open_consultation: false,
       created_at: new Date(Date.now() - hours * 3_600_000).toISOString(),
       enquiry_at: new Date(Date.now() - hours * 3_600_000).toISOString(),

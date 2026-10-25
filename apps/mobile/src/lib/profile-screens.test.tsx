@@ -170,6 +170,7 @@ const VIEWER = {
   contact_disabled_reason: null,
   reenquiry_after: null,
   following: false,
+  reported_at: null,
 };
 
 const img = (n: number, extra: Record<string, unknown> = {}) => ({
@@ -209,6 +210,7 @@ const PROJECT = {
     }),
   ],
   cover_image_id: id(701),
+  viewer: null,
 };
 
 let onProfile: (slug: string) => unknown;

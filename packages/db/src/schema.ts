@@ -922,6 +922,95 @@ export const messages = pgTable('messages', {
   createdAt: tstz('created_at').notNull().defaultNow(),
 });
 
+export const reportTarget = pgEnum('report_target', [
+  'user',
+  'message',
+  'portfolio_project',
+  'portfolio_image',
+]);
+export const reportReason = pgEnum('report_reason', [
+  'spam',
+  'abuse',
+  'fake',
+  'copyright',
+  'inappropriate',
+  'other',
+]);
+export const reportStatus = pgEnum('report_status', ['open', 'in_review', 'actioned', 'dismissed']);
+export const reportSeverity = pgEnum('report_severity', ['low', 'normal', 'high']);
+export const moderationSource = pgEnum('moderation_source', ['staff', 'automated']);
+export const moderationTarget = pgEnum('moderation_target', [
+  'user',
+  'professional',
+  'message',
+  'portfolio_project',
+  'portfolio_image',
+  'file',
+]);
+export const moderationActionType = pgEnum('moderation_action_type', [
+  'hold',
+  'hide',
+  'restore',
+  'dismiss',
+  'warn',
+  'suspend',
+  'reinstate',
+  'suspend_publishing',
+  'reinstate_publishing',
+]);
+
+/** A member's block of another member, both ways in effect (07 §3.12.1, migration 0011, P10). */
+export const blocks = pgTable(
+  'blocks',
+  {
+    blockerUserId: uuid('blocker_user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    blockedUserId: uuid('blocked_user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    createdAt: tstz('created_at').notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.blockerUserId, t.blockedUserId] })],
+);
+
+/** A member's report of a person, message, project or photo (07 §3.12.2, migration 0011, P10). */
+export const reports = pgTable('reports', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  reporterUserId: uuid('reporter_user_id')
+    .notNull()
+    .references(() => users.id),
+  subjectUserId: uuid('subject_user_id').references(() => users.id),
+  targetType: reportTarget('target_type').notNull(),
+  targetId: uuid('target_id').notNull(),
+  reason: reportReason('reason').notNull(),
+  severity: reportSeverity('severity').notNull().default('normal'),
+  note: text('note'),
+  status: reportStatus('status').notNull().default('open'),
+  autoHiddenAt: tstz('auto_hidden_at'),
+  assignedStaffId: uuid('assigned_staff_id').references(() => staff.id),
+  decidedByStaffId: uuid('decided_by_staff_id').references(() => staff.id),
+  decidedAt: tstz('decided_at'),
+  reporterNotifiedAt: tstz('reporter_notified_at'),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
+});
+
+/** Automated holds now, staff decisions from P14 (07 §3.12.3, migration 0011). */
+export const moderationActions = pgTable('moderation_actions', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  reportId: uuid('report_id').references(() => reports.id),
+  source: moderationSource('source').notNull(),
+  staffId: uuid('staff_id').references(() => staff.id),
+  subjectUserId: uuid('subject_user_id').references(() => users.id),
+  targetType: moderationTarget('target_type').notNull(),
+  targetId: uuid('target_id').notNull(),
+  action: moderationActionType('action').notNull(),
+  reasonCode: moderationReasonCode('reason_code').notNull(),
+  note: text('note'),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+});
+
 /** Tables owned by batch M1, in creation order. Used by the schema drift test. */
 export const M1_TABLES = [
   'users',
@@ -979,6 +1068,9 @@ export const M6_DISCOVERY_TABLES = ['leads'] as const;
 /** Tables created by migration 0010 (batch M7, P9 and P12). */
 export const M7_MESSAGING_TABLES = ['conversations', 'messages'] as const;
 
+/** Tables created by migration 0011 (batch M8, P10). */
+export const M8_SAFETY_TABLES = ['blocks', 'reports', 'moderation_actions'] as const;
+
 export const ALL_TABLES = [
   ...M1_TABLES,
   ...M2_AUTH_TABLES,
@@ -990,4 +1082,5 @@ export const ALL_TABLES = [
   ...M5_VERIFICATION_TABLES,
   ...M6_DISCOVERY_TABLES,
   ...M7_MESSAGING_TABLES,
+  ...M8_SAFETY_TABLES,
 ] as const;

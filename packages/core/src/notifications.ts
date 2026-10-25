@@ -91,3 +91,34 @@ export function ntf33PortfolioPhotoHidden(projectId: string): SharedInAppCopy {
 
 /** One NTF-33 row per removed file, whatever the number of decisions (D-P6-25). */
 export const ntf33FileDedupeKey = (fileId: string) => `ntf33:file:${fileId}`;
+
+/**
+ * NTF-33 "review" variant (SAFETY-006, SAFETY-009, D-P10-22, copy PROPOSED: 11 has no review
+ * text). Content held after reports from several members, pending staff review. No reason code,
+ * no reporter and no count. Priority high, group G2; in-app only until push (P11).
+ */
+export function ntf33MessageUnderReview(conversationId: string): SharedInAppCopy {
+  return {
+    code: 'NTF-33',
+    group: 'verification',
+    priority: 'high',
+    title: 'Some of your content is being reviewed',
+    body: "We've hidden a message you sent while our team reviews reports about it. You'll hear from us when the review is done.",
+    deepLink: `/messages/${conversationId}`,
+  };
+}
+
+/** NTF-33 review variant for a portfolio photo (D-P10-22, PROPOSED). */
+export function ntf33PhotoUnderReview(projectTitle: string, projectId: string): SharedInAppCopy {
+  return {
+    code: 'NTF-33',
+    group: 'verification',
+    priority: 'high',
+    title: 'Some of your content is being reviewed',
+    body: `We've hidden a photo in "${projectTitle}" while our team reviews reports about it. You'll hear from us when the review is done.`,
+    deepLink: portfolioProjectLink(projectId),
+  };
+}
+
+/** One NTF-33 per automated hold (11 dedupe `ntf33:{moderation_action_id}`). */
+export const ntf33DedupeKey = (moderationActionId: string) => `ntf33:${moderationActionId}`;

@@ -400,6 +400,8 @@ export class PublicService {
       },
       images: out,
       cover_image_id: coverIsPublic ? p.cover_image_id : (out[0]?.id ?? null),
+      // The signed-in viewer's contact state and open report arrive in phases 5.3 and 5.4 (D-P10-14).
+      viewer: null,
     };
   }
 
@@ -546,5 +548,7 @@ export function viewerOf(
           : null,
     reenquiry_after: waiting ? conversation.reenquiryAfter!.toISOString() : null,
     following: false,
+    // The viewer's open report on this professional, filled in phase 5.4 (D-P10-25).
+    reported_at: null,
   };
 }

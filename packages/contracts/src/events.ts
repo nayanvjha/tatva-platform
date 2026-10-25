@@ -347,6 +347,22 @@ export const SERVER_EVENT_PROPS = {
       hours_since_enquiry: count,
     })
     .strict(),
+  /** P10 (13 line 328): never the blocked person's id. */
+  block_created: z
+    .object({ source_screen_id: screenOrNull, blocker_role: role.nullable() })
+    .strict(),
+  /** P10 (13 line 329). */
+  block_removed: z.object({}).strict(),
+  /** P10 (13 line 330): never the target id or the note. */
+  report_created: z
+    .object({
+      report_id: id,
+      target_type: z.enum(['user', 'message', 'portfolio_project', 'portfolio_image']),
+      reason: z.enum(['spam', 'abuse', 'fake', 'copyright', 'inappropriate', 'other']),
+      has_note: z.boolean(),
+      source_screen_id: screenOrNull,
+    })
+    .strict(),
 } as const;
 
 export type ServerEventName = keyof typeof SERVER_EVENT_PROPS;
@@ -369,6 +385,9 @@ export const SERVER_EVENT_ENTITY: Record<ServerEventName, string | null> = {
   enquiry_created: 'conversation_id',
   message_sent: 'conversation_id',
   enquiry_declined: 'conversation_id',
+  block_created: null,
+  block_removed: null,
+  report_created: 'report_id',
 };
 
 /**
@@ -394,6 +413,9 @@ export const SERVER_EVENT_ACTOR: Record<
   enquiry_created: 'user',
   message_sent: 'user',
   enquiry_declined: 'user',
+  block_created: 'user',
+  block_removed: 'user',
+  report_created: 'user',
 };
 
 /** Server events kept inside Tatva (`forward_state = never`): staff work is not product analytics. */

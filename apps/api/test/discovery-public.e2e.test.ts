@@ -213,6 +213,7 @@ describe('GET /professionals/{slug} (DISCOVERY-012, 013, 014; PROFILE-017)', () 
       contact_disabled_reason: null,
       reenquiry_after: null,
       following: false,
+      reported_at: null,
     });
     const asSelf = ProfessionalProfile.parse((await profile(slugA, a.token).expect(200)).body);
     expect(asSelf.viewer).toMatchObject({

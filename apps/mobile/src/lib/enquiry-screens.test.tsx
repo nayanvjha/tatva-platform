@@ -400,6 +400,7 @@ describe('the contact action in P9 (prompt 14.3)', () => {
     contact_disabled_reason: null,
     reenquiry_after: null,
     following: false,
+    reported_at: null,
     ...over,
   });
 

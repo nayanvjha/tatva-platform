@@ -17,7 +17,7 @@ export interface SendContext {
   activeRole: ParticipantSide | null;
   senderState: MemberState;
   counterpartState: MemberState;
-  /** A block either way (P10). Always false until blocks exist. */
+  /** A block either way (P10, SAFETY-003). Never says which way. */
   blocked: boolean;
   kind: SendKind;
 }

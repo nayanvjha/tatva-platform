@@ -71,7 +71,10 @@ export const SystemEventType = z.enum([
 ]);
 export type SystemEventType = z.infer<typeof SystemEventType>;
 
-/** Why the viewer cannot send (08 line 1767). `blocked` stays unused until P10. */
+/**
+ * Why the viewer cannot send (08 line 1767). `blocked` is the same for both people: it never says
+ * who blocked whom (SRS §21.9, P10).
+ */
 export const ReadOnlyReason = z.enum([
   'blocked',
   'declined',
@@ -134,6 +137,8 @@ export const ConversationSummary = z
     last_message_at: isoInstant.nullable(),
     unread_count: z.number().int().min(0),
     can_send: z.boolean(),
+    /** The same reason as the detail's, for the M-01 "Blocked" pill (D-P10-15). */
+    read_only_reason: ReadOnlyReason.nullable(),
     has_open_consultation: z.boolean(),
     created_at: isoInstant,
     /** When the current enquiry started: the reopening for a reopened pair (08 line 1747, "Waiting"). */
@@ -182,7 +187,6 @@ export type DeclineInfo = z.infer<typeof DeclineInfo>;
 export const ConversationDetail = ConversationSummary.extend({
   declined: DeclineInfo.nullable(),
   reenquiry_after: isoInstant.nullable(),
-  read_only_reason: ReadOnlyReason.nullable(),
   can_decline: z.boolean(),
   counterpart_last_read_at: z.null(),
   consultations: z.array(z.unknown()).max(0),
@@ -207,9 +211,17 @@ export const MessageSender = z.enum(['me', 'counterpart', 'system']);
 export type MessageSender = z.infer<typeof MessageSender>;
 
 /**
+ * Why a message is hidden (SRS C-27, D-P10-12): `under_review` while held after reports from
+ * several members, `removed` after a staff decision (P14).
+ */
+export const MessageHiddenState = z.enum(['under_review', 'removed']);
+export type MessageHiddenState = z.infer<typeof MessageHiddenState>;
+
+/**
  * 08 line 1785. `body` only for a visible text message; `call_link` only for that kind;
- * `hidden` is moderation (P10, never set before then, D-P9-07); `client_msg_id` on the
- * viewer's own messages only.
+ * `hidden` is moderation, with `hidden_state` saying why (P10, D-P10-12); `reported_by_me` when
+ * the viewer has an open report on it (D-P10-25); `client_msg_id` on the viewer's own messages
+ * only.
  */
 export const Message = z
   .object({
@@ -221,6 +233,8 @@ export const Message = z
     system_event: SystemEvent.nullable(),
     attachments: z.array(z.unknown()).max(0),
     hidden: z.boolean(),
+    hidden_state: MessageHiddenState.nullable(),
+    reported_by_me: z.boolean(),
     client_msg_id: id.nullable(),
     created_at: isoInstant,
   })

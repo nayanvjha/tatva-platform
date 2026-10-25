@@ -350,6 +350,7 @@ describe('H-10 Home, basic face', () => {
       last_message_at: '2026-10-25T08:00:00.000Z',
       unread_count: n === 1 ? 1 : 0,
       can_send: true,
+      read_only_reason: null,
       has_open_consultation: false,
       created_at: '2026-10-20T08:00:00.000Z',
       enquiry_at: '2026-10-20T08:00:00.000Z',

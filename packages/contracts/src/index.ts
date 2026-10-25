@@ -17,3 +17,4 @@ export * from './portfolio';
 export * from './verification';
 export * from './discovery';
 export * from './conversations';
+export * from './safety';

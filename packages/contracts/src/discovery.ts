@@ -260,6 +260,8 @@ export const ProfileViewer = z
     contact_disabled_reason: ContactDisabledReason.nullable(),
     reenquiry_after: isoInstant.nullable(),
     following: z.boolean(),
+    /** When the viewer reported this professional, while the report is open (D-P10-25). */
+    reported_at: isoInstant.nullable(),
   })
   .strict();
 export type ProfileViewer = z.infer<typeof ProfileViewer>;
@@ -323,6 +325,21 @@ export const PublicProjectImage = z
   .strict();
 export type PublicProjectImage = z.infer<typeof PublicProjectImage>;
 
+/**
+ * The signed-in viewer's relation to a project (H-34, P10): contact is off across a block
+ * (MVP-D-041, D-P10-14) and the reporter sees their own open report (D-P10-25). Null for guests
+ * and the public web.
+ */
+export const ProjectViewer = z
+  .object({
+    is_self: z.boolean(),
+    can_contact: z.boolean(),
+    contact_disabled_reason: ContactDisabledReason.nullable(),
+    reported_at: isoInstant.nullable(),
+  })
+  .strict();
+export type ProjectViewer = z.infer<typeof ProjectViewer>;
+
 export const PortfolioProjectPublic = z
   .object({
     id,
@@ -338,6 +355,7 @@ export const PortfolioProjectPublic = z
       .strict(),
     images: z.array(PublicProjectImage),
     cover_image_id: id.nullable(),
+    viewer: ProjectViewer.nullable(),
   })
   .strict();
 export type PortfolioProjectPublic = z.infer<typeof PortfolioProjectPublic>;

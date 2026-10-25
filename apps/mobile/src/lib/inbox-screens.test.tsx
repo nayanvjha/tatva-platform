@@ -88,6 +88,7 @@ function row(n: number, over: Partial<ConversationSummary> = {}): ConversationSu
     last_message_at: ago(n * H),
     unread_count: 0,
     can_send: true,
+    read_only_reason: null,
     has_open_consultation: false,
     created_at: ago(n * H),
     enquiry_at: ago(n * H),

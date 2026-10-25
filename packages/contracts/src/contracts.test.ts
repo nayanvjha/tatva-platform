@@ -68,7 +68,7 @@ describe('schemas', () => {
 });
 
 describe('openapi', () => {
-  it('generates a 3.1 document with the P1, P6, P7, P8 and P9 paths', () => {
+  it('generates a 3.1 document with the P1, P6, P7, P8, P9 and P10 paths', () => {
     const doc = buildOpenApiDocument();
     expect(doc.openapi).toBe('3.1.0');
     expect(Object.keys(doc.paths ?? {}).sort()).toEqual([
@@ -80,6 +80,8 @@ describe('openapi', () => {
       '/admin/verifications/{id}/references/{index}',
       '/admin/verifications/{id}/reveal',
       '/app/status',
+      '/blocks',
+      '/blocks/{userId}',
       '/conversations',
       '/conversations/{id}',
       '/conversations/{id}/decline',
@@ -102,6 +104,7 @@ describe('openapi', () => {
       '/professionals/search',
       '/professionals/{slug}',
       '/public/images/{fileId}/{variant}',
+      '/reports',
       '/seo/sitemap/{kind}',
       '/verification/requirements',
     ]);

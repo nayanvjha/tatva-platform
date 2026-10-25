@@ -4837,6 +4837,13 @@
               },
               "following": {
                 "type": "boolean"
+              },
+              "reported_at": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
               }
             },
             "required": [
@@ -4847,7 +4854,8 @@
               "can_contact",
               "contact_disabled_reason",
               "reenquiry_after",
-              "following"
+              "following",
+              "reported_at"
             ],
             "additionalProperties": false
           }
@@ -5125,6 +5133,47 @@
               "null"
             ],
             "format": "uuid"
+          },
+          "viewer": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "is_self": {
+                "type": "boolean"
+              },
+              "can_contact": {
+                "type": "boolean"
+              },
+              "contact_disabled_reason": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "blocked",
+                  "declined_wait",
+                  "own_profile",
+                  "account_restricted",
+                  null
+                ]
+              },
+              "reported_at": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              }
+            },
+            "required": [
+              "is_self",
+              "can_contact",
+              "contact_disabled_reason",
+              "reported_at"
+            ],
+            "additionalProperties": false
           }
         },
         "required": [
@@ -5138,7 +5187,8 @@
           "first_published_at",
           "professional",
           "images",
-          "cover_image_id"
+          "cover_image_id",
+          "viewer"
         ],
         "additionalProperties": false
       },
@@ -5606,6 +5656,20 @@
                 "can_send": {
                   "type": "boolean"
                 },
+                "read_only_reason": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "blocked",
+                    "declined",
+                    "closed",
+                    "counterpart_unavailable",
+                    "account_suspended",
+                    null
+                  ]
+                },
                 "has_open_consultation": {
                   "type": "boolean"
                 },
@@ -5629,6 +5693,7 @@
                 "last_message_at",
                 "unread_count",
                 "can_send",
+                "read_only_reason",
                 "has_open_consultation",
                 "created_at",
                 "enquiry_at"
@@ -5939,6 +6004,20 @@
                 "can_send": {
                   "type": "boolean"
                 },
+                "read_only_reason": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "blocked",
+                    "declined",
+                    "closed",
+                    "counterpart_unavailable",
+                    "account_suspended",
+                    null
+                  ]
+                },
                 "has_open_consultation": {
                   "type": "boolean"
                 },
@@ -5962,6 +6041,7 @@
                 "last_message_at",
                 "unread_count",
                 "can_send",
+                "read_only_reason",
                 "has_open_consultation",
                 "created_at",
                 "enquiry_at"
@@ -6234,6 +6314,20 @@
           "can_send": {
             "type": "boolean"
           },
+          "read_only_reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "blocked",
+              "declined",
+              "closed",
+              "counterpart_unavailable",
+              "account_suspended",
+              null
+            ]
+          },
           "has_open_consultation": {
             "type": "boolean"
           },
@@ -6286,20 +6380,6 @@
             ],
             "format": "date-time"
           },
-          "read_only_reason": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "enum": [
-              "blocked",
-              "declined",
-              "closed",
-              "counterpart_unavailable",
-              "account_suspended",
-              null
-            ]
-          },
           "can_decline": {
             "type": "boolean"
           },
@@ -6323,12 +6403,12 @@
           "last_message_at",
           "unread_count",
           "can_send",
+          "read_only_reason",
           "has_open_consultation",
           "created_at",
           "enquiry_at",
           "declined",
           "reenquiry_after",
-          "read_only_reason",
           "can_decline",
           "counterpart_last_read_at",
           "consultations"
@@ -6568,6 +6648,20 @@
               "can_send": {
                 "type": "boolean"
               },
+              "read_only_reason": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "blocked",
+                  "declined",
+                  "closed",
+                  "counterpart_unavailable",
+                  "account_suspended",
+                  null
+                ]
+              },
               "has_open_consultation": {
                 "type": "boolean"
               },
@@ -6620,20 +6714,6 @@
                 ],
                 "format": "date-time"
               },
-              "read_only_reason": {
-                "type": [
-                  "string",
-                  "null"
-                ],
-                "enum": [
-                  "blocked",
-                  "declined",
-                  "closed",
-                  "counterpart_unavailable",
-                  "account_suspended",
-                  null
-                ]
-              },
               "can_decline": {
                 "type": "boolean"
               },
@@ -6657,12 +6737,12 @@
               "last_message_at",
               "unread_count",
               "can_send",
+              "read_only_reason",
               "has_open_consultation",
               "created_at",
               "enquiry_at",
               "declined",
               "reenquiry_after",
-              "read_only_reason",
               "can_decline",
               "counterpart_last_read_at",
               "consultations"
@@ -6763,6 +6843,20 @@
               "hidden": {
                 "type": "boolean"
               },
+              "hidden_state": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "under_review",
+                  "removed",
+                  null
+                ]
+              },
+              "reported_by_me": {
+                "type": "boolean"
+              },
               "client_msg_id": {
                 "type": [
                   "string",
@@ -6784,6 +6878,8 @@
               "system_event",
               "attachments",
               "hidden",
+              "hidden_state",
+              "reported_by_me",
               "client_msg_id",
               "created_at"
             ],
@@ -6890,6 +6986,20 @@
           "hidden": {
             "type": "boolean"
           },
+          "hidden_state": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "under_review",
+              "removed",
+              null
+            ]
+          },
+          "reported_by_me": {
+            "type": "boolean"
+          },
           "client_msg_id": {
             "type": [
               "string",
@@ -6911,6 +7021,8 @@
           "system_event",
           "attachments",
           "hidden",
+          "hidden_state",
+          "reported_by_me",
           "client_msg_id",
           "created_at"
         ],
@@ -7015,6 +7127,20 @@
                 "hidden": {
                   "type": "boolean"
                 },
+                "hidden_state": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "under_review",
+                    "removed",
+                    null
+                  ]
+                },
+                "reported_by_me": {
+                  "type": "boolean"
+                },
                 "client_msg_id": {
                   "type": [
                     "string",
@@ -7036,6 +7162,8 @@
                 "system_event",
                 "attachments",
                 "hidden",
+                "hidden_state",
+                "reported_by_me",
                 "client_msg_id",
                 "created_at"
               ],
@@ -7057,6 +7185,200 @@
           "data",
           "next_cursor",
           "server_time"
+        ],
+        "additionalProperties": false
+      },
+      "BlockCreated": {
+        "type": "object",
+        "properties": {
+          "blocked_user_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "blocked_user": {
+            "type": "object",
+            "properties": {
+              "user_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "display_name": {
+                "type": "string"
+              },
+              "is_professional": {
+                "type": "boolean"
+              },
+              "avatar": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "file_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "url": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "width": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "exclusiveMinimum": 0
+                  },
+                  "height": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "exclusiveMinimum": 0
+                  },
+                  "alt": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "file_id",
+                  "url",
+                  "width",
+                  "height",
+                  "alt"
+                ],
+                "additionalProperties": false
+              },
+              "blocked_at": {
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            "required": [
+              "user_id",
+              "display_name",
+              "is_professional",
+              "avatar",
+              "blocked_at"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "blocked_user_id",
+          "created_at",
+          "blocked_user"
+        ],
+        "additionalProperties": false
+      },
+      "BlockedUserPage": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "user_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "display_name": {
+                  "type": "string"
+                },
+                "is_professional": {
+                  "type": "boolean"
+                },
+                "avatar": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "file_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "url": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "width": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "exclusiveMinimum": 0
+                    },
+                    "height": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "exclusiveMinimum": 0
+                    },
+                    "alt": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "file_id",
+                    "url",
+                    "width",
+                    "height",
+                    "alt"
+                  ],
+                  "additionalProperties": false
+                },
+                "blocked_at": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              },
+              "required": [
+                "user_id",
+                "display_name",
+                "is_professional",
+                "avatar",
+                "blocked_at"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "data",
+          "next_cursor"
+        ],
+        "additionalProperties": false
+      },
+      "ReportCreated": {
+        "type": "object",
+        "properties": {
+          "report_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "open"
+            ]
+          }
+        },
+        "required": [
+          "report_id",
+          "status"
         ],
         "additionalProperties": false
       }
@@ -13248,6 +13570,618 @@
           },
           "409": {
             "description": "DECLINE_NOT_ALLOWED with details.current_status",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/blocks": {
+      "post": {
+        "operationId": "createBlock",
+        "summary": "Block a member, both ways and silently (A-22, SAFETY-002)",
+        "tags": [
+          "Safety"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "user_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "professional_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "source_screen_id": {
+                    "type": "string",
+                    "pattern": "^(A|H|P|M|N|ADM)-\\d{2}$"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Blocked",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BlockCreated"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED (not exactly one of user_id or professional_id)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Signed out",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "DELETION_PENDING",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown, or not someone the caller can see",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "BLOCK_EXISTS (the app shows it as success)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "SELF_TARGET",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED (L-23, blocks_per_day)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "operationId": "listBlocks",
+        "summary": "The caller's own blocks, newest first (A-09 Blocked people, SAFETY-004)",
+        "tags": [
+          "Safety"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 400
+            },
+            "required": false,
+            "name": "cursor",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50
+            },
+            "required": false,
+            "name": "limit",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of blocked members",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BlockedUserPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED or INVALID_CURSOR",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Signed out",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited (L-29)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/blocks/{userId}": {
+      "delete": {
+        "operationId": "removeBlock",
+        "summary": "Remove the caller's own block (SAFETY-004)",
+        "tags": [
+          "Safety"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "userId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Unblocked",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            }
+          },
+          "401": {
+            "description": "Signed out",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "DELETION_PENDING",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The caller has no block on this member",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/reports": {
+      "post": {
+        "operationId": "createReport",
+        "summary": "Report a person, message, project or photo (A-22, SAFETY-005)",
+        "tags": [
+          "Safety"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "idempotency-key",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "target_type": {
+                    "type": "string",
+                    "enum": [
+                      "user",
+                      "message",
+                      "portfolio_project",
+                      "portfolio_image"
+                    ]
+                  },
+                  "target_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "professional_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "reason": {
+                    "type": "string",
+                    "enum": [
+                      "spam",
+                      "abuse",
+                      "fake",
+                      "copyright",
+                      "inappropriate",
+                      "other"
+                    ]
+                  },
+                  "note": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1000
+                  },
+                  "context": {
+                    "type": "object",
+                    "properties": {},
+                    "additionalProperties": false
+                  },
+                  "source_screen_id": {
+                    "type": "string",
+                    "pattern": "^(A|H|P|M|N|ADM)-\\d{2}$"
+                  }
+                },
+                "required": [
+                  "target_type",
+                  "reason"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Reported; three distinct reporters hold the content pending review",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportCreated"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED (note rules, context, target shape) or IDEMPOTENCY_KEY_REQUIRED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Signed out",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACCOUNT_SUSPENDED or DELETION_PENDING",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown, or not something the caller can see",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "REPORT_EXISTS (details.report_id) or IDEMPOTENCY_IN_PROGRESS",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "SELF_TARGET or IDEMPOTENCY_KEY_REUSED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED (L-24, reports_per_day)",
             "headers": {
               "X-Request-Id": {
                 "schema": {

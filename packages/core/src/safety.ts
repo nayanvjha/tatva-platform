@@ -1,0 +1,112 @@
+/**
+ * Safety rules shared by the API and the app (P10-PLAN §3 and §6; SRS §21.3 rules 10 to 20,
+ * SAFETY-005, 006, 011). Plain values only, so both sides read reasons, notes and thresholds the
+ * same way.
+ */
+
+export type ReportTarget = 'user' | 'message' | 'portfolio_project' | 'portfolio_image';
+export type ReportReason = 'spam' | 'abuse' | 'fake' | 'copyright' | 'inappropriate' | 'other';
+export type ReportSeverity = 'low' | 'normal' | 'high';
+
+/** The six reasons in the fixed A-22 order with their sheet labels (SRS rule 12, trust-safety 126). */
+export const REPORT_REASONS: readonly { code: ReportReason; label: string }[] = [
+  { code: 'spam', label: 'Spam' },
+  { code: 'abuse', label: 'Abuse or harassment' },
+  { code: 'fake', label: 'Fake or misleading' },
+  { code: 'copyright', label: 'Copyright' },
+  { code: 'inappropriate', label: 'Inappropriate content' },
+  { code: 'other', label: 'Something else' },
+];
+
+/** The A-22 report title per target; a person is named by first name (SAFETY-001). */
+export function reportTitle(target: ReportTarget, first: string): string {
+  switch (target) {
+    case 'user':
+      return `Report ${first}`;
+    case 'message':
+      return 'Report this message';
+    case 'portfolio_project':
+      return 'Report this project';
+    case 'portfolio_image':
+      return 'Report this photo';
+  }
+}
+
+export const REPORT_NOTE_MAX = 1000;
+/** The note counter shows from here (trust-safety 192, PROPOSED). */
+export const REPORT_NOTE_COUNTER_FROM = 900;
+
+export type NoteProblem = 'required' | 'too_long';
+
+/** The note rule (SRS rule 13): trimmed, at most 1,000 characters, required for `other`. */
+export function reportNoteProblem(
+  reason: ReportReason,
+  note: string | null | undefined,
+): NoteProblem | null {
+  const text = (note ?? '').trim();
+  if (text.length > REPORT_NOTE_MAX) return 'too_long';
+  if (reason === 'other' && text.length === 0) return 'required';
+  return null;
+}
+
+/**
+ * Severity when a report is created (SRS rule 19, D-P10-08, PROPOSED): abuse and inappropriate
+ * are high, the rest normal. Raised to high later by `raisedSeverity`.
+ */
+export function initialSeverity(reason: ReportReason): ReportSeverity {
+  return reason === 'abuse' || reason === 'inappropriate' ? 'high' : 'normal';
+}
+
+/** Distinct open reporters on one target, given the reporter ids of its open reports. */
+export function distinctReporters(reporterIds: readonly string[]): number {
+  return new Set(reporterIds).size;
+}
+
+export type AutoHideOutcome =
+  /** Hold the content pending review (SAFETY-006). */
+  | 'hold'
+  /** A person is never hidden by reports: only raise severity (SRS rule 20). */
+  | 'raise_only'
+  /** Below the threshold, or already held: nothing more. */
+  | 'none';
+
+/**
+ * What the report that brought a target to `distinct` open reporters does (SAFETY-006, SRS rule
+ * 20). Holds once, at the threshold; the same reporter counts once (`distinct` is already
+ * deduplicated).
+ */
+export function autoHideOutcome(
+  target: ReportTarget,
+  distinct: number,
+  threshold: number,
+  alreadyHeld: boolean,
+): AutoHideOutcome {
+  if (distinct < threshold) return 'none';
+  if (target === 'user') return 'raise_only';
+  return alreadyHeld ? 'none' : 'hold';
+}
+
+/**
+ * The reason an automated hold records (SRS C-23, D-P10-09): the most frequent reason among the
+ * open reports, ties going to the earliest report's reason. `reasons` is in report order.
+ */
+export function holdReason(reasons: readonly ReportReason[]): ReportReason {
+  if (reasons.length === 0) throw new Error('holdReason: no reports');
+  const counts = new Map<ReportReason, number>();
+  for (const r of reasons) counts.set(r, (counts.get(r) ?? 0) + 1);
+  let best = reasons[0]!;
+  for (const r of reasons) if (counts.get(r)! > counts.get(best)!) best = r;
+  return best;
+}
+
+/**
+ * The copyright repeat rule (SAFETY-011, D-P10-29): publishing is suspended at the threshold of
+ * upheld copyright hides; a hide later restored does not count. Nothing calls this until P14,
+ * where staff decisions uphold hides.
+ */
+export function copyrightPublishingSuspended(
+  hides: readonly { restored: boolean }[],
+  threshold: number,
+): boolean {
+  return hides.filter((h) => !h.restored).length >= threshold;
+}

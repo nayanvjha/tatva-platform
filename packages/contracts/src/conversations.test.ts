@@ -99,6 +99,8 @@ describe('conversation contracts (P9, P12)', () => {
       system_event: null,
       attachments: [],
       hidden: false,
+      hidden_state: null,
+      reported_by_me: false,
       client_msg_id: null,
       created_at: now,
     };
@@ -116,13 +118,13 @@ describe('conversation contracts (P9, P12)', () => {
       last_message_at: now,
       unread_count: 0,
       can_send: false,
+      read_only_reason: 'declined',
       has_open_consultation: false,
       created_at: now,
       enquiry_at: now,
       locality: null,
       declined: { reason_code: 'fully_booked', note: null, declined_at: now },
       reenquiry_after: null,
-      read_only_reason: 'declined',
       can_decline: false,
       counterpart_last_read_at: null,
       consultations: [],
@@ -151,6 +153,7 @@ describe('conversation contracts (P9, P12)', () => {
       contact_disabled_reason: null,
       reenquiry_after: null,
       following: false,
+      reported_at: null,
     };
     expect(ProfileViewer.safeParse(viewer).success).toBe(true);
     expect(ProfileViewer.safeParse({ ...viewer, conversation_status: 'open' }).success).toBe(false);

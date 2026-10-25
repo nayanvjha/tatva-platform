@@ -344,6 +344,7 @@ const PROJECT = {
     img(4, { pair: { key: pid(9900), role: 'after', with_image_id: pid(9603) } }),
   ],
   cover_image_id: pid(9601),
+  viewer: null,
 };
 
 const SITEMAPS: Record<string, unknown> = {

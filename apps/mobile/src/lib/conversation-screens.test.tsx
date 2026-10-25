@@ -140,6 +140,8 @@ function msg(n: number, over: Partial<Message> = {}): Message {
     system_event: null,
     attachments: [],
     hidden: false,
+    hidden_state: null,
+    reported_by_me: false,
     client_msg_id: null,
     created_at: at(60 - n),
     ...over,

@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { getTableColumns, getTableName, is } from 'drizzle-orm';
 import { PgTable } from 'drizzle-orm/pg-core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { blockedBetweenSql } from './blocks';
 import { MIGRATIONS_DIR, migrate, seed, status } from './migrator';
 import * as schema from './schema';
 import { createTempDatabase } from './testing/temp-database';
@@ -33,6 +34,7 @@ describe('migrations', () => {
       '0008',
       '0009',
       '0010',
+      '0011',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });
@@ -785,5 +787,141 @@ describe('0010 messaging (P9, P12)', () => {
     await expect(temp.sql`DELETE FROM conversations WHERE id = ${conv}`).rejects.toThrow(
       /messages_conversation_id_fkey/,
     );
+  });
+});
+
+describe('0011 safety (P10)', () => {
+  const user = async (phone: string) => {
+    const [row] = await temp.sql<{ id: string }[]>`
+      INSERT INTO users (phone) VALUES (${phone}) RETURNING id`;
+    return row!.id;
+  };
+  const staffMember = async (email: string) => {
+    const [row] = await temp.sql<{ id: string }[]>`
+      INSERT INTO staff (email, name, role) VALUES (${email}, 'Ops One', 'ops') RETURNING id`;
+    return row!.id;
+  };
+
+  it('keeps one block per pair, never of oneself, and reads it both ways (SAFETY-002, 003)', async () => {
+    const a = await user('+919812345700');
+    const b = await user('+919812345701');
+    const c = await user('+919812345702');
+    await expect(
+      temp.sql`INSERT INTO blocks (blocker_user_id, blocked_user_id) VALUES (${a}, ${a})`,
+    ).rejects.toThrow(/blocks_not_self_ck/);
+    await temp.sql`INSERT INTO blocks (blocker_user_id, blocked_user_id) VALUES (${a}, ${b})`;
+    await expect(
+      temp.sql`INSERT INTO blocks (blocker_user_id, blocked_user_id) VALUES (${a}, ${b})`,
+    ).rejects.toThrow(/blocks_pkey/);
+    // A mutual block is two rows; each unblock removes only its own (SRS rule 8).
+    await temp.sql`INSERT INTO blocks (blocker_user_id, blocked_user_id) VALUES (${b}, ${a})`;
+    const between = (x: string, y: string) =>
+      temp.sql.unsafe<{ blocked: boolean }[]>(
+        `SELECT ${blockedBetweenSql('$1', '$2')} AS blocked`,
+        [x, y],
+      );
+    expect((await between(a, b))[0]!.blocked).toBe(true);
+    expect((await between(b, a))[0]!.blocked).toBe(true);
+    expect((await between(a, c))[0]!.blocked).toBe(false);
+    await temp.sql`DELETE FROM blocks WHERE blocker_user_id = ${a} AND blocked_user_id = ${b}`;
+    expect((await between(a, b))[0]!.blocked).toBe(true);
+    expect(() => blockedBetweenSql('u.id; DROP TABLE users', '$1')).toThrow(/bad SQL operand/);
+  });
+
+  it('dedupes open reports per reporter and target and checks the note and decision', async () => {
+    const reporter = await user('+919812345703');
+    const subject = await user('+919812345704');
+    const target = crypto.randomUUID();
+    const report = (reason: string, note: string | null, status = 'open') =>
+      temp.sql`INSERT INTO reports (reporter_user_id, subject_user_id, target_type, target_id, reason, note, status)
+               VALUES (${reporter}, ${subject}, 'message', ${target}, ${reason}::report_reason, ${note},
+                       ${status}::report_status)`;
+    await expect(report('spam', '')).rejects.toThrow(/reports_note_ck/);
+    await expect(report('spam', 'x'.repeat(1001))).rejects.toThrow(/reports_note_ck/);
+    await expect(report('spam', null, 'dismissed')).rejects.toThrow(/reports_decided_ck/);
+    await report('spam', 'x'.repeat(1000));
+    await expect(report('abuse', null)).rejects.toThrow(/reports_dedupe_uq/);
+    const [row] = await temp.sql<{ severity: string; status: string }[]>`
+      SELECT severity, status FROM reports WHERE reporter_user_id = ${reporter}`;
+    expect(row).toEqual({ severity: 'normal', status: 'open' });
+    // Once decided, the same reporter may report the target again.
+    const ops = await staffMember('ops-0011@tatva.test');
+    await temp.sql`UPDATE reports SET status = 'dismissed', decided_at = now(), decided_by_staff_id = ${ops}
+                   WHERE reporter_user_id = ${reporter}`;
+    await report('abuse', null);
+  });
+
+  it('allows automated holds only and needs a staff actor and note for staff actions', async () => {
+    const subject = await user('+919812345705');
+    const ops = await staffMember('ops2-0011@tatva.test');
+    const action = (
+      source: string,
+      staffId: string | null,
+      act: string,
+      reason: string,
+      note: string | null,
+    ) =>
+      temp.sql`INSERT INTO moderation_actions (source, staff_id, subject_user_id, target_type, target_id,
+                                               action, reason_code, note)
+               VALUES (${source}::moderation_source, ${staffId}, ${subject}, 'message', ${crypto.randomUUID()},
+                       ${act}::moderation_action_type, ${reason}::moderation_reason_code, ${note})`;
+    await expect(action('automated', ops, 'hold', 'spam', null)).rejects.toThrow(
+      /modaction_actor_ck/,
+    );
+    await expect(action('staff', null, 'hide', 'spam', 'Seen')).rejects.toThrow(
+      /modaction_actor_ck/,
+    );
+    await expect(action('automated', null, 'hide', 'spam', null)).rejects.toThrow(
+      /modaction_automated_ck/,
+    );
+    await expect(action('automated', null, 'hold', 'fake_identity', null)).rejects.toThrow(
+      /modaction_automated_reason_ck/,
+    );
+    await expect(action('staff', ops, 'hide', 'spam', null)).rejects.toThrow(/modaction_note_ck/);
+    await expect(action('staff', ops, 'hide', 'no_violation', 'Fine')).rejects.toThrow(
+      /modaction_no_violation_ck/,
+    );
+    await expect(action('staff', ops, 'suspend', 'copyright', 'Strikes')).rejects.toThrow(
+      /modaction_suspend_reason_ck/,
+    );
+    await action('automated', null, 'hold', 'abuse', null);
+    await action('automated', null, 'hold', 'unsafe_image', null);
+    await action('staff', ops, 'restore', 'no_violation', 'Reviewed, no breach');
+  });
+
+  it('grants by role, including the one messages column the API may change', async () => {
+    const [grants] = await temp.sql<Record<string, boolean>[]>`
+      SELECT has_table_privilege('tatva_app', 'blocks', 'INSERT') AS app_block_insert,
+             has_table_privilege('tatva_app', 'blocks', 'DELETE') AS app_block_delete,
+             has_table_privilege('tatva_app', 'blocks', 'UPDATE') AS app_block_update,
+             has_table_privilege('tatva_app', 'reports', 'UPDATE') AS app_report_update,
+             has_table_privilege('tatva_app', 'reports', 'DELETE') AS app_report_delete,
+             has_table_privilege('tatva_app', 'moderation_actions', 'INSERT') AS app_action_insert,
+             has_table_privilege('tatva_app', 'moderation_actions', 'UPDATE') AS app_action_update,
+             has_column_privilege('tatva_app', 'messages', 'moderation_hidden_at', 'UPDATE') AS app_msg_hide,
+             has_column_privilege('tatva_app', 'messages', 'body', 'UPDATE') AS app_msg_body,
+             has_table_privilege('tatva_worker', 'blocks', 'DELETE') AS worker_block_delete,
+             has_table_privilege('tatva_worker', 'reports', 'UPDATE') AS worker_report_update,
+             has_table_privilege('tatva_worker', 'moderation_actions', 'INSERT') AS worker_action_insert,
+             has_table_privilege('tatva_admin', 'reports', 'SELECT') AS admin_report_select,
+             has_table_privilege('tatva_admin', 'reports', 'UPDATE') AS admin_report_update,
+             has_table_privilege('tatva_admin', 'blocks', 'INSERT') AS admin_block_insert`;
+    expect(grants).toEqual({
+      app_block_insert: true,
+      app_block_delete: true,
+      app_block_update: false,
+      app_report_update: true,
+      app_report_delete: false,
+      app_action_insert: true,
+      app_action_update: false,
+      app_msg_hide: true,
+      app_msg_body: false,
+      worker_block_delete: true,
+      worker_report_update: true,
+      worker_action_insert: true,
+      admin_report_select: true,
+      admin_report_update: false,
+      admin_block_insert: false,
+    });
   });
 });
