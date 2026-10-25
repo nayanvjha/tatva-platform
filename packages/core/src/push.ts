@@ -1,0 +1,213 @@
+/**
+ * Push rules shared by the API, the worker and the app (P11-PLAN §3, §6, §9; 11 §1 and §4; the main
+ * sheet's rule at tatva-notifications line 348: "A push says who, never what"). Android and iPhone get
+ * the same title and body; only the transport fields differ (the worker's payload builder).
+ *
+ * Plain values only. Copy here is checked by `pushCopyProblems` in tests: no em dash, title at most
+ * 50 characters, body at most 120, no "@", no "http".
+ */
+import { DECLINE_REASON_LABEL, ntf16Push, type DeclineReasonCode } from './messaging-notifications';
+
+export interface PushCopy {
+  title: string;
+  body: string;
+}
+
+export type PushGroup = 'messages' | 'security' | 'account' | 'verification' | 'safety';
+export type AndroidChannel = 'messages' | 'account' | 'general';
+
+export const PUSH_TITLE_MAX = 50;
+export const PUSH_BODY_MAX = 120;
+
+/**
+ * Every code that pushes, with its preference group and Android channel (D-P11-04, D-P11-06,
+ * D-P11-23). Codes not listed never push: their in-app row is the record.
+ */
+export const PUSH_CODES: Readonly<Record<string, { group: PushGroup; channel: AndroidChannel }>> = {
+  'NTF-10': { group: 'verification', channel: 'account' },
+  'NTF-11': { group: 'verification', channel: 'account' },
+  'NTF-12': { group: 'verification', channel: 'account' },
+  'NTF-13': { group: 'verification', channel: 'account' },
+  'NTF-15': { group: 'safety', channel: 'account' },
+  'NTF-16': { group: 'messages', channel: 'messages' },
+  'NTF-17': { group: 'messages', channel: 'messages' },
+  'NTF-18': { group: 'messages', channel: 'messages' },
+  'NTF-33': { group: 'safety', channel: 'account' },
+  'NTF-34': { group: 'safety', channel: 'account' },
+  'NTF-35': { group: 'safety', channel: 'account' },
+  'NTF-36': { group: 'safety', channel: 'account' },
+  'NTF-49': { group: 'verification', channel: 'account' },
+  'NTF-50': { group: 'verification', channel: 'account' },
+  'NTF-51': { group: 'verification', channel: 'account' },
+  'NTF-70': { group: 'account', channel: 'account' },
+};
+
+/** Groups the member may turn off (C-5): only messages. Everything else keeps the account safe. */
+export const OFFABLE_GROUPS: ReadonlySet<PushGroup> = new Set(['messages']);
+
+export const isPushCode = (code: string) => Object.hasOwn(PUSH_CODES, code);
+
+/** Shortens text to `max` characters with a closing ellipsis, never cutting inside a word if avoidable. */
+export function fit(text: string, max: number): string {
+  const t = text.trim();
+  if (t.length <= max) return t;
+  const cut = t.slice(0, max - 1);
+  const space = cut.lastIndexOf(' ');
+  return `${(space > max / 2 ? cut.slice(0, space) : cut).trimEnd()}…`;
+}
+
+/** The fixed sentences (main sheet push table, SRS 10202 to 10216, D-P11-05). */
+const FIXED: Readonly<Record<string, PushCopy>> = {
+  'NTF-10': {
+    title: 'You are verified',
+    body: 'Your profile is now visible to homeowners in Gurugram.',
+  },
+  'NTF-11': {
+    title: 'Action needed on your verification',
+    body: 'Some documents need updating. See what to do.',
+  },
+  'NTF-12': {
+    title: 'Verification not approved',
+    body: 'See the reason and what you can do next.',
+  },
+  'NTF-13': {
+    title: 'Your profile is hidden from search',
+    body: 'Your verification was paused. See why.',
+  },
+  'NTF-33': { title: 'Some of your content was hidden', body: 'See why in Tatva.' },
+  'NTF-34': { title: 'A warning on your account', body: 'See why in Tatva.' },
+  'NTF-35': { title: 'Your Tatva account is suspended', body: 'See the reason and how to appeal.' },
+  'NTF-36': { title: 'Your account is active again', body: 'You can use Tatva as before.' },
+  'NTF-49': { title: 'Profile change approved', body: 'Your updated profile is now public.' },
+  'NTF-50': { title: 'Profile change not approved', body: 'See the reason in Tatva.' },
+  'NTF-51': {
+    title: 'Your verification is restored',
+    body: 'Your profile is visible to homeowners again.',
+  },
+  // PROPOSED (D-P11-20): no frame draws the update notice.
+  'NTF-70': {
+    title: 'Update Tatva',
+    body: 'A new version is ready with fixes you need. Update from the store.',
+  },
+};
+
+/** The values a push may name (D-P11-03): display labels and fixed-list labels only. */
+export type PushInput =
+  | { code: 'NTF-16'; homeownerFirstName: string; category: string | null; locality: string | null }
+  | { code: 'NTF-17'; senderLabel: string; unread: number }
+  | { code: 'NTF-18'; professionalLabel: string; reason: DeclineReasonCode }
+  | { code: 'NTF-15'; projectTitle: string }
+  | { code: string };
+
+/** The push for one notice, or null when its code never pushes. */
+export function pushCopy(input: PushInput): PushCopy | null {
+  if (!isPushCode(input.code)) return null;
+  switch (input.code) {
+    case 'NTF-16': {
+      const i = input as Extract<PushInput, { code: 'NTF-16' }>;
+      const c = ntf16Push(i.homeownerFirstName, i.category, i.locality);
+      return { title: fit(c.title, PUSH_TITLE_MAX), body: fit(c.body, PUSH_BODY_MAX) };
+    }
+    case 'NTF-17': {
+      const i = input as Extract<PushInput, { code: 'NTF-17' }>;
+      return {
+        title: fit(i.senderLabel || 'Former member', PUSH_TITLE_MAX),
+        body: i.unread > 1 ? `Sent you ${i.unread} new messages.` : 'Sent you a message.',
+      };
+    }
+    case 'NTF-18': {
+      const i = input as Extract<PushInput, { code: 'NTF-18' }>;
+      const tail = ' cannot take this on';
+      return {
+        title: `${fit(i.professionalLabel, PUSH_TITLE_MAX - tail.length)}${tail}`,
+        body: fit(
+          `Reason: ${DECLINE_REASON_LABEL[i.reason]}. Find other professionals in Discover.`,
+          PUSH_BODY_MAX,
+        ),
+      };
+    }
+    case 'NTF-15': {
+      const i = input as Extract<PushInput, { code: 'NTF-15' }>;
+      const tail = '" is not public right now. See why.';
+      return {
+        title: 'A portfolio project was hidden',
+        body: `"${fit(i.projectTitle, PUSH_BODY_MAX - tail.length - 1)}${tail}`,
+      };
+    }
+    default:
+      return FIXED[input.code] ?? null;
+  }
+}
+
+/** Why a copy breaks the push rules, for tests over the whole catalogue. */
+export function pushCopyProblems(copy: PushCopy): string[] {
+  const out: string[] = [];
+  const all = `${copy.title} ${copy.body}`;
+  if (copy.title.length > PUSH_TITLE_MAX) out.push('title too long');
+  if (copy.body.length > PUSH_BODY_MAX) out.push('body too long');
+  if (/[–—]/.test(all)) out.push('dash');
+  if (all.includes('@')) out.push('email sign');
+  if (/https?:/i.test(all)) out.push('link');
+  if (/\d{6,}/.test(all.replace(/\s/g, ''))) out.push('long number');
+  return out;
+}
+
+export type SuppressReason =
+  | 'not_pushable'
+  | 'recipient_inactive'
+  | 'blocked'
+  | 'preference_off'
+  | 'consent_withdrawn'
+  | 'no_device'
+  | 'recently_read';
+
+export interface PushContext {
+  code: string;
+  recipientState: 'active' | 'suspended' | 'deletion_pending' | 'deleted';
+  /** A block either way between the actor and the recipient (NQA-06). */
+  blocked: boolean;
+  /** The member turned the group off (only off-able groups count). */
+  groupEnabled: boolean;
+  /** The optional `notifications` purpose is still consented to (D-P11-07). */
+  consented: boolean;
+  /** The device holds a token and permission (granted or provisional). */
+  deviceReady: boolean;
+  /** The recipient read the conversation in the last 20 s (D-P11-09; NTF-16 and 17). */
+  recentlyRead?: boolean;
+}
+
+/**
+ * Whether one device gets the push, checked at write and again at send (11 §3.1 lines 132 and 140).
+ * Locked groups ignore the preference and consent; a suspended member still hears about their
+ * account; a deleted one hears nothing.
+ */
+export function pushDecision(ctx: PushContext): 'send' | SuppressReason {
+  const entry = PUSH_CODES[ctx.code];
+  if (!entry) return 'not_pushable';
+  if (ctx.recipientState === 'deleted') return 'recipient_inactive';
+  if (ctx.blocked) return 'blocked';
+  const offable = OFFABLE_GROUPS.has(entry.group);
+  if (offable && ctx.recipientState !== 'active') return 'recipient_inactive';
+  if (offable && !ctx.groupEnabled) return 'preference_off';
+  if (offable && !ctx.consented) return 'consent_withdrawn';
+  if (!ctx.deviceReady) return 'no_device';
+  if ((ctx.code === 'NTF-16' || ctx.code === 'NTF-17') && ctx.recentlyRead) return 'recently_read';
+  return 'send';
+}
+
+/** Badge text with a cap (D-P11-10): tab "9+", bell "99+"; null at zero (nothing drawn). */
+export function badgeText(count: number, cap: 9 | 99): string | null {
+  if (count <= 0) return null;
+  return count > cap ? `${cap}+` : String(count);
+}
+
+/** Compares two dotted versions numerically (0.10.0 is above 0.9.0); missing parts count as 0. */
+export function compareAppVersions(a: string, b: string): number {
+  const pa = a.split('.').map((n) => Number.parseInt(n, 10) || 0);
+  const pb = b.split('.').map((n) => Number.parseInt(n, 10) || 0);
+  for (let i = 0; i < Math.max(pa.length, pb.length, 3); i += 1) {
+    const diff = (pa[i] ?? 0) - (pb[i] ?? 0);
+    if (diff !== 0) return diff < 0 ? -1 : 1;
+  }
+  return 0;
+}

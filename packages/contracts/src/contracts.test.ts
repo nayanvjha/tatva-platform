@@ -68,7 +68,7 @@ describe('schemas', () => {
 });
 
 describe('openapi', () => {
-  it('generates a 3.1 document with the P1, P6, P7, P8, P9 and P10 paths', () => {
+  it('generates a 3.1 document with the P1, P6, P7, P8, P9, P10 and P11 paths', () => {
     const doc = buildOpenApiDocument();
     expect(doc.openapi).toBe('3.1.0');
     expect(Object.keys(doc.paths ?? {}).sort()).toEqual([
@@ -91,6 +91,12 @@ describe('openapi', () => {
       '/health/ready',
       '/home',
       '/leads',
+      '/me/badges',
+      '/me/devices',
+      '/me/devices/{id}',
+      '/me/notification-preferences',
+      '/notifications',
+      '/notifications/read',
       '/portfolio-projects/{id}',
       '/professionals',
       '/professionals/me/dashboard',

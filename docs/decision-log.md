@@ -742,3 +742,31 @@ Engineering decisions taken while building. Product decisions live in `TATVA-DOC
 | D-P10-64 | 25 Oct 2026 | `scripts/staging-act.mjs` gains `block`, `blocks`, `unblock`, `report <conversation> <person\|last>` and `report-project`, with the same safeguards (staging host and test numbers only, the code never printed); a person is named through the conversation (D-P10-55) | T43, C-11 | Accepted |
 | D-P10-65 | 25 Oct 2026 | The two Part 5 Maestro flows pass `maestro check-syntax` and are not run: the founder's TestFlight walk (`PART-5-TEST-SCRIPT.md`) replaces them (founder rule, 24 Oct 2026) | P10.7-3 | Accepted |
 | D-P10-66 | 25 Oct 2026 | The blocked-pair sweep covers every member route that returns people or lets one member reach another (conversations, discovery list and search, home, profile, project); no such route was added after phase 5.3 | P10.7-1 | Accepted |
+| D-P11-01 | 26 Oct 2026 | Expo push service behind a `PushProvider` interface (`expo`, `fake`, `disabled`); FCM and APNs direct only on the MVP-D-115 trigger | C-1 | Accepted |
+| D-P11-02 | 26 Oct 2026 | `EXPO_ACCESS_TOKEN` optional, read if set; never created by Claude | C-2 | **REVIEW** |
+| D-P11-03 | 26 Oct 2026 | Names in push: a professional by public display name, a homeowner by first name; nothing else personal | C-3 | **REVIEW** |
+| D-P11-04 | 26 Oct 2026 | Pushed codes: 10, 11, 12, 13, 15, 16, 17, 18, 33, 49, 50, 51, 70 (34, 35, 36 in the catalogue for P14); in-app only: 04, 05, 14, 32, 37, 38; staff codes never | C-4 | Accepted |
+| D-P11-05 | 26 Oct 2026 | NTF-49 push "Profile change approved" / "Your updated profile is now public."; NTF-50 "Profile change not approved" / "See the reason in Tatva."; NTF-51 "Your verification is restored" / "Your profile is visible to homeowners again." (SRS, NTF-49 body generalised: no field label in push) | C-4, SRS 10202 | Accepted |
+| D-P11-06 | 26 Oct 2026 | Only the `messages` group (NTF-16, 17, 18) can be turned off; security, account, verification and safety are locked | C-5 | Accepted |
+| D-P11-07 | 26 Oct 2026 | Withdrawn consent to the optional `notifications` purpose stops off-able pushes; locked pushes and in-app rows continue | C-6 | **REVIEW** |
+| D-P11-08 | 26 Oct 2026 | NTF-17 collapses per conversation ("Sent you {count} new messages." when more than one is unread) | C-7 | Accepted |
+| D-P11-09 | 26 Oct 2026 | A message push is suppressed when the recipient read the conversation in the last 20 s | C-8 | Accepted |
+| D-P11-10 | 26 Oct 2026 | Badge caps: tab "9+", bell "99+" | C-9 | Accepted |
+| D-P11-11 | 26 Oct 2026 | `GET /me/badges` `{notifications, messages, conversations_with_unread}`; the app's bell reads it; the Messages tab keeps its own refresh (already correct) | C-10 | Accepted |
+| D-P11-12 | 26 Oct 2026 | A-19 locked rows: no Switch, lock and "Always on"; main sheet names and copy | C-11 to C-14 | Accepted |
+| D-P11-13 | 26 Oct 2026 | Times "4:12 pm" today, "Sat 3 Oct" earlier, IST | C-15 | Accepted |
+| D-P11-14 | 26 Oct 2026 | A tap opens the notice's stored `deep_link`; unknown links open A-13 | C-16, C-29 | Accepted |
+| D-P11-15 | 26 Oct 2026 | Stale checks for conversations, projects, verification cases, professionals and data requests | C-18 | Accepted |
+| D-P11-16 | 26 Oct 2026 | J-17 purge not built in Part 6 (P14 maintenance) | C-19 | **REVIEW** |
+| D-P11-17 | 26 Oct 2026 | Pushes go to every device of the user; a notice for the other role asks to switch | C-20 | Accepted |
+| D-P11-18 | 26 Oct 2026 | Android and iPhone equal in every phase | C-21, founder | Accepted |
+| D-P11-19 | 26 Oct 2026 | Missing credentials are founder steps; the fake provider proves both platforms meanwhile | C-22 | Accepted |
+| D-P11-20 | 26 Oct 2026 | NTF-70 "Update Tatva", locked `account` group, sent only by the staff CLI to devices below a version | C-25 | **REVIEW** |
+| D-P11-21 | 26 Oct 2026 | Build 6 is app version 0.2.0 on both platforms; staging `app.versions.latest` 0.2.0 after the builds; `min_supported` 0.2.0 on staging only, after the founder confirms both install | C-26 | **REVIEW** |
+| D-P11-22 | 26 Oct 2026 | Devices register before permission (token null) | C-27 | Accepted |
+| D-P11-23 | 26 Oct 2026 | Android channels `messages` (high), `account` (default), `general` (default) | C-28 | Accepted |
+| D-P11-24 | 26 Oct 2026 | Payload `data {v: 1, n, code, link}`; the app ignores unknown fields | C-29 | Accepted |
+| D-P11-25 | 26 Oct 2026 | The Android walk waits for a phone if there is none | C-30 | **REVIEW** |
+| D-P11-26 | 26 Oct 2026 | `PUT /me/notification-preferences` with `{groups: [{group, enabled}]}`; `POST /notifications/read {all:true}` for read-all | 08 | Accepted |
+| D-P11-27 | 26 Oct 2026 | Delivery rows are written in the notice's transaction by `emit`; worker notices (NTF-14 in-app, NTF-08 staff) need no delivery, recorded rather than rerouted | P11.2-1 | Accepted |
+| D-P11-28 | 26 Oct 2026 | Device rows: one per (user, installation id); a token moving elsewhere is cleared on the old row | P11.1-3 | Accepted |

@@ -347,6 +347,25 @@ export const SERVER_EVENT_PROPS = {
       hours_since_enquiry: count,
     })
     .strict(),
+  /** P11 (13 line 260): a member changed a push group; never quiet hours (cut). */
+  notification_pref_changed: z
+    .object({
+      notification_key: z.enum(['messages', 'security', 'account', 'verification', 'safety']),
+      channel: z.literal('push'),
+      enabled: z.boolean(),
+    })
+    .strict(),
+  /** P11 (13 line 337): the worker's attempt outcome per delivery; never a title, body or token. */
+  notification_sent: z
+    .object({
+      notification_id: id,
+      notification_key: z.string().regex(/^NTF-\d{2}$/),
+      channel: z.literal('push'),
+      platform: z.enum(['android', 'ios']),
+      outcome: z.enum(['sent', 'failed', 'suppressed', 'retry']),
+      attempt_number: z.number().int().min(1).max(4),
+    })
+    .strict(),
   /** P10 (13 line 328): never the blocked person's id. */
   block_created: z
     .object({ source_screen_id: screenOrNull, blocker_role: role.nullable() })
@@ -385,6 +404,8 @@ export const SERVER_EVENT_ENTITY: Record<ServerEventName, string | null> = {
   enquiry_created: 'conversation_id',
   message_sent: 'conversation_id',
   enquiry_declined: 'conversation_id',
+  notification_pref_changed: null,
+  notification_sent: 'notification_id',
   block_created: null,
   block_removed: null,
   report_created: 'report_id',
@@ -413,6 +434,8 @@ export const SERVER_EVENT_ACTOR: Record<
   enquiry_created: 'user',
   message_sent: 'user',
   enquiry_declined: 'user',
+  notification_pref_changed: 'user',
+  notification_sent: 'system',
   block_created: 'user',
   block_removed: 'user',
   report_created: 'user',
@@ -422,4 +445,5 @@ export const SERVER_EVENT_ACTOR: Record<
 export const SERVER_EVENTS_NEVER_FORWARDED: ReadonlySet<ServerEventName> = new Set([
   'verification_decided',
   'lead_submitted',
+  'notification_sent',
 ]);

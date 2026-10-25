@@ -35,6 +35,7 @@ describe('migrations', () => {
       '0009',
       '0010',
       '0011',
+      '0012',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });
@@ -922,6 +923,102 @@ describe('0011 safety (P10)', () => {
       admin_report_select: true,
       admin_report_update: false,
       admin_block_insert: false,
+    });
+  });
+});
+
+describe('0012 devices (P11)', () => {
+  const member = async (phone: string) => {
+    const [u] = await temp.sql<
+      { id: string }[]
+    >`INSERT INTO users (phone) VALUES (${phone}) RETURNING id`;
+    const [s] = await temp.sql<{ id: string }[]>`
+      INSERT INTO sessions (user_id, token_hash, platform, expires_at)
+      VALUES (${u!.id}, ${'d'.repeat(60) + phone.slice(-4)}, 'android', now() + interval '1 day')
+      RETURNING id`;
+    return { user: u!.id, session: s!.id };
+  };
+  const device = (
+    user: string,
+    session: string | null,
+    over: Partial<Record<'installation' | 'platform' | 'token' | 'version', string | null>> = {},
+  ) =>
+    temp.sql`INSERT INTO devices (user_id, session_id, installation_id, platform, push_token, app_version)
+             VALUES (${user}, ${session}, ${over.installation ?? 'install-0001'},
+                     ${over.platform ?? 'android'}::client_platform, ${over.token ?? null},
+                     ${over.version ?? '0.2.0'}) RETURNING id`;
+
+  it('keeps one row per installation and token, Android and iPhone only, with a version', async () => {
+    const a = await member('+919812345800');
+    const b = await member('+919812345801');
+    await device(a.user, a.session, { token: 'ExponentPushToken[abc123]' });
+    await expect(device(a.user, a.session)).rejects.toThrow(/devices_installation_uq/);
+    await expect(device(b.user, b.session, { token: 'ExponentPushToken[abc123]' })).rejects.toThrow(
+      /devices_token_uq/,
+    );
+    await expect(device(b.user, b.session, { platform: 'web' })).rejects.toThrow(
+      /devices_platform_ck/,
+    );
+    await expect(device(b.user, b.session, { token: 'not-a-token' })).rejects.toThrow(
+      /devices_token_ck/,
+    );
+    await expect(device(b.user, b.session, { version: 'latest' })).rejects.toThrow(
+      /devices_version_ck/,
+    );
+    await expect(device(b.user, b.session, { installation: 'x' })).rejects.toThrow(
+      /devices_installation_ck/,
+    );
+    // A device registers before push is allowed: no token, permission undetermined (D-P11-22).
+    await device(b.user, b.session, { platform: 'ios', installation: 'install-ios-01' });
+    const [row] = await temp.sql<{ os_permission: string; push_token: string | null }[]>`
+      SELECT os_permission, push_token FROM devices WHERE user_id = ${b.user}`;
+    expect(row).toEqual({ os_permission: 'undetermined', push_token: null });
+  });
+
+  it('ties push deliveries to a device, other channels to none, and follows the device away', async () => {
+    const a = await member('+919812345802');
+    const [d] = await device(a.user, a.session, { installation: 'install-0002' });
+    const [n] = await temp.sql<{ id: string }[]>`
+      INSERT INTO notifications (user_id, event_code, event_group, title)
+      VALUES (${a.user}, 'NTF-17', 'messages', 'Ananya Sethi') RETURNING id`;
+    await expect(
+      temp.sql`INSERT INTO notification_deliveries (notification_id, channel) VALUES (${n!.id}, 'push')`,
+    ).rejects.toThrow(/deliveries_device_ck/);
+    await expect(
+      temp.sql`INSERT INTO notification_deliveries (notification_id, channel, device_id)
+               VALUES (${n!.id}, 'sms', ${d!.id})`,
+    ).rejects.toThrow(/deliveries_device_ck/);
+    await temp.sql`INSERT INTO notification_deliveries (notification_id, channel, device_id)
+                   VALUES (${n!.id}, 'push', ${d!.id})`;
+    await expect(
+      temp.sql`INSERT INTO notification_deliveries (notification_id, channel, device_id)
+               VALUES (${n!.id}, 'push', ${d!.id})`,
+    ).rejects.toThrow(/deliveries_device_uq/);
+    await temp.sql`DELETE FROM sessions WHERE id = ${a.session}`;
+    const [kept] = await temp.sql<{ session_id: string | null }[]>`
+      SELECT session_id FROM devices WHERE id = ${d!.id}`;
+    expect(kept!.session_id).toBeNull();
+    await temp.sql`DELETE FROM devices WHERE id = ${d!.id}`;
+    const [left] = await temp.sql<{ n: number }[]>`
+      SELECT count(*)::int AS n FROM notification_deliveries WHERE notification_id = ${n!.id}`;
+    expect(left!.n).toBe(0);
+  });
+
+  it('grants by role', async () => {
+    const [g] = await temp.sql<Record<string, boolean>[]>`
+      SELECT has_table_privilege('tatva_app', 'devices', 'INSERT') AS app_insert,
+             has_table_privilege('tatva_app', 'devices', 'DELETE') AS app_delete,
+             has_table_privilege('tatva_worker', 'devices', 'INSERT') AS worker_insert,
+             has_table_privilege('tatva_worker', 'devices', 'UPDATE') AS worker_update,
+             has_table_privilege('tatva_admin', 'devices', 'SELECT') AS admin_select,
+             has_table_privilege('tatva_admin', 'devices', 'UPDATE') AS admin_update`;
+    expect(g).toEqual({
+      app_insert: true,
+      app_delete: true,
+      worker_insert: false,
+      worker_update: true,
+      admin_select: true,
+      admin_update: false,
     });
   });
 });

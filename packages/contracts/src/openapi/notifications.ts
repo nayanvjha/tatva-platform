@@ -1,0 +1,132 @@
+import type { OpenAPIRegistry, ResponseConfig } from '@asteasolutions/zod-to-openapi';
+import {
+  Badges,
+  Device,
+  MarkNotificationsRead,
+  NotificationList,
+  NotificationPreferences,
+  NotificationsQuery,
+  PreferencesQuery,
+  RegisterDevice,
+  UpdatePreferences,
+} from '../notifications';
+import { z } from '../zod';
+
+interface Helpers {
+  error: (description: string) => ResponseConfig;
+  requestIdHeader: Record<string, { schema: { type: 'string' }; description: string }>;
+}
+
+/**
+ * P3 in-app notices and P11 push (08 §2.14, 827, 845, 865; P11-PLAN §5; MVP-D-115). Devices register
+ * on Android and iPhone alike, with or without a push token; a token is never returned.
+ */
+export function registerNotifications(
+  registry: OpenAPIRegistry,
+  { error, requestIdHeader }: Helpers,
+) {
+  const list = registry.register('NotificationList', NotificationList);
+  const device = registry.register('Device', Device);
+  const prefs = registry.register('NotificationPreferences', NotificationPreferences);
+  const badges = registry.register('Badges', Badges);
+  const tags = ['Notifications'];
+  const session = [{ session: [] }];
+  const json = (schema: z.ZodType) => ({ content: { 'application/json': { schema } } });
+  const ok = (description: string, schema: z.ZodType) => ({
+    description,
+    headers: requestIdHeader,
+    ...json(schema),
+  });
+
+  registry.registerPath({
+    method: 'get',
+    path: '/notifications',
+    operationId: 'listNotifications',
+    summary: 'The notification centre, newest first (A-13)',
+    tags,
+    security: session,
+    request: { query: NotificationsQuery },
+    responses: {
+      200: ok('A page of notices with the unread count', list),
+      401: error('Signed out'),
+    },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: '/notifications/read',
+    operationId: 'markNotificationsRead',
+    summary: 'Mark notices read, or all of them',
+    tags,
+    security: session,
+    request: { body: json(MarkNotificationsRead) },
+    responses: {
+      204: { description: 'Marked', headers: requestIdHeader },
+      400: error('VALIDATION_FAILED'),
+      401: error('Signed out'),
+    },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: '/me/devices',
+    operationId: 'registerDevice',
+    summary: 'Register this installation on every launch, with or without a push token',
+    tags,
+    security: session,
+    request: { body: json(RegisterDevice) },
+    responses: {
+      200: ok('Registered or refreshed', device),
+      400: error('VALIDATION_FAILED'),
+      401: error('Signed out'),
+      429: error('Rate limited (L-29)'),
+    },
+  });
+  registry.registerPath({
+    method: 'delete',
+    path: '/me/devices/{id}',
+    operationId: 'removeDevice',
+    summary: 'Forget one of your devices',
+    tags,
+    security: session,
+    request: { params: z.object({ id: z.uuid() }) },
+    responses: {
+      204: { description: 'Removed', headers: requestIdHeader },
+      401: error('Signed out'),
+      404: error('Not one of your devices'),
+    },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/me/notification-preferences',
+    operationId: 'getNotificationPreferences',
+    summary: "Push groups, which are locked, and this phone's state (A-19)",
+    tags,
+    security: session,
+    request: { query: PreferencesQuery },
+    responses: { 200: ok('The preferences', prefs), 401: error('Signed out') },
+  });
+  registry.registerPath({
+    method: 'put',
+    path: '/me/notification-preferences',
+    operationId: 'updateNotificationPreferences',
+    summary: 'Turn the messages group on or off; locked groups answer 422',
+    tags,
+    security: session,
+    request: { body: json(UpdatePreferences) },
+    responses: {
+      200: ok('Saved', prefs),
+      400: error('VALIDATION_FAILED'),
+      401: error('Signed out'),
+      403: error('ACCOUNT_SUSPENDED or DELETION_PENDING'),
+      422: error('LOCKED_PREFERENCE'),
+    },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/me/badges',
+    operationId: 'getBadges',
+    summary: 'Unread notices, unread messages and conversations with unread messages',
+    tags,
+    security: session,
+    responses: { 200: ok('The counts', badges), 401: error('Signed out') },
+  });
+}

@@ -6,6 +6,7 @@
  */
 import { sql } from 'drizzle-orm';
 import {
+  type AnyPgColumn,
   bigint,
   boolean,
   customType,
@@ -398,6 +399,10 @@ export const notificationDeliveries = pgTable('notification_deliveries', {
   sentAt: tstz('sent_at'),
   createdAt: tstz('created_at').notNull().defaultNow(),
   updatedAt: tstz('updated_at').notNull().defaultNow(),
+  /** The device a push row goes to (migration 0012, P11). */
+  deviceId: uuid('device_id').references((): AnyPgColumn => devices.id, { onDelete: 'cascade' }),
+  /** The Expo push ticket id, read back by the receipts job (P11.2-5). */
+  providerTicket: text('provider_ticket'),
 });
 
 export const notificationPreferences = pgTable(
@@ -1011,6 +1016,35 @@ export const moderationActions = pgTable('moderation_actions', {
   createdAt: tstz('created_at').notNull().defaultNow(),
 });
 
+export const pushPermission = pgEnum('push_permission', [
+  'granted',
+  'denied',
+  'undetermined',
+  'provisional',
+]);
+
+/**
+ * One app installation of a member, Android or iPhone, registered on every launch with or without a
+ * push token (migration 0012, P11, MVP-D-115, D-P11-22).
+ */
+export const devices = pgTable('devices', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  sessionId: uuid('session_id').references(() => sessions.id, { onDelete: 'set null' }),
+  installationId: text('installation_id').notNull(),
+  platform: clientPlatform('platform').notNull(),
+  pushToken: text('push_token'),
+  osPermission: pushPermission('os_permission').notNull().default('undetermined'),
+  appVersion: text('app_version').notNull(),
+  buildNumber: text('build_number'),
+  osVersion: text('os_version'),
+  locale: text('locale'),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  lastSeenAt: tstz('last_seen_at').notNull().defaultNow(),
+});
+
 /** Tables owned by batch M1, in creation order. Used by the schema drift test. */
 export const M1_TABLES = [
   'users',
@@ -1068,6 +1102,9 @@ export const M6_DISCOVERY_TABLES = ['leads'] as const;
 /** Tables created by migration 0010 (batch M7, P9 and P12). */
 export const M7_MESSAGING_TABLES = ['conversations', 'messages'] as const;
 
+/** Tables created by migration 0012 (batch M9, P11). */
+export const M9_DEVICE_TABLES = ['devices'] as const;
+
 /** Tables created by migration 0011 (batch M8, P10). */
 export const M8_SAFETY_TABLES = ['blocks', 'reports', 'moderation_actions'] as const;
 
@@ -1083,4 +1120,5 @@ export const ALL_TABLES = [
   ...M6_DISCOVERY_TABLES,
   ...M7_MESSAGING_TABLES,
   ...M8_SAFETY_TABLES,
+  ...M9_DEVICE_TABLES,
 ] as const;
