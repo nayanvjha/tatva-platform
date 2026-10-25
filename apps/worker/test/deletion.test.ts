@@ -24,6 +24,10 @@ async function memberInGrace(phone: string, executeAfter: string) {
   await sql`
     INSERT INTO sessions (user_id, token_hash, expires_at)
     VALUES (${id}, ${HASH.slice(0, 60) + phone.slice(-4)}, now() + interval '30 days')`;
+  await sql`
+    INSERT INTO devices (user_id, installation_id, platform, push_token, os_permission, app_version)
+    VALUES (${id}, ${'install-' + phone.slice(-4)}, 'android', ${'ExponentPushToken[test-' + phone.slice(-4) + ']'},
+            'granted', '0.2.0')`;
   const [notice] = await sql<{ id: string }[]>`SELECT id FROM legal_notices LIMIT 1`;
   await sql`
     INSERT INTO consents (user_id, notice_id, purposes, action)
@@ -74,6 +78,7 @@ describe('J-10 deletion', () => {
       'idempotency_keys',
       'notifications',
       'notification_preferences',
+      'devices',
     ]) {
       const rows = await sql`SELECT 1 FROM ${sql(table)} WHERE user_id = ${due.id}`;
       expect(rows.length, table).toBe(0);

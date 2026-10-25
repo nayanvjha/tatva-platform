@@ -16,7 +16,7 @@ People hear from Tatva when the app is closed, and every notice has a home insid
 |---|---|---|
 | 6.0 | Plan, frames, credential check (no code) | IMPLEMENTED (`P11-PLAN.md`, `.p11-design-frames.txt`) |
 | 6.1 | Data, contracts and pure rules (T01 to T06) | IMPLEMENTED (this record) |
-| 6.2 | Devices, preferences, badges API (T07 to T12) | NOT STARTED |
+| 6.2 | Devices, preferences, badges API (T07 to T12) | IMPLEMENTED |
 | 6.3 | Outbox and push worker (T13 to T17) | NOT STARTED |
 | 6.4 | Every notice wired (T18 to T22) | NOT STARTED |
 | 6.5 | Kit (T23 to T28) | NOT STARTED |
@@ -67,3 +67,24 @@ The founder asked for an uninterrupted run, so the Part 4 and Part 5 walks were 
 - Build `POST /me/devices`, `DELETE /me/devices/{id}`, preferences and badges in the notifications module; the shapes are in `@tatva/contracts` `notifications.ts`.
 - Delete devices in `SessionService.revoke` and `revokeAll` (sessions are revoked, not deleted, so the FK does not fire) and in J-10.
 - `PUSH_CODES` and `OFFABLE_GROUPS` in `@tatva/core` decide which groups the preference screen lists and which are locked.
+
+## Phase 6.2 (26 October 2026): devices, preferences, badges and the notifications API
+
+| Task | What was built | Where |
+|---|---|---|
+| T07 | `POST /me/devices` (upsert by user and installation; 201 new, 200 refresh; a token moving to another installation or member is cleared on its old row; the platform header must agree with the body; never returns the token) and `DELETE /me/devices/{id}` (own rows only, 404 otherwise) | `modules/notifications/devices.service.ts`, `me-notifications.controller.ts` |
+| T08 | Logout deletes the session's devices; logout-all and the deletion request (both `revokeAll`) delete all of the member's devices; a role change moves devices to the rotated session; J-10 deletes devices before sessions | `auth/session.service.ts`, `apps/worker/src/jobs/deletion.ts` |
+| T09 | `GET /me/notification-preferences` (homeowner: messages, security, account, safety; professional adds verification; a missing row is enabled; `push_available`; the asking installation's state through `?installation_id=`) and `PUT` (active only; locked group 422 `LOCKED_PREFERENCE` with `{group}`, the whole request refused; a group outside the five 400; `notification_pref_changed` once per real change) | `preferences.service.ts` |
+| T10 | `GET /me/badges` `{notifications, messages, conversations_with_unread}`; messages for the active role, hidden and own messages never counted, as in `GET /conversations` | `preferences.service.ts` |
+| T11 | Stale checks for conversation (gone or not a participant), portfolio project (gone, deleted or not the reader's), verification case, professional (tombstoned) and data request | `notification.service.ts` |
+| T12 | Emit refuses any group outside security, account, messages, verification and safety (P11.3-5); route coverage lists the five new routes | `notification.service.ts`, `test/route-coverage.test.ts` |
+
+Access: devices and badges for active, suspended and deletion pending (so a suspended member can still be told about their account); preferences read for active and suspended, write for active. Staff sessions get 401 on all of them. Default bucket L-29.
+
+Tests: `test/devices.e2e.test.ts` (7), `test/notifications-api.e2e.test.ts` (7), J-10 now checks `devices` in `apps/worker/test/deletion.test.ts`.
+
+### For phase 6.3
+
+- `DevicesService` is exported from `NotificationsModule`; the worker reads `devices` with its own role (select, update, delete).
+- `MEMBER_GROUPS` in `notification.service.ts` is the emit allow-list; delivery rows go in `emit` after the in-app insert.
+- `notification_preferences` rows exist only for `messages` with channel `push`; a missing row means on.

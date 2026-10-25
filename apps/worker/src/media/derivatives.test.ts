@@ -82,7 +82,9 @@ describe('encodeDerivative', () => {
         expect(now.bytes.equals(before[name]), name).toBe(true);
       }
     }
-  }, 120_000);
+    // About 26 s alone; the full `pnpm check` runs every package's tests at once on the laptop and
+    // this pure-CPU encode of a 12 MP image passed 120 s there twice (P11 6.1 and 6.2).
+  }, 360_000);
 
   it('is deterministic and reports the size it wrote', async () => {
     const source = await rawOf(fixture);

@@ -1,0 +1,130 @@
+import { Inject, Injectable } from '@nestjs/common';
+import type {
+  Badges,
+  NotificationPreferences,
+  PreferenceGroup,
+  UpdatePreferences,
+} from '@tatva/contracts';
+import { OFFABLE_GROUPS, type PushGroup } from '@tatva/core';
+import { type DbHandle } from '@tatva/db';
+import { sql } from 'drizzle-orm';
+import type { UserActor } from '../../common/access/current-user.decorator';
+import { ServerEventsService } from '../../common/analytics/server-events.service';
+import { ApiError } from '../../common/errors/api-error';
+import { DB } from '../../infra/infra.module';
+import { DevicesService } from './devices.service';
+
+/** A-19 row order (main sheet): what the member chooses first, then what is always on. */
+const ORDER: readonly PushGroup[] = ['messages', 'security', 'account', 'verification', 'safety'];
+
+/**
+ * Notification preferences and badges (08 lines 827 to 872, D-P11-06, D-P11-11, D-P11-26).
+ * Push only: email, SMS and quiet hours are cut. A missing preference row means enabled; only
+ * `messages` can be turned off, everything else keeps the account safe and answers 422.
+ */
+@Injectable()
+export class PreferencesService {
+  constructor(
+    @Inject(DB) private readonly db: DbHandle,
+    private readonly devices: DevicesService,
+    private readonly events: ServerEventsService,
+  ) {}
+
+  async get(userId: string, installationId?: string): Promise<NotificationPreferences> {
+    const roles = (await this.db.db.execute(sql`
+      SELECT role FROM user_roles WHERE user_id = ${userId}`)) as unknown as { role: string }[];
+    const isPro = roles.some((r) => r.role === 'professional');
+    const off = (await this.db.db.execute(sql`
+      SELECT event_group FROM notification_preferences
+       WHERE user_id = ${userId} AND channel = 'push' AND NOT enabled`)) as unknown as {
+      event_group: string;
+    }[];
+    const disabled = new Set(off.map((r) => r.event_group));
+    const groups = ORDER.filter((g) => g !== 'verification' || isPro).map(
+      (group): PreferenceGroup => ({
+        group,
+        channel: 'push',
+        enabled: !disabled.has(group),
+        locked: !OFFABLE_GROUPS.has(group),
+      }),
+    );
+    const [pushAvailable, device] = await Promise.all([
+      this.devices.pushAvailable(userId),
+      this.devices.ownState(userId, installationId),
+    ]);
+    return { groups, push_available: pushAvailable, device };
+  }
+
+  async update(
+    actor: UserActor,
+    body: UpdatePreferences,
+    installationId?: string,
+  ): Promise<NotificationPreferences> {
+    for (const g of body.groups) {
+      if (!(ORDER as readonly string[]).includes(g.group)) {
+        throw new ApiError('VALIDATION_FAILED', { field: 'groups' });
+      }
+      if (!OFFABLE_GROUPS.has(g.group as PushGroup)) {
+        throw new ApiError('LOCKED_PREFERENCE', { group: g.group });
+      }
+    }
+    await this.db.db.transaction(async (tx) => {
+      for (const g of body.groups) {
+        const changed = (await tx.execute(sql`
+          INSERT INTO notification_preferences (user_id, event_group, channel, enabled)
+          VALUES (${actor.userId}, ${g.group}::notification_group, 'push', ${g.enabled})
+          ON CONFLICT (user_id, event_group, channel) DO UPDATE SET enabled = EXCLUDED.enabled
+            WHERE notification_preferences.enabled IS DISTINCT FROM EXCLUDED.enabled
+          RETURNING 1`)) as unknown as unknown[];
+        // A row that was already in that state is no change and no event; a first save of the
+        // default ("on") is still recorded, since the member chose it.
+        if (changed.length > 0) {
+          await this.events.write(
+            tx,
+            { userId: actor.userId, role: actor.activeRole },
+            'notification_pref_changed',
+            { notification_key: g.group as 'messages', channel: 'push', enabled: g.enabled },
+          );
+        }
+      }
+    });
+    return this.get(actor.userId, installationId);
+  }
+
+  /**
+   * The three counts the app draws (D-P11-11): unread notices for the bell, and for the active
+   * role the unread messages and the conversations holding them (the Messages tab). Hidden
+   * messages and the member's own never count, as in GET /conversations.
+   */
+  async badges(actor: UserActor): Promise<Badges> {
+    const me = actor.userId;
+    const [n] = (await this.db.db.execute(sql`
+      SELECT count(*)::int AS n FROM notifications
+       WHERE user_id = ${me} AND read_at IS NULL`)) as unknown as { n: number }[];
+    const side = actor.activeRole;
+    if (!side) {
+      return { notifications: n?.n ?? 0, messages: 0, conversations_with_unread: 0 };
+    }
+    const mine = side === 'homeowner' ? sql`c.homeowner_user_id = ${me}` : sql`pr.user_id = ${me}`;
+    const marker =
+      side === 'homeowner'
+        ? sql.raw('c.homeowner_last_read_message_id')
+        : sql.raw('c.professional_last_read_message_id');
+    const [m] = (await this.db.db.execute(sql`
+      SELECT coalesce(sum(u.n), 0)::int AS messages, count(*) FILTER (WHERE u.n > 0)::int AS conversations
+        FROM conversations c
+        JOIN professionals pr ON pr.id = c.professional_id
+        LEFT JOIN messages mk ON mk.id = ${marker}
+        CROSS JOIN LATERAL (
+          SELECT count(*)::int AS n FROM messages um
+           WHERE um.conversation_id = c.id AND um.moderation_hidden_at IS NULL
+             AND um.sender_user_id IS DISTINCT FROM ${me}
+             AND (mk.id IS NULL OR (um.created_at, um.id) > (mk.created_at, mk.id))) u
+       WHERE ${mine}`)) as unknown as { messages: number; conversations: number }[];
+    return {
+      notifications: n?.n ?? 0,
+      messages: m?.messages ?? 0,
+      conversations_with_unread: m?.conversations ?? 0,
+    };
+  }
+}

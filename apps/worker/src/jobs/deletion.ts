@@ -191,6 +191,7 @@ async function eraseUser(tx: TransactionSql, userId: string): Promise<void> {
   await tx`DELETE FROM homeowner_profiles WHERE user_id = ${userId}`;
 
   // Step 5: access and transient rows.
+  await tx`DELETE FROM devices WHERE user_id = ${userId}`; // P11: no push reaches an erased person
   await tx`DELETE FROM sessions WHERE user_id = ${userId}`;
   await tx`DELETE FROM idempotency_keys WHERE user_id = ${userId}`;
   await tx`DELETE FROM otp_challenges WHERE user_id = ${userId}`;

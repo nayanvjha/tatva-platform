@@ -8,6 +8,19 @@ import type { Tx } from '../../common/database/transaction';
 import { DB } from '../../infra/infra.module';
 import type { InAppCopy } from './catalogue';
 
+/**
+ * Groups a member notice may carry (P11.3-5, NOTIF-008): there is no marketing category, `ops` is
+ * staff only and `consultations` and `updates` are cut. Anything else is a defect and throws, which
+ * rolls the business change back with it.
+ */
+export const MEMBER_GROUPS: ReadonlySet<string> = new Set([
+  'security',
+  'account',
+  'messages',
+  'verification',
+  'safety',
+]);
+
 export interface EmitInput {
   userId: string;
   copy: InAppCopy;
@@ -32,6 +45,9 @@ export class NotificationService {
    * recipient (11 principle 1.14, NQA-06, D-P10-13). System notices carry no actor and always go.
    */
   async emit(tx: Tx, input: EmitInput): Promise<string | null> {
+    if (!MEMBER_GROUPS.has(input.copy.group)) {
+      throw new Error(`notification group not allowed for members: ${input.copy.group}`);
+    }
     if (input.actorUserId && input.actorUserId !== input.userId) {
       const blocked = (await tx.execute(sql`
         SELECT 1 FROM blocks
@@ -86,7 +102,7 @@ export class NotificationService {
       .select({ n: count() })
       .from(schema.notifications)
       .where(and(eq(schema.notifications.userId, userId), isNull(schema.notifications.readAt)));
-    const stale = await this.staleIds(page);
+    const stale = await this.staleIds(userId, page);
     return {
       data: page.map((r): Notification => ({
         id: r.id,
@@ -123,20 +139,57 @@ export class NotificationService {
       );
   }
 
-  /** `stale`: the row's target no longer exists. Entity types are checked as their tables arrive. */
-  private async staleIds(rows: (typeof schema.notifications.$inferSelect)[]): Promise<Set<string>> {
-    const requestIds = rows
-      .filter((r) => r.entityType === 'data_request' && r.entityId)
-      .map((r) => r.entityId!);
-    if (requestIds.length === 0) return new Set();
-    const existing = await this.db.db
-      .select({ id: schema.dataRequests.id })
-      .from(schema.dataRequests)
-      .where(inArray(schema.dataRequests.id, requestIds));
-    const found = new Set(existing.map((e) => e.id));
+  /**
+   * `stale` (NOTIF-010, D-P11-15): the row's target is gone or is no longer the reader's. A
+   * conversation the reader is not a participant of, a portfolio project deleted or owned by
+   * someone else, a missing verification case, a tombstoned professional, a missing data request.
+   * One query per entity type on the page, keyed by primary key.
+   */
+  private async staleIds(
+    userId: string,
+    rows: (typeof schema.notifications.$inferSelect)[],
+  ): Promise<Set<string>> {
+    const ids = (type: string) => [
+      ...new Set(rows.filter((r) => r.entityType === type && r.entityId).map((r) => r.entityId!)),
+    ];
+    const live = new Set<string>();
+    const add = (found: unknown) => {
+      for (const r of found as { id: string }[]) live.add(r.id);
+    };
+    const checks: [string, (list: string[]) => ReturnType<typeof sql>][] = [
+      [
+        'conversation',
+        (list) => sql`
+          SELECT c.id FROM conversations c JOIN professionals pr ON pr.id = c.professional_id
+           WHERE c.id IN ${list}
+             AND (c.homeowner_user_id = ${userId} OR pr.user_id = ${userId})`,
+      ],
+      [
+        'portfolio_project',
+        (list) => sql`
+          SELECT pp.id FROM portfolio_projects pp JOIN professionals pr ON pr.id = pp.professional_id
+           WHERE pp.id IN ${list} AND pp.deleted_at IS NULL AND pr.user_id = ${userId}`,
+      ],
+      ['verification_case', (list) => sql`SELECT id FROM verification_cases WHERE id IN ${list}`],
+      [
+        'professional',
+        (list) => sql`
+          SELECT id FROM professionals WHERE id IN ${list} AND deleted_at IS NULL`,
+      ],
+      ['data_request', (list) => sql`SELECT id FROM data_requests WHERE id IN ${list}`],
+    ];
+    const checked = new Set<string>();
+    for (const [type, query] of checks) {
+      const list = ids(type);
+      if (list.length === 0) continue;
+      checked.add(type);
+      add(await this.db.db.execute(query(list)));
+    }
     return new Set(
       rows
-        .filter((r) => r.entityType === 'data_request' && r.entityId && !found.has(r.entityId))
+        .filter(
+          (r) => r.entityType && r.entityId && checked.has(r.entityType) && !live.has(r.entityId),
+        )
         .map((r) => r.id),
     );
   }

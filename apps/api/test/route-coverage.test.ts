@@ -34,7 +34,7 @@ describe('route coverage', () => {
     }
   });
 
-  it('exposes exactly the declared surface (P1 platform to P10 safety routes)', () => {
+  it('exposes exactly the declared surface (P1 platform to P11 notification routes)', () => {
     const surface = h.app
       .get(RouteCatalogue)
       .routes()
@@ -44,6 +44,7 @@ describe('route coverage', () => {
       'DELETE /api/v1/blocks/:userId session',
       'DELETE /api/v1/files/:id session',
       'DELETE /api/v1/me/deletion-request session',
+      'DELETE /api/v1/me/devices/:id session',
       'DELETE /api/v1/professionals/me/portfolio-projects/:id session',
       'DELETE /api/v1/professionals/me/portfolio-projects/:id/images/:imageId session',
       'GET /api/v1/admin/files/:id staff',
@@ -67,9 +68,11 @@ describe('route coverage', () => {
       'GET /api/v1/legal/notices/current none',
       'GET /api/v1/locations none',
       'GET /api/v1/me session',
+      'GET /api/v1/me/badges session',
       'GET /api/v1/me/consents session',
       'GET /api/v1/me/deletion-preview session',
       'GET /api/v1/me/homeowner-profile session',
+      'GET /api/v1/me/notification-preferences session',
       'GET /api/v1/notifications session',
       'GET /api/v1/portfolio-projects/:id optional',
       'GET /api/v1/professionals optional',
@@ -127,6 +130,7 @@ describe('route coverage', () => {
       'POST /api/v1/leads none',
       'POST /api/v1/me/consents session',
       'POST /api/v1/me/deletion-request session',
+      'POST /api/v1/me/devices session',
       'POST /api/v1/notifications/read session',
       'POST /api/v1/professionals/me session',
       'POST /api/v1/professionals/me/categories session',
@@ -136,6 +140,7 @@ describe('route coverage', () => {
       'POST /api/v1/professionals/me/verification/documents session',
       'POST /api/v1/professionals/search optional',
       'POST /api/v1/reports session',
+      'PUT /api/v1/me/notification-preferences session',
       'PUT /api/v1/professionals/me/localities session',
       'PUT /api/v1/professionals/me/services session',
     ]);

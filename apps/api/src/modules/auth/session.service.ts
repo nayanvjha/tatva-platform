@@ -7,6 +7,7 @@ import { randomToken, sha256Hex } from '../../common/crypto';
 import type { Tx } from '../../common/database/transaction';
 import { DB, VALKEY } from '../../infra/infra.module';
 import { SettingsService } from '../settings/settings.service';
+import { deleteSessionDevices, deleteUserDevices } from '../notifications/devices.service';
 
 export interface ResolvedSession {
   sessionId: string;
@@ -78,13 +79,18 @@ export class SessionService {
       .returning();
     if (!old) throw new Error('session to rotate is not live');
     await this.cacheDelete([old.tokenHash]);
-    return this.create(tx, {
+    const next = await this.create(tx, {
       userId: old.userId,
       platform: old.platform,
       appVersion: old.appVersion ?? undefined,
       ip: old.ip ?? undefined,
       userAgent: old.userAgent ?? undefined,
     });
+    // The phone is the same: its devices follow the new session, so a later logout removes them.
+    await tx.execute(
+      sql`UPDATE devices SET session_id = ${next.sessionId} WHERE session_id = ${sessionId}`,
+    );
+    return next;
   }
 
   /** Returns the live session for a bearer token, or null (unknown, revoked, expired or idle). */
@@ -129,6 +135,8 @@ export class SessionService {
       .set({ revokedAt: new Date(), revokedReason: reason })
       .where(and(eq(schema.sessions.id, sessionId), isNull(schema.sessions.revokedAt)))
       .returning({ tokenHash: schema.sessions.tokenHash });
+    // A signed-out phone gets no more pushes (P11-PLAN §5): sessions are kept, so devices go here.
+    await deleteSessionDevices(this.db.db, sessionId);
     await this.cacheDelete(rows.map((r) => r.tokenHash));
   }
 
@@ -140,6 +148,7 @@ export class SessionService {
       .set({ revokedAt: sql`now()`, revokedReason: reason })
       .where(and(eq(schema.sessions.userId, userId), isNull(schema.sessions.revokedAt)))
       .returning({ tokenHash: schema.sessions.tokenHash });
+    await deleteUserDevices(runner, userId);
     await this.cacheDelete(rows.map((r) => r.tokenHash));
     return rows.length;
   }
