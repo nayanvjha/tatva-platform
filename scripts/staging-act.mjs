@@ -13,6 +13,12 @@
 //   node scripts/staging-act.mjs --as 9000000002 link 1 https://meet.google.com/abc-defg-hij
 //   node scripts/staging-act.mjs --as 9000000003 enquire kavya-rao We want the kitchen redone.
 //   node scripts/staging-act.mjs --as 9000000002 role professional
+//   node scripts/staging-act.mjs --as 9000000002 block 1      (blocks the other person, P10)
+//   node scripts/staging-act.mjs --as 9000000002 blocks       (your own blocks)
+//   node scripts/staging-act.mjs --as 9000000002 unblock <user_id from blocks>
+//   node scripts/staging-act.mjs --as 9000000002 report 1 person spam
+//   node scripts/staging-act.mjs --as 9000000002 report 1 last other Asked me to pay in cash.
+//   node scripts/staging-act.mjs --as 9000000003 report-project <project_id> copyright
 //   node scripts/staging-act.mjs --as 9000000002 shell      (one sign-in, many commands)
 //
 // A conversation is its number in the last `list` (1 is the newest), or its id. The test code is
@@ -34,7 +40,34 @@ export const REASONS = [
   'other',
 ];
 const TEST_NUMBERS = /^9000000\d{3}$/;
-const COMMANDS = ['list', 'show', 'reply', 'decline', 'link', 'enquire', 'role', 'shell', 'help'];
+const COMMANDS = [
+  'list',
+  'show',
+  'reply',
+  'decline',
+  'link',
+  'enquire',
+  'role',
+  'block',
+  'blocks',
+  'unblock',
+  'report',
+  'report-project',
+  'shell',
+  'help',
+];
+export const REPORT_REASONS = ['spam', 'abuse', 'fake', 'copyright', 'inappropriate', 'other'];
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** The reason and the note of a report; "other" needs a note (SRS rule 13). */
+function reasonAndNote(words, usage) {
+  const [reason, ...rest] = words;
+  if (!REPORT_REASONS.includes(reason))
+    throw new UsageError(`Reason must be one of ${REPORT_REASONS.join(', ')}.`);
+  const note = rest.join(' ').trim();
+  if (reason === 'other' && !note) throw new UsageError(`"other" needs a note. Usage: ${usage}`);
+  return { reason, note: note || null };
+}
 
 export class UsageError extends Error {}
 
@@ -104,6 +137,33 @@ export function parseCommand(words) {
     case 'enquire':
       need(2, 'enquire <professional-slug> <text>');
       return { command, slug: rest[0], text: rest.slice(1).join(' ') };
+    case 'block':
+      need(1, 'block <conversation>');
+      return { command, conversation: rest[0] };
+    case 'blocks':
+      return { command };
+    case 'unblock':
+      need(1, 'unblock <user_id>');
+      if (!UUID.test(rest[0])) throw new UsageError('unblock takes a user id from `blocks`.');
+      return { command, userId: rest[0] };
+    case 'report': {
+      const usage = 'report <conversation> <person|last> <reason> [note]';
+      need(3, usage);
+      if (!['person', 'last'].includes(rest[1]))
+        throw new UsageError(`Report the person or their last message. Usage: ${usage}`);
+      return {
+        command,
+        conversation: rest[0],
+        target: rest[1],
+        ...reasonAndNote(rest.slice(2), usage),
+      };
+    }
+    case 'report-project': {
+      const usage = 'report-project <project_id> <reason> [note]';
+      need(2, usage);
+      if (!UUID.test(rest[0])) throw new UsageError(`A project id. Usage: ${usage}`);
+      return { command, projectId: rest[0], ...reasonAndNote(rest.slice(1), usage) };
+    }
     case 'role':
       need(1, 'role <homeowner|professional>');
       if (!['homeowner', 'professional'].includes(rest[0]))
@@ -256,6 +316,56 @@ async function run(api, action, state) {
       console.log(`Enquiry sent: ${res.conversation.id}`);
       return;
     }
+    case 'block': {
+      const id = await conversation(action.conversation);
+      const res = await api.call('POST', '/blocks', { conversation_id: id });
+      console.log(`Blocked ${res.blocked_user.display_name}.`);
+      return;
+    }
+    case 'blocks': {
+      const page = await api.call('GET', '/blocks');
+      if (page.data.length === 0) console.log('No blocks.');
+      for (const b of page.data) console.log(`${b.display_name} · ${b.user_id}`);
+      return;
+    }
+    case 'unblock':
+      await api.call('DELETE', `/blocks/${action.userId}`);
+      console.log('Unblocked.');
+      return;
+    case 'report': {
+      const id = await conversation(action.conversation);
+      let body;
+      if (action.target === 'person') {
+        body = { target_type: 'user', conversation_id: id };
+      } else {
+        const page = await api.call('GET', `/conversations/${id}/messages?limit=50`);
+        const last = [...page.data].reverse().find((m) => m.sender === 'counterpart');
+        if (!last) throw new UsageError('The other person has sent no message here.');
+        body = { target_type: 'message', target_id: last.id };
+      }
+      await api.call(
+        'POST',
+        '/reports',
+        { ...body, reason: action.reason, ...(action.note ? { note: action.note } : {}) },
+        { 'Idempotency-Key': randomUUID() },
+      );
+      console.log('Reported.');
+      return;
+    }
+    case 'report-project':
+      await api.call(
+        'POST',
+        '/reports',
+        {
+          target_type: 'portfolio_project',
+          target_id: action.projectId,
+          reason: action.reason,
+          ...(action.note ? { note: action.note } : {}),
+        },
+        { 'Idempotency-Key': randomUUID() },
+      );
+      console.log('Reported.');
+      return;
     case 'role':
       await api.call('PATCH', '/me/active-role', { role: action.role });
       state.list = null;

@@ -75,6 +75,43 @@ describe('staging-act arguments', () => {
     assert.equal(as('shell').command, 'shell');
   });
 
+  it('parses the P10 safety commands', () => {
+    const u = '0b559019-9773-4e47-8f98-00490a715f00';
+    assert.deepEqual(parseCommand(['block', '1']), { command: 'block', conversation: '1' });
+    assert.deepEqual(parseCommand(['blocks']), { command: 'blocks' });
+    assert.deepEqual(parseCommand(['unblock', u]), { command: 'unblock', userId: u });
+    assert.deepEqual(parseCommand(['report', '1', 'person', 'spam']), {
+      command: 'report',
+      conversation: '1',
+      target: 'person',
+      reason: 'spam',
+      note: null,
+    });
+    assert.deepEqual(parseCommand(['report', '2', 'last', 'other', 'Asked', 'for', 'cash.']), {
+      command: 'report',
+      conversation: '2',
+      target: 'last',
+      reason: 'other',
+      note: 'Asked for cash.',
+    });
+    assert.deepEqual(parseCommand(['report-project', u, 'copyright']), {
+      command: 'report-project',
+      projectId: u,
+      reason: 'copyright',
+      note: null,
+    });
+    for (const words of [
+      ['block'],
+      ['unblock', 'rohit'],
+      ['report', '1', 'person'],
+      ['report', '1', 'photo', 'spam'],
+      ['report', '1', 'person', 'rude'],
+      ['report', '1', 'last', 'other'],
+      ['report-project', 'kitchen', 'spam'],
+    ])
+      assert.throws(() => parseCommand(words), UsageError, words.join(' '));
+  });
+
   it('refuses bad input with a usage line', () => {
     for (const words of [
       ['frobnicate'],

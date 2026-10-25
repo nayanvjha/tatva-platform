@@ -221,5 +221,5 @@ API addition for D-P10-55: `CreateBlock` and `CreateReport` accept `conversation
 ### For phase 5.8
 
 - Part 5 is complete on the code side: verify (access sweep over the four routes, block sweep completeness, privacy), extend `scripts/staging-act.mjs` (`block`, `unblock`, `blocks`, `report`, `report-project`), push, TestFlight build 5, `PART-5-TEST-SCRIPT.md`, records.
-- The staging clean-up is `pnpm --filter @tatva/api safety:cli restore` (needs `DATABASE_URL`; on staging run through `railway run`).
+- The staging clean-up is `railway ssh --service api -- node dist/cli/safety.js restore ...` (as `docs/deploy.md` runs staff sign-up; needs the founder's SSH key, D-P6-116).
 - The message hold cannot be reached with two people (D-P10-46): the test script shows the hold on a project or photo, with four or more test numbers (C-17).
