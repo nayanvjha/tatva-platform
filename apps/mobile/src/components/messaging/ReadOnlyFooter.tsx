@@ -1,8 +1,11 @@
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Ban } from 'lucide-react-native';
 import { color, size, space } from '@/theme';
 import { Button } from '../Button';
+import { Banner } from '../States';
 import { Text } from '../Text';
+import { AFTER } from '../safety/copy';
 import { FOOTER } from './copy';
 
 export type FooterState =
@@ -11,7 +14,9 @@ export type FooterState =
   | { kind: 'declinedByYou' }
   | { kind: 'formerMember'; viewer: 'homeowner' | 'professional' }
   | { kind: 'unavailable'; name: string }
-  | { kind: 'suspended' };
+  | { kind: 'suspended' }
+  /** A block either way (SAFETY-003, C-1): the same words for both people, no action. */
+  | { kind: 'blocked' };
 
 /**
  * The read-only footer (homeowner `x-readonly`, professional `foot()`, promoted to the kit): the
@@ -29,6 +34,14 @@ export function ReadOnlyFooter({
   onAction?: () => void;
 }) {
   const insets = useSafeAreaInsets();
+  if (state.kind === 'blocked') {
+    // trust-safety 228 and 331: a neutral Banner with the ban icon in the composer's place.
+    return (
+      <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, space[12]) }]}>
+        <Banner tone="neutral" icon={Ban} title={AFTER.blockedFooter} />
+      </View>
+    );
+  }
   const { text, action } = describe(state);
   return (
     <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, space[12]) }]}>
@@ -48,7 +61,10 @@ export function ReadOnlyFooter({
   );
 }
 
-function describe(state: FooterState): { text: string; action: string | null } {
+function describe(state: Exclude<FooterState, { kind: 'blocked' }>): {
+  text: string;
+  action: string | null;
+} {
   switch (state.kind) {
     case 'declined':
       return { text: FOOTER.declined(state.name, state.reenquiryDate), action: FOOTER.findOthers };

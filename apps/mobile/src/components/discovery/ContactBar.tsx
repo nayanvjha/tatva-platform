@@ -4,6 +4,7 @@ import { color, size, space } from '@/theme';
 import { Button } from '../Button';
 import { Text } from '../Text';
 import { CONTACT_P9 } from '../messaging/copy';
+import { AFTER } from '../safety/copy';
 import { CONTACT } from './copy';
 
 export type ContactState =
@@ -15,7 +16,9 @@ export type ContactState =
   /** A new or active conversation exists: the button opens it (P9, prompt 14.3). */
   | 'open'
   /** Declined, inside the re-enquiry wait: off with the server's date (MVP-D-044). */
-  | 'waiting';
+  | 'waiting'
+  /** A block either way (MVP-D-041, P10): off, the same words for both people (D-P10-21). */
+  | 'blocked';
 
 /**
  * The sticky contact bar (H-32): one caption that Tatva never shares phone numbers and one
@@ -50,7 +53,9 @@ export function ContactBar({
           ? loadingReason
           : state === 'waiting' && waitDate
             ? CONTACT_P9.waiting(firstName, waitDate)
-            : undefined;
+            : state === 'blocked'
+              ? AFTER.cantContact
+              : undefined;
   return (
     <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, space[12]) }]}>
       <Text variant="caption" tone="secondary">

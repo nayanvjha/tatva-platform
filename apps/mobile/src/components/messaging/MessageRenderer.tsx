@@ -60,6 +60,8 @@ const text: Renderer = (m, ctx) => {
       text={m.body ?? ''}
       mine={mine}
       hidden={m.hidden}
+      hiddenState={m.hidden_state}
+      reportedByMe={m.reported_by_me}
       onLongPress={ctx.onLongPress ? () => ctx.onLongPress!(m) : undefined}
       footer={
         mine ? (

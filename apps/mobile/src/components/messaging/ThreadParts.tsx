@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { color, radius, size, space } from '@/theme';
 import { Text } from '../Text';
+import { AFTER } from '../safety/copy';
 import { BUBBLE, DELIVERY, PILL } from './copy';
 
 export type Delivery = 'sending' | 'sent' | 'failed';
@@ -18,12 +19,18 @@ export function MessageBubble({
   text,
   mine,
   hidden = false,
+  hiddenState = null,
+  reportedByMe = false,
   onLongPress,
   footer,
 }: {
   text: string;
   mine: boolean;
   hidden?: boolean;
+  /** Why it is hidden: pending review after reports, or removed by staff (SRS C-27). */
+  hiddenState?: 'under_review' | 'removed' | null;
+  /** The viewer reported it (trust-safety 227): a quiet line under the bubble. */
+  reportedByMe?: boolean;
   onLongPress?: () => void;
   /** The delivery line under the last bubble of a group. */
   footer?: ReactNode;
@@ -41,9 +48,14 @@ export function MessageBubble({
           selectable={!hidden}
           dataDetectorType="none"
         >
-          {hidden ? BUBBLE.hidden : text}
+          {hidden ? (hiddenState === 'under_review' ? BUBBLE.underReview : BUBBLE.hidden) : text}
         </Text>
       </Pressable>
+      {reportedByMe ? (
+        <Text variant="caption" tone="secondary" accessibilityLiveRegion="polite">
+          {AFTER.reportedMessage}
+        </Text>
+      ) : null}
       {footer}
     </View>
   );

@@ -30,8 +30,11 @@ export interface TextFieldProps extends Omit<TextInputProps, 'style' | 'multilin
   /** Show a counter when the field has a limit (REQ-MSG, REQ-PRO). */
   maxLength?: number;
   showCounter?: boolean;
-  /** Counter wording: "7/60" by default, "55 of 60" where the sheet writes it (A-05). */
-  counterStyle?: 'slash' | 'of';
+  /**
+   * Counter wording: "7/60" by default, "55 of 60" where the sheet writes it (A-05), "950 / 1,000"
+   * with grouped digits (A-22).
+   */
+  counterStyle?: 'slash' | 'of' | 'spaced';
   /** TextArea variant: at least 140 high, as the kit draws it. */
   multiline?: boolean;
   /** Read-only: subtle fill, primary text (a value that is set elsewhere). */
@@ -79,7 +82,9 @@ export const TextField = forwardRef<TextInput, TextFieldProps>(function TextFiel
     showCounter && maxLength
       ? counterStyle === 'of'
         ? `${length} of ${maxLength}`
-        : `${length}/${maxLength}`
+        : counterStyle === 'spaced'
+          ? `${length.toLocaleString('en-IN')} / ${maxLength.toLocaleString('en-IN')}`
+          : `${length}/${maxLength}`
       : null;
   const ActionIcon = action?.icon;
   return (

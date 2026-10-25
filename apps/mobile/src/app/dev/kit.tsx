@@ -61,6 +61,7 @@ import { TextField } from '@/components/TextField';
 import { UploadRow, type UploadRowState } from '@/components/UploadRow';
 import { DiscoveryKit } from '@/components/discovery/DiscoveryKit';
 import { MessagingKit } from '@/components/messaging/MessagingKit';
+import { SafetyKit } from '@/components/safety/SafetyKit';
 import { VerificationKit } from '@/components/verification/VerificationKit';
 import { color, size, space } from '@/theme';
 import roleHomeowner from '../../../assets/role-homeowner.jpg';
@@ -875,6 +876,7 @@ export default function Kit() {
 
       <DiscoveryKit toast={(t) => toast(t)} />
       <MessagingKit toast={(t) => toast(t)} />
+      <SafetyKit toast={(t) => toast(t)} />
       <Divider />
 
       <Section title="Overlays">

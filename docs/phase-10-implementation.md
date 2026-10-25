@@ -18,7 +18,7 @@ Members control who can reach them and can tell Tatva about a problem:
 | 5.2 | Blocks API (T10 to T13) | IMPLEMENTED (this record) |
 | 5.3 | Block effects (T14 to T18) | IMPLEMENTED (this record) |
 | 5.4 | Reports and auto-hide (T19 to T25) | IMPLEMENTED (this record) |
-| 5.5 | Kit (T26 to T30) | NOT STARTED |
+| 5.5 | Kit (T26 to T30) | IMPLEMENTED (this record) |
 | 5.6 | Entry points and host states (T31 to T37) | NOT STARTED |
 | 5.7 | Blocked people and author side (T38 to T41) | NOT STARTED |
 | 5.8 | Verify, deploy, TestFlight, records (T42 to T48) | NOT STARTED |
@@ -149,3 +149,25 @@ A finding recorded as D-P10-46: a message can only be reported by the other pers
 - Contracts for the app: `CreateReport`, `ReportCreated`, `REPORT_EXISTS` details, `BlockCreated`, `BlockedUserPage`; reason labels, titles and the note rule from `@tatva/core` `safety.ts` (`REPORT_REASONS`, `reportTitle`, `reportNoteProblem`, `REPORT_NOTE_COUNTER_FROM`).
 - Reads the screens need: `ConversationSummary.read_only_reason`, `Message.hidden_state` and `reported_by_me`, `ProfileViewer.contact_disabled_reason` and `reported_at`, `PortfolioProjectPublic.viewer`.
 - The API answers `BLOCK_EXISTS` for a repeat block: the app shows it as success.
+
+## Phase 5.5 (25 October 2026): safety kit
+
+| Task | What was built | Status |
+|---|---|---|
+| T26 A-22 steps | `apps/mobile/src/components/safety/BlockReportSheet.tsx`: step 1 for a person (report row, block row, "Blocked" when already blocked); the report step with the target's title (`reportTitle`), a quote for a message or a 56 thumbnail and title for a project or photo, the six reasons from `REPORT_REASONS`, validation on tap ("Choose a reason."), the note with the counter from 900 ("950 / 1,000") and the limit line, required for "Something else", "Also block {first}" for a person (D-P10-20), the staff line for a message, the promise line; the block step with its four lines and a destructive-confirm "Block" named "Block {first}" (D-P10-54) | IMPLEMENTED |
+| T27 A-22 states | Sending and Blocking (no dismiss while busy); 409 and 422 withdraw the form and leave Close; the report and block limits keep the step with the reason and "Contact support" only with a support address (C-25); a server failure keeps the input with "Try again"; offline turns the action off with the reason; the tablet panel | IMPLEMENTED |
+| T28 Overflow | `safety/OverflowMenu.tsx`: `OverflowMenu` (a sheet of rows that closes before running an item) and `OverflowButton` ("More options") | IMPLEMENTED |
+| T29 Host parts | `ReadOnlyFooter` `blocked` (a neutral Banner with the ban icon, "You can't message this person."); `ConversationRow` "Blocked" pill from `read_only_reason` (D-P10-52); `MessageBubble` `hiddenState` ("This message is under review." or "This message was removed by Tatva.") and `reportedByMe` ("You reported this message."), passed by the text renderer; `ContactBar` `blocked` ("You can't contact this professional."); `TextField` counter style `spaced` | IMPLEMENTED |
+| T30 Blocked people parts and gallery | `safety/BlockedPersonRow.tsx` (`BlockedPersonRow`, `UnblockDialog`, D-P10-51); `safety/copy.ts` (`SHEET`, `AFTER`, `MENU`, `BLOCKED`); `safety/SafetyKit.tsx` in `app/dev/kit.tsx` | IMPLEMENTED |
+
+### Tests added
+
+| Suite | Count | Covers |
+|---|---|---|
+| `components/kit-p10.test.tsx` | 25 | Step 1 and already blocked; the six reasons in order; validation on tap; note required for other, trimmed, with Also block; message quote and staff line; project and photo titles; the counter and the limit; 409, 422, failure with Try again, the limit with support, offline; the block step and its limit; a quote with markup as text; the blocked footer, pill, both hidden states, the reported line, the contact bar; the blocked row, offline, the unblock dialog; the overflow |
+
+### For phase 5.6
+
+- `footerFor` in `ConversationScreen.tsx` still sends `blocked` to the suspended footer: map it to `{ kind: 'blocked' }`. Fix `lib/thread.ts` text send and `lib/messaging.ts` `enquiryProblem` for `BLOCKED`.
+- Wire `BlockReportSheet` and `OverflowMenu` into M-02 (header overflow and long press), H-32 (top bar), H-34 and the image viewer; the long-press item reads "Report message" (C-4) and opens A-22 with the message target.
+- Map API errors: `BLOCK_EXISTS` is success; `REPORT_EXISTS` is `already`; `SELF_TARGET` and 404 are `gone`; `RATE_LIMITED` is `limit`; network is `failed`.

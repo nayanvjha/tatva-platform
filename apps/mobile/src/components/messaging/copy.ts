@@ -11,6 +11,8 @@ export const ROW = {
   formerMember: 'Former member',
   declined: 'Declined',
   closed: 'Closed',
+  /** M-01 row of a blocked conversation (trust-safety 333; neutral on both faces, D-P10-16). */
+  blocked: 'Blocked',
   newEnquiry: 'Enquiry',
   waiting: (age: string) => `Waiting ${age}`,
   callLink: 'Call link',
@@ -42,6 +44,8 @@ export const DELIVERY = {
 
 export const BUBBLE = {
   hidden: 'This message was removed by Tatva.',
+  /** Held after reports, pending staff review (SRS C-27, D-P10-12). */
+  underReview: 'This message is under review.',
   unknown: "This message can't be shown in this version of Tatva.", // PROPOSED
   copyText: 'Copy text', // PROPOSED
   copied: 'Copied', // PROPOSED
