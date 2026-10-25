@@ -46,7 +46,8 @@ export async function emitInApp(
 /**
  * J-12 portfolio hook (P6-PLAN §6, addendum B4), in the same transaction as the file update,
  * for `purpose = portfolio` only. For every image of the file in a non-deleted project:
- * - flagged by a moderator: NTF-14 (dedupe `ntf14:{image_id}`) and the shared hold rule
+ * - flagged by a moderator: NTF-14 (dedupe `ntf14:{image_id}`), an automated hold action for P14
+ *   (D-P10-24) and the shared hold rule
  *   (`withholdPortfolioImage`: a published project with no other ready image is held; a draft
  *   only withholds the image);
  * - approved or pending staff review: nothing beyond completeness. Pending is never held and
@@ -83,6 +84,15 @@ export async function runPortfolioHook(
         dedupeKey: ntf14DedupeKey(image.id),
       });
       if (sent) outcome.notified += 1;
+      // The held image as an automated hold for P14's "Held images" filter (MVP-D-064,
+      // D-P10-24); once per image while held.
+      await tx`
+        INSERT INTO moderation_actions (source, subject_user_id, target_type, target_id, action,
+                                        reason_code)
+        SELECT 'automated', ${result.ownerUserId}, 'portfolio_image', ${image.id}, 'hold', 'unsafe_image'
+         WHERE NOT EXISTS (SELECT 1 FROM moderation_actions
+                            WHERE target_type = 'portfolio_image' AND target_id = ${image.id}
+                              AND action = 'hold' AND reason_code = 'unsafe_image')`;
     } else {
       const [owner] = await tx<{ professional_id: string }[]>`
         SELECT professional_id FROM portfolio_projects WHERE id = ${image.project_id}`;

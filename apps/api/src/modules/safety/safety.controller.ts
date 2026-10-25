@@ -3,23 +3,29 @@ import {
   Controller,
   Delete,
   Get,
+  Headers,
   HttpCode,
   Param,
   ParseUUIDPipe,
   Post,
   Query,
+  Res,
 } from '@nestjs/common';
 import {
   BlocksQuery,
   CreateBlock,
+  CreateReport,
   type BlockCreated,
   type BlockedUserPage,
+  type ReportCreated,
 } from '@tatva/contracts';
+import type { Response } from 'express';
 import { Access } from '../../common/access/access.decorator';
 import { CurrentUser, type UserActor } from '../../common/access/current-user.decorator';
 import { ApiError } from '../../common/errors/api-error';
 import { ZodPipe } from '../../common/validation/zod.pipe';
 import { BlocksService } from './blocks.service';
+import { ReportsService } from './reports.service';
 
 /** A malformed id answers 404 like any other member the caller has not blocked. */
 const uuid = new ParseUUIDPipe({ exceptionFactory: () => new ApiError('NOT_FOUND') });
@@ -35,13 +41,33 @@ const BLOCKS = {
   role: 'any',
 } as const;
 
+/** Reporting needs an active account (SRS rule 18): suspended and deletion pending get 403. */
+const REPORTS = { realm: 'app', auth: 'session', states: ['active'], role: 'any' } as const;
+
 /**
- * A12 Safety (08 §2.13, P10-PLAN §5): blocks here; `POST /reports` joins in phase 5.4. L-23 is
- * counted from the blocks table in the service; the list keeps the default bucket (L-29).
+ * A12 Safety (08 §2.13, P10-PLAN §5): blocks and reports. L-23 and L-24 are counted from their
+ * tables in the services; the list keeps the default bucket (L-29).
  */
 @Controller()
 export class SafetyController {
-  constructor(private readonly blocks: BlocksService) {}
+  constructor(
+    private readonly blocks: BlocksService,
+    private readonly reports: ReportsService,
+  ) {}
+
+  @Post('reports')
+  @Access(REPORTS)
+  async report(
+    @CurrentUser() actor: UserActor,
+    @Body(new ZodPipe(CreateReport)) body: CreateReport,
+    @Headers('idempotency-key') idempotencyKey: string | undefined,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<ReportCreated> {
+    const result = await this.reports.create(actor, body, idempotencyKey);
+    res.status(result.status);
+    if (result.replayed) res.setHeader('Idempotent-Replayed', 'true');
+    return result.body;
+  }
 
   @Post('blocks')
   @HttpCode(201)

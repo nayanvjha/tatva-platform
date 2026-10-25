@@ -7,9 +7,9 @@ import type {
   BlocksQuery,
   CreateBlock,
 } from '@tatva/contracts';
-import { professionalPublicSql, type DbHandle } from '@tatva/db';
+import type { DbHandle } from '@tatva/db';
 import type { Storage } from '@tatva/storage';
-import { sql, type SQL } from 'drizzle-orm';
+import { sql } from 'drizzle-orm';
 import type { UserActor } from '../../common/access/current-user.decorator';
 import { ServerEventsService } from '../../common/analytics/server-events.service';
 import { AuditService } from '../../common/audit/audit.service';
@@ -22,6 +22,7 @@ import { isoSql } from '../discovery/cards';
 import { publicImage, type PublicFile } from '../discovery/images';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
+import { visibleTo } from './visibility';
 
 const DAY_MS = 86_400_000;
 const PAGE = 20;
@@ -55,20 +56,6 @@ const PERSON_COLUMNS = sql`
 const PERSON_JOINS = sql`
   FROM users u
   LEFT JOIN professionals pr ON pr.user_id = u.id AND pr.deleted_at IS NULL`;
-
-/**
- * A member the caller may block (D-P10-27, SRS rule 3): someone they share a conversation with,
- * either side, or the owner of a public professional profile. `target` is a user id column.
- */
-function visibleTo(me: string, target: SQL): SQL {
-  return sql`(EXISTS (SELECT 1 FROM conversations vc
-                        JOIN professionals vp ON vp.id = vc.professional_id
-                       WHERE (vc.homeowner_user_id = ${me} AND vp.user_id = ${target})
-                          OR (vc.homeowner_user_id = ${target} AND vp.user_id = ${me}))
-           OR EXISTS (SELECT 1 FROM professionals pr2 JOIN users u2 ON u2.id = pr2.user_id
-                       WHERE pr2.user_id = ${target}
-                         AND ${sql.raw(professionalPublicSql('pr2', 'u2'))}))`;
-}
 
 /**
  * P10 blocks (08 §2.13; SAFETY-002, 004; P10-PLAN §5). A block is silent: nobody is told, and

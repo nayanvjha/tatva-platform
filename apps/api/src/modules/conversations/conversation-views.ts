@@ -273,6 +273,8 @@ export interface MessageRow {
   system_event: SystemEvent | null;
   hidden: boolean;
   hidden_state: Message['hidden_state'];
+  /** Present on reads for a viewer: an open report by them on this message (D-P10-25). */
+  reported_by_me?: boolean;
   replaced: boolean;
   created_at: string;
 }
@@ -295,6 +297,13 @@ export const MESSAGE_COLUMNS = sql`
      SELECT 1 FROM messages nm WHERE nm.conversation_id = m.conversation_id AND nm.kind = 'call_link'
         AND (nm.created_at, nm.id) > (m.created_at, m.id))) AS replaced,
   ${iso('m.created_at')} AS created_at`;
+
+/** The viewer's open report on each message, for the "You reported this message." line. */
+export function reportedByMe(me: string): SQL {
+  return sql`EXISTS (SELECT 1 FROM reports rp
+                      WHERE rp.reporter_user_id = ${me} AND rp.target_type = 'message'
+                        AND rp.target_id = m.id AND rp.status IN ('open', 'in_review')) AS reported_by_me`;
+}
 
 /**
  * A message for the viewer (08 line 1785): `body` only for visible text, the call link only for
@@ -319,8 +328,7 @@ export function toMessage(row: MessageRow, me: string): Message {
     attachments: [],
     hidden: row.hidden,
     hidden_state: row.hidden ? (row.hidden_state ?? 'under_review') : null,
-    // Filled from the viewer's open reports in phase 5.4 (D-P10-25).
-    reported_by_me: false,
+    reported_by_me: row.reported_by_me === true,
     client_msg_id: mine ? row.client_msg_id : null,
     created_at: row.created_at,
   };

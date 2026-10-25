@@ -16,7 +16,8 @@
     "test": "vitest run",
     "staff:bootstrap": "node dist/cli/staff-bootstrap.js",
     "staff:cli": "node dist/cli/staff.js",
-    "verification:cli": "node dist/cli/verification.js"
+    "verification:cli": "node dist/cli/verification.js",
+    "safety:cli": "node dist/cli/safety.js"
   },
   "dependencies": {
     "@nestjs/common": "^11.2.7",

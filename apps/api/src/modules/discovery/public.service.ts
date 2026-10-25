@@ -178,6 +178,7 @@ export class PublicService {
         new Date(),
         {
           blocked: await this.blockedWith(actor, row.user_id),
+          reportedAt: await this.reportedAt(actor, 'user', row.user_id),
         },
       ),
     };
@@ -191,13 +192,17 @@ export class PublicService {
     actor: Actor | undefined,
     professionalId: string,
     ownerUserId: string,
+    projectId: string,
   ): Promise<PortfolioProjectPublic['viewer']> {
     const v = viewerOf(
       actor,
       ownerUserId,
       await this.viewerConversation(actor, professionalId),
       new Date(),
-      { blocked: await this.blockedWith(actor, ownerUserId) },
+      {
+        blocked: await this.blockedWith(actor, ownerUserId),
+        reportedAt: await this.reportedAt(actor, 'portfolio_project', projectId),
+      },
     );
     return v
       ? {
@@ -207,6 +212,21 @@ export class PublicService {
           reported_at: v.reported_at,
         }
       : null;
+  }
+
+  /** When the signed-in member reported this target, while the report is open (D-P10-25). */
+  private async reportedAt(
+    actor: Actor | undefined,
+    targetType: 'user' | 'portfolio_project',
+    targetId: string,
+  ): Promise<string | null> {
+    if (actor?.kind !== 'user') return null;
+    const [row] = await this.db.sql<{ at: string }[]>`
+      SELECT ${this.db.sql.unsafe(isoSql('created_at'))} AS at FROM reports
+       WHERE reporter_user_id = ${actor.userId} AND target_type = ${targetType}::report_target
+         AND target_id = ${targetId} AND status IN ('open', 'in_review')
+       ORDER BY created_at DESC LIMIT 1`;
+    return row?.at ?? null;
   }
 
   /** A block between the signed-in member and the profile's owner, either way (SAFETY-003). */
@@ -446,7 +466,7 @@ export class PublicService {
       },
       images: out,
       cover_image_id: coverIsPublic ? p.cover_image_id : (out[0]?.id ?? null),
-      viewer: await this.projectViewer(actor, p.pro_id, p.pro_user_id),
+      viewer: await this.projectViewer(actor, p.pro_id, p.pro_user_id, p.id),
     };
   }
 

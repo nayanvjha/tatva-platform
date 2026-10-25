@@ -17,7 +17,7 @@ Members control who can reach them and can tell Tatva about a problem:
 | 5.1 | Data, contracts and pure rules (T01 to T09) | IMPLEMENTED (this record) |
 | 5.2 | Blocks API (T10 to T13) | IMPLEMENTED (this record) |
 | 5.3 | Block effects (T14 to T18) | IMPLEMENTED (this record) |
-| 5.4 | Reports and auto-hide (T19 to T25) | NOT STARTED |
+| 5.4 | Reports and auto-hide (T19 to T25) | IMPLEMENTED (this record) |
 | 5.5 | Kit (T26 to T30) | NOT STARTED |
 | 5.6 | Entry points and host states (T31 to T37) | NOT STARTED |
 | 5.7 | Blocked people and author side (T38 to T41) | NOT STARTED |
@@ -121,3 +121,31 @@ A defect found by the sweep and fixed: `can_decline` stayed true across a block.
 - Fill `reported_by_me` (message reads), `ProfileViewer.reported_at` and the project viewer's `reported_at` through `viewerOf(..., facts.reportedAt)`.
 - A project hold is the status `held_for_review` only (D-P10-10); a photo hold is the file's `flagged` state plus `withholdPortfolioImage` (D-P10-11).
 - `NotificationService.emit` ignores rows with an actor across a block, so author notices (system, no actor) always go.
+
+## Phase 5.4 (25 October 2026): reports and the three-reporter hold
+
+| Task | What was built | Status |
+|---|---|---|
+| T19 `POST /reports` | `ReportsService` and the route in `SafetyController` (active members only, SRS rule 18). Targets resolved per type (D-P10-28, D-P10-49): a member's message in the caller's conversation, a public project or photo (or one held by reports), a person they share a conversation with or a public professional (`professional_id` names the owner, D-P10-26). Checks in order with one 404 body, `SELF_TARGET`, `REPORT_EXISTS` with `report_id` (race-safe), L-24 (D-P10-47). Severity from the reason (D-P10-08), high on held content (D-P10-48). Audit `report.create` with the note redacted, event `report_created` | IMPLEMENTED |
+| T20 Hold | At `auto_hide_distinct_reporters` distinct open reporters: a message gets `moderation_hidden_at` and NTF-33 (message review copy); a published project becomes `held_for_review` and gets NTF-15 (auto-hide copy); a photo's file becomes `flagged` with `withholdPortfolioImage` and the completeness refresh, and NTF-33 (photo review copy). Every open report on the target goes high with `auto_hidden_at`; one automated `hold` action with the most frequent reason; audit `moderation.auto_hide` (actor system). A person only gets the severity raise. Notices have no actor, so they reach the author whatever their blocks | IMPLEMENTED |
+| T21 Reporter facts | `Message.reported_by_me` on history and poll reads (`reportedByMe(me)`); `ProfileViewer.reported_at` and the project viewer's `reported_at` from the caller's open report (D-P10-25) | IMPLEMENTED |
+| T22 J-12 | `apps/worker/src/media/portfolio-hook.ts` writes one automated `hold` action (reason `unsafe_image`) per flagged portfolio image (D-P10-24) | IMPLEMENTED |
+| T23 Copyright | `ReportsService.copyrightHides(subject)` with `copyrightPublishingSuspended` from core (D-P10-29); unused until P14 | IMPLEMENTED |
+| T24 CLI | `apps/api/src/cli/safety.ts` `restore`, script `safety:cli` (D-P10-50) | IMPLEMENTED |
+| T25 Privacy | A canary note never reaches audit, events or notifications; event props exactly the documented keys | IMPLEMENTED |
+
+A finding recorded as D-P10-46: a message can only be reported by the other person in its conversation, so the message hold cannot be reached through the API in the MVP.
+
+### Tests added
+
+| Suite | Count | Covers |
+|---|---|---|
+| `reports.e2e.test.ts` | 10 | Idempotent replay, key reuse, missing key, 409 with the id; severity; 400 bodies (note for other, context, unknown target type, `professional_id` for content, note length); one 404 body for unknown message, someone else's message and an invisible person; 422 for own message, oneself and own project; L-24 with `Retry-After`; 401, 403 suspended and deletion pending, staff 401; the project hold (status, action, severities, 404 to others, profile list, NTF-15, audit, fourth reporter); the photo hold with the project kept published (NTF-33 copy); the message hold (under review for both, reported by the reporter, NTF-33 without actor, canary note, event keys); a person three times (severity only, no action, `reported_at` for the reporter only); the CLI (support refused, unknown, restore, reports stay open, second restore refused); the copyright count |
+| worker `portfolio.test.ts` | (extended) | The J-12 automated hold action, once across retries |
+| `route-coverage.test.ts` | (updated) | `POST /api/v1/reports` |
+
+### For phase 5.5
+
+- Contracts for the app: `CreateReport`, `ReportCreated`, `REPORT_EXISTS` details, `BlockCreated`, `BlockedUserPage`; reason labels, titles and the note rule from `@tatva/core` `safety.ts` (`REPORT_REASONS`, `reportTitle`, `reportNoteProblem`, `REPORT_NOTE_COUNTER_FROM`).
+- Reads the screens need: `ConversationSummary.read_only_reason`, `Message.hidden_state` and `reported_by_me`, `ProfileViewer.contact_disabled_reason` and `reported_at`, `PortfolioProjectPublic.viewer`.
+- The API answers `BLOCK_EXISTS` for a repeat block: the app shows it as success.

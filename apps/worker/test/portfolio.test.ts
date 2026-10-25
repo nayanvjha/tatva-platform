@@ -210,6 +210,20 @@ describe('J-12 portfolio hook (PORTFOLIO-013)', () => {
     await temp.sql.begin((tx) => runPortfolioHook(tx, file, 'flagged'));
     expect(await ntf14(pro.userId)).toHaveLength(1);
     expect(await holds(p)).toHaveLength(1);
+    // One automated hold action for P14's held images, kept once across retries (D-P10-24).
+    const actions = await temp.sql`
+      SELECT source, subject_user_id, action, reason_code, staff_id, report_id
+        FROM moderation_actions WHERE target_type = 'portfolio_image' AND target_id = ${image}`;
+    expect(actions).toEqual([
+      {
+        source: 'automated',
+        subject_user_id: pro.userId,
+        action: 'hold',
+        reason_code: 'unsafe_image',
+        staff_id: null,
+        report_id: null,
+      },
+    ]);
   });
 
   it('keeps a project with other ready photos published and still sends NTF-14', async () => {

@@ -59,6 +59,7 @@ import {
   MESSAGE_COLUMNS,
   blockedBetween,
   memberState,
+  reportedByMe,
   sideOf,
   toDetail,
   toMessage,
@@ -514,7 +515,7 @@ export class ConversationsService {
 
     if (query.since) {
       const rows = (await this.db.db.execute(sql`
-        SELECT ${MESSAGE_COLUMNS} FROM messages m
+        SELECT ${MESSAGE_COLUMNS}, ${reportedByMe(me)} FROM messages m
          WHERE m.conversation_id = ${id} AND m.created_at > ${query.since}::timestamptz
          ORDER BY m.created_at, m.id
          LIMIT ${Math.min(query.limit ?? POLL_MAX, POLL_MAX)}`)) as unknown as MessageRow[];
@@ -532,7 +533,7 @@ export class ConversationsService {
       ? sql`AND (m.created_at, m.id) < (${after.k[0] as string}::timestamptz, ${after.id}::uuid)`
       : sql``;
     const rows = (await this.db.db.execute(sql`
-      SELECT ${MESSAGE_COLUMNS},
+      SELECT ${MESSAGE_COLUMNS}, ${reportedByMe(me)},
              to_char(m.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS sort_at
         FROM messages m
        WHERE m.conversation_id = ${id} ${before}
