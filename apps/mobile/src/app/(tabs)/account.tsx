@@ -13,11 +13,13 @@ import { EmptyState } from '@/components/EmptyState';
 import { BottomSheet, Dialog } from '@/components/Overlays';
 import { SupportContact } from '@/components/Placeholder';
 import { RoleSwitchSheet } from '@/components/RoleSwitchSheet';
+import { BLOCKED } from '@/components/safety/copy';
 import { Screen } from '@/components/Screen';
 import { Banner, ErrorState } from '@/components/States';
 import { Text } from '@/components/Text';
 import { api, NetworkError } from '@/lib/api';
 import { useAppStatus } from '@/lib/app-status';
+import { onSafetyChange, safetyApi } from '@/lib/safety';
 import { NoContent, useAuth } from '@/lib/auth';
 import { useIsOffline } from '@/lib/connection';
 import { formatTime } from '@/lib/dates';
@@ -57,8 +59,9 @@ function ExternalRow({ title, path, dense }: { title: string; path: string; dens
  * Signed out: the sign-in entry. Signed in: A-09 Account and settings (account sheet), the
  * homeowner and the professional view: identity block, the role switch row for dual-role
  * accounts (A-07), groups You or Your profile, Role, Privacy, Help and Account, then "Log out"
- * and the version. Rows of later phases (Orders, Addresses, My AI designs, Notifications,
- * Blocked people) are not drawn until their screens exist.
+ * and the version. "Blocked people" sits under Privacy with its count, none at zero (P10,
+ * MVP-D-068). Rows of later phases (Orders, Addresses, My AI designs, Notifications) are not
+ * drawn until their screens exist.
  */
 export default function AccountScreen() {
   const { state: auth } = useAuth();
@@ -132,6 +135,32 @@ function AccountSettings({ me }: { me: Me }) {
   const [everywhereBusy, setEverywhereBusy] = useState(false);
   const [everywhereFailed, setEverywhereFailed] = useState(false);
   const [numberSheet, setNumberSheet] = useState(false);
+  // The Blocked people count (account 91, 113, 226): the first page's length, "20+" with more.
+  const [blocked, setBlocked] = useState<string | null>(null);
+  const [blockedVersion, setBlockedVersion] = useState(0);
+  useEffect(() => onSafetyChange(() => setBlockedVersion((v) => v + 1)), []);
+  useEffect(() => {
+    let active = true;
+    safetyApi
+      .blocks()
+      .then((page) => {
+        if (!active) return;
+        const n = page.data.length;
+        setBlocked(n === 0 ? null : page.next_cursor ? `${n}+` : String(n));
+      })
+      .catch(() => active && setBlocked(null));
+    return () => {
+      active = false;
+    };
+  }, [attempt, blockedVersion]);
+  const blockedRow = (
+    <ListRow
+      title={BLOCKED.title}
+      value={blocked ?? undefined}
+      accessibilityLabel={blocked ? `${BLOCKED.title}, ${blocked}` : BLOCKED.title}
+      onPress={() => router.push('/account/blocked')}
+    />
+  );
 
   useEffect(() => {
     let active = true;
@@ -350,6 +379,7 @@ function AccountSettings({ me }: { me: Me }) {
             dense
             onPress={() => router.push('/account/privacy')}
           />
+          {blockedRow}
         </RowGroup>
         {helpGroup}
         {accountGroup}
@@ -389,6 +419,7 @@ function AccountSettings({ me }: { me: Me }) {
         )}
         <RowGroup title="Privacy">
           <ListRow title="Privacy and consent" onPress={() => router.push('/account/privacy')} />
+          {blockedRow}
         </RowGroup>
         {helpGroup}
         {accountGroup}

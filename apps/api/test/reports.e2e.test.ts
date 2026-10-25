@@ -279,6 +279,8 @@ describe('three distinct reporters (SAFETY-006, SRS rule 20)', () => {
     const [p] = await h.db.sql<{ status: string; moderation_hidden_at: Date | null }[]>`
       SELECT status, moderation_hidden_at FROM portfolio_projects WHERE id = ${project.id}`;
     expect(p).toEqual({ status: 'held_for_review', moderation_hidden_at: null });
+    // The owner reads "Held for review", not "Removed by Tatva" (C-9, D-P10-10).
+    expect((await k.kit.detail(pro.token, project.id)).status).toBe('held_for_review');
     const actions = await h.db.sql`
       SELECT source, staff_id, action, reason_code, report_id, subject_user_id FROM moderation_actions
        WHERE target_type = 'portfolio_project' AND target_id = ${project.id}`;
@@ -353,6 +355,10 @@ describe('three distinct reporters (SAFETY-006, SRS rule 20)', () => {
       ).body,
     );
     expect(page.images.map((i) => i.id)).toEqual([project.images[1]!.id]);
+    // The author sees the photo as held for review, never as removed (C-9, D-P10-11).
+    const owner = await k.kit.detail(pro.token, project.id);
+    expect(owner.images.find((i) => i.id === photo.id)?.file_state.stage).toBe('held');
+    expect(owner.status).toBe('published');
     const [notice] = await h.db.sql<{ event_code: string; title: string; body: string }[]>`
       SELECT event_code, title, body FROM notifications
        WHERE user_id = ${pro.userId} AND event_code = 'NTF-33' AND entity_id = ${project.id}`;

@@ -98,6 +98,7 @@ export const BLOCKED = {
   unblocked: 'Unblocked',
   unblockFailed: "Couldn't unblock. Try again.",
   offline: 'Connect to make changes.',
+  showMore: 'Show more', // PROPOSED: the account sheet draws a long list, not its paging
   homeowner: 'Homeowner',
   formerMember: 'Former member',
 } as const;

@@ -20,7 +20,7 @@ Members control who can reach them and can tell Tatva about a problem:
 | 5.4 | Reports and auto-hide (T19 to T25) | IMPLEMENTED (this record) |
 | 5.5 | Kit (T26 to T30) | IMPLEMENTED (this record) |
 | 5.6 | Entry points and host states (T31 to T37) | IMPLEMENTED (this record) |
-| 5.7 | Blocked people and author side (T38 to T41) | NOT STARTED |
+| 5.7 | Blocked people and author side (T38 to T41) | IMPLEMENTED (this record) |
 | 5.8 | Verify, deploy, TestFlight, records (T42 to T48) | NOT STARTED |
 
 ## Phase 5.1 (25 October 2026): data, contracts and pure rules
@@ -200,3 +200,26 @@ API addition for D-P10-55: `CreateBlock` and `CreateReport` accept `conversation
 - `safetyApi.blocks(cursor)` and `unblockPerson(userId)` are ready for A-09 Blocked people; `BlockedPersonRow` and `UnblockDialog` are in the kit (5.5).
 - After an unblock call `unblockPerson`, which notifies `onSafetyChange` and refreshes the badge.
 - The author side: a held project already reads "Held for review" through the P6 mapping; check a held photo (file `flagged`) reads as held, not removed.
+
+## Phase 5.7 (25 October 2026): A-09 Blocked people, author side, appeal gate
+
+| Task | What was built | Status |
+|---|---|---|
+| T38 A-09 row | `app/(tabs)/account.tsx`: "Blocked people" in the Privacy group for both faces, with the count as its value and none at zero, read again after any block or unblock (D-P10-60); header comment updated | IMPLEMENTED |
+| T39 Blocked people | `app/account/blocked.tsx` (MVP-D-068): intro line, the member's own blocks newest first with `BlockedPersonRow`, loading skeletons, empty, load failed with Try again, the unblock Dialog with "Unblocking", the row leaving with "Unblocked", "Couldn't unblock. Try again.", offline with Unblock off, "Show more" for a long list (D-P10-61); unblocking notifies `onSafetyChange` and refreshes the badge | IMPLEMENTED |
+| T40 Author side and appeal | Held project and held photo read as held through the P6 owner views (D-P10-62), proved by API tests; the appeal stays a support contact behind the support address (D-P10-63) | IMPLEMENTED |
+| T41 Maestro | `apps/mobile/.maestro/blocked-people.yaml`, `maestro check-syntax` OK; not run | IMPLEMENTED |
+
+### Tests added
+
+| Suite | Count | Covers |
+|---|---|---|
+| `lib/blocked-people.test.tsx` | 8 | Default with the intro and the homeowner line; loading; empty; load failed and Try again; unblock with the confirm, the DELETE, the toast, the row leaving and the change notice; unblock failure; offline; Show more |
+| `lib/account-settings.test.tsx` | 2 | The row with a count and its route, no count at zero; a professional with "20+" |
+| API `reports.e2e.test.ts` | (extended) | The owner reads a reported project as `held_for_review` and a reported photo as stage `held` |
+
+### For phase 5.8
+
+- Part 5 is complete on the code side: verify (access sweep over the four routes, block sweep completeness, privacy), extend `scripts/staging-act.mjs` (`block`, `unblock`, `blocks`, `report`, `report-project`), push, TestFlight build 5, `PART-5-TEST-SCRIPT.md`, records.
+- The staging clean-up is `pnpm --filter @tatva/api safety:cli restore` (needs `DATABASE_URL`; on staging run through `railway run`).
+- The message hold cannot be reached with two people (D-P10-46): the test script shows the hold on a project or photo, with four or more test numbers (C-17).

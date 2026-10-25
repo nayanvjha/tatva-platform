@@ -1,0 +1,27 @@
+# Part 5 (P10 phase 5.7): a member opens Account, Blocked people, unblocks one person and sees
+# the toast; the list ends empty. Written, not run (founder rule, 24 Oct 2026); the founder walks
+# it on the iPhone (PART-5-TEST-SCRIPT.md).
+#
+# Run (signed in, with exactly one blocked person NAME):
+#   maestro test -e NAME="Meera Shah" apps/mobile/.maestro/blocked-people.yaml
+appId: in.tatva.app.development
+env:
+  METRO: http%3A%2F%2F127.0.0.1%3A8081
+---
+- runFlow: subflows/launch-dev-client.yaml
+
+- tapOn: 'Account'
+- scrollUntilVisible:
+    element: 'Blocked people.*'
+- tapOn: 'Blocked people.*'
+- assertVisible: "People you block can't message you. They aren't told."
+- tapOn: 'Unblock ${NAME}'
+- assertVisible: 'Unblock ${NAME}?'
+- tapOn:
+    text: 'Unblock'
+    index: 1
+- extendedWaitUntil:
+    visible: 'Unblocked'
+    timeout: 15000
+- assertVisible: "You haven't blocked anyone."
+- takeScreenshot: '5.7-a09-blocked-people-empty'

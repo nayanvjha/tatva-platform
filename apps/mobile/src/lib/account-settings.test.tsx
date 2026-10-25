@@ -116,6 +116,52 @@ describe('A-09 homeowner', () => {
     expect(screen.queryByText(/Switch to professional/)).toBeNull();
   });
 
+  it('Blocked people sits under Privacy with its count, none at zero (P10)', async () => {
+    const page =
+      (n: number, next: string | null = null) =>
+      () =>
+        Promise.resolve({
+          data: Array.from({ length: n }, (_, i) => ({
+            user_id: `00000000-0000-4000-8000-${String(900 + i).padStart(12, '0')}`,
+            display_name: `Person ${i}`,
+            is_professional: false,
+            avatar: null,
+            blocked_at: '2026-10-20T10:00:00.000Z',
+          })),
+          next_cursor: next,
+        });
+    serve(baseMe, { 'GET /blocks': page(2) });
+    const { unmount } = show(<AccountScreen />);
+    await screen.findByText('Priya Malhotra');
+    expect(await screen.findByLabelText('Blocked people, 2')).toBeTruthy();
+    fireEvent.press(screen.getByLabelText('Blocked people, 2'));
+    expect(mockPush).toHaveBeenCalledWith('/account/blocked');
+    unmount();
+    serve(baseMe, { 'GET /blocks': page(0) });
+    show(<AccountScreen />);
+    await screen.findByText('Priya Malhotra');
+    expect(await screen.findByLabelText('Blocked people')).toBeTruthy();
+    expect(screen.queryByLabelText(/Blocked people, /)).toBeNull();
+  });
+
+  it('a professional sees Blocked people too, "20+" with more pages', async () => {
+    serve(proMe, {
+      'GET /blocks': () =>
+        Promise.resolve({
+          data: Array.from({ length: 20 }, (_, i) => ({
+            user_id: `00000000-0000-4000-8000-${String(800 + i).padStart(12, '0')}`,
+            display_name: `Person ${i}`,
+            is_professional: false,
+            avatar: null,
+            blocked_at: '2026-10-20T10:00:00.000Z',
+          })),
+          next_cursor: 'more',
+        }),
+    });
+    show(<AccountScreen />);
+    expect(await screen.findByLabelText('Blocked people, 20+')).toBeTruthy();
+  });
+
   it('rows and the bell go where the sheet says', async () => {
     serve(baseMe);
     show(<AccountScreen />);
