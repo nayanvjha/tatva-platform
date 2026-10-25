@@ -30,8 +30,8 @@ describe('decodeThumbhashToDataUri', () => {
 
   it.each([null, undefined, '', 'not base64 at all !!!', 'AAAA'])(
     'gives null for missing or undecodable input (%p), so the sunken ground shows',
-    (bad) => {
-      expect(decodeThumbhashToDataUri(bad as string | null | undefined)).toBeNull();
+    (bad: string | null | undefined) => {
+      expect(decodeThumbhashToDataUri(bad)).toBeNull();
     },
   );
 });
