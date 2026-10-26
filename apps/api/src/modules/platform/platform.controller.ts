@@ -1,5 +1,5 @@
 import { Controller, Get, Header, HttpStatus, Inject, Res } from '@nestjs/common';
-import type { AppStatus, HealthLive, HealthReady } from '@tatva/contracts';
+import type { AppFlags, AppStatus, HealthLive, HealthReady } from '@tatva/contracts';
 import type { DbHandle } from '@tatva/db';
 import type { Response } from 'express';
 import type { Redis } from 'ioredis';
@@ -74,5 +74,20 @@ export class PlatformController {
       min_supported_version: versions.min_supported,
       latest_version: versions.latest,
     };
+  }
+
+  /**
+   * Amendment A switches (MB-2, D-MB2-03). A separate route instead of new `AppStatus` keys:
+   * installed builds parse `AppStatus` strictly and would fail on an unknown key. Cacheable 30 s.
+   */
+  @Get('app/flags')
+  @Public()
+  @Header('Cache-Control', 'public, max-age=30')
+  async flags(): Promise<AppFlags> {
+    const [canvas, boards] = await Promise.all([
+      this.settings.get(SETTING.canvasFeatures.key, SETTING.canvasFeatures.schema),
+      this.settings.get(SETTING.boardsFeatures.key, SETTING.boardsFeatures.schema),
+    ]);
+    return { canvas: canvas.enabled, boards: boards.enabled };
   }
 }

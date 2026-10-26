@@ -4,11 +4,15 @@ import {
   DiscoveryLaunchSetting,
   DiscoverySearchSetting,
   DiscoveryTimeoutsSetting,
+  FeatureSwitchSetting,
   LegacyVerificationRequirementsSetting,
   MaintenanceSetting,
+  MediaFeaturesSetting,
   MessagingLimitsSetting,
   PortfolioFeaturesSetting,
   PortfolioLimitsSetting,
+  PhashHammingSetting,
+  PublicDeliverySetting,
   SafetyLimitsSetting,
   VerificationRequirementsSetting,
   VerificationSlaHoursSetting,
@@ -57,6 +61,15 @@ export const SETTING = {
   safetyLimits: { key: 'limits.safety', schema: SafetyLimitsSetting },
   /** Hosts a call link may use (CONSULT-006, P12, D-P12-04; seed 001). */
   callLinkHosts: { key: 'consult.call_link_hosts', schema: CallLinkHostsSetting },
+  /** Amendment A switches (MB-2, AM-013, seed 008): exposed by GET /app/flags (D-MB2-03). */
+  canvasFeatures: { key: 'features.canvas', schema: FeatureSwitchSetting },
+  boardsFeatures: { key: 'features.boards', schema: FeatureSwitchSetting },
+  /** The J-12 feature steps and the J-33 pace (MB-2, seed 008); read by the worker too. */
+  mediaFeatures: { key: 'media.features', schema: MediaFeaturesSetting },
+  /** OD-04 option A (MB-2, D-MB2-08, seed 008): stream or redirect public derivatives. */
+  publicDelivery: { key: 'media.public_delivery', schema: PublicDeliverySetting },
+  /** Near-duplicate threshold in bits (MB-2, D-MB2-06, seed 008); MB-6 reuses it. */
+  phashHammingMax: { key: 'media.phash_hamming_max', schema: PhashHammingSetting },
   rateLimits: {
     key: 'limits.rate',
     schema: z

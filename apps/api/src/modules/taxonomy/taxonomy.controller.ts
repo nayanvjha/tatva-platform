@@ -5,6 +5,7 @@ import {
   type CategoryList,
   type LocalityList,
   type ServiceList,
+  type TagList,
 } from '@tatva/contracts';
 import type { Request, Response } from 'express';
 import { createHash } from 'node:crypto';
@@ -51,6 +52,24 @@ export class TaxonomyController {
     id: string,
   ): Promise<ServiceList> {
     return { data: await this.taxonomy.servicesOf(id) };
+  }
+
+  /** MB-2 vocabulary (21/04 section 5): public, 60 s, ETag like the categories list. */
+  @Get('taxonomy/tags')
+  @Public()
+  @Header('Cache-Control', 'public, max-age=60')
+  async tags(
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<TagList | undefined> {
+    const body = await this.taxonomy.activeTags();
+    const etag = `"${createHash('sha256').update(JSON.stringify(body)).digest('base64url').slice(0, 27)}"`;
+    res.setHeader('ETag', etag);
+    if (req.get('if-none-match') === etag) {
+      res.status(304);
+      return undefined;
+    }
+    return body;
   }
 
   @Get('locations')

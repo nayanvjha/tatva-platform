@@ -83,13 +83,60 @@ describe('seeds', () => {
     const [noticeCount] = await temp.sql<
       { n: number }[]
     >`SELECT count(*)::int AS n FROM legal_notices`;
-    expect(settingsCount?.n).toBe(28);
+    expect(settingsCount?.n).toBe(33);
     expect(noticeCount?.n).toBe(2);
     const [categories] = await temp.sql<{ active: number; total: number }[]>`
       SELECT count(*) FILTER (WHERE status = 'active')::int AS active, count(*)::int AS total FROM categories`;
     expect(categories).toEqual({ active: 15, total: 16 });
     const [localities] = await temp.sql<{ n: number }[]>`SELECT count(*)::int AS n FROM localities`;
     expect(localities?.n).toBe(26);
+  });
+
+  it('seeds vocabulary v1: 67 active tags in six kinds, with synonyms (MB-2)', async () => {
+    await seed(temp.sql);
+    const kinds = await temp.sql<{ kind: string; n: number }[]>`
+      SELECT kind::text, count(*)::int AS n FROM tags
+       WHERE introduced_in = 1 AND status = 'active' GROUP BY kind ORDER BY kind`;
+    expect(Object.fromEntries(kinds.map((k) => [k.kind, k.n]))).toEqual({
+      colour_family: 11,
+      feature: 10,
+      furniture: 20,
+      lighting: 6,
+      material: 12,
+      theme: 8,
+    });
+    const synonyms = await temp.sql<{ term: string; slug: string }[]>`
+      SELECT s.term::text, t.slug::text FROM tag_synonyms s JOIN tags t ON t.id = s.tag_id
+       WHERE s.term IN ('almirah', 'mandir', 'sunmica', 'jaali') ORDER BY s.term`;
+    expect(synonyms).toEqual([
+      { term: 'almirah', slug: 'wardrobe' },
+      { term: 'jaali', slug: 'partition-screen' },
+      { term: 'mandir', slug: 'mandir-unit' },
+      { term: 'sunmica', slug: 'laminate' },
+    ]);
+    const [olive] = await temp.sql<{ meta: { lab_centroid: number[]; hex_examples: string[] } }[]>`
+      SELECT meta FROM tags WHERE kind = 'colour_family' AND slug = 'olive'`;
+    expect(olive!.meta.lab_centroid).toHaveLength(3);
+    expect(olive!.meta.hex_examples).toContain('#6f7358');
+  });
+
+  it('seeds the MB-2 switches off and the public image bucket once (MB-2)', async () => {
+    await seed(temp.sql);
+    const rows = await temp.sql<{ key: string; value: unknown }[]>`
+      SELECT key, value FROM settings
+       WHERE key IN ('features.canvas', 'features.boards', 'media.features', 'media.public_delivery',
+                     'media.phash_hamming_max') ORDER BY key`;
+    expect(Object.fromEntries(rows.map((r) => [r.key, r.value]))).toEqual({
+      'features.boards': { enabled: false },
+      'features.canvas': { enabled: false },
+      'media.features': { enabled: true, backfill_batch: 200, backfill_per_minute: 300 },
+      'media.phash_hamming_max': 8,
+      'media.public_delivery': { mode: 'stream', legacy_302_for: ['display', 'thumb'] },
+    });
+    const [rate] = await temp.sql<{ v: number; otp: number }[]>`
+      SELECT (value->>'public_images_per_ip_min')::int AS v, (value->>'otp_per_phone_24h')::int AS otp
+        FROM settings WHERE key = 'limits.rate'`;
+    expect(rate).toEqual({ v: 600, otp: 10 });
   });
 
   it('seeds the portfolio switches with pairing off', async () => {
