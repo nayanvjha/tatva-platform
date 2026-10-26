@@ -337,6 +337,19 @@ importers:
         specifier: ^3.2.4
         version: 3.2.7(@types/node@22.20.4)(jsdom@20.0.3)(lightningcss@1.33.0)(terser@5.51.2)(yaml@2.9.1)
 
+  packages/ai:
+    dependencies:
+      '@tatva/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      zod:
+        specifier: ^4.1.12
+        version: 4.6.5
+    devDependencies:
+      vitest:
+        specifier: ^3.2.4
+        version: 3.2.7(@types/node@22.20.4)(jsdom@20.0.3)(lightningcss@1.33.0)(terser@5.51.2)(yaml@2.9.1)
+
   packages/contracts:
     dependencies:
       '@asteasolutions/zod-to-openapi':
