@@ -42,6 +42,7 @@ describe('migrations', () => {
       '0015',
       '0016',
       '0017',
+      '0018',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });
@@ -87,7 +88,7 @@ describe('seeds', () => {
     const [noticeCount] = await temp.sql<
       { n: number }[]
     >`SELECT count(*)::int AS n FROM legal_notices`;
-    expect(settingsCount?.n).toBe(37);
+    expect(settingsCount?.n).toBe(40);
     expect(noticeCount?.n).toBe(2);
     const [categories] = await temp.sql<{ active: number; total: number }[]>`
       SELECT count(*) FILTER (WHERE status = 'active')::int AS active, count(*)::int AS total FROM categories`;
@@ -1612,5 +1613,81 @@ describe('0017 ideas (MB-4)', () => {
              (value->>'ideas_detail_per_min')::int AS d
         FROM settings WHERE key = 'limits.rate'`;
     expect(rate).toEqual({ g: 60, m: 300, d: 120 });
+  });
+});
+
+describe('0018 content operations (MB-6)', () => {
+  const insertRequest = (kind: string, reference: string | null, targetId: string) => temp.sql`
+    INSERT INTO removal_requests (target_kind, target_id, kind, reference, received_at, due_at)
+    VALUES ('file', ${targetId}, ${kind}::removal_kind, ${reference},
+            '2026-10-27T10:00:00Z', '2026-10-27T13:00:00Z')
+    RETURNING id`;
+
+  it('adds the board report target and the Ideas moderation actions', async () => {
+    const rows = await temp.sql<{ v: string }[]>`
+      SELECT unnest(enum_range(NULL::report_target))::text AS v
+      UNION ALL SELECT unnest(enum_range(NULL::moderation_action_type))::text`;
+    const values = rows.map((r) => r.v);
+    expect(values).toContain('board');
+    expect(values).toContain('ideas_exclude');
+    expect(values).toContain('ideas_include');
+  });
+
+  it('a government order needs its reference; one open case per target and kind', async () => {
+    const target = '00000000-0000-4000-8000-000000001801';
+    await expect(insertRequest('government_order', null, target)).rejects.toThrow(
+      /removal_order_ref_ck/,
+    );
+    await insertRequest('government_order', 'ORDER-1', target);
+    await expect(insertRequest('government_order', 'ORDER-2', target)).rejects.toThrow(
+      /removal_requests_open_uq/,
+    );
+    // A different kind on the same target is its own case.
+    await insertRequest('ncii', null, target);
+  });
+
+  it('stores no overdue column and keeps resolution and status consistent', async () => {
+    const cols = await temp.sql<{ column_name: string }[]>`
+      SELECT column_name FROM information_schema.columns WHERE table_name = 'removal_requests'`;
+    expect(cols.map((c) => c.column_name)).not.toContain('overdue');
+    const [r] = await insertRequest('other', null, '00000000-0000-4000-8000-000000001802');
+    await expect(
+      temp.sql`UPDATE removal_requests SET status = 'resolved' WHERE id = ${r!.id}`,
+    ).rejects.toThrow(/removal_resolved_ck|removal_ack_ck/);
+  });
+
+  it('grants: staff write cases, the worker reads them, the member app sees nothing', async () => {
+    const [p] = await temp.sql<Record<string, boolean>[]>`
+      SELECT has_table_privilege('tatva_admin', 'removal_requests', 'UPDATE') AS admin_update,
+             has_table_privilege('tatva_admin', 'removed_fingerprints', 'INSERT') AS admin_fp,
+             has_table_privilege('tatva_admin', 'removed_fingerprints', 'DELETE') AS admin_fp_delete,
+             has_table_privilege('tatva_worker', 'removal_requests', 'SELECT') AS worker_read,
+             has_table_privilege('tatva_worker', 'removal_requests', 'UPDATE') AS worker_update,
+             has_table_privilege('tatva_worker', 'removed_fingerprints', 'SELECT') AS worker_fp,
+             has_table_privilege('tatva_app', 'removal_requests', 'SELECT') AS app_read,
+             has_table_privilege('tatva_app', 'removed_fingerprints', 'SELECT') AS app_fp`;
+    expect(p).toEqual({
+      admin_update: true,
+      admin_fp: true,
+      admin_fp_delete: false,
+      worker_read: true,
+      worker_update: false,
+      worker_fp: true,
+      app_read: false,
+      app_fp: false,
+    });
+  });
+
+  it('seeds the rights clocks and keeps licensed content off', async () => {
+    await seed(temp.sql);
+    const rows = await temp.sql<{ key: string; value: unknown }[]>`
+      SELECT key, value FROM settings
+       WHERE key IN ('moderation.rights_ack_hours', 'moderation.rights_resolve_hours',
+                     'features.licensed_content') ORDER BY key`;
+    expect(rows).toEqual([
+      { key: 'features.licensed_content', value: { enabled: false } },
+      { key: 'moderation.rights_ack_hours', value: 24 },
+      { key: 'moderation.rights_resolve_hours', value: 72 },
+    ]);
   });
 });

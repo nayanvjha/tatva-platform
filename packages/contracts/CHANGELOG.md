@@ -280,3 +280,17 @@ Records every contract change with date and reason (08 §1.18).
 - `IdeasQuery.cursor` accepts up to 2048 characters (a search cursor carries its filters and text).
 - No new error code: the text rules answer `VALIDATION_FAILED` (rule `digits_not_allowed`, as P8),
   a statement timeout answers `SERVICE_UNAVAILABLE`, an ineligible seed `IDEA_NOT_FOUND`.
+
+## 0.29.0 (27 October 2026, MB-6 content operations)
+
+- `content.ts` (admin realm, not in the member OpenAPI): `LicenceId`, `RightsRecord` (the single
+  definition of `files.rights`, 21/07 section 9.1), `UpdateFileRights`, `FileRightsResult`;
+  `AdminStyle`, `AdminStyleList`, `AdminStylesQuery`, `CreateStyle`, `UpdateStyle`, `RetireStyle`;
+  `IdeasExclusionResult`, `AdminIdeasQuery`, `AdminIdeaRow`, `AdminIdeaList`; `DuplicateHint`;
+  `RemovalTargetKind`, `RemovalKind`, `RemovalStatus`, `RemovalResolution`, `CreateRemovalRequest`,
+  `ResolveRemovalRequest`, `RemovalRequest` (with the derived `overdue`), `AdminRemovalQuery`,
+  `RemovalRequestList`; `FileTagRemoveResult`; `RightsClockSetting`.
+- `AdminReviewItem.duplicate_of` (exact and near hints) and `AdminReviewQuery` (`filter=duplicates`).
+- `ReportTarget` gains `board` (member route `POST /reports`): a board shared into a conversation the
+  reporter belongs to; no auto-hide.
+- Errors `STYLE_IN_USE` 409, `RIGHTS_INCOMPLETE` 422, `REMOVAL_REQUEST_EXISTS` 409, `TAG_NOT_FOUND` 404.

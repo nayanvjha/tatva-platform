@@ -987,6 +987,8 @@ export const reportTarget = pgEnum('report_target', [
   'message',
   'portfolio_project',
   'portfolio_image',
+  // 0018 (MB-6): a board shared into a conversation the reporter belongs to.
+  'board',
 ]);
 export const reportReason = pgEnum('report_reason', [
   'spam',
@@ -1017,6 +1019,9 @@ export const moderationActionType = pgEnum('moderation_action_type', [
   'reinstate',
   'suspend_publishing',
   'reinstate_publishing',
+  // 0018 (MB-6): Ideas exclusion for the P14 staff queue.
+  'ideas_exclude',
+  'ideas_include',
 ]);
 
 /** A member's block of another member, both ways in effect (07 §3.12.1, migration 0011, P10). */
@@ -1388,6 +1393,59 @@ export const portfolioProjectStyles = pgTable(
   (t) => [primaryKey({ columns: [t.projectId, t.styleId] })],
 );
 
+
+/** Tables created by migration 0018 (batch M11 content operations, MB-6). */
+export const M11_CONTENT_TABLES = ['removal_requests', 'removed_fingerprints'] as const;
+
+export const removalTargetKind = pgEnum('removal_target_kind', ['file', 'portfolio_project', 'board']);
+export const removalKind = pgEnum('removal_kind', [
+  'government_order',
+  'ncii',
+  'rights_holder',
+  'owner_withdrawal',
+  'other',
+]);
+export const removalRequestStatus = pgEnum('removal_request_status', [
+  'open',
+  'acknowledged',
+  'resolved',
+]);
+export const removalResolution = pgEnum('removal_resolution', [
+  'removed',
+  'rejected_with_reason',
+  'withdrawn',
+]);
+
+/** A takedown case on the legal clock (21/07 section 9.3); "overdue" is derived, never stored. */
+export const removalRequests = pgTable('removal_requests', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  targetKind: removalTargetKind('target_kind').notNull(),
+  targetId: uuid('target_id').notNull(),
+  kind: removalKind('kind').notNull(),
+  reference: text('reference'),
+  receivedAt: tstz('received_at').notNull(),
+  dueAt: tstz('due_at').notNull(),
+  acknowledgeDueAt: tstz('acknowledge_due_at'),
+  acknowledgedAt: tstz('acknowledged_at'),
+  resolvedAt: tstz('resolved_at'),
+  resolution: removalResolution('resolution'),
+  resolutionNote: text('resolution_note'),
+  status: removalRequestStatus('status').notNull().default('open'),
+  staffId: uuid('staff_id').references(() => staff.id, { onDelete: 'restrict' }),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+});
+
+/** Hashes of removed content; J-12 holds a re-upload that matches (MB-6). No bytes, no names. */
+export const removedFingerprints = pgTable('removed_fingerprints', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  sha256: text('sha256').notNull(),
+  phash: bigint('phash', { mode: 'bigint' }),
+  removalRequestId: uuid('removal_request_id')
+    .notNull()
+    .references(() => removalRequests.id, { onDelete: 'restrict' }),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+});
+
 export const ALL_TABLES = [
   ...M1_TABLES,
   ...M2_AUTH_TABLES,
@@ -1404,4 +1462,5 @@ export const ALL_TABLES = [
   ...M10_VISUAL_FOUNDATION_TABLES,
   ...M10_BOARD_TABLES,
   ...M10_IDEAS_TABLES,
+  ...M11_CONTENT_TABLES,
 ] as const;

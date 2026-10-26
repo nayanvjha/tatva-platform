@@ -17,6 +17,7 @@ import {
   PortfolioLimitsSetting,
   PhashHammingSetting,
   PublicDeliverySetting,
+  RightsClockSetting,
   SafetyLimitsSetting,
   VerificationRequirementsSetting,
   VerificationSlaHoursSetting,
@@ -81,6 +82,11 @@ export const SETTING = {
   publicDelivery: { key: 'media.public_delivery', schema: PublicDeliverySetting },
   /** Near-duplicate threshold in bits (MB-2, D-MB2-06, seed 008); MB-6 reuses it. */
   phashHammingMax: { key: 'media.phash_hamming_max', schema: PhashHammingSetting },
+  /** MB-6 removal clocks for rights-holder notices (PROPOSED 24 and 72, counsel to confirm). */
+  rightsAckHours: { key: 'moderation.rights_ack_hours', schema: RightsClockSetting },
+  rightsResolveHours: { key: 'moderation.rights_resolve_hours', schema: RightsClockSetting },
+  /** MB-6 OD-01 option B switch; off, nothing external is loaded and J-34 exits at once. */
+  licensedContent: { key: 'features.licensed_content', schema: FeatureSwitchSetting },
   rateLimits: {
     key: 'limits.rate',
     schema: z

@@ -29,7 +29,14 @@ export type SafetyLimitsSetting = z.infer<typeof SafetyLimitsSetting>;
 // Enums (07 §4, migration 0011)
 
 /** MVP-D-057. Amendment A adds board and AI output targets with its own migrations. */
-export const ReportTarget = z.enum(['user', 'message', 'portfolio_project', 'portfolio_image']);
+/** `board` (MB-6): a board shared into a conversation the reporter belongs to. */
+export const ReportTarget = z.enum([
+  'user',
+  'message',
+  'portfolio_project',
+  'portfolio_image',
+  'board',
+]);
 export type ReportTarget = z.infer<typeof ReportTarget>;
 
 /** MVP-D-073, in the A-22 order. */

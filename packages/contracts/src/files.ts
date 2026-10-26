@@ -126,6 +126,21 @@ export const AdminReviewItem = z
       .object({ id: z.uuid(), title: z.string(), status: PortfolioStatus })
       .strict()
       .nullable(),
+    /**
+     * MB-6 duplicate hints (prompt 07 section 5.3): an `exact` sha256 match with another clean
+     * file of a different owner, or a `near` pHash match within `media.phash_hamming_max` bits.
+     */
+    duplicate_of: z
+      .array(
+        z
+          .object({
+            file_id: z.uuid(),
+            kind: z.enum(['exact', 'near']),
+            distance: z.number().int().min(0).max(64),
+          })
+          .strict(),
+      )
+      .default([]),
   })
   .strict();
 export type AdminReviewItem = z.infer<typeof AdminReviewItem>;
@@ -133,6 +148,12 @@ export type AdminReviewItem = z.infer<typeof AdminReviewItem>;
 export const AdminReviewList = z
   .object({ data: z.array(AdminReviewItem), total: z.number().int().min(0) })
   .strict();
+
+/** `GET /admin/files/review?filter=duplicates` keeps only items with a duplicate hint (MB-6). */
+export const AdminReviewQuery = z
+  .object({ filter: z.enum(['all', 'duplicates']).default('all') })
+  .strict();
+export type AdminReviewQuery = z.infer<typeof AdminReviewQuery>;
 export type AdminReviewList = z.infer<typeof AdminReviewList>;
 
 /** `POST /admin/files/{id}/moderation`: approve makes the image usable; remove keeps it private. */
