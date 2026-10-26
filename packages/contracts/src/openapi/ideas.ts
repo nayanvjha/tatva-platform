@@ -1,5 +1,13 @@
 import type { OpenAPIRegistry, ResponseConfig } from '@asteasolutions/zod-to-openapi';
-import { IdeaDetail, IdeaList, IdeasQuery, StyleList } from '../ideas';
+import {
+  IdeaDetail,
+  IdeaList,
+  IdeasQuery,
+  IdeasSearchBody,
+  IdeasSearchResult,
+  RelatedIdeas,
+  StyleList,
+} from '../ideas';
 import { PortfolioIdeasTags } from '../portfolio';
 import { z } from '../zod';
 
@@ -17,6 +25,8 @@ export function registerIdeas(registry: OpenAPIRegistry, { error, requestIdHeade
   const detail = registry.register('IdeaDetail', IdeaDetail);
   const styles = registry.register('StyleList', StyleList);
   const tagsState = registry.register('PortfolioIdeasTags', PortfolioIdeasTags);
+  const searchResult = registry.register('IdeasSearchResult', IdeasSearchResult);
+  const related = registry.register('RelatedIdeas', RelatedIdeas);
   const json = (schema: z.ZodType) => ({ content: { 'application/json': { schema } } });
   const ok = (description: string, schema: z.ZodType) => ({
     description,
@@ -53,6 +63,40 @@ export function registerIdeas(registry: OpenAPIRegistry, { error, requestIdHeade
       200: ok('The idea', detail),
       404: error('IDEA_NOT_FOUND (ineligible, unknown or Ideas off)'),
       429: error('RATE_LIMITED'),
+    },
+  });
+
+  registry.registerPath({
+    method: 'post',
+    path: '/ideas/search',
+    operationId: 'searchIdeas',
+    summary: 'Search Ideas (C-03): recognised words become chips, the rest is matched by trigrams',
+    tags: ['Ideas'],
+    security: optional,
+    request: { body: json(IdeasSearchBody) },
+    responses: {
+      200: ok('A page of matching ideas with what the search understood', searchResult),
+      400: error('INVALID_CURSOR'),
+      404: error('Ideas off'),
+      422: error('VALIDATION_FAILED (text length, digits_not_allowed)'),
+      429: error('RATE_LIMITED (guest 60 per minute per IP, member 300)'),
+      503: error('SERVICE_UNAVAILABLE (statement timeout)'),
+    },
+  });
+
+  registry.registerPath({
+    method: 'get',
+    path: '/ideas/{id}/related',
+    operationId: 'getRelatedIdeas',
+    summary: 'Related ideas for C-02: same room, then shared styles, then trade, then area',
+    tags: ['Ideas'],
+    security: optional,
+    request: { params: z.object({ id: z.uuid() }) },
+    responses: {
+      200: ok('Up to 8 related ideas (empty when the rail is switched off)', related),
+      404: error('IDEA_NOT_FOUND (ineligible, unknown or Ideas off)'),
+      429: error('RATE_LIMITED'),
+      503: error('SERVICE_UNAVAILABLE (statement timeout)'),
     },
   });
 

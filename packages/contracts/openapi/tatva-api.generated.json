@@ -10343,6 +10343,546 @@
           "images"
         ],
         "additionalProperties": false
+      },
+      "IdeasSearchResult": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "project_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "project_title": {
+                  "type": "string"
+                },
+                "professional": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "slug": {
+                      "type": "string"
+                    },
+                    "display_name": {
+                      "type": "string"
+                    },
+                    "verified": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "slug",
+                    "display_name",
+                    "verified"
+                  ],
+                  "additionalProperties": false
+                },
+                "image": {
+                  "type": "object",
+                  "properties": {
+                    "file_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "display": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "thumb": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "w400": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "w800": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "width": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "exclusiveMinimum": 0
+                    },
+                    "height": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "exclusiveMinimum": 0
+                    },
+                    "placeholder_hash": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "alt": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "file_id",
+                    "display",
+                    "thumb",
+                    "w400",
+                    "w800",
+                    "width",
+                    "height",
+                    "placeholder_hash",
+                    "alt"
+                  ],
+                  "additionalProperties": false
+                },
+                "room_type": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "living",
+                    "bedroom",
+                    "master_bedroom",
+                    "kids_bedroom",
+                    "kitchen",
+                    "dining",
+                    "bathroom",
+                    "balcony",
+                    "study",
+                    "pooja",
+                    "foyer",
+                    "utility",
+                    "other",
+                    null
+                  ]
+                },
+                "styles": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "slug": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "slug",
+                      "name"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "maxItems": 2
+                },
+                "caption": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 300
+                },
+                "is_main": {
+                  "type": "boolean"
+                },
+                "pair": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "key": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "role": {
+                      "type": "string",
+                      "enum": [
+                        "before",
+                        "after"
+                      ]
+                    },
+                    "with_image_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "required": [
+                    "key",
+                    "role",
+                    "with_image_id"
+                  ],
+                  "additionalProperties": false
+                },
+                "published_at": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              },
+              "required": [
+                "id",
+                "project_id",
+                "project_title",
+                "professional",
+                "image",
+                "room_type",
+                "styles",
+                "caption",
+                "is_main",
+                "pair",
+                "published_at"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "meta": {
+            "type": "object",
+            "properties": {
+              "thin_supply": {
+                "type": "boolean"
+              },
+              "styles_active": {
+                "type": "boolean"
+              },
+              "interpreted": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "room",
+                        "style",
+                        "trade",
+                        "area",
+                        "material",
+                        "furniture",
+                        "lighting",
+                        "feature",
+                        "theme",
+                        "colour_family"
+                      ]
+                    },
+                    "slug": {
+                      "type": "string"
+                    },
+                    "label": {
+                      "type": "string"
+                    },
+                    "source": {
+                      "type": "string",
+                      "enum": [
+                        "exact",
+                        "synonym"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "slug",
+                    "label",
+                    "source"
+                  ],
+                  "additionalProperties": false
+                },
+                "maxItems": 12
+              },
+              "residual": {
+                "type": "string",
+                "maxLength": 100
+              },
+              "result_count": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "truncated": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "thin_supply",
+              "styles_active",
+              "interpreted",
+              "residual",
+              "result_count",
+              "truncated"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "data",
+          "next_cursor",
+          "meta"
+        ],
+        "additionalProperties": false
+      },
+      "RelatedIdeas": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "project_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "project_title": {
+                  "type": "string"
+                },
+                "professional": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "slug": {
+                      "type": "string"
+                    },
+                    "display_name": {
+                      "type": "string"
+                    },
+                    "verified": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "slug",
+                    "display_name",
+                    "verified"
+                  ],
+                  "additionalProperties": false
+                },
+                "image": {
+                  "type": "object",
+                  "properties": {
+                    "file_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "display": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "thumb": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "w400": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "w800": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "width": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "exclusiveMinimum": 0
+                    },
+                    "height": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "exclusiveMinimum": 0
+                    },
+                    "placeholder_hash": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "alt": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "file_id",
+                    "display",
+                    "thumb",
+                    "w400",
+                    "w800",
+                    "width",
+                    "height",
+                    "placeholder_hash",
+                    "alt"
+                  ],
+                  "additionalProperties": false
+                },
+                "room_type": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "living",
+                    "bedroom",
+                    "master_bedroom",
+                    "kids_bedroom",
+                    "kitchen",
+                    "dining",
+                    "bathroom",
+                    "balcony",
+                    "study",
+                    "pooja",
+                    "foyer",
+                    "utility",
+                    "other",
+                    null
+                  ]
+                },
+                "styles": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "slug": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "slug",
+                      "name"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "maxItems": 2
+                },
+                "caption": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 300
+                },
+                "is_main": {
+                  "type": "boolean"
+                },
+                "pair": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "key": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "role": {
+                      "type": "string",
+                      "enum": [
+                        "before",
+                        "after"
+                      ]
+                    },
+                    "with_image_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "required": [
+                    "key",
+                    "role",
+                    "with_image_id"
+                  ],
+                  "additionalProperties": false
+                },
+                "published_at": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              },
+              "required": [
+                "id",
+                "project_id",
+                "project_title",
+                "professional",
+                "image",
+                "room_type",
+                "styles",
+                "caption",
+                "is_main",
+                "pair",
+                "published_at"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 8
+          },
+          "seed_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "tiers_used": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 3
+            }
+          }
+        },
+        "required": [
+          "data",
+          "seed_id",
+          "tiers_used"
+        ],
+        "additionalProperties": false
       }
     },
     "parameters": {}
@@ -20352,6 +20892,317 @@
           },
           "429": {
             "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ideas/search": {
+      "post": {
+        "operationId": "searchIdeas",
+        "summary": "Search Ideas (C-03): recognised words become chips, the rest is matched by trigrams",
+        "tags": [
+          "Ideas"
+        ],
+        "security": [
+          {},
+          {
+            "session": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "q": {
+                    "type": "string",
+                    "maxLength": 400
+                  },
+                  "filters": {
+                    "type": "object",
+                    "properties": {
+                      "room": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "enum": [
+                            "living",
+                            "bedroom",
+                            "master_bedroom",
+                            "kids_bedroom",
+                            "kitchen",
+                            "dining",
+                            "bathroom",
+                            "balcony",
+                            "study",
+                            "pooja",
+                            "foyer",
+                            "utility",
+                            "other"
+                          ]
+                        },
+                        "maxItems": 13
+                      },
+                      "style": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100,
+                          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+                        },
+                        "maxItems": 2
+                      },
+                      "category": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100,
+                        "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+                      },
+                      "locality": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100,
+                          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+                        },
+                        "maxItems": 5
+                      },
+                      "pairs_only": {
+                        "type": "boolean"
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "cursor": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2048
+                  },
+                  "limit": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 50
+                  }
+                },
+                "required": [
+                  "q"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "A page of matching ideas with what the search understood",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdeasSearchResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_CURSOR",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ideas off",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED (text length, digits_not_allowed)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED (guest 60 per minute per IP, member 300)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "SERVICE_UNAVAILABLE (statement timeout)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ideas/{id}/related": {
+      "get": {
+        "operationId": "getRelatedIdeas",
+        "summary": "Related ideas for C-02: same room, then shared styles, then trade, then area",
+        "tags": [
+          "Ideas"
+        ],
+        "security": [
+          {},
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Up to 8 related ideas (empty when the rail is switched off)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RelatedIdeas"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "IDEA_NOT_FOUND (ineligible, unknown or Ideas off)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "SERVICE_UNAVAILABLE (statement timeout)",
             "headers": {
               "X-Request-Id": {
                 "schema": {

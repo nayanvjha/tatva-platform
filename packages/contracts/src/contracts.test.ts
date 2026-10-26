@@ -73,7 +73,7 @@ describe('schemas', () => {
 });
 
 describe('openapi', () => {
-  it('generates a 3.1 document with the P1, P6, P7, P8, P9, P10, P11, MB-2, MB-3 and MB-4 paths', () => {
+  it('generates a 3.1 document with the P1, P6, P7, P8, P9, P10, P11, MB-2, MB-3, MB-4 and MB-5 paths', () => {
     const doc = buildOpenApiDocument();
     expect(doc.openapi).toBe('3.1.0');
     expect(Object.keys(doc.paths ?? {}).sort()).toEqual([
@@ -105,7 +105,9 @@ describe('openapi', () => {
       '/health/ready',
       '/home',
       '/ideas',
+      '/ideas/search',
       '/ideas/{id}',
+      '/ideas/{id}/related',
       '/leads',
       '/me/badges',
       '/me/devices',

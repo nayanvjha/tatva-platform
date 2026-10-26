@@ -161,6 +161,36 @@ describe('seeds', () => {
     expect(rate).toEqual({ v: 60, images: 600 });
   });
 
+  it('seeds the Ideas search and related settings, buckets and search words once (MB-5)', async () => {
+    await seed(temp.sql);
+    await seed(temp.sql);
+    const rows = await temp.sql<{ key: string; value: unknown }[]>`
+      SELECT key, value FROM settings WHERE key IN ('ideas.search', 'ideas.related') ORDER BY key`;
+    expect(Object.fromEntries(rows.map((r) => [r.key, r.value]))).toEqual({
+      'ideas.related': { per_project: 1, per_professional: 2, page: 8, enabled: true },
+      'ideas.search': {
+        min_chars: 2,
+        max_chars: 100,
+        similarity_threshold: 0.3,
+        word_similarity_threshold: 0.6,
+        statement_timeout_ms: 2000,
+      },
+    });
+    const [rate] = await temp.sql<{ g: number; m: number; r: number }[]>`
+      SELECT (value->>'ideas_search_guest_per_min')::int AS g, (value->>'ideas_search_member_per_min')::int AS m,
+             (value->>'ideas_related_per_min')::int AS r FROM settings WHERE key = 'limits.rate'`;
+    expect(rate).toEqual({ g: 60, m: 300, r: 120 });
+    const words = await temp.sql<{ term: string; slug: string }[]>`
+      SELECT s.term::text, t.slug::text FROM tag_synonyms s JOIN tags t ON t.id = s.tag_id
+       WHERE s.term IN ('jhoomar', 'akhrot', 'shoe rack', 'vastu') ORDER BY s.term`;
+    expect(words).toEqual([
+      { term: 'akhrot', slug: 'walnut' },
+      { term: 'jhoomar', slug: 'chandelier' },
+      { term: 'shoe rack', slug: 'shoe-cabinet' },
+      { term: 'vastu', slug: 'vastu-aware' },
+    ]);
+  });
+
   it('seeds the portfolio switches with pairing off', async () => {
     const [row] = await temp.sql<
       { value: unknown }[]

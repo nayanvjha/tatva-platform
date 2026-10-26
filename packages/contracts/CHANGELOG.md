@@ -268,3 +268,14 @@ Records every contract change with date and reason (08 §1.18).
 - `UpdatePortfolioProject` gains `style_ids` (at most 2) and `show_in_ideas`;
   `UpdatePortfolioImage` gains `room_type`. Project responses are unchanged (D-MB4-06).
 - Errors `IDEA_NOT_FOUND` 404, `STYLE_LIMIT` 422, `STYLE_NOT_ACTIVE` 422.
+
+## 0.28.0 (26 October 2026, MB-5 search and related ideas)
+
+- `ideas.ts`: `IdeasSearchFilters`, `IdeasSearchBody` (text in the body only, 2 to 100 characters,
+  never six digits in a row; optional cursor for later pages), `Chip`, `IdeasSearchResult` with
+  `meta.interpreted`, `meta.residual`, `meta.result_count`, `meta.truncated`, `RelatedIdeas`,
+  `IdeasSearchSetting`, `IdeasRelatedSetting`.
+- Routes: `POST /ideas/search`, `GET /ideas/{id}/related`. `GET /ideas` also accepts a cursor from a
+  search answer and continues that search (the cursor carries the interpreted filters and text).
+- No new error code: the text rules answer `VALIDATION_FAILED` (rule `digits_not_allowed`, as P8),
+  a statement timeout answers `SERVICE_UNAVAILABLE`, an ineligible seed `IDEA_NOT_FOUND`.

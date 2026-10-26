@@ -30,3 +30,23 @@ describe('ideas contracts (MB-4)', () => {
     expect(UpdatePortfolioProject.safeParse({ style_ids: [...ids, ids[0]] }).success).toBe(false);
   });
 });
+
+describe('Ideas search contracts (MB-5)', () => {
+  it('normalises the text and refuses six digits in a row', async () => {
+    const { IdeasSearchBody } = await import('./ideas');
+    expect(IdeasSearchBody.parse({ q: '  Warm   Wooden ' }).q).toBe('warm wooden');
+    expect(IdeasSearchBody.safeParse({ q: 'call 9876543210' }).success).toBe(false);
+    expect(IdeasSearchBody.safeParse({ q: 'a' }).success).toBe(false);
+    expect(IdeasSearchBody.safeParse({ q: 'x'.repeat(101) }).success).toBe(false);
+    expect(IdeasSearchBody.safeParse({ q: 'kitchen', extra: 1 }).success).toBe(false);
+  });
+  it('caps related ideas at eight', async () => {
+    const { RelatedIdeas } = await import('./ideas');
+    const bad = {
+      data: Array.from({ length: 9 }, () => ({})),
+      seed_id: crypto.randomUUID(),
+      tiers_used: [],
+    };
+    expect(RelatedIdeas.safeParse(bad).success).toBe(false);
+  });
+});

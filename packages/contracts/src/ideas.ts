@@ -1,3 +1,4 @@
+import { SearchText } from './discovery';
 import { ImagePair, RoomType } from './portfolio';
 import { z } from './zod';
 
@@ -152,3 +153,109 @@ export const IdeasFeedSetting = z
   })
   .passthrough();
 export type IdeasFeedSetting = z.infer<typeof IdeasFeedSetting>;
+
+// ---------------------------------------------------------------------------------------------
+// MB-5 search and related ideas (prompt 06 section 8.3; 21/08 B.2, B.3, C.1)
+
+/** Filters sent with a search, as JSON (the same set as `IdeasQuery`, without paging). */
+export const IdeasSearchFilters = z
+  .object({
+    room: z.array(RoomType).max(IDEAS_PAGE.max_rooms).optional(),
+    style: z.array(slug).max(IDEAS_PAGE.max_styles).optional(),
+    category: slug.optional(),
+    locality: z.array(slug).max(IDEAS_PAGE.max_localities).optional(),
+    pairs_only: z.boolean().optional(),
+  })
+  .strict();
+export type IdeasSearchFilters = z.infer<typeof IdeasSearchFilters>;
+
+/**
+ * Body of `POST /ideas/search`. The text travels only in a body (MVP-D-077): 2 to 100 characters
+ * after normalisation, never six or more digits in a row. A later page sends the same body with the
+ * cursor from the previous answer (the cursor is bound to the text and filters).
+ */
+export const IdeasSearchBody = z
+  .object({
+    q: SearchText,
+    filters: IdeasSearchFilters.optional(),
+    cursor: z.string().min(1).max(2048).optional(),
+    limit: z.number().int().min(1).max(IDEAS_PAGE.max).optional(),
+  })
+  .strict();
+export type IdeasSearchBody = z.infer<typeof IdeasSearchBody>;
+
+/** A word or phrase the search recognised and used as a filter or a better text term. */
+export const Chip = z
+  .object({
+    kind: z.enum([
+      'room',
+      'style',
+      'trade',
+      'area',
+      'material',
+      'furniture',
+      'lighting',
+      'feature',
+      'theme',
+      'colour_family',
+    ]),
+    slug: z.string(),
+    label: z.string(),
+    source: z.enum(['exact', 'synonym']),
+  })
+  .strict();
+export type Chip = z.infer<typeof Chip>;
+
+export const IdeasSearchResult = z
+  .object({
+    data: z.array(Idea),
+    next_cursor: z.string().nullable(),
+    meta: z
+      .object({
+        thin_supply: z.boolean(),
+        styles_active: z.boolean(),
+        /** What the search understood, in order (at most 12). */
+        interpreted: z.array(Chip).max(12),
+        /** The words left for text matching, normalised; empty for a chip-only search. */
+        residual: z.string().max(100),
+        result_count: z.number().int().min(0),
+        /** True only when the count could not finish in time (never a partial list as complete). */
+        truncated: z.boolean(),
+      })
+      .strict(),
+  })
+  .strict();
+export type IdeasSearchResult = z.infer<typeof IdeasSearchResult>;
+
+/** `GET /ideas/{id}/related`: at most 8 ideas in tier order (same room, styles, trade, area). */
+export const RelatedIdeas = z
+  .object({
+    data: z.array(Idea).max(8),
+    seed_id: id,
+    tiers_used: z.array(z.number().int().min(0).max(3)),
+  })
+  .strict();
+export type RelatedIdeas = z.infer<typeof RelatedIdeas>;
+
+/** `ideas.search` setting (prompt 06 section 8.2). */
+export const IdeasSearchSetting = z
+  .object({
+    min_chars: z.number().int().min(1),
+    max_chars: z.number().int().min(2).max(100),
+    similarity_threshold: z.number().min(0).max(1),
+    word_similarity_threshold: z.number().min(0).max(1),
+    statement_timeout_ms: z.number().int().min(100).max(30_000),
+  })
+  .passthrough();
+export type IdeasSearchSetting = z.infer<typeof IdeasSearchSetting>;
+
+/** `ideas.related` setting (prompt 06 section 8.2); `enabled` is the rail's kill switch. */
+export const IdeasRelatedSetting = z
+  .object({
+    per_project: z.number().int().min(1),
+    per_professional: z.number().int().min(1),
+    page: z.number().int().min(1).max(8),
+    enabled: z.boolean(),
+  })
+  .passthrough();
+export type IdeasRelatedSetting = z.infer<typeof IdeasRelatedSetting>;
