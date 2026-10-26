@@ -73,7 +73,7 @@ async function inject(req: StructuredRequest | ImageEditRequest): Promise<void> 
   const t = req.test;
   if (t?.latency_ms) await new Promise((r) => setTimeout(r, t.latency_ms));
   if (!t?.fail) return;
-  const k = `${req.capability}:${t.fail}:${key(req as never)}`;
+  const k = `${req.capability}:${t.fail}:${key(req)}`;
   const seen = failures.get(k) ?? 0;
   if (t.fail_times !== undefined && seen >= t.fail_times) return;
   failures.set(k, seen + 1);
@@ -143,9 +143,7 @@ export class FakeAdapter implements AiProvider {
   async editImage(req: ImageEditRequest): Promise<ImageResult> {
     const started = Date.now();
     await inject(req);
-    const seed = createHash('sha256')
-      .update(key(req as never))
-      .digest();
+    const seed = createHash('sha256').update(key(req)).digest();
     const concepts = Array.from({ length: req.concepts }, (_, i) => ({
       bytes: solidPng(320, 240, [seed[i % 32]!, seed[(i + 7) % 32]!, seed[(i + 13) % 32]!]),
       mime: 'image/png' as const,
@@ -167,7 +165,7 @@ export class FakeAdapter implements AiProvider {
     return { paise: 0, basis: 'fake adapter: no provider price' };
   }
 
-  async health(): Promise<{ ok: boolean; latency_ms: number }> {
-    return { ok: true, latency_ms: 0 };
+  health(): Promise<{ ok: boolean; latency_ms: number }> {
+    return Promise.resolve({ ok: true, latency_ms: 0 });
   }
 }

@@ -90,8 +90,8 @@ describe('http safety layer (MB-8 T06)', () => {
   };
   const respond =
     (status: number, body = 'ok', headers: Record<string, string> = {}) =>
-    async () =>
-      new Response(status === 204 ? null : body, { status, headers });
+    () =>
+      Promise.resolve(new Response(status === 204 ? null : body, { status, headers }));
 
   it('refuses a URL outside the allowlist and plain HTTP off loopback', () => {
     expect(() => checkUrl('https://evil.test/x', safety)).toThrow(/url_not_allowlisted/);

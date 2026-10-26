@@ -41,7 +41,7 @@ export function stripPii(text: string): {
 /** Applies `stripPii` to every string value of a params object, recursively (arrays and objects). */
 export function stripPiiDeep<T>(value: T): T {
   if (typeof value === 'string') return stripPii(value).text as T;
-  if (Array.isArray(value)) return value.map((v) => stripPiiDeep(v)) as T;
+  if (Array.isArray(value)) return value.map((v: unknown) => stripPiiDeep(v)) as T;
   if (value && typeof value === 'object') {
     return Object.fromEntries(
       Object.entries(value as Record<string, unknown>).map(([k, v]) => [k, stripPiiDeep(v)]),

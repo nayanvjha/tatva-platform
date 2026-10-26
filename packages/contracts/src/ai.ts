@@ -204,7 +204,7 @@ export const AiStatus = z
       })
       .strict(),
     active_run_id: id.nullable(),
-    capabilities: z.record(AiCapabilityLive, AiCapabilityStatus),
+    capabilities: z.partialRecord(AiCapabilityLive, AiCapabilityStatus),
     data_processing_regions: z.array(z.string()),
   })
   .strict();
@@ -464,10 +464,10 @@ export const AiRoute = z
     region: z.string().min(1).max(40),
   })
   .strict();
-export const AiRoutesSetting = z.record(AiCapability, AiRoute);
+export const AiRoutesSetting = z.partialRecord(AiCapability, AiRoute);
 export type AiRoutesSetting = z.infer<typeof AiRoutesSetting>;
 
-export const AiLimitsSetting = z.record(
+export const AiLimitsSetting = z.partialRecord(
   AiCapability,
   z
     .object({
@@ -495,10 +495,13 @@ export type AiRetentionSetting = z.infer<typeof AiRetentionSetting>;
 
 export const AiRunHistorySetting = z.number().int().min(30).max(3650);
 
-export const AiTimeoutsSetting = z.record(AiCapability, z.number().int().min(1000).max(900000));
+export const AiTimeoutsSetting = z.partialRecord(
+  AiCapability,
+  z.number().int().min(1000).max(900000),
+);
 export type AiTimeoutsSetting = z.infer<typeof AiTimeoutsSetting>;
 
-export const AiConcurrencySetting = z.record(AiCapability, z.number().int().min(1).max(32));
+export const AiConcurrencySetting = z.partialRecord(AiCapability, z.number().int().min(1).max(32));
 export type AiConcurrencySetting = z.infer<typeof AiConcurrencySetting>;
 
 export const AiIntakeSetting = z
