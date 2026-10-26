@@ -35,6 +35,7 @@ Source of truth: `TATVA-DOCS/15-SOLO-EXECUTION/TATVA_DEVELOPMENT_SPECIFICATION_v
 | P16 QA and hardening | Device matrix, Maestro, security, load, restore | 5 | Planned |
 | P17 Stores and launch | Listings, review, staged rollout | 4.5 | Planned |
 | MB-3 Moodboard core (Amendment A) | Private boards, save from H-34, palette, share into one conversation, read-only shared view; behind `features.boards` | 3 | Built on branch `mb-3-boards`, not merged; TestFlight walk pending merge and W1 (`docs/phase-mb-3-implementation.md`) |
+| MB-4 Ideas feed (Amendment A) | Ideas feed C-01 in the Canvas tab, idea detail C-02, P-14 Ideas tagging; one `ideas` view holds eligibility; behind `features.canvas` | 4 | Built on branch `mb-4-ideas-feed`, not merged; TestFlight walk pending merge and W1 (`docs/phase-mb-4-implementation.md`) |
 
 ## Order inside the first two weeks (spec §17)
 
