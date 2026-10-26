@@ -11,7 +11,9 @@ const pick = (a) => a[Math.floor(Math.random() * a.length)];
 async function page5Cursor() {
   let cursor = null;
   for (let i = 0; i < 4; i += 1) {
-    const body = await (await fetch(`${BASE}/ideas${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''}`)).json();
+    const body = await (
+      await fetch(`${BASE}/ideas${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''}`)
+    ).json();
     cursor = body.next_cursor;
   }
   return cursor;
@@ -54,8 +56,19 @@ const q = (a, p) => {
   const s = [...a].sort((x, y) => x - y);
   return Math.round(s[Math.min(s.length - 1, Math.floor(p * s.length))]);
 };
-const out = { clients: CLIENTS, seconds: SECONDS, page_json_bytes: jsonBytes, tiles_on_page: tileBytes };
+const out = {
+  clients: CLIENTS,
+  seconds: SECONDS,
+  page_json_bytes: jsonBytes,
+  tiles_on_page: tileBytes,
+};
 for (const k of Object.keys(times)) {
-  out[k] = { n: times[k].length, p50: q(times[k], 0.5), p95: q(times[k], 0.95), p99: q(times[k], 0.99), errors: errors[k] };
+  out[k] = {
+    n: times[k].length,
+    p50: q(times[k], 0.5),
+    p95: q(times[k], 0.95),
+    p99: q(times[k], 0.99),
+    errors: errors[k],
+  };
 }
 console.log(JSON.stringify(out, null, 2));
