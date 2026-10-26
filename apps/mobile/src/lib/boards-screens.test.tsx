@@ -304,12 +304,19 @@ describe('Canvas tab and the flag (MB-3 T12, T16)', () => {
     expect(screen.getByText('Gather a room before you build it.')).toBeTruthy();
   });
 
-  it('canvas and boards on: Ideas | Boards, Ideas holds the MB-4 placeholder', async () => {
+  it('canvas and boards on: Ideas | Boards, Ideas holds the C-01 feed (MB-4)', async () => {
     flags = { canvas: true, boards: true };
     routes['GET /boards'] = () => ({ data: [], next_cursor: null });
+    routes['GET /ideas'] = () => ({
+      data: [],
+      next_cursor: null,
+      meta: { thin_supply: true, styles_active: false },
+    });
     await show(<CanvasTab />);
     fireEvent.press(screen.getByLabelText('Ideas, 1 of 2'));
-    expect(screen.getByText('Ideas are coming')).toBeTruthy();
+    await flush();
+    expect(mockRequest).toHaveBeenCalledWith('/ideas?limit=20', expect.anything());
+    expect(screen.getByLabelText('Ideas, 1 of 2')).toBeTruthy();
   });
 
   it('guest: the sign-in prompt, never a board list', async () => {

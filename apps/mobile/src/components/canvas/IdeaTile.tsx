@@ -50,7 +50,8 @@ export function IdeaTile({
   /** Tile width in points, from the grid. */
   width: number;
   onPress: () => void;
-  onSave: () => void;
+  /** Absent while boards are off (MB-4): the tile then shows no save control. */
+  onSave?: () => void;
   saved?: boolean;
   saving?: boolean;
   aiTag?: boolean;
@@ -113,16 +114,18 @@ export function IdeaTile({
           </Text>
         </View>
       </Pressable>
-      <View style={styles.save} pointerEvents="box-none">
-        <IconButton
-          icon={saved ? BookmarkCheck : Bookmark}
-          variant="on-image"
-          label={fmt.saveLabel(room, saved)}
-          selected={saved}
-          loading={saving}
-          onPress={onSave}
-        />
-      </View>
+      {onSave ? (
+        <View style={styles.save} pointerEvents="box-none">
+          <IconButton
+            icon={saved ? BookmarkCheck : Bookmark}
+            variant="on-image"
+            label={fmt.saveLabel(room, saved)}
+            selected={saved}
+            loading={saving}
+            onPress={onSave}
+          />
+        </View>
+      ) : null}
     </View>
   );
 }

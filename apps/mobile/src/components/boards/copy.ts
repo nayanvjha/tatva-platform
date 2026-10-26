@@ -9,8 +9,6 @@ export const BOARDS = {
   canvas: 'Canvas',
   segIdeas: 'Ideas',
   segBoards: 'Boards',
-  ideasComing: 'Ideas are coming',
-  ideasComingBody: 'Finished rooms by verified professionals will appear here.',
 
   // B-01
   yourBoards: 'Your boards',
