@@ -1,0 +1,154 @@
+import { ImagePair, RoomType } from './portfolio';
+import { z } from './zod';
+
+/**
+ * Ideas (MB-4, Batch A18 feed and detail, 21/08 C.1): published portfolio photos of verified
+ * professionals in a published, non-personal order (Canvas rule 1, Ideas study 7.4). Search and
+ * related ideas are MB-5. Every read selects from the `ideas` view (eligibility in one place).
+ */
+
+const isoInstant = z.iso.datetime({ offset: false });
+const id = z.uuid();
+const slug = z
+  .string()
+  .min(1)
+  .max(100)
+  .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/);
+
+export const IDEAS_PAGE = {
+  default: 20,
+  max: 50,
+  max_rooms: 13,
+  max_styles: 2,
+  max_localities: 5,
+} as const;
+
+/** One query value or a repeated one (`room=kitchen&room=living`) as an array. */
+const rooms = z
+  .union([RoomType, z.array(RoomType)])
+  .transform((v) => (Array.isArray(v) ? v : [v]))
+  .pipe(z.array(RoomType).max(IDEAS_PAGE.max_rooms))
+  .optional();
+const slugs = (max: number) =>
+  z
+    .union([slug, z.array(slug)])
+    .transform((v) => (Array.isArray(v) ? v : [v]))
+    .pipe(z.array(slug).max(max))
+    .optional();
+
+/** A style a professional may tag (GET /taxonomy/styles: active styles only). */
+export const Style = z
+  .object({
+    id,
+    slug: z.string(),
+    name: z.string(),
+    /** Tatva-written plain description (at most 200 characters), shown next to style chips. */
+    descriptor: z.string().nullable(),
+  })
+  .strict();
+export type Style = z.infer<typeof Style>;
+
+export const StyleList = z.object({ data: z.array(Style) }).strict();
+export type StyleList = z.infer<typeof StyleList>;
+
+/** GET /ideas. Filters are enums and slugs only (no free text in a URL, MVP-D-077). */
+export const IdeasQuery = z
+  .object({
+    room: rooms,
+    style: slugs(IDEAS_PAGE.max_styles),
+    category: slug.optional(),
+    locality: slugs(IDEAS_PAGE.max_localities),
+    pairs_only: z
+      .enum(['true', 'false'])
+      .transform((v) => v === 'true')
+      .optional(),
+    cursor: z.string().min(1).max(1024).optional(),
+    limit: z.coerce.number().int().min(1).max(IDEAS_PAGE.max).optional(),
+  })
+  .strict();
+export type IdeasQuery = z.infer<typeof IdeasQuery>;
+
+/**
+ * A tile image on the immutable public route (MB-2, D-MB2-08): versioned absolute addresses for
+ * each rung, never bucket keys. `w400` serves 1x and 2x tiles, `w800` 3x, tablets and detail.
+ * A rung that has not been made yet is null (J-33 backfills it); `display` is always present.
+ */
+export const IdeaImage = z
+  .object({
+    file_id: id,
+    display: z.string().min(1),
+    thumb: z.string().nullable(),
+    w400: z.string().nullable(),
+    w800: z.string().nullable(),
+    width: z.number().int().positive().nullable(),
+    height: z.number().int().positive().nullable(),
+    placeholder_hash: z.string().nullable(),
+    alt: z.string(),
+  })
+  .strict();
+export type IdeaImage = z.infer<typeof IdeaImage>;
+
+/** One colour of the photo, with its colour-family name (never hex only, prompt 05 section 9). */
+export const IdeaColour = z
+  .object({
+    hex: z.string().regex(/^#[0-9a-f]{6}$/),
+    weight: z.number(),
+    name: z.string().nullable(),
+  })
+  .strict();
+export type IdeaColour = z.infer<typeof IdeaColour>;
+
+export const Idea = z
+  .object({
+    /** `portfolio_images.id`: the photo is the unit (Ideas study). */
+    id,
+    project_id: id,
+    project_title: z.string(),
+    professional: z
+      .object({ id, slug: z.string(), display_name: z.string(), verified: z.literal(true) })
+      .strict(),
+    image: IdeaImage,
+    room_type: RoomType.nullable(),
+    styles: z.array(z.object({ slug: z.string(), name: z.string() }).strict()).max(2),
+    caption: z.string().max(300).nullable(),
+    is_main: z.boolean(),
+    pair: ImagePair.nullable(),
+    published_at: isoInstant,
+  })
+  .strict();
+export type Idea = z.infer<typeof Idea>;
+
+export const IdeaList = z
+  .object({
+    data: z.array(Idea),
+    next_cursor: z.string().nullable(),
+    meta: z
+      .object({
+        /** Fewer eligible photos than the threshold: notice shown, style filter hidden (60.8). */
+        thin_supply: z.boolean(),
+        /** At least one style is active: the style chips may show. */
+        styles_active: z.boolean(),
+      })
+      .strict(),
+  })
+  .strict();
+export type IdeaList = z.infer<typeof IdeaList>;
+
+/** GET /ideas/{id}: the idea plus its colours and the photo's place in the project (C-02). */
+export const IdeaDetail = Idea.extend({
+  colours: z.array(IdeaColour).max(6),
+  position: z.object({ index: z.number().int().min(1), count: z.number().int().min(1) }).strict(),
+  category: z.object({ slug: z.string(), name: z.string() }).strict(),
+  locality: z.object({ slug: z.string(), name: z.string() }).strict().nullable(),
+}).strict();
+export type IdeaDetail = z.infer<typeof IdeaDetail>;
+
+/** `ideas.feed` setting (prompt 05 section 8.2). */
+export const IdeasFeedSetting = z
+  .object({
+    page_size: z.number().int().min(1).max(IDEAS_PAGE.max),
+    prefetch_screens: z.number().int().min(1),
+    thin_supply_min_per_room: z.number().int().min(0),
+  })
+  .passthrough();
+export type IdeasFeedSetting = z.infer<typeof IdeasFeedSetting>;

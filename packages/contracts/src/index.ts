@@ -19,3 +19,4 @@ export * from './discovery';
 export * from './conversations';
 export * from './safety';
 export * from './boards';
+export * from './ideas';

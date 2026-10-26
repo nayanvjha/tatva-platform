@@ -1,0 +1,84 @@
+import type { OpenAPIRegistry, ResponseConfig } from '@asteasolutions/zod-to-openapi';
+import { IdeaDetail, IdeaList, IdeasQuery, StyleList } from '../ideas';
+import { PortfolioIdeasTags } from '../portfolio';
+import { z } from '../zod';
+
+interface Helpers {
+  error: (description: string) => ResponseConfig;
+  requestIdHeader: Record<string, { schema: { type: 'string' }; description: string }>;
+}
+
+/**
+ * MB-4 Ideas (Batch A18 feed and detail, 21/08 C.1). Guests and members read the feed; every route
+ * answers 404 while `features.canvas` is off. An ineligible or unknown idea is 404, never 403.
+ */
+export function registerIdeas(registry: OpenAPIRegistry, { error, requestIdHeader }: Helpers) {
+  const list = registry.register('IdeaList', IdeaList);
+  const detail = registry.register('IdeaDetail', IdeaDetail);
+  const styles = registry.register('StyleList', StyleList);
+  const tagsState = registry.register('PortfolioIdeasTags', PortfolioIdeasTags);
+  const json = (schema: z.ZodType) => ({ content: { 'application/json': { schema } } });
+  const ok = (description: string, schema: z.ZodType) => ({
+    description,
+    headers: requestIdHeader,
+    ...json(schema),
+  });
+  const optional: Record<string, string[]>[] = [{}, { session: [] }];
+
+  registry.registerPath({
+    method: 'get',
+    path: '/ideas',
+    operationId: 'listIdeas',
+    summary: 'Ideas feed in the published order (C-01): main photo first, newest work first',
+    tags: ['Ideas'],
+    security: optional,
+    request: { query: IdeasQuery },
+    responses: {
+      200: ok('A page of ideas', list),
+      400: error('INVALID_CURSOR, VALIDATION_FAILED'),
+      404: error('Ideas off'),
+      429: error('RATE_LIMITED (guest 60 per minute per IP, member 300)'),
+    },
+  });
+
+  registry.registerPath({
+    method: 'get',
+    path: '/ideas/{id}',
+    operationId: 'getIdea',
+    summary: 'One idea with its colours and place in the project (C-02)',
+    tags: ['Ideas'],
+    security: optional,
+    request: { params: z.object({ id: z.uuid() }) },
+    responses: {
+      200: ok('The idea', detail),
+      404: error('IDEA_NOT_FOUND (ineligible, unknown or Ideas off)'),
+      429: error('RATE_LIMITED'),
+    },
+  });
+
+  registry.registerPath({
+    method: 'get',
+    path: '/taxonomy/styles',
+    operationId: 'getTaxonomyStyles',
+    summary: 'Active interior styles (empty while every style is draft)',
+    tags: ['Taxonomy'],
+    security: [],
+    responses: { 200: ok('OK', styles), 429: error('Rate limited (L-30)') },
+  });
+
+  registry.registerPath({
+    method: 'get',
+    path: '/professionals/me/portfolio-projects/{id}/ideas-tags',
+    operationId: 'getPortfolioIdeasTags',
+    summary: "The owner's Ideas tagging state for a project (P-14)",
+    tags: ['Portfolio'],
+    security: [{ session: [] }],
+    request: { params: z.object({ id: z.uuid() }) },
+    responses: {
+      200: ok('OK', tagsState),
+      401: error('Signed out'),
+      403: error('ROLE_REQUIRED'),
+      404: error("NOT_FOUND (not the caller's project)"),
+    },
+  });
+}

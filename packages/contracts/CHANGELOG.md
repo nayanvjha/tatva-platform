@@ -254,3 +254,17 @@ Records every contract change with date and reason (08 §1.18).
   `BOARD_SHARE_NOT_FOUND`, `BOARD_ITEM_SOURCE_UNAVAILABLE`.
 - Server events `board_created`, `board_item_added` (kind only), `board_shared`, `shared_board_opened`: ids and
   kinds only, never a board name, note or swatch name.
+
+## 0.27.0 (26 October 2026, MB-4 Ideas feed)
+
+- `ideas.ts`: `IdeasQuery` (room up to 13, style slugs up to 2, category, locality up to 5,
+  `pairs_only`, signed cursor, limit 20 to 50), `Idea`, `IdeaImage` (versioned addresses on the
+  immutable public route for `display`, `thumb`, `w400`, `w800`, plus size, `placeholder_hash`,
+  alt), `IdeaList` with `meta.thin_supply` and `meta.styles_active`, `IdeaDetail` (colours with
+  colour-family names, position in the project, category, locality), `Style`, `StyleList`,
+  `IdeasFeedSetting`.
+- Routes: `GET /ideas`, `GET /ideas/{id}`, `GET /taxonomy/styles`,
+  `GET /professionals/me/portfolio-projects/{id}/ideas-tags`.
+- `UpdatePortfolioProject` gains `style_ids` (at most 2) and `show_in_ideas`;
+  `UpdatePortfolioImage` gains `room_type`. Project responses are unchanged (D-MB4-06).
+- Errors `IDEA_NOT_FOUND` 404, `STYLE_LIMIT` 422, `STYLE_NOT_ACTIVE` 422.

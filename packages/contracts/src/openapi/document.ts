@@ -5,6 +5,7 @@ import { TagList } from '../taxonomy';
 import { registerBoards } from './boards';
 import { registerConversations } from './conversations';
 import { registerDiscovery } from './discovery';
+import { registerIdeas } from './ideas';
 import { registerNotifications } from './notifications';
 import { registerPortfolio } from './portfolio';
 import { registerSafety } from './safety';
@@ -113,6 +114,7 @@ export function buildOpenApiDocument(version = '0.1.0') {
   registerSafety(registry, { error, requestIdHeader });
   registerNotifications(registry, { error, requestIdHeader });
   registerBoards(registry, { error, requestIdHeader });
+  registerIdeas(registry, { error, requestIdHeader });
 
   return new OpenApiGeneratorV31(registry.definitions).generateDocument({
     openapi: '3.1.0',

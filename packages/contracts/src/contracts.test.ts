@@ -73,7 +73,7 @@ describe('schemas', () => {
 });
 
 describe('openapi', () => {
-  it('generates a 3.1 document with the P1, P6, P7, P8, P9, P10, P11, MB-2 and MB-3 paths', () => {
+  it('generates a 3.1 document with the P1, P6, P7, P8, P9, P10, P11, MB-2, MB-3 and MB-4 paths', () => {
     const doc = buildOpenApiDocument();
     expect(doc.openapi).toBe('3.1.0');
     expect(Object.keys(doc.paths ?? {}).sort()).toEqual([
@@ -104,6 +104,8 @@ describe('openapi', () => {
       '/health',
       '/health/ready',
       '/home',
+      '/ideas',
+      '/ideas/{id}',
       '/leads',
       '/me/badges',
       '/me/devices',
@@ -116,6 +118,7 @@ describe('openapi', () => {
       '/professionals/me/dashboard',
       '/professionals/me/portfolio-projects',
       '/professionals/me/portfolio-projects/{id}',
+      '/professionals/me/portfolio-projects/{id}/ideas-tags',
       '/professionals/me/portfolio-projects/{id}/images',
       '/professionals/me/portfolio-projects/{id}/images/order',
       '/professionals/me/portfolio-projects/{id}/images/{imageId}',
@@ -128,6 +131,7 @@ describe('openapi', () => {
       '/reports',
       '/seo/sitemap/{kind}',
       '/shared-boards/by-conversation/{conversationId}/{boardId}',
+      '/taxonomy/styles',
       '/taxonomy/tags',
       '/verification/requirements',
     ]);
