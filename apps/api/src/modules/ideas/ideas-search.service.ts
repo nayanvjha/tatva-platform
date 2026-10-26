@@ -5,7 +5,6 @@ import type {
   IdeasSearchBody,
   IdeasSearchResult,
   RelatedIdeas,
-  RoomType,
 } from '@tatva/contracts';
 import {
   buildSearchDictionary,
@@ -94,10 +93,7 @@ export class IdeasSearchService {
     const extraction = extractChips(body.q, await this.loadDictionary());
     const f = body.filters ?? {};
     const filters: IdeaFilters = {
-      rooms: uniqueSorted([...(f.room ?? []), ...(extraction.rooms as RoomType[])]).slice(
-        0,
-        SEARCH_CAPS.rooms,
-      ),
+      rooms: uniqueSorted([...(f.room ?? []), ...extraction.rooms]).slice(0, SEARCH_CAPS.rooms),
       styles: uniqueSorted([...(f.style ?? []), ...extraction.styles]).slice(0, SEARCH_CAPS.styles),
       category: f.category ?? extraction.category,
       localities: uniqueSorted([...(f.locality ?? []), ...extraction.localities]).slice(

@@ -101,7 +101,10 @@ async function searchAll(body: object): Promise<IdeasSearchResult['data']> {
 let seed: Made;
 let living: Made;
 let phone: Made;
-const tier: Record<string, Made> = {};
+const tier = {} as Record<
+  'room' | 'style' | 'trade' | 'area' | 'none' | 'multiPhoto' | 'multiProject',
+  Made
+>;
 const hidden: Record<string, string> = {};
 
 beforeAll(async () => {

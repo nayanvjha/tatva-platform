@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { IdeasQuery, UpdatePortfolioProject } from './index';
+import { IdeasQuery, IdeasSearchBody, RelatedIdeas, UpdatePortfolioProject } from './index';
 
 describe('ideas contracts (MB-4)', () => {
   it('reads one or repeated query values as arrays', () => {
@@ -32,16 +32,14 @@ describe('ideas contracts (MB-4)', () => {
 });
 
 describe('Ideas search contracts (MB-5)', () => {
-  it('normalises the text and refuses six digits in a row', async () => {
-    const { IdeasSearchBody } = await import('./ideas');
+  it('normalises the text and refuses six digits in a row', () => {
     expect(IdeasSearchBody.parse({ q: '  Warm   Wooden ' }).q).toBe('warm wooden');
     expect(IdeasSearchBody.safeParse({ q: 'call 9876543210' }).success).toBe(false);
     expect(IdeasSearchBody.safeParse({ q: 'a' }).success).toBe(false);
     expect(IdeasSearchBody.safeParse({ q: 'x'.repeat(101) }).success).toBe(false);
     expect(IdeasSearchBody.safeParse({ q: 'kitchen', extra: 1 }).success).toBe(false);
   });
-  it('caps related ideas at eight', async () => {
-    const { RelatedIdeas } = await import('./ideas');
+  it('caps related ideas at eight', () => {
     const bad = {
       data: Array.from({ length: 9 }, () => ({})),
       seed_id: crypto.randomUUID(),
