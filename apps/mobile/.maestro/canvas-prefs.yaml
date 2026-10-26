@@ -1,0 +1,57 @@
+# MB-7 (prompt 08 section 12): a homeowner with no saved preferences opens Canvas, the picker
+# "What are you looking for?" opens, they pick two rooms and one style and tap "Show me these";
+# the feed shows the "Because you chose" line; "Show everything" turns the filter off for the
+# session ("Showing everything"); "Use my preferences" turns it back on. Needs `features.canvas`
+# and `features.canvas_prefs` on, one active style, and verified professionals with published
+# photos tagged ROOM_A or ROOM_B. Written, not run: the app is never run on the laptop (founder
+# rule, 24 Oct 2026); the founder walks MB-7-TEST-SCRIPT on the iPhone after merge.
+#
+# Run (on a machine with a simulator, against an API with both flags on):
+#   maestro test -e PHONE=9000000003 -e CODE=<the test code, never committed> \
+#     -e ROOM_A="Living room" -e ROOM_B=Kitchen -e STYLE=Japandi \
+#     apps/mobile/.maestro/canvas-prefs.yaml
+appId: in.tatva.app.development
+env:
+  METRO: http%3A%2F%2F127.0.0.1%3A8081
+---
+- runFlow: subflows/launch-dev-client.yaml
+- tapOn: 'Get started'
+- tapOn: 'Mobile number'
+- inputText: '${PHONE}'
+- tapOn: 'Send code'
+- inputText: '${CODE}'
+- extendedWaitUntil:
+    visible: 'Canvas'
+    timeout: 20000
+- tapOn: 'Canvas'
+# The picker opens on the first visit with nothing saved.
+- extendedWaitUntil:
+    visible: 'What are you looking for?'
+    timeout: 20000
+- assertVisible: 'Pick up to 3 rooms and 3 styles. You can change this in Account.'
+- takeScreenshot: 'mb7-picker'
+- tapOn:
+    text: '${ROOM_A}'
+    index: -1
+- tapOn:
+    text: '${ROOM_B}'
+    index: -1
+- assertVisible: '2 of 3'
+- tapOn: '${STYLE}'
+- tapOn: 'Show me these'
+# C-01 filtered, with the "Why these" line.
+- extendedWaitUntil:
+    visible:
+      text: 'Because you chose .*'
+    timeout: 15000
+- takeScreenshot: 'mb7-c01-why-these'
+- tapOn: 'Show everything'
+- extendedWaitUntil:
+    visible: 'Showing everything'
+    timeout: 15000
+- takeScreenshot: 'mb7-c01-showing-everything'
+- tapOn: 'Use my preferences'
+- extendedWaitUntil:
+    visible:
+      text: 'Because you chose .*'
+    timeout: 15000

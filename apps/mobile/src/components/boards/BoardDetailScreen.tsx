@@ -45,6 +45,7 @@ import { aspectOf, BoardItemTile } from './BoardItemTile';
 import { BOARDS } from './copy';
 import { DeleteBoardDialog } from './DeleteBoardDialog';
 import { useReadOnlyBoards } from './MyBoards';
+import { track, useScreenViewed } from '@/lib/analytics';
 
 type Filter = 'all' | 'ideas' | 'notes' | 'swatches';
 const KIND_OF: Record<Exclude<Filter, 'all'>, BoardItem['kind']> = {
@@ -71,6 +72,8 @@ type Load =
  * copy with every write disabled; a suspended account reads only.
  */
 export function BoardDetailScreen({ id }: { id: string }) {
+  useScreenViewed('B-02');
+  const opened = useRef(false);
   const { state } = useAuth();
   const professional = state.kind === 'signed_in' && state.me.active_role === 'professional';
   const offline = useOffline();
@@ -98,7 +101,13 @@ export function BoardDetailScreen({ id }: { id: string }) {
     const mine = ++seq.current;
     loadBoard(id).then(
       (board) => {
-        if (mine === seq.current) setLoad({ kind: 'ready', board });
+        if (mine !== seq.current) return;
+        setLoad({ kind: 'ready', board });
+        if (!opened.current && !board.fromCache) {
+          // MB-7 (21/12 M-04): once per visit; the id and the item count, never the name.
+          opened.current = true;
+          track('board_opened', { board_id: id, item_count: board.value.item_count }, 'B-02');
+        }
       },
       (err: unknown) => {
         if (mine !== seq.current) return;

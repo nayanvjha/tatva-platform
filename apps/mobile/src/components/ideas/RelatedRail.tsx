@@ -13,6 +13,7 @@ import { useSaveToBoard } from '../canvas/SaveToBoard';
 import { Text } from '../Text';
 import { IDEAS } from './copy';
 import { shortName } from './IdeasFeed';
+import { track } from '@/lib/analytics';
 
 const TILE = 160;
 
@@ -89,7 +90,10 @@ export function RelatedRail({ id }: { id: string }) {
                 room={idea.room_type ? ROOM_LABEL[idea.room_type] : IDEAS.room}
                 professional={shortName(idea.professional.display_name)}
                 width={TILE}
-                onPress={() => router.push(`/ideas/${idea.id}`)}
+                onPress={() => {
+                  track('idea_opened', { idea_id: idea.id, from: 'related' }, 'C-02');
+                  router.push(`/ideas/${idea.id}`);
+                }}
                 onSave={
                   flags.boards
                     ? () => saver.open({ portfolioImageId: idea.id, roomType: idea.room_type })

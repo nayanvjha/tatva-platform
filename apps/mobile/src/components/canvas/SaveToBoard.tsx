@@ -9,6 +9,7 @@ import { useToast } from '../Overlays';
 import { useOffline } from '../States';
 import { COPY, fmt } from './copy';
 import { SaveSheet, type BoardOption, type SaveSheetResult } from './SaveSheet';
+import { track } from '@/lib/analytics';
 
 /** The photo being saved: its portfolio image id and the project's room. */
 export interface SaveTarget {
@@ -89,6 +90,14 @@ export function useSaveToBoard(returnTo: string): {
         keys.current.release(action);
         setSavedTo({ boardId, itemId: r.item.id });
         setResult(r.already_present ? 'duplicate' : 'saved');
+        if (!r.already_present) {
+          // MB-7 (21/12 M-03): the photo id and whether the suggested board took it; no names.
+          track(
+            'idea_saved',
+            { idea_id: t.portfolioImageId, board_was_suggested: boardId === suggested },
+            'C-04',
+          );
+        }
       }
       setSavedIn((s) => new Set(s).add(boardId));
       setSaved((s) => new Set(s).add(t.portfolioImageId));

@@ -28,6 +28,8 @@ const enc = encodeURIComponent;
 export interface IdeaQuery {
   rooms?: readonly RoomType[];
   styles?: readonly string[];
+  /** MB-7: ask for the homeowner's saved preferences as a soft filter (`prefs=1`). */
+  prefs?: boolean;
 }
 
 export const IDEAS_FIRST_PAGE_CACHE = 'ideas:first';
@@ -37,6 +39,7 @@ export function ideasPath(query: IdeaQuery = {}, cursor?: string | null, limit =
   const parts = [`limit=${limit}`];
   for (const r of query.rooms ?? []) parts.push(`room=${enc(r)}`);
   for (const s of query.styles ?? []) parts.push(`style=${enc(s)}`);
+  if (query.prefs) parts.push('prefs=1');
   if (cursor) parts.push(`cursor=${enc(cursor)}`);
   return `/ideas?${parts.join('&')}`;
 }
@@ -64,7 +67,9 @@ export const ideasApi = {
     }),
 };
 
-const unfiltered = (q: IdeaQuery) => (q.rooms?.length ?? 0) === 0 && (q.styles?.length ?? 0) === 0;
+/** Only the plain feed is cached for offline (a preference-filtered page is not, D-MB7-07). */
+const unfiltered = (q: IdeaQuery) =>
+  (q.rooms?.length ?? 0) === 0 && (q.styles?.length ?? 0) === 0 && !q.prefs;
 
 /** The first page; the unfiltered one is cached and read back offline. */
 export async function loadFirstPage(

@@ -9,8 +9,19 @@ import { Text } from '@/components/Text';
 import { FilterChips } from '@/components/canvas/FilterChips';
 import { IdeaTile } from '@/components/canvas/IdeaTile';
 import { MasonryGrid, type MasonryItem, type MasonryStatus } from '@/components/canvas/MasonryGrid';
+import { FeedScopeLine } from '@/components/canvas/FeedScopeLine';
+import { PreferencePicker } from '@/components/canvas/PreferencePicker';
 import { useSaveToBoard } from '@/components/canvas/SaveToBoard';
+import { track, useScreenViewed } from '@/lib/analytics';
+import { useAuth } from '@/lib/auth';
 import { useAppFlags } from '@/lib/boards';
+import {
+  hasPrefs,
+  markAsked,
+  savePrefs,
+  setShowEverything,
+  usePreferences,
+} from '@/lib/canvas-prefs';
 import { NetworkError } from '@/lib/api';
 import {
   appendPage,
@@ -44,11 +55,22 @@ export function shortName(name: string): string {
  */
 export function IdeasFeed({ top }: { top?: ReactNode } = {}) {
   const flags = useAppFlags();
+  useScreenViewed('C-01');
+  const { state: auth } = useAuth();
+  const prefs = usePreferences(auth.kind === 'signed_in' ? auth.me.active_role : null);
+  const [prefStyles, setPrefStyles] = useState<Style[] | null>(null);
+  const [prefStylesFailed, setPrefStylesFailed] = useState(false);
+  const [savingPrefs, setSavingPrefs] = useState(false);
   const [room, setRoom] = useState<RoomType | null>(null);
   const [styleSlugs, setStyleSlugs] = useState<string[]>([]);
   const [styles, setStyles] = useState<Style[]>([]);
   const [items, setItems] = useState<Idea[]>([]);
-  const [meta, setMeta] = useState<IdeaList['meta']>({ thin_supply: false, styles_active: false });
+  const [meta, setMeta] = useState<IdeaList['meta']>({
+    thin_supply: false,
+    styles_active: false,
+    scope: null,
+    widened: false,
+  });
   const [cursor, setCursor] = useState<string | null>(null);
   const [status, setStatus] = useState<MasonryStatus>('loading');
   const [offline, setOffline] = useState(false);
@@ -66,10 +88,19 @@ export function IdeasFeed({ top }: { top?: ReactNode } = {}) {
     [],
   );
 
+  // MB-7: preferences narrow the feed (prefs=1); room and style chips still filter on top.
   const query: IdeaQuery = useMemo(
-    () => ({ rooms: room ? [room] : [], styles: styleSlugs }),
-    [room, styleSlugs],
+    () => ({ rooms: room ? [room] : [], styles: styleSlugs, prefs: prefs.active }),
+    [room, styleSlugs, prefs.active],
   );
+
+  useEffect(() => {
+    if (!prefs.enabled || prefStyles !== null) return;
+    void ideasApi.styles().then(
+      (s) => setPrefStyles(s.data),
+      () => setPrefStylesFailed(true),
+    );
+  }, [prefs.enabled, prefStyles]);
 
   const load = useCallback(() => {
     loading.current = true;
@@ -80,7 +111,12 @@ export function IdeasFeed({ top }: { top?: ReactNode } = {}) {
         .then(
           (r) => {
             setItems(r.data);
-            setMeta({ thin_supply: false, styles_active: r.meta.styles_active });
+            setMeta({
+              thin_supply: false,
+              styles_active: r.meta.styles_active,
+              scope: null,
+              widened: false,
+            });
             setCursor(r.next_cursor);
             setOffline(false);
             setStatus(r.data.length === 0 ? 'empty' : r.next_cursor ? 'loaded' : 'end');
@@ -99,6 +135,16 @@ export function IdeasFeed({ top }: { top?: ReactNode } = {}) {
         (first) => {
           setItems(first.value.data);
           setMeta(first.value.meta);
+          if (!first.fromCache) {
+            track(
+              'canvas_feed_viewed',
+              {
+                prefs_active: first.value.meta.scope !== null && !first.value.meta.widened,
+                widened: first.value.meta.widened,
+              },
+              'C-01',
+            );
+          }
           setCursor(first.fromCache ? null : first.value.next_cursor);
           setOffline(first.fromCache);
           setStatus(
@@ -166,7 +212,10 @@ export function IdeasFeed({ top }: { top?: ReactNode } = {}) {
           room={roomLabel}
           professional={shortName(idea.professional.display_name)}
           width={width}
-          onPress={() => router.push(`/ideas/${idea.id}`)}
+          onPress={() => {
+            track('idea_opened', { idea_id: idea.id, from: search ? 'search' : 'feed' }, 'C-01');
+            router.push(`/ideas/${idea.id}`);
+          }}
           onSave={
             flags.boards
               ? () => saver.open({ portfolioImageId: idea.id, roomType: idea.room_type })
@@ -217,11 +266,34 @@ export function IdeasFeed({ top }: { top?: ReactNode } = {}) {
       />
     </View>
   ) : null;
+  const prefLabels = [
+    ...prefs.prefs.room_types.map((r) => ROOM_LABEL[r]),
+    ...prefs.prefs.style_ids
+      .map((id) => prefStyles?.find((s) => s.id === id)?.name)
+      .filter((n): n is string => !!n),
+  ];
+  const scopeLine =
+    prefs.enabled && hasPrefs(prefs.prefs) && !search ? (
+      <FeedScopeLine
+        labels={prefLabels}
+        showingEverything={prefs.showEverything}
+        widened={meta.widened}
+        onShowEverything={() => {
+          restart();
+          setShowEverything(true);
+        }}
+        onUseMine={() => {
+          restart();
+          setShowEverything(false);
+        }}
+      />
+    ) : null;
   const header = (
     <View style={styles_.filters}>
       {top}
       {searchRow}
       {searchBlock}
+      {scopeLine}
       {search ? null : (
         <FilterChips
           variant="room"
@@ -277,6 +349,22 @@ export function IdeasFeed({ top }: { top?: ReactNode } = {}) {
         }}
       />
       {saver.sheet}
+      <PreferencePicker
+        visible={prefs.ask}
+        initial={prefs.prefs}
+        styles={prefStyles}
+        stylesFailed={prefStylesFailed}
+        saving={savingPrefs}
+        onSkip={() => void markAsked()}
+        onSave={(next) => {
+          setSavingPrefs(true);
+          restart();
+          void savePrefs(next)
+            .then(() => markAsked())
+            .catch(() => undefined)
+            .finally(() => setSavingPrefs(false));
+        }}
+      />
     </>
   );
 }

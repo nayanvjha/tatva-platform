@@ -14,6 +14,7 @@ import { SearchField } from '../SearchField';
 import { useOffline } from '../States';
 import { Text } from '../Text';
 import { IDEAS } from './copy';
+import { track, useScreenViewed } from '@/lib/analytics';
 
 const ROOMS = Object.keys(ROOM_LABEL) as RoomType[];
 const DEBOUNCE_MS = 300;
@@ -32,6 +33,7 @@ type Preview =
  * (A2.2 row 5). Offline: text search is disabled with a line.
  */
 export function SearchScreen() {
+  useScreenViewed('C-03');
   const start = ideasSearchSession.get();
   const offline = useOffline();
   const [q, setQ] = useState(start?.q ?? '');
@@ -88,6 +90,12 @@ export function SearchScreen() {
   const apply = () => {
     if (shown.kind !== 'ready' || shown.count === 0) return;
     void ideasApi.search(q, filters, null, 1).then((r) => {
+      // MB-7 (21/12 M-02): counts only, never the text.
+      track(
+        'ideas_search_submitted',
+        { chip_count: r.meta.interpreted.length, text_length: q.trim().length },
+        'C-03',
+      );
       ideasSearchSession.set({ q, filters, chips: r.meta.interpreted, residual: r.meta.residual });
       router.back();
     });

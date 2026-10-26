@@ -21,6 +21,7 @@ import { StatusScreen } from '../StatusScreen';
 import { Text } from '../Text';
 import { IDEAS } from './copy';
 import { RelatedRail } from './RelatedRail';
+import { useScreenViewed } from '@/lib/analytics';
 
 type Load =
   | { kind: 'loading' }
@@ -48,6 +49,7 @@ export function similarHref(idea: Pick<IdeaDetail, 'category' | 'locality'>) {
  * unknown or blocked reads the same "This idea isn't available", with no maker or project named.
  */
 export function IdeaScreen({ id }: { id: string }) {
+  useScreenViewed('C-02');
   const offline = useOffline();
   const flags = useAppFlags();
   const [load, setLoad] = useState<Load>({ kind: 'loading' });

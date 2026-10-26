@@ -18,6 +18,7 @@ import { Banner, ErrorState, RestrictedNotice, Skeleton, useOffline } from '../S
 import { Text } from '../Text';
 import { BOARDS } from './copy';
 import { DeleteBoardDialog } from './DeleteBoardDialog';
+import { useScreenViewed } from '@/lib/analytics';
 
 type Load =
   | { kind: 'loading' }
@@ -40,6 +41,7 @@ export function useReadOnlyBoards(): boolean {
  * Delete board.
  */
 export function MyBoards() {
+  useScreenViewed('B-01');
   const { state } = useAuth();
   const guest = state.kind !== 'signed_in';
   const offline = useOffline();

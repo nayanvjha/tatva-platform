@@ -310,7 +310,7 @@ describe('Canvas tab and the flag (MB-3 T12, T16)', () => {
     routes['GET /ideas'] = () => ({
       data: [],
       next_cursor: null,
-      meta: { thin_supply: true, styles_active: false },
+      meta: { thin_supply: true, styles_active: false, scope: null, widened: false },
     });
     await show(<CanvasTab />);
     fireEvent.press(screen.getByLabelText('Ideas, 1 of 2'));

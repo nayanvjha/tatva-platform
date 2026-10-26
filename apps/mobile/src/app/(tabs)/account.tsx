@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Linking, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ExternalMark, RowGroup, ValueChevron } from '@/components/AccountParts';
+import { CanvasPrefsRow } from '@/components/canvas/CanvasPrefsRow';
 import { AppBar } from '@/components/AppBar';
 import { Button } from '@/components/Button';
 import { Avatar, ListRow, STATUS, StatusPill, Tag } from '@/components/Display';
@@ -390,6 +391,7 @@ function AccountSettings({ me }: { me: Me }) {
       <>
         <RowGroup title="You">
           <ListRow title="Your details" onPress={() => router.push('/account/details')} />
+          <CanvasPrefsRow role={me.active_role} />
           {locality === null ? (
             <ListRow
               title="Add your locality"

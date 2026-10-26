@@ -238,7 +238,7 @@ const page = (
 ): IdeaList => ({
   data,
   next_cursor: null,
-  meta: { thin_supply: false, styles_active: false, ...meta },
+  meta: { thin_supply: false, styles_active: false, scope: null, widened: false, ...meta },
   ...over,
 });
 const detail = (over: Partial<IdeaDetail> = {}): IdeaDetail => ({

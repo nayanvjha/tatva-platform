@@ -165,7 +165,7 @@ describe('boardProblemOf', () => {
 
 describe('GET /app/flags', () => {
   it('starts off, turns on when the API says so, and a failed read keeps the last answer', async () => {
-    expect(currentAppFlags()).toEqual({ canvas: false, boards: false });
+    expect(currentAppFlags()).toEqual({ canvas: false, boards: false, canvas_prefs: false });
     mockRequest.mockResolvedValueOnce({ canvas: false, boards: true });
     await refreshAppFlags();
     expect(currentAppFlags()).toEqual({ canvas: false, boards: true });
@@ -177,7 +177,7 @@ describe('GET /app/flags', () => {
   it('the hook reads once and updates its screen', async () => {
     mockRequest.mockResolvedValueOnce({ canvas: true, boards: true });
     const { result } = renderHook(() => useAppFlags());
-    expect(result.current).toEqual({ canvas: false, boards: false });
+    expect(result.current).toEqual({ canvas: false, boards: false, canvas_prefs: false });
     await act(async () => {
       for (let i = 0; i < 6; i += 1) await Promise.resolve();
     });
