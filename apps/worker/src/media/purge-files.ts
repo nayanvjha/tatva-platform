@@ -37,7 +37,8 @@ export async function runFilePurge(
   let abandoned = 0;
   let deleted = 0;
   for (const row of rows) {
-    const variantKeys = (['original', 'display', 'thumb'] as Variant[]).map((v) =>
+    // MB-2: the WebP tile rungs go with the file too.
+    const variantKeys = (['original', 'display', 'thumb', 'w400', 'w800'] as Variant[]).map((v) =>
       keys.variant(row.id, v),
     );
     const cropKeys = [row.variants?.crop_display, row.variants?.crop_thumb].filter(

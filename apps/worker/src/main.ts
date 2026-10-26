@@ -50,6 +50,7 @@ import {
 } from './push/provider';
 import { FILE_PURGE_JOB, runFilePurge } from './media/purge-files';
 import { PORTFOLIO_PURGE_JOB, runPortfolioPurge } from './media/purge-portfolio';
+import { FEATURES_BACKFILL_JOB, runFeaturesBackfill } from './media/backfill-features';
 import { runSizesBackfill, SIZES_BACKFILL_JOB } from './media/sizes-backfill';
 import { QUEUE, SCHEDULE } from './queues';
 
@@ -121,6 +122,8 @@ async function main(): Promise<void> {
   for (const [name, pattern] of [
     [SITEMAP_REFRESH_JOB, SCHEDULE.hourly],
     [SIZES_BACKFILL_JOB, SCHEDULE.hourly],
+    // MB-2 J-33: WebP rungs and image features for files processed before MB-2.
+    [FEATURES_BACKFILL_JOB, SCHEDULE.hourly],
     [LEAD_ERASURE_JOB, SCHEDULE.daily],
   ] as const) {
     await maintenance.upsertJobScheduler(
@@ -163,6 +166,11 @@ async function main(): Promise<void> {
       if (job.name === SIZES_BACKFILL_JOB) {
         const result = await runSizesBackfill(db.sql, storage);
         log.info({ job: job.name, ...result }, 'derivative sizes backfilled');
+        return result;
+      }
+      if (job.name === FEATURES_BACKFILL_JOB) {
+        const result = await runFeaturesBackfill({ sql: db.sql, storage, log });
+        log.info({ job: job.name, ...result }, 'image features backfilled');
         return result;
       }
       if (job.name === LEAD_ERASURE_JOB) {

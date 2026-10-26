@@ -191,3 +191,23 @@ describe('cropToPixels', () => {
     }
   });
 });
+
+describe('WebP tile rungs (MB-2)', () => {
+  it('encodes w800 and w400 as WebP at 800 and 400 px on the long edge, never enlarging', async () => {
+    const source = await rawOf(fixture);
+    for (const [name, edge] of [
+      ['w800', 800],
+      ['w400', 400],
+    ] as const) {
+      const out = await encodeDerivative(source, DERIVATIVES[name]);
+      const meta = await sharp(out.bytes).metadata();
+      expect(meta.format).toBe('webp');
+      expect(Math.max(out.width, out.height)).toBeLessThanOrEqual(edge);
+      expect(out.bytes.length).toBeLessThan(DISPLAY_MAX_BYTES);
+    }
+    const tiny = () =>
+      sharp({ create: { width: 300, height: 200, channels: 3, background: '#808080' } });
+    const small = await encodeDerivative(tiny, DERIVATIVES.w800);
+    expect([small.width, small.height]).toEqual([300, 200]);
+  });
+});

@@ -9,6 +9,8 @@ export const DISPLAY_MAX_BYTES = 1_572_864;
 export interface Rendition {
   edge: number | null;
   quality: number;
+  /** Output format; absent means JPEG, so the P5 rungs encode exactly as before (MB-2). */
+  format?: 'jpeg' | 'webp';
 }
 
 /**
@@ -34,6 +36,9 @@ export const DERIVATIVES = {
     maxBytes: DISPLAY_MAX_BYTES,
   },
   thumb: { first: { edge: 640, quality: 75 } },
+  /** MB-2 tile rungs (21/04 section 3.3): WebP, 800 and 400 px on the long edge. */
+  w800: { first: { edge: 800, quality: 78, format: 'webp' } },
+  w400: { first: { edge: 400, quality: 75, format: 'webp' } },
 } as const satisfies Record<string, DerivativeSpec>;
 
 export interface EncodedDerivative {
@@ -69,9 +74,11 @@ async function encode(source: () => sharp.Sharp, rendition: Rendition) {
           fit: 'inside',
           withoutEnlargement: true,
         });
-  const { data, info } = await img
-    .jpeg({ quality: rendition.quality, progressive: true, mozjpeg: true })
-    .toBuffer({ resolveWithObject: true });
+  const encoder =
+    rendition.format === 'webp'
+      ? img.webp({ quality: rendition.quality })
+      : img.jpeg({ quality: rendition.quality, progressive: true, mozjpeg: true });
+  const { data, info } = await encoder.toBuffer({ resolveWithObject: true });
   return { bytes: data, width: info.width, height: info.height, rendition };
 }
 
