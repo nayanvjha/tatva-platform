@@ -11,6 +11,7 @@ import { FilesModule } from './modules/files/files.module';
 import { HomeownerModule } from './modules/homeowner/homeowner.module';
 import { DeletionModule } from './modules/deletion/deletion.module';
 import { BoardsModule } from './modules/boards/boards.module';
+import { IdeasModule } from './modules/ideas/ideas.module';
 import { ConversationsModule } from './modules/conversations/conversations.module';
 import { SafetyModule } from './modules/safety/safety.module';
 import { DiscoveryModule } from './modules/discovery/discovery.module';
@@ -52,6 +53,7 @@ export const FEATURE_MODULES: Type[] = [
   ConversationsModule,
   SafetyModule,
   BoardsModule,
+  IdeasModule,
 ];
 
 @Module({})

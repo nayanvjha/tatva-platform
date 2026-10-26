@@ -6,6 +6,7 @@ import {
   DiscoverySearchSetting,
   DiscoveryTimeoutsSetting,
   FeatureSwitchSetting,
+  IdeasFeedSetting,
   LegacyVerificationRequirementsSetting,
   MaintenanceSetting,
   MediaFeaturesSetting,
@@ -67,6 +68,8 @@ export const SETTING = {
   boardsFeatures: { key: 'features.boards', schema: FeatureSwitchSetting },
   /** Boards, items, notes, note length and palette (MB-3, seed 009; OD-12 PROPOSED values). */
   boardsLimits: { key: 'limits.boards', schema: BoardsLimitsSetting },
+  /** MB-4 Ideas feed (prompt 05 section 8.2, seed 010). */
+  ideasFeed: { key: 'ideas.feed', schema: IdeasFeedSetting },
   /** The J-12 feature steps and the J-33 pace (MB-2, seed 008); read by the worker too. */
   mediaFeatures: { key: 'media.features', schema: MediaFeaturesSetting },
   /** OD-04 option A (MB-2, D-MB2-08, seed 008): stream or redirect public derivatives. */

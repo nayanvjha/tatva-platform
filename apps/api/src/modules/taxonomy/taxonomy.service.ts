@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { Category, Locality, Service, TagList } from '@tatva/contracts';
+import type { Category, Locality, Service, StyleList, TagList } from '@tatva/contracts';
 import { categoryListedSql, type DbHandle, schema } from '@tatva/db';
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { ApiError } from '../../common/errors/api-error';
@@ -73,6 +73,15 @@ export class TaxonomyService {
          AND (retired_in IS NULL OR retired_in > ${version})
        ORDER BY kind, sort_order, name`;
     return { version, tags: rows.map((r) => ({ ...r })) };
+  }
+
+  /** GET /taxonomy/styles (MB-4): active styles only, in sort order; empty while all are draft. */
+  async activeStyles(): Promise<StyleList> {
+    const rows = await this.db.sql<
+      { id: string; slug: string; name: string; descriptor: string | null }[]
+    >`SELECT id, slug::text AS slug, name, descriptor FROM styles
+       WHERE status = 'active' ORDER BY sort_order, name`;
+    return { data: rows.map((r) => ({ ...r })) };
   }
 
   async activeCategories(): Promise<Category[]> {

@@ -21,6 +21,7 @@ import { NotificationService } from '../notifications/notification.service';
 import { ProfessionalsService } from '../professionals/professionals.service';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
+import { refreshSearchText } from './search-text';
 import {
   PortfolioService,
   cannotPublish,
@@ -110,6 +111,7 @@ export class ImagesService {
               sortOrder: last + 1,
             })
             .returning();
+          if (body.caption) await refreshSearchText(tx, lp.project.id);
           if (!lp.project.coverImageId) {
             await tx
               .update(schema.portfolioProjects)
@@ -190,6 +192,7 @@ export class ImagesService {
       if (lastVisible && then === undefined) throw cannotPublish(['IMAGES_NOT_READY']);
 
       await tx.delete(schema.portfolioImages).where(eq(schema.portfolioImages.id, imageId));
+      await refreshSearchText(tx, p.id);
       await tx
         .update(schema.files)
         .set({ deletedAt: sql`now()` })
@@ -265,6 +268,7 @@ export class ImagesService {
       if (body.pair) await this.refusePair();
       const set: Partial<typeof schema.portfolioImages.$inferInsert> = {};
       if (body.caption !== undefined) set.caption = body.caption;
+      if (body.room_type !== undefined) set.roomType = body.room_type;
       if (body.crop !== undefined) {
         cropChanged = !sameCrop(target.image.crop ?? null, body.crop);
         set.crop = body.crop;
@@ -274,6 +278,9 @@ export class ImagesService {
           .update(schema.portfolioImages)
           .set(set)
           .where(eq(schema.portfolioImages.id, imageId));
+      }
+      if (body.caption !== undefined || body.room_type !== undefined) {
+        await refreshSearchText(tx, lp.project.id);
       }
       const fresh = await this.views.load(pro, projectId, tx);
       return { images: [await this.views.imageView(fresh, imageId)] };

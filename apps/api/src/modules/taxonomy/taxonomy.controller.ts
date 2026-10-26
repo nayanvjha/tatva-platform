@@ -5,6 +5,7 @@ import {
   type CategoryList,
   type LocalityList,
   type ServiceList,
+  type StyleList,
   type TagList,
 } from '@tatva/contracts';
 import type { Request, Response } from 'express';
@@ -70,6 +71,14 @@ export class TaxonomyController {
       return undefined;
     }
     return body;
+  }
+
+  /** MB-4 styles (Ideas study 12): active only, so the list is empty while every style is draft. */
+  @Get('taxonomy/styles')
+  @Public()
+  @Header('Cache-Control', 'public, max-age=60')
+  styles(): Promise<StyleList> {
+    return this.taxonomy.activeStyles();
   }
 
   @Get('locations')

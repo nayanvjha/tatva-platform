@@ -19,6 +19,7 @@ import {
   PortfolioImageOrder,
   UpdatePortfolioImage,
   UpdatePortfolioProject,
+  type PortfolioIdeasTags,
   type PortfolioImage,
   type PortfolioProjectDetail,
   type PortfolioProjectList,
@@ -84,6 +85,16 @@ export class PortfolioController {
     @Param('id', uuid) id: string,
   ): Promise<PortfolioProjectDetail> {
     return this.portfolio.get(actor, id);
+  }
+
+  /** MB-4 (P-14): the owner's Ideas tagging state; the project response is not widened (D-MB4-06). */
+  @Get(':id/ideas-tags')
+  @Access(READ)
+  ideasTags(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+  ): Promise<PortfolioIdeasTags> {
+    return this.portfolio.ideasTags(actor, id);
   }
 
   @Patch(':id')

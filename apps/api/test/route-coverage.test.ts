@@ -34,7 +34,7 @@ describe('route coverage', () => {
     }
   });
 
-  it('exposes exactly the declared surface (P1 platform to P11 notification routes, MB-2 and MB-3)', () => {
+  it('exposes exactly the declared surface (P1 platform to P11 notification routes, MB-2, MB-3 and MB-4)', () => {
     const surface = h.app
       .get(RouteCatalogue)
       .routes()
@@ -74,6 +74,8 @@ describe('route coverage', () => {
       'GET /api/v1/health none',
       'GET /api/v1/health/ready none',
       'GET /api/v1/home session',
+      'GET /api/v1/ideas optional',
+      'GET /api/v1/ideas/:id optional',
       'GET /api/v1/legal/notices/current none',
       'GET /api/v1/locations none',
       'GET /api/v1/me session',
@@ -90,6 +92,7 @@ describe('route coverage', () => {
       'GET /api/v1/professionals/me/dashboard session',
       'GET /api/v1/professionals/me/portfolio-projects session',
       'GET /api/v1/professionals/me/portfolio-projects/:id session',
+      'GET /api/v1/professionals/me/portfolio-projects/:id/ideas-tags session',
       'GET /api/v1/professionals/me/verification session',
       'GET /api/v1/professionals/requirements none',
       'GET /api/v1/public/images/:fileId/:variant none',
@@ -98,6 +101,7 @@ describe('route coverage', () => {
       'GET /api/v1/shared-boards/by-conversation/:conversationId/:boardId session',
       'GET /api/v1/taxonomy/categories none',
       'GET /api/v1/taxonomy/categories/:id/services none',
+      'GET /api/v1/taxonomy/styles none',
       'GET /api/v1/taxonomy/tags none',
       'GET /api/v1/verification/requirements session',
       'PATCH /api/v1/admin/locations/:id staff',
