@@ -63,7 +63,8 @@ export const IdeasQuery = z
       .enum(['true', 'false'])
       .transform((v) => v === 'true')
       .optional(),
-    cursor: z.string().min(1).max(1024).optional(),
+    /** Feed cursors are short; a cursor from a search also carries its filters and text (MB-5). */
+    cursor: z.string().min(1).max(2048).optional(),
     limit: z.coerce.number().int().min(1).max(IDEAS_PAGE.max).optional(),
   })
   .strict();

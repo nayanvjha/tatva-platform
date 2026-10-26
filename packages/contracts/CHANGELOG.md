@@ -277,5 +277,6 @@ Records every contract change with date and reason (08 §1.18).
   `IdeasSearchSetting`, `IdeasRelatedSetting`.
 - Routes: `POST /ideas/search`, `GET /ideas/{id}/related`. `GET /ideas` also accepts a cursor from a
   search answer and continues that search (the cursor carries the interpreted filters and text).
+- `IdeasQuery.cursor` accepts up to 2048 characters (a search cursor carries its filters and text).
 - No new error code: the text rules answer `VALIDATION_FAILED` (rule `digits_not_allowed`, as P8),
   a statement timeout answers `SERVICE_UNAVAILABLE`, an ineligible seed `IDEA_NOT_FOUND`.

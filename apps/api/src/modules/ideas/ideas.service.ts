@@ -155,7 +155,7 @@ export class IdeasService {
     };
   }
 
-  private toIdea(r: IdeaRow): Idea {
+  toIdea(r: IdeaRow): Idea {
     const published = r.published_at instanceof Date ? r.published_at : new Date(r.published_at);
     return {
       id: r.idea_id,

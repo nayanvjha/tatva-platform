@@ -173,3 +173,116 @@ export const FEED_WORK_MEM = sql`SET LOCAL work_mem = '8MB'`;
 
 /** At least one style is active (the style chips may show). */
 export const stylesActiveQuery = sql`SELECT EXISTS (SELECT 1 FROM styles WHERE status = 'active') AS active`;
+
+// ---------------------------------------------------------------------------------------------
+// MB-5 search and related (prompt 06 section 7; 21/08 B.2 and B.3)
+
+export interface SearchPosition extends FeedPosition {
+  /** The text score as PostgreSQL numeric text (exact, so the keyset never skips or repeats). */
+  score: string;
+}
+
+/**
+ * One search page. Chips are already folded into `filters`; `text` (residual plus tag names) is
+ * matched with `<%` (word similarity under `pg_trgm.word_similarity_threshold`, set by the caller
+ * for the transaction, D-MB5-06) against the project's `search_text` through its trigram index.
+ * Order: text score first (rounded to six places), then the published feed order. A chip-only
+ * search has score 0 for every row, so it is exactly the published order.
+ */
+export function searchQuery(
+  filters: IdeaFilters,
+  viewer: string | null,
+  text: string,
+  after: SearchPosition | null,
+  limit: number,
+): SQL {
+  const hasText = text.length > 0;
+  const score = hasText
+    ? sql`round(word_similarity(${text}, sp.search_text)::numeric, 6)`
+    : sql`0::numeric`;
+  const match = hasText ? sql`AND ${text} <% sp.search_text` : sql``;
+  const keyset = after
+    ? sql`WHERE (i.score, i.is_main, i.pro_newest, i.published_at, i.idea_id)
+               < (${after.score}::numeric, ${after.isMain}, ${after.proNewest}::timestamptz,
+                  ${after.publishedAt}::timestamptz, ${after.id}::uuid)`
+    : sql``;
+  return sql`
+    WITH filtered AS (
+      SELECT i.*, ${score} AS score, count(*) OVER () AS total
+        FROM ideas i JOIN portfolio_projects sp ON sp.id = i.project_id
+       WHERE ${ideaConditions(filters, viewer)} ${match}
+    ), page AS (
+      SELECT * FROM filtered i ${keyset}
+       ORDER BY i.score DESC, i.is_main DESC, i.pro_newest DESC, i.published_at DESC, i.idea_id DESC
+       LIMIT ${limit + 1}
+    )
+    SELECT ${columns}, i.total, i.score::text AS score_k
+      FROM page i ${joins}
+     ORDER BY i.score DESC, i.is_main DESC, i.pro_newest DESC, i.published_at DESC, i.idea_id DESC`;
+}
+
+/** The seed is an eligible idea the viewer may see (else related answers 404). */
+export function seedVisibleQuery(id: string, viewer: string | null): SQL {
+  const block = viewer ? sql`AND ${notBlocked(viewer)}` : sql``;
+  return sql`SELECT 1 AS ok FROM ideas i WHERE i.idea_id = ${id} ${block}`;
+}
+
+/**
+ * Related ideas (21/08 B.2, the DECIDED Ideas-study rule): tier 0 same room, 1 a shared active
+ * style, 2 same trade, 3 same area; never the seed's project. The per-project and per-professional
+ * caps keep each project's and professional's best tier first (B.2 ordered the caps without the
+ * tier, which could keep a tier-3 photo and drop a tier-0 one; D-MB5-07). Inside a tier: the
+ * published order. One statement; nothing is re-ranked in the application.
+ */
+export function relatedQuery(
+  id: string,
+  viewer: string | null,
+  caps: { perProject: number; perProfessional: number; page: number },
+): SQL {
+  const block = viewer ? sql`AND ${notBlocked(viewer)}` : sql``;
+  return sql`
+    WITH base AS (SELECT * FROM ideas WHERE idea_id = ${id}),
+    cand AS (
+      SELECT i.*,
+             CASE WHEN b.room_type IS NOT NULL AND i.room_type = b.room_type THEN 0
+                  WHEN EXISTS (SELECT 1 FROM portfolio_project_styles s1
+                                 JOIN portfolio_project_styles s2 ON s2.style_id = s1.style_id
+                                 JOIN styles st ON st.id = s1.style_id AND st.status = 'active'
+                                WHERE s1.project_id = i.project_id AND s2.project_id = b.project_id) THEN 1
+                  WHEN i.category_id = b.category_id THEN 2
+                  WHEN b.locality_id IS NOT NULL AND i.locality_id = b.locality_id THEN 3
+             END AS tier
+        FROM ideas i CROSS JOIN base b
+       WHERE i.project_id <> b.project_id ${block}
+    ), ranked AS (
+      SELECT c.*,
+             row_number() OVER (PARTITION BY c.project_id
+                                ORDER BY c.tier, c.is_main DESC, c.published_at DESC, c.idea_id DESC) AS rn_project
+        FROM cand c WHERE c.tier IS NOT NULL
+    ), per_pro AS (
+      SELECT r.*,
+             row_number() OVER (PARTITION BY r.professional_id
+                                ORDER BY r.tier, r.is_main DESC, r.pro_newest DESC, r.published_at DESC, r.idea_id DESC) AS rn_pro
+        FROM ranked r WHERE r.rn_project <= ${caps.perProject}
+    ), page AS (
+      SELECT * FROM per_pro p WHERE p.rn_pro <= ${caps.perProfessional}
+       ORDER BY p.tier, p.is_main DESC, p.pro_newest DESC, p.published_at DESC, p.idea_id DESC
+       LIMIT ${caps.page}
+    )
+    SELECT ${columns}, 0 AS total, i.tier
+      FROM page i ${joins}
+     ORDER BY i.tier, i.is_main DESC, i.pro_newest DESC, i.published_at DESC, i.idea_id DESC`;
+}
+
+/** The dictionaries search chips come from (styles active only; taxonomy rows active). */
+export const searchDictionaryQuery = sql`
+  SELECT 'style' AS kind, st.slug::text AS slug, st.name, NULL::text[] AS synonyms
+    FROM styles st WHERE st.status = 'active'
+  UNION ALL
+  SELECT 'trade', c.slug::text, c.name, NULL FROM categories c WHERE c.status = 'active'
+  UNION ALL
+  SELECT 'area', l.slug::text, l.name, NULL FROM localities l WHERE l.active
+  UNION ALL
+  SELECT t.kind::text, t.slug::text, t.name,
+         (SELECT array_agg(s.term::text ORDER BY s.term) FROM tag_synonyms s WHERE s.tag_id = t.id)
+    FROM tags t WHERE t.status = 'active'`;

@@ -20736,7 +20736,7 @@
             "schema": {
               "type": "string",
               "minLength": 1,
-              "maxLength": 1024
+              "maxLength": 2048
             },
             "required": false,
             "name": "cursor",
@@ -21030,7 +21030,7 @@
             }
           },
           "400": {
-            "description": "INVALID_CURSOR",
+            "description": "VALIDATION_FAILED (text length, digits_not_allowed), INVALID_CURSOR",
             "headers": {
               "X-Request-Id": {
                 "schema": {
@@ -21049,24 +21049,6 @@
           },
           "404": {
             "description": "Ideas off",
-            "headers": {
-              "X-Request-Id": {
-                "schema": {
-                  "type": "string"
-                },
-                "description": "Correlation id"
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "VALIDATION_FAILED (text length, digits_not_allowed)",
             "headers": {
               "X-Request-Id": {
                 "schema": {

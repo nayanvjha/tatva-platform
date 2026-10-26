@@ -104,3 +104,30 @@ function isPayload(p: unknown): p is Payload {
     o.k.every((x) => x === null || typeof x === 'string' || typeof x === 'number')
   );
 }
+
+/**
+ * A cursor whose binding the caller checks itself (MB-5 search cursors read by `GET /ideas`): the
+ * signature, version and expiry are verified here; the returned `h` must then equal the hash the
+ * caller recomputes from the state the cursor carries. Any failure is 400 `INVALID_CURSOR`.
+ */
+export function decodeCursorUnbound(
+  key: Buffer,
+  token: string,
+  now = Date.now(),
+): CursorPosition & { h: string | null } {
+  const dot = token.indexOf('.');
+  if (dot <= 0 || dot !== token.lastIndexOf('.')) throw invalid();
+  const body = token.slice(0, dot);
+  const tag = Buffer.from(token.slice(dot + 1), 'base64url');
+  const expected = sign(key, body);
+  if (tag.length !== expected.length || !timingSafeEqual(tag, expected)) throw invalid();
+  let payload: unknown;
+  try {
+    payload = JSON.parse(Buffer.from(body, 'base64url').toString('utf8'));
+  } catch {
+    throw invalid();
+  }
+  if (!isPayload(payload) || payload.v !== VERSION) throw invalid();
+  if (payload.exp <= now) throw invalid();
+  return { k: payload.k, id: payload.id, h: payload.h };
+}

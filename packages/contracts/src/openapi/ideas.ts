@@ -76,9 +76,8 @@ export function registerIdeas(registry: OpenAPIRegistry, { error, requestIdHeade
     request: { body: json(IdeasSearchBody) },
     responses: {
       200: ok('A page of matching ideas with what the search understood', searchResult),
-      400: error('INVALID_CURSOR'),
+      400: error('VALIDATION_FAILED (text length, digits_not_allowed), INVALID_CURSOR'),
       404: error('Ideas off'),
-      422: error('VALIDATION_FAILED (text length, digits_not_allowed)'),
       429: error('RATE_LIMITED (guest 60 per minute per IP, member 300)'),
       503: error('SERVICE_UNAVAILABLE (statement timeout)'),
     },

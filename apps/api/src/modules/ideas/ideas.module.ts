@@ -1,10 +1,11 @@
 import { Module } from '@nestjs/common';
 import { IdeasController } from './ideas.controller';
+import { IdeasSearchService } from './ideas-search.service';
 import { IdeasService } from './ideas.service';
 
-/** MB-4 Ideas feed and detail (roadmap A2 part). Reads the `ideas` view only. */
+/** Ideas feed, detail, search and related (roadmap A2, MB-4 and MB-5). Reads the `ideas` view only. */
 @Module({
   controllers: [IdeasController],
-  providers: [IdeasService],
+  providers: [IdeasService, IdeasSearchService],
 })
 export class IdeasModule {}

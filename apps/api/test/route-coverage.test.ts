@@ -34,7 +34,7 @@ describe('route coverage', () => {
     }
   });
 
-  it('exposes exactly the declared surface (P1 platform to P11 notification routes, MB-2, MB-3 and MB-4)', () => {
+  it('exposes exactly the declared surface (P1 platform to P11 notification routes, MB-2, MB-3, MB-4 and MB-5)', () => {
     const surface = h.app
       .get(RouteCatalogue)
       .routes()
@@ -76,6 +76,7 @@ describe('route coverage', () => {
       'GET /api/v1/home session',
       'GET /api/v1/ideas optional',
       'GET /api/v1/ideas/:id optional',
+      'GET /api/v1/ideas/:id/related optional',
       'GET /api/v1/legal/notices/current none',
       'GET /api/v1/locations none',
       'GET /api/v1/me session',
@@ -148,6 +149,7 @@ describe('route coverage', () => {
       'POST /api/v1/events optional',
       'POST /api/v1/files session',
       'POST /api/v1/files/:id/complete session',
+      'POST /api/v1/ideas/search optional',
       'POST /api/v1/leads none',
       'POST /api/v1/me/consents session',
       'POST /api/v1/me/deletion-request session',
