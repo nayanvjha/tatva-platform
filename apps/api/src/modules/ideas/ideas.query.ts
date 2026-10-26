@@ -112,7 +112,11 @@ const joins = sql`
   JOIN professionals pr ON pr.id = i.professional_id
   JOIN files f ON f.id = i.file_id`;
 
-/** One feed page (limit + 1 rows, to know whether a next page exists). */
+/**
+ * One feed page (limit + 1 rows, to know whether a next page exists). The page is cut inside the
+ * CTE before any join, so only the returned rows are joined and decorated (EXPLAIN in
+ * infra/load/explain-ideas.txt, D-MB4-08). Run it inside `withFeedMemory`.
+ */
 export function feedQuery(
   filters: IdeaFilters,
   viewer: string | null,
@@ -120,37 +124,52 @@ export function feedQuery(
   limit: number,
 ): SQL {
   const keyset = after
-    ? sql`AND (i.is_main, i.pro_newest, i.published_at, i.idea_id)
+    ? sql`WHERE (i.is_main, i.pro_newest, i.published_at, i.idea_id)
                < (${after.isMain}, ${after.proNewest}::timestamptz, ${after.publishedAt}::timestamptz, ${after.id}::uuid)`
     : sql``;
   return sql`
     WITH filtered AS (
       SELECT i.*, count(*) OVER () AS total FROM ideas i WHERE ${ideaConditions(filters, viewer)}
+    ), page AS (
+      SELECT * FROM filtered i ${keyset}
+       ORDER BY i.is_main DESC, i.pro_newest DESC, i.published_at DESC, i.idea_id DESC
+       LIMIT ${limit + 1}
     )
     SELECT ${columns}, i.total
-      FROM filtered i ${joins}
-     WHERE TRUE ${keyset}
-     ORDER BY i.is_main DESC, i.pro_newest DESC, i.published_at DESC, i.idea_id DESC
-     LIMIT ${limit + 1}`;
+      FROM page i ${joins}
+     ORDER BY i.is_main DESC, i.pro_newest DESC, i.published_at DESC, i.idea_id DESC`;
 }
 
-/** One idea for C-02, or nothing (ineligible, unknown or blocked all read as not found). */
+/**
+ * One idea for C-02, or nothing (ineligible, unknown or blocked all read as not found). The view is
+ * evaluated once; the photo's place among the project's eligible photos comes from the same pass.
+ */
 export function detailQuery(id: string, viewer: string | null): SQL {
   const block = viewer ? sql`AND ${notBlocked(viewer)}` : sql``;
   return sql`
+    WITH proj AS (
+      SELECT i.*,
+             count(*) OVER (PARTITION BY i.project_id) AS position_count,
+             row_number() OVER (PARTITION BY i.project_id ORDER BY i.sort_order, i.idea_id) AS position_index
+        FROM ideas i
+       WHERE i.project_id = (SELECT pi0.project_id FROM portfolio_images pi0 WHERE pi0.id = ${id})
+    )
     SELECT ${columns}, 1 AS total,
            c.slug AS category_slug, c.name AS category_name,
            l.slug AS locality_slug, l.name AS locality_name,
-           ff.dominant_colours,
-           (SELECT count(*) FROM ideas i2 WHERE i2.project_id = i.project_id) AS position_count,
-           (SELECT count(*) FROM ideas i3 WHERE i3.project_id = i.project_id
-               AND (i3.sort_order, i3.idea_id) <= (i.sort_order, i.idea_id)) AS position_index
-      FROM ideas i ${joins}
+           ff.dominant_colours, i.position_count, i.position_index
+      FROM proj i ${joins}
       JOIN categories c ON c.id = i.category_id
       LEFT JOIN localities l ON l.id = i.locality_id
       LEFT JOIN file_features ff ON ff.file_id = i.file_id
      WHERE i.idea_id = ${id} ${block}`;
 }
+
+/**
+ * Sort memory for the view's two windows (D-MB4-08): at the 10,000-profile seed the default 4 MB
+ * spills to disk (feed page 317 ms); 8 MB keeps it in memory (124 ms). Local to the transaction.
+ */
+export const FEED_WORK_MEM = sql`SET LOCAL work_mem = '8MB'`;
 
 /** At least one style is active (the style chips may show). */
 export const stylesActiveQuery = sql`SELECT EXISTS (SELECT 1 FROM styles WHERE status = 'active') AS active`;

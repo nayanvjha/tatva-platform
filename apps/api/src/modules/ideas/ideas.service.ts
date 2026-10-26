@@ -13,6 +13,7 @@ import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
 import {
   detailQuery,
+  FEED_WORK_MEM,
   feedQuery,
   stylesActiveQuery,
   type FeedPosition,
@@ -99,9 +100,10 @@ export class IdeasService {
     }
     const limit = query.limit ?? feed.page_size;
     const viewer = actor?.kind === 'user' ? actor.userId : null;
-    const rows = (await this.db.db.execute(
-      feedQuery(filters, viewer, after, limit),
-    )) as unknown as IdeaRow[];
+    const rows = await this.db.db.transaction(async (tx) => {
+      await tx.execute(FEED_WORK_MEM);
+      return (await tx.execute(feedQuery(filters, viewer, after, limit))) as unknown as IdeaRow[];
+    });
     const page = rows.slice(0, limit);
     const last = page.at(-1);
     const next =
@@ -127,7 +129,10 @@ export class IdeasService {
   async detail(actor: Actor | undefined, id: string): Promise<IdeaDetail> {
     await this.assertOn('IDEA_NOT_FOUND');
     const viewer = actor?.kind === 'user' ? actor.userId : null;
-    const rows = (await this.db.db.execute(detailQuery(id, viewer))) as unknown as DetailRow[];
+    const rows = await this.db.db.transaction(async (tx) => {
+      await tx.execute(FEED_WORK_MEM);
+      return (await tx.execute(detailQuery(id, viewer))) as unknown as DetailRow[];
+    });
     const row = rows[0];
     if (!row) throw new ApiError('IDEA_NOT_FOUND');
     const families = await colourFamilies(this.db.db);
