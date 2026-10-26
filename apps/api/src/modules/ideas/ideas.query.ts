@@ -155,8 +155,8 @@ export function detailQuery(id: string, viewer: string | null): SQL {
        WHERE i.project_id = (SELECT pi0.project_id FROM portfolio_images pi0 WHERE pi0.id = ${id})
     )
     SELECT ${columns}, 1 AS total,
-           c.slug AS category_slug, c.name AS category_name,
-           l.slug AS locality_slug, l.name AS locality_name,
+           c.id AS category_id_k, c.slug AS category_slug, c.name AS category_name,
+           l.id AS locality_id_k, l.slug AS locality_slug, l.name AS locality_name,
            ff.dominant_colours, i.position_count, i.position_index
       FROM proj i ${joins}
       JOIN categories c ON c.id = i.category_id

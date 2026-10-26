@@ -287,6 +287,8 @@ describe('ideas (MB-4)', () => {
     const res = await guest(`${IDEAS}/${eligible.images[0]}`).expect(200);
     const idea = IdeaDetail.parse(res.body);
     expect(idea.position).toEqual({ index: 1, count: 2 });
+    // H-31 takes ids, so "Find similar professionals" needs them (D-MB4-17).
+    expect(idea.category.id).toMatch(/^[0-9a-f-]{36}$/);
     expect(idea.colours[0]).toMatchObject({ hex: '#b5543a' });
     expect(idea.colours[0]!.name).not.toBeNull();
     expect(idea.image.display).toMatch(

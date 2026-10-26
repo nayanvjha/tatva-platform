@@ -138,8 +138,8 @@ export type IdeaList = z.infer<typeof IdeaList>;
 export const IdeaDetail = Idea.extend({
   colours: z.array(IdeaColour).max(6),
   position: z.object({ index: z.number().int().min(1), count: z.number().int().min(1) }).strict(),
-  category: z.object({ slug: z.string(), name: z.string() }).strict(),
-  locality: z.object({ slug: z.string(), name: z.string() }).strict().nullable(),
+  category: z.object({ id, slug: z.string(), name: z.string() }).strict(),
+  locality: z.object({ id, slug: z.string(), name: z.string() }).strict().nullable(),
 }).strict();
 export type IdeaDetail = z.infer<typeof IdeaDetail>;
 

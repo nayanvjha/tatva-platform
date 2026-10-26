@@ -22,8 +22,10 @@ import {
 } from './ideas.query';
 
 type DetailRow = IdeaRow & {
+  category_id_k: string;
   category_slug: string;
   category_name: string;
+  locality_id_k: string | null;
   locality_slug: string | null;
   locality_name: string | null;
   dominant_colours: schema.DominantColour[] | null;
@@ -145,10 +147,10 @@ export class IdeasService {
       ...this.toIdea(row),
       colours,
       position: { index: Number(row.position_index), count: Number(row.position_count) },
-      category: { slug: row.category_slug, name: row.category_name },
+      category: { id: row.category_id_k, slug: row.category_slug, name: row.category_name },
       locality:
-        row.locality_slug && row.locality_name
-          ? { slug: row.locality_slug, name: row.locality_name }
+        row.locality_id_k && row.locality_slug && row.locality_name
+          ? { id: row.locality_id_k, slug: row.locality_slug, name: row.locality_name }
           : null,
     };
   }
