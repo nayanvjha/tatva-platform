@@ -347,7 +347,9 @@ export class ContentOpsService {
        ORDER BY (status = 'resolved'), due_at, id LIMIT 200`)) as unknown as RemovalRow[];
     const [count] = (await this.db.db.execute(sql`
       SELECT count(*)::int AS n FROM removal_requests
-       WHERE status <> 'resolved' AND due_at < ${now.toISOString()}`)) as unknown as { n: number }[];
+       WHERE status <> 'resolved' AND due_at < ${now.toISOString()}`)) as unknown as {
+      n: number;
+    }[];
     return { data: rows.map((r) => toRemoval(r, now)), overdue_count: count?.n ?? 0 };
   }
 
@@ -510,7 +512,9 @@ export class ContentOpsService {
       SELECT pi.id, pi.project_id FROM portfolio_images pi WHERE pi.file_id = ${fileId}
        ORDER BY pi.project_id`)) as unknown as { id: string; project_id: string }[];
     for (const u of uses) {
-      await tx.execute(sql`SELECT id FROM portfolio_projects WHERE id = ${u.project_id} FOR UPDATE`);
+      await tx.execute(
+        sql`SELECT id FROM portfolio_projects WHERE id = ${u.project_id} FOR UPDATE`,
+      );
     }
     const [file] = (await tx.execute(sql`
       SELECT id, owner_user_id, sha256, phash::text AS phash, moderation_status::text AS moderation_status
@@ -572,7 +576,7 @@ export class ContentOpsService {
         action: 'tag.remove',
         entityType: 'file',
         entityId: fileId,
-        before: { tag_id: tagId, source: row.source },
+        before: { tag_id: tagId, tag_name: row.name, source: row.source },
         after: { tag_id: tagId, removed: true },
       });
       const [owner] = (await tx.execute(sql`

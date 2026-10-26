@@ -309,5 +309,9 @@ export type FileTagRemoveResult = z.infer<typeof FileTagRemoveResult>;
 // ---------------------------------------------------------------------------------------------
 
 /** `moderation.rights_ack_hours` and `moderation.rights_resolve_hours` (PROPOSED 24 and 72). */
-export const RightsClockSetting = z.number().int().min(1).max(24 * 30);
+export const RightsClockSetting = z
+  .number()
+  .int()
+  .min(1)
+  .max(24 * 30);
 export type RightsClockSetting = z.infer<typeof RightsClockSetting>;

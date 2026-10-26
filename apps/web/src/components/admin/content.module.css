@@ -22,8 +22,8 @@
 .tagRemove {
   display: inline-grid;
   place-items: center;
-  inline-size: 24px;
-  block-size: 24px;
+  inline-size: var(--tv-space-24);
+  block-size: var(--tv-space-24);
   padding: 0;
   border: 0;
   border-radius: var(--tv-radius-xs);

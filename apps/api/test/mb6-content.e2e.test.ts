@@ -37,7 +37,8 @@ const server = () => k.server();
 const errorOf = (body: unknown) => ErrorEnvelope.parse(body).error;
 
 const admin = (role: StaffRole) => ({
-  get: (path: string) => request(server()).get(`/api/v1/admin${path}`).set('Cookie', cookies[role]!),
+  get: (path: string) =>
+    request(server()).get(`/api/v1/admin${path}`).set('Cookie', cookies[role]!),
   write: (
     method: 'post' | 'patch' | 'delete',
     path: string,
@@ -100,7 +101,11 @@ describe('styles administration (AC-1)', () => {
       .expect(400);
     expect(errorOf(missing.body).code).toBe('VALIDATION_FAILED');
     const res = await admin('ops')
-      .write('post', '/taxonomy/styles', { slug: 'boho-test', name: 'Boho', descriptor: 'Loose, layered, warm.' })
+      .write('post', '/taxonomy/styles', {
+        slug: 'boho-test',
+        name: 'Boho',
+        descriptor: 'Loose, layered, warm.',
+      })
       .expect(201);
     draft = AdminStyle.parse(res.body);
     expect(draft).toMatchObject({ status: 'draft', projects_count: 0 });
@@ -112,7 +117,9 @@ describe('styles administration (AC-1)', () => {
 
   it('ops cannot publish; a super admin publishes, writing a taxonomy version', async () => {
     await admin('ops').write('post', `/taxonomy/styles/${draft.id}/publish`).expect(403);
-    const before = await h.db.sql<{ n: number }[]>`SELECT max(version)::int AS n FROM taxonomy_versions`;
+    const before = await h.db.sql<
+      { n: number }[]
+    >`SELECT max(version)::int AS n FROM taxonomy_versions`;
     const res = await admin('super_admin')
       .write('post', `/taxonomy/styles/${draft.id}/publish`)
       .expect(200);
@@ -168,7 +175,9 @@ describe('styles administration (AC-1)', () => {
     const rows = await h.db.sql<{ style_id: string }[]>`
       SELECT style_id FROM portfolio_project_styles WHERE project_id = ${project.id}`;
     expect(rows.map((r) => r.style_id)).toEqual([other.id]);
-    const list = AdminStyleList.parse((await admin('support').get('/taxonomy/styles').expect(200)).body);
+    const list = AdminStyleList.parse(
+      (await admin('support').get('/taxonomy/styles').expect(200)).body,
+    );
     expect(list.data.find((s) => s.id === other.id)?.projects_count).toBe(1);
   });
 });
@@ -177,8 +186,12 @@ describe('Ideas exclusion (AC-2, AC-9)', () => {
   it('an excluded photo leaves every Ideas endpoint; the owner is told; the audit keeps the reason', async () => {
     const imageId = project.images[1]!.id;
     expect(await feedIds()).toContain(imageId);
-    const res = await admin('ops')
-      .write('post', `/portfolio-images/${imageId}/ideas-exclusion`, {}, 'Not an interior photo');
+    const res = await admin('ops').write(
+      'post',
+      `/portfolio-images/${imageId}/ideas-exclusion`,
+      {},
+      'Not an interior photo',
+    );
     expect(res.status).toBe(200);
     expect(IdeasExclusionResult.parse(res.body)).toMatchObject({ excluded: true });
     expect(await feedIds()).not.toContain(imageId);
@@ -187,11 +200,15 @@ describe('Ideas exclusion (AC-2, AC-9)', () => {
       .post('/api/v1/ideas/search')
       .send({ q: 'warm kitchen' })
       .expect(200);
-    expect(search.body.data.map((i: { id: string }) => i.id)).not.toContain(imageId);
+    expect((search.body as { data: { id: string }[] }).data.map((i) => i.id)).not.toContain(
+      imageId,
+    );
     const related = await request(server())
       .get(`/api/v1/ideas/${project.images[0]!.id}/related`)
       .expect(200);
-    expect(related.body.data.map((i: { id: string }) => i.id)).not.toContain(imageId);
+    expect((related.body as { data: { id: string }[] }).data.map((i) => i.id)).not.toContain(
+      imageId,
+    );
     const [note] = await h.db.sql`
       SELECT event_code, title FROM notifications WHERE user_id = ${pro.userId} AND event_code = 'NTF-71'`;
     expect(note).toMatchObject({ title: 'One of your photos is no longer shown in Ideas.' });
@@ -220,7 +237,9 @@ describe('Ideas exclusion (AC-2, AC-9)', () => {
     await admin('support')
       .write('post', `/portfolio-images/${project.images[0]!.id}/ideas-exclusion`)
       .expect(403);
-    await admin('ops').write('post', `/portfolio-images/${randomUUID()}/ideas-exclusion`).expect(404);
+    await admin('ops')
+      .write('post', `/portfolio-images/${randomUUID()}/ideas-exclusion`)
+      .expect(404);
     const eligible = AdminIdeaList.parse((await admin('ops').get('/ideas').expect(200)).body);
     const row = eligible.data.find((r) => r.project_id === project.id);
     expect(row?.styles).toEqual(['Coastal']);
@@ -302,7 +321,9 @@ describe('rights record (AC-4)', () => {
   it('a user upload has no rights record; support cannot edit one', async () => {
     const userFile = await fileOf(project.images[0]!.id);
     await admin('ops').write('patch', `/files/${userFile}/rights`, { rights: full }).expect(409);
-    await admin('support').write('patch', `/files/${userFile}/rights`, { rights: full }).expect(403);
+    await admin('support')
+      .write('patch', `/files/${userFile}/rights`, { rights: full })
+      .expect(403);
   });
 });
 
@@ -351,7 +372,8 @@ describe('removal requests (AC-5)', () => {
     expect(done).toMatchObject({ status: 'resolved', resolution: 'removed', overdue: false });
     const [f] = await h.db.sql`SELECT moderation_status FROM files WHERE id = ${fileId}`;
     expect(f).toMatchObject({ moderation_status: 'removed' });
-    const fps = await h.db.sql`SELECT sha256 FROM removed_fingerprints WHERE removal_request_id = ${req.id}`;
+    const fps = await h.db
+      .sql`SELECT sha256 FROM removed_fingerprints WHERE removal_request_id = ${req.id}`;
     expect(fps).toHaveLength(1);
     const media = h.app.get<Queue>(MEDIA_JOBS);
     const job = await media.getJob(removalPurgeJobId(req.id, fileId));
@@ -400,7 +422,9 @@ describe('removal requests (AC-5)', () => {
     expect(rights.acknowledge_due_at).toBe('2026-10-21T22:30:00.000Z');
     expect(rights.due_at).toBe('2026-10-23T22:30:00.000Z');
     await admin('ops')
-      .write('post', `/removal-requests/${rights.id}/resolve`, { resolution: 'rejected_with_reason' })
+      .write('post', `/removal-requests/${rights.id}/resolve`, {
+        resolution: 'rejected_with_reason',
+      })
       .expect(400);
     await admin('ops')
       .write('post', `/removal-requests/${rights.id}/resolve`, {
@@ -436,7 +460,8 @@ describe('staff tag removal (AC-7)', () => {
       .write('delete', `/file-tags/${fileId}/${tag!.id}`, {}, 'Wrong material on this photo')
       .expect(200);
     expect(FileTagRemoveResult.parse(res.body)).toMatchObject({ removed: true });
-    const left = await h.db.sql`SELECT 1 FROM file_tags WHERE file_id = ${fileId} AND tag_id = ${tag!.id}`;
+    const left = await h.db
+      .sql`SELECT 1 FROM file_tags WHERE file_id = ${fileId} AND tag_id = ${tag!.id}`;
     expect(left).toHaveLength(0);
     const [note] = await h.db.sql<{ title: string }[]>`
       SELECT title FROM notifications WHERE user_id = ${pro.userId} AND event_code = 'NTF-72'`;
@@ -449,7 +474,7 @@ describe('staff tag removal (AC-7)', () => {
 });
 
 describe('board reports (AC-6, D-MB6-01)', () => {
-  it('a board shared into the reporter\'s conversation can be reported; others get 404; no auto-hide', async () => {
+  it("a board shared into the reporter's conversation can be reported; others get 404; no auto-hide", async () => {
     await h.db
       .sql`UPDATE settings SET value = '{"enabled":true}'::jsonb WHERE key = 'features.boards'`;
     const ho = await k.homeowner('Priya Mehta', 'homeowner');

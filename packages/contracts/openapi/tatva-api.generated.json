@@ -118,6 +118,10 @@
                   "IDEA_NOT_FOUND",
                   "STYLE_LIMIT",
                   "STYLE_NOT_ACTIVE",
+                  "STYLE_IN_USE",
+                  "RIGHTS_INCOMPLETE",
+                  "REMOVAL_REQUEST_EXISTS",
+                  "TAG_NOT_FOUND",
                   "INVALID_CREDENTIALS",
                   "STAFF_LOCKED",
                   "CHALLENGE_EXPIRED",
@@ -17740,7 +17744,8 @@
                       "user",
                       "message",
                       "portfolio_project",
-                      "portfolio_image"
+                      "portfolio_image",
+                      "board"
                     ]
                   },
                   "target_id": {

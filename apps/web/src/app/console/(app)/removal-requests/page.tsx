@@ -63,7 +63,7 @@ export default async function RemovalRequestsPage({
         resultCount={page ? requestsText(page.total) : null}
         empty={{
           kind: 'cleared',
-          title: tab === 'resolved' ? 'No resolved requests yet.' : 'No removal requests waiting.',
+          title: tab === 'resolved' ? 'No resolved requests yet.' : 'No removal requests open.',
           line: tab === 'resolved' ? undefined : 'Notices appear here once someone logs them.',
         }}
         error={loadFailed("We couldn't load removal requests.", here())}

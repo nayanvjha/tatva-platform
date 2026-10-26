@@ -85,7 +85,9 @@ describe('J-12 holds (AC-4, AC-5)', () => {
     await processFile(deps(), first.id);
     expect((await status(first.id)).moderation_status).toBe('approved');
     const req = await removalFor(first.id, 'removed');
-    const [fp] = await temp.sql<{ phash: string | null }[]>`SELECT phash::text AS phash FROM files WHERE id = ${first.id}`;
+    const [fp] = await temp.sql<
+      { phash: string | null }[]
+    >`SELECT phash::text AS phash FROM files WHERE id = ${first.id}`;
     await temp.sql`INSERT INTO removed_fingerprints (sha256, phash, removal_request_id)
                    VALUES (${first.sha}, ${fp!.phash}::bigint, ${req})`;
 
@@ -107,7 +109,10 @@ describe('J-12 holds (AC-4, AC-5)', () => {
 
   it('a licensed file with an incomplete rights record is held; a complete one is not', async () => {
     const bytes = await scene('kitchen', 1200, 900);
-    const incomplete = await uploaded(bytes, { kind: 'licensed', rights: { licence_id: 'pixabay' } });
+    const incomplete = await uploaded(bytes, {
+      kind: 'licensed',
+      rights: { licence_id: 'pixabay' },
+    });
     await processFile(deps(), incomplete.id);
     expect((await status(incomplete.id)).moderation_status).toBe('flagged');
     const complete = await uploaded(await scene('kitchen', 1000, 750), {
@@ -134,18 +139,24 @@ describe('removal purge (AC-5)', () => {
     const before = await status(f.id);
     expect(before.variants.w400).toBeDefined();
     const notYet = await removalFor(f.id, 'removed');
-    expect(await runRemovalPurge(temp.sql, storage, { removalRequestId: notYet, fileId: f.id })).toEqual(
-      { purged: 0, skipped: 'not_removed' },
-    );
+    expect(
+      await runRemovalPurge(temp.sql, storage, { removalRequestId: notYet, fileId: f.id }),
+    ).toEqual({ purged: 0, skipped: 'not_removed' });
     await temp.sql`UPDATE files SET moderation_status = 'removed' WHERE id = ${f.id}`;
-    const first = await runRemovalPurge(temp.sql, storage, { removalRequestId: notYet, fileId: f.id });
+    const first = await runRemovalPurge(temp.sql, storage, {
+      removalRequestId: notYet,
+      fileId: f.id,
+    });
     expect(first.purged).toBeGreaterThanOrEqual(4);
     expect(await storage.head(keys.variant(f.id, 'w400'))).toBeNull();
     expect(await storage.head(keys.variant(f.id, 'display'))).toBeNull();
     expect(await storage.head(before.variants.original!)).not.toBeNull();
     expect(Object.keys((await status(f.id)).variants)).toEqual(['original']);
     // Idempotent: a re-run deletes what is already gone without failing.
-    const again = await runRemovalPurge(temp.sql, storage, { removalRequestId: notYet, fileId: f.id });
+    const again = await runRemovalPurge(temp.sql, storage, {
+      removalRequestId: notYet,
+      fileId: f.id,
+    });
     expect(again.skipped).toBeUndefined();
     const withdrawn = await removalFor(f.id, 'withdrawn');
     expect(

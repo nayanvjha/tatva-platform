@@ -147,18 +147,18 @@ export class AdminFilesService {
     const total = await this.db.db.$count(schema.files, waiting);
     const hints = await this.duplicateHints(rows.map((r) => r.id));
     const items = rows.map((r) => ({
-        file_id: r.id,
-        purpose: r.purpose as (typeof REVIEWED)[number],
-        moderation_status: r.moderationStatus as (typeof WAITING)[number],
-        owner_user_id: r.ownerUserId,
-        owner_name: r.ownerName,
-        width: r.width,
-        height: r.height,
-        created_at: new Date(r.createdAt).toISOString(),
-        project:
-          r.purpose === 'portfolio' && r.projectId && r.projectTitle && r.projectStatus
-            ? { id: r.projectId, title: r.projectTitle, status: r.projectStatus }
-            : null,
+      file_id: r.id,
+      purpose: r.purpose as (typeof REVIEWED)[number],
+      moderation_status: r.moderationStatus as (typeof WAITING)[number],
+      owner_user_id: r.ownerUserId,
+      owner_name: r.ownerName,
+      width: r.width,
+      height: r.height,
+      created_at: new Date(r.createdAt).toISOString(),
+      project:
+        r.purpose === 'portfolio' && r.projectId && r.projectTitle && r.projectStatus
+          ? { id: r.projectId, title: r.projectTitle, status: r.projectStatus }
+          : null,
       duplicate_of: hints.get(r.id) ?? [],
     }));
     if (query.filter === 'duplicates') {
@@ -208,7 +208,12 @@ export class AdminFilesService {
        WHERE f.id IN (${sql.join(
          ids.map((i) => sql`${i}::uuid`),
          sql`, `,
-       )})`)) as unknown as { file_id: string; other_id: string; kind: 'exact' | 'near'; distance: number }[];
+       )})`)) as unknown as {
+      file_id: string;
+      other_id: string;
+      kind: 'exact' | 'near';
+      distance: number;
+    }[];
     for (const r of rows) {
       const list = out.get(r.file_id) ?? [];
       list.push({ file_id: r.other_id, kind: r.kind, distance: Number(r.distance) });

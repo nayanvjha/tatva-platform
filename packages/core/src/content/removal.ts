@@ -8,11 +8,7 @@
  */
 
 export type RemovalKindName =
-  | 'government_order'
-  | 'ncii'
-  | 'rights_holder'
-  | 'owner_withdrawal'
-  | 'other';
+  'government_order' | 'ncii' | 'rights_holder' | 'owner_withdrawal' | 'other';
 
 export interface RemovalClockSettings {
   rightsAckHours: number;

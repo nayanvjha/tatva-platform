@@ -90,7 +90,9 @@ describe('safety contracts (P10)', () => {
     expect(CreateReport.safeParse({ ...base, context: { consultation_id: uuid() } }).success).toBe(
       false,
     );
-    expect(CreateReport.safeParse({ ...base, target_type: 'board' }).success).toBe(false);
+    // MB-6 (D-MB6-01): boards became a report target once P10 had landed.
+    expect(CreateReport.safeParse({ ...base, target_type: 'board' }).success).toBe(true);
+    expect(CreateReport.safeParse({ ...base, target_type: 'idea' }).success).toBe(false);
     expect(ReportCreated.safeParse({ report_id: uuid(), status: 'open' }).success).toBe(true);
   });
 

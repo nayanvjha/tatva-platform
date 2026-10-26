@@ -1393,11 +1393,14 @@ export const portfolioProjectStyles = pgTable(
   (t) => [primaryKey({ columns: [t.projectId, t.styleId] })],
 );
 
-
 /** Tables created by migration 0018 (batch M11 content operations, MB-6). */
 export const M11_CONTENT_TABLES = ['removal_requests', 'removed_fingerprints'] as const;
 
-export const removalTargetKind = pgEnum('removal_target_kind', ['file', 'portfolio_project', 'board']);
+export const removalTargetKind = pgEnum('removal_target_kind', [
+  'file',
+  'portfolio_project',
+  'board',
+]);
 export const removalKind = pgEnum('removal_kind', [
   'government_order',
   'ncii',
