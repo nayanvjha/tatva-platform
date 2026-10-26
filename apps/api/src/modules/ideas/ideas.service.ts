@@ -1,7 +1,18 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { Idea, IdeaDetail, IdeaImage, IdeaList, IdeasQuery } from '@tatva/contracts';
+import type {
+  FeedScope,
+  Idea,
+  IdeaDetail,
+  IdeaImage,
+  IdeaList,
+  IdeasQuery,
+} from '@tatva/contracts';
 import type { DbHandle, schema } from '@tatva/db';
 import type { Actor } from '../../common/access/access.guard';
+import {
+  ServerEventsService,
+  type ServerEventActor,
+} from '../../common/analytics/server-events.service';
 import { decodeCursor, encodeCursor, inputHash } from '../../common/pagination/cursor';
 import { ApiError } from '../../common/errors/api-error';
 import { ENV, type Env } from '../../config/env';
@@ -9,6 +20,7 @@ import { DB } from '../../infra/infra.module';
 import { colourFamilies } from '../boards/views';
 import { familyName, hexToLab } from '../boards/palette';
 import { publicImageVersion, servedVariant, type PublicVariant } from '../discovery/image-version';
+import { CanvasPreferencesService } from '../homeowner/canvas-preferences.service';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
 import {
@@ -61,6 +73,8 @@ export class IdeasService {
     @Inject(DB) private readonly db: DbHandle,
     @Inject(ENV) private readonly env: Env,
     private readonly settings: SettingsService,
+    private readonly prefs: CanvasPreferencesService,
+    private readonly events: ServerEventsService,
   ) {
     this.cursorKey = env.DISCOVERY_CURSOR_KEY
       ? Buffer.from(env.DISCOVERY_CURSOR_KEY, 'base64')
@@ -85,12 +99,38 @@ export class IdeasService {
       localities: [...new Set(query.locality ?? [])].sort(),
       pairsOnly: query.pairs_only ?? false,
     };
-    // The cursor is bound to the normalised filter set: another filter set cannot reuse it.
-    const hash = inputHash({ scope: 'ideas', ...filters });
+    const viewer = actor?.kind === 'user' ? actor.userId : null;
+    // MB-7 (prompt 08 section 5.2): preferences only when the app asks for them, only for a
+    // homeowner, only while `features.canvas_prefs` is on (scopeFor returns null when it is off).
+    const scope: FeedScope | null =
+      query.prefs === '1' && actor?.kind === 'user' && actor.activeRole === 'homeowner'
+        ? await this.prefs.scopeFor(actor.userId)
+        : null;
+    // The cursor is bound to the normalised filters and to the scope that produced the page, so a
+    // cursor from one scope cannot continue another. A page that widened is bound to its own
+    // "widened from" input, so later pages continue the whole feed and never widen again.
+    const hashFor = (applied: FeedScope | null, widenedFrom: FeedScope | null = null) =>
+      inputHash({
+        scope: 'ideas',
+        ...filters,
+        ...(applied ? { prefs: applied } : {}),
+        ...(widenedFrom ? { widened_from: widenedFrom } : {}),
+      });
     let after: FeedPosition | null = null;
+    let depth = 0;
+    let applied = scope;
+    let widened = false;
     if (query.cursor) {
-      const pos = decodeCursor(key, query.cursor, hash);
-      const [isMain, proNewest, publishedAt] = pos.k;
+      let pos;
+      try {
+        pos = decodeCursor(key, query.cursor, hashFor(scope));
+      } catch (err) {
+        if (!scope) throw err;
+        pos = decodeCursor(key, query.cursor, hashFor(null, scope));
+        applied = null;
+        widened = true;
+      }
+      const [isMain, proNewest, publishedAt, d] = pos.k;
       if (
         typeof isMain !== 'number' ||
         typeof proNewest !== 'string' ||
@@ -99,20 +139,39 @@ export class IdeasService {
         throw new ApiError('INVALID_CURSOR');
       }
       after = { isMain: isMain === 1, proNewest, publishedAt, id: pos.id };
+      depth = typeof d === 'number' ? d : 1;
     }
     const limit = query.limit ?? feed.page_size;
-    const viewer = actor?.kind === 'user' ? actor.userId : null;
-    const rows = await this.db.db.transaction(async (tx) => {
-      await tx.execute(FEED_WORK_MEM);
-      return (await tx.execute(feedQuery(filters, viewer, after, limit))) as unknown as IdeaRow[];
-    });
+    const run = (s: FeedScope | null) =>
+      this.db.db.transaction(async (tx) => {
+        await tx.execute(FEED_WORK_MEM);
+        return (await tx.execute(
+          feedQuery(filters, viewer, after, limit, s),
+        )) as unknown as IdeaRow[];
+      });
+    let rows = await run(applied);
+    if (!query.cursor && applied) {
+      const min = await this.settings.get(
+        SETTING.ideasPrefsMinFirstPage.key,
+        SETTING.ideasPrefsMinFirstPage.schema,
+      );
+      if (rows.slice(0, limit).length < min) {
+        rows = await run(null);
+        applied = null;
+        widened = true;
+      }
+    }
+    const hash = widened ? hashFor(null, scope) : hashFor(applied);
     const page = rows.slice(0, limit);
     const last = page.at(-1);
     const next =
       rows.length > limit && last
         ? encodeCursor(
             key,
-            { k: [last.is_main ? 1 : 0, last.pro_newest_k, last.published_k], id: last.idea_id },
+            {
+              k: [last.is_main ? 1 : 0, last.pro_newest_k, last.published_k, depth + 1],
+              id: last.idea_id,
+            },
             hash,
           )
         : null;
@@ -121,11 +180,35 @@ export class IdeasService {
     }[];
     const total = Number(rows[0]?.total ?? 0);
     const thin = !query.cursor && total < feed.thin_supply_min_per_room;
+    await this.impression(actor, {
+      page_size: page.length,
+      prefs_active: applied !== null,
+      widened,
+      cursor_depth: depth,
+    });
     return {
       data: page.map((r) => this.toIdea(r)),
       next_cursor: next,
-      meta: { thin_supply: thin, styles_active: active?.active === true && !thin },
+      meta: {
+        thin_supply: thin,
+        styles_active: active?.active === true && !thin,
+        scope,
+        widened,
+      },
     };
+  }
+
+  /**
+   * MB-7 (21/12 M-03): one `idea_impression` row per feed page served, never per tile. A guest row
+   * stores no user id; members' rows follow analytics consent when J-20 forwards (P15).
+   */
+  private async impression(
+    actor: Actor | undefined,
+    props: { page_size: number; prefs_active: boolean; widened: boolean; cursor_depth: number },
+  ): Promise<void> {
+    const who: ServerEventActor =
+      actor?.kind === 'user' ? { userId: actor.userId, role: actor.activeRole } : { guest: true };
+    await this.db.db.transaction((tx) => this.events.write(tx, who, 'idea_impression', props));
   }
 
   async detail(actor: Actor | undefined, id: string): Promise<IdeaDetail> {

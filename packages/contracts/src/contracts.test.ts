@@ -143,7 +143,10 @@ describe('openapi', () => {
 
 describe('MB-2 contracts', () => {
   it('keeps AppStatus strict so installed builds never meet an unknown key (D-MB2-03)', () => {
-    expect(AppFlags.safeParse({ canvas: false, boards: false }).success).toBe(true);
+    expect(AppFlags.safeParse({ canvas: false, boards: false, canvas_prefs: false }).success).toBe(
+      true,
+    );
+    expect(AppFlags.safeParse({ canvas: false, boards: false }).success).toBe(false);
     expect(AppFlags.safeParse({ canvas: false }).success).toBe(false);
     expect(FileVariant.options).toEqual(['original', 'display', 'thumb', 'w400', 'w800']);
     for (const p of SERVER_ONLY_PURPOSES) expect(FilePurpose.options).toContain(p);

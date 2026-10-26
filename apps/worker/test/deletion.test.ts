@@ -42,7 +42,9 @@ async function memberInGrace(phone: string, executeAfter: string) {
     VALUES (${id}, ${'asha-rao-' + phone.slice(-4)}, 'Asha Rao', 'Rao Paints', 'Paint work', ${category!.id}, '06ABCDE1234F1Z5')
     RETURNING id`;
   await sql`INSERT INTO professional_localities (professional_id, locality_id) VALUES (${pro!.id}, ${locality!.id})`;
-  await sql`INSERT INTO homeowner_profiles (user_id, locality_id) VALUES (${id}, ${locality!.id})`;
+  // MB-7: the Ideas preferences live on the same row, so J-10 erases them with it (prompt 08 section 10).
+  await sql`INSERT INTO homeowner_profiles (user_id, locality_id, preferred_room_types)
+            VALUES (${id}, ${locality!.id}, ARRAY['kitchen']::room_type[])`;
   await sql`
     INSERT INTO notifications (user_id, event_code, event_group, title)
     VALUES (${id}, 'NTF-37', 'security', 'Your account will be deleted')`;
@@ -95,6 +97,10 @@ describe('J-10 deletion', () => {
     expect(tombstone!.slug).toMatch(/^former-[0-9a-f]{32}$/);
     expect(tombstone!.deleted_at).not.toBeNull();
     expect(await sql`SELECT 1 FROM homeowner_profiles WHERE user_id = ${due.id}`).toHaveLength(0);
+    expect(
+      await sql`SELECT 1 FROM homeowner_profiles
+                 WHERE user_id = ${due.id} AND cardinality(preferred_room_types) > 0`,
+    ).toHaveLength(0);
     expect(
       await sql`SELECT 1 FROM professional_localities pl JOIN professionals p ON p.id = pl.professional_id
                 WHERE p.user_id = ${due.id}`,

@@ -29,8 +29,8 @@ const verificationReasonCode = z.enum([
   'other',
 ]);
 
-/** Canonical screen ids (scope §5.2), e.g. A-04, H-32, ADM-03. */
-export const ScreenId = z.string().regex(/^(A|H|P|M|N|ADM)-\d{2}$/);
+/** Canonical screen ids (scope §5.2), e.g. A-04, H-32, ADM-03; C and B are Canvas and Boards (MB-7). */
+export const ScreenId = z.string().regex(/^(A|H|P|M|N|ADM|C|B)-\d{2}$/);
 const screenOrNull = ScreenId.nullable();
 
 export const CLIENT_EVENT_PROPS = {
@@ -141,6 +141,26 @@ export const CLIENT_EVENT_PROPS = {
       is_retryable: z.boolean(),
     })
     .strict(),
+  /**
+   * MB-7 Canvas and Boards (prompt 08 section 5.4; 21/12 section 1). Ids, counts and booleans only:
+   * never the search text, a board name, a note or another member's id.
+   */
+  canvas_feed_viewed: z.object({ prefs_active: z.boolean(), widened: z.boolean() }).strict(),
+  idea_opened: z
+    .object({ idea_id: id, from: z.enum(['feed', 'search', 'related', 'board']) })
+    .strict(),
+  idea_saved: z.object({ idea_id: id, board_was_suggested: z.boolean() }).strict(),
+  ideas_search_submitted: z
+    .object({ chip_count: count, text_length: z.number().int().min(0).max(100) })
+    .strict(),
+  board_opened: z.object({ board_id: id, item_count: count }).strict(),
+  prefs_set: z
+    .object({
+      style_count: z.number().int().min(0).max(3),
+      room_count: z.number().int().min(0).max(3),
+    })
+    .strict(),
+  prefs_cleared: z.object({}).strict(),
 } as const;
 
 export type ClientEventName = keyof typeof CLIENT_EVENT_PROPS;
@@ -158,6 +178,9 @@ export const CLIENT_EVENT_ENTITY: Partial<Record<ClientEventName, string>> = {
   conversation_opened: 'conversation_id',
   consultation_join_clicked: 'consultation_id',
   notification_opened: 'notification_id',
+  idea_opened: 'idea_id',
+  idea_saved: 'idea_id',
+  board_opened: 'board_id',
 };
 
 /** One event as sent; `props` is checked against CLIENT_EVENT_PROPS[name] by the API. */
@@ -396,6 +419,20 @@ export const SERVER_EVENT_PROPS = {
   board_shared: z.object({ board_id: id, conversation_id: id }).strict(),
   /** MB-3: a recipient opened a shared board (B-06). */
   shared_board_opened: z.object({ board_id: id, conversation_id: id }).strict(),
+  /**
+   * MB-7 (21/12 M-03 denominator): one row per Ideas feed page served, never per tile. Counts and
+   * booleans only. `cursor_depth` is 0 for the first page.
+   */
+  idea_impression: z
+    .object({
+      page_size: count,
+      prefs_active: z.boolean(),
+      widened: z.boolean(),
+      cursor_depth: count,
+    })
+    .strict(),
+  /** MB-7 (21/12 M-02): the first page of an Ideas search; never the text. */
+  ideas_search_results: z.object({ result_count: count, chip_count: count }).strict(),
 } as const;
 
 export type ServerEventName = keyof typeof SERVER_EVENT_PROPS;
@@ -427,6 +464,8 @@ export const SERVER_EVENT_ENTITY: Record<ServerEventName, string | null> = {
   board_item_added: 'board_id',
   board_shared: 'board_id',
   shared_board_opened: 'board_id',
+  idea_impression: null,
+  ideas_search_results: null,
 };
 
 /**
@@ -461,6 +500,9 @@ export const SERVER_EVENT_ACTOR: Record<
   board_item_added: 'user',
   board_shared: 'user',
   shared_board_opened: 'user',
+  /** `viewer`: guests read Ideas too; a guest row stores no user id. */
+  idea_impression: 'viewer',
+  ideas_search_results: 'viewer',
 };
 
 /** Server events kept inside Tatva (`forward_state = never`): staff work is not product analytics. */

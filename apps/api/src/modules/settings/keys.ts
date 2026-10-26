@@ -87,6 +87,13 @@ export const SETTING = {
   rightsResolveHours: { key: 'moderation.rights_resolve_hours', schema: RightsClockSetting },
   /** MB-6 OD-01 option B switch; off, nothing external is loaded and J-34 exits at once. */
   licensedContent: { key: 'features.licensed_content', schema: FeatureSwitchSetting },
+  /** MB-7 preferences picker and soft filter (seed 013); off until the TestFlight walk passes. */
+  canvasPrefsFeatures: { key: 'features.canvas_prefs', schema: FeatureSwitchSetting },
+  /** MB-7: a filtered first page below this widens to the whole feed (seed 013, D-MB7-04). */
+  ideasPrefsMinFirstPage: {
+    key: 'ideas.prefs_min_first_page',
+    schema: z.number().int().min(0).max(50),
+  },
   rateLimits: {
     key: 'limits.rate',
     schema: z

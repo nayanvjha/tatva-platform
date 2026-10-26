@@ -294,3 +294,16 @@ Records every contract change with date and reason (08 §1.18).
 - `ReportTarget` gains `board` (member route `POST /reports`): a board shared into a conversation the
   reporter belongs to; no auto-hide.
 - Errors `STYLE_IN_USE` 409, `RIGHTS_INCOMPLETE` 422, `REMOVAL_REQUEST_EXISTS` 409, `TAG_NOT_FOUND` 404.
+
+## 0.30.0 (26 October 2026, MB-7 preferences and measuring)
+
+- `homeowner.ts`: `CanvasPreferences` and `PutCanvasPreferences` for the new
+  `GET` and `PUT /me/canvas-preferences` (up to 3 styles and 3 rooms). A separate route, not new keys
+  on `HomeownerProfile`, because installed builds parse that response strictly (D-MB7-05).
+- `ideas.ts`: `IdeasQuery.prefs` (`0` or `1`); `FeedScope`; `IdeaList.meta.scope` and
+  `IdeaList.meta.widened`. The published order is unchanged; preferences only narrow the candidates.
+- `platform.ts`: `AppFlags.canvas_prefs`.
+- `events.ts`: `ScreenId` accepts `C-nn` and `B-nn`; client events `canvas_feed_viewed`,
+  `idea_opened`, `idea_saved`, `ideas_search_submitted`, `board_opened`, `prefs_set`,
+  `prefs_cleared`; server events `idea_impression` (one per feed page) and `ideas_search_results`.
+- Error `PREFS_TOO_MANY` 422.

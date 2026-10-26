@@ -1,4 +1,4 @@
-import type { RoomType } from '@tatva/contracts';
+import type { FeedScope, RoomType } from '@tatva/contracts';
 import type { schema } from '@tatva/db';
 import { sql, type SQL } from 'drizzle-orm';
 
@@ -59,9 +59,34 @@ const list = (values: readonly string[]): SQL =>
     sql`, `,
   );
 
+/**
+ * MB-7 soft filter (prompt 08 section 5.2): a photo of one of the preferred rooms OR a project with
+ * one of the preferred styles. It only narrows the candidate set; the ORDER BY is untouched.
+ */
+export function scopeCondition(scope: FeedScope): SQL {
+  const groups: SQL[] = [];
+  if (scope.room_types.length > 0) {
+    groups.push(sql`i.room_type::text IN (${list(scope.room_types)})`);
+  }
+  if (scope.style_ids.length > 0) {
+    groups.push(sql`EXISTS (SELECT 1 FROM portfolio_project_styles ps
+                             WHERE ps.project_id = i.project_id
+                               AND ps.style_id IN (${sql.join(
+                                 scope.style_ids.map((v) => sql`${v}::uuid`),
+                                 sql`, `,
+                               )}))`);
+  }
+  return groups.length > 0 ? sql`(${sql.join(groups, sql` OR `)})` : sql`TRUE`;
+}
+
 /** The filter and block conditions over the view alias `i`. */
-export function ideaConditions(filters: IdeaFilters, viewer: string | null): SQL {
+export function ideaConditions(
+  filters: IdeaFilters,
+  viewer: string | null,
+  scope: FeedScope | null = null,
+): SQL {
   const parts: SQL[] = [sql`TRUE`];
+  if (scope) parts.push(scopeCondition(scope));
   if (filters.rooms.length > 0) parts.push(sql`i.room_type::text IN (${list(filters.rooms)})`);
   if (filters.styles.length > 0) {
     parts.push(sql`EXISTS (SELECT 1 FROM portfolio_project_styles ps
@@ -117,11 +142,20 @@ const joins = sql`
  * CTE before any join, so only the returned rows are joined and decorated (EXPLAIN in
  * infra/load/explain-ideas.txt, D-MB4-08). Run it inside `withFeedMemory`.
  */
+/**
+ * The one published feed order (Ideas study 7.4). Shared by the filtered and the unfiltered feed,
+ * so preferences can never reorder (prompt 08 section 7; asserted in ideas.query.test.ts).
+ */
+export const FEED_ORDER = sql.raw(
+  'ORDER BY i.is_main DESC, i.pro_newest DESC, i.published_at DESC, i.idea_id DESC',
+);
+
 export function feedQuery(
   filters: IdeaFilters,
   viewer: string | null,
   after: FeedPosition | null,
   limit: number,
+  scope: FeedScope | null = null,
 ): SQL {
   const keyset = after
     ? sql`WHERE (i.is_main, i.pro_newest, i.published_at, i.idea_id)
@@ -129,15 +163,16 @@ export function feedQuery(
     : sql``;
   return sql`
     WITH filtered AS (
-      SELECT i.*, count(*) OVER () AS total FROM ideas i WHERE ${ideaConditions(filters, viewer)}
+      SELECT i.*, count(*) OVER () AS total FROM ideas i
+       WHERE ${ideaConditions(filters, viewer, scope)}
     ), page AS (
       SELECT * FROM filtered i ${keyset}
-       ORDER BY i.is_main DESC, i.pro_newest DESC, i.published_at DESC, i.idea_id DESC
+       ${FEED_ORDER}
        LIMIT ${limit + 1}
     )
     SELECT ${columns}, i.total
       FROM page i ${joins}
-     ORDER BY i.is_main DESC, i.pro_newest DESC, i.published_at DESC, i.idea_id DESC`;
+     ${FEED_ORDER}`;
 }
 
 /**

@@ -94,6 +94,8 @@ export const ERROR_STATUS = {
   // Ideas (MB-4, prompt 05 section 8.3)
   IDEA_NOT_FOUND: 404,
   STYLE_LIMIT: 422,
+  /** MB-7: more than 3 preferred styles or 3 preferred rooms. */
+  PREFS_TOO_MANY: 422,
   STYLE_NOT_ACTIVE: 422,
   // MB-6 content operations
   STYLE_IN_USE: 409,

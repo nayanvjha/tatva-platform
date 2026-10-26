@@ -15,6 +15,10 @@ import {
 import type { DbHandle } from '@tatva/db';
 import { sql } from 'drizzle-orm';
 import type { Actor } from '../../common/access/access.guard';
+import {
+  ServerEventsService,
+  type ServerEventActor,
+} from '../../common/analytics/server-events.service';
 import { ApiError } from '../../common/errors/api-error';
 import {
   decodeCursor,
@@ -74,6 +78,7 @@ export class IdeasSearchService {
     @Inject(ENV) env: Env,
     private readonly settings: SettingsService,
     private readonly ideas: IdeasService,
+    private readonly events: ServerEventsService,
   ) {
     this.cursorKey = env.DISCOVERY_CURSOR_KEY
       ? Buffer.from(env.DISCOVERY_CURSOR_KEY, 'base64')
@@ -106,6 +111,17 @@ export class IdeasSearchService {
     let after: SearchPosition | null = null;
     if (body.cursor) after = this.position(decodeCursor(key, body.cursor, stateHash(state)));
     const page = await this.page(actor, state, after, body.limit, key);
+    if (!body.cursor) {
+      // MB-7 (21/12 M-02): the first page only; counts, never the text.
+      const who: ServerEventActor =
+        actor?.kind === 'user' ? { userId: actor.userId, role: actor.activeRole } : { guest: true };
+      await this.db.db.transaction((tx) =>
+        this.events.write(tx, who, 'ideas_search_results', {
+          result_count: page.meta.result_count,
+          chip_count: extraction.chips.length,
+        }),
+      );
+    }
     return {
       ...page,
       meta: {
@@ -139,7 +155,12 @@ export class IdeasSearchService {
     return {
       data: page.data,
       next_cursor: page.next_cursor,
-      meta: { thin_supply: false, styles_active: page.meta.styles_active },
+      meta: {
+        thin_supply: false,
+        styles_active: page.meta.styles_active,
+        scope: null,
+        widened: false,
+      },
     };
   }
 

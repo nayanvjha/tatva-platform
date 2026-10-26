@@ -43,6 +43,7 @@ describe('migrations', () => {
       '0016',
       '0017',
       '0018',
+      '0019',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });
@@ -88,7 +89,7 @@ describe('seeds', () => {
     const [noticeCount] = await temp.sql<
       { n: number }[]
     >`SELECT count(*)::int AS n FROM legal_notices`;
-    expect(settingsCount?.n).toBe(40);
+    expect(settingsCount?.n).toBe(42);
     expect(noticeCount?.n).toBe(2);
     const [categories] = await temp.sql<{ active: number; total: number }[]>`
       SELECT count(*) FILTER (WHERE status = 'active')::int AS active, count(*)::int AS total FROM categories`;
@@ -1688,6 +1689,43 @@ describe('0018 content operations (MB-6)', () => {
       { key: 'features.licensed_content', value: { enabled: false } },
       { key: 'moderation.rights_ack_hours', value: 24 },
       { key: 'moderation.rights_resolve_hours', value: 72 },
+    ]);
+  });
+});
+
+describe('0019 canvas preferences (MB-7)', () => {
+  it('adds the two preference arrays, empty by default, at most three each', async () => {
+    const [u] = await temp.sql<{ id: string }[]>`
+      INSERT INTO users (phone) VALUES ('+919800001901') RETURNING id`;
+    await temp.sql`INSERT INTO homeowner_profiles (user_id) VALUES (${u!.id})`;
+    const [row] = await temp.sql<{ s: string[]; r: string[] }[]>`
+      SELECT preferred_style_ids AS s, preferred_room_types::text[] AS r
+        FROM homeowner_profiles WHERE user_id = ${u!.id}`;
+    expect(row).toEqual({ s: [], r: [] });
+    await temp.sql`UPDATE homeowner_profiles
+                      SET preferred_room_types = ARRAY['living', 'kitchen']::room_type[]
+                    WHERE user_id = ${u!.id}`;
+    await expect(
+      temp.sql`UPDATE homeowner_profiles
+                  SET preferred_room_types = ARRAY['living', 'kitchen', 'study', 'pooja']::room_type[]
+                WHERE user_id = ${u!.id}`,
+    ).rejects.toThrow(/homeowner_prefs_rooms_max_ck/);
+    await expect(
+      temp.sql`UPDATE homeowner_profiles
+                  SET preferred_style_ids = ARRAY[gen_random_uuid(), gen_random_uuid(),
+                                                  gen_random_uuid(), gen_random_uuid()]
+                WHERE user_id = ${u!.id}`,
+    ).rejects.toThrow(/homeowner_prefs_styles_max_ck/);
+  });
+
+  it('seeds the preference switch off and the widening threshold', async () => {
+    await seed(temp.sql);
+    const rows = await temp.sql<{ key: string; value: unknown }[]>`
+      SELECT key, value FROM settings
+       WHERE key IN ('features.canvas_prefs', 'ideas.prefs_min_first_page') ORDER BY key`;
+    expect(rows).toEqual([
+      { key: 'features.canvas_prefs', value: { enabled: false } },
+      { key: 'ideas.prefs_min_first_page', value: 12 },
     ]);
   });
 });

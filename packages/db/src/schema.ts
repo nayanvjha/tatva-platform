@@ -464,6 +464,22 @@ export const services = pgTable('services', {
   updatedAt: tstz('updated_at').notNull().defaultNow(),
 });
 
+export const roomType = pgEnum('room_type', [
+  'living',
+  'bedroom',
+  'master_bedroom',
+  'kids_bedroom',
+  'kitchen',
+  'dining',
+  'bathroom',
+  'balcony',
+  'study',
+  'pooja',
+  'foyer',
+  'utility',
+  'other',
+]);
+
 export const homeownerProfiles = pgTable('homeowner_profiles', {
   userId: uuid('user_id')
     .primaryKey()
@@ -476,6 +492,16 @@ export const homeownerProfiles = pgTable('homeowner_profiles', {
   stage: homeStage('stage'),
   homeType: homeType('home_type'),
   budgetBand: text('budget_band'),
+  /** MB-7 (0019): up to 3 active styles; checked in the API (an array carries no foreign key). */
+  preferredStyleIds: uuid('preferred_style_ids')
+    .array()
+    .notNull()
+    .default(sql`'{}'`),
+  /** MB-7 (0019): up to 3 rooms. */
+  preferredRoomTypes: roomType('preferred_room_types')
+    .array()
+    .notNull()
+    .default(sql`'{}'`),
   createdAt: tstz('created_at').notNull().defaultNow(),
   updatedAt: tstz('updated_at').notNull().defaultNow(),
 });
@@ -676,21 +702,6 @@ export const files = pgTable('files', {
   phash: bigint('phash', { mode: 'bigint' }),
 });
 
-export const roomType = pgEnum('room_type', [
-  'living',
-  'bedroom',
-  'master_bedroom',
-  'kids_bedroom',
-  'kitchen',
-  'dining',
-  'bathroom',
-  'balcony',
-  'study',
-  'pooja',
-  'foyer',
-  'utility',
-  'other',
-]);
 export const portfolioStatus = pgEnum('portfolio_status', [
   'draft',
   'published',

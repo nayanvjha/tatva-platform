@@ -66,9 +66,21 @@ export const IdeasQuery = z
     /** Feed cursors are short; a cursor from a search also carries its filters and text (MB-5). */
     cursor: z.string().min(1).max(2048).optional(),
     limit: z.coerce.number().int().min(1).max(IDEAS_PAGE.max).optional(),
+    /**
+     * MB-7: `1` asks for the homeowner's saved preferences as a soft filter (the client sends it
+     * explicitly, the server never guesses). Ignored for guests, professionals and while
+     * `features.canvas_prefs` is off. The published order is unchanged; only the candidate set is.
+     */
+    prefs: z.enum(['0', '1']).optional(),
   })
   .strict();
 export type IdeasQuery = z.infer<typeof IdeasQuery>;
+
+/** MB-7: the preferences a feed page was filtered by (OR between rooms and styles). */
+export const FeedScope = z
+  .object({ room_types: z.array(RoomType).max(3), style_ids: z.array(id).max(3) })
+  .strict();
+export type FeedScope = z.infer<typeof FeedScope>;
 
 /**
  * A tile image on the immutable public route (MB-2, D-MB2-08): versioned absolute addresses for
@@ -130,6 +142,13 @@ export const IdeaList = z
         thin_supply: z.boolean(),
         /** At least one style is active: the style chips may show. */
         styles_active: z.boolean(),
+        /**
+         * MB-7: the preferences applied, or null when none were (not asked, none saved, or not a
+         * homeowner). Still set when `widened` is true, so the app can name what was too thin.
+         */
+        scope: FeedScope.nullable(),
+        /** MB-7: the filtered first page was too thin, so this is the whole feed (page 1 only). */
+        widened: z.boolean(),
       })
       .strict(),
   })

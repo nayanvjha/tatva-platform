@@ -72,7 +72,14 @@ export type FeatureSwitchSetting = z.infer<typeof FeatureSwitchSetting>;
  * not new keys on `AppStatus`, because installed builds parse `AppStatus` strictly and would
  * reject an unknown key. Both are false until a phase turns them on.
  */
-export const AppFlags = z.object({ canvas: z.boolean(), boards: z.boolean() }).strict();
+export const AppFlags = z
+  .object({
+    canvas: z.boolean(),
+    boards: z.boolean(),
+    /** MB-7: the Ideas preference picker and soft filter. */
+    canvas_prefs: z.boolean(),
+  })
+  .strict();
 export type AppFlags = z.infer<typeof AppFlags>;
 
 /** `settings.media.features` (MB-2): the new J-12 steps and the J-33 backfill pace. */

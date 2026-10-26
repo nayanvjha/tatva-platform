@@ -298,13 +298,23 @@ describe('ideas (MB-4)', () => {
       .sql`UPDATE settings SET value = value || '{"thin_supply_min_per_room":100000}' WHERE key = 'ideas.feed'`;
     try {
       const page = IdeaList.parse((await guest(IDEAS).expect(200)).body);
-      expect(page.meta).toEqual({ thin_supply: true, styles_active: false });
+      expect(page.meta).toEqual({
+        thin_supply: true,
+        styles_active: false,
+        scope: null,
+        widened: false,
+      });
     } finally {
       await h.db
         .sql`UPDATE settings SET value = value || '{"thin_supply_min_per_room":0}' WHERE key = 'ideas.feed'`;
     }
     const page = IdeaList.parse((await guest(IDEAS).expect(200)).body);
-    expect(page.meta).toEqual({ thin_supply: false, styles_active: false });
+    expect(page.meta).toEqual({
+      thin_supply: false,
+      styles_active: false,
+      scope: null,
+      widened: false,
+    });
     expect(StyleList.parse((await guest('/api/v1/taxonomy/styles').expect(200)).body).data).toEqual(
       [],
     );

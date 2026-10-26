@@ -117,6 +117,7 @@
                   "BOARD_ITEM_SOURCE_UNAVAILABLE",
                   "IDEA_NOT_FOUND",
                   "STYLE_LIMIT",
+                  "PREFS_TOO_MANY",
                   "STYLE_NOT_ACTIVE",
                   "STYLE_IN_USE",
                   "RIGHTS_INCOMPLETE",
@@ -277,11 +278,15 @@
           },
           "boards": {
             "type": "boolean"
+          },
+          "canvas_prefs": {
+            "type": "boolean"
           }
         },
         "required": [
           "canvas",
-          "boards"
+          "boards",
+          "canvas_prefs"
         ],
         "additionalProperties": false
       },
@@ -9927,11 +9932,59 @@
               },
               "styles_active": {
                 "type": "boolean"
+              },
+              "scope": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "room_types": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "living",
+                        "bedroom",
+                        "master_bedroom",
+                        "kids_bedroom",
+                        "kitchen",
+                        "dining",
+                        "bathroom",
+                        "balcony",
+                        "study",
+                        "pooja",
+                        "foyer",
+                        "utility",
+                        "other"
+                      ]
+                    },
+                    "maxItems": 3
+                  },
+                  "style_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "maxItems": 3
+                  }
+                },
+                "required": [
+                  "room_types",
+                  "style_ids"
+                ],
+                "additionalProperties": false
+              },
+              "widened": {
+                "type": "boolean"
               }
             },
             "required": [
               "thin_supply",
-              "styles_active"
+              "styles_active",
+              "scope",
+              "widened"
             ],
             "additionalProperties": false
           }
@@ -17354,7 +17407,7 @@
                   },
                   "source_screen_id": {
                     "type": "string",
-                    "pattern": "^(A|H|P|M|N|ADM)-\\d{2}$"
+                    "pattern": "^(A|H|P|M|N|ADM|C|B)-\\d{2}$"
                   }
                 },
                 "additionalProperties": false
@@ -17783,7 +17836,7 @@
                   },
                   "source_screen_id": {
                     "type": "string",
-                    "pattern": "^(A|H|P|M|N|ADM)-\\d{2}$"
+                    "pattern": "^(A|H|P|M|N|ADM|C|B)-\\d{2}$"
                   }
                 },
                 "required": [
@@ -20755,6 +20808,18 @@
             },
             "required": false,
             "name": "limit",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "0",
+                "1"
+              ]
+            },
+            "required": false,
+            "name": "prefs",
             "in": "query"
           }
         ],
