@@ -47,6 +47,19 @@ export function cropRenderJobId(imageId: string, version: string | null): string
 }
 
 /** The worker's maintenance queue (cron jobs, J-08). The API produces only J-08 on it. */
+/**
+ * MB-6 removal purge (prompt 07 section 5.5): after staff resolve a removal request as `removed`,
+ * the public derivatives of the file are deleted from the bucket. The original stays private until
+ * the file's own purge (J-15). Idempotent by `removalRequestId` and `fileId` (jobId).
+ */
+export const REMOVAL_PURGE_JOB = 'removal-purge';
+export interface RemovalPurgeData {
+  removalRequestId: string;
+  fileId: string;
+}
+export const removalPurgeJobId = (removalRequestId: string, fileId: string) =>
+  `removal-purge-${removalRequestId}-${fileId}`;
+
 export const MAINTENANCE_QUEUE = 'maintenance';
 
 /**

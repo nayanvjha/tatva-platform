@@ -4,7 +4,13 @@
  * same way.
  */
 
-export type ReportTarget = 'user' | 'message' | 'portfolio_project' | 'portfolio_image';
+export type ReportTarget =
+  | 'user'
+  | 'message'
+  | 'portfolio_project'
+  | 'portfolio_image'
+  /** MB-6: a board shared into a conversation the reporter belongs to; never auto-held. */
+  | 'board';
 export type ReportReason = 'spam' | 'abuse' | 'fake' | 'copyright' | 'inappropriate' | 'other';
 export type ReportSeverity = 'low' | 'normal' | 'high';
 
@@ -29,6 +35,8 @@ export function reportTitle(target: ReportTarget, first: string): string {
       return 'Report this project';
     case 'portfolio_image':
       return 'Report this photo';
+    case 'board':
+      return 'Report this board';
   }
 }
 
@@ -82,7 +90,9 @@ export function autoHideOutcome(
   alreadyHeld: boolean,
 ): AutoHideOutcome {
   if (distinct < threshold) return 'none';
-  if (target === 'user') return 'raise_only';
+  // A person is never held; a board is private and shared only into one conversation, so a
+  // report raises its severity for staff and never hides it (MB-6, 21/10 section 13).
+  if (target === 'user' || target === 'board') return 'raise_only';
   return alreadyHeld ? 'none' : 'hold';
 }
 

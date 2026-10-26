@@ -1,5 +1,6 @@
-import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
 import {
+  AdminReviewQuery,
   ModerationDecision,
   type AdminFileLink,
   type AdminReviewList,
@@ -22,8 +23,8 @@ export class AdminFilesController {
   /** Image review queue (D-RW-04). Declared before `:id` so the path is not read as an id. */
   @Get('review')
   @Access({ realm: 'admin', auth: 'staff', staffRoles: ['ops', 'support', 'super_admin'] })
-  review(): Promise<AdminReviewList> {
-    return this.files.reviewQueue();
+  review(@Query(new ZodPipe(AdminReviewQuery)) query: AdminReviewQuery): Promise<AdminReviewList> {
+    return this.files.reviewQueue(query);
   }
 
   /** Approve or remove a waiting cover or portfolio image (D-RW-04); ops and super admin only. */

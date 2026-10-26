@@ -34,13 +34,15 @@ describe('route coverage', () => {
     }
   });
 
-  it('exposes exactly the declared surface (P1 platform to P11 notification routes, MB-2, MB-3, MB-4 and MB-5)', () => {
+  it('exposes exactly the declared surface (P1 platform to P11 notification routes, MB-2 to MB-6)', () => {
     const surface = h.app
       .get(RouteCatalogue)
       .routes()
       .map((r) => `${r.method} ${r.path} ${r.access?.auth}`)
       .sort();
     expect(surface).toEqual([
+      'DELETE /api/v1/admin/file-tags/:fileId/:tagId staff',
+      'DELETE /api/v1/admin/portfolio-images/:id/ideas-exclusion staff',
       'DELETE /api/v1/blocks/:userId session',
       'DELETE /api/v1/boards/:id session',
       'DELETE /api/v1/boards/:id/items/:itemId session',
@@ -52,10 +54,13 @@ describe('route coverage', () => {
       'DELETE /api/v1/professionals/me/portfolio-projects/:id/images/:imageId session',
       'GET /api/v1/admin/files/:id staff',
       'GET /api/v1/admin/files/review staff',
+      'GET /api/v1/admin/ideas staff',
       'GET /api/v1/admin/locations staff',
       'GET /api/v1/admin/me staff',
+      'GET /api/v1/admin/removal-requests staff',
       'GET /api/v1/admin/taxonomy/categories staff',
       'GET /api/v1/admin/taxonomy/services staff',
+      'GET /api/v1/admin/taxonomy/styles staff',
       'GET /api/v1/admin/verifications staff',
       'GET /api/v1/admin/verifications/:id staff',
       'GET /api/v1/app/flags none',
@@ -105,9 +110,11 @@ describe('route coverage', () => {
       'GET /api/v1/taxonomy/styles none',
       'GET /api/v1/taxonomy/tags none',
       'GET /api/v1/verification/requirements session',
+      'PATCH /api/v1/admin/files/:id/rights staff',
       'PATCH /api/v1/admin/locations/:id staff',
       'PATCH /api/v1/admin/taxonomy/categories/:id staff',
       'PATCH /api/v1/admin/taxonomy/services/:id staff',
+      'PATCH /api/v1/admin/taxonomy/styles/:id staff',
       'PATCH /api/v1/admin/verifications/:id/documents/:documentId staff',
       'PATCH /api/v1/admin/verifications/:id/references/:index staff',
       'PATCH /api/v1/boards/:id session',
@@ -128,9 +135,16 @@ describe('route coverage', () => {
       'POST /api/v1/admin/auth/password/set none',
       'POST /api/v1/admin/files/:id/moderation staff',
       'POST /api/v1/admin/locations staff',
+      'POST /api/v1/admin/portfolio-images/:id/ideas-exclusion staff',
+      'POST /api/v1/admin/removal-requests staff',
+      'POST /api/v1/admin/removal-requests/:id/acknowledge staff',
+      'POST /api/v1/admin/removal-requests/:id/resolve staff',
       'POST /api/v1/admin/taxonomy/categories staff',
       'POST /api/v1/admin/taxonomy/categories/:id/publish staff',
       'POST /api/v1/admin/taxonomy/services staff',
+      'POST /api/v1/admin/taxonomy/styles staff',
+      'POST /api/v1/admin/taxonomy/styles/:id/publish staff',
+      'POST /api/v1/admin/taxonomy/styles/:id/retire staff',
       'POST /api/v1/admin/verifications/:id/coa-check staff',
       'POST /api/v1/admin/verifications/:id/decision staff',
       'POST /api/v1/admin/verifications/:id/reveal staff',
