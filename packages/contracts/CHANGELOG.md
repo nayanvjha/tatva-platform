@@ -233,3 +233,22 @@ Records every contract change with date and reason (08 §1.18).
   `Cache-Control: public, max-age=31536000, immutable` and an `ETag`; the versionless route redirects to it
   for `w400` and `w800`, and keeps the P8 302 for `display` and `thumb` (D-MB2-08).
 - Settings schemas: `FeatureSwitchSetting`, `MediaFeaturesSetting`, `PublicDeliverySetting`, `PhashHammingSetting`.
+
+## 0.26.0 (26 October 2026, MB-3 boards)
+
+- New `boards.ts`: `BoardItemKind`, `WritableBoardItemKind`, `BoardItemState`, `BoardShareKind`, `Swatch`,
+  `BoardSnapshot`, `BoardIdea`, `BoardItem`, `BoardCard`, `BoardDetail`, `SharedBoardDetail`, `BoardList`,
+  `BoardsQuery`, `CreateBoard`, `UpdateBoard`, `AddBoardItem`, `AddBoardItemResult`, `UpdateBoardItem`,
+  `CreateShare`, `Share`, `ShareList`, `SaveSuggestion`, `SavedIn`, `BoardCardPayload`, the error details and
+  the `BoardsLimitsSetting` schema (seed 009).
+- Routes (Batch A19 MVP subset): `GET/POST /boards`, `GET /boards/suggestion`, `GET /boards/saved-in`,
+  `GET/PATCH/DELETE /boards/{id}`, `POST /boards/{id}/items`, `PATCH/DELETE /boards/{id}/items/{itemId}`,
+  `GET/POST /boards/{id}/shares`, `DELETE /boards/{id}/shares/{shareId}`,
+  `GET /shared-boards/by-conversation/{conversationId}/{boardId}`. All answer 404 while `features.boards` is off.
+  `GET /shared-boards/{token}` is reserved and not registered (OD-12).
+- `MessageKind` gains `board`; `Message.card` (`BoardCardPayload`) is present only on `board` messages, so
+  builds that parse `Message` strictly keep reading every other kind (D-MB3-03). `SendMessage` is unchanged:
+  only the share route posts a board message.
+- Error codes: `BOARD_NOT_FOUND`, `BOARD_LIMIT_REACHED`, `BOARD_ITEM_LIMIT_REACHED`, `BOARD_NOTE_LIMIT_REACHED`,
+  `BOARD_ITEM_EXISTS`, `BOARD_ITEM_KIND_UNAVAILABLE`, `BOARD_SHARE_KIND_UNAVAILABLE`, `BOARD_SHARE_TARGET_INVALID`,
+  `BOARD_SHARE_NOT_FOUND`, `BOARD_ITEM_SOURCE_UNAVAILABLE`.
