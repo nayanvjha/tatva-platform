@@ -1,5 +1,5 @@
 import type { AdminReviewItem, PortfolioStatus } from '@tatva/contracts';
-import { CircleCheck, Clock, EyeOff, Pencil, type LucideIcon } from 'lucide-react';
+import { CircleCheck, Clock, Copy, EyeOff, Pencil, type LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import taxonomy from '@/components/admin/taxonomy.module.css';
 import type { Column } from '@/components/ui/DataTable';
@@ -48,6 +48,17 @@ export function ImageKind({ item }: { item: AdminReviewItem }) {
 }
 
 /**
+ * The duplicate badge (MB-6, prompt 07 section 5.3): "Exact copy" when the bytes match another
+ * owner's image, "Looks similar" for a near perceptual-hash match. A hint for the reviewer only.
+ */
+export function DuplicateBadge({ item }: { item: AdminReviewItem }) {
+  const hints = item.duplicate_of;
+  if (hints.length === 0) return null;
+  const exact = hints.some((h) => h.kind === 'exact');
+  return <StatusPill tone="info" icon={Copy} label={exact ? 'Exact copy' : 'Looks similar'} />;
+}
+
+/**
  * Image review columns, in the ADM-21 queue pattern (admin moderation sheet): what it is, whose,
  * why it waits, how long (tabular, right-aligned) and one pill, "Past 24 h", only when late.
  * No thumbnail in the list. A portfolio photo names its project and the project's status.
@@ -68,10 +79,16 @@ export function imageColumns(
     {
       key: 'status',
       label: 'Status',
-      render: (i) =>
-        past24h(i.created_at, now) ? (
-          <StatusPill tone="warning" icon={Clock} label="Past 24 h" />
-        ) : null,
+      render: (i) => {
+        const late = past24h(i.created_at, now);
+        if (!late && i.duplicate_of.length === 0) return null;
+        return (
+          <span className={taxonomy.reviewProject}>
+            {late ? <StatusPill tone="warning" icon={Clock} label="Past 24 h" /> : null}
+            <DuplicateBadge item={i} />
+          </span>
+        );
+      },
     },
     {
       key: 'waiting',

@@ -93,9 +93,18 @@ describe('Console shell', () => {
     expect(out).toContain('Maintenance mode is on. App users see the maintenance screen.');
   });
 
-  it('role-filtered rail: Support sees Today, Image review, Reports, People, Categories', () => {
+  it('role-filtered rail: Support sees the queues, People, Categories and Styles', () => {
     const labels = navFor('support').flatMap((g) => g.items.map((i) => i.label));
-    expect(labels).toEqual(['Today', 'Image review', 'Reports', 'People', 'Categories']);
+    expect(labels).toEqual([
+      'Today',
+      'Image review',
+      'Ideas',
+      'Removal requests',
+      'Reports',
+      'People',
+      'Categories',
+      'Styles',
+    ]);
     const today = navFor('ops')[0]!.items[0]!;
     expect(isCurrent(today, '/')).toBe(true);
     expect(isCurrent(today, '/categories')).toBe(false);
@@ -547,6 +556,7 @@ describe('Image review (ADM-21 pattern)', () => {
       height: null,
       created_at,
       project: null,
+      duplicate_of: [],
     });
     const status = c.find((x) => x.key === 'status')!;
     expect(html(<>{status.render(row('2026-10-04T10:00:00.000Z'))}</>)).toContain('Past 24 h');
@@ -566,6 +576,7 @@ describe('Image review (ADM-21 pattern)', () => {
     height: 600,
     created_at: '2026-10-05T06:00:00.000Z',
     project: project ? { id: '00000000-0000-4000-8000-0000000000c3', ...project } : null,
+    duplicate_of: [] as { file_id: string; kind: 'exact' | 'near'; distance: number }[],
   });
 
   it('a portfolio photo names its project and the project status (D-P6-26); a profile image does not', () => {

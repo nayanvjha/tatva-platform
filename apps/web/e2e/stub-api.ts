@@ -87,6 +87,51 @@ const SERVICES = [
   },
 ];
 
+const style = (n: number, name: string, status: string, projects: number) => ({
+  id: id(n),
+  slug: name.toLowerCase(),
+  name,
+  descriptor: null,
+  status,
+  sort_order: n,
+  replacement_id: null,
+  introduced_in: 3,
+  retired_in: null,
+  projects_count: projects,
+  updated_at: '2026-10-20T05:00:00.000Z',
+});
+const idea = (n: number, title: string, excludedAt: string | null) => ({
+  portfolio_image_id: id(n),
+  file_id: id(n + 100),
+  project_id: id(n + 200),
+  project_title: title,
+  professional_id: id(32),
+  professional_name: 'Sharma Woodworks',
+  room_type: 'Kitchen',
+  styles: ['Modern'],
+  tags: [{ tag_id: id(n + 300), name: 'Island', kind: 'feature', source: 'professional' }],
+  excluded_at: excludedAt,
+});
+const removal = (n: number, kind: string, extra: Record<string, unknown> = {}) => ({
+  id: id(n),
+  target_kind: 'file',
+  target_id: id(31),
+  kind,
+  reference: null,
+  received_at: '2026-10-20T04:00:00.000Z',
+  due_at: '2026-10-20T07:00:00.000Z',
+  acknowledge_due_at: null,
+  acknowledged_at: null,
+  resolved_at: null,
+  resolution: null,
+  resolution_note: null,
+  status: 'open',
+  overdue: false,
+  staff_id: id(70),
+  created_at: '2026-10-20T04:05:00.000Z',
+  ...extra,
+});
+
 const READS: Record<string, unknown> = {
   '/api/v1/admin/taxonomy/categories': { data: CATEGORIES },
   [`/api/v1/admin/taxonomy/services?category_id=${id(1)}`]: { data: [] },
@@ -127,6 +172,57 @@ const READS: Record<string, unknown> = {
     ],
     total: 2,
   },
+  // MB-6 content screens (styles, Ideas, removal requests, duplicates).
+  '/api/v1/admin/files/review?filter=duplicates': {
+    data: [
+      {
+        file_id: id(31),
+        purpose: 'portfolio',
+        moderation_status: 'pending',
+        owner_user_id: id(32),
+        owner_name: 'Sharma Woodworks',
+        width: 800,
+        height: 600,
+        created_at: '2026-10-15T08:00:00.000Z',
+        project: { id: id(33), title: 'Kitchen in Sector 56', status: 'draft' },
+        duplicate_of: [{ file_id: id(36), kind: 'exact', distance: 0 }],
+      },
+    ],
+    total: 1,
+  },
+  '/api/v1/admin/taxonomy/styles': {
+    data: [
+      style(41, 'Modern', 'active', 4),
+      style(42, 'Japandi', 'draft', 0),
+      { ...style(43, 'Colonial', 'inactive', 0), replacement_id: id(41), retired_in: 5 },
+    ],
+  },
+  '/api/v1/admin/ideas?state=eligible&page=1': {
+    data: [idea(51, 'Kitchen in Sector 56', null)],
+    total: 1,
+    page: 1,
+  },
+  '/api/v1/admin/ideas?state=excluded&page=1': {
+    data: [idea(52, 'Bathroom in DLF Phase 5', '2026-10-21T05:00:00.000Z')],
+    total: 1,
+    page: 1,
+  },
+  '/api/v1/admin/removal-requests?status=open': {
+    data: [
+      removal(61, 'government_order', { reference: 'MEITY-2026-114', overdue: true }),
+      removal(62, 'rights_holder', {
+        reference: 'DMCA-7',
+        due_at: '2099-01-04T04:00:00.000Z',
+        acknowledge_due_at: '2099-01-02T04:00:00.000Z',
+      }),
+    ],
+    overdue_count: 1,
+  },
+  '/api/v1/admin/removal-requests?status=overdue': {
+    data: [removal(61, 'government_order', { reference: 'MEITY-2026-114', overdue: true })],
+    overdue_count: 1,
+  },
+  '/api/v1/admin/removal-requests?status=resolved': { data: [], overdue_count: 1 },
 };
 
 // ADM-03 queue rows (route 6), relative to the time of the request. The pending count (3, one
