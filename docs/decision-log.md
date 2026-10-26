@@ -770,3 +770,10 @@ Engineering decisions taken while building. Product decisions live in `TATVA-DOC
 | D-P11-26 | 26 Oct 2026 | `PUT /me/notification-preferences` with `{groups: [{group, enabled}]}`; `POST /notifications/read {all:true}` for read-all | 08 | Accepted |
 | D-P11-27 | 26 Oct 2026 | Delivery rows are written in the notice's transaction by `emit`; worker notices (NTF-14 in-app, NTF-08 staff) need no delivery, recorded rather than rerouted | P11.2-1 | Accepted |
 | D-P11-28 | 26 Oct 2026 | Device rows: one per (user, installation id); a token moving elsewhere is cleared on the old row | P11.1-3 | Accepted |
+| D-P11-29 | 26 Oct 2026 | A message push (NTF-16, 17) is suppressed when the recipient has already read everything the other person sent in the thread, checked at send time; this replaces the 20 s window of D-P11-09, since conversations keep a read marker, not a read time | C-8, 6.3 | **REVIEW** |
+| D-P11-30 | 26 Oct 2026 | The API wakes the worker with Postgres `NOTIFY tatva_push` inside the notice's transaction (delivered only on commit); the worker enqueues one job per row (jobId = delivery id); the one-minute sweeper catches missed wake-ups | P11.2-2 | Accepted |
+| D-P11-31 | 26 Oct 2026 | Push expiry by notice priority: critical 28 days, high 7 days, normal 1 day, low 6 hours | P11.2-3 | **REVIEW** |
+| D-P11-32 | 26 Oct 2026 | The push title and body are fixed when the notice is written and stored on each delivery row (`push_title`, `push_body`, added to 0012 before it was applied anywhere) | P11.2-1 | Accepted |
+| D-P11-33 | 26 Oct 2026 | No grouping fields are sent to Expo (it has none for collapse); repeated NTF-17 pushes for one conversation are merged on the server (6.4) | C-7 | Accepted |
+| D-P11-34 | 26 Oct 2026 | `PUSH_PROVIDER` defaults to `disabled` (rows end `suppressed`, reason `provider_disabled`); staging sets `expo` in 6.8 | P11.2-3 | Accepted |
+| D-P11-35 | 26 Oct 2026 | NTF-70 goes to every device of a member who has any device below the version, with deep link `/app/update` (the app opens the store); one notice per member and version | C-25 | **REVIEW** |

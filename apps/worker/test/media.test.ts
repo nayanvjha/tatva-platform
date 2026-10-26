@@ -145,7 +145,7 @@ describe('J-12 processing', () => {
     expect((await processFile(deps(), id)).result).toBe('processed');
     const display = await storage.read(keys.variant(id, 'display'), 1e8);
     expect(display.length).toBeLessThanOrEqual(1_572_864);
-  }, 120_000);
+  }, 360_000); // CPU-bound 12 MP encode: slow when `pnpm check` runs every package at once
 
   it('destroys payloads appended to or hidden inside an image (polyglot)', async () => {
     const base = await sharp({

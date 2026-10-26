@@ -1,10 +1,11 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { Notification, NotificationList, NotificationsQuery } from '@tatva/contracts';
 import { UUID_PATTERN } from '@tatva/contracts';
-import { type DbHandle, schema } from '@tatva/db';
+import { isPushCode, PUSH_CODES, pushCopy, pushDecision, type PushInput } from '@tatva/core';
+import { type DbHandle, pushFacts, readyDevices, schema } from '@tatva/db';
 import { and, count, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { ApiError } from '../../common/errors/api-error';
-import type { Tx } from '../../common/database/transaction';
+import { runnerOf, type Tx } from '../../common/database/transaction';
 import { DB } from '../../infra/infra.module';
 import type { InAppCopy } from './catalogue';
 
@@ -28,7 +29,18 @@ export interface EmitInput {
   /** 11 §3.2 dedupe key, e.g. `ntf37:{request_id}`; a repeat emit is a no-op. */
   dedupeKey: string;
   actorUserId?: string;
+  /**
+   * The names a push may carry (D-P11-03) for the codes whose push copy has blanks (NTF-15, 16, 17,
+   * 18). Fixed-copy codes need nothing; a blank code without it is written in-app only.
+   */
+  push?: PushInput;
 }
+
+/** Push copy version written on every delivery row (`template_version`). */
+export const PUSH_TEMPLATE_VERSION = 1;
+const BLANK_CODES = new Set(['NTF-15', 'NTF-16', 'NTF-17', 'NTF-18']);
+/** The Postgres channel the worker listens on; NOTIFY is delivered only when the transaction commits. */
+export const PUSH_CHANNEL = 'tatva_push';
 
 /**
  * Notification core (08 §1.16, 11 §1 and §3.1): `emit` writes the in-app row inside the business
@@ -73,7 +85,52 @@ export class NotificationService {
       })
       .onConflictDoNothing()
       .returning({ id: schema.notifications.id });
+    if (row) await this.writeDeliveries(tx, row.id, input);
     return row?.id ?? null;
+  }
+
+  /**
+   * The outbox (P11.2-1, D-P11-27): one queued push row per device that can take it, in the
+   * notice's transaction, after the same rule the worker applies again at send time. The commit
+   * wakes the worker through NOTIFY; its sweeper catches anything the wake-up missed.
+   */
+  private async writeDeliveries(tx: Tx, notificationId: string, input: EmitInput): Promise<void> {
+    const code = input.copy.code;
+    if (!isPushCode(code)) return;
+    if (BLANK_CODES.has(code) && input.push?.code !== code) return;
+    const copy = pushCopy(input.push ?? { code });
+    if (!copy) return;
+    const run = runnerOf(tx);
+    const facts = await pushFacts(
+      run,
+      input.userId,
+      input.actorUserId ?? null,
+      PUSH_CODES[code]!.group,
+    );
+    if (!facts) return;
+    const devices = await readyDevices(run, input.userId);
+    const decision = pushDecision({
+      code,
+      recipientState: facts.state,
+      blocked: facts.blocked,
+      groupEnabled: facts.groupEnabled,
+      consented: facts.consented,
+      deviceReady: devices.length > 0,
+    });
+    if (decision !== 'send') return;
+    await tx.insert(schema.notificationDeliveries).values(
+      devices.map((d) => ({
+        notificationId,
+        channel: 'push' as const,
+        templateVersion: PUSH_TEMPLATE_VERSION,
+        status: 'queued' as const,
+        nextAttemptAt: sql`now()`,
+        deviceId: d.id,
+        pushTitle: copy.title,
+        pushBody: copy.body,
+      })),
+    );
+    await tx.execute(sql`SELECT pg_notify(${PUSH_CHANNEL}, '')`);
   }
 
   async list(userId: string, query: NotificationsQuery): Promise<NotificationList> {

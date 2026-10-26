@@ -982,17 +982,27 @@ describe('0012 devices (P11)', () => {
       INSERT INTO notifications (user_id, event_code, event_group, title)
       VALUES (${a.user}, 'NTF-17', 'messages', 'Ananya Sethi') RETURNING id`;
     await expect(
-      temp.sql`INSERT INTO notification_deliveries (notification_id, channel) VALUES (${n!.id}, 'push')`,
+      temp.sql`INSERT INTO notification_deliveries (notification_id, channel, push_title, push_body)
+               VALUES (${n!.id}, 'push', 'Ananya Sethi', 'Sent you a message.')`,
     ).rejects.toThrow(/deliveries_device_ck/);
     await expect(
       temp.sql`INSERT INTO notification_deliveries (notification_id, channel, device_id)
                VALUES (${n!.id}, 'sms', ${d!.id})`,
     ).rejects.toThrow(/deliveries_device_ck/);
-    await temp.sql`INSERT INTO notification_deliveries (notification_id, channel, device_id)
-                   VALUES (${n!.id}, 'push', ${d!.id})`;
+    // A push row carries its copy (D-P11-32), within the push limits.
     await expect(
       temp.sql`INSERT INTO notification_deliveries (notification_id, channel, device_id)
                VALUES (${n!.id}, 'push', ${d!.id})`,
+    ).rejects.toThrow(/deliveries_copy_ck/);
+    await expect(
+      temp.sql`INSERT INTO notification_deliveries (notification_id, channel, device_id, push_title, push_body)
+               VALUES (${n!.id}, 'push', ${d!.id}, ${'x'.repeat(51)}, 'Sent you a message.')`,
+    ).rejects.toThrow(/deliveries_copy_len_ck/);
+    await temp.sql`INSERT INTO notification_deliveries (notification_id, channel, device_id, push_title, push_body)
+                   VALUES (${n!.id}, 'push', ${d!.id}, 'Ananya Sethi', 'Sent you a message.')`;
+    await expect(
+      temp.sql`INSERT INTO notification_deliveries (notification_id, channel, device_id, push_title, push_body)
+               VALUES (${n!.id}, 'push', ${d!.id}, 'Ananya Sethi', 'Sent you a message.')`,
     ).rejects.toThrow(/deliveries_device_uq/);
     await temp.sql`DELETE FROM sessions WHERE id = ${a.session}`;
     const [kept] = await temp.sql<{ session_id: string | null }[]>`

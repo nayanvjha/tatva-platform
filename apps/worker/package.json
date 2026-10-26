@@ -18,6 +18,7 @@
   "dependencies": {
     "@aws-sdk/client-rekognition": "^3.1146.0",
     "@sentry/node": "^10.75.3",
+    "@tatva/contracts": "workspace:*",
     "@tatva/core": "workspace:*",
     "@tatva/db": "workspace:*",
     "@tatva/storage": "workspace:*",

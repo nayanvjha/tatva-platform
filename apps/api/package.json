@@ -17,7 +17,8 @@
     "staff:bootstrap": "node dist/cli/staff-bootstrap.js",
     "staff:cli": "node dist/cli/staff.js",
     "verification:cli": "node dist/cli/verification.js",
-    "safety:cli": "node dist/cli/safety.js"
+    "safety:cli": "node dist/cli/safety.js",
+    "notify-update:cli": "node dist/cli/notify-update.js"
   },
   "dependencies": {
     "@nestjs/common": "^11.2.7",

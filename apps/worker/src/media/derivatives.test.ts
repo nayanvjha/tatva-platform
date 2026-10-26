@@ -116,7 +116,7 @@ describe('encodeDerivative', () => {
     const small = await encodeDerivative(tiny, DERIVATIVES.display);
     expect([small.width, small.height]).toEqual([300, 200]);
     expect(small.rendition).toEqual(DERIVATIVES.display.first);
-  }, 120_000);
+  }, 360_000); // CPU-bound encode ladder: slow when `pnpm check` runs every package at once
 });
 
 describe('cropToPixels', () => {

@@ -42,4 +42,16 @@ export const NTF = {
     body: null,
     deepLink: '/account',
   }),
+  /**
+   * NTF-70 (D-P11-20, PROPOSED: no frame draws it): sent only by the staff CLI to members with a
+   * device below a version. The tap opens the store through the app's `/app/update` route.
+   */
+  updateTatva: (): InAppCopy => ({
+    code: 'NTF-70',
+    group: 'account',
+    priority: 'high',
+    title: 'Update Tatva',
+    body: 'A new version is ready with fixes you need. Update from the store.',
+    deepLink: '/app/update',
+  }),
 };

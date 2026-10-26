@@ -163,7 +163,7 @@ export type SuppressReason =
 
 export interface PushContext {
   code: string;
-  recipientState: 'active' | 'suspended' | 'deletion_pending' | 'deleted';
+  recipientState: 'pending_consent' | 'active' | 'suspended' | 'deletion_pending' | 'deleted';
   /** A block either way between the actor and the recipient (NQA-06). */
   blocked: boolean;
   /** The member turned the group off (only off-able groups count). */

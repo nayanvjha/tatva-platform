@@ -403,6 +403,8 @@ export const notificationDeliveries = pgTable('notification_deliveries', {
   deviceId: uuid('device_id').references((): AnyPgColumn => devices.id, { onDelete: 'cascade' }),
   /** The Expo push ticket id, read back by the receipts job (P11.2-5). */
   providerTicket: text('provider_ticket'),
+  pushTitle: text('push_title'),
+  pushBody: text('push_body'),
 });
 
 export const notificationPreferences = pgTable(

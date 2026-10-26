@@ -17,7 +17,7 @@ People hear from Tatva when the app is closed, and every notice has a home insid
 | 6.0 | Plan, frames, credential check (no code) | IMPLEMENTED (`P11-PLAN.md`, `.p11-design-frames.txt`) |
 | 6.1 | Data, contracts and pure rules (T01 to T06) | IMPLEMENTED (this record) |
 | 6.2 | Devices, preferences, badges API (T07 to T12) | IMPLEMENTED |
-| 6.3 | Outbox and push worker (T13 to T17) | NOT STARTED |
+| 6.3 | Outbox and push worker (T13 to T17) | IMPLEMENTED |
 | 6.4 | Every notice wired (T18 to T22) | NOT STARTED |
 | 6.5 | Kit (T23 to T28) | NOT STARTED |
 | 6.6 | Push on Android and iPhone (T29 to T34) | NOT STARTED |
@@ -88,3 +88,27 @@ Tests: `test/devices.e2e.test.ts` (7), `test/notifications-api.e2e.test.ts` (7),
 - `DevicesService` is exported from `NotificationsModule`; the worker reads `devices` with its own role (select, update, delete).
 - `MEMBER_GROUPS` in `notification.service.ts` is the emit allow-list; delivery rows go in `emit` after the in-app insert.
 - `notification_preferences` rows exist only for `messages` with channel `push`; a missing row means on.
+
+## Phase 6.3 (26 October 2026): the outbox and the push worker
+
+| Task | What was built | Where |
+|---|---|---|
+| T13 | `emit` writes one queued push row per ready device (token, permission granted or provisional) after the shared push rule, with the copy fixed at write time, then `NOTIFY tatva_push` (D-P11-30, D-P11-32). Codes with blanks (NTF-15 to 18) need `push` input, else in-app only until 6.4 wires them | `notification.service.ts`, `packages/db/src/push.ts` |
+| T14 | `PushProvider`: Expo (batches of 100, receipts of 1,000, optional `EXPO_ACCESS_TOKEN`), fake (local and test only, refused elsewhere by `env.ts`), disabled (default) | `apps/worker/src/push/provider.ts`, `env.ts` |
+| T15 | Payload: same title, body, data `{v: 1, n, code, link}` and sound on both platforms; Android `channelId`, iPhone `interruptionLevel: active`; priority high for messages and verification decisions; expiry by priority (D-P11-31). Send-time re-check of state, block, preference, consent, device and "already read" (D-P11-29) | `push/payload.ts`, `jobs/push.ts` |
+| T16 | R2 retries (4 attempts, 30 s) for rate limits and outages; the last one throws `UnrecoverableError` into the failed set (kept 14 days, "push dead letter" logged with the count); DeviceNotRegistered clears the token and keeps the device row; receipts every 15 minutes; sweeper every minute (2 minutes late); `notification_sent` per outcome (never forwarded) | `jobs/push.ts`, `main.ts`, `queues.ts` |
+| T17 | `notify-update:cli` (staff email, platform, below a version; dry run by default; `--send` writes NTF-70 through `emit`; one audit row per run) | `apps/api/src/cli/notify-update.ts` |
+
+Logs from the push job carry code, delivery id, platform, outcome, attempt and reason only.
+
+Tests: `apps/worker/test/push.test.ts` (11), `apps/api/test/outbox.e2e.test.ts` (5).
+
+### Running the update notice and the A-16 floor on staging (for 6.8)
+
+- Dry run: `railway ssh --service api -- node dist/cli/notify-update.js --by <staff email> --platform all --below 0.2.0`; add `--send` to notify.
+- A-16 reads the `app.versions` settings row (`min_supported` and `latest` per platform). Builds from before 0.2.0 never registered a device, so the settings row is their only floor.
+
+### For phase 6.4
+
+- Pass `push: {code: 'NTF-16', homeownerFirstName, category, locality}`, `{code: 'NTF-17', senderLabel, unread}`, `{code: 'NTF-18', professionalLabel, reason}` and `{code: 'NTF-15', projectTitle}` from the emitters.
+- Merge NTF-17: before writing a new NTF-17 push for a conversation, end older queued NTF-17 rows for it `suppressed` with reason `collapsed`.

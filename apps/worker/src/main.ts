@@ -20,6 +20,17 @@ import { DELETION_JOB, runDeletion } from './jobs/deletion';
 import { runFirstReplyStats } from './jobs/first-reply';
 import { LEAD_ERASURE_JOB, runLeadErasure } from './jobs/lead-erasure';
 import { PURGE_JOB, runPurge } from './jobs/purge';
+import {
+  duePushIds,
+  enqueuePush,
+  PUSH_ATTEMPTS,
+  PUSH_CHANNEL,
+  PUSH_JOB,
+  PUSH_RECEIPTS_JOB,
+  PUSH_SWEEP_JOB,
+  runPushDelivery,
+  runPushReceipts,
+} from './jobs/push';
 import { runSitemapRefresh, SITEMAP_REFRESH_JOB } from './jobs/sitemap';
 import { runSlaCheck, runSlaSweep, VERIFICATION_SLA_SWEEP_JOB } from './jobs/verification-sla';
 import { renderCrop } from './media/crop-render';
@@ -31,6 +42,12 @@ import {
   type ImageModerator,
 } from './media/moderation';
 import { processFile } from './media/process-file';
+import {
+  DisabledPushProvider,
+  ExpoPushProvider,
+  FakePushProvider,
+  type PushProvider,
+} from './push/provider';
 import { FILE_PURGE_JOB, runFilePurge } from './media/purge-files';
 import { PORTFOLIO_PURGE_JOB, runPortfolioPurge } from './media/purge-portfolio';
 import { runSizesBackfill, SIZES_BACKFILL_JOB } from './media/sizes-backfill';
@@ -203,12 +220,87 @@ async function main(): Promise<void> {
     Sentry.captureException(err);
   });
 
-  log.info({ queues: [...Object.values(QUEUE), MEDIA_QUEUE] }, 'worker started');
+  // P11 push (P11-PLAN §6). The API writes delivery rows in the notice's transaction and NOTIFYs
+  // on commit; this process enqueues them. The sweeper catches a wake-up missed while it was down.
+  const providers: Record<WorkerEnv['PUSH_PROVIDER'], () => PushProvider> = {
+    expo: () => new ExpoPushProvider(env.EXPO_ACCESS_TOKEN),
+    fake: () => new FakePushProvider(),
+    disabled: () => new DisabledPushProvider(),
+  };
+  const pushProvider = providers[env.PUSH_PROVIDER]();
+  const notifications = new Queue(QUEUE.notifications, { connection });
+  for (const [name, pattern] of [
+    [PUSH_SWEEP_JOB, SCHEDULE.everyMinute],
+    [PUSH_RECEIPTS_JOB, SCHEDULE.every15min],
+  ] as const) {
+    await notifications.upsertJobScheduler(
+      name,
+      { pattern, tz: 'UTC' },
+      { name, opts: { removeOnComplete: 100, removeOnFail: 500 } },
+    );
+  }
+  let waking = false;
+  const wake = async () => {
+    if (waking) return;
+    waking = true;
+    try {
+      await enqueuePush(notifications, await duePushIds(db.sql, 0));
+    } catch (err) {
+      log.error({ err: { type: (err as Error).name } }, 'push wake-up failed');
+    } finally {
+      waking = false;
+    }
+  };
+  await db.sql.listen(PUSH_CHANNEL, () => void wake());
+  await wake();
+  const push = new Worker(
+    QUEUE.notifications,
+    async (job) => {
+      if (job.name === PUSH_JOB) {
+        const { deliveryId } = job.data as { deliveryId: string };
+        const r = await runPushDelivery(db.sql, pushProvider, deliveryId);
+        log.info({ job: job.name, deliveryId, ...r }, 'push delivery');
+        return r;
+      }
+      if (job.name === PUSH_SWEEP_JOB) {
+        const added = await enqueuePush(notifications, await duePushIds(db.sql, 120));
+        if (added > 0) log.info({ job: job.name, added }, 'push sweep re-enqueued');
+        return { added };
+      }
+      if (job.name === PUSH_RECEIPTS_JOB) {
+        const result = await runPushReceipts(db.sql, pushProvider);
+        log.info({ job: job.name, ...result }, 'push receipts read');
+        return result;
+      }
+      throw new Error(`unknown job ${job.name}`);
+    },
+    { connection, concurrency: 5 },
+  );
+  push.on('failed', (job, err) => {
+    const final = job
+      ? job.attemptsMade >= PUSH_ATTEMPTS || err.name === 'UnrecoverableError'
+      : false;
+    if (!final) {
+      log.warn({ job: job?.name, deliveryId: job?.id, attempt: job?.attemptsMade }, 'push retry');
+      return;
+    }
+    // P11.9-3 alarm: a dead letter, with how many the failed set now holds.
+    void notifications
+      .getFailedCount()
+      .then((dead) => log.error({ job: job?.name, deliveryId: job?.id, dead }, 'push dead letter'));
+  });
+
+  log.info(
+    { queues: [...Object.values(QUEUE), MEDIA_QUEUE], push: pushProvider.name },
+    'worker started',
+  );
 
   const shutdown = async (signal: string) => {
     log.info({ signal }, 'worker stopping');
     await worker.close();
     await media.close();
+    await push.close();
+    await notifications.close();
     await maintenance.close();
     await connection.quit();
     await db.close();

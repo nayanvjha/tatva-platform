@@ -5,6 +5,8 @@
 -- Changes from 07 (which still describes Web Push `push_subscriptions`, replaced by MVP-D-115):
 -- * `devices` instead of `push_subscriptions`; deliveries point at a device (D-P3-32).
 -- * `provider_ticket` on deliveries for Expo receipts (P11.2-5).
+-- * `push_title` and `push_body` on deliveries: the push copy is fixed when the notice is written
+--   (`@tatva/core` push.ts: "a push says who, never what"), so the worker never rebuilds it.
 -- A device row goes when its session is revoked (the API deletes it) or its user is erased (J-10).
 
 CREATE TYPE push_permission AS ENUM ('granted', 'denied', 'undetermined', 'provisional');
@@ -43,7 +45,11 @@ CREATE INDEX devices_session_idx        ON devices (session_id) WHERE session_id
 ALTER TABLE notification_deliveries
   ADD COLUMN device_id       uuid REFERENCES devices(id) ON DELETE CASCADE,
   ADD COLUMN provider_ticket text,
+  ADD COLUMN push_title      text,
+  ADD COLUMN push_body       text,
   ADD CONSTRAINT deliveries_device_ck CHECK ((channel = 'push') = (device_id IS NOT NULL)),
+  ADD CONSTRAINT deliveries_copy_ck   CHECK ((channel = 'push') = (push_title IS NOT NULL AND push_body IS NOT NULL)),
+  ADD CONSTRAINT deliveries_copy_len_ck CHECK (char_length(push_title) <= 50 AND char_length(push_body) <= 120),
   ADD CONSTRAINT deliveries_ticket_ck CHECK (provider_ticket IS NULL OR char_length(provider_ticket) <= 200);
 CREATE UNIQUE INDEX deliveries_device_uq ON notification_deliveries (notification_id, device_id)
   WHERE device_id IS NOT NULL;

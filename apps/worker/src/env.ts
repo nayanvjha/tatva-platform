@@ -24,6 +24,14 @@ export const WorkerEnv = z
       .enum(['staff_review', 'rekognition', 'dev_approve', 'dev_marker'])
       .default('staff_review'),
     REKOGNITION_REGION: z.string().min(1).default('ap-south-1'),
+    /**
+     * Push (P11, D-P11-01): `expo` sends through the Expo push service, which carries FCM for
+     * Android and APNs for iPhone. `fake` records messages in memory and is refused outside local
+     * and test, like `dev_approve`. `disabled` ends every push row `suppressed` (nothing sent).
+     */
+    PUSH_PROVIDER: z.enum(['expo', 'fake', 'disabled']).default('disabled'),
+    /** Optional (D-P11-02): only needed once "enhanced push security" is turned on in Expo. */
+    EXPO_ACCESS_TOKEN: z.string().min(1).optional(),
     ...storageEnvShape,
   })
   .superRefine((env, ctx) => {
@@ -37,6 +45,13 @@ export const WorkerEnv = z
         code: 'custom',
         path: ['MODERATION_PROVIDER'],
         message: `${env.MODERATION_PROVIDER} is allowed only in local and test`,
+      });
+    }
+    if (env.PUSH_PROVIDER === 'fake' && env.APP_ENV !== 'local' && env.APP_ENV !== 'test') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['PUSH_PROVIDER'],
+        message: 'fake is allowed only in local and test',
       });
     }
   });
