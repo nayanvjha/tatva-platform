@@ -1,4 +1,4 @@
-import { IdeaDetail, IdeaList, StyleList } from '@tatva/contracts';
+import { IdeaDetail, IdeaList, IdeasSearchResult, RelatedIdeas, StyleList } from '@tatva/contracts';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { conversationKit, errorOf } from './conversations';
@@ -150,6 +150,38 @@ describe('ideas (MB-4)', () => {
       for (const [name, id] of Object.entries(ineligible)) {
         if (name === 'pairAfter') continue;
         expect({ name, shown: ids.has(id) }).toEqual({ name, shown: false });
+      }
+    });
+
+    it('MB-5. never shows an ineligible photo in search results or related ideas', async () => {
+      const found = new Set<string>();
+      let cursor: string | null = null;
+      for (let i = 0; i < 20; i += 1) {
+        const body: Record<string, unknown> = { q: 'warm', limit: 50 };
+        if (cursor) body.cursor = cursor;
+        const page = IdeasSearchResult.parse(
+          (await request(server()).post(`${IDEAS}/search`).send(body).expect(200)).body,
+        );
+        for (const idea of page.data) found.add(idea.id);
+        cursor = page.next_cursor;
+        if (!cursor) break;
+      }
+      expect(found.has(eligible.images[0]!)).toBe(true);
+      await h.db.sql`UPDATE settings SET value = value || '{"per_project":8,"per_professional":8}'
+                     WHERE key = 'ideas.related'`;
+      try {
+        const rel = RelatedIdeas.parse(
+          (await guest(`${IDEAS}/${ineligible.pairAfter}/related`).expect(200)).body,
+        );
+        for (const idea of rel.data) found.add(idea.id);
+      } finally {
+        await h.db.sql`UPDATE settings SET value = value || '{"per_project":1,"per_professional":2}'
+                       WHERE key = 'ideas.related'`;
+      }
+      for (const [name, id] of Object.entries(ineligible)) {
+        if (name === 'pairAfter') continue;
+        expect({ name, shown: found.has(id) }).toEqual({ name, shown: false });
+        expect((await guest(`${IDEAS}/${id}/related`)).status).toBe(404);
       }
     });
 
