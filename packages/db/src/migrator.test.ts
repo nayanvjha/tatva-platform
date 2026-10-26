@@ -44,6 +44,7 @@ describe('migrations', () => {
       '0017',
       '0018',
       '0019',
+      '0020',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });
@@ -1727,5 +1728,79 @@ describe('0019 canvas preferences (MB-7)', () => {
       { key: 'features.canvas_prefs', value: { enabled: false } },
       { key: 'ideas.prefs_min_first_page', value: 12 },
     ]);
+  });
+});
+
+describe('ai platform migration (0020, MB-8)', () => {
+  it('creates the AI enums without measurement and the five tables', async () => {
+    const caps = await temp.sql<{ v: string }[]>`
+      SELECT unnest(enum_range(NULL::ai_capability))::text AS v`;
+    expect(caps.map((r) => r.v)).toEqual([
+      'room_analysis',
+      'room_redesign',
+      'design_brief',
+      'moodboard',
+      'pro_brief',
+      'boq_draft',
+      'client_update',
+    ]);
+    expect(caps.map((r) => r.v)).not.toContain('measurement');
+    const kinds = await temp.sql<{ v: string }[]>`
+      SELECT unnest(enum_range(NULL::legal_notice_kind))::text AS v`;
+    expect(kinds.map((r) => r.v)).toContain('ai_processing');
+    const targets = await temp.sql<{ v: string }[]>`
+      SELECT unnest(enum_range(NULL::report_target))::text AS v`;
+    expect(targets.map((r) => r.v)).toContain('ai_output');
+  });
+
+  it('allows one active run per user and checks the input hash and cost', async () => {
+    const [u] = await temp.sql<{ id: string }[]>`
+      INSERT INTO users (phone) VALUES ('+919800002001') RETURNING id`;
+    const hash = 'a'.repeat(64);
+    const insert = (status: string) => temp.sql`
+      INSERT INTO ai_runs (user_id, capability, status, prompt_version, input_hash, consent_version, data_left_india)
+      VALUES (${u!.id}, 'room_analysis', ${status}::ai_run_status, 'p1', ${hash}, 'ai-processing-0', false)`;
+    await insert('queued');
+    await expect(insert('running')).rejects.toThrow(/ai_runs_one_active_uq/);
+    await insert('done');
+    await expect(temp.sql`
+      INSERT INTO ai_runs (user_id, capability, prompt_version, input_hash, consent_version, data_left_india)
+      VALUES (${u!.id}, 'moodboard', 'p1', 'not-a-hash', 'v', false)`).rejects.toThrow(
+      /ai_runs_input_hash_ck/,
+    );
+  });
+
+  it('links board_items.ai_run_output_id to ai_run_outputs', async () => {
+    const [fk] = await temp.sql<{ n: string }[]>`
+      SELECT count(*)::text AS n FROM pg_constraint WHERE conname = 'board_items_ai_output_fkey'`;
+    expect(fk!.n).toBe('1');
+  });
+
+  it('seeds the AI area off, fake routes, the AI notice and four inactive skeleton prompts', async () => {
+    await seed(temp.sql);
+    const [flag] = await temp.sql<{ value: unknown }[]>`
+      SELECT value FROM settings WHERE key = 'features.ai'`;
+    expect(flag!.value).toEqual({ enabled: false });
+    const [routes] = await temp.sql<{ value: Record<string, { primary: string }> }[]>`
+      SELECT value FROM settings WHERE key = 'ai.routes'`;
+    expect(Object.values(routes!.value).every((r) => r.primary === 'fake')).toBe(true);
+    const notices = await temp.sql<{ version: string; purposes: string[] }[]>`
+      SELECT version, purposes FROM legal_notices WHERE kind = 'ai_processing'`;
+    expect(notices).toEqual([{ version: 'ai-processing-0', purposes: ['ai_processing'] }]);
+    const prompts = await temp.sql<{ n: string }[]>`
+      SELECT count(*)::text AS n FROM ai_prompts WHERE active = false AND version = '0.0.0-skeleton'`;
+    expect(prompts[0]!.n).toBe('4');
+  });
+
+  it('grants tatva_ai UPDATE on mutable ai_runs columns only (D-MB8-03)', async () => {
+    const rows = await temp.sql<{ column_name: string }[]>`
+      SELECT column_name FROM information_schema.column_privileges
+       WHERE grantee = 'tatva_ai' AND table_name = 'ai_runs' AND privilege_type = 'UPDATE'`;
+    const cols = rows.map((r) => r.column_name);
+    expect(cols).toContain('status');
+    expect(cols).not.toContain('user_id');
+    expect(cols).not.toContain('input_hash');
+    expect(cols).not.toContain('consent_version');
+    expect(cols).not.toContain('capability');
   });
 });

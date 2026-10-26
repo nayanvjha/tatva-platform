@@ -36,6 +36,7 @@ export const ReportTarget = z.enum([
   'portfolio_project',
   'portfolio_image',
   'board',
+  'ai_output',
 ]);
 export type ReportTarget = z.infer<typeof ReportTarget>;
 

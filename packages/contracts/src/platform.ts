@@ -78,6 +78,8 @@ export const AppFlags = z
     boards: z.boolean(),
     /** MB-7: the Ideas preference picker and soft filter. */
     canvas_prefs: z.boolean(),
+    /** MB-8: the AI area (AI-01 shell, AI-10, AI-11, consent). */
+    ai: z.boolean(),
   })
   .strict();
 export type AppFlags = z.infer<typeof AppFlags>;

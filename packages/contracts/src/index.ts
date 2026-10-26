@@ -21,3 +21,4 @@ export * from './safety';
 export * from './boards';
 export * from './ideas';
 export * from './content';
+export * from './ai';

@@ -307,3 +307,21 @@ Records every contract change with date and reason (08 §1.18).
   `idea_opened`, `idea_saved`, `ideas_search_submitted`, `board_opened`, `prefs_set`,
   `prefs_cleared`; server events `idea_impression` (one per feed page) and `ideas_search_results`.
 - Error `PREFS_TOO_MANY` 422.
+
+## 0.31.0 (27 October 2026, MB-8 AI platform, fake adapter only)
+
+- `ai.ts`: `AiCapability` (7 values, never `measurement`), `AiCapabilityLive` (4), `AiRunStatus`,
+  `AiFeedback`, `AiStage`, `AiRunErrorCode`; member shapes `AiRun`, `AiRunSummary`, `AiRunList`,
+  `AiRunsQuery`, `AiRunOutput`, `AiProvenance`, `AiProgress`, `AiStatus`, `UpdateAiRunOutput`,
+  `ReportAiOutput` (six fixed reasons), `SaveAiOutputToBoard`, `ShareAiOutput`; admin
+  `AdminAiRunsQuery`, `AdminAiRunRow`, `AdminAiRunList`, `AdminAiSettings`; the provider port
+  (`AiFileRef`, `StructuredRequest`, `StructuredResult`, `ImageEditRequest`, `ImageResult`,
+  `CostEstimate`, `AiProvider`, `ProviderSafety`, `AiProviderError`); settings schemas for every
+  `ai.*` key; `BoardContext`; `AI_COMPLETION_NOTICE` (NTF-67 text, delivery is P11).
+- `platform.ts`: `AppFlags.ai`.
+- `consent.ts`: `NoticeKind` adds `ai_processing` on consent rows (never in
+  `GET /legal/notices/current`); the purpose is accepted only while `features.ai` is on.
+- `safety.ts`: `ReportTarget` gains `ai_output`.
+- Errors `AI_LIMIT_REACHED` 429, `AI_POLICY_BLOCKED` 422, `AI_CONSENT_REQUIRED` 403,
+  `AI_PHOTO_UNCLEAR` 422, `AI_PHOTO_REFUSED` 422, `AI_DISABLED` 503, `AI_RUN_IN_PROGRESS` 409,
+  `AI_RUN_NOT_CANCELLABLE` 409, `AI_RUN_NOT_FOUND` 404.

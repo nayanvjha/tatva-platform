@@ -38,7 +38,12 @@ export const userStatus = pgEnum('user_status', [
 ]);
 export const staffRole = pgEnum('staff_role', ['ops', 'support', 'super_admin']);
 export const staffStatus = pgEnum('staff_status', ['invited', 'active', 'disabled']);
-export const legalNoticeKind = pgEnum('legal_notice_kind', ['privacy', 'terms']);
+export const legalNoticeKind = pgEnum('legal_notice_kind', [
+  'privacy',
+  'terms',
+  // 0020 (MB-8): the AI processing notice, its own version line (D-MB8-04).
+  'ai_processing',
+]);
 export const moderationReasonCode = pgEnum('moderation_reason_code', [
   'spam',
   'abuse',
@@ -1000,6 +1005,8 @@ export const reportTarget = pgEnum('report_target', [
   'portfolio_image',
   // 0018 (MB-6): a board shared into a conversation the reporter belongs to.
   'board',
+  // 0020 (MB-8): an AI output the reporter owns or received in a conversation.
+  'ai_output',
 ]);
 export const reportReason = pgEnum('report_reason', [
   'spam',
@@ -1407,6 +1414,15 @@ export const portfolioProjectStyles = pgTable(
 /** Tables created by migration 0018 (batch M11 content operations, MB-6). */
 export const M11_CONTENT_TABLES = ['removal_requests', 'removed_fingerprints'] as const;
 
+/** 0020 AI platform (MB-8). */
+export const M12_AI_TABLES = [
+  'ai_prompts',
+  'ai_runs',
+  'ai_run_outputs',
+  'ai_usage',
+  'ai_eval_runs',
+] as const;
+
 export const removalTargetKind = pgEnum('removal_target_kind', [
   'file',
   'portfolio_project',
@@ -1477,4 +1493,120 @@ export const ALL_TABLES = [
   ...M10_BOARD_TABLES,
   ...M10_IDEAS_TABLES,
   ...M11_CONTENT_TABLES,
+  ...M12_AI_TABLES,
 ] as const;
+
+// ---------------------------------------------------------------------------------------------
+// 0020 AI platform (MB-8, prompt 09 section 8.1, 21/08 A.6)
+// ---------------------------------------------------------------------------------------------
+
+export const aiCapability = pgEnum('ai_capability', [
+  'room_analysis',
+  'room_redesign',
+  'design_brief',
+  'moodboard',
+  'pro_brief',
+  'boq_draft',
+  'client_update',
+]);
+export const aiRunStatus = pgEnum('ai_run_status', [
+  'queued',
+  'running',
+  'partial',
+  'done',
+  'failed',
+  'cancelled',
+  'blocked_policy',
+  'unclear_photo',
+]);
+export const aiFeedback = pgEnum('ai_feedback', [
+  'liked',
+  'wrong_room',
+  'changed_structure',
+  'wrong_style',
+  'low_quality',
+  'other',
+]);
+
+export const aiPrompts = pgTable('ai_prompts', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  capability: aiCapability('capability').notNull(),
+  version: text('version').notNull(),
+  owner: text('owner').notNull(),
+  system: text('system').notNull(),
+  template: text('template').notNull(),
+  schema: jsonb('schema').$type<Record<string, unknown>>().notNull(),
+  active: boolean('active').notNull().default(false),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+});
+
+export const aiRuns = pgTable('ai_runs', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'restrict' }),
+  capability: aiCapability('capability').notNull(),
+  status: aiRunStatus('status').notNull().default('queued'),
+  parentRunId: uuid('parent_run_id'),
+  provider: text('provider'),
+  modelId: text('model_id'),
+  region: text('region'),
+  promptVersion: text('prompt_version').notNull(),
+  inputHash: text('input_hash').notNull(),
+  inputFileIds: uuid('input_file_ids').array().notNull().default([]),
+  params: jsonb('params').$type<Record<string, unknown>>().notNull().default({}),
+  output: jsonb('output').$type<Record<string, unknown>>(),
+  progress: jsonb('progress').$type<Record<string, unknown>>().notNull().default({}),
+  attempt: smallint('attempt').notNull().default(0),
+  tokensIn: integer('tokens_in').notNull().default(0),
+  tokensOut: integer('tokens_out').notNull().default(0),
+  imagesOut: smallint('images_out').notNull().default(0),
+  costPaise: integer('cost_paise').notNull().default(0),
+  latencyMs: integer('latency_ms'),
+  errorCode: text('error_code'),
+  consentVersion: text('consent_version').notNull(),
+  dataLeftIndia: boolean('data_left_india').notNull(),
+  cancelRequestedAt: tstz('cancel_requested_at'),
+  startedAt: tstz('started_at'),
+  finishedAt: tstz('finished_at'),
+  reviewedAt: tstz('reviewed_at'),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
+  deletedAt: tstz('deleted_at'),
+});
+
+export const aiRunOutputs = pgTable('ai_run_outputs', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  runId: uuid('run_id')
+    .notNull()
+    .references(() => aiRuns.id, { onDelete: 'cascade' }),
+  variantIndex: smallint('variant_index').notNull(),
+  fileId: uuid('file_id').references(() => files.id, { onDelete: 'set null' }),
+  kept: boolean('kept').notNull().default(false),
+  keptAt: tstz('kept_at'),
+  feedback: aiFeedback('feedback'),
+  feedbackText: text('feedback_text'),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+});
+
+export const aiUsage = pgTable('ai_usage', {
+  userId: uuid('user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  capability: aiCapability('capability').notNull(),
+  periodStart: date('period_start').notNull(),
+  count: integer('count').notNull().default(0),
+});
+
+export const aiEvalRuns = pgTable('ai_eval_runs', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  capability: aiCapability('capability').notNull(),
+  setVersion: text('set_version').notNull(),
+  provider: text('provider').notNull(),
+  modelId: text('model_id').notNull(),
+  promptVersion: text('prompt_version').notNull(),
+  results: jsonb('results').notNull(),
+  summary: jsonb('summary').notNull(),
+  runBy: text('run_by').notNull(),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+});

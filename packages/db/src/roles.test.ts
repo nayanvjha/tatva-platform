@@ -79,4 +79,23 @@ describe('tatva_ai group (MB-2, ADR-OSS-08)', () => {
              has_table_privilege(${aiLogin}, 'file_features', 'INSERT') AS features`;
     expect(g).toEqual({ users: false, features: true });
   });
+  it('cannot read users, sessions or consents, and may update only mutable ai_runs columns (MB-8)', async () => {
+    const [g] = await temp.sql<Record<string, boolean>[]>`
+      SELECT has_table_privilege(${aiLogin}, 'users', 'SELECT') AS users,
+             has_table_privilege(${aiLogin}, 'sessions', 'SELECT') AS sessions,
+             has_table_privilege(${aiLogin}, 'consents', 'SELECT') AS consents,
+             has_table_privilege(${aiLogin}, 'ai_runs', 'SELECT') AS runs,
+             has_column_privilege(${aiLogin}, 'ai_runs', 'status', 'UPDATE') AS status,
+             has_column_privilege(${aiLogin}, 'ai_runs', 'user_id', 'UPDATE') AS owner,
+             has_table_privilege(${aiLogin}, 'ai_run_outputs', 'INSERT') AS outputs`;
+    expect(g).toEqual({
+      users: false,
+      sessions: false,
+      consents: false,
+      runs: true,
+      status: true,
+      owner: false,
+      outputs: true,
+    });
+  });
 });
