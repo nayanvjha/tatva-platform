@@ -252,3 +252,5 @@ Records every contract change with date and reason (08 §1.18).
 - Error codes: `BOARD_NOT_FOUND`, `BOARD_LIMIT_REACHED`, `BOARD_ITEM_LIMIT_REACHED`, `BOARD_NOTE_LIMIT_REACHED`,
   `BOARD_ITEM_EXISTS`, `BOARD_ITEM_KIND_UNAVAILABLE`, `BOARD_SHARE_KIND_UNAVAILABLE`, `BOARD_SHARE_TARGET_INVALID`,
   `BOARD_SHARE_NOT_FOUND`, `BOARD_ITEM_SOURCE_UNAVAILABLE`.
+- Server events `board_created`, `board_item_added` (kind only), `board_shared`, `shared_board_opened`: ids and
+  kinds only, never a board name, note or swatch name.

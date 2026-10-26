@@ -1,0 +1,243 @@
+import type {
+  BoardCard,
+  BoardItem,
+  BoardSnapshot,
+  PublicImage,
+  RoomType,
+  Swatch,
+} from '@tatva/contracts';
+import { blockedBetweenSql, imagePublicSql, type schema } from '@tatva/db';
+import type { Storage } from '@tatva/storage';
+import { sql, type SQL } from 'drizzle-orm';
+import { isoSql } from '../discovery/cards';
+import { publicImage, type PublicFile } from '../discovery/images';
+import type { Runner } from '../conversations/conversation-views';
+import { buildPalette, hexToLab, type ColourFamily, type WeightedColour } from './palette';
+
+const iso = (column: string) => sql.raw(isoSql(column));
+
+/** One board row as the views read it. */
+export interface BoardRow {
+  id: string;
+  owner_user_id: string;
+  name: string;
+  room_type: RoomType | null;
+  cover_item_id: string | null;
+  made_with_ai: boolean;
+  last_edited_at: string;
+  shared: boolean;
+  item_count: number;
+}
+
+export const BOARD_COLUMNS = sql`
+  b.id, b.owner_user_id, b.name, b.room_type, b.cover_item_id, b.made_with_ai,
+  ${iso('b.last_edited_at')} AS last_edited_at,
+  EXISTS (SELECT 1 FROM board_shares s WHERE s.board_id = b.id AND s.revoked_at IS NULL) AS shared,
+  (SELECT count(*)::int FROM board_items ic WHERE ic.board_id = b.id) AS item_count,
+  to_char(b.last_edited_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS sort_at`;
+
+/** One item row with its source resolved for `viewer` (a block either way hides the source). */
+export interface ItemRow {
+  id: string;
+  board_id: string;
+  kind: BoardItem['kind'];
+  sort_order: number;
+  portfolio_image_id: string | null;
+  note_text: string | null;
+  swatch: Swatch | null;
+  snapshot: Partial<BoardSnapshot>;
+  created_at: string;
+  available: boolean;
+  project_id: string | null;
+  pro_id: string | null;
+  pro_slug: string | null;
+  pro_name: string | null;
+  project_title: string | null;
+  file: PublicFile | null;
+  colours: WeightedColour[] | null;
+}
+
+/**
+ * The item columns, with an idea's source resolved by the P8 public image rule plus the P10
+ * block rule between the viewer and the professional; an unavailable source returns no file.
+ */
+export function itemColumns(): SQL {
+  const rule = sql.raw(`(${imagePublicSql('pi', 'f', 'pp', 'pr', 'u')}
+    AND NOT ${blockedBetweenSql('u.id', 'v.viewer_id')})`);
+  return sql`
+    i.id, i.board_id, i.kind, i.sort_order, i.portfolio_image_id, i.note_text, i.swatch, i.snapshot,
+    ${iso('i.created_at')} AS created_at,
+    coalesce(i.kind = 'idea' AND pi.id IS NOT NULL AND ${rule}, false) AS available,
+    pp.id AS project_id, pr.id AS pro_id, pr.slug AS pro_slug, pr.display_name AS pro_name,
+    pp.title AS project_title,
+    CASE WHEN i.kind = 'idea' AND pi.id IS NOT NULL AND ${rule}
+         THEN json_build_object('id', f.id, 'variants', f.variants, 'variants_meta', f.variants_meta)
+    END AS file,
+    CASE WHEN i.kind = 'idea' AND pi.id IS NOT NULL AND ${rule} THEN ff.dominant_colours END AS colours`;
+}
+
+export function itemJoins(viewer: string): SQL {
+  return sql`
+    FROM board_items i
+    CROSS JOIN (SELECT ${viewer}::uuid AS viewer_id) v
+    LEFT JOIN portfolio_images pi ON pi.id = i.portfolio_image_id
+    LEFT JOIN files f ON f.id = pi.file_id
+    LEFT JOIN portfolio_projects pp ON pp.id = pi.project_id
+    LEFT JOIN professionals pr ON pr.id = pp.professional_id
+    LEFT JOIN users u ON u.id = pr.user_id
+    LEFT JOIN file_features ff ON ff.file_id = f.id`;
+}
+
+/** Items of the given boards, in board order (sort_order, then created_at). */
+export async function loadItems(
+  runner: Runner,
+  viewer: string,
+  boardIds: readonly string[],
+): Promise<ItemRow[]> {
+  if (boardIds.length === 0) return [];
+  const ids = sql.join(
+    boardIds.map((id) => sql`${id}::uuid`),
+    sql`, `,
+  );
+  return (await runner.execute(sql`
+    SELECT ${itemColumns()} ${itemJoins(viewer)}
+     WHERE i.board_id IN (${ids})
+     ORDER BY i.board_id, i.sort_order, i.created_at, i.id`)) as unknown as ItemRow[];
+}
+
+export async function loadItem(
+  runner: Runner,
+  viewer: string,
+  itemId: string,
+): Promise<ItemRow | null> {
+  const rows = (await runner.execute(sql`
+    SELECT ${itemColumns()} ${itemJoins(viewer)} WHERE i.id = ${itemId}`)) as unknown as ItemRow[];
+  return rows[0] ?? null;
+}
+
+const snapshotOf = (s: Partial<BoardSnapshot>): BoardSnapshot => ({
+  title: s.title ?? null,
+  professional_name: s.professional_name ?? null,
+  placeholder_hash: s.placeholder_hash ?? null,
+  w: s.w ?? null,
+  h: s.h ?? null,
+});
+
+const imageAlt = (row: ItemRow) =>
+  [row.project_title, row.pro_name ? `by ${row.pro_name}` : null].filter(Boolean).join(', ');
+
+export async function toItem(
+  row: ItemRow,
+  storage: Storage,
+  size: 'display' | 'thumb' = 'display',
+): Promise<BoardItem> {
+  let idea: BoardItem['idea'] = null;
+  if (row.kind === 'idea' && row.available && row.file && row.portfolio_image_id) {
+    const image = await publicImage(storage, row.file, size, imageAlt(row));
+    if (image) {
+      idea = {
+        portfolio_image_id: row.portfolio_image_id,
+        project_id: row.project_id!,
+        professional: { id: row.pro_id!, slug: row.pro_slug!, display_name: row.pro_name! },
+        image,
+      };
+    }
+  }
+  const state: BoardItem['state'] = row.kind === 'idea' && !idea ? 'unavailable' : 'ok';
+  return {
+    id: row.id,
+    board_id: row.board_id,
+    kind: row.kind,
+    state,
+    sort_order: row.sort_order,
+    idea,
+    note_text: row.kind === 'note' ? row.note_text : null,
+    swatch: row.kind === 'colour_swatch' || row.kind === 'material_swatch' ? row.swatch : null,
+    snapshot: snapshotOf(row.snapshot ?? {}),
+    created_at: row.created_at,
+  };
+}
+
+/** The colour families of the active vocabulary, for palette names (MB-2 seed 007). */
+export async function colourFamilies(runner: Runner): Promise<ColourFamily[]> {
+  const rows = (await runner.execute(sql`
+    SELECT name, meta FROM tags
+     WHERE kind = 'colour_family' AND status = 'active' AND retired_in IS NULL
+     ORDER BY sort_order, name`)) as unknown as {
+    name: string;
+    meta: { lab_centroid?: number[]; hex_examples?: string[] };
+  }[];
+  return rows.flatMap((r) => {
+    const c = r.meta.lab_centroid;
+    if (Array.isArray(c) && c.length === 3) {
+      return [{ name: r.name, lab: [c[0]!, c[1]!, c[2]!] as [number, number, number] }];
+    }
+    const hex = r.meta.hex_examples?.[0];
+    return hex ? [{ name: r.name, lab: hexToLab(hex) }] : [];
+  });
+}
+
+export function paletteOf(
+  rows: readonly ItemRow[],
+  families: readonly ColourFamily[],
+  max: number,
+  mergeDistance: number,
+): Swatch[] {
+  return buildPalette({
+    swatches: rows.filter((r) => r.kind === 'colour_swatch' && r.swatch).map((r) => r.swatch!),
+    imageColours: rows.filter((r) => r.available && r.colours).map((r) => r.colours!),
+    families,
+    max,
+    mergeDistance,
+  });
+}
+
+/**
+ * The card a board shows in B-01 (resolution R3): the chosen cover when it is an available idea,
+ * else the first available idea image, else up to four swatches, else empty. `thumbs` are up to
+ * four idea thumbnails for the mosaic fallback.
+ */
+export async function toCard(
+  board: BoardRow,
+  items: readonly ItemRow[],
+  storage: Storage,
+): Promise<BoardCard> {
+  const ideas = items.filter((i) => i.kind === 'idea' && i.available && i.file);
+  const chosen = board.cover_item_id ? ideas.find((i) => i.id === board.cover_item_id) : undefined;
+  const coverRow = chosen ?? ideas[0];
+  let cover: PublicImage | null = null;
+  if (coverRow?.file)
+    cover = await publicImage(storage, coverRow.file, 'display', imageAlt(coverRow));
+  const swatches = items
+    .filter((i) => i.kind === 'colour_swatch' && i.swatch)
+    .map((i) => i.swatch!);
+  const thumbs: PublicImage[] = [];
+  for (const i of ideas.slice(0, 4)) {
+    const t = await publicImage(storage, i.file!, 'thumb', imageAlt(i));
+    if (t) thumbs.push(t);
+  }
+  return {
+    id: board.id,
+    name: board.name,
+    room_type: board.room_type,
+    cover,
+    cover_kind: cover
+      ? chosen
+        ? 'chosen'
+        : 'first_image'
+      : swatches.length
+        ? 'swatches'
+        : 'empty',
+    cover_swatches: cover ? [] : swatches.slice(0, 4),
+    thumbs,
+    item_count: Number(board.item_count),
+    tag: board.shared ? 'shared' : board.made_with_ai ? 'made_with_ai' : null,
+    last_edited_at: board.last_edited_at,
+  };
+}
+
+/** The display size of a stored derivative, for the snapshot's w and h. */
+export function displaySize(meta: schema.FileVariantsMeta | null | undefined) {
+  const m = meta?.crop_display ?? meta?.display ?? null;
+  return { w: m?.w ?? null, h: m?.h ?? null };
+}

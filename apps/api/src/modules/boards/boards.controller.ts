@@ -1,0 +1,246 @@
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Headers,
+  HttpCode,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Query,
+  Res,
+} from '@nestjs/common';
+import {
+  AddBoardItem,
+  BoardsQuery,
+  CreateBoard,
+  CreateShare,
+  SavedInQuery,
+  SaveSuggestionQuery,
+  UpdateBoard,
+  UpdateBoardItem,
+  type AddBoardItemResult,
+  type BoardDetail,
+  type BoardItem,
+  type BoardList,
+  type SaveSuggestion,
+  type SavedIn,
+  type Share,
+  type ShareList,
+  type SharedBoardDetail,
+} from '@tatva/contracts';
+import type { Response } from 'express';
+import { Access } from '../../common/access/access.decorator';
+import { CurrentUser, type UserActor } from '../../common/access/current-user.decorator';
+import { ApiError } from '../../common/errors/api-error';
+import { RateLimit } from '../../common/rate-limit/rate-limit.decorator';
+import { ZodPipe } from '../../common/validation/zod.pipe';
+import { BoardsService } from './boards.service';
+import { SharesService } from './shares.service';
+
+/** A malformed id answers 404 like another member's board (prompt 04 section 10). */
+const uuid = new ParseUUIDPipe({ exceptionFactory: () => new ApiError('NOT_FOUND') });
+
+/** Reads: active and suspended (MVP-D-080: a suspended member reads, never writes). */
+const READ = {
+  realm: 'app',
+  auth: 'session',
+  states: ['active', 'suspended'],
+  role: 'any',
+} as const;
+const WRITE = { realm: 'app', auth: 'session', states: ['active'], role: 'any' } as const;
+
+/** L-32 (MB-3): board writes per member per minute, from `limits.rate.boards_write_per_min`. */
+const L32 = {
+  id: 'L-32',
+  limit: 60,
+  windowS: 60,
+  key: 'user',
+  limitSetting: 'boards_write_per_min',
+} as const;
+
+/**
+ * MB-3 boards (Batch A19 MVP subset, 21/08 C.2). Every route answers 404 while `features.boards`
+ * is off. The fixed paths `suggestion` and `saved-in` are declared before `:id`.
+ */
+@Controller('boards')
+export class BoardsController {
+  constructor(
+    private readonly boards: BoardsService,
+    private readonly shares: SharesService,
+  ) {}
+
+  @Get()
+  @Access(READ)
+  list(
+    @CurrentUser() actor: UserActor,
+    @Query(new ZodPipe(BoardsQuery)) query: BoardsQuery,
+  ): Promise<BoardList> {
+    return this.boards.list(actor, query);
+  }
+
+  @Get('suggestion')
+  @Access(READ)
+  suggestion(
+    @CurrentUser() actor: UserActor,
+    @Query(new ZodPipe(SaveSuggestionQuery)) query: SaveSuggestionQuery,
+  ): Promise<SaveSuggestion> {
+    return this.boards.suggestion(actor, query.room_type);
+  }
+
+  @Get('saved-in')
+  @Access(READ)
+  savedIn(
+    @CurrentUser() actor: UserActor,
+    @Query(new ZodPipe(SavedInQuery)) query: SavedInQuery,
+  ): Promise<SavedIn> {
+    return this.boards.savedIn(actor, query.portfolio_image_id);
+  }
+
+  @Post()
+  @Access(WRITE)
+  @RateLimit(L32)
+  async create(
+    @CurrentUser() actor: UserActor,
+    @Body(new ZodPipe(CreateBoard)) body: CreateBoard,
+    @Headers('idempotency-key') key: string | undefined,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<BoardDetail> {
+    const result = await this.boards.create(actor, body, key);
+    res.status(result.status);
+    if (result.replayed) res.setHeader('Idempotent-Replayed', 'true');
+    return result.body;
+  }
+
+  @Get(':id')
+  @Access(READ)
+  get(@CurrentUser() actor: UserActor, @Param('id', uuid) id: string): Promise<BoardDetail> {
+    return this.boards.get(actor, id);
+  }
+
+  @Patch(':id')
+  @Access(WRITE)
+  @RateLimit(L32)
+  update(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Body(new ZodPipe(UpdateBoard)) body: UpdateBoard,
+  ): Promise<BoardDetail> {
+    return this.boards.update(actor, id, body);
+  }
+
+  @Delete(':id')
+  @HttpCode(204)
+  @Access(WRITE)
+  @RateLimit(L32)
+  remove(@CurrentUser() actor: UserActor, @Param('id', uuid) id: string): Promise<void> {
+    return this.boards.remove(actor, id);
+  }
+
+  @Post(':id/items')
+  @Access(WRITE)
+  @RateLimit(L32)
+  async addItem(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Body(new ZodPipe(AddBoardItem)) body: AddBoardItem,
+    @Headers('idempotency-key') key: string | undefined,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<AddBoardItemResult> {
+    const result = await this.boards.addItem(actor, id, body, key);
+    res.status(result.status);
+    if (result.replayed) res.setHeader('Idempotent-Replayed', 'true');
+    return result.body;
+  }
+
+  @Patch(':id/items/:itemId')
+  @Access(WRITE)
+  @RateLimit(L32)
+  updateItem(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Param('itemId', uuid) itemId: string,
+    @Body(new ZodPipe(UpdateBoardItem)) body: UpdateBoardItem,
+  ): Promise<BoardItem> {
+    return this.boards.updateItem(actor, id, itemId, body);
+  }
+
+  @Delete(':id/items/:itemId')
+  @HttpCode(204)
+  @Access(WRITE)
+  @RateLimit(L32)
+  removeItem(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Param('itemId', uuid) itemId: string,
+  ): Promise<void> {
+    return this.boards.removeItem(actor, id, itemId);
+  }
+
+  @Get(':id/shares')
+  @Access(READ)
+  listShares(@CurrentUser() actor: UserActor, @Param('id', uuid) id: string): Promise<ShareList> {
+    return this.shares.list(actor, id);
+  }
+
+  @Post(':id/shares')
+  @Access(WRITE)
+  @RateLimit(L32)
+  async share(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Body(new ZodPipe(CreateShare)) body: CreateShare,
+    @Headers('idempotency-key') key: string | undefined,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<Share> {
+    const result = await this.shares.create(actor, id, body, key);
+    res.status(result.status);
+    if (result.replayed) res.setHeader('Idempotent-Replayed', 'true');
+    return result.body;
+  }
+
+  @Delete(':id/shares/:shareId')
+  @HttpCode(204)
+  @Access(WRITE)
+  @RateLimit(L32)
+  revoke(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Param('shareId', uuid) shareId: string,
+  ): Promise<void> {
+    return this.shares.revoke(actor, id, shareId);
+  }
+}
+
+/**
+ * B-06: a board shared into one of the caller's conversations. `GET /shared-boards/{token}` (link
+ * shares) is reserved and deliberately not registered (OD-12).
+ */
+@Controller('shared-boards')
+export class SharedBoardsController {
+  constructor(private readonly shares: SharesService) {}
+
+  @Get('by-conversation/:conversationId/:boardId')
+  @Access(READ)
+  get(
+    @CurrentUser() actor: UserActor,
+    @Param(
+      'conversationId',
+      new ParseUUIDPipe({
+        exceptionFactory: () => new ApiError('BOARD_SHARE_NOT_FOUND'),
+      }),
+    )
+    conversationId: string,
+    @Param(
+      'boardId',
+      new ParseUUIDPipe({
+        exceptionFactory: () => new ApiError('BOARD_SHARE_NOT_FOUND'),
+      }),
+    )
+    boardId: string,
+  ): Promise<SharedBoardDetail> {
+    return this.shares.sharedView(actor, conversationId, boardId);
+  }
+}

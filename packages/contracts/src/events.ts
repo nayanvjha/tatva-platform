@@ -382,6 +382,20 @@ export const SERVER_EVENT_PROPS = {
       source_screen_id: screenOrNull,
     })
     .strict(),
+  /** MB-3: never the board name. */
+  board_created: z.object({ board_id: id, has_room: z.boolean() }).strict(),
+  /** MB-3: the kind only, never the note text or the swatch name. */
+  board_item_added: z
+    .object({
+      board_id: id,
+      kind: z.enum(['idea', 'note', 'colour_swatch']),
+      suggested: z.boolean(),
+    })
+    .strict(),
+  /** MB-3: a board shared into one conversation. */
+  board_shared: z.object({ board_id: id, conversation_id: id }).strict(),
+  /** MB-3: a recipient opened a shared board (B-06). */
+  shared_board_opened: z.object({ board_id: id, conversation_id: id }).strict(),
 } as const;
 
 export type ServerEventName = keyof typeof SERVER_EVENT_PROPS;
@@ -409,6 +423,10 @@ export const SERVER_EVENT_ENTITY: Record<ServerEventName, string | null> = {
   block_created: null,
   block_removed: null,
   report_created: 'report_id',
+  board_created: 'board_id',
+  board_item_added: 'board_id',
+  board_shared: 'board_id',
+  shared_board_opened: 'board_id',
 };
 
 /**
@@ -439,6 +457,10 @@ export const SERVER_EVENT_ACTOR: Record<
   block_created: 'user',
   block_removed: 'user',
   report_created: 'user',
+  board_created: 'user',
+  board_item_added: 'user',
+  board_shared: 'user',
+  shared_board_opened: 'user',
 };
 
 /** Server events kept inside Tatva (`forward_state = never`): staff work is not product analytics. */

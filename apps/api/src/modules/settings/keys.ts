@@ -1,5 +1,6 @@
 import {
   AppVersionsSetting,
+  BoardsLimitsSetting,
   CallLinkHostsSetting,
   DiscoveryLaunchSetting,
   DiscoverySearchSetting,
@@ -64,6 +65,8 @@ export const SETTING = {
   /** Amendment A switches (MB-2, AM-013, seed 008): exposed by GET /app/flags (D-MB2-03). */
   canvasFeatures: { key: 'features.canvas', schema: FeatureSwitchSetting },
   boardsFeatures: { key: 'features.boards', schema: FeatureSwitchSetting },
+  /** Boards, items, notes, note length and palette (MB-3, seed 009; OD-12 PROPOSED values). */
+  boardsLimits: { key: 'limits.boards', schema: BoardsLimitsSetting },
   /** The J-12 feature steps and the J-33 pace (MB-2, seed 008); read by the worker too. */
   mediaFeatures: { key: 'media.features', schema: MediaFeaturesSetting },
   /** OD-04 option A (MB-2, D-MB2-08, seed 008): stream or redirect public derivatives. */

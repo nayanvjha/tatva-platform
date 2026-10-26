@@ -34,7 +34,7 @@ describe('route coverage', () => {
     }
   });
 
-  it('exposes exactly the declared surface (P1 platform to P11 notification routes and MB-2)', () => {
+  it('exposes exactly the declared surface (P1 platform to P11 notification routes, MB-2 and MB-3)', () => {
     const surface = h.app
       .get(RouteCatalogue)
       .routes()
@@ -42,6 +42,9 @@ describe('route coverage', () => {
       .sort();
     expect(surface).toEqual([
       'DELETE /api/v1/blocks/:userId session',
+      'DELETE /api/v1/boards/:id session',
+      'DELETE /api/v1/boards/:id/items/:itemId session',
+      'DELETE /api/v1/boards/:id/shares/:shareId session',
       'DELETE /api/v1/files/:id session',
       'DELETE /api/v1/me/deletion-request session',
       'DELETE /api/v1/me/devices/:id session',
@@ -58,6 +61,11 @@ describe('route coverage', () => {
       'GET /api/v1/app/flags none',
       'GET /api/v1/app/status none',
       'GET /api/v1/blocks session',
+      'GET /api/v1/boards session',
+      'GET /api/v1/boards/:id session',
+      'GET /api/v1/boards/:id/shares session',
+      'GET /api/v1/boards/saved-in session',
+      'GET /api/v1/boards/suggestion session',
       'GET /api/v1/conversations session',
       'GET /api/v1/conversations/:id session',
       'GET /api/v1/conversations/:id/messages session',
@@ -87,6 +95,7 @@ describe('route coverage', () => {
       'GET /api/v1/public/images/:fileId/:variant none',
       'GET /api/v1/public/images/:fileId/:variant/:v none',
       'GET /api/v1/seo/sitemap/:kind none',
+      'GET /api/v1/shared-boards/by-conversation/:conversationId/:boardId session',
       'GET /api/v1/taxonomy/categories none',
       'GET /api/v1/taxonomy/categories/:id/services none',
       'GET /api/v1/taxonomy/tags none',
@@ -96,6 +105,8 @@ describe('route coverage', () => {
       'PATCH /api/v1/admin/taxonomy/services/:id staff',
       'PATCH /api/v1/admin/verifications/:id/documents/:documentId staff',
       'PATCH /api/v1/admin/verifications/:id/references/:index staff',
+      'PATCH /api/v1/boards/:id session',
+      'PATCH /api/v1/boards/:id/items/:itemId session',
       'PATCH /api/v1/me session',
       'PATCH /api/v1/me/active-role session',
       'PATCH /api/v1/me/homeowner-profile session',
@@ -123,6 +134,9 @@ describe('route coverage', () => {
       'POST /api/v1/auth/otp/request optional',
       'POST /api/v1/auth/otp/verify none',
       'POST /api/v1/blocks session',
+      'POST /api/v1/boards session',
+      'POST /api/v1/boards/:id/items session',
+      'POST /api/v1/boards/:id/shares session',
       'POST /api/v1/conversations session',
       'POST /api/v1/conversations/:id/decline session',
       'POST /api/v1/conversations/:id/messages session',
