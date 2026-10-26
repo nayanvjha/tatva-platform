@@ -1,0 +1,270 @@
+import { BoardDetail, type BoardCard as BoardCardData, type BoardList } from '@tatva/contracts';
+import { ROOM_LABEL } from '@tatva/core';
+import { router, useFocusEffect } from 'expo-router';
+import { Pencil, Plus, Share2, Trash2 } from 'lucide-react-native';
+import { useCallback, useRef, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { useAuth } from '@/lib/auth';
+import { boardCacheKey, coverOf, loadBoardList, type Cached } from '@/lib/boards';
+import { formatTime } from '@/lib/dates';
+import { readCache } from '@/lib/offline-cache';
+import { signInFlow } from '@/lib/sign-in-flow';
+import { space } from '@/theme';
+import { Button } from '../Button';
+import { BoardCard } from '../canvas/BoardCard';
+import { COPY } from '../canvas/copy';
+import { OverflowButton, OverflowMenu } from '../safety/OverflowMenu';
+import { Banner, ErrorState, RestrictedNotice, Skeleton, useOffline } from '../States';
+import { Text } from '../Text';
+import { BOARDS } from './copy';
+import { DeleteBoardDialog } from './DeleteBoardDialog';
+
+type Load =
+  | { kind: 'loading' }
+  | { kind: 'ready'; list: Cached<BoardList>; refreshFailed: boolean }
+  | { kind: 'failed' };
+
+/** True for a suspended account: boards open read-only (prompt 61.1 edge cases). */
+export function useReadOnlyBoards(): boolean {
+  const { state } = useAuth();
+  return (
+    state.kind === 'signed_in' && (state.me.status === 'suspended' || state.me.suspension !== null)
+  );
+}
+
+/**
+ * B-01 My boards (prompt 61.1): every board the person owns, last edited first, two columns of
+ * covers. Guest, loading, first-time empty, error, refresh failed with the last copy, offline
+ * (boards never opened here say "Not available offline" and do not open) and suspended read-only.
+ * Reloads on focus. Long press, or the card's "More actions", opens Rename and edit, Share and
+ * Delete board.
+ */
+export function MyBoards() {
+  const { state } = useAuth();
+  const guest = state.kind !== 'signed_in';
+  const offline = useOffline();
+  const readOnly = useReadOnlyBoards();
+  const [load, setLoad] = useState<Load>({ kind: 'loading' });
+  const [openable, setOpenable] = useState<Set<string>>(new Set());
+  const [menuFor, setMenuFor] = useState<BoardCardData | null>(null);
+  const [deleting, setDeleting] = useState<BoardCardData | null>(null);
+  const seq = useRef(0);
+
+  const reload = useCallback(() => {
+    if (guest) return;
+    const mine = ++seq.current;
+    loadBoardList().then(
+      async (list) => {
+        if (mine !== seq.current) return;
+        if (list.fromCache) {
+          // Offline: only boards opened before on this phone can open.
+          const ok = new Set<string>();
+          for (const b of list.value.data) {
+            if (await readCache(boardCacheKey(b.id), BoardDetail)) ok.add(b.id);
+          }
+          setOpenable(ok);
+        }
+        setLoad({ kind: 'ready', list, refreshFailed: false });
+      },
+      () => {
+        if (mine !== seq.current) return;
+        setLoad((l) => (l.kind === 'ready' ? { ...l, refreshFailed: true } : { kind: 'failed' }));
+      },
+    );
+  }, [guest]);
+
+  useFocusEffect(reload);
+
+  if (guest) {
+    return (
+      <View style={styles.block}>
+        <Text variant="eyebrow" tone="tertiary">
+          {COPY['B01.empty.eyebrow']}
+        </Text>
+        <Text variant="title1" accessibilityRole="header">
+          {COPY['B01.empty.title']}
+        </Text>
+        <Text variant="body" tone="secondary">
+          {COPY['C04.guest']}
+        </Text>
+        <Button
+          label={COPY['B01.guest.signIn']}
+          onPress={() => {
+            signInFlow.startGated(COPY['C04.guest'], '/canvas');
+            router.push('/sign-in');
+          }}
+        />
+      </View>
+    );
+  }
+
+  if (load.kind === 'loading') {
+    return (
+      <View style={styles.grid} accessibilityLabel={BOARDS.loading} testID="boards-loading">
+        {[0, 1, 2, 3].map((i) => (
+          <View key={i} style={styles.cell}>
+            <Skeleton preset="image" />
+          </View>
+        ))}
+      </View>
+    );
+  }
+
+  if (load.kind === 'failed') {
+    return (
+      <ErrorState title={BOARDS.loadFailedTitle} message={BOARDS.loadFailedBody} onRetry={reload} />
+    );
+  }
+
+  const { list, refreshFailed } = load;
+  const boards = list.value.data;
+  const create = () => router.push('/boards/new');
+
+  if (boards.length === 0) {
+    return (
+      <View style={styles.block}>
+        {readOnly ? <RestrictedNotice kind="suspended" detail={BOARDS.suspended} /> : null}
+        <Text variant="eyebrow" tone="tertiary">
+          {COPY['B01.empty.eyebrow']}
+        </Text>
+        <Text variant="title1" accessibilityRole="header">
+          {COPY['B01.empty.title']}
+        </Text>
+        <Text variant="body" tone="secondary">
+          {COPY['B01.empty.body']}
+        </Text>
+        {readOnly ? null : (
+          <Button
+            label={COPY['B01.empty.create']}
+            onPress={create}
+            disabled={offline}
+            reason={offline ? BOARDS.createOffline : undefined}
+          />
+        )}
+      </View>
+    );
+  }
+
+  return (
+    <View style={styles.block}>
+      {readOnly ? <RestrictedNotice kind="suspended" detail={BOARDS.suspended} /> : null}
+      {refreshFailed ? (
+        <Banner
+          tone="warning"
+          title={BOARDS.refreshFailed}
+          action={
+            <Button
+              label={COPY['C01.retry']}
+              variant="tertiary"
+              size="sm"
+              fullWidth={false}
+              onPress={reload}
+            />
+          }
+        />
+      ) : null}
+      <View style={styles.header}>
+        <Text variant="eyebrow" tone="tertiary" style={styles.flex}>
+          {BOARDS.yourBoards}
+        </Text>
+        <Text variant="caption" tone="tertiary">
+          {boards.length === 1 ? '1 board' : `${boards.length} boards`}
+        </Text>
+      </View>
+      {readOnly ? null : (
+        <Button
+          label={BOARDS.create}
+          icon={Plus}
+          variant="secondary"
+          size="md"
+          onPress={create}
+          disabled={offline}
+          reason={offline ? BOARDS.createOffline : undefined}
+        />
+      )}
+      {list.fromCache ? (
+        <Text variant="caption" tone="tertiary">
+          {BOARDS.lastUpdated(formatTime(list.loadedAt))}
+        </Text>
+      ) : null}
+      <View style={styles.grid}>
+        {boards.map((b) => {
+          const blocked = list.fromCache && !openable.has(b.id);
+          return (
+            <View key={b.id} style={styles.cell}>
+              <BoardCard
+                name={b.name}
+                itemCount={b.item_count}
+                roomLabel={b.room_type ? ROOM_LABEL[b.room_type] : null}
+                cover={coverOf(b)}
+                thumbs={b.thumbs.map((t) => t.url)}
+                shared={b.tag === 'shared'}
+                madeWithAi={b.tag === 'made_with_ai'}
+                unavailableOffline={blocked}
+                onPress={blocked ? undefined : () => router.push(`/boards/${b.id}`)}
+              />
+              {readOnly ? null : (
+                <OverflowButton
+                  label={`${BOARDS.moreActions}, ${b.name}`}
+                  onPress={() => setMenuFor(b)}
+                />
+              )}
+            </View>
+          );
+        })}
+      </View>
+      <OverflowMenu
+        visible={menuFor !== null}
+        title={menuFor?.name ?? ''}
+        onClose={() => setMenuFor(null)}
+        items={
+          menuFor
+            ? [
+                {
+                  label: BOARDS.renameEdit,
+                  icon: Pencil,
+                  onPress: () => {
+                    setMenuFor(null);
+                    router.push(`/boards/${menuFor.id}/edit`);
+                  },
+                },
+                {
+                  label: BOARDS.share,
+                  icon: Share2,
+                  onPress: () => {
+                    setMenuFor(null);
+                    router.push(`/boards/${menuFor.id}/share`);
+                  },
+                },
+                {
+                  label: BOARDS.deleteBoard,
+                  icon: Trash2,
+                  destructive: true,
+                  onPress: () => {
+                    setDeleting(menuFor);
+                    setMenuFor(null);
+                  },
+                },
+              ]
+            : []
+        }
+      />
+      <DeleteBoardDialog
+        board={deleting}
+        onCancel={() => setDeleting(null)}
+        onDeleted={() => {
+          setDeleting(null);
+          reload();
+        }}
+      />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  block: { gap: space[16] },
+  header: { flexDirection: 'row', alignItems: 'center' },
+  flex: { flex: 1 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', columnGap: space[12], rowGap: space[24] },
+  cell: { width: '48%', gap: space[4] },
+});

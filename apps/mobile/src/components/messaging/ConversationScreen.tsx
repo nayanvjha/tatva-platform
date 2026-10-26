@@ -320,6 +320,13 @@ function Loaded({
     onJoin: (url) => setSheet({ kind: 'join', url }),
     onCopyLink: (url) => void copyText(url).then((ok) => ok && toast(CARD.copied)),
     onEditLink: (url) => setSheet({ kind: 'link', url }),
+    onOpenBoard: (card, mine) =>
+      mine
+        ? router.push(`/boards/${card.board_id}`)
+        : router.push({
+            pathname: '/boards/shared/[id]',
+            params: { id: card.board_id, conversationId: d.id },
+          }),
   };
 
   const subtitle =

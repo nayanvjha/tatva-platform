@@ -1,4 +1,5 @@
 import { act, renderHook } from '@testing-library/react-native';
+import { BoardDetail as BoardDetailSchema, BoardList as BoardListSchema } from '@tatva/contracts';
 import type { BoardDetail, BoardList } from '@tatva/contracts';
 import type * as ApiModule from '@/lib/api';
 import {
@@ -53,8 +54,6 @@ jest.mock('expo-file-system', () => ({
 }));
 
 const { ApiError, NetworkError } = jest.requireActual<typeof ApiModule>('@/lib/api');
-const { BoardDetail: BoardDetailSchema, BoardList: BoardListSchema } =
-  jest.requireActual<typeof import('@tatva/contracts')>('@tatva/contracts');
 
 const B1 = '00000000-0000-4000-8000-0000000000a1';
 const NOW = Date.parse('2026-10-26T06:00:00.000Z');
@@ -147,9 +146,10 @@ describe('boardProblemOf', () => {
   it('maps the board errors the screens draw', () => {
     expect(boardProblemOf(new NetworkError('r', false))).toEqual({ kind: 'offline' });
     expect(boardProblemOf(new ApiError('NOT_FOUND', 404, 'r'))).toEqual({ kind: 'not_found' });
-    expect(boardProblemOf(new ApiError('BOARD_LIMIT_REACHED', 422, 'r', { limit: 50 }))).toEqual(
-      { kind: 'board_limit', limit: 50 },
-    );
+    expect(boardProblemOf(new ApiError('BOARD_LIMIT_REACHED', 422, 'r', { limit: 50 }))).toEqual({
+      kind: 'board_limit',
+      limit: 50,
+    });
     expect(boardProblemOf(new ApiError('BOARD_ITEM_EXISTS', 409, 'r'))).toEqual({
       kind: 'duplicate',
     });

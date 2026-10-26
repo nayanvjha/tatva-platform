@@ -15,6 +15,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { track } from '@/lib/analytics';
 import { useAuth } from '@/lib/auth';
+import { useAppFlags } from '@/lib/boards';
 import { formatDay, formatTime } from '@/lib/dates';
 import { discoveryApi, usePublicRead } from '@/lib/discovery';
 import { onSafetyChange } from '@/lib/safety';
@@ -25,6 +26,7 @@ import { AppBar } from '../AppBar';
 import { Button } from '../Button';
 import { Avatar, VerifiedBadge } from '../Display';
 import { ImageViewer, type ViewerImage } from '../ImageViewer';
+import { useSaveToBoard } from '../canvas/SaveToBoard';
 import { Bone, Bones } from '../pro/parts';
 import { AFTER, MENU } from '../safety/copy';
 import { OverflowMenu } from '../safety/OverflowMenu';
@@ -162,6 +164,10 @@ export function ProjectScreen({
     { slug: p?.professional.slug ?? slug ?? null },
   );
 
+  // C-04 from the viewer while `features.boards` is on (MB-3, OD-18); a guest signs in first.
+  const flags = useAppFlags();
+  const saver = useSaveToBoard(slug ? `${profilePath}/work/${id}` : `/projects/${id}`);
+
   // A-22 from the bar's overflow and the viewer (SAFETY-001): never on one's own project.
   const safety = useBlockReport('H-34');
   const [menu, setMenu] = useState(false);
@@ -193,6 +199,10 @@ export function ProjectScreen({
   const cover = p ? (p.images.find((i) => i.id === p.cover_image_id) ?? p.images[0] ?? null) : null;
   const positions = useMemo(() => (p ? positionsOf(p.images) : []), [p]);
   const total = p?.images.length ?? 0;
+  const imageAt = (i: number) => {
+    const pos = positions[i];
+    return pos ? (pos.single ?? pos.pair!.after) : null;
+  };
   const altOf = (img: PublicProjectImage, n: number) =>
     img.caption ?? (p ? PROJECT.photoAlt(n, total, p.title) : '');
   const viewerImages: ViewerImage[] = positions.map((pos, i) => {
@@ -499,6 +509,16 @@ export function ProjectScreen({
         index={viewer ?? 0}
         onClose={() => setViewer(null)}
         offline={offline}
+        onSave={
+          p && flags.boards
+            ? (i) => {
+                const img = imageAt(i);
+                setViewer(null);
+                if (img) saver.open({ portfolioImageId: img.id, roomType: p.room_type });
+              }
+            : undefined
+        }
+        isSaved={(i) => saver.saved.has(imageAt(i)?.id ?? '')}
         onReport={
           p && !own
             ? (i) => {
@@ -527,6 +547,7 @@ export function ProjectScreen({
         items={[{ label: MENU.reportProject, icon: Flag, onPress: reportProject }]}
       />
       {safety.sheet}
+      {saver.sheet}
     </SafeAreaView>
   );
 }

@@ -67,6 +67,8 @@ export function ConversationRow({
         kind: c.last_message.kind,
         snippet: c.last_message.snippet,
         senderIsMe: c.last_message.sender_is_me,
+        // A board card's snippet is its title while the share is active (D-MB3-08).
+        title: c.last_message.kind === 'board' ? c.last_message.snippet : null,
       })
     : null;
   return (

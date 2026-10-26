@@ -5,7 +5,8 @@ import { Text } from '../Text';
 import { AITag } from './AITag';
 import { COPY, fmt } from './copy';
 
-export type BoardCardState = 'sending' | 'sent' | 'no_longer_shared';
+/** `received` is the recipient's card: no delivery line (MB-3). */
+export type BoardCardState = 'sending' | 'sent' | 'received' | 'no_longer_shared';
 
 /**
  * BoardMessageCard (component 69.29 on the 69.0B shell, prompt 61.5): a board shared into a

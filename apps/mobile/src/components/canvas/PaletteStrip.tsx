@@ -10,6 +10,8 @@ export interface PaletteColour {
   hex: string;
   /** Share of the board's pixels; the strip keeps the server order, which is by weight. */
   weight: number;
+  /** The colour family name ("Warm beige"); the strip reads it with the value when present. */
+  name?: string;
 }
 
 const MAX_COLOURS = 8;
@@ -37,10 +39,12 @@ export function PaletteStrip({
   /** The `info` button that explains where the colours come from (B-02 opens a sheet). */
   onInfo?: () => void;
 }) {
-  const valid = colours
-    .map((c) => normaliseHex(c.hex))
-    .filter((h): h is string => h !== null)
+  const named = colours
+    .map((c) => ({ hex: normaliseHex(c.hex), name: c.name }))
+    .filter((c): c is { hex: string; name: string | undefined } => c.hex !== null)
     .slice(0, MAX_COLOURS);
+  const valid = named.map((c) => c.hex);
+  const nameOf = (hex: string) => named.find((c) => c.hex === hex)?.name;
   if (!loading && valid.length < MIN_COLOURS) return null;
   return (
     <View style={styles.root} testID="palette-strip">
@@ -66,7 +70,9 @@ export function PaletteStrip({
               <Pressable
                 key={hex}
                 accessibilityRole={onPress ? 'button' : 'text'}
-                accessibilityLabel={fmt.colourLabel(hex)}
+                accessibilityLabel={
+                  nameOf(hex) ? fmt.swatchLabel(nameOf(hex)!, hex) : fmt.colourLabel(hex)
+                }
                 disabled={!onPress}
                 hitSlop={SLOP}
                 onPress={() => onPress?.(hex)}

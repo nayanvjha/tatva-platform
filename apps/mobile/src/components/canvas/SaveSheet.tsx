@@ -105,6 +105,13 @@ export function SaveSheet({
     }
   }
 
+  // A new save (from Change or the create form) shows its result again.
+  const [lastKey, setLastKey] = useState(saveKey);
+  if (lastKey !== saveKey) {
+    setLastKey(saveKey);
+    setView('auto');
+  }
+
   const first = boards.length === 0;
   const auto: 'guest' | 'result' | 'creating' | 'choosing' = guest
     ? 'guest'

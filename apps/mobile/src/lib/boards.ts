@@ -17,7 +17,7 @@ import {
   type UpdateBoard,
   type UpdateBoardItem,
 } from '@tatva/contracts';
-import { useEffect, useState } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
 import { z } from 'zod';
 import { api, ApiError, NetworkError } from './api';
@@ -38,11 +38,12 @@ export const boardCacheKey = (id: string) => `boards:detail:${id}`;
 
 export const boardsApi = {
   list: (cursor?: string) =>
-    api.request(cursor ? `/boards?cursor=${enc(cursor)}` : '/boards', {
+    api.request(cursor ? `/boards?limit=50&cursor=${enc(cursor)}` : '/boards?limit=50', {
       schema: BoardList,
       screenId: 'B-01',
     }),
-  detail: (id: string) => api.request(`/boards/${enc(id)}`, { schema: BoardDetail, screenId: 'B-02' }),
+  detail: (id: string) =>
+    api.request(`/boards/${enc(id)}`, { schema: BoardDetail, screenId: 'B-02' }),
   create: (body: CreateBoard, idempotencyKey: string, screenId = 'B-03') =>
     api.request('/boards', {
       method: 'POST',
@@ -53,7 +54,8 @@ export const boardsApi = {
     }),
   update: (id: string, body: UpdateBoard) =>
     api.request(`/boards/${enc(id)}`, { method: 'PATCH', body, schema: BoardDetail }),
-  remove: (id: string) => api.request(`/boards/${enc(id)}`, { method: 'DELETE', schema: NoContent }),
+  remove: (id: string) =>
+    api.request(`/boards/${enc(id)}`, { method: 'DELETE', schema: NoContent }),
   /** 201 new, 200 when the image is already there (`already_present`); both succeed. */
   addItem: (id: string, body: AddBoardItem, idempotencyKey: string, screenId = 'B-02') =>
     api.request(`/boards/${enc(id)}/items`, {
@@ -76,7 +78,9 @@ export const boardsApi = {
       schema: SaveSuggestion,
     }),
   savedIn: (portfolioImageId: string) =>
-    api.request(`/boards/saved-in?portfolio_image_id=${enc(portfolioImageId)}`, { schema: SavedIn }),
+    api.request(`/boards/saved-in?portfolio_image_id=${enc(portfolioImageId)}`, {
+      schema: SavedIn,
+    }),
   shares: (id: string) => api.request(`/boards/${enc(id)}/shares`, { schema: ShareList }),
   share: (id: string, body: CreateShare, idempotencyKey: string) =>
     api.request(`/boards/${enc(id)}/shares`, {
@@ -108,10 +112,22 @@ export interface Cached<T> {
   fromCache: boolean;
 }
 
-/** The first page of B-01. Offline with a copy, the copy (cards then open nothing new). */
+/** Every page of B-01 (at most `boards_per_user`). Offline with a copy, the copy. */
+async function allBoards(): Promise<BoardList> {
+  const first = await boardsApi.list();
+  const data = [...first.data];
+  let cursor = first.next_cursor;
+  while (cursor) {
+    const page = await boardsApi.list(cursor);
+    data.push(...page.data);
+    cursor = page.next_cursor;
+  }
+  return { data, next_cursor: null };
+}
+
 export async function loadBoardList(now = Date.now()): Promise<Cached<BoardList>> {
   try {
-    const value = await boardsApi.list();
+    const value = await allBoards();
     writeCache(BOARD_LIST_CACHE, value, new Date(now));
     return { value, loadedAt: new Date(now).toISOString(), fromCache: false };
   } catch (err) {
@@ -234,8 +250,8 @@ const listeners = new Set<(f: AppFlags) => void>();
  * until one arrives): a switch that cannot be read never turns a surface on.
  */
 export function refreshAppFlags(): Promise<AppFlags> {
-  inflight ??= api
-    .request('/app/flags', { schema: AppFlags })
+  inflight ??= Promise.resolve()
+    .then(() => api.request('/app/flags', { schema: AppFlags }))
     .then(
       (next) => {
         flags = next;
@@ -263,20 +279,23 @@ export function resetAppFlags(): void {
   listeners.clear();
 }
 
+const subscribe = (l: () => void) => {
+  const fn = () => l();
+  listeners.add(fn);
+  return () => {
+    listeners.delete(fn);
+  };
+};
+
 /** The flags, read once per launch and again on every return to the foreground. */
 export function useAppFlags(): AppFlags {
-  const [value, setValue] = useState<AppFlags>(flags);
+  const value = useSyncExternalStore(subscribe, currentAppFlags, currentAppFlags);
   useEffect(() => {
-    listeners.add(setValue);
-    setValue(flags);
     if (!loaded) void refreshAppFlags();
     const sub = AppState.addEventListener('change', (s) => {
       if (s === 'active') void refreshAppFlags();
     });
-    return () => {
-      listeners.delete(setValue);
-      sub.remove();
-    };
+    return () => sub.remove();
   }, []);
   return value;
 }
