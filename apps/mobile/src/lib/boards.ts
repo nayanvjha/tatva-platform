@@ -1,0 +1,282 @@
+import {
+  AddBoardItemResult,
+  AppFlags,
+  BoardDetail,
+  BoardItem,
+  BoardList,
+  SavedIn,
+  SaveSuggestion,
+  Share,
+  ShareList,
+  SharedBoardDetail,
+  type AddBoardItem,
+  type BoardCard,
+  type CreateBoard,
+  type CreateShare,
+  type RoomType,
+  type UpdateBoard,
+  type UpdateBoardItem,
+} from '@tatva/contracts';
+import { useEffect, useState } from 'react';
+import { AppState } from 'react-native';
+import { z } from 'zod';
+import { api, ApiError, NetworkError } from './api';
+import { dropCache, readCache, writeCache } from './offline-cache';
+
+/**
+ * The app's boards data layer (MB-3 T11): the `/boards` reads and writes, the save suggestion,
+ * shares and the recipient's read-only view, plus the `GET /app/flags` switch every board surface
+ * reads first. With `features.boards` off the API answers 404 to every board route and the app
+ * draws nothing of boards (prompt 04 section 10).
+ */
+
+const NoContent = z.undefined();
+const enc = encodeURIComponent;
+
+export const BOARD_LIST_CACHE = 'boards:list';
+export const boardCacheKey = (id: string) => `boards:detail:${id}`;
+
+export const boardsApi = {
+  list: (cursor?: string) =>
+    api.request(cursor ? `/boards?cursor=${enc(cursor)}` : '/boards', {
+      schema: BoardList,
+      screenId: 'B-01',
+    }),
+  detail: (id: string) => api.request(`/boards/${enc(id)}`, { schema: BoardDetail, screenId: 'B-02' }),
+  create: (body: CreateBoard, idempotencyKey: string, screenId = 'B-03') =>
+    api.request('/boards', {
+      method: 'POST',
+      body,
+      schema: BoardDetail,
+      idempotencyKey,
+      screenId,
+    }),
+  update: (id: string, body: UpdateBoard) =>
+    api.request(`/boards/${enc(id)}`, { method: 'PATCH', body, schema: BoardDetail }),
+  remove: (id: string) => api.request(`/boards/${enc(id)}`, { method: 'DELETE', schema: NoContent }),
+  /** 201 new, 200 when the image is already there (`already_present`); both succeed. */
+  addItem: (id: string, body: AddBoardItem, idempotencyKey: string, screenId = 'B-02') =>
+    api.request(`/boards/${enc(id)}/items`, {
+      method: 'POST',
+      body,
+      schema: AddBoardItemResult,
+      idempotencyKey,
+      screenId,
+    }),
+  updateItem: (id: string, itemId: string, body: UpdateBoardItem) =>
+    api.request(`/boards/${enc(id)}/items/${enc(itemId)}`, {
+      method: 'PATCH',
+      body,
+      schema: BoardItem,
+    }),
+  removeItem: (id: string, itemId: string) =>
+    api.request(`/boards/${enc(id)}/items/${enc(itemId)}`, { method: 'DELETE', schema: NoContent }),
+  suggestion: (roomType: RoomType | null) =>
+    api.request(roomType ? `/boards/suggestion?room_type=${enc(roomType)}` : '/boards/suggestion', {
+      schema: SaveSuggestion,
+    }),
+  savedIn: (portfolioImageId: string) =>
+    api.request(`/boards/saved-in?portfolio_image_id=${enc(portfolioImageId)}`, { schema: SavedIn }),
+  shares: (id: string) => api.request(`/boards/${enc(id)}/shares`, { schema: ShareList }),
+  share: (id: string, body: CreateShare, idempotencyKey: string) =>
+    api.request(`/boards/${enc(id)}/shares`, {
+      method: 'POST',
+      body,
+      schema: Share,
+      idempotencyKey,
+      screenId: 'B-05',
+    }),
+  stopSharing: (id: string, shareId: string) =>
+    api.request(`/boards/${enc(id)}/shares/${enc(shareId)}`, {
+      method: 'DELETE',
+      schema: NoContent,
+    }),
+  shared: (conversationId: string, boardId: string) =>
+    api.request(`/shared-boards/by-conversation/${enc(conversationId)}/${enc(boardId)}`, {
+      schema: SharedBoardDetail,
+      screenId: 'B-06',
+    }),
+};
+
+// ---------------------------------------------------------------------------------------------
+// Reads with an offline copy (B-01, B-02)
+
+export interface Cached<T> {
+  value: T;
+  /** When the value was loaded; from the offline copy, when it was saved. */
+  loadedAt: string;
+  fromCache: boolean;
+}
+
+/** The first page of B-01. Offline with a copy, the copy (cards then open nothing new). */
+export async function loadBoardList(now = Date.now()): Promise<Cached<BoardList>> {
+  try {
+    const value = await boardsApi.list();
+    writeCache(BOARD_LIST_CACHE, value, new Date(now));
+    return { value, loadedAt: new Date(now).toISOString(), fromCache: false };
+  } catch (err) {
+    if (err instanceof NetworkError) {
+      const copy = await readCache(BOARD_LIST_CACHE, BoardList, now);
+      if (copy) return { value: copy.value, loadedAt: copy.savedAt, fromCache: true };
+    }
+    throw err;
+  }
+}
+
+/** One board for B-02; a 404 forgets its copy so a deleted board never comes back offline. */
+export async function loadBoard(id: string, now = Date.now()): Promise<Cached<BoardDetail>> {
+  try {
+    const value = await boardsApi.detail(id);
+    writeCache(boardCacheKey(id), value, new Date(now));
+    return { value, loadedAt: new Date(now).toISOString(), fromCache: false };
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 404) dropCache(boardCacheKey(id));
+    if (err instanceof NetworkError) {
+      const copy = await readCache(boardCacheKey(id), BoardDetail, now);
+      if (copy) return { value: copy.value, loadedAt: copy.savedAt, fromCache: true };
+    }
+    throw err;
+  }
+}
+
+/** Forgets the offline copies after a write, so the next read is fresh. */
+export function forgetBoard(id?: string): void {
+  dropCache(BOARD_LIST_CACHE);
+  if (id) dropCache(boardCacheKey(id));
+}
+
+// ---------------------------------------------------------------------------------------------
+// Errors as the board screens draw them
+
+export type BoardProblem =
+  | { kind: 'offline' }
+  | { kind: 'not_found' }
+  | { kind: 'board_limit'; limit: number }
+  | { kind: 'item_limit'; limit: number }
+  | { kind: 'note_limit'; limit: number }
+  | { kind: 'duplicate' }
+  | { kind: 'source_unavailable' }
+  | { kind: 'share_target'; reason: string }
+  | { kind: 'rate_limited'; seconds: number }
+  | { kind: 'failed' };
+
+const limitOf = (err: ApiError) => {
+  const l = err.details.limit;
+  return typeof l === 'number' ? l : 0;
+};
+
+export function boardProblemOf(err: unknown): BoardProblem {
+  if (err instanceof NetworkError) return err.timedOut ? { kind: 'failed' } : { kind: 'offline' };
+  if (!(err instanceof ApiError)) return { kind: 'failed' };
+  switch (err.code) {
+    case 'NOT_FOUND':
+    case 'BOARD_NOT_FOUND':
+    case 'BOARD_SHARE_NOT_FOUND':
+      return { kind: 'not_found' };
+    case 'BOARD_LIMIT_REACHED':
+      return { kind: 'board_limit', limit: limitOf(err) };
+    case 'BOARD_ITEM_LIMIT_REACHED':
+      return { kind: 'item_limit', limit: limitOf(err) };
+    case 'BOARD_NOTE_LIMIT_REACHED':
+      return { kind: 'note_limit', limit: limitOf(err) };
+    case 'BOARD_ITEM_EXISTS':
+      return { kind: 'duplicate' };
+    case 'BOARD_ITEM_SOURCE_UNAVAILABLE':
+      return { kind: 'source_unavailable' };
+    case 'BOARD_SHARE_TARGET_INVALID': {
+      const r = err.details.reason;
+      return { kind: 'share_target', reason: typeof r === 'string' ? r : 'unknown' };
+    }
+    case 'RATE_LIMITED': {
+      const s = err.details.retry_after_s;
+      return { kind: 'rate_limited', seconds: typeof s === 'number' && s > 0 ? Math.ceil(s) : 60 };
+    }
+    default:
+      return { kind: 'failed' };
+  }
+}
+
+/** The line B-05 shows when a conversation cannot take the board (prompt 04 section 9). */
+export function shareTargetLine(reason: string): string {
+  switch (reason) {
+    case 'awaiting_reply':
+      return 'You can share boards once they have replied.';
+    case 'declined':
+    case 'closed':
+      return 'This conversation is closed.';
+    case 'blocked':
+    case 'counterpart_unavailable':
+      return 'You can no longer send messages here.';
+    case 'account_suspended':
+      return 'Your account cannot send messages right now.';
+    default:
+      return 'This conversation cannot take the board.';
+  }
+}
+
+/** The tile cover a B-01 card or save-sheet row draws, from the contract's card. */
+export function coverOf(card: Pick<BoardCard, 'cover'>) {
+  return card.cover ? { uri: card.cover.url } : null;
+}
+
+// ---------------------------------------------------------------------------------------------
+// GET /app/flags
+
+const FLAGS_OFF: AppFlags = { canvas: false, boards: false };
+
+let flags: AppFlags = FLAGS_OFF;
+let loaded = false;
+let inflight: Promise<AppFlags> | null = null;
+const listeners = new Set<(f: AppFlags) => void>();
+
+/**
+ * Asks the API which Amendment A areas the app may show. Any failure keeps the last answer (off
+ * until one arrives): a switch that cannot be read never turns a surface on.
+ */
+export function refreshAppFlags(): Promise<AppFlags> {
+  inflight ??= api
+    .request('/app/flags', { schema: AppFlags })
+    .then(
+      (next) => {
+        flags = next;
+        loaded = true;
+        for (const l of listeners) l(next);
+        return next;
+      },
+      () => flags,
+    )
+    .finally(() => {
+      inflight = null;
+    });
+  return inflight;
+}
+
+export function currentAppFlags(): AppFlags {
+  return flags;
+}
+
+/** Tests only: forget the answer. */
+export function resetAppFlags(): void {
+  flags = FLAGS_OFF;
+  loaded = false;
+  inflight = null;
+  listeners.clear();
+}
+
+/** The flags, read once per launch and again on every return to the foreground. */
+export function useAppFlags(): AppFlags {
+  const [value, setValue] = useState<AppFlags>(flags);
+  useEffect(() => {
+    listeners.add(setValue);
+    setValue(flags);
+    if (!loaded) void refreshAppFlags();
+    const sub = AppState.addEventListener('change', (s) => {
+      if (s === 'active') void refreshAppFlags();
+    });
+    return () => {
+      listeners.delete(setValue);
+      sub.remove();
+    };
+  }, []);
+  return value;
+}
