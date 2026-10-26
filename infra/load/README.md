@@ -85,17 +85,23 @@ related 244 ms. The text match uses `portfolio_projects_search_trgm_idx` for a s
 "teak") and a sequential scan when a word matches about a fifth of the projects (planner choice at 10,000
 rows); no index was added (D-MB5-08).
 
-Load, Apple M1, one API process, 20 seconds per row, machine load average 13 from other processes
-(local numbers, not staging). p95 in ms; budget 500 ms (MVP-D-015). No errors in the rows below.
+Load, Apple M1, one API process, 20 seconds per row (local numbers, not staging). Budget 500 ms p95
+(MVP-D-015). No errors in the rows below.
+
+Run 2 (the record), machine load average about 3 at the start, p50 / p95 in ms:
 
 | Clients | Chip-only | Text | Mixed | Related |
 |---|---|---|---|---|
-| 1 | 123 | 259 | 172 | 276 |
-| 5 | 291 | 542 | 363 | 635 |
-| 10 | 549 | 948 | 653 | 1,051 |
-| 20 | 1,005 | 1,221 | 1,146 | 1,070 |
+| 1 | 117 / 121 | 122 / 258 | 128 / 172 | 264 / 277 |
+| 5 | 176 / 185 | 259 / 392 | 189 / 256 | 417 / 455 |
+| 10 | 271 / 294 | 295 / 590 | 287 / 386 | 673 / 716 |
+| 20 | 715 / 991 | 886 / 1,145 | 751 / 932 | 877 / 1,063 |
 
-The budget holds for one client and for chip-only and mixed search at five; text search and related
-miss it from five clients. The MVP-D-015 trigger is hit on this machine; the follow-up is MB-11 (stored
-sort keys for the view, a cheaper related candidate set), not a search engine (D-MB5-10). The first
-10- and 20-client runs showed 429s from the member search bucket, which the seed now opens.
+Run 1, machine load average 13 from other processes, p95 only in ms: 1 client 123, 259, 172, 276;
+5 clients 291, 542, 363, 635; 10 clients 549, 948, 653, 1,051; 20 clients 1,005, 1,221, 1,146, 1,070.
+
+In run 2 the budget holds to five clients for every kind and to ten for chip-only and mixed search;
+text search and related miss it at ten, everything at twenty. The MVP-D-015 trigger is hit on this
+machine; the follow-up is MB-11 (stored sort keys for the view, a cheaper related candidate set), not a
+search engine (D-MB5-10). The first 10- and 20-client runs showed 429s from the member search bucket,
+which the seed now opens.
