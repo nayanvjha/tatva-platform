@@ -5,6 +5,7 @@ import { getTableColumns, getTableName, is } from 'drizzle-orm';
 import { PgTable } from 'drizzle-orm/pg-core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { blockedBetweenSql } from './blocks';
+import { imagePublicSql, professionalPublicSql } from './visibility';
 import { MIGRATIONS_DIR, migrate, seed, status } from './migrator';
 import * as schema from './schema';
 import { createTempDatabase } from './testing/temp-database';
@@ -40,6 +41,7 @@ describe('migrations', () => {
       '0014',
       '0015',
       '0016',
+      '0017',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });
@@ -85,7 +87,7 @@ describe('seeds', () => {
     const [noticeCount] = await temp.sql<
       { n: number }[]
     >`SELECT count(*)::int AS n FROM legal_notices`;
-    expect(settingsCount?.n).toBe(34);
+    expect(settingsCount?.n).toBe(35);
     expect(noticeCount?.n).toBe(2);
     const [categories] = await temp.sql<{ active: number; total: number }[]>`
       SELECT count(*) FILTER (WHERE status = 'active')::int AS active, count(*)::int AS total FROM categories`;
@@ -1392,5 +1394,193 @@ describe('0015 and 0016 boards (MB-3)', () => {
       ai_boards_insert: false,
       ai_shares_select: false,
     });
+  });
+});
+
+describe('0017 ideas (MB-4)', () => {
+  let cat: string;
+  let n = 0;
+  const phone = () => `+9198123470${String(n++).padStart(2, '0')}`;
+
+  /** An eligible Ideas photo; `over` changes one fact to make it ineligible. */
+  async function photo(
+    over: {
+      user?: string;
+      verification?: string;
+      project?: string;
+      hidden?: boolean;
+      showInIdeas?: boolean;
+      aiEdited?: boolean;
+      excluded?: boolean;
+      pair?: 'before' | 'after';
+      moderation?: string;
+      source?: string;
+      deletedFile?: boolean;
+      inactiveCategory?: boolean;
+      imageHidden?: boolean;
+    } = {},
+  ) {
+    const [u] = await temp.sql<{ id: string }[]>`
+      INSERT INTO users (phone, status, suspended_at, suspension_reason_code)
+      VALUES (${phone()}, ${over.user ?? 'active'}::user_status,
+              ${over.user === 'suspended' ? new Date().toISOString() : null}::timestamptz,
+              ${over.user === 'suspended' ? 'fraud_suspected' : null}::moderation_reason_code) RETURNING id`;
+    let category = cat;
+    if (over.inactiveCategory) {
+      const [c] = await temp.sql<{ id: string }[]>`
+        INSERT INTO categories (slug, name, status) VALUES (${`mb4-off-${n}`}, 'Off', 'draft') RETURNING id`;
+      category = c!.id;
+    }
+    const verified = (over.verification ?? 'verified') === 'verified';
+    const [pro] = await temp.sql<{ id: string }[]>`
+      INSERT INTO professionals (user_id, slug, display_name, primary_category_id, verification_status, verified_at)
+      VALUES (${u!.id}, ${`mb4-pro-${n}`}, 'Meera Iyer', ${category},
+              ${over.verification ?? 'verified'}::verification_status, ${verified ? new Date().toISOString() : null}::timestamptz)
+      RETURNING id`;
+    const status = over.project ?? 'published';
+    const published = status === 'published' || status === 'hidden' || status === 'held_for_review';
+    const [project] = await temp.sql<{ id: string }[]>`
+      INSERT INTO portfolio_projects (professional_id, title, category_id, status, rights_confirmed_at,
+                                      published_at, show_in_ideas, ai_edited, room_type)
+      VALUES (${pro!.id}, 'Warm kitchen', ${category}, ${status}::portfolio_status, now(),
+              ${published ? new Date().toISOString() : null}::timestamptz, ${over.showInIdeas ?? true}, ${over.aiEdited ?? false}, 'kitchen')
+      RETURNING id`;
+    if (over.hidden) {
+      await temp.sql`UPDATE portfolio_projects SET status = 'hidden', moderation_hidden_at = now() WHERE id = ${project!.id}`;
+    }
+    const source = over.source ?? 'user_upload';
+    const [f] = await temp.sql<{ id: string }[]>`
+      INSERT INTO files (owner_user_id, purpose, storage_key, mime, size_bytes, scan_status, moderation_status,
+                         exif_stripped, source_kind, rights, deleted_at)
+      VALUES (${u!.id}, 'portfolio', ${`incoming/mb4-${n}`}, 'image/jpeg', 1000, 'clean',
+              ${over.moderation ?? 'approved'}::moderation_status, true, ${source},
+              ${source === 'licensed' || source === 'tatva_owned' ? JSON.stringify({ licence_id: 'cc0' }) : null}::jsonb,
+              ${over.deletedFile ? new Date().toISOString() : null}::timestamptz)
+      RETURNING id`;
+    const pairKey = over.pair ? '7e7bb0f2-7a38-4f7e-9a3a-2a7f6b3c0d11' : null;
+    const [pi] = await temp.sql<{ id: string }[]>`
+      INSERT INTO portfolio_images (project_id, file_id, pair_role, pair_key, ideas_excluded_at, moderation_hidden_at)
+      VALUES (${project!.id}, ${f!.id}, ${over.pair ?? null}::image_pair_role, ${pairKey}::uuid,
+              ${over.excluded ? new Date().toISOString() : null}::timestamptz, ${over.imageHidden ? new Date().toISOString() : null}::timestamptz)
+      RETURNING id`;
+    return pi!.id;
+  }
+
+  const inView = async (id: string) =>
+    (await temp.sql`SELECT 1 FROM ideas WHERE idea_id = ${id}`).length === 1;
+
+  beforeAll(async () => {
+    const [c] = await temp.sql<{ id: string }[]>`
+      INSERT INTO categories (slug, name, status, published_at) VALUES ('mb4-ideas', 'MB-4 ideas', 'active', now())
+      RETURNING id`;
+    cat = c!.id;
+  });
+
+  it('shows an eligible photo and hides every ineligible case', async () => {
+    expect(await inView(await photo())).toBe(true);
+    expect(await inView(await photo({ pair: 'after' }))).toBe(true);
+    const ineligible = {
+      draft: await photo({ project: 'draft' }),
+      hidden: await photo({ hidden: true }),
+      held: await photo({ project: 'held_for_review' }),
+      unverified: await photo({ verification: 'pending' }),
+      suspendedAccount: await photo({ user: 'suspended' }),
+      optedOut: await photo({ showInIdeas: false }),
+      excluded: await photo({ excluded: true }),
+      beforeHalf: await photo({ pair: 'before' }),
+      notApproved: await photo({ moderation: 'pending' }),
+      imageHidden: await photo({ imageHidden: true }),
+      deletedFile: await photo({ deletedFile: true }),
+      aiEdited: await photo({ aiEdited: true }),
+      licensed: await photo({ source: 'licensed' }),
+      inactiveCategory: await photo({ inactiveCategory: true }),
+    };
+    for (const [name, id] of Object.entries(ineligible)) {
+      expect({ name, visible: await inView(id) }).toEqual({ name, visible: false });
+    }
+  });
+
+  it('equals the shipped public image rule plus the Ideas-only conditions', async () => {
+    const rule = await temp.sql<{ id: string }[]>`
+      SELECT pi.id FROM portfolio_images pi
+        JOIN portfolio_projects pp ON pp.id = pi.project_id
+        JOIN professionals pr ON pr.id = pp.professional_id
+        JOIN users u ON u.id = pr.user_id
+        JOIN files f ON f.id = pi.file_id
+       WHERE ${temp.sql.unsafe(imagePublicSql('pi', 'f', 'pp', 'pr', 'u'))}
+         AND ${temp.sql.unsafe(professionalPublicSql('pr', 'u'))}
+         AND pp.show_in_ideas AND NOT pp.ai_edited AND pi.ideas_excluded_at IS NULL
+         AND (pi.pair_role IS NULL OR pi.pair_role = 'after') AND f.source_kind = 'user_upload'
+       ORDER BY pi.id`;
+    const view = await temp.sql<{ id: string }[]>`SELECT idea_id AS id FROM ideas ORDER BY idea_id`;
+    expect(view.map((r) => r.id)).toEqual(rule.map((r) => r.id));
+    expect(view.length).toBeGreaterThan(0);
+  });
+
+  it('marks one main photo per project and the professional newest publication', async () => {
+    const first = await photo();
+    const [prow] = await temp.sql<{ project_id: string }[]>`
+      SELECT project_id FROM portfolio_images WHERE id = ${first}`;
+    const projectId = prow!.project_id;
+    const [f] = await temp.sql<{ id: string }[]>`
+      INSERT INTO files (owner_user_id, purpose, storage_key, mime, size_bytes, scan_status, moderation_status, exif_stripped)
+      SELECT pr.user_id, 'portfolio', ${`incoming/mb4-main-${n}`}, 'image/jpeg', 1000, 'clean', 'approved', true
+        FROM portfolio_projects pp JOIN professionals pr ON pr.id = pp.professional_id WHERE pp.id = ${projectId}
+      RETURNING id`;
+    const [second] = await temp.sql<{ id: string }[]>`
+      INSERT INTO portfolio_images (project_id, file_id, sort_order) VALUES (${projectId}, ${f!.id}, 1) RETURNING id`;
+    let rows = await temp.sql<{ idea_id: string; is_main: boolean }[]>`
+      SELECT idea_id, is_main FROM ideas WHERE project_id = ${projectId} ORDER BY sort_order`;
+    expect(rows.map((r) => r.is_main)).toEqual([true, false]);
+    await temp.sql`UPDATE portfolio_projects SET cover_image_id = ${second!.id} WHERE id = ${projectId}`;
+    rows =
+      await temp.sql`SELECT idea_id, is_main FROM ideas WHERE project_id = ${projectId} ORDER BY sort_order`;
+    expect(rows.map((r) => r.is_main)).toEqual([false, true]);
+    const [pn] = await temp.sql<{ ok: boolean }[]>`
+      SELECT bool_and(pro_newest >= published_at) AS ok FROM ideas`;
+    expect(pn!.ok).toBe(true);
+  });
+
+  it('allows at most two styles per project and seeds five draft styles', async () => {
+    const id = await photo();
+    const [prow] = await temp.sql<{ project_id: string }[]>`
+      SELECT project_id FROM portfolio_images WHERE id = ${id}`;
+    const projectId = prow!.project_id;
+    const seeded = await temp.sql<{ slug: string; status: string; descriptor: string | null }[]>`
+      SELECT slug, status, descriptor FROM styles ORDER BY sort_order`;
+    expect(seeded.map((s) => s.slug)).toEqual([
+      'warm-modern',
+      'japandi',
+      'contemporary',
+      'modern-indian',
+      'minimal',
+    ]);
+    expect(seeded.every((s) => s.status === 'draft' && (s.descriptor ?? '').length > 0)).toBe(true);
+    const ids = (await temp.sql<{ id: string }[]>`SELECT id FROM styles ORDER BY sort_order`).map(
+      (r) => r.id,
+    );
+    await temp.sql`INSERT INTO portfolio_project_styles (project_id, style_id) VALUES (${projectId}, ${ids[0]!})`;
+    await temp.sql`INSERT INTO portfolio_project_styles (project_id, style_id) VALUES (${projectId}, ${ids[1]!})`;
+    await expect(
+      temp.sql`INSERT INTO portfolio_project_styles (project_id, style_id) VALUES (${projectId}, ${ids[2]!})`,
+    ).rejects.toThrow(/portfolio_styles_max2/);
+    await expect(
+      temp.sql`UPDATE styles SET descriptor = ${'x'.repeat(201)} WHERE id = ${ids[0]!}`,
+    ).rejects.toThrow(/styles_descriptor_ck/);
+  });
+
+  it('seeds the ideas settings and rate buckets', async () => {
+    const [feed] = await temp.sql<{ value: Record<string, number> }[]>`
+      SELECT value FROM settings WHERE key = 'ideas.feed'`;
+    expect(feed!.value).toEqual({
+      page_size: 20,
+      prefetch_screens: 2,
+      thin_supply_min_per_room: 6,
+    });
+    const [rate] = await temp.sql<{ g: number; m: number; d: number }[]>`
+      SELECT (value->>'ideas_guest_per_ip_min')::int AS g, (value->>'ideas_member_per_min')::int AS m,
+             (value->>'ideas_detail_per_min')::int AS d
+        FROM settings WHERE key = 'limits.rate'`;
+    expect(rate).toEqual({ g: 60, m: 300, d: 120 });
   });
 });

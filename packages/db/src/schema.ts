@@ -734,6 +734,10 @@ export const portfolioProjects = pgTable('portfolio_projects', {
   sortOrder: integer('sort_order').notNull().default(0),
   /** Set once at first publication and never moved (G-21; the API also returns it as `first_published_at`). */
   publishedAt: tstz('published_at'),
+  /** MB-4: the professional's "Show in Ideas" switch (on by default, opt out). */
+  showInIdeas: boolean('show_in_ideas').notNull().default(true),
+  /** MB-4: maintained by the portfolio service on save (PII stripped); trigram-indexed for MB-5 search. */
+  searchText: text('search_text').notNull().default(''),
   createdAt: tstz('created_at').notNull().defaultNow(),
   updatedAt: tstz('updated_at').notNull().defaultNow(),
   deletedAt: tstz('deleted_at'),
@@ -753,6 +757,11 @@ export const portfolioImages = pgTable('portfolio_images', {
   crop: jsonb('crop').$type<PortfolioCrop>(),
   sortOrder: integer('sort_order').notNull().default(0),
   moderationHiddenAt: tstz('moderation_hidden_at'),
+  /** MB-4: the photo's own room, falling back to the project's room in the `ideas` view. */
+  roomType: roomType('room_type'),
+  /** MB-4: staff exclusion from Ideas (MB-6 adds the endpoint); the view excludes the photo while set. */
+  ideasExcludedAt: tstz('ideas_excluded_at'),
+  ideasExcludedBy: uuid('ideas_excluded_by').references(() => staff.id, { onDelete: 'set null' }),
   createdAt: tstz('created_at').notNull().defaultNow(),
   updatedAt: tstz('updated_at').notNull().defaultNow(),
 });
@@ -1342,6 +1351,43 @@ export const M10_VISUAL_FOUNDATION_TABLES = [
 /** Tables created by migration 0015 (batch M10 boards, MB-3). */
 export const M10_BOARD_TABLES = ['boards', 'board_items', 'board_shares'] as const;
 
+/** Tables created by migration 0017 (batch M10 ideas, MB-4). The `ideas` view is read with raw SQL. */
+export const M10_IDEAS_TABLES = ['styles', 'portfolio_project_styles'] as const;
+
+export const styleStatus = pgEnum('style_status', ['draft', 'active', 'inactive']);
+
+export const styles = pgTable('styles', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  slug: citext('slug').notNull().unique(),
+  name: text('name').notNull(),
+  descriptor: text('descriptor'),
+  status: styleStatus('status').notNull().default('draft'),
+  sortOrder: integer('sort_order').notNull().default(0),
+  replacementId: uuid('replacement_id').references((): AnyPgColumn => styles.id, {
+    onDelete: 'set null',
+  }),
+  introducedIn: integer('introduced_in')
+    .notNull()
+    .references(() => taxonomyVersions.version),
+  retiredIn: integer('retired_in').references(() => taxonomyVersions.version),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
+});
+
+export const portfolioProjectStyles = pgTable(
+  'portfolio_project_styles',
+  {
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => portfolioProjects.id, { onDelete: 'cascade' }),
+    styleId: uuid('style_id')
+      .notNull()
+      .references(() => styles.id, { onDelete: 'restrict' }),
+    createdAt: tstz('created_at').notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.projectId, t.styleId] })],
+);
+
 export const ALL_TABLES = [
   ...M1_TABLES,
   ...M2_AUTH_TABLES,
@@ -1357,4 +1403,5 @@ export const ALL_TABLES = [
   ...M9_DEVICE_TABLES,
   ...M10_VISUAL_FOUNDATION_TABLES,
   ...M10_BOARD_TABLES,
+  ...M10_IDEAS_TABLES,
 ] as const;
