@@ -67,8 +67,18 @@ Set in Railway (sealed for secrets). Use variable references for anything Railwa
 
 ## Images and moderation
 
-- Every file sits in the private bucket. The app and the console get 5-minute signed links (D-RW-03). Railway Buckets have no public access and no CDN; how public profile and portfolio photos are served (longer signed links or a cache in front) is decided in P8; P6 serves owners only (D-P6-19, addendum A2.4).
+- Every file sits in the private bucket. The app and the console get 5-minute signed links (D-RW-03). Railway Buckets have no public access and no CDN; how public photos are served: P8 added the checked 302 route (D-P8-21); MB-2 adds the cacheable streamed route below.
 - Every profile and portfolio image waits in the console's **Image review** queue until ops approve it (`MODERATION_PROVIDER=staff_review`, D-RW-04). Nothing is shown to others before that.
+
+## Public image delivery (MB-2, OD-04 option A)
+
+- **What changed.** Approved public photos and covers can be served as bytes, not only as 302s to signed links. `GET /api/v1/public/images/{fileId}/{variant}/{v}` answers the image with `Cache-Control: public, max-age=31536000, immutable` and an `ETag` (304 on `If-None-Match`). The web proxies it at `/images/{fileId}/{variant}/{v}` with the same headers. The versionless addresses keep working: `w400` and `w800` redirect (no-store) to the versioned path; `display` and `thumb` keep the P8 302 to a signed link while `settings.media.public_delivery.legacy_302_for` lists them (the seed does).
+- **Version segment.** `v` is the first 8 hex characters of SHA-256 over the served derivative's `variants_meta` entry and the file row's `updated_at` (epoch ms). A re-encode, a new crop or any change to the row gives a new address; the old one answers 404, so a cached copy can never be wrong for long (D-MB2-08).
+- **Every request re-checks eligibility.** A photo that is hidden, held, unpublished, or whose professional is no longer public answers 404 on the next uncached request. Under D-RW-03 objects stay in the private bucket and `files.visibility` stays `private`; "public" means the eligibility rule in `visibility.ts` (D-MB2-10).
+- **Rollback without a deploy.** Set `settings.media.public_delivery` to `{"mode":"redirect","legacy_302_for":["display","thumb"]}`: every variant goes back to the P8 302 (versioned addresses then 302 too, after checking the version). Turn the new J-12 steps off with `settings.media.features.enabled = false`; files keep processing as before and J-33 fills the gaps later.
+- **Caddy.** `infra/railway/Caddyfile` proxies `/api/*` and the web unchanged; `encode zstd gzip` applies Caddy's default text-like type list, which does not include `image/webp` or `image/jpeg`, so image bytes, `Cache-Control` and `ETag` pass through. Verified on staging with `curl -sI https://<edge-staging>/images/<id>/w400/<v>` once MB-2 is merged and deployed (pending).
+- **Cloudflare (founder ops step, not automated).** Put the public host behind Cloudflare: proxied (orange cloud), cache level Standard, respect origin cache headers, and no "cache everything" rule on `/api/*` or on the console host. Cloudflare then keeps `/images/.../{v}` for a year. A privacy takedown of a formerly public image needs a Cloudflare purge by URL (the origin already answers 404); MB-6 removal requests will carry that step.
+- **When to move to option B (Cloudflare R2).** Revisit when measured origin egress or API CPU for images becomes material, using the triggers in `TATVA-DOCS/21-AI-MOODBOARD-PLAN/09_INFRASTRUCTURE_AND_GPU_REQUIREMENTS.md` section 4. Option B adds the R2 origin to `IMAGE_ORIGINS`; option A needs no new origin.
 
 ## Rollback
 

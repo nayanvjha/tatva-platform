@@ -3,6 +3,7 @@ import { keys, Storage } from '@tatva/storage';
 import sharp from 'sharp';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as featuresModule from '../src/media/features';
+import { runDeletion } from '../src/jobs/deletion';
 import { runFeaturesBackfill } from '../src/media/backfill-features';
 import type { ImageModerator } from '../src/media/moderation';
 import { processFile } from '../src/media/process-file';
@@ -301,5 +302,29 @@ describe('J-15 purge and the WebP rungs', () => {
     await runFilePurge(temp.sql, storage);
     expect(await storage.head(r.variants.w400!)).toBeNull();
     expect(await storage.head(r.variants.w800!)).toBeNull();
+  });
+});
+
+describe('J-10 account deletion and the MB-2 rows (AM-026 part)', () => {
+  it("leaves no file_features or file_tags rows for the person's files after J-10 and J-15", async () => {
+    const [u] = await temp.sql<{ id: string }[]>`
+      INSERT INTO users (phone, name, status, active_role)
+      VALUES ('+919800000129', 'Meera', 'deletion_pending', 'professional') RETURNING id`;
+    await temp.sql`
+      INSERT INTO data_requests (user_id, kind, status, requested_at, execute_after)
+      VALUES (${u!.id}, 'deletion', 'pending', now() - interval '15 days', now() - interval '1 hour')`;
+    const id = await uploaded(await scene('kitchen'), 'cover', u!.id);
+    await processFile(deps(), id);
+    const [tag] = await temp.sql<{ id: string }[]>`SELECT id FROM tags WHERE slug = 'oak' LIMIT 1`;
+    await temp.sql`INSERT INTO file_tags (file_id, tag_id, source) VALUES (${id}, ${tag!.id}, 'professional')`;
+    expect(await featureRows(id)).toHaveLength(1);
+
+    expect((await runDeletion(temp.sql)).erased).toBeGreaterThanOrEqual(1);
+    await runFilePurge(temp.sql, storage);
+    const [left] = await temp.sql<{ files: number; features: number; tags: number }[]>`
+      SELECT (SELECT count(*)::int FROM files WHERE id = ${id}) AS files,
+             (SELECT count(*)::int FROM file_features WHERE file_id = ${id}) AS features,
+             (SELECT count(*)::int FROM file_tags WHERE file_id = ${id}) AS tags`;
+    expect(left).toEqual({ files: 0, features: 0, tags: 0 });
   });
 });

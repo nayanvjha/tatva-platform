@@ -198,6 +198,34 @@ test.describe('images, robots and sitemaps', () => {
     ).toBe(404);
   });
 
+  test('MB-2: w400 goes to the versioned path, which streams with immutable caching and an ETag', async ({
+    request,
+  }) => {
+    const hop = await request.get(`${BASE}/images/${id(9800)}/w400`, { maxRedirects: 0 });
+    expect(hop.status()).toBe(302);
+    expect(hop.headers()['cache-control']).toBe('no-store');
+    expect(hop.headers()['location']).toBe(`/images/${id(9800)}/w400/abcdef12`);
+    const res = await request.get(`${BASE}/images/${id(9800)}/w400/abcdef12`);
+    expect(res.status()).toBe(200);
+    expect(res.headers()['cache-control']).toBe('public, max-age=31536000, immutable');
+    expect(res.headers()['content-type']).toBe('image/webp');
+    const etag = res.headers()['etag'];
+    expect(etag).toBe('"w400-abcdef12"');
+    expect((await res.body()).toString('latin1')).toContain('WEBP');
+    const again = await request.get(`${BASE}/images/${id(9800)}/w400/abcdef12`, {
+      headers: { 'If-None-Match': etag! },
+    });
+    expect(again.status()).toBe(304);
+    expect(
+      (await request.get(`${BASE}/images/${id(9800)}/w400/00000000`, { maxRedirects: 0 })).status(),
+    ).toBe(404);
+    expect(
+      (
+        await request.get(`${BASE}/images/${id(9800)}/original/abcdef12`, { maxRedirects: 0 })
+      ).status(),
+    ).toBe(404);
+  });
+
   test('robots turns crawlers away while indexing is off; the sitemaps list public pages only', async ({
     request,
   }) => {

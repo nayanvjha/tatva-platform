@@ -370,7 +370,11 @@ const notFound = (res: ServerResponse) =>
   });
 
 /** Answers a public read; false when the path is not one of these routes. */
-export function publicRoute(path: string, res: ServerResponse): boolean {
+/** MB-2 stand-ins for the versioned public image: a fixed version and a few WebP-looking bytes. */
+export const STUB_IMAGE_VERSION = 'abcdef12';
+const STUB_WEBP = Buffer.from('RIFF\x10\x00\x00\x00WEBPVP8 stub-image-bytes');
+
+export function publicRoute(path: string, res: ServerResponse, ifNoneMatch?: string): boolean {
   let m = /^\/api\/v1\/professionals\/([a-z0-9-]+)$/.exec(path);
   if (m) {
     const slug = m[1];
@@ -394,6 +398,34 @@ export function publicRoute(path: string, res: ServerResponse): boolean {
   if (m) {
     if (m[1] === PUBLIC_PROJECT) send(res, 200, PROJECT);
     else notFound(res);
+    return true;
+  }
+  // MB-2 delivery: w400 and w800 redirect to the versioned address, which streams the bytes.
+  m = /^\/api\/v1\/public\/images\/([0-9a-f-]+)\/(w400|w800)$/.exec(path);
+  if (m) {
+    res.writeHead(302, {
+      location: `/api/v1/public/images/${m[1]}/${m[2]}/${STUB_IMAGE_VERSION}`,
+      'cache-control': 'no-store',
+    });
+    res.end();
+    return true;
+  }
+  m = /^\/api\/v1\/public\/images\/([0-9a-f-]+)\/(w400|w800)\/([0-9a-f]{8})$/.exec(path);
+  if (m) {
+    if (m[3] !== STUB_IMAGE_VERSION) notFound(res);
+    else {
+      const etag = `"${m[2]}-${STUB_IMAGE_VERSION}"`;
+      const headers = { 'cache-control': 'public, max-age=31536000, immutable', etag };
+      if (ifNoneMatch === etag) res.writeHead(304, headers).end();
+      else
+        res
+          .writeHead(200, {
+            ...headers,
+            'content-type': 'image/webp',
+            'content-length': STUB_WEBP.length,
+          })
+          .end(STUB_WEBP);
+    }
     return true;
   }
   m = /^\/api\/v1\/public\/images\/([0-9a-f-]+)\/(display|thumb)$/.exec(path);
@@ -426,7 +458,10 @@ createServer((req, res) => {
     return res.end(SIGNED_IMAGE);
   }
   if (req.method === 'GET' && req.url === '/api/v1/app/status') return json(res, 200, STATUS);
-  if (req.method === 'GET' && publicRoute(req.url ?? '', res)) return;
+  if (req.method === 'GET') {
+    const inm = req.headers['if-none-match'];
+    if (publicRoute(req.url ?? '', res, typeof inm === 'string' ? inm : undefined)) return;
+  }
   const cookie = /__Host-tatva_admin=([^;]+)/.exec(req.headers.cookie ?? '')?.[1] ?? '';
   if (cookie.startsWith('e2e-expired-')) {
     return json(
