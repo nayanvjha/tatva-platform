@@ -4,7 +4,8 @@ import type { Sql, TransactionSql } from 'postgres';
  * J-10 deletion (07 §9.2), every 15 minutes: erases accounts whose grace period has ended.
  * Built for the tables that exist in P3; each later phase adds its own step here (consultations,
  * professional data, homeowner data, notifications, files, leads, reports). Conversations are
- * step 2 since P9; blocks and report notes since P10 (steps 5 and 8, D-P10-31).
+ * step 2 since P9; blocks and report notes since P10 (steps 5 and 8, D-P10-31); boards since MB-3
+ * (step 4).
  *
  * Steps run in one transaction per request, so a crash leaves the row `processing` with all or
  * nothing applied; a `processing` row older than 15 minutes is picked up again.
@@ -189,6 +190,12 @@ async function eraseUser(tx: TransactionSql, userId: string): Promise<void> {
 
   // Step 4: homeowner data.
   await tx`DELETE FROM homeowner_profiles WHERE user_id = ${userId}`;
+  // MB-3 (prompt 04 section 10, D-MB3-10): the person's boards go whole, their items and shares
+  // cascading. A `board` card they posted stays with the conversation (messages are KEEP) and reads
+  // "No longer shared" without the board name, because its board no longer exists. Ideas on other
+  // members' boards that point at this person's photos stay and read as unavailable (the portfolio
+  // step above clears their source through ON DELETE SET NULL).
+  await tx`DELETE FROM boards WHERE owner_user_id = ${userId}`;
 
   // Step 5: access and transient rows.
   await tx`DELETE FROM devices WHERE user_id = ${userId}`; // P11: no push reaches an erased person

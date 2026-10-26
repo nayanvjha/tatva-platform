@@ -161,4 +161,41 @@ describe('J-10 deletion', () => {
       { reporter_user_id: other!.id, note: 'Kept sending links' },
     ]);
   });
+
+  it("erases the person's boards whole and leaves other members' ideas of their photos unavailable (MB-3)", async () => {
+    const sql = temp.sql;
+    const due = await memberInGrace('+919800000040', "now() - interval '1 hour'");
+    const [other] = await sql<{ id: string }[]>`
+      INSERT INTO users (phone, name, status) VALUES ('+919800000041', 'Ravi Mehta', 'active') RETURNING id`;
+    // The person is also a professional with a published photo another member saved.
+    const [pro] = await sql<{ id: string; category: string }[]>`
+      SELECT id, primary_category_id AS category FROM professionals WHERE user_id = ${due.id}`;
+    const [project] = await sql<{ id: string }[]>`
+      INSERT INTO portfolio_projects (professional_id, title, category_id)
+      VALUES (${pro!.id}, 'Painted hall', ${pro!.category}) RETURNING id`;
+    const [file] = await sql<{ id: string }[]>`
+      INSERT INTO files (owner_user_id, purpose, storage_key, mime, size_bytes)
+      VALUES (${due.id}, 'portfolio', 'incoming/mb3-del', 'image/jpeg', 1000) RETURNING id`;
+    const [image] = await sql<{ id: string }[]>`
+      INSERT INTO portfolio_images (project_id, file_id) VALUES (${project!.id}, ${file!.id}) RETURNING id`;
+    const [mine] = await sql<{ id: string }[]>`
+      INSERT INTO boards (owner_user_id, name) VALUES (${due.id}, 'My hall') RETURNING id`;
+    await sql`INSERT INTO board_items (board_id, kind, note_text, added_by_user_id)
+              VALUES (${mine!.id}, 'note', 'Warm white', ${due.id})`;
+    const [theirs] = await sql<{ id: string }[]>`
+      INSERT INTO boards (owner_user_id, name) VALUES (${other!.id}, 'Ideas') RETURNING id`;
+    const [saved] = await sql<{ id: string }[]>`
+      INSERT INTO board_items (board_id, kind, portfolio_image_id, snapshot, added_by_user_id)
+      VALUES (${theirs!.id}, 'idea', ${image!.id}, '{"title":"Painted hall"}', ${other!.id}) RETURNING id`;
+
+    expect(await runDeletion(sql)).toEqual({ erased: 1 });
+
+    const [counts] = await sql<{ boards: number; items: number }[]>`
+      SELECT (SELECT count(*)::int FROM boards WHERE owner_user_id = ${due.id}) AS boards,
+             (SELECT count(*)::int FROM board_items WHERE board_id = ${mine!.id}) AS items`;
+    expect(counts).toEqual({ boards: 0, items: 0 });
+    const [kept] = await sql<{ portfolio_image_id: string | null; title: string }[]>`
+      SELECT portfolio_image_id, snapshot->>'title' AS title FROM board_items WHERE id = ${saved!.id}`;
+    expect(kept).toEqual({ portfolio_image_id: null, title: 'Painted hall' });
+  });
 });
