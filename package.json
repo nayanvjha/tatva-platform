@@ -22,7 +22,7 @@
     "dev:web": "pnpm --filter @tatva/web dev",
     "dev:worker": "pnpm --filter @tatva/worker dev",
     "dev:mobile": "pnpm --filter @tatva/mobile start",
-    "test:scripts": "node --test scripts/staging-act.test.mjs"
+    "test:scripts": "node --test scripts/staging-act.test.mjs scripts/ideas-related-score.test.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.0",

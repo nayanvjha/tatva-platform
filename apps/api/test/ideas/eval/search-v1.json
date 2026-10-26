@@ -1,0 +1,523 @@
+{
+  "set": "eval/search/v1",
+  "frozen": "2026-10-26",
+  "note": "MB-5 search evaluation set (prompt 06 section 5 item 7; 21/12 section 6.1). 10 chip-only, 10 short text, 10 Hindi-influenced or misspelt, 10 mixed. expected_chips is what the dictionary must recognise (order-independent). Result ids are captured per environment by scripts/ideas-eval.mjs; human relevance scoring is PENDING.",
+  "queries": [
+    {
+      "id": "S01",
+      "category": "chip_only",
+      "q": "living room japandi",
+      "expected_chips": [
+        {
+          "kind": "room",
+          "slug": "living"
+        },
+        {
+          "kind": "style",
+          "slug": "japandi"
+        }
+      ]
+    },
+    {
+      "id": "S02",
+      "category": "chip_only",
+      "q": "kitchen",
+      "expected_chips": [
+        {
+          "kind": "room",
+          "slug": "kitchen"
+        }
+      ]
+    },
+    {
+      "id": "S03",
+      "category": "chip_only",
+      "q": "pooja room",
+      "expected_chips": [
+        {
+          "kind": "room",
+          "slug": "pooja"
+        }
+      ]
+    },
+    {
+      "id": "S04",
+      "category": "chip_only",
+      "q": "master bedroom minimal",
+      "expected_chips": [
+        {
+          "kind": "room",
+          "slug": "master_bedroom"
+        },
+        {
+          "kind": "style",
+          "slug": "minimal"
+        }
+      ]
+    },
+    {
+      "id": "S05",
+      "category": "chip_only",
+      "q": "dlf phase 3 kitchen",
+      "expected_chips": [
+        {
+          "kind": "area",
+          "slug": "dlf-phase-3"
+        },
+        {
+          "kind": "room",
+          "slug": "kitchen"
+        }
+      ]
+    },
+    {
+      "id": "S06",
+      "category": "chip_only",
+      "q": "carpenter bedroom",
+      "expected_chips": [
+        {
+          "kind": "trade",
+          "slug": "carpenters"
+        },
+        {
+          "kind": "room",
+          "slug": "bedroom"
+        }
+      ]
+    },
+    {
+      "id": "S07",
+      "category": "chip_only",
+      "q": "bathroom contemporary",
+      "expected_chips": [
+        {
+          "kind": "room",
+          "slug": "bathroom"
+        },
+        {
+          "kind": "style",
+          "slug": "contemporary"
+        }
+      ]
+    },
+    {
+      "id": "S08",
+      "category": "chip_only",
+      "q": "balcony",
+      "expected_chips": [
+        {
+          "kind": "room",
+          "slug": "balcony"
+        }
+      ]
+    },
+    {
+      "id": "S09",
+      "category": "chip_only",
+      "q": "study warm modern",
+      "expected_chips": [
+        {
+          "kind": "room",
+          "slug": "study"
+        },
+        {
+          "kind": "style",
+          "slug": "warm-modern"
+        }
+      ]
+    },
+    {
+      "id": "S10",
+      "category": "chip_only",
+      "q": "dining modern indian",
+      "expected_chips": [
+        {
+          "kind": "room",
+          "slug": "dining"
+        },
+        {
+          "kind": "style",
+          "slug": "modern-indian"
+        }
+      ]
+    },
+    {
+      "id": "S11",
+      "category": "short_text",
+      "q": "warm wooden living room",
+      "expected_chips": [
+        {
+          "kind": "room",
+          "slug": "living"
+        }
+      ]
+    },
+    {
+      "id": "S12",
+      "category": "short_text",
+      "q": "small kitchen white",
+      "expected_chips": [
+        {
+          "kind": "room",
+          "slug": "kitchen"
+        },
+        {
+          "kind": "colour_family",
+          "slug": "white"
+        }
+      ]
+    },
+    {
+      "id": "S13",
+      "category": "short_text",
+      "q": "cosy reading nook",
+      "expected_chips": []
+    },
+    {
+      "id": "S14",
+      "category": "short_text",
+      "q": "marble flooring",
+      "expected_chips": [
+        {
+          "kind": "material",
+          "slug": "marble"
+        },
+        {
+          "kind": "trade",
+          "slug": "flooring"
+        }
+      ]
+    },
+    {
+      "id": "S15",
+      "category": "short_text",
+      "q": "open shelves",
+      "expected_chips": []
+    },
+    {
+      "id": "S16",
+      "category": "short_text",
+      "q": "teak and brass",
+      "expected_chips": [
+        {
+          "kind": "material",
+          "slug": "teak"
+        },
+        {
+          "kind": "material",
+          "slug": "brass"
+        }
+      ]
+    },
+    {
+      "id": "S17",
+      "category": "short_text",
+      "q": "bright airy bedroom",
+      "expected_chips": [
+        {
+          "kind": "room",
+          "slug": "bedroom"
+        }
+      ]
+    },
+    {
+      "id": "S18",
+      "category": "short_text",
+      "q": "compact storage ideas",
+      "expected_chips": [
+        {
+          "kind": "theme",
+          "slug": "small-space"
+        }
+      ]
+    },
+    {
+      "id": "S19",
+      "category": "short_text",
+      "q": "olive green walls",
+      "expected_chips": [
+        {
+          "kind": "colour_family",
+          "slug": "olive"
+        }
+      ]
+    },
+    {
+      "id": "S20",
+      "category": "short_text",
+      "q": "grey sofa",
+      "expected_chips": [
+        {
+          "kind": "colour_family",
+          "slug": "grey"
+        },
+        {
+          "kind": "furniture",
+          "slug": "sofa"
+        }
+      ]
+    },
+    {
+      "id": "S21",
+      "category": "hindi_or_misspelt",
+      "q": "mandir",
+      "expected_chips": [
+        {
+          "kind": "room",
+          "slug": "pooja"
+        }
+      ]
+    },
+    {
+      "id": "S22",
+      "category": "hindi_or_misspelt",
+      "q": "almirah",
+      "expected_chips": [
+        {
+          "kind": "furniture",
+          "slug": "wardrobe"
+        }
+      ]
+    },
+    {
+      "id": "S23",
+      "category": "hindi_or_misspelt",
+      "q": "jhoomar",
+      "expected_chips": [
+        {
+          "kind": "lighting",
+          "slug": "chandelier"
+        }
+      ]
+    },
+    {
+      "id": "S24",
+      "category": "hindi_or_misspelt",
+      "q": "sagwan wood",
+      "expected_chips": [
+        {
+          "kind": "material",
+          "slug": "teak"
+        }
+      ]
+    },
+    {
+      "id": "S25",
+      "category": "hindi_or_misspelt",
+      "q": "puja room",
+      "expected_chips": [
+        {
+          "kind": "room",
+          "slug": "pooja"
+        }
+      ]
+    },
+    {
+      "id": "S26",
+      "category": "hindi_or_misspelt",
+      "q": "hall decor",
+      "expected_chips": [
+        {
+          "kind": "room",
+          "slug": "living"
+        }
+      ]
+    },
+    {
+      "id": "S27",
+      "category": "hindi_or_misspelt",
+      "q": "japandy bedrom",
+      "expected_chips": []
+    },
+    {
+      "id": "S28",
+      "category": "hindi_or_misspelt",
+      "q": "kitchn",
+      "expected_chips": []
+    },
+    {
+      "id": "S29",
+      "category": "hindi_or_misspelt",
+      "q": "pital lamp",
+      "expected_chips": [
+        {
+          "kind": "material",
+          "slug": "brass"
+        }
+      ]
+    },
+    {
+      "id": "S30",
+      "category": "hindi_or_misspelt",
+      "q": "vastu kitchen",
+      "expected_chips": [
+        {
+          "kind": "theme",
+          "slug": "vastu-aware"
+        },
+        {
+          "kind": "room",
+          "slug": "kitchen"
+        }
+      ]
+    },
+    {
+      "id": "S31",
+      "category": "mixed",
+      "q": "bedroom warm wooden",
+      "expected_chips": [
+        {
+          "kind": "room",
+          "slug": "bedroom"
+        }
+      ]
+    },
+    {
+      "id": "S32",
+      "category": "mixed",
+      "q": "kitchen with marble island",
+      "expected_chips": [
+        {
+          "kind": "room",
+          "slug": "kitchen"
+        },
+        {
+          "kind": "material",
+          "slug": "marble"
+        },
+        {
+          "kind": "feature",
+          "slug": "island"
+        }
+      ]
+    },
+    {
+      "id": "S33",
+      "category": "mixed",
+      "q": "living room oak coffee table",
+      "expected_chips": [
+        {
+          "kind": "room",
+          "slug": "living"
+        },
+        {
+          "kind": "material",
+          "slug": "oak"
+        },
+        {
+          "kind": "furniture",
+          "slug": "coffee-table"
+        }
+      ]
+    },
+    {
+      "id": "S34",
+      "category": "mixed",
+      "q": "pooja unit brass bells",
+      "expected_chips": [
+        {
+          "kind": "furniture",
+          "slug": "mandir-unit"
+        },
+        {
+          "kind": "material",
+          "slug": "brass"
+        }
+      ]
+    },
+    {
+      "id": "S35",
+      "category": "mixed",
+      "q": "kids room bright colours",
+      "expected_chips": [
+        {
+          "kind": "room",
+          "slug": "kids_bedroom"
+        }
+      ]
+    },
+    {
+      "id": "S36",
+      "category": "mixed",
+      "q": "false ceiling cove lights living room",
+      "expected_chips": [
+        {
+          "kind": "trade",
+          "slug": "false-ceiling"
+        },
+        {
+          "kind": "lighting",
+          "slug": "cove"
+        },
+        {
+          "kind": "room",
+          "slug": "living"
+        }
+      ]
+    },
+    {
+      "id": "S37",
+      "category": "mixed",
+      "q": "study desk compact",
+      "expected_chips": [
+        {
+          "kind": "furniture",
+          "slug": "study-desk"
+        },
+        {
+          "kind": "theme",
+          "slug": "small-space"
+        }
+      ]
+    },
+    {
+      "id": "S38",
+      "category": "mixed",
+      "q": "dlf phase 3 bathroom granite",
+      "expected_chips": [
+        {
+          "kind": "area",
+          "slug": "dlf-phase-3"
+        },
+        {
+          "kind": "room",
+          "slug": "bathroom"
+        },
+        {
+          "kind": "material",
+          "slug": "granite"
+        }
+      ]
+    },
+    {
+      "id": "S39",
+      "category": "mixed",
+      "q": "washroom grey tiles",
+      "expected_chips": [
+        {
+          "kind": "room",
+          "slug": "bathroom"
+        },
+        {
+          "kind": "colour_family",
+          "slug": "grey"
+        }
+      ]
+    },
+    {
+      "id": "S40",
+      "category": "mixed",
+      "q": "dining cane chairs",
+      "expected_chips": [
+        {
+          "kind": "room",
+          "slug": "dining"
+        },
+        {
+          "kind": "material",
+          "slug": "cane"
+        }
+      ]
+    }
+  ]
+}

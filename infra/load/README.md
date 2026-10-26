@@ -71,3 +71,31 @@ recorded for MB-11 and not built here (prompt 05 section 6).
 Page weight on the seed: 20 `w400` tiles 632,433 bytes (synthetic sizes, 22 to 40 KB each) plus
 19,280 bytes of JSON. M-07: 40 distinct professionals in the first 40 tiles. M-10: not meaningful on a
 seed (everything was just published).
+
+## Ideas search and related (MB-5, 26 October 2026)
+
+After the MB-4 steps, `psql .../tatva_load -f infra/load/seed-10k-search.sql` (search text like the
+service composes, five styles active, about 40% of projects tagged, search and related buckets opened).
+Plans: `node infra/load/explain-search.mjs <DATABASE_URL> > infra/load/explain-search.txt` compiles the
+shipped SQL from `apps/api/dist`. Load: `node infra/load/ideas-search-run.mjs <base> <seconds> <clients>`
+(30% chip-only search, 30% text search, 20% mixed search, 20% related).
+
+Single statement on the seed (EXPLAIN ANALYZE): chip-only 123 ms, text-only 259 ms, mixed 128 ms,
+related 244 ms. The text match uses `portfolio_projects_search_trgm_idx` for a selective word (19 ms for
+"teak") and a sequential scan when a word matches about a fifth of the projects (planner choice at 10,000
+rows); no index was added (D-MB5-08).
+
+Load, Apple M1, one API process, 20 seconds per row, machine load average 13 from other processes
+(local numbers, not staging). p95 in ms; budget 500 ms (MVP-D-015). No errors in the rows below.
+
+| Clients | Chip-only | Text | Mixed | Related |
+|---|---|---|---|---|
+| 1 | 123 | 259 | 172 | 276 |
+| 5 | 291 | 542 | 363 | 635 |
+| 10 | 549 | 948 | 653 | 1,051 |
+| 20 | 1,005 | 1,221 | 1,146 | 1,070 |
+
+The budget holds for one client and for chip-only and mixed search at five; text search and related
+miss it from five clients. The MVP-D-015 trigger is hit on this machine; the follow-up is MB-11 (stored
+sort keys for the view, a cheaper related candidate set), not a search engine (D-MB5-10). The first
+10- and 20-client runs showed 429s from the member search bucket, which the seed now opens.
