@@ -33,6 +33,12 @@ import { DB, STORAGE } from '../../infra/infra.module';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
 import { FIRST_REPLY_MIN_SAMPLE, isoSql, loadCards } from './cards';
+import {
+  contentTypeOf,
+  publicImageVersion,
+  servedVariant,
+  type PublicVariant,
+} from './image-version';
 import { publicImage, type PublicFile } from './images';
 import { pagePositions } from './query';
 import {
@@ -44,6 +50,9 @@ import {
 
 /** The answer for every unavailable cause: same code, same body (DISCOVERY-013, SEO-009). */
 const notFound = () => new ApiError('NOT_FOUND');
+
+/** The largest derivative a public route streams; display is at most about 1.5 MB (NFR-10). */
+const PUBLIC_IMAGE_MAX_BYTES = 8_000_000;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -538,10 +547,25 @@ export class PublicService {
    * or the approved cover of a public professional. Anything else is 404.
    */
   async imageLink(fileId: string, size: 'display' | 'thumb'): Promise<string> {
+    const row = await this.publicFile(fileId);
+    const signed = await publicImage(this.storage, row.file, size, '');
+    if (!signed) throw notFound();
+    return signed.url;
+  }
+
+  /**
+   * The public file behind an image address, or 404: a photo of a published project of a public
+   * verified professional (`imagePublicSql`), or an approved cover of a public professional. The
+   * check runs on every request, cached at the edge or not (MB-2 security rule). `files.visibility`
+   * is not consulted: under D-RW-03 every object stays in the private bucket and no code sets a
+   * file public, so "public" means "passes this eligibility rule" (D-MB2-10).
+   */
+  async publicFile(fileId: string): Promise<{ file: PublicFile; updatedAtMs: number }> {
     if (!UUID.test(fileId)) throw notFound();
     const sql = this.db.sql;
-    const [row] = await sql<{ file: PublicFile }[]>`
-      SELECT json_build_object('id', f.id, 'variants', f.variants, 'variants_meta', f.variants_meta) AS file
+    const [row] = await sql<{ file: PublicFile; updated_ms: string }[]>`
+      SELECT json_build_object('id', f.id, 'variants', f.variants, 'variants_meta', f.variants_meta) AS file,
+             (extract(epoch FROM f.updated_at) * 1000)::bigint AS updated_ms
         FROM files f
        WHERE f.id = ${fileId}
          AND (EXISTS (SELECT 1 FROM portfolio_images pi
@@ -557,9 +581,53 @@ export class PublicService {
                             WHERE pr.cover_file_id = f.id
                               AND ${sql.unsafe(professionalPublicSql('pr', 'u'))})))`;
     if (!row) throw notFound();
-    const signed = await publicImage(this.storage, row.file, size, '');
-    if (!signed) throw notFound();
-    return signed.url;
+    return { file: row.file, updatedAtMs: Number(row.updated_ms) };
+  }
+
+  /**
+   * The P8 behaviour for any public variant: a fresh 5-minute signed link (the `redirect`
+   * delivery mode and the legacy `display` and `thumb` 302). A saved crop wins for display and
+   * thumb (D-P6-20).
+   */
+  async signedImageLink(fileId: string, variant: PublicVariant): Promise<string> {
+    if (variant === 'display' || variant === 'thumb') return this.imageLink(fileId, variant);
+    const { file } = await this.publicFile(fileId);
+    const key = file.variants[variant];
+    if (!key) throw notFound();
+    return (await this.storage.signedRead(key, contentTypeOf(variant))).url;
+  }
+
+  /** The versioned address of a public derivative (MB-2): `/public/images/{id}/{variant}/{v}`. */
+  async imageVersionPath(fileId: string, variant: PublicVariant): Promise<string> {
+    const { file, updatedAtMs } = await this.publicFile(fileId);
+    const served = servedVariant(file.variants, variant);
+    if (!file.variants[served]) throw notFound();
+    const meta = file.variants_meta[served as keyof typeof file.variants_meta];
+    return `/api/v1/public/images/${fileId}/${variant}/${publicImageVersion(meta, updatedAtMs)}`;
+  }
+
+  /**
+   * Bytes of an approved public derivative for the streamed route (MB-2, OD-04 option A). A wrong
+   * version segment answers 404, so a stale cached address dies with the content it pointed to.
+   * `etagOnly` skips the bucket read when the client already holds the current bytes.
+   */
+  async publicImageBytes(
+    fileId: string,
+    variant: PublicVariant,
+    version: string,
+    etagOnly = false,
+  ): Promise<{ etag: string; contentType: string; bytes: Buffer | null }> {
+    const { file, updatedAtMs } = await this.publicFile(fileId);
+    const served = servedVariant(file.variants, variant);
+    const key = file.variants[served];
+    if (!key) throw notFound();
+    const meta = file.variants_meta[served as keyof typeof file.variants_meta];
+    const current = publicImageVersion(meta, updatedAtMs);
+    if (current !== version) throw notFound();
+    const etag = `"${variant}-${current}"`;
+    const contentType = contentTypeOf(variant);
+    if (etagOnly) return { etag, contentType, bytes: null };
+    return { etag, contentType, bytes: await this.storage.read(key, PUBLIC_IMAGE_MAX_BYTES) };
   }
 
   private publicUrl(path: string): string {

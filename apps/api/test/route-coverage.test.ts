@@ -34,7 +34,7 @@ describe('route coverage', () => {
     }
   });
 
-  it('exposes exactly the declared surface (P1 platform to P11 notification routes)', () => {
+  it('exposes exactly the declared surface (P1 platform to P11 notification routes and MB-2)', () => {
     const surface = h.app
       .get(RouteCatalogue)
       .routes()
@@ -55,6 +55,7 @@ describe('route coverage', () => {
       'GET /api/v1/admin/taxonomy/services staff',
       'GET /api/v1/admin/verifications staff',
       'GET /api/v1/admin/verifications/:id staff',
+      'GET /api/v1/app/flags none',
       'GET /api/v1/app/status none',
       'GET /api/v1/blocks session',
       'GET /api/v1/conversations session',
@@ -84,9 +85,11 @@ describe('route coverage', () => {
       'GET /api/v1/professionals/me/verification session',
       'GET /api/v1/professionals/requirements none',
       'GET /api/v1/public/images/:fileId/:variant none',
+      'GET /api/v1/public/images/:fileId/:variant/:v none',
       'GET /api/v1/seo/sitemap/:kind none',
       'GET /api/v1/taxonomy/categories none',
       'GET /api/v1/taxonomy/categories/:id/services none',
+      'GET /api/v1/taxonomy/tags none',
       'GET /api/v1/verification/requirements session',
       'PATCH /api/v1/admin/locations/:id staff',
       'PATCH /api/v1/admin/taxonomy/categories/:id staff',
