@@ -38,6 +38,8 @@ describe('migrations', () => {
       '0012',
       '0013',
       '0014',
+      '0015',
+      '0016',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });
@@ -83,7 +85,7 @@ describe('seeds', () => {
     const [noticeCount] = await temp.sql<
       { n: number }[]
     >`SELECT count(*)::int AS n FROM legal_notices`;
-    expect(settingsCount?.n).toBe(33);
+    expect(settingsCount?.n).toBe(34);
     expect(noticeCount?.n).toBe(2);
     const [categories] = await temp.sql<{ active: number; total: number }[]>`
       SELECT count(*) FILTER (WHERE status = 'active')::int AS active, count(*)::int AS total FROM categories`;
@@ -137,6 +139,24 @@ describe('seeds', () => {
       SELECT (value->>'public_images_per_ip_min')::int AS v, (value->>'otp_per_phone_24h')::int AS otp
         FROM settings WHERE key = 'limits.rate'`;
     expect(rate).toEqual({ v: 600, otp: 10 });
+  });
+
+  it('seeds the board limits and the board write bucket once (MB-3)', async () => {
+    await seed(temp.sql);
+    const [row] = await temp.sql<{ value: unknown }[]>`
+      SELECT value FROM settings WHERE key = 'limits.boards'`;
+    expect(row!.value).toEqual({
+      boards_per_user: 50,
+      items_per_board: 300,
+      notes_per_board: 100,
+      note_length: 500,
+      palette_colours: 8,
+      palette_merge_distance: 12,
+    });
+    const [rate] = await temp.sql<{ v: number; images: number }[]>`
+      SELECT (value->>'boards_write_per_min')::int AS v, (value->>'public_images_per_ip_min')::int AS images
+        FROM settings WHERE key = 'limits.rate'`;
+    expect(rate).toEqual({ v: 60, images: 600 });
   });
 
   it('seeds the portfolio switches with pairing off', async () => {
@@ -1229,5 +1249,148 @@ describe('0013 and 0014 visual foundation (MB-2)', () => {
     const [r] = await temp.sql<{ d: number }[]>`
       SELECT bit_count((${'5'}::bigint # ${'3'}::bigint)::bit(64))::int AS d`;
     expect(r!.d).toBe(2);
+  });
+});
+
+describe('0015 and 0016 boards (MB-3)', () => {
+  let owner: string;
+  let other: string;
+  let image: string;
+  let conversation: string;
+  beforeAll(async () => {
+    const [u] = await temp.sql<
+      { id: string }[]
+    >`INSERT INTO users (phone) VALUES ('+919812346000') RETURNING id`;
+    owner = u!.id;
+    const [proUser] = await temp.sql<
+      { id: string }[]
+    >`INSERT INTO users (phone) VALUES ('+919812346001') RETURNING id`;
+    other = proUser!.id;
+    const [cat] = await temp.sql<{ id: string }[]>`
+      INSERT INTO categories (slug, name) VALUES ('mb3-boards', 'MB-3 boards') RETURNING id`;
+    const [pro] = await temp.sql<{ id: string }[]>`
+      INSERT INTO professionals (user_id, slug, display_name, primary_category_id)
+      VALUES (${other}, 'mb3-boards-pro', 'Asha Rao', ${cat!.id}) RETURNING id`;
+    const [project] = await temp.sql<{ id: string }[]>`
+      INSERT INTO portfolio_projects (professional_id, title, category_id)
+      VALUES (${pro!.id}, 'Warm kitchen', ${cat!.id}) RETURNING id`;
+    const [f] = await temp.sql<{ id: string }[]>`
+      INSERT INTO files (owner_user_id, purpose, storage_key, mime, size_bytes)
+      VALUES (${other}, 'portfolio', 'incoming/mb3-1', 'image/jpeg', 1000) RETURNING id`;
+    const [pi] = await temp.sql<{ id: string }[]>`
+      INSERT INTO portfolio_images (project_id, file_id) VALUES (${project!.id}, ${f!.id}) RETURNING id`;
+    image = pi!.id;
+    const [c] = await temp.sql<{ id: string }[]>`
+      INSERT INTO conversations (homeowner_user_id, professional_id) VALUES (${owner}, ${pro!.id})
+      RETURNING id`;
+    conversation = c!.id;
+  });
+
+  const board = async (name = 'Living room') => {
+    const [b] = await temp.sql<{ id: string }[]>`
+      INSERT INTO boards (owner_user_id, name) VALUES (${owner}, ${name}) RETURNING id`;
+    return b!.id;
+  };
+
+  it('checks names, item sources per kind and one idea per board', async () => {
+    await expect(board('')).rejects.toThrow(/boards_name_ck/);
+    await expect(board('x'.repeat(61))).rejects.toThrow(/boards_name_ck/);
+    const b = await board();
+    const item = (kind: string, fields: Record<string, unknown> = {}) =>
+      temp.sql`INSERT INTO board_items (board_id, kind, added_by_user_id, portfolio_image_id, note_text,
+                                        swatch, label_text, product_id, sort_order)
+               VALUES (${b}, ${kind}::board_item_kind, ${owner}, ${(fields.image as string) ?? null},
+                       ${(fields.note as string) ?? null},
+                       ${fields.swatch === undefined ? null : JSON.stringify(fields.swatch)}::jsonb,
+                       ${(fields.label as string) ?? null}, ${(fields.product as string) ?? null},
+                       ${(fields.sort as number) ?? 0})`;
+    await expect(item('note')).rejects.toThrow(/board_items_source_ck/);
+    await expect(item('note', { note: '' })).rejects.toThrow(/board_items_note_ck/);
+    await expect(item('note', { note: 'x'.repeat(501) })).rejects.toThrow(/board_items_note_ck/);
+    await expect(item('colour_swatch')).rejects.toThrow(/board_items_source_ck/);
+    await expect(item('colour_swatch', { swatch: ['x'] })).rejects.toThrow(/board_items_swatch_ck/);
+    await expect(item('label')).rejects.toThrow(/board_items_source_ck/);
+    await expect(item('product')).rejects.toThrow(/board_items_source_ck/);
+    await expect(item('note', { note: 'Brass handles', sort: -1 })).rejects.toThrow(
+      /board_items_sort_ck/,
+    );
+    await item('note', { note: 'Brass handles' });
+    await item('colour_swatch', { swatch: { hex: '#6f7358', name: 'Olive' } });
+    await item('idea', { image });
+    await expect(item('idea', { image })).rejects.toThrow(/board_items_idea_uq/);
+  });
+
+  it('keeps an idea row when its source is erased, with the source cleared', async () => {
+    const b = await board('Kitchen');
+    const [f] = await temp.sql<{ id: string }[]>`
+      INSERT INTO files (owner_user_id, purpose, storage_key, mime, size_bytes)
+      VALUES (${other}, 'portfolio', 'incoming/mb3-2', 'image/jpeg', 1000) RETURNING id`;
+    const [project] = await temp.sql<{ project_id: string }[]>`
+      SELECT project_id FROM portfolio_images WHERE id = ${image}`;
+    const [pi] = await temp.sql<{ id: string }[]>`
+      INSERT INTO portfolio_images (project_id, file_id) VALUES (${project!.project_id}, ${f!.id})
+      RETURNING id`;
+    const [row] = await temp.sql<{ id: string }[]>`
+      INSERT INTO board_items (board_id, kind, added_by_user_id, portfolio_image_id, snapshot)
+      VALUES (${b}, 'idea', ${owner}, ${pi!.id}, '{"title":"Warm kitchen"}') RETURNING id`;
+    await temp.sql`DELETE FROM portfolio_images WHERE id = ${pi!.id}`;
+    const [after] = await temp.sql<{ portfolio_image_id: string | null; title: string }[]>`
+      SELECT portfolio_image_id, snapshot->>'title' AS title FROM board_items WHERE id = ${row!.id}`;
+    expect(after).toEqual({ portfolio_image_id: null, title: 'Warm kitchen' });
+  });
+
+  it('checks share kinds and one active share per conversation', async () => {
+    const b = await board('Bedroom');
+    const share = (kind: string, conv: string | null, token: string | null) =>
+      temp.sql`INSERT INTO board_shares (board_id, kind, conversation_id, token_hash, created_by)
+               VALUES (${b}, ${kind}::board_share_kind, ${conv}, ${token}, ${owner})`;
+    await expect(share('conversation', null, null)).rejects.toThrow(/board_shares_kind_ck/);
+    await expect(share('link', null, 'abc')).rejects.toThrow(/board_shares_kind_ck/);
+    await expect(share('link', conversation, 'a'.repeat(64))).rejects.toThrow(
+      /board_shares_kind_ck/,
+    );
+    await share('conversation', conversation, null);
+    await expect(share('conversation', conversation, null)).rejects.toThrow(
+      /board_shares_conv_active_uq/,
+    );
+    await temp.sql`UPDATE board_shares SET revoked_at = now() WHERE board_id = ${b}`;
+    await share('conversation', conversation, null);
+  });
+
+  it('checks the board message kind and keeps cards on board messages only (0016)', async () => {
+    const msg = (kind: string, body: string | null, card: unknown, client: string | null) =>
+      temp.sql`INSERT INTO messages (conversation_id, kind, sender_user_id, body, client_msg_id, card)
+               VALUES (${conversation}, ${kind}::message_kind, ${owner}, ${body}, ${client},
+                       ${card === null ? null : JSON.stringify(card)}::jsonb)`;
+    const id = () => crypto.randomUUID();
+    const card = { board_id: id(), share_id: id(), title: 'Living room', item_count: 3 };
+    await expect(msg('board', null, null, id())).rejects.toThrow(/messages_board_ck/);
+    await expect(msg('board', 'Hi', card, id())).rejects.toThrow(/messages_board_ck/);
+    await expect(msg('board', null, card, null)).rejects.toThrow(/messages_board_ck/);
+    await expect(msg('board', null, ['x'], id())).rejects.toThrow(/messages_board_ck/);
+    await expect(msg('text', 'Hello', card, id())).rejects.toThrow(/messages_card_ck/);
+    await msg('board', null, card, id());
+  });
+
+  it('grants by role', async () => {
+    const [grants] = await temp.sql<Record<string, boolean>[]>`
+      SELECT has_table_privilege('tatva_app', 'boards', 'INSERT') AS app_boards,
+             has_table_privilege('tatva_app', 'board_items', 'DELETE') AS app_items_delete,
+             has_table_privilege('tatva_app', 'board_shares', 'UPDATE') AS app_shares_update,
+             has_table_privilege('tatva_worker', 'boards', 'DELETE') AS worker_boards_delete,
+             has_table_privilege('tatva_ai', 'boards', 'SELECT') AS ai_boards_select,
+             has_table_privilege('tatva_ai', 'board_items', 'SELECT') AS ai_items_select,
+             has_table_privilege('tatva_ai', 'boards', 'INSERT') AS ai_boards_insert,
+             has_table_privilege('tatva_ai', 'board_shares', 'SELECT') AS ai_shares_select`;
+    expect(grants).toEqual({
+      app_boards: true,
+      app_items_delete: true,
+      app_shares_update: true,
+      worker_boards_delete: true,
+      ai_boards_select: true,
+      ai_items_select: true,
+      ai_boards_insert: false,
+      ai_shares_select: false,
+    });
   });
 });

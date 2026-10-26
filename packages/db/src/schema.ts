@@ -921,7 +921,7 @@ export const conversationStatus = pgEnum('conversation_status', [
   'declined',
   'closed',
 ]);
-export const messageKind = pgEnum('message_kind', ['text', 'system', 'call_link']);
+export const messageKind = pgEnum('message_kind', ['text', 'system', 'call_link', 'board']);
 export const enquiryDeclineReason = pgEnum('enquiry_decline_reason', [
   'not_my_service',
   'outside_service_area',
@@ -969,6 +969,8 @@ export const messages = pgTable('messages', {
   systemEvent: jsonb('system_event').$type<{ type: string; reason_code?: string }>(),
   moderationHiddenAt: tstz('moderation_hidden_at'),
   createdAt: tstz('created_at').notNull().defaultNow(),
+  /** 0015 (MB-3): the snapshot card of a `board` message; null on every other kind (0016). */
+  card: jsonb('card').$type<BoardCardSnapshot>(),
 });
 
 export const reportTarget = pgEnum('report_target', [
@@ -1172,6 +1174,99 @@ export const fileTags = pgTable(
   (t) => [primaryKey({ columns: [t.fileId, t.tagId] })],
 );
 
+/** The card a `board` message stores (0015, MB-3): a snapshot so the card renders after edits. */
+export interface BoardCardSnapshot {
+  board_id: string;
+  share_id: string;
+  title: string;
+  item_count: number;
+  room_type: string | null;
+  cover_file_id: string | null;
+}
+
+/** A board item's snapshot (0015, MB-3): renders the tile after its source is gone (Canvas rule 3). */
+export interface BoardItemSnapshot {
+  title?: string | null;
+  professional_name?: string | null;
+  placeholder_hash?: string | null;
+  w?: number | null;
+  h?: number | null;
+}
+
+export const boardPrivacy = pgEnum('board_privacy', ['private']);
+export const boardItemKind = pgEnum('board_item_kind', [
+  'idea',
+  'product',
+  'ai_design',
+  'own_photo',
+  'note',
+  'colour_swatch',
+  'material_swatch',
+  'label',
+]);
+export const boardShareKind = pgEnum('board_share_kind', ['conversation', 'link']);
+
+/** A member's private board (migration 0015, MB-3, 21/08 A.5). */
+export const boards = pgTable('boards', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  ownerUserId: uuid('owner_user_id')
+    .notNull()
+    .references(() => users.id),
+  name: text('name').notNull(),
+  roomType: roomType('room_type'),
+  coverItemId: uuid('cover_item_id'),
+  coverFileId: uuid('cover_file_id').references(() => files.id, { onDelete: 'set null' }),
+  privacy: boardPrivacy('privacy').notNull().default('private'),
+  madeWithAi: boolean('made_with_ai').notNull().default(false),
+  layoutVersion: integer('layout_version').notNull().default(0),
+  lastEditedAt: tstz('last_edited_at').notNull().defaultNow(),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
+  deletedAt: tstz('deleted_at'),
+});
+
+/** One item on a board; the source is resolved on read (migration 0015, MB-3). */
+export const boardItems = pgTable('board_items', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  boardId: uuid('board_id')
+    .notNull()
+    .references(() => boards.id, { onDelete: 'cascade' }),
+  kind: boardItemKind('kind').notNull(),
+  portfolioImageId: uuid('portfolio_image_id').references(() => portfolioImages.id, {
+    onDelete: 'set null',
+  }),
+  productId: uuid('product_id'),
+  aiRunOutputId: uuid('ai_run_output_id'),
+  fileId: uuid('file_id').references(() => files.id, { onDelete: 'set null' }),
+  noteText: text('note_text'),
+  swatch: jsonb('swatch').$type<{ hex: string; name: string }>(),
+  labelText: text('label_text'),
+  snapshot: jsonb('snapshot').$type<BoardItemSnapshot>().notNull().default({}),
+  layout: jsonb('layout'),
+  sortOrder: integer('sort_order').notNull().default(0),
+  addedByUserId: uuid('added_by_user_id')
+    .notNull()
+    .references(() => users.id),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
+});
+
+/** A board shared into one conversation (link shares are not built, OD-12; migration 0015). */
+export const boardShares = pgTable('board_shares', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  boardId: uuid('board_id')
+    .notNull()
+    .references(() => boards.id, { onDelete: 'cascade' }),
+  kind: boardShareKind('kind').notNull(),
+  conversationId: uuid('conversation_id').references(() => conversations.id),
+  tokenHash: text('token_hash'),
+  createdBy: uuid('created_by')
+    .notNull()
+    .references(() => users.id),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  revokedAt: tstz('revoked_at'),
+});
+
 /** Tables owned by batch M1, in creation order. Used by the schema drift test. */
 export const M1_TABLES = [
   'users',
@@ -1244,6 +1339,9 @@ export const M10_VISUAL_FOUNDATION_TABLES = [
   'file_tags',
 ] as const;
 
+/** Tables created by migration 0015 (batch M10 boards, MB-3). */
+export const M10_BOARD_TABLES = ['boards', 'board_items', 'board_shares'] as const;
+
 export const ALL_TABLES = [
   ...M1_TABLES,
   ...M2_AUTH_TABLES,
@@ -1258,4 +1356,5 @@ export const ALL_TABLES = [
   ...M8_SAFETY_TABLES,
   ...M9_DEVICE_TABLES,
   ...M10_VISUAL_FOUNDATION_TABLES,
+  ...M10_BOARD_TABLES,
 ] as const;
