@@ -5,6 +5,8 @@ import {
   FIRST_REPLY_STATS_JOB,
   MEDIA_QUEUE,
   PROCESS_FILE_JOB,
+  REMOVAL_PURGE_JOB,
+  type RemovalPurgeData,
   Storage,
   VERIFICATION_SLA_JOB,
   type CropRenderData,
@@ -49,6 +51,9 @@ import {
   type PushProvider,
 } from './push/provider';
 import { FILE_PURGE_JOB, runFilePurge } from './media/purge-files';
+import { LICENCE_REVIEW_JOB, runLicenceReview } from './content/licence-review';
+import { runRemovalPurge } from './content/removal-purge';
+import { REMOVAL_SLA_SWEEP_JOB, runRemovalSlaSweep } from './content/removal-sla';
 import { PORTFOLIO_PURGE_JOB, runPortfolioPurge } from './media/purge-portfolio';
 import { FEATURES_BACKFILL_JOB, runFeaturesBackfill } from './media/backfill-features';
 import { runSizesBackfill, SIZES_BACKFILL_JOB } from './media/sizes-backfill';
@@ -124,6 +129,9 @@ async function main(): Promise<void> {
     [SIZES_BACKFILL_JOB, SCHEDULE.hourly],
     // MB-2 J-33: WebP rungs and image features for files processed before MB-2.
     [FEATURES_BACKFILL_JOB, SCHEDULE.hourly],
+    // MB-6: removal clocks every 15 minutes; J-34 licence review daily (exits while disabled).
+    [REMOVAL_SLA_SWEEP_JOB, SCHEDULE.every15min],
+    [LICENCE_REVIEW_JOB, SCHEDULE.daily],
     [LEAD_ERASURE_JOB, SCHEDULE.daily],
   ] as const) {
     await maintenance.upsertJobScheduler(
@@ -173,6 +181,16 @@ async function main(): Promise<void> {
         log.info({ job: job.name, ...result }, 'image features backfilled');
         return result;
       }
+      if (job.name === REMOVAL_SLA_SWEEP_JOB) {
+        const result = await runRemovalSlaSweep(db.sql);
+        log.info({ job: job.name, ...result }, 'removal sla sweep completed');
+        return result;
+      }
+      if (job.name === LICENCE_REVIEW_JOB) {
+        const result = await runLicenceReview(db.sql);
+        log.info({ job: job.name, ...result }, 'licence review sweep completed');
+        return result;
+      }
       if (job.name === LEAD_ERASURE_JOB) {
         const result = await runLeadErasure(db.sql);
         log.info({ job: job.name, ...result }, 'lead contacts erased');
@@ -199,13 +217,19 @@ async function main(): Promise<void> {
     { connection, concurrency: 1 },
   );
   // J-12: two files at a time keeps sharp's memory bounded on a small box.
-  const media = new Worker<ProcessFileData | CropRenderData>(
+  const media = new Worker<ProcessFileData | CropRenderData | RemovalPurgeData>(
     MEDIA_QUEUE,
     async (job) => {
       if (job.name === PROCESS_FILE_JOB) {
         const { fileId } = job.data as ProcessFileData;
         const outcome = await processFile({ sql: db.sql, storage, moderator, log }, fileId);
         log.info({ job: job.name, fileId, ...outcome }, 'file processed');
+        return outcome;
+      }
+      if (job.name === REMOVAL_PURGE_JOB) {
+        const data = job.data as RemovalPurgeData;
+        const outcome = await runRemovalPurge(db.sql, storage, data);
+        log.info({ job: job.name, fileId: data.fileId, ...outcome }, 'removal purge done');
         return outcome;
       }
       if (job.name === CROP_RENDER_JOB) {

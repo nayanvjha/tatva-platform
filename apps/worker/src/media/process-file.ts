@@ -21,6 +21,8 @@ import {
 } from './derivatives';
 import { computeFeatures, type Features } from './features';
 import { readMediaFeatures, readPhashThreshold } from './media-settings';
+import type { RightsFields, RightsSourceKind } from '@tatva/core';
+import { holdCheck, type HoldCheck } from '../content/fingerprint-hold';
 import { ModerationSetting, type ImageModerator } from './moderation';
 import { lockProjectsOfFile, runPortfolioHook, type PortfolioHookOutcome } from './portfolio-hook';
 
@@ -58,6 +60,9 @@ interface FileRow {
   size_bytes: number;
   sha256: string | null;
   scan_status: string;
+  /** MB-2 source kind and MB-6 rights record, for the J-12 holds (`content/fingerprint-hold.ts`). */
+  source_kind: RightsSourceKind;
+  rights: RightsFields | null;
 }
 
 export interface MediaDeps {
@@ -76,7 +81,7 @@ export interface MediaDeps {
 export async function processFile(deps: MediaDeps, fileId: string): Promise<ProcessOutcome> {
   const { sql, storage, log } = deps;
   const [file] = await sql<FileRow[]>`
-    SELECT id, purpose, storage_key, mime, size_bytes, sha256, scan_status
+    SELECT id, purpose, storage_key, mime, size_bytes, sha256, scan_status, source_kind, rights
     FROM files
     WHERE id = ${fileId} AND deleted_at IS NULL AND upload_completed_at IS NOT NULL`;
   if (!file || file.scan_status !== 'pending') return { result: 'skipped' };
@@ -184,6 +189,14 @@ export async function processFile(deps: MediaDeps, fileId: string): Promise<Proc
     }
   }
 
+  // MB-6: a re-upload of removed content, or a licensed or Tatva-owned file with an incomplete
+  // rights record, is held for staff whatever the moderator said (prompt 07 sections 5.4, 5.5).
+  let held: HoldCheck | null = null;
+  if (moderation !== 'not_applicable') {
+    held = await holdCheck(sql, file, features?.phash ?? null);
+    if (held.hold) moderation = 'flagged';
+  }
+
   // The file update and the J-12 portfolio hook commit together; projects are locked first,
   // as the API locks them (project row, then file row).
   let portfolio: PortfolioHookOutcome | undefined;
@@ -213,6 +226,13 @@ export async function processFile(deps: MediaDeps, fileId: string): Promise<Proc
     }
   });
   if (features) await flagDuplicates(deps, file.id, features.phash);
+  if (held?.hold) {
+    await sql`
+      INSERT INTO audit_log (actor_type, action, entity_type, entity_id, after)
+      VALUES ('system', 'media.held_on_upload', 'file', ${file.id},
+              ${JSON.stringify({ reasons: held.reasons, missing: held.missing })}::jsonb)`;
+    log.info({ fileId: file.id, reasons: held.reasons }, 'file held for staff');
+  }
   await storage.remove(incoming);
   // A crop saved while the photo was still being checked is rendered now (D-P6-20).
   if (file.purpose === 'portfolio') {
