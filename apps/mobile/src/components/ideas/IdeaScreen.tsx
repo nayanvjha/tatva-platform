@@ -20,6 +20,7 @@ import { ErrorState, Skeleton, useOffline } from '../States';
 import { StatusScreen } from '../StatusScreen';
 import { Text } from '../Text';
 import { IDEAS } from './copy';
+import { RelatedRail } from './RelatedRail';
 
 type Load =
   | { kind: 'loading' }
@@ -43,7 +44,7 @@ export function similarHref(idea: Pick<IdeaDetail, 'category' | 'locality'>) {
  * layout shift), tap for the full-screen viewer, "Photo n of m" among the project's photos in
  * Ideas, the maker with View profile, See the whole project, the room and style tags, the colours
  * measured from this photo, Save while boards are on, Message, and Find similar professionals.
- * The related-ideas slot stays empty until MB-6; Share stays hidden. Anything not eligible,
+ * The related rail is MB-5 (`RelatedRail`); Share stays hidden. Anything not eligible,
  * unknown or blocked reads the same "This idea isn't available", with no maker or project named.
  */
 export function IdeaScreen({ id }: { id: string }) {
@@ -255,8 +256,7 @@ function IdeaBody({
             onPress={() => router.push(similarHref(idea))}
           />
         </View>
-        {/* Related ideas (MB-6) reserve this slot; it renders nothing until then. */}
-        <View testID="idea-related-slot" />
+        <RelatedRail id={idea.id} />
       </View>
     </ScrollView>
   );

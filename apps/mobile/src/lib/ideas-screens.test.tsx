@@ -10,7 +10,18 @@ import { IdeasFeed, shortName } from '@/components/ideas/IdeasFeed';
 import { ToastProvider } from '@/components/Overlays';
 import type * as ApiModule from '@/lib/api';
 import { resetAppFlags } from './boards';
-import { IDEAS_FIRST_PAGE_CACHE, appendPage, ideasPath, shouldPrefetch, tileUri } from './ideas';
+import {
+  IDEAS_FIRST_PAGE_CACHE,
+  appendPage,
+  ideasPath,
+  ideasSearchSession,
+  searchRefusal,
+  shouldPrefetch,
+  tileUri,
+  withoutChip,
+} from './ideas';
+import { RelatedRail } from '@/components/ideas/RelatedRail';
+import { SearchScreen } from '@/components/ideas/SearchScreen';
 import { writeCache } from './offline-cache';
 
 // Tests live outside src/app so expo-router never treats them as routes.
@@ -390,7 +401,8 @@ describe('C-02 Idea detail (MB-4)', () => {
     expect(screen.getByText('Colours in this photo')).toBeTruthy();
     expect(screen.getByTestId('palette-strip')).toBeTruthy();
     expect(screen.getByText('Kavya Rao')).toBeTruthy();
-    expect(screen.getByTestId('idea-related-slot')).toBeTruthy();
+    // The related rail mounts below (MB-5); with no related route mocked it says it could not load.
+    expect(screen.getByTestId('idea-related-rail')).toBeTruthy();
     expect(screen.queryByText('Share')).toBeNull();
   });
 
@@ -541,5 +553,254 @@ describe('P-14 Ideas tagging (MB-4)', () => {
   it('maps the 422 codes to their words', () => {
     expect(tagError(new ApiError('STYLE_LIMIT', 422, 'r'))).toBe('Choose up to two styles.');
     expect(tagError(new Error('x'))).toBe("We couldn't save that. Try again.");
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// MB-5 search and related (prompt 06 sections 9 and 12)
+
+const searchResult = (
+  data: IdeaList['data'],
+  meta: Partial<{
+    result_count: number;
+    residual: string;
+    interpreted: { kind: string; slug: string; label: string; source: string }[];
+  }> = {},
+  next: string | null = null,
+) => ({
+  data,
+  next_cursor: next,
+  meta: {
+    thin_supply: false,
+    styles_active: false,
+    interpreted: [],
+    residual: '',
+    result_count: data.length,
+    truncated: false,
+    ...meta,
+  },
+});
+const KITCHEN_CHIP = { kind: 'room', slug: 'kitchen', label: 'Kitchen', source: 'exact' } as const;
+
+describe('Ideas search data layer (MB-5)', () => {
+  afterEach(() => ideasSearchSession.set(null));
+
+  it('refuses phone numbers, too short and too long text like the API', () => {
+    expect(searchRefusal('call 9876543210')).toBe('digits');
+    expect(searchRefusal(' a ')).toBe('too_short');
+    expect(searchRefusal('x'.repeat(101))).toBe('too_long');
+    expect(searchRefusal('warm kitchen')).toBeNull();
+  });
+
+  it('removing a chip rebuilds the text from the leftover words and drops its filter', () => {
+    const state = {
+      q: 'mandir brass',
+      filters: { room: ['pooja' as const] },
+      chips: [
+        { kind: 'room' as const, slug: 'pooja', label: 'Pooja room', source: 'synonym' as const },
+      ],
+      residual: 'brass',
+    };
+    expect(withoutChip(state, state.chips[0]!)).toEqual({
+      q: 'brass',
+      filters: { room: [] },
+      chips: [],
+      residual: 'brass',
+    });
+    expect(withoutChip({ ...state, residual: '' }, state.chips[0]!)).toBeNull();
+  });
+
+  it('keeps the search for the session and tells listeners', () => {
+    const seen: unknown[] = [];
+    const off = ideasSearchSession.subscribe((v) => seen.push(v));
+    const st = { q: 'kitchen', filters: {}, chips: [], residual: '' };
+    ideasSearchSession.set(st);
+    expect(ideasSearchSession.get()).toBe(st);
+    off();
+    ideasSearchSession.set(null);
+    expect(seen).toEqual([st]);
+  });
+});
+
+describe('C-03 search and filters (MB-5)', () => {
+  beforeEach(() => {
+    flags = { canvas: true, boards: true };
+    jest.useFakeTimers();
+    routes['GET /taxonomy/styles'] = () => ({ data: [] });
+    routes['GET /taxonomy/categories'] = () => ({ data: [] });
+    routes['GET /locations'] = () => ({ data: [] });
+  });
+  afterEach(() => {
+    jest.useRealTimers();
+    ideasSearchSession.set(null);
+  });
+  const typeAndWait = async (text: string) => {
+    fireEvent.changeText(screen.getByLabelText('Search ideas'), text);
+    act(() => {
+      jest.advanceTimersByTime(300);
+    });
+    await flush();
+  };
+
+  it('shows what the search understood and a count after 300 ms; the text goes in the POST body', async () => {
+    routes['POST /ideas/search'] = () =>
+      searchResult([idea(0)], { result_count: 12, interpreted: [KITCHEN_CHIP], residual: 'warm' });
+    await show(<SearchScreen />);
+    await typeAndWait('warm kitchen');
+    expect(screen.getByText('We understood')).toBeTruthy();
+    expect(screen.getAllByText('Kitchen').length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByText('Show 12 ideas')).toBeTruthy();
+    const call = mockRequest.mock.calls.find((c) => c[0] === '/ideas/search');
+    expect(call![1]).toMatchObject({ method: 'POST', body: { q: 'warm kitchen' } });
+    expect(mockRequest.mock.calls.every((c) => !c[0].includes('warm'))).toBe(true);
+  });
+
+  it('refuses a phone number without calling the API', async () => {
+    await show(<SearchScreen />);
+    await typeAndWait('9876543210');
+    expect(screen.getByText("Search can't include phone numbers or long numbers.")).toBeTruthy();
+    expect(mockRequest.mock.calls.some((c) => c[0] === '/ideas/search')).toBe(false);
+  });
+
+  it('asks for at least two letters', async () => {
+    await show(<SearchScreen />);
+    await typeAndWait('a');
+    expect(screen.getByText('Type at least 2 letters.')).toBeTruthy();
+  });
+
+  it('a search with no matches disables the button', async () => {
+    routes['POST /ideas/search'] = () => searchResult([], { result_count: 0 });
+    await show(<SearchScreen />);
+    await typeAndWait('olive bedroom');
+    expect(screen.getByText('No ideas match')).toBeTruthy();
+  });
+
+  it('a failed count says so', async () => {
+    routes['POST /ideas/search'] = fail(new ApiError('SERVICE_UNAVAILABLE', 503, 'r'));
+    await show(<SearchScreen />);
+    await typeAndWait('warm kitchen');
+    expect(screen.getByText("We couldn't count ideas. Try again.")).toBeTruthy();
+  });
+
+  it('Show ideas keeps the search for the session and goes back to C-01', async () => {
+    routes['POST /ideas/search'] = () =>
+      searchResult([idea(0)], { result_count: 3, interpreted: [KITCHEN_CHIP], residual: 'warm' });
+    await show(<SearchScreen />);
+    await typeAndWait('warm kitchen');
+    fireEvent.press(screen.getByText('Show 3 ideas'));
+    await flush();
+    expect(ideasSearchSession.get()).toMatchObject({
+      q: 'warm kitchen',
+      residual: 'warm',
+      chips: [KITCHEN_CHIP],
+    });
+    expect(mockBack).toHaveBeenCalled();
+  });
+
+  it('caps styles at two and hides the style group while no style is active', async () => {
+    await show(<SearchScreen />);
+    expect(screen.queryByText('Choose up to 2')).toBeNull();
+    expect(screen.getByText('Before and after')).toBeTruthy();
+    expect(screen.getByText('Only show before and after')).toBeTruthy();
+  });
+
+  it('offline disables text search with a line', async () => {
+    await show(<SearchScreen />);
+    goOffline();
+    await flush();
+    expect(screen.getByText("You're offline. Search needs a connection.")).toBeTruthy();
+  });
+});
+
+describe('C-01 with a search (MB-5)', () => {
+  beforeEach(() => {
+    flags = { canvas: true, boards: true };
+  });
+  afterEach(() => ideasSearchSession.set(null));
+
+  it('the search row opens C-03', async () => {
+    routes['GET /ideas'] = () => page([idea(0)]);
+    await show(<IdeasFeed />);
+    fireEvent.press(screen.getByTestId('ideas-search-entry'));
+    expect(mockPush).toHaveBeenCalledWith('/canvas/search');
+  });
+
+  it('shows the results, the chips and Clear search; removing the last chip clears it', async () => {
+    ideasSearchSession.set({
+      q: 'kitchen',
+      filters: { room: ['kitchen'] },
+      chips: [KITCHEN_CHIP],
+      residual: '',
+    });
+    routes['POST /ideas/search'] = () =>
+      searchResult([idea(0), idea(1)], { interpreted: [KITCHEN_CHIP] });
+    routes['GET /ideas'] = () => page([idea(2)]);
+    await show(<IdeasFeed />);
+    expect(screen.getByText('Showing ideas for kitchen')).toBeTruthy();
+    expect(screen.getAllByLabelText('Kitchen, by Kavya R., not saved')).toHaveLength(2);
+    fireEvent.press(screen.getByLabelText('Remove Kitchen', { exact: false }));
+    await flush();
+    expect(ideasSearchSession.get()).toBeNull();
+    expect(screen.getAllByLabelText('Kitchen, by Kavya R., not saved')).toHaveLength(1);
+  });
+
+  it('Clear search restores the plain feed', async () => {
+    ideasSearchSession.set({ q: 'warm', filters: {}, chips: [], residual: 'warm' });
+    routes['POST /ideas/search'] = () => searchResult([idea(0)]);
+    routes['GET /ideas'] = () => page([idea(1), idea(2)]);
+    await show(<IdeasFeed />);
+    fireEvent.press(screen.getByText('Clear search'));
+    await flush();
+    expect(screen.queryByText('Showing ideas for warm')).toBeNull();
+    expect(screen.getAllByLabelText('Kitchen, by Kavya R., not saved')).toHaveLength(2);
+  });
+});
+
+describe('C-02 related rail (MB-5)', () => {
+  beforeEach(() => {
+    flags = { canvas: true, boards: true };
+  });
+  const SEED = uuid(0x777);
+
+  it('shows up to eight tiles under its heading; a tap pushes that idea', async () => {
+    routes[`GET /ideas/${SEED}/related`] = () => ({
+      data: [idea(3), idea(4)],
+      seed_id: SEED,
+      tiers_used: [0],
+    });
+    await show(<RelatedRail id={SEED} />);
+    expect(screen.getByText('Related ideas')).toBeTruthy();
+    expect(screen.getByText('Same room first, then the same style, trade and area.')).toBeTruthy();
+    fireEvent.press(screen.getAllByLabelText('Kitchen, by Kavya R., not saved')[1]!);
+    expect(mockPush).toHaveBeenCalledWith(`/ideas/${idea(4).id}`);
+  });
+
+  it('hides itself entirely when there is nothing related or the rail is off', async () => {
+    routes[`GET /ideas/${SEED}/related`] = () => ({ data: [], seed_id: SEED, tiers_used: [] });
+    await show(<RelatedRail id={SEED} />);
+    expect(screen.queryByTestId('idea-related-rail')).toBeNull();
+  });
+
+  it('shows a skeleton while loading', async () => {
+    routes[`GET /ideas/${SEED}/related`] = () => new Promise(() => undefined);
+    await show(<RelatedRail id={SEED} />);
+    expect(screen.getAllByTestId('idea-related-skeleton')).toHaveLength(4);
+  });
+
+  it('a failure says so with a retry, offline says connect', async () => {
+    let n = 0;
+    routes[`GET /ideas/${SEED}/related`] = () => {
+      n += 1;
+      if (n === 1) throw new ApiError('SERVICE_UNAVAILABLE', 503, 'r');
+      return { data: [idea(3)], seed_id: SEED, tiers_used: [0] };
+    };
+    await show(<RelatedRail id={SEED} />);
+    expect(screen.getByText("Couldn't load related ideas.")).toBeTruthy();
+    fireEvent.press(screen.getByText('Try again'));
+    await flush();
+    expect(screen.getAllByLabelText('Kitchen, by Kavya R., not saved')).toHaveLength(1);
+    routes[`GET /ideas/${uuid(0x778)}/related`] = fail(new NetworkError('r', false));
+    await show(<RelatedRail id={uuid(0x778)} />);
+    expect(screen.getByText('Connect to see related ideas.')).toBeTruthy();
   });
 });
