@@ -36,6 +36,7 @@ Source of truth: `TATVA-DOCS/15-SOLO-EXECUTION/TATVA_DEVELOPMENT_SPECIFICATION_v
 | P17 Stores and launch | Listings, review, staged rollout | 4.5 | Planned |
 | MB-3 Moodboard core (Amendment A) | Private boards, save from H-34, palette, share into one conversation, read-only shared view; behind `features.boards` | 3 | Built on branch `mb-3-boards`, not merged; TestFlight walk pending merge and W1 (`docs/phase-mb-3-implementation.md`) |
 | MB-4 Ideas feed (Amendment A) | Ideas feed C-01 in the Canvas tab, idea detail C-02, P-14 Ideas tagging; one `ideas` view holds eligibility; behind `features.canvas` | 4 | Built on branch `mb-4-ideas-feed`, not merged; TestFlight walk pending merge and W1 (`docs/phase-mb-4-implementation.md`) |
+| MB-5 Search and related (Amendment A) | `POST /ideas/search` (dictionary chips plus trigram text), `GET /ideas/{id}/related` (four tiers), C-03 search and filters, search results on C-01, related rail on C-02; evaluation set and rating round scripts | 2 | Built on branch `mb-5-search-related`, not merged; rating round and TestFlight walk pending merge, W1 and staff raters |
 
 ## Order inside the first two weeks (spec §17)
 
