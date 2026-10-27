@@ -11,6 +11,7 @@ import { useEffect } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppStatusGate } from '@/components/AppStatusGate';
 import { ToastProvider } from '@/components/Overlays';
+import { PushManager } from '@/components/notifications/PushManager';
 import { OfflineBanner } from '@/components/States';
 import { SystemNotices } from '@/components/SystemNotices';
 import { AppStatusProvider } from '@/lib/app-status';
@@ -64,6 +65,7 @@ function RootLayout() {
                   }}
                 />
               </Stack>
+              <PushManager />
               <OfflineBanner />
               <SystemNotices />
             </ToastProvider>

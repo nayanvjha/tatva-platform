@@ -1,0 +1,20 @@
+# Part 6 (P11 phase 6.6): open the app from a notification on a cold start and land on M-02.
+# Written, not run (founder rule, 24 Oct 2026). The founder walks it on the iPhone (TestFlight)
+# and on an Android phone (the preview APK) with staging-act.mjs as the professional
+# (PART-6-TEST-SCRIPT.md, section B). Maestro cannot post a real push, so it opens the same deep
+# link the push carries (`/messages/{id}`), which is the path the tap handler takes.
+#
+# Run (signed in as a homeowner with a conversation THREAD from PRO):
+#   maestro test -e THREAD="<conversation id>" -e PRO="Meera Shah" -e TEXT="Thursday works." \
+#     apps/mobile/.maestro/push-deep-link.yaml
+# Android: notifications arrive on the "Messages" channel; iPhone: as an active alert.
+appId: in.tatva.app.development
+env:
+  METRO: http%3A%2F%2F127.0.0.1%3A8081
+---
+- stopApp
+- openLink: 'tatva:///messages/${THREAD}'
+- extendedWaitUntil:
+    visible: '${TEXT}'
+    timeout: 20000
+- assertVisible: '${PRO}'

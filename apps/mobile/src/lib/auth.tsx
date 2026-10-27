@@ -11,6 +11,7 @@ import {
   type ReactNode,
 } from 'react';
 import { api, ApiError } from './api';
+import { unregisterDevice } from './push';
 import { sessionStore } from './session/store';
 import { signInFlow } from './sign-in-flow';
 
@@ -87,6 +88,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const signOut = useCallback(async () => {
+    // This phone stops getting pushes first, even if the logout call then fails (P11).
+    await unregisterDevice();
     try {
       await api.request('/auth/logout', { method: 'POST', schema: NoContent });
     } catch {

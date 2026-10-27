@@ -31,3 +31,30 @@ jest.mock('@react-native-community/netinfo', () => {
     __emit: (s: { isConnected: boolean; isInternetReachable: boolean }) => listener?.(s),
   };
 });
+
+// P11 push: the native modules are mocked for every suite; tests drive them through these fns.
+jest.mock('expo-notifications', () => ({
+  AndroidImportance: { HIGH: 4, DEFAULT: 3 },
+  IosAuthorizationStatus: { NOT_DETERMINED: 0, DENIED: 1, AUTHORIZED: 2, PROVISIONAL: 3 },
+  PermissionStatus: { GRANTED: 'granted', DENIED: 'denied', UNDETERMINED: 'undetermined' },
+  setNotificationChannelAsync: jest.fn(() => Promise.resolve(null)),
+  getPermissionsAsync: jest.fn(() =>
+    Promise.resolve({ status: 'undetermined', canAskAgain: true, granted: false }),
+  ),
+  requestPermissionsAsync: jest.fn(() =>
+    Promise.resolve({ status: 'granted', canAskAgain: true, granted: true }),
+  ),
+  getExpoPushTokenAsync: jest.fn(() =>
+    Promise.resolve({ type: 'expo', data: 'ExponentPushToken[test-jest]' }),
+  ),
+  setNotificationHandler: jest.fn(),
+  addPushTokenListener: jest.fn(() => ({ remove: jest.fn() })),
+  addNotificationReceivedListener: jest.fn(() => ({ remove: jest.fn() })),
+  addNotificationResponseReceivedListener: jest.fn(() => ({ remove: jest.fn() })),
+  getLastNotificationResponseAsync: jest.fn(() => Promise.resolve(null)),
+}));
+jest.mock('expo-device', () => ({ isDevice: true, osVersion: '17.5' }));
+jest.mock('expo-application', () => ({
+  nativeApplicationVersion: '0.2.0',
+  nativeBuildVersion: '6',
+}));

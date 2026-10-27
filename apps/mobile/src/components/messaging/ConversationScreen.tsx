@@ -3,6 +3,7 @@ import { containsPhoneNumber } from '@tatva/core';
 import { router, useFocusEffect } from 'expo-router';
 import { Copy, Flag, MessageCircle, SearchX, Video } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { offerPushPrompt, setOpenThread } from '@/lib/push';
 import {
   KeyboardAvoidingView,
   Linking,
@@ -83,6 +84,24 @@ export function ConversationScreen({ id, from }: { id: string; from: string | nu
   const pro = viewer === 'professional';
 
   useOpenedEvent(d, viewer, from);
+  // P11: no push banner for the thread on screen; A-08 at its two moments (PART-6/03).
+  useEffect(() => {
+    if (!focused) return undefined;
+    setOpenThread(id);
+    return () => setOpenThread(null);
+  }, [id, focused]);
+  const offerFor = d
+    ? pro
+      ? d.status === 'new'
+        ? 'first_enquiry_opened'
+        : null
+      : d.origin === 'enquiry'
+        ? 'enquiry_sent'
+        : null
+    : null;
+  useEffect(() => {
+    if (offerFor) offerPushPrompt(pro ? 'professional' : 'homeowner', offerFor);
+  }, [offerFor, pro]);
   const back = () => (router.canGoBack() ? router.back() : router.replace('/messages'));
 
   if (thread.status === 'not_found') {

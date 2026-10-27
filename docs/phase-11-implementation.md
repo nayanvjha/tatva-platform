@@ -20,7 +20,7 @@ People hear from Tatva when the app is closed, and every notice has a home insid
 | 6.3 | Outbox and push worker (T13 to T17) | IMPLEMENTED |
 | 6.4 | Every notice wired (T18 to T22) | IMPLEMENTED |
 | 6.5 | Kit (T23 to T28) | IMPLEMENTED |
-| 6.6 | Push on Android and iPhone (T29 to T34) | NOT STARTED |
+| 6.6 | Push on Android and iPhone (T29 to T34) | IMPLEMENTED |
 | 6.7 | A-13, A-19, bell (T35 to T38) | NOT STARTED |
 | 6.8 | Verify, deploy, both builds, records (T39 to T46) | NOT STARTED |
 
@@ -145,3 +145,21 @@ Copy is in `components/notifications/copy.ts`, exact from PART-6/03. Tests: `com
 
 - `notificationsApi.registerDevice` takes `RegisterDevice`; `refreshBell` is what a received push calls.
 - `A08Sheet` takes `onAllow`, `onNotNow` and `onOpenSettings`, so the permission flow lives in `lib/push.ts`.
+
+## Phase 6.6 (27 October 2026): push on Android and iPhone
+
+| Task | What was built | Where |
+|---|---|---|
+| T29 | expo-notifications, expo-device, expo-application; app.config: the notifications plugin (icon, brand colour, default channel `general`), `android.googleServicesFile` from the EAS file variable `GOOGLE_SERVICES_JSON` when set, version 0.2.0; `google-services.json` ignored; resolved-config test | `app.config.ts`, `src/lib/app-config.test.ts` |
+| T30 | `lib/push.ts`: Android channels (messages high, account, general), installation id in secure storage, `registerDevice` on launch, foreground and token change with or without a token, permission mapping (provisional on iPhone), `requestPermission`, `unregisterDevice` before sign-out | `src/lib/push.ts`, `src/lib/auth.tsx` |
+| T31 | A-08 triggers and timing (D-P11-42) with `push_permission_prompted` and `push_permission_result` | `PushManager.tsx`, `ConversationScreen.tsx`, `DocumentsScreen.tsx` |
+| T32 | Foreground banner off for the open thread; taps from cold and warm starts through `planTap` (unknown payloads open A-13, signed out signs in then opens, the other role asks first, consent and deletion gates win, NTF-70 opens the store or `/app/update`); mark read, `notification_opened` | `src/lib/push.ts`, `src/components/notifications/PushManager.tsx`, `src/app/app/update.tsx` |
+| T33 | Version 0.2.0 (D-P11-39); A-16 re-reads on launch and foreground (D-P11-41) | `app.config.ts`, `package.json` |
+| T34 | `push-deep-link.yaml` (written, `maestro check-syntax` OK, not run) | `apps/mobile/.maestro` |
+
+Tests: `src/lib/push.test.ts` (21, every flow on Android and iOS), `src/lib/app-config.test.ts` (2).
+
+### For phase 6.7
+
+- `deviceState()` gives A-19 its status row; `offerPushPrompt(side, 'a19')` opens A-08 (or the denied variant) from A-19.
+- `setOpenThread` is set by M-02; `bellRead` and `refreshBell` keep the bell right after reading.

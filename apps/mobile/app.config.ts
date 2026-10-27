@@ -7,18 +7,19 @@ import type { ConfigContext, ExpoConfig } from 'expo/config';
  * The page background from the source tokens. Read from the JSON (not the built @tatva/tokens
  * package) because EAS evaluates this file right after install, before any workspace builds.
  */
-function pageBackground(projectRoot: string): string {
+function token(projectRoot: string, path: string): string {
   type Node = { $value?: string; [key: string]: unknown };
   const source = JSON.parse(
     readFileSync(join(projectRoot, '../../packages/tokens/src/tatva-tokens.json'), 'utf8'),
   ) as Node;
-  const at = (path: string): Node =>
-    path.split('.').reduce<Node>((node, key) => node[key] as Node, source);
-  let value = at('semantic.bg.page').$value ?? '';
+  const at = (p: string): Node =>
+    p.split('.').reduce<Node>((node, key) => node[key] as Node, source);
+  let value = at(path).$value ?? '';
   while (value.startsWith('{')) value = at(value.slice(1, -1)).$value ?? '';
-  if (!/^#[0-9A-Fa-f]{6}$/.test(value)) throw new Error('semantic.bg.page did not resolve');
+  if (!/^#[0-9A-Fa-f]{6}$/.test(value)) throw new Error(`${path} did not resolve`);
   return value;
 }
+const pageBackground = (projectRoot: string) => token(projectRoot, 'semantic.bg.page');
 
 /**
  * The three font files the app uses, from the @expo-google-fonts packages already installed,
@@ -41,6 +42,12 @@ function fontFiles(projectRoot: string): string[] {
 const APP_ENV = process.env.APP_ENV ?? 'development';
 const suffix = APP_ENV === 'production' ? '' : `.${APP_ENV}`;
 const projectId = process.env.EAS_PROJECT_ID;
+/**
+ * Firebase config for FCM on Android (C-22, D-P11-19): an EAS file variable whose value is the
+ * path EAS writes the file to. Never committed; without it the app builds and runs, registers its
+ * device with no token, and Android pushes start once the founder adds the file and rebuilds.
+ */
+const googleServicesFile = process.env.GOOGLE_SERVICES_JSON;
 
 export default ({ config, projectRoot }: ConfigContext): ExpoConfig => {
   const background = pageBackground(projectRoot);
@@ -49,7 +56,9 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig => {
     name: APP_ENV === 'production' ? 'Tatva' : `Tatva (${APP_ENV})`,
     slug: 'tatva',
     owner: process.env.EAS_OWNER,
-    version: '0.1.0',
+    // 0.2.0 carries the push native module (C-26): an over-the-air update must target runtime 0.2.0,
+    // so it never reaches a 0.1.x binary that lacks expo-notifications.
+    version: '0.2.0',
     scheme: 'tatva',
     orientation: 'portrait',
     userInterfaceStyle: 'light',
@@ -70,7 +79,9 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig => {
         backgroundColor: background,
       },
       package: `in.tatva.app${suffix}`,
+      ...(googleServicesFile ? { googleServicesFile } : {}),
       // Only what P1 needs; camera and photo permissions are requested at use (P5).
+      // POST_NOTIFICATIONS (Android 13 and later) is added by the expo-notifications plugin.
       permissions: ['INTERNET', 'ACCESS_NETWORK_STATE'],
       blockedPermissions: [
         'android.permission.READ_EXTERNAL_STORAGE',
@@ -81,6 +92,16 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig => {
       // Routes live in src/app; Metro otherwise looks for ./app and bundles an empty route tree.
       ['expo-router', { root: './src/app' }],
       'expo-secure-store',
+      [
+        // Push on Android and iPhone from the first build (D-P11-18): FCM through
+        // googleServicesFile, APNs through the entitlement EAS signs with.
+        'expo-notifications',
+        {
+          icon: './assets/notification-icon.png',
+          color: token(projectRoot, 'semantic.action.primary.bg'),
+          defaultChannel: 'general',
+        },
+      ],
       ['expo-font', { fonts: fontFiles(projectRoot) }],
       [
         // Photos for the profile image and portfolio (P5). No microphone: the app never records video.
