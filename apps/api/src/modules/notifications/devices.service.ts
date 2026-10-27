@@ -67,6 +67,17 @@ export class DevicesService {
     });
   }
 
+  async list(userId: string): Promise<Device[]> {
+    const rows = (await this.db.db.execute(sql`
+      SELECT id, platform::text AS platform, push_token IS NOT NULL AS has_push_token,
+             os_permission::text AS os_permission, app_version,
+             to_char(last_seen_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS last_seen_at,
+             false AS inserted
+        FROM devices WHERE user_id = ${userId}
+       ORDER BY last_seen_at DESC, id`)) as unknown as DeviceRow[];
+    return rows.map(toDevice);
+  }
+
   /** Own rows only: another member's id answers 404 like a missing one (no existence leak). */
   async remove(userId: string, id: string): Promise<void> {
     const rows = (await this.db.db.execute(sql`

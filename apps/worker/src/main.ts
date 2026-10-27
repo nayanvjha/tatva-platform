@@ -23,7 +23,7 @@ import { PURGE_JOB, runPurge } from './jobs/purge';
 import {
   duePushIds,
   enqueuePush,
-  PUSH_ATTEMPTS,
+  isDeadLetter,
   PUSH_CHANNEL,
   PUSH_JOB,
   PUSH_RECEIPTS_JOB,
@@ -277,9 +277,7 @@ async function main(): Promise<void> {
     { connection, concurrency: 5 },
   );
   push.on('failed', (job, err) => {
-    const final = job
-      ? job.attemptsMade >= PUSH_ATTEMPTS || err.name === 'UnrecoverableError'
-      : false;
+    const final = job ? isDeadLetter(job.attemptsMade, err.name) : false;
     if (!final) {
       log.warn({ job: job?.name, deliveryId: job?.id, attempt: job?.attemptsMade }, 'push retry');
       return;

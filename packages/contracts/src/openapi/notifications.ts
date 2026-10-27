@@ -2,6 +2,7 @@ import type { OpenAPIRegistry, ResponseConfig } from '@asteasolutions/zod-to-ope
 import {
   Badges,
   Device,
+  DeviceList,
   MarkNotificationsRead,
   NotificationList,
   NotificationPreferences,
@@ -65,6 +66,19 @@ export function registerNotifications(
       401: error('Signed out'),
     },
   });
+  registry.registerPath({
+    method: 'get',
+    path: '/me/devices',
+    operationId: 'listDevices',
+    summary: "The caller's installations with platform, version and whether a token is held",
+    tags,
+    security: session,
+    responses: {
+      200: ok('Devices', registry.register('DeviceList', DeviceList)),
+      401: error('Signed out'),
+    },
+  });
+
   registry.registerPath({
     method: 'post',
     path: '/me/devices',

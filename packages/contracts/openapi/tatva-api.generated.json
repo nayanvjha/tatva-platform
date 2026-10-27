@@ -7630,6 +7630,62 @@
           "conversations_with_unread"
         ],
         "additionalProperties": false
+      },
+      "DeviceList": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "platform": {
+                  "type": "string",
+                  "enum": [
+                    "android",
+                    "ios"
+                  ]
+                },
+                "has_push_token": {
+                  "type": "boolean"
+                },
+                "os_permission": {
+                  "type": "string",
+                  "enum": [
+                    "granted",
+                    "denied",
+                    "undetermined",
+                    "provisional"
+                  ]
+                },
+                "app_version": {
+                  "type": "string"
+                },
+                "last_seen_at": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              },
+              "required": [
+                "id",
+                "platform",
+                "has_push_token",
+                "os_permission",
+                "app_version",
+                "last_seen_at"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "additionalProperties": false
       }
     },
     "parameters": {}
@@ -14638,6 +14694,56 @@
       }
     },
     "/me/devices": {
+      "get": {
+        "operationId": "listDevices",
+        "summary": "The caller's installations with platform, version and whether a token is held",
+        "tags": [
+          "Notifications"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Devices",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Signed out",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
       "post": {
         "operationId": "registerDevice",
         "summary": "Register this installation on every launch, with or without a push token",

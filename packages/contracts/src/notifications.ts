@@ -98,6 +98,10 @@ export const Device = z
   .strict();
 export type Device = z.infer<typeof Device>;
 
+/** `GET /me/devices` (P11 6.8): the caller's installations, newest first; never a token. */
+export const DeviceList = z.object({ data: z.array(Device) }).strict();
+export type DeviceList = z.infer<typeof DeviceList>;
+
 /** One group row of A-19 (C-5, D-P11-06): only `messages` can be turned off. */
 export const PreferenceGroup = z
   .object({

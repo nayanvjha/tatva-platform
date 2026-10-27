@@ -71,6 +71,7 @@ describe('route coverage', () => {
       'GET /api/v1/me/badges session',
       'GET /api/v1/me/consents session',
       'GET /api/v1/me/deletion-preview session',
+      'GET /api/v1/me/devices session',
       'GET /api/v1/me/homeowner-profile session',
       'GET /api/v1/me/notification-preferences session',
       'GET /api/v1/notifications session',

@@ -15,6 +15,7 @@ import {
 import {
   type Badges,
   type Device,
+  type DeviceList,
   HEADER,
   type NotificationPreferences,
   PreferencesQuery,
@@ -42,6 +43,12 @@ export class MeNotificationsController {
     private readonly devices: DevicesService,
     private readonly preferences: PreferencesService,
   ) {}
+
+  @Get('devices')
+  @Access({ realm: 'app', auth: 'session', states: DEVICE_STATES, role: 'any' })
+  async listDevices(@CurrentUser() actor: UserActor): Promise<DeviceList> {
+    return { data: await this.devices.list(actor.userId) };
+  }
 
   @Post('devices')
   @Access({ realm: 'app', auth: 'session', states: DEVICE_STATES, role: 'any' })

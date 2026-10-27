@@ -2,7 +2,14 @@
 // Run: pnpm test:scripts (part of pnpm check)
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { baseUrl, parseArgs, parseCommand, STAGING_HOST, UsageError } from './staging-act.mjs';
+import {
+  baseUrl,
+  notifyUpdateCommand,
+  parseArgs,
+  parseCommand,
+  STAGING_HOST,
+  UsageError,
+} from './staging-act.mjs';
 
 const as = (...words) => parseArgs(['--as', '9000000002', ...words]);
 
@@ -125,5 +132,23 @@ describe('staging-act arguments', () => {
       ['role', 'staff'],
     ])
       assert.throws(() => parseCommand(words), UsageError, words.join(' '));
+  });
+});
+
+describe('staging-act P11 commands', () => {
+  it('devices needs a test number; notify-update needs none and only prints', () => {
+    assert.deepEqual(parseCommand(['devices']), { command: 'devices' });
+    assert.throws(() => parseArgs(['devices']), UsageError);
+    const a = parseArgs(['notify-update', 'all', '0.2.0']);
+    assert.equal(a.command, 'notify-update');
+    assert.equal(a.phone, undefined);
+    assert.match(notifyUpdateCommand(a), /--platform all --below 0\.2\.0/);
+    assert.doesNotMatch(notifyUpdateCommand(a), /--send --/);
+  });
+
+  it('notify-update refuses a bad platform or version', () => {
+    assert.throws(() => parseCommand(['notify-update', 'web', '0.2.0']), UsageError);
+    assert.throws(() => parseCommand(['notify-update', 'ios', 'v2']), UsageError);
+    assert.throws(() => parseCommand(['notify-update', 'ios']), UsageError);
   });
 });

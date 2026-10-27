@@ -291,3 +291,12 @@ export async function enqueuePush(queue: Queue, ids: string[]): Promise<number> 
   }
   return added;
 }
+
+/**
+ * The dead-letter alarm (P11.9-3): a push job is dead when BullMQ has spent its attempts or the job
+ * threw UnrecoverableError (the final provider failure). main.ts logs "push dead letter" with the
+ * failed-set count, which the log alert counts.
+ */
+export function isDeadLetter(attemptsMade: number, errorName: string): boolean {
+  return attemptsMade >= PUSH_ATTEMPTS || errorName === 'UnrecoverableError';
+}

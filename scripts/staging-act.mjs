@@ -19,6 +19,8 @@
 //   node scripts/staging-act.mjs --as 9000000002 report 1 person spam
 //   node scripts/staging-act.mjs --as 9000000002 report 1 last other Asked me to pay in cash.
 //   node scripts/staging-act.mjs --as 9000000003 report-project <project_id> copyright
+//   node scripts/staging-act.mjs --as 9000000002 devices    (P11: your installations, never a token)
+//   node scripts/staging-act.mjs notify-update all 0.2.0     (P11: prints the staff dry-run command)
 //   node scripts/staging-act.mjs --as 9000000002 shell      (one sign-in, many commands)
 //
 // A conversation is its number in the last `list` (1 is the newest), or its id. The test code is
@@ -53,6 +55,8 @@ const COMMANDS = [
   'unblock',
   'report',
   'report-project',
+  'devices',
+  'notify-update',
   'shell',
   'help',
 ];
@@ -99,10 +103,21 @@ export function parseArgs(argv) {
   const [command = 'help', ...words] = rest;
   if (command === 'help') return { command, base, phone };
   if (!COMMANDS.includes(command)) throw new UsageError(`Unknown command "${command}".`);
+  // The update notice is staff only: this prints the command, it signs nobody in.
+  if (command === 'notify-update') return { base, ...parseCommand([command, ...words]) };
   if (!phone || !TEST_NUMBERS.test(phone)) {
     throw new UsageError('Give a staging test number with --as, for example --as 9000000002.');
   }
   return { phone, base, ...parseCommand([command, ...words]) };
+}
+
+/** The staff-only dry run on staging (P11 6.8); add --send and --by to send. Prints, never runs. */
+export function notifyUpdateCommand({ platform, below }) {
+  return [
+    'Run as staff on staging (dry run: counts only):',
+    `  railway ssh --service api --environment staging -- node dist/cli/notify-update.js --by <staff email> --platform ${platform} --below ${below}`,
+    'Add --send to write the NTF-70 notices.',
+  ].join('\n');
 }
 
 /** One command's words (also used line by line in `shell`). */
@@ -169,6 +184,17 @@ export function parseCommand(words) {
       if (!['homeowner', 'professional'].includes(rest[0]))
         throw new UsageError('Role is homeowner or professional.');
       return { command, role: rest[0] };
+    case 'devices':
+      return { command };
+    case 'notify-update': {
+      const usage = 'notify-update <android|ios|all> <below version>';
+      need(2, usage);
+      if (!['android', 'ios', 'all'].includes(rest[0]))
+        throw new UsageError(`Platform is android, ios or all. Usage: ${usage}`);
+      if (!/^[0-9]{1,4}(\.[0-9]{1,4}){0,3}$/.test(rest[1]))
+        throw new UsageError(`A version such as 0.2.0. Usage: ${usage}`);
+      return { command, platform: rest[0], below: rest[1] };
+    }
     case 'shell':
     case 'help':
       return { command };
@@ -328,6 +354,17 @@ async function run(api, action, state) {
       for (const b of page.data) console.log(`${b.display_name} · ${b.user_id}`);
       return;
     }
+    case 'devices': {
+      const page = await api.call('GET', '/me/devices');
+      if (page.data.length === 0) console.log('No devices registered.');
+      for (const d of page.data) {
+        const token = d.has_push_token ? 'token held' : 'no token';
+        console.log(
+          `${d.platform} · ${d.app_version} · ${token} · ${d.os_permission} · ${d.last_seen_at}`,
+        );
+      }
+      return;
+    }
     case 'unblock':
       await api.call('DELETE', `/blocks/${action.userId}`);
       console.log('Unblocked.');
@@ -380,6 +417,10 @@ async function main() {
   const action = parseArgs(process.argv.slice(2));
   if (action.command === 'help') {
     console.log('See the usage at the top of scripts/staging-act.mjs.');
+    return;
+  }
+  if (action.command === 'notify-update') {
+    console.log(notifyUpdateCommand(action));
     return;
   }
   const api = client(action.base);

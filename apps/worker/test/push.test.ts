@@ -6,6 +6,7 @@ import { loadWorkerEnv } from '../src/env';
 import {
   duePushIds,
   enqueuePush,
+  isDeadLetter,
   PUSH_ATTEMPTS,
   runPushDelivery,
   runPushReceipts,
@@ -346,5 +347,14 @@ describe('env', () => {
     expect(loadWorkerEnv({ ...base, APP_ENV: 'staging', S3_PROVIDER: 'aws' }).PUSH_PROVIDER).toBe(
       'disabled',
     );
+  });
+});
+
+describe('dead-letter alarm (P11.9-3)', () => {
+  it('fires on the last attempt or an unrecoverable failure, not on a retry', () => {
+    expect(isDeadLetter(1, 'Error')).toBe(false);
+    expect(isDeadLetter(3, 'Error')).toBe(false);
+    expect(isDeadLetter(PUSH_ATTEMPTS, 'Error')).toBe(true);
+    expect(isDeadLetter(1, 'UnrecoverableError')).toBe(true);
   });
 });
