@@ -34,8 +34,6 @@ export function useReadOnlyBoards(): boolean {
   );
 }
 
-const LIMEWASH_SAND = '#EAE4D8';
-
 /**
  * B-01 My boards (prompt 61.1, tatva-boards B-01): every board the person owns, last edited
  * first, two columns of covers under one header row ("Your boards", the count and a small
@@ -354,7 +352,8 @@ const styles = StyleSheet.create({
   },
   // A bundled image carries its pixel size, so it is pinned to the tile.
   examplePhoto: { position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' },
-  exampleSwatch: { backgroundColor: LIMEWASH_SAND },
+  // The "Limewash sand" example swatch is chalk-3, the token behind bg.sunken.
+  exampleSwatch: { backgroundColor: color.bgSunken },
   exampleNote: {
     padding: space[8],
     backgroundColor: color.surfaceCard,
