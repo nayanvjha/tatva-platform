@@ -54,7 +54,7 @@ export function FeatureTile({
       <Image
         source={image}
         resizeMode="cover"
-        style={StyleSheet.absoluteFill}
+        style={styles.photo}
         accessible={false}
         accessibilityIgnoresInvertColors
       />
@@ -109,6 +109,9 @@ const styles = StyleSheet.create({
   full: { width: '100%' },
   pair: { flex: 1, minWidth: 0 },
   pressed: { transform: [{ scale: 0.98 }] },
+  // A bundled image carries its pixel size as a default width and height, which beats left and
+  // right; set both so the photograph fits the tile instead of showing its top-left corner.
+  photo: { position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' },
   icon: {
     position: 'absolute',
     top: space[12],
