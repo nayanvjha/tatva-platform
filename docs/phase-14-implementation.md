@@ -118,3 +118,29 @@ D-P14-23 settled: name search over 10,000 seeded people plans as a sequential sc
 - A report decision or `moderation/hide` with `reason_code = copyright` calls `AccountActionsService.applyCopyrightRule(tx, staffId, subjectUserId, reason)` inside its own transaction, after inserting the hide (`AdminOpsModule` exports the service).
 - A `suspend` decision should reuse the suspension effects in `account-actions.service.ts` (split the inner write out of `suspend` if needed) so both paths write the same rows; the decision adds `report_id` to the moderation action and `is_from_report: true` to `user_suspended`.
 - Raw SQL inside a Drizzle transaction uses `tx.execute(sql\`...\`)`; `sql.raw(professionalPublicSql(...))` splices the visibility rule.
+
+## Phase 7.4 (28 October 2026): reports and moderation API
+
+| Task | What | Where |
+|---|---|---|
+| T23 Queue | `GET /admin/reports`: tabs all, reports, auto_hidden, held_images, high_severity, past_sla; status, target, reason and assigned filters; one row per target with distinct open reporters, the highest sibling severity and the latest auto-hide; held images are flagged cover and portfolio files with no open report; severity then age; signed cursor bound to the filters; tab counts; no names, no notes; every staff role | `apps/api/src/modules/admin-ops/reports-admin.service.ts` |
+| T24 Case | `GET /admin/reports/{id}`: `X-Access-Reason`, audit `report.read_private` with `excerpt_message_ids` before the answer. User (name, roles, status), message (up to 5 member messages either side, the reported one marked), project (status, image files), photo (file, status), board (title, item count, up to 12 file ids), AI output (MB-8 provenance, never prompt or output). Reporter by id and role only; other reports on the target; subject history and copyright strikes; `allowed_actions` from `allowedDecisions`; the standing decision when decided | same |
+| T25 Patch | `PATCH /admin/reports/{id}`: take, assign (active staff only), severity (Support 403); R reason; audit `report.assign` and `report.severity_change`; 409 when decided | same |
+| T26 Decision | `POST /admin/reports/{id}/decision`: reason level by action; `decisionRefusal` (Support suspend and restoring dismiss 403, hide of a person 422); one transaction closes every open sibling, writes the action (with `report_id`), the target change, audit `report.decide` (ids, codes, visibility fields; never the note), NTF-32 once per reporter, the subject's NTF-15, NTF-33, NTF-34 or NTF-35, and `report_decided`; dismiss of an auto-hidden message, project or photo restores it with a `restore` action; suspend runs `AccountActionsService.suspendWithin` (identical effects, `is_from_report: true`); a copyright hide runs the repeat rule; a second decision is 409 `INVALID_STATE` with `details.decision` | same, `account-actions.service.ts` |
+| T27 Held images | Image review's route serves ADM-21 (D-P14-51): Support may remove a flagged image only; approving a flagged photo releases its held project (D-P14-48) | `admin-files/*` |
+| T28 Hide and restore | `POST /admin/moderation/hide` (projects and photos, Ops and Super admin, C1, 409 when already hidden, NTF-15 or NTF-33, copyright rule) and `POST /admin/moderation/restore` (messages, projects and photos, Ops and Super admin, releases a staff hide or the three-reporter hold, 409 when nothing is hidden) | `moderation.service.ts`, `@tatva/db` `reopenPortfolioProject` |
+| T29 Privacy | Canary note and message body absent from audit, analytics, notifications and moderation actions | `test/admin-reports.e2e.test.ts` |
+| T30 Wiring | Migration 0022 (`moderation_target` board, ai_output, D-P14-46); NTF-33 copy for messages, boards and AI designs; six routes pinned in route coverage | `packages/db/migrations/0022_moderation_targets.sql`, `notifications/catalogue.ts` |
+
+### Tests added
+
+| Suite | Count | What |
+|---|---|---|
+| `apps/api` `admin-reports.e2e.test.ts` | 17 | Queue grouping, order, held image row, counts, Support read, no names or notes; tabs, target filter, cursor walk and a cursor refused under other filters; message excerpt bounds and audit ids, Support's allowed actions on an auto-hidden project, 404; take, assign, Support re-rate 403, assign to a non-staff id 400, audits; Support suspend and restoring dismiss 403, hide of a person 422; project hide closing three siblings with NTF-32 once each and NTF-15, staff event; 409 with the standing decision; Support warn with NTF-34; dismiss restoring an auto-held photo; Support refused hide and restore; second copyright hide suspends publishing, repeat hide 409; project restore to hidden while publishing is paused, never-hidden restore 409; Support remove but not approve a held image; approving a held photo republishes its project; suspend by decision with report on the action and the event; privacy canaries |
+| `packages/db` `migrator.test.ts` | 1 added | 0022 enum values |
+| `apps/api` `route-coverage.test.ts` | 1 changed | Six admin routes pinned |
+
+### For phase 7.5
+
+- Maintenance (`GET` and `PUT /admin/settings/maintenance`) joins `AdminOpsController`; read roles with `rolesFor`.
+- The CLI commands read and write through the same services where one exists (`AccountActionsService` for `account:restore` if it reverses a suspension).
