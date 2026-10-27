@@ -45,6 +45,14 @@ describe('ProfileHeader (WEB-PROFILE identity)', () => {
       expect(text(out)).toContain(s);
   });
 
+  it('labels a staging sample professional and only a sample (D-FO-01)', () => {
+    const label = 'title="Sample profile for testing. Not a real professional."';
+    expect(html(<ProfileHeader profile={SAMPLE_PROFILE} />)).not.toContain(label);
+    const out = html(<ProfileHeader profile={{ ...SAMPLE_PROFILE, is_sample: true }} />);
+    expect(out).toContain(label);
+    expect(out).toContain('>Sample</span>');
+  });
+
   it('leaves out optional facts with their labels, never "Not provided"', () => {
     const out = text(
       html(

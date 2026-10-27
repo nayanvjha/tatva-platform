@@ -6,7 +6,7 @@ import { notFound, permanentRedirect } from 'next/navigation';
 import { preload } from 'react-dom';
 import { firstName, PROFILE } from '@/components/public/copy';
 import { ActionBar, ActionCard } from '@/components/public/OpenInApp';
-import { VerifiedPill } from '@/components/public/ProfileHeader';
+import { SamplePill, VerifiedPill } from '@/components/public/ProfileHeader';
 import { ProjectGallery } from '@/components/public/ProjectGallery';
 import { Avatar } from '@/components/ui/Avatar';
 import { publicOrigin, storeLinks } from '@/lib/public-api';
@@ -106,6 +106,7 @@ export default async function ProjectPage({ params }: Params) {
         <div className={styles.side}>
           <header className={styles.projectHead}>
             <h1 className="t-title-1">{p.title}</h1>
+            {p.is_sample ? <SamplePill /> : null}
             <ul className={styles.facts} aria-label="Project facts">
               {facts.map((f) => (
                 <li key={f}>{f}</li>
