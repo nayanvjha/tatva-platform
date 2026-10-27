@@ -323,7 +323,7 @@ describe('Canvas tab and the flag (MB-3 T12, T16)', () => {
   it('guest: the sign-in prompt, never a board list', async () => {
     mockAuth.state = { kind: 'signed_out' };
     await show(<CanvasTab />);
-    expect(screen.getByText('Sign in to make boards and save ideas.')).toBeTruthy();
+    expect(screen.getByText('Sign in to make boards and keep them on any phone.')).toBeTruthy();
     fireEvent.press(screen.getByLabelText('Sign in'));
     expect(mockPush).toHaveBeenCalledWith('/sign-in');
     expect(mockRequest.mock.calls.some((c) => c[0].startsWith('/boards'))).toBe(false);
@@ -372,6 +372,44 @@ describe('B-01 My boards', () => {
     act(() => resolve({ data: [], next_cursor: null }));
     await flush();
     expect(screen.getByText('Gather a room before you build it.')).toBeTruthy();
+  });
+
+  it('every card prints its privacy line; the header row holds a small Create a board', async () => {
+    routes['GET /boards'] = () => ({
+      data: [card({ item_count: 2, tag: 'shared' }), card({ id: B2, name: 'Kitchen' })],
+      next_cursor: null,
+    });
+    await show(<MyBoards />);
+    expect(screen.getByText('Shared')).toBeTruthy();
+    expect(screen.getByText('Private')).toBeTruthy();
+  });
+
+  it('loading draws six card skeletons', async () => {
+    routes['GET /boards'] = () => new Promise(() => undefined);
+    await show(<MyBoards />);
+    expect(screen.getByTestId('boards-loading').children).toHaveLength(6);
+  });
+
+  it('first time: the hero, three example tiles and Browse ideas when the tab offers it', async () => {
+    routes['GET /boards'] = () => ({ data: [], next_cursor: null });
+    const onBrowseIdeas = jest.fn();
+    const r = await show(<MyBoards />);
+    expect(screen.getByText('Gather a room before you build it.')).toBeTruthy();
+    expect(screen.getByTestId('boards-examples', { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.queryByLabelText('Browse ideas')).toBeNull();
+    r.unmount();
+    await show(<MyBoards onBrowseIdeas={onBrowseIdeas} />);
+    fireEvent.press(screen.getByLabelText('Browse ideas'));
+    expect(onBrowseIdeas).toHaveBeenCalledTimes(1);
+  });
+
+  it('guest: the hero line and Sign in, no examples and no board request', async () => {
+    mockAuth.state = { kind: 'signed_out' };
+    await show(<MyBoards />);
+    expect(screen.getByText('Gather a room before you build it.')).toBeTruthy();
+    expect(screen.getByText('Sign in to make boards and keep them on any phone.')).toBeTruthy();
+    expect(screen.queryByTestId('boards-examples', { includeHiddenElements: true })).toBeNull();
+    expect(mockRequest.mock.calls.some((c) => c[0].startsWith('/boards'))).toBe(false);
   });
 
   it('error with nothing cached offers Try again', async () => {
@@ -501,6 +539,25 @@ describe('B-02 Board detail', () => {
     expect(screen.getByLabelText('Find professionals for this board')).toBeTruthy();
   });
 
+  it('tiles say where they came from: title, maker, "Your note"; then Take this board further', async () => {
+    routes[`GET /boards/${B1}`] = () => detail();
+    await show(<BoardDetailScreen id={B1} />);
+    expect(screen.getAllByText('Warm living').length).toBe(2);
+    expect(screen.getAllByText('Ananya Sethi').length).toBe(2);
+    expect(screen.getByText('Your note')).toBeTruthy();
+    expect(screen.getByText('Take this board further')).toBeTruthy();
+    fireEvent.press(screen.getByLabelText('Find professionals for this board'));
+    expect(mockPush).toHaveBeenCalledWith('/discover/results');
+  });
+
+  it('no cover photo: the name is the cover; a sample idea says so', async () => {
+    routes[`GET /boards/${B1}`] = () =>
+      detail({ items: [ideaItem(0, { is_sample: true })], item_count: 1 });
+    await show(<BoardDetailScreen id={B1} />);
+    expect(screen.getByTestId('board-typographic-cover')).toBeTruthy();
+    expect(screen.getByText('Sample')).toBeTruthy();
+  });
+
   it('a source that is gone keeps its snapshot with "No longer available on Tatva"', async () => {
     routes[`GET /boards/${B1}`] = () =>
       detail({ items: [ideaItem(0, { state: 'unavailable', idea: null })], item_count: 1 });
@@ -513,6 +570,8 @@ describe('B-02 Board detail', () => {
     await show(<BoardDetailScreen id={B1} />);
     expect(screen.getByText('This board is empty.')).toBeTruthy();
     expect(screen.getByLabelText('Add a note')).toBeTruthy();
+    fireEvent.press(screen.getByLabelText('Browse ideas'));
+    expect(mockPush).toHaveBeenCalledWith('/');
   });
 
   it('deleted elsewhere, and a failed load', async () => {

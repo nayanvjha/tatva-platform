@@ -1,13 +1,15 @@
 import type { BoardItem } from '@tatva/contracts';
-import { useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { color, radius, space } from '@/theme';
 import { COPY } from '../canvas/copy';
 import { decodeThumbhashToDataUri } from '../canvas/placeholder';
 import { NoteCard } from '../canvas/NoteCard';
 import { SwatchChip } from '../canvas/SwatchChip';
+import { Avatar, SampleTag } from '../Display';
 import { OverflowButton } from '../safety/OverflowMenu';
 import { Text } from '../Text';
+import { BOARDS } from './copy';
 
 /** Width over height of a tile, for the masonry slot (notes and swatches are square). */
 export function aspectOf(item: BoardItem): number {
@@ -19,45 +21,57 @@ export function aspectOf(item: BoardItem): number {
 }
 
 /**
- * One B-02 or B-06 tile (prompt 61.2): an idea photo with its source line, a note, or a colour.
- * An idea whose source is gone keeps its snapshot (the title and the blur at its aspect) with "No
- * longer available on Tatva" (Canvas rule 3). `onMenu` adds the per-tile "Item actions" button;
- * B-06 passes none.
+ * One B-02 or B-06 tile (prompt 61.2, tatva-boards B-02): every item says where it came from in
+ * plain words under the tile, never over the photo. An idea carries its title (label, two lines)
+ * and the source line (avatar 24 and the maker's name, "Sample" for a labelled sample); a note
+ * says "Your note" (B-06 passes the owner's "Priya M.'s note"); a colour keeps its name and code
+ * from the SwatchChip. An idea whose source is gone keeps its snapshot (the blur at its aspect)
+ * with "No longer available on Tatva" (Canvas rule 3). `onMenu` puts the 44 "Item actions" button
+ * at the right of the caption; B-06 passes none.
  */
 export function BoardItemTile({
   item,
   width,
   onOpen,
   onMenu,
+  noteCaption = BOARDS.yourNote,
 }: {
   item: BoardItem;
   width: number;
   onOpen?: () => void;
   onMenu?: () => void;
+  /** The caption under a note: "Your note" for the owner. */
+  noteCaption?: string;
 }) {
   const blur = useMemo(
     () => decodeThumbhashToDataUri(item.snapshot.placeholder_hash),
     [item.snapshot.placeholder_hash],
   );
-  const menu = onMenu ? (
-    <View style={styles.menu}>
-      <OverflowButton label={itemMenuLabel(item)} onPress={onMenu} />
+  const menu = onMenu ? <OverflowButton label={itemMenuLabel(item)} onPress={onMenu} /> : null;
+  const caption = (lines: ReactNode) => (
+    <View style={styles.caption}>
+      <View style={styles.captionText}>{lines}</View>
+      {menu}
     </View>
-  ) : null;
+  );
 
   if (item.kind === 'note') {
     return (
-      <View style={{ width }}>
+      <View style={[styles.tile, { width }]}>
         <NoteCard text={item.note_text ?? ''} />
-        {menu}
+        {caption(
+          <Text variant="caption" tone="tertiary">
+            {noteCaption}
+          </Text>,
+        )}
       </View>
     );
   }
   if (item.kind === 'colour_swatch' && item.swatch) {
     return (
-      <View style={{ width }}>
+      <View style={[styles.tile, { width }]}>
         <SwatchChip hex={item.swatch.hex} name={item.swatch.name} side={width} />
-        {menu}
+        {menu ? <View style={styles.swatchMenu}>{menu}</View> : null}
       </View>
     );
   }
@@ -69,22 +83,26 @@ export function BoardItemTile({
   if (!idea) {
     return (
       <View
-        style={{ width }}
-        accessible
+        style={[styles.tile, { width }]}
+        accessible={!onMenu}
         accessibilityLabel={`${title}. ${COPY['B02.item.noLongerAvailable']}`}
       >
         <View style={[styles.photo, styles.gone, { height }]}>
           {blur ? <Image source={{ uri: blur }} style={StyleSheet.absoluteFill} /> : null}
+          <Text variant="caption" tone="secondary" style={styles.goneText}>
+            {COPY['B02.item.noLongerAvailable']}
+          </Text>
         </View>
-        <Text variant="small" tone="secondary" numberOfLines={1}>
-          {COPY['B02.item.noLongerAvailable']}
-        </Text>
-        {menu}
+        {caption(
+          <Text variant="small" tone="tertiary">
+            {BOARDS.savedIdea}
+          </Text>,
+        )}
       </View>
     );
   }
   return (
-    <View style={{ width }}>
+    <View style={[styles.tile, { width }]}>
       <Pressable
         accessibilityRole="imagebutton"
         accessibilityLabel={[idea.image.alt || title, maker ? `by ${maker}` : '']
@@ -102,10 +120,28 @@ export function BoardItemTile({
           accessible={false}
         />
       </Pressable>
-      <Text variant="caption" tone="secondary" numberOfLines={1}>
-        {maker}
-      </Text>
-      {menu}
+      {caption(
+        <>
+          {title ? (
+            <Text variant="label" numberOfLines={2}>
+              {title}
+            </Text>
+          ) : null}
+          {maker ? (
+            <View style={styles.source}>
+              <Avatar name={maker} size="xs" />
+              <Text variant="small" tone="secondary" numberOfLines={1} style={styles.flex}>
+                {maker}
+              </Text>
+            </View>
+          ) : null}
+          {item.is_sample ? (
+            <View style={styles.start}>
+              <SampleTag />
+            </View>
+          ) : null}
+        </>,
+      )}
     </View>
   );
 }
@@ -117,7 +153,15 @@ export function itemMenuLabel(item: BoardItem): string {
 }
 
 const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  tile: { gap: space[8] },
   photo: { overflow: 'hidden', borderRadius: radius.img, backgroundColor: color.bgSunken },
-  gone: { opacity: 0.6 },
-  menu: { alignItems: 'flex-end', marginTop: -space[8] },
+  gone: { alignItems: 'center', justifyContent: 'center', padding: space[12] },
+  goneText: { textAlign: 'center' },
+  // Caption beside its 44 overflow, which overhangs the tile edge as on the sheet (x-cap).
+  caption: { flexDirection: 'row', alignItems: 'flex-start', gap: space[2] },
+  captionText: { flex: 1, gap: space[4], minWidth: 0 },
+  source: { flexDirection: 'row', alignItems: 'center', gap: space[8] },
+  start: { alignItems: 'flex-start' },
+  swatchMenu: { alignItems: 'flex-end', marginTop: -space[8] },
 });

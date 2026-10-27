@@ -25,6 +25,11 @@ export const BOARDS = {
   deleteBoard: 'Delete board',
   moreActions: 'More actions',
   loading: 'Loading boards',
+  // First-time example tiles (tatva-boards B-01 / First time); PROPOSED on the sheet.
+  exampleWork: 'Real work', // PROPOSED
+  exampleColours: 'Colours and materials', // PROPOSED
+  exampleNotes: 'Your notes', // PROPOSED
+  exampleNote: 'Keep the teak swing', // PROPOSED
 
   // B-02
   openFailedTitle: "We couldn't open this board.",
@@ -52,6 +57,9 @@ export const BOARDS = {
   actionFailed: "Couldn't save that change. Try again.",
   offlineAction: "You're offline",
   findPros: 'Find professionals for this board',
+  yourNote: 'Your note', // PROPOSED
+  ownerNote: (owner: string) => `${owner}'s note`, // PROPOSED
+  savedIdea: 'An idea you saved', // PROPOSED
   takeFurther: 'Take this board further',
   itemActions: 'Item actions',
   chooseBoard: 'Move to',

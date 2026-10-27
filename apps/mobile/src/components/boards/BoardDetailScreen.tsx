@@ -13,9 +13,10 @@ import {
   Share2,
   StickyNote,
   Trash2,
+  UsersRound,
 } from 'lucide-react-native';
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { Image, Pressable, StyleSheet, View } from 'react-native';
+import { Image, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '@/lib/auth';
 import {
@@ -24,14 +25,16 @@ import {
   forgetBoard,
   loadBoard,
   loadBoardList,
+  useAppFlags,
   type Cached,
 } from '@/lib/boards';
 import { formatTime } from '@/lib/dates';
-import { color, radius, size, space } from '@/theme';
+import { color, radius, size, space, typography } from '@/theme';
 import { AppBar } from '../AppBar';
 import { Button } from '../Button';
 import { BoardCard } from '../canvas/BoardCard';
 import { COPY, fmt } from '../canvas/copy';
+import { ListRow } from '../Display';
 import { FilterChips } from '../canvas/FilterChips';
 import { MasonryGrid, type MasonryItem } from '../canvas/MasonryGrid';
 import { PaletteStrip } from '../canvas/PaletteStrip';
@@ -54,6 +57,8 @@ const KIND_OF: Record<Exclude<Filter, 'all'>, BoardItem['kind']> = {
   swatches: 'colour_swatch',
 };
 const NOTE_MAX = 500;
+/** What a tile's caption takes under it for the column balance: a title line and the source row. */
+const CAPTION = space[8] + typography.label.lineHeight + space[4] + space[24];
 const HEX = /^#?([0-9a-fA-F]{6})$/;
 
 type Load =
@@ -63,13 +68,16 @@ type Load =
   | { kind: 'deleted' };
 
 /**
- * B-02 Board detail (prompt 61.2, MB-3 subset): cover, name and "Living room · 9 items · Private",
+ * B-02 Board detail (prompt 61.2, MB-3 subset, tatva-boards B-02): cover (16:9, or the board name
+ * set in Spectral on subtle ground when there is no photo), name and "Living room · 9 items · Private",
  * the palette strip (up to 8 named colours, never labelled AI), chips All, Ideas, Notes, Swatches
  * (a zero count is hidden; products, AI designs and own photos are not built), and the masonry of
  * items. Each tile's menu: Open source, Set as cover, Move to another board, Move up, Move down
  * (the non-gesture reorder) and Remove with Undo. Add note and Add colour from the bar's menu.
- * "Find professionals for this board" is hidden for professional owners. Offline shows the last
- * copy with every write disabled; a suspended account reads only.
+ * The scroll ends in "Take this board further" on the subtle ground; MB-3 has only "Find
+ * professionals for this board" there (hidden for professional owners). "Shop this board" waits
+ * for products and "Arrange on canvas" for B-04, so neither is drawn, and there is no sticky bar.
+ * Offline shows the last copy with every write disabled; a suspended account reads only.
  */
 export function BoardDetailScreen({ id }: { id: string }) {
   useScreenViewed('B-02');
@@ -78,6 +86,7 @@ export function BoardDetailScreen({ id }: { id: string }) {
   const professional = state.kind === 'signed_in' && state.me.active_role === 'professional';
   const offline = useOffline();
   const readOnly = useReadOnlyBoards();
+  const flags = useAppFlags();
   const toast = useToast();
   const keys = useRef(new IdempotencyKeys());
   const [load, setLoad] = useState<Load>({ kind: 'loading' });
@@ -332,7 +341,13 @@ export function BoardDetailScreen({ id }: { id: string }) {
           accessibilityIgnoresInvertColors
           accessible={false}
         />
-      ) : null}
+      ) : (
+        <View style={[styles.cover, styles.typoCover]} testID="board-typographic-cover">
+          <Text variant="title3" numberOfLines={3} style={styles.typoText} accessible={false}>
+            {board.name}
+          </Text>
+        </View>
+      )}
       <Text variant="title1" accessibilityRole="header">
         {board.name}
       </Text>
@@ -415,7 +430,10 @@ export function BoardDetailScreen({ id }: { id: string }) {
           <Text variant="body" tone="secondary">
             {COPY['B02.empty.body']}
           </Text>
-          <Button label={COPY['B02.empty.browse']} onPress={() => router.push('/')} />
+          <Button
+            label={COPY['B02.empty.browse']}
+            onPress={() => router.push(flags.canvas ? '/canvas' : '/')}
+          />
           {canWrite ? (
             <Button
               label={COPY['B02.empty.note']}
@@ -425,34 +443,33 @@ export function BoardDetailScreen({ id }: { id: string }) {
           ) : null}
         </View>
       ) : (
-        <MasonryGrid
-          items={masonry}
-          status="loaded"
-          listLabel={board?.name ?? ''}
-          header={<View style={styles.pad}>{header}</View>}
-        />
+        <ScrollView contentContainerStyle={styles.scroll}>
+          <View style={styles.pad}>{header}</View>
+          <MasonryGrid
+            items={masonry}
+            status="loaded"
+            listLabel={board?.name ?? ''}
+            captionReserve={CAPTION}
+            nested
+          />
+          {board && !professional ? (
+            <View style={styles.furtherWrap}>
+              <View style={styles.further}>
+                <Text variant="label" accessibilityRole="header">
+                  {BOARDS.takeFurther}
+                </Text>
+                <ListRow
+                  icon={UsersRound}
+                  title={BOARDS.findPros}
+                  disabled={offline}
+                  disabledReason={BOARDS.offlineAction}
+                  onPress={() => router.push('/discover/results')}
+                />
+              </View>
+            </View>
+          ) : null}
+        </ScrollView>
       )}
-      {board && !professional && items.length > 0 ? (
-        <View style={styles.further}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={BOARDS.findPros}
-            accessibilityState={{ disabled: offline }}
-            disabled={offline}
-            onPress={() => router.push('/discover/results')}
-            style={styles.row}
-          >
-            <Text variant="label" style={styles.flex}>
-              {BOARDS.findPros}
-            </Text>
-            {offline ? (
-              <Text variant="caption" tone="tertiary">
-                {BOARDS.offlineAction}
-              </Text>
-            ) : null}
-          </Pressable>
-        </View>
-      ) : null}
 
       <OverflowMenu
         visible={barMenu}
@@ -618,20 +635,31 @@ const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: color.bgPage },
   pad: { paddingHorizontal: size.gutter, gap: space[16], paddingBottom: space[16] },
   header: { gap: space[12] },
+  scroll: { paddingBottom: space[32] },
   cover: {
     width: '100%',
     aspectRatio: 16 / 9,
     borderRadius: radius.img,
     backgroundColor: color.bgSunken,
   },
-  further: {
-    paddingHorizontal: size.gutter,
-    paddingVertical: space[8],
-    borderTopWidth: size.hairline,
-    borderTopColor: color.borderDefault,
+  // No photo yet: the board name in Spectral on the subtle ground (sheet x-cover--typo).
+  typoCover: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: space[16],
+    backgroundColor: color.bgSubtle,
+    borderWidth: size.hairline,
+    borderColor: color.borderSubtle,
   },
-  row: { minHeight: size.target, flexDirection: 'row', alignItems: 'center', gap: space[8] },
-  flex: { flex: 1 },
+  typoText: { textAlign: 'center', color: color.textPrimary },
+  furtherWrap: { paddingHorizontal: size.gutter, paddingTop: space[16] },
+  // "Take this board further" on the subtle ground (sheet x-further).
+  further: {
+    gap: space[4],
+    padding: space[20],
+    borderRadius: radius.card,
+    backgroundColor: color.bgSubtle,
+  },
   sheet: { gap: space[12] },
   preview: {
     height: space[32],
