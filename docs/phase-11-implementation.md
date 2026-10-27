@@ -22,7 +22,7 @@ People hear from Tatva when the app is closed, and every notice has a home insid
 | 6.5 | Kit (T23 to T28) | IMPLEMENTED |
 | 6.6 | Push on Android and iPhone (T29 to T34) | IMPLEMENTED |
 | 6.7 | A-13, A-19, bell (T35 to T38) | IMPLEMENTED |
-| 6.8 | Verify, deploy, both builds, records (T39 to T46) | NOT STARTED |
+| 6.8 | Verify, deploy, both builds, records (T39 to T46) | IMPLEMENTED; app builds wait for founder steps |
 
 ## Credentials (6.0, read through the Expo API; values never read)
 
@@ -179,3 +179,47 @@ Tests: `src/lib/notification-screens.test.tsx` (19); `account-settings.test.tsx`
 
 - The access sweep covers `/me/devices`, `/me/notification-preferences`, `/me/badges` and `/notifications`.
 - Staging needs `PUSH_PROVIDER=expo` on the worker; the builds are 0.2.0.
+
+## Phase 6.8 (27 October 2026): verify, deploy, builds, records
+
+| Task | Result |
+|---|---|
+| T39 | Access sweep over every Part 6 route for signed out, staff, pending consent, active, suspended and deletion pending (`test/p11-access-sweep.e2e.test.ts`, 6); matrix, privacy and block suites from 6.4 green; the dead-letter rule `isDeadLetter` tested; Maestro `push-deep-link`, `notification-centre`, `notification-preferences` pass `maestro check-syntax` (not run) |
+| T40 | `GET /me/devices` (own installations, never a token); `staging-act.mjs devices` and `notify-update` (prints the staff dry run, signs nobody in); argument tests |
+| T41 | Every suite green: contracts 63, core 116, db 35, storage 6, tokens 4, web 225, worker 61 in `pnpm check`; mobile 1,014 and api 509 rerun alone after a parallel session's jest slowed the full run; scripts 7. The web app is unchanged in Part 6, so it was not rebuilt and Playwright was not run again |
+| T42 | Pushed `80964c0`; `ci` 40488676384 and `images` 40488676509 success; staging api, worker and web on `80964c0` (SUCCESS); api log "applied: 0012"; worker "worker started" with `push="expo"` (`PUSH_PROVIDER=expo` set on the staging worker; no `EXPO_ACCESS_TOKEN`). Smoke: `/api/v1/health` and `/app/status` 200; `/notifications`, `GET` and `POST /me/devices`, `/me/badges`, `GET` and `PUT /me/notification-preferences`, `/conversations`, `/blocks` signed out 401 |
+| T43 | iPhone: EAS build `97206ca5-77ef-4f5c-bb40-49397e0e2c52` (0.2.0, build 6) **errored**: the provisioning profile for `in.tatva.app.staging` has no Push Notifications capability and no `aps-environment` entitlement. Android: not started (D-P11-47) |
+| T44 | Staging `app.versions` unchanged (D-P11-48) |
+| T45 | `TATVA-DOCS/17-BUILD-ROADMAP/phases/PART-6-TEST-SCRIPT.md` for iPhone and Android |
+| T46 | This record, the decision log, `development-phases.md` and `05-STATUS-AND-SEQUENCE.md` |
+
+### Founder steps, in order
+
+1. **iPhone profile and APNs key (one interactive command).** From `tatva-platform/apps/mobile`, signed in to Apple when asked:
+
+   ```bash
+   EAS_PROJECT_ID=568055cd-fd89-41f5-9ff1-a53900730f8a npx eas-cli build --platform ios --profile testflight --auto-submit-with-profile testflight
+   ```
+
+   Let EAS turn on Push Notifications for `in.tatva.app.staging`, make a new provisioning profile, and (when it offers) create and store the APNs push key. That build is TestFlight build 6 (0.2.0).
+2. **Android.** Create a Firebase project with the Android app `in.tatva.app.staging`; add `google-services.json` as the EAS **file** variable `GOOGLE_SERVICES_JSON` in the `preview` environment; upload the FCM V1 service account key in expo.dev (Credentials, Android, `in.tatva.app.staging`). Then, from `apps/mobile`:
+
+   ```bash
+   EAS_PROJECT_ID=568055cd-fd89-41f5-9ff1-a53900730f8a npx eas-cli build --platform android --profile preview
+   ```
+
+   and let EAS create the Android keystore. The result is an APK install link.
+3. **Versions on staging.** Once both 0.2.0 apps install: set `app.versions.latest` to 0.2.0 for both platforms, then `min_supported` to 0.2.0 (A-16 then asks build 5 to update).
+4. **Walk** `PART-6-TEST-SCRIPT.md` on both phones.
+
+### Bypasses still on (staging)
+
+`OTP_TEST_CODE` test numbers; `MODERATION_PROVIDER=staff_review`; no staff account on staging, so the update-notice dry run waits for one (its count would be 0 today: no 0.2.0 phone has registered).
+
+### REVIEW rows for the founder
+
+D-P11-02, 03, 07, 16, 20, 21, 25, 29, 31, 35, 41, 45 (see `docs/decision-log.md`).
+
+### For Part 7
+
+P14 admin operations (NTF-34, 35, 36 copy is in the catalogue; staff sends for warnings, suspensions and reinstatements) and P15 analytics (`notification_sent` and the push events are written, never forwarded).
