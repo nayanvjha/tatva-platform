@@ -1,15 +1,17 @@
-import type { Category, IdeasSearchFilters, Locality, RoomType, Style } from '@tatva/contracts';
+import type { IdeasSearchFilters, RoomType, Style } from '@tatva/contracts';
 import { ROOM_LABEL } from '@tatva/core';
 import { router } from 'expo-router';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Clock, X } from 'lucide-react-native';
+import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { NetworkError } from '@/lib/api';
-import { discoveryApi } from '@/lib/discovery';
-import { ideasApi, ideasSearchSession, searchRefusal } from '@/lib/ideas';
+import { ideasApi, ideasSearchSession, recentSearches, searchRefusal } from '@/lib/ideas';
 import { color, size, space } from '@/theme';
 import { Button } from '../Button';
 import { FilterChips } from '../canvas/FilterChips';
+import { ListRow } from '../Display';
+import { IconButton } from '../IconButton';
 import { SearchField } from '../SearchField';
 import { useOffline } from '../States';
 import { Text } from '../Text';
@@ -17,100 +19,85 @@ import { IDEAS } from './copy';
 import { track, useScreenViewed } from '@/lib/analytics';
 
 const ROOMS = Object.keys(ROOM_LABEL) as RoomType[];
-const DEBOUNCE_MS = 300;
-
-type Preview =
-  | { kind: 'idle' }
-  | { kind: 'counting' }
-  | { kind: 'ready'; count: number; chips: { label: string; key: string }[]; residual: string }
-  | { kind: 'error' };
 
 /**
- * C-03 Ideas search and filters (MB-5, prompt 06 section 9; prompt 60 section 60.3). The text and
- * filters are sent in a POST body only; the interpreted chips and the count update 300 ms after the
- * last change. "Show {n} ideas" stores the search for the session and returns to C-01, which shows
- * the results. Style group only while a style is active; areas up to 5; colour and material absent
- * (A2.2 row 5). Offline: text search is disabled with a line.
+ * C-03 focus page (MB-5, prompt 06 section 9; tatva-canvas `fpage()`): the search field with
+ * Cancel, "Recent searches" (this session, six at most, each removable) and Rooms and Styles
+ * suggestion chips. The keyboard search key submits; no bronze button is drawn here. The text
+ * travels only in a POST body; the search is kept for the session and C-01 shows the results with
+ * what the server understood as removable chips. A suggestion chip applies at once: with valid
+ * text it narrows that search, without text it is a filters-only search C-01 reads from the feed.
+ * Filters live in the "Filter ideas" sheet on C-01. Offline: field, recents and chips disabled
+ * with "Connect to search."
  */
 export function SearchScreen() {
   useScreenViewed('C-03');
   const start = ideasSearchSession.get();
   const offline = useOffline();
   const [q, setQ] = useState(start?.q ?? '');
-  const [filters, setFilters] = useState<IdeasSearchFilters>(start?.filters ?? {});
-  const [preview, setPreview] = useState<Preview>({ kind: 'idle' });
+  const [submitting, setSubmitting] = useState(false);
+  const [failed, setFailed] = useState(false);
   const [styles, setStyles] = useState<Style[]>([]);
-  const [trades, setTrades] = useState<Category[]>([]);
-  const [areas, setAreas] = useState<Locality[]>([]);
-  const seq = useRef(0);
+  const [recent, setRecent] = useState<readonly string[]>(recentSearches.list());
 
+  useEffect(() => recentSearches.subscribe(setRecent), []);
   useEffect(() => {
     ideasApi.styles().then(
       (r) => setStyles(r.data),
       () => setStyles([]),
     );
-    discoveryApi.trades().then(setTrades, () => setTrades([]));
-    discoveryApi.localities().then(setAreas, () => setAreas([]));
   }, []);
 
   const refusal = q.trim().length === 0 ? null : searchRefusal(q);
   const valid = q.trim().length > 0 && refusal === null;
 
-  useEffect(() => {
-    if (!valid || offline) return;
-    const mine = ++seq.current;
-    const timer = setTimeout(() => {
-      setPreview({ kind: 'counting' });
-      ideasApi.search(q, filters, null, 1).then(
-        (r) => {
-          if (mine !== seq.current) return;
-          setPreview({
-            kind: 'ready',
-            count: r.meta.result_count,
-            chips: r.meta.interpreted.map((c) => ({ label: c.label, key: `${c.kind}:${c.slug}` })),
-            residual: r.meta.residual,
-          });
-        },
-        (err: unknown) => {
-          if (mine !== seq.current) return;
-          setPreview(err instanceof NetworkError ? { kind: 'idle' } : { kind: 'error' });
-        },
-      );
-    }, DEBOUNCE_MS);
-    return () => clearTimeout(timer);
-  }, [q, filters, valid, offline]);
-
-  const toggle = <K extends 'room' | 'style' | 'locality'>(key: K, id: string, max: number) =>
-    setFilters((f) => {
-      const cur: string[] = f[key] ?? [];
-      const next = cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id].slice(0, max);
-      return { ...f, [key]: next };
-    });
-
-  const apply = () => {
-    if (shown.kind !== 'ready' || shown.count === 0) return;
-    void ideasApi.search(q, filters, null, 1).then((r) => {
-      // MB-7 (21/12 M-02): counts only, never the text.
-      track(
-        'ideas_search_submitted',
-        { chip_count: r.meta.interpreted.length, text_length: q.trim().length },
-        'C-03',
-      );
-      ideasSearchSession.set({ q, filters, chips: r.meta.interpreted, residual: r.meta.residual });
-      router.back();
-    });
+  /** Sends the text (with any filters) and returns to C-01 with the search kept. */
+  const submit = (text: string, filters: IdeasSearchFilters, labels = start?.labels) => {
+    if (submitting || offline) return;
+    setSubmitting(true);
+    setFailed(false);
+    void ideasApi.search(text, filters, null, 1).then(
+      (r) => {
+        // MB-7 (21/12 M-02): counts only, never the text.
+        track(
+          'ideas_search_submitted',
+          { chip_count: r.meta.interpreted.length, text_length: text.trim().length },
+          'C-03',
+        );
+        recentSearches.add(text);
+        ideasSearchSession.set({
+          q: text,
+          filters,
+          chips: r.meta.interpreted,
+          residual: r.meta.residual,
+          labels,
+        });
+        setSubmitting(false);
+        router.back();
+      },
+      (err: unknown) => {
+        setSubmitting(false);
+        setFailed(!(err instanceof NetworkError));
+      },
+    );
   };
 
-  // Invalid or offline text shows no count (derived, not stored).
-  const shown: Preview = valid && !offline ? preview : { kind: 'idle' };
+  const onSubmit = () => {
+    if (valid) submit(q, start?.filters ?? {});
+  };
 
-  const footer = useMemo(() => {
-    if (preview.kind === 'counting') return { label: IDEAS.counting, disabled: true };
-    if (preview.kind === 'ready' && preview.count === 0)
-      return { label: IDEAS.noneMatch, disabled: true };
-    if (preview.kind === 'ready') return { label: IDEAS.showIdeas(preview.count), disabled: false };
-    return { label: IDEAS.showIdeas(0), disabled: true };
-  }, [preview]);
+  /** A Rooms or Styles suggestion: narrows valid text, else applies as a filters-only search. */
+  const suggest = (picked: IdeasSearchFilters, names: Record<string, string>) => {
+    // The chip joins the filters already chosen in the sheet (a room or style replaces its kind).
+    const filters = { ...start?.filters, ...picked };
+    const labels = { ...start?.labels, ...names };
+    if (valid) {
+      submit(q, filters, labels);
+      return;
+    }
+    ideasSearchSession.set({ q: '', filters, chips: [], residual: '', labels });
+    router.back();
+  };
 
   const message =
     refusal === 'digits'
@@ -119,8 +106,8 @@ export function SearchScreen() {
         ? IDEAS.tooShort
         : refusal === 'too_long'
           ? IDEAS.tooLong
-          : shown.kind === 'error'
-            ? IDEAS.countFailed
+          : failed
+            ? IDEAS.searchFailed
             : undefined;
 
   return (
@@ -129,117 +116,103 @@ export function SearchScreen() {
         <View style={s.field}>
           <SearchField
             value={q}
-            onChangeText={setQ}
+            onChangeText={(v) => {
+              setQ(v);
+              setFailed(false);
+            }}
             label={IDEAS.searchLabel}
             placeholder={IDEAS.searchPlaceholder}
             autoFocus
             maxLength={100}
-            searching={shown.kind === 'counting'}
+            searching={submitting}
             disabled={offline}
-            disabledReason={offline ? IDEAS.searchOffline : undefined}
+            disabledReason={offline ? IDEAS.searchOfflineShort : undefined}
             caption={message}
-            onSubmit={apply}
+            onSubmit={onSubmit}
           />
         </View>
-        <Button label={IDEAS.cancel} variant="tertiary" onPress={() => router.back()} />
+        <Button
+          label={IDEAS.cancel}
+          variant="tertiary"
+          fullWidth={false}
+          onPress={() => router.back()}
+        />
       </View>
       <ScrollView contentContainerStyle={s.body} keyboardShouldPersistTaps="handled">
-        {shown.kind === 'ready' && shown.chips.length > 0 ? (
-          <View style={s.group} accessibilityLabel={IDEAS.understood}>
-            <Text variant="eyebrow">{IDEAS.understood}</Text>
-            <View style={s.chips}>
-              {shown.chips.map((c) => (
-                <Text key={c.key} variant="small" style={s.chip}>
-                  {c.label}
-                </Text>
+        {recent.length > 0 ? (
+          <View style={s.group}>
+            <Text variant="eyebrow" tone="secondary">
+              {IDEAS.recentTitle}
+            </Text>
+            <View>
+              {recent.map((r) => (
+                <ListRow
+                  key={r}
+                  icon={Clock}
+                  title={r}
+                  dense
+                  disabled={offline}
+                  onPress={() => {
+                    setQ(r);
+                    submit(r, start?.filters ?? {});
+                  }}
+                  trailing={
+                    <IconButton
+                      icon={X}
+                      label={IDEAS.removeRecent(r)}
+                      iconSize={size.iconMd}
+                      disabled={offline}
+                      onPress={() => recentSearches.remove(r)}
+                    />
+                  }
+                />
               ))}
+            </View>
+            <View style={s.start}>
+              <Button
+                label={IDEAS.clearRecent}
+                variant="tertiary"
+                size="sm"
+                fullWidth={false}
+                disabled={offline}
+                onPress={() => recentSearches.clear()}
+              />
             </View>
           </View>
         ) : null}
-        <View style={s.titleRow}>
-          <Text variant="title2" accessibilityRole="header">
-            {IDEAS.filterTitle}
+        <View style={s.group}>
+          <Text variant="eyebrow" tone="secondary">
+            {IDEAS.rooms}
           </Text>
-          <Button label={IDEAS.clearAll} variant="tertiary" onPress={() => setFilters({})} />
-        </View>
-        <Group title={IDEAS.rooms}>
           <FilterChips
             variant="room"
+            wrap
+            disabled={offline}
             chips={ROOMS.map((r) => ({ id: r, label: ROOM_LABEL[r] }))}
-            selected={filters.room ?? []}
-            onToggle={(id) => toggle('room', id, 13)}
+            selected={[]}
+            onToggle={(id) => suggest({ room: [id as RoomType] }, {})}
           />
-        </Group>
+        </View>
         {styles.length > 0 ? (
-          <Group title={IDEAS.stylesGroup} hint={IDEAS.chooseUpTo(2)}>
+          <View style={s.group}>
+            <Text variant="eyebrow" tone="secondary">
+              {IDEAS.stylesGroup}
+            </Text>
             <FilterChips
               variant="style"
+              wrap
+              disabled={offline}
               chips={styles.map((st) => ({ id: st.slug, label: st.name }))}
-              selected={filters.style ?? []}
-              maxSelected={2}
-              onToggle={(id) => toggle('style', id, 2)}
+              selected={[]}
+              onToggle={(id) => {
+                const name = styles.find((st) => st.slug === id)?.name ?? id;
+                suggest({ style: [id] }, { [`style:${id}`]: name });
+              }}
             />
-          </Group>
+          </View>
         ) : null}
-        {trades.length > 0 ? (
-          <Group title={IDEAS.trades}>
-            <FilterChips
-              variant="search"
-              chips={trades.map((t) => ({ id: t.slug, label: t.name }))}
-              selected={filters.category ? [filters.category] : []}
-              maxSelected={1}
-              onToggle={(id) =>
-                setFilters((f) => ({ ...f, category: f.category === id ? undefined : id }))
-              }
-            />
-          </Group>
-        ) : null}
-        {areas.length > 0 ? (
-          <Group title={IDEAS.areas} hint={IDEAS.chooseUpTo(5)}>
-            <FilterChips
-              variant="search"
-              chips={areas.map((a) => ({ id: a.slug, label: a.name }))}
-              selected={filters.locality ?? []}
-              maxSelected={5}
-              onToggle={(id) => toggle('locality', id, 5)}
-            />
-          </Group>
-        ) : null}
-        <Group title={IDEAS.pairsGroup}>
-          <FilterChips
-            variant="search"
-            chips={[{ id: 'pairs', label: IDEAS.pairsOnly }]}
-            selected={filters.pairs_only ? ['pairs'] : []}
-            onToggle={() => setFilters((f) => ({ ...f, pairs_only: !f.pairs_only }))}
-          />
-        </Group>
       </ScrollView>
-      <View style={s.footer}>
-        <Button label={footer.label} onPress={apply} disabled={footer.disabled || offline} />
-      </View>
     </SafeAreaView>
-  );
-}
-
-function Group({
-  title,
-  hint,
-  children,
-}: {
-  title: string;
-  hint?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <View style={s.group}>
-      <Text variant="eyebrow">{title}</Text>
-      {hint ? (
-        <Text variant="caption" tone="secondary">
-          {hint}
-        </Text>
-      ) : null}
-      {children}
-    </View>
   );
 }
 
@@ -248,18 +221,17 @@ const s = StyleSheet.create({
   head: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: space[8],
+    gap: space[4],
     paddingHorizontal: size.gutter,
+    paddingTop: space[8],
   },
   field: { flex: 1 },
-  body: { paddingHorizontal: size.gutter, paddingBottom: space[24], gap: space[24] },
-  titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  group: { gap: space[8] },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space[8] },
-  chip: {
-    backgroundColor: color.bgSubtle,
-    paddingHorizontal: space[12],
-    paddingVertical: space[4],
+  body: {
+    paddingHorizontal: size.gutter,
+    paddingTop: space[16],
+    paddingBottom: space[24],
+    gap: space[24],
   },
-  footer: { paddingHorizontal: size.gutter, paddingVertical: space[12] },
+  group: { gap: space[12] },
+  start: { alignItems: 'flex-start' },
 });
