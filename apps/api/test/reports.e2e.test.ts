@@ -158,7 +158,7 @@ describe('POST /reports (SAFETY-005)', () => {
         reason: 'spam',
         context: { consultation_id: randomUUID() },
       },
-      { target_type: 'board', target_id: randomUUID(), reason: 'spam' },
+      { target_type: 'idea', target_id: randomUUID(), reason: 'spam' },
       { target_type: 'message', professional_id: pro.proId, reason: 'spam' },
       { target_type: 'message', target_id: randomUUID(), reason: 'spam', note: 'x'.repeat(1001) },
     ];
@@ -167,6 +167,12 @@ describe('POST /reports (SAFETY-005)', () => {
         'VALIDATION_FAILED',
       );
     }
+    // MB-6 (D-MB6-01): a board is a target now; an unknown one answers 404 like any other.
+    await report(a!.token, {
+      target_type: 'board',
+      target_id: randomUUID(),
+      reason: 'spam',
+    }).expect(404);
     // Unknown message, a message in someone else's conversation, a homeowner nobody shares a
     // conversation with: one 404 body (10 §3.6 rule 5).
     const conv = await k.enquire(b!.token, pro.proId);

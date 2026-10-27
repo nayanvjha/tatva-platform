@@ -274,6 +274,9 @@ describe('message preview (D-P9-20, P9.13-2)', () => {
     expect(
       messagePreview({ kind: 'board', snippet: null, senderIsMe: false, title: 'Living room' }),
     ).toBe('Shared a board: Living room');
+    expect(messagePreview({ kind: 'board', snippet: null, senderIsMe: true, title: null })).toBe(
+      'You: Shared a board',
+    );
     expect(messagePreview({ kind: 'future_kind', snippet: null, senderIsMe: false })).toBeNull();
     expect(RESERVED_CARD_PREVIEWS.order()).toBe('Shared an order');
   });

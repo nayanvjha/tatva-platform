@@ -1,0 +1,61 @@
+# MB-5 (prompt 06 MB-5-T17): search "warm wooden living room", see what the search understood,
+# apply, open a result, see the related rail, open a related idea, save it. Needs `features.canvas`
+# and `features.boards` on, a signed-in homeowner (the save step), and eligible projects whose text
+# matches. Written, not run: the app is never run on the laptop (founder rule, 24 Oct 2026); the
+# founder walks MB-5-TEST-SCRIPT on the iPhone after merge.
+#
+# Run (on a machine with a simulator, against an API with the flags on):
+#   maestro test apps/mobile/.maestro/ideas-search.yaml
+appId: in.tatva.app.development
+env:
+  METRO: http%3A%2F%2F127.0.0.1%3A8081
+---
+- runFlow: subflows/launch-dev-client.yaml
+- extendedWaitUntil:
+    visible: 'Canvas'
+    timeout: 20000
+- tapOn: 'Canvas'
+- tapOn:
+    id: 'ideas-search-entry'
+# C-03: type, wait for the debounce, see the chips and the count.
+- tapOn: 'Search ideas'
+- inputText: 'warm wooden living room'
+- extendedWaitUntil:
+    visible: 'We understood'
+    timeout: 10000
+- assertVisible: 'Living room'
+- extendedWaitUntil:
+    visible:
+      text: 'Show [0-9]+ ideas?'
+    timeout: 10000
+- takeScreenshot: 'mb5-c03-understood'
+- tapOn:
+    text: 'Show [0-9]+ ideas?'
+# C-01 with the search.
+- extendedWaitUntil:
+    visible: 'Showing ideas for warm wooden living room'
+    timeout: 15000
+- takeScreenshot: 'mb5-c01-results'
+- tapOn:
+    text: 'Living room, by .*'
+    index: 0
+# C-02 and its related rail.
+- scrollUntilVisible:
+    element: 'Related ideas'
+    direction: DOWN
+    timeout: 15000
+- takeScreenshot: 'mb5-c02-related'
+- tapOn:
+    id: 'idea-related-rail'
+- scrollUntilVisible:
+    element:
+      text: '.*, by .*, not saved'
+    direction: DOWN
+- tapOn:
+    text: 'Save'
+    index: 0
+- extendedWaitUntil:
+    visible:
+      text: 'Saved to .*'
+    timeout: 10000
+- takeScreenshot: 'mb5-saved-from-related'

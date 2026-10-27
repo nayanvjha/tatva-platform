@@ -47,6 +47,7 @@ import { Bone, Bones, LinkAction } from '@/components/pro/parts';
 import { PhotoAccessNotice, PhotoSourceSheet } from '@/components/pro/PhotoSource';
 import { ProScreen, StepAction } from '@/components/pro/ProScreen';
 import { ProgressSteps } from '@/components/ProgressSteps';
+import { IdeasTagging } from '@/components/ideas/IdeasTagging';
 import { Select } from '@/components/Select';
 import { Banner, ErrorState, useOffline } from '@/components/States';
 import { Text } from '@/components/Text';
@@ -1545,6 +1546,8 @@ function DetailsStep({
         options={ROOMS}
         onChange={(v) => onChange({ room_type: v as RoomType })}
       />
+      {/* P-14 Ideas tagging (MB-4): absent while features.canvas is off. */}
+      <IdeasTagging projectId={project.id} images={project.images} />
       <Select
         label="Locality"
         optional

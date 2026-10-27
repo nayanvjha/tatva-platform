@@ -1,8 +1,11 @@
 import { OpenAPIRegistry, OpenApiGeneratorV31 } from '@asteasolutions/zod-to-openapi';
 import { ErrorEnvelope } from '../envelope';
-import { AppStatus, HealthLive, HealthReady } from '../platform';
+import { AppFlags, AppStatus, HealthLive, HealthReady } from '../platform';
+import { TagList } from '../taxonomy';
+import { registerBoards } from './boards';
 import { registerConversations } from './conversations';
 import { registerDiscovery } from './discovery';
+import { registerIdeas } from './ideas';
 import { registerNotifications } from './notifications';
 import { registerPortfolio } from './portfolio';
 import { registerSafety } from './safety';
@@ -47,6 +50,40 @@ export function buildOpenApiDocument(version = '0.1.0') {
 
   registry.registerPath({
     method: 'get',
+    path: '/app/flags',
+    operationId: 'getAppFlags',
+    summary: 'Amendment A area switches (MB-2); both false until a phase turns them on',
+    tags: ['App'],
+    security: [],
+    responses: {
+      200: {
+        description: 'OK',
+        headers: requestIdHeader,
+        content: { 'application/json': { schema: registry.register('AppFlags', AppFlags) } },
+      },
+      429: error('Rate limited (L-30)'),
+    },
+  });
+
+  registry.registerPath({
+    method: 'get',
+    path: '/taxonomy/tags',
+    operationId: 'getTaxonomyTags',
+    summary: 'Active tags of the published vocabulary version (MB-2, 21/04 section 5)',
+    tags: ['Taxonomy'],
+    security: [],
+    responses: {
+      200: {
+        description: 'OK',
+        headers: requestIdHeader,
+        content: { 'application/json': { schema: registry.register('TagList', TagList) } },
+      },
+      429: error('Rate limited (L-30)'),
+    },
+  });
+
+  registry.registerPath({
+    method: 'get',
     path: '/health',
     operationId: 'getHealth',
     summary: 'Liveness probe',
@@ -76,6 +113,8 @@ export function buildOpenApiDocument(version = '0.1.0') {
   registerConversations(registry, { error, requestIdHeader });
   registerSafety(registry, { error, requestIdHeader });
   registerNotifications(registry, { error, requestIdHeader });
+  registerBoards(registry, { error, requestIdHeader });
+  registerIdeas(registry, { error, requestIdHeader });
 
   return new OpenApiGeneratorV31(registry.definitions).generateDocument({
     openapi: '3.1.0',

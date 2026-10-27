@@ -65,3 +65,4 @@ apps/web/next-env.d.ts
 *.tfvars.json
 backend.hcl
 crash.log
+eval-report-*.json

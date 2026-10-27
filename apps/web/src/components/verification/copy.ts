@@ -181,6 +181,8 @@ export const ACCESS_PRESETS = [
   'Incident',
 ] as const;
 export const REVEAL_PRESETS = ['Reference call', ...ACCESS_PRESETS] as const;
+/** The reasons an AI output is opened with (MB-8, prompt 09 section 9); the first needs no reference. */
+export const AI_OUTPUT_PRESETS = ['Report review', 'Support ticket', 'Incident'] as const;
 
 /**
  * The `X-Access-Reason` text: the preset, then the reference when one is given ("Incident:

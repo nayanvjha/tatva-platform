@@ -1,0 +1,323 @@
+import type { FeedScope, RoomType } from '@tatva/contracts';
+import type { schema } from '@tatva/db';
+import { sql, type SQL } from 'drizzle-orm';
+
+/**
+ * Ideas reads (MB-4). Every query selects from the `ideas` view (0017), which holds the whole
+ * eligibility rule; nothing here re-implements it. Blocks are per viewer, so they are applied here
+ * (P10 `blocks`, both ways, never saying who blocked whom).
+ *
+ * Order (21/08 B.1, Ideas study 7.4): main photo first, then each professional's newest
+ * publication, then the project's publication, then id; never saves, views or anything personal.
+ * The keyset is `(is_main, pro_newest, published_at, idea_id)`, all descending; the timestamps
+ * travel in the cursor as PostgreSQL text so microseconds survive (a JavaScript Date would round).
+ */
+
+export interface IdeaFilters {
+  rooms: readonly RoomType[];
+  styles: readonly string[];
+  category: string | null;
+  localities: readonly string[];
+  pairsOnly: boolean;
+}
+
+export interface FeedPosition {
+  isMain: boolean;
+  proNewest: string;
+  publishedAt: string;
+  id: string;
+}
+
+export interface IdeaRow {
+  idea_id: string;
+  project_id: string;
+  project_title: string;
+  professional_id: string;
+  pro_slug: string;
+  pro_name: string;
+  room_type: RoomType | null;
+  caption: string | null;
+  is_main: boolean;
+  pro_newest_k: string;
+  published_k: string;
+  published_at: string | Date;
+  pair_role: 'before' | 'after' | null;
+  pair_key: string | null;
+  pair_with: string | null;
+  file: { id: string; variants: schema.FileVariants; variants_meta: schema.FileVariantsMeta };
+  file_updated_ms: string | number;
+  placeholder_hash: string | null;
+  width: number | null;
+  height: number | null;
+  styles: { slug: string; name: string }[] | null;
+  total: string | number;
+}
+
+const list = (values: readonly string[]): SQL =>
+  sql.join(
+    values.map((v) => sql`${v}`),
+    sql`, `,
+  );
+
+/**
+ * MB-7 soft filter (prompt 08 section 5.2): a photo of one of the preferred rooms OR a project with
+ * one of the preferred styles. It only narrows the candidate set; the ORDER BY is untouched.
+ */
+export function scopeCondition(scope: FeedScope): SQL {
+  const groups: SQL[] = [];
+  if (scope.room_types.length > 0) {
+    groups.push(sql`i.room_type::text IN (${list(scope.room_types)})`);
+  }
+  if (scope.style_ids.length > 0) {
+    groups.push(sql`EXISTS (SELECT 1 FROM portfolio_project_styles ps
+                             WHERE ps.project_id = i.project_id
+                               AND ps.style_id IN (${sql.join(
+                                 scope.style_ids.map((v) => sql`${v}::uuid`),
+                                 sql`, `,
+                               )}))`);
+  }
+  return groups.length > 0 ? sql`(${sql.join(groups, sql` OR `)})` : sql`TRUE`;
+}
+
+/** The filter and block conditions over the view alias `i`. */
+export function ideaConditions(
+  filters: IdeaFilters,
+  viewer: string | null,
+  scope: FeedScope | null = null,
+): SQL {
+  const parts: SQL[] = [sql`TRUE`];
+  if (scope) parts.push(scopeCondition(scope));
+  if (filters.rooms.length > 0) parts.push(sql`i.room_type::text IN (${list(filters.rooms)})`);
+  if (filters.styles.length > 0) {
+    parts.push(sql`EXISTS (SELECT 1 FROM portfolio_project_styles ps
+                             JOIN styles st ON st.id = ps.style_id
+                            WHERE ps.project_id = i.project_id AND st.status = 'active'
+                              AND st.slug::text IN (${list(filters.styles)}))`);
+  }
+  if (filters.category) {
+    parts.push(
+      sql`i.category_id = (SELECT c.id FROM categories c WHERE c.slug = ${filters.category})`,
+    );
+  }
+  if (filters.localities.length > 0) {
+    parts.push(
+      sql`i.locality_id IN (SELECT l.id FROM localities l WHERE l.slug IN (${list(filters.localities)}))`,
+    );
+  }
+  if (filters.pairsOnly) parts.push(sql`i.pair_role = 'after'`);
+  if (viewer) parts.push(notBlocked(viewer));
+  return sql.join(parts, sql` AND `);
+}
+
+/** Neither the viewer nor the photo's owner has blocked the other (SAFETY-003, both ways). */
+export function notBlocked(viewer: string): SQL {
+  return sql`NOT EXISTS (SELECT 1 FROM blocks b
+                          WHERE (b.blocker_user_id = ${viewer} AND b.blocked_user_id = i.owner_user_id)
+                             OR (b.blocker_user_id = i.owner_user_id AND b.blocked_user_id = ${viewer}))`;
+}
+
+/** Columns every Ideas read returns, joined from the view alias `i`. */
+const columns = sql`
+  i.idea_id, i.project_id, pp.title AS project_title, i.professional_id,
+  pr.slug AS pro_slug, pr.display_name AS pro_name,
+  i.room_type, i.caption, i.is_main,
+  i.pro_newest::text AS pro_newest_k, i.published_at::text AS published_k, i.published_at,
+  i.pair_role, i.pair_key,
+  (SELECT p2.id FROM portfolio_images p2
+    WHERE i.pair_key IS NOT NULL AND p2.pair_key = i.pair_key AND p2.id <> i.idea_id LIMIT 1) AS pair_with,
+  json_build_object('id', f.id, 'variants', f.variants, 'variants_meta', f.variants_meta) AS file,
+  (extract(epoch FROM f.updated_at) * 1000)::bigint AS file_updated_ms,
+  f.placeholder_hash, f.width, f.height,
+  (SELECT json_agg(json_build_object('slug', st.slug::text, 'name', st.name) ORDER BY st.sort_order, st.name)
+     FROM portfolio_project_styles ps JOIN styles st ON st.id = ps.style_id
+    WHERE ps.project_id = i.project_id AND st.status = 'active') AS styles`;
+
+const joins = sql`
+  JOIN portfolio_projects pp ON pp.id = i.project_id
+  JOIN professionals pr ON pr.id = i.professional_id
+  JOIN files f ON f.id = i.file_id`;
+
+/**
+ * One feed page (limit + 1 rows, to know whether a next page exists). The page is cut inside the
+ * CTE before any join, so only the returned rows are joined and decorated (EXPLAIN in
+ * infra/load/explain-ideas.txt, D-MB4-08). Run it inside `withFeedMemory`.
+ */
+/**
+ * The one published feed order (Ideas study 7.4). Shared by the filtered and the unfiltered feed,
+ * so preferences can never reorder (prompt 08 section 7; asserted in ideas.query.test.ts).
+ */
+export const FEED_ORDER = sql.raw(
+  'ORDER BY i.is_main DESC, i.pro_newest DESC, i.published_at DESC, i.idea_id DESC',
+);
+
+export function feedQuery(
+  filters: IdeaFilters,
+  viewer: string | null,
+  after: FeedPosition | null,
+  limit: number,
+  scope: FeedScope | null = null,
+): SQL {
+  const keyset = after
+    ? sql`WHERE (i.is_main, i.pro_newest, i.published_at, i.idea_id)
+               < (${after.isMain}, ${after.proNewest}::timestamptz, ${after.publishedAt}::timestamptz, ${after.id}::uuid)`
+    : sql``;
+  return sql`
+    WITH filtered AS (
+      SELECT i.*, count(*) OVER () AS total FROM ideas i
+       WHERE ${ideaConditions(filters, viewer, scope)}
+    ), page AS (
+      SELECT * FROM filtered i ${keyset}
+       ${FEED_ORDER}
+       LIMIT ${limit + 1}
+    )
+    SELECT ${columns}, i.total
+      FROM page i ${joins}
+     ${FEED_ORDER}`;
+}
+
+/**
+ * One idea for C-02, or nothing (ineligible, unknown or blocked all read as not found). The view is
+ * evaluated once; the photo's place among the project's eligible photos comes from the same pass.
+ */
+export function detailQuery(id: string, viewer: string | null): SQL {
+  const block = viewer ? sql`AND ${notBlocked(viewer)}` : sql``;
+  return sql`
+    WITH proj AS (
+      SELECT i.*,
+             count(*) OVER (PARTITION BY i.project_id) AS position_count,
+             row_number() OVER (PARTITION BY i.project_id ORDER BY i.sort_order, i.idea_id) AS position_index
+        FROM ideas i
+       WHERE i.project_id = (SELECT pi0.project_id FROM portfolio_images pi0 WHERE pi0.id = ${id})
+    )
+    SELECT ${columns}, 1 AS total,
+           c.id AS category_id_k, c.slug AS category_slug, c.name AS category_name,
+           l.id AS locality_id_k, l.slug AS locality_slug, l.name AS locality_name,
+           ff.dominant_colours, i.position_count, i.position_index
+      FROM proj i ${joins}
+      JOIN categories c ON c.id = i.category_id
+      LEFT JOIN localities l ON l.id = i.locality_id
+      LEFT JOIN file_features ff ON ff.file_id = i.file_id
+     WHERE i.idea_id = ${id} ${block}`;
+}
+
+/**
+ * Sort memory for the view's two windows (D-MB4-08): at the 10,000-profile seed the default 4 MB
+ * spills to disk (feed page 317 ms); 8 MB keeps it in memory (124 ms). Local to the transaction.
+ */
+export const FEED_WORK_MEM = sql`SET LOCAL work_mem = '8MB'`;
+
+/** At least one style is active (the style chips may show). */
+export const stylesActiveQuery = sql`SELECT EXISTS (SELECT 1 FROM styles WHERE status = 'active') AS active`;
+
+// ---------------------------------------------------------------------------------------------
+// MB-5 search and related (prompt 06 section 7; 21/08 B.2 and B.3)
+
+export interface SearchPosition extends FeedPosition {
+  /** The text score as PostgreSQL numeric text (exact, so the keyset never skips or repeats). */
+  score: string;
+}
+
+/**
+ * One search page. Chips are already folded into `filters`; `text` (residual plus tag names) is
+ * matched with `<%` (word similarity under `pg_trgm.word_similarity_threshold`, set by the caller
+ * for the transaction, D-MB5-06) against the project's `search_text` through its trigram index.
+ * Order: text score first (rounded to six places), then the published feed order. A chip-only
+ * search has score 0 for every row, so it is exactly the published order.
+ */
+export function searchQuery(
+  filters: IdeaFilters,
+  viewer: string | null,
+  text: string,
+  after: SearchPosition | null,
+  limit: number,
+): SQL {
+  const hasText = text.length > 0;
+  const score = hasText
+    ? sql`round(word_similarity(${text}, sp.search_text)::numeric, 6)`
+    : sql`0::numeric`;
+  const match = hasText ? sql`AND ${text} <% sp.search_text` : sql``;
+  const keyset = after
+    ? sql`WHERE (i.score, i.is_main, i.pro_newest, i.published_at, i.idea_id)
+               < (${after.score}::numeric, ${after.isMain}, ${after.proNewest}::timestamptz,
+                  ${after.publishedAt}::timestamptz, ${after.id}::uuid)`
+    : sql``;
+  return sql`
+    WITH filtered AS (
+      SELECT i.*, ${score} AS score, count(*) OVER () AS total
+        FROM ideas i JOIN portfolio_projects sp ON sp.id = i.project_id
+       WHERE ${ideaConditions(filters, viewer)} ${match}
+    ), page AS (
+      SELECT * FROM filtered i ${keyset}
+       ORDER BY i.score DESC, i.is_main DESC, i.pro_newest DESC, i.published_at DESC, i.idea_id DESC
+       LIMIT ${limit + 1}
+    )
+    SELECT ${columns}, i.total, i.score::text AS score_k
+      FROM page i ${joins}
+     ORDER BY i.score DESC, i.is_main DESC, i.pro_newest DESC, i.published_at DESC, i.idea_id DESC`;
+}
+
+/** The seed is an eligible idea the viewer may see (else related answers 404). */
+export function seedVisibleQuery(id: string, viewer: string | null): SQL {
+  const block = viewer ? sql`AND ${notBlocked(viewer)}` : sql``;
+  return sql`SELECT 1 AS ok FROM ideas i WHERE i.idea_id = ${id} ${block}`;
+}
+
+/**
+ * Related ideas (21/08 B.2, the DECIDED Ideas-study rule): tier 0 same room, 1 a shared active
+ * style, 2 same trade, 3 same area; never the seed's project. The per-project and per-professional
+ * caps keep each project's and professional's best tier first (B.2 ordered the caps without the
+ * tier, which could keep a tier-3 photo and drop a tier-0 one; D-MB5-07). Inside a tier: the
+ * published order. One statement; nothing is re-ranked in the application.
+ */
+export function relatedQuery(
+  id: string,
+  viewer: string | null,
+  caps: { perProject: number; perProfessional: number; page: number },
+): SQL {
+  const block = viewer ? sql`AND ${notBlocked(viewer)}` : sql``;
+  return sql`
+    WITH base AS (SELECT * FROM ideas WHERE idea_id = ${id}),
+    cand AS (
+      SELECT i.*,
+             CASE WHEN b.room_type IS NOT NULL AND i.room_type = b.room_type THEN 0
+                  WHEN EXISTS (SELECT 1 FROM portfolio_project_styles s1
+                                 JOIN portfolio_project_styles s2 ON s2.style_id = s1.style_id
+                                 JOIN styles st ON st.id = s1.style_id AND st.status = 'active'
+                                WHERE s1.project_id = i.project_id AND s2.project_id = b.project_id) THEN 1
+                  WHEN i.category_id = b.category_id THEN 2
+                  WHEN b.locality_id IS NOT NULL AND i.locality_id = b.locality_id THEN 3
+             END AS tier
+        FROM ideas i CROSS JOIN base b
+       WHERE i.project_id <> b.project_id ${block}
+    ), ranked AS (
+      SELECT c.*,
+             row_number() OVER (PARTITION BY c.project_id
+                                ORDER BY c.tier, c.is_main DESC, c.published_at DESC, c.idea_id DESC) AS rn_project
+        FROM cand c WHERE c.tier IS NOT NULL
+    ), per_pro AS (
+      SELECT r.*,
+             row_number() OVER (PARTITION BY r.professional_id
+                                ORDER BY r.tier, r.is_main DESC, r.pro_newest DESC, r.published_at DESC, r.idea_id DESC) AS rn_pro
+        FROM ranked r WHERE r.rn_project <= ${caps.perProject}
+    ), page AS (
+      SELECT * FROM per_pro p WHERE p.rn_pro <= ${caps.perProfessional}
+       ORDER BY p.tier, p.is_main DESC, p.pro_newest DESC, p.published_at DESC, p.idea_id DESC
+       LIMIT ${caps.page}
+    )
+    SELECT ${columns}, 0 AS total, i.tier
+      FROM page i ${joins}
+     ORDER BY i.tier, i.is_main DESC, i.pro_newest DESC, i.published_at DESC, i.idea_id DESC`;
+}
+
+/** The dictionaries search chips come from (styles active only; taxonomy rows active). */
+export const searchDictionaryQuery = sql`
+  SELECT 'style' AS kind, st.slug::text AS slug, st.name, NULL::text[] AS synonyms
+    FROM styles st WHERE st.status = 'active'
+  UNION ALL
+  SELECT 'trade', c.slug::text, c.name, NULL FROM categories c WHERE c.status = 'active'
+  UNION ALL
+  SELECT 'area', l.slug::text, l.name, NULL FROM localities l WHERE l.active
+  UNION ALL
+  SELECT t.kind::text, t.slug::text, t.name,
+         (SELECT array_agg(s.term::text ORDER BY s.term) FROM tag_synonyms s WHERE s.tag_id = t.id)
+    FROM tags t WHERE t.status = 'active'`;

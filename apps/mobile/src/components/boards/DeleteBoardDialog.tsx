@@ -1,0 +1,60 @@
+import { router } from 'expo-router';
+import { useState } from 'react';
+import { boardsApi, forgetBoard } from '@/lib/boards';
+import { Dialog, useToast } from '../Overlays';
+import { BOARDS } from './copy';
+
+/**
+ * The B-03 delete Dialog (prompt 61.3): names what is deleted and what is kept, focuses "Keep
+ * board" first, and on success toasts "Board deleted". `goToList` returns to B-01 afterwards.
+ */
+export function DeleteBoardDialog({
+  board,
+  onCancel,
+  onDeleted,
+  goToList = false,
+}: {
+  board: { id: string; name: string; item_count: number } | null;
+  onCancel: () => void;
+  onDeleted: () => void;
+  goToList?: boolean;
+}) {
+  const toast = useToast();
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <Dialog
+      visible={board !== null}
+      title={board ? BOARDS.deleteTitle(board.name) : ''}
+      body={board ? BOARDS.deleteBody(board.item_count) : ''}
+      confirmLabel={BOARDS.deleteBoard}
+      submittingLabel={BOARDS.deleting}
+      cancelLabel={BOARDS.keepBoard}
+      destructive
+      submitting={submitting}
+      error={error}
+      onCancel={() => {
+        setError(null);
+        onCancel();
+      }}
+      onConfirm={() => {
+        if (!board) return;
+        setSubmitting(true);
+        setError(null);
+        boardsApi.remove(board.id).then(
+          () => {
+            setSubmitting(false);
+            forgetBoard(board.id);
+            toast(BOARDS.boardDeleted);
+            onDeleted();
+            if (goToList) router.replace('/boards');
+          },
+          () => {
+            setSubmitting(false);
+            setError(BOARDS.saveFailed);
+          },
+        );
+      }}
+    />
+  );
+}

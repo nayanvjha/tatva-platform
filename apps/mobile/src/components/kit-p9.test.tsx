@@ -184,8 +184,9 @@ describe('bubbles render text only (MSG-016, D-P9-03)', () => {
 });
 
 describe('the renderer registry (P9.10-5)', () => {
-  it('registers text, system and call links and falls back safely for unknown kinds', () => {
-    expect(Object.keys(MESSAGE_RENDERERS).sort()).toEqual(['call_link', 'system', 'text']);
+  it('registers text, system, call links and boards (MB-3) and falls back safely', () => {
+    expect(Object.keys(MESSAGE_RENDERERS).sort()).toEqual(['board', 'call_link', 'system', 'text']);
+    // A board message without its card (an older server) falls back to the neutral line.
     const unknown = KIT_MESSAGES.find((m) => m.kind === ('board' as Message['kind']))!;
     render(<>{renderMessage(unknown, ctx)}</>);
     expect(screen.getByText("This message can't be shown in this version of Tatva.")).toBeTruthy();

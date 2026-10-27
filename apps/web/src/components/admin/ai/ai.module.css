@@ -1,0 +1,85 @@
+/* MB-8 staff AI surfaces (prompt 09 section 9): the ADM-21 type cell, the ADM-26 provenance
+   block and the output region that stays closed until an access reason is recorded. Tokens only. */
+
+/* ADM-21 "Type": "AI output" over the capability on a second line. */
+.typeCell {
+  display: grid;
+  gap: var(--tv-space-2);
+  justify-items: start;
+}
+.typeSecond {
+  font-size: var(--tv-type-small-size);
+  line-height: var(--tv-type-small-line);
+  color: var(--tv-text-secondary);
+}
+
+/* Provenance: label and value pairs, two columns from the tablet frame up. */
+.provenance {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--tv-space-12);
+  margin: 0;
+}
+@media (min-width: 768px) {
+  .provenance {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.fact {
+  display: grid;
+  gap: var(--tv-space-2);
+  min-width: 0;
+}
+.fact dt {
+  font-size: var(--tv-type-caption-size);
+  line-height: var(--tv-type-caption-line);
+  color: var(--tv-text-tertiary);
+}
+.fact dd {
+  margin: 0;
+  color: var(--tv-text-primary);
+  overflow-wrap: anywhere;
+}
+
+/* The output region: closed by default, with the reason line and the one control. */
+.output {
+  display: grid;
+  gap: var(--tv-space-12);
+  justify-items: start;
+  padding: var(--tv-space-16);
+  border: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+  border-radius: var(--tv-radius-ctl);
+  background: var(--tv-bg-subtle);
+}
+.outputLine {
+  margin: 0;
+  font-size: var(--tv-type-small-size);
+  line-height: var(--tv-type-small-line);
+  color: var(--tv-text-secondary);
+}
+.outputImages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--tv-space-12);
+}
+.outputImage {
+  display: block;
+  max-inline-size: 100%;
+  max-block-size: 40vh;
+  block-size: auto;
+  inline-size: auto;
+  border-radius: var(--tv-radius-ctl);
+  object-fit: contain;
+}
+.outputData {
+  margin: 0;
+  max-inline-size: 100%;
+  overflow: auto;
+  font-size: var(--tv-type-small-size);
+  line-height: var(--tv-type-small-line);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.numeric {
+  font-variant-numeric: var(--tv-type-numeric);
+}

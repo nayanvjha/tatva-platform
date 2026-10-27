@@ -15,6 +15,7 @@ import {
   integer,
   jsonb,
   pgEnum,
+  real,
   pgTable,
   primaryKey,
   smallint,
@@ -37,7 +38,12 @@ export const userStatus = pgEnum('user_status', [
 ]);
 export const staffRole = pgEnum('staff_role', ['ops', 'support', 'super_admin']);
 export const staffStatus = pgEnum('staff_status', ['invited', 'active', 'disabled']);
-export const legalNoticeKind = pgEnum('legal_notice_kind', ['privacy', 'terms']);
+export const legalNoticeKind = pgEnum('legal_notice_kind', [
+  'privacy',
+  'terms',
+  // 0020 (MB-8): the AI processing notice, its own version line (D-MB8-04).
+  'ai_processing',
+]);
 export const moderationReasonCode = pgEnum('moderation_reason_code', [
   'spam',
   'abuse',
@@ -463,6 +469,22 @@ export const services = pgTable('services', {
   updatedAt: tstz('updated_at').notNull().defaultNow(),
 });
 
+export const roomType = pgEnum('room_type', [
+  'living',
+  'bedroom',
+  'master_bedroom',
+  'kids_bedroom',
+  'kitchen',
+  'dining',
+  'bathroom',
+  'balcony',
+  'study',
+  'pooja',
+  'foyer',
+  'utility',
+  'other',
+]);
+
 export const homeownerProfiles = pgTable('homeowner_profiles', {
   userId: uuid('user_id')
     .primaryKey()
@@ -475,6 +497,16 @@ export const homeownerProfiles = pgTable('homeowner_profiles', {
   stage: homeStage('stage'),
   homeType: homeType('home_type'),
   budgetBand: text('budget_band'),
+  /** MB-7 (0019): up to 3 active styles; checked in the API (an array carries no foreign key). */
+  preferredStyleIds: uuid('preferred_style_ids')
+    .array()
+    .notNull()
+    .default(sql`'{}'`),
+  /** MB-7 (0019): up to 3 rooms. */
+  preferredRoomTypes: roomType('preferred_room_types')
+    .array()
+    .notNull()
+    .default(sql`'{}'`),
   createdAt: tstz('created_at').notNull().defaultNow(),
   updatedAt: tstz('updated_at').notNull().defaultNow(),
 });
@@ -577,6 +609,10 @@ export const filePurpose = pgEnum('file_purpose', [
   'verification',
   'message',
   'data_export',
+  // 0013 (MB-2): own photos on boards, AI input photos, AI outputs.
+  'board_photo',
+  'ai_input',
+  'ai_output',
 ]);
 export const fileVisibility = pgEnum('file_visibility', ['public', 'private']);
 export const scanStatus = pgEnum('scan_status', ['pending', 'clean', 'blocked']);
@@ -597,6 +633,9 @@ export interface FileVariants {
   crop_display?: string;
   crop_thumb?: string;
   crop_version?: string;
+  /** WebP tile rungs (MB-2, 21/04 section 3.3): 400 and 800 px on the long edge. */
+  w400?: string;
+  w800?: string;
 }
 
 /** Pixel and byte size of each stored derivative (D-P8-23), keyed as `FileVariants`. */
@@ -606,8 +645,33 @@ export interface DerivativeSize {
   bytes: number;
 }
 export type FileVariantsMeta = Partial<
-  Record<'original' | 'display' | 'thumb' | 'crop_display' | 'crop_thumb', DerivativeSize>
+  Record<
+    'original' | 'display' | 'thumb' | 'crop_display' | 'crop_thumb' | 'w400' | 'w800',
+    DerivativeSize
+  >
 >;
+
+/** `files.rights` (MB-2, 21/07 section 9): required for licensed and Tatva-owned files. */
+export interface FileRights {
+  licence_id: string;
+  source_url?: string;
+  source_id?: string;
+  author?: string;
+  author_url?: string;
+  attribution_text?: string;
+  pulled_at?: string;
+  expires_at?: string;
+  review_due_at?: string;
+  model_release?: boolean;
+  restrictions?: string;
+}
+
+/** One `file_features.dominant_colours` entry (MB-2): lower-case hex, weight 0 to 1. */
+export interface DominantColour {
+  hex: string;
+  weight: number;
+  role: string;
+}
 
 export const files = pgTable('files', {
   id: uuid('id').primaryKey().defaultRandom(),
@@ -632,23 +696,17 @@ export const files = pgTable('files', {
   createdAt: tstz('created_at').notNull().defaultNow(),
   updatedAt: tstz('updated_at').notNull().defaultNow(),
   deletedAt: tstz('deleted_at'),
+  // 0013 (MB-2): provenance and image features.
+  sourceFileId: uuid('source_file_id').references((): AnyPgColumn => files.id, {
+    onDelete: 'set null',
+  }),
+  derivation: text('derivation'),
+  sourceKind: text('source_kind').notNull().default('user_upload'),
+  rights: jsonb('rights').$type<FileRights>(),
+  placeholderHash: text('placeholder_hash'),
+  phash: bigint('phash', { mode: 'bigint' }),
 });
 
-export const roomType = pgEnum('room_type', [
-  'living',
-  'bedroom',
-  'master_bedroom',
-  'kids_bedroom',
-  'kitchen',
-  'dining',
-  'bathroom',
-  'balcony',
-  'study',
-  'pooja',
-  'foyer',
-  'utility',
-  'other',
-]);
 export const portfolioStatus = pgEnum('portfolio_status', [
   'draft',
   'published',
@@ -692,6 +750,10 @@ export const portfolioProjects = pgTable('portfolio_projects', {
   sortOrder: integer('sort_order').notNull().default(0),
   /** Set once at first publication and never moved (G-21; the API also returns it as `first_published_at`). */
   publishedAt: tstz('published_at'),
+  /** MB-4: the professional's "Show in Ideas" switch (on by default, opt out). */
+  showInIdeas: boolean('show_in_ideas').notNull().default(true),
+  /** MB-4: maintained by the portfolio service on save (PII stripped); trigram-indexed for MB-5 search. */
+  searchText: text('search_text').notNull().default(''),
   createdAt: tstz('created_at').notNull().defaultNow(),
   updatedAt: tstz('updated_at').notNull().defaultNow(),
   deletedAt: tstz('deleted_at'),
@@ -711,6 +773,11 @@ export const portfolioImages = pgTable('portfolio_images', {
   crop: jsonb('crop').$type<PortfolioCrop>(),
   sortOrder: integer('sort_order').notNull().default(0),
   moderationHiddenAt: tstz('moderation_hidden_at'),
+  /** MB-4: the photo's own room, falling back to the project's room in the `ideas` view. */
+  roomType: roomType('room_type'),
+  /** MB-4: staff exclusion from Ideas (MB-6 adds the endpoint); the view excludes the photo while set. */
+  ideasExcludedAt: tstz('ideas_excluded_at'),
+  ideasExcludedBy: uuid('ideas_excluded_by').references(() => staff.id, { onDelete: 'set null' }),
   createdAt: tstz('created_at').notNull().defaultNow(),
   updatedAt: tstz('updated_at').notNull().defaultNow(),
 });
@@ -879,7 +946,7 @@ export const conversationStatus = pgEnum('conversation_status', [
   'declined',
   'closed',
 ]);
-export const messageKind = pgEnum('message_kind', ['text', 'system', 'call_link']);
+export const messageKind = pgEnum('message_kind', ['text', 'system', 'call_link', 'board']);
 export const enquiryDeclineReason = pgEnum('enquiry_decline_reason', [
   'not_my_service',
   'outside_service_area',
@@ -927,6 +994,8 @@ export const messages = pgTable('messages', {
   systemEvent: jsonb('system_event').$type<{ type: string; reason_code?: string }>(),
   moderationHiddenAt: tstz('moderation_hidden_at'),
   createdAt: tstz('created_at').notNull().defaultNow(),
+  /** 0015 (MB-3): the snapshot card of a `board` message; null on every other kind (0016). */
+  card: jsonb('card').$type<BoardCardSnapshot>(),
 });
 
 export const reportTarget = pgEnum('report_target', [
@@ -934,6 +1003,10 @@ export const reportTarget = pgEnum('report_target', [
   'message',
   'portfolio_project',
   'portfolio_image',
+  // 0018 (MB-6): a board shared into a conversation the reporter belongs to.
+  'board',
+  // 0020 (MB-8): an AI output the reporter owns or received in a conversation.
+  'ai_output',
 ]);
 export const reportReason = pgEnum('report_reason', [
   'spam',
@@ -964,6 +1037,9 @@ export const moderationActionType = pgEnum('moderation_action_type', [
   'reinstate',
   'suspend_publishing',
   'reinstate_publishing',
+  // 0018 (MB-6): Ideas exclusion for the P14 staff queue.
+  'ideas_exclude',
+  'ideas_include',
 ]);
 
 /** A member's block of another member, both ways in effect (07 §3.12.1, migration 0011, P10). */
@@ -1047,6 +1123,182 @@ export const devices = pgTable('devices', {
   lastSeenAt: tstz('last_seen_at').notNull().defaultNow(),
 });
 
+/** 0013 (MB-2): computed image features; missing means not computed yet, never a broken file. */
+export const fileFeatures = pgTable('file_features', {
+  fileId: uuid('file_id')
+    .primaryKey()
+    .references(() => files.id, { onDelete: 'cascade' }),
+  dominantColours: jsonb('dominant_colours').$type<DominantColour[]>().notNull().default([]),
+  paletteVersion: smallint('palette_version').notNull().default(1),
+  tagSuggestions: jsonb('tag_suggestions'),
+  taggerModel: text('tagger_model'),
+  taggerPromptVersion: text('tagger_prompt_version'),
+  taggedAt: tstz('tagged_at'),
+  computedAt: tstz('computed_at').notNull().defaultNow(),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
+});
+
+export const taxonomyVersions = pgTable('taxonomy_versions', {
+  version: integer('version').primaryKey(),
+  publishedAt: tstz('published_at').notNull().defaultNow(),
+  publishedBy: uuid('published_by').references(() => staff.id, { onDelete: 'set null' }),
+  changelog: text('changelog').notNull(),
+});
+
+export const tagKind = pgEnum('tag_kind', [
+  'material',
+  'colour_family',
+  'furniture',
+  'lighting',
+  'feature',
+  'theme',
+]);
+export const tagStatus = pgEnum('tag_status', ['draft', 'active', 'inactive']);
+export const tagSource = pgEnum('tag_source', [
+  'professional',
+  'staff',
+  'confirmed',
+  'model_suggested',
+]);
+
+export const tags = pgTable('tags', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  kind: tagKind('kind').notNull(),
+  slug: citext('slug').notNull(),
+  name: text('name').notNull(),
+  status: tagStatus('status').notNull().default('active'),
+  sortOrder: integer('sort_order').notNull().default(0),
+  meta: jsonb('meta').$type<Record<string, unknown>>().notNull().default({}),
+  replacementId: uuid('replacement_id').references((): AnyPgColumn => tags.id, {
+    onDelete: 'set null',
+  }),
+  introducedIn: integer('introduced_in')
+    .notNull()
+    .references(() => taxonomyVersions.version),
+  retiredIn: integer('retired_in').references(() => taxonomyVersions.version),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
+});
+
+export const tagSynonyms = pgTable('tag_synonyms', {
+  tagId: uuid('tag_id')
+    .notNull()
+    .references(() => tags.id, { onDelete: 'cascade' }),
+  term: citext('term').primaryKey(),
+});
+
+export const fileTags = pgTable(
+  'file_tags',
+  {
+    fileId: uuid('file_id')
+      .notNull()
+      .references(() => files.id, { onDelete: 'cascade' }),
+    tagId: uuid('tag_id')
+      .notNull()
+      .references(() => tags.id, { onDelete: 'restrict' }),
+    source: tagSource('source').notNull(),
+    confidence: real('confidence'),
+    createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+    staffId: uuid('staff_id').references(() => staff.id, { onDelete: 'set null' }),
+    reason: text('reason'),
+    createdAt: tstz('created_at').notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.fileId, t.tagId] })],
+);
+
+/** The card a `board` message stores (0015, MB-3): a snapshot so the card renders after edits. */
+export interface BoardCardSnapshot {
+  board_id: string;
+  share_id: string;
+  title: string;
+  item_count: number;
+  room_type: string | null;
+  cover_file_id: string | null;
+}
+
+/** A board item's snapshot (0015, MB-3): renders the tile after its source is gone (Canvas rule 3). */
+export interface BoardItemSnapshot {
+  title?: string | null;
+  professional_name?: string | null;
+  placeholder_hash?: string | null;
+  w?: number | null;
+  h?: number | null;
+}
+
+export const boardPrivacy = pgEnum('board_privacy', ['private']);
+export const boardItemKind = pgEnum('board_item_kind', [
+  'idea',
+  'product',
+  'ai_design',
+  'own_photo',
+  'note',
+  'colour_swatch',
+  'material_swatch',
+  'label',
+]);
+export const boardShareKind = pgEnum('board_share_kind', ['conversation', 'link']);
+
+/** A member's private board (migration 0015, MB-3, 21/08 A.5). */
+export const boards = pgTable('boards', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  ownerUserId: uuid('owner_user_id')
+    .notNull()
+    .references(() => users.id),
+  name: text('name').notNull(),
+  roomType: roomType('room_type'),
+  coverItemId: uuid('cover_item_id'),
+  coverFileId: uuid('cover_file_id').references(() => files.id, { onDelete: 'set null' }),
+  privacy: boardPrivacy('privacy').notNull().default('private'),
+  madeWithAi: boolean('made_with_ai').notNull().default(false),
+  layoutVersion: integer('layout_version').notNull().default(0),
+  lastEditedAt: tstz('last_edited_at').notNull().defaultNow(),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
+  deletedAt: tstz('deleted_at'),
+});
+
+/** One item on a board; the source is resolved on read (migration 0015, MB-3). */
+export const boardItems = pgTable('board_items', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  boardId: uuid('board_id')
+    .notNull()
+    .references(() => boards.id, { onDelete: 'cascade' }),
+  kind: boardItemKind('kind').notNull(),
+  portfolioImageId: uuid('portfolio_image_id').references(() => portfolioImages.id, {
+    onDelete: 'set null',
+  }),
+  productId: uuid('product_id'),
+  aiRunOutputId: uuid('ai_run_output_id'),
+  fileId: uuid('file_id').references(() => files.id, { onDelete: 'set null' }),
+  noteText: text('note_text'),
+  swatch: jsonb('swatch').$type<{ hex: string; name: string }>(),
+  labelText: text('label_text'),
+  snapshot: jsonb('snapshot').$type<BoardItemSnapshot>().notNull().default({}),
+  layout: jsonb('layout'),
+  sortOrder: integer('sort_order').notNull().default(0),
+  addedByUserId: uuid('added_by_user_id')
+    .notNull()
+    .references(() => users.id),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
+});
+
+/** A board shared into one conversation (link shares are not built, OD-12; migration 0015). */
+export const boardShares = pgTable('board_shares', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  boardId: uuid('board_id')
+    .notNull()
+    .references(() => boards.id, { onDelete: 'cascade' }),
+  kind: boardShareKind('kind').notNull(),
+  conversationId: uuid('conversation_id').references(() => conversations.id),
+  tokenHash: text('token_hash'),
+  createdBy: uuid('created_by')
+    .notNull()
+    .references(() => users.id),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  revokedAt: tstz('revoked_at'),
+});
+
 /** Tables owned by batch M1, in creation order. Used by the schema drift test. */
 export const M1_TABLES = [
   'users',
@@ -1110,6 +1362,120 @@ export const M9_DEVICE_TABLES = ['devices'] as const;
 /** Tables created by migration 0011 (batch M8, P10). */
 export const M8_SAFETY_TABLES = ['blocks', 'reports', 'moderation_actions'] as const;
 
+/** Tables created by migration 0013 (batch M10 visual foundation, MB-2). */
+export const M10_VISUAL_FOUNDATION_TABLES = [
+  'file_features',
+  'taxonomy_versions',
+  'tags',
+  'tag_synonyms',
+  'file_tags',
+] as const;
+
+/** Tables created by migration 0015 (batch M10 boards, MB-3). */
+export const M10_BOARD_TABLES = ['boards', 'board_items', 'board_shares'] as const;
+
+/** Tables created by migration 0017 (batch M10 ideas, MB-4). The `ideas` view is read with raw SQL. */
+export const M10_IDEAS_TABLES = ['styles', 'portfolio_project_styles'] as const;
+
+export const styleStatus = pgEnum('style_status', ['draft', 'active', 'inactive']);
+
+export const styles = pgTable('styles', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  slug: citext('slug').notNull().unique(),
+  name: text('name').notNull(),
+  descriptor: text('descriptor'),
+  status: styleStatus('status').notNull().default('draft'),
+  sortOrder: integer('sort_order').notNull().default(0),
+  replacementId: uuid('replacement_id').references((): AnyPgColumn => styles.id, {
+    onDelete: 'set null',
+  }),
+  introducedIn: integer('introduced_in')
+    .notNull()
+    .references(() => taxonomyVersions.version),
+  retiredIn: integer('retired_in').references(() => taxonomyVersions.version),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
+});
+
+export const portfolioProjectStyles = pgTable(
+  'portfolio_project_styles',
+  {
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => portfolioProjects.id, { onDelete: 'cascade' }),
+    styleId: uuid('style_id')
+      .notNull()
+      .references(() => styles.id, { onDelete: 'restrict' }),
+    createdAt: tstz('created_at').notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.projectId, t.styleId] })],
+);
+
+/** Tables created by migration 0018 (batch M11 content operations, MB-6). */
+export const M11_CONTENT_TABLES = ['removal_requests', 'removed_fingerprints'] as const;
+
+/** 0020 AI platform (MB-8). */
+export const M12_AI_TABLES = [
+  'ai_prompts',
+  'ai_runs',
+  'ai_run_outputs',
+  'ai_usage',
+  'ai_eval_runs',
+] as const;
+
+export const removalTargetKind = pgEnum('removal_target_kind', [
+  'file',
+  'portfolio_project',
+  'board',
+]);
+export const removalKind = pgEnum('removal_kind', [
+  'government_order',
+  'ncii',
+  'rights_holder',
+  'owner_withdrawal',
+  'other',
+]);
+export const removalRequestStatus = pgEnum('removal_request_status', [
+  'open',
+  'acknowledged',
+  'resolved',
+]);
+export const removalResolution = pgEnum('removal_resolution', [
+  'removed',
+  'rejected_with_reason',
+  'withdrawn',
+]);
+
+/** A takedown case on the legal clock (21/07 section 9.3); "overdue" is derived, never stored. */
+export const removalRequests = pgTable('removal_requests', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  targetKind: removalTargetKind('target_kind').notNull(),
+  targetId: uuid('target_id').notNull(),
+  kind: removalKind('kind').notNull(),
+  reference: text('reference'),
+  receivedAt: tstz('received_at').notNull(),
+  dueAt: tstz('due_at').notNull(),
+  acknowledgeDueAt: tstz('acknowledge_due_at'),
+  acknowledgedAt: tstz('acknowledged_at'),
+  resolvedAt: tstz('resolved_at'),
+  resolution: removalResolution('resolution'),
+  resolutionNote: text('resolution_note'),
+  status: removalRequestStatus('status').notNull().default('open'),
+  staffId: uuid('staff_id').references(() => staff.id, { onDelete: 'restrict' }),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+});
+
+/** Hashes of removed content; J-12 holds a re-upload that matches (MB-6). No bytes, no names. */
+export const removedFingerprints = pgTable('removed_fingerprints', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  sha256: text('sha256').notNull(),
+  phash: bigint('phash', { mode: 'bigint' }),
+  removalRequestId: uuid('removal_request_id')
+    .notNull()
+    .references(() => removalRequests.id, { onDelete: 'restrict' }),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+});
+
 export const ALL_TABLES = [
   ...M1_TABLES,
   ...M2_AUTH_TABLES,
@@ -1123,4 +1489,124 @@ export const ALL_TABLES = [
   ...M7_MESSAGING_TABLES,
   ...M8_SAFETY_TABLES,
   ...M9_DEVICE_TABLES,
+  ...M10_VISUAL_FOUNDATION_TABLES,
+  ...M10_BOARD_TABLES,
+  ...M10_IDEAS_TABLES,
+  ...M11_CONTENT_TABLES,
+  ...M12_AI_TABLES,
 ] as const;
+
+// ---------------------------------------------------------------------------------------------
+// 0020 AI platform (MB-8, prompt 09 section 8.1, 21/08 A.6)
+// ---------------------------------------------------------------------------------------------
+
+export const aiCapability = pgEnum('ai_capability', [
+  'room_analysis',
+  'room_redesign',
+  'design_brief',
+  'moodboard',
+  'pro_brief',
+  'boq_draft',
+  'client_update',
+]);
+export const aiRunStatus = pgEnum('ai_run_status', [
+  'queued',
+  'running',
+  'partial',
+  'done',
+  'failed',
+  'cancelled',
+  'blocked_policy',
+  'unclear_photo',
+]);
+export const aiFeedback = pgEnum('ai_feedback', [
+  'liked',
+  'wrong_room',
+  'changed_structure',
+  'wrong_style',
+  'low_quality',
+  'other',
+]);
+
+export const aiPrompts = pgTable('ai_prompts', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  capability: aiCapability('capability').notNull(),
+  version: text('version').notNull(),
+  owner: text('owner').notNull(),
+  system: text('system').notNull(),
+  template: text('template').notNull(),
+  schema: jsonb('schema').$type<Record<string, unknown>>().notNull(),
+  active: boolean('active').notNull().default(false),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+});
+
+export const aiRuns = pgTable('ai_runs', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'restrict' }),
+  capability: aiCapability('capability').notNull(),
+  status: aiRunStatus('status').notNull().default('queued'),
+  parentRunId: uuid('parent_run_id'),
+  provider: text('provider'),
+  modelId: text('model_id'),
+  region: text('region'),
+  promptVersion: text('prompt_version').notNull(),
+  inputHash: text('input_hash').notNull(),
+  inputFileIds: uuid('input_file_ids').array().notNull().default([]),
+  params: jsonb('params').$type<Record<string, unknown>>().notNull().default({}),
+  output: jsonb('output').$type<Record<string, unknown>>(),
+  progress: jsonb('progress').$type<Record<string, unknown>>().notNull().default({}),
+  attempt: smallint('attempt').notNull().default(0),
+  tokensIn: integer('tokens_in').notNull().default(0),
+  tokensOut: integer('tokens_out').notNull().default(0),
+  imagesOut: smallint('images_out').notNull().default(0),
+  costPaise: integer('cost_paise').notNull().default(0),
+  latencyMs: integer('latency_ms'),
+  errorCode: text('error_code'),
+  consentVersion: text('consent_version').notNull(),
+  dataLeftIndia: boolean('data_left_india').notNull(),
+  cancelRequestedAt: tstz('cancel_requested_at'),
+  startedAt: tstz('started_at'),
+  finishedAt: tstz('finished_at'),
+  reviewedAt: tstz('reviewed_at'),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
+  deletedAt: tstz('deleted_at'),
+});
+
+export const aiRunOutputs = pgTable('ai_run_outputs', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  runId: uuid('run_id')
+    .notNull()
+    .references(() => aiRuns.id, { onDelete: 'cascade' }),
+  variantIndex: smallint('variant_index').notNull(),
+  fileId: uuid('file_id').references(() => files.id, { onDelete: 'set null' }),
+  kept: boolean('kept').notNull().default(false),
+  keptAt: tstz('kept_at'),
+  feedback: aiFeedback('feedback'),
+  feedbackText: text('feedback_text'),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+});
+
+export const aiUsage = pgTable('ai_usage', {
+  userId: uuid('user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  capability: aiCapability('capability').notNull(),
+  periodStart: date('period_start').notNull(),
+  count: integer('count').notNull().default(0),
+});
+
+export const aiEvalRuns = pgTable('ai_eval_runs', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  capability: aiCapability('capability').notNull(),
+  setVersion: text('set_version').notNull(),
+  provider: text('provider').notNull(),
+  modelId: text('model_id').notNull(),
+  promptVersion: text('prompt_version').notNull(),
+  results: jsonb('results').notNull(),
+  summary: jsonb('summary').notNull(),
+  runBy: text('run_by').notNull(),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+});

@@ -1,0 +1,17 @@
+import { Module } from '@nestjs/common';
+import { ConversationsModule } from '../conversations/conversations.module';
+import { BoardAccess } from './board-access';
+import { BoardsController, SharedBoardsController } from './boards.controller';
+import { BoardsService } from './boards.service';
+import { SharesService } from './shares.service';
+
+/**
+ * MB-3 boards (roadmap A3 subset): private boards, items, palette and shares into one
+ * conversation. Depends on conversations, never the reverse (prompt 04 section 7).
+ */
+@Module({
+  imports: [ConversationsModule],
+  controllers: [BoardsController, SharedBoardsController],
+  providers: [BoardAccess, BoardsService, SharesService],
+})
+export class BoardsModule {}

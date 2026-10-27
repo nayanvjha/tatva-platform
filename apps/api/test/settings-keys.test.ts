@@ -18,11 +18,18 @@ afterAll(async () => {
   await temp?.drop();
 });
 
+/** Keys deliberately left unseeded until a founder decision; the reader treats absence as "no cap" (D-MB8-03, OD-08). */
+const UNSEEDED = new Set(['ai.limits', 'ai.envelope_paise_month']);
+
 describe('settings keys', () => {
   it.each(Object.entries(SETTING))('%s parses as seeded', async (_name, { key, schema }) => {
     const [row] = await temp.sql<
       { value: unknown }[]
     >`SELECT value FROM settings WHERE key = ${key}`;
+    if (UNSEEDED.has(key)) {
+      expect(row, `${key} stays unseeded until OD-08`).toBeUndefined();
+      return;
+    }
     expect(row, `seed for ${key}`).toBeDefined();
     const parsed = schema.safeParse(row!.value);
     expect(parsed.error?.issues ?? []).toEqual([]);

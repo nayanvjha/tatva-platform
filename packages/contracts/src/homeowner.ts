@@ -1,3 +1,4 @@
+import { RoomType } from './portfolio';
 import { z } from './zod';
 
 const isoInstant = z.iso.datetime({ offset: false });
@@ -38,3 +39,28 @@ export const UpdateHomeownerProfile = z
   })
   .strict();
 export type UpdateHomeownerProfile = z.infer<typeof UpdateHomeownerProfile>;
+
+/**
+ * MB-7 `GET /me/canvas-preferences`: the homeowner's optional Ideas preferences (prompt 08 section
+ * 5.1). A separate route instead of new keys on `HomeownerProfile` (D-MB7-05): installed builds
+ * parse that response strictly and would fail on an unknown key. Stored on `homeowner_profiles`.
+ */
+export const CanvasPreferences = z
+  .object({
+    style_ids: z.array(z.uuid()).max(3),
+    room_types: z.array(RoomType).max(3),
+  })
+  .strict();
+export type CanvasPreferences = z.infer<typeof CanvasPreferences>;
+
+/**
+ * MB-7 `PUT /me/canvas-preferences`: replaces both lists. Empty lists clear. More than 3 of either
+ * is `PREFS_TOO_MANY`; a style that is not active is `VALIDATION_FAILED` on `style_ids`.
+ */
+export const PutCanvasPreferences = z
+  .object({
+    style_ids: z.array(z.uuid()).max(20),
+    room_types: z.array(RoomType).max(20),
+  })
+  .strict();
+export type PutCanvasPreferences = z.infer<typeof PutCanvasPreferences>;

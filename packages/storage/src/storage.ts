@@ -19,12 +19,18 @@ export const UPLOAD_TTL_S = 600;
 export const READ_TTL_S = 300;
 
 export type Bucket = 'private' | 'media';
-export type Variant = 'original' | 'display' | 'thumb';
+export type Variant = 'original' | 'display' | 'thumb' | 'w400' | 'w800';
+
+/** WebP tile rungs (MB-2, 21/04 section 3.3); the P5 rungs stay JPEG. */
+export const WEBP_VARIANTS: readonly Variant[] = ['w400', 'w800'];
+export const contentTypeOfVariant = (variant: Variant): string =>
+  WEBP_VARIANTS.includes(variant) ? 'image/webp' : 'image/jpeg';
 
 /** Object keys are random ids under a purpose-free prefix, never user file names (10 §6.1). */
 export const keys = {
   incoming: (fileId: string) => `incoming/${fileId}`,
-  variant: (fileId: string, variant: Variant) => `files/${fileId}/${variant}.jpg`,
+  variant: (fileId: string, variant: Variant) =>
+    `files/${fileId}/${variant}.${WEBP_VARIANTS.includes(variant) ? 'webp' : 'jpg'}`,
   /** Private crop derivative of a portfolio image (D-P6-20), one pair per crop version. */
   cropVariant: (fileId: string, version: string, variant: 'display' | 'thumb') =>
     `files/${fileId}/crop-${version}-${variant}.jpg`,

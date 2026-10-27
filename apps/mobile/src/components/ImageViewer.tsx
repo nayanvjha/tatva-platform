@@ -1,4 +1,12 @@
-import { ChevronLeft, ChevronRight, Flag, X, type LucideIcon } from 'lucide-react-native';
+import {
+  Bookmark,
+  BookmarkCheck,
+  ChevronLeft,
+  ChevronRight,
+  Flag,
+  X,
+  type LucideIcon,
+} from 'lucide-react-native';
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import {
   AccessibilityInfo,
@@ -38,6 +46,8 @@ export const VIEWER_OFFLINE = "You're offline"; // PROPOSED
 export const VIEWER_OFFLINE_LINE = 'Connect to load this photo.';
 /** C-6, D-P10-18. */
 export const REPORT_PHOTO = 'Report this photo';
+export const SAVE_PHOTO = 'Save to a board';
+export const SAVED_PHOTO = 'Saved. Change board';
 
 /** Pinch zoom on iOS through ScrollView zoom; no native module (D-P6-18). */
 const MAX_ZOOM = 3;
@@ -87,6 +97,8 @@ export function ImageViewer({
   returnFocusTo,
   offline = false,
   onReport,
+  onSave,
+  isSaved,
 }: {
   visible: boolean;
   images: ViewerImage[];
@@ -102,6 +114,9 @@ export function ImageViewer({
    * for the owner. The host closes the viewer and opens the sheet.
    */
   onReport?: (index: number) => void;
+  /** "Save to a board" (MB-3, C-04): one Save button per photo while boards are on. */
+  onSave?: (index: number) => void;
+  isSaved?: (index: number) => boolean;
 }) {
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -185,6 +200,13 @@ export function ImageViewer({
             </Text>
           ) : null}
           <View style={styles.spacer} />
+          {onSave ? (
+            <RoundButton
+              icon={isSaved?.(current) ? BookmarkCheck : Bookmark}
+              label={isSaved?.(current) ? SAVED_PHOTO : SAVE_PHOTO}
+              onPress={() => onSave(current)}
+            />
+          ) : null}
           {onReport ? (
             <RoundButton icon={Flag} label={REPORT_PHOTO} onPress={() => onReport(current)} />
           ) : null}

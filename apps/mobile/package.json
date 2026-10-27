@@ -47,6 +47,7 @@
     "react-native-safe-area-context": "~5.7.0",
     "react-native-screens": "~4.26.0",
     "react-native-svg": "15.15.4",
+    "thumbhash": "^0.1.1",
     "zod": "^4.1.12"
   },
   "devDependencies": {
@@ -67,7 +68,7 @@
       "<rootDir>/src/**/*.test.ts?(x)"
     ],
     "transformIgnorePatterns": [
-      "node_modules/(?!((jest-)?react-native|@react-native(-community)?)|expo(nent)?|@expo(nent)?/.*|@expo-google-fonts/.*|expo-router|@sentry/react-native|react-native-svg|lucide-react-native)"
+      "node_modules/(?!((jest-)?react-native|@react-native(-community)?)|expo(nent)?|@expo(nent)?/.*|@expo-google-fonts/.*|expo-router|@sentry/react-native|react-native-svg|lucide-react-native|thumbhash)"
     ],
     "moduleNameMapper": {
       "^lucide-react-native$": "<rootDir>/../../node_modules/lucide-react-native/dist/cjs/lucide-react-native.js"

@@ -2,6 +2,8 @@ import { Inject, Injectable } from '@nestjs/common';
 import type {
   AdminFileLink,
   AdminReviewList,
+  AdminReviewQuery,
+  DuplicateHint,
   ModerationDecision,
   ModerationDecisionResult,
 } from '@tatva/contracts';
@@ -103,7 +105,7 @@ export class AdminFilesService {
    * A portfolio photo is listed only while attached to a non-deleted project, with that project's
    * title and status (D-P6-26); uploads never attached are left to J-15 (D-P6-10).
    */
-  async reviewQueue(): Promise<AdminReviewList> {
+  async reviewQueue(query: AdminReviewQuery = { filter: 'all' }): Promise<AdminReviewList> {
     const pi = schema.portfolioImages;
     const pp = schema.portfolioProjects;
     const attached = exists(
@@ -143,23 +145,81 @@ export class AdminFilesService {
       .orderBy(asc(schema.files.createdAt))
       .limit(REVIEW_PAGE);
     const total = await this.db.db.$count(schema.files, waiting);
-    return {
-      data: rows.map((r) => ({
-        file_id: r.id,
-        purpose: r.purpose as (typeof REVIEWED)[number],
-        moderation_status: r.moderationStatus as (typeof WAITING)[number],
-        owner_user_id: r.ownerUserId,
-        owner_name: r.ownerName,
-        width: r.width,
-        height: r.height,
-        created_at: new Date(r.createdAt).toISOString(),
-        project:
-          r.purpose === 'portfolio' && r.projectId && r.projectTitle && r.projectStatus
-            ? { id: r.projectId, title: r.projectTitle, status: r.projectStatus }
-            : null,
-      })),
-      total,
-    };
+    const hints = await this.duplicateHints(rows.map((r) => r.id));
+    const items = rows.map((r) => ({
+      file_id: r.id,
+      purpose: r.purpose as (typeof REVIEWED)[number],
+      moderation_status: r.moderationStatus as (typeof WAITING)[number],
+      owner_user_id: r.ownerUserId,
+      owner_name: r.ownerName,
+      width: r.width,
+      height: r.height,
+      created_at: new Date(r.createdAt).toISOString(),
+      project:
+        r.purpose === 'portfolio' && r.projectId && r.projectTitle && r.projectStatus
+          ? { id: r.projectId, title: r.projectTitle, status: r.projectStatus }
+          : null,
+      duplicate_of: hints.get(r.id) ?? [],
+    }));
+    if (query.filter === 'duplicates') {
+      // The filter applies to the page of waiting images (100, oldest first); at pilot volume the
+      // whole queue fits in one page (D-MB6-06).
+      const dupes = items.filter((i) => i.duplicate_of.length > 0);
+      return { data: dupes, total: dupes.length };
+    }
+    return { data: items, total };
+  }
+
+  /**
+   * MB-6 duplicate hints (prompt 07 section 5.3): `exact` when another clean live file of a
+   * different owner has the same sha256 (the A2 rule), `near` when another clean live file is within
+   * `media.phash_hamming_max` bits by pHash (`files_phash_idx`, 0013). At most three hints per image,
+   * exact first. `bit_count` needs the `bit(64)` cast on PostgreSQL 16 (D-MB2-06).
+   */
+  private async duplicateHints(ids: string[]): Promise<Map<string, DuplicateHint[]>> {
+    const out = new Map<string, DuplicateHint[]>();
+    if (ids.length === 0) return out;
+    const [threshold] = (await this.db.db.execute(sql`
+      SELECT coalesce((SELECT (value #>> '{}')::int FROM settings WHERE key = 'media.phash_hamming_max'), 8) AS t`)) as unknown as {
+      t: number;
+    }[];
+    const t = Number(threshold?.t ?? 8);
+    const rows = (await this.db.db.execute(sql`
+      SELECT f.id AS file_id, h.other_id, h.kind, h.distance
+        FROM files f
+        CROSS JOIN LATERAL (
+          SELECT * FROM (
+            SELECT o.id AS other_id, 'exact'::text AS kind, 0 AS distance
+              FROM files o
+             WHERE f.sha256 IS NOT NULL AND o.sha256 = f.sha256 AND o.id <> f.id
+               AND o.owner_user_id <> f.owner_user_id
+               AND o.scan_status = 'clean' AND o.deleted_at IS NULL
+            UNION ALL
+            SELECT o.id, 'near', bit_count((o.phash # f.phash)::bit(64))::int
+              FROM files o
+             WHERE f.phash IS NOT NULL AND o.phash IS NOT NULL AND o.id <> f.id
+               AND (f.sha256 IS NULL OR o.sha256 IS DISTINCT FROM f.sha256)
+               AND o.scan_status = 'clean' AND o.deleted_at IS NULL
+               AND bit_count((o.phash # f.phash)::bit(64)) <= ${t}
+          ) c
+          ORDER BY (c.kind = 'exact') DESC, c.distance, c.other_id
+          LIMIT 3
+        ) h
+       WHERE f.id IN (${sql.join(
+         ids.map((i) => sql`${i}::uuid`),
+         sql`, `,
+       )})`)) as unknown as {
+      file_id: string;
+      other_id: string;
+      kind: 'exact' | 'near';
+      distance: number;
+    }[];
+    for (const r of rows) {
+      const list = out.get(r.file_id) ?? [];
+      list.push({ file_id: r.other_id, kind: r.kind, distance: Number(r.distance) });
+      out.set(r.file_id, list);
+    }
+    return out;
   }
 
   /**

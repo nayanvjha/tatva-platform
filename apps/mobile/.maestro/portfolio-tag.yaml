@@ -1,0 +1,52 @@
+# MB-4 P-14 (prompt 05 section 15): a verified professional opens a published project's Details,
+# picks two styles (a third is refused with "Choose up to two styles."), sets the room of the
+# first photo, and switches Show in Ideas off and on. Needs `features.canvas` on and at least two
+# active styles. Written, not run: the app is never run on the laptop (founder rule,
+# 24 Oct 2026); the founder walks MB-4-TEST-SCRIPT on the iPhone after merge.
+#
+# Run (on a machine with a simulator, against an API with the flag on):
+#   maestro test -e PHONE=9000000001 -e CODE=<the test code, never committed> \
+#     -e PROJECT="Maestro living room" -e STYLE_1=Japandi -e STYLE_2=Minimal -e STYLE_3=Contemporary \
+#     -e ROOM=Kitchen apps/mobile/.maestro/portfolio-tag.yaml
+appId: in.tatva.app.development
+env:
+  METRO: http%3A%2F%2F127.0.0.1%3A8081
+---
+- runFlow: subflows/launch-dev-client.yaml
+- tapOn: 'Get started'
+- tapOn: 'Mobile number'
+- inputText: '${PHONE}'
+- tapOn: 'Send code'
+- inputText: '${CODE}'
+- extendedWaitUntil:
+    visible: 'Portfolio'
+    timeout: 20000
+- tapOn: 'Portfolio'
+- tapOn:
+    text: '${PROJECT}.*'
+- extendedWaitUntil:
+    visible: 'Show in Ideas'
+    timeout: 15000
+- scrollUntilVisible:
+    element: '${STYLE_1}'
+    direction: DOWN
+- tapOn: '${STYLE_1}'
+- tapOn: '${STYLE_2}'
+- assertVisible: '2 of 2'
+- tapOn: '${STYLE_3}'
+- assertVisible: 'Choose up to two styles.'
+- takeScreenshot: 'mb4-p14-styles'
+- scrollUntilVisible:
+    element:
+      text: 'Room in photo 1.*'
+    direction: DOWN
+- tapOn:
+    text: 'Room in photo 1.*'
+- tapOn: '${ROOM}'
+- takeScreenshot: 'mb4-p14-room'
+- scrollUntilVisible:
+    element: 'Show in Ideas'
+    direction: UP
+- tapOn: 'Show in Ideas'
+- tapOn: 'Show in Ideas'
+- takeScreenshot: 'mb4-p14-show'

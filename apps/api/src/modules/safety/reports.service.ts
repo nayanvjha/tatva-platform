@@ -11,6 +11,7 @@ import {
   ntf33MessageUnderReview,
   ntf33PhotoUnderReview,
   reportNoteProblem,
+  canReportBoard,
   type ReportReason,
   type ReportTarget,
 } from '@tatva/core';
@@ -46,7 +47,7 @@ interface Resolved {
 }
 
 /** The report target as `moderation_target` names it (07 §4). */
-const MODERATION_TARGET: Record<Exclude<ReportTarget, 'user'>, string> = {
+const MODERATION_TARGET: Record<Exclude<ReportTarget, 'user' | 'board' | 'ai_output'>, string> = {
   message: 'message',
   portfolio_project: 'portfolio_project',
   portfolio_image: 'portfolio_image',
@@ -274,6 +275,40 @@ export class ReportsService {
         if (!i.visible) throw new ApiError('NOT_FOUND');
         return { targetType: 'portfolio_image', targetId: body.target_id!, subjectUserId: i.owner };
       }
+      case 'board': {
+        // MB-6 (prompt 07 section 5.6): a board shared into a live conversation share whose
+        // conversation the caller belongs to. Anything else is 404 (the board is not theirs to
+        // see); the owner gets SELF_TARGET (canReportBoard in @tatva/core).
+        const b = await one<{ owner: string; deleted: boolean; shared_with_me: boolean }>(sql`
+          SELECT bd.owner_user_id AS owner, bd.deleted_at IS NOT NULL AS deleted,
+                 EXISTS (SELECT 1 FROM board_shares bs
+                           JOIN conversations c ON c.id = bs.conversation_id
+                           JOIN professionals pr ON pr.id = c.professional_id
+                          WHERE bs.board_id = bd.id AND bs.kind = 'conversation'
+                            AND bs.revoked_at IS NULL
+                            AND (c.homeowner_user_id = ${me} OR pr.user_id = ${me})) AS shared_with_me
+            FROM boards bd WHERE bd.id = ${body.target_id!}`);
+        if (!b) throw new ApiError('NOT_FOUND');
+        const verdict = canReportBoard({
+          viewerUserId: me,
+          ownerUserId: b.owner,
+          boardDeleted: b.deleted,
+          liveShares: b.shared_with_me ? [{ conversationId: 'shared', memberUserIds: [me] }] : [],
+        });
+        if (verdict === 'self') throw new ApiError('SELF_TARGET');
+        if (verdict === 'not_visible') throw new ApiError('NOT_FOUND');
+        return { targetType: 'board', targetId: body.target_id!, subjectUserId: b.owner };
+      }
+      case 'ai_output': {
+        // MB-8 (prompt 09 section 8.4): the owner reports their own AI output (A-22 target "AI
+        // output"). The conversation recipient path arrives with sharing in MB-9. Anything else 404.
+        const o = await one<{ owner: string }>(sql`
+          SELECT r.user_id AS owner
+            FROM ai_run_outputs o JOIN ai_runs r ON r.id = o.run_id
+           WHERE o.id = ${body.target_id!} AND r.deleted_at IS NULL`);
+        if (!o || o.owner !== me) throw new ApiError('NOT_FOUND');
+        return { targetType: 'ai_output', targetId: body.target_id!, subjectUserId: o.owner };
+      }
       case 'user': {
         const u = await one<{ user_id: string }>(
           body.professional_id
@@ -349,7 +384,14 @@ export class ReportsService {
       UPDATE reports SET severity = 'high'${outcome === 'hold' ? sql`, auto_hidden_at = coalesce(auto_hidden_at, now())` : sql``}
        WHERE target_type = ${t.targetType}::report_target AND target_id = ${t.targetId}
          AND status IN ('open', 'in_review')`);
-    if (outcome !== 'hold' || t.targetType === 'user') return;
+    // A person and a board are never held (raise_only); the guard keeps the type narrow.
+    if (
+      outcome !== 'hold' ||
+      t.targetType === 'user' ||
+      t.targetType === 'board' ||
+      t.targetType === 'ai_output'
+    )
+      return;
 
     const [action] = (await tx.execute(sql`
       INSERT INTO moderation_actions (report_id, source, subject_user_id, target_type, target_id,

@@ -17,7 +17,7 @@ import {
   type MemberState,
   type ParticipantSide,
 } from '@tatva/core';
-import { blockedBetweenSql, professionalPublicSql } from '@tatva/db';
+import { blockedBetweenSql, professionalPublicSql, type schema } from '@tatva/db';
 import type { Storage } from '@tatva/storage';
 import { sql, type SQL } from 'drizzle-orm';
 import type { Tx } from '../../common/database/transaction';
@@ -69,6 +69,8 @@ export interface ConversationRow {
     body: string | null;
     sender_user_id: string | null;
     hidden: boolean;
+    /** MB-3: the board name of a still-shared board card, for the M-01 preview. */
+    card_title?: string | null;
     created_at: string;
   } | null;
   unread_count: number;
@@ -103,6 +105,11 @@ export function conversationColumns(me: string): SQL {
        FROM localities loc WHERE loc.id = c.locality_id) AS locality,
     (SELECT json_build_object('kind', lm.kind, 'body', lm.body, 'sender_user_id', lm.sender_user_id,
                               'hidden', lm.moderation_hidden_at IS NOT NULL,
+                              'card_title', CASE WHEN lm.kind = 'board' AND EXISTS (
+                                  SELECT 1 FROM board_shares lbs JOIN boards lb ON lb.id = lbs.board_id
+                                   WHERE lbs.id = (lm.card->>'share_id')::uuid
+                                     AND lbs.revoked_at IS NULL AND lb.deleted_at IS NULL)
+                                THEN lm.card->>'title' END,
                               'created_at', ${iso('lm.created_at')})
        FROM messages lm WHERE lm.conversation_id = c.id
       ORDER BY lm.created_at DESC, lm.id DESC LIMIT 1) AS last_message,
@@ -194,8 +201,10 @@ function lastMessageOf(row: ConversationRow, me: string): ConversationSummary['l
   const m = row.last_message;
   if (!m) return null;
   const visibleText = m.kind === 'text' && !m.hidden;
+  // MB-3 (D-MB3-08): a still-shared board card previews its board name ("Shared a board: {title}").
+  const boardTitle = m.kind === 'board' && !m.hidden && m.card_title ? m.card_title : null;
   return {
-    snippet: visibleText && m.body ? m.body.slice(0, 100) : null,
+    snippet: visibleText && m.body ? m.body.slice(0, 100) : (boardTitle?.slice(0, 100) ?? null),
     kind: m.kind,
     sender_is_me: m.sender_user_id === me,
     created_at: m.created_at,
@@ -277,7 +286,20 @@ export interface MessageRow {
   reported_by_me?: boolean;
   replaced: boolean;
   created_at: string;
+  /** MB-3: the stored card of a `board` message, whether its share still resolves, its cover file. */
+  card?: schema.BoardCardSnapshot | null;
+  card_active?: boolean | null;
+  card_cover?: PublicFile | null;
 }
+
+/**
+ * MB-3: a board card still opens while its share is not revoked, the board is not deleted and the
+ * owner's account is active (a suspended owner's shares stop resolving, prompt 04 section 10).
+ */
+const BOARD_CARD_ACTIVE = sql`CASE WHEN m.kind = 'board' THEN coalesce((
+    SELECT bs.revoked_at IS NULL AND b.deleted_at IS NULL AND ou.status = 'active'
+      FROM board_shares bs JOIN boards b ON b.id = bs.board_id JOIN users ou ON ou.id = b.owner_user_id
+     WHERE bs.id = (m.card->>'share_id')::uuid), false) END`;
 
 /**
  * The columns a message read selects; `replaced` when a newer call link exists (D-P12-05).
@@ -296,7 +318,15 @@ export const MESSAGE_COLUMNS = sql`
   (m.kind = 'call_link' AND EXISTS (
      SELECT 1 FROM messages nm WHERE nm.conversation_id = m.conversation_id AND nm.kind = 'call_link'
         AND (nm.created_at, nm.id) > (m.created_at, m.id))) AS replaced,
-  ${iso('m.created_at')} AS created_at`;
+  ${iso('m.created_at')} AS created_at,
+  m.card,
+  ${BOARD_CARD_ACTIVE} AS card_active,
+  CASE WHEN m.kind = 'board' THEN (
+    SELECT json_build_object('id', cf.id, 'variants', cf.variants, 'variants_meta', cf.variants_meta)
+      FROM files cf
+     WHERE cf.id = (m.card->>'cover_file_id')::uuid AND cf.deleted_at IS NULL
+       AND cf.scan_status = 'clean' AND cf.exif_stripped AND cf.moderation_status = 'approved') END
+    AS card_cover`;
 
 /** The viewer's open report on each message, for the "You reported this message." line. */
 export function reportedByMe(me: string): SQL {
@@ -331,7 +361,47 @@ export function toMessage(row: MessageRow, me: string): Message {
     reported_by_me: row.reported_by_me === true,
     client_msg_id: mine ? row.client_msg_id : null,
     created_at: row.created_at,
+    ...(row.kind === 'board' && row.card ? { card: boardCardOf(row) } : {}),
   };
+}
+
+/**
+ * The card as the viewer sees it; a card that no longer opens carries no board name, count, room
+ * or cover (prompt 61 "No longer shared"). The cover is signed by `withCardCovers`.
+ */
+function boardCardOf(row: MessageRow): NonNullable<Message['card']> {
+  const card = row.card!;
+  const active = row.card_active === true;
+  return {
+    board_id: card.board_id,
+    share_id: card.share_id,
+    title: active ? card.title : '',
+    item_count: active ? card.item_count : 0,
+    room_type: active
+      ? ((card.room_type as NonNullable<Message['card']>['room_type']) ?? null)
+      : null,
+    cover: null,
+    state: active ? 'active' : 'revoked',
+  };
+}
+
+/** Signs the cover of each active board card (MB-3); other messages pass through. */
+export async function withCardCovers(
+  rows: readonly MessageRow[],
+  messages: Message[],
+  storage: Storage,
+): Promise<Message[]> {
+  for (let i = 0; i < messages.length; i += 1) {
+    const m = messages[i]!;
+    const row = rows[i]!;
+    if (m.card && m.card.state === 'active' && row.card_cover) {
+      m.card = {
+        ...m.card,
+        cover: await publicImage(storage, row.card_cover, 'thumb', m.card.title),
+      };
+    }
+  }
+  return messages;
 }
 
 export async function loadMessage(

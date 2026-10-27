@@ -1,0 +1,24 @@
+{
+  "name": "@tatva/ai",
+  "version": "0.1.0",
+  "private": true,
+  "description": "AI provider port, adapters and safety layer shared by the API gateway and the worker (MB-8, 21/04 section 6)",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "vitest": "^3.2.4"
+  },
+  "dependencies": {
+    "@tatva/contracts": "workspace:*",
+    "zod": "^4.1.12"
+  }
+}

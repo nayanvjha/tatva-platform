@@ -87,7 +87,7 @@ export const KIT_MESSAGES: Message[] = [
     body: null,
     system_event: { type: 'enquiry_declined', reason_code: 'fully_booked' },
   }),
-  message({ id: id(17), kind: 'board' as Message['kind'], body: null }),
+  message({ id: id(17), kind: 'board', body: null }),
 ];
 
 /** The P9 and P12 kit in the gallery (`app/dev/kit.tsx`), for the founder's TestFlight check. */

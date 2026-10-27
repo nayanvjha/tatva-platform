@@ -47,6 +47,19 @@ export function cropRenderJobId(imageId: string, version: string | null): string
 }
 
 /** The worker's maintenance queue (cron jobs, J-08). The API produces only J-08 on it. */
+/**
+ * MB-6 removal purge (prompt 07 section 5.5): after staff resolve a removal request as `removed`,
+ * the public derivatives of the file are deleted from the bucket. The original stays private until
+ * the file's own purge (J-15). Idempotent by `removalRequestId` and `fileId` (jobId).
+ */
+export const REMOVAL_PURGE_JOB = 'removal-purge';
+export interface RemovalPurgeData {
+  removalRequestId: string;
+  fileId: string;
+}
+export const removalPurgeJobId = (removalRequestId: string, fileId: string) =>
+  `removal-purge-${removalRequestId}-${fileId}`;
+
 export const MAINTENANCE_QUEUE = 'maintenance';
 
 /**
@@ -78,3 +91,24 @@ export interface FirstReplyStatsData {
 
 /** One waiting job per professional (`j19-{professional_id}`); later replies reuse it. */
 export const firstReplyStatsJobId = (professionalId: string) => `j19-${professionalId}`;
+
+/** MB-8 AI platform: one queue, `ai` (prompt 09 section 7). The API produces J-30; the worker runs all four. */
+export const AI_QUEUE = 'ai';
+/** J-30: one AI run (adapter call, retries, validation, outputs). jobId `j30-{runId}`. */
+export const AI_RUN_JOB = 'j30-ai-run';
+export interface AiRunData {
+  runId: string;
+}
+/** J-31: AI retention (inputs after `input_days`, unkept outputs after `unkept_output_days`, deleted runs). */
+export const AI_RETENTION_JOB = 'j31-ai-retention';
+export interface AiRetentionData {
+  /** Set by `DELETE /ai/runs/{id}` for an immediate purge of one run; absent for the daily sweep. */
+  runId?: string;
+}
+/** J-32: usage period reset (removes `ai_usage` rows of ended periods). */
+export const AI_USAGE_RESET_JOB = 'j32-ai-usage-reset';
+/** Tag suggestions (OD-05: invisible, `ai.tagging.enabled` false by default). jobId `tag-suggest-{fileId}`. */
+export const AI_TAG_SUGGEST_JOB = 'ai-tag-suggest';
+export interface AiTagSuggestData {
+  fileId: string;
+}

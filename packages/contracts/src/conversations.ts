@@ -1,3 +1,4 @@
+import { BoardCardPayload } from './boards';
 import { CategoryRef, LocalityRef, PublicImage } from './refs';
 import { z } from './zod';
 
@@ -50,7 +51,8 @@ export const ConversationStatus = z.enum(['new', 'active', 'declined', 'closed']
 export type ConversationStatus = z.infer<typeof ConversationStatus>;
 export const ConversationOrigin = z.enum(['enquiry', 'consultation']);
 export type ConversationOrigin = z.infer<typeof ConversationOrigin>;
-export const MessageKind = z.enum(['text', 'system', 'call_link']);
+/** `board` since MB-3: a board shared into the conversation (posted by the server only). */
+export const MessageKind = z.enum(['text', 'system', 'call_link', 'board']);
 export type MessageKind = z.infer<typeof MessageKind>;
 export const EnquiryDeclineReason = z.enum([
   'not_my_service',
@@ -237,6 +239,11 @@ export const Message = z
     reported_by_me: z.boolean(),
     client_msg_id: id.nullable(),
     created_at: isoInstant,
+    /**
+     * MB-3: present only on `board` messages (D-MB3-03). Absent on every other kind, so builds
+     * that parse `Message` strictly keep reading text, system and call-link messages.
+     */
+    card: BoardCardPayload.optional(),
   })
   .strict();
 export type Message = z.infer<typeof Message>;

@@ -1,14 +1,35 @@
 import {
+  AiConcurrencySetting,
+  AiEnvelopeSetting,
+  AiIntakeSetting,
+  AiKillSwitchSetting,
+  AiLimitsSetting,
+  AiPausedCapabilitiesSetting,
+  AiProvidersSetting,
+  AiRetentionSetting,
+  AiRoutesSetting,
+  AiRunHistorySetting,
+  AiTaggingSetting,
+  AiTimeoutsSetting,
   AppVersionsSetting,
+  BoardsLimitsSetting,
   CallLinkHostsSetting,
   DiscoveryLaunchSetting,
   DiscoverySearchSetting,
   DiscoveryTimeoutsSetting,
+  FeatureSwitchSetting,
+  IdeasFeedSetting,
+  IdeasRelatedSetting,
+  IdeasSearchSetting,
   LegacyVerificationRequirementsSetting,
   MaintenanceSetting,
+  MediaFeaturesSetting,
   MessagingLimitsSetting,
   PortfolioFeaturesSetting,
   PortfolioLimitsSetting,
+  PhashHammingSetting,
+  PublicDeliverySetting,
+  RightsClockSetting,
   SafetyLimitsSetting,
   VerificationRequirementsSetting,
   VerificationSlaHoursSetting,
@@ -57,6 +78,49 @@ export const SETTING = {
   safetyLimits: { key: 'limits.safety', schema: SafetyLimitsSetting },
   /** Hosts a call link may use (CONSULT-006, P12, D-P12-04; seed 001). */
   callLinkHosts: { key: 'consult.call_link_hosts', schema: CallLinkHostsSetting },
+  /** Amendment A switches (MB-2, AM-013, seed 008): exposed by GET /app/flags (D-MB2-03). */
+  canvasFeatures: { key: 'features.canvas', schema: FeatureSwitchSetting },
+  boardsFeatures: { key: 'features.boards', schema: FeatureSwitchSetting },
+  /** Boards, items, notes, note length and palette (MB-3, seed 009; OD-12 PROPOSED values). */
+  boardsLimits: { key: 'limits.boards', schema: BoardsLimitsSetting },
+  /** MB-4 Ideas feed (prompt 05 section 8.2, seed 010). */
+  ideasFeed: { key: 'ideas.feed', schema: IdeasFeedSetting },
+  /** MB-5 Ideas search and related (prompt 06 section 8.2, seed 011). */
+  ideasSearch: { key: 'ideas.search', schema: IdeasSearchSetting },
+  ideasRelated: { key: 'ideas.related', schema: IdeasRelatedSetting },
+  /** The J-12 feature steps and the J-33 pace (MB-2, seed 008); read by the worker too. */
+  mediaFeatures: { key: 'media.features', schema: MediaFeaturesSetting },
+  /** OD-04 option A (MB-2, D-MB2-08, seed 008): stream or redirect public derivatives. */
+  publicDelivery: { key: 'media.public_delivery', schema: PublicDeliverySetting },
+  /** Near-duplicate threshold in bits (MB-2, D-MB2-06, seed 008); MB-6 reuses it. */
+  phashHammingMax: { key: 'media.phash_hamming_max', schema: PhashHammingSetting },
+  /** MB-6 removal clocks for rights-holder notices (PROPOSED 24 and 72, counsel to confirm). */
+  rightsAckHours: { key: 'moderation.rights_ack_hours', schema: RightsClockSetting },
+  rightsResolveHours: { key: 'moderation.rights_resolve_hours', schema: RightsClockSetting },
+  /** MB-6 OD-01 option B switch; off, nothing external is loaded and J-34 exits at once. */
+  licensedContent: { key: 'features.licensed_content', schema: FeatureSwitchSetting },
+  /** MB-7 preferences picker and soft filter (seed 013); off until the TestFlight walk passes. */
+  canvasPrefsFeatures: { key: 'features.canvas_prefs', schema: FeatureSwitchSetting },
+  // MB-8 AI platform (prompt 09 section 8.3). `ai.limits` and `ai.envelope_paise_month` are absent
+  // while OD-08 is open; read them with `getOptional`.
+  aiFeatures: { key: 'features.ai', schema: FeatureSwitchSetting },
+  aiRoutes: { key: 'ai.routes', schema: AiRoutesSetting },
+  aiLimits: { key: 'ai.limits', schema: AiLimitsSetting },
+  aiEnvelope: { key: 'ai.envelope_paise_month', schema: AiEnvelopeSetting },
+  aiKillSwitch: { key: 'ai.kill_switch', schema: AiKillSwitchSetting },
+  aiPaused: { key: 'ai.paused_capabilities', schema: AiPausedCapabilitiesSetting },
+  aiProviders: { key: 'ai.providers', schema: AiProvidersSetting },
+  aiRetention: { key: 'ai.retention_days', schema: AiRetentionSetting },
+  aiRunHistory: { key: 'ai.run_history_days', schema: AiRunHistorySetting },
+  aiTimeouts: { key: 'ai.timeouts_ms', schema: AiTimeoutsSetting },
+  aiConcurrency: { key: 'ai.concurrency', schema: AiConcurrencySetting },
+  aiIntake: { key: 'ai.intake', schema: AiIntakeSetting },
+  aiTagging: { key: 'ai.tagging', schema: AiTaggingSetting },
+  /** MB-7: a filtered first page below this widens to the whole feed (seed 013, D-MB7-04). */
+  ideasPrefsMinFirstPage: {
+    key: 'ideas.prefs_min_first_page',
+    schema: z.number().int().min(0).max(50),
+  },
   rateLimits: {
     key: 'limits.rate',
     schema: z

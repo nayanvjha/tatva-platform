@@ -47,3 +47,32 @@ export type LocalityList = z.infer<typeof LocalityList>;
 
 export const LocationsQuery = z.object({ city: z.literal('gurugram').optional() }).strict();
 export type LocationsQuery = z.infer<typeof LocationsQuery>;
+
+/** MB-2 controlled vocabulary (21/04 section 5): kinds of `tags`. Styles live in `styles` (MB-4). */
+export const TagKind = z.enum([
+  'material',
+  'colour_family',
+  'furniture',
+  'lighting',
+  'feature',
+  'theme',
+]);
+export type TagKind = z.infer<typeof TagKind>;
+
+/** GET /taxonomy/tags item: active tags of the current vocabulary version only. */
+export const Tag = z
+  .object({
+    id: z.uuid(),
+    kind: TagKind,
+    slug: z.string(),
+    name: z.string(),
+    sort_order: z.number().int(),
+    /** colour_family: `{ lab_centroid: [L, a, b], hex_examples: string[] }`; others `{}`. */
+    meta: z.record(z.string(), z.unknown()),
+  })
+  .strict();
+export type Tag = z.infer<typeof Tag>;
+
+/** GET /taxonomy/tags (MB-2): the published vocabulary version and its active tags. */
+export const TagList = z.object({ version: z.number().int(), tags: z.array(Tag) }).strict();
+export type TagList = z.infer<typeof TagList>;

@@ -251,6 +251,14 @@ export const UpdatePortfolioProject = z
     cover_image_id: z.uuid().nullable().optional(),
     /** `held_for_review` is set by Tatva only. */
     status: z.enum(['draft', 'published', 'hidden']).optional(),
+    /**
+     * MB-4 Ideas tagging: at most two active styles (422 `STYLE_LIMIT`, `STYLE_NOT_ACTIVE`); the
+     * whole set is replaced. Read back with GET .../{id}/ideas-tags (the project response is not
+     * widened, so installed builds that parse it strictly keep working, D-MB4-06).
+     */
+    style_ids: z.array(z.uuid()).max(2).optional(),
+    /** MB-4: the "Show in Ideas" switch (on by default). */
+    show_in_ideas: z.boolean().optional(),
   })
   .strict()
   .refine((v) => Object.keys(v).length > 0, 'at_least_one_field');
@@ -276,6 +284,8 @@ export const UpdatePortfolioImage = z
     caption: Caption.nullable().optional(),
     crop: ImageCrop.nullable().optional(),
     pair: PairInput.nullable().optional(),
+    /** MB-4: the photo's own room; null falls back to the project's room in Ideas. */
+    room_type: RoomType.nullable().optional(),
   })
   .strict()
   .refine((v) => Object.keys(v).length > 0, 'at_least_one_field');
@@ -325,3 +335,16 @@ export const PortfolioLimitsSetting = z
   })
   .passthrough();
 export type PortfolioLimitsSetting = z.infer<typeof PortfolioLimitsSetting>;
+
+/**
+ * GET /professionals/me/portfolio-projects/{id}/ideas-tags (MB-4, P-14): the owner's Ideas tagging
+ * state. A separate read so `PortfolioProjectDetail` is not widened (D-MB4-06).
+ */
+export const PortfolioIdeasTags = z
+  .object({
+    style_ids: z.array(z.uuid()).max(2),
+    show_in_ideas: z.boolean(),
+    images: z.array(z.object({ id: z.uuid(), room_type: RoomType.nullable() }).strict()),
+  })
+  .strict();
+export type PortfolioIdeasTags = z.infer<typeof PortfolioIdeasTags>;

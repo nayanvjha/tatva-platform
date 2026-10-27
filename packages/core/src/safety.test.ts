@@ -66,6 +66,7 @@ describe('safety rules (P10)', () => {
       [['user', 3, 3, false], 'raise_only'],
       [['user', 9, 3, false], 'raise_only'],
     ];
+    rows.push([['board', 3, 3, false], 'raise_only']);
     for (const [args, outcome] of rows) expect(autoHideOutcome(...args)).toBe(outcome);
   });
 

@@ -1,0 +1,190 @@
+== page 1, no filters, guest
+                                                                                                                                         QUERY PLAN                                                                                                                                          
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit (actual time=288.833..288.847 rows=21 loops=1)
+   Buffers: shared hit=9608, temp read=1288 written=1221
+   ->  Sort (actual time=288.832..288.844 rows=21 loops=1)
+         Sort Key: i.is_main DESC, i.pro_newest DESC, i.published_at DESC, i.idea_id DESC
+         Sort Method: top-N heapsort  Memory: 26kB
+         Buffers: shared hit=9608, temp read=1288 written=1221
+         ->  Hash Join (actual time=265.958..285.318 rows=34786 loops=1)
+               Hash Cond: (i.project_id = pp.id)
+               Buffers: shared hit=9597, temp read=1288 written=1221
+               ->  Hash Join (actual time=261.442..275.415 rows=34786 loops=1)
+                     Hash Cond: (f.id = i.file_id)
+                     Buffers: shared hit=9157, temp read=1288 written=1221
+                     ->  Seq Scan on files f (actual time=0.739..6.673 rows=34786 loops=1)
+                           Buffers: shared hit=3689
+                     ->  Hash (actual time=260.665..260.676 rows=34786 loops=1)
+                           Buckets: 65536 (originally 16384)  Batches: 1 (originally 1)  Memory Usage: 4317kB
+                           Buffers: shared hit=5468, temp read=1288 written=1221
+                           ->  Hash Join (actual time=153.003..254.619 rows=34786 loops=1)
+                                 Hash Cond: (i.professional_id = pr.id)
+                                 Buffers: shared hit=5468, temp read=1288 written=1221
+                                 ->  WindowAgg (actual time=150.389..246.240 rows=34786 loops=1)
+                                       Buffers: shared hit=5111, temp read=1288 written=1221
+                                       ->  Subquery Scan on i (actual time=121.745..139.259 rows=34786 loops=1)
+                                             Buffers: shared hit=5111, temp read=802 written=804
+                                             ->  WindowAgg (actual time=121.742..136.510 rows=34786 loops=1)
+                                                   Buffers: shared hit=5111, temp read=802 written=804
+                                                   ->  Sort (actual time=121.737..124.073 rows=34786 loops=1)
+                                                         Sort Key: pi.project_id, ((pi.id = pp_1.cover_image_id)) DESC, pi.sort_order, pi.id
+                                                         Sort Method: external merge  Disk: 3344kB
+                                                         Buffers: shared hit=5111, temp read=802 written=804
+                                                         ->  WindowAgg (actual time=83.676..98.917 rows=34786 loops=1)
+                                                               Buffers: shared hit=5108, temp read=384 written=385
+                                                               ->  Sort (actual time=83.657..86.244 rows=34786 loops=1)
+                                                                     Sort Key: pp_1.professional_id
+                                                                     Sort Method: external merge  Disk: 3072kB
+                                                                     Buffers: shared hit=5108, temp read=384 written=385
+                                                                     ->  Hash Join (actual time=57.033..68.609 rows=34786 loops=1)
+                                                                           Hash Cond: (pr_1.id = pp_1.professional_id)
+                                                                           Buffers: shared hit=5108
+                                                                           ->  Hash Join (actual time=3.898..9.404 rows=10000 loops=1)
+                                                                                 Hash Cond: (pr_1.user_id = u.id)
+                                                                                 Buffers: shared hit=510
+                                                                                 ->  Seq Scan on professionals pr_1 (actual time=0.028..3.548 rows=10000 loops=1)
+                                                                                       Filter: ((deleted_at IS NULL) AND (verification_status = 'verified'::verification_status) AND ((hashed SubPlan 2) OR (hashed SubPlan 4)))
+                                                                                       Buffers: shared hit=358
+                                                                                       SubPlan 2
+                                                                                         ->  Seq Scan on categories vis_c (actual time=0.011..0.013 rows=15 loops=1)
+                                                                                               Filter: (status = 'active'::category_status)
+                                                                                               Rows Removed by Filter: 1
+                                                                                               Buffers: shared hit=1
+                                                                                       SubPlan 4
+                                                                                         ->  Hash Join (never executed)
+                                                                                               Hash Cond: (vis_c2.id = vis_pc.category_id)
+                                                                                               ->  Seq Scan on categories vis_c2 (never executed)
+                                                                                                     Filter: (status = 'active'::category_status)
+                                                                                               ->  Hash (never executed)
+                                                                                                     ->  Seq Scan on professional_categories vis_pc (never executed)
+                                                                                 ->  Hash (actual time=3.843..3.844 rows=10000 loops=1)
+                                                                                       Buckets: 16384  Batches: 1  Memory Usage: 597kB
+                                                                                       Buffers: shared hit=152
+                                                                                       ->  Seq Scan on users u (actual time=0.005..2.498 rows=10000 loops=1)
+                                                                                             Filter: (status = 'active'::user_status)
+                                                                                             Buffers: shared hit=152
+                                                                           ->  Hash (actual time=53.032..53.034 rows=34786 loops=1)
+                                                                                 Buckets: 65536  Batches: 1  Memory Usage: 4317kB
+                                                                                 Buffers: shared hit=4598
+                                                                                 ->  Hash Join (actual time=28.518..46.469 rows=34786 loops=1)
+                                                                                       Hash Cond: (pi.file_id = f_1.id)
+                                                                                       Buffers: shared hit=4598
+                                                                                       ->  Hash Join (actual time=6.797..18.809 rows=34786 loops=1)
+                                                                                             Hash Cond: (pi.project_id = pp_1.id)
+                                                                                             Buffers: shared hit=909
+                                                                                             ->  Seq Scan on portfolio_images pi (actual time=0.009..5.605 rows=34786 loops=1)
+                                                                                                   Filter: ((moderation_hidden_at IS NULL) AND (ideas_excluded_at IS NULL) AND ((pair_role IS NULL) OR (pair_role = 'after'::image_pair_role)))
+                                                                                                   Buffers: shared hit=469
+                                                                                             ->  Hash (actual time=6.759..6.759 rows=10000 loops=1)
+                                                                                                   Buckets: 16384  Batches: 1  Memory Usage: 832kB
+                                                                                                   Buffers: shared hit=440
+                                                                                                   ->  Seq Scan on portfolio_projects pp_1 (actual time=0.043..4.533 rows=10000 loops=1)
+                                                                                                         Filter: ((deleted_at IS NULL) AND (moderation_hidden_at IS NULL) AND (published_at IS NOT NULL) AND show_in_ideas AND (NOT ai_edited) AND (status = 'published'::portfolio_status))
+                                                                                                         Buffers: shared hit=440
+                                                                                       ->  Hash (actual time=21.639..21.639 rows=34786 loops=1)
+                                                                                             Buckets: 65536  Batches: 1  Memory Usage: 2143kB
+                                                                                             Buffers: shared hit=3689
+                                                                                             ->  Seq Scan on files f_1 (actual time=0.176..17.564 rows=34786 loops=1)
+                                                                                                   Filter: (exif_stripped AND (deleted_at IS NULL) AND (scan_status = 'clean'::scan_status) AND (moderation_status = 'approved'::moderation_status) AND (source_kind = 'user_upload'::text))
+                                                                                                   Buffers: shared hit=3689
+                                 ->  Hash (actual time=2.585..2.585 rows=10000 loops=1)
+                                       Buckets: 16384  Batches: 1  Memory Usage: 597kB
+                                       Buffers: shared hit=357
+                                       ->  Seq Scan on professionals pr (actual time=0.004..1.718 rows=10000 loops=1)
+                                             Buffers: shared hit=357
+               ->  Hash (actual time=4.424..4.424 rows=10000 loops=1)
+                     Buckets: 16384  Batches: 1  Memory Usage: 597kB
+                     Buffers: shared hit=440
+                     ->  Seq Scan on portfolio_projects pp (actual time=0.125..2.621 rows=10000 loops=1)
+                           Buffers: shared hit=440
+ Planning:
+   Buffers: shared hit=984
+ Planning Time: 10.482 ms
+ Execution Time: 467.035 ms
+(101 rows)
+
+== room filter kitchen
+                                                                                                                             QUERY PLAN                                                                                                                              
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit (actual time=118.808..118.814 rows=21 loops=1)
+   Buffers: shared hit=5134, temp read=389 written=390
+   ->  Sort (actual time=118.808..118.812 rows=21 loops=1)
+         Sort Key: i.is_main DESC, i.pro_newest DESC, i.published_at DESC, i.idea_id DESC
+         Sort Method: top-N heapsort  Memory: 27kB
+         Buffers: shared hit=5134, temp read=389 written=390
+         ->  Subquery Scan on i (actual time=98.098..118.510 rows=2283 loops=1)
+               Buffers: shared hit=5134, temp read=389 written=390
+               ->  Subquery Scan on i_1 (actual time=98.097..118.345 rows=2283 loops=1)
+                     Filter: ((i_1.room_type)::text = 'kitchen'::text)
+                     Rows Removed by Filter: 32503
+                     Buffers: shared hit=5134, temp read=389 written=390
+                     ->  WindowAgg (actual time=98.025..113.097 rows=34786 loops=1)
+                           Buffers: shared hit=5108, temp read=389 written=390
+                           ->  Sort (actual time=98.022..100.198 rows=34786 loops=1)
+                                 Sort Key: pi.project_id, ((pi.id = pp.cover_image_id)) DESC, pi.sort_order, pi.id
+                                 Sort Method: external merge  Disk: 3112kB
+                                 Buffers: shared hit=5108, temp read=389 written=390
+                                 ->  WindowAgg (actual time=66.597..80.828 rows=34786 loops=1)
+                                       Buffers: shared hit=5108
+                                       ->  Sort (actual time=66.588..67.895 rows=34786 loops=1)
+                                             Sort Key: pp.professional_id
+                                             Sort Method: quicksort  Memory: 3898kB
+                                             Buffers: shared hit=5108
+                                             ->  Hash Join (actual time=45.300..56.740 rows=34786 loops=1)
+                                                   Hash Cond: (pr.id = pp.professional_id)
+                                                   Buffers: shared hit=5108
+                                                   ->  Hash Join (actual time=2.288..7.461 rows=10000 loops=1)
+                                                         Hash Cond: (pr.user_id = u.id)
+                                                         Buffers: shared hit=510
+                                                         ->  Seq Scan on professionals pr (actual time=0.018..3.495 rows=10000 loops=1)
+                                                               Filter: ((deleted_at IS NULL) AND (verification_status = 'verified'::verification_status) AND ((hashed SubPlan 2) OR (hashed SubPlan 4)))
+                                                               Buffers: shared hit=358
+                                                               SubPlan 2
+                                                                 ->  Seq Scan on categories vis_c (actual time=0.003..0.005 rows=15 loops=1)
+                                                                       Filter: (status = 'active'::category_status)
+                                                                       Rows Removed by Filter: 1
+                                                                       Buffers: shared hit=1
+                                                               SubPlan 4
+                                                                 ->  Hash Join (never executed)
+                                                                       Hash Cond: (vis_c2.id = vis_pc.category_id)
+                                                                       ->  Seq Scan on categories vis_c2 (never executed)
+                                                                             Filter: (status = 'active'::category_status)
+                                                                       ->  Hash (never executed)
+                                                                             ->  Seq Scan on professional_categories vis_pc (never executed)
+                                                         ->  Hash (actual time=2.255..2.256 rows=10000 loops=1)
+                                                               Buckets: 16384  Batches: 1  Memory Usage: 597kB
+                                                               Buffers: shared hit=152
+                                                               ->  Seq Scan on users u (actual time=0.004..1.453 rows=10000 loops=1)
+                                                                     Filter: (status = 'active'::user_status)
+                                                                     Buffers: shared hit=152
+                                                   ->  Hash (actual time=42.995..42.996 rows=34786 loops=1)
+                                                         Buckets: 65536  Batches: 1  Memory Usage: 3812kB
+                                                         Buffers: shared hit=4598
+                                                         ->  Hash Join (actual time=18.731..36.669 rows=34786 loops=1)
+                                                               Hash Cond: (pi.file_id = f.id)
+                                                               Buffers: shared hit=4598
+                                                               ->  Hash Join (actual time=4.000..15.541 rows=34786 loops=1)
+                                                                     Hash Cond: (pi.project_id = pp.id)
+                                                                     Buffers: shared hit=909
+                                                                     ->  Seq Scan on portfolio_images pi (actual time=0.005..4.714 rows=34786 loops=1)
+                                                                           Filter: ((moderation_hidden_at IS NULL) AND (ideas_excluded_at IS NULL) AND ((pair_role IS NULL) OR (pair_role = 'after'::image_pair_role)))
+                                                                           Buffers: shared hit=469
+                                                                     ->  Hash (actual time=3.986..3.986 rows=10000 loops=1)
+                                                                           Buckets: 16384  Batches: 1  Memory Usage: 910kB
+                                                                           Buffers: shared hit=440
+                                                                           ->  Seq Scan on portfolio_projects pp (actual time=0.037..2.704 rows=10000 loops=1)
+                                                                                 Filter: ((deleted_at IS NULL) AND (moderation_hidden_at IS NULL) AND (published_at IS NOT NULL) AND show_in_ideas AND (NOT ai_edited) AND (status = 'published'::portfolio_status))
+                                                                                 Buffers: shared hit=440
+                                                               ->  Hash (actual time=14.688..14.688 rows=34786 loops=1)
+                                                                     Buckets: 65536  Batches: 1  Memory Usage: 2143kB
+                                                                     Buffers: shared hit=3689
+                                                                     ->  Seq Scan on files f (actual time=0.190..11.603 rows=34786 loops=1)
+                                                                           Filter: (exif_stripped AND (deleted_at IS NULL) AND (scan_status = 'clean'::scan_status) AND (moderation_status = 'approved'::moderation_status) AND (source_kind = 'user_upload'::text))
+                                                                           Buffers: shared hit=3689
+ Planning:
+   Buffers: shared hit=66
+ Planning Time: 1.272 ms
+ Execution Time: 198.523 ms
+(79 rows)
+

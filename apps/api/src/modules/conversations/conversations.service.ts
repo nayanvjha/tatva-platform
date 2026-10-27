@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import type {
   ConversationCreated,
@@ -14,6 +14,7 @@ import type {
   SendMessage,
 } from '@tatva/contracts';
 import {
+  boardShareRefusal,
   enquiryLimitResetsAt,
   enquiryOutcome,
   isFirstReply,
@@ -28,7 +29,7 @@ import {
   ntf17NewMessage,
   type ParticipantSide,
 } from '@tatva/core';
-import { professionalPublicSql, type DbHandle } from '@tatva/db';
+import { professionalPublicSql, type DbHandle, type schema } from '@tatva/db';
 import {
   FIRST_REPLY_STATS_JOB,
   firstReplyStatsJobId,
@@ -64,6 +65,7 @@ import {
   toDetail,
   toMessage,
   toSummary,
+  withCardCovers,
   type ConversationRow,
   type MessageRow,
   type Runner,
@@ -407,6 +409,68 @@ export class ConversationsService {
       VALUES (${conversationId}, 'system', ${JSON.stringify(event)}::jsonb, clock_timestamp())`);
   }
 
+  // ---------------------------------------------------------------------------------------------
+  // MB-3 board shares (prompt 04 section 8.4): the boards module posts cards through these two
+  // methods so read markers, inbox order, rate limits and refusals stay in one place.
+
+  /**
+   * The conversation a board is shared into, locked for the share transaction. A non-participant
+   * and every P9 send refusal answer 422 BOARD_SHARE_TARGET_INVALID with the reason; a member in
+   * the other role answers ROLE_REQUIRED, as a send would.
+   */
+  async shareTarget(tx: Tx, actor: UserActor, id: string) {
+    const row = await loadConversation(tx, id, actor.userId, true);
+    if (!row) throw new ApiError('BOARD_SHARE_TARGET_INVALID', { reason: 'not_participant' });
+    const side = sideOf(row, actor.userId);
+    const refusal = boardShareRefusal({
+      status: row.status,
+      side,
+      activeRole: actor.activeRole,
+      senderState: memberState(actor.status),
+      counterpartState: counterpartState(row, side),
+      blocked: row.blocked,
+    });
+    if (refusal?.code === 'ROLE_REQUIRED') {
+      throw new ApiError('ROLE_REQUIRED', { required_role: refusal.requiredRole });
+    }
+    if (refusal) throw new ApiError('BOARD_SHARE_TARGET_INVALID', { reason: refusal.reason });
+    return { row, side };
+  }
+
+  /**
+   * Inserts the `board` card (and the optional covering note as a text message after it), moves
+   * the sender's read marker and the inbox order, and leaves the NTF-17 row for the other side.
+   * The card is never a first reply (D-MB3-06).
+   */
+  async insertBoardCard(
+    tx: Tx,
+    row: ConversationRow,
+    side: ParticipantSide,
+    me: string,
+    card: schema.BoardCardSnapshot,
+    note: string | undefined,
+  ): Promise<string> {
+    const limits = await this.limits();
+    const now = await this.dbNow(tx);
+    await this.checkMessageRate(tx, me, now, limits.messages_per_hour);
+    const [inserted] = (await tx.execute(sql`
+      INSERT INTO messages (conversation_id, sender_user_id, kind, card, client_msg_id, created_at)
+      VALUES (${row.id}, ${me}, 'board', ${JSON.stringify(card)}::jsonb, ${randomUUID()}, clock_timestamp())
+      RETURNING id`)) as unknown as { id: string }[];
+    const cardId = inserted!.id;
+    const last = note ? await this.insertText(tx, row.id, me, note, randomUUID()) : cardId;
+    const marker = sql.raw(
+      side === 'homeowner' ? 'homeowner_last_read_message_id' : 'professional_last_read_message_id',
+    );
+    await tx.execute(sql`
+      UPDATE conversations SET last_message_at = now(), ${marker} = ${last} WHERE id = ${row.id}`);
+    const recipientSide: ParticipantSide = side === 'homeowner' ? 'professional' : 'homeowner';
+    const recipientUserId = recipientSide === 'homeowner' ? row.homeowner_user_id : row.pro_user_id;
+    const senderName = side === 'homeowner' ? (row.ho_name ?? firstName(null)) : row.display_name;
+    await this.notifyMessage(tx, row.id, recipientUserId, recipientSide, senderName, me);
+    return cardId;
+  }
+
   /**
    * NTF-17 to the other participant (D-P9-18): keyed by the first message they have not read, so
    * a burst leaves one unread row per conversation; a new row comes only after they read.
@@ -551,7 +615,11 @@ export class ConversationsService {
          ORDER BY m.created_at, m.id
          LIMIT ${Math.min(query.limit ?? POLL_MAX, POLL_MAX)}`)) as unknown as MessageRow[];
       return {
-        data: rows.map((r) => toMessage(r, me)),
+        data: await withCardCovers(
+          rows,
+          rows.map((r) => toMessage(r, me)),
+          this.storage,
+        ),
         next_cursor: null,
         server_time: serverTime,
       };
@@ -572,9 +640,14 @@ export class ConversationsService {
        LIMIT ${limit + 1}`)) as unknown as (MessageRow & { sort_at: string })[];
     const page = rows.slice(0, limit);
     const oldest = page.at(-1);
+    const ordered = [...page].reverse();
     return {
       // Newest page first; rows oldest first within the page (08 line 1785).
-      data: page.reverse().map((r) => toMessage(r, me)),
+      data: await withCardCovers(
+        ordered,
+        ordered.map((r) => toMessage(r, me)),
+        this.storage,
+      ),
       next_cursor:
         rows.length > limit && oldest
           ? encodeCursor(this.cursorKey, { k: [oldest.sort_at], id: oldest.id }, hash)

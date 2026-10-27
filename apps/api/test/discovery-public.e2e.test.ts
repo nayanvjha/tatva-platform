@@ -313,6 +313,122 @@ describe('GET /public/images/{fileId}/{variant} (D-P8-21)', () => {
   });
 });
 
+describe('public image delivery, OD-04 option A (MB-2, D-MB2-08)', () => {
+  const WEBP = Buffer.from('RIFF0000WEBPVP8 test-bytes-w400');
+  const delivery = (value: object) =>
+    h.db.sql`UPDATE settings SET value = ${JSON.stringify(value)}::jsonb
+             WHERE key = 'media.public_delivery'`;
+  const stream = { mode: 'stream', legacy_302_for: ['display', 'thumb'] };
+
+  beforeAll(async () => {
+    // What MB-2's J-12 leaves for a photo: the WebP rung written and its size recorded.
+    for (const id of [photos.approved, photos.pending, photos.hidden, photos.cFile]) {
+      const key = `files/${id}/w400.webp`;
+      await kit.files.storage.write(key, WEBP, 'image/webp');
+      await h.db.sql`UPDATE files
+        SET variants = variants || ${JSON.stringify({ w400: key })}::jsonb,
+            variants_meta = variants_meta || ${JSON.stringify({ w400: { w: 400, h: 300, bytes: WEBP.length } })}::jsonb
+        WHERE id = ${id}`;
+    }
+  });
+
+  const versionedPath = async (id: string, variant = 'w400') => {
+    const res = await request(server()).get(`/api/v1/public/images/${id}/${variant}`).expect(302);
+    expect(res.headers['cache-control']).toBe('no-store');
+    const location = res.headers.location as string;
+    expect(location).toMatch(new RegExp(`^/api/v1/public/images/${id}/${variant}/[0-9a-f]{8}$`));
+    return location;
+  };
+
+  it('streams an approved public w400 with immutable caching, an ETag and 304 on revalidation', async () => {
+    const path = await versionedPath(photos.approved);
+    const res = await request(server())
+      .get(path)
+      .buffer(true)
+      .parse((r, cb) => {
+        const chunks: Buffer[] = [];
+        r.on('data', (c: Buffer) => chunks.push(c));
+        r.on('end', () => cb(null, Buffer.concat(chunks)));
+      });
+    expect(res.status).toBe(200);
+    expect(res.headers['cache-control']).toBe('public, max-age=31536000, immutable');
+    expect(res.headers['content-type']).toBe('image/webp');
+    expect(res.headers.etag).toMatch(/^"w400-[0-9a-f]{8}"$/);
+    expect(Buffer.compare(res.body as Buffer, WEBP)).toBe(0);
+    const again = await request(server())
+      .get(path)
+      .set('If-None-Match', res.headers.etag as string);
+    expect(again.status).toBe(304);
+  });
+
+  it('answers 404 for a stale version, ineligible photos, the original and a deleted file', async () => {
+    const path = await versionedPath(photos.approved);
+    await request(server())
+      .get(path.replace(/[0-9a-f]{8}$/, '00000000'))
+      .expect(404);
+    for (const id of [photos.pending, photos.hidden, photos.cFile]) {
+      await request(server()).get(`/api/v1/public/images/${id}/w400`).expect(404);
+      await request(server()).get(`/api/v1/public/images/${id}/w400/12345678`).expect(404);
+    }
+    await request(server())
+      .get(`/api/v1/public/images/${photos.approved}/original/12345678`)
+      .expect(404);
+    await request(server())
+      .get(`${path.slice(0, -8)}NOTHEX!!`)
+      .expect(404);
+  });
+
+  it('changes the address when the row changes, so the old cached URL dies', async () => {
+    const before = await versionedPath(photos.approved);
+    await h.db
+      .sql`UPDATE files SET updated_at = now() + interval '1 second' WHERE id = ${photos.approved}`;
+    const after = await versionedPath(photos.approved);
+    expect(after).not.toBe(before);
+    await request(server()).get(before).expect(404);
+    await request(server()).get(after).expect(200);
+  });
+
+  it('re-checks eligibility on every request: hiding the photo makes its live address 404', async () => {
+    const path = await versionedPath(photos.approved);
+    const [img] = await h.db.sql<{ id: string }[]>`
+      SELECT id FROM portfolio_images WHERE file_id = ${photos.approved}`;
+    await h.db.sql`UPDATE portfolio_images SET moderation_hidden_at = now() WHERE id = ${img!.id}`;
+    try {
+      await request(server()).get(path).expect(404);
+    } finally {
+      await h.db.sql`UPDATE portfolio_images SET moderation_hidden_at = NULL WHERE id = ${img!.id}`;
+    }
+  });
+
+  it('keeps the P8 302 for display and thumb, and restores 302 everywhere in redirect mode', async () => {
+    const legacy = await request(server())
+      .get(`/api/v1/public/images/${photos.approved}/display`)
+      .expect(302);
+    expect(legacy.headers.location).toContain(`files/${photos.approved}/display.jpg`);
+    const path = await versionedPath(photos.approved);
+    await delivery({ mode: 'redirect', legacy_302_for: ['display', 'thumb'] });
+    try {
+      const signed = await request(server())
+        .get(`/api/v1/public/images/${photos.approved}/w400`)
+        .expect(302);
+      expect(signed.headers.location).toContain(`files/${photos.approved}/w400.webp`);
+      const v = await request(server()).get(path).expect(302);
+      expect(v.headers.location).toContain('w400.webp');
+      expect(v.headers['cache-control']).toBe('no-store');
+    } finally {
+      await delivery(stream);
+    }
+    await delivery({ mode: 'stream', legacy_302_for: [] });
+    try {
+      const display = await versionedPath(photos.approved, 'display');
+      const res = await request(server()).get(display).expect(200);
+      expect(res.headers['content-type']).toBe('image/jpeg');
+    } finally {
+      await delivery(stream);
+    }
+  });
+});
+
 describe('GET /taxonomy/categories?listed=true (D-P8-07, D-P8-62)', () => {
   it('lists only categories with enough public professionals; the default is unchanged', async () => {
     const all = CategoryList.parse(

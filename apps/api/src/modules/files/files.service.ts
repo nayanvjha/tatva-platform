@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import {
   MAX_UPLOAD_BYTES,
+  SERVER_ONLY_PURPOSES,
   UPLOAD_MIME,
   type CreateFile,
   type CreateFileResult,
@@ -56,7 +57,14 @@ export class FilesService {
   ) {}
 
   async create(userId: string, body: CreateFile): Promise<CreateFileResult> {
-    if (body.purpose === 'data_export') throw new ApiError('FILE_PURPOSE_NOT_ALLOWED');
+    // Server-only purposes (data_export, ai_input, ai_output), and board_photo until the own-photo
+    // moderation policy exists (OD-12, D-MB2-04).
+    if ((SERVER_ONLY_PURPOSES as readonly string[]).includes(body.purpose)) {
+      throw new ApiError('FILE_PURPOSE_NOT_ALLOWED');
+    }
+    if (body.purpose === 'board_photo') {
+      throw new ApiError('FILE_PURPOSE_NOT_ALLOWED', { purpose: body.purpose });
+    }
     if (PROFESSIONAL_PURPOSES.has(body.purpose)) {
       const held = await this.db.db
         .select({ role: schema.userRoles.role })
@@ -139,7 +147,8 @@ export class FilesService {
     if (file.scanStatus !== 'clean' || !file.exifStripped) throw new ApiError('NOT_FOUND');
     const key = file.variants[variant];
     if (!key) throw new ApiError('NOT_FOUND');
-    return (await this.storage.signedRead(key, 'image/jpeg')).url;
+    const type = variant === 'w400' || variant === 'w800' ? 'image/webp' : 'image/jpeg';
+    return (await this.storage.signedRead(key, type)).url;
   }
 
   /** Soft delete; J-15 purges the objects within 24 hours (08 §2.7). Idempotent. */

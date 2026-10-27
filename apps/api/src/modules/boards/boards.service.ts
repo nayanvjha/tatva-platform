@@ -1,0 +1,491 @@
+import { randomBytes } from 'node:crypto';
+import { Inject, Injectable } from '@nestjs/common';
+import type {
+  AddBoardItem,
+  AddBoardItemResult,
+  BoardDetail,
+  BoardItem,
+  BoardList,
+  BoardsQuery,
+  CreateBoard,
+  RoomType,
+  SaveSuggestion,
+  SavedIn,
+  UpdateBoard,
+  UpdateBoardItem,
+} from '@tatva/contracts';
+import { validateBoardName } from '@tatva/core';
+import { blockedBetweenSql, imagePublicSql, type schema } from '@tatva/db';
+import type { Storage } from '@tatva/storage';
+import { sql } from 'drizzle-orm';
+import type { UserActor } from '../../common/access/current-user.decorator';
+import { ServerEventsService } from '../../common/analytics/server-events.service';
+import type { Tx } from '../../common/database/transaction';
+import { ApiError } from '../../common/errors/api-error';
+import { IdempotencyService } from '../../common/idempotency/idempotency.service';
+import { decodeCursor, encodeCursor, inputHash } from '../../common/pagination/cursor';
+import { ENV, type Env } from '../../config/env';
+import { STORAGE } from '../../infra/infra.module';
+import type { Runner } from '../conversations/conversation-views';
+import { BoardAccess } from './board-access';
+import {
+  BOARD_COLUMNS,
+  colourFamilies,
+  displaySize,
+  loadItem,
+  loadItems,
+  paletteOf,
+  toCard,
+  toItem,
+  type BoardRow,
+} from './views';
+
+const PAGE = 20;
+const WRITABLE = new Set(['idea', 'note', 'colour_swatch']);
+
+interface ImageSource {
+  portfolio_image_id: string;
+  project_title: string;
+  room_type: RoomType | null;
+  pro_name: string;
+  placeholder_hash: string | null;
+  variants_meta: schema.FileVariantsMeta | null;
+}
+
+/**
+ * MB-3 boards and items (Batch A19 MVP subset; prompt 04 sections 8.4 and 11 T06 to T08). Every
+ * query carries the owner predicate; an item route always takes the board id.
+ */
+@Injectable()
+export class BoardsService {
+  private readonly cursorKey: Buffer;
+
+  constructor(
+    private readonly access: BoardAccess,
+    private readonly idempotency: IdempotencyService,
+    private readonly events: ServerEventsService,
+    @Inject(STORAGE) private readonly storage: Storage,
+    @Inject(ENV) env: Env,
+  ) {
+    this.cursorKey = env.DISCOVERY_CURSOR_KEY
+      ? Buffer.from(env.DISCOVERY_CURSOR_KEY, 'base64')
+      : randomBytes(32);
+  }
+
+  private get db() {
+    return this.access.db.db;
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // Reads
+
+  async list(actor: UserActor, query: BoardsQuery): Promise<BoardList> {
+    await this.access.assertOn();
+    const me = actor.userId;
+    const limit = query.limit ?? PAGE;
+    const hash = inputHash({ boards: me });
+    const after = query.cursor ? decodeCursor(this.cursorKey, query.cursor, hash) : null;
+    const before = after
+      ? sql`AND (b.last_edited_at, b.id) < (${after.k[0] as string}::timestamptz, ${after.id}::uuid)`
+      : sql``;
+    const rows = (await this.db.execute(sql`
+      SELECT ${BOARD_COLUMNS} FROM boards b
+       WHERE b.owner_user_id = ${me} AND b.deleted_at IS NULL ${before}
+       ORDER BY b.last_edited_at DESC, b.id DESC
+       LIMIT ${limit + 1}`)) as unknown as (BoardRow & { sort_at: string })[];
+    const page = rows.slice(0, limit);
+    const items = await loadItems(
+      this.db,
+      me,
+      page.map((b) => b.id),
+    );
+    const data = [];
+    for (const b of page) {
+      data.push(
+        await toCard(
+          b,
+          items.filter((i) => i.board_id === b.id),
+          this.storage,
+        ),
+      );
+    }
+    const last = page.at(-1);
+    return {
+      data,
+      next_cursor:
+        rows.length > limit && last
+          ? encodeCursor(this.cursorKey, { k: [last.sort_at], id: last.id }, hash)
+          : null,
+    };
+  }
+
+  async detail(runner: Runner, me: string, board: BoardRow): Promise<BoardDetail> {
+    const limits = await this.access.limits();
+    const items = await loadItems(runner, me, [board.id]);
+    const families = await colourFamilies(runner);
+    const [shares] = (await runner.execute(sql`
+      SELECT count(*)::int AS n FROM board_shares
+       WHERE board_id = ${board.id} AND kind = 'conversation' AND revoked_at IS NULL`)) as unknown as {
+      n: number;
+    }[];
+    const resolved: BoardItem[] = [];
+    for (const i of items) resolved.push(await toItem(i, this.storage));
+    return {
+      ...(await toCard(board, items, this.storage)),
+      items: resolved,
+      palette: paletteOf(items, families, limits.palette_colours, limits.palette_merge_distance),
+      shares: { conversation_count: Number(shares?.n ?? 0), link_active: false },
+    };
+  }
+
+  async get(actor: UserActor, id: string): Promise<BoardDetail> {
+    await this.access.assertOn();
+    const board = await this.access.owned(this.db, actor.userId, id);
+    return this.detail(this.db, actor.userId, board);
+  }
+
+  /** C-04 one tap (D-MB3-04): same-room board, else the last edited, else none. */
+  async suggestion(actor: UserActor, roomType: RoomType | undefined): Promise<SaveSuggestion> {
+    await this.access.assertOn();
+    const me = actor.userId;
+    if (roomType) {
+      const [same] = (await this.db.execute(sql`
+        SELECT id FROM boards
+         WHERE owner_user_id = ${me} AND deleted_at IS NULL AND room_type = ${roomType}::room_type
+         ORDER BY last_edited_at DESC, id DESC LIMIT 1`)) as unknown as { id: string }[];
+      if (same) return { board_id: same.id, reason: 'same_room' };
+    }
+    const [last] = (await this.db.execute(sql`
+      SELECT id FROM boards WHERE owner_user_id = ${me} AND deleted_at IS NULL
+       ORDER BY last_edited_at DESC, id DESC LIMIT 1`)) as unknown as { id: string }[];
+    return last ? { board_id: last.id, reason: 'last_used' } : { board_id: null, reason: 'none' };
+  }
+
+  async savedIn(actor: UserActor, portfolioImageId: string): Promise<SavedIn> {
+    await this.access.assertOn();
+    const rows = (await this.db.execute(sql`
+      SELECT b.id FROM boards b JOIN board_items i ON i.board_id = b.id
+       WHERE b.owner_user_id = ${actor.userId} AND b.deleted_at IS NULL
+         AND i.portfolio_image_id = ${portfolioImageId}
+       ORDER BY b.last_edited_at DESC, b.id DESC`)) as unknown as { id: string }[];
+    return { board_ids: rows.map((r) => r.id) };
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // Boards
+
+  async create(
+    actor: UserActor,
+    body: CreateBoard,
+    key: string | undefined,
+  ): Promise<{ status: number; body: BoardDetail; replayed: boolean }> {
+    await this.access.assertOn();
+    const me = actor.userId;
+    const limits = await this.access.limits();
+    const name = this.checkedName(body.name);
+    return this.db.transaction((tx) =>
+      this.idempotency.run(
+        tx,
+        { userId: me, scope: 'POST /boards', key, body },
+        async () => {
+          // One member's creates are serialised by the lock on their user row.
+          await tx.execute(sql`SELECT 1 FROM users WHERE id = ${me} FOR UPDATE`);
+          const [count] = (await tx.execute(sql`
+            SELECT count(*)::int AS n FROM boards
+             WHERE owner_user_id = ${me} AND deleted_at IS NULL`)) as unknown as { n: number }[];
+          if (Number(count?.n ?? 0) >= limits.boards_per_user) {
+            throw new ApiError('BOARD_LIMIT_REACHED', { limit: limits.boards_per_user });
+          }
+          const [row] = (await tx.execute(sql`
+            INSERT INTO boards (owner_user_id, name, room_type)
+            VALUES (${me}, ${name}, ${body.room_type ?? null}::room_type)
+            RETURNING id`)) as unknown as { id: string }[];
+          await this.events.write(tx, { userId: me, role: actor.activeRole }, 'board_created', {
+            board_id: row!.id,
+            has_room: Boolean(body.room_type),
+          });
+          const board = await this.access.owned(tx, me, row!.id);
+          return {
+            status: 201,
+            resourceType: 'board',
+            resourceId: row!.id,
+            body: await this.detail(tx, me, board),
+          };
+        },
+        async (_type, id) => this.detail(tx, me, await this.access.owned(tx, me, id)),
+      ),
+    );
+  }
+
+  async update(actor: UserActor, id: string, body: UpdateBoard): Promise<BoardDetail> {
+    await this.access.assertOn();
+    const me = actor.userId;
+    return this.db.transaction(async (tx) => {
+      await this.access.owned(tx, me, id, true);
+      if (body.name !== undefined) {
+        await tx.execute(
+          sql`UPDATE boards SET name = ${this.checkedName(body.name)} WHERE id = ${id}`,
+        );
+      }
+      if (body.room_type !== undefined) {
+        await tx.execute(
+          sql`UPDATE boards SET room_type = ${body.room_type}::room_type WHERE id = ${id}`,
+        );
+      }
+      if (body.cover_item_id !== undefined) {
+        if (body.cover_item_id !== null) {
+          const [item] = (await tx.execute(sql`
+            SELECT 1 FROM board_items WHERE id = ${body.cover_item_id} AND board_id = ${id}`)) as unknown[];
+          if (!item) {
+            throw new ApiError('VALIDATION_FAILED', {
+              field: 'cover_item_id',
+              rule: 'not_on_board',
+            });
+          }
+        }
+        await tx.execute(
+          sql`UPDATE boards SET cover_item_id = ${body.cover_item_id} WHERE id = ${id}`,
+        );
+      }
+      await this.access.touch(tx, id);
+      return this.detail(tx, me, await this.access.owned(tx, me, id));
+    });
+  }
+
+  /** Soft delete; every active share stops in the same transaction (prompt 04 section 8.4). */
+  async remove(actor: UserActor, id: string): Promise<void> {
+    await this.access.assertOn();
+    await this.db.transaction(async (tx) => {
+      await this.access.owned(tx, actor.userId, id, true);
+      await tx.execute(sql`UPDATE boards SET deleted_at = now() WHERE id = ${id}`);
+      await tx.execute(sql`
+        UPDATE board_shares SET revoked_at = now() WHERE board_id = ${id} AND revoked_at IS NULL`);
+    });
+  }
+
+  private checkedName(name: string): string {
+    const checked = validateBoardName(name);
+    if (!checked.ok) throw new ApiError('VALIDATION_FAILED', { field: 'name', rule: checked.rule });
+    return checked.name;
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // Items
+
+  /** An idea source a member may save: the P8 public image rule and no block either way. */
+  private async source(runner: Runner, me: string, imageId: string): Promise<ImageSource> {
+    const visible = sql.raw(`(${imagePublicSql('pi', 'f', 'pp', 'pr', 'u')}
+      AND NOT ${blockedBetweenSql('u.id', 'v.viewer_id')})`);
+    const rows = (await runner.execute(sql`
+      SELECT pi.id AS portfolio_image_id, pp.title AS project_title,
+             pp.room_type AS room_type,
+             pr.display_name AS pro_name, f.placeholder_hash, f.variants_meta
+        FROM portfolio_images pi
+        CROSS JOIN (SELECT ${me}::uuid AS viewer_id) v
+        JOIN files f ON f.id = pi.file_id
+        JOIN portfolio_projects pp ON pp.id = pi.project_id
+        JOIN professionals pr ON pr.id = pp.professional_id
+        JOIN users u ON u.id = pr.user_id
+       WHERE pi.id = ${imageId} AND ${visible}`)) as unknown as ImageSource[];
+    const row = rows[0];
+    if (!row) throw new ApiError('BOARD_ITEM_SOURCE_UNAVAILABLE');
+    return row;
+  }
+
+  private async counts(runner: Runner, boardId: string) {
+    const [row] = (await runner.execute(sql`
+      SELECT count(*)::int AS items, count(*) FILTER (WHERE kind = 'note')::int AS notes,
+             coalesce(max(sort_order), -1)::int AS max_sort
+        FROM board_items WHERE board_id = ${boardId}`)) as unknown as {
+      items: number;
+      notes: number;
+      max_sort: number;
+    }[];
+    return row!;
+  }
+
+  private async checkLimits(runner: Runner, boardId: string, kind: string) {
+    const limits = await this.access.limits();
+    const c = await this.counts(runner, boardId);
+    if (c.items >= limits.items_per_board) {
+      throw new ApiError('BOARD_ITEM_LIMIT_REACHED', { limit: limits.items_per_board });
+    }
+    if (kind === 'note' && c.notes >= limits.notes_per_board) {
+      throw new ApiError('BOARD_NOTE_LIMIT_REACHED', { limit: limits.notes_per_board });
+    }
+    return c;
+  }
+
+  private async noteLength(text: string) {
+    const limits = await this.access.limits();
+    if ([...text].length > limits.note_length) {
+      throw new ApiError('VALIDATION_FAILED', { field: 'note_text', rule: 'too_long' });
+    }
+  }
+
+  private async existing(tx: Tx, me: string, boardId: string, imageId: string) {
+    const [dup] = (await tx.execute(sql`
+      SELECT id FROM board_items WHERE board_id = ${boardId} AND portfolio_image_id = ${imageId}`)) as unknown as {
+      id: string;
+    }[];
+    if (!dup) return null;
+    return toItem((await loadItem(tx, me, dup.id))!, this.storage);
+  }
+
+  async addItem(
+    actor: UserActor,
+    boardId: string,
+    body: AddBoardItem,
+    key: string | undefined,
+  ): Promise<{ status: number; body: AddBoardItemResult; replayed: boolean }> {
+    await this.access.assertOn();
+    const me = actor.userId;
+    if (!WRITABLE.has(body.kind))
+      throw new ApiError('BOARD_ITEM_KIND_UNAVAILABLE', { kind: body.kind });
+    return this.db.transaction((tx) =>
+      this.idempotency.run(
+        tx,
+        { userId: me, scope: 'POST /boards/:id/items', key, body: { board: boardId, ...body } },
+        async () => {
+          const board = await this.access.owned(tx, me, boardId, true);
+          let suggested = false;
+          let snapshot: schema.BoardItemSnapshot = {};
+          let insert;
+          const counts = await this.checkLimits(tx, boardId, body.kind);
+          const sort = counts.max_sort + 1;
+          if (body.kind === 'idea') {
+            const src = await this.source(tx, me, body.portfolio_image_id);
+            const dup = await this.existing(tx, me, boardId, src.portfolio_image_id);
+            if (dup) throw new ApiError('BOARD_ITEM_EXISTS', { item: dup });
+            const suggestion = await this.suggestion(actor, src.room_type ?? undefined);
+            suggested = suggestion.board_id === board.id;
+            snapshot = {
+              title: src.project_title.slice(0, 80),
+              professional_name: src.pro_name.slice(0, 80),
+              placeholder_hash: src.placeholder_hash,
+              ...displaySize(src.variants_meta),
+            };
+            insert = sql`INSERT INTO board_items (board_id, kind, portfolio_image_id, snapshot, sort_order, added_by_user_id)
+              VALUES (${boardId}, 'idea', ${src.portfolio_image_id}, ${JSON.stringify(snapshot)}::jsonb, ${sort}, ${me})`;
+          } else if (body.kind === 'note') {
+            await this.noteLength(body.note_text);
+            insert = sql`INSERT INTO board_items (board_id, kind, note_text, sort_order, added_by_user_id)
+              VALUES (${boardId}, 'note', ${body.note_text}, ${sort}, ${me})`;
+          } else if (body.kind === 'colour_swatch') {
+            insert = sql`INSERT INTO board_items (board_id, kind, swatch, sort_order, added_by_user_id)
+              VALUES (${boardId}, 'colour_swatch', ${JSON.stringify(body.swatch)}::jsonb, ${sort}, ${me})`;
+          } else {
+            throw new ApiError('BOARD_ITEM_KIND_UNAVAILABLE', { kind: body.kind });
+          }
+          const [row] = (await tx.execute(sql`${insert} RETURNING id`)) as unknown as {
+            id: string;
+          }[];
+          await this.access.touch(tx, boardId);
+          await this.events.write(tx, { userId: me, role: actor.activeRole }, 'board_item_added', {
+            board_id: boardId,
+            kind: body.kind,
+            suggested,
+          });
+          const item = await toItem((await loadItem(tx, me, row!.id))!, this.storage);
+          return {
+            status: 201,
+            resourceType: 'board_item',
+            resourceId: row!.id,
+            body: { item, suggested, already_present: false },
+          };
+        },
+        async (_type, id) => {
+          const row = await loadItem(tx, me, id);
+          if (!row) throw new ApiError('NOT_FOUND');
+          return {
+            item: await toItem(row, this.storage),
+            suggested: false,
+            already_present: false,
+          };
+        },
+      ),
+    );
+  }
+
+  /** Renumbers a board's items 0..n in their current order, optionally placing one at `index`. */
+  private async repack(tx: Tx, boardId: string, moving?: { id: string; index: number }) {
+    const rows = (await tx.execute(sql`
+      SELECT id FROM board_items WHERE board_id = ${boardId}
+       ORDER BY sort_order, created_at, id`)) as unknown as { id: string }[];
+    let ids = rows.map((r) => r.id);
+    if (moving) {
+      ids = ids.filter((x) => x !== moving.id);
+      ids.splice(Math.min(moving.index, ids.length), 0, moving.id);
+    }
+    for (const [i, id] of ids.entries()) {
+      await tx.execute(
+        sql`UPDATE board_items SET sort_order = ${i} WHERE id = ${id} AND sort_order <> ${i}`,
+      );
+    }
+  }
+
+  async updateItem(
+    actor: UserActor,
+    boardId: string,
+    itemId: string,
+    body: UpdateBoardItem,
+  ): Promise<BoardItem> {
+    await this.access.assertOn();
+    const me = actor.userId;
+    return this.db.transaction(async (tx) => {
+      await this.access.owned(tx, me, boardId, true);
+      const [item] = (await tx.execute(sql`
+        SELECT id, kind, portfolio_image_id FROM board_items
+         WHERE id = ${itemId} AND board_id = ${boardId} FOR UPDATE`)) as unknown as {
+        id: string;
+        kind: string;
+        portfolio_image_id: string | null;
+      }[];
+      if (!item) throw new ApiError('NOT_FOUND');
+      if (body.note_text !== undefined) {
+        if (item.kind !== 'note') {
+          throw new ApiError('VALIDATION_FAILED', { field: 'note_text', rule: 'not_a_note' });
+        }
+        await this.noteLength(body.note_text);
+        await tx.execute(
+          sql`UPDATE board_items SET note_text = ${body.note_text} WHERE id = ${itemId}`,
+        );
+      }
+      let current = boardId;
+      if (body.move_to_board_id !== undefined && body.move_to_board_id !== boardId) {
+        const target = body.move_to_board_id;
+        // Lock both boards in id order so two opposite moves cannot deadlock.
+        await this.access.owned(tx, me, target, true);
+        if (item.portfolio_image_id) {
+          const dup = await this.existing(tx, me, target, item.portfolio_image_id);
+          if (dup) throw new ApiError('BOARD_ITEM_EXISTS', { item: dup });
+        }
+        const c = await this.checkLimits(tx, target, item.kind);
+        await tx.execute(sql`
+          UPDATE board_items SET board_id = ${target}, sort_order = ${c.max_sort + 1} WHERE id = ${itemId}`);
+        await tx.execute(sql`
+          UPDATE boards SET cover_item_id = NULL WHERE id = ${boardId} AND cover_item_id = ${itemId}`);
+        await this.repack(tx, boardId);
+        await this.access.touch(tx, target);
+        current = target;
+      }
+      if (body.sort_order !== undefined) {
+        await this.repack(tx, current, { id: itemId, index: body.sort_order });
+      }
+      await this.access.touch(tx, boardId);
+      return toItem((await loadItem(tx, me, itemId))!, this.storage);
+    });
+  }
+
+  async removeItem(actor: UserActor, boardId: string, itemId: string): Promise<void> {
+    await this.access.assertOn();
+    await this.db.transaction(async (tx) => {
+      await this.access.owned(tx, actor.userId, boardId, true);
+      const rows = (await tx.execute(sql`
+        DELETE FROM board_items WHERE id = ${itemId} AND board_id = ${boardId} RETURNING id`)) as unknown[];
+      if (rows.length === 0) throw new ApiError('NOT_FOUND');
+      await this.repack(tx, boardId);
+      await this.access.touch(tx, boardId);
+    });
+  }
+}

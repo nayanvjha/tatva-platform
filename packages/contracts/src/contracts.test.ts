@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
+  AppFlags,
   AppStatus,
+  FilePurpose,
+  FileVariant,
+  PublicDeliverySetting,
+  SERVER_ONLY_PURPOSES,
   ERROR_CODES,
   ERROR_STATUS,
   ErrorEnvelope,
@@ -68,7 +73,7 @@ describe('schemas', () => {
 });
 
 describe('openapi', () => {
-  it('generates a 3.1 document with the P1, P6, P7, P8, P9, P10 and P11 paths', () => {
+  it('generates a 3.1 document with the P1, P6, P7, P8, P9, P10, P11, MB-2, MB-3, MB-4 and MB-5 paths', () => {
     const doc = buildOpenApiDocument();
     expect(doc.openapi).toBe('3.1.0');
     expect(Object.keys(doc.paths ?? {}).sort()).toEqual([
@@ -79,9 +84,18 @@ describe('openapi', () => {
       '/admin/verifications/{id}/documents/{documentId}',
       '/admin/verifications/{id}/references/{index}',
       '/admin/verifications/{id}/reveal',
+      '/app/flags',
       '/app/status',
       '/blocks',
       '/blocks/{userId}',
+      '/boards',
+      '/boards/saved-in',
+      '/boards/suggestion',
+      '/boards/{id}',
+      '/boards/{id}/items',
+      '/boards/{id}/items/{itemId}',
+      '/boards/{id}/shares',
+      '/boards/{id}/shares/{shareId}',
       '/conversations',
       '/conversations/{id}',
       '/conversations/{id}/decline',
@@ -90,6 +104,10 @@ describe('openapi', () => {
       '/health',
       '/health/ready',
       '/home',
+      '/ideas',
+      '/ideas/search',
+      '/ideas/{id}',
+      '/ideas/{id}/related',
       '/leads',
       '/me/badges',
       '/me/devices',
@@ -102,6 +120,7 @@ describe('openapi', () => {
       '/professionals/me/dashboard',
       '/professionals/me/portfolio-projects',
       '/professionals/me/portfolio-projects/{id}',
+      '/professionals/me/portfolio-projects/{id}/ideas-tags',
       '/professionals/me/portfolio-projects/{id}/images',
       '/professionals/me/portfolio-projects/{id}/images/order',
       '/professionals/me/portfolio-projects/{id}/images/{imageId}',
@@ -110,10 +129,36 @@ describe('openapi', () => {
       '/professionals/search',
       '/professionals/{slug}',
       '/public/images/{fileId}/{variant}',
+      '/public/images/{fileId}/{variant}/{v}',
       '/reports',
       '/seo/sitemap/{kind}',
+      '/shared-boards/by-conversation/{conversationId}/{boardId}',
+      '/taxonomy/styles',
+      '/taxonomy/tags',
       '/verification/requirements',
     ]);
     expect(doc.components?.schemas?.AppStatus).toBeDefined();
+  });
+});
+
+describe('MB-2 contracts', () => {
+  it('keeps AppStatus strict so installed builds never meet an unknown key (D-MB2-03)', () => {
+    expect(
+      AppFlags.safeParse({ canvas: false, boards: false, canvas_prefs: false, ai: false }).success,
+    ).toBe(true);
+    expect(AppFlags.safeParse({ canvas: false, boards: false, canvas_prefs: false }).success).toBe(
+      false,
+    );
+    expect(AppFlags.safeParse({ canvas: false, boards: false }).success).toBe(false);
+    expect(AppFlags.safeParse({ canvas: false }).success).toBe(false);
+    expect(FileVariant.options).toEqual(['original', 'display', 'thumb', 'w400', 'w800']);
+    for (const p of SERVER_ONLY_PURPOSES) expect(FilePurpose.options).toContain(p);
+    expect(
+      PublicDeliverySetting.safeParse({ mode: 'stream', legacy_302_for: ['display', 'thumb'] })
+        .success,
+    ).toBe(true);
+    expect(PublicDeliverySetting.safeParse({ mode: 'cdn', legacy_302_for: [] }).success).toBe(
+      false,
+    );
   });
 });

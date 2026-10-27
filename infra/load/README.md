@@ -42,3 +42,66 @@ Before tuning, at 20 clients: list p95 2,368 ms, search p95 4,092 ms, and 75 sea
    suggestions join on one membership list instead of an `OR`.
 
 `explain.txt` holds the plans: the name search uses `professionals_search_trgm`.
+
+## Ideas feed (MB-4, 26 October 2026)
+
+Same throwaway-database steps as above, plus `psql .../tatva_load -f infra/load/seed-10k-images.sql`
+after `seed-10k.sql` (0 to 5 more photos per project, so 1 to 6; rooms spread; WebP rung sizes;
+`features.canvas` on; Ideas buckets opened). Then `node infra/load/ideas-run.mjs <base> <seconds> <clients>`:
+50% page 1, 20% page 5 by cursor chain, 20% a room filter, 10% detail. `explain-ideas.txt` holds the
+plans; `ideas-metrics.sql` the bytes, diversity and freshness figures.
+
+Local numbers (Apple M1, PostgreSQL 16.14, one API process; 34,786 eligible photos from 10,000
+professionals). Not staging: staging has no verified professionals (MB-0). Budget p95 500 ms.
+
+| Clients | Page 1 p95 | Page 5 p95 | Room p95 | Detail p95 | Errors |
+|---|---|---|---|---|---|
+| 1 | 134 ms | 137 ms | 116 ms | 120 ms | 0 |
+| 5 | 223 ms | 222 ms | 198 ms | 180 ms | 0 |
+| 10 | 348 ms | 358 ms | 301 ms | 308 ms | 0 |
+| 20 | 820 ms | 853 ms | 814 ms | 813 ms | 0 |
+
+The budget is met to 10 concurrent clients and missed at 20. The cost is the view's two windows
+(main photo per project, newest publication per professional) over every eligible photo on every
+request. Two changes are in (D-MB4-08): the page is cut before any join (single page 467 ms to
+317 ms), and the transaction sets `work_mem = 8MB` so the windows stop spilling (317 ms to 124 ms).
+The next step, materialising the order keys (J-23 or a `pro_newest` column kept on publish), is
+recorded for MB-11 and not built here (prompt 05 section 6).
+
+Page weight on the seed: 20 `w400` tiles 632,433 bytes (synthetic sizes, 22 to 40 KB each) plus
+19,280 bytes of JSON. M-07: 40 distinct professionals in the first 40 tiles. M-10: not meaningful on a
+seed (everything was just published).
+
+## Ideas search and related (MB-5, 26 October 2026)
+
+After the MB-4 steps, `psql .../tatva_load -f infra/load/seed-10k-search.sql` (search text like the
+service composes, five styles active, about 40% of projects tagged, search and related buckets opened).
+Plans: `node infra/load/explain-search.mjs <DATABASE_URL> > infra/load/explain-search.txt` compiles the
+shipped SQL from `apps/api/dist`. Load: `node infra/load/ideas-search-run.mjs <base> <seconds> <clients>`
+(30% chip-only search, 30% text search, 20% mixed search, 20% related).
+
+Single statement on the seed (EXPLAIN ANALYZE): chip-only 123 ms, text-only 259 ms, mixed 128 ms,
+related 244 ms. The text match uses `portfolio_projects_search_trgm_idx` for a selective word (19 ms for
+"teak") and a sequential scan when a word matches about a fifth of the projects (planner choice at 10,000
+rows); no index was added (D-MB5-08).
+
+Load, Apple M1, one API process, 20 seconds per row (local numbers, not staging). Budget 500 ms p95
+(MVP-D-015). No errors in the rows below.
+
+Run 2 (the record), machine load average about 3 at the start, p50 / p95 in ms:
+
+| Clients | Chip-only | Text | Mixed | Related |
+|---|---|---|---|---|
+| 1 | 117 / 121 | 122 / 258 | 128 / 172 | 264 / 277 |
+| 5 | 176 / 185 | 259 / 392 | 189 / 256 | 417 / 455 |
+| 10 | 271 / 294 | 295 / 590 | 287 / 386 | 673 / 716 |
+| 20 | 715 / 991 | 886 / 1,145 | 751 / 932 | 877 / 1,063 |
+
+Run 1, machine load average 13 from other processes, p95 only in ms: 1 client 123, 259, 172, 276;
+5 clients 291, 542, 363, 635; 10 clients 549, 948, 653, 1,051; 20 clients 1,005, 1,221, 1,146, 1,070.
+
+In run 2 the budget holds to five clients for every kind and to ten for chip-only and mixed search;
+text search and related miss it at ten, everything at twenty. The MVP-D-015 trigger is hit on this
+machine; the follow-up is MB-11 (stored sort keys for the view, a cheaper related candidate set), not a
+search engine (D-MB5-10). The first 10- and 20-client runs showed 429s from the member search bucket,
+which the seed now opens.

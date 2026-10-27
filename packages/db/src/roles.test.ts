@@ -9,12 +9,14 @@ let temp: Temp;
 const suffix = randomBytes(4).toString('hex');
 const login = `tatva_test_login_${suffix}`;
 const group = `tatva_test_group_${suffix}`;
+const aiLogin = `tatva_test_ai_${suffix}`;
 
 beforeAll(async () => {
   temp = await createTempDatabase();
 });
 afterAll(async () => {
   await temp?.sql.unsafe(`DROP ROLE IF EXISTS ${login}`);
+  await temp?.sql.unsafe(`DROP ROLE IF EXISTS ${aiLogin}`);
   await temp?.sql.unsafe(`DROP ROLE IF EXISTS ${group}`);
   await temp?.drop();
 });
@@ -60,5 +62,40 @@ describe('ensureLoginRoles (D-RW-05)', () => {
         { name: login, password: 'short', groups: [], connectionLimit: 1 },
       ]),
     ).rejects.toThrow(/too short/);
+  });
+});
+
+describe('tatva_ai group (MB-2, ADR-OSS-08)', () => {
+  it('accepts a login in the tatva_ai group created by migration 0013, which cannot read users', async () => {
+    await ensureLoginRoles(temp.sql, [
+      { name: aiLogin, password: 'z'.repeat(30), groups: ['tatva_ai'], connectionLimit: 2 },
+    ]);
+    const [member] = await temp.sql`
+      SELECT 1 FROM pg_auth_members m JOIN pg_roles g ON g.oid = m.roleid
+      JOIN pg_roles u ON u.oid = m.member WHERE g.rolname = 'tatva_ai' AND u.rolname = ${aiLogin}`;
+    expect(member).toBeDefined();
+    const [g] = await temp.sql<{ users: boolean; features: boolean }[]>`
+      SELECT has_table_privilege(${aiLogin}, 'users', 'SELECT') AS users,
+             has_table_privilege(${aiLogin}, 'file_features', 'INSERT') AS features`;
+    expect(g).toEqual({ users: false, features: true });
+  });
+  it('cannot read users, sessions or consents, and may update only mutable ai_runs columns (MB-8)', async () => {
+    const [g] = await temp.sql<Record<string, boolean>[]>`
+      SELECT has_table_privilege(${aiLogin}, 'users', 'SELECT') AS users,
+             has_table_privilege(${aiLogin}, 'sessions', 'SELECT') AS sessions,
+             has_table_privilege(${aiLogin}, 'consents', 'SELECT') AS consents,
+             has_table_privilege(${aiLogin}, 'ai_runs', 'SELECT') AS runs,
+             has_column_privilege(${aiLogin}, 'ai_runs', 'status', 'UPDATE') AS status,
+             has_column_privilege(${aiLogin}, 'ai_runs', 'user_id', 'UPDATE') AS owner,
+             has_table_privilege(${aiLogin}, 'ai_run_outputs', 'INSERT') AS outputs`;
+    expect(g).toEqual({
+      users: false,
+      sessions: false,
+      consents: false,
+      runs: true,
+      status: true,
+      owner: false,
+      outputs: true,
+    });
   });
 });

@@ -1,11 +1,15 @@
 import {
+  FileX,
   Flag,
   House,
   ImageIcon,
   LayoutGrid,
+  Lightbulb,
   MapPin,
+  Palette,
   ShieldCheck,
   Users,
+  WandSparkles,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -62,12 +66,40 @@ export const ADMIN_NAV: AdminNavGroup[] = [
         roles: ['ops', 'support'],
       },
       {
+        // MB-6 (D-MB6-08): photos in Ideas, with exclusion and tag removal.
+        href: '/ideas',
+        label: 'Ideas',
+        icon: Lightbulb,
+        screen: 'ADM-21',
+        phase: 'MB-6',
+        roles: ['ops', 'support'],
+      },
+      {
+        // MB-6 (21/07 section 9.3): takedown notices with their clocks.
+        href: '/removal-requests',
+        label: 'Removal requests',
+        icon: FileX,
+        screen: 'ADM-21',
+        phase: 'MB-6',
+        roles: ['ops', 'support'],
+      },
+      {
         href: '/reports',
         label: 'Reports',
         icon: Flag,
         screen: 'ADM-21',
         phase: 'P14',
         roles: ['ops', 'support'],
+      },
+      {
+        // MB-8 T18 (prompt 09 section 9): AI runs with provenance, next to Reports. The API
+        // allows Ops and Super admin only, so Support is not offered the entry.
+        href: '/ai/runs',
+        label: 'AI runs',
+        icon: WandSparkles,
+        screen: 'ADM-21',
+        phase: 'MB-8',
+        roles: ['ops'],
       },
     ],
   },
@@ -102,6 +134,15 @@ export const ADMIN_NAV: AdminNavGroup[] = [
         screen: 'ADM-15',
         phase: 'P4',
         roles: ['ops'],
+      },
+      {
+        // MB-6: the styles list in the ADM-14 pattern (draft, publish, retire with a replacement).
+        href: '/styles',
+        label: 'Styles',
+        icon: Palette,
+        screen: 'ADM-14',
+        phase: 'MB-6',
+        roles: ['ops', 'support'],
       },
     ],
   },

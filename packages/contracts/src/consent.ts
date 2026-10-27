@@ -3,6 +3,13 @@ import { Me } from './auth';
 
 const isoInstant = z.iso.datetime({ offset: false });
 
+/**
+ * Notice kinds a consent row can point at. `ai_processing` (MB-8, D-MB8-04) is its own versioned notice so the
+ * AI consent re-prompts on its own text change; it never appears in `GET /legal/notices/current`.
+ */
+export const NoticeKind = z.enum(['privacy', 'terms', 'ai_processing']);
+export type NoticeKind = z.infer<typeof NoticeKind>;
+
 /** GET /legal/notices/current (08 §2.2). */
 export const LegalNotice = z
   .object({
@@ -51,7 +58,7 @@ export const Consent = z
     notice: z
       .object({
         id: z.uuid(),
-        kind: z.enum(['privacy', 'terms']),
+        kind: NoticeKind,
         version: z.string(),
         effective_at: isoInstant,
       })
@@ -79,7 +86,7 @@ export const HeldConsent = z
     notice: z
       .object({
         id: z.uuid(),
-        kind: z.enum(['privacy', 'terms']),
+        kind: NoticeKind,
         version: z.string(),
         effective_at: isoInstant,
       })

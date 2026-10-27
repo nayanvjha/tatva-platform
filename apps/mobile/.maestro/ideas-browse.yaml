@@ -1,0 +1,51 @@
+# MB-4 (prompt 05 section 15): a guest opens Canvas, sees the Ideas feed, filters by a room, opens
+# a photo (C-02), reads "Photo n of m", opens the maker's profile, comes back and finds similar
+# professionals. Needs `features.canvas` on and at least one verified professional with a published
+# project whose photo is tagged with ROOM. Written, not run: the app is never run on the laptop
+# (founder rule, 24 Oct 2026); the founder walks MB-4-TEST-SCRIPT on the iPhone after merge.
+#
+# Run (on a machine with a simulator, against an API with the flag on):
+#   maestro test -e PRO_NAME="Maestro Pro" -e ROOM=Kitchen apps/mobile/.maestro/ideas-browse.yaml
+appId: in.tatva.app.development
+env:
+  METRO: http%3A%2F%2F127.0.0.1%3A8081
+---
+- runFlow: subflows/launch-dev-client.yaml
+- extendedWaitUntil:
+    visible: 'Canvas'
+    timeout: 20000
+- tapOn: 'Canvas'
+# C-01: the feed, then one room chip.
+- extendedWaitUntil:
+    visible:
+      text: '.*, by .*'
+    timeout: 20000
+- takeScreenshot: 'mb4-c01-feed'
+- tapOn: '${ROOM}'
+- extendedWaitUntil:
+    visible:
+      text: '${ROOM}, by .*'
+    timeout: 15000
+- takeScreenshot: 'mb4-c01-room'
+# C-02: the photo, its place, the maker.
+- tapOn:
+    text: '${ROOM}, by .*'
+    index: 0
+- extendedWaitUntil:
+    visible:
+      text: 'Photo [0-9]+ of [0-9]+'
+    timeout: 15000
+- assertVisible: '${PRO_NAME}'
+- assertVisible: 'Find similar professionals'
+- takeScreenshot: 'mb4-c02-detail'
+- tapOn: 'View profile'
+- extendedWaitUntil:
+    visible: '${PRO_NAME}'
+    timeout: 15000
+- back
+- tapOn: 'Find similar professionals'
+- extendedWaitUntil:
+    visible:
+      text: '.*verified'
+    timeout: 15000
+- takeScreenshot: 'mb4-h31-similar'

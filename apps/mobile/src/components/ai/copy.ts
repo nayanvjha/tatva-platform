@@ -1,0 +1,576 @@
+import type { AiCapability } from '@tatva/contracts';
+
+/**
+ * AI surface copy (MB-8 T17). Sources: `DESIGN/01-DESIGN-PROMPTS/21-AI/68-AI-SYSTEM-PATTERNS-PROMPTS.md`
+ * (68.1 AI-10, 68.2 AI-11, 68.3 AITag, 68.4 AIConsentSheet, 68.5 GenerationProgress, 68.6
+ * UsageMeter, 68.10 refusals, 68.12 alt text) and `66-AI-HOMEOWNER-PROMPTS.md` (66.1 AI-01). The
+ * design file marks its own strings `[PROPOSED]`; lines marked PROPOSED here are ones the files do
+ * not give word for word and the app had to complete. `[COUNSEL]` lines are counsel placeholders
+ * and ship as written until counsel's notice replaces them. No string lives in JSX.
+ */
+
+export const AI_TAG = 'Made with AI';
+/** 68.12: every generated image's accessible name begins with this. */
+export const AI_ALT_PREFIX = 'Made with AI.';
+export const aiAlt = (description: string) => `${AI_ALT_PREFIX} ${description}`.trim();
+
+// ---------------------------------------------------------------------------------------------
+// AI-11 states (68.2), all 23 in the table's order
+
+export type AiStateName =
+  | 'consent_needed'
+  | 'consent_declined'
+  | 'uploading'
+  | 'checking_photo'
+  | 'unclear_photo'
+  | 'photo_refused'
+  | 'generating'
+  | 'taking_longer'
+  | 'background_complete'
+  | 'partial_results'
+  | 'cancelled'
+  | 'failed'
+  | 'timed_out'
+  | 'content_policy'
+  | 'validation_removed'
+  | 'limit_low'
+  | 'limit_reached'
+  | 'offline'
+  | 'service_paused'
+  | 'input_too_long'
+  | 'empty_output'
+  | 'account_restricted'
+  | 'consent_withdrawn';
+
+export type AiStateAction =
+  | 'agree'
+  | 'not_now'
+  | 'continue_without_ai'
+  | 'turn_on'
+  | 'cancel'
+  | 'retake'
+  | 'choose_another'
+  | 'notify_me'
+  | 'open_result'
+  | 'try_again'
+  | 'dismiss'
+  | 'start_again'
+  | 'write_myself'
+  | 'browse_ideas'
+  | 'see_details'
+  | 'turn_on_again'
+  | 'find_professionals';
+
+export const AI_ACTION_LABEL: Record<AiStateAction, string> = {
+  agree: 'Agree and continue',
+  not_now: 'Not now',
+  continue_without_ai: 'Continue without AI',
+  turn_on: 'Turn on',
+  cancel: 'Cancel',
+  retake: 'Retake',
+  choose_another: 'Choose another',
+  notify_me: 'Notify me',
+  open_result: 'Open', // PROPOSED: 68.2 says "Opens the result"
+  try_again: 'Try again',
+  dismiss: 'Dismiss',
+  start_again: 'Start again',
+  write_myself: 'Write it myself',
+  browse_ideas: 'Browse ideas',
+  see_details: 'See details',
+  turn_on_again: 'Turn on again',
+  find_professionals: 'Find professionals',
+};
+
+export type AiStateIcon =
+  | 'consent'
+  | 'info'
+  | 'upload'
+  | 'scan'
+  | 'image-off'
+  | 'shield'
+  | 'progress'
+  | 'clock'
+  | 'bell'
+  | 'circle-alert'
+  | 'x'
+  | 'shield-alert'
+  | 'eraser'
+  | 'gauge'
+  | 'wifi-off'
+  | 'pause-circle'
+  | 'field'
+  | 'restricted';
+
+export type AiStateTone = 'info' | 'warning' | 'danger' | 'neutral';
+
+export interface AiStateVars {
+  /** Upload percentage, only ever for the upload stage (68.5). */
+  percent?: number;
+  /** The stage line for "Generating". */
+  stage?: string;
+  /** Concepts ready and asked for ("2 of 3 directions are ready"). */
+  ready?: number;
+  total?: number;
+  /** Uses left, the input limit, or the uses a cancel did not take, per state. */
+  n?: number;
+  /** "Sun 1 Nov 2026". */
+  resetDate?: string;
+  /** 68.10 refusal case for "Blocked by content policy". */
+  policy?: AiRefusal;
+}
+
+export type AiRole = 'homeowner' | 'professional';
+
+export interface AiStateCopy {
+  trigger: string;
+  icon: AiStateIcon;
+  tone: AiStateTone;
+  /** Null where the table says "n/a" (the inline field error has no title). */
+  title: string | null;
+  body: string | null;
+  actions: AiStateAction[];
+}
+
+// 68.10 refusal copy, keyed by case.
+export type AiRefusal =
+  'people' | 'document' | 'not_room' | 'unsafe' | 'imitation' | 'figures' | 'abusive_sources';
+
+export const AI_REFUSAL: Record<AiRefusal, { body: string; actions: AiStateAction[] }> = {
+  people: {
+    body: 'This photo includes a person. We only send photos of rooms. Choose another photo.',
+    actions: ['choose_another', 'continue_without_ai'], // PROPOSED actions: 68.10 names none
+  },
+  document: {
+    body: "This looks like a document. We don't send documents to the AI service.",
+    actions: ['choose_another', 'continue_without_ai'], // PROPOSED actions
+  },
+  not_room: {
+    body: "We couldn't find a room in this photo. Try a photo that shows the whole room.",
+    actions: ['choose_another', 'continue_without_ai'], // PROPOSED actions
+  },
+  unsafe: {
+    body: "We can't work with this. Try a different photo or description.",
+    actions: ['choose_another', 'continue_without_ai'], // PROPOSED actions
+  },
+  imitation: {
+    body: "We can't copy a named designer's or brand's work. Describe the style you like instead.",
+    actions: ['continue_without_ai'], // PROPOSED actions
+  },
+  figures: {
+    body: "AI on Tatva doesn't give prices, measurements or recommend professionals. You can ask professionals directly.",
+    actions: ['find_professionals'],
+  },
+  abusive_sources: {
+    body: "Some of the messages you chose can't be sent to the AI service. Untick them or write this yourself.",
+    actions: ['write_myself'], // PROPOSED actions
+  },
+};
+
+/** The order of the 68.2 table. */
+export const AI_STATE_NAMES: readonly AiStateName[] = [
+  'consent_needed',
+  'consent_declined',
+  'uploading',
+  'checking_photo',
+  'unclear_photo',
+  'photo_refused',
+  'generating',
+  'taking_longer',
+  'background_complete',
+  'partial_results',
+  'cancelled',
+  'failed',
+  'timed_out',
+  'content_policy',
+  'validation_removed',
+  'limit_low',
+  'limit_reached',
+  'offline',
+  'service_paused',
+  'input_too_long',
+  'empty_output',
+  'account_restricted',
+  'consent_withdrawn',
+];
+
+/** The 68.2 table, exact copy; `{...}` parts are filled by `aiStateCopy`. */
+export function aiStateCopy(
+  name: AiStateName,
+  vars: AiStateVars = {},
+  role: AiRole = 'homeowner',
+): AiStateCopy {
+  const pro = role === 'professional';
+  switch (name) {
+    case 'consent_needed':
+      // The body is the AIConsentSheet itself (68.4).
+      return {
+        trigger: 'First AI use',
+        icon: 'consent',
+        tone: 'neutral',
+        title: 'Before we use AI',
+        body: null,
+        actions: ['agree', 'not_now'],
+      };
+    case 'consent_declined':
+      return {
+        trigger: '"Not now"',
+        icon: 'info',
+        tone: 'info',
+        title: 'AI is off for this',
+        body: 'You can do this yourself, or turn on AI processing later in Account.',
+        actions: ['continue_without_ai', 'turn_on'],
+      };
+    case 'uploading':
+      return {
+        trigger: 'Photo sending',
+        icon: 'upload',
+        tone: 'neutral',
+        title: 'Uploading your photo',
+        body: vars.percent === undefined ? null : `${Math.round(vars.percent)}%`,
+        actions: ['cancel'],
+      };
+    case 'checking_photo':
+      return {
+        trigger: 'Server quality check',
+        icon: 'scan',
+        tone: 'neutral',
+        title: 'Checking the photo',
+        body: 'Making sure the room is clear enough to work with.',
+        actions: ['cancel'],
+      };
+    case 'unclear_photo':
+      return {
+        trigger: 'Too dark, blurred, not a room',
+        icon: 'image-off',
+        tone: 'warning',
+        title: 'This photo is hard to read',
+        body: 'Try again in daylight, from a corner, with the whole room in view.',
+        actions: ['retake', 'choose_another'],
+      };
+    case 'photo_refused':
+      return {
+        trigger: 'Person, face, document or ID detected',
+        icon: 'shield',
+        tone: 'neutral',
+        title: "We can't use this photo",
+        body: 'Photos with people or documents are not sent to the AI service. Choose a photo of the room only.',
+        actions: ['choose_another'],
+      };
+    case 'generating':
+      return {
+        trigger: 'Running',
+        icon: 'progress',
+        tone: 'neutral',
+        title: 'Making three directions',
+        body: vars.stage
+          ? `${vars.stage}. You can leave this screen.`
+          : 'You can leave this screen.',
+        actions: ['cancel'],
+      };
+    case 'taking_longer':
+      return {
+        trigger: 'Past the expected time',
+        icon: 'clock',
+        tone: 'neutral',
+        title: 'This is taking longer than usual',
+        body: "We'll keep going and notify you when it's ready.",
+        actions: ['notify_me', 'cancel'],
+      };
+    case 'background_complete':
+      return {
+        trigger: 'Left the screen',
+        icon: 'bell',
+        tone: 'neutral',
+        title: 'Your redesign is ready',
+        body: 'Open Tatva to see it.', // the NTF-67 notice body (contracts AI_COMPLETION_NOTICE)
+        actions: ['open_result'],
+      };
+    case 'partial_results':
+      return {
+        trigger: 'Some variants failed',
+        icon: 'circle-alert',
+        tone: 'warning',
+        title: `${vars.ready ?? 2} of ${vars.total ?? 3} directions are ready`,
+        body: "One didn't work. Try it again or carry on with these.",
+        actions: ['try_again', 'dismiss'],
+      };
+    case 'cancelled':
+      return {
+        trigger: 'Person tapped Cancel',
+        icon: 'x',
+        tone: 'neutral',
+        title: 'Stopped',
+        // The second sentence waits on the limits rule; it never shows an invented number.
+        body:
+          vars.n === undefined
+            ? 'Nothing was made.'
+            : `Nothing was made. This didn't use one of your ${vars.n}.`,
+        actions: ['start_again'],
+      };
+    case 'failed':
+      return {
+        trigger: 'Service error',
+        icon: 'circle-alert',
+        tone: 'danger',
+        title: "That didn't work",
+        body: "We couldn't make this. Your photo and choices are kept.",
+        actions: ['try_again', 'continue_without_ai'],
+      };
+    case 'timed_out':
+      return {
+        trigger: 'No response in time',
+        icon: 'clock',
+        tone: 'danger',
+        title: 'No response from the AI service',
+        body: 'Your choices are kept. Try again in a few minutes.',
+        actions: ['try_again'],
+      };
+    case 'content_policy': {
+      const refusal = AI_REFUSAL[vars.policy ?? 'unsafe'];
+      return {
+        trigger: 'Policy refusal',
+        icon: 'shield-alert',
+        tone: 'neutral',
+        title: null,
+        body: refusal.body,
+        actions: refusal.actions,
+      };
+    }
+    case 'validation_removed':
+      return {
+        trigger: 'Output had prices, measurements or added facts',
+        icon: 'eraser',
+        tone: 'warning',
+        title: 'We removed part of the result',
+        body: "It included figures we don't allow AI to give, such as prices or measurements.",
+        actions: ['dismiss'],
+      };
+    case 'limit_low':
+      return {
+        trigger: '2 or fewer left',
+        icon: 'gauge',
+        tone: 'warning',
+        title: `${vars.n ?? 2} left this month`,
+        body: vars.resetDate ? `Resets ${vars.resetDate}.` : null,
+        actions: [],
+      };
+    case 'limit_reached':
+      return {
+        trigger: '0 left',
+        icon: 'gauge',
+        tone: 'neutral',
+        title: "You've used this month's AI designs",
+        body: [
+          vars.resetDate ? `You can make more after ${vars.resetDate}.` : null,
+          pro
+            ? 'You can still write it yourself.'
+            : 'You can still save ideas, build boards and message professionals.',
+        ]
+          .filter(Boolean)
+          .join(' '),
+        actions: [pro ? 'write_myself' : 'browse_ideas'],
+      };
+    case 'offline':
+      return {
+        trigger: 'No connection',
+        icon: 'wifi-off',
+        tone: 'neutral',
+        title: "You're offline",
+        body: 'Connect to use AI. Your photo and choices are kept here.',
+        actions: [],
+      };
+    case 'service_paused':
+      return {
+        trigger: 'Tatva turned AI off',
+        icon: 'pause-circle',
+        tone: 'info',
+        title: 'AI is paused for now',
+        body: "We've paused AI while we fix a problem. Your work is safe. Try again later.",
+        actions: ['continue_without_ai'],
+      };
+    case 'input_too_long':
+      return {
+        trigger: 'Over the input limit',
+        icon: 'field',
+        tone: 'danger',
+        title: null,
+        body: `Shorten this to ${vars.n ?? '{n}'} characters to continue.`,
+        actions: [],
+      };
+    case 'empty_output':
+      return {
+        trigger: 'Model returned nothing usable',
+        icon: 'circle-alert',
+        tone: 'neutral',
+        title: 'Nothing came back',
+        body: 'Try again with a little more detail.',
+        actions: ['try_again'],
+      };
+    case 'account_restricted':
+      return {
+        trigger: 'Suspended',
+        icon: 'restricted',
+        tone: 'neutral',
+        title: "AI isn't available on a suspended account",
+        body: 'You can still read your messages.',
+        actions: ['see_details'],
+      };
+    case 'consent_withdrawn':
+      return {
+        trigger: 'Turned off in Account',
+        icon: 'info',
+        tone: 'info',
+        title: 'AI processing is off',
+        body: 'Your past AI designs stay until you delete them.',
+        actions: ['turn_on_again'],
+      };
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// AIConsentSheet (68.4)
+
+export const CONSENT = {
+  title: 'Before we use AI',
+  sentTitle: 'What is sent',
+  sentHomeowner: 'The photo you choose and the choices you make.',
+  sentProfessional: 'Only the messages, boards and notes you choose for each draft.',
+  sentNever: 'Photos with people or documents are not sent.',
+  proClients:
+    "Your clients' messages you choose are sent too. Tatva's notice to homeowners covers this. [COUNSEL]",
+  whoTitle: 'Who processes it',
+  whoProvider: '[COUNSEL: provider name or category]',
+  whoWhere:
+    '[COUNSEL: processing location; AI spec 09 records the intended service may process inputs outside India]',
+  keptTitle: 'How long it is kept',
+  keptRetention: '[COUNSEL: retention for inputs and outputs]',
+  keptUnkept: (n: number | null) =>
+    n === null ? null : `Results you don't keep are removed after ${n} days.`,
+  choicesTitle: 'Your choices',
+  choicesBody:
+    'You can turn this off any time in Account. You can delete anything AI made in My AI designs.',
+  readNotice: 'Read the full notice',
+  agree: 'Agree and continue',
+  notNow: 'Not now',
+  onSince: (date: string) => `AI processing is on since ${date}`,
+  turnOff: 'Turn off AI processing',
+  withdrawTitle: 'Turn off AI processing?',
+  withdrawBody:
+    "You won't be able to use AI designs or drafts. What was already made stays until you delete it.",
+  withdrawCancel: 'Cancel',
+  withdrawConfirm: 'Turn off',
+  withdrawing: 'Turning off', // PROPOSED
+  agreeing: 'Saving', // PROPOSED
+  offline: 'Connect to continue',
+  failed: "We couldn't save your choice. Try again.", // PROPOSED
+} as const;
+
+// ---------------------------------------------------------------------------------------------
+// GenerationProgress (68.5) and UsageMeter (68.6)
+
+export const PROGRESS = {
+  uploading: 'Uploading your photo',
+  checking: 'Checking the photo',
+  making: 'Making the directions',
+  finishing: 'Finishing',
+  queued: 'Waiting to start', // PROPOSED: 68.5 names no queued stage
+  of: (n: number, m: number) => `${n} of ${m}`,
+  uploadValue: (p: number) => `Uploading, ${Math.round(p)} percent`,
+  leave: "You can leave this screen. We'll notify you when it's ready.",
+  cancel: 'Cancel',
+  done: 'done', // PROPOSED: screen reader suffix for a completed stage
+} as const;
+
+export const USAGE = {
+  plenty: (n: number, kind: 'designs' | 'drafts', reset: string | null) =>
+    `${n} AI ${kind} left this month${reset ? ` · Resets ${reset}` : ''}`,
+  low: (n: number) => `${n} left this month`,
+  resets: (reset: string) => `Resets ${reset}.`,
+} as const;
+
+// ---------------------------------------------------------------------------------------------
+// AI-01 (66.1) and AI-10 (68.1)
+
+export const HUB = {
+  title: 'Design with AI',
+  eyebrow: 'Design with AI',
+  headline: 'See your room another way.',
+  lead: 'Show Tatva a photo of your room. Get concepts to discuss with a verified professional.',
+  honesty:
+    "Concepts are not plans. Tatva doesn't measure rooms, price work or choose a professional for you.",
+  myDesigns: 'My AI designs',
+  myDesignsPro: 'My AI designs and drafts',
+  declinedBanner: 'You chose not to use AI processing. Everything else on Tatva works as before.',
+  reviewConsent: 'Review AI consent',
+  statusFailed: "We couldn't check AI right now. Try again.", // PROPOSED
+} as const;
+
+export const HISTORY = {
+  titleHomeowner: 'My AI designs',
+  titleProfessional: 'My AI designs and drafts',
+  filterAll: 'All',
+  notKept: 'Not kept yet',
+  kept: 'Kept',
+  keep: 'Keep',
+  discard: 'Discard',
+  delete: 'Delete',
+  underReview: 'Under review',
+  keptToast: 'Kept.',
+  discardedToast: 'Discarded.',
+  deletedToast: 'Deleted.',
+  undo: 'Undo',
+  deleteBody:
+    "It will be removed from your AI designs. Copies you shared stay in those conversations, labelled Made with AI. This can't be undone.", // PROPOSED: 68.1 edge case without the board and person counts
+  deleteCancel: 'Cancel',
+  deleteFailed: "Couldn't delete. Nothing was removed. Try again.",
+  keepFailed: "Couldn't keep this. Try again.", // PROPOSED
+  emptyTitle: 'Nothing made with AI yet',
+  emptyHomeowner: 'Redesigns, briefs and moodboards you make appear here.',
+  emptyProfessional: 'Drafts you make from your conversations appear here.',
+  emptyActionHomeowner: 'Design with AI',
+  emptyActionProfessional: 'Open messages',
+  filterEmpty: (label: string) => `No ${label.toLowerCase()} yet.`, // 68.1 gives "No quotations yet."
+  showAll: 'Show all',
+  loadFailedTitle: "We couldn't load your AI designs", // PROPOSED split of the 68.1 line
+  loadFailedBody: 'Check your connection and try again.',
+  cachedBanner: "Couldn't refresh. Showing what we last loaded.",
+  retry: 'Retry',
+  offlineReason: "You're offline. Connect to make changes.",
+  withdrawnBanner: "You've turned off AI processing. You can still see and delete what was made.",
+  turnOnAgain: 'Turn on again',
+  consentLink: 'AI processing and your data',
+} as const;
+
+export const deleteTitle = (noun: string) => `Delete this ${noun}?`;
+
+/** Filter chips per role (68.1 LAYOUT); each maps to one capability. */
+export const HISTORY_FILTERS: Record<AiRole, { label: string; capability: AiCapability }[]> = {
+  homeowner: [
+    { label: 'Redesigns', capability: 'room_redesign' },
+    { label: 'Room readings', capability: 'room_analysis' },
+    { label: 'Briefs', capability: 'design_brief' },
+    { label: 'Moodboards', capability: 'moodboard' },
+  ],
+  professional: [
+    { label: 'Client briefs', capability: 'pro_brief' },
+    { label: 'Quotations', capability: 'boq_draft' },
+    { label: 'Updates', capability: 'client_update' },
+  ],
+};
+
+/** Item names per capability: the row title and the noun in "Delete this redesign?". */
+export const CAPABILITY_NAME: Record<AiCapability, { title: string; noun: string }> = {
+  room_redesign: { title: 'Redesign', noun: 'redesign' },
+  room_analysis: { title: 'Room reading', noun: 'room reading' },
+  design_brief: { title: 'Design brief', noun: 'brief' },
+  moodboard: { title: 'AI moodboard', noun: 'moodboard' },
+  pro_brief: { title: 'Client brief', noun: 'brief' },
+  boq_draft: { title: 'Quotation', noun: 'quotation draft' },
+  client_update: { title: 'Client update', noun: 'update' },
+};
+
+export const ACCOUNT_ROWS = {
+  processing: 'AI processing',
+  designs: 'My AI designs',
+  designsPro: 'My AI designs and drafts',
+} as const;

@@ -1,9 +1,17 @@
 import { Redirect, Tabs } from 'expo-router';
-import { Compass, House, Images, MessageCircle, UserRound } from 'lucide-react-native';
+import {
+  Compass,
+  House,
+  Images,
+  LayoutDashboard,
+  MessageCircle,
+  UserRound,
+} from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SessionCheck } from '@/components/SignInParts';
 import { TabIcon, tabBarOptions } from '@/components/TabBar';
 import { useAuth } from '@/lib/auth';
+import { useAppFlags } from '@/lib/boards';
 import { useBadgeRefresh, useUnreadBadge } from '@/lib/inbox';
 import { useBellRefresh } from '@/lib/notifications';
 import { homeFor, useSignInFlow } from '@/lib/sign-in-flow';
@@ -12,6 +20,7 @@ import { homeFor, useSignInFlow } from '@/lib/sign-in-flow';
  * Bottom navigation per role (06 §12.4, scope §5.4):
  * guest: Discover, Sign in; homeowner: Home, Discover, Messages, Account;
  * professional: Home, Discover, Messages, Portfolio, Account (P8.3-08, DISCOVERY-016, D-P8-31).
+ * Canvas sits after Discover while `features.canvas` or `features.boards` is on (MB-3).
  * Hidden tabs keep their routes for deep links.
  */
 export default function TabsLayout() {
@@ -25,6 +34,8 @@ export default function TabsLayout() {
   // The bell (D-P11-11): the same refresh moments as the Messages badge.
   useBellRefresh(badgeKey);
   const unread = useUnreadBadge();
+  // The Canvas tab shows while `features.canvas` or `features.boards` is on (MB-3, MB-4).
+  const flags = useAppFlags();
   // A-02: the session check shows the wordmark only; signed out starts on Welcome until the guest
   // chooses "Browse without signing in".
   if (state.kind === 'loading') return <SessionCheck />;
@@ -58,6 +69,14 @@ export default function TabsLayout() {
         options={{
           title: 'Discover',
           tabBarIcon: ({ focused }) => <TabIcon icon={Compass} focused={focused} />,
+        }}
+      />
+      <Tabs.Screen
+        name="canvas"
+        options={{
+          title: 'Canvas',
+          ...show(flags.canvas || flags.boards),
+          tabBarIcon: ({ focused }) => <TabIcon icon={LayoutDashboard} focused={focused} />,
         }}
       />
       <Tabs.Screen

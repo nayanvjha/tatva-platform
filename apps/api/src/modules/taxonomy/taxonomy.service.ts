@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { Category, Locality, Service } from '@tatva/contracts';
+import type { Category, Locality, Service, StyleList, TagList } from '@tatva/contracts';
 import { categoryListedSql, type DbHandle, schema } from '@tatva/db';
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { ApiError } from '../../common/errors/api-error';
@@ -47,6 +47,42 @@ export class TaxonomyService {
     @Inject(DB) private readonly db: DbHandle,
     private readonly settings: SettingsService,
   ) {}
+
+  /**
+   * GET /taxonomy/tags (MB-2): the latest published vocabulary version and the tags active in it
+   * (introduced at or before it, not retired by it, status active), in kind then sort order.
+   */
+  async activeTags(): Promise<TagList> {
+    const sql = this.db.sql;
+    const [v] = await sql<{ version: number | null }[]>`
+      SELECT max(version) AS version FROM taxonomy_versions`;
+    const version = v?.version ?? 0;
+    const rows = await sql<
+      {
+        id: string;
+        kind: TagList['tags'][number]['kind'];
+        slug: string;
+        name: string;
+        sort_order: number;
+        meta: Record<string, unknown>;
+      }[]
+    >`
+      SELECT id, kind, slug::text AS slug, name, sort_order, meta
+        FROM tags
+       WHERE status = 'active' AND introduced_in <= ${version}
+         AND (retired_in IS NULL OR retired_in > ${version})
+       ORDER BY kind, sort_order, name`;
+    return { version, tags: rows.map((r) => ({ ...r })) };
+  }
+
+  /** GET /taxonomy/styles (MB-4): active styles only, in sort order; empty while all are draft. */
+  async activeStyles(): Promise<StyleList> {
+    const rows = await this.db.sql<
+      { id: string; slug: string; name: string; descriptor: string | null }[]
+    >`SELECT id, slug::text AS slug, name, descriptor FROM styles
+       WHERE status = 'active' ORDER BY sort_order, name`;
+    return { data: rows.map((r) => ({ ...r })) };
+  }
 
   async activeCategories(): Promise<Category[]> {
     const rows = await this.db.db

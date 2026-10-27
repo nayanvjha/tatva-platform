@@ -1,0 +1,164 @@
+# MB-3 (prompt 04 MB-3-T17): member A saves a photo from a published project in one tap, opens
+# the board, adds a note and a colour, and shares it into the seeded conversation with
+# professional B. B opens the card and sees B-06 read-only. A stops sharing and B's card reads
+# "No longer shared". Needs `features.boards` on. Written, not run: the app is never run on the
+# laptop (founder rule, 24 Oct 2026); the founder walks MB-3-TEST-SCRIPT on the iPhone.
+#
+# Run (on a machine with a simulator, against an API with the flag on, a verified professional B
+# with a published project, and an active conversation between A and B):
+#   maestro test -e PRO_NAME="Maestro Pro" -e PRO_FIRST=Maestro -e PROJECT="Maestro living room" \
+#     -e HOMEOWNER="Maestro Home" -e HOME_FIRST=Maestro -e PHONE_A=9000000002 \
+#     -e PHONE_B=9000000001 -e CODE=<the test code, never committed> \
+#     apps/mobile/.maestro/boards-save-share.yaml
+appId: in.tatva.app.development
+env:
+  METRO: http%3A%2F%2F127.0.0.1%3A8081
+---
+# Member A: sign in, open B's published project, save the first photo in one tap.
+- runFlow: subflows/launch-dev-client.yaml
+- tapOn: 'Get started'
+- tapOn: 'Mobile number'
+- inputText: '${PHONE_A}'
+- tapOn: 'Send code'
+- inputText: '${CODE}'
+- extendedWaitUntil:
+    visible: 'Discover'
+    timeout: 20000
+- tapOn: 'Discover'
+- tapOn: '${PRO_NAME}, Interior Designer, verified'
+- extendedWaitUntil:
+    visible: '${PROJECT}.*'
+    timeout: 15000
+- tapOn:
+    text: '${PROJECT}.*'
+- extendedWaitUntil:
+    visible: 'Message ${PRO_FIRST}'
+    timeout: 15000
+- tapOn:
+    text: 'Photo 1 of .*'
+- tapOn: 'Save to a board'
+# First board: the create form opens prefilled from the project's room.
+- runFlow:
+    when:
+      visible: 'Save to a new board'
+    commands:
+      - tapOn: 'Create and save'
+- extendedWaitUntil:
+    visible:
+      text: 'Saved to .*'
+    timeout: 15000
+- takeScreenshot: 'mb3-c04-saved'
+# The same photo again says so.
+- tapOn: 'Done'
+- tapOn:
+    text: 'Photo 1 of .*'
+- tapOn: 'Saved. Change board'
+- extendedWaitUntil:
+    visible: 'Already on this board'
+    timeout: 15000
+- tapOn: 'Done'
+- tapOn: 'Close'
+
+# Canvas: open the board, add a note and a colour.
+- tapOn: 'Canvas'
+- extendedWaitUntil:
+    visible: 'Your boards'
+    timeout: 15000
+- tapOn:
+    text: '.*1 item, Private'
+- extendedWaitUntil:
+    visible:
+      text: '.* · 1 item · Private'
+    timeout: 15000
+- tapOn: 'More actions'
+- tapOn: 'Add a note'
+- tapOn: 'Note'
+- inputText: 'Keep the window seat'
+- tapOn: 'Save'
+- extendedWaitUntil:
+    visible: 'Note added'
+    timeout: 15000
+- tapOn: 'More actions'
+- tapOn: 'Add a colour'
+- tapOn: 'Colour code'
+- inputText: 'C8B8A6'
+- tapOn: 'Save'
+- extendedWaitUntil:
+    visible: 'Colour added'
+    timeout: 15000
+- takeScreenshot: 'mb3-b02-board'
+
+# Share into the conversation with B.
+- tapOn: 'Share board'
+- tapOn: '${PRO_NAME}'
+- tapOn: 'Add a message (optional)'
+- inputText: 'Here is the direction for our living room.'
+- tapOn: 'Send board'
+- extendedWaitUntil:
+    visible: 'Board shared with ${PRO_NAME}'
+    timeout: 15000
+
+# Professional B: the card opens B-06, read-only.
+- runFlow: subflows/launch-dev-client.yaml
+- tapOn: 'Get started'
+- tapOn: 'Mobile number'
+- inputText: '${PHONE_B}'
+- tapOn: 'Send code'
+- inputText: '${CODE}'
+- extendedWaitUntil:
+    visible: 'Messages'
+    timeout: 20000
+- tapOn: 'Messages'
+- tapOn:
+    text: '${HOMEOWNER}.*'
+- extendedWaitUntil:
+    visible:
+      text: 'Board: .*'
+    timeout: 15000
+- tapOn:
+    text: 'Board: .*'
+- extendedWaitUntil:
+    visible: 'Shared board'
+    timeout: 15000
+- assertVisible:
+    text: 'Shared by ${HOME_FIRST}.*'
+- assertVisible: 'Shared with you. You can view this board, not change it.'
+- assertNotVisible: 'Share board'
+- takeScreenshot: 'mb3-b06-shared'
+
+# Member A stops sharing.
+- runFlow: subflows/launch-dev-client.yaml
+- tapOn: 'Get started'
+- tapOn: 'Mobile number'
+- inputText: '${PHONE_A}'
+- tapOn: 'Send code'
+- inputText: '${CODE}'
+- extendedWaitUntil:
+    visible: 'Canvas'
+    timeout: 20000
+- tapOn: 'Canvas'
+- tapOn:
+    text: '.*Shared'
+- tapOn: 'Share board'
+- tapOn: 'Stop sharing here'
+- extendedWaitUntil:
+    visible: 'Private. Only you can see this board.'
+    timeout: 15000
+
+# Professional B: the card now says "No longer shared" and does not open.
+- runFlow: subflows/launch-dev-client.yaml
+- tapOn: 'Get started'
+- tapOn: 'Mobile number'
+- inputText: '${PHONE_B}'
+- tapOn: 'Send code'
+- inputText: '${CODE}'
+- extendedWaitUntil:
+    visible: 'Messages'
+    timeout: 20000
+- tapOn: 'Messages'
+- tapOn:
+    text: '${HOMEOWNER}.*'
+- extendedWaitUntil:
+    visible: 'No longer shared'
+    timeout: 15000
+- takeScreenshot: 'mb3-m02-no-longer-shared'

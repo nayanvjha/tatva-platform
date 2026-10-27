@@ -1,6 +1,8 @@
-import type { Message } from '@tatva/contracts';
+import type { BoardCardPayload, Message } from '@tatva/contracts';
+import { ROOM_LABEL } from '@tatva/core';
 import type { ReactNode } from 'react';
 import { formatTime } from '@/lib/dates';
+import { BoardMessageCard } from '../canvas/BoardMessageCard';
 import { CallLinkCard } from './CallLink';
 import { BUBBLE, SYSTEM } from './copy';
 import { DeliveryLine, MessageBubble, SystemLine, type Delivery } from './ThreadParts';
@@ -24,6 +26,8 @@ export interface RenderContext {
   onJoin?: (url: string) => void;
   onCopyLink?: (url: string) => void;
   onEditLink?: (url: string) => void;
+  /** A board card (MB-3): the owner opens B-02, the recipient B-06. */
+  onOpenBoard?: (card: BoardCardPayload, mine: boolean) => void;
 }
 
 type Renderer = (message: Message, ctx: RenderContext) => ReactNode;
@@ -118,6 +122,33 @@ const callLink: Renderer = (m, ctx) => {
   );
 };
 
+const board: Renderer = (m, ctx) => {
+  const card = m.card;
+  if (!card) return <SystemLine text={BUBBLE.unknown} />;
+  const mine = m.sender === 'me';
+  const revoked = card.state === 'revoked';
+  return (
+    <BoardMessageCard
+      boardName={card.title}
+      itemCount={card.item_count}
+      roomLabel={card.room_type ? ROOM_LABEL[card.room_type] : null}
+      cover={card.cover ? [card.cover.url] : []}
+      state={
+        revoked
+          ? 'no_longer_shared'
+          : !mine
+            ? 'received'
+            : ctx.delivery && ctx.delivery !== 'sent'
+              ? 'sending'
+              : 'sent'
+      }
+      from={mine ? undefined : ctx.counterpartFirst}
+      time={formatTime(m.created_at)}
+      onOpen={revoked || !ctx.onOpenBoard ? undefined : () => ctx.onOpenBoard!(card, mine)}
+    />
+  );
+};
+
 /**
  * The message renderer registry (P9.10-5, D-P9-37): one renderer per `kind`. Amendment A cards
  * (board, brief, document, product, order) register here in their own phases; an unknown kind
@@ -127,6 +158,7 @@ export const MESSAGE_RENDERERS: Record<string, Renderer> = {
   text,
   system,
   call_link: callLink,
+  board,
 };
 
 export function renderMessage(message: Message, ctx: RenderContext): ReactNode {

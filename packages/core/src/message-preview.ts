@@ -41,7 +41,10 @@ export function messagePreview(input: PreviewInput): string | null {
       return null;
     case 'board':
     case 'product':
-      return `${you}${RESERVED_CARD_PREVIEWS[input.kind](input.title ?? '')}`.trim();
+      // A card with no title (a board no longer shared) reads "Shared a board".
+      return `${you}${RESERVED_CARD_PREVIEWS[input.kind](input.title ?? '')}`
+        .trim()
+        .replace(/:$/, '');
     case 'brief':
     case 'quotation_draft':
     case 'order':

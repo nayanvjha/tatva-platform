@@ -218,3 +218,112 @@ Records every contract change with date and reason (08 §1.18).
 - `room_type` is nullable in `PublicProjectSummary` and `PortfolioProjectPublic`, as the column is.
 - OpenAPI: `GET /public/images/{fileId}/{variant}` (PROPOSED, D-P8-21), a 302 to a 5-minute signed link.
 - The routes `GET /professionals/{slug}`, `GET /portfolio-projects/{id}` and `GET /home` now answer.
+
+## 0.26.0 (26 October 2026, MB-2 visual foundation)
+
+- Renumbered at the 27 October 2026 merge into `main`: P11 had taken 0.25.0, so the MB entries moved up by one (built as 0.25.0 to 0.31.0, now 0.26.0 to 0.32.0).
+
+- `FilePurpose` gains `board_photo`, `ai_input`, `ai_output`. `ai_input` and `ai_output` are server-only like
+  `data_export`; `board_photo` is refused with 403 `FILE_PURPOSE_NOT_ALLOWED` until the own-photo policy exists
+  (OD-12). `SERVER_ONLY_PURPOSES` lists the server-only values.
+- `FileVariant` (`original`, `display`, `thumb`, `w400`, `w800`) and `FileVariantQuery` accept the two WebP rungs.
+- `FileSourceKind` (`user_upload`, `ai_output`, `licensed`, `tatva_owned`).
+- `GET /taxonomy/tags` with `TagList` and `TagKind` (MB-2 vocabulary v1).
+- `GET /app/flags` with `AppFlags { canvas, boards }`. Deliberately not new keys on `AppStatus` or `FileStatus`:
+  installed builds parse both strictly and would reject unknown keys (D-MB2-03).
+- `GET /public/images/{fileId}/{variant}/{v}`: approved public derivative as bytes with
+  `Cache-Control: public, max-age=31536000, immutable` and an `ETag`; the versionless route redirects to it
+  for `w400` and `w800`, and keeps the P8 302 for `display` and `thumb` (D-MB2-08).
+- Settings schemas: `FeatureSwitchSetting`, `MediaFeaturesSetting`, `PublicDeliverySetting`, `PhashHammingSetting`.
+
+## 0.27.0 (26 October 2026, MB-3 boards)
+
+- New `boards.ts`: `BoardItemKind`, `WritableBoardItemKind`, `BoardItemState`, `BoardShareKind`, `Swatch`,
+  `BoardSnapshot`, `BoardIdea`, `BoardItem`, `BoardCard`, `BoardDetail`, `SharedBoardDetail`, `BoardList`,
+  `BoardsQuery`, `CreateBoard`, `UpdateBoard`, `AddBoardItem`, `AddBoardItemResult`, `UpdateBoardItem`,
+  `CreateShare`, `Share`, `ShareList`, `SaveSuggestion`, `SavedIn`, `BoardCardPayload`, the error details and
+  the `BoardsLimitsSetting` schema (seed 009).
+- Routes (Batch A19 MVP subset): `GET/POST /boards`, `GET /boards/suggestion`, `GET /boards/saved-in`,
+  `GET/PATCH/DELETE /boards/{id}`, `POST /boards/{id}/items`, `PATCH/DELETE /boards/{id}/items/{itemId}`,
+  `GET/POST /boards/{id}/shares`, `DELETE /boards/{id}/shares/{shareId}`,
+  `GET /shared-boards/by-conversation/{conversationId}/{boardId}`. All answer 404 while `features.boards` is off.
+  `GET /shared-boards/{token}` is reserved and not registered (OD-12).
+- `MessageKind` gains `board`; `Message.card` (`BoardCardPayload`) is present only on `board` messages, so
+  builds that parse `Message` strictly keep reading every other kind (D-MB3-03). `SendMessage` is unchanged:
+  only the share route posts a board message.
+- Error codes: `BOARD_NOT_FOUND`, `BOARD_LIMIT_REACHED`, `BOARD_ITEM_LIMIT_REACHED`, `BOARD_NOTE_LIMIT_REACHED`,
+  `BOARD_ITEM_EXISTS`, `BOARD_ITEM_KIND_UNAVAILABLE`, `BOARD_SHARE_KIND_UNAVAILABLE`, `BOARD_SHARE_TARGET_INVALID`,
+  `BOARD_SHARE_NOT_FOUND`, `BOARD_ITEM_SOURCE_UNAVAILABLE`.
+- Server events `board_created`, `board_item_added` (kind only), `board_shared`, `shared_board_opened`: ids and
+  kinds only, never a board name, note or swatch name.
+
+## 0.28.0 (26 October 2026, MB-4 Ideas feed)
+
+- `ideas.ts`: `IdeasQuery` (room up to 13, style slugs up to 2, category, locality up to 5,
+  `pairs_only`, signed cursor, limit 20 to 50), `Idea`, `IdeaImage` (versioned addresses on the
+  immutable public route for `display`, `thumb`, `w400`, `w800`, plus size, `placeholder_hash`,
+  alt), `IdeaList` with `meta.thin_supply` and `meta.styles_active`, `IdeaDetail` (colours with
+  colour-family names, position in the project, category, locality), `Style`, `StyleList`,
+  `IdeasFeedSetting`.
+- Routes: `GET /ideas`, `GET /ideas/{id}`, `GET /taxonomy/styles`,
+  `GET /professionals/me/portfolio-projects/{id}/ideas-tags`.
+- `UpdatePortfolioProject` gains `style_ids` (at most 2) and `show_in_ideas`;
+  `UpdatePortfolioImage` gains `room_type`. Project responses are unchanged (D-MB4-06).
+- Errors `IDEA_NOT_FOUND` 404, `STYLE_LIMIT` 422, `STYLE_NOT_ACTIVE` 422.
+
+## 0.29.0 (26 October 2026, MB-5 search and related ideas)
+
+- `ideas.ts`: `IdeasSearchFilters`, `IdeasSearchBody` (text in the body only, 2 to 100 characters,
+  never six digits in a row; optional cursor for later pages), `Chip`, `IdeasSearchResult` with
+  `meta.interpreted`, `meta.residual`, `meta.result_count`, `meta.truncated`, `RelatedIdeas`,
+  `IdeasSearchSetting`, `IdeasRelatedSetting`.
+- Routes: `POST /ideas/search`, `GET /ideas/{id}/related`. `GET /ideas` also accepts a cursor from a
+  search answer and continues that search (the cursor carries the interpreted filters and text).
+- `IdeasQuery.cursor` accepts up to 2048 characters (a search cursor carries its filters and text).
+- No new error code: the text rules answer `VALIDATION_FAILED` (rule `digits_not_allowed`, as P8),
+  a statement timeout answers `SERVICE_UNAVAILABLE`, an ineligible seed `IDEA_NOT_FOUND`.
+
+## 0.30.0 (27 October 2026, MB-6 content operations)
+
+- `content.ts` (admin realm, not in the member OpenAPI): `LicenceId`, `RightsRecord` (the single
+  definition of `files.rights`, 21/07 section 9.1), `UpdateFileRights`, `FileRightsResult`;
+  `AdminStyle`, `AdminStyleList`, `AdminStylesQuery`, `CreateStyle`, `UpdateStyle`, `RetireStyle`;
+  `IdeasExclusionResult`, `AdminIdeasQuery`, `AdminIdeaRow`, `AdminIdeaList`; `DuplicateHint`;
+  `RemovalTargetKind`, `RemovalKind`, `RemovalStatus`, `RemovalResolution`, `CreateRemovalRequest`,
+  `ResolveRemovalRequest`, `RemovalRequest` (with the derived `overdue`), `AdminRemovalQuery`,
+  `RemovalRequestList`; `FileTagRemoveResult`; `RightsClockSetting`.
+- `AdminReviewItem.duplicate_of` (exact and near hints) and `AdminReviewQuery` (`filter=duplicates`).
+- `ReportTarget` gains `board` (member route `POST /reports`): a board shared into a conversation the
+  reporter belongs to; no auto-hide.
+- Errors `STYLE_IN_USE` 409, `RIGHTS_INCOMPLETE` 422, `REMOVAL_REQUEST_EXISTS` 409, `TAG_NOT_FOUND` 404.
+
+## 0.31.0 (26 October 2026, MB-7 preferences and measuring)
+
+- `homeowner.ts`: `CanvasPreferences` and `PutCanvasPreferences` for the new
+  `GET` and `PUT /me/canvas-preferences` (up to 3 styles and 3 rooms). A separate route, not new keys
+  on `HomeownerProfile`, because installed builds parse that response strictly (D-MB7-05).
+- `ideas.ts`: `IdeasQuery.prefs` (`0` or `1`); `FeedScope`; `IdeaList.meta.scope` and
+  `IdeaList.meta.widened`. The published order is unchanged; preferences only narrow the candidates.
+- `platform.ts`: `AppFlags.canvas_prefs`.
+- `events.ts`: `ScreenId` accepts `C-nn` and `B-nn`; client events `canvas_feed_viewed`,
+  `idea_opened`, `idea_saved`, `ideas_search_submitted`, `board_opened`, `prefs_set`,
+  `prefs_cleared`; server events `idea_impression` (one per feed page) and `ideas_search_results`.
+- Error `PREFS_TOO_MANY` 422.
+
+## 0.32.0 (27 October 2026, MB-8 AI platform, fake adapter only)
+
+- `ai.ts`: `AiCapability` (7 values, never `measurement`), `AiCapabilityLive` (4), `AiRunStatus`,
+  `AiFeedback`, `AiStage`, `AiRunErrorCode`; member shapes `AiRun`, `AiRunSummary`, `AiRunList`,
+  `AiRunsQuery`, `AiRunOutput`, `AiProvenance`, `AiProgress`, `AiStatus`, `UpdateAiRunOutput`,
+  `ReportAiOutput` (six fixed reasons), `SaveAiOutputToBoard`, `ShareAiOutput`; admin
+  `AdminAiRunsQuery`, `AdminAiRunRow`, `AdminAiRunList`, `AdminAiSettings`; the provider port
+  (`AiFileRef`, `StructuredRequest`, `StructuredResult`, `ImageEditRequest`, `ImageResult`,
+  `CostEstimate`, `AiProvider`, `ProviderSafety`, `AiProviderError`); settings schemas for every
+  `ai.*` key; `BoardContext`; `AI_COMPLETION_NOTICE` (NTF-67 text, delivery is P11).
+- `platform.ts`: `AppFlags.ai`.
+- `consent.ts`: `NoticeKind` adds `ai_processing` on consent rows (never in
+  `GET /legal/notices/current`); the purpose is accepted only while `features.ai` is on.
+- `safety.ts`: `ReportTarget` gains `ai_output`.
+- Errors `AI_LIMIT_REACHED` 429, `AI_POLICY_BLOCKED` 422, `AI_CONSENT_REQUIRED` 403,
+  `AI_PHOTO_UNCLEAR` 422, `AI_PHOTO_REFUSED` 422, `AI_DISABLED` 503, `AI_RUN_IN_PROGRESS` 409,
+  `AI_RUN_NOT_CANCELLABLE` 409, `AI_RUN_NOT_FOUND` 404.

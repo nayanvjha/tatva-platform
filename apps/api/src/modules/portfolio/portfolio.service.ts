@@ -4,6 +4,7 @@ import {
   type CannotPublishReason,
   type CreatePortfolioProject,
   type PortfolioProjectDetail,
+  type PortfolioIdeasTags,
   type PortfolioProjectList,
   type PortfolioStatus,
   type UpdatePortfolioProject,
@@ -33,6 +34,7 @@ import {
   type ProRow,
 } from './portfolio-views';
 import { evaluatePublish, imageReady } from './rules';
+import { refreshSearchText } from './search-text';
 
 const DAY_MS = 86_400_000;
 
@@ -139,6 +141,7 @@ export class PortfolioService {
               sortOrder: Number(next?.n ?? 1),
             })
             .returning();
+          await refreshSearchText(tx, row!.id);
           await this.audit.write(tx, {
             actor: { actorType: 'user', actorId: caller.userId },
             action: 'portfolio.project_create',
@@ -262,12 +265,16 @@ export class PortfolioService {
       } else if (statusChange) {
         set.status = target;
       }
+      // 7b. Ideas tagging (MB-4): at most two active styles, and the "Show in Ideas" switch.
+      if (body.show_in_ideas !== undefined) set.showInIdeas = body.show_in_ideas;
+      if (body.style_ids !== undefined) await this.replaceStyles(p.id, body.style_ids, tx);
       if (Object.keys(set).length > 0) {
         await tx
           .update(schema.portfolioProjects)
           .set(set)
           .where(eq(schema.portfolioProjects.id, p.id));
       }
+      await refreshSearchText(tx, p.id);
       // 8. Audit: field names only (text values are redacted anyway), and the status move.
       const fields = Object.keys(body)
         .filter((k) => k !== 'status')
@@ -382,6 +389,54 @@ export class PortfolioService {
   }
 
   // Field checks (SRS §13.3 rules 2 and 3, D-P6-15).
+
+  /**
+   * Replaces the project's styles (MB-4). Each id must be an active style (422 STYLE_NOT_ACTIVE);
+   * more than two distinct ids is 422 STYLE_LIMIT (the contract caps the array, the trigger backs it).
+   */
+  private async replaceStyles(
+    projectId: string,
+    styleIds: readonly string[],
+    tx: Tx,
+  ): Promise<void> {
+    const unique = [...new Set(styleIds)];
+    if (unique.length > 2) throw new ApiError('STYLE_LIMIT', { max: 2 });
+    if (unique.length > 0) {
+      const active = await tx
+        .select({ id: schema.styles.id })
+        .from(schema.styles)
+        .where(and(inArray(schema.styles.id, unique), eq(schema.styles.status, 'active')));
+      if (active.length !== unique.length) throw new ApiError('STYLE_NOT_ACTIVE');
+    }
+    await tx
+      .delete(schema.portfolioProjectStyles)
+      .where(eq(schema.portfolioProjectStyles.projectId, projectId));
+    if (unique.length > 0) {
+      await tx
+        .insert(schema.portfolioProjectStyles)
+        .values(unique.map((styleId) => ({ projectId, styleId })));
+    }
+  }
+
+  /** GET .../{id}/ideas-tags (MB-4, P-14): styles, the Ideas switch and each photo's room. */
+  async ideasTags(caller: PortfolioCaller, id: string): Promise<PortfolioIdeasTags> {
+    const pro = await this.views.professional(caller.userId, this.db.db);
+    const lp = await this.views.load(pro, id, this.db.db);
+    const styles = await this.db.db
+      .select({ id: schema.portfolioProjectStyles.styleId })
+      .from(schema.portfolioProjectStyles)
+      .where(eq(schema.portfolioProjectStyles.projectId, lp.project.id));
+    const images = await this.db.db
+      .select({ id: schema.portfolioImages.id, room: schema.portfolioImages.roomType })
+      .from(schema.portfolioImages)
+      .where(eq(schema.portfolioImages.projectId, lp.project.id))
+      .orderBy(schema.portfolioImages.sortOrder, schema.portfolioImages.id);
+    return {
+      style_ids: styles.map((s) => s.id).sort(),
+      show_in_ideas: lp.project.showInIdeas,
+      images: images.map((i) => ({ id: i.id, room_type: i.room })),
+    };
+  }
 
   private async checkCategory(
     categoryId: string,

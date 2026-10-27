@@ -1,6 +1,7 @@
 import { EventsBatch, EventsResult, type ClientEvent } from '@tatva/contracts';
 import { uuidV4 } from '@tatva/core';
 import * as SecureStore from 'expo-secure-store';
+import { useEffect } from 'react';
 import { Platform } from 'react-native';
 import { api } from './api';
 
@@ -71,4 +72,14 @@ export function resetAnalytics(): void {
   timer = null;
   queue = [];
   anonymousId = null;
+}
+
+/**
+ * MB-7 (prompt 08 section 5.4): one `screen_viewed` per screen visit for the Canvas and Boards
+ * screens (C-01, C-02, C-03, B-01, B-02, B-05, B-06). No props: the screen id is the whole event.
+ */
+export function useScreenViewed(screenId: string): void {
+  useEffect(() => {
+    track('screen_viewed', {}, screenId);
+  }, [screenId]);
 }

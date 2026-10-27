@@ -5,10 +5,16 @@ import { AdminApiError } from '@/lib/admin-client';
 import { Dialog } from '../ui/Dialog';
 import { Field, SelectField } from '../ui/Field';
 import { Button } from '../ui/Button';
-import { ACCESS_PRESETS, accessReasonText, NO_ID_HERE, REVEAL_PRESETS } from './copy';
+import {
+  ACCESS_PRESETS,
+  accessReasonText,
+  AI_OUTPUT_PRESETS,
+  NO_ID_HERE,
+  REVEAL_PRESETS,
+} from './copy';
 import styles from './verification.module.css';
 
-export type AccessKind = 'case' | 'phone' | 'number';
+export type AccessKind = 'case' | 'phone' | 'number' | 'ai_output';
 
 const DIALOG: Record<
   AccessKind,
@@ -35,6 +41,14 @@ const DIALOG: Record<
     confirm: 'Show number',
     presets: ACCESS_PRESETS,
     help: NO_ID_HERE,
+  },
+  /** MB-8 (prompt 09 section 9): an AI output in ADM-26 or the AI runs list (copy PROPOSED). */
+  ai_output: {
+    title: 'Why are you opening this AI output?',
+    body: "The output can show a member's room photo and what the AI made from it.",
+    confirm: 'Show output',
+    presets: AI_OUTPUT_PRESETS,
+    help: `This is recorded with your name each time you open an AI output. ${NO_ID_HERE}`,
   },
 };
 

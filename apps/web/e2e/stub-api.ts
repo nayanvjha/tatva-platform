@@ -87,6 +87,78 @@ const SERVICES = [
   },
 ];
 
+const style = (n: number, name: string, status: string, projects: number) => ({
+  id: id(n),
+  slug: name.toLowerCase(),
+  name,
+  descriptor: null,
+  status,
+  sort_order: n,
+  replacement_id: null,
+  introduced_in: 3,
+  retired_in: null,
+  projects_count: projects,
+  updated_at: '2026-10-20T05:00:00.000Z',
+});
+const idea = (n: number, title: string, excludedAt: string | null) => ({
+  portfolio_image_id: id(n),
+  file_id: id(n + 100),
+  project_id: id(n + 200),
+  project_title: title,
+  professional_id: id(32),
+  professional_name: 'Sharma Woodworks',
+  room_type: 'Kitchen',
+  styles: ['Modern'],
+  tags: [{ tag_id: id(n + 300), name: 'Island', kind: 'feature', source: 'professional' }],
+  excluded_at: excludedAt,
+});
+const removal = (n: number, kind: string, extra: Record<string, unknown> = {}) => ({
+  id: id(n),
+  target_kind: 'file',
+  target_id: id(31),
+  kind,
+  reference: null,
+  received_at: '2026-10-20T04:00:00.000Z',
+  due_at: '2026-10-20T07:00:00.000Z',
+  acknowledge_due_at: null,
+  acknowledged_at: null,
+  resolved_at: null,
+  resolution: null,
+  resolution_note: null,
+  status: 'open',
+  overdue: false,
+  staff_id: id(70),
+  created_at: '2026-10-20T04:05:00.000Z',
+  ...extra,
+});
+
+// MB-8 T18: one AI run row as GET /admin/ai/runs answers it (AdminAiRunRow, no output).
+const aiRun = (
+  n: number,
+  capability: string,
+  status: string,
+  extra: Record<string, unknown> = {},
+) => ({
+  id: id(n),
+  capability,
+  status,
+  provider: 'fake',
+  model_id: 'fake-image-1',
+  region: 'ap-south-1',
+  prompt_version: `${capability}@3`,
+  data_left_india: false,
+  attempt: 1,
+  tokens_in: 1200,
+  tokens_out: 300,
+  images_out: 0,
+  cost_paise: 35,
+  latency_ms: 4200,
+  error_code: null,
+  created_at: '2026-10-26T09:30:00.000Z',
+  finished_at: '2026-10-26T09:30:04.000Z',
+  ...extra,
+});
+
 const READS: Record<string, unknown> = {
   '/api/v1/admin/taxonomy/categories': { data: CATEGORIES },
   [`/api/v1/admin/taxonomy/services?category_id=${id(1)}`]: { data: [] },
@@ -126,6 +198,65 @@ const READS: Record<string, unknown> = {
       },
     ],
     total: 2,
+  },
+  // MB-6 content screens (styles, Ideas, removal requests, duplicates).
+  '/api/v1/admin/files/review?filter=duplicates': {
+    data: [
+      {
+        file_id: id(31),
+        purpose: 'portfolio',
+        moderation_status: 'pending',
+        owner_user_id: id(32),
+        owner_name: 'Sharma Woodworks',
+        width: 800,
+        height: 600,
+        created_at: '2026-10-15T08:00:00.000Z',
+        project: { id: id(33), title: 'Kitchen in Sector 56', status: 'draft' },
+        duplicate_of: [{ file_id: id(36), kind: 'exact', distance: 0 }],
+      },
+    ],
+    total: 1,
+  },
+  '/api/v1/admin/taxonomy/styles': {
+    data: [
+      style(41, 'Modern', 'active', 4),
+      style(42, 'Japandi', 'draft', 0),
+      { ...style(43, 'Colonial', 'inactive', 0), replacement_id: id(41), retired_in: 5 },
+    ],
+  },
+  '/api/v1/admin/ideas?state=eligible&page=1': {
+    data: [idea(51, 'Kitchen in Sector 56', null)],
+    total: 1,
+    page: 1,
+  },
+  '/api/v1/admin/ideas?state=excluded&page=1': {
+    data: [idea(52, 'Bathroom in DLF Phase 5', '2026-10-21T05:00:00.000Z')],
+    total: 1,
+    page: 1,
+  },
+  '/api/v1/admin/removal-requests?status=open': {
+    data: [
+      removal(61, 'government_order', { reference: 'MEITY-2026-114', overdue: true }),
+      removal(62, 'rights_holder', {
+        reference: 'DMCA-7',
+        due_at: '2099-01-04T04:00:00.000Z',
+        acknowledge_due_at: '2099-01-02T04:00:00.000Z',
+      }),
+    ],
+    overdue_count: 1,
+  },
+  '/api/v1/admin/removal-requests?status=overdue': {
+    data: [removal(61, 'government_order', { reference: 'MEITY-2026-114', overdue: true })],
+    overdue_count: 1,
+  },
+  '/api/v1/admin/removal-requests?status=resolved': { data: [], overdue_count: 1 },
+  // MB-8 T18: the AI runs list, provenance only (no `output` without `include=output`).
+  '/api/v1/admin/ai/runs?limit=50': {
+    data: [
+      aiRun(81, 'room_redesign', 'done', { images_out: 2, cost_paise: 120 }),
+      aiRun(82, 'room_analysis', 'blocked_policy', { data_left_india: true }),
+    ],
+    next_cursor: null,
   },
 };
 
@@ -370,7 +501,11 @@ const notFound = (res: ServerResponse) =>
   });
 
 /** Answers a public read; false when the path is not one of these routes. */
-export function publicRoute(path: string, res: ServerResponse): boolean {
+/** MB-2 stand-ins for the versioned public image: a fixed version and a few WebP-looking bytes. */
+export const STUB_IMAGE_VERSION = 'abcdef12';
+const STUB_WEBP = Buffer.from('RIFF\x10\x00\x00\x00WEBPVP8 stub-image-bytes');
+
+export function publicRoute(path: string, res: ServerResponse, ifNoneMatch?: string): boolean {
   let m = /^\/api\/v1\/professionals\/([a-z0-9-]+)$/.exec(path);
   if (m) {
     const slug = m[1];
@@ -394,6 +529,34 @@ export function publicRoute(path: string, res: ServerResponse): boolean {
   if (m) {
     if (m[1] === PUBLIC_PROJECT) send(res, 200, PROJECT);
     else notFound(res);
+    return true;
+  }
+  // MB-2 delivery: w400 and w800 redirect to the versioned address, which streams the bytes.
+  m = /^\/api\/v1\/public\/images\/([0-9a-f-]+)\/(w400|w800)$/.exec(path);
+  if (m) {
+    res.writeHead(302, {
+      location: `/api/v1/public/images/${m[1]}/${m[2]}/${STUB_IMAGE_VERSION}`,
+      'cache-control': 'no-store',
+    });
+    res.end();
+    return true;
+  }
+  m = /^\/api\/v1\/public\/images\/([0-9a-f-]+)\/(w400|w800)\/([0-9a-f]{8})$/.exec(path);
+  if (m) {
+    if (m[3] !== STUB_IMAGE_VERSION) notFound(res);
+    else {
+      const etag = `"${m[2]}-${STUB_IMAGE_VERSION}"`;
+      const headers = { 'cache-control': 'public, max-age=31536000, immutable', etag };
+      if (ifNoneMatch === etag) res.writeHead(304, headers).end();
+      else
+        res
+          .writeHead(200, {
+            ...headers,
+            'content-type': 'image/webp',
+            'content-length': STUB_WEBP.length,
+          })
+          .end(STUB_WEBP);
+    }
     return true;
   }
   m = /^\/api\/v1\/public\/images\/([0-9a-f-]+)\/(display|thumb)$/.exec(path);
@@ -426,7 +589,10 @@ createServer((req, res) => {
     return res.end(SIGNED_IMAGE);
   }
   if (req.method === 'GET' && req.url === '/api/v1/app/status') return json(res, 200, STATUS);
-  if (req.method === 'GET' && publicRoute(req.url ?? '', res)) return;
+  if (req.method === 'GET') {
+    const inm = req.headers['if-none-match'];
+    if (publicRoute(req.url ?? '', res, typeof inm === 'string' ? inm : undefined)) return;
+  }
   const cookie = /__Host-tatva_admin=([^;]+)/.exec(req.headers.cookie ?? '')?.[1] ?? '';
   if (cookie.startsWith('e2e-expired-')) {
     return json(

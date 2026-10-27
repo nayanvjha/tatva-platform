@@ -1,0 +1,21 @@
+{
+  "set": "eval/feed-prefs/v1",
+  "frozen": "2026-10-26",
+  "note": "MB-7 preference-profile set (prompt 08 section 5.5; 21/12 section 6). Ten room and style combinations within the 3 plus 3 limit. Styles are referenced by slug so the set travels between environments; scripts/ideas-feed-prefs-round.mjs resolves them to ids and captures the first 20 tiles of each filtered feed as idea ids only. Human relevance scoring is PENDING.",
+  "profiles": [
+    { "id": "F01", "room_types": ["living"], "styles": [] },
+    { "id": "F02", "room_types": ["kitchen"], "styles": [] },
+    { "id": "F03", "room_types": [], "styles": ["japandi"] },
+    { "id": "F04", "room_types": [], "styles": ["modern-indian"] },
+    { "id": "F05", "room_types": ["bedroom", "master_bedroom"], "styles": [] },
+    { "id": "F06", "room_types": ["living"], "styles": ["minimal"] },
+    { "id": "F07", "room_types": ["kitchen", "dining"], "styles": ["contemporary"] },
+    { "id": "F08", "room_types": ["bathroom"], "styles": ["warm-modern"] },
+    { "id": "F09", "room_types": ["pooja", "foyer"], "styles": ["modern-indian", "contemporary"] },
+    {
+      "id": "F10",
+      "room_types": ["living", "bedroom", "kids_bedroom"],
+      "styles": ["japandi", "minimal", "warm-modern"]
+    }
+  ]
+}

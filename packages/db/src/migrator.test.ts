@@ -5,6 +5,7 @@ import { getTableColumns, getTableName, is } from 'drizzle-orm';
 import { PgTable } from 'drizzle-orm/pg-core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { blockedBetweenSql } from './blocks';
+import { imagePublicSql, professionalPublicSql } from './visibility';
 import { MIGRATIONS_DIR, migrate, seed, status } from './migrator';
 import * as schema from './schema';
 import { createTempDatabase } from './testing/temp-database';
@@ -36,6 +37,14 @@ describe('migrations', () => {
       '0010',
       '0011',
       '0012',
+      '0013',
+      '0014',
+      '0015',
+      '0016',
+      '0017',
+      '0018',
+      '0019',
+      '0020',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });
@@ -81,13 +90,109 @@ describe('seeds', () => {
     const [noticeCount] = await temp.sql<
       { n: number }[]
     >`SELECT count(*)::int AS n FROM legal_notices`;
-    expect(settingsCount?.n).toBe(28);
-    expect(noticeCount?.n).toBe(2);
+    // 42 through MB-7, plus the 11 MB-8 `features.ai` and `ai.*` keys and the AI processing notice.
+    expect(settingsCount?.n).toBe(53);
+    expect(noticeCount?.n).toBe(3);
     const [categories] = await temp.sql<{ active: number; total: number }[]>`
       SELECT count(*) FILTER (WHERE status = 'active')::int AS active, count(*)::int AS total FROM categories`;
     expect(categories).toEqual({ active: 15, total: 16 });
     const [localities] = await temp.sql<{ n: number }[]>`SELECT count(*)::int AS n FROM localities`;
     expect(localities?.n).toBe(26);
+  });
+
+  it('seeds vocabulary v1: 67 active tags in six kinds, with synonyms (MB-2)', async () => {
+    await seed(temp.sql);
+    const kinds = await temp.sql<{ kind: string; n: number }[]>`
+      SELECT kind::text, count(*)::int AS n FROM tags
+       WHERE introduced_in = 1 AND status = 'active' GROUP BY kind ORDER BY kind`;
+    expect(Object.fromEntries(kinds.map((k) => [k.kind, k.n]))).toEqual({
+      colour_family: 11,
+      feature: 10,
+      furniture: 20,
+      lighting: 6,
+      material: 12,
+      theme: 8,
+    });
+    const synonyms = await temp.sql<{ term: string; slug: string }[]>`
+      SELECT s.term::text, t.slug::text FROM tag_synonyms s JOIN tags t ON t.id = s.tag_id
+       WHERE s.term IN ('almirah', 'mandir', 'sunmica', 'jaali') ORDER BY s.term`;
+    expect(synonyms).toEqual([
+      { term: 'almirah', slug: 'wardrobe' },
+      { term: 'jaali', slug: 'partition-screen' },
+      { term: 'mandir', slug: 'mandir-unit' },
+      { term: 'sunmica', slug: 'laminate' },
+    ]);
+    const [olive] = await temp.sql<{ meta: { lab_centroid: number[]; hex_examples: string[] } }[]>`
+      SELECT meta FROM tags WHERE kind = 'colour_family' AND slug = 'olive'`;
+    expect(olive!.meta.lab_centroid).toHaveLength(3);
+    expect(olive!.meta.hex_examples).toContain('#6f7358');
+  });
+
+  it('seeds the MB-2 switches off and the public image bucket once (MB-2)', async () => {
+    await seed(temp.sql);
+    const rows = await temp.sql<{ key: string; value: unknown }[]>`
+      SELECT key, value FROM settings
+       WHERE key IN ('features.canvas', 'features.boards', 'media.features', 'media.public_delivery',
+                     'media.phash_hamming_max') ORDER BY key`;
+    expect(Object.fromEntries(rows.map((r) => [r.key, r.value]))).toEqual({
+      'features.boards': { enabled: false },
+      'features.canvas': { enabled: false },
+      'media.features': { enabled: true, backfill_batch: 200, backfill_per_minute: 300 },
+      'media.phash_hamming_max': 8,
+      'media.public_delivery': { mode: 'stream', legacy_302_for: ['display', 'thumb'] },
+    });
+    const [rate] = await temp.sql<{ v: number; otp: number }[]>`
+      SELECT (value->>'public_images_per_ip_min')::int AS v, (value->>'otp_per_phone_24h')::int AS otp
+        FROM settings WHERE key = 'limits.rate'`;
+    expect(rate).toEqual({ v: 600, otp: 10 });
+  });
+
+  it('seeds the board limits and the board write bucket once (MB-3)', async () => {
+    await seed(temp.sql);
+    const [row] = await temp.sql<{ value: unknown }[]>`
+      SELECT value FROM settings WHERE key = 'limits.boards'`;
+    expect(row!.value).toEqual({
+      boards_per_user: 50,
+      items_per_board: 300,
+      notes_per_board: 100,
+      note_length: 500,
+      palette_colours: 8,
+      palette_merge_distance: 12,
+    });
+    const [rate] = await temp.sql<{ v: number; images: number }[]>`
+      SELECT (value->>'boards_write_per_min')::int AS v, (value->>'public_images_per_ip_min')::int AS images
+        FROM settings WHERE key = 'limits.rate'`;
+    expect(rate).toEqual({ v: 60, images: 600 });
+  });
+
+  it('seeds the Ideas search and related settings, buckets and search words once (MB-5)', async () => {
+    await seed(temp.sql);
+    await seed(temp.sql);
+    const rows = await temp.sql<{ key: string; value: unknown }[]>`
+      SELECT key, value FROM settings WHERE key IN ('ideas.search', 'ideas.related') ORDER BY key`;
+    expect(Object.fromEntries(rows.map((r) => [r.key, r.value]))).toEqual({
+      'ideas.related': { per_project: 1, per_professional: 2, page: 8, enabled: true },
+      'ideas.search': {
+        min_chars: 2,
+        max_chars: 100,
+        similarity_threshold: 0.3,
+        word_similarity_threshold: 0.6,
+        statement_timeout_ms: 2000,
+      },
+    });
+    const [rate] = await temp.sql<{ g: number; m: number; r: number }[]>`
+      SELECT (value->>'ideas_search_guest_per_min')::int AS g, (value->>'ideas_search_member_per_min')::int AS m,
+             (value->>'ideas_related_per_min')::int AS r FROM settings WHERE key = 'limits.rate'`;
+    expect(rate).toEqual({ g: 60, m: 300, r: 120 });
+    const words = await temp.sql<{ term: string; slug: string }[]>`
+      SELECT s.term::text, t.slug::text FROM tag_synonyms s JOIN tags t ON t.id = s.tag_id
+       WHERE s.term IN ('jhoomar', 'akhrot', 'shoe rack', 'vastu') ORDER BY s.term`;
+    expect(words).toEqual([
+      { term: 'akhrot', slug: 'walnut' },
+      { term: 'jhoomar', slug: 'chandelier' },
+      { term: 'shoe rack', slug: 'shoe-cabinet' },
+      { term: 'vastu', slug: 'vastu-aware' },
+    ]);
   });
 
   it('seeds the portfolio switches with pairing off', async () => {
@@ -1030,5 +1135,673 @@ describe('0012 devices (P11)', () => {
       admin_select: true,
       admin_update: false,
     });
+  });
+});
+
+describe('0013 and 0014 visual foundation (MB-2)', () => {
+  let owner: string;
+  let n = 0;
+  const file = (purpose = 'portfolio', extra: { kind?: string; rights?: unknown } = {}) => {
+    n += 1;
+    return temp.sql<{ id: string }[]>`
+      INSERT INTO files (owner_user_id, purpose, storage_key, mime, size_bytes, source_kind, rights)
+      VALUES (${owner}, ${purpose}::file_purpose, ${`incoming/mb2-${n}`}, 'image/jpeg', 1000,
+              ${extra.kind ?? 'user_upload'},
+              ${extra.rights === undefined ? null : JSON.stringify(extra.rights)}::jsonb)
+      RETURNING id`;
+  };
+  beforeAll(async () => {
+    const [u] = await temp.sql<
+      { id: string }[]
+    >`INSERT INTO users (phone) VALUES ('+919812345900') RETURNING id`;
+    owner = u!.id;
+  });
+
+  it('adds the provenance and feature columns with their checks', async () => {
+    const [plain] = await file();
+    const [row] = await temp.sql<{ source_kind: string; phash: string | null }[]>`
+      SELECT source_kind, phash FROM files WHERE id = ${plain!.id}`;
+    expect(row).toEqual({ source_kind: 'user_upload', phash: null });
+    await expect(file('portfolio', { kind: 'scraped' })).rejects.toThrow(/files_source_kind_ck/);
+    await expect(file('portfolio', { kind: 'licensed' })).rejects.toThrow(/files_rights_ck/);
+    await file('portfolio', { kind: 'licensed', rights: { licence_id: 'cc0' } });
+    await expect(
+      temp.sql`UPDATE files SET derivation = 'crop' WHERE id = ${plain!.id}`,
+    ).rejects.toThrow(/files_derived_ck/);
+    await expect(
+      temp.sql`UPDATE files SET derivation = 'magic' WHERE id = ${plain!.id}`,
+    ).rejects.toThrow(/files_derivation_ck/);
+    const [child] = await file();
+    await temp.sql`UPDATE files SET derivation = 'crop', source_file_id = ${plain!.id}
+                   WHERE id = ${child!.id}`;
+    // A 64-bit pHash fits, including the sign bit.
+    await temp.sql`UPDATE files SET phash = ${'-9223372036854775808'}::bigint WHERE id = ${plain!.id}`;
+  });
+
+  it('never lets source_kind change after insert', async () => {
+    const [f] = await file();
+    await expect(
+      temp.sql`UPDATE files SET source_kind = 'tatva_owned', rights = '{"licence_id":"own"}'
+               WHERE id = ${f!.id}`,
+    ).rejects.toThrow(/source_kind is immutable/);
+    await temp.sql`UPDATE files SET placeholder_hash = 'abc' WHERE id = ${f!.id}`;
+  });
+
+  it('keeps AI outputs, AI inputs and board photos private (0014)', async () => {
+    await expect(file('ai_output')).rejects.toThrow(/files_ai_output_ck/);
+    const [out] = await file('ai_output', { kind: 'ai_output' });
+    await expect(
+      temp.sql`UPDATE files SET scan_status = 'clean', moderation_status = 'approved',
+               exif_stripped = true, visibility = 'public' WHERE id = ${out!.id}`,
+    ).rejects.toThrow(/files_ai_output_ck/);
+    for (const purpose of ['ai_input', 'board_photo']) {
+      const [f] = await file(purpose);
+      await expect(
+        temp.sql`UPDATE files SET scan_status = 'clean', moderation_status = 'approved',
+                 exif_stripped = true, visibility = 'public' WHERE id = ${f!.id}`,
+      ).rejects.toThrow(/files_private_new_ck/);
+    }
+  });
+
+  it('limits dominant colours to six and cascades features and tags with the file', async () => {
+    const [f] = await file();
+    const colours = (k: number) =>
+      JSON.stringify(Array.from({ length: k }, () => ({ hex: '#7d5d2e', weight: 0.1, role: 'x' })));
+    await expect(
+      temp.sql`INSERT INTO file_features (file_id, dominant_colours) VALUES (${f!.id}, ${colours(7)}::jsonb)`,
+    ).rejects.toThrow(/file_features_colours_ck/);
+    await temp.sql`INSERT INTO file_features (file_id, dominant_colours) VALUES (${f!.id}, ${colours(6)}::jsonb)`;
+    await temp.sql`INSERT INTO taxonomy_versions (version, changelog) VALUES (900, 'test') ON CONFLICT DO NOTHING`;
+    const [tag] = await temp.sql<{ id: string }[]>`
+      INSERT INTO tags (kind, slug, name, introduced_in) VALUES ('material', 'test-oak', 'Test oak', 900)
+      RETURNING id`;
+    await temp.sql`INSERT INTO file_tags (file_id, tag_id, source) VALUES (${f!.id}, ${tag!.id}, 'professional')`;
+    await temp.sql`DELETE FROM files WHERE id = ${f!.id}`;
+    const [left] = await temp.sql<{ features: number; tags: number }[]>`
+      SELECT (SELECT count(*)::int FROM file_features WHERE file_id = ${f!.id}) AS features,
+             (SELECT count(*)::int FROM file_tags WHERE file_id = ${f!.id}) AS tags`;
+    expect(left).toEqual({ features: 0, tags: 0 });
+  });
+
+  it('checks tag slugs, names, staff reasons and confidence', async () => {
+    await temp.sql`INSERT INTO taxonomy_versions (version, changelog) VALUES (901, 'test') ON CONFLICT DO NOTHING`;
+    await expect(
+      temp.sql`INSERT INTO tags (kind, slug, name, introduced_in) VALUES ('material', 'Bad Slug', 'Bad', 901)`,
+    ).rejects.toThrow(/tags_slug_ck/);
+    await expect(
+      temp.sql`INSERT INTO tags (kind, slug, name, introduced_in) VALUES ('material', 'ok-slug', 'X', 901)`,
+    ).rejects.toThrow(/tags_name_ck/);
+    const [tag] = await temp.sql<{ id: string }[]>`
+      INSERT INTO tags (kind, slug, name, introduced_in) VALUES ('theme', 'test-theme', 'Test theme', 901)
+      RETURNING id`;
+    const [f] = await file();
+    await expect(
+      temp.sql`INSERT INTO file_tags (file_id, tag_id, source) VALUES (${f!.id}, ${tag!.id}, 'staff')`,
+    ).rejects.toThrow(/file_tags_staff_ck/);
+    await expect(
+      temp.sql`INSERT INTO file_tags (file_id, tag_id, source, confidence)
+               VALUES (${f!.id}, ${tag!.id}, 'model_suggested', 1.5)`,
+    ).rejects.toThrow(/file_tags_conf_ck/);
+  });
+
+  it('creates the tatva_ai group role and grants by role', async () => {
+    const [role] = await temp.sql<{ rolcanlogin: boolean }[]>`
+      SELECT rolcanlogin FROM pg_roles WHERE rolname = 'tatva_ai'`;
+    expect(role).toEqual({ rolcanlogin: false });
+    const [g] = await temp.sql<Record<string, boolean>[]>`
+      SELECT has_table_privilege('tatva_app', 'file_features', 'INSERT') AS app_write_features,
+             has_table_privilege('tatva_app', 'file_features', 'SELECT') AS app_read_features,
+             has_table_privilege('tatva_worker', 'file_features', 'UPDATE') AS worker_write_features,
+             has_table_privilege('tatva_ai', 'file_features', 'INSERT') AS ai_write_features,
+             has_table_privilege('tatva_ai', 'files', 'UPDATE') AS ai_update_files,
+             has_table_privilege('tatva_ai', 'files', 'DELETE') AS ai_delete_files,
+             has_table_privilege('tatva_ai', 'users', 'SELECT') AS ai_read_users,
+             has_table_privilege('tatva_ai', 'sessions', 'SELECT') AS ai_read_sessions,
+             has_table_privilege('tatva_ai', 'consents', 'SELECT') AS ai_read_consents,
+             has_table_privilege('tatva_ai', 'otp_challenges', 'SELECT') AS ai_read_otp,
+             has_table_privilege('tatva_ai', 'verification_documents', 'SELECT') AS ai_read_documents,
+             has_table_privilege('tatva_app', 'tags', 'INSERT') AS app_write_tags,
+             has_table_privilege('tatva_admin', 'tags', 'UPDATE') AS admin_write_tags,
+             has_table_privilege('tatva_worker', 'file_tags', 'DELETE') AS worker_delete_file_tags`;
+    expect(g).toEqual({
+      app_write_features: false,
+      app_read_features: true,
+      worker_write_features: true,
+      ai_write_features: true,
+      ai_update_files: true,
+      ai_delete_files: false,
+      ai_read_users: false,
+      ai_read_sessions: false,
+      ai_read_consents: false,
+      ai_read_otp: false,
+      ai_read_documents: false,
+      app_write_tags: false,
+      admin_write_tags: true,
+      worker_delete_file_tags: false,
+    });
+  });
+
+  it('computes a pHash distance with bit_count on a 64-bit cast (PostgreSQL 16)', async () => {
+    const [r] = await temp.sql<{ d: number }[]>`
+      SELECT bit_count((${'5'}::bigint # ${'3'}::bigint)::bit(64))::int AS d`;
+    expect(r!.d).toBe(2);
+  });
+});
+
+describe('0015 and 0016 boards (MB-3)', () => {
+  let owner: string;
+  let other: string;
+  let image: string;
+  let conversation: string;
+  beforeAll(async () => {
+    const [u] = await temp.sql<
+      { id: string }[]
+    >`INSERT INTO users (phone) VALUES ('+919812346000') RETURNING id`;
+    owner = u!.id;
+    const [proUser] = await temp.sql<
+      { id: string }[]
+    >`INSERT INTO users (phone) VALUES ('+919812346001') RETURNING id`;
+    other = proUser!.id;
+    const [cat] = await temp.sql<{ id: string }[]>`
+      INSERT INTO categories (slug, name) VALUES ('mb3-boards', 'MB-3 boards') RETURNING id`;
+    const [pro] = await temp.sql<{ id: string }[]>`
+      INSERT INTO professionals (user_id, slug, display_name, primary_category_id)
+      VALUES (${other}, 'mb3-boards-pro', 'Asha Rao', ${cat!.id}) RETURNING id`;
+    const [project] = await temp.sql<{ id: string }[]>`
+      INSERT INTO portfolio_projects (professional_id, title, category_id)
+      VALUES (${pro!.id}, 'Warm kitchen', ${cat!.id}) RETURNING id`;
+    const [f] = await temp.sql<{ id: string }[]>`
+      INSERT INTO files (owner_user_id, purpose, storage_key, mime, size_bytes)
+      VALUES (${other}, 'portfolio', 'incoming/mb3-1', 'image/jpeg', 1000) RETURNING id`;
+    const [pi] = await temp.sql<{ id: string }[]>`
+      INSERT INTO portfolio_images (project_id, file_id) VALUES (${project!.id}, ${f!.id}) RETURNING id`;
+    image = pi!.id;
+    const [c] = await temp.sql<{ id: string }[]>`
+      INSERT INTO conversations (homeowner_user_id, professional_id) VALUES (${owner}, ${pro!.id})
+      RETURNING id`;
+    conversation = c!.id;
+  });
+
+  const board = async (name = 'Living room') => {
+    const [b] = await temp.sql<{ id: string }[]>`
+      INSERT INTO boards (owner_user_id, name) VALUES (${owner}, ${name}) RETURNING id`;
+    return b!.id;
+  };
+
+  it('checks names, item sources per kind and one idea per board', async () => {
+    await expect(board('')).rejects.toThrow(/boards_name_ck/);
+    await expect(board('x'.repeat(61))).rejects.toThrow(/boards_name_ck/);
+    const b = await board();
+    const item = (kind: string, fields: Record<string, unknown> = {}) =>
+      temp.sql`INSERT INTO board_items (board_id, kind, added_by_user_id, portfolio_image_id, note_text,
+                                        swatch, label_text, product_id, sort_order)
+               VALUES (${b}, ${kind}::board_item_kind, ${owner}, ${(fields.image as string) ?? null},
+                       ${(fields.note as string) ?? null},
+                       ${fields.swatch === undefined ? null : JSON.stringify(fields.swatch)}::jsonb,
+                       ${(fields.label as string) ?? null}, ${(fields.product as string) ?? null},
+                       ${(fields.sort as number) ?? 0})`;
+    await expect(item('note')).rejects.toThrow(/board_items_source_ck/);
+    await expect(item('note', { note: '' })).rejects.toThrow(/board_items_note_ck/);
+    await expect(item('note', { note: 'x'.repeat(501) })).rejects.toThrow(/board_items_note_ck/);
+    await expect(item('colour_swatch')).rejects.toThrow(/board_items_source_ck/);
+    await expect(item('colour_swatch', { swatch: ['x'] })).rejects.toThrow(/board_items_swatch_ck/);
+    await expect(item('label')).rejects.toThrow(/board_items_source_ck/);
+    await expect(item('product')).rejects.toThrow(/board_items_source_ck/);
+    await expect(item('note', { note: 'Brass handles', sort: -1 })).rejects.toThrow(
+      /board_items_sort_ck/,
+    );
+    await item('note', { note: 'Brass handles' });
+    await item('colour_swatch', { swatch: { hex: '#6f7358', name: 'Olive' } });
+    await item('idea', { image });
+    await expect(item('idea', { image })).rejects.toThrow(/board_items_idea_uq/);
+  });
+
+  it('keeps an idea row when its source is erased, with the source cleared', async () => {
+    const b = await board('Kitchen');
+    const [f] = await temp.sql<{ id: string }[]>`
+      INSERT INTO files (owner_user_id, purpose, storage_key, mime, size_bytes)
+      VALUES (${other}, 'portfolio', 'incoming/mb3-2', 'image/jpeg', 1000) RETURNING id`;
+    const [project] = await temp.sql<{ project_id: string }[]>`
+      SELECT project_id FROM portfolio_images WHERE id = ${image}`;
+    const [pi] = await temp.sql<{ id: string }[]>`
+      INSERT INTO portfolio_images (project_id, file_id) VALUES (${project!.project_id}, ${f!.id})
+      RETURNING id`;
+    const [row] = await temp.sql<{ id: string }[]>`
+      INSERT INTO board_items (board_id, kind, added_by_user_id, portfolio_image_id, snapshot)
+      VALUES (${b}, 'idea', ${owner}, ${pi!.id}, '{"title":"Warm kitchen"}') RETURNING id`;
+    await temp.sql`DELETE FROM portfolio_images WHERE id = ${pi!.id}`;
+    const [after] = await temp.sql<{ portfolio_image_id: string | null; title: string }[]>`
+      SELECT portfolio_image_id, snapshot->>'title' AS title FROM board_items WHERE id = ${row!.id}`;
+    expect(after).toEqual({ portfolio_image_id: null, title: 'Warm kitchen' });
+  });
+
+  it('checks share kinds and one active share per conversation', async () => {
+    const b = await board('Bedroom');
+    const share = (kind: string, conv: string | null, token: string | null) =>
+      temp.sql`INSERT INTO board_shares (board_id, kind, conversation_id, token_hash, created_by)
+               VALUES (${b}, ${kind}::board_share_kind, ${conv}, ${token}, ${owner})`;
+    await expect(share('conversation', null, null)).rejects.toThrow(/board_shares_kind_ck/);
+    await expect(share('link', null, 'abc')).rejects.toThrow(/board_shares_kind_ck/);
+    await expect(share('link', conversation, 'a'.repeat(64))).rejects.toThrow(
+      /board_shares_kind_ck/,
+    );
+    await share('conversation', conversation, null);
+    await expect(share('conversation', conversation, null)).rejects.toThrow(
+      /board_shares_conv_active_uq/,
+    );
+    await temp.sql`UPDATE board_shares SET revoked_at = now() WHERE board_id = ${b}`;
+    await share('conversation', conversation, null);
+  });
+
+  it('checks the board message kind and keeps cards on board messages only (0016)', async () => {
+    const msg = (kind: string, body: string | null, card: unknown, client: string | null) =>
+      temp.sql`INSERT INTO messages (conversation_id, kind, sender_user_id, body, client_msg_id, card)
+               VALUES (${conversation}, ${kind}::message_kind, ${owner}, ${body}, ${client},
+                       ${card === null ? null : JSON.stringify(card)}::jsonb)`;
+    const id = () => crypto.randomUUID();
+    const card = { board_id: id(), share_id: id(), title: 'Living room', item_count: 3 };
+    await expect(msg('board', null, null, id())).rejects.toThrow(/messages_board_ck/);
+    await expect(msg('board', 'Hi', card, id())).rejects.toThrow(/messages_board_ck/);
+    await expect(msg('board', null, card, null)).rejects.toThrow(/messages_board_ck/);
+    await expect(msg('board', null, ['x'], id())).rejects.toThrow(/messages_board_ck/);
+    await expect(msg('text', 'Hello', card, id())).rejects.toThrow(/messages_card_ck/);
+    await msg('board', null, card, id());
+  });
+
+  it('grants by role', async () => {
+    const [grants] = await temp.sql<Record<string, boolean>[]>`
+      SELECT has_table_privilege('tatva_app', 'boards', 'INSERT') AS app_boards,
+             has_table_privilege('tatva_app', 'board_items', 'DELETE') AS app_items_delete,
+             has_table_privilege('tatva_app', 'board_shares', 'UPDATE') AS app_shares_update,
+             has_table_privilege('tatva_worker', 'boards', 'DELETE') AS worker_boards_delete,
+             has_table_privilege('tatva_ai', 'boards', 'SELECT') AS ai_boards_select,
+             has_table_privilege('tatva_ai', 'board_items', 'SELECT') AS ai_items_select,
+             has_table_privilege('tatva_ai', 'boards', 'INSERT') AS ai_boards_insert,
+             has_table_privilege('tatva_ai', 'board_shares', 'SELECT') AS ai_shares_select`;
+    expect(grants).toEqual({
+      app_boards: true,
+      app_items_delete: true,
+      app_shares_update: true,
+      worker_boards_delete: true,
+      ai_boards_select: true,
+      ai_items_select: true,
+      ai_boards_insert: false,
+      ai_shares_select: false,
+    });
+  });
+});
+
+describe('0017 ideas (MB-4)', () => {
+  let cat: string;
+  let n = 0;
+  const phone = () => `+9198123470${String(n++).padStart(2, '0')}`;
+
+  /** An eligible Ideas photo; `over` changes one fact to make it ineligible. */
+  async function photo(
+    over: {
+      user?: string;
+      verification?: string;
+      project?: string;
+      hidden?: boolean;
+      showInIdeas?: boolean;
+      aiEdited?: boolean;
+      excluded?: boolean;
+      pair?: 'before' | 'after';
+      moderation?: string;
+      source?: string;
+      deletedFile?: boolean;
+      inactiveCategory?: boolean;
+      imageHidden?: boolean;
+    } = {},
+  ) {
+    const [u] = await temp.sql<{ id: string }[]>`
+      INSERT INTO users (phone, status, suspended_at, suspension_reason_code)
+      VALUES (${phone()}, ${over.user ?? 'active'}::user_status,
+              ${over.user === 'suspended' ? new Date().toISOString() : null}::timestamptz,
+              ${over.user === 'suspended' ? 'fraud_suspected' : null}::moderation_reason_code) RETURNING id`;
+    let category = cat;
+    if (over.inactiveCategory) {
+      const [c] = await temp.sql<{ id: string }[]>`
+        INSERT INTO categories (slug, name, status) VALUES (${`mb4-off-${n}`}, 'Off', 'draft') RETURNING id`;
+      category = c!.id;
+    }
+    const verified = (over.verification ?? 'verified') === 'verified';
+    const [pro] = await temp.sql<{ id: string }[]>`
+      INSERT INTO professionals (user_id, slug, display_name, primary_category_id, verification_status, verified_at)
+      VALUES (${u!.id}, ${`mb4-pro-${n}`}, 'Meera Iyer', ${category},
+              ${over.verification ?? 'verified'}::verification_status, ${verified ? new Date().toISOString() : null}::timestamptz)
+      RETURNING id`;
+    const status = over.project ?? 'published';
+    const published = status === 'published' || status === 'hidden' || status === 'held_for_review';
+    const [project] = await temp.sql<{ id: string }[]>`
+      INSERT INTO portfolio_projects (professional_id, title, category_id, status, rights_confirmed_at,
+                                      published_at, show_in_ideas, ai_edited, room_type)
+      VALUES (${pro!.id}, 'Warm kitchen', ${category}, ${status}::portfolio_status, now(),
+              ${published ? new Date().toISOString() : null}::timestamptz, ${over.showInIdeas ?? true}, ${over.aiEdited ?? false}, 'kitchen')
+      RETURNING id`;
+    if (over.hidden) {
+      await temp.sql`UPDATE portfolio_projects SET status = 'hidden', moderation_hidden_at = now() WHERE id = ${project!.id}`;
+    }
+    const source = over.source ?? 'user_upload';
+    const [f] = await temp.sql<{ id: string }[]>`
+      INSERT INTO files (owner_user_id, purpose, storage_key, mime, size_bytes, scan_status, moderation_status,
+                         exif_stripped, source_kind, rights, deleted_at)
+      VALUES (${u!.id}, 'portfolio', ${`incoming/mb4-${n}`}, 'image/jpeg', 1000, 'clean',
+              ${over.moderation ?? 'approved'}::moderation_status, true, ${source},
+              ${source === 'licensed' || source === 'tatva_owned' ? JSON.stringify({ licence_id: 'cc0' }) : null}::jsonb,
+              ${over.deletedFile ? new Date().toISOString() : null}::timestamptz)
+      RETURNING id`;
+    const pairKey = over.pair ? '7e7bb0f2-7a38-4f7e-9a3a-2a7f6b3c0d11' : null;
+    const [pi] = await temp.sql<{ id: string }[]>`
+      INSERT INTO portfolio_images (project_id, file_id, pair_role, pair_key, ideas_excluded_at, moderation_hidden_at)
+      VALUES (${project!.id}, ${f!.id}, ${over.pair ?? null}::image_pair_role, ${pairKey}::uuid,
+              ${over.excluded ? new Date().toISOString() : null}::timestamptz, ${over.imageHidden ? new Date().toISOString() : null}::timestamptz)
+      RETURNING id`;
+    return pi!.id;
+  }
+
+  const inView = async (id: string) =>
+    (await temp.sql`SELECT 1 FROM ideas WHERE idea_id = ${id}`).length === 1;
+
+  beforeAll(async () => {
+    const [c] = await temp.sql<{ id: string }[]>`
+      INSERT INTO categories (slug, name, status, published_at) VALUES ('mb4-ideas', 'MB-4 ideas', 'active', now())
+      RETURNING id`;
+    cat = c!.id;
+  });
+
+  it('shows an eligible photo and hides every ineligible case', async () => {
+    expect(await inView(await photo())).toBe(true);
+    expect(await inView(await photo({ pair: 'after' }))).toBe(true);
+    const ineligible = {
+      draft: await photo({ project: 'draft' }),
+      hidden: await photo({ hidden: true }),
+      held: await photo({ project: 'held_for_review' }),
+      unverified: await photo({ verification: 'pending' }),
+      suspendedAccount: await photo({ user: 'suspended' }),
+      optedOut: await photo({ showInIdeas: false }),
+      excluded: await photo({ excluded: true }),
+      beforeHalf: await photo({ pair: 'before' }),
+      notApproved: await photo({ moderation: 'pending' }),
+      imageHidden: await photo({ imageHidden: true }),
+      deletedFile: await photo({ deletedFile: true }),
+      aiEdited: await photo({ aiEdited: true }),
+      licensed: await photo({ source: 'licensed' }),
+      inactiveCategory: await photo({ inactiveCategory: true }),
+    };
+    for (const [name, id] of Object.entries(ineligible)) {
+      expect({ name, visible: await inView(id) }).toEqual({ name, visible: false });
+    }
+  });
+
+  it('equals the shipped public image rule plus the Ideas-only conditions', async () => {
+    const rule = await temp.sql<{ id: string }[]>`
+      SELECT pi.id FROM portfolio_images pi
+        JOIN portfolio_projects pp ON pp.id = pi.project_id
+        JOIN professionals pr ON pr.id = pp.professional_id
+        JOIN users u ON u.id = pr.user_id
+        JOIN files f ON f.id = pi.file_id
+       WHERE ${temp.sql.unsafe(imagePublicSql('pi', 'f', 'pp', 'pr', 'u'))}
+         AND ${temp.sql.unsafe(professionalPublicSql('pr', 'u'))}
+         AND pp.show_in_ideas AND NOT pp.ai_edited AND pi.ideas_excluded_at IS NULL
+         AND (pi.pair_role IS NULL OR pi.pair_role = 'after') AND f.source_kind = 'user_upload'
+       ORDER BY pi.id`;
+    const view = await temp.sql<{ id: string }[]>`SELECT idea_id AS id FROM ideas ORDER BY idea_id`;
+    expect(view.map((r) => r.id)).toEqual(rule.map((r) => r.id));
+    expect(view.length).toBeGreaterThan(0);
+  });
+
+  it('marks one main photo per project and the professional newest publication', async () => {
+    const first = await photo();
+    const [prow] = await temp.sql<{ project_id: string }[]>`
+      SELECT project_id FROM portfolio_images WHERE id = ${first}`;
+    const projectId = prow!.project_id;
+    const [f] = await temp.sql<{ id: string }[]>`
+      INSERT INTO files (owner_user_id, purpose, storage_key, mime, size_bytes, scan_status, moderation_status, exif_stripped)
+      SELECT pr.user_id, 'portfolio', ${`incoming/mb4-main-${n}`}, 'image/jpeg', 1000, 'clean', 'approved', true
+        FROM portfolio_projects pp JOIN professionals pr ON pr.id = pp.professional_id WHERE pp.id = ${projectId}
+      RETURNING id`;
+    const [second] = await temp.sql<{ id: string }[]>`
+      INSERT INTO portfolio_images (project_id, file_id, sort_order) VALUES (${projectId}, ${f!.id}, 1) RETURNING id`;
+    let rows = await temp.sql<{ idea_id: string; is_main: boolean }[]>`
+      SELECT idea_id, is_main FROM ideas WHERE project_id = ${projectId} ORDER BY sort_order`;
+    expect(rows.map((r) => r.is_main)).toEqual([true, false]);
+    await temp.sql`UPDATE portfolio_projects SET cover_image_id = ${second!.id} WHERE id = ${projectId}`;
+    rows =
+      await temp.sql`SELECT idea_id, is_main FROM ideas WHERE project_id = ${projectId} ORDER BY sort_order`;
+    expect(rows.map((r) => r.is_main)).toEqual([false, true]);
+    const [pn] = await temp.sql<{ ok: boolean }[]>`
+      SELECT bool_and(pro_newest >= published_at) AS ok FROM ideas`;
+    expect(pn!.ok).toBe(true);
+  });
+
+  it('allows at most two styles per project and seeds five draft styles', async () => {
+    const id = await photo();
+    const [prow] = await temp.sql<{ project_id: string }[]>`
+      SELECT project_id FROM portfolio_images WHERE id = ${id}`;
+    const projectId = prow!.project_id;
+    const seeded = await temp.sql<{ slug: string; status: string; descriptor: string | null }[]>`
+      SELECT slug, status, descriptor FROM styles ORDER BY sort_order`;
+    expect(seeded.map((s) => s.slug)).toEqual([
+      'warm-modern',
+      'japandi',
+      'contemporary',
+      'modern-indian',
+      'minimal',
+    ]);
+    expect(seeded.every((s) => s.status === 'draft' && (s.descriptor ?? '').length > 0)).toBe(true);
+    const ids = (await temp.sql<{ id: string }[]>`SELECT id FROM styles ORDER BY sort_order`).map(
+      (r) => r.id,
+    );
+    await temp.sql`INSERT INTO portfolio_project_styles (project_id, style_id) VALUES (${projectId}, ${ids[0]!})`;
+    await temp.sql`INSERT INTO portfolio_project_styles (project_id, style_id) VALUES (${projectId}, ${ids[1]!})`;
+    await expect(
+      temp.sql`INSERT INTO portfolio_project_styles (project_id, style_id) VALUES (${projectId}, ${ids[2]!})`,
+    ).rejects.toThrow(/portfolio_styles_max2/);
+    await expect(
+      temp.sql`UPDATE styles SET descriptor = ${'x'.repeat(201)} WHERE id = ${ids[0]!}`,
+    ).rejects.toThrow(/styles_descriptor_ck/);
+  });
+
+  it('seeds the ideas settings and rate buckets', async () => {
+    const [feed] = await temp.sql<{ value: Record<string, number> }[]>`
+      SELECT value FROM settings WHERE key = 'ideas.feed'`;
+    expect(feed!.value).toEqual({
+      page_size: 20,
+      prefetch_screens: 2,
+      thin_supply_min_per_room: 6,
+    });
+    const [rate] = await temp.sql<{ g: number; m: number; d: number }[]>`
+      SELECT (value->>'ideas_guest_per_ip_min')::int AS g, (value->>'ideas_member_per_min')::int AS m,
+             (value->>'ideas_detail_per_min')::int AS d
+        FROM settings WHERE key = 'limits.rate'`;
+    expect(rate).toEqual({ g: 60, m: 300, d: 120 });
+  });
+});
+
+describe('0018 content operations (MB-6)', () => {
+  const insertRequest = (kind: string, reference: string | null, targetId: string) => temp.sql`
+    INSERT INTO removal_requests (target_kind, target_id, kind, reference, received_at, due_at)
+    VALUES ('file', ${targetId}, ${kind}::removal_kind, ${reference},
+            '2026-10-27T10:00:00Z', '2026-10-27T13:00:00Z')
+    RETURNING id`;
+
+  it('adds the board report target and the Ideas moderation actions', async () => {
+    const rows = await temp.sql<{ v: string }[]>`
+      SELECT unnest(enum_range(NULL::report_target))::text AS v
+      UNION ALL SELECT unnest(enum_range(NULL::moderation_action_type))::text`;
+    const values = rows.map((r) => r.v);
+    expect(values).toContain('board');
+    expect(values).toContain('ideas_exclude');
+    expect(values).toContain('ideas_include');
+  });
+
+  it('a government order needs its reference; one open case per target and kind', async () => {
+    const target = '00000000-0000-4000-8000-000000001801';
+    await expect(insertRequest('government_order', null, target)).rejects.toThrow(
+      /removal_order_ref_ck/,
+    );
+    await insertRequest('government_order', 'ORDER-1', target);
+    await expect(insertRequest('government_order', 'ORDER-2', target)).rejects.toThrow(
+      /removal_requests_open_uq/,
+    );
+    // A different kind on the same target is its own case.
+    await insertRequest('ncii', null, target);
+  });
+
+  it('stores no overdue column and keeps resolution and status consistent', async () => {
+    const cols = await temp.sql<{ column_name: string }[]>`
+      SELECT column_name FROM information_schema.columns WHERE table_name = 'removal_requests'`;
+    expect(cols.map((c) => c.column_name)).not.toContain('overdue');
+    const [r] = await insertRequest('other', null, '00000000-0000-4000-8000-000000001802');
+    await expect(
+      temp.sql`UPDATE removal_requests SET status = 'resolved' WHERE id = ${r!.id}`,
+    ).rejects.toThrow(/removal_resolved_ck|removal_ack_ck/);
+  });
+
+  it('grants: staff write cases, the worker reads them, the member app sees nothing', async () => {
+    const [p] = await temp.sql<Record<string, boolean>[]>`
+      SELECT has_table_privilege('tatva_admin', 'removal_requests', 'UPDATE') AS admin_update,
+             has_table_privilege('tatva_admin', 'removed_fingerprints', 'INSERT') AS admin_fp,
+             has_table_privilege('tatva_admin', 'removed_fingerprints', 'DELETE') AS admin_fp_delete,
+             has_table_privilege('tatva_worker', 'removal_requests', 'SELECT') AS worker_read,
+             has_table_privilege('tatva_worker', 'removal_requests', 'UPDATE') AS worker_update,
+             has_table_privilege('tatva_worker', 'removed_fingerprints', 'SELECT') AS worker_fp,
+             has_table_privilege('tatva_app', 'removal_requests', 'SELECT') AS app_read,
+             has_table_privilege('tatva_app', 'removed_fingerprints', 'SELECT') AS app_fp`;
+    expect(p).toEqual({
+      admin_update: true,
+      admin_fp: true,
+      admin_fp_delete: false,
+      worker_read: true,
+      worker_update: false,
+      worker_fp: true,
+      app_read: false,
+      app_fp: false,
+    });
+  });
+
+  it('seeds the rights clocks and keeps licensed content off', async () => {
+    await seed(temp.sql);
+    const rows = await temp.sql<{ key: string; value: unknown }[]>`
+      SELECT key, value FROM settings
+       WHERE key IN ('moderation.rights_ack_hours', 'moderation.rights_resolve_hours',
+                     'features.licensed_content') ORDER BY key`;
+    expect(rows).toEqual([
+      { key: 'features.licensed_content', value: { enabled: false } },
+      { key: 'moderation.rights_ack_hours', value: 24 },
+      { key: 'moderation.rights_resolve_hours', value: 72 },
+    ]);
+  });
+});
+
+describe('0019 canvas preferences (MB-7)', () => {
+  it('adds the two preference arrays, empty by default, at most three each', async () => {
+    const [u] = await temp.sql<{ id: string }[]>`
+      INSERT INTO users (phone) VALUES ('+919800001901') RETURNING id`;
+    await temp.sql`INSERT INTO homeowner_profiles (user_id) VALUES (${u!.id})`;
+    const [row] = await temp.sql<{ s: string[]; r: string[] }[]>`
+      SELECT preferred_style_ids AS s, preferred_room_types::text[] AS r
+        FROM homeowner_profiles WHERE user_id = ${u!.id}`;
+    expect(row).toEqual({ s: [], r: [] });
+    await temp.sql`UPDATE homeowner_profiles
+                      SET preferred_room_types = ARRAY['living', 'kitchen']::room_type[]
+                    WHERE user_id = ${u!.id}`;
+    await expect(
+      temp.sql`UPDATE homeowner_profiles
+                  SET preferred_room_types = ARRAY['living', 'kitchen', 'study', 'pooja']::room_type[]
+                WHERE user_id = ${u!.id}`,
+    ).rejects.toThrow(/homeowner_prefs_rooms_max_ck/);
+    await expect(
+      temp.sql`UPDATE homeowner_profiles
+                  SET preferred_style_ids = ARRAY[gen_random_uuid(), gen_random_uuid(),
+                                                  gen_random_uuid(), gen_random_uuid()]
+                WHERE user_id = ${u!.id}`,
+    ).rejects.toThrow(/homeowner_prefs_styles_max_ck/);
+  });
+
+  it('seeds the preference switch off and the widening threshold', async () => {
+    await seed(temp.sql);
+    const rows = await temp.sql<{ key: string; value: unknown }[]>`
+      SELECT key, value FROM settings
+       WHERE key IN ('features.canvas_prefs', 'ideas.prefs_min_first_page') ORDER BY key`;
+    expect(rows).toEqual([
+      { key: 'features.canvas_prefs', value: { enabled: false } },
+      { key: 'ideas.prefs_min_first_page', value: 12 },
+    ]);
+  });
+});
+
+describe('ai platform migration (0020, MB-8)', () => {
+  it('creates the AI enums without measurement and the five tables', async () => {
+    const caps = await temp.sql<{ v: string }[]>`
+      SELECT unnest(enum_range(NULL::ai_capability))::text AS v`;
+    expect(caps.map((r) => r.v)).toEqual([
+      'room_analysis',
+      'room_redesign',
+      'design_brief',
+      'moodboard',
+      'pro_brief',
+      'boq_draft',
+      'client_update',
+    ]);
+    expect(caps.map((r) => r.v)).not.toContain('measurement');
+    const kinds = await temp.sql<{ v: string }[]>`
+      SELECT unnest(enum_range(NULL::legal_notice_kind))::text AS v`;
+    expect(kinds.map((r) => r.v)).toContain('ai_processing');
+    const targets = await temp.sql<{ v: string }[]>`
+      SELECT unnest(enum_range(NULL::report_target))::text AS v`;
+    expect(targets.map((r) => r.v)).toContain('ai_output');
+  });
+
+  it('allows one active run per user and checks the input hash and cost', async () => {
+    const [u] = await temp.sql<{ id: string }[]>`
+      INSERT INTO users (phone) VALUES ('+919800002001') RETURNING id`;
+    const hash = 'a'.repeat(64);
+    const insert = (status: string) => temp.sql`
+      INSERT INTO ai_runs (user_id, capability, status, prompt_version, input_hash, consent_version, data_left_india)
+      VALUES (${u!.id}, 'room_analysis', ${status}::ai_run_status, 'p1', ${hash}, 'ai-processing-0', false)`;
+    await insert('queued');
+    await expect(insert('running')).rejects.toThrow(/ai_runs_one_active_uq/);
+    await insert('done');
+    await expect(temp.sql`
+      INSERT INTO ai_runs (user_id, capability, prompt_version, input_hash, consent_version, data_left_india)
+      VALUES (${u!.id}, 'moodboard', 'p1', 'not-a-hash', 'v', false)`).rejects.toThrow(
+      /ai_runs_input_hash_ck/,
+    );
+  });
+
+  it('links board_items.ai_run_output_id to ai_run_outputs', async () => {
+    const [fk] = await temp.sql<{ n: string }[]>`
+      SELECT count(*)::text AS n FROM pg_constraint WHERE conname = 'board_items_ai_output_fkey'`;
+    expect(fk!.n).toBe('1');
+  });
+
+  it('seeds the AI area off, fake routes, the AI notice and four inactive skeleton prompts', async () => {
+    await seed(temp.sql);
+    const [flag] = await temp.sql<{ value: unknown }[]>`
+      SELECT value FROM settings WHERE key = 'features.ai'`;
+    expect(flag!.value).toEqual({ enabled: false });
+    const [routes] = await temp.sql<{ value: Record<string, { primary: string }> }[]>`
+      SELECT value FROM settings WHERE key = 'ai.routes'`;
+    expect(Object.values(routes!.value).every((r) => r.primary === 'fake')).toBe(true);
+    const notices = await temp.sql<{ version: string; purposes: string[] }[]>`
+      SELECT version, purposes FROM legal_notices WHERE kind = 'ai_processing'`;
+    expect(notices).toEqual([{ version: 'ai-processing-0', purposes: ['ai_processing'] }]);
+    const prompts = await temp.sql<{ n: string }[]>`
+      SELECT count(*)::text AS n FROM ai_prompts WHERE active = false AND version = '0.0.0-skeleton'`;
+    expect(prompts[0]!.n).toBe('4');
+  });
+
+  it('grants tatva_ai UPDATE on mutable ai_runs columns only (D-MB8-03)', async () => {
+    const rows = await temp.sql<{ column_name: string }[]>`
+      SELECT column_name FROM information_schema.column_privileges
+       WHERE grantee = 'tatva_ai' AND table_name = 'ai_runs' AND privilege_type = 'UPDATE'`;
+    const cols = rows.map((r) => r.column_name);
+    expect(cols).toContain('status');
+    expect(cols).not.toContain('user_id');
+    expect(cols).not.toContain('input_hash');
+    expect(cols).not.toContain('consent_version');
+    expect(cols).not.toContain('capability');
   });
 });

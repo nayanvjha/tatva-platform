@@ -1,0 +1,245 @@
+import type { OpenAPIRegistry, ResponseConfig } from '@asteasolutions/zod-to-openapi';
+import {
+  AddBoardItem,
+  AddBoardItemResult,
+  BoardDetail,
+  BoardItem,
+  BoardList,
+  BoardsQuery,
+  CreateBoard,
+  CreateShare,
+  SavedIn,
+  SavedInQuery,
+  SaveSuggestion,
+  SaveSuggestionQuery,
+  Share,
+  ShareList,
+  SharedBoardDetail,
+  UpdateBoard,
+  UpdateBoardItem,
+} from '../boards';
+import { z } from '../zod';
+
+interface Helpers {
+  error: (description: string) => ResponseConfig;
+  requestIdHeader: Record<string, { schema: { type: 'string' }; description: string }>;
+}
+
+/**
+ * MB-3 boards (Batch A19 MVP subset, 21/08 C.2). Every route needs a member session and answers
+ * 404 while `features.boards` is off. Another member's board, item or share is 404, never 403.
+ */
+export function registerBoards(registry: OpenAPIRegistry, { error, requestIdHeader }: Helpers) {
+  const list = registry.register('BoardList', BoardList);
+  const detail = registry.register('BoardDetail', BoardDetail);
+  const shared = registry.register('SharedBoardDetail', SharedBoardDetail);
+  const added = registry.register('AddBoardItemResult', AddBoardItemResult);
+  const item = registry.register('BoardItem', BoardItem);
+  const share = registry.register('Share', Share);
+  const shares = registry.register('ShareList', ShareList);
+  const suggestion = registry.register('SaveSuggestion', SaveSuggestion);
+  const savedIn = registry.register('SavedIn', SavedIn);
+
+  const tags = ['Boards'];
+  const session = [{ session: [] }];
+  const json = (schema: z.ZodType) => ({ content: { 'application/json': { schema } } });
+  const ok = (description: string, schema: z.ZodType) => ({
+    description,
+    headers: requestIdHeader,
+    ...json(schema),
+  });
+  const idempotency = z.object({ 'idempotency-key': z.uuid() });
+  const boardParams = z.object({ id: z.uuid() });
+  const itemParams = z.object({ id: z.uuid(), itemId: z.uuid() });
+  const shareParams = z.object({ id: z.uuid(), shareId: z.uuid() });
+  const common = {
+    401: error('Signed out'),
+    404: error("Boards off, or not the caller's board"),
+    429: error('RATE_LIMITED'),
+  };
+
+  registry.registerPath({
+    method: 'get',
+    path: '/boards',
+    operationId: 'listBoards',
+    summary: "The caller's boards, most recently edited first (B-01)",
+    tags,
+    security: session,
+    request: { query: BoardsQuery },
+    responses: { 200: ok('A page of boards', list), 400: error('INVALID_CURSOR'), ...common },
+  });
+
+  registry.registerPath({
+    method: 'post',
+    path: '/boards',
+    operationId: 'createBoard',
+    summary: 'Create a private board (B-03)',
+    tags,
+    security: session,
+    request: { headers: idempotency, body: json(CreateBoard) },
+    responses: {
+      201: ok('Created', detail),
+      400: error('VALIDATION_FAILED or IDEMPOTENCY_KEY_REQUIRED'),
+      422: error('BOARD_LIMIT_REACHED'),
+      ...common,
+    },
+  });
+
+  registry.registerPath({
+    method: 'get',
+    path: '/boards/suggestion',
+    operationId: 'boardSaveSuggestion',
+    summary: 'The board a one-tap save lands on (C-04)',
+    tags,
+    security: session,
+    request: { query: SaveSuggestionQuery },
+    responses: { 200: ok('The suggestion', suggestion), ...common },
+  });
+
+  registry.registerPath({
+    method: 'get',
+    path: '/boards/saved-in',
+    operationId: 'boardsSavedIn',
+    summary: "Which of the caller's boards already hold a portfolio image (C-04)",
+    tags,
+    security: session,
+    request: { query: SavedInQuery },
+    responses: { 200: ok('Board ids', savedIn), ...common },
+  });
+
+  registry.registerPath({
+    method: 'get',
+    path: '/boards/{id}',
+    operationId: 'getBoard',
+    summary: 'One board with its items and palette, owner only (B-02)',
+    tags,
+    security: session,
+    request: { params: boardParams },
+    responses: { 200: ok('The board', detail), ...common },
+  });
+
+  registry.registerPath({
+    method: 'patch',
+    path: '/boards/{id}',
+    operationId: 'updateBoard',
+    summary: 'Rename, set the room or the cover (B-03)',
+    tags,
+    security: session,
+    request: { params: boardParams, body: json(UpdateBoard) },
+    responses: { 200: ok('Updated', detail), 400: error('VALIDATION_FAILED'), ...common },
+  });
+
+  registry.registerPath({
+    method: 'delete',
+    path: '/boards/{id}',
+    operationId: 'deleteBoard',
+    summary: 'Delete a board; every share stops (B-03)',
+    tags,
+    security: session,
+    request: { params: boardParams },
+    responses: { 204: { description: 'Deleted' }, ...common },
+  });
+
+  registry.registerPath({
+    method: 'post',
+    path: '/boards/{id}/items',
+    operationId: 'addBoardItem',
+    summary: 'Save an idea, a note or a colour to a board (C-04, B-02)',
+    tags,
+    security: session,
+    request: { params: boardParams, headers: idempotency, body: json(AddBoardItem) },
+    responses: {
+      201: ok('Added', added),
+      400: error('VALIDATION_FAILED or IDEMPOTENCY_KEY_REQUIRED'),
+      409: error('BOARD_ITEM_EXISTS (details.item is the existing item)'),
+      422: error(
+        'BOARD_ITEM_KIND_UNAVAILABLE, BOARD_ITEM_LIMIT_REACHED or BOARD_NOTE_LIMIT_REACHED',
+      ),
+      ...common,
+      404: error("Boards off, not the caller's board, or BOARD_ITEM_SOURCE_UNAVAILABLE"),
+    },
+  });
+
+  registry.registerPath({
+    method: 'patch',
+    path: '/boards/{id}/items/{itemId}',
+    operationId: 'updateBoardItem',
+    summary: 'Edit a note, reorder, or move an item to another own board (B-02)',
+    tags,
+    security: session,
+    request: { params: itemParams, body: json(UpdateBoardItem) },
+    responses: {
+      200: ok('Updated', item),
+      400: error('VALIDATION_FAILED'),
+      409: error('BOARD_ITEM_EXISTS at the target board'),
+      422: error('BOARD_ITEM_LIMIT_REACHED or BOARD_NOTE_LIMIT_REACHED at the target board'),
+      ...common,
+    },
+  });
+
+  registry.registerPath({
+    method: 'delete',
+    path: '/boards/{id}/items/{itemId}',
+    operationId: 'removeBoardItem',
+    summary: 'Remove an item (the app offers Undo by adding it again)',
+    tags,
+    security: session,
+    request: { params: itemParams },
+    responses: { 204: { description: 'Removed' }, ...common },
+  });
+
+  registry.registerPath({
+    method: 'get',
+    path: '/boards/{id}/shares',
+    operationId: 'listBoardShares',
+    summary: "The board's active conversation shares (B-05)",
+    tags,
+    security: session,
+    request: { params: boardParams },
+    responses: { 200: ok('Active shares', shares), ...common },
+  });
+
+  registry.registerPath({
+    method: 'post',
+    path: '/boards/{id}/shares',
+    operationId: 'shareBoard',
+    summary: 'Share the board into one conversation; posts a board card (B-05)',
+    tags,
+    security: session,
+    request: { params: boardParams, headers: idempotency, body: json(CreateShare) },
+    responses: {
+      200: ok('Already shared into this conversation: the existing share', share),
+      201: ok('Shared', share),
+      400: error('VALIDATION_FAILED or IDEMPOTENCY_KEY_REQUIRED'),
+      403: error('ROLE_REQUIRED (switch to the role of this conversation)'),
+      422: error('BOARD_SHARE_KIND_UNAVAILABLE (link) or BOARD_SHARE_TARGET_INVALID'),
+      ...common,
+    },
+  });
+
+  registry.registerPath({
+    method: 'delete',
+    path: '/boards/{id}/shares/{shareId}',
+    operationId: 'revokeBoardShare',
+    summary: 'Stop sharing; the card stays and reads "No longer shared"',
+    tags,
+    security: session,
+    request: { params: shareParams },
+    responses: { 204: { description: 'Revoked' }, ...common },
+  });
+
+  registry.registerPath({
+    method: 'get',
+    path: '/shared-boards/by-conversation/{conversationId}/{boardId}',
+    operationId: 'getSharedBoard',
+    summary: "A board shared into one of the caller's conversations, read-only (B-06)",
+    tags,
+    security: session,
+    request: { params: z.object({ conversationId: z.uuid(), boardId: z.uuid() }) },
+    responses: {
+      200: ok('The shared board', shared),
+      ...common,
+      404: error('BOARD_SHARE_NOT_FOUND: not shared, revoked, owner blocked or unavailable'),
+    },
+  });
+}

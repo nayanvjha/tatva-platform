@@ -1,0 +1,76 @@
+# MB-8 (prompt 09 MB-8-T17, section 12): the AI processing consent. A homeowner opens Account,
+# finds "AI processing" (shown only while `features.ai` is on), sees the AIConsentSheet with its
+# four blocks and the two equal actions, chooses "Not now", then turns it on from AI-01, reads the
+# review mode in Account and withdraws. Written, not run: the app is never run on the laptop
+# (founder rule, 24 Oct 2026); CI runs it on the iOS simulator and the founder walks MB-12 on the
+# iPhone.
+#
+# Run (on a machine with a simulator, against an API with `features.ai` on and the AI notice
+# seeded, signed in as a homeowner who has not given AI consent):
+#   maestro test -e PHONE=9000000002 -e CODE=<the test code, never committed> \
+#     apps/mobile/.maestro/ai-consent.yaml
+appId: in.tatva.app.development
+env:
+  METRO: http%3A%2F%2F127.0.0.1%3A8081
+---
+- runFlow: subflows/launch-dev-client.yaml
+- tapOn: 'Get started'
+- tapOn: 'Mobile number'
+- inputText: '${PHONE}'
+- tapOn: 'Send code'
+- inputText: '${CODE}'
+- extendedWaitUntil:
+    visible: 'Discover'
+    timeout: 20000
+# AI-01 from the Canvas hero: first use opens the sheet before anything else.
+- tapOn: 'Canvas'
+- tapOn: 'Design with AI'
+- extendedWaitUntil:
+    visible: 'Before we use AI'
+    timeout: 15000
+- assertVisible: 'What is sent'
+- assertVisible: 'Who processes it'
+- assertVisible: 'How long it is kept'
+- assertVisible: 'Your choices'
+- assertVisible: 'Agree and continue'
+- assertVisible: 'Not now'
+- takeScreenshot: 'mb8-ai-consent-first-use'
+# "Not now" leads to the manual path, not a dead end.
+- tapOn: 'Not now'
+- assertVisible: 'AI is off for this'
+- assertVisible: 'Continue without AI'
+# Turn on.
+- tapOn: 'Turn on'
+- extendedWaitUntil:
+    visible: 'Agree and continue'
+    timeout: 10000
+- tapOn: 'Agree and continue'
+- extendedWaitUntil:
+    notVisible: 'Before we use AI'
+    timeout: 15000
+- assertNotVisible: 'AI is off for this'
+- back
+# Review mode from Account, then withdraw: no more steps than consent.
+- tapOn: 'Account'
+- scrollUntilVisible:
+    element: 'AI processing'
+    direction: DOWN
+- tapOn: 'AI processing'
+- extendedWaitUntil:
+    visible:
+      text: 'AI processing is on since .*'
+    timeout: 15000
+- takeScreenshot: 'mb8-ai-consent-review'
+- tapOn: 'Turn off AI processing'
+- assertVisible: 'Turn off AI processing?'
+- tapOn: 'Turn off'
+- extendedWaitUntil:
+    notVisible: 'Turn off AI processing?'
+    timeout: 15000
+- tapOn: 'AI processing'
+- extendedWaitUntil:
+    visible: 'Agree and continue'
+    timeout: 15000
+- assertNotVisible:
+    text: 'AI processing is on since .*'
+- tapOn: 'Not now'

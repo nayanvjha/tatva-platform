@@ -1,4 +1,8 @@
-import type { NotificationGroup } from '@tatva/contracts';
+import {
+  AI_COMPLETION_NOTICE,
+  type AiCapabilityLive,
+  type NotificationGroup,
+} from '@tatva/contracts';
 
 type Priority = 'critical' | 'high' | 'normal' | 'low';
 
@@ -53,5 +57,18 @@ export const NTF = {
     title: 'Update Tatva',
     body: 'A new version is ready with fixes you need. Update from the store.',
     deepLink: '/app/update',
+  }),
+  /**
+   * NTF-67 AI run ready (prompt 68.16, 21/08 job-status behaviour). Generic text from the contracts
+   * notice: no image, no prompt, no output and no run detail in the payload. MB-8 builds the payload
+   * only; J-30 starts sending it when MB-9 wires backgrounded runs (D-MB8-13).
+   */
+  aiRunReady: (capability: AiCapabilityLive): InAppCopy => ({
+    code: 'NTF-67',
+    group: 'updates',
+    priority: 'normal',
+    title: AI_COMPLETION_NOTICE[capability].title,
+    body: AI_COMPLETION_NOTICE[capability].body,
+    deepLink: '/ai/history',
   }),
 };
