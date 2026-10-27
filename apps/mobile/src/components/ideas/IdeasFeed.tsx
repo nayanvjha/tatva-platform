@@ -118,6 +118,10 @@ export function IdeasFeed({
   const stickAt = useRef(0);
   const lastY = useRef(0);
   const loading = useRef(false);
+  /** Each first-page load takes a number; an answer for an older one is dropped (filters moved on). */
+  const seq = useRef(0);
+  /** Bumped by every restart, so a restart always reloads, even when the query did not change. */
+  const [reloadKey, setReloadKey] = useState(0);
   const saver = useSaveToBoard('/canvas');
   const [search, setSearch] = useState<IdeasSearchState | null>(ideasSearchSession.get());
   useEffect(
@@ -127,6 +131,7 @@ export function IdeasFeed({
         setStatus('loading');
         setItems([]);
         setStuck(false);
+        setReloadKey((k) => k + 1);
         setSearch(next);
       }),
     [],
@@ -152,6 +157,12 @@ export function IdeasFeed({
   }, [prefs.enabled, prefStyles]);
 
   const load = useCallback(() => {
+    const mine = ++seq.current;
+    const current = () => mine === seq.current;
+    // Only the newest load may clear the flag; an older call finishing late leaves it alone.
+    const done = () => {
+      if (current()) loading.current = false;
+    };
     loading.current = true;
     if (textSearch) {
       // A search (MB-5): pages come from POST /ideas/search with the cursor in the body.
@@ -159,6 +170,7 @@ export function IdeasFeed({
         .search(textSearch.q, textSearch.filters)
         .then(
           (r) => {
+            if (!current()) return;
             setItems(r.data);
             setMeta({
               thin_supply: false,
@@ -171,17 +183,17 @@ export function IdeasFeed({
             setStatus(r.data.length === 0 ? 'empty' : r.next_cursor ? 'loaded' : 'end');
           },
           (err: unknown) => {
+            if (!current()) return;
             setOffline(err instanceof NetworkError);
             setStatus('error');
           },
         )
-        .finally(() => {
-          loading.current = false;
-        });
+        .finally(done);
     }
     return loadFirstPage(query)
       .then(
         (first) => {
+          if (!current()) return;
           setItems(first.value.data);
           setMeta(first.value.meta);
           if (!first.fromCache) {
@@ -202,24 +214,24 @@ export function IdeasFeed({
           );
         },
         (err: unknown) => {
+          if (!current()) return;
           setOffline(err instanceof NetworkError);
           setStatus('error');
         },
       )
-      .finally(() => {
-        loading.current = false;
-      });
+      .finally(done);
   }, [query, textSearch]);
 
   useEffect(() => {
     void load();
-  }, [load]);
+  }, [load, reloadKey]);
 
   /** A filter change or a retry starts again from the skeleton (set in the event, not the effect). */
   const restart = () => {
     setStatus('loading');
     setItems([]);
     setStuck(false);
+    setReloadKey((k) => k + 1);
   };
 
   useEffect(() => {
@@ -233,56 +245,71 @@ export function IdeasFeed({
   const more = async () => {
     if (loading.current || !cursor || status !== 'loaded') return;
     loading.current = true;
+    const mine = seq.current;
     try {
       const page = textSearch
         ? await ideasApi.search(textSearch.q, textSearch.filters, cursor)
         : await ideasApi.list(query, cursor);
+      // A restart while this page was on its way: the page belongs to the old feed.
+      if (mine !== seq.current) return;
       setItems((shown) => appendPage(shown, page.data));
       setCursor(page.next_cursor);
       setStatus(page.next_cursor ? 'loaded' : 'end');
     } catch (err) {
       if (err instanceof NetworkError) setOffline(true);
     } finally {
-      loading.current = false;
+      if (mine === seq.current) loading.current = false;
     }
   };
 
-  const grid: MasonryItem[] = items.map((idea) => {
-    const roomLabel = idea.room_type ? ROOM_LABEL[idea.room_type] : IDEAS.room;
-    return {
-      id: idea.id,
-      aspect: idea.image.width && idea.image.height ? idea.image.width / idea.image.height : 1,
-      render: ({ width }) => (
-        <IdeaTile
-          image={{
-            uri: tileUri(idea.image),
-            width: idea.image.width ?? 4,
-            height: idea.image.height ?? 3,
-            placeholderHash: idea.image.placeholder_hash,
-          }}
-          room={roomLabel}
-          professional={shortName(idea.professional.display_name)}
-          sample={idea.is_sample}
-          width={width}
-          onPress={() => {
-            track('idea_opened', { idea_id: idea.id, from: search ? 'search' : 'feed' }, 'C-01');
-            router.push(`/ideas/${idea.id}`);
-          }}
-          onSave={
-            flags.boards
-              ? () =>
-                  saver.open({
-                    portfolioImageId: idea.id,
-                    roomType: idea.room_type,
-                    imageUrl: tileUri(idea.image),
-                  })
-              : undefined
-          }
-          saved={saver.saved.has(idea.id)}
-        />
-      ),
-    };
-  });
+  const fromSearch = search !== null;
+  const saveOpen = saver.open;
+  const saved = saver.saved;
+  // Built once per page of results, so scroll state (the pinned chips) never rebuilds the grid.
+  const grid: MasonryItem[] = useMemo(
+    () =>
+      items.map((idea) => {
+        const roomLabel = idea.room_type ? ROOM_LABEL[idea.room_type] : IDEAS.room;
+        return {
+          id: idea.id,
+          aspect: idea.image.width && idea.image.height ? idea.image.width / idea.image.height : 1,
+          render: ({ width }) => (
+            <IdeaTile
+              image={{
+                uri: tileUri(idea.image),
+                width: idea.image.width ?? 4,
+                height: idea.image.height ?? 3,
+                placeholderHash: idea.image.placeholder_hash,
+              }}
+              room={roomLabel}
+              professional={shortName(idea.professional.display_name)}
+              sample={idea.is_sample}
+              width={width}
+              onPress={() => {
+                track(
+                  'idea_opened',
+                  { idea_id: idea.id, from: fromSearch ? 'search' : 'feed' },
+                  'C-01',
+                );
+                router.push(`/ideas/${idea.id}`);
+              }}
+              onSave={
+                flags.boards
+                  ? () =>
+                      saveOpen({
+                        portfolioImageId: idea.id,
+                        roomType: idea.room_type,
+                        imageUrl: tileUri(idea.image),
+                      })
+                  : undefined
+              }
+              saved={saved.has(idea.id)}
+            />
+          ),
+        };
+      }),
+    [items, flags.boards, fromSearch, saveOpen, saved],
+  );
 
   const off = connOffline || offline;
   const showStyles = !search && meta.styles_active && !meta.thin_supply && styles.length > 0;
@@ -448,32 +475,36 @@ export function IdeasFeed({
   }, [showPinned, onStuckChange]);
 
   const filtered = search !== null || room !== null || styleSlugs.length > 0;
+  const emptyVariant = meta.thin_supply && !filtered ? 'thin_supply' : 'empty';
+  const clearAll = () => {
+    restart();
+    setRoom(null);
+    setStyleSlugs([]);
+    ideasSearchSession.set(null);
+  };
+  const browse = () => router.push('/discover/results');
+  // End of feed and thin supply lead with Browse professionals (Clear filters second when
+  // filtered); "No ideas match these filters" leads with Clear filters, Browse second.
+  const leadsWithBrowse =
+    status === 'end' || (status === 'empty' && emptyVariant === 'thin_supply');
   return (
     <View style={styles_.feed}>
-      {/* The grid draws its header only with tiles; with none the chips stay above the state. */}
-      {items.length === 0 ? header : null}
+      {/* The header stays in the list in every state, so the hero and chips never remount. */}
       <MasonryGrid
         items={grid}
         status={status}
         listLabel={room ? IDEAS.listFor(ROOM_LABEL[room]) : IDEAS.list}
-        header={items.length > 0 ? header : undefined}
+        header={header}
         offline={offline}
         onScroll={onScroll}
         onEndReached={() => void more()}
-        onRetry={() => {
-          restart();
-          void load();
-        }}
-        emptyVariant={meta.thin_supply && !filtered ? 'thin_supply' : 'empty'}
+        onRetry={restart}
+        emptyVariant={emptyVariant}
         emptyReason="no_results"
         endRoom={room ? ROOM_LABEL[room] : undefined}
         filtered={filtered}
-        onEmptyAction={() => {
-          restart();
-          setRoom(null);
-          setStyleSlugs([]);
-          ideasSearchSession.set(null);
-        }}
+        onEmptyAction={leadsWithBrowse ? browse : clearAll}
+        onEmptySecondary={leadsWithBrowse ? (filtered ? clearAll : undefined) : browse}
       />
       {showPinned ? (
         <View style={styles_.pinned} testID="ideas-pinned">

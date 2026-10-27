@@ -119,31 +119,39 @@ export function MasonryGrid({
   const skeleton = useDelayedFlag(300, firstLoad);
   const slow = useDelayedFlag(1000, status === 'loading' && items.length > 0);
 
+  // With no items the grid draws its state (skeleton, empty, error) in place of the tiles. A
+  // caller with a header keeps the list mounted, so the header (C-01 hero and chips) never
+  // remounts and keeps its scroll positions across a reload.
+  let emptyState: ReactNode = null;
   if (items.length === 0) {
     if (status === 'loading') {
-      return skeleton ? (
+      emptyState = skeleton ? (
         <SkeletonBlocks count={placeholderCount} columns={columns} width={colWidth} />
       ) : (
         <View accessibilityState={{ busy: true }} />
       );
+    } else {
+      const variant: EmptyFeedVariant =
+        status === 'error' ? 'error' : status === 'end' ? 'end' : emptyVariant;
+      emptyState = (
+        <EmptyFeed
+          variant={variant}
+          reason={emptyReason}
+          room={endRoom}
+          browseLabel={browseLabel}
+          filtered={filtered}
+          onAction={status === 'error' ? onRetry : onEmptyAction}
+          onSecondaryAction={onEmptySecondary}
+        />
+      );
     }
-    const variant: EmptyFeedVariant =
-      status === 'error' ? 'error' : status === 'end' ? 'end' : emptyVariant;
-    return (
-      <EmptyFeed
-        variant={variant}
-        reason={emptyReason}
-        room={endRoom}
-        browseLabel={browseLabel}
-        filtered={filtered}
-        onAction={status === 'error' ? onRetry : onEmptyAction}
-        onSecondaryAction={onEmptySecondary}
-      />
-    );
+    if (!header || nested) return emptyState;
   }
 
   const footer =
-    status === 'end' ? (
+    items.length === 0 ? (
+      emptyState
+    ) : status === 'end' ? (
       <EmptyFeed
         variant="end"
         room={endRoom}

@@ -998,6 +998,76 @@ describe('C-01 hero, chips and search (canvas polish)', () => {
     expect(screen.getByText(/^Last updated /)).toBeTruthy();
   });
 
+  it('a restart that does not change the query still reloads (no endless skeleton)', async () => {
+    jest.useFakeTimers();
+    routes['GET /taxonomy/styles'] = () => ({ data: [] });
+    routes['GET /taxonomy/categories'] = () => ({ data: [] });
+    routes['GET /locations'] = () => ({ data: [] });
+    try {
+      await show(<IdeasFeed />);
+      const before = ideasCalls().filter((p) => p === '/ideas?limit=20').length;
+      // "Show ideas" with no filters chosen and nothing active before.
+      fireEvent.press(screen.getByLabelText('Filters'));
+      act(() => {
+        jest.advanceTimersByTime(300);
+      });
+      await flush();
+      fireEvent.press(screen.getByText('Show 1 idea'));
+      await flush();
+      expect(ideasCalls().filter((p) => p === '/ideas?limit=20').length).toBe(before + 1);
+      expect(screen.getByLabelText('Kitchen, by Kavya R., not saved')).toBeTruthy();
+      // A chip removal that matches nothing hands back the same search: it reloads too.
+      const st = { q: '', filters: { pairs_only: true }, chips: [], residual: '' };
+      act(() => ideasSearchSession.set(st));
+      await flush();
+      act(() => ideasSearchSession.set(removeApplied(st, 'chip:room:nowhere')));
+      await flush();
+      expect(screen.getByLabelText('Kitchen, by Kavya R., not saved')).toBeTruthy();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('end of feed: Browse professionals opens H-31 and the feed stays; Clear filters when filtered', async () => {
+    await show(<IdeasFeed />);
+    fireEvent.press(screen.getByLabelText('Browse professionals'));
+    expect(mockPush).toHaveBeenCalledWith('/discover/results');
+    expect(screen.getByLabelText('Kitchen, by Kavya R., not saved')).toBeTruthy();
+    fireEvent.press(screen.getByLabelText('Kitchen'));
+    await flush();
+    fireEvent.press(screen.getByLabelText('Clear filters'));
+    await flush();
+    expect(ideasCalls().at(-1)).toBe('/ideas?limit=20');
+    expect(screen.getByLabelText('All')).toHaveProp(
+      'accessibilityState',
+      expect.objectContaining({ selected: true }),
+    );
+  });
+
+  it('thin supply: Browse professionals opens H-31', async () => {
+    routes['GET /ideas'] = () => page([], {}, { thin_supply: true });
+    await show(<IdeasFeed />);
+    fireEvent.press(screen.getByLabelText('Browse professionals'));
+    expect(mockPush).toHaveBeenCalledWith('/discover/results');
+  });
+
+  it('an older first page arriving late never replaces the newer one', async () => {
+    const pending: ((v: IdeaList) => void)[] = [];
+    routes['GET /ideas'] = () => new Promise<IdeaList>((resolve) => pending.push(resolve));
+    await show(<IdeasFeed hero />);
+    const hero = screen.getByTestId('canvas-hero');
+    fireEvent.press(screen.getByLabelText('Kitchen'));
+    await flush();
+    expect(pending).toHaveLength(2);
+    act(() => pending[1]!(page([idea(1)])));
+    await flush();
+    act(() => pending[0]!(page([idea(0), idea(2), idea(3)])));
+    await flush();
+    expect(screen.getAllByLabelText('Kitchen, by Kavya R., not saved')).toHaveLength(1);
+    // The header lives in the list in every state: the hero was never remounted.
+    expect(screen.getByTestId('canvas-hero')).toBe(hero);
+  });
+
   it('scrolling past the hero pins the segments and search; chips return on the way up', async () => {
     await show(<CanvasTab />);
     expect(screen.queryByTestId('ideas-pinned')).toBeNull();
