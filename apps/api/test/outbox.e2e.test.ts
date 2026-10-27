@@ -239,3 +239,23 @@ describe('notify-update CLI (NTF-70, D-P11-20)', () => {
     expect(audit).toHaveLength(2);
   });
 });
+
+describe('NTF-17 collapse (C-7)', () => {
+  it('a newer message push for a conversation replaces one still waiting', async () => {
+    const m = await makeMember('Asha Rao', 'homeowner');
+    await register(m.token, 'android', `ExponentPushToken[test-col-${seq}]`, 'granted');
+    const conversation = '0b5e8a52-7c1d-4f7e-9d4a-2a1b3c4d5e6f';
+    const ntf17 = (key: string) =>
+      emit({
+        userId: m.userId,
+        copy: copy('NTF-17', 'messages'),
+        entity: { type: 'conversation', id: conversation },
+        dedupeKey: key,
+        push: { code: 'NTF-17', senderLabel: 'Meera Shah', unread: 1 },
+      });
+    const first = await ntf17(`col:${seq++}`);
+    const second = await ntf17(`col:${seq++}`);
+    expect((await deliveries(first!))[0]).toMatchObject({ status: 'suppressed' });
+    expect((await deliveries(second!))[0]).toMatchObject({ status: 'queued' });
+  });
+});

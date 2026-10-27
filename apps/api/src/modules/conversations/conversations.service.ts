@@ -267,12 +267,28 @@ export class ConversationsService {
         me,
       );
     } else {
+      // The push names the homeowner by first name and the enquiry's category and area only
+      // (D-P11-03); never the message text.
+      const [about] = (await tx.execute(sql`
+        SELECT cat.name AS category, loc.name AS locality FROM conversations c
+          LEFT JOIN categories cat ON cat.id = c.category_id
+          LEFT JOIN localities loc ON loc.id = c.locality_id
+         WHERE c.id = ${conversationId}`)) as unknown as {
+        category: string | null;
+        locality: string | null;
+      }[];
       await this.notifications.emit(tx, {
         userId: pro.user_id,
         copy: ntf16NewEnquiry(firstName(ho?.name ?? null), conversationId),
         entity: { type: 'conversation', id: conversationId },
         dedupeKey: ntf16DedupeKey(conversationId, messageId),
         actorUserId: me,
+        push: {
+          code: 'NTF-16',
+          homeownerFirstName: firstName(ho?.name ?? null),
+          category: about?.category ?? null,
+          locality: about?.locality ?? null,
+        },
       });
       await this.audit.write(tx, {
         actor: { actorType: 'user', actorId: me },
@@ -415,12 +431,27 @@ export class ConversationsService {
          AND (mk.id IS NULL OR (m.created_at, m.id) > (mk.created_at, mk.id))
        ORDER BY m.created_at, m.id LIMIT 1`)) as unknown as { id: string }[];
     if (!first) return;
+    const [unread] = (await tx.execute(sql`
+      SELECT count(*)::int AS n FROM conversations c
+        JOIN messages m ON m.conversation_id = c.id
+        LEFT JOIN messages mk ON mk.id = ${marker}
+       WHERE c.id = ${conversationId} AND m.sender_user_id = ${senderUserId}
+         AND m.moderation_hidden_at IS NULL
+         AND (mk.id IS NULL OR (m.created_at, m.id) > (mk.created_at, mk.id))`)) as unknown as {
+      n: number;
+    }[];
     await this.notifications.emit(tx, {
       userId: recipientUserId,
       copy: ntf17NewMessage(senderName, conversationId),
       entity: { type: 'conversation', id: conversationId },
       dedupeKey: ntf17DedupeKey(conversationId, first.id),
       actorUserId: senderUserId,
+      // A homeowner is named by first name in a push, a professional by display name (D-P11-03).
+      push: {
+        code: 'NTF-17',
+        senderLabel: recipientSide === 'professional' ? firstName(senderName) : senderName,
+        unread: Math.max(1, unread?.n ?? 1),
+      },
     });
   }
 
@@ -767,6 +798,7 @@ export class ConversationsService {
         entity: { type: 'conversation', id },
         dedupeKey: ntf18DedupeKey(id),
         actorUserId: actor.userId,
+        push: { code: 'NTF-18', professionalLabel: row.display_name, reason: body.reason_code },
       });
       const now = await this.dbNow(tx);
       const startedAt = new Date(row.reopened_at ?? row.created_at);

@@ -387,6 +387,8 @@ export class ReportsService {
           copy: ntf15PortfolioProjectAutoHidden(p!.title, t.targetId),
           entity: { type: 'portfolio_project', id: t.targetId },
           dedupeKey: ntf15DedupeKey(actionId),
+          // The project title is the one name NTF-15 may carry (the sheet draws it, C-3).
+          push: { code: 'NTF-15', projectTitle: p!.title },
         });
       }
     } else {

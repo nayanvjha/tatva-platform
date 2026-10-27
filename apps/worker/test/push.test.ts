@@ -178,9 +178,9 @@ describe('ntf-push', () => {
     const [c] = await temp.sql<{ id: string }[]>`
       INSERT INTO conversations (homeowner_user_id, professional_id, status, first_reply_at, last_message_at)
       VALUES (${ho}, ${pro!.id}, 'active', now(), now()) RETURNING id`;
-    const [m] = await temp.sql<{ id: string }[]>`
+    await temp.sql`
       INSERT INTO messages (conversation_id, sender_user_id, kind, body, client_msg_id)
-      VALUES (${c!.id}, ${proUser}, 'text', 'Thursday works.', gen_random_uuid()) RETURNING id`;
+      VALUES (${c!.id}, ${proUser}, 'text', 'Thursday works.', gen_random_uuid())`;
     const dev = await device(ho, 'ios', `ExponentPushToken[test-read-${seq}]`);
     const push = () =>
       queued(ho, dev, {
@@ -190,11 +190,17 @@ describe('ntf-push', () => {
         entity: ['conversation', c!.id],
       });
 
-    // Unread: it sends.
+    // Unread: it sends. Two unread messages by send time: the body counts them (C-7).
+    await temp.sql`
+      INSERT INTO messages (conversation_id, sender_user_id, kind, body, client_msg_id, created_at)
+      VALUES (${c!.id}, ${proUser}, 'text', 'And Friday.', gen_random_uuid(), clock_timestamp())`;
     let q = await push();
     expect((await runPushDelivery(temp.sql, fake, q.deliveryId)).outcome).toBe('sent');
+    expect(fake.sent.at(-1)!.body).toBe('Sent you 2 new messages.');
     // Read up to the last message: suppressed.
-    await temp.sql`UPDATE conversations SET homeowner_last_read_message_id = ${m!.id} WHERE id = ${c!.id}`;
+    const [last] = await temp.sql<{ id: string }[]>`
+      SELECT id FROM messages WHERE conversation_id = ${c!.id} ORDER BY created_at DESC, id DESC LIMIT 1`;
+    await temp.sql`UPDATE conversations SET homeowner_last_read_message_id = ${last!.id} WHERE id = ${c!.id}`;
     q = await push();
     expect(await runPushDelivery(temp.sql, fake, q.deliveryId)).toMatchObject({
       outcome: 'suppressed',

@@ -211,3 +211,25 @@ export function compareAppVersions(a: string, b: string): number {
   }
   return 0;
 }
+
+/**
+ * The app routes a pushed notice may open (D-P11-14, P11.3 deep links), as Expo Router file
+ * patterns under `apps/mobile/src/app`. The mobile test checks each one is a real screen; anything
+ * else opens the notification centre (A-13).
+ */
+export const PUSH_LINK_ROUTES = [
+  '/messages/[id]',
+  '/pro/portfolio/[projectId]',
+  '/pro/verification',
+  '/app/update',
+  '/notifications',
+] as const;
+
+const routeRegex = (route: string) =>
+  new RegExp(`^${route.replace(/\[[A-Za-z]+\]/g, '[A-Za-z0-9-]+')}$`);
+
+/** The route pattern a stored deep link opens, or null when no route takes it. */
+export function routeForLink(link: string | null): (typeof PUSH_LINK_ROUTES)[number] | null {
+  if (!link) return null;
+  return PUSH_LINK_ROUTES.find((r) => routeRegex(r).test(link)) ?? null;
+}

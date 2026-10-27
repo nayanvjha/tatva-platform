@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import * as m from './index';
 import {
   badgeText,
   compareAppVersions,
@@ -134,5 +135,33 @@ describe('push catalogue (P11)', () => {
     expect(compareAppVersions('0.1.0', '0.2.0')).toBe(-1);
     expect(compareAppVersions('0.10.0', '0.9.0')).toBe(1);
     expect(compareAppVersions('1.0', '1.0.0')).toBe(0);
+  });
+});
+
+describe('push deep links (D-P11-14)', () => {
+  const id = '7f1c2b8e-6c1a-4c55-9a4b-0d7a1a2b3c4d';
+  it('every pushed code links to a known app route', () => {
+    const links: [string, string][] = [
+      ['NTF-10', m.ntf10Verified().deepLink],
+      ['NTF-11', m.ntf11NeedsMore(1).deepLink],
+      ['NTF-12', m.ntf12Rejected('x').deepLink],
+      ['NTF-13', m.ntf13Revoked('documents_invalid').deepLink],
+      ['NTF-15', m.ntf15PortfolioProjectAutoHidden('Kitchen', id).deepLink],
+      ['NTF-16', m.ntf16NewEnquiry('Asha', id).deepLink],
+      ['NTF-17', m.ntf17NewMessage('Asha', id).deepLink],
+      ['NTF-18', m.ntf18EnquiryDeclined('Meera', 'fully_booked', id).deepLink],
+      ['NTF-33', m.ntf33MessageUnderReview(id).deepLink],
+      ['NTF-33', m.ntf33PortfolioPhotoHidden(id).deepLink],
+      ['NTF-49', m.ntf49ChangeApproved('bio').deepLink],
+      ['NTF-50', m.ntf50ChangeNotApproved('bio', 'x').deepLink],
+      ['NTF-51', m.ntf51Reinstated().deepLink],
+      ['NTF-70', '/app/update'],
+    ];
+    for (const [code, link] of links) {
+      expect(m.isPushCode(code), code).toBe(true);
+      expect(m.routeForLink(link), `${code} ${link}`).not.toBeNull();
+    }
+    expect(m.routeForLink('/admin/verifications/1')).toBeNull();
+    expect(m.routeForLink(null)).toBeNull();
   });
 });

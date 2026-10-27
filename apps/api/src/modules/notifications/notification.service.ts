@@ -118,6 +118,15 @@ export class NotificationService {
       deviceReady: devices.length > 0,
     });
     if (decision !== 'send') return;
+    if (code === 'NTF-17' && input.entity) {
+      // One message push per conversation (C-7, D-P11-33): a newer one replaces any still waiting.
+      await tx.execute(sql`
+        UPDATE notification_deliveries d SET status = 'suppressed', reason_code = 'collapsed'
+          FROM notifications n
+         WHERE n.id = d.notification_id AND n.user_id = ${input.userId} AND n.event_code = 'NTF-17'
+           AND n.entity_id = ${input.entity.id} AND n.id <> ${notificationId}
+           AND d.status = 'queued' AND d.channel = 'push'`);
+    }
     await tx.insert(schema.notificationDeliveries).values(
       devices.map((d) => ({
         notificationId,

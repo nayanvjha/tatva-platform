@@ -6,7 +6,7 @@
  * Logs carry the code, delivery id, platform, status, attempt and provider error code only: never
  * a title, body, token or name (P11.2-8).
  */
-import { PUSH_CODES, pushDecision } from '@tatva/core';
+import { PUSH_CODES, pushCopy, pushDecision } from '@tatva/core';
 import { SERVER_EVENT_PROPS } from '@tatva/contracts';
 import { conversationRead, pushFacts } from '@tatva/db';
 import { UnrecoverableError, type Queue } from 'bullmq';
@@ -155,13 +155,27 @@ export async function runPushDelivery(
       return { ...base, outcome: 'suppressed', reason: 'provider_disabled' };
     }
 
+    // NTF-17 counts what is still unread when it goes (C-7): "Sent you 3 new messages."
+    let body = d.push_body;
+    if (d.event_code === 'NTF-17' && d.entity_id && d.actor_user_id) {
+      const [u] = await tx<{ n: number }[]>`
+        SELECT count(*)::int AS n FROM conversations c
+          JOIN messages m ON m.conversation_id = c.id
+          LEFT JOIN messages mk ON mk.id = CASE WHEN c.homeowner_user_id = ${d.user_id}
+                                                THEN c.homeowner_last_read_message_id
+                                                ELSE c.professional_last_read_message_id END
+         WHERE c.id = ${d.entity_id} AND m.sender_user_id = ${d.actor_user_id}
+           AND m.moderation_hidden_at IS NULL
+           AND (mk.id IS NULL OR (m.created_at, m.id) > (mk.created_at, mk.id))`;
+      body = pushCopy({ code: 'NTF-17', senderLabel: d.push_title, unread: u?.n ?? 1 })!.body;
+    }
     const message = buildPushMessage({
       token: d.push_token!,
       platform: d.platform!,
       code: d.event_code,
       notificationId: d.notification_id,
       title: d.push_title,
-      body: d.push_body,
+      body,
       link: d.deep_link,
       priority: d.priority,
     });

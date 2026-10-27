@@ -18,7 +18,7 @@ People hear from Tatva when the app is closed, and every notice has a home insid
 | 6.1 | Data, contracts and pure rules (T01 to T06) | IMPLEMENTED (this record) |
 | 6.2 | Devices, preferences, badges API (T07 to T12) | IMPLEMENTED |
 | 6.3 | Outbox and push worker (T13 to T17) | IMPLEMENTED |
-| 6.4 | Every notice wired (T18 to T22) | NOT STARTED |
+| 6.4 | Every notice wired (T18 to T22) | IMPLEMENTED |
 | 6.5 | Kit (T23 to T28) | NOT STARTED |
 | 6.6 | Push on Android and iPhone (T29 to T34) | NOT STARTED |
 | 6.7 | A-13, A-19, bell (T35 to T38) | NOT STARTED |
@@ -112,3 +112,18 @@ Tests: `apps/worker/test/push.test.ts` (11), `apps/api/test/outbox.e2e.test.ts` 
 
 - Pass `push: {code: 'NTF-16', homeownerFirstName, category, locality}`, `{code: 'NTF-17', senderLabel, unread}`, `{code: 'NTF-18', professionalLabel, reason}` and `{code: 'NTF-15', projectTitle}` from the emitters.
 - Merge NTF-17: before writing a new NTF-17 push for a conversation, end older queued NTF-17 rows for it `suppressed` with reason `collapsed`.
+
+## Phase 6.4 (26 October 2026): every notice wired
+
+| Task | What was built | Where |
+|---|---|---|
+| T18 | NTF-16 passes the homeowner's first name and the enquiry's category and area; NTF-17 the sender (homeowner by first name, professional by display name) and the unread count; NTF-18 the professional's display name and reason; NTF-15 the project title. Fixed-copy codes (10, 11, 12, 13, 33, 49, 50, 51, 70) need nothing. Worker notices stay in-app or staff (D-P11-36) | `conversations.service.ts`, `reports.service.ts` |
+| T19 | One message push per conversation: a new NTF-17 row suppresses older queued ones (`collapsed`); the worker recounts unread at send ("Sent you 2 new messages.") | `notification.service.ts`, `apps/worker/src/jobs/push.ts` |
+| T20 | Matrix over 12 cases on Android and iPhone devices (D-P11-37) | `test/notifications-matrix.e2e.test.ts` |
+| T21 | Privacy canary through message bodies, decline notes, rejection reasons and phone numbers; blocks either way for NTF-16, 17 and 18; a system notice still delivers | same file |
+| T22 | `PUSH_LINK_ROUTES` and `routeForLink` with a test over every pushed code (D-P11-38); the mobile file check is in 6.6 | `packages/core/src/push.ts` |
+
+### For phase 6.5
+
+- The bell reads `GET /me/badges`; caps from `badgeText(count, 9 | 99)` in `@tatva/core`.
+- Notice rows carry `event_code`, `event_group`, `stale`, `read_at` and `deep_link` from `GET /notifications`.
