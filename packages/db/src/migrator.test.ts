@@ -90,8 +90,9 @@ describe('seeds', () => {
     const [noticeCount] = await temp.sql<
       { n: number }[]
     >`SELECT count(*)::int AS n FROM legal_notices`;
-    expect(settingsCount?.n).toBe(42);
-    expect(noticeCount?.n).toBe(2);
+    // 42 through MB-7, plus the 11 MB-8 `features.ai` and `ai.*` keys and the AI processing notice.
+    expect(settingsCount?.n).toBe(53);
+    expect(noticeCount?.n).toBe(3);
     const [categories] = await temp.sql<{ active: number; total: number }[]>`
       SELECT count(*) FILTER (WHERE status = 'active')::int AS active, count(*)::int AS total FROM categories`;
     expect(categories).toEqual({ active: 15, total: 16 });
