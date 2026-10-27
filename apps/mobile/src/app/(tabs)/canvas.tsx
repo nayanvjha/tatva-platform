@@ -23,7 +23,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 export default function CanvasTab() {
   const flags = useAppFlags();
   const both = flags.canvas && flags.boards;
-  const [segment, setSegment] = useState<CanvasSegment>('boards');
+  const [segment, setSegment] = useState<CanvasSegment>('ideas');
   if (!flags.canvas && !flags.boards) return <Redirect href="/" />;
   const shown: CanvasSegment = both ? segment : flags.boards ? 'boards' : 'ideas';
   const segments = both ? <CanvasSegments value={segment} onChange={setSegment} /> : null;
