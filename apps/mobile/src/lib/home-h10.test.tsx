@@ -207,7 +207,9 @@ describe('H-10 Home, door tiles (70.1)', () => {
       screen.getByText('Find a verified professional for your home in Gurugram.'),
     ).toBeTruthy();
     expect(screen.getByLabelText('Explore Tatva')).toBeTruthy();
-    expect(screen.getByRole('link', { name: /^Professionals\. Architects, designers/ })).toBeTruthy();
+    expect(
+      screen.getByRole('link', { name: /^Professionals\. Architects, designers/ }),
+    ).toBeTruthy();
     // Canvas is off: no Canvas door, and no search field or trade row on Home (70.1).
     expect(screen.queryByRole('link', { name: /^Canvas\./ })).toBeNull();
     expect(screen.queryByRole('search')).toBeNull();
@@ -255,7 +257,9 @@ describe('H-10 Home, door tiles (70.1)', () => {
     });
     show(<HomeownerHome />);
     await flush();
-    expect(screen.getByRole('link', { name: 'Pro 1, Interior Designer, verified, sample' })).toBeTruthy();
+    expect(
+      screen.getByRole('link', { name: 'Pro 1, Interior Designer, verified, sample' }),
+    ).toBeTruthy();
     expect(screen.getAllByText('Sample')).toHaveLength(1);
   });
 

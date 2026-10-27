@@ -160,6 +160,7 @@ const card = (n: number, name = `Pro ${n}`) => ({
   cover: null,
   verified_at: '2026-08-12T05:30:00.000Z',
   first_reply_median_s: null,
+  is_sample: false,
 });
 const ORDERING = 'We show only professionals Tatva has verified.\nNo one pays to appear higher.';
 const list = (

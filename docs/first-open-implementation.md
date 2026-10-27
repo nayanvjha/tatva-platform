@@ -52,3 +52,20 @@ Colours, thumbhash placeholders and pHash for the sample photos arrive from the 
 - Nothing was pushed or deployed and no Railway variable was set.
 - Installed app builds reject the new key (D-FO-06): ship the new builds with this API.
 - Homeowners on staging can still enquire to a sample; the sample never answers. `SAMPLE_CONTENT=remove` deletes those conversations.
+
+## Mobile
+
+| Area | Change |
+|---|---|
+| H-10 Home (`components/home/HomeownerHome.tsx`) | Rebuilt to prompt 70.1: greeting in display type (`Screen` `titleVariant`), purpose line, the H-04 area card until answered, the door tiles, one rail of compact cards bleeding right (See all from three), "How Tatva works". The search field and the trades row left Home (founder decision D3; search lives in Discover and Canvas). The bell is in the app bar. H-11 keeps "Pick up where you left off" first and shows the doors in their Small variant after it. |
+| FeatureTile (`components/home/FeatureTile.tsx`) | Kit `k-featuretile`: Lead 4:3, Pair 4:5, Band 16:9 and the Small ratios, bundled photograph, icon square, title and description on the image gradient, arrow circle; one link named "{title}. {description}". Photos `assets/home/professionals.jpg` and `canvas.jpg` are Tatva placeholder art (D2), never a professional's work. |
+| Doors shown | Professionals always (opens Discover). Canvas at full width 16:9 while Shop is not built (sheet "Shop not launched in a build"), only when `features.canvas` or `features.boards` is on (opens the Canvas tab). No Shop door. The Design with AI band waits for `features.ai`. |
+| Sample label | `SampleTag` (`components/Display.tsx`) on ProfessionalCard (name gains ", sample"), the profile, the project strip, IdeaTile and the Idea detail, read from `is_sample`. |
+| Quick fixes | Guest Account "Connected to Tatva. Server time" line is development only. Consent rows show plain summaries instead of "[Counsel text ...]" and the draft pill is gone (D5; summaries come only from the settled parts of the website privacy notice and D-RW-01). Delete account shows plain wording instead of the counsel placeholder tag and box. Welcome no longer says "shop" (D6). The professional Verification row opens `/pro/verification`. The Canvas tab opens on Ideas. |
+| Tests | `lib/home-h10.test.tsx` rewritten for the tile layout (doors, Canvas door with the flags, Sample tag, empty rail keeps tiles, loading, error, offline, slot order, H-11). Consent, delete-account and Welcome tests follow the new copy. Fixtures carry `is_sample`. |
+
+### Left for the next release
+
+- C-03 search cannot apply filters without typed text (audit 02): the search body needs two characters, so a filters-only apply must go to the feed query instead.
+- Professional tab bar with Account in a header avatar (D4).
+- The rest of the audit list in TATVA-DOCS/23-APP-UI-AUDIT (Canvas polish, Discover segment, messaging and Account gaps, B-04, B-07).

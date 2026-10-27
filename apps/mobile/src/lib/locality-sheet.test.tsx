@@ -7,6 +7,7 @@ import PlaceRedirect from '@/app/onboarding/homeowner/place';
 import { ToastProvider } from '@/components/Overlays';
 import type * as ApiModule from '@/lib/api';
 import { ApiError } from '@/lib/api';
+import { resetAppFlags } from '@/lib/boards';
 import { signInFlow } from '@/lib/sign-in-flow';
 
 // Tests live outside src/app so expo-router never treats them as routes.
@@ -135,6 +136,9 @@ describe('H-10 area prompt card', () => {
 
   it('stays hidden this session after "My area isn\'t listed"', () => {
     signInFlow.set({ areaPromptHidden: true });
+    // Home now reads /app/flags for its doors: start from the off answer and keep reads pending.
+    resetAppFlags();
+    mockRequest.mockImplementation(() => new Promise(() => undefined));
     show(<HomeScreen />);
     expect(screen.queryByRole('button', { name: 'Choose your area' })).toBeNull();
   });

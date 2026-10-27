@@ -113,7 +113,11 @@ describe('staging guard', () => {
   });
 });
 
-describe('seed, idempotency and remove', () => {
+// Each seed encodes 120 photos into five rungs; under `pnpm check` every package tests at once, so
+// these get more than the package's 30 s default.
+const SEED_TIMEOUT = 240_000;
+
+describe('seed, idempotency and remove', { timeout: SEED_TIMEOUT }, () => {
   it('writes verified, labelled samples whose photos reach Ideas', async () => {
     const r = await seedSampleContent(temp.sql, storage, TEST);
     expect(r).toMatchObject({ professionals: 15, created: 15 });
