@@ -96,6 +96,7 @@ const netinfo = () => require('@react-native-community/netinfo') as { __emit: (s
 
 const idea = (n: number): IdeaList['data'][number] => ({
   id: uuid(0x200 + n),
+  is_sample: false,
   project_id: uuid(0x300),
   project_title: 'Warm kitchen',
   professional: { id: uuid(0x400), slug: 'kavya-rao', display_name: 'Kavya Rao', verified: true },

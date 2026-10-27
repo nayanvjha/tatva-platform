@@ -194,6 +194,7 @@ const ideaItem = (n: number, over: Partial<BoardItem> = {}): BoardItem => ({
   kind: 'idea',
   state: 'ok',
   sort_order: n,
+  is_sample: false,
   idea: {
     portfolio_image_id: uuid(0x200 + n),
     project_id: uuid(0x300),

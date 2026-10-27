@@ -220,6 +220,7 @@ const ideaImage = (n: number) => ({
 });
 const idea = (n: number): IdeaList['data'][number] => ({
   id: uuid(0x200 + n),
+  is_sample: false,
   project_id: uuid(0x300),
   project_title: 'Warm kitchen, Sector 56',
   professional: PRO,

@@ -461,6 +461,7 @@ describe('H-32 profile', () => {
       cover: null,
       verified_at: AT,
       first_reply_median_s: null,
+      is_sample: false,
     });
     show(<ProfileScreen />);
     await flush();
