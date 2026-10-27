@@ -6,10 +6,16 @@ import {
   HttpCode,
   Param,
   ParseUUIDPipe,
+  Patch,
   Post,
   Req,
 } from '@nestjs/common';
 import {
+  AdminHide,
+  AdminReportDecision,
+  AdminReportPatch,
+  AdminReportsQuery,
+  AdminRestore,
   AdminRevealRequest,
   AdminUserSearch,
   AdminUsersQuery,
@@ -17,6 +23,12 @@ import {
   ReinstateUser,
   SuspendUser,
   type AdminDashboard,
+  type AdminHideResult,
+  type AdminReportCase,
+  type AdminReportDecisionResult,
+  type AdminReportList,
+  type AdminReportSummary,
+  type AdminRestoreResult,
   type AdminPersonRecord,
   type AdminRevealResult,
   type AdminUserList,
@@ -26,7 +38,7 @@ import {
   type RevokeSessionsResult,
   type SuspendResult,
 } from '@tatva/contracts';
-import { rolesFor } from '@tatva/core';
+import { DECISION_REASON_LEVEL, rolesFor } from '@tatva/core';
 import type { Request } from 'express';
 import { Access } from '../../common/access/access.decorator';
 import { CurrentStaff, type StaffActor } from '../../common/access/current-user.decorator';
@@ -36,17 +48,19 @@ import { RateLimit } from '../../common/rate-limit/rate-limit.decorator';
 import { ZodPipe } from '../../common/validation/zod.pipe';
 import { AccountActionsService } from './account-actions.service';
 import { DashboardService } from './dashboard.service';
+import { ModerationService } from './moderation.service';
 import { PeopleService } from './people.service';
+import { ReportsAdminService } from './reports-admin.service';
 
 const uuid = new ParseUUIDPipe({ exceptionFactory: () => new ApiError('NOT_FOUND') });
 
 /** `@Access` for a route, with the staff roles read from the matrix in `@tatva/core` (P14-PLAN §5). */
-const staff = (method: 'GET' | 'POST', path: string) =>
+const staff = (method: 'GET' | 'POST' | 'PATCH', path: string) =>
   Access({ realm: 'admin', auth: 'staff', staffRoles: rolesFor(method, path) });
 
 /**
  * A16 Admin operations, Today and People (08 §4.3.1, §4.5.1 to §4.5.4; ADM-02, ADM-04, ADM-25).
- * Built in phase 7.2; account actions joined in 7.3; reports (7.4) and maintenance (7.5) follow.
+ * Built in phase 7.2; account actions joined in 7.3, reports and moderation in 7.4; maintenance (7.5) follows.
  */
 @Controller('admin')
 export class AdminOpsController {
@@ -54,6 +68,8 @@ export class AdminOpsController {
     private readonly dashboard: DashboardService,
     private readonly people: PeopleService,
     private readonly actions: AccountActionsService,
+    private readonly reports: ReportsAdminService,
+    private readonly moderation: ModerationService,
   ) {}
 
   /** ADM-02 counts; not audited (counts only, 12 §3.2). */
@@ -166,5 +182,75 @@ export class AdminOpsController {
   ): Promise<PublishingResult> {
     const reason = readActionReason(req, body.action === 'suspend' ? 'C2' : 'C1');
     return this.actions.publishing(actor, id, body, reason);
+  }
+
+  /** ADM-21 queue (08 §4.6.1): every staff role; counts and ids only, so not audited. */
+  @Get('reports')
+  @staff('GET', '/admin/reports')
+  @Header('Cache-Control', 'no-store')
+  reportList(@CurrentStaff() actor: StaffActor, @Req() req: Request): Promise<AdminReportList> {
+    return this.reports.list(actor, new ZodPipe(AdminReportsQuery).transform(req.query));
+  }
+
+  /** ADM-26 case: `X-Access-Reason`, audited `report.read_private` before the answer. */
+  @Get('reports/:id')
+  @staff('GET', '/admin/reports/{id}')
+  @Header('Cache-Control', 'no-store')
+  reportCase(
+    @CurrentStaff() actor: StaffActor,
+    @Param('id', uuid) id: string,
+    @AccessReason() reason: string,
+  ): Promise<AdminReportCase> {
+    return this.reports.case(actor, id, reason);
+  }
+
+  /** Take, assign or re-rate (08 §4.6.3); Support may not change severity. */
+  @Patch('reports/:id')
+  @staff('PATCH', '/admin/reports/{id}')
+  reportPatch(
+    @CurrentStaff() actor: StaffActor,
+    @Param('id', uuid) id: string,
+    @ActionReason('R') reason: string,
+    @Body(new ZodPipe(AdminReportPatch)) body: AdminReportPatch,
+  ): Promise<AdminReportSummary> {
+    return this.reports.patch(actor, id, body, reason);
+  }
+
+  /** 08 §4.6.4: R to dismiss, C1 to hide or warn, C2 to suspend (read after the body). */
+  @Post('reports/:id/decision')
+  @HttpCode(200)
+  @staff('POST', '/admin/reports/{id}/decision')
+  reportDecision(
+    @CurrentStaff() actor: StaffActor,
+    @Param('id', uuid) id: string,
+    @Req() req: Request,
+    @Body(new ZodPipe(AdminReportDecision)) body: AdminReportDecision,
+  ): Promise<AdminReportDecisionResult> {
+    const reason = readActionReason(req, DECISION_REASON_LEVEL[body.action]);
+    return this.reports.decide(actor, id, body, reason);
+  }
+
+  /** Hide a project or photo outside a report (08 §4.6.6); Ops and Super admin. */
+  @Post('moderation/hide')
+  @HttpCode(200)
+  @staff('POST', '/admin/moderation/hide')
+  hide(
+    @CurrentStaff() actor: StaffActor,
+    @ActionReason('C1') reason: string,
+    @Body(new ZodPipe(AdminHide)) body: AdminHide,
+  ): Promise<AdminHideResult> {
+    return this.moderation.hide(actor, body, reason);
+  }
+
+  /** Restore hidden or held content (08 §4.6.7); Ops and Super admin only (MVP-D-079). */
+  @Post('moderation/restore')
+  @HttpCode(200)
+  @staff('POST', '/admin/moderation/restore')
+  restore(
+    @CurrentStaff() actor: StaffActor,
+    @ActionReason('C1') reason: string,
+    @Body(new ZodPipe(AdminRestore)) body: AdminRestore,
+  ): Promise<AdminRestoreResult> {
+    return this.moderation.restore(actor, body, reason);
   }
 }
