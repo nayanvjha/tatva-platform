@@ -1,4 +1,14 @@
-import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  Query,
+  Req,
+} from '@nestjs/common';
 import {
   AdminReviewQuery,
   ModerationDecision,
@@ -6,10 +16,12 @@ import {
   type AdminReviewList,
   type ModerationDecisionResult,
 } from '@tatva/contracts';
+import { rolesFor } from '@tatva/core';
+import type { Request } from 'express';
 import { Access } from '../../common/access/access.decorator';
 import { CurrentStaff, type StaffActor } from '../../common/access/current-user.decorator';
 import { ApiError } from '../../common/errors/api-error';
-import { AccessReason, ActionReason } from '../../common/http/action-reason';
+import { AccessReason, readActionReason } from '../../common/http/action-reason';
 import { ZodPipe } from '../../common/validation/zod.pipe';
 import { AdminFilesService } from './admin-files.service';
 
@@ -27,16 +39,26 @@ export class AdminFilesController {
     return this.files.reviewQueue(query);
   }
 
-  /** Approve or remove a waiting cover or portfolio image (D-RW-04); ops and super admin only. */
+  /**
+   * Approve or remove a waiting cover or portfolio image (D-RW-04). The ADM-21 Held images tab
+   * decides through this same route (C-3, D-P14-09): Support may remove a held image, never
+   * approve one (approving an automatically flagged image is a restore, MVP-D-079). R to approve,
+   * C1 to remove (08 §5 row 23).
+   */
   @Post(':id/moderation')
   @HttpCode(200)
-  @Access({ realm: 'admin', auth: 'staff', staffRoles: ['ops', 'super_admin'] })
+  @Access({
+    realm: 'admin',
+    auth: 'staff',
+    staffRoles: rolesFor('POST', '/admin/files/{id}/moderation'),
+  })
   decide(
     @CurrentStaff() staff: StaffActor,
     @Param('id', uuid) id: string,
-    @ActionReason('R') reason: string,
+    @Req() req: Request,
     @Body(new ZodPipe(ModerationDecision)) body: ModerationDecision,
   ): Promise<ModerationDecisionResult> {
+    const reason = readActionReason(req, body.decision === 'remove' ? 'C1' : 'R');
     return this.files.decide(staff, id, body, reason);
   }
 

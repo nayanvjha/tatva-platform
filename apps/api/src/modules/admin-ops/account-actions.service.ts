@@ -91,89 +91,109 @@ export class AccountActionsService {
     body: SuspendUser,
     reason: string,
   ): Promise<SuspendResult> {
-    return this.db.db.transaction(async (tx) => {
-      const user = await this.subject(tx, staff, userId);
-      if (user.status !== 'active') {
-        throw new ApiError('INVALID_STATE', { status: user.status });
-      }
-      // Counted before the change: what the member loses is what was public a moment ago.
-      const radius = (await one<{
-        conversations: number;
-        projects: number;
-        profile: boolean;
-      }>(
-        tx,
-        sql`
-          SELECT (SELECT count(*)::int FROM conversations c
-                    LEFT JOIN professionals p ON p.id = c.professional_id
-                   WHERE c.status IN ('new', 'active')
-                     AND (c.homeowner_user_id = ${userId} OR p.user_id = ${userId})) AS conversations,
-                 (SELECT count(*)::int FROM portfolio_projects pp
-                    JOIN professionals pr ON pr.id = pp.professional_id
-                    JOIN users u ON u.id = pr.user_id
-                   WHERE pr.user_id = ${userId}
-                     AND ${sql.raw(projectPublicSql('pp', 'pr', 'u'))}) AS projects,
-                 EXISTS (SELECT 1 FROM professionals pr JOIN users u ON u.id = pr.user_id
-                          WHERE pr.user_id = ${userId}
-                            AND ${sql.raw(professionalPublicSql('pr', 'u'))}) AS profile`,
-      ))!;
+    return this.db.db.transaction(
+      async (tx) => (await this.suspendWithin(tx, staff, userId, body, reason, null)).result,
+    );
+  }
 
-      const [after] = (await tx.execute(sql`
-        UPDATE users SET status = 'suspended', suspended_at = now(),
-                         suspension_reason_code = ${body.reason_code}
-         WHERE id = ${userId}
-         RETURNING suspended_at`)) as unknown as { suspended_at: Date }[];
-      const suspendedAt = new Date(after!.suspended_at);
-      // Every session ends and the devices go with them (D-P14-21); never restored by reinstate.
-      const sessionsRevoked = await this.sessions.revokeAll(userId, 'suspended', tx);
-      // The suspension code goes on the action as it is: the enum holds the subset (D-P14-18 dropped).
-      const action = await this.moderationAction(tx, staff, {
-        subjectUserId: userId,
-        targetType: 'user',
-        targetId: userId,
-        action: 'suspend',
-        reasonCode: body.reason_code,
-        note: body.note,
-      });
-      const blastRadius = {
-        sessions_revoked: sessionsRevoked,
-        open_conversations: radius.conversations,
-        published_projects_hidden: radius.projects,
-        public_profile_hidden: radius.profile,
-      };
-      await this.audit.write(tx, {
-        actor: { actorType: 'staff', actorId: staff.staffId, reason },
-        action: 'user.suspend',
-        entityType: 'user',
-        entityId: userId,
-        before: { status: 'active', suspended_at: null, suspension_reason_code: null },
-        after: {
-          status: 'suspended',
-          suspended_at: suspendedAt.toISOString(),
-          suspension_reason_code: body.reason_code,
-          moderation_action_id: action,
-          blast_radius: blastRadius,
-        },
-      });
-      await this.notifications.emit(tx, {
-        userId,
-        copy: NTF.suspended(body.reason_code),
-        entity: { type: 'user', id: userId },
-        dedupeKey: `ntf35:${action}`,
-      });
-      await this.events.write(tx, { staffId: staff.staffId }, 'user_suspended', {
-        subject_user_id: userId,
-        reason_code: body.reason_code,
-        is_from_report: false,
-        is_professional: user.is_professional,
-      });
-      return {
+  /**
+   * The suspension effects inside the caller's transaction, so a report decision (08 §4.6.4)
+   * writes exactly what the account action writes, plus the report id on the moderation action
+   * and `is_from_report` on the event. Returns the moderation action id with the result.
+   */
+  async suspendWithin(
+    tx: Tx,
+    staff: StaffActor,
+    userId: string,
+    body: SuspendUser,
+    reason: string,
+    reportId: string | null,
+  ): Promise<{ result: SuspendResult; actionId: string }> {
+    const user = await this.subject(tx, staff, userId);
+    if (user.status !== 'active') {
+      throw new ApiError('INVALID_STATE', { status: user.status });
+    }
+    // Counted before the change: what the member loses is what was public a moment ago.
+    const radius = (await one<{
+      conversations: number;
+      projects: number;
+      profile: boolean;
+    }>(
+      tx,
+      sql`
+        SELECT (SELECT count(*)::int FROM conversations c
+                  LEFT JOIN professionals p ON p.id = c.professional_id
+                 WHERE c.status IN ('new', 'active')
+                   AND (c.homeowner_user_id = ${userId} OR p.user_id = ${userId})) AS conversations,
+               (SELECT count(*)::int FROM portfolio_projects pp
+                  JOIN professionals pr ON pr.id = pp.professional_id
+                  JOIN users u ON u.id = pr.user_id
+                 WHERE pr.user_id = ${userId}
+                   AND ${sql.raw(projectPublicSql('pp', 'pr', 'u'))}) AS projects,
+               EXISTS (SELECT 1 FROM professionals pr JOIN users u ON u.id = pr.user_id
+                        WHERE pr.user_id = ${userId}
+                          AND ${sql.raw(professionalPublicSql('pr', 'u'))}) AS profile`,
+    ))!;
+
+    const [after] = (await tx.execute(sql`
+      UPDATE users SET status = 'suspended', suspended_at = now(),
+                       suspension_reason_code = ${body.reason_code}
+       WHERE id = ${userId}
+       RETURNING suspended_at`)) as unknown as { suspended_at: Date }[];
+    const suspendedAt = new Date(after!.suspended_at);
+    // Every session ends and the devices go with them (D-P14-21); never restored by reinstate.
+    const sessionsRevoked = await this.sessions.revokeAll(userId, 'suspended', tx);
+    // The suspension code goes on the action as it is: the enum holds the subset (D-P14-18 dropped).
+    const action = await this.moderationAction(tx, staff, {
+      subjectUserId: userId,
+      targetType: 'user',
+      targetId: userId,
+      action: 'suspend',
+      reasonCode: body.reason_code,
+      note: body.note,
+      reportId,
+    });
+    const blastRadius = {
+      sessions_revoked: sessionsRevoked,
+      open_conversations: radius.conversations,
+      published_projects_hidden: radius.projects,
+      public_profile_hidden: radius.profile,
+    };
+    await this.audit.write(tx, {
+      actor: { actorType: 'staff', actorId: staff.staffId, reason },
+      action: 'user.suspend',
+      entityType: 'user',
+      entityId: userId,
+      before: { status: 'active', suspended_at: null, suspension_reason_code: null },
+      after: {
+        status: 'suspended',
+        suspended_at: suspendedAt.toISOString(),
+        suspension_reason_code: body.reason_code,
+        moderation_action_id: action,
+        blast_radius: blastRadius,
+      },
+    });
+    await this.notifications.emit(tx, {
+      userId,
+      copy: NTF.suspended(body.reason_code),
+      entity: { type: 'user', id: userId },
+      dedupeKey: `ntf35:${action}`,
+    });
+    await this.events.write(tx, { staffId: staff.staffId }, 'user_suspended', {
+      subject_user_id: userId,
+      reason_code: body.reason_code,
+      is_from_report: reportId !== null,
+      is_professional: user.is_professional,
+    });
+    return {
+      actionId: action,
+      result: {
         user_id: userId,
         status: 'suspended' as const,
         suspended_at: suspendedAt.toISOString(),
         blast_radius: blastRadius,
-      };
-    });
+      },
+    };
   }
 
   async reinstate(
@@ -445,24 +465,27 @@ export class AccountActionsService {
     return at;
   }
 
-  private async moderationAction(
+  /** One staff `moderation_actions` row (07 §3.12); the id goes on the audit row and the notice key. */
+  async moderationAction(
     tx: Tx,
     staff: { staffId: string },
     input: {
-      subjectUserId: string;
-      targetType: 'user' | 'professional';
+      subjectUserId: string | null;
+      targetType: string;
       targetId: string;
-      action: 'suspend' | 'reinstate' | 'suspend_publishing' | 'reinstate_publishing';
+      action: string;
       reasonCode: string;
       note: string;
+      reportId?: string | null;
     },
   ): Promise<string> {
     const row = await one<{ id: string }>(
       tx,
       sql`
         INSERT INTO moderation_actions
-               (source, staff_id, subject_user_id, target_type, target_id, action, reason_code, note)
-        VALUES ('staff', ${staff.staffId}, ${input.subjectUserId},
+               (report_id, source, staff_id, subject_user_id, target_type, target_id, action,
+                reason_code, note)
+        VALUES (${input.reportId ?? null}, 'staff', ${staff.staffId}, ${input.subjectUserId},
                 ${input.targetType}::moderation_target, ${input.targetId},
                 ${input.action}::moderation_action_type,
                 ${input.reasonCode}::moderation_reason_code, ${input.note})

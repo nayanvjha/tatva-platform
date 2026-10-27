@@ -8,7 +8,7 @@ import type {
   ModerationDecisionResult,
 } from '@tatva/contracts';
 import { ntf33FileDedupeKey, ntf33PortfolioPhotoHidden } from '@tatva/core';
-import { type DbHandle, schema, withholdPortfolioImage } from '@tatva/db';
+import { type DbHandle, reopenPortfolioProject, schema, withholdPortfolioImage } from '@tatva/db';
 import type { Storage } from '@tatva/storage';
 import { and, asc, eq, exists, inArray, isNull, or, sql } from 'drizzle-orm';
 import type { StaffActor } from '../../common/access/current-user.decorator';
@@ -254,6 +254,13 @@ export class AdminFilesService {
       ) {
         throw new ApiError('INVALID_STATE');
       }
+      // Support removes held (flagged) images only (D-P14-09); approving is Ops work.
+      if (
+        staff.role === 'support' &&
+        (body.decision !== 'remove' || current.moderationStatus !== 'flagged')
+      ) {
+        throw new ApiError('STAFF_ROLE_REQUIRED');
+      }
       await tx.update(schema.files).set({ moderationStatus: next }).where(eq(schema.files.id, id));
       await this.audit.write(tx, {
         actor: { actorType: 'staff', actorId: staff.staffId, reason },
@@ -263,7 +270,9 @@ export class AdminFilesService {
         before: { moderation_status: current.moderationStatus },
         after: { moderation_status: next },
       });
-      if (current.purpose === 'portfolio') await this.portfolioEffects(tx, id, next);
+      if (current.purpose === 'portfolio') {
+        await this.portfolioEffects(tx, id, next, current.moderationStatus === 'flagged');
+      }
       return { file_id: id, moderation_status: next };
     });
   }
@@ -289,8 +298,9 @@ export class AdminFilesService {
 
   /**
    * Portfolio effects of a staff decision, in the decision's transaction (addendum B4):
-   * - approve: the photo is ready; completeness is recomputed. Nothing is published, and a held
-   *   project stays held (staff release is P14) (D-P6-24, D-P6-57).
+   * - approve: the photo is ready; completeness is recomputed. Approving a held (flagged) photo
+   *   releases its held project when nothing else holds it (P14, D-P14-48); approving a photo that
+   *   was only waiting for review publishes nothing (D-P6-24, D-P6-57).
    * - remove: the shared hold rule (a published project left with no ready photo is held and
    *   audited), the stored cover moves to the next ready photo, one in-app NTF-33 row without the
    *   staff reason (D-P6-25), and completeness.
@@ -299,10 +309,12 @@ export class AdminFilesService {
     tx: Tx,
     fileId: string,
     next: 'approved' | 'removed',
+    wasHeld: boolean,
   ): Promise<void> {
     const images = await tx
       .select({
         id: schema.portfolioImages.id,
+        projectId: schema.portfolioImages.projectId,
         professionalId: schema.portfolioProjects.professionalId,
       })
       .from(schema.portfolioImages)
@@ -316,6 +328,12 @@ export class AdminFilesService {
     const professionals = new Set<string>();
     for (const image of images) {
       professionals.add(image.professionalId);
+      // P14 (08 §4.6.5): approving a held photo releases a project the hold put on review, when
+      // nothing else holds it (`reopenPortfolioProject`, D-P14-48). A photo simply waiting for
+      // review never held its project, so its approval changes nothing (D-P6-24).
+      if (next === 'approved' && wasHeld) {
+        await reopenPortfolioProject(runnerOf(tx), image.projectId, { force: false });
+      }
       if (next !== 'removed') continue;
       const result = await withholdPortfolioImage(runnerOf(tx), image.id, { moveCover: true });
       if (!result) continue;

@@ -94,6 +94,23 @@ export const NTF = {
     body: null,
     deepLink: '/account',
   }),
+  /**
+   * NTF-33 after a staff hide decision on a message, a shared board or an AI design (11 NTF-33
+   * "A {content_type} you posted was hidden. Reason: {reason_text}."). Projects use NTF-15 and
+   * portfolio photos the P6 copy in `@tatva/core`. Codes are worded, never shown (12 §5.5).
+   */
+  contentHidden: (
+    kind: 'message' | 'board' | 'AI design',
+    reasonCode: string,
+    deepLink: string | null,
+  ): InAppCopy => ({
+    code: 'NTF-33',
+    group: 'verification',
+    priority: 'critical',
+    title: `A ${kind} you ${kind === 'message' ? 'sent' : kind === 'board' ? 'shared' : 'made'} was hidden. Reason: ${reasonText(reasonCode)}.`,
+    body: null,
+    deepLink,
+  }),
   /** Visible behind A-17; the push wording is in `@tatva/core` push.ts. */
   suspended: (reasonCode: string): InAppCopy => ({
     code: 'NTF-35',
