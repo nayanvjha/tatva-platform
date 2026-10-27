@@ -327,3 +327,19 @@ Records every contract change with date and reason (08 §1.18).
 - Errors `AI_LIMIT_REACHED` 429, `AI_POLICY_BLOCKED` 422, `AI_CONSENT_REQUIRED` 403,
   `AI_PHOTO_UNCLEAR` 422, `AI_PHOTO_REFUSED` 422, `AI_DISABLED` 503, `AI_RUN_IN_PROGRESS` 409,
   `AI_RUN_NOT_CANCELLABLE` 409, `AI_RUN_NOT_FOUND` 404.
+
+## 0.33.0 (27 October 2026, P14 admin operations, phase 7.1)
+
+- `admin-ops.ts` (08 §4.3, §4.5, §4.6, §4.12): `AdminDashboard`; `AdminUsersQuery` (filters only, no
+  free text: 10 C-5), `AdminUserSearch` (exactly one of phone, name, user_id), `AdminUserList`,
+  `AdminPersonRecord` (full and Support scope; masked phone "+91 XXXXX X3210"), `AdminRevealRequest` and
+  `AdminRevealResult`; `SuspendUser`, `SuspendResult`, `ReinstateUser`, `ReinstateResult`,
+  `RevokeSessionsResult`, `PublishingAction`, `PublishingResult`; `AdminReportsQuery`,
+  `AdminModerationQueueItem` (report and held image), `AdminReportList`, `AdminReportCase` (user, message
+  excerpt, project, photo, board, AI output), `AdminReportPatch`, `AdminReportDecision` (reason code paired
+  with the action), `AdminReportDecisionResult`, `AdminHide`, `AdminRestore`; `ModerationReasonCode`,
+  `SuspensionReasonCode`, `ModerationSlaHoursSetting`.
+- OpenAPI: 17 staff operations under `staffSession` (`registerAdminOps`). The held-image decision stays at
+  `POST /admin/files/{id}/moderation` (D-P14-09).
+- Server events `admin_login`, `user_suspended`, `user_reinstated`, `report_decided`,
+  `data_request_resolved` (13 §2.3.10), never forwarded; actor kind `staff_or_system` for data requests.

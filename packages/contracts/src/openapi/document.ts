@@ -2,6 +2,7 @@ import { OpenAPIRegistry, OpenApiGeneratorV31 } from '@asteasolutions/zod-to-ope
 import { ErrorEnvelope } from '../envelope';
 import { AppFlags, AppStatus, HealthLive, HealthReady } from '../platform';
 import { TagList } from '../taxonomy';
+import { registerAdminOps } from './admin-ops';
 import { registerBoards } from './boards';
 import { registerConversations } from './conversations';
 import { registerDiscovery } from './discovery';
@@ -115,6 +116,7 @@ export function buildOpenApiDocument(version = '0.1.0') {
   registerNotifications(registry, { error, requestIdHeader });
   registerBoards(registry, { error, requestIdHeader });
   registerIdeas(registry, { error, requestIdHeader });
+  registerAdminOps(registry, { error, requestIdHeader });
 
   return new OpenApiGeneratorV31(registry.definitions).generateDocument({
     openapi: '3.1.0',

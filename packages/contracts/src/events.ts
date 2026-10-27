@@ -440,6 +440,61 @@ export const SERVER_EVENT_PROPS = {
     .strict(),
   /** MB-7 (21/12 M-02): the first page of an Ideas search; never the text. */
   ideas_search_results: z.object({ result_count: count, chip_count: count }).strict(),
+  /**
+   * P14 staff events (13 §2.3.10 and §2.3.7): written with a staff actor, never forwarded
+   * (`analytics_staff_ck`). Notes, emails and phone numbers are never props.
+   */
+  admin_login: z.object({ is_first_2fa_enrolment: z.boolean() }).strict(),
+  user_suspended: z
+    .object({
+      subject_user_id: id,
+      reason_code: z.enum([
+        'fake_identity',
+        'abuse',
+        'spam',
+        'copyright_repeat',
+        'fraud_suspected',
+        'verification_revoked',
+        'other',
+      ]),
+      is_from_report: z.boolean(),
+      is_professional: z.boolean(),
+    })
+    .strict(),
+  user_reinstated: z.object({ subject_user_id: id, days_suspended: count }).strict(),
+  report_decided: z
+    .object({
+      report_id: id,
+      target_type: z.enum([
+        'user',
+        'message',
+        'portfolio_project',
+        'portfolio_image',
+        'board',
+        'ai_output',
+      ]),
+      reason: z.enum(['spam', 'abuse', 'fake', 'copyright', 'inappropriate', 'other']),
+      action: z.enum(['dismiss', 'hide', 'warn', 'suspend']),
+      hours_since_created: count,
+    })
+    .strict(),
+  /** Staff (CLI `data:resolve`) or the worker (`resolved_by = system`); 13 §2.3.10. */
+  data_request_resolved: z
+    .object({
+      request_id: id,
+      kind: z.enum(['deletion', 'export']),
+      resolution: z.enum([
+        'completed',
+        'cancelled',
+        'resume',
+        'legal_hold',
+        'completed_manually',
+        'regenerated',
+      ]),
+      resolved_by: z.enum(['staff', 'system']),
+      days_open: count,
+    })
+    .strict(),
 } as const;
 
 export type ServerEventName = keyof typeof SERVER_EVENT_PROPS;
@@ -473,6 +528,11 @@ export const SERVER_EVENT_ENTITY: Record<ServerEventName, string | null> = {
   shared_board_opened: 'board_id',
   idea_impression: null,
   ideas_search_results: null,
+  admin_login: null,
+  user_suspended: null,
+  user_reinstated: null,
+  report_decided: 'report_id',
+  data_request_resolved: 'request_id',
 };
 
 /**
@@ -481,7 +541,7 @@ export const SERVER_EVENT_ENTITY: Record<ServerEventName, string | null> = {
  */
 export const SERVER_EVENT_ACTOR: Record<
   ServerEventName,
-  'user' | 'staff' | 'system' | 'guest' | 'viewer'
+  'user' | 'staff' | 'system' | 'guest' | 'viewer' | 'staff_or_system'
 > = {
   portfolio_created: 'user',
   portfolio_image_added: 'user',
@@ -510,6 +570,12 @@ export const SERVER_EVENT_ACTOR: Record<
   /** `viewer`: guests read Ideas too; a guest row stores no user id. */
   idea_impression: 'viewer',
   ideas_search_results: 'viewer',
+  admin_login: 'staff',
+  user_suspended: 'staff',
+  user_reinstated: 'staff',
+  report_decided: 'staff',
+  /** `staff_or_system`: resolved by staff from the CLI, or by the worker after grace (13 §2.3.10). */
+  data_request_resolved: 'staff_or_system',
 };
 
 /** Server events kept inside Tatva (`forward_state = never`): staff work is not product analytics. */
@@ -517,4 +583,9 @@ export const SERVER_EVENTS_NEVER_FORWARDED: ReadonlySet<ServerEventName> = new S
   'verification_decided',
   'lead_submitted',
   'notification_sent',
+  'admin_login',
+  'user_suspended',
+  'user_reinstated',
+  'report_decided',
+  'data_request_resolved',
 ]);

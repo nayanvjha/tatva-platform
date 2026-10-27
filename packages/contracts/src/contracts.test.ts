@@ -73,10 +73,25 @@ describe('schemas', () => {
 });
 
 describe('openapi', () => {
-  it('generates a 3.1 document with the P1, P6, P7, P8, P9, P10, P11, MB-2, MB-3, MB-4 and MB-5 paths', () => {
+  it('generates a 3.1 document with the P1, P6, P7, P8, P9, P10, P11, MB-2, MB-3, MB-4, MB-5 and P14 paths', () => {
     const doc = buildOpenApiDocument();
     expect(doc.openapi).toBe('3.1.0');
     expect(Object.keys(doc.paths ?? {}).sort()).toEqual([
+      '/admin/dashboard',
+      '/admin/moderation/hide',
+      '/admin/moderation/restore',
+      '/admin/professionals/{id}/publishing',
+      '/admin/reports',
+      '/admin/reports/{id}',
+      '/admin/reports/{id}/decision',
+      '/admin/settings/maintenance',
+      '/admin/users',
+      '/admin/users/search',
+      '/admin/users/{id}',
+      '/admin/users/{id}/reinstate',
+      '/admin/users/{id}/reveal',
+      '/admin/users/{id}/sessions/revoke',
+      '/admin/users/{id}/suspend',
       '/admin/verifications',
       '/admin/verifications/{id}',
       '/admin/verifications/{id}/coa-check',
