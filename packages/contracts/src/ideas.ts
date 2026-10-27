@@ -128,6 +128,8 @@ export const Idea = z
     is_main: z.boolean(),
     pair: ImagePair.nullable(),
     published_at: isoInstant,
+    /** First-open (0.33.0, D-FO-01): a labelled staging sample; the app and web show "Sample". */
+    is_sample: z.boolean(),
   })
   .strict();
 export type Idea = z.infer<typeof Idea>;

@@ -4334,6 +4334,9 @@
                     "null"
                   ],
                   "minimum": 0
+                },
+                "is_sample": {
+                  "type": "boolean"
                 }
               },
               "required": [
@@ -4347,7 +4350,8 @@
                 "years_experience",
                 "cover",
                 "verified_at",
-                "first_reply_median_s"
+                "first_reply_median_s",
+                "is_sample"
               ],
               "additionalProperties": false
             }
@@ -4967,6 +4971,9 @@
               "reported_at"
             ],
             "additionalProperties": false
+          },
+          "is_sample": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -4987,7 +4994,8 @@
           "first_reply_median_s",
           "projects",
           "share_url",
-          "viewer"
+          "viewer",
+          "is_sample"
         ],
         "additionalProperties": false
       },
@@ -5283,6 +5291,9 @@
               "reported_at"
             ],
             "additionalProperties": false
+          },
+          "is_sample": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -5297,7 +5308,8 @@
           "professional",
           "images",
           "cover_image_id",
-          "viewer"
+          "viewer",
+          "is_sample"
         ],
         "additionalProperties": false
       },
@@ -5507,6 +5519,9 @@
                         "null"
                       ],
                       "minimum": 0
+                    },
+                    "is_sample": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -5520,7 +5535,8 @@
                     "years_experience",
                     "cover",
                     "verified_at",
-                    "first_reply_median_s"
+                    "first_reply_median_s",
+                    "is_sample"
                   ],
                   "additionalProperties": false
                 },
@@ -8674,6 +8690,9 @@
                 "created_at": {
                   "type": "string",
                   "format": "date-time"
+                },
+                "is_sample": {
+                  "type": "boolean"
                 }
               },
               "required": [
@@ -8686,7 +8705,8 @@
                 "note_text",
                 "swatch",
                 "snapshot",
-                "created_at"
+                "created_at",
+                "is_sample"
               ],
               "additionalProperties": false
             }
@@ -9118,6 +9138,9 @@
                 "created_at": {
                   "type": "string",
                   "format": "date-time"
+                },
+                "is_sample": {
+                  "type": "boolean"
                 }
               },
               "required": [
@@ -9130,7 +9153,8 @@
                 "note_text",
                 "swatch",
                 "snapshot",
-                "created_at"
+                "created_at",
+                "is_sample"
               ],
               "additionalProperties": false
             }
@@ -9393,6 +9417,9 @@
               "created_at": {
                 "type": "string",
                 "format": "date-time"
+              },
+              "is_sample": {
+                "type": "boolean"
               }
             },
             "required": [
@@ -9405,7 +9432,8 @@
               "note_text",
               "swatch",
               "snapshot",
-              "created_at"
+              "created_at",
+              "is_sample"
             ],
             "additionalProperties": false
           },
@@ -9619,6 +9647,9 @@
           "created_at": {
             "type": "string",
             "format": "date-time"
+          },
+          "is_sample": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -9631,7 +9662,8 @@
           "note_text",
           "swatch",
           "snapshot",
-          "created_at"
+          "created_at",
+          "is_sample"
         ],
         "additionalProperties": false
       },
@@ -9969,6 +10001,9 @@
                 "published_at": {
                   "type": "string",
                   "format": "date-time"
+                },
+                "is_sample": {
+                  "type": "boolean"
                 }
               },
               "required": [
@@ -9982,7 +10017,8 @@
                 "caption",
                 "is_main",
                 "pair",
-                "published_at"
+                "published_at",
+                "is_sample"
               ],
               "additionalProperties": false
             }
@@ -10258,6 +10294,9 @@
             "type": "string",
             "format": "date-time"
           },
+          "is_sample": {
+            "type": "boolean"
+          },
           "colours": {
             "type": "array",
             "items": {
@@ -10362,6 +10401,7 @@
           "is_main",
           "pair",
           "published_at",
+          "is_sample",
           "colours",
           "position",
           "category",
@@ -10667,6 +10707,9 @@
                 "published_at": {
                   "type": "string",
                   "format": "date-time"
+                },
+                "is_sample": {
+                  "type": "boolean"
                 }
               },
               "required": [
@@ -10680,7 +10723,8 @@
                 "caption",
                 "is_main",
                 "pair",
-                "published_at"
+                "published_at",
+                "is_sample"
               ],
               "additionalProperties": false
             }
@@ -10971,6 +11015,9 @@
                 "published_at": {
                   "type": "string",
                   "format": "date-time"
+                },
+                "is_sample": {
+                  "type": "boolean"
                 }
               },
               "required": [
@@ -10984,7 +11031,8 @@
                 "caption",
                 "is_main",
                 "pair",
-                "published_at"
+                "published_at",
+                "is_sample"
               ],
               "additionalProperties": false
             },

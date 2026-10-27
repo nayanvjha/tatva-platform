@@ -327,3 +327,16 @@ Records every contract change with date and reason (08 §1.18).
 - Errors `AI_LIMIT_REACHED` 429, `AI_POLICY_BLOCKED` 422, `AI_CONSENT_REQUIRED` 403,
   `AI_PHOTO_UNCLEAR` 422, `AI_PHOTO_REFUSED` 422, `AI_DISABLED` 503, `AI_RUN_IN_PROGRESS` 409,
   `AI_RUN_NOT_CANCELLABLE` 409, `AI_RUN_NOT_FOUND` 404.
+
+## 0.33.0 (27 October 2026, first-open release: labelled sample content on staging)
+
+- `is_sample: boolean` (required) at the top level of `ProfessionalCard` (so also `ProfessionalList`
+  and `HomeFeed.near_you`), `ProfessionalProfile`, `PortfolioProjectPublic`, `Idea` (so also
+  `IdeaList`, `IdeaDetail`, `IdeasSearchResult` and `RelatedIdeas`) and `BoardItem` (true when the
+  item is an idea whose professional is a sample; false for every other kind). Backed by
+  `professionals.is_sample` (migration 0021). True only for the sample professionals the
+  staging-only seed writes (D-FO-01); the app and the web label those "Sample".
+- Installed builds that parse these shapes strictly reject the new key: ship the new app build with
+  the API that sends it (D-FO-06).
+- Numbering: an unmerged P14 branch also planned 0.33.0 and migration 0021; it renumbers at its
+  merge, as MB did in D-MB-M01.

@@ -154,6 +154,8 @@ export const ProfessionalCard = z
     cover: PublicImage.nullable(),
     verified_at: isoInstant,
     first_reply_median_s: z.number().int().min(0).nullable(),
+    /** First-open (0.33.0, D-FO-01): a labelled staging sample; the app and web show "Sample". */
+    is_sample: z.boolean(),
   })
   .strict();
 export type ProfessionalCard = z.infer<typeof ProfessionalCard>;
@@ -299,6 +301,8 @@ export const ProfessionalProfile = z
     projects: z.array(PublicProjectSummary),
     share_url: z.string().min(1),
     viewer: ProfileViewer.nullable(),
+    /** First-open (0.33.0, D-FO-01): a labelled staging sample; the app and web show "Sample". */
+    is_sample: z.boolean(),
   })
   .strict();
 export type ProfessionalProfile = z.infer<typeof ProfessionalProfile>;
@@ -356,6 +360,8 @@ export const PortfolioProjectPublic = z
     images: z.array(PublicProjectImage),
     cover_image_id: id.nullable(),
     viewer: ProjectViewer.nullable(),
+    /** First-open (0.33.0, D-FO-01): a labelled staging sample; the app and web show "Sample". */
+    is_sample: z.boolean(),
   })
   .strict();
 export type PortfolioProjectPublic = z.infer<typeof PortfolioProjectPublic>;

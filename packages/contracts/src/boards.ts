@@ -105,6 +105,8 @@ export const BoardItem = z
     swatch: Swatch.nullable(),
     snapshot: BoardSnapshot,
     created_at: isoInstant,
+    /** First-open (0.33.0, D-FO-01): the idea's professional is a labelled sample; false for other kinds. */
+    is_sample: z.boolean(),
   })
   .strict();
 export type BoardItem = z.infer<typeof BoardItem>;
