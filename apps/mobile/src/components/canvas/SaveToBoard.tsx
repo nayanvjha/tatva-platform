@@ -2,6 +2,7 @@ import { RoomType, type BoardCard as BoardCardData } from '@tatva/contracts';
 import { IdempotencyKeys, ROOM_LABEL } from '@tatva/core';
 import { router } from 'expo-router';
 import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { ApiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import {
   boardProblemOf,
@@ -78,7 +79,14 @@ export function useSaveToBoard(
   const [target, setTarget] = useState<SaveTarget | null>(null);
   const [boards, setBoards] = useState<BoardCardData[]>([]);
   const [loading, setLoading] = useState(false);
-  const [savedIn, setSavedIn] = useState<Set<string>>(new Set());
+  const [savedIn, setSavedInState] = useState<Set<string>>(new Set());
+  // Mirror of `savedIn` for writes that finish out of order (two quick unsaves): each one reads
+  // the latest set, not the one its render captured.
+  const savedInRef = useRef<Set<string>>(new Set());
+  const setSavedIn = (next: Set<string>) => {
+    savedInRef.current = next;
+    setSavedInState(next);
+  };
   // Item ids of this photo per board, learnt from saves or looked up for an unsave.
   const itemIds = useRef(new Map<string, string>());
   const [pending, setPending] = useState<Set<string>>(new Set());
@@ -134,7 +142,7 @@ export function useSaveToBoard(
       }
       setLastBoard(boardId);
       setChanged(true);
-      setSavedIn((s) => new Set(s).add(boardId));
+      setSavedIn(new Set(savedInRef.current).add(boardId));
       setSaved((s) => new Set(s).add(t.portfolioImageId));
       forgetBoard(boardId);
       setSaveKey((k) => k + 1);
@@ -151,12 +159,19 @@ export function useSaveToBoard(
       let itemId = itemIds.current.get(boardId);
       if (!itemId) itemId = (await findIdeaItem(boardId, t.portfolioImageId))?.id;
       // Already gone from that board (another device): only the row needs to follow.
-      if (itemId) await boardsApi.removeItem(boardId, itemId);
+      if (itemId) {
+        try {
+          await boardsApi.removeItem(boardId, itemId);
+        } catch (err) {
+          // A 404 means it was already removed (another device): the unsave stands.
+          if (!(err instanceof ApiError && err.status === 404)) throw err;
+        }
+      }
       itemIds.current.delete(boardId);
       forgetBoard(boardId);
       setChanged(true);
       setRemovedFrom(boardId);
-      const next = without(savedIn, boardId);
+      const next = without(savedInRef.current, boardId);
       setSavedIn(next);
       setResult(next.size === 0 ? 'removed' : 'saved');
       if (next.size === 0) setSaved((p) => without(p, t.portfolioImageId));
@@ -181,6 +196,7 @@ export function useSaveToBoard(
     setChanged(false);
     setLimit(undefined);
     setPending(new Set());
+    setSavedIn(new Set());
     itemIds.current = new Map();
     setVisible(true);
     if (guest) return;

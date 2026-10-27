@@ -752,6 +752,54 @@ describe('C-04 save sheet from H-34 (T14)', () => {
     expect(deleted).toBe(true);
   });
 
+  it('two quick unsaves both stick, even when the first finishes last', async () => {
+    saveRoutes(null, [B1, B2]);
+    const ideaOn = (board: string, n: number) => () =>
+      detail({ id: board, items: [ideaItem(1, { id: uuid(n), board_id: board })] });
+    routes[`GET /boards/${B1}`] = ideaOn(B1, 0x131);
+    routes[`GET /boards/${B2}`] = ideaOn(B2, 0x132);
+    let finishFirst: (v: unknown) => void = () => undefined;
+    routes[`DELETE /boards/${B1}/items/${uuid(0x131)}`] = () =>
+      new Promise((r) => (finishFirst = r));
+    routes[`DELETE /boards/${B2}/items/${uuid(0x132)}`] = () => undefined;
+    await show(<SaveHarness />);
+    fireEvent.press(screen.getByText('open'));
+    await flush();
+    fireEvent.press(row('Living room, Sector 56'));
+    await flush();
+    fireEvent.press(row('Kitchen'));
+    await flush();
+    act(() => finishFirst(undefined));
+    await flush();
+    expect(row('Living room, Sector 56').props.accessibilityState).toMatchObject({
+      checked: false,
+    });
+    expect(row('Kitchen').props.accessibilityState).toMatchObject({ checked: false });
+    expect(status('Not saved')).toBeTruthy();
+    fireEvent.press(screen.getByLabelText('Done'));
+    await flush();
+    expect(screen.getByText(/^Removed from /)).toBeTruthy();
+  });
+
+  it('an item already deleted elsewhere: the 404 on remove still unchecks the row', async () => {
+    saveRoutes(B1);
+    routes[`POST /boards/${B1}/items`] = () => ({
+      item: ideaItem(1),
+      suggested: true,
+      already_present: false,
+    });
+    routes[`DELETE /boards/${B1}/items/${uuid(0x101)}`] = fail(new ApiError('NOT_FOUND', 404, 'r'));
+    await show(<SaveHarness />);
+    fireEvent.press(screen.getByText('open'));
+    await flush();
+    fireEvent.press(row('Living room, Sector 56'));
+    await flush();
+    expect(status('Not saved')).toBeTruthy();
+    expect(row('Living room, Sector 56').props.accessibilityState).toMatchObject({
+      checked: false,
+    });
+  });
+
   it('a second save of the same photo says "Already on this board"', async () => {
     saveRoutes(B1);
     routes[`POST /boards/${B1}/items`] = () => ({
