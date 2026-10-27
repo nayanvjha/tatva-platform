@@ -35,6 +35,7 @@ export interface IdeaRow {
   professional_id: string;
   pro_slug: string;
   pro_name: string;
+  is_sample: boolean;
   room_type: RoomType | null;
   caption: string | null;
   is_main: boolean;
@@ -119,7 +120,7 @@ export function notBlocked(viewer: string): SQL {
 /** Columns every Ideas read returns, joined from the view alias `i`. */
 const columns = sql`
   i.idea_id, i.project_id, pp.title AS project_title, i.professional_id,
-  pr.slug AS pro_slug, pr.display_name AS pro_name,
+  pr.slug AS pro_slug, pr.display_name AS pro_name, pr.is_sample,
   i.room_type, i.caption, i.is_main,
   i.pro_newest::text AS pro_newest_k, i.published_at::text AS published_k, i.published_at,
   i.pair_role, i.pair_key,

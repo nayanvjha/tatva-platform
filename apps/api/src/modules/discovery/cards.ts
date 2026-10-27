@@ -15,6 +15,7 @@ interface CardRow {
   years_experience: number | null;
   verified_at: string;
   first_reply_median_s: number | null;
+  is_sample: boolean;
   categories: CategoryRef[] | null;
   localities: LocalityRef[] | null;
   own_cover: PublicFile | null;
@@ -40,7 +41,7 @@ export async function loadCards(
 ): Promise<ProfessionalCard[]> {
   if (ids.length === 0) return [];
   const rows = await sql<CardRow[]>`
-    SELECT pr.id, pr.slug, pr.display_name, pr.business_name, pr.years_experience,
+    SELECT pr.id, pr.slug, pr.display_name, pr.business_name, pr.years_experience, pr.is_sample,
            ${sql.unsafe(isoSql('pr.verified_at'))} AS verified_at,
            CASE WHEN pr.first_reply_sample_size >= ${FIRST_REPLY_MIN_SAMPLE}
                 THEN pr.first_reply_median_s END AS first_reply_median_s,
@@ -108,6 +109,7 @@ export async function loadCards(
       cover,
       verified_at: r.verified_at,
       first_reply_median_s: r.first_reply_median_s,
+      is_sample: r.is_sample,
     });
   }
   return cards;
