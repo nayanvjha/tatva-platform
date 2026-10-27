@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import type { IdeaDetail, IdeaList, Me, PortfolioImage } from '@tatva/contracts';
 import type * as ReactModule from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -13,8 +13,12 @@ import { resetAppFlags } from './boards';
 import {
   IDEAS_FIRST_PAGE_CACHE,
   appendPage,
+  appliedChips,
+  feedQueryFor,
   ideasPath,
   ideasSearchSession,
+  recentSearches,
+  removeApplied,
   searchRefusal,
   shouldPrefetch,
   tileUri,
@@ -645,6 +649,52 @@ describe('Ideas search data layer (MB-5)', () => {
     expect(withoutChip({ ...state, residual: '' }, state.chips[0]!)).toBeNull();
   });
 
+  it('a filters-only search: the feed query, applied chips and their removal', () => {
+    expect(
+      ideasPath(
+        feedQueryFor({
+          room: ['kitchen'],
+          style: ['japandi'],
+          category: 'modular',
+          locality: ['sector-56'],
+          pairs_only: true,
+        }),
+      ),
+    ).toBe(
+      '/ideas?limit=20&room=kitchen&style=japandi&category=modular&locality=sector-56&pairs_only=true',
+    );
+    const st = {
+      q: '',
+      filters: { room: ['kitchen' as const], locality: ['sector-56'], pairs_only: true },
+      chips: [],
+      residual: '',
+      labels: { 'area:sector-56': 'Sector 56' },
+    };
+    expect(appliedChips(st).map((c) => c.label)).toEqual([
+      'Room: Kitchen',
+      'Area: Sector 56',
+      'Before and after',
+    ]);
+    expect(removeApplied(st, 'filter:area:sector-56')?.filters.locality).toEqual([]);
+    const one = { ...st, filters: { room: ['kitchen' as const] } };
+    expect(removeApplied(one, 'filter:room:kitchen')).toBeNull();
+  });
+
+  it('removing the last text chip keeps sheet filters as a filters-only search', () => {
+    const st = {
+      q: 'kitchen',
+      filters: { pairs_only: true },
+      chips: [KITCHEN_CHIP],
+      residual: '',
+    };
+    expect(appliedChips(st).map((c) => c.label)).toEqual(['Room: Kitchen', 'Before and after']);
+    expect(removeApplied(st, 'chip:room:kitchen')).toMatchObject({
+      q: '',
+      filters: { pairs_only: true },
+      chips: [],
+    });
+  });
+
   it('keeps the search for the session and tells listeners', () => {
     const seen: unknown[] = [];
     const off = ideasSearchSession.subscribe((v) => seen.push(v));
@@ -657,7 +707,105 @@ describe('Ideas search data layer (MB-5)', () => {
   });
 });
 
-describe('C-03 search and filters (MB-5)', () => {
+describe('C-03 focus page (MB-5, canvas polish)', () => {
+  beforeEach(() => {
+    flags = { canvas: true, boards: true };
+    routes['GET /taxonomy/styles'] = () => ({
+      data: [{ id: uuid(0x700), slug: 'japandi', name: 'Japandi', descriptor: null }],
+    });
+  });
+  afterEach(() => {
+    ideasSearchSession.set(null);
+    recentSearches.clear();
+  });
+  const typeAndSubmit = async (text: string) => {
+    fireEvent.changeText(screen.getByLabelText('Search ideas'), text);
+    fireEvent(screen.getByLabelText('Search ideas'), 'submitEditing');
+    await flush();
+  };
+
+  it('the search key sends the text in the POST body, keeps the search and goes back', async () => {
+    routes['POST /ideas/search'] = () =>
+      searchResult([idea(0)], { result_count: 3, interpreted: [KITCHEN_CHIP], residual: 'warm' });
+    await show(<SearchScreen />);
+    // No count or bronze button on the focus page: the keyboard key submits.
+    expect(screen.queryByText(/Show \d+ ideas/)).toBeNull();
+    await typeAndSubmit('warm kitchen');
+    const call = mockRequest.mock.calls.find((c) => c[0] === '/ideas/search');
+    expect(call![1]).toMatchObject({ method: 'POST', body: { q: 'warm kitchen' } });
+    expect(mockRequest.mock.calls.every((c) => !c[0].includes('warm'))).toBe(true);
+    expect(ideasSearchSession.get()).toMatchObject({
+      q: 'warm kitchen',
+      residual: 'warm',
+      chips: [KITCHEN_CHIP],
+    });
+    expect(recentSearches.list()).toEqual(['warm kitchen']);
+    expect(mockBack).toHaveBeenCalled();
+  });
+
+  it('refuses a phone number without calling the API', async () => {
+    await show(<SearchScreen />);
+    await typeAndSubmit('9876543210');
+    expect(screen.getByText("Search can't include phone numbers or long numbers.")).toBeTruthy();
+    expect(mockRequest.mock.calls.some((c) => c[0] === '/ideas/search')).toBe(false);
+  });
+
+  it('asks for at least two letters', async () => {
+    await show(<SearchScreen />);
+    await typeAndSubmit('a');
+    expect(screen.getByText('Type at least 2 letters.')).toBeTruthy();
+    expect(mockBack).not.toHaveBeenCalled();
+  });
+
+  it('a failed search says so and stays', async () => {
+    routes['POST /ideas/search'] = fail(new ApiError('SERVICE_UNAVAILABLE', 503, 'r'));
+    await show(<SearchScreen />);
+    await typeAndSubmit('warm kitchen');
+    expect(screen.getByText("We couldn't search right now. Try again.")).toBeTruthy();
+    expect(ideasSearchSession.get()).toBeNull();
+  });
+
+  it('recent searches: newest first, each removable, and Clear recent searches', async () => {
+    recentSearches.add('pooja room');
+    recentSearches.add('walnut wardrobe');
+    await show(<SearchScreen />);
+    expect(screen.getByText('Recent searches')).toBeTruthy();
+    expect(recentSearches.list()).toEqual(['walnut wardrobe', 'pooja room']);
+    fireEvent.press(screen.getByLabelText('Remove pooja room'));
+    await flush();
+    expect(screen.queryByText('pooja room')).toBeNull();
+    fireEvent.press(screen.getByLabelText('Clear recent searches'));
+    await flush();
+    expect(screen.queryByText('Recent searches')).toBeNull();
+  });
+
+  it('a room suggestion without text applies at once as a filters-only search', async () => {
+    await show(<SearchScreen />);
+    fireEvent.press(screen.getByLabelText('Kitchen'));
+    await flush();
+    expect(ideasSearchSession.get()).toMatchObject({ q: '', filters: { room: ['kitchen'] } });
+    expect(mockRequest.mock.calls.some((c) => c[0] === '/ideas/search')).toBe(false);
+    expect(mockBack).toHaveBeenCalled();
+  });
+
+  it('a style suggestion carries its name for the applied chip', async () => {
+    await show(<SearchScreen />);
+    fireEvent.press(screen.getByLabelText('Japandi'));
+    await flush();
+    const st = ideasSearchSession.get()!;
+    expect(appliedChips(st)).toEqual([{ id: 'filter:style:japandi', label: 'Style: Japandi' }]);
+  });
+
+  it('offline disables the field and chips with "Connect to search."', async () => {
+    await show(<SearchScreen />);
+    goOffline();
+    await flush();
+    expect(screen.getByText('Connect to search.')).toBeTruthy();
+    expect(screen.getByLabelText('Kitchen')).toBeDisabled();
+  });
+});
+
+describe('C-03 filter sheet on C-01 (canvas polish)', () => {
   beforeEach(() => {
     flags = { canvas: true, boards: true };
     jest.useFakeTimers();
@@ -669,98 +817,141 @@ describe('C-03 search and filters (MB-5)', () => {
     jest.useRealTimers();
     ideasSearchSession.set(null);
   });
-  const typeAndWait = async (text: string) => {
-    fireEvent.changeText(screen.getByLabelText('Search ideas'), text);
+  const waitCount = async () => {
     act(() => {
       jest.advanceTimersByTime(300);
     });
     await flush();
   };
 
-  it('shows what the search understood and a count after 300 ms; the text goes in the POST body', async () => {
-    routes['POST /ideas/search'] = () =>
-      searchResult([idea(0)], { result_count: 12, interpreted: [KITCHEN_CHIP], residual: 'warm' });
-    await show(<SearchScreen />);
-    await typeAndWait('warm kitchen');
-    expect(screen.getByText('We understood')).toBeTruthy();
-    expect(screen.getAllByText('Kitchen').length).toBeGreaterThanOrEqual(2);
-    expect(screen.getByText('Show 12 ideas')).toBeTruthy();
-    const call = mockRequest.mock.calls.find((c) => c[0] === '/ideas/search');
-    expect(call![1]).toMatchObject({ method: 'POST', body: { q: 'warm kitchen' } });
-    expect(mockRequest.mock.calls.every((c) => !c[0].includes('warm'))).toBe(true);
-  });
-
-  it('refuses a phone number without calling the API', async () => {
-    await show(<SearchScreen />);
-    await typeAndWait('9876543210');
-    expect(screen.getByText("Search can't include phone numbers or long numbers.")).toBeTruthy();
+  it('applies filters with no text through the feed query, with a count from the feed', async () => {
+    routes['GET /ideas'] = () => page([idea(0), idea(1)]);
+    await show(<IdeasFeed />);
+    fireEvent.press(screen.getByLabelText('Filters'));
+    await waitCount();
+    expect(screen.getByText('Filter ideas')).toBeTruthy();
+    routes['GET /ideas'] = () => page([idea(0)]);
+    fireEvent.press(within(screen.getAllByLabelText('Rooms').at(-1)!).getByLabelText('Kitchen'));
+    await waitCount();
+    // POST /ideas/search needs text, so a filters-only count asks the feed for one big page.
+    expect(ideasCalls()).toContain('/ideas?limit=50&room=kitchen');
     expect(mockRequest.mock.calls.some((c) => c[0] === '/ideas/search')).toBe(false);
-  });
-
-  it('asks for at least two letters', async () => {
-    await show(<SearchScreen />);
-    await typeAndWait('a');
-    expect(screen.getByText('Type at least 2 letters.')).toBeTruthy();
-  });
-
-  it('a search with no matches disables the button', async () => {
-    routes['POST /ideas/search'] = () => searchResult([], { result_count: 0 });
-    await show(<SearchScreen />);
-    await typeAndWait('olive bedroom');
-    expect(screen.getByText('No ideas match')).toBeTruthy();
-  });
-
-  it('a failed count says so', async () => {
-    routes['POST /ideas/search'] = fail(new ApiError('SERVICE_UNAVAILABLE', 503, 'r'));
-    await show(<SearchScreen />);
-    await typeAndWait('warm kitchen');
-    expect(screen.getByText("We couldn't count ideas. Try again.")).toBeTruthy();
-  });
-
-  it('Show ideas keeps the search for the session and goes back to C-01', async () => {
-    routes['POST /ideas/search'] = () =>
-      searchResult([idea(0)], { result_count: 3, interpreted: [KITCHEN_CHIP], residual: 'warm' });
-    await show(<SearchScreen />);
-    await typeAndWait('warm kitchen');
-    fireEvent.press(screen.getByText('Show 3 ideas'));
+    fireEvent.press(screen.getByText('Show 1 idea'));
     await flush();
-    expect(ideasSearchSession.get()).toMatchObject({
-      q: 'warm kitchen',
-      residual: 'warm',
-      chips: [KITCHEN_CHIP],
-    });
-    expect(mockBack).toHaveBeenCalled();
-  });
-
-  it('caps styles at two and hides the style group while no style is active', async () => {
-    await show(<SearchScreen />);
-    expect(screen.queryByText('Choose up to 2')).toBeNull();
-    expect(screen.getByText('Before and after')).toBeTruthy();
-    expect(screen.getByText('Only show before and after')).toBeTruthy();
-  });
-
-  it('offline disables text search with a line', async () => {
-    await show(<SearchScreen />);
-    goOffline();
+    expect(ideasSearchSession.get()).toMatchObject({ q: '', filters: { room: ['kitchen'] } });
+    expect(ideasCalls().at(-1)).toBe('/ideas?limit=20&room=kitchen');
+    expect(screen.getByText('Showing ideas with 1 filter')).toBeTruthy();
+    expect(screen.getByLabelText('Filters, 1 selected')).toBeTruthy();
+    expect(screen.getByText('Room: Kitchen')).toBeTruthy();
+    // Removing the last chip ends the filters-only search and the plain feed returns.
+    routes['GET /ideas'] = () => page([idea(0), idea(1)]);
+    fireEvent.press(screen.getByLabelText('Remove filter: Room: Kitchen'));
     await flush();
-    expect(screen.getByText("You're offline. Search needs a connection.")).toBeTruthy();
+    expect(ideasSearchSession.get()).toBeNull();
+    expect(ideasCalls().at(-1)).toBe('/ideas?limit=20');
+  });
+
+  it('more than a page reads "Show ideas"; nothing reads "No ideas match", disabled', async () => {
+    routes['GET /ideas'] = () => page([idea(0)], { next_cursor: 'c1' });
+    await show(<IdeasFeed />);
+    fireEvent.press(screen.getByLabelText('Filters'));
+    await waitCount();
+    expect(screen.getByLabelText('Show ideas')).not.toBeDisabled();
+    routes['GET /ideas'] = () => page([]);
+    fireEvent.press(screen.getByLabelText('Only show before and after'));
+    await waitCount();
+    expect(ideasCalls()).toContain('/ideas?limit=50&pairs_only=true');
+    expect(screen.getByLabelText('No ideas match')).toBeDisabled();
+  });
+
+  it('with text the sheet counts the search and keeps what it understood', async () => {
+    ideasSearchSession.set({ q: 'warm', filters: {}, chips: [], residual: 'warm' });
+    routes['POST /ideas/search'] = () => searchResult([idea(0)], { result_count: 7 });
+    await show(<IdeasFeed />);
+    fireEvent.press(screen.getByLabelText('Filters'));
+    await waitCount();
+    expect(screen.getByText('Show 7 ideas')).toBeTruthy();
+    fireEvent.press(screen.getByText('Show 7 ideas'));
+    await flush();
+    expect(ideasSearchSession.get()).toMatchObject({ q: 'warm', residual: 'warm' });
+  });
+
+  it('opens on the room chosen on C-01', async () => {
+    routes['GET /ideas'] = () => page([idea(0)]);
+    await show(<IdeasFeed />);
+    fireEvent.press(screen.getByLabelText('Kitchen'));
+    await flush();
+    expect(screen.getByLabelText('Filters, 1 selected')).toBeTruthy();
+    fireEvent.press(screen.getByLabelText('Filters, 1 selected'));
+    await waitCount();
+    const kitchen = () =>
+      within(screen.getAllByLabelText('Rooms').at(-1)!).getByLabelText('Kitchen');
+    expect(kitchen()).toHaveProp('accessibilityState', expect.objectContaining({ selected: true }));
+    // The sheet's own head: close, the title and Clear all.
+    fireEvent.press(screen.getByLabelText('Clear all'));
+    expect(kitchen()).toHaveProp(
+      'accessibilityState',
+      expect.objectContaining({ selected: false }),
+    );
   });
 });
 
-describe('C-01 with a search (MB-5)', () => {
+describe('C-01 hero, chips and search (canvas polish)', () => {
   beforeEach(() => {
     flags = { canvas: true, boards: true };
+    routes['GET /ideas'] = () => page([idea(0)]);
   });
   afterEach(() => ideasSearchSession.set(null));
 
-  it('the search row opens C-03', async () => {
-    routes['GET /ideas'] = () => page([idea(0)]);
+  it('the hero: eyebrow, display, promise, arch photo; Create a board opens B-03', async () => {
+    await show(<IdeasFeed hero />);
+    expect(screen.getByText('Ideas from real homes')).toBeTruthy();
+    expect(screen.getByRole('header', { name: 'Canvas' })).toBeTruthy();
+    expect(screen.getByText(/Rooms finished by verified professionals in Gurugram/)).toBeTruthy();
+    const arch = screen.getByTestId('canvas-hero-arch');
+    expect(arch).toHaveStyle({ width: 132, height: 176 });
+    expect(screen.queryByLabelText('Design with AI')).toBeNull();
+    fireEvent.press(screen.getByLabelText('Create a board'));
+    expect(mockPush).toHaveBeenCalledWith('/boards/new');
+  });
+
+  it('boards off: no Create a board; ai on: Design with AI', async () => {
+    flags = Object.assign({ canvas: true, boards: false }, { ai: true });
+    await show(<IdeasFeed hero />);
+    expect(screen.queryByLabelText('Create a board')).toBeNull();
+    expect(screen.getByLabelText('Design with AI')).toBeTruthy();
+  });
+
+  it('"How ideas are ordered" opens the published sentence with Done', async () => {
+    await show(<IdeasFeed hero />);
+    fireEvent.press(screen.getByLabelText('How ideas are ordered'));
+    expect(screen.getByText(/No one pays to appear higher/)).toBeTruthy();
+    fireEvent.press(screen.getByLabelText('Done'));
+    await flush();
+    expect(screen.queryByText(/No one pays to appear higher/)).toBeNull();
+  });
+
+  it('room chips start with All selected; All goes back to the whole feed', async () => {
     await show(<IdeasFeed />);
-    fireEvent.press(screen.getByTestId('ideas-search-entry'));
+    const all = () => screen.getByLabelText('All');
+    expect(all()).toHaveProp('accessibilityState', expect.objectContaining({ selected: true }));
+    fireEvent.press(screen.getByLabelText('Kitchen'));
+    await flush();
+    expect(ideasCalls().at(-1)).toBe('/ideas?limit=20&room=kitchen');
+    // Single choice: another room is never disabled while one is chosen.
+    expect(screen.getByLabelText('Bedroom')).not.toBeDisabled();
+    fireEvent.press(all());
+    await flush();
+    expect(ideasCalls().at(-1)).toBe('/ideas?limit=20');
+  });
+
+  it('the search row opens C-03', async () => {
+    await show(<IdeasFeed />);
+    fireEvent.press(screen.getByLabelText('Search ideas'));
     expect(mockPush).toHaveBeenCalledWith('/canvas/search');
   });
 
-  it('shows the results, the chips and Clear search; removing the last chip clears it', async () => {
+  it('a text search: the summary, its chips as "Room: Kitchen", removing the last clears it', async () => {
     ideasSearchSession.set({
       q: 'kitchen',
       filters: { room: ['kitchen'] },
@@ -773,7 +964,8 @@ describe('C-01 with a search (MB-5)', () => {
     await show(<IdeasFeed />);
     expect(screen.getByText('Showing ideas for kitchen')).toBeTruthy();
     expect(screen.getAllByLabelText('Kitchen, by Kavya R., not saved')).toHaveLength(2);
-    fireEvent.press(screen.getByLabelText('Remove Kitchen', { exact: false }));
+    expect(screen.getByLabelText('Filters, 1 selected')).toBeTruthy();
+    fireEvent.press(screen.getByLabelText('Remove filter: Room: Kitchen'));
     await flush();
     expect(ideasSearchSession.get()).toBeNull();
     expect(screen.getAllByLabelText('Kitchen, by Kavya R., not saved')).toHaveLength(1);
@@ -788,6 +980,52 @@ describe('C-01 with a search (MB-5)', () => {
     await flush();
     expect(screen.queryByText('Showing ideas for warm')).toBeNull();
     expect(screen.getAllByLabelText('Kitchen, by Kavya R., not saved')).toHaveLength(2);
+  });
+
+  it('offline: hero actions, search, filters and chips are disabled, each with its reason', async () => {
+    writeCache(IDEAS_FIRST_PAGE_CACHE, page([idea(0)]), new Date());
+    await flush();
+    routes['GET /ideas'] = fail(new NetworkError('r', false));
+    await show(<IdeasFeed hero />);
+    goOffline();
+    await flush();
+    expect(screen.getByLabelText('Create a board')).toBeDisabled();
+    expect(screen.getByText('Connect to continue.')).toBeTruthy();
+    expect(screen.getByLabelText('Search ideas')).toBeDisabled();
+    expect(screen.getByText('Connect to search.')).toBeTruthy();
+    expect(screen.getByLabelText('Filters')).toBeDisabled();
+    expect(screen.getByLabelText('Kitchen')).toBeDisabled();
+    expect(screen.getByText(/^Last updated /)).toBeTruthy();
+  });
+
+  it('scrolling past the hero pins the segments and search; chips return on the way up', async () => {
+    await show(<CanvasTab />);
+    expect(screen.queryByTestId('ideas-pinned')).toBeNull();
+    // The segments sit 350 down the list header (under the hero).
+    fireEvent(screen.getByTestId('ideas-stick-anchor'), 'layout', {
+      nativeEvent: { layout: { x: 0, y: 350, width: 390, height: 140 } },
+    });
+    const list = screen.getByLabelText('Ideas');
+    const scrollTo = (y: number) =>
+      fireEvent.scroll(list, {
+        nativeEvent: {
+          contentOffset: { x: 0, y },
+          contentSize: { width: 390, height: 4000 },
+          layoutMeasurement: { width: 390, height: 844 },
+        },
+      });
+    scrollTo(600);
+    await flush();
+    expect(screen.getByTestId('ideas-pinned')).toBeTruthy();
+    // The AppBar gains the word "Canvas" (the hero's display is the other one).
+    expect(screen.getAllByText('Canvas', { includeHiddenElements: true })).toHaveLength(2);
+    expect(within(screen.getByTestId('ideas-pinned')).queryByLabelText('Rooms')).toBeNull();
+    scrollTo(550);
+    await flush();
+    expect(within(screen.getByTestId('ideas-pinned')).getByLabelText('Rooms')).toBeTruthy();
+    scrollTo(0);
+    await flush();
+    expect(screen.queryByTestId('ideas-pinned')).toBeNull();
   });
 });
 
