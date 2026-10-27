@@ -1,3 +1,4 @@
+import { ReportReason } from './safety';
 import { z } from './zod';
 
 /**
@@ -220,22 +221,12 @@ export const UpdateAiRunOutput = z
   .refine((v) => Object.keys(v).length > 0, 'empty_patch');
 export type UpdateAiRunOutput = z.infer<typeof UpdateAiRunOutput>;
 
-/** The six fixed reasons for an AI output report (prompt 68.15, ADM-21 type "AI output"). */
-export const AiReportReason = z.enum([
-  'misleading',
-  'unsafe',
-  'shows_people',
-  'not_my_room',
-  'offensive',
-  'other',
-]);
-export type AiReportReason = z.infer<typeof AiReportReason>;
-
 export const ReportAiOutput = z
   .object({
     output_id: id,
-    reason: AiReportReason,
-    note: z.string().trim().max(500).optional(),
+    /** The P10 report reasons (MVP-D-073); one list for every report target (D-MB8-09). */
+    reason: ReportReason,
+    note: z.string().trim().min(1).max(500).optional(),
   })
   .strict();
 export type ReportAiOutput = z.infer<typeof ReportAiOutput>;

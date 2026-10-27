@@ -1,6 +1,6 @@
 import { Global, Inject, Injectable, Module, type OnApplicationShutdown } from '@nestjs/common';
 import { createDb, type DbHandle } from '@tatva/db';
-import { MAINTENANCE_QUEUE, MEDIA_QUEUE, Storage } from '@tatva/storage';
+import { AI_QUEUE, MAINTENANCE_QUEUE, MEDIA_QUEUE, Storage } from '@tatva/storage';
 import { Queue } from 'bullmq';
 import { Redis } from 'ioredis';
 import { FIELD_CRYPTO, FieldCrypto } from '../common/field-crypto';
@@ -11,6 +11,7 @@ export const VALKEY = Symbol('VALKEY');
 export const STORAGE = Symbol('STORAGE');
 export const MEDIA_JOBS = Symbol('MEDIA_JOBS');
 export const MAINTENANCE_JOBS = Symbol('MAINTENANCE_JOBS');
+export const AI_JOBS = Symbol('AI_JOBS');
 
 @Injectable()
 class InfraShutdown implements OnApplicationShutdown {
@@ -19,6 +20,7 @@ class InfraShutdown implements OnApplicationShutdown {
     @Inject(VALKEY) private readonly valkey: Redis,
     @Inject(MEDIA_JOBS) private readonly media: Queue,
     @Inject(MAINTENANCE_JOBS) private readonly maintenance: Queue,
+    @Inject(AI_JOBS) private readonly ai: Queue,
   ) {}
 
   async onApplicationShutdown(): Promise<void> {
@@ -26,12 +28,17 @@ class InfraShutdown implements OnApplicationShutdown {
     // "Connection is closed" and nobody is listening (seen when an app starts and stops at once,
     // as in tests). Let each queue finish connecting first; a queue that cannot connect is
     // closed anyway.
-    await Promise.allSettled([this.media.waitUntilReady(), this.maintenance.waitUntilReady()]);
+    await Promise.allSettled([
+      this.media.waitUntilReady(),
+      this.maintenance.waitUntilReady(),
+      this.ai.waitUntilReady(),
+    ]);
     await Promise.allSettled([
       this.db.close(),
       this.valkey.quit(),
       this.media.close(),
       this.maintenance.close(),
+      this.ai.close(),
     ]);
   }
 }
@@ -105,6 +112,17 @@ class InfraShutdown implements OnApplicationShutdown {
         }),
     },
     {
+      // J-30 producer (MB-8). No BullMQ retries: J-30 runs its own retry ladder inside the run
+      // (5 s, 20 s, 60 s on 429 and 5xx, 21/04 section 6.2) so a run is never started twice.
+      provide: AI_JOBS,
+      inject: [ENV],
+      useFactory: (env: Env): Queue =>
+        new Queue(AI_QUEUE, {
+          connection: { url: env.VALKEY_URL, maxRetriesPerRequest: null },
+          defaultJobOptions: { attempts: 1, removeOnComplete: 1_000, removeOnFail: 5_000 },
+        }),
+    },
+    {
       // Verification field encryption and blind index (D-P7-02); keys from the environment.
       provide: FIELD_CRYPTO,
       inject: [ENV],
@@ -112,6 +130,6 @@ class InfraShutdown implements OnApplicationShutdown {
     },
     InfraShutdown,
   ],
-  exports: [ENV, DB, VALKEY, STORAGE, MEDIA_JOBS, MAINTENANCE_JOBS, FIELD_CRYPTO],
+  exports: [ENV, DB, VALKEY, STORAGE, MEDIA_JOBS, MAINTENANCE_JOBS, AI_JOBS, FIELD_CRYPTO],
 })
 export class InfraModule {}

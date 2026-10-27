@@ -1,0 +1,254 @@
+import { createHash } from 'node:crypto';
+import { Inject, Injectable } from '@nestjs/common';
+import {
+  AI_ACTIVE_STATUSES,
+  AiCapabilityLive,
+  type AiCapability,
+  type AiStatus,
+} from '@tatva/contracts';
+import { dataLeavesIndia, stripPii, stripPiiDeep } from '@tatva/ai';
+import { type DbHandle } from '@tatva/db';
+import { AI_RUN_JOB, type AiRunData } from '@tatva/storage';
+import type { Queue } from 'bullmq';
+import type { UserActor } from '../../common/access/current-user.decorator';
+import { ApiError } from '../../common/errors/api-error';
+import { AI_JOBS, DB } from '../../infra/infra.module';
+import { LegalNoticesService } from '../me/legal-notices.service';
+import { SETTING } from '../settings/keys';
+import { SettingsService } from '../settings/settings.service';
+import { iso, pgArray } from './sql-values';
+
+/** Dedupe window: the same user, capability and inputs within 10 minutes replays the run (21/04 section 6.2). */
+export const DEDUPE_WINDOW_MS = 10 * 60 * 1000;
+
+export interface CreateRunInput {
+  capability: AiCapability;
+  /** `ai_input` (or other own) file ids the run reads; their sha256s go into the input hash. */
+  inputFileIds: string[];
+  /** Structured choices (style, keep list, intensity, answers). PII is stripped before storage. */
+  params?: Record<string, unknown>;
+  /** Free text the person typed (notes, brief answers). PII is stripped before storage. */
+  userText?: string;
+  parentRunId?: string;
+  priority?: 'interactive' | 'background';
+}
+
+export interface CreateRunResult {
+  runId: string;
+  replayed: boolean;
+}
+
+interface ConsentHolding {
+  givenAt: Date | null;
+  noticeId: string | null;
+  noticeVersion: string | null;
+  current: boolean;
+}
+
+/**
+ * The one door for every AI run (MB-8 T08, prompt 09 section 7). Owns consent, the flag, the kill
+ * switch, paused capabilities, one active run, quota, dedupe, PII strip, `data_left_india`, the
+ * cost estimate and the J-30 enqueue. Adapters never see any of this. MB-9's capability endpoints
+ * call `createRun()`; MB-8 exposes no route that creates a run.
+ */
+@Injectable()
+export class AiGatewayService {
+  constructor(
+    @Inject(DB) private readonly db: DbHandle,
+    @Inject(AI_JOBS) private readonly queue: Queue,
+    private readonly settings: SettingsService,
+    private readonly notices: LegalNoticesService,
+  ) {}
+
+  /** 503 `AI_DISABLED` unless `features.ai` is on; used by every member AI route. */
+  async assertEnabled(): Promise<void> {
+    const flag = await this.settings.get(SETTING.aiFeatures.key, SETTING.aiFeatures.schema);
+    if (!flag.enabled) throw new ApiError('AI_DISABLED');
+  }
+
+  /** The current AI consent of a user: given minus later withdrawn, for the current notice version. */
+  async consent(userId: string): Promise<ConsentHolding> {
+    const notice = await this.notices.currentAi('en');
+    const rows = await this.db.sql<{ action: 'given' | 'withdrawn'; notice_id: string; created_at: string }[]>`
+      SELECT c.action, c.notice_id, c.created_at
+        FROM consents c JOIN legal_notices n ON n.id = c.notice_id
+       WHERE c.user_id = ${userId} AND n.kind = 'ai_processing' AND 'ai_processing' = ANY (c.purposes)
+       ORDER BY c.created_at DESC, c.id DESC LIMIT 1`;
+    const last = rows[0];
+    const held = last?.action === 'given';
+    return {
+      givenAt: held ? new Date(last.created_at) : null,
+      noticeId: notice?.id ?? null,
+      noticeVersion: notice?.version ?? null,
+      current: Boolean(held && notice && last.notice_id === notice.id),
+    };
+  }
+
+  /** GET /ai/status (21/08 C.3). `remaining` appears only while `ai.limits` exists (OD-08). */
+  async status(actor: UserActor): Promise<AiStatus> {
+    const [flag, kill, paused, routes, limits, envelope] = await Promise.all([
+      this.settings.get(SETTING.aiFeatures.key, SETTING.aiFeatures.schema),
+      this.settings.get(SETTING.aiKillSwitch.key, SETTING.aiKillSwitch.schema),
+      this.settings.get(SETTING.aiPaused.key, SETTING.aiPaused.schema),
+      this.settings.get(SETTING.aiRoutes.key, SETTING.aiRoutes.schema),
+      this.settings.getOptional(SETTING.aiLimits.key, SETTING.aiLimits.schema),
+      this.settings.getOptional(SETTING.aiEnvelope.key, SETTING.aiEnvelope.schema),
+    ]);
+    const consent = await this.consent(actor.userId);
+    const active = await this.db.sql<{ id: string }[]>`
+      SELECT id FROM ai_runs WHERE user_id = ${actor.userId} AND status = ANY (${pgArray([...AI_ACTIVE_STATUSES])}::ai_run_status[])
+       LIMIT 1`;
+    const capabilities: AiStatus['capabilities'] = {};
+    for (const c of AiCapabilityLive.options) {
+      const entry: AiStatus['capabilities'][typeof c] = { enabled: flag.enabled && !paused.includes(c) && Boolean(routes[c]) };
+      const limit = limits?.[c];
+      if (limit) {
+        const used = await this.usedInPeriod(actor.userId, c, limit.period_days);
+        entry!.remaining = Math.max(0, limit.count - used.count);
+        entry!.reset_at = used.resetAt.toISOString();
+        entry!.warn_at = limit.warn_at;
+      }
+      capabilities[c] = entry;
+    }
+    const regions = [...new Set(Object.values(routes).map((r) => r!.region))].sort();
+    return {
+      enabled: flag.enabled,
+      paused: kill || (await this.envelopeReached(envelope)),
+      consent: {
+        required: !consent.current,
+        given_at: consent.givenAt ? iso(consent.givenAt) : null,
+        notice_id: consent.noticeId,
+        notice_version: consent.noticeVersion,
+      },
+      active_run_id: active[0]?.id ?? null,
+      capabilities,
+      data_processing_regions: regions,
+    };
+  }
+
+  /** Usage in the current period (periods are aligned to the Unix epoch in whole days). */
+  async usedInPeriod(userId: string, capability: AiCapability, periodDays: number, now = new Date()) {
+    const dayMs = 86_400_000;
+    const periodMs = periodDays * dayMs;
+    const start = new Date(Math.floor(now.getTime() / periodMs) * periodMs);
+    const rows = await this.db.sql<{ count: number }[]>`
+      SELECT count FROM ai_usage WHERE user_id = ${userId} AND capability = ${capability}::ai_capability
+         AND period_start = ${start.toISOString().slice(0, 10)}::date`;
+    return { count: Number(rows[0]?.count ?? 0), periodStart: start, resetAt: new Date(start.getTime() + periodMs) };
+  }
+
+  /** `input_hash = sha256(sorted input sha256s + canonical JSON of params and text)` (prompt 09 section 7). */
+  static inputHash(fileShas: string[], params: Record<string, unknown>, userText: string): string {
+    const canonical = (v: unknown): unknown =>
+      Array.isArray(v)
+        ? v.map(canonical)
+        : v && typeof v === 'object'
+          ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, canonical((v as Record<string, unknown>)[k])]))
+          : v;
+    return createHash('sha256')
+      .update(JSON.stringify({ f: [...fileShas].sort(), p: canonical(params), t: userText }))
+      .digest('hex');
+  }
+
+  /**
+   * Creates a run or replays the existing one (MB-8 T08). Refusal order: flag, kill switch, paused
+   * capability, route, consent, input files, dedupe replay, one active run, quota, envelope.
+   */
+  async createRun(actor: UserActor, input: CreateRunInput, now = new Date()): Promise<CreateRunResult> {
+    await this.assertEnabled();
+    const [kill, paused, routes, providers, limits, envelope] = await Promise.all([
+      this.settings.get(SETTING.aiKillSwitch.key, SETTING.aiKillSwitch.schema),
+      this.settings.get(SETTING.aiPaused.key, SETTING.aiPaused.schema),
+      this.settings.get(SETTING.aiRoutes.key, SETTING.aiRoutes.schema),
+      this.settings.get(SETTING.aiProviders.key, SETTING.aiProviders.schema),
+      this.settings.getOptional(SETTING.aiLimits.key, SETTING.aiLimits.schema),
+      this.settings.getOptional(SETTING.aiEnvelope.key, SETTING.aiEnvelope.schema),
+    ]);
+    if (kill || paused.includes(input.capability)) throw new ApiError('AI_DISABLED', { reason: kill ? 'paused' : 'capability_paused' });
+    const route = routes[input.capability];
+    if (!route || !providers[route.primary]?.enabled) throw new ApiError('AI_DISABLED', { reason: 'no_adapter' });
+
+    const consent = await this.consent(actor.userId);
+    if (!consent.current || !consent.noticeVersion) throw new ApiError('AI_CONSENT_REQUIRED');
+
+    const files = input.inputFileIds.length
+      ? await this.db.sql<{ id: string; sha256: string | null }[]>`
+          SELECT id, sha256 FROM files
+           WHERE id = ANY (${pgArray(input.inputFileIds)}::uuid[]) AND owner_user_id = ${actor.userId}
+             AND deleted_at IS NULL AND scan_status = 'clean'`
+      : [];
+    if (files.length !== new Set(input.inputFileIds).size || files.some((f) => !f.sha256)) {
+      throw new ApiError('NOT_FOUND');
+    }
+
+    const params = stripPiiDeep(input.params ?? {});
+    const userText = stripPii(input.userText ?? '').text;
+    const hash = AiGatewayService.inputHash(
+      files.map((f) => f.sha256!),
+      params,
+      userText,
+    );
+
+    const since = new Date(now.getTime() - DEDUPE_WINDOW_MS);
+    const recent = await this.db.sql<{ id: string }[]>`
+      SELECT id FROM ai_runs
+       WHERE user_id = ${actor.userId} AND capability = ${input.capability}::ai_capability
+         AND input_hash = ${hash} AND created_at > ${since.toISOString()}::timestamptz AND deleted_at IS NULL
+       ORDER BY created_at DESC LIMIT 1`;
+    if (recent[0]) return { runId: recent[0].id, replayed: true };
+
+    const limit = limits?.[input.capability];
+    if (limit) {
+      const used = await this.usedInPeriod(actor.userId, input.capability, limit.period_days, now);
+      if (used.count >= limit.count) throw new ApiError('AI_LIMIT_REACHED', { reset_at: used.resetAt.toISOString() });
+    }
+    if (await this.envelopeReached(envelope, now)) throw new ApiError('AI_DISABLED', { reason: 'paused' });
+
+    let runId: string;
+    try {
+      const [row] = await this.db.sql<{ id: string }[]>`
+        INSERT INTO ai_runs (user_id, capability, parent_run_id, provider, model_id, region, prompt_version,
+                             input_hash, input_file_ids, params, progress, consent_version, data_left_india)
+        VALUES (${actor.userId}, ${input.capability}::ai_capability, ${input.parentRunId ?? null}, ${route.primary},
+                ${route.model_id}, ${route.region}, ${await this.promptVersion(input.capability)}, ${hash},
+                ${pgArray(input.inputFileIds)}::uuid[], ${JSON.stringify({ ...params, ...(userText ? { user_text: userText } : {}) })}::jsonb,
+                ${JSON.stringify({ stage: 'queued' })}::jsonb, ${consent.noticeVersion}, ${dataLeavesIndia(route.region)})
+        RETURNING id`;
+      runId = row!.id;
+    } catch (err) {
+      if ((err as { code?: string }).code === '23505') throw new ApiError('AI_RUN_IN_PROGRESS');
+      throw err;
+    }
+    await this.queue.add(
+      AI_RUN_JOB,
+      { runId } satisfies AiRunData,
+      { jobId: `j30-${runId}`, priority: input.priority === 'background' ? 10 : 1 },
+    );
+    return { runId, replayed: false };
+  }
+
+  private async promptVersion(capability: AiCapability): Promise<string> {
+    const rows = await this.db.sql<{ version: string }[]>`
+      SELECT version FROM ai_prompts WHERE capability = ${capability}::ai_capability
+       ORDER BY active DESC, created_at DESC LIMIT 1`;
+    return rows[0]?.version ?? '0.0.0-skeleton';
+  }
+
+  /** The month's spend in paise over `created_at` (21/04 section 9). */
+  async monthSpend(now = new Date()): Promise<number> {
+    const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+    const rows = await this.db.sql<{ s: string | null }[]>`
+      SELECT sum(cost_paise)::text AS s FROM ai_runs WHERE created_at >= ${start.toISOString()}::timestamptz`;
+    return Number(rows[0]?.s ?? 0);
+  }
+
+  /**
+   * Reaching the monthly envelope pauses the area exactly as the kill switch does (prompt 09 section 7).
+   * It is computed on read, not written to `ai.kill_switch`: the API role cannot write settings, and
+   * a computed pause lifts by itself when the month turns or staff raise the envelope (D-MB8-07).
+   */
+  async envelopeReached(envelope: number | undefined, now = new Date()): Promise<boolean> {
+    if (envelope === undefined) return false;
+    return (await this.monthSpend(now)) >= envelope;
+  }
+}

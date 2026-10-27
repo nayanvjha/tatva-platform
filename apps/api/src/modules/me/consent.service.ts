@@ -46,7 +46,7 @@ type ConsentRow = {
   channel: 'app' | 'website';
   createdAt: Date;
   noticeId: string;
-  kind: 'privacy' | 'terms';
+  kind: 'privacy' | 'terms' | 'ai_processing';
   version: string;
   effectiveAt: Date;
 };
@@ -103,7 +103,12 @@ export class ConsentService {
         { userId: caller.userId, scope: 'POST /me/consents', key: idempotencyKey, body },
         async () => {
           const current = await this.notices.current('en');
-          const byId = new Map(current.map((n) => [n.id, n]));
+          // MB-8 (D-MB8-04): the AI processing notice is accepted only while `features.ai` is on, so no
+          // AI consent row exists before the area ships and installed builds never see the new kind.
+          const ai = await this.aiNoticeIfEnabled();
+          const byId = new Map<string, { id: string; kind: string; purposes: string[] }>(
+            [...current, ...(ai ? [ai] : [])].map((n) => [n.id, n]),
+          );
           const notCurrent = body.consents.filter((c) => !byId.has(c.notice_id));
           if (notCurrent.length > 0) {
             throw new ApiError('NOTICE_NOT_CURRENT', {
@@ -172,6 +177,11 @@ export class ConsentService {
           ),
       ),
     );
+  }
+
+  private async aiNoticeIfEnabled() {
+    const flag = await this.settings.get(SETTING.aiFeatures.key, SETTING.aiFeatures.schema);
+    return flag.enabled ? this.notices.currentAi('en') : null;
   }
 
   private async result(

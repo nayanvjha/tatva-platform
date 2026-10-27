@@ -1,4 +1,16 @@
 import {
+  AiConcurrencySetting,
+  AiEnvelopeSetting,
+  AiIntakeSetting,
+  AiKillSwitchSetting,
+  AiLimitsSetting,
+  AiPausedCapabilitiesSetting,
+  AiProvidersSetting,
+  AiRetentionSetting,
+  AiRoutesSetting,
+  AiRunHistorySetting,
+  AiTaggingSetting,
+  AiTimeoutsSetting,
   AppVersionsSetting,
   BoardsLimitsSetting,
   CallLinkHostsSetting,
@@ -89,6 +101,21 @@ export const SETTING = {
   licensedContent: { key: 'features.licensed_content', schema: FeatureSwitchSetting },
   /** MB-7 preferences picker and soft filter (seed 013); off until the TestFlight walk passes. */
   canvasPrefsFeatures: { key: 'features.canvas_prefs', schema: FeatureSwitchSetting },
+  // MB-8 AI platform (prompt 09 section 8.3). `ai.limits` and `ai.envelope_paise_month` are absent
+  // while OD-08 is open; read them with `getOptional`.
+  aiFeatures: { key: 'features.ai', schema: FeatureSwitchSetting },
+  aiRoutes: { key: 'ai.routes', schema: AiRoutesSetting },
+  aiLimits: { key: 'ai.limits', schema: AiLimitsSetting },
+  aiEnvelope: { key: 'ai.envelope_paise_month', schema: AiEnvelopeSetting },
+  aiKillSwitch: { key: 'ai.kill_switch', schema: AiKillSwitchSetting },
+  aiPaused: { key: 'ai.paused_capabilities', schema: AiPausedCapabilitiesSetting },
+  aiProviders: { key: 'ai.providers', schema: AiProvidersSetting },
+  aiRetention: { key: 'ai.retention_days', schema: AiRetentionSetting },
+  aiRunHistory: { key: 'ai.run_history_days', schema: AiRunHistorySetting },
+  aiTimeouts: { key: 'ai.timeouts_ms', schema: AiTimeoutsSetting },
+  aiConcurrency: { key: 'ai.concurrency', schema: AiConcurrencySetting },
+  aiIntake: { key: 'ai.intake', schema: AiIntakeSetting },
+  aiTagging: { key: 'ai.tagging', schema: AiTaggingSetting },
   /** MB-7: a filtered first page below this widens to the whole feed (seed 013, D-MB7-04). */
   ideasPrefsMinFirstPage: {
     key: 'ideas.prefs_min_first_page',

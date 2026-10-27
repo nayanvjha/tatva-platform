@@ -84,11 +84,17 @@ export class PlatformController {
   @Public()
   @Header('Cache-Control', 'public, max-age=30')
   async flags(): Promise<AppFlags> {
-    const [canvas, boards, prefs] = await Promise.all([
+    const [canvas, boards, prefs, ai] = await Promise.all([
       this.settings.get(SETTING.canvasFeatures.key, SETTING.canvasFeatures.schema),
       this.settings.get(SETTING.boardsFeatures.key, SETTING.boardsFeatures.schema),
       this.settings.get(SETTING.canvasPrefsFeatures.key, SETTING.canvasPrefsFeatures.schema),
+      this.settings.get(SETTING.aiFeatures.key, SETTING.aiFeatures.schema),
     ]);
-    return { canvas: canvas.enabled, boards: boards.enabled, canvas_prefs: prefs.enabled };
+    return {
+      canvas: canvas.enabled,
+      boards: boards.enabled,
+      canvas_prefs: prefs.enabled,
+      ai: ai.enabled,
+    };
   }
 }

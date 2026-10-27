@@ -143,8 +143,11 @@ describe('openapi', () => {
 
 describe('MB-2 contracts', () => {
   it('keeps AppStatus strict so installed builds never meet an unknown key (D-MB2-03)', () => {
+    expect(
+      AppFlags.safeParse({ canvas: false, boards: false, canvas_prefs: false, ai: false }).success,
+    ).toBe(true);
     expect(AppFlags.safeParse({ canvas: false, boards: false, canvas_prefs: false }).success).toBe(
-      true,
+      false,
     );
     expect(AppFlags.safeParse({ canvas: false, boards: false }).success).toBe(false);
     expect(AppFlags.safeParse({ canvas: false }).success).toBe(false);

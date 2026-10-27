@@ -34,7 +34,7 @@ describe('route coverage', () => {
     }
   });
 
-  it('exposes exactly the declared surface (P1 platform to P11 notification routes, MB-2 to MB-6)', () => {
+  it('exposes exactly the declared surface (P1 platform to P11 notification routes, MB-2 to MB-6, MB-8 AI)', () => {
     const surface = h.app
       .get(RouteCatalogue)
       .routes()
@@ -43,6 +43,7 @@ describe('route coverage', () => {
     expect(surface).toEqual([
       'DELETE /api/v1/admin/file-tags/:fileId/:tagId staff',
       'DELETE /api/v1/admin/portfolio-images/:id/ideas-exclusion staff',
+      'DELETE /api/v1/ai/runs/:id session',
       'DELETE /api/v1/blocks/:userId session',
       'DELETE /api/v1/boards/:id session',
       'DELETE /api/v1/boards/:id/items/:itemId session',
@@ -52,6 +53,7 @@ describe('route coverage', () => {
       'DELETE /api/v1/me/devices/:id session',
       'DELETE /api/v1/professionals/me/portfolio-projects/:id session',
       'DELETE /api/v1/professionals/me/portfolio-projects/:id/images/:imageId session',
+      'GET /api/v1/admin/ai/runs staff',
       'GET /api/v1/admin/files/:id staff',
       'GET /api/v1/admin/files/review staff',
       'GET /api/v1/admin/ideas staff',
@@ -63,6 +65,9 @@ describe('route coverage', () => {
       'GET /api/v1/admin/taxonomy/styles staff',
       'GET /api/v1/admin/verifications staff',
       'GET /api/v1/admin/verifications/:id staff',
+      'GET /api/v1/ai/runs session',
+      'GET /api/v1/ai/runs/:id session',
+      'GET /api/v1/ai/status session',
       'GET /api/v1/app/flags none',
       'GET /api/v1/app/status none',
       'GET /api/v1/blocks session',
@@ -118,6 +123,7 @@ describe('route coverage', () => {
       'PATCH /api/v1/admin/taxonomy/styles/:id staff',
       'PATCH /api/v1/admin/verifications/:id/documents/:documentId staff',
       'PATCH /api/v1/admin/verifications/:id/references/:index staff',
+      'PATCH /api/v1/ai/runs/:id/outputs/:outputId session',
       'PATCH /api/v1/boards/:id session',
       'PATCH /api/v1/boards/:id/items/:itemId session',
       'PATCH /api/v1/me session',
@@ -128,6 +134,7 @@ describe('route coverage', () => {
       'PATCH /api/v1/professionals/me/portfolio-projects/:id session',
       'PATCH /api/v1/professionals/me/portfolio-projects/:id/images/:imageId session',
       'PATCH /api/v1/professionals/me/portfolio-projects/:id/images/order session',
+      'POST /api/v1/admin/ai/settings staff',
       'POST /api/v1/admin/auth/2fa none',
       'POST /api/v1/admin/auth/2fa/enrol none',
       'POST /api/v1/admin/auth/2fa/enrol/confirm none',
@@ -149,6 +156,10 @@ describe('route coverage', () => {
       'POST /api/v1/admin/verifications/:id/coa-check staff',
       'POST /api/v1/admin/verifications/:id/decision staff',
       'POST /api/v1/admin/verifications/:id/reveal staff',
+      'POST /api/v1/ai/runs/:id/cancel session',
+      'POST /api/v1/ai/runs/:id/report session',
+      'POST /api/v1/ai/runs/:id/save-to-board session',
+      'POST /api/v1/ai/runs/:id/share session',
       'POST /api/v1/auth/logout session',
       'POST /api/v1/auth/logout-all session',
       'POST /api/v1/auth/otp/request optional',

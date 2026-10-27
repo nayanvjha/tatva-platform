@@ -399,7 +399,7 @@ export const SERVER_EVENT_PROPS = {
   report_created: z
     .object({
       report_id: id,
-      target_type: z.enum(['user', 'message', 'portfolio_project', 'portfolio_image', 'board']),
+      target_type: z.enum(['user', 'message', 'portfolio_project', 'portfolio_image', 'board', 'ai_output']),
       reason: z.enum(['spam', 'abuse', 'fake', 'copyright', 'inappropriate', 'other']),
       has_note: z.boolean(),
       source_screen_id: screenOrNull,

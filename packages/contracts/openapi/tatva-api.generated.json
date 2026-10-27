@@ -123,6 +123,15 @@
                   "RIGHTS_INCOMPLETE",
                   "REMOVAL_REQUEST_EXISTS",
                   "TAG_NOT_FOUND",
+                  "AI_LIMIT_REACHED",
+                  "AI_POLICY_BLOCKED",
+                  "AI_CONSENT_REQUIRED",
+                  "AI_PHOTO_UNCLEAR",
+                  "AI_PHOTO_REFUSED",
+                  "AI_DISABLED",
+                  "AI_RUN_IN_PROGRESS",
+                  "AI_RUN_NOT_CANCELLABLE",
+                  "AI_RUN_NOT_FOUND",
                   "INVALID_CREDENTIALS",
                   "STAFF_LOCKED",
                   "CHALLENGE_EXPIRED",
@@ -281,12 +290,16 @@
           },
           "canvas_prefs": {
             "type": "boolean"
+          },
+          "ai": {
+            "type": "boolean"
           }
         },
         "required": [
           "canvas",
           "boards",
-          "canvas_prefs"
+          "canvas_prefs",
+          "ai"
         ],
         "additionalProperties": false
       },
@@ -17798,7 +17811,8 @@
                       "message",
                       "portfolio_project",
                       "portfolio_image",
-                      "board"
+                      "board",
+                      "ai_output"
                     ]
                   },
                   "target_id": {

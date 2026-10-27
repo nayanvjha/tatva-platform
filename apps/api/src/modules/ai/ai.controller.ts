@@ -1,0 +1,163 @@
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Header,
+  Headers,
+  HttpCode,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Query,
+  Res,
+} from '@nestjs/common';
+import {
+  AiRunsQuery,
+  ReportAiOutput,
+  SaveAiOutputToBoard,
+  ShareAiOutput,
+  UpdateAiRunOutput,
+  type AiRun,
+  type AiRunList,
+  type AiRunOutput,
+  type AiStatus,
+} from '@tatva/contracts';
+import type { Response } from 'express';
+import { Access } from '../../common/access/access.decorator';
+import { CurrentUser, type UserActor } from '../../common/access/current-user.decorator';
+import { ApiError } from '../../common/errors/api-error';
+import { RateLimit } from '../../common/rate-limit/rate-limit.decorator';
+import { ZodPipe } from '../../common/validation/zod.pipe';
+import { AiGatewayService } from './gateway.service';
+import { AiRunsService } from './runs.service';
+
+/** A malformed id answers like another member's run (prompt 09 section 10 item 10). */
+const uuid = new ParseUUIDPipe({ exceptionFactory: () => new ApiError('AI_RUN_NOT_FOUND') });
+
+const SESSION = { realm: 'app', auth: 'session', states: ['active'], role: 'any' } as const;
+
+/** `ai.read` and `ai.write` (prompt 09 section 10 item 15, PROPOSED; values in `limits.rate`). */
+const AI_READ = { id: 'L-40', limit: 120, windowS: 60, key: 'user', limitSetting: 'ai_read_per_min' } as const;
+const AI_WRITE = { id: 'L-41', limit: 20, windowS: 60, key: 'user', limitSetting: 'ai_write_per_min' } as const;
+
+/**
+ * Batch A24 (MB-8 T14, prompt 09 section 8.4). `GET /ai/status` always answers (with `enabled:
+ * false` while `features.ai` is off); every other route answers 503 `AI_DISABLED` while it is off.
+ * No route here creates a run: MB-9's capability endpoints call `AiGatewayService.createRun()`.
+ */
+@Controller('ai')
+export class AiController {
+  constructor(
+    private readonly gateway: AiGatewayService,
+    private readonly runs: AiRunsService,
+  ) {}
+
+  @Get('status')
+  @Access(SESSION)
+  @RateLimit(AI_READ)
+  @Header('Cache-Control', 'no-store')
+  status(@CurrentUser() actor: UserActor): Promise<AiStatus> {
+    return this.gateway.status(actor);
+  }
+
+  @Get('runs')
+  @Access(SESSION)
+  @RateLimit(AI_READ)
+  @Header('Cache-Control', 'no-store')
+  async list(
+    @CurrentUser() actor: UserActor,
+    @Query(new ZodPipe(AiRunsQuery)) query: AiRunsQuery,
+  ): Promise<AiRunList> {
+    await this.gateway.assertEnabled();
+    return this.runs.list(actor, query);
+  }
+
+  @Get('runs/:id')
+  @Access(SESSION)
+  @RateLimit(AI_READ)
+  @Header('Cache-Control', 'no-store')
+  async get(@CurrentUser() actor: UserActor, @Param('id', uuid) id: string): Promise<AiRun> {
+    await this.gateway.assertEnabled();
+    return this.runs.get(actor, id);
+  }
+
+  @Post('runs/:id/cancel')
+  @Access(SESSION)
+  @RateLimit(AI_WRITE)
+  @HttpCode(202)
+  async cancel(@CurrentUser() actor: UserActor, @Param('id', uuid) id: string): Promise<void> {
+    await this.gateway.assertEnabled();
+    await this.runs.cancel(actor, id);
+  }
+
+  @Delete('runs/:id')
+  @Access(SESSION)
+  @RateLimit(AI_WRITE)
+  @HttpCode(204)
+  async remove(@CurrentUser() actor: UserActor, @Param('id', uuid) id: string): Promise<void> {
+    await this.gateway.assertEnabled();
+    await this.runs.remove(actor, id);
+  }
+
+  @Patch('runs/:id/outputs/:outputId')
+  @Access(SESSION)
+  @RateLimit(AI_WRITE)
+  async updateOutput(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Param('outputId', uuid) outputId: string,
+    @Body(new ZodPipe(UpdateAiRunOutput)) body: UpdateAiRunOutput,
+  ): Promise<AiRunOutput> {
+    await this.gateway.assertEnabled();
+    return this.runs.updateOutput(actor, id, outputId, body);
+  }
+
+  @Post('runs/:id/report')
+  @Access(SESSION)
+  @RateLimit(AI_WRITE)
+  async report(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Body(new ZodPipe(ReportAiOutput)) body: ReportAiOutput,
+    @Headers('idempotency-key') key: string | undefined,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    await this.gateway.assertEnabled();
+    const result = await this.runs.report(actor, id, body, key);
+    res.status(result.status);
+    if (result.replayed) res.setHeader('Idempotent-Replayed', 'true');
+    return result.body;
+  }
+
+  @Post('runs/:id/save-to-board')
+  @Access(SESSION)
+  @RateLimit(AI_WRITE)
+  @HttpCode(201)
+  async saveToBoard(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Body(new ZodPipe(SaveAiOutputToBoard)) body: SaveAiOutputToBoard,
+  ): Promise<{ board_id: string; item_id: string }> {
+    await this.gateway.assertEnabled();
+    return this.runs.saveToBoard(actor, id, body);
+  }
+
+  /**
+   * Validates, then answers 503 `AI_DISABLED` in this phase: the `ai_image` and `brief` message kinds
+   * arrive with MB-9 (prompt 09 section 8.4; no 501 anywhere, D-MB8-10).
+   */
+  @Post('runs/:id/share')
+  @Access(SESSION)
+  @RateLimit(AI_WRITE)
+  async share(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Body(new ZodPipe(ShareAiOutput)) _body: ShareAiOutput,
+  ): Promise<never> {
+    await this.gateway.assertEnabled();
+    await this.runs.get(actor, id);
+    throw new ApiError('AI_DISABLED', { reason: 'share_not_available' });
+  }
+}

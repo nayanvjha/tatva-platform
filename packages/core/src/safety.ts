@@ -10,7 +10,9 @@ export type ReportTarget =
   | 'portfolio_project'
   | 'portfolio_image'
   /** MB-6: a board shared into a conversation the reporter belongs to; never auto-held. */
-  | 'board';
+  | 'board'
+  /** MB-8: an AI output; never auto-held on reports (prompt 09 section 9: no auto-hide). */
+  | 'ai_output';
 export type ReportReason = 'spam' | 'abuse' | 'fake' | 'copyright' | 'inappropriate' | 'other';
 export type ReportSeverity = 'low' | 'normal' | 'high';
 
@@ -37,6 +39,8 @@ export function reportTitle(target: ReportTarget, first: string): string {
       return 'Report this photo';
     case 'board':
       return 'Report this board';
+    case 'ai_output':
+      return 'Report this AI design';
   }
 }
 
@@ -92,7 +96,7 @@ export function autoHideOutcome(
   if (distinct < threshold) return 'none';
   // A person is never held; a board is private and shared only into one conversation, so a
   // report raises its severity for staff and never hides it (MB-6, 21/10 section 13).
-  if (target === 'user' || target === 'board') return 'raise_only';
+  if (target === 'user' || target === 'board' || target === 'ai_output') return 'raise_only';
   return alreadyHeld ? 'none' : 'hold';
 }
 
