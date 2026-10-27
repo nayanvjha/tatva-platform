@@ -909,3 +909,41 @@ Engineering decisions taken while building. Product decisions live in `TATVA-DOC
 | D-MB8-16 | 27 Oct 2026 | Mobile copy not given word for word in 68.2 (titles marked n/a, some action labels, saving and error lines, the AI-10 delete dialog without counts) was written for the build and is listed in `docs/phase-mb-8-implementation.md`. AI-10 shows placeholder tiles and "Under review" only for runs reported on this device because `AiRunSummary` carries no image link or moderation field. | Prompt 09 T17 | **REVIEW** (design owner) |
 | D-MB8-17 | 27 Oct 2026 | Staging, Railway, EAS and TestFlight steps were not run on this unmerged branch (D-RW-14, W1 gate). The branch conflicts with `main` at `80964c0` in `apps/mobile/src/app/dev/kit.tsx`, `docs/decision-log.md`, the contracts version and the generated OpenAPI; migrations and seeds do not collide. Walk script `TATVA-DOCS/17-BUILD-ROADMAP/phases/MB-8-TEST-SCRIPT.md`. | MB-8 brief | Accepted |
 | D-MB-M01 | 27 Oct 2026 | MB-1 to MB-8 merged into `main` locally after P11 (`00f24b6`). P11 had taken contracts 0.25.0, so the MB contract versions were renumbered up by one: built as 0.25.0 to 0.31.0, now 0.26.0 to 0.32.0 (`CHANGELOG.md`). Phase records and earlier decision rows keep the numbers they were built with. Migrations needed no change (main ends at 0012, MB uses 0013 to 0020). Not pushed; no staging deploy until W1 | merge | Accepted |
+| D-P14-01 | 27 Oct 2026 | `main` holds 63 commits not on `origin/main` (the MB-1 to MB-8 merge). Phase 7.10 pushes only after the founder says MB may go to staging; otherwise it finishes every other step and records the founder step | A Part 7 push would deploy MB to staging too (D-RW-14) | **REVIEW** |
+| D-P14-02 | 27 Oct 2026 | Migration 0021 is grants only: `tatva_admin` UPDATE on the report queue and decision columns, INSERT on `moderation_actions`; no column or index | The API connects as `tatva_api`, already a member of `tatva_app` (D-RW-05); the grants keep the documented role honest | Accepted |
+| D-P14-03 | 27 Oct 2026 | Audit rows are append-only for every role through the existing 0001 trigger; nothing added | ADMIN-021; migrator test already proves it | Accepted |
+| D-P14-04 | 27 Oct 2026 | Support cannot suspend: 403 `STAFF_ROLE_REQUIRED` | MVP-D-033; 08 §5 row 17 | **REVIEW** |
+| D-P14-05 | 27 Oct 2026 | Only Ops and Super admin restore, release a held image, or dismiss an auto-hidden report | MVP-D-079; 08 §5 rows 22, 23, 25 | **REVIEW** |
+| D-P14-06 | 27 Oct 2026 | Reports queue order: high severity first, then oldest | QA question 27 default | **REVIEW** |
+| D-P14-07 | 27 Oct 2026 | Maintenance switch on ADM-02 for Super admin through `GET`/`PUT /admin/settings/maintenance` (that key only); every other setting stays CLI | QA question 28; MVP-D-106, MVP-D-110; 08 §5 row 42 | **REVIEW** |
+| D-P14-08 | 27 Oct 2026 | Idle warning is a non-modal banner | QA question 28; shell sheet | **REVIEW** |
+| D-P14-09 | 27 Oct 2026 | Held images are decided through the existing `POST /admin/files/{id}/moderation`; Support gains `remove` only; no second route | One service; 08 §5 row 23 | **REVIEW** |
+| D-P14-10 | 27 Oct 2026 | Today shows the queues the operations sheet draws plus supply by category; Support gets `category_density: null` | MVP-D-047; 08 §5 row 3 | **REVIEW** |
+| D-P14-11 | 27 Oct 2026 | Report SLA 24 hours in `moderation.sla_hours` | 12 §8.4 | **REVIEW** |
+| D-P14-12 | 27 Oct 2026 | Force sign-out sends NTF-53 in-app (security group, locked), no push | SRS NTF-53 (10160, 10209) | Accepted |
+| D-P14-13 | 27 Oct 2026 | NTF-32 uses the 11 wording, in-app only, opening the notification centre | 11 NTF-32; FND-SAFE-4 | Accepted |
+| D-P14-14 | 27 Oct 2026 | Report case message excerpt: up to five messages before and five after, behind the access reason, audit `report.read_private` with the excerpt ids | 08 §4.6.2; MSG-017 | Accepted |
+| D-P14-15 | 27 Oct 2026 | A second decision answers 409 `INVALID_STATE` with `details.decision` | 08 §4.6.4 | Accepted |
+| D-P14-16 | 27 Oct 2026 | One decision closes every open or in-review report on the same target; NTF-32 once per distinct reporter | SRS J-A08.1 | **REVIEW** |
+| D-P14-17 | 27 Oct 2026 | `POST /admin/moderation/hide` takes projects and photos only; messages, boards and AI outputs are hidden through a report decision | 08 §4.6.6 | Accepted |
+| D-P14-18 | 27 Oct 2026 | No reason-code mapping: `moderation_reason_code` already includes the suspension codes, so a suspension writes the same code to the user and the moderation action | 0001 line 27 | Accepted |
+| D-P14-19 | 27 Oct 2026 | The staff member whose suspension stands cannot reinstate: 403 `SELF_ACTION_NOT_ALLOWED` | 12 §2.4; 08 §5 row 18 | Accepted |
+| D-P14-20 | 27 Oct 2026 | Staff writes on their own member account are refused with 403 `SELF_ACTION_NOT_ALLOWED` (matched by the staff record's email; 7.3 checks for a stronger link) | ADMIN-020 | **REVIEW** |
+| D-P14-21 | 27 Oct 2026 | Suspension writes the user row, revokes every session (devices go with them), records the action, audit, NTF-35 and `user_suspended`; the profile hides through `users.status`; conversations stay read-only. Reinstatement reverses the status only | 08 §4.5.5; MVP-D-080; `SUSPENSION_EFFECTS` in core | Accepted |
+| D-P14-22 | 27 Oct 2026 | Publishing suspension is NTF-54 and restore NTF-55 (SRS wording), replacing the plan's NTF-33 default | SRS 10210, 10211 | Accepted |
+| D-P14-23 | 27 Oct 2026 | People name search gets a trigram index only if `EXPLAIN` on seeded data shows a sequential scan the plan cannot accept | Only proved indexes | Accepted |
+| D-P14-24 | 27 Oct 2026 | The Image review page stays; ADM-21's Held images tab lists flagged files only, so no row appears in both | D-RW-04 volume; 08 §4.3.1 | **REVIEW** |
+| D-P14-25 | 27 Oct 2026 | The console's production block stays through Part 7; the founder decides after 7.10 | D-P1-16 family | **REVIEW** |
+| D-P14-26 | 27 Oct 2026 | Staff writes use state checks, not the idempotency store | 08 gap B-03 (`idempotency_keys.user_id` is NOT NULL) | Accepted |
+| D-P14-27 | 27 Oct 2026 | ADM-02 frames are built without their Shop rows and "orders" wording | Shop is Amendment A (A5, A7) | **REVIEW** |
+| D-P14-28 | 27 Oct 2026 | No data-requests line on Today | `tatva-design-qa.html` question 28 default | Accepted |
+| D-P14-29 | 27 Oct 2026 | Support sees Suspend disabled with "Requires Ops role" | Operations sheet draws it so | Accepted |
+| D-P14-30 | 27 Oct 2026 | The suspender sees the sheet's info line on ADM-25; the API still refuses their reinstatement | Sheet draws no hard block; 12 §2.4 does | **REVIEW** |
+| D-P14-31 | 27 Oct 2026 | Board reports reuse the project row and case layout with the board title, item count and thumbnails | No board frame is drawn | **REVIEW** |
+| D-P14-32 | 27 Oct 2026 | Build the idle banner; build "reason restored after expiry" only where it is client-side on P14 screens | PROPOSED frames | **REVIEW** |
+| D-P14-33 | 27 Oct 2026 | "Recent actions" panel listed, not built (audit is CLI); history panels from moderation and verification history are built | PROPOSED; MVP-D-110 | **REVIEW** |
+| D-P14-34 | 27 Oct 2026 | Each screen uses its own sheet's short-reason error ("Add at least 10 characters." on operations screens, "Write at least 10 characters." on moderation screens) | Sheets differ | Accepted |
+| D-P14-35 | 27 Oct 2026 | Apply open QA findings A11Y-37 (skip link), F-22 (phone masks), F-25 ("31 h ago"), F-29 (weekday on Joined dates) | `tatva-design-qa.html` | Accepted |
+| D-P14-36 | 27 Oct 2026 | Member-facing reason words for codes A-17 does not already word (`fake`, `copyright`, `inappropriate`, `unsafe_image`, `no_violation`) are PROPOSED | 12 §5.5: codes are never shown | **REVIEW** |
+| D-P14-37 | 27 Oct 2026 | NTF-53 says "contact Tatva support" until a `{support_contact}` value is configured | SRS 10209 placeholder | **REVIEW** |
+| D-P14-38 | 27 Oct 2026 | Push may open `/account`, `/suspended`, `/home` and `/pro/portfolio` (11 NTF-34, 35, 36; SRS NTF-54, 55) | Each is a real screen; the mobile test checks it | Accepted |
