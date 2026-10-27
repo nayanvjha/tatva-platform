@@ -785,3 +785,6 @@ Engineering decisions taken while building. Product decisions live in `TATVA-DOC
 | D-P11-41 | 27 Oct 2026 | No soft "Update available" banner: the A-16 sheet draws none; A-16 (min_supported, re-read on launch and foreground) and the NTF-70 notice cover version reach | C-25, C-26 | **REVIEW** |
 | D-P11-42 | 27 Oct 2026 | A-08 offers fire at three moments: the homeowner's thread with "Enquiry sent", the professional's verification submit, and the professional opening a new enquiry; the sheet decides (permission, Android 12, 7 days, twice) | PART-6/03 | Accepted |
 | D-P11-43 | 27 Oct 2026 | Device locale is sent as `en-IN` until the app has other languages | 6.6 | Accepted |
+| D-P11-44 | 27 Oct 2026 | A-13's offline copy is the last loaded page kept in memory per member (as the inbox, D-P9-71), never written to disk, so notice text does not stay on the phone | 6.7 | Accepted |
+| D-P11-45 | 27 Oct 2026 | The bell shows on the A-09 bar, the professional home and the portfolio root bars; the homeowner home has no app bar today, so no bell there | 6.7 | **REVIEW** |
+| D-P11-46 | 27 Oct 2026 | A-19 shows the active role's messages label for a dual-role member (one group, one switch); the always-on rows are the dual set | PART-6/03 | Accepted |

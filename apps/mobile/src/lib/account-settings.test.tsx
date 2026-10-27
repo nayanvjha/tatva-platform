@@ -166,8 +166,12 @@ describe('A-09 homeowner', () => {
     serve(baseMe);
     show(<AccountScreen />);
     await screen.findByText('Priya Malhotra');
-    fireEvent.press(screen.getByLabelText('Notifications'));
+    // The bell in the bar opens A-13; the Notifications row opens A-19 (P11).
+    const [bell, row] = screen.getAllByLabelText('Notifications');
+    fireEvent.press(bell!);
     expect(mockPush).toHaveBeenCalledWith('/notifications');
+    fireEvent.press(row!);
+    expect(mockPush).toHaveBeenCalledWith('/account/notifications');
     fireEvent.press(screen.getByLabelText('Your details'));
     expect(mockPush).toHaveBeenCalledWith('/account/details');
     fireEvent.press(screen.getByLabelText('Delete account'));

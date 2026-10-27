@@ -1,0 +1,23 @@
+# Part 6 (P11 phase 6.7): A-19, turn message pushes off and on again; the always-on rows have no
+# switch. Written, not run (founder rule); PART-6-TEST-SCRIPT.md section E.
+#
+# Run (signed in as a homeowner with notifications allowed on the phone):
+#   maestro test apps/mobile/.maestro/notification-preferences.yaml
+appId: in.tatva.app.development
+env:
+  METRO: http%3A%2F%2F127.0.0.1%3A8081
+---
+- runFlow: subflows/launch-dev-client.yaml
+- tapOn: 'Account'
+- scrollUntilVisible:
+    element: 'Notifications'
+- tapOn:
+    text: 'Notifications'
+    index: 1
+- assertVisible: 'Notifications on this phone'
+- tapOn: 'Messages and enquiries'
+- assertVisible: 'Saved'
+- tapOn: 'Messages and enquiries'
+- assertVisible: 'Saved'
+- tapOn: 'Sign-in and security'
+- assertVisible: 'This notice keeps your account safe and cannot be turned off.'

@@ -5,6 +5,7 @@ import { SessionCheck } from '@/components/SignInParts';
 import { TabIcon, tabBarOptions } from '@/components/TabBar';
 import { useAuth } from '@/lib/auth';
 import { useBadgeRefresh, useUnreadBadge } from '@/lib/inbox';
+import { useBellRefresh } from '@/lib/notifications';
 import { homeFor, useSignInFlow } from '@/lib/sign-in-flow';
 
 /**
@@ -21,6 +22,8 @@ export default function TabsLayout() {
   // The Messages badge counts conversations with unread messages for the active role (D-P9-19).
   const badgeKey = state.kind === 'signed_in' && role ? `${state.me.id}|${role}` : null;
   useBadgeRefresh(badgeKey);
+  // The bell (D-P11-11): the same refresh moments as the Messages badge.
+  useBellRefresh(badgeKey);
   const unread = useUnreadBadge();
   // A-02: the session check shows the wordmark only; signed out starts on Welcome until the guest
   // chooses "Browse without signing in".

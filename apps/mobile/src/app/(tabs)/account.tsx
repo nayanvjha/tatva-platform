@@ -1,7 +1,7 @@
 import { HomeownerProfile, Me, ProfessionalSelf } from '@tatva/contracts';
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
-import { ArrowLeftRight, Bell, ExternalLink, Trash2, UserRound } from 'lucide-react-native';
+import { ArrowLeftRight, ExternalLink, Trash2, UserRound } from 'lucide-react-native';
 import { useCallback, useEffect, useState } from 'react';
 import { Linking, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -25,6 +25,7 @@ import { useIsOffline } from '@/lib/connection';
 import { formatTime } from '@/lib/dates';
 import { supportMailto, websiteUrl } from '@/lib/links';
 import { color, radius, size, space } from '@/theme';
+import { useBellAction } from '@/components/notifications/useBellAction';
 
 type Load = 'loading' | 'ready' | 'failed';
 
@@ -118,6 +119,7 @@ export default function AccountScreen() {
 
 function AccountSettings({ me }: { me: Me }) {
   const { setMe, signOut, forget } = useAuth();
+  const bell = useBellAction();
   const offline = useIsOffline();
   const pro = me.active_role === 'professional';
   const dual = me.roles.includes('homeowner') && me.roles.includes('professional');
@@ -373,6 +375,13 @@ function AccountSettings({ me }: { me: Me }) {
             />
           </RowGroup>
         )}
+        <RowGroup title="Notifications">
+          <ListRow
+            title="Notification preferences"
+            dense
+            onPress={() => router.push('/account/notifications')}
+          />
+        </RowGroup>
         <RowGroup title="Privacy">
           <ListRow
             title="Privacy and consent"
@@ -417,6 +426,9 @@ function AccountSettings({ me }: { me: Me }) {
             />
           </RowGroup>
         )}
+        <RowGroup title="Notifications">
+          <ListRow title="Notifications" onPress={() => router.push('/account/notifications')} />
+        </RowGroup>
         <RowGroup title="Privacy">
           <ListRow title="Privacy and consent" onPress={() => router.push('/account/privacy')} />
           {blockedRow}
@@ -430,14 +442,7 @@ function AccountSettings({ me }: { me: Me }) {
   const mail = supportMailto('Changed my mobile number');
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
-      <AppBar
-        variant="back"
-        back={false}
-        title="Account"
-        actions={[
-          { icon: Bell, label: 'Notifications', onPress: () => router.push('/notifications') },
-        ]}
-      />
+      <AppBar variant="back" back={false} title="Account" actions={[bell]} />
       <ScrollView contentContainerStyle={styles.scroll}>
         <View style={[styles.column, pro ? styles.compact : styles.spacious]}>
           {identity}

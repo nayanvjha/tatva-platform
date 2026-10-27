@@ -3,6 +3,7 @@ import { containsPhoneNumber } from '@tatva/core';
 import { router, useFocusEffect } from 'expo-router';
 import { Copy, Flag, MessageCircle, SearchX, Video } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { refreshBell } from '@/lib/notifications';
 import { offerPushPrompt, setOpenThread } from '@/lib/push';
 import {
   KeyboardAvoidingView,
@@ -88,7 +89,11 @@ export function ConversationScreen({ id, from }: { id: string; from: string | nu
   useEffect(() => {
     if (!focused) return undefined;
     setOpenThread(id);
-    return () => setOpenThread(null);
+    return () => {
+      setOpenThread(null);
+      // Reading here can change what the bell counts (D-P11-11).
+      void refreshBell();
+    };
   }, [id, focused]);
   const offerFor = d
     ? pro

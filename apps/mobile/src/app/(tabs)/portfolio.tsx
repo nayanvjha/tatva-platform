@@ -32,6 +32,7 @@ import { useProfessional } from '@/lib/professional';
 import { chipState, useVerificationDashboard } from '@/lib/verification';
 import { VerificationChip } from '@/components/verification/VerificationChip';
 import { color, size, space } from '@/theme';
+import { useBellAction } from '@/components/notifications/useBellAction';
 
 type Filter = 'all' | 'published' | 'draft' | 'hidden' | 'attention';
 
@@ -106,6 +107,7 @@ function openSupport() {
  * and opens the new Draft in P-14. Hiding has no Undo (F2, P6-N9); deleting asks first.
  */
 export default function PortfolioTab() {
+  const bell = useBellAction();
   const toast = useToast();
   const offline = useOffline();
   const role = useProfessionalRole();
@@ -401,6 +403,7 @@ export default function PortfolioTab() {
     <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
       <AppBar
         variant="root"
+        actions={[bell]}
         trailing={
           chip ? (
             // The header verification chip opens P-11 (D-P7-21, D-P7-22).

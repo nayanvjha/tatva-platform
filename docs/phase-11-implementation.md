@@ -21,7 +21,7 @@ People hear from Tatva when the app is closed, and every notice has a home insid
 | 6.4 | Every notice wired (T18 to T22) | IMPLEMENTED |
 | 6.5 | Kit (T23 to T28) | IMPLEMENTED |
 | 6.6 | Push on Android and iPhone (T29 to T34) | IMPLEMENTED |
-| 6.7 | A-13, A-19, bell (T35 to T38) | NOT STARTED |
+| 6.7 | A-13, A-19, bell (T35 to T38) | IMPLEMENTED |
 | 6.8 | Verify, deploy, both builds, records (T39 to T46) | NOT STARTED |
 
 ## Credentials (6.0, read through the Expo API; values never read)
@@ -163,3 +163,19 @@ Tests: `src/lib/push.test.ts` (21, every flow on Android and iOS), `src/lib/app-
 
 - `deviceState()` gives A-19 its status row; `offerPushPrompt(side, 'a19')` opens A-08 (or the denied variant) from A-19.
 - `setOpenThread` is set by M-02; `bellRead` and `refreshBell` keep the bell right after reading.
+
+## Phase 6.7 (27 October 2026): A-13, A-19, the bell and A-09 rows
+
+| Task | What was built | Where |
+|---|---|---|
+| T35 | A-13: "Today" and "Earlier" (IST), paging with "Load more", "Mark all read" (hidden when none unread, off offline, failure toast), tap marks read and opens through `planTap` (role prompt for the other role), stale rows and the stale screen with "Back to notifications", empty, loading, error with "Try again", offline with "Last updated", the "New notifications" pill, the professional's push-off banner, `notification_opened` | `components/notifications/NotificationCentre.tsx`, `app/notifications.tsx` |
+| T36 | A-19: status row from the phone's permission and the server's token, "You choose" with the messages switch (saving, "Saved" 2 s, failure toast), "Always on" rows with the locked toast, the closing line; never asked, blocked, offline, suspended, dual role, load failed | `components/notifications/PreferencesScreen.tsx`, `app/account/notifications.tsx` |
+| T37 | A-09 "Notifications" group (homeowner "Notifications", professional "Notification preferences") before Privacy, as the account sheet; the bell with "Notifications, {n} unread" and the "99+" badge on the A-09 bar, professional home and portfolio (D-P11-45); bell refresh on mount, role change, foreground, push received, A-13 reads and leaving M-02 | `app/(tabs)/account.tsx`, `useBellAction.ts`, `app/(tabs)/_layout.tsx` |
+| T38 | `notification-centre.yaml`, `notification-preferences.yaml` (written, syntax checked, not run) | `apps/mobile/.maestro` |
+
+Tests: `src/lib/notification-screens.test.tsx` (19); `account-settings.test.tsx` updated for the bell and the new row.
+
+### For phase 6.8
+
+- The access sweep covers `/me/devices`, `/me/notification-preferences`, `/me/badges` and `/notifications`.
+- Staging needs `PUSH_PROVIDER=expo` on the worker; the builds are 0.2.0.

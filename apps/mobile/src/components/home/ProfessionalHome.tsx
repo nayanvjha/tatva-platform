@@ -31,6 +31,7 @@ import { supportMailto, websiteUrl } from '@/lib/links';
 import { useProfessional } from '@/lib/professional';
 import { chipState, useVerificationDashboard, verificationDraft } from '@/lib/verification';
 import { color, size, space } from '@/theme';
+import { useBellAction } from '../notifications/useBellAction';
 
 function openSupport() {
   const url = supportMailto('Verification') ?? websiteUrl('/help');
@@ -46,6 +47,7 @@ function openSupport() {
  * session is shown, so the banner is never guessed.
  */
 export function ProfessionalHome() {
+  const bell = useBellAction();
   const { state } = useAuth();
   const me = state.kind === 'signed_in' ? state.me : null;
   const offline = useOffline();
@@ -265,6 +267,7 @@ export function ProfessionalHome() {
     <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
       <AppBar
         variant="root"
+        actions={[bell]}
         trailing={
           chip ? (
             // The header verification chip opens P-11 (D-P7-21, D-P7-22, D-P7-106).
