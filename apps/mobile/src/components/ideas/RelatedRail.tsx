@@ -82,7 +82,12 @@ export function RelatedRail({ id }: { id: string }) {
         }}
         onSave={
           flags.boards
-            ? () => saver.open({ portfolioImageId: idea.id, roomType: idea.room_type })
+            ? () =>
+                saver.open({
+                  portfolioImageId: idea.id,
+                  roomType: idea.room_type,
+                  imageUrl: tileUri(idea.image),
+                })
             : undefined
         }
         saved={saver.saved.has(idea.id)}

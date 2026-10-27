@@ -52,7 +52,7 @@ export default function CanvasTab() {
       <View style={styles.body}>
         <AiCanvasHero />
         {segments}
-        <MyBoards />
+        <MyBoards onBrowseIdeas={flags.canvas ? () => setSegment('ideas') : undefined} />
       </View>
     </Screen>
   );

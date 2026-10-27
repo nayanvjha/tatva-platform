@@ -120,7 +120,7 @@ export function IdeaScreen({ id }: { id: string }) {
   /** The pair side shown on the photo; null is the side this idea is. */
   const [side, setSide] = useState<PairSide | null>(null);
   const seq = useRef(0);
-  const saver = useSaveToBoard(`/ideas/${id}`);
+  const saver = useSaveToBoard(`/ideas/${id}`, { toastAction: 'see_board' });
   const idea = load.kind === 'ready' ? load.idea : null;
   const pro = idea?.professional ?? null;
   const first = pro?.display_name.split(' ')[0] ?? '';
@@ -512,7 +512,12 @@ export function IdeaScreen({ id }: { id: string }) {
         first={first}
         onSave={
           flags.boards
-            ? () => saver.open({ portfolioImageId: idea.id, roomType: idea.room_type })
+            ? () =>
+                saver.open({
+                  portfolioImageId: idea.id,
+                  roomType: idea.room_type,
+                  imageUrl: tileUri(idea.image),
+                })
             : undefined
         }
         saved={saver.saved.has(idea.id)}
