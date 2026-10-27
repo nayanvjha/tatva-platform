@@ -42,6 +42,17 @@ Every service runs one replica in `asia-southeast1-eqsg3a`.
 
 Migrations stay expand-only: a release adds tables and columns and never drops or renames in the same release, so a rollback to the previous deployment still runs.
 
+### Staging-only seed steps (first-open release)
+
+`cli.js seed` runs two more steps after the reference seeds, only when `APP_ENV=staging` (D-FO-04, D-FO-05). On any other `APP_ENV` both variables are ignored with a warning on stderr, so they can never write into development or production. Set them on the `api` service of the `staging` environment; they take effect on the next deploy (the pre-deploy command is unchanged).
+
+| Variable (api, staging only) | Values | Effect |
+|---|---|---|
+| `STAGING_FEATURES` | comma list of `features.*` keys, for example `features.canvas,features.boards,features.canvas_prefs` | Each listed settings row gains `"enabled": true` (one system audit row per change). `features.ai` is always refused, and so is an unknown or non-`features.` key: the pre-deploy fails and the previous release keeps serving. Taking a key out of the list does not switch it off; that is a settings change on the console. |
+| `SAMPLE_CONTENT` | `on`, `remove`, `off` (or unset) | `on` writes the 15 labelled sample professionals (`professionals.is_sample`) with their projects and photos; idempotent, safe on every deploy. `remove` deletes every sample, its account, projects, files and bucket objects (and any staging conversations or reports against a sample). `off` does nothing. Any other value fails the pre-deploy. |
+
+The sample photos ship inside the api image (`node_modules/@tatva/db/sample-content/photos`, 28 files, 3.6 MB). The seed writes every rung (`original`, `display`, `thumb`, `w800`, `w400`) to the private bucket, so `/api/v1/public/images/...` serves them at once; colours, thumbhash and pHash arrive from the worker's hourly J-33 backfill. Sample accounts have phones `+910000000101` to `+910000000115`, which the sign-in route refuses, so nobody can sign in as a sample.
+
 ## Variables per environment
 
 Set in Railway (sealed for secrets). Use variable references for anything Railway provides, for example `${{Postgres.DATABASE_URL}}`, `${{files.ENDPOINT}}`. Generate keys with a CSPRNG (`openssl rand -hex 32`, `openssl rand -base64 32`) and never print them.
