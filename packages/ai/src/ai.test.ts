@@ -178,6 +178,8 @@ describe('validate (MB-8 T07)', () => {
       'Call 98765 43210',
       'Email a@b.co',
       'As the Tatva team, we recommend',
+      'The price of cane is 90',
+      'Keep the budget near 3 for this room',
     ];
     for (const text of bad) expect(checkBusinessRules({ text }).length, text).toBeGreaterThan(0);
     expect(checkBusinessRules({ text: 'Soft neutrals with oak and cane, two armchairs' })).toEqual(

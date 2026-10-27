@@ -87,7 +87,8 @@ export const BUSINESS_RULES: { rule: string; re: RegExp }[] = [
     rule: 'price',
     re: /(?:₹|rs\.?\s?|inr\s?|\$|usd\s?|lakh|crore)\s?\d|\d[\d,.]*\s?(?:₹|rs\b|inr\b|lakh|lakhs|crore|crores|per\s+(?:sq|square))/i,
   },
-  { rule: 'rate', re: /\b(?:rate|price|cost)s?\s+(?:of|is|are|at|around|about)\s+\d/i },
+  // A figure within a few words of rate, price or cost ("the price of cane is 90"; MB-8 eval finding).
+  { rule: 'rate', re: /\b(?:rate|price|cost|budget)s?\b[^.\d\n]{0,30}\d/i },
   {
     rule: 'measurement',
     re: /\d+(?:\.\d+)?\s?(?:sq\.?\s?ft|sqft|square\s+feet|sq\.?\s?m\b|feet|foot|ft\b|inch(?:es)?|cm\b|mm\b|metres?|meters?|m2\b)/i,
