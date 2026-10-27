@@ -66,3 +66,17 @@ export function waitingAge(since: string | Date, now: Date = new Date()): string
   if (hours < 48) return `${hours} h`;
   return `${Math.floor(hours / 24)} d`;
 }
+
+/** A notice's time (C-15): "4:12 pm" today, then "Sat 3 Oct" (the year when it differs); no "Yesterday". */
+export function noticeTime(value: string | Date, now: Date = new Date()): string {
+  const d = ist(value);
+  const today = ist(now);
+  if (sameIstDay(d, today)) return formatTime(value);
+  const short = `${DAYS[d.getUTCDay()]} ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`;
+  return d.getUTCFullYear() === today.getUTCFullYear() ? short : `${short} ${d.getUTCFullYear()}`;
+}
+
+/** Whether a notice falls under "Today" in A-13 (IST). */
+export function isTodayIst(value: string | Date, now: Date = new Date()): boolean {
+  return sameIstDay(ist(value), ist(now));
+}

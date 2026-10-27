@@ -19,7 +19,7 @@ People hear from Tatva when the app is closed, and every notice has a home insid
 | 6.2 | Devices, preferences, badges API (T07 to T12) | IMPLEMENTED |
 | 6.3 | Outbox and push worker (T13 to T17) | IMPLEMENTED |
 | 6.4 | Every notice wired (T18 to T22) | IMPLEMENTED |
-| 6.5 | Kit (T23 to T28) | NOT STARTED |
+| 6.5 | Kit (T23 to T28) | IMPLEMENTED |
 | 6.6 | Push on Android and iPhone (T29 to T34) | NOT STARTED |
 | 6.7 | A-13, A-19, bell (T35 to T38) | NOT STARTED |
 | 6.8 | Verify, deploy, both builds, records (T39 to T46) | NOT STARTED |
@@ -127,3 +127,21 @@ Tests: `apps/worker/test/push.test.ts` (11), `apps/api/test/outbox.e2e.test.ts` 
 
 - The bell reads `GET /me/badges`; caps from `badgeText(count, 9 | 99)` in `@tatva/core`.
 - Notice rows carry `event_code`, `event_group`, `stale`, `read_at` and `deep_link` from `GET /notifications`.
+
+## Phase 6.5 (27 October 2026): the notification kit
+
+| Task | What was built | Where |
+|---|---|---|
+| T23 | `NotificationRow`: group icon, stored title (500 while unread) and body clamped to two lines, time "4:12 pm" today then "Sat 3 Oct" (IST, `noticeTime`), bronze dot with the hidden word "Unread", stale lines, role tag for a dual-role member; plain text only | `components/notifications/NotificationKit.tsx`, `lib/dates.ts` |
+| T24 | `A08Sheet` for each role, loading "Turning on", offline reason, denied variant with "Open phone settings" | same |
+| T25 | A-19 parts: `PushStatusRow` (On, Off, Blocked), `ChoiceRow` (saving, "Saved", failure, four disabled reasons), `AlwaysOnRow` (lock, no Switch), `alwaysOnLabels` per role | same |
+| T26 | `RolePromptDialog`, `PushOffBanner`, `noticeSide` | same |
+| T27 | Bell store `useBellBadge`, `refreshBell`, `bellRead`, `useBellRefresh`, `bellLabel` ("99+"); the Messages tab keeps its inbox count (D-P11-11); API calls for list, read, badges, preferences and devices | `lib/notifications.ts` |
+| T28 | Gallery section "Notifications (P11)" | `components/notifications/NotificationsKit.tsx`, `app/dev/kit.tsx` |
+
+Copy is in `components/notifications/copy.ts`, exact from PART-6/03. Tests: `components/kit-p11.test.tsx` (23).
+
+### For phase 6.6
+
+- `notificationsApi.registerDevice` takes `RegisterDevice`; `refreshBell` is what a received push calls.
+- `A08Sheet` takes `onAllow`, `onNotNow` and `onOpenSettings`, so the permission flow lives in `lib/push.ts`.
