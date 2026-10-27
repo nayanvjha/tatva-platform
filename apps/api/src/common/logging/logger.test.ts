@@ -91,4 +91,37 @@ describe('request logs (08 §1.17 P-3)', () => {
     ])
       expect(lines[0]).not.toContain(secret);
   });
+  it('keep AI prompt text, image bytes and provider JSON out of the log (prompt 09 section 10 item 11)', async () => {
+    const lines: string[] = [];
+    const stream = { write: (line: string) => lines.push(line) };
+    const params = loggerParams({ LOG_LEVEL: 'info', RELEASE: 'test', APP_ENV: 'test' } as Env)
+      .pinoHttp as Options;
+    const log = pinoHttp({ ...params, transport: undefined }, stream);
+    const server = createServer((req, res) => {
+      Object.assign(req, { id: 'req-3', routeTemplate: '/api/v1/ai/runs' });
+      log(req, res);
+      res.statusCode = 202;
+      res.end('{}');
+    });
+    const imageB64 = Buffer.from('canary-image-bytes-JFIF').toString('base64');
+    await request(server)
+      .post('/api/v1/ai/runs?prompt=canary-query-prompt')
+      .set('Authorization', 'Bearer test-only-bearer-token-value')
+      .send({
+        capability: 'room_redesign',
+        params: { instruction: 'canary-prompt-text warm modern' },
+        image: imageB64,
+        provider_response: { candidates: [{ content: 'canary-provider-json' }] },
+      })
+      .expect(202);
+    expect(lines).toHaveLength(1);
+    expect(JSON.parse(lines[0]!)).toMatchObject({ route: '/api/v1/ai/runs', res: { status: 202 } });
+    for (const secret of [
+      'canary-prompt-text',
+      'canary-query-prompt',
+      imageB64,
+      'canary-provider-json',
+    ])
+      expect(lines[0]).not.toContain(secret);
+  });
 });
