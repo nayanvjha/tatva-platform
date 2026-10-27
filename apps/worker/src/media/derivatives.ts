@@ -39,6 +39,19 @@ export const DERIVATIVES = {
   /** MB-2 tile rungs (21/04 section 3.3): WebP, 800 and 400 px on the long edge. */
   w800: { first: { edge: 800, quality: 78, format: 'webp' } },
   w400: { first: { edge: 400, quality: 75, format: 'webp' } },
+  /**
+   * MB-8 AI outputs (prompt 09 T11): the same ladder shape as `display`, edge 2048 q82, within
+   * NFR-10's 1.5 MB. Only `media/ai-output.ts` uses it; existing purposes are unchanged.
+   */
+  ai_output: {
+    first: { edge: 2048, quality: 82 },
+    ladder: [
+      { edge: 2048, quality: 72 },
+      { edge: 1600, quality: 70 },
+      { edge: 1280, quality: 65 },
+    ],
+    maxBytes: DISPLAY_MAX_BYTES,
+  },
 } as const satisfies Record<string, DerivativeSpec>;
 
 export interface EncodedDerivative {

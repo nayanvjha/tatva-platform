@@ -57,6 +57,22 @@ import { REMOVAL_SLA_SWEEP_JOB, runRemovalSlaSweep } from './content/removal-sla
 import { PORTFOLIO_PURGE_JOB, runPortfolioPurge } from './media/purge-portfolio';
 import { FEATURES_BACKFILL_JOB, runFeaturesBackfill } from './media/backfill-features';
 import { runSizesBackfill, SIZES_BACKFILL_JOB } from './media/sizes-backfill';
+import { AiRegistry, FakeAdapter } from '@tatva/ai';
+import {
+  AI_QUEUE,
+  AI_RETENTION_JOB,
+  AI_RUN_JOB,
+  AI_TAG_SUGGEST_JOB,
+  AI_USAGE_RESET_JOB,
+  type AiRetentionData,
+  type AiRunData,
+  type AiTagSuggestData,
+} from '@tatva/storage';
+import { runAiJob } from './ai/run';
+import { runAiRetention } from './ai/retention';
+import { aiSettings } from './ai/settings';
+import { runTagSuggest } from './ai/tag-suggest';
+import { runAiUsageReset } from './ai/usage-reset';
 import { QUEUE, SCHEDULE } from './queues';
 
 async function main(): Promise<void> {
@@ -216,13 +232,72 @@ async function main(): Promise<void> {
     },
     { connection, concurrency: 1 },
   );
+  // MB-8 AI platform (prompt 09 section 7): one queue `ai` for J-30, J-31, J-32 and tag suggestions.
+  // Fake adapter only until OD-02 and OD-03 are recorded (D-MB8-01). AI jobs use the `tatva_ai`
+  // login when DATABASE_URL_AI is set.
+  const aiDb = env.DATABASE_URL_AI
+    ? createDb({ url: env.DATABASE_URL_AI, max: 4, applicationName: 'tatva-worker-ai' })
+    : db;
+  const registry = new AiRegistry([new FakeAdapter()]);
+  const aiQueue = new Queue(AI_QUEUE, { connection });
+  for (const name of [AI_RETENTION_JOB, AI_USAGE_RESET_JOB]) {
+    await aiQueue.upsertJobScheduler(
+      `${name}-daily`,
+      { pattern: SCHEDULE.daily, tz: 'UTC' },
+      { name, opts: { removeOnComplete: 100, removeOnFail: 500 } },
+    );
+  }
+  const enqueueTagSuggest = async (fileId: string) => {
+    if (!(await aiSettings.tagging(db.sql)).enabled) return;
+    await aiQueue.add(AI_TAG_SUGGEST_JOB, { fileId } satisfies AiTagSuggestData, {
+      jobId: `tag-suggest-${fileId}`,
+      priority: 10,
+      removeOnComplete: 1_000,
+      removeOnFail: 5_000,
+    });
+  };
+  const allowTestHooks = env.APP_ENV === 'local' || env.APP_ENV === 'test';
+  const ai = new Worker<AiRunData | AiRetentionData | AiTagSuggestData>(
+    AI_QUEUE,
+    async (job) => {
+      if (job.name === AI_RUN_JOB) {
+        const { runId } = job.data as AiRunData;
+        return runAiJob({ sql: aiDb.sql, storage, registry, log, allowTestHooks }, runId);
+      }
+      if (job.name === AI_RETENTION_JOB) {
+        const result = await runAiRetention(db.sql, job.data as AiRetentionData);
+        log.info({ job: job.name, ...result }, 'ai retention done');
+        return result;
+      }
+      if (job.name === AI_USAGE_RESET_JOB) {
+        const result = await runAiUsageReset(db.sql);
+        log.info({ job: job.name, ...result }, 'ai usage reset done');
+        return result;
+      }
+      if (job.name === AI_TAG_SUGGEST_JOB) {
+        const { fileId } = job.data as AiTagSuggestData;
+        return runTagSuggest({ sql: aiDb.sql, storage, registry }, fileId);
+      }
+      throw new Error(`unknown job ${job.name}`);
+    },
+    // Total in flight; per-capability limits in `ai.concurrency` are recorded for MB-9 (D-MB8-12).
+    { connection, concurrency: 4 },
+  );
+  ai.on('failed', (job, err) => {
+    log.error({ job: job?.name, err: { type: err.name } }, 'ai job failed');
+    Sentry.captureException(err);
+  });
+
   // J-12: two files at a time keeps sharp's memory bounded on a small box.
   const media = new Worker<ProcessFileData | CropRenderData | RemovalPurgeData>(
     MEDIA_QUEUE,
     async (job) => {
       if (job.name === PROCESS_FILE_JOB) {
         const { fileId } = job.data as ProcessFileData;
-        const outcome = await processFile({ sql: db.sql, storage, moderator, log }, fileId);
+        const outcome = await processFile(
+          { sql: db.sql, storage, moderator, log, enqueueTagSuggest },
+          fileId,
+        );
         log.info({ job: job.name, fileId, ...outcome }, 'file processed');
         return outcome;
       }
@@ -323,7 +398,7 @@ async function main(): Promise<void> {
   });
 
   log.info(
-    { queues: [...Object.values(QUEUE), MEDIA_QUEUE], push: pushProvider.name },
+    { queues: [...Object.values(QUEUE), MEDIA_QUEUE, AI_QUEUE], push: pushProvider.name },
     'worker started',
   );
 
@@ -332,9 +407,12 @@ async function main(): Promise<void> {
     await worker.close();
     await media.close();
     await push.close();
+    await ai.close();
+    await aiQueue.close();
     await notifications.close();
     await maintenance.close();
     await connection.quit();
+    if (aiDb !== db) await aiDb.close();
     await db.close();
     process.exit(0);
   };

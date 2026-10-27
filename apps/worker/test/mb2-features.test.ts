@@ -160,13 +160,10 @@ describe('J-12 with the MB-2 steps', () => {
     }
   });
 
-  it('reaches the AI tag stub for an ai_output file, reports it and keeps the file private and pending', async () => {
+  it('leaves a stray ai_output file private and pending with no stub warning (MB-8: J-30 tags outputs)', async () => {
     const id = await uploaded(await scene('living'), 'ai_output', owner, 'ai_output');
     expect(await processFile(deps(), id)).toEqual({ result: 'processed', moderation: 'pending' });
-    expect(log.warn).toHaveBeenCalledWith(
-      { fileId: id, error: 'NotImplementedError' },
-      'ai tag not applied',
-    );
+    expect(log.warn).not.toHaveBeenCalledWith(expect.anything(), 'ai tag not applied');
     const [f] = await temp.sql<{ visibility: string; moderation_status: string }[]>`
       SELECT visibility, moderation_status FROM files WHERE id = ${id}`;
     expect(f).toEqual({ visibility: 'private', moderation_status: 'pending' });

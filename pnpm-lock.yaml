@@ -314,6 +314,9 @@ importers:
       '@tatva/storage':
         specifier: workspace:*
         version: link:../../packages/storage
+      '@tatva/tokens':
+        specifier: workspace:*
+        version: link:../../packages/tokens
       bullmq:
         specifier: ^5.81.5
         version: 5.81.5

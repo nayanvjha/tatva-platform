@@ -10,7 +10,6 @@ import {
 import type { Logger } from 'pino';
 import type { Sql, TransactionSql } from 'postgres';
 import sharp from 'sharp';
-import { burnAiTag } from './ai-tag';
 import { renderCrop } from './crop-render';
 import {
   DERIVATIVES,
@@ -70,6 +69,11 @@ export interface MediaDeps {
   storage: Storage;
   moderator: ImageModerator;
   log: Pick<Logger, 'info' | 'warn'>;
+  /**
+   * MB-8 T16: asks for tag suggestions on a portfolio photo once its features exist. Wired by the
+   * worker to the `ai` queue; it enqueues only while `ai.tagging.enabled` is true (OD-05, off).
+   */
+  enqueueTagSuggest?: (fileId: string) => Promise<void>;
 }
 
 /**
@@ -163,12 +167,13 @@ export async function processFile(deps: MediaDeps, fileId: string): Promise<Proc
       );
     }
   }
-  if (file.purpose === 'ai_output') {
+  // MB-8: `ai_output` files never come through J-12 (POST /files refuses the purpose, D-MB2-04);
+  // J-30 writes them through media/ai-output.ts with the burned-in tag and the XMP manifest.
+  if (file.purpose === 'portfolio' && features && deps.enqueueTagSuggest) {
     try {
-      burnAiTag();
+      await deps.enqueueTagSuggest(file.id);
     } catch (err) {
-      // Reported, not fatal: an AI output stays private by constraint (0014) until MB-8.
-      log.warn({ fileId: file.id, error: (err as Error).name }, 'ai tag not applied');
+      log.warn({ fileId: file.id, error: (err as Error).name }, 'tag suggestion not enqueued');
     }
   }
   // Pixel and byte size of each derivative (D-P8-23): public payloads and share previews state them.

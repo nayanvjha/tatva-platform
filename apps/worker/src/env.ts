@@ -6,6 +6,11 @@ export const WorkerEnv = z
   .object({
     APP_ENV: z.enum(['local', 'test', 'staging', 'production']),
     DATABASE_URL: z.string().url(),
+    /**
+     * MB-8: the `tatva_ai` login for the AI jobs (prompt 09 section 7, "the worker's AI jobs run as
+     * tatva_ai"). Optional: without it the AI jobs use DATABASE_URL (local and test).
+     */
+    DATABASE_URL_AI: z.string().url().optional(),
     VALKEY_URL: z.string().url(),
     LOG_LEVEL: z
       .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
