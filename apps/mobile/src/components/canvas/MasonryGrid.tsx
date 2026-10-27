@@ -1,5 +1,12 @@
 import { useMemo, type ReactNode } from 'react';
-import { FlatList, StyleSheet, useWindowDimensions, View } from 'react-native';
+import {
+  FlatList,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+} from 'react-native';
 import { color, radius, size, space } from '@/theme';
 import { Button } from '../Button';
 import { Text } from '../Text';
@@ -58,6 +65,7 @@ export function MasonryGrid({
   onEmptyAction,
   onEmptySecondary,
   nested = false,
+  onScroll,
 }: {
   items: readonly MasonryItem[];
   status: MasonryStatus;
@@ -85,6 +93,8 @@ export function MasonryGrid({
    * gallery). A feed screen never sets it, so windowing stays on.
    */
   nested?: boolean;
+  /** The list's scroll events (C-01 sticky segments and search); throttled to one per frame. */
+  onScroll?: (e: NativeSyntheticEvent<NativeScrollEvent>) => void;
 }) {
   const win = useWindowDimensions();
   const width = widthProp ?? win.width;
@@ -203,6 +213,8 @@ export function MasonryGrid({
       onEndReachedThreshold={2}
       onEndReached={() => status === 'loaded' && !offline && onEndReached?.()}
       renderItem={({ item: cols, index }) => renderBatch(cols, `batch-${index}`)}
+      onScroll={onScroll}
+      scrollEventThrottle={onScroll ? 16 : undefined}
     />
   );
 }

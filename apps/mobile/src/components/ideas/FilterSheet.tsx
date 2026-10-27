@@ -9,8 +9,10 @@ import {
 import { ROOM_LABEL } from '@tatva/core';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { X } from 'lucide-react-native';
 import { Button } from '@/components/Button';
 import { Switch } from '@/components/Choice';
+import { IconButton } from '@/components/IconButton';
 import { BottomSheet } from '@/components/Overlays';
 import { SearchField } from '@/components/SearchField';
 import { Text } from '@/components/Text';
@@ -47,7 +49,7 @@ export function countIdeas(q: string, filters: IdeasSearchFilters): Promise<numb
  * C-03 "Filter ideas" bottom sheet (tatva-canvas `fsheet()`), opened from the Filters button on
  * C-01. Groups: Room (one), Style (up to 2, only while a style is active), Trade (one), Area (up
  * to 5, with "Find an area" narrowing the chips on this phone only) and "Only show before and
- * after". "Clear all" sits at the top of the body (the kit sheet header has no text action).
+ * after". The head is the sheet's own: close at the start, the title, "Clear all" at the end.
  * The sticky button carries a live count 300 ms after the last change and works without typed
  * text. Offline the sheet is read-only with "Connect to search." Colour or material is BLOCKED on
  * the sheet and absent here. Mount it only while open: each opening starts from `initial`.
@@ -146,6 +148,22 @@ export function FilterSheet({
       visible
       onClose={onClose}
       title={IDEAS.filterTitle}
+      header={
+        <View style={s.head}>
+          <IconButton icon={X} label={IDEAS.closeFilters} onPress={onClose} />
+          <Text variant="title3" accessibilityRole="header" style={s.title} numberOfLines={1}>
+            {IDEAS.filterTitle}
+          </Text>
+          <Button
+            label={IDEAS.clearAll}
+            variant={none ? 'secondary' : 'tertiary'}
+            size="sm"
+            fullWidth={false}
+            disabled={offline}
+            onPress={() => setFilters({})}
+          />
+        </View>
+      }
       footer={
         <Button
           label={footer.label}
@@ -156,23 +174,11 @@ export function FilterSheet({
         />
       }
     >
-      <View style={s.top}>
-        {offline ? (
-          <Text variant="caption" tone="tertiary" style={s.flex}>
-            {IDEAS.searchOfflineShort}
-          </Text>
-        ) : (
-          <View style={s.flex} />
-        )}
-        <Button
-          label={IDEAS.clearAll}
-          variant={none ? 'secondary' : 'tertiary'}
-          size="sm"
-          fullWidth={false}
-          disabled={offline}
-          onPress={() => setFilters({})}
-        />
-      </View>
+      {offline ? (
+        <Text variant="caption" tone="tertiary">
+          {IDEAS.searchOfflineShort}
+        </Text>
+      ) : null}
       <Group title={IDEAS.rooms}>
         <FilterChips
           variant="room"
@@ -274,8 +280,14 @@ function Group({
 }
 
 const s = StyleSheet.create({
-  flex: { flex: 1 },
-  top: { flexDirection: 'row', alignItems: 'center', gap: space[8] },
+  head: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space[4],
+    paddingHorizontal: space[8],
+    paddingTop: space[8],
+  },
+  title: { flex: 1, minWidth: 0 },
   group: {
     gap: space[8],
     paddingBottom: space[20],
