@@ -18,6 +18,7 @@ import {
   DiscoverySearchSetting,
   DiscoveryTimeoutsSetting,
   FeatureSwitchSetting,
+  ModerationSlaHoursSetting,
   IdeasFeedSetting,
   IdeasRelatedSetting,
   IdeasSearchSetting,
@@ -52,6 +53,8 @@ export const SETTING = {
   },
   /** The J-08 clock in calendar hours (FND-VER-5, D-P7-38). */
   verificationSlaHours: { key: 'verification.sla_hours', schema: VerificationSlaHoursSetting },
+  /** Reports older than this are past SLA on ADM-02 and ADM-21 (12 §8.4, seed 015, D-P14-11). */
+  moderationSlaHours: { key: 'moderation.sla_hours', schema: ModerationSlaHoursSetting },
   professionalLimits: {
     key: 'limits.professional',
     schema: z

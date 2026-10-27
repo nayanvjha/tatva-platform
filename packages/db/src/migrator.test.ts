@@ -45,6 +45,7 @@ describe('migrations', () => {
       '0018',
       '0019',
       '0020',
+      '0021',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });
@@ -90,8 +91,9 @@ describe('seeds', () => {
     const [noticeCount] = await temp.sql<
       { n: number }[]
     >`SELECT count(*)::int AS n FROM legal_notices`;
-    // 42 through MB-7, plus the 11 MB-8 `features.ai` and `ai.*` keys and the AI processing notice.
-    expect(settingsCount?.n).toBe(53);
+    // 42 through MB-7, plus the 11 MB-8 `features.ai` and `ai.*` keys and the AI processing notice,
+    // plus P14's `moderation.sla_hours`.
+    expect(settingsCount?.n).toBe(54);
     expect(noticeCount?.n).toBe(3);
     const [categories] = await temp.sql<{ active: number; total: number }[]>`
       SELECT count(*) FILTER (WHERE status = 'active')::int AS active, count(*)::int AS total FROM categories`;
@@ -1803,5 +1805,48 @@ describe('ai platform migration (0020, MB-8)', () => {
     expect(cols).not.toContain('input_hash');
     expect(cols).not.toContain('consent_version');
     expect(cols).not.toContain('capability');
+  });
+});
+
+describe('0021 admin operations (P14)', () => {
+  const priv = async (role: string, table: string, privilege: string) => {
+    const [row] = await temp.sql<{ ok: boolean }[]>`
+      SELECT has_table_privilege(${role}, ${table}, ${privilege}) AS ok`;
+    return row!.ok;
+  };
+  const columns = async (role: string, table: string, privilege: string) => {
+    const rows = await temp.sql<{ column_name: string }[]>`
+      SELECT column_name FROM information_schema.column_privileges
+       WHERE grantee = ${role} AND table_name = ${table} AND privilege_type = ${privilege}`;
+    return rows.map((r) => r.column_name).sort();
+  };
+
+  it('lets tatva_admin take, assign, re-rate and decide a report and nothing more', async () => {
+    expect(await columns('tatva_admin', 'reports', 'UPDATE')).toEqual(
+      [
+        'assigned_staff_id',
+        'decided_at',
+        'decided_by_staff_id',
+        'reporter_notified_at',
+        'severity',
+        'status',
+        'updated_at',
+      ].sort(),
+    );
+    expect(await priv('tatva_admin', 'reports', 'INSERT')).toBe(false);
+    expect(await priv('tatva_admin', 'reports', 'DELETE')).toBe(false);
+  });
+
+  it('lets tatva_admin record moderation actions but never edit or remove them', async () => {
+    expect(await priv('tatva_admin', 'moderation_actions', 'INSERT')).toBe(true);
+    expect(await priv('tatva_admin', 'moderation_actions', 'UPDATE')).toBe(false);
+    expect(await priv('tatva_admin', 'moderation_actions', 'DELETE')).toBe(false);
+  });
+
+  it('seeds the report SLA at 24 hours', async () => {
+    await seed(temp.sql);
+    const [row] = await temp.sql<{ value: unknown }[]>`
+      SELECT value FROM settings WHERE key = 'moderation.sla_hours'`;
+    expect(row!.value).toBe(24);
   });
 });
