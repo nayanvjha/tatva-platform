@@ -1026,6 +1026,8 @@ export const moderationTarget = pgEnum('moderation_target', [
   'portfolio_project',
   'portfolio_image',
   'file',
+  'board',
+  'ai_output',
 ]);
 export const moderationActionType = pgEnum('moderation_action_type', [
   'hold',

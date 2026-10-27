@@ -46,6 +46,7 @@ describe('migrations', () => {
       '0019',
       '0020',
       '0021',
+      '0022',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });
@@ -1848,5 +1849,15 @@ describe('0021 admin operations (P14)', () => {
     const [row] = await temp.sql<{ value: unknown }[]>`
       SELECT value FROM settings WHERE key = 'moderation.sla_hours'`;
     expect(row!.value).toBe(24);
+  });
+});
+
+describe('0022 moderation targets (P14)', () => {
+  it('lets a moderation action name a board or an AI output', async () => {
+    const rows = await temp.sql<{ v: string }[]>`
+      SELECT unnest(enum_range(NULL::moderation_target))::text AS v`;
+    expect(rows.map((r) => r.v)).toEqual(
+      expect.arrayContaining(['board', 'ai_output', 'portfolio_image', 'message']),
+    );
   });
 });

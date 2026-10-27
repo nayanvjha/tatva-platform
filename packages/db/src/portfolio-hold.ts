@@ -132,3 +132,45 @@ export async function refreshPortfolioCompleteness(
     [professionalId, `{${MISSING_ITEM_ORDER.join(',')}}`],
   );
 }
+
+/**
+ * The release half of the hold rule (P14, 08 §4.6.5 and §4.6.7; D-P14-48): a held or hidden
+ * project returns to `published` when it has a ready photo, nothing holds it (no open report that
+ * auto-hid it or one of its photos), publishing is open and it was published before (rights
+ * confirmed, `published_at` set). With `force` (staff restore the project itself) it otherwise
+ * becomes `hidden`, so the owner decides when to publish again; without `force` (a photo was
+ * approved or restored) only a `held_for_review` project moves. Clears `moderation_hidden_at`
+ * when it moves. The caller has locked the project row. Returns the status after the rule.
+ */
+export async function reopenPortfolioProject(
+  run: SqlRunner,
+  projectId: string,
+  opts: { force: boolean },
+): Promise<string> {
+  const [p] = (await run(
+    `SELECT pp.status::text AS status,
+            EXISTS (SELECT 1 FROM portfolio_images pi JOIN files f ON f.id = pi.file_id
+                     WHERE pi.project_id = pp.id AND ${readyImageSql('pi', 'f')}) AS ready,
+            EXISTS (SELECT 1 FROM reports r
+                     WHERE r.status IN ('open', 'in_review') AND r.auto_hidden_at IS NOT NULL
+                       AND ((r.target_type = 'portfolio_project' AND r.target_id = pp.id)
+                         OR (r.target_type = 'portfolio_image' AND r.target_id IN
+                              (SELECT id FROM portfolio_images WHERE project_id = pp.id)))) AS held_by_reports,
+            (pr.publishing_suspended_at IS NULL AND pp.rights_confirmed_at IS NOT NULL
+             AND pp.published_at IS NOT NULL) AS may_publish
+     FROM portfolio_projects pp JOIN professionals pr ON pr.id = pp.professional_id
+     WHERE pp.id = $1 AND pp.deleted_at IS NULL`,
+    [projectId],
+  )) as { status: string; ready: boolean; held_by_reports: boolean; may_publish: boolean }[];
+  if (!p) return 'deleted';
+  if (!opts.force && p.status !== 'held_for_review') return p.status;
+  const next =
+    p.ready && !p.held_by_reports && p.may_publish ? 'published' : opts.force ? 'hidden' : p.status;
+  if (next === p.status && !opts.force) return next;
+  await run(
+    `UPDATE portfolio_projects SET moderation_hidden_at = NULL, status = $2::portfolio_status
+     WHERE id = $1`,
+    [projectId, next],
+  );
+  return next;
+}
