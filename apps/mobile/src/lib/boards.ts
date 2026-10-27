@@ -155,6 +155,21 @@ export async function loadBoard(id: string, now = Date.now()): Promise<Cached<Bo
   }
 }
 
+/**
+ * C-04 unsave: the item that holds one portfolio image on one board. `saved-in` names the boards
+ * but not the item ids, so the board is read once; null when the image is not (or no longer) there.
+ */
+export async function findIdeaItem(
+  boardId: string,
+  portfolioImageId: string,
+): Promise<BoardItem | null> {
+  const board = await boardsApi.detail(boardId);
+  return (
+    board.items.find((i) => i.kind === 'idea' && i.idea?.portfolio_image_id === portfolioImageId) ??
+    null
+  );
+}
+
 /** Forgets the offline copies after a write, so the next read is fresh. */
 export function forgetBoard(id?: string): void {
   dropCache(BOARD_LIST_CACHE);

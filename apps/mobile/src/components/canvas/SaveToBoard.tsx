@@ -3,39 +3,68 @@ import { IdempotencyKeys, ROOM_LABEL } from '@tatva/core';
 import { router } from 'expo-router';
 import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { useAuth } from '@/lib/auth';
-import { boardProblemOf, boardsApi, coverOf, forgetBoard, loadBoardList } from '@/lib/boards';
+import {
+  boardProblemOf,
+  boardsApi,
+  coverOf,
+  findIdeaItem,
+  forgetBoard,
+  loadBoardList,
+} from '@/lib/boards';
 import { signInFlow } from '@/lib/sign-in-flow';
 import { useToast } from '../Overlays';
 import { useOffline } from '../States';
 import { COPY, fmt } from './copy';
-import { SaveSheet, type BoardOption, type SaveSheetResult } from './SaveSheet';
+import {
+  SaveSheet,
+  type BoardOption,
+  type SaveSheetResult,
+  type SuggestionReason,
+} from './SaveSheet';
 import { track } from '@/lib/analytics';
 
 /** The photo being saved: its portfolio image id and the project's room. */
 export interface SaveTarget {
   portfolioImageId: string;
   roomType: RoomType | null;
+  /** The photo's URL, for the sheet's head thumbnail; a save fills it in when absent. */
+  imageUrl?: string | null;
+  title?: string | null;
+}
+
+/** Options for the hook; both optional so every caller of `useSaveToBoard(returnTo)` still fits. */
+export interface SaveToBoardOptions {
+  /**
+   * The action on the toast after the sheet closes: "Change" reopens the sheet (from a tile
+   * bookmark, the default), "See board" opens the board (from C-02 Save). PROPOSED on the sheet.
+   */
+  toastAction?: 'change' | 'see_board';
 }
 
 export const ROOM_OPTIONS = RoomType.options.map((value) => ({ value, label: ROOM_LABEL[value] }));
 
-const optionOf = (b: BoardCardData, savedIn: ReadonlySet<string>): BoardOption => ({
-  id: b.id,
-  name: b.name,
-  itemCount: b.item_count,
-  roomLabel: b.room_type ? ROOM_LABEL[b.room_type] : null,
-  cover: coverOf(b),
-  thumbs: b.thumbs.map((t) => t.url),
-  hasItem: savedIn.has(b.id),
-});
+const without = (s: ReadonlySet<string>, id: string) => {
+  const next = new Set(s);
+  next.delete(id);
+  return next;
+};
 
 /**
- * C-04 wired for H-34 (MB-3 T14, OD-18): one tap saves the photo to the suggested board (same room,
- * else the last used) and the sheet says where, with Change and Undo. With no boards the sheet opens
- * on the create form, prefilled from the project's room. A guest is sent to sign-in and comes back
- * to `returnTo`. The screen calls `open(target)`; the sheet is `sheet`.
+ * C-04 wired for the feed, C-02 and H-34 (MB-3 T14, OD-18, tatva-canvas C-04): one tap saves the
+ * photo to the suggested board (same room, else the last used) unless it is already on a board,
+ * and the sheet says where. Each board is a checkbox row: checking adds the photo there too,
+ * unchecking removes it (`DELETE /boards/{id}/items/{item}`; an item saved before this visit is
+ * found by reading that board). With no boards the sheet opens on the create form, prefilled from
+ * the project's room. On close a Toast says where it went ("Saved to Our bedroom" with "Change",
+ * 4,000 ms), or "Removed from Our bedroom" with "Undo" when the last board was unchecked. Offline
+ * the sheet does not open: a Toast says "Connect to save this idea." and nothing is queued. A
+ * guest is sent to sign-in and comes back to `returnTo`. The screen calls `open(target)`; the
+ * sheet is `sheet`; `saved` holds the photos saved somewhere, for the filled bookmark.
  */
-export function useSaveToBoard(returnTo: string): {
+export function useSaveToBoard(
+  returnTo: string,
+  options: SaveToBoardOptions = {},
+): {
   open: (target: SaveTarget) => void;
   sheet: ReactNode;
   saved: ReadonlySet<string>;
@@ -48,10 +77,18 @@ export function useSaveToBoard(returnTo: string): {
   const [visible, setVisible] = useState(false);
   const [target, setTarget] = useState<SaveTarget | null>(null);
   const [boards, setBoards] = useState<BoardCardData[]>([]);
+  const [loading, setLoading] = useState(false);
   const [savedIn, setSavedIn] = useState<Set<string>>(new Set());
+  // Item ids of this photo per board, learnt from saves or looked up for an unsave.
+  const itemIds = useRef(new Map<string, string>());
+  const [pending, setPending] = useState<Set<string>>(new Set());
   const [suggested, setSuggested] = useState<string | null>(null);
+  const [reason, setReason] = useState<SuggestionReason>(null);
   const [result, setResult] = useState<SaveSheetResult>(null);
-  const [savedTo, setSavedTo] = useState<{ boardId: string; itemId: string } | null>(null);
+  const [lastBoard, setLastBoard] = useState<string | null>(null);
+  const [removedFrom, setRemovedFrom] = useState<string | null>(null);
+  const [createdName, setCreatedName] = useState<string | null>(null);
+  const [changed, setChanged] = useState(false);
   const [saveKey, setSaveKey] = useState(0);
   const [creating, setCreating] = useState(false);
   const [limit, setLimit] = useState<number | undefined>(undefined);
@@ -67,54 +104,87 @@ export function useSaveToBoard(returnTo: string): {
       setLastAction(() => retry);
       setResult('error');
     }
-    setSaveKey((k) => k + 1);
   }
+
+  const busy = (boardId: string, on: boolean) =>
+    setPending((s) => (on ? new Set(s).add(boardId) : without(s, boardId)));
 
   async function saveTo(t: SaveTarget, boardId: string) {
     const action = `save:${t.portfolioImageId}:${boardId}`;
+    busy(boardId, true);
     try {
-      if (savedTo && savedTo.boardId !== boardId) {
-        // Change: the item moves to the chosen board.
-        await boardsApi.updateItem(savedTo.boardId, savedTo.itemId, {
-          move_to_board_id: boardId,
-        });
-        setSavedTo({ boardId, itemId: savedTo.itemId });
-        setResult('saved');
-      } else {
-        const r = await boardsApi.addItem(
-          boardId,
-          { kind: 'idea', portfolio_image_id: t.portfolioImageId },
-          keys.current.keyFor(action),
-          'H-34',
+      const r = await boardsApi.addItem(
+        boardId,
+        { kind: 'idea', portfolio_image_id: t.portfolioImageId },
+        keys.current.keyFor(action),
+        'H-34',
+      );
+      keys.current.release(action);
+      itemIds.current.set(boardId, r.item.id);
+      const url = r.item.idea?.image.url;
+      if (url && !t.imageUrl) setTarget((cur) => (cur ? { ...cur, imageUrl: url } : cur));
+      setResult(r.already_present ? 'duplicate' : 'saved');
+      if (!r.already_present) {
+        // MB-7 (21/12 M-03): the photo id and whether the suggested board took it; no names.
+        track(
+          'idea_saved',
+          { idea_id: t.portfolioImageId, board_was_suggested: boardId === suggested },
+          'C-04',
         );
-        keys.current.release(action);
-        setSavedTo({ boardId, itemId: r.item.id });
-        setResult(r.already_present ? 'duplicate' : 'saved');
-        if (!r.already_present) {
-          // MB-7 (21/12 M-03): the photo id and whether the suggested board took it; no names.
-          track(
-            'idea_saved',
-            { idea_id: t.portfolioImageId, board_was_suggested: boardId === suggested },
-            'C-04',
-          );
-        }
       }
+      setLastBoard(boardId);
+      setChanged(true);
       setSavedIn((s) => new Set(s).add(boardId));
       setSaved((s) => new Set(s).add(t.portfolioImageId));
       forgetBoard(boardId);
       setSaveKey((k) => k + 1);
     } catch (err) {
       fail(err, () => void saveTo(t, boardId));
+    } finally {
+      busy(boardId, false);
+    }
+  }
+
+  async function unsaveFrom(t: SaveTarget, boardId: string) {
+    busy(boardId, true);
+    try {
+      let itemId = itemIds.current.get(boardId);
+      if (!itemId) itemId = (await findIdeaItem(boardId, t.portfolioImageId))?.id;
+      // Already gone from that board (another device): only the row needs to follow.
+      if (itemId) await boardsApi.removeItem(boardId, itemId);
+      itemIds.current.delete(boardId);
+      forgetBoard(boardId);
+      setChanged(true);
+      setRemovedFrom(boardId);
+      const next = without(savedIn, boardId);
+      setSavedIn(next);
+      setResult(next.size === 0 ? 'removed' : 'saved');
+      if (next.size === 0) setSaved((p) => without(p, t.portfolioImageId));
+    } catch (err) {
+      fail(err, () => void unsaveFrom(t, boardId));
+    } finally {
+      busy(boardId, false);
     }
   }
 
   function open(t: SaveTarget) {
+    if (!guest && offline) {
+      // C-04 "Offline, tap on bookmark": the sheet does not open and nothing is queued.
+      toast(COPY['C04.connectToSave']);
+      return;
+    }
     setTarget(t);
     setResult(null);
-    setSavedTo(null);
+    setLastBoard(null);
+    setRemovedFrom(null);
+    setCreatedName(null);
+    setChanged(false);
     setLimit(undefined);
+    setPending(new Set());
+    itemIds.current = new Map();
     setVisible(true);
-    if (guest || offline) return;
+    if (guest) return;
+    setLoading(true);
     void (async () => {
       try {
         const [list, where, suggestion] = await Promise.all([
@@ -124,9 +194,16 @@ export function useSaveToBoard(returnTo: string): {
         ]);
         setBoards(list.value.data);
         setSavedIn(new Set(where.board_ids));
+        if (where.board_ids.length > 0) setSaved((p) => new Set(p).add(t.portfolioImageId));
         setSuggested(suggestion.board_id);
-        if (suggestion.board_id) await saveTo(t, suggestion.board_id);
+        setReason(suggestion.reason);
+        setLoading(false);
+        // One tap saves only a photo that is on no board yet; otherwise the sheet shows where.
+        if (suggestion.board_id && where.board_ids.length === 0) {
+          await saveTo(t, suggestion.board_id);
+        }
       } catch (err) {
+        setLoading(false);
         fail(err, () => open(t));
       }
     })();
@@ -144,6 +221,7 @@ export function useSaveToBoard(returnTo: string): {
       );
       keys.current.release(action);
       setBoards((bs) => [board, ...bs]);
+      setCreatedName(board.name);
       await saveTo(target, board.id);
     } catch (err) {
       fail(err, () => void create(name, roomType));
@@ -152,32 +230,55 @@ export function useSaveToBoard(returnTo: string): {
     }
   }
 
-  async function undo() {
-    if (!savedTo || !target) return;
-    const board = boards.find((b) => b.id === savedTo.boardId);
-    try {
-      await boardsApi.removeItem(savedTo.boardId, savedTo.itemId);
-      forgetBoard(savedTo.boardId);
-      setSavedIn((s) => {
-        const next = new Set(s);
-        next.delete(savedTo.boardId);
-        return next;
+  const nameOf = (id: string | null | undefined) => boards.find((b) => b.id === id)?.name ?? '';
+
+  function close() {
+    setVisible(false);
+    const t = target;
+    if (!t || !changed || guest) return;
+    if (savedIn.size > 0) {
+      // As the sheet's rows read: the suggested board first, then list order.
+      const ordered = boards
+        .map((b) => b.id)
+        .filter((id) => savedIn.has(id))
+        .sort((a, b) => Number(b === suggested) - Number(a === suggested));
+      if (ordered.length === 0) return;
+      const names = fmt.boardNames(ordered.map(nameOf).filter(Boolean));
+      if (createdName && ordered.length === 1) {
+        toast(fmt.createdAndSaved(createdName));
+        return;
+      }
+      const first = ordered[0]!;
+      toast(
+        fmt.savedTo(names),
+        options.toastAction === 'see_board'
+          ? { label: COPY['C04.seeBoard'], onPress: () => router.push(`/boards/${first}`) }
+          : { label: COPY['C04.change'], onPress: () => open(t) },
+      );
+    } else if (removedFrom) {
+      const board = removedFrom;
+      toast(fmt.removedFrom(nameOf(board)), {
+        label: COPY['C04.undo'],
+        onPress: () => void saveTo(t, board),
       });
-      setSaved((s) => {
-        const next = new Set(s);
-        next.delete(target.portfolioImageId);
-        return next;
-      });
-      setSavedTo(null);
-      setVisible(false);
-      toast(fmt.removedFrom(board?.name ?? ''));
-    } catch (err) {
-      fail(err, () => void undo());
     }
   }
 
-  const options = useMemo(() => boards.map((b) => optionOf(b, savedIn)), [boards, savedIn]);
-  const byId = (id: string | null | undefined) => options.find((o) => o.id === id) ?? null;
+  const boardOptions = useMemo(
+    () =>
+      boards.map((b): BoardOption => ({
+        id: b.id,
+        name: b.name,
+        itemCount: b.item_count,
+        roomLabel: b.room_type ? ROOM_LABEL[b.room_type] : null,
+        cover: coverOf(b),
+        thumbs: b.thumbs.map((th) => th.url),
+        hasItem: savedIn.has(b.id),
+        pending: pending.has(b.id),
+      })),
+    [boards, savedIn, pending],
+  );
+  const byId = (id: string | null | undefined) => boardOptions.find((o) => o.id === id) ?? null;
   const room = target?.roomType
     ? { value: target.roomType, label: ROOM_LABEL[target.roomType] }
     : undefined;
@@ -185,12 +286,15 @@ export function useSaveToBoard(returnTo: string): {
   const sheet = (
     <SaveSheet
       visible={visible}
-      onClose={() => setVisible(false)}
+      onClose={close}
       guest={guest}
       offline={offline}
+      loading={loading}
+      item={{ imageUrl: target?.imageUrl, title: target?.title }}
       suggestedBoard={byId(suggested)}
-      savedBoard={byId(savedTo?.boardId)}
-      boards={options}
+      suggestionReason={reason}
+      savedBoard={byId(lastBoard)}
+      boards={boardOptions}
       result={result}
       roomOptions={ROOM_OPTIONS}
       defaultRoom={room}
@@ -198,8 +302,8 @@ export function useSaveToBoard(returnTo: string): {
       boardLimitReached={limit}
       saveKey={saveKey}
       onSave={(id) => target && void saveTo(target, id)}
+      onUnsave={(id) => target && void unsaveFrom(target, id)}
       onCreateBoard={(name, r) => void create(name, r)}
-      onUndo={() => void undo()}
       onRetry={() => lastAction?.()}
       onSignIn={() => {
         setVisible(false);

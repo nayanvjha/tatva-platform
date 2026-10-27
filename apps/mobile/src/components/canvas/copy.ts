@@ -66,6 +66,22 @@ export const COPY = {
   'C04.offline.row': 'Saving needs a connection.',
   'C04.openBoards': 'Open my boards',
   'C04.firstBoardHint': 'Create your first board to start saving.',
+  // C-04 checklist sheet (tatva-canvas C-04 frames, 4-5 Oct 2026); all PROPOSED on the sheet.
+  'C04.saved': 'Saved to',
+  'C04.suggested': 'Suggested', // PROPOSED
+  'C04.recent': 'Recent boards', // PROPOSED
+  'C04.newBoard': 'New board', // PROPOSED
+  'C04.reason.sameRoom': 'Same room as this idea', // PROPOSED
+  'C04.reason.lastUsed': 'The board you saved to last', // PROPOSED
+  'C04.suggestionInfo': 'How the suggestion is chosen', // PROPOSED
+  'C04.suggestionRule':
+    'Tatva suggests your board for the same room as this idea, else the board you saved to last.', // PROPOSED
+  'C04.onlyYou': 'Only you can see this board.', // PROPOSED
+  'C04.findBoard': 'Find a board', // PROPOSED
+  'C04.backToSuggestions': 'Back to suggestions', // PROPOSED
+  'C04.noMatch': 'No boards match that name.', // PROPOSED
+  'C04.connectToSave': 'Connect to save this idea.',
+  'C04.seeBoard': 'See board', // PROPOSED
 
   // B-01 My boards (prompt 61.1, component 69.14)
   'B01.empty.eyebrow': 'Boards',
@@ -168,4 +184,21 @@ export const fmt = {
   /** "No more than {n} characters" counter: "{used} / {limit}" (component 69.18). */
   noteCounter: (used: number, limit: number) => `${used} / ${limit}`,
   itemCount: (n: number) => plural(n, 'item', 'items'),
+  /** C-04 checklist row, "Our bedroom, Bedroom, 12 items, saved here". PROPOSED */
+  boardCheckLabel: (name: string, meta: string, on: boolean) =>
+    `${name}, ${meta}, ${on ? 'saved here' : 'not saved here'}`,
+  /** C-04 row meta, "Bedroom, 12 items" or "No room, 3 items". PROPOSED */
+  boardRowMeta: (room: string | null | undefined, items: number) =>
+    `${room ?? 'No room'}, ${plural(items, 'item', 'items')}`,
+  /** C-04 status: "Our bedroom", "Our bedroom and Lighting", "Our bedroom, Lighting and 1 more". */
+  boardNames: (names: readonly string[]) =>
+    names.length <= 1
+      ? (names[0] ?? '')
+      : names.length === 2
+        ? `${names[0]} and ${names[1]}`
+        : `${names[0]}, ${names[1]} and ${names.length - 2} more`,
+  /** "All boards (7)" (C-04). PROPOSED */
+  allBoards: (n: number) => `All boards (${n})`,
+  /** Toast after an inline create, "Board created and saved: Bedroom" (C-04). PROPOSED */
+  createdAndSaved: (board: string) => `Board created and saved: ${board}`,
 };
