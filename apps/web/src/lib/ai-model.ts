@@ -1,0 +1,119 @@
+import type { AdminAiRunRow, AiCapability, AiRunStatus, ReportTarget } from '@tatva/contracts';
+import {
+  Ban,
+  CircleCheck,
+  CircleDashed,
+  CircleX,
+  Clock,
+  ImageOff,
+  LoaderCircle,
+  type LucideIcon,
+} from 'lucide-react';
+import type { Tone } from '@/components/ui/Status';
+
+/**
+ * MB-8 staff AI surfaces (prompt 09 section 9, web console): the words the console uses for AI
+ * capabilities, run states and report targets, and the provenance rows ADM-26 and the AI runs
+ * list show. Provenance is always visible; the output never is without an access reason.
+ */
+
+/** The seven capabilities in staff words (the four live ones first, OD-02). */
+export const CAPABILITY_LABEL: Readonly<Record<AiCapability, string>> = {
+  room_analysis: 'Room analysis',
+  room_redesign: 'Room redesign',
+  design_brief: 'Design brief',
+  moodboard: 'Moodboard',
+  pro_brief: 'Professional brief',
+  boq_draft: 'BOQ draft',
+  client_update: 'Client update',
+};
+
+/** Run status pills: tone, icon and label, never colour alone. */
+export const RUN_STATUS: Readonly<
+  Record<AiRunStatus, { tone: Tone; icon: LucideIcon; label: string }>
+> = {
+  queued: { tone: 'neutral', icon: Clock, label: 'Queued' },
+  running: { tone: 'info', icon: LoaderCircle, label: 'Running' },
+  partial: { tone: 'info', icon: CircleDashed, label: 'Partly done' },
+  done: { tone: 'success', icon: CircleCheck, label: 'Done' },
+  failed: { tone: 'danger', icon: CircleX, label: 'Failed' },
+  cancelled: { tone: 'neutral', icon: CircleX, label: 'Cancelled' },
+  blocked_policy: { tone: 'warning', icon: Ban, label: 'Blocked by policy' },
+  unclear_photo: { tone: 'warning', icon: ImageOff, label: 'Unclear photo' },
+};
+
+/** ADM-21 queue "Type" (MVP-D-057 plus Amendment A's board and AI output targets). */
+export const REPORT_TARGET_LABEL: Readonly<Record<ReportTarget, string>> = {
+  user: 'Person',
+  message: 'Message',
+  portfolio_project: 'Portfolio project',
+  portfolio_image: 'Portfolio photo',
+  board: 'Board',
+  ai_output: 'AI output',
+};
+
+/** The provenance a run carries (`AiProvenance` plus the capability it ran for). */
+export type ProvenanceSource = Pick<
+  AdminAiRunRow,
+  'capability' | 'provider' | 'model_id' | 'prompt_version' | 'region' | 'data_left_india'
+>;
+
+export const NOT_RECORDED = 'Not recorded';
+
+/** "Yes, processed outside India" or "No, stayed in India" for `data_left_india`. */
+export function dataLeftIndiaText(left: boolean): string {
+  return left ? 'Yes, processed outside India' : 'No, stayed in India';
+}
+
+/**
+ * The ADM-26 provenance block rows, in the order prompt 09 section 9 names them: feature
+ * (capability), model, prompt version, region, then whether data left India.
+ */
+export function provenanceRows(p: ProvenanceSource): { label: string; value: string }[] {
+  const model = p.model_id ? (p.provider ? `${p.model_id} (${p.provider})` : p.model_id) : null;
+  return [
+    { label: 'Feature', value: CAPABILITY_LABEL[p.capability] },
+    { label: 'Model', value: model ?? NOT_RECORDED },
+    { label: 'Prompt version', value: p.prompt_version },
+    { label: 'Region', value: p.region ?? NOT_RECORDED },
+    { label: 'Data left India', value: dataLeftIndiaText(p.data_left_india) },
+  ];
+}
+
+/** Rupees from paise, two places ("₹1.20"). */
+export function costText(paise: number): string {
+  return `₹${(paise / 100).toFixed(2)}`;
+}
+
+/** "4.2 s" or "850 ms"; a run without a finish shows a dash. */
+export function latencyText(ms: number | null): string {
+  if (ms === null) return '–';
+  return ms >= 1000 ? `${(ms / 1000).toFixed(1)} s` : `${ms} ms`;
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Stored file ids inside a run's output (any `file_id` or `file_ids` key, at any depth), so the
+ * output images can be opened through the audited private file read. Order kept, no repeats.
+ */
+export function outputFileIds(output: unknown): string[] {
+  const found: string[] = [];
+  const add = (v: unknown) => {
+    if (typeof v === 'string' && UUID.test(v) && !found.includes(v)) found.push(v);
+  };
+  const walk = (node: unknown, depth: number) => {
+    if (depth > 6 || node === null || typeof node !== 'object') return;
+    if (Array.isArray(node)) {
+      for (const n of node) walk(n, depth + 1);
+      return;
+    }
+    for (const [k, v] of Object.entries(node as Record<string, unknown>)) {
+      if (k === 'file_id') add(v);
+      else if (k === 'file_ids' && Array.isArray(v)) v.forEach(add);
+      else walk(v, depth + 1);
+    }
+  };
+  walk(output, 0);
+  return found;
+}

@@ -1,0 +1,120 @@
+import { AdminAiRunList, AiRunStatus, type AdminAiRunsQuery } from '@tatva/contracts';
+import type { Metadata } from 'next';
+import { AiOutputGate } from '@/components/admin/ai/AiOutputGate';
+import { AiProvenanceBlock, RunStatusPill } from '@/components/admin/ai/AiParts';
+import styles from '@/components/admin/console.module.css';
+import { FilterTabs } from '@/components/admin/FilterTabs';
+import { PageHeader } from '@/components/admin/PageHeader';
+import { PageState } from '@/components/admin/PageState';
+import { ButtonLink } from '@/components/ui/Button';
+import { DataTable, loadFailed } from '@/components/ui/DataTable';
+import { adminGet } from '@/lib/admin-api';
+import { hrefWith, param } from '@/lib/admin-list';
+import { requireStaff, signInAgain } from '@/lib/admin-session';
+import { CAPABILITY_LABEL } from '@/lib/ai-model';
+import { runColumns, RUNS_COPY } from './columns';
+
+export const metadata: Metadata = { title: 'AI runs' };
+
+/** The status tabs: everything, then the outcomes staff look into. */
+const TABS: { label: string; value: AiRunStatus | undefined }[] = [
+  { label: 'All', value: undefined },
+  { label: 'Failed', value: 'failed' },
+  { label: 'Blocked by policy', value: 'blocked_policy' },
+  { label: 'Unclear photo', value: 'unclear_photo' },
+];
+
+/**
+ * AI runs (MB-8 T18, prompt 09 section 9): `GET /admin/ai/runs`, newest first, pages of 50 by
+ * cursor. Every row shows provenance only. Choosing a run opens its detail region with the
+ * ADM-26 provenance block; the output stays hidden until the staff member records an access
+ * reason (AiOutputGate), which the API audits. Ops and Super admin only (Support: forbidden).
+ */
+export default async function AiRunsPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const me = await requireStaff();
+  if (me.role === 'support') {
+    return (
+      <PageState
+        eyebrow="Waiting on us"
+        title={RUNS_COPY.forbidden}
+        action={{ href: '/', label: 'Back to Today' }}
+        code="STAFF_ROLE_REQUIRED"
+      >
+        {RUNS_COPY.forbiddenLine}
+      </PageState>
+    );
+  }
+  const sp = await searchParams;
+  const statusParam = AiRunStatus.safeParse(param(sp.status));
+  const status = statusParam.success ? statusParam.data : undefined;
+  const cursor = param(sp.cursor);
+  const selected = param(sp.run);
+  const query: Pick<AdminAiRunsQuery, 'status' | 'cursor'> = { status, cursor };
+  const res = await adminGet(hrefWith('/ai/runs', { ...query, limit: 50 }), AdminAiRunList);
+  if (!res.ok && res.status === 401) await signInAgain(res.ended ?? null);
+  const rows = res.ok ? res.data.data : [];
+  const run = selected ? rows.find((r) => r.id === selected) : undefined;
+  const here = (extra: Record<string, string | undefined> = {}) =>
+    hrefWith('/ai/runs', { status, cursor, ...extra });
+
+  return (
+    <>
+      <PageHeader eyebrow="Waiting on us" title={RUNS_COPY.title} />
+      {run ? (
+        <section className={styles.region} aria-labelledby="run-details">
+          <div className={styles.regionHead}>
+            <h2 id="run-details" className="t-title-2">
+              {RUNS_COPY.details}: {CAPABILITY_LABEL[run.capability]}
+            </h2>
+            <RunStatusPill status={run.status} />
+          </div>
+          <AiProvenanceBlock run={run} headingLevel={3} />
+          <AiOutputGate runId={run.id} query={query} />
+          <div className={styles.actions}>
+            <ButtonLink href={here()} size="sm">
+              {RUNS_COPY.close}
+            </ButtonLink>
+          </div>
+        </section>
+      ) : null}
+      <FilterTabs
+        label="Filter AI runs"
+        current={status ?? 'all'}
+        tabs={TABS.map((t) => ({
+          href: hrefWith('/ai/runs', { status: t.value }),
+          label: t.label,
+          value: t.value ?? 'all',
+        }))}
+      />
+      <DataTable
+        caption={RUNS_COPY.caption}
+        columns={runColumns()}
+        rows={rows}
+        rowKey={(r) => r.id}
+        rowHref={(r) => here({ run: r.id })}
+        state={res.ok ? 'ready' : 'error'}
+        empty={
+          status
+            ? { kind: 'filtered', title: RUNS_COPY.filtered }
+            : { kind: 'cleared', title: RUNS_COPY.empty, line: RUNS_COPY.emptyLine }
+        }
+        error={loadFailed(RUNS_COPY.failed, here())}
+        pager={
+          res.ok && (cursor || res.data.next_cursor)
+            ? {
+                range: null,
+                prevHref: cursor ? hrefWith('/ai/runs', { status }) : null,
+                nextHref: res.data.next_cursor
+                  ? hrefWith('/ai/runs', { status, cursor: res.data.next_cursor })
+                  : null,
+              }
+            : undefined
+        }
+      />
+    </>
+  );
+}

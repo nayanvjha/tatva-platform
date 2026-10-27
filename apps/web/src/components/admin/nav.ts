@@ -9,6 +9,7 @@ import {
   Palette,
   ShieldCheck,
   Users,
+  WandSparkles,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -89,6 +90,16 @@ export const ADMIN_NAV: AdminNavGroup[] = [
         screen: 'ADM-21',
         phase: 'P14',
         roles: ['ops', 'support'],
+      },
+      {
+        // MB-8 T18 (prompt 09 section 9): AI runs with provenance, next to Reports. The API
+        // allows Ops and Super admin only, so Support is not offered the entry.
+        href: '/ai/runs',
+        label: 'AI runs',
+        icon: WandSparkles,
+        screen: 'ADM-21',
+        phase: 'MB-8',
+        roles: ['ops'],
       },
     ],
   },

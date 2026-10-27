@@ -132,6 +132,33 @@ const removal = (n: number, kind: string, extra: Record<string, unknown> = {}) =
   ...extra,
 });
 
+// MB-8 T18: one AI run row as GET /admin/ai/runs answers it (AdminAiRunRow, no output).
+const aiRun = (
+  n: number,
+  capability: string,
+  status: string,
+  extra: Record<string, unknown> = {},
+) => ({
+  id: id(n),
+  capability,
+  status,
+  provider: 'fake',
+  model_id: 'fake-image-1',
+  region: 'ap-south-1',
+  prompt_version: `${capability}@3`,
+  data_left_india: false,
+  attempt: 1,
+  tokens_in: 1200,
+  tokens_out: 300,
+  images_out: 0,
+  cost_paise: 35,
+  latency_ms: 4200,
+  error_code: null,
+  created_at: '2026-10-26T09:30:00.000Z',
+  finished_at: '2026-10-26T09:30:04.000Z',
+  ...extra,
+});
+
 const READS: Record<string, unknown> = {
   '/api/v1/admin/taxonomy/categories': { data: CATEGORIES },
   [`/api/v1/admin/taxonomy/services?category_id=${id(1)}`]: { data: [] },
@@ -223,6 +250,14 @@ const READS: Record<string, unknown> = {
     overdue_count: 1,
   },
   '/api/v1/admin/removal-requests?status=resolved': { data: [], overdue_count: 1 },
+  // MB-8 T18: the AI runs list, provenance only (no `output` without `include=output`).
+  '/api/v1/admin/ai/runs?limit=50': {
+    data: [
+      aiRun(81, 'room_redesign', 'done', { images_out: 2, cost_paise: 120 }),
+      aiRun(82, 'room_analysis', 'blocked_policy', { data_left_india: true }),
+    ],
+    next_cursor: null,
+  },
 };
 
 // ADM-03 queue rows (route 6), relative to the time of the request. The pending count (3, one
