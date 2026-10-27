@@ -57,7 +57,9 @@ export class AiContextService {
       return {
         kind: i.kind,
         file_id: fileId,
-        ...(opts.includeNotes && i.kind === 'note' && i.note_text ? { note_text: i.note_text } : {}),
+        ...(opts.includeNotes && i.kind === 'note' && i.note_text
+          ? { note_text: i.note_text }
+          : {}),
       };
     });
 
@@ -92,7 +94,9 @@ export function mergeColours(colours: { hex: string; weight: number }[]): BoardC
     if (!/^#[0-9a-f]{6}$/.test(hex)) continue;
     sum.set(hex, (sum.get(hex) ?? 0) + (Number.isFinite(c.weight) ? c.weight : 0));
   }
-  const top = [...sum.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 8);
+  const top = [...sum.entries()]
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .slice(0, 8);
   const total = top.reduce((s, [, w]) => s + w, 0) || 1;
   return top.map(([hex, w]) => ({ hex, weight: Math.round((w / total) * 1000) / 1000 }));
 }

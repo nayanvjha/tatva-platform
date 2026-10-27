@@ -69,7 +69,9 @@ export class AiGatewayService {
   /** The current AI consent of a user: given minus later withdrawn, for the current notice version. */
   async consent(userId: string): Promise<ConsentHolding> {
     const notice = await this.notices.currentAi('en');
-    const rows = await this.db.sql<{ action: 'given' | 'withdrawn'; notice_id: string; created_at: string }[]>`
+    const rows = await this.db.sql<
+      { action: 'given' | 'withdrawn'; notice_id: string; created_at: string }[]
+    >`
       SELECT c.action, c.notice_id, c.created_at
         FROM consents c JOIN legal_notices n ON n.id = c.notice_id
        WHERE c.user_id = ${userId} AND n.kind = 'ai_processing' AND 'ai_processing' = ANY (c.purposes)
@@ -100,7 +102,9 @@ export class AiGatewayService {
        LIMIT 1`;
     const capabilities: AiStatus['capabilities'] = {};
     for (const c of AiCapabilityLive.options) {
-      const entry: AiStatus['capabilities'][typeof c] = { enabled: flag.enabled && !paused.includes(c) && Boolean(routes[c]) };
+      const entry: AiStatus['capabilities'][typeof c] = {
+        enabled: flag.enabled && !paused.includes(c) && Boolean(routes[c]),
+      };
       const limit = limits?.[c];
       if (limit) {
         const used = await this.usedInPeriod(actor.userId, c, limit.period_days);
@@ -127,14 +131,23 @@ export class AiGatewayService {
   }
 
   /** Usage in the current period (periods are aligned to the Unix epoch in whole days). */
-  async usedInPeriod(userId: string, capability: AiCapability, periodDays: number, now = new Date()) {
+  async usedInPeriod(
+    userId: string,
+    capability: AiCapability,
+    periodDays: number,
+    now = new Date(),
+  ) {
     const dayMs = 86_400_000;
     const periodMs = periodDays * dayMs;
     const start = new Date(Math.floor(now.getTime() / periodMs) * periodMs);
     const rows = await this.db.sql<{ count: number }[]>`
       SELECT count FROM ai_usage WHERE user_id = ${userId} AND capability = ${capability}::ai_capability
          AND period_start = ${start.toISOString().slice(0, 10)}::date`;
-    return { count: Number(rows[0]?.count ?? 0), periodStart: start, resetAt: new Date(start.getTime() + periodMs) };
+    return {
+      count: Number(rows[0]?.count ?? 0),
+      periodStart: start,
+      resetAt: new Date(start.getTime() + periodMs),
+    };
   }
 
   /** `input_hash = sha256(sorted input sha256s + canonical JSON of params and text)` (prompt 09 section 7). */
@@ -143,7 +156,11 @@ export class AiGatewayService {
       Array.isArray(v)
         ? v.map(canonical)
         : v && typeof v === 'object'
-          ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, canonical((v as Record<string, unknown>)[k])]))
+          ? Object.fromEntries(
+              Object.keys(v)
+                .sort()
+                .map((k) => [k, canonical((v as Record<string, unknown>)[k])]),
+            )
           : v;
     return createHash('sha256')
       .update(JSON.stringify({ f: [...fileShas].sort(), p: canonical(params), t: userText }))
@@ -154,7 +171,11 @@ export class AiGatewayService {
    * Creates a run or replays the existing one (MB-8 T08). Refusal order: flag, kill switch, paused
    * capability, route, consent, input files, dedupe replay, one active run, quota, envelope.
    */
-  async createRun(actor: UserActor, input: CreateRunInput, now = new Date()): Promise<CreateRunResult> {
+  async createRun(
+    actor: UserActor,
+    input: CreateRunInput,
+    now = new Date(),
+  ): Promise<CreateRunResult> {
     await this.assertEnabled();
     const [kill, paused, routes, providers, limits, envelope] = await Promise.all([
       this.settings.get(SETTING.aiKillSwitch.key, SETTING.aiKillSwitch.schema),
@@ -164,9 +185,11 @@ export class AiGatewayService {
       this.settings.getOptional(SETTING.aiLimits.key, SETTING.aiLimits.schema),
       this.settings.getOptional(SETTING.aiEnvelope.key, SETTING.aiEnvelope.schema),
     ]);
-    if (kill || paused.includes(input.capability)) throw new ApiError('AI_DISABLED', { reason: kill ? 'paused' : 'capability_paused' });
+    if (kill || paused.includes(input.capability))
+      throw new ApiError('AI_DISABLED', { reason: kill ? 'paused' : 'capability_paused' });
     const route = routes[input.capability];
-    if (!route || !providers[route.primary]?.enabled) throw new ApiError('AI_DISABLED', { reason: 'no_adapter' });
+    if (!route || !providers[route.primary]?.enabled)
+      throw new ApiError('AI_DISABLED', { reason: 'no_adapter' });
 
     const consent = await this.consent(actor.userId);
     if (!consent.current || !consent.noticeVersion) throw new ApiError('AI_CONSENT_REQUIRED');
@@ -200,9 +223,11 @@ export class AiGatewayService {
     const limit = limits?.[input.capability];
     if (limit) {
       const used = await this.usedInPeriod(actor.userId, input.capability, limit.period_days, now);
-      if (used.count >= limit.count) throw new ApiError('AI_LIMIT_REACHED', { reset_at: used.resetAt.toISOString() });
+      if (used.count >= limit.count)
+        throw new ApiError('AI_LIMIT_REACHED', { reset_at: used.resetAt.toISOString() });
     }
-    if (await this.envelopeReached(envelope, now)) throw new ApiError('AI_DISABLED', { reason: 'paused' });
+    if (await this.envelopeReached(envelope, now))
+      throw new ApiError('AI_DISABLED', { reason: 'paused' });
 
     let runId: string;
     try {
@@ -219,11 +244,10 @@ export class AiGatewayService {
       if ((err as { code?: string }).code === '23505') throw new ApiError('AI_RUN_IN_PROGRESS');
       throw err;
     }
-    await this.queue.add(
-      AI_RUN_JOB,
-      { runId } satisfies AiRunData,
-      { jobId: `j30-${runId}`, priority: input.priority === 'background' ? 10 : 1 },
-    );
+    await this.queue.add(AI_RUN_JOB, { runId } satisfies AiRunData, {
+      jobId: `j30-${runId}`,
+      priority: input.priority === 'background' ? 10 : 1,
+    });
     return { runId, replayed: false };
   }
 

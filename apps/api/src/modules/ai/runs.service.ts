@@ -76,7 +76,9 @@ export class AiRunsService {
     private readonly settings: SettingsService,
     private readonly reports: ReportsService,
   ) {
-    this.cursorKey = env.DISCOVERY_CURSOR_KEY ? Buffer.from(env.DISCOVERY_CURSOR_KEY, 'base64') : randomBytes(32);
+    this.cursorKey = env.DISCOVERY_CURSOR_KEY
+      ? Buffer.from(env.DISCOVERY_CURSOR_KEY, 'base64')
+      : randomBytes(32);
   }
 
   private async own(actor: UserActor, id: string): Promise<RunRow> {
@@ -124,7 +126,9 @@ export class AiRunsService {
   async list(actor: UserActor, q: AiRunsQuery): Promise<AiRunList> {
     const limit = q.limit ?? 20;
     const after = q.cursor ? decodeCursor(this.cursorKey, q.cursor, 'ai-runs') : null;
-    const rows = await this.db.sql<{ id: string; capability: AiRun['capability']; status: AiRun['status']; created_at: string }[]>`
+    const rows = await this.db.sql<
+      { id: string; capability: AiRun['capability']; status: AiRun['status']; created_at: string }[]
+    >`
       SELECT r.id, r.capability, r.status, r.created_at FROM ai_runs r
        WHERE r.user_id = ${actor.userId} AND r.deleted_at IS NULL
          ${q.capability ? this.db.sql`AND r.capability = ${q.capability}::ai_capability` : this.db.sql``}
@@ -157,8 +161,10 @@ export class AiRunsService {
   /** 202 when queued, running or partial; 409 otherwise. Finished concepts are kept (21/04 section 6.2). */
   async cancel(actor: UserActor, id: string): Promise<void> {
     const r = await this.own(actor, id);
-    if (!(AI_ACTIVE_STATUSES as readonly string[]).includes(r.status)) throw new ApiError('AI_RUN_NOT_CANCELLABLE');
-    await this.db.sql`UPDATE ai_runs SET cancel_requested_at = coalesce(cancel_requested_at, now()) WHERE id = ${id}`;
+    if (!(AI_ACTIVE_STATUSES as readonly string[]).includes(r.status))
+      throw new ApiError('AI_RUN_NOT_CANCELLABLE');
+    await this.db
+      .sql`UPDATE ai_runs SET cancel_requested_at = coalesce(cancel_requested_at, now()) WHERE id = ${id}`;
   }
 
   /** Soft delete; J-31 purges its files now. Board items that saved an output resolve to "deleted". */
@@ -167,10 +173,17 @@ export class AiRunsService {
     await this.db.sql`
       UPDATE ai_runs SET deleted_at = now(), cancel_requested_at = coalesce(cancel_requested_at, now())
        WHERE id = ${id}`;
-    await this.queue.add(AI_RETENTION_JOB, { runId: id } satisfies AiRetentionData, { jobId: `j31-${id}` });
+    await this.queue.add(AI_RETENTION_JOB, { runId: id } satisfies AiRetentionData, {
+      jobId: `j31-${id}`,
+    });
   }
 
-  async updateOutput(actor: UserActor, id: string, outputId: string, body: UpdateAiRunOutput): Promise<AiRunOutput> {
+  async updateOutput(
+    actor: UserActor,
+    id: string,
+    outputId: string,
+    body: UpdateAiRunOutput,
+  ): Promise<AiRunOutput> {
     await this.own(actor, id);
     const rows = await this.db.sql<OutputRow[]>`
       UPDATE ai_run_outputs SET
@@ -187,11 +200,18 @@ export class AiRunsService {
   /** The owner reports an output through the P10 reports model (target `ai_output`, never auto-hidden). */
   async report(actor: UserActor, id: string, body: ReportAiOutput, key: string | undefined) {
     await this.own(actor, id);
-    const out = await this.db.sql<{ id: string }[]>`SELECT id FROM ai_run_outputs WHERE id = ${body.output_id} AND run_id = ${id}`;
+    const out = await this.db.sql<
+      { id: string }[]
+    >`SELECT id FROM ai_run_outputs WHERE id = ${body.output_id} AND run_id = ${id}`;
     if (!out[0]) throw new ApiError('AI_RUN_NOT_FOUND');
     return this.reports.create(
       actor,
-      { target_type: 'ai_output', target_id: body.output_id, reason: body.reason, ...(body.note ? { note: body.note } : {}) },
+      {
+        target_type: 'ai_output',
+        target_id: body.output_id,
+        reason: body.reason,
+        ...(body.note ? { note: body.note } : {}),
+      },
       key,
     );
   }
@@ -200,8 +220,15 @@ export class AiRunsService {
    * Saves an output to one of the owner's boards as an `ai_design` item (CP-6). The boards area must be
    * on; the board must be the caller's. A new board is created inline when `board_id` is absent.
    */
-  async saveToBoard(actor: UserActor, id: string, body: SaveAiOutputToBoard): Promise<{ board_id: string; item_id: string }> {
-    const boards = await this.settings.get(SETTING.boardsFeatures.key, SETTING.boardsFeatures.schema);
+  async saveToBoard(
+    actor: UserActor,
+    id: string,
+    body: SaveAiOutputToBoard,
+  ): Promise<{ board_id: string; item_id: string }> {
+    const boards = await this.settings.get(
+      SETTING.boardsFeatures.key,
+      SETTING.boardsFeatures.schema,
+    );
     if (!boards.enabled) throw new ApiError('NOT_FOUND');
     await this.own(actor, id);
     const out = await this.db.sql<{ id: string; file_id: string | null }[]>`
@@ -270,7 +297,11 @@ export class AiRunsService {
       })),
       next_cursor:
         rows.length > limit && last
-          ? encodeCursor(this.cursorKey, { k: [iso(last.created_at)], id: last.id }, 'admin-ai-runs')
+          ? encodeCursor(
+              this.cursorKey,
+              { k: [iso(last.created_at)], id: last.id },
+              'admin-ai-runs',
+            )
           : null,
     };
   }

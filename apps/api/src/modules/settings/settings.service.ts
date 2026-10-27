@@ -39,7 +39,9 @@ export class SettingsService {
 
   /** A key that may be absent (MB-8: `ai.limits`, `ai.envelope_paise_month` while OD-08 is open). */
   async getOptional<T>(key: string, schema: ZodType<T>): Promise<T | undefined> {
-    const rows = await this.db.sql<{ value: unknown }[]>`SELECT value FROM settings WHERE key = ${key}`;
+    const rows = await this.db.sql<
+      { value: unknown }[]
+    >`SELECT value FROM settings WHERE key = ${key}`;
     if (rows.length === 0) return undefined;
     return schema.parse(rows[0]?.value);
   }

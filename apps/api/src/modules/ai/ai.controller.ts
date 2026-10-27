@@ -39,8 +39,20 @@ const uuid = new ParseUUIDPipe({ exceptionFactory: () => new ApiError('AI_RUN_NO
 const SESSION = { realm: 'app', auth: 'session', states: ['active'], role: 'any' } as const;
 
 /** `ai.read` and `ai.write` (prompt 09 section 10 item 15, PROPOSED; values in `limits.rate`). */
-const AI_READ = { id: 'L-40', limit: 120, windowS: 60, key: 'user', limitSetting: 'ai_read_per_min' } as const;
-const AI_WRITE = { id: 'L-41', limit: 20, windowS: 60, key: 'user', limitSetting: 'ai_write_per_min' } as const;
+const AI_READ = {
+  id: 'L-40',
+  limit: 120,
+  windowS: 60,
+  key: 'user',
+  limitSetting: 'ai_read_per_min',
+} as const;
+const AI_WRITE = {
+  id: 'L-41',
+  limit: 20,
+  windowS: 60,
+  key: 'user',
+  limitSetting: 'ai_write_per_min',
+} as const;
 
 /**
  * Batch A24 (MB-8 T14, prompt 09 section 8.4). `GET /ai/status` always answers (with `enabled:

@@ -1,9 +1,5 @@
 import { Body, Controller, Get, HttpCode, Post, Query, Req } from '@nestjs/common';
-import {
-  AdminAiRunsQuery,
-  AdminAiSettings,
-  type AdminAiRunList,
-} from '@tatva/contracts';
+import { AdminAiRunsQuery, AdminAiSettings, type AdminAiRunList } from '@tatva/contracts';
 import { type DbHandle } from '@tatva/db';
 import { Inject } from '@nestjs/common';
 import { sql } from 'drizzle-orm';
@@ -70,7 +66,8 @@ export class AdminAiController {
           ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`);
       };
       if (body.kill_switch !== undefined) await put(SETTING.aiKillSwitch.key, body.kill_switch);
-      if (body.paused_capabilities !== undefined) await put(SETTING.aiPaused.key, body.paused_capabilities);
+      if (body.paused_capabilities !== undefined)
+        await put(SETTING.aiPaused.key, body.paused_capabilities);
       if (body.envelope_paise_month !== undefined) {
         if (body.envelope_paise_month === null) {
           await tx.execute(sql`DELETE FROM settings WHERE key = ${SETTING.aiEnvelope.key}`);
@@ -84,6 +81,7 @@ export class AdminAiController {
         after: body as Record<string, unknown>,
       });
     });
-    for (const k of [SETTING.aiKillSwitch.key, SETTING.aiPaused.key, SETTING.aiEnvelope.key]) this.settings.invalidate(k);
+    for (const k of [SETTING.aiKillSwitch.key, SETTING.aiPaused.key, SETTING.aiEnvelope.key])
+      this.settings.invalidate(k);
   }
 }

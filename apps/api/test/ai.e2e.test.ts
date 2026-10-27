@@ -27,7 +27,8 @@ const ORIGIN = 'http://admin.localhost:3000';
 const server = () => h.app.getHttpServer();
 const actor = (userId: string) => ({ kind: 'user', userId }) as unknown as UserActor;
 const setting = (key: string, value: unknown) =>
-  h.db.sql`INSERT INTO settings (key, value, description) VALUES (${key}, ${JSON.stringify(value)}::jsonb, 'test')
+  h.db
+    .sql`INSERT INTO settings (key, value, description) VALUES (${key}, ${JSON.stringify(value)}::jsonb, 'test')
            ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`;
 const dropSetting = (key: string) => h.db.sql`DELETE FROM settings WHERE key = ${key}`;
 const flag = (enabled: boolean) => setting('features.ai', { enabled });
@@ -42,7 +43,8 @@ const code = (err: unknown) => (err as { code?: string }).code;
 const clearRuns = () => h.db.sql`DELETE FROM ai_runs`;
 
 async function finishRun(runId: string, cost = 0) {
-  await h.db.sql`UPDATE ai_runs SET status = 'done', finished_at = now(), cost_paise = ${cost} WHERE id = ${runId}`;
+  await h.db
+    .sql`UPDATE ai_runs SET status = 'done', finished_at = now(), cost_paise = ${cost} WHERE id = ${runId}`;
 }
 
 beforeAll(async () => {
@@ -52,7 +54,9 @@ beforeAll(async () => {
   const member = memberFactory(h, '9877');
   ho = await member('Priya Mehta', 'homeowner');
   other = await member('Asha Verma', 'homeowner');
-  const [n] = await h.db.sql<{ id: string }[]>`SELECT id FROM legal_notices WHERE kind = 'ai_processing'`;
+  const [n] = await h.db.sql<
+    { id: string }[]
+  >`SELECT id FROM legal_notices WHERE kind = 'ai_processing'`;
   aiNoticeId = n!.id;
   staffCookie = await staffSession(h, 'ops-ai@tatva.test', 'super_admin');
 });
@@ -78,7 +82,9 @@ describe('flag off (AC-1)', () => {
     const res = await get(ho.token, '/api/v1/ai/runs').expect(503);
     expect(res.body.error.code).toBe('AI_DISABLED');
     await get(ho.token, `/api/v1/ai/runs/${randomUUID()}`).expect(503);
-    await expect(gateway.createRun(actor(ho.userId), { capability: 'room_analysis', inputFileIds: [] })).rejects.toMatchObject({ code: 'AI_DISABLED' });
+    await expect(
+      gateway.createRun(actor(ho.userId), { capability: 'room_analysis', inputFileIds: [] }),
+    ).rejects.toMatchObject({ code: 'AI_DISABLED' });
   });
 
   it('the AI notice cannot be consented to while the area is off', async () => {
@@ -99,7 +105,9 @@ describe('consent and the gateway (AC-2, AC-3, AC-4)', () => {
     const before = AiStatus.parse((await get(other.token, '/api/v1/ai/status').expect(200)).body);
     expect(before.consent.required).toBe(true);
     expect(before.consent.notice_version).toBe('ai-processing-0');
-    await expect(gateway.createRun(actor(other.userId), { capability: 'room_analysis', inputFileIds: [] })).rejects.toMatchObject({ code: 'AI_CONSENT_REQUIRED' });
+    await expect(
+      gateway.createRun(actor(other.userId), { capability: 'room_analysis', inputFileIds: [] }),
+    ).rejects.toMatchObject({ code: 'AI_CONSENT_REQUIRED' });
   });
 
   it('consent given allows a run; the run row carries provenance and data_left_india false for local', async () => {
@@ -114,18 +122,47 @@ describe('consent and the gateway (AC-2, AC-3, AC-4)', () => {
       userText: 'Call me on 98765 43210 about a calm room',
     });
     expect(run.replayed).toBe(false);
-    const [row] = await h.db.sql<{ provider: string; region: string; data_left_india: boolean; consent_version: string; params: Record<string, unknown>; status: string }[]>`
+    const [row] = await h.db.sql<
+      {
+        provider: string;
+        region: string;
+        data_left_india: boolean;
+        consent_version: string;
+        params: Record<string, unknown>;
+        status: string;
+      }[]
+    >`
       SELECT provider, region, data_left_india, consent_version, params, status FROM ai_runs WHERE id = ${run.runId}`;
-    expect(row).toMatchObject({ provider: 'fake', region: 'local', data_left_india: false, consent_version: 'ai-processing-0', status: 'queued' });
+    expect(row).toMatchObject({
+      provider: 'fake',
+      region: 'local',
+      data_left_india: false,
+      consent_version: 'ai-processing-0',
+      status: 'queued',
+    });
     expect(JSON.stringify(row!.params)).not.toContain('98765');
   });
 
   it('the same inputs within 10 minutes replay the run; a second different run is 409 while one is active', async () => {
     await flag(true);
-    const a = await gateway.createRun(actor(ho.userId), { capability: 'design_brief', inputFileIds: [], params: { room: 'living' } });
-    const again = await gateway.createRun(actor(ho.userId), { capability: 'design_brief', inputFileIds: [], params: { room: 'living' } });
+    const a = await gateway.createRun(actor(ho.userId), {
+      capability: 'design_brief',
+      inputFileIds: [],
+      params: { room: 'living' },
+    });
+    const again = await gateway.createRun(actor(ho.userId), {
+      capability: 'design_brief',
+      inputFileIds: [],
+      params: { room: 'living' },
+    });
     expect(again).toEqual({ runId: a.runId, replayed: true });
-    await expect(gateway.createRun(actor(ho.userId), { capability: 'design_brief', inputFileIds: [], params: { room: 'kitchen' } })).rejects.toMatchObject({ code: 'AI_RUN_IN_PROGRESS' });
+    await expect(
+      gateway.createRun(actor(ho.userId), {
+        capability: 'design_brief',
+        inputFileIds: [],
+        params: { room: 'kitchen' },
+      }),
+    ).rejects.toMatchObject({ code: 'AI_RUN_IN_PROGRESS' });
   });
 
   it('limit low and limit reached use ai.limits only when it exists (OD-08)', async () => {
@@ -139,25 +176,62 @@ describe('consent and the gateway (AC-2, AC-3, AC-4)', () => {
                    ON CONFLICT (user_id, capability, period_start) DO UPDATE SET count = 1`;
     const low = AiStatus.parse((await get(ho.token, '/api/v1/ai/status').expect(200)).body);
     expect(low.capabilities.design_brief).toMatchObject({ remaining: 2, warn_at: 2 });
-    await h.db.sql`UPDATE ai_usage SET count = 3 WHERE user_id = ${ho.userId} AND capability = 'design_brief'`;
-    await expect(gateway.createRun(actor(ho.userId), { capability: 'design_brief', inputFileIds: [], params: { n: 1 } })).rejects.toMatchObject({ code: 'AI_LIMIT_REACHED' });
+    await h.db
+      .sql`UPDATE ai_usage SET count = 3 WHERE user_id = ${ho.userId} AND capability = 'design_brief'`;
+    await expect(
+      gateway.createRun(actor(ho.userId), {
+        capability: 'design_brief',
+        inputFileIds: [],
+        params: { n: 1 },
+      }),
+    ).rejects.toMatchObject({ code: 'AI_LIMIT_REACHED' });
     await h.db.sql`DELETE FROM ai_usage WHERE user_id = ${ho.userId}`;
   });
 
   it('the monthly envelope, the kill switch and a paused capability each pause the area', async () => {
     await flag(true);
-    const r = await gateway.createRun(actor(ho.userId), { capability: 'moodboard', inputFileIds: [], params: { e: 1 } });
+    const r = await gateway.createRun(actor(ho.userId), {
+      capability: 'moodboard',
+      inputFileIds: [],
+      params: { e: 1 },
+    });
     await finishRun(r.runId, 500);
     await setting('ai.envelope_paise_month', 400);
     const paused = AiStatus.parse((await get(ho.token, '/api/v1/ai/status').expect(200)).body);
     expect(paused.paused).toBe(true);
-    await expect(gateway.createRun(actor(ho.userId), { capability: 'moodboard', inputFileIds: [], params: { e: 2 } })).rejects.toMatchObject({ code: 'AI_DISABLED' });
+    await expect(
+      gateway.createRun(actor(ho.userId), {
+        capability: 'moodboard',
+        inputFileIds: [],
+        params: { e: 2 },
+      }),
+    ).rejects.toMatchObject({ code: 'AI_DISABLED' });
     await dropSetting('ai.envelope_paise_month');
     await setting('ai.kill_switch', true);
-    expect(code(await gateway.createRun(actor(ho.userId), { capability: 'moodboard', inputFileIds: [], params: { e: 3 } }).catch((e) => e))).toBe('AI_DISABLED');
+    expect(
+      code(
+        await gateway
+          .createRun(actor(ho.userId), {
+            capability: 'moodboard',
+            inputFileIds: [],
+            params: { e: 3 },
+          })
+          .catch((e) => e),
+      ),
+    ).toBe('AI_DISABLED');
     await setting('ai.kill_switch', false);
     await setting('ai.paused_capabilities', ['moodboard']);
-    expect(code(await gateway.createRun(actor(ho.userId), { capability: 'moodboard', inputFileIds: [], params: { e: 4 } }).catch((e) => e))).toBe('AI_DISABLED');
+    expect(
+      code(
+        await gateway
+          .createRun(actor(ho.userId), {
+            capability: 'moodboard',
+            inputFileIds: [],
+            params: { e: 4 },
+          })
+          .catch((e) => e),
+      ),
+    ).toBe('AI_DISABLED');
     const s = AiStatus.parse((await get(ho.token, '/api/v1/ai/status').expect(200)).body);
     expect(s.capabilities.moodboard?.enabled).toBe(false);
   });
@@ -165,13 +239,20 @@ describe('consent and the gateway (AC-2, AC-3, AC-4)', () => {
   it('withdrawal stops new runs', async () => {
     await flag(true);
     await consent(ho.token, 'withdrawn').expect(201);
-    await expect(gateway.createRun(actor(ho.userId), { capability: 'room_analysis', inputFileIds: [] })).rejects.toMatchObject({ code: 'AI_CONSENT_REQUIRED' });
+    await expect(
+      gateway.createRun(actor(ho.userId), { capability: 'room_analysis', inputFileIds: [] }),
+    ).rejects.toMatchObject({ code: 'AI_CONSENT_REQUIRED' });
     await consent(ho.token, 'given').expect(201);
   });
 
   it('an input file that is not the caller own clean file is 404', async () => {
     await flag(true);
-    await expect(gateway.createRun(actor(ho.userId), { capability: 'room_analysis', inputFileIds: [randomUUID()] })).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    await expect(
+      gateway.createRun(actor(ho.userId), {
+        capability: 'room_analysis',
+        inputFileIds: [randomUUID()],
+      }),
+    ).rejects.toMatchObject({ code: 'NOT_FOUND' });
   });
 });
 
@@ -181,7 +262,11 @@ describe('runs: reads and owner actions (A24)', () => {
 
   beforeEach(async () => {
     await flag(true);
-    const r = await gateway.createRun(actor(ho.userId), { capability: 'design_brief', inputFileIds: [], params: { t: randomUUID() } });
+    const r = await gateway.createRun(actor(ho.userId), {
+      capability: 'design_brief',
+      inputFileIds: [],
+      params: { t: randomUUID() },
+    });
     runId = r.runId;
     const [o] = await h.db.sql<{ id: string }[]>`
       INSERT INTO ai_run_outputs (run_id, variant_index) VALUES (${runId}, 0) RETURNING id`;
@@ -192,7 +277,11 @@ describe('runs: reads and owner actions (A24)', () => {
     const list = AiRunList.parse((await get(ho.token, '/api/v1/ai/runs').expect(200)).body);
     expect(list.data[0]?.id).toBe(runId);
     const run = AiRun.parse((await get(ho.token, `/api/v1/ai/runs/${runId}`).expect(200)).body);
-    expect(run.provenance).toMatchObject({ provider: 'fake', region: 'local', data_left_india: false });
+    expect(run.provenance).toMatchObject({
+      provider: 'fake',
+      region: 'local',
+      data_left_india: false,
+    });
     const miss = await get(other.token, `/api/v1/ai/runs/${runId}`).expect(404);
     expect(miss.body.error.code).toBe('AI_RUN_NOT_FOUND');
     await get(ho.token, '/api/v1/ai/runs/not-a-uuid').expect(404);
@@ -201,13 +290,24 @@ describe('runs: reads and owner actions (A24)', () => {
   });
 
   it('cancel answers 202 while active and 409 once finished', async () => {
-    await request(server()).post(`/api/v1/ai/runs/${runId}/cancel`).set(bearer(ho.token)).expect(202);
-    const [row] = await h.db.sql<{ cancel_requested_at: Date | null }[]>`SELECT cancel_requested_at FROM ai_runs WHERE id = ${runId}`;
+    await request(server())
+      .post(`/api/v1/ai/runs/${runId}/cancel`)
+      .set(bearer(ho.token))
+      .expect(202);
+    const [row] = await h.db.sql<
+      { cancel_requested_at: Date | null }[]
+    >`SELECT cancel_requested_at FROM ai_runs WHERE id = ${runId}`;
     expect(row!.cancel_requested_at).not.toBeNull();
     await finishRun(runId);
-    const res = await request(server()).post(`/api/v1/ai/runs/${runId}/cancel`).set(bearer(ho.token)).expect(409);
+    const res = await request(server())
+      .post(`/api/v1/ai/runs/${runId}/cancel`)
+      .set(bearer(ho.token))
+      .expect(409);
     expect(res.body.error.code).toBe('AI_RUN_NOT_CANCELLABLE');
-    await request(server()).post(`/api/v1/ai/runs/${runId}/cancel`).set(bearer(other.token)).expect(404);
+    await request(server())
+      .post(`/api/v1/ai/runs/${runId}/cancel`)
+      .set(bearer(other.token))
+      .expect(404);
   });
 
   it('PATCH an output keeps it and records feedback; delete soft-deletes and hides the run', async () => {
@@ -217,7 +317,11 @@ describe('runs: reads and owner actions (A24)', () => {
       .send({ kept: true, feedback: 'liked' })
       .expect(200);
     expect(patched.body).toMatchObject({ kept: true, feedback: 'liked' });
-    await request(server()).patch(`/api/v1/ai/runs/${runId}/outputs/${outputId}`).set(bearer(other.token)).send({ kept: true }).expect(404);
+    await request(server())
+      .patch(`/api/v1/ai/runs/${runId}/outputs/${outputId}`)
+      .set(bearer(other.token))
+      .send({ kept: true })
+      .expect(404);
     await request(server()).delete(`/api/v1/ai/runs/${runId}`).set(bearer(other.token)).expect(404);
     await request(server()).delete(`/api/v1/ai/runs/${runId}`).set(bearer(ho.token)).expect(204);
     await get(ho.token, `/api/v1/ai/runs/${runId}`).expect(404);
@@ -229,8 +333,15 @@ describe('runs: reads and owner actions (A24)', () => {
       .set(bearer(ho.token))
       .send({ conversation_id: randomUUID(), output_id: outputId })
       .expect(503);
-    expect(res.body.error).toMatchObject({ code: 'AI_DISABLED', details: { reason: 'share_not_available' } });
-    await request(server()).post(`/api/v1/ai/runs/${runId}/share`).set(bearer(ho.token)).send({}).expect(400);
+    expect(res.body.error).toMatchObject({
+      code: 'AI_DISABLED',
+      details: { reason: 'share_not_available' },
+    });
+    await request(server())
+      .post(`/api/v1/ai/runs/${runId}/share`)
+      .set(bearer(ho.token))
+      .send({})
+      .expect(400);
   });
 
   it('the owner reports an output through the P10 reports model; it is never auto-held', async () => {
@@ -240,7 +351,9 @@ describe('runs: reads and owner actions (A24)', () => {
       .set('Idempotency-Key', randomUUID())
       .send({ output_id: outputId, reason: 'inappropriate' });
     expect(res.status).toBe(201);
-    const [rep] = await h.db.sql<{ target_type: string }[]>`SELECT target_type::text FROM reports WHERE target_id = ${outputId}`;
+    const [rep] = await h.db.sql<
+      { target_type: string }[]
+    >`SELECT target_type::text FROM reports WHERE target_id = ${outputId}`;
     expect(rep!.target_type).toBe('ai_output');
     await request(server())
       .post(`/api/v1/ai/runs/${runId}/report`)
@@ -254,19 +367,29 @@ describe('runs: reads and owner actions (A24)', () => {
 describe('staff (C.5)', () => {
   it('lists provenance; the output needs X-Access-Reason and writes an audit row', async () => {
     await flag(true);
-    await gateway.createRun(actor(ho.userId), { capability: 'room_analysis', inputFileIds: [], params: { s: 1 } });
+    await gateway.createRun(actor(ho.userId), {
+      capability: 'room_analysis',
+      inputFileIds: [],
+      params: { s: 1 },
+    });
     const list = AdminAiRunList.parse(
-      (await request(server()).get('/api/v1/admin/ai/runs').set('Cookie', staffCookie).expect(200)).body,
+      (await request(server()).get('/api/v1/admin/ai/runs').set('Cookie', staffCookie).expect(200))
+        .body,
     );
     expect(list.data[0]).toMatchObject({ provider: 'fake', region: 'local', cost_paise: 0 });
     expect(list.data[0]).not.toHaveProperty('output');
-    await request(server()).get('/api/v1/admin/ai/runs?include=output').set('Cookie', staffCookie).expect(400);
+    await request(server())
+      .get('/api/v1/admin/ai/runs?include=output')
+      .set('Cookie', staffCookie)
+      .expect(400);
     await request(server())
       .get('/api/v1/admin/ai/runs?include=output')
       .set('Cookie', staffCookie)
       .set('X-Access-Reason', encodeURIComponent('Report review R-1'))
       .expect(200);
-    const [audit] = await h.db.sql<{ n: number }[]>`SELECT count(*)::int AS n FROM audit_log WHERE action = 'ai.read_output'`;
+    const [audit] = await h.db.sql<
+      { n: number }[]
+    >`SELECT count(*)::int AS n FROM audit_log WHERE action = 'ai.read_output'`;
     expect(audit!.n).toBe(1);
   });
 
@@ -299,9 +422,15 @@ describe('board context serialiser (AC-11)', () => {
     const ctx = await context.serialiseBoardContext(boardId, [note!.id, sw!.id], ho.userId);
     expect(ctx.items.find((i) => i.kind === 'note')).toEqual({ kind: 'note', file_id: null });
     expect(JSON.stringify(ctx)).not.toContain('Grandma');
-    const withNotes = await context.serialiseBoardContext(boardId, [note!.id], ho.userId, { includeNotes: true });
+    const withNotes = await context.serialiseBoardContext(boardId, [note!.id], ho.userId, {
+      includeNotes: true,
+    });
     expect(withNotes.items[0]?.note_text).toBe('Grandma visits often');
-    await expect(context.serialiseBoardContext(boardId, [note!.id], other.userId)).rejects.toMatchObject({ code: 'NOT_FOUND' });
-    await expect(context.serialiseBoardContext(boardId, [randomUUID()], ho.userId)).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    await expect(
+      context.serialiseBoardContext(boardId, [note!.id], other.userId),
+    ).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    await expect(
+      context.serialiseBoardContext(boardId, [randomUUID()], ho.userId),
+    ).rejects.toMatchObject({ code: 'NOT_FOUND' });
   });
 });

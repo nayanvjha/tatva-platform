@@ -24,7 +24,12 @@ afterAll(async () => {
 describe('GET /app/flags (MB-2)', () => {
   it('answers both switches off from the seed, cacheable for 30 s, and follows the settings', async () => {
     const res = await request(server()).get('/api/v1/app/flags').expect(200);
-    expect(AppFlags.parse(res.body)).toEqual({ canvas: false, boards: false, canvas_prefs: false, ai: false });
+    expect(AppFlags.parse(res.body)).toEqual({
+      canvas: false,
+      boards: false,
+      canvas_prefs: false,
+      ai: false,
+    });
     expect(res.headers['cache-control']).toBe('public, max-age=30');
     await h.db.sql`UPDATE settings SET value = '{"enabled":true}' WHERE key = 'features.boards'`;
     try {
