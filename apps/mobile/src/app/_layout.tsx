@@ -15,6 +15,7 @@ import { OfflineBanner } from '@/components/States';
 import { SystemNotices } from '@/components/SystemNotices';
 import { AppStatusProvider } from '@/lib/app-status';
 import { AuthProvider } from '@/lib/auth';
+import { useAppFlags } from '@/lib/boards';
 import { color, FONT } from '@/theme';
 
 void SplashScreen.preventAutoHideAsync();
@@ -35,6 +36,8 @@ function RootLayout() {
     [FONT.textMedium]: IBMPlexSans_500Medium,
   });
   const ready = fontsLoaded || fontError !== null;
+  // The AI routes exist only while `features.ai` is on (MB-8, AC-1): off, `/ai` is not registered.
+  const flags = useAppFlags();
 
   useEffect(() => {
     if (ready) void SplashScreen.hideAsync();
@@ -63,6 +66,9 @@ function RootLayout() {
                     contentStyle: { backgroundColor: 'transparent' },
                   }}
                 />
+                <Stack.Protected guard={flags.ai}>
+                  <Stack.Screen name="ai" />
+                </Stack.Protected>
               </Stack>
               <OfflineBanner />
               <SystemNotices />

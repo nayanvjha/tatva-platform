@@ -1,6 +1,7 @@
 import { Redirect } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { AiCanvasHero } from '@/components/ai/AiCanvasHero';
 import { CanvasSegments, type CanvasSegment } from '@/components/boards/CanvasSegments';
 import { BOARDS } from '@/components/boards/copy';
 import { MyBoards } from '@/components/boards/MyBoards';
@@ -17,7 +18,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
  * is on. The Ideas segment follows `features.canvas` (C-01, MB-4), the Boards segment follows
  * `features.boards`. With only one of them on there is no segment control. Ideas is a windowed
  * feed, so it is the screen's one list (no outer ScrollView); the title and segments ride in its
- * header.
+ * header. "Design with AI" heads the tab only while `features.ai` is on (MB-8).
  */
 export default function CanvasTab() {
   const flags = useAppFlags();
@@ -36,6 +37,7 @@ export default function CanvasTab() {
               <Text variant="title1" accessibilityRole="header">
                 {BOARDS.canvas}
               </Text>
+              <AiCanvasHero />
               {segments}
             </View>
           }
@@ -46,6 +48,7 @@ export default function CanvasTab() {
   return (
     <Screen title={BOARDS.canvas}>
       <View style={styles.body}>
+        <AiCanvasHero />
         {segments}
         <MyBoards />
       </View>

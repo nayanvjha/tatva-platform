@@ -238,7 +238,7 @@ export function coverOf(card: Pick<BoardCard, 'cover'>) {
 // ---------------------------------------------------------------------------------------------
 // GET /app/flags
 
-const FLAGS_OFF: AppFlags = { canvas: false, boards: false, canvas_prefs: false };
+const FLAGS_OFF: AppFlags = { canvas: false, boards: false, canvas_prefs: false, ai: false };
 
 let flags: AppFlags = FLAGS_OFF;
 let loaded = false;

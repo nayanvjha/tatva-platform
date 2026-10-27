@@ -1,0 +1,201 @@
+import {
+  AiRun,
+  AiRunList,
+  AiRunOutput,
+  AiStatus,
+  ConsentResult,
+  type AiCapability,
+  type AiRunsQuery,
+  type AiRunSummary,
+  type ReportAiOutput,
+  type SaveAiOutputToBoard,
+  type ShareAiOutput,
+  type UpdateAiRunOutput,
+} from '@tatva/contracts';
+import { IdempotencyKeys } from '@tatva/core';
+import { useCallback, useEffect, useState } from 'react';
+import { z } from 'zod';
+import { api } from './api';
+import { readCache, writeCache } from './offline-cache';
+
+/**
+ * The app's AI data layer (MB-8 T17): the Batch A24 routes under `/ai` (prompt 09 section 8.4) and
+ * the AI processing consent, which is the `ai_processing` purpose on its own notice through the
+ * existing `/me/consents` flow (D-MB8-04). Every A24 route except `GET /ai/status` answers 503
+ * `AI_DISABLED` while `features.ai` is off; the app never calls them then, because the `ai` route
+ * group is not registered (AC-1). No route here creates a run: MB-9's capability screens do.
+ */
+
+const NoContent = z.undefined();
+const enc = encodeURIComponent;
+
+/** POST /ai/runs/:id/report answers with the report it filed (P10 model); only the id matters here. */
+const ReportFiled = z.object({ id: z.string() }).loose();
+const BoardSaved = z.object({ board_id: z.string(), item_id: z.string() }).strict();
+
+export const AI_RUNS_CACHE = 'ai:runs';
+
+/** The `ai_processing` purpose on the AI notice (D-MB8-04). */
+export const AI_PURPOSE = 'ai_processing';
+
+const reportKeys = new IdempotencyKeys();
+const consentKeys = new IdempotencyKeys();
+
+function runsPath(q: AiRunsQuery = {}): string {
+  const params: string[] = [`limit=${q.limit ?? 50}`];
+  if (q.capability) params.push(`capability=${enc(q.capability)}`);
+  if (q.kept) params.push(`kept=${q.kept}`);
+  if (q.cursor) params.push(`cursor=${enc(q.cursor)}`);
+  return `/ai/runs?${params.join('&')}`;
+}
+
+export const aiApi = {
+  /** Always answers, with `enabled: false` while the flag is off (21/08 C.3). */
+  status: () => api.request('/ai/status', { schema: AiStatus, screenId: 'AI-01' }),
+  runs: (q: AiRunsQuery = {}) => api.request(runsPath(q), { schema: AiRunList, screenId: 'AI-10' }),
+  run: (id: string) => api.request(`/ai/runs/${enc(id)}`, { schema: AiRun }),
+  /** 202 while queued, running or partial; 409 once finished. */
+  cancel: (id: string) =>
+    api.request(`/ai/runs/${enc(id)}/cancel`, { method: 'POST', schema: NoContent }),
+  remove: (id: string) =>
+    api.request(`/ai/runs/${enc(id)}`, { method: 'DELETE', schema: NoContent, screenId: 'AI-10' }),
+  updateOutput: (id: string, outputId: string, body: UpdateAiRunOutput) =>
+    api.request(`/ai/runs/${enc(id)}/outputs/${enc(outputId)}`, {
+      method: 'PATCH',
+      body,
+      schema: AiRunOutput,
+      screenId: 'AI-10',
+    }),
+  report: async (id: string, body: ReportAiOutput) => {
+    const action = `ai-report:${id}:${body.output_id}`;
+    const filed = await api.request(`/ai/runs/${enc(id)}/report`, {
+      method: 'POST',
+      body,
+      schema: ReportFiled,
+      idempotencyKey: reportKeys.keyFor(action),
+    });
+    reportKeys.release(action);
+    markAiRunReported(id);
+    return filed;
+  },
+  saveToBoard: (id: string, body: SaveAiOutputToBoard) =>
+    api.request(`/ai/runs/${enc(id)}/save-to-board`, {
+      method: 'POST',
+      body,
+      schema: BoardSaved,
+    }),
+  /** Answers 503 `AI_DISABLED` until MB-9 adds the message kinds (D-MB8-10). */
+  share: (id: string, body: ShareAiOutput) =>
+    api.request(`/ai/runs/${enc(id)}/share`, { method: 'POST', body, schema: NoContent }),
+};
+
+/** Gives or withdraws the AI processing consent on the notice `GET /ai/status` names. */
+export async function setAiConsent(action: 'given' | 'withdrawn', noticeId: string) {
+  const key = `ai-consent:${action}`;
+  const result = await api.request('/me/consents', {
+    method: 'POST',
+    body: { action, consents: [{ notice_id: noticeId, purposes: [AI_PURPOSE] }] },
+    idempotencyKey: consentKeys.keyFor(key),
+    schema: ConsentResult,
+  });
+  consentKeys.release(key);
+  return result;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Keep and discard (AI-10)
+
+/** Keeps every output of a run (AI-10 "Keep" keeps the item; the result screens pick variants). */
+export async function keepRun(id: string): Promise<void> {
+  const run = await aiApi.run(id);
+  await Promise.all(
+    run.outputs.filter((o) => !o.kept).map((o) => aiApi.updateOutput(id, o.id, { kept: true })),
+  );
+}
+
+// ---------------------------------------------------------------------------------------------
+// Reported items ("Under review", prompt 68.1 edge case)
+
+/**
+ * `AiRunSummary` carries no moderation state yet, so the app marks the runs it reported in this
+ * session as "Under review" until the API says more.
+ */
+const reported = new Set<string>();
+export function markAiRunReported(id: string): void {
+  reported.add(id);
+}
+export function isAiRunReported(id: string): boolean {
+  return reported.has(id);
+}
+/** Tests only. */
+export function resetAiReported(): void {
+  reported.clear();
+}
+
+// ---------------------------------------------------------------------------------------------
+// History list with the offline copy
+
+export type RunsLoad =
+  | { kind: 'loading' }
+  | { kind: 'ready'; runs: AiRunSummary[]; cached: false }
+  | { kind: 'ready'; runs: AiRunSummary[]; cached: true; savedAt: string }
+  | { kind: 'failed' };
+
+/** Reads the first page; a failed read falls back to the copy from the last good read. */
+export async function loadAiRuns(now = Date.now()): Promise<RunsLoad> {
+  try {
+    const list = await aiApi.runs();
+    writeCache(AI_RUNS_CACHE, list);
+    return { kind: 'ready', runs: list.data, cached: false };
+  } catch {
+    const copy = await readCache(AI_RUNS_CACHE, AiRunList, now);
+    if (copy) return { kind: 'ready', runs: copy.value.data, cached: true, savedAt: copy.savedAt };
+    return { kind: 'failed' };
+  }
+}
+
+/** `GET /ai/status` for a screen: null while loading or when it cannot be read. */
+export function useAiStatus(): {
+  status: AiStatus | null;
+  failed: boolean;
+  reload: () => void;
+  setStatus: (s: AiStatus) => void;
+} {
+  const [status, setStatus] = useState<AiStatus | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    let active = true;
+    aiApi
+      .status()
+      .then((s) => {
+        if (!active) return;
+        setStatus(s);
+        setFailed(false);
+      })
+      .catch(() => active && setFailed(true));
+    return () => {
+      active = false;
+    };
+  }, [attempt]);
+  const reload = useCallback(() => setAttempt((a) => a + 1), []);
+  return { status, failed, reload, setStatus };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Names
+
+/** Image capabilities show as tiles with the corner AITag; the rest are document rows. */
+export const IMAGE_CAPABILITIES: readonly AiCapability[] = ['room_redesign', 'moodboard'];
+
+export function isTerminalShown(run: AiRunSummary): boolean {
+  return run.status === 'done' || run.status === 'partial';
+}
+
+/** Discard waits this long for "Undo" before the run is removed from the server (prompt 68.1). */
+export const AI_UNDO_MS = 4_000;
+
+/** Rewrites the offline copy after a change, so an offline read matches what the screen showed. */
+export function rememberAiRuns(runs: AiRunSummary[]): void {
+  writeCache(AI_RUNS_CACHE, { data: runs, next_cursor: null });
+}

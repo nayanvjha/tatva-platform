@@ -6,6 +6,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { Linking, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ExternalMark, RowGroup, ValueChevron } from '@/components/AccountParts';
+import { AiProcessingReview } from '@/components/ai/AiProcessingReview';
+import { ACCOUNT_ROWS } from '@/components/ai/copy';
 import { CanvasPrefsRow } from '@/components/canvas/CanvasPrefsRow';
 import { AppBar } from '@/components/AppBar';
 import { Button } from '@/components/Button';
@@ -20,6 +22,7 @@ import { Banner, ErrorState } from '@/components/States';
 import { Text } from '@/components/Text';
 import { api, NetworkError } from '@/lib/api';
 import { useAppStatus } from '@/lib/app-status';
+import { useAppFlags } from '@/lib/boards';
 import { onSafetyChange, safetyApi } from '@/lib/safety';
 import { NoContent, useAuth } from '@/lib/auth';
 import { useIsOffline } from '@/lib/connection';
@@ -61,8 +64,9 @@ function ExternalRow({ title, path, dense }: { title: string; path: string; dens
  * homeowner and the professional view: identity block, the role switch row for dual-role
  * accounts (A-07), groups You or Your profile, Role, Privacy, Help and Account, then "Log out"
  * and the version. "Blocked people" sits under Privacy with its count, none at zero (P10,
- * MVP-D-068). Rows of later phases (Orders, Addresses, My AI designs, Notifications) are not
- * drawn until their screens exist.
+ * MVP-D-068). While `features.ai` is on, Privacy also holds "AI processing" (the AIConsentSheet
+ * review mode) and "My AI designs" (AI-10, MB-8). Rows of later phases (Orders, Addresses,
+ * Notifications) are not drawn until their screens exist.
  */
 export default function AccountScreen() {
   const { state: auth } = useAuth();
@@ -154,6 +158,24 @@ function AccountSettings({ me }: { me: Me }) {
       active = false;
     };
   }, [attempt, blockedVersion]);
+  const flags = useAppFlags();
+  const [aiReview, setAiReview] = useState(false);
+  const aiRows = flags.ai
+    ? [
+        <ListRow
+          key="ai-processing"
+          title={ACCOUNT_ROWS.processing}
+          dense={pro}
+          onPress={() => setAiReview(true)}
+        />,
+        <ListRow
+          key="ai-designs"
+          title={pro ? ACCOUNT_ROWS.designsPro : ACCOUNT_ROWS.designs}
+          dense={pro}
+          onPress={() => router.push('/ai/history')}
+        />,
+      ]
+    : null;
   const blockedRow = (
     <ListRow
       title={BLOCKED.title}
@@ -380,6 +402,7 @@ function AccountSettings({ me }: { me: Me }) {
             dense
             onPress={() => router.push('/account/privacy')}
           />
+          {aiRows}
           {blockedRow}
         </RowGroup>
         {helpGroup}
@@ -421,6 +444,7 @@ function AccountSettings({ me }: { me: Me }) {
         )}
         <RowGroup title="Privacy">
           <ListRow title="Privacy and consent" onPress={() => router.push('/account/privacy')} />
+          {aiRows}
           {blockedRow}
         </RowGroup>
         {helpGroup}
@@ -461,6 +485,13 @@ function AccountSettings({ me }: { me: Me }) {
           </View>
         </View>
       </ScrollView>
+
+      {aiReview ? (
+        <AiProcessingReview
+          role={pro ? 'professional' : 'homeowner'}
+          onClose={() => setAiReview(false)}
+        />
+      ) : null}
 
       <RoleSwitchSheet
         visible={roleSheet}

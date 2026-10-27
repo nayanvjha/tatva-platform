@@ -1,0 +1,75 @@
+# MB-8 (prompt 09 MB-8-T17, section 12): AI-10 My AI designs. A homeowner with AI consent opens
+# Account > "My AI designs" and sees the groups "Not kept yet" and "Kept". Keep moves an item to
+# "Kept"; Discard shows "Discarded." with Undo and Undo brings it back; Delete asks in a Dialog and
+# removes the item. Written, not run: the app is never run on the laptop (founder rule, 24 Oct
+# 2026); CI runs it on the iOS simulator and the founder walks MB-12 on the iPhone.
+#
+# Run (on a machine with a simulator, against an API with `features.ai` on and, for this member,
+# two finished room redesign runs from the fake adapter, neither kept):
+#   maestro test -e PHONE=9000000002 -e CODE=<the test code, never committed> \
+#     apps/mobile/.maestro/ai-history.yaml
+appId: in.tatva.app.development
+env:
+  METRO: http%3A%2F%2F127.0.0.1%3A8081
+---
+- runFlow: subflows/launch-dev-client.yaml
+- tapOn: 'Get started'
+- tapOn: 'Mobile number'
+- inputText: '${PHONE}'
+- tapOn: 'Send code'
+- inputText: '${CODE}'
+- extendedWaitUntil:
+    visible: 'Discover'
+    timeout: 20000
+- tapOn: 'Account'
+- scrollUntilVisible:
+    element: 'My AI designs'
+    direction: DOWN
+- tapOn: 'My AI designs'
+- extendedWaitUntil:
+    visible: 'Not kept yet'
+    timeout: 15000
+- assertVisible: 'All'
+- assertVisible: 'Redesigns'
+- takeScreenshot: 'mb8-ai10-not-kept'
+# Discard, then Undo inside the 4,000 ms window.
+- tapOn:
+    text: 'Discard Redesign, .*'
+    index: 0
+- assertVisible: 'Discarded.'
+- tapOn: 'Undo'
+- assertVisible:
+    text: 'Discard Redesign, .*'
+    index: 1
+# Keep moves the first item to "Kept".
+- tapOn:
+    text: 'Keep Redesign, .*'
+    index: 0
+- extendedWaitUntil:
+    visible: 'Kept.'
+    timeout: 10000
+- assertVisible: 'Kept'
+- takeScreenshot: 'mb8-ai10-kept'
+# Delete asks first and says what stays.
+- tapOn:
+    text: 'Delete Redesign, .*'
+    index: 0
+- assertVisible: 'Delete this redesign?'
+- assertVisible:
+    text: '.*Copies you shared stay in those conversations, labelled Made with AI.*'
+- tapOn:
+    text: 'Delete'
+    index: 1
+- extendedWaitUntil:
+    visible: 'Deleted.'
+    timeout: 10000
+# The consent link opens the review mode.
+- scrollUntilVisible:
+    element: 'AI processing and your data'
+    direction: DOWN
+- tapOn: 'AI processing and your data'
+- extendedWaitUntil:
+    visible:
+      text: 'AI processing is on since .*'
+    timeout: 15000
+- tapOn: 'Close'

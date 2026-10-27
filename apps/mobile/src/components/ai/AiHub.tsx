@@ -1,0 +1,127 @@
+import { router } from 'expo-router';
+import { History } from 'lucide-react-native';
+import { useEffect, useRef } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { Button } from '@/components/Button';
+import { Divider, ListRow } from '@/components/Display';
+import { PushedScreen } from '@/components/PushedScreen';
+import { Banner, Skeleton } from '@/components/States';
+import { Text } from '@/components/Text';
+import { useAiStatus } from '@/lib/ai';
+import { useAuth } from '@/lib/auth';
+import { useIsOffline } from '@/lib/connection';
+import { space } from '@/theme';
+import { AIConsentSheet } from './AIConsentSheet';
+import { AIStatePanel } from './AIStatePanel';
+import { HUB, type AiStateAction, type AiStateName } from './copy';
+import { UsageMeter } from './UsageMeter';
+import { useAiConsent } from './useAiConsent';
+
+function leave() {
+  if (router.canGoBack()) router.back();
+  else router.replace('/');
+}
+
+/**
+ * AI-01 Design with AI, the shell (prompt 66.1, prompt 09 section 9): the hub frame with the
+ * headline, the state panel host, the UsageMeter, the "My AI designs" entry and the honesty note.
+ * The capability cards start hidden: MB-9 wires each behind its own flag. On first use the
+ * AIConsentSheet opens; "Not now" leaves the declined state with its manual path.
+ */
+export function AiHub() {
+  const { state: auth } = useAuth();
+  const me = auth.kind === 'signed_in' ? auth.me : null;
+  const role = me?.active_role === 'professional' ? 'professional' : 'homeowner';
+  const offline = useIsOffline();
+  const { status, failed, reload } = useAiStatus();
+  const consent = useAiConsent({ status, role, onChanged: reload });
+  const suspended = me !== null && (me.status === 'suspended' || me.suspension !== null);
+
+  const needsConsent = status !== null && (status.consent.required || !status.consent.given_at);
+  const shownOnce = useRef(false);
+  const { openFirstUse } = consent;
+  useEffect(() => {
+    if (!needsConsent || shownOnce.current || suspended || offline) return;
+    if (status && (status.paused || !status.enabled)) return;
+    shownOnce.current = true;
+    openFirstUse();
+  }, [needsConsent, suspended, offline, status, openFirstUse]);
+
+  let panel: AiStateName | null = null;
+  if (offline) panel = 'offline';
+  else if (suspended) panel = 'account_restricted';
+  else if (status && (status.paused || !status.enabled)) panel = 'service_paused';
+  else if (needsConsent && consent.declined) panel = 'consent_declined';
+  // While the sheet is open it is the "Consent needed" state itself (68.2); no second copy behind it.
+  else if (needsConsent && !consent.sheet.visible) panel = 'consent_needed';
+
+  function onAction(a: AiStateAction) {
+    switch (a) {
+      case 'agree':
+      case 'turn_on':
+      case 'turn_on_again':
+        consent.openFirstUse();
+        return;
+      case 'not_now':
+        consent.sheet.onNotNow();
+        return;
+      case 'see_details':
+        router.push('/suspended');
+        return;
+      default:
+        leave();
+    }
+  }
+
+  const live = status?.capabilities.room_redesign;
+  const designsTitle = role === 'professional' ? HUB.myDesignsPro : HUB.myDesigns;
+
+  return (
+    <PushedScreen title={HUB.title}>
+      <View style={styles.hero}>
+        <Text variant="eyebrow" tone="tertiary">
+          {HUB.eyebrow}
+        </Text>
+        <Text variant="display" accessibilityRole="header">
+          {HUB.headline}
+        </Text>
+        <Text variant="body" tone="secondary">
+          {HUB.lead}
+        </Text>
+      </View>
+
+      {status === null && !failed && !offline ? <Skeleton lines={2} /> : null}
+      {failed && !offline ? (
+        <Banner
+          tone="neutral"
+          title={HUB.statusFailed}
+          action={
+            <Button
+              label="Try again"
+              variant="tertiary"
+              size="sm"
+              fullWidth={false}
+              onPress={reload}
+            />
+          }
+        />
+      ) : null}
+      {panel ? <AIStatePanel state={panel} role={role} onAction={onAction} /> : null}
+
+      <UsageMeter status={live} kind={role === 'professional' ? 'drafts' : 'designs'} />
+
+      <ListRow title={designsTitle} icon={History} onPress={() => router.push('/ai/history')} />
+
+      <Divider />
+      <Text variant="caption" tone="tertiary">
+        {HUB.honesty}
+      </Text>
+
+      <AIConsentSheet {...consent.sheet} />
+    </PushedScreen>
+  );
+}
+
+const styles = StyleSheet.create({
+  hero: { gap: space[8], paddingTop: space[8] },
+});
