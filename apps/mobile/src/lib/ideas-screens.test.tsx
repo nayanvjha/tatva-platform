@@ -396,7 +396,9 @@ describe('C-02 Idea detail (MB-4)', () => {
   it('the photo, its place in the project, tags, colours and the maker', async () => {
     routes[`GET /ideas/${D.id}`] = () => D;
     await show(<IdeaScreen id={D.id} />);
-    expect(screen.getByText('Photo 2 of 5')).toBeTruthy();
+    // The counter sits on the photo (canvas polish): "2 of 5", read as "Photo 2 of 5".
+    expect(screen.getByText('2 of 5')).toBeTruthy();
+    expect(screen.getByLabelText('Photo 2 of 5')).toBeTruthy();
     expect(screen.getByText('Warm kitchen, Sector 56')).toBeTruthy();
     expect(screen.getByText('Japandi')).toBeTruthy();
     expect(screen.getByText('Colours in this photo')).toBeTruthy();
@@ -407,14 +409,46 @@ describe('C-02 Idea detail (MB-4)', () => {
     expect(screen.queryByText('Share')).toBeNull();
   });
 
-  it('View profile, the whole project and Find similar professionals go where they say', async () => {
+  it('View profile, the whole project and the find link go where they say', async () => {
     routes[`GET /ideas/${D.id}`] = () => D;
+    // "See the whole project" heads the project strip, drawn once the public project is read.
+    const img = (n: number) => ({
+      id: uuid(0x200 + n),
+      file_id: uuid(0xf00 + n),
+      url: `https://img.test/${n}/display`,
+      width: 800,
+      height: 600,
+      alt: 'Kitchen',
+      caption: null,
+      crop: null,
+      pair: null,
+    });
+    routes[`GET /portfolio-projects/${D.project_id}`] = () => ({
+      id: D.project_id,
+      title: D.project_title,
+      room_type: 'kitchen',
+      locality: null,
+      year: 2026,
+      description: null,
+      ai_edited: false,
+      first_published_at: T0,
+      professional: {
+        id: PRO.id,
+        slug: PRO.slug,
+        display_name: PRO.display_name,
+        primary_category: { id: CAT, slug: 'interior-designer', name: 'Interior designer' },
+      },
+      images: [img(0), img(1), img(2)],
+      cover_image_id: null,
+      viewer: null,
+      is_sample: false,
+    });
     await show(<IdeaScreen id={D.id} />);
     fireEvent.press(screen.getByLabelText('View profile'));
     expect(mockPush).toHaveBeenLastCalledWith('/professionals/kavya-rao');
     fireEvent.press(screen.getByLabelText('See the whole project'));
     expect(mockPush).toHaveBeenLastCalledWith(`/professionals/kavya-rao/work/${D.project_id}`);
-    fireEvent.press(screen.getByLabelText('Find similar professionals'));
+    fireEvent.press(screen.getByText('Find Interior designer professionals in Sector 56'));
     expect(mockPush).toHaveBeenLastCalledWith(similarHref(D));
   });
 
