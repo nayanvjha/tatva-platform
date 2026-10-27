@@ -1,11 +1,18 @@
 import { createDb } from './client';
 import { migrate, seed, status } from './migrator';
 import { ensureLoginRoles, runtimeRolesFromEnv } from './roles';
+import { applyStagingFeatures, sampleContentMode } from './sample-content/staging';
 
 /**
  * `node dist/cli.js migrate|seed|status|roles`. `roles` creates or updates the runtime logins
  * from TATVA_API_DB_PASSWORD and TATVA_WORKER_DB_PASSWORD (D-RW-05). Reads DATABASE_URL (the migration owner in
  * deployed environments; CI runs `migrate` before the application deploys).
+ *
+ * `seed` also runs the staging-only steps (first-open, D-FO-04, D-FO-05) after the reference seeds,
+ * on `APP_ENV=staging` only: `STAGING_FEATURES` switches the listed `features.*` settings on (never
+ * `features.ai`), and `SAMPLE_CONTENT=on` writes the labelled sample professionals (idempotent, safe
+ * on every deploy) or `SAMPLE_CONTENT=remove` removes them. Anywhere else both variables are ignored
+ * with a warning, so a stray variable can never write samples into development or production.
  */
 async function main(): Promise<void> {
   const command = process.argv[2];
@@ -24,6 +31,7 @@ async function main(): Promise<void> {
     } else if (command === 'seed') {
       const files = await seed(handle.sql);
       process.stdout.write(`seeded: ${files.join(', ')}\n`);
+      await stagingSteps(handle.sql);
     } else if (command === 'roles') {
       const done = await ensureLoginRoles(handle.sql, runtimeRolesFromEnv(process.env));
       process.stdout.write(`roles: ${done.join(', ')}\n`);
@@ -36,6 +44,40 @@ async function main(): Promise<void> {
     }
   } finally {
     await handle.close();
+  }
+}
+
+async function stagingSteps(sql: Parameters<typeof applyStagingFeatures>[0]): Promise<void> {
+  const env = process.env;
+  const mode = sampleContentMode(env.SAMPLE_CONTENT);
+  const features = env.STAGING_FEATURES?.trim() ?? '';
+  if (env.APP_ENV !== 'staging') {
+    if (mode !== 'off' || features !== '') {
+      process.stderr.write(
+        `ignored SAMPLE_CONTENT and STAGING_FEATURES: APP_ENV is ${env.APP_ENV ?? 'unset'}, not staging\n`,
+      );
+    }
+    return;
+  }
+  if (features !== '') {
+    const on = await applyStagingFeatures(sql, features, { appEnv: env.APP_ENV });
+    process.stdout.write(`staging features on: ${on.join(', ') || 'none changed'}\n`);
+  }
+  if (mode === 'off') return;
+  // Loaded only here: sharp and the S3 client are not needed by any other command.
+  const { Storage, readStorageEnv } = await import('@tatva/storage');
+  const sample = await import('./sample-content/index.js');
+  const storage = new Storage(readStorageEnv(env));
+  if (mode === 'on') {
+    const r = await sample.seedSampleContent(sql, storage, { appEnv: env.APP_ENV });
+    process.stdout.write(
+      `sample content: ${r.professionals} professionals (${r.created} new), ${r.projects} new projects, ${r.images} new photos\n`,
+    );
+  } else {
+    const r = await sample.removeSampleContent(sql, storage, { appEnv: env.APP_ENV });
+    process.stdout.write(
+      `sample content removed: ${r.professionals} professionals, ${r.files} files, ${r.objects} objects\n`,
+    );
   }
 }
 

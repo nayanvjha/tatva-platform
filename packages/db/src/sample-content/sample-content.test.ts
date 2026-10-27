@@ -1,0 +1,274 @@
+import { normalisePhone, rightsCompleteness } from '@tatva/core';
+import { Storage } from '@tatva/storage';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createTempDatabase } from '../testing/temp-database';
+import { SAMPLE_PHOTOS, SAMPLE_PROFESSIONALS } from './data';
+import {
+  assertSampleEnvironment,
+  removeSampleContent,
+  SAMPLE_RIGHTS,
+  samplePhone,
+  seedSampleContent,
+} from './index';
+import { applyStagingFeatures, parseStagingFeatures, sampleContentMode } from './staging';
+
+type Temp = Awaited<ReturnType<typeof createTempDatabase>>;
+let temp: Temp;
+let storage: Storage;
+const TEST = { appEnv: 'test', allowTestDatabase: true } as const;
+
+beforeAll(async () => {
+  temp = await createTempDatabase();
+  // The SeaweedFS S3 stand-in (pnpm local:up; a container in CI), as the API harness uses.
+  storage = new Storage({
+    APP_ENV: 'test',
+    S3_PROVIDER: 'railway',
+    S3_REGION: 'ap-south-1',
+    S3_ENDPOINT: process.env.TEST_S3_ENDPOINT ?? 'http://127.0.0.1:9002',
+    S3_FORCE_PATH_STYLE: true,
+    S3_PRIVATE_BUCKET: 'tatva-test-private',
+    S3_MEDIA_BUCKET: 'tatva-test-media',
+    S3_ACCESS_KEY_ID: 'tatva-local',
+    S3_SECRET_ACCESS_KEY: 'test-only-s3-secret',
+  });
+  await storage.ensureBuckets();
+}, 120_000);
+afterAll(async () => {
+  await temp?.drop();
+});
+
+describe('catalogue (D-FO-01)', () => {
+  it('has about fifteen professionals over the main trades, DLF Phase 4 and Sector 56', () => {
+    expect(SAMPLE_PROFESSIONALS.length).toBe(15);
+    const trades = new Set(SAMPLE_PROFESSIONALS.map((p) => p.category));
+    for (const t of [
+      'interior-designers',
+      'carpenters',
+      'contractors',
+      'electricians',
+      'plumbers',
+      'painters',
+    ]) {
+      expect(trades.has(t)).toBe(true);
+    }
+    const areas = new Set(SAMPLE_PROFESSIONALS.flatMap((p) => p.localities));
+    expect(areas.has('dlf-phase-4')).toBe(true);
+    expect(areas.has('sector-56')).toBe(true);
+  });
+
+  it('gives each professional 2 or 3 projects of 3 to 5 photos, never one photo twice', () => {
+    for (const p of SAMPLE_PROFESSIONALS) {
+      expect(p.slug.startsWith('sample-')).toBe(true);
+      expect(p.bio.length).toBeLessThanOrEqual(400);
+      expect(p.projects.length).toBeGreaterThanOrEqual(2);
+      expect(p.projects.length).toBeLessThanOrEqual(3);
+      const used = p.projects.flatMap((pr) => pr.photos);
+      expect(new Set(used).size).toBe(used.length);
+      for (const pr of p.projects) {
+        expect(pr.photos.length).toBeGreaterThanOrEqual(3);
+        expect(pr.photos.length).toBeLessThanOrEqual(5);
+        expect(pr.description.length).toBeLessThanOrEqual(600);
+        for (const name of pr.photos) expect(SAMPLE_PHOTOS[name]).toBeDefined();
+      }
+      expect(SAMPLE_PHOTOS[p.cover]).toBeDefined();
+    }
+  });
+
+  it('uses phones the sign-in flow can never accept (D-FO-02)', () => {
+    for (let i = 0; i < SAMPLE_PROFESSIONALS.length; i++) {
+      const phone = samplePhone(i);
+      expect(phone).toMatch(/^\+91[0-9]{10}$/); // users_phone_e164_ck accepts it
+      expect(normalisePhone(phone)).toBeNull(); // POST /auth/otp/request refuses it
+      expect(normalisePhone(phone.slice(3))).toBeNull();
+    }
+  });
+
+  it('carries a complete Tatva-owned rights record (MB-6)', () => {
+    expect(rightsCompleteness('tatva_owned', SAMPLE_RIGHTS)).toEqual({
+      complete: true,
+      missing: [],
+    });
+  });
+});
+
+describe('staging guard', () => {
+  it('refuses every environment but staging, and test only with the explicit override', () => {
+    expect(() => assertSampleEnvironment('staging')).not.toThrow();
+    for (const env of ['production', 'local', 'development', 'test', '', undefined]) {
+      expect(() => assertSampleEnvironment(env)).toThrow(/only on staging/);
+    }
+    expect(() => assertSampleEnvironment('production', { allowTestDatabase: true })).toThrow();
+    expect(() => assertSampleEnvironment('test', { allowTestDatabase: true })).not.toThrow();
+  });
+
+  it('seed and remove throw outside staging before touching anything', async () => {
+    await expect(seedSampleContent(temp.sql, storage, { appEnv: 'production' })).rejects.toThrow(
+      /only on staging/,
+    );
+    await expect(removeSampleContent(temp.sql, storage, { appEnv: 'local' })).rejects.toThrow(
+      /only on staging/,
+    );
+    const [n] = await temp.sql<{ n: number }[]>`SELECT count(*)::int AS n FROM professionals`;
+    expect(n!.n).toBe(0);
+  });
+});
+
+describe('seed, idempotency and remove', () => {
+  it('writes verified, labelled samples whose photos reach Ideas', async () => {
+    const r = await seedSampleContent(temp.sql, storage, TEST);
+    expect(r).toMatchObject({ professionals: 15, created: 15 });
+    expect(r.projects).toBe(SAMPLE_PROFESSIONALS.reduce((a, p) => a + p.projects.length, 0));
+
+    const pros = await temp.sql<
+      {
+        slug: string;
+        is_sample: boolean;
+        verification_status: string;
+        phone: string;
+        status: string;
+      }[]
+    >`SELECT pr.slug, pr.is_sample, pr.verification_status::text, u.phone, u.status::text
+        FROM professionals pr JOIN users u ON u.id = pr.user_id`;
+    expect(pros).toHaveLength(15);
+    expect(pros.every((p) => p.is_sample && p.verification_status === 'verified')).toBe(true);
+    expect(pros.every((p) => p.status === 'active' && normalisePhone(p.phone) === null)).toBe(true);
+
+    const files = await temp.sql<
+      { n: number; bad: number; tatva: number; variants_ok: number }[]
+    >`SELECT count(*)::int AS n,
+             count(*) FILTER (WHERE NOT (scan_status = 'clean' AND moderation_status = 'approved'
+                                         AND exif_stripped))::int AS bad,
+             count(*) FILTER (WHERE source_kind = 'tatva_owned' AND rights IS NOT NULL)::int AS tatva,
+             count(*) FILTER (WHERE variants ?& ARRAY['original','display','thumb','w400','w800']
+                                AND variants_meta ? 'display')::int AS variants_ok
+        FROM files`;
+    expect(files[0]!.bad).toBe(0);
+    expect(files[0]!.tatva).toBe(files[0]!.n);
+    expect(files[0]!.variants_ok).toBe(files[0]!.n);
+    expect(files[0]!.n).toBe(r.images + 15); // project photos plus one cover each
+
+    const [ideas] = await temp.sql<{ n: number; samples: number }[]>`
+      SELECT count(*)::int AS n, count(*) FILTER (WHERE is_sample)::int AS samples FROM ideas`;
+    expect(ideas!.n).toBe(r.images);
+    expect(ideas!.samples).toBe(r.images);
+
+    // The stored rungs are readable from the bucket the public image route reads.
+    const [one] = await temp.sql<
+      { variants: Record<string, string> }[]
+    >`SELECT variants FROM files LIMIT 1`;
+    const bytes = await storage.read(one!.variants.w400!, 5_000_000);
+    expect(bytes.subarray(0, 4).toString('ascii')).toBe('RIFF');
+
+    const [search] = await temp.sql<{ n: number }[]>`
+      SELECT count(*)::int AS n FROM portfolio_projects WHERE search_text LIKE '%sector 56%'`;
+    expect(search!.n).toBeGreaterThan(0);
+  });
+
+  it('is idempotent: a second run adds nothing', async () => {
+    const count = async () =>
+      (
+        await temp.sql<{ p: number; f: number; i: number }[]>`
+          SELECT (SELECT count(*)::int FROM professionals) AS p, (SELECT count(*)::int FROM files) AS f,
+                 (SELECT count(*)::int FROM portfolio_images) AS i`
+      )[0];
+    const before = await count();
+    const r = await seedSampleContent(temp.sql, storage, TEST);
+    expect(r).toEqual({ professionals: 15, created: 0, projects: 0, images: 0 });
+    expect(await count()).toEqual(before);
+  });
+
+  it('never takes over a real professional that holds a sample slug', async () => {
+    const [cat] = await temp.sql<
+      { id: string }[]
+    >`SELECT id FROM categories WHERE slug = 'painters'`;
+    const [u] = await temp.sql<{ id: string }[]>`
+      INSERT INTO users (phone, status) VALUES ('+919800002101', 'pending_consent') RETURNING id`;
+    await temp.sql`
+      INSERT INTO professionals (user_id, slug, display_name, primary_category_id)
+      VALUES (${u!.id}, 'sample-real-person', 'Real Person', ${cat!.id})`;
+    const catalogue = [{ ...SAMPLE_PROFESSIONALS[0]!, slug: 'sample-real-person' }];
+    await expect(seedSampleContent(temp.sql, storage, { ...TEST, catalogue })).rejects.toThrow(
+      /real professional/,
+    );
+    await temp.sql`DELETE FROM professionals WHERE slug = 'sample-real-person'`;
+    await temp.sql`DELETE FROM users WHERE id = ${u!.id}`;
+  });
+
+  it('removes every sample, its files and objects, and leaves real data alone', async () => {
+    const [cat] = await temp.sql<
+      { id: string }[]
+    >`SELECT id FROM categories WHERE slug = 'painters'`;
+    const [u] = await temp.sql<{ id: string }[]>`
+      INSERT INTO users (phone, status) VALUES ('+919800002102', 'pending_consent') RETURNING id`;
+    await temp.sql`
+      INSERT INTO professionals (user_id, slug, display_name, primary_category_id)
+      VALUES (${u!.id}, 'real-painter', 'Real Painter', ${cat!.id})`;
+    const [key] = await temp.sql<
+      { k: string }[]
+    >`SELECT variants->>'display' AS k FROM files LIMIT 1`;
+
+    const r = await removeSampleContent(temp.sql, storage, TEST);
+    expect(r.professionals).toBe(15);
+    expect(r.objects).toBe(r.files * 5);
+    const left = await temp.sql<{ slug: string }[]>`SELECT slug FROM professionals`;
+    expect(left.map((l) => l.slug)).toEqual(['real-painter']);
+    const [counts] = await temp.sql<{ f: number; u: number; ideas: number }[]>`
+      SELECT (SELECT count(*)::int FROM files) AS f,
+             (SELECT count(*)::int FROM users WHERE phone LIKE '+910000000%') AS u,
+             (SELECT count(*)::int FROM ideas) AS ideas`;
+    expect(counts).toEqual({ f: 0, u: 0, ideas: 0 });
+    expect(await storage.head(key!.k)).toBeNull();
+    expect(await removeSampleContent(temp.sql, storage, TEST)).toEqual({
+      professionals: 0,
+      files: 0,
+      objects: 0,
+    });
+  });
+});
+
+describe('STAGING_FEATURES (D-FO-05)', () => {
+  it('refuses features.ai, non-feature keys and bad names', () => {
+    expect(() => parseStagingFeatures('features.canvas,features.ai')).toThrow(/features\.ai/);
+    expect(() => parseStagingFeatures('moderation.image')).toThrow(/features\.\* keys only/);
+    expect(() => parseStagingFeatures('features.Canvas')).toThrow();
+    expect(parseStagingFeatures(' features.canvas , features.boards,,features.canvas ')).toEqual([
+      'features.canvas',
+      'features.boards',
+    ]);
+    expect(parseStagingFeatures(undefined)).toEqual([]);
+  });
+
+  it('switches the listed settings on, staging only, and refuses unknown keys', async () => {
+    const list = 'features.canvas,features.boards,features.canvas_prefs';
+    await expect(applyStagingFeatures(temp.sql, list, { appEnv: 'production' })).rejects.toThrow(
+      /only on staging/,
+    );
+    await expect(applyStagingFeatures(temp.sql, 'features.nope', TEST)).rejects.toThrow(
+      /unknown settings/,
+    );
+    await expect(applyStagingFeatures(temp.sql, 'features.ai', TEST)).rejects.toThrow(
+      /features\.ai/,
+    );
+
+    expect(await applyStagingFeatures(temp.sql, list, TEST)).toEqual(list.split(','));
+    expect(await applyStagingFeatures(temp.sql, list, TEST)).toEqual([]); // already on
+    const rows = await temp.sql<{ key: string; on: boolean }[]>`
+      SELECT key, (value->>'enabled')::boolean AS on FROM settings
+       WHERE key IN ('features.canvas', 'features.boards', 'features.canvas_prefs', 'features.ai')
+       ORDER BY key`;
+    expect(rows).toEqual([
+      { key: 'features.ai', on: false },
+      { key: 'features.boards', on: true },
+      { key: 'features.canvas', on: true },
+      { key: 'features.canvas_prefs', on: true },
+    ]);
+  });
+
+  it('reads SAMPLE_CONTENT strictly', () => {
+    expect(sampleContentMode(undefined)).toBe('off');
+    expect(sampleContentMode('off')).toBe('off');
+    expect(sampleContentMode('on')).toBe('on');
+    expect(sampleContentMode('remove')).toBe('remove');
+    expect(() => sampleContentMode('yes')).toThrow();
+  });
+});
