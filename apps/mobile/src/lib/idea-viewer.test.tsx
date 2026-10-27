@@ -392,6 +392,15 @@ describe('C-02 action bar', () => {
     expect(screen.getByLabelText('Message Kavya')).toBeTruthy();
   });
 
+  it('a photo already on a board reads Saved before the sheet is opened', async () => {
+    routes[`GET /boards/saved-in?portfolio_image_id=${IDEA.id}`] = () => ({
+      board_ids: [uuid(0x900)],
+    });
+    await show();
+    expect(screen.getByLabelText('Saved')).toBeTruthy();
+    expect(screen.queryByLabelText('Save')).toBeNull();
+  });
+
   it('a block keeps Message visible but off, with the reason', async () => {
     routes[`GET /professionals/${PRO.slug}`] = () => ({
       ...PROFILE,

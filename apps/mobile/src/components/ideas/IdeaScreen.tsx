@@ -29,7 +29,7 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ApiError, NetworkError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { useAppFlags } from '@/lib/boards';
+import { boardsApi, useAppFlags } from '@/lib/boards';
 import { formatDay } from '@/lib/dates';
 import { discoveryApi, lastOrderingText, usePublicRead } from '@/lib/discovery';
 import { ideasApi, tileUri } from '@/lib/ideas';
@@ -136,6 +136,25 @@ export function IdeaScreen({ id }: { id: string }) {
     ProfessionalProfile,
   );
   const proj = project.data;
+
+  // Save reads "Saved" from the start for a photo already on a board: one saved-in read for this
+  // idea. Once the sheet has been opened the saver knows (it reads saved-in itself), so it wins.
+  const [seeded, setSeeded] = useState(false);
+  const [saveOpened, setSaveOpened] = useState(false);
+  const signedIn = !!me;
+  useEffect(() => {
+    if (!flags.boards || !signedIn) return;
+    let active = true;
+    boardsApi.savedIn(id).then(
+      (r) => {
+        if (active) setSeeded(r.board_ids.length > 0);
+      },
+      () => undefined,
+    );
+    return () => {
+      active = false;
+    };
+  }, [id, flags.boards, signedIn]);
   const prof = profile.data;
 
   const message = useMessageAction(first, `/ideas/${id}`, {
@@ -480,7 +499,7 @@ export function IdeaScreen({ id }: { id: string }) {
         style={[styles.top, { paddingTop: insets.top }, solid && styles.topSolid]}
         pointerEvents="box-none"
       >
-        <View style={styles.bar}>
+        <View style={styles.bar} pointerEvents="box-none">
           <IconButton
             icon={ChevronLeft}
             label={DETAIL.back}
@@ -512,15 +531,17 @@ export function IdeaScreen({ id }: { id: string }) {
         first={first}
         onSave={
           flags.boards
-            ? () =>
+            ? () => {
+                setSaveOpened(true);
                 saver.open({
                   portfolioImageId: idea.id,
                   roomType: idea.room_type,
                   imageUrl: tileUri(idea.image),
-                })
+                });
+              }
             : undefined
         }
-        saved={saver.saved.has(idea.id)}
+        saved={saver.saved.has(idea.id) || (!saveOpened && seeded)}
         onMessage={message.onMessage}
         own={own}
         offline={offline}
