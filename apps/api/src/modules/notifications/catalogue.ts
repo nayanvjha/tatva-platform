@@ -1,3 +1,4 @@
+import { reasonText, reportOutcomePhrase, type DecisionAction } from '@tatva/core';
 import {
   AI_COMPLETION_NOTICE,
   type AiCapabilityLive,
@@ -70,5 +71,72 @@ export const NTF = {
     title: AI_COMPLETION_NOTICE[capability].title,
     body: AI_COMPLETION_NOTICE[capability].body,
     deepLink: '/ai/history',
+  }),
+  /**
+   * P14 account standing and report outcomes (11 §2 NTF-32 to NTF-36; SRS 10209 to 10211 for
+   * NTF-53 to NTF-55). In-app wording from the catalogue; `reasonText` turns a code into plain
+   * words (codes are never shown, 12 §5.5). Dedupe keys are built by the callers.
+   */
+  /** NTF-32 to each reporter, once per decision: never details (FND-SAFE-4). In-app only. */
+  reportOutcome: (action: DecisionAction): InAppCopy => ({
+    code: 'NTF-32',
+    group: 'safety',
+    priority: 'low',
+    title: `Thank you for your report. We reviewed it and ${reportOutcomePhrase(action)}.`,
+    body: null,
+    deepLink: null,
+  }),
+  warning: (reasonCode: string): InAppCopy => ({
+    code: 'NTF-34',
+    group: 'safety',
+    priority: 'high',
+    title: `We issued a warning on your account. Reason: ${reasonText(reasonCode)}.`,
+    body: null,
+    deepLink: '/account',
+  }),
+  /** Visible behind A-17; the push wording is in `@tatva/core` push.ts. */
+  suspended: (reasonCode: string): InAppCopy => ({
+    code: 'NTF-35',
+    group: 'safety',
+    priority: 'critical',
+    title: `Your account was suspended. Reason: ${reasonText(reasonCode)}.`,
+    body: null,
+    deepLink: '/suspended',
+  }),
+  reinstated: (at: Date): InAppCopy => ({
+    code: 'NTF-36',
+    group: 'safety',
+    priority: 'high',
+    title: `Your account was reinstated on ${longDateIst(at)}.`,
+    body: null,
+    deepLink: '/home',
+  }),
+  /**
+   * NTF-53 after a staff force sign-out (SRS 10209, security group, locked; no push: the devices
+   * went with the sessions). `{support_contact}` is the support line the app shows on A-09.
+   */
+  signedOutEverywhere: (at: Date): InAppCopy => ({
+    code: 'NTF-53',
+    group: 'security',
+    priority: 'high',
+    title: `You were signed out of all devices on ${longDateIst(at)}. If you did not ask for this, contact Tatva support.`,
+    body: null,
+    deepLink: '/account',
+  }),
+  publishingSuspended: (reasonCode: string): InAppCopy => ({
+    code: 'NTF-54',
+    group: 'safety',
+    priority: 'critical',
+    title: `You cannot publish new projects or add images for now. Reason: ${reasonText(reasonCode)}. Your published projects stay visible unless we hid them.`,
+    body: null,
+    deepLink: '/pro/portfolio',
+  }),
+  publishingRestored: (): InAppCopy => ({
+    code: 'NTF-55',
+    group: 'safety',
+    priority: 'high',
+    title: 'Publishing was restored on your profile.',
+    body: null,
+    deepLink: '/pro/portfolio',
   }),
 };
