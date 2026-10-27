@@ -16,7 +16,7 @@ One ops person runs a full day in the console without the developer:
 |---|---|---|
 | 7.0 | Plans, frames, design notes (no code) | IMPLEMENTED (`P14-PLAN.md`, `P15-PLAN.md`, frame and gap files) |
 | 7.1 | Data, contracts and pure rules (T01 to T10) | IMPLEMENTED (this record) |
-| 7.2 | Today and People API (T11 to T16) | PLANNED |
+| 7.2 | Today and People API (T11 to T16) | IMPLEMENTED |
 | 7.3 | Account actions API (T17 to T22) | PLANNED |
 | 7.4 | Reports and moderation API (T23 to T30) | PLANNED |
 | 7.5 | CLI and maintenance (T31 to T38) | PLANNED |
@@ -67,3 +67,30 @@ No Part 6 walk findings were reported, so there were no T00 fixes.
 - `GET /admin/dashboard`: held images are files with `moderation_status = flagged` (08 §4.3.1), not every upload waiting for staff review (D-RW-04); keep the two apart (D-P14-24). Support gets `category_density: null`. `failed_sections` lists any section that threw; the rest still answer.
 - People search: phone needs `X-Access-Reason` and writes `user.search_phone` with `result_count` and `result_ids`, never the phone; name search case-insensitive on `users.name` and `professionals.search_text` (08 §4.5.2); `EXPLAIN` decides D-P14-23.
 - The reveal copies the verification reveal (`@RateLimit({ id: 'L-31', limit: 30, windowS: 3_600, key: 'user' })`, no-store).
+
+## Phase 7.2 (28 October 2026): Today and People API
+
+| Task | What | Where |
+|---|---|---|
+| T11 Today | `GET /admin/dashboard`: verifications (initial and re-review waiting, sent back, oldest, past SLA), reports (open, in review, high, auto-hidden, oldest, past `moderation.sla_hours`), held images (`files.moderation_status = flagged` only, D-P14-24), data requests (deletions due in 48 hours, exceptions, exports requested and failed), supply by active category (MVP-D-047), maintenance state; each section read on its own and named in `failed_sections` when it fails; Support gets `verifications` and `category_density` null (D-P7-39, 08 §5 row 3); `no-store` | `apps/api/src/modules/admin-ops/dashboard.service.ts` |
+| T12 Browse | `GET /admin/users`: status, role and verification filters, newest first, signed cursor bound to the filters, no phone; any `q` is 422 `USE_BODY_SEARCH`; `pending_consent` rows never listed (MVP-D-050) | `people.service.ts`, `admin-ops.controller.ts` |
+| T13 Search | `POST /admin/users/search`: phone (exact, normalised, `X-Access-Reason` required, audit `user.search_phone` with `result_count` and `result_ids` only), name (substring on `users.name` and `professionals.search_text`, `%` and `_` literal, a phone typed into it refused with `name_holds_number`), id (deleted accounts too); masked phone "+91 XXXXX X0001" | same |
+| T14 Record | `GET /admin/users/{id}`: `X-Access-Reason`, audit `user.read_private` `{scope}` in the transaction before the answer; account (masked phone and email, `suspended_by_you` for the ADM-25 info line), professional (category, verification, publishing, copyright strikes as `ReportsService.copyrightHides` counts them, latest case: status only for Support), consents, deletion, reports about and by the person, moderation history with staff names, blast radius (open conversations, published projects, public profile, active sessions); `no-store`; the same 404 for unknown, `pending_consent` and malformed ids | same |
+| T15 Reveal | `POST /admin/users/{id}/reveal`: phone or email, `X-Access-Reason`, audit `user.reveal_phone` or `user.reveal_email` with the field only, 30 per hour per staff member (L-31), `no-store`, 409 `INVALID_STATE` when there is no value | same |
+| T16 Wiring | `AdminOpsModule`; `@Access` roles read from `rolesFor` in `@tatva/core` so the matrix is the one source; four routes in the pinned route-coverage list | `admin-ops.module.ts`, `app.module.ts`, `test/route-coverage.test.ts` |
+
+D-P14-23 settled: name search over 10,000 seeded people plans as a sequential scan and runs in 4.4 ms (`EXPLAIN ANALYZE`, local PostgreSQL 16, 28 Oct 2026), so no index is added (D-P14-39).
+
+### Tests added
+
+| Suite | Count | What |
+|---|---|---|
+| `apps/api` `admin-people.e2e.test.ts` | 18 | Today for Ops (counts, oldest, past SLA, density, no names) and Support (no verifications, no density); one failing section keeps the rest; member session and no session 401; browse (no phone, no `pending_consent`, filters, cursor bound to filters, `q` 422); search (phone needs a reason, audit ids never the number, invalid phone, phone in the name field, name and business name, `%` literal, id finds deleted, two kinds refused); record (reason required, audit before return, masked contact only, Support scope, one 404 for three causes); reveal (value, no-store, audit field only, canary absent from every audit row, 409, reason required, the 31st reveal 429 per staff member) |
+| `apps/api` `route-coverage.test.ts` | 1 changed | Four admin routes pinned |
+
+### For phase 7.3
+
+- Suspend, reinstate, sessions revoke and publishing join `AdminOpsController`; read roles with `rolesFor`.
+- `GET /admin/users/{id}` already returns `suspended_by_you` from the latest `suspend` moderation action on the person; the reinstate refusal (D-P14-19) reads the same row.
+- The blast radius the suspend dialog shows comes from the record; the suspend response recounts it inside the transaction.
+- Postgres parameters for times must be ISO strings (`now.toISOString()`), not `Date` objects, in `db.sql` templates.

@@ -947,3 +947,5 @@ Engineering decisions taken while building. Product decisions live in `TATVA-DOC
 | D-P14-36 | 27 Oct 2026 | Member-facing reason words for codes A-17 does not already word (`fake`, `copyright`, `inappropriate`, `unsafe_image`, `no_violation`) are PROPOSED | 12 §5.5: codes are never shown | **REVIEW** |
 | D-P14-37 | 27 Oct 2026 | NTF-53 says "contact Tatva support" until a `{support_contact}` value is configured | SRS 10209 placeholder | **REVIEW** |
 | D-P14-38 | 27 Oct 2026 | Push may open `/account`, `/suspended`, `/home` and `/pro/portfolio` (11 NTF-34, 35, 36; SRS NTF-54, 55) | Each is a real screen; the mobile test checks it | Accepted |
+| D-P14-39 | 28 Oct 2026 | No index for people name search: over 10,000 seeded people the query is a sequential scan taking 4.4 ms (`EXPLAIN ANALYZE`, local PostgreSQL 16); the professional search text already has its trigram index | D-P14-23 measured | Accepted |
+| D-P14-40 | 28 Oct 2026 | The dashboard reads each section separately and names failures in `failed_sections` (added to `AdminDashboard`), so the console can draw "One section failed" without blanking Today | ADM-02 frame | Accepted |
