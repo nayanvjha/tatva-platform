@@ -77,3 +77,15 @@ export function checkStorageEnv(env: StorageEnv, ctx: z.RefinementCtx): void {
     });
   }
 }
+
+/**
+ * Reads the storage settings straight from an environment (the db CLI's staging sample seed,
+ * D-FO-04, has no process schema of its own). Same shape and cross-field rules as the API and the
+ * worker; unknown variables are ignored.
+ */
+export function readStorageEnv(raw: Record<string, string | undefined>): StorageEnv {
+  return z
+    .object({ APP_ENV: z.enum(['local', 'test', 'staging', 'production']), ...storageEnvShape })
+    .superRefine(checkStorageEnv)
+    .parse(raw);
+}
