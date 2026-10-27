@@ -78,7 +78,7 @@ export class AdminAiController {
         action: 'ai.settings_update',
         entityType: 'settings',
         entityId: null,
-        after: body as Record<string, unknown>,
+        after: body,
       });
     });
     for (const k of [SETTING.aiKillSwitch.key, SETTING.aiPaused.key, SETTING.aiEnvelope.key])

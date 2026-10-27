@@ -255,7 +255,7 @@ export class AiRunsService {
                 (SELECT coalesce(max(sort_order), 0) + 1 FROM board_items WHERE board_id = ${boardId}), ${actor.userId})
         RETURNING id`;
       await tx`UPDATE boards SET updated_at = now() WHERE id = ${boardId}`;
-      return { board_id: boardId!, item_id: item!.id };
+      return { board_id: boardId, item_id: item!.id };
     });
   }
 

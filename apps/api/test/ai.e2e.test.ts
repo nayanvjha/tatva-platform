@@ -216,7 +216,7 @@ describe('consent and the gateway (AC-2, AC-3, AC-4)', () => {
             inputFileIds: [],
             params: { e: 3 },
           })
-          .catch((e) => e),
+          .catch((e: unknown) => e),
       ),
     ).toBe('AI_DISABLED');
     await setting('ai.kill_switch', false);
@@ -229,7 +229,7 @@ describe('consent and the gateway (AC-2, AC-3, AC-4)', () => {
             inputFileIds: [],
             params: { e: 4 },
           })
-          .catch((e) => e),
+          .catch((e: unknown) => e),
       ),
     ).toBe('AI_DISABLED');
     const s = AiStatus.parse((await get(ho.token, '/api/v1/ai/status').expect(200)).body);

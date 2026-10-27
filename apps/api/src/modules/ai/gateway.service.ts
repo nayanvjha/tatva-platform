@@ -108,13 +108,13 @@ export class AiGatewayService {
       const limit = limits?.[c];
       if (limit) {
         const used = await this.usedInPeriod(actor.userId, c, limit.period_days);
-        entry!.remaining = Math.max(0, limit.count - used.count);
-        entry!.reset_at = used.resetAt.toISOString();
-        entry!.warn_at = limit.warn_at;
+        entry.remaining = Math.max(0, limit.count - used.count);
+        entry.reset_at = used.resetAt.toISOString();
+        entry.warn_at = limit.warn_at;
       }
       capabilities[c] = entry;
     }
-    const regions = [...new Set(Object.values(routes).map((r) => r!.region))].sort();
+    const regions = [...new Set(Object.values(routes).map((r) => r.region))].sort();
     return {
       enabled: flag.enabled,
       paused: kill || (await this.envelopeReached(envelope)),

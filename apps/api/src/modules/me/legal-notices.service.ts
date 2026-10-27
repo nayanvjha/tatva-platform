@@ -49,8 +49,6 @@ export class LegalNoticesService {
       WHERE language = ${language} AND effective_at <= now() AND kind = 'ai_processing'
       ORDER BY effective_at DESC LIMIT 1`;
     const r = rows[0];
-    return r
-      ? ({ ...r, effective_at: new Date(r.effective_at).toISOString() } as unknown as AiNotice)
-      : null;
+    return r ? { ...r, effective_at: new Date(r.effective_at).toISOString() } : null;
   }
 }
