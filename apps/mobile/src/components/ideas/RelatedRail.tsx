@@ -89,6 +89,7 @@ export function RelatedRail({ id }: { id: string }) {
                 }}
                 room={idea.room_type ? ROOM_LABEL[idea.room_type] : IDEAS.room}
                 professional={shortName(idea.professional.display_name)}
+                sample={idea.is_sample}
                 width={TILE}
                 onPress={() => {
                   track('idea_opened', { idea_id: idea.id, from: 'related' }, 'C-02');

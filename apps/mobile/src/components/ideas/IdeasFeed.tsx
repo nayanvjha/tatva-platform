@@ -211,6 +211,7 @@ export function IdeasFeed({ top }: { top?: ReactNode } = {}) {
           }}
           room={roomLabel}
           professional={shortName(idea.professional.display_name)}
+          sample={idea.is_sample}
           width={width}
           onPress={() => {
             track('idea_opened', { idea_id: idea.id, from: search ? 'search' : 'feed' }, 'C-01');

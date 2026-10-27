@@ -22,7 +22,7 @@ import { FactsSheet } from '@/components/discovery/FactsSheet';
 import { useMessageAction } from '@/components/discovery/MessageAction';
 import { OrderingSheet } from '@/components/discovery/OrderingSheet';
 import { VerificationRow } from '@/components/discovery/VerificationRow';
-import { Avatar, Tag, VerifiedBadge } from '@/components/Display';
+import { Avatar, SampleTag, Tag, VerifiedBadge } from '@/components/Display';
 import { BottomSheet } from '@/components/Overlays';
 import { Bone, Bones } from '@/components/pro/parts';
 import { Banner, ErrorState, useOffline } from '@/components/States';
@@ -344,6 +344,7 @@ export default function ProfileScreen() {
             </Bones>
           ) : (
             <>
+              {p.is_sample ? <SampleTag /> : null}
               {p.business_name ? (
                 <Text variant="body" tone="secondary">
                   {p.business_name}

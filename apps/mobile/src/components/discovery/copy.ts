@@ -227,6 +227,20 @@ export const HOME = {
   hello: (first: string | null) => (first ? `Hello, ${first}` : 'Hello'),
   welcome: (first: string | null) => (first ? `Welcome to Tatva, ${first}.` : 'Welcome to Tatva.'), // PROPOSED
   line: 'Find a verified professional for your home in Gurugram.',
+  /** With Canvas on and Shop not built (70.1 purpose line without "materials"). */
+  lineIdeas: 'Find verified professionals and ideas for your home in Gurugram.', // PROPOSED
+  tilesLabel: 'Explore Tatva',
+  /** Door copy from the kit (FT, tatva-components-commerce). */
+  tiles: {
+    professionals: {
+      title: 'Professionals',
+      body: 'Architects, designers and trades, checked by our team before they appear.',
+    },
+    canvas: {
+      title: 'Canvas',
+      body: 'Real rooms by verified professionals. Save what you love to a board.',
+    },
+  },
   welcomeLine: 'Here are verified professionals who work in Gurugram.', // PROPOSED
   search: 'Search by name, trade or service',
   searchLabel: 'Search professionals',

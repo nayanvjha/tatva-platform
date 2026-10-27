@@ -14,7 +14,7 @@ import { PaletteStrip } from '../canvas/PaletteStrip';
 import { decodeThumbhashToDataUri } from '../canvas/placeholder';
 import { useSaveToBoard } from '../canvas/SaveToBoard';
 import { useMessageAction } from '../discovery/MessageAction';
-import { Tag } from '../Display';
+import { SampleTag, Tag } from '../Display';
 import { ImageViewer } from '../ImageViewer';
 import { ErrorState, Skeleton, useOffline } from '../States';
 import { StatusScreen } from '../StatusScreen';
@@ -215,6 +215,7 @@ function IdeaBody({
         ) : null}
         <View style={styles.pro}>
           <Text variant="label">{pro.display_name}</Text>
+          {idea.is_sample ? <SampleTag /> : null}
           <Text variant="caption" tone="tertiary">
             {[idea.category.name, idea.locality?.name].filter(Boolean).join(' · ')}
           </Text>

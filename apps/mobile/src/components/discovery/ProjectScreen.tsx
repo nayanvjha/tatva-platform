@@ -24,7 +24,7 @@ import { publicUrl, shareLink } from '@/lib/share';
 import { color, radius, size, space } from '@/theme';
 import { AppBar } from '../AppBar';
 import { Button } from '../Button';
-import { Avatar, VerifiedBadge } from '../Display';
+import { Avatar, SampleTag, VerifiedBadge } from '../Display';
 import { ImageViewer, type ViewerImage } from '../ImageViewer';
 import { useSaveToBoard } from '../canvas/SaveToBoard';
 import { Bone, Bones } from '../pro/parts';
@@ -475,6 +475,7 @@ export function ProjectScreen({
                       {name}
                     </Text>
                     <VerifiedBadge compact />
+                    {p.is_sample ? <SampleTag /> : null}
                   </View>
                   <Text variant="small" tone="secondary">
                     {p.professional.primary_category.name}

@@ -109,12 +109,15 @@ export default function AccountScreen() {
             onPress={() => router.push('/dev/kit')}
           />
         ) : null}
-        <View style={styles.status} accessibilityRole="text">
-          <View style={[styles.dot, state.kind === 'ready' ? styles.dotOk : styles.dotIdle]} />
-          <Text variant="small" tone="secondary" style={styles.flex}>
-            {connection}
-          </Text>
-        </View>
+        {/* The connection line is a developer aid (first-open release, D-FO); no sheet draws it. */}
+        {__DEV__ ? (
+          <View style={styles.status} accessibilityRole="text">
+            <View style={[styles.dot, state.kind === 'ready' ? styles.dotOk : styles.dotIdle]} />
+            <Text variant="small" tone="secondary" style={styles.flex}>
+              {connection}
+            </Text>
+          </View>
+        ) : null}
       </Screen>
     );
   }
@@ -375,6 +378,7 @@ function AccountSettings({ me }: { me: Me }) {
             title="Verification"
             dense
             accessibilityLabel={pill ? `Verification, ${pill.label}` : 'Verification'}
+            onPress={() => router.push('/pro/verification')}
             trailing={
               profile === undefined ? (
                 <View style={[styles.bone, styles.bonePill]} />
