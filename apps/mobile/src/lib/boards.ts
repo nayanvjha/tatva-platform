@@ -251,7 +251,12 @@ const listeners = new Set<(f: AppFlags) => void>();
  */
 export function refreshAppFlags(): Promise<AppFlags> {
   inflight ??= Promise.resolve()
+    // An answer that is not an object (an empty test double) counts as a failure and keeps the
+    // last answer, rather than leaving the flags undefined.
     .then(() => api.request('/app/flags', { schema: AppFlags }))
+    .then((raw: AppFlags | undefined) =>
+      typeof raw === 'object' ? raw : Promise.reject(new Error('no flags')),
+    )
     .then(
       (next) => {
         flags = next;

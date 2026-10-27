@@ -281,7 +281,9 @@ describe('M-02 homeowner', () => {
     expect(screen.getByText('Hello Ananya, we have a 3 BHK in Sector 56.')).toBeTruthy();
     expect(screen.getByText('Enquiry sent. Ananya has been notified.')).toBeTruthy();
     expect(screen.getByText('Message 1')).toBeTruthy();
-    expect(screen.getAllByText('Today').length).toBeGreaterThan(0);
+    // The thread's messages are up to 60 minutes old, so in the first hour after midnight IST
+    // the day line reads Yesterday.
+    expect(screen.getAllByText(/^(Today|Yesterday)$/).length).toBeGreaterThan(0);
     expect(screen.getByLabelText('Message Ananya')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Share a call link' })).toBeNull();
     expect(mockRequest).toHaveBeenCalledWith(
