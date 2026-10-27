@@ -9,6 +9,7 @@ import { InfraModule } from './infra/infra.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { AdminTaxonomyModule } from './modules/admin-taxonomy/admin-taxonomy.module';
 import { AdminFilesModule } from './modules/admin-files/admin-files.module';
+import { AdminOpsModule } from './modules/admin-ops/admin-ops.module';
 import { FilesModule } from './modules/files/files.module';
 import { HomeownerModule } from './modules/homeowner/homeowner.module';
 import { DeletionModule } from './modules/deletion/deletion.module';
@@ -46,6 +47,7 @@ export const FEATURE_MODULES: Type[] = [
   HomeownerModule,
   FilesModule,
   AdminFilesModule,
+  AdminOpsModule,
   StaffModule,
   VerificationModule,
   AdminVerificationModule,
