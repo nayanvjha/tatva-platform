@@ -281,7 +281,9 @@ describe('push links (D-P11-38)', () => {
     for (const route of PUSH_LINK_ROUTES) {
       const file = join(appDir, `${route}.tsx`);
       const index = join(appDir, route, 'index.tsx');
-      expect({ route, exists: existsSync(file) || existsSync(index) }).toEqual({
+      // Tab screens live in the `(tabs)` group, which Expo Router leaves out of the URL.
+      const tab = join(appDir, '(tabs)', `${route}.tsx`);
+      expect({ route, exists: existsSync(file) || existsSync(index) || existsSync(tab) }).toEqual({
         route,
         exists: true,
       });

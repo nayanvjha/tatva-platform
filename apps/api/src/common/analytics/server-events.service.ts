@@ -44,9 +44,11 @@ function actorKind(actor: ServerEventActor): 'user' | 'staff' | 'system' | 'gues
   return 'user';
 }
 
-/** `viewer` events (P8) accept a member or a guest; every other event has exactly one kind. */
+/** `viewer` events (P8) accept a member or a guest, `staff_or_system` (P14) staff or the worker; every other event has exactly one kind. */
 function actorAllowed(expected: (typeof SERVER_EVENT_ACTOR)[ServerEventName], kind: string) {
-  return expected === 'viewer' ? kind === 'user' || kind === 'guest' : expected === kind;
+  if (expected === 'viewer') return kind === 'user' || kind === 'guest';
+  if (expected === 'staff_or_system') return kind === 'staff' || kind === 'system';
+  return expected === kind;
 }
 
 const isServerEvent = (name: string): name is ServerEventName =>

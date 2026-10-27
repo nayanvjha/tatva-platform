@@ -39,6 +39,8 @@ export const PUSH_CODES: Readonly<Record<string, { group: PushGroup; channel: An
   'NTF-49': { group: 'verification', channel: 'account' },
   'NTF-50': { group: 'verification', channel: 'account' },
   'NTF-51': { group: 'verification', channel: 'account' },
+  'NTF-54': { group: 'safety', channel: 'account' },
+  'NTF-55': { group: 'safety', channel: 'account' },
   'NTF-70': { group: 'account', channel: 'account' },
 };
 
@@ -84,6 +86,9 @@ const FIXED: Readonly<Record<string, PushCopy>> = {
     title: 'Your verification is restored',
     body: 'Your profile is visible to homeowners again.',
   },
+  // P14 publishing suspension and restore (SRS NTF-54, NTF-55 at 10210 and 10211).
+  'NTF-54': { title: 'Publishing paused on your profile', body: 'See why in Tatva.' },
+  'NTF-55': { title: 'Publishing restored', body: 'You can publish projects again.' },
   // PROPOSED (D-P11-20): no frame draws the update notice.
   'NTF-70': {
     title: 'Update Tatva',
@@ -223,6 +228,12 @@ export const PUSH_LINK_ROUTES = [
   '/pro/verification',
   '/app/update',
   '/notifications',
+  // P14 account standing (11 NTF-34 `/account`, NTF-35 `/suspended`, NTF-36 `/home`; NTF-54 and
+  // NTF-55 open P-13 `/pro/portfolio`).
+  '/pro/portfolio',
+  '/account',
+  '/suspended',
+  '/home',
 ] as const;
 
 const routeRegex = (route: string) =>
