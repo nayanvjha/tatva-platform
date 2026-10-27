@@ -467,14 +467,15 @@ export class ReportsService {
   }
 
   // ---------------------------------------------------------------------------------------------
-  // Copyright repeat rule (SAFETY-011, D-P10-29): read by P14, unused before
+  // Copyright repeat rule (SAFETY-011, D-P10-29): read by P14's publishing service
 
   /**
    * Staff copyright hides of a professional's content, each with whether it was later restored.
-   * Feed to `copyrightPublishingSuspended` from `@tatva/core`.
+   * Feed to `copyrightPublishingSuspended` from `@tatva/core`. Pass the decision's transaction so
+   * a hide written in it counts (SAFETY-011 step 1: "in the decision transaction").
    */
-  async copyrightHides(subjectUserId: string): Promise<{ restored: boolean }[]> {
-    return this.db.sql<{ restored: boolean }[]>`
+  async copyrightHides(subjectUserId: string, tx?: Tx): Promise<{ restored: boolean }[]> {
+    const query = sql`
       SELECT EXISTS (SELECT 1 FROM moderation_actions r
                       WHERE r.target_type = h.target_type AND r.target_id = h.target_id
                         AND r.action = 'restore' AND r.created_at > h.created_at) AS restored
@@ -482,5 +483,6 @@ export class ReportsService {
        WHERE h.subject_user_id = ${subjectUserId} AND h.source = 'staff' AND h.action = 'hide'
          AND h.reason_code = 'copyright'
        ORDER BY h.created_at`;
+    return (await (tx ?? this.db.db).execute(query)) as unknown as { restored: boolean }[];
   }
 }
