@@ -94,3 +94,27 @@ D-P14-23 settled: name search over 10,000 seeded people plans as a sequential sc
 - `GET /admin/users/{id}` already returns `suspended_by_you` from the latest `suspend` moderation action on the person; the reinstate refusal (D-P14-19) reads the same row.
 - The blast radius the suspend dialog shows comes from the record; the suspend response recounts it inside the transaction.
 - Postgres parameters for times must be ISO strings (`now.toISOString()`), not `Date` objects, in `db.sql` templates.
+
+## Phase 7.3 (28 October 2026): account actions API
+
+| Task | What | Where |
+|---|---|---|
+| T17 Suspend | `POST /admin/users/{id}/suspend`: Ops and Super admin (Support 403 `STAFF_ROLE_REQUIRED`), C2 reason, code from the suspension subset. One transaction: user status, `suspended_at`, code; every session revoked with reason `suspended` (devices go with them); `suspend` moderation action with the code as it is; audit `user.suspend` with before, after and the blast radius; NTF-35; `user_suspended` (staff actor, never forwarded). The blast radius (open conversations, public projects, public profile) is counted before the change. 409 `INVALID_STATE` with `details.status` for a member who is not active; 404 for unknown and `pending_consent` | `apps/api/src/modules/admin-ops/account-actions.service.ts`, `admin-ops.controller.ts` |
+| T18 Member side | The old token is 401, device rows are gone, profile and project are 404 and absent from discovery; signing in again gives the restricted session (`GET /me` shows `suspended`, other routes 403 `ACCOUNT_SUSPENDED`); the NTF-35 row exists | `test/admin-account-actions.e2e.test.ts` |
+| T19 Reinstate | `POST /admin/users/{id}/reinstate`: C1 reason; 403 `SELF_ACTION_NOT_ALLOWED` for the staff member of the latest `suspend` action (D-P14-19); status, `suspended_at` and code cleared; sessions stay revoked; `reinstate` action (`other`); audit `user.reinstate`; NTF-36; `user_reinstated` with `days_suspended`; `visible_again` from the visibility rule | same |
+| T20 Sign out everywhere | `POST /admin/users/{id}/sessions/revoke`: every staff role, C1 reason; 409 when no live session; sessions revoked with reason `admin`, devices removed; audit `user.sessions_revoke` `{sessions_revoked}`; NTF-53 in-app (security group). The member's next call is 401 and they sign in again | same |
+| T21 Publishing | `POST /admin/professionals/{id}/publishing`: C2 to suspend, C1 to reinstate (reason level read after the body); suspend needs at least one upheld copyright hide; 409 on a repeat either way; `suspend_publishing` or `reinstate_publishing` action (`copyright`); audit `professional.publishing_suspend` or `_reinstate`; NTF-54 or NTF-55. Published work stays public (D-P14-41). The repeat rule `applyCopyrightRule` for 7.4 (D-P14-45); `ReportsService.copyrightHides` now takes a transaction | `account-actions.service.ts`, `safety/reports.service.ts` |
+| T22 Sweep | Every write refuses a staff member's own member account (D-P14-43); four routes pinned in route coverage; audit rows checked for phones and names | `test/route-coverage.test.ts` |
+
+### Tests added
+
+| Suite | Count | What |
+|---|---|---|
+| `apps/api` `admin-account-actions.e2e.test.ts` | 16 | Support refused; C2 length and code subset; suspension effects end to end with the member side; repeat 409; 404 for unknown and `pending_consent`; own member account 403; reinstate refused for the suspender and Support, allowed for another Ops, profile back, old token still 401; reinstate of an active member 409; Support signs a member out (401, devices gone, NTF-53, audit) and the member signs in again; 409 with no live session; reason required; publishing refused with no strike and for Support; suspend with C2, published work stays, new publish 403 `PUBLISHING_SUSPENDED`, NTF-54; reinstate with C1, NTF-55, actions and audit rows; the repeat rule at the threshold, ignoring a restored hide, and not twice; no phone or name in any of these audit rows |
+| `apps/api` `route-coverage.test.ts` | 1 changed | Four admin routes pinned |
+
+### For phase 7.4
+
+- A report decision or `moderation/hide` with `reason_code = copyright` calls `AccountActionsService.applyCopyrightRule(tx, staffId, subjectUserId, reason)` inside its own transaction, after inserting the hide (`AdminOpsModule` exports the service).
+- A `suspend` decision should reuse the suspension effects in `account-actions.service.ts` (split the inner write out of `suspend` if needed) so both paths write the same rows; the decision adds `report_id` to the moderation action and `is_from_report: true` to `user_suspended`.
+- Raw SQL inside a Drizzle transaction uses `tx.execute(sql\`...\`)`; `sql.raw(professionalPublicSql(...))` splices the visibility rule.
