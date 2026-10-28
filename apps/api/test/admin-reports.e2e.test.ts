@@ -450,6 +450,10 @@ describe('POST /admin/moderation/hide and /restore', () => {
        WHERE id = ${pro.proId}`;
     expect(p!.suspended).toBe(true);
     expect(await notices(pro.userId, 'NTF-54')).toHaveLength(1);
+    const [hideAudit] = await h.db.sql<{ actor_type: string; reason: string | null }[]>`
+      SELECT actor_type, reason FROM audit_log
+       WHERE action = 'moderation.hide' AND entity_id = ${project2}`;
+    expect(hideAudit).toMatchObject({ actor_type: 'staff', reason: expect.any(String) });
     const again = await write('ops', 'post', '/moderation/hide', {
       target_type: 'portfolio_project',
       target_id: project2,
@@ -478,6 +482,10 @@ describe('POST /admin/moderation/hide and /restore', () => {
     const [p] = await h.db.sql<{ hidden: boolean }[]>`
       SELECT moderation_hidden_at IS NOT NULL AS hidden FROM portfolio_projects WHERE id = ${project1}`;
     expect(p!.hidden).toBe(false);
+    const [restoreAudit] = await h.db.sql<{ actor_type: string; reason: string | null }[]>`
+      SELECT actor_type, reason FROM audit_log
+       WHERE action = 'moderation.restore' AND entity_id = ${project1}`;
+    expect(restoreAudit).toMatchObject({ actor_type: 'staff', reason: expect.any(String) });
     const never = await write('ops', 'post', '/moderation/restore', {
       target_type: 'message',
       target_id: excerptFrom[0],
