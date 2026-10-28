@@ -14,7 +14,24 @@ const ROLES: Record<string, 'super_admin' | 'ops' | 'support'> = {
   [E2E_SESSION]: 'super_admin',
   'e2e-ops-session': 'ops',
   'e2e-support-session': 'support',
+  // P14 7.6: Today scenarios for the server-rendered frames (operations.spec.ts).
+  'e2e-ops-clear-session': 'ops',
+  'e2e-ops-partial-session': 'ops',
+  'e2e-ops-down-session': 'ops',
+  'e2e-super-maint-session': 'super_admin',
+  'e2e-ops-maint-session': 'ops',
 };
+type Scenario = 'default' | 'clear' | 'partial' | 'down' | 'maint';
+const scenarioOf = (cookie: string): Scenario =>
+  cookie.includes('-clear-')
+    ? 'clear'
+    : cookie.includes('-partial-')
+      ? 'partial'
+      : cookie.includes('-down-')
+        ? 'down'
+        : cookie.includes('-maint-')
+          ? 'maint'
+          : 'default';
 const NAMES = { super_admin: 'E2E Staff', ops: 'Meera Nair', support: 'Kabir Sethi' } as const;
 
 const me = (role: 'super_admin' | 'ops' | 'support') => ({
@@ -579,6 +596,188 @@ export function publicRoute(path: string, res: ServerResponse, ifNoneMatch?: str
   return false;
 }
 
+// ---------------------------------------------------------------------------------------------
+// P14 7.6: ADM-02 Today, ADM-04 browse (server reads). Browser writes and the ADM-25 record are
+// routed per test (operations.spec.ts).
+
+const MAINT_ON = {
+  enabled: true,
+  message_key: null,
+  starts_at: '2026-10-28T06:00:00.000Z',
+  ends_at: null,
+};
+const MAINT_OFF = { enabled: false, message_key: null, starts_at: null, ends_at: null };
+
+function dashboard(role: 'super_admin' | 'ops' | 'support', scenario: Scenario) {
+  const pending = queueRows().filter((r) => r.status === 'pending');
+  const clear = scenario === 'clear';
+  const verifications =
+    role === 'support'
+      ? null
+      : {
+          pending: clear ? 0 : pending.length,
+          needs_more: 1,
+          re_review: 0,
+          oldest_age_s: clear ? null : Math.max(...pending.map((r) => r.waiting_s)),
+          over_sla: clear ? 0 : pending.filter((r) => r.sla_breached).length,
+        };
+  const reports =
+    scenario === 'partial'
+      ? null
+      : {
+          open: clear ? 0 : 2,
+          in_review: 0,
+          high_severity: 0,
+          auto_hidden: clear ? 0 : 1,
+          oldest_age_s: clear ? null : 6 * 3600,
+          over_24h: 0,
+        };
+  return {
+    total_waiting: 0,
+    oldest: null,
+    verifications,
+    reports,
+    held_images: clear ? { count: 0, oldest_age_s: null } : { count: 1, oldest_age_s: 2 * 3600 },
+    data_requests: null,
+    category_density:
+      role === 'support'
+        ? null
+        : [
+            {
+              category_id: id(1),
+              name: 'Interior Designers',
+              status: 'active',
+              verified: 12,
+              pending: 3,
+              target_count: 40,
+            },
+          ],
+    maintenance_enabled: scenario === 'maint',
+    failed_sections: scenario === 'partial' ? ['reports'] : [],
+    generated_at: new Date().toISOString(),
+  };
+}
+
+function reportsList(filter: string | null) {
+  const report = (n: number, target: string, reason: string, ageH: number, extra = {}) => ({
+    kind: 'report',
+    id: id(n),
+    target_type: target,
+    target_id: id(n + 50),
+    reason,
+    severity: 'normal',
+    status: 'open',
+    created_at: ago(ageH * HOUR),
+    age_s: ageH * 3600,
+    auto_hidden_at: null,
+    open_reports_on_target: 1,
+    assigned_staff: null,
+    subject: { user_id: id(n + 70), role: 'professional' },
+    past_sla: false,
+    ...extra,
+  });
+  const held = {
+    kind: 'held_image',
+    file_id: id(431),
+    context: 'portfolio_image',
+    portfolio_image_id: id(432),
+    project_id: id(433),
+    professional_id: id(434),
+    held_at: ago(2 * HOUR),
+    age_s: 2 * 3600,
+    severity: 'normal',
+  };
+  const reports = [
+    report(411, 'portfolio_project', 'copyright', 4, {
+      auto_hidden_at: ago(4 * HOUR),
+      open_reports_on_target: 3,
+    }),
+    report(412, 'message', 'abuse', 6),
+  ];
+  const data =
+    filter === 'held_images' ? [held] : filter === 'reports' ? reports : [...reports, held];
+  return {
+    data,
+    next_cursor: null,
+    counts: {
+      all: 3,
+      reports: 2,
+      auto_hidden: 1,
+      held_images: 1,
+      high_severity: 0,
+      past_sla: 0,
+    },
+  };
+}
+
+const person = (n: number, name: string | null, extra: Record<string, unknown> = {}) => ({
+  id: id(n),
+  name,
+  roles: ['professional'],
+  status: 'active',
+  suspended_at: null,
+  verification_status: 'verified',
+  created_at: '2026-09-15T06:00:00.000Z',
+  last_seen_at: null,
+  ...extra,
+});
+
+/** GET /admin/users: a filter-only browse (never a name or phone). */
+function usersBrowse(search: URLSearchParams) {
+  const rows = [
+    person(461, 'Rohit Bansal', {
+      status: 'suspended',
+      suspended_at: '2026-10-03T06:00:00.000Z',
+    }),
+    person(462, 'Deepak Yadav', {
+      status: 'suspended',
+      suspended_at: '2026-10-01T06:00:00.000Z',
+      verification_status: 'rejected',
+    }),
+    person(463, 'Priya Mehta', {
+      roles: ['homeowner'],
+      verification_status: null,
+      status: 'deletion_pending',
+    }),
+  ];
+  const status = search.get('status');
+  const role = search.get('role');
+  return {
+    data: rows.filter((r) => (!status || r.status === status) && (!role || r.roles.includes(role))),
+    next_cursor: null,
+  };
+}
+
+/** Answers the P14 reads; false when the request is not one of them. */
+function operationsRoute(
+  url: URL,
+  method: string,
+  role: 'super_admin' | 'ops' | 'support',
+  scenario: Scenario,
+  res: ServerResponse,
+): boolean {
+  if (method !== 'GET') return false;
+  if (url.pathname === '/api/v1/admin/dashboard') {
+    if (scenario === 'down') json(res, 500, error('INTERNAL_ERROR'));
+    else json(res, 200, dashboard(role, scenario));
+    return true;
+  }
+  if (url.pathname === '/api/v1/admin/reports') {
+    json(res, 200, reportsList(url.searchParams.get('filter')));
+    return true;
+  }
+  if (url.pathname === '/api/v1/admin/settings/maintenance') {
+    if (role !== 'super_admin') json(res, 403, error('STAFF_ROLE_REQUIRED'));
+    else json(res, 200, scenario === 'maint' ? MAINT_ON : MAINT_OFF);
+    return true;
+  }
+  if (url.pathname === '/api/v1/admin/users') {
+    json(res, 200, usersBrowse(url.searchParams));
+    return true;
+  }
+  return false;
+}
+
 // A stand-in for signed storage links: the brand share image, served from here.
 const SIGNED_IMAGE = readFileSync(new URL('../public/brand/tatva-share.png', import.meta.url));
 
@@ -610,6 +809,7 @@ createServer((req, res) => {
     return json(res, 200, { data: rows });
   }
   const url = new URL(req.url ?? '/', 'http://stub');
+  if (operationsRoute(url, req.method ?? 'GET', role, scenarioOf(cookie), res)) return;
   if (req.method === 'GET' && url.pathname === '/api/v1/admin/verifications') {
     if (role === 'support') return json(res, 403, error('STAFF_ROLE_REQUIRED'));
     if (url.searchParams.get('q') === 'stub-error') return json(res, 500, error('INTERNAL_ERROR'));
