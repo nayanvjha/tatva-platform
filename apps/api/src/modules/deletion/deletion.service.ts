@@ -7,13 +7,13 @@ import {
 } from '@tatva/contracts';
 import { type DbHandle, schema } from '@tatva/db';
 import { and, eq, isNull, sql } from 'drizzle-orm';
-import { z } from 'zod';
 import { AuditService } from '../../common/audit/audit.service';
 import { ApiError } from '../../common/errors/api-error';
 import { IdempotencyService } from '../../common/idempotency/idempotency.service';
 import { DB } from '../../infra/infra.module';
 import { OtpService } from '../auth/otp.service';
 import { SessionService } from '../auth/session.service';
+import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
 import { MeService } from '../me/me.service';
 import { NTF } from '../notifications/catalogue';
@@ -47,7 +47,7 @@ export class DeletionService {
   ) {}
 
   private graceDays(): Promise<number> {
-    return this.settings.get('deletion.grace_days', z.number().int().positive());
+    return this.settings.get(SETTING.deletionGraceDays.key, SETTING.deletionGraceDays.schema);
   }
 
   async preview(userId: string): Promise<DeletionPreview> {

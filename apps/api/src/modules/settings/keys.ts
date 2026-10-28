@@ -124,6 +124,8 @@ export const SETTING = {
     key: 'ideas.prefs_min_first_page',
     schema: z.number().int().min(0).max(50),
   },
+  /** Days between a deletion request and J-10 (REQ-DEL-001); read by DeletionService. */
+  deletionGraceDays: { key: 'deletion.grace_days', schema: z.number().int().positive() },
   rateLimits: {
     key: 'limits.rate',
     schema: z
