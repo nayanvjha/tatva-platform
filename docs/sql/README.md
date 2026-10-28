@@ -31,3 +31,20 @@ are MB-6's.
 | `m05-rating-input.sql` | M-05 input | Main photos and photos with an active style per room type (the rating rounds' strata) | Ratings are human: `pilot/related-v1`, `pilot/related-v2` |
 | `m07-diversity-by-scope.sql` | M-07 | Distinct professionals in the first 40 tiles, whole feed and each single-room preference scope | The published order is unchanged by preferences, so the round-robin holds |
 | `m11-share-and-open.sql` | M-11 | Boards with items, conversation shares in 28 days, shares the recipient opened | Opens from `shared_board_opened` (MB-3, server) |
+
+## P15 launch measures (13 §4; P15 7.9)
+
+Every query starts from `a00`'s two CTEs: `internal` (the ids in `analytics.internal_user_ids`) and `counted_events` (member and guest rows, internal accounts and staff rows out). `a05` and `a06` read staff rows on purpose, for staff work. Windows marked PROPOSED in 13 are the intervals at the top of each query; change them to read another period. `apps/api/test/saved-sql.test.ts` runs each one on a seeded database in `pnpm check` (row counts on that seed in `docs/phase-15-implementation.md`).
+
+| File | 13 | What it answers |
+|---|---|---|
+| `a00-counted-events.sql` | §4 exclusions | Events and members per name after the exclusions; the base of every other query |
+| `a01-pro-activation.sql` | §4.1 | The seven-step professional activation funnel for professionals who joined in 90 days, each step within 30 days |
+| `a02-search-success.sql` | §4.2 | Search success, no-result and unmatched-query rates per week for 12 weeks |
+| `a03-search-to-enquiry.sql` | §4.2 | Looked, found, viewed, checked, contacted in 7 days; pair-level view to enquiry; sign-in wall loss |
+| `a04-enquiry-response.sql` | §4.3 | Response, decline and unanswered rates within 48 hours; median first-reply seconds |
+| `a05-verification-ops.sql` | §4.5 | Queue size and age; decisions by outcome; median hours to decision; resubmissions |
+| `a06-moderation.sql` | §4.6 | Reports per 1,000 messages; decisions, upheld, median hours; blocks per 1,000 enquiries; suspensions; held images |
+| `a07-weekly-active.sql` | §4.7 | Weekly active members by role for 12 weeks, 13's passive events left out (Canvas, Ideas and Boards count, D-P15-11) |
+| `a08-supply-density.sql` | §4.8 | Verified professionals by primary category against its target, pending, and searches with no results |
+
