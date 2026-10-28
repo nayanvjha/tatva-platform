@@ -58,4 +58,31 @@ test.describe('web kit (P2)', () => {
     }));
     expect(widths.doc).toBeLessThanOrEqual(widths.win);
   });
+
+  test('operations parts (P14): ledger region, history, notice and the access reason', async ({
+    page,
+  }) => {
+    await page.goto(KIT);
+    const region = page.getByRole('region', { name: 'Sample queue' });
+    await expect(region.getByText('2 pending · oldest 31 h')).toBeVisible();
+    await expect(region.getByText('1 past 24 hours')).toBeVisible();
+    await expect(region.getByRole('table', { name: 'Sample ledger rows' })).toBeVisible();
+    await expect(
+      page.getByRole('region', { name: 'Sample history' }).getByText(/^Warn · spam/),
+    ).toBeVisible();
+    await expect(
+      page.getByText('Opening this record was recorded with your reason: Support ticket.'),
+    ).toBeVisible();
+    await page.getByRole('button', { name: 'Open sample record' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Why are you opening this record?' });
+    await expect(dialog.getByLabel('Reason')).toHaveValue('');
+    await expect(dialog.getByRole('button', { name: 'Open record' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'Suspend sample account' }).click();
+    const c2 = page.getByRole('alertdialog', { name: 'Suspend the sample account?' });
+    await expect(c2.getByText('At least 10 characters. Recorded in the audit log.')).toBeVisible();
+  });
 });

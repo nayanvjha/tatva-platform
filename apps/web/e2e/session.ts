@@ -30,3 +30,18 @@ export async function signInStaff(
     },
   ]);
 }
+
+/** A stub scenario cookie (stub-api.ts ROLES), e.g. "e2e-ops-clear-session" for Today all clear. */
+export async function signInAs(context: BrowserContext, value: string) {
+  await context.addCookies([
+    {
+      name: '__Host-tatva_admin',
+      value,
+      domain: 'admin.localhost',
+      path: '/',
+      secure: true,
+      httpOnly: true,
+      sameSite: 'Strict',
+    },
+  ]);
+}

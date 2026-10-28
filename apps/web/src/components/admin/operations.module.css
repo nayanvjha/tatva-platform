@@ -1,0 +1,338 @@
+/* P14 operations parts (tatva-admin-operations.html x-region, x-setrow, x-hist, x-kv, x-notice,
+   x-search2, x-filters, x-cols). Tokens only. */
+
+/* A queue or record region: 1 px subtle border, radius 12, card ground. */
+.region {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  border: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+  border-radius: var(--tv-radius-tile);
+  background: var(--tv-surface-card);
+  overflow: hidden;
+}
+.regionHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tv-space-4) var(--tv-space-12);
+  padding: var(--tv-space-16);
+}
+.regionHead h2,
+.regionHead h3 {
+  margin: 0;
+  font-family: var(--tv-font-family-display);
+  font-size: var(--tv-type-title-3-size);
+  line-height: var(--tv-type-title-3-line);
+  font-weight: var(--tv-font-weight-medium);
+}
+.regionHead a {
+  color: var(--tv-text-primary);
+}
+.regionBody {
+  display: grid;
+  gap: var(--tv-space-12);
+  padding: 0 var(--tv-space-16) var(--tv-space-16);
+  min-width: 0;
+}
+.regionBody p {
+  margin: 0;
+}
+.regionTable {
+  overflow-x: auto;
+  border-top: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+}
+.regionFoot {
+  padding: var(--tv-space-4) var(--tv-space-16) var(--tv-space-8);
+  border-top: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+}
+.regionFoot a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tv-target-min);
+  font-weight: var(--tv-font-weight-medium);
+}
+.small {
+  font-size: var(--tv-type-small-size);
+  line-height: var(--tv-type-small-line);
+  color: var(--tv-text-secondary);
+}
+.caption {
+  margin: 0;
+  font-size: var(--tv-type-caption-size);
+  line-height: var(--tv-type-caption-line);
+  color: var(--tv-text-tertiary);
+}
+
+/* Compact table inside a region: no toolbar, pager or sorting. */
+.mini {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--tv-type-small-size);
+  line-height: var(--tv-type-small-line);
+}
+.mini th {
+  padding: var(--tv-space-8) var(--tv-space-16);
+  color: var(--tv-text-tertiary);
+  font-size: var(--tv-type-eyebrow-size);
+  line-height: var(--tv-type-eyebrow-line);
+  font-weight: var(--tv-font-weight-medium);
+  letter-spacing: var(--tv-type-eyebrow-tracking);
+  text-transform: uppercase;
+  text-align: left;
+  white-space: nowrap;
+  border-bottom: var(--tv-border-width-hairline) solid var(--tv-border-control);
+}
+.mini td {
+  height: var(--tv-row-min-height-dense);
+  padding: var(--tv-space-8) var(--tv-space-16);
+  border-bottom: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+  vertical-align: middle;
+}
+.mini tbody tr:last-child td {
+  border-bottom: none;
+}
+.mini td.end,
+.mini th.end {
+  text-align: right;
+  font-variant-numeric: var(--tv-type-numeric);
+  white-space: nowrap;
+}
+.mini tr[data-focused='true'] td {
+  box-shadow:
+    inset 0 var(--tv-border-width-focus) 0 var(--tv-focus-ring),
+    inset 0 calc(-1 * var(--tv-border-width-focus)) 0 var(--tv-focus-ring);
+}
+@media (hover: hover) {
+  .mini tbody tr:hover td {
+    background: var(--tv-bg-subtle);
+  }
+}
+
+/* Description list in a panel (x-kv). */
+.kv {
+  display: grid;
+  grid-template-columns: minmax(0, 11rem) minmax(0, 1fr);
+  gap: var(--tv-space-8) var(--tv-space-16);
+  margin: 0;
+  font-size: var(--tv-type-small-size);
+  line-height: var(--tv-type-small-line);
+}
+.kv dt {
+  color: var(--tv-text-tertiary);
+}
+.kv dd {
+  margin: 0;
+  color: var(--tv-text-primary);
+  overflow-wrap: anywhere;
+}
+
+/* History list (x-hist): one small line per row, an optional caption under it, newest first. */
+.hist {
+  display: grid;
+  margin: 0;
+  padding: 0 var(--tv-space-16) var(--tv-space-8);
+  list-style: none;
+}
+.hist li {
+  display: grid;
+  gap: var(--tv-space-2);
+  padding: var(--tv-space-8) 0;
+  border-top: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+}
+.histFoot {
+  padding: var(--tv-space-8) var(--tv-space-16) var(--tv-space-16);
+}
+
+/* Audited-read notice (x-notice): caption with a 16 eye icon, never a warning colour. */
+.notice {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: var(--tv-space-8);
+  margin: 0;
+  font-size: var(--tv-type-caption-size);
+  line-height: var(--tv-type-caption-line);
+  color: var(--tv-text-tertiary);
+}
+.notice svg {
+  flex: none;
+  margin-top: var(--tv-space-2);
+}
+
+/* Setting row (x-setrow): label and helper on the left, state and Switch on the right. */
+.setRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--tv-space-16);
+  padding: 0 var(--tv-space-16) var(--tv-space-16);
+}
+.setText {
+  display: grid;
+  gap: var(--tv-space-2);
+  max-width: 34rem;
+}
+.label {
+  font-size: var(--tv-type-small-size);
+  line-height: var(--tv-type-small-line);
+  font-weight: var(--tv-font-weight-medium);
+}
+.inline {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tv-space-4) var(--tv-space-12);
+}
+
+/* Two columns of panels on a record (x-cols); one column below 1024. */
+.cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--tv-space-24);
+  align-items: start;
+}
+@media (min-width: 1024px) {
+  .cols {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--tv-space-24);
+  align-content: start;
+  min-width: 0;
+}
+.today {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--tv-space-24);
+}
+.sentence {
+  margin: 0;
+  max-width: var(--tv-layout-reading-max);
+  font-size: var(--tv-type-body-lg-size);
+  line-height: var(--tv-type-body-lg-line);
+}
+.headActions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tv-space-12);
+}
+.retry {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tv-space-12);
+  color: var(--tv-text-primary);
+}
+.retry svg {
+  color: var(--tv-status-danger-text);
+}
+
+/* ADM-04 search region: two fields, each with its own button (x-search2, x-sf). */
+.search {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--tv-space-16);
+  max-width: 64rem;
+}
+@media (min-width: 1024px) {
+  .search {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.searchField {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--tv-space-8);
+  min-width: 0;
+}
+.searchField > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+/* The button sits level with the input under the label. */
+.searchButton {
+  padding-top: calc(var(--tv-type-small-line) + var(--tv-space-8));
+}
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--tv-space-16);
+}
+.filters > * {
+  min-width: 12rem;
+}
+
+/* ADM-25 header: name, pills and meta on the left; actions on the right, destructive last. */
+.recordHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--tv-space-16) var(--tv-space-24);
+}
+.recordTitle {
+  display: grid;
+  flex: 1 1 0;
+  gap: var(--tv-space-4);
+  min-width: 0;
+}
+@media (min-width: 1024px) {
+  .recordHead {
+    flex-wrap: nowrap;
+  }
+}
+.recordTitle h1 {
+  margin: 0;
+}
+.recordActions {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--tv-space-24);
+}
+@media (max-width: 1023px) {
+  .recordActions {
+    display: grid;
+    width: 100%;
+    gap: var(--tv-space-12);
+  }
+  .recordActions button {
+    width: 100%;
+  }
+}
+.crumbs {
+  margin: 0;
+  font-size: var(--tv-type-eyebrow-size);
+  line-height: var(--tv-type-eyebrow-line);
+  letter-spacing: var(--tv-type-eyebrow-tracking);
+  text-transform: uppercase;
+  color: var(--tv-text-tertiary);
+}
+.tabPanel {
+  padding-top: var(--tv-space-24);
+}
+.list {
+  display: grid;
+  gap: var(--tv-space-4);
+  margin: 0;
+  padding-left: var(--tv-space-20);
+  font-size: var(--tv-type-small-size);
+  line-height: var(--tv-type-small-line);
+}
+.whatHappens {
+  display: grid;
+  gap: var(--tv-space-4);
+  margin-bottom: var(--tv-space-16);
+}
+.phone {
+  font-size: var(--tv-type-small-size);
+  font-variant-numeric: var(--tv-type-numeric);
+  user-select: all;
+}

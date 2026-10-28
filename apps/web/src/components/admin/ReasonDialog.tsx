@@ -20,10 +20,18 @@ export const REASON_SHORT = 'Add at least 10 characters.';
 /** The kit's placeholder for the reason field (K.reason). */
 export const REASON_PLACEHOLDER = 'Write what you found and what is needed';
 
+/** A person-related dialog's guidance line under the helper (ops sheet GUIDE). */
+export const REASON_GUIDE =
+  'Write a ticket or case reference. Never write a phone or ID number here.';
+
 /** The line under an empty or short reason, or null when it is long enough. */
-export function reasonProblem(reason: string, level: ReasonLevel): string | null {
+export function reasonProblem(
+  reason: string,
+  level: ReasonLevel,
+  missing = REASON_MISSING,
+): string | null {
   const n = reason.trim().length;
-  if (n === 0) return REASON_MISSING;
+  if (n === 0) return missing;
   if (n < reasonMin(level)) return REASON_SHORT;
   return null;
 }
@@ -50,6 +58,11 @@ export function ReasonDialog({
   onConfirm,
   onClose,
   children,
+  reasonLabel = 'Reason (required)',
+  reasonHelpText,
+  missingText,
+  guide = false,
+  notice,
 }: {
   open: boolean;
   title: string;
@@ -67,6 +80,14 @@ export function ReasonDialog({
   onConfirm: (reason: string) => void;
   onClose: () => void;
   children?: ReactNode;
+  /** P14 account dialogs name the field "Note" (ops sheet account dialogs). */
+  reasonLabel?: string;
+  reasonHelpText?: string;
+  missingText?: string;
+  /** Adds the person-related guidance line (ops sheet GUIDE). */
+  guide?: boolean;
+  /** A Banner inside the dialog (Reinstate "Own suspension"). */
+  notice?: ReactNode;
 }) {
   const [reason, setReason] = useState('');
   const [shown, setShown] = useState(false);
@@ -79,7 +100,7 @@ export function ReasonDialog({
       setShown(false);
     }
   }
-  const problem = reasonProblem(reason, level);
+  const problem = reasonProblem(reason, level, missingText);
   return (
     <Dialog
       open={open}
@@ -101,7 +122,7 @@ export function ReasonDialog({
     >
       {children}
       <TextAreaField
-        label="Reason (required)"
+        label={reasonLabel}
         value={reason}
         maxLength={500}
         placeholder={REASON_PLACEHOLDER}
@@ -109,8 +130,10 @@ export function ReasonDialog({
         onChange={(e) => setReason(e.target.value)}
         onBlur={() => setShown(reason.length > 0 || shown)}
         error={shown ? problem : null}
-        helper={reasonHelp(level)}
+        helper={reasonHelpText ?? reasonHelp(level)}
       />
+      {guide ? <p className="t-caption t-tertiary">{REASON_GUIDE}</p> : null}
+      {notice}
     </Dialog>
   );
 }

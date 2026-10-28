@@ -24,7 +24,7 @@ export function adminPost<T>(path: string, body: unknown, schema: ZodType<T>): P
  * has ended, the console is replaced by ADM-01 with the reason and the route to return to.
  */
 export async function adminSend<T>(
-  method: 'POST' | 'PATCH' | 'DELETE',
+  method: 'POST' | 'PATCH' | 'PUT' | 'DELETE',
   path: string,
   body: unknown,
   schema: ZodType<T>,
@@ -59,7 +59,7 @@ export function adminRead<T>(
 }
 
 async function adminFetch<T>(
-  method: 'GET' | 'POST' | 'PATCH' | 'DELETE',
+  method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE',
   path: string,
   headers: Record<string, string>,
   body: string | undefined,

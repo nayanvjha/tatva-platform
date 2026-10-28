@@ -53,7 +53,11 @@ export async function routeCase(
     const req = route.request();
     const url = new URL(req.url());
     const path = `${url.pathname.replace('/api/v1/admin', '')}${url.search}`;
-    if (req.method() === 'GET' && url.pathname === '/api/v1/admin/verifications') {
+    // Background reads (the queue, and the rail badges' GET /dashboard) go on to the stub.
+    if (
+      req.method() === 'GET' &&
+      (url.pathname === '/api/v1/admin/verifications' || url.pathname === '/api/v1/admin/dashboard')
+    ) {
       const res = await route.fetch({
         url: `http://127.0.0.1:${STUB_PORT}${url.pathname}${url.search}`,
       });

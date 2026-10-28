@@ -14,11 +14,22 @@ import {
 } from './copy';
 import styles from './verification.module.css';
 
-export type AccessKind = 'case' | 'phone' | 'number' | 'ai_output';
+export type AccessKind =
+  'case' | 'phone' | 'number' | 'ai_output' | 'record' | 'phone_search' | 'person_phone';
+
+const RECORD_HELP = `This is recorded with your name each time you open private details. ${NO_ID_HERE}`;
 
 const DIALOG: Record<
   AccessKind,
-  { title: string; body: string; confirm: string; presets: readonly string[]; help: string }
+  {
+    title: string;
+    body?: string;
+    confirm: string;
+    presets: readonly string[];
+    help: string;
+    /** P14 (ops sheet 37.2): nothing is preselected; Support ticket and Incident need a reference. */
+    startEmpty?: boolean;
+  }
 > = {
   case: {
     title: 'Why are you opening this case?',
@@ -50,7 +61,35 @@ const DIALOG: Record<
     presets: AI_OUTPUT_PRESETS,
     help: `This is recorded with your name each time you open an AI output. ${NO_ID_HERE}`,
   },
+  /** ADM-25 "Access reason over a skeleton": asked before anything is read. */
+  record: {
+    title: 'Why are you opening this record?',
+    confirm: 'Open record',
+    presets: ACCESS_PRESETS,
+    help: RECORD_HELP,
+    startEmpty: true,
+  },
+  /** ADM-04 "Phone search, access reason": nothing is searched until it is confirmed. */
+  phone_search: {
+    title: 'Why are you searching by phone?',
+    confirm: 'Search',
+    presets: ACCESS_PRESETS,
+    help: RECORD_HELP,
+    startEmpty: true,
+  },
+  /** ADM-25 "Show phone, reason": its own short reason even inside an opened record. */
+  person_phone: {
+    title: 'Show this phone number?',
+    confirm: 'Show phone',
+    presets: ACCESS_PRESETS,
+    help: RECORD_HELP,
+    startEmpty: true,
+  },
 };
+
+/** P14 (ops 37.2, PROPOSED): these presets make the reference required. */
+const NEEDS_REFERENCE = new Set(['Support ticket', 'Incident']);
+export const ACCESS_REASON_MISSING = 'Add a reason. It is saved in the audit log.';
 
 export const REFERENCE_NEEDED = 'Add a ticket or case reference for this reason.';
 
@@ -76,20 +115,22 @@ export function AccessReasonDialog({
   onClose: () => void;
 }) {
   const d = DIALOG[kind];
-  const [preset, setPreset] = useState<string>(d.presets[0]!);
+  const first = d.startEmpty ? '' : d.presets[0]!;
+  const [preset, setPreset] = useState<string>(first);
   const [reference, setReference] = useState('');
   const [shown, setShown] = useState(false);
   const [wasOpen, setWasOpen] = useState(open);
   if (open !== wasOpen) {
     setWasOpen(open);
     if (open) {
-      setPreset(d.presets[0]!);
+      setPreset(first);
       setReference('');
       setShown(false);
     }
   }
-  const needsReference = preset !== d.presets[0];
-  const missing = needsReference && !reference.trim();
+  const noPreset = preset === '';
+  const needsReference = d.startEmpty ? NEEDS_REFERENCE.has(preset) : preset !== d.presets[0];
+  const missing = noPreset || (needsReference && !reference.trim());
   return (
     <Dialog
       open={open}
@@ -103,7 +144,17 @@ export function AccessReasonDialog({
       onConfirm={() => onConfirm(accessReasonText(preset, reference))}
       onClose={onClose}
     >
-      <SelectField label="Reason" value={preset} onChange={(e) => setPreset(e.target.value)}>
+      <SelectField
+        label="Reason"
+        value={preset}
+        onChange={(e) => setPreset(e.target.value)}
+        error={shown && noPreset ? ACCESS_REASON_MISSING : null}
+      >
+        {d.startEmpty ? (
+          <option value="" disabled>
+            Choose a reason
+          </option>
+        ) : null}
         {d.presets.map((p) => (
           <option key={p} value={p}>
             {p}
@@ -116,7 +167,7 @@ export function AccessReasonDialog({
         placeholder="Ticket or case reference"
         maxLength={80}
         onChange={(e) => setReference(e.target.value)}
-        error={shown && missing ? REFERENCE_NEEDED : null}
+        error={shown && !noPreset && missing ? REFERENCE_NEEDED : null}
         helper={d.help}
       />
     </Dialog>

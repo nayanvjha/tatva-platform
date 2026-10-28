@@ -1,10 +1,12 @@
 'use client';
 
-import type { AdminMe } from '@tatva/contracts';
+import { AdminDashboard, type AdminMe } from '@tatva/contracts';
 import { LogOut, Menu, Wrench, X } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { adminRead } from '@/lib/admin-client';
+import { dashboardCounts } from '@/lib/operations';
 import { safeNext, signInHref } from '@/lib/admin-paths';
 import { Wordmark } from '../Wordmark';
 import { Button } from '../ui/Button';
@@ -20,6 +22,34 @@ const ROLE_LABEL = { ops: 'Operations', support: 'Support', super_admin: 'Super 
 export type QueueCounts = Record<string, { count: number; late: number }>;
 
 export const MAINTENANCE_COPY = 'Maintenance mode is on. App users see the maintenance screen.';
+
+/**
+ * Keeps the Verifications and Reports badges current: re-read on each navigation and when the
+ * window regains focus (P14.1-3). Image review keeps the count the layout read.
+ */
+function useLiveCounts(initial: QueueCounts, pathname: string): QueueCounts {
+  const [live, setLive] = useState<QueueCounts | null>(null);
+  const first = useRef(true);
+  const refresh = useCallback(() => {
+    adminRead('/dashboard', AdminDashboard)
+      .then((d) => setLive(dashboardCounts(d)))
+      .catch(() => undefined);
+  }, []);
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    refresh();
+  }, [pathname, refresh]);
+  useEffect(() => {
+    window.addEventListener('focus', refresh);
+    return () => window.removeEventListener('focus', refresh);
+  }, [refresh]);
+  if (!live) return initial;
+  const { '/verifications': _v, '/reports': _r, ...rest } = initial;
+  return { ...rest, ...live };
+}
 
 /** "Image review, 3 waiting, 1 past 24 hours" (admin shell spec, accessible names). */
 export function badgeName(label: string, q: { count: number; late: number }) {
@@ -54,6 +84,7 @@ export function AdminShell({
   children: ReactNode;
 }) {
   const pathname = usePathname();
+  const queues = useLiveCounts(counts, pathname);
   const [open, setOpen] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
   const firstLink = useRef<HTMLAnchorElement>(null);
@@ -129,7 +160,7 @@ export function AdminShell({
               <ul className={styles.list}>
                 {group.items.map((item) => {
                   const Icon = item.icon;
-                  const queue = counts[item.href];
+                  const queue = queues[item.href];
                   return (
                     <li key={item.href}>
                       <Link
@@ -197,7 +228,17 @@ export function AdminShell({
           </header>
           <OfflineBanner />
           {maintenance ? (
-            <Banner tone="warning" icon={Wrench} global title={MAINTENANCE_COPY} />
+            <Banner
+              tone="warning"
+              icon={Wrench}
+              global
+              title={MAINTENANCE_COPY}
+              action={
+                me.role === 'super_admin' ? (
+                  <Link href="/#maintenance">Turn off on Today</Link>
+                ) : null
+              }
+            />
           ) : null}
         </div>
         <main id="content" className={styles.content} tabIndex={-1}>
