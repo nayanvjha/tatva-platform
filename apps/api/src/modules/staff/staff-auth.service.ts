@@ -3,6 +3,7 @@ import type { AdminChallenge, AdminEnrolment, AdminMe } from '@tatva/contracts';
 import { type DbHandle, schema } from '@tatva/db';
 import * as argon2 from 'argon2';
 import { eq, sql } from 'drizzle-orm';
+import { ServerEventsService } from '../../common/analytics/server-events.service';
 import { AuditService } from '../../common/audit/audit.service';
 import { sha256Hex } from '../../common/crypto';
 import type { Tx } from '../../common/database/transaction';
@@ -36,6 +37,7 @@ export class StaffAuthService {
     @Inject(ENV) env: Env,
     private readonly sessions: StaffSessionService,
     private readonly audit: AuditService,
+    private readonly events: ServerEventsService,
   ) {
     this.box = new SecretBox(
       Buffer.from(env.STAFF_SECRET_KEY, 'base64'),
@@ -308,6 +310,10 @@ export class StaffAuthService {
             after: { status: 'active' },
           });
         }
+        // 13 §2.3.10 (P15 7.8): every completed sign-in, staff actor, never forwarded.
+        await this.events.write(tx, { staffId: staff.id }, 'admin_login', {
+          is_first_2fa_enrolment: mode === 'enrol',
+        });
         const [fresh] = await tx.select().from(schema.staff).where(eq(schema.staff.id, staff.id));
         const idle = new Date(Math.min(Date.now() + STAFF_IDLE_MS, session.expiresAt.getTime()));
         return {
