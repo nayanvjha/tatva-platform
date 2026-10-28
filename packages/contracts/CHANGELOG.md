@@ -343,3 +343,6 @@ Records every contract change with date and reason (08 §1.18).
   `POST /admin/files/{id}/moderation` (D-P14-09).
 - Server events `admin_login`, `user_suspended`, `user_reinstated`, `report_decided`,
   `data_request_resolved` (13 §2.3.10), never forwarded; actor kind `staff_or_system` for data requests.
+- Phase 7.6 (28 October 2026): `AdminPersonRecord` gains `projects` (id, title, status, photos,
+  `moderation_hidden`) and `activity` (open and closed conversations) for the ADM-25 Professional and
+  Activity tabs (D-P14-59). Unreleased with the rest of 0.33.0, so no version bump.

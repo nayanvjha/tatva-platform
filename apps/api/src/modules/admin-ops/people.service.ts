@@ -347,6 +347,22 @@ export class PeopleService {
                  WHERE s.user_id = ${account.id} AND s.revoked_at IS NULL
                    AND s.expires_at > now()) AS sessions`;
 
+      // Newest first; deleted projects never show (D-P14-59).
+      const projects = pro
+        ? await this.db.sql<AdminPersonRecord['projects']>`
+            SELECT pp.id, pp.title, pp.status::text AS status,
+                   (SELECT count(*)::int FROM portfolio_images pi WHERE pi.project_id = pp.id) AS photos,
+                   pp.moderation_hidden_at IS NOT NULL AS moderation_hidden
+              FROM portfolio_projects pp
+             WHERE pp.professional_id = ${pro.id} AND pp.deleted_at IS NULL
+             ORDER BY pp.created_at DESC LIMIT 100`
+        : [];
+      const [conversations] = await this.db.sql<{ open: number; closed: number }[]>`
+        SELECT count(*) FILTER (WHERE c.status IN ('new', 'active'))::int AS open,
+               count(*) FILTER (WHERE c.status NOT IN ('new', 'active'))::int AS closed
+          FROM conversations c LEFT JOIN professionals p ON p.id = c.professional_id
+         WHERE c.homeowner_user_id = ${account.id} OR p.user_id = ${account.id}`;
+
       const roles = (account.roles ?? []) as AdminPersonRecord['account']['roles'];
       return {
         scope,
@@ -402,6 +418,11 @@ export class PeopleService {
           published_projects: radius!.projects,
           public_profile: pro?.public_profile ?? false,
           active_sessions: radius!.sessions,
+        },
+        projects: projects.map((p) => ({ ...p })),
+        activity: {
+          conversations_open: conversations?.open ?? 0,
+          conversations_closed: conversations?.closed ?? 0,
         },
       };
     });

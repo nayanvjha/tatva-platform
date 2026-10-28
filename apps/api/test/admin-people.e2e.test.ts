@@ -262,6 +262,10 @@ describe('GET /admin/users/{id} (ADM-25)', () => {
     });
     expect(body.reports_against).toMatchObject({ total: 2, open: 2 });
     expect(body.reports_by.total).toBe(0);
+    // 7.6: the Professional and Activity tabs read these (D-P14-59).
+    expect(Array.isArray(body.projects)).toBe(true);
+    for (const p of body.projects) expect(p.photos).toBeGreaterThanOrEqual(0);
+    expect(body.activity.conversations_open).toBeGreaterThanOrEqual(0);
     expect(JSON.stringify(body)).not.toContain(CANARY_EMAIL);
     expect(JSON.stringify(body)).not.toContain('9812300001');
     const [audit] = await h.db.sql<{ after: unknown; reason: string }[]>`

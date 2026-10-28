@@ -281,6 +281,24 @@ export const AdminPersonRecord = z
         .strict(),
     ),
     blast_radius: AdminBlastRadius,
+    /**
+     * ADM-25 Professional tab (P14 7.6, D-P14-59): the professional's projects with the status
+     * staff act on. `moderation_hidden` marks a staff hide, which "Restore" undoes. Empty for a
+     * homeowner.
+     */
+    projects: z.array(
+      z
+        .object({
+          id,
+          title: z.string(),
+          status: z.enum(['draft', 'published', 'hidden', 'held_for_review']),
+          photos: count,
+          moderation_hidden: z.boolean(),
+        })
+        .strict(),
+    ),
+    /** ADM-25 Activity tab: counts only, never message content (12 §3.4). */
+    activity: z.object({ conversations_open: count, conversations_closed: count }).strict(),
   })
   .strict();
 export type AdminPersonRecord = z.infer<typeof AdminPersonRecord>;
