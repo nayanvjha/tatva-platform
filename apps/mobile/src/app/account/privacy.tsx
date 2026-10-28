@@ -22,7 +22,8 @@ import { openNotice, websiteUrl } from '@/lib/links';
 import { space } from '@/theme';
 
 const keys = new IdempotencyKeys();
-const ACTION = 'consent-withdrawn';
+/** One key per notice, so a failed withdrawal never replays onto another notice (D-NG-45). */
+const actionFor = (noticeId: string) => `consent-withdrawn:${noticeId}`;
 
 /** The website's grievance officer page (tatva-website `legal/grievance`). */
 const GRIEVANCE_PATH = '/legal/grievance';
@@ -126,10 +127,10 @@ export default function PrivacyScreen() {
           action: 'withdrawn',
           consents: [{ notice_id: h.notice.id, purposes: h.purposes }],
         },
-        idempotencyKey: keys.keyFor(ACTION),
+        idempotencyKey: keys.keyFor(actionFor(h.notice.id)),
         schema: ConsentResult,
       });
-      keys.release(ACTION);
+      keys.release(actionFor(h.notice.id));
       setMe(result.me);
       setConfirming(false);
       if (result.next === 'delete_account') {

@@ -56,7 +56,8 @@ export default function TabsLayout() {
     return <Redirect href="/account/delete" />;
   const show = (visible: boolean) => (visible ? {} : { href: null });
   return (
-    <Tabs screenOptions={tabBarOptions(insets)}>
+    // history: back from Account (opened from the header avatar, D4) returns to the tab it came from.
+    <Tabs screenOptions={tabBarOptions(insets)} backBehavior="history">
       <Tabs.Screen
         name="home"
         options={{
