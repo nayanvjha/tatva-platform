@@ -7,9 +7,8 @@ import {
   MessageCircle,
   UserRound,
 } from 'lucide-react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SessionCheck } from '@/components/SignInParts';
-import { TabIcon, tabBarOptions } from '@/components/TabBar';
+import { FloatingTabBar, TabIcon, tabBarOptions } from '@/components/TabBar';
 import { useAuth } from '@/lib/auth';
 import { useAppFlags } from '@/lib/boards';
 import { useBadgeRefresh, useUnreadBadge } from '@/lib/inbox';
@@ -22,10 +21,9 @@ import { homeFor, useSignInFlow } from '@/lib/sign-in-flow';
  * professional: Home, Discover, Messages, Portfolio (P8.3-08, DISCOVERY-016, D-P8-31), with Account
  * in the header avatar (Amendment A, D4: `useAccountAvatar`).
  * Canvas sits after Discover while `features.canvas` or `features.boards` is on (MB-3).
- * Hidden tabs keep their routes for deep links.
+ * Hidden tabs keep their routes for deep links. The bar is the floating pill (D-TB-01).
  */
 export default function TabsLayout() {
-  const insets = useSafeAreaInsets();
   const { state } = useAuth();
   const { browsing } = useSignInFlow();
   const role = state.kind === 'signed_in' ? state.me.active_role : null;
@@ -57,7 +55,11 @@ export default function TabsLayout() {
   const show = (visible: boolean) => (visible ? {} : { href: null });
   return (
     // history: back from Account (opened from the header avatar, D4) returns to the tab it came from.
-    <Tabs screenOptions={tabBarOptions(insets)} backBehavior="history">
+    <Tabs
+      screenOptions={tabBarOptions()}
+      tabBar={(props) => <FloatingTabBar {...props} />}
+      backBehavior="history"
+    >
       <Tabs.Screen
         name="home"
         options={{
