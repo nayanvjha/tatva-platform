@@ -1,0 +1,219 @@
+import { describe, expect, it } from 'vitest';
+import type { ZodType } from 'zod';
+import { z } from './zod';
+import {
+  CLIENT_EVENT_NAMES,
+  CLIENT_EVENT_PROPS,
+  EVENT_SCHEMA_VERSION,
+  SERVER_EVENT_ACTOR,
+  SERVER_EVENT_ENTITY,
+  SERVER_EVENT_NAMES,
+  SERVER_EVENT_PROPS,
+  SERVER_EVENTS_NEVER_FORWARDED,
+} from './events';
+
+/** Every event row in 13 §2.3, in its order (13 says 65; the test counts them). */
+const SPEC_13 = [
+  'signup_started',
+  'otp_requested',
+  'otp_verified',
+  'otp_failed',
+  'signup_completed',
+  'login_completed',
+  'logout',
+  'consent_recorded',
+  'role_selected',
+  'role_switched',
+  'deletion_requested',
+  'deletion_cancelled',
+  'data_export_requested',
+  'notification_pref_changed',
+  'push_permission_prompted',
+  'push_permission_result',
+  'ho_onboarding_step_completed',
+  'ho_onboarding_completed',
+  'pro_onboarding_step_completed',
+  'profile_completed',
+  'pro_profile_edited',
+  'portfolio_created',
+  'portfolio_image_added',
+  'portfolio_published',
+  'portfolio_hidden',
+  'portfolio_deleted',
+  'portfolio_reordered',
+  'verification_submitted',
+  'verification_decided',
+  'professional_verified',
+  'category_opened',
+  'search_performed',
+  'filter_applied',
+  'search_no_results',
+  'profile_viewed',
+  'verification_facts_opened',
+  'portfolio_project_viewed',
+  'pro_saved',
+  'pro_unsaved',
+  'enquiry_created',
+  'conversation_opened',
+  'message_sent',
+  'enquiry_declined',
+  'consultation_requested',
+  'consultation_responded',
+  'consultation_cancelled',
+  'consultation_expired',
+  'consultation_join_clicked',
+  'consultation_completed',
+  'block_created',
+  'block_removed',
+  'report_created',
+  'report_decided',
+  'notification_sent',
+  'notification_opened',
+  'pro_followed',
+  'pro_unfollowed',
+  'updates_viewed',
+  'admin_login',
+  'user_suspended',
+  'user_reinstated',
+  'category_published',
+  'data_request_resolved',
+  'lead_submitted',
+  'error_shown',
+] as const;
+
+/** Cut in the native plan (MVP-D-119, roadmap P15): never registered (D-P15-04, D-P15-10). */
+const CUT = new Set([
+  'consultation_requested',
+  'consultation_responded',
+  'consultation_cancelled',
+  'consultation_expired',
+  'consultation_join_clicked',
+  'consultation_completed',
+  'pro_followed',
+  'pro_unfollowed',
+  'updates_viewed',
+  'portfolio_reordered',
+  'category_published',
+]);
+/** SHOULD items the plan skips (13 lines 259, 299, 300), and D-P15-05 (no H-05 route). */
+const NOT_BUILT = new Set([
+  'data_export_requested',
+  'pro_saved',
+  'pro_unsaved',
+  'ho_onboarding_completed',
+]);
+/** Recorded additions beyond 13: MVP-D-040 screen views, MB-7 Canvas, Ideas and Boards. */
+const ADDITIONS = new Set([
+  'screen_viewed',
+  'canvas_feed_viewed',
+  'idea_opened',
+  'idea_saved',
+  'ideas_search_submitted',
+  'board_opened',
+  'prefs_set',
+  'prefs_cleared',
+  'board_created',
+  'board_item_added',
+  'board_shared',
+  'shared_board_opened',
+  'idea_impression',
+  'ideas_search_results',
+]);
+
+const registered = [...CLIENT_EVENT_NAMES, ...SERVER_EVENT_NAMES] as string[];
+const schemaOf = (name: string): ZodType =>
+  (CLIENT_EVENT_PROPS as Record<string, ZodType>)[name] ??
+  (SERVER_EVENT_PROPS as Record<string, ZodType>)[name]!;
+/** The props of an event as name and schema pairs (every event is a strict z.object). */
+const propsOf = (name: string) =>
+  Object.entries((schemaOf(name) as unknown as { shape: Record<string, ZodType> }).shape);
+
+describe('the registry against 13 §2.3 (ANALYTICS-001, P15 7.8 T02)', () => {
+  it('reads all 65 rows of 13 §2.3', () => {
+    expect(SPEC_13).toHaveLength(65);
+    expect(new Set(SPEC_13).size).toBe(65);
+  });
+
+  it('registers every in-scope event and nothing cut or unexplained', () => {
+    const inScope = SPEC_13.filter((n) => !CUT.has(n) && !NOT_BUILT.has(n));
+    expect(inScope.filter((n) => !registered.includes(n))).toEqual([]);
+    expect(registered.filter((n) => CUT.has(n) || NOT_BUILT.has(n))).toEqual([]);
+    expect(
+      registered.filter((n) => !(SPEC_13 as readonly string[]).includes(n) && !ADDITIONS.has(n)),
+    ).toEqual([]);
+  });
+
+  it('keeps names unique across client and server (13 §1.4: one source per event)', () => {
+    expect(new Set(registered).size).toBe(registered.length);
+  });
+
+  it('gives every event a schema version, and every server event an entity and an actor', () => {
+    for (const n of registered) {
+      expect(
+        EVENT_SCHEMA_VERSION[n as keyof typeof EVENT_SCHEMA_VERSION],
+        n,
+      ).toBeGreaterThanOrEqual(1);
+    }
+    for (const n of SERVER_EVENT_NAMES) {
+      expect(n in SERVER_EVENT_ENTITY, n).toBe(true);
+      expect(SERVER_EVENT_ACTOR[n], n).toBeDefined();
+    }
+  });
+
+  it('never forwards a staff event (ANALYTICS-008)', () => {
+    const staff = SERVER_EVENT_NAMES.filter((n) => SERVER_EVENT_ACTOR[n] === 'staff');
+    expect(staff.length).toBeGreaterThan(0);
+    for (const n of staff) expect(SERVER_EVENTS_NEVER_FORWARDED.has(n), n).toBe(true);
+  });
+});
+
+/** ANALYTICS-004, SEC order 14: what a careless prop would let through. */
+const PLANTED = {
+  mobile: '9876543210',
+  e164: '+919876543210',
+  email: 'priya.mehta@example.com',
+  url: 'https://example.com/profile/priya',
+  free: 'I live at 14 Golf Course Road and my number is in my bio. '.repeat(4).slice(0, 200),
+};
+const PERSONAL_NAME =
+  /(^|_)(name|phone|email|address|note|message|text|query|title|caption|body|url)(_|$)/;
+
+/** The planted values a prop schema lets through. */
+function leaksOf(label: string, schema: ZodType): string[] {
+  const out: string[] = [];
+  for (const [kind, value] of Object.entries(PLANTED)) {
+    if (schema.safeParse(value).success) out.push(`${label} accepts ${kind}`);
+    if (schema.safeParse([value]).success) out.push(`${label}[] accepts ${kind}`);
+  }
+  return out;
+}
+
+describe('the no-PII gate (P15 7.8 T07)', () => {
+  it('catches a loose prop (the gate itself works)', () => {
+    expect(leaksOf('probe', z.string())).toHaveLength(5);
+    expect(leaksOf('probe', z.array(z.string().max(300)))).toHaveLength(5);
+    expect(leaksOf('probe', z.uuid())).toEqual([]);
+  });
+
+  it('refuses a phone, an email, a URL and free text in every prop of every event', () => {
+    const leaks = registered.flatMap((name) =>
+      propsOf(name).flatMap(([prop, schema]) => leaksOf(`${name}.${prop}`, schema)),
+    );
+    expect(leaks).toEqual([]);
+  });
+
+  it('has no string prop named like personal data (has_note, query_length and the like are counts or flags)', () => {
+    const named: string[] = [];
+    for (const name of registered) {
+      for (const [prop, schema] of propsOf(name)) {
+        if (
+          PERSONAL_NAME.test(prop) &&
+          (schema.safeParse('x').success || schema.safeParse(['x']).success)
+        ) {
+          named.push(`${name}.${prop}`);
+        }
+      }
+    }
+    expect(named).toEqual([]);
+  });
+});

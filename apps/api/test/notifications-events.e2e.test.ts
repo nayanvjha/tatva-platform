@@ -252,9 +252,7 @@ describe('POST /events (08 §2.15)', () => {
 
   it('refuses more than 20 events in one call and more than 120 events a minute', async () => {
     const anonymous = randomUUID();
-    const many = Array.from({ length: 21 }, () =>
-      event('updates_viewed', { item_count: 0, has_new_items: false }),
-    );
+    const many = Array.from({ length: 21 }, () => event('prefs_cleared', {}));
     expect(
       errorCode((await send({ anonymous_id: anonymous, events: many }).expect(400)).body),
     ).toBe('VALIDATION_FAILED');
@@ -275,7 +273,7 @@ describe('POST /events (08 §2.15)', () => {
     }
     const res = await send({
       anonymous_id: anonymous,
-      events: [event('updates_viewed', { item_count: 0, has_new_items: false })],
+      events: [event('prefs_cleared', {})],
     }).expect(429);
     expect(errorCode(res.body)).toBe('RATE_LIMITED');
   });
@@ -285,7 +283,7 @@ describe('POST /events (08 §2.15)', () => {
     await send(
       {
         anonymous_id: anonymous,
-        events: [event('updates_viewed', { item_count: 2, has_new_items: true })],
+        events: [event('prefs_cleared', {})],
       },
       'x'.repeat(43),
     ).expect(200);

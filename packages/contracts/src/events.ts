@@ -1,3 +1,4 @@
+import { ERROR_CODES } from './errors';
 import { z } from './zod';
 
 /**
@@ -29,9 +30,15 @@ const verificationReasonCode = z.enum([
   'other',
 ]);
 
-/** Canonical screen ids (scope §5.2), e.g. A-04, H-32, ADM-03; C and B are Canvas and Boards (MB-7). */
-export const ScreenId = z.string().regex(/^(A|H|P|M|N|ADM|C|B)-\d{2}$/);
+/**
+ * Canonical screen ids (scope §5.2), e.g. A-04, H-32, ADM-03; C and B are Canvas and Boards
+ * (MB-7); AI-01 and AI-10 are the AI screens the app already names (D-P15-06; 04 has no AI rows).
+ */
+export const ScreenId = z.string().regex(/^(A|H|P|M|N|ADM|C|B|AI)-\d{2}$/);
 const screenOrNull = ScreenId.nullable();
+
+/** The app's own error codes for `error_shown` (no API answer behind them). */
+export const CLIENT_ERROR_CODES = ['NETWORK', 'TIMEOUT', 'OFFLINE', 'UNEXPECTED_RESPONSE'] as const;
 
 export const CLIENT_EVENT_PROPS = {
   screen_viewed: z.object({}).strict(),
@@ -46,7 +53,13 @@ export const CLIENT_EVENT_PROPS = {
   push_permission_prompted: z
     .object({
       prompt_stage: z.enum(['soft', 'system']),
-      trigger_event: z.string().regex(/^[a-z][a-z0-9_]{1,60}$/),
+      /** D-P15-08: the A-08 triggers the app sends (`lib/push.ts` A08Trigger), never free text. */
+      trigger_event: z.enum([
+        'enquiry_sent',
+        'verification_submitted',
+        'first_enquiry_opened',
+        'a19',
+      ]),
     })
     .strict(),
   push_permission_result: z
@@ -55,22 +68,19 @@ export const CLIENT_EVENT_PROPS = {
       permission_result: z.enum(['granted', 'denied', 'dismissed', 'unsupported']),
     })
     .strict(),
+  /** D-P15-05: only H-04 survives (the `/locality` sheet, step `place`). */
   ho_onboarding_step_completed: z
     .object({
       step: z.enum(['intro', 'planning', 'stage', 'place']),
       step_index: z.number().int().min(1).max(7),
       is_skipped: z.boolean(),
       interest_category_ids: z.array(id).max(20).optional(),
-      // homeowner_profiles.stage values are [MISSING] in the SRS; an identifier, never free text.
-      stage: z
-        .string()
-        .regex(/^[a-z][a-z0-9_]{0,39}$/)
-        .optional(),
+      /** D-P15-08: `homeowner_profiles.stage` values (HomeStage), never free text. */
+      stage: z.enum(['planning', 'under_construction', 'furnishing']).optional(),
       locality_id: id.nullable().optional(),
       budget_band_provided: z.boolean().optional(),
     })
     .strict(),
-  ho_onboarding_completed: z.object({ steps_completed: count, steps_skipped: count }).strict(),
   pro_onboarding_step_completed: z
     .object({
       step: z.enum([
@@ -121,9 +131,6 @@ export const CLIENT_EVENT_PROPS = {
       is_read_only: z.boolean(),
     })
     .strict(),
-  consultation_join_clicked: z
-    .object({ consultation_id: id, viewer_role: role, minutes_to_start: z.number() })
-    .strict(),
   notification_opened: z
     .object({
       notification_id: id,
@@ -132,10 +139,10 @@ export const CLIENT_EVENT_PROPS = {
       minutes_since_sent: z.number().nonnegative(),
     })
     .strict(),
-  updates_viewed: z.object({ item_count: count, has_new_items: z.boolean() }).strict(),
   error_shown: z
     .object({
-      error_code: z.string().regex(/^[A-Z][A-Z0-9_]{2,40}$/),
+      /** D-P15-08: an API error code (`errors.ts`) or one of the app's own. */
+      error_code: z.enum([...ERROR_CODES, ...CLIENT_ERROR_CODES]),
       http_status: z.union([z.literal(0), z.number().int().min(400).max(599)]),
       surface: z.enum(['inline', 'banner', 'toast', 'full_screen']),
       is_retryable: z.boolean(),
@@ -176,7 +183,6 @@ export const CLIENT_EVENT_ENTITY: Partial<Record<ClientEventName, string>> = {
   verification_facts_opened: 'professional_id',
   portfolio_project_viewed: 'project_id',
   conversation_opened: 'conversation_id',
-  consultation_join_clicked: 'consultation_id',
   notification_opened: 'notification_id',
   idea_opened: 'idea_id',
   idea_saved: 'idea_id',
@@ -226,9 +232,11 @@ export type EventsResult = z.infer<typeof EventsResult>;
  * `source = server`. Ids, counts and booleans only: never a title, description, caption, URL or
  * file id (13 §2.3, SRS §13.7). `source_screen_id` is a screen id such as P-05, never free text.
  */
+/** D-P15-08: a campaign token; never a run of 7 or more digits (a phone number fragment). */
 const utmToken = z
   .string()
   .regex(/^[a-z0-9_-]{1,40}$/)
+  .refine((v) => !/\d{7,}/.test(v), 'digits')
   .nullable();
 const searchProps = z
   .object({
@@ -245,6 +253,90 @@ const searchProps = z
   .strict();
 
 export const SERVER_EVENT_PROPS = {
+  /**
+   * P15 account events (13 §2.3.1; 7.8). Written by the API in the business transaction; never
+   * the phone, the code or an IP (13 §1.2).
+   */
+  otp_verified: z.object({ is_new_account: z.boolean(), attempt_number: count }).strict(),
+  signup_completed: z.object({ role }).strict(),
+  login_completed: z.object({ is_in_deletion_grace: z.boolean() }).strict(),
+  logout: z.object({}).strict(),
+  consent_recorded: z
+    .object({
+      notice_kind: z.enum(['privacy', 'terms', 'ai_processing']),
+      /**
+       * The notice version as seeded ("1.2", "0.0-placeholder", "ai-processing-0"): a lowercase
+       * identifier with a letter or a dot, never a run of 7 or more digits (the no-PII gate).
+       */
+      notice_version: z
+        .string()
+        .regex(/^[a-z0-9][a-z0-9.-]{0,39}$/)
+        .refine((v) => /[a-z.]/.test(v) && !/\d{7,}/.test(v), 'version'),
+      consent_action: z.enum(['given', 'declined', 'withdrawn']),
+      purposes: z
+        .array(
+          z.enum([
+            'account',
+            'profile',
+            'messaging',
+            'notifications',
+            'analytics',
+            'ai_processing',
+            'terms_acceptance',
+          ]),
+        )
+        .max(10),
+      is_reprompt: z.boolean(),
+    })
+    .strict(),
+  role_selected: z.object({ role, is_first_role: z.boolean() }).strict(),
+  role_switched: z.object({ from_role: role, to_role: role }).strict(),
+  /** `has_open_consultations` is always false while consultations are cut (MVP-D-119). */
+  deletion_requested: z
+    .object({
+      grace_days: count,
+      has_open_consultations: z.boolean(),
+      is_professional: z.boolean(),
+    })
+    .strict(),
+  deletion_cancelled: z.object({ days_into_grace: count }).strict(),
+  /**
+   * P15 professional events (13 §2.3.3). `fields_changed` names keys, never values; agent-created
+   * profiles do not exist (SC-30 cut), so `is_agent_created` is false.
+   */
+  profile_completed: z
+    .object({
+      professional_id: id,
+      category_id: id,
+      days_since_created: count,
+      is_agent_created: z.boolean(),
+    })
+    .strict(),
+  pro_profile_edited: z
+    .object({
+      professional_id: id,
+      fields_changed: z
+        .array(
+          z.enum([
+            'display_name',
+            'business_name',
+            'headline',
+            'bio',
+            'years_experience',
+            'primary_category',
+            'additional_categories',
+            'localities',
+            'services',
+            'cover',
+            'contact_preferences',
+            'other',
+          ]),
+        )
+        .min(1)
+        .max(12),
+      review_required: z.boolean(),
+    })
+    .strict(),
   portfolio_created: z
     .object({
       professional_id: id,
@@ -503,6 +595,17 @@ export type ServerEventProps<N extends ServerEventName> = z.infer<(typeof SERVER
 
 /** The id prop stored in `analytics_events.entity_id` for each server event. */
 export const SERVER_EVENT_ENTITY: Record<ServerEventName, string | null> = {
+  otp_verified: null,
+  signup_completed: null,
+  login_completed: null,
+  logout: null,
+  consent_recorded: null,
+  role_selected: null,
+  role_switched: null,
+  deletion_requested: null,
+  deletion_cancelled: null,
+  profile_completed: 'professional_id',
+  pro_profile_edited: 'professional_id',
   portfolio_created: 'project_id',
   portfolio_image_added: 'project_id',
   portfolio_published: 'project_id',
@@ -543,6 +646,17 @@ export const SERVER_EVENT_ACTOR: Record<
   ServerEventName,
   'user' | 'staff' | 'system' | 'guest' | 'viewer' | 'staff_or_system'
 > = {
+  otp_verified: 'user',
+  signup_completed: 'user',
+  login_completed: 'user',
+  logout: 'user',
+  consent_recorded: 'user',
+  role_selected: 'user',
+  role_switched: 'user',
+  deletion_requested: 'user',
+  deletion_cancelled: 'user',
+  profile_completed: 'user',
+  pro_profile_edited: 'user',
   portfolio_created: 'user',
   portfolio_image_added: 'user',
   portfolio_published: 'user',
@@ -589,3 +703,17 @@ export const SERVER_EVENTS_NEVER_FORWARDED: ReadonlySet<ServerEventName> = new S
   'report_decided',
   'data_request_resolved',
 ]);
+
+/**
+ * Schema version per event (13 §6.1, ANALYTICS-012; P15 7.8). Raise an event's number whenever
+ * its props change shape; the API stores it with every row and the app sends it with every event.
+ */
+export const EVENT_SCHEMA_VERSION: Readonly<Record<ClientEventName | ServerEventName, number>> = {
+  ...(Object.fromEntries(CLIENT_EVENT_NAMES.map((n) => [n, 1])) as Record<ClientEventName, number>),
+  ...(Object.fromEntries(SERVER_EVENT_NAMES.map((n) => [n, 1])) as Record<ServerEventName, number>),
+  // D-P15-08 tightened these props: a different shape from what earlier builds sent.
+  push_permission_prompted: 2,
+  ho_onboarding_step_completed: 2,
+  error_shown: 2,
+  lead_submitted: 2,
+};

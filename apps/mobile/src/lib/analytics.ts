@@ -1,4 +1,10 @@
-import { EventsBatch, EventsResult, type ClientEvent } from '@tatva/contracts';
+import {
+  EVENT_SCHEMA_VERSION,
+  EventsBatch,
+  EventsResult,
+  type ClientEvent,
+  type ClientEventName,
+} from '@tatva/contracts';
 import { uuidV4 } from '@tatva/core';
 import * as SecureStore from 'expo-secure-store';
 import { useEffect } from 'react';
@@ -15,9 +21,6 @@ export const EVENTS_PER_CALL = 20;
 export const FLUSH_AFTER_MS = 5_000;
 const ANON_KEY = 'tatva.analytics.anonymous_id.v1';
 const SESSION_ID = uuidV4();
-
-/** Schema versions per event name (13 §2.1); every P8 event is at version 1. */
-const SCHEMA_VERSION: Record<string, number> = {};
 
 let queue: ClientEvent[] = [];
 let timer: ReturnType<typeof setTimeout> | null = null;
@@ -51,11 +54,15 @@ export async function flushEvents(): Promise<void> {
 }
 
 /** Queues one client event. `props` must match the contracts catalogue for `name`. */
-export function track(name: string, props: Record<string, unknown>, screenId?: string): void {
+export function track(
+  name: ClientEventName,
+  props: Record<string, unknown>,
+  screenId?: string,
+): void {
   queue.push({
     event_id: uuidV4(),
     name,
-    schema_version: SCHEMA_VERSION[name] ?? 1,
+    schema_version: EVENT_SCHEMA_VERSION[name],
     occurred_at: new Date().toISOString(),
     ...(screenId ? { screen_id: screenId } : {}),
     platform: Platform.OS === 'ios' ? 'ios' : Platform.OS === 'android' ? 'android' : 'web',

@@ -348,3 +348,9 @@ Records every contract change with date and reason (08 §1.18).
   Activity tabs (D-P14-59). Unreleased with the rest of 0.33.0, so no version bump.
 - Phase 7.7 (28 October 2026): `AdminReportCase.subject` (user id, name, role, status) for the ADM-26
   header and "Open subject" (D-P14-67). Unreleased with the rest of 0.33.0.
+- Phase 7.8 (29 October 2026, P15): `EVENT_SCHEMA_VERSION` for every event; eleven server events
+  (`otp_verified`, `signup_completed`, `login_completed`, `logout`, `consent_recorded`, `role_selected`,
+  `role_switched`, `deletion_requested`, `deletion_cancelled`, `profile_completed`, `pro_profile_edited`);
+  removed `consultation_join_clicked`, `updates_viewed`, `ho_onboarding_completed`; tightened
+  `trigger_event`, `stage`, `error_code` and `utm_*` (those events at version 2); `ScreenId` accepts
+  `AI-NN`; `CLIENT_ERROR_CODES`. Unreleased with the rest of 0.33.0.
