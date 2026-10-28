@@ -203,3 +203,42 @@ Built to P14-PLAN T39 to T44 from `tatva-admin-operations.html` (frames in `phas
 - ADM-21 and ADM-26 reuse `Region`, `MiniTable`, `HistoryPanel`, `AuditedNotice`, `WhatHappens` and the extended ReasonDialog. The moderation sheet's short-reason line is "Write at least 10 characters." (D-P14-34): pass it through `missingText`, or add a short-reason override, when building those dialogs.
 - Today links report rows to `/reports/{id}` and held images to `/reports?filter=held_images`; the record links reports to `/reports/{id}`. Both pages are 7.7.
 - The access reason dialog needs `report` and `held_image` kinds for ADM-26 and the held image panel (titles in ops 37.2).
+
+## Phase 7.7 (28 October 2026): Reports queue, Report case and console-wide states
+
+Built to P14-PLAN T45 to T49 from `tatva-admin-moderation.html` and `tatva-admin-shell.html`.
+
+- **ADM-21 Reports** at `console/(app)/reports`: the six tabs with counts, Status, Type and Reason filters as URL state, one row per item with the drawn row names (by role, D-P14-67), severity with the triangle icon, tags for auto-hidden and held, the late pill, Handling, the decided lists, filtered empty, cleared, load failed, refresh failed with rows kept, offline, j, k and o, and the held image panel with Release and Remove through the image review route (D-P14-70, D-P14-71). The Image review page stays its own rail entry (D-P14-24, D-RW-04 volume).
+- **ADM-26 Report case** at `console/(app)/reports/[id]`: the access reason first ("this conversation" for a message, set by the queue link), the take on open (D-P14-69), the reported item for message, project, photo, user, board and AI output, the reporter note, other reports, history, the decision panel with each action's reasons and disabled lines, the confirm dialogs with what happens, who is told and the standing reporter line, the outcome with "Next report", the colleague conflict with Reload, and Restore content (D-P14-68, D-P14-72, D-P14-73). "Skip to decision" and Esc to the queue.
+- **Console-wide (38.3, 31.6).** The idle warning banner (D-P14-74); offline and maintenance banners on every page (built in 7.6); session expiry to ADM-01 and back (built earlier, now checked on the P14 pages); no placeholder (D-P14-75).
+- **API.** `AdminReportCase.subject` (D-P14-67); the reports e2e checks it.
+- **Kit.** Access reason kinds `report_message`, `report`, `held_image`; `ButtonLink` takes `full`; `lib/moderation.ts` with unit tests.
+
+### Frames (build marks only)
+
+| Group | Build frames (P14-PLAN) | Built as drawn, except | Spec |
+|---|---|---|---|
+| ADM-21 Reports queue | 32 | Subject by role (D-P14-67); decided lists without Decided and Decided by (D-P14-71); the held panel's context without names and Release with a dialog reason (D-P14-70); "Session ended" is the existing ADM-01 notice | `reports.spec.ts` |
+| ADM-26 Report case | 36 | Reporter and senders by role; no Severity select; AI output without its image; "Item deleted by its owner" and "Reported item failed to load" not reachable (D-P14-72); 1024 sticky footer not built (PROPOSED) | `report-case.spec.ts` |
+| ADM-26 decision dialogs | 22 | Suspend note read-only in the confirm (D-P14-72); Restore for Ops and Super admin only (D-P14-73) | `report-case.spec.ts` |
+| 38.x shell states and 31.6 session (build marks) | 32 | "Back online" banner and "Reason restored after expiry" (D-P14-74); the 5 s and 20 s slow-action stages on Suspend are not built | `console-states.spec.ts`, `today.spec.ts`, `auth.spec.ts` |
+
+### 38.7 coverage (the five P14 screens)
+
+| Screen | Loading | Empty or cleared | Error | Offline | Forbidden or role | Session ended | Below 1024 |
+|---|---|---|---|---|---|---|---|
+| ADM-02 Today | `loading.tsx` | `today.spec.ts` all clear | load failed, section failed, refresh failed | `today.spec.ts` | Support frame | `console-states.spec.ts` | `today.spec.ts` |
+| ADM-04 People | searching state | before search, no match, filtered empty | search failed, too many | `people.spec.ts` | (all roles) | `console-states.spec.ts` | `people.spec.ts` |
+| ADM-21 Reports | `loading.tsx` | cleared, filtered empty, tab empties | load failed, refresh failed | `reports.spec.ts` | held image for Support; unknown role page | `console-states.spec.ts` | `reports.spec.ts` |
+| ADM-25 Person record | skeleton under the reason | no rows, no projects | load failed, not found, colleague conflict | `person-record.spec.ts` | Support variant | `console-states.spec.ts` | `person-record.spec.ts` |
+| ADM-26 Report case | skeleton under the reason | no note, no history | save failed, not found, colleague conflict | `report-case.spec.ts` | Support variant | `console-states.spec.ts` | `report-case.spec.ts` |
+
+### Tests
+
+- Playwright: `reports.spec.ts` 10, `report-case.spec.ts` 12, `console-states.spec.ts` 6, and the updated `hosts.spec.ts` section check; the whole web suite passes except the three `hosts.spec.ts` host checks that cannot resolve `admin.localhost` from Node on this laptop (unchanged, see 7.6). `verification-routes.ts` forwards the idle warning's `GET /me`.
+- Unit: `lib/moderation.test.ts` (4).
+
+### For phase 7.8
+
+- No console screen is left for P14. 7.8 is analytics (P15): the registry and server events.
+- The REVIEW rows D-P14-67 to D-P14-75 join the founder's list with D-P14-59 to D-P14-66.
