@@ -124,6 +124,16 @@ export const SETTING = {
     key: 'ideas.prefs_min_first_page',
     schema: z.number().int().min(0).max(50),
   },
+  /** P15 retention (ANALYTICS-013, seed 016): read by the worker's retention job. */
+  analyticsRetention: {
+    key: 'analytics.retention',
+    schema: z
+      .object({
+        months: z.number().int().min(1).max(120),
+        guest_days: z.number().int().min(1).max(365),
+      })
+      .strict(),
+  },
   /** Days between a deletion request and J-10 (REQ-DEL-001); read by DeletionService. */
   deletionGraceDays: { key: 'deletion.grace_days', schema: z.number().int().positive() },
   rateLimits: {

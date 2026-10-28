@@ -93,8 +93,8 @@ describe('seeds', () => {
       { n: number }[]
     >`SELECT count(*)::int AS n FROM legal_notices`;
     // 42 through MB-7, plus the 11 MB-8 `features.ai` and `ai.*` keys and the AI processing notice,
-    // plus P14's `moderation.sla_hours`.
-    expect(settingsCount?.n).toBe(54);
+    // plus P14's `moderation.sla_hours` and P15's `analytics.retention`.
+    expect(settingsCount?.n).toBe(55);
     expect(noticeCount?.n).toBe(3);
     const [categories] = await temp.sql<{ active: number; total: number }[]>`
       SELECT count(*) FILTER (WHERE status = 'active')::int AS active, count(*)::int AS total FROM categories`;

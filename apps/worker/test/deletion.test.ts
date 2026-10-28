@@ -137,6 +137,50 @@ describe('J-10 deletion', () => {
     expect(user!.status).toBe('deleted');
   });
 
+  it('turns props naming the erased professional into "deleted" in other members\' rows (ANL §7.2, P15)', async () => {
+    const sql = temp.sql;
+    const due = await memberInGrace('+919800000070', "now() - interval '1 hour'");
+    const [pro] = await sql<
+      { id: string }[]
+    >`SELECT id FROM professionals WHERE user_id = ${due.id}`;
+    const [viewer] = await sql<{ id: string }[]>`
+      INSERT INTO users (phone, name, status) VALUES ('+919800000071', 'Kiran Das', 'active') RETURNING id`;
+    const project = crypto.randomUUID();
+    await sql`
+      INSERT INTO analytics_events (event_id, name, schema_version, source, actor_type, user_id, entity_id, props, occurred_at)
+      VALUES (gen_random_uuid(), 'profile_viewed', 1, 'client', 'user', ${viewer!.id}, ${pro!.id},
+              ${JSON.stringify({ professional_id: pro!.id, source_screen_id: 'H-31', viewer_role: 'homeowner' })}::jsonb, now()),
+             (gen_random_uuid(), 'portfolio_project_viewed', 1, 'client', 'user', ${viewer!.id}, ${project},
+              ${JSON.stringify({ professional_id: pro!.id, project_id: project, image_count: 3, source_screen_id: null })}::jsonb, now())`;
+
+    expect(await runDeletion(sql)).toEqual({ erased: 1 });
+
+    const rows = await sql<
+      { name: string; user_id: string; entity_id: string | null; props: Record<string, unknown> }[]
+    >`
+      SELECT name, user_id, entity_id, props FROM analytics_events
+       WHERE user_id = ${viewer!.id} ORDER BY name`;
+    expect(rows).toEqual([
+      {
+        name: 'portfolio_project_viewed',
+        user_id: viewer!.id,
+        entity_id: project,
+        props: {
+          professional_id: 'deleted',
+          project_id: project,
+          image_count: 3,
+          source_screen_id: null,
+        },
+      },
+      {
+        name: 'profile_viewed',
+        user_id: viewer!.id,
+        entity_id: null,
+        props: { professional_id: 'deleted', source_screen_id: 'H-31', viewer_role: 'homeowner' },
+      },
+    ]);
+  });
+
   it("erases the person's blocks both ways and their report notes, keeping the reports (P10)", async () => {
     const sql = temp.sql;
     const due = await memberInGrace('+919800000030', "now() - interval '1 hour'");

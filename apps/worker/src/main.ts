@@ -20,6 +20,7 @@ import pino from 'pino';
 import { loadWorkerEnv, type WorkerEnv } from './env';
 import { DELETION_JOB, runDeletion } from './jobs/deletion';
 import { runFirstReplyStats } from './jobs/first-reply';
+import { ANALYTICS_RETENTION_JOB, runAnalyticsRetention } from './jobs/analytics-retention';
 import { LEAD_ERASURE_JOB, runLeadErasure } from './jobs/lead-erasure';
 import { PURGE_JOB, runPurge } from './jobs/purge';
 import {
@@ -149,6 +150,8 @@ async function main(): Promise<void> {
     [REMOVAL_SLA_SWEEP_JOB, SCHEDULE.every15min],
     [LICENCE_REVIEW_JOB, SCHEDULE.daily],
     [LEAD_ERASURE_JOB, SCHEDULE.daily],
+    // P15: analytics retention (13 months; unlinked guest ids after 30 days).
+    [ANALYTICS_RETENTION_JOB, SCHEDULE.daily],
   ] as const) {
     await maintenance.upsertJobScheduler(
       name,
@@ -205,6 +208,11 @@ async function main(): Promise<void> {
       if (job.name === LICENCE_REVIEW_JOB) {
         const result = await runLicenceReview(db.sql);
         log.info({ job: job.name, ...result }, 'licence review sweep completed');
+        return result;
+      }
+      if (job.name === ANALYTICS_RETENTION_JOB) {
+        const result = await runAnalyticsRetention(db.sql);
+        log.info({ job: job.name, ...result }, 'analytics retention applied');
         return result;
       }
       if (job.name === LEAD_ERASURE_JOB) {

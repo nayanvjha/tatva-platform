@@ -230,6 +230,22 @@ async function eraseUser(tx: TransactionSql, userId: string): Promise<void> {
         forward_state = CASE WHEN forward_state = 'pending' THEN 'never'::analytics_forward_state
                              ELSE forward_state END
     WHERE user_id = ${userId}`;
+  // ANL §7.2 (P15 7.9, P15.5-3): in anyone's rows, a prop or entity naming this person or their
+  // professional record now reads "deleted" (a profile view, a subject id). Ids only were ever
+  // stored, so nothing else in a row can name them. A full read of the table: fine at pilot volume.
+  await tx`
+    WITH gone AS (
+      SELECT ${userId}::uuid AS id
+      UNION SELECT id FROM professionals WHERE user_id = ${userId}
+    )
+    UPDATE analytics_events e
+       SET props = (SELECT jsonb_object_agg(p.key, CASE WHEN p.value #>> '{}' IN (SELECT id::text FROM gone)
+                                                       THEN '"deleted"'::jsonb ELSE p.value END)
+                      FROM jsonb_each(e.props) AS p),
+           entity_id = CASE WHEN e.entity_id IN (SELECT id FROM gone) THEN NULL ELSE e.entity_id END
+     WHERE e.entity_id IN (SELECT id FROM gone)
+        OR EXISTS (SELECT 1 FROM jsonb_each(e.props) AS p
+                    WHERE jsonb_typeof(p.value) = 'string' AND p.value #>> '{}' IN (SELECT id::text FROM gone))`;
 
   // Step 8 (P10): reports are kept (07 §9.1 KEEP) but lose what the person wrote in them.
   await tx`UPDATE reports SET note = NULL WHERE reporter_user_id = ${userId} AND note IS NOT NULL`;
