@@ -114,7 +114,7 @@ export default function PrivacyScreen() {
   }, [viewing, confirming]);
 
   /**
-   * Withdraws every purpose held on the viewed notice, as A-18 gave them together (D-NG-44).
+   * Withdraws every purpose held on the viewed notice, as A-18 gave them together (D-NG-44, founder confirmed 28 Oct 2026).
    * Which purposes can be withdrawn separately is counsel's (account sheet open items).
    */
   async function withdraw(h: HeldConsent) {

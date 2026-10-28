@@ -13,7 +13,7 @@ Follows the app UI audit in `TATVA-DOCS/23-APP-UI-AUDIT` (03 and 04). Mobile onl
 - **A-09:** "Copy public link" for a verified professional (needs `EXPO_PUBLIC_PUBLIC_WEB_URL`, set in EAS preview); "My public profile" opens the public page.
 - **P-07:** "Share profile" primary, "Edit profile" secondary, share icon in the bar, VerifiedBadge opens H-33.
 - **P-13:** "Add project" is the filled primary with the plus icon.
-- **Privacy and consent (D-NG-40..45):** ruled groups (What you agreed to, Choices you can change while `features.ai`, Questions or complaints). Notice view with pinned "Withdraw consent". Withdrawing a notice withdraws every purpose on it (D-NG-44, founder or counsel to confirm). Idempotency key per notice (D-NG-45).
+- **Privacy and consent (D-NG-40..45):** ruled groups (What you agreed to, Choices you can change while `features.ai`, Questions or complaints). Notice view with pinned "Withdraw consent". Withdrawing a notice withdraws every purpose on it (D-NG-44, founder confirmed 28 Oct 2026: one step per notice, as sheet A-18 draws it). Idempotency key per notice (D-NG-45).
 
 ## Left out
 
