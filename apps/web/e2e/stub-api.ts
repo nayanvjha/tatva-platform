@@ -20,6 +20,8 @@ const ROLES: Record<string, 'super_admin' | 'ops' | 'support'> = {
   'e2e-ops-down-session': 'ops',
   'e2e-super-maint-session': 'super_admin',
   'e2e-ops-maint-session': 'ops',
+  // P14 7.7: a session that goes idle in 90 seconds (the idle warning).
+  'e2e-ops-idle-session': 'ops',
 };
 type Scenario = 'default' | 'clear' | 'partial' | 'down' | 'maint';
 const scenarioOf = (cookie: string): Scenario =>
@@ -658,7 +660,8 @@ function dashboard(role: 'super_admin' | 'ops' | 'support', scenario: Scenario) 
   };
 }
 
-function reportsList(filter: string | null) {
+function reportsList(search: URLSearchParams, scenario: Scenario) {
+  const filter = search.get('filter');
   const report = (n: number, target: string, reason: string, ageH: number, extra = {}) => ({
     kind: 'report',
     id: id(n),
@@ -668,7 +671,7 @@ function reportsList(filter: string | null) {
     severity: 'normal',
     status: 'open',
     created_at: ago(ageH * HOUR),
-    age_s: ageH * 3600,
+    age_s: Math.round(ageH * 3600),
     auto_hidden_at: null,
     open_reports_on_target: 1,
     assigned_staff: null,
@@ -687,27 +690,51 @@ function reportsList(filter: string | null) {
     age_s: 2 * 3600,
     severity: 'normal',
   };
-  const reports = [
-    report(411, 'portfolio_project', 'copyright', 4, {
-      auto_hidden_at: ago(4 * HOUR),
-      open_reports_on_target: 3,
-    }),
-    report(412, 'message', 'abuse', 6),
+  const project = report(411, 'portfolio_project', 'copyright', 4, {
+    auto_hidden_at: ago(4 * HOUR),
+    open_reports_on_target: 3,
+  });
+  const message = report(412, 'message', 'abuse', 6, {
+    severity: 'high',
+    assigned_staff: { id: id(90), name: 'Kabir Sethi' },
+  });
+  const photo = report(413, 'portfolio_image', 'inappropriate', 2, {
+    severity: 'high',
+    auto_hidden_at: ago(2 * HOUR),
+    open_reports_on_target: 3,
+  });
+  const ai = report(414, 'ai_output', 'inappropriate', 5, {
+    subject: { user_id: null, role: null },
+  });
+  const user = report(415, 'user', 'fake', 1);
+  const board = report(416, 'board', 'spam', 26, { past_sla: true });
+  const all = [message, photo, project, board, ai, user, held];
+  const decided = [
+    report(417, 'message', 'abuse', 30, { status: 'actioned', severity: 'high' }),
+    report(418, 'user', 'fake', 50, { status: 'dismissed' }),
   ];
-  const data =
-    filter === 'held_images' ? [held] : filter === 'reports' ? reports : [...reports, held];
-  return {
-    data,
-    next_cursor: null,
-    counts: {
-      all: 3,
-      reports: 2,
-      auto_hidden: 1,
-      held_images: 1,
-      high_severity: 0,
-      past_sla: 0,
-    },
+  const tabs: Record<string, unknown[]> = {
+    all,
+    // Today reads this tab (today.spec.ts): the project first, then the message.
+    reports: [project, message],
+    auto_hidden: [photo, project],
+    held_images: [held],
+    high_severity: [message, photo],
+    past_sla: [board],
   };
+  const status = search.get('status');
+  let data: Record<string, unknown>[] = (
+    status ? decided.filter((d) => d.status === status) : (tabs[filter ?? 'all'] ?? all)
+  ) as Record<string, unknown>[];
+  const type = search.get('target_type');
+  const reason = search.get('reason');
+  if (type) data = data.filter((d) => d.target_type === type);
+  if (reason) data = data.filter((d) => d.reason === reason);
+  if (scenario === 'clear') data = [];
+  const counts = Object.fromEntries(
+    Object.entries(tabs).map(([k, v]) => [k, scenario === 'clear' ? 0 : v.length]),
+  );
+  return { data, next_cursor: null, counts };
 }
 
 const person = (n: number, name: string | null, extra: Record<string, unknown> = {}) => ({
@@ -763,7 +790,8 @@ function operationsRoute(
     return true;
   }
   if (url.pathname === '/api/v1/admin/reports') {
-    json(res, 200, reportsList(url.searchParams.get('filter')));
+    if (scenario === 'down') json(res, 500, error('INTERNAL_ERROR'));
+    else json(res, 200, reportsList(url.searchParams, scenario));
     return true;
   }
   if (url.pathname === '/api/v1/admin/settings/maintenance') {
@@ -802,7 +830,13 @@ createServer((req, res) => {
   }
   const role = ROLES[cookie];
   if (!role) return json(res, 401, error('UNAUTHENTICATED'));
-  if (req.method === 'GET' && req.url === '/api/v1/admin/me') return json(res, 200, me(role));
+  if (req.method === 'GET' && req.url === '/api/v1/admin/me') {
+    const body = me(role);
+    if (cookie === 'e2e-ops-idle-session') {
+      body.idle_expires_at = new Date(Date.now() + 90_000).toISOString();
+    }
+    return json(res, 200, body);
+  }
   if (req.method === 'GET' && req.url === '/api/v1/admin/taxonomy/categories') {
     // Support never sees the internal target (12 §8.5 item 3).
     const rows = CATEGORIES.map((c) => (role === 'support' ? { ...c, target_count: null } : c));

@@ -74,7 +74,8 @@ function verificationRows(rows: AdminVerificationRow[]): ItemRow[] {
   }));
 }
 
-const reportHref = (r: QueueReport) => `/reports/${r.id}`;
+const reportHref = (r: QueueReport) =>
+  `/reports/${r.id}${r.target_type === 'message' ? '?t=message' : ''}`;
 const HELD_HREF = SECTION_HREF.held_images;
 
 /**

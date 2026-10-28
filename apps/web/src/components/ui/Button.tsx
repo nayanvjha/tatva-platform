@@ -73,6 +73,7 @@ export function ButtonLink({
   size = 'md',
   icon,
   disabled = false,
+  full = false,
   children,
   ...rest
 }: {
@@ -81,6 +82,8 @@ export function ButtonLink({
   size?: 'sm' | 'md';
   icon?: ReactNode;
   disabled?: boolean;
+  /** Full width of its column (the case's "Next report"). */
+  full?: boolean;
   children: ReactNode;
   'aria-describedby'?: string;
   'aria-label'?: string;
@@ -90,7 +93,7 @@ export function ButtonLink({
       <span
         role="link"
         aria-disabled="true"
-        className={buttonClass(variant, size)}
+        className={buttonClass(variant, size, full)}
         aria-describedby={rest['aria-describedby']}
         aria-label={rest['aria-label']}
       >
@@ -100,7 +103,7 @@ export function ButtonLink({
     );
   }
   return (
-    <Link href={href} className={buttonClass(variant, size)} {...rest}>
+    <Link href={href} className={buttonClass(variant, size, full)} {...rest}>
       {icon}
       {children}
     </Link>

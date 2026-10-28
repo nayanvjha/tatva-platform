@@ -15,7 +15,16 @@ import {
 import styles from './verification.module.css';
 
 export type AccessKind =
-  'case' | 'phone' | 'number' | 'ai_output' | 'record' | 'phone_search' | 'person_phone';
+  | 'case'
+  | 'phone'
+  | 'number'
+  | 'ai_output'
+  | 'record'
+  | 'phone_search'
+  | 'person_phone'
+  | 'report_message'
+  | 'report'
+  | 'held_image';
 
 const RECORD_HELP = `This is recorded with your name each time you open private details. ${NO_ID_HERE}`;
 
@@ -84,6 +93,29 @@ const DIALOG: Record<
     presets: ACCESS_PRESETS,
     help: RECORD_HELP,
     startEmpty: true,
+  },
+  /** ADM-26 "Access reason, message report" (mod sheet): "Report review" preselected. */
+  report_message: {
+    title: 'Why are you opening this conversation?',
+    body: 'You will see the reported message and a few messages around it. Nothing else in the conversation is available.',
+    confirm: 'Open report',
+    presets: AI_OUTPUT_PRESETS,
+    help: RECORD_HELP,
+  },
+  /** ADM-26 "Access reason, other targets". */
+  report: {
+    title: 'Why are you opening this report?',
+    confirm: 'Open report',
+    presets: AI_OUTPUT_PRESETS,
+    help: RECORD_HELP,
+  },
+  /** ADM-21 "Held image, access reason first". */
+  held_image: {
+    title: 'Why are you opening this image?',
+    body: 'The image opens only through a recorded file read.',
+    confirm: 'Open image',
+    presets: AI_OUTPUT_PRESETS,
+    help: RECORD_HELP,
   },
 };
 

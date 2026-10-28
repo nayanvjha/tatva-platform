@@ -1,0 +1,164 @@
+/* ADM-21 held image panel (x-panel, mod sheet 255) and the ADM-26 case layout (x-case). Tokens only. */
+
+.panel {
+  position: fixed;
+  inset: 0 0 0 auto;
+  z-index: var(--tv-z-overlay);
+  width: min(100%, calc(var(--tv-space-80) * 5.5));
+  max-width: 100%;
+  height: 100%;
+  max-height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-left: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+  background: var(--tv-surface-card);
+  box-shadow: var(--tv-shadow-lift);
+  color: var(--tv-text-primary);
+}
+.panel[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+.panelHead,
+.panelFoot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--tv-space-12);
+  padding: var(--tv-space-16);
+  border-bottom: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+}
+.panelFoot {
+  justify-content: flex-start;
+  align-items: flex-start;
+  gap: var(--tv-space-24);
+  border-top: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+  border-bottom: 0;
+}
+.panelBody {
+  display: grid;
+  align-content: start;
+  gap: var(--tv-space-16);
+  padding: var(--tv-space-16);
+  overflow-y: auto;
+}
+.close {
+  display: inline-grid;
+  place-items: center;
+  width: var(--tv-target-min);
+  height: var(--tv-target-min);
+  padding: 0;
+  border: 0;
+  border-radius: var(--tv-radius-ctl);
+  background: transparent;
+  color: var(--tv-text-secondary);
+  cursor: pointer;
+}
+/* The dark viewer ground, only around an image (mod spec "Tokens"). */
+.viewer {
+  display: grid;
+  place-items: center;
+  margin: 0;
+  min-height: calc(var(--tv-space-80) * 2.5);
+  padding: var(--tv-space-12);
+  border-radius: var(--tv-radius-tile);
+  background: var(--tv-viewer-bg);
+}
+.viewer img {
+  display: block;
+  max-width: 100%;
+  max-height: calc(var(--tv-space-80) * 5);
+  object-fit: contain;
+}
+
+/* ADM-26: context column flexible, decision column 360 and sticky, 24 apart; stacked below 1280. */
+.case {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--tv-space-24);
+  align-items: start;
+  margin-top: var(--tv-space-24);
+}
+@media (min-width: 1280px) {
+  .case {
+    grid-template-columns: minmax(0, 1fr) calc(var(--tv-space-80) * 4.5);
+  }
+  .decide {
+    position: sticky;
+    top: var(--tv-space-24);
+  }
+}
+.ctx,
+.decide {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--tv-space-16);
+  min-width: 0;
+}
+/* The transcript is a flat list, not a chat (mod spec): sender and time, then the text. */
+.transcript {
+  display: grid;
+  gap: var(--tv-space-12);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.transcript li {
+  display: grid;
+  gap: var(--tv-space-2);
+  padding: var(--tv-space-8) var(--tv-space-12);
+  border-left: var(--tv-border-width-focus) solid transparent;
+}
+.transcript li[data-reported='true'] {
+  border-left-color: var(--tv-focus-ring);
+  background: var(--tv-bg-subtle);
+}
+.quote {
+  margin: 0;
+  padding-left: var(--tv-space-12);
+  border-left: var(--tv-border-width-hairline) solid var(--tv-border-default);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.options {
+  display: grid;
+  gap: var(--tv-space-8);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.option {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--tv-space-2) var(--tv-space-12);
+  align-items: start;
+  min-height: var(--tv-target-min);
+  cursor: pointer;
+}
+.option input {
+  margin-top: var(--tv-space-4);
+}
+.option[data-disabled='true'] {
+  color: var(--tv-text-disabled);
+  cursor: not-allowed;
+}
+.photos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(calc(var(--tv-space-80) * 1.25), 1fr));
+  gap: var(--tv-space-8);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.photos button {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  padding: 0;
+  border: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+  border-radius: var(--tv-radius-ctl);
+  background: var(--tv-bg-subtle);
+  color: var(--tv-text-secondary);
+  font: inherit;
+  cursor: pointer;
+}
