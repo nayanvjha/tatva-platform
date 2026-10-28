@@ -10,7 +10,9 @@ import { ROW } from './copy';
 
 /**
  * ConversationRow (kit `convrow`, 51.1): avatar, name, the verified mark, one line of preview and
- * the time. One pill at most, and it replaces the preview (Declined, Closed). A professional's
+ * the time. The row sits on the page's ivory ground and the list draws the rules, as the sheet's
+ * "ruled list on ivory" does; pressed is the subtle ground. The name wraps to two lines before it
+ * truncates (A11Y-22), so a long name or a large text size is never cut to one line. One pill at most, and it replaces the preview (Declined, Closed). A professional's
  * new enquiry carries the "Enquiry" tag after the name and a context line ("{trade}, {area}", or
  * the area alone, or no line; never "Unknown"). In New enquiries and on P-10 the time reads
  * "Waiting {age}" from when the enquiry started, in neutral caption text. Unread is weight, a
@@ -83,8 +85,8 @@ export function ConversationRow({
         uri={cp.kind === 'professional' && !former ? (cp.cover?.url ?? null) : null}
       />
       <View style={styles.body}>
-        <View style={styles.line}>
-          <Text variant={unread > 0 ? 'label' : 'body'} numberOfLines={1} style={styles.name}>
+        <View style={[styles.line, styles.nameLine]}>
+          <Text variant={unread > 0 ? 'label' : 'body'} numberOfLines={2} style={styles.name}>
             {name}
           </Text>
           {verified ? <VerifiedBadge compact /> : null}
@@ -130,11 +132,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: space[16],
     minHeight: size.target + space[24],
     alignItems: 'center',
-    backgroundColor: color.surfaceRaised,
   },
   pressed: { backgroundColor: color.bgSubtle },
   body: { flex: 1, gap: space[4] },
   line: { flexDirection: 'row', alignItems: 'center', gap: space[8] },
+  // A wrapped name keeps the time on its first line.
+  nameLine: { alignItems: 'flex-start' },
   name: { flexShrink: 1 },
   time: { marginLeft: 'auto' },
   tabular: { fontVariant: ['tabular-nums'] },

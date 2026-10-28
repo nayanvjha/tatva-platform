@@ -161,6 +161,8 @@ export const size = {
 export const motion = {
   press: tokens.motion.duration.press,
   colour: tokens.motion.duration.colour,
+  /** Tab capsule slide (D-TB-03). */
+  page: tokens.motion.duration.page,
   sheet: tokens.motion.duration.sheet,
   toast: tokens.motion.duration.toast,
 } as const;

@@ -16,6 +16,18 @@ export function VerifiedPill() {
 }
 
 /**
+ * The "Sample" label (first-open, D-FO-01): shown on a staging sample professional's profile and
+ * projects so nobody mistakes the record for real work. Small, next to the Verified pill.
+ */
+export function SamplePill() {
+  return (
+    <span className={styles.sample} title={PROFILE.sampleLong}>
+      {PROFILE.sample}
+    </span>
+  );
+}
+
+/**
  * WEB-PROFILE identity block: initials, the name as the page's one h1, business, the Verified pill
  * and the verified line, an in-page link to "What Tatva verified". Optional facts (team, more
  * categories) are left out with their labels when absent, never "Not provided".
@@ -34,6 +46,7 @@ export function ProfileHeader({
     | 'years_experience'
     | 'team_size'
     | 'verification'
+    | 'is_sample'
   >;
   verificationId?: string;
 }) {
@@ -55,7 +68,10 @@ export function ProfileHeader({
           </p>
         ) : null}
       </div>
-      <VerifiedPill />
+      <div className={styles.pills}>
+        <VerifiedPill />
+        {profile.is_sample ? <SamplePill /> : null}
+      </div>
       {line ? (
         <a className={`t-small ${styles.verifiedLine}`} href={`#${verificationId}`}>
           {line}

@@ -12,6 +12,7 @@ import {
   type IdeasSearchFilters,
   type RoomType,
 } from '@tatva/contracts';
+import { ROOM_LABEL } from '@tatva/core';
 import { PixelRatio } from 'react-native';
 import { api, NetworkError } from './api';
 import type { Cached } from './boards';
@@ -28,6 +29,10 @@ const enc = encodeURIComponent;
 export interface IdeaQuery {
   rooms?: readonly RoomType[];
   styles?: readonly string[];
+  /** C-03 filter sheet without text: the trade (category slug), up to 5 areas, pairs only. */
+  category?: string;
+  localities?: readonly string[];
+  pairsOnly?: boolean;
   /** MB-7: ask for the homeowner's saved preferences as a soft filter (`prefs=1`). */
   prefs?: boolean;
 }
@@ -39,14 +44,17 @@ export function ideasPath(query: IdeaQuery = {}, cursor?: string | null, limit =
   const parts = [`limit=${limit}`];
   for (const r of query.rooms ?? []) parts.push(`room=${enc(r)}`);
   for (const s of query.styles ?? []) parts.push(`style=${enc(s)}`);
+  if (query.category) parts.push(`category=${enc(query.category)}`);
+  for (const l of query.localities ?? []) parts.push(`locality=${enc(l)}`);
+  if (query.pairsOnly) parts.push('pairs_only=true');
   if (query.prefs) parts.push('prefs=1');
   if (cursor) parts.push(`cursor=${enc(cursor)}`);
   return `/ideas?${parts.join('&')}`;
 }
 
 export const ideasApi = {
-  list: (query: IdeaQuery = {}, cursor?: string | null) =>
-    api.request(ideasPath(query, cursor), { schema: IdeaList, screenId: 'C-01' }),
+  list: (query: IdeaQuery = {}, cursor?: string | null, limit?: number) =>
+    api.request(ideasPath(query, cursor, limit), { schema: IdeaList, screenId: 'C-01' }),
   detail: (id: string) =>
     api.request(`/ideas/${enc(id)}`, { schema: IdeaDetail, screenId: 'C-02' }),
   styles: () => api.request('/taxonomy/styles', { schema: StyleList }),
@@ -69,7 +77,12 @@ export const ideasApi = {
 
 /** Only the plain feed is cached for offline (a preference-filtered page is not, D-MB7-07). */
 const unfiltered = (q: IdeaQuery) =>
-  (q.rooms?.length ?? 0) === 0 && (q.styles?.length ?? 0) === 0 && !q.prefs;
+  (q.rooms?.length ?? 0) === 0 &&
+  (q.styles?.length ?? 0) === 0 &&
+  !q.category &&
+  (q.localities?.length ?? 0) === 0 &&
+  !q.pairsOnly &&
+  !q.prefs;
 
 /** The first page; the unfiltered one is cached and read back offline. */
 export async function loadFirstPage(
@@ -125,11 +138,18 @@ export function appendPage(shown: readonly Idea[], next: readonly Idea[]): Idea[
 // MB-5 search state for the session (prompt 06 section 9: chips persist for the session)
 
 export interface IdeasSearchState {
+  /**
+   * The typed text; empty for a filters-only search from the filter sheet or a suggestion chip.
+   * POST /ideas/search needs 2 to 100 characters, so C-01 reads a filters-only search with the
+   * plain feed query (GET /ideas with room, style, category, locality and pairs_only).
+   */
   q: string;
   filters: IdeasSearchFilters;
   chips: Chip[];
   /** The words the server could not turn into chips (from `meta.residual`). */
   residual: string;
+  /** Names for the slugs in `filters` ("style:japandi" to "Japandi"), for the applied chips. */
+  labels?: Record<string, string>;
 }
 
 let current: IdeasSearchState | null = null;
@@ -145,6 +165,138 @@ export const ideasSearchSession = {
   subscribe(listener: (s: IdeasSearchState | null) => void): () => void {
     listeners.add(listener);
     return () => listeners.delete(listener);
+  },
+};
+
+/** True when the search carries no text and is read from the feed (GET /ideas), not POST. */
+export function isFilterOnly(state: IdeasSearchState): boolean {
+  return normaliseSearchText(state.q).length === 0;
+}
+
+/** The feed query for a set of sheet filters (enums and slugs only, as `ideasPath` sends them). */
+export function feedQueryFor(filters: IdeasSearchFilters): IdeaQuery {
+  return {
+    rooms: filters.room ?? [],
+    styles: filters.style ?? [],
+    category: filters.category,
+    localities: filters.locality ?? [],
+    pairsOnly: filters.pairs_only ?? false,
+  };
+}
+
+/** How many filter values are set: the Filters button badge and "Showing ideas with 3 filters". */
+export function filterCount(filters: IdeasSearchFilters): number {
+  return (
+    (filters.room?.length ?? 0) +
+    (filters.style?.length ?? 0) +
+    (filters.category ? 1 : 0) +
+    (filters.locality?.length ?? 0) +
+    (filters.pairs_only ? 1 : 0)
+  );
+}
+
+const KIND_LABEL: Record<Chip['kind'], string> = {
+  room: 'Room',
+  style: 'Style',
+  trade: 'Trade',
+  area: 'Area',
+  material: 'Material',
+  furniture: 'Furniture',
+  lighting: 'Lighting',
+  feature: 'Feature',
+  theme: 'Theme',
+  colour_family: 'Colour',
+};
+const PAIRS_LABEL = 'Before and after';
+
+/** One removable chip under "Showing ideas ...": "Room: Kitchen", "Area: Sector 56". */
+export interface AppliedChip {
+  id: string;
+  label: string;
+}
+
+/**
+ * The chips a search shows on C-01 (sheet C-03 results): what the server understood from the text
+ * first, then each sheet filter it did not already name. Ids are `chip:{kind}:{slug}` and
+ * `filter:{kind}:{slug}` for `removeApplied`.
+ */
+export function appliedChips(state: IdeasSearchState): AppliedChip[] {
+  const out: AppliedChip[] = state.chips.map((c) => ({
+    id: `chip:${c.kind}:${c.slug}`,
+    label: `${KIND_LABEL[c.kind]}: ${c.label}`,
+  }));
+  const named = new Set(state.chips.map((c) => `${c.kind}:${c.slug}`));
+  const name = (key: string, slug: string) => state.labels?.[key] ?? slug;
+  const add = (kind: 'room' | 'style' | 'trade' | 'area', slug: string, label: string) => {
+    if (!named.has(`${kind}:${slug}`))
+      out.push({ id: `filter:${kind}:${slug}`, label: `${KIND_LABEL[kind]}: ${label}` });
+  };
+  const f = state.filters;
+  for (const r of f.room ?? []) add('room', r, ROOM_LABEL[r]);
+  for (const st of f.style ?? []) add('style', st, name(`style:${st}`, st));
+  if (f.category) add('trade', f.category, name(`trade:${f.category}`, f.category));
+  for (const l of f.locality ?? []) add('area', l, name(`area:${l}`, l));
+  if (f.pairs_only) out.push({ id: 'filter:pairs:true', label: PAIRS_LABEL });
+  return out;
+}
+
+/** Removes one sheet filter. A filters-only search with nothing left is cleared (null). */
+function withoutFilter(
+  state: IdeasSearchState,
+  kind: string,
+  slug: string,
+): IdeasSearchState | null {
+  const f = { ...state.filters };
+  if (kind === 'room') f.room = (f.room ?? []).filter((r) => r !== slug);
+  if (kind === 'style') f.style = (f.style ?? []).filter((s) => s !== slug);
+  if (kind === 'trade') delete f.category;
+  if (kind === 'area') f.locality = (f.locality ?? []).filter((l) => l !== slug);
+  if (kind === 'pairs') delete f.pairs_only;
+  if (isFilterOnly(state) && filterCount(f) === 0) return null;
+  return { ...state, filters: f };
+}
+
+/** Removes the applied chip with this id (from `appliedChips`); null means the search is cleared. */
+export function removeApplied(state: IdeasSearchState, id: string): IdeasSearchState | null {
+  const [source, kind, ...rest] = id.split(':');
+  const slug = rest.join(':');
+  if (source === 'chip') {
+    const chip = state.chips.find((c) => c.kind === kind && c.slug === slug);
+    return chip ? withoutChip(state, chip) : state;
+  }
+  return withoutFilter(state, kind ?? '', slug);
+}
+
+// ---------------------------------------------------------------------------------------------
+// C-03 recent searches: at most six, newest first, in memory for the session only (never on
+// disk: they hold what people type). The sheet's "kept on this phone" is the same promise.
+
+const RECENT_MAX = 6;
+let recent: string[] = [];
+const recentListeners = new Set<(list: readonly string[]) => void>();
+const tellRecent = () => {
+  for (const l of recentListeners) l(recent);
+};
+
+export const recentSearches = {
+  list: (): readonly string[] => recent,
+  add(raw: string): void {
+    const q = normaliseSearchText(raw);
+    if (q.length === 0) return;
+    recent = [q, ...recent.filter((r) => r.toLowerCase() !== q.toLowerCase())].slice(0, RECENT_MAX);
+    tellRecent();
+  },
+  remove(q: string): void {
+    recent = recent.filter((r) => r !== q);
+    tellRecent();
+  },
+  clear(): void {
+    recent = [];
+    tellRecent();
+  },
+  subscribe(listener: (list: readonly string[]) => void): () => void {
+    recentListeners.add(listener);
+    return () => recentListeners.delete(listener);
   },
 };
 
@@ -171,6 +323,11 @@ export function withoutChip(state: IdeasSearchState, chip: Chip): IdeasSearchSta
   if (chip.kind === 'area') f.locality = (f.locality ?? []).filter((l) => l !== chip.slug);
   const chips = state.chips.filter((c) => !same(c));
   const q = normaliseSearchText([state.residual, ...chips.map((c) => c.label)].join(' '));
-  if (q.length < 2) return null;
-  return { q, filters: f, chips, residual: state.residual };
+  if (q.length < 2) {
+    // No text left: sheet filters that remain carry on as a filters-only search.
+    return filterCount(f) > 0
+      ? { q: '', filters: f, chips: [], residual: '', labels: state.labels }
+      : null;
+  }
+  return { ...state, q, filters: f, chips };
 }

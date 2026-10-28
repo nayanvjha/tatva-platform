@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { color, size, space } from '@/theme';
 import { AppBar, type AppBarProps } from './AppBar';
 import { Text } from './Text';
+import type { TypeRole } from '@/theme';
 
 /**
  * Root-screen frame: safe areas, the AppBar (root variant by default: wordmark and at most two
@@ -14,6 +15,7 @@ import { Text } from './Text';
  */
 export function Screen({
   title,
+  titleVariant = 'title1',
   eyebrow,
   children,
   appBar = { variant: 'root' },
@@ -22,6 +24,8 @@ export function Screen({
   onRefresh,
 }: {
   title: string;
+  /** H-10 sets its greeting in display type (70.1); every other root screen keeps title-1. */
+  titleVariant?: Extract<TypeRole, 'display' | 'title1'>;
   eyebrow?: string;
   children: ReactNode;
   appBar?: AppBarProps | false;
@@ -54,7 +58,7 @@ export function Screen({
               {eyebrow}
             </Text>
           )}
-          <Text variant="title1" accessibilityRole="header">
+          <Text variant={titleVariant} accessibilityRole="header">
             {title}
           </Text>
           <View style={styles.body}>{children}</View>

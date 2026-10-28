@@ -1,11 +1,14 @@
 import type { CategoryRef, LocalityRef } from '@tatva/contracts';
 import { router, useLocalSearchParams } from 'expo-router';
+import { SlidersHorizontal } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { useRootBar } from '@/components/AccountAvatar';
 import { Button } from '@/components/Button';
 import { AreaPill } from '@/components/discovery/AreaPill';
 import { AreaSheet } from '@/components/discovery/AreaSheet';
 import { DISCOVER } from '@/components/discovery/copy';
+import { FilterSheet } from '@/components/discovery/FilterSheet';
 import { OrderingSheet } from '@/components/discovery/OrderingSheet';
 import {
   CardList,
@@ -14,6 +17,7 @@ import {
   RelatedTrades,
 } from '@/components/discovery/ResultParts';
 import { TradeMarks } from '@/components/discovery/TradeMarks';
+import { IconButton } from '@/components/IconButton';
 import { Bone, Bones } from '@/components/pro/parts';
 import { Screen } from '@/components/Screen';
 import { SearchField } from '@/components/SearchField';
@@ -26,7 +30,9 @@ import {
   discoveryApi,
   useListedTrades,
   useLocalities,
+  useLiveCount,
   useResults,
+  NO_FILTERS,
   type Filters,
 } from '@/lib/discovery';
 import { size, space } from '@/theme';
@@ -62,13 +68,15 @@ export default function DiscoverScreen() {
   const { state } = useAuth();
   const homeowner = state.kind === 'signed_in' && state.me.active_role === 'homeowner';
   const offline = useOffline();
+  const rootBar = useRootBar();
   const trades = useListedTrades();
   const localities = useLocalities();
   const saved = useSavedArea(homeowner);
   // 'saved' follows the homeowner's saved area until the person picks one here (it is not saved).
   const [picked, setPicked] = useState<{ area: LocalityRef | null } | null>(null);
   const [categoryId, setCategoryId] = useState<string | null>(null);
-  const [sheet, setSheet] = useState<'area' | 'ordering' | null>(null);
+  const [sheet, setSheet] = useState<'area' | 'ordering' | 'filters' | null>(null);
+  const [draft, setDraft] = useState<Filters>(NO_FILTERS);
   const [cleared, setCleared] = useState(false);
 
   // From Home (H-10): a trade circle opens this list with that trade; "See all of Gurugram" with
@@ -93,6 +101,7 @@ export default function DiscoverScreen() {
     screenId: SCREEN,
     cache: true,
   });
+  const count = useLiveCount(sheet === 'filters', draft, null, offline);
 
   // A trade or area that no longer exists: filters reset and the wider list shows (H-30 frame).
   if (r.problem?.kind === 'invalid_filter' && (categoryId || area)) {
@@ -135,6 +144,25 @@ export default function DiscoverScreen() {
         ...(area ? { locality: area.id } : {}),
       },
     });
+
+  // H-30 filter button: the H-31 sheet opens here on the page's trade and area; applying opens
+  // H-31 with those filters already run, where each one is a removable chip (D-NG-01).
+  const openFilters = () => {
+    setDraft(filters);
+    setSheet('filters');
+  };
+  const applyFilters = () => {
+    setSheet(null);
+    router.push({
+      pathname: '/discover/results',
+      params: {
+        run: '1',
+        ...(draft.categoryId ? { category: draft.categoryId } : {}),
+        ...(draft.localityIds.length ? { locality: draft.localityIds.join(',') } : {}),
+        ...(draft.minYears ? { years: String(draft.minYears) } : {}),
+      },
+    });
+  };
 
   const items = r.items ?? [];
   const meta = r.meta;
@@ -229,19 +257,31 @@ export default function DiscoverScreen() {
   return (
     <Screen
       title={DISCOVER.title}
+      appBar={rootBar}
       refreshing={r.refreshing}
       onRefresh={offline ? undefined : r.refresh}
     >
-      {/* D-P8-30: the Amendment A segment control will sit here, above the search. */}
+      {/* D-P8-30: the Amendment A "Professionals | Shop" segment sits here, above the search. The
+          sheet omits it while Shop is not launched in a build, so it waits for Shop (D-NG-02). */}
       <View style={styles.controls}>
-        <SearchField
-          value=""
-          onChangeText={() => undefined}
-          label={DISCOVER.search}
-          placeholder={DISCOVER.search}
-          onPressLink={openSearch}
-          disabled={locked}
-        />
+        <View style={styles.searchRow}>
+          <View style={styles.flex}>
+            <SearchField
+              value=""
+              onChangeText={() => undefined}
+              label={DISCOVER.search}
+              placeholder={DISCOVER.search}
+              onPressLink={openSearch}
+              disabled={locked}
+            />
+          </View>
+          <IconButton
+            icon={SlidersHorizontal}
+            label={DISCOVER.filters}
+            disabled={locked}
+            onPress={openFilters}
+          />
+        </View>
         <View style={styles.pill}>
           <AreaPill name={area?.name ?? null} onPress={() => setSheet('area')} disabled={locked} />
           {offline ? (
@@ -294,6 +334,16 @@ export default function DiscoverScreen() {
         onRetry={localities.retry}
         noSavedArea={homeowner && saved !== null && saved.area === null}
       />
+      <FilterSheet
+        visible={sheet === 'filters'}
+        onClose={() => setSheet(null)}
+        trades={trades.value ?? []}
+        areas={localities.value ?? []}
+        draft={draft}
+        onChange={setDraft}
+        count={count}
+        onApply={applyFilters}
+      />
       <OrderingSheet
         visible={sheet === 'ordering'}
         onClose={() => setSheet(null)}
@@ -305,6 +355,8 @@ export default function DiscoverScreen() {
 
 const styles = StyleSheet.create({
   controls: { gap: space[12] },
+  searchRow: { flexDirection: 'row', alignItems: 'center', gap: space[8] },
+  flex: { flex: 1, minWidth: 0 },
   pill: { gap: space[4] },
   heading: { gap: space[4] },
   results: { gap: space[16] },

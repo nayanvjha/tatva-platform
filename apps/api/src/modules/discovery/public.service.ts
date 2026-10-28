@@ -74,6 +74,7 @@ interface ProfileRow {
   verified_at: string;
   coa_checked_at: string | null;
   first_reply_median_s: number | null;
+  is_sample: boolean;
   categories: CategoryRef[] | null;
   services: ServiceRef[] | null;
   localities: LocalityRef[] | null;
@@ -114,7 +115,7 @@ export class PublicService {
     const sql = this.db.sql;
     const [row] = await sql<ProfileRow[]>`
       SELECT pr.id, pr.user_id, pr.slug, pr.display_name, pr.business_name, pr.headline, pr.bio,
-             pr.years_experience, pr.team_size,
+             pr.years_experience, pr.team_size, pr.is_sample,
              ${sql.unsafe(isoSql('pr.verified_at'))} AS verified_at,
              ${sql.unsafe(isoSql('pr.coa_checked_at'))} AS coa_checked_at,
              CASE WHEN pr.first_reply_sample_size >= ${FIRST_REPLY_MIN_SAMPLE}
@@ -190,6 +191,7 @@ export class PublicService {
           reportedAt: await this.reportedAt(actor, 'user', row.user_id),
         },
       ),
+      is_sample: row.is_sample,
     };
   }
 
@@ -392,6 +394,7 @@ export class PublicService {
         pro_user_id: string;
         pro_slug: string;
         pro_name: string;
+        pro_is_sample: boolean;
         categories: CategoryRef[] | null;
       }[]
     >`
@@ -400,6 +403,7 @@ export class PublicService {
              (SELECT json_build_object('id', l.id, 'slug', l.slug, 'name', l.name)
                 FROM localities l WHERE l.id = pp.locality_id AND l.active) AS locality,
              pr.id AS pro_id, pr.user_id AS pro_user_id, pr.slug AS pro_slug, pr.display_name AS pro_name,
+             pr.is_sample AS pro_is_sample,
              (SELECT json_agg(json_build_object('id', c.id, 'slug', c.slug, 'name', c.name)
                               ORDER BY (c.id = pr.primary_category_id) DESC, c.sort_order)
                 FROM categories c
@@ -476,6 +480,7 @@ export class PublicService {
       images: out,
       cover_image_id: coverIsPublic ? p.cover_image_id : (out[0]?.id ?? null),
       viewer: await this.projectViewer(actor, p.pro_id, p.pro_user_id, p.id),
+      is_sample: p.pro_is_sample,
     };
   }
 

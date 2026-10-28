@@ -1,4 +1,4 @@
--- 0021 admin operations: phase P14 (Part 7, phase 7.1; P14-PLAN D-P14-02).
+-- 0022 admin operations: phase P14 (Part 7, phase 7.1; P14-PLAN D-P14-02).
 -- Grants only. The API connects as `tatva_api`, a member of both `tatva_app` and `tatva_admin`
 -- (D-RW-05), so staff writes already work through `tatva_app`'s grants from 0011. These grants keep the
 -- documented `tatva_admin` role honest: staff may take, assign, re-rate and decide a report, and record a

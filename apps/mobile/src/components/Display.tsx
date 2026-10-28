@@ -418,6 +418,14 @@ export function Tag({ label }: { label: string }) {
   );
 }
 
+/**
+ * SampleTag (first-open release, D-FO): marks a staging sample professional, their projects and
+ * ideas, so nobody mistakes sample content for a real person. Never shown for real records.
+ */
+export function SampleTag() {
+  return <Tag label="Sample" />;
+}
+
 /** Removable chip for applied filters. */
 export function RemovableChip({ label, onRemove }: { label: string; onRemove: () => void }) {
   return (

@@ -31,6 +31,7 @@ import {
   useLocalities,
   useResults,
   withoutInvalid,
+  type Experience,
   type Filters,
 } from '@/lib/discovery';
 import { color, size, space } from '@/theme';
@@ -42,13 +43,14 @@ const TRADE_SUGGESTIONS = 6;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 /** Ids from H-30 (trade and area). The search text never travels in a route (MVP-D-077). */
-function filtersFrom(params: { category?: string; locality?: string }): Filters {
+function filtersFrom(params: { category?: string; locality?: string; years?: string }): Filters {
   const category = params.category && UUID.test(params.category) ? params.category : null;
   const localities = (params.locality ?? '')
     .split(',')
     .filter((id) => UUID.test(id))
     .slice(0, 5);
-  return { ...NO_FILTERS, categoryId: category, localityIds: localities };
+  const years = [3, 5, 10].find((n) => String(n) === params.years) as Experience | undefined;
+  return { ...NO_FILTERS, categoryId: category, localityIds: localities, minYears: years ?? null };
 }
 
 /**
@@ -58,14 +60,21 @@ function filtersFrom(params: { category?: string; locality?: string }): Filters 
  * from the sheet with the live count; each applied filter is a removable chip.
  */
 export default function ResultsScreen() {
-  const params = useLocalSearchParams<{ focus?: string; category?: string; locality?: string }>();
+  const params = useLocalSearchParams<{
+    focus?: string;
+    category?: string;
+    locality?: string;
+    years?: string;
+    run?: string;
+  }>();
   const offline = useOffline();
   const trades = useListedTrades();
   const localities = useLocalities();
   const [text, setText] = useState('');
   const [submitted, setSubmitted] = useState<string | null>(null);
   const [filters, setFilters] = useState<Filters>(() => filtersFrom(params));
-  const [ran, setRan] = useState(false);
+  // `run=1`: the H-30 filter sheet already chose, so the list runs at once (D-NG-01).
+  const [ran, setRan] = useState(params.run === '1');
   const [sheet, setSheet] = useState<'filters' | 'ordering' | null>(null);
   const [draft, setDraft] = useState<Filters>(NO_FILTERS);
   const [cleared, setCleared] = useState(false);

@@ -52,6 +52,7 @@ export interface ItemRow {
   pro_id: string | null;
   pro_slug: string | null;
   pro_name: string | null;
+  pro_is_sample: boolean | null;
   project_title: string | null;
   file: PublicFile | null;
   colours: WeightedColour[] | null;
@@ -69,7 +70,7 @@ export function itemColumns(): SQL {
     ${iso('i.created_at')} AS created_at,
     coalesce(i.kind = 'idea' AND pi.id IS NOT NULL AND ${rule}, false) AS available,
     pp.id AS project_id, pr.id AS pro_id, pr.slug AS pro_slug, pr.display_name AS pro_name,
-    pp.title AS project_title,
+    pr.is_sample AS pro_is_sample, pp.title AS project_title,
     CASE WHEN i.kind = 'idea' AND pi.id IS NOT NULL AND ${rule}
          THEN json_build_object('id', f.id, 'variants', f.variants, 'variants_meta', f.variants_meta)
     END AS file,
@@ -155,6 +156,8 @@ export async function toItem(
     swatch: row.kind === 'colour_swatch' || row.kind === 'material_swatch' ? row.swatch : null,
     snapshot: snapshotOf(row.snapshot ?? {}),
     created_at: row.created_at,
+    // First-open (D-FO-01): only an idea that still resolves carries its professional's label.
+    is_sample: idea !== null && row.pro_is_sample === true,
   };
 }
 

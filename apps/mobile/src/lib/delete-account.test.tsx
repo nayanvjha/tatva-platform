@@ -98,7 +98,7 @@ describe('A-20 step 1', () => {
         'For 14 days you can stop the deletion by contacting Tatva support. After that it cannot be undone.',
       ),
     ).toBeTruthy();
-    expect(screen.getAllByText('Counsel copy placeholder').length).toBe(2);
+    expect(screen.queryByText('Counsel copy placeholder')).toBeNull();
     expect(
       screen.getByText('Some records are kept only for as long as the law requires.'),
     ).toBeTruthy();
@@ -159,7 +159,7 @@ describe('A-20 step 1', () => {
     expect(
       screen.getByText('This deletes your whole account, including your homeowner side.'),
     ).toBeTruthy();
-    expect(screen.getByText(/What Tatva must keep and why/)).toBeTruthy();
+    expect(screen.getByText(/Tatva keeps consent records/)).toBeTruthy();
   });
 
   it('shows the withdraw-consent reason when arriving from A-18', async () => {

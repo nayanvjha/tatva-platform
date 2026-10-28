@@ -6,6 +6,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import ConversationRoute from '@/app/messages/[id]';
 import { ToastProvider } from '@/components/Overlays';
 import type * as ApiModule from '@/lib/api';
+import { resetAppFlags } from '@/lib/boards';
 import { resetInbox } from '@/lib/inbox';
 import { mergeMessages } from '@/lib/thread';
 
@@ -159,6 +160,9 @@ let onPoll: () => unknown;
 let onEarlier: () => unknown;
 let onSend: (body: Record<string, unknown>) => unknown;
 let onDecline: (body: unknown) => unknown;
+let onFlags: () => unknown;
+let onBoards: () => unknown;
+let onShare: (boardId: string, body: unknown) => unknown;
 const page = (data: Message[], next: string | null = null) => ({
   data,
   next_cursor: next,
@@ -176,6 +180,7 @@ beforeEach(() => {
   mockTrack.mockReset();
   mockFiles.clear();
   resetInbox();
+  resetAppFlags();
   mockParams = { id: CID, from: 'M-01' };
   mockAuth.state = { kind: 'signed_in', me: HOMEOWNER };
   onDetail = () => detail();
@@ -190,7 +195,15 @@ beforeEach(() => {
       created_at: new Date().toISOString(),
     });
   onDecline = () => detail();
+  // Amendment A areas are off unless a test turns them on (as the server does by default).
+  onFlags = () => Promise.reject(new Error('flags off'));
+  onBoards = () => ({ data: [], next_cursor: null });
+  onShare = () => Promise.reject(new Error('no share'));
   mockRequest.mockImplementation((path, opts) => {
+    if (path === '/app/flags') return answer(onFlags());
+    if (path === '/boards?limit=50') return answer(onBoards());
+    const share = /^\/boards\/([^/]+)\/shares$/.exec(path);
+    if (share && opts?.method === 'POST') return answer(onShare(share[1]!, opts.body));
     const base = `/conversations/${CID}`;
     if (path === base) return answer(onDetail());
     if (path === `${base}/messages` && opts?.method === 'POST')
@@ -281,10 +294,9 @@ describe('M-02 homeowner', () => {
     expect(screen.getByText('Hello Ananya, we have a 3 BHK in Sector 56.')).toBeTruthy();
     expect(screen.getByText('Enquiry sent. Ananya has been notified.')).toBeTruthy();
     expect(screen.getByText('Message 1')).toBeTruthy();
-    // The day divider: messages up to an hour old read "Yesterday" just after midnight in India.
-    expect(
-      screen.queryAllByText('Today').length + screen.queryAllByText('Yesterday').length,
-    ).toBeGreaterThan(0);
+    // The thread's messages are up to 60 minutes old, so in the first hour after midnight IST
+    // the day line reads Yesterday.
+    expect(screen.getAllByText(/^(Today|Yesterday)$/).length).toBeGreaterThan(0);
     expect(screen.getByLabelText('Message Ananya')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Share a call link' })).toBeNull();
     expect(mockRequest).toHaveBeenCalledWith(
@@ -824,7 +836,8 @@ describe('M-02 professional', () => {
         created_at: new Date().toISOString(),
       });
     await open();
-    await press('Share a call link');
+    await press('Tools');
+    await press(/^Share a call link/);
     await press('Paste');
     await press('Send link');
     expect(sends()[0]![1]!.body).toMatchObject({
@@ -839,7 +852,8 @@ describe('M-02 professional', () => {
     onDetail = () => detail({ counterpart: HO_CP });
     onSend = () => Promise.reject(apiError('CONVERSATION_CLOSED', 409, { reason: 'closed' }));
     await open();
-    await press('Share a call link');
+    await press('Tools');
+    await press(/^Share a call link/);
     await press('Paste');
     await press('Send link');
     expect(screen.getAllByText('This conversation is closed.').length).toBeGreaterThan(0);
@@ -1047,5 +1061,200 @@ describe('M-02 block and report (P10, phase 5.6)', () => {
     onDetail = () => detail({ counterpart: { ...PRO_CP, is_former_member: true } });
     await open();
     expect(screen.queryByRole('button', { name: 'More options' })).toBeNull();
+  });
+});
+
+describe('M-02 composer menus (Amendment A, D-NG-21 to D-NG-24)', () => {
+  const B1 = id(800);
+  const B2 = id(801);
+  const board = (n: string, boardId: string, items: number) => ({
+    id: boardId,
+    name: n,
+    room_type: 'living',
+    cover: null,
+    cover_kind: 'auto',
+    cover_swatches: [],
+    thumbs: [],
+    item_count: items,
+    tag: null,
+    last_edited_at: at(10),
+  });
+  const BOARDS_ON = { canvas: false, boards: true, canvas_prefs: false, ai: false };
+  const boardsOn = () => {
+    onFlags = () => BOARDS_ON;
+    onBoards = () => ({
+      data: [board('Living room, Sector 56', B1, 9), board('Kitchen', B2, 0)],
+      next_cursor: null,
+    });
+  };
+  const shares = () =>
+    mockRequest.mock.calls.filter(([p, o]) => p.endsWith('/shares') && o?.method === 'POST');
+  const menuRow = (name: RegExp) => screen.queryByRole('button', { name });
+
+  describe('homeowner', () => {
+    it('boards off: no menu button, the field and Send only', async () => {
+      await open();
+      expect(screen.queryByRole('button', { name: 'More actions' })).toBeNull();
+      expect(screen.getByLabelText('Message Ananya')).toBeTruthy();
+    });
+
+    it('boards on: the plus opens "Add to this conversation" with Share a board only', async () => {
+      boardsOn();
+      await open();
+      await press('More actions');
+      expect(screen.getByText('Add to this conversation')).toBeTruthy();
+      expect(menuRow(/^Share a board, Ananya can view it, not change it\.$/)).toBeTruthy();
+      expect(menuRow(/^Share a call link/)).toBeNull();
+    });
+
+    it('board picker loading: three row skeletons', async () => {
+      boardsOn();
+      onBoards = () => new Promise(() => undefined);
+      await open();
+      await press('More actions');
+      await press(/^Share a board/);
+      expect(screen.getByText('Choose a board')).toBeTruthy();
+      expect(screen.getByTestId('board-picker-loading')).toBeTruthy();
+    });
+
+    it('board picker empty: "no boards yet" and a way to Canvas', async () => {
+      boardsOn();
+      onBoards = () => ({ data: [], next_cursor: null });
+      await open();
+      await press('More actions');
+      await press(/^Share a board/);
+      expect(screen.getByText('You have no boards yet.')).toBeTruthy();
+      expect(screen.getByText('Make one in Canvas, then share it here.')).toBeTruthy();
+      await press('Go to Canvas');
+      expect(mockNavigate).toHaveBeenCalledWith('/canvas');
+      expect(screen.queryByText('Choose a board')).toBeNull();
+    });
+
+    it('board picker error: Try again reads the boards again', async () => {
+      boardsOn();
+      let fail = true;
+      onBoards = () =>
+        fail
+          ? Promise.reject(apiError('INTERNAL', 503))
+          : { data: [board('Kitchen', B2, 0)], next_cursor: null };
+      await open();
+      await press('More actions');
+      await press(/^Share a board/);
+      expect(screen.getByText("We couldn't load your boards.")).toBeTruthy();
+      fail = false;
+      await press('Try again');
+      expect(screen.getByRole('radio', { name: 'Kitchen, 0 items' })).toBeTruthy();
+    });
+
+    it('sends a board: the share is posted and the card arrives in the thread', async () => {
+      boardsOn();
+      onShare = () => ({});
+      const CARD_MSG = msg(95, {
+        kind: 'board',
+        sender: 'me',
+        body: null,
+        card: {
+          board_id: B1,
+          title: 'Living room, Sector 56',
+          item_count: 9,
+          room_type: 'living',
+          cover: null,
+          share_id: id(900),
+          state: 'active',
+        },
+        created_at: new Date().toISOString(),
+      });
+      await open();
+      await press('More actions');
+      await press(/^Share a board/);
+      // Nothing is sent until a board is chosen and confirmed.
+      expect(screen.queryByRole('button', { name: 'Send board' })).toBeNull();
+      await press('Living room, Sector 56, 9 items', 'radio');
+      expect(screen.getByRole('radio', { name: 'Living room, Sector 56, 9 items' })).toBeChecked();
+      onPoll = () => page([CARD_MSG]);
+      await press('Send board');
+      expect(shares()).toHaveLength(1);
+      expect(shares()[0]![0]).toBe(`/boards/${B1}/shares`);
+      expect(shares()[0]![1]!.body).toEqual({ kind: 'conversation', conversation_id: CID });
+      expect(screen.getByText('Board shared with Ananya Sethi')).toBeTruthy();
+      expect(screen.queryByText('Choose a board')).toBeNull();
+      expect(screen.getByText('Living room, Sector 56')).toBeTruthy();
+    });
+
+    it('a refused share says why and keeps the sheet open', async () => {
+      boardsOn();
+      onShare = () =>
+        Promise.reject(apiError('BOARD_SHARE_TARGET_INVALID', 422, { reason: 'closed' }));
+      await open();
+      await press('More actions');
+      await press(/^Share a board/);
+      await press('Kitchen, 0 items', 'radio');
+      await press('Send board');
+      expect(screen.getByText('This conversation is closed.')).toBeTruthy();
+      expect(screen.getByText('Choose a board')).toBeTruthy();
+    });
+
+    it('a failed share shows the B-05 line', async () => {
+      boardsOn();
+      onShare = () => Promise.reject(apiError('INTERNAL', 503));
+      await open();
+      await press('More actions');
+      await press(/^Share a board/);
+      await press('Kitchen, 0 items', 'radio');
+      await press('Send board');
+      expect(
+        screen.getByText("We couldn't send the board. Check your connection and try again."),
+      ).toBeTruthy();
+    });
+  });
+
+  describe('professional', () => {
+    beforeEach(() => {
+      mockAuth.state = { kind: 'signed_in', me: PRO };
+      onDetail = () => detail({ counterpart: HO_CP });
+    });
+
+    it('the circle-plus "Tools" replaces the call link button', async () => {
+      await open();
+      expect(screen.getByRole('button', { name: 'Tools' })).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'Share a call link' })).toBeNull();
+    });
+
+    it('boards off: Tools holds the call link only, and no AI draft rows', async () => {
+      await open();
+      await press('Tools');
+      expect(screen.getByText('Add to this conversation')).toBeTruthy();
+      expect(menuRow(/^Share a call link, Paste a Google Meet or Zoom link$/)).toBeTruthy();
+      expect(menuRow(/^Share a board/)).toBeNull();
+      expect(screen.queryByText(/^Draft a /)).toBeNull();
+    });
+
+    it('AI on still draws no AI rows: drafting is not built', async () => {
+      onFlags = () => ({ ...BOARDS_ON, ai: true });
+      await open();
+      await press('Tools');
+      expect(screen.queryByText('Draft a client brief')).toBeNull();
+      expect(screen.queryByText('Draft a quotation')).toBeNull();
+      expect(screen.queryByText('Draft a client update')).toBeNull();
+    });
+
+    it('boards on: Share a board opens the picker', async () => {
+      boardsOn();
+      await open();
+      await press('Tools');
+      expect(menuRow(/^Share a board, Choose one of your boards$/)).toBeTruthy();
+      await press(/^Share a board/);
+      expect(screen.getByRole('radio', { name: 'Living room, Sector 56, 9 items' })).toBeTruthy();
+    });
+
+    it('a new enquiry: the board row waits for the first reply', async () => {
+      boardsOn();
+      onDetail = () => detail({ status: 'new', counterpart: HO_CP, can_decline: true });
+      await open();
+      await press('Tools');
+      expect(menuRow(/^Share a board/)).toBeDisabled();
+      expect(screen.getByText('You can share a board after your first reply.')).toBeTruthy();
+      expect(menuRow(/^Share a call link/)).toBeTruthy();
+    });
   });
 });

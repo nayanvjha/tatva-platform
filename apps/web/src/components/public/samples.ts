@@ -56,6 +56,7 @@ export const SAMPLE_PROFILE: ProfessionalProfile = {
   ],
   share_url: 'http://website.localhost:3001/professionals/sample-studio',
   viewer: null,
+  is_sample: false,
 };
 
 /** Eight photos with no files behind them: each box shows its alt text on the subtle ground. */

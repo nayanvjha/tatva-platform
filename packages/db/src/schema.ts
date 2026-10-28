@@ -553,6 +553,8 @@ export const professionals = pgTable('professionals', {
   ),
   firstReplyMedianS: integer('first_reply_median_s'),
   firstReplySampleSize: integer('first_reply_sample_size').notNull().default(0),
+  /** 0021 (first-open, D-FO-01): a labelled staging sample, written only by `sample-content`. */
+  isSample: boolean('is_sample').notNull().default(false),
   searchText: text('search_text').generatedAlwaysAs(
     sql`lower(display_name || ' ' || coalesce(business_name, ''))`,
   ),

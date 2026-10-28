@@ -260,6 +260,7 @@ export class IdeasService {
           ? { key: r.pair_key, role: r.pair_role, with_image_id: r.pair_with }
           : null,
       published_at: published.toISOString(),
+      is_sample: r.is_sample === true,
     };
   }
 

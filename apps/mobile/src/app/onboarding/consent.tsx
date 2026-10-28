@@ -1,12 +1,12 @@
 import { ConsentResult, LegalNoticeList, type LegalNotice } from '@tatva/contracts';
 import { IdempotencyKeys } from '@tatva/core';
 import { router } from 'expo-router';
-import { ChevronDown, ChevronUp, FilePen } from 'lucide-react-native';
+import { ChevronDown, ChevronUp } from 'lucide-react-native';
 import { useCallback, useEffect, useState } from 'react';
 import { BackHandler, Linking, Pressable, StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
 import { Checkbox } from '@/components/Choice';
-import { Divider, StatusPill } from '@/components/Display';
+import { Divider } from '@/components/Display';
 import { FieldMessage } from '@/components/FieldMessage';
 import { Dialog } from '@/components/Overlays';
 import { ProgressSteps } from '@/components/ProgressSteps';
@@ -35,6 +35,30 @@ const ROWS = [
   'How to withdraw or delete',
   'Grievance officer',
 ];
+/**
+ * Plain summaries shown while counsel's text is not final (first-open release, D5). Written from
+ * the settled parts of the website privacy notice (tatva-website `legal.privacy`) and the deploy
+ * record (D-RW-01, Singapore); nothing here goes beyond them. Counsel's summary replaces each one
+ * as soon as the notice stops being a placeholder (`rowText`).
+ */
+const SUMMARY: Record<string, string> = {
+  'What changed': 'We updated the notice. Please read each part again before you agree.',
+  'What we collect':
+    'Your name, mobile number, the area you choose, your boards and your messages. For professionals, also verification documents and portfolio photos.',
+  'Why we collect it':
+    'To run the app: show verified professionals, keep your boards and carry your messages. We do not sell personal data.',
+  'Who can see it':
+    'Your phone number is never shown to other members. Verification documents are opened only by the verification team, every view is recorded, and they never appear on a profile.',
+  'Where it is processed': "On Tatva's servers in Singapore.",
+  'How long we keep it':
+    'While your account is open. When you delete your account, some records are kept only for as long as the law requires.',
+  'How to withdraw or delete':
+    'You can withdraw a consent, turn off notifications and delete your account in Account, then Privacy.',
+  'Grievance officer':
+    "If a complaint isn't resolved in the app, you can write to our grievance officer. Their contact details will be published before launch.",
+};
+const SUMMARY_NOTE = 'Summary. The full notice is being finalised.'; // PROPOSED
+
 /** Seven row bars of the loading skeleton, widths as drawn. */
 const BONES = [40, 44, 34, 48, 40, 52, 36] as const;
 const CHANGED = 'What changed';
@@ -91,9 +115,11 @@ function NoticeRow({
           </Text>
         ) : (
           <View style={styles.counsel}>
-            <StatusPill tone="warning" icon={FilePen} label="Placeholder" />
-            <Text variant="small" tone="secondary">
-              [Counsel text: {title}. Not final.]
+            <Text variant="body" tone="secondary">
+              {SUMMARY[title] ?? ''}
+            </Text>
+            <Text variant="caption" tone="tertiary">
+              {SUMMARY_NOTE}
             </Text>
           </View>
         )
@@ -304,7 +330,6 @@ export default function ConsentScreen() {
 
   const privacy = notices.find((n) => n.kind === 'privacy');
   const terms = notices.find((n) => n.kind === 'terms');
-  const draft = notices.some((n) => n.is_placeholder);
   const rows = reconsent ? [CHANGED, ...ROWS] : ROWS;
   const toggle = (r: string) =>
     setOpen((o) => (o.includes(r) ? o.filter((x) => x !== r) : [...o, r]));
@@ -354,11 +379,6 @@ export default function ConsentScreen() {
         </>
       }
     >
-      {draft ? (
-        <View style={styles.start}>
-          <StatusPill tone="warning" icon={FilePen} label="Draft pending legal review" />
-        </View>
-      ) : null}
       <View>
         <Divider />
         {rows.map((r) => (
@@ -407,7 +427,6 @@ export default function ConsentScreen() {
 }
 
 const styles = StyleSheet.create({
-  start: { alignSelf: 'flex-start' },
   row: {
     minHeight: size.row,
     flexDirection: 'row',

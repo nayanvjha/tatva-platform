@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { useReducedMotion } from '@/lib/use-reduced-motion';
 import { color, radius, size, space } from '@/theme';
+import { SampleTag } from '../Display';
 import { IconButton } from '../IconButton';
 import { Text } from '../Text';
 import { AITagCorner } from './AITag';
@@ -41,6 +42,7 @@ export function IdeaTile({
   saved = false,
   saving = false,
   aiTag = false,
+  sample = false,
 }: {
   image: IdeaImage;
   /** "Bedroom": the room label. */
@@ -55,6 +57,8 @@ export function IdeaTile({
   saved?: boolean;
   saving?: boolean;
   aiTag?: boolean;
+  /** A staging sample professional's work (D-FO): a "Sample" tag on the photo. */
+  sample?: boolean;
 }) {
   const reduce = useReducedMotion();
   const [failed, setFailed] = useState(false);
@@ -104,6 +108,11 @@ export function IdeaTile({
             />
           )}
           {aiTag ? <AITagCorner /> : null}
+          {sample ? (
+            <View style={styles.sample} pointerEvents="none">
+              <SampleTag />
+            </View>
+          ) : null}
         </View>
         <View style={styles.caption}>
           <Text variant="caption" numberOfLines={1}>
@@ -138,6 +147,7 @@ const styles = StyleSheet.create({
     backgroundColor: color.bgSunken,
   },
   fill: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
+  sample: { position: 'absolute', left: space[8], bottom: space[8] },
   failed: {
     position: 'absolute',
     top: 0,

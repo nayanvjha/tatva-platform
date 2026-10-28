@@ -1,4 +1,4 @@
-import { Pressable, ScrollView, StyleSheet } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { color, radius, size, space } from '@/theme';
 import { Text } from '../Text';
 import { COPY, fmt } from './copy';
@@ -32,6 +32,8 @@ export function FilterChips({
   variant,
   maxSelected,
   hideZero = false,
+  disabled: allDisabled = false,
+  wrap = false,
 }: {
   chips: readonly FilterChipItem[];
   selected: readonly string[];
@@ -41,9 +43,49 @@ export function FilterChips({
   maxSelected?: number;
   /** Board item types: a chip with a count of zero is not shown. */
   hideZero?: boolean;
+  /** Offline: every chip is drawn disabled (C-01 offline; the screen says why once). */
+  disabled?: boolean;
+  /** Wrap onto lines instead of one scrolling row (the C-03 focus page and filter sheet). */
+  wrap?: boolean;
 }) {
   const full = maxSelected !== undefined && selected.length >= maxSelected;
   const shown = hideZero ? chips.filter((c) => c.count !== 0) : chips;
+  const chipViews = shown.map((chip) => {
+    const on = selected.includes(chip.id);
+    const disabled = allDisabled || (full && !on);
+    return (
+      <Pressable
+        key={chip.id}
+        accessibilityRole="button"
+        accessibilityLabel={fmt.chipLabel(chip.label, chip.count)}
+        accessibilityState={{ selected: on, disabled }}
+        disabled={disabled}
+        onPress={() => onToggle(chip.id)}
+        style={({ pressed }) => [
+          styles.chip,
+          on && styles.on,
+          disabled && styles.disabled,
+          pressed && !on && styles.pressed,
+        ]}
+      >
+        <Text
+          variant="label"
+          style={{
+            color: on ? color.selectedText : disabled ? color.textDisabled : color.textSecondary,
+          }}
+        >
+          {fmt.chipLabel(chip.label, chip.count)}
+        </Text>
+      </Pressable>
+    );
+  });
+  if (wrap) {
+    return (
+      <View accessibilityLabel={GROUP[variant]} style={styles.wrap}>
+        {chipViews}
+      </View>
+    );
+  }
   return (
     <ScrollView
       horizontal
@@ -51,45 +93,14 @@ export function FilterChips({
       accessibilityLabel={GROUP[variant]}
       contentContainerStyle={styles.row}
     >
-      {shown.map((chip) => {
-        const on = selected.includes(chip.id);
-        const disabled = full && !on;
-        return (
-          <Pressable
-            key={chip.id}
-            accessibilityRole="button"
-            accessibilityLabel={fmt.chipLabel(chip.label, chip.count)}
-            accessibilityState={{ selected: on, disabled }}
-            disabled={disabled}
-            onPress={() => onToggle(chip.id)}
-            style={({ pressed }) => [
-              styles.chip,
-              on && styles.on,
-              disabled && styles.disabled,
-              pressed && !on && styles.pressed,
-            ]}
-          >
-            <Text
-              variant="label"
-              style={{
-                color: on
-                  ? color.selectedText
-                  : disabled
-                    ? color.textDisabled
-                    : color.textSecondary,
-              }}
-            >
-              {fmt.chipLabel(chip.label, chip.count)}
-            </Text>
-          </Pressable>
-        );
-      })}
+      {chipViews}
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
   row: { gap: space[8], paddingHorizontal: size.gutter, alignItems: 'center' },
+  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space[8] },
   chip: {
     minHeight: size.chip,
     minWidth: size.target,

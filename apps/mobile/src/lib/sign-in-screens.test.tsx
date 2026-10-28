@@ -166,7 +166,7 @@ describe('A-02 Welcome', () => {
   it('Default: headline, line, two actions and the legal links', () => {
     show(<WelcomeScreen />);
     expect(screen.getByText('Find verified people\nfor your home.')).toBeTruthy();
-    expect(screen.getByText(/See their real work, collect ideas and shop/)).toBeTruthy();
+    expect(screen.getByText(/See their real work and collect ideas for your home/)).toBeTruthy();
     fireEvent.press(screen.getByRole('button', { name: 'Get started' }));
     expect(mockPush).toHaveBeenCalledWith('/sign-in');
     expect(screen.getByRole('link', { name: 'Terms' })).toBeTruthy();
@@ -578,10 +578,11 @@ describe('A-18 Consent and privacy notice', () => {
       return Promise.reject(new Error(`unexpected ${path}`));
     });
 
-  it('Default, rows collapsed: step, title, line, draft marker, seven rows, links, version', async () => {
+  it('Default, rows collapsed: step, title, line, seven rows, links, version', async () => {
     serve();
     show(<ConsentScreen />);
-    expect(await screen.findByText('Draft pending legal review')).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'What we collect' })).toBeTruthy();
+    expect(screen.queryByText('Draft pending legal review')).toBeNull();
     expect(screen.getByLabelText('Step 1 of 3')).toBeTruthy();
     expect(screen.getByText('Before we begin: how Tatva uses your information')).toBeTruthy();
     expect(screen.getByText(/Please read what we collect and why/)).toBeTruthy();
@@ -606,20 +607,22 @@ describe('A-18 Consent and privacy notice', () => {
     expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
   });
 
-  it('Rows open in place with the counsel placeholder', async () => {
+  it('Rows open in place with the plain summary while counsel text is a placeholder (D5)', async () => {
     serve();
     show(<ConsentScreen />);
     fireEvent.press(await screen.findByRole('button', { name: 'What we collect' }));
-    expect(screen.getByText('[Counsel text: What we collect. Not final.]')).toBeTruthy();
+    expect(screen.getByText(/Your name, mobile number, the area you choose/)).toBeTruthy();
     fireEvent.press(screen.getByRole('button', { name: 'Where it is processed' }));
-    expect(screen.getByText('[Counsel text: What we collect. Not final.]')).toBeTruthy();
-    expect(screen.getByText('[Counsel text: Where it is processed. Not final.]')).toBeTruthy();
+    expect(screen.getByText(/Your name, mobile number/)).toBeTruthy();
+    expect(screen.getByText("On Tatva's servers in Singapore.")).toBeTruthy();
+    expect(screen.getAllByText('Summary. The full notice is being finalised.')).toHaveLength(2);
+    expect(screen.queryByText(/\[Counsel text/)).toBeNull();
   });
 
   it('Checkbox not ticked: Agree stays enabled and says why', async () => {
     serve();
     show(<ConsentScreen />);
-    await screen.findByText('Draft pending legal review');
+    await screen.findByRole('button', { name: 'What we collect' });
     await press('Agree and continue');
     expect(screen.getByText('Tick the box to agree to the Terms of Use.')).toBeTruthy();
     expect(mockRequest).toHaveBeenCalledTimes(1);
@@ -674,7 +677,7 @@ describe('A-18 Consent and privacy notice', () => {
   it('Not now: the dialog; Go back stays, Leave declines and returns to Welcome', async () => {
     serve();
     show(<ConsentScreen />);
-    await screen.findByText('Draft pending legal review');
+    await screen.findByRole('button', { name: 'What we collect' });
     fireEvent.press(screen.getByRole('button', { name: 'Not now' }));
     expect(screen.getByText('Leave without an account?')).toBeTruthy();
     expect(
@@ -710,7 +713,7 @@ describe('A-18 Consent and privacy notice', () => {
     expect(screen.getByRole('button', { name: 'Not now' })).toBeTruthy();
     serve();
     await press('Try again');
-    expect(await screen.findByText('Draft pending legal review')).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'What we collect' })).toBeTruthy();
   });
 
   it('Notice updated while reading (409): the info banner and a cleared checkbox', async () => {
@@ -732,7 +735,7 @@ describe('A-18 Consent and privacy notice', () => {
   it('Offline: the loaded notice stays readable; Agree is off with its reason', async () => {
     serve();
     show(<ConsentScreen />);
-    await screen.findByText('Draft pending legal review');
+    await screen.findByRole('button', { name: 'What we collect' });
     goOffline();
     expect(screen.getByText('The notice you loaded stays readable.')).toBeTruthy();
     expect(screen.getByText("You're offline. Connect to read and accept the notice.")).toBeTruthy();
@@ -751,7 +754,7 @@ describe('A-18 Consent and privacy notice', () => {
     expect(
       screen.getByRole('button', { name: 'What changed' }).props.accessibilityState,
     ).toMatchObject({ expanded: true });
-    expect(screen.getByText('[Counsel text: What changed. Not final.]')).toBeTruthy();
+    expect(screen.getByText(/We updated the notice/)).toBeTruthy();
   });
 });
 

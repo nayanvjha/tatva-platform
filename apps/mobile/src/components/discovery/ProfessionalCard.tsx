@@ -3,7 +3,7 @@ import { MapPin } from 'lucide-react-native';
 import { useState } from 'react';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { color, radius, size, space } from '@/theme';
-import { VerifiedBadge } from '../Display';
+import { SampleTag, VerifiedBadge } from '../Display';
 import { Bone } from '../pro/parts';
 import { Text } from '../Text';
 import { monogram, repliesIn, shortList } from './copy';
@@ -71,7 +71,10 @@ export function ProfessionalCard({
       <Text variant="small" tone="secondary" numberOfLines={compact ? 1 : 2}>
         {shortList(trades, 3)}
       </Text>
-      <VerifiedBadge compact />
+      <View style={styles.marks}>
+        <VerifiedBadge compact />
+        {card.is_sample ? <SampleTag /> : null}
+      </View>
       {areas ? (
         <View style={styles.loc}>
           <MapPin
@@ -97,7 +100,7 @@ export function ProfessionalCard({
       ) : null}
     </>
   );
-  const label = `${card.display_name}, ${primary}, verified`;
+  const label = `${card.display_name}, ${primary}, verified${card.is_sample ? ', sample' : ''}`;
   const style = [styles.card, compact && styles.compact];
   if (!onPress) {
     return (
@@ -168,6 +171,7 @@ const styles = StyleSheet.create({
   coverSkeleton: { backgroundColor: color.bgSunken },
   image: { width: '100%', height: '100%' },
   loc: { flexDirection: 'row', alignItems: 'center', gap: space[8] },
+  marks: { flexDirection: 'row', alignItems: 'center', gap: space[8] },
   flex: { flex: 1 },
   tabular: { fontVariant: ['tabular-nums'] },
 });

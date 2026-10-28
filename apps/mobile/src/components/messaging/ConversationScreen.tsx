@@ -1,7 +1,7 @@
 import type { ConversationDetail, Message } from '@tatva/contracts';
 import { containsPhoneNumber } from '@tatva/core';
 import { router, useFocusEffect } from 'expo-router';
-import { Copy, Flag, MessageCircle, SearchX, Video } from 'lucide-react-native';
+import { Copy, Flag, MessageCircle, SearchX } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { refreshBell } from '@/lib/notifications';
 import { offerPushPrompt, setOpenThread } from '@/lib/push';
@@ -18,6 +18,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { track } from '@/lib/analytics';
 import { useAuth } from '@/lib/auth';
+import { useAppFlags } from '@/lib/boards';
 import { dayLabel, formatDay, formatTime } from '@/lib/dates';
 import { drafts, phoneNotice } from '@/lib/messaging';
 import { onSafetyChange } from '@/lib/safety';
@@ -27,7 +28,6 @@ import { AppBar } from '../AppBar';
 import { Button } from '../Button';
 import { ListRow, Tag } from '../Display';
 import { EmptyState } from '../EmptyState';
-import { IconButton } from '../IconButton';
 import { BottomSheet, useToast } from '../Overlays';
 import { Banner, ErrorState, Skeleton, useOffline } from '../States';
 import { Text } from '../Text';
@@ -35,10 +35,12 @@ import { firstName } from '../discovery/copy';
 import { MENU } from '../safety/copy';
 import { OverflowButton, OverflowMenu } from '../safety/OverflowMenu';
 import { useBlockReport } from '../safety/useBlockReport';
+import { BoardPickerSheet } from './BoardPickerSheet';
 import { CallLinkSheet, JoinCallDialog, type CallLinkOutcome } from './CallLink';
 import { Composer } from './Composer';
+import { ComposerMenu, ComposerMenuButton } from './ComposerMenu';
 import { ConversationHeader } from './ConversationHeader';
-import { BUBBLE, CARD, COMPOSER, DECLINE, DELIVERY, THREAD } from './copy';
+import { BUBBLE, CARD, COMPOSER, COMPOSER_MENU, DECLINE, DELIVERY, THREAD } from './copy';
 import { DeclineSheet } from './DeclineSheet';
 import { renderMessage, type RenderContext } from './MessageRenderer';
 import { PhoneNumberNotice } from './PhoneNumberNotice';
@@ -65,8 +67,9 @@ const SOURCES: readonly string[] = ['M-01', 'P-10', 'H-11', 'M-03'];
  * never moves under a reader who has scrolled up: a pill counts what arrived. Status lives in the
  * thread as a system line and in the composer's place as the read-only footer. Text only: links,
  * numbers and emails stay plain (MSG-016). A professional's new enquiry shows the context strip,
- * "Decline" and the helper until the first reply; the call link button sits in the professional's
- * composer only (P12, D-P12-06).
+ * "Decline" and the helper until the first reply. The composer's leading button opens "Add to
+ * this conversation" (Amendment A, D-NG-21): the professional's "Tools" with the call link (P12,
+ * D-P12-06) and a board, the homeowner's "More actions" with a board while `features.boards` is on.
  */
 export function ConversationScreen({ id, from }: { id: string; from: string | null }) {
   const { state } = useAuth();
@@ -229,6 +232,7 @@ function Loaded({
   toast: (text: string) => void;
 }) {
   const pro = viewer === 'professional';
+  const flags = useAppFlags();
   const cp = d.counterpart;
   const first = firstName(cp.kind === 'professional' ? cp.display_name : (cp.name ?? ''));
   const scroll = useRef<ScrollView>(null);
@@ -238,6 +242,8 @@ function Loaded({
   const [sheet, setSheet] = useState<
     | null
     | { kind: 'decline' }
+    | { kind: 'menu' }
+    | { kind: 'boards' }
     | { kind: 'link'; url?: string }
     | { kind: 'join'; url: string }
     | { kind: 'phone'; text: string }
@@ -367,6 +373,11 @@ function Loaded({
         : COMPOSER.rateLimited(THREAD.wait(waitS))
       : null;
 
+  // The menu holds the call link (professional) and a board (`features.boards`); with neither the
+  // button is not drawn, so a homeowner without boards keeps the field and Send only.
+  const hasMenu = pro || flags.boards;
+  const boardDisabledReason = newEnquiry ? COMPOSER_MENU.boardAfterReply : null;
+
   const onSubmitLink = async (url: string): Promise<CallLinkOutcome> => {
     const r = await thread.sendCallLink(url);
     if (r === 'ok') toEnd();
@@ -493,11 +504,10 @@ function Loaded({
               notice={notice}
               sendDisabled={offline || waitS > 0}
               leading={
-                pro ? (
-                  <IconButton
-                    icon={Video}
-                    label={COMPOSER.callLink}
-                    onPress={() => setSheet({ kind: 'link' })}
+                hasMenu ? (
+                  <ComposerMenuButton
+                    pro={pro}
+                    onPress={() => setSheet({ kind: 'menu' })}
                     disabled={offline}
                   />
                 ) : null
@@ -525,6 +535,31 @@ function Loaded({
           onSubmit={(reason, note) =>
             thread.decline(note ? { reason_code: reason, note } : { reason_code: reason })
           }
+        />
+      ) : null}
+      <ComposerMenu
+        visible={sheet?.kind === 'menu'}
+        pro={pro}
+        first={first}
+        boards={flags.boards}
+        boardDisabledReason={boardDisabledReason}
+        onClose={() => setSheet(null)}
+        onCallLink={() => setSheet({ kind: 'link' })}
+        onShareBoard={() => setSheet({ kind: 'boards' })}
+      />
+      {flags.boards ? (
+        <BoardPickerSheet
+          visible={sheet?.kind === 'boards'}
+          conversationId={id}
+          counterpartName={cp.kind === 'professional' ? cp.display_name : (cp.name ?? first)}
+          offline={offline}
+          onClose={() => setSheet(null)}
+          onSent={() => {
+            setSheet(null);
+            // The server inserted the card; the refresh brings it in like any other message.
+            thread.refresh();
+            toEnd();
+          }}
         />
       ) : null}
       {pro ? (

@@ -8,6 +8,7 @@ import { formatTime } from '@/lib/dates';
 import { markConversationRead, useInbox, type InboxFilter } from '@/lib/inbox';
 import { useProfessional } from '@/lib/professional';
 import { color, size, space } from '@/theme';
+import { useRootBar } from '../AccountAvatar';
 import { Button } from '../Button';
 import { Divider, FilterChip } from '../Display';
 import { EmptyState } from '../EmptyState';
@@ -38,6 +39,7 @@ export function InboxScreen({ onHold = false }: { onHold?: boolean }) {
   const me = state.kind === 'signed_in' ? state.me : null;
   const side = me?.active_role === 'professional' ? 'professional' : 'homeowner';
   const pro = side === 'professional';
+  const rootBar = useRootBar();
   const params = useLocalSearchParams<{ filter?: string }>();
   const asked: InboxFilter = params.filter === 'new' ? 'new' : 'all';
   const [filter, setFilter] = useState<InboxFilter>(asked);
@@ -155,7 +157,7 @@ export function InboxScreen({ onHold = false }: { onHold?: boolean }) {
   return (
     <Screen
       title={INBOX.title}
-      appBar={onHold ? { variant: 'back', onBack: () => router.back() } : undefined}
+      appBar={onHold ? { variant: 'back', onBack: () => router.back() } : rootBar}
       refreshing={inbox.refreshing}
       onRefresh={inbox.refresh}
     >
@@ -244,7 +246,8 @@ function ProEmpty() {
 
 const styles = StyleSheet.create({
   chips: { flexDirection: 'row', gap: space[8] },
-  // Rows run edge to edge like the sheet's ruled list.
+  // Rows run edge to edge on the page's ivory ground, ruled by hairlines, like the sheet's
+  // "ruled list on ivory" (no raised rows).
   list: {
     marginHorizontal: -size.gutter,
     borderTopWidth: size.hairline,

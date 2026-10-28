@@ -45,14 +45,21 @@ describe('BoardCard card variant', () => {
     expect(screen.getByText('Balcony · 1 item')).toBeTruthy();
   });
 
-  it('shows one tag only, and the AITag stays on the cover when shared and AI-made', () => {
+  it('shared and AI-made: the privacy line says Shared and the AI tag stays', () => {
     wrap(<BoardCard {...base} shared madeWithAi onPress={jest.fn()} />);
     expect(screen.getAllByText('Shared')).toHaveLength(1);
     expect(
-      screen.queryByText('Made with AI', { exact: true, includeHiddenElements: true }),
-    ).toBeTruthy();
-    // The corner chip is the only "Made with AI" element when "Shared" wins the tag slot.
-    expect(screen.getAllByLabelText('Made with AI')).toHaveLength(1);
+      screen.getAllByText('Made with AI', { exact: true, includeHiddenElements: true }).length,
+    ).toBeGreaterThanOrEqual(1);
+  });
+
+  it('prints the privacy line on every card, not only in the accessible name', () => {
+    const { rerender } = wrap(<BoardCard {...base} onPress={jest.fn()} />);
+    expect(screen.getByText('Private')).toBeTruthy();
+    rerender(<BoardCard {...base} shared onPress={jest.fn()} />);
+    expect(screen.getByText('Shared')).toBeTruthy();
+    rerender(<BoardCard {...base} unavailableOffline />);
+    expect(screen.queryByText('Private')).toBeNull();
   });
 
   it('tags an AI moodboard "Made with AI" on the cover and as the tag', () => {
@@ -142,6 +149,38 @@ describe('BoardCard row variant (C-04)', () => {
     fireEvent.press(
       screen.getByRole('button', { name: 'Save to Living room, Sector 56, 9 items' }),
     );
+    expect(onPress).not.toHaveBeenCalled();
+  });
+});
+
+describe('BoardCard checklist row (C-04)', () => {
+  const row = { ...base, variant: 'row' as const, meta: 'Living room, 9 items' };
+  it('is a checkbox named with its meta and whether the item is saved there', () => {
+    const onPress = jest.fn();
+    wrap(<BoardCard {...row} checked={false} reason="Same room as this idea" onPress={onPress} />);
+    const box = screen.getByRole('checkbox', {
+      name: 'Living room, Sector 56, Living room, 9 items, not saved here',
+    });
+    expect(box.props.accessibilityState).toMatchObject({ checked: false });
+    expect(screen.getByText('Same room as this idea')).toBeTruthy();
+    fireEvent.press(box);
+    expect(onPress).toHaveBeenCalledTimes(1);
+  });
+
+  it('checked fills the circle; pending swaps it for a spinner and blocks presses', () => {
+    const onPress = jest.fn();
+    const { rerender } = wrap(<BoardCard {...row} checked onPress={onPress} />);
+    expect(screen.getByTestId('board-check')).toBeTruthy();
+    rerender(<BoardCard {...row} checked pending onPress={onPress} />);
+    expect(screen.queryByTestId('board-check')).toBeNull();
+    fireEvent.press(screen.getByRole('checkbox'));
+    expect(onPress).not.toHaveBeenCalled();
+  });
+
+  it('disabled (offline) cannot be pressed', () => {
+    const onPress = jest.fn();
+    wrap(<BoardCard {...row} checked={false} disabled onPress={onPress} />);
+    fireEvent.press(screen.getByRole('checkbox'));
     expect(onPress).not.toHaveBeenCalled();
   });
 });

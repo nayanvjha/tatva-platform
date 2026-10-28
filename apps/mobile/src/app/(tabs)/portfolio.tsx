@@ -2,6 +2,7 @@ import { PORTFOLIO_LIMITS, type PortfolioProjectOwn } from '@tatva/contracts';
 import { uuidV4 } from '@tatva/core';
 import { router, useFocusEffect, type Href } from 'expo-router';
 import { useCallback, useRef, useState, type ReactNode } from 'react';
+import { Plus } from 'lucide-react-native';
 import { Linking, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppBar } from '@/components/AppBar';
@@ -33,6 +34,7 @@ import { chipState, useVerificationDashboard } from '@/lib/verification';
 import { VerificationChip } from '@/components/verification/VerificationChip';
 import { color, size, space } from '@/theme';
 import { useBellAction } from '@/components/notifications/useBellAction';
+import { useAccountAvatar } from '@/components/AccountAvatar';
 
 type Filter = 'all' | 'published' | 'draft' | 'hidden' | 'attention';
 
@@ -108,6 +110,7 @@ function openSupport() {
  */
 export default function PortfolioTab() {
   const bell = useBellAction();
+  const avatar = useAccountAvatar();
   const toast = useToast();
   const offline = useOffline();
   const role = useProfessionalRole();
@@ -222,10 +225,11 @@ export default function PortfolioTab() {
   }
 
   let body: ReactNode;
+  // The sheet's one primary action: filled, with the plus icon (pro-portfolio P-13).
   const addButton = (
     <Button
       label="Add project"
-      variant="secondary"
+      icon={Plus}
       size="sm"
       fullWidth={false}
       disabled={offline}
@@ -404,6 +408,7 @@ export default function PortfolioTab() {
       <AppBar
         variant="root"
         actions={[bell]}
+        avatar={avatar}
         trailing={
           chip ? (
             // The header verification chip opens P-11 (D-P7-21, D-P7-22).

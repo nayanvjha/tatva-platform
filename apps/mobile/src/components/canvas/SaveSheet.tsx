@@ -1,11 +1,14 @@
-import { Plus } from 'lucide-react-native';
-import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
-import { color, motion, radius, size, space } from '@/theme';
+import { ChevronLeft, CircleAlert, Info, Lock, Plus } from 'lucide-react-native';
+import { useState, type ReactNode } from 'react';
+import { Image, Pressable, StyleSheet, View } from 'react-native';
+import { color, radius, size, space } from '@/theme';
 import { Button } from '../Button';
+import { ListRow } from '../Display';
+import { IconButton } from '../IconButton';
 import { BottomSheet } from '../Overlays';
+import { SearchField } from '../SearchField';
 import { Select, type SelectOption } from '../Select';
-import { Banner } from '../States';
+import { Banner, Skeleton } from '../States';
 import { Text } from '../Text';
 import { TextField } from '../TextField';
 import { BoardCard, type BoardCover } from './BoardCard';
@@ -20,22 +23,37 @@ export interface BoardOption {
   thumbs?: readonly string[];
   /** The board is at its item limit (`{n}` from settings): the row is disabled. */
   full?: number;
-  /** The item is already on this board. */
+  /** The item is already on this board: the row is checked. */
   hasItem?: boolean;
+  /** A save or unsave on this board is in flight: the row shows a spinner. */
+  pending?: boolean;
 }
 
-/** What the last save did; null while the person is still choosing. */
-export type SaveSheetResult = 'saved' | 'duplicate' | 'error' | 'gone' | null;
+/**
+ * What the last write did; null while nothing has happened. `removed` is the last board
+ * unchecked, so the item is saved nowhere ("Not saved").
+ */
+export type SaveSheetResult = 'saved' | 'duplicate' | 'error' | 'gone' | 'removed' | null;
+
+/** Why the suggested board is suggested (`GET /boards/suggestion` reason). */
+export type SuggestionReason = 'same_room' | 'last_used' | 'none' | null;
+
+/** C-04 Default: one suggested row and three recent rows, then "All boards (n)". */
+const SHOWN = 4;
+const THUMB = space[48];
 
 /**
- * SaveSheet (component 69.19, prompt 60.4, resolution R2): one tap on a bookmark saves to the
- * suggested board and this sheet opens saying where, "Saved to {board}", with Change and Undo
- * (Undo lasts 4,000 ms). Change lists the boards, most recently used first, and the first row
- * creates one inline with a name and a room. A first-time person lands directly in the create
- * form, prefilled from the room. Duplicate board names are allowed (a helper notes it); saving
- * the same item twice says "Already on this board". A guest never sees a board list, only the
- * sign-in prompt. Offline disables every row with its reason. The sheet never has a public or
- * shared switch: sharing is B-05. The screen owns the data and the requests; this is the view.
+ * SaveSheet (component 69.19, prompt 60.4, tatva-canvas C-04): one tap on a bookmark saves to the
+ * suggested board and this sheet opens saying where. The head is the item's 48 thumbnail, a live
+ * status line ("Saved to Our bedroom", "Saved to Our bedroom and Lighting", "Not saved",
+ * "Saving") and a text button "Done". The body is a checklist: "Suggested" with its reason ("Same
+ * room as this idea"), "Recent boards", a "New board" row that opens the create form in place, and
+ * "All boards (n)" with a search when there are more boards than fit. Checking a row saves the
+ * item there too (an item may sit in several boards); unchecking removes it, so there is no Undo
+ * button here. A first-time person lands in the create form, prefilled from the room. Duplicate
+ * board names are allowed (a helper notes it). A guest sees only the sign-in prompt. Offline
+ * disables every row with its reason. The sheet never has a public or shared switch: sharing is
+ * B-05. The screen owns the data and the requests; this is the view.
  */
 export function SaveSheet({
   visible,
@@ -43,21 +61,22 @@ export function SaveSheet({
   guest = false,
   offline = false,
   suggestedBoard,
+  suggestionReason = null,
   savedBoard,
   boards,
   result = null,
+  item,
+  loading = false,
   roomOptions,
   defaultRoom,
   creating = false,
   boardLimitReached,
   onSave,
+  onUnsave,
   onCreateBoard,
-  onChange,
-  onUndo,
   onRetry,
   onSignIn,
   onOpenBoards,
-  undoMs = motion.toast,
   saveKey = '',
 }: {
   visible: boolean;
@@ -65,10 +84,16 @@ export function SaveSheet({
   guest?: boolean;
   offline?: boolean;
   suggestedBoard?: BoardOption | null;
-  /** The board the item was saved to, for "Saved to {board}". Defaults to the suggested board. */
+  /** Drawn under the suggested row: "Same room as this idea" or "The board you saved to last". */
+  suggestionReason?: SuggestionReason;
+  /** The board the last save went to; named when `result` is set and no row is checked. */
   savedBoard?: BoardOption | null;
   boards: readonly BoardOption[];
   result?: SaveSheetResult;
+  /** The thing being saved, for the head thumbnail. */
+  item?: { imageUrl?: string | null; title?: string | null };
+  /** Boards and where the item sits are still loading: the status reads "Saving". */
+  loading?: boolean;
   roomOptions: readonly SelectOption[];
   /** The room the first board starts with, "Bedroom": prefills the name and the Room field. */
   defaultRoom?: SelectOption;
@@ -76,173 +101,364 @@ export function SaveSheet({
   /** Number of boards when the person is at the limit `{n}`; undefined when there is room. */
   boardLimitReached?: number;
   onSave: (boardId: string) => void;
+  /** Unchecking a row; without it a checked row cannot be unchecked. */
+  onUnsave?: (boardId: string) => void;
   onCreateBoard: (name: string, roomType: string | null) => void;
+  /** Kept for callers of the R2 sheet; the checklist has no Change button. */
   onChange?: () => void;
+  /** Kept for callers of the R2 sheet; unchecking a row is the undo now. */
   onUndo?: () => void;
   onRetry?: () => void;
   onSignIn?: () => void;
   onOpenBoards?: () => void;
+  /** Kept for callers of the R2 sheet; unused. */
   undoMs?: number;
-  /** Changes with every save so the Undo window restarts. */
+  /** Changes with every save, so the sheet returns from the create form to the list. */
   saveKey?: string | number;
 }) {
-  const [view, setView] = useState<'auto' | 'choosing' | 'creating'>('auto');
+  const [view, setView] = useState<'list' | 'all' | 'creating'>('list');
   const [name, setName] = useState(defaultRoom?.label ?? '');
   const [room, setRoom] = useState<string | null>(defaultRoom?.value ?? null);
   const [touched, setTouched] = useState(false);
+  const [query, setQuery] = useState('');
+  const [ruleOpen, setRuleOpen] = useState(false);
   const [wasVisible, setWasVisible] = useState(visible);
-  const [expired, setExpired] = useState<string | null>(null);
 
   // A sheet that opens again starts fresh, with the first board named from the item's room
   // (state adjusted during render, the pattern ImageViewer uses).
   if (wasVisible !== visible) {
     setWasVisible(visible);
     if (visible) {
-      setView('auto');
+      setView('list');
       setTouched(false);
+      setQuery('');
+      setRuleOpen(false);
       setName(defaultRoom?.label ?? '');
       setRoom(defaultRoom?.value ?? null);
     }
   }
 
-  // A new save (from Change or the create form) shows its result again.
+  // A new save (from a row or the create form) shows the list again with the board checked.
   const [lastKey, setLastKey] = useState(saveKey);
   if (lastKey !== saveKey) {
     setLastKey(saveKey);
-    setView('auto');
+    setView('list');
   }
 
-  const first = boards.length === 0;
-  const auto: 'guest' | 'result' | 'creating' | 'choosing' = guest
-    ? 'guest'
-    : result
-      ? 'result'
-      : first
-        ? 'creating'
-        : 'choosing';
-  const shown = guest ? 'guest' : view === 'auto' ? auto : view;
+  const first = boards.length === 0 && !loading;
+  const shown = guest ? 'guest' : first ? 'first' : view;
 
-  // Undo is offered for 4,000 ms after a save (resolution R2). `saveKey` changes on every save.
-  const stamp = `${saveKey}|${savedBoard?.id ?? suggestedBoard?.id ?? ''}`;
-  useEffect(() => {
-    if (result !== 'saved') return undefined;
-    const t = setTimeout(() => setExpired(stamp), undoMs);
-    return () => clearTimeout(t);
-  }, [result, stamp, undoMs]);
-  const undoOpen = expired !== stamp;
+  // Where the item sits, as the rows read: the suggested board first, then list order. A caller
+  // of the R2 sheet that only says `result="saved"` still gets its board named.
+  const target = savedBoard ?? suggestedBoard ?? null;
+  const checked = boards.filter((b) => b.hasItem);
+  const named = [
+    ...checked.filter((b) => b.id === suggestedBoard?.id),
+    ...checked.filter((b) => b.id !== suggestedBoard?.id),
+  ];
+  if (named.length === 0 && (result === 'saved' || result === 'duplicate') && target) {
+    named.push(target);
+  }
+  const isChecked = (b: BoardOption) =>
+    !!b.hasItem || (checked.length === 0 && result === 'saved' && b.id === target?.id);
+  const busy = loading || boards.some((b) => b.pending);
 
   const trimmed = name.trim();
   const nameError = touched && trimmed.length === 0 ? COPY['C04.nameEmpty'] : null;
   const sameName = boards.some((b) => b.name.trim().toLowerCase() === trimmed.toLowerCase());
-  const title = shown === 'creating' && first ? COPY['C04.noBoards.title'] : COPY['C04.title'];
-
   const submit = () => {
     setTouched(true);
     if (trimmed.length === 0) return;
     onCreateBoard(trimmed, room);
   };
 
-  const target = savedBoard ?? suggestedBoard ?? null;
+  // ------------------------------------------------------------------------------------------
+  // Head: thumbnail, status, Done
 
-  return (
-    <BottomSheet visible={visible} onClose={onClose} title={title} dismissible={!creating}>
-      <View style={styles.body}>
-        {shown === 'guest' ? (
-          <View style={styles.block}>
-            <Text variant="body" tone="secondary">
-              {COPY['C04.guest']}
-            </Text>
-            <Button label={COPY['C04.signIn']} onPress={onSignIn ?? (() => undefined)} />
+  const failed = result === 'error' || result === 'gone';
+  let status: string;
+  let lead: string | null = null;
+  let sub: string | null = null;
+  if (guest) status = COPY['C04.guest'];
+  else if (result === 'error') status = COPY['C04.saveFailed'];
+  else if (result === 'gone') status = COPY['C04.itemGone'];
+  else if (named.length > 0) {
+    lead = COPY['C04.saved'];
+    status = fmt.boardNames(named.map((b) => b.name));
+    if (result === 'duplicate') sub = COPY['C04.alreadyOnBoard'];
+  } else if (busy) status = COPY['C04.saving'];
+  else if (result === 'removed') status = COPY['C04.notSaved'];
+  else if (first) {
+    status = COPY['C04.noBoards.title'];
+    sub = COPY['C04.noBoards.body'];
+  } else status = COPY['C04.title'];
+  const spoken = lead ? `${lead} ${status}` : status;
+
+  const header = (
+    <View style={styles.head}>
+      <View style={[styles.thumb, { width: THUMB, height: THUMB }]}>
+        {item?.imageUrl ? (
+          <Image
+            source={{ uri: item.imageUrl }}
+            style={{ width: THUMB, height: THUMB }}
+            resizeMode="cover"
+            accessible={false}
+            accessibilityIgnoresInvertColors
+          />
+        ) : null}
+      </View>
+      <View style={styles.headText}>
+        <View
+          style={styles.statusRow}
+          accessible
+          accessibilityRole="header"
+          accessibilityLiveRegion="polite"
+          accessibilityLabel={spoken}
+        >
+          {failed ? (
+            <CircleAlert
+              size={size.iconSm}
+              strokeWidth={size.iconStroke}
+              absoluteStrokeWidth
+              color={color.dangerText}
+            />
+          ) : null}
+          <Text variant="label" tone={failed ? 'danger' : 'primary'} style={styles.flex}>
+            {lead ? <Text variant="body">{`${lead} `}</Text> : null}
+            {status}
+          </Text>
+        </View>
+        {sub ? (
+          <Text variant="caption" tone="tertiary">
+            {sub}
+          </Text>
+        ) : null}
+        {result === 'error' && onRetry ? (
+          <View style={styles.start}>
+            <Button
+              label={COPY['C04.tryAgain']}
+              variant="tertiary"
+              size="sm"
+              fullWidth={false}
+              onPress={onRetry}
+            />
           </View>
         ) : null}
+      </View>
+      <Button
+        label={COPY['C04.done']}
+        variant="tertiary"
+        size="sm"
+        fullWidth={false}
+        disabled={creating}
+        onPress={onClose}
+      />
+    </View>
+  );
 
-        {offline && shown !== 'guest' ? (
-          <Banner tone="warning" title={COPY['C04.offline.banner']} />
-        ) : null}
+  // ------------------------------------------------------------------------------------------
+  // Rows
 
-        {shown === 'result' ? (
-          <View style={styles.block} accessibilityLiveRegion="polite">
-            {result === 'saved' ? (
-              <>
-                <Text variant="body">{fmt.savedTo(target?.name ?? '')}</Text>
-                <View style={styles.actions}>
-                  <Button
-                    label={COPY['C04.change']}
-                    variant="secondary"
-                    size="md"
-                    fullWidth={false}
-                    onPress={() => {
-                      onChange?.();
-                      setView('choosing');
-                    }}
-                  />
-                  {undoOpen ? (
-                    <Button
-                      label={COPY['C04.undo']}
-                      variant="tertiary"
-                      size="md"
-                      fullWidth={false}
-                      onPress={onUndo ?? (() => undefined)}
-                    />
-                  ) : null}
-                </View>
-              </>
-            ) : null}
-            {result === 'duplicate' ? (
-              <>
-                <Text variant="body">{COPY['C04.alreadyOnBoard']}</Text>
-                <Button label={COPY['C04.done']} size="md" fullWidth={false} onPress={onClose} />
-              </>
-            ) : null}
-            {result === 'error' ? (
-              <>
-                <Text variant="body" tone="danger">
-                  {COPY['C04.saveFailed']}
-                </Text>
-                <Button
-                  label={COPY['C04.tryAgain']}
-                  variant="secondary"
-                  size="md"
-                  fullWidth={false}
-                  onPress={onRetry ?? (() => undefined)}
-                />
-              </>
-            ) : null}
-            {result === 'gone' ? (
-              <>
-                <Text variant="body">{COPY['C04.itemGone']}</Text>
-                <Button label={COPY['C04.done']} size="md" fullWidth={false} onPress={onClose} />
-              </>
-            ) : null}
-          </View>
-        ) : null}
+  const rowFor = (b: BoardOption, reason?: string) => (
+    <BoardCard
+      key={b.id}
+      variant="row"
+      name={b.name}
+      itemCount={b.itemCount}
+      meta={fmt.boardRowMeta(b.roomLabel, b.itemCount)}
+      cover={b.cover}
+      thumbs={b.thumbs}
+      full={b.full}
+      checked={isChecked(b)}
+      pending={b.pending}
+      disabled={offline}
+      reason={reason}
+      onPress={isChecked(b) ? (onUnsave ? () => onUnsave(b.id) : undefined) : () => onSave(b.id)}
+    />
+  );
 
-        {shown === 'choosing' ? (
-          <View style={styles.block}>
-            {boardLimitReached !== undefined ? (
-              <Banner
-                tone="warning"
-                title={fmt.boardLimit(boardLimitReached)}
-                action={
-                  onOpenBoards ? (
-                    <Button
-                      label={COPY['C04.openBoards']}
-                      variant="tertiary"
-                      size="sm"
-                      fullWidth={false}
-                      onPress={onOpenBoards}
-                    />
-                  ) : undefined
-                }
+  const createOff = offline || boardLimitReached !== undefined;
+  const form = (
+    <View style={styles.block}>
+      <TextField
+        label={COPY['C04.boardName']}
+        value={name}
+        onChangeText={setName}
+        maxLength={60}
+        showCounter
+        error={nameError}
+        helper={sameName && trimmed ? fmt.duplicateName(trimmed) : undefined}
+      />
+      <Select
+        label={COPY['C04.room']}
+        value={room}
+        options={[...roomOptions]}
+        onChange={setRoom}
+        placeholder={COPY['C04.roomPlaceholder']}
+        optional
+      />
+      <View style={styles.privacy}>
+        <Lock
+          size={size.iconSm}
+          strokeWidth={size.iconStroke}
+          absoluteStrokeWidth
+          color={color.textTertiary}
+        />
+        <Text variant="caption" tone="tertiary">
+          {COPY['C04.onlyYou']}
+        </Text>
+      </View>
+      <Button
+        label={COPY['C04.createAndSave']}
+        loading={creating}
+        loadingLabel={COPY['C04.creating']}
+        disabled={offline}
+        reason={offline ? COPY['C04.offline.row'] : undefined}
+        onPress={submit}
+      />
+      <Button
+        label={COPY['C04.notNow']}
+        variant="tertiary"
+        disabled={creating}
+        onPress={first ? onClose : () => setView('list')}
+      />
+    </View>
+  );
+
+  const banners = (
+    <>
+      {offline ? <Banner tone="warning" title={COPY['C04.offline.banner']} /> : null}
+      {boardLimitReached !== undefined ? (
+        <Banner
+          tone="warning"
+          title={fmt.boardLimit(boardLimitReached)}
+          action={
+            onOpenBoards ? (
+              <Button
+                label={COPY['C04.openBoards']}
+                variant="tertiary"
+                size="sm"
+                fullWidth={false}
+                onPress={onOpenBoards}
               />
+            ) : undefined
+          }
+        />
+      ) : null}
+    </>
+  );
+
+  let body: ReactNode = null;
+  if (shown === 'guest') {
+    body = <Button label={COPY['C04.signIn']} onPress={onSignIn ?? (() => undefined)} />;
+  } else if (result === 'gone') {
+    body = null;
+  } else if (shown === 'first') {
+    body = (
+      <>
+        {banners}
+        {form}
+      </>
+    );
+  } else if (loading) {
+    body = (
+      <View style={styles.block} testID="save-sheet-loading">
+        <Skeleton lines={2} />
+        <Skeleton lines={2} />
+        <Skeleton lines={2} />
+      </View>
+    );
+  } else if (shown === 'all') {
+    const q = query.trim().toLowerCase();
+    const found = q ? boards.filter((b) => b.name.toLowerCase().includes(q)) : boards;
+    body = (
+      <>
+        <View style={styles.allHead}>
+          <IconButton
+            icon={ChevronLeft}
+            label={COPY['C04.backToSuggestions']}
+            onPress={() => setView('list')}
+          />
+          <Text variant="title3" accessibilityRole="header">
+            {fmt.allBoards(boards.length)}
+          </Text>
+        </View>
+        {banners}
+        <SearchField
+          value={query}
+          onChangeText={setQuery}
+          label={COPY['C04.findBoard']}
+          placeholder={COPY['C04.findBoard']}
+        />
+        <View style={styles.list}>
+          {found.map((b) => rowFor(b))}
+          {found.length === 0 ? (
+            <Text variant="small" tone="tertiary" style={styles.reasonLine}>
+              {COPY['C04.noMatch']}
+            </Text>
+          ) : null}
+        </View>
+      </>
+    );
+  } else {
+    const suggested = suggestedBoard
+      ? (boards.find((b) => b.id === suggestedBoard.id) ?? null)
+      : null;
+    const others = boards.filter((b) => b.id !== suggested?.id);
+    const slots = SHOWN - (suggested ? 1 : 0);
+    // Boards that hold the item always show, so nothing saved is hidden behind "All boards".
+    const recent = others.filter((b, i) => i < slots || isChecked(b));
+    const reason =
+      suggestionReason === 'same_room'
+        ? COPY['C04.reason.sameRoom']
+        : suggestionReason === 'last_used'
+          ? COPY['C04.reason.lastUsed']
+          : undefined;
+    body = (
+      <>
+        {banners}
+        {suggested ? (
+          <View style={styles.group}>
+            <View style={styles.eyebrowRow}>
+              <Text variant="eyebrow" tone="tertiary">
+                {COPY['C04.suggested']}
+              </Text>
+              <IconButton
+                icon={Info}
+                label={COPY['C04.suggestionInfo']}
+                iconSize={size.iconSm}
+                selected={ruleOpen}
+                onPress={() => setRuleOpen((o) => !o)}
+              />
+            </View>
+            {ruleOpen ? (
+              <Text variant="caption" tone="tertiary" style={styles.reasonLine}>
+                {COPY['C04.suggestionRule']}
+              </Text>
             ) : null}
+            {rowFor(suggested, reason)}
+          </View>
+        ) : null}
+        <View style={styles.group}>
+          {recent.length > 0 ? (
+            <Text variant="eyebrow" tone="tertiary" style={styles.eyebrow}>
+              {COPY['C04.recent']}
+            </Text>
+          ) : null}
+          {recent.map((b) => rowFor(b))}
+          {offline ? (
+            <Text variant="caption" tone="tertiary" style={styles.reasonLine}>
+              {COPY['C04.offline.row']}
+            </Text>
+          ) : null}
+          {view === 'creating' ? null : (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={COPY['C04.create']}
-              accessibilityState={{ disabled: offline || boardLimitReached !== undefined }}
-              disabled={offline || boardLimitReached !== undefined}
+              accessibilityLabel={COPY['C04.newBoard']}
+              accessibilityState={{ disabled: createOff }}
+              disabled={createOff}
               onPress={() => setView('creating')}
-              style={styles.createRow}
+              style={[styles.createRow, createOff && styles.off]}
             >
               <View style={styles.plus}>
                 <Plus
@@ -252,97 +468,73 @@ export function SaveSheet({
                   color={color.textPrimary}
                 />
               </View>
-              <Text variant="label">{COPY['C04.create']}</Text>
+              <Text variant="label">{COPY['C04.newBoard']}</Text>
             </Pressable>
-            {boards.map((b) => (
-              <View key={b.id}>
-                <BoardCard
-                  variant="row"
-                  name={b.name}
-                  itemCount={b.itemCount}
-                  roomLabel={b.roomLabel}
-                  cover={b.cover}
-                  thumbs={b.thumbs}
-                  full={b.full}
-                  saved={b.hasItem}
-                  selected={b.id === suggestedBoard?.id && !b.hasItem}
-                  onPress={offline ? undefined : () => onSave(b.id)}
-                />
-                {offline ? (
-                  <Text variant="caption" tone="tertiary" style={styles.reason}>
-                    {COPY['C04.offline.row']}
-                  </Text>
-                ) : null}
-              </View>
-            ))}
-            <Text variant="caption" tone="tertiary">
-              {COPY['C04.footer.private']}
-            </Text>
-          </View>
+          )}
+        </View>
+        {view === 'creating' ? form : null}
+        {boards.length > (suggested ? 1 : 0) + recent.length ? (
+          <ListRow
+            title={fmt.allBoards(boards.length)}
+            onPress={() => setView('all')}
+            disabled={offline}
+          />
         ) : null}
+        <Text variant="caption" tone="tertiary" style={styles.reasonLine}>
+          {COPY['C04.footer.private']}
+        </Text>
+      </>
+    );
+  }
 
-        {shown === 'creating' ? (
-          <View style={styles.block}>
-            {first ? (
-              <Text variant="body" tone="secondary">
-                {COPY['C04.noBoards.body']}
-              </Text>
-            ) : null}
-            <TextField
-              label={COPY['C04.boardName']}
-              value={name}
-              onChangeText={setName}
-              maxLength={60}
-              showCounter
-              error={nameError}
-              helper={sameName && trimmed ? fmt.duplicateName(trimmed) : undefined}
-            />
-            <Select
-              label={COPY['C04.room']}
-              value={room}
-              options={[...roomOptions]}
-              onChange={setRoom}
-              placeholder={COPY['C04.roomPlaceholder']}
-              optional
-            />
-            <Text variant="caption" tone="tertiary">
-              {COPY['C04.footer.private']}
-            </Text>
-            <Button
-              label={COPY['C04.createAndSave']}
-              loading={creating}
-              loadingLabel={COPY['C04.creating']}
-              disabled={offline}
-              reason={offline ? COPY['C04.offline.row'] : undefined}
-              onPress={submit}
-            />
-            {first ? (
-              <Button label={COPY['C04.notNow']} variant="tertiary" onPress={onClose} />
-            ) : (
-              <Button
-                label={COPY['C04.change']}
-                variant="tertiary"
-                onPress={() => setView('choosing')}
-              />
-            )}
-          </View>
-        ) : null}
-      </View>
+  return (
+    <BottomSheet
+      visible={visible}
+      onClose={onClose}
+      title={spoken}
+      header={header}
+      dismissible={!creating}
+    >
+      <View style={styles.body}>{body}</View>
     </BottomSheet>
   );
 }
 
 const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  // 48 thumbnail, status, Done (C-04 layout note).
+  head: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space[12],
+    paddingTop: space[8],
+    paddingBottom: space[16],
+    paddingLeft: size.gutter,
+    paddingRight: space[8],
+    borderBottomWidth: size.hairline,
+    borderBottomColor: color.borderSubtle,
+  },
+  thumb: { overflow: 'hidden', borderRadius: radius.tile, backgroundColor: color.bgSunken },
+  headText: { flex: 1, gap: space[2] },
+  statusRow: { flexDirection: 'row', alignItems: 'center', gap: space[8] },
+  start: { alignItems: 'flex-start' },
   body: { gap: space[16] },
   block: { gap: space[12] },
-  actions: { flexDirection: 'row', gap: space[8], flexWrap: 'wrap' },
+  group: { gap: space[4] },
+  list: { gap: space[4] },
+  eyebrowRow: { flexDirection: 'row', alignItems: 'center', marginVertical: -space[8] },
+  eyebrow: { paddingTop: space[8], paddingBottom: space[4] },
+  allHead: { flexDirection: 'row', alignItems: 'center', gap: space[4], marginLeft: -space[12] },
+  privacy: { flexDirection: 'row', alignItems: 'center', gap: space[8] },
   createRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: space[12],
     minHeight: size.row,
+    paddingVertical: space[4],
     paddingHorizontal: space[8],
   },
+  off: { opacity: 0.5 },
   plus: {
     width: space[56],
     height: space[56],
@@ -351,5 +543,5 @@ const styles = StyleSheet.create({
     borderRadius: radius.tile,
     backgroundColor: color.bgSunken,
   },
-  reason: { paddingHorizontal: space[8] },
+  reasonLine: { paddingHorizontal: space[8] },
 });

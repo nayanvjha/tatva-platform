@@ -42,6 +42,7 @@ export function BottomSheet({
   dismissible = true,
   notice,
   tabletPanel = false,
+  header,
 }: {
   visible: boolean;
   onClose: () => void;
@@ -53,6 +54,11 @@ export function BottomSheet({
   notice?: ReactNode;
   /** From 768 wide the sheet is a centred panel, max 640, no grab handle (A-07 tablet frame). */
   tabletPanel?: boolean;
+  /**
+   * Replaces the title row, for a sheet whose head is its own (C-04: thumbnail, live status and
+   * "Done"). The head must still offer a way out; `title` stays the sheet's accessible name.
+   */
+  header?: ReactNode;
 }) {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
@@ -84,6 +90,7 @@ export function BottomSheet({
             panel && styles.panel,
           ]}
           accessibilityViewIsModal
+          accessibilityLabel={header ? title : undefined}
         >
           {notice ? (
             <View style={styles.sheetNotice} pointerEvents="box-none">
@@ -91,12 +98,14 @@ export function BottomSheet({
             </View>
           ) : null}
           {panel ? null : <View style={styles.grab} />}
-          <View style={styles.sheetHeader}>
-            <Text variant="title3" accessibilityRole="header" style={styles.flex}>
-              {title}
-            </Text>
-            <IconButton icon={X} label="Close" onPress={onClose} disabled={!dismissible} />
-          </View>
+          {header ?? (
+            <View style={styles.sheetHeader}>
+              <Text variant="title3" accessibilityRole="header" style={styles.flex}>
+                {title}
+              </Text>
+              <IconButton icon={X} label="Close" onPress={onClose} disabled={!dismissible} />
+            </View>
+          )}
           <ScrollView contentContainerStyle={styles.sheetBody} keyboardShouldPersistTaps="handled">
             {children}
           </ScrollView>

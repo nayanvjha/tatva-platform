@@ -71,6 +71,7 @@ const PROJECT: PortfolioProjectPublic = {
   images: SAMPLE_IMAGES.slice(0, 2),
   cover_image_id: SAMPLE_IMAGES[0]!.id,
   viewer: null,
+  is_sample: false,
 };
 
 describe('titles and descriptions (SEO-003)', () => {

@@ -157,6 +157,7 @@ const PROFILE = {
     ],
   },
   first_reply_median_s: 3 * 3600,
+  is_sample: false,
   projects: [project(1, { ai_edited: true }), project(2)],
   share_url: 'https://tatva.example/professionals/kavya-rao',
   viewer: null as null | Record<string, unknown>,
@@ -461,6 +462,7 @@ describe('H-32 profile', () => {
       cover: null,
       verified_at: AT,
       first_reply_median_s: null,
+      is_sample: false,
     });
     show(<ProfileScreen />);
     await flush();
@@ -499,6 +501,7 @@ describe('H-32 profile', () => {
       team_size: null,
       business_name: null,
       first_reply_median_s: null,
+      is_sample: false,
     });
     show(<ProfileScreen />);
     await flush();

@@ -32,3 +32,19 @@ condition = "AND"
 regexTarget = "line"
 paths = ['''^apps/mobile/eas\.json$''']
 regexes = ['''"ascApiKeyIssuerId"\s*:''']
+
+[[allowlists]]
+# Saved Postgres query plans from the MB-5 load checks: "Sort Key: <column>" is plan output,
+# not a credential (first-open release, D-FO-07).
+description = "EXPLAIN plans in infra/load"
+paths = [
+  '''infra/load/explain-[a-z-]+\.txt$''',
+]
+
+[[allowlists]]
+# The before/after pairing key in the ideas e2e test is a fixed UUID, not a credential (D-FO-07).
+description = "pair_key UUID in the ideas e2e test"
+regexTarget = "line"
+regexes = [
+  '''pair_key = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'''',
+]

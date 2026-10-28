@@ -61,6 +61,7 @@ export const KIT_CARD: Card = {
   cover: null,
   verified_at: '2026-08-12T05:30:00.000Z',
   first_reply_median_s: 3 * 3600,
+  is_sample: false,
 };
 export const KIT_CHECKS: PublicCheck[] = [
   {

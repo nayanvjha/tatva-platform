@@ -195,6 +195,21 @@ describe('M-01 homeowner', () => {
     expect(q.get('limit')).toBe('20');
   });
 
+  it('rows sit on the ivory page ground and a long name wraps to two lines (A11Y-22)', async () => {
+    const long = 'Ananya Sethi Venkataraman Subramaniam of the Sethi Design Studio';
+    onList = () =>
+      page([row(1, { counterpart: { ...row(1).counterpart, display_name: long } as never })]);
+    show();
+    await flush();
+    expect(screen.getByText(long).props.numberOfLines).toBe(2);
+    const style = [screen.getByRole('button', { name: new RegExp(`^${long}`) }).props.style]
+      .flat(Infinity)
+      .filter(Boolean) as { backgroundColor?: string; minHeight?: number }[];
+    // The row's own style resolved (padding and height), with no ground of its own.
+    expect(style.some((s) => 'minHeight' in s)).toBe(true);
+    expect(style.some((s) => s.backgroundColor !== undefined)).toBe(false);
+  });
+
   it('first run: "No messages yet" with Discover professionals', async () => {
     show();
     await flush();

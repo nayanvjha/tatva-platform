@@ -7,6 +7,7 @@ import { HomeownerHome } from '@/components/home/HomeownerHome';
 import { ToastProvider } from '@/components/Overlays';
 import type * as ApiModule from '@/lib/api';
 import { resetAnalytics } from '@/lib/analytics';
+import { resetAppFlags } from '@/lib/boards';
 import { resetDiscoveryCache } from '@/lib/discovery';
 import { signInFlow } from '@/lib/sign-in-flow';
 
@@ -118,6 +119,7 @@ const card = (n: number) => ({
   cover: null,
   verified_at: '2026-08-12T05:30:00.000Z',
   first_reply_median_s: null,
+  is_sample: false,
 });
 const feed = (n: number, locality: typeof SECTOR56 | null = SECTOR56) => ({
   categories: TRADES,
@@ -128,6 +130,7 @@ const feed = (n: number, locality: typeof SECTOR56 | null = SECTOR56) => ({
   is_first_run: true,
 });
 let onHome: () => unknown;
+let flagsOn: { canvas: boolean; boards: boolean; canvas_prefs: boolean; ai: boolean };
 
 beforeEach(() => {
   mockRequest.mockReset();
@@ -139,6 +142,8 @@ beforeEach(() => {
   resetDiscoveryCache();
   resetAnalytics();
   signInFlow.reset();
+  resetAppFlags();
+  flagsOn = { canvas: false, boards: false, canvas_prefs: false, ai: false };
   onHome = () => feed(5);
   mockRequest.mockImplementation((path) => {
     if (path === '/home') {
@@ -155,6 +160,8 @@ beforeEach(() => {
         })),
       });
     if (path === '/locations') return Promise.resolve({ data: [] });
+    if (path === '/app/flags') return Promise.resolve(flagsOn);
+    if (path.startsWith('/notifications')) return Promise.resolve({ unread: 0, data: [] });
     if (path.startsWith('/professionals'))
       return Promise.resolve({ data: [], next_cursor: null, meta: null });
     if (path === '/events') return Promise.resolve({ results: [] });
@@ -191,14 +198,22 @@ const press = async (name: string | RegExp, role: 'button' | 'link' | 'search' =
   await flush();
 };
 
-describe('H-10 Home, basic face', () => {
-  it('default with an area: greeting, search, trades, a lead card and a rail, How Tatva works', async () => {
+describe('H-10 Home, door tiles (70.1)', () => {
+  it('default with an area: display greeting, the Professionals tile, one rail, How Tatva works', async () => {
     show(<HomeownerHome />);
     await flush();
     expect(screen.getByRole('header', { name: 'Hello, Ananya' })).toBeTruthy();
     expect(
       screen.getByText('Find a verified professional for your home in Gurugram.'),
     ).toBeTruthy();
+    expect(screen.getByLabelText('Explore Tatva')).toBeTruthy();
+    expect(
+      screen.getByRole('link', { name: /^Professionals\. Architects, designers/ }),
+    ).toBeTruthy();
+    // Canvas is off: no Canvas door, and no search field or trade row on Home (70.1).
+    expect(screen.queryByRole('link', { name: /^Canvas\./ })).toBeNull();
+    expect(screen.queryByRole('search')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Carpenter' })).toBeNull();
     expect(screen.getByText('Verified professionals near Sector 56')).toBeTruthy();
     expect(screen.getByText('They work in your area.')).toBeTruthy();
     expect(
@@ -206,16 +221,10 @@ describe('H-10 Home, basic face', () => {
     ).toHaveLength(5);
     expect(screen.getByLabelText('Verified professionals near Sector 56')).toBeTruthy();
     expect(screen.getByText('Our team checks every professional before they appear.')).toBeTruthy();
-    expect(screen.getByText('See their real work, then message them on Tatva.')).toBeTruthy();
     expect(screen.queryByText('Where is your home?')).toBeNull();
     expect(mockRequest.mock.calls.filter(([p]) => p === '/home')).toHaveLength(1);
-    await press('Search professionals', 'search');
-    expect(mockPush).toHaveBeenCalledWith({
-      pathname: '/discover/results',
-      params: { focus: '1' },
-    });
-    await press('Carpenter');
-    expect(mockNavigate).toHaveBeenLastCalledWith({ pathname: '/', params: { category: id(102) } });
+    await press(/^Professionals\./, 'link');
+    expect(mockNavigate).toHaveBeenLastCalledWith({ pathname: '/', params: {} });
     await press('See all');
     expect(mockNavigate).toHaveBeenLastCalledWith({ pathname: '/', params: {} });
     fireEvent.press(screen.getByRole('link', { name: 'Pro 1, Interior Designer, verified' }));
@@ -224,6 +233,34 @@ describe('H-10 Home, basic face', () => {
       params: { slug: 'pro-1', from: 'H-10' },
     });
     expect(screen.getByRole('button', { name: 'How verification works' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Notifications/ })).toBeTruthy();
+  });
+
+  it('Canvas on: the Canvas door at full width opens the Canvas tab, and the line names ideas', async () => {
+    flagsOn = { canvas: true, boards: true, canvas_prefs: false, ai: false };
+    show(<HomeownerHome />);
+    await flush();
+    expect(
+      screen.getByText('Find verified professionals and ideas for your home in Gurugram.'),
+    ).toBeTruthy();
+    await press(/^Canvas\. Real rooms by verified professionals/, 'link');
+    expect(mockNavigate).toHaveBeenLastCalledWith('/canvas');
+  });
+
+  it('a sample professional carries the Sample tag and its name says so', async () => {
+    onHome = () => ({
+      ...feed(3),
+      near_you: {
+        locality: SECTOR56,
+        professionals: [{ ...card(1), is_sample: true }, card(2), card(3)],
+      },
+    });
+    show(<HomeownerHome />);
+    await flush();
+    expect(
+      screen.getByRole('link', { name: 'Pro 1, Interior Designer, verified, sample' }),
+    ).toBeTruthy();
+    expect(screen.getAllByText('Sample')).toHaveLength(1);
   });
 
   it('no saved area: the area card, and the list for all of Gurugram', async () => {
@@ -249,46 +286,46 @@ describe('H-10 Home, basic face', () => {
     expect(screen.getByText('Here are verified professionals who work in Gurugram.')).toBeTruthy();
   });
 
-  it('one or two professionals: no rail and no See all', async () => {
+  it('one or two professionals: still the rail, without See all', async () => {
     onHome = () => feed(2);
     show(<HomeownerHome />);
     await flush();
     expect(screen.getAllByRole('link', { name: /^Pro / })).toHaveLength(2);
     expect(screen.queryByRole('button', { name: 'See all' })).toBeNull();
-    expect(screen.queryByLabelText('Verified professionals near Sector 56')).toBeNull();
+    expect(screen.getByLabelText('Verified professionals near Sector 56')).toBeTruthy();
   });
 
-  it('empty rail: still verifying near the area, with See all of Gurugram', async () => {
+  it('empty rail: the tiles stay; still verifying near the area, with See all of Gurugram', async () => {
     onHome = () => feed(0);
     show(<HomeownerHome />);
     await flush();
+    expect(screen.getByRole('link', { name: /^Professionals\./ })).toBeTruthy();
     expect(screen.getByText("We're still verifying professionals near Sector 56.")).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'See all' })).toBeNull();
     await press('See all of Gurugram');
     expect(mockNavigate).toHaveBeenCalledWith({ pathname: '/', params: { area: 'all' } });
   });
 
-  it('loading: the greeting and search are real; the rail waits', () => {
+  it('loading: the greeting and tiles are real; the rail waits', () => {
     onHome = () => new Promise(() => undefined);
     show(<HomeownerHome />);
     expect(screen.getByRole('header', { name: 'Hello, Ananya' })).toBeTruthy();
     expect(screen.getByLabelText('Loading professionals near you')).toBeTruthy();
-    expect(screen.getByRole('search', { name: 'Search professionals' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: /^Professionals\./ })).toBeTruthy();
   });
 
-  it('rail error: the rest stays, trades come from the category list, Try again reloads', async () => {
+  it('rail error: the tiles stay, Try again reloads', async () => {
     onHome = () => Promise.reject(new ApiError('INTERNAL_ERROR', 500, 'r'));
     show(<HomeownerHome />);
     await flush();
     expect(screen.getByText("We couldn't load professionals near you")).toBeTruthy();
-    expect(screen.getByText('You can still search for professionals.')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Carpenter' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: /^Professionals\./ })).toBeTruthy();
     onHome = () => feed(3);
     await press('Try again');
     expect(screen.getAllByRole('link', { name: /^Pro / })).toHaveLength(3);
   });
 
-  it('offline: the saved copy with its time; search waits for a connection', async () => {
+  it('offline: the saved copy with its time', async () => {
     const first = show(<HomeownerHome />);
     await flush();
     first.unmount();
@@ -298,10 +335,9 @@ describe('H-10 Home, basic face', () => {
     await flush();
     expect(screen.getAllByRole('link', { name: /^Pro / })).toHaveLength(5);
     expect(screen.getByText(/^Last updated \d{1,2}:\d{2} (am|pm)$/)).toBeTruthy();
-    expect(screen.getByText('Search needs a connection.')).toBeTruthy();
   });
 
-  it('blocks are ordered slots: search, area, trades, near you, how it works', async () => {
+  it('blocks are ordered slots: area, tiles, near you, how it works', async () => {
     mockAuth.state = {
       kind: 'signed_in',
       me: { ...ME, onboarding: { ...ME.onboarding, homeowner_done: false } },
@@ -309,19 +345,16 @@ describe('H-10 Home, basic face', () => {
     show(<HomeownerHome />);
     await flush();
     const text = screen.root
-      .findAll((n) => {
-        const t = n.type as unknown;
-        return t === 'Text' || (t === 'TextInput' && typeof n.props.placeholder === 'string');
-      })
+      .findAll((n) => (n.type as unknown) === 'Text')
       .map((n) => {
-        const c: unknown = n.props.children ?? n.props.placeholder;
+        const c: unknown = n.props.children;
         return Array.isArray(c) ? c.join('') : String(c);
       })
       .join('|');
     const at = (s: string) => text.indexOf(s);
-    expect(at('Search by name, trade or service')).toBeLessThan(at('Where is your home?'));
-    expect(at('Where is your home?')).toBeLessThan(at('Carpenter'));
-    expect(at('Carpenter')).toBeLessThan(at('Verified professionals near Sector 56'));
+    expect(at('Where is your home?')).toBeGreaterThan(-1);
+    expect(at('Where is your home?')).toBeLessThan(at('Professionals'));
+    expect(at('Professionals')).toBeLessThan(at('Verified professionals near Sector 56'));
     expect(at('Verified professionals near Sector 56')).toBeLessThan(at('How Tatva works'));
   });
 

@@ -3,6 +3,23 @@
  * Strings follow prompt 60; the ones prompt 60 does not give are marked PROPOSED for the design owner.
  */
 export const IDEAS = {
+  // C-01 hero and ordering line (tatva-canvas C-01 Default, F4 "How ideas are ordered")
+  heroEyebrow: 'Ideas from real homes',
+  heroTitle: 'Canvas',
+  heroBody:
+    'Rooms finished by verified professionals in Gurugram. Save what you like into boards, and message the person who made it.',
+  createBoard: 'Create a board',
+  heroOffline: 'Connect to continue.', // PROPOSED
+  orderLink: 'How ideas are ordered',
+  orderTitle: 'How ideas are ordered',
+  orderBody:
+    "Ideas show work only from professionals Tatva has verified. We show each project's main photo first, spread work across different professionals, and show newer work first. No one pays to appear higher, and saves never change the order.",
+  done: 'Done',
+  lastUpdated: (time: string) => `Last updated ${time}`, // PROPOSED
+  allRooms: 'All',
+  filters: 'Filters',
+  filtersSelected: (n: number) => `Filters, ${n} selected`,
+  searchOfflineShort: 'Connect to search.', // PROPOSED
   list: 'Ideas',
   listFor: (room: string) => `Ideas for ${room}`,
   room: 'Room',
@@ -61,6 +78,16 @@ export const IDEAS = {
   searchOffline: "You're offline. Search needs a connection.",
   understood: 'We understood',
   showingFor: (q: string) => `Showing ideas for ${q}`,
+  // PROPOSED (sheet frame "Filtered, no ideas")
+  showingWith: (n: number) => `Showing ideas with ${n} ${n === 1 ? 'filter' : 'filters'}`,
+  showIdeasUncounted: 'Show ideas',
+  findArea: 'Find an area',
+  closeFilters: 'Close',
+  // C-03 focus page (recent searches PROPOSED in the sheet)
+  recentTitle: 'Recent searches',
+  removeRecent: (q: string) => `Remove ${q}`,
+  clearRecent: 'Clear recent searches',
+  searchFailed: "We couldn't search right now. Try again.", // PROPOSED
   clearSearch: 'Clear search',
   removeChip: (label: string) => `Remove ${label}`,
   noResultsTitle: (q: string) => `No ideas match '${q}' yet.`,

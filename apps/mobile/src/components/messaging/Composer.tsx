@@ -10,8 +10,8 @@ export const MESSAGE_MAX = 4000;
 export const COUNTER_FROM = 3500;
 
 /**
- * The composer (kit `textarea`, 51.5): one row of an optional leading button (the
- * professional's call link until the A1 Tools menu, D-P12-06), the field and Send (44 by 44).
+ * The composer (kit `textarea`, 51.5): one row of an optional leading button (the Amendment A
+ * menu, "Tools" or "More actions", D-NG-21), the field and Send (44 by 44).
  * No attach, camera, emoji or voice. The field grows from one line to six; Send is the button
  * and Return adds a line. The counter shows from 3,500 (D-P9-34) and the field stops at 4,000.
  * When sending is paused (offline, the hourly limit) the reason sits above and the draft stays.

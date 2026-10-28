@@ -6,6 +6,9 @@
 
 export const PROFILE = {
   verified: 'Verified',
+  /** First-open (D-FO-01): staging sample professionals are always labelled. */
+  sample: 'Sample',
+  sampleLong: 'Sample profile for testing. Not a real professional.',
   category: 'Category',
   worksIn: 'Works in',
   experience: 'Experience',

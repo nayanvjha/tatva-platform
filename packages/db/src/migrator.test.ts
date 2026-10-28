@@ -47,6 +47,7 @@ describe('migrations', () => {
       '0020',
       '0021',
       '0022',
+      '0023',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });
@@ -1809,7 +1810,7 @@ describe('ai platform migration (0020, MB-8)', () => {
   });
 });
 
-describe('0021 admin operations (P14)', () => {
+describe('0022 admin operations (P14)', () => {
   const priv = async (role: string, table: string, privilege: string) => {
     const [row] = await temp.sql<{ ok: boolean }[]>`
       SELECT has_table_privilege(${role}, ${table}, ${privilege}) AS ok`;
@@ -1852,7 +1853,7 @@ describe('0021 admin operations (P14)', () => {
   });
 });
 
-describe('0022 moderation targets (P14)', () => {
+describe('0023 moderation targets (P14)', () => {
   it('lets a moderation action name a board or an AI output', async () => {
     const rows = await temp.sql<{ v: string }[]>`
       SELECT unnest(enum_range(NULL::moderation_target))::text AS v`;

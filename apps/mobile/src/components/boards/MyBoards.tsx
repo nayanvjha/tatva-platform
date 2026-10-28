@@ -1,15 +1,15 @@
 import { BoardDetail, type BoardCard as BoardCardData, type BoardList } from '@tatva/contracts';
 import { ROOM_LABEL } from '@tatva/core';
 import { router, useFocusEffect } from 'expo-router';
-import { Pencil, Plus, Share2, Trash2 } from 'lucide-react-native';
+import { LogIn, Pencil, Plus, Share2, Trash2 } from 'lucide-react-native';
 import { useCallback, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Image, StyleSheet, View } from 'react-native';
 import { useAuth } from '@/lib/auth';
 import { boardCacheKey, coverOf, loadBoardList, type Cached } from '@/lib/boards';
 import { formatTime } from '@/lib/dates';
 import { readCache } from '@/lib/offline-cache';
 import { signInFlow } from '@/lib/sign-in-flow';
-import { space } from '@/theme';
+import { color, radius, size, space } from '@/theme';
 import { Button } from '../Button';
 import { BoardCard } from '../canvas/BoardCard';
 import { COPY } from '../canvas/copy';
@@ -19,6 +19,7 @@ import { Text } from '../Text';
 import { BOARDS } from './copy';
 import { DeleteBoardDialog } from './DeleteBoardDialog';
 import { useScreenViewed } from '@/lib/analytics';
+import examplePhoto from '../../../assets/boards/example-real-work.jpg';
 
 type Load =
   | { kind: 'loading' }
@@ -34,13 +35,17 @@ export function useReadOnlyBoards(): boolean {
 }
 
 /**
- * B-01 My boards (prompt 61.1): every board the person owns, last edited first, two columns of
- * covers. Guest, loading, first-time empty, error, refresh failed with the last copy, offline
- * (boards never opened here say "Not available offline" and do not open) and suspended read-only.
- * Reloads on focus. Long press, or the card's "More actions", opens Rename and edit, Share and
- * Delete board.
+ * B-01 My boards (prompt 61.1, tatva-boards B-01): every board the person owns, last edited
+ * first, two columns of covers under one header row ("Your boards", the count and a small
+ * "Create a board"). Guest and first-time use the Canvas hero idiom: eyebrow, the large Spectral
+ * line, one bronze button and "Browse ideas"; first-time adds three illustrative, untappable
+ * example tiles (a real-work photo, a colour, a note). Loading draws six card skeletons. Error,
+ * refresh failed with the last copy, offline (boards never opened here say "Not available
+ * offline" and do not open) and suspended read-only. Reloads on focus. Long press, or the card's
+ * "More actions", opens Rename and edit, Share and Delete board. `onBrowseIdeas` is the Canvas
+ * tab's switch to its Ideas segment; without it "Browse ideas" is not drawn.
  */
-export function MyBoards() {
+export function MyBoards({ onBrowseIdeas }: { onBrowseIdeas?: () => void } = {}) {
   useScreenViewed('B-01');
   const { state } = useAuth();
   const guest = state.kind !== 'signed_in';
@@ -77,9 +82,21 @@ export function MyBoards() {
 
   useFocusEffect(reload);
 
+  const browse = onBrowseIdeas ? (
+    <View style={styles.start}>
+      <Button
+        label={COPY['B01.empty.browse']}
+        variant="tertiary"
+        size="md"
+        fullWidth={false}
+        onPress={onBrowseIdeas}
+      />
+    </View>
+  ) : null;
+
   if (guest) {
     return (
-      <View style={styles.block}>
+      <View style={styles.hero}>
         <Text variant="eyebrow" tone="tertiary">
           {COPY['B01.empty.eyebrow']}
         </Text>
@@ -87,15 +104,17 @@ export function MyBoards() {
           {COPY['B01.empty.title']}
         </Text>
         <Text variant="body" tone="secondary">
-          {COPY['C04.guest']}
+          {COPY['B01.guest.body']}
         </Text>
         <Button
           label={COPY['B01.guest.signIn']}
+          icon={LogIn}
           onPress={() => {
             signInFlow.startGated(COPY['C04.guest'], '/canvas');
             router.push('/sign-in');
           }}
         />
+        {browse}
       </View>
     );
   }
@@ -103,9 +122,10 @@ export function MyBoards() {
   if (load.kind === 'loading') {
     return (
       <View style={styles.grid} accessibilityLabel={BOARDS.loading} testID="boards-loading">
-        {[0, 1, 2, 3].map((i) => (
+        {[0, 1, 2, 3, 4, 5].map((i) => (
           <View key={i} style={styles.cell}>
-            <Skeleton preset="image" />
+            <View style={styles.coverSkeleton} />
+            <Skeleton lines={2} />
           </View>
         ))}
       </View>
@@ -124,7 +144,7 @@ export function MyBoards() {
 
   if (boards.length === 0) {
     return (
-      <View style={styles.block}>
+      <View style={styles.hero}>
         {readOnly ? <RestrictedNotice kind="suspended" detail={BOARDS.suspended} /> : null}
         <Text variant="eyebrow" tone="tertiary">
           {COPY['B01.empty.eyebrow']}
@@ -143,6 +163,8 @@ export function MyBoards() {
             reason={offline ? BOARDS.createOffline : undefined}
           />
         )}
+        {browse}
+        <ExampleTiles />
       </View>
     );
   }
@@ -166,24 +188,29 @@ export function MyBoards() {
         />
       ) : null}
       <View style={styles.header}>
-        <Text variant="eyebrow" tone="tertiary" style={styles.flex}>
+        <Text variant="eyebrow" tone="tertiary">
           {BOARDS.yourBoards}
         </Text>
-        <Text variant="caption" tone="tertiary">
+        <Text variant="caption" tone="tertiary" style={styles.flex}>
           {boards.length === 1 ? '1 board' : `${boards.length} boards`}
         </Text>
+        {readOnly ? null : (
+          <Button
+            label={BOARDS.create}
+            icon={Plus}
+            variant="secondary"
+            size="sm"
+            fullWidth={false}
+            onPress={create}
+            disabled={offline}
+          />
+        )}
       </View>
-      {readOnly ? null : (
-        <Button
-          label={BOARDS.create}
-          icon={Plus}
-          variant="secondary"
-          size="md"
-          onPress={create}
-          disabled={offline}
-          reason={offline ? BOARDS.createOffline : undefined}
-        />
-      )}
+      {offline && !readOnly ? (
+        <Text variant="caption" tone="tertiary">
+          {BOARDS.createOffline}
+        </Text>
+      ) : null}
       {list.fromCache ? (
         <Text variant="caption" tone="tertiary">
           {BOARDS.lastUpdated(formatTime(list.loadedAt))}
@@ -263,9 +290,76 @@ export function MyBoards() {
   );
 }
 
+/**
+ * The three illustrative tiles under the first-time line (tatva-boards "B-01 / First time"): what
+ * a board holds, not tappable and hidden from screen readers, which already have the line.
+ */
+function ExampleTiles() {
+  return (
+    <View
+      style={styles.examples}
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      testID="boards-examples"
+    >
+      <View style={styles.example}>
+        <View style={styles.exampleTile}>
+          <Image source={examplePhoto} style={styles.examplePhoto} resizeMode="cover" />
+        </View>
+        <Text variant="caption" tone="tertiary">
+          {BOARDS.exampleWork}
+        </Text>
+      </View>
+      <View style={styles.example}>
+        <View style={[styles.exampleTile, styles.exampleSwatch]} />
+        <Text variant="caption" tone="tertiary">
+          {BOARDS.exampleColours}
+        </Text>
+      </View>
+      <View style={styles.example}>
+        <View style={[styles.exampleTile, styles.exampleNote]}>
+          <Text variant="caption" numberOfLines={4}>
+            {BOARDS.exampleNote}
+          </Text>
+        </View>
+        <Text variant="caption" tone="tertiary">
+          {BOARDS.exampleNotes}
+        </Text>
+      </View>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   block: { gap: space[16] },
-  header: { flexDirection: 'row', alignItems: 'center' },
+  hero: { gap: space[12], paddingTop: space[8] },
+  start: { alignItems: 'flex-start' },
+  header: { flexDirection: 'row', alignItems: 'center', gap: space[8], flexWrap: 'wrap' },
+  coverSkeleton: {
+    width: '100%',
+    aspectRatio: 4 / 5,
+    borderRadius: radius.img,
+    backgroundColor: color.bgSunken,
+  },
+  examples: { flexDirection: 'row', gap: space[12], paddingTop: space[8] },
+  example: { flex: 1, gap: space[8], minWidth: 0 },
+  exampleTile: {
+    width: '100%',
+    aspectRatio: 1,
+    borderRadius: radius.img,
+    overflow: 'hidden',
+    backgroundColor: color.bgSunken,
+  },
+  // A bundled image carries its pixel size, so it is pinned to the tile.
+  examplePhoto: { position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' },
+  // The "Limewash sand" example swatch is chalk-3, the token behind bg.sunken.
+  exampleSwatch: { backgroundColor: color.bgSunken },
+  exampleNote: {
+    padding: space[8],
+    backgroundColor: color.surfaceCard,
+    borderWidth: size.hairline,
+    borderColor: color.borderDefault,
+  },
   flex: { flex: 1 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', columnGap: space[12], rowGap: space[24] },
   cell: { width: '48%', gap: space[4] },

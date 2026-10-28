@@ -161,6 +161,7 @@ export function SharedBoardScreen({
       <BoardItemTile
         item={item}
         width={width}
+        noteCaption={ownerName ? BOARDS.ownerNote(ownerName) : COPY['B02.note.label']}
         onOpen={
           item.idea
             ? () =>

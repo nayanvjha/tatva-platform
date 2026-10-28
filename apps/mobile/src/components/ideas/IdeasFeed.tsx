@@ -1,11 +1,22 @@
-import type { Idea, IdeaList, RoomType, Style } from '@tatva/contracts';
+import type { Idea, IdeaList, IdeasSearchFilters, RoomType, Style } from '@tatva/contracts';
 import { ROOM_LABEL } from '@tatva/core';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
-import { Search } from 'lucide-react-native';
+import {
+  StyleSheet,
+  View,
+  type LayoutChangeEvent,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+} from 'react-native';
+import { SlidersHorizontal } from 'lucide-react-native';
 import { Button } from '@/components/Button';
+import { RemovableChip } from '@/components/Display';
+import { IconButton } from '@/components/IconButton';
+import { SearchField } from '@/components/SearchField';
+import { useOffline } from '@/components/States';
 import { Text } from '@/components/Text';
+import { CanvasHero } from '@/components/canvas/CanvasHero';
 import { FilterChips } from '@/components/canvas/FilterChips';
 import { IdeaTile } from '@/components/canvas/IdeaTile';
 import { MasonryGrid, type MasonryItem, type MasonryStatus } from '@/components/canvas/MasonryGrid';
@@ -25,18 +36,27 @@ import {
 import { NetworkError } from '@/lib/api';
 import {
   appendPage,
+  appliedChips,
+  feedQueryFor,
+  filterCount,
   ideasApi,
   ideasSearchSession,
+  isFilterOnly,
   loadFirstPage,
+  removeApplied,
   tileUri,
-  withoutChip,
   type IdeaQuery,
   type IdeasSearchState,
 } from '@/lib/ideas';
-import { color, radius, size, space } from '@/theme';
+import { color, size, space } from '@/theme';
 import { IDEAS } from './copy';
+import { FilterSheet } from './FilterSheet';
+import { OrderLine } from './OrderLine';
 
 const ROOMS = Object.keys(ROOM_LABEL) as RoomType[];
+const ALL = 'all';
+/** Scroll distance that counts as a direction change for the sticky chip row. */
+const SCROLL_SLOP = 4;
 
 /** "Kavya Rao" to "Kavya R." (prompt 61 short-name rule). */
 export function shortName(name: string): string {
@@ -46,15 +66,32 @@ export function shortName(name: string): string {
 }
 
 /**
- * C-01 Ideas feed (MB-4, prompt 60 section 60.5): the masonry grid of eligible photos in the
- * published order, room chips (one at a time), style chips only while a style is active and the
- * supply is not thin, a designed end of feed, the thin-supply notice, error and offline states.
- * The next page is asked for about two screens early (the grid's end threshold). Save opens C-04
- * while boards are on; otherwise tiles carry no save control. `top` (the tab's title and segment
- * control) scrolls with the feed, since the feed is the screen's one list.
+ * C-01 Ideas feed (MB-4, prompt 60 section 60.5; tatva-canvas C-01): with `hero` the editorial
+ * hero and its rule, then the Ideas and Boards `segments`, the search row with the Filters button
+ * and its count badge, the results summary of an active search, room chips starting with "All"
+ * (one room at a time), style chips only while a style is active and the supply is not thin, the
+ * "How ideas are ordered" line, then the masonry grid of eligible photos in the published order
+ * with a designed end of feed, the thin-supply notice, error and offline states. The next page is
+ * asked for about two screens early (the grid's end threshold). Save opens C-04 while boards are
+ * on; otherwise tiles carry no save control.
+ *
+ * The feed is the screen's one list, so the hero scrolls with it. Once the segments reach the top
+ * a pinned copy of the segments and search row takes their place (the sheet's sticky block, kept
+ * outside the windowed list so it stays robust); the room chips join it on any upward scroll and
+ * leave on the way down. `onStuckChange` tells the tab, whose AppBar then gains its rule and the
+ * word "Canvas". Offline the hero actions, search, filters and chips are disabled with a reason.
  */
-export function IdeasFeed({ top }: { top?: ReactNode } = {}) {
+export function IdeasFeed({
+  hero = false,
+  segments,
+  onStuckChange,
+}: {
+  hero?: boolean;
+  segments?: ReactNode;
+  onStuckChange?: (stuck: boolean) => void;
+} = {}) {
   const flags = useAppFlags();
+  const connOffline = useOffline();
   useScreenViewed('C-01');
   const { state: auth } = useAuth();
   const prefs = usePreferences(auth.kind === 'signed_in' ? auth.me.active_role : null);
@@ -74,7 +111,17 @@ export function IdeasFeed({ top }: { top?: ReactNode } = {}) {
   const [cursor, setCursor] = useState<string | null>(null);
   const [status, setStatus] = useState<MasonryStatus>('loading');
   const [offline, setOffline] = useState(false);
+  const [cachedAt, setCachedAt] = useState<string | null>(null);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [stuck, setStuck] = useState(false);
+  const [chipsUp, setChipsUp] = useState(false);
+  const stickAt = useRef(0);
+  const lastY = useRef(0);
   const loading = useRef(false);
+  /** Each first-page load takes a number; an answer for an older one is dropped (filters moved on). */
+  const seq = useRef(0);
+  /** Bumped by every restart, so a restart always reloads, even when the query did not change. */
+  const [reloadKey, setReloadKey] = useState(0);
   const saver = useSaveToBoard('/canvas');
   const [search, setSearch] = useState<IdeasSearchState | null>(ideasSearchSession.get());
   useEffect(
@@ -83,15 +130,22 @@ export function IdeasFeed({ top }: { top?: ReactNode } = {}) {
         // A new search or a cleared one starts again from the skeleton (set in the event).
         setStatus('loading');
         setItems([]);
+        setStuck(false);
+        setReloadKey((k) => k + 1);
         setSearch(next);
       }),
     [],
   );
 
   // MB-7: preferences narrow the feed (prefs=1); room and style chips still filter on top.
+  // A filters-only search (no text) is read from the feed: POST /ideas/search needs text.
+  const textSearch = search && !isFilterOnly(search) ? search : null;
   const query: IdeaQuery = useMemo(
-    () => ({ rooms: room ? [room] : [], styles: styleSlugs, prefs: prefs.active }),
-    [room, styleSlugs, prefs.active],
+    () =>
+      search && isFilterOnly(search)
+        ? feedQueryFor(search.filters)
+        : { rooms: room ? [room] : [], styles: styleSlugs, prefs: prefs.active },
+    [search, room, styleSlugs, prefs.active],
   );
 
   useEffect(() => {
@@ -103,13 +157,20 @@ export function IdeasFeed({ top }: { top?: ReactNode } = {}) {
   }, [prefs.enabled, prefStyles]);
 
   const load = useCallback(() => {
+    const mine = ++seq.current;
+    const current = () => mine === seq.current;
+    // Only the newest load may clear the flag; an older call finishing late leaves it alone.
+    const done = () => {
+      if (current()) loading.current = false;
+    };
     loading.current = true;
-    if (search) {
+    if (textSearch) {
       // A search (MB-5): pages come from POST /ideas/search with the cursor in the body.
       return ideasApi
-        .search(search.q, search.filters)
+        .search(textSearch.q, textSearch.filters)
         .then(
           (r) => {
+            if (!current()) return;
             setItems(r.data);
             setMeta({
               thin_supply: false,
@@ -122,17 +183,17 @@ export function IdeasFeed({ top }: { top?: ReactNode } = {}) {
             setStatus(r.data.length === 0 ? 'empty' : r.next_cursor ? 'loaded' : 'end');
           },
           (err: unknown) => {
+            if (!current()) return;
             setOffline(err instanceof NetworkError);
             setStatus('error');
           },
         )
-        .finally(() => {
-          loading.current = false;
-        });
+        .finally(done);
     }
     return loadFirstPage(query)
       .then(
         (first) => {
+          if (!current()) return;
           setItems(first.value.data);
           setMeta(first.value.meta);
           if (!first.fromCache) {
@@ -147,28 +208,30 @@ export function IdeasFeed({ top }: { top?: ReactNode } = {}) {
           }
           setCursor(first.fromCache ? null : first.value.next_cursor);
           setOffline(first.fromCache);
+          setCachedAt(first.fromCache ? first.loadedAt : null);
           setStatus(
             first.value.data.length === 0 ? 'empty' : first.value.next_cursor ? 'loaded' : 'end',
           );
         },
         (err: unknown) => {
+          if (!current()) return;
           setOffline(err instanceof NetworkError);
           setStatus('error');
         },
       )
-      .finally(() => {
-        loading.current = false;
-      });
-  }, [query, search]);
+      .finally(done);
+  }, [query, textSearch]);
 
   useEffect(() => {
     void load();
-  }, [load]);
+  }, [load, reloadKey]);
 
   /** A filter change or a retry starts again from the skeleton (set in the event, not the effect). */
   const restart = () => {
     setStatus('loading');
     setItems([]);
+    setStuck(false);
+    setReloadKey((k) => k + 1);
   };
 
   useEffect(() => {
@@ -182,88 +245,139 @@ export function IdeasFeed({ top }: { top?: ReactNode } = {}) {
   const more = async () => {
     if (loading.current || !cursor || status !== 'loaded') return;
     loading.current = true;
+    const mine = seq.current;
     try {
-      const page = search
-        ? await ideasApi.search(search.q, search.filters, cursor)
+      const page = textSearch
+        ? await ideasApi.search(textSearch.q, textSearch.filters, cursor)
         : await ideasApi.list(query, cursor);
+      // A restart while this page was on its way: the page belongs to the old feed.
+      if (mine !== seq.current) return;
       setItems((shown) => appendPage(shown, page.data));
       setCursor(page.next_cursor);
       setStatus(page.next_cursor ? 'loaded' : 'end');
     } catch (err) {
       if (err instanceof NetworkError) setOffline(true);
     } finally {
-      loading.current = false;
+      if (mine === seq.current) loading.current = false;
     }
   };
 
-  const grid: MasonryItem[] = items.map((idea) => {
-    const roomLabel = idea.room_type ? ROOM_LABEL[idea.room_type] : IDEAS.room;
-    return {
-      id: idea.id,
-      aspect: idea.image.width && idea.image.height ? idea.image.width / idea.image.height : 1,
-      render: ({ width }) => (
-        <IdeaTile
-          image={{
-            uri: tileUri(idea.image),
-            width: idea.image.width ?? 4,
-            height: idea.image.height ?? 3,
-            placeholderHash: idea.image.placeholder_hash,
-          }}
-          room={roomLabel}
-          professional={shortName(idea.professional.display_name)}
-          width={width}
-          onPress={() => {
-            track('idea_opened', { idea_id: idea.id, from: search ? 'search' : 'feed' }, 'C-01');
-            router.push(`/ideas/${idea.id}`);
-          }}
-          onSave={
-            flags.boards
-              ? () => saver.open({ portfolioImageId: idea.id, roomType: idea.room_type })
-              : undefined
-          }
-          saved={saver.saved.has(idea.id)}
-        />
-      ),
-    };
-  });
-
-  const showStyles = !search && meta.styles_active && !meta.thin_supply && styles.length > 0;
-  const searchRow = (
-    <Pressable
-      accessibilityRole="search"
-      accessibilityLabel={IDEAS.searchLabel}
-      onPress={() => router.push('/canvas/search')}
-      style={styles_.searchRow}
-      testID="ideas-search-entry"
-    >
-      <Search size={20} color={color.textSecondary} />
-      <Text variant="body" tone="secondary" numberOfLines={1}>
-        {search ? search.q : IDEAS.searchPlaceholder}
-      </Text>
-    </Pressable>
+  const fromSearch = search !== null;
+  const saveOpen = saver.open;
+  const saved = saver.saved;
+  // Built once per page of results, so scroll state (the pinned chips) never rebuilds the grid.
+  const grid: MasonryItem[] = useMemo(
+    () =>
+      items.map((idea) => {
+        const roomLabel = idea.room_type ? ROOM_LABEL[idea.room_type] : IDEAS.room;
+        return {
+          id: idea.id,
+          aspect: idea.image.width && idea.image.height ? idea.image.width / idea.image.height : 1,
+          render: ({ width }) => (
+            <IdeaTile
+              image={{
+                uri: tileUri(idea.image),
+                width: idea.image.width ?? 4,
+                height: idea.image.height ?? 3,
+                placeholderHash: idea.image.placeholder_hash,
+              }}
+              room={roomLabel}
+              professional={shortName(idea.professional.display_name)}
+              sample={idea.is_sample}
+              width={width}
+              onPress={() => {
+                track(
+                  'idea_opened',
+                  { idea_id: idea.id, from: fromSearch ? 'search' : 'feed' },
+                  'C-01',
+                );
+                router.push(`/ideas/${idea.id}`);
+              }}
+              onSave={
+                flags.boards
+                  ? () =>
+                      saveOpen({
+                        portfolioImageId: idea.id,
+                        roomType: idea.room_type,
+                        imageUrl: tileUri(idea.image),
+                      })
+                  : undefined
+              }
+              saved={saved.has(idea.id)}
+            />
+          ),
+        };
+      }),
+    [items, flags.boards, fromSearch, saveOpen, saved],
   );
-  const searchBlock = search ? (
-    <View style={styles_.searchBlock}>
-      <Text variant="small">{IDEAS.showingFor(search.q)}</Text>
-      {search.chips.length > 0 ? (
-        <FilterChips
-          variant="search"
-          chips={search.chips.map((c) => ({
-            id: `${c.kind}:${c.slug}`,
-            label: IDEAS.removeChip(c.label),
-          }))}
-          selected={search.chips.map((c) => `${c.kind}:${c.slug}`)}
-          onToggle={(id) => {
-            const chip = search.chips.find((c) => `${c.kind}:${c.slug}` === id);
-            if (chip) ideasSearchSession.set(withoutChip(search, chip));
-          }}
+
+  const off = connOffline || offline;
+  const showStyles = !search && meta.styles_active && !meta.thin_supply && styles.length > 0;
+  const applied = search ? appliedChips(search) : [];
+  const badge = search ? applied.length : (room ? 1 : 0) + styleSlugs.length;
+  // The sheet opens on the search's filters, or on the room and styles chosen on C-01.
+  const sheetInitial: IdeasSearchFilters = search
+    ? search.filters
+    : { ...(room ? { room: [room] } : {}), ...(styleSlugs.length ? { style: styleSlugs } : {}) };
+
+  const applyFilters = (filters: IdeasSearchFilters, labels: Record<string, string>) => {
+    setFiltersOpen(false);
+    restart();
+    setRoom(null);
+    setStyleSlugs([]);
+    if (textSearch) {
+      // The understood chips come from the text alone, so they stay as they are.
+      ideasSearchSession.set({ ...textSearch, filters, labels });
+    } else if (filterCount(filters) > 0) {
+      ideasSearchSession.set({ q: '', filters, chips: [], residual: '', labels });
+    } else {
+      ideasSearchSession.set(null);
+    }
+  };
+
+  const searchRow = (
+    <View style={styles_.searchRow}>
+      <View style={styles_.searchField}>
+        <SearchField
+          value=""
+          onChangeText={() => undefined}
+          label={IDEAS.searchLabel}
+          placeholder={textSearch ? textSearch.q : IDEAS.searchPlaceholder}
+          disabled={off}
+          disabledReason={off ? IDEAS.searchOfflineShort : undefined}
+          onPressLink={() => router.push('/canvas/search')}
         />
-      ) : null}
-      <Button
-        label={IDEAS.clearSearch}
-        variant="tertiary"
-        onPress={() => ideasSearchSession.set(null)}
+      </View>
+      <IconButton
+        icon={SlidersHorizontal}
+        label={badge > 0 ? IDEAS.filtersSelected(badge) : IDEAS.filters}
+        badge={badge}
+        disabled={off}
+        onPress={() => setFiltersOpen(true)}
       />
+    </View>
+  );
+  const summary = search ? (
+    <View style={styles_.summary}>
+      <Text variant="small" accessibilityRole="text" accessibilityLiveRegion="polite">
+        {textSearch ? IDEAS.showingFor(textSearch.q) : IDEAS.showingWith(applied.length)}
+      </Text>
+      <View style={styles_.applied}>
+        {applied.map((c) => (
+          <RemovableChip
+            key={c.id}
+            label={c.label}
+            onRemove={() => ideasSearchSession.set(removeApplied(search, c.id))}
+          />
+        ))}
+        <Button
+          label={applied.length > 0 ? IDEAS.clearAll : IDEAS.clearSearch}
+          variant="tertiary"
+          size="sm"
+          fullWidth={false}
+          onPress={() => ideasSearchSession.set(null)}
+        />
+      </View>
     </View>
   ) : null;
   const prefLabels = [
@@ -274,80 +388,139 @@ export function IdeasFeed({ top }: { top?: ReactNode } = {}) {
   ];
   const scopeLine =
     prefs.enabled && hasPrefs(prefs.prefs) && !search ? (
-      <FeedScopeLine
-        labels={prefLabels}
-        showingEverything={prefs.showEverything}
-        widened={meta.widened}
-        onShowEverything={() => {
-          restart();
-          setShowEverything(true);
-        }}
-        onUseMine={() => {
-          restart();
-          setShowEverything(false);
-        }}
-      />
-    ) : null;
-  const header = (
-    <View style={styles_.filters}>
-      {top}
-      {searchRow}
-      {searchBlock}
-      {scopeLine}
-      {search ? null : (
-        <FilterChips
-          variant="room"
-          chips={ROOMS.map((r) => ({ id: r, label: ROOM_LABEL[r] }))}
-          selected={room ? [room] : []}
-          maxSelected={1}
-          onToggle={(id) => {
+      <View style={styles_.padded}>
+        <FeedScopeLine
+          labels={prefLabels}
+          showingEverything={prefs.showEverything}
+          widened={meta.widened}
+          onShowEverything={() => {
             restart();
-            setRoom((cur) => (cur === id ? null : (id as RoomType)));
+            setShowEverything(true);
+          }}
+          onUseMine={() => {
+            restart();
+            setShowEverything(false);
           }}
         />
-      )}
+      </View>
+    ) : null;
+  const roomChips = search ? null : (
+    <FilterChips
+      variant="room"
+      chips={[
+        { id: ALL, label: IDEAS.allRooms },
+        ...ROOMS.map((r) => ({ id: r, label: ROOM_LABEL[r] })),
+      ]}
+      selected={room ? [room] : [ALL]}
+      disabled={off}
+      onToggle={(id) => {
+        const next = id === ALL || id === room ? null : (id as RoomType);
+        if (next === room) return;
+        restart();
+        setRoom(next);
+      }}
+    />
+  );
+  const pinned = (
+    <View style={styles_.pinnedBody}>
+      {segments ? <View style={styles_.padded}>{segments}</View> : null}
+      <View style={styles_.padded}>{searchRow}</View>
+    </View>
+  );
+  const header = (
+    <View style={styles_.header}>
+      {hero ? <CanvasHero offline={off} /> : null}
+      <View
+        testID="ideas-stick-anchor"
+        onLayout={(e: LayoutChangeEvent) => {
+          stickAt.current = e.nativeEvent.layout.y;
+        }}
+      >
+        {pinned}
+      </View>
+      {summary}
+      {scopeLine}
+      {roomChips}
       {showStyles ? (
         <FilterChips
           variant="style"
           chips={styles.map((s) => ({ id: s.slug, label: s.name }))}
           selected={styleSlugs}
           maxSelected={2}
+          disabled={off}
           onToggle={(id) => {
             restart();
             setStyleSlugs((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
           }}
         />
       ) : null}
+      <OrderLine updatedAt={cachedAt} />
     </View>
   );
 
+  const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const y = e.nativeEvent.contentOffset.y;
+    // The pinned copy has 8 above it, so it takes over 8 before the block reaches the top.
+    setStuck(y > stickAt.current - space[8]);
+    const dy = y - lastY.current;
+    if (Math.abs(dy) >= SCROLL_SLOP) {
+      setChipsUp(dy < 0);
+      lastY.current = y;
+    }
+  };
+  // The pinned block shows only over a scrolled grid; a reload starts at the top again.
+  const showPinned = stuck && items.length > 0;
+  useEffect(() => {
+    onStuckChange?.(showPinned);
+  }, [showPinned, onStuckChange]);
+
   const filtered = search !== null || room !== null || styleSlugs.length > 0;
+  const emptyVariant = meta.thin_supply && !filtered ? 'thin_supply' : 'empty';
+  const clearAll = () => {
+    restart();
+    setRoom(null);
+    setStyleSlugs([]);
+    ideasSearchSession.set(null);
+  };
+  const browse = () => router.push('/discover/results');
+  // End of feed and thin supply lead with Browse professionals (Clear filters second when
+  // filtered); "No ideas match these filters" leads with Clear filters, Browse second.
+  const leadsWithBrowse =
+    status === 'end' || (status === 'empty' && emptyVariant === 'thin_supply');
   return (
-    <>
-      {/* The grid draws its header only with tiles; with none the chips stay above the state. */}
-      {items.length === 0 ? header : null}
+    <View style={styles_.feed}>
+      {/* The header stays in the list in every state, so the hero and chips never remount. */}
       <MasonryGrid
         items={grid}
         status={status}
         listLabel={room ? IDEAS.listFor(ROOM_LABEL[room]) : IDEAS.list}
-        header={items.length > 0 ? header : undefined}
+        header={header}
         offline={offline}
+        onScroll={onScroll}
         onEndReached={() => void more()}
-        onRetry={() => {
-          restart();
-          void load();
-        }}
-        emptyVariant={meta.thin_supply && !filtered ? 'thin_supply' : 'empty'}
+        onRetry={restart}
+        emptyVariant={emptyVariant}
         emptyReason="no_results"
         endRoom={room ? ROOM_LABEL[room] : undefined}
         filtered={filtered}
-        onEmptyAction={() => {
-          restart();
-          setRoom(null);
-          setStyleSlugs([]);
-          ideasSearchSession.set(null);
-        }}
+        onEmptyAction={leadsWithBrowse ? browse : clearAll}
+        onEmptySecondary={leadsWithBrowse ? (filtered ? clearAll : undefined) : browse}
       />
+      {showPinned ? (
+        <View style={styles_.pinned} testID="ideas-pinned">
+          {pinned}
+          {chipsUp ? roomChips : null}
+        </View>
+      ) : null}
+      {filtersOpen ? (
+        <FilterSheet
+          q={textSearch?.q ?? ''}
+          initial={sheetInitial}
+          offline={off}
+          onClose={() => setFiltersOpen(false)}
+          onApply={applyFilters}
+        />
+      ) : null}
       {saver.sheet}
       <PreferencePicker
         visible={prefs.ask}
@@ -365,22 +538,30 @@ export function IdeasFeed({ top }: { top?: ReactNode } = {}) {
             .finally(() => setSavingPrefs(false));
         }}
       />
-    </>
+    </View>
   );
 }
 
 const styles_ = StyleSheet.create({
-  filters: { gap: space[8], paddingHorizontal: size.gutter, paddingBottom: space[12] },
-  searchRow: {
-    minHeight: size.target,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space[8],
-    paddingHorizontal: space[16],
-    borderRadius: radius.ctl,
-    backgroundColor: color.surfaceRaised,
-    borderWidth: 1,
-    borderColor: color.borderSubtle,
+  feed: { flex: 1 },
+  // The sheet's x-cv: 12 between blocks; chips run edge to edge with their own gutter.
+  header: { gap: space[12], paddingBottom: space[16] },
+  padded: { paddingHorizontal: size.gutter },
+  pinnedBody: { gap: space[12] },
+  pinned: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    gap: space[12],
+    paddingTop: space[8],
+    paddingBottom: space[12],
+    backgroundColor: color.bgPage,
+    borderBottomWidth: size.hairline,
+    borderBottomColor: color.borderSubtle,
   },
-  searchBlock: { gap: space[8] },
+  searchRow: { flexDirection: 'row', alignItems: 'flex-start', gap: space[8] },
+  searchField: { flex: 1 },
+  summary: { gap: space[8], paddingHorizontal: size.gutter },
+  applied: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space[8] },
 });

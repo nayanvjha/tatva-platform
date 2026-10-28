@@ -58,8 +58,9 @@ export default function WelcomeScreen() {
         {'Find verified people\nfor your home.'}
       </Text>
       <Text variant="bodyLg" style={{ color: ink2 }}>
-        See their real work, collect ideas and shop for your home. Our team checks every
-        professional before they appear on Tatva.
+        {/* "shop" returns with Shop (A5 to A7); first-open release D6. */}
+        See their real work and collect ideas for your home. Our team checks every professional
+        before they appear on Tatva.
       </Text>
       <View style={styles.actions}>
         <Button label="Get started" onPress={() => router.push('/sign-in')} />

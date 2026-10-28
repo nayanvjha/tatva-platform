@@ -18,11 +18,10 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Linking, Share, StyleSheet, type TextInput, View } from 'react-native';
 import { Button } from '@/components/Button';
 import { Checkbox } from '@/components/Choice';
-import { Tag } from '@/components/Display';
 import { FieldMessage } from '@/components/FieldMessage';
 import { OtpField, type OtpState } from '@/components/OtpField';
 import { Dialog } from '@/components/Overlays';
-import { Placeholder, SupportContact } from '@/components/Placeholder';
+import { SupportContact } from '@/components/Placeholder';
 import { ProgressSteps } from '@/components/ProgressSteps';
 import { PushedScreen } from '@/components/PushedScreen';
 import { Banner } from '@/components/States';
@@ -532,17 +531,14 @@ export default function DeleteAccountScreen() {
         />
       ) : null}
       {sendFailed ? <Banner tone="danger" title={REQUEST_FAILED} urgent /> : null}
-      <Tag label="Counsel copy placeholder" />
       <Consequences lines={lines} />
       {previewError ? <FieldMessage message={previewError} /> : null}
-      <Placeholder
-        label="Counsel copy placeholder"
-        text={
-          pro
-            ? 'What Tatva must keep and why: consent records, audit and security logs for the legal minimum.'
-            : 'Some records are kept only for as long as the law requires.'
-        }
-      />
+      {/* Plain wording until counsel's text arrives (first-open release, D5). */}
+      <Text variant="small" tone="secondary">
+        {pro
+          ? 'Tatva keeps consent records and audit and security logs only for the legal minimum.'
+          : 'Some records are kept only for as long as the law requires.'}
+      </Text>
       <Checkbox label="I understand" checked={ticked} onChange={setTicked} />
     </PushedScreen>
   );

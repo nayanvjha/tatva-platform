@@ -95,6 +95,7 @@ const card = {
   },
   verified_at: '2026-08-12T05:00:00.000Z',
   first_reply_median_s: null,
+  is_sample: false,
 };
 
 describe('public payloads carry public fields only (PROFILE-017)', () => {
@@ -147,6 +148,15 @@ describe('public payloads carry public fields only (PROFILE-017)', () => {
     };
     expect(HomeFeed.safeParse(feed).success).toBe(true);
     expect(HomeFeed.safeParse({ ...feed, updates: [{ id: ID }] }).success).toBe(false);
+  });
+});
+
+describe('sample label (0.33.0, D-FO-01)', () => {
+  it('requires is_sample on a card and a profile and accepts true', () => {
+    const { is_sample: _s, ...bare } = card;
+    expect(ProfessionalCard.safeParse(bare).success).toBe(false);
+    expect(ProfessionalCard.safeParse({ ...card, is_sample: true }).success).toBe(true);
+    expect(ProfessionalCard.safeParse({ ...card, is_sample: 'yes' }).success).toBe(false);
   });
 });
 

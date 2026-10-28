@@ -124,6 +124,7 @@ const PROFILE = {
     checks: [],
   },
   first_reply_median_s: null,
+  is_sample: false,
   projects: [],
   share_url: 'https://tatva.example/professionals/kavya-rao',
   viewer: null,

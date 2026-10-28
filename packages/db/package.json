@@ -8,7 +8,8 @@
   "files": [
     "dist",
     "migrations",
-    "seeds"
+    "seeds",
+    "sample-content"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
@@ -20,8 +21,12 @@
     "status": "node dist/cli.js status"
   },
   "dependencies": {
+    "@tatva/contracts": "workspace:*",
+    "@tatva/core": "workspace:*",
+    "@tatva/storage": "workspace:*",
     "drizzle-orm": "^0.45.3",
-    "postgres": "^3.4.9"
+    "postgres": "^3.4.9",
+    "sharp": "^0.35.5"
   },
   "devDependencies": {
     "vitest": "^3.2.4"
@@ -34,6 +39,14 @@
     "./testing": {
       "types": "./dist/testing/temp-database.d.ts",
       "default": "./dist/testing/temp-database.js"
+    },
+    "./sample-content": {
+      "types": "./dist/sample-content/index.d.ts",
+      "default": "./dist/sample-content/index.js"
+    },
+    "./sample-content/staging": {
+      "types": "./dist/sample-content/staging.d.ts",
+      "default": "./dist/sample-content/staging.js"
     }
   }
 }

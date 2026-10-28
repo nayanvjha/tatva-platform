@@ -32,6 +32,7 @@ import { useProfessional } from '@/lib/professional';
 import { chipState, useVerificationDashboard, verificationDraft } from '@/lib/verification';
 import { color, size, space } from '@/theme';
 import { useBellAction } from '../notifications/useBellAction';
+import { useAccountAvatar } from '../AccountAvatar';
 
 function openSupport() {
   const url = supportMailto('Verification') ?? websiteUrl('/help');
@@ -48,6 +49,7 @@ function openSupport() {
  */
 export function ProfessionalHome() {
   const bell = useBellAction();
+  const avatar = useAccountAvatar();
   const { state } = useAuth();
   const me = state.kind === 'signed_in' ? state.me : null;
   const offline = useOffline();
@@ -268,6 +270,7 @@ export function ProfessionalHome() {
       <AppBar
         variant="root"
         actions={[bell]}
+        avatar={avatar}
         trailing={
           chip ? (
             // The header verification chip opens P-11 (D-P7-21, D-P7-22, D-P7-106).

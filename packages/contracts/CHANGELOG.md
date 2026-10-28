@@ -328,8 +328,23 @@ Records every contract change with date and reason (08 §1.18).
   `AI_PHOTO_UNCLEAR` 422, `AI_PHOTO_REFUSED` 422, `AI_DISABLED` 503, `AI_RUN_IN_PROGRESS` 409,
   `AI_RUN_NOT_CANCELLABLE` 409, `AI_RUN_NOT_FOUND` 404.
 
-## 0.33.0 (27 October 2026, P14 admin operations, phase 7.1)
+## 0.33.0 (27 October 2026, first-open release: labelled sample content on staging)
 
+- `is_sample: boolean` (required) at the top level of `ProfessionalCard` (so also `ProfessionalList`
+  and `HomeFeed.near_you`), `ProfessionalProfile`, `PortfolioProjectPublic`, `Idea` (so also
+  `IdeaList`, `IdeaDetail`, `IdeasSearchResult` and `RelatedIdeas`) and `BoardItem` (true when the
+  item is an idea whose professional is a sample; false for every other kind). Backed by
+  `professionals.is_sample` (migration 0021). True only for the sample professionals the
+  staging-only seed writes (D-FO-01); the app and the web label those "Sample".
+- Installed builds that parse these shapes strictly reject the new key: ship the new app build with
+  the API that sends it (D-FO-06).
+- Numbering: an unmerged P14 branch also planned 0.33.0 and migration 0021; it renumbers at its
+  merge, as MB did in D-MB-M01.
+
+## 0.34.0 (29 October 2026, Part 7: P14 admin operations and P15 analytics)
+
+- Numbering: planned as 0.33.0 with migrations 0021 and 0022; the first-open release took 0.33.0 and
+  0021 first, so at the merge these became 0.34.0 and migrations 0022 and 0023 (D-P14-76).
 - `admin-ops.ts` (08 §4.3, §4.5, §4.6, §4.12): `AdminDashboard`; `AdminUsersQuery` (filters only, no
   free text: 10 C-5), `AdminUserSearch` (exactly one of phone, name, user_id), `AdminUserList`,
   `AdminPersonRecord` (full and Support scope; masked phone "+91 XXXXX X3210"), `AdminRevealRequest` and
@@ -345,14 +360,14 @@ Records every contract change with date and reason (08 §1.18).
   `data_request_resolved` (13 §2.3.10), never forwarded; actor kind `staff_or_system` for data requests.
 - Phase 7.6 (28 October 2026): `AdminPersonRecord` gains `projects` (id, title, status, photos,
   `moderation_hidden`) and `activity` (open and closed conversations) for the ADM-25 Professional and
-  Activity tabs (D-P14-59). Unreleased with the rest of 0.33.0, so no version bump.
+  Activity tabs (D-P14-59). Same release.
 - Phase 7.7 (28 October 2026): `AdminReportCase.subject` (user id, name, role, status) for the ADM-26
-  header and "Open subject" (D-P14-67). Unreleased with the rest of 0.33.0.
+  header and "Open subject" (D-P14-67). Same release.
 - Phase 7.8 (29 October 2026, P15): `EVENT_SCHEMA_VERSION` for every event; eleven server events
   (`otp_verified`, `signup_completed`, `login_completed`, `logout`, `consent_recorded`, `role_selected`,
   `role_switched`, `deletion_requested`, `deletion_cancelled`, `profile_completed`, `pro_profile_edited`);
   removed `consultation_join_clicked`, `updates_viewed`, `ho_onboarding_completed`; tightened
   `trigger_event`, `stage`, `error_code` and `utm_*` (those events at version 2); `ScreenId` accepts
-  `AI-NN`; `CLIENT_ERROR_CODES`. Unreleased with the rest of 0.33.0.
+  `AI-NN`; `CLIENT_ERROR_CODES`. Same release.
 - Phase 7.9 (29 October 2026, P15): `OtpVerify.anonymous_id` (optional) for guest linking (D-P15-13).
-  Unreleased with the rest of 0.33.0.
+  Same release.

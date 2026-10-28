@@ -78,6 +78,7 @@ const card = (n: number) => ({
   cover: null,
   verified_at: '2026-08-12T05:30:00.000Z',
   first_reply_median_s: null,
+  is_sample: false,
 });
 const META = {
   ordering_explained: 'One.\nTwo.',

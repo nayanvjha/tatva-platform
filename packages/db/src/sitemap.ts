@@ -6,6 +6,7 @@ import { imagePublicSql, professionalPublicSql, projectPublicSql } from './visib
  * `/sitemap-*.xml`, built from the same visibility rules the public routes use, so a listed URL
  * never answers 404 or redirects. Shared by the API route (which caches it) and the worker's
  * hourly refresh. At most 50,000 entries per kind (the sitemap protocol limit per file).
+ * Labelled samples (0021, D-FO-05) are never listed, so no search engine is ever told about them.
  */
 export type SitemapKind = 'listings' | 'professionals' | 'projects';
 
@@ -32,6 +33,7 @@ export async function sitemapEntries(sql: Sql, kind: SitemapKind): Promise<Sitem
                AS lastmod
         FROM professionals pr JOIN users u ON u.id = pr.user_id
        WHERE ${sql.unsafe(professionalPublicSql('pr', 'u'))}
+         AND NOT pr.is_sample
        ORDER BY pr.slug
        LIMIT ${SITEMAP_MAX}`;
   }
@@ -44,6 +46,7 @@ export async function sitemapEntries(sql: Sql, kind: SitemapKind): Promise<Sitem
       JOIN users u ON u.id = pr.user_id
      WHERE ${sql.unsafe(projectPublicSql('pp', 'pr', 'u'))}
        AND ${sql.unsafe(professionalPublicSql('pr', 'u'))}
+       AND NOT pr.is_sample
        AND EXISTS (SELECT 1 FROM portfolio_images pi JOIN files f ON f.id = pi.file_id
                     WHERE pi.project_id = pp.id
                       AND ${sql.unsafe(imagePublicSql('pi', 'f', 'pp', 'pr', 'u'))})
