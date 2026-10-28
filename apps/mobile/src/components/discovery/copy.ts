@@ -116,6 +116,8 @@ export function repliesIn(seconds: number | null): string | null {
 export const DISCOVER = {
   title: 'Discover',
   search: 'Search professionals',
+  /** H-30: the 44 filter IconButton beside the search field (discover sheet). */
+  filters: 'Filters',
   heading: (area: string | null) => `Verified professionals in ${area ?? 'Gurugram'}`,
   loading: 'Loading professionals',
   loadMore: 'Load more',

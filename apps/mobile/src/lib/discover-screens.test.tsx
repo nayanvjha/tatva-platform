@@ -489,6 +489,29 @@ describe('H-30 Discover', () => {
       params: { slug: 'pro-1', from: 'H-30' },
     });
   });
+
+  it('the filter button opens the sheet on the page filters; Show opens H-31 already run (D-NG-01)', async () => {
+    jest.useFakeTimers();
+    mockAuth.state = { kind: 'signed_in', me: ME };
+    savedArea = ref(SECTOR56);
+    onList = (p) => (p.includes('count_only') ? { count: 4 } : list(3));
+    show(<DiscoverScreen />);
+    await flush();
+    await press('Filters');
+    expect(screen.getByRole('button', { name: 'Sector 56', selected: true })).toBeTruthy();
+    await press('Carpenter', 'radio');
+    await press('5+ years', 'radio');
+    await act(async () => {
+      jest.advanceTimersByTime(300);
+      for (let i = 0; i < 12; i += 1) await Promise.resolve();
+    });
+    await press('Show 4 professionals');
+    expect(mockPush).toHaveBeenLastCalledWith({
+      pathname: '/discover/results',
+      params: { run: '1', category: CARPENTER.id, locality: SECTOR56.id, years: '5' },
+    });
+    jest.useRealTimers();
+  });
 });
 
 describe('H-31 results and filters', () => {
@@ -542,6 +565,16 @@ describe('H-31 results and filters', () => {
     expect(listCalls()).toEqual([
       ['/professionals/search', { q: 'wardrobe', category: CARPENTER.id, locality: [SECTOR56.id] }],
     ]);
+  });
+
+  it('opened from the H-30 filter sheet: the list runs at once with every filter as a chip', async () => {
+    mockParams = { run: '1', category: CARPENTER.id, locality: SECTOR56.id, years: '5' };
+    show(<ResultsScreen />);
+    await flush();
+    expect(listCalls()).toEqual([
+      [`/professionals?category=${CARPENTER.id}&locality=${SECTOR56.id}&years_min=5`, undefined],
+    ]);
+    expect(screen.getByRole('button', { name: 'Remove filter: 5+ years' })).toBeTruthy();
   });
 
   it('Z1: no match for the text, with trade chips that apply a trade', async () => {
