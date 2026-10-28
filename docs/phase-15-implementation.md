@@ -76,3 +76,10 @@ The launch measures in 13 §4 come from `analytics_events` and the product table
 - The analytics REVIEW rows D-P15-01, 03, 05, 06, 07, 11, 13, 16, 17, 19, 20 join the founder's list.
 - The app ships the new events in build 11 and the APK (JS only; no native change).
 
+## Phase 7.10 (29 October 2026): analytics definition of done
+
+- Emitter coverage (`event-coverage.test.ts`), the no-PII planting gate (`events.test.ts`) and the route table (`screen-ids.test.tsx`) are green in the full check and CI.
+- A staff action never writes an analytics row: staff events are never forwarded (`events.test.ts`, ANALYTICS-008) and staff are internal by actor type in a00.
+- Shipped to staging with Part 7 and in iPhone build 12 and the Android APK (records in `phase-14-implementation.md`).
+- Founder step: list your test users in `analytics.internal_user_ids` (test script I.28), then run a00 and a07 on staging.
+

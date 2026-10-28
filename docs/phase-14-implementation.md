@@ -22,7 +22,8 @@ One ops person runs a full day in the console without the developer:
 | 7.5 | CLI and maintenance (T31 to T38) | IMPLEMENTED |
 | 7.6 | Console: Today, People, Person record (T39 to T44) | IMPLEMENTED |
 | 7.7 | Console: Reports, Report case, console states (T45 to T49) | IMPLEMENTED |
-| 7.10 | Sweeps, runbooks, deploy, builds, records (T50 to T57) | PLANNED |
+| 7.8, 7.9 | P15 analytics (see `phase-15-implementation.md`) | IMPLEMENTED |
+| 7.10 | Sweeps, runbooks, deploy, builds, records (T50 to T57) | IMPLEMENTED; ready for founder test |
 
 ## Phase 7.1 (27 October 2026): data, contracts and pure rules
 
@@ -242,3 +243,54 @@ Built to P14-PLAN T45 to T49 from `tatva-admin-moderation.html` and `tatva-admin
 
 - No console screen is left for P14. 7.8 is analytics (P15): the registry and server events.
 - The REVIEW rows D-P14-67 to D-P14-75 join the founder's list with D-P14-59 to D-P14-66.
+
+## Phase 7.10 (29 October 2026): sweeps, runbooks, merge, push, builds, records
+
+- **RBAC matrix (P14.7-1, ADMIN-005, ADMIN-020).** `apps/api/test/admin-rbac-matrix.e2e.test.ts` is generated from the running app's route catalogue, so a new admin route joins it at once. All 55 staff routes are called with no session and with a member's app session (both 401 `UNAUTHENTICATED`: the bearer token is ignored in the admin realm), and as ops, support and super admin: a role the route does not allow gets 403 `STAFF_ROLE_REQUIRED`, an allowed role passes the guard. Every staff write from another origin is 403 `CSRF_REJECTED`; every P14 route declares exactly the core matrix roles (08 §5); logout ends the session. ADMIN-020: no admin route reads conversations or messages, and none edits member content. The self-action refusal stays in `admin-account-actions.e2e.test.ts`.
+- **Audit coverage (P14.7-2, ADMIN-006, 007, 021).** `admin-audit-coverage.e2e.test.ts`: the 23 audit actions of the matrix and the CLI table are each written by the API and each asserted, with its reason, by a behaviour suite (hide and restore gained their audit assertions in `admin-reports.e2e.test.ts`; `data_request.complete_manual` is proved here); a staff row without a reason is refused; `tatva_app`, `tatva_admin` and `tatva_worker` cannot update or delete audit rows.
+- **Runbooks (P14.7-3).** `docs/runbooks/`: index, verification, moderation, suspension, data requests, support, maintenance. Plain English with the console path or the exact `railway ssh` line for each step. **For founder review.**
+- **Merge (D-P14-76).** MB-1 to MB-8 and the first-open, Canvas polish, navigation and tab bar releases were already on `origin/main` (38 commits), so the push gate (D-P14-01) was met (D-P14-77). Merged at `3716007`: P14's migrations renumbered to `0022_admin_operations.sql` and `0023_moderation_targets.sql` after `0021_sample_content.sql`; contracts 0.34.0 after the first-open 0.33.0; `IdeaScreen` keeps origin's constants and records C-02 through the route table.
+- **OpenAPI.** The generated document had not been regenerated since 7.7 (report subject, `AI-NN` screen ids); CI caught it; regenerated in `aabd3c9`.
+
+### Full check (29 October 2026, after the merge, nothing else running)
+
+| Package | Tests |
+|---|---|
+| api | 843 |
+| mobile | 1460 |
+| web (unit) | 263 |
+| worker | 99 |
+| db | 87 |
+| core | 179 |
+| contracts | 94 |
+| ai, storage, tokens | 12, 6, 4 |
+
+`pnpm check` 36 of 36 tasks. Token lint clean, formatting clean. Playwright: green in CI (web smoke on `aabd3c9`); on this laptop a different handful of specs time out on each run under load and `hosts.spec` cannot resolve `admin.localhost` (environment, D-P14-80).
+
+CI on `aabd3c9`: lint, typecheck, test and build; secret scan; AI evaluation; workflows; web smoke: all success (the test job's first attempt failed on a role-creation race between parallel worker test databases, `pg_authid_rolname_index`, and passed on rerun).
+
+### Builds
+
+| Platform | Build | Commit | Link |
+|---|---|---|---|
+| iPhone | TestFlight build **12** (0.2.0), profile `testflight`, auto-submitted (submission `03a1bf7f-ef23-4f90-b4b5-293b26681015`) | `aabd3c9` | `https://expo.dev/accounts/nayanvjha/projects/tatva/builds/f54f3c1e-7f89-4524-bbd3-1149eeb0efe6` |
+| Android | Preview APK (0.2.0) | `aabd3c9` | `https://expo.dev/artifacts/eas/HPnY6sbP92LExk47ofkNRYCXdx6rO0ao9ovK0pWGcN8.apk` (build `95cdb223-f77a-483f-ad28-4fa155486d05`) |
+
+Build 11 was the first-open build, so Part 7 is build 12 (the prompt's "build 11" predates it). The EAS `preview` environment still points at staging (`EXPO_PUBLIC_API_BASE_URL` on `edge-staging-32ac`). Neither build needed an Apple or Google sign-in.
+
+### Founder steps
+
+1. Create your own Super admin on staging (`PART-7-TEST-SCRIPT.md`, before you start): needs your Railway SSH key (D-P6-116). Then a second staff account for reinstatement and a support account for G.
+2. Walk `phases/PART-7-TEST-SCRIPT.md` on both phones.
+3. The ops-day rehearsal (P14.7-4, 12 §8.3): needs a person who is not the developer and your staff account; script in the test script. Not run by Claude.
+4. Review the runbooks in `docs/runbooks/`.
+5. Confirm the TestFlight submission of build 12 on expo.dev (the CLI cannot read a submission's state).
+6. Answer the REVIEW rows: D-P14-01, 04 to 11, 16, 20, 24, 25, 27, 30 to 33, 36, 37, 42, 47 to 49, 54, 57, 60 to 62, 64, 67, 68, 70 to 75, 78, 79; D-P15-01 to 03, 05, 06, 11, 13, 16, 17, 19, 20.
+7. Key rotation before production: every staging key stays on staging; production needs its own (deploy.md).
+
+### For Amendment A and Q1
+
+- Staff screens still missing: data requests (ADM-22), audit (ADM-27), settings, break-glass and its weekly review, staff elevation. The CLI covers the first three.
+- The RBAC generator is the template for Q1.3: it already walks the route catalogue; extending it to app routes and IDOR checks is the Q1 task.
+- Analytics: no dashboard; a00 to a08 are saved SQL run by hand. Amendment A screens (Canvas, Shop, AI) must register their events and screen ids (template 04 section 9).
+

@@ -30,8 +30,8 @@ Source of truth: `TATVA-DOCS/15-SOLO-EXECUTION/TATVA_DEVELOPMENT_SPECIFICATION_v
 | P11 Notifications | Expo push and in-app | 1.5 | On staging 27 Oct 2026 (`80964c0`); app builds wait for founder steps (see `phase-11-implementation.md`) |
 | P12 Call link in chat | Allowlisted call links | 0.5 | **Built 25 Oct 2026, on staging, ready for phone test:** Meet and Zoom call links from the professional, the card on both sides with Join, Copy and Edit, the allowlist with its bypass suite (built with Part 4, see phase-09-implementation.md) |
 | P13 Follow and Updates | After launch (MVP-D-119) | 0 | Deferred |
-| P14 Admin operations | Suspend, reports, holds, maintenance toggle | 2 | Planned |
-| P15 Analytics | Server events, `screen_viewed` | 0.5 | Planned |
+| P14 Admin operations | Suspend, reports, holds, maintenance toggle | 2 | Built; on staging, ready for founder test (29 Oct 2026) |
+| P15 Analytics | Server events, `screen_viewed` | 0.5 | Built; on staging, ready for founder test (29 Oct 2026) |
 | P16 QA and hardening | Device matrix, Maestro, security, load, restore | 5 | Planned |
 | P17 Stores and launch | Listings, review, staged rollout | 4.5 | Planned |
 | MB-3 Moodboard core (Amendment A) | Private boards, save from H-34, palette, share into one conversation, read-only shared view; behind `features.boards` | 3 | Built on branch `mb-3-boards`, not merged; TestFlight walk pending merge and W1 (`docs/phase-mb-3-implementation.md`) |
