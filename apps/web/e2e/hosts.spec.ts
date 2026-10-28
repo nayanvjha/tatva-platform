@@ -77,21 +77,24 @@ test.describe('admin sign-in gate', () => {
 test.describe('admin console shell', () => {
   test.beforeEach(async ({ context }) => signInStaff(context));
 
-  test('lists the MVP sections and marks unbuilt ones plainly', async ({ page, isMobile }) => {
+  test('lists the MVP sections; every one is built (no placeholder left, P14 7.7)', async ({
+    page,
+    isMobile,
+  }) => {
     await page.goto(`${ADMIN}/`);
     await expect(page.getByRole('heading', { level: 1, name: 'Today' })).toBeVisible();
     if (isMobile) await page.getByRole('button', { name: 'Open menu' }).click();
     const nav = page.getByRole('navigation', { name: 'Admin' });
     for (const label of ['Today', 'Verifications', 'Reports', 'People', 'Categories', 'Areas']) {
-      await expect(nav.getByRole('link', { name: label })).toBeVisible();
+      await expect(nav.getByRole('link', { name: new RegExp(`^${label}`) })).toBeVisible();
     }
-    // Verifications is built (P7 phase 2.7); Reports is still a later phase.
-    await nav.getByRole('link', { name: 'Reports' }).click();
+    await nav.getByRole('link', { name: /^Reports/ }).click();
     await expect(page).toHaveURL(`${ADMIN}/reports`);
-    await expect(
-      page.getByRole('heading', { level: 1, name: 'Reports is not built yet' }),
-    ).toBeVisible();
-    await expect(page.getByText('Error code NOT_BUILT')).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Reports' })).toBeVisible();
+    await expect(page.getByText('Error code NOT_BUILT')).toHaveCount(0);
+    // A section outside the MVP is not a placeholder either: it is the console's not-found page.
+    await page.goto(`${ADMIN}/audit`);
+    await expect(page.getByText('Error code NOT_BUILT')).toHaveCount(0);
   });
 
   test('the mobile drawer traps focus and closes on Escape', async ({ page, isMobile }) => {

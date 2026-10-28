@@ -1,37 +1,10 @@
-import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { findNavItem, groupFor } from '@/components/admin/nav';
-import { PageState } from '@/components/admin/PageState';
-
-type Params = { section: string[] };
-
-async function itemFor(params: Promise<Params>) {
-  const { section } = await params;
-  return findNavItem(`/${section.join('/')}`);
-}
-
-export async function generateMetadata({ params }: { params: Promise<Params> }): Promise<Metadata> {
-  const item = await itemFor(params);
-  return { title: item?.label ?? 'Not found' };
-}
 
 /**
- * Console sections that exist in the MVP but are built in later phases (Verifications, Reports,
- * People). Each is marked plainly as not built, with its phase, in the page-state block of the
- * admin shell sheet, rather than drawn with sample data.
+ * Any console path that is not a built section (P14 7.7: every MVP section is built; Audit, Data
+ * requests, Staff and Settings are CLI, MVP-D-110 and MVP-D-119) is the console's own not-found
+ * page inside the shell. Nothing here is a placeholder.
  */
-export default async function ConsoleSection({ params }: { params: Promise<Params> }) {
-  const item = await itemFor(params);
-  if (!item) notFound();
-  return (
-    <PageState
-      eyebrow={groupFor(item.href)}
-      title={`${item.label} is not built yet`}
-      action={{ href: '/', label: 'Back to Today' }}
-      code="NOT_BUILT"
-    >
-      This section is built in phase {item.phase}, together with its API, data and permissions.
-      Nothing is shown until then.
-    </PageState>
-  );
+export default function UnknownSection() {
+  notFound();
 }

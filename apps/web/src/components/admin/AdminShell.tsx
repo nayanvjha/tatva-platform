@@ -14,6 +14,7 @@ import { Banner } from '../ui/Status';
 import { ToastProvider } from '../ui/Toast';
 import styles from './admin-shell.module.css';
 import { navFor, type AdminNavItem } from './nav';
+import { IdleWarning } from './IdleWarning';
 import { OfflineBanner } from './OfflineBanner';
 
 const ROLE_LABEL = { ops: 'Operations', support: 'Support', super_admin: 'Super admin' } as const;
@@ -240,6 +241,7 @@ export function AdminShell({
               }
             />
           ) : null}
+          <IdleWarning idleExpiresAt={me.idle_expires_at} />
         </div>
         <main id="content" className={styles.content} tabIndex={-1}>
           <ToastProvider>{children}</ToastProvider>
