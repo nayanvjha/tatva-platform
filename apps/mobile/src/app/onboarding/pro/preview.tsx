@@ -1,4 +1,10 @@
-import { Me, ProfessionalUpdateResult, type ProfessionalSelf } from '@tatva/contracts';
+import {
+  Me,
+  ProfessionalUpdateResult,
+  type ProfessionalSelf,
+  type PublicVerification,
+} from '@tatva/contracts';
+import { istMonth } from '@tatva/core';
 import type { Href } from 'expo-router';
 import { router, useFocusEffect } from 'expo-router';
 import {
@@ -10,12 +16,15 @@ import {
   Image as ImageIcon,
   Info,
   MapPin,
+  Share2,
   ShieldCheck,
 } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Linking, StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
 import { Avatar, Tag, VerifiedBadge } from '@/components/Display';
+import { FactsSheet, type FactsState } from '@/components/discovery/FactsSheet';
+import { OrderingSheet } from '@/components/discovery/OrderingSheet';
 import { Row, Stack } from '@/components/Layout';
 import { Dialog, useToast } from '@/components/Overlays';
 import { PublicPortfolioCard } from '@/components/PortfolioCard';
@@ -28,8 +37,11 @@ import { DOC_LABEL } from '@/components/verification/copy';
 import { VerificationChip } from '@/components/verification/VerificationChip';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { useCopyLink } from '@/lib/copy-link';
 import { formatDay } from '@/lib/dates';
+import { discoveryApi, lastOrderingText } from '@/lib/discovery';
 import { messageFor } from '@/lib/errors';
+import { siteUrl } from '@/lib/links';
 import { projectMeta } from '@/lib/portfolio';
 import { shortDate, shownCategories, useProfessionalRole } from '@/lib/pro-onboarding';
 import {
@@ -39,6 +51,7 @@ import {
   MISSING_ORDER,
   useProfessional,
 } from '@/lib/professional';
+import { publicUrl, shareLink } from '@/lib/share';
 import { ownerReasonText, reasonClause, useVerificationDashboard } from '@/lib/verification';
 import { color, radius, size, space } from '@/theme';
 
@@ -89,7 +102,9 @@ const timeOf = (at: number) =>
  * tab bar) until onboarding is complete. The frame follows the verification state (pro-profile
  * P-07 frames): not started, in review, needs more, not approved, verified ("This is your public
  * profile", the VerifiedBadge, and "View public page" to H-32) and suspended, each with its one
- * way to P-06 or P-11.
+ * way to P-06 or P-11. Verified and past onboarding, the one primary is "Share profile" (the
+ * system share sheet, with "Copy link" and its Toasts as the fallback) beside "Edit profile", the
+ * AppBar carries the same share, and the VerifiedBadge opens H-33 as a homeowner sees it.
  */
 export default function PreviewStep() {
   const toast = useToast();
@@ -99,6 +114,12 @@ export default function PreviewStep() {
   const { pro: live, error, errorCode, reload, refresh, loading } = useProfessional();
   const { dash, refresh: refreshDash } = useVerificationDashboard();
   const [finishing, setFinishing] = useState(false);
+  const copyLink = useCopyLink();
+  const [sheet, setSheet] = useState<'facts' | 'ordering' | null>(null);
+  const [facts, setFacts] = useState<{ state: FactsState; data: PublicVerification | null }>({
+    state: 'loading',
+    data: null,
+  });
   useFocusEffect(
     useCallback(() => {
       refresh();
@@ -276,6 +297,32 @@ export default function PreviewStep() {
   );
 
   const verified = vstate === 'verified';
+  // Share is the canonical /professionals/[slug] with no query string, and only once verified
+  // (pro-profile "Share exists only in the verified state"); no web origin, no share (D-P8-35).
+  const shareUrl = pro && verified && !onboarding ? publicUrl(`/professionals/${pro.slug}`) : null;
+  const shareTitle = pro
+    ? pro.business_name
+      ? `${pro.display_name}, ${pro.business_name}`
+      : pro.display_name
+    : '';
+  function share() {
+    if (!shareUrl) return;
+    // The system sheet owns the targets and its own "Copy"; when it cannot open, the link is
+    // copied instead with the "Link copied" or "Couldn't copy" Toast (pro-profile fallback path).
+    shareLink(shareTitle, shareUrl).catch(() => void copyLink(shareUrl));
+  }
+  // H-33 reads the checks from the public profile, exactly as a homeowner's phone does (D-NG-41).
+  function openFacts() {
+    if (!pro) return;
+    setSheet('facts');
+    if (facts.data) return;
+    setFacts({ state: 'loading', data: null });
+    discoveryApi
+      .profile(pro.slug, 'P-07')
+      .then((p) => setFacts({ state: 'ready', data: p.verification }))
+      .catch(() => setFacts({ state: 'failed', data: null }));
+  }
+  const factsAt = facts.data?.verified_at ?? pro?.verified_at ?? null;
   const work = portfolioHref(onboarding);
   const route = (m: string) =>
     m === 'portfolio_images'
@@ -306,6 +353,13 @@ export default function PreviewStep() {
   return (
     <ProScreen
       appBarTitle={verified ? 'My profile' : 'Preview'}
+      // The AppBar has no disabled icon, so offline the share icon is left out and the bar's
+      // disabled "Share profile" carries the reason (D-NG-42).
+      appBarActions={
+        shareUrl && !editOff
+          ? [{ icon: Share2, label: 'Share profile', onPress: share }]
+          : undefined
+      }
       trailing={
         !onboarding && vstate && !verified ? (
           <View style={styles.pill}>
@@ -333,6 +387,28 @@ export default function PreviewStep() {
               loading={finishing}
               loadingLabel="Saving"
               onPress={() => void done()}
+            />
+          </>
+        ) : shareUrl ? (
+          <>
+            {editOff ? (
+              <Text variant="caption" tone="secondary">
+                Connect to the internet to share
+              </Text>
+            ) : null}
+            <Button
+              label="Share profile"
+              size="md"
+              icon={Share2}
+              disabled={editOff}
+              onPress={share}
+            />
+            <Button
+              label="Edit profile"
+              variant="secondary"
+              size="md"
+              disabled={editOff}
+              onPress={() => router.push('/pro/profile')}
             />
           </>
         ) : (
@@ -364,7 +440,13 @@ export default function PreviewStep() {
       ) : (
         <>
           {missing.length ? <FinishList title="Still to add" eyebrow card items={missing} /> : null}
-          <Profile pro={pro} editOff={editOff} onboarding={onboarding} verified={verified} />
+          <Profile
+            pro={pro}
+            editOff={editOff}
+            onboarding={onboarding}
+            verified={verified}
+            onBadge={openFacts}
+          />
         </>
       )}
       <Dialog
@@ -379,21 +461,47 @@ export default function PreviewStep() {
         onConfirm={() => void role.switchToProfessional().then((ok) => ok && reload())}
         onCancel={() => router.back()}
       />
+      {pro && verified ? (
+        <>
+          <FactsSheet
+            visible={sheet === 'facts'}
+            onClose={() => setSheet(null)}
+            firstName={pro.display_name.split(/\s+/)[0] ?? pro.display_name}
+            checks={facts.data?.checks ?? []}
+            verifiedAt={factsAt}
+            verifiedMonth={factsAt ? istMonth(factsAt) : ''}
+            state={facts.state}
+            onOrdering={() => setSheet('ordering')}
+            onHowItWorks={() => void Linking.openURL(siteUrl('/trust')).catch(() => undefined)}
+            offline={offline}
+          />
+          <OrderingSheet
+            visible={sheet === 'ordering'}
+            onClose={() => setSheet(null)}
+            text={lastOrderingText()}
+          />
+        </>
+      ) : null}
     </ProScreen>
   );
 }
 
-/** The H-32 body in preview: no badge, every part with its Edit link, the contact action inert. */
+/**
+ * The H-32 body in preview: every part with its Edit link, the contact action inert. The
+ * VerifiedBadge shows only when verified and opens H-33 (`onBadge`).
+ */
 function Profile({
   pro,
   editOff,
   onboarding,
   verified,
+  onBadge,
 }: {
   pro: ProfessionalSelf;
   editOff: boolean;
   onboarding: boolean;
   verified: boolean;
+  onBadge: () => void;
 }) {
   const go = (href: Href) => () => router.push(href);
   const work = portfolioHref(onboarding);
@@ -439,7 +547,7 @@ function Profile({
           ) : null}
           {verified ? (
             <View style={styles.start}>
-              <VerifiedBadge />
+              <VerifiedBadge onPress={onBadge} />
             </View>
           ) : null}
         </Stack>

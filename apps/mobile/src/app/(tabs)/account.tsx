@@ -1,7 +1,7 @@
 import { HomeownerProfile, Me, ProfessionalSelf } from '@tatva/contracts';
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
-import { ArrowLeftRight, ExternalLink, Trash2, UserRound } from 'lucide-react-native';
+import { ArrowLeftRight, Copy, ExternalLink, Trash2, UserRound } from 'lucide-react-native';
 import { useCallback, useEffect, useState } from 'react';
 import { Linking, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -26,8 +26,10 @@ import { useAppFlags } from '@/lib/boards';
 import { onSafetyChange, safetyApi } from '@/lib/safety';
 import { NoContent, useAuth } from '@/lib/auth';
 import { useIsOffline } from '@/lib/connection';
+import { useCopyLink } from '@/lib/copy-link';
 import { formatTime } from '@/lib/dates';
 import { supportMailto, websiteUrl } from '@/lib/links';
+import { publicUrl } from '@/lib/share';
 import { color, radius, size, space } from '@/theme';
 import { useBellAction } from '@/components/notifications/useBellAction';
 
@@ -67,7 +69,8 @@ function ExternalRow({ title, path, dense }: { title: string; path: string; dens
  * and the version. "Blocked people" sits under Privacy with its count, none at zero (P10,
  * MVP-D-068). While `features.ai` is on, Privacy also holds "AI processing" (the AIConsentSheet
  * review mode) and "My AI designs" (AI-10, MB-8). Rows of later phases (Orders, Addresses,
- * Notifications) are not drawn until their screens exist.
+ * Notifications) are not drawn until their screens exist. A verified professional gets "My public
+ * profile" (H-32) and "Copy public link"; before that, "Preview my profile" (P-07).
  */
 export default function AccountScreen() {
   const { state: auth } = useAuth();
@@ -128,6 +131,7 @@ export default function AccountScreen() {
 function AccountSettings({ me }: { me: Me }) {
   const { setMe, signOut, forget } = useAuth();
   const bell = useBellAction();
+  const copyLink = useCopyLink();
   const offline = useIsOffline();
   const pro = me.active_role === 'professional';
   const dual = me.roles.includes('homeowner') && me.roles.includes('professional');
@@ -356,6 +360,10 @@ function AccountSettings({ me }: { me: Me }) {
     const pill = status ? STATUS[`verification.${status}`] : undefined;
     const verified = status === 'verified';
     const unfinished = me.onboarding.professional_done === false;
+    const slug = me.professional?.slug ?? profile?.slug ?? null;
+    const path = slug ? `/professionals/${slug}` : null;
+    // The full link needs the public web origin; without one the row is not drawn (D-P8-35).
+    const link = verified && path ? publicUrl(path) : null;
     body = (
       <>
         <RowGroup
@@ -387,11 +395,34 @@ function AccountSettings({ me }: { me: Me }) {
               ) : null
             }
           />
+          {/* Verified opens the real public profile; before that, the P-07 preview (D-NG-40). */}
           <ListRow
-            title={verified ? 'My public profile' : 'Preview my profile'}
+            title={verified && slug ? 'My public profile' : 'Preview my profile'}
             dense
-            onPress={() => router.push('/onboarding/pro/preview')}
+            onPress={() =>
+              verified && slug
+                ? router.push({ pathname: '/professionals/[slug]', params: { slug } })
+                : router.push('/onboarding/pro/preview')
+            }
           />
+          {/* Copies the full link with a Toast and works offline (account sheet, link copied). */}
+          {link && path ? (
+            <ListRow
+              title="Copy public link"
+              supporting={path}
+              dense
+              accessibilityLabel="Copy public link"
+              trailing={
+                <Copy
+                  size={size.iconMd}
+                  strokeWidth={size.iconStroke}
+                  absoluteStrokeWidth
+                  color={color.textTertiary}
+                />
+              }
+              onPress={() => void copyLink(link)}
+            />
+          ) : null}
         </RowGroup>
         {me.roles.includes('homeowner') ? null : (
           <RowGroup title="Roles">

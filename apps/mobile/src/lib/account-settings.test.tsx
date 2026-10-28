@@ -45,6 +45,13 @@ jest.mock('@/lib/auth', () => {
   const { z } = jest.requireActual<typeof Zod>('zod');
   return { useAuth: () => mockAuth, NoContent: z.undefined() };
 });
+// The public web origin is a build setting; the tests give it one so the link row is drawn.
+jest.mock('@/lib/share', () => ({
+  publicUrl: (path: string) => `https://tatva.example${path}`,
+  shareLink: jest.fn(() => Promise.resolve()),
+}));
+const mockSetString = jest.fn<Promise<boolean>, [string]>(() => Promise.resolve(true));
+jest.mock('expo-clipboard', () => ({ setStringAsync: (t: string) => mockSetString(t) }));
 jest.mock('@/lib/app-status', () => ({
   useAppStatus: () => ({ state: { kind: 'loading' }, refresh: jest.fn() }),
 }));
@@ -359,6 +366,60 @@ describe('A-09 professional', () => {
       }),
     ).toBeTruthy();
     expect(screen.queryByText('Switch to homeowner')).toBeNull();
+  });
+
+  it('in review: no link row, and Preview my profile opens P-07', async () => {
+    serve(proMe);
+    show(<AccountScreen />);
+    await screen.findByText('In review');
+    expect(screen.queryByRole('button', { name: 'Copy public link' })).toBeNull();
+    fireEvent.press(screen.getByRole('button', { name: 'Preview my profile' }));
+    expect(mockPush).toHaveBeenCalledWith('/onboarding/pro/preview');
+  });
+
+  const verifiedMe: Me = {
+    ...proMe,
+    professional: { ...proMe.professional!, verification_status: 'verified' },
+  };
+
+  it('verified: My public profile opens H-32 and Copy public link copies the full link', async () => {
+    mockSetString.mockClear();
+    serve(verifiedMe, {}, proSelf({ verification_status: 'verified' }));
+    show(<AccountScreen />);
+    await screen.findByText('Verified');
+    expect(screen.queryByText("Your public link works once you're verified.")).toBeNull();
+    fireEvent.press(screen.getByRole('button', { name: 'My public profile' }));
+    expect(mockPush).toHaveBeenCalledWith({
+      pathname: '/professionals/[slug]',
+      params: { slug: 'khanna-design-studio' },
+    });
+    expect(screen.getByText('/professionals/khanna-design-studio')).toBeTruthy();
+    await act(async () => {
+      fireEvent.press(screen.getByRole('button', { name: 'Copy public link' }));
+      await Promise.resolve();
+    });
+    expect(mockSetString).toHaveBeenCalledWith(
+      'https://tatva.example/professionals/khanna-design-studio',
+    );
+    expect(await screen.findByText('Link copied')).toBeTruthy();
+  });
+
+  it('verified, copy failed: the Toast carries the retry', async () => {
+    mockSetString.mockClear();
+    mockSetString.mockRejectedValueOnce(new Error('denied'));
+    serve(verifiedMe, {}, proSelf({ verification_status: 'verified' }));
+    show(<AccountScreen />);
+    await screen.findByText('Verified');
+    await act(async () => {
+      fireEvent.press(screen.getByRole('button', { name: 'Copy public link' }));
+      await Promise.resolve();
+    });
+    expect(await screen.findByText("Couldn't copy the link. Try again.")).toBeTruthy();
+    await act(async () => {
+      fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
+      await Promise.resolve();
+    });
+    expect(mockSetString).toHaveBeenCalledTimes(2);
   });
 
   it('offline: sign out of all devices is off', async () => {

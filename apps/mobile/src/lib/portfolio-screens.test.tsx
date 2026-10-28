@@ -12,6 +12,7 @@ import PortfolioTab from '@/app/(tabs)/portfolio';
 import PortfolioStep, { countLine, photoReason } from '@/app/onboarding/pro/portfolio';
 import PortfolioRedirect from '@/app/pro/portfolio/index';
 import { ToastProvider } from '@/components/Overlays';
+import { color } from '@/theme';
 import type * as ApiModule from '@/lib/api';
 import { resetProjectsCache } from '@/lib/portfolio';
 import { resetUploadSession } from '@/lib/portfolio-uploads';
@@ -1055,6 +1056,19 @@ describe('P-13 Portfolio manager', () => {
     expect(await screen.findByText('Connect to the internet to make changes.')).toBeTruthy();
     expect(disabled(screen.getByRole('button', { name: 'Add project' }))).toBe(true);
     expect(disabled(screen.getByRole('button', { name: 'More actions for Project 1' }))).toBe(true);
+  });
+
+  it('Add project is the one filled primary in the header, with the plus icon', async () => {
+    serveTab([own(1)]);
+    show(<PortfolioTab />);
+    await screen.findByText('Project 1');
+    const add = screen.getByRole('button', { name: 'Add project' });
+    expect(add).toHaveStyle({ backgroundColor: color.actionPrimary });
+    // The plus icon sits before the label (lucide renders an svg host element).
+    expect(
+      add.findAll((n) => n.props.color === color.textOnAction && n.props.strokeWidth !== undefined)
+        .length,
+    ).toBeGreaterThan(0);
   });
 
   it('Add project: the name sheet, the short-name error, then the Draft opens in P-14', async () => {

@@ -1,10 +1,12 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import type { PortfolioProjectOwn, ProfessionalSelf } from '@tatva/contracts';
+import { Share } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import PreviewStep from '@/app/onboarding/pro/preview';
 import EditProfile from '@/app/pro/profile';
 import { ToastProvider } from '@/components/Overlays';
 import type * as ApiModule from '@/lib/api';
+import type * as ShareModule from '@/lib/share';
 import type React from 'react';
 import type { UploadPhase } from '@/lib/upload';
 
@@ -18,6 +20,14 @@ jest.mock('@/lib/api', () => {
     api: { request: (path: string, opts?: RequestOpts) => mockRequest(path, opts) },
   };
 });
+
+// The public web origin is a build setting; the tests give it one so Share is drawn.
+jest.mock('@/lib/share', () => ({
+  ...jest.requireActual<typeof ShareModule>('@/lib/share'),
+  publicUrl: (path: string) => `https://tatva.example${path}`,
+}));
+const mockSetString = jest.fn<Promise<boolean>, [string]>(() => Promise.resolve(true));
+jest.mock('expo-clipboard', () => ({ setStringAsync: (t: string) => mockSetString(t) }));
 
 const mockPush = jest.fn<void, unknown[]>();
 const mockReplace = jest.fn<void, unknown[]>();
@@ -395,6 +405,123 @@ describe('P-07 profile preview', () => {
       ),
     ).toBeTruthy();
     expect(screen.queryByRole('button', { name: /^Verification: / })).toBeNull();
+  });
+
+  const verifiedPro = {
+    ...PRO,
+    ...returning,
+    verification_status: 'verified' as const,
+    verified_at: '2026-10-02T04:30:00.000Z',
+    public: true,
+    public_reason: null,
+  };
+
+  it('verified: Share profile is the primary, Edit profile the secondary, share in the AppBar', async () => {
+    const share = jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction' });
+    serve({ 'GET /professionals/me': ok(verifiedPro) });
+    show(<PreviewStep />);
+    expect(await screen.findByText('This is your public profile')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Done' })).toBeNull();
+    // The AppBar icon and the bar's primary share the same name and action.
+    const shares = screen.getAllByRole('button', { name: 'Share profile' });
+    expect(shares).toHaveLength(2);
+    await act(async () => {
+      fireEvent.press(shares[1]!);
+      await Promise.resolve();
+    });
+    expect(share).toHaveBeenCalledWith({
+      message:
+        'Meera Khanna, Khanna Design Studio on Tatva https://tatva.example/professionals/meera-khanna',
+      url: 'https://tatva.example/professionals/meera-khanna',
+      title: 'Meera Khanna, Khanna Design Studio on Tatva',
+    });
+    fireEvent.press(screen.getByRole('button', { name: 'Edit profile' }));
+    expect(mockPush).toHaveBeenCalledWith('/pro/profile');
+    share.mockRestore();
+  });
+
+  it('verified, share sheet unavailable: the link is copied with a Toast', async () => {
+    const share = jest.spyOn(Share, 'share').mockRejectedValue(new Error('no sheet'));
+    mockSetString.mockClear();
+    serve({ 'GET /professionals/me': ok(verifiedPro) });
+    show(<PreviewStep />);
+    await screen.findByText('This is your public profile');
+    await act(async () => {
+      fireEvent.press(screen.getAllByRole('button', { name: 'Share profile' })[0]!);
+      await Promise.resolve();
+    });
+    expect(await screen.findByText('Link copied')).toBeTruthy();
+    expect(mockSetString).toHaveBeenCalledWith('https://tatva.example/professionals/meera-khanna');
+    share.mockRestore();
+  });
+
+  it('verified, share sheet and clipboard both unavailable: the copy failed Toast', async () => {
+    const share = jest.spyOn(Share, 'share').mockRejectedValue(new Error('no sheet'));
+    mockSetString.mockRejectedValueOnce(new Error('denied'));
+    serve({ 'GET /professionals/me': ok(verifiedPro) });
+    show(<PreviewStep />);
+    await screen.findByText('This is your public profile');
+    await act(async () => {
+      fireEvent.press(screen.getAllByRole('button', { name: 'Share profile' })[0]!);
+      await Promise.resolve();
+    });
+    expect(await screen.findByText("Couldn't copy the link. Try again.")).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
+    share.mockRestore();
+  });
+
+  it('verified, offline: share off with its reason, no AppBar share', async () => {
+    serve({ 'GET /professionals/me': ok(verifiedPro) });
+    show(<PreviewStep />);
+    await screen.findByText('This is your public profile');
+    act(() => netinfo().__emit({ isConnected: false, isInternetReachable: false }));
+    expect(await screen.findByText('Connect to the internet to share')).toBeTruthy();
+    const shares = screen.getAllByRole('button', { name: 'Share profile' });
+    expect(shares).toHaveLength(1);
+    expect(shares[0]!.props.accessibilityState).toMatchObject({ disabled: true });
+    expect(
+      screen.getByRole('button', { name: 'Edit profile' }).props.accessibilityState,
+    ).toMatchObject({ disabled: true });
+  });
+
+  it('verified: the VerifiedBadge opens H-33 with the public checks', async () => {
+    serve({
+      'GET /professionals/me': ok(verifiedPro),
+      'GET /professionals/meera-khanna': ok({
+        verification: {
+          verified_at: '2026-10-02T04:30:00.000Z',
+          checked_doc_types: ['gov_photo_id'],
+          coa_checked_at: null,
+          references_confirmed: 0,
+          checks: [
+            { kind: 'gov_photo_id', doc_type: 'gov_photo_id', count: null, checked_at: null },
+          ],
+        },
+      }),
+    });
+    show(<PreviewStep />);
+    await screen.findByText('This is your public profile');
+    await press('Verified by Tatva. See what was checked');
+    expect(await screen.findByText('What Tatva checked')).toBeTruthy();
+    expect(
+      await screen.findByText(
+        "Our team checked these before Meera's profile appeared on Tatva. Verified Oct 2026.",
+      ),
+    ).toBeTruthy();
+    expect(mockRequest.mock.calls.some(([p]) => p === '/professionals/meera-khanna')).toBe(true);
+  });
+
+  it('not verified: no share anywhere and no badge', async () => {
+    serve({
+      'GET /professionals/me': ok({ ...PRO, ...returning, verification_status: 'pending' }),
+    });
+    show(<PreviewStep />);
+    await screen.findByText('Only you can see this');
+    expect(screen.queryByRole('button', { name: 'Share profile' })).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Verified by Tatva. See what was checked' }),
+    ).toBeNull();
+    expect(screen.getByRole('button', { name: 'Done' })).toBeTruthy();
   });
 
   it('not started after onboarding: the frame carries Submit documents to P-06', async () => {
