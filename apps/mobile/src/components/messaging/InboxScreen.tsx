@@ -246,7 +246,8 @@ function ProEmpty() {
 
 const styles = StyleSheet.create({
   chips: { flexDirection: 'row', gap: space[8] },
-  // Rows run edge to edge like the sheet's ruled list.
+  // Rows run edge to edge on the page's ivory ground, ruled by hairlines, like the sheet's
+  // "ruled list on ivory" (no raised rows).
   list: {
     marginHorizontal: -size.gutter,
     borderTopWidth: size.hairline,

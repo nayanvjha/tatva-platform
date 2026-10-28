@@ -66,6 +66,33 @@ export const COMPOSER = {
   callLink: 'Share a call link',
 } as const;
 
+/**
+ * The composer menus (Amendment A): the homeowner's plus button "More actions" (tatva-messaging-
+ * homeowner "M-02 / Composer menu") and the professional's circle-plus "Tools" (tatva-messaging-
+ * professional 70.12). Both open "Add to this conversation". The row descriptions are PROPOSED on
+ * the sheets.
+ */
+export const COMPOSER_MENU = {
+  more: 'More actions',
+  tools: 'Tools',
+  title: 'Add to this conversation',
+  callLinkSub: 'Paste a Google Meet or Zoom link', // PROPOSED
+  board: 'Share a board',
+  boardSubHome: (first: string) => `${first} can view it, not change it.`, // PROPOSED
+  boardSubPro: 'Choose one of your boards', // PROPOSED
+  /** A board card is never a first reply (D-MB3-06), so the row waits for it (D-NG-23). */
+  boardAfterReply: 'You can share a board after your first reply.', // PROPOSED
+} as const;
+
+/** The board picker that "Share a board" opens inside M-02 (D-NG-22); no frame draws it. */
+export const BOARD_PICKER = {
+  title: 'Choose a board', // PROPOSED
+  loading: 'Loading your boards', // PROPOSED
+  emptyTitle: 'You have no boards yet.', // PROPOSED
+  emptyBody: 'Make one in Canvas, then share it here.', // PROPOSED
+  toCanvas: 'Go to Canvas', // PROPOSED
+} as const;
+
 /** System lines (D-P9-23); `name` is the professional's first name for the homeowner. */
 export const SYSTEM = {
   declined: (name: string, reason: DeclineReasonCode) =>
