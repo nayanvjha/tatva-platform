@@ -188,6 +188,52 @@ export const ADMIN_OPS_ROUTES: readonly AdminRoute[] = [
   },
 ];
 
+export interface AdminCliCommand {
+  /** The `apps/api` package script. */
+  script: string;
+  roles: readonly StaffRole[];
+  reason: ReasonRule;
+  audit: readonly string[];
+}
+
+/**
+ * The audited CLI for functions without screens (DS §20, P14-PLAN §8, built in 7.5). `data:resolve`
+ * narrows Ops by resolution and its reason is C1 or C2 by resolution (08 §4.7.2); `settings:set`
+ * is C2 for maintenance, limits, the verification standard and the grace period.
+ */
+export const ADMIN_CLI_COMMANDS: readonly AdminCliCommand[] = [
+  {
+    script: 'data:list',
+    roles: ['ops', 'super_admin'],
+    reason: 'none',
+    audit: ['data_request.list'],
+  },
+  {
+    script: 'data:resolve',
+    roles: ['ops', 'super_admin'],
+    reason: 'by_action',
+    audit: [
+      'data_request.exception_resolve',
+      'data_request.cancel',
+      'data_request.complete_manual',
+    ],
+  },
+  {
+    script: 'account:restore',
+    roles: ['support', 'ops', 'super_admin'],
+    reason: 'C1',
+    audit: ['deletion.restored_by_staff'],
+  },
+  { script: 'audit:query', roles: ['super_admin'], reason: 'R', audit: ['audit.query'] },
+  { script: 'settings:get', roles: ['ops', 'super_admin'], reason: 'none', audit: [] },
+  {
+    script: 'settings:set',
+    roles: ['super_admin'],
+    reason: 'by_action',
+    audit: ['settings.update'],
+  },
+];
+
 /** The staff roles that may call a route at all (A or S), for `@Access({ staffRoles })`. */
 export function rolesFor(method: AdminRoute['method'], path: string): StaffRole[] {
   const route = ADMIN_OPS_ROUTES.find((r) => r.method === method && r.path === path);
