@@ -20,6 +20,7 @@ import {
   useRequirements,
 } from '@/lib/pro-onboarding';
 import { routeForStep, useProfessional } from '@/lib/professional';
+import { trackProStep } from '@/lib/onboarding-events';
 import { color, radius, size, space } from '@/theme';
 import heroPhoto from '../../../../assets/pro-intro.jpg';
 
@@ -60,6 +61,7 @@ export default function ProfessionalIntro() {
       } catch (err) {
         if (!(err instanceof ApiError && err.status === 404)) throw err;
       }
+      trackProStep('intro');
       router.push(current ? routeForStep(current.onboarding_step) : '/onboarding/pro/category');
     } catch (err) {
       if (err instanceof ApiError && err.code === 'ROLE_REQUIRED') role.markRefused();

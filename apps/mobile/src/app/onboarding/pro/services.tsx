@@ -12,6 +12,7 @@ import { api, ApiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { OFFLINE_SAVE, saveProblem, useProfessionalRole, useRateLimit } from '@/lib/pro-onboarding';
 import { saveStep, useProfessional } from '@/lib/professional';
+import { trackProStep } from '@/lib/onboarding-events';
 import { space } from '@/theme';
 
 type Section = { category: Category; services: Service[] };
@@ -90,6 +91,7 @@ export default function ServicesStep() {
         return;
       }
       // Onboarding order P-04, P-05, P-06, P-07 (D-P7-23).
+      trackProStep('services');
       await saveStep('P-05');
       router.push('/onboarding/pro/portfolio');
     } catch (err) {

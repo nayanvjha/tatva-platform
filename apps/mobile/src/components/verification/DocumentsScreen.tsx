@@ -78,6 +78,7 @@ import {
 import { RoleSwitchCard } from './RoleSwitchCard';
 import { TatvaNote } from './StatusParts';
 import { offerPushPrompt } from '@/lib/push';
+import { trackProStep } from '@/lib/onboarding-events';
 
 type Requirements = VerificationRequirementsDetail;
 type ReqSlot = Requirements['slots'][number];
@@ -565,6 +566,7 @@ export function DocumentsScreen({ onboarding }: { onboarding: boolean }) {
         toast(P.sentToast);
         router.replace('/pro/verification');
       } else if (onboarding) {
+        trackProStep('verification');
         await saveStep('P-07').catch(() => undefined);
         toast(P.successToast);
         router.push('/onboarding/pro/preview');

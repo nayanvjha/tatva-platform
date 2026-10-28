@@ -17,6 +17,7 @@ import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { OFFLINE_SAVE, saveProblem, useProfessionalRole, useRateLimit } from '@/lib/pro-onboarding';
 import { saveStep, useProfessional } from '@/lib/professional';
+import { trackProStep } from '@/lib/onboarding-events';
 import { color, radius, size, space } from '@/theme';
 
 /** Chips shown before "+n more" (pro-onboarding "Many selected": two lines, then the count). */
@@ -86,7 +87,7 @@ export default function AreaStep() {
     setSaving(true);
     setFailed(false);
     try {
-      await api.request('/professionals/me/localities', {
+      const saved = await api.request('/professionals/me/localities', {
         method: 'PUT',
         body: all ? { all_gurugram: true } : { locality_ids: [...selected] },
         schema: LocalitiesResult,
@@ -96,6 +97,7 @@ export default function AreaStep() {
         router.back();
         return;
       }
+      trackProStep('area', { locality_count: saved.localities.length });
       await saveStep('P-04');
       router.push('/onboarding/pro/services');
     } catch (err) {

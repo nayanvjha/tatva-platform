@@ -40,6 +40,7 @@ import {
   useProfessional,
 } from '@/lib/professional';
 import { ownerReasonText, reasonClause, useVerificationDashboard } from '@/lib/verification';
+import { trackProStep } from '@/lib/onboarding-events';
 import { color, radius, size, space } from '@/theme';
 
 /** Total seeded Gurugram localities; holding them all reads "All of Gurugram" (P-07 long content). */
@@ -123,6 +124,7 @@ export default function PreviewStep() {
           body: { onboarding_completed: true },
           schema: ProfessionalUpdateResult,
         });
+        trackProStep('preview');
         // Home reads `onboarding.professional_done` from the signed-in member: read it again so
         // Home opens P-10 rather than the set-up card (found in the 2.8 walk, D-P7-127).
         await api

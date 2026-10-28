@@ -61,6 +61,7 @@ import {
   useRateLimit,
 } from '@/lib/pro-onboarding';
 import { fieldErrors, saveStep, useProfessional } from '@/lib/professional';
+import { trackProStep } from '@/lib/onboarding-events';
 import { space } from '@/theme';
 
 const MAX_ADDITIONAL = 3;
@@ -265,6 +266,10 @@ export default function CategoryStep() {
         router.back();
         return;
       }
+      trackProStep('category', {
+        category_id: primary,
+        additional_category_count: additional.length,
+      });
       await saveStep('P-03');
       router.push('/onboarding/pro/area');
     } catch (err) {

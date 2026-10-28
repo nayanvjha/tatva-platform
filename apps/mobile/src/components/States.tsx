@@ -15,6 +15,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { StyleSheet, View, type DimensionValue } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useConnection } from '@/lib/connection';
+import { trackErrorShown } from '@/lib/error-events';
 import { color, elevation, motion, radius, size, space, toneColor, type Tone } from '@/theme';
 import { Button } from './Button';
 import { IconButton } from './IconButton';
@@ -196,16 +197,26 @@ export function ErrorState({
   retrying = false,
   variant = 'region',
   action,
+  error,
 }: {
   title: string;
   message: string;
   code?: string;
+  /** The caught error, so `error_shown` carries its API code and status (D-P15-20). */
+  error?: unknown;
   onRetry?: () => void;
   retrying?: boolean;
   variant?: 'region' | 'page' | 'not-available';
   action?: ReactNode;
 }) {
   const region = variant === 'region';
+  const retryable = Boolean(onRetry) && variant !== 'not-available';
+  // One `error_shown` each time this state appears (ANALYTICS-009): codes only.
+  useEffect(() => {
+    trackErrorShown(region ? 'inline' : 'full_screen', retryable, error, code);
+    // Once per appearance: a re-render with the same failure is not a new error.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   return (
     <View accessibilityRole="alert" style={[styles.error, variant === 'page' && styles.errorPage]}>
       <View style={styles.errorIcon}>

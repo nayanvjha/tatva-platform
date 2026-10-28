@@ -37,6 +37,7 @@ import {
 import { usePortfolioUploads } from '@/lib/portfolio-uploads';
 import { OFFLINE_CONTINUE, useProfessionalRole } from '@/lib/pro-onboarding';
 import { saveStep } from '@/lib/professional';
+import { trackProStep } from '@/lib/onboarding-events';
 import { space } from '@/theme';
 
 /** `limits.professional.min_onboarding_images` (D-P6-09): photos counted toward onboarding. */
@@ -318,6 +319,7 @@ export default function PortfolioStep() {
         // Photos still waiting for review: the project stays a Draft and onboarding moves on.
         if (!onlyWaitingForPhotos(err)) throw err;
       }
+      trackProStep('portfolio');
       await saveStep('P-06');
       router.push('/onboarding/pro/verification');
     } catch (err) {

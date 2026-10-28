@@ -11,6 +11,7 @@ import { Text } from '@/components/Text';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { signInFlow } from '@/lib/sign-in-flow';
+import { trackHomeownerPlace } from '@/lib/onboarding-events';
 import { color, FONT, radius, size, space } from '@/theme';
 
 const NOT_LISTED = 'not_listed';
@@ -139,6 +140,8 @@ export default function LocalitySheet() {
         body,
         schema: HomeownerProfile,
       });
+      // The first area is the homeowner's onboarding step (H-04, D-P15-05); a later change is not.
+      if (kind === 'save' && !editing) trackHomeownerPlace(choice);
       setMe(await api.request('/me', { schema: Me }));
       if (kind === 'save') toast('Area saved');
       close();

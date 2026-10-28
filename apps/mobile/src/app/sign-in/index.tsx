@@ -10,6 +10,7 @@ import { Banner } from '@/components/States';
 import { TaskScreen } from '@/components/TaskScreen';
 import { Text } from '@/components/Text';
 import { api, ApiError } from '@/lib/api';
+import { trackOtpRequested, trackSignupStarted } from '@/lib/auth-events';
 import { openNotice, openSignInHelp } from '@/lib/links';
 import { useScreenOffline } from '@/lib/screen-offline';
 import { countdown, retryAfterS, signInFlow, useCountdown } from '@/lib/sign-in-flow';
@@ -45,12 +46,14 @@ export default function PhoneScreen() {
     setSending(true);
     setFieldError(null);
     setProblem(null);
+    trackSignupStarted(signInFlow.get().returnTo);
     try {
       const res = await api.request('/auth/otp/request', {
         method: 'POST',
         body: { phone: digits },
         schema: OtpRequestAccepted,
       });
+      trackOtpRequested(false, 'A-03');
       signInFlow.set({ phone: digits, resendAfterS: res.resend_after_s, sessionExpired: false });
       router.push('/sign-in/verify');
     } catch (err) {
