@@ -7,6 +7,7 @@ import {
 } from '@tatva/contracts';
 import { type DbHandle, schema } from '@tatva/db';
 import { and, eq, isNull, sql } from 'drizzle-orm';
+import { ServerEventsService } from '../../common/analytics/server-events.service';
 import { AuditService } from '../../common/audit/audit.service';
 import { ApiError } from '../../common/errors/api-error';
 import { IdempotencyService } from '../../common/idempotency/idempotency.service';
@@ -44,6 +45,7 @@ export class DeletionService {
     private readonly audit: AuditService,
     private readonly me: MeService,
     private readonly notifications: NotificationService,
+    private readonly events: ServerEventsService,
   ) {}
 
   private graceDays(): Promise<number> {
@@ -133,6 +135,25 @@ export class DeletionService {
               .set({ status: 'deletion_pending' })
               .where(eq(schema.users.id, caller.userId));
             const revoked = await this.sessions.revokeAll(caller.userId, 'deletion', tx);
+            // 13 §2.3.1: consultations are cut (MVP-D-119), so none are open.
+            const roles = await tx
+              .select({ role: schema.userRoles.role })
+              .from(schema.userRoles)
+              .where(eq(schema.userRoles.userId, caller.userId));
+            const [who] = await tx
+              .select({ activeRole: schema.users.activeRole })
+              .from(schema.users)
+              .where(eq(schema.users.id, caller.userId));
+            await this.events.write(
+              tx,
+              { userId: caller.userId, role: who?.activeRole ?? null },
+              'deletion_requested',
+              {
+                grace_days: graceDays,
+                has_open_consultations: false,
+                is_professional: roles.some((r) => r.role === 'professional'),
+              },
+            );
             await this.audit.write(tx, {
               actor: { actorType: 'user', actorId: caller.userId },
               action: 'deletion.requested',
@@ -212,6 +233,16 @@ export class DeletionService {
         .where(eq(schema.users.id, caller.userId))
         .returning({ status: schema.users.status });
       const session = await this.sessions.rotate(tx, caller.sessionId);
+      const [who] = await tx
+        .select({ activeRole: schema.users.activeRole })
+        .from(schema.users)
+        .where(eq(schema.users.id, caller.userId));
+      await this.events.write(
+        tx,
+        { userId: caller.userId, role: who?.activeRole ?? null },
+        'deletion_cancelled',
+        { days_into_grace: Math.floor((Date.now() - pending.requestedAt.getTime()) / DAY_MS) },
+      );
       await this.notifications.emit(tx, {
         userId: caller.userId,
         copy: NTF.deletionCancelled(),

@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import type { Me, RoleAddResult, UpdateMe } from '@tatva/contracts';
 import { type DbHandle, schema } from '@tatva/db';
 import { eq, sql } from 'drizzle-orm';
+import { ServerEventsService } from '../../common/analytics/server-events.service';
 import { AuditService } from '../../common/audit/audit.service';
 import { ApiError } from '../../common/errors/api-error';
 import { DB } from '../../infra/infra.module';
@@ -18,6 +19,7 @@ export class AccountService {
     private readonly me: MeService,
     private readonly audit: AuditService,
     private readonly sessions: SessionService,
+    private readonly events: ServerEventsService,
   ) {}
 
   async update(userId: string, body: UpdateMe): Promise<Me> {
@@ -79,6 +81,10 @@ export class AccountService {
         entityId: userId,
         after: { role, is_first_role: isFirst },
       });
+      // 13 §2.3.1: a role was added; the first one completes the sign-up.
+      const actor = { userId, role: isFirst ? role : user.activeRole };
+      await this.events.write(tx, actor, 'role_selected', { role, is_first_role: isFirst });
+      if (isFirst) await this.events.write(tx, actor, 'signup_completed', { role });
       const session = await this.sessions.rotate(tx, sessionId);
       return {
         user: await this.me.build(userId, tx),
@@ -111,6 +117,12 @@ export class AccountService {
           before: { active_role: user?.activeRole ?? null },
           after: { active_role: role },
         });
+        if (user?.activeRole) {
+          await this.events.write(tx, { userId, role }, 'role_switched', {
+            from_role: user.activeRole,
+            to_role: role,
+          });
+        }
       }
       return this.me.build(userId, tx);
     });

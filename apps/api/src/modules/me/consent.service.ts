@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
+  type ServerEventProps,
   UUID_PATTERN,
   type Consent,
   type ConsentHistory,
@@ -10,8 +11,10 @@ import {
 } from '@tatva/contracts';
 import { type DbHandle, schema } from '@tatva/db';
 import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
+import { ServerEventsService } from '../../common/analytics/server-events.service';
 import { AuditService } from '../../common/audit/audit.service';
 import { ApiError } from '../../common/errors/api-error';
+import type { Tx } from '../../common/database/transaction';
 import { IdempotencyService } from '../../common/idempotency/idempotency.service';
 import { DB } from '../../infra/infra.module';
 import { SessionService } from '../auth/session.service';
@@ -85,7 +88,45 @@ export class ConsentService {
     private readonly idempotency: IdempotencyService,
     private readonly sessions: SessionService,
     private readonly settings: SettingsService,
+    private readonly events: ServerEventsService,
   ) {}
+
+  /**
+   * `consent_recorded` per notice (13 §2.3.1; P15 7.8), after the rows are in: kind, version,
+   * action and purposes, and whether an earlier row for the same kind exists (a re-prompt).
+   */
+  private async recordEvents(
+    tx: Tx,
+    userId: string,
+    items: { notice_id: string; purposes: string[] }[],
+    action: 'given' | 'withdrawn',
+  ): Promise<void> {
+    const [user] = await tx
+      .select({ activeRole: schema.users.activeRole })
+      .from(schema.users)
+      .where(eq(schema.users.id, userId));
+    for (const item of items) {
+      const [notice] = (await tx.execute(sql`
+        SELECT n.kind::text AS kind, n.version,
+               EXISTS (SELECT 1 FROM consents c JOIN legal_notices p ON p.id = c.notice_id
+                        WHERE c.user_id = ${userId} AND p.kind = n.kind
+                          AND c.created_at < now()) AS earlier
+          FROM legal_notices n WHERE n.id = ${item.notice_id}`)) as unknown as {
+        kind: 'privacy' | 'terms' | 'ai_processing';
+        version: string;
+        earlier: boolean;
+      }[];
+      if (!notice) continue;
+      await this.events.write(tx, { userId, role: user?.activeRole ?? null }, 'consent_recorded', {
+        notice_kind: notice.kind,
+        notice_version: notice.version,
+        consent_action: action,
+        // Checked against the notice's own purposes above; the schema refuses anything else.
+        purposes: item.purposes as ServerEventProps<'consent_recorded'>['purposes'],
+        is_reprompt: notice.earlier,
+      });
+    }
+  }
 
   async record(
     caller: Caller,
@@ -143,6 +184,7 @@ export class ConsentService {
               userAgent: caller.userAgent?.slice(0, 300) ?? null,
             })),
           );
+          await this.recordEvents(tx, caller.userId, body.consents, 'given');
           if (caller.status === 'pending_consent') {
             await tx
               .update(schema.users)
@@ -241,6 +283,7 @@ export class ConsentService {
               userAgent: caller.userAgent?.slice(0, 300) ?? null,
             })),
           );
+          await this.recordEvents(tx, caller.userId, body.consents, 'withdrawn');
           await this.audit.write(tx, {
             actor: { actorType: 'user', actorId: caller.userId },
             action: 'consent.withdrawn',
