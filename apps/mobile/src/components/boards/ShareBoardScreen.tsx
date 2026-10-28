@@ -16,7 +16,6 @@ import { Banner, ErrorState, Skeleton, useOffline } from '../States';
 import { Text } from '../Text';
 import { TextField } from '../TextField';
 import { BOARDS } from './copy';
-import { useScreenViewed } from '@/lib/analytics';
 
 const RECENT = 5;
 const MESSAGE_MAX = 300;
@@ -45,7 +44,6 @@ export function refusalOf(c: ConversationSummary, side: 'homeowner' | 'professio
  * links are not built in MB-3.
  */
 export function ShareBoardScreen({ id }: { id: string }) {
-  useScreenViewed('B-05');
   const { state } = useAuth();
   const side = state.kind === 'signed_in' ? state.me.active_role : null;
   const offline = useOffline();

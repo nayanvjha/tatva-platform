@@ -45,7 +45,7 @@ import { aspectOf, BoardItemTile } from './BoardItemTile';
 import { BOARDS } from './copy';
 import { DeleteBoardDialog } from './DeleteBoardDialog';
 import { useReadOnlyBoards } from './MyBoards';
-import { track, useScreenViewed } from '@/lib/analytics';
+import { track } from '@/lib/analytics';
 
 type Filter = 'all' | 'ideas' | 'notes' | 'swatches';
 const KIND_OF: Record<Exclude<Filter, 'all'>, BoardItem['kind']> = {
@@ -72,7 +72,6 @@ type Load =
  * copy with every write disabled; a suspended account reads only.
  */
 export function BoardDetailScreen({ id }: { id: string }) {
-  useScreenViewed('B-02');
   const opened = useRef(false);
   const { state } = useAuth();
   const professional = state.kind === 'signed_in' && state.me.active_role === 'professional';

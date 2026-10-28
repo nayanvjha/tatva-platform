@@ -8,7 +8,7 @@ import {
 import { uuidV4 } from '@tatva/core';
 import * as SecureStore from 'expo-secure-store';
 import { useEffect } from 'react';
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import { api } from './api';
 
 /**
@@ -25,6 +25,14 @@ const SESSION_ID = uuidV4();
 let queue: ClientEvent[] = [];
 let timer: ReturnType<typeof setTimeout> | null = null;
 let anonymousId: string | null = null;
+
+/**
+ * The device's analytics id: random, never derived from the device. Sent with the sign-in
+ * verify call so this device's guest events become the member's (D-P15-13).
+ */
+export function analyticsAnonymousId(): Promise<string> {
+  return anonymous();
+}
 
 async function anonymous(): Promise<string> {
   if (anonymousId) return anonymousId;
@@ -82,11 +90,26 @@ export function resetAnalytics(): void {
 }
 
 /**
- * MB-7 (prompt 08 section 5.4): one `screen_viewed` per screen visit for the Canvas and Boards
- * screens (C-01, C-02, C-03, B-01, B-02, B-05, B-06). No props: the screen id is the whole event.
+ * One `screen_viewed` from a screen whose id depends on what it shows (Home by role, the Canvas
+ * tab's Ideas and Boards segments). Every other route is recorded once by the root layout from
+ * `lib/screen-ids.ts` (P15 7.9). No props: the screen id is the whole event.
  */
-export function useScreenViewed(screenId: string): void {
+export function useScreenViewed(screenId: string | null): void {
   useEffect(() => {
-    track('screen_viewed', {}, screenId);
+    // Null until the screen knows which of its faces it shows: nothing is recorded yet.
+    if (screenId) track('screen_viewed', {}, screenId);
   }, [screenId]);
+}
+
+/**
+ * Sends what is queued when the app goes to the background (D-P15-02): a closed app would
+ * otherwise lose its last few events. Still drop on failure, never a retry (D-P8-39).
+ */
+export function useFlushOnBackground(): void {
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (next) => {
+      if (next === 'background') void flushEvents();
+    });
+    return () => sub.remove();
+  }, []);
 }

@@ -5,6 +5,7 @@ import { EmptyState } from '@/components/EmptyState';
 import { HomeownerHome } from '@/components/home/HomeownerHome';
 import { ProfessionalHome } from '@/components/home/ProfessionalHome';
 import { Screen } from '@/components/Screen';
+import { useScreenViewed } from '@/lib/analytics';
 import { useAuth } from '@/lib/auth';
 
 /**
@@ -14,6 +15,17 @@ import { useAuth } from '@/lib/auth';
  */
 export default function HomeScreen() {
   const { state } = useAuth();
+  // One route, three screens (D-P15-07): H-10 for a homeowner (H-11 is a slot on it, D-P8-40),
+  // P-10 for a set-up professional, else the P-01 lead-in.
+  const me = state.kind === 'signed_in' ? state.me : null;
+  const screenId = !me?.active_role
+    ? null
+    : me.active_role === 'homeowner'
+      ? 'H-10'
+      : me.onboarding.professional_done
+        ? 'P-10'
+        : 'P-01';
+  useScreenViewed(screenId);
   if (state.kind !== 'signed_in' || !state.me.active_role) return <Redirect href="/" />;
   if (state.me.active_role === 'homeowner') return <HomeownerHome />;
   if (state.me.onboarding.professional_done) return <ProfessionalHome />;

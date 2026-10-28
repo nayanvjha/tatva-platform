@@ -19,7 +19,6 @@ import { StatusScreen } from '../StatusScreen';
 import { Text } from '../Text';
 import { aspectOf, BoardItemTile } from './BoardItemTile';
 import { BOARDS } from './copy';
-import { useScreenViewed } from '@/lib/analytics';
 
 const cacheKey = (conversationId: string, boardId: string) =>
   `boards:shared:${conversationId}:${boardId}`;
@@ -45,7 +44,6 @@ export function SharedBoardScreen({
   boardId: string;
   conversationId: string;
 }) {
-  useScreenViewed('B-06');
   const offline = useOffline();
   const [load, setLoad] = useState<Load>({ kind: 'loading' });
   const seq = useRef(0);

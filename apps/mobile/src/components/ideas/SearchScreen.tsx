@@ -14,7 +14,7 @@ import { SearchField } from '../SearchField';
 import { useOffline } from '../States';
 import { Text } from '../Text';
 import { IDEAS } from './copy';
-import { track, useScreenViewed } from '@/lib/analytics';
+import { track } from '@/lib/analytics';
 
 const ROOMS = Object.keys(ROOM_LABEL) as RoomType[];
 const DEBOUNCE_MS = 300;
@@ -33,7 +33,6 @@ type Preview =
  * (A2.2 row 5). Offline: text search is disabled with a line.
  */
 export function SearchScreen() {
-  useScreenViewed('C-03');
   const start = ideasSearchSession.get();
   const offline = useOffline();
   const [q, setQ] = useState(start?.q ?? '');

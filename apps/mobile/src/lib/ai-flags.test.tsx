@@ -58,6 +58,8 @@ jest.mock('expo-router', () => {
     },
     Stack,
     useLocalSearchParams: () => ({}),
+    // The root layout records screen views from the route (P15 7.9).
+    useSegments: () => [],
     useFocusEffect: (cb: () => void | (() => void)) => React.useEffect(cb, [cb]),
   };
 });

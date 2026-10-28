@@ -8,6 +8,8 @@ import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
+import { useFlushOnBackground } from '@/lib/analytics';
+import { useRouteScreenViews } from '@/lib/screen-ids';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppStatusGate } from '@/components/AppStatusGate';
 import { ToastProvider } from '@/components/Overlays';
@@ -39,6 +41,9 @@ function RootLayout() {
   const ready = fontsLoaded || fontError !== null;
   // The AI routes exist only while `features.ai` is on (MB-8, AC-1): off, `/ai` is not registered.
   const flags = useAppFlags();
+  // ANALYTICS-005: one screen view per route, and the queue sent when the app goes to the background.
+  useRouteScreenViews();
+  useFlushOnBackground();
 
   useEffect(() => {
     if (ready) void SplashScreen.hideAsync();

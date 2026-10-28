@@ -1,0 +1,112 @@
+import { useSegments } from 'expo-router';
+import { useEffect } from 'react';
+import { track } from './analytics';
+
+/**
+ * The canonical screen id of every route (ANALYTICS-005, MVP-D-040; P15 7.9 from the route table
+ * in `phases/.p15-gap-tables.md` section 3). Keys are the route file under `app/` without the
+ * extension and without a trailing `index`, as `useSegments` names it.
+ *
+ * - A screen id: the root hook records one `screen_viewed` when the route is entered.
+ * - `'self'`: the id depends on what the screen shows, so the screen records it (Home by role,
+ *   the Canvas tab by segment, Boards through MyBoards).
+ * - `null`: a redirect with no screen of its own.
+ *
+ * Overlays without a route (A-07, A-08, A-22, H-33) are not screens here.
+ */
+export const ROUTE_SCREENS: Readonly<Record<string, string | null>> = {
+  '(tabs)': 'H-30',
+  '(tabs)/home': 'self',
+  '(tabs)/canvas': 'self',
+  '(tabs)/messages': 'M-01',
+  '(tabs)/portfolio': 'P-13',
+  '(tabs)/account': 'A-09',
+  'account/blocked': 'A-09',
+  'account/delete': 'A-20',
+  'account/details': 'A-09',
+  'account/notifications': 'A-19',
+  'account/privacy': 'A-18',
+  ai: 'AI-01',
+  'ai/history': 'AI-10',
+  'app/update': 'A-16',
+  'boards/[id]/edit': 'B-03',
+  'boards/[id]': 'B-02',
+  'boards/[id]/share': 'B-05',
+  boards: 'self',
+  'boards/new': 'B-03',
+  'boards/shared/[id]': 'B-06',
+  'canvas/search': 'C-03',
+  'discover/results': 'H-31',
+  'ideas/[id]': 'C-02',
+  locality: 'H-04',
+  'messages/[id]': 'M-02',
+  'messages/new/[slug]': 'M-03',
+  'messages/on-hold': 'M-01',
+  notifications: 'A-13',
+  'onboarding/consent': 'A-18',
+  'onboarding/homeowner/place': null,
+  'onboarding/name': 'A-05',
+  'onboarding/pro/area': 'P-03',
+  'onboarding/pro/category': 'P-02',
+  'onboarding/pro': 'P-01',
+  'onboarding/pro/portfolio': 'P-05',
+  'onboarding/pro/preview': 'P-07',
+  'onboarding/pro/services': 'P-04',
+  'onboarding/pro/verification': 'P-06',
+  'onboarding/role': 'A-06',
+  'pro/portfolio/[projectId]': 'P-14',
+  'pro/portfolio': null,
+  'pro/profile': 'P-12',
+  'pro/verification/documents': 'P-06',
+  'pro/verification': 'P-11',
+  'professionals/[slug]': 'H-32',
+  'professionals/[slug]/work/[projectId]': 'H-34',
+  'projects/[id]': 'H-34',
+  'sign-in': 'A-03',
+  'sign-in/verify': 'A-04',
+  suspended: 'A-17',
+  welcome: 'A-02',
+};
+
+/** The route key for a segments list: `['boards', '[id]', 'index']` is `boards/[id]`. */
+export function routeKey(segments: readonly string[]): string {
+  const parts = [...segments];
+  while (parts.at(-1) === 'index') parts.pop();
+  return parts.join('/');
+}
+
+/**
+ * One `screen_viewed` per route entered, from the root layout (P15 7.9). Re-renders never record
+ * again; moving to the same route with other params (a second project) keeps the key and is not
+ * a new visit (D-P15-19).
+ */
+export function useRouteScreenViews(): void {
+  const segments = useSegments() as string[];
+  const key = routeKey(segments);
+  useEffect(() => {
+    const id = ROUTE_SCREENS[key];
+    if (typeof id === 'string' && id !== 'self') track('screen_viewed', {}, id);
+  }, [key]);
+}
+
+/** A route key as a pattern over real paths: groups vanish, `[param]` is one path segment. */
+const PATTERNS = Object.entries(ROUTE_SCREENS)
+  .filter((e): e is [string, string] => typeof e[1] === 'string' && e[1] !== 'self')
+  .map(([key, id]) => {
+    const parts = key.split('/').filter((p) => !/^\(.*\)$/.test(p));
+    const source = parts
+      .map((p) => (/^\[.+\]$/.test(p) ? '[^/]+' : p.replace(/[.-]/g, '\\$&')))
+      .join('/');
+    return { re: new RegExp(`^/${source}$`), id };
+  });
+
+/**
+ * The screen id for a path such as "/professionals/kavya-rao" (the sign-in `returnTo`), or null.
+ * Used for `source_screen_id`; the path itself never leaves the app.
+ */
+export function screenForPath(path: string | null): string | null {
+  if (!path) return null;
+  const clean = path.split('?')[0]!.replace(/\/$/, '') || '/';
+  if (clean === '/') return 'H-30';
+  return PATTERNS.find((p) => p.re.test(clean))?.id ?? null;
+}
