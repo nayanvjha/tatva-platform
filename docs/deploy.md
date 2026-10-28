@@ -88,6 +88,30 @@ Set in Railway (sealed for secrets). Use variable references for anything Railwa
 - **Staff controls.** No CLI: a super admin changes `ai.kill_switch`, `ai.paused_capabilities`, `ai.envelope_paise_month`, `ai.limits`, `ai.routes` and `ai.providers` through `POST /api/v1/admin/ai/settings` with an `X-Action-Reason` header; each change writes an `ai.settings_update` audit row. `GET /api/v1/admin/ai/runs` lists provenance; `include=output` needs `X-Access-Reason` and writes `ai.read_output`.
 - **Spend.** `infra/load/sql/ai-cost.sql` (read-only) gives month spend by capability, provider and model and the envelope position. The envelope alert rule in Sentry is MB-11.
 
+## Staff CLI (P14 7.5; MVP-D-110, MVP-D-119)
+
+Functions without a console screen run as audited commands in the `api` service (locally: `pnpm --filter @tatva/api data:list ...` after a build). Every command takes `--by <staff email or id>` (an active staff member with the role shown) and, where shown, `--reason "<text>"` (C2 means at least 10 characters). Each prints a plain result; a refusal prints `CODE: message` and exits 1. Nothing personal is printed.
+
+```bash
+railway ssh --service api -- node dist/cli/data.js list --by <email> [--kind deletion] [--view in_grace|due|exceptions|stale_exports|failed]
+railway ssh --service api -- node dist/cli/data.js resolve --by <email> --id <request id> --resolution resume|legal_hold|cancelled|completed_manually --reason "<text>" [--note "<text>"]
+railway ssh --service api -- node dist/cli/data.js restore --by <email> --user <user id> --reason "<text>"
+railway ssh --service api -- node dist/cli/audit.js --by <email> --reason "<text>" [--actor <id>] [--action user.suspend|report.*] [--entity user:<id>] [--from <ISO>] [--to <ISO>] [--limit 50] [--json]
+railway ssh --service api -- node dist/cli/settings.js get --by <email> [--key moderation.sla_hours]
+railway ssh --service api -- node dist/cli/settings.js set --by <email> --key <key> --value '<JSON>' --reason "<text>"
+```
+
+| Command | Who | Reason | Audit |
+|---|---|---|---|
+| `data:list` | Ops, Super admin | none | `data_request.list` |
+| `data:resolve` | Ops: `resume` of a report-caused exception, `legal_hold` on an existing exception; Super admin: all | C1 `resume`; C2 the rest | `data_request.exception_resolve`, `data_request.cancel`, `data_request.complete_manual` |
+| `account:restore` | Support, Ops, Super admin, inside the grace period | C1 | `deletion.restored_by_staff` |
+| `audit:query` | Super admin | R | `audit.query` |
+| `settings:get` | Ops, Super admin | none | none |
+| `settings:set` | Super admin; `ai.*` keys use `POST /admin/ai/settings` | C2 for `maintenance`, `limits.*`, `verification.requirements`, `deletion.grace_days`; else C1 | `settings.update` |
+
+The older commands keep their own scripts: `staff:cli`, `verification:cli` (revoke and reinstate), `safety:cli` and `notify-update:cli`. The maintenance switch is also on the console (`PUT /admin/settings/maintenance`, Super admin, C2). Running API processes read a changed setting within 60 seconds.
+
 ## Rollback
 
 In Railway, open the service's Deployments and redeploy the previous successful deployment. For a code rollback across services, revert on `main` (staging) or move `production` back to the earlier commit.

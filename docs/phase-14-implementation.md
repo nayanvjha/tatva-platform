@@ -144,3 +144,27 @@ D-P14-23 settled: name search over 10,000 seeded people plans as a sequential sc
 
 - Maintenance (`GET` and `PUT /admin/settings/maintenance`) joins `AdminOpsController`; read roles with `rolesFor`.
 - The CLI commands read and write through the same services where one exists (`AccountActionsService` for `account:restore` if it reverses a suspension).
+
+## Phase 7.5 (28 October 2026): audited CLI and the maintenance switch
+
+Built to P14-PLAN §8 (T31 to T38).
+
+- **Shared shape (T31).** `apps/api/src/cli/cli-common.ts`: `--by` takes an email or a staff id and must be an active staff member in the command's roles; reasons use the same limits as `X-Action-Reason` (1 to 500 characters, C2 at least 10); results are `{ ok, code, message }`, a refusal prints `CODE: message` and exits 1. `ADMIN_CLI_COMMANDS` in `@tatva/core` lists each command's roles, reason and audit actions for the 7.10 coverage suite.
+- **`data:list`, `data:resolve` (T32)** in `cli/data.ts` (D-P14-53, D-P14-54).
+- **`account:restore` (T33)** in `cli/data.ts` (D-P14-55).
+- **`audit:query` (T34)** in `cli/audit.ts`: filters by actor, action (exact or `prefix.*`), entity (`type` or `type:id`), from, to, limit 1 to 500; lines or `--json` (D-P14-56).
+- **`settings:get`, `settings:set` (T35)** in `cli/settings.ts`, writing through `modules/settings/settings-write.ts` (D-P14-57).
+- **Verification CLI (T36).** `verification:cli revoke` and `reinstate` exist since P7 and their tests in `admin-verification.e2e.test.ts` pass in the 7.5 check: DONE, nothing changed.
+- **Maintenance (T37).** `GET` and `PUT /admin/settings/maintenance` in `AdminOpsController` with `MaintenanceAdminService` (D-P14-58). The existing `MaintenanceGuard` answers member routes 503 `MAINTENANCE` with Retry-After.
+- **Scripts and runbook (T38).** `apps/api/package.json` gains `data:list`, `data:resolve`, `account:restore`, `audit:query`, `settings:get`, `settings:set`; `docs/deploy.md` has a Staff CLI section with the `railway ssh` form.
+
+### Tests added
+
+- `test/admin-cli.e2e.test.ts` (18 tests, Valkey 15, phones `97790`): every command's success, wrong role, missing or short reason, invalid input and audit row; the in-review report block on resume; cancel restores the account, sends NTF-38 once and writes one staff event; restore refused after the grace period and while J-10 runs; JSON lines parse; schema message on an invalid setting; maintenance on (app 503 with Retry-After, `/app/status` and staff routes keep working) and off; a package script for every core CLI entry.
+- `test/route-coverage.test.ts`: the two maintenance routes.
+
+### For phase 7.6
+
+- ADM-02's maintenance region calls `GET` and `PUT /admin/settings/maintenance` for Super admin only; the other roles read `maintenance_enabled` from the dashboard.
+- No CLI command has a screen; "Recent actions" stays listed (D-P14-33).
+- Before 7.10 pushes: `origin/main` now has `0021_sample_content.sql` and contracts 0.33.0 from the app UI work, while local `main` has `0021_admin_operations.sql`, `0022_moderation_targets.sql` and its own 0.33.0. The merge renumbers the P14 migrations to follow origin and bumps contracts to 0.34.0.
