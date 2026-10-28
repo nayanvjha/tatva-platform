@@ -2,7 +2,9 @@ import { Inject, Injectable } from '@nestjs/common';
 import type { ClientPlatform, OtpVerifyResult } from '@tatva/contracts';
 import { type DbHandle, schema } from '@tatva/db';
 import { and, eq, ne, sql } from 'drizzle-orm';
+import { analyticsConsented } from '../../common/analytics/consent';
 import { ServerEventsService } from '../../common/analytics/server-events.service';
+import type { Tx } from '../../common/database/transaction';
 import { AuditService } from '../../common/audit/audit.service';
 import { DB } from '../../infra/infra.module';
 import { MeService } from '../me/me.service';
@@ -14,6 +16,8 @@ export interface ClientInfo {
   appVersion?: string;
   ip?: string;
   userAgent?: string;
+  /** The app's analytics anonymous id, for guest linking (D-P15-13). */
+  anonymousId?: string;
 }
 
 /** Sign-in after a verified code: find or create the account, open a session, audit it. */
@@ -92,6 +96,7 @@ export class AuthService {
           is_in_deletion_grace: state?.status === 'deletion_pending',
         });
       }
+      if (client.anonymousId) await this.linkGuest(tx, userId, client.anonymousId);
       const user = await this.me.build(userId, tx);
       return {
         user,
@@ -100,6 +105,27 @@ export class AuthService {
         session: { token: session.token, expires_at: session.expiresAt.toISOString() },
       };
     });
+  }
+
+  /**
+   * Guest linking (ANALYTICS-006, D-P15-13): the device's `held` guest rows from the last 30 days,
+   * written before this sign-in, become this member's, forwarded by their consent. An anonymous id
+   * that already has another member's rows is ignored, so nobody can claim someone else's
+   * history by sending their id.
+   */
+  private async linkGuest(tx: Tx, userId: string, anonymousId: string): Promise<void> {
+    const [other] = (await tx.execute(sql`
+      SELECT 1 AS one FROM analytics_events
+       WHERE anonymous_id = ${anonymousId} AND user_id IS NOT NULL AND user_id <> ${userId}
+       LIMIT 1`)) as unknown as unknown[];
+    if (other) return;
+    const forward = (await analyticsConsented(tx, userId)) ? 'pending' : 'never';
+    await tx.execute(sql`
+      UPDATE analytics_events
+         SET user_id = ${userId}, actor_type = 'user', forward_state = ${forward}::analytics_forward_state
+       WHERE anonymous_id = ${anonymousId} AND user_id IS NULL AND actor_type = 'guest'
+         AND source = 'client' AND forward_state = 'held'
+         AND created_at > now() - interval '30 days' AND created_at < now()`);
   }
 
   async logout(actor: { userId: string; sessionId: string }): Promise<void> {

@@ -354,3 +354,5 @@ Records every contract change with date and reason (08 §1.18).
   removed `consultation_join_clicked`, `updates_viewed`, `ho_onboarding_completed`; tightened
   `trigger_event`, `stage`, `error_code` and `utm_*` (those events at version 2); `ScreenId` accepts
   `AI-NN`; `CLIENT_ERROR_CODES`. Unreleased with the rest of 0.33.0.
+- Phase 7.9 (29 October 2026, P15): `OtpVerify.anonymous_id` (optional) for guest linking (D-P15-13).
+  Unreleased with the rest of 0.33.0.

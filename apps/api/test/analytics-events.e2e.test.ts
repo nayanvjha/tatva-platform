@@ -387,3 +387,60 @@ describe('consent at write for client events (D-P15-16, ANALYTICS-008)', () => {
     expect(await stateOf(guest)).toBe('held');
   });
 });
+
+describe('guest linking (ANALYTICS-006, D-P15-13)', () => {
+  const guestEvent = (anonymousId: string) =>
+    request(server())
+      .post('/api/v1/events')
+      .send({
+        anonymous_id: anonymousId,
+        events: [
+          {
+            event_id: randomUUID(),
+            name: 'prefs_cleared',
+            schema_version: 1,
+            occurred_at: new Date().toISOString(),
+            props: {},
+          },
+        ],
+      })
+      .expect(200);
+  const signInWith = async (phone: string, anonymousId: string) => {
+    await request(server())
+      .post('/api/v1/auth/otp/request')
+      .send({ phone })
+      .expect(statusWithBody(202));
+    return OtpVerifyResult.parse(
+      (
+        await request(server())
+          .post('/api/v1/auth/otp/verify')
+          .send({ phone, code: sms.sent.at(-1)!.code, anonymous_id: anonymousId })
+          .expect(statusWithBody(200))
+      ).body,
+    );
+  };
+  const rowsOf = (anonymousId: string) =>
+    h.db.sql<{ user_id: string | null; actor_type: string; forward_state: string }[]>`
+      SELECT user_id, actor_type::text AS actor_type, forward_state::text AS forward_state
+        FROM analytics_events WHERE anonymous_id = ${anonymousId} AND source = 'client' ORDER BY id`;
+
+  it("links the device's held guest events at sign-in; another person cannot claim them", async () => {
+    const device = randomUUID();
+    await guestEvent(device);
+    await guestEvent(device);
+    const a = await signInWith(newPhone(), device);
+    const linked = await rowsOf(device);
+    expect(linked).toHaveLength(2);
+    for (const r of linked) {
+      // A new account has no analytics consent yet, so its rows are never forwarded.
+      expect(r).toEqual({ user_id: a.user.id, actor_type: 'user', forward_state: 'never' });
+    }
+    // Someone else sends the same id: nothing moves, and later guest rows stay guest rows.
+    await guestEvent(device);
+    await h.valkey.flushdb();
+    const b = await signInWith(newPhone(), device);
+    const after = await rowsOf(device);
+    expect(after.filter((r) => r.user_id === b.user.id)).toEqual([]);
+    expect(after.at(-1)).toEqual({ user_id: null, actor_type: 'guest', forward_state: 'held' });
+  });
+});

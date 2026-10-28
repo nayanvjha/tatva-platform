@@ -46,6 +46,11 @@ export const OtpVerify = z
       })
       .strict()
       .optional(),
+    /**
+     * The app's analytics anonymous id (P15 7.9, D-P15-13): its `held` guest events from the last
+     * 30 days become this member's. An id already linked to someone else is ignored.
+     */
+    anonymous_id: z.uuid().optional(),
   })
   .strict();
 export type OtpVerify = z.infer<typeof OtpVerify>;

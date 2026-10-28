@@ -59,6 +59,7 @@ export class AuthController {
       appVersion: body.client?.app_version ?? req.get('x-tatva-app-version')?.slice(0, 40),
       ip: req.ip,
       userAgent: req.get('user-agent'),
+      anonymousId: body.anonymous_id,
     });
   }
 

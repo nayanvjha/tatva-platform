@@ -13,6 +13,8 @@ import { TaskScreen } from '@/components/TaskScreen';
 import { Text } from '@/components/Text';
 import { api, ApiError, NetworkError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { analyticsAnonymousId } from '@/lib/analytics';
+import { trackOtpFailed, trackOtpRequested } from '@/lib/auth-events';
 import { openSignInHelp } from '@/lib/links';
 import { routeFor } from '@/lib/routing';
 import { useScreenOffline } from '@/lib/screen-offline';
@@ -84,11 +86,13 @@ export default function VerifyScreen() {
     setPhase('verifying');
     setOtp({ state: 'verifying', message: 'Checking your code' });
     try {
+      const anonymousId = await analyticsAnonymousId().catch(() => undefined);
       const result = await api.request('/auth/otp/verify', {
         method: 'POST',
         body: {
           phone,
           code: value,
+          ...(anonymousId ? { anonymous_id: anonymousId } : {}),
           client: {
             platform: Platform.OS === 'ios' ? 'ios' : 'android',
             app_version: Constants.expoConfig?.version,
@@ -106,6 +110,13 @@ export default function VerifyScreen() {
       }, SUCCESS_BEAT_MS);
     } catch (err) {
       setPhase('entry');
+      if (
+        err instanceof ApiError &&
+        (err.code === 'OTP_INVALID' || err.code === 'OTP_EXPIRED' || err.code === 'OTP_LOCKED')
+      ) {
+        const reported = err.details.attempts_left;
+        trackOtpFailed(err.code, typeof reported === 'number' ? reported : null);
+      }
       if (err instanceof ApiError && err.code === 'OTP_INVALID') {
         const left = typeof err.details.attempts_left === 'number' ? err.details.attempts_left : 0;
         if (left <= 0) {
@@ -145,6 +156,7 @@ export default function VerifyScreen() {
         body: { phone },
         schema: OtpRequestAccepted,
       });
+      trackOtpRequested(true, 'A-04');
       resendClock.start(res.resend_after_s);
       setSentAgain(true);
       setCode('');
