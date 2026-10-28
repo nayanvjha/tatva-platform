@@ -249,6 +249,9 @@ describe('GET /admin/reports/{id} (ADM-26)', () => {
     expect(c.target.excerpt.map((m) => m.id)).toEqual(excerptFrom);
     expect(c.target.excerpt.find((m) => m.is_reported)!.body).toBe(CANARY_BODY);
     expect(c.allowed_actions).toEqual(['dismiss', 'hide', 'warn', 'suspend']);
+    // 7.7 (D-P14-67): the subject, named inside the audited case read only.
+    expect(c.subject).toMatchObject({ status: 'active' });
+    expect(c.subject!.user_id).not.toBe(reporters[0]!.userId);
     const [audit] = await h.db.sql<{ reason: string; after: { excerpt_message_ids: string[] } }[]>`
       SELECT reason, after FROM audit_log
        WHERE action = 'report.read_private' AND entity_id = ${ids.message}`;

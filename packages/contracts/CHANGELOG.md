@@ -346,3 +346,5 @@ Records every contract change with date and reason (08 §1.18).
 - Phase 7.6 (28 October 2026): `AdminPersonRecord` gains `projects` (id, title, status, photos,
   `moderation_hidden`) and `activity` (open and closed conversations) for the ADM-25 Professional and
   Activity tabs (D-P14-59). Unreleased with the rest of 0.33.0, so no version bump.
+- Phase 7.7 (28 October 2026): `AdminReportCase.subject` (user id, name, role, status) for the ADM-26
+  header and "Open subject" (D-P14-67). Unreleased with the rest of 0.33.0.

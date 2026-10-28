@@ -521,6 +521,21 @@ export const AdminReportCase = z
       })
       .strict(),
     reporter: z.object({ user_id: id, role: UserRole.nullable() }).strict(),
+    /**
+     * The person reported (P14 7.7, D-P14-67): ADM-26 names them and links "Open subject" to
+     * their record. Inside the audited case read only; the queue list carries the id and role.
+     * Null for an AI output its maker reported, or a report with no subject. `name` is null
+     * once the account is erased ("Former member").
+     */
+    subject: z
+      .object({
+        user_id: id,
+        name: z.string().nullable(),
+        role: UserRole.nullable(),
+        status: UserStatus,
+      })
+      .strict()
+      .nullable(),
     target: AdminReportTarget,
     other_reports_on_target: z.array(
       z.object({ id, reason: ReportReason, created_at: isoInstant }).strict(),

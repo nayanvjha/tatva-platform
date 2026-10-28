@@ -401,6 +401,13 @@ export class ReportsAdminService {
           )
         : [];
       const strikes = r.subject_user_id ? await this.actionsStrikes(tx, r.subject_user_id) : 0;
+      const subject = r.subject_user_id
+        ? await one<{ name: string | null; role: string | null; status: string }>(
+            tx,
+            sql`SELECT name, active_role::text AS role, status::text AS status
+                  FROM users WHERE id = ${r.subject_user_id}`,
+          )
+        : null;
       const decided = !OPEN.includes(r.status as (typeof OPEN)[number]);
       return {
         report: {
@@ -417,6 +424,15 @@ export class ReportsAdminService {
         },
         // The reporter is not the subject of the case: id and role only (08 §4.6.2).
         reporter: { user_id: r.reporter_user_id, role: r.reporter_role },
+        subject:
+          subject && r.subject_user_id
+            ? {
+                user_id: r.subject_user_id,
+                name: subject.name,
+                role: subject.role as NonNullable<AdminReportCase['subject']>['role'],
+                status: subject.status as NonNullable<AdminReportCase['subject']>['status'],
+              }
+            : null,
         target,
         other_reports_on_target: others.map((o) => ({
           id: o.id,
