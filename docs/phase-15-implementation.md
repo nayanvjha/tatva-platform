@@ -11,8 +11,8 @@ The launch measures in 13 §4 come from `analytics_events` and the product table
 
 | Part 7 phase | What | Status |
 |---|---|---|
-| 7.8 | Registry, server events, coverage, gate, consent, internal accounts (T01 to T10) | IMPLEMENTED (this record) |
-| 7.9 | Client events, screen ids, guest linking, retention, SQL (T11 to T20) | PLANNED |
+| 7.8 | Registry, server events, coverage, gate, consent, internal accounts (T01 to T10) | IMPLEMENTED |
+| 7.9 | Client events, screen ids, guest linking, retention, SQL (T11 to T20) | IMPLEMENTED |
 
 ## Gap table status (from `.p15-gap-tables.md`)
 
@@ -23,7 +23,7 @@ The launch measures in 13 §4 come from `analytics_events` and the product table
 | Registered client events with no emitter | 7 | 6, for 7.9: `signup_started`, `otp_requested`, `otp_failed`, `ho_onboarding_step_completed`, `pro_onboarding_step_completed`, `error_shown` (`ho_onboarding_completed` removed, D-P15-05) |
 | Cut events still registered | 2 | 0 (`consultation_join_clicked`, `updates_viewed` removed, D-P15-04) |
 | Loose props | 4 | 0 (`trigger_event`, `stage`, `error_code`, `utm_*`, D-P15-08) |
-| Routes with `screen_viewed` | 7 of 51 | unchanged, for 7.9 |
+| Routes with `screen_viewed` | 7 of 51 | 51 of 51 after 7.9 (49 screens; 2 redirects record nothing) |
 
 ## Phase 7.8 (29 October 2026): registry, server events and privacy gates
 
@@ -52,3 +52,27 @@ The launch measures in 13 §4 come from `analytics_events` and the product table
 - Client events still to send: `signup_started`, `otp_requested`, `otp_failed` (A-03, A-04), `pro_onboarding_step_completed` (P-01 to P-07), `ho_onboarding_step_completed` (H-04 `place` only), `error_shown` (codes only). `track` is now typed, so a new call cannot use an unregistered name.
 - `screen_viewed` on every route through `screen-ids.ts` and one root hook; AI routes use AI-01 and AI-10.
 - Saved SQL a01 to a08 start from a00's CTEs.
+
+## Phase 7.9 (29 October 2026): app events, guest linking, retention and saved SQL
+
+- **Client (T11).** `lib/analytics.ts` keeps batches of 20, the random anonymous id in secure storage and drop on failure (D-P8-39); it now sends each event's registry version, flushes when the app goes to the background (D-P15-02, `useFlushOnBackground` in the root layout), and `track` takes a registered name only.
+- **Screen views (T12, T13).** `lib/screen-ids.ts` maps all 51 route files to their screen id (`ROUTE_SCREENS`, from the gap table); `useRouteScreenViews` in `app/_layout.tsx` records one `screen_viewed` per route entered. Home (H-10 for a homeowner, P-10 or the P-01 lead-in for a professional, D-P15-07) and the Canvas tab (C-01 or B-01 by segment) record their own; Boards records through MyBoards. The five fixed-route calls in the Canvas and Boards screens are gone, so nothing counts twice. `screen-ids.test.tsx` fails on an unmapped route, a mapped route with no file, a non-canonical id, a route that records other than once, and a second recorder on a fixed route.
+- **Client events (T14).** `signup_started` (the first valid "Send code" in an app session, with the screen the person came from), `otp_requested` (A-03 and A-04 resend), `otp_failed` (401 and 423 codes, `lib/auth-events.ts`); `pro_onboarding_step_completed` on P-01 to P-07 after each step's API call (`lib/onboarding-events.ts`); `ho_onboarding_step_completed` on H-04's first save (`place`); `error_shown` from the shared `ErrorState` (D-P15-20). `category_opened` and `filter_applied` were already sent (gap table).
+- **Guest linking (T15).** `POST /auth/otp/verify` takes an optional `anonymous_id`; the sign-in transaction links that device's `held` guest rows from the last 30 days to the member, `pending` or `never` by consent. An id that already has another member's rows is ignored (D-P15-13). The app sends it from `verify.tsx`.
+- **Retention (T16).** `apps/worker/src/jobs/analytics-retention.ts`, daily: batched deletes of rows older than `analytics.retention.months` (13), then clearing the anonymous id of unlinked guest rows older than `guest_days` (30). Seed `016_p15_settings.sql`; `keys.ts` entry (D-P15-03).
+- **Deletion (T17).** J-10 step 7 now also turns any prop or `entity_id` naming the erased person or their professional record into "deleted" in everyone's rows (ANL §7.2).
+- **Saved SQL (T18).** `docs/sql/a01` to `a08` for 13 §4.1, 4.2 (two), 4.3, 4.5, 4.6, 4.7 and 4.8, each from a00's CTEs; README updated. Row counts on the test seed: a00 4, a01 7 (one per step), a02 1, a03 1, a04 1, a05 1, a06 1, a07 1, a08 15 (one per active category).
+- **QA (T19).** `docs/analytics-qa-checklist.md` maps each of 13 §6.2's twelve checks to the test that covers it; template 04 section 9 now tells every phase to list its events and register them.
+
+### Tests added
+
+- Mobile: `screen-ids.test.tsx` (6); the AI flags test mocks `useSegments`.
+- API: guest linking and the refused claim in `analytics-events.e2e.test.ts`; `saved-sql.test.ts` (11).
+- Worker: `analytics-retention.test.ts` (2, fixed clock); a J-10 test for the "deleted" props.
+
+### For phase 7.10
+
+- Staging: run `settings:set analytics.internal_user_ids` with the founder's test users' ids after the walk (founder step, D-P15-15), then a00 and a07 on staging to see their rows excluded.
+- The analytics REVIEW rows D-P15-01, 03, 05, 06, 07, 11, 13, 16, 17, 19, 20 join the founder's list.
+- The app ships the new events in build 11 and the APK (JS only; no native change).
+
