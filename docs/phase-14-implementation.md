@@ -15,13 +15,13 @@ One ops person runs a full day in the console without the developer:
 | Part 7 phase | What | Status |
 |---|---|---|
 | 7.0 | Plans, frames, design notes (no code) | IMPLEMENTED (`P14-PLAN.md`, `P15-PLAN.md`, frame and gap files) |
-| 7.1 | Data, contracts and pure rules (T01 to T10) | IMPLEMENTED (this record) |
+| 7.1 | Data, contracts and pure rules (T01 to T10) | IMPLEMENTED |
 | 7.2 | Today and People API (T11 to T16) | IMPLEMENTED |
-| 7.3 | Account actions API (T17 to T22) | PLANNED |
-| 7.4 | Reports and moderation API (T23 to T30) | PLANNED |
-| 7.5 | CLI and maintenance (T31 to T38) | PLANNED |
-| 7.6 | Console: Today, People, Person record (T39 to T44) | PLANNED |
-| 7.7 | Console: Reports, Report case, console states (T45 to T49) | PLANNED |
+| 7.3 | Account actions API (T17 to T22) | IMPLEMENTED |
+| 7.4 | Reports and moderation API (T23 to T30) | IMPLEMENTED |
+| 7.5 | CLI and maintenance (T31 to T38) | IMPLEMENTED |
+| 7.6 | Console: Today, People, Person record (T39 to T44) | IMPLEMENTED |
+| 7.7 | Console: Reports, Report case, console states (T45 to T49) | IMPLEMENTED |
 | 7.10 | Sweeps, runbooks, deploy, builds, records (T50 to T57) | PLANNED |
 
 ## Phase 7.1 (27 October 2026): data, contracts and pure rules
