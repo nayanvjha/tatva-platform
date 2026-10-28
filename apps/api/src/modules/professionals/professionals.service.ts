@@ -10,12 +10,16 @@ import type {
   SetLocalities,
   UpdateProfessional,
 } from '@tatva/contracts';
-import { RESERVED_SLUGS as PUBLIC_RESERVED_SLUGS } from '@tatva/contracts';
+import { RESERVED_SLUGS as PUBLIC_RESERVED_SLUGS, type ServerEventProps } from '@tatva/contracts';
 import { type DbHandle, readyPortfolioImageCountSql, schema } from '@tatva/db';
 import type { Storage, VerificationSlaData } from '@tatva/storage';
 import type { Queue } from 'bullmq';
 import { and, asc, eq, inArray, notInArray, or, sql } from 'drizzle-orm';
 import { randomBytes } from 'node:crypto';
+import {
+  ServerEventsService,
+  type ServerEventActor,
+} from '../../common/analytics/server-events.service';
 import { AuditService } from '../../common/audit/audit.service';
 import type { Tx } from '../../common/database/transaction';
 import { ApiError } from '../../common/errors/api-error';
@@ -74,7 +78,28 @@ export class ProfessionalsService {
     private readonly settings: SettingsService,
     private readonly portfolio: PortfolioViews,
     @Inject(MAINTENANCE_JOBS) private readonly maintenance: Queue<VerificationSlaData>,
+    private readonly events: ServerEventsService,
   ) {}
+
+  /**
+   * `pro_profile_edited` (13 §2.3.3; P15 7.8): a profile write after onboarding is complete,
+   * naming the changed keys, never their values. Onboarding writes are the client's
+   * `pro_onboarding_step_completed` instead.
+   */
+  private async edited(
+    tx: Tx,
+    row: ProRow,
+    fields: ServerEventProps<'pro_profile_edited'>['fields_changed'],
+    reviewRequired: boolean,
+  ): Promise<void> {
+    if (!row.onboardingCompletedAt || fields.length === 0) return;
+    const actor: ServerEventActor = { userId: row.userId, role: 'professional' };
+    await this.events.write(tx, actor, 'pro_profile_edited', {
+      professional_id: row.id,
+      fields_changed: fields,
+      review_required: reviewRequired,
+    });
+  }
 
   async get(userId: string): Promise<ProfessionalSelf> {
     const row = await this.row(userId);
@@ -198,6 +223,25 @@ export class ProfessionalsService {
       if (Object.keys(changes).length > 0) {
         reReview = await this.proposeReReview(caller.userId, row.id, changes, tx);
       }
+      const FIELD = {
+        display_name: 'display_name',
+        business_name: 'business_name',
+        headline: 'headline',
+        bio: 'bio',
+        years_experience: 'years_experience',
+        cover_file_id: 'cover',
+        team_size: 'other',
+        gstin: 'other',
+        coa_registration_no: 'other',
+      } as const;
+      const fields = [
+        ...new Set(
+          Object.keys(body)
+            .filter((k): k is keyof typeof FIELD => k in FIELD)
+            .map((k) => FIELD[k]),
+        ),
+      ];
+      await this.edited(tx, row, fields, Object.keys(changes).length > 0);
       return {
         professional: await this.self((await this.row(caller.userId, tx))!, tx),
         review_required: Object.keys(changes).length > 0,
@@ -251,6 +295,7 @@ export class ProfessionalsService {
             after: { category_ids: held, review_required: true },
           });
           reReview = await this.proposeReReview(caller.userId, row.id, changes, tx);
+          await this.edited(tx, row, categoryFields(row.primaryCategoryId, body), true);
           return {
             professional: await this.self((await this.row(caller.userId, tx))!, tx),
             review_required: true,
@@ -267,6 +312,7 @@ export class ProfessionalsService {
         before: { category_ids: before },
         after: { category_ids: held },
       });
+      await this.edited(tx, row, categoryFields(row.primaryCategoryId, body), false);
       return {
         professional: await this.self((await this.row(caller.userId, tx))!, tx),
         review_required: false,
@@ -417,6 +463,7 @@ export class ProfessionalsService {
         entityId: row.id,
         after: { locality_count: chosen.length, all_gurugram: 'all_gurugram' in body },
       });
+      await this.edited(tx, row, ['localities'], false);
       return { localities: chosen.map(toLocality) };
     });
   }
@@ -450,6 +497,7 @@ export class ProfessionalsService {
         entityId: row.id,
         after: { service_count: found.length },
       });
+      await this.edited(tx, row, ['services'], false);
       const sorted = [...found].sort(
         (a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name),
       );
@@ -641,6 +689,29 @@ export class ProfessionalsService {
       .update(schema.professionals)
       .set({ profileMissingItems: missing })
       .where(eq(schema.professionals.id, professionalId));
+    // 13 §2.3.3: the first time every required item is present, in the transaction that did it.
+    // It is the professional's milestone even when a staff approval completes it (D-P15-17).
+    if (missing.length === 0) {
+      const [before] = (await tx.execute(sql`
+        SELECT 1 AS one FROM analytics_events
+         WHERE name = 'profile_completed' AND entity_id = ${professionalId} LIMIT 1`)) as unknown as unknown[];
+      if (!before) {
+        await this.events.write(
+          tx,
+          { userId: row!.userId, role: 'professional' },
+          'profile_completed',
+          {
+            professional_id: professionalId,
+            category_id: row!.primaryCategoryId,
+            days_since_created: Math.max(
+              0,
+              Math.floor((Date.now() - row!.createdAt.getTime()) / 86_400_000),
+            ),
+            is_agent_created: false,
+          },
+        );
+      }
+    }
   }
 
   /** The proposals on an open re-review case (`{ field: { from, to } }`), else empty. */
@@ -727,4 +798,14 @@ function to(body: SetCategories): CategorySet {
     primary_category_id: body.primary_category_id,
     additional_category_ids: [...body.additional_category_ids],
   };
+}
+
+/** The category keys a categories write changes, for `pro_profile_edited`. */
+function categoryFields(
+  primaryBefore: string,
+  body: SetCategories,
+): ServerEventProps<'pro_profile_edited'>['fields_changed'] {
+  return body.primary_category_id === primaryBefore
+    ? ['additional_categories']
+    : ['primary_category', 'additional_categories'];
 }
