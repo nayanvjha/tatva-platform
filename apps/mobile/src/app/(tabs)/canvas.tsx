@@ -5,6 +5,7 @@ import { AiCanvasHero } from '@/components/ai/AiCanvasHero';
 import { CanvasSegments, type CanvasSegment } from '@/components/boards/CanvasSegments';
 import { BOARDS } from '@/components/boards/copy';
 import { MyBoards } from '@/components/boards/MyBoards';
+import { useRootBar } from '@/components/AccountAvatar';
 import { AppBar } from '@/components/AppBar';
 import { IdeasFeed } from '@/components/ideas/IdeasFeed';
 import { Screen } from '@/components/Screen';
@@ -23,6 +24,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
  */
 export default function CanvasTab() {
   const flags = useAppFlags();
+  const rootBar = useRootBar();
   const both = flags.canvas && flags.boards;
   const [segment, setSegment] = useState<CanvasSegment>('ideas');
   const [stuck, setStuck] = useState(false);
@@ -33,7 +35,7 @@ export default function CanvasTab() {
     return (
       <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
         <AppBar
-          variant="root"
+          {...rootBar}
           scrolled={stuck}
           title={
             stuck ? (
@@ -48,7 +50,7 @@ export default function CanvasTab() {
     );
   }
   return (
-    <Screen title={BOARDS.canvas}>
+    <Screen title={BOARDS.canvas} appBar={rootBar}>
       <View style={styles.body}>
         <AiCanvasHero />
         {segments}

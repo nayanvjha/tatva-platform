@@ -2,6 +2,7 @@ import type { CategoryRef, LocalityRef } from '@tatva/contracts';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { useRootBar } from '@/components/AccountAvatar';
 import { Button } from '@/components/Button';
 import { AreaPill } from '@/components/discovery/AreaPill';
 import { AreaSheet } from '@/components/discovery/AreaSheet';
@@ -62,6 +63,7 @@ export default function DiscoverScreen() {
   const { state } = useAuth();
   const homeowner = state.kind === 'signed_in' && state.me.active_role === 'homeowner';
   const offline = useOffline();
+  const rootBar = useRootBar();
   const trades = useListedTrades();
   const localities = useLocalities();
   const saved = useSavedArea(homeowner);
@@ -229,6 +231,7 @@ export default function DiscoverScreen() {
   return (
     <Screen
       title={DISCOVER.title}
+      appBar={rootBar}
       refreshing={r.refreshing}
       onRefresh={offline ? undefined : r.refresh}
     >

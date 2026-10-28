@@ -19,7 +19,8 @@ import { homeFor, useSignInFlow } from '@/lib/sign-in-flow';
 /**
  * Bottom navigation per role (06 §12.4, scope §5.4):
  * guest: Discover, Sign in; homeowner: Home, Discover, Messages, Account;
- * professional: Home, Discover, Messages, Portfolio, Account (P8.3-08, DISCOVERY-016, D-P8-31).
+ * professional: Home, Discover, Messages, Portfolio (P8.3-08, DISCOVERY-016, D-P8-31), with Account
+ * in the header avatar (Amendment A, D4: `useAccountAvatar`).
  * Canvas sits after Discover while `features.canvas` or `features.boards` is on (MB-3).
  * Hidden tabs keep their routes for deep links.
  */
@@ -101,6 +102,7 @@ export default function TabsLayout() {
         name="account"
         options={{
           title: state.kind === 'signed_in' ? 'Account' : 'Sign in',
+          ...show(role !== 'professional'),
           tabBarIcon: ({ focused }) => <TabIcon icon={UserRound} focused={focused} />,
         }}
       />

@@ -50,6 +50,8 @@ export interface AppBarProps {
   trailing?: ReactNode;
   /** After scroll: a 1 pt bottom edge. */
   scrolled?: boolean;
+  /** root variant: the professional's header avatar, last in the bar (D4, `useAccountAvatar`). */
+  avatar?: ReactNode;
 }
 
 function goBack() {
@@ -73,6 +75,7 @@ export function AppBar({
   action,
   trailing,
   scrolled = false,
+  avatar,
 }: AppBarProps) {
   const icons = actions.slice(0, 2);
   const leading =
@@ -133,6 +136,7 @@ export function AppBar({
           selected={a.selected}
         />
       ))}
+      {avatar}
     </View>
   );
 }

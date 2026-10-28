@@ -666,13 +666,13 @@ describe('tab sets (D-P8-31)', () => {
     ),
   ];
 
-  it('professionals see Discover (P8.3-08)', () => {
+  it('professionals see Discover (P8.3-08); Account moves to the header avatar (D4)', () => {
     mockAuth.state = {
       kind: 'signed_in',
       me: { ...ME, active_role: 'professional', roles: ['professional'] },
     };
     show(<TabsLayout />);
-    expect(visible()).toEqual(['Home', 'Discover', 'Messages', 'Portfolio', 'Account']);
+    expect(visible()).toEqual(['Home', 'Discover', 'Messages', 'Portfolio']);
   });
   it('homeowners and guests keep theirs', () => {
     mockAuth.state = { kind: 'signed_in', me: ME };

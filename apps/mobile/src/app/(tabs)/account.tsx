@@ -472,7 +472,15 @@ function AccountSettings({ me }: { me: Me }) {
   const mail = supportMailto('Changed my mobile number');
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
-      <AppBar variant="back" back={false} title="Account" actions={[bell]} />
+      {/* A professional reaches Account from the header avatar (D4), so it gets a way back; a
+          homeowner's Account is a tab and has none. */}
+      <AppBar
+        variant="back"
+        back={pro}
+        onBack={() => (router.canGoBack() ? router.back() : router.replace('/home'))}
+        title="Account"
+        actions={[bell]}
+      />
       <ScrollView contentContainerStyle={styles.scroll}>
         <View style={[styles.column, pro ? styles.compact : styles.spacious]}>
           {identity}
