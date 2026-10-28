@@ -12029,6 +12029,63 @@
               "active_sessions"
             ],
             "additionalProperties": false
+          },
+          "projects": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "draft",
+                    "published",
+                    "hidden",
+                    "held_for_review"
+                  ]
+                },
+                "photos": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "moderation_hidden": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "id",
+                "title",
+                "status",
+                "photos",
+                "moderation_hidden"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "activity": {
+            "type": "object",
+            "properties": {
+              "conversations_open": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "conversations_closed": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "conversations_open",
+              "conversations_closed"
+            ],
+            "additionalProperties": false
           }
         },
         "required": [
@@ -12040,7 +12097,9 @@
           "reports_against",
           "reports_by",
           "moderation_history",
-          "blast_radius"
+          "blast_radius",
+          "projects",
+          "activity"
         ],
         "additionalProperties": false
       },
@@ -12598,6 +12657,52 @@
             ],
             "additionalProperties": false
           },
+          "subject": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "user_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "role": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "homeowner",
+                  "professional",
+                  null
+                ]
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "pending_consent",
+                  "active",
+                  "suspended",
+                  "deletion_pending",
+                  "deleted"
+                ]
+              }
+            },
+            "required": [
+              "user_id",
+              "name",
+              "role",
+              "status"
+            ],
+            "additionalProperties": false
+          },
           "target": {
             "oneOf": [
               {
@@ -13049,6 +13154,7 @@
         "required": [
           "report",
           "reporter",
+          "subject",
           "target",
           "other_reports_on_target",
           "subject_history",
@@ -19742,7 +19848,7 @@
                   },
                   "source_screen_id": {
                     "type": "string",
-                    "pattern": "^(A|H|P|M|N|ADM|C|B)-\\d{2}$"
+                    "pattern": "^(A|H|P|M|N|ADM|C|B|AI)-\\d{2}$"
                   }
                 },
                 "additionalProperties": false
@@ -20172,7 +20278,7 @@
                   },
                   "source_screen_id": {
                     "type": "string",
-                    "pattern": "^(A|H|P|M|N|ADM|C|B)-\\d{2}$"
+                    "pattern": "^(A|H|P|M|N|ADM|C|B|AI)-\\d{2}$"
                   }
                 },
                 "required": [
