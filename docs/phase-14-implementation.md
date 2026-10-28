@@ -168,3 +168,38 @@ Built to P14-PLAN §8 (T31 to T38).
 - ADM-02's maintenance region calls `GET` and `PUT /admin/settings/maintenance` for Super admin only; the other roles read `maintenance_enabled` from the dashboard.
 - No CLI command has a screen; "Recent actions" stays listed (D-P14-33).
 - Before 7.10 pushes: `origin/main` now has `0021_sample_content.sql` and contracts 0.33.0 from the app UI work, while local `main` has `0021_admin_operations.sql`, `0022_moderation_targets.sql` and its own 0.33.0. The merge renumbers the P14 migrations to follow origin and bumps contracts to 0.34.0.
+
+## Phase 7.6 (28 October 2026): Today, People and the Person record in the console
+
+Built to P14-PLAN T39 to T44 from `tatva-admin-operations.html` (frames in `phases/.p14-design-frames.txt`).
+
+- **Kit (T39).** `components/admin/Operations.tsx` (Region with count line and lateness, RegionError, MiniTable, Panel, KeyValues, HistoryPanel, AuditedNotice, LatePill, WhatHappens) with `operations.module.css`; `MaintenanceControl.tsx`; the access reason dialog gains `record`, `phone_search` and `person_phone` (nothing preselected, D-P14-65); ReasonDialog takes a field label, helper, missing-reason text, guidance line and notice. Shown on `/kit` (Operations section) with a Playwright check.
+- **ADM-02 Today (T40)** at `console/(app)/(today)/` (its own route group so its loading state is Today's only): the sentence, the Verifications, Reports and Held images ledger with up to five oldest rows, density for Ops and Super admin, the maintenance region for Super admin, Refresh with the stale banner, section errors, all clear, offline, j, k, Enter and o (D-P14-60, D-P14-62).
+- **Rail (T41).** People and Reports were already in `nav.ts` in the sheet's order. Badges for Verifications and Reports from the dashboard, refreshed on navigation and focus; the maintenance banner links Super admin to the switch ("Turn off on Today") (D-P14-63).
+- **ADM-04 People (T42)** at `console/(app)/people`: name or account ID and phone searches by POST body, the phone search behind its access reason, every drawn state, filters and the filter browse (D-P14-64).
+- **ADM-25 Person record (T43)** at `console/(app)/people/[id]`: the access reason over a skeleton before any read, the header with the audited-read notice and Show phone, Overview, Professional, Safety and Activity tabs, and the Suspend, Reinstate, Sign out everywhere, Hide and Restore project and Restore publishing dialogs with their success, failure, 403 and 409 states (D-P14-59, D-P14-61, D-P14-66).
+- **API.** `AdminPersonRecord` gains `projects` and `activity` (D-P14-59); the admin people e2e checks them.
+- **Helpers.** `lib/operations.ts` (sentence, count lines, labels, history and status lines, search input rules, badge counts) with unit tests; `lib/today.ts` loads Today on the server and on Refresh.
+
+### Frames (build marks only)
+
+| Group | Build frames (P14-PLAN) | Built as drawn, except | Spec |
+|---|---|---|---|
+| ADM-02 Today | 15 | No Shop rows or "orders" wording (later A5, A7; D-P14-27); no data-requests line (D-P14-28); "Session ended" is the existing ADM-01 notice (`auth.spec.ts`); report and held rows carry no names (D-P14-62) | `today.spec.ts` |
+| ADM-02 maintenance | 15 | C2 reason instead of C1; "On since" without "turned on by" (D-P14-60) | `today.spec.ts` |
+| ADM-04 People | 23 | The browse pager has no "1 to 25 of 64" range (no total from the API); no j and k on rows (D-P14-64) | `people.spec.ts` |
+| ADM-25 Person record | 30 | Report tables without Type (D-P14-66); Hide and Restore inactive for Support (D-P14-61); no Enquiries count (D-P14-59) | `person-record.spec.ts` |
+| ADM-25 account dialogs | 15 | none | `person-record.spec.ts` |
+| 37.x kit (C2 suspend 4, AR record 1, AR phone search 1, AR person record reveal) | as marked | "Recent actions" stays listed (D-P14-33) | `kit.spec.ts`, `person-record.spec.ts`, `people.spec.ts` |
+
+### Tests
+
+- Playwright: `today.spec.ts` 12, `people.spec.ts` 11, `person-record.spec.ts` 15 and one new `kit.spec.ts` check, all green at 1280 with the 900 frames set inside the specs (the mobile project skips them). The stub API (`e2e/stub-api.ts`) answers the dashboard, queue, maintenance and browse reads, with scenario cookies for all clear, one section failed, load failed and maintenance on; browser writes and the record are routed per test (`e2e/operations-routes.ts`). `verification-routes.ts` now forwards the badge refresh to the stub.
+- The whole web suite: 240 passed and 48 skipped; the three `hosts.spec.ts` checks fail in both projects on this laptop because Node cannot resolve `admin.localhost` for API requests (`getaddrinfo ENOTFOUND`). The browser can, and that spec is unchanged by this phase.
+- Unit: `lib/operations.test.ts` (7).
+
+### For phase 7.7
+
+- ADM-21 and ADM-26 reuse `Region`, `MiniTable`, `HistoryPanel`, `AuditedNotice`, `WhatHappens` and the extended ReasonDialog. The moderation sheet's short-reason line is "Write at least 10 characters." (D-P14-34): pass it through `missingText`, or add a short-reason override, when building those dialogs.
+- Today links report rows to `/reports/{id}` and held images to `/reports?filter=held_images`; the record links reports to `/reports/{id}`. Both pages are 7.7.
+- The access reason dialog needs `report` and `held_image` kinds for ADM-26 and the held image panel (titles in ops 37.2).
