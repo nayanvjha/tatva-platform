@@ -18,7 +18,13 @@
     "staff:cli": "node dist/cli/staff.js",
     "verification:cli": "node dist/cli/verification.js",
     "safety:cli": "node dist/cli/safety.js",
-    "notify-update:cli": "node dist/cli/notify-update.js"
+    "notify-update:cli": "node dist/cli/notify-update.js",
+    "data:list": "node dist/cli/data.js list",
+    "data:resolve": "node dist/cli/data.js resolve",
+    "account:restore": "node dist/cli/data.js restore",
+    "audit:query": "node dist/cli/audit.js",
+    "settings:get": "node dist/cli/settings.js get",
+    "settings:set": "node dist/cli/settings.js set"
   },
   "dependencies": {
     "@nestjs/common": "^11.2.7",

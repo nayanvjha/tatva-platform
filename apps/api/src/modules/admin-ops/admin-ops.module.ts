@@ -4,6 +4,7 @@ import { SafetyModule } from '../safety/safety.module';
 import { AccountActionsService } from './account-actions.service';
 import { AdminOpsController } from './admin-ops.controller';
 import { DashboardService } from './dashboard.service';
+import { MaintenanceAdminService } from './maintenance-admin.service';
 import { ModerationService } from './moderation.service';
 import { PeopleService } from './people.service';
 import { ReportsAdminService } from './reports-admin.service';
@@ -18,6 +19,7 @@ import { ReportsAdminService } from './reports-admin.service';
     AccountActionsService,
     ModerationService,
     ReportsAdminService,
+    MaintenanceAdminService,
   ],
   exports: [AccountActionsService],
 })

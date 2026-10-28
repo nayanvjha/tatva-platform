@@ -8,6 +8,7 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Put,
   Req,
 } from '@nestjs/common';
 import {
@@ -19,6 +20,7 @@ import {
   AdminRevealRequest,
   AdminUserSearch,
   AdminUsersQuery,
+  MaintenanceSetting,
   PublishingAction,
   ReinstateUser,
   SuspendUser,
@@ -48,6 +50,7 @@ import { RateLimit } from '../../common/rate-limit/rate-limit.decorator';
 import { ZodPipe } from '../../common/validation/zod.pipe';
 import { AccountActionsService } from './account-actions.service';
 import { DashboardService } from './dashboard.service';
+import { MaintenanceAdminService } from './maintenance-admin.service';
 import { ModerationService } from './moderation.service';
 import { PeopleService } from './people.service';
 import { ReportsAdminService } from './reports-admin.service';
@@ -55,12 +58,12 @@ import { ReportsAdminService } from './reports-admin.service';
 const uuid = new ParseUUIDPipe({ exceptionFactory: () => new ApiError('NOT_FOUND') });
 
 /** `@Access` for a route, with the staff roles read from the matrix in `@tatva/core` (P14-PLAN §5). */
-const staff = (method: 'GET' | 'POST' | 'PATCH', path: string) =>
+const staff = (method: 'GET' | 'POST' | 'PATCH' | 'PUT', path: string) =>
   Access({ realm: 'admin', auth: 'staff', staffRoles: rolesFor(method, path) });
 
 /**
  * A16 Admin operations, Today and People (08 §4.3.1, §4.5.1 to §4.5.4; ADM-02, ADM-04, ADM-25).
- * Built in phase 7.2; account actions joined in 7.3, reports and moderation in 7.4; maintenance (7.5) follows.
+ * Built in phase 7.2; account actions joined in 7.3, reports and moderation in 7.4, maintenance in 7.5.
  */
 @Controller('admin')
 export class AdminOpsController {
@@ -70,6 +73,7 @@ export class AdminOpsController {
     private readonly actions: AccountActionsService,
     private readonly reports: ReportsAdminService,
     private readonly moderation: ModerationService,
+    private readonly maintenance: MaintenanceAdminService,
   ) {}
 
   /** ADM-02 counts; not audited (counts only, 12 §3.2). */
@@ -252,5 +256,24 @@ export class AdminOpsController {
     @Body(new ZodPipe(AdminRestore)) body: AdminRestore,
   ): Promise<AdminRestoreResult> {
     return this.moderation.restore(actor, body, reason);
+  }
+
+  /** The maintenance switch (C-5, D-P14-07): Super admin only (08 row 42), not audited (a read). */
+  @Get('settings/maintenance')
+  @staff('GET', '/admin/settings/maintenance')
+  @Header('Cache-Control', 'no-store')
+  getMaintenance(): Promise<MaintenanceSetting> {
+    return this.maintenance.get();
+  }
+
+  /** Turn maintenance on or off (MVP-D-106): C2 reason, audited `settings.update`; app sees A-23. */
+  @Put('settings/maintenance')
+  @staff('PUT', '/admin/settings/maintenance')
+  setMaintenance(
+    @CurrentStaff() actor: StaffActor,
+    @ActionReason('C2') reason: string,
+    @Body(new ZodPipe(MaintenanceSetting)) body: MaintenanceSetting,
+  ): Promise<MaintenanceSetting> {
+    return this.maintenance.put(actor, body, reason);
   }
 }
