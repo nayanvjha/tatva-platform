@@ -269,6 +269,18 @@ Built to P14-PLAN T45 to T49 from `tatva-admin-moderation.html` and `tatva-admin
 
 CI on `aabd3c9`: lint, typecheck, test and build; secret scan; AI evaluation; workflows; web smoke: all success (the test job's first attempt failed on a role-creation race between parallel worker test databases, `pg_authid_rolname_index`, and passed on rerun).
 
+### Staging (29 October 2026)
+
+| Service | Commit | State |
+|---|---|---|
+| api | `ace3b16` | SUCCESS; pre-deploy log "applied: 0022, 0023" |
+| worker | `ace3b16` | SUCCESS |
+| web | `ace3b16` | SUCCESS |
+| edge | `ace3b16` | SUCCESS |
+| edge-admin | `ace3b16` | SUCCESS |
+
+Smoke: `/api/v1/health/ready` ready (database and Valkey up); all 18 Part 7 admin routes signed out 401; a member bearer token on `/admin/dashboard` 401; the console host serves "Sign in · Tatva operations"; Part 6 checks hold (Discover 200, notifications signed out 401). The `3716007` and `aabd3c9` deploys were skipped by Railway because the first CI attempt on each failed (stale OpenAPI, then a worker test race); `ace3b16` deployed after a clean CI.
+
 ### Builds
 
 | Platform | Build | Commit | Link |
