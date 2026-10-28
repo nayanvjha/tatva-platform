@@ -3,10 +3,14 @@ import { describe, expect, it } from 'vitest';
 import type { Tx } from '../database/transaction';
 import { ServerEventsService } from './server-events.service';
 
-/** Captures the values a real transaction would insert. */
-function fakeTx() {
+/**
+ * Captures the values a real transaction would insert. `consent` is the member's latest
+ * analytics consent action (D-P15-16), or null for none.
+ */
+function fakeTx(consent: 'given' | 'withdrawn' | null = 'given') {
   const rows: Record<string, unknown>[] = [];
   const tx = {
+    execute: () => Promise.resolve(consent ? [{ action: consent }] : []),
     insert: () => ({
       values: (v: Record<string, unknown>) => {
         rows.push(v);
@@ -201,5 +205,17 @@ describe('ServerEventsService (T05, D-P6-06)', () => {
       utm_campaign: null,
     });
     expect(rows[0]).toMatchObject({ actorType: 'guest', forwardState: 'never', entityId: null });
+  });
+
+  it('writes a member row never when the analytics purpose is not given (D-P15-16)', async () => {
+    for (const consent of [null, 'withdrawn'] as const) {
+      const { tx, rows } = fakeTx(consent);
+      await events.write(tx, actor, 'portfolio_deleted', {
+        professional_id,
+        project_id,
+        was_published: false,
+      });
+      expect(rows[0]).toMatchObject({ forwardState: 'never' });
+    }
   });
 });

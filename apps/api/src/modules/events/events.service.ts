@@ -11,6 +11,7 @@ import {
 import { type DbHandle, schema } from '@tatva/db';
 
 import type { Actor } from '../../common/access/access.guard';
+import { analyticsConsented } from '../../common/analytics/consent';
 import { ApiError } from '../../common/errors/api-error';
 import { RateLimitService } from '../../common/rate-limit/rate-limit.service';
 import { DB } from '../../infra/infra.module';
@@ -53,6 +54,12 @@ export class EventsService {
 
     const now = Date.now();
     const results: EventsResult['results'] = [];
+    // D-P15-16: a member's rows follow the analytics consent at write; guests stay held (13 §3.1).
+    const forwardState = user
+      ? (await analyticsConsented(this.db.db, user.userId))
+        ? ('pending' as const)
+        : ('never' as const)
+      : ('held' as const);
     for (const event of batch.events) {
       const rejection = this.check(event);
       if (rejection) {
@@ -84,7 +91,7 @@ export class EventsService {
             ...(event.client_session_id ? { client_session_id: event.client_session_id } : {}),
           },
           occurredAt: new Date(occurred),
-          forwardState: user ? 'pending' : 'held',
+          forwardState,
         })
         .onConflictDoNothing({ target: schema.analyticsEvents.eventId })
         .returning({ id: schema.analyticsEvents.id });

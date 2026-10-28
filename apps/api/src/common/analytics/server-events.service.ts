@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import {
+  EVENT_SCHEMA_VERSION,
   SERVER_EVENT_ACTOR,
   SERVER_EVENT_ENTITY,
   SERVER_EVENT_PROPS,
@@ -10,9 +11,7 @@ import {
 } from '@tatva/contracts';
 import { schema } from '@tatva/db';
 import type { Tx } from '../database/transaction';
-
-/** Server events carry schema version 1 until a props schema changes shape (13 §2). */
-export const SERVER_EVENT_SCHEMA_VERSION = 1;
+import { analyticsConsented } from './consent';
 
 /** A member acting (the default shape every P6 and P7 owner write passes). */
 export interface UserEventActor {
@@ -87,11 +86,18 @@ export class ServerEventsService {
     const entityKey = SERVER_EVENT_ENTITY[name];
     const entityId = entityKey === null ? null : data[entityKey];
     // Staff work is not product analytics (`analytics_staff_ck`, SERVER_EVENTS_NEVER_FORWARDED).
-    const never = kind === 'staff' || SERVER_EVENTS_NEVER_FORWARDED.has(name);
+    // A member's own rows follow the analytics consent at write (D-P15-16): there is no forwarder
+    // to apply it later (D-P15-01).
+    const member =
+      'userId' in actor ? actor.userId : 'system' in actor ? actor.subjectUserId : undefined;
+    const never =
+      kind === 'staff' ||
+      SERVER_EVENTS_NEVER_FORWARDED.has(name) ||
+      (member !== undefined && !(await analyticsConsented(tx, member)));
     await tx.insert(schema.analyticsEvents).values({
       eventId: randomUUID(),
       name,
-      schemaVersion: SERVER_EVENT_SCHEMA_VERSION,
+      schemaVersion: EVENT_SCHEMA_VERSION[name],
       source: 'server',
       actorType: kind,
       userId:
