@@ -121,6 +121,9 @@ test.describe('ADM-21 Reports queue', () => {
     await signInStaff(context, 'ops');
     await page.goto(`${ADMIN}/reports`);
     await expect(page.getByText('7 items')).toBeVisible();
+    // The rows render on the server; the j and k handler attaches after hydration, so wait for the
+    // page to settle before the first key (a first press could land before it, CI 29 Oct 2026).
+    await page.waitForLoadState('networkidle');
     await page.keyboard.press('j');
     await expect(page.getByRole('link', { name: /^Message,/ })).toBeFocused();
     await page.keyboard.press('j');
