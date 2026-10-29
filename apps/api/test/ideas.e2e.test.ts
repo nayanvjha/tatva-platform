@@ -7,7 +7,8 @@ import { bearer } from './member';
 
 /**
  * MB-4 Ideas feed and detail (prompt 05 section 12) against the real database, Valkey and the
- * SeaweedFS stand-in. Cases 1 to 12 are the eligibility sweep: later phases extend this block.
+ * SeaweedFS stand-in. Cases 1 to 12 are the eligibility sweep; A2 (D-A2-19) adds unscanned, blocked,
+ * deleted-project, Tatva-owned (non-sample) and AI output files.
  */
 
 let h: Harness;
@@ -132,6 +133,46 @@ beforeAll(async () => {
   await h.db
     .sql`UPDATE portfolio_images SET file_id = ${copy!.id} WHERE id = ${licensed.images[0]!}`;
   ineligible.licensed = licensed.images[0]!;
+
+  // A2 (Part 9, D-A2-19): the four cases the MB-4 sweep did not cover.
+  const fileOf = async (imageId: string) =>
+    (
+      await h.db.sql<{ file_id: string }[]>`
+        SELECT file_id FROM portfolio_images WHERE id = ${imageId}`
+    )[0]!.file_id;
+  const withKind = async (imageId: string, kind: 'tatva_owned' | 'ai_output', tag: string) => {
+    const [made] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO files (owner_user_id, purpose, storage_key, mime, size_bytes, scan_status, moderation_status,
+                         exif_stripped, variants, source_kind, rights)
+      SELECT owner_user_id, purpose, storage_key || ${tag}, mime, size_bytes, scan_status, moderation_status,
+             exif_stripped, variants, ${kind}, '{"licence_id":"tatva"}'::jsonb
+        FROM files WHERE id = ${await fileOf(imageId)}
+      RETURNING id`;
+    await h.db.sql`UPDATE portfolio_images SET file_id = ${made!.id} WHERE id = ${imageId}`;
+  };
+
+  for (const state of ['pending', 'blocked'] as const) {
+    const w = await work(`Scan ${state} Pro`);
+    await h.db.sql`UPDATE files SET scan_status = ${state}::scan_status
+                   WHERE id = ${await fileOf(w.images[0]!)}`;
+    ineligible[`scan_${state}`] = w.images[0]!;
+  }
+
+  const deleted = await work('Deleted Project Pro');
+  // Through the owner's real route: a deleted project leaves `published` (portfolio_deleted_ck).
+  await request(server())
+    .delete(`/api/v1/professionals/me/portfolio-projects/${deleted.project.id}`)
+    .set(bearer(deleted.pro.token))
+    .expect(204);
+  ineligible.deletedProject = deleted.images[0]!;
+
+  const owned = await work('Tatva Owned Pro');
+  await withKind(owned.images[0]!, 'tatva_owned', '-owned');
+  ineligible.tatvaOwnedNotSample = owned.images[0]!;
+
+  const aiFile = await work('AI File Pro');
+  await withKind(aiFile.images[0]!, 'ai_output', '-ai');
+  ineligible.aiOutput = aiFile.images[0]!;
 });
 
 afterAll(async () => {
@@ -277,6 +318,31 @@ describe('ideas (MB-4)', () => {
     } finally {
       await h.db
         .sql`UPDATE settings SET value = value || '{"ideas_guest_per_ip_min":60}' WHERE key = 'limits.rate'`;
+      await h.valkey.flushdb();
+    }
+  });
+
+  it('17b. limits guests per IP on detail and related, through the route buckets (D-A2-06)', async () => {
+    await h.valkey.flushdb();
+    await h.db
+      .sql`UPDATE settings SET value = value || '{"ideas_detail_per_min":2,"ideas_related_per_min":2}'
+                   WHERE key = 'limits.rate'`;
+    try {
+      for (const path of [
+        `${IDEAS}/${eligible.images[0]}`,
+        `${IDEAS}/${eligible.images[0]}/related`,
+      ]) {
+        for (let i = 0; i < 2; i += 1) await guest(path).expect(200);
+        const res = await guest(path).expect(429);
+        expect(errorOf(res.body).code).toBe('RATE_LIMITED');
+        expect(Number(res.headers['retry-after'])).toBeGreaterThan(0);
+        // A member has a bucket of their own, so the guests' IP bucket does not block them.
+        await asUser(eligible.token, path).expect(200);
+      }
+    } finally {
+      await h.db
+        .sql`UPDATE settings SET value = value || '{"ideas_detail_per_min":120,"ideas_related_per_min":120}'
+                     WHERE key = 'limits.rate'`;
       await h.valkey.flushdb();
     }
   });
