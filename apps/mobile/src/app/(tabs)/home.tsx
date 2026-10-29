@@ -15,13 +15,13 @@ import { useAuth } from '@/lib/auth';
  */
 export default function HomeScreen() {
   const { state } = useAuth();
-  // One route, three screens (D-P15-07): H-10 for a homeowner (H-11 is a slot on it, D-P8-40),
-  // P-10 for a set-up professional, else the P-01 lead-in.
+  // One route, four screens (D-P15-07): a homeowner's H-10 or H-11 is recorded by HomeownerHome
+  // once it knows which face it shows (A1); P-10 for a set-up professional, else the P-01 lead-in.
   const me = state.kind === 'signed_in' ? state.me : null;
   const screenId = !me?.active_role
     ? null
     : me.active_role === 'homeowner'
-      ? 'H-10'
+      ? null
       : me.onboarding.professional_done
         ? 'P-10'
         : 'P-01';

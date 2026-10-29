@@ -53,6 +53,7 @@ export function BoardCard({
   reason,
   pending = false,
   disabled = false,
+  opens = false,
   onPress,
 }: {
   variant?: 'card' | 'row';
@@ -81,6 +82,8 @@ export function BoardCard({
   pending?: boolean;
   /** Row only: offline or otherwise unavailable; the screen shows the reason. */
   disabled?: boolean;
+  /** Row variant: the row opens the board (H-11) rather than saving into it (C-04). */
+  opens?: boolean;
   onPress?: () => void;
 }) {
   const reduce = useReducedMotion();
@@ -143,7 +146,9 @@ export function BoardCard({
     return (
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={fmt.boardRowLabel(name, itemCount)}
+        accessibilityLabel={
+          opens ? fmt.boardOpenRowLabel(name, itemCount) : fmt.boardRowLabel(name, itemCount)
+        }
         accessibilityState={{ selected: selected || saved, disabled: blocked }}
         disabled={blocked || !onPress}
         onPress={onPress}

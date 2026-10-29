@@ -1,7 +1,12 @@
-import { HomeFeed, type ProfessionalCard as Card } from '@tatva/contracts';
+import {
+  HomeContinue,
+  HomeFeed,
+  type AiStatus,
+  type ProfessionalCard as Card,
+} from '@tatva/contracts';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { LayoutDashboard, UsersRound } from 'lucide-react-native';
-import { useCallback, useRef, useState, type ReactNode } from 'react';
+import { LayoutDashboard, UsersRound, Wand } from 'lucide-react-native';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Linking, ScrollView, StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
 import { H11 } from '@/components/messaging/copy';
@@ -20,16 +25,21 @@ import { useBellAction } from '@/components/notifications/useBellAction';
 import { Screen } from '@/components/Screen';
 import { ErrorState, useOffline } from '@/components/States';
 import { Text } from '@/components/Text';
+import { aiApi } from '@/lib/ai';
+import { useScreenViewed } from '@/lib/analytics';
 import { useAuth } from '@/lib/auth';
 import { useAppFlags } from '@/lib/boards';
 import { P10_COPY } from '@/lib/dashboard';
-import { formatTime } from '@/lib/dates';
+import { formatDay, formatTime } from '@/lib/dates';
 import { discoveryApi, usePublicRead } from '@/lib/discovery';
 import { siteUrl } from '@/lib/links';
 import { useProfessionalRole } from '@/lib/pro-onboarding';
 import { useSignInFlow } from '@/lib/sign-in-flow';
 import { color, radius, size, space } from '@/theme';
+import { ContinueList } from './ContinueList';
 import { FeatureTile } from './FeatureTile';
+import aiAfterPhoto from '../../../assets/home/ai-after.jpg';
+import aiBeforePhoto from '../../../assets/home/ai-before.jpg';
 import canvasPhoto from '../../../assets/home/canvas.jpg';
 import professionalsPhoto from '../../../assets/home/professionals.jpg';
 
@@ -45,6 +55,38 @@ export interface HomeSlot {
   node: ReactNode;
 }
 
+/**
+ * The Design with AI band's line (H-10 AI frames, D-A1-05), from `GET /ai/status` while
+ * `features.ai` is on. Unknown (loading or the check failed) keeps the band's own line: the band
+ * never claims AI is down without the server saying so, and AI-01 explains either way.
+ */
+export function aiBandLine(status: AiStatus | null, offline: boolean): string {
+  if (offline) return HOME.aiOffline;
+  if (!status) return HOME.tiles.ai.body;
+  const redesign = status.capabilities.room_redesign;
+  if (!status.enabled || status.paused || !redesign?.enabled) return HOME.aiUnavailable;
+  if (redesign.remaining === 0 && redesign.reset_at)
+    return HOME.aiLimit(formatDay(redesign.reset_at));
+  return HOME.tiles.ai.body;
+}
+
+/** Reads `GET /ai/status` only while `features.ai` is on, again on each `attempt`. */
+function useAiBandStatus(on: boolean, attempt: number): AiStatus | null {
+  const [status, setStatus] = useState<AiStatus | null>(null);
+  useEffect(() => {
+    if (!on) return;
+    let active = true;
+    aiApi
+      .status()
+      .then((s) => active && setStatus(s))
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [on, attempt]);
+  return on ? status : null;
+}
+
 function openDiscover(params: { category?: string; area?: 'all' } = {}) {
   router.navigate({ pathname: '/', params });
 }
@@ -55,10 +97,12 @@ function openDiscover(params: { category?: string; area?: 'all' } = {}) {
  * {area}" as one rail of compact cards, and "How Tatva works". No search field and no trades row on
  * Home (70.1 rationale; search lives in Discover and Canvas). Doors: the Professionals Lead tile,
  * then Canvas full width at 16:9 while Shop is not built (H-10 "Shop not launched in a build"),
- * shown only when `features.canvas` or `features.boards` is on. The Design with AI band waits for
- * `features.ai`. Once conversations exist, H-11 leads with "Pick up where you left off" and the
- * doors follow in their Small variant (D-P8-40). The tiles render from bundled photographs, so the
- * page is never empty while the rail loads, fails or has no one yet.
+ * shown only when `features.canvas` or `features.boards` is on, then the Design with AI band
+ * (before and after, tagged) while `features.ai` is on, its line from GET /ai/status (D-A1-05).
+ * Once anything can be picked up (a conversation, a board with items, an AI design: D-70-3,
+ * D-A1-04), H-11 leads with "Pick up where you left off" from GET /home/continue and the doors
+ * follow in their Small variant. The tiles render from bundled photographs, so the page is never
+ * empty while the rail loads, fails or has no one yet.
  */
 export function HomeownerHome() {
   const { state } = useAuth();
@@ -67,17 +111,43 @@ export function HomeownerHome() {
   const offline = useOffline();
   const [stayed, setStayed] = useState(false);
   const read = usePublicRead('home', discoveryApi.home, HomeFeed);
+  // H-11 sources (A1, D-A1-01): their own read, so build 12's strict HomeFeed is untouched.
+  const cont = usePublicRead('home:continue', discoveryApi.homeContinue, HomeContinue);
   const flags = useAppFlags();
   const bell = useBellAction();
-  const { retry } = read;
+  const [focusCount, setFocusCount] = useState(0);
+  const aiStatus = useAiBandStatus(flags.ai, focusCount);
+  const retryHome = read.retry;
+  const retryContinue = cont.retry;
+  const retry = useCallback(() => {
+    retryHome();
+    retryContinue();
+  }, [retryHome, retryContinue]);
   // Back on Home (after H-04 saved an area): read again; the cards on screen stay meanwhile.
   const focused = useRef(false);
   useFocusEffect(
     useCallback(() => {
-      if (focused.current) retry();
+      if (focused.current) {
+        retry();
+        setFocusCount((n) => n + 1);
+      }
       focused.current = true;
     }, [retry]),
   );
+  // D-70-3 (D-A1-04): the server's answer over the sources that answered; while it is unknown,
+  // the conversations GET /home already carries decide, as before A1.
+  const fallbackConversations = read.data?.conversations ?? [];
+  const continuable: boolean | null = cont.data
+    ? cont.data.has_continuable
+    : cont.status === 'loading'
+      ? null
+      : read.data
+        ? fallbackConversations.length > 0
+        : cont.status === 'failed'
+          ? false
+          : null;
+  // One route, two faces: H-11 is recorded as its own screen (D-P15-07, A1-PLAN T15).
+  useScreenViewed(continuable === null ? null : continuable ? 'H-11' : 'H-10');
   if (state.kind !== 'signed_in') return null;
   const me = state.me;
   const first = me.name?.split(' ')[0] ?? null;
@@ -148,11 +218,46 @@ export function HomeownerHome() {
     );
   }
 
+  // Before the continue read answers, or when it failed with nothing on the phone, the
+  // conversation rows from GET /home stand in, as they did before A1. With both reads failed the
+  // app cannot know H-11 applies, so Home shows H-10's rail error with the tiles (D-A1-25).
   const conversations = (feed?.conversations ?? []).slice(0, H11_ROWS);
+  const active = continuable === true || (continuable === null && conversations.length > 0);
+  const staleContinue = !!cont.data && !!cont.problem && cont.problem.kind !== 'offline';
   const slots: HomeSlot[] = [];
-  if (conversations.length > 0)
-    // H-11 "Pick up where you left off" (D-P8-40, P9.13): conversation rows only; order, board
-    // and AI rows join with Amendment A (A3, A7, A9).
+  if (active && cont.data)
+    // H-11 "Pick up where you left off" (70.2, A1): conversations, boards and AI designs from
+    // GET /home/continue, ordered needs-you first (D-A1-03), each source failing on its own line.
+    slots.push({
+      key: 'conversations',
+      node: (
+        <View style={styles.section}>
+          <Text variant="title2" accessibilityRole="header">
+            {H11.title}
+          </Text>
+          {(offline || cont.fromCache || staleContinue) && cont.loadedAt ? (
+            <View>
+              <Text variant="caption" tone="tertiary">
+                {`Last updated ${formatTime(cont.loadedAt)}`}
+              </Text>
+              {staleContinue ? <Text variant="small">{H11.refreshFailed}</Text> : null}
+            </View>
+          ) : null}
+          <ContinueList data={cont.data} onRetry={offline ? undefined : retryContinue} />
+          <View style={styles.start}>
+            <Button
+              label={H11.allMessages}
+              variant="tertiary"
+              size="sm"
+              fullWidth={false}
+              onPress={() => router.navigate('/messages')}
+            />
+          </View>
+        </View>
+      ),
+    });
+  else if (active)
+    // Fallback: the conversation rows GET /home carries (D-P8-40, P9.13).
     slots.push({
       key: 'conversations',
       node: (
@@ -212,9 +317,11 @@ export function HomeownerHome() {
     node: (
       <HomeTiles
         canvas={flags.canvas || flags.boards}
-        small={conversations.length > 0}
+        ai={flags.ai ? aiBandLine(aiStatus, offline) : null}
+        small={active}
         onProfessionals={() => openDiscover()}
         onCanvas={() => router.navigate('/canvas')}
+        onAi={() => router.push('/ai')}
       />
     ),
   });
@@ -285,7 +392,7 @@ export function HomeownerHome() {
   return (
     <Screen
       title={welcome ? HOME.welcome(first) : HOME.hello(first)}
-      titleVariant={conversations.length > 0 ? 'title1' : 'display'}
+      titleVariant={active ? 'title1' : 'display'}
       appBar={{ variant: 'root', actions: [bell] }}
       refreshing={read.status === 'loading' && !!feed}
       onRefresh={offline ? undefined : retry}
@@ -307,14 +414,19 @@ export function HomeownerHome() {
  */
 function HomeTiles({
   canvas,
+  ai,
   small,
   onProfessionals,
   onCanvas,
+  onAi,
 }: {
   canvas: boolean;
+  /** The Design with AI band's line while `features.ai` is on; null leaves the band out. */
+  ai: string | null;
   small: boolean;
   onProfessionals: () => void;
   onCanvas: () => void;
+  onAi: () => void;
 }) {
   return (
     <View
@@ -340,6 +452,19 @@ function HomeTiles({
           icon={LayoutDashboard}
           image={canvasPhoto}
           onPress={onCanvas}
+        />
+      ) : null}
+      {ai ? (
+        // The band pushes AI-01 on the Home stack (D-70-4); AI-01 explains when AI cannot run.
+        <FeatureTile
+          variant="band"
+          small={small}
+          title={HOME.tiles.ai.title}
+          description={ai}
+          icon={Wand}
+          image={aiBeforePhoto}
+          after={aiAfterPhoto}
+          onPress={onAi}
         />
       ) : null}
     </View>

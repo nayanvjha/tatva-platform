@@ -25,7 +25,7 @@ The homeowner's Home reflects everything they can pick up (conversations, boards
 |---|---|---|
 | 8.1 | Contracts and the continue API (T01 to T05) | IMPLEMENTED |
 | 8.2 | Navigation frame (T06 to T10) | IMPLEMENTED |
-| 8.3 | Home H-10 and H-11 (T11 to T15) | Not started |
+| 8.3 | Home H-10 and H-11 (T11 to T15) | IMPLEMENTED |
 | 8.4 | P-10, Account and links (T16 to T20) | Not started |
 | 8.5 | Verify, deploy, update, records (T21 to T23) | Not started |
 
@@ -108,3 +108,42 @@ The homeowner's Home reflects everything they can pick up (conversations, boards
 
 - `AppBar` root takes `avatar` (leading) and `status`; homeowner Home keeps the wordmark and the bell (`HomeownerHome.tsx`). For A6, `cartAction` slots in before the bell when a line count exists.
 - Extend `lib/flags-off.test.tsx` with H-10 and H-11 with every switch off: no Design with AI band, no board or AI design rows, and the switch on conversations only.
+
+## Phase 8.3 (29 October 2026): Home H-10 and H-11
+
+- **Data (T11).** `lib/discovery.ts`: `discoveryApi.homeContinue` (`GET /home/continue`, schema `HomeContinue`, screen id H-11). `HomeownerHome` reads it with `usePublicRead('home:continue', ...)`, so it gets the offline cache, "Last updated", and a kept copy when a refresh fails. Pull to refresh and returning to Home reread both `/home` and `/home/continue`.
+- **Switch (T12).** H-11 shows when `has_continuable` is true (D-70-3, D-A1-04). While the continue read is loading, or after it failed with nothing on the phone, the conversations `GET /home` carries decide, as before A1. With both reads failed, Home is H-10 with the rail error (D-A1-25). The greeting takes title-1 and the doors their Small sizes whenever H-11 shows.
+- **Design with AI band (T13).**
+  - **Tile:** `FeatureTile` gains `after`, which splits the photograph into a before and a generated after half with the scrim AITag. The link name ends with "Made with AI".
+  - **Photographs:** `assets/home/ai-before.jpg` and `ai-after.jpg`, taken from the design set's reference photography (D-A1-27).
+  - **Layout:** the "Shop not launched" composition. Professionals Lead, then Canvas full width when Canvas or boards is on, then the band when `features.ai` is on.
+  - **Line:** `aiBandLine` reads `GET /ai/status` (only while `features.ai` is on, again on each return to Home).
+    - Offline gives "Needs a connection.".
+    - Off, paused or no redesign capability gives "Not available right now.".
+    - "You've used this month's designs. They renew on {date}." appears only with `remaining` 0 and a `reset_at`.
+    - Otherwise, and while the status is unknown, it gives "Photograph your room and explore concepts to discuss with a professional." (D-A1-05, D-A1-28).
+  - **Press:** the band pushes AI-01 (`/ai`); AI-01 explains any state.
+- **H-11 rows (T14).** `components/home/ContinueList.tsx`: `continueRows` maps the three sources onto `orderContinueRows` from `@tatva/core`.
+  - **Order:** needs you first (unread conversations; AI designs generating or failed), then newest. At most four rows and two conversations.
+  - **Rows:** `ConversationRow` opens M-02 from H-11. The `BoardCard` row opens B-02 with the new `opens` label "{name}, board, {n} items" (the save-sheet row says "Save to ..."). An AI design row has a wand thumbnail, the title from `CAPABILITY_NAME`, the neutral AITag and a line: "Saved {date}", "Generating" (D-A1-24) or "Didn't finish. Try again.".
+  - **Opening an AI design:** done and partial open AI-10 at that design; generating and failed open AI-01 (D-A1-26).
+  - **Failed source:** one line ("Boards couldn't load. Try again.", "AI designs couldn't load. Try again.", "Messages couldn't load. Try again.", D-A1-14) with a tertiary "Try again" that rereads the continue sources.
+  - **Stale copy:** a refresh that fails while a copy is shown adds "Last updated {time}" and "We couldn't refresh. Try again.".
+- **Screen ids (T15).** For a homeowner, `app/(tabs)/home.tsx` now records nothing. `HomeownerHome` records H-11 or H-10 once it knows which face it shows. `screen-ids.test.tsx` lists `HomeownerHome.tsx` as a second recorder for `(tabs)/home`.
+- **Tests.**
+  - `lib/home-h11.test.tsx` (19):
+    - **Band:** absent with the flag off, and `/ai/status` is never asked then. On: the band's line, the tag in its name, and the push to AI-01. Unavailable in four forms; the limit only with real values; no invented limit; a failed status check keeps the default line; tile order without Shop.
+    - **H-11:** a board alone makes H-11 and records H-11; nothing to continue records H-10; four mixed rows in order, with the fifth dropped; the AI row's tag, line and open; generating and failed rows; a failed source with "Try again" rereading; a failed continue read falling back to the `/home` conversations; offline with the cached copy; with every switch off, no board or AI rows and no Canvas door or band.
+  - The existing `home-h10.test.tsx` (14) still passes. It does not serve `/home/continue`, so it exercises the fallback.
+  - The canvas component suites pass with the `opens` row label.
+- **Not built.** These frames are left out:
+  - "Nothing cached" (D-A1-25);
+  - "Generating, n of m ready" (D-A1-24);
+  - the "Cart has items" and "Urgent order first" frames (A6, A7).
+  - The 200 percent text and 360 or 430 widths are not measured in jest; the founder sees them on the phone.
+- **Decisions.** D-A1-24 to D-A1-28, all REVIEW.
+
+### For phase 8.4
+
+- AI-10 does not read `focus` yet: H-11 already pushes `/ai/history?focus={id}`, and 8.4 makes AI-10 scroll to and open that design, and adds `/ai/designs/[id]` routing to the same place.
+- The P-10 boards block can reuse `BoardCard variant="row" opens`.

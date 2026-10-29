@@ -242,7 +242,16 @@ export const HOME = {
       title: 'Canvas',
       body: 'Real rooms by verified professionals. Save what you love to a board.',
     },
+    ai: {
+      title: 'Design with AI',
+      body: 'Photograph your room and explore concepts to discuss with a professional.',
+    },
   },
+  /** The Design with AI band's line when AI cannot run now (H-10 "AI unavailable", D-A1-05). */
+  aiUnavailable: 'Not available right now.',
+  /** Only with a real `remaining` 0 and `reset_at` from GET /ai/status (OD-08: never invented). */
+  aiLimit: (date: string) => `You've used this month's designs. They renew on ${date}.`,
+  aiOffline: 'Needs a connection.',
   welcomeLine: 'Here are verified professionals who work in Gurugram.', // PROPOSED
   search: 'Search by name, trade or service',
   searchLabel: 'Search professionals',

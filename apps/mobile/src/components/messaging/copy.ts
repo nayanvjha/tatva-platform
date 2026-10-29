@@ -312,6 +312,19 @@ export const P10_ENQUIRIES = {
 export const H11 = {
   title: 'Pick up where you left off',
   allMessages: 'All messages',
+  /** One line in place of a source that failed (tatva-home-navigation "Partial data", D-A1-14). */
+  sourceFailed: {
+    conversations: "Messages couldn't load. Try again.",
+    boards: "Boards couldn't load. Try again.",
+    ai_designs: "AI designs couldn't load. Try again.",
+  },
+  tryAgain: 'Try again',
+  /** "Refresh failed, cached shown", under "Last updated {time}". */
+  refreshFailed: "We couldn't refresh. Try again.",
+  aiSaved: (date: string) => `Saved ${date}`,
+  /** The run summary carries no "{n} of {m}", so the generating row names the state only (D-A1-24). */
+  aiGenerating: 'Generating',
+  aiFailed: "Didn't finish. Try again.",
 } as const;
 
 /** M-02 Conversation, both faces (tatva-messaging-homeowner m-02, tatva-messaging-professional). */

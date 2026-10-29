@@ -172,6 +172,9 @@ export const fmt = {
   /** "Save to {board}, {n} items" (component 69.19). */
   boardRowLabel: (name: string, items: number) =>
     `Save to ${name}, ${plural(items, 'item', 'items')}`,
+  /** A row that opens the board (H-11 "Pick up where you left off", A1). */
+  boardOpenRowLabel: (name: string, items: number) =>
+    `${name}, board, ${plural(items, 'item', 'items')}`,
   /** "Note: Keep the window seat" (component 69.18). */
   noteLabel: (text: string) => `Note: ${text}`,
   /** Swatch: a text name and value, never colour alone (component 69.17). */

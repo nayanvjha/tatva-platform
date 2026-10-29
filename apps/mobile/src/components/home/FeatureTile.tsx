@@ -3,6 +3,8 @@ import { Image, type ImageSourcePropType, Pressable, StyleSheet, View } from 're
 import { IMAGE_GRADIENT } from '@/components/SignInParts';
 import { Text } from '@/components/Text';
 import { color, elevation, radius, size, space } from '@/theme';
+import { AITag } from '../ai/AITag';
+import { AI_TAG } from '../ai/copy';
 
 /** Door sizes (kit k-featuretile): Lead 4:3, Pair 4:5, Band 16:9; Small 16:9, 1:1, 21:9 (H-11). */
 const RATIO = {
@@ -18,12 +20,15 @@ export type FeatureTileVariant = keyof typeof RATIO;
  * icon square, the title and two-line description on the image gradient, and an arrow circle. The
  * whole tile is one link named "{title}. {description}". Photographs are Tatva placeholder art,
  * never a professional's work or name (70.1 acceptance). Small hides the description (H-11).
+ * With `after` the photograph splits into a before and a generated after (the Design with AI band),
+ * and the after half carries the AITag, which the link's name also says (70.13 check 4).
  */
 export function FeatureTile({
   title,
   description,
   icon: Icon,
   image,
+  after,
   variant,
   small = false,
   onPress,
@@ -32,6 +37,8 @@ export function FeatureTile({
   description: string;
   icon: LucideIcon;
   image: ImageSourcePropType;
+  /** The generated half of a before and after pair; tagged "Made with AI". */
+  after?: ImageSourcePropType;
   variant: FeatureTileVariant;
   small?: boolean;
   onPress: () => void;
@@ -42,7 +49,7 @@ export function FeatureTile({
   return (
     <Pressable
       accessibilityRole="link"
-      accessibilityLabel={`${title}. ${description}`}
+      accessibilityLabel={`${title}. ${description}${after ? `. ${AI_TAG}` : ''}`}
       onPress={onPress}
       style={({ pressed }) => [
         styles.tile,
@@ -54,10 +61,28 @@ export function FeatureTile({
       <Image
         source={image}
         resizeMode="cover"
-        style={styles.photo}
+        style={after ? styles.before : styles.photo}
         accessible={false}
         accessibilityIgnoresInvertColors
       />
+      {after ? (
+        <View style={styles.after} pointerEvents="none">
+          <Image
+            source={after}
+            resizeMode="cover"
+            style={styles.photo}
+            accessible={false}
+            accessibilityIgnoresInvertColors
+          />
+          <View
+            style={styles.tag}
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+          >
+            <AITag variant="scrim" />
+          </View>
+        </View>
+      ) : null}
       <View style={[styles.icon, elevation.soft]} pointerEvents="none">
         <Icon
           size={size.iconMd}
@@ -112,6 +137,9 @@ const styles = StyleSheet.create({
   // A bundled image carries its pixel size as a default width and height, which beats left and
   // right; set both so the photograph fits the tile instead of showing its top-left corner.
   photo: { position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' },
+  before: { position: 'absolute', top: 0, left: 0, width: '50%', height: '100%' },
+  after: { position: 'absolute', top: 0, right: 0, width: '50%', height: '100%' },
+  tag: { position: 'absolute', top: space[12], right: space[12] },
   icon: {
     position: 'absolute',
     top: space[12],

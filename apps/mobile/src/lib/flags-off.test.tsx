@@ -6,8 +6,9 @@ import { AiCanvasHero } from '@/components/ai/AiCanvasHero';
 
 /**
  * The flags-off regression (A1 definition of done, A1-PLAN T10 and T20): with every `features.*`
- * switch off, no Amendment A surface shows for any role, so the core MVP can ship alone. Phases 8.3
- * and 8.4 add Home, P-10 and A-09 here.
+ * switch off, no Amendment A surface shows for any role, so the core MVP can ship alone. Home with
+ * every switch off (no Canvas door, no Design with AI band, no board or AI rows) is proved in
+ * `home-h11.test.tsx`; phase 8.4 adds P-10 and A-09 here.
  */
 
 const mockTitles: string[] = [];
