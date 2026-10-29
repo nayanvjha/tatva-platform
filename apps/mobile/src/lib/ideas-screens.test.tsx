@@ -27,6 +27,8 @@ import {
 import { RelatedRail } from '@/components/ideas/RelatedRail';
 import { SearchScreen } from '@/components/ideas/SearchScreen';
 import { writeCache } from './offline-cache';
+import { CLIENT_EVENT_PROPS } from '@tatva/contracts';
+import { flushEvents, resetAnalytics } from './analytics';
 
 // Tests live outside src/app so expo-router never treats them as routes.
 
@@ -1145,5 +1147,89 @@ describe('C-02 related rail (MB-5)', () => {
     routes[`GET /ideas/${uuid(0x778)}/related`] = fail(new NetworkError('r', false));
     await show(<RelatedRail id={uuid(0x778)} />);
     expect(screen.getByText('Connect to see related ideas.')).toBeTruthy();
+  });
+});
+
+describe('A2 analytics and the Message path (phase 9.1)', () => {
+  beforeEach(() => {
+    flags = { canvas: true, boards: true };
+    resetAnalytics();
+    routes['POST /events'] = () => ({ results: [] });
+  });
+  /** The events sent so far, each checked against the strict catalogue (no free text gets through). */
+  const sent = async () => {
+    await act(async () => {
+      await flushEvents();
+    });
+    return mockRequest.mock.calls
+      .filter(([p]) => p === '/events')
+      .flatMap(([, o]) => (o!.body as { events: { name: string; props: object }[] }).events)
+      .map((e) => {
+        const schema = (CLIENT_EVENT_PROPS as Record<string, { parse: (v: unknown) => unknown }>)[
+          e.name
+        ]!;
+        schema.parse(e.props);
+        return e;
+      });
+  };
+
+  it('C-03 sheet: ideas_filter_applied carries counts per group, never the values', async () => {
+    jest.useFakeTimers();
+    try {
+      routes['GET /taxonomy/styles'] = () => ({ data: [] });
+      routes['GET /taxonomy/categories'] = () => ({ data: [] });
+      routes['GET /locations'] = () => ({ data: [] });
+      routes['GET /ideas'] = () => page([idea(0)]);
+      await show(<IdeasFeed />);
+      fireEvent.press(screen.getByLabelText('Filters'));
+      act(() => {
+        jest.advanceTimersByTime(300);
+      });
+      await flush();
+      fireEvent.press(within(screen.getAllByLabelText('Rooms').at(-1)!).getByLabelText('Kitchen'));
+      act(() => {
+        jest.advanceTimersByTime(300);
+      });
+      await flush();
+      fireEvent.press(screen.getByText('Show 1 idea'));
+      await flush();
+      const events = await sent();
+      const applied = events.find((e) => e.name === 'ideas_filter_applied')!;
+      expect(applied.props).toEqual({
+        room_count: 1,
+        style_count: 0,
+        trade_count: 0,
+        area_count: 0,
+        pairs_only: false,
+        with_text: false,
+      });
+      expect(JSON.stringify(applied)).not.toContain('kitchen');
+    } finally {
+      jest.useRealTimers();
+      act(() => ideasSearchSession.set(null));
+    }
+  });
+
+  it('C-01: ideas_end_reached once the last page arrives, with the number of pages', async () => {
+    routes['GET /ideas'] = () =>
+      String(mockRequest.mock.calls.at(-1)?.[0]).includes('cursor=')
+        ? page([idea(1)])
+        : page([idea(0)], { next_cursor: 'c1' });
+    await show(<IdeasFeed />);
+    fireEvent(screen.getByLabelText('Ideas'), 'endReached');
+    await flush();
+    expect(ideasCalls().some((p) => p.includes('cursor=c1'))).toBe(true);
+    const ends = (await sent()).filter((e) => e.name === 'ideas_end_reached');
+    expect(ends.map((e) => e.props)).toEqual([{ scope: 'feed', pages: 2 }]);
+  });
+
+  it('C-02 Message opens M-03 for that professional, carrying the idea id only (D-A2-13)', async () => {
+    const D = detail();
+    routes[`GET /ideas/${D.id}`] = () => D;
+    mockPush.mockClear();
+    await show(<IdeaScreen id={D.id} />);
+    fireEvent.press(screen.getByLabelText('Message Kavya'));
+    await flush();
+    expect(mockPush).toHaveBeenCalledWith(`/messages/new/kavya-rao?from=idea&idea=${D.id}`);
   });
 });

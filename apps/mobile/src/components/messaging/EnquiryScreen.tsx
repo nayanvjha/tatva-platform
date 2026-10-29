@@ -40,7 +40,14 @@ export const FIRST_MESSAGE_MIN = 20;
  * the device until it is sent (D-P9-26). Sending reuses one idempotency key per draft, so a retry
  * never creates a second enquiry. Success opens the conversation (M-02): no celebration.
  */
-export function EnquiryScreen({ slug }: { slug: string }) {
+export function EnquiryScreen({
+  slug,
+  fromIdea = null,
+}: {
+  slug: string;
+  /** The C-02 idea this enquiry started from; sent as `origin: 'idea'` (D-A2-05). */
+  fromIdea?: string | null;
+}) {
   const { state } = useAuth();
   const me = state.kind === 'signed_in' ? state.me : null;
   const offline = useOffline();
@@ -124,6 +131,7 @@ export function EnquiryScreen({ slug }: { slug: string }) {
           ...(categoryId ? { category_id: categoryId } : {}),
           ...(localityId ? { locality_id: localityId } : {}),
           first_message: { body: trimmed, client_msg_id: enquiryKeys.keyFor(`${action}#msg`) },
+          ...(fromIdea ? { origin: 'idea' as const } : {}),
         },
         enquiryKeys.keyFor(action),
       );

@@ -34,7 +34,7 @@ export function messageTarget(
 export function useMessageAction(
   first: string,
   returnTo: string,
-  target: { slug: string | null; viewer?: ProfileViewer | null } = { slug: null },
+  target: { slug: string | null; viewer?: ProfileViewer | null; ideaId?: string } = { slug: null },
 ): {
   onMessage: () => void;
   dialogs: ReactNode;
@@ -43,6 +43,9 @@ export function useMessageAction(
   const me = state.kind === 'signed_in' ? state.me : null;
   const [open, setOpen] = useState<'switch' | 'add' | 'roles' | null>(null);
   const slug = target.slug;
+  /** M-03 from C-02 carries the idea id (D-A2-13); the sign-in return path stays a bare M-03. */
+  const withIdea = (to: string) =>
+    target.ideaId && to.startsWith('/messages/new/') ? `${to}?from=idea&idea=${target.ideaId}` : to;
   const onMessage = () => {
     if (!me) {
       signInFlow.startGated(
@@ -55,7 +58,7 @@ export function useMessageAction(
     } else if (slug) {
       if (target.viewer !== undefined) {
         const to = messageTarget(slug, target.viewer);
-        if (to) router.push(to);
+        if (to) router.push(withIdea(to));
         return;
       }
       void discoveryApi
@@ -63,7 +66,7 @@ export function useMessageAction(
         .then((p) => messageTarget(slug, p.viewer))
         .catch(() => `/messages/new/${slug}`)
         .then((to) => {
-          if (to) router.push(to);
+          if (to) router.push(withIdea(to));
         });
     }
   };

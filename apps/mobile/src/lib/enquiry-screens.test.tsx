@@ -236,6 +236,26 @@ describe('M-03 default (ENQUIRY-002)', () => {
     });
     expect(await drafts.read('enquiry-kavya-rao')).toBeNull();
   });
+
+  it('opened from an idea (C-02), sends origin idea; any other from sends none (D-A2-05)', async () => {
+    mockParams = { slug: 'kavya-rao', from: 'idea', idea: '2f9c1b7e-0a4b-4c8e-9d2f-6b3a5c7e9f10' };
+    show();
+    await flush();
+    await type(MESSAGE);
+    await send();
+    const fromIdea = mockRequest.mock.calls.find(([p]) => p === '/conversations')!;
+    expect((fromIdea[1]!.body as { origin?: string }).origin).toBe('idea');
+  });
+
+  it('a malformed idea id in the link sends no origin', async () => {
+    mockParams = { slug: 'kavya-rao', from: 'idea', idea: 'kitchen ideas' };
+    show();
+    await flush();
+    await type(MESSAGE);
+    await send();
+    const call = mockRequest.mock.calls.find(([p]) => p === '/conversations')!;
+    expect(call[1]!.body).not.toHaveProperty('origin');
+  });
 });
 
 describe('M-03 failures keep the text (frames "Send failed", "Enquiry limit", "Declined, inside the wait")', () => {

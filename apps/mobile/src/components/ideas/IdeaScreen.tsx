@@ -159,6 +159,7 @@ export function IdeaScreen({ id }: { id: string }) {
   const message = useMessageAction(first, `/ideas/${id}`, {
     slug: pro?.slug ?? null,
     viewer: prof ? prof.viewer : undefined,
+    ideaId: id,
   });
 
   const reload = useCallback(() => {

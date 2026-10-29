@@ -6,6 +6,7 @@ import {
   type RoomType,
   type Style,
 } from '@tatva/contracts';
+import { track } from '@/lib/analytics';
 import { ROOM_LABEL } from '@tatva/core';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -132,6 +133,19 @@ export function FilterSheet({
       ...(filters.category ? [`trade:${filters.category}`] : []),
       ...(filters.locality ?? []).map((x) => `area:${x}`),
     ]);
+    // A2 (D-A2-04): counts per group, never the values or the text.
+    track(
+      'ideas_filter_applied',
+      {
+        room_count: (filters.room ?? []).length,
+        style_count: (filters.style ?? []).length,
+        trade_count: filters.category ? 1 : 0,
+        area_count: (filters.locality ?? []).length,
+        pairs_only: filters.pairs_only === true,
+        with_text: q.trim().length > 0,
+      },
+      'C-03',
+    );
     onApply(filters, Object.fromEntries(Object.entries(labels).filter(([k]) => chosen.has(k))));
   };
 

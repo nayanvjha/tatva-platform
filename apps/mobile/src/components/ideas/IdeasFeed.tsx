@@ -118,6 +118,8 @@ export function IdeasFeed({
   const stickAt = useRef(0);
   const lastY = useRef(0);
   const loading = useRef(false);
+  /** Pages read in this feed or search, for `ideas_end_reached`. */
+  const pages = useRef(1);
   /** Each first-page load takes a number; an answer for an older one is dropped (filters moved on). */
   const seq = useRef(0);
   /** Bumped by every restart, so a restart always reloads, even when the query did not change. */
@@ -164,6 +166,7 @@ export function IdeasFeed({
       if (current()) loading.current = false;
     };
     loading.current = true;
+    pages.current = 1;
     if (textSearch) {
       // A search (MB-5): pages come from POST /ideas/search with the cursor in the body.
       return ideasApi
@@ -255,6 +258,15 @@ export function IdeasFeed({
       setItems((shown) => appendPage(shown, page.data));
       setCursor(page.next_cursor);
       setStatus(page.next_cursor ? 'loaded' : 'end');
+      pages.current += 1;
+      // A2 (D-A2-04): the person scrolled to the designed end; the number of pages only.
+      if (!page.next_cursor) {
+        track(
+          'ideas_end_reached',
+          { scope: textSearch ? 'search' : 'feed', pages: pages.current },
+          textSearch ? 'C-03' : 'C-01',
+        );
+      }
     } catch (err) {
       if (err instanceof NetworkError) setOffline(true);
     } finally {
