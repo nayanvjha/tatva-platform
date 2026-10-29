@@ -1,0 +1,582 @@
+import type {
+  AdaptCandidate,
+  DesignDna,
+  DesignScene,
+  ItemSignal,
+  LibraryItem,
+  RoomType,
+  SceneObject,
+  WallSide,
+} from '@tatva/contracts';
+import { objectFromLibrary } from './commands';
+import {
+  footprint,
+  localRectToPolygon,
+  overlaps,
+  polygonInsideRect,
+  type Polygon,
+} from './geometry';
+import { DEMO_LIBRARY, DEMO_MATERIALS } from './library';
+import { type RuleSet, resolveRules } from './rules';
+import { clearDepth, doorSweep, validateScene, windowZone } from './validate';
+
+/**
+ * "Adapt to my room" (master prompt §4.4, §6 stage 4): a rule-based layout proposer. It reads
+ * the real room (size, door, windows), picks library items by explainable signals, and places
+ * them by enumerating wall-flush positions on a 50 mm step, rejecting any that collide, sit in a
+ * door sweep or go through a wall, and preferring positions with the clearances the rule table
+ * asks for. Then the full validator checks each candidate. No language model writes coordinates
+ * (24/04 §7). This is a heuristic search, not a trained model and not an optimal solver; the
+ * CP-SAT proposer in 24/04 §7 is the planned replacement.
+ */
+
+export const ADAPT_METHOD = 'rule_based_layout_v1' as const;
+const STEP = 50;
+const BEDROOMS: RoomType[] = ['bedroom', 'master_bedroom', 'kids_bedroom'];
+
+export interface Strategy {
+  key: string;
+  title: string;
+  intent: string;
+  /** Wall preference for the bed headboard, best first. */
+  bedWall: (scene: DesignScene) => WallSide[];
+  storageWall: (scene: DesignScene, bedWall: WallSide) => WallSide[];
+  tone: 'as_inspired' | 'lighter' | 'contrast';
+}
+
+const ALL_WALLS: WallSide[] = ['north', 'east', 'south', 'west'];
+const opposite: Record<WallSide, WallSide> = {
+  north: 'south',
+  south: 'north',
+  east: 'west',
+  west: 'east',
+};
+
+function wallLength(scene: DesignScene, w: WallSide) {
+  return w === 'north' || w === 'south' ? scene.room.width.value_mm : scene.room.depth.value_mm;
+}
+function openingLength(scene: DesignScene, w: WallSide, kind?: 'door' | 'window') {
+  return scene.room.openings
+    .filter((o) => o.wall === w && (!kind || o.kind === kind))
+    .reduce((a, o) => a + o.width.value_mm, 0);
+}
+/** Longest solid wall first: wall length minus openings; walls with a door last. */
+function solidWalls(scene: DesignScene): WallSide[] {
+  return [...ALL_WALLS].sort((a, b) => {
+    const da = openingLength(scene, a, 'door') > 0 ? 1 : 0;
+    const db = openingLength(scene, b, 'door') > 0 ? 1 : 0;
+    if (da !== db) return da - db;
+    return (
+      wallLength(scene, b) -
+      openingLength(scene, b) -
+      (wallLength(scene, a) - openingLength(scene, a))
+    );
+  });
+}
+
+export const STRATEGIES: Strategy[] = [
+  {
+    key: 'bed_long_wall',
+    title: 'Calm and centred',
+    intent: 'Bed centred on the longest solid wall, storage kept away from the door swing.',
+    bedWall: solidWalls,
+    storageWall: (scene, bed) => solidWalls(scene).filter((w) => w !== bed),
+    tone: 'as_inspired',
+  },
+  {
+    key: 'bed_facing_window',
+    title: 'Morning light',
+    intent: 'Headboard on the wall opposite the window, so the bed looks out; lighter finishes.',
+    bedWall: (scene) => {
+      const win = scene.room.openings.find((o) => o.kind === 'window');
+      const first = win ? [opposite[win.wall]] : [];
+      return [...first, ...solidWalls(scene).filter((w) => !first.includes(w))];
+    },
+    storageWall: (scene, bed) => solidWalls(scene).filter((w) => w !== bed),
+    tone: 'lighter',
+  },
+  {
+    key: 'storage_wall',
+    title: 'Storage first',
+    intent:
+      'The longest solid wall goes to storage; the bed takes the next wall; deeper contrast finishes.',
+    bedWall: (scene) => solidWalls(scene).slice(1).concat(solidWalls(scene).slice(0, 1)),
+    storageWall: (scene) => solidWalls(scene),
+    tone: 'contrast',
+  },
+];
+
+// ---------------------------------------------------------------------------------------------
+// Signals (explainable, separate; master prompt §5)
+
+function styleSignal(item: LibraryItem, dna: DesignDna | null): ItemSignal {
+  const wanted = dna?.styles.values ?? [];
+  if (!wanted.length)
+    return { signal: 'style_match', score: 0.5, reason: 'No style known for the inspiration' };
+  const hit = item.styles.filter((s) => wanted.includes(s));
+  return hit.length
+    ? {
+        signal: 'style_match',
+        score: 1,
+        reason: `Matches the inspiration's style: ${hit.join(', ')}`,
+      }
+    : { signal: 'style_match', score: 0, reason: 'Different style from the inspiration' };
+}
+
+function materialFor(item: LibraryItem, dna: DesignDna | null, tone: Strategy['tone']) {
+  const tags = dna?.materials.values ?? [];
+  const options = DEMO_MATERIALS.filter((m) => item.material_ids.includes(m.id));
+  const tagged = options.find((m) => m.tag_slug && tags.includes(m.tag_slug));
+  if (tone === 'as_inspired' && tagged) {
+    return {
+      id: tagged.id,
+      signal: {
+        signal: 'material_match',
+        score: 1,
+        reason: `Uses ${tagged.label}, tagged in the inspiration`,
+      } as ItemSignal,
+    };
+  }
+  const wantTone = tone === 'lighter' ? 'light' : tone === 'contrast' ? 'dark' : null;
+  const toned = wantTone ? options.find((m) => m.tone === wantTone) : undefined;
+  if (toned) {
+    return {
+      id: toned.id,
+      signal: {
+        signal: 'material_match',
+        score: 0.5,
+        reason: `${toned.label}: a ${wantTone} finish for this concept${tagged ? `; ${tagged.label} is the inspiration's material` : ''}`,
+      } as ItemSignal,
+    };
+  }
+  if (tagged) {
+    return {
+      id: tagged.id,
+      signal: {
+        signal: 'material_match',
+        score: 1,
+        reason: `Uses ${tagged.label}, tagged in the inspiration`,
+      } as ItemSignal,
+    };
+  }
+  return {
+    id: item.default_material_id,
+    signal: {
+      signal: 'material_match',
+      score: tags.length ? 0 : 0.5,
+      reason: tags.length
+        ? 'No finish for this item matches the inspiration'
+        : 'No material known for the inspiration',
+    } as ItemSignal,
+  };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Placement
+
+interface Placed {
+  obj: SceneObject;
+  poly: Polygon;
+}
+
+const ROT: Record<WallSide, number> = { north: 0, east: 90, south: 180, west: 270 };
+
+function wallPose(scene: DesignScene, wall: WallSide, along: number, depth: number) {
+  const W = scene.room.width.value_mm;
+  const D = scene.room.depth.value_mm;
+  switch (wall) {
+    case 'north':
+      return { x: along, y: depth / 2 };
+    case 'south':
+      return { x: along, y: D - depth / 2 };
+    case 'west':
+      return { x: depth / 2, y: along };
+    case 'east':
+      return { x: W - depth / 2, y: along };
+  }
+}
+
+function fits(
+  scene: DesignScene,
+  placed: Placed[],
+  obj: SceneObject,
+  avoidWindows: boolean,
+): boolean {
+  const W = scene.room.width.value_mm;
+  const D = scene.room.depth.value_mm;
+  const poly = footprint(obj);
+  if (!polygonInsideRect(poly, W, D)) return false;
+  if (!obj.floor_layer && placed.some((p) => !p.obj.floor_layer && overlaps(poly, p.poly)))
+    return false;
+  for (const op of scene.room.openings) {
+    const sweep = doorSweep(op, W, D);
+    if (sweep && !obj.floor_layer && overlaps(poly, sweep)) return false;
+    if (op.kind === 'door' && !obj.floor_layer) {
+      // Keep the doorway itself clear even for sliding and out-swinging doors.
+      const zone = windowZone(op, W, D, 600);
+      if (overlaps(poly, zone)) return false;
+    }
+    if (
+      avoidWindows &&
+      op.kind === 'window' &&
+      obj.height_mm > op.sill_mm &&
+      overlaps(poly, windowZone(op, W, D))
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function needFront(obj: SceneObject, rules: RuleSet) {
+  if (obj.category === 'bed') return rules.bed_foot.value_mm;
+  if (obj.front_access === 'hinged_doors') return rules.wardrobe_hinged.value_mm;
+  if (obj.front_access === 'sliding_doors') return rules.wardrobe_sliding.value_mm;
+  if (obj.front_access === 'drawers') return obj.depth_mm + rules.drawer_standing.value_mm;
+  return 0;
+}
+
+function placeOnWalls(
+  scene: DesignScene,
+  placed: Placed[],
+  base: SceneObject,
+  walls: WallSide[],
+  rules: RuleSet,
+  prefer: 'centre' | 'any',
+): SceneObject | null {
+  let best: { obj: SceneObject; score: number } | null = null;
+  walls.forEach((wall, wallRank) => {
+    const len = wallLength(scene, wall);
+    for (let along = base.width_mm / 2; along <= len - base.width_mm / 2; along += STEP) {
+      const pose = wallPose(scene, wall, along, base.depth_mm);
+      const obj = {
+        ...base,
+        x_mm: Math.round(pose.x),
+        y_mm: Math.round(pose.y),
+        rotation_deg: ROT[wall],
+      };
+      if (!fits(scene, placed, obj, obj.height_mm > 1_000)) continue;
+      const ctx = {
+        W: scene.room.width.value_mm,
+        D: scene.room.depth.value_mm,
+        blockers: placed.filter((p) => !p.obj.floor_layer),
+      };
+      const front = needFront(obj, rules);
+      let score = -wallRank * 1_000;
+      if (front) score += Math.min(clearDepth(ctx, obj, 'front', front), front) >= front ? 500 : 0;
+      if (obj.category === 'bed') {
+        const span: [number, number] = [0, obj.depth_mm / 2];
+        const sides = [
+          clearDepth(ctx, obj, 'left', rules.bed_side.value_mm, span),
+          clearDepth(ctx, obj, 'right', rules.bed_side.value_mm, span),
+        ];
+        score += sides.filter((s) => s >= rules.bed_side.value_mm).length * 300;
+      }
+      if (prefer === 'centre') score -= Math.abs(along - len / 2) / 10;
+      if (!best || score > best.score) best = { obj, score };
+    }
+  });
+  return best ? (best as { obj: SceneObject }).obj : null;
+}
+
+function relativeTo(
+  anchor: SceneObject,
+  base: SceneObject,
+  lx: number,
+  ly: number,
+  rotation = anchor.rotation_deg,
+): SceneObject {
+  const [p] = localRectToPolygon(anchor, { minX: lx, maxX: lx, minY: ly, maxY: ly });
+  return { ...base, x_mm: Math.round(p!.x), y_mm: Math.round(p!.y), rotation_deg: rotation };
+}
+
+// ---------------------------------------------------------------------------------------------
+
+export interface AdaptOptions {
+  dna?: DesignDna | null;
+  rules?: RuleSet;
+  library?: readonly LibraryItem[];
+}
+
+function ranked(
+  category: LibraryItem['category'],
+  dna: DesignDna | null,
+  library: readonly LibraryItem[],
+) {
+  return library
+    .filter((i) => i.category === category)
+    .map((item) => ({ item, style: styleSignal(item, dna) }))
+    .sort((a, b) => b.style.score - a.style.score || b.item.width_mm - a.item.width_mm);
+}
+
+export function adaptRoom(scene: DesignScene, options: AdaptOptions = {}): AdaptCandidate[] {
+  const dna = options.dna ?? null;
+  const rules = options.rules ?? resolveRules();
+  const library = options.library ?? DEMO_LIBRARY;
+  if (!BEDROOMS.includes(scene.room.room_type)) return [];
+  const seen = new Set<string>();
+  const out: AdaptCandidate[] = [];
+  // A master bedroom gets a double bed (room_suitability); a kids' bedroom tries single beds first.
+  const all = ranked('bed', dna, library);
+  const beds =
+    scene.room.room_type === 'master_bedroom'
+      ? all.filter((b) => b.item.width_mm >= 1_200)
+      : scene.room.room_type === 'kids_bedroom'
+        ? [
+            ...all.filter((b) => b.item.width_mm < 1_200),
+            ...all.filter((b) => b.item.width_mm >= 1_200),
+          ]
+        : all;
+  for (const strategy of STRATEGIES) {
+    // Search over the bed choice: each bed is laid out in full, and the layout with the fewest
+    // errors, then missing essentials (bed, wardrobe), then warnings wins; ties keep the ranking
+    // order (style first, then size).
+    const cost = (c: AdaptCandidate) => [
+      c.validation.errors,
+      c.unplaced.filter((u) => u === 'bed' || u === 'wardrobe').length,
+      c.validation.warnings,
+    ];
+    const better = (a: number[], b: number[]) => {
+      for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i]! < b[i]!;
+      return false;
+    };
+    let candidate: AdaptCandidate | null = null;
+    for (let i = 0; i < beds.length; i++) {
+      const trial = runStrategy(scene, strategy, dna, rules, library, beds.slice(i));
+      if (!candidate || better(cost(trial), cost(candidate))) candidate = trial;
+      if (cost(trial).every((n) => n === 0)) break;
+    }
+    if (!candidate) continue;
+    const key = candidate.scene.objects
+      .map((o) => `${o.catalog_id}@${o.x_mm},${o.y_mm},${o.rotation_deg}`)
+      .join('|');
+    if (seen.has(key)) continue; // identical layouts are not distinct concepts
+    seen.add(key);
+    out.push(candidate);
+  }
+  return out;
+}
+
+function runStrategy(
+  scene: DesignScene,
+  strategy: Strategy,
+  dna: DesignDna | null,
+  rules: RuleSet,
+  library: readonly LibraryItem[],
+  bedChoices: ReturnType<typeof ranked>,
+): AdaptCandidate {
+  const placed: Placed[] = [];
+  const picks: AdaptCandidate['picks'] = [];
+  const unplaced: string[] = [];
+  const add = (obj: SceneObject, item: LibraryItem, signals: ItemSignal[]) => {
+    placed.push({ obj, poly: footprint(obj) });
+    picks.push({ object_id: obj.id, catalog_id: item.id, signals });
+  };
+  const build = (item: LibraryItem, id: string) => {
+    const mat = materialFor(item, dna, strategy.tone);
+    const obj = { ...objectFromLibrary(item.id, id, 0, 0), material_id: mat.id };
+    return { obj, mat };
+  };
+  const room: ItemSignal = { signal: 'room_suitability', score: 1, reason: 'Part of a bedroom' };
+
+  // Bed: try styles best first, larger first, on the strategy's walls in order. The first pose
+  // that keeps both access rules (sides and foot) wins; if none does, the best pose found is used
+  // and the validator reports what it misses.
+  let bed: SceneObject | null = null;
+  let bedWall: WallSide = 'north';
+  let fallback: {
+    pose: SceneObject;
+    wall: WallSide;
+    item: LibraryItem;
+    signals: ItemSignal[];
+  } | null = null;
+  const bedCtx = { W: scene.room.width.value_mm, D: scene.room.depth.value_mm, blockers: placed };
+  search: for (const { item, style } of bedChoices) {
+    const { obj, mat } = build(item, 'bed-1');
+    for (const wall of strategy.bedWall(scene)) {
+      const pose = placeOnWalls(scene, placed, obj, [wall], rules, 'centre');
+      if (!pose) continue;
+      const span: [number, number] = [0, pose.depth_mm / 2];
+      const sides = [
+        clearDepth(bedCtx, pose, 'left', rules.bed_side.value_mm, span),
+        clearDepth(bedCtx, pose, 'right', rules.bed_side.value_mm, span),
+      ];
+      const sidesOk =
+        pose.width_mm >= 1_200
+          ? sides.every((c) => c >= rules.bed_side.value_mm)
+          : sides.some((c) => c >= rules.bed_side.value_mm);
+      const footOk =
+        clearDepth(bedCtx, pose, 'front', rules.bed_foot.value_mm) >= rules.bed_foot.value_mm;
+      const clean = sidesOk && footOk;
+      const signals: ItemSignal[] = [
+        style,
+        mat.signal,
+        clean
+          ? {
+              signal: 'geometric_fit',
+              score: 1,
+              reason: `Fits on the ${wall} wall with side and foot access kept`,
+            }
+          : {
+              signal: 'geometric_fit',
+              score: 0.5,
+              reason: `Fits on the ${wall} wall but misses an access rule`,
+            },
+        room,
+      ];
+      if (clean) {
+        bed = pose;
+        bedWall = wall;
+        add(pose, item, signals);
+        break search;
+      }
+      fallback ??= { pose, wall, item, signals };
+    }
+  }
+  if (!bed && fallback) {
+    bed = fallback.pose;
+    bedWall = fallback.wall;
+    add(fallback.pose, fallback.item, fallback.signals);
+  }
+  if (!bed) unplaced.push('bed');
+
+  // Wardrobe: hinged first; sliding when the hinged one cannot keep its front zone.
+  let wardrobeDone = false;
+  for (const { item, style } of ranked('wardrobe', dna, library)) {
+    const { obj, mat } = build(item, 'wardrobe-1');
+    const pose = placeOnWalls(
+      scene,
+      placed,
+      obj,
+      strategy.storageWall(scene, bedWall),
+      rules,
+      'any',
+    );
+    if (!pose) continue;
+    const ctx = { W: scene.room.width.value_mm, D: scene.room.depth.value_mm, blockers: placed };
+    const need = needFront(pose, rules);
+    const clear = clearDepth(ctx, pose, 'front', need);
+    if (clear < need && item.front_access === 'hinged_doors') continue;
+    add(pose, item, [
+      style,
+      mat.signal,
+      {
+        signal: 'geometric_fit',
+        score: clear >= need ? 1 : 0.5,
+        reason: `${clear} mm clear in front (${need} mm asked)`,
+      },
+      room,
+    ]);
+    wardrobeDone = true;
+    break;
+  }
+  if (!wardrobeDone) unplaced.push('wardrobe');
+
+  // Side tables at the head, one per side for a double bed.
+  if (bed) {
+    const choice = ranked('side_table', dna, library)[0];
+    if (choice) {
+      const sides = bed.width_mm >= 1_200 ? [-1, 1] : [1, -1];
+      let n = 0;
+      for (const s of sides) {
+        if (bed.width_mm < 1_200 && n === 1) break;
+        const { obj, mat } = build(choice.item, `side-${n + 1}`);
+        const pose = relativeTo(
+          bed,
+          obj,
+          s * (bed.width_mm / 2 + obj.width_mm / 2 + 20),
+          -bed.depth_mm / 2 + obj.depth_mm / 2,
+        );
+        if (fits(scene, placed, pose, false)) {
+          add(pose, choice.item, [
+            choice.style,
+            mat.signal,
+            { signal: 'geometric_fit', score: 1, reason: 'Fits beside the headboard' },
+            room,
+          ]);
+          n++;
+        }
+      }
+      if (n === 0) unplaced.push('side_table');
+    }
+  }
+
+  // Desk and chair where they fit, nearest the window for daylight.
+  const deskChoice = ranked('desk', dna, library)[0];
+  if (deskChoice) {
+    const { obj, mat } = build(deskChoice.item, 'desk-1');
+    const win = scene.room.openings.find((o) => o.kind === 'window');
+    const walls = win ? [win.wall, ...ALL_WALLS.filter((w) => w !== win.wall)] : ALL_WALLS;
+    const desk = placeOnWalls(scene, placed, obj, walls, rules, 'any');
+    if (desk) {
+      const chairChoice = ranked('chair', dna, library)[0];
+      const chair = chairChoice ? build(chairChoice.item, 'chair-1') : null;
+      const chairPose = chair
+        ? relativeTo(
+            desk,
+            chair.obj,
+            0,
+            desk.depth_mm / 2 + chair.obj.depth_mm / 2 - 100,
+            (desk.rotation_deg + 180) % 360,
+          )
+        : null;
+      const ctx = { W: scene.room.width.value_mm, D: scene.room.depth.value_mm, blockers: placed };
+      const room900 = clearDepth(ctx, desk, 'front', 900) >= 900;
+      if (room900) {
+        add(desk, deskChoice.item, [
+          deskChoice.style,
+          mat.signal,
+          { signal: 'geometric_fit', score: 1, reason: 'Fits with 900 mm to pull out a chair' },
+          { signal: 'room_suitability', score: 0.5, reason: 'Optional in a bedroom' },
+        ]);
+        if (chair && chairChoice && chairPose && fits(scene, placed, chairPose, false)) {
+          add(chairPose, chairChoice.item, [
+            chairChoice.style,
+            chair.mat.signal,
+            { signal: 'geometric_fit', score: 1, reason: 'Tucked at the desk' },
+            { signal: 'room_suitability', score: 0.5, reason: 'Goes with the desk' },
+          ]);
+        }
+      } else unplaced.push('desk');
+    } else unplaced.push('desk');
+  }
+
+  // No bench at the foot: the foot rule (BED-02) would count it as an obstruction. Benches stay in
+  // the library for the person to add, and the validator then says what it costs.
+
+  // Rug under the lower two thirds of the bed.
+  if (bed) {
+    const rug = ranked('rug', dna, library)[0];
+    if (rug) {
+      const { obj, mat } = build(rug.item, 'rug-1');
+      const pose = relativeTo(bed, obj, 0, bed.depth_mm / 2 - obj.depth_mm / 2 + 600);
+      if (fits(scene, placed, pose, false)) {
+        add(pose, rug.item, [
+          rug.style,
+          mat.signal,
+          { signal: 'geometric_fit', score: 1, reason: 'Sits inside the room under the bed' },
+          { signal: 'room_suitability', score: 0.5, reason: 'Optional' },
+        ]);
+      }
+    }
+  }
+
+  const next: DesignScene = {
+    ...scene,
+    objects: placed.map((p) => p.obj),
+    origin: {
+      kind: dna ? 'adapted_from_idea' : 'blank',
+      idea_id: dna?.idea_id ?? null,
+      strategy: strategy.key,
+    },
+  };
+  return {
+    strategy: strategy.key,
+    title: strategy.title,
+    intent: strategy.intent,
+    scene: next,
+    validation: validateScene(next, { rules }),
+    picks,
+    unplaced,
+  };
+}
