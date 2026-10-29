@@ -169,22 +169,24 @@ function AccountSettings({ me }: { me: Me }) {
   }, [attempt, blockedVersion]);
   const flags = useAppFlags();
   const [aiReview, setAiReview] = useState(false);
-  const aiRows = flags.ai
-    ? [
-        <ListRow
-          key="ai-processing"
-          title={ACCOUNT_ROWS.processing}
-          dense={pro}
-          onPress={() => setAiReview(true)}
-        />,
-        <ListRow
-          key="ai-designs"
-          title={pro ? ACCOUNT_ROWS.designsPro : ACCOUNT_ROWS.designs}
-          dense={pro}
-          onPress={() => router.push('/ai/history')}
-        />,
-      ]
-    : null;
+  // 70.8 (D-A1-07): "AI processing" stays with privacy; "My AI designs" or "My AI drafts" is its
+  // own row after "Your locality" (homeowner) or "Edit profile" (professional).
+  const aiProcessingRow = flags.ai ? (
+    <ListRow
+      key="ai-processing"
+      title={ACCOUNT_ROWS.processing}
+      dense={pro}
+      onPress={() => setAiReview(true)}
+    />
+  ) : null;
+  const aiDesignsRow = flags.ai ? (
+    <ListRow
+      key="ai-designs"
+      title={pro ? ACCOUNT_ROWS.designsPro : ACCOUNT_ROWS.designs}
+      dense={pro}
+      onPress={() => router.push('/ai/history')}
+    />
+  ) : null;
   const blockedRow = (
     <ListRow
       title={BLOCKED.title}
@@ -382,6 +384,7 @@ function AccountSettings({ me }: { me: Me }) {
             dense
             onPress={() => router.push(unfinished ? '/onboarding/pro' : '/pro/profile')}
           />
+          {aiDesignsRow}
           <ListRow
             title="Verification"
             dense
@@ -446,7 +449,7 @@ function AccountSettings({ me }: { me: Me }) {
             dense
             onPress={() => router.push('/account/privacy')}
           />
-          {aiRows}
+          {aiProcessingRow}
           {blockedRow}
         </RowGroup>
         {helpGroup}
@@ -476,6 +479,7 @@ function AccountSettings({ me }: { me: Me }) {
               onPress={() => router.push('/onboarding/homeowner/place?mode=edit')}
             />
           )}
+          {aiDesignsRow}
         </RowGroup>
         {dual ? null : (
           <RowGroup title="Role">
@@ -491,7 +495,7 @@ function AccountSettings({ me }: { me: Me }) {
         </RowGroup>
         <RowGroup title="Privacy">
           <ListRow title="Privacy and consent" onPress={() => router.push('/account/privacy')} />
-          {aiRows}
+          {aiProcessingRow}
           {blockedRow}
         </RowGroup>
         {helpGroup}

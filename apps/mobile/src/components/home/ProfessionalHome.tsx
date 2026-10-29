@@ -33,6 +33,7 @@ import { chipState, useVerificationDashboard, verificationDraft } from '@/lib/ve
 import { color, size, space } from '@/theme';
 import { useBellAction } from '../notifications/useBellAction';
 import { useAccountAvatar } from '../AccountAvatar';
+import { proBoardShown, ProBoardsBlock, useProBoard } from './ProBoardsBlock';
 
 function openSupport() {
   const url = supportMailto('Verification') ?? websiteUrl('/help');
@@ -72,6 +73,8 @@ export function ProfessionalHome() {
 
   // Back from P-06, P-11, P-12 and the other tabs: read again without clearing the page.
   const first = useRef(true);
+  const [boardsKey, setBoardsKey] = useState(0);
+  const proBoard = useProBoard(boardsKey);
   useFocusEffect(
     useCallback(() => {
       if (first.current) {
@@ -81,6 +84,7 @@ export function ProfessionalHome() {
       refresh();
       refreshPro();
       readDraft();
+      setBoardsKey((k) => k + 1);
     }, [refresh, refreshPro, readDraft]),
   );
 
@@ -90,6 +94,7 @@ export function ProfessionalHome() {
     refreshPro();
     readDraft();
     enquiries.refresh();
+    setBoardsKey((k) => k + 1);
     // The page re-reads in place; the spinner only acknowledges the gesture.
     setTimeout(() => setRefreshing(false), 600);
   }
@@ -234,6 +239,10 @@ export function ProfessionalHome() {
           }
         />
       ),
+      purchases: () =>
+        proBoardShown(proBoard.load) && proBoard.load ? (
+          <ProBoardsBlock load={proBoard.load} onRetry={proBoard.retry} />
+        ) : null,
       preview: () => (
         <View style={styles.start}>
           <Button

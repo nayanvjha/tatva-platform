@@ -26,7 +26,7 @@ The homeowner's Home reflects everything they can pick up (conversations, boards
 | 8.1 | Contracts and the continue API (T01 to T05) | IMPLEMENTED |
 | 8.2 | Navigation frame (T06 to T10) | IMPLEMENTED |
 | 8.3 | Home H-10 and H-11 (T11 to T15) | IMPLEMENTED |
-| 8.4 | P-10, Account and links (T16 to T20) | Not started |
+| 8.4 | P-10, Account and links (T16 to T20) | IMPLEMENTED |
 | 8.5 | Verify, deploy, update, records (T21 to T23) | Not started |
 
 ## Phase 8.1 (29 October 2026): contracts and the continue API
@@ -147,3 +147,43 @@ The homeowner's Home reflects everything they can pick up (conversations, boards
 
 - AI-10 does not read `focus` yet: H-11 already pushes `/ai/history?focus={id}`, and 8.4 makes AI-10 scroll to and open that design, and adds `/ai/designs/[id]` routing to the same place.
 - The P-10 boards block can reuse `BoardCard variant="row" opens`.
+
+## Phase 8.4 (29 October 2026): P-10, Account and links
+
+- **P-10 (T16).** `P10_SLOTS` gains `purchases` after `counts`; `ai` (Draft with AI) is still reserved for A10 (D-A1-19).
+  - **Block:** `components/home/ProBoardsBlock.tsx` has `useProBoard` (reads the B-01 list through `loadBoardList`, so it has the offline cache) and `ProBoardsBlock`.
+  - **Content:** under "Your purchases and boards" it shows the most recently edited board with items as the opening `BoardCard` row, then "All boards", which goes to Canvas (D-A1-15, D-A1-30).
+  - **When it shows:** never while `features.boards` is off (no read), while loading, or with no board that has items. A failed read gives "Boards couldn't load. Try again.".
+  - **Refresh:** pull to refresh and returning to P-10 read it again.
+- **A-09 (T17).** `(tabs)/account.tsx` splits the AI rows (D-A1-07):
+  - "AI processing" stays in the Privacy group;
+  - "My AI designs" (homeowner) follows the locality row in "You";
+  - "My AI designs and drafts" (professional) follows "Edit profile" in "Your profile";
+  - both rows only while `features.ai` is on.
+  - The dual-role switch row was already first. Orders and Addresses wait for A6 and A7.
+- **AI-10 focus (T18).** `app/ai/history.tsx` passes `focus` to `AiHistory`. The design leads its group and is drawn selected (`surface.selected`, `accessibilityState.selected`) (D-A1-29).
+- **Links (T18, T19).**
+  - **New route:** `app/ai/designs/[id].tsx` with `components/ai/AiDesignLink.tsx` reads `GET /ai/runs/{id}`. Done or partial replaces itself with AI-10 at that design; generating or failed goes to AI-01 (D-A1-26).
+  - **Not found:** `AI_RUN_NOT_FOUND` (missing, deleted or another person's) gives "This is no longer available." with "Go to My AI designs".
+  - **Other failures:** any other failure gives an error with Try again.
+  - **Signed out:** the person signs in and returns to the link.
+  - **Switched off:** with `features.ai` off, the AI layout sends the link to Discover (MB-8).
+  - **Role mismatch:** no role dialog (D-A1-31).
+  - **Return paths:** `isReturnPath` now accepts `/ideas/{uuid}`, `/boards/{uuid}` and `/ai/designs/{uuid}` (D-A1-32).
+  - **Routing:** Expo Router matches `tatva://ideas/{id}` and `tatva://boards/{id}` to their existing routes. `lib/links.ts` handles links out of the app only, so it was not changed.
+  - **Screen id:** `lib/screen-ids.ts` maps `ai/designs/[id]` to AI-10.
+  - Universal links, `/b/`, `/shop/` and `/orders/` are untouched (D-A1-20).
+- **Tests.**
+  - `lib/pro-boards-block.test.tsx` (4): off (no read); no board with items; the right board, which opens, plus "All boards"; failure, then Try again.
+  - `lib/ai-flags.test.tsx`: the Account row order with AI on.
+  - `lib/ai-screens.test.tsx`: AI-10 focus (lead and selected).
+  - `lib/ai-design-link.test.tsx` (7): done; generating; not found; offline then retry; signed out; the route files exist; return paths.
+  - `lib/home-screens.test.tsx` unchanged and passing. With the switch off the purchases slot is not drawn, so its slot order tests still hold.
+  - `lib/flags-off.test.tsx` points to where each flags-off surface is proved.
+- **Decisions.** D-A1-29 to D-A1-32, all REVIEW.
+
+### For phase 8.5
+
+- Everything for A1 is on local `main`, not pushed: 8.0 `9afb3e4`, 8.1 `86113bd`, 8.2 `96b5bce`, 8.3 `e14c66c`, and the 8.4 commit. Other sessions also committed on main in between (`7427835`, `951f4d5`, Play Store and Android sign-in fixes). They go out with the push, so their changes reach staging and the phones too.
+- **Nothing native changed:** no new dependency and no `app.config.ts` change. The two new JPEGs are bundled assets, so an EAS Update carries them (D-A1-12).
+- **Staging check:** `GET /home/continue` is new; `GET /home`, `/app/flags` and `/me/badges` are unchanged.

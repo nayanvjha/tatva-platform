@@ -29,6 +29,10 @@ export const P10_COPY = {
     'Homeowners find you through search. Among professionals who match a search, those with complete profiles and recent projects are listed first.',
   addProject: 'Add a project',
   preview: 'Preview your profile',
+  /** 70.3 block title, kept as drawn while it holds a board only (D-A1-15). */
+  purchasesTitle: 'Your purchases and boards',
+  seeBoards: 'All boards',
+  boardsFailed: "Boards couldn't load. Try again.",
   deletionBody: 'Until then everything works as usual. You can keep your account from Account.',
   openAccount: 'Open Account',
   /** The P-12 banner for a deactivated main category (MVP-D-061, D-P7-108). */
@@ -170,6 +174,9 @@ export const P10_SLOTS = [
   'checklist',
   'enquiries',
   'counts',
+  // "Your purchases and boards" (70.3, A1): the boards half now, purchases with A7 (D-A1-15).
+  // "Draft with AI" joins after `enquiries` with A10 (D-A1-19).
+  'purchases',
   'preview',
 ] as const;
 export type P10Slot = (typeof P10_SLOTS)[number];

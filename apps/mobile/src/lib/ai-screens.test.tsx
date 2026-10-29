@@ -204,6 +204,19 @@ describe('AI-10 My AI designs (prompt 68.1)', () => {
     expect(screen.getByText('AI processing and your data')).toBeTruthy();
   });
 
+  it('opened at one design (A1, D-A1-29): that design leads its group, drawn selected', async () => {
+    serve([R1, R2, R3, R4]);
+    show(<AiHistory focus={R1.id} />);
+    const kept = within(await screen.findByTestId('ai-group-kept'));
+    const rows = kept.getAllByTestId(/^ai-run-/).map((r) => r.props.testID as string);
+    // Kept is newest first (R3, R1); the focused R1 leads instead.
+    expect(rows).toEqual([`ai-run-${R1.id}`, `ai-run-${R3.id}`]);
+    expect(screen.getByTestId(`ai-run-${R1.id}`).props.accessibilityState).toEqual({
+      selected: true,
+    });
+    expect(screen.getByTestId(`ai-run-${R3.id}`).props.accessibilityState).toBeUndefined();
+  });
+
   it('a professional sees the professional title and filters', async () => {
     mockAuth.state = { kind: 'signed_in', me: proMe };
     serve([]);

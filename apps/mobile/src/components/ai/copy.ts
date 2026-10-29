@@ -574,3 +574,14 @@ export const ACCOUNT_ROWS = {
   designs: 'My AI designs',
   designsPro: 'My AI designs and drafts',
 } as const;
+
+/** `/ai/designs/{id}` (prompt 70.10, A1): the link for one AI design. */
+export const DESIGN_LINK = {
+  loading: 'Opening your AI design',
+  signIn: 'Sign in to see your AI design', // PROPOSED
+  gone: 'This is no longer available.',
+  goneBody: 'It may have been deleted, or it belongs to another account.', // PROPOSED
+  goTo: 'Go to My AI designs', // PROPOSED, the 70.10 "Go to {parent}" pattern
+  failed: "We couldn't open this AI design", // PROPOSED
+  failedBody: 'Check your connection and try again.',
+} as const;

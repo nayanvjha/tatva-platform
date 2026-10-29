@@ -205,10 +205,18 @@ describe('features.ai on', () => {
     expect(mockPush).toHaveBeenCalledWith('/ai');
   });
 
-  it('Account shows "AI processing" and "My AI designs" under Privacy', async () => {
+  it('Account: "My AI designs" with the locality rows, "AI processing" under Privacy (70.8)', async () => {
     await primeFlags(ON);
     show(<AccountScreen />);
     expect(await screen.findByLabelText('AI processing')).toBeTruthy();
+    // D-A1-07: the designs row follows the locality row in "You"; processing stays with privacy.
+    const labels = screen
+      .getAllByRole('button')
+      .map((b) => String(b.props.accessibilityLabel ?? ''));
+    const at = (re: RegExp) => labels.findIndex((l) => re.test(l));
+    expect(at(/locality/)).toBeLessThan(at(/^My AI designs$/));
+    expect(at(/^My AI designs$/)).toBeLessThan(at(/^Privacy and consent$/));
+    expect(at(/^Privacy and consent$/)).toBeLessThan(at(/^AI processing$/));
     fireEvent.press(screen.getByLabelText('My AI designs'));
     expect(mockPush).toHaveBeenCalledWith('/ai/history');
   });

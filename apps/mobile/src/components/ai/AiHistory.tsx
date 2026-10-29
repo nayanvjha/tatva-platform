@@ -63,6 +63,7 @@ function statusLine(run: AiRunSummary): string {
 
 function HistoryRow({
   run,
+  focused = false,
   offline,
   busy,
   onKeep,
@@ -70,6 +71,8 @@ function HistoryRow({
   onDelete,
 }: {
   run: AiRunSummary;
+  /** Opened from H-11 or a link at this design (A1, D-A1-29): drawn selected. */
+  focused?: boolean;
   offline: boolean;
   busy: boolean;
   onKeep: () => void;
@@ -83,7 +86,11 @@ function HistoryRow({
   const review = isAiRunReported(run.id);
   const what = `${name.title}, ${date}`;
   return (
-    <View style={styles.row} testID={`ai-run-${run.id}`}>
+    <View
+      style={[styles.row, focused && styles.rowFocused]}
+      testID={`ai-run-${run.id}`}
+      accessibilityState={focused ? { selected: true } : undefined}
+    >
       <View
         style={styles.rowMain}
         accessible
@@ -165,7 +172,7 @@ function HistoryRow({
  * Dialog that says what is removed and what stays). Reported items read "Under review". Offline
  * reads the cached list with changes off; consent withdrawn keeps the list readable and deletable.
  */
-export function AiHistory() {
+export function AiHistory({ focus }: { focus?: string } = {}) {
   const toast = useToast();
   const { state: auth } = useAuth();
   const me = auth.kind === 'signed_in' ? auth.me : null;
@@ -287,7 +294,11 @@ export function AiHistory() {
   const title = role === 'professional' ? HISTORY.titleProfessional : HISTORY.titleHomeowner;
   const filters = HISTORY_FILTERS[role];
   const visible = runs.filter((r) => !hidden.has(r.id));
-  const groups = historyGroups(visible, filter);
+  // The design H-11 or a link opened leads its group, so it is in view without scrolling (D-A1-29).
+  const lead = (list: AiRunSummary[]) =>
+    focus ? [...list.filter((r) => r.id === focus), ...list.filter((r) => r.id !== focus)] : list;
+  const grouped = historyGroups(visible, filter);
+  const groups = { notKept: lead(grouped.notKept), kept: lead(grouped.kept) };
   const anyShown = historyGroups(visible).notKept.length + historyGroups(visible).kept.length > 0;
   const suspended = me !== null && (me.status === 'suspended' || me.suspension !== null);
   const withdrawn = status !== null && status.consent.given_at === null && anyShown;
@@ -297,6 +308,7 @@ export function AiHistory() {
     <HistoryRow
       key={run.id}
       run={run}
+      focused={run.id === focus}
       offline={offline}
       busy={busyId === run.id}
       onKeep={() => void keep(run)}
@@ -490,6 +502,7 @@ const styles = StyleSheet.create({
     borderBottomColor: color.borderSubtle,
     paddingVertical: space[8],
   },
+  rowFocused: { backgroundColor: color.surfaceSelected, borderRadius: radius.tile },
   rowMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space[12] },
   rowText: { flex: 1, gap: space[2], alignItems: 'flex-start' },
   rowActions: { flexDirection: 'row', alignItems: 'center' },
