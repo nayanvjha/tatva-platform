@@ -371,3 +371,12 @@ Records every contract change with date and reason (08 §1.18).
   `AI-NN`; `CLIENT_ERROR_CODES`. Same release.
 - Phase 7.9 (29 October 2026, P15): `OtpVerify.anonymous_id` (optional) for guest linking (D-P15-13).
   Same release.
+
+## 0.35.0 (29 October 2026, A1 Home hub and navigation, Part 8)
+
+- `GET /home/continue` (homeowner): `HomeContinue` with `conversations` (ok or failed, at most 2),
+  `boards` (ok, failed or off, at most 4; own boards with at least one item), `ai_designs` (ok, failed
+  or off, at most 4; own runs generating, failed, or finished with a kept concept) and `has_continuable`
+  (D-70-3 over the sources that answered). `HOME_CONTINUE_LIMITS`.
+- A new route, not new keys: `HomeFeed`, `AppFlags` and `Badges` are unchanged because installed builds
+  parse them strictly (D-FO-06, D-A1-01). The generated document adds one path and one schema only.

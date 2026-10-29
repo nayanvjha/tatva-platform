@@ -90,6 +90,7 @@ describe('route coverage', () => {
       'GET /api/v1/health none',
       'GET /api/v1/health/ready none',
       'GET /api/v1/home session',
+      'GET /api/v1/home/continue session',
       'GET /api/v1/ideas optional',
       'GET /api/v1/ideas/:id optional',
       'GET /api/v1/ideas/:id/related optional',

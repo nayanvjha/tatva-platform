@@ -4,6 +4,7 @@ import {
   type AiRun,
   type AiRunList,
   type AiRunOutput,
+  type AiRunSummary,
   type AiRunsQuery,
   type AdminAiRunList,
   type AdminAiRunsQuery,
@@ -65,6 +66,13 @@ const toOutput = (o: OutputRow): AiRunOutput => ({
  * Batch A24 reads and owner actions on runs (MB-8 T14, 21/08 C.3). Every read is owner-only and
  * answers 404 `AI_RUN_NOT_FOUND` for any other id (IDOR rule, prompt 09 section 10 item 10).
  */
+interface SummaryRow {
+  id: string;
+  capability: AiRun['capability'];
+  status: AiRun['status'];
+  created_at: string;
+}
+
 @Injectable()
 export class AiRunsService {
   private readonly cursorKey: Buffer;
@@ -126,9 +134,7 @@ export class AiRunsService {
   async list(actor: UserActor, q: AiRunsQuery): Promise<AiRunList> {
     const limit = q.limit ?? 20;
     const after = q.cursor ? decodeCursor(this.cursorKey, q.cursor, 'ai-runs') : null;
-    const rows = await this.db.sql<
-      { id: string; capability: AiRun['capability']; status: AiRun['status']; created_at: string }[]
-    >`
+    const rows = await this.db.sql<SummaryRow[]>`
       SELECT r.id, r.capability, r.status, r.created_at FROM ai_runs r
        WHERE r.user_id = ${actor.userId} AND r.deleted_at IS NULL
          ${q.capability ? this.db.sql`AND r.capability = ${q.capability}::ai_capability` : this.db.sql``}
@@ -137,25 +143,45 @@ export class AiRunsService {
          ${after ? this.db.sql`AND (r.created_at, r.id) < (${String(after.k[0])}::timestamptz, ${after.id})` : this.db.sql``}
        ORDER BY r.created_at DESC, r.id DESC LIMIT ${limit + 1}`;
     const page = rows.slice(0, limit);
-    const outs = await this.outputs(page.map((r) => r.id));
     const last = page[page.length - 1];
     return {
-      data: page.map((r) => {
-        const mine = outs.filter((o) => o.run_id === r.id);
-        return {
-          id: r.id,
-          capability: r.capability,
-          status: r.status,
-          created_at: iso(r.created_at),
-          kept_count: mine.filter((o) => o.kept).length,
-          cover_output_id: mine.find((o) => o.file_id)?.id ?? null,
-        };
-      }),
+      data: await this.summaries(page),
       next_cursor:
         rows.length > limit && last
           ? encodeCursor(this.cursorKey, { k: [iso(last.created_at)], id: last.id }, 'ai-runs')
           : null,
     };
+  }
+
+  /**
+   * H-11 (A1, `GET /home/continue`): the caller's AI designs worth picking up, newest first. The
+   * filter is `isContinuableAiRun` from @tatva/core in SQL, so the limit counts only rows Home shows:
+   * generating, failed, or finished with a kept concept (D-A1-04).
+   */
+  async recentForHome(userId: string, limit: number): Promise<AiRunSummary[]> {
+    const rows = await this.db.sql<SummaryRow[]>`
+      SELECT r.id, r.capability, r.status, r.created_at FROM ai_runs r
+       WHERE r.user_id = ${userId} AND r.deleted_at IS NULL
+         AND (r.status IN ('queued', 'running', 'partial', 'failed')
+              OR (r.status = 'done'
+                  AND EXISTS (SELECT 1 FROM ai_run_outputs o WHERE o.run_id = r.id AND o.kept)))
+       ORDER BY r.created_at DESC, r.id DESC LIMIT ${limit}`;
+    return this.summaries(rows);
+  }
+
+  private async summaries(rows: SummaryRow[]): Promise<AiRunSummary[]> {
+    const outs = await this.outputs(rows.map((r) => r.id));
+    return rows.map((r) => {
+      const mine = outs.filter((o) => o.run_id === r.id);
+      return {
+        id: r.id,
+        capability: r.capability,
+        status: r.status,
+        created_at: iso(r.created_at),
+        kept_count: mine.filter((o) => o.kept).length,
+        cover_output_id: mine.find((o) => o.file_id)?.id ?? null,
+      };
+    });
   }
 
   /** 202 when queued, running or partial; 409 otherwise. Finished concepts are kept (21/04 section 6.2). */

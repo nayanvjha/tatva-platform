@@ -16,3 +16,4 @@ export * from './boards';
 export * from './ideas-search';
 export * from './content';
 export * from './admin-ops';
+export * from './home-continue';

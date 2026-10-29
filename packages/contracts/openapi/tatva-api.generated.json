@@ -5852,6 +5852,684 @@
         ],
         "additionalProperties": false
       },
+      "HomeContinue": {
+        "type": "object",
+        "properties": {
+          "conversations": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "ok"
+                    ]
+                  },
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "new",
+                            "active",
+                            "declined",
+                            "closed"
+                          ]
+                        },
+                        "origin": {
+                          "type": "string",
+                          "enum": [
+                            "enquiry",
+                            "consultation"
+                          ]
+                        },
+                        "counterpart": {
+                          "oneOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "professional"
+                                  ]
+                                },
+                                "professional_id": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                "slug": {
+                                  "type": "string"
+                                },
+                                "display_name": {
+                                  "type": "string"
+                                },
+                                "cover": {
+                                  "type": [
+                                    "object",
+                                    "null"
+                                  ],
+                                  "properties": {
+                                    "file_id": {
+                                      "type": "string",
+                                      "format": "uuid"
+                                    },
+                                    "url": {
+                                      "type": "string",
+                                      "minLength": 1
+                                    },
+                                    "width": {
+                                      "type": [
+                                        "integer",
+                                        "null"
+                                      ],
+                                      "exclusiveMinimum": 0
+                                    },
+                                    "height": {
+                                      "type": [
+                                        "integer",
+                                        "null"
+                                      ],
+                                      "exclusiveMinimum": 0
+                                    },
+                                    "alt": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "file_id",
+                                    "url",
+                                    "width",
+                                    "height",
+                                    "alt"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                "is_former_member": {
+                                  "type": "boolean"
+                                },
+                                "available": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "professional_id",
+                                "slug",
+                                "display_name",
+                                "cover",
+                                "is_former_member",
+                                "available"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "homeowner"
+                                  ]
+                                },
+                                "name": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "is_former_member": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "name",
+                                "is_former_member"
+                              ],
+                              "additionalProperties": false
+                            }
+                          ]
+                        },
+                        "category": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "slug": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "slug",
+                            "name"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "locality": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "slug": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "slug",
+                            "name"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "last_message": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "snippet": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 100
+                            },
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "text",
+                                "system",
+                                "call_link",
+                                "board"
+                              ]
+                            },
+                            "sender_is_me": {
+                              "type": "boolean"
+                            },
+                            "created_at": {
+                              "type": "string",
+                              "format": "date-time"
+                            }
+                          },
+                          "required": [
+                            "snippet",
+                            "kind",
+                            "sender_is_me",
+                            "created_at"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "last_message_at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date-time"
+                        },
+                        "unread_count": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "can_send": {
+                          "type": "boolean"
+                        },
+                        "read_only_reason": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "enum": [
+                            "blocked",
+                            "declined",
+                            "closed",
+                            "counterpart_unavailable",
+                            "account_suspended",
+                            null
+                          ]
+                        },
+                        "has_open_consultation": {
+                          "type": "boolean"
+                        },
+                        "created_at": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "enquiry_at": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "status",
+                        "origin",
+                        "counterpart",
+                        "category",
+                        "locality",
+                        "last_message",
+                        "last_message_at",
+                        "unread_count",
+                        "can_send",
+                        "read_only_reason",
+                        "has_open_consultation",
+                        "created_at",
+                        "enquiry_at"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "maxItems": 2
+                  }
+                },
+                "required": [
+                  "status",
+                  "items"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "failed"
+                    ]
+                  }
+                },
+                "required": [
+                  "status"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          },
+          "boards": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "ok"
+                    ]
+                  },
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "name": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 60
+                        },
+                        "room_type": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "enum": [
+                            "living",
+                            "bedroom",
+                            "master_bedroom",
+                            "kids_bedroom",
+                            "kitchen",
+                            "dining",
+                            "bathroom",
+                            "balcony",
+                            "study",
+                            "pooja",
+                            "foyer",
+                            "utility",
+                            "other",
+                            null
+                          ]
+                        },
+                        "cover": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "file_id": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "url": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "width": {
+                              "type": [
+                                "integer",
+                                "null"
+                              ],
+                              "exclusiveMinimum": 0
+                            },
+                            "height": {
+                              "type": [
+                                "integer",
+                                "null"
+                              ],
+                              "exclusiveMinimum": 0
+                            },
+                            "alt": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "file_id",
+                            "url",
+                            "width",
+                            "height",
+                            "alt"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "cover_kind": {
+                          "type": "string",
+                          "enum": [
+                            "chosen",
+                            "first_image",
+                            "swatches",
+                            "empty"
+                          ]
+                        },
+                        "cover_swatches": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "hex": {
+                                "type": "string",
+                                "pattern": "^#[0-9a-f]{6}$"
+                              },
+                              "name": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 40
+                              }
+                            },
+                            "required": [
+                              "hex",
+                              "name"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "maxItems": 4
+                        },
+                        "thumbs": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "file_id": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "url": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "width": {
+                                "type": [
+                                  "integer",
+                                  "null"
+                                ],
+                                "exclusiveMinimum": 0
+                              },
+                              "height": {
+                                "type": [
+                                  "integer",
+                                  "null"
+                                ],
+                                "exclusiveMinimum": 0
+                              },
+                              "alt": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "file_id",
+                              "url",
+                              "width",
+                              "height",
+                              "alt"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "maxItems": 4
+                        },
+                        "item_count": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "tag": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "enum": [
+                            "shared",
+                            "made_with_ai",
+                            null
+                          ]
+                        },
+                        "last_edited_at": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name",
+                        "room_type",
+                        "cover",
+                        "cover_kind",
+                        "cover_swatches",
+                        "thumbs",
+                        "item_count",
+                        "tag",
+                        "last_edited_at"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "maxItems": 4
+                  }
+                },
+                "required": [
+                  "status",
+                  "items"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "failed"
+                    ]
+                  }
+                },
+                "required": [
+                  "status"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "off"
+                    ]
+                  }
+                },
+                "required": [
+                  "status"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          },
+          "ai_designs": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "ok"
+                    ]
+                  },
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "capability": {
+                          "type": "string",
+                          "enum": [
+                            "room_analysis",
+                            "room_redesign",
+                            "design_brief",
+                            "moodboard",
+                            "pro_brief",
+                            "boq_draft",
+                            "client_update"
+                          ]
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "queued",
+                            "running",
+                            "partial",
+                            "done",
+                            "failed",
+                            "cancelled",
+                            "blocked_policy",
+                            "unclear_photo"
+                          ]
+                        },
+                        "created_at": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "kept_count": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "cover_output_id": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "uuid"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "capability",
+                        "status",
+                        "created_at",
+                        "kept_count",
+                        "cover_output_id"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "maxItems": 4
+                  }
+                },
+                "required": [
+                  "status",
+                  "items"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "failed"
+                    ]
+                  }
+                },
+                "required": [
+                  "status"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "off"
+                    ]
+                  }
+                },
+                "required": [
+                  "status"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          },
+          "has_continuable": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "conversations",
+          "boards",
+          "ai_designs",
+          "has_continuable"
+        ],
+        "additionalProperties": false
+      },
       "SitemapEntries": {
         "type": "object",
         "properties": {
@@ -18155,6 +18833,94 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HomeFeed"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Signed out",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ROLE_REQUIRED or CONSENT_REQUIRED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited (L-29)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/home/continue": {
+      "get": {
+        "operationId": "getHomeContinue",
+        "summary": "What the homeowner can pick up (H-11, A1): conversations, boards and AI designs, each answering on its own",
+        "tags": [
+          "Discovery"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Each source ok, failed or off, and whether H-11 shows",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HomeContinue"
                 }
               }
             }

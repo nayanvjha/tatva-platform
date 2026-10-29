@@ -16,6 +16,6 @@ import { AiRunsService } from './runs.service';
   imports: [MeModule, SafetyModule],
   controllers: [AiController, AdminAiController],
   providers: [AiGatewayService, AiRunsService, AiContextService],
-  exports: [AiGatewayService, AiContextService],
+  exports: [AiGatewayService, AiContextService, AiRunsService],
 })
 export class AiModule {}

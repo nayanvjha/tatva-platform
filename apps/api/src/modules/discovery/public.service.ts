@@ -3,6 +3,7 @@ import {
   isReservedSlug,
   PublicSlug,
   type CategoryRef,
+  type ConversationSummary,
   type HomeFeed,
   type LocalityRef,
   type PortfolioProjectPublic,
@@ -520,14 +521,7 @@ export class PublicService {
       positions.slice(0, 10).map((p) => p.id),
     );
     // H-11 (D-P8-40, D-P9-36): the homeowner's most recent conversations.
-    const recent = (await this.db.db.execute(dsql`
-      SELECT ${conversationColumns(userId)} ${CONVERSATION_JOINS}
-       WHERE c.homeowner_user_id = ${userId}
-       ORDER BY coalesce(c.last_message_at, c.created_at) DESC, c.id DESC
-       LIMIT ${HOME_CONVERSATIONS}`)) as unknown as ConversationRow[];
-    const conversations = await Promise.all(
-      recent.map((r) => toSummary(r, { userId, side: 'homeowner', state: 'active' }, this.storage)),
-    );
+    const conversations = await this.recentConversations(userId, HOME_CONVERSATIONS);
     return {
       categories: categories.map((c) => ({
         id: c.id,
@@ -542,6 +536,18 @@ export class PublicService {
       updates: [],
       is_first_run: conversations.length === 0,
     };
+  }
+
+  /** The homeowner's most recent conversations (H-11): `GET /home` and `GET /home/continue` (A1). */
+  async recentConversations(userId: string, limit: number): Promise<ConversationSummary[]> {
+    const recent = (await this.db.db.execute(dsql`
+      SELECT ${conversationColumns(userId)} ${CONVERSATION_JOINS}
+       WHERE c.homeowner_user_id = ${userId}
+       ORDER BY coalesce(c.last_message_at, c.created_at) DESC, c.id DESC
+       LIMIT ${limit}`)) as unknown as ConversationRow[];
+    return Promise.all(
+      recent.map((r) => toSummary(r, { userId, side: 'homeowner', state: 'active' }, this.storage)),
+    );
   }
 
   // ---------------------------------------------------------------------------------------------

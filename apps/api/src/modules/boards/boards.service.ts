@@ -3,6 +3,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import type {
   AddBoardItem,
   AddBoardItemResult,
+  BoardCard,
   BoardDetail,
   BoardItem,
   BoardList,
@@ -117,6 +118,36 @@ export class BoardsService {
           ? encodeCursor(this.cursorKey, { k: [last.sort_at], id: last.id }, hash)
           : null,
     };
+  }
+
+  /**
+   * H-11 (A1, `GET /home/continue`): the caller's boards with at least one item, most recently
+   * edited first (D-A1-04). The caller checks `features.boards`; an empty board is not something to
+   * pick up.
+   */
+  async recentWithItems(me: string, limit: number): Promise<BoardCard[]> {
+    const rows = (await this.db.execute(sql`
+      SELECT ${BOARD_COLUMNS} FROM boards b
+       WHERE b.owner_user_id = ${me} AND b.deleted_at IS NULL
+         AND EXISTS (SELECT 1 FROM board_items i WHERE i.board_id = b.id)
+       ORDER BY b.last_edited_at DESC, b.id DESC
+       LIMIT ${limit}`)) as unknown as BoardRow[];
+    const items = await loadItems(
+      this.db,
+      me,
+      rows.map((b) => b.id),
+    );
+    const cards: BoardCard[] = [];
+    for (const b of rows) {
+      cards.push(
+        await toCard(
+          b,
+          items.filter((i) => i.board_id === b.id),
+          this.storage,
+        ),
+      );
+    }
+    return cards;
   }
 
   async detail(runner: Runner, me: string, board: BoardRow): Promise<BoardDetail> {

@@ -11,6 +11,7 @@ import { AdminTaxonomyModule } from './modules/admin-taxonomy/admin-taxonomy.mod
 import { AdminFilesModule } from './modules/admin-files/admin-files.module';
 import { AdminOpsModule } from './modules/admin-ops/admin-ops.module';
 import { FilesModule } from './modules/files/files.module';
+import { HomeModule } from './modules/home/home.module';
 import { HomeownerModule } from './modules/homeowner/homeowner.module';
 import { DeletionModule } from './modules/deletion/deletion.module';
 import { BoardsModule } from './modules/boards/boards.module';
@@ -60,6 +61,7 @@ export const FEATURE_MODULES: Type[] = [
   IdeasModule,
   AdminContentModule,
   AiModule,
+  HomeModule,
 ];
 
 @Module({})

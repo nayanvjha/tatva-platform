@@ -13,6 +13,7 @@ import {
   SitemapEntries,
   SitemapKind,
 } from '../discovery';
+import { HomeContinue } from '../home';
 import { z } from '../zod';
 
 interface Helpers {
@@ -31,6 +32,7 @@ export function registerDiscovery(registry: OpenAPIRegistry, { error, requestIdH
   const profile = registry.register('ProfessionalProfile', ProfessionalProfile);
   const project = registry.register('PortfolioProjectPublic', PortfolioProjectPublic);
   const home = registry.register('HomeFeed', HomeFeed);
+  const homeContinue = registry.register('HomeContinue', HomeContinue);
   const sitemap = registry.register('SitemapEntries', SitemapEntries);
   const leadCreated = registry.register('LeadCreated', LeadCreated);
 
@@ -133,6 +135,22 @@ export function registerDiscovery(registry: OpenAPIRegistry, { error, requestIdH
     security: [{ session: [] }],
     responses: {
       200: ok('Home content', home),
+      401: error('Signed out'),
+      403: error('ROLE_REQUIRED or CONSENT_REQUIRED'),
+      429: error('Rate limited (L-29)'),
+    },
+  });
+
+  registry.registerPath({
+    method: 'get',
+    path: '/home/continue',
+    operationId: 'getHomeContinue',
+    summary:
+      'What the homeowner can pick up (H-11, A1): conversations, boards and AI designs, each answering on its own',
+    tags,
+    security: [{ session: [] }],
+    responses: {
+      200: ok('Each source ok, failed or off, and whether H-11 shows', homeContinue),
       401: error('Signed out'),
       403: error('ROLE_REQUIRED or CONSENT_REQUIRED'),
       429: error('Rate limited (L-29)'),

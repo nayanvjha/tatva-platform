@@ -165,7 +165,12 @@ describe('saved SQL a00 to a08 (13 §4)', () => {
     counts[file] = rows.length;
   });
 
-  it('returns the row counts recorded in docs/phase-15-implementation.md', () => {
+  it('returns the row counts recorded in docs/phase-15-implementation.md', async () => {
+    // a07 groups by calendar week: the homeowner's rows (100 to 72 hours old) fall in one week or
+    // two depending on the weekday the suite runs, so its count follows the same week boundary.
+    const [weeks] = await temp.sql<{ n: number }[]>`
+      SELECT count(DISTINCT date_trunc('week', now() - make_interval(hours => h)))::int AS n
+        FROM unnest(ARRAY[100, 90, 80, 72]) AS h`;
     expect(counts).toEqual({
       'a00-counted-events.sql': 4,
       'a01-pro-activation.sql': 7,
@@ -174,7 +179,7 @@ describe('saved SQL a00 to a08 (13 §4)', () => {
       'a04-enquiry-response.sql': 1,
       'a05-verification-ops.sql': 1,
       'a06-moderation.sql': 1,
-      'a07-weekly-active.sql': 1,
+      'a07-weekly-active.sql': weeks!.n,
       'a08-supply-density.sql': 15,
     });
   });
