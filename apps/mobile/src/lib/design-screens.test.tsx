@@ -184,7 +184,7 @@ describe('room project', () => {
     expect(screen.getByTestId('room-form')).toBeTruthy();
 
     fireEvent.press(screen.getByText('I am estimating (from a photo or memory)'));
-    expect(screen.getByTestId('state-help').props.children.join('')).toContain('Estimated');
+    expect(screen.getByText(/^Estimated: /)).toBeTruthy();
     fireEvent.changeText(screen.getByTestId('room-width'), '12 ft');
     fireEvent.changeText(screen.getByTestId('room-depth'), '420 cm');
     fireEvent.changeText(screen.getByTestId('room-height'), '2900');
