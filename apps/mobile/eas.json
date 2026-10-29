@@ -54,6 +54,21 @@
       "env": {
         "APP_ENV": "staging"
       }
+    },
+    "android-internal": {
+      "extends": "base",
+      "distribution": "store",
+      "autoIncrement": true,
+      "channel": "preview",
+      "env": {
+        "APP_ENV": "production",
+        "EAS_PROJECT_ID": "568055cd-fd89-41f5-9ff1-a53900730f8a",
+        "EXPO_PUBLIC_API_BASE_URL": "https://edge-staging-32ac.up.railway.app/api/v1",
+        "EXPO_PUBLIC_PUBLIC_WEB_URL": "https://edge-staging-32ac.up.railway.app"
+      },
+      "android": {
+        "buildType": "app-bundle"
+      }
     }
   },
   "submit": {

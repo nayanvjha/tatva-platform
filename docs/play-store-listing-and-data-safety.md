@@ -88,7 +88,7 @@ CONFIRM 5: when payments, AI design photo processing or in-app purchases ship, t
 | Government apps | No | |
 | Financial features | None declared | No payments in this build. Revisit when payments ship |
 | News app, health app | No | |
-| App access (test login) | Provide a reviewer phone number and the sign-in code route, or a test account | Sign-in is by SMS code; Google reviewers cannot receive it, so give them a way in. CONFIRM 6: create a reviewer account for this |
+| App access (test login) | Give one test number (for example 9000000010) and the fixed test code | Sign-in is by SMS code and no SMS provider is live yet. Staging has 10 test numbers, 9000000001 to 9000000010, that take the fixed code in the Railway variable `OTP_TEST_CODE` (D-P0-01; refused in production). The internal test build (`android-internal` profile) points at staging, so the same numbers work in it |
 
 ## 6. Policy points checked against the code
 
@@ -110,6 +110,6 @@ CONFIRM 5: when payments, AI design photo processing or in-app purchases ship, t
 
 1. Provide the support email (CONFIRM 1).
 2. Counsel to finish the privacy policy and grievance officer text; the legal pages still carry a Draft banner and bracketed gaps.
-3. Create a reviewer test account (CONFIRM 6).
+3. Before a production build: a reviewer sign-in route that works without the staging test numbers.
 4. Confirm the listing text and the email and area rows (CONFIRM 2 to 4).
 5. Recruit 12 closed testers.
