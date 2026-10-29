@@ -458,3 +458,4 @@ Records every contract change with date and reason (08 §1.18).
 - Error codes: `DESIGN_PROJECT_NOT_FOUND` 404, `DESIGN_SHARE_NOT_FOUND` 404, `DESIGN_LIMIT_REACHED` 422,
   `DESIGN_ROOM_REQUIRED` 422, `DESIGN_VERSION_CONFLICT` 409.
 - Settings: `features.design_studio` (off), `limits.design`, `limits.rate.design_write_per_min` (seed 017).
+- `ScreenId` accepts the `DS` prefix for the design studio screens DS-01 to DS-05.
