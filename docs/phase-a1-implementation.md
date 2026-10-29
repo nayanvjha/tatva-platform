@@ -27,7 +27,7 @@ The homeowner's Home reflects everything they can pick up (conversations, boards
 | 8.2 | Navigation frame (T06 to T10) | IMPLEMENTED |
 | 8.3 | Home H-10 and H-11 (T11 to T15) | IMPLEMENTED |
 | 8.4 | P-10, Account and links (T16 to T20) | IMPLEMENTED |
-| 8.5 | Verify, deploy, update, records (T21 to T23) | Not started |
+| 8.5 | Verify, deploy, update, records (T21 to T23) | DONE |
 
 ## Phase 8.1 (29 October 2026): contracts and the continue API
 
@@ -187,3 +187,70 @@ The homeowner's Home reflects everything they can pick up (conversations, boards
 - Everything for A1 is on local `main`, not pushed: 8.0 `9afb3e4`, 8.1 `86113bd`, 8.2 `96b5bce`, 8.3 `e14c66c`, and the 8.4 commit. Other sessions also committed on main in between (`7427835`, `951f4d5`, Play Store and Android sign-in fixes). They go out with the push, so their changes reach staging and the phones too.
 - **Nothing native changed:** no new dependency and no `app.config.ts` change. The two new JPEGs are bundled assets, so an EAS Update carries them (D-A1-12).
 - **Staging check:** `GET /home/continue` is new; `GET /home`, `/app/flags` and `/me/badges` are unchanged.
+
+## Phase 8.5 (29 October 2026): verify, deploy, update the phones, records
+
+- **Definition of done (adjusted, D-A1-21).** Every check below is green and runs in jest, the API e2e suites and CI. The roadmap's Maestro flows and on-device link tests are replaced by these tests and the founder's walk, because the app never runs on this laptop.
+  - the bars per role (`tab-bar-roles`);
+  - the flags-off regression (`flags-off`, plus the Home, P-10 and A-09 cases named in it);
+  - the H-10 and H-11 frame tests (`home-h11`);
+  - the continue route's RBAC, IDOR and partial-failure e2e (`home-continue.e2e`);
+  - the link tests (`ai-design-link`).
+- **Full check (`pnpm check`, 8.4 commit):** 36 of 36 tasks.
+
+  | Package | Tests |
+  |---|---|
+  | mobile | 1512 in 80 suites |
+  | api | 852 |
+  | web | 263 |
+  | core | 186 |
+  | worker | 99 |
+  | contracts | 97 |
+  | db | 87 |
+  | ai | 12 |
+  | storage | 6 |
+  | tokens | 4 |
+
+- **Compatibility.** The generated OpenAPI against `origin/main` before the push adds `/home/continue` and `HomeContinue`; no existing path or schema changed. So build 12 and the Part 7 APK keep working against the new API.
+- **Push and CI.**
+  - **The push:** `c58c0be..c69d945` carried the A1 commits and three local commits from the Play Store session (`b04847e`, `7427835`, `951f4d5`).
+  - **First CI run failed:** the known role race (`pg_authid_rolname_index`). Fixed at the source in `627dd22` (D-A1-33).
+  - **Second run failed:** the saved SQL a02 count, a week-boundary dependency like a07's (fixed in `167648d`, D-A1-35).
+  - **Third run (`167648d`):** every job green, Playwright web smoke included.
+- **Staging (Railway, `167648d`).**
+
+  | Service | Status |
+  |---|---|
+  | api | SUCCESS ("applied: none", no migration in A1) |
+  | worker | SUCCESS |
+  | web | SUCCESS |
+  | edge | SUCCESS |
+  | edge-admin | SUCCESS |
+
+- **Smoke (29 Oct 2026).**
+  - **Signed out:** `health/ready` 200, `GET /home/continue` 401, `GET /home` 401, `GET /app/flags` 200 with `{"canvas":true,"boards":true,"canvas_prefs":true,"ai":false}` (unchanged shape).
+  - **Signed in, test homeowner 9000000001:**
+    - `GET /home` 200 with the same six keys as before;
+    - `GET /home/continue` 200 with conversations `ok` (1), boards `ok` (1), ai_designs `off` and `has_continuable` true;
+    - `GET /me/badges` 200 with the same three keys.
+  - **Other test numbers:** 9000000002 and 9000000003 had no active role on staging, so the test script asks the founder to finish their set-up first.
+- **Phones.** EAS Update group `d0f1b851-2138-47e4-9311-0deda630ff1c`, channel preview, runtime 0.2.0, Android and iOS, from `167648d` (D-A1-34). No new build. TestFlight build 12 and the Part 7 APK pick it up on the second launch.
+- **Staging switches.** `STAGING_FEATURES=features.canvas,features.boards,features.canvas_prefs`; `features.ai` stays off (D-FO-05). On staging the founder sees the Canvas door, board rows on H-11 and the P-10 boards block. The Design with AI band, AI rows and `/ai/designs/{id}` are proved only by tests until MVP-D-003.
+- **Records.**
+  - `TATVA-DOCS/17-BUILD-ROADMAP/phases/PART-8-TEST-SCRIPT.md`;
+  - `docs/development-phases.md` (A1 row);
+  - `05-STATUS-AND-SEQUENCE.md` (A0 PARTLY, A1 READY FOR FOUNDER TEST);
+  - decision log D-A1-33 to D-A1-35.
+
+### Founder steps
+
+1. Close and reopen the app twice on both phones, then walk `PART-8-TEST-SCRIPT.md`.
+2. Finish set-up on 9000000002 or 9000000003 for the professional parts of the walk.
+3. Answer the 32 REVIEW rows D-A1-01 to D-A1-32 (the main ones are listed in the hand-back).
+4. For A5: the seller model. For A6: the payments provider (B-2). For A10: the AI provider (MVP-D-003) and counsel.
+
+### For the next part
+
+- **Home:** `HomeSlot` and `HomeTiles` are where A5 adds the Shop pair tile. `GET /home/continue` gains an `orders` source with A7, as a new optional key behind a contracts bump, never a change to an existing key (D-FO-06).
+- **Header:** `cartAction(lines, onPress)` goes before the bell once A6 has a line count.
+- **Professional home:** `P10_SLOTS` keeps `ai` for A10, and `purchases` takes the order half with A7.
