@@ -17,7 +17,7 @@ Already built (not rebuilt here):
 |---|---|---|
 | 9.0 | Plan, frame audit (84 frames), decisions | DONE |
 | 9.1 | Proof and analytics (T-A01 to T-A09) | IMPLEMENTED |
-| 9.2 | Screen gaps (T-C01 to T-G03) | NOT STARTED |
+| 9.2 | Screen gaps (T-C01 to T-G03) | IMPLEMENTED |
 | 9.3 | Verify, deploy, update, records | NOT STARTED |
 
 ## Phase 9.1: proof and analytics
@@ -44,9 +44,29 @@ A difference from the plan: `ideas_filter_applied` carries counts for every grou
 | `ideas_filter_applied` | `ideas_filter_applied` (client, 9.1) |
 | `ideas_end_reached` | `ideas_end_reached` (client, 9.1) |
 
-## For phase 9.2
+## For phase 9.2 (written at the end of 9.1)
 
 - The screen tasks are in `A2-PLAN.md` section 11 (T-C01 to T-G03), each from a gap line of `.a2-frame-audit.txt`.
-- The C-02 Message route already carries the idea id (T-A08). T-D07 adds the M-03 draft line "Hi {first name}, I saw your project '{title}' on Tatva." from that id, and the existing-thread draft.
-- `ideas_end_reached` fires from `IdeasFeed.more()`. T-C01 changes how the next page loads and fails, so keep that test green.
-- New jest tests go in `apps/mobile/src/lib/ideas-screens.test.tsx` (or a file next to it), named after the frame.
+- The C-02 Message route already carries the idea id (T-A08); T-D07 adds the M-03 draft line from it.
+- `ideas_end_reached` fires from `IdeasFeed.more()`; T-C01 must keep that test green.
+
+## Phase 9.2: screen gaps
+
+Every gap line of `.a2-frame-audit.txt` is fixed with a test named after its frame, or kept by a decision (D-A2-09 to 17 from 9.0, D-A2-20 to 30 here).
+
+| Screen | Tasks | Tests |
+|---|---|---|
+| C-01 | T-C01 next page "Loading more ideas" and "Couldn't load more ideas." with "Try again" for that page only; T-C02 "Browse professionals for {rooms}" (D-A2-29); T-C03 filtered empty state with the search-x icon and both buttons side by side; T-C04 the hero stacks at 360; T-G01 a guest's "Create a board" asks "Sign in to make a board" and returns to `/canvas` (D-A2-26) | `src/lib/a2-canvas-search.test.tsx` ("C-01 / ..." and "Guest, C-01 hero") |
+| C-02 | T-D01 "This idea is no longer available on Tatva." with "Back to Canvas"; T-D02 "We couldn't load this idea." with "Try again"; T-D03 loading keeps the action bar (D-A2-27); T-D04 description folds after five lines; T-D05 "Colours in this photo" removed (D-A2-16); T-D06 "After: " and "Before: "; T-D07 M-03 draft "Hi {first}, I saw your project '{title}' on Tatva." (D-A2-13, D-A2-21); T-D08 "Canvas" after three nested ideas (`?depth=n`); T-D09 the action bar stacks at text size 2x; T-D10 overflow without a visible title (D-A2-22); T-D11 proof tests | `src/lib/a2-idea-detail.test.tsx` ("C-02 / ..."), `enquiry-screens.test.tsx` (M-03 draft) |
+| C-03 | T-E01 "Rooms" and "Styles"; T-E02 numbered result lines (D-A2-23); T-E03 "Remove {Group}: {value}"; T-E04 the no-results copy with "Clear search"; T-E05 "We couldn't search right now."; T-E06 "Too many searches in a short time. Wait a minute and try again."; T-E07 "Some filters weren't valid and were cleared." (D-A2-25); T-E08 the style and area limit warnings (D-A2-24); T-E09 "Filters, {n} selected"; T-E10 the long-number refusal as an alert; T-E11 the sheet's offline banner and disabled button; T-E12 one POST per submit (`ideasSearchSession.set(state, first)` and `takeFirst`); T-E13 proof tests | `src/lib/a2-canvas-search.test.tsx` ("C-03 / ...") |
+| C-04 | T-F01 footer removed (D-A2-17); T-F02 no counter, "Not now" only on first save (D-A2-28); T-F03 name focused and prefilled with the room; T-F04 "Create and save" disabled while empty; T-F05 "Board created and saved: {name}" and refreshed counts; T-F06 and T-F07 the board limits (D-A2-20); T-F08 neutral offline banner; T-F09 row skeletons after 300 ms; T-F10 the info icon; T-F11 the "See board" toast; T-G02 the guest save path | `src/lib/a2-save-sheet.test.tsx` ("C-04 / ..." and "guest save path (C-02 / C-04)") |
+
+The guest save path: Save on C-02 as a guest starts sign-in with "Sign in to make boards and save ideas." and `/ideas/{id}`, which `isReturnPath` allows (D-A1-32), so the person lands back on the idea. `apps/mobile/.maestro/ideas-browse.yaml` taps Save as a guest and checks the prompt, for when Maestro runs in CI (D-A2-18).
+
+Frame strings not matched, each recorded: "Last updated" and the cached photo while C-02 loads (D-A2-27); the 128 pt stacked bar height (the buttons stack at their own height); the anchored menu (D-A2-22); the room word "Living" where the server's chip does not use it (D-A2-23).
+
+## For phase 9.3
+
+- JavaScript only; no native change, so an EAS Update on channel preview reaches build 12, the preview APK and the Play internal build 3.
+- Contracts 0.36.0 changes one request (optional `origin`); no response shape changed.
+- The test script should walk the new strings above, the guest paths, and the board limit after one refusal (D-A2-20).
