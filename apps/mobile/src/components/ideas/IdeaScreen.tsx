@@ -13,6 +13,7 @@ import {
   Flag,
   ImageOff,
   Info,
+  X,
 } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
@@ -25,6 +26,7 @@ import {
   View,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
+  type TextLayoutEventData,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ApiError, NetworkError } from '@/lib/api';
@@ -41,7 +43,6 @@ import { AppBar } from '../AppBar';
 import { Button } from '../Button';
 import { COPY } from '../canvas/copy';
 import { clampAspect } from '../canvas/masonry-layout';
-import { PaletteStrip } from '../canvas/PaletteStrip';
 import { decodeThumbhashToDataUri } from '../canvas/placeholder';
 import { useSaveToBoard } from '../canvas/SaveToBoard';
 import { CONTACT } from '../discovery/copy';
@@ -50,15 +51,14 @@ import { useMessageAction } from '../discovery/MessageAction';
 import { OrderingSheet } from '../discovery/OrderingSheet';
 import { PairToggle, type PairSide } from '../discovery/PairToggle';
 import { positionsOf } from '../discovery/ProjectScreen';
-import { StatusPill, Tag } from '../Display';
+import { ListRow, StatusPill, Tag } from '../Display';
 import { IconButton } from '../IconButton';
 import { ImageViewer, type ViewerImage } from '../ImageViewer';
 import { CONTACT_P9 } from '../messaging/copy';
 import { AFTER, MENU } from '../safety/copy';
-import { OverflowMenu } from '../safety/OverflowMenu';
 import { useBlockReport, type BlockReportRequest } from '../safety/useBlockReport';
+import { BottomSheet } from '../Overlays';
 import { Banner, ErrorState, Skeleton, useOffline } from '../States';
-import { StatusScreen } from '../StatusScreen';
 import { Text } from '../Text';
 import { IDEAS } from './copy';
 import { DETAIL } from './detail-copy';
@@ -71,8 +71,10 @@ import { track } from '@/lib/analytics';
 const SCREEN = 'C-02';
 /** Photos on the "More from this project" strip before "See the whole project". */
 const STRIP_MAX = 12;
-/** A description longer than this folds to four lines with "Read more". */
-const DESC_FOLD = 160;
+/** A description that runs past five lines folds there with "Read more" (spec 60.2). */
+const DESC_LINES = 5;
+/** From the third nested idea the AppBar offers "Canvas" (C-02 Long title, third nested idea). */
+const CANVAS_DEPTH = 3;
 
 type Load =
   | { kind: 'loading' }
@@ -98,13 +100,14 @@ export function similarHref(idea: Pick<IdeaDetail, 'category' | 'locality'>) {
  * scrolls away. Tapping the photo opens the viewer on the project's photos. Then the title, the
  * fact tags (room, style, trade, area, year), the caption, the professional's description, the
  * maker card with the verified line to H-33, "Find {trade} professionals in {area}", "More from
- * this project", "More from {first}", the colours, and related ideas in the masonry. Save and
+ * this project", "More from {first}" and related ideas in the masonry (no colours, D-A2-16). Save and
  * "Message {first}" sit in a sticky bar. The project (description, year, photos, the viewer's
  * report) and the profile (business, checks, other projects, contact state) are separate public
  * reads; each block waits for its own read and is left out when it fails. Anything not eligible,
- * unknown or blocked reads the same "This idea isn't available", with no maker or project named.
+ * unknown or blocked reads the same "This idea is no longer available on Tatva.", with no reason,
+ * maker or project named. `depth` counts the nested ideas opened from related ideas.
  */
-export function IdeaScreen({ id }: { id: string }) {
+export function IdeaScreen({ id, depth = 1 }: { id: string; depth?: number }) {
   const offline = useOffline();
   const flags = useAppFlags();
   const insets = useSafeAreaInsets();
@@ -278,43 +281,79 @@ export function IdeaScreen({ id }: { id: string }) {
         : null;
 
   const back = () => (router.canGoBack() ? router.back() : router.replace('/canvas'));
+  const toCanvas = () => router.navigate('/canvas');
 
   if (load.kind === 'gone') {
+    // C-02 Not available: the reason is never shown, and no cached title, maker or photo.
     return (
-      <StatusScreen
-        title={IDEAS.unavailableTitle}
-        body={IDEAS.unavailableBody}
-        action={<Button label={IDEAS.back} onPress={back} />}
-      />
+      <SafeAreaView style={styles.safe} edges={['top', 'bottom', 'left', 'right']}>
+        <AppBar variant="back" title="" onBack={back} />
+        <View style={styles.gone} testID="idea-unavailable">
+          <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            <ImageOff
+              size={size.iconLg}
+              strokeWidth={size.iconStroke}
+              absoluteStrokeWidth
+              color={color.textSecondary}
+            />
+          </View>
+          <Text variant="title2" accessibilityRole="header" style={styles.center}>
+            {DETAIL.unavailableTitle}
+          </Text>
+          <Button label={DETAIL.backToCanvas} fullWidth={false} onPress={toCanvas} />
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  if (load.kind === 'failed') {
+    return (
+      <SafeAreaView style={styles.safe} edges={['top', 'bottom', 'left', 'right']}>
+        <AppBar variant="back" title="" onBack={back} />
+        <View style={styles.pad}>
+          <ErrorState
+            title={DETAIL.loadFailedTitle}
+            message={load.offline ? IDEAS.offline : DETAIL.loadFailedLine}
+            onRetry={
+              offline
+                ? undefined
+                : () => {
+                    setLoad({ kind: 'loading' });
+                    reload();
+                  }
+            }
+          />
+        </View>
+      </SafeAreaView>
     );
   }
 
   if (!idea || !pro) {
+    // C-02 Loading: the photo's place, title, tags and maker as skeletons, and the action bar
+    // already in place with both actions waiting (the feed hands over nothing to draw sooner).
     return (
-      <SafeAreaView style={styles.safe} edges={['top', 'bottom', 'left', 'right']}>
-        <AppBar variant="back" title="" onBack={back} />
-        {load.kind === 'failed' ? (
-          <View style={styles.pad}>
-            <ErrorState
-              title={IDEAS.errorTitle}
-              message={load.offline ? IDEAS.offline : IDEAS.unavailableBody}
-              onRetry={
-                offline
-                  ? undefined
-                  : () => {
-                      setLoad({ kind: 'loading' });
-                      reload();
-                    }
-              }
-            />
-          </View>
-        ) : (
-          <View style={styles.pad} testID="idea-loading">
-            <Skeleton preset="image" />
+      <View style={styles.safe}>
+        <SafeAreaView edges={['top', 'left', 'right']}>
+          <AppBar variant="back" title="" onBack={back} />
+        </SafeAreaView>
+        <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
+          <View style={[styles.hero, { height: width / clampAspect(4, 3) }]} />
+          <View style={styles.column} testID="idea-loading">
+            <Skeleton lines={2} />
+            <Skeleton preset="row" />
             <Skeleton lines={3} />
           </View>
-        )}
-      </SafeAreaView>
+        </ScrollView>
+        <IdeaActionBar
+          first={first}
+          onSave={flags.boards ? () => undefined : undefined}
+          saved={false}
+          onMessage={() => undefined}
+          own={false}
+          offline={offline}
+          waiting="idea"
+        />
+      </View>
     );
   }
 
@@ -393,6 +432,7 @@ export function IdeaScreen({ id }: { id: string }) {
           idea={idea}
           height={heroH}
           other={other}
+          side={pairWith && ownSide ? (shownSide ?? ownSide) : null}
           offline={offline}
           onOpen={() => setViewerAt(here >= 0 ? here : 0)}
           pair={
@@ -423,7 +463,9 @@ export function IdeaScreen({ id }: { id: string }) {
               {caption}
             </Text>
           ) : null}
-          {proj?.description ? <Description text={proj.description} /> : null}
+          {proj?.description ? (
+            <Description key={proj.description} text={proj.description} />
+          ) : null}
 
           <View style={styles.maker}>
             <MakerCard
@@ -478,21 +520,8 @@ export function IdeaScreen({ id }: { id: string }) {
             }
           />
           <IdeaStrip title={DETAIL.fromMaker(first)} testID="idea-maker-strip" items={makerStrip} />
-
-          {idea.colours.length > 0 ? (
-            <View style={styles.block}>
-              <Text variant="label">{IDEAS.colours}</Text>
-              <PaletteStrip
-                colours={idea.colours.map((c) => ({
-                  hex: c.hex,
-                  weight: c.weight,
-                  name: c.name ?? undefined,
-                }))}
-              />
-            </View>
-          ) : null}
         </View>
-        <RelatedRail id={idea.id} />
+        <RelatedRail id={idea.id} depth={depth} />
       </ScrollView>
 
       <View
@@ -507,6 +536,15 @@ export function IdeaScreen({ id }: { id: string }) {
             iconSize={size.iconMd}
             onPress={back}
           />
+          {depth >= CANVAS_DEPTH ? (
+            <Button
+              label={DETAIL.canvas}
+              variant="tertiary"
+              size="sm"
+              fullWidth={false}
+              onPress={toCanvas}
+            />
+          ) : null}
           <View style={styles.flex}>
             {solid ? (
               <Text variant="title3" numberOfLines={1}>
@@ -546,6 +584,8 @@ export function IdeaScreen({ id }: { id: string }) {
         own={own}
         offline={offline}
         messageReason={messageReason}
+        // Message needs the maker block (identity and thread state) before it can be used.
+        waiting={!prof && profile.status === 'loading' ? 'maker' : undefined}
       />
 
       <ImageViewer
@@ -574,20 +614,37 @@ export function IdeaScreen({ id }: { id: string }) {
               }
         }
       />
-      <OverflowMenu
+      {/* C-02 Overflow menu: the two report items with no visible title (the frame's menu has
+          none); "More options" stays the sheet's accessible name. */}
+      <BottomSheet
         visible={menu}
         title={MENU.more}
         onClose={() => setMenu(false)}
-        items={[
-          {
-            label: MENU.reportPhoto,
-            icon: Flag,
-            onPress: () =>
-              reportImage({ id: idea.id, caption: idea.caption, uri: tileUri(idea.image) }),
-          },
-          { label: MENU.reportProject, icon: Flag, onPress: reportProject },
-        ]}
-      />
+        header={
+          <View style={styles.menuHead}>
+            <IconButton icon={X} label="Close" onPress={() => setMenu(false)} />
+          </View>
+        }
+      >
+        <View>
+          <ListRow
+            title={MENU.reportPhoto}
+            icon={Flag}
+            onPress={() => {
+              setMenu(false);
+              reportImage({ id: idea.id, caption: idea.caption, uri: tileUri(idea.image) });
+            }}
+          />
+          <ListRow
+            title={MENU.reportProject}
+            icon={Flag}
+            onPress={() => {
+              setMenu(false);
+              reportProject();
+            }}
+          />
+        </View>
+      </BottomSheet>
       {prof ? (
         <>
           <FactsSheet
@@ -626,6 +683,7 @@ function Hero({
   height,
   other,
   pair,
+  side,
   onOpen,
   offline,
 }: {
@@ -633,6 +691,8 @@ function Hero({
   height: number;
   /** The other side of a pair while it is shown; null shows this idea's own photo. */
   other: PublicProjectImage | null;
+  /** The pair side on the photo, spoken first ("After: ..."); null when it is not a pair. */
+  side: PairSide | null;
   pair: ReactNode;
   onOpen: () => void;
   offline: boolean;
@@ -644,7 +704,12 @@ function Hero({
     [idea.image.placeholder_hash],
   );
   const uri = other ? other.url : tileUri(idea.image, { tablet: true });
-  const alt = other ? (other.caption ?? other.alt) : idea.image.alt;
+  const base = other
+    ? (other.caption ?? other.alt)
+    : side
+      ? (idea.caption ?? idea.image.alt)
+      : idea.image.alt;
+  const alt = side ? DETAIL.pairAlt(side, base) : base;
   return (
     <Pressable
       accessibilityRole="imagebutton"
@@ -701,13 +766,25 @@ function Hero({
   );
 }
 
-/** The professional's description in body-lg, four lines with "Read more" when long. */
+/**
+ * The professional's description in body-lg. It is laid out in full first; when it runs past five
+ * lines it folds there with "Read more" (spec 60.2). A short one shows in full with no link.
+ */
 function Description({ text }: { text: string }) {
   const [open, setOpen] = useState(false);
-  const long = text.length > DESC_FOLD;
+  const [long, setLong] = useState(false);
+  const onLayout = (e: NativeSyntheticEvent<TextLayoutEventData>) => {
+    if (!long && e.nativeEvent.lines.length > DESC_LINES) setLong(true);
+  };
   return (
     <View style={styles.desc}>
-      <Text variant="bodyLg" tone="secondary" numberOfLines={long && !open ? 4 : undefined}>
+      <Text
+        variant="bodyLg"
+        tone="secondary"
+        testID="idea-description"
+        numberOfLines={long && !open ? DESC_LINES : undefined}
+        onTextLayout={long ? undefined : onLayout}
+      >
         {text}
       </Text>
       {long && !open ? (
@@ -763,7 +840,15 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.7 },
   flex: { flex: 1 },
   flexShrink: { flexShrink: 1 },
-  block: { gap: space[8], paddingTop: space[20] },
+  gone: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: space[16],
+    paddingHorizontal: size.gutter,
+  },
+  center: { textAlign: 'center' },
+  menuHead: { flexDirection: 'row', justifyContent: 'flex-end', paddingHorizontal: space[8] },
   top: { position: 'absolute', top: 0, left: 0, right: 0 },
   topSolid: {
     backgroundColor: color.bgPage,

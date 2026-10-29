@@ -7,6 +7,7 @@ import { StyleSheet, View } from 'react-native';
 import { useAuth } from '@/lib/auth';
 import { formatDay, formatTime } from '@/lib/dates';
 import { discoveryApi, peekOf, useLocalities, usePublicRead } from '@/lib/discovery';
+import { ideasApi } from '@/lib/ideas';
 import {
   drafts,
   enquiryKeys,
@@ -71,20 +72,39 @@ export function EnquiryScreen({
   const [sending, setSending] = useState(false);
   const [problem, setProblem] = useState<EnquiryProblem | null>(null);
   const [dialog, setDialog] = useState<null | 'discard' | 'phone' | 'role' | 'roles'>(null);
+  /** The first line offered for an enquiry from C-02, while it is still untouched. */
+  const [ideaLine, setIdeaLine] = useState<string | null>(null);
 
-  // The saved draft for this professional (M-03 "Draft restored").
+  // The saved draft for this professional (M-03 "Draft restored"). With none, an enquiry from a
+  // C-02 idea starts from an editable first line naming the project (D-A2-13): the title is read
+  // from the idea by its id, so no text ever travels in the URL.
   useEffect(() => {
     let live = true;
     void drafts.read(`enquiry-${slug}`).then((d) => {
-      if (live && d) {
+      if (!live) return;
+      if (d) {
         setText((t) => t || d);
         setRestored(true);
+        return;
       }
+      if (!fromIdea) return;
+      ideasApi.detail(fromIdea).then(
+        (idea) => {
+          if (!live) return;
+          const line = ENQUIRY.ideaDraft(
+            firstOf(idea.professional.display_name),
+            idea.project_title,
+          );
+          setText((t) => t || line);
+          setIdeaLine(line);
+        },
+        () => undefined,
+      );
     });
     return () => {
       live = false;
     };
-  }, [slug]);
+  }, [slug, fromIdea]);
 
   // Prefill the trade from the profile once it is known (the field stays optional).
   const primaryId = p?.primary_category.id ?? null;
@@ -152,7 +172,8 @@ export function EnquiryScreen({
   };
 
   const back = () => {
-    if (trimmed && !sending) setDialog('discard');
+    // The offered first line alone is not the person's writing, so leaving asks nothing.
+    if (trimmed && trimmed !== ideaLine && !sending) setDialog('discard');
     else if (router.canGoBack()) router.back();
     else router.replace('/');
   };

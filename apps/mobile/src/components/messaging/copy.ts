@@ -231,6 +231,9 @@ export const ENQUIRY = {
   send: 'Send enquiry',
   sending: 'Sending',
   draftRestored: 'Draft restored', // PROPOSED
+  /** The editable first line when the enquiry starts from a C-02 idea (spec 60.2, D-A2-13). */
+  ideaDraft: (first: string, title: string) =>
+    `Hi ${first}, I saw your project '${title}' on Tatva.`,
   offlineReason: 'Connect to send a message.', // PROPOSED
   limitTitle: (n: number) =>
     `You've started ${n} new enquiries in the last 24 hours, which is the limit`,

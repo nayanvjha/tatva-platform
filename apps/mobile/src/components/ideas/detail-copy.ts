@@ -41,4 +41,14 @@ export const DETAIL = {
   /** At 360 a long first name drops to "Message" only, never shorter (C-02 Narrow). */
   messageShort: 'Message',
   offlineNote: 'Connect to save or message.', // PROPOSED
+  // States (C-02 Not available, Load failed): the reason an idea went is never shown.
+  unavailableTitle: 'This idea is no longer available on Tatva.', // PROPOSED
+  backToCanvas: 'Back to Canvas',
+  loadFailedTitle: "We couldn't load this idea.",
+  loadFailedLine: 'Try again.',
+  /** After three nested ideas the AppBar offers a way back to C-01 (C-02 Long title). */
+  canvas: 'Canvas', // PROPOSED
+  /** A before and after pair is spoken with its side first (C-02 Pair, After and Before). */
+  pairAlt: (side: 'before' | 'after', text: string) =>
+    `${side === 'before' ? 'Before' : 'After'}: ${text}`,
 } as const;

@@ -31,9 +31,11 @@ const SKELETON_ASPECTS = [3 / 4, 1, 4 / 3, 1];
  * loading; nothing at all when there are no related ideas or the rail is switched off (empty
  * `data`). A failure says so in one line with a retry; the rest of C-02 keeps working. Tapping a
  * tile pushes C-02 for that idea, so back returns here. Drawn full width (not inside the padded
- * column), so the grid's outer gutter plus `INSET` lines up with the content above it.
+ * column), so the grid's outer gutter plus `INSET` lines up with the content above it. The push
+ * carries how deep the chain of ideas is (a small integer only), so the third nested idea can
+ * offer "Canvas".
  */
-export function RelatedRail({ id }: { id: string }) {
+export function RelatedRail({ id, depth = 1 }: { id: string; depth?: number }) {
   const flags = useAppFlags();
   const saver = useSaveToBoard(`/ideas/${id}`);
   const { width: windowWidth } = useWindowDimensions();
@@ -78,7 +80,7 @@ export function RelatedRail({ id }: { id: string }) {
         width={width}
         onPress={() => {
           track('idea_opened', { idea_id: idea.id, from: 'related' }, 'C-02');
-          router.push(`/ideas/${idea.id}`);
+          router.push(`/ideas/${idea.id}?depth=${depth + 1}`);
         }}
         onSave={
           flags.boards

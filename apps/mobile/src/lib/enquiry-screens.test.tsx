@@ -391,6 +391,62 @@ describe('M-03 draft, discard and the phone notice', () => {
     expect(await drafts.read('enquiry-kavya-rao')).toBeNull();
   });
 
+  const IDEA_ID = '2f9c1b7e-0a4b-4c8e-9d2f-6b3a5c7e9f10';
+  const IDEA_LINE = "Hi Kavya, I saw your project '3 BHK apartment, Golf Course Road' on Tatva.";
+  const withIdea = () => {
+    const base = mockRequest.getMockImplementation()!;
+    mockRequest.mockImplementation((path, opts) =>
+      path === `/ideas/${IDEA_ID}`
+        ? Promise.resolve({
+            id: IDEA_ID,
+            project_title: '3 BHK apartment, Golf Course Road',
+            professional: { id: id(10), slug: 'kavya-rao', display_name: 'Kavya Rao' },
+          })
+        : base(path, opts),
+    );
+    mockParams = { slug: 'kavya-rao', from: 'idea', idea: IDEA_ID };
+  };
+
+  it('from a C-02 idea with no saved draft, the first line names the project and can be edited (D-A2-13)', async () => {
+    withIdea();
+    show();
+    await flush();
+    expect(screen.getByDisplayValue(IDEA_LINE)).toBeTruthy();
+    expect(screen.queryByText('Draft restored')).toBeNull();
+    // The title is read from the idea by its id: no text in any path.
+    const ideaReads = mockRequest.mock.calls.map(([p]) => p).filter((p) => p.startsWith('/ideas'));
+    expect(ideaReads).toEqual([`/ideas/${IDEA_ID}`]);
+    await type(`${IDEA_LINE} Could you do our bedroom too?`);
+    await send();
+    const call = mockRequest.mock.calls.find(([p]) => p === '/conversations')!;
+    const body = call[1]!.body as { first_message: { body: string }; origin?: string };
+    expect(body.first_message.body).toBe(`${IDEA_LINE} Could you do our bedroom too?`);
+    expect(body.origin).toBe('idea');
+  });
+
+  it('the offered line alone leaves without asking; a saved draft wins over it', async () => {
+    withIdea();
+    show();
+    await flush();
+    await act(async () => {
+      fireEvent.press(screen.getByRole('button', { name: /^Back/ }));
+      await Promise.resolve();
+    });
+    expect(screen.queryByText('Discard this message?')).toBeNull();
+    expect(mockBack).toHaveBeenCalled();
+    screen.unmount();
+
+    drafts.write('enquiry-kavya-rao', 'Hello Kavya, the half-written message from before.');
+    mockRequest.mockClear();
+    show();
+    await flush();
+    expect(
+      screen.getByDisplayValue('Hello Kavya, the half-written message from before.'),
+    ).toBeTruthy();
+    expect(screen.queryByDisplayValue(IDEA_LINE)).toBeNull();
+    expect(mockRequest.mock.calls.some(([p]) => p.startsWith('/ideas'))).toBe(false);
+  });
+
   it('shows the phone notice once before a message with a number, then sends as typed', async () => {
     show();
     await flush();
