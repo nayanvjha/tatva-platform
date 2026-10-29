@@ -1,5 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { router } from 'expo-router';
+import { Bell } from 'lucide-react-native';
+import { Text } from 'react-native';
 import { AppBar } from './AppBar';
 import { useAccountAvatar, useRootBar } from './AccountAvatar';
 
@@ -43,5 +45,53 @@ describe('header avatar (D4)', () => {
     expect(screen.queryByLabelText('Notifications')).toBeNull();
     render(<Avatar />);
     expect(screen.queryByRole('button', { name: 'Account' })).toBeNull();
+  });
+});
+
+describe('professional root header (D-70-2, D-A1-08)', () => {
+  const bell = { icon: Bell, label: 'Notifications', onPress: () => undefined };
+  const order = () =>
+    // Labels in tree order; the first occurrence of each, so a host and its component count once.
+    screen.UNSAFE_root.findAll((n) => typeof n.props.accessibilityLabel === 'string')
+      .map((n) => n.props.accessibilityLabel as string)
+      .filter((l, i, all) => all.indexOf(l) === i);
+
+  it('leads with the avatar, then the wordmark once verified', () => {
+    mockAuth.state = me('professional');
+    render(<Bar />);
+    const labels = order();
+    expect(labels.indexOf('Account')).toBeLessThan(labels.indexOf('Tatva'));
+    expect(labels.indexOf('Tatva')).toBeLessThan(labels.indexOf('Notifications'));
+  });
+
+  it('puts the verification chip after the avatar in place of the wordmark until verified', () => {
+    render(
+      <AppBar
+        variant="root"
+        avatar={<Text accessibilityLabel="Account">KR</Text>}
+        status={<Text accessibilityLabel="Verification: Pending">Pending</Text>}
+        actions={[bell]}
+      />,
+    );
+    expect(screen.queryByLabelText('Tatva')).toBeNull();
+    const labels = order();
+    expect(labels.indexOf('Account')).toBeLessThan(labels.indexOf('Verification: Pending'));
+  });
+
+  it('never draws more than two trailing actions', () => {
+    render(
+      <AppBar
+        variant="root"
+        actions={[bell, { ...bell, label: 'Two' }, { ...bell, label: 'Three' }]}
+      />,
+    );
+    expect(screen.getByLabelText('Two')).toBeTruthy();
+    expect(screen.queryByLabelText('Three')).toBeNull();
+  });
+
+  it('keeps the wordmark leading for a homeowner', () => {
+    mockAuth.state = me('homeowner');
+    render(<Bar />);
+    expect(order()[0]).toBe('Tatva');
   });
 });

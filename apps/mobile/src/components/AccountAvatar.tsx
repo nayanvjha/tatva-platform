@@ -9,8 +9,9 @@ import { useBellAction } from './notifications/useBellAction';
 
 /**
  * The header avatar (Amendment A, kit appbar `avatar`, D4): a professional's bar has five tabs
- * (Home, Discover, Canvas, Messages, Portfolio), so Account opens from a 32 avatar at the end of
- * every root bar. Homeowners and guests keep Account in the tab bar, so they get nothing here.
+ * (Home, Discover, Canvas, Messages, Portfolio), so Account opens from a 32 avatar leading every
+ * root bar, the wordmark after it (D-70-2, D-A1-08). Homeowners and guests keep Account in the tab
+ * bar, so they get nothing here.
  */
 export function useAccountAvatar(): ReactNode | undefined {
   const { state } = useAuth();

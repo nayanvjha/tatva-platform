@@ -4,6 +4,7 @@ import {
   House,
   Images,
   LayoutDashboard,
+  LogIn,
   MessageCircle,
   UserRound,
 } from 'lucide-react-native';
@@ -16,11 +17,12 @@ import { useBellRefresh } from '@/lib/notifications';
 import { homeFor, useSignInFlow } from '@/lib/sign-in-flow';
 
 /**
- * Bottom navigation per role (06 §12.4, scope §5.4):
- * guest: Discover, Sign in; homeowner: Home, Discover, Messages, Account;
- * professional: Home, Discover, Messages, Portfolio (P8.3-08, DISCOVERY-016, D-P8-31), with Account
- * in the header avatar (Amendment A, D4: `useAccountAvatar`).
- * Canvas sits after Discover while `features.canvas` or `features.boards` is on (MB-3).
+ * Bottom navigation per role (prompt 70.4):
+ * guest: Discover, Canvas, Sign in; homeowner: Home, Discover, Canvas, Messages, Account;
+ * professional: Home, Discover, Canvas, Messages, Portfolio, with Account in the leading header
+ * avatar (D-70-2, D-A1-08: `useAccountAvatar`).
+ * Canvas shows only while `features.canvas` or `features.boards` is on (MB-3, D-A1-16), so with
+ * every switch off the bars are the core MVP's.
  * Hidden tabs keep their routes for deep links. The bar is the floating pill (D-TB-01).
  */
 export default function TabsLayout() {
@@ -106,7 +108,10 @@ export default function TabsLayout() {
         options={{
           title: state.kind === 'signed_in' ? 'Account' : 'Sign in',
           ...show(role !== 'professional'),
-          tabBarIcon: ({ focused }) => <TabIcon icon={UserRound} focused={focused} />,
+          // Guests see "Sign in" with log-in, never a lock (70.4).
+          tabBarIcon: ({ focused }) => (
+            <TabIcon icon={state.kind === 'signed_in' ? UserRound : LogIn} focused={focused} />
+          ),
         }}
       />
     </Tabs>

@@ -271,7 +271,7 @@ export function ProfessionalHome() {
         variant="root"
         actions={[bell]}
         avatar={avatar}
-        trailing={
+        status={
           chip ? (
             // The header verification chip opens P-11 (D-P7-21, D-P7-22, D-P7-106).
             <VerificationChip state={chip} onPress={() => go('/pro/verification')} />

@@ -16,6 +16,7 @@ export interface AppBarAction {
   label: string;
   onPress: () => void;
   badge?: number;
+  badgeCap?: number;
   selected?: boolean;
 }
 
@@ -46,12 +47,20 @@ export interface AppBarProps {
   actions?: AppBarAction[];
   /** modal (and back) variant: one text action. */
   action?: AppBarTextAction;
-  /** Extra trailing content before the actions: the verification chip, the account avatar. */
+  /** Extra trailing content before the actions. */
   trailing?: ReactNode;
   /** After scroll: a 1 pt bottom edge. */
   scrolled?: boolean;
-  /** root variant: the professional's header avatar, last in the bar (D4, `useAccountAvatar`). */
+  /**
+   * root variant: the professional's header avatar, leading (D-70-2, D-A1-08, `useAccountAvatar`).
+   * With it the wordmark follows the avatar.
+   */
   avatar?: ReactNode;
+  /**
+   * root variant with an avatar: the verification chip, after the avatar in place of the wordmark
+   * until the professional is verified (70.5, D-A1-08).
+   */
+  status?: ReactNode;
 }
 
 function goBack() {
@@ -76,17 +85,28 @@ export function AppBar({
   trailing,
   scrolled = false,
   avatar,
+  status,
 }: AppBarProps) {
   const icons = actions.slice(0, 2);
+  const mark = (
+    <Image
+      source={wordmark}
+      accessibilityLabel="Tatva"
+      accessibilityRole="image"
+      style={[styles.wordmark, avatar ? styles.wordmarkAfter : null]}
+      resizeMode="contain"
+    />
+  );
   const leading =
     variant === 'root' ? (
-      <Image
-        source={wordmark}
-        accessibilityLabel="Tatva"
-        accessibilityRole="image"
-        style={styles.wordmark}
-        resizeMode="contain"
-      />
+      avatar ? (
+        <View style={styles.lead}>
+          {avatar}
+          {status ?? mark}
+        </View>
+      ) : (
+        mark
+      )
     ) : variant === 'modal' ? (
       <IconButton icon={X} label="Close" onPress={onClose} />
     ) : back ? (
@@ -133,10 +153,10 @@ export function AppBar({
           label={a.label}
           onPress={a.onPress}
           badge={a.badge}
+          badgeCap={a.badgeCap}
           selected={a.selected}
         />
       ))}
-      {avatar}
     </View>
   );
 }
@@ -155,6 +175,8 @@ const styles = StyleSheet.create({
     width: WORDMARK_HEIGHT * WORDMARK_RATIO,
     marginLeft: space[12],
   },
+  wordmarkAfter: { marginLeft: space[8] },
+  lead: { flexDirection: 'row', alignItems: 'center', gap: space[4] },
   title: { flex: 1, minWidth: 0, paddingLeft: space[4], justifyContent: 'center' },
   titleAlone: { paddingLeft: space[12] },
   textAction: {

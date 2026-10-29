@@ -24,7 +24,7 @@ The homeowner's Home reflects everything they can pick up (conversations, boards
 | Part 8 phase | What | Status |
 |---|---|---|
 | 8.1 | Contracts and the continue API (T01 to T05) | IMPLEMENTED |
-| 8.2 | Navigation frame (T06 to T10) | Not started |
+| 8.2 | Navigation frame (T06 to T10) | IMPLEMENTED |
 | 8.3 | Home H-10 and H-11 (T11 to T15) | Not started |
 | 8.4 | P-10, Account and links (T16 to T20) | Not started |
 | 8.5 | Verify, deploy, update, records (T21 to T23) | Not started |
@@ -79,3 +79,32 @@ The homeowner's Home reflects everything they can pick up (conversations, boards
     - board: never.
   - The `at` mapping: conversation `last_message_at ?? created_at`, board `last_edited_at`, AI design `created_at`.
 - `GET /home` still sets `is_first_run` from conversations only, for installed builds. New builds should use `has_continuable`.
+
+- **Also in 8.1.** `apps/api/test/saved-sql.test.ts` pinned the a07 weekly-active row count at 1. Its homeowner events are 100 to 72 hours old, so on a Thursday they span two calendar weeks and a07 answers 2 rows. The expected count now follows the same week boundary in SQL. It was a Part 7 test that depended on the weekday, not an A1 change.
+
+## Phase 8.2 (29 October 2026): navigation frame
+
+- **Bars (T06).** `app/(tabs)/_layout.tsx`: the guest "Sign in" tab uses `LogIn` (70.4: never a lock); a signed-in Account keeps `UserRound`. The routes and their visibility are unchanged; the comment now lists the 70.4 bars and says Canvas follows its switches (D-A1-16).
+- **Root header (T07).** `components/AppBar.tsx`: the root variant with an `avatar` now leads with it (D-70-2, D-A1-08), then the new `status` slot (the verification chip until verified) or else the wordmark. The avatar is no longer drawn last. P-10 (`components/home/ProfessionalHome.tsx`) and Portfolio (`app/(tabs)/portfolio.tsx`) pass the chip as `status` instead of `trailing`. Discover, Canvas and Messages get avatar then wordmark through `useRootBar`. The chip stays on P-10 and Portfolio only (D-A1-22). Homeowner and guest roots are unchanged (wordmark leading).
+- **Cart (T08).** `components/CartAction.ts`: `cartAction(lines, onPress)` returns the 70.5 action (`ShoppingBag`, "Cart, 1 item" or "Cart, n items", the badge capped at "9+") or null at 0 lines. `IconButton` and `AppBarAction` gain `badgeCap`. It is shown in the kit gallery (`app/dev/kit.tsx`: 2 lines, 12 lines as "9+", and the professional header with the chip) and rendered by no screen (D-A1-09).
+- **Role switch.** Already the first row under the identity for dual-role accounts (`(tabs)/account.tsx`, `{identity}{switchRow}{body}`) and in no header; nothing changed.
+- **Tests.**
+  - `components/cart-action.test.tsx` (3): absent at 0 lines, singular and plural labels, "9" then "9+", and press.
+  - `components/account-avatar.test.tsx`: 4 added. The professional bar's label order runs Account, then Tatva, then Notifications. The chip replaces the wordmark and follows the avatar. There are never more than two trailing actions, and the homeowner leads with the wordmark.
+  - `lib/tab-bar-roles.test.tsx` (6):
+    - the visible tabs in order for guest, homeowner and professional, with the switches off and on;
+    - guest `LogIn` against `UserRound`;
+    - the professional `account` route is kept but hidden;
+    - only Messages carries a badge;
+    - never more than five tabs (D-A1-23).
+  - `lib/tab-bar-hidden.test.ts` (3): `app/(tabs)` holds exactly the six tab roots plus the layout; the board editors, AI and Canvas search routes live outside it; no tab root uses `TaskScreen`, while task routes do.
+  - `lib/flags-off.test.tsx` (5, extended in 8.3 and 8.4):
+    - no Canvas tab for guest, homeowner or professional;
+    - the Canvas route redirects to Discover;
+    - no Design with AI entry.
+- **Decisions.** D-A1-22 (chip placement) and D-A1-23 (the bar width check), both REVIEW.
+
+### For phase 8.3
+
+- `AppBar` root takes `avatar` (leading) and `status`; homeowner Home keeps the wordmark and the bell (`HomeownerHome.tsx`). For A6, `cartAction` slots in before the bell when a line count exists.
+- Extend `lib/flags-off.test.tsx` with H-10 and H-11 with every switch off: no Design with AI band, no board or AI design rows, and the switch on conversations only.

@@ -23,6 +23,7 @@ export function IconButton({
   loading = false,
   disabled = false,
   badge,
+  badgeCap,
   ref,
 }: {
   icon: LucideIcon;
@@ -34,6 +35,8 @@ export function IconButton({
   loading?: boolean;
   disabled?: boolean;
   badge?: number;
+  /** Above this the badge reads "{cap}+" (cart: 9, D-70-6). */
+  badgeCap?: number;
   ref?: Ref<View>;
 }) {
   const filled = variant === 'filled';
@@ -70,7 +73,7 @@ export function IconButton({
       )}
       {badge ? (
         <View style={styles.badge} pointerEvents="none">
-          <Badge count={badge} />
+          <Badge count={badge} cap={badgeCap} />
         </View>
       ) : null}
     </Pressable>

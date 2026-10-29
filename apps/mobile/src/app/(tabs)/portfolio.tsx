@@ -409,7 +409,7 @@ export default function PortfolioTab() {
         variant="root"
         actions={[bell]}
         avatar={avatar}
-        trailing={
+        status={
           chip ? (
             // The header verification chip opens P-11 (D-P7-21, D-P7-22).
             <VerificationChip state={chip} onPress={() => router.push('/pro/verification')} />

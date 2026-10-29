@@ -13,12 +13,12 @@ import {
   Search,
   Settings,
   ShieldCheck,
-  ShoppingBag,
   Trash2,
 } from 'lucide-react-native';
 import { useState } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
 import { AppBar } from '@/components/AppBar';
+import { cartAction } from '@/components/CartAction';
 import { Button } from '@/components/Button';
 import { Checkbox, ChoiceCard, Radio, Switch } from '@/components/Choice';
 import {
@@ -37,6 +37,7 @@ import {
   VerifiedBadge,
 } from '@/components/Display';
 import { EmptyState } from '@/components/EmptyState';
+import { VerificationChip } from '@/components/verification/VerificationChip';
 import { IconButton } from '@/components/IconButton';
 import { ImageGrid, type GridPhoto } from '@/components/ImageGrid';
 import { ImageViewer } from '@/components/ImageViewer';
@@ -222,9 +223,25 @@ export default function Kit() {
           <AppBar
             variant="root"
             actions={[
-              { icon: ShoppingBag, label: 'Cart, 2 items', badge: 2, onPress: () => undefined },
+              cartAction(2, () => toast('Cart')),
               { icon: Bell, label: 'Notifications', onPress: () => undefined },
-            ]}
+            ].filter((a) => a !== null)}
+          />
+        </View>
+        <View style={styles.frame}>
+          {/* Cart above nine lines reads "9+" (70.5, D-70-6); A6 wires the real count. */}
+          <AppBar
+            variant="root"
+            actions={[cartAction(12, () => toast('Cart'))].filter((a) => a !== null)}
+          />
+        </View>
+        <View style={styles.frame}>
+          {/* Professional root (D-70-2): avatar leading, the chip after it until verified. */}
+          <AppBar
+            variant="root"
+            avatar={<Avatar name="Kavya Rao" size="sm" />}
+            status={<VerificationChip state="pending" compact={false} onPress={() => undefined} />}
+            actions={[{ icon: Bell, label: 'Notifications', onPress: () => undefined }]}
           />
         </View>
         <View style={styles.frame}>
