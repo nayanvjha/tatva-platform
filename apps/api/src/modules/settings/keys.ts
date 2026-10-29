@@ -15,6 +15,7 @@ import {
   AppVersionsSetting,
   BoardsLimitsSetting,
   CallLinkHostsSetting,
+  DesignLimitsSetting,
   DiscoveryLaunchSetting,
   DiscoverySearchSetting,
   DiscoveryTimeoutsSetting,
@@ -114,6 +115,9 @@ export const SETTING = {
   // MB-8 AI platform (prompt 09 section 8.3). `ai.limits` and `ai.envelope_paise_month` are absent
   // while OD-08 is open; read them with `getOptional`.
   aiFeatures: { key: 'features.ai', schema: FeatureSwitchSetting },
+  /** AI design slice (26-AI-DESIGN-PLATFORM, seed 017): room projects and the scene editor. */
+  designFeatures: { key: 'features.design_studio', schema: FeatureSwitchSetting },
+  designLimits: { key: 'limits.design', schema: DesignLimitsSetting },
   aiRoutes: { key: 'ai.routes', schema: AiRoutesSetting },
   aiLimits: { key: 'ai.limits', schema: AiLimitsSetting },
   aiEnvelope: { key: 'ai.envelope_paise_month', schema: AiEnvelopeSetting },

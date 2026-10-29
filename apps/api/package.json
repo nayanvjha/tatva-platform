@@ -35,6 +35,7 @@
     "@tatva/contracts": "workspace:*",
     "@tatva/core": "workspace:*",
     "@tatva/db": "workspace:*",
+    "@tatva/design": "workspace:*",
     "@tatva/storage": "workspace:*",
     "argon2": "^0.45.1",
     "bullmq": "^5.81.5",

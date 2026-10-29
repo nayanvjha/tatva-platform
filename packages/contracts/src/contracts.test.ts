@@ -73,7 +73,7 @@ describe('schemas', () => {
 });
 
 describe('openapi', () => {
-  it('generates a 3.1 document with the P1, P6, P7, P8, P9, P10, P11, MB-2, MB-3, MB-4, MB-5, P14, A1, A3, A4 and Studio paths', () => {
+  it('generates a 3.1 document with the P1, P6, P7, P8, P9, P10, P11, MB-2, MB-3, MB-4, MB-5, P14, A1, A3, A4, Studio and design paths', () => {
     const doc = buildOpenApiDocument();
     expect(doc.openapi).toBe('3.1.0');
     expect(Object.keys(doc.paths ?? {}).sort()).toEqual([
@@ -121,6 +121,15 @@ describe('openapi', () => {
       '/conversations/{id}/decline',
       '/conversations/{id}/messages',
       '/conversations/{id}/read',
+      '/design/library',
+      '/design/projects',
+      '/design/projects/{id}',
+      '/design/projects/{id}/adapt',
+      '/design/projects/{id}/scene',
+      '/design/projects/{id}/share',
+      '/design/projects/{id}/versions',
+      '/design/shared/{token}',
+      '/design/status',
       '/health',
       '/health/ready',
       '/home',

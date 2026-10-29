@@ -337,9 +337,9 @@ export const DesignProjectSummary = z
     title: z.string(),
     room_type: RoomType,
     visibility: DesignVisibility,
-    version: z.number().int().min(1),
+    version: z.number().int().min(0),
     source_idea_id: id.nullable(),
-    readiness: ExecutionReadiness,
+    readiness: ExecutionReadiness.nullable(),
     errors: z.number().int().min(0),
     warnings: z.number().int().min(0),
     updated_at: isoInstant,
@@ -358,17 +358,18 @@ export const DesignAttribution = z
   .strict();
 export type DesignAttribution = z.infer<typeof DesignAttribution>;
 
+/** `scene` and `validation` are null until the room is entered (version 0): a project may be saved
+ * before its dimensions are known (master prompt §6 stage 1). */
 export const DesignProject = z
   .object({
     id,
     title: z.string(),
     room_type: RoomType,
     visibility: DesignVisibility,
-    version: z.number().int().min(1),
-    scene: DesignScene,
-    validation: ValidationReport,
+    version: z.number().int().min(0),
+    scene: DesignScene.nullable(),
+    validation: ValidationReport.nullable(),
     attribution: DesignAttribution.nullable(),
-    share_token: z.string().nullable(),
     created_at: isoInstant,
     updated_at: isoInstant,
   })
@@ -390,7 +391,7 @@ export type CreateDesignProject = z.infer<typeof CreateDesignProject>;
 /** Optimistic concurrency: the write fails with 409 DESIGN_VERSION_CONFLICT unless
  * `base_version` is the current version. */
 export const SaveDesignScene = z
-  .object({ base_version: z.number().int().min(1), scene: DesignScene })
+  .object({ base_version: z.number().int().min(0), scene: DesignScene })
   .strict();
 export type SaveDesignScene = z.infer<typeof SaveDesignScene>;
 
@@ -447,6 +448,20 @@ export type AdaptResult = z.infer<typeof AdaptResult>;
 export const ShareDesignRequest = z.object({ visibility: DesignVisibility }).strict();
 export type ShareDesignRequest = z.infer<typeof ShareDesignRequest>;
 
+/** The link token is shown once, when made; only its SHA-256 is stored. Making a new link
+ * replaces the old one; `private` revokes it. */
+export const ShareDesignResult = z
+  .object({ visibility: DesignVisibility, token: z.string().nullable() })
+  .strict();
+export type ShareDesignResult = z.infer<typeof ShareDesignResult>;
+
+/** `GET /design/status`: a separate route, so installed builds that parse `AppFlags` strictly
+ * never see a new key (D-MB2-03). */
+export const DesignStatus = z.object({ enabled: z.boolean() }).strict();
+export type DesignStatus = z.infer<typeof DesignStatus>;
+
+export const ShareTokenParam = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
+
 /** Read-only view for a link holder: no owner identity, no version history. */
 export const SharedDesign = z
   .object({
@@ -464,3 +479,12 @@ export const DesignLibrary = z
   .object({ items: z.array(LibraryItem), materials: z.array(LibraryMaterial) })
   .strict();
 export type DesignLibrary = z.infer<typeof DesignLibrary>;
+
+/** `limits.design` (seed 017, PROPOSED values, D-AID-12). */
+export const DesignLimitsSetting = z
+  .object({
+    projects_per_user: z.number().int().min(1),
+    versions_per_project: z.number().int().min(1),
+  })
+  .strict();
+export type DesignLimitsSetting = z.infer<typeof DesignLimitsSetting>;
