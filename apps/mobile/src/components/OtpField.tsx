@@ -1,10 +1,12 @@
 import { CircleAlert, CircleCheck, Clock, Lock, type LucideIcon } from 'lucide-react-native';
-import { forwardRef, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import { ActivityIndicator, Platform, StyleSheet, TextInput, View } from 'react-native';
 import { color, FONT, radius, size, space, typography } from '@/theme';
 import { Text } from './Text';
 
 const LENGTH = 6;
+/** Android: focus after the screen's push transition, or the keyboard opens and closes again. */
+const ANDROID_FOCUS_DELAY_MS = 350;
 
 export type OtpState = 'default' | 'verifying' | 'invalid' | 'expired' | 'locked' | 'success';
 
@@ -36,6 +38,8 @@ export const OTP_CELL = {
  * 312 column of a 360 phone. States: default, active (current cell), filled, verifying
  * (read-only), invalid, expired, locked (input disabled) and success. The invalid line is the
  * caller's (`message`, with the tries left); the others have the kit's default line.
+ * The input is transparent and covers the whole row, so a tap anywhere on the cells lands on it:
+ * Android drops focus from a 1 × 1 input and the keyboard closes as soon as it opens.
  */
 export const OtpField = forwardRef<
   TextInput,
@@ -55,6 +59,13 @@ export const OtpField = forwardRef<
   ref,
 ) {
   const [focused, setFocused] = useState(false);
+  const input = useRef<TextInput>(null);
+  useImperativeHandle(ref, () => input.current as TextInput);
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    const t = setTimeout(() => input.current?.focus(), ANDROID_FOCUS_DELAY_MS);
+    return () => clearTimeout(t);
+  }, []);
   const state: OtpState = given ?? (invalid ? 'invalid' : 'default');
   const locked = state === 'locked';
   const readOnly = state === 'verifying' || state === 'success';
@@ -74,11 +85,7 @@ export const OtpField = forwardRef<
       <Text variant="small" tone="secondary" style={styles.label}>
         {label}
       </Text>
-      <Pressable
-        onPress={() => (ref && 'current' in ref ? ref.current?.focus() : undefined)}
-        accessible={false}
-        style={styles.row}
-      >
+      <View style={styles.row}>
         {Array.from({ length: LENGTH }, (_, i) => {
           const active = focused && canType && i === Math.min(value.length, LENGTH - 1);
           return (
@@ -108,7 +115,7 @@ export const OtpField = forwardRef<
           );
         })}
         <TextInput
-          ref={ref}
+          ref={input}
           value={value}
           onChangeText={(v) => onChangeText(v.replace(/\D/g, '').slice(0, LENGTH))}
           onFocus={() => setFocused(true)}
@@ -117,13 +124,15 @@ export const OtpField = forwardRef<
           textContentType="oneTimeCode"
           autoComplete="sms-otp"
           editable={canType}
-          autoFocus
+          autoFocus={Platform.OS === 'ios'}
+          caretHidden
+          selection={{ start: value.length, end: value.length }}
           accessibilityLabel={label}
           accessibilityHint={line}
           accessibilityState={{ disabled: !canType, busy: state === 'verifying' }}
-          style={styles.hidden}
+          style={styles.input}
         />
-      </Pressable>
+      </View>
       {line ? (
         <View
           style={styles.message}
@@ -191,5 +200,13 @@ const styles = StyleSheet.create({
   },
   message: { flexDirection: 'row', gap: space[8], alignItems: 'center' },
   messageText: { flex: 1 },
-  hidden: { position: 'absolute', opacity: 0, width: 1, height: 1 },
+  input: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    opacity: 0,
+    color: 'transparent',
+  },
 });
