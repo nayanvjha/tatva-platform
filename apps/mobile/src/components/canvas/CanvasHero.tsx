@@ -5,7 +5,9 @@ import { AiCanvasHero } from '@/components/ai/AiCanvasHero';
 import { Button } from '@/components/Button';
 import { Text } from '@/components/Text';
 import { IDEAS } from '@/components/ideas/copy';
+import { useAuth } from '@/lib/auth';
 import { useAppFlags } from '@/lib/boards';
+import { signInFlow } from '@/lib/sign-in-flow';
 import { color, radius, size, space } from '@/theme';
 import archPhoto from '../../../assets/canvas/arch.jpg';
 
@@ -18,18 +20,28 @@ const NARROW_MAX = 375;
  * C-01 editorial hero (tatva-canvas `hero()`): eyebrow "Ideas from real homes", the Spectral
  * display "Canvas", the one-line promise and the arch photograph flush with the end edge, then
  * "Design with AI" (filled, only while `features.ai` is on) and "Create a board" (secondary,
- * only while `features.boards` is on, opens B-03). Under 375 wide the arch shrinks and the
+ * only while `features.boards` is on, opens B-03; a guest is asked to sign in first with "Sign in
+ * to make a board" and comes back to Canvas, A2 T-G01). Under 375 wide the arch shrinks and the
  * actions stack below. Offline both actions are disabled with one reason under them. The 1 pt
  * rule closes the hero. The photo is bundled Tatva placeholder art, never a professional's work.
  */
 export function CanvasHero({ offline = false }: { offline?: boolean }) {
   const flags = useAppFlags();
+  const { state: auth } = useAuth();
   const { width } = useWindowDimensions();
   const narrow = width < NARROW_MAX;
   const arch = narrow ? ARCH.narrow : ARCH.regular;
   const hasActions = flags.ai || flags.boards;
+  const createBoard = () => {
+    if (auth.kind !== 'signed_in') {
+      signInFlow.startGated(IDEAS.createBoardGuest, '/canvas');
+      router.push('/sign-in');
+      return;
+    }
+    router.push('/boards/new');
+  };
   const actions = hasActions ? (
-    <View style={[styles.actions, narrow && styles.actionsBelow]}>
+    <View style={[styles.actions, narrow && styles.actionsBelow]} testID="canvas-hero-actions">
       <AiCanvasHero size="md" disabled={offline} />
       {flags.boards ? (
         <Button
@@ -38,7 +50,7 @@ export function CanvasHero({ offline = false }: { offline?: boolean }) {
           size="md"
           icon={Plus}
           disabled={offline}
-          onPress={() => router.push('/boards/new')}
+          onPress={createBoard}
         />
       ) : null}
       {offline ? (

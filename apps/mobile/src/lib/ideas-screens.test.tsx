@@ -45,6 +45,7 @@ jest.mock('@/lib/api', () => {
 const mockPush = jest.fn<void, unknown[]>();
 const mockReplace = jest.fn<void, unknown[]>();
 const mockBack = jest.fn<void, []>();
+const mockNavigate = jest.fn<void, unknown[]>();
 const mockTabScreens: { name: string; options: Record<string, unknown> }[] = [];
 jest.mock('expo-router', () => {
   const { useEffect } = jest.requireActual<typeof ReactModule>('react');
@@ -53,6 +54,7 @@ jest.mock('expo-router', () => {
       push: (...a: unknown[]) => mockPush(...a),
       replace: (...a: unknown[]) => mockReplace(...a),
       back: () => mockBack(),
+      navigate: (...a: unknown[]) => mockNavigate(...a),
       canGoBack: () => true,
     },
     Redirect: ({ href }: { href: string }) => {
@@ -158,6 +160,7 @@ beforeEach(() => {
   mockPush.mockReset();
   mockReplace.mockReset();
   mockBack.mockReset();
+  mockNavigate.mockReset();
   mockFiles.clear();
   mockTabScreens.length = 0;
   resetAppFlags();
@@ -399,7 +402,7 @@ describe('C-02 Idea detail (MB-4)', () => {
   });
   const D = detail();
 
-  it('the photo, its place in the project, tags, colours and the maker', async () => {
+  it('the photo, its place in the project, tags and the maker, with no colours (D-A2-16)', async () => {
     routes[`GET /ideas/${D.id}`] = () => D;
     await show(<IdeaScreen id={D.id} />);
     // The counter sits on the photo (canvas polish): "2 of 5", read as "Photo 2 of 5".
@@ -407,8 +410,8 @@ describe('C-02 Idea detail (MB-4)', () => {
     expect(screen.getByLabelText('Photo 2 of 5')).toBeTruthy();
     expect(screen.getByText('Warm kitchen, Sector 56')).toBeTruthy();
     expect(screen.getByText('Japandi')).toBeTruthy();
-    expect(screen.getByText('Colours in this photo')).toBeTruthy();
-    expect(screen.getByTestId('palette-strip')).toBeTruthy();
+    expect(screen.queryByText('Colours in this photo')).toBeNull();
+    expect(screen.queryByTestId('palette-strip')).toBeNull();
     expect(screen.getByText('Kavya Rao')).toBeTruthy();
     // The related rail mounts below (MB-5); with no related route mocked it says it could not load.
     expect(screen.getByTestId('idea-related-rail')).toBeTruthy();
@@ -475,10 +478,10 @@ describe('C-02 Idea detail (MB-4)', () => {
   it('not found (ineligible, blocked, unknown): one unavailable screen naming no one', async () => {
     routes[`GET /ideas/${D.id}`] = fail(new ApiError('IDEA_NOT_FOUND', 404, 'req'));
     await show(<IdeaScreen id={D.id} />);
-    expect(screen.getByText("This idea isn't available")).toBeTruthy();
+    expect(screen.getByText('This idea is no longer available on Tatva.')).toBeTruthy();
     expect(screen.queryByText('Kavya Rao')).toBeNull();
-    fireEvent.press(screen.getByLabelText('Back to Ideas'));
-    expect(mockBack).toHaveBeenCalled();
+    fireEvent.press(screen.getByLabelText('Back to Canvas'));
+    expect(mockNavigate).toHaveBeenCalledWith('/canvas');
   });
 
   it('offline: says so, with no maker shown', async () => {
@@ -842,12 +845,13 @@ describe('C-03 filter sheet on C-01 (canvas polish)', () => {
     await flush();
     expect(ideasSearchSession.get()).toMatchObject({ q: '', filters: { room: ['kitchen'] } });
     expect(ideasCalls().at(-1)).toBe('/ideas?limit=20&room=kitchen');
-    expect(screen.getByText('Showing ideas with 1 filter')).toBeTruthy();
+    // A2 T-E02: the whole result fits one page, so the line carries its count.
+    expect(screen.getByText('Showing 1 Kitchen idea')).toBeTruthy();
     expect(screen.getByLabelText('Filters, 1 selected')).toBeTruthy();
     expect(screen.getByText('Room: Kitchen')).toBeTruthy();
     // Removing the last chip ends the filters-only search and the plain feed returns.
     routes['GET /ideas'] = () => page([idea(0), idea(1)]);
-    fireEvent.press(screen.getByLabelText('Remove filter: Room: Kitchen'));
+    fireEvent.press(screen.getByLabelText('Remove Room: Kitchen'));
     await flush();
     expect(ideasSearchSession.get()).toBeNull();
     expect(ideasCalls().at(-1)).toBe('/ideas?limit=20');
@@ -964,10 +968,10 @@ describe('C-01 hero, chips and search (canvas polish)', () => {
       searchResult([idea(0), idea(1)], { interpreted: [KITCHEN_CHIP] });
     routes['GET /ideas'] = () => page([idea(2)]);
     await show(<IdeasFeed />);
-    expect(screen.getByText('Showing ideas for kitchen')).toBeTruthy();
+    expect(screen.getByText('Showing 2 Kitchen ideas')).toBeTruthy();
     expect(screen.getAllByLabelText('Kitchen, by Kavya R., not saved')).toHaveLength(2);
     expect(screen.getByLabelText('Filters, 1 selected')).toBeTruthy();
-    fireEvent.press(screen.getByLabelText('Remove filter: Room: Kitchen'));
+    fireEvent.press(screen.getByLabelText('Remove Room: Kitchen'));
     await flush();
     expect(ideasSearchSession.get()).toBeNull();
     expect(screen.getAllByLabelText('Kitchen, by Kavya R., not saved')).toHaveLength(1);
@@ -978,9 +982,12 @@ describe('C-01 hero, chips and search (canvas polish)', () => {
     routes['POST /ideas/search'] = () => searchResult([idea(0)]);
     routes['GET /ideas'] = () => page([idea(1), idea(2)]);
     await show(<IdeasFeed />);
-    fireEvent.press(screen.getByText('Clear search'));
+    // A2 T-E02: a text match with nothing understood draws no chip row and no Clear search.
+    expect(screen.getByText('Showing 1 idea for warm')).toBeTruthy();
+    expect(screen.queryByText('Clear search')).toBeNull();
+    act(() => ideasSearchSession.set(null));
     await flush();
-    expect(screen.queryByText('Showing ideas for warm')).toBeNull();
+    expect(screen.queryByText('Showing 1 idea for warm')).toBeNull();
     expect(screen.getAllByLabelText('Kitchen, by Kavya R., not saved')).toHaveLength(2);
   });
 
@@ -1117,7 +1124,7 @@ describe('C-02 related rail (MB-5)', () => {
     expect(screen.getByText('Related ideas')).toBeTruthy();
     expect(screen.getByText('Same room first, then the same style, trade and area.')).toBeTruthy();
     fireEvent.press(screen.getAllByLabelText('Kitchen, by Kavya R., not saved')[1]!);
-    expect(mockPush).toHaveBeenCalledWith(`/ideas/${idea(4).id}`);
+    expect(mockPush).toHaveBeenCalledWith(`/ideas/${idea(4).id}?depth=2`);
   });
 
   it('hides itself entirely when there is nothing related or the rail is off', async () => {

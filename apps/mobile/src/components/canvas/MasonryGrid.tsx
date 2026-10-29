@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from 'react';
+import { useMemo, type ReactElement, type ReactNode } from 'react';
 import {
   FlatList,
   StyleSheet,
@@ -62,6 +62,8 @@ export function MasonryGrid({
   endRoom,
   browseLabel,
   filtered = false,
+  emptyQuery,
+  errorState,
   onEmptyAction,
   onEmptySecondary,
   nested = false,
@@ -86,6 +88,10 @@ export function MasonryGrid({
   endRoom?: string;
   browseLabel?: string;
   filtered?: boolean;
+  /** A C-03 text search: the empty and error frames use its words (EmptyFeed `query`). */
+  emptyQuery?: string;
+  /** Drawn instead of the error frame on a failed first page (C-03 Rate limited banner). */
+  errorState?: ReactElement;
   onEmptyAction?: () => void;
   onEmptySecondary?: () => void;
   /**
@@ -130,6 +136,8 @@ export function MasonryGrid({
       ) : (
         <View accessibilityState={{ busy: true }} />
       );
+    } else if (status === 'error' && errorState) {
+      emptyState = errorState;
     } else {
       const variant: EmptyFeedVariant =
         status === 'error' ? 'error' : status === 'end' ? 'end' : emptyVariant;
@@ -140,6 +148,7 @@ export function MasonryGrid({
           room={endRoom}
           browseLabel={browseLabel}
           filtered={filtered}
+          query={emptyQuery}
           onAction={status === 'error' ? onRetry : onEmptyAction}
           onSecondaryAction={onEmptySecondary}
         />

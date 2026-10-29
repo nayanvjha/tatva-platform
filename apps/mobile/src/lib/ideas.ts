@@ -153,14 +153,29 @@ export interface IdeasSearchState {
 }
 
 let current: IdeasSearchState | null = null;
+/** The focus page's answer for exactly this search (T-E12), until C-01 takes it. */
+let firstPage: { state: IdeasSearchState; result: IdeasSearchResult } | null = null;
 const listeners = new Set<(s: IdeasSearchState | null) => void>();
 
 /** The active search, kept in memory for the session (never on disk: it can hold what people type). */
 export const ideasSearchSession = {
   get: (): IdeasSearchState | null => current,
-  set(next: IdeasSearchState | null): void {
+  /**
+   * `first` is the answer C-03 already has for this search (A2 T-E12: one POST per submit). It
+   * belongs to this very state object, so a changed search (a removed chip, new filters) never
+   * reuses it.
+   */
+  set(next: IdeasSearchState | null, first?: IdeasSearchResult): void {
     current = next;
+    firstPage = next && first ? { state: next, result: first } : null;
     for (const l of listeners) l(current);
+  },
+  /** The first page C-03 fetched for `state`, once; a retry or reload then asks again. */
+  takeFirst(state: IdeasSearchState): IdeasSearchResult | null {
+    if (!firstPage || firstPage.state !== state) return null;
+    const { result } = firstPage;
+    firstPage = null;
+    return result;
   },
   subscribe(listener: (s: IdeasSearchState | null) => void): () => void {
     listeners.add(listener);

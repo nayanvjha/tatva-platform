@@ -10,12 +10,13 @@ import { track } from '@/lib/analytics';
 import { ROOM_LABEL } from '@tatva/core';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { X } from 'lucide-react-native';
+import { CircleAlert, WifiOff, X } from 'lucide-react-native';
 import { Button } from '@/components/Button';
 import { Switch } from '@/components/Choice';
 import { IconButton } from '@/components/IconButton';
 import { BottomSheet } from '@/components/Overlays';
 import { SearchField } from '@/components/SearchField';
+import { Banner } from '@/components/States';
 import { Text } from '@/components/Text';
 import { FilterChips } from '@/components/canvas/FilterChips';
 import { discoveryApi } from '@/lib/discovery';
@@ -52,13 +53,17 @@ export function countIdeas(q: string, filters: IdeasSearchFilters): Promise<numb
  * to 5, with "Find an area" narrowing the chips on this phone only) and "Only show before and
  * after". The head is the sheet's own: close at the start, the title, "Clear all" at the end.
  * The sticky button carries a live count 300 ms after the last change and works without typed
- * text. Offline the sheet is read-only with "Connect to search." Colour or material is BLOCKED on
- * the sheet and absent here. Mount it only while open: each opening starts from `initial`.
+ * text. Offline the sheet is read-only under a "You're offline" banner with "Connect to search."
+ * and the button disabled, still naming the last count it knows (A2 T-E11). A third style or a
+ * sixth area does not select; the group's helper turns into a warning instead (A2 T-E08). Colour
+ * or material is BLOCKED on the sheet and absent here. Mount it only while open: each opening
+ * starts from `initial`.
  */
 export function FilterSheet({
   q,
   initial,
   offline,
+  knownCount = null,
   onClose,
   onApply,
 }: {
@@ -66,6 +71,8 @@ export function FilterSheet({
   q: string;
   initial: IdeasSearchFilters;
   offline: boolean;
+  /** The exact count C-01 already has for `initial`, named on the disabled offline button. */
+  knownCount?: number | null;
   onClose: () => void;
   /** The chosen filters and the names of their slugs ("style:japandi" to "Japandi"). */
   onApply: (filters: IdeasSearchFilters, labels: Record<string, string>) => void;
@@ -76,6 +83,10 @@ export function FilterSheet({
   const [trades, setTrades] = useState<Category[]>([]);
   const [areas, setAreas] = useState<Locality[]>([]);
   const [areaText, setAreaText] = useState('');
+  /** The group whose cap was just met by one tap too many (C-03 Sheet, style limit). */
+  const [limitHit, setLimitHit] = useState<'style' | 'locality' | null>(null);
+  /** The last exact count, kept for the offline button. */
+  const [lastCount, setLastCount] = useState<number | null>(knownCount);
   const seq = useRef(0);
 
   useEffect(() => {
@@ -94,7 +105,9 @@ export function FilterSheet({
       setPreview({ kind: 'counting' });
       countIdeas(q, filters).then(
         (count) => {
-          if (mine === seq.current) setPreview({ kind: 'ready', count });
+          if (mine !== seq.current) return;
+          setPreview({ kind: 'ready', count });
+          setLastCount(count);
         },
         () => {
           if (mine === seq.current) setPreview({ kind: 'error' });
@@ -104,16 +117,27 @@ export function FilterSheet({
     return () => clearTimeout(timer);
   }, [q, filters, offline]);
 
-  const toggle = (key: 'style' | 'locality', id: string, max: number) =>
-    setFilters((f) => {
-      const cur: string[] = f[key] ?? [];
-      const next = cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id].slice(0, max);
-      return { ...f, [key]: next };
-    });
+  const toggle = (key: 'style' | 'locality', id: string, max: number) => {
+    const cur: string[] = filters[key] ?? [];
+    if (cur.includes(id)) {
+      if (limitHit === key) setLimitHit(null);
+      setFilters({ ...filters, [key]: cur.filter((x) => x !== id) });
+      return;
+    }
+    if (cur.length >= max) {
+      setLimitHit(key);
+      return;
+    }
+    setFilters({ ...filters, [key]: [...cur, id] });
+  };
 
   const none = preview.kind === 'ready' && preview.count === 0;
   const footer = offline
-    ? { label: IDEAS.showIdeasUncounted, disabled: true, loading: false }
+    ? {
+        label: lastCount ? IDEAS.showIdeas(lastCount) : IDEAS.showIdeasUncounted,
+        disabled: true,
+        loading: false,
+      }
     : preview.kind === 'counting'
       ? { label: IDEAS.counting, disabled: true, loading: true }
       : none
@@ -174,7 +198,10 @@ export function FilterSheet({
             size="sm"
             fullWidth={false}
             disabled={offline}
-            onPress={() => setFilters({})}
+            onPress={() => {
+              setLimitHit(null);
+              setFilters({});
+            }}
           />
         </View>
       }
@@ -189,9 +216,12 @@ export function FilterSheet({
       }
     >
       {offline ? (
-        <Text variant="caption" tone="tertiary">
-          {IDEAS.searchOfflineShort}
-        </Text>
+        <>
+          <Banner tone="neutral" icon={WifiOff} title={IDEAS.offlineTitle} />
+          <Text variant="caption" tone="tertiary">
+            {IDEAS.searchOfflineShort}
+          </Text>
+        </>
       ) : null}
       <Group title={IDEAS.rooms}>
         <FilterChips
@@ -209,14 +239,17 @@ export function FilterSheet({
         />
       </Group>
       {styles.length > 0 ? (
-        <Group title={IDEAS.stylesGroup} hint={IDEAS.chooseUpTo(2)}>
+        <Group
+          title={IDEAS.stylesGroup}
+          hint={limitHit === 'style' ? IDEAS.styleLimitWarn : IDEAS.chooseUpTo(2)}
+          warn={limitHit === 'style'}
+        >
           <FilterChips
             variant="style"
             wrap
             disabled={offline}
             chips={styles.map((st) => ({ id: st.slug, label: st.name }))}
             selected={filters.style ?? []}
-            maxSelected={2}
             onToggle={(id) => toggle('style', id, 2)}
           />
         </Group>
@@ -236,7 +269,11 @@ export function FilterSheet({
         </Group>
       ) : null}
       {areas.length > 0 ? (
-        <Group title={IDEAS.areas} hint={IDEAS.chooseUpTo(5)}>
+        <Group
+          title={IDEAS.areas}
+          hint={limitHit === 'locality' ? IDEAS.areaLimitWarn : IDEAS.chooseUpTo(5)}
+          warn={limitHit === 'locality'}
+        >
           <SearchField
             value={areaText}
             onChangeText={setAreaText}
@@ -250,7 +287,6 @@ export function FilterSheet({
             disabled={offline}
             chips={shownAreas.map((a) => ({ id: a.slug, label: a.name }))}
             selected={filters.locality ?? []}
-            maxSelected={5}
             onToggle={(id) => toggle('locality', id, 5)}
           />
         </Group>
@@ -270,11 +306,14 @@ export function FilterSheet({
 function Group({
   title,
   hint,
+  warn = false,
   last = false,
   children,
 }: {
   title: string;
   hint?: string;
+  /** The helper reads as a warning with an icon (a cap was met). */
+  warn?: boolean;
   last?: boolean;
   children: ReactNode;
 }) {
@@ -283,7 +322,19 @@ function Group({
       <Text variant="eyebrow" tone="secondary">
         {title}
       </Text>
-      {hint ? (
+      {hint && warn ? (
+        <View style={s.warn} accessibilityRole="alert" accessibilityLiveRegion="polite">
+          <CircleAlert
+            size={size.iconSm}
+            strokeWidth={size.iconStroke}
+            absoluteStrokeWidth
+            color={color.warningText}
+          />
+          <Text variant="caption" style={s.warnText}>
+            {hint}
+          </Text>
+        </View>
+      ) : hint ? (
         <Text variant="caption" tone="tertiary">
           {hint}
         </Text>
@@ -308,5 +359,7 @@ const s = StyleSheet.create({
     borderBottomWidth: size.hairline,
     borderBottomColor: color.borderSubtle,
   },
+  warn: { flexDirection: 'row', alignItems: 'center', gap: space[4] },
+  warnText: { flex: 1, color: color.warningText },
   groupLast: { borderBottomWidth: 0, paddingBottom: space[4] },
 });

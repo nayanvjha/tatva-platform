@@ -5,12 +5,13 @@ import { Clock, X } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { NetworkError } from '@/lib/api';
+import { ApiError, NetworkError } from '@/lib/api';
 import { ideasApi, ideasSearchSession, recentSearches, searchRefusal } from '@/lib/ideas';
 import { color, size, space } from '@/theme';
 import { Button } from '../Button';
 import { FilterChips } from '../canvas/FilterChips';
 import { ListRow } from '../Display';
+import { FieldMessage } from '../FieldMessage';
 import { IconButton } from '../IconButton';
 import { SearchField } from '../SearchField';
 import { useOffline } from '../States';
@@ -28,14 +29,16 @@ const ROOMS = Object.keys(ROOM_LABEL) as RoomType[];
  * what the server understood as removable chips. A suggestion chip applies at once: with valid
  * text it narrows that search, without text it is a filters-only search C-01 reads from the feed.
  * Filters live in the "Filter ideas" sheet on C-01. Offline: field, recents and chips disabled
- * with "Connect to search."
+ * with "Connect to search." The answer to the submit is handed to C-01 with the search, so the
+ * results page shows it without asking again (A2 T-E12). A long number is refused as an error
+ * with an icon (T-E10); a 429 says to wait a minute (T-E06).
  */
 export function SearchScreen() {
   const start = ideasSearchSession.get();
   const offline = useOffline();
   const [q, setQ] = useState(start?.q ?? '');
   const [submitting, setSubmitting] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<'failed' | 'rate_limited' | null>(null);
   const [styles, setStyles] = useState<Style[]>([]);
   const [recent, setRecent] = useState<readonly string[]>(recentSearches.list());
 
@@ -54,8 +57,8 @@ export function SearchScreen() {
   const submit = (text: string, filters: IdeasSearchFilters, labels = start?.labels) => {
     if (submitting || offline) return;
     setSubmitting(true);
-    setFailed(false);
-    void ideasApi.search(text, filters, null, 1).then(
+    setFailed(null);
+    void ideasApi.search(text, filters).then(
       (r) => {
         // MB-7 (21/12 M-02): counts only, never the text.
         track(
@@ -64,19 +67,25 @@ export function SearchScreen() {
           'C-03',
         );
         recentSearches.add(text);
-        ideasSearchSession.set({
-          q: text,
-          filters,
-          chips: r.meta.interpreted,
-          residual: r.meta.residual,
-          labels,
-        });
+        ideasSearchSession.set(
+          {
+            q: text,
+            filters,
+            chips: r.meta.interpreted,
+            residual: r.meta.residual,
+            labels,
+          },
+          r,
+        );
         setSubmitting(false);
         router.back();
       },
       (err: unknown) => {
         setSubmitting(false);
-        setFailed(!(err instanceof NetworkError));
+        if (err instanceof NetworkError) return;
+        setFailed(
+          err instanceof ApiError && err.code === 'RATE_LIMITED' ? 'rate_limited' : 'failed',
+        );
       },
     );
   };
@@ -99,13 +108,13 @@ export function SearchScreen() {
   };
 
   const message =
-    refusal === 'digits'
-      ? IDEAS.refusedDigits
-      : refusal === 'too_short'
-        ? IDEAS.tooShort
-        : refusal === 'too_long'
-          ? IDEAS.tooLong
-          : failed
+    refusal === 'too_short'
+      ? IDEAS.tooShort
+      : refusal === 'too_long'
+        ? IDEAS.tooLong
+        : failed === 'rate_limited'
+          ? IDEAS.rateLimited
+          : failed === 'failed'
             ? IDEAS.searchFailed
             : undefined;
 
@@ -117,7 +126,7 @@ export function SearchScreen() {
             value={q}
             onChangeText={(v) => {
               setQ(v);
-              setFailed(false);
+              setFailed(null);
             }}
             label={IDEAS.searchLabel}
             placeholder={IDEAS.searchPlaceholder}
@@ -126,9 +135,14 @@ export function SearchScreen() {
             searching={submitting}
             disabled={offline}
             disabledReason={offline ? IDEAS.searchOfflineShort : undefined}
-            caption={message}
+            caption={refusal === 'digits' ? undefined : message}
             onSubmit={onSubmit}
           />
+          {refusal === 'digits' && !offline ? (
+            <View style={s.error}>
+              <FieldMessage message={IDEAS.refusedDigits} />
+            </View>
+          ) : null}
         </View>
         <Button
           label={IDEAS.cancel}
@@ -181,7 +195,7 @@ export function SearchScreen() {
         ) : null}
         <View style={s.group}>
           <Text variant="eyebrow" tone="secondary">
-            {IDEAS.rooms}
+            {IDEAS.focusRooms}
           </Text>
           <FilterChips
             variant="room"
@@ -195,7 +209,7 @@ export function SearchScreen() {
         {styles.length > 0 ? (
           <View style={s.group}>
             <Text variant="eyebrow" tone="secondary">
-              {IDEAS.stylesGroup}
+              {IDEAS.focusStyles}
             </Text>
             <FilterChips
               variant="style"
@@ -225,6 +239,7 @@ const s = StyleSheet.create({
     paddingTop: space[8],
   },
   field: { flex: 1 },
+  error: { marginTop: space[8] },
   body: {
     paddingHorizontal: size.gutter,
     paddingTop: space[16],

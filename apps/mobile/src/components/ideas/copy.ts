@@ -9,6 +9,8 @@ export const IDEAS = {
   heroBody:
     'Rooms finished by verified professionals in Gurugram. Save what you like into boards, and message the person who made it.',
   createBoard: 'Create a board',
+  // A2 T-G01 (prompt 60.6 G3): a guest's "Create a board" asks to sign in first
+  createBoardGuest: 'Sign in to make a board',
   heroOffline: 'Connect to continue.', // PROPOSED
   orderLink: 'How ideas are ordered',
   orderTitle: 'How ideas are ordered',
@@ -22,6 +24,8 @@ export const IDEAS = {
   searchOfflineShort: 'Connect to search.', // PROPOSED
   list: 'Ideas',
   listFor: (room: string) => `Ideas for ${room}`,
+  // A2 T-C02 (C-01 Chip selected, Bedroom): "Browse professionals for bedrooms"
+  browseFor: (rooms: string) => `Browse professionals for ${rooms}`,
   room: 'Room',
   // C-02 (prompt 60 C-02)
   detailTitle: 'Idea',
@@ -78,6 +82,11 @@ export const IDEAS = {
   searchOffline: "You're offline. Search needs a connection.",
   understood: 'We understood',
   showingFor: (q: string) => `Showing ideas for ${q}`,
+  // A2 T-E02: result lines from meta.result_count (C-03 Results frames)
+  showingCount: (n: number) => (n === 1 ? 'Showing 1 idea' : `Showing ${n} ideas`),
+  showingRoomCount: (n: number, room: string) =>
+    `Showing ${n} ${room} ${n === 1 ? 'idea' : 'ideas'}`,
+  showingForCount: (n: number, q: string) => `Showing ${n} ${n === 1 ? 'idea' : 'ideas'} for ${q}`,
   // PROPOSED (sheet frame "Filtered, no ideas")
   showingWith: (n: number) => `Showing ideas with ${n} ${n === 1 ? 'filter' : 'filters'}`,
   showIdeasUncounted: 'Show ideas',
@@ -93,4 +102,15 @@ export const IDEAS = {
   noResultsTitle: (q: string) => `No ideas match '${q}' yet.`,
   noResultsBody:
     'We match the words professionals use to describe their work. Try fewer words, or a room or style.',
+  // A2 (C-03 focus page eyebrows; the sheet groups stay "Room" and "Style")
+  focusRooms: 'Rooms',
+  focusStyles: 'Styles',
+  // A2 T-E05 to T-E08, T-E11 (C-03 Search failed, Rate limited, Invalid filters cleared, Sheet)
+  searchFailedTitle: "We couldn't search right now.",
+  searchFailedBody: 'Try again.',
+  rateLimited: 'Too many searches in a short time. Wait a minute and try again.',
+  filtersCleared: "Some filters weren't valid and were cleared.",
+  styleLimitWarn: 'You can choose up to 2 styles.',
+  areaLimitWarn: 'You can choose up to 5 areas.',
+  offlineTitle: "You're offline",
 } as const;

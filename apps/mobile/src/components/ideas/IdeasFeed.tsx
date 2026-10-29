@@ -1,4 +1,11 @@
-import type { Idea, IdeaList, IdeasSearchFilters, RoomType, Style } from '@tatva/contracts';
+import {
+  normaliseSearchText,
+  type Idea,
+  type IdeaList,
+  type IdeasSearchFilters,
+  type RoomType,
+  type Style,
+} from '@tatva/contracts';
 import { ROOM_LABEL } from '@tatva/core';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -8,13 +15,13 @@ import {
   type LayoutChangeEvent,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
+  Pressable,
 } from 'react-native';
-import { SlidersHorizontal } from 'lucide-react-native';
+import { SlidersHorizontal, X } from 'lucide-react-native';
 import { Button } from '@/components/Button';
-import { RemovableChip } from '@/components/Display';
 import { IconButton } from '@/components/IconButton';
 import { SearchField } from '@/components/SearchField';
-import { useOffline } from '@/components/States';
+import { Banner, useOffline } from '@/components/States';
 import { Text } from '@/components/Text';
 import { CanvasHero } from '@/components/canvas/CanvasHero';
 import { FilterChips } from '@/components/canvas/FilterChips';
@@ -33,7 +40,7 @@ import {
   setShowEverything,
   usePreferences,
 } from '@/lib/canvas-prefs';
-import { NetworkError } from '@/lib/api';
+import { ApiError, NetworkError } from '@/lib/api';
 import {
   appendPage,
   appliedChips,
@@ -45,10 +52,11 @@ import {
   loadFirstPage,
   removeApplied,
   tileUri,
+  type AppliedChip,
   type IdeaQuery,
   type IdeasSearchState,
 } from '@/lib/ideas';
-import { color, size, space } from '@/theme';
+import { color, radius, size, space } from '@/theme';
 import { IDEAS } from './copy';
 import { FilterSheet } from './FilterSheet';
 import { OrderLine } from './OrderLine';
@@ -57,6 +65,64 @@ const ROOMS = Object.keys(ROOM_LABEL) as RoomType[];
 const ALL = 'all';
 /** Scroll distance that counts as a direction change for the sticky chip row. */
 const SCROLL_SLOP = 4;
+
+/**
+ * The rooms as the end-of-feed button names them ("Browse professionals for bedrooms", C-01 Chip
+ * selected, Bedroom). Written out, because a plain plural reads badly ("dinings"). "Other" keeps the
+ * plain "Browse professionals".
+ */
+const ROOM_PLURAL: Readonly<Record<Exclude<RoomType, 'other'>, string>> = {
+  living: 'living rooms',
+  bedroom: 'bedrooms',
+  master_bedroom: 'master bedrooms',
+  kids_bedroom: "kids' bedrooms",
+  kitchen: 'kitchens',
+  dining: 'dining rooms',
+  bathroom: 'bathrooms',
+  balcony: 'balconies',
+  study: 'studies',
+  pooja: 'pooja rooms',
+  foyer: 'foyers',
+  utility: 'utility rooms',
+};
+
+export function browseLabelFor(room: RoomType): string | undefined {
+  return room === 'other' ? undefined : IDEAS.browseFor(ROOM_PLURAL[room]);
+}
+
+/** The group of an applied chip ("chip:room:kitchen" and "filter:room:kitchen" are both room). */
+const kindOf = (c: AppliedChip) => c.id.split(':')[1] ?? '';
+
+/**
+ * The results line (C-03 Results frames, A2 T-E02) from the server's count. Without a count (more
+ * than a page from the feed, a truncated count, or none yet) or with none found, the wording stays
+ * without a number. Text left over reads "Showing 4 ideas for oak"; a search that is only one room
+ * (and styles) reads "Showing 3 Living room ideas"; anything else "Showing 2 ideas".
+ */
+export function summaryLine(
+  search: IdeasSearchState,
+  applied: readonly AppliedChip[],
+  count: number | null,
+): string {
+  const text = !isFilterOnly(search);
+  if (count === null || count === 0) {
+    return text ? IDEAS.showingFor(search.q) : IDEAS.showingWith(applied.length);
+  }
+  if (text && normaliseSearchText(search.residual).length > 0) {
+    return IDEAS.showingForCount(count, search.q);
+  }
+  const rooms = new Set<RoomType>([
+    ...search.chips.filter((c) => c.kind === 'room').map((c) => c.slug as RoomType),
+    ...(search.filters.room ?? []),
+  ]);
+  const onlyRoomAndStyle = applied.every((c) => kindOf(c) === 'room' || kindOf(c) === 'style');
+  const [only] = [...rooms];
+  if (rooms.size === 1 && onlyRoomAndStyle && only) {
+    const chip = search.chips.find((c) => c.kind === 'room' && c.slug === only);
+    return IDEAS.showingRoomCount(count, chip?.label ?? ROOM_LABEL[only] ?? only);
+  }
+  return IDEAS.showingCount(count);
+}
 
 /** "Kavya Rao" to "Kavya R." (prompt 61 short-name rule). */
 export function shortName(name: string): string {
@@ -111,6 +177,14 @@ export function IdeasFeed({
   const [cursor, setCursor] = useState<string | null>(null);
   const [status, setStatus] = useState<MasonryStatus>('loading');
   const [offline, setOffline] = useState(false);
+  /** The exact number of ideas this search or filter has, when the server gave one (T-E02). */
+  const [resultCount, setResultCount] = useState<number | null>(null);
+  /** A 429 on the search: the warning banner in place of the grid (C-03 Rate limited). */
+  const [rateLimited, setRateLimited] = useState(false);
+  /** A 400 on the filters: they were cleared and the banner says so (C-03 Invalid filters). */
+  const [invalidCleared, setInvalidCleared] = useState(false);
+  /** True while this screen clears invalid filters itself, so its own change keeps the banner. */
+  const clearingInvalid = useRef(false);
   const [cachedAt, setCachedAt] = useState<string | null>(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [stuck, setStuck] = useState(false);
@@ -130,6 +204,8 @@ export function IdeasFeed({
     () =>
       ideasSearchSession.subscribe((next) => {
         // A new search or a cleared one starts again from the skeleton (set in the event).
+        if (!clearingInvalid.current) setInvalidCleared(false);
+        setRateLimited(false);
         setStatus('loading');
         setItems([]);
         setStuck(false);
@@ -158,6 +234,37 @@ export function IdeasFeed({
     );
   }, [prefs.enabled, prefStyles]);
 
+  /** A filter change or a retry starts again from the skeleton (set in the event, not the effect). */
+  const restart = useCallback((keepNotice = false) => {
+    if (!keepNotice) setInvalidCleared(false);
+    setRateLimited(false);
+    setStatus('loading');
+    setItems([]);
+    setStuck(false);
+    setReloadKey((k) => k + 1);
+  }, []);
+
+  /**
+   * C-03 Invalid filters cleared (T-E07): the server refused the filters (a stale deep link or a
+   * deactivated style). They are cleared, the feed reloads without them, and the banner says so.
+   * A text search keeps its words and what was understood from them.
+   */
+  const clearInvalid = useCallback(() => {
+    setInvalidCleared(true);
+    clearingInvalid.current = true;
+    try {
+      restart(true);
+      setRoom(null);
+      setStyleSlugs([]);
+      const now = ideasSearchSession.get();
+      if (now) {
+        ideasSearchSession.set(isFilterOnly(now) ? null : { ...now, filters: {}, labels: {} });
+      }
+    } finally {
+      clearingInvalid.current = false;
+    }
+  }, [restart]);
+
   const load = useCallback(() => {
     const mine = ++seq.current;
     const current = () => mine === seq.current;
@@ -168,9 +275,10 @@ export function IdeasFeed({
     loading.current = true;
     pages.current = 1;
     if (textSearch) {
-      // A search (MB-5): pages come from POST /ideas/search with the cursor in the body.
-      return ideasApi
-        .search(textSearch.q, textSearch.filters)
+      // A search (MB-5): pages come from POST /ideas/search with the cursor in the body. The first
+      // page C-03 already fetched for this search is used once (T-E12: one POST per submit).
+      const pre = ideasSearchSession.takeFirst(textSearch);
+      return (pre ? Promise.resolve(pre) : ideasApi.search(textSearch.q, textSearch.filters))
         .then(
           (r) => {
             if (!current()) return;
@@ -182,12 +290,18 @@ export function IdeasFeed({
               widened: false,
             });
             setCursor(r.next_cursor);
+            setResultCount(r.meta.truncated ? null : r.meta.result_count);
             setOffline(false);
             setStatus(r.data.length === 0 ? 'empty' : r.next_cursor ? 'loaded' : 'end');
           },
           (err: unknown) => {
             if (!current()) return;
+            if (invalidFilters(err) && filterCount(textSearch.filters) > 0) {
+              clearInvalid();
+              return;
+            }
             setOffline(err instanceof NetworkError);
+            setRateLimited(err instanceof ApiError && err.code === 'RATE_LIMITED');
             setStatus('error');
           },
         )
@@ -210,6 +324,10 @@ export function IdeasFeed({
             );
           }
           setCursor(first.fromCache ? null : first.value.next_cursor);
+          // A whole result on one page is an exact count; the feed gives no other.
+          setResultCount(
+            first.fromCache || first.value.next_cursor ? null : first.value.data.length,
+          );
           setOffline(first.fromCache);
           setCachedAt(first.fromCache ? first.loadedAt : null);
           setStatus(
@@ -218,24 +336,21 @@ export function IdeasFeed({
         },
         (err: unknown) => {
           if (!current()) return;
+          if (invalidFilters(err) && hasUserFilters(query)) {
+            clearInvalid();
+            return;
+          }
           setOffline(err instanceof NetworkError);
+          setRateLimited(err instanceof ApiError && err.code === 'RATE_LIMITED');
           setStatus('error');
         },
       )
       .finally(done);
-  }, [query, textSearch]);
+  }, [query, textSearch, clearInvalid]);
 
   useEffect(() => {
     void load();
   }, [load, reloadKey]);
-
-  /** A filter change or a retry starts again from the skeleton (set in the event, not the effect). */
-  const restart = () => {
-    setStatus('loading');
-    setItems([]);
-    setStuck(false);
-    setReloadKey((k) => k + 1);
-  };
 
   useEffect(() => {
     if (!meta.styles_active) return;
@@ -245,10 +360,16 @@ export function IdeasFeed({
       .catch(() => setStyles([]));
   }, [meta.styles_active]);
 
-  const more = async () => {
-    if (loading.current || !cursor || status !== 'loaded') return;
+  /**
+   * The next page. While it is on its way the grid says "Loading more ideas" after a second; a
+   * failure keeps the tiles and shows "Couldn't load more ideas." with "Try again", which asks for
+   * this page again (`force`), never the whole feed (T-C01). Offline keeps its own row.
+   */
+  const more = async (force = false) => {
+    if (loading.current || !cursor || (!force && status !== 'loaded')) return;
     loading.current = true;
     const mine = seq.current;
+    setStatus('loading');
     try {
       const page = textSearch
         ? await ideasApi.search(textSearch.q, textSearch.filters, cursor)
@@ -268,7 +389,13 @@ export function IdeasFeed({
         );
       }
     } catch (err) {
-      if (err instanceof NetworkError) setOffline(true);
+      if (mine !== seq.current) return;
+      if (err instanceof NetworkError) {
+        setOffline(true);
+        setStatus('loaded');
+      } else {
+        setStatus('error');
+      }
     } finally {
       if (mine === seq.current) loading.current = false;
     }
@@ -326,7 +453,11 @@ export function IdeasFeed({
   const off = connOffline || offline;
   const showStyles = !search && meta.styles_active && !meta.thin_supply && styles.length > 0;
   const applied = search ? appliedChips(search) : [];
-  const badge = search ? applied.length : (room ? 1 : 0) + styleSlugs.length;
+  // "Filters, 6 selected" counts the groups with a choice, as the Many applied chips frame does
+  // (nine chips in six groups), not each chip.
+  const badge = search
+    ? new Set(applied.map(kindOf)).size
+    : (room ? 1 : 0) + (styleSlugs.length > 0 ? 1 : 0);
   // The sheet opens on the search's filters, or on the room and styles chosen on C-01.
   const sheetInitial: IdeasSearchFilters = search
     ? search.filters
@@ -369,27 +500,37 @@ export function IdeasFeed({
       />
     </View>
   );
+  const notice = invalidCleared ? (
+    <View style={styles_.padded}>
+      <Banner tone="info" title={IDEAS.filtersCleared} />
+    </View>
+  ) : null;
+  // The line counts only once this search's answer is in (the Searching frame has no number).
+  const shownCount = status === 'loading' && items.length === 0 ? null : resultCount;
   const summary = search ? (
     <View style={styles_.summary}>
       <Text variant="small" accessibilityRole="text" accessibilityLiveRegion="polite">
-        {textSearch ? IDEAS.showingFor(textSearch.q) : IDEAS.showingWith(applied.length)}
+        {summaryLine(search, applied, shownCount)}
       </Text>
-      <View style={styles_.applied}>
-        {applied.map((c) => (
-          <RemovableChip
-            key={c.id}
-            label={c.label}
-            onRemove={() => ideasSearchSession.set(removeApplied(search, c.id))}
+      {/* A text match with nothing understood draws no chip row (C-03 Results, text match). */}
+      {applied.length > 0 ? (
+        <View style={styles_.applied}>
+          {applied.map((c) => (
+            <AppliedChipView
+              key={c.id}
+              label={c.label}
+              onRemove={() => ideasSearchSession.set(removeApplied(search, c.id))}
+            />
+          ))}
+          <Button
+            label={IDEAS.clearAll}
+            variant="tertiary"
+            size="sm"
+            fullWidth={false}
+            onPress={() => ideasSearchSession.set(null)}
           />
-        ))}
-        <Button
-          label={applied.length > 0 ? IDEAS.clearAll : IDEAS.clearSearch}
-          variant="tertiary"
-          size="sm"
-          fullWidth={false}
-          onPress={() => ideasSearchSession.set(null)}
-        />
-      </View>
+        </View>
+      ) : null}
     </View>
   ) : null;
   const prefLabels = [
@@ -450,6 +591,7 @@ export function IdeasFeed({
       >
         {pinned}
       </View>
+      {notice}
       {summary}
       {scopeLine}
       {roomChips}
@@ -510,11 +652,20 @@ export function IdeasFeed({
         offline={offline}
         onScroll={onScroll}
         onEndReached={() => void more()}
-        onRetry={restart}
+        onRetry={items.length > 0 ? () => void more(true) : () => restart()}
         emptyVariant={emptyVariant}
         emptyReason="no_results"
         endRoom={room ? ROOM_LABEL[room] : undefined}
+        browseLabel={room ? browseLabelFor(room) : undefined}
         filtered={filtered}
+        emptyQuery={textSearch?.q}
+        errorState={
+          rateLimited ? (
+            <View style={styles_.state}>
+              <Banner tone="warning" title={IDEAS.rateLimited} />
+            </View>
+          ) : undefined
+        }
         onEmptyAction={leadsWithBrowse ? browse : clearAll}
         onEmptySecondary={leadsWithBrowse ? (filtered ? clearAll : undefined) : browse}
       />
@@ -529,6 +680,7 @@ export function IdeasFeed({
           q={textSearch?.q ?? ''}
           initial={sheetInitial}
           offline={off}
+          knownCount={prefs.active && !search ? null : resultCount}
           onClose={() => setFiltersOpen(false)}
           onApply={applyFilters}
         />
@@ -550,6 +702,46 @@ export function IdeasFeed({
             .finally(() => setSavingPrefs(false));
         }}
       />
+    </View>
+  );
+}
+
+/** True for the server's 400 on the request's shape: here only the filters can be at fault. */
+function invalidFilters(err: unknown): boolean {
+  return err instanceof ApiError && err.code === 'VALIDATION_FAILED';
+}
+
+/** A feed query that carries a room, style, trade, area or pairs filter (preferences do not count). */
+function hasUserFilters(q: IdeaQuery): boolean {
+  return (
+    (q.rooms?.length ?? 0) > 0 ||
+    (q.styles?.length ?? 0) > 0 ||
+    !!q.category ||
+    (q.localities?.length ?? 0) > 0 ||
+    !!q.pairsOnly
+  );
+}
+
+/** An applied chip under the results line; its remove control is named "Remove Room: Kitchen". */
+function AppliedChipView({ label, onRemove }: { label: string; onRemove: () => void }) {
+  return (
+    <View style={styles_.chip}>
+      <Text variant="label" tone="secondary">
+        {label}
+      </Text>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={IDEAS.removeChip(label)}
+        onPress={onRemove}
+        hitSlop={space[12]}
+      >
+        <X
+          size={size.iconSm}
+          strokeWidth={size.iconStroke}
+          absoluteStrokeWidth
+          color={color.textSecondary}
+        />
+      </Pressable>
     </View>
   );
 }
@@ -576,4 +768,18 @@ const styles_ = StyleSheet.create({
   searchField: { flex: 1 },
   summary: { gap: space[8], paddingHorizontal: size.gutter },
   applied: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space[8] },
+  state: { paddingHorizontal: size.gutter, paddingVertical: space[20] },
+  chip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: space[8],
+    minHeight: size.chip,
+    minWidth: size.target,
+    paddingHorizontal: size.chipPadX,
+    borderRadius: radius.ctl,
+    backgroundColor: color.surfaceRaised,
+    borderWidth: size.hairline,
+    borderColor: color.borderDefault,
+  },
 });
