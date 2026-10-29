@@ -18,7 +18,7 @@ Already built (not rebuilt here):
 | 9.0 | Plan, frame audit (84 frames), decisions | DONE |
 | 9.1 | Proof and analytics (T-A01 to T-A09) | IMPLEMENTED |
 | 9.2 | Screen gaps (T-C01 to T-G03) | IMPLEMENTED |
-| 9.3 | Verify, deploy, update, records | NOT STARTED |
+| 9.3 | Verify, deploy, update, records | DONE |
 
 ## Phase 9.1: proof and analytics
 
@@ -70,3 +70,31 @@ Frame strings not matched, each recorded: "Last updated" and the cached photo wh
 - JavaScript only; no native change, so an EAS Update on channel preview reaches build 12, the preview APK and the Play internal build 3.
 - Contracts 0.36.0 changes one request (optional `origin`); no response shape changed.
 - The test script should walk the new strings above, the guest paths, and the board limit after one refusal (D-A2-20).
+
+## Phase 9.3: verify, deploy, update, records
+
+**Definition of done (adjusted).** The eligibility sweep runs across all four endpoints with the 9.1 cases; the guest save path is proved in jest; every gap line in the frame audit is fixed with a test or kept by a decision. The Maestro flow and the low-end Android scroll check cannot run on this laptop: the founder does the scroll check on a real phone (D-A2-18), and p95 at 20 clients is MB-11's (D-A2-08).
+
+**Checks.** `pnpm check` green before each commit: API 854, mobile 1,577, contracts 97, web 263, worker 99, core 186, database 87 tests. The generated OpenAPI against `origin/main` adds one optional request property (`CreateConversation.origin`) and changes no response.
+
+**CI and staging.** The first CI run of `0b39ca5` failed one Playwright test unrelated to Part 9 (ADM-21 keyboard, a hydration race); fixed forward in `6724723` (D-A2-32). CI green on `6724723`.
+
+| Service | Staging deployment |
+|---|---|
+| api | SUCCESS on `6724723` |
+| worker | SUCCESS on `6724723` |
+| web | SUCCESS on `6724723` |
+| edge | SUCCESS on `6724723` |
+| edge-admin | SUCCESS on `6724723` |
+
+**Smoke on staging (30 Oct 2026).** `GET /ideas` as a guest 200; `POST /ideas/search` with six digits 400; `GET /ideas/{random uuid}` 404; `GET /app/flags` unchanged (`canvas`, `boards`, `canvas_prefs` on, `ai` off); one sign-in as 9000000001, `GET /ideas` 200 with 20 ideas, then signed out. The test code was never printed.
+
+**Phones.** EAS Update group `27b36a28-5ee3-40e9-b91c-6be2e897f147`, channel preview, runtime 0.2.0, both platforms, from `6724723` (D-A2-31). It reaches TestFlight build 12, the preview APK and the Play internal build 3. Other sessions' commits in this push: none (main had none beyond Part 9 since `3a4cd78`).
+
+**Founder steps.** Walk `TATVA-DOCS/17-BUILD-ROADMAP/phases/PART-9-TEST-SCRIPT.md` on both phones, including the scroll check on the lowest-end Android phone; approve the style list, then publish it in the console; decide colour and material; name two raters; review D-A2-01 to D-A2-32 and the four questions in `A2-PLAN.md`.
+
+## For A3
+
+- Boards and C-04 are aligned to the Canvas frames; A3 (Moodboards close-out) should audit `tatva-boards.html` the same way, frame by frame.
+- C-04 learns board limits only from a refusal (D-A2-20); sending `limits.boards` to the app needs a new route.
+- The M-02 draft from an idea (D-A2-21) and link sharing (OD-12, D-A2-15) are open.
