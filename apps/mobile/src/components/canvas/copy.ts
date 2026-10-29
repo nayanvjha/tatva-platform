@@ -49,7 +49,6 @@ export const COPY = {
   'C04.noBoards.body':
     "Boards keep ideas, products and designs together. Start one for a room you're working on.",
   'C04.notNow': 'Not now',
-  'C04.footer.private': 'Boards are private unless you share them.',
   'C04.saving': 'Saving',
   'C04.change': 'Change',
   'C04.undo': 'Undo',

@@ -38,6 +38,17 @@ env:
 - assertVisible: '${PRO_NAME}'
 - assertVisible: 'Find similar professionals'
 - takeScreenshot: 'mb4-c02-detail'
+# A2 T-G02: Save as a guest opens C-04 with the sign-in prompt, never a board list; Done closes it
+# and the guest stays on the idea.
+- tapOn: 'Save'
+- extendedWaitUntil:
+    visible: 'Sign in to make boards and save ideas.'
+    timeout: 10000
+- assertVisible: 'Sign in'
+- assertNotVisible: 'New board'
+- takeScreenshot: 'a2-c04-guest-save'
+- tapOn: 'Done'
+- assertVisible: 'Find similar professionals'
 - tapOn: 'View profile'
 - extendedWaitUntil:
     visible: '${PRO_NAME}'

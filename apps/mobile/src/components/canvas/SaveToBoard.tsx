@@ -10,6 +10,8 @@ import {
   coverOf,
   findIdeaItem,
   forgetBoard,
+  knownBoardLimits,
+  learnBoardLimit,
   loadBoardList,
 } from '@/lib/boards';
 import { signInFlow } from '@/lib/sign-in-flow';
@@ -95,20 +97,38 @@ export function useSaveToBoard(
   const [result, setResult] = useState<SaveSheetResult>(null);
   const [lastBoard, setLastBoard] = useState<string | null>(null);
   const [removedFrom, setRemovedFrom] = useState<string | null>(null);
-  const [createdName, setCreatedName] = useState<string | null>(null);
+  const [created, setCreated] = useState<{ id: string; name: string } | null>(null);
   const [changed, setChanged] = useState(false);
   const [saveKey, setSaveKey] = useState(0);
   const [creating, setCreating] = useState(false);
   const [limit, setLimit] = useState<number | undefined>(undefined);
   const [lastAction, setLastAction] = useState<(() => void) | null>(null);
   const [saved, setSaved] = useState<Set<string>>(new Set());
+  // Boards that refused this photo with BOARD_ITEM_LIMIT_REACHED, with the limit they stated.
+  const [fullAt, setFullAt] = useState<ReadonlyMap<string, number>>(new Map());
 
-  function fail(err: unknown, retry: () => void) {
+  const bump = (boardId: string, by: 1 | -1) =>
+    setBoards((bs) =>
+      bs.map((b) => (b.id === boardId ? { ...b, item_count: Math.max(0, b.item_count + by) } : b)),
+    );
+
+  function fail(err: unknown, retry: () => void, boardId?: string) {
     const p = boardProblemOf(err);
     if (p.kind === 'source_unavailable' || p.kind === 'not_found') setResult('gone');
     else if (p.kind === 'duplicate') setResult('duplicate');
-    else if (p.kind === 'board_limit') setLimit(p.limit);
-    else {
+    else if (p.kind === 'board_limit') {
+      learnBoardLimit('boards', p.limit);
+      setLimit(p.limit || knownBoardLimits().boards || boards.length);
+    } else if (p.kind === 'item_limit' && boardId) {
+      // C-04 "Board full": the row turns into "Full ({n} items)", disabled; not a failed save.
+      learnBoardLimit('items', p.limit);
+      const n =
+        p.limit ||
+        knownBoardLimits().items ||
+        boards.find((b) => b.id === boardId)?.item_count ||
+        0;
+      setFullAt((m) => new Map(m).set(boardId, n));
+    } else {
       setLastAction(() => retry);
       setResult('error');
     }
@@ -132,6 +152,8 @@ export function useSaveToBoard(
       const url = r.item.idea?.image.url;
       if (url && !t.imageUrl) setTarget((cur) => (cur ? { ...cur, imageUrl: url } : cur));
       setResult(r.already_present ? 'duplicate' : 'saved');
+      // C-04 "Created inline": the row's count follows the save ("Bedroom, 1 item").
+      if (!r.already_present && !savedInRef.current.has(boardId)) bump(boardId, 1);
       if (!r.already_present) {
         // MB-7 (21/12 M-03): the photo id and whether the suggested board took it; no names.
         track(
@@ -147,7 +169,7 @@ export function useSaveToBoard(
       forgetBoard(boardId);
       setSaveKey((k) => k + 1);
     } catch (err) {
-      fail(err, () => void saveTo(t, boardId));
+      fail(err, () => void saveTo(t, boardId), boardId);
     } finally {
       busy(boardId, false);
     }
@@ -168,6 +190,7 @@ export function useSaveToBoard(
         }
       }
       itemIds.current.delete(boardId);
+      if (itemId && savedInRef.current.has(boardId)) bump(boardId, -1);
       forgetBoard(boardId);
       setChanged(true);
       setRemovedFrom(boardId);
@@ -192,9 +215,10 @@ export function useSaveToBoard(
     setResult(null);
     setLastBoard(null);
     setRemovedFrom(null);
-    setCreatedName(null);
+    setCreated(null);
     setChanged(false);
     setLimit(undefined);
+    setFullAt(new Map());
     setPending(new Set());
     setSavedIn(new Set());
     itemIds.current = new Map();
@@ -209,13 +233,18 @@ export function useSaveToBoard(
           boardsApi.suggestion(t.roomType),
         ]);
         setBoards(list.value.data);
+        // C-04 "Board limit": at the limit the sheet opens with the banner and "New board" off.
+        const known = knownBoardLimits();
+        if (known.boards && list.value.data.length >= known.boards) setLimit(known.boards);
         setSavedIn(new Set(where.board_ids));
         if (where.board_ids.length > 0) setSaved((p) => new Set(p).add(t.portfolioImageId));
         setSuggested(suggestion.board_id);
         setReason(suggestion.reason);
         setLoading(false);
         // One tap saves only a photo that is on no board yet; otherwise the sheet shows where.
-        if (suggestion.board_id && where.board_ids.length === 0) {
+        const pick = list.value.data.find((b) => b.id === suggestion.board_id);
+        const pickFull = !!known.items && !!pick && pick.item_count >= known.items;
+        if (suggestion.board_id && where.board_ids.length === 0 && !pickFull) {
           await saveTo(t, suggestion.board_id);
         }
       } catch (err) {
@@ -237,7 +266,7 @@ export function useSaveToBoard(
       );
       keys.current.release(action);
       setBoards((bs) => [board, ...bs]);
-      setCreatedName(board.name);
+      setCreated({ id: board.id, name: board.name });
       await saveTo(target, board.id);
     } catch (err) {
       fail(err, () => void create(name, roomType));
@@ -260,8 +289,9 @@ export function useSaveToBoard(
         .sort((a, b) => Number(b === suggested) - Number(a === suggested));
       if (ordered.length === 0) return;
       const names = fmt.boardNames(ordered.map(nameOf).filter(Boolean));
-      if (createdName && ordered.length === 1) {
-        toast(fmt.createdAndSaved(createdName));
+      // C-04 "Created inline": the new board is named even when another board holds it too.
+      if (created && savedIn.has(created.id)) {
+        toast(fmt.createdAndSaved(created.name));
         return;
       }
       const first = ordered[0]!;
@@ -280,19 +310,29 @@ export function useSaveToBoard(
     }
   }
 
+  const itemLimit = knownBoardLimits().items;
   const boardOptions = useMemo(
     () =>
-      boards.map((b): BoardOption => ({
-        id: b.id,
-        name: b.name,
-        itemCount: b.item_count,
-        roomLabel: b.room_type ? ROOM_LABEL[b.room_type] : null,
-        cover: coverOf(b),
-        thumbs: b.thumbs.map((th) => th.url),
-        hasItem: savedIn.has(b.id),
-        pending: pending.has(b.id),
-      })),
-    [boards, savedIn, pending],
+      boards.map((b): BoardOption => {
+        const hasItem = savedIn.has(b.id);
+        // A board holding this photo stays a checkbox so it can be unchecked.
+        const full = hasItem
+          ? undefined
+          : (fullAt.get(b.id) ??
+            (itemLimit !== undefined && b.item_count >= itemLimit ? itemLimit : undefined));
+        return {
+          id: b.id,
+          name: b.name,
+          itemCount: b.item_count,
+          roomLabel: b.room_type ? ROOM_LABEL[b.room_type] : null,
+          cover: coverOf(b),
+          thumbs: b.thumbs.map((th) => th.url),
+          full,
+          hasItem,
+          pending: pending.has(b.id),
+        };
+      }),
+    [boards, savedIn, pending, fullAt, itemLimit],
   );
   const byId = (id: string | null | undefined) => boardOptions.find((o) => o.id === id) ?? null;
   const room = target?.roomType

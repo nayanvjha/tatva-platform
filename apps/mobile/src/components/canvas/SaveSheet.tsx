@@ -1,4 +1,4 @@
-import { ChevronLeft, CircleAlert, Info, Lock, Plus } from 'lucide-react-native';
+import { ChevronLeft, CircleAlert, Info, Lock, Plus, WifiOff } from 'lucide-react-native';
 import { useState, type ReactNode } from 'react';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { color, radius, size, space } from '@/theme';
@@ -8,11 +8,12 @@ import { IconButton } from '../IconButton';
 import { BottomSheet } from '../Overlays';
 import { SearchField } from '../SearchField';
 import { Select, type SelectOption } from '../Select';
-import { Banner, Skeleton } from '../States';
+import { Banner } from '../States';
 import { Text } from '../Text';
 import { TextField } from '../TextField';
 import { BoardCard, type BoardCover } from './BoardCard';
 import { COPY, fmt } from './copy';
+import { useDelayedFlag } from './use-delayed';
 
 export interface BoardOption {
   id: string;
@@ -166,11 +167,20 @@ export function SaveSheet({
   const trimmed = name.trim();
   const nameError = touched && trimmed.length === 0 ? COPY['C04.nameEmpty'] : null;
   const sameName = boards.some((b) => b.name.trim().toLowerCase() === trimmed.toLowerCase());
+  // C-04 "Name missing": "Create and save" stays off while the name is empty; the line shows once
+  // the person has emptied the field, never only after a press.
   const submit = () => {
-    setTouched(true);
     if (trimmed.length === 0) return;
     onCreateBoard(trimmed, room);
   };
+  const openCreate = () => {
+    setName(defaultRoom?.label ?? '');
+    setRoom(defaultRoom?.value ?? null);
+    setTouched(false);
+    setView('creating');
+  };
+  // C-04 "Saving": three board-row skeletons, only once loading has lasted 300 ms.
+  const showSkeleton = useDelayedFlag(300, loading && shown !== 'guest' && shown !== 'first');
 
   // ------------------------------------------------------------------------------------------
   // Head: thumbnail, status, Done
@@ -278,17 +288,35 @@ export function SaveSheet({
   );
 
   const createOff = offline || boardLimitReached !== undefined;
+  const inline = shown !== 'first';
   const form = (
     <View style={styles.block}>
-      <TextField
-        label={COPY['C04.boardName']}
-        value={name}
-        onChangeText={setName}
-        maxLength={60}
-        showCounter
-        error={nameError}
-        helper={sameName && trimmed ? fmt.duplicateName(trimmed) : undefined}
-      />
+      <View style={styles.field}>
+        <TextField
+          label={COPY['C04.boardName']}
+          value={name}
+          onChangeText={(t) => {
+            setName(t);
+            setTouched(true);
+          }}
+          maxLength={60}
+          autoFocus={inline}
+          error={nameError}
+        />
+        {sameName && trimmed && !nameError ? (
+          <View style={styles.helper} testID="save-sheet-duplicate">
+            <Info
+              size={size.iconSm}
+              strokeWidth={size.iconStroke}
+              absoluteStrokeWidth
+              color={color.textTertiary}
+            />
+            <Text variant="caption" tone="tertiary" style={styles.flex}>
+              {fmt.duplicateName(trimmed)}
+            </Text>
+          </View>
+        ) : null}
+      </View>
       <Select
         label={COPY['C04.room']}
         value={room}
@@ -312,22 +340,24 @@ export function SaveSheet({
         label={COPY['C04.createAndSave']}
         loading={creating}
         loadingLabel={COPY['C04.creating']}
-        disabled={offline}
+        disabled={offline || trimmed.length === 0}
         reason={offline ? COPY['C04.offline.row'] : undefined}
         onPress={submit}
       />
-      <Button
-        label={COPY['C04.notNow']}
-        variant="tertiary"
-        disabled={creating}
-        onPress={first ? onClose : () => setView('list')}
-      />
+      {inline ? null : (
+        <Button
+          label={COPY['C04.notNow']}
+          variant="tertiary"
+          disabled={creating}
+          onPress={onClose}
+        />
+      )}
     </View>
   );
 
   const banners = (
     <>
-      {offline ? <Banner tone="warning" title={COPY['C04.offline.banner']} /> : null}
+      {offline ? <Banner tone="neutral" icon={WifiOff} title={COPY['C04.offline.banner']} /> : null}
       {boardLimitReached !== undefined ? (
         <Banner
           tone="warning"
@@ -362,10 +392,29 @@ export function SaveSheet({
     );
   } else if (loading) {
     body = (
-      <View style={styles.block} testID="save-sheet-loading">
-        <Skeleton lines={2} />
-        <Skeleton lines={2} />
-        <Skeleton lines={2} />
+      <View
+        style={styles.list}
+        testID="save-sheet-loading"
+        accessibilityLabel="Loading"
+        accessibilityState={{ busy: true }}
+      >
+        {showSkeleton
+          ? [0, 1, 2].map((i) => (
+              <View
+                key={i}
+                style={styles.skRow}
+                testID="save-sheet-row-skeleton"
+                importantForAccessibility="no-hide-descendants"
+                accessibilityElementsHidden
+              >
+                <View style={[styles.bone, styles.skCover]} />
+                <View style={styles.skText}>
+                  <View style={[styles.bone, styles.skLine, styles.skName]} />
+                  <View style={[styles.bone, styles.skLine, styles.skMeta]} />
+                </View>
+              </View>
+            ))
+          : null}
       </View>
     );
   } else if (shown === 'all') {
@@ -446,18 +495,13 @@ export function SaveSheet({
             </Text>
           ) : null}
           {recent.map((b) => rowFor(b))}
-          {offline ? (
-            <Text variant="caption" tone="tertiary" style={styles.reasonLine}>
-              {COPY['C04.offline.row']}
-            </Text>
-          ) : null}
           {view === 'creating' ? null : (
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={COPY['C04.newBoard']}
               accessibilityState={{ disabled: createOff }}
               disabled={createOff}
-              onPress={() => setView('creating')}
+              onPress={openCreate}
               style={[styles.createRow, createOff && styles.off]}
             >
               <View style={styles.plus}>
@@ -480,9 +524,6 @@ export function SaveSheet({
             disabled={offline}
           />
         ) : null}
-        <Text variant="caption" tone="tertiary" style={styles.reasonLine}>
-          {COPY['C04.footer.private']}
-        </Text>
       </>
     );
   }
@@ -544,4 +585,21 @@ const styles = StyleSheet.create({
     backgroundColor: color.bgSunken,
   },
   reasonLine: { paddingHorizontal: space[8] },
+  field: { gap: space[4] },
+  helper: { flexDirection: 'row', alignItems: 'center', gap: space[4] },
+  // C-04 board-row skeleton: the 56 cover square and two text lines, as BoardCard's row draws.
+  skRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space[12],
+    minHeight: size.row,
+    paddingVertical: space[4],
+    paddingHorizontal: space[8],
+  },
+  bone: { backgroundColor: color.bgSunken },
+  skCover: { width: space[56], height: space[56], borderRadius: radius.tile },
+  skText: { flex: 1, gap: space[8] },
+  skLine: { height: space[12], borderRadius: radius.tile },
+  skName: { width: '60%' },
+  skMeta: { width: '40%' },
 });

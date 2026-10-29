@@ -251,6 +251,30 @@ export function coverOf(card: Pick<BoardCard, 'cover'>) {
 }
 
 // ---------------------------------------------------------------------------------------------
+// Board limits as the server last stated them
+
+/**
+ * `limits.boards.boards_per_user` and `items_per_board` are not served to the app (no flag or
+ * settings read carries them), so the save sheet learns each one from the `details.limit` of a
+ * BOARD_LIMIT_REACHED or BOARD_ITEM_LIMIT_REACHED answer and applies it on every later open in
+ * this session. The API stays the judge: a stale number only changes what the sheet draws first.
+ */
+const learntLimits: { boards?: number; items?: number } = {};
+
+export function learnBoardLimit(kind: 'boards' | 'items', limit: number): void {
+  if (Number.isInteger(limit) && limit > 0) learntLimits[kind] = limit;
+}
+
+export function knownBoardLimits(): Readonly<{ boards?: number; items?: number }> {
+  return learntLimits;
+}
+
+function forgetBoardLimits(): void {
+  delete learntLimits.boards;
+  delete learntLimits.items;
+}
+
+// ---------------------------------------------------------------------------------------------
 // GET /app/flags
 
 const FLAGS_OFF: AppFlags = { canvas: false, boards: false, canvas_prefs: false, ai: false };
@@ -291,8 +315,9 @@ export function currentAppFlags(): AppFlags {
   return flags;
 }
 
-/** Tests only: forget the answer. */
+/** Tests only: forget the answer (and any board limits learnt from the server). */
 export function resetAppFlags(): void {
+  forgetBoardLimits();
   flags = FLAGS_OFF;
   loaded = false;
   inflight = null;

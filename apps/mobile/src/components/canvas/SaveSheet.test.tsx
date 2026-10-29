@@ -221,10 +221,13 @@ describe('SaveSheet creating a board', () => {
     expect(base.onCreateBoard).toHaveBeenCalledWith('Our bedroom', 'bedroom');
   });
 
-  it("refuses an empty name with the prompt's line, and does not create", () => {
-    wrap(<SaveSheet {...base} boards={[]} suggestedBoard={null} />);
-    fireEvent.press(screen.getByRole('button', { name: 'Create and save' }));
+  it("an emptied name shows the prompt's line and Create and save stays off", () => {
+    wrap(<SaveSheet {...base} boards={[]} suggestedBoard={null} defaultRoom={rooms[0]} />);
+    fireEvent.changeText(screen.getByDisplayValue('Bedroom'), '');
     expect(screen.getByText('Give the board a name. A room or a home works well.')).toBeTruthy();
+    const create = screen.getByRole('button', { name: 'Create and save' });
+    expect(create.props.accessibilityState).toMatchObject({ disabled: true });
+    fireEvent.press(create);
     expect(base.onCreateBoard).not.toHaveBeenCalled();
   });
 
@@ -236,8 +239,8 @@ describe('SaveSheet creating a board', () => {
     expect(screen.getByText('You already have a board called Kitchen.')).toBeTruthy();
     fireEvent.press(screen.getByRole('button', { name: 'Create and save' }));
     expect(base.onCreateBoard).toHaveBeenCalledWith('Kitchen', null);
-    fireEvent.press(screen.getByRole('button', { name: 'Not now' }));
-    expect(screen.getByRole('button', { name: 'New board' })).toBeTruthy();
+    // The inline form has no "Not now" (C-04 Inline create); that is the first-save form only.
+    expect(screen.queryByRole('button', { name: 'Not now' })).toBeNull();
   });
 
   it('shows "Creating" and cannot be closed while it creates', () => {
@@ -270,7 +273,7 @@ describe('SaveSheet for a guest and offline', () => {
   it('connection dropped while open: a banner, every row disabled with its reason', () => {
     wrap(<SaveSheet {...base} offline />);
     expect(screen.getByText("You're offline. Changes will need a connection.")).toBeTruthy();
-    expect(screen.getByText('Saving needs a connection.')).toBeTruthy();
+    expect(screen.queryByText('Saving needs a connection.')).toBeNull();
     fireEvent.press(row('Kitchen'));
     expect(base.onSave).not.toHaveBeenCalled();
     expect(
