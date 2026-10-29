@@ -1,0 +1,135 @@
+import {
+  AdaptResult,
+  DesignLibrary,
+  DesignProject,
+  DesignProjectList,
+  DesignStatus,
+  DesignVersionList,
+  ShareDesignResult,
+  SharedDesign,
+  type CreateDesignProject,
+  type DesignScene,
+  type DesignVisibility,
+} from '@tatva/contracts';
+import { IdempotencyKeys } from '@tatva/core';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { z } from 'zod';
+import { api } from './api';
+
+/**
+ * The app's design studio data layer (26-AI-DESIGN-PLATFORM doc 03 §5). Every route but
+ * `GET /design/status` answers 404 while `features.design_studio` is off; the app asks status
+ * first and never shows an entry while it is off. The scene is edited on the phone with the same
+ * engine the server runs (`@tatva/design`); the server re-validates every save.
+ */
+
+const NoContent = z.undefined();
+const enc = encodeURIComponent;
+const createKeys = new IdempotencyKeys();
+
+export const designApi = {
+  status: () => api.request('/design/status', { schema: DesignStatus }),
+  library: () => api.request('/design/library', { schema: DesignLibrary }),
+  list: () => api.request('/design/projects', { schema: DesignProjectList, screenId: 'DS-01' }),
+  get: (id: string) => api.request(`/design/projects/${enc(id)}`, { schema: DesignProject }),
+  create: async (body: CreateDesignProject) => {
+    const action = `design-create:${body.title}:${body.source_idea_id ?? ''}`;
+    const created = await api.request('/design/projects', {
+      method: 'POST',
+      body,
+      schema: DesignProject,
+      idempotencyKey: createKeys.keyFor(action),
+      screenId: 'DS-02',
+    });
+    createKeys.release(action);
+    return created;
+  },
+  save: (id: string, baseVersion: number, scene: DesignScene) =>
+    api.request(`/design/projects/${enc(id)}/scene`, {
+      method: 'PUT',
+      body: { base_version: baseVersion, scene },
+      schema: DesignProject,
+    }),
+  versions: (id: string) =>
+    api.request(`/design/projects/${enc(id)}/versions`, { schema: DesignVersionList }),
+  adapt: (id: string, ideaId?: string | null) =>
+    api.request(`/design/projects/${enc(id)}/adapt`, {
+      method: 'POST',
+      body: ideaId ? { idea_id: ideaId } : {},
+      schema: AdaptResult,
+    }),
+  share: (id: string, visibility: DesignVisibility) =>
+    api.request(`/design/projects/${enc(id)}/share`, {
+      method: 'PUT',
+      body: { visibility },
+      schema: ShareDesignResult,
+    }),
+  shared: (token: string) => api.request(`/design/shared/${enc(token)}`, { schema: SharedDesign }),
+  remove: (id: string) =>
+    api.request(`/design/projects/${enc(id)}`, { method: 'DELETE', schema: NoContent }),
+};
+
+let known: boolean | null = null;
+
+/** Whether the design studio is on. Off until the answer arrives; a failure keeps it off. */
+export function useDesignEnabled(): boolean | null {
+  const [enabled, setEnabled] = useState<boolean | null>(known);
+  useEffect(() => {
+    let live = true;
+    designApi
+      .status()
+      .then((s) => {
+        known = s.enabled;
+        if (live) setEnabled(s.enabled);
+      })
+      .catch(() => {
+        if (live) setEnabled(known ?? false);
+      });
+    return () => {
+      live = false;
+    };
+  }, []);
+  return enabled;
+}
+
+/** Test hook: forget the cached switch. */
+export function resetDesignStatus(): void {
+  known = null;
+}
+
+/**
+ * Loads once per `key` and again on `reload()`. State is set only in the promise callbacks.
+ * `load` is read when `key` or the attempt changes, so it may be an inline arrow.
+ */
+export function useLoad<T>(load: () => Promise<T>, key: string) {
+  const [data, setData] = useState<T | null>(null);
+  const [error, setError] = useState<unknown>(null);
+  const [attempt, setAttempt] = useState(0);
+  const loader = useRef(load);
+  useEffect(() => {
+    loader.current = load;
+  });
+  useEffect(() => {
+    let live = true;
+    loader.current().then(
+      (d) => {
+        if (!live) return;
+        setError(null);
+        setData(d);
+      },
+      (e: unknown) => {
+        if (live) setError(e);
+      },
+    );
+    return () => {
+      live = false;
+    };
+  }, [key, attempt]);
+  const reload = useCallback(() => setAttempt((a) => a + 1), []);
+  return { data, error, reload, setData };
+}
+
+/** Link holders open this address in the app (a web page for it is a later phase, doc 07). */
+export function shareLink(token: string): string {
+  return `tatva://design/shared/${token}`;
+}

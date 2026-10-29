@@ -147,6 +147,9 @@ importers:
       '@tatva/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@tatva/design':
+        specifier: workspace:*
+        version: link:../../packages/design
       '@tatva/tokens':
         specifier: workspace:*
         version: link:../../packages/tokens

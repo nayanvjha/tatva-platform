@@ -66,6 +66,7 @@ import { IdeaActionBar } from './IdeaActionBar';
 import { IdeaStrip, type StripItem } from './IdeaStrips';
 import { MakerCard } from './MakerCard';
 import { RelatedRail } from './RelatedRail';
+import { AdaptToRoom } from '@/components/design/AdaptToRoom';
 import { track } from '@/lib/analytics';
 
 const SCREEN = 'C-02';
@@ -521,6 +522,7 @@ export function IdeaScreen({ id, depth = 1 }: { id: string; depth?: number }) {
           />
           <IdeaStrip title={DETAIL.fromMaker(first)} testID="idea-maker-strip" items={makerStrip} />
         </View>
+        <AdaptToRoom ideaId={idea.id} own={own} />
         <RelatedRail id={idea.id} depth={depth} />
       </ScrollView>
 
