@@ -19503,6 +19503,12 @@
                       "client_msg_id"
                     ],
                     "additionalProperties": false
+                  },
+                  "origin": {
+                    "type": "string",
+                    "enum": [
+                      "idea"
+                    ]
                   }
                 },
                 "required": [

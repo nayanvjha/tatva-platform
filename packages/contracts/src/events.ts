@@ -160,6 +160,21 @@ export const CLIENT_EVENT_PROPS = {
   ideas_search_submitted: z
     .object({ chip_count: count, text_length: z.number().int().min(0).max(100) })
     .strict(),
+  /**
+   * A2 (D-A2-04): the study's names. The filter sheet's selection as counts per group, never the
+   * values; the end of a feed or a search as the number of pages read.
+   */
+  ideas_filter_applied: z
+    .object({
+      room_count: count,
+      style_count: count,
+      trade_count: z.number().int().min(0).max(1),
+      area_count: count,
+      pairs_only: z.boolean(),
+      with_text: z.boolean(),
+    })
+    .strict(),
+  ideas_end_reached: z.object({ scope: z.enum(['feed', 'search']), pages: count }).strict(),
   board_opened: z.object({ board_id: id, item_count: count }).strict(),
   prefs_set: z
     .object({
@@ -434,6 +449,8 @@ export const SERVER_EVENT_PROPS = {
       locality_id: id.nullable(),
       is_new_conversation: z.boolean(),
       attachment_count: count,
+      /** A2 (D-A2-05): set only when M-03 was opened from an idea (C-02). */
+      origin: z.enum(['idea']).optional(),
     })
     .strict(),
   /** P9: a message was stored (a replay does not fire). No body, length or content flag. */
@@ -716,4 +733,6 @@ export const EVENT_SCHEMA_VERSION: Readonly<Record<ClientEventName | ServerEvent
   ho_onboarding_step_completed: 2,
   error_shown: 2,
   lead_submitted: 2,
+  // D-A2-05: optional `origin`.
+  enquiry_created: 2,
 };

@@ -128,6 +128,27 @@ describe('POST /conversations (ENQUIRY-002, 003, E2E-20)', () => {
     expect(events.map((e) => e.props.is_new_conversation)).toEqual([true, false]);
   });
 
+  it('records an enquiry started from an idea as origin idea on the event only (D-A2-05)', async () => {
+    await k
+      .start(ho.token, {
+        ...k.enquiryBody(pro.proId, 'Saw this kitchen in Ideas, can you do something similar?'),
+        origin: 'idea',
+      })
+      .expect(200);
+    const events = await h.db.sql<{ props: Record<string, unknown>; schema_version: number }[]>`
+      SELECT props, schema_version FROM analytics_events
+       WHERE entity_id = ${conversationId} AND name = 'enquiry_created' ORDER BY occurred_at`;
+    expect(events.map((e) => e.props.origin ?? null)).toEqual([null, null, 'idea']);
+    expect(events.at(-1)!.schema_version).toBe(2);
+    const bad = await k
+      .start(ho.token, {
+        ...k.enquiryBody(pro.proId, 'Another detail for the same room.'),
+        origin: 'ad',
+      })
+      .expect(400);
+    expect(errorOf(bad.body).code).toBe('VALIDATION_FAILED');
+  });
+
   it('checks the first message and the target (D-P9-05, D-P9-10)', async () => {
     const short = await k.start(ho.token, k.enquiryBody(pro.proId, 'Too short')).expect(400);
     expect(errorOf(short.body)).toMatchObject({ code: 'VALIDATION_FAILED', details: { min: 20 } });

@@ -380,3 +380,11 @@ Records every contract change with date and reason (08 §1.18).
   (D-70-3 over the sources that answered). `HOME_CONTINUE_LIMITS`.
 - A new route, not new keys: `HomeFeed`, `AppFlags` and `Badges` are unchanged because installed builds
   parse them strictly (D-FO-06, D-A1-01). The generated document adds one path and one schema only.
+
+## 0.36.0 (29 October 2026, A2 Canvas and Ideas close-out, Part 9)
+
+- `CreateConversation.origin` (optional, `'idea'` only): set by M-03 when it was opened from C-02, copied
+  to the `enquiry_created` event (schema version 2). Request only; no response shape changes (D-A2-05,
+  D-FO-06).
+- Client events `ideas_filter_applied` (counts per filter group, `pairs_only`, `with_text`) and
+  `ideas_end_reached` (`scope` feed or search, `pages`), under the Ideas study's names (D-A2-04).

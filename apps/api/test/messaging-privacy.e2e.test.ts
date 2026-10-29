@@ -35,7 +35,15 @@ const CANARY = {
 const MARKS = ['canary-', 'canarylinkpwd', '9876543210'];
 
 const keys = (o: object) => Object.keys(o).sort();
-const shapeKeys = (schema: { shape: object }) => keys(schema.shape);
+/** Every required prop; an optional one (e.g. `enquiry_created.origin`, D-A2-05) only when sent. */
+const shapeKeys = (schema: { shape: object }, sent: object) =>
+  keys(
+    Object.fromEntries(
+      Object.entries(schema.shape as Record<string, { isOptional: () => boolean }>).filter(
+        ([k, v]) => !v.isOptional() || k in sent,
+      ),
+    ),
+  );
 
 describe('messaging privacy (P9.12-3, SEC-12)', () => {
   it('server events carry exactly their documented props and no text', async () => {
@@ -69,7 +77,7 @@ describe('messaging privacy (P9.12-3, SEC-12)', () => {
       const schema = SERVER_EVENT_PROPS[row.name as keyof typeof SERVER_EVENT_PROPS];
       expect({ name: row.name, keys: keys(row.props) }).toEqual({
         name: row.name,
-        keys: shapeKeys(schema),
+        keys: shapeKeys(schema, row.props),
       });
     }
 
@@ -97,7 +105,7 @@ describe('messaging privacy (P9.12-3, SEC-12)', () => {
       viewer_role: 'homeowner',
       is_read_only: false,
     };
-    expect(keys(props)).toEqual(shapeKeys(CLIENT_EVENT_PROPS.conversation_opened));
+    expect(keys(props)).toEqual(shapeKeys(CLIENT_EVENT_PROPS.conversation_opened, props));
     const event = (p: object) => ({
       event_id: randomUUID(),
       name: 'conversation_opened',

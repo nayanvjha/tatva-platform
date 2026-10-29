@@ -283,6 +283,8 @@ export const CreateConversation = z
     first_message: z
       .object({ body: z.string().trim().min(1).max(4000), client_msg_id: id, file_ids: noFiles })
       .strict(),
+    /** A2 (D-A2-05): where M-03 was opened from; analytics only, never shown. */
+    origin: z.enum(['idea']).optional(),
   })
   .strict();
 export type CreateConversation = z.infer<typeof CreateConversation>;

@@ -102,7 +102,7 @@ const NOT_BUILT = new Set([
   'pro_unsaved',
   'ho_onboarding_completed',
 ]);
-/** Recorded additions beyond 13: MVP-D-040 screen views, MB-7 Canvas, Ideas and Boards. */
+/** Recorded additions beyond 13: MVP-D-040 screen views, MB-7 Canvas, Ideas and Boards, A2 Ideas (D-A2-04). */
 const ADDITIONS = new Set([
   'screen_viewed',
   'canvas_feed_viewed',
@@ -118,6 +118,8 @@ const ADDITIONS = new Set([
   'shared_board_opened',
   'idea_impression',
   'ideas_search_results',
+  'ideas_filter_applied',
+  'ideas_end_reached',
 ]);
 
 const registered = [...CLIENT_EVENT_NAMES, ...SERVER_EVENT_NAMES] as string[];

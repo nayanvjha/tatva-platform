@@ -313,6 +313,7 @@ export class ConversationsService {
       locality_id: row.locality?.id ?? null,
       is_new_conversation: outcome.action === 'create',
       attachment_count: 0,
+      ...(body.origin ? { origin: body.origin } : {}),
     });
     const message = toMessage(await loadMessage(tx, messageId), me);
     return {
