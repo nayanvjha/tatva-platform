@@ -99,6 +99,8 @@ export function PlanView({
           const o = scene.objects.find((x) => x.id === d.id);
           if (o && Math.hypot(d.x - o.x_mm, d.y - o.y_mm) > 10) onMove?.(d.id, d.x, d.y);
         },
+        // Keep a drag once it has started; otherwise let the screen's scroll take over.
+        onResponderTerminationRequest: () => drag === null,
         onResponderTerminate: () => setDrag(null),
       }
     : {};
