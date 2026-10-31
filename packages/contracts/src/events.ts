@@ -535,6 +535,24 @@ export const SERVER_EVENT_PROPS = {
   board_shared: z.object({ board_id: id, conversation_id: id }).strict(),
   /** MB-3: a recipient opened a shared board (B-06). */
   shared_board_opened: z.object({ board_id: id, conversation_id: id }).strict(),
+  /** A3 (D-A3-19): the owner stopped sharing a board in one conversation. */
+  board_share_revoked: z.object({ board_id: id, conversation_id: id }).strict(),
+  /** A3 (D-A3-19): the kind only, never the note text or the swatch name. */
+  board_item_removed: z
+    .object({
+      board_id: id,
+      kind: z.enum([
+        'idea',
+        'product',
+        'ai_design',
+        'own_photo',
+        'note',
+        'colour_swatch',
+        'material_swatch',
+        'label',
+      ]),
+    })
+    .strict(),
   /**
    * MB-7 (21/12 M-03 denominator): one row per Ideas feed page served, never per tile. Counts and
    * booleans only. `cursor_depth` is 0 for the first page.
@@ -646,6 +664,8 @@ export const SERVER_EVENT_ENTITY: Record<ServerEventName, string | null> = {
   board_item_added: 'board_id',
   board_shared: 'board_id',
   shared_board_opened: 'board_id',
+  board_share_revoked: 'board_id',
+  board_item_removed: 'board_id',
   idea_impression: null,
   ideas_search_results: null,
   admin_login: null,
@@ -698,6 +718,8 @@ export const SERVER_EVENT_ACTOR: Record<
   board_item_added: 'user',
   board_shared: 'user',
   shared_board_opened: 'user',
+  board_share_revoked: 'user',
+  board_item_removed: 'user',
   /** `viewer`: guests read Ideas too; a guest row stores no user id. */
   idea_impression: 'viewer',
   ideas_search_results: 'viewer',

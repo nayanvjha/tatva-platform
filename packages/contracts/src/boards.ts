@@ -250,6 +250,20 @@ export const SaveSuggestion = z
   .strict();
 export type SaveSuggestion = z.infer<typeof SaveSuggestion>;
 
+/**
+ * B-01 and C-04 limits before a refusal (A3, D-A3-01): the caller's live board count against
+ * `limits.boards.boards_per_user`, and the per-board caps from the same setting. Own counts only.
+ */
+export const BoardLimits = z
+  .object({
+    boards: z.object({ used: z.number().int().min(0), limit: z.number().int().min(1) }).strict(),
+    items_per_board: z.number().int().min(1),
+    notes_per_board: z.number().int().min(1),
+    note_length: z.number().int().min(1),
+  })
+  .strict();
+export type BoardLimits = z.infer<typeof BoardLimits>;
+
 /** Where one portfolio image already sits among the caller's boards (C-04 "Already on this board"). */
 export const SavedInQuery = z.object({ portfolio_image_id: id }).strict();
 export type SavedInQuery = z.infer<typeof SavedInQuery>;

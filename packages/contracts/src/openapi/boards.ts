@@ -4,6 +4,7 @@ import {
   AddBoardItemResult,
   BoardDetail,
   BoardItem,
+  BoardLimits,
   BoardList,
   BoardsQuery,
   CreateBoard,
@@ -39,6 +40,7 @@ export function registerBoards(registry: OpenAPIRegistry, { error, requestIdHead
   const shares = registry.register('ShareList', ShareList);
   const suggestion = registry.register('SaveSuggestion', SaveSuggestion);
   const savedIn = registry.register('SavedIn', SavedIn);
+  const limits = registry.register('BoardLimits', BoardLimits);
 
   const tags = ['Boards'];
   const session = [{ session: [] }];
@@ -105,6 +107,16 @@ export function registerBoards(registry: OpenAPIRegistry, { error, requestIdHead
     security: session,
     request: { query: SavedInQuery },
     responses: { 200: ok('Board ids', savedIn), ...common },
+  });
+
+  registry.registerPath({
+    method: 'get',
+    path: '/boards/limits',
+    operationId: 'boardLimits',
+    summary: "The caller's board count and the board limits, before a refusal (B-01, C-04)",
+    tags,
+    security: session,
+    responses: { 200: ok('Own count and limits', limits), ...common },
   });
 
   registry.registerPath({

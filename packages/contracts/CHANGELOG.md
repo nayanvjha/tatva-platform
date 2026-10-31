@@ -388,3 +388,15 @@ Records every contract change with date and reason (08 §1.18).
   D-FO-06).
 - Client events `ideas_filter_applied` (counts per filter group, `pairs_only`, `with_text`) and
   `ideas_end_reached` (`scope` feed or search, `pages`), under the Ideas study's names (D-A2-04).
+
+## 0.37.0 (31 October 2026, A3 Moodboards close-out, Part 10)
+
+- `GET /boards/limits` (member, readable while suspended, 404 while `features.boards` is off):
+  `BoardLimits` with the caller's live board count against `boards_per_user`, and `items_per_board`,
+  `notes_per_board`, `note_length` from `limits.boards`. B-01 and C-04 show "full" before a refusal
+  (D-A3-01; closes the API side of D-A2-20).
+- A new route, not new keys: `BoardCard`, `BoardDetail`, `SharedBoardDetail` and `BoardCardPayload` are
+  unchanged because installed builds parse them strictly (D-FO-06). The generated document adds one
+  path and one schema only.
+- Server events `board_share_revoked` (`board_id`, `conversation_id`) and `board_item_removed`
+  (`board_id`, `kind`), version 1, user actor (D-A3-19). No board name, note text or swatch name.

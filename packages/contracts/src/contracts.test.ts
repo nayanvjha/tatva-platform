@@ -73,7 +73,7 @@ describe('schemas', () => {
 });
 
 describe('openapi', () => {
-  it('generates a 3.1 document with the P1, P6, P7, P8, P9, P10, P11, MB-2, MB-3, MB-4, MB-5, P14 and A1 paths', () => {
+  it('generates a 3.1 document with the P1, P6, P7, P8, P9, P10, P11, MB-2, MB-3, MB-4, MB-5, P14, A1 and A3 paths', () => {
     const doc = buildOpenApiDocument();
     expect(doc.openapi).toBe('3.1.0');
     expect(Object.keys(doc.paths ?? {}).sort()).toEqual([
@@ -104,6 +104,7 @@ describe('openapi', () => {
       '/blocks',
       '/blocks/{userId}',
       '/boards',
+      '/boards/limits',
       '/boards/saved-in',
       '/boards/suggestion',
       '/boards/{id}',

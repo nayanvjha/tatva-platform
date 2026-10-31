@@ -10482,6 +10482,48 @@
         ],
         "additionalProperties": false
       },
+      "BoardLimits": {
+        "type": "object",
+        "properties": {
+          "boards": {
+            "type": "object",
+            "properties": {
+              "used": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "limit": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "required": [
+              "used",
+              "limit"
+            ],
+            "additionalProperties": false
+          },
+          "items_per_board": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "notes_per_board": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "note_length": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "boards",
+          "items_per_board",
+          "notes_per_board",
+          "note_length"
+        ],
+        "additionalProperties": false
+      },
       "IdeaList": {
         "type": "object",
         "properties": {
@@ -22389,6 +22431,94 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SavedIn"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Signed out",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Boards off, or not the caller's board",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/boards/limits": {
+      "get": {
+        "operationId": "boardLimits",
+        "summary": "The caller's board count and the board limits, before a refusal (B-01, C-04)",
+        "tags": [
+          "Boards"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Own count and limits",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BoardLimits"
                 }
               }
             }
