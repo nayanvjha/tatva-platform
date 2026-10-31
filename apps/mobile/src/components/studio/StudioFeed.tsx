@@ -1,0 +1,335 @@
+import {
+  RoomType,
+  type StudioCategory,
+  type StudioDesign,
+  type Style,
+} from '@tatva/contracts';
+import { ROOM_LABEL } from '@tatva/core';
+import { router } from 'expo-router';
+import { SlidersHorizontal } from 'lucide-react-native';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { track } from '@/lib/analytics';
+import { NetworkError } from '@/lib/api';
+import { useAppFlags } from '@/lib/boards';
+import { ideasApi, tileUri } from '@/lib/ideas';
+import { studioApi, type StudioQuery } from '@/lib/studio';
+import { color, radius, size, space } from '@/theme';
+import { Button } from '../Button';
+import { FilterChips } from '../canvas/FilterChips';
+import { IdeaTile } from '../canvas/IdeaTile';
+import { MasonryGrid, type MasonryItem, type MasonryStatus } from '../canvas/MasonryGrid';
+import { useSaveToBoard } from '../canvas/SaveToBoard';
+import { shortName } from '../ideas/IdeasFeed';
+import { BottomSheet } from '../Overlays';
+import { Text } from '../Text';
+import { STUDIO } from './copy';
+
+const ALL = '__all';
+const ROOM_CHIPS = RoomType.options.map((r) => ({ id: r, label: ROOM_LABEL[r] }));
+
+/**
+ * ST-01 Studio feed (28-DESIGN-STUDIO doc 08): an intro line, the Studio category chips ("All"
+ * first), a Filters sheet for room and style, and the MasonryGrid of designs from
+ * `GET /studio/designs` with its signed cursor. A tile opens ST-02; its bookmark saves the source
+ * photo to a board through C-04 (DS-04) while `features.boards` is on. Seed designs carry the
+ * "Sample" tag. A filter change starts again from the first page; an answer for an older filter
+ * set is dropped.
+ */
+export function StudioFeed() {
+  const flags = useAppFlags();
+  const [categories, setCategories] = useState<StudioCategory[]>([]);
+  const [styles, setStyles] = useState<Style[]>([]);
+  const [category, setCategory] = useState<string | null>(null);
+  const [rooms, setRooms] = useState<RoomType[]>([]);
+  const [styleSlugs, setStyleSlugs] = useState<string[]>([]);
+  const [draftRooms, setDraftRooms] = useState<RoomType[]>([]);
+  const [draftStyles, setDraftStyles] = useState<string[]>([]);
+  const [sheet, setSheet] = useState(false);
+  const [items, setItems] = useState<StudioDesign[]>([]);
+  const [cursor, setCursor] = useState<string | null>(null);
+  const [status, setStatus] = useState<MasonryStatus>('loading');
+  const [offline, setOffline] = useState(false);
+  const seq = useRef(0);
+  const loadingMore = useRef(false);
+  const saver = useSaveToBoard('/studio');
+
+  const query: StudioQuery = useMemo(
+    () => ({ category, rooms, styles: styleSlugs }),
+    [category, rooms, styleSlugs],
+  );
+
+  useEffect(() => {
+    void studioApi.categories().then(
+      (c) => setCategories(c.data),
+      () => setCategories([]),
+    );
+    void ideasApi.styles().then(
+      (s) => setStyles(s.data),
+      () => setStyles([]),
+    );
+  }, []);
+
+  /** Bumped by a retry, so the first page reloads even when the query did not change. */
+  const [reloadKey, setReloadKey] = useState(0);
+
+  /** A filter change or a retry starts again from the skeleton (set in the event, not the effect). */
+  const restart = useCallback(() => {
+    loadingMore.current = false;
+    setStatus('loading');
+    setItems([]);
+    setCursor(null);
+  }, []);
+  const retryFirst = () => {
+    restart();
+    setReloadKey((k) => k + 1);
+  };
+
+  useEffect(() => {
+    const mine = ++seq.current;
+    studioApi.list(query).then(
+      (page) => {
+        if (mine !== seq.current) return;
+        setItems(page.data);
+        setCursor(page.next_cursor);
+        setOffline(false);
+        setStatus(page.data.length === 0 ? 'empty' : page.next_cursor ? 'loaded' : 'end');
+      },
+      (err: unknown) => {
+        if (mine !== seq.current) return;
+        setOffline(err instanceof NetworkError);
+        setStatus('error');
+      },
+    );
+  }, [query, reloadKey]);
+
+  const more = useCallback(() => {
+    if (!cursor || loadingMore.current || status !== 'loaded') return;
+    const mine = seq.current;
+    loadingMore.current = true;
+    studioApi.list(query, cursor).then(
+      (page) => {
+        loadingMore.current = false;
+        if (mine !== seq.current) return;
+        // A stable keyset never repeats; dropping a repeat anyway keeps the grid's keys unique.
+        setItems((shown) => {
+          const seen = new Set(shown.map((d) => d.id));
+          return [...shown, ...page.data.filter((d) => !seen.has(d.id))];
+        });
+        setCursor(page.next_cursor);
+        setStatus(page.next_cursor ? 'loaded' : 'end');
+      },
+      (err: unknown) => {
+        loadingMore.current = false;
+        if (mine !== seq.current) return;
+        setOffline(err instanceof NetworkError);
+        setStatus('error');
+      },
+    );
+  }, [cursor, query, status]);
+
+  const applied = (next: { category: string | null; rooms: RoomType[]; styles: string[] }) =>
+    track(
+      'studio_filter_applied',
+      {
+        category_set: next.category !== null,
+        room_count: next.rooms.length,
+        style_count: next.styles.length,
+      },
+      'ST-01',
+    );
+
+  const pickCategory = (id: string) => {
+    const next = id === ALL || id === category ? null : id;
+    if (next === category) return;
+    restart();
+    setCategory(next);
+    applied({ category: next, rooms, styles: styleSlugs });
+  };
+
+  const openSheet = () => {
+    setDraftRooms(rooms);
+    setDraftStyles(styleSlugs);
+    setSheet(true);
+  };
+  const applySheet = () => {
+    setSheet(false);
+    restart();
+    setRooms(draftRooms);
+    setStyleSlugs(draftStyles);
+    applied({ category, rooms: draftRooms, styles: draftStyles });
+  };
+  const clearFilters = () => {
+    restart();
+    setRooms([]);
+    setStyleSlugs([]);
+    setDraftRooms([]);
+    setDraftStyles([]);
+    setSheet(false);
+  };
+  const toggle = <T extends string>(list: readonly T[], id: T): T[] =>
+    list.includes(id) ? list.filter((v) => v !== id) : [...list, id];
+
+  const filterCount = rooms.length + styleSlugs.length;
+  const categoryName = categories.find((c) => c.slug === category)?.name;
+  const saveOpen = saver.open;
+  const saved = saver.saved;
+
+  const grid: MasonryItem[] = useMemo(
+    () =>
+      items.map((d) => ({
+        id: d.id,
+        aspect:
+          d.idea.image.width && d.idea.image.height ? d.idea.image.width / d.idea.image.height : 1,
+        render: ({ width }) => (
+          <IdeaTile
+            image={{
+              uri: tileUri(d.idea.image),
+              width: d.idea.image.width ?? 4,
+              height: d.idea.image.height ?? 3,
+              placeholderHash: d.idea.image.placeholder_hash,
+            }}
+            room={d.title}
+            professional={shortName(d.idea.professional.display_name)}
+            sample={d.is_seed || d.idea.is_sample}
+            width={width}
+            onPress={() => {
+              track('studio_design_opened', { design_id: d.id, from: 'feed' }, 'ST-01');
+              router.push(`/studio/${d.id}`);
+            }}
+            onSave={
+              flags.boards
+                ? () =>
+                    saveOpen({
+                      portfolioImageId: d.idea.id,
+                      roomType: d.idea.room_type,
+                      imageUrl: tileUri(d.idea.image),
+                      title: d.title,
+                    })
+                : undefined
+            }
+            saved={saved.has(d.idea.id)}
+          />
+        ),
+      })),
+    [items, flags.boards, saveOpen, saved],
+  );
+
+  const header = (
+    <View style={s.header}>
+      <Text variant="body" tone="secondary" style={s.intro}>
+        {STUDIO.intro}
+      </Text>
+      <FilterChips
+        variant="room"
+        group={STUDIO.categories}
+        chips={[{ id: ALL, label: STUDIO.all }, ...categories.map((c) => ({ id: c.slug, label: c.name }))]}
+        selected={[category ?? ALL]}
+        onToggle={pickCategory}
+      />
+      <View style={s.filterRow}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={filterCount > 0 ? STUDIO.filtersCount(filterCount) : STUDIO.filters}
+          onPress={openSheet}
+          style={({ pressed }) => [s.filterButton, pressed && s.pressed]}
+          testID="studio-filters"
+        >
+          <SlidersHorizontal
+            size={size.iconSm}
+            strokeWidth={size.iconStroke}
+            absoluteStrokeWidth
+            color={color.textPrimary}
+          />
+          <Text variant="label">
+            {filterCount > 0 ? STUDIO.filtersCount(filterCount) : STUDIO.filters}
+          </Text>
+        </Pressable>
+        {filterCount > 0 ? (
+          <Pressable accessibilityRole="button" onPress={clearFilters} hitSlop={space[12]}>
+            <Text variant="label" tone="link">
+              {STUDIO.clear}
+            </Text>
+          </Pressable>
+        ) : null}
+      </View>
+    </View>
+  );
+
+  return (
+    <View style={s.flex}>
+      <MasonryGrid
+        items={grid}
+        status={status}
+        listLabel={categoryName ? STUDIO.listFor(categoryName) : STUDIO.list}
+        header={header}
+        offline={offline}
+        onEndReached={more}
+        onRetry={items.length > 0 ? more : retryFirst}
+        emptyVariant="empty"
+        emptyReason="no_results"
+        filtered={category !== null || filterCount > 0}
+        onEmptyAction={() => {
+          clearFilters();
+          setCategory(null);
+        }}
+      />
+      <BottomSheet
+        visible={sheet}
+        onClose={() => setSheet(false)}
+        title={STUDIO.filters}
+        footer={<Button label={STUDIO.apply} onPress={applySheet} />}
+      >
+        <View style={s.sheet}>
+          <Text variant="title3">{STUDIO.rooms}</Text>
+          <FilterChips
+            variant="room"
+            wrap
+            chips={ROOM_CHIPS}
+            selected={draftRooms}
+            onToggle={(id) => setDraftRooms((r) => toggle(r, id as RoomType))}
+          />
+          {styles.length > 0 ? (
+            <>
+              <Text variant="title3">{STUDIO.styles}</Text>
+              <FilterChips
+                variant="style"
+                wrap
+                maxSelected={2}
+                chips={styles.map((st) => ({ id: st.slug, label: st.name }))}
+                selected={draftStyles}
+                onToggle={(id) => setDraftStyles((st) => toggle(st, id))}
+              />
+            </>
+          ) : null}
+        </View>
+      </BottomSheet>
+      {saver.sheet}
+    </View>
+  );
+}
+
+const s = StyleSheet.create({
+  flex: { flex: 1 },
+  header: { gap: space[12], paddingBottom: space[16] },
+  intro: { paddingHorizontal: size.gutter },
+  filterRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space[16],
+    paddingHorizontal: size.gutter,
+  },
+  filterButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space[8],
+    minHeight: size.target,
+    paddingHorizontal: size.chipPadX,
+    borderRadius: radius.ctl,
+    borderWidth: size.hairline,
+    borderColor: color.borderDefault,
+    backgroundColor: color.surfaceRaised,
+  },
+  pressed: { backgroundColor: color.bgSubtle },
+  sheet: { gap: space[12] },
+});
