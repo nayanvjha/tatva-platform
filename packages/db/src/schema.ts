@@ -1520,6 +1520,9 @@ export const removedFingerprints = pgTable('removed_fingerprints', {
   createdAt: tstz('created_at').notNull().defaultNow(),
 });
 
+/** 0025 Design Studio Phase 1; the tables are declared at the end of this file. */
+export const M13_STUDIO_TABLES = ['studio_categories', 'studio_designs'] as const;
+
 export const ALL_TABLES = [
   ...M1_TABLES,
   ...M2_AUTH_TABLES,
@@ -1539,6 +1542,7 @@ export const ALL_TABLES = [
   ...M11_CONTENT_TABLES,
   ...M12_AI_TABLES,
   ...M13_BOARD_CANVAS_TABLES,
+  ...M13_STUDIO_TABLES,
 ] as const;
 
 // ---------------------------------------------------------------------------------------------
@@ -1655,3 +1659,51 @@ export const aiEvalRuns = pgTable('ai_eval_runs', {
   runBy: text('run_by').notNull(),
   createdAt: tstz('created_at').notNull().defaultNow(),
 });
+
+// ---------------------------------------------------------------------------------------------
+// 0025 Design Studio Phase 1 (TATVA-DOCS/28-DESIGN-STUDIO doc 09)
+// ---------------------------------------------------------------------------------------------
+
+export const studioSourceKind = pgEnum('studio_source_kind', [
+  'idea',
+  'licensed',
+  'ai_concept',
+  'member_post',
+]);
+export const studioDesignStatus = pgEnum('studio_design_status', ['draft', 'published', 'hidden']);
+
+export const studioCategories = pgTable('studio_categories', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  slug: citext('slug').notNull().unique(),
+  name: text('name').notNull(),
+  descriptor: text('descriptor'),
+  roomTypes: roomType('room_types').array().notNull().default(sql`'{}'`),
+  status: styleStatus('status').notNull().default('draft'),
+  sortOrder: integer('sort_order').notNull().default(0),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
+});
+
+/** A curated card over one source; Phase 1 publishes only `idea` designs (DS-02, DS-03). */
+export const studioDesigns = pgTable('studio_designs', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  sourceKind: studioSourceKind('source_kind').notNull(),
+  portfolioImageId: uuid('portfolio_image_id').references(() => portfolioImages.id, {
+    onDelete: 'cascade',
+  }),
+  fileId: uuid('file_id').references(() => files.id, { onDelete: 'restrict' }),
+  categoryId: uuid('category_id')
+    .notNull()
+    .references(() => studioCategories.id, { onDelete: 'restrict' }),
+  title: text('title').notNull(),
+  summary: text('summary'),
+  attribution: jsonb('attribution'),
+  isSeed: boolean('is_seed').notNull().default(false),
+  status: studioDesignStatus('status').notNull().default('draft'),
+  publishedAt: tstz('published_at'),
+  createdByStaff: uuid('created_by_staff').references(() => staff.id, { onDelete: 'set null' }),
+  searchText: text('search_text').notNull().default(''),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
+});
+
