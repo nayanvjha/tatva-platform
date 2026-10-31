@@ -117,8 +117,8 @@ export function notBlocked(viewer: string): SQL {
                              OR (b.blocker_user_id = i.owner_user_id AND b.blocked_user_id = ${viewer}))`;
 }
 
-/** Columns every Ideas read returns, joined from the view alias `i`. */
-const columns = sql`
+/** Columns every Ideas read returns, joined from the view alias `i` (the Studio reads reuse them). */
+export const IDEA_COLUMNS = sql`
   i.idea_id, i.project_id, pp.title AS project_title, i.professional_id,
   pr.slug AS pro_slug, pr.display_name AS pro_name, pr.is_sample,
   i.room_type, i.caption, i.is_main,
@@ -133,7 +133,7 @@ const columns = sql`
      FROM portfolio_project_styles ps JOIN styles st ON st.id = ps.style_id
     WHERE ps.project_id = i.project_id AND st.status = 'active') AS styles`;
 
-const joins = sql`
+export const IDEA_JOINS = sql`
   JOIN portfolio_projects pp ON pp.id = i.project_id
   JOIN professionals pr ON pr.id = i.professional_id
   JOIN files f ON f.id = i.file_id`;
@@ -171,8 +171,8 @@ export function feedQuery(
        ${FEED_ORDER}
        LIMIT ${limit + 1}
     )
-    SELECT ${columns}, i.total
-      FROM page i ${joins}
+    SELECT ${IDEA_COLUMNS}, i.total
+      FROM page i ${IDEA_JOINS}
      ${FEED_ORDER}`;
 }
 
@@ -190,11 +190,11 @@ export function detailQuery(id: string, viewer: string | null): SQL {
         FROM ideas i
        WHERE i.project_id = (SELECT pi0.project_id FROM portfolio_images pi0 WHERE pi0.id = ${id})
     )
-    SELECT ${columns}, 1 AS total,
+    SELECT ${IDEA_COLUMNS}, 1 AS total,
            c.id AS category_id_k, c.slug AS category_slug, c.name AS category_name,
            l.id AS locality_id_k, l.slug AS locality_slug, l.name AS locality_name,
            ff.dominant_colours, i.position_count, i.position_index
-      FROM proj i ${joins}
+      FROM proj i ${IDEA_JOINS}
       JOIN categories c ON c.id = i.category_id
       LEFT JOIN localities l ON l.id = i.locality_id
       LEFT JOIN file_features ff ON ff.file_id = i.file_id
@@ -252,8 +252,8 @@ export function searchQuery(
        ORDER BY i.score DESC, i.is_main DESC, i.pro_newest DESC, i.published_at DESC, i.idea_id DESC
        LIMIT ${limit + 1}
     )
-    SELECT ${columns}, i.total, i.score::text AS score_k
-      FROM page i ${joins}
+    SELECT ${IDEA_COLUMNS}, i.total, i.score::text AS score_k
+      FROM page i ${IDEA_JOINS}
      ORDER BY i.score DESC, i.is_main DESC, i.pro_newest DESC, i.published_at DESC, i.idea_id DESC`;
 }
 
@@ -305,8 +305,8 @@ export function relatedQuery(
        ORDER BY p.tier, p.is_main DESC, p.pro_newest DESC, p.published_at DESC, p.idea_id DESC
        LIMIT ${caps.page}
     )
-    SELECT ${columns}, 0 AS total, i.tier
-      FROM page i ${joins}
+    SELECT ${IDEA_COLUMNS}, 0 AS total, i.tier
+      FROM page i ${IDEA_JOINS}
      ORDER BY i.tier, i.is_main DESC, i.pro_newest DESC, i.published_at DESC, i.idea_id DESC`;
 }
 

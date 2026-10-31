@@ -21,6 +21,7 @@ import {
   FeatureSwitchSetting,
   ModerationSlaHoursSetting,
   IdeasFeedSetting,
+  StudioFeedSetting,
   IdeasRelatedSetting,
   IdeasSearchSetting,
   LegacyVerificationRequirementsSetting,
@@ -107,6 +108,9 @@ export const SETTING = {
   licensedContent: { key: 'features.licensed_content', schema: FeatureSwitchSetting },
   /** MB-7 preferences picker and soft filter (seed 013); off until the TestFlight walk passes. */
   canvasPrefsFeatures: { key: 'features.canvas_prefs', schema: FeatureSwitchSetting },
+  /** Design Studio Phase 1 (28-DESIGN-STUDIO, seed 018): off until the founder turns it on (DS-05). */
+  studioFeatures: { key: 'features.studio', schema: FeatureSwitchSetting },
+  studioFeed: { key: 'studio.feed', schema: StudioFeedSetting },
   // MB-8 AI platform (prompt 09 section 8.3). `ai.limits` and `ai.envelope_paise_month` are absent
   // while OD-08 is open; read them with `getOptional`.
   aiFeatures: { key: 'features.ai', schema: FeatureSwitchSetting },

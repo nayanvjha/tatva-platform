@@ -9,5 +9,7 @@ import { IdeasService } from './ideas.service';
   imports: [HomeownerModule],
   controllers: [IdeasController],
   providers: [IdeasService, IdeasSearchService],
+  // The Studio maps its source photos with `IdeasService.toIdea` (28-DESIGN-STUDIO, DS-02).
+  exports: [IdeasService],
 })
 export class IdeasModule {}
