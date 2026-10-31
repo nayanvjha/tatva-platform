@@ -29,3 +29,7 @@ Existing surface tests updated: `apps/api/test/route-coverage.test.ts` (11 route
 - Migration `0024` and contracts `0.37.0` were the next free numbers on `a828892`; if `main` has moved, renumber at the merge (as D-P14-76 did).
 - The app routes are new files; any checkout with `.expo/types/router.d.ts` needs it regenerated before typecheck.
 - Ship the app part by EAS Update (no native module added).
+
+## Extension S0.1 (31 Oct 2026): bench sizing and relative edits
+
+Brief: the founder's research and implementation prompt of 31 Oct 2026 (TATVA-DOCS/27). `packages/design/src/sizing.ts` adds `proposeBenchOptions(scene, { wall, users, storage, material_id })` and `seatSpan`; `nl-edit.ts` accepts relative sizes. Tests: `packages/design/src/sizing.test.ts` (7). Decisions D-AID-26 to D-AID-28. Engine only: no API route or app screen yet.

@@ -10,3 +10,4 @@ export * from './nl-edit';
 export * from './view3d';
 export * from './quantities';
 export * from './dna';
+export * from './sizing';

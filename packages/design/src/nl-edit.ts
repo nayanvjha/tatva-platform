@@ -7,6 +7,7 @@ import { parseLength } from './units';
  * Typed edits on a selected object (master prompt §10), read by fixed patterns, not a language
  * model. It understands a small, stated grammar and says so when it does not:
  *   "make it 3 feet wide", "width 1200", "depth 45 cm", "height 7 ft"
+ *   "make this bench 6 inches shorter", "10 cm deeper", "1 ft wider"
  *   "rotate", "turn 90", "use a darker wood finish", "lighter", "oak", "walnut"
  *   "replace with a sliding wardrobe", "swap for the 4 ft bench"
  * A future LLM layer would produce the same `DesignCommand`s and go through the same validator.
@@ -26,9 +27,39 @@ const DIMENSION_WORDS: Record<string, 'width_mm' | 'depth_mm' | 'height_mm'> = {
   height: 'height_mm',
 };
 
+const RELATIVE_WORDS: Record<string, ['width_mm' | 'depth_mm' | 'height_mm', 1 | -1]> = {
+  longer: ['width_mm', 1],
+  wider: ['width_mm', 1],
+  shorter: ['width_mm', -1],
+  narrower: ['width_mm', -1],
+  deeper: ['depth_mm', 1],
+  shallower: ['depth_mm', -1],
+  taller: ['height_mm', 1],
+  higher: ['height_mm', 1],
+  lower: ['height_mm', -1],
+};
+
+const LENGTH = `([\\d.]+\\s*(?:mm|cm|m|ft|feet|foot|in|inch|inches|'|")?(?:\\s*[\\d.]+\\s*(?:in|inch|inches|"))?)`;
+
 export function parseEdit(text: string, target: SceneObject): ParsedEdit {
   const t = text.trim().toLowerCase().replace(/\s+/g, ' ');
   if (!t) return { ok: false, reason: 'Type what to change.' };
+
+  // Relative resize: "<length> shorter". Only the one dimension changes; the validator then
+  // rechecks the room (doc 06 §5: one parameter, the rest of the design kept).
+  for (const [word, [field, sign]] of Object.entries(RELATIVE_WORDS)) {
+    const m = new RegExp(`${LENGTH}\\s*${word}\\b`).exec(t);
+    if (!m) continue;
+    const delta = parseLength(m[1]!.replace(/feet|foot/, 'ft'));
+    if (delta === null) return { ok: false, reason: `Could not read "${m[1]}" as a length.` };
+    const mm = target[field] + sign * delta;
+    if (mm < 10) return { ok: false, reason: `That would make it ${mm} mm, too small.` };
+    return {
+      ok: true,
+      commands: [{ type: 'resize', id: target.id, [field]: mm }],
+      summary: `${target.label}: ${field.replace('_mm', '')} ${target[field].toLocaleString('en-IN')} to ${mm.toLocaleString('en-IN')} mm`,
+    };
+  }
 
   // Resize: "<length> wide" or "width <length>".
   for (const [word, field] of Object.entries(DIMENSION_WORDS)) {
