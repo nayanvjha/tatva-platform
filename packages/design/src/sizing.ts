@@ -38,10 +38,11 @@ export const BENCH_ASSUMPTIONS = {
     'Tatva assumptions for S0 (TATVA-DOCS/27 doc 06 and doc 07); unverified until reviewers confirm (X-1)',
 } as const;
 
-/** Seat panel build-ups by material family. Moduli are conservative Tatva assumptions. */
+/** Seat panel build-ups by material family. Plywood uses the IS 303 MR minimum of 4 GPa and solid
+ * wood 9 GPa, below teak (12.28 GPa) and close to rubberwood (9.07 GPa) (TATVA-DOCS/27 doc 07). */
 export const SEAT_PANELS = {
   solid_wood: { label: '25 mm solid wood top', thickness_mm: 25, e_mpa: 9_000 },
-  board: { label: '18 mm plywood top', thickness_mm: 18, e_mpa: 6_000 },
+  board: { label: '18 mm plywood top', thickness_mm: 18, e_mpa: 4_000 },
 } as const;
 export type SeatPanel = keyof typeof SEAT_PANELS;
 
