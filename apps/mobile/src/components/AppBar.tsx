@@ -18,6 +18,8 @@ export interface AppBarAction {
   badge?: number;
   badgeCap?: number;
   selected?: boolean;
+  /** Drawn but not usable; the screen says why (B-02 Share on an empty board). */
+  disabled?: boolean;
 }
 
 /** The modal variant's one text action ("Save"). */
@@ -155,6 +157,7 @@ export function AppBar({
           badge={a.badge}
           badgeCap={a.badgeCap}
           selected={a.selected}
+          disabled={a.disabled}
         />
       ))}
     </View>

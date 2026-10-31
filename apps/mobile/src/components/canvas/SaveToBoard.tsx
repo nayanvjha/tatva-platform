@@ -10,6 +10,7 @@ import {
   coverOf,
   findIdeaItem,
   forgetBoard,
+  fetchBoardLimits,
   knownBoardLimits,
   learnBoardLimit,
   loadBoardList,
@@ -227,15 +228,23 @@ export function useSaveToBoard(
     setLoading(true);
     void (async () => {
       try {
-        const [list, where, suggestion] = await Promise.all([
+        // A3 (closes D-A2-20): `GET /boards/limits` is read at open, so "Full ({n} items)" and
+        // the board limit show before the first refusal; it never fails the open (null), and the
+        // numbers a refusal taught this session stay the fallback.
+        const [list, where, suggestion, limits] = await Promise.all([
           loadBoardList(),
           boardsApi.savedIn(t.portfolioImageId),
           boardsApi.suggestion(t.roomType),
+          fetchBoardLimits(),
         ]);
         setBoards(list.value.data);
         // C-04 "Board limit": at the limit the sheet opens with the banner and "New board" off.
         const known = knownBoardLimits();
-        if (known.boards && list.value.data.length >= known.boards) setLimit(known.boards);
+        if (limits) {
+          if (limits.boards.used >= limits.boards.limit) setLimit(limits.boards.limit);
+        } else if (known.boards && list.value.data.length >= known.boards) {
+          setLimit(known.boards);
+        }
         setSavedIn(new Set(where.board_ids));
         if (where.board_ids.length > 0) setSaved((p) => new Set(p).add(t.portfolioImageId));
         setSuggested(suggestion.board_id);

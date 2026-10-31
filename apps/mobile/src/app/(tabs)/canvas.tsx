@@ -2,7 +2,11 @@ import { Redirect } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { AiCanvasHero } from '@/components/ai/AiCanvasHero';
-import { CanvasSegments, type CanvasSegment } from '@/components/boards/CanvasSegments';
+import {
+  CanvasSegments,
+  takeCanvasSegment,
+  type CanvasSegment,
+} from '@/components/boards/CanvasSegments';
 import { BOARDS } from '@/components/boards/copy';
 import { MyBoards } from '@/components/boards/MyBoards';
 import { useRootBar } from '@/components/AccountAvatar';
@@ -26,7 +30,7 @@ export default function CanvasTab() {
   const flags = useAppFlags();
   const rootBar = useRootBar();
   const both = flags.canvas && flags.boards;
-  const [segment, setSegment] = useState<CanvasSegment>('ideas');
+  const [segment, setSegment] = useState<CanvasSegment>(() => takeCanvasSegment() ?? 'ideas');
   const [stuck, setStuck] = useState(false);
   if (!flags.canvas && !flags.boards) return <Redirect href="/" />;
   const shown: CanvasSegment = both ? segment : flags.boards ? 'boards' : 'ideas';

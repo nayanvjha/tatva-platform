@@ -37,7 +37,7 @@ import { OverflowButton, OverflowMenu } from '../safety/OverflowMenu';
 import { useBlockReport } from '../safety/useBlockReport';
 import { BoardPickerSheet } from './BoardPickerSheet';
 import { CallLinkSheet, JoinCallDialog, type CallLinkOutcome } from './CallLink';
-import { Composer } from './Composer';
+import { Composer, takeComposerFocus } from './Composer';
 import { ComposerMenu, ComposerMenuButton } from './ComposerMenu';
 import { ConversationHeader } from './ConversationHeader';
 import { BUBBLE, CARD, COMPOSER, COMPOSER_MENU, DECLINE, DELIVERY, THREAD } from './copy';
@@ -78,6 +78,13 @@ export function ConversationScreen({ id, from }: { id: string; from: string | nu
   const offlineNow = useOffline();
   const [focused, setFocused] = useState(true);
   useFocusLifecycle(setFocused);
+  const [composerFocus, setComposerFocus] = useState(0);
+  // B-06 "Message {owner}" asks for the composer once, when the thread comes back to the front.
+  useFocusEffect(
+    useCallback(() => {
+      if (takeComposerFocus(id)) setComposerFocus((n) => n + 1);
+    }, [id]),
+  );
   const thread = useThread(id, { focused });
   const offline = offlineNow || thread.offline;
   const d = thread.detail;
@@ -176,6 +183,7 @@ export function ConversationScreen({ id, from }: { id: string; from: string | nu
       offline={offline}
       onBack={back}
       toast={toast}
+      composerFocus={composerFocus}
     />
   );
 }
@@ -222,6 +230,7 @@ function Loaded({
   offline,
   onBack,
   toast,
+  composerFocus,
 }: {
   id: string;
   thread: Thread;
@@ -230,6 +239,7 @@ function Loaded({
   offline: boolean;
   onBack: () => void;
   toast: (text: string) => void;
+  composerFocus: number;
 }) {
   const pro = viewer === 'professional';
   const flags = useAppFlags();
@@ -501,6 +511,7 @@ function Loaded({
               onSend={(v) => void sendText(v)}
               placeholderName={first}
               placeholder={newEnquiry ? THREAD.replyTo(first) : undefined}
+              focusSignal={composerFocus}
               notice={notice}
               sendDisabled={offline || waitS > 0}
               leading={

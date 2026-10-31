@@ -1,4 +1,5 @@
 import { Check, LayoutDashboard, Lock, MessageCircle } from 'lucide-react-native';
+import { useState } from 'react';
 import { ActivityIndicator, Image, Pressable, StyleSheet, View } from 'react-native';
 import { useReducedMotion } from '@/lib/use-reduced-motion';
 import { color, radius, size, space } from '@/theme';
@@ -55,6 +56,7 @@ export function BoardCard({
   disabled = false,
   opens = false,
   onPress,
+  onLongPress,
 }: {
   variant?: 'card' | 'row';
   name: string;
@@ -85,6 +87,8 @@ export function BoardCard({
   /** Row variant: the row opens the board (H-11) rather than saving into it (C-04). */
   opens?: boolean;
   onPress?: () => void;
+  /** Card only: B-01 opens "More actions" on a long press (D-A3-14, no haptic). */
+  onLongPress?: () => void;
 }) {
   const reduce = useReducedMotion();
   const privacy = shared ? COPY['B01.privacy.shared'] : COPY['B01.privacy.private'];
@@ -192,6 +196,7 @@ export function BoardCard({
       accessibilityState={{ disabled: blocked }}
       disabled={blocked || !onPress}
       onPress={onPress}
+      onLongPress={blocked ? undefined : onLongPress}
       style={({ pressed }) => [styles.card, pressed && !reduce && styles.pressed]}
     >
       <View style={styles.cover} testID="board-cover">
@@ -260,7 +265,9 @@ function CoverArt({
   itemCount: number;
   compact?: boolean;
 }) {
-  if (cover) {
+  // tatva-boards "B-01 / Cover failed": only the failed card falls back to the typographic cover.
+  const [failed, setFailed] = useState(false);
+  if (cover && !failed) {
     const blur = decodeThumbhashToDataUri(cover.placeholderHash);
     return (
       <>
@@ -270,11 +277,13 @@ function CoverArt({
           style={styles.fill}
           resizeMode="cover"
           accessibilityIgnoresInvertColors
+          onError={() => setFailed(true)}
+          testID="board-cover-image"
         />
       </>
     );
   }
-  if (thumbs.length >= 2) {
+  if (!failed && thumbs.length >= 2) {
     const four = thumbs.slice(0, 4);
     return (
       <View style={styles.mosaic} testID="board-mosaic">
@@ -289,10 +298,10 @@ function CoverArt({
       </View>
     );
   }
-  if (thumbs.length === 1) {
+  if (!failed && thumbs.length === 1) {
     return <Image source={{ uri: thumbs[0]! }} style={styles.fill} resizeMode="cover" />;
   }
-  if (itemCount === 0) {
+  if (itemCount === 0 && !failed) {
     return (
       <View style={styles.emptyCover} testID="board-empty-cover">
         <LayoutDashboard

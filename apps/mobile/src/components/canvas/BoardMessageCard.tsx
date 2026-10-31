@@ -1,4 +1,4 @@
-import { Check, Clock, Eye, LayoutDashboard } from 'lucide-react-native';
+import { Check, ChevronRight, Clock, Eye, LayoutDashboard } from 'lucide-react-native';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { color, radius, size, space } from '@/theme';
 import { Text } from '../Text';
@@ -16,6 +16,8 @@ export type BoardCardState = 'sending' | 'sent' | 'received' | 'no_longer_shared
  * the whole card opens B-06 for the recipient and B-02 for the owner. When the owner stops
  * sharing, the card stays but the cover is replaced by a typographic placeholder, it says "No
  * longer shared" and it does not open. Time and the delivery tick belong to the message bubble.
+ * A3 (tatva-boards "B-05 / Sent, recipient side"): an openable card ends in the "Open board" row
+ * with a chevron. One cover image and no "Updated" caption: the stored card has neither (D-A3-16).
  */
 export function BoardMessageCard({
   boardName,
@@ -92,6 +94,19 @@ export function BoardMessageCard({
               {COPY['B05.card.viewOnly']}
             </Text>
           </View>
+          {onOpen ? (
+            <View style={styles.open} testID="card-open-row">
+              <Text variant="label" style={styles.openText}>
+                {COPY['B05.card.open']}
+              </Text>
+              <ChevronRight
+                size={size.iconSm}
+                strokeWidth={size.iconStroke}
+                absoluteStrokeWidth
+                color={color.textLink}
+              />
+            </View>
+          ) : null}
         </>
       )}
     </>
@@ -194,5 +209,14 @@ const styles = StyleSheet.create({
   },
   display: { color: color.textPrimary },
   viewOnly: { flexDirection: 'row', alignItems: 'center', gap: space[4] },
+  open: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingTop: space[8],
+    borderTopWidth: size.hairline,
+    borderTopColor: color.borderSubtle,
+  },
+  openText: { color: color.textLink },
   status: { flexDirection: 'row', alignItems: 'center', gap: space[4], alignSelf: 'flex-end' },
 });

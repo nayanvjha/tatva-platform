@@ -3,6 +3,7 @@ import {
   AppFlags,
   BoardDetail,
   BoardItem,
+  BoardLimits,
   BoardList,
   SavedIn,
   SaveSuggestion,
@@ -95,6 +96,8 @@ export const boardsApi = {
       method: 'DELETE',
       schema: NoContent,
     }),
+  /** A3 (D-A3-01): the caller's board count and the per-board limits, read before a refusal. */
+  limits: () => api.request('/boards/limits', { schema: BoardLimits }),
   shared: (conversationId: string, boardId: string) =>
     api.request(`/shared-boards/by-conversation/${enc(conversationId)}/${enc(boardId)}`, {
       schema: SharedBoardDetail,
@@ -254,10 +257,10 @@ export function coverOf(card: Pick<BoardCard, 'cover'>) {
 // Board limits as the server last stated them
 
 /**
- * `limits.boards.boards_per_user` and `items_per_board` are not served to the app (no flag or
- * settings read carries them), so the save sheet learns each one from the `details.limit` of a
- * BOARD_LIMIT_REACHED or BOARD_ITEM_LIMIT_REACHED answer and applies it on every later open in
- * this session. The API stays the judge: a stale number only changes what the sheet draws first.
+ * `boards_per_user` and `items_per_board` as last stated: read from `GET /boards/limits` (A3) and
+ * also learnt from the `details.limit` of a BOARD_LIMIT_REACHED or BOARD_ITEM_LIMIT_REACHED
+ * answer, so a refusal still teaches the number when the read fails (an older API, offline). The
+ * API stays the judge: a stale number only changes what the sheet draws first.
  */
 const learntLimits: { boards?: number; items?: number } = {};
 
@@ -267,6 +270,63 @@ export function learnBoardLimit(kind: 'boards' | 'items', limit: number): void {
 
 export function knownBoardLimits(): Readonly<{ boards?: number; items?: number }> {
   return learntLimits;
+}
+
+/**
+ * A3 (D-A3-01, closes D-A2-20): `GET /boards/limits` at open, so B-01, B-02 and C-04 can draw a
+ * limit before the server refuses. The numbers are also learnt for the rest of the session. Any
+ * failure (an older API, offline) answers null and the screens keep the refusal path.
+ */
+export async function fetchBoardLimits(): Promise<BoardLimits | null> {
+  try {
+    const limits = await boardsApi.limits();
+    if (typeof limits !== 'object' || limits === null) return null;
+    learnBoardLimit('boards', limits.boards.limit);
+    learnBoardLimit('items', limits.items_per_board);
+    return limits;
+  } catch {
+    return null;
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// One-visit notes and the signed-out return
+
+/** B-05 to B-02 (tatva-boards "B-02 / Returned from sharing"): the name, shown once. */
+const sharedWith = new Map<string, string>();
+
+export function noteSharedWith(boardId: string, name: string): void {
+  sharedWith.set(boardId, name);
+}
+
+export function takeSharedWith(boardId: string): string | null {
+  const name = sharedWith.get(boardId) ?? null;
+  sharedWith.delete(boardId);
+  return name;
+}
+
+/** True when the API says the session is gone mid-task (matrix "Unauthorized: standard return"). */
+export function isSignedOut(err: unknown): boolean {
+  return (
+    err instanceof ApiError &&
+    (err.status === 401 || err.code === 'SESSION_EXPIRED' || err.code === 'UNAUTHENTICATED')
+  );
+}
+
+/**
+ * B-03 "Signed out, entries kept": what was typed on Create a board, kept in memory for this app
+ * session only and given back once on the next open of the form.
+ */
+let draft: { name: string; room: RoomType | null } | null = null;
+
+export function keepBoardDraft(value: { name: string; room: RoomType | null }): void {
+  draft = value;
+}
+
+export function takeBoardDraft(): { name: string; room: RoomType | null } | null {
+  const d = draft;
+  draft = null;
+  return d;
 }
 
 function forgetBoardLimits(): void {
@@ -318,6 +378,8 @@ export function currentAppFlags(): AppFlags {
 /** Tests only: forget the answer (and any board limits learnt from the server). */
 export function resetAppFlags(): void {
   forgetBoardLimits();
+  sharedWith.clear();
+  draft = null;
   flags = FLAGS_OFF;
   loaded = false;
   inflight = null;

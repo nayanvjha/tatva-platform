@@ -1,5 +1,5 @@
 import { SendHorizontal } from 'lucide-react-native';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 import { color, radius, size, space, typography } from '@/theme';
 import { IconButton } from '../IconButton';
@@ -8,6 +8,20 @@ import { COMPOSER } from './copy';
 
 export const MESSAGE_MAX = 4000;
 export const COUNTER_FROM = 3500;
+
+/**
+ * A3 (tatva-boards "B-06 / From conversation"): "Message {owner}" returns to the thread with the
+ * composer focused. B-06 asks for it before going back; M-02 takes it once when it is in front.
+ */
+const focusFor = new Set<string>();
+
+export function requestComposerFocus(conversationId: string): void {
+  focusFor.add(conversationId);
+}
+
+export function takeComposerFocus(conversationId: string): boolean {
+  return focusFor.delete(conversationId);
+}
 
 /**
  * The composer (kit `textarea`, 51.5): one row of an optional leading button (the Amendment A
@@ -25,6 +39,7 @@ export function Composer({
   sendDisabled = false,
   leading,
   placeholder,
+  focusSignal = 0,
 }: {
   value: string;
   onChange: (text: string) => void;
@@ -36,7 +51,13 @@ export function Composer({
   leading?: ReactNode;
   /** Replaces "Message {first}" ("Reply to {first}" before a professional's first reply). */
   placeholder?: string;
+  /** Each new value focuses the field (B-06 "Message {owner}" returning here). */
+  focusSignal?: number;
 }) {
+  const input = useRef<TextInput>(null);
+  useEffect(() => {
+    if (focusSignal > 0) input.current?.focus();
+  }, [focusSignal]);
   const hint = placeholder ?? COMPOSER.placeholder(placeholderName);
   const [emptyTapped, setEmptyTapped] = useState(false);
   const length = value.length;
@@ -69,6 +90,7 @@ export function Composer({
       <View style={styles.row}>
         {leading}
         <TextInput
+          ref={input}
           accessibilityLabel={hint}
           placeholder={hint}
           placeholderTextColor={color.textTertiary}

@@ -142,7 +142,8 @@ export function Dialog({
 }: {
   visible: boolean;
   title: string;
-  body: string;
+  /** Left out when the title says it all (B-03 "Discard changes?"). */
+  body?: string;
   confirmLabel: string;
   /** The safe way out when it is not "Cancel": "Keep editing", "Go back", "Not now". */
   cancelLabel?: string;
@@ -196,9 +197,11 @@ export function Dialog({
           <Text variant="title2" accessibilityRole="header">
             {title}
           </Text>
-          <Text variant="body" tone="secondary">
-            {body}
-          </Text>
+          {body ? (
+            <Text variant="body" tone="secondary">
+              {body}
+            </Text>
+          ) : null}
           {children}
           <View style={styles.dialogActions}>
             <Button

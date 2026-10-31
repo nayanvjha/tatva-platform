@@ -25,7 +25,9 @@ export type SafetyTarget =
   | { kind: 'user'; first: string; alreadyBlocked?: boolean }
   | { kind: 'message'; first: string; quote: string }
   | { kind: 'portfolio_project'; first: string; title: string; thumbUri?: string | null }
-  | { kind: 'portfolio_image'; first: string; caption?: string | null; thumbUri?: string | null };
+  | { kind: 'portfolio_image'; first: string; caption?: string | null; thumbUri?: string | null }
+  /** A3: a board shared with the reporter (B-06 "Report board", D-MB3-11). */
+  | { kind: 'board'; first: string; title: string; thumbUri?: string | null };
 
 /** The host maps the API answer to one of these (5.6 data layer). */
 export type ReportOutcome = 'ok' | 'already' | 'gone' | 'limit' | 'failed';
@@ -312,8 +314,12 @@ function TargetPreview({ target }: { target: SafetyTarget }) {
       </View>
     );
   }
-  if (target.kind === 'portfolio_project' || target.kind === 'portfolio_image') {
-    const label = target.kind === 'portfolio_project' ? target.title : (target.caption ?? '');
+  if (
+    target.kind === 'portfolio_project' ||
+    target.kind === 'portfolio_image' ||
+    target.kind === 'board'
+  ) {
+    const label = target.kind === 'portfolio_image' ? (target.caption ?? '') : target.title;
     return (
       <View style={styles.thumbRow}>
         {target.thumbUri ? (

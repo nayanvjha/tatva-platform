@@ -10,6 +10,9 @@ export interface MenuItem {
   label: string;
   icon?: LucideIcon;
   destructive?: boolean;
+  /** Drawn but not usable, with the reason in the supporting line (B-02 "This board is full."). */
+  disabled?: boolean;
+  disabledReason?: string;
   onPress: () => void;
 }
 
@@ -39,6 +42,8 @@ export function OverflowMenu({
             title={item.label}
             icon={item.icon}
             destructive={item.destructive}
+            disabled={item.disabled}
+            disabledReason={item.disabledReason}
             onPress={() => {
               onClose();
               item.onPress();

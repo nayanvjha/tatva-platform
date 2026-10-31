@@ -201,7 +201,7 @@ const fail =
   };
 const flush = async () => {
   await act(async () => {
-    for (let i = 0; i < 20; i += 1) await Promise.resolve();
+    for (let i = 0; i < 50; i += 1) await Promise.resolve();
   });
 };
 const metrics = {
@@ -460,6 +460,29 @@ describe('C-04 save sheet, frame by frame (A2 9.2)', () => {
     expect(row('Kitchen').props.accessibilityState).toMatchObject({ disabled: false });
     fireEvent.press(screen.getByRole('button', { name: 'Open my boards' }));
     expect(mockPush).toHaveBeenCalledWith('/boards');
+  });
+  it('C-04 limits from GET /boards/limits at open, before any refusal (A3 T-F20, closes D-A2-20)', async () => {
+    saveRoutes([card({ item_count: 9 }), card({ id: B2, name: 'Kitchen', item_count: 5 })]);
+    routes['GET /boards/limits'] = () => ({
+      boards: { used: 2, limit: 2 },
+      items_per_board: 9,
+      notes_per_board: 100,
+      note_length: 500,
+    });
+    await show(<SaveHarness />);
+    fireEvent.press(screen.getByText('open'));
+    await flush();
+    // The suggested board is already full: the row says so and the one-tap save is not sent.
+    expect(screen.getByText('Full (9 items)')).toBeTruthy();
+    expect(mockRequest.mock.calls.some((c) => c[1]?.method === 'POST')).toBe(false);
+    // At the board limit: the banner and "New board" off, with no refusal first.
+    expect(
+      screen.getByText('You have 2 boards, the most you can keep. Remove one to make a new board.'),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: 'New board' }).props.accessibilityState,
+    ).toMatchObject({ disabled: true });
+    expect(row('Kitchen').props.accessibilityState).toMatchObject({ disabled: false });
   });
 });
 

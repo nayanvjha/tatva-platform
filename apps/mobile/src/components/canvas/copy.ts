@@ -127,6 +127,7 @@ export const COPY = {
   // B-05 and B-06 shared board, BoardMessageCard (prompt 61.4, 61.5, component 69.29, 69.0B)
   'B05.card.type': 'Board',
   'B05.card.viewOnly': 'View only',
+  'B05.card.open': 'Open board', // PROPOSED (tatva-boards B-05 recipient side)
   'B05.card.sending': 'Sending',
   'B05.card.sent': 'Sent',
   'B05.card.noLongerShared': 'No longer shared',

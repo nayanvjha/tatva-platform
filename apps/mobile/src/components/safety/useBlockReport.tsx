@@ -16,6 +16,8 @@ export interface BlockReportRequest {
   report: Pick<CreateReport, 'target_type' | 'target_id' | 'professional_id' | 'conversation_id'>;
   /** The person to block (a person target, or "Also block"). */
   block?: Omit<CreateBlock, 'source_screen_id'>;
+  /** The thanks toast when it names the target (B-06 "Thanks. Our team will review this board."). */
+  thanks?: string;
   /** Called after a confirmed report or block, so the screen refreshes what it shows. */
   onDone?: (result: 'reported' | 'blocked') => void;
 }
@@ -57,7 +59,7 @@ export function useBlockReport(screenId: ScreenId): {
           request.key,
         );
         if (outcome !== 'ok') return outcome;
-        toast(AFTER.reported);
+        toast(request.thanks ?? AFTER.reported);
         if (alsoBlock && request.block) {
           const blocked = await blockPerson({ ...request.block, source_screen_id: screenId });
           if (blocked === 'ok') toast(AFTER.blocked(request.target.first));

@@ -5,6 +5,22 @@ import { BOARDS } from './copy';
 
 export type CanvasSegment = 'ideas' | 'boards';
 
+/**
+ * The segment the Canvas tab opens on next, once (tatva-boards "B-01 / Guest signed in, returns":
+ * a guest who signs in from Boards lands back on Boards, not on Ideas).
+ */
+let nextSegment: CanvasSegment | null = null;
+
+export function openCanvasOn(segment: CanvasSegment): void {
+  nextSegment = segment;
+}
+
+export function takeCanvasSegment(): CanvasSegment | null {
+  const s = nextSegment;
+  nextSegment = null;
+  return s;
+}
+
 /** The Canvas segmented control, Ideas | Boards, exposed as tabs (prompt 61.1 accessibility). */
 export function CanvasSegments({
   value,
