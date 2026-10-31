@@ -1,0 +1,87 @@
+import type { OpenAPIRegistry, ResponseConfig } from '@asteasolutions/zod-to-openapi';
+import {
+  StudioCategoryList,
+  StudioDesignDetail,
+  StudioDesignList,
+  StudioDesignsQuery,
+  StudioStatus,
+} from '../studio';
+import { z } from '../zod';
+
+interface Helpers {
+  error: (description: string) => ResponseConfig;
+  requestIdHeader: Record<string, { schema: { type: 'string' }; description: string }>;
+}
+
+/**
+ * Design Studio Phase 1 Discovery (28-DESIGN-STUDIO doc 09). Guests and members read; every route
+ * but `/studio/status` answers 404 while `features.studio` is off. An unknown, unpublished,
+ * ineligible or blocked design is the same 404.
+ */
+export function registerStudio(registry: OpenAPIRegistry, { error, requestIdHeader }: Helpers) {
+  const status = registry.register('StudioStatus', StudioStatus);
+  const categories = registry.register('StudioCategoryList', StudioCategoryList);
+  const list = registry.register('StudioDesignList', StudioDesignList);
+  const detail = registry.register('StudioDesignDetail', StudioDesignDetail);
+  const ok = (description: string, schema: z.ZodType) => ({
+    description,
+    headers: requestIdHeader,
+    content: { 'application/json': { schema } },
+  });
+  const optional: Record<string, string[]>[] = [{}, { session: [] }];
+
+  registry.registerPath({
+    method: 'get',
+    path: '/studio/status',
+    operationId: 'getStudioStatus',
+    summary: 'Whether the Design Studio is on (kept apart from AppFlags, DS-05)',
+    tags: ['Studio'],
+    security: optional,
+    responses: { 200: ok('The switch', status) },
+  });
+
+  registry.registerPath({
+    method: 'get',
+    path: '/studio/categories',
+    operationId: 'listStudioCategories',
+    summary: 'Active Studio categories in their order (ST-01 chips)',
+    tags: ['Studio'],
+    security: optional,
+    responses: {
+      200: ok('The categories', categories),
+      404: error('Studio off'),
+      429: error('RATE_LIMITED'),
+    },
+  });
+
+  registry.registerPath({
+    method: 'get',
+    path: '/studio/designs',
+    operationId: 'listStudioDesigns',
+    summary: 'Published Studio designs, newest first (ST-01), filtered by category, room and style',
+    tags: ['Studio'],
+    security: optional,
+    request: { query: StudioDesignsQuery },
+    responses: {
+      200: ok('A page of designs', list),
+      400: error('INVALID_CURSOR, VALIDATION_FAILED'),
+      404: error('Studio off'),
+      429: error('RATE_LIMITED (guest 60 per minute per IP, member 300)'),
+    },
+  });
+
+  registry.registerPath({
+    method: 'get',
+    path: '/studio/designs/{id}',
+    operationId: 'getStudioDesign',
+    summary: 'One design with its colours and more in its category (ST-02)',
+    tags: ['Studio'],
+    security: optional,
+    request: { params: z.object({ id: z.uuid() }) },
+    responses: {
+      200: ok('The design', detail),
+      404: error('STUDIO_DESIGN_NOT_FOUND (unknown, unpublished, ineligible or blocked), or Studio off'),
+      429: error('RATE_LIMITED'),
+    },
+  });
+}

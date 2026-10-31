@@ -34,7 +34,7 @@ const verificationReasonCode = z.enum([
  * Canonical screen ids (scope §5.2), e.g. A-04, H-32, ADM-03; C and B are Canvas and Boards
  * (MB-7); AI-01 and AI-10 are the AI screens the app already names (D-P15-06; 04 has no AI rows).
  */
-export const ScreenId = z.string().regex(/^(A|H|P|M|N|ADM|C|B|AI)-\d{2}$/);
+export const ScreenId = z.string().regex(/^(A|H|P|M|N|ADM|C|B|AI|ST)-\d{2}$/);
 const screenOrNull = ScreenId.nullable();
 
 /** The app's own error codes for `error_shown` (no API answer behind them). */
@@ -187,6 +187,17 @@ export const CLIENT_EVENT_PROPS = {
     })
     .strict(),
   prefs_cleared: z.object({}).strict(),
+  /**
+   * Design Studio Phase 1 (28-DESIGN-STUDIO doc 09 section 2). Ids, counts and booleans only: never
+   * a category slug list, a title or a search text. Saves stay `idea_saved` and `board_item_added`.
+   */
+  studio_opened: z.object({ from: z.enum(['canvas', 'link']) }).strict(),
+  studio_design_opened: z
+    .object({ design_id: id, from: z.enum(['feed', 'related', 'link']) })
+    .strict(),
+  studio_filter_applied: z
+    .object({ category_set: z.boolean(), room_count: count, style_count: count })
+    .strict(),
 } as const;
 
 export type ClientEventName = keyof typeof CLIENT_EVENT_PROPS;
@@ -208,6 +219,7 @@ export const CLIENT_EVENT_ENTITY: Partial<Record<ClientEventName, string>> = {
   board_opened: 'board_id',
   board_canvas_opened: 'board_id',
   board_presented: 'board_id',
+  studio_design_opened: 'design_id',
 };
 
 /** One event as sent; `props` is checked against CLIENT_EVENT_PROPS[name] by the API. */
@@ -581,6 +593,10 @@ export const SERVER_EVENT_PROPS = {
     .strict(),
   /** MB-7 (21/12 M-02): the first page of an Ideas search; never the text. */
   ideas_search_results: z.object({ result_count: count, chip_count: count }).strict(),
+  /** Design Studio Phase 1: one row per Studio feed page served, never per tile. */
+  studio_feed_served: z
+    .object({ page_size: count, cursor_depth: count, filtered: z.boolean() })
+    .strict(),
   /**
    * P14 staff events (13 §2.3.10 and §2.3.7): written with a staff actor, never forwarded
    * (`analytics_staff_ck`). Notes, emails and phone numbers are never props.
@@ -685,6 +701,7 @@ export const SERVER_EVENT_ENTITY: Record<ServerEventName, string | null> = {
   board_export_delivered: 'board_id',
   idea_impression: null,
   ideas_search_results: null,
+  studio_feed_served: null,
   admin_login: null,
   user_suspended: null,
   user_reinstated: null,
@@ -743,6 +760,7 @@ export const SERVER_EVENT_ACTOR: Record<
   /** `viewer`: guests read Ideas too; a guest row stores no user id. */
   idea_impression: 'viewer',
   ideas_search_results: 'viewer',
+  studio_feed_served: 'viewer',
   admin_login: 'staff',
   user_suspended: 'staff',
   user_reinstated: 'staff',

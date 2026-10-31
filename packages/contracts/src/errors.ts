@@ -80,6 +80,8 @@ export const ERROR_STATUS = {
   CALL_LINK_INVALID: 422,
   BLOCK_EXISTS: 409,
   REPORT_EXISTS: 409,
+  // Design Studio Phase 1 (28-DESIGN-STUDIO doc 09)
+  STUDIO_DESIGN_NOT_FOUND: 404,
   // Boards (MB-3, prompt 04 section 8.3)
   BOARD_NOT_FOUND: 404,
   BOARD_LIMIT_REACHED: 422,
