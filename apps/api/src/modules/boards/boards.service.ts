@@ -6,6 +6,8 @@ import type {
   BoardCard,
   BoardDetail,
   BoardItem,
+  BoardItemKind,
+  BoardLimits,
   BoardList,
   BoardsQuery,
   CreateBoard,
@@ -200,6 +202,26 @@ export class BoardsService {
          AND i.portfolio_image_id = ${portfolioImageId}
        ORDER BY b.last_edited_at DESC, b.id DESC`)) as unknown as { id: string }[];
     return { board_ids: rows.map((r) => r.id) };
+  }
+
+  /**
+   * B-01 and C-04 (A3, D-A3-01): the caller's live board count and the limits from
+   * `limits.boards`, so a screen shows "full" before the server refuses. Own count only.
+   */
+  async limitsFor(actor: UserActor): Promise<BoardLimits> {
+    await this.access.assertOn();
+    const limits = await this.access.limits();
+    const [row] = (await this.db.execute(sql`
+      SELECT count(*)::int AS n FROM boards
+       WHERE owner_user_id = ${actor.userId} AND deleted_at IS NULL`)) as unknown as {
+      n: number;
+    }[];
+    return {
+      boards: { used: Number(row?.n ?? 0), limit: limits.boards_per_user },
+      items_per_board: limits.items_per_board,
+      notes_per_board: limits.notes_per_board,
+      note_length: limits.note_length,
+    };
   }
 
   // ---------------------------------------------------------------------------------------------
@@ -512,11 +534,19 @@ export class BoardsService {
     await this.access.assertOn();
     await this.db.transaction(async (tx) => {
       await this.access.owned(tx, actor.userId, boardId, true);
-      const rows = (await tx.execute(sql`
-        DELETE FROM board_items WHERE id = ${itemId} AND board_id = ${boardId} RETURNING id`)) as unknown[];
-      if (rows.length === 0) throw new ApiError('NOT_FOUND');
+      const [removed] = (await tx.execute(sql`
+        DELETE FROM board_items WHERE id = ${itemId} AND board_id = ${boardId}
+        RETURNING kind`)) as unknown as { kind: BoardItemKind }[];
+      if (!removed) throw new ApiError('NOT_FOUND');
       await this.repack(tx, boardId);
       await this.access.touch(tx, boardId);
+      // D-A3-19: the kind only, never the note text or the swatch name.
+      await this.events.write(
+        tx,
+        { userId: actor.userId, role: actor.activeRole },
+        'board_item_removed',
+        { board_id: boardId, kind: removed.kind },
+      );
     });
   }
 }

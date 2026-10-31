@@ -144,10 +144,25 @@ export class SharesService {
     await this.access.assertOn();
     await this.db.transaction(async (tx) => {
       await this.access.owned(tx, actor.userId, boardId, true);
-      const rows = (await tx.execute(sql`
-        UPDATE board_shares SET revoked_at = coalesce(revoked_at, now())
-         WHERE id = ${shareId} AND board_id = ${boardId} RETURNING id`)) as unknown[];
-      if (rows.length === 0) throw new ApiError('BOARD_SHARE_NOT_FOUND');
+      // `was_live` from the row before the update: a repeat revoke is a 204 with no second event.
+      const [row] = (await tx.execute(sql`
+        UPDATE board_shares s SET revoked_at = coalesce(s.revoked_at, now())
+          FROM board_shares before
+         WHERE s.id = ${shareId} AND s.board_id = ${boardId} AND before.id = s.id
+        RETURNING s.conversation_id, before.revoked_at IS NULL AS was_live`)) as unknown as {
+        conversation_id: string | null;
+        was_live: boolean;
+      }[];
+      if (!row) throw new ApiError('BOARD_SHARE_NOT_FOUND');
+      // D-A3-19: the board and the conversation only; link shares (OD-12) carry no conversation.
+      if (row.was_live && row.conversation_id) {
+        await this.events.write(
+          tx,
+          { userId: actor.userId, role: actor.activeRole },
+          'board_share_revoked',
+          { board_id: boardId, conversation_id: row.conversation_id },
+        );
+      }
     });
   }
 

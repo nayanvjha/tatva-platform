@@ -80,6 +80,7 @@ describe('route coverage', () => {
       'GET /api/v1/boards session',
       'GET /api/v1/boards/:id session',
       'GET /api/v1/boards/:id/shares session',
+      'GET /api/v1/boards/limits session',
       'GET /api/v1/boards/saved-in session',
       'GET /api/v1/boards/suggestion session',
       'GET /api/v1/conversations session',

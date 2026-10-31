@@ -1,9 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import {
   AddBoardItemResult,
+  AdminReportList,
   BoardDetail,
+  BoardLimits,
   BoardList,
   MessageList,
+  ReportCreated,
   SaveSuggestion,
   SavedIn,
   Share,
@@ -14,6 +17,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { CONV, conversationKit, errorOf } from './conversations';
 import { createHarness, type Harness } from './harness';
 import { bearer } from './member';
+import { staffSession } from './staff-session';
 
 /**
  * MB-3 boards (prompt 04 section 12, cases 1 to 28) against the real database, Valkey and the
@@ -599,5 +603,251 @@ describe('board shares (MB-3)', () => {
       conversation_id: c.conversation.id,
     }).expect(422);
     expect(errorOf(res.body).details).toEqual({ reason: 'awaiting_reply' });
+  });
+});
+
+/**
+ * A3 close-out, phase 10.1 (A3-PLAN T-A02 to T-A05): the limits route, a Closed conversation,
+ * a board report from a recipient, and the stop-sharing and item-removed events.
+ */
+describe('boards close-out (A3, phase 10.1)', () => {
+  const LIMITS = `${BOARDS}/limits`;
+  const seeded = async () => {
+    const [row] = await h.db.sql<{ value: Record<string, number> }[]>`
+      SELECT value FROM settings WHERE key = 'limits.boards'`;
+    return row!.value;
+  };
+  const events = (name: string, userId: string) =>
+    h.db.sql<{ props: Record<string, unknown> }[]>`
+      SELECT props FROM analytics_events WHERE name = ${name} AND user_id = ${userId}
+       ORDER BY created_at`;
+
+  it('T-A02 a guest gets 401 on the limits route', async () => {
+    await request(server()).get(LIMITS).expect(401);
+  });
+
+  it('T-A02 a member reads their own live board count and the seeded limits', async () => {
+    const member = await k.homeowner('Kavya Iyer', 'homeowner');
+    const empty = BoardLimits.parse((await get(member.token, LIMITS).expect(200)).body);
+    const limits = await seeded();
+    expect(empty).toEqual({
+      boards: { used: 0, limit: limits.boards_per_user },
+      items_per_board: limits.items_per_board,
+      notes_per_board: limits.notes_per_board,
+      note_length: limits.note_length,
+    });
+    await board(member.token, 'One');
+    const two = await board(member.token, 'Two');
+    await request(server()).delete(`${BOARDS}/${two.id}`).set(bearer(member.token)).expect(204);
+    const after = BoardLimits.parse((await get(member.token, LIMITS).expect(200)).body);
+    // A deleted board frees its place; another member's boards never count.
+    expect(after.boards.used).toBe(1);
+  });
+
+  it('T-A02 a suspended member still reads the limits', async () => {
+    const member = await k.homeowner('Ishaan Kapoor', 'homeowner');
+    await board(member.token, 'Hall');
+    await h.db.sql`UPDATE users SET status = 'suspended', suspended_at = now(),
+                   suspension_reason_code = 'other' WHERE id = ${member.userId}`;
+    const res = BoardLimits.parse((await get(member.token, LIMITS).expect(200)).body);
+    expect(res.boards.used).toBe(1);
+  });
+
+  it('T-A02 the numbers follow a settings change', async () => {
+    const limits = await seeded();
+    await h.db.sql`UPDATE settings SET value = value || '{"boards_per_user":7,"items_per_board":40}'
+                   WHERE key = 'limits.boards'`;
+    try {
+      const res = BoardLimits.parse((await get(ho.token, LIMITS).expect(200)).body);
+      expect(res.boards.limit).toBe(7);
+      expect(res.items_per_board).toBe(40);
+    } finally {
+      await h.db.sql`UPDATE settings SET value = value || ${JSON.stringify({
+        boards_per_user: limits.boards_per_user,
+        items_per_board: limits.items_per_board,
+      })}::jsonb WHERE key = 'limits.boards'`;
+    }
+  });
+
+  it('T-A02 the limits route is 404 while features.boards is off', async () => {
+    await flag(false);
+    try {
+      const res = await get(ho.token, LIMITS).expect(404);
+      expect(errorOf(res.body).code).toBe('NOT_FOUND');
+    } finally {
+      await flag(true);
+    }
+  });
+
+  it('T-A03 refuses a Closed conversation with the code a Declined one gets, and posts no card', async () => {
+    const pro3 = await k.verifiedPro('Tanvi Desai');
+    const c = await k.enquire(ho.token, pro3.proId);
+    await request(server())
+      .post(`${CONV}/${c.conversation.id}/messages`)
+      .set(bearer(pro3.token))
+      .send({ body: 'Thanks for writing.', client_msg_id: randomUUID() })
+      .expect(201);
+    await h.db.sql`UPDATE conversations SET status = 'closed', closed_at = now()
+                   WHERE id = ${c.conversation.id}`;
+    const b = await board(ho.token, 'Closed');
+    const res = await share(ho.token, b.id, {
+      kind: 'conversation',
+      conversation_id: c.conversation.id,
+    }).expect(422);
+    expect(errorOf(res.body)).toMatchObject({
+      code: 'BOARD_SHARE_TARGET_INVALID',
+      details: { reason: 'closed' },
+    });
+    const cards = await h.db.sql`
+      SELECT 1 FROM messages WHERE conversation_id = ${c.conversation.id} AND kind = 'board'`;
+    expect(cards).toHaveLength(0);
+    const rows = await h.db.sql`SELECT 1 FROM board_shares WHERE board_id = ${b.id}`;
+    expect(rows).toHaveLength(0);
+  });
+
+  describe('T-A04 Report board (D-MB3-11)', () => {
+    const CANARY_BOARD = 'Canary board 5d1e';
+    const CANARY_NOTE = 'canary-note-a3b7 the owner wrote this';
+    let reported: BoardDetail;
+
+    const report = (token: string, body: object) =>
+      request(server())
+        .post('/api/v1/reports')
+        .set(bearer(token))
+        .set('Idempotency-Key', randomUUID())
+        .send(body);
+
+    beforeAll(async () => {
+      reported = await board(ho.token, CANARY_BOARD, 'kitchen');
+      await add(ho.token, reported.id, { kind: 'note', note_text: CANARY_NOTE }).expect(201);
+      await share(ho.token, reported.id, {
+        kind: 'conversation',
+        conversation_id: conversationId,
+      }).expect(201);
+    });
+
+    it('the owner gets SELF_TARGET and a non-participant 404', async () => {
+      const own = await report(ho.token, {
+        target_type: 'board',
+        target_id: reported.id,
+        reason: 'spam',
+      }).expect(422);
+      expect(errorOf(own.body).code).toBe('SELF_TARGET');
+      const outsider = await report(otherHo.token, {
+        target_type: 'board',
+        target_id: reported.id,
+        reason: 'spam',
+      }).expect(404);
+      expect(errorOf(outsider.body).code).toBe('NOT_FOUND');
+    });
+
+    it('the recipient reports it; ADM-21 lists it with the owner as subject', async () => {
+      const res = await report(pro.token, {
+        target_type: 'board',
+        target_id: reported.id,
+        reason: 'inappropriate',
+        note: 'Not right for a shared thread',
+      }).expect(201);
+      const reportId = ReportCreated.parse(res.body).report_id;
+      const cookie = await staffSession(h, 'a3-boards-support@tatva.test', 'support');
+      const list = AdminReportList.parse(
+        (
+          await request(server())
+            .get('/api/v1/admin/reports?target_type=board')
+            .set('Cookie', cookie)
+            .expect(200)
+        ).body,
+      );
+      const row = list.data.find((i) => i.kind === 'report' && i.id === reportId);
+      expect(row).toMatchObject({
+        kind: 'report',
+        target_type: 'board',
+        target_id: reported.id,
+        subject: { user_id: ho.userId },
+      });
+      expect(JSON.stringify(list)).not.toContain(CANARY_BOARD);
+      expect(JSON.stringify(list)).not.toContain(CANARY_NOTE);
+    });
+
+    it('report_created carries target_type board and no board name or note text', async () => {
+      const rows = await events('report_created', pro.userId);
+      const onBoards = rows.filter((r) => r.props.target_type === 'board');
+      expect(onBoards).toHaveLength(1);
+      expect(onBoards[0]!.props).toMatchObject({ target_type: 'board', has_note: true });
+      const all = JSON.stringify(
+        await h.db
+          .sql`SELECT props FROM analytics_events WHERE name LIKE '%board%' OR name = 'report_created'`,
+      );
+      expect(all).not.toContain(CANARY_BOARD);
+      expect(all).not.toContain(CANARY_NOTE);
+      expect(all).not.toContain('Not right for a shared thread');
+    });
+
+    it('a revoked share ends reporting with the same 404', async () => {
+      const { data } = (await get(ho.token, `${BOARDS}/${reported.id}/shares`).expect(200))
+        .body as {
+        data: { id: string }[];
+      };
+      await request(server())
+        .delete(`${BOARDS}/${reported.id}/shares/${data[0]!.id}`)
+        .set(bearer(ho.token))
+        .expect(204);
+      const res = await report(pro.token, {
+        target_type: 'board',
+        target_id: reported.id,
+        reason: 'spam',
+      }).expect(404);
+      expect(errorOf(res.body).code).toBe('NOT_FOUND');
+    });
+  });
+
+  it('T-A05 stopping a share writes board_share_revoked once', async () => {
+    const owner = await k.homeowner('Rhea Sinha', 'homeowner');
+    const c = await k.enquire(owner.token, pro.proId);
+    await request(server())
+      .post(`${CONV}/${c.conversation.id}/messages`)
+      .set(bearer(pro.token))
+      .send({ body: 'Hello Rhea.', client_msg_id: randomUUID() })
+      .expect(201);
+    const b = await board(owner.token, 'Revoke once');
+    const created = Share.parse(
+      (
+        await share(owner.token, b.id, {
+          kind: 'conversation',
+          conversation_id: c.conversation.id,
+        }).expect(201)
+      ).body,
+    );
+    for (let i = 0; i < 2; i++) {
+      await request(server())
+        .delete(`${BOARDS}/${b.id}/shares/${created.id}`)
+        .set(bearer(owner.token))
+        .expect(204);
+    }
+    const rows = await events('board_share_revoked', owner.userId);
+    expect(rows.map((r) => r.props)).toEqual([
+      { board_id: b.id, conversation_id: c.conversation.id },
+    ]);
+  });
+
+  it('T-A05 removing an item writes board_item_removed with the kind only', async () => {
+    const owner = await k.homeowner('Dev Malhotra', 'homeowner');
+    const b = await board(owner.token, 'Remove one');
+    const text = 'canary-removed-note-0c4f';
+    const added = AddBoardItemResult.parse(
+      (await add(owner.token, b.id, { kind: 'note', note_text: text }).expect(201)).body,
+    );
+    await request(server())
+      .delete(`${BOARDS}/${b.id}/items/${added.item.id}`)
+      .set(bearer(owner.token))
+      .expect(204);
+    // A second delete of the same item is a 404 and writes nothing.
+    await request(server())
+      .delete(`${BOARDS}/${b.id}/items/${added.item.id}`)
+      .set(bearer(owner.token))
+      .expect(404);
+    const rows = await events('board_item_removed', owner.userId);
+    expect(rows.map((r) => r.props)).toEqual([{ board_id: b.id, kind: 'note' }]);
+    expect(JSON.stringify(rows)).not.toContain(text);
   });
 });
