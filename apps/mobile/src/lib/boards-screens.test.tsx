@@ -581,7 +581,7 @@ describe('B-02 Board detail', () => {
     r.unmount();
     routes[`GET /boards/${B1}`] = fail(new ApiError('UNEXPECTED_RESPONSE', 500, 'r'));
     await show(<BoardDetailScreen id={B1} />);
-    expect(screen.getByText("We couldn't open this board.")).toBeTruthy();
+    expect(screen.getByText("We couldn't open this board")).toBeTruthy();
   });
 
   it('offline: the cached board, no Share and no item writes', async () => {
@@ -600,9 +600,7 @@ describe('B-02 Board detail', () => {
     mockAuth.state = { kind: 'signed_in', me: { ...ME, status: 'suspended' } };
     routes[`GET /boards/${B1}`] = () => detail();
     await show(<BoardDetailScreen id={B1} />);
-    expect(
-      screen.getByText('Your account is suspended, so your boards are read-only.'),
-    ).toBeTruthy();
+    expect(screen.getByText('Your account is suspended, so this board is read-only.')).toBeTruthy();
     expect(screen.queryByLabelText('Share board')).toBeNull();
   });
 
@@ -623,7 +621,7 @@ describe('B-02 Board detail', () => {
     await flush();
     expect(patches).toEqual([{ sort_order: 1 }]);
     fireEvent.press(screen.getAllByLabelText(/^Item actions/)[1]!);
-    fireEvent.press(screen.getByText('Remove'));
+    fireEvent.press(screen.getByText('Remove from board'));
     await flush();
     expect(screen.getByText('Removed from Living room, Sector 56')).toBeTruthy();
     expect(screen.getByLabelText('Undo')).toBeTruthy();
@@ -915,7 +913,7 @@ describe('B-05 Share a board', () => {
     routes[`GET /boards/${B1}/shares`] = () => ({ data: shares });
   };
 
-  it('five recent conversations, refusals say why, and the link section is disabled', async () => {
+  it('five recent conversations, refusals say why, and no link section (A3-D4)', async () => {
     shareRoutes([
       conversation(1),
       conversation(2, { status: 'declined', can_send: false, read_only_reason: 'declined' }),
@@ -927,15 +925,12 @@ describe('B-05 Share a board', () => {
     await show(<ShareBoardScreen id={B1} />);
     expect(screen.getByText('Private. Only you can see this board.')).toBeTruthy();
     expect(screen.queryByLabelText('Pro 6')).toBeNull();
-    expect(screen.getAllByText('This conversation is closed.').length).toBeGreaterThan(0);
+    expect(screen.getAllByText("You can't send to this conversation").length).toBeGreaterThan(0);
     fireEvent.press(screen.getByLabelText('Show all conversations'));
     expect(screen.getByLabelText('Pro 6')).toBeTruthy();
-    expect(
-      screen.getByText('[COUNSEL: shared board privacy and image rights notice]'),
-    ).toBeTruthy();
-    expect(screen.getByLabelText('Create view-only link').props.accessibilityState).toMatchObject({
-      disabled: true,
-    });
+    // Link sharing waits for OD-12: no section and no dead control (A3-D4).
+    expect(screen.queryByText('View-only link')).toBeNull();
+    expect(screen.queryByLabelText('Create view-only link')).toBeNull();
   });
 
   it('sends with an optional message and confirms', async () => {
@@ -960,10 +955,10 @@ describe('B-05 Share a board', () => {
     fireEvent.press(screen.getByLabelText('Send board'));
     await flush();
     expect(screen.getByText('Board shared with Pro 1')).toBeTruthy();
-    expect(mockBack).toHaveBeenCalled();
+    expect(mockReplace).toHaveBeenCalledWith(`/messages/${uuid(0xc01)}`);
   });
 
-  it('already shared here offers Stop sharing; a failed send says so', async () => {
+  it('already shared here: the Shared tag and Stop sharing; a failed send says so', async () => {
     shareRoutes(
       [conversation(1), conversation(2)],
       [
@@ -980,7 +975,7 @@ describe('B-05 Share a board', () => {
     routes[`POST /boards/${B1}/shares`] = fail(new ApiError('UNEXPECTED_RESPONSE', 500, 'r'));
     await show(<ShareBoardScreen id={B1} />);
     expect(screen.getByText('Shared with 1 conversation')).toBeTruthy();
-    expect(screen.getByText('Already shared here')).toBeTruthy();
+    expect(screen.getByText('Shared')).toBeTruthy();
     fireEvent.press(screen.getByLabelText('Pro 2'));
     fireEvent.press(screen.getByLabelText('Send board'));
     await flush();
@@ -988,6 +983,7 @@ describe('B-05 Share a board', () => {
       screen.getByText("We couldn't send the board. Check your connection and try again."),
     ).toBeTruthy();
     fireEvent.press(screen.getByLabelText('Stop sharing here'));
+    fireEvent.press(screen.getByLabelText('Stop sharing'));
     await flush();
     expect(screen.getByText('Private. Only you can see this board.')).toBeTruthy();
   });
@@ -1021,8 +1017,9 @@ describe('B-06 Shared board view', () => {
     expect(screen.getByText('Notes from Priya')).toBeTruthy();
     expect(screen.queryByText('No longer available on Tatva')).toBeNull();
     expect(screen.queryByLabelText(/^Item actions/)).toBeNull();
-    expect(screen.queryByText('Report board')).toBeNull();
-    fireEvent.press(screen.getByLabelText('Message Priya'));
+    // A recipient has the overflow with Report board (A3, D-MB3-11 closed); see a3-boards.
+    expect(screen.getByLabelText('More options, Report board')).toBeTruthy();
+    fireEvent.press(screen.getByLabelText('Message Priya M.'));
     expect(mockBack).toHaveBeenCalled();
   });
 
