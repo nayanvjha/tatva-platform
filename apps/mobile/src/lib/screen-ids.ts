@@ -34,6 +34,7 @@ export const ROUTE_SCREENS: Readonly<Record<string, string | null>> = {
   'boards/[id]/edit': 'B-03',
   'boards/[id]': 'B-02',
   'boards/[id]/share': 'B-05',
+  'boards/[id]/preview': 'B-06',
   boards: 'self',
   'boards/new': 'B-03',
   'boards/shared/[id]': 'B-06',

@@ -1,7 +1,8 @@
 # MB-3 (prompt 04 MB-3-T17): member A saves a photo from a published project in one tap, opens
 # the board, adds a note and a colour, and shares it into the seeded conversation with
 # professional B. B opens the card and sees B-06 read-only. A stops sharing and B's card reads
-# "No longer shared". Needs `features.boards` on. Written, not run: the app is never run on the
+# "No longer shared". A3 (Part 10, D-A3-20): B reports the board before A stops sharing, and
+# stopping asks first. Needs `features.boards` on. Written, not run: the app is never run on the
 # laptop (founder rule, 24 Oct 2026); the founder walks MB-3-TEST-SCRIPT on the iPhone.
 #
 # Run (on a machine with a simulator, against an API with the flag on, a verified professional B
@@ -71,7 +72,7 @@ env:
       text: '.* · 1 item · Private'
     timeout: 15000
 - tapOn: 'More actions'
-- tapOn: 'Add a note'
+- tapOn: 'Add note'
 - tapOn: 'Note'
 - inputText: 'Keep the window seat'
 - tapOn: 'Save'
@@ -97,6 +98,9 @@ env:
 - extendedWaitUntil:
     visible: 'Board shared with ${PRO_NAME}'
     timeout: 15000
+# A3: sent, M-02 opens on the card.
+- assertVisible:
+    text: 'Board: .*'
 
 # Professional B: the card opens B-06, read-only.
 - runFlow: subflows/launch-dev-client.yaml
@@ -122,9 +126,19 @@ env:
     timeout: 15000
 - assertVisible:
     text: 'Shared by ${HOME_FIRST}.*'
-- assertVisible: 'Shared with you. You can view this board, not change it.'
 - assertNotVisible: 'Share board'
 - takeScreenshot: 'mb3-b06-shared'
+# A3 (D-MB3-11 closed): the recipient reports the board.
+- tapOn: 'More options, Report board'
+- tapOn: 'Report board'
+- extendedWaitUntil:
+    visible: 'Report this board'
+    timeout: 10000
+- tapOn: 'Spam'
+- tapOn: 'Send report'
+- extendedWaitUntil:
+    visible: 'Thanks. Our team will review this board.'
+    timeout: 15000
 
 # Member A stops sharing.
 - runFlow: subflows/launch-dev-client.yaml
@@ -141,6 +155,10 @@ env:
     text: '.*Shared'
 - tapOn: 'Share board'
 - tapOn: 'Stop sharing here'
+- extendedWaitUntil:
+    visible: 'Stop sharing in this conversation?'
+    timeout: 10000
+- tapOn: 'Stop sharing'
 - extendedWaitUntil:
     visible: 'Private. Only you can see this board.'
     timeout: 15000

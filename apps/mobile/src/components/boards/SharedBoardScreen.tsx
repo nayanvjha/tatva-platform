@@ -1,27 +1,44 @@
-import { SharedBoardDetail } from '@tatva/contracts';
-import { ROOM_LABEL } from '@tatva/core';
+import { BoardList, SharedBoardDetail, type BoardDetail, type BoardItem } from '@tatva/contracts';
+import { ROOM_LABEL, shortPersonName } from '@tatva/core';
 import { router } from 'expo-router';
+import { EllipsisVertical, Flag, WifiOff } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Image, StyleSheet, View } from 'react-native';
+import { Image, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { boardProblemOf, boardsApi } from '@/lib/boards';
+import { useAuth } from '@/lib/auth';
+import { BOARD_LIST_CACHE, boardProblemOf, boardsApi, loadBoard } from '@/lib/boards';
 import { formatDay, formatTime } from '@/lib/dates';
 import { dropCache, readCache, writeCache } from '@/lib/offline-cache';
 import { color, radius, size, space } from '@/theme';
 import { AppBar } from '../AppBar';
 import { Button } from '../Button';
 import { COPY, fmt } from '../canvas/copy';
+import { FilterChips } from '../canvas/FilterChips';
 import { MasonryGrid, type MasonryItem } from '../canvas/MasonryGrid';
 import { NoteCard } from '../canvas/NoteCard';
 import { PaletteStrip } from '../canvas/PaletteStrip';
-import { ErrorState, Skeleton, useOffline } from '../States';
+import { EmptyState } from '../EmptyState';
+import { requestComposerFocus } from '../messaging/Composer';
+import { OverflowMenu } from '../safety/OverflowMenu';
+import { useBlockReport } from '../safety/useBlockReport';
+import { Banner, ErrorState, Skeleton, useOffline } from '../States';
 import { StatusScreen } from '../StatusScreen';
 import { Text } from '../Text';
 import { aspectOf, BoardItemTile } from './BoardItemTile';
+import { SuspendedBoardsNotice } from './BoardNotices';
 import { BOARDS } from './copy';
+import { useReadOnlyBoards } from './MyBoards';
 
 const cacheKey = (conversationId: string, boardId: string) =>
   `boards:shared:${conversationId}:${boardId}`;
+/** "Notes from Priya" shows three, then "Show all {n} notes" (tatva-boards "B-06 / Long notes"). */
+const NOTES_SHOWN = 3;
+
+type Filter = 'all' | 'ideas' | 'swatches';
+const KIND_OF: Record<Exclude<Filter, 'all'>, BoardItem['kind']> = {
+  ideas: 'idea',
+  swatches: 'colour_swatch',
+};
 
 type Load =
   | { kind: 'loading' }
@@ -30,30 +47,81 @@ type Load =
   | { kind: 'failed' }
   | { kind: 'not_offline' };
 
+/** The owner's own board drawn as a recipient sees it, for the preview (no new read path). */
+function asShared(board: BoardDetail, ownerName: string | null): SharedBoardDetail {
+  const { shares: _shares, ...card } = board;
+  return { ...card, read_only: true, owner_name: ownerName, conversation_id: '' };
+}
+
 /**
- * B-06 Shared board view (prompt 61.5): read-only, the owner as "Priya M." (or the professional's
- * display name), the palette, the owner's notes, and the items still available (anything gone is
- * left out for recipients). No longer shared, a blocked or suspended owner and a deleted board all
- * read the same "This board is no longer shared", with no owner or board name. "Message {owner}"
- * returns to the conversation it came from. Report board waits for the P10 target (follow-up).
+ * B-06 Shared board view (prompt 61.5, tatva-boards B-06 frames): read-only, the owner as "Priya
+ * M." (or the professional's display name), the meta line with the count of what the viewer can
+ * see, the palette, "Notes from {first}" (three, then "Show all {n} notes"), chips over the items
+ * still available and the masonry (anything gone is left out for recipients, and the counts
+ * follow). No longer shared, a blocked or suspended owner and a deleted board all read the same
+ * "This board is no longer shared", with no owner or board name. "Message {owner}" returns to the
+ * conversation with the composer focused; a suspended viewer reads with no Message and the
+ * notice. The overflow holds "Report board" for a recipient (A3-D2, closes D-MB3-11), never for
+ * the owner. `preview` is the owner's "Preview what they'll see" from B-05: the same layout from
+ * `GET /boards/{id}`, with gone items marked "Not shown to others" and no Message or Report.
  */
 export function SharedBoardScreen({
   boardId,
-  conversationId,
+  conversationId = '',
+  preview = false,
 }: {
   boardId: string;
-  conversationId: string;
+  conversationId?: string;
+  preview?: boolean;
 }) {
+  const { state } = useAuth();
+  const me = state.kind === 'signed_in' ? state.me : null;
   const offline = useOffline();
+  const suspended = useReadOnlyBoards();
+  const report = useBlockReport('B-06');
   const [load, setLoad] = useState<Load>({ kind: 'loading' });
+  const [filter, setFilter] = useState<Filter>('all');
+  const [allNotes, setAllNotes] = useState(false);
+  const [menu, setMenu] = useState(false);
+  const [mine, setMine] = useState(false);
   const seq = useRef(0);
 
+  // A board in the viewer's own list is theirs: no Report board and no Message.
+  useEffect(() => {
+    let live = true;
+    void readCache(BOARD_LIST_CACHE, BoardList).then((copy) => {
+      if (live && copy?.value.data.some((b) => b.id === boardId)) setMine(true);
+    });
+    return () => {
+      live = false;
+    };
+  }, [boardId]);
+
+  // The preview names the owner as a recipient would see a homeowner (D-A3-25).
+  const ownerLabel = me ? shortPersonName(me.name) : null;
   const reload = useCallback(() => {
-    const mine = ++seq.current;
+    const now = ++seq.current;
+    if (preview) {
+      loadBoard(boardId).then(
+        (r) => {
+          if (now !== seq.current) return;
+          setLoad({
+            kind: 'ready',
+            board: asShared(r.value, ownerLabel),
+            loadedAt: r.loadedAt,
+            fromCache: r.fromCache,
+          });
+        },
+        () => {
+          if (now === seq.current) setLoad({ kind: 'failed' });
+        },
+      );
+      return;
+    }
     const key = cacheKey(conversationId, boardId);
     boardsApi.shared(conversationId, boardId).then(
       (board) => {
-        if (mine !== seq.current) return;
+        if (now !== seq.current) return;
         writeCache(key, board);
         setLoad({ kind: 'ready', board, loadedAt: new Date().toISOString(), fromCache: false });
       },
@@ -61,12 +129,12 @@ export function SharedBoardScreen({
         const p = boardProblemOf(err);
         if (p.kind === 'not_found') {
           dropCache(key);
-          if (mine === seq.current) setLoad({ kind: 'gone' });
+          if (now === seq.current) setLoad({ kind: 'gone' });
           return;
         }
         if (p.kind === 'offline') {
           const copy = await readCache(key, SharedBoardDetail);
-          if (mine !== seq.current) return;
+          if (now !== seq.current) return;
           setLoad(
             copy
               ? { kind: 'ready', board: copy.value, loadedAt: copy.savedAt, fromCache: true }
@@ -74,10 +142,10 @@ export function SharedBoardScreen({
           );
           return;
         }
-        if (mine === seq.current) setLoad({ kind: 'failed' });
+        if (now === seq.current) setLoad({ kind: 'failed' });
       },
     );
-  }, [boardId, conversationId]);
+  }, [boardId, conversationId, preview, ownerLabel]);
   useEffect(reload, [reload]);
 
   if (load.kind === 'gone') {
@@ -85,7 +153,16 @@ export function SharedBoardScreen({
       <StatusScreen
         title={BOARDS.noLongerTitle}
         body={BOARDS.noLongerBody}
-        action={<Button label={BOARDS.discoverPros} onPress={() => router.replace('/')} />}
+        action={
+          <View style={styles.actions}>
+            <Button label={BOARDS.discoverPros} onPress={() => router.replace('/')} />
+            <Button
+              label={BOARDS.goHome}
+              variant="tertiary"
+              onPress={() => router.replace('/home')}
+            />
+          </View>
+        }
       />
     );
   }
@@ -93,13 +170,47 @@ export function SharedBoardScreen({
   const board = load.kind === 'ready' ? load.board : null;
   const ownerName = board?.owner_name ?? '';
   const ownerFirst = ownerName.split(' ')[0] ?? '';
-  const notes = board?.items.filter((i) => i.kind === 'note') ?? [];
-  const tiles = board?.items.filter((i) => i.kind !== 'note' && i.state === 'ok') ?? [];
-  const backToThread = () =>
-    router.canGoBack() ? router.back() : router.replace(`/messages/${conversationId}`);
+  const visible = board?.items.filter((i) => i.state === 'ok') ?? [];
+  const notes = visible.filter((i) => i.kind === 'note');
+  // The preview keeps gone items, marked "Not shown to others"; recipients never see them.
+  const tiles =
+    board?.items.filter((i) => i.kind !== 'note' && (preview || i.state === 'ok')) ?? [];
+  const counts = {
+    ideas: tiles.filter((i) => i.kind === 'idea' && i.state === 'ok').length,
+    swatches: tiles.filter((i) => i.kind === 'colour_swatch').length,
+  };
+  const okTiles = tiles.filter((i) => i.state === 'ok').length;
+  const active: Filter = filter !== 'all' && counts[filter] === 0 ? 'all' : filter;
+  const shownTiles = active === 'all' ? tiles : tiles.filter((i) => i.kind === KIND_OF[active]);
+  const recipient = !preview && !mine;
+  const canMessage = recipient && !suspended && !!ownerName;
+  const canReport = recipient && !suspended && !!board;
+  const backToThread = () => {
+    requestComposerFocus(conversationId);
+    if (router.canGoBack()) router.back();
+    else router.replace(`/messages/${conversationId}`);
+  };
+  const openReport = () => {
+    if (!board) return;
+    report.open({
+      target: {
+        kind: 'board',
+        first: ownerFirst,
+        title: board.name,
+        thumbUri: board.cover?.url ?? null,
+      },
+      report: { target_type: 'board', target_id: board.id },
+      thanks: BOARDS.reportedBoard,
+    });
+  };
 
   const header = board ? (
     <View style={styles.header}>
+      {preview ? (
+        <Banner tone="info" title={BOARDS.previewBanner} />
+      ) : suspended ? (
+        <SuspendedBoardsNotice title={BOARDS.viewerSuspended} />
+      ) : null}
       {board.cover ? (
         <Image
           source={{ uri: board.cover.url }}
@@ -121,20 +232,14 @@ export function SharedBoardScreen({
       ) : null}
       <Text variant="caption" tone="tertiary">
         {[
-          fmt.itemCount(board.item_count),
+          fmt.itemCount(visible.length),
           board.room_type ? ROOM_LABEL[board.room_type] : null,
-          `Updated ${formatDay(board.last_edited_at)}`,
+          load.kind === 'ready' && load.fromCache
+            ? BOARDS.lastUpdated(formatTime(load.loadedAt))
+            : `Updated ${formatDay(board.last_edited_at)}`,
         ]
           .filter(Boolean)
           .join(' · ')}
-      </Text>
-      {load.kind === 'ready' && load.fromCache ? (
-        <Text variant="caption" tone="tertiary">
-          {BOARDS.lastUpdated(formatTime(load.loadedAt))}
-        </Text>
-      ) : null}
-      <Text variant="small" tone="secondary">
-        {BOARDS.readOnly}
       </Text>
       <PaletteStrip
         colours={board.palette.map((s, i) => ({
@@ -146,15 +251,37 @@ export function SharedBoardScreen({
       {notes.length > 0 ? (
         <View style={styles.notes}>
           <Text variant="label">{BOARDS.notesFrom(ownerFirst)}</Text>
-          {notes.map((n) => (
+          {(allNotes ? notes : notes.slice(0, NOTES_SHOWN)).map((n) => (
             <NoteCard key={n.id} text={n.note_text ?? ''} />
           ))}
+          {!allNotes && notes.length > NOTES_SHOWN ? (
+            <Button
+              label={BOARDS.showAllNotes(notes.length)}
+              variant="tertiary"
+              size="sm"
+              fullWidth={false}
+              onPress={() => setAllNotes(true)}
+            />
+          ) : null}
         </View>
+      ) : null}
+      {okTiles > 0 ? (
+        <FilterChips
+          variant="board_type"
+          hideZero
+          chips={[
+            { id: 'all', label: COPY['B02.filter.all'], count: okTiles },
+            { id: 'ideas', label: COPY['B02.filter.ideas'], count: counts.ideas },
+            { id: 'swatches', label: COPY['B02.filter.swatches'], count: counts.swatches },
+          ]}
+          selected={[active]}
+          onToggle={(f) => setFilter(f as Filter)}
+        />
       ) : null}
     </View>
   ) : null;
 
-  const masonry: MasonryItem[] = tiles.map((item) => ({
+  const masonry: MasonryItem[] = shownTiles.map((item) => ({
     id: item.id,
     aspect: aspectOf(item),
     render: ({ width }) => (
@@ -162,6 +289,7 @@ export function SharedBoardScreen({
         item={item}
         width={width}
         noteCaption={ownerName ? BOARDS.ownerNote(ownerName) : COPY['B02.note.label']}
+        goneCaption={BOARDS.notShown}
         onOpen={
           item.idea
             ? () =>
@@ -177,12 +305,27 @@ export function SharedBoardScreen({
 
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom', 'left', 'right']}>
-      <AppBar variant="back" title={board?.name} />
+      {preview ? (
+        <AppBar variant="modal" title={BOARDS.preview} onClose={() => router.back()} />
+      ) : (
+        <AppBar
+          variant="back"
+          title={board?.name}
+          actions={
+            canReport
+              ? [{ icon: EllipsisVertical, label: BOARDS.moreReport, onPress: () => setMenu(true) }]
+              : undefined
+          }
+        />
+      )}
       {load.kind === 'loading' ? (
-        <View style={styles.pad} testID="shared-loading">
-          <Skeleton preset="image" />
-          <Skeleton lines={3} />
-        </View>
+        <ScrollView contentContainerStyle={styles.scroll} testID="shared-loading">
+          <View style={styles.pad}>
+            <Skeleton preset="image" />
+            <Skeleton lines={3} />
+          </View>
+          <MasonryGrid items={[]} status="loading" placeholderCount={6} listLabel="" nested />
+        </ScrollView>
       ) : load.kind === 'failed' ? (
         <View style={styles.pad}>
           <ErrorState
@@ -193,10 +336,15 @@ export function SharedBoardScreen({
         </View>
       ) : load.kind === 'not_offline' ? (
         <View style={styles.pad}>
-          <ErrorState
+          <EmptyState
+            icon={WifiOff}
             title={BOARDS.notOffline}
-            message={COPY['C01.offline.body']}
-            onRetry={offline ? undefined : reload}
+            body={BOARDS.offlineAgain}
+            action={
+              offline ? undefined : (
+                <Button label={BOARDS.tryAgain} variant="secondary" onPress={reload} />
+              )
+            }
           />
         </View>
       ) : tiles.length === 0 && notes.length === 0 ? (
@@ -212,11 +360,18 @@ export function SharedBoardScreen({
           header={<View style={styles.pad}>{header}</View>}
         />
       )}
-      {board && ownerFirst ? (
+      {board && canMessage ? (
         <View style={styles.bar}>
-          <Button label={BOARDS.messageOwner(ownerFirst)} onPress={backToThread} />
+          <Button label={BOARDS.messageOwner(ownerName)} onPress={backToThread} />
         </View>
       ) : null}
+      <OverflowMenu
+        visible={menu}
+        title={board?.name ?? ''}
+        onClose={() => setMenu(false)}
+        items={[{ label: BOARDS.reportBoard, icon: Flag, onPress: openReport }]}
+      />
+      {report.sheet}
     </SafeAreaView>
   );
 }
@@ -224,8 +379,10 @@ export function SharedBoardScreen({
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: color.bgPage },
   pad: { paddingHorizontal: size.gutter, gap: space[16], paddingBottom: space[16] },
+  scroll: { paddingBottom: space[32] },
   header: { gap: space[12] },
   notes: { gap: space[8] },
+  actions: { gap: space[8], alignSelf: 'stretch' },
   cover: {
     width: '100%',
     aspectRatio: 16 / 9,
