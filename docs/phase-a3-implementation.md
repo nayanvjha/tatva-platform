@@ -16,7 +16,7 @@ Already built (not rebuilt here):
 | 10.1 | API and proof (T-A01 to T-A06) | IMPLEMENTED |
 | 10.2 | Screen gaps B-01, B-02, B-03 (T-C01 to T-E08, T-G01) | IMPLEMENTED |
 | 10.3 | Screen gaps B-05, B-06, card, Report board, C-04 limits (T-F01 to T-F21) | IMPLEMENTED |
-| 10.4 | Verify, deploy, update, records | PLANNED |
+| 10.4 | Verify, deploy, update, records | DONE |
 
 ## Phase 10.1: API and proof
 
@@ -109,3 +109,31 @@ Kept by an earlier decision: one card image and no "Updated" caption (D-A3-16); 
 - The app now calls `GET /boards/limits`; publish the EAS update only after staging serves it. An app that meets an older API falls back to the refusal path.
 - No native change: an EAS update on channel preview for runtime 0.2.0 is enough.
 - The test script should cover: B-05 lands in M-02; the stop-sharing dialog; Report board from the recipient's phone; the owner's preview; C-04 and B-01 at a lowered limit (set by staff, not the founder's real data).
+
+## Phase 10.4: verify, deploy, update, records
+
+**Definition of done (adjusted).** e2e: boards private by default, shared only to the chosen conversation, a revoked share fails closed (MB-3 suite), and the 10.1 cases (limits, Closed, board reports, the two events). J-10 erases a member's boards (`apps/worker/test/deletion.test.ts`, MB-3-T10). Every gap line in `phases/.a3-frame-audit.txt` is fixed with a frame-named test or kept by a decision (D-A3-12 to 27). The Playwright public view and link revocation wait for OD-12. Maestro cannot run here: `boards-save-share.yaml` is updated, and the founder walks `PART-10-TEST-SCRIPT.md` with two people (D-A3-20).
+
+**Checks.** `pnpm check` green: API 866, mobile 1,641, contracts 97, web 263, worker 99, core 186, database 87, ai 12, storage 6, tokens 4 tests; script tests 22 passed, 0 failed. Under full parallel load one older C-04 test (A2 "Board full") failed once and could not be reproduced on its own or in a smaller parallel run; its flush now waits longer, and the serial mobile run was green. The generated OpenAPI against `origin/main` only adds (130 lines, 0 removed): no existing shape changed (D-FO-06).
+
+**CI and staging.** Pushed `a828892..8822cc6`. CI green on the first run of `8822cc6` (lint, typecheck, test, build; web smoke; secret scan; images).
+
+| Service | Staging deployment |
+|---|---|
+| api | SUCCESS on `8822cc6` |
+| worker | SUCCESS on `8822cc6` |
+| web | SUCCESS on `8822cc6` |
+| edge | SUCCESS on `8822cc6` |
+| edge-admin | SUCCESS on `8822cc6` |
+
+**Smoke on staging (31 Oct 2026).** `GET /boards` and `GET /boards/limits` as a guest 401; `GET /app/flags` unchanged (`canvas`, `boards`, `canvas_prefs` on, `ai` off); one sign-in as 9000000001: `GET /boards` 200 and `GET /boards/limits` 200 with `used 1`, `limit 50`, `items_per_board 300`, `notes_per_board 100`, `note_length 500` (the seed); signed out (204). The test code was never printed.
+
+**Phones.** EAS Update group `e4f10c0b-30ae-4034-99d9-3a1a14c04d63`, channel preview, runtime 0.2.0, Android and iOS, from `8822cc6`, published after the staging API served the limits route. It reaches TestFlight build 12, the preview APK and the Play internal build 3. Other sessions' commits in this push: none.
+
+**Founder steps.** Walk `TATVA-DOCS/17-BUILD-ROADMAP/phases/PART-10-TEST-SCRIPT.md` with a second person; answer A3-Q1 (limits), A3-Q2 (link sharing, OD-12), A3-Q3 (own photos), A3-Q4 ("Shared in {n} conversations" on B-01); review D-A3-01 to D-A3-27.
+
+## For A4
+
+- B-02 has no "Arrange on canvas", no "View arrangement" on B-06 and no Present: A4 adds them where the frames draw them (the B-02 and B-06 frames already show the rows).
+- The owner's preview route (`/boards/{id}/preview`) is the place to add the arrangement view for the owner.
+- The B-02 bar menu (D-A3-22) and the item menu are the entry points A4 extends.
