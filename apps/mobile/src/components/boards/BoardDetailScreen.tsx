@@ -1,4 +1,11 @@
-import type { BoardCard as BoardCardData, BoardDetail, BoardItem, Swatch } from '@tatva/contracts';
+import {
+  BoardList,
+  type BoardCard as BoardCardData,
+  type BoardDetail,
+  type BoardItem,
+  type BoardLimits,
+  type Swatch,
+} from '@tatva/contracts';
 import { IdempotencyKeys, ROOM_LABEL } from '@tatva/core';
 import { router, useFocusEffect } from 'expo-router';
 import {
@@ -15,20 +22,25 @@ import {
   Trash2,
   UsersRound,
 } from 'lucide-react-native';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Image, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '@/lib/auth';
 import {
+  BOARD_LIST_CACHE,
   boardProblemOf,
   boardsApi,
+  fetchBoardLimits,
   forgetBoard,
+  isSignedOut,
   loadBoard,
   loadBoardList,
+  takeSharedWith,
   useAppFlags,
   type Cached,
 } from '@/lib/boards';
 import { formatTime } from '@/lib/dates';
+import { readCache } from '@/lib/offline-cache';
 import { color, radius, size, space, typography } from '@/theme';
 import { AppBar } from '../AppBar';
 import { Button } from '../Button';
@@ -40,11 +52,12 @@ import { MasonryGrid, type MasonryItem } from '../canvas/MasonryGrid';
 import { PaletteStrip } from '../canvas/PaletteStrip';
 import { BottomSheet, useToast } from '../Overlays';
 import { OverflowMenu, type MenuItem } from '../safety/OverflowMenu';
-import { Banner, ErrorState, RestrictedNotice, Skeleton, useOffline } from '../States';
+import { Banner, ErrorState, Skeleton, useOffline } from '../States';
 import { StatusScreen } from '../StatusScreen';
 import { Text } from '../Text';
 import { TextField } from '../TextField';
 import { aspectOf, BoardItemTile } from './BoardItemTile';
+import { SuspendedBoardsNotice, useSignedOutReturn } from './BoardNotices';
 import { BOARDS } from './copy';
 import { DeleteBoardDialog } from './DeleteBoardDialog';
 import { useReadOnlyBoards } from './MyBoards';
@@ -57,6 +70,9 @@ const KIND_OF: Record<Exclude<Filter, 'all'>, BoardItem['kind']> = {
   swatches: 'colour_swatch',
 };
 const NOTE_MAX = 500;
+/** The note counter appears this many characters before the limit (B-02 "Add note, keyboard open"). */
+const NOTE_COUNTER_LEAD = 100;
+const CHIP_SKELETONS = [56, 72, 88, 96];
 /** What a tile's caption takes under it for the column balance: a title line and the source row. */
 const CAPTION = space[8] + typography.label.lineHeight + space[4] + space[24];
 const HEX = /^#?([0-9a-fA-F]{6})$/;
@@ -78,6 +94,15 @@ type Load =
  * professionals for this board" there (hidden for professional owners). "Shop this board" waits
  * for products and "Arrange on canvas" for B-04, so neither is drawn, and there is no sticky bar.
  * Offline shows the last copy with every write disabled; a suspended account reads only.
+ *
+ * A3 (Part 10, tatva-boards B-02 frames): loading draws the header from the B-01 copy at once,
+ * eight empty palette chips, chip skeletons and six masonry slots; `GET /boards/limits` turns
+ * "Add note" and "Add colour" off with "This board is full." at the item cap (the refusal stays
+ * the fallback); an empty board, offline or a cached copy show Share disabled; the tile menu is
+ * titled with the item and an unavailable item offers Remove only; a move offers Undo; the note
+ * sheet carries the privacy helper; "Shared with {name} in Messages." shows once after B-05; an
+ * expired session mid-task returns here after sign-in (T-G01). "Add colour" stays in the menu
+ * although the frame leaves it out: it is the only way to add a swatch (D-A3-22).
  */
 export function BoardDetailScreen({ id }: { id: string }) {
   const opened = useRef(false);
@@ -91,7 +116,7 @@ export function BoardDetailScreen({ id }: { id: string }) {
   const [load, setLoad] = useState<Load>({ kind: 'loading' });
   const [filter, setFilter] = useState<Filter>('all');
   const [barMenu, setBarMenu] = useState(false);
-  const [itemMenu, setItemMenu] = useState<MenuItem[] | null>(null);
+  const [itemMenu, setItemMenu] = useState<{ title: string; items: MenuItem[] } | null>(null);
   const [moving, setMoving] = useState<BoardItem | null>(null);
   const [others, setOthers] = useState<BoardCardData[]>([]);
   const [noteOpen, setNoteOpen] = useState(false);
@@ -103,10 +128,29 @@ export function BoardDetailScreen({ id }: { id: string }) {
   const [sheetError, setSheetError] = useState<string | null>(null);
   const [paletteInfo, setPaletteInfo] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [limits, setLimits] = useState<BoardLimits | null>(null);
+  const [preview, setPreview] = useState<BoardCardData | null>(null);
+  const [sharedWith, setSharedWith] = useState<string | null>(() => takeSharedWith(id));
+  const signedOut = useSignedOutReturn();
   const seq = useRef(0);
+
+  // Loading draws the header from the B-01 copy at once (tatva-boards "B-02 / Loading").
+  useEffect(() => {
+    let live = true;
+    void readCache(BOARD_LIST_CACHE, BoardList).then((copy) => {
+      const hit = copy?.value.data.find((b) => b.id === id) ?? null;
+      if (live) setPreview(hit);
+    });
+    return () => {
+      live = false;
+    };
+  }, [id]);
 
   const reload = useCallback(() => {
     const mine = ++seq.current;
+    void fetchBoardLimits().then((l) => {
+      if (mine === seq.current) setLimits(l);
+    });
     loadBoard(id).then(
       (board) => {
         if (mine !== seq.current) return;
@@ -139,9 +183,16 @@ export function BoardDetailScreen({ id }: { id: string }) {
   );
   const active: Filter = filter !== 'all' && counts[filter] === 0 ? 'all' : filter;
   const shownItems = active === 'all' ? items : items.filter((i) => i.kind === KIND_OF[active]);
-  const canWrite = !readOnly && !offline && !(load.kind === 'ready' && load.board.fromCache);
+  const noteMax = limits?.note_length ?? NOTE_MAX;
+  const fromCache = load.kind === 'ready' && load.board.fromCache;
+  const canWrite = !readOnly && !offline && !fromCache;
+  const full = !!board && limits !== null && board.item_count >= limits.items_per_board;
 
   const failAction = (err: unknown) => {
+    if (isSignedOut(err)) {
+      signedOut(BOARDS.signedOutBoard(board?.name ?? ''), `/boards/${id}`);
+      return;
+    }
     const p = boardProblemOf(err);
     if (p.kind === 'item_limit') toast(BOARDS.itemLimit(p.limit));
     else if (p.kind === 'note_limit') toast(BOARDS.noteLimit(p.limit));
@@ -183,7 +234,10 @@ export function BoardDetailScreen({ id }: { id: string }) {
           onPress: () => readd(item),
         });
       },
-      () => toast(BOARDS.removeFailed),
+      (err: unknown) =>
+        isSignedOut(err)
+          ? signedOut(BOARDS.signedOutBoard(board?.name ?? ''), `/boards/${id}`)
+          : toast(BOARDS.removeFailed),
     );
   };
 
@@ -202,6 +256,14 @@ export function BoardDetailScreen({ id }: { id: string }) {
     );
   };
 
+  /** The tile menu's title names the item (tatva-boards "B-02 / Tile overflow"). */
+  const itemTitle = (item: BoardItem): string =>
+    item.kind === 'note'
+      ? BOARDS.yourNote
+      : item.kind === 'colour_swatch' && item.swatch
+        ? item.swatch.name
+        : item.snapshot.title || BOARDS.itemActions;
+
   const itemActions = (item: BoardItem): MenuItem[] => {
     const close = (fn: () => unknown) => () => {
       setItemMenu(null);
@@ -209,6 +271,19 @@ export function BoardDetailScreen({ id }: { id: string }) {
     };
     const at = items.findIndex((i) => i.id === item.id);
     const out: MenuItem[] = [];
+    // tatva-boards "B-02 / Unavailable items": a gone item's overflow offers Remove only.
+    if (item.state !== 'ok') {
+      return canWrite
+        ? [
+            {
+              label: BOARDS.remove,
+              icon: Trash2,
+              destructive: true,
+              onPress: close(() => remove(item)),
+            },
+          ]
+        : [];
+    }
     if (item.idea) {
       const idea = item.idea;
       out.push({
@@ -265,6 +340,11 @@ export function BoardDetailScreen({ id }: { id: string }) {
         },
         (err: unknown) => {
           setBusy(false);
+          if (isSignedOut(err)) {
+            setNoteOpen(false);
+            signedOut(BOARDS.signedOutBoard(board?.name ?? ''), `/boards/${id}`);
+            return;
+          }
           const p = boardProblemOf(err);
           setSheetError(
             p.kind === 'note_limit'
@@ -311,20 +391,43 @@ export function BoardDetailScreen({ id }: { id: string }) {
       <StatusScreen
         title={BOARDS.deletedTitle}
         body={BOARDS.deletedBody}
-        action={<Button label={BOARDS.backToBoards} onPress={() => router.replace('/boards')} />}
+        action={
+          <Button
+            label={BOARDS.backToBoards}
+            variant="secondary"
+            onPress={() => router.replace('/boards')}
+          />
+        }
       />
     );
   }
 
+  // Share is drawn but off on an empty board and offline (tatva-boards "B-02 / Empty board",
+  // "B-02 / Offline"); a suspended account has no Share at all.
+  const shareOff = !canWrite || items.length === 0;
+  const shareReason = !canWrite
+    ? BOARDS.offlineAction
+    : items.length === 0
+      ? BOARDS.shareEmpty
+      : null;
   const barActions =
-    board && canWrite
+    board && !readOnly
       ? [
           {
             icon: Share2,
-            label: BOARDS.shareBoard,
+            label: shareReason ? `${BOARDS.shareBoard}. ${shareReason}` : BOARDS.shareBoard,
+            disabled: shareOff,
             onPress: () => router.push(`/boards/${id}/share`),
           },
-          { icon: EllipsisVertical, label: BOARDS.moreActions, onPress: () => setBarMenu(true) },
+          ...(canWrite
+            ? [
+                {
+                  icon: EllipsisVertical,
+                  label: BOARDS.moreActions,
+                  onPress: () => setBarMenu(true),
+                },
+              ]
+            : []),
         ]
       : undefined;
 
@@ -332,7 +435,13 @@ export function BoardDetailScreen({ id }: { id: string }) {
   const shared = (board?.shares.conversation_count ?? 0) > 0;
   const header = board ? (
     <View style={styles.header}>
-      {readOnly ? <RestrictedNotice kind="suspended" detail={BOARDS.suspended} /> : null}
+      {sharedWith ? (
+        <Banner
+          tone="info"
+          title={BOARDS.sharedWithBanner(sharedWith)}
+          onDismiss={() => setSharedWith(null)}
+        />
+      ) : null}
       {board.cover ? (
         <Image
           source={{ uri: board.cover.url }}
@@ -360,6 +469,12 @@ export function BoardDetailScreen({ id }: { id: string }) {
           {BOARDS.lastUpdated(formatTime(load.board.loadedAt))}
         </Text>
       ) : null}
+      {shareReason && !readOnly ? (
+        <Text variant="caption" tone="tertiary">
+          {shareReason}
+        </Text>
+      ) : null}
+      {readOnly ? <SuspendedBoardsNotice title={BOARDS.suspendedBoard} /> : null}
       <PaletteStrip
         colours={board.palette.map((s, i) => ({
           hex: s.hex,
@@ -401,7 +516,7 @@ export function BoardDetailScreen({ id }: { id: string }) {
                 })
             : undefined
         }
-        onMenu={() => setItemMenu(itemActions(item))}
+        onMenu={() => setItemMenu({ title: itemTitle(item), items: itemActions(item) })}
       />
     ),
   }));
@@ -410,10 +525,58 @@ export function BoardDetailScreen({ id }: { id: string }) {
     <SafeAreaView style={styles.safe} edges={['top', 'bottom', 'left', 'right']}>
       <AppBar variant="back" title={board?.name} actions={barActions} />
       {load.kind === 'loading' ? (
-        <View style={styles.pad} testID="board-loading">
-          <Skeleton preset="image" />
-          <Skeleton lines={3} />
-        </View>
+        <ScrollView contentContainerStyle={styles.scroll} testID="board-loading">
+          <View style={[styles.pad, styles.header]}>
+            {preview ? (
+              <>
+                {preview.cover ? (
+                  <Image
+                    source={{ uri: preview.cover.url }}
+                    style={styles.cover}
+                    accessibilityIgnoresInvertColors
+                    accessible={false}
+                  />
+                ) : (
+                  <View style={[styles.cover, styles.typoCover]}>
+                    <Text variant="title3" numberOfLines={3} style={styles.typoText}>
+                      {preview.name}
+                    </Text>
+                  </View>
+                )}
+                <Text variant="title1" accessibilityRole="header">
+                  {preview.name}
+                </Text>
+                <Text variant="caption" tone="tertiary">
+                  {[
+                    fmt.boardMeta(
+                      preview.room_type ? ROOM_LABEL[preview.room_type] : null,
+                      preview.item_count,
+                    ),
+                    preview.tag === 'shared' ? BOARDS.shared : BOARDS.private,
+                  ].join(' · ')}
+                </Text>
+              </>
+            ) : (
+              <>
+                <Skeleton preset="image" />
+                <Skeleton lines={2} />
+              </>
+            )}
+            <PaletteStrip colours={[]} loading />
+            <View style={styles.chipRow} testID="board-chip-skeletons">
+              {CHIP_SKELETONS.map((w) => (
+                <View key={w} style={[styles.chipBone, { width: w }]} />
+              ))}
+            </View>
+          </View>
+          <MasonryGrid
+            items={[]}
+            status="loading"
+            placeholderCount={6}
+            listLabel={preview?.name ?? ''}
+            nested
+          />
+        </ScrollView>
       ) : load.kind === 'failed' ? (
         <View style={styles.pad}>
           <ErrorState
@@ -427,7 +590,7 @@ export function BoardDetailScreen({ id }: { id: string }) {
           {header}
           <Text variant="title2">{COPY['B02.empty.title']}</Text>
           <Text variant="body" tone="secondary">
-            {COPY['B02.empty.body']}
+            {BOARDS.emptyBody}
           </Text>
           <Button
             label={COPY['B02.empty.browse']}
@@ -486,6 +649,8 @@ export function BoardDetailScreen({ id }: { id: string }) {
           {
             label: BOARDS.addNote,
             icon: StickyNote,
+            disabled: full,
+            disabledReason: BOARDS.boardFull,
             onPress: () => {
               setBarMenu(false);
               setSheetError(null);
@@ -495,6 +660,8 @@ export function BoardDetailScreen({ id }: { id: string }) {
           {
             label: BOARDS.addColour,
             icon: Palette,
+            disabled: full,
+            disabledReason: BOARDS.boardFull,
             onPress: () => {
               setBarMenu(false);
               setSheetError(null);
@@ -514,9 +681,9 @@ export function BoardDetailScreen({ id }: { id: string }) {
       />
       <OverflowMenu
         visible={itemMenu !== null}
-        title={BOARDS.itemActions}
+        title={itemMenu?.title ?? BOARDS.itemActions}
         onClose={() => setItemMenu(null)}
-        items={itemMenu ?? []}
+        items={itemMenu?.items ?? []}
       />
       <BottomSheet
         visible={moving !== null}
@@ -538,7 +705,23 @@ export function BoardDetailScreen({ id }: { id: string }) {
                 if (!item) return;
                 boardsApi.updateItem(id, item.id, { move_to_board_id: b.id }).then(() => {
                   forgetBoard(b.id);
-                  after(`Moved to ${b.name}`);
+                  forgetBoard(id);
+                  reload();
+                  // tatva-boards "B-02 / Moved": the item keeps its id, so Undo moves it back.
+                  toast(BOARDS.moved(b.name), {
+                    label: BOARDS.undo,
+                    onPress: () => {
+                      boardsApi
+                        .updateItem(b.id, item.id, {
+                          move_to_board_id: id,
+                          sort_order: item.sort_order,
+                        })
+                        .then(() => {
+                          forgetBoard(b.id);
+                          after();
+                        }, failAction);
+                    },
+                  });
                 }, failAction);
               }}
             />
@@ -566,11 +749,13 @@ export function BoardDetailScreen({ id }: { id: string }) {
           <TextField
             label={COPY['B02.note.label']}
             placeholder={COPY['B02.note.placeholder']}
+            helper={BOARDS.noteHelper}
             value={note}
             onChangeText={setNote}
             multiline
-            maxLength={NOTE_MAX}
-            showCounter
+            autoFocus
+            maxLength={noteMax}
+            showCounter={note.length >= noteMax - NOTE_COUNTER_LEAD}
             counterStyle="spaced"
           />
         </View>
@@ -616,12 +801,23 @@ export function BoardDetailScreen({ id }: { id: string }) {
       <BottomSheet
         visible={paletteInfo}
         onClose={() => setPaletteInfo(false)}
-        title={COPY['B02.palette.info']}
+        title={BOARDS.paletteTitle}
       >
-        <Text variant="body">{COPY['B02.palette.infoBody']}</Text>
+        <View style={styles.sheet}>
+          {board ? (
+            <PaletteStrip
+              colours={board.palette.map((s, i) => ({
+                hex: s.hex,
+                name: s.name,
+                weight: board.palette.length - i,
+              }))}
+            />
+          ) : null}
+          <Text variant="body">{COPY['B02.palette.infoBody']}</Text>
+        </View>
       </BottomSheet>
       <DeleteBoardDialog
-        board={deleting && board ? board : null}
+        board={deleting && board ? { ...board, shared } : null}
         goToList
         onCancel={() => setDeleting(false)}
         onDeleted={() => setDeleting(false)}
@@ -651,6 +847,8 @@ const styles = StyleSheet.create({
     borderColor: color.borderSubtle,
   },
   typoText: { textAlign: 'center', color: color.textPrimary },
+  chipRow: { flexDirection: 'row', gap: space[8] },
+  chipBone: { height: size.target, borderRadius: radius.ctl, backgroundColor: color.bgSunken },
   furtherWrap: { paddingHorizontal: size.gutter, paddingTop: space[16] },
   // "Take this board further" on the subtle ground (sheet x-further).
   further: {

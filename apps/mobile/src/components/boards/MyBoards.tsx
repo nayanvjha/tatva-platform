@@ -1,11 +1,16 @@
-import { BoardDetail, type BoardCard as BoardCardData, type BoardList } from '@tatva/contracts';
+import {
+  BoardDetail,
+  type BoardCard as BoardCardData,
+  type BoardLimits,
+  type BoardList,
+} from '@tatva/contracts';
 import { ROOM_LABEL } from '@tatva/core';
 import { router, useFocusEffect } from 'expo-router';
 import { LogIn, Pencil, Plus, Share2, Trash2 } from 'lucide-react-native';
 import { useCallback, useRef, useState } from 'react';
-import { Image, StyleSheet, View } from 'react-native';
+import { Image, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useAuth } from '@/lib/auth';
-import { boardCacheKey, coverOf, loadBoardList, type Cached } from '@/lib/boards';
+import { boardCacheKey, coverOf, fetchBoardLimits, loadBoardList, type Cached } from '@/lib/boards';
 import { formatTime } from '@/lib/dates';
 import { readCache } from '@/lib/offline-cache';
 import { signInFlow } from '@/lib/sign-in-flow';
@@ -14,9 +19,11 @@ import { Button } from '../Button';
 import { BoardCard } from '../canvas/BoardCard';
 import { COPY } from '../canvas/copy';
 import { OverflowButton, OverflowMenu } from '../safety/OverflowMenu';
-import { Banner, ErrorState, RestrictedNotice, Skeleton, useOffline } from '../States';
+import { Banner, ErrorState, Skeleton, useOffline } from '../States';
 import { Text } from '../Text';
 import { BOARDS } from './copy';
+import { SuspendedBoardsNotice } from './BoardNotices';
+import { openCanvasOn } from './CanvasSegments';
 import { DeleteBoardDialog } from './DeleteBoardDialog';
 import { useScreenViewed } from '@/lib/analytics';
 import examplePhoto from '../../../assets/boards/example-real-work.jpg';
@@ -25,6 +32,9 @@ type Load =
   | { kind: 'loading' }
   | { kind: 'ready'; list: Cached<BoardList>; refreshFailed: boolean }
   | { kind: 'failed' };
+
+/** At 200 percent text the grid becomes one column (tatva-boards "B-01 / 200% text, one column"). */
+const ONE_COLUMN_FONT_SCALE = 2;
 
 /** True for a suspended account: boards open read-only (prompt 61.1 edge cases). */
 export function useReadOnlyBoards(): boolean {
@@ -44,6 +54,12 @@ export function useReadOnlyBoards(): boolean {
  * offline" and do not open) and suspended read-only. Reloads on focus. Long press, or the card's
  * "More actions", opens Rename and edit, Share and Delete board. `onBrowseIdeas` is the Canvas
  * tab's switch to its Ideas segment; without it "Browse ideas" is not drawn.
+ *
+ * A3 (Part 10): the board count is read from `GET /boards/limits` on every load, so at the limit
+ * "Create a board" is disabled with the B-03 limit line before the server refuses (the refusal on
+ * B-03 stays the fallback when the read fails). Every page of the list is loaded at once (at most
+ * `boards_per_user`, one page of 50 at the seeded limit), so there is no footer row of skeletons
+ * (D-A3-21). A cover that fails to load falls back to the name; 200 percent text is one column.
  */
 export function MyBoards({ onBrowseIdeas }: { onBrowseIdeas?: () => void } = {}) {
   useScreenViewed('B-01');
@@ -55,11 +71,17 @@ export function MyBoards({ onBrowseIdeas }: { onBrowseIdeas?: () => void } = {})
   const [openable, setOpenable] = useState<Set<string>>(new Set());
   const [menuFor, setMenuFor] = useState<BoardCardData | null>(null);
   const [deleting, setDeleting] = useState<BoardCardData | null>(null);
+  const [limits, setLimits] = useState<BoardLimits | null>(null);
+  const { fontScale } = useWindowDimensions();
+  const oneColumn = fontScale >= ONE_COLUMN_FONT_SCALE;
   const seq = useRef(0);
 
   const reload = useCallback(() => {
     if (guest) return;
     const mine = ++seq.current;
+    void fetchBoardLimits().then((l) => {
+      if (mine === seq.current) setLimits(l);
+    });
     loadBoardList().then(
       async (list) => {
         if (mine !== seq.current) return;
@@ -110,7 +132,8 @@ export function MyBoards({ onBrowseIdeas }: { onBrowseIdeas?: () => void } = {})
           label={COPY['B01.guest.signIn']}
           icon={LogIn}
           onPress={() => {
-            signInFlow.startGated(COPY['C04.guest'], '/canvas');
+            signInFlow.startGated(BOARDS.guestSignIn, '/canvas');
+            openCanvasOn('boards');
             router.push('/sign-in');
           }}
         />
@@ -123,7 +146,7 @@ export function MyBoards({ onBrowseIdeas }: { onBrowseIdeas?: () => void } = {})
     return (
       <View style={styles.grid} accessibilityLabel={BOARDS.loading} testID="boards-loading">
         {[0, 1, 2, 3, 4, 5].map((i) => (
-          <View key={i} style={styles.cell}>
+          <View key={i} style={[styles.cell, oneColumn && styles.cellWide]}>
             <View style={styles.coverSkeleton} />
             <Skeleton lines={2} />
           </View>
@@ -141,11 +164,18 @@ export function MyBoards({ onBrowseIdeas }: { onBrowseIdeas?: () => void } = {})
   const { list, refreshFailed } = load;
   const boards = list.value.data;
   const create = () => router.push('/boards/new');
+  const atLimit = limits !== null && limits.boards.used >= limits.boards.limit;
+  const createReason = offline
+    ? BOARDS.createOffline
+    : atLimit
+      ? BOARDS.limitReached(limits.boards.limit)
+      : null;
+  const suspended = readOnly ? <SuspendedBoardsNotice title={BOARDS.suspended} /> : null;
 
   if (boards.length === 0) {
     return (
       <View style={styles.hero}>
-        {readOnly ? <RestrictedNotice kind="suspended" detail={BOARDS.suspended} /> : null}
+        {suspended}
         <Text variant="eyebrow" tone="tertiary">
           {COPY['B01.empty.eyebrow']}
         </Text>
@@ -159,8 +189,8 @@ export function MyBoards({ onBrowseIdeas }: { onBrowseIdeas?: () => void } = {})
           <Button
             label={COPY['B01.empty.create']}
             onPress={create}
-            disabled={offline}
-            reason={offline ? BOARDS.createOffline : undefined}
+            disabled={createReason !== null}
+            reason={createReason ?? undefined}
           />
         )}
         {browse}
@@ -171,7 +201,7 @@ export function MyBoards({ onBrowseIdeas }: { onBrowseIdeas?: () => void } = {})
 
   return (
     <View style={styles.block}>
-      {readOnly ? <RestrictedNotice kind="suspended" detail={BOARDS.suspended} /> : null}
+      {suspended}
       {refreshFailed ? (
         <Banner
           tone="warning"
@@ -202,13 +232,13 @@ export function MyBoards({ onBrowseIdeas }: { onBrowseIdeas?: () => void } = {})
             size="sm"
             fullWidth={false}
             onPress={create}
-            disabled={offline}
+            disabled={createReason !== null}
           />
         )}
       </View>
-      {offline && !readOnly ? (
+      {createReason && !readOnly ? (
         <Text variant="caption" tone="tertiary">
-          {BOARDS.createOffline}
+          {createReason}
         </Text>
       ) : null}
       {list.fromCache ? (
@@ -220,7 +250,11 @@ export function MyBoards({ onBrowseIdeas }: { onBrowseIdeas?: () => void } = {})
         {boards.map((b) => {
           const blocked = list.fromCache && !openable.has(b.id);
           return (
-            <View key={b.id} style={styles.cell}>
+            <View
+              key={b.id}
+              style={[styles.cell, oneColumn && styles.cellWide]}
+              testID="board-cell"
+            >
               <BoardCard
                 name={b.name}
                 itemCount={b.item_count}
@@ -231,6 +265,7 @@ export function MyBoards({ onBrowseIdeas }: { onBrowseIdeas?: () => void } = {})
                 madeWithAi={b.tag === 'made_with_ai'}
                 unavailableOffline={blocked}
                 onPress={blocked ? undefined : () => router.push(`/boards/${b.id}`)}
+                onLongPress={readOnly ? undefined : () => setMenuFor(b)}
               />
               {readOnly ? null : (
                 <OverflowButton
@@ -279,7 +314,7 @@ export function MyBoards({ onBrowseIdeas }: { onBrowseIdeas?: () => void } = {})
         }
       />
       <DeleteBoardDialog
-        board={deleting}
+        board={deleting ? { ...deleting, shared: deleting.tag === 'shared' } : null}
         onCancel={() => setDeleting(null)}
         onDeleted={() => {
           setDeleting(null);
@@ -363,4 +398,5 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', columnGap: space[12], rowGap: space[24] },
   cell: { width: '48%', gap: space[4] },
+  cellWide: { width: '100%' },
 });

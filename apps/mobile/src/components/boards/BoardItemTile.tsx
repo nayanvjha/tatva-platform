@@ -35,6 +35,7 @@ export function BoardItemTile({
   onOpen,
   onMenu,
   noteCaption = BOARDS.yourNote,
+  goneCaption = BOARDS.savedIdea,
 }: {
   item: BoardItem;
   width: number;
@@ -42,6 +43,8 @@ export function BoardItemTile({
   onMenu?: () => void;
   /** The caption under a note: "Your note" for the owner. */
   noteCaption?: string;
+  /** The caption under a gone item: the owner's preview says "Not shown to others" (B-06). */
+  goneCaption?: string;
 }) {
   const blur = useMemo(
     () => decodeThumbhashToDataUri(item.snapshot.placeholder_hash),
@@ -95,7 +98,7 @@ export function BoardItemTile({
         </View>
         {caption(
           <Text variant="small" tone="tertiary">
-            {BOARDS.savedIdea}
+            {goneCaption}
           </Text>,
         )}
       </View>

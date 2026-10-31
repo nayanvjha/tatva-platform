@@ -14,7 +14,8 @@ export function DeleteBoardDialog({
   onDeleted,
   goToList = false,
 }: {
-  board: { id: string; name: string; item_count: number } | null;
+  /** `shared` adds the sentence about the people it was shared with (B-03 "Delete, private board"). */
+  board: { id: string; name: string; item_count: number; shared: boolean } | null;
   onCancel: () => void;
   onDeleted: () => void;
   goToList?: boolean;
@@ -26,7 +27,7 @@ export function DeleteBoardDialog({
     <Dialog
       visible={board !== null}
       title={board ? BOARDS.deleteTitle(board.name) : ''}
-      body={board ? BOARDS.deleteBody(board.item_count) : ''}
+      body={board ? BOARDS.deleteBody(board.item_count, board.shared) : ''}
       confirmLabel={BOARDS.deleteBoard}
       submittingLabel={BOARDS.deleting}
       cancelLabel={BOARDS.keepBoard}

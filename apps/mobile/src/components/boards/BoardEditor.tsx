@@ -3,9 +3,19 @@ import { IdempotencyKeys, ROOM_LABEL } from '@tatva/core';
 import { router, useNavigation } from 'expo-router';
 import { Link, Lock, Trash2 } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
+import type { TextInput } from 'react-native';
 import { StyleSheet, View } from 'react-native';
-import { boardProblemOf, boardsApi, forgetBoard, loadBoard } from '@/lib/boards';
+import {
+  boardProblemOf,
+  boardsApi,
+  forgetBoard,
+  isSignedOut,
+  keepBoardDraft,
+  loadBoard,
+  takeBoardDraft,
+} from '@/lib/boards';
 import { color, size, space } from '@/theme';
+import { Divider, ListRow } from '../Display';
 import { Button } from '../Button';
 import { FilterChips } from '../canvas/FilterChips';
 import { Dialog, useToast } from '../Overlays';
@@ -13,6 +23,8 @@ import { PushedScreen } from '../PushedScreen';
 import { Banner, ErrorState, Skeleton, useOffline } from '../States';
 import { Text } from '../Text';
 import { TextField } from '../TextField';
+import { useSignedOutReturn } from './BoardNotices';
+import { openCanvasOn } from './CanvasSegments';
 import { BOARDS } from './copy';
 import { DeleteBoardDialog } from './DeleteBoardDialog';
 import { useReadOnlyBoards } from './MyBoards';
@@ -27,6 +39,14 @@ const ROOMS = RoomType.options.map((id) => ({ id, label: ROOM_LABEL[id] }));
  * save failure and offline each say so; leaving with changes asks "Discard changes?"; edit mode
  * adds "Delete board" with the dialog that names what is deleted and kept. Covers from photos are
  * not built (own photos are out of MB-3); the cover is chosen from B-02's "Set as cover".
+ *
+ * A3 (Part 10, tatva-boards B-03 frames): create focuses the name with a Done key; room chips
+ * wrap and are off while saving; offline says "Your typing is kept." at the top; the shared row
+ * reads "Shared in {n} conversations" (the detail's count, D-A3-13) with "Manage sharing" in the
+ * row; "Discard changes?" is not a danger action and has no body; "Delete board" is danger text
+ * below a Divider, and its dialog mentions the people shared with only for a shared board. An
+ * expired session mid-task keeps the typed name and room for the next open of the form and
+ * returns to Boards (a new board) or the board (an edit) after sign-in (T-G01, D-A3-23).
  */
 export function BoardEditor({ boardId }: { boardId?: string }) {
   const editing = boardId !== undefined;
@@ -37,8 +57,11 @@ export function BoardEditor({ boardId }: { boardId?: string }) {
   const keys = useRef(new IdempotencyKeys());
   const [board, setBoard] = useState<BoardDetail | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
-  const [name, setName] = useState('');
-  const [room, setRoom] = useState<RoomType | null>(null);
+  const [kept] = useState(() => (editing ? null : takeBoardDraft()));
+  const [name, setName] = useState(kept?.name ?? '');
+  const [room, setRoom] = useState<RoomType | null>(kept?.room ?? null);
+  const nameRef = useRef<TextInput>(null);
+  const signedOut = useSignedOutReturn();
   const [touched, setTouched] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -113,6 +136,17 @@ export function BoardEditor({ boardId }: { boardId?: string }) {
       },
       (err: unknown) => {
         setSaving(false);
+        if (isSignedOut(err)) {
+          done.current = true;
+          if (editing) {
+            signedOut(BOARDS.signedOutBoard(board?.name ?? trimmed), `/boards/${boardId}`);
+          } else {
+            keepBoardDraft({ name, room });
+            openCanvasOn('boards');
+            signedOut(BOARDS.signedOutForm, '/canvas');
+          }
+          return;
+        }
         const p = boardProblemOf(err);
         if (p.kind === 'board_limit') setLimit(p.limit);
         else setError(BOARDS.saveFailed);
@@ -167,6 +201,9 @@ export function BoardEditor({ boardId }: { boardId?: string }) {
       }
     >
       <View style={styles.body}>
+        {offline ? (
+          <Banner tone="warning" title={BOARDS.offlineTitle} message={BOARDS.typingKept} />
+        ) : null}
         {error ? <Banner tone="danger" title={error} /> : null}
         {limit !== null ? (
           <Banner
@@ -184,7 +221,11 @@ export function BoardEditor({ boardId }: { boardId?: string }) {
           />
         ) : null}
         <TextField
+          ref={nameRef}
           label={BOARDS.nameLabel}
+          autoFocus={!editing}
+          returnKeyType="done"
+          onSubmitEditing={() => nameRef.current?.blur()}
           value={name}
           onChangeText={(v) => setName(v.slice(0, NAME_MAX))}
           maxLength={NAME_MAX}
@@ -198,6 +239,8 @@ export function BoardEditor({ boardId }: { boardId?: string }) {
           <Text variant="label">{BOARDS.room}</Text>
           <FilterChips
             variant="room"
+            wrap
+            disabled={saving}
             chips={ROOMS}
             selected={room ? [room] : []}
             onToggle={(id) => setRoom(room === id ? null : (id as RoomType))}
@@ -210,40 +253,43 @@ export function BoardEditor({ boardId }: { boardId?: string }) {
             <Lock size={size.iconMd} strokeWidth={size.iconStroke} color={color.textSecondary} />
           )}
           <View style={styles.flex}>
-            <Text variant="label">{shared ? BOARDS.shared : BOARDS.private}</Text>
+            <Text variant="label">
+              {shared ? BOARDS.sharedIn(board?.shares.conversation_count ?? 0) : BOARDS.private}
+            </Text>
             <Text variant="small" tone="secondary">
-              {shared ? BOARDS.sharedBody : BOARDS.privateBody}
+              {shared ? BOARDS.sharedInBody : BOARDS.privateBody}
             </Text>
           </View>
+          {shared && editing ? (
+            <Button
+              label={BOARDS.manageSharing}
+              variant="tertiary"
+              size="sm"
+              fullWidth={false}
+              onPress={() => router.push(`/boards/${boardId}/share`)}
+            />
+          ) : null}
         </View>
-        {shared && editing ? (
-          <Button
-            label={BOARDS.manageSharing}
-            variant="tertiary"
-            size="md"
-            fullWidth={false}
-            onPress={() => router.push(`/boards/${boardId}/share`)}
-          />
-        ) : null}
         {editing && !readOnly ? (
-          <Button
-            label={BOARDS.deleteBoard}
-            icon={Trash2}
-            variant="destructive"
-            size="md"
-            disabled={offline}
-            reason={offline ? BOARDS.formOffline : undefined}
-            onPress={() => setDeleting(true)}
-          />
+          <View>
+            <Divider />
+            <ListRow
+              title={BOARDS.deleteBoard}
+              icon={Trash2}
+              destructive
+              trailing={<></>}
+              disabled={offline}
+              disabledReason={BOARDS.formOffline}
+              onPress={() => setDeleting(true)}
+            />
+          </View>
         ) : null}
       </View>
       <Dialog
         visible={leave}
         title={BOARDS.discardTitle}
-        body={BOARDS.discardBody}
         confirmLabel={BOARDS.discard}
         cancelLabel={BOARDS.keepEditing}
-        destructive
         onCancel={() => setLeave(false)}
         onConfirm={() => {
           setLeave(false);
@@ -252,7 +298,7 @@ export function BoardEditor({ boardId }: { boardId?: string }) {
         }}
       />
       <DeleteBoardDialog
-        board={deleting && board ? board : null}
+        board={deleting && board ? { ...board, shared } : null}
         goToList
         onCancel={() => setDeleting(false)}
         onDeleted={() => {
