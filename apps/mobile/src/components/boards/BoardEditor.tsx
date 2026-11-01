@@ -27,6 +27,7 @@ import { useSignedOutReturn } from './BoardNotices';
 import { openCanvasOn } from './CanvasSegments';
 import { BOARDS } from './copy';
 import { DeleteBoardDialog } from './DeleteBoardDialog';
+import { useCanvasSummary } from '@/lib/editor/canvas-summary';
 import { useReadOnlyBoards } from './MyBoards';
 
 const NAME_MAX = 60;
@@ -50,6 +51,8 @@ const ROOMS = RoomType.options.map((id) => ({ id, label: ROOM_LABEL[id] }));
  */
 export function BoardEditor({ boardId }: { boardId?: string }) {
   const editing = boardId !== undefined;
+  // A4: the delete sentence names the canvas layout when the board has one.
+  const canvasSummary = useCanvasSummary(boardId ?? '', editing);
   const toast = useToast();
   const offline = useOffline();
   const readOnly = useReadOnlyBoards();
@@ -131,6 +134,13 @@ export function BoardEditor({ boardId }: { boardId?: string }) {
         } else {
           keys.current.release('create');
           toast(BOARDS.boardCreated);
+          // A4 (tatva-boards "B-01 / First board tip"): after the first board, the tip once.
+          boardsApi.limits().then(
+            (l) => {
+              if (l.boards.used === 1) toast(BOARDS.firstBoardTip);
+            },
+            () => undefined,
+          );
           router.replace(`/boards/${saved.id}`);
         }
       },
@@ -298,7 +308,9 @@ export function BoardEditor({ boardId }: { boardId?: string }) {
         }}
       />
       <DeleteBoardDialog
-        board={deleting && board ? { ...board, shared } : null}
+        board={
+          deleting && board ? { ...board, shared, canvas: (canvasSummary.onPage ?? 0) > 0 } : null
+        }
         goToList
         onCancel={() => setDeleting(false)}
         onDeleted={() => {

@@ -14,13 +14,16 @@ import {
   EllipsisVertical,
   ExternalLink,
   Image as ImageIcon,
+  LayoutDashboard,
   MoveRight,
   Palette,
   Pencil,
+  Presentation,
   Share2,
   StickyNote,
   Trash2,
   UsersRound,
+  X,
 } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Image, ScrollView, StyleSheet, View } from 'react-native';
@@ -62,6 +65,10 @@ import { BOARDS } from './copy';
 import { DeleteBoardDialog } from './DeleteBoardDialog';
 import { useReadOnlyBoards } from './MyBoards';
 import { track } from '@/lib/analytics';
+import * as SecureStore from 'expo-secure-store';
+import { useCanvasSummary } from '@/lib/editor/canvas-summary';
+import { BoardCanvas } from '../editor/BoardCanvas';
+import { IconButton } from '../IconButton';
 
 type Filter = 'all' | 'ideas' | 'notes' | 'swatches';
 const KIND_OF: Record<Exclude<Filter, 'all'>, BoardItem['kind']> = {
@@ -133,6 +140,24 @@ export function BoardDetailScreen({ id }: { id: string }) {
   const [sharedWith, setSharedWith] = useState<string | null>(() => takeSharedWith(id));
   const signedOut = useSignedOutReturn();
   const seq = useRef(0);
+  // A4 (tatva-boards B-02 "Canvas arrangement exists", D-A4-18): whether the board has a canvas.
+  const canvasSummary = useCanvasSummary(id, flags.boards);
+  const hasCanvas = (canvasSummary.onPage ?? 0) > 0;
+  const [coach, setCoach] = useState(false);
+  useEffect(() => {
+    let live = true;
+    void SecureStore.getItemAsync(COACH_KEY).then((v) => {
+      if (live && !v) setCoach(true);
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
+  const dismissCoach = () => {
+    setCoach(false);
+    void SecureStore.setItemAsync(COACH_KEY, '1');
+  };
+  const openCanvas = () => router.push(`/boards/${id}/canvas`);
 
   // Loading draws the header from the B-01 copy at once (tatva-boards "B-02 / Loading").
   useEffect(() => {
@@ -614,24 +639,64 @@ export function BoardDetailScreen({ id }: { id: string }) {
             captionReserve={CAPTION}
             nested
           />
-          {board && !professional ? (
+          {board ? (
             <View style={styles.furtherWrap}>
               <View style={styles.further}>
+                {coach && !hasCanvas ? (
+                  <View style={styles.coach} testID="coach-line">
+                    <Text variant="small" tone="secondary" style={styles.flex}>
+                      {BOARDS.coachLine}
+                    </Text>
+                    <IconButton icon={X} label={BOARDS.dismissTip} onPress={dismissCoach} />
+                  </View>
+                ) : null}
                 <Text variant="label" accessibilityRole="header">
                   {BOARDS.takeFurther}
                 </Text>
+                {!professional ? (
+                  <ListRow
+                    icon={UsersRound}
+                    title={BOARDS.findPros}
+                    disabled={offline}
+                    disabledReason={BOARDS.offlineAction}
+                    onPress={() => router.push('/discover/results')}
+                  />
+                ) : null}
+                {hasCanvas && canvasSummary.view ? (
+                  <View style={styles.thumb} testID="canvas-thumbnail">
+                    <BoardCanvas
+                      doc={{
+                        orientation: canvasSummary.view.canvas.orientation,
+                        background: canvasSummary.view.canvas.background,
+                        placements: canvasSummary.view.canvas.placements,
+                      }}
+                      items={new Map(canvasSummary.view.items.map((i) => [i.id, i]))}
+                      scale={
+                        THUMB_W /
+                        (canvasSummary.view.canvas.orientation === 'landscape' ? 842 : 595)
+                      }
+                      mode="thumb"
+                    />
+                  </View>
+                ) : null}
                 <ListRow
-                  icon={UsersRound}
-                  title={BOARDS.findPros}
-                  disabled={offline}
-                  disabledReason={BOARDS.offlineAction}
-                  onPress={() => router.push('/discover/results')}
+                  icon={LayoutDashboard}
+                  title={hasCanvas ? BOARDS.openCanvas : BOARDS.arrangeOnCanvas}
+                  onPress={openCanvas}
                 />
               </View>
             </View>
           ) : null}
         </ScrollView>
       )}
+      {board && items.length > 0 && load.kind !== 'loading' ? (
+        <View style={styles.sticky} testID="canvas-sticky">
+          <Button
+            label={hasCanvas ? BOARDS.openCanvas : BOARDS.arrangeOnCanvas}
+            onPress={openCanvas}
+          />
+        </View>
+      ) : null}
 
       <OverflowMenu
         visible={barMenu}
@@ -644,6 +709,16 @@ export function BoardDetailScreen({ id }: { id: string }) {
             onPress: () => {
               setBarMenu(false);
               router.push(`/boards/${id}/edit`);
+            },
+          },
+          {
+            label: BOARDS.present,
+            icon: Presentation,
+            disabled: !hasCanvas,
+            disabledReason: BOARDS.presentReason,
+            onPress: () => {
+              setBarMenu(false);
+              router.push(`/boards/${id}/present`);
             },
           },
           {
@@ -817,7 +892,7 @@ export function BoardDetailScreen({ id }: { id: string }) {
         </View>
       </BottomSheet>
       <DeleteBoardDialog
-        board={deleting && board ? { ...board, shared } : null}
+        board={deleting && board ? { ...board, shared, canvas: hasCanvas } : null}
         goToList
         onCancel={() => setDeleting(false)}
         onDeleted={() => setDeleting(false)}
@@ -826,7 +901,27 @@ export function BoardDetailScreen({ id }: { id: string }) {
   );
 }
 
+const COACH_KEY = 'tatva.a4.coach_dismissed';
+const THUMB_W = 280;
+
 const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  coach: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space[8],
+    paddingLeft: space[12],
+    borderLeftWidth: 2,
+    borderLeftColor: color.actionPrimary,
+  },
+  thumb: { alignItems: 'center', paddingVertical: space[8] },
+  sticky: {
+    paddingHorizontal: size.gutter,
+    paddingVertical: space[8],
+    backgroundColor: color.surfaceRaised,
+    borderTopWidth: size.hairline,
+    borderTopColor: color.borderSubtle,
+  },
   safe: { flex: 1, backgroundColor: color.bgPage },
   pad: { paddingHorizontal: size.gutter, gap: space[16], paddingBottom: space[16] },
   header: { gap: space[12] },

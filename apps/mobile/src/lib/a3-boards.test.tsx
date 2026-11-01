@@ -1,5 +1,6 @@
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import type {
+  BoardCanvasView,
   BoardCard,
   BoardDetail,
   BoardItem,
@@ -1241,5 +1242,130 @@ describe('A3 B-06 Shared board view (phase 10.3)', () => {
     expect(screen.getByLabelText('See why')).toBeTruthy();
     expect(screen.queryByLabelText(/^Message /)).toBeNull();
     expect(screen.queryByLabelText('More options, Report board')).toBeNull();
+  });
+});
+
+// =============================================================================================
+// A4 (Part 11, phase 11.4): the canvas entry points the tatva-boards frames draw on B-01, B-02,
+// B-03 and B-06 (`phases/.a4-frame-audit.txt`, "A4 entry frames").
+
+const canvasView = (placements: number): BoardCanvasView => ({
+  canvas: {
+    board_id: B1,
+    version: placements > 0 ? 2 : 0,
+    orientation: 'portrait',
+    background: 'ivory',
+    placements: Array.from({ length: placements }, (_, i) => ({
+      id: `p_${String(i).padStart(10, '0')}`,
+      kind: 'item' as const,
+      item_id: uuid(0x100 + i),
+      x: 24 + i * 40,
+      y: 24,
+      w: 200,
+      h: 150,
+      crop: null,
+      keep_proportions: true,
+      caption: true,
+    })),
+    updated_at: placements > 0 ? T0 : null,
+  },
+  board_name: 'Living room, Sector 56',
+  items: detail().items,
+  limits: { placements: 60, large_at: 30, undo_steps: 50 },
+  export_enabled: true,
+  read_only: false,
+  dropped: 0,
+});
+
+describe('A4 entry points (phase 11.4)', () => {
+  it('B-02 / Default, first view: with no canvas the sticky bar and the action row read Arrange on canvas and open B-04', async () => {
+    routes[`GET /boards/${B1}`] = () => detail();
+    routes[`GET /boards/${B1}/canvas`] = () => canvasView(0);
+    await show(<BoardDetailScreen id={B1} />);
+    expect(screen.getByTestId('canvas-sticky')).toBeTruthy();
+    expect(screen.getAllByText('Arrange on canvas')).toHaveLength(2);
+    fireEvent.press(within(screen.getByTestId('canvas-sticky')).getByText('Arrange on canvas'));
+    expect(mockPush).toHaveBeenCalledWith(`/boards/${B1}/canvas`);
+  });
+
+  it('B-02 / Canvas arrangement exists: the bar reads Open canvas, the thumbnail shows and the overflow Present opens B-07', async () => {
+    routes[`GET /boards/${B1}`] = () => detail();
+    routes[`GET /boards/${B1}/canvas`] = () => canvasView(2);
+    await show(<BoardDetailScreen id={B1} />);
+    expect(screen.getAllByText('Open canvas')).toHaveLength(2);
+    expect(screen.getByTestId('canvas-thumbnail')).toBeTruthy();
+    openBarMenu();
+    fireEvent.press(screen.getByText('Present'));
+    expect(mockPush).toHaveBeenCalledWith(`/boards/${B1}/present`);
+  });
+
+  it('B-02 / Board overflow: Present is disabled with Arrange the board on canvas first until a canvas exists', async () => {
+    routes[`GET /boards/${B1}`] = () => detail();
+    routes[`GET /boards/${B1}/canvas`] = () => canvasView(0);
+    await show(<BoardDetailScreen id={B1} />);
+    openBarMenu();
+    expect(screen.getByText('Present')).toBeTruthy();
+    expect(screen.getByText('Arrange the board on canvas first')).toBeTruthy();
+    fireEvent.press(screen.getByText('Present'));
+    expect(mockPush).not.toHaveBeenCalledWith(`/boards/${B1}/present`);
+  });
+
+  it('B-02 / First time, coach line: shows once and dismisses for good', async () => {
+    routes[`GET /boards/${B1}`] = () => detail();
+    routes[`GET /boards/${B1}/canvas`] = () => canvasView(0);
+    const r = await show(<BoardDetailScreen id={B1} />);
+    expect(
+      screen.getByText('Arrange on canvas lays your board out freely, ready to present.'),
+    ).toBeTruthy();
+    fireEvent.press(screen.getByLabelText('Dismiss tip'));
+    expect(screen.queryByTestId('coach-line')).toBeNull();
+    r.unmount();
+    await show(<BoardDetailScreen id={B1} />);
+    expect(screen.queryByTestId('coach-line')).toBeNull();
+  });
+
+  it('B-03 / Delete, shared board: the sentence names the canvas layout', async () => {
+    routes[`GET /boards/${B1}`] = () =>
+      editDetail({ shares: { conversation_count: 1, link_active: false } });
+    routes[`GET /boards/${B1}/canvas`] = () => canvasView(1);
+    await show(<BoardEditor boardId={B1} />);
+    fireEvent.press(screen.getByLabelText('Delete board'));
+    expect(
+      screen.getByText(/notes, swatches and canvas layout\. Ideas stay where they came from\./),
+    ).toBeTruthy();
+  });
+
+  it('B-01 / First board tip: after the first board is created the tip Toast shows once', async () => {
+    routes['POST /boards'] = () => detail({ items: [], item_count: 0 });
+    routes['GET /boards/limits'] = () => LIMITS({ boards: { used: 1, limit: 50 } });
+    await show(<BoardEditor />);
+    fireEvent.changeText(screen.getByLabelText('Board name'), 'Living room, Sector 56');
+    fireEvent.press(screen.getByText('Create board'));
+    await flush();
+    expect(screen.getByText('Board created')).toBeTruthy();
+    expect(mockRequest.mock.calls.some(([p]) => p === '/boards/limits')).toBe(true);
+  });
+
+  it('B-06 / From conversation, professional viewer: View arrangement opens the read-only B-07', async () => {
+    routes[SHARED_PATH] = () => shared();
+    routes[`${SHARED_PATH}/canvas`] = () => ({
+      canvas: canvasView(1).canvas,
+      board_name: 'Living room, Sector 56',
+      items: detail().items,
+      owner_name: 'Priya M.',
+      read_only: true,
+    });
+    await show(<SharedBoardScreen boardId={B1} conversationId={CONV} />);
+    fireEvent.press(screen.getByText('View arrangement'));
+    expect(mockPush).toHaveBeenCalledWith({
+      pathname: '/boards/shared/[id]/present',
+      params: { id: B1, conversationId: CONV },
+    });
+  });
+
+  it('B-06 / no arrangement: no View arrangement row', async () => {
+    routes[SHARED_PATH] = () => shared();
+    await show(<SharedBoardScreen boardId={B1} conversationId={CONV} />);
+    expect(screen.queryByText('View arrangement')).toBeNull();
   });
 });

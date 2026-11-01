@@ -119,8 +119,18 @@ export const BOARDS = {
   keepEditing: 'Keep editing',
   changesSaved: 'Changes saved',
   deleteTitle: (name: string) => `Delete ${name}?`,
-  deleteBody: (items: number, shared: boolean) =>
-    `This deletes the board and its ${items === 1 ? '1 item' : `${items} items`}, notes and swatches. Ideas stay where they came from.${shared ? " People you shared it with will see that it's no longer shared." : ''}`,
+  deleteBody: (items: number, shared: boolean, canvas = false) =>
+    `This deletes the board and its ${items === 1 ? '1 item' : `${items} items`}, notes${canvas ? ', swatches and canvas layout' : ' and swatches'}. Ideas stay where they came from.${shared ? " People you shared it with will see that it's no longer shared." : ''}`,
+
+  // A4 entry points (tatva-boards B-01, B-02, B-06 frames)
+  arrangeOnCanvas: 'Arrange on canvas',
+  openCanvas: 'Open canvas',
+  present: 'Present',
+  presentReason: 'Arrange the board on canvas first',
+  coachLine: 'Arrange on canvas lays your board out freely, ready to present.',
+  dismissTip: 'Dismiss tip',
+  firstBoardTip: 'Tip: open a board and tap Arrange on canvas to lay it out.',
+  viewArrangement: 'View arrangement',
 
   // B-05
   shareTitle: (name: string) => `Share ${name}`,

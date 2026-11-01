@@ -1,7 +1,7 @@
 import { BoardList, SharedBoardDetail, type BoardDetail, type BoardItem } from '@tatva/contracts';
 import { ROOM_LABEL, shortPersonName } from '@tatva/core';
 import { router } from 'expo-router';
-import { EllipsisVertical, Flag, WifiOff } from 'lucide-react-native';
+import { EllipsisVertical, Flag, Presentation, WifiOff } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Image, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -28,6 +28,8 @@ import { aspectOf, BoardItemTile } from './BoardItemTile';
 import { SuspendedBoardsNotice } from './BoardNotices';
 import { BOARDS } from './copy';
 import { useReadOnlyBoards } from './MyBoards';
+import { ListRow } from '../Display';
+import { useSharedCanvasSummary } from '@/lib/editor/canvas-summary';
 
 const cacheKey = (conversationId: string, boardId: string) =>
   `boards:shared:${conversationId}:${boardId}`;
@@ -85,6 +87,9 @@ export function SharedBoardScreen({
   const [menu, setMenu] = useState(false);
   const [mine, setMine] = useState(false);
   const seq = useRef(0);
+
+  // A4 (tatva-boards "B-06 / From conversation", D-A4-15): "View arrangement" when the board has one.
+  const arrangement = useSharedCanvasSummary(conversationId, boardId, !preview);
 
   // A board in the viewer's own list is theirs: no Report board and no Message.
   useEffect(() => {
@@ -183,6 +188,7 @@ export function SharedBoardScreen({
   const active: Filter = filter !== 'all' && counts[filter] === 0 ? 'all' : filter;
   const shownTiles = active === 'all' ? tiles : tiles.filter((i) => i.kind === KIND_OF[active]);
   const recipient = !preview && !mine;
+
   const canMessage = recipient && !suspended && !!ownerName;
   const canReport = recipient && !suspended && !!board;
   const backToThread = () => {
@@ -229,6 +235,18 @@ export function SharedBoardScreen({
         <Text variant="small" tone="secondary">
           {BOARDS.sharedBy(ownerName)}
         </Text>
+      ) : null}
+      {arrangement.onPage ? (
+        <ListRow
+          icon={Presentation}
+          title={BOARDS.viewArrangement}
+          onPress={() =>
+            router.push({
+              pathname: '/boards/shared/[id]/present',
+              params: { id: boardId, conversationId },
+            })
+          }
+        />
       ) : null}
       <Text variant="caption" tone="tertiary">
         {[

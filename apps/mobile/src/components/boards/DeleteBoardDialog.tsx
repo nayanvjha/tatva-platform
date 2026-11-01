@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { boardsApi, forgetBoard } from '@/lib/boards';
+import { dropKept } from '@/lib/editor/canvas-store';
 import { Dialog, useToast } from '../Overlays';
 import { BOARDS } from './copy';
 
@@ -15,7 +16,8 @@ export function DeleteBoardDialog({
   goToList = false,
 }: {
   /** `shared` adds the sentence about the people it was shared with (B-03 "Delete, private board"). */
-  board: { id: string; name: string; item_count: number; shared: boolean } | null;
+  /** `canvas` names the canvas layout (tatva-boards "B-03 / Delete, shared board", A4). */
+  board: { id: string; name: string; item_count: number; shared: boolean; canvas?: boolean } | null;
   onCancel: () => void;
   onDeleted: () => void;
   goToList?: boolean;
@@ -27,7 +29,7 @@ export function DeleteBoardDialog({
     <Dialog
       visible={board !== null}
       title={board ? BOARDS.deleteTitle(board.name) : ''}
-      body={board ? BOARDS.deleteBody(board.item_count, board.shared) : ''}
+      body={board ? BOARDS.deleteBody(board.item_count, board.shared, board.canvas) : ''}
       confirmLabel={BOARDS.deleteBoard}
       submittingLabel={BOARDS.deleting}
       cancelLabel={BOARDS.keepBoard}
@@ -46,6 +48,7 @@ export function DeleteBoardDialog({
           () => {
             setSubmitting(false);
             forgetBoard(board.id);
+            dropKept(board.id);
             toast(BOARDS.boardDeleted);
             onDeleted();
             if (goToList) router.replace('/boards');
