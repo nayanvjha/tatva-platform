@@ -26,9 +26,11 @@ const plugin = (c: ExpoConfig, name: string) =>
   c.plugins?.find((p) => (Array.isArray(p) ? p[0] : p) === name);
 
 describe('app.config for push (staging)', () => {
-  it('carries the notifications plugin, version 0.2.0 and the scheme on both platforms', () => {
+  it('carries the notifications plugin, version 0.3.0 and the scheme on both platforms', () => {
     const c = resolve({ APP_ENV: 'staging', GOOGLE_SERVICES_JSON: undefined });
-    expect(c.version).toBe('0.2.0');
+    expect(c.version).toBe('0.3.0');
+    // A4 (D-A4-07): sharing a PDF out needs no plugin; the share-into extension is never added.
+    expect(plugin(c, 'expo-sharing')).toBeUndefined();
     expect(c.runtimeVersion).toEqual({ policy: 'appVersion' });
     expect(c.scheme).toBe('tatva');
     expect(plugin(c, 'expo-notifications')).toEqual([

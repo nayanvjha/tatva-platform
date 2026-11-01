@@ -56,9 +56,10 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig => {
     name: APP_ENV === 'production' ? 'Tatva' : `Tatva (${APP_ENV})`,
     slug: 'tatva',
     owner: process.env.EAS_OWNER,
-    // 0.2.0 carries the push native module (C-26): an over-the-air update must target runtime 0.2.0,
-    // so it never reaches a 0.1.x binary that lacks expo-notifications.
-    version: '0.2.0',
+    // 0.2.0 carried the push native module (C-26). 0.3.0 carries the A4 board editor's native
+    // modules (gesture handler, haptics, sharing; D-A4-07): runtimeVersion follows this, so an
+    // over-the-air update for 0.3.0 never reaches a 0.2.0 binary that lacks them.
+    version: '0.3.0',
     scheme: 'tatva',
     orientation: 'portrait',
     userInterfaceStyle: 'light',

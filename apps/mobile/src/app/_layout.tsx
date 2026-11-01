@@ -10,6 +10,8 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { useFlushOnBackground } from '@/lib/analytics';
 import { useRouteScreenViews } from '@/lib/screen-ids';
+import { StyleSheet } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppStatusGate } from '@/components/AppStatusGate';
 import { ToastProvider } from '@/components/Overlays';
@@ -51,40 +53,50 @@ function RootLayout() {
 
   if (!ready) return null;
   return (
-    <SafeAreaProvider>
-      <StatusBar style="dark" />
-      <AppStatusProvider>
-        <AppStatusGate>
-          <AuthProvider>
-            <ToastProvider>
-              <Stack
-                screenOptions={{
-                  headerShown: false,
-                  contentStyle: { backgroundColor: color.bgPage },
-                }}
-              >
-                {/* H-04 is a bottom sheet: the screen behind it (Home, Account) stays drawn. */}
-                <Stack.Screen
-                  name="locality"
-                  options={{
-                    presentation: 'transparentModal',
-                    animation: 'none',
-                    contentStyle: { backgroundColor: 'transparent' },
+    // A4 (D-A4-07): the board editor's gestures need the handler's root above every screen.
+    <GestureHandlerRootView style={styles.root}>
+      <SafeAreaProvider>
+        <StatusBar style="dark" />
+        <AppStatusProvider>
+          <AppStatusGate>
+            <AuthProvider>
+              <ToastProvider>
+                <Stack
+                  screenOptions={{
+                    headerShown: false,
+                    contentStyle: { backgroundColor: color.bgPage },
                   }}
-                />
-                <Stack.Protected guard={flags.ai}>
-                  <Stack.Screen name="ai" />
-                </Stack.Protected>
-              </Stack>
-              <PushManager />
-              <OfflineBanner />
-              <SystemNotices />
-            </ToastProvider>
-          </AuthProvider>
-        </AppStatusGate>
-      </AppStatusProvider>
-    </SafeAreaProvider>
+                >
+                  {/* H-04 is a bottom sheet: the screen behind it (Home, Account) stays drawn. */}
+                  <Stack.Screen
+                    name="locality"
+                    options={{
+                      presentation: 'transparentModal',
+                      animation: 'none',
+                      contentStyle: { backgroundColor: 'transparent' },
+                    }}
+                  />
+                  {/* A4: B-04 rises over B-02 as a full-screen modal; B-07 fades in (prompt 62 transitions). */}
+                  <Stack.Screen
+                    name="boards/[id]/canvas"
+                    options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }}
+                  />
+                  <Stack.Protected guard={flags.ai}>
+                    <Stack.Screen name="ai" />
+                  </Stack.Protected>
+                </Stack>
+                <PushManager />
+                <OfflineBanner />
+                <SystemNotices />
+              </ToastProvider>
+            </AuthProvider>
+          </AppStatusGate>
+        </AppStatusProvider>
+      </SafeAreaProvider>
+    </GestureHandlerRootView>
   );
 }
+
+const styles = StyleSheet.create({ root: { flex: 1 } });
 
 export default dsn ? Sentry.wrap(RootLayout) : RootLayout;

@@ -224,3 +224,51 @@ export const elevation = {
   soft: shadow(tokens.shadow.soft, 2),
   lift: shadow(tokens.shadow.lift, 8),
 } as const;
+
+// ---------------------------------------------------------------------------------------------
+// A4 board canvas (B-04, B-07; prompt 62.1 COLOUR and TYPOGRAPHY). User colours live only inside
+// swatches; these are the canvas grounds, the selection and the token-safe named set.
+
+const c = tokens.color;
+
+export const canvasColor = {
+  /** The pasteboard around the page (prompt 62.1 sunken #EAE4D8). */
+  pasteboard: c['chalk-3'],
+  page: { ivory: c['chalk-1'], white: c.white, charcoal: c['ink-1'] },
+  /** Selection frame, handles, guides and the active tool. */
+  selection: c.brand,
+  /** On Charcoal the frame turns Ivory with a bronze inner hairline (prompt 62.1). */
+  selectionOnDark: c['chalk-1'],
+  handleFill: c.white,
+  /** Text label inks (prompt 62.1 Text sheet). */
+  ink: { ink: c['ink-1'], graphite: c['ink-2'], bronze: c.brand, ivory: c['chalk-1'] },
+  /** Viewer text on a Charcoal page (B-07). */
+  onDark: c['ember-text'],
+  onDarkSecondary: c['ember-text2'],
+  onDarkHairline: c['ink-2'],
+  noteCard: c.surface,
+} as const;
+
+/** The thirteen named colours of the colour picker (prompt 62.1), values from the tokens. */
+export const NAMED_COLOURS: readonly { name: string; hex: string }[] = [
+  { name: 'Ivory', hex: c['chalk-1'] },
+  { name: 'Linen', hex: c['chalk-2'] },
+  { name: 'Sand', hex: c['chalk-3'] },
+  { name: 'Bone', hex: c.surface },
+  { name: 'White', hex: c.white },
+  { name: 'Stone', hex: c.n2 },
+  { name: 'Taupe', hex: c.n4 },
+  { name: 'Bronze', hex: c.brand },
+  { name: 'Honey bronze', hex: c['brand-hover'] },
+  { name: 'Olive', hex: c.olive },
+  { name: 'Olive mist', hex: c['olive-soft'] },
+  { name: 'Graphite', hex: c['ink-2'] },
+  { name: 'Charcoal', hex: c['ink-1'] },
+];
+
+/** Canvas label sizes in page units, the type-scale steps of prompt 62.1 (Title 32 to Eyebrow 12). */
+export const CANVAS_TYPE = { title: 32, heading: 21, body: 15, caption: 13, eyebrow: 12 } as const;
+/** Line height over font size for canvas text. */
+export const CANVAS_LEADING = 1.3;
+/** Note text size in page units (Plex body). */
+export const CANVAS_NOTE_TYPE = 15;

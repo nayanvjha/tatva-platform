@@ -26,7 +26,7 @@ const DEVICE = {
   platform: 'android' as const,
   has_push_token: true,
   os_permission: 'granted' as const,
-  app_version: '0.2.0',
+  app_version: '0.3.0',
   last_seen_at: '2026-10-27T10:00:00.000Z',
 };
 
@@ -85,7 +85,7 @@ describe('registration (C-27)', () => {
         platform: os,
         push_token: null,
         os_permission: 'undetermined',
-        app_version: '0.2.0',
+        app_version: '0.3.0',
         build_number: '6',
       });
       expect(first?.hasToken).toBe(false);

@@ -55,6 +55,18 @@ jest.mock('expo-notifications', () => ({
 }));
 jest.mock('expo-device', () => ({ isDevice: true, osVersion: '17.5' }));
 jest.mock('expo-application', () => ({
-  nativeApplicationVersion: '0.2.0',
+  nativeApplicationVersion: '0.3.0',
   nativeBuildVersion: '6',
+}));
+
+// A4 (D-A4-07): the gesture handler's own jest setup, and the board editor's haptics and sharing.
+require('react-native-gesture-handler/jestSetup');
+jest.mock('expo-haptics', () => ({
+  ImpactFeedbackStyle: { Light: 'light', Medium: 'medium', Heavy: 'heavy' },
+  impactAsync: jest.fn(() => Promise.resolve()),
+  selectionAsync: jest.fn(() => Promise.resolve()),
+}));
+jest.mock('expo-sharing', () => ({
+  isAvailableAsync: jest.fn(() => Promise.resolve(true)),
+  shareAsync: jest.fn(() => Promise.resolve()),
 }));
