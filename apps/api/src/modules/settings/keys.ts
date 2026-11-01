@@ -1,4 +1,5 @@
 import {
+  BoardExportSetting,
   AiConcurrencySetting,
   AiEnvelopeSetting,
   AiIntakeSetting,
@@ -86,6 +87,8 @@ export const SETTING = {
   boardsFeatures: { key: 'features.boards', schema: FeatureSwitchSetting },
   /** Boards, items, notes, note length and palette (MB-3, seed 009; OD-12 PROPOSED values). */
   boardsLimits: { key: 'limits.boards', schema: BoardsLimitsSetting },
+  /** A4 board PDF export switch, signed URL life and sweep age (seed 017, D-A4-13, D-A4-14). */
+  boardExport: { key: 'features.board_export', schema: BoardExportSetting },
   /** MB-4 Ideas feed (prompt 05 section 8.2, seed 010). */
   ideasFeed: { key: 'ideas.feed', schema: IdeasFeedSetting },
   /** MB-5 Ideas search and related (prompt 06 section 8.2, seed 011). */

@@ -212,7 +212,7 @@ describe('J-10 deletion', () => {
     ]);
   });
 
-  it("erases the person's boards whole and leaves other members' ideas of their photos unavailable (MB-3)", async () => {
+  it("erases the person's boards whole with canvases and exports, and leaves other members' ideas of their photos unavailable (MB-3, A4)", async () => {
     const sql = temp.sql;
     const due = await memberInGrace('+919800000040', "now() - interval '1 hour'");
     const [other] = await sql<{ id: string }[]>`
@@ -232,6 +232,13 @@ describe('J-10 deletion', () => {
       INSERT INTO boards (owner_user_id, name) VALUES (${due.id}, 'My hall') RETURNING id`;
     await sql`INSERT INTO board_items (board_id, kind, note_text, added_by_user_id)
               VALUES (${mine!.id}, 'note', 'Warm white', ${due.id})`;
+    // A4 (D-A4-20): a canvas, and an export whose PDF the sweep has not removed yet.
+    await sql`INSERT INTO board_canvases (board_id, version) VALUES (${mine!.id}, 3)`;
+    const [pdf] = await sql<{ id: string }[]>`
+      INSERT INTO files (owner_user_id, purpose, storage_key, mime, size_bytes)
+      VALUES (${due.id}, 'board_export', 'exports/a4-del', 'application/pdf', 2000) RETURNING id`;
+    await sql`INSERT INTO board_exports (board_id, requested_by_user_id, status, file_id)
+              VALUES (${mine!.id}, ${due.id}, 'ready', ${pdf!.id})`;
     const [theirs] = await sql<{ id: string }[]>`
       INSERT INTO boards (owner_user_id, name) VALUES (${other!.id}, 'Ideas') RETURNING id`;
     const [saved] = await sql<{ id: string }[]>`
@@ -244,6 +251,11 @@ describe('J-10 deletion', () => {
       SELECT (SELECT count(*)::int FROM boards WHERE owner_user_id = ${due.id}) AS boards,
              (SELECT count(*)::int FROM board_items WHERE board_id = ${mine!.id}) AS items`;
     expect(counts).toEqual({ boards: 0, items: 0 });
+    const [a4] = await sql<{ canvases: number; exports: number; pdf_gone: boolean }[]>`
+      SELECT (SELECT count(*)::int FROM board_canvases WHERE board_id = ${mine!.id}) AS canvases,
+             (SELECT count(*)::int FROM board_exports WHERE board_id = ${mine!.id}) AS exports,
+             (SELECT deleted_at IS NOT NULL FROM files WHERE id = ${pdf!.id}) AS pdf_gone`;
+    expect(a4).toEqual({ canvases: 0, exports: 0, pdf_gone: true });
     const [kept] = await sql<{ portfolio_image_id: string | null; title: string }[]>`
       SELECT portfolio_image_id, snapshot->>'title' AS title FROM board_items WHERE id = ${saved!.id}`;
     expect(kept).toEqual({ portfolio_image_id: null, title: 'Painted hall' });

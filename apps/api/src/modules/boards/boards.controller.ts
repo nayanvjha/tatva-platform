@@ -9,12 +9,15 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Put,
   Query,
   Res,
 } from '@nestjs/common';
 import {
   AddBoardItem,
   BoardsQuery,
+  CopyBoard,
+  PutBoardCanvas,
   CreateBoard,
   CreateShare,
   SavedInQuery,
@@ -22,7 +25,10 @@ import {
   UpdateBoard,
   UpdateBoardItem,
   type AddBoardItemResult,
+  type BoardCanvasView,
   type BoardDetail,
+  type CopyBoardResult,
+  type SharedBoardCanvas,
   type BoardItem,
   type BoardLimits,
   type BoardList,
@@ -39,6 +45,7 @@ import { ApiError } from '../../common/errors/api-error';
 import { RateLimit } from '../../common/rate-limit/rate-limit.decorator';
 import { ZodPipe } from '../../common/validation/zod.pipe';
 import { BoardsService } from './boards.service';
+import { CanvasService } from './canvas.service';
 import { SharesService } from './shares.service';
 
 /** A malformed id answers 404 like another member's board (prompt 04 section 10). */
@@ -71,6 +78,7 @@ export class BoardsController {
   constructor(
     private readonly boards: BoardsService,
     private readonly shares: SharesService,
+    private readonly canvas: CanvasService,
   ) {}
 
   @Get()
@@ -186,6 +194,44 @@ export class BoardsController {
     return this.boards.removeItem(actor, id, itemId);
   }
 
+  /** A4 B-04 (D-A4-04): the canvas, owner only; a suspended owner reads it read-only. */
+  @Get(':id/canvas')
+  @Access(READ)
+  getCanvas(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+  ): Promise<BoardCanvasView> {
+    return this.canvas.get(actor, id);
+  }
+
+  @Put(':id/canvas')
+  @Access(WRITE)
+  @RateLimit(L32)
+  putCanvas(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Body(new ZodPipe(PutBoardCanvas)) body: PutBoardCanvas,
+  ): Promise<BoardCanvasView> {
+    return this.canvas.put(actor, id, body);
+  }
+
+  /** A4 conflict "Keep both" (D-A4-17). */
+  @Post(':id/copy')
+  @Access(WRITE)
+  @RateLimit(L32)
+  async copy(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Body(new ZodPipe(CopyBoard)) body: CopyBoard,
+    @Headers('idempotency-key') key: string | undefined,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<CopyBoardResult> {
+    const result = await this.canvas.copy(actor, id, body, key);
+    res.status(result.status);
+    if (result.replayed) res.setHeader('Idempotent-Replayed', 'true');
+    return result.body;
+  }
+
   @Get(':id/shares')
   @Access(READ)
   listShares(@CurrentUser() actor: UserActor, @Param('id', uuid) id: string): Promise<ShareList> {
@@ -227,7 +273,29 @@ export class BoardsController {
  */
 @Controller('shared-boards')
 export class SharedBoardsController {
-  constructor(private readonly shares: SharesService) {}
+  constructor(
+    private readonly shares: SharesService,
+    private readonly canvas: CanvasService,
+  ) {}
+
+  /** A4 B-07 for a recipient (B-06 "View arrangement", D-A4-15): the same access as B-06. */
+  @Get('by-conversation/:conversationId/:boardId/canvas')
+  @Access(READ)
+  getCanvas(
+    @CurrentUser() actor: UserActor,
+    @Param(
+      'conversationId',
+      new ParseUUIDPipe({ exceptionFactory: () => new ApiError('BOARD_SHARE_NOT_FOUND') }),
+    )
+    conversationId: string,
+    @Param(
+      'boardId',
+      new ParseUUIDPipe({ exceptionFactory: () => new ApiError('BOARD_SHARE_NOT_FOUND') }),
+    )
+    boardId: string,
+  ): Promise<SharedBoardCanvas> {
+    return this.canvas.shared(actor, conversationId, boardId);
+  }
 
   @Get('by-conversation/:conversationId/:boardId')
   @Access(READ)

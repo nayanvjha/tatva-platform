@@ -176,6 +176,10 @@ export const CLIENT_EVENT_PROPS = {
     .strict(),
   ideas_end_reached: z.object({ scope: z.enum(['feed', 'search']), pages: count }).strict(),
   board_opened: z.object({ board_id: id, item_count: count }).strict(),
+  /** A4 (D-A4-19): B-04 opened; counts only. */
+  board_canvas_opened: z.object({ board_id: id, placement_count: count }).strict(),
+  /** A4 (D-A4-19): B-07 opened by the owner or by a recipient. */
+  board_presented: z.object({ board_id: id, as_owner: z.boolean() }).strict(),
   prefs_set: z
     .object({
       style_count: z.number().int().min(0).max(3),
@@ -202,6 +206,8 @@ export const CLIENT_EVENT_ENTITY: Partial<Record<ClientEventName, string>> = {
   idea_opened: 'idea_id',
   idea_saved: 'idea_id',
   board_opened: 'board_id',
+  board_canvas_opened: 'board_id',
+  board_presented: 'board_id',
 };
 
 /** One event as sent; `props` is checked against CLIENT_EVENT_PROPS[name] by the API. */
@@ -538,6 +544,8 @@ export const SERVER_EVENT_PROPS = {
   /** A3 (D-A3-19): the owner stopped sharing a board in one conversation. */
   board_share_revoked: z.object({ board_id: id, conversation_id: id }).strict(),
   /** A3 (D-A3-19): the kind only, never the note text or the swatch name. */
+  /** A4 (D-A4-19): a canvas save; counts only, never label text. */
+  board_canvas_saved: z.object({ board_id: id, placement_count: count }).strict(),
   board_item_removed: z
     .object({
       board_id: id,
@@ -666,6 +674,7 @@ export const SERVER_EVENT_ENTITY: Record<ServerEventName, string | null> = {
   shared_board_opened: 'board_id',
   board_share_revoked: 'board_id',
   board_item_removed: 'board_id',
+  board_canvas_saved: 'board_id',
   idea_impression: null,
   ideas_search_results: null,
   admin_login: null,
@@ -720,6 +729,7 @@ export const SERVER_EVENT_ACTOR: Record<
   shared_board_opened: 'user',
   board_share_revoked: 'user',
   board_item_removed: 'user',
+  board_canvas_saved: 'user',
   /** `viewer`: guests read Ideas too; a guest row stores no user id. */
   idea_impression: 'viewer',
   ideas_search_results: 'viewer',

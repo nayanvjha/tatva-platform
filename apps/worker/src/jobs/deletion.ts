@@ -195,13 +195,15 @@ async function eraseUser(tx: TransactionSql, userId: string): Promise<void> {
   // "No longer shared" without the board name, because its board no longer exists. Ideas on other
   // members' boards that point at this person's photos stay and read as unavailable (the portfolio
   // step above clears their source through ON DELETE SET NULL).
+  // A4 (D-A4-20): canvases and export rows cascade with the boards; any export PDF still waiting
+  // for the sweep is marked deleted below with the AI files.
   await tx`DELETE FROM boards WHERE owner_user_id = ${userId}`;
   // MB-8 (prompt 09 section 10 item 13): the person's AI runs go whole, outputs cascading; their AI
   // input photos and outputs are marked deleted for J-15; usage rows go. Boards were deleted just
   // above, so no board item of theirs still points at an output (board_items FK is SET NULL).
   await tx`
     UPDATE files SET deleted_at = coalesce(deleted_at, now())
-     WHERE owner_user_id = ${userId} AND purpose IN ('ai_input', 'ai_output')`;
+     WHERE owner_user_id = ${userId} AND purpose IN ('ai_input', 'ai_output', 'board_export')`;
   await tx`DELETE FROM ai_runs WHERE user_id = ${userId}`;
   await tx`DELETE FROM ai_usage WHERE user_id = ${userId}`;
 

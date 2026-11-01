@@ -19,6 +19,15 @@ import {
   UpdateBoard,
   UpdateBoardItem,
 } from '../boards';
+import {
+  BoardCanvasView,
+  BoardExport,
+  CopyBoard,
+  CopyBoardResult,
+  CreateBoardExport,
+  PutBoardCanvas,
+  SharedBoardCanvas,
+} from '../canvas';
 import { z } from '../zod';
 
 interface Helpers {
@@ -253,5 +262,114 @@ export function registerBoards(registry: OpenAPIRegistry, { error, requestIdHead
       ...common,
       404: error('BOARD_SHARE_NOT_FOUND: not shared, revoked, owner blocked or unavailable'),
     },
+  });
+
+  // A4 board canvas, copy and export (Part 11, D-A4-04, D-A4-13). New paths only (D-FO-06).
+  const canvasView = registry.register('BoardCanvasView', BoardCanvasView);
+  const sharedCanvas = registry.register('SharedBoardCanvas', SharedBoardCanvas);
+  const copied = registry.register('CopyBoardResult', CopyBoardResult);
+  const exportOne = registry.register('BoardExport', BoardExport);
+  const exportParams = z.object({ id: z.uuid(), exportId: z.uuid() });
+
+  registry.registerPath({
+    method: 'get',
+    path: '/boards/{id}/canvas',
+    operationId: 'getBoardCanvas',
+    summary: 'The board canvas with its items, limits and export switch, owner only (B-04)',
+    tags,
+    security: session,
+    request: { params: boardParams },
+    responses: {
+      200: ok('The canvas; version 0 and no placements before the first save', canvasView),
+      ...common,
+    },
+  });
+
+  registry.registerPath({
+    method: 'put',
+    path: '/boards/{id}/canvas',
+    operationId: 'putBoardCanvas',
+    summary: 'Save the whole canvas against the version it was based on (B-04 autosave)',
+    tags,
+    security: session,
+    request: { params: boardParams, body: json(PutBoardCanvas) },
+    responses: {
+      200: ok('Saved', canvasView),
+      400: error('VALIDATION_FAILED'),
+      403: error('FORBIDDEN: the account is suspended (read-only)'),
+      409: error('BOARD_CANVAS_CONFLICT: changed on another device; details carry the server copy'),
+      422: error('BOARD_CANVAS_LIMIT_REACHED or BOARD_CANVAS_INVALID'),
+      ...common,
+    },
+  });
+
+  registry.registerPath({
+    method: 'post',
+    path: '/boards/{id}/copy',
+    operationId: 'copyBoard',
+    summary: 'Copy the board, its items and a canvas as "{name} (copy)" (conflict "Keep both")',
+    tags,
+    security: session,
+    request: { params: boardParams, headers: idempotency, body: json(CopyBoard) },
+    responses: {
+      201: ok('The new board', copied),
+      422: error('BOARD_LIMIT_REACHED or BOARD_CANVAS_INVALID'),
+      ...common,
+    },
+  });
+
+  registry.registerPath({
+    method: 'get',
+    path: '/shared-boards/by-conversation/{conversationId}/{boardId}/canvas',
+    operationId: 'getSharedBoardCanvas',
+    summary:
+      "The arrangement of a board shared into one of the caller's conversations, read-only (B-07)",
+    tags,
+    security: session,
+    request: { params: z.object({ conversationId: z.uuid(), boardId: z.uuid() }) },
+    responses: {
+      200: ok('The arrangement', sharedCanvas),
+      ...common,
+      404: error('BOARD_SHARE_NOT_FOUND: not shared, revoked, owner blocked or unavailable'),
+    },
+  });
+
+  registry.registerPath({
+    method: 'post',
+    path: '/boards/{id}/exports',
+    operationId: 'createBoardExport',
+    summary: 'Start a PDF export of the canvas (B-07); an export already running is returned',
+    tags,
+    security: session,
+    request: { params: boardParams, body: json(CreateBoardExport) },
+    responses: {
+      200: ok('An export already running for this board', exportOne),
+      202: ok('Queued', exportOne),
+      403: error('FORBIDDEN: the account is suspended'),
+      ...common,
+      404: error("Boards or export off, or not the caller's board"),
+    },
+  });
+
+  registry.registerPath({
+    method: 'get',
+    path: '/boards/{id}/exports/{exportId}',
+    operationId: 'getBoardExport',
+    summary: 'Export progress; a short-lived signed URL once ready',
+    tags,
+    security: session,
+    request: { params: exportParams },
+    responses: { 200: ok('The export', exportOne), ...common },
+  });
+
+  registry.registerPath({
+    method: 'delete',
+    path: '/boards/{id}/exports/{exportId}',
+    operationId: 'deleteBoardExport',
+    summary: 'Cancel an export, or delete the ready PDF after it was handed to the phone',
+    tags,
+    security: session,
+    request: { params: exportParams },
+    responses: { 204: { description: 'Cancelled or deleted' }, ...common },
   });
 }

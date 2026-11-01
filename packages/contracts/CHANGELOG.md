@@ -389,6 +389,29 @@ Records every contract change with date and reason (08 §1.18).
 - Client events `ideas_filter_applied` (counts per filter group, `pairs_only`, `with_text`) and
   `ideas_end_reached` (`scope` feed or search, `pages`), under the Ideas study's names (D-A2-04).
 
+## 0.38.0 (1 November 2026, A4 board editor and present, Part 11)
+
+- New routes only; no existing schema changes (installed builds parse strictly, D-FO-06):
+  - `GET /boards/{id}/canvas` and `PUT /boards/{id}/canvas` (`BoardCanvasView`, `PutBoardCanvas`):
+    one canvas per board with a version; a save against an old version answers 409
+    `BOARD_CANVAS_CONFLICT` with the server copy (D-A4-04, D-A4-17);
+  - `POST /boards/{id}/copy` (`CopyBoard`, `CopyBoardResult`) for "Keep both";
+  - `GET /shared-boards/by-conversation/{conversationId}/{boardId}/canvas` (`SharedBoardCanvas`) for
+    "View arrangement" (D-A4-15);
+  - `POST /boards/{id}/exports`, `GET` and `DELETE /boards/{id}/exports/{exportId}` (`BoardExport`):
+    the B-07 PDF, made by J-25 and never kept (D-A4-13).
+- Placements: `ItemPlacement` and canvas-only `LabelPlacement` (D-A4-02), client ids `p_` plus 10
+  characters (D-A4-24), crop insets in fractions (D-A4-22), layer order by array position (D-A4-23).
+- Settings: `limits.boards` gains `placements_per_canvas`, `canvas_large_at`, `undo_steps` (seed 017,
+  PROPOSED, D-A4-06); new `features.board_export` (`BoardExportSetting`, D-A4-14), not part of
+  `GET /app/flags`.
+- `FilePurpose` gains `board_export`, server-only like `data_export` (a client upload with it answers
+  403 `FILE_PURPOSE_NOT_ALLOWED`); installed builds never read these files (D-A4-36).
+- Error codes `BOARD_CANVAS_CONFLICT` (409), `BOARD_CANVAS_LIMIT_REACHED` (422),
+  `BOARD_CANVAS_INVALID` (422), `BOARD_EXPORT_NOT_FOUND` (404).
+- Events, version 1: client `board_canvas_opened`, `board_presented`; server `board_canvas_saved`,
+  `board_export_requested`, `board_export_delivered` (D-A4-19, D-A4-31). Counts and booleans only.
+
 ## 0.37.0 (31 October 2026, A3 Moodboards close-out, Part 10)
 
 - `GET /boards/limits` (member, readable while suspended, 404 while `features.boards` is off):

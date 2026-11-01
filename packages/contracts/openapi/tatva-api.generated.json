@@ -115,6 +115,10 @@
                   "BOARD_SHARE_TARGET_INVALID",
                   "BOARD_SHARE_NOT_FOUND",
                   "BOARD_ITEM_SOURCE_UNAVAILABLE",
+                  "BOARD_CANVAS_CONFLICT",
+                  "BOARD_CANVAS_LIMIT_REACHED",
+                  "BOARD_CANVAS_INVALID",
+                  "BOARD_EXPORT_NOT_FOUND",
                   "IDEA_NOT_FOUND",
                   "STYLE_LIMIT",
                   "PREFS_TOO_MANY",
@@ -10521,6 +10525,1114 @@
           "items_per_board",
           "notes_per_board",
           "note_length"
+        ],
+        "additionalProperties": false
+      },
+      "BoardCanvasView": {
+        "type": "object",
+        "properties": {
+          "canvas": {
+            "type": "object",
+            "properties": {
+              "board_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "version": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "orientation": {
+                "type": "string",
+                "enum": [
+                  "landscape",
+                  "portrait"
+                ]
+              },
+              "background": {
+                "type": "string",
+                "enum": [
+                  "ivory",
+                  "white",
+                  "charcoal"
+                ]
+              },
+              "placements": {
+                "type": "array",
+                "items": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "pattern": "^p_[0-9a-z]{10}$"
+                        },
+                        "x": {
+                          "type": "number",
+                          "minimum": -100000,
+                          "maximum": 100000
+                        },
+                        "y": {
+                          "type": "number",
+                          "minimum": -100000,
+                          "maximum": 100000
+                        },
+                        "w": {
+                          "type": "number",
+                          "minimum": 1,
+                          "maximum": 100000
+                        },
+                        "h": {
+                          "type": "number",
+                          "minimum": 1,
+                          "maximum": 100000
+                        },
+                        "caption": {
+                          "type": "boolean"
+                        },
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "item"
+                          ]
+                        },
+                        "item_id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "crop": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "t": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 0.9
+                            },
+                            "r": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 0.9
+                            },
+                            "b": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 0.9
+                            },
+                            "l": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 0.9
+                            }
+                          },
+                          "required": [
+                            "t",
+                            "r",
+                            "b",
+                            "l"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "keep_proportions": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "x",
+                        "y",
+                        "w",
+                        "h",
+                        "caption",
+                        "kind",
+                        "item_id",
+                        "crop",
+                        "keep_proportions"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "pattern": "^p_[0-9a-z]{10}$"
+                        },
+                        "x": {
+                          "type": "number",
+                          "minimum": -100000,
+                          "maximum": 100000
+                        },
+                        "y": {
+                          "type": "number",
+                          "minimum": -100000,
+                          "maximum": 100000
+                        },
+                        "w": {
+                          "type": "number",
+                          "minimum": 1,
+                          "maximum": 100000
+                        },
+                        "h": {
+                          "type": "number",
+                          "minimum": 1,
+                          "maximum": 100000
+                        },
+                        "caption": {
+                          "type": "boolean"
+                        },
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "label"
+                          ]
+                        },
+                        "text": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 80
+                        },
+                        "font": {
+                          "type": "string",
+                          "enum": [
+                            "spectral",
+                            "plex"
+                          ]
+                        },
+                        "size": {
+                          "type": "string",
+                          "enum": [
+                            "title",
+                            "heading",
+                            "body",
+                            "caption",
+                            "eyebrow"
+                          ]
+                        },
+                        "colour": {
+                          "type": "string",
+                          "enum": [
+                            "ink",
+                            "graphite",
+                            "bronze",
+                            "ivory"
+                          ]
+                        },
+                        "align": {
+                          "type": "string",
+                          "enum": [
+                            "left",
+                            "centre",
+                            "right"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "x",
+                        "y",
+                        "w",
+                        "h",
+                        "caption",
+                        "kind",
+                        "text",
+                        "font",
+                        "size",
+                        "colour",
+                        "align"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
+                },
+                "maxItems": 200
+              },
+              "updated_at": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              }
+            },
+            "required": [
+              "board_id",
+              "version",
+              "orientation",
+              "background",
+              "placements",
+              "updated_at"
+            ],
+            "additionalProperties": false
+          },
+          "board_name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "board_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "idea",
+                    "product",
+                    "ai_design",
+                    "own_photo",
+                    "note",
+                    "colour_swatch",
+                    "material_swatch",
+                    "label"
+                  ]
+                },
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "ok",
+                    "unavailable",
+                    "not_sold",
+                    "deleted_ai"
+                  ]
+                },
+                "sort_order": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "idea": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "portfolio_image_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "project_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "professional": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "slug": {
+                          "type": "string"
+                        },
+                        "display_name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "slug",
+                        "display_name"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "image": {
+                      "type": "object",
+                      "properties": {
+                        "file_id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "url": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "width": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "exclusiveMinimum": 0
+                        },
+                        "height": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "exclusiveMinimum": 0
+                        },
+                        "alt": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "file_id",
+                        "url",
+                        "width",
+                        "height",
+                        "alt"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "portfolio_image_id",
+                    "project_id",
+                    "professional",
+                    "image"
+                  ],
+                  "additionalProperties": false
+                },
+                "note_text": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 500
+                },
+                "swatch": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "hex": {
+                      "type": "string",
+                      "pattern": "^#[0-9a-f]{6}$"
+                    },
+                    "name": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 40
+                    }
+                  },
+                  "required": [
+                    "hex",
+                    "name"
+                  ],
+                  "additionalProperties": false
+                },
+                "snapshot": {
+                  "type": "object",
+                  "properties": {
+                    "title": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "maxLength": 80
+                    },
+                    "professional_name": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "maxLength": 80
+                    },
+                    "placeholder_hash": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "w": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "h": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "title",
+                    "professional_name",
+                    "placeholder_hash",
+                    "w",
+                    "h"
+                  ],
+                  "additionalProperties": false
+                },
+                "created_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "is_sample": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "id",
+                "board_id",
+                "kind",
+                "state",
+                "sort_order",
+                "idea",
+                "note_text",
+                "swatch",
+                "snapshot",
+                "created_at",
+                "is_sample"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "limits": {
+            "type": "object",
+            "properties": {
+              "placements": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "large_at": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "undo_steps": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "required": [
+              "placements",
+              "large_at",
+              "undo_steps"
+            ],
+            "additionalProperties": false
+          },
+          "export_enabled": {
+            "type": "boolean"
+          },
+          "read_only": {
+            "type": "boolean"
+          },
+          "dropped": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "canvas",
+          "board_name",
+          "items",
+          "limits",
+          "export_enabled",
+          "read_only",
+          "dropped"
+        ],
+        "additionalProperties": false
+      },
+      "SharedBoardCanvas": {
+        "type": "object",
+        "properties": {
+          "canvas": {
+            "type": "object",
+            "properties": {
+              "board_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "version": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "orientation": {
+                "type": "string",
+                "enum": [
+                  "landscape",
+                  "portrait"
+                ]
+              },
+              "background": {
+                "type": "string",
+                "enum": [
+                  "ivory",
+                  "white",
+                  "charcoal"
+                ]
+              },
+              "placements": {
+                "type": "array",
+                "items": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "pattern": "^p_[0-9a-z]{10}$"
+                        },
+                        "x": {
+                          "type": "number",
+                          "minimum": -100000,
+                          "maximum": 100000
+                        },
+                        "y": {
+                          "type": "number",
+                          "minimum": -100000,
+                          "maximum": 100000
+                        },
+                        "w": {
+                          "type": "number",
+                          "minimum": 1,
+                          "maximum": 100000
+                        },
+                        "h": {
+                          "type": "number",
+                          "minimum": 1,
+                          "maximum": 100000
+                        },
+                        "caption": {
+                          "type": "boolean"
+                        },
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "item"
+                          ]
+                        },
+                        "item_id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "crop": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "t": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 0.9
+                            },
+                            "r": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 0.9
+                            },
+                            "b": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 0.9
+                            },
+                            "l": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 0.9
+                            }
+                          },
+                          "required": [
+                            "t",
+                            "r",
+                            "b",
+                            "l"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "keep_proportions": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "x",
+                        "y",
+                        "w",
+                        "h",
+                        "caption",
+                        "kind",
+                        "item_id",
+                        "crop",
+                        "keep_proportions"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "pattern": "^p_[0-9a-z]{10}$"
+                        },
+                        "x": {
+                          "type": "number",
+                          "minimum": -100000,
+                          "maximum": 100000
+                        },
+                        "y": {
+                          "type": "number",
+                          "minimum": -100000,
+                          "maximum": 100000
+                        },
+                        "w": {
+                          "type": "number",
+                          "minimum": 1,
+                          "maximum": 100000
+                        },
+                        "h": {
+                          "type": "number",
+                          "minimum": 1,
+                          "maximum": 100000
+                        },
+                        "caption": {
+                          "type": "boolean"
+                        },
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "label"
+                          ]
+                        },
+                        "text": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 80
+                        },
+                        "font": {
+                          "type": "string",
+                          "enum": [
+                            "spectral",
+                            "plex"
+                          ]
+                        },
+                        "size": {
+                          "type": "string",
+                          "enum": [
+                            "title",
+                            "heading",
+                            "body",
+                            "caption",
+                            "eyebrow"
+                          ]
+                        },
+                        "colour": {
+                          "type": "string",
+                          "enum": [
+                            "ink",
+                            "graphite",
+                            "bronze",
+                            "ivory"
+                          ]
+                        },
+                        "align": {
+                          "type": "string",
+                          "enum": [
+                            "left",
+                            "centre",
+                            "right"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "x",
+                        "y",
+                        "w",
+                        "h",
+                        "caption",
+                        "kind",
+                        "text",
+                        "font",
+                        "size",
+                        "colour",
+                        "align"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
+                },
+                "maxItems": 200
+              },
+              "updated_at": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              }
+            },
+            "required": [
+              "board_id",
+              "version",
+              "orientation",
+              "background",
+              "placements",
+              "updated_at"
+            ],
+            "additionalProperties": false
+          },
+          "board_name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "board_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "idea",
+                    "product",
+                    "ai_design",
+                    "own_photo",
+                    "note",
+                    "colour_swatch",
+                    "material_swatch",
+                    "label"
+                  ]
+                },
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "ok",
+                    "unavailable",
+                    "not_sold",
+                    "deleted_ai"
+                  ]
+                },
+                "sort_order": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "idea": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "portfolio_image_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "project_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "professional": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "slug": {
+                          "type": "string"
+                        },
+                        "display_name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "slug",
+                        "display_name"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "image": {
+                      "type": "object",
+                      "properties": {
+                        "file_id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "url": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "width": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "exclusiveMinimum": 0
+                        },
+                        "height": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "exclusiveMinimum": 0
+                        },
+                        "alt": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "file_id",
+                        "url",
+                        "width",
+                        "height",
+                        "alt"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "portfolio_image_id",
+                    "project_id",
+                    "professional",
+                    "image"
+                  ],
+                  "additionalProperties": false
+                },
+                "note_text": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 500
+                },
+                "swatch": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "hex": {
+                      "type": "string",
+                      "pattern": "^#[0-9a-f]{6}$"
+                    },
+                    "name": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 40
+                    }
+                  },
+                  "required": [
+                    "hex",
+                    "name"
+                  ],
+                  "additionalProperties": false
+                },
+                "snapshot": {
+                  "type": "object",
+                  "properties": {
+                    "title": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "maxLength": 80
+                    },
+                    "professional_name": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "maxLength": 80
+                    },
+                    "placeholder_hash": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "w": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "h": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "title",
+                    "professional_name",
+                    "placeholder_hash",
+                    "w",
+                    "h"
+                  ],
+                  "additionalProperties": false
+                },
+                "created_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "is_sample": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "id",
+                "board_id",
+                "kind",
+                "state",
+                "sort_order",
+                "idea",
+                "note_text",
+                "swatch",
+                "snapshot",
+                "created_at",
+                "is_sample"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "owner_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "read_only": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          }
+        },
+        "required": [
+          "canvas",
+          "board_name",
+          "items",
+          "owner_name",
+          "read_only"
+        ],
+        "additionalProperties": false
+      },
+      "CopyBoardResult": {
+        "type": "object",
+        "properties": {
+          "board_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          }
+        },
+        "required": [
+          "board_id",
+          "name"
+        ],
+        "additionalProperties": false
+      },
+      "BoardExport": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "board_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "preparing",
+              "ready",
+              "failed",
+              "cancelled"
+            ]
+          },
+          "progress_done": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "progress_total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "page_count": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1
+          },
+          "byte_size": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "file_name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "url_expires_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "failure_reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "images",
+              "render",
+              "expired",
+              null
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "board_id",
+          "status",
+          "progress_done",
+          "progress_total",
+          "page_count",
+          "byte_size",
+          "file_name",
+          "url",
+          "url_expires_at",
+          "failure_reason",
+          "created_at"
         ],
         "additionalProperties": false
       },
@@ -24014,6 +25126,1325 @@
           },
           "404": {
             "description": "BOARD_SHARE_NOT_FOUND: not shared, revoked, owner blocked or unavailable",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/boards/{id}/canvas": {
+      "get": {
+        "operationId": "getBoardCanvas",
+        "summary": "The board canvas with its items, limits and export switch, owner only (B-04)",
+        "tags": [
+          "Boards"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The canvas; version 0 and no placements before the first save",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BoardCanvasView"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Signed out",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Boards off, or not the caller's board",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "putBoardCanvas",
+        "summary": "Save the whole canvas against the version it was based on (B-04 autosave)",
+        "tags": [
+          "Boards"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "base_version": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "orientation": {
+                    "type": "string",
+                    "enum": [
+                      "landscape",
+                      "portrait"
+                    ]
+                  },
+                  "background": {
+                    "type": "string",
+                    "enum": [
+                      "ivory",
+                      "white",
+                      "charcoal"
+                    ]
+                  },
+                  "placements": {
+                    "type": "array",
+                    "items": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "pattern": "^p_[0-9a-z]{10}$"
+                            },
+                            "x": {
+                              "type": "number",
+                              "minimum": -100000,
+                              "maximum": 100000
+                            },
+                            "y": {
+                              "type": "number",
+                              "minimum": -100000,
+                              "maximum": 100000
+                            },
+                            "w": {
+                              "type": "number",
+                              "minimum": 1,
+                              "maximum": 100000
+                            },
+                            "h": {
+                              "type": "number",
+                              "minimum": 1,
+                              "maximum": 100000
+                            },
+                            "caption": {
+                              "type": "boolean"
+                            },
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "item"
+                              ]
+                            },
+                            "item_id": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "crop": {
+                              "type": [
+                                "object",
+                                "null"
+                              ],
+                              "properties": {
+                                "t": {
+                                  "type": "number",
+                                  "minimum": 0,
+                                  "maximum": 0.9
+                                },
+                                "r": {
+                                  "type": "number",
+                                  "minimum": 0,
+                                  "maximum": 0.9
+                                },
+                                "b": {
+                                  "type": "number",
+                                  "minimum": 0,
+                                  "maximum": 0.9
+                                },
+                                "l": {
+                                  "type": "number",
+                                  "minimum": 0,
+                                  "maximum": 0.9
+                                }
+                              },
+                              "required": [
+                                "t",
+                                "r",
+                                "b",
+                                "l"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "keep_proportions": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "x",
+                            "y",
+                            "w",
+                            "h",
+                            "caption",
+                            "kind",
+                            "item_id",
+                            "crop",
+                            "keep_proportions"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "pattern": "^p_[0-9a-z]{10}$"
+                            },
+                            "x": {
+                              "type": "number",
+                              "minimum": -100000,
+                              "maximum": 100000
+                            },
+                            "y": {
+                              "type": "number",
+                              "minimum": -100000,
+                              "maximum": 100000
+                            },
+                            "w": {
+                              "type": "number",
+                              "minimum": 1,
+                              "maximum": 100000
+                            },
+                            "h": {
+                              "type": "number",
+                              "minimum": 1,
+                              "maximum": 100000
+                            },
+                            "caption": {
+                              "type": "boolean"
+                            },
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "label"
+                              ]
+                            },
+                            "text": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 80
+                            },
+                            "font": {
+                              "type": "string",
+                              "enum": [
+                                "spectral",
+                                "plex"
+                              ]
+                            },
+                            "size": {
+                              "type": "string",
+                              "enum": [
+                                "title",
+                                "heading",
+                                "body",
+                                "caption",
+                                "eyebrow"
+                              ]
+                            },
+                            "colour": {
+                              "type": "string",
+                              "enum": [
+                                "ink",
+                                "graphite",
+                                "bronze",
+                                "ivory"
+                              ]
+                            },
+                            "align": {
+                              "type": "string",
+                              "enum": [
+                                "left",
+                                "centre",
+                                "right"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "x",
+                            "y",
+                            "w",
+                            "h",
+                            "caption",
+                            "kind",
+                            "text",
+                            "font",
+                            "size",
+                            "colour",
+                            "align"
+                          ],
+                          "additionalProperties": false
+                        }
+                      ]
+                    },
+                    "maxItems": 200
+                  }
+                },
+                "required": [
+                  "base_version",
+                  "orientation",
+                  "background",
+                  "placements"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Saved",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BoardCanvasView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Signed out",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN: the account is suspended (read-only)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Boards off, or not the caller's board",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "BOARD_CANVAS_CONFLICT: changed on another device; details carry the server copy",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "BOARD_CANVAS_LIMIT_REACHED or BOARD_CANVAS_INVALID",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/boards/{id}/copy": {
+      "post": {
+        "operationId": "copyBoard",
+        "summary": "Copy the board, its items and a canvas as \"{name} (copy)\" (conflict \"Keep both\")",
+        "tags": [
+          "Boards"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "idempotency-key",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "canvas": {
+                    "type": "object",
+                    "properties": {
+                      "orientation": {
+                        "type": "string",
+                        "enum": [
+                          "landscape",
+                          "portrait"
+                        ]
+                      },
+                      "background": {
+                        "type": "string",
+                        "enum": [
+                          "ivory",
+                          "white",
+                          "charcoal"
+                        ]
+                      },
+                      "placements": {
+                        "type": "array",
+                        "items": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "pattern": "^p_[0-9a-z]{10}$"
+                                },
+                                "x": {
+                                  "type": "number",
+                                  "minimum": -100000,
+                                  "maximum": 100000
+                                },
+                                "y": {
+                                  "type": "number",
+                                  "minimum": -100000,
+                                  "maximum": 100000
+                                },
+                                "w": {
+                                  "type": "number",
+                                  "minimum": 1,
+                                  "maximum": 100000
+                                },
+                                "h": {
+                                  "type": "number",
+                                  "minimum": 1,
+                                  "maximum": 100000
+                                },
+                                "caption": {
+                                  "type": "boolean"
+                                },
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "item"
+                                  ]
+                                },
+                                "item_id": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                "crop": {
+                                  "type": [
+                                    "object",
+                                    "null"
+                                  ],
+                                  "properties": {
+                                    "t": {
+                                      "type": "number",
+                                      "minimum": 0,
+                                      "maximum": 0.9
+                                    },
+                                    "r": {
+                                      "type": "number",
+                                      "minimum": 0,
+                                      "maximum": 0.9
+                                    },
+                                    "b": {
+                                      "type": "number",
+                                      "minimum": 0,
+                                      "maximum": 0.9
+                                    },
+                                    "l": {
+                                      "type": "number",
+                                      "minimum": 0,
+                                      "maximum": 0.9
+                                    }
+                                  },
+                                  "required": [
+                                    "t",
+                                    "r",
+                                    "b",
+                                    "l"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                "keep_proportions": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "x",
+                                "y",
+                                "w",
+                                "h",
+                                "caption",
+                                "kind",
+                                "item_id",
+                                "crop",
+                                "keep_proportions"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "pattern": "^p_[0-9a-z]{10}$"
+                                },
+                                "x": {
+                                  "type": "number",
+                                  "minimum": -100000,
+                                  "maximum": 100000
+                                },
+                                "y": {
+                                  "type": "number",
+                                  "minimum": -100000,
+                                  "maximum": 100000
+                                },
+                                "w": {
+                                  "type": "number",
+                                  "minimum": 1,
+                                  "maximum": 100000
+                                },
+                                "h": {
+                                  "type": "number",
+                                  "minimum": 1,
+                                  "maximum": 100000
+                                },
+                                "caption": {
+                                  "type": "boolean"
+                                },
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "label"
+                                  ]
+                                },
+                                "text": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 80
+                                },
+                                "font": {
+                                  "type": "string",
+                                  "enum": [
+                                    "spectral",
+                                    "plex"
+                                  ]
+                                },
+                                "size": {
+                                  "type": "string",
+                                  "enum": [
+                                    "title",
+                                    "heading",
+                                    "body",
+                                    "caption",
+                                    "eyebrow"
+                                  ]
+                                },
+                                "colour": {
+                                  "type": "string",
+                                  "enum": [
+                                    "ink",
+                                    "graphite",
+                                    "bronze",
+                                    "ivory"
+                                  ]
+                                },
+                                "align": {
+                                  "type": "string",
+                                  "enum": [
+                                    "left",
+                                    "centre",
+                                    "right"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "x",
+                                "y",
+                                "w",
+                                "h",
+                                "caption",
+                                "kind",
+                                "text",
+                                "font",
+                                "size",
+                                "colour",
+                                "align"
+                              ],
+                              "additionalProperties": false
+                            }
+                          ]
+                        },
+                        "maxItems": 200
+                      }
+                    },
+                    "required": [
+                      "orientation",
+                      "background",
+                      "placements"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The new board",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CopyBoardResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Signed out",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Boards off, or not the caller's board",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "BOARD_LIMIT_REACHED or BOARD_CANVAS_INVALID",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/shared-boards/by-conversation/{conversationId}/{boardId}/canvas": {
+      "get": {
+        "operationId": "getSharedBoardCanvas",
+        "summary": "The arrangement of a board shared into one of the caller's conversations, read-only (B-07)",
+        "tags": [
+          "Boards"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "conversationId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "boardId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The arrangement",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SharedBoardCanvas"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Signed out",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "BOARD_SHARE_NOT_FOUND: not shared, revoked, owner blocked or unavailable",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/boards/{id}/exports": {
+      "post": {
+        "operationId": "createBoardExport",
+        "summary": "Start a PDF export of the canvas (B-07); an export already running is returned",
+        "tags": [
+          "Boards"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "include_sources": {
+                    "type": "boolean"
+                  },
+                  "include_notes": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "include_sources",
+                  "include_notes"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "An export already running for this board",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BoardExport"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Queued",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BoardExport"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Signed out",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN: the account is suspended",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Boards or export off, or not the caller's board",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/boards/{id}/exports/{exportId}": {
+      "get": {
+        "operationId": "getBoardExport",
+        "summary": "Export progress; a short-lived signed URL once ready",
+        "tags": [
+          "Boards"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "exportId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The export",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BoardExport"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Signed out",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Boards off, or not the caller's board",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteBoardExport",
+        "summary": "Cancel an export, or delete the ready PDF after it was handed to the phone",
+        "tags": [
+          "Boards"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "exportId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Cancelled or deleted"
+          },
+          "401": {
+            "description": "Signed out",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Boards off, or not the caller's board",
             "headers": {
               "X-Request-Id": {
                 "schema": {

@@ -176,6 +176,41 @@ export class SharesService {
     conversationId: string,
     boardId: string,
   ): Promise<SharedBoardDetail> {
+    const me = actor.userId;
+    const { board, conversation } = await this.resolveShared(actor, conversationId, boardId);
+    const limits = await this.access.limits();
+    const items = await loadItems(this.db, me, [board.id]);
+    const families = await colourFamilies(this.db);
+    const resolved: BoardItem[] = [];
+    for (const i of items) resolved.push(await toItem(i, this.storage));
+    // The professional of the conversation is named as on the profile; a homeowner as "Priya M."
+    // (prompt 61 B-06); never a user id, phone or email.
+    const ownerName = this.ownerName(board, conversation);
+    if (board.owner_user_id !== me) {
+      await this.db.transaction((tx) =>
+        this.events.write(tx, { userId: me, role: actor.activeRole }, 'shared_board_opened', {
+          board_id: board.id,
+          conversation_id: conversationId,
+        }),
+      );
+    }
+    const card = await toCard(board, items, this.storage);
+    return {
+      ...card,
+      items: resolved,
+      palette: paletteOf(items, families, limits.palette_colours, limits.palette_merge_distance),
+      read_only: true,
+      owner_name: ownerName,
+      conversation_id: conversationId,
+    };
+  }
+
+  /**
+   * The B-06 access rule (also used by the A4 recipient canvas, D-A4-04): the caller takes part
+   * in the conversation, an unrevoked share of the board into it exists, the board is live, its
+   * owner is active and neither side has blocked the other. Every miss is the same 404.
+   */
+  async resolveShared(actor: UserActor, conversationId: string, boardId: string) {
     await this.access.assertOn();
     const me = actor.userId;
     const conversation = await loadConversation(this.db, conversationId, me);
@@ -195,34 +230,16 @@ export class SharesService {
          AND ${notBlocked}`)) as unknown as (BoardRow & { owner_name: string | null })[];
     const board = rows[0];
     if (!board) throw new ApiError('BOARD_SHARE_NOT_FOUND');
+    return { board, conversation };
+  }
 
-    const limits = await this.access.limits();
-    const items = await loadItems(this.db, me, [board.id]);
-    const families = await colourFamilies(this.db);
-    const resolved: BoardItem[] = [];
-    for (const i of items) resolved.push(await toItem(i, this.storage));
-    // The professional of the conversation is named as on the profile; a homeowner as "Priya M."
-    // (prompt 61 B-06); never a user id, phone or email.
-    const ownerName =
-      board.owner_user_id === conversation.pro_user_id
-        ? conversation.display_name
-        : shortPersonName(board.owner_name);
-    if (board.owner_user_id !== me) {
-      await this.db.transaction((tx) =>
-        this.events.write(tx, { userId: me, role: actor.activeRole }, 'shared_board_opened', {
-          board_id: board.id,
-          conversation_id: conversationId,
-        }),
-      );
-    }
-    const card = await toCard(board, items, this.storage);
-    return {
-      ...card,
-      items: resolved,
-      palette: paletteOf(items, families, limits.palette_colours, limits.palette_merge_distance),
-      read_only: true,
-      owner_name: ownerName,
-      conversation_id: conversationId,
-    };
+  /** The professional of the conversation as on the profile; a homeowner as "Priya M." (prompt 61). */
+  ownerName(
+    board: { owner_user_id: string; owner_name: string | null },
+    conversation: { pro_user_id: string; display_name: string },
+  ): string | null {
+    return board.owner_user_id === conversation.pro_user_id
+      ? conversation.display_name
+      : shortPersonName(board.owner_name);
   }
 }

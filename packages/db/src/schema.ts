@@ -615,6 +615,8 @@ export const filePurpose = pgEnum('file_purpose', [
   'board_photo',
   'ai_input',
   'ai_output',
+  // 0024 (A4): board PDF exports, deleted after delivery (D-A4-13).
+  'board_export',
 ]);
 export const fileVisibility = pgEnum('file_visibility', ['public', 'private']);
 export const scanStatus = pgEnum('scan_status', ['pending', 'clean', 'blocked']);
@@ -1303,6 +1305,41 @@ export const boardShares = pgTable('board_shares', {
   revokedAt: tstz('revoked_at'),
 });
 
+/** One canvas document per board (migration 0024, A4, D-A4-01); placements are validated by the API. */
+export const boardCanvases = pgTable('board_canvases', {
+  boardId: uuid('board_id')
+    .primaryKey()
+    .references(() => boards.id, { onDelete: 'cascade' }),
+  version: integer('version').notNull().default(0),
+  orientation: text('orientation').notNull().default('landscape'),
+  background: text('background').notNull().default('ivory'),
+  placements: jsonb('placements').notNull().default([]),
+  updatedByUserId: uuid('updated_by_user_id').references(() => users.id, { onDelete: 'set null' }),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
+});
+
+/** A board PDF export made by J-25 (migration 0024, A4, D-A4-12, D-A4-13). */
+export const boardExports = pgTable('board_exports', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  boardId: uuid('board_id')
+    .notNull()
+    .references(() => boards.id, { onDelete: 'cascade' }),
+  requestedByUserId: uuid('requested_by_user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  status: text('status').notNull().default('queued'),
+  options: jsonb('options').notNull().default({}),
+  progressDone: integer('progress_done').notNull().default(0),
+  progressTotal: integer('progress_total').notNull().default(0),
+  pageCount: integer('page_count'),
+  byteSize: integer('byte_size'),
+  fileId: uuid('file_id').references(() => files.id, { onDelete: 'set null' }),
+  failureReason: text('failure_reason'),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
+});
+
 /** Tables owned by batch M1, in creation order. Used by the schema drift test. */
 export const M1_TABLES = [
   'users',
@@ -1416,6 +1453,9 @@ export const portfolioProjectStyles = pgTable(
 );
 
 /** Tables created by migration 0018 (batch M11 content operations, MB-6). */
+/** Tables created by migration 0024 (A4 board editor and present). */
+export const M13_BOARD_CANVAS_TABLES = ['board_canvases', 'board_exports'] as const;
+
 export const M11_CONTENT_TABLES = ['removal_requests', 'removed_fingerprints'] as const;
 
 /** 0020 AI platform (MB-8). */
@@ -1498,6 +1538,7 @@ export const ALL_TABLES = [
   ...M10_IDEAS_TABLES,
   ...M11_CONTENT_TABLES,
   ...M12_AI_TABLES,
+  ...M13_BOARD_CANVAS_TABLES,
 ] as const;
 
 // ---------------------------------------------------------------------------------------------

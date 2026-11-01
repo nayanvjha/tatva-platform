@@ -23,6 +23,9 @@ describe('boards contracts (MB-3)', () => {
       note_length: 500,
       palette_colours: 8,
       palette_merge_distance: 12,
+      placements_per_canvas: 60,
+      canvas_large_at: 30,
+      undo_steps: 50,
     };
     expect(BoardsLimitsSetting.safeParse(seeded).success).toBe(true);
     expect(BoardsLimitsSetting.safeParse({ ...seeded, note_length: 501 }).success).toBe(false);

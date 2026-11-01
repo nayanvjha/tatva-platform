@@ -3,6 +3,7 @@ import { ConversationsModule } from '../conversations/conversations.module';
 import { BoardAccess } from './board-access';
 import { BoardsController, SharedBoardsController } from './boards.controller';
 import { BoardsService } from './boards.service';
+import { CanvasService } from './canvas.service';
 import { SharesService } from './shares.service';
 
 /**
@@ -12,7 +13,7 @@ import { SharesService } from './shares.service';
 @Module({
   imports: [ConversationsModule],
   controllers: [BoardsController, SharedBoardsController],
-  providers: [BoardAccess, BoardsService, SharesService],
+  providers: [BoardAccess, BoardsService, SharesService, CanvasService],
   exports: [BoardsService],
 })
 export class BoardsModule {}

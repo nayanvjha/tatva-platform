@@ -28,6 +28,10 @@ export const BoardsLimitsSetting = z
     palette_colours: z.number().int().min(1).max(8),
     /** CIELAB delta E below which two palette colours merge (D-MB3-05). */
     palette_merge_distance: z.number().min(0).max(100),
+    /** A4 (seed 017, D-A4-06 PROPOSED): placements per canvas, the large-board Banner, undo steps. */
+    placements_per_canvas: z.number().int().min(1).max(200),
+    canvas_large_at: z.number().int().min(1),
+    undo_steps: z.number().int().min(1).max(500),
   })
   .strict();
 export type BoardsLimitsSetting = z.infer<typeof BoardsLimitsSetting>;

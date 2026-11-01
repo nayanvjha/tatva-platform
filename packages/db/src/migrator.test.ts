@@ -48,6 +48,7 @@ describe('migrations', () => {
       '0021',
       '0022',
       '0023',
+      '0024',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });
@@ -94,8 +95,8 @@ describe('seeds', () => {
       { n: number }[]
     >`SELECT count(*)::int AS n FROM legal_notices`;
     // 42 through MB-7, plus the 11 MB-8 `features.ai` and `ai.*` keys and the AI processing notice,
-    // plus P14's `moderation.sla_hours` and P15's `analytics.retention`.
-    expect(settingsCount?.n).toBe(55);
+    // plus P14's `moderation.sla_hours`, P15's `analytics.retention` and A4's `features.board_export`.
+    expect(settingsCount?.n).toBe(56);
     expect(noticeCount?.n).toBe(3);
     const [categories] = await temp.sql<{ active: number; total: number }[]>`
       SELECT count(*) FILTER (WHERE status = 'active')::int AS active, count(*)::int AS total FROM categories`;
@@ -151,7 +152,7 @@ describe('seeds', () => {
     expect(rate).toEqual({ v: 600, otp: 10 });
   });
 
-  it('seeds the board limits and the board write bucket once (MB-3)', async () => {
+  it('seeds the board limits and the board write bucket once (MB-3, A4 canvas keys)', async () => {
     await seed(temp.sql);
     const [row] = await temp.sql<{ value: unknown }[]>`
       SELECT value FROM settings WHERE key = 'limits.boards'`;
@@ -162,6 +163,9 @@ describe('seeds', () => {
       note_length: 500,
       palette_colours: 8,
       palette_merge_distance: 12,
+      placements_per_canvas: 60,
+      canvas_large_at: 30,
+      undo_steps: 50,
     });
     const [rate] = await temp.sql<{ v: number; images: number }[]>`
       SELECT (value->>'boards_write_per_min')::int AS v, (value->>'public_images_per_ip_min')::int AS images
@@ -1860,5 +1864,64 @@ describe('0023 moderation targets (P14)', () => {
     expect(rows.map((r) => r.v)).toEqual(
       expect.arrayContaining(['board', 'ai_output', 'portfolio_image', 'message']),
     );
+  });
+});
+
+describe('0024 board canvas (A4)', () => {
+  it('adds the board_export file purpose', async () => {
+    const rows = await temp.sql<{ v: string }[]>`
+      SELECT unnest(enum_range(NULL::file_purpose))::text AS v`;
+    expect(rows.map((r) => r.v)).toContain('board_export');
+  });
+
+  it('keeps one canvas per board and refuses a bad background or orientation', async () => {
+    const [user] = await temp.sql<{ id: string }[]>`
+      INSERT INTO users (phone) VALUES ('+919000077001') RETURNING id`;
+    const [board] = await temp.sql<{ id: string }[]>`
+      INSERT INTO boards (owner_user_id, name) VALUES (${user!.id}, 'Canvas test') RETURNING id`;
+    await temp.sql`INSERT INTO board_canvases (board_id) VALUES (${board!.id})`;
+    await expect(
+      temp.sql`INSERT INTO board_canvases (board_id) VALUES (${board!.id})`,
+    ).rejects.toThrow();
+    await expect(
+      temp.sql`UPDATE board_canvases SET background = 'pink' WHERE board_id = ${board!.id}`,
+    ).rejects.toThrow(/board_canvases_background_ck/);
+    await expect(
+      temp.sql`UPDATE board_canvases SET orientation = 'square' WHERE board_id = ${board!.id}`,
+    ).rejects.toThrow(/board_canvases_orientation_ck/);
+    await expect(
+      temp.sql`UPDATE board_canvases SET placements = '{}'::jsonb WHERE board_id = ${board!.id}`,
+    ).rejects.toThrow(/board_canvases_placements_ck/);
+  });
+
+  it('allows one active export per board', async () => {
+    const [user] = await temp.sql<{ id: string }[]>`
+      INSERT INTO users (phone) VALUES ('+919000077002') RETURNING id`;
+    const [board] = await temp.sql<{ id: string }[]>`
+      INSERT INTO boards (owner_user_id, name) VALUES (${user!.id}, 'Export test') RETURNING id`;
+    await temp.sql`
+      INSERT INTO board_exports (board_id, requested_by_user_id) VALUES (${board!.id}, ${user!.id})`;
+    await expect(
+      temp.sql`
+        INSERT INTO board_exports (board_id, requested_by_user_id) VALUES (${board!.id}, ${user!.id})`,
+    ).rejects.toThrow(/board_exports_active_uq/);
+    await temp.sql`UPDATE board_exports SET status = 'ready' WHERE board_id = ${board!.id}`;
+    await temp.sql`
+      INSERT INTO board_exports (board_id, requested_by_user_id) VALUES (${board!.id}, ${user!.id})`;
+  });
+
+  it('seeds the canvas limits and keeps the board export switch off', async () => {
+    await seed(temp.sql);
+    const [limits] = await temp.sql<{ value: Record<string, number> }[]>`
+      SELECT value FROM settings WHERE key = 'limits.boards'`;
+    expect(limits!.value).toMatchObject({
+      placements_per_canvas: 60,
+      canvas_large_at: 30,
+      undo_steps: 50,
+      boards_per_user: 50,
+    });
+    const [exp] = await temp.sql<{ value: Record<string, unknown> }[]>`
+      SELECT value FROM settings WHERE key = 'features.board_export'`;
+    expect(exp!.value).toEqual({ enabled: false, url_ttl_seconds: 600, sweep_after_minutes: 30 });
   });
 });
