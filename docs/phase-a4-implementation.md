@@ -13,7 +13,7 @@ A4 adds B-04 (a one-page canvas editor for a board's owner) and B-07 (present mo
 | 11.2 | Native libraries, app 0.3.0, canvas kit (T-A10 to T-A14) | IMPLEMENTED |
 | 11.3 | B-04 editor core (T-A15 to T-A17) | IMPLEMENTED |
 | 11.4 | B-04 tray, save, offline, conflict, list view, entry points (T-A18 to T-A21) | IMPLEMENTED |
-| 11.5 | B-07 present and the PDF export | |
+| 11.5 | B-07 present and the PDF export (T-A22 to T-A25) | IMPLEMENTED |
 | 11.6 | Verify, deploy, builds, records | |
 
 ## Phase 11.1: canvas data, contracts and API
@@ -82,8 +82,27 @@ Built together, because the first-open frame (11.3) needs the tray (11.4) and ev
 - D-A4-45: B-06 shows "View arrangement" only when the shared board has a placement on the page.
 - D-A4-46: after an expired session, sign-in returns to B-02 (D-A3-23); the kept canvas is saved when B-04 opens again.
 
-## For phase 11.5
+## Phase 11.5: B-07 present and the PDF export
 
-- B-07 routes are referenced already: `/boards/{id}/present` (B-02 overflow, B-04 More options) and `/boards/shared/[id]/present` with `conversationId` (B-06).
-- `canvasApi` has the export calls; `BoardCanvasView.export_enabled` says whether to offer "Export PDF".
-- Not pushed: commits stay local until 11.6.
+| Task | What was done | Proof |
+|---|---|---|
+| T-A22 | `ExportsService` and routes `POST /boards/:id/exports` (owner, active, `features.board_export` on, else 404; one active export per board, a second request answers 200 with it; `board_export_requested`), `GET /boards/:id/exports/:exportId` (status, progress, pages, size, file name, and a signed URL for `url_ttl_seconds` once ready), `DELETE` (cancels, or deletes the ready PDF: object removed, file marked deleted, row gone, `board_export_delivered`). New BullMQ queue `exports` in the API (`EXPORT_JOBS`); `Storage.signedRead` takes a life | `apps/api/test/board-exports.e2e.test.ts` (5 cases); route coverage; event coverage |
+| T-A23 | J-25 in the worker (`jobs/board-export.ts`, `exports/board-pdf.ts`): items read with the B-02 source rule and blocks, images cropped with sharp to two pixels per point, the PDF drawn with pdf-lib and the embedded Spectral 500 and IBM Plex Sans 400 and 500 (page units are A4 points), page 1 with the AI tag and "Concept. Not to scale.", the footer "{board} · {owner} · Made on Tatva · {date}", Sources pages in the prompt's sections and wording with live profile links and no badge, the closing date line and the counsel placeholder; progress per image; a cancelled export leaves nothing; the sweep every 15 minutes removes exports older than `sweep_after_minutes` | `apps/worker/test/board-export.test.ts` (5 cases: AI tag with no switch, a two-page PDF parsed back with page sizes, the drawn text, no unavailable professional's name, nothing off the page, notes left out on request, the sweep, crop size, file name and India date) |
+| T-A24 | `PresentScreen` at `boards/[id]/present` and `boards/shared/[id]/present` (screen id B-07, full-screen modal fading in; `boards/shared/[id].tsx` moved to `shared/[id]/index.tsx`): the page on its ground, chrome hiding after 4000 ms except with a screen reader, Board and Sources by the labels, Sources in the prompt's wording, the source chip, the recipient's read-only variant, Nothing arranged, Loading images, image failed, the first-time hint, opening from the phone copy when offline | `src/lib/a4-present-screens.test.tsx` (22 cases) |
+| T-A25 | Export sheet: options, image warning, Preparing with the progress bar and "Adding images, {n} of {m}" (a polite live region), Stop preparing? Dialog, ready with "Share PDF" (download to the cache, the system share sheet, the local copy deleted, `DELETE` called), "PDF shared", failed with Try again, offline disabled | same file |
+
+### Decisions made in 11.5
+
+- D-A4-47: work from a professional who is no longer listed reads "No longer available on Tatva" in the PDF and B-07, the same rule as B-02 (the "no longer listed" line exists in the renderer for when the source rule can tell the two apart).
+- D-A4-48: the worker's `PUBLIC_WEB_URL` (new, default `https://tatva.in`) builds the live profile links in the PDF until the production domain is decided (OD-12).
+- D-A4-49: an export PDF is stored with moderation status `approved`: it is drawn only from approved public content and the owner's own notes, and `files_not_moderated_ck` allows `not_applicable` only for the 0006 purposes.
+- D-A4-50: "Include notes" off leaves notes out of page 1 and the Sources pages.
+- D-A4-51: B-07 shows six Sources rows per page; the PDF paginates by height.
+- D-A4-52: the B-07 first-time hint shows once per app session (the sheet says once per person; nothing is stored).
+- D-A4-53: the source chip appears for ideas only; products and AI designs gain theirs with A5 and A9.
+
+## For phase 11.6
+
+- Staging needs `features.board_export` added to `STAGING_FEATURES` on the api service for export to show there (D-A4-32); without it B-07 presents but offers no export.
+- The worker needs no new variable (the default web origin is used).
+- The new phone builds carry runtime 0.3.0; TestFlight build 12 and the current APK keep the Part 10 update.

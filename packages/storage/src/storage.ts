@@ -158,10 +158,14 @@ export class Storage {
   }
 
   /**
-   * 5-minute presigned GET (10 §6.3). The response type is forced to the stored (sniffed and
+   * 5-minute presigned GET (10 §6.3); a board PDF passes its own life (A4, D-A4-13). The response type is forced to the stored (sniffed and
    * re-encoded) type. The URL is a bearer credential: callers must never log it.
    */
-  async signedRead(key: string, contentType: string): Promise<{ url: string; expiresAt: Date }> {
+  async signedRead(
+    key: string,
+    contentType: string,
+    ttlSeconds: number = READ_TTL_S,
+  ): Promise<{ url: string; expiresAt: Date }> {
     const url = await getSignedUrl(
       this.signer,
       new GetObjectCommand({
@@ -171,9 +175,9 @@ export class Storage {
         ResponseCacheControl: 'private, no-store',
         ...(contentType.startsWith('image/') ? {} : { ResponseContentDisposition: 'attachment' }),
       }),
-      { expiresIn: READ_TTL_S },
+      { expiresIn: ttlSeconds },
     );
-    return { url, expiresAt: new Date(Date.now() + READ_TTL_S * 1000) };
+    return { url, expiresAt: new Date(Date.now() + ttlSeconds * 1000) };
   }
 
   /** Local and test only: creates the two buckets on the S3 stand-in. */

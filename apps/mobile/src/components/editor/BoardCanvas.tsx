@@ -12,6 +12,7 @@ import { ImageOff } from 'lucide-react-native';
 import type { ReactNode } from 'react';
 import {
   Image,
+  Pressable,
   StyleSheet,
   View,
   type AccessibilityActionEvent,
@@ -65,6 +66,8 @@ export interface BoardCanvasProps {
   /** Screen reader custom actions on each placement (B-04 edit mode). */
   onAction?: (placementId: string, action: string) => void;
   onOpenListView?: () => void;
+  /** B-07: a tap on a placement (the source chip, prompt 62.2). */
+  onPlacementPress?: (placementId: string) => void;
   /** Extra layer drawn over the page (the gesture layer's live preview). */
   children?: ReactNode;
 }
@@ -106,6 +109,7 @@ export function BoardCanvas({
   onImageError,
   onAction,
   onOpenListView,
+  onPlacementPress,
   children,
 }: BoardCanvasProps) {
   const page = pagePoints(doc, scale);
@@ -162,6 +166,15 @@ export function BoardCanvas({
               cropping={cropping === p.id}
               onImageError={onImageError}
             />
+            {onPlacementPress && !edit ? (
+              <Pressable
+                testID={`present-${p.id}`}
+                accessibilityRole="button"
+                accessibilityLabel={info.name || info.kindWord}
+                onPress={() => onPlacementPress(p.id)}
+                style={StyleSheet.absoluteFill}
+              />
+            ) : null}
             {outside ? (
               <View style={styles.outsideChip} pointerEvents="none">
                 <Text variant="caption" tone="secondary">

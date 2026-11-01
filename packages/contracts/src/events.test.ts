@@ -125,6 +125,8 @@ const ADDITIONS = new Set([
   'board_canvas_opened',
   'board_presented',
   'board_canvas_saved',
+  'board_export_requested',
+  'board_export_delivered',
 ]);
 
 const registered = [...CLIENT_EVENT_NAMES, ...SERVER_EVENT_NAMES] as string[];

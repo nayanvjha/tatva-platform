@@ -19,6 +19,7 @@ import { Redis } from 'ioredis';
 import pino from 'pino';
 import { loadWorkerEnv, type WorkerEnv } from './env';
 import { DELETION_JOB, runDeletion } from './jobs/deletion';
+import { BOARD_EXPORT_SWEEP_JOB, runBoardExport, runBoardExportSweep } from './jobs/board-export';
 import { runFirstReplyStats } from './jobs/first-reply';
 import { ANALYTICS_RETENTION_JOB, runAnalyticsRetention } from './jobs/analytics-retention';
 import { LEAD_ERASURE_JOB, runLeadErasure } from './jobs/lead-erasure';
@@ -65,7 +66,10 @@ import {
   AI_RUN_JOB,
   AI_TAG_SUGGEST_JOB,
   AI_USAGE_RESET_JOB,
+  BOARD_EXPORT_JOB,
+  EXPORT_QUEUE,
   type AiRetentionData,
+  type BoardExportData,
   type AiRunData,
   type AiTagSuggestData,
 } from '@tatva/storage';
@@ -148,6 +152,7 @@ async function main(): Promise<void> {
     [FEATURES_BACKFILL_JOB, SCHEDULE.hourly],
     // MB-6: removal clocks every 15 minutes; J-34 licence review daily (exits while disabled).
     [REMOVAL_SLA_SWEEP_JOB, SCHEDULE.every15min],
+    [BOARD_EXPORT_SWEEP_JOB, SCHEDULE.every15min],
     [LICENCE_REVIEW_JOB, SCHEDULE.daily],
     [LEAD_ERASURE_JOB, SCHEDULE.daily],
     // P15: analytics retention (13 months; unlinked guest ids after 30 days).
@@ -229,6 +234,14 @@ async function main(): Promise<void> {
         const { professionalId } = job.data as FirstReplyStatsData;
         const result = await runFirstReplyStats(db.sql, professionalId);
         log.info({ job: job.name, ...result }, 'first-reply statistics updated');
+        return result;
+      }
+      if (job.name === BOARD_EXPORT_SWEEP_JOB) {
+        const [row] = await db.sql<{ minutes: number }[]>`
+          SELECT coalesce((value->>'sweep_after_minutes')::int, 30) AS minutes
+            FROM settings WHERE key = 'features.board_export'`;
+        const result = await runBoardExportSweep({ sql: db.sql, storage }, row?.minutes ?? 30);
+        log.info({ job: job.name, ...result }, 'board export sweep completed');
         return result;
       }
       if (job.name === VERIFICATION_SLA_SWEEP_JOB) {
@@ -403,14 +416,34 @@ async function main(): Promise<void> {
       .then((dead) => log.error({ job: job?.name, deliveryId: job?.id, dead }, 'push dead letter'));
   });
 
+  // J-25 board PDF exports (A4, D-A4-30): their own queue; one at a time keeps memory flat.
+  const exportsWorker = new Worker(
+    EXPORT_QUEUE,
+    async (job) => {
+      if (job.name !== BOARD_EXPORT_JOB) throw new Error(`unknown job ${job.name}`);
+      const { export_id } = job.data as BoardExportData;
+      const outcome = await runBoardExport(
+        { sql: db.sql, storage, webOrigin: env.PUBLIC_WEB_URL, log },
+        export_id,
+      );
+      log.info({ job: job.name, exportId: export_id, outcome }, 'board export');
+      return { outcome };
+    },
+    { connection, concurrency: 1 },
+  );
+
   log.info(
-    { queues: [...Object.values(QUEUE), MEDIA_QUEUE, AI_QUEUE], push: pushProvider.name },
+    {
+      queues: [...Object.values(QUEUE), MEDIA_QUEUE, AI_QUEUE, EXPORT_QUEUE],
+      push: pushProvider.name,
+    },
     'worker started',
   );
 
   const shutdown = async (signal: string) => {
     log.info({ signal }, 'worker stopping');
     await worker.close();
+    await exportsWorker.close();
     await media.close();
     await push.close();
     await ai.close();

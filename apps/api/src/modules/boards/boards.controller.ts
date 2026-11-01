@@ -17,6 +17,7 @@ import {
   AddBoardItem,
   BoardsQuery,
   CopyBoard,
+  CreateBoardExport,
   PutBoardCanvas,
   CreateBoard,
   CreateShare,
@@ -27,6 +28,7 @@ import {
   type AddBoardItemResult,
   type BoardCanvasView,
   type BoardDetail,
+  type BoardExport,
   type CopyBoardResult,
   type SharedBoardCanvas,
   type BoardItem,
@@ -46,6 +48,7 @@ import { RateLimit } from '../../common/rate-limit/rate-limit.decorator';
 import { ZodPipe } from '../../common/validation/zod.pipe';
 import { BoardsService } from './boards.service';
 import { CanvasService } from './canvas.service';
+import { ExportsService } from './exports.service';
 import { SharesService } from './shares.service';
 
 /** A malformed id answers 404 like another member's board (prompt 04 section 10). */
@@ -79,6 +82,7 @@ export class BoardsController {
     private readonly boards: BoardsService,
     private readonly shares: SharesService,
     private readonly canvas: CanvasService,
+    private readonly exports: ExportsService,
   ) {}
 
   @Get()
@@ -230,6 +234,42 @@ export class BoardsController {
     res.status(result.status);
     if (result.replayed) res.setHeader('Idempotent-Replayed', 'true');
     return result.body;
+  }
+
+  /** A4 B-07 PDF export (D-A4-13 to D-A4-15): owner only, while `features.board_export` is on. */
+  @Post(':id/exports')
+  @Access(WRITE)
+  @RateLimit(L32)
+  async createExport(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Body(new ZodPipe(CreateBoardExport)) body: CreateBoardExport,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<BoardExport> {
+    const result = await this.exports.create(actor, id, body);
+    res.status(result.status);
+    return result.body;
+  }
+
+  @Get(':id/exports/:exportId')
+  @Access(READ)
+  getExport(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Param('exportId', uuid) exportId: string,
+  ): Promise<BoardExport> {
+    return this.exports.get(actor, id, exportId);
+  }
+
+  @Delete(':id/exports/:exportId')
+  @HttpCode(204)
+  @Access(READ)
+  removeExport(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Param('exportId', uuid) exportId: string,
+  ): Promise<void> {
+    return this.exports.remove(actor, id, exportId);
   }
 
   @Get(':id/shares')

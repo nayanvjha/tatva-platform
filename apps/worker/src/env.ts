@@ -12,6 +12,11 @@ export const WorkerEnv = z
      */
     DATABASE_URL_AI: z.string().url().optional(),
     VALKEY_URL: z.string().url(),
+    /**
+     * Public website origin for live profile links in board PDFs (A4, D-A4-48). The production
+     * domain is not decided (OD-12); until it is set the PDF links name tatva.in, as the design does.
+     */
+    PUBLIC_WEB_URL: z.string().url().default('https://tatva.in'),
     LOG_LEVEL: z
       .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
       .default('info'),

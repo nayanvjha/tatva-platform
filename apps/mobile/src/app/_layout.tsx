@@ -81,6 +81,14 @@ function RootLayout() {
                     name="boards/[id]/canvas"
                     options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }}
                   />
+                  <Stack.Screen
+                    name="boards/[id]/present"
+                    options={{ presentation: 'fullScreenModal', animation: 'fade' }}
+                  />
+                  <Stack.Screen
+                    name="boards/shared/[id]/present"
+                    options={{ presentation: 'fullScreenModal', animation: 'fade' }}
+                  />
                   <Stack.Protected guard={flags.ai}>
                     <Stack.Screen name="ai" />
                   </Stack.Protected>

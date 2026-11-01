@@ -546,6 +546,12 @@ export const SERVER_EVENT_PROPS = {
   /** A3 (D-A3-19): the kind only, never the note text or the swatch name. */
   /** A4 (D-A4-19): a canvas save; counts only, never label text. */
   board_canvas_saved: z.object({ board_id: id, placement_count: count }).strict(),
+  /** A4 (D-A4-31): a PDF export requested (B-07). */
+  board_export_requested: z
+    .object({ board_id: id, include_sources: z.boolean(), include_notes: z.boolean() })
+    .strict(),
+  /** A4 (D-A4-31): a ready PDF was handed to the phone and deleted from Tatva. */
+  board_export_delivered: z.object({ board_id: id, page_count: count }).strict(),
   board_item_removed: z
     .object({
       board_id: id,
@@ -675,6 +681,8 @@ export const SERVER_EVENT_ENTITY: Record<ServerEventName, string | null> = {
   board_share_revoked: 'board_id',
   board_item_removed: 'board_id',
   board_canvas_saved: 'board_id',
+  board_export_requested: 'board_id',
+  board_export_delivered: 'board_id',
   idea_impression: null,
   ideas_search_results: null,
   admin_login: null,
@@ -730,6 +738,8 @@ export const SERVER_EVENT_ACTOR: Record<
   board_share_revoked: 'user',
   board_item_removed: 'user',
   board_canvas_saved: 'user',
+  board_export_requested: 'user',
+  board_export_delivered: 'user',
   /** `viewer`: guests read Ideas too; a guest row stores no user id. */
   idea_impression: 'viewer',
   ideas_search_results: 'viewer',

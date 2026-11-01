@@ -1,6 +1,6 @@
 import { Global, Inject, Injectable, Module, type OnApplicationShutdown } from '@nestjs/common';
 import { createDb, type DbHandle } from '@tatva/db';
-import { AI_QUEUE, MAINTENANCE_QUEUE, MEDIA_QUEUE, Storage } from '@tatva/storage';
+import { AI_QUEUE, EXPORT_QUEUE, MAINTENANCE_QUEUE, MEDIA_QUEUE, Storage } from '@tatva/storage';
 import { Queue } from 'bullmq';
 import { Redis } from 'ioredis';
 import { FIELD_CRYPTO, FieldCrypto } from '../common/field-crypto';
@@ -12,6 +12,7 @@ export const STORAGE = Symbol('STORAGE');
 export const MEDIA_JOBS = Symbol('MEDIA_JOBS');
 export const MAINTENANCE_JOBS = Symbol('MAINTENANCE_JOBS');
 export const AI_JOBS = Symbol('AI_JOBS');
+export const EXPORT_JOBS = Symbol('EXPORT_JOBS');
 
 @Injectable()
 class InfraShutdown implements OnApplicationShutdown {
@@ -21,6 +22,7 @@ class InfraShutdown implements OnApplicationShutdown {
     @Inject(MEDIA_JOBS) private readonly media: Queue,
     @Inject(MAINTENANCE_JOBS) private readonly maintenance: Queue,
     @Inject(AI_JOBS) private readonly ai: Queue,
+    @Inject(EXPORT_JOBS) private readonly exports: Queue,
   ) {}
 
   async onApplicationShutdown(): Promise<void> {
@@ -32,6 +34,7 @@ class InfraShutdown implements OnApplicationShutdown {
       this.media.waitUntilReady(),
       this.maintenance.waitUntilReady(),
       this.ai.waitUntilReady(),
+      this.exports.waitUntilReady(),
     ]);
     await Promise.allSettled([
       this.db.close(),
@@ -39,6 +42,7 @@ class InfraShutdown implements OnApplicationShutdown {
       this.media.close(),
       this.maintenance.close(),
       this.ai.close(),
+      this.exports.close(),
     ]);
   }
 }
@@ -123,6 +127,16 @@ class InfraShutdown implements OnApplicationShutdown {
         }),
     },
     {
+      // J-25 producer (A4, D-A4-30): board PDF exports on their own queue.
+      provide: EXPORT_JOBS,
+      inject: [ENV],
+      useFactory: (env: Env): Queue =>
+        new Queue(EXPORT_QUEUE, {
+          connection: { url: env.VALKEY_URL, maxRetriesPerRequest: null },
+          defaultJobOptions: { attempts: 2, removeOnComplete: 100, removeOnFail: 200 },
+        }),
+    },
+    {
       // Verification field encryption and blind index (D-P7-02); keys from the environment.
       provide: FIELD_CRYPTO,
       inject: [ENV],
@@ -130,6 +144,16 @@ class InfraShutdown implements OnApplicationShutdown {
     },
     InfraShutdown,
   ],
-  exports: [ENV, DB, VALKEY, STORAGE, MEDIA_JOBS, MAINTENANCE_JOBS, AI_JOBS, FIELD_CRYPTO],
+  exports: [
+    ENV,
+    DB,
+    VALKEY,
+    STORAGE,
+    MEDIA_JOBS,
+    MAINTENANCE_JOBS,
+    AI_JOBS,
+    EXPORT_JOBS,
+    FIELD_CRYPTO,
+  ],
 })
 export class InfraModule {}

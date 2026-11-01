@@ -1153,3 +1153,10 @@ Engineering decisions taken while building. Product decisions live in `TATVA-DOC
 | D-A4-44 | 1 Nov 2026 | The first-board tip shows when `GET /boards/limits` after a create reports one board | No new data needed | **REVIEW** |
 | D-A4-45 | 1 Nov 2026 | B-06 shows "View arrangement" only when the shared board has a placement on the page | The sheet always draws it; an empty arrangement has nothing to show | **REVIEW** |
 | D-A4-46 | 1 Nov 2026 | After an expired session in B-04, sign-in returns to B-02; the kept canvas saves when B-04 opens again | D-A3-23 return paths | **REVIEW** |
+| D-A4-47 | 1 Nov 2026 | Work from a professional who is no longer listed reads "No longer available on Tatva" in the PDF and B-07 | The B-02 source rule cannot tell a delisted professional from a removed photo; never print a name that is no longer public | **REVIEW** |
+| D-A4-48 | 1 Nov 2026 | The worker gains `PUBLIC_WEB_URL` (default `https://tatva.in`) for the PDF's live profile links | The production domain is not decided (OD-12); the design names tatva.in | **REVIEW** |
+| D-A4-49 | 1 Nov 2026 | An export PDF's file row is stored with moderation status `approved` | It is drawn only from approved public content and the owner's notes; `files_not_moderated_ck` allows `not_applicable` only for the 0006 purposes | **REVIEW** |
+| D-A4-50 | 1 Nov 2026 | "Include notes" off leaves notes out of page 1 and the Sources pages | The person chose not to send their notes | **REVIEW** |
+| D-A4-51 | 1 Nov 2026 | B-07 shows six Sources rows per page; the PDF paginates by height | A phone page stays readable without scrolling far | **REVIEW** |
+| D-A4-52 | 1 Nov 2026 | The B-07 first-time hint shows once per app session | Nothing is stored for a hint (the sheet says once per person) | **REVIEW** |
+| D-A4-53 | 1 Nov 2026 | The B-07 source chip appears for ideas only | Products and AI designs have no source screen until A5 and A9 | **REVIEW** |

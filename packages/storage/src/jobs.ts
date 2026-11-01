@@ -112,3 +112,14 @@ export const AI_TAG_SUGGEST_JOB = 'ai-tag-suggest';
 export interface AiTagSuggestData {
   fileId: string;
 }
+
+/**
+ * A4 board PDF export (D-A4-30): its own queue, so a slow PDF never holds maintenance, media or AI
+ * jobs. The API produces J-25 (jobId = the export id); the worker runs it and the sweep.
+ */
+export const EXPORT_QUEUE = 'exports';
+/** J-25: one board PDF. */
+export const BOARD_EXPORT_JOB = 'j25-board-export';
+export interface BoardExportData {
+  export_id: string;
+}
