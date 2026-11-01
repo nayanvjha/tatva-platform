@@ -14,7 +14,7 @@ A4 adds B-04 (a one-page canvas editor for a board's owner) and B-07 (present mo
 | 11.3 | B-04 editor core (T-A15 to T-A17) | IMPLEMENTED |
 | 11.4 | B-04 tray, save, offline, conflict, list view, entry points (T-A18 to T-A21) | IMPLEMENTED |
 | 11.5 | B-07 present and the PDF export (T-A22 to T-A25) | IMPLEMENTED |
-| 11.6 | Verify, deploy, builds, records | |
+| 11.6 | Verify, deploy, builds, records (T-A26 to T-A28) | DONE |
 
 ## Phase 11.1: canvas data, contracts and API
 
@@ -101,8 +101,62 @@ Built together, because the first-open frame (11.3) needs the tray (11.4) and ev
 - D-A4-52: the B-07 first-time hint shows once per app session (the sheet says once per person; nothing is stored).
 - D-A4-53: the source chip appears for ideas only; products and AI designs gain theirs with A5 and A9.
 
-## For phase 11.6
+## Phase 11.6: verify, deploy, builds, records
 
-- Staging needs `features.board_export` added to `STAGING_FEATURES` on the api service for export to show there (D-A4-32); without it B-07 presents but offers no export.
-- The worker needs no new variable (the default web origin is used).
-- The new phone builds carry runtime 0.3.0; TestFlight build 12 and the current APK keep the Part 10 update.
+**Definition of done (adjusted by the plan):**
+- reducer unit tests for every edit action: `a4-editor-reducer.test.ts` (26 cases, every action with its undo and redo, the cap, the gesture rules);
+- e2e for save, conflict, keep both and the recipient read: `board-canvas.e2e.test.ts` (13); exports: `board-exports.e2e.test.ts` (5);
+- the J-25 integration test: `apps/worker/test/board-export.test.ts` (5);
+- every in-scope frame of `.a4-frame-audit.txt` has its test: B-04 61 in `a4-editor-screens.test.tsx`, B-07 22 in `a4-present-screens.test.tsx` (the "PDF, two pages" frame is the worker test), the 7 entry frames in `a3-boards.test.tsx` "A4 entry points" (8 tests);
+- the manual check on two phones and the 30-item low-end Android check are the founder's walk (`phases/PART-11-TEST-SCRIPT.md`).
+
+**Checks:** `pnpm check` green before the 11.5 commit (one account-settings jest file timed out under the full parallel run and passed alone, 35 of 35; the API and script suites then ran on their own: API 885, script tests 22 passed, 0 failed). Package counts:
+
+| Package | Tests |
+|---|---|
+| API | 885 |
+| Mobile | 1,779 |
+| Contracts | 102 |
+| Web | 263 |
+| Worker | 104 |
+| Core | 208 |
+| Database | 91 |
+
+**Compatibility:** the generated OpenAPI against origin/main adds 5 paths (81 against 76) and changes one existing schema, `ErrorEnvelope`, by the four new error codes; no existing path changed; `GET /app/flags` keys unchanged on staging (`canvas, boards, canvas_prefs, ai`).
+
+**Push and CI:** pushed `99f4617`; its first CI run failed only the secret scan (gitleaks read the B-02 coach key name as an API key, D-A4-54); fixed forward with `261a557` (a line allowlist). CI on `261a557`: lint, typecheck, test, build; secret scan; AI evaluation; workflows; web smoke, all green.
+
+**Staging (`261a557`):**
+
+| Service | Status |
+|---|---|
+| api | SUCCESS (migration `0024` applied, seed `017_a4_settings.sql`, "staging features on: features.board_export") |
+| worker | SUCCESS |
+| web | SUCCESS |
+| edge | SUCCESS |
+| edge-admin | SUCCESS |
+
+`STAGING_FEATURES` on the api service gained `features.board_export` (D-A4-32), set with `--skip-deploys` so the CI deploy picked it up.
+
+**Smoke on staging** (one sign-in as 9000000001; the test code, token and signed URL never printed): guest canvas 401; app flags unchanged; a scratch board with a note; canvas version 0 with export on; a save to version 1; a stale save 409 `BOARD_CANVAS_CONFLICT`; an export 202 queued, then ready with 2 pages (17,658 bytes) made by J-25 on the staging worker; the signed URL served `application/pdf` starting `%PDF-`; delete 204, then 404; the board deleted and its canvas 404; logout 204.
+
+**Phone builds (0.3.0, runtime 0.3.0):**
+- Android compile build in 11.2: `12081c36-6d29-4dd9-bb16-14cb8f64b011`, FINISHED (from `8571910`).
+- iPhone: TestFlight build 13, `2ccb22c7-c13e-4631-854d-db9bf331f119`, FINISHED, auto-submitted (submission `6192eb11-b5a2-4847-810f-d81d989bfbcf`, scheduled; its TestFlight processing is not visible from here).
+- Android: preview APK `a3423a84-041f-46a0-9e9b-cb3914b1d1db`, FINISHED (version code 2).
+- Both from `99f4617`; `261a557` changed only the secret-scan config and docs.
+- TestFlight build 12 and the old APK stay on runtime 0.2.0 with the Part 10 update `e4f10c0b`; no Part 11 JavaScript reaches them.
+
+**Other sessions' commits in this push:** none (origin/main was `e3c9ec8`).
+
+## Founder steps
+
+1. Install TestFlight build 13 and the new APK; walk `phases/PART-11-TEST-SCRIPT.md` (two people for section F).
+2. On a low-end Android phone, a 30-item canvas for 10 minutes (D-A4-37: no reanimated).
+3. Answer A4-Q1 to A4-Q6 (`TATVA-DOCS/17-BUILD-ROADMAP/phases/PART-11/02` section 4).
+4. Review D-A4-01 to D-A4-54.
+
+## For A5
+
+- `ItemPlacement` already carries products: A5 adds `product` items and their face (price never on the canvas; dated price on the Sources page and in the PDF, prompt 62.2). The Materials tab and material swatches (D-A4-11) go with it.
+- The PDF's Sources section "Products and materials" and the `not_sold` face are waiting for product data.
