@@ -1160,3 +1160,4 @@ Engineering decisions taken while building. Product decisions live in `TATVA-DOC
 | D-A4-51 | 1 Nov 2026 | B-07 shows six Sources rows per page; the PDF paginates by height | A phone page stays readable without scrolling far | **REVIEW** |
 | D-A4-52 | 1 Nov 2026 | The B-07 first-time hint shows once per app session | Nothing is stored for a hint (the sheet says once per person) | **REVIEW** |
 | D-A4-53 | 1 Nov 2026 | The B-07 source chip appears for ideas only | Products and AI designs have no source screen until A5 and A9 | **REVIEW** |
+| D-A4-54 | 1 Nov 2026 | `.gitleaks.toml` allows the line `const COACH_KEY = 'tatva.a4.coach_dismissed';` in the B-02 screen only | The secret scan read the secure-store key name as an API key; the first CI run of `99f4617` failed on it and was fixed forward | **REVIEW** |

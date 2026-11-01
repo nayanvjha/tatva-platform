@@ -48,3 +48,12 @@ regexTarget = "line"
 regexes = [
   '''pair_key = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'''',
 ]
+
+[[allowlists]]
+# The secure-store name under which B-02 remembers that the A4 coach line was dismissed is a
+# fixed key name, not a credential (D-A4-43, D-A4-54).
+description = "COACH_KEY store name in the B-02 screen"
+condition = "AND"
+regexTarget = "line"
+paths = ['''^apps/mobile/src/components/boards/BoardDetailScreen\.tsx$''']
+regexes = ['''^const COACH_KEY = 'tatva\.a4\.coach_dismissed';$''']
