@@ -19,6 +19,8 @@ import { countdown, homeFor, shortDate, signInFlow } from '@/lib/sign-in-flow';
 // Tests live outside src/app so expo-router never treats them as routes.
 type RequestOpts = { method?: string; body?: unknown; idempotencyKey?: string };
 const mockRequest = jest.fn<Promise<unknown>, [string, RequestOpts?]>();
+/** Calls other than the analytics batch: `/events` flushes on its own timer and may land in any test. */
+const apiCalls = () => mockRequest.mock.calls.filter(([path]) => path !== '/events');
 jest.mock('@/lib/api', () => {
   const actual = jest.requireActual<typeof ApiModule>('@/lib/api');
   return {
@@ -266,7 +268,7 @@ describe('A-03 Phone number', () => {
     expect(
       screen.getByText('Enter a 10-digit Indian mobile number starting with 6, 7, 8 or 9.'),
     ).toBeTruthy();
-    expect(mockRequest).not.toHaveBeenCalled();
+    expect(apiCalls()).toEqual([]);
   });
 
   it('groups 5 + 5 and a pasted +91 number keeps the 10 digits', () => {
@@ -411,7 +413,7 @@ describe('A-04 Verify code', () => {
     await typeCode('4829');
     await press('Verify');
     expect(screen.getByText('Enter all 6 digits.')).toBeTruthy();
-    expect(mockRequest).not.toHaveBeenCalled();
+    expect(apiCalls()).toEqual([]);
   });
 
   it('Verifying, then Success: "Code accepted", "Signing you in", then the next screen', async () => {
@@ -531,7 +533,7 @@ describe('A-04 Verify code', () => {
     ).toBeTruthy();
     expect(screen.getByText('Connect to verify')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Verify' })).toBeDisabled();
-    expect(mockRequest).not.toHaveBeenCalled();
+    expect(apiCalls()).toEqual([]);
     expect(screen.getByLabelText('6-digit code').props.value).toBe('482913');
   });
 
@@ -782,7 +784,7 @@ describe('A-05 Your name', () => {
     fireEvent.changeText(screen.getByLabelText('Your name'), 'A');
     await press('Continue');
     expect(screen.getByText('Enter your name using 2 to 60 characters.')).toBeTruthy();
-    expect(mockRequest).not.toHaveBeenCalled();
+    expect(apiCalls()).toEqual([]);
   });
 
   it('Long name, counter: shown only past 50 characters, "n of 60"', () => {
@@ -878,7 +880,7 @@ describe('A-06 Choose role', () => {
     show(<RoleScreen />);
     await press('Continue');
     expect(screen.getByText('Choose one to continue.')).toBeTruthy();
-    expect(mockRequest).not.toHaveBeenCalled();
+    expect(apiCalls()).toEqual([]);
   });
 
   it('Homeowner selected: the bronze edge and check; saves and goes home', async () => {
