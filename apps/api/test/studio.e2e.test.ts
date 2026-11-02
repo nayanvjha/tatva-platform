@@ -261,7 +261,7 @@ describe('Design Studio Phase 1 (28-DESIGN-STUDIO)', () => {
                      WHERE id = ${meera.pro.userId}`;
     }
     // A hidden design and one in an inactive category are gone too.
-    await h.db.sql`UPDATE studio_designs SET status = 'hidden' WHERE id = ${ids.kitchen}`;
+    await h.db.sql`UPDATE studio_designs SET status = 'hidden' WHERE id = ${ids.kitchen!}`;
     await h.db.sql`UPDATE studio_categories SET status = 'inactive' WHERE slug = 'balconies'`;
     try {
       const all = (await feedAll(DESIGNS)).map((d) => d.id);
@@ -269,7 +269,7 @@ describe('Design Studio Phase 1 (28-DESIGN-STUDIO)', () => {
       expect((await guest(`${DESIGNS}/${ids.kitchen}`)).status).toBe(404);
       expect((await guest(`${DESIGNS}/${ids.seed}`)).status).toBe(404);
     } finally {
-      await h.db.sql`UPDATE studio_designs SET status = 'published' WHERE id = ${ids.kitchen}`;
+      await h.db.sql`UPDATE studio_designs SET status = 'published' WHERE id = ${ids.kitchen!}`;
       await h.db.sql`UPDATE studio_categories SET status = 'active' WHERE slug = 'balconies'`;
     }
   });
