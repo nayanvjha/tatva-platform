@@ -2,7 +2,7 @@
 
 Tatva MVP: a verified network of home professionals in Gurugram. One repository for the NestJS API, the BullMQ worker, the Next.js web host (public profile pages and the staff console) and the Expo app for Android and iOS.
 
-Roadmap: `../TATVA-DOCS/15-SOLO-EXECUTION/TATVA_DEVELOPMENT_SPECIFICATION_v1.1.md`. Current phase and status: [docs/phase-01-implementation.md](docs/phase-01-implementation.md).
+Roadmap: `../TATVA-DOCS/15-SOLO-EXECUTION/TATVA_DEVELOPMENT_SPECIFICATION_v1.1.md`. Current phase and status: [docs/development-phases.md](docs/development-phases.md) (start at "Status since 2 Nov 2026"); the latest work record is [docs/track-a-part-1-implementation.md](docs/track-a-part-1-implementation.md).
 
 ## Layout
 

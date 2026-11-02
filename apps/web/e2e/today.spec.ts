@@ -74,8 +74,15 @@ test.describe('ADM-02 Today', () => {
     await signInStaff(context, 'ops');
     await page.goto(`${ADMIN}/`);
     await expect(page.getByText(/items are waiting on us/)).toBeVisible();
-    await page.keyboard.press('j');
-    await expect(page.getByRole('link', { name: /^Anil Verma Interiors/ })).toBeFocused();
+    // The rows render on the server and the j and k handler attaches after hydration, so a first
+    // press can land before it and do nothing (CI 1 Nov 2026). A press before hydration changes
+    // nothing, so pressing again until the first row takes focus is safe.
+    await expect(async () => {
+      await page.keyboard.press('j');
+      await expect(page.getByRole('link', { name: /^Anil Verma Interiors/ })).toBeFocused({
+        timeout: 500,
+      });
+    }).toPass({ timeout: 10_000 });
     await page.keyboard.press('j');
     await page.keyboard.press('k');
     await expect(page.getByRole('link', { name: /^Anil Verma Interiors/ })).toBeFocused();

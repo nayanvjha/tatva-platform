@@ -121,11 +121,13 @@ test.describe('ADM-21 Reports queue', () => {
     await signInStaff(context, 'ops');
     await page.goto(`${ADMIN}/reports`);
     await expect(page.getByText('7 items')).toBeVisible();
-    // The rows render on the server; the j and k handler attaches after hydration, so wait for the
-    // page to settle before the first key (a first press could land before it, CI 29 Oct 2026).
-    await page.waitForLoadState('networkidle');
-    await page.keyboard.press('j');
-    await expect(page.getByRole('link', { name: /^Message,/ })).toBeFocused();
+    // The rows render on the server; the j and k handler attaches after hydration, so a first press
+    // can land before it (CI 29 Oct and 1 Nov 2026). A press before hydration changes nothing, so
+    // press again until the first row takes focus.
+    await expect(async () => {
+      await page.keyboard.press('j');
+      await expect(page.getByRole('link', { name: /^Message,/ })).toBeFocused({ timeout: 500 });
+    }).toPass({ timeout: 10_000 });
     await page.keyboard.press('j');
     await expect(page.getByRole('link', { name: /^Photo,/ })).toBeFocused();
     await page.keyboard.press('k');

@@ -1161,3 +1161,21 @@ Engineering decisions taken while building. Product decisions live in `TATVA-DOC
 | D-A4-52 | 1 Nov 2026 | The B-07 first-time hint shows once per app session | Nothing is stored for a hint (the sheet says once per person) | **REVIEW** |
 | D-A4-53 | 1 Nov 2026 | The B-07 source chip appears for ideas only | Products and AI designs have no source screen until A5 and A9 | **REVIEW** |
 | D-A4-54 | 1 Nov 2026 | `.gitleaks.toml` allows the line `const COACH_KEY = 'tatva.a4.coach_dismissed';` in the B-02 screen only | The secret scan read the secure-store key name as an API key; the first CI run of `99f4617` failed on it and was fixed forward | **REVIEW** |
+
+## Track A Part 1 (TA-1): phone-confirm and fix
+
+Planned in `TATVA-DOCS/17-BUILD-ROADMAP/phases/TRACK-A-PART-1/` and `phases/TA1-PLAN.md`, from the 2 Nov 2026 diagnosis (`TATVA-DOCS/30-DIAGNOSIS-AND-TRACKS/report/`).
+
+| Id | Date | Decision | Why | Status |
+|---|---|---|---|---|
+| D-TA-01 | 2 Nov 2026 | The TA-1 walk covers Parts 1 to 8 (Track A). Parts 9 to 11 may be walked in the same sittings, but their findings go to `30-DIAGNOSIS-AND-TRACKS/backlog/TRACK-C.md` | One build carries every Part; fixes stay in the owning track | **REVIEW** |
+| D-TA-02 | 2 Nov 2026 | Only TestFlight build 13 and the 0.3.0 APK are walked; steps written for older builds are rewritten for 0.3.0 | Older builds never show later changes | **REVIEW** |
+| D-TA-03 | 2 Nov 2026 | Walk results are kept in a tracker page (an Artifact with a shared database, one record per step) that the founder fills on the phone; `WALK-TA1.md` is the printable fallback | The founder walks on the phone and the developer reads the results without retyping | **REVIEW** |
+| D-TA-04 | 2 Nov 2026 | An unanswered REVIEW row keeps its built default; it becomes ACCEPTED only when the founder answers it or accepts its group | No row changes without the founder | **REVIEW** |
+| D-TA-05 | 2 Nov 2026 | Fixes ship by EAS Update on channel preview when only JavaScript changes; a new build for both platforms only when native code or the runtime changes | Fastest safe path to the phones | **REVIEW** |
+| D-TA-06 | 2 Nov 2026 | Console keyboard tests press inside `expect(...).toPass` until the first row takes focus, instead of raising retries | The rows render on the server and the key handler attaches after hydration; a press before it does nothing, so pressing again is safe (`today.spec.ts`, `reports.spec.ts`; CI run 41317526174) | **REVIEW** |
+| D-TA-07 | 2 Nov 2026 | Merge order for the other tracks: `design-studio` (TC-1: migration 0025, seed 018, contracts 0.39.0) before `ai-design-slice` (TB-1: 0026, 019, 0.40.0) | `30-DIAGNOSIS-AND-TRACKS/RESERVATIONS.md` | **ACCEPTED** (founder, 2 Nov 2026) |
+| D-TA-08 | 2 Nov 2026 | The developer never creates staff accounts; the walk's console steps wait for the founder's own `staff-bootstrap` | Standing rule, D-P6-116 | **ACCEPTED** |
+| D-TA-09 | 2 Nov 2026 | A step that cannot pass for an outside reason (no push keys, no real SMS, no domain, no counsel text, no store) is marked BLOCKED with the reason, not FAIL, and is listed in `report/11-LAUNCH-GAP.md` | Keeps the fix list to things the code can change | **REVIEW** |
+| D-TA-10 | 2 Nov 2026 | A phase becomes DONE in `05-STATUS` when every step of its script passes or is BLOCKED for a recorded outside reason, and every FAIL has been fixed and walked again | A clear, checkable close rule | **REVIEW** |
+| D-TA-11 | 2 Nov 2026 | Finding severity: 1 blocks a journey or loses data; 2 wrong behaviour or misleading copy; 3 polish against the sheet; 4 idea for later. 1 and 2 are fixed in TA-1, 3 when under about an hour (estimate), 4 goes to the backlog | Keeps TA-1 to its 4 to 5 day estimate | **REVIEW** |
