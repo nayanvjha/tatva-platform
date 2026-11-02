@@ -424,7 +424,7 @@ Records every contract change with date and reason (08 §1.18).
 - Server events `board_share_revoked` (`board_id`, `conversation_id`) and `board_item_removed`
   (`board_id`, `kind`), version 1, user actor (D-A3-19). No board name, note text or swatch name.
 
-## Unreleased (track C, TC-1: Design Studio Phase 1 Discovery, written 31 October 2026 on branch design-studio as 0.38.0; becomes 0.39.0 at merge, D-TC-03)
+## 0.39.0 (2 November 2026, Design Studio Phase 1 Discovery, Track C TC-1; written 31 October 2026 on branch design-studio as 0.38.0, D-TC-03)
 
 - New `studio.ts`: `StudioStatus`, `StudioCategory(List)`, `StudioDesignsQuery` (category slug, up to 13
   rooms, up to 2 style slugs, cursor, limit), `StudioDesign` (title, summary, category, `is_seed`,
