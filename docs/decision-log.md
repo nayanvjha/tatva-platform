@@ -1179,3 +1179,18 @@ Planned in `TATVA-DOCS/17-BUILD-ROADMAP/phases/TRACK-A-PART-1/` and `phases/TA1-
 | D-TA-09 | 2 Nov 2026 | A step that cannot pass for an outside reason (no push keys, no real SMS, no domain, no counsel text, no store) is marked BLOCKED with the reason, not FAIL, and is listed in `report/11-LAUNCH-GAP.md` | Keeps the fix list to things the code can change | **REVIEW** |
 | D-TA-10 | 2 Nov 2026 | A phase becomes DONE in `05-STATUS` when every step of its script passes or is BLOCKED for a recorded outside reason, and every FAIL has been fixed and walked again | A clear, checkable close rule | **REVIEW** |
 | D-TA-11 | 2 Nov 2026 | Finding severity: 1 blocks a journey or loses data; 2 wrong behaviour or misleading copy; 3 polish against the sheet; 4 idea for later. 1 and 2 are fixed in TA-1, 3 when under about an hour (estimate), 4 goes to the backlog | Keeps TA-1 to its 4 to 5 day estimate | **REVIEW** |
+
+## Track C Part 1 (TC-1): land Design Studio Phase 1
+
+Planned in `TATVA-DOCS/17-BUILD-ROADMAP/phases/TRACK-C-PART-1/` and `phases/TC1-PLAN.md`.
+
+| Id | Date | Decision | Why | Status |
+|---|---|---|---|---|
+| D-TC-01 | 2 Nov 2026 | One feed, two sources: a curated Studio design is a content type in the Canvas feed and replaces its underlying idea tile (no photo twice); C-02 stays the detail for a plain idea and ST-02 for a curated design; Studio categories become one more filter group; the published order is the same for everyone (MB-7). TC-1 lands the Studio as built (entry card and a separate ST-01) behind `features.studio`; TC-2 builds the single feed | Two surfaces would split saves, search and related into two places; `28-DESIGN-STUDIO/07` plans one feed | **REVIEW** |
+| D-TC-02 | 2 Nov 2026 | The Studio lands from a new branch `track-c/tc1-studio` cut from `main`, the 5 `design-studio` commits cherry-picked in order; `design-studio` stays untouched as the record | Keeps the original work and a clean history | **REVIEW** |
+| D-TC-03 | 2 Nov 2026 | Migration `0025_studio` and seed `018_studio_settings` keep their numbers; contracts become 0.39.0 at merge (the branch said 0.38.0, which A4 shipped) | `30-DIAGNOSIS-AND-TRACKS/RESERVATIONS.md` | **ACCEPTED** (founder, 2 Nov 2026) |
+| D-TC-04 | 2 Nov 2026 | The Studio entry card shows on both Canvas layouts: under the Ideas hero and under the AI hero on the Boards-only layout | `28-DESIGN-STUDIO/07`; closes DS-09, which waited on Parts 10 and 11 | **REVIEW** |
+| D-TC-05 | 2 Nov 2026 | `features.studio` is added to staging `STAGING_FEATURES` after the merge; production stays off until DS-08 and real supply | The founder walks it on staging | **REVIEW** |
+| D-TC-06 | 2 Nov 2026 | Studio feed target: page size 20, p95 under 500 ms at 20 clients, measured locally and labelled local; a miss goes to TC-2, not fixed in TC-1 | First measurement of the Studio routes | **REVIEW** |
+| D-TC-07 | 2 Nov 2026 | Shared-file conflicts take `main`'s file and re-apply the Studio change as appended lines; OpenAPI regenerated; the migrator list and settings count recomputed | Never loses work from Parts 10, 11 or TA-1 | **REVIEW** |
+| D-TC-08 | 2 Nov 2026 | `IdeasModule` exports `IdeasService` once; whichever of TC-1 and TB-1 lands second keeps the single export | Both branches added it | **REVIEW** |
