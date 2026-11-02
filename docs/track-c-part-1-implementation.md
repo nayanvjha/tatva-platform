@@ -39,3 +39,29 @@
   - The 500 ms target is missed at 20 clients. Cause: the feed joins the whole `ideas` view, which ranks every eligible idea per request (two sorts spilling about 5 MB to disk, about 206 ms alone) before keeping 21 rows. Handed to TC-2 as backlog C-BL-01; not tuned here.
 - Formatting: 10 files from the original branch reformatted to `main`'s Prettier rules (no code change).
 - Checks: `pnpm check` ran once on the branch with every package green except 3 mobile cases that timed out under load (`a3-boards` 200% text and Board deleted, `verification-screens` P-06 default; each file took over 320 s); both files rerun alone: 124 of 124 passed. API run alone: 899 passed (885 plus 14 Studio). Script tests: 22 passed. Counts: core 208, storage 6, tokens 4, contracts 102, ai 12, web 263, db 101 (91 plus 10 for 0025), worker 104, mobile 1,795.
+
+## For phase TC1.3 (2 Nov 2026)
+
+- Contracts set to 0.39.0 (`53009a9`), CHANGELOG entry moved under 0.39.0; OpenAPI regenerated, no drift; contracts tests 102 passed.
+- Merged into `main` as `bc2c476` (merge commit of `track-c/tc1-studio`) and pushed.
+- CI on the merge failed twice on mobile cases unrelated to the Studio, then went green:
+  - run 41479504297: P-06 "default, onboarding step 6 of 7" passed the 20 s timeout on its cold render. Fixed forward in `d945922`: that one case gets 60 s.
+  - run 41482213693: sign-in A-06 "Nothing selected" saw an `/events` call. Fixed in `406eb96` by checking every call except `/events`.
+  - run 41485561345: sign-in A-18 lost its queued `/me/consents` response. The root cause of both sign-in failures: a screen view queued in one case flushed 5 s later inside another and took that case's queued response. Fixed in `ce0fb4e`: `resetAnalytics()` before and after every case in `sign-in-screens.test.tsx`.
+  - run 41488210640 on `ce0fb4e`: green (lint, typecheck, test, build; web smoke; secret scan; AI evaluation; workflows).
+- Staging on `ce0fb4e`: api, worker, web, edge, edge-admin SUCCESS; the api log shows `applied: 0025`, seed 018, and "studio seed designs: 77 new of 105 sample photos"; `/healthz` 200.
+- `GET /studio/status` answered `{"enabled":false}` (200) before the switch. It is the one Studio route that reports the switch state (DS-05), so no 404 is expected.
+- Switch-on (D-TC-05): the staging api `STAGING_FEATURES` is now `features.canvas,features.boards,features.canvas_prefs,features.board_export,features.studio`. After the redeploy, the guest smoke on staging gave:
+  - status `{"enabled":true}`;
+  - 10 categories (Living rooms, Bedrooms, Modular kitchens, Pooja corners, Wardrobes and storage, Bathrooms, Balconies and terraces, Dining, Study and work, Small homes);
+  - 20 designs on page 1 with a next page, all `is_seed`;
+  - a design detail returning 200.
+  Production is untouched.
+- EAS Update on channel preview, runtime 0.3.0, Android and iOS: update group `f10a1dfb-26c9-4a04-9c0a-b7011ccccbec`.
+- Walk: `TATVA-DOCS/17-BUILD-ROADMAP/phases/WALK-TC1.md` (15 steps, C-001 to C-015). The tracker page "Tatva Studio walk", https://claude.ai/artifact/1eJSs8CA8er7ouoSGALK28, passed the probe mark round trip (written, listed, deleted).
+
+## For phase TC1.4 (2 Nov 2026)
+
+- Status, report and reservations updated (see the commit). `design-studio` stays in place as the record of the original work; `main` holds it as `bc2c476`.
+- Track B told its numbers: TB-1 takes migration 0026, seed 019 and contracts 0.40.0 (`30-DIAGNOSIS-AND-TRACKS/backlog/TRACK-B.md`).
+- Open: the founder's Studio walk; TC1-Q1 (one feed), TC1-Q2 (categories); the Studio feed speed at 20 clients (C-BL-01, for TC-2).
