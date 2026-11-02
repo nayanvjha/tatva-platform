@@ -23,6 +23,7 @@ import { Text } from '@/components/Text';
 import { api, NetworkError } from '@/lib/api';
 import { useAppStatus } from '@/lib/app-status';
 import { useAppFlags } from '@/lib/boards';
+import { useDesignEnabled } from '@/lib/design';
 import { onSafetyChange, safetyApi } from '@/lib/safety';
 import { NoContent, useAuth } from '@/lib/auth';
 import { useIsOffline } from '@/lib/connection';
@@ -185,6 +186,16 @@ function AccountSettings({ me }: { me: Me }) {
       title={pro ? ACCOUNT_ROWS.designsPro : ACCOUNT_ROWS.designs}
       dense={pro}
       onPress={() => router.push('/ai/history')}
+    />
+  ) : null;
+  // Design studio preview (26-AI-DESIGN-PLATFORM): its own switch, read from GET /design/status.
+  const designEnabled = useDesignEnabled();
+  const roomDesignsRow = designEnabled ? (
+    <ListRow
+      key="room-designs"
+      title="Room designs (preview)"
+      dense={pro}
+      onPress={() => router.push('/design')}
     />
   ) : null;
   const blockedRow = (
@@ -385,6 +396,7 @@ function AccountSettings({ me }: { me: Me }) {
             onPress={() => router.push(unfinished ? '/onboarding/pro' : '/pro/profile')}
           />
           {aiDesignsRow}
+          {roomDesignsRow}
           <ListRow
             title="Verification"
             dense
@@ -480,6 +492,7 @@ function AccountSettings({ me }: { me: Me }) {
             />
           )}
           {aiDesignsRow}
+          {roomDesignsRow}
         </RowGroup>
         {dual ? null : (
           <RowGroup title="Role">

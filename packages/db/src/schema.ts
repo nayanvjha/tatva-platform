@@ -1522,6 +1522,54 @@ export const removedFingerprints = pgTable('removed_fingerprints', {
 
 /** 0025 Design Studio Phase 1; the tables are declared at the end of this file. */
 export const M13_STUDIO_TABLES = ['studio_categories', 'studio_designs'] as const;
+/** 0026 AI design slice (26-AI-DESIGN-PLATFORM doc 03 §4). */
+export const M13_DESIGN_TABLES = ['design_projects', 'design_versions'] as const;
+
+export const designVisibility = pgEnum('design_visibility', ['private', 'link']);
+
+/** A member's private room project; the scene lives in versions (migration 0026). */
+export const designProjects = pgTable('design_projects', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  ownerUserId: uuid('owner_user_id')
+    .notNull()
+    .references(() => users.id),
+  title: text('title').notNull(),
+  roomType: roomType('room_type').notNull(),
+  sourceIdeaId: uuid('source_idea_id').references(() => portfolioImages.id, {
+    onDelete: 'set null',
+  }),
+  attribution: jsonb('attribution').$type<{
+    professional_name: string;
+    professional_slug: string;
+  }>(),
+  visibility: designVisibility('visibility').notNull().default('private'),
+  shareTokenHash: text('share_token_hash'),
+  currentVersion: integer('current_version').notNull().default(0),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
+  deletedAt: tstz('deleted_at'),
+});
+
+/** One saved scene graph with the server's validation report (migration 0026). */
+export const designVersions = pgTable(
+  'design_versions',
+  {
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => designProjects.id, { onDelete: 'cascade' }),
+    version: integer('version').notNull(),
+    scene: jsonb('scene').notNull(),
+    validation: jsonb('validation').notNull(),
+    errors: integer('errors').notNull(),
+    warnings: integer('warnings').notNull(),
+    readiness: text('readiness').notNull(),
+    createdBy: uuid('created_by')
+      .notNull()
+      .references(() => users.id),
+    createdAt: tstz('created_at').notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.projectId, t.version] })],
+);
 
 export const ALL_TABLES = [
   ...M1_TABLES,
@@ -1543,6 +1591,7 @@ export const ALL_TABLES = [
   ...M12_AI_TABLES,
   ...M13_BOARD_CANVAS_TABLES,
   ...M13_STUDIO_TABLES,
+  ...M13_DESIGN_TABLES,
 ] as const;
 
 // ---------------------------------------------------------------------------------------------

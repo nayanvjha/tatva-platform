@@ -45,6 +45,12 @@ export const ROUTE_SCREENS: Readonly<Record<string, string | null>> = {
   // Design Studio Phase 1 (28-DESIGN-STUDIO doc 07).
   studio: 'ST-01',
   'studio/[id]': 'ST-02',
+  // Design studio slice (26-AI-DESIGN-PLATFORM doc 05; DS ids are new in contracts 0.40.0).
+  design: 'DS-01',
+  'design/new': 'DS-02',
+  'design/[id]': 'DS-03',
+  'design/[id]/edit': 'DS-04',
+  'design/shared/[token]': 'DS-05',
   'discover/results': 'H-31',
   'ideas/[id]': 'C-02',
   locality: 'H-04',

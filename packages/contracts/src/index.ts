@@ -26,3 +26,4 @@ export * from './content';
 export * from './ai';
 export * from './admin-ops';
 export * from './home';
+export * from './design';

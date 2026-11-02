@@ -32,9 +32,10 @@ const verificationReasonCode = z.enum([
 
 /**
  * Canonical screen ids (scope §5.2), e.g. A-04, H-32, ADM-03; C and B are Canvas and Boards
- * (MB-7); AI-01 and AI-10 are the AI screens the app already names (D-P15-06; 04 has no AI rows).
+ * (MB-7); AI-01 and AI-10 are the AI screens the app already names (D-P15-06; 04 has no AI rows);
+ * DS-01 to DS-05 are the design studio screens (26-AI-DESIGN-PLATFORM, D-AID-17).
  */
-export const ScreenId = z.string().regex(/^(A|H|P|M|N|ADM|C|B|AI|ST)-\d{2}$/);
+export const ScreenId = z.string().regex(/^(A|H|P|M|N|ADM|C|B|AI|ST|DS)-\d{2}$/);
 const screenOrNull = ScreenId.nullable();
 
 /** The app's own error codes for `error_shown` (no API answer behind them). */

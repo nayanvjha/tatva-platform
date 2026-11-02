@@ -59,6 +59,9 @@ importers:
       '@tatva/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@tatva/design':
+        specifier: workspace:*
+        version: link:../../packages/design
       '@tatva/storage':
         specifier: workspace:*
         version: link:../../packages/storage
@@ -144,6 +147,9 @@ importers:
       '@tatva/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@tatva/design':
+        specifier: workspace:*
+        version: link:../../packages/design
       '@tatva/tokens':
         specifier: workspace:*
         version: link:../../packages/tokens
@@ -428,6 +434,16 @@ importers:
       sharp:
         specifier: ^0.35.5
         version: 0.35.5(@types/node@22.20.4)
+    devDependencies:
+      vitest:
+        specifier: ^3.2.4
+        version: 3.2.7(@types/node@22.20.4)(jsdom@20.0.3)(lightningcss@1.33.0)(terser@5.51.2)(yaml@2.9.1)
+
+  packages/design:
+    dependencies:
+      '@tatva/contracts':
+        specifier: workspace:*
+        version: link:../contracts
     devDependencies:
       vitest:
         specifier: ^3.2.4

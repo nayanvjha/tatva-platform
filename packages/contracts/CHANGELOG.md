@@ -443,3 +443,21 @@ Records every contract change with date and reason (08 §1.18).
   `studio_guest_per_ip_min`, `studio_member_per_min` and `studio_detail_per_min`.
 - Numbering: `0.37.0` on the unmerged `ai-design-slice` branch clashes with main's `0.37.0`. That branch
   renumbers when it merges after this one.
+
+## 0.40.0 (2 November 2026, AI design slice, Track B TB-1; written 30 October 2026 on branch ai-design-slice as 0.37.0, D-TB-02)
+
+- New `design.ts`: canonical `DesignScene` (one rectangular room in integer mm, openings, objects with
+  stable ids), `Measurement` with `estimated` / `calibrated` / `site_verified` states and provenance,
+  `ValidationReport` (rule id, basis, measured and required mm, source, measurement state), `DesignDna`,
+  library items and materials, projects, versions, adapt candidates with per-item signals, link shares.
+- Routes: `GET /design/status`, `GET /design/library`, `GET|POST /design/projects`, `GET|DELETE
+  /design/projects/{id}`, `PUT /design/projects/{id}/scene`, `GET /design/projects/{id}/versions`,
+  `POST /design/projects/{id}/adapt`, `PUT /design/projects/{id}/share`, `GET /design/shared/{token}`.
+- `GET /design/status` is separate from `GET /app/flags` so installed builds that parse `AppFlags`
+  strictly never meet a new key (D-MB2-03).
+- Error codes: `DESIGN_PROJECT_NOT_FOUND` 404, `DESIGN_SHARE_NOT_FOUND` 404, `DESIGN_LIMIT_REACHED` 422,
+  `DESIGN_ROOM_REQUIRED` 422, `DESIGN_VERSION_CONFLICT` 409.
+- Settings: `features.design_studio` (off), `limits.design`, `limits.rate.design_write_per_min` (seed 019).
+- `ScreenId` accepts the `DS` prefix for the design studio screens DS-01 to DS-05.
+- `Measurement.on_site_confirmed` (optional): tape, laser and scan measurements are `site_verified` only
+  with it; the API recomputes `state` on save (D-TB-03).

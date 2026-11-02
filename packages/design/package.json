@@ -1,0 +1,23 @@
+{
+  "name": "@tatva/design",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Deterministic room design engine: scene graph edits, geometry, clearance validation and rule-based layout (no framework, no I/O)",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@tatva/contracts": "workspace:*"
+  },
+  "devDependencies": {
+    "vitest": "^3.2.4"
+  }
+}

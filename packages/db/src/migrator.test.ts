@@ -50,6 +50,7 @@ describe('migrations', () => {
       '0023',
       '0024',
       '0025',
+      '0026',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });
@@ -97,8 +98,9 @@ describe('seeds', () => {
     >`SELECT count(*)::int AS n FROM legal_notices`;
     // 42 through MB-7, plus the 11 MB-8 `features.ai` and `ai.*` keys and the AI processing notice,
     // plus P14's `moderation.sla_hours`, P15's `analytics.retention`, A4's `features.board_export`,
-    // and the Design Studio's `features.studio` and `studio.feed` (seed 018).
-    expect(settingsCount?.n).toBe(58);
+    // the Design Studio's `features.studio` and `studio.feed` (seed 018), and the AI design slice's
+    // `features.design_studio` and `limits.design` (seed 019).
+    expect(settingsCount?.n).toBe(60);
     expect(noticeCount?.n).toBe(3);
     const [categories] = await temp.sql<{ active: number; total: number }[]>`
       SELECT count(*) FILTER (WHERE status = 'active')::int AS active, count(*)::int AS total FROM categories`;
@@ -2040,6 +2042,54 @@ describe('0025 studio (Design Studio Phase 1)', () => {
     await temp.sql`DELETE FROM portfolio_images WHERE id = ${image}`;
     const [n] = await temp.sql<{ n: number }[]>`
       SELECT count(*)::int AS n FROM studio_designs WHERE id = ${d!.id}`;
+    expect(n?.n).toBe(0);
+  });
+});
+
+describe('0026 design projects (AI design slice)', () => {
+  let owner: string;
+  beforeAll(async () => {
+    const [u] = await temp.sql<
+      { id: string }[]
+    >`INSERT INTO users (phone) VALUES ('+919812349024') RETURNING id`;
+    owner = u!.id;
+  });
+
+  const project = async (title = 'Our bedroom') => {
+    const [p] = await temp.sql<{ id: string }[]>`
+      INSERT INTO design_projects (owner_user_id, title, room_type)
+      VALUES (${owner}, ${title}, 'bedroom') RETURNING id`;
+    return p!.id;
+  };
+
+  it('starts at version 0, keeps a link share only with a 64-hex hash', async () => {
+    const id = await project();
+    const [row] = await temp.sql<{ current_version: number; visibility: string }[]>`
+      SELECT current_version, visibility FROM design_projects WHERE id = ${id}`;
+    expect(row).toEqual({ current_version: 0, visibility: 'private' });
+    await expect(
+      temp.sql`UPDATE design_projects SET visibility = 'link' WHERE id = ${id}`,
+    ).rejects.toThrow(/design_projects_share_ck/);
+    await expect(
+      temp.sql`UPDATE design_projects SET share_token_hash = ${'a'.repeat(64)} WHERE id = ${id}`,
+    ).rejects.toThrow(/design_projects_share_ck/);
+    await temp.sql`UPDATE design_projects SET visibility = 'link', share_token_hash = ${'a'.repeat(64)}
+                   WHERE id = ${id}`;
+    await expect(project('')).rejects.toThrow(/design_projects_title_ck/);
+  });
+
+  it('keeps versions unique, positive and with a known readiness, cascading with the project', async () => {
+    const id = await project('Versions');
+    const insert = (version: number, readiness = 'concept_only') => temp.sql`
+      INSERT INTO design_versions (project_id, version, scene, validation, errors, warnings, readiness, created_by)
+      VALUES (${id}, ${version}, '{}'::jsonb, '{}'::jsonb, 0, 0, ${readiness}, ${owner})`;
+    await insert(1);
+    await expect(insert(1)).rejects.toThrow(/design_versions_pkey/);
+    await expect(insert(0)).rejects.toThrow(/design_versions_version_ck/);
+    await expect(insert(2, 'approved')).rejects.toThrow(/design_versions_readiness_ck/);
+    await temp.sql`DELETE FROM design_projects WHERE id = ${id}`;
+    const [n] = await temp.sql<{ n: number }[]>`
+      SELECT count(*)::int AS n FROM design_versions WHERE project_id = ${id}`;
     expect(n?.n).toBe(0);
   });
 });
