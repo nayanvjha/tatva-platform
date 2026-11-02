@@ -33,6 +33,9 @@
   - `05-STATUS-AND-SEQUENCE.md` section 3, now the 2 Nov totals.
 - Proof: the two changed specs ran 5 times each (`playwright test e2e/today.spec.ts e2e/reports.spec.ts --repeat-each=5`): 110 passed, 0 failed (110 skipped are the other viewport's copies of those tests, as configured). Three full local web runs earlier showed `hosts.spec.ts` failing on this Mac only (`getaddrinfo ENOTFOUND admin.localhost`: macOS does not resolve `*.localhost` for Node's request client; CI on Linux does) and `kit.spec.ts` timeouts while six agents loaded the machine; neither touches the change.
 
+- Local `pnpm check` green on the commit (api 885, web 263, worker 104, core 208, contracts 102, db 91, ai 12, storage 6, tokens 4). Two earlier local runs failed only because the local services were down (Postgres on 5433, then a SeaweedFS process hung since 02:52 UTC that returned 500 on every upload); restarting SeaweedFS as a background task fixed it.
+- Pushed `b926eb2`: CI run 41446616326 success (web smoke included), images success; Railway staging api, worker, web, edge and edge-admin SUCCESS on `b926eb2`; `/healthz` 200.
+
 ## For phase TA1.2 (2 Nov 2026)
 
 - `phases/.ta1-step-map.txt`: 230 lines. 207 valid, 20 changed, 3 gone; 9 exact duplicates merged.
