@@ -1210,3 +1210,17 @@ Planned in `TATVA-DOCS/17-BUILD-ROADMAP/phases/TRACK-C-PART-1/` and `phases/TC1-
 | DS-08 | 31 Oct 2026 | Ten Studio categories seeded active, wording PROPOSED | The founder confirms the set | **REVIEW** |
 | DS-09 | 31 Oct 2026 | The entry card sits only in the `IdeasFeed` header. `app/(tabs)/canvas.tsx` is not edited | Part 10 has uncommitted edits in that file | **REVIEW** |
 | DS-10 | 31 Oct 2026 | The AI-label CHECK uses `coalesce(attribution->>'label', '')`, because a NULL label would pass a plain comparison | Found by the 0025 migrator test | DONE |
+
+## Track B Part 1 (TB-1): land the AI design slice
+
+Planned in `TATVA-DOCS/17-BUILD-ROADMAP/phases/TRACK-B-PART-1/` and `phases/TB1-PLAN.md`.
+
+| Id | Date | Decision | Why | Status |
+|---|---|---|---|---|
+| D-TB-01 | 2 Nov 2026 | The slice lands from a new branch `track-b/tb1-design-slice` cut from `main`, the 9 `ai-design-slice` commits cherry-picked in order; `ai-design-slice` stays untouched as the record | Keeps the original work and a clean history | **REVIEW** |
+| D-TB-02 | 2 Nov 2026 | Migration `0024_design_projects` becomes `0026_design_projects`, seed `017_design_settings` becomes `019_design_settings`, contracts 0.40.0 at merge; supersedes D-AID-25 | `main` took 0024, 017 (A4) and 0025, 018, 0.39.0 (TC-1); the renamed migration was never applied outside local tests | **ACCEPTED** (founder, merge order and reservations, 2 Nov 2026) |
+| D-TB-03 | 2 Nov 2026 | A measurement from tape, laser or a LiDAR scan is `site_verified` only when `on_site_confirmed` is true, otherwise `estimated`; the API recomputes every measurement's state from its source and that flag on create, save and adapt, so a client cannot store an unconfirmed "site verified"; the room form's tape choice ("I measured the room with a tape or laser") is the confirmation | `report/10-QUALITY-AND-DEBT.md`: `scene.ts` marked scans verified unconditionally and the API trusted the client's state | **REVIEW** |
+| D-TB-04 | 2 Nov 2026 | `features.design_studio` stays off on merge and is added to staging `STAGING_FEATURES` so the founder can walk it (TB1-Q1 default yes, staging only); production stays off (24/08 D-1) | Walk on staging without shipping | **REVIEW** |
+| D-TB-05 | 2 Nov 2026 | The app part ships by EAS Update on channel preview to runtime 0.3.0; no new build | No native module is added | **REVIEW** |
+| D-TB-06 | 2 Nov 2026 | The founder walk is about 18 steps on its own tracker page (a copy of the Track A walk page), results tagged Track B | One page per Part | **REVIEW** |
+| D-TB-07 | 2 Nov 2026 | Shared-file conflicts take `main`'s file and re-apply the slice's change as appended lines; one `IdeasService` export (D-TC-08); OpenAPI regenerated; migrator list and settings count recomputed | Never loses work from A4, TA-1 or TC-1 | **REVIEW** |
