@@ -1522,12 +1522,12 @@ export const removedFingerprints = pgTable('removed_fingerprints', {
 
 /** 0025 Design Studio Phase 1; the tables are declared at the end of this file. */
 export const M13_STUDIO_TABLES = ['studio_categories', 'studio_designs'] as const;
-/** 0024 AI design slice (26-AI-DESIGN-PLATFORM doc 03 §4). */
+/** 0026 AI design slice (26-AI-DESIGN-PLATFORM doc 03 §4). */
 export const M13_DESIGN_TABLES = ['design_projects', 'design_versions'] as const;
 
 export const designVisibility = pgEnum('design_visibility', ['private', 'link']);
 
-/** A member's private room project; the scene lives in versions (migration 0024). */
+/** A member's private room project; the scene lives in versions (migration 0026). */
 export const designProjects = pgTable('design_projects', {
   id: uuid('id').primaryKey().defaultRandom(),
   ownerUserId: uuid('owner_user_id')
@@ -1550,7 +1550,7 @@ export const designProjects = pgTable('design_projects', {
   deletedAt: tstz('deleted_at'),
 });
 
-/** One saved scene graph with the server's validation report (migration 0024). */
+/** One saved scene graph with the server's validation report (migration 0026). */
 export const designVersions = pgTable(
   'design_versions',
   {

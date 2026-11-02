@@ -7,8 +7,8 @@ Brief: the founder's master prompt for the next stage of Tatva AI (30 Oct 2026).
 | Layer | Files | Notes |
 |---|---|---|
 | Engine | `packages/design/src/*` (`@tatva/design`) | Geometry (SAT, sectors, point and polygon distance), units (mm, cm, m, ft, in), rule table with sources, scene helpers and measurement states, demo library, commands with undo and redo, validator (GEO, COL, OPN, BED, WRD, LIV, H5-PATH, RM, CEIL, MEAS), rule-based bedroom proposer with explainable signals, typed-edit grammar, isometric massing faces, quantities without rates, Design DNA builder |
-| Contracts | `packages/contracts/src/design.ts`, `src/openapi/design.ts`, `errors.ts` | 0.37.0; CHANGELOG entry; OpenAPI regenerated |
-| Database | `migrations/0024_design_projects.sql`, `seeds/017_design_settings.sql`, `schema.ts` | `design_projects`, `design_versions`; switch off; limits PROPOSED |
+| Contracts | `packages/contracts/src/design.ts`, `src/openapi/design.ts`, `errors.ts` | 0.40.0 (written as 0.37.0); CHANGELOG entry; OpenAPI regenerated |
+| Database | `migrations/0026_design_projects.sql`, `seeds/019_design_settings.sql` (renumbered from 0024 and 017, D-TB-02), `schema.ts` | `design_projects`, `design_versions`; switch off; limits PROPOSED |
 | API | `apps/api/src/modules/design/*` | Status, library, projects CRUD, versioned save with server validation and 409 on conflict, adapt, link share, shared view; Ideas service exported for DNA |
 | Worker | `apps/worker/src/jobs/deletion.ts` | J-10 deletes a member's design projects |
 | App | `apps/mobile/src/app/design/*`, `src/components/design/*`, `src/lib/design.ts`; entry rows in `components/ideas/IdeaScreen.tsx` and `app/(tabs)/account.tsx` | Room list, new project, room form with states, candidates, SVG plan editor, massing view, findings, quantities, share, shared view |

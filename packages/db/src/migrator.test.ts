@@ -2042,6 +2042,7 @@ describe('0025 studio (Design Studio Phase 1)', () => {
     await temp.sql`DELETE FROM portfolio_images WHERE id = ${image}`;
     const [n] = await temp.sql<{ n: number }[]>`
       SELECT count(*)::int AS n FROM studio_designs WHERE id = ${d!.id}`;
+    expect(n?.n).toBe(0);
   });
 });
 

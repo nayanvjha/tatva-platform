@@ -1,3 +1,4 @@
+-- Seed 019 (written as 017 on branch ai-design-slice; renumbered under D-TB-02).
 -- Settings for the AI design platform slice (TATVA-DOCS/26-AI-DESIGN-PLATFORM). Idempotent; runs in
 -- every environment. `features.design_studio` is off by default (founder decision D-1 in 24/08 puts
 -- dimension-aware design after the MVP). `limits.design` values are PROPOSED (D-AID-12).

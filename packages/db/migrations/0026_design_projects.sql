@@ -1,4 +1,5 @@
--- 0024 design projects: AI design platform vertical slice (TATVA-DOCS/26-AI-DESIGN-PLATFORM, doc 03 §4).
+-- 0026 design projects (written as 0024 on branch ai-design-slice; renumbered under D-TB-02 because
+-- main took 0024 for A4 and 0025 for the Design Studio): AI design platform vertical slice (TATVA-DOCS/26-AI-DESIGN-PLATFORM, doc 03 §4).
 -- A member's room project holds a canonical scene graph (contracts `DesignScene`, integer mm) as
 -- append-only versions; each version stores the deterministic validation report computed by the API
 -- with `@tatva/design` at write time. Projects are private; a link share stores only a SHA-256 hash of

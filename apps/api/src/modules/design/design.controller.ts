@@ -44,7 +44,7 @@ const READ = {
 } as const;
 const WRITE = { realm: 'app', auth: 'session', states: ['active'], role: 'any' } as const;
 
-/** Design writes per member per minute, from `limits.rate.design_write_per_min` (seed 017). */
+/** Design writes per member per minute, from `limits.rate.design_write_per_min` (seed 019). */
 const L_DESIGN = {
   id: 'L-DESIGN',
   limit: 60,

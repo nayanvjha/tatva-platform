@@ -13,3 +13,14 @@
 - Conflict map: only shared lists (contracts index, CHANGELOG, OpenAPI, package version, errors, events, document, tests; settings keys; app module; ideas module export; route coverage; deletion job; migrator test; schema; screen ids; decision log; mobile `package.json`; lock file). The entry-row screens did not change on `main`.
 - The measurement-state fix is designed in `TB1-PLAN.md` section 5 (D-TB-03): an `on_site_confirmed` flag, engine rule, and server-side recomputation.
 - D-TB-01 to D-TB-07 added to the decision log.
+
+## For phase TB1.1 (2 Nov 2026)
+
+- Branch `track-b/tb1-design-slice` cut from `main` at `a155640`. The 9 `ai-design-slice` commits were cherry-picked in order (`ca51598` to `1616805`); `ai-design-slice` is untouched.
+- Conflicts were all in shared lists (D-TB-07):
+  - API: app module (Studio and Design modules both registered); ideas module keeps its single `IdeasService` export (D-TC-08); route coverage.
+  - Contracts: errors, OpenAPI document registration, the contracts test title ("A4, Studio and design paths"), the screen-id pattern (now `A|H|P|M|N|ADM|C|B|AI|ST|DS`), screen ids (ST and DS both).
+  - Database: schema (board canvas, Studio and design tables), migrator test (list `0024`, `0025`, `0026`; settings count 60; the Studio and design describe blocks both kept). In joining the two blocks, the Studio block's last `expect` was first lost; lint caught the unused variable and the line was restored.
+  - Records: decision log (D-AID rows after the DS rows); CHANGELOG entry under "Unreleased (track B, TB-1)".
+- Renumber (D-TB-02): `0024_design_projects.sql` became `0026_design_projects.sql` and `017_design_settings.sql` became `019_design_settings.sql`, each with a header note. References updated in schema, settings keys, design controller, contracts design, CHANGELOG, `phase-aid-implementation.md`, and D-AID-25 (superseded by D-TB-02). Contracts stay 0.39.0 until TB1.3.
+- OpenAPI regenerated. `pnpm turbo run typecheck lint`: 29 of 29 tasks green. Prettier clean.

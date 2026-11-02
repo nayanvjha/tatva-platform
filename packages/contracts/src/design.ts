@@ -480,7 +480,7 @@ export const DesignLibrary = z
   .strict();
 export type DesignLibrary = z.infer<typeof DesignLibrary>;
 
-/** `limits.design` (seed 017, PROPOSED values, D-AID-12). */
+/** `limits.design` (seed 019, PROPOSED values, D-AID-12). */
 export const DesignLimitsSetting = z
   .object({
     projects_per_user: z.number().int().min(1),
