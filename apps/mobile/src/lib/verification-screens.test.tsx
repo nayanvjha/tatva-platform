@@ -311,6 +311,8 @@ beforeEach(async () => {
 });
 
 describe('P-06 verification documents', () => {
+  // The first case in this file pays the cold render of P-06 (its sheets, kit and copy); on a loaded
+  // CI runner that alone passed the 20 s default (CI run 41479504297), so it gets 60 s.
   it('default, onboarding step 6 of 7: privacy first, two slots, references, the disabled reason', async () => {
     serve(standard());
     show(<VerificationStep />);
@@ -355,7 +357,7 @@ describe('P-06 verification documents', () => {
     expect(
       screen.getByText("Files you've uploaded are kept for 24 hours on this phone."),
     ).toBeTruthy();
-  });
+  }, 60_000);
 
   it('default, pushed from P-10: the plain title and no step bar', async () => {
     serve(standard());
