@@ -16435,6 +16435,9 @@
                           "null"
                         ],
                         "maxLength": 200
+                      },
+                      "on_site_confirmed": {
+                        "type": "boolean"
                       }
                     },
                     "required": [
@@ -16486,6 +16489,9 @@
                           "null"
                         ],
                         "maxLength": 200
+                      },
+                      "on_site_confirmed": {
+                        "type": "boolean"
                       }
                     },
                     "required": [
@@ -16537,6 +16543,9 @@
                           "null"
                         ],
                         "maxLength": 200
+                      },
+                      "on_site_confirmed": {
+                        "type": "boolean"
                       }
                     },
                     "required": [
@@ -16622,6 +16631,9 @@
                                 "null"
                               ],
                               "maxLength": 200
+                            },
+                            "on_site_confirmed": {
+                              "type": "boolean"
                             }
                           },
                           "required": [
@@ -17520,6 +17532,9 @@
                                 "null"
                               ],
                               "maxLength": 200
+                            },
+                            "on_site_confirmed": {
+                              "type": "boolean"
                             }
                           },
                           "required": [
@@ -17571,6 +17586,9 @@
                                 "null"
                               ],
                               "maxLength": 200
+                            },
+                            "on_site_confirmed": {
+                              "type": "boolean"
                             }
                           },
                           "required": [
@@ -17622,6 +17640,9 @@
                                 "null"
                               ],
                               "maxLength": 200
+                            },
+                            "on_site_confirmed": {
+                              "type": "boolean"
                             }
                           },
                           "required": [
@@ -17707,6 +17728,9 @@
                                       "null"
                                     ],
                                     "maxLength": 200
+                                  },
+                                  "on_site_confirmed": {
+                                    "type": "boolean"
                                   }
                                 },
                                 "required": [
@@ -18338,6 +18362,9 @@
                           "null"
                         ],
                         "maxLength": 200
+                      },
+                      "on_site_confirmed": {
+                        "type": "boolean"
                       }
                     },
                     "required": [
@@ -18389,6 +18416,9 @@
                           "null"
                         ],
                         "maxLength": 200
+                      },
+                      "on_site_confirmed": {
+                        "type": "boolean"
                       }
                     },
                     "required": [
@@ -18440,6 +18470,9 @@
                           "null"
                         ],
                         "maxLength": 200
+                      },
+                      "on_site_confirmed": {
+                        "type": "boolean"
                       }
                     },
                     "required": [
@@ -18525,6 +18558,9 @@
                                 "null"
                               ],
                               "maxLength": 200
+                            },
+                            "on_site_confirmed": {
+                              "type": "boolean"
                             }
                           },
                           "required": [
@@ -35079,6 +35115,9 @@
                                   "null"
                                 ],
                                 "maxLength": 200
+                              },
+                              "on_site_confirmed": {
+                                "type": "boolean"
                               }
                             },
                             "required": [
@@ -35130,6 +35169,9 @@
                                   "null"
                                 ],
                                 "maxLength": 200
+                              },
+                              "on_site_confirmed": {
+                                "type": "boolean"
                               }
                             },
                             "required": [
@@ -35181,6 +35223,9 @@
                                   "null"
                                 ],
                                 "maxLength": 200
+                              },
+                              "on_site_confirmed": {
+                                "type": "boolean"
                               }
                             },
                             "required": [
@@ -35266,6 +35311,9 @@
                                         "null"
                                       ],
                                       "maxLength": 200
+                                    },
+                                    "on_site_confirmed": {
+                                      "type": "boolean"
                                     }
                                   },
                                   "required": [

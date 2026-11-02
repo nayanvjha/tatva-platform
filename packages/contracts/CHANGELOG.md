@@ -444,7 +444,7 @@ Records every contract change with date and reason (08 §1.18).
 - Numbering: `0.37.0` on the unmerged `ai-design-slice` branch clashes with main's `0.37.0`. That branch
   renumbers when it merges after this one.
 
-## Unreleased (track B, TB-1: AI design slice, written 30 October 2026 on branch ai-design-slice as 0.37.0; becomes 0.40.0 at merge, D-TB-02)
+## 0.40.0 (2 November 2026, AI design slice, Track B TB-1; written 30 October 2026 on branch ai-design-slice as 0.37.0, D-TB-02)
 
 - New `design.ts`: canonical `DesignScene` (one rectangular room in integer mm, openings, objects with
   stable ids), `Measurement` with `estimated` / `calibrated` / `site_verified` states and provenance,
@@ -459,3 +459,5 @@ Records every contract change with date and reason (08 §1.18).
   `DESIGN_ROOM_REQUIRED` 422, `DESIGN_VERSION_CONFLICT` 409.
 - Settings: `features.design_studio` (off), `limits.design`, `limits.rate.design_write_per_min` (seed 019).
 - `ScreenId` accepts the `DS` prefix for the design studio screens DS-01 to DS-05.
+- `Measurement.on_site_confirmed` (optional): tape, laser and scan measurements are `site_verified` only
+  with it; the API recomputes `state` on save (D-TB-03).
