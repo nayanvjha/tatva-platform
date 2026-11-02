@@ -9,6 +9,7 @@ import {
   footprint,
   isometricFaces,
   measurement,
+  normaliseSceneStates,
   objectFromLibrary,
   overlaps,
   parseEdit,
@@ -19,6 +20,7 @@ import {
   run,
   snapPosition,
   startHistory,
+  stateForSource,
   undo,
   validateScene,
   formatMm,
@@ -29,7 +31,7 @@ const door: Opening = {
   kind: 'door',
   wall: 'south',
   offset_mm: 2_300,
-  width: measurement(900, 'tape'),
+  width: measurement(900, 'tape', { onSite: true }),
   height_mm: 2_100,
   sill_mm: 0,
   swing: 'in_right',
@@ -39,7 +41,7 @@ const windowOpening: Opening = {
   kind: 'window',
   wall: 'north',
   offset_mm: 1_000,
-  width: measurement(1_500, 'tape'),
+  width: measurement(1_500, 'tape', { onSite: true }),
   height_mm: 1_200,
   sill_mm: 900,
   swing: null,
@@ -54,12 +56,14 @@ function bedroom(
   }> = {},
 ): DesignScene {
   const source = over.source ?? 'tape';
+  // A tape room here is one the person measured on site, as the room form's tape choice says (D-TB-03).
+  const onSite = source === 'tape';
   const scene = createBlankScene({
     name: 'Master bedroom',
     roomType: 'master_bedroom',
-    width: measurement(over.w ?? 3_600, source),
-    depth: measurement(over.d ?? 4_200, source),
-    ceilingHeight: measurement(over.h ?? 2_900, source),
+    width: measurement(over.w ?? 3_600, source, { onSite }),
+    depth: measurement(over.d ?? 4_200, source, { onSite }),
+    ceilingHeight: measurement(over.h ?? 2_900, source, { onSite }),
   });
   return { ...scene, room: { ...scene.room, openings: [door, windowOpening] } };
 }
@@ -358,5 +362,57 @@ describe('quantities and 3D view', () => {
     const faces = isometricFaces(scene);
     expect(faces.filter((f) => f.object_id === 'bed-1')).toHaveLength(5);
     expect(isometricFaces(scene, 1).filter((f) => f.object_id === null)).toHaveLength(3);
+  });
+});
+
+describe('measurement states (D-TB-03)', () => {
+  it('makes tape, laser and scan measurements site verified only when the person confirms on site', () => {
+    for (const source of ['tape', 'laser', 'lidar_scan'] as const) {
+      expect(stateForSource(source)).toBe('estimated');
+      expect(stateForSource(source, false)).toBe('estimated');
+      expect(stateForSource(source, true)).toBe('site_verified');
+    }
+    expect(stateForSource('pdf_scaled')).toBe('calibrated');
+    expect(stateForSource('cad_import', true)).toBe('calibrated');
+    expect(stateForSource('photo_estimate', true)).toBe('estimated');
+  });
+
+  it('records the confirmation on the measurement', () => {
+    const scan = measurement(3_000, 'lidar_scan');
+    expect(scan.state).toBe('estimated');
+    expect(scan.on_site_confirmed).toBeUndefined();
+    const confirmed = measurement(3_000, 'lidar_scan', { onSite: true, note: 'scanned' });
+    expect(confirmed).toMatchObject({
+      state: 'site_verified',
+      on_site_confirmed: true,
+      note: 'scanned',
+    });
+  });
+
+  it('recomputes every state in a scene from its source and confirmation, without changing the input', () => {
+    const blank = (onSite: boolean) =>
+      createBlankScene({
+        name: 'Study',
+        roomType: 'study',
+        width: measurement(3_000, 'tape', { onSite }),
+        depth: measurement(3_000, 'tape', { onSite }),
+        ceilingHeight: measurement(2_900, 'tape', { onSite }),
+      });
+    const claimed = structuredClone(blank(false));
+    // A client claims "site verified" for a scan it never confirmed, and for an unconfirmed tape.
+    claimed.room.width = { ...claimed.room.width, source: 'lidar_scan', state: 'site_verified' };
+    claimed.room.depth = {
+      ...claimed.room.depth,
+      state: 'site_verified',
+      on_site_confirmed: false,
+    };
+    const before = JSON.stringify(claimed);
+    const fixed = normaliseSceneStates(claimed);
+    expect(JSON.stringify(claimed)).toBe(before);
+    expect(fixed.room.width.state).toBe('estimated');
+    expect(fixed.room.depth.state).toBe('estimated');
+    const ok = normaliseSceneStates(blank(true));
+    expect(ok.room.width.state).toBe('site_verified');
+    expect(DesignSceneSchema.safeParse(fixed).success).toBe(true);
   });
 });

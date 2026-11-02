@@ -48,6 +48,9 @@ export const Measurement = z
     /** Plus or minus, per dimension; separate from the 1 mm geometric tolerance (24/04 §4.1). */
     uncertainty_mm: mm.min(0).max(5_000),
     note: z.string().max(200).nullable().optional(),
+    /** The person says they measured in the room. Tape, laser and scans are `site_verified` only
+     * with this; the API recomputes `state` from `source` and this flag (D-TB-03). */
+    on_site_confirmed: z.boolean().optional(),
   })
   .strict();
 export type Measurement = z.infer<typeof Measurement>;

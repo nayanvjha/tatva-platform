@@ -32,14 +32,18 @@ export function defaultUncertainty(source: Measurement['source'], valueMm: numbe
   }
 }
 
-/** State follows source: tape, laser and scan are site-verified only once the person says they
- * measured on site; scaled plans are calibrated; everything else is estimated (24/08 D-3). */
-export function stateForSource(source: Measurement['source']): Measurement['state'] {
+/** State follows source and the on-site confirmation (24/08 D-3, D-TB-03): tape, laser and scan
+ * readings are site verified only once the person says they measured in the room; scaled plans and
+ * CAD imports are calibrated; everything else, and any unconfirmed on-site source, is estimated. */
+export function stateForSource(
+  source: Measurement['source'],
+  onSite = false,
+): Measurement['state'] {
   switch (source) {
     case 'tape':
     case 'laser':
     case 'lidar_scan':
-      return 'site_verified';
+      return onSite ? 'site_verified' : 'estimated';
     case 'cad_import':
     case 'pdf_scaled':
       return 'calibrated';
@@ -51,16 +55,38 @@ export function stateForSource(source: Measurement['source']): Measurement['stat
 export function measurement(
   valueMm: number,
   source: Measurement['source'],
-  note?: string,
+  options: { onSite?: boolean; note?: string } = {},
 ): Measurement {
   const value_mm = Math.round(valueMm);
   return {
     value_mm,
-    state: stateForSource(source),
+    state: stateForSource(source, options.onSite),
     source,
     uncertainty_mm: defaultUncertainty(source, value_mm),
-    note: note ?? null,
+    note: options.note ?? null,
+    ...(options.onSite ? { on_site_confirmed: true } : {}),
   };
+}
+
+const isMeasurement = (v: unknown): v is Measurement =>
+  typeof v === 'object' &&
+  v !== null &&
+  typeof (v as Measurement).value_mm === 'number' &&
+  typeof (v as Measurement).source === 'string' &&
+  typeof (v as Measurement).state === 'string';
+
+/** A copy of the scene with every measurement's state recomputed from its source and confirmation,
+ * so a client cannot store "site verified" it was never given (D-TB-03). */
+export function normaliseSceneStates(scene: DesignScene): DesignScene {
+  const walk = (v: unknown): unknown => {
+    if (Array.isArray(v)) return v.map(walk);
+    if (typeof v !== 'object' || v === null) return v;
+    if (isMeasurement(v)) {
+      return { ...v, state: stateForSource(v.source, v.on_site_confirmed === true) };
+    }
+    return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, walk(x)]));
+  };
+  return walk(scene) as DesignScene;
 }
 
 export interface BlankSceneInput {

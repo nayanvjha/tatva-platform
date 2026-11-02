@@ -44,12 +44,14 @@ const save = (token: string, id: string, body: object) =>
   request(server()).put(`${BASE}/projects/${id}/scene`).set(bearer(token)).send(body);
 
 function room(source: 'tape' | 'photo_estimate' = 'tape'): DesignScene {
+  // A tape room is one the member measured on site (the room form's tape choice, D-TB-03).
+  const m = (mm: number) => measurement(mm, source, { onSite: source === 'tape' });
   const scene = createBlankScene({
     name: 'Our bedroom',
     roomType: 'bedroom',
-    width: measurement(3_600, source),
-    depth: measurement(4_200, source),
-    ceilingHeight: measurement(2_900, source),
+    width: m(3_600),
+    depth: m(4_200),
+    ceilingHeight: m(2_900),
   });
   return {
     ...scene,
@@ -61,7 +63,7 @@ function room(source: 'tape' | 'photo_estimate' = 'tape'): DesignScene {
           kind: 'door',
           wall: 'south',
           offset_mm: 2_300,
-          width: measurement(900, source),
+          width: m(900),
           height_mm: 2_100,
           sill_mm: 0,
           swing: 'in_right',
@@ -71,7 +73,7 @@ function room(source: 'tape' | 'photo_estimate' = 'tape'): DesignScene {
           kind: 'window',
           wall: 'north',
           offset_mm: 1_000,
-          width: measurement(1_500, source),
+          width: m(1_500),
           height_mm: 1_200,
           sill_mm: 900,
           swing: null,
@@ -341,5 +343,40 @@ describe('design studio slice', () => {
       scene: { ...room(), room: { ...room().room, room_type: 'kitchen' } },
     });
     expect(errorOf(res.body).code).toBe('VALIDATION_FAILED');
+  });
+
+  it('17. never stores "site verified" without the on-site confirmation (D-TB-03)', async () => {
+    const current = DesignProject.parse(
+      (await get(ho.token, `${BASE}/projects/${projectId}`).expect(200)).body,
+    );
+    const scan = (confirmed: boolean) => {
+      const base = room('tape');
+      const width = {
+        ...base.room.width,
+        source: 'lidar_scan' as const,
+        state: 'site_verified' as const,
+      };
+      return {
+        ...base,
+        room: {
+          ...base.room,
+          width: confirmed
+            ? { ...width, on_site_confirmed: true }
+            : { ...width, on_site_confirmed: undefined },
+        },
+      };
+    };
+    const claimed = await save(ho.token, projectId, {
+      base_version: current.version,
+      scene: scan(false),
+    }).expect(200);
+    const p1 = DesignProject.parse(claimed.body);
+    expect(p1.scene?.room.width.state).toBe('estimated');
+    expect(p1.validation?.readiness).not.toBe('ready_for_review');
+    const confirmed = await save(ho.token, projectId, {
+      base_version: p1.version,
+      scene: scan(true),
+    }).expect(200);
+    expect(DesignProject.parse(confirmed.body).scene?.room.width.state).toBe('site_verified');
   });
 });

@@ -25,6 +25,7 @@ import {
   adaptRoom,
   attributionLine,
   buildDesignDna,
+  normaliseSceneStates,
   validateScene,
 } from '@tatva/design';
 import type { DbHandle } from '@tatva/db';
@@ -248,7 +249,8 @@ export class DesignService {
       if (row.current_version >= limits.versions_per_project) {
         throw new ApiError('DESIGN_LIMIT_REACHED', { limit: limits.versions_per_project });
       }
-      const scene = this.withOrigin(body.scene, row);
+      // The state is the server's call too: recomputed from each source and its on-site confirmation (D-TB-03).
+      const scene = normaliseSceneStates(this.withOrigin(body.scene, row));
       const report = validateScene(scene);
       const version = row.current_version + 1;
       await tx.execute(sql`

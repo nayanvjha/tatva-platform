@@ -24,3 +24,23 @@
   - Records: decision log (D-AID rows after the DS rows); CHANGELOG entry under "Unreleased (track B, TB-1)".
 - Renumber (D-TB-02): `0024_design_projects.sql` became `0026_design_projects.sql` and `017_design_settings.sql` became `019_design_settings.sql`, each with a header note. References updated in schema, settings keys, design controller, contracts design, CHANGELOG, `phase-aid-implementation.md`, and D-AID-25 (superseded by D-TB-02). Contracts stay 0.39.0 until TB1.3.
 - OpenAPI regenerated. `pnpm turbo run typecheck lint`: 29 of 29 tasks green. Prettier clean.
+
+## For phase TB1.2 (2 Nov 2026)
+
+- **The fix (D-TB-03), tests first:**
+  - **Engine** (`packages/design/src/design.test.ts`, "measurement states (D-TB-03)", 3 cases). Failed before the change, pass after:
+    - tape, laser and `lidar_scan` are `estimated` unless confirmed on site, and `site_verified` with the confirmation;
+    - scaled plans and CAD stay `calibrated`, photos stay `estimated`;
+    - `normaliseSceneStates` recomputes every state without changing its input.
+  - **Contracts:** `Measurement` gains optional `on_site_confirmed` (new, unreleased routes).
+  - **Engine changes:** `stateForSource(source, onSite = false)`; `measurement(value, source, { onSite, note })`; `normaliseSceneStates(scene)`.
+  - **API:** `save` stores `normaliseSceneStates(withOrigin(scene))`, so the state is the server's decision. e2e test 17: a `lidar_scan` claiming `site_verified` without the flag comes back `estimated` and not ready for review; with the flag it comes back `site_verified`. It failed before the change.
+  - **App:** the room form's tape choice ("I measured the room with a tape or laser") passes `onSite`. Its screen test (choosing tape shows "Measured on site:" and the saved width and door carry `on_site_confirmed: true`) failed before the change.
+- **Existing fixtures:** the engine and e2e fixtures that describe tape rooms now pass the confirmation, as the room form does. Without it, four engine tests expecting "ready for review" fell to "concept only", which is the intended new behaviour.
+- **Contracts test timeout:** `packages/contracts/vitest.config.ts` (new) sets a 30 s test timeout, as `db` and `worker` already do. Building the whole OpenAPI document passed the 5 s default under a full parallel run (`portfolio.test.ts`, "registers the nine owner operations"); the file passes alone.
+- **Checks:** the full `pnpm check` gave:
+  - format, lint and typecheck: green;
+  - tests: core 208, storage 6, tokens 4, contracts 102, ai 12, web 263, design 31, db 103, worker 104;
+  - mobile: 1,801 of 1,803. Two cases timed out under load (B-04 "Populated, saved"; P-06 "owner's own view"); both files rerun alone passed, 114 of 114.
+
+  Run separately: API 918 passed, script tests 22 passed.

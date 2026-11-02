@@ -225,6 +225,44 @@ describe('room project', () => {
     expect(mockPush).toHaveBeenCalledWith(`/design/${ID}/edit`);
   });
 
+  it('sends the on-site confirmation with a tape room (D-TB-03)', async () => {
+    mockRequest.mockImplementation((path, opts) => {
+      if (path === `/design/projects/${ID}` && !opts?.method) return Promise.resolve(project(null));
+      if (path === `/design/projects/${ID}/scene`) {
+        const body = opts!.body as { base_version: number; scene: DesignScene };
+        return Promise.resolve(project(body.scene, body.base_version + 1));
+      }
+      return Promise.reject(new Error(`unexpected ${path}`));
+    });
+    wrap(<DesignProjectScreen id={ID} />);
+    await flush();
+    fireEvent.press(screen.getByText('I measured the room with a tape or laser'));
+    expect(screen.getByText(/^Measured on site: /)).toBeTruthy();
+    for (const [id, value] of [
+      ['room-width', '3600'],
+      ['room-depth', '4200'],
+      ['room-height', '2900'],
+      ['door-offset', '2300'],
+      ['door-width', '900'],
+      ['window-offset', '1000'],
+      ['window-width', '1500'],
+      ['window-sill', '900'],
+    ] as const) {
+      fireEvent.changeText(screen.getByTestId(id), value);
+    }
+    fireEvent.press(screen.getByText('Save room'));
+    await flush();
+    const saved = mockRequest.mock.calls.find(([p]) => p.endsWith('/scene'))![1]!.body as {
+      scene: DesignScene;
+    };
+    expect(saved.scene.room.width).toMatchObject({
+      source: 'tape',
+      state: 'site_verified',
+      on_site_confirmed: true,
+    });
+    expect(saved.scene.room.openings[0]!.width.on_site_confirmed).toBe(true);
+  });
+
   it('refuses an unreadable size without saving', async () => {
     mockRequest.mockResolvedValue(project(null));
     wrap(<DesignProjectScreen id={ID} />);

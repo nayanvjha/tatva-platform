@@ -82,7 +82,10 @@ export function RoomForm({
   const [ac, setAc] = useState(scene?.room.air_conditioned ?? false);
   const [errors, setErrors] = useState<Partial<Record<keyof Values, string>>>({});
   const set = (k: keyof Values) => (text: string) => setV((p) => ({ ...p, [k]: text }));
-  const state = measurement(1, source).state;
+  // The tape choice reads "I measured the room with a tape or laser": that is the on-site
+  // confirmation, so its measurements are site verified (D-TB-03).
+  const onSite = source === 'tape';
+  const state = measurement(1, source, { onSite }).state;
 
   const submit = () => {
     const need: (keyof Values)[] = ['width', 'depth', 'height', 'doorOffset', 'doorWidth'];
@@ -101,9 +104,9 @@ export function RoomForm({
     const base = createBlankScene({
       name,
       roomType,
-      width: measurement(mm.width!, source),
-      depth: measurement(mm.depth!, source),
-      ceilingHeight: measurement(mm.height!, source),
+      width: measurement(mm.width!, source, { onSite }),
+      depth: measurement(mm.depth!, source, { onSite }),
+      ceilingHeight: measurement(mm.height!, source, { onSite }),
       airConditioned: ac,
     });
     const openings: Opening[] = [
@@ -112,7 +115,7 @@ export function RoomForm({
         kind: 'door',
         wall: v.doorWall,
         offset_mm: mm.doorOffset!,
-        width: measurement(mm.doorWidth!, source),
+        width: measurement(mm.doorWidth!, source, { onSite }),
         height_mm: 2_100,
         sill_mm: 0,
         swing: v.doorSwing,
@@ -124,7 +127,7 @@ export function RoomForm({
         kind: 'window',
         wall: v.windowWall,
         offset_mm: mm.windowOffset!,
-        width: measurement(mm.windowWidth!, source),
+        width: measurement(mm.windowWidth!, source, { onSite }),
         height_mm: 1_200,
         sill_mm: mm.windowSill!,
         swing: null,
