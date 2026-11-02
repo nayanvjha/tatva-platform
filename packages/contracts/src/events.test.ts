@@ -102,7 +102,7 @@ const NOT_BUILT = new Set([
   'pro_unsaved',
   'ho_onboarding_completed',
 ]);
-/** Recorded additions beyond 13: MVP-D-040 screen views, MB-7 Canvas, Ideas and Boards, A2 Ideas (D-A2-04), A3 Boards (D-A3-19), A4 canvas and export (D-A4-19, D-A4-31). */
+/** Recorded additions beyond 13: MVP-D-040 screen views, MB-7 Canvas, Ideas and Boards, A2 Ideas (D-A2-04), A3 Boards (D-A3-19), A4 canvas and export (D-A4-19, D-A4-31), Design Studio Phase 1. */
 const ADDITIONS = new Set([
   'screen_viewed',
   'canvas_feed_viewed',
@@ -127,6 +127,11 @@ const ADDITIONS = new Set([
   'board_canvas_saved',
   'board_export_requested',
   'board_export_delivered',
+  // Design Studio Phase 1 (28-DESIGN-STUDIO doc 09 section 2).
+  'studio_opened',
+  'studio_design_opened',
+  'studio_filter_applied',
+  'studio_feed_served',
 ]);
 
 const registered = [...CLIENT_EVENT_NAMES, ...SERVER_EVENT_NAMES] as string[];

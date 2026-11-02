@@ -13,6 +13,7 @@ import { useRootBar } from '@/components/AccountAvatar';
 import { AppBar } from '@/components/AppBar';
 import { IdeasFeed } from '@/components/ideas/IdeasFeed';
 import { Screen } from '@/components/Screen';
+import { StudioEntry } from '@/components/studio/StudioEntry';
 import { Text } from '@/components/Text';
 import { useAppFlags } from '@/lib/boards';
 import { color, space } from '@/theme';
@@ -57,6 +58,7 @@ export default function CanvasTab() {
     <Screen title={BOARDS.canvas} appBar={rootBar}>
       <View style={styles.body}>
         <AiCanvasHero />
+        <StudioEntry screen="B-01" />
         {segments}
         <MyBoards onBrowseIdeas={flags.canvas ? () => setSegment('ideas') : undefined} />
       </View>

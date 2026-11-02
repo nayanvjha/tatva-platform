@@ -7,6 +7,7 @@ import { registerBoards } from './boards';
 import { registerConversations } from './conversations';
 import { registerDiscovery } from './discovery';
 import { registerIdeas } from './ideas';
+import { registerStudio } from './studio';
 import { registerNotifications } from './notifications';
 import { registerPortfolio } from './portfolio';
 import { registerSafety } from './safety';
@@ -117,6 +118,7 @@ export function buildOpenApiDocument(version = '0.1.0') {
   registerBoards(registry, { error, requestIdHeader });
   registerIdeas(registry, { error, requestIdHeader });
   registerAdminOps(registry, { error, requestIdHeader });
+  registerStudio(registry, { error, requestIdHeader });
 
   return new OpenApiGeneratorV31(registry.definitions).generateDocument({
     openapi: '3.1.0',

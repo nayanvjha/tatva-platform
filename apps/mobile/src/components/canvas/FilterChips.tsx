@@ -34,6 +34,7 @@ export function FilterChips({
   hideZero = false,
   disabled: allDisabled = false,
   wrap = false,
+  group,
 }: {
   chips: readonly FilterChipItem[];
   selected: readonly string[];
@@ -47,7 +48,10 @@ export function FilterChips({
   disabled?: boolean;
   /** Wrap onto lines instead of one scrolling row (the C-03 focus page and filter sheet). */
   wrap?: boolean;
+  /** The group's accessible name when the variant's is not right (the Studio categories). */
+  group?: string;
 }) {
+  const groupLabel = group ?? GROUP[variant];
   const full = maxSelected !== undefined && selected.length >= maxSelected;
   const shown = hideZero ? chips.filter((c) => c.count !== 0) : chips;
   const chipViews = shown.map((chip) => {
@@ -81,7 +85,7 @@ export function FilterChips({
   });
   if (wrap) {
     return (
-      <View accessibilityLabel={GROUP[variant]} style={styles.wrap}>
+      <View accessibilityLabel={groupLabel} style={styles.wrap}>
         {chipViews}
       </View>
     );
@@ -90,7 +94,7 @@ export function FilterChips({
     <ScrollView
       horizontal
       showsHorizontalScrollIndicator={false}
-      accessibilityLabel={GROUP[variant]}
+      accessibilityLabel={groupLabel}
       contentContainerStyle={styles.row}
     >
       {chipViews}

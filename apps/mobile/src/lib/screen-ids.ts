@@ -42,6 +42,9 @@ export const ROUTE_SCREENS: Readonly<Record<string, string | null>> = {
   'boards/new': 'B-03',
   'boards/shared/[id]': 'B-06',
   'canvas/search': 'C-03',
+  // Design Studio Phase 1 (28-DESIGN-STUDIO doc 07).
+  studio: 'ST-01',
+  'studio/[id]': 'ST-02',
   'discover/results': 'H-31',
   'ideas/[id]': 'C-02',
   locality: 'H-04',

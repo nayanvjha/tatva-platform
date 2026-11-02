@@ -1194,3 +1194,19 @@ Planned in `TATVA-DOCS/17-BUILD-ROADMAP/phases/TRACK-C-PART-1/` and `phases/TC1-
 | D-TC-06 | 2 Nov 2026 | Studio feed target: page size 20, p95 under 500 ms at 20 clients, measured locally and labelled local; a miss goes to TC-2, not fixed in TC-1 | First measurement of the Studio routes | **REVIEW** |
 | D-TC-07 | 2 Nov 2026 | Shared-file conflicts take `main`'s file and re-apply the Studio change as appended lines; OpenAPI regenerated; the migrator list and settings count recomputed | Never loses work from Parts 10, 11 or TA-1 | **REVIEW** |
 | D-TC-08 | 2 Nov 2026 | `IdeasModule` exports `IdeasService` once; whichever of TC-1 and TB-1 lands second keeps the single export | Both branches added it | **REVIEW** |
+
+
+## Design Studio Phase 1 (TATVA-DOCS/28-DESIGN-STUDIO, branch design-studio, 31 Oct 2026)
+
+| ID | Date | Decision | Why | Status |
+|---|---|---|---|---|
+| DS-01 | 31 Oct 2026 | The Studio grows out of Canvas, not into a new tab. Phase 1 is an entry card on C-01 behind `features.studio`. The tab is renamed in Phase 2 | Canvas already has the feed, tiles, boards and AI entry (doc 01) | **REVIEW** |
+| DS-02 | 31 Oct 2026 | A studio design is a curated card (title, summary, category, seed flag) over one eligible idea. Only `idea` designs are read in Phase 1. `licensed`, `ai_concept` and `member_post` exist in the schema with CHECKs, and the reader refuses them | Licensed and member content wait for the rights pipeline (doc 15) | **REVIEW** |
+| DS-03 | 31 Oct 2026 | Studio reads join the `ideas` view and never copy its rule. Blocks apply both ways. Unknown, unpublished, ineligible and blocked all answer the same 404 | One eligibility rule (D-MB4-01) | **REVIEW** |
+| DS-04 | 31 Oct 2026 | Saving reuses boards with the existing `idea` item. No new board item kind | Part 10 owns boards; C-04 already works | **REVIEW** |
+| DS-05 | 31 Oct 2026 | `features.studio` (off) is read through `GET /studio/status`, not `AppFlags` | Installed builds parse `AppFlags` strictly (D-MB2-03) | **REVIEW** |
+| DS-06 | 31 Oct 2026 | Migration 0025, seed 018, contracts 0.38.0, `studio` names everywhere | 0024, 017, 0.37.0 and `design` are held by `ai-design-slice` | **REVIEW** |
+| DS-07 | 31 Oct 2026 | Seed designs are `is_seed`, staging-only (sample-content guard), over the sample photos, and show "Sample" with a plain summary | Seed must never pass as real work | **REVIEW** |
+| DS-08 | 31 Oct 2026 | Ten Studio categories seeded active, wording PROPOSED | The founder confirms the set | **REVIEW** |
+| DS-09 | 31 Oct 2026 | The entry card sits only in the `IdeasFeed` header. `app/(tabs)/canvas.tsx` is not edited | Part 10 has uncommitted edits in that file | **REVIEW** |
+| DS-10 | 31 Oct 2026 | The AI-label CHECK uses `coalesce(attribution->>'label', '')`, because a NULL label would pass a plain comparison | Found by the 0025 migrator test | DONE |

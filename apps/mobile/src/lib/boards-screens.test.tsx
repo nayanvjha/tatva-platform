@@ -26,6 +26,7 @@ import { ToastProvider } from '@/components/Overlays';
 import type * as ApiModule from '@/lib/api';
 import { boardCacheKey, resetAppFlags, BOARD_LIST_CACHE } from './boards';
 import { writeCache } from './offline-cache';
+import { resetStudioStatus } from './studio';
 
 // Tests live outside src/app so expo-router never treats them as routes.
 
@@ -237,6 +238,7 @@ beforeEach(() => {
   mockFiles.clear();
   mockTabScreens.length = 0;
   resetAppFlags();
+  resetStudioStatus();
   flags = { canvas: false, boards: true };
   mockAuth.state = { kind: 'signed_in', me: ME };
   routes = {};
@@ -303,6 +305,25 @@ describe('Canvas tab and the flag (MB-3 T12, T16)', () => {
     await show(<CanvasTab />);
     expect(screen.queryByRole('tablist')).toBeNull();
     expect(screen.getByText('Gather a room before you build it.')).toBeTruthy();
+  });
+
+  it('boards only, Studio on: the Studio entry sits under the hero (D-TC-04)', async () => {
+    routes['GET /boards'] = () => ({ data: [], next_cursor: null });
+    routes['GET /studio/status'] = () => ({ enabled: true });
+    await show(<CanvasTab />);
+    await flush();
+    const entry = screen.getByTestId('studio-entry');
+    expect(entry).toBeTruthy();
+    fireEvent.press(entry);
+    expect(mockPush).toHaveBeenCalledWith('/studio');
+  });
+
+  it('boards only, Studio off: no Studio entry (D-TC-04)', async () => {
+    routes['GET /boards'] = () => ({ data: [], next_cursor: null });
+    routes['GET /studio/status'] = () => ({ enabled: false });
+    await show(<CanvasTab />);
+    await flush();
+    expect(screen.queryByTestId('studio-entry')).toBeNull();
   });
 
   it('canvas and boards on: Ideas | Boards, Ideas holds the C-01 feed (MB-4)', async () => {

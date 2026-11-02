@@ -21,6 +21,7 @@ export * from './safety';
 export * from './boards';
 export * from './canvas';
 export * from './ideas';
+export * from './studio';
 export * from './content';
 export * from './ai';
 export * from './admin-ops';

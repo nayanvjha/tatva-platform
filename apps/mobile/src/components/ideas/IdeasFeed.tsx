@@ -23,6 +23,7 @@ import { IconButton } from '@/components/IconButton';
 import { SearchField } from '@/components/SearchField';
 import { Banner, useOffline } from '@/components/States';
 import { Text } from '@/components/Text';
+import { StudioEntry } from '@/components/studio/StudioEntry';
 import { CanvasHero } from '@/components/canvas/CanvasHero';
 import { FilterChips } from '@/components/canvas/FilterChips';
 import { IdeaTile } from '@/components/canvas/IdeaTile';
@@ -583,6 +584,8 @@ export function IdeasFeed({
   const header = (
     <View style={styles_.header}>
       {hero ? <CanvasHero offline={off} /> : null}
+      {/* The Design Studio entry rides under the hero on the Canvas tab only (28-DESIGN-STUDIO). */}
+      {hero ? <StudioEntry /> : null}
       <View
         testID="ideas-stick-anchor"
         onLayout={(e: LayoutChangeEvent) => {

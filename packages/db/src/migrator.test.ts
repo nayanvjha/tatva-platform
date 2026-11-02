@@ -49,6 +49,7 @@ describe('migrations', () => {
       '0022',
       '0023',
       '0024',
+      '0025',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });
@@ -95,8 +96,9 @@ describe('seeds', () => {
       { n: number }[]
     >`SELECT count(*)::int AS n FROM legal_notices`;
     // 42 through MB-7, plus the 11 MB-8 `features.ai` and `ai.*` keys and the AI processing notice,
-    // plus P14's `moderation.sla_hours`, P15's `analytics.retention` and A4's `features.board_export`.
-    expect(settingsCount?.n).toBe(56);
+    // plus P14's `moderation.sla_hours`, P15's `analytics.retention`, A4's `features.board_export`,
+    // and the Design Studio's `features.studio` and `studio.feed` (seed 018).
+    expect(settingsCount?.n).toBe(58);
     expect(noticeCount?.n).toBe(3);
     const [categories] = await temp.sql<{ active: number; total: number }[]>`
       SELECT count(*) FILTER (WHERE status = 'active')::int AS active, count(*)::int AS total FROM categories`;
@@ -1923,5 +1925,121 @@ describe('0024 board canvas (A4)', () => {
     const [exp] = await temp.sql<{ value: Record<string, unknown> }[]>`
       SELECT value FROM settings WHERE key = 'features.board_export'`;
     expect(exp!.value).toEqual({ enabled: false, url_ttl_seconds: 600, sweep_after_minutes: 30 });
+  });
+});
+
+describe('0025 studio (Design Studio Phase 1)', () => {
+  let owner: string;
+  let category: string;
+  let image: string;
+  let file: string;
+  beforeAll(async () => {
+    const [u] = await temp.sql<
+      { id: string }[]
+    >`INSERT INTO users (phone) VALUES ('+919812349025') RETURNING id`;
+    owner = u!.id;
+    const [c] = await temp.sql<{ id: string }[]>`
+      SELECT id FROM studio_categories WHERE slug = 'pooja-corners'`;
+    category = c!.id;
+    const [f] = await temp.sql<{ id: string }[]>`
+      INSERT INTO files (owner_user_id, purpose, storage_key, mime, size_bytes)
+      VALUES (${owner}, 'portfolio'::file_purpose, 'studio/0025/a', 'image/jpeg', 1000) RETURNING id`;
+    file = f!.id;
+    const [cat] = await temp.sql<{ id: string }[]>`
+      INSERT INTO categories (slug, name) VALUES ('studio-0025', 'Studio 0025') RETURNING id`;
+    const [pro] = await temp.sql<{ id: string }[]>`
+      INSERT INTO professionals (user_id, slug, display_name, primary_category_id)
+      VALUES (${owner}, 'studio-0025-pro', 'Studio Pro', ${cat!.id}) RETURNING id`;
+    const [project] = await temp.sql<{ id: string }[]>`
+      INSERT INTO portfolio_projects (professional_id, title, category_id)
+      VALUES (${pro!.id}, 'Studio room', ${cat!.id}) RETURNING id`;
+    const [img] = await temp.sql<{ id: string }[]>`
+      INSERT INTO portfolio_images (project_id, file_id) VALUES (${project!.id}, ${file}) RETURNING id`;
+    image = img!.id;
+  });
+
+  const design = (over: Record<string, unknown> = {}) => {
+    const row = {
+      source_kind: 'idea',
+      portfolio_image_id: image as string | null,
+      file_id: null as string | null,
+      category_id: category,
+      title: 'A calm pooja niche',
+      attribution: null as string | null,
+      status: 'draft',
+      published_at: null as string | null,
+      ...over,
+    };
+    return temp.sql<{ id: string }[]>`
+      INSERT INTO studio_designs (source_kind, portfolio_image_id, file_id, category_id, title, attribution,
+                                  status, published_at)
+      VALUES (${row.source_kind}::studio_source_kind, ${row.portfolio_image_id}, ${row.file_id},
+              ${row.category_id}, ${row.title}, ${row.attribution}::jsonb,
+              ${row.status}::studio_design_status, ${row.published_at})
+      RETURNING id`;
+  };
+
+  it('seeds the ten PROPOSED categories as active, in order', async () => {
+    const rows = await temp.sql<{ slug: string; status: string }[]>`
+      SELECT slug::text, status::text FROM studio_categories ORDER BY sort_order`;
+    expect(rows.map((r) => r.slug)).toEqual([
+      'living-rooms',
+      'bedrooms',
+      'modular-kitchens',
+      'pooja-corners',
+      'wardrobes',
+      'bathrooms',
+      'balconies',
+      'dining',
+      'study-and-work',
+      'small-homes',
+    ]);
+    expect(rows.every((r) => r.status === 'active')).toBe(true);
+  });
+
+  it('ties an idea design to one photo, once, and needs published_at to publish', async () => {
+    const [d] = await design();
+    await expect(design()).rejects.toThrow(/studio_designs_image_uq/);
+    await expect(
+      temp.sql`UPDATE studio_designs SET status = 'published' WHERE id = ${d!.id}`,
+    ).rejects.toThrow(/studio_designs_published_ck/);
+    await expect(design({ title: 'ab', portfolio_image_id: null })).rejects.toThrow(
+      /studio_designs_title_ck|studio_designs_source_ck/,
+    );
+    await temp.sql`DELETE FROM studio_designs WHERE id = ${d!.id}`;
+  });
+
+  it('refuses an idea design with a file, and any other source without a file and attribution', async () => {
+    await expect(design({ file_id: file })).rejects.toThrow(/studio_designs_source_ck/);
+    await expect(
+      design({ source_kind: 'licensed', portfolio_image_id: null, file_id: file }),
+    ).rejects.toThrow(/studio_designs_source_ck/);
+    const [ok] = await design({
+      source_kind: 'licensed',
+      portfolio_image_id: null,
+      file_id: file,
+      attribution: JSON.stringify({ creator: 'A. Photographer', licence_id: 'lic-1' }),
+    });
+    await temp.sql`DELETE FROM studio_designs WHERE id = ${ok!.id}`;
+  });
+
+  it('requires the AI label on an AI concept', async () => {
+    const base = { source_kind: 'ai_concept', portfolio_image_id: null, file_id: file };
+    await expect(
+      design({ ...base, attribution: JSON.stringify({ creator: 'Tatva AI' }) }),
+    ).rejects.toThrow(/studio_designs_ai_label_ck/);
+    const [ok] = await design({ ...base, attribution: JSON.stringify({ label: 'ai_concept' }) });
+    await temp.sql`DELETE FROM studio_designs WHERE id = ${ok!.id}`;
+  });
+
+  it('removes the design with its photo, and keeps a category in use', async () => {
+    const [d] = await design({ status: 'published', published_at: new Date().toISOString() });
+    await expect(temp.sql`DELETE FROM studio_categories WHERE id = ${category}`).rejects.toThrow(
+      /studio_designs_category_id_fkey/,
+    );
+    await temp.sql`DELETE FROM portfolio_images WHERE id = ${image}`;
+    const [n] = await temp.sql<{ n: number }[]>`
+      SELECT count(*)::int AS n FROM studio_designs WHERE id = ${d!.id}`;
+    expect(n?.n).toBe(0);
   });
 });
