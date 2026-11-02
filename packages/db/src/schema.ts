@@ -1677,7 +1677,10 @@ export const studioCategories = pgTable('studio_categories', {
   slug: citext('slug').notNull().unique(),
   name: text('name').notNull(),
   descriptor: text('descriptor'),
-  roomTypes: roomType('room_types').array().notNull().default(sql`'{}'`),
+  roomTypes: roomType('room_types')
+    .array()
+    .notNull()
+    .default(sql`'{}'`),
   status: styleStatus('status').notNull().default('draft'),
   sortOrder: integer('sort_order').notNull().default(0),
   createdAt: tstz('created_at').notNull().defaultNow(),
@@ -1706,4 +1709,3 @@ export const studioDesigns = pgTable('studio_designs', {
   createdAt: tstz('created_at').notNull().defaultNow(),
   updatedAt: tstz('updated_at').notNull().defaultNow(),
 });
-

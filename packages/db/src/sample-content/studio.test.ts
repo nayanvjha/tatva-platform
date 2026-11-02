@@ -2,12 +2,7 @@ import { Storage } from '@tatva/storage';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createTempDatabase } from '../testing/temp-database';
 import { SampleContentRefused, seedSampleContent } from './index';
-import {
-  removeStudioSeed,
-  SEED_SUMMARY,
-  seedCategoryFor,
-  seedStudioDesigns,
-} from './studio';
+import { removeStudioSeed, SEED_SUMMARY, seedCategoryFor, seedStudioDesigns } from './studio';
 
 /** Design Studio seed designs (28-DESIGN-STUDIO, DS-07) over the real staging sample content. */
 

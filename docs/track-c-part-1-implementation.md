@@ -29,3 +29,13 @@
 - OpenAPI regenerated: no difference from the merged file.
 - One fix: `studio.e2e.test.ts` lines 264 and 272 read `ids.kitchen` from a `Record<string, string>`, which `main`'s stricter `postgres` typing rejects as possibly undefined; now `ids.kitchen!`.
 - `pnpm turbo run typecheck lint`: green.
+
+## For phase TC1.2 (2 Nov 2026)
+
+- Entry placement (D-TC-04): `StudioEntry` takes a `screen` prop (C-01 default, B-01 on the Boards-only layout, used for the `studio_opened` screen id) and now sits under `AiCanvasHero` on the Boards-only Canvas layout. Tests first in `boards-screens.test.tsx`: "boards only, Studio on: the Studio entry sits under the hero" (failed before the change, passes after) and "boards only, Studio off: no Studio entry".
+- Load (D-TC-06): new `infra/load/studio-run.mjs`; results and method in `infra/load/README.md` "Design Studio feed"; plan in `infra/load/explain-studio.txt`. Local, 34,931 eligible ideas, 2,000 published designs:
+  - 5 clients: page 1 p95 271 ms, detail p95 503 ms;
+  - 20 clients: page 1 p95 1,882 ms, category p95 2,202 ms, detail p95 2,566 ms; 0 errors.
+  - The 500 ms target is missed at 20 clients. Cause: the feed joins the whole `ideas` view, which ranks every eligible idea per request (two sorts spilling about 5 MB to disk, about 206 ms alone) before keeping 21 rows. Handed to TC-2 as backlog C-BL-01; not tuned here.
+- Formatting: 10 files from the original branch reformatted to `main`'s Prettier rules (no code change).
+- Checks: `pnpm check` ran once on the branch with every package green except 3 mobile cases that timed out under load (`a3-boards` 200% text and Board deleted, `verification-screens` P-06 default; each file took over 320 s); both files rerun alone: 124 of 124 passed. API run alone: 899 passed (885 plus 14 Studio). Script tests: 22 passed. Counts: core 208, storage 6, tokens 4, contracts 102, ai 12, web 263, db 101 (91 plus 10 for 0025), worker 104, mobile 1,795.

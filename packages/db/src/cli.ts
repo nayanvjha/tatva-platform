@@ -76,7 +76,9 @@ async function stagingSteps(sql: Parameters<typeof applyStagingFeatures>[0]): Pr
     // Design Studio seed designs over the sample photos (DS-07), marked `is_seed`.
     const studio = await import('./sample-content/studio.js');
     const d = await studio.seedStudioDesigns(sql, { appEnv: env.APP_ENV });
-    process.stdout.write(`studio seed designs: ${d.created} new of ${d.candidates} sample photos\n`);
+    process.stdout.write(
+      `studio seed designs: ${d.created} new of ${d.candidates} sample photos\n`,
+    );
   } else {
     const studio = await import('./sample-content/studio.js');
     const removed = await studio.removeStudioSeed(sql, { appEnv: env.APP_ENV });

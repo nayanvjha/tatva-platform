@@ -52,7 +52,13 @@ function designBase(filters: StudioFilters, viewer: string | null): SQL {
       JOIN ideas i ON i.idea_id = d.portfolio_image_id
      WHERE d.status = 'published' AND d.source_kind = 'idea' AND d.published_at IS NOT NULL
        AND ${ideaConditions(
-         { rooms: filters.rooms, styles: filters.styles, category: null, localities: [], pairsOnly: false },
+         {
+           rooms: filters.rooms,
+           styles: filters.styles,
+           category: null,
+           localities: [],
+           pairsOnly: false,
+         },
          viewer,
        )}
        ${category}`;

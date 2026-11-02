@@ -31,7 +31,9 @@ const guest = (path: string) => request(server()).get(path);
 const asUser = (token: string, path: string) => request(server()).get(path).set(bearer(token));
 
 async function categoryId(slug: string): Promise<string> {
-  const [c] = await h.db.sql<{ id: string }[]>`SELECT id FROM studio_categories WHERE slug = ${slug}`;
+  const [c] = await h.db.sql<
+    { id: string }[]
+  >`SELECT id FROM studio_categories WHERE slug = ${slug}`;
   return c!.id;
 }
 
@@ -170,7 +172,9 @@ describe('Design Studio Phase 1 (28-DESIGN-STUDIO)', () => {
     ]);
     await h.db.sql`UPDATE studio_categories SET status = 'inactive' WHERE slug = 'dining'`;
     try {
-      const after = StudioCategoryList.parse((await guest(`${STUDIO}/categories`).expect(200)).body);
+      const after = StudioCategoryList.parse(
+        (await guest(`${STUDIO}/categories`).expect(200)).body,
+      );
       expect(after.data.map((c) => c.slug)).not.toContain('dining');
     } finally {
       await h.db.sql`UPDATE studio_categories SET status = 'active' WHERE slug = 'dining'`;
@@ -202,7 +206,9 @@ describe('Design Studio Phase 1 (28-DESIGN-STUDIO)', () => {
     const pages: string[][] = [];
     let cursor: string | null = null;
     for (let i = 0; i < 10; i += 1) {
-      const url: string = cursor ? `${DESIGNS}?limit=2&cursor=${encodeURIComponent(cursor)}` : `${DESIGNS}?limit=2`;
+      const url: string = cursor
+        ? `${DESIGNS}?limit=2&cursor=${encodeURIComponent(cursor)}`
+        : `${DESIGNS}?limit=2`;
       const page = StudioDesignList.parse((await guest(url).expect(200)).body);
       pages.push(page.data.map((d) => d.id));
       cursor = page.next_cursor;
@@ -257,7 +263,8 @@ describe('Design Studio Phase 1 (28-DESIGN-STUDIO)', () => {
     try {
       expect((await feedAll(DESIGNS)).map((d) => d.id)).toEqual([ids.kavya, ids.seed]);
     } finally {
-      await h.db.sql`UPDATE users SET status = 'active', suspended_at = NULL, suspension_reason_code = NULL
+      await h.db
+        .sql`UPDATE users SET status = 'active', suspended_at = NULL, suspension_reason_code = NULL
                      WHERE id = ${meera.pro.userId}`;
     }
     // A hidden design and one in an inactive category are gone too.
@@ -315,7 +322,9 @@ describe('Design Studio Phase 1 (28-DESIGN-STUDIO)', () => {
       .send({ name: 'Our living room', room_type: 'living' })
       .expect(201);
     const board = BoardDetail.parse(created.body);
-    const d = StudioDesignDetail.parse((await asUser(ho.token, `${DESIGNS}/${ids.living}`).expect(200)).body);
+    const d = StudioDesignDetail.parse(
+      (await asUser(ho.token, `${DESIGNS}/${ids.living}`).expect(200)).body,
+    );
     await request(server())
       .post(`/api/v1/boards/${board.id}/items`)
       .set(bearer(ho.token))
@@ -351,7 +360,9 @@ describe('Design Studio Phase 1 (28-DESIGN-STUDIO)', () => {
     const id = await design(extra.images[0]!, { title: 'Gone soon' });
     expect((await guest(`${DESIGNS}/${id}`)).status).toBe(200);
     await h.db.sql`DELETE FROM portfolio_images WHERE id = ${extra.images[0]!}`;
-    const [n] = await h.db.sql<{ n: number }[]>`SELECT count(*)::int AS n FROM studio_designs WHERE id = ${id}`;
+    const [n] = await h.db.sql<
+      { n: number }[]
+    >`SELECT count(*)::int AS n FROM studio_designs WHERE id = ${id}`;
     expect(n!.n).toBe(0);
     expect((await guest(`${DESIGNS}/${id}`)).status).toBe(404);
   });

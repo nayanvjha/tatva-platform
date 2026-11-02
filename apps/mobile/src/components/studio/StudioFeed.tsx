@@ -1,9 +1,4 @@
-import {
-  RoomType,
-  type StudioCategory,
-  type StudioDesign,
-  type Style,
-} from '@tatva/contracts';
+import { RoomType, type StudioCategory, type StudioDesign, type Style } from '@tatva/contracts';
 import { ROOM_LABEL } from '@tatva/core';
 import { router } from 'expo-router';
 import { SlidersHorizontal } from 'lucide-react-native';
@@ -223,7 +218,10 @@ export function StudioFeed() {
       <FilterChips
         variant="room"
         group={STUDIO.categories}
-        chips={[{ id: ALL, label: STUDIO.all }, ...categories.map((c) => ({ id: c.slug, label: c.name }))]}
+        chips={[
+          { id: ALL, label: STUDIO.all },
+          ...categories.map((c) => ({ id: c.slug, label: c.name })),
+        ]}
         selected={[category ?? ALL]}
         onToggle={pickCategory}
       />

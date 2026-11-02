@@ -176,7 +176,12 @@ async function show(ui: ReactModule.ReactElement) {
 // ---------------------------------------------------------------------------------------------
 
 const T0 = '2026-10-31T06:00:00.000Z';
-const PRO = { id: uuid(0x400), slug: 'kavya-rao', display_name: 'Kavya Rao', verified: true as const };
+const PRO = {
+  id: uuid(0x400),
+  slug: 'kavya-rao',
+  display_name: 'Kavya Rao',
+  verified: true as const,
+};
 const design = (n: number, over: Partial<StudioDesign> = {}): StudioDesign => ({
   id: uuid(0x700 + n),
   title: `Design number ${n}`,
@@ -216,7 +221,9 @@ const CATEGORIES = {
     { slug: 'pooja-corners', name: 'Pooja corners', descriptor: null },
   ],
 };
-const feedRoutes = (pages: Record<string, { data: StudioDesign[]; next_cursor: string | null }>) => {
+const feedRoutes = (
+  pages: Record<string, { data: StudioDesign[]; next_cursor: string | null }>,
+) => {
   routes['GET /studio/categories'] = () => CATEGORIES;
   routes['GET /taxonomy/styles'] = () => ({ data: [] });
   for (const [path, page] of Object.entries(pages)) routes[`GET ${path}`] = () => page;
@@ -263,9 +270,9 @@ describe('Canvas entry (DS-01)', () => {
 
 describe('ST-01 Studio feed', () => {
   it('builds the query from slugs and enums only, never text', () => {
-    expect(studioPath({ category: 'pooja-corners', rooms: ['living'], styles: ['japandi'] }, 'c.1')).toBe(
-      '/studio/designs?limit=20&category=pooja-corners&room=living&style=japandi&cursor=c.1',
-    );
+    expect(
+      studioPath({ category: 'pooja-corners', rooms: ['living'], styles: ['japandi'] }, 'c.1'),
+    ).toBe('/studio/designs?limit=20&category=pooja-corners&room=living&style=japandi&cursor=c.1');
   });
 
   it('shows the category chips with "All" selected, and each design by title and maker', async () => {
@@ -290,7 +297,12 @@ describe('ST-01 Studio feed', () => {
     feedRoutes({
       [studioPath()]: { data: [design(1)], next_cursor: null },
       [studioPath({ category: 'pooja-corners' })]: {
-        data: [design(3, { title: 'Teak pooja niche', category: { slug: 'pooja-corners', name: 'Pooja corners' } })],
+        data: [
+          design(3, {
+            title: 'Teak pooja niche',
+            category: { slug: 'pooja-corners', name: 'Pooja corners' },
+          }),
+        ],
         next_cursor: null,
       },
     });
@@ -317,7 +329,9 @@ describe('ST-01 Studio feed', () => {
     fireEvent.press(screen.getByRole('button', { name: 'Pooja room' }));
     fireEvent.press(screen.getByText('Show designs'));
     await flush();
-    expect(mockRequest.mock.calls.map((c) => c[0])).toContain('/studio/designs?limit=20&room=pooja');
+    expect(mockRequest.mock.calls.map((c) => c[0])).toContain(
+      '/studio/designs?limit=20&room=pooja',
+    );
     expect(screen.getByLabelText('Filters (1)')).toBeTruthy();
   });
 
@@ -367,7 +381,9 @@ describe('ST-02 Design detail', () => {
     expect(screen.getByRole('header', { name: 'More in Living rooms' })).toBeTruthy();
     expect(screen.getByText('Compact living room')).toBeTruthy();
     // Not a seed: no sample note.
-    expect(screen.queryByText("Sample design for staging, from Tatva's own photo library.")).toBeNull();
+    expect(
+      screen.queryByText("Sample design for staging, from Tatva's own photo library."),
+    ).toBeNull();
   });
 
   it('says a seed design is a sample', async () => {

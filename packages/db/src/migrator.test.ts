@@ -2034,9 +2034,9 @@ describe('0025 studio (Design Studio Phase 1)', () => {
 
   it('removes the design with its photo, and keeps a category in use', async () => {
     const [d] = await design({ status: 'published', published_at: new Date().toISOString() });
-    await expect(
-      temp.sql`DELETE FROM studio_categories WHERE id = ${category}`,
-    ).rejects.toThrow(/studio_designs_category_id_fkey/);
+    await expect(temp.sql`DELETE FROM studio_categories WHERE id = ${category}`).rejects.toThrow(
+      /studio_designs_category_id_fkey/,
+    );
     await temp.sql`DELETE FROM portfolio_images WHERE id = ${image}`;
     const [n] = await temp.sql<{ n: number }[]>`
       SELECT count(*)::int AS n FROM studio_designs WHERE id = ${d!.id}`;

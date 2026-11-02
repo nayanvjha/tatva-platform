@@ -180,9 +180,7 @@ export function StudioDesignScreen({ id }: { id: string }) {
               label={STUDIO.seeProject}
               variant="secondary"
               onPress={() =>
-                router.push(
-                  `/professionals/${d.idea.professional.slug}/work/${d.idea.project_id}`,
-                )
+                router.push(`/professionals/${d.idea.professional.slug}/work/${d.idea.project_id}`)
               }
             />
           </View>

@@ -105,3 +105,25 @@ text search and related miss it at ten, everything at twenty. The MVP-D-015 trig
 machine; the follow-up is MB-11 (stored sort keys for the view, a cheaper related candidate set), not a
 search engine (D-MB5-10). The first 10- and 20-client runs showed 429s from the member search bucket,
 which the seed now opens.
+
+## Design Studio feed (TC-1, 2 November 2026)
+
+Same throwaway-database steps (`tatva_tc1load`): migrate, seed, `seed-10k.sql`, `seed-10k-images.sql`
+(34,931 eligible ideas), then 2,000 published Studio designs over the first 2,000 ideas by id, ten per
+category in turn, `features.studio` on and the Studio buckets opened by SQL (the staging-only Studio
+seed cannot run locally: it needs Railway's https bucket). Then
+`node infra/load/studio-run.mjs <base> <seconds> <clients>`: 50% page 1, 20% page 2, 20% a category,
+10% detail. `explain-studio.txt` holds the feed plan.
+
+Local numbers (Apple M1, PostgreSQL 16, one API process). Budget p95 500 ms (D-TC-06).
+
+| Clients | Page 1 p50 / p95 | Page 2 p95 | Category p95 | Detail p50 / p95 | Errors |
+|---|---|---|---|---|---|
+| 1 (5 s) | 152 / 155 ms | 158 ms | 154 ms | 291 / 315 ms | 0 |
+| 5 (30 s) | 236 / 271 ms | 274 ms | 288 ms | 452 / 503 ms | 0 |
+| 20 (60 s) | 1,090 / 1,882 ms | 1,705 ms | 2,202 ms | 1,781 / 2,566 ms | 0 |
+
+Missed at 20 clients. Cause in the plan: the feed joins the whole `ideas` view, which ranks all 34,931
+eligible ideas (two sorts spilling about 5 MB to disk, about 206 ms for one query) before keeping 21
+rows. Handed to TC-2 (backlog TRACK-C): select the page of designs first, then apply the eligibility
+rule to those rows only.

@@ -80,7 +80,9 @@ export function registerStudio(registry: OpenAPIRegistry, { error, requestIdHead
     request: { params: z.object({ id: z.uuid() }) },
     responses: {
       200: ok('The design', detail),
-      404: error('STUDIO_DESIGN_NOT_FOUND (unknown, unpublished, ineligible or blocked), or Studio off'),
+      404: error(
+        'STUDIO_DESIGN_NOT_FOUND (unknown, unpublished, ineligible or blocked), or Studio off',
+      ),
       429: error('RATE_LIMITED'),
     },
   });

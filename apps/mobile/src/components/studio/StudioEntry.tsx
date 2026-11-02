@@ -12,8 +12,9 @@ import { STUDIO } from './copy';
  * The Design Studio entry on the Canvas tab (28-DESIGN-STUDIO doc 08, DS-01): an ivory card with a
  * gold eyebrow, the Spectral title and one line of body; the whole card is one button. Drawn only
  * while `GET /studio/status` answers on, so nothing shows before the answer or on a failed read.
+ * It sits under the hero on both Canvas layouts: the Ideas feed (C-01) and Boards only (B-01, D-TC-04).
  */
-export function StudioEntry() {
+export function StudioEntry({ screen = 'C-01' }: { screen?: 'C-01' | 'B-01' } = {}) {
   const enabled = useStudioEnabled();
   const reduce = useReducedMotion();
   if (!enabled) return null;
@@ -24,7 +25,7 @@ export function StudioEntry() {
       accessibilityHint={STUDIO.entryBody}
       testID="studio-entry"
       onPress={() => {
-        track('studio_opened', { from: 'canvas' }, 'C-01');
+        track('studio_opened', { from: 'canvas' }, screen);
         router.push('/studio');
       }}
       style={({ pressed }) => [styles.card, pressed && !reduce && styles.pressed]}
