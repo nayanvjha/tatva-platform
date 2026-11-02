@@ -14,6 +14,7 @@ import type * as ReactModule from 'react';
 import type * as ZodModule from 'zod';
 import type * as ApiModule from '@/lib/api';
 import { ApiError, NetworkError } from '@/lib/api';
+import { resetAnalytics } from '@/lib/analytics';
 import { countdown, homeFor, shortDate, signInFlow } from '@/lib/sign-in-flow';
 
 // Tests live outside src/app so expo-router never treats them as routes.
@@ -124,6 +125,9 @@ const press = async (name: string | RegExp) => {
 let openURL: jest.SpyInstance;
 
 beforeEach(() => {
+  // A screen view queued in one case flushes 5 s later; without this it lands in a later case and
+  // takes that case's queued response (CI runs 41482213693, 41485561345).
+  resetAnalytics();
   mockRequest.mockReset();
   mockReplace.mockReset();
   mockPush.mockReset();
@@ -139,6 +143,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  resetAnalytics();
   jest.useRealTimers();
 });
 
