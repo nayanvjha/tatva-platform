@@ -52,6 +52,7 @@ describe('migrations', () => {
       '0024',
       '0025',
       '0026',
+      '0028',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });
@@ -2133,5 +2134,80 @@ describe('TB-2 seed 020 (room analysis on the fake adapter)', () => {
     const [row] = await temp.sql<{ schema: unknown }[]>`
       SELECT schema FROM ai_prompts WHERE capability = 'room_analysis' AND version = 'p1'`;
     expect(row!.schema).toEqual(ROOM_ANALYSIS_JSON_SCHEMA);
+  });
+});
+
+describe('0028 studio search and speed (TC2.1, D-TC-12, D-TC-13, D-TC-21)', () => {
+  it('keeps the ideas view column for column, built on ideas_eligible', async () => {
+    const cols = await temp.sql<{ column_name: string }[]>`
+      SELECT column_name FROM information_schema.columns
+       WHERE table_schema = 'public' AND table_name = 'ideas' ORDER BY ordinal_position`;
+    expect(cols.map((c) => c.column_name)).toEqual([
+      'idea_id',
+      'file_id',
+      'project_id',
+      'professional_id',
+      'owner_user_id',
+      'category_id',
+      'locality_id',
+      'room_type',
+      'caption',
+      'sort_order',
+      'pair_role',
+      'pair_key',
+      'published_at',
+      'is_main',
+      'pro_newest',
+      'is_sample',
+    ]);
+    const [def] = await temp.sql<{ d: string }[]>`SELECT pg_get_viewdef('ideas') AS d`;
+    expect(def!.d).toMatch(/ideas_eligible/);
+  });
+
+  it('holds exactly the same photos in both views', async () => {
+    const [n] = await temp.sql<{ only_ideas: number; only_eligible: number }[]>`
+      SELECT (SELECT count(*)::int FROM (SELECT idea_id FROM ideas
+                                         EXCEPT SELECT idea_id FROM ideas_eligible) a) AS only_ideas,
+             (SELECT count(*)::int FROM (SELECT idea_id FROM ideas_eligible
+                                         EXCEPT SELECT idea_id FROM ideas) b) AS only_eligible`;
+    expect(n).toEqual({ only_ideas: 0, only_eligible: 0 });
+  });
+
+  it('lets the app, staff, worker and AI roles read ideas_eligible', async () => {
+    for (const role of ['tatva_app', 'tatva_admin', 'tatva_worker', 'tatva_ai']) {
+      const [r] = await temp.sql<{ ok: boolean }[]>`
+        SELECT has_table_privilege(${role}, 'ideas_eligible', 'SELECT') AS ok`;
+      expect(r!.ok, role).toBe(true);
+    }
+  });
+
+  it('builds lowercased search text from the design, its category and its project', async () => {
+    const [u] = await temp.sql<{ id: string }[]>`
+      INSERT INTO users (phone) VALUES ('+919812349028') RETURNING id`;
+    const [cat] = await temp.sql<{ id: string }[]>`
+      INSERT INTO categories (slug, name) VALUES ('studio-0028', 'Studio 0028') RETURNING id`;
+    const [pro] = await temp.sql<{ id: string }[]>`
+      INSERT INTO professionals (user_id, slug, display_name, primary_category_id)
+      VALUES (${u!.id}, 'studio-0028-pro', 'Search Pro', ${cat!.id}) RETURNING id`;
+    const [project] = await temp.sql<{ id: string }[]>`
+      INSERT INTO portfolio_projects (professional_id, title, category_id, search_text)
+      VALUES (${pro!.id}, 'Search room', ${cat!.id}, 'teak mandir lime plaster') RETURNING id`;
+    const [f] = await temp.sql<{ id: string }[]>`
+      INSERT INTO files (owner_user_id, purpose, storage_key, mime, size_bytes)
+      VALUES (${u!.id}, 'portfolio'::file_purpose, 'studio/0028/a', 'image/jpeg', 1000) RETURNING id`;
+    const [img] = await temp.sql<{ id: string }[]>`
+      INSERT INTO portfolio_images (project_id, file_id) VALUES (${project!.id}, ${f!.id}) RETURNING id`;
+    const [d] = await temp.sql<{ id: string }[]>`
+      INSERT INTO studio_designs (source_kind, portfolio_image_id, category_id, title, summary)
+      VALUES ('idea', ${img!.id}, (SELECT id FROM studio_categories WHERE slug = 'pooja-corners'),
+              'A Calm Pooja Niche', 'Brass Bells') RETURNING id`;
+    const [t] = await temp.sql<{ text: string }[]>`SELECT studio_search_text(${d!.id}) AS text`;
+    expect(t!.text).toBe('a calm pooja niche brass bells pooja corners teak mandir lime plaster');
+  });
+
+  it('indexes the search text with trigrams', async () => {
+    const [ix] = await temp.sql<{ indexdef: string }[]>`
+      SELECT indexdef FROM pg_indexes WHERE indexname = 'studio_designs_search_trgm_idx'`;
+    expect(ix!.indexdef).toMatch(/gin \(search_text gin_trgm_ops\)/);
   });
 });

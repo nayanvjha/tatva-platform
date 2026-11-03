@@ -367,6 +367,65 @@ describe('Design Studio Phase 1 (28-DESIGN-STUDIO)', () => {
     expect((await guest(`${DESIGNS}/${id}`)).status).toBe(404);
   });
 
+  it('13. fills a page past designs whose photos left the ideas view (TC2.1, D-TC-12)', async () => {
+    // Two photos excluded from Ideas: their designs are skipped, and pages still come full.
+    await h.db.sql`UPDATE portfolio_images SET ideas_excluded_at = now()
+                   WHERE id IN (${meera.images[1]!}, ${meera.images[2]!})`;
+    try {
+      const first = StudioDesignList.parse((await guest(`${DESIGNS}?limit=2`).expect(200)).body);
+      expect(first.data.map((d) => d.id)).toEqual([ids.living, ids.kavya]);
+      const second = StudioDesignList.parse(
+        (
+          await guest(`${DESIGNS}?limit=2&cursor=${encodeURIComponent(first.next_cursor!)}`).expect(
+            200,
+          )
+        ).body,
+      );
+      expect(second.data.map((d) => d.id)).toEqual([ids.seed]);
+      expect(second.next_cursor).toBeNull();
+    } finally {
+      await h.db.sql`UPDATE portfolio_images SET ideas_excluded_at = NULL
+                     WHERE id IN (${meera.images[1]!}, ${meera.images[2]!})`;
+    }
+  });
+
+  it('14. embeds each photo exactly as the Ideas detail shows it, main photo included', async () => {
+    await flag('features.canvas', true);
+    const all = await feedAll(DESIGNS);
+    expect(all.find((d) => d.id === ids.living)!.idea.is_main).toBe(true);
+    expect(all.find((d) => d.id === ids.pooja)!.idea.is_main).toBe(false);
+    for (const d of all) {
+      const detail = (await guest(`/api/v1/ideas/${d.idea.id}`).expect(200)).body as Record<
+        string,
+        unknown
+      >;
+      const same = Object.fromEntries(Object.keys(d.idea).map((key) => [key, detail[key]]));
+      expect(d.idea).toEqual(same);
+    }
+  });
+
+  it('15. drops a design from feed, detail and related the moment its photo leaves Ideas', async () => {
+    const before = StudioDesignDetail.parse(
+      (await guest(`${DESIGNS}/${ids.living}`).expect(200)).body,
+    );
+    expect(before.related.map((r) => r.id)).toEqual([ids.kavya]);
+    await h.db
+      .sql`UPDATE portfolio_images SET ideas_excluded_at = now() WHERE id = ${kavya.images[0]!}`;
+    try {
+      expect((await feedAll(DESIGNS)).map((d) => d.id)).not.toContain(ids.kavya);
+      const miss = await guest(`${DESIGNS}/${ids.kavya}`);
+      expect(miss.status).toBe(404);
+      expect(errorOf(miss.body).code).toBe('STUDIO_DESIGN_NOT_FOUND');
+      const after = StudioDesignDetail.parse(
+        (await guest(`${DESIGNS}/${ids.living}`).expect(200)).body,
+      );
+      expect(after.related).toEqual([]);
+    } finally {
+      await h.db
+        .sql`UPDATE portfolio_images SET ideas_excluded_at = NULL WHERE id = ${kavya.images[0]!}`;
+    }
+  });
+
   it('12. limits guests per IP on the feed', async () => {
     await h.db.sql`UPDATE settings SET value = value || '{"studio_guest_per_ip_min":2}'::jsonb
                    WHERE key = 'limits.rate'`;

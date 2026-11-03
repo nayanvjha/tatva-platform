@@ -4,11 +4,17 @@ import { IDEA_COLUMNS, IDEA_JOINS, ideaConditions, type IdeaRow } from '../ideas
 
 /**
  * Design Studio reads (28-DESIGN-STUDIO doc 09). A design is published, of the `idea` kind (the only
- * kind Phase 1 reads, DS-02), in an active category, and its photo is in the `ideas` view: the
- * eligibility rule is the view's and is never repeated here (DS-03). Blocks are applied per viewer
- * with the Ideas condition (both ways). Order: newest publication first, then id; nothing personal.
- * The keyset is `(published_at, id)`, both descending; the timestamp travels as PostgreSQL text so
- * microseconds survive.
+ * kind Phase 1 reads, DS-02), in an active category, and its photo is eligible: the rule lives in the
+ * `ideas_eligible` view (0028, D-TC-21) and is never repeated here (DS-03). Blocks are applied per
+ * viewer with the Ideas condition (both ways). Order: newest publication first, then id; nothing
+ * personal. The keyset is `(published_at, id)`, both descending; the timestamp travels as PostgreSQL
+ * text so microseconds survive.
+ *
+ * Speed (TC2.1, D-TC-12, backlog C-BL-01): the page is chosen from `studio_designs` by its own
+ * partial indexes, each candidate is checked against `ideas_eligible` by primary key, and only the
+ * page's rows get `is_main` and `pro_newest` (the `ideas` view's two windows, computed here for those
+ * rows alone with the view's own definitions). Joining the `ideas` view instead ranked every eligible
+ * photo on each request, because a filter on one photo cannot pass a window function.
  */
 
 export interface StudioFilters {
@@ -40,28 +46,55 @@ export type StudioDetailRow = StudioRow & {
 
 const ORDER = sql.raw('ORDER BY i.design_published_at DESC, i.design_id DESC');
 
-/** The design part of every Studio read, over the view alias `i` (the Ideas conditions use it). */
-function designBase(filters: StudioFilters, viewer: string | null): SQL {
+/** Published designs in an active category whose photo is eligible and matches the filters. */
+function candidates(
+  filters: StudioFilters,
+  viewer: string | null,
+  designId: string | null = null,
+): SQL {
   const category = filters.category ? sql`AND c.slug = ${filters.category}` : sql``;
+  const one = designId ? sql`AND d.id = ${designId}::uuid` : sql``;
   return sql`
-    SELECT i.*, d.id AS design_id, d.title AS design_title, d.summary AS design_summary,
-           d.is_seed AS design_is_seed, d.published_at AS design_published_at,
-           d.category_id AS design_category_id, c.slug::text AS category_slug, c.name AS category_name
+    SELECT d.id AS design_id, d.portfolio_image_id AS design_image_id, d.title AS design_title,
+           d.summary AS design_summary, d.is_seed AS design_is_seed,
+           d.published_at AS design_published_at, d.category_id AS design_category_id,
+           c.slug::text AS category_slug, c.name AS category_name
       FROM studio_designs d
       JOIN studio_categories c ON c.id = d.category_id AND c.status = 'active'
-      JOIN ideas i ON i.idea_id = d.portfolio_image_id
      WHERE d.status = 'published' AND d.source_kind = 'idea' AND d.published_at IS NOT NULL
-       AND ${ideaConditions(
-         {
-           rooms: filters.rooms,
-           styles: filters.styles,
-           category: null,
-           localities: [],
-           pairsOnly: false,
-         },
-         viewer,
-       )}
-       ${category}`;
+       ${category} ${one}
+       AND EXISTS (SELECT 1 FROM ideas_eligible i
+                    WHERE i.idea_id = d.portfolio_image_id
+                      AND ${ideaConditions(
+                        {
+                          rooms: filters.rooms,
+                          styles: filters.styles,
+                          category: null,
+                          localities: [],
+                          pairsOnly: false,
+                        },
+                        viewer,
+                      )})`;
+}
+
+/**
+ * The page's rows with their photo, shaped like an `ideas` row: `is_main` and `pro_newest` are the
+ * view's windows (0028) evaluated for these rows only, over the same eligible set. The photo is read
+ * with a LATERAL lookup by primary key, kept per row by `LIMIT 1` (ids are unique, so it changes no
+ * result): a plain join let the planner hash the whole eligible set for a one-row detail (TC2.1 load
+ * run, 118 ms).
+ */
+function decorate(page: SQL): SQL {
+  return sql`
+    SELECT e.*, p.*,
+           (e.idea_id = (SELECT e2.idea_id FROM ideas_eligible e2
+                          WHERE e2.project_id = e.project_id
+                          ORDER BY e2.is_cover DESC, e2.sort_order, e2.idea_id
+                          LIMIT 1)) AS is_main,
+           (SELECT max(e3.published_at) FROM ideas_eligible e3
+             WHERE e3.professional_id = e.professional_id) AS pro_newest
+      FROM (${page}) p
+      CROSS JOIN LATERAL (SELECT * FROM ideas_eligible le WHERE le.idea_id = p.design_image_id LIMIT 1) e`;
 }
 
 const DESIGN_COLUMNS = sql`
@@ -78,31 +111,26 @@ export function studioFeedQuery(
   exclude: string | null = null,
 ): SQL {
   const keyset = after
-    ? sql`WHERE (i.design_published_at, i.design_id) < (${after.publishedAt}::timestamptz, ${after.id}::uuid)`
+    ? sql`AND (d.design_published_at, d.design_id) < (${after.publishedAt}::timestamptz, ${after.id}::uuid)`
     : sql``;
-  const without = exclude
-    ? after
-      ? sql`AND i.design_id <> ${exclude}::uuid`
-      : sql`WHERE i.design_id <> ${exclude}::uuid`
-    : sql``;
+  const without = exclude ? sql`AND d.design_id <> ${exclude}::uuid` : sql``;
+  const page = sql`
+    SELECT * FROM (${candidates(filters, viewer)}) d
+     WHERE TRUE ${keyset} ${without}
+     ORDER BY d.design_published_at DESC, d.design_id DESC
+     LIMIT ${limit + 1}`;
   return sql`
-    WITH base AS (${designBase(filters, viewer)}),
-    page AS (
-      SELECT * FROM base i ${keyset} ${without}
-       ${ORDER}
-       LIMIT ${limit + 1}
-    )
     SELECT ${IDEA_COLUMNS}, ${DESIGN_COLUMNS}
-      FROM page i ${IDEA_JOINS}
+      FROM (${decorate(page)}) i ${IDEA_JOINS}
      ${ORDER}`;
 }
 
 /** One design with its colours, or nothing (unknown, unpublished, ineligible or blocked alike). */
 export function studioDetailQuery(id: string, viewer: string | null): SQL {
+  const one = candidates({ category: null, rooms: [], styles: [] }, viewer, id);
   return sql`
-    WITH base AS (${designBase({ category: null, rooms: [], styles: [] }, viewer)} AND d.id = ${id}::uuid)
     SELECT ${IDEA_COLUMNS}, ${DESIGN_COLUMNS}, i.design_category_id AS category_id_k, ff.dominant_colours
-      FROM base i ${IDEA_JOINS}
+      FROM (${decorate(one)}) i ${IDEA_JOINS}
       LEFT JOIN file_features ff ON ff.file_id = i.file_id`;
 }
 
