@@ -1,7 +1,8 @@
 /**
  * Schema or nothing, then business checks (21/10 section 12 items 6 and 7, prompt 09 section 10).
  * The schema subset covers what `ai_prompts.schema` uses: type, properties, required,
- * additionalProperties false, items, enum, minLength, maxLength, minItems, maxItems, pattern.
+ * additionalProperties false, items, enum, minLength, maxLength, minItems, maxItems, pattern, and
+ * anyOf (how `z.toJSONSchema` writes a nullable field, for example `RoomAnalysis.room_type`).
  */
 
 export type JsonSchema = {
@@ -18,6 +19,7 @@ export type JsonSchema = {
   minimum?: number;
   maximum?: number;
   pattern?: string;
+  anyOf?: JsonSchema[];
 };
 
 export interface SchemaIssue {
@@ -35,6 +37,15 @@ function typeOf(v: unknown): string {
 /** Validates `value` against the subset; an empty schema `{}` accepts anything (the MB-8 skeleton rows). */
 export function checkSchema(value: unknown, schema: JsonSchema, path = '$'): SchemaIssue[] {
   const issues: SchemaIssue[] = [];
+  if (schema.anyOf) {
+    const tries = schema.anyOf.map((s) => checkSchema(value, s, path));
+    if (tries.some((t) => t.length === 0)) return [];
+    // Report the branch of the value's own type (a nullable enum reports `enum`), else `any_of`.
+    const sameType = tries.find(
+      (t) => !t.some((i) => i.path === path && i.rule.startsWith('type_')),
+    );
+    return sameType ?? [{ path, rule: 'any_of' }];
+  }
   if (schema.type) {
     const t = typeOf(value);
     const ok = t === schema.type || (schema.type === 'number' && t === 'integer');

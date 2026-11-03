@@ -190,6 +190,7 @@ describe('route coverage', () => {
       'POST /api/v1/admin/verifications/:id/coa-check staff',
       'POST /api/v1/admin/verifications/:id/decision staff',
       'POST /api/v1/admin/verifications/:id/reveal staff',
+      'POST /api/v1/ai/room-photos session',
       'POST /api/v1/ai/runs/:id/cancel session',
       'POST /api/v1/ai/runs/:id/report session',
       'POST /api/v1/ai/runs/:id/save-to-board session',

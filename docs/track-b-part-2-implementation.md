@@ -30,3 +30,26 @@
 - `docs/ai/capability-specs.md`: four entries, 18 fields each, all PROPOSED; provider and model "pending OD-03", cost guard "pending OD-08". Pointer row added under AM-058 in `21-AI-MOODBOARD-PLAN/14_IMPLEMENTATION_BACKLOG.md`; `14/09` not edited.
 - Tests run (targeted, not the full `pnpm check`, which runs once at the end of TB2.4): contracts 112 passed (new file 10); db migrator 85 passed (settings 61; four new seed 020 tests); api `ai.e2e` 18 passed. Typecheck green for contracts, db and api; lint and Prettier clean on changed files.
 - Nothing switched on.
+
+## For phase TB2.2 (3 Nov 2026)
+
+- `POST /files` with purpose `ai_input`: homeowners only, and only while `features.ai` and `ai.capabilities.room_analysis` are on (else 403 `FILE_PURPOSE_NOT_ALLOWED`); size and types from `ai.intake` (413 `FILE_TOO_LARGE` with `max_bytes` 12,582,912; 400 `FILE_TYPE_NOT_ALLOWED`). Private; J-12 leaves moderation `pending` (D-MB2-11), so no image moderation service sees the photo.
+- `POST /ai/room-photos` (homeowner only, rate L-41): `AiIntakeService` in `apps/api/src/modules/ai/intake.ts`. Order: the gateway's new `preflight()` (flag, capability switch, kill switch, paused, route, consent), the photo (own, `ai_input`, not deleted, else 404), the scan wait (10 s, then 422 `AI_PHOTO_UNCLEAR` `still_checking`, photo kept), the type and size checks, then one fake call through an `AiRegistry` in the API module with a 10 s timeout. Each check writes one `ai_runs` row with `params.stage = 'intake'` (`done` or `unclear_photo`), never an `ai_usage` row, and the member's run list hides it (D-TB-21).
+- Gateway: `ai.capabilities` now gates `GET /ai/status` `capabilities[c].enabled` and `createRun` (503 `AI_DISABLED` `capability_off`, D-TB-10). `ai.e2e` turns the switches on in its setup.
+- Fake reshaped to `RoomAnalysis` (D-TB-13); seven fixtures generated in `packages/ai/src/intake-fixtures.ts`, committed byte for byte in `apps/api/test/ai/fixtures/` with a README of each sha256. Validator gained `anyOf` (a nullable field now reports its inner rule, for example `enum`). Dev manifest `ai-dev-v1` moved to the `RoomAnalysis` shape and schema; all 16 expected outcomes unchanged.
+- The nine results and their answers (e2e `apps/api/test/ai-intake.e2e.test.ts`):
+
+| Result | Fixture | Answer |
+|---|---|---|
+| Good | `ok.png` | 200 `ok` |
+| Too dark | `too-dark.png` | 200 `warn ["too_dark"]` |
+| Blurred | `blurred.png` | 200 `warn ["blurred"]` |
+| Too close | `too-close.png` | 200 `warn ["too_close"]` |
+| People | `person.png` | 422 `AI_PHOTO_REFUSED {reason: person}`; row deleted, 0 objects in storage |
+| A document | `document.png` | 422 `{reason: document}`; deleted |
+| Not a room | `not-a-room.png` | 422 `{reason: not_a_room}`; deleted |
+| Wrong file | none (scan `blocked`) | 422 `{reason: wrong_file}` before the model; deleted |
+| Too large | none (over `ai.intake.max_bytes`) | 422 `{reason: too_large}` before the model; deleted (also 413 at upload) |
+
+- Tests (targeted; the full `pnpm check` runs at TB2.4): `ai-intake.e2e` 19 passed; `ai.e2e`, `home-continue`, `mb2-foundation` with it 51 passed; `files.e2e` and `route-coverage` passed; `ai/eval.test.ts` 18 passed; `packages/ai` 17 passed; worker `mb8-ai` and `deletion` 19 passed (J-10 already covers `ai_input` and `ai_runs`). Typecheck green for contracts, ai, api and worker; lint and Prettier clean.
+- Not done here: the shortest-edge check (`ai.intake.min_edge` 640) has no result in the nine-result list, so it is not enforced yet; proposed as D-TB-23 for TB2.3 (warn as `too_close`, or a tenth result). The route is not idempotent by key: a repeat on an accepted photo runs the check again; a repeat on a refused photo answers 404.

@@ -67,6 +67,13 @@ afterAll(async () => {
 
 beforeEach(async () => {
   await clearRuns();
+  // TB-2 (D-TB-10): the runs here need their capability switches on.
+  await setting('ai.capabilities', {
+    room_analysis: true,
+    design_brief: true,
+    room_redesign: true,
+    moodboard: true,
+  });
   await setting('ai.kill_switch', false);
   await setting('ai.paused_capabilities', []);
   await dropSetting('ai.limits');

@@ -16,6 +16,7 @@ import {
 import {
   AiRunsQuery,
   ReportAiOutput,
+  RoomPhotoCheckRequest,
   SaveAiOutputToBoard,
   ShareAiOutput,
   UpdateAiRunOutput,
@@ -23,6 +24,7 @@ import {
   type AiRunList,
   type AiRunOutput,
   type AiStatus,
+  type RoomPhotoCheck,
 } from '@tatva/contracts';
 import type { Response } from 'express';
 import { Access } from '../../common/access/access.decorator';
@@ -31,12 +33,15 @@ import { ApiError } from '../../common/errors/api-error';
 import { RateLimit } from '../../common/rate-limit/rate-limit.decorator';
 import { ZodPipe } from '../../common/validation/zod.pipe';
 import { AiGatewayService } from './gateway.service';
+import { AiIntakeService } from './intake';
 import { AiRunsService } from './runs.service';
 
 /** A malformed id answers like another member's run (prompt 09 section 10 item 10). */
 const uuid = new ParseUUIDPipe({ exceptionFactory: () => new ApiError('AI_RUN_NOT_FOUND') });
 
 const SESSION = { realm: 'app', auth: 'session', states: ['active'], role: 'any' } as const;
+/** Batch A25 (TB-2) is homeowner only (D-TB-16). */
+const HOMEOWNER = { realm: 'app', auth: 'session', states: ['active'], role: 'homeowner' } as const;
 
 /** `ai.read` and `ai.write` (prompt 09 section 10 item 15, PROPOSED; values in `limits.rate`). */
 const AI_READ = {
@@ -64,6 +69,7 @@ export class AiController {
   constructor(
     private readonly gateway: AiGatewayService,
     private readonly runs: AiRunsService,
+    private readonly intake: AiIntakeService,
   ) {}
 
   @Get('status')
@@ -171,5 +177,21 @@ export class AiController {
     await this.gateway.assertEnabled();
     await this.runs.get(actor, id);
     throw new ApiError('AI_DISABLED', { reason: 'share_not_available' });
+  }
+
+  /**
+   * TB-2 photo intake (D-TB-11): 200 `ok` or `warn`; 422 `AI_PHOTO_REFUSED` with the reason and the
+   * photo deleted; 422 `AI_PHOTO_UNCLEAR` `still_checking` when the scan is not done in 10 s. Answers
+   * 503 `AI_DISABLED` while `features.ai` or `ai.capabilities.room_analysis` is off. Not a use.
+   */
+  @Post('room-photos')
+  @Access(HOMEOWNER)
+  @RateLimit(AI_WRITE)
+  @HttpCode(200)
+  checkRoomPhoto(
+    @CurrentUser() actor: UserActor,
+    @Body(new ZodPipe(RoomPhotoCheckRequest)) body: RoomPhotoCheckRequest,
+  ): Promise<RoomPhotoCheck> {
+    return this.intake.check(actor, body.file_id);
   }
 }

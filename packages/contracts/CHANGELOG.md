@@ -473,5 +473,8 @@ Records every contract change with date and reason (08 §1.18).
 - One reason list: `RoomPhotoRefusal` and `RoomPhotoWarning` (D-TB-12). Error details for the existing
   `AI_PHOTO_REFUSED` (`RoomPhotoRefusedDetails`) and `AI_PHOTO_UNCLEAR` (`RoomPhotoUnclearDetails`:
   `still_checking`, `warnings_not_accepted`); no new error code.
+- `AiRoute` type exported (TB2.2).
+- `POST /ai/room-photos` (TB2.2): body `RoomPhotoCheckRequest`, 200 `RoomPhotoCheck`; homeowner only; `ai_input` uploads
+  through `POST /files` while `features.ai` and `ai.capabilities.room_analysis` are on.
 - New schemas only; no existing response shape changes (D-FO-06). The AI routes (A24 and A25) are not in
   the OpenAPI document yet: MB-8 never registered A24, so both are registered with the A25 routes.

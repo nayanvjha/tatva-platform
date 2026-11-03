@@ -3,7 +3,9 @@ import { Inject, Injectable } from '@nestjs/common';
 import {
   AI_ACTIVE_STATUSES,
   AiCapabilityLive,
+  type AiCapabilitiesSetting,
   type AiCapability,
+  type AiRoute,
   type AiStatus,
 } from '@tatva/contracts';
 import { dataLeavesIndia, stripPii, stripPiiDeep } from '@tatva/ai';
@@ -66,6 +68,38 @@ export class AiGatewayService {
     if (!flag.enabled) throw new ApiError('AI_DISABLED');
   }
 
+  /** `ai.capabilities` (seed 020, D-TB-10); a missing row means every capability is off. */
+  private async capabilitiesOn(): Promise<AiCapabilitiesSetting | undefined> {
+    return this.settings.getOptional(SETTING.aiCapabilities.key, SETTING.aiCapabilities.schema);
+  }
+
+  /**
+   * The refusal order shared by `createRun` and the intake check (D-TB-21): flag, capability switch,
+   * kill switch, paused capability, route and adapter, consent. Returns the route and the consent.
+   */
+  async preflight(
+    actor: UserActor,
+    capability: AiCapability,
+  ): Promise<{ route: AiRoute; consentVersion: string }> {
+    await this.assertEnabled();
+    const caps = (await this.capabilitiesOn()) as Record<string, boolean> | undefined;
+    if (!caps?.[capability]) throw new ApiError('AI_DISABLED', { reason: 'capability_off' });
+    const [kill, paused, routes, providers] = await Promise.all([
+      this.settings.get(SETTING.aiKillSwitch.key, SETTING.aiKillSwitch.schema),
+      this.settings.get(SETTING.aiPaused.key, SETTING.aiPaused.schema),
+      this.settings.get(SETTING.aiRoutes.key, SETTING.aiRoutes.schema),
+      this.settings.get(SETTING.aiProviders.key, SETTING.aiProviders.schema),
+    ]);
+    if (kill || paused.includes(capability))
+      throw new ApiError('AI_DISABLED', { reason: kill ? 'paused' : 'capability_paused' });
+    const route = routes[capability];
+    if (!route || !providers[route.primary]?.enabled)
+      throw new ApiError('AI_DISABLED', { reason: 'no_adapter' });
+    const consent = await this.consent(actor.userId);
+    if (!consent.current || !consent.noticeVersion) throw new ApiError('AI_CONSENT_REQUIRED');
+    return { route, consentVersion: consent.noticeVersion };
+  }
+
   /** The current AI consent of a user: given minus later withdrawn, for the current notice version. */
   async consent(userId: string): Promise<ConsentHolding> {
     const notice = await this.notices.currentAi('en');
@@ -88,13 +122,14 @@ export class AiGatewayService {
 
   /** GET /ai/status (21/08 C.3). `remaining` appears only while `ai.limits` exists (OD-08). */
   async status(actor: UserActor): Promise<AiStatus> {
-    const [flag, kill, paused, routes, limits, envelope] = await Promise.all([
+    const [flag, kill, paused, routes, limits, envelope, caps] = await Promise.all([
       this.settings.get(SETTING.aiFeatures.key, SETTING.aiFeatures.schema),
       this.settings.get(SETTING.aiKillSwitch.key, SETTING.aiKillSwitch.schema),
       this.settings.get(SETTING.aiPaused.key, SETTING.aiPaused.schema),
       this.settings.get(SETTING.aiRoutes.key, SETTING.aiRoutes.schema),
       this.settings.getOptional(SETTING.aiLimits.key, SETTING.aiLimits.schema),
       this.settings.getOptional(SETTING.aiEnvelope.key, SETTING.aiEnvelope.schema),
+      this.capabilitiesOn(),
     ]);
     const consent = await this.consent(actor.userId);
     const active = await this.db.sql<{ id: string }[]>`
@@ -103,7 +138,7 @@ export class AiGatewayService {
     const capabilities: AiStatus['capabilities'] = {};
     for (const c of AiCapabilityLive.options) {
       const entry: AiStatus['capabilities'][typeof c] = {
-        enabled: flag.enabled && !paused.includes(c) && Boolean(routes[c]),
+        enabled: flag.enabled && Boolean(caps?.[c]) && !paused.includes(c) && Boolean(routes[c]),
       };
       const limit = limits?.[c];
       if (limit) {
@@ -176,23 +211,11 @@ export class AiGatewayService {
     input: CreateRunInput,
     now = new Date(),
   ): Promise<CreateRunResult> {
-    await this.assertEnabled();
-    const [kill, paused, routes, providers, limits, envelope] = await Promise.all([
-      this.settings.get(SETTING.aiKillSwitch.key, SETTING.aiKillSwitch.schema),
-      this.settings.get(SETTING.aiPaused.key, SETTING.aiPaused.schema),
-      this.settings.get(SETTING.aiRoutes.key, SETTING.aiRoutes.schema),
-      this.settings.get(SETTING.aiProviders.key, SETTING.aiProviders.schema),
+    const { route, consentVersion } = await this.preflight(actor, input.capability);
+    const [limits, envelope] = await Promise.all([
       this.settings.getOptional(SETTING.aiLimits.key, SETTING.aiLimits.schema),
       this.settings.getOptional(SETTING.aiEnvelope.key, SETTING.aiEnvelope.schema),
     ]);
-    if (kill || paused.includes(input.capability))
-      throw new ApiError('AI_DISABLED', { reason: kill ? 'paused' : 'capability_paused' });
-    const route = routes[input.capability];
-    if (!route || !providers[route.primary]?.enabled)
-      throw new ApiError('AI_DISABLED', { reason: 'no_adapter' });
-
-    const consent = await this.consent(actor.userId);
-    if (!consent.current || !consent.noticeVersion) throw new ApiError('AI_CONSENT_REQUIRED');
 
     const files = input.inputFileIds.length
       ? await this.db.sql<{ id: string; sha256: string | null }[]>`
@@ -237,7 +260,7 @@ export class AiGatewayService {
         VALUES (${actor.userId}, ${input.capability}::ai_capability, ${input.parentRunId ?? null}, ${route.primary},
                 ${route.model_id}, ${route.region}, ${await this.promptVersion(input.capability)}, ${hash},
                 ${pgArray(input.inputFileIds)}::uuid[], ${JSON.stringify({ ...params, ...(userText ? { user_text: userText } : {}) })}::jsonb,
-                ${JSON.stringify({ stage: 'queued' })}::jsonb, ${consent.noticeVersion}, ${dataLeavesIndia(route.region)})
+                ${JSON.stringify({ stage: 'queued' })}::jsonb, ${consentVersion}, ${dataLeavesIndia(route.region)})
         RETURNING id`;
       runId = row!.id;
     } catch (err) {
@@ -252,7 +275,7 @@ export class AiGatewayService {
   }
 
   /** The active prompt only; a newer inactive row (seed 020 `p1`) is never picked (D-TB-15). */
-  private async promptVersion(capability: AiCapability): Promise<string> {
+  async promptVersion(capability: AiCapability): Promise<string> {
     const rows = await this.db.sql<{ version: string }[]>`
       SELECT version FROM ai_prompts WHERE capability = ${capability}::ai_capability AND active
        LIMIT 1`;

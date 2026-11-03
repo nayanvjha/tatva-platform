@@ -456,6 +456,7 @@ export const AiRoute = z
     region: z.string().min(1).max(40),
   })
   .strict();
+export type AiRoute = z.infer<typeof AiRoute>;
 export const AiRoutesSetting = z.partialRecord(AiCapability, AiRoute);
 export type AiRoutesSetting = z.infer<typeof AiRoutesSetting>;
 

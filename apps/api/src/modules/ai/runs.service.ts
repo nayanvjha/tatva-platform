@@ -137,6 +137,7 @@ export class AiRunsService {
     const rows = await this.db.sql<SummaryRow[]>`
       SELECT r.id, r.capability, r.status, r.created_at FROM ai_runs r
        WHERE r.user_id = ${actor.userId} AND r.deleted_at IS NULL
+         AND NOT (r.params @> '{"stage":"intake"}'::jsonb)
          ${q.capability ? this.db.sql`AND r.capability = ${q.capability}::ai_capability` : this.db.sql``}
          ${q.kept === '1' ? this.db.sql`AND EXISTS (SELECT 1 FROM ai_run_outputs o WHERE o.run_id = r.id AND o.kept)` : this.db.sql``}
          ${q.kept === '0' ? this.db.sql`AND NOT EXISTS (SELECT 1 FROM ai_run_outputs o WHERE o.run_id = r.id AND o.kept)` : this.db.sql``}

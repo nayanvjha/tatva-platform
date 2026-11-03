@@ -1,21 +1,30 @@
 import { Module } from '@nestjs/common';
+import { AiRegistry, FakeAdapter } from '@tatva/ai';
 import { MeModule } from '../me/me.module';
 import { SafetyModule } from '../safety/safety.module';
 import { AdminAiController } from './admin-ai.controller';
 import { AiController } from './ai.controller';
 import { AiContextService } from './context.service';
 import { AiGatewayService } from './gateway.service';
+import { AI_REGISTRY, AiIntakeService } from './intake';
 import { AiRunsService } from './runs.service';
 
 /**
  * MB-8 AI platform (prompt 09): one gateway (consent, flag, kill switch, quota, dedupe, PII strip,
  * run creation), owner reads and actions on runs (A24), staff provenance and settings (C.5), and the
- * board context serialiser. Adapters live in `@tatva/ai`; the worker runs them. Fake only (D-MB8-01).
+ * board context serialiser. Adapters live in `@tatva/ai`; the worker runs them, and the API runs only
+ * the synchronous photo intake check (TB-2, D-TB-21). Fake only (D-MB8-01).
  */
 @Module({
   imports: [MeModule, SafetyModule],
   controllers: [AiController, AdminAiController],
-  providers: [AiGatewayService, AiRunsService, AiContextService],
+  providers: [
+    AiGatewayService,
+    AiRunsService,
+    AiContextService,
+    AiIntakeService,
+    { provide: AI_REGISTRY, useFactory: () => new AiRegistry([new FakeAdapter()]) },
+  ],
   exports: [AiGatewayService, AiContextService, AiRunsService],
 })
 export class AiModule {}
