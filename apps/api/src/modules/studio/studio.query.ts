@@ -21,6 +21,9 @@ export interface StudioFilters {
   category: string | null;
   rooms: readonly RoomType[];
   styles: readonly string[];
+  /** Studio search only (TC2.3): a trade chip and area chips, applied to the source photo. */
+  trade?: string | null;
+  localities?: readonly string[];
 }
 
 export interface StudioPosition {
@@ -58,7 +61,7 @@ function candidates(
     SELECT d.id AS design_id, d.portfolio_image_id AS design_image_id, d.title AS design_title,
            d.summary AS design_summary, d.is_seed AS design_is_seed,
            d.published_at AS design_published_at, d.category_id AS design_category_id,
-           c.slug::text AS category_slug, c.name AS category_name
+           c.slug::text AS category_slug, c.name AS category_name, d.search_text AS design_search_text
       FROM studio_designs d
       JOIN studio_categories c ON c.id = d.category_id AND c.status = 'active'
      WHERE d.status = 'published' AND d.source_kind = 'idea' AND d.published_at IS NOT NULL
@@ -69,8 +72,8 @@ function candidates(
                         {
                           rooms: filters.rooms,
                           styles: filters.styles,
-                          category: null,
-                          localities: [],
+                          category: filters.trade ?? null,
+                          localities: filters.localities ?? [],
                           pairsOnly: false,
                         },
                         viewer,
@@ -132,6 +135,50 @@ export function studioDetailQuery(id: string, viewer: string | null): SQL {
     SELECT ${IDEA_COLUMNS}, ${DESIGN_COLUMNS}, i.design_category_id AS category_id_k, ff.dominant_colours
       FROM (${decorate(one)}) i ${IDEA_JOINS}
       LEFT JOIN file_features ff ON ff.file_id = i.file_id`;
+}
+
+export interface StudioSearchPosition {
+  /** The text score as PostgreSQL numeric text (exact, so the keyset never skips or repeats). */
+  score: string;
+  publishedAt: string;
+  id: string;
+}
+
+/**
+ * One Studio search page (TC2.3, D-TC-13): the eligible, filtered designs whose search text matches
+ * `text` by word similarity (`<%`, threshold set by the caller for the transaction, as MB-5), best
+ * score first (rounded to six places), then newest, then id. A chip-only search scores 0 everywhere,
+ * so it is the Studio feed order. `total` counts every match.
+ */
+export function studioSearchQuery(
+  filters: StudioFilters,
+  viewer: string | null,
+  text: string,
+  after: StudioSearchPosition | null,
+  limit: number,
+): SQL {
+  const hasText = text.length > 0;
+  const score = hasText
+    ? sql`round(word_similarity(${text}, c.design_search_text)::numeric, 6)`
+    : sql`0::numeric`;
+  const match = hasText ? sql`AND ${text} <% c.design_search_text` : sql``;
+  const keyset = after
+    ? sql`AND (s.score, s.design_published_at, s.design_id)
+              < (${after.score}::numeric, ${after.publishedAt}::timestamptz, ${after.id}::uuid)`
+    : sql``;
+  const page = sql`
+    SELECT * FROM matched s WHERE TRUE ${keyset}
+     ORDER BY s.score DESC, s.design_published_at DESC, s.design_id DESC
+     LIMIT ${limit + 1}`;
+  return sql`
+    WITH matched AS (
+      SELECT c.*, ${score} AS score, count(*) OVER () AS total
+        FROM (${candidates(filters, viewer)}) c
+       WHERE TRUE ${match}
+    )
+    SELECT ${IDEA_COLUMNS}, ${DESIGN_COLUMNS}, i.total, i.score::text AS score_k
+      FROM (${decorate(page)}) i ${IDEA_JOINS}
+     ORDER BY i.score DESC, i.design_published_at DESC, i.design_id DESC`;
 }
 
 /**

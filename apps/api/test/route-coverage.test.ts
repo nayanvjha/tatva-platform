@@ -231,6 +231,7 @@ describe('route coverage', () => {
       'POST /api/v1/professionals/me/verification/documents session',
       'POST /api/v1/professionals/search optional',
       'POST /api/v1/reports session',
+      'POST /api/v1/studio/search optional',
       'PUT /api/v1/admin/settings/maintenance staff',
       'PUT /api/v1/boards/:id/canvas session',
       'PUT /api/v1/design/projects/:id/scene session',

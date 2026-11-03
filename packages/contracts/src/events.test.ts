@@ -132,6 +132,8 @@ const ADDITIONS = new Set([
   'studio_design_opened',
   'studio_filter_applied',
   'studio_feed_served',
+  // Track C Part 2 (TC2.3).
+  'studio_search_results',
 ]);
 
 const registered = [...CLIENT_EVENT_NAMES, ...SERVER_EVENT_NAMES] as string[];

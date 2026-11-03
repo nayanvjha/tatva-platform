@@ -71,13 +71,17 @@ export async function seedStudioDesigns(
       const title = (p.caption ?? p.title).slice(0, 80);
       if (title.length < 3) continue;
       // Spread the publication times so the seed feed has a stable newest-first order.
-      const rows = await tx`
+      const rows = await tx<{ id: string }[]>`
         INSERT INTO studio_designs (source_kind, portfolio_image_id, category_id, title, summary, is_seed,
-                                    status, published_at, search_text)
+                                    status, published_at)
         VALUES ('idea', ${p.id}, ${categoryId}, ${title}, ${SEED_SUMMARY}, true, 'published',
-                now() - make_interval(mins => ${p.n}), lower(${title}))
+                now() - make_interval(mins => ${p.n}))
         ON CONFLICT (portfolio_image_id) WHERE portfolio_image_id IS NOT NULL DO NOTHING
         RETURNING id`;
+      // The one search text builder (0028, D-TC-13), as curation writes use it.
+      for (const r of rows) {
+        await tx`UPDATE studio_designs SET search_text = studio_search_text(${r.id}::uuid) WHERE id = ${r.id}`;
+      }
       created += rows.length;
     }
     return { candidates: photos.length, created };

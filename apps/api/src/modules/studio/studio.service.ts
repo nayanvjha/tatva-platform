@@ -5,8 +5,12 @@ import type {
   StudioDesignDetail,
   StudioDesignList,
   StudioDesignsQuery,
+  StudioSearchBody,
+  StudioSearchResult,
   StudioStatus,
 } from '@tatva/contracts';
+import { extractChips, SEARCH_CAPS } from '@tatva/core';
+import { sql } from 'drizzle-orm';
 import type { DbHandle } from '@tatva/db';
 import type { Actor } from '../../common/access/access.guard';
 import {
@@ -20,6 +24,7 @@ import { DB } from '../../infra/infra.module';
 import { familyName, hexToLab } from '../boards/palette';
 import { colourFamilies } from '../boards/views';
 import { FEED_WORK_MEM } from '../ideas/ideas.query';
+import { IdeasSearchService } from '../ideas/ideas-search.service';
 import { IdeasService } from '../ideas/ideas.service';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
@@ -31,7 +36,9 @@ import {
   studioCategoryExistsQuery,
   studioDetailQuery,
   studioFeedQuery,
+  studioSearchQuery,
   type StudioDetailRow,
+  type StudioSearchPosition,
   type StudioFilters,
   type StudioPosition,
   type StudioRow,
@@ -52,6 +59,7 @@ export class StudioService {
     private readonly settings: SettingsService,
     private readonly ideas: IdeasService,
     private readonly events: ServerEventsService,
+    private readonly ideaSearch: IdeasSearchService,
   ) {
     this.cursorKey = env.DISCOVERY_CURSOR_KEY
       ? Buffer.from(env.DISCOVERY_CURSOR_KEY, 'base64')
@@ -145,6 +153,86 @@ export class StudioService {
       name: families.length > 0 ? familyName(hexToLab(c.hex), families) : null,
     }));
     return { ...this.toDesign(row), colours, related: related.map((r) => this.toDesign(r)) };
+  }
+
+  /**
+   * ST-03 Studio search (TC2.3, D-TC-13), on the MB-5 engine: dictionary chips become filters (room
+   * and style on the design's photo, trade and area too), the rest is matched by trigram word
+   * similarity against `studio_designs.search_text`. The cursor is bound to the folded filters and
+   * the text (scope `studio_search`); the text is never logged and the event carries counts only.
+   */
+  async search(actor: Actor | undefined, body: StudioSearchBody): Promise<StudioSearchResult> {
+    await this.assertOn();
+    const key = this.cursorKey;
+    if (!key) throw new ApiError('SERVICE_UNAVAILABLE');
+    const extraction = extractChips(body.q, await this.ideaSearch.loadDictionary());
+    const f = body.filters ?? {};
+    if (f.category) await this.assertCategory(f.category, 'filters.category');
+    const unique = <T extends string>(v: readonly T[]) => [...new Set(v)].sort();
+    const filters: StudioFilters = {
+      category: f.category ?? null,
+      rooms: unique([...(f.room ?? []), ...extraction.rooms]).slice(0, SEARCH_CAPS.rooms),
+      styles: unique([...(f.style ?? []), ...extraction.styles]).slice(0, SEARCH_CAPS.styles),
+      trade: extraction.category,
+      localities: unique(extraction.localities).slice(0, SEARCH_CAPS.areas),
+    };
+    const text = extraction.text;
+    const hash = inputHash({ scope: 'studio_search', f: filters, t: text });
+    let after: StudioSearchPosition | null = null;
+    if (body.cursor) {
+      const pos = decodeCursor(key, body.cursor, hash);
+      const [score, publishedAt] = pos.k;
+      if (typeof score !== 'string' || typeof publishedAt !== 'string') {
+        throw new ApiError('INVALID_CURSOR');
+      }
+      after = { score, publishedAt, id: pos.id };
+    }
+    const [cfg, feed] = await Promise.all([
+      this.settings.get(SETTING.ideasSearch.key, SETTING.ideasSearch.schema),
+      this.settings.get(SETTING.studioFeed.key, SETTING.studioFeed.schema),
+    ]);
+    const limit = body.limit ?? feed.page_size;
+    const viewer = actor?.kind === 'user' ? actor.userId : null;
+    const rows = await this.ideaSearch.read(cfg.statement_timeout_ms, async (tx) => {
+      if (text) {
+        await tx.execute(sql`SELECT set_config('pg_trgm.word_similarity_threshold', ${String(cfg.word_similarity_threshold)}, true),
+                                    set_config('pg_trgm.similarity_threshold', ${String(cfg.similarity_threshold)}, true)`);
+      }
+      return (await tx.execute(
+        studioSearchQuery(filters, viewer, text, after, limit),
+      )) as unknown as (StudioRow & { score_k: string; total: string | number })[];
+    });
+    const page = rows.slice(0, limit);
+    const last = page.at(-1);
+    const next =
+      rows.length > limit && last
+        ? encodeCursor(
+            key,
+            { k: [last.score_k, last.design_published_k], id: last.design_id },
+            hash,
+          )
+        : null;
+    const resultCount = Number(rows[0]?.total ?? 0);
+    if (!body.cursor) {
+      const who: ServerEventActor =
+        actor?.kind === 'user' ? { userId: actor.userId, role: actor.activeRole } : { guest: true };
+      await this.db.db.transaction((tx) =>
+        this.events.write(tx, who, 'studio_search_results', {
+          result_count: resultCount,
+          chip_count: extraction.chips.length,
+        }),
+      );
+    }
+    return {
+      data: page.map((r) => this.toDesign(r)),
+      next_cursor: next,
+      meta: {
+        interpreted: extraction.chips,
+        residual: extraction.residual,
+        result_count: resultCount,
+        truncated: false,
+      },
+    };
   }
 
   /** An active Studio category with this slug, or 400 VALIDATION_FAILED naming the field. */

@@ -4,6 +4,8 @@ import {
   StudioDesignDetail,
   StudioDesignList,
   StudioDesignsQuery,
+  StudioSearchBody,
+  StudioSearchResult,
   StudioStatus,
 } from '../studio';
 import { z } from '../zod';
@@ -84,6 +86,26 @@ export function registerStudio(registry: OpenAPIRegistry, { error, requestIdHead
         'STUDIO_DESIGN_NOT_FOUND (unknown, unpublished, ineligible or blocked), or Studio off',
       ),
       429: error('RATE_LIMITED'),
+    },
+  });
+
+  const searchResult = registry.register('StudioSearchResult', StudioSearchResult);
+  registry.registerPath({
+    method: 'post',
+    path: '/studio/search',
+    operationId: 'searchStudioDesigns',
+    summary: 'Search published Studio designs (ST-03); the text only in the body (MVP-D-077)',
+    tags: ['Studio'],
+    security: optional,
+    request: { body: { content: { 'application/json': { schema: StudioSearchBody } } } },
+    responses: {
+      200: ok('Matching designs', searchResult),
+      400: error(
+        'VALIDATION_FAILED (length, six or more digits, unknown category), INVALID_CURSOR',
+      ),
+      404: error('Studio off'),
+      429: error('RATE_LIMITED (guest per IP, member per minute, as Ideas search)'),
+      503: error('SERVICE_UNAVAILABLE (the search took too long; Retry-After)'),
     },
   });
 }

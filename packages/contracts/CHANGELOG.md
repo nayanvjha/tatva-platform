@@ -491,4 +491,7 @@ Records every contract change with date and reason (08 §1.18).
   `Idea`, `IdeaList` and the Studio shapes are unchanged (D-FO-06).
 - `CreateConversation.origin` and the `enquiry_created` event accept `studio_design` beside `idea`
   (D-TC-16). A request and event enum widening; no response shape changes.
+- `POST /studio/search` (ST-03, D-TC-13): `StudioSearchFilters`, `StudioSearchBody` (text in the body only,
+  as Ideas search) and `StudioSearchResult` (`StudioDesign` items, the interpreted chips, the residual
+  text, the count). Server event `studio_search_results` (`result_count`, `chip_count`; never the text).
 

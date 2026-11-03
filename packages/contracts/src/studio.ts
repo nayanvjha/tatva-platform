@@ -1,4 +1,5 @@
-import { Idea, IdeaColour } from './ideas';
+import { SearchText } from './discovery';
+import { Chip, Idea, IdeaColour } from './ideas';
 import { RoomType } from './portfolio';
 import { z } from './zod';
 
@@ -101,3 +102,48 @@ export const StudioFeedSetting = z
   })
   .passthrough();
 export type StudioFeedSetting = z.infer<typeof StudioFeedSetting>;
+
+/** `POST /studio/search` filters (TC-2, D-TC-13): a Studio category, rooms and styles. */
+export const StudioSearchFilters = z
+  .object({
+    category: slug.optional(),
+    room: z.array(RoomType).max(STUDIO_PAGE.max_rooms).optional(),
+    style: z.array(slug).max(STUDIO_PAGE.max_styles).optional(),
+  })
+  .strict();
+export type StudioSearchFilters = z.infer<typeof StudioSearchFilters>;
+
+/**
+ * Body of `POST /studio/search` (ST-03). The text travels only in a body (MVP-D-077): 2 to 100
+ * characters after normalisation, never six or more digits in a row. A later page sends the same
+ * body with the cursor from the previous answer (the cursor is bound to the text and filters).
+ */
+export const StudioSearchBody = z
+  .object({
+    q: SearchText,
+    filters: StudioSearchFilters.optional(),
+    cursor: z.string().min(1).max(1024).optional(),
+    limit: z.number().int().min(1).max(STUDIO_PAGE.max).optional(),
+  })
+  .strict();
+export type StudioSearchBody = z.infer<typeof StudioSearchBody>;
+
+/** Designs that match, best text match first, then newest; what the search understood. */
+export const StudioSearchResult = z
+  .object({
+    data: z.array(StudioDesign),
+    next_cursor: z.string().nullable(),
+    meta: z
+      .object({
+        /** What the search understood, in order (at most 12). */
+        interpreted: z.array(Chip).max(12),
+        /** The words left for text matching, normalised; empty for a chip-only search. */
+        residual: z.string().max(100),
+        result_count: z.number().int().min(0),
+        /** True only when the count could not finish in time (never a partial list as complete). */
+        truncated: z.boolean(),
+      })
+      .strict(),
+  })
+  .strict();
+export type StudioSearchResult = z.infer<typeof StudioSearchResult>;

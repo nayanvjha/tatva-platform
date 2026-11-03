@@ -594,6 +594,8 @@ export const SERVER_EVENT_PROPS = {
     .strict(),
   /** MB-7 (21/12 M-02): the first page of an Ideas search; never the text. */
   ideas_search_results: z.object({ result_count: count, chip_count: count }).strict(),
+  /** TC-2 (D-TC-13): the first page of a Studio search; never the text. */
+  studio_search_results: z.object({ result_count: count, chip_count: count }).strict(),
   /** Design Studio Phase 1: one row per Studio feed page served, never per tile. */
   studio_feed_served: z
     .object({ page_size: count, cursor_depth: count, filtered: z.boolean() })
@@ -703,6 +705,7 @@ export const SERVER_EVENT_ENTITY: Record<ServerEventName, string | null> = {
   idea_impression: null,
   ideas_search_results: null,
   studio_feed_served: null,
+  studio_search_results: null,
   admin_login: null,
   user_suspended: null,
   user_reinstated: null,
@@ -762,6 +765,7 @@ export const SERVER_EVENT_ACTOR: Record<
   idea_impression: 'viewer',
   ideas_search_results: 'viewer',
   studio_feed_served: 'viewer',
+  studio_search_results: 'viewer',
   admin_login: 'staff',
   user_suspended: 'staff',
   user_reinstated: 'staff',

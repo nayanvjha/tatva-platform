@@ -90,6 +90,15 @@ describe('studio seed designs (DS-07)', () => {
     expect((await seedStudioDesigns(temp.sql, TEST)).created).toBe(0);
   });
 
+  it('builds the search text of every seed design with the shared builder (TC2.3, D-TC-13)', async () => {
+    const [n] = await temp.sql<{ total: number; built: number }[]>`
+      SELECT count(*)::int AS total,
+             count(*) FILTER (WHERE d.search_text = studio_search_text(d.id))::int AS built
+        FROM studio_designs d`;
+    expect(n!.total).toBeGreaterThan(0);
+    expect(n!.built).toBe(n!.total);
+  });
+
   it('every seed design is readable through the ideas view', async () => {
     const [n] = await temp.sql<{ total: number; visible: number }[]>`
       SELECT count(*)::int AS total,

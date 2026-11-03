@@ -76,3 +76,35 @@
   contracts 102 passed; typecheck, eslint and prettier clean.
 - Not pushed. Next: TC2.3, Studio search.
 
+## For phase TC2.3 (3 Nov 2026)
+
+- `POST /api/v1/studio/search` (ST-03, D-TC-13) in `StudioController`: optional auth; member bucket
+  `L-STUDIO-S` (`ideas_search_member_per_min`) and guest per-IP `L-STUDIO-SG`
+  (`ideas_search_guest_per_min`), the Ideas search limits in their own buckets; 404 while
+  `features.studio` is off.
+- `StudioService.search`: MB-5's dictionary (`IdeasSearchService.loadDictionary`, now shared) folds
+  room, style, trade and area words into chips and filters; material and other tag chips join the text,
+  as in Ideas search; the rest is matched with `<%` and scored by `word_similarity` against
+  `studio_designs.search_text` (`studioSearchQuery`, built on the same candidates and per-row photo
+  lookup as TC2.1). Order: score, then newest, then id. Cursor scope `studio_search`, bound to the folded
+  filters and the text. Thresholds and the statement timeout come from `ideas.search`; a timeout is 503
+  `SERVICE_UNAVAILABLE` with `Retry-After: 5` (`IdeasSearchService.read`, now shared). An optional Studio
+  category filter (`filters.category`) is checked like the feed's. Server event `studio_search_results`
+  (`result_count`, `chip_count`) on the first page only.
+- Search text: built only by `studio_search_text(uuid)` (0028). The staging seed now uses it after each
+  insert (`sample-content/studio.ts`); curation (TC2.4) will call it on every write. Seed 021 stays
+  released: no separate `studio.search` setting.
+- Contracts: `StudioSearchFilters`, `StudioSearchBody`, `StudioSearchResult`; OpenAPI path; event
+  registered (props, entity, actor); CHANGELOG under "Unreleased (track C, part 2)".
+- Tests: new `studio-search.e2e.test.ts` (12): the builder; a caption word and a misspelling; project and
+  category words; room chip and material chip folding; only published and eligible designs; cursor pages
+  and a refused cursor for other text; no text in a URL or the event, one event per search; phone
+  numbers, too short and too long refused; blocks; a forced timeout (the designs table locked) answers 503
+  with Retry-After; guest per-IP limit; the switch. 10 of 12 failed before the route existed. Seed: a new
+  case that every seed design's text equals the builder's (failed before the seed change). Three first
+  expectations were wrong and were corrected (material words become chips; "modular" is a trade word, so
+  it filters by trade as MB-5 does). Results: db 92 passed; contracts 102 passed; API files that read
+  Ideas, Studio, boards, discovery, design, conversations and analytics (29 files) 336 passed; typecheck,
+  eslint and prettier clean; OpenAPI stable on a second run.
+- Not pushed. Next: TC2.4, the curation console.
+
