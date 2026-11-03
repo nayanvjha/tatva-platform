@@ -1,3 +1,4 @@
+import { RoomType } from './portfolio';
 import { ReportReason } from './safety';
 import { z } from './zod';
 
@@ -508,6 +509,137 @@ export const AiTaggingSetting = z
   .object({ enabled: z.boolean(), confidence_floor: z.number().min(0).max(1) })
   .strict();
 export type AiTaggingSetting = z.infer<typeof AiTaggingSetting>;
+
+/**
+ * Per-capability switches (TB-2, D-TB-10): one row `ai.capabilities`, every key false until a
+ * decision turns it on. A capability runs only when `features.ai`, its switch and not paused are all
+ * true. Seed 020.
+ */
+export const AiCapabilitiesSetting = z
+  .object({
+    room_analysis: z.boolean(),
+    design_brief: z.boolean(),
+    room_redesign: z.boolean(),
+    moodboard: z.boolean(),
+  })
+  .strict();
+export type AiCapabilitiesSetting = z.infer<typeof AiCapabilitiesSetting>;
+
+// ---------------------------------------------------------------------------------------------
+// Room photo intake and room analysis (TB-2, batch A25; MB-9 22/10 sections 8.2 and 8.3). Homeowner
+// only (D-TB-16). No field carries a measurement: AI-03 never shows a number with a unit.
+// ---------------------------------------------------------------------------------------------
+
+const TagSlug = z
+  .string()
+  .min(1)
+  .max(60)
+  .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/);
+const Hex = z.string().regex(/^#[0-9a-f]{6}$/);
+
+/**
+ * One reason list (D-TB-12, reconciling F-13). The server refuses `person`, `document` and
+ * `not_a_room` from the intake check; the app checks `wrong_file` and `too_large` first and the server
+ * checks them again. A refused photo is deleted in the same request.
+ */
+export const RoomPhotoRefusal = z.enum([
+  'person',
+  'document',
+  'not_a_room',
+  'wrong_file',
+  'too_large',
+]);
+export type RoomPhotoRefusal = z.infer<typeof RoomPhotoRefusal>;
+
+/** Soft warnings: `too_dark` and `blurred` are checked on the device too; `too_close` by the server. */
+export const RoomPhotoWarning = z.enum(['too_dark', 'blurred', 'too_close']);
+export type RoomPhotoWarning = z.infer<typeof RoomPhotoWarning>;
+
+/** `POST /ai/room-photos` body: a file uploaded with purpose `ai_input`. */
+export const RoomPhotoCheckRequest = z.object({ file_id: id }).strict();
+export type RoomPhotoCheckRequest = z.infer<typeof RoomPhotoCheckRequest>;
+
+/** `POST /ai/room-photos` 200 answer. A refusal answers 422 `AI_PHOTO_REFUSED` instead. */
+export const RoomPhotoCheck = z
+  .object({
+    file_id: id,
+    result: z.enum(['ok', 'warn']),
+    reasons: z.array(RoomPhotoWarning).max(3),
+  })
+  .strict()
+  .refine((v) => (v.result === 'ok') === (v.reasons.length === 0), {
+    message: 'ok has no reasons; warn has at least one',
+  });
+export type RoomPhotoCheck = z.infer<typeof RoomPhotoCheck>;
+
+/** `details` of 422 `AI_PHOTO_REFUSED` from `POST /ai/room-photos` (D-TB-12). */
+export const RoomPhotoRefusedDetails = z.object({ reason: RoomPhotoRefusal }).strict();
+export type RoomPhotoRefusedDetails = z.infer<typeof RoomPhotoRefusedDetails>;
+
+/**
+ * `details` of 422 `AI_PHOTO_UNCLEAR`: the scan did not finish in 10 s (D-TB-22), or the last check
+ * warned and the person did not accept the warning.
+ */
+export const RoomPhotoUnclearDetails = z
+  .object({ reason: z.enum(['still_checking', 'warnings_not_accepted']) })
+  .strict();
+export type RoomPhotoUnclearDetails = z.infer<typeof RoomPhotoUnclearDetails>;
+
+/**
+ * The room analysis output (`ai_runs.output`). `refusal` narrows to what a model can see (D-TB-13);
+ * the three soft warnings sit in `warnings`. `notes` pass the business rules and the room-analysis
+ * hook, which rejects any number with a unit (D-TB-14).
+ */
+export const RoomAnalysis = z
+  .object({
+    room_type: RoomType.nullable(),
+    room_type_confidence: z.enum(['high', 'medium', 'low']),
+    visible_furniture: z.array(TagSlug).max(12),
+    palette: z.array(Hex).min(2).max(6),
+    current_style: z.array(TagSlug).max(2),
+    lighting: z.array(TagSlug).max(3),
+    notes: z.array(z.string().max(120)).max(4),
+    refusal: z.enum(['person', 'document', 'not_a_room']).nullable(),
+    warnings: z.array(RoomPhotoWarning).max(3),
+    contains_text: z.boolean(),
+    contains_document: z.boolean(),
+    flags: z.object({ injection_suspected: z.boolean() }).strict(),
+  })
+  .strict();
+export type RoomAnalysis = z.infer<typeof RoomAnalysis>;
+
+/** JSON schema of `RoomAnalysis`, stored in `ai_prompts.schema` for `room_analysis/p1` (seed 020; a test keeps them equal). */
+export const ROOM_ANALYSIS_JSON_SCHEMA = z.toJSONSchema(RoomAnalysis);
+
+/** `POST /ai/room-analysis` body; answers 202 `AiRun`. */
+export const CreateRoomAnalysis = z
+  .object({ file_id: id, accept_warnings: z.boolean().optional() })
+  .strict();
+export type CreateRoomAnalysis = z.infer<typeof CreateRoomAnalysis>;
+
+/** `PATCH /ai/room-analysis/{runId}` body: the person's corrections, at least one field. */
+export const PatchRoomAnalysis = z
+  .object({
+    room_type: RoomType.optional(),
+    furniture: z.array(TagSlug).max(12).optional(),
+    palette: z.array(Hex).min(2).max(6).optional(),
+    style_ids: z.array(id).max(2).optional(),
+  })
+  .strict()
+  .refine((v) => Object.keys(v).length > 0, { message: 'at least one field' });
+export type PatchRoomAnalysis = z.infer<typeof PatchRoomAnalysis>;
+
+/** Stored as `ai_runs.output.user_edits` (no migration, D-TB-20). */
+export const RoomAnalysisEdits = z
+  .object({
+    room_type: RoomType.optional(),
+    furniture: z.array(TagSlug).max(12).optional(),
+    palette: z.array(Hex).min(2).max(6).optional(),
+    style_ids: z.array(id).max(2).optional(),
+    edited_at: isoInstant,
+  })
+  .strict();
+export type RoomAnalysisEdits = z.infer<typeof RoomAnalysisEdits>;
 
 // ---------------------------------------------------------------------------------------------
 // Board context (AM-091, CP-6): what a run may see from a board the user selected.

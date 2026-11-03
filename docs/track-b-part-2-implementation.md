@@ -18,3 +18,15 @@
 - Path drift from `01-COMMON-CONTEXT.md`: app screens are in `apps/mobile/src/app/ai/`; the AI homeowner sheet is at `DESIGN/02-DESIGN-SHEETS/dist/tatva-ai-homeowner.html`.
 - `docs/phase-mb-8-implementation.md` line 3 corrected (MB-8 is on `main` since `53b38aa`).
 - Open: TB2-Q1 (staging walk with test answers), TB2-Q2 (build on the fake before MVP-D-003), TB2-Q3 (refuse photos with people; the founder answered "I don't know" to the matching KB question CQ-9, so the refuse default stands).
+
+## For phase TB2.1 (3 Nov 2026)
+
+- Worktree `/Volumes/Crucial/Tatva/.wt-track-b` on branch `track-b/tb2-room-analysis` from `main` at `b2a99d2`.
+- Contracts (`packages/contracts/src/ai.ts`): `AiCapabilitiesSetting`; A25 schemas `RoomPhotoCheckRequest`, `RoomPhotoCheck`, `CreateRoomAnalysis`, `PatchRoomAnalysis`, `RoomAnalysisEdits`; `RoomAnalysis` and its JSON schema `ROOM_ANALYSIS_JSON_SCHEMA`; one reason list `RoomPhotoRefusal` and `RoomPhotoWarning`; error details for the existing `AI_PHOTO_REFUSED` and `AI_PHOTO_UNCLEAR`. CHANGELOG under "Unreleased (track B, part 2)". New schemas only.
+- OpenAPI: nothing to register yet. MB-8 never added the A24 AI routes to the OpenAPI document, so A24 and A25 are registered together when the A25 routes exist (TB2.2 and TB2.3). The drift test stays green.
+- Seed `020_tb2_ai_capabilities.sql`: `ai.capabilities` all false; `p1` prompts for the four capabilities, all inactive, each stating the instruction hierarchy and the 68.13 "never says" list. Only `room_analysis/p1` has a schema (equal to the contract, checked by a test); the other three are `{}` until their contracts (TB-3, TB-5). No migration.
+- Settings key `aiCapabilities` appended to `apps/api/src/modules/settings/keys.ts`.
+- `promptVersion()` reads the active prompt only (D-TB-15). Test first: `apps/api/test/ai.e2e.test.ts` "prompt version" failed before the fix (recorded `p1`, expected `0.0.0-skeleton`) and passes after.
+- `docs/ai/capability-specs.md`: four entries, 18 fields each, all PROPOSED; provider and model "pending OD-03", cost guard "pending OD-08". Pointer row added under AM-058 in `21-AI-MOODBOARD-PLAN/14_IMPLEMENTATION_BACKLOG.md`; `14/09` not edited.
+- Tests run (targeted, not the full `pnpm check`, which runs once at the end of TB2.4): contracts 112 passed (new file 10); db migrator 85 passed (settings 61; four new seed 020 tests); api `ai.e2e` 18 passed. Typecheck green for contracts, db and api; lint and Prettier clean on changed files.
+- Nothing switched on.

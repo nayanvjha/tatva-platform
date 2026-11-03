@@ -461,3 +461,17 @@ Records every contract change with date and reason (08 §1.18).
 - `ScreenId` accepts the `DS` prefix for the design studio screens DS-01 to DS-05.
 - `Measurement.on_site_confirmed` (optional): tape, laser and scan measurements are `site_verified` only
   with it; the API recomputes `state` on save (D-TB-03).
+
+## Unreleased (track B, part 2: room analysis on the fake adapter; version set at merge)
+
+- `AiCapabilitiesSetting`: setting `ai.capabilities` with `room_analysis`, `design_brief`, `room_redesign`
+  and `moodboard`, all false (seed 020, D-TB-10).
+- Batch A25 schemas (routes arrive in TB2.2 and TB2.3): `RoomPhotoCheckRequest`, `RoomPhotoCheck`
+  (`ok` or `warn` with reasons), `CreateRoomAnalysis`, `PatchRoomAnalysis`, `RoomAnalysisEdits`.
+- `RoomAnalysis` output: no measurement field; `refusal` is `person`, `document` or `not_a_room`; soft
+  warnings in `warnings` (D-TB-13, differs from the MB-9 draft at `22/10:146`).
+- One reason list: `RoomPhotoRefusal` and `RoomPhotoWarning` (D-TB-12). Error details for the existing
+  `AI_PHOTO_REFUSED` (`RoomPhotoRefusedDetails`) and `AI_PHOTO_UNCLEAR` (`RoomPhotoUnclearDetails`:
+  `still_checking`, `warnings_not_accepted`); no new error code.
+- New schemas only; no existing response shape changes (D-FO-06). The AI routes (A24 and A25) are not in
+  the OpenAPI document yet: MB-8 never registered A24, so both are registered with the A25 routes.

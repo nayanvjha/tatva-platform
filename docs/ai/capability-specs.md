@@ -1,0 +1,106 @@
+# AI capability specs (the 18-field form)
+
+The four homeowner AI capabilities in the 18-field form of `TATVA-DOCS/14-MVP-DEFINITION/09-TATVA-MVP-AI-SPEC.md` section 3. Written 3 Nov 2026 in Track B Part 2, phase TB2.1 (D-TB-09). `14/09` is not edited (its owner, W1, merges these when the founder approves a list; backlog AM-058).
+
+**Status: every entry is PROPOSED.** No capability is approved for members: MVP-D-003 (which capabilities ship) and OD-03 (provider and region) are not signed. Every capability is off (`features.ai` false, every `ai.capabilities` key false, seed 020) and runs only on the fake adapter (D-MB8-01). "Pending" names the decision that fills the field.
+
+Values quoted from code are from `main` plus this branch: seeds `014_mb8_ai_settings.sql` and `020_tb2_ai_capabilities.sql`, `packages/contracts/src/ai.ts`, `packages/ai/src/validate.ts`, `apps/api/src/modules/ai/gateway.service.ts`. Values marked PROPOSED in those seeds stay PROPOSED here.
+
+---
+
+## 1. Room analysis (`room_analysis`, capability 02)
+
+| Field | Content |
+|---|---|
+| Feature | Read my room: reads one photo of a room and lists what is visible (room type, furniture, colours, current style, lighting) |
+| Purpose | Gives a homeowner a starting description of their own room without typing, as the first step of a brief, a moodboard or a redesign (MB-9 capability 02, AM-060; screens AI-01 to AI-03) |
+| Input | One photo uploaded as a private file with purpose `ai_input`: JPEG, PNG or WebP (HEIC converted on the phone), at most 12,582,912 bytes, shortest edge at least 640 px (`ai.intake`). Request bodies `RoomPhotoCheckRequest {file_id}` then `CreateRoomAnalysis {file_id, accept_warnings?}` |
+| Context | That one photo only. No other photo, board, conversation, profile or account data |
+| Model | Pending OD-03. Today `fake-vision-1` on the fake adapter (`ai.routes`). Proposed in the KB: Claude Haiku 5.5 (`29-KNOWLEDGE-BASE/02_TATVA_AI/AI_MODEL_RESEARCH.md`, PROPOSED) |
+| Provider | Pending OD-03. Today `fake`, region `local`, no data leaves India (`data_left_india` false) |
+| Prompt | `room_analysis/p1`, owner CTO, inactive (seed 020). States the instruction hierarchy and the 68.13 "never says" list. The skeleton `0.0.0-skeleton` is recorded on runs until a prompt is activated (D-TB-15) |
+| Output schema | `RoomAnalysis` (contracts): `room_type` (or null), `room_type_confidence`, `visible_furniture` (up to 12 slugs), `palette` (2 to 6 hex), `current_style` (up to 2), `lighting` (up to 3), `notes` (up to 4, 120 characters each), `refusal` (person, document, not_a_room or null), `warnings`, `contains_text`, `contains_document`, `flags.injection_suspected`. No measurement field. Stored as JSON schema in `ai_prompts.schema`; a test keeps it equal to the contract |
+| Validation | Schema check, then the generic business rules (no price, rate, measurement, "best", guarantee, buildability claim; `validate.ts`), then the room-analysis hook that rejects any number with a unit in `notes` and ends the run `blocked_policy` (D-TB-14, built in TB2.3). One stricter regeneration on a schema failure only |
+| Human review | The person reviews and corrects the reading on AI-03 (`PATCH /ai/room-analysis/{runId}`, stored as `output.user_edits`). Nothing is sent to anyone else from this capability |
+| Fallback | "Manual room entry" on AI-03: the person picks the room type and chips by hand. Refusals and failures always offer this path |
+| Cost guard | Pending OD-08 (no `ai.limits`, no monthly envelope seeded). Today: one active run per person, dedupe of identical input within 10 minutes, kill switch `ai.kill_switch`, paused list `ai.paused_capabilities` |
+| Rate limit | Per user: L-41 `ai.write` 20 a minute, L-40 `ai.read` 120 a minute (PROPOSED, seed 014). Routes need a session, so there is no per-IP bucket |
+| Privacy | Consent `ai_processing` before the first photo and before any camera or photo permission. PII stripped from text before any call. Photos with a person are refused and deleted. Notice text pending counsel (`[COUNSEL]`, MVP-D-032). Input photos deleted 7 days after the run (`ai.retention_days`, PROPOSED) |
+| Provenance | One `ai_runs` row per run: provider, model, region, prompt version, input hash, consent version, cost, latency. The intake check writes its own row with `params.stage = 'intake'`, never counted as a use (D-TB-21) |
+| Logging | Ids, status, token counts, cost in paise, latency, error codes. Never the photo, file name or note text in application logs |
+| Failure state | AI-02: nine check results, Uploading, Reading, Long reading, Upload failed, Reading failed, Offline queued. AI-03: Unclear photo, Partial, Reading failed, Blocked by policy, Photo deleted. AI-01: Service paused |
+| Evaluation | `apps/api/test/ai/eval/analysis-v1.json` (TB2.3, D-TB-19) with the five injection cases of MB-9 section 10 item 4 on the fake. The 100 labelled real photos and the real-adapter run are TB-4 (labelling plan `29-KNOWLEDGE-BASE/04_DATA_AND_TRAINING/DATASET_REQUIREMENTS.md` section 7; pass criteria `21-AI-MOODBOARD-PLAN/12` section 5) |
+
+## 2. Design brief (`design_brief`, capability 03)
+
+| Field | Content |
+|---|---|
+| Feature | Write my brief: turns a homeowner's short answers into a structured brief they can send to a professional |
+| Purpose | Helps a homeowner explain the job clearly before the first message (MB-9 capability 03; screen AI-05) |
+| Input | Room type, up to 2 styles, needs (at most 600 characters), must-keep (at most 300), optional budget band and timeline from fixed lists, optional room analysis run and board (MB-9 `POST /ai/briefs`). Built in TB-3 |
+| Context | The answers, the chosen analysis run and the chosen board only |
+| Model | Pending OD-03. Today `fake-text-1` |
+| Provider | Pending OD-03. Today `fake`, region `local` |
+| Prompt | `design_brief/p1`, owner CTO, inactive (seed 020). Copies the budget band and timeline exactly, or writes "Not stated". Schema `{}` until the `Brief` contract lands in TB-3 |
+| Output schema | `Brief` (MB-9 draft, `22/10` section 8.2): eight sections (summary, room today, direction, must keep, needs, budget band, timeline, up to 6 questions for the professional). Not in contracts yet |
+| Validation | Schema, generic business rules, and a hook that asserts budget band and timeline equal the input or "Not stated" |
+| Human review | The homeowner edits the draft and confirms in a dialog before it is sent; the brief locks after sending |
+| Fallback | The homeowner writes the brief by hand in the same sections |
+| Cost guard | Pending OD-08; same guards as room analysis today |
+| Rate limit | L-41 20 a minute per user (PROPOSED) |
+| Privacy | Consent `ai_processing`; PII stripped from free text; budget bands only when MVP-D-043 supplies them |
+| Provenance | `ai_runs` row as above; versions kept in `output.versions` |
+| Logging | As room analysis; never the answers' text |
+| Failure state | AI-05 states (loading by section, failed, rejected by validation, locked) |
+| Evaluation | `eval/brief/v1` (MB-9 T09, 12 scenarios PROPOSED, injection included); golden briefs set C in the KB labelling plan |
+
+## 3. Room redesign (`room_redesign`, capability 01)
+
+| Field | Content |
+|---|---|
+| Feature | Redesign my room: makes 2 to 4 concept images of the person's own room in a chosen style, keeping windows, doors and the camera position |
+| Purpose | Lets a homeowner see a direction before talking to a professional (MB-9 capability 01; screen AI-04) |
+| Input | One checked room photo, a style, keep list (windows and doors always), intensity (refresh, rework, reimagine), 2 to 4 concepts, optional reference board |
+| Context | The photo, its analysis run and the reference board only |
+| Model | Pending OD-03 and the paid pilot (D-29, `D-MB9-PILOT-01`). Today `fake-image-1` |
+| Provider | Pending OD-03 and the pilot result |
+| Prompt | `room_redesign/p1`, owner CTO, inactive (seed 020); per provider family after the pilot. Schema `{}` (outputs are images) |
+| Output schema | Image outputs in `ai_run_outputs`, private `ai_output` files with the AI tag |
+| Validation | Structure check against the input photo, policy check, "Made with AI" tag and "Not to scale" line on every output |
+| Human review | The homeowner keeps or discards each concept; nothing is published; AI images never reach Ideas, portfolios, profiles or the web |
+| Fallback | Browse Ideas by style; message a professional |
+| Cost guard | Pending OD-08 and the pilot budget |
+| Rate limit | L-41 20 a minute per user (PROPOSED) |
+| Privacy | Consent `ai_processing`; photos with people refused; unkept outputs deleted after 30 days (`ai.retention_days`, PROPOSED) |
+| Provenance | `ai_runs` row plus `params.instruction_hash` (sha256 of the rendered instruction, never the text) |
+| Logging | As above; never images or instruction text |
+| Failure state | AI-04 states (partial, failed, cancelled, rejected) |
+| Evaluation | `eval/redesign/v1` pilot (50 consented photos, blind rating; MB-9 T11). Stays off unless the pilot passes |
+
+## 4. Moodboard (`moodboard`, capability 04)
+
+| Field | Content |
+|---|---|
+| Feature | Make a moodboard: proposes colours, materials and a furniture direction as words and swatches, saved as a board |
+| Purpose | Turns a brief, a room reading or a redesign into something the homeowner can collect against (MB-9 capability 04; screen AI-06) |
+| Input | One of: a brief run, an analysis run, a redesign run |
+| Context | That one run's output only |
+| Model | Pending OD-03. Today `fake-text-1` |
+| Provider | Pending OD-03. Today `fake`, region `local` |
+| Prompt | `moodboard/p1`, owner CTO, inactive (seed 020). Schema `{}` until the `Moodboard` contract lands in TB-5 |
+| Output schema | `Moodboard` (MB-9 draft): 4 to 6 colours with names, 2 to 5 materials, 2 to 4 furniture directions, one line. No generated images (OD-09) |
+| Validation | Schema, generic business rules (no brand, product or price) |
+| Human review | The homeowner swaps items and chooses to save; the saved board carries `made_with_ai` |
+| Fallback | Build a board by hand from Ideas |
+| Cost guard | Pending OD-08 |
+| Rate limit | L-41 20 a minute per user (PROPOSED) |
+| Privacy | Consent `ai_processing`; text only |
+| Provenance | `ai_runs` row; swaps are child runs |
+| Logging | As above |
+| Failure state | AI-06 states |
+| Evaluation | `eval/moodboard/v1` (MB-9 T13) |
+
+## Open
+
+- MVP-D-003, OD-03, OD-08, OD-09, MVP-D-043 and counsel's notice text (MVP-D-032) fill the pending fields.
+- The `Brief` and `Moodboard` contracts and their prompt schemas are TB-3 and TB-5.

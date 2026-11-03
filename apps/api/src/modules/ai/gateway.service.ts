@@ -251,10 +251,11 @@ export class AiGatewayService {
     return { runId, replayed: false };
   }
 
+  /** The active prompt only; a newer inactive row (seed 020 `p1`) is never picked (D-TB-15). */
   private async promptVersion(capability: AiCapability): Promise<string> {
     const rows = await this.db.sql<{ version: string }[]>`
-      SELECT version FROM ai_prompts WHERE capability = ${capability}::ai_capability
-       ORDER BY active DESC, created_at DESC LIMIT 1`;
+      SELECT version FROM ai_prompts WHERE capability = ${capability}::ai_capability AND active
+       LIMIT 1`;
     return rows[0]?.version ?? '0.0.0-skeleton';
   }
 
