@@ -1,0 +1,65 @@
+# TB2.4 (MB-9 T06): read my room. A homeowner opens Design with AI, starts from a room photo,
+# agrees to AI processing before any permission prompt, chooses a photo from the library, sees the
+# photo check, uses the photo, waits for the reading, corrects the room and removes one piece of
+# furniture. Written, not run: the app is never run on the laptop (founder rule, 24 Oct 2026); the
+# founder walks the same steps on the iPhone (TB2.5 walk TB2-01 to TB2-16).
+#
+# Run (on a machine with a simulator, against staging with `features.ai` and
+# `ai.capabilities.room_analysis` on, every `ai.routes` entry `fake` (D-TB-17), signed in as a
+# homeowner who has not given AI consent, and `ok.png` from apps/api/test/ai/fixtures/ in the
+# simulator's photo library):
+#   maestro test -e PHONE=9000000002 -e CODE=<the test code, never committed> \
+#     apps/mobile/.maestro/ai-room-analysis.yaml
+appId: in.tatva.app.development
+env:
+  METRO: http%3A%2F%2F127.0.0.1%3A8081
+---
+- runFlow: subflows/launch-dev-client.yaml
+- tapOn: 'Get started'
+- tapOn: 'Mobile number'
+- inputText: '${PHONE}'
+- tapOn: 'Send code'
+- inputText: '${CODE}'
+- extendedWaitUntil:
+    visible: 'Discover'
+    timeout: 20000
+# AI-01: the start card. First use opens the consent sheet before anything leaves the phone.
+- tapOn: 'Canvas'
+- tapOn: 'Design with AI'
+- extendedWaitUntil:
+    visible: 'Before we use AI'
+    timeout: 15000
+- tapOn: 'Agree and continue'
+- tapOn: 'Start from a room photo'
+# AI-02: nothing has asked for a permission yet.
+- assertVisible: 'Photograph one room'
+- assertVisible: 'Two walls and the floor in view'
+- tapOn: 'Choose from photos'
+- tapOn:
+    index: 0
+    id: 'PXGGridLayout-Info'
+    optional: true
+- extendedWaitUntil:
+    visible: 'This photo works.'
+    timeout: 30000
+- tapOn: 'Use this photo'
+- extendedWaitUntil:
+    visible: 'Reading the room'
+    timeout: 10000
+# AI-03: the reading with the AI tag, the "Test answer" tag and no sizes.
+- extendedWaitUntil:
+    visible: 'What we can see'
+    timeout: 60000
+- assertVisible: 'Made with AI'
+- assertVisible: 'Test answer'
+- assertVisible:
+    text: ".*We don't measure rooms, so there are no sizes here.*"
+# Correct the room, then remove one piece and let the 4 s undo pass.
+- tapOn: 'Living room'
+- assertVisible: 'Which room is this?'
+- tapOn: 'Study'
+- tapOn: 'Coffee table'
+- assertVisible: 'Removed Coffee table.'
+- waitForAnimationToEnd:
+    timeout: 5000
+- assertVisible: 'Edited by you'

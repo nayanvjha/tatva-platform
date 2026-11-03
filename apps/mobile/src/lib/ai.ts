@@ -4,6 +4,8 @@ import {
   AiRunOutput,
   AiStatus,
   ConsentResult,
+  RoomPhotoCheck,
+  type PatchRoomAnalysis,
   type AiCapability,
   type AiRunsQuery,
   type AiRunSummary,
@@ -15,7 +17,7 @@ import {
 import { IdempotencyKeys } from '@tatva/core';
 import { useCallback, useEffect, useState } from 'react';
 import { z } from 'zod';
-import { api } from './api';
+import { api, ApiError } from './api';
 import { readCache, writeCache } from './offline-cache';
 
 /**
@@ -23,7 +25,8 @@ import { readCache, writeCache } from './offline-cache';
  * the AI processing consent, which is the `ai_processing` purpose on its own notice through the
  * existing `/me/consents` flow (D-MB8-04). Every A24 route except `GET /ai/status` answers 503
  * `AI_DISABLED` while `features.ai` is off; the app never calls them then, because the `ai` route
- * group is not registered (AC-1). No route here creates a run: MB-9's capability screens do.
+ * group is not registered (AC-1). Batch A25 (TB-2): the room photo check, the room reading and its
+ * corrections, for AI-02 and AI-03.
  */
 
 const NoContent = z.undefined();
@@ -40,6 +43,7 @@ export const AI_PURPOSE = 'ai_processing';
 
 const reportKeys = new IdempotencyKeys();
 const consentKeys = new IdempotencyKeys();
+const roomKeys = new IdempotencyKeys();
 
 function runsPath(q: AiRunsQuery = {}): string {
   const params: string[] = [`limit=${q.limit ?? 50}`];
@@ -83,6 +87,49 @@ export const aiApi = {
       method: 'POST',
       body,
       schema: BoardSaved,
+    }),
+  /** AI-02: the photo check on an uploaded `ai_input` photo (200 ok or warn; 422 refusals). */
+  checkRoomPhoto: (fileId: string) =>
+    api.request('/ai/room-photos', {
+      method: 'POST',
+      body: { file_id: fileId },
+      schema: RoomPhotoCheck,
+      idempotencyKey: roomKeys.keyFor(`room-photo:${fileId}`),
+      screenId: 'AI-02',
+    }),
+  /** AI-02: starts the reading; 202 with the queued run. */
+  readRoom: async (fileId: string, acceptWarnings: boolean) => {
+    const action = `room-analysis:${fileId}:${acceptWarnings}`;
+    const run = await api.request('/ai/room-analysis', {
+      method: 'POST',
+      body: { file_id: fileId, ...(acceptWarnings ? { accept_warnings: true } : {}) },
+      schema: AiRun,
+      idempotencyKey: roomKeys.keyFor(action),
+      screenId: 'AI-02',
+    });
+    roomKeys.release(action);
+    return run;
+  },
+  /** AI-02 "Stop uploading": the half-made file record goes at once (J-15 would purge it later). */
+  removeFile: (id: string) =>
+    api.request(`/files/${enc(id)}`, { method: 'DELETE', schema: NoContent, screenId: 'AI-02' }),
+  /** AI-03: whether the room photo still exists (404 once deleted: "Photo deleted"). */
+  fileGone: async (id: string) => {
+    try {
+      await api.request(`/files/${enc(id)}/status`, { schema: z.unknown(), screenId: 'AI-03' });
+      return false;
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 404) return true;
+      throw err;
+    }
+  },
+  /** AI-03: the person's corrections, kept in `output.user_edits`. */
+  correctRoom: (runId: string, body: PatchRoomAnalysis) =>
+    api.request(`/ai/room-analysis/${enc(runId)}`, {
+      method: 'PATCH',
+      body,
+      schema: AiRun,
+      screenId: 'AI-03',
     }),
   /** Answers 503 `AI_DISABLED` until MB-9 adds the message kinds (D-MB8-10). */
   share: (id: string, body: ShareAiOutput) =>
@@ -198,4 +245,13 @@ export const AI_UNDO_MS = 4_000;
 /** Rewrites the offline copy after a change, so an offline read matches what the screen showed. */
 export function rememberAiRuns(runs: AiRunSummary[]): void {
   writeCache(AI_RUNS_CACHE, { data: runs, next_cursor: null });
+}
+
+/** The offline copy of one room reading (AI-03 "Offline, cached"). */
+export const roomRunCacheKey = (id: string) => `ai:room:${id}`;
+
+/** "Test answer" shows while every region is the fake adapter's `local` (D-TB-17). */
+export function isTestAnswer(status: AiStatus | null): boolean {
+  const r = status?.data_processing_regions ?? [];
+  return r.length === 1 && r[0] === 'local';
 }

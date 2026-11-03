@@ -14,6 +14,8 @@ import { space } from '@/theme';
 import { AIConsentSheet } from './AIConsentSheet';
 import { AIStatePanel } from './AIStatePanel';
 import { HUB, type AiStateAction, type AiStateName } from './copy';
+import { START } from './room-copy';
+import { RoomStartCard } from './RoomStartCard';
 import { UsageMeter } from './UsageMeter';
 import { useAiConsent } from './useAiConsent';
 
@@ -25,8 +27,10 @@ function leave() {
 /**
  * AI-01 Design with AI, the shell (prompt 66.1, prompt 09 section 9): the hub frame with the
  * headline, the state panel host, the UsageMeter, the "My AI designs" entry and the honesty note.
- * The capability cards start hidden: MB-9 wires each behind its own flag. On first use the
- * AIConsentSheet opens; "Not now" leaves the declined state with its manual path.
+ * The capability cards start hidden: each shows behind its own switch. "Start from a room photo"
+ * (TB2.4) shows while `room_analysis` is enabled, and stays visible but says why while offline or
+ * paused. On first use the AIConsentSheet opens; "Not now" leaves the declined state with its
+ * manual path, and tapping the card reopens the sheet before anything leaves the phone.
  */
 export function AiHub() {
   const { state: auth } = useAuth();
@@ -74,6 +78,14 @@ export function AiHub() {
   }
 
   const live = status?.capabilities.room_redesign;
+  const reading = status?.capabilities.room_analysis;
+  const showStart =
+    role === 'homeowner' && !suspended && (!!reading?.enabled || (!!status?.paused && !!reading));
+  const startReason = offline ? START.offline : status?.paused ? START.paused : null;
+  function onStart() {
+    if (needsConsent) consent.openFirstUse();
+    else router.push('/ai/room-photo');
+  }
   const designsTitle = role === 'professional' ? HUB.myDesignsPro : HUB.myDesigns;
 
   return (
@@ -107,6 +119,8 @@ export function AiHub() {
         />
       ) : null}
       {panel ? <AIStatePanel state={panel} role={role} onAction={onAction} /> : null}
+
+      {showStart ? <RoomStartCard onPress={onStart} disabledReason={startReason} /> : null}
 
       <UsageMeter status={live} kind={role === 'professional' ? 'drafts' : 'designs'} />
 

@@ -30,6 +30,9 @@ export const ROUTE_SCREENS: Readonly<Record<string, string | null>> = {
   'ai/history': 'AI-10',
   // The link for one AI design lands in AI-10 (A1, D-A1-26).
   'ai/designs/[id]': 'AI-10',
+  // TB2.4: the room photo and the reading of it.
+  'ai/room-photo': 'AI-02',
+  'ai/room/[id]': 'AI-03',
   'app/update': 'A-16',
   'boards/[id]/edit': 'B-03',
   'boards/[id]': 'B-02',
