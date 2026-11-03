@@ -22,6 +22,7 @@ export * from './boards';
 export * from './canvas';
 export * from './ideas';
 export * from './studio';
+export * from './canvas-feed';
 export * from './content';
 export * from './ai';
 export * from './admin-ops';

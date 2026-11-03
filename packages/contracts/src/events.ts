@@ -468,8 +468,8 @@ export const SERVER_EVENT_PROPS = {
       locality_id: id.nullable(),
       is_new_conversation: z.boolean(),
       attachment_count: count,
-      /** A2 (D-A2-05): set only when M-03 was opened from an idea (C-02). */
-      origin: z.enum(['idea']).optional(),
+      /** A2 (D-A2-05): set only when M-03 was opened from an idea (C-02) or a design (ST-02, D-TC-16). */
+      origin: z.enum(['idea', 'studio_design']).optional(),
     })
     .strict(),
   /** P9: a message was stored (a replay does not fire). No body, length or content flag. */

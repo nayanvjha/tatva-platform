@@ -87,6 +87,25 @@ export class IdeasService {
   }
 
   async list(actor: Actor | undefined, query: IdeasQuery): Promise<IdeaList> {
+    const page = await this.feedPage(actor, query, { scope: 'ideas', studioCategory: null });
+    return {
+      data: page.rows.map((r) => this.toIdea(r)),
+      next_cursor: page.next,
+      meta: page.meta,
+    };
+  }
+
+  /**
+   * One page of the published Ideas feed: the rows, the next cursor and the meta. `GET /ideas`
+   * (scope `ideas`) and the one Canvas feed (scope `canvas`, TC-2 D-TC-09 to D-TC-11) share it, so
+   * order, page size and cursor keys are the same for equal filters; the scope keeps the two routes'
+   * cursors apart, and only the Canvas feed may add a Studio category.
+   */
+  async feedPage(
+    actor: Actor | undefined,
+    query: IdeasQuery,
+    opts: { scope: 'ideas' | 'canvas'; studioCategory: string | null },
+  ): Promise<{ rows: IdeaRow[]; next: string | null; meta: IdeaList['meta'] }> {
     await this.assertOn();
     const key = this.cursorKey;
     // Locally the key may be unset (D-P8-54); deployed environments refuse to boot without it.
@@ -111,7 +130,8 @@ export class IdeasService {
     // "widened from" input, so later pages continue the whole feed and never widen again.
     const hashFor = (applied: FeedScope | null, widenedFrom: FeedScope | null = null) =>
       inputHash({
-        scope: 'ideas',
+        scope: opts.scope,
+        ...(opts.studioCategory ? { studio_category: opts.studioCategory } : {}),
         ...filters,
         ...(applied ? { prefs: applied } : {}),
         ...(widenedFrom ? { widened_from: widenedFrom } : {}),
@@ -146,7 +166,13 @@ export class IdeasService {
       this.db.db.transaction(async (tx) => {
         await tx.execute(FEED_WORK_MEM);
         return (await tx.execute(
-          feedQuery(filters, viewer, after, limit, s),
+          feedQuery(
+            opts.studioCategory ? { ...filters, studioCategory: opts.studioCategory } : filters,
+            viewer,
+            after,
+            limit,
+            s,
+          ),
         )) as unknown as IdeaRow[];
       });
     let rows = await run(applied);
@@ -187,8 +213,8 @@ export class IdeasService {
       cursor_depth: depth,
     });
     return {
-      data: page.map((r) => this.toIdea(r)),
-      next_cursor: next,
+      rows: page,
+      next,
       meta: {
         thin_supply: thin,
         styles_active: active?.active === true && !thin,

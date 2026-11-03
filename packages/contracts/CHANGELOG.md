@@ -482,3 +482,13 @@ Records every contract change with date and reason (08 §1.18).
 - New schemas only; no existing response shape changes (D-FO-06). The AI routes (A24 and A25) are not in
   the OpenAPI document yet: MB-8 never registered A24, and TB-2 did not register A25. Registering both is
   a Track B follow-up (B-BL-03).
+
+## Unreleased (track C, part 2)
+
+- `GET /canvas/feed` (D-TC-09 to D-TC-11): `CanvasFeedQuery` (the `IdeasQuery` fields plus
+  `studio_category`), `CanvasFeedItem` (`{ kind: 'idea', idea }` or `{ kind: 'design', design }`) and
+  `CanvasFeedList` (`data`, `next_cursor`, and the Ideas `meta`). New route and shapes only; `GET /ideas`,
+  `Idea`, `IdeaList` and the Studio shapes are unchanged (D-FO-06).
+- `CreateConversation.origin` and the `enquiry_created` event accept `studio_design` beside `idea`
+  (D-TC-16). A request and event enum widening; no response shape changes.
+

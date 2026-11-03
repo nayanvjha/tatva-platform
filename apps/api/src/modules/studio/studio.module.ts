@@ -8,5 +8,7 @@ import { StudioService } from './studio.service';
   imports: [IdeasModule],
   controllers: [StudioController],
   providers: [StudioService],
+  // The one Canvas feed maps designs with it (TC-2, D-TC-10).
+  exports: [StudioService],
 })
 export class StudioModule {}

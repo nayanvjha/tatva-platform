@@ -116,6 +116,7 @@ describe('openapi', () => {
       '/boards/{id}/items/{itemId}',
       '/boards/{id}/shares',
       '/boards/{id}/shares/{shareId}',
+      '/canvas/feed',
       '/conversations',
       '/conversations/{id}',
       '/conversations/{id}/decline',

@@ -46,3 +46,33 @@
   `infra/load/README.md` updated; backlog C-BL-01 closed.
 - Not pushed. Next: TC2.2, the one-feed route.
 
+## For phase TC2.2 (3 Nov 2026)
+
+- New route `GET /api/v1/canvas/feed` (D-TC-09) in a new module `apps/api/src/modules/canvas`
+  (controller, service, module; appended to `FEATURE_MODULES` after `StudioModule`). Optional auth;
+  member bucket `L-CANVAS` (the `ideas_member_per_min` setting) and guest per-IP bucket `L-CANVAS-G`
+  (`ideas_guest_per_ip_min`); 404 unless `features.canvas` and `features.studio` are on.
+- Replace rule (D-TC-10): `IdeasService.list` is now a thin wrapper over a shared `feedPage(actor,
+  query, { scope, studioCategory })`; `GET /ideas` calls it with scope `ideas` and no Studio category,
+  so its SQL, cursor hash and response are as before. The Canvas route calls it with scope `canvas`,
+  then `StudioService.withDesigns` reads published designs for the page's photo ids in one query
+  (`designsForPhotosQuery`) and swaps each match in place.
+- `studio_category` (D-TC-11): an optional `studioCategory` on `IdeaFilters` adds an `EXISTS` on a
+  published `idea` design in that active category; only the Canvas route sets it; it is in the cursor
+  hash; an unknown or inactive slug is 400 `VALIDATION_FAILED` on `studio_category`
+  (`StudioService.assertCategory`, now shared with `GET /studio/designs`).
+- Contracts (`packages/contracts/src/canvas-feed.ts`, new): `CanvasFeedQuery`, `CanvasFeedItem`,
+  `CanvasFeedList`; OpenAPI `registerCanvasFeed`; regenerated document (stable on a second run).
+  The board editor's `canvas.ts` is untouched (a first write to that name was restored from git before
+  any commit). `CreateConversation.origin` and `enquiry_created.origin` accept `studio_design`
+  (D-TC-16). CHANGELOG under "Unreleased (track C, part 2)".
+- Tests: new `canvas-feed.e2e.test.ts` (9): same photos and order as `GET /ideas` at limits 2, 3 and 20
+  with designs in place and no photo twice; `GET /ideas` data equals the feed read back; Studio
+  category filter and its refusals; nine ineligibility reasons hide photo and design; a hidden design
+  shows its plain photo; cursor scopes, forgery and changed filters refused; blocks both ways; both
+  switches; one `idea_impression` per page. With the module removed, 8 of 9 fail. Conversations: a new
+  case for `studio_design`. Route coverage gains the route (195). Results: the API files that read
+  Ideas, Studio, boards, discovery, design, conversations and analytics (27 files) 319 passed;
+  contracts 102 passed; typecheck, eslint and prettier clean.
+- Not pushed. Next: TC2.3, Studio search.
+

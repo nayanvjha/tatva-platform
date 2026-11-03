@@ -23,7 +23,10 @@ import { FEED_WORK_MEM } from '../ideas/ideas.query';
 import { IdeasService } from '../ideas/ideas.service';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
+import type { IdeaRow } from '../ideas/ideas.query';
 import {
+  designsForPhotosQuery,
+  type DesignForPhotoRow,
   studioCategoriesQuery,
   studioCategoryExistsQuery,
   studioDetailQuery,
@@ -85,16 +88,7 @@ export class StudioService {
       rooms: [...new Set(query.room ?? [])].sort(),
       styles: [...new Set(query.style ?? [])].sort(),
     };
-    if (filters.category) {
-      const found = (await this.db.db.execute(
-        studioCategoryExistsQuery(filters.category),
-      )) as unknown as unknown[];
-      if (found.length === 0) {
-        throw new ApiError('VALIDATION_FAILED', {
-          fields: [{ field: 'category', rule: 'unknown' }],
-        });
-      }
-    }
+    if (filters.category) await this.assertCategory(filters.category, 'category');
     // The cursor is bound to the normalised filters, so a cursor from one filter set cannot
     // continue another (400 INVALID_CURSOR).
     const hash = inputHash({ scope: 'studio', ...filters });
@@ -153,6 +147,38 @@ export class StudioService {
     return { ...this.toDesign(row), colours, related: related.map((r) => this.toDesign(r)) };
   }
 
+  /** An active Studio category with this slug, or 400 VALIDATION_FAILED naming the field. */
+  async assertCategory(slug: string, field: string): Promise<void> {
+    const found = (await this.db.db.execute(
+      studioCategoryExistsQuery(slug),
+    )) as unknown as unknown[];
+    if (found.length === 0) {
+      throw new ApiError('VALIDATION_FAILED', { fields: [{ field, rule: 'unknown' }] });
+    }
+  }
+
+  /**
+   * The one Canvas feed (D-TC-10): each Ideas row with a published design becomes that design, in
+   * place; the others stay plain ideas. One lookup for the whole page.
+   */
+  async withDesigns(
+    rows: readonly IdeaRow[],
+  ): Promise<({ kind: 'idea'; row: IdeaRow } | { kind: 'design'; design: StudioDesign })[]> {
+    const found =
+      rows.length === 0
+        ? []
+        : ((await this.db.db.execute(
+            designsForPhotosQuery(rows.map((r) => r.idea_id)),
+          )) as unknown as DesignForPhotoRow[]);
+    const byPhoto = new Map(found.map((d) => [d.design_image_id, d]));
+    return rows.map((row) => {
+      const d = byPhoto.get(row.idea_id);
+      return d
+        ? { kind: 'design' as const, design: this.toDesign({ ...row, ...d }) }
+        : { kind: 'idea' as const, row };
+    });
+  }
+
   /** The view's two windows need the Ideas sort memory (D-MB4-08), local to the transaction. */
   private read(query: ReturnType<typeof studioDetailQuery>): Promise<StudioRow[]> {
     return this.db.db.transaction(async (tx) => {
@@ -171,7 +197,7 @@ export class StudioService {
     await this.db.db.transaction((tx) => this.events.write(tx, who, 'studio_feed_served', props));
   }
 
-  private toDesign(r: StudioRow): StudioDesign {
+  toDesign(r: StudioRow): StudioDesign {
     const published =
       r.design_published_at instanceof Date
         ? r.design_published_at

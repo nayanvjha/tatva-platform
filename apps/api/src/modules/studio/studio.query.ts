@@ -134,6 +134,38 @@ export function studioDetailQuery(id: string, viewer: string | null): SQL {
       LEFT JOIN file_features ff ON ff.file_id = i.file_id`;
 }
 
+/**
+ * The published `idea` designs (in active categories) over a page of photos, for the one Canvas feed
+ * (D-TC-10). At most one per photo (`studio_designs_image_uq`). The photos are already eligible and
+ * already pass the viewer's blocks: they come from the Ideas feed page.
+ */
+export function designsForPhotosQuery(photoIds: readonly string[]): SQL {
+  return sql`
+    SELECT d.portfolio_image_id AS design_image_id, d.id AS design_id, d.title AS design_title,
+           d.summary AS design_summary, d.is_seed AS design_is_seed,
+           d.published_at AS design_published_at, d.published_at::text AS design_published_k,
+           c.slug::text AS category_slug, c.name AS category_name
+      FROM studio_designs d
+      JOIN studio_categories c ON c.id = d.category_id AND c.status = 'active'
+     WHERE d.status = 'published' AND d.source_kind = 'idea' AND d.published_at IS NOT NULL
+       AND d.portfolio_image_id IN (${sql.join(
+         photoIds.map((id) => sql`${id}::uuid`),
+         sql`, `,
+       )})`;
+}
+
+export type DesignForPhotoRow = Pick<
+  StudioRow,
+  | 'design_id'
+  | 'design_title'
+  | 'design_summary'
+  | 'design_is_seed'
+  | 'design_published_at'
+  | 'design_published_k'
+  | 'category_slug'
+  | 'category_name'
+> & { design_image_id: string };
+
 /** Active categories in their order. */
 export const studioCategoriesQuery = sql`
   SELECT slug::text AS slug, name, descriptor FROM studio_categories
