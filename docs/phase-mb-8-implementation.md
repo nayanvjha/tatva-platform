@@ -1,6 +1,6 @@
 # Phase MB-8 (AI-ready architecture): implementation record
 
-Branch `mb-8-ai-foundation` on top of MB-7 (`a569093`), which contains `main` at `47ab6fc`. Prompt: `TATVA-DOCS/22-MOODBOARD-ROADMAP-PROMPTS/09_AI_READY_ARCHITECTURE_PROMPT.md`. Built 26 and 27 October 2026; not merged, not on staging. Fake adapter only (D-MB8-01).
+Branch `mb-8-ai-foundation` on top of MB-7 (`a569093`), which contains `main` at `47ab6fc`. Prompt: `TATVA-DOCS/22-MOODBOARD-ROADMAP-PROMPTS/09_AI_READY_ARCHITECTURE_PROMPT.md`. Built 26 and 27 October 2026; merged into `main` at `53b38aa` (D-P14-77) and on staging since (corrected 3 Nov 2026 in TB2.0). Fake adapter only (D-MB8-01).
 
 ## Scope
 
