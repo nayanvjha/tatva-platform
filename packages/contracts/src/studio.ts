@@ -147,3 +147,160 @@ export const StudioSearchResult = z
   })
   .strict();
 export type StudioSearchResult = z.infer<typeof StudioSearchResult>;
+
+// ---------------------------------------------------------------------------------------------
+// Staff curation (TC-2, TC2.4; D-TC-14, D-TC-22 to D-TC-25). Admin realm only. Lists page by
+// number with a total, as the staff Ideas list does (D-TC-22). Every write needs X-Action-Reason.
+// ---------------------------------------------------------------------------------------------
+
+const isoInstant = z.iso.datetime({ offset: false });
+const page = z.coerce.number().int().min(1).max(1000).default(1);
+
+export const StudioDesignStatus = z.enum(['draft', 'published', 'hidden']);
+export type StudioDesignStatus = z.infer<typeof StudioDesignStatus>;
+/** The `style_status` values a Studio category moves through: draft, active, retired. */
+export const StudioCategoryStatus = z.enum(['draft', 'active', 'inactive']);
+export type StudioCategoryStatus = z.infer<typeof StudioCategoryStatus>;
+
+/** One design in the console: its card, its category, whether its photo is still in Ideas. */
+export const AdminStudioDesign = z
+  .object({
+    id,
+    status: StudioDesignStatus,
+    title: z.string(),
+    summary: z.string().nullable(),
+    category: z
+      .object({ id, slug: z.string(), name: z.string(), status: StudioCategoryStatus })
+      .strict(),
+    portfolio_image_id: id,
+    /** False when the photo has left Ideas; members then never see the design (D-TC-21). */
+    eligible: z.boolean(),
+    project_title: z.string(),
+    professional_name: z.string().nullable(),
+    room_type: RoomType.nullable(),
+    is_seed: z.boolean(),
+    /** Set on the first publish only; a re-publish after a hide keeps its place. */
+    published_at: isoInstant.nullable(),
+    updated_at: isoInstant,
+  })
+  .strict();
+export type AdminStudioDesign = z.infer<typeof AdminStudioDesign>;
+
+export const AdminStudioDesignsQuery = z
+  .object({ status: StudioDesignStatus.optional(), category: slug.optional(), page })
+  .strict();
+export type AdminStudioDesignsQuery = z.infer<typeof AdminStudioDesignsQuery>;
+
+export const AdminStudioDesignList = z
+  .object({
+    data: z.array(AdminStudioDesign),
+    total: z.number().int().min(0),
+    page: z.number().int().min(1),
+    /** Designs in each status, under the category filter only (for the tab counts). */
+    counts: z
+      .object({
+        draft: z.number().int().min(0),
+        published: z.number().int().min(0),
+        hidden: z.number().int().min(0),
+      })
+      .strict(),
+  })
+  .strict();
+export type AdminStudioDesignList = z.infer<typeof AdminStudioDesignList>;
+
+/** A photo in Ideas with no design yet: what "Add from Ideas" offers. */
+export const AdminStudioCandidate = z
+  .object({
+    portfolio_image_id: id,
+    project_title: z.string(),
+    professional_name: z.string().nullable(),
+    room_type: RoomType.nullable(),
+    caption: z.string().nullable(),
+    published_at: isoInstant,
+  })
+  .strict();
+export type AdminStudioCandidate = z.infer<typeof AdminStudioCandidate>;
+
+export const AdminStudioCandidatesQuery = z.object({ room: RoomType.optional(), page }).strict();
+export type AdminStudioCandidatesQuery = z.infer<typeof AdminStudioCandidatesQuery>;
+
+export const AdminStudioCandidateList = z
+  .object({
+    data: z.array(AdminStudioCandidate),
+    total: z.number().int().min(0),
+    page: z.number().int().min(1),
+  })
+  .strict();
+export type AdminStudioCandidateList = z.infer<typeof AdminStudioCandidateList>;
+
+const designTitle = z.string().trim().min(3).max(80);
+const designSummary = z.string().trim().min(1).max(280).nullable();
+
+/** `POST /admin/studio/designs`: a draft over one photo in Ideas. */
+export const CreateStudioDesign = z
+  .object({
+    portfolio_image_id: id,
+    title: designTitle,
+    summary: designSummary.optional(),
+    category_slug: slug,
+  })
+  .strict();
+export type CreateStudioDesign = z.infer<typeof CreateStudioDesign>;
+
+/** `PATCH /admin/studio/designs/{id}`: at least one field. */
+export const UpdateStudioDesign = z
+  .object({ title: designTitle, summary: designSummary, category_slug: slug })
+  .partial()
+  .strict()
+  .refine((b) => Object.keys(b).length > 0, { message: 'Nothing to change' });
+export type UpdateStudioDesign = z.infer<typeof UpdateStudioDesign>;
+
+/** One category in the console, with how many designs use it. */
+export const AdminStudioCategory = z
+  .object({
+    id,
+    slug: z.string(),
+    name: z.string(),
+    descriptor: z.string().nullable(),
+    room_types: z.array(RoomType),
+    status: StudioCategoryStatus,
+    sort_order: z.number().int(),
+    designs_count: z.number().int().min(0),
+    published_count: z.number().int().min(0),
+    updated_at: isoInstant,
+  })
+  .strict();
+export type AdminStudioCategory = z.infer<typeof AdminStudioCategory>;
+
+export const AdminStudioCategoryList = z.object({ data: z.array(AdminStudioCategory) }).strict();
+export type AdminStudioCategoryList = z.infer<typeof AdminStudioCategoryList>;
+
+const categoryName = z.string().trim().min(2).max(40);
+const categoryDescriptor = z.string().trim().min(1).max(200).nullable();
+const categoryRooms = z.array(RoomType).max(STUDIO_PAGE.max_rooms);
+const sortOrder = z.number().int().min(0).max(10_000);
+
+/** `POST /admin/studio/categories`: a draft; members see it only once a Super admin publishes it. */
+export const CreateStudioCategory = z
+  .object({
+    slug: slug.max(60),
+    name: categoryName,
+    descriptor: categoryDescriptor.optional(),
+    room_types: categoryRooms.default([]),
+    sort_order: sortOrder.optional(),
+  })
+  .strict();
+export type CreateStudioCategory = z.infer<typeof CreateStudioCategory>;
+
+/** `PATCH /admin/studio/categories/{id}`: at least one field. */
+export const UpdateStudioCategory = z
+  .object({
+    name: categoryName,
+    descriptor: categoryDescriptor,
+    room_types: categoryRooms,
+    sort_order: sortOrder,
+  })
+  .partial()
+  .strict()
+  .refine((b) => Object.keys(b).length > 0, { message: 'Nothing to change' });
+export type UpdateStudioCategory = z.infer<typeof UpdateStudioCategory>;

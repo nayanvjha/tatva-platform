@@ -131,6 +131,46 @@ const idea = (n: number, title: string, excludedAt: string | null) => ({
   tags: [{ tag_id: id(n + 300), name: 'Island', kind: 'feature', source: 'professional' }],
   excluded_at: excludedAt,
 });
+// TC2.4 Studio console fixtures.
+const studioCategory = (
+  n: number,
+  slug: string,
+  name: string,
+  status: 'draft' | 'active' | 'inactive',
+  counts: [number, number],
+) => ({
+  id: id(n),
+  slug,
+  name,
+  descriptor: null,
+  room_types: slug === 'pooja-corners' ? ['pooja'] : ['living'],
+  status,
+  sort_order: n,
+  designs_count: counts[0],
+  published_count: counts[1],
+  updated_at: '2026-11-03T05:00:00.000Z',
+});
+const studioDesign = (
+  n: number,
+  title: string,
+  status: 'draft' | 'published' | 'hidden',
+  extra: Record<string, unknown> = {},
+) => ({
+  id: id(n),
+  status,
+  title,
+  summary: null,
+  category: { id: id(71), slug: 'living-rooms', name: 'Living rooms', status: 'active' },
+  portfolio_image_id: id(n + 100),
+  eligible: true,
+  project_title: 'Courtyard bungalow',
+  professional_name: 'Kavya Interiors',
+  room_type: 'living',
+  is_seed: false,
+  published_at: status === 'draft' ? null : '2026-11-01T05:00:00.000Z',
+  updated_at: '2026-11-03T05:00:00.000Z',
+  ...extra,
+});
 const removal = (n: number, kind: string, extra: Record<string, unknown> = {}) => ({
   id: id(n),
   target_kind: 'file',
@@ -250,6 +290,40 @@ const READS: Record<string, unknown> = {
   },
   '/api/v1/admin/ideas?state=excluded&page=1': {
     data: [idea(52, 'Bathroom in DLF Phase 5', '2026-10-21T05:00:00.000Z')],
+    total: 1,
+    page: 1,
+  },
+  '/api/v1/admin/studio/categories': {
+    data: [
+      studioCategory(71, 'living-rooms', 'Living rooms', 'active', [2, 1]),
+      studioCategory(72, 'pooja-corners', 'Pooja corners', 'active', [1, 1]),
+      studioCategory(73, 'courtyards', 'Courtyards', 'draft', [0, 0]),
+    ],
+  },
+  '/api/v1/admin/studio/designs?page=1': {
+    data: [
+      studioDesign(81, 'Lime plaster living room', 'draft'),
+      studioDesign(82, 'Carved pooja niche', 'published', {
+        category: { id: id(72), slug: 'pooja-corners', name: 'Pooja corners', status: 'active' },
+        room_type: 'pooja',
+      }),
+      studioDesign(83, 'Cane bench corner', 'draft', { eligible: false }),
+    ],
+    total: 3,
+    page: 1,
+    counts: { draft: 2, published: 1, hidden: 0 },
+  },
+  '/api/v1/admin/studio/candidates?page=1': {
+    data: [
+      {
+        portfolio_image_id: id(91),
+        project_title: 'Kitchen in Sector 56',
+        professional_name: 'Sharma Woodworks',
+        room_type: 'kitchen',
+        caption: 'Olive shutters',
+        published_at: '2026-10-30T05:00:00.000Z',
+      },
+    ],
     total: 1,
     page: 1,
   },

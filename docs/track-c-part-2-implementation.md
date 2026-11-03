@@ -108,3 +108,68 @@
   eslint and prettier clean; OpenAPI stable on a second run.
 - Not pushed. Next: TC2.4, the curation console.
 
+
+## For phase TC2.4: curation API and console pages (3 Nov 2026)
+
+Decisions: D-TC-14 as planned, plus D-TC-22 (page numbers, not cursors, in the console lists),
+D-TC-23 (admin routes stay open while `features.studio` is off), D-TC-24 (curation states and the
+publish and retire rules), D-TC-25 (who renames a live category). All REVIEW.
+
+Routes (admin realm, `apps/api/src/modules/admin-content/studio-admin.controller.ts` and
+`studio-admin.service.ts`, registered in `AdminContentModule`):
+
+| Method and path | Roles | Reason |
+|---|---|---|
+| GET `/admin/studio/designs?status&category&page` | ops, support, super_admin | none |
+| GET `/admin/studio/candidates?room&page` | ops, support, super_admin | none |
+| POST `/admin/studio/designs` | ops, super_admin | R |
+| PATCH `/admin/studio/designs/:id` | ops, super_admin | R |
+| POST `/admin/studio/designs/:id/publish` | ops, super_admin | C1 |
+| POST `/admin/studio/designs/:id/hide` | ops, super_admin | C2 |
+| GET `/admin/studio/categories` | ops, support, super_admin | none |
+| POST `/admin/studio/categories` | ops, super_admin | R |
+| PATCH `/admin/studio/categories/:id` | ops, super_admin (live rename: super_admin) | R |
+| POST `/admin/studio/categories/:id/publish` | super_admin | C1 |
+| POST `/admin/studio/categories/:id/retire` | super_admin | C2 |
+
+- Every write is one transaction with one `audit_log` row (`studio.design.create`, `.update`, `.publish`,
+  `.hide`; `studio.category.create`, `.update`, `.publish`, `.retire`) carrying the reason. Titles and
+  names are redacted by the existing audit rule; category, status and order are kept.
+- Every design write rebuilds `search_text` with `studio_search_text(id)`; a category rename rebuilds it
+  for every design in the category.
+- Publish sets `published_at` only the first time. The category row is share-locked during a publish so
+  a retire cannot pass between the check and the write.
+- Error codes added: `STUDIO_IDEA_NOT_ELIGIBLE` 422, `STUDIO_DESIGN_EXISTS` 409,
+  `STUDIO_CATEGORY_NOT_FOUND` 404, `STUDIO_CATEGORY_EXISTS` 409, `STUDIO_CATEGORY_NOT_ACTIVE` 409,
+  `STUDIO_CATEGORY_IN_USE` 409. A malformed id answers the matching not-found code.
+- Contracts: the admin shapes in `studio.ts`; the eleven paths in `openapi/studio-admin.ts` (the MB-6
+  styles routes were never documented; these are); route coverage +11.
+
+Pages (`apps/web/src/app/console/(app)/studio/`):
+
+- `page.tsx`: one page, three views by `?view=`: **Designs** (status tabs with counts, Edit, Publish,
+  Hide; "Photo left Ideas" or "Category not published" in place of Publish when it cannot go live),
+  **Add from Ideas** ("Make a design" with title, summary prefilled from the caption, category
+  suggested by room), **Categories** ("Add category", Edit with the room picker and order, Publish,
+  Retire; Retire is blocked with a line while published designs use it).
+- `columns.tsx`, `StudioDialogs.tsx`, `studio.module.css`, `loading.tsx`; `src/lib/studio-model.ts` for
+  labels and the server-answer lines (no raw codes shown).
+- Navigation: "Studio" in Platform after Styles, for Operations and Support (Support reads, no actions).
+
+Tests:
+
+- API `studio-admin.e2e.test.ts` (15): access by role and reason, open while the switch is off,
+  candidates, create and the refusals, publish seen at once in `/studio/designs`, `/canvas/feed`,
+  search and detail, edit rebuilding search, hide gone at once and re-publish keeping its place,
+  ineligible photo, list counts, categories create, publish, live rename, reorder, retire refused then
+  allowed. All 15 failed before the routes existed. No design in the file is written with SQL.
+- Web unit `studio-screens.test.tsx` (13), and the Support rail test updated for the new entry.
+- Playwright `e2e/studio.spec.ts` (7 tests, desktop and phone, 14 runs) over new stub fixtures; a refused
+  publish shows the line, never the code.
+- Shared guards updated: route coverage (+11 routes), the admin role matrix count (55 to 66; its 401,
+  403 and CSRF sweeps now include the new routes and pass), the Support rail test, contract paths.
+- Results: 12 API files (Studio, Studio search, canvas feed, MB-6 content, Ideas, Ideas search,
+  conversations, admin taxonomy, route coverage, role matrix, audit coverage, curation) 136 passed;
+  contracts 102 passed; web unit 276 passed; Playwright Studio 14 runs and MB-6 content specs passed;
+  API and web typecheck, eslint, token lint and prettier clean; OpenAPI stable on a second run.
+- Not pushed. Next: TC2.5, the app.

@@ -494,4 +494,12 @@ Records every contract change with date and reason (08 §1.18).
 - `POST /studio/search` (ST-03, D-TC-13): `StudioSearchFilters`, `StudioSearchBody` (text in the body only,
   as Ideas search) and `StudioSearchResult` (`StudioDesign` items, the interpreted chips, the residual
   text, the count). Server event `studio_search_results` (`result_count`, `chip_count`; never the text).
+- Studio curation, admin realm (D-TC-14, D-TC-22 to D-TC-25): `StudioDesignStatus`,
+  `StudioCategoryStatus`, `AdminStudioDesign`, `AdminStudioDesignsQuery`, `AdminStudioDesignList`
+  (with counts per status), `AdminStudioCandidate`, `AdminStudioCandidatesQuery`,
+  `AdminStudioCandidateList`, `CreateStudioDesign`, `UpdateStudioDesign`, `AdminStudioCategory`,
+  `AdminStudioCategoryList`, `CreateStudioCategory`, `UpdateStudioCategory`; eleven paths under
+  `/admin/studio/` in the OpenAPI document. Error codes `STUDIO_IDEA_NOT_ELIGIBLE` (422),
+  `STUDIO_DESIGN_EXISTS` (409), `STUDIO_CATEGORY_NOT_FOUND` (404), `STUDIO_CATEGORY_EXISTS` (409),
+  `STUDIO_CATEGORY_NOT_ACTIVE` (409), `STUDIO_CATEGORY_IN_USE` (409). New shapes only.
 

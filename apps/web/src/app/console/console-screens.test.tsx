@@ -93,7 +93,7 @@ describe('Console shell', () => {
     expect(out).toContain('Maintenance mode is on. App users see the maintenance screen.');
   });
 
-  it('role-filtered rail: Support sees the queues, People, Categories and Styles', () => {
+  it('role-filtered rail: Support sees the queues, People, Categories, Styles and Studio', () => {
     const labels = navFor('support').flatMap((g) => g.items.map((i) => i.label));
     expect(labels).toEqual([
       'Today',
@@ -104,6 +104,7 @@ describe('Console shell', () => {
       'People',
       'Categories',
       'Styles',
+      'Studio',
     ]);
     const today = navFor('ops')[0]!.items[0]!;
     expect(isCurrent(today, '/')).toBe(true);

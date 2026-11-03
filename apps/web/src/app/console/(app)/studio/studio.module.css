@@ -1,0 +1,17 @@
+/* The room picker in the Studio category dialogs: a labelled group of checkboxes in two columns. */
+.fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--tv-space-8) var(--tv-space-16);
+}
+.legend {
+  grid-column: 1 / -1;
+  padding: 0;
+  margin-bottom: var(--tv-space-8);
+  font-size: var(--tv-type-caption-size);
+  line-height: var(--tv-type-caption-line);
+  color: var(--tv-text-secondary);
+}
