@@ -15,6 +15,8 @@ import {
 } from '@nestjs/common';
 import {
   AiRunsQuery,
+  CreateRoomAnalysis,
+  PatchRoomAnalysis,
   ReportAiOutput,
   RoomPhotoCheckRequest,
   SaveAiOutputToBoard,
@@ -32,6 +34,7 @@ import { CurrentUser, type UserActor } from '../../common/access/current-user.de
 import { ApiError } from '../../common/errors/api-error';
 import { RateLimit } from '../../common/rate-limit/rate-limit.decorator';
 import { ZodPipe } from '../../common/validation/zod.pipe';
+import { RoomAnalysisService } from './capabilities/room-analysis';
 import { AiGatewayService } from './gateway.service';
 import { AiIntakeService } from './intake';
 import { AiRunsService } from './runs.service';
@@ -62,7 +65,8 @@ const AI_WRITE = {
 /**
  * Batch A24 (MB-8 T14, prompt 09 section 8.4). `GET /ai/status` always answers (with `enabled:
  * false` while `features.ai` is off); every other route answers 503 `AI_DISABLED` while it is off.
- * No route here creates a run: MB-9's capability endpoints call `AiGatewayService.createRun()`.
+ * Runs are created only by the capability routes below (batch A25), through
+ * `AiGatewayService.createRun()`.
  */
 @Controller('ai')
 export class AiController {
@@ -70,6 +74,7 @@ export class AiController {
     private readonly gateway: AiGatewayService,
     private readonly runs: AiRunsService,
     private readonly intake: AiIntakeService,
+    private readonly roomAnalysis: RoomAnalysisService,
   ) {}
 
   @Get('status')
@@ -193,5 +198,38 @@ export class AiController {
     @Body(new ZodPipe(RoomPhotoCheckRequest)) body: RoomPhotoCheckRequest,
   ): Promise<RoomPhotoCheck> {
     return this.intake.check(actor, body.file_id);
+  }
+
+  /**
+   * TB-2 room analysis (MB-9 T06): 202 with the queued run and a `Location` header. The photo must
+   * have passed the intake check; a warned photo needs `accept_warnings`. A repeat within 10 minutes
+   * replays the same run (gateway dedupe).
+   */
+  @Post('room-analysis')
+  @Access(HOMEOWNER)
+  @RateLimit(AI_WRITE)
+  @HttpCode(202)
+  async createRoomAnalysis(
+    @CurrentUser() actor: UserActor,
+    @Body(new ZodPipe(CreateRoomAnalysis)) body: CreateRoomAnalysis,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<AiRun> {
+    const { run, replayed } = await this.roomAnalysis.create(actor, body);
+    res.setHeader('Location', `/api/v1/ai/runs/${run.id}`);
+    if (replayed) res.setHeader('Idempotent-Replayed', 'true');
+    return run;
+  }
+
+  /** The person's corrections to a finished analysis, kept in `output.user_edits`. */
+  @Patch('room-analysis/:runId')
+  @Access(HOMEOWNER)
+  @RateLimit(AI_WRITE)
+  async correctRoomAnalysis(
+    @CurrentUser() actor: UserActor,
+    @Param('runId', uuid) runId: string,
+    @Body(new ZodPipe(PatchRoomAnalysis)) body: PatchRoomAnalysis,
+  ): Promise<AiRun> {
+    await this.gateway.assertEnabled();
+    return this.roomAnalysis.correct(actor, runId, body);
   }
 }

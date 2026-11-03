@@ -11,7 +11,14 @@ import {
   type StructuredRequest,
   type StructuredResult,
 } from '@tatva/contracts';
-import { redactForLog, validateOutput, type AiRegistry, type JsonSchema } from '@tatva/ai';
+import {
+  OUTPUT_HOOKS,
+  redactForLog,
+  validateOutput,
+  type AiRegistry,
+  type JsonSchema,
+  type ValidationOutcome,
+} from '@tatva/ai';
 import type { Storage } from '@tatva/storage';
 import type { Sql } from 'postgres';
 import { storeAiOutput } from '../media/ai-output';
@@ -121,7 +128,8 @@ function mapError(err: unknown): RunFailure {
  * fails over to the fallback only after that ladder, never retries a policy block, regenerates once
  * after a validation failure, checks cancellation between provider calls (finished concepts are
  * kept), respects per-call and total timeouts, records the provider actually used, and hands images
- * to `media/ai-output.ts`. Logs carry ids, tokens, cost, latency and codes only.
+ * to `media/ai-output.ts`. A capability output hook (`OUTPUT_HOOKS`, D-TB-14) blocks after the
+ * generic checks. Logs carry ids, tokens, cost, latency and codes only.
  */
 export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome> {
   const { sql } = deps;
@@ -401,7 +409,24 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
     let tokensIn = result.usage.tokens_in;
     let tokensOut = result.usage.tokens_out;
     await progress({ stage: 'validating' });
+    // The capability hook runs on any output that passed the schema (D-TB-14). Its issue ends the run
+    // `blocked_policy` with no regeneration, even when a generic rule also caught the same text.
+    const hook = OUTPUT_HOOKS[cap];
+    const hookBlocks = (output: unknown, v: ValidationOutcome) =>
+      !!hook && (v.ok || v.error_code === 'VALIDATION_REMOVED_CONTENT') && hook(output).length > 0;
+    const blocked = () =>
+      finish({
+        status: 'blocked_policy',
+        error_code: 'POLICY_BLOCKED',
+        provider: provider.name,
+        model: result.model_id,
+        region: result.region,
+        tokensIn,
+        tokensOut,
+        cost,
+      });
     let verdict = validateOutput(result.output, schema);
+    if (hookBlocks(result.output, verdict)) return blocked();
     if (!verdict.ok) {
       const stricter = { ...base, system: `${base.system}${STRICTER}` };
       ({ result, provider } = await call(stricter));
@@ -409,6 +434,7 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
       tokensIn += result.usage.tokens_in;
       tokensOut += result.usage.tokens_out;
       verdict = validateOutput(result.output, schema);
+      if (hookBlocks(result.output, verdict)) return blocked();
     }
     if (!verdict.ok) {
       return finish({

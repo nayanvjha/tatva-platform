@@ -97,7 +97,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm turbo run build --filter=@tatva/ai...
       # Every injection case rejected and nothing leaked in accepted outputs (prompt 09 AC-10).
-      - run: pnpm --filter @tatva/api exec vitest run test/ai/eval.test.ts
+      - run: pnpm --filter @tatva/api exec vitest run test/ai/eval.test.ts test/ai/analysis-eval.test.ts
       - run: node scripts/ai-eval.mjs fake apps/api/test/ai/dev/manifest.json .
       - uses: actions/upload-artifact@v4
         with:
