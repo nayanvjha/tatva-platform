@@ -14,6 +14,7 @@ import { StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppStatusGate } from '@/components/AppStatusGate';
+import { CrashScreen } from '@/components/CrashScreen';
 import { ToastProvider } from '@/components/Overlays';
 import { PushManager } from '@/components/notifications/PushManager';
 import { OfflineBanner } from '@/components/States';
@@ -106,5 +107,13 @@ function RootLayout() {
 }
 
 const styles = StyleSheet.create({ root: { flex: 1 } });
+
+/**
+ * expo-router renders this in place of the root layout and every screen below it when one throws
+ * while drawing. Without it a release build closes the app (the build 13 launch crash, 3 Nov).
+ */
+export function ErrorBoundary({ error, retry }: { error: Error; retry: () => Promise<void> }) {
+  return <CrashScreen error={error} onRetry={() => void retry()} />;
+}
 
 export default dsn ? Sentry.wrap(RootLayout) : RootLayout;
