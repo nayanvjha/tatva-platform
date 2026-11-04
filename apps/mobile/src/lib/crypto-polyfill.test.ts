@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { uuidV4 } from '@tatva/core';
 
 jest.mock('expo-crypto', () => ({
@@ -28,5 +30,39 @@ describe('crypto polyfill', () => {
       configurable: true,
       writable: true,
     });
+  });
+
+  it('is installed by the app entry before Expo Router loads any layout (build 13 launch crash)', () => {
+    const entry = readFileSync(join(__dirname, '../../index.ts'), 'utf8');
+    const imports = [...entry.matchAll(/^import '([^']+)';$/gm)].map((m) => m[1]);
+    expect(imports).toEqual(['./src/lib/crypto-polyfill', 'expo-router/entry']);
+    const pkg = JSON.parse(readFileSync(join(__dirname, '../../package.json'), 'utf8')) as {
+      main: string;
+    };
+    expect(pkg.main).toBe('index.ts');
+  });
+
+  it('lets analytics load with no Web Crypto: the session id is made on first use', () => {
+    const g = globalThis as { crypto?: unknown };
+    const original = g.crypto;
+    Object.defineProperty(globalThis, 'crypto', {
+      value: undefined,
+      configurable: true,
+      writable: true,
+    });
+    try {
+      expect(() =>
+        jest.isolateModules(() => {
+          // eslint-disable-next-line @typescript-eslint/no-require-imports -- isolateModules needs a synchronous load
+          require('./analytics');
+        }),
+      ).not.toThrow();
+    } finally {
+      Object.defineProperty(globalThis, 'crypto', {
+        value: original,
+        configurable: true,
+        writable: true,
+      });
+    }
   });
 });

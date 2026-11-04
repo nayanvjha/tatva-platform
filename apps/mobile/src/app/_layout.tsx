@@ -1,4 +1,4 @@
-// Must stay first: installs crypto for request ids before any module can call the API.
+// Also installed by index.ts, the app entry, which runs before Expo Router loads any layout.
 import '@/lib/crypto-polyfill';
 import { IBMPlexSans_400Regular, IBMPlexSans_500Medium } from '@expo-google-fonts/ibm-plex-sans';
 import { Spectral_500Medium } from '@expo-google-fonts/spectral';

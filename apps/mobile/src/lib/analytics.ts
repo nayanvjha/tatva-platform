@@ -20,7 +20,14 @@ import { api } from './api';
 export const EVENTS_PER_CALL = 20;
 export const FLUSH_AFTER_MS = 5_000;
 const ANON_KEY = 'tatva.analytics.anonymous_id.v1';
-const SESSION_ID = uuidV4();
+// Made on first use, not at import: Expo Router loads the tab layout (which imports this module)
+// before the root layout installs crypto, and a random id made at import time closed the app on
+// launch (build 13).
+let sessionId: string | null = null;
+function session(): string {
+  sessionId ??= uuidV4();
+  return sessionId;
+}
 
 let queue: ClientEvent[] = [];
 let timer: ReturnType<typeof setTimeout> | null = null;
@@ -74,7 +81,7 @@ export function track(
     occurred_at: new Date().toISOString(),
     ...(screenId ? { screen_id: screenId } : {}),
     platform: Platform.OS === 'ios' ? 'ios' : Platform.OS === 'android' ? 'android' : 'web',
-    client_session_id: SESSION_ID,
+    client_session_id: session(),
     props,
   });
   if (queue.length >= EVENTS_PER_CALL) void flushEvents();
