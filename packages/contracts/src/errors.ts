@@ -174,6 +174,8 @@ export const ERROR_STATUS = {
   LIBRARY_LICENCE_NOT_FOUND: 404,
   LIBRARY_CHANNEL_REFUSED: 422,
   LICENCE_IMMUTABLE: 409,
+  // TC3.4: the import job J-36 refused (`details.reason`, `LibraryImportRefusal`).
+  LIBRARY_IMPORT_REFUSED: 409,
 } as const;
 
 export type ErrorCode = keyof typeof ERROR_STATUS;

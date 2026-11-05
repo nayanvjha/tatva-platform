@@ -14,6 +14,7 @@ import {
   CreateLibraryLicence,
   CreateLibrarySource,
   LibraryAssetsQuery,
+  LibraryImportRequest,
   LibraryLicencesQuery,
   LibraryRelinkRequest,
   LibraryTransitionRequest,
@@ -25,6 +26,7 @@ import {
   type LibraryAsset,
   type LibraryAssetDetail,
   type LibraryAssetList,
+  type LibraryImportStarted,
   type LibraryLicence,
   type LibraryLicenceList,
   type LibrarySource,
@@ -37,12 +39,15 @@ import { ApiError } from '../../common/errors/api-error';
 import { ActionReason } from '../../common/http/action-reason';
 import { ZodPipe } from '../../common/validation/zod.pipe';
 import { LibraryAssetsService } from './library-assets.service';
+import { LibraryImportService } from './library-import.service';
 import { LibraryRecordsService } from './library-records.service';
 import { LibraryService } from './library.service';
 
 /** Every staff role reads, as the Studio curation reads (TC2.4); Operations and Super admins write. */
 const ALL = ['ops', 'support', 'super_admin'] as const;
 const OPS = ['ops', 'super_admin'] as const;
+/** The import job J-36 (D-TC-51): Super admins only. */
+const SUPER = ['super_admin'] as const;
 
 const assetId = new ParseUUIDPipe({
   exceptionFactory: () => new ApiError('LIBRARY_ASSET_NOT_FOUND'),
@@ -66,6 +71,7 @@ export class LibraryAdminController {
     private readonly library: LibraryService,
     private readonly records: LibraryRecordsService,
     private readonly assets: LibraryAssetsService,
+    private readonly imports: LibraryImportService,
   ) {}
 
   @Get('status')
@@ -219,5 +225,19 @@ export class LibraryAdminController {
     @Body(new ZodPipe(LibraryTransitionRequest)) body: LibraryTransitionRequest,
   ): Promise<LibraryAsset> {
     return this.assets.transition(staff, id, body.to_status, body.checklist, reason);
+  }
+
+  // Import (TC3.4) ---------------------------------------------------------------------------
+
+  /** Queues one J-36 run; refused in production and while `features.licensed_content` is off. */
+  @Post('import')
+  @HttpCode(202)
+  @Access({ realm: 'admin', auth: 'staff', staffRoles: SUPER })
+  startImport(
+    @CurrentStaff() staff: StaffActor,
+    @ActionReason('R') reason: string,
+    @Body(new ZodPipe(LibraryImportRequest)) body: LibraryImportRequest,
+  ): Promise<LibraryImportStarted> {
+    return this.imports.start(staff, body, reason);
   }
 }

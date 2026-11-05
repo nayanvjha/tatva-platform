@@ -100,6 +100,7 @@ describe('openapi', () => {
       '/admin/studio/library/assets/{id}/transition',
       '/admin/studio/library/assets/{id}/upload',
       '/admin/studio/library/assets/{id}/upload/complete',
+      '/admin/studio/library/import',
       '/admin/studio/library/licences',
       '/admin/studio/library/licences/{id}',
       '/admin/studio/library/sources',

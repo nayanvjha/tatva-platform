@@ -8,6 +8,8 @@ import {
   LibraryAssetDetail,
   LibraryAssetList,
   LibraryAssetsQuery,
+  LibraryImportRequest,
+  LibraryImportStarted,
   LibraryLicence,
   LibraryLicenceList,
   LibraryLicencesQuery,
@@ -251,6 +253,23 @@ export function registerLibrary(registry: OpenAPIRegistry, { error, requestIdHea
       ...write,
       404: error('LIBRARY_ASSET_NOT_FOUND'),
       409: error('LIBRARY_TRANSITION_REFUSED with details.missing'),
+    },
+  });
+  // TC3.4 (D-TC-51): the import job J-36, super admin only, fixture adapter only in this Part.
+  const started = registry.register('LibraryImportStarted', LibraryImportStarted);
+  registry.registerPath({
+    method: 'post',
+    path: `${base}/import`,
+    operationId: 'startLibraryImport',
+    summary:
+      'Queue one import run from a licensed provider (Super admin, reason R); refused in production and while features.licensed_content is off',
+    tags,
+    security: staff,
+    request: { headers: actionReason, body: json(LibraryImportRequest) },
+    responses: {
+      202: ok('The run was queued', started),
+      ...write,
+      409: error('LIBRARY_IMPORT_REFUSED with details.reason'),
     },
   });
 }

@@ -3,15 +3,17 @@ import {
   LibraryAsset,
   LibraryAssetDetail,
   LibraryAssetList,
+  LibraryImportStarted,
   LibraryLicence,
   LibrarySource,
   StudioDesignList,
 } from '@tatva/contracts';
 import { LIBRARY_HOLDER_USER_ID } from '@tatva/db';
-import { MEDIA_QUEUE } from '@tatva/storage';
+import { LIBRARY_IMPORT_JOB, libraryImportJobId, MEDIA_QUEUE } from '@tatva/storage';
 import { Queue } from 'bullmq';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { MAINTENANCE_JOBS } from '../src/infra/infra.module';
 import { LibraryAssetsService } from '../src/modules/library/library-assets.service';
 import { errorOf } from './conversations';
 import { createHarness, type Harness } from './harness';
@@ -739,5 +741,95 @@ describe('the library holder user (D-TC-52)', () => {
     const [holder] = await h.db.sql<{ status: string }[]>`
       SELECT status::text FROM users WHERE id = ${LIBRARY_HOLDER_USER_ID}`;
     expect(holder!.status).toBe('suspended');
+  });
+});
+
+describe('the import route (TC3.4, D-TC-51)', () => {
+  const body = (sourceId: string, licenceId: string) => ({
+    source_id: sourceId,
+    licence_id: licenceId,
+    queries: ['pooja room'],
+  });
+
+  it('is super admin only, takes a reason, and answers 409 LIBRARY_IMPORT_REFUSED while the switch is off', async () => {
+    await setting('features.licensed_content', { enabled: false });
+    const s = await source('licensed_provider', 'Import provider');
+    const l = await licence(s.id, {
+      licence_type: 'pixabay',
+      rights_holder: 'Pixabay contributors',
+      attribution_text: 'Image from Pixabay',
+    });
+    for (const who of ['ops', 'support'] as const) {
+      const res = await admin(who).write('post', '/import', body(s.id, l.id));
+      expect(res.status, who).toBe(403);
+      expect(errorOf(res.body).code).toBe('STAFF_ROLE_REQUIRED');
+    }
+    const noReason = await admin('super_admin').write('post', '/import', body(s.id, l.id), null);
+    expect(noReason.status).toBe(400);
+    const off = await admin('super_admin').write('post', '/import', body(s.id, l.id));
+    expect(off.status).toBe(409);
+    expect(errorOf(off.body)).toMatchObject({
+      code: 'LIBRARY_IMPORT_REFUSED',
+      details: { reason: 'licensed_content_off' },
+    });
+    const queue = h.app.get<Queue>(MAINTENANCE_JOBS);
+    const jobs = await queue.getJobs(['waiting', 'delayed', 'active']);
+    expect(jobs.filter((j) => j.name === LIBRARY_IMPORT_JOB)).toEqual([]);
+  });
+
+  it('with the switch on in the test, refuses unusable licences and queues one J-36 run otherwise', async () => {
+    const s = await source('licensed_provider', 'Import provider two');
+    const ok = await licence(s.id, {
+      licence_type: 'pixabay',
+      rights_holder: 'Pixabay contributors',
+      attribution_text: 'Image from Pixabay',
+    });
+    const hotlink = await licence(s.id, {
+      licence_type: 'unsplash',
+      rights_holder: 'Unsplash contributors',
+      attribution_text: 'Photo on Unsplash',
+      hotlink_only: true,
+    });
+    const agreement = await licence(s.id, {
+      licence_type: 'written-licence',
+      rights_holder: 'A studio',
+    });
+    const editorial = await source('tatva_editorial', 'Import editorial');
+    const tatva = await licence(editorial.id);
+    await setting('features.licensed_content', { enabled: true });
+    try {
+      for (const [b, reason] of [
+        [body(s.id, hotlink.id), 'licence_hotlink_only'],
+        [body(s.id, agreement.id), 'licence_type_not_allowed'],
+        [body(editorial.id, tatva.id), 'source_not_provider'],
+        [body(s.id, tatva.id), 'licence_source_mismatch'],
+      ] as const) {
+        const res = await admin('super_admin').write('post', '/import', b);
+        expect(res.status, reason).toBe(409);
+        expect(errorOf(res.body).details).toMatchObject({ reason });
+      }
+      const started = await admin('super_admin')
+        .write('post', '/import', { ...body(s.id, ok.id), cap: 5 })
+        .expect(202);
+      const runId = LibraryImportStarted.parse(started.body).run_id;
+      const queue = h.app.get<Queue>(MAINTENANCE_JOBS);
+      {
+        const job = await queue.getJob(libraryImportJobId(runId));
+        expect(job?.name).toBe(LIBRARY_IMPORT_JOB);
+        expect(job?.data).toEqual({
+          runId,
+          sourceId: s.id,
+          licenceId: ok.id,
+          queries: ['pooja room'],
+          cap: 5,
+          staffId: staffIds.super_admin,
+        });
+        expect(job?.opts.attempts).toBe(1);
+        await job?.remove();
+      }
+      expect(await audits('library.import_start', s.id)).toHaveLength(1);
+    } finally {
+      await setting('features.licensed_content', { enabled: false });
+    }
   });
 });

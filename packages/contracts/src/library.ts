@@ -436,3 +436,56 @@ export const LibraryImportSetting = z
   .object({ max_per_run: z.number().int().min(1).max(200) })
   .strict();
 export type LibraryImportSetting = z.infer<typeof LibraryImportSetting>;
+
+// ---------------------------------------------------------------------------------------------
+// The import job J-36 (TC3.4; D-TC-51). Super admin only. It refuses production always and refuses
+// while `features.licensed_content` is off; only a fixture adapter exists in this Part, so no
+// provider is ever called and no external image is ever fetched.
+// ---------------------------------------------------------------------------------------------
+
+/** Licence types an import may run under: the dry-run allowlist without the Tatva licences. */
+export const LIBRARY_IMPORT_LICENCES = [
+  'pixabay',
+  'pexels',
+  'unsplash',
+  'cc-by-4.0',
+  'cc-by-sa-4.0',
+  'cc0',
+  'pdm',
+] as const;
+
+/** Why an import was refused (`LIBRARY_IMPORT_REFUSED.details.reason`, and the J-36 run result). */
+export const LibraryImportRefusal = z.enum([
+  'production',
+  'licensed_content_off',
+  'source_not_found',
+  'source_not_provider',
+  'source_not_active',
+  'never_list',
+  'licence_not_found',
+  'licence_source_mismatch',
+  'licence_hotlink_only',
+  'licence_display_not_allowed',
+  'licence_commercial_not_allowed',
+  'licence_expired',
+  'licence_not_started',
+  'licence_type_not_allowed',
+  'no_adapter',
+  'pace',
+]);
+export type LibraryImportRefusal = z.infer<typeof LibraryImportRefusal>;
+
+/** `POST /admin/studio/library/import`: up to ten search terms; the cap never exceeds the setting. */
+export const LibraryImportRequest = z
+  .object({
+    source_id: id,
+    licence_id: id,
+    queries: z.array(z.string().trim().min(1).max(60)).min(1).max(10),
+    cap: z.number().int().min(1).max(200).optional(),
+  })
+  .strict();
+export type LibraryImportRequest = z.infer<typeof LibraryImportRequest>;
+
+/** 202: the run was queued; its result is the `library.import_run` audit row. */
+export const LibraryImportStarted = z.object({ run_id: id }).strict();
+export type LibraryImportStarted = z.infer<typeof LibraryImportStarted>;

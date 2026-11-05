@@ -15,6 +15,9 @@ import {
   LibraryContentKind,
   LibraryLicence,
   LibrarySource,
+  LIBRARY_IMPORT_LICENCES,
+  LibraryImportRefusal,
+  LibraryImportRequest,
 } from './library';
 import {
   LibraryDesign,
@@ -276,12 +279,14 @@ describe('content library admin bodies (TC3.2)', () => {
       LIBRARY_LICENCE_NOT_FOUND: ERROR_STATUS.LIBRARY_LICENCE_NOT_FOUND,
       LIBRARY_CHANNEL_REFUSED: ERROR_STATUS.LIBRARY_CHANNEL_REFUSED,
       LICENCE_IMMUTABLE: ERROR_STATUS.LICENCE_IMMUTABLE,
+      LIBRARY_IMPORT_REFUSED: ERROR_STATUS.LIBRARY_IMPORT_REFUSED,
     }).toEqual({
       LIBRARY_TRANSITION_REFUSED: 409,
       LIBRARY_SOURCE_NOT_FOUND: 404,
       LIBRARY_LICENCE_NOT_FOUND: 404,
       LIBRARY_CHANNEL_REFUSED: 422,
       LICENCE_IMMUTABLE: 409,
+      LIBRARY_IMPORT_REFUSED: 409,
     });
   });
 });
@@ -334,5 +339,38 @@ describe('the rights-first reader shapes (TC3.3, D-TC-46 to D-TC-48)', () => {
     const detail = LibraryDesignDetail.parse({ ...library, colours: [], related: [item] });
     expect(detail.related).toHaveLength(1);
     expect(LibraryDesignDetail.safeParse({ ...library, colours: [] }).success).toBe(false);
+  });
+});
+
+describe('the import request (TC3.4, D-TC-51)', () => {
+  const body = {
+    source_id: '00000000-0000-4000-8000-0000000000a1',
+    licence_id: '00000000-0000-4000-8000-0000000000a2',
+    queries: ['pooja room'],
+  };
+  it('takes one to ten short queries and an optional cap, nothing else', () => {
+    expect(LibraryImportRequest.parse(body).queries).toEqual(['pooja room']);
+    expect(LibraryImportRequest.safeParse({ ...body, queries: [] }).success).toBe(false);
+    expect(
+      LibraryImportRequest.safeParse({ ...body, queries: Array(11).fill('kitchen') }).success,
+    ).toBe(false);
+    expect(LibraryImportRequest.safeParse({ ...body, queries: ['x'.repeat(61)] }).success).toBe(
+      false,
+    );
+    expect(LibraryImportRequest.safeParse({ ...body, cap: 0 }).success).toBe(false);
+    expect(LibraryImportRequest.safeParse({ ...body, url: 'https://x.test' }).success).toBe(false);
+  });
+  it('allows only the provider licences, never a Tatva or agreement licence', () => {
+    expect([...LIBRARY_IMPORT_LICENCES]).toEqual([
+      'pixabay',
+      'pexels',
+      'unsplash',
+      'cc-by-4.0',
+      'cc-by-sa-4.0',
+      'cc0',
+      'pdm',
+    ]);
+    expect(LibraryImportRefusal.options).toContain('production');
+    expect(LibraryImportRefusal.options).toContain('licensed_content_off');
   });
 });

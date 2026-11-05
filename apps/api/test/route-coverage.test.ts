@@ -206,6 +206,7 @@ describe('route coverage', () => {
       'POST /api/v1/admin/studio/library/assets/:id/transition staff',
       'POST /api/v1/admin/studio/library/assets/:id/upload staff',
       'POST /api/v1/admin/studio/library/assets/:id/upload/complete staff',
+      'POST /api/v1/admin/studio/library/import staff',
       'POST /api/v1/admin/studio/library/licences staff',
       'POST /api/v1/admin/studio/library/sources staff',
       'POST /api/v1/admin/taxonomy/categories staff',

@@ -134,3 +134,40 @@ The rights-first reader and the app labels, on `track-c/tc3-content-library`. No
 - The "no longer available" state keeps its title and button and uses a library line ("withdrawn by its source") instead of "removed by its professional".
 
 **Left for TC3.4 and later:** J-12 calling `uploaded` to `metadata_pending`, J-35, J-34, J-36 (TC3.4); takedown hooks, bulk, duplicates, console and the pilot (TC3.5); a website page for a shared library design link; library designs in search (Phase 4) and the Canvas feed (TC3-Q2).
+
+## For phase TC3.4 (6 Nov 2026)
+
+Worker jobs for expiry, review and import, on `track-c/tc3-content-library`. Nothing pushed, merged or deployed; no `pnpm check` ran. No migration, seed or setting changed.
+
+**Worker:**
+- `content/library-moves.ts`: the worker's system moves. It reads the graph facts the way the API reads them, with the asset locked, asks `libraryTransition`, and writes the asset, the design hidden when leaving `published`, the library event, a system audit row and `library_asset_transitioned` (never forwarded; a create writes no server event, as in the API).
+- `content/library-expiry.ts`: J-35 `library-expiry-sweep`, hourly on `maintenance`. It runs whatever the switch says and uses one transaction per asset.
+- `content/licence-review.ts`: J-34, extended. Off, it still returns `{ skipped: 'disabled', held: 0 }`. On, it also sends `approved` and `published` assets on a licence past `review_due_at` to `under_review` (result `reviewed`).
+- `content/library-import.ts`: J-36 `j36-library-import`, on demand, one attempt. It has the `LibraryProvider` and `ProviderItem` interfaces and `FixtureProvider`, the only adapter. The deployed registry is empty, so a run passing every other gate ends `no_adapter`; no provider key is read.
+- `content/fingerprint-hold.ts`: `libraryTooSmall` (reason `too_small`) and `libraryDuplicates`.
+- `media/process-file.ts`: a `library_asset` file now ends `pending`, not `not_applicable`. Before this phase J-12 would have broken `files_not_moderated_ck` on any library file. Holds make it `flagged`, and after processing the asset moves `uploaded` to `metadata_pending` when the graph allows.
+- `main.ts`: J-35 is scheduled hourly, and J-35 and J-36 are handled with a media producer for J-12.
+- `@tatva/storage`: `LIBRARY_IMPORT_JOB`, `LibraryImportData`, `libraryImportJobId`.
+
+**API:** `library-import.service.ts` and `POST /admin/studio/library/import` (super admin, reason R, 202 `{ run_id }`). It refuses with 409 `LIBRARY_IMPORT_REFUSED` `details.reason` for production, the switch off, and an unusable source or licence. It writes `library.import_start` and queues J-36 with `attempts: 1`. Staff routes: 82.
+
+**Contracts:** `LibraryImportRequest`, `LibraryImportStarted`, `LibraryImportRefusal`, `LIBRARY_IMPORT_LICENCES`, error `LIBRARY_IMPORT_REFUSED`, the OpenAPI path (generated file updated) and the CHANGELOG.
+
+**Docs:** `docs/deploy.md` has the J-35, J-34 and J-36 lines, and lists `PIXABAY_API_KEY` and `OPENVERSE_TOKEN` as staging and local only, and not set.
+
+**Tests:**
+- **Worker:** `test/library-jobs.test.ts` adds 8. A socket guard fails the suite on any connection to a host other than this machine, and `fetch` is stubbed to fail, so neither a page URL nor any provider is reached. The full worker suite passes: 122 tests in 16 files.
+- **API:** 2 new route cases in `library.e2e.test.ts`. These pass: `library`, `route-coverage`, `event-coverage`, `admin-rbac-matrix` (count now 82) and `admin-audit-coverage`. API total 1,109, by addition.
+- **Contracts and storage:** contracts 174 (2 new); storage 7 (1 new).
+- Typecheck and lint are clean in worker, api, contracts and storage.
+
+**Where the build departs from the plan**
+- The item refusals the plan gives as "skip a known provider id" are counted as `duplicates`. A same-id repeat in one run or across runs is not stored. A sha256 match with a library or portfolio file, or a removed fingerprint, is stored with `quality.duplicate_of` (`removed:{id}` for a fingerprint), so the approve move refuses it until staff decide.
+- A pHash match is found by J-12 after processing, not by the import, because the import never decodes the image. It sets `quality.duplicate_of` the same way and writes `library.duplicate_suspected`.
+- An item whose stated licence differs from the licence row is skipped (`skipped`), never stored.
+- Imported assets take `content_kind` `editorial`, so they need the editorial minimum edge (1,600 px, PROPOSED).
+- The route also checks the source and licence before queueing, so most refusals reach staff at once. The worker checks every gate again, plus the adapter and the pace.
+- J-34 sends `approved` and `published` assets back to review. `expired` assets are left alone.
+- The pace counts the runs in the last hour that were not refused.
+
+**Left for TC3.5:** the removal hooks (`takedown_requested`, `removed`, rejection restore), bulk, the duplicates route (and a way for staff to clear `quality.duplicate_of`), the console pages ADM-30 to ADM-32 with the import form, and the staging pilot.

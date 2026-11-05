@@ -3,6 +3,8 @@ import { createDb } from '@tatva/db';
 import {
   CROP_RENDER_JOB,
   FIRST_REPLY_STATS_JOB,
+  LIBRARY_IMPORT_JOB,
+  type LibraryImportData,
   MEDIA_QUEUE,
   PROCESS_FILE_JOB,
   REMOVAL_PURGE_JOB,
@@ -54,6 +56,8 @@ import {
 } from './push/provider';
 import { FILE_PURGE_JOB, runFilePurge } from './media/purge-files';
 import { LICENCE_REVIEW_JOB, runLicenceReview } from './content/licence-review';
+import { LIBRARY_EXPIRY_JOB, runLibraryExpirySweep } from './content/library-expiry';
+import { runLibraryImport, type ProviderRegistry } from './content/library-import';
 import { runRemovalPurge } from './content/removal-purge';
 import { REMOVAL_SLA_SWEEP_JOB, runRemovalSlaSweep } from './content/removal-sla';
 import { PORTFOLIO_PURGE_JOB, runPortfolioPurge } from './media/purge-portfolio';
@@ -154,6 +158,8 @@ async function main(): Promise<void> {
     [REMOVAL_SLA_SWEEP_JOB, SCHEDULE.every15min],
     [BOARD_EXPORT_SWEEP_JOB, SCHEDULE.every15min],
     [LICENCE_REVIEW_JOB, SCHEDULE.daily],
+    // TC3.4 J-35: library expiry hourly, whatever the external switch (D-TC-50).
+    [LIBRARY_EXPIRY_JOB, SCHEDULE.hourly],
     [LEAD_ERASURE_JOB, SCHEDULE.daily],
     // P15: analytics retention (13 months; unlinked guest ids after 30 days).
     [ANALYTICS_RETENTION_JOB, SCHEDULE.daily],
@@ -167,6 +173,10 @@ async function main(): Promise<void> {
   // Fill the sitemap cache once at start, so the first crawl after a deploy needs no rebuild.
   await maintenance.add(SITEMAP_REFRESH_JOB, {}, { removeOnComplete: 100, removeOnFail: 500 });
 
+  // J-36 (D-TC-51): no provider adapter is wired in Track C Part 3 and no provider key is read, so
+  // every run that passes the other gates ends `no_adapter`. Tests use the fixture adapter only.
+  const libraryProviders: ProviderRegistry = new Map();
+  const mediaJobs = new Queue(MEDIA_QUEUE, { connection });
   const worker = new Worker(
     QUEUE.maintenance,
     async (job) => {
@@ -213,6 +223,32 @@ async function main(): Promise<void> {
       if (job.name === LICENCE_REVIEW_JOB) {
         const result = await runLicenceReview(db.sql);
         log.info({ job: job.name, ...result }, 'licence review sweep completed');
+        return result;
+      }
+      if (job.name === LIBRARY_EXPIRY_JOB) {
+        const result = await runLibraryExpirySweep(db.sql);
+        log.info({ job: job.name, ...result }, 'library expiry sweep completed');
+        return result;
+      }
+      if (job.name === LIBRARY_IMPORT_JOB) {
+        const result = await runLibraryImport(
+          {
+            sql: db.sql,
+            storage,
+            providers: libraryProviders,
+            env: {
+              APP_ENV: env.APP_ENV,
+              NODE_ENV: process.env.NODE_ENV,
+              RAILWAY_ENVIRONMENT_NAME: process.env.RAILWAY_ENVIRONMENT_NAME,
+            },
+            enqueueProcess: async (fileId) => {
+              await mediaJobs.add(PROCESS_FILE_JOB, { fileId }, { jobId: `j12-${fileId}` });
+            },
+            log,
+          },
+          job.data as LibraryImportData,
+        );
+        log.info({ job: job.name, ...result }, 'library import run finished');
         return result;
       }
       if (job.name === ANALYTICS_RETENTION_JOB) {
@@ -450,6 +486,7 @@ async function main(): Promise<void> {
     await aiQueue.close();
     await notifications.close();
     await maintenance.close();
+    await mediaJobs.close();
     await connection.quit();
     if (aiDb !== db) await aiDb.close();
     await db.close();

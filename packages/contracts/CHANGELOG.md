@@ -599,3 +599,9 @@ or later, D-TC-37).
   `LibraryDesignDetail`. `StudioContentLabel` gains `tatva_editorial` (D-TC-48).
 - Unchanged (D-FO-06): `StudioDesign`, `StudioDesignList`, `StudioDesignDetail`, `StudioSearchResult`,
   `CanvasFeedItem`, `CanvasFeedList` and `Idea`, and the routes that return them.
+- TC3.4 (6 November 2026): `POST /admin/studio/library/import` (super admin, reason R, 202
+  `LibraryImportStarted { run_id }`), in the OpenAPI document. Schemas `LibraryImportRequest`
+  (`source_id`, `licence_id`, `queries` 1 to 10 of up to 60 characters, optional `cap` 1 to 200),
+  `LibraryImportStarted`, `LibraryImportRefusal` (the reasons J-36 and the route give), constant
+  `LIBRARY_IMPORT_LICENCES` (the dry-run allowlist without the Tatva licences). Error code
+  `LIBRARY_IMPORT_REFUSED` (409, `details.reason`) (D-TC-51).
