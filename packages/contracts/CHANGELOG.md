@@ -558,7 +558,7 @@ Records every contract change with date and reason (08 §1.18).
   the board was made by the AI (it was always `shared` there). A value inside the existing enum; the
   owner's views are unchanged.
 
-## Unreleased (track C, part 3)
+## 0.46.0 (6 November 2026, content library, licence records and the rights-first Studio reader, Track C TC-3; version set at merge, D-TC-37)
 
 Content library, licence records and the rights-first reader (TC-3). The version is set at merge (0.45.0
 or later, D-TC-37).
