@@ -213,3 +213,35 @@ The `assets` list filters (status, channel, source, category, expiring within n 
 - The pilot guard checks the console and public hosts (`ADMIN_ORIGINS`, `PUBLIC_WEB_URL`) and `RAILWAY_ENVIRONMENT_NAME` as well as `APP_ENV`. It copies the sample photo `balcony-plants-view` (1,600 px long edge, the editorial minimum) from the repo, not from a staging sample file.
 
 **Left for TC3.6:** run `pnpm check` alone and record each package's count; confirm the staging `ADMIN_ORIGINS` and `PUBLIC_WEB_URL` hosts match the pilot guard before running the pilot; rebase, version (0.45.0 or later), merge, deploy, the pilot run, smoke, EAS update and the walk.
+
+## For phase TC3.6: merge, deploy, update and the walk (6 Nov 2026)
+
+- **Rebase** on main `52a2d1f` (TB-6 merged first with 0.45.0): changelog conflicts only, both sides
+  kept; no migration, seed or count of TB-6 overlaps (settings 67, staff routes 85). Contracts
+  **0.46.0** (`9368ea5`).
+- **Check after the rebase**, alone: format, lint and typecheck clean; contracts 177, core 227, db
+  151, worker 123, web 296, ai 43, design 31, storage 7, tokens 4; app 1,907 of 1,909 with
+  `discover-screens` and `portfolio-editor` timing out under load (90 of 90 alone); the API suite,
+  stopped by that failure, then ran alone: 1,128 tests in 106 files; scripts 22; app lint clean.
+- **Merge** `a1a30f5` (`--no-ff`, main checkout), pushed. CI green on `a1a30f5` (lint, typecheck,
+  test, build; web smoke; AI evaluation; secret scan; workflows); images green.
+- **Staging:** api, worker, web, edge and edge-admin SUCCESS; the api deploy logged `applied: 0030,
+  0031` and seeded `023_library_settings.sql`; `/healthz` 200; `STAGING_FEATURES` does not hold
+  `features.licensed_content`, so it stays off.
+- **Pilot:** `library-pilot` run once as the migration owner: asset
+  `5c1c1960-25c3-47a3-b819-45ce7040b63a` published, design `d7187e90-cdad-4a12-94b0-7d4ef5d4bdc1`, 5
+  moves. Found: the documented `sh -c '...'` form loses its command through `railway ssh` and exits 0
+  with no output; `docs/deploy.md` and the `cli.ts` comment now pass one quoted string.
+- **Smoke** (guest, then test number 9000000004 signed in once; code and token never printed):
+  `GET /studio/feed` 78 items, 77 idea designs and the pilot (`tatva_editorial`, seed, source "Tatva
+  editorial"); `GET /studio/library-designs/:id` 200 with the attribution "Photo for Tatva (staging
+  test image)"; the display, w800 and thumb images answer (302 to storage), the original 404; `GET
+  /studio/designs` (77), `GET /canvas/feed` (105) and `POST /studio/search` hold no library design
+  and keep their keys; `/admin/studio/library/assets` 401 for a guest and for a member; the import
+  route was not called; sign out 204. No staff account created.
+- **EAS Update** on channel preview, runtime 0.3.0, Android and iOS, from `e3f88ca` (main, which
+  also carries TB-7's merge): update group `b76aebe3-06e0-4a47-815f-1e77cf34da94`. No simulator.
+- **Walk:** `TATVA-DOCS/17-BUILD-ROADMAP/phases/WALK-TC3.md`, 12 steps (F-001 to F-012), F-009 to
+  F-012 "Needs your staff sign-in", tracker "Tatva content library walk",
+  https://claude.ai/artifact/PKLLzS9Qh7eZHFsydve81x (db, user, assets), probe mark round trip passed.
+  F-004 notes that the shared link has no web page yet.

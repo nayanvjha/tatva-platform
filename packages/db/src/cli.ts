@@ -16,8 +16,8 @@ import { applyStagingFeatures, sampleContentMode } from './sample-content/stagin
  *
  * `library-pilot` (TC3.5, D-TC-56) publishes the one Tatva-owned test design on staging. Run it on
  * the staging api service as the migration owner, as the pre-deploy command does
- * (`railway ssh --service api --environment staging -- sh -c 'DATABASE_URL=$MIGRATE_DATABASE_URL
- * node node_modules/@tatva/db/dist/cli.js library-pilot'`); everywhere else it refuses before any
+ * (`railway ssh --service api --environment staging -- 'DATABASE_URL="$MIGRATE_DATABASE_URL"
+ * node node_modules/@tatva/db/dist/cli.js library-pilot'`, one quoted string, see docs/deploy.md); everywhere else it refuses before any
  * write. It prints row ids and counts only.
  */
 async function main(): Promise<void> {
