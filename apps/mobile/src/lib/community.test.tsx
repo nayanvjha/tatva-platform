@@ -50,7 +50,7 @@ describe('useCommunityEnabled', () => {
   });
 
   it('defaults off on a network failure, then turns on when a later read answers', async () => {
-    mockRequest.mockRejectedValueOnce(new NetworkError('offline'));
+    mockRequest.mockRejectedValueOnce(new NetworkError('r', false));
     render(<Probe />);
     await waitFor(() => expect(mockRequest).toHaveBeenCalledTimes(1));
     expect(screen.getByTestId('probe')).toHaveTextContent('off - - waiting');
@@ -65,7 +65,7 @@ describe('useCommunityEnabled', () => {
     mockRequest.mockResolvedValueOnce({ enabled: true, foryou: false, web: false });
     render(<Probe />);
     await waitFor(() => expect(screen.getByTestId('probe')).toHaveTextContent('on - - loaded'));
-    mockRequest.mockRejectedValueOnce(new NetworkError('offline'));
+    mockRequest.mockRejectedValueOnce(new NetworkError('r', false));
     await act(async () => {
       await refreshCommunityStatus();
     });

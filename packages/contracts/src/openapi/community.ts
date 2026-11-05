@@ -1,7 +1,7 @@
 import type { OpenAPIRegistry, ResponseConfig } from '@asteasolutions/zod-to-openapi';
 import { CommunityStatus } from '../community';
 import { LibraryStatus } from '../library';
-import { z } from '../zod';
+import type { z } from '../zod';
 
 interface Helpers {
   error: (description: string) => ResponseConfig;
