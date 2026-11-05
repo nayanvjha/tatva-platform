@@ -31,6 +31,7 @@ import {
   type AiRunList,
   type AiRunOutput,
   type AiStatus,
+  type Message,
   type RoomPhotoCheck,
 } from '@tatva/contracts';
 import type { Response } from 'express';
@@ -177,8 +178,10 @@ export class AiController {
   }
 
   /**
-   * Validates, then answers 503 `AI_DISABLED` in this phase: the `ai_image` and `brief` message kinds
-   * arrive with MB-9 (prompt 09 section 8.4; no 501 anywhere, D-MB8-10).
+   * TB-3 (D-TB-29 to D-TB-32): a homeowner's done design brief is posted into one of their
+   * conversations as a `brief` card (201 with the message as this client reads it); the version sent
+   * is then locked. Every other run still answers 503 `AI_DISABLED` `share_not_available`: `ai_image`
+   * cards arrive with TB-5 (D-MB8-10, no 501 anywhere).
    */
   @Post('runs/:id/share')
   @Access(SESSION)
@@ -186,11 +189,19 @@ export class AiController {
   async share(
     @CurrentUser() actor: UserActor,
     @Param('id', uuid) id: string,
-    @Body(new ZodPipe(ShareAiOutput)) _body: ShareAiOutput,
-  ): Promise<never> {
+    @Body(new ZodPipe(ShareAiOutput)) body: ShareAiOutput,
+    @Headers('idempotency-key') key: string | undefined,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<Message> {
     await this.gateway.assertEnabled();
-    await this.runs.get(actor, id);
-    throw new ApiError('AI_DISABLED', { reason: 'share_not_available' });
+    const run = await this.runs.get(actor, id);
+    if (run.capability !== 'design_brief') {
+      throw new ApiError('AI_DISABLED', { reason: 'share_not_available' });
+    }
+    const result = await this.briefs.share(actor, id, body.conversation_id, key);
+    res.status(result.status);
+    if (result.replayed) res.setHeader('Idempotent-Replayed', 'true');
+    return result.body;
   }
 
   /**

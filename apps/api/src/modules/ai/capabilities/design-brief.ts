@@ -12,9 +12,11 @@ import {
   type PatchDesignBrief,
 } from '@tatva/contracts';
 import { type DbHandle } from '@tatva/db';
+import { sql } from 'drizzle-orm';
 import type { UserActor } from '../../../common/access/current-user.decorator';
 import { ApiError } from '../../../common/errors/api-error';
 import { DB } from '../../../infra/infra.module';
+import { ConversationsService } from '../../conversations/conversations.service';
 import { AiContextService } from '../context.service';
 import { AiGatewayService } from '../gateway.service';
 import { AiRunsService } from '../runs.service';
@@ -72,6 +74,7 @@ export class DesignBriefService {
     private readonly gateway: AiGatewayService,
     private readonly runs: AiRunsService,
     private readonly context: AiContextService,
+    private readonly conversations: ConversationsService,
   ) {}
 
   async create(
@@ -199,5 +202,44 @@ export class DesignBriefService {
       UPDATE ai_runs SET output = output || ${JSON.stringify({ versions })}::jsonb
        WHERE id = ${runId}`;
     return this.runs.get(actor, runId);
+  }
+
+  /**
+   * Shares the latest version into a conversation (D-TB-30): the card is a snapshot of that version,
+   * written with the message, and the version is marked sent (and so locked) in the same transaction.
+   * Sending a version that was already sent sends it again; its content cannot change.
+   */
+  async share(actor: UserActor, runId: string, conversationId: string, key: string | undefined) {
+    await this.gateway.preflight(actor, 'design_brief');
+    const run = await this.own(actor, runId);
+    if (run.status !== 'done' || !run.output) throw new ApiError('INVALID_STATE');
+    const versions = briefVersions(run.output);
+    const latest = versions[versions.length - 1]!;
+    const roomType = (run.params.room_type as CreateDesignBrief['room_type'] | undefined) ?? 'other';
+    const sentAt = new Date().toISOString();
+    return this.conversations.shareBrief(
+      actor,
+      conversationId,
+      {
+        type: 'brief',
+        run_id: run.id,
+        version: latest.version,
+        title: briefTitle(run.params),
+        room_type: roomType,
+        sections: latest.sections,
+        sent_at: sentAt,
+      },
+      async (tx, info) => {
+        versions[versions.length - 1] = {
+          ...latest,
+          sent_at: sentAt,
+          conversation_id: info.conversationId,
+        };
+        await tx.execute(sql`
+          UPDATE ai_runs SET output = output || ${JSON.stringify({ versions })}::jsonb
+           WHERE id = ${runId}`);
+      },
+      key,
+    );
   }
 }

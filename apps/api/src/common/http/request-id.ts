@@ -12,7 +12,14 @@ export function requestIdMiddleware(req: Request, res: Response, next: NextFunct
   const requestId = inbound && UUID_PATTERN.test(inbound) ? inbound.toLowerCase() : randomUUID();
   (req as Request & { id: string }).id = requestId;
   res.setHeader('X-Request-Id', requestId);
-  runWithContext({ requestId }, () => next());
+  // TB-3 (D-TB-31): a short comma list of extra message kinds the app can draw, e.g. "brief".
+  const messageKinds = (req.get(HEADER.messageKinds) ?? '')
+    .slice(0, 200)
+    .split(',')
+    .map((k) => k.trim().toLowerCase())
+    .filter((k) => /^[a-z_]{1,20}$/.test(k))
+    .slice(0, 10);
+  runWithContext({ requestId, messageKinds }, () => next());
 }
 
 export function requestIdOf(req: Request): string {

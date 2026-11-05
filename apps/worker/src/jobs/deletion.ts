@@ -195,6 +195,9 @@ async function eraseUser(tx: TransactionSql, userId: string): Promise<void> {
   // "No longer shared" without the board name, because its board no longer exists. Ideas on other
   // members' boards that point at this person's photos stay and read as unavailable (the portfolio
   // step above clears their source through ON DELETE SET NULL).
+  // TB-3 (D-TB-30): a `brief` card the person sent is a message too, so it stays with the conversation
+  // under the same KEEP rule as their text messages; it carries a frozen snapshot and no file, and
+  // their brief runs are erased with the other AI runs below.
   // A4 (D-A4-20): canvases and export rows cascade with the boards; any export PDF still waiting
   // for the sweep is marked deleted below with the AI files.
   await tx`DELETE FROM boards WHERE owner_user_id = ${userId}`;

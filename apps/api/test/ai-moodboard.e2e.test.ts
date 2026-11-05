@@ -51,7 +51,7 @@ const SCHEMAS: Partial<Record<AiCapability, unknown>> = {
   moodboard: MOODBOARD_JSON_SCHEMA,
 };
 
-const postJson = (path: string, token: string, body: unknown, key = randomUUID()) =>
+const postJson = (path: string, token: string, body: object, key = randomUUID()) =>
   request(server()).post(`/api/v1${path}`).set(bearer(token)).set('Idempotency-Key', key).send(body);
 const getRun = (token: string, runId: string) =>
   request(server()).get(`/api/v1/ai/runs/${runId}`).set(bearer(token));
@@ -252,9 +252,9 @@ describe('POST /ai/moodboards/{id}/save-as-board (D-TB-28, 22/10:339)', () => {
       expect.stringMatching(/^Furniture direction: /),
       mood.one_line,
     ]);
-    const [{ n }] = await h.db.sql<{ n: number }[]>`
+    const [count] = await h.db.sql<{ n: number }[]>`
       SELECT count(*)::int AS n FROM boards WHERE owner_user_id = ${ho.userId} AND made_with_ai`;
-    expect(n).toBeGreaterThanOrEqual(1);
+    expect(count!.n).toBeGreaterThanOrEqual(1);
   });
 
   it('keeps a custom name, respects the board limit, and is 404 for another person', async () => {
