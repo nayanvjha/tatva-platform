@@ -1,16 +1,20 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type {
+  LibraryDesign,
+  LibraryDesignDetail,
   StudioCategoryList,
   StudioDesign,
   StudioDesignDetail,
   StudioDesignList,
   StudioDesignsQuery,
+  StudioFeedItem,
+  StudioFeedList,
   StudioSearchBody,
   StudioSearchResult,
   StudioStatus,
 } from '@tatva/contracts';
 import { extractChips, SEARCH_CAPS } from '@tatva/core';
-import { sql } from 'drizzle-orm';
+import { sql, type SQL } from 'drizzle-orm';
 import type { DbHandle } from '@tatva/db';
 import type { Actor } from '../../common/access/access.guard';
 import {
@@ -26,6 +30,7 @@ import { colourFamilies } from '../boards/views';
 import { FEED_WORK_MEM } from '../ideas/ideas.query';
 import { IdeasSearchService } from '../ideas/ideas-search.service';
 import { IdeasService } from '../ideas/ideas.service';
+import { LibraryReader } from '../library/library-reader';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
 import type { IdeaRow } from '../ideas/ideas.query';
@@ -36,7 +41,10 @@ import {
   studioCategoryExistsQuery,
   studioDetailQuery,
   studioFeedQuery,
+  studioIdeaDesignsQuery,
+  studioMixedPageQuery,
   studioSearchQuery,
+  type MixedRow,
   type StudioDetailRow,
   type StudioSearchPosition,
   type StudioFilters,
@@ -60,6 +68,7 @@ export class StudioService {
     private readonly ideas: IdeasService,
     private readonly events: ServerEventsService,
     private readonly ideaSearch: IdeasSearchService,
+    private readonly library: LibraryReader,
   ) {
     this.cursorKey = env.DISCOVERY_CURSOR_KEY
       ? Buffer.from(env.DISCOVERY_CURSOR_KEY, 'base64')
@@ -153,6 +162,125 @@ export class StudioService {
       name: families.length > 0 ? familyName(hexToLab(c.hex), families) : null,
     }));
     return { ...this.toDesign(row), colours, related: related.map((r) => this.toDesign(r)) };
+  }
+
+  /**
+   * `GET /studio/feed` (TC3.3, D-TC-46): idea designs and library designs in one published order.
+   * An idea item is exactly what `GET /studio/designs` serves for the same filters; a library item
+   * passes every gate of `library_designs_eligible` (D-TC-47). A style filter leaves library designs
+   * out (they carry no style). The cursor scope is `studio_feed`, so a cursor from another route is
+   * refused here and one from here is refused there.
+   */
+  async feed(actor: Actor | undefined, query: StudioDesignsQuery): Promise<StudioFeedList> {
+    await this.assertOn();
+    const key = this.cursorKey;
+    if (!key) throw new ApiError('SERVICE_UNAVAILABLE');
+    const settings = await this.settings.get(SETTING.studioFeed.key, SETTING.studioFeed.schema);
+    const filters: StudioFilters = {
+      category: query.category ?? null,
+      rooms: [...new Set(query.room ?? [])].sort(),
+      styles: [...new Set(query.style ?? [])].sort(),
+    };
+    if (filters.category) await this.assertCategory(filters.category, 'category');
+    const hash = inputHash({ scope: 'studio_feed', ...filters });
+    let after: StudioPosition | null = null;
+    let depth = 0;
+    if (query.cursor) {
+      const pos = decodeCursor(key, query.cursor, hash);
+      const [publishedAt, d] = pos.k;
+      if (typeof publishedAt !== 'string') throw new ApiError('INVALID_CURSOR');
+      after = { publishedAt, id: pos.id };
+      depth = typeof d === 'number' ? d : 1;
+    }
+    const limit = query.limit ?? settings.page_size;
+    const viewer = actor?.kind === 'user' ? actor.userId : null;
+    const { rows, items } = await this.mixed(filters, viewer, after, limit);
+    const last = rows.slice(0, limit).at(-1);
+    const next =
+      rows.length > limit && last
+        ? encodeCursor(key, { k: [last.design_published_k, depth + 1], id: last.design_id }, hash)
+        : null;
+    await this.served(actor, {
+      page_size: items.length,
+      cursor_depth: depth,
+      filtered: filters.category !== null || filters.rooms.length > 0 || filters.styles.length > 0,
+    });
+    return { data: items, next_cursor: next };
+  }
+
+  /**
+   * `GET /studio/library-designs/:id` (TC3.3): one library design while every gate holds, with its
+   * colours and more in its category (both kinds). Anything else is the same 404 as any design.
+   */
+  async libraryDetail(actor: Actor | undefined, id: string): Promise<LibraryDesignDetail> {
+    await this.assertOn('STUDIO_DESIGN_NOT_FOUND');
+    const found = await this.library.one(id);
+    if (!found) throw new ApiError('STUDIO_DESIGN_NOT_FOUND');
+    const settings = await this.settings.get(SETTING.studioFeed.key, SETTING.studioFeed.schema);
+    const viewer = actor?.kind === 'user' ? actor.userId : null;
+    const related =
+      settings.related_limit > 0
+        ? (
+            await this.mixed(
+              { category: found.design.category.slug, rooms: [], styles: [] },
+              viewer,
+              null,
+              settings.related_limit,
+              id,
+            )
+          ).items.slice(0, settings.related_limit)
+        : [];
+    const families = await colourFamilies(this.db.db);
+    const colours = found.colours.slice(0, 6).map((c) => ({
+      hex: c.hex,
+      weight: c.weight,
+      name: families.length > 0 ? familyName(hexToLab(c.hex), families) : null,
+    }));
+    return { ...found.design, colours, related };
+  }
+
+  /** One mixed page: the keyset rows (limit + 1) and the page's items, each shaped by its kind. */
+  private async mixed(
+    filters: StudioFilters,
+    viewer: string | null,
+    after: StudioPosition | null,
+    limit: number,
+    exclude: string | null = null,
+  ): Promise<{ rows: MixedRow[]; items: StudioFeedItem[] }> {
+    const library =
+      filters.styles.length > 0
+        ? null
+        : this.library.candidates({ category: filters.category, rooms: filters.rooms });
+    const rows = await this.readRows<MixedRow>(
+      studioMixedPageQuery(filters, viewer, library, after, limit, exclude),
+    );
+    const page = rows.slice(0, limit);
+    const ideaIds = page.filter((r) => r.kind === 'idea').map((r) => r.design_id);
+    const libraryIds = page.filter((r) => r.kind === 'library').map((r) => r.design_id);
+    const ideaRows =
+      ideaIds.length > 0
+        ? await this.readRows<StudioRow>(studioIdeaDesignsQuery(ideaIds, viewer))
+        : [];
+    const ideas = new Map(ideaRows.map((r) => [r.design_id, this.toDesign(r)]));
+    const libraries: Map<string, LibraryDesign> = await this.library.designs(libraryIds);
+    // A design that left between the two reads is dropped, never shown half-shaped.
+    const items = page.flatMap((r): StudioFeedItem[] => {
+      if (r.kind === 'idea') {
+        const design = ideas.get(r.design_id);
+        return design ? [{ kind: 'idea_design', design }] : [];
+      }
+      const design = libraries.get(r.design_id);
+      return design ? [{ kind: 'library_design', design }] : [];
+    });
+    return { rows, items };
+  }
+
+  /** As `read`, for any row shape: the Ideas sort memory, local to the transaction. */
+  private readRows<T>(query: SQL): Promise<T[]> {
+    return this.db.db.transaction(async (tx) => {
+      await tx.execute(FEED_WORK_MEM);
+      return (await tx.execute(query)) as unknown as T[];
+    });
   }
 
   /**

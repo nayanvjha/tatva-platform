@@ -1,9 +1,11 @@
 import type { OpenAPIRegistry, ResponseConfig } from '@asteasolutions/zod-to-openapi';
 import {
+  LibraryDesignDetail,
   StudioCategoryList,
   StudioDesignDetail,
   StudioDesignList,
   StudioDesignsQuery,
+  StudioFeedList,
   StudioSearchBody,
   StudioSearchResult,
   StudioStatus,
@@ -106,6 +108,44 @@ export function registerStudio(registry: OpenAPIRegistry, { error, requestIdHead
       404: error('Studio off'),
       429: error('RATE_LIMITED (guest per IP, member per minute, as Ideas search)'),
       503: error('SERVICE_UNAVAILABLE (the search took too long; Retry-After)'),
+    },
+  });
+
+  // TC3.3 (D-TC-46, D-TC-47): the rights-first reader, on new routes only.
+  const feed = registry.register('StudioFeedList', StudioFeedList);
+  registry.registerPath({
+    method: 'get',
+    path: '/studio/feed',
+    operationId: 'listStudioFeed',
+    summary:
+      'Idea designs and library designs together, newest first (ST-01); a style filter leaves library designs out',
+    tags: ['Studio'],
+    security: optional,
+    request: { query: StudioDesignsQuery },
+    responses: {
+      200: ok('A page of feed items', feed),
+      400: error('INVALID_CURSOR (including a cursor from another route), VALIDATION_FAILED'),
+      404: error('Studio off'),
+      429: error('RATE_LIMITED (guest 60 per minute per IP, member 300)'),
+    },
+  });
+
+  const libraryDetail = registry.register('LibraryDesignDetail', LibraryDesignDetail);
+  registry.registerPath({
+    method: 'get',
+    path: '/studio/library-designs/{id}',
+    operationId: 'getStudioLibraryDesign',
+    summary:
+      'One library design with its source, attribution, colours and more in its category (ST-02)',
+    tags: ['Studio'],
+    security: optional,
+    request: { params: z.object({ id: z.uuid() }) },
+    responses: {
+      200: ok('The library design', libraryDetail),
+      404: error(
+        'STUDIO_DESIGN_NOT_FOUND (unknown, unpublished, expired, unlicensed or switched off), or Studio off',
+      ),
+      429: error('RATE_LIMITED'),
     },
   });
 }

@@ -144,6 +144,8 @@ describe('route coverage', () => {
       'GET /api/v1/studio/categories optional',
       'GET /api/v1/studio/designs optional',
       'GET /api/v1/studio/designs/:id optional',
+      'GET /api/v1/studio/feed optional',
+      'GET /api/v1/studio/library-designs/:id optional',
       'GET /api/v1/studio/status optional',
       'GET /api/v1/taxonomy/categories none',
       'GET /api/v1/taxonomy/categories/:id/services none',

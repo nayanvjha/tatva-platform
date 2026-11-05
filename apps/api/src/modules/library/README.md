@@ -19,3 +19,13 @@ by the holder user `LIBRARY_HOLDER_USER_ID` (D-TC-52); no reference URL is ever 
 | `POST assets/:id/relink` | ops, super_admin (C1) | new licence: back to `under_review`, design hidden |
 | `POST assets/:id/upload`, `POST assets/:id/upload/complete` | ops, super_admin | holder-owned upload with the rights snapshot; J-12 queued |
 | `POST assets/:id/transition` | ops, super_admin (C1) | one move along the graph; publish writes the Studio design |
+
+## The member reader (TC3.3)
+
+`LibraryReader` (`library-reader.ts`) is the only way another module reads library designs. It reads
+the `library_designs_eligible` view (0031, D-TC-47), adds an active Studio category and a display
+derivative, and shapes `LibraryDesign` (kind tag from `labelFor`, source name, the licence's
+attribution text verbatim, a link only when the licence requires attribution, Tatva's own public
+image addresses). The Studio module uses it for `GET /studio/feed` and
+`GET /studio/library-designs/:id`; the public image route has its own branch over the same view
+(`discovery/public.service.ts`, while `features.studio` is on).

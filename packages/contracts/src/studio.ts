@@ -1,5 +1,5 @@
 import { SearchText } from './discovery';
-import { Chip, Idea, IdeaColour } from './ideas';
+import { Chip, Idea, IdeaColour, IdeaImage } from './ideas';
 import { RoomType } from './portfolio';
 import { z } from './zod';
 
@@ -93,6 +93,62 @@ export const StudioDesignDetail = StudioDesign.extend({
   related: z.array(StudioDesign).max(12),
 }).strict();
 export type StudioDesignDetail = z.infer<typeof StudioDesignDetail>;
+
+// ---------------------------------------------------------------------------------------------
+// The rights-first reader (Track C Part 3, TC3.3; D-TC-46 to D-TC-49). New shapes on new routes
+// only: `GET /studio/designs`, its detail, `POST /studio/search` and `GET /canvas/feed` keep their
+// idea-only shapes (D-FO-06). A library design has no maker and no portfolio photo; it carries its
+// kind tag, its source's name and the licence's attribution line instead.
+// ---------------------------------------------------------------------------------------------
+
+/** The one kind tag a library design carries (D-TC-48); "Sample" still wins on a seed design. */
+export const LibraryDesignLabel = z.enum(['licensed', 'product_photo', 'tatva_editorial']);
+export type LibraryDesignLabel = z.infer<typeof LibraryDesignLabel>;
+
+/** One library design: a licensed, product or Tatva editorial photo published to the Studio. */
+export const LibraryDesign = z
+  .object({
+    /** `studio_designs.id`. */
+    id,
+    title: z.string().min(3).max(80),
+    summary: z.string().max(280).nullable(),
+    category: z.object({ slug: z.string(), name: z.string() }).strict(),
+    is_seed: z.boolean(),
+    published_at: z.iso.datetime({ offset: false }),
+    label: LibraryDesignLabel,
+    /** The source's name, shown in place of a maker card ("{title}, from {source}"). */
+    source_name: z.string(),
+    /**
+     * The licence's attribution text, verbatim; `url` only when the licence requires attribution
+     * and names a link (opened outside the app, never loaded as an image).
+     */
+    attribution: z.object({ text: z.string(), url: z.string().url().nullable() }).strict(),
+    room: RoomType.nullable(),
+    /** Tatva's own public image addresses for the file; never an external URL. */
+    image: IdeaImage,
+  })
+  .strict();
+export type LibraryDesign = z.infer<typeof LibraryDesign>;
+
+/** One item of the mixed Studio feed (`GET /studio/feed`). */
+export const StudioFeedItem = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('idea_design'), design: StudioDesign }).strict(),
+  z.object({ kind: z.literal('library_design'), design: LibraryDesign }).strict(),
+]);
+export type StudioFeedItem = z.infer<typeof StudioFeedItem>;
+
+/** `GET /studio/feed`: the query is `StudioDesignsQuery`; a style filter leaves library designs out. */
+export const StudioFeedList = z
+  .object({ data: z.array(StudioFeedItem), next_cursor: z.string().nullable() })
+  .strict();
+export type StudioFeedList = z.infer<typeof StudioFeedList>;
+
+/** `GET /studio/library-designs/{id}`: the design, its colours and more in its category. */
+export const LibraryDesignDetail = LibraryDesign.extend({
+  colours: z.array(IdeaColour).max(6),
+  related: z.array(StudioFeedItem).max(12),
+}).strict();
+export type LibraryDesignDetail = z.infer<typeof LibraryDesignDetail>;
 
 /** `studio.feed` setting (seed 018). */
 export const StudioFeedSetting = z

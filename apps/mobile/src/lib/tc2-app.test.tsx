@@ -6,7 +6,7 @@ import {
   type Me,
   type StudioDesign,
   type StudioDesignDetail,
-  type StudioDesignList,
+  type StudioFeedList,
   type StudioSearchResult,
 } from '@tatva/contracts';
 import type * as ReactModule from 'react';
@@ -23,7 +23,7 @@ import { CANVAS_FIRST_PAGE_CACHE, canvasPath } from './canvas-feed';
 import { resetDiscoveryCache } from './discovery';
 import { writeCache } from './offline-cache';
 import { ROUTE_SCREENS } from './screen-ids';
-import { resetStudioStatus, STUDIO_FIRST_PAGE_CACHE, studioPath } from './studio';
+import { resetStudioStatus, STUDIO_FEED_FIRST_PAGE_CACHE, studioFeedPath } from './studio';
 
 /**
  * Track C Part 2 in the app (TC2.5; D-TC-09, D-TC-15 to D-TC-19): the one Canvas feed with design
@@ -376,32 +376,37 @@ describe('C-01 one feed (TC2.5, D-TC-09)', () => {
 });
 
 describe('ST-01 additions (TC2.5, D-TC-17, D-TC-18)', () => {
-  const list = (data: StudioDesign[]): StudioDesignList => ({ data, next_cursor: null });
+  // ST-01 reads the mixed feed from TC3.3 (D-TC-46): each design as an `idea_design` item.
+  const list = (data: StudioDesign[]): StudioFeedList => ({
+    data: data.map((design) => ({ kind: 'idea_design' as const, design })),
+    next_cursor: null,
+  });
   beforeEach(() => {
     routes['GET /studio/categories'] = () => CATEGORIES;
     routes['GET /taxonomy/styles'] = () => ({ data: [] });
   });
 
   it('caches the unfiltered first page and shows it offline with "Last updated"', async () => {
-    routes[`GET ${studioPath()}`] = () => list([design(1)]);
+    routes[`GET ${studioFeedPath()}`] = () => list([design(1)]);
     const first = await show(<StudioFeed />);
     expect(screen.getByText('Design number 1')).toBeTruthy();
     first.unmount();
-    routes[`GET ${studioPath()}`] = fail(new NetworkError('r', false));
+    routes[`GET ${studioFeedPath()}`] = fail(new NetworkError('r', false));
     await show(<StudioFeed />);
     expect(screen.getByText('Design number 1')).toBeTruthy();
     expect(screen.getByText(/^Last updated /)).toBeTruthy();
   });
 
   it('a seed design tile says ", sample" to screen readers', async () => {
-    writeCache(STUDIO_FIRST_PAGE_CACHE, list([]), new Date());
-    routes[`GET ${studioPath()}`] = () => list([design(2, { is_seed: true, title: 'Balcony' })]);
+    writeCache(STUDIO_FEED_FIRST_PAGE_CACHE, list([]), new Date());
+    routes[`GET ${studioFeedPath()}`] = () =>
+      list([design(2, { is_seed: true, title: 'Balcony' })]);
     await show(<StudioFeed />);
     expect(screen.getByLabelText('Balcony, by Kavya R., sample, not saved')).toBeTruthy();
   });
 
   it('the search row opens ST-03 without any text in the route', async () => {
-    routes[`GET ${studioPath()}`] = () => list([design(1)]);
+    routes[`GET ${studioFeedPath()}`] = () => list([design(1)]);
     await show(<StudioFeed />);
     fireEvent.press(screen.getByLabelText('Search designs'));
     expect(mockPush).toHaveBeenCalledWith('/studio/search');

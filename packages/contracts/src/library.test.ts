@@ -16,6 +16,14 @@ import {
   LibraryLicence,
   LibrarySource,
 } from './library';
+import {
+  LibraryDesign,
+  LibraryDesignDetail,
+  LibraryDesignLabel,
+  StudioDesign,
+  StudioFeedItem,
+  StudioFeedList,
+} from './studio';
 
 const at = '2026-11-06T00:00:00.000Z';
 const uuid = '7a7e11b0-0000-4000-8000-000000000001';
@@ -275,5 +283,56 @@ describe('content library admin bodies (TC3.2)', () => {
       LIBRARY_CHANNEL_REFUSED: 422,
       LICENCE_IMMUTABLE: 409,
     });
+  });
+});
+
+describe('the rights-first reader shapes (TC3.3, D-TC-46 to D-TC-48)', () => {
+  const image = {
+    file_id: '00000000-0000-4000-8000-0000000000f1',
+    display: '/api/v1/public/images/00000000-0000-4000-8000-0000000000f1/display/0a1b2c3d',
+    thumb: null,
+    w400: null,
+    w800: null,
+    width: 2400,
+    height: 1600,
+    placeholder_hash: null,
+    alt: 'A teak pooja niche, from Tatva editorial',
+  };
+  const library = {
+    id: '00000000-0000-4000-8000-0000000000d1',
+    title: 'A teak pooja niche',
+    summary: null,
+    category: { slug: 'pooja-corners', name: 'Pooja corners' },
+    is_seed: false,
+    published_at: '2026-11-06T10:00:00.000Z',
+    label: 'tatva_editorial',
+    source_name: 'Tatva editorial',
+    attribution: { text: 'Photo for Tatva', url: null },
+    room: 'pooja',
+    image,
+  };
+
+  it('LibraryDesign is strict, carries no maker and admits only the three kind tags', () => {
+    expect(LibraryDesign.parse(library).label).toBe('tatva_editorial');
+    expect(LibraryDesignLabel.options).toEqual(['licensed', 'product_photo', 'tatva_editorial']);
+    expect(LibraryDesign.safeParse({ ...library, label: 'sample' }).success).toBe(false);
+    expect(LibraryDesign.safeParse({ ...library, professional: { id: library.id } }).success).toBe(
+      false,
+    );
+    expect(LibraryDesign.safeParse({ ...library, idea: {} }).success).toBe(false);
+    expect(
+      LibraryDesign.safeParse({ ...library, attribution: { text: 'x', url: 'not a url' } }).success,
+    ).toBe(false);
+  });
+
+  it('StudioFeedItem is a union by kind, and a library design never parses as StudioDesign', () => {
+    const item = StudioFeedItem.parse({ kind: 'library_design', design: library });
+    expect(item.kind).toBe('library_design');
+    expect(StudioFeedItem.safeParse({ kind: 'idea_design', design: library }).success).toBe(false);
+    expect(StudioDesign.safeParse(library).success).toBe(false);
+    expect(StudioFeedList.parse({ data: [item], next_cursor: null }).data).toHaveLength(1);
+    const detail = LibraryDesignDetail.parse({ ...library, colours: [], related: [item] });
+    expect(detail.related).toHaveLength(1);
+    expect(LibraryDesignDetail.safeParse({ ...library, colours: [] }).success).toBe(false);
   });
 });

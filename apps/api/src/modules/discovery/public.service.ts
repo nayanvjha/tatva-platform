@@ -566,7 +566,9 @@ export class PublicService {
 
   /**
    * The public file behind an image address, or 404: a photo of a published project of a public
-   * verified professional (`imagePublicSql`), or an approved cover of a public professional. The
+   * verified professional (`imagePublicSql`), an approved cover of a public professional, or (TC3.3,
+   * D-TC-47) the file of a library design members may see (`library_designs_eligible`, while
+   * `features.studio` is on; `original` is never a public variant). The
    * check runs on every request, cached at the edge or not (MB-2 security rule). `files.visibility`
    * is not consulted: under D-RW-03 every object stays in the private bucket and no code sets a
    * file public, so "public" means "passes this eligibility rule" (D-MB2-10).
@@ -590,7 +592,10 @@ export class PublicService {
                AND f.deleted_at IS NULL
                AND EXISTS (SELECT 1 FROM professionals pr JOIN users u ON u.id = pr.user_id
                             WHERE pr.cover_file_id = f.id
-                              AND ${sql.unsafe(professionalPublicSql('pr', 'u'))})))`;
+                              AND ${sql.unsafe(professionalPublicSql('pr', 'u'))}))
+           OR (EXISTS (SELECT 1 FROM library_designs_eligible le WHERE le.file_id = f.id)
+               AND coalesce((SELECT (s.value ->> 'enabled')::boolean FROM settings s
+                              WHERE s.key = 'features.studio'), false)))`;
     if (!row) throw notFound();
     return { file: row.file, updatedAtMs: Number(row.updated_ms) };
   }

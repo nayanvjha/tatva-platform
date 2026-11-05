@@ -45,4 +45,19 @@ export const STUDIO = {
   tryAgain: 'Try again',
   colours: 'Colours in this design',
   message: (first: string) => `Message ${first}`,
+  /** Library designs (TC3.3, D-TC-48): one kind tag per tile, the source in place of a maker. */
+  kind: {
+    licensed: 'Licensed',
+    product_photo: 'Product photo',
+    tatva_editorial: 'Tatva editorial',
+  },
+  fromSource: (source: string) => `From ${source}`,
+  libraryTileLabel: (title: string, source: string, seed: boolean) =>
+    `${title}, from ${source}${seed ? ', sample' : ''}`,
+  kindLine: (kind: string, source: string) => `${kind}, from ${source}`,
+  attribution: 'Credit',
+  attributionLink: 'Open the credit link',
+  attributionLinkHint: 'Opens outside the app',
+  share: 'Share',
+  libraryGoneBody: 'It may have been withdrawn by its source. Browse the Studio for more.',
 } as const;

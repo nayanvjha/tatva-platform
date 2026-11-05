@@ -16832,6 +16832,1196 @@
         ],
         "additionalProperties": false
       },
+      "StudioFeedList": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "idea_design"
+                      ]
+                    },
+                    "design": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "title": {
+                          "type": "string",
+                          "minLength": 3,
+                          "maxLength": 80
+                        },
+                        "summary": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "maxLength": 280
+                        },
+                        "category": {
+                          "type": "object",
+                          "properties": {
+                            "slug": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "slug",
+                            "name"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "is_seed": {
+                          "type": "boolean"
+                        },
+                        "published_at": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "idea": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "project_id": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "project_title": {
+                              "type": "string"
+                            },
+                            "professional": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                "slug": {
+                                  "type": "string"
+                                },
+                                "display_name": {
+                                  "type": "string"
+                                },
+                                "verified": {
+                                  "type": "boolean",
+                                  "enum": [
+                                    true
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "slug",
+                                "display_name",
+                                "verified"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "image": {
+                              "type": "object",
+                              "properties": {
+                                "file_id": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                "display": {
+                                  "type": "string",
+                                  "minLength": 1
+                                },
+                                "thumb": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "w400": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "w800": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "width": {
+                                  "type": [
+                                    "integer",
+                                    "null"
+                                  ],
+                                  "exclusiveMinimum": 0
+                                },
+                                "height": {
+                                  "type": [
+                                    "integer",
+                                    "null"
+                                  ],
+                                  "exclusiveMinimum": 0
+                                },
+                                "placeholder_hash": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "alt": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "file_id",
+                                "display",
+                                "thumb",
+                                "w400",
+                                "w800",
+                                "width",
+                                "height",
+                                "placeholder_hash",
+                                "alt"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "room_type": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "enum": [
+                                "living",
+                                "bedroom",
+                                "master_bedroom",
+                                "kids_bedroom",
+                                "kitchen",
+                                "dining",
+                                "bathroom",
+                                "balcony",
+                                "study",
+                                "pooja",
+                                "foyer",
+                                "utility",
+                                "other",
+                                null
+                              ]
+                            },
+                            "styles": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "slug": {
+                                    "type": "string"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "slug",
+                                  "name"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "maxItems": 2
+                            },
+                            "caption": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 300
+                            },
+                            "is_main": {
+                              "type": "boolean"
+                            },
+                            "pair": {
+                              "type": [
+                                "object",
+                                "null"
+                              ],
+                              "properties": {
+                                "key": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                "role": {
+                                  "type": "string",
+                                  "enum": [
+                                    "before",
+                                    "after"
+                                  ]
+                                },
+                                "with_image_id": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                }
+                              },
+                              "required": [
+                                "key",
+                                "role",
+                                "with_image_id"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "published_at": {
+                              "type": "string",
+                              "format": "date-time"
+                            },
+                            "is_sample": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "project_id",
+                            "project_title",
+                            "professional",
+                            "image",
+                            "room_type",
+                            "styles",
+                            "caption",
+                            "is_main",
+                            "pair",
+                            "published_at",
+                            "is_sample"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "title",
+                        "summary",
+                        "category",
+                        "is_seed",
+                        "published_at",
+                        "idea"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "design"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "library_design"
+                      ]
+                    },
+                    "design": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "title": {
+                          "type": "string",
+                          "minLength": 3,
+                          "maxLength": 80
+                        },
+                        "summary": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "maxLength": 280
+                        },
+                        "category": {
+                          "type": "object",
+                          "properties": {
+                            "slug": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "slug",
+                            "name"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "is_seed": {
+                          "type": "boolean"
+                        },
+                        "published_at": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "label": {
+                          "type": "string",
+                          "enum": [
+                            "licensed",
+                            "product_photo",
+                            "tatva_editorial"
+                          ]
+                        },
+                        "source_name": {
+                          "type": "string"
+                        },
+                        "attribution": {
+                          "type": "object",
+                          "properties": {
+                            "text": {
+                              "type": "string"
+                            },
+                            "url": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "format": "uri"
+                            }
+                          },
+                          "required": [
+                            "text",
+                            "url"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "room": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "enum": [
+                            "living",
+                            "bedroom",
+                            "master_bedroom",
+                            "kids_bedroom",
+                            "kitchen",
+                            "dining",
+                            "bathroom",
+                            "balcony",
+                            "study",
+                            "pooja",
+                            "foyer",
+                            "utility",
+                            "other",
+                            null
+                          ]
+                        },
+                        "image": {
+                          "type": "object",
+                          "properties": {
+                            "file_id": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "display": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "thumb": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "w400": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "w800": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "width": {
+                              "type": [
+                                "integer",
+                                "null"
+                              ],
+                              "exclusiveMinimum": 0
+                            },
+                            "height": {
+                              "type": [
+                                "integer",
+                                "null"
+                              ],
+                              "exclusiveMinimum": 0
+                            },
+                            "placeholder_hash": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "alt": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "file_id",
+                            "display",
+                            "thumb",
+                            "w400",
+                            "w800",
+                            "width",
+                            "height",
+                            "placeholder_hash",
+                            "alt"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "title",
+                        "summary",
+                        "category",
+                        "is_seed",
+                        "published_at",
+                        "label",
+                        "source_name",
+                        "attribution",
+                        "room",
+                        "image"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "design"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            }
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "data",
+          "next_cursor"
+        ],
+        "additionalProperties": false
+      },
+      "LibraryDesignDetail": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 80
+          },
+          "summary": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 280
+          },
+          "category": {
+            "type": "object",
+            "properties": {
+              "slug": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "slug",
+              "name"
+            ],
+            "additionalProperties": false
+          },
+          "is_seed": {
+            "type": "boolean"
+          },
+          "published_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "label": {
+            "type": "string",
+            "enum": [
+              "licensed",
+              "product_photo",
+              "tatva_editorial"
+            ]
+          },
+          "source_name": {
+            "type": "string"
+          },
+          "attribution": {
+            "type": "object",
+            "properties": {
+              "text": {
+                "type": "string"
+              },
+              "url": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "uri"
+              }
+            },
+            "required": [
+              "text",
+              "url"
+            ],
+            "additionalProperties": false
+          },
+          "room": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "living",
+              "bedroom",
+              "master_bedroom",
+              "kids_bedroom",
+              "kitchen",
+              "dining",
+              "bathroom",
+              "balcony",
+              "study",
+              "pooja",
+              "foyer",
+              "utility",
+              "other",
+              null
+            ]
+          },
+          "image": {
+            "type": "object",
+            "properties": {
+              "file_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "display": {
+                "type": "string",
+                "minLength": 1
+              },
+              "thumb": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "w400": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "w800": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "width": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "exclusiveMinimum": 0
+              },
+              "height": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "exclusiveMinimum": 0
+              },
+              "placeholder_hash": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "alt": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "file_id",
+              "display",
+              "thumb",
+              "w400",
+              "w800",
+              "width",
+              "height",
+              "placeholder_hash",
+              "alt"
+            ],
+            "additionalProperties": false
+          },
+          "colours": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "hex": {
+                  "type": "string",
+                  "pattern": "^#[0-9a-f]{6}$"
+                },
+                "weight": {
+                  "type": "number"
+                },
+                "name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "hex",
+                "weight",
+                "name"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 6
+          },
+          "related": {
+            "type": "array",
+            "items": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "idea_design"
+                      ]
+                    },
+                    "design": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "title": {
+                          "type": "string",
+                          "minLength": 3,
+                          "maxLength": 80
+                        },
+                        "summary": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "maxLength": 280
+                        },
+                        "category": {
+                          "type": "object",
+                          "properties": {
+                            "slug": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "slug",
+                            "name"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "is_seed": {
+                          "type": "boolean"
+                        },
+                        "published_at": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "idea": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "project_id": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "project_title": {
+                              "type": "string"
+                            },
+                            "professional": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                "slug": {
+                                  "type": "string"
+                                },
+                                "display_name": {
+                                  "type": "string"
+                                },
+                                "verified": {
+                                  "type": "boolean",
+                                  "enum": [
+                                    true
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "slug",
+                                "display_name",
+                                "verified"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "image": {
+                              "type": "object",
+                              "properties": {
+                                "file_id": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                "display": {
+                                  "type": "string",
+                                  "minLength": 1
+                                },
+                                "thumb": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "w400": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "w800": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "width": {
+                                  "type": [
+                                    "integer",
+                                    "null"
+                                  ],
+                                  "exclusiveMinimum": 0
+                                },
+                                "height": {
+                                  "type": [
+                                    "integer",
+                                    "null"
+                                  ],
+                                  "exclusiveMinimum": 0
+                                },
+                                "placeholder_hash": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "alt": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "file_id",
+                                "display",
+                                "thumb",
+                                "w400",
+                                "w800",
+                                "width",
+                                "height",
+                                "placeholder_hash",
+                                "alt"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "room_type": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "enum": [
+                                "living",
+                                "bedroom",
+                                "master_bedroom",
+                                "kids_bedroom",
+                                "kitchen",
+                                "dining",
+                                "bathroom",
+                                "balcony",
+                                "study",
+                                "pooja",
+                                "foyer",
+                                "utility",
+                                "other",
+                                null
+                              ]
+                            },
+                            "styles": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "slug": {
+                                    "type": "string"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "slug",
+                                  "name"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "maxItems": 2
+                            },
+                            "caption": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 300
+                            },
+                            "is_main": {
+                              "type": "boolean"
+                            },
+                            "pair": {
+                              "type": [
+                                "object",
+                                "null"
+                              ],
+                              "properties": {
+                                "key": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                "role": {
+                                  "type": "string",
+                                  "enum": [
+                                    "before",
+                                    "after"
+                                  ]
+                                },
+                                "with_image_id": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                }
+                              },
+                              "required": [
+                                "key",
+                                "role",
+                                "with_image_id"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "published_at": {
+                              "type": "string",
+                              "format": "date-time"
+                            },
+                            "is_sample": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "project_id",
+                            "project_title",
+                            "professional",
+                            "image",
+                            "room_type",
+                            "styles",
+                            "caption",
+                            "is_main",
+                            "pair",
+                            "published_at",
+                            "is_sample"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "title",
+                        "summary",
+                        "category",
+                        "is_seed",
+                        "published_at",
+                        "idea"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "design"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "library_design"
+                      ]
+                    },
+                    "design": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "title": {
+                          "type": "string",
+                          "minLength": 3,
+                          "maxLength": 80
+                        },
+                        "summary": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "maxLength": 280
+                        },
+                        "category": {
+                          "type": "object",
+                          "properties": {
+                            "slug": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "slug",
+                            "name"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "is_seed": {
+                          "type": "boolean"
+                        },
+                        "published_at": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "label": {
+                          "type": "string",
+                          "enum": [
+                            "licensed",
+                            "product_photo",
+                            "tatva_editorial"
+                          ]
+                        },
+                        "source_name": {
+                          "type": "string"
+                        },
+                        "attribution": {
+                          "type": "object",
+                          "properties": {
+                            "text": {
+                              "type": "string"
+                            },
+                            "url": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "format": "uri"
+                            }
+                          },
+                          "required": [
+                            "text",
+                            "url"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "room": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "enum": [
+                            "living",
+                            "bedroom",
+                            "master_bedroom",
+                            "kids_bedroom",
+                            "kitchen",
+                            "dining",
+                            "bathroom",
+                            "balcony",
+                            "study",
+                            "pooja",
+                            "foyer",
+                            "utility",
+                            "other",
+                            null
+                          ]
+                        },
+                        "image": {
+                          "type": "object",
+                          "properties": {
+                            "file_id": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "display": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "thumb": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "w400": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "w800": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "width": {
+                              "type": [
+                                "integer",
+                                "null"
+                              ],
+                              "exclusiveMinimum": 0
+                            },
+                            "height": {
+                              "type": [
+                                "integer",
+                                "null"
+                              ],
+                              "exclusiveMinimum": 0
+                            },
+                            "placeholder_hash": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "alt": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "file_id",
+                            "display",
+                            "thumb",
+                            "w400",
+                            "w800",
+                            "width",
+                            "height",
+                            "placeholder_hash",
+                            "alt"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "title",
+                        "summary",
+                        "category",
+                        "is_seed",
+                        "published_at",
+                        "label",
+                        "source_name",
+                        "attribution",
+                        "room",
+                        "image"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "design"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            },
+            "maxItems": 12
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "summary",
+          "category",
+          "is_seed",
+          "published_at",
+          "label",
+          "source_name",
+          "attribution",
+          "room",
+          "image",
+          "colours",
+          "related"
+        ],
+        "additionalProperties": false
+      },
       "CanvasFeedList": {
         "type": "object",
         "properties": {
@@ -38236,6 +39426,282 @@
           },
           "503": {
             "description": "SERVICE_UNAVAILABLE (the search took too long; Retry-After)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/studio/feed": {
+      "get": {
+        "operationId": "listStudioFeed",
+        "summary": "Idea designs and library designs together, newest first (ST-01); a style filter leaves library designs out",
+        "tags": [
+          "Studio"
+        ],
+        "security": [
+          {},
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+            },
+            "required": false,
+            "name": "category",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "living",
+                    "bedroom",
+                    "master_bedroom",
+                    "kids_bedroom",
+                    "kitchen",
+                    "dining",
+                    "bathroom",
+                    "balcony",
+                    "study",
+                    "pooja",
+                    "foyer",
+                    "utility",
+                    "other"
+                  ]
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "living",
+                      "bedroom",
+                      "master_bedroom",
+                      "kids_bedroom",
+                      "kitchen",
+                      "dining",
+                      "bathroom",
+                      "balcony",
+                      "study",
+                      "pooja",
+                      "foyer",
+                      "utility",
+                      "other"
+                    ]
+                  }
+                }
+              ]
+            },
+            "required": false,
+            "name": "room",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100,
+                  "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100,
+                    "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+                  }
+                }
+              ]
+            },
+            "required": false,
+            "name": "style",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            "required": false,
+            "name": "cursor",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50
+            },
+            "required": false,
+            "name": "limit",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of feed items",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudioFeedList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_CURSOR (including a cursor from another route), VALIDATION_FAILED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Studio off",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED (guest 60 per minute per IP, member 300)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/studio/library-designs/{id}": {
+      "get": {
+        "operationId": "getStudioLibraryDesign",
+        "summary": "One library design with its source, attribution, colours and more in its category (ST-02)",
+        "tags": [
+          "Studio"
+        ],
+        "security": [
+          {},
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The library design",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryDesignDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "STUDIO_DESIGN_NOT_FOUND (unknown, unpublished, expired, unlicensed or switched off), or Studio off",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
             "headers": {
               "X-Request-Id": {
                 "schema": {

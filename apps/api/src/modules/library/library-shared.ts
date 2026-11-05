@@ -27,6 +27,20 @@ type Instant = string | Date;
 const iso = (d: Instant) => new Date(d).toISOString();
 const isoOrNull = (d: Instant | null) => (d === null ? null : iso(d));
 
+/**
+ * The kind tag a published design carries (D-TC-48): written to `studio_designs.attribution.label` at
+ * publish and shown by the member reader (TC3.3), so both always agree.
+ */
+export function labelFor(
+  channel: string | null,
+  kind: string,
+  fileKind: string | null,
+): 'product_photo' | 'tatva_editorial' | 'licensed' {
+  if (kind === 'product_photo' || channel === 'manufacturer') return 'product_photo';
+  if (channel === 'tatva_editorial' || fileKind === 'tatva_owned') return 'tatva_editorial';
+  return 'licensed';
+}
+
 /** The never-list (D-TC-39): no Pinterest, Instagram or Houzz name or URL, as the 0031 CHECKs. */
 export const NEVER_LIST_NAME = /(pinterest|instagram|houzz)/i;
 export const NEVER_LIST_URL = /(pinterest\.|instagram\.com|houzz\.)/i;

@@ -590,3 +590,12 @@ or later, D-TC-37).
   (404), `LIBRARY_LICENCE_NOT_FOUND` (404), `LIBRARY_CHANNEL_REFUSED` (422, `details.reason`),
   `LICENCE_IMMUTABLE` (409). `LIBRARY_IMPORT_REFUSED` waits for the import job (TC3.4).
 - The server event `library_asset_transitioned` now has its emitter (every library status move).
+- TC3.3 (6 November 2026): the rights-first reader on new member routes only (D-TC-46).
+  `GET /studio/feed` (query `StudioDesignsQuery`; answer `StudioFeedList`, items
+  `{ kind: 'idea_design', design: StudioDesign }` or `{ kind: 'library_design', design: LibraryDesign }`;
+  cursor scope `studio_feed`) and `GET /studio/library-designs/{id}` (`LibraryDesignDetail`, 404
+  `STUDIO_DESIGN_NOT_FOUND`), both in the OpenAPI document. New schemas `LibraryDesignLabel`
+  (`licensed`, `product_photo`, `tatva_editorial`), `LibraryDesign`, `StudioFeedItem`, `StudioFeedList`,
+  `LibraryDesignDetail`. `StudioContentLabel` gains `tatva_editorial` (D-TC-48).
+- Unchanged (D-FO-06): `StudioDesign`, `StudioDesignList`, `StudioDesignDetail`, `StudioSearchResult`,
+  `CanvasFeedItem`, `CanvasFeedList` and `Idea`, and the routes that return them.

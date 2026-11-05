@@ -33,6 +33,7 @@ import { FilesService } from '../files/files.service';
 import { LibraryRecordsService } from './library-records.service';
 import {
   ASSET_COLUMNS,
+  labelFor,
   TATVA_LICENCE_TYPES,
   UNIQUE_VIOLATION,
   pgCode,
@@ -120,13 +121,6 @@ export function rightsSnapshot(
   };
   for (const k of Object.keys(record)) if (record[k] === undefined) delete record[k];
   return RightsRecord.parse(record);
-}
-
-/** The kind tag a published design carries (D-TC-48). */
-function labelFor(channel: string | null, kind: string, fileKind: string | null) {
-  if (kind === 'product_photo' || channel === 'manufacturer') return 'product_photo';
-  if (channel === 'tatva_editorial' || fileKind === 'tatva_owned') return 'tatva_editorial';
-  return 'licensed';
 }
 
 /**

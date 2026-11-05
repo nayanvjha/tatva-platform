@@ -103,3 +103,34 @@ Staff routes 67 to 81 (`admin-rbac-matrix.e2e.test.ts`); the route surface and t
 - `ADMIN_OPS_ROUTES` is unchanged: no Studio route has ever been in it.
 
 **Left for TC3.3 and later:** the member reader routes and `publicFile` branch (TC3.3); J-12 calling the `uploaded` to `metadata_pending` move, J-35, J-34, J-36 and `LIBRARY_IMPORT_REFUSED` (TC3.4); removal hooks, bulk, duplicates, console and pilot (TC3.5).
+
+## For phase TC3.3 (6 Nov 2026)
+
+The rights-first reader and the app labels, on `track-c/tc3-content-library`. Nothing pushed, merged or deployed; no `pnpm check` ran (touched packages and the named suites only). No migration, seed or setting changed.
+
+**Routes added (2, member realm, optional sign-in, 404 while `features.studio` is off):**
+
+| Method | Path | Answer |
+|---|---|---|
+| GET | `/studio/feed` | `StudioFeedList`: idea and library designs in one published order; query as `GET /studio/designs`; cursor scope `studio_feed`; limits L-STUDIO and the guest bucket |
+| GET | `/studio/library-designs/:id` | `LibraryDesignDetail`: the design, source name, kind tag, attribution, colours, related of both kinds; 404 `STUDIO_DESIGN_NOT_FOUND`; limit L-STUDIO-D |
+
+**API:** `library/library-reader.ts` (`LibraryReader`, exported by the library module) is the only reader of library designs: `candidates(filters)` (the keyset branch), `designs(ids)` and `one(id)`, all over `library_designs_eligible`, plus an active Studio category and a display derivative. `studio.query.ts` gains `studioMixedPageQuery` (a `UNION ALL` of `candidates()` as it stands and the reader's branch, keyset `(published_at, id)` descending) and `studioIdeaDesignsQuery` (idea rows by id, shaped by `decorate()`); nothing above them was edited, so `candidates()`, `decorate()`, `studioFeedQuery`, `studioDetailQuery`, `studioSearchQuery` and `designsForPhotosQuery` and their `source_kind = 'idea'` predicates are unchanged. `studio.service.ts` gains `feed` and `libraryDetail`; `studio.controller.ts` the two routes; the Studio module imports the library module. `labelFor` moved to `library-shared.ts` so the publish write and the reader share one rule. `publicFile` (`discovery/public.service.ts`) gains a third branch: a file in `library_designs_eligible` while `features.studio` is on; variants stay `display`, `thumb`, `w400`, `w800`. `studio_feed_served` fires per feed page with its existing props.
+
+**Contracts:** `LibraryDesignLabel`, `LibraryDesign`, `StudioFeedItem`, `StudioFeedList`, `LibraryDesignDetail` (appended to `studio.ts`); `StudioContentLabel` gains `tatva_editorial`; two OpenAPI paths (generated file updated); CHANGELOG under "Unreleased (track C, part 3)".
+
+**Mobile:** `lib/studio.ts` (`studioFeedPath`, `studioItemHref`, `studioApi.feed`, `studioApi.libraryDetail`, cache key `studio-feed:first`; the old `studio:first` key is no longer read). `StudioFeed.tsx` reads `GET /studio/feed`. `DesignTile.tsx` gains `libraryItem` and `feedItem`. `IdeaTile` gains an optional `tag` (drawn where "Sample" goes; "Sample" wins) and reads a tagged, unsaveable tile by its name alone. New `LibraryDesignScreen.tsx`, `ContentKindLine.tsx`, `AttributionFooter.tsx` (caption role, secondary tone, link only when given, opened with `Linking`), route `app/studio/library/[id].tsx`, screen map `studio/library/[id]` to ST-02. Copy in `components/studio/copy.ts`. Theme tokens only (token lint clean).
+
+**Tests:** api `studio-library.e2e.test.ts` 19 new (mixed order, deep-equal idea items for five filter sets, cursor scopes both ways, studio off, event props, detail fields, kinds on their own routes, seven gates each alone plus the external switch, frozen routes, public images). Ran green: studio-library, route-coverage, event-coverage, studio, studio-search, canvas-feed, library, discovery-public, studio-admin, mb2-foundation, verified-only-sweep, `public.service.test.ts`. api 1,107 (1,088 plus 19, estimate by addition). contracts 172 (170 plus 2). mobile `studio-library.test.tsx` 12 new; `tc2-app`, `studio-screens`, `screen-ids` and the canvas and ideas suites that draw `IdeaTile` green; mobile 1,904 (1,892 plus 12, estimate by addition). Typecheck and lint clean in api, contracts and mobile.
+
+**How the frozen routes were proven unchanged:** the suite records the raw bodies of `GET /studio/designs` (three filter sets, every page), two `GET /studio/designs/:id` (guest and member), three `POST /studio/search` and two `GET /canvas/feed` walks before any library row exists, then again after fourteen library designs exist (some later hidden by the gate tests) in the same categories and words, with `features.licensed_content` off and on. The bodies are equal byte for byte except each cursor's `exp` stamp and signature (issue time); the cursor position and filter hash are compared. No body contains a library design id. The existing frozen-route suites pass untouched.
+
+**Where the build departs from the plan**
+- The existing ST-01 tests in `studio-screens.test.tsx` (feed helper and two path assertions) and `tc2-app.test.tsx` (the "ST-01 additions" block) now mock `/studio/feed` with each design as an `idea_design` item, because ST-01 reads the new route. Their assertions are otherwise unchanged; ST-02 idea tests are untouched.
+- The public image branch also needs `features.studio` on, so a library image is never served while the Studio is off (the plan's branch read only the view).
+- The reader also requires an active Studio category and a display derivative, which the view does not check; `publicFile` does not require the category.
+- A library tile is read as "{title}, from {source}" with no "saved" or "not saved", as it cannot be saved.
+- Share on ST-02 for a library design sends `{public web origin}/studio/library/{id}`; the website has no Studio page yet, so the link opens nothing on the web until one exists (TC3-Q note for TC3.6).
+- The "no longer available" state keeps its title and button and uses a library line ("withdrawn by its source") instead of "removed by its professional".
+
+**Left for TC3.4 and later:** J-12 calling `uploaded` to `metadata_pending`, J-35, J-34, J-36 (TC3.4); takedown hooks, bulk, duplicates, console and the pilot (TC3.5); a website page for a shared library design link; library designs in search (Phase 4) and the Canvas feed (TC3-Q2).
