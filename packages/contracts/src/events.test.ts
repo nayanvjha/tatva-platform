@@ -135,6 +135,21 @@ const ADDITIONS = new Set([
   // Track C Part 2 (TC2.3, TC2.5).
   'studio_search_results',
   'studio_search_submitted',
+  // Design Studio community, Phase 1 skeleton (COMMUNITY_API_SPECIFICATION.md section 12).
+  'studio_feed_viewed',
+  'studio_post_opened',
+  'studio_post_created',
+  'studio_post_published',
+  'studio_like_toggled',
+  'studio_comment_posted',
+  'studio_follow_toggled',
+  'studio_shared',
+  'studio_hidden_item',
+  'studio_profile_viewed',
+  'studio_foryou_opted_in',
+  'studio_post_moderated',
+  'library_asset_transitioned',
+  'studio_notification_batched',
 ]);
 
 const registered = [...CLIENT_EVENT_NAMES, ...SERVER_EVENT_NAMES] as string[];

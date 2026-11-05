@@ -108,8 +108,9 @@ describe('seeds', () => {
     // 42 through MB-7, plus the 11 MB-8 `features.ai` and `ai.*` keys and the AI processing notice,
     // plus P14's `moderation.sla_hours`, P15's `analytics.retention`, A4's `features.board_export`,
     // the Design Studio's `features.studio` and `studio.feed` (seed 018), and the AI design slice's
-    // `features.design_studio` and `limits.design` (seed 019), and TB-2's `ai.capabilities` (seed 020).
-    expect(settingsCount?.n).toBe(61);
+    // `features.design_studio` and `limits.design` (seed 019), and TB-2's `ai.capabilities` (seed 020),
+    // and community Phase 1's `features.community`, `features.studio_foryou`, `features.studio_web` (seed 022).
+    expect(settingsCount?.n).toBe(64);
     expect(noticeCount?.n).toBe(3);
     const [categories] = await temp.sql<{ active: number; total: number }[]>`
       SELECT count(*) FILTER (WHERE status = 'active')::int AS active, count(*)::int AS total FROM categories`;
@@ -2259,5 +2260,19 @@ describe('0028 studio search and speed (TC2.1, D-TC-12, D-TC-13, D-TC-21)', () =
     const [ix] = await temp.sql<{ indexdef: string }[]>`
       SELECT indexdef FROM pg_indexes WHERE indexname = 'studio_designs_search_trgm_idx'`;
     expect(ix!.indexdef).toMatch(/gin \(search_text gin_trgm_ops\)/);
+  });
+});
+
+describe('community Phase 1 seed 022 (D-TC-30)', () => {
+  it('seeds the three community switches off', async () => {
+    const rows = await temp.sql<{ key: string; value: { enabled: boolean } }[]>`
+      SELECT key, value FROM settings
+       WHERE key IN ('features.community', 'features.studio_foryou', 'features.studio_web') ORDER BY key`;
+    expect(rows.map((r) => r.key)).toEqual([
+      'features.community',
+      'features.studio_foryou',
+      'features.studio_web',
+    ]);
+    expect(rows.every((r) => r.value.enabled === false)).toBe(true);
   });
 });

@@ -168,7 +168,18 @@
                   "ALREADY_EXISTS",
                   "DECISION_INCOMPLETE",
                   "ACTION_NOT_APPLICABLE",
-                  "GRANT_REQUIRED"
+                  "GRANT_REQUIRED",
+                  "COMMUNITY_DISABLED",
+                  "STUDIO_POST_NOT_FOUND",
+                  "STUDIO_COMMENT_NOT_FOUND",
+                  "MEMBER_PROFILE_NOT_FOUND",
+                  "HANDLE_TAKEN",
+                  "POST_NOT_EDITABLE",
+                  "POST_LIMIT_REACHED",
+                  "CREDIT_NOT_PENDING",
+                  "LIBRARY_ASSET_NOT_FOUND",
+                  "LICENCE_EXPIRED",
+                  "BLOCKED_TEXT"
                 ]
               },
               "message": {
@@ -20852,6 +20863,46 @@
           "updated_at"
         ],
         "additionalProperties": false
+      },
+      "CommunityStatus": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "foryou": {
+            "type": "boolean"
+          },
+          "web": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled",
+          "foryou",
+          "web"
+        ],
+        "additionalProperties": false
+      },
+      "LibraryStatus": {
+        "type": "object",
+        "properties": {
+          "licensed_content": {
+            "type": "boolean"
+          },
+          "studio": {
+            "type": "boolean"
+          },
+          "community": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "licensed_content",
+          "studio",
+          "community"
+        ],
+        "additionalProperties": false
       }
     },
     "parameters": {}
@@ -40245,6 +40296,129 @@
           },
           "404": {
             "description": "DESIGN_SHARE_NOT_FOUND",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/community/status": {
+      "get": {
+        "operationId": "getCommunityStatus",
+        "summary": "The community switches: community, For you and web Studio (kept apart from AppFlags)",
+        "tags": [
+          "Community"
+        ],
+        "security": [
+          {},
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The switches",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommunityStatus"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/studio/library/status": {
+      "get": {
+        "operationId": "adminGetLibraryStatus",
+        "summary": "The switches the content library console depends on (ops, support, super_admin)",
+        "tags": [
+          "Admin Studio"
+        ],
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The switches",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryStatus"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No staff session, or it ended",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "STAFF_ROLE_REQUIRED",
             "headers": {
               "X-Request-Id": {
                 "schema": {

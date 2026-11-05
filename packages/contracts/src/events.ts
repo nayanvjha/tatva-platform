@@ -1,4 +1,6 @@
+import { StudioLikeTarget, StudioPostKind } from './community';
 import { ERROR_CODES } from './errors';
+import { LibraryAssetStatus } from './library';
 import { z } from './zod';
 
 /**
@@ -207,6 +209,37 @@ export const CLIENT_EVENT_PROPS = {
   studio_search_submitted: z
     .object({ chip_count: count, text_length: z.number().int().min(0).max(100) })
     .strict(),
+  /**
+   * Design Studio community (community Phase 1, COMMUNITY_API_SPECIFICATION.md section 12). Ids,
+   * counts, enums and booleans only: never a caption, a comment, a handle or a search text. Sent
+   * once the phase that builds each screen ships; registered now so the hot file is touched once.
+   */
+  studio_feed_viewed: z
+    .object({ tab: z.enum(['discover', 'following', 'foryou']), filtered: z.boolean() })
+    .strict(),
+  studio_post_opened: z
+    .object({
+      post_id: id,
+      from: z.enum(['feed', 'profile', 'search', 'link', 'notification', 'board']),
+    })
+    .strict(),
+  studio_post_created: z.object({ post_id: id, kind: StudioPostKind, photo_count: count }).strict(),
+  studio_post_published: z.object({ post_id: id, kind: StudioPostKind }).strict(),
+  studio_like_toggled: z
+    .object({ target: StudioLikeTarget, target_id: id, liked: z.boolean() })
+    .strict(),
+  studio_comment_posted: z.object({ post_id: id, is_reply: z.boolean() }).strict(),
+  studio_follow_toggled: z.object({ target_user_id: id, following: z.boolean() }).strict(),
+  studio_shared: z
+    .object({
+      target: z.enum(['design', 'post', 'board', 'profile']),
+      target_id: id,
+      channel: z.enum(['system_sheet', 'copy_link', 'conversation']),
+    })
+    .strict(),
+  studio_hidden_item: z.object({ target: z.enum(['design', 'post']), target_id: id }).strict(),
+  studio_profile_viewed: z.object({ profile_user_id: id, is_own: z.boolean() }).strict(),
+  studio_foryou_opted_in: z.object({ opted_in: z.boolean() }).strict(),
 } as const;
 
 export type ClientEventName = keyof typeof CLIENT_EVENT_PROPS;
@@ -229,6 +262,15 @@ export const CLIENT_EVENT_ENTITY: Partial<Record<ClientEventName, string>> = {
   board_canvas_opened: 'board_id',
   board_presented: 'board_id',
   studio_design_opened: 'design_id',
+  studio_post_opened: 'post_id',
+  studio_post_created: 'post_id',
+  studio_post_published: 'post_id',
+  studio_like_toggled: 'target_id',
+  studio_comment_posted: 'post_id',
+  studio_follow_toggled: 'target_user_id',
+  studio_shared: 'target_id',
+  studio_hidden_item: 'target_id',
+  studio_profile_viewed: 'profile_user_id',
 };
 
 /** One event as sent; `props` is checked against CLIENT_EVENT_PROPS[name] by the API. */
@@ -609,6 +651,26 @@ export const SERVER_EVENT_PROPS = {
     .object({ page_size: count, cursor_depth: count, filtered: z.boolean() })
     .strict(),
   /**
+   * Design Studio community (community Phase 1). Staff or worker decisions on member posts and on
+   * library assets are kept inside Tatva (never forwarded); a notification batch counts items only.
+   */
+  studio_post_moderated: z
+    .object({
+      post_id: id,
+      decision: z.enum(['approved', 'hidden', 'removed', 'restored']),
+      is_from_report: z.boolean(),
+    })
+    .strict(),
+  library_asset_transitioned: z
+    .object({ asset_id: id, from_status: LibraryAssetStatus, to_status: LibraryAssetStatus })
+    .strict(),
+  studio_notification_batched: z
+    .object({
+      group: z.enum(['likes', 'comments', 'follows', 'credits']),
+      item_count: count,
+    })
+    .strict(),
+  /**
    * P14 staff events (13 §2.3.10 and §2.3.7): written with a staff actor, never forwarded
    * (`analytics_staff_ck`). Notes, emails and phone numbers are never props.
    */
@@ -713,6 +775,9 @@ export const SERVER_EVENT_ENTITY: Record<ServerEventName, string | null> = {
   idea_impression: null,
   ideas_search_results: null,
   studio_feed_served: null,
+  studio_post_moderated: 'post_id',
+  library_asset_transitioned: 'asset_id',
+  studio_notification_batched: null,
   studio_search_results: null,
   admin_login: null,
   user_suspended: null,
@@ -773,6 +838,9 @@ export const SERVER_EVENT_ACTOR: Record<
   idea_impression: 'viewer',
   ideas_search_results: 'viewer',
   studio_feed_served: 'viewer',
+  studio_post_moderated: 'staff_or_system',
+  library_asset_transitioned: 'staff_or_system',
+  studio_notification_batched: 'system',
   studio_search_results: 'viewer',
   admin_login: 'staff',
   user_suspended: 'staff',
@@ -792,6 +860,8 @@ export const SERVER_EVENTS_NEVER_FORWARDED: ReadonlySet<ServerEventName> = new S
   'user_reinstated',
   'report_decided',
   'data_request_resolved',
+  'studio_post_moderated',
+  'library_asset_transitioned',
 ]);
 
 /**

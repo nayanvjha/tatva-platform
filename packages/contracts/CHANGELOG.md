@@ -528,3 +528,23 @@ Records every contract change with date and reason (08 §1.18).
   `POST /ai/moodboards/{runId}/swap`, `POST /ai/moodboards/{runId}/save-as-board`, and
   `POST /ai/runs/{id}/share` live for done briefs (201 `Message`). Like the other AI routes they are
   not yet in the OpenAPI document (B-BL-03).
+
+## 0.44.0 (6 November 2026, Design Studio community Phase 1 skeleton, Track C; version set at merge, D-TC-36)
+
+- `community.ts` (new): `StudioPostKind`, `StudioPostStatus`, `StudioVisibility`, `CreditState`,
+  `StudioLikeTarget`, `StudioCommentStatus`, `InterestAxis`, `InterestSource`, `StudioContentLabel`,
+  `MemberHandle` (D-TC-35), `CommunityStatus` and `COMMUNITY_SCREENS` (ST-03, ST-10 to ST-14, ST-20,
+  ADM-30 to ADM-36).
+- `library.ts` (new): `LibraryAssetStatus` (the thirteen statuses in order), `ContentChannel`,
+  `LibraryStatus`.
+- `GET /community/status` and `GET /admin/studio/library/status` in the OpenAPI document (D-TC-31).
+- Error codes `COMMUNITY_DISABLED` (404), `STUDIO_POST_NOT_FOUND` (404), `STUDIO_COMMENT_NOT_FOUND`
+  (404), `MEMBER_PROFILE_NOT_FOUND` (404), `HANDLE_TAKEN` (409), `POST_NOT_EDITABLE` (409),
+  `POST_LIMIT_REACHED` (429), `CREDIT_NOT_PENDING` (409), `LIBRARY_ASSET_NOT_FOUND` (404),
+  `LICENCE_EXPIRED` (409), `BLOCKED_TEXT` (422).
+- Client events `studio_feed_viewed`, `studio_post_opened`, `studio_post_created`,
+  `studio_post_published`, `studio_like_toggled`, `studio_comment_posted`, `studio_follow_toggled`,
+  `studio_shared`, `studio_hidden_item`, `studio_profile_viewed`, `studio_foryou_opted_in`; server
+  events `studio_post_moderated`, `library_asset_transitioned` (both never forwarded),
+  `studio_notification_batched`. New names and shapes only; nothing existing changes (D-FO-06).
+
