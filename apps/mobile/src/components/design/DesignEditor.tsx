@@ -23,6 +23,7 @@ import { designApi } from '@/lib/design';
 import { space } from '@/theme';
 import { DS } from './copy';
 import { Findings } from './Findings';
+import { BenchSizer } from './BenchSizer';
 import { Inspector } from './Inspector';
 import { IsoView } from './IsoView';
 import { PlanView } from './PlanView';
@@ -103,10 +104,20 @@ export function DesignEditor({
     }
   };
 
+  // TB-7 (D-TB-52): a living room also offers the sofa, coffee table and TV unit.
+  const living = scene.room.room_type === 'living';
   const addable = DEMO_LIBRARY.filter((i) =>
-    ['bed', 'wardrobe', 'side_table', 'desk', 'chair', 'dresser', 'bench', 'rug'].includes(
-      i.category,
-    ),
+    [
+      'bed',
+      'wardrobe',
+      'side_table',
+      'desk',
+      'chair',
+      'dresser',
+      'bench',
+      'rug',
+      ...(living ? ['sofa', 'coffee_table', 'tv_unit'] : []),
+    ].includes(i.category),
   );
 
   return (
@@ -241,6 +252,19 @@ export function DesignEditor({
           </View>
         ) : null}
       </View>
+
+      <Divider />
+      <BenchSizer
+        projectId={project.id}
+        dirty={dirty}
+        onPlace={(obj) => {
+          const id = scene.objects.some((o) => o.id === obj.id)
+            ? `${obj.id}-${scene.objects.length + 1}`
+            : obj.id;
+          exec({ type: 'place', object: { ...obj, id } });
+          setSelected(id);
+        }}
+      />
 
       <Divider />
       <View style={styles.group}>

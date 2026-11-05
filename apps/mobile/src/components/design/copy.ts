@@ -36,7 +36,8 @@ export const DS = {
   empty: 'No room designs yet.',
   title: 'Name',
   roomType: 'Room',
-  bedroomsOnly: 'This preview lays out bedrooms. Other rooms can be measured and edited by hand.',
+  bedroomsOnly:
+    'This preview lays out bedrooms and living rooms. Other rooms can be measured and edited by hand.',
   create: 'Create',
   room: 'Room size',
   editRoom: 'Edit room',
