@@ -18,6 +18,7 @@ import {
   StudioPostStatus,
   StudioVisibility,
 } from './index';
+import { buildOpenApiDocument } from './openapi/document';
 
 describe('community Phase 1 enums (COMMUNITY_DATABASE_SCHEMA.md section 2)', () => {
   it.each([
@@ -158,8 +159,7 @@ describe('community screen ids', () => {
 });
 
 describe('OpenAPI (community Phase 1)', () => {
-  it('documents both status routes', async () => {
-    const { buildOpenApiDocument } = await import('./openapi/document');
+  it('documents both status routes', () => {
     const paths = buildOpenApiDocument().paths ?? {};
     expect(paths['/community/status']?.get?.operationId).toBe('getCommunityStatus');
     expect(paths['/admin/studio/library/status']?.get?.operationId).toBe('adminGetLibraryStatus');
