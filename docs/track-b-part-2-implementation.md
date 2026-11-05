@@ -87,3 +87,22 @@ Decisions recorded here (REVIEW):
 - Manual room entry after a failed reading is kept on the screen only: a failed run cannot take corrections (`PATCH` needs a finished run).
 
 Known limits: "Try again" after a failed reading sends the same photo again, and the gateway's 10-minute dedupe replays the failed run, so a retry within 10 minutes shows the same failure (follow-up for the gateway: dedupe should skip failed runs).
+
+Checks, on the branch rebased onto `main` at `06c1e22` (5 Nov 2026). `pnpm format:check`, lint and typecheck green in every package. Tests, branch against `main` before TB-2 (the counts the prompt gives):
+
+| Package | Main | Branch | Change |
+|---|---|---|---|
+| api | 918 | 964 | +46 |
+| web | 263 | 263 | 0 |
+| worker | 104 | 110 | +6 |
+| core | 208 | 208 | 0 |
+| contracts | 102 | 112 | +10 |
+| db | 103 | 107 | +4 |
+| ai | 12 | 33 | +21 |
+| design | 31 | 31 | 0 |
+| storage | 6 | 6 | 0 |
+| tokens | 4 | 4 | 0 |
+| mobile | 1,803 | 1,853 | +50 (45 TB2.4 screen tests, 5 from main's crash fix `94c2014` and `06c1e22`) |
+| scripts | 22 | 22 | 0 |
+
+How the check ran: four full runs on 4 and 5 Nov overlapped with Track C's own `pnpm check` and a website build on an 8 GB machine, and only mobile failed, each time on 20 s test timeouts or a 1 s wait in suites this Part does not touch (A3 boards, M-02 composer, P-05 and P-13 portfolio, P-02 onboarding). Each of those suites passed when run alone (71, 110 and 33 tests). The final run on the rebased branch: every package green except one mobile wait in `pro-onboarding.test.tsx` (1,852 of 1,853), which passed alone (33 of 33); turbo stopped before api, so api lint, typecheck and test (964) and `pnpm test:scripts` (22) ran straight after, both green.
