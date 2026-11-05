@@ -54,6 +54,12 @@ export interface BenchRequest {
   storage?: boolean;
   material_id?: string;
   rules?: RuleSet;
+  /**
+   * TB-7 (TC-03, TC-04): only this stretch of the wall, in mm from the wall's start (north and south
+   * walls run west to east, east and west walls north to south), e.g. the gap beside a TV unit.
+   * The whole wall when left out.
+   */
+  segment?: { from_mm: number; to_mm: number };
 }
 
 export interface SpanCheck {
@@ -92,6 +98,11 @@ export interface BenchOption {
   reasons: string[];
   depends_on_state: 'estimated' | 'calibrated' | 'site_verified' | null;
   recommended: boolean;
+  /**
+   * TB-7 (D-TB-47, TC-04): when `object` is null, how much longer the bench is than the clear run on
+   * this wall (or the whole wall); null when it fits. An option that misses is never valid.
+   */
+  shortfall_mm: number | null;
 }
 
 export interface BenchProposal {
@@ -195,13 +206,21 @@ function placeBench(
   base: SceneObject,
   rules: RuleSet,
   baseline: Set<string>,
+  segment?: { from_mm: number; to_mm: number },
 ) {
   const len = wallLength(scene, wall);
+  const lo = Math.max(0, segment?.from_mm ?? 0);
+  const hi = Math.min(len, segment?.to_mm ?? len);
   const candidates: { obj: SceneObject; off: number }[] = [];
-  for (let along = base.width_mm / 2; along <= len - base.width_mm / 2; along += STEP_ALONG_MM) {
+  const mid = (lo + hi) / 2;
+  for (
+    let along = lo + base.width_mm / 2;
+    along <= hi - base.width_mm / 2;
+    along += STEP_ALONG_MM
+  ) {
     const p = pose(scene, wall, along, base.depth_mm);
     const obj = { ...base, x_mm: Math.round(p.x), y_mm: Math.round(p.y), rotation_deg: ROT[wall] };
-    candidates.push({ obj, off: Math.abs(along - len / 2) });
+    candidates.push({ obj, off: Math.abs(along - mid) });
   }
   candidates.sort((x, y) => x.off - y.off);
   const rough = candidates.filter((c) => roughFit(scene, c.obj));
@@ -308,7 +327,15 @@ export function proposeBenchOptions(scene: DesignScene, request: BenchRequest): 
   const storage = request.storage ?? false;
   const depth = storage ? a.storage_depth_mm : a.seat_depth_mm;
   const materialId = request.material_id ?? 'oak-natural';
-  const wallLen = wallLength(scene, request.wall);
+  const fullWall = wallLength(scene, request.wall);
+  const seg = request.segment
+    ? {
+        from_mm: Math.max(0, Math.min(fullWall, request.segment.from_mm)),
+        to_mm: Math.max(0, Math.min(fullWall, request.segment.to_mm)),
+      }
+    : undefined;
+  // The run the bench may use: the segment when given, else the whole wall.
+  const wallLen = seg ? Math.max(0, seg.to_mm - seg.from_mm) : fullWall;
   const baseline = new Set(validateScene(scene, { rules }).findings.map(key));
   const sofa = scene.objects.find((o) => o.category === 'sofa') ?? null;
   const state = weakestState([
@@ -326,6 +353,7 @@ export function proposeBenchOptions(scene: DesignScene, request: BenchRequest): 
       benchObject(len, depth, materialId, storage),
       rules,
       baseline,
+      seg,
     );
     if (placed && placed.score[0] === 0 && placed.score[1] === 0) {
       freeRun = len;
@@ -348,8 +376,9 @@ export function proposeBenchOptions(scene: DesignScene, request: BenchRequest): 
   const options = specs.map(({ key: k, label, length }): BenchOption => {
     const base = benchObject(length, depth, materialId, storage);
     const placed =
-      length <= wallLen ? placeBench(scene, request.wall, base, rules, baseline) : null;
-    const obj = placed?.obj ?? null;
+      length <= wallLen ? placeBench(scene, request.wall, base, rules, baseline, seg) : null;
+    // TB-7 (D-TB-47, TC-04): a position that adds an error is not a fit, so it is never offered.
+    const obj = placed && placed.added.every((f) => f.severity !== 'error') ? placed.obj : null;
     const findings = placed?.added ?? [];
     const seatsComfortable = Math.floor(length / a.seat_width_comfortable_mm);
     const seatsTight = Math.floor(length / a.seat_width_tight_mm);
@@ -369,7 +398,12 @@ export function proposeBenchOptions(scene: DesignScene, request: BenchRequest): 
     const ofSofa = sofa ? Math.round((length / sofa.width_mm) * 100) / 100 : null;
 
     const warnings: string[] = [];
-    if (!obj) warnings.push(`A ${formatFeet(length)} bench does not fit on this wall.`);
+    if (!obj) {
+      const short = Math.max(0, length - (freeRun || Math.min(wallLen, length - 1)));
+      warnings.push(
+        `A ${formatFeet(length)} bench does not fit on this wall: it is ${short} mm longer than the clear run.`,
+      );
+    }
     for (const f of findings) warnings.push(f.message);
     if (frontClear !== null && frontClear < a.front_zone_mm)
       warnings.push(
@@ -447,6 +481,7 @@ export function proposeBenchOptions(scene: DesignScene, request: BenchRequest): 
       reasons,
       depends_on_state: state,
       recommended: false,
+      shortfall_mm: obj ? null : Math.max(0, length - (freeRun || Math.min(wallLen, length - 1))),
     };
   });
 
@@ -470,5 +505,44 @@ export function proposeBenchOptions(scene: DesignScene, request: BenchRequest): 
     users,
     options,
     assumptions: a,
+  };
+}
+
+/**
+ * TB-7 (D-TB-49, AC-16, TC-11): the span check of a bench before and after a material change, as a
+ * screening check (the geometry is unchanged). Null when the object is not a bench or a material is
+ * unknown. People: as many as the seat takes shoulder to shoulder, at most six.
+ */
+export function benchSpanFinding(
+  bench: SceneObject,
+  fromMaterialId: string | null,
+  toMaterialId: string,
+): { before: SpanCheck; after: SpanCheck; changed: boolean; message: string } | null {
+  if (bench.category !== 'bench') return null;
+  if (!libraryMaterial(toMaterialId)) return null;
+  const a = BENCH_ASSUMPTIONS;
+  const people = Math.max(1, Math.min(6, Math.floor(bench.width_mm / a.seat_width_tight_mm)));
+  const before = seatSpan(
+    bench.width_mm,
+    bench.depth_mm,
+    panelFor(fromMaterialId ?? 'oak-natural'),
+    people,
+  );
+  const after = seatSpan(bench.width_mm, bench.depth_mm, panelFor(toMaterialId), people);
+  const read = (c: SpanCheck) =>
+    c.ok
+      ? `${c.panel} bends about ${c.deflection_mm} mm (limit ${c.limit_mm} mm)`
+      : c.needs_centre_leg
+        ? `${c.panel} bends ${c.deflection_mm} mm (limit ${c.limit_mm} mm): add a centre leg`
+        : `${c.panel} bends ${c.deflection_mm} mm (limit ${c.limit_mm} mm) even with a centre leg`;
+  const changed =
+    before.panel !== after.panel ||
+    before.ok !== after.ok ||
+    before.deflection_mm !== after.deflection_mm;
+  return {
+    before,
+    after,
+    changed,
+    message: `Span check: was ${read(before)}; now ${read(after)}. A screening check, not an engineering approval.`,
   };
 }

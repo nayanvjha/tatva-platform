@@ -313,9 +313,9 @@ describe('adaptRoom', () => {
     expect(bed!.width_mm).toBeLessThan(1_920);
   });
 
-  it('supports only bedrooms in v1', () => {
-    const living = { ...bedroom(), room: { ...bedroom().room, room_type: 'living' as const } };
-    expect(adaptRoom(living)).toEqual([]);
+  it('supports bedrooms and, since TB-7, living rooms; other rooms get no candidate', () => {
+    const kitchen = { ...bedroom(), room: { ...bedroom().room, room_type: 'kitchen' as const } };
+    expect(adaptRoom(kitchen)).toEqual([]);
   });
 });
 
