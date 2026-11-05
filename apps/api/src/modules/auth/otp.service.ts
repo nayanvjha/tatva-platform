@@ -1,7 +1,7 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { type OtpRequestAccepted, type StepUpAction } from '@tatva/contracts';
 import { normalisePhone } from '@tatva/core';
-import { type DbHandle, schema } from '@tatva/db';
+import { type DbHandle, LIBRARY_HOLDER_PHONE, schema } from '@tatva/db';
 import { and, desc, eq, gt, isNull, lt, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
@@ -86,6 +86,12 @@ export class OtpService {
 
   async request(rawPhone: string, ip: string | undefined): Promise<OtpRequestAccepted> {
     const phone = this.normalise(rawPhone);
+    // The content library holder (D-TC-52) never signs in; its number answers as not a mobile number.
+    if (phone === LIBRARY_HOLDER_PHONE) {
+      throw new ApiError('VALIDATION_FAILED', {
+        fields: [{ path: 'phone', rule: 'invalid_phone' }],
+      });
+    }
     return this.issue({ phone, purpose: 'sign_in' }, ip);
   }
 

@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { LicenceId, RightsRecord } from './content';
 import { FilePurpose, SERVER_ONLY_PURPOSES } from './files';
+import { ERROR_STATUS } from './errors';
 import {
+  CreateLibraryAsset,
+  CreateLibraryLicence,
+  CreateLibrarySource,
+  LibraryAssetsQuery,
+  LibraryTransitionRequest,
+  UpdateLibraryAsset,
+  UpdateLibraryLicence,
   LibraryAsset,
   LibraryAssetEvent,
   LibraryContentKind,
@@ -174,5 +182,98 @@ describe('content library row shapes (0031)', () => {
     expect(LibraryAsset.safeParse({ ...asset, title: 'ab' }).success).toBe(false);
     expect(LibraryAsset.safeParse({ ...asset, summary: 'y'.repeat(281) }).success).toBe(false);
     expect(LibraryAssetEvent.safeParse({ ...event, actor_type: 'member' }).success).toBe(false);
+  });
+});
+
+describe('content library admin bodies (TC3.2)', () => {
+  const sid = '7a7e11b0-0000-4000-8000-0000000000bb';
+  const licence = {
+    source_id: sid,
+    licence_type: 'tatva-assignment',
+    rights_holder: 'Tatva Environment',
+    allowed_commercial: true,
+    allowed_edit: false,
+    attribution_required: true,
+    attribution_text: 'Photo for Tatva',
+    review_due_at: at,
+  };
+
+  it('fills the licence defaults and needs attribution text when attribution is required', () => {
+    const parsed = CreateLibraryLicence.parse(licence);
+    expect(parsed).toMatchObject({
+      allowed_display: true,
+      allowed_ai_features: false,
+      allowed_ai_training: false,
+      hotlink_only: false,
+    });
+    const { attribution_text: _t, ...noText } = licence;
+    expect(CreateLibraryLicence.safeParse(noText).success).toBe(false);
+    expect(
+      CreateLibraryLicence.safeParse({ ...licence, licence_type: 'cc-by-nc-4.0' }).success,
+    ).toBe(false);
+    expect(
+      CreateLibraryLicence.safeParse({ ...licence, attribution_url: 'http://x.test' }).success,
+    ).toBe(false);
+  });
+
+  it('lets a licence patch touch only expiry, review date and takedown contact', () => {
+    expect(UpdateLibraryLicence.safeParse({ expires_at: at }).success).toBe(true);
+    expect(UpdateLibraryLicence.safeParse({}).success).toBe(false);
+    expect(UpdateLibraryLicence.safeParse({ allowed_commercial: false }).success).toBe(false);
+    expect(UpdateLibraryLicence.safeParse({ attribution_text: 'x' }).success).toBe(false);
+  });
+
+  it('creates a research reference or a licensed asset, nothing else', () => {
+    expect(
+      CreateLibraryAsset.safeParse({
+        status: 'research_reference',
+        reference_url: 'https://in.pinterest.com/pin/1',
+      }).success,
+    ).toBe(true);
+    expect(
+      CreateLibraryAsset.safeParse({
+        status: 'licensed',
+        source_id: sid,
+        licence_id: sid,
+        content_kind: 'editorial',
+      }).success,
+    ).toBe(true);
+    expect(CreateLibraryAsset.safeParse({ status: 'published' }).success).toBe(false);
+    expect(CreateLibraryAsset.safeParse({ status: 'licensed', source_id: sid }).success).toBe(
+      false,
+    );
+    expect(CreateLibrarySource.safeParse({ channel: 'member', name: 'Members' }).success).toBe(
+      true,
+    );
+  });
+
+  it('checks patches, queries and transitions strictly', () => {
+    expect(UpdateLibraryAsset.safeParse({}).success).toBe(false);
+    expect(UpdateLibraryAsset.safeParse({ title: 'ab' }).success).toBe(false);
+    expect(UpdateLibraryAsset.safeParse({ status: 'published' }).success).toBe(false);
+    expect(LibraryAssetsQuery.parse({}).page).toBe(1);
+    expect(LibraryAssetsQuery.safeParse({ expiring_days: '91' }).success).toBe(false);
+    expect(
+      LibraryTransitionRequest.safeParse({
+        to_status: 'approved',
+        checklist: { people_shown: true, model_release: true, no_watermark: true, interior: true },
+      }).success,
+    ).toBe(false);
+  });
+
+  it('fixes the library error statuses', () => {
+    expect({
+      LIBRARY_TRANSITION_REFUSED: ERROR_STATUS.LIBRARY_TRANSITION_REFUSED,
+      LIBRARY_SOURCE_NOT_FOUND: ERROR_STATUS.LIBRARY_SOURCE_NOT_FOUND,
+      LIBRARY_LICENCE_NOT_FOUND: ERROR_STATUS.LIBRARY_LICENCE_NOT_FOUND,
+      LIBRARY_CHANNEL_REFUSED: ERROR_STATUS.LIBRARY_CHANNEL_REFUSED,
+      LICENCE_IMMUTABLE: ERROR_STATUS.LICENCE_IMMUTABLE,
+    }).toEqual({
+      LIBRARY_TRANSITION_REFUSED: 409,
+      LIBRARY_SOURCE_NOT_FOUND: 404,
+      LIBRARY_LICENCE_NOT_FOUND: 404,
+      LIBRARY_CHANNEL_REFUSED: 422,
+      LICENCE_IMMUTABLE: 409,
+    });
   });
 });

@@ -61,8 +61,9 @@ function call(r: RouteEntry, auth: (t: request.Test) => request.Test) {
 describe('admin RBAC matrix (P14.7-1)', () => {
   it('covers every staff route of the application', () => {
     // 55 staff routes at the end of P14, plus the 11 Studio curation routes of TC2.4, plus the
-    // library status route of community Phase 1 (route-coverage.test.ts holds the full surface).
-    expect(staffRoutes().length).toBe(67);
+    // library status route of community Phase 1, plus the 14 library routes of TC3.2
+    // (route-coverage.test.ts holds the full surface).
+    expect(staffRoutes().length).toBe(81);
   });
 
   it('answers 401 with no session, and 401 for a member app session, on every staff route', async () => {

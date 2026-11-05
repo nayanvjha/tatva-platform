@@ -1,3 +1,4 @@
+import { LIBRARY_HOLDER_USER_ID } from '@tatva/db';
 import { createTempDatabase } from '@tatva/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { runDeletion } from '../src/jobs/deletion';
@@ -56,6 +57,25 @@ async function memberInGrace(phone: string, executeAfter: string) {
 }
 
 describe('J-10 deletion', () => {
+  it('never erases the content library holder; its request is set aside (D-TC-52)', async () => {
+    const sql = temp.sql;
+    const [request] = await sql<{ id: string }[]>`
+      INSERT INTO data_requests (user_id, kind, status, requested_at, execute_after)
+      VALUES (${LIBRARY_HOLDER_USER_ID}, 'deletion', 'pending', now() - interval '15 days',
+              now() - interval '1 hour')
+      RETURNING id`;
+    expect(await runDeletion(sql)).toEqual({ erased: 0 });
+    const [row] = await sql<{ status: string; exception_note: string }[]>`
+      SELECT status::text, exception_note FROM data_requests WHERE id = ${request!.id}`;
+    expect(row).toEqual({
+      status: 'exception',
+      exception_note: 'library holder account is never erased',
+    });
+    const [holder] = await sql<{ status: string; phone: string }[]>`
+      SELECT status::text, phone FROM users WHERE id = ${LIBRARY_HOLDER_USER_ID}`;
+    expect(holder).toEqual({ status: 'suspended', phone: '+910000099999' });
+  });
+
   it('erases accounts past their grace period and leaves the others alone', async () => {
     const sql = temp.sql;
     const due = await memberInGrace('+919800000020', "now() - interval '1 hour'");

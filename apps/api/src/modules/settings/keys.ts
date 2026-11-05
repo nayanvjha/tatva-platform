@@ -21,6 +21,8 @@ import {
   DiscoverySearchSetting,
   DiscoveryTimeoutsSetting,
   FeatureSwitchSetting,
+  LibraryImportSetting,
+  LibraryMinLongEdgeSetting,
   ModerationSlaHoursSetting,
   IdeasFeedSetting,
   StudioFeedSetting,
@@ -117,6 +119,10 @@ export const SETTING = {
   communityFeatures: { key: 'features.community', schema: FeatureSwitchSetting },
   studioForYouFeatures: { key: 'features.studio_foryou', schema: FeatureSwitchSetting },
   studioWebFeatures: { key: 'features.studio_web', schema: FeatureSwitchSetting },
+  // Content library (Track C Part 3, seed 023; D-TC-45, D-TC-51, D-TC-54). Values PROPOSED.
+  libraryMinLongEdge: { key: 'library.min_long_edge', schema: LibraryMinLongEdgeSetting },
+  libraryImport: { key: 'library.import', schema: LibraryImportSetting },
+  libraryTwoPerson: { key: 'library.two_person', schema: FeatureSwitchSetting },
   // MB-8 AI platform (prompt 09 section 8.3). `ai.limits` and `ai.envelope_paise_month` are absent
   // while OD-08 is open; read them with `getOptional`.
   aiFeatures: { key: 'features.ai', schema: FeatureSwitchSetting },

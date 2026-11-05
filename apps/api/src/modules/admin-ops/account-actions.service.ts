@@ -9,7 +9,12 @@ import type {
   SuspendUser,
 } from '@tatva/contracts';
 import { copyrightPublishingSuspended, mayReinstate, wholeDays } from '@tatva/core';
-import { type DbHandle, professionalPublicSql, projectPublicSql } from '@tatva/db';
+import {
+  type DbHandle,
+  LIBRARY_HOLDER_USER_ID,
+  professionalPublicSql,
+  projectPublicSql,
+} from '@tatva/db';
 import { sql } from 'drizzle-orm';
 import type { StaffActor } from '../../common/access/current-user.decorator';
 import { ServerEventsService } from '../../common/analytics/server-events.service';
@@ -66,6 +71,8 @@ export class AccountActionsService {
    * the member's email: staff and members are separate tables with no link (D-P14-20).
    */
   private async subject(tx: Tx, staff: StaffActor, userId: string): Promise<Subject> {
+    // The content library holder (D-TC-52) is not a member account: no staff action reaches it.
+    if (userId === LIBRARY_HOLDER_USER_ID) throw new ApiError('NOT_FOUND');
     const row = await one<Subject>(
       tx,
       sql`

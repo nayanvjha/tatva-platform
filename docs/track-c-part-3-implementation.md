@@ -59,3 +59,47 @@ Schema and rights record. Branch `track-c/tc3-content-library` in `.wt-track-c`,
 - The phase file says "a file is required from licensed onward"; the plan's DDL (`library_assets_file_ck`) and graph allow `licensed` without a file (an asset is created in `licensed`, then uploaded). The DDL was kept; the test proves a file is required from `uploaded` onward.
 
 **Left for TC3.2:** the status graph function, services and routes; the setting keys for the new settings in `apps/api/src/modules/settings/keys.ts`; holder guards in deletion, people lists, account actions and sign-in; API and worker test suites that truncate or count `users` should be checked against the holder row when the full check runs.
+
+## For phase TC3.2 (6 Nov 2026)
+
+Library service and the status graph, on `track-c/tc3-content-library`. Nothing pushed, merged or deployed; no `pnpm check` ran (touched packages and the named api and worker suites only).
+
+**Core:** `packages/core/src/content/library-graph.ts`: `libraryTransition(from, to, facts, actor)` and `LIBRARY_EDGES`, the 21 edges of `TC3-PLAN.md` section 5.1 (two of them creates). Refusals: `final` from `removed` or `rejected`, `edge_not_allowed`, `system_only`, else the named missing items.
+
+**Routes added (14, all under `/api/v1/admin/studio/library/`, staff realm; every staff role reads, `ops` and `super_admin` write; reason R unless marked):**
+
+| Method | Path |
+|---|---|
+| GET, POST | `sources` |
+| PATCH | `sources/:id` |
+| GET, POST | `licences` |
+| PATCH | `licences/:id` |
+| GET, POST | `assets` |
+| GET, PATCH | `assets/:id` |
+| POST | `assets/:id/relink` (C1) |
+| POST | `assets/:id/upload` |
+| POST | `assets/:id/upload/complete` |
+| POST | `assets/:id/transition` (C1) |
+
+Staff routes 67 to 81 (`admin-rbac-matrix.e2e.test.ts`); the route surface and the OpenAPI path list carry them. `bulk`, `duplicates` and `import` wait for TC3.4 and TC3.5.
+
+**API:** `apps/api/src/modules/library`: `library-records.service.ts` (sources, licences), `library-assets.service.ts` (assets, upload, relink, transitions; one transaction per move that locks the asset, reads the facts, asks the graph, then writes the asset, the Studio design, the `library_asset_events` row, one audit row and the `library_asset_transitioned` server event), `library-shared.ts`, the controller and module. `FilesService.createLibraryFile` and `completeLibraryFile` make and complete a holder-owned `library_asset` file with the licence snapshot in `files.rights`. Audit actions: `library.source_create`, `library.source_update`, `library.licence_create`, `library.licence_update`, `library.asset_create`, `library.asset_update`, `library.asset_relink`, `library.upload`, `library.transition`. Setting keys `library.min_long_edge`, `library.import`, `library.two_person` registered.
+
+**Holder guards (D-TC-52):** OTP request for `+910000099999` answers `VALIDATION_FAILED`; the people list, search, person record and reveal leave the holder out; suspend, reinstate and revoke answer 404; the deletion request route refuses it; J-10 sets a holder deletion request to `exception` and never erases it.
+
+**Contracts:** request and result shapes, five error codes, OpenAPI paths (generated file updated), CHANGELOG under "Unreleased (track C, part 3)". `library_asset_transitioned` now has an emitter (removed from `NO_EMITTER_YET`).
+
+**Tests:** core 227 (main 208); contracts 170 (main 159); api `library.e2e.test.ts` 17 new, so api 1,088 against main's 1,071 (estimate by addition; the full suite was not run). These ran green: route-coverage, rbac matrix, event-coverage, settings-keys, admin-people, admin-account-actions, auth, otp-test-numbers, deletion, files and admin-audit-coverage. Worker `deletion.test.ts` gained one case (holder never erased). `purge.test.ts` listed every user row and now expects the holder too (the holder-row issue TC3.1 flagged). db 131, no change.
+
+**Where the build departs from the plan**
+- `PATCH assets/:id` also takes `source_id` and `licence_id` while the asset is before `licensed`, so a research reference can gain its source and licence. Afterwards new terms go through re-link.
+- `uploaded` to `metadata_pending` is a system edge with no caller yet; the e2e test calls `LibraryAssetsService.systemTransition` as the J-12 stand-in. TC3.4 wires J-12.
+- `licence_evidence` is met by the licence's evidence file or the source's agreement reference (the same pair `consent_ref` reads).
+- The licence checks (hotlink, display, commercial, expiry, start) also run on `licensed` to `uploaded` and at publish. `content_kind_refused` also runs at approve. New missing items: `removal_not_rejected`, `relink_or_review_due`, and for re-link `licence_source_mismatch` and `licence_kind_mismatch`.
+- Never-list source names and licence URLs answer `LIBRARY_CHANNEL_REFUSED` with `details.reason = 'never_list'`. NC, ND or never-list licence types fail validation (400).
+- Upload complete before the bytes arrive answers the existing `UPLOAD_MISSING`, not `FILE_NOT_READY`.
+- A metadata patch on a published asset also updates its live design's title, summary, category and search text.
+- The asset detail has no duplicate hints yet (TC3.5 duplicates route).
+- `ADMIN_OPS_ROUTES` is unchanged: no Studio route has ever been in it.
+
+**Left for TC3.3 and later:** the member reader routes and `publicFile` branch (TC3.3); J-12 calling the `uploaded` to `metadata_pending` move, J-35, J-34, J-36 and `LIBRARY_IMPORT_REFUSED` (TC3.4); removal hooks, bulk, duplicates, console and pilot (TC3.5).

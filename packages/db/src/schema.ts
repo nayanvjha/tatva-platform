@@ -1780,6 +1780,8 @@ export const studioDesigns = pgTable('studio_designs', {
  * Suspended, so it can never sign in; its number `+910000099999` sits outside `SAMPLE_PHONE_PATTERN`.
  */
 export const LIBRARY_HOLDER_USER_ID = '7a7e11b0-0000-4000-8000-000000000001';
+/** The holder's number: no Indian mobile number starts with 0, so it can never receive a text. */
+export const LIBRARY_HOLDER_PHONE = '+910000099999';
 
 export const libraryAssetStatus = pgEnum('library_asset_status', [
   'research_reference',

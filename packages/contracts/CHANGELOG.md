@@ -577,3 +577,16 @@ or later, D-TC-37).
   external files only (X-14, D-TC-47); the shape is unchanged.
 - No member route, response shape or OpenAPI path changes (D-FO-06); the generated OpenAPI document
   is unchanged.
+- TC3.2 (6 November 2026): admin routes under `/admin/studio/library/` for sources (`GET`, `POST`,
+  `PATCH sources/{id}`), licences (`GET`, `POST`, `PATCH licences/{id}`) and assets (`GET`, `POST`,
+  `GET` and `PATCH assets/{id}`, `POST assets/{id}/relink`, `assets/{id}/upload`,
+  `assets/{id}/upload/complete`, `assets/{id}/transition`), in the OpenAPI document. Schemas
+  `CreateLibrarySource`, `UpdateLibrarySource`, `LibrarySourceList`, `CreateLibraryLicence`,
+  `UpdateLibraryLicence`, `LibraryLicencesQuery`, `LibraryLicenceList`, `CreateLibraryAsset`,
+  `UpdateLibraryAsset`, `LibraryAssetsQuery`, `LibraryAssetList`, `LibraryAssetFile`,
+  `LibraryAssetDetail`, `LibraryChecklist`, `LibraryTransitionRequest`, `LibraryRelinkRequest`,
+  `LibraryUploadRequest`; settings schemas `LibraryMinLongEdgeSetting`, `LibraryImportSetting`.
+- Error codes `LIBRARY_TRANSITION_REFUSED` (409, `details.missing`), `LIBRARY_SOURCE_NOT_FOUND`
+  (404), `LIBRARY_LICENCE_NOT_FOUND` (404), `LIBRARY_CHANNEL_REFUSED` (422, `details.reason`),
+  `LICENCE_IMMUTABLE` (409). `LIBRARY_IMPORT_REFUSED` waits for the import job (TC3.4).
+- The server event `library_asset_transitioned` now has its emitter (every library status move).

@@ -1,4 +1,5 @@
-import { LicenceId } from './content';
+import { LicenceId, RightsRecord } from './content';
+import { FileSourceKind } from './files';
 import { RoomType } from './portfolio';
 import { z } from './zod';
 
@@ -190,3 +191,248 @@ export const LibraryAssetEvent = z
   })
   .strict();
 export type LibraryAssetEvent = z.infer<typeof LibraryAssetEvent>;
+
+// ---------------------------------------------------------------------------------------------
+// Admin bodies and results (TC3.2; TC3-PLAN.md section 5.2, D-TC-42 to D-TC-45, D-TC-55,
+// D-TC-57, D-TC-58). Every write takes `X-Action-Reason`.
+// ---------------------------------------------------------------------------------------------
+
+const page = z.coerce.number().int().min(1).max(1000).default(1);
+const slug = z
+  .string()
+  .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'slug_format')
+  .max(60);
+const httpUrl = z
+  .string()
+  .max(2000)
+  .regex(/^https?:\/\//, 'url_scheme');
+const httpsUrl = z
+  .string()
+  .max(2000)
+  .regex(/^https:\/\//, 'url_scheme');
+const text = (min: number, max: number) => z.string().trim().min(min).max(max);
+
+/** `POST /admin/studio/library/sources`. `member` and `ai_generated` are refused (D-TC-58). */
+export const CreateLibrarySource = z
+  .object({
+    channel: ContentChannel,
+    name: text(2, 120),
+    agreement_ref: text(1, 200).optional(),
+    professional_id: id.optional(),
+    notes: text(1, 2000).optional(),
+  })
+  .strict();
+export type CreateLibrarySource = z.infer<typeof CreateLibrarySource>;
+
+/** `PATCH /admin/studio/library/sources/{id}`: pause, end, notes, agreement reference. */
+export const UpdateLibrarySource = z
+  .object({
+    status: ContentSourceStatus.optional(),
+    notes: text(1, 2000).nullable().optional(),
+    agreement_ref: text(1, 200).nullable().optional(),
+  })
+  .strict()
+  .refine((b) => Object.keys(b).length > 0, 'empty_patch');
+export type UpdateLibrarySource = z.infer<typeof UpdateLibrarySource>;
+
+export const LibrarySourceList = z.object({ data: z.array(LibrarySource) }).strict();
+export type LibrarySourceList = z.infer<typeof LibrarySourceList>;
+
+/**
+ * `POST /admin/studio/library/licences`: the terms, fixed once written (D-TC-41). The type list
+ * refuses NC and ND licences; Pinterest, Instagram and Houzz URLs answer `LIBRARY_CHANNEL_REFUSED`.
+ */
+export const CreateLibraryLicence = z
+  .object({
+    source_id: id,
+    licence_type: LicenceId,
+    rights_holder: text(2, 200),
+    creator_name: text(1, 200).optional(),
+    original_source_url: httpUrl.optional(),
+    allowed_display: z.boolean().default(true),
+    allowed_commercial: z.boolean(),
+    allowed_edit: z.boolean(),
+    allowed_ai_features: z.boolean().default(false),
+    allowed_ai_training: z.boolean().default(false),
+    attribution_required: z.boolean(),
+    attribution_text: text(1, 500).optional(),
+    attribution_url: httpsUrl.optional(),
+    hotlink_only: z.boolean().default(false),
+    starts_at: isoInstant.optional(),
+    expires_at: isoInstant.optional(),
+    review_due_at: isoInstant,
+    takedown_contact: text(1, 200).optional(),
+    evidence_file_id: id.optional(),
+  })
+  .strict()
+  .refine((b) => !b.attribution_required || b.attribution_text !== undefined, {
+    message: 'attribution_text_required',
+    path: ['attribution_text'],
+  });
+export type CreateLibraryLicence = z.infer<typeof CreateLibraryLicence>;
+
+/** `PATCH /admin/studio/library/licences/{id}`: only these; `expires_at` only earlier. */
+export const UpdateLibraryLicence = z
+  .object({
+    expires_at: isoInstant.optional(),
+    review_due_at: isoInstant.optional(),
+    takedown_contact: text(1, 200).nullable().optional(),
+  })
+  .strict()
+  .refine((b) => Object.keys(b).length > 0, 'empty_patch');
+export type UpdateLibraryLicence = z.infer<typeof UpdateLibraryLicence>;
+
+export const LibraryLicencesQuery = z.object({ source_id: id.optional() }).strict();
+export type LibraryLicencesQuery = z.infer<typeof LibraryLicencesQuery>;
+
+export const LibraryLicenceList = z.object({ data: z.array(LibraryLicence) }).strict();
+export type LibraryLicenceList = z.infer<typeof LibraryLicenceList>;
+
+/**
+ * `POST /admin/studio/library/assets`: a research reference (a URL kept as text, never fetched,
+ * D-TC-57) or an asset straight into `licensed` on a source and licence.
+ */
+export const CreateLibraryAsset = z.discriminatedUnion('status', [
+  z
+    .object({
+      status: z.literal('research_reference'),
+      reference_url: httpUrl.optional(),
+      original_creator: text(1, 200).optional(),
+      research_notes: text(1, 2000).optional(),
+      trend_label: text(1, 60).optional(),
+      room_type: RoomType.optional(),
+      source_id: id.optional(),
+    })
+    .strict(),
+  z
+    .object({
+      status: z.literal('licensed'),
+      source_id: id,
+      licence_id: id,
+      content_kind: LibraryContentKind,
+      provider_asset_id: text(1, 200).optional(),
+      original_creator: text(1, 200).optional(),
+      title: text(3, 80).optional(),
+      summary: text(1, 280).optional(),
+      room_type: RoomType.optional(),
+    })
+    .strict(),
+]);
+export type CreateLibraryAsset = z.infer<typeof CreateLibraryAsset>;
+
+/**
+ * `PATCH /admin/studio/library/assets/{id}`: metadata. `source_id` and `licence_id` only before
+ * `licensed` (afterwards a new licence is a re-link); `expires_at` only earlier once published.
+ */
+export const UpdateLibraryAsset = z
+  .object({
+    title: text(3, 80).optional(),
+    summary: text(1, 280).nullable().optional(),
+    room_type: RoomType.nullable().optional(),
+    category_slug: slug.optional(),
+    content_kind: LibraryContentKind.optional(),
+    product: jsonObject.nullable().optional(),
+    research_notes: text(1, 2000).nullable().optional(),
+    trend_label: text(1, 60).nullable().optional(),
+    original_creator: text(1, 200).nullable().optional(),
+    expires_at: isoInstant.nullable().optional(),
+    source_id: id.optional(),
+    licence_id: id.optional(),
+  })
+  .strict()
+  .refine((b) => Object.keys(b).length > 0, 'empty_patch');
+export type UpdateLibraryAsset = z.infer<typeof UpdateLibraryAsset>;
+
+export const LibraryAssetsQuery = z
+  .object({
+    status: LibraryAssetStatus.optional(),
+    channel: ContentChannel.optional(),
+    source_id: id.optional(),
+    category: slug.optional(),
+    /** Published assets whose own or licence expiry falls within this many days. */
+    expiring_days: z.coerce.number().int().min(1).max(90).optional(),
+    page,
+  })
+  .strict();
+export type LibraryAssetsQuery = z.infer<typeof LibraryAssetsQuery>;
+
+export const LibraryAssetList = z
+  .object({
+    data: z.array(LibraryAsset),
+    total: z.number().int().min(0),
+    page: z.number().int().min(1),
+  })
+  .strict();
+export type LibraryAssetList = z.infer<typeof LibraryAssetList>;
+
+/** The asset's file as staff see it: state, size and the rights record with its verdict. */
+export const LibraryAssetFile = z
+  .object({
+    id,
+    source_kind: FileSourceKind,
+    scan_status: z.enum(['pending', 'clean', 'blocked']),
+    moderation_status: z.enum(['pending', 'approved', 'flagged', 'removed', 'not_applicable']),
+    width: z.number().int().nullable(),
+    height: z.number().int().nullable(),
+    rights: RightsRecord.nullable(),
+    rights_complete: z.boolean(),
+    rights_missing: z.array(z.string()),
+  })
+  .strict();
+export type LibraryAssetFile = z.infer<typeof LibraryAssetFile>;
+
+/** `GET /admin/studio/library/assets/{id}`: the asset, its source, licence, file and history. */
+export const LibraryAssetDetail = z
+  .object({
+    asset: LibraryAsset,
+    source: LibrarySource.nullable(),
+    licence: LibraryLicence.nullable(),
+    file: LibraryAssetFile.nullable(),
+    events: z.array(LibraryAssetEvent),
+  })
+  .strict();
+export type LibraryAssetDetail = z.infer<typeof LibraryAssetDetail>;
+
+/** The approve checklist (D-TC-44): people shown without a release is refused. */
+export const LibraryChecklist = z
+  .object({
+    people_shown: z.boolean(),
+    model_release: z.boolean(),
+    no_watermark: z.boolean(),
+    interior: z.boolean(),
+    not_ai_stock: z.boolean(),
+  })
+  .strict();
+export type LibraryChecklist = z.infer<typeof LibraryChecklist>;
+
+/** `POST /admin/studio/library/assets/{id}/transition`. Refusal: 409 with `details.missing`. */
+export const LibraryTransitionRequest = z
+  .object({ to_status: LibraryAssetStatus, checklist: LibraryChecklist.optional() })
+  .strict();
+export type LibraryTransitionRequest = z.infer<typeof LibraryTransitionRequest>;
+
+/** `POST /admin/studio/library/assets/{id}/relink`: new terms move the asset to `under_review`. */
+export const LibraryRelinkRequest = z.object({ licence_id: id }).strict();
+export type LibraryRelinkRequest = z.infer<typeof LibraryRelinkRequest>;
+
+/** `POST /admin/studio/library/assets/{id}/upload`: a presigned upload of the library file. */
+export const LibraryUploadRequest = z
+  .object({
+    mime: z.string().min(1).max(100),
+    size_bytes: z.number().int().min(1),
+    sha256: z.string().regex(/^[0-9a-f]{64}$/, 'sha256_hex'),
+  })
+  .strict();
+export type LibraryUploadRequest = z.infer<typeof LibraryUploadRequest>;
+
+/** `library.min_long_edge` (seed 023, CP-18, PROPOSED): editorial content uses `editorial`. */
+export const LibraryMinLongEdgeSetting = z
+  .object({ feed: z.number().int().min(1), editorial: z.number().int().min(1) })
+  .strict();
+export type LibraryMinLongEdgeSetting = z.infer<typeof LibraryMinLongEdgeSetting>;
+
+/** `library.import` (seed 023, PROPOSED): the J-36 cap per run. */
+export const LibraryImportSetting = z
+  .object({ max_per_run: z.number().int().min(1).max(200) })
+  .strict();
+export type LibraryImportSetting = z.infer<typeof LibraryImportSetting>;

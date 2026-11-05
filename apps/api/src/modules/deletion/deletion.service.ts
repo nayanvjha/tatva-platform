@@ -5,7 +5,7 @@ import {
   type DeletionRequest,
   type DeletionRestoreResult,
 } from '@tatva/contracts';
-import { type DbHandle, schema } from '@tatva/db';
+import { type DbHandle, LIBRARY_HOLDER_USER_ID, schema } from '@tatva/db';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import { ServerEventsService } from '../../common/analytics/server-events.service';
 import { AuditService } from '../../common/audit/audit.service';
@@ -104,6 +104,8 @@ export class DeletionService {
     // Checked before the code is spent, so a malformed or duplicate request does not burn it.
     if (!idempotencyKey || !UUID_PATTERN.test(idempotencyKey.trim()))
       throw new ApiError('IDEMPOTENCY_KEY_REQUIRED');
+    // The content library holder (D-TC-52) owns every library file and is never erased.
+    if (caller.userId === LIBRARY_HOLDER_USER_ID) throw new ApiError('FORBIDDEN');
     const open = await this.openRequest(caller.userId);
     if (open) throw this.alreadyPending(open.executeAfter);
     await this.otp.verifyStepUp(caller.userId, 'deletion_request', otpCode, caller.ip);
