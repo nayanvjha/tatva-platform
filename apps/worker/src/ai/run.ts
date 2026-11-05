@@ -12,6 +12,7 @@ import {
   type StructuredResult,
 } from '@tatva/contracts';
 import {
+  OUTPUT_COPIES,
   OUTPUT_HOOKS,
   redactForLog,
   validateOutput,
@@ -411,9 +412,15 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
     await progress({ stage: 'validating' });
     // The capability hook runs on any output that passed the schema (D-TB-14). Its issue ends the run
     // `blocked_policy` with no regeneration, even when a generic rule also caught the same text.
+    // A field the capability copies from the person's answers (the brief's timeline, D-TB-24) is set
+    // before any check, so the model never decides it; the hook then sees the copied output.
     const hook = OUTPUT_HOOKS[cap];
+    const copy = OUTPUT_COPIES[cap];
+    const copied = (output: unknown) => (copy ? copy(output, params) : output);
     const hookBlocks = (output: unknown, v: ValidationOutcome) =>
-      !!hook && (v.ok || v.error_code === 'VALIDATION_REMOVED_CONTENT') && hook(output).length > 0;
+      !!hook &&
+      (v.ok || v.error_code === 'VALIDATION_REMOVED_CONTENT') &&
+      hook(output, params).length > 0;
     const blocked = () =>
       finish({
         status: 'blocked_policy',
@@ -425,16 +432,16 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
         tokensOut,
         cost,
       });
-    let verdict = validateOutput(result.output, schema);
-    if (hookBlocks(result.output, verdict)) return blocked();
+    let verdict = validateOutput(copied(result.output), schema);
+    if (hookBlocks(copied(result.output), verdict)) return blocked();
     if (!verdict.ok) {
       const stricter = { ...base, system: `${base.system}${STRICTER}` };
       ({ result, provider } = await call(stricter));
       cost += provider.estimate(op, stricter).paise;
       tokensIn += result.usage.tokens_in;
       tokensOut += result.usage.tokens_out;
-      verdict = validateOutput(result.output, schema);
-      if (hookBlocks(result.output, verdict)) return blocked();
+      verdict = validateOutput(copied(result.output), schema);
+      if (hookBlocks(copied(result.output), verdict)) return blocked();
     }
     if (!verdict.ok) {
       return finish({

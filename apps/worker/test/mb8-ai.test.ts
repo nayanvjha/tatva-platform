@@ -2,6 +2,8 @@ import { createHash, randomUUID } from 'node:crypto';
 import { AiRegistry, FAKE_OUTPUTS, FakeAdapter, resetFakeFailures } from '@tatva/ai';
 import {
   AiProviderError,
+  DesignBrief,
+  Moodboard,
   RoomAnalysis,
   type AiOperation,
   type AiProvider,
@@ -403,6 +405,50 @@ describe('TB-2 room analysis on J-30 (TB2.3, D-TB-14)', () => {
     const bad = await analysisRun({ ...base, room_type: 'spaceship' });
     expect(await runAiJob(deps(), bad)).toEqual({ status: 'failed', error_code: 'EMPTY_OUTPUT' });
     expect((await row(bad)).attempt).toBe(2);
+  });
+});
+
+describe('TB-3 design brief and moodboard on J-30 (TB3.2, TB3.3, D-TB-24, D-TB-33)', () => {
+  const textRun = async (capability: string, params: Record<string, unknown>, output?: unknown) => {
+    const runId = await newRun(capability, {
+      ...params,
+      ...(output === undefined ? { user_text: 'answers' } : { user_text: `[[fake:output]]${JSON.stringify(output)}` }),
+    });
+    // Seed 021 fills the p1 rows with the contract schemas; the run names p1.
+    await temp.sql`UPDATE ai_runs SET prompt_version = 'p1' WHERE id = ${runId}`;
+    return runId;
+  };
+  const brief = FAKE_OUTPUTS.design_brief as { sections: Record<string, unknown> };
+
+  it('a brief ends done with the timeline answer copied in, whatever the model wrote', async () => {
+    const runId = await textRun('design_brief', { expected_timeline: 'In 3 to 6 months' });
+    expect(await runAiJob(deps(), runId)).toEqual({ status: 'done' });
+    const out = DesignBrief.parse((await row(runId)).output);
+    expect(out.sections.timeline).toBe('In 3 to 6 months');
+    expect(out.sections.summary).toBe(brief.sections.summary);
+  });
+
+  it('a budget figure in a brief section ends blocked_policy with no regeneration', async () => {
+    const runId = await textRun(
+      'design_brief',
+      { expected_timeline: 'Not stated' },
+      { ...brief, sections: { ...brief.sections, needs: 'Keep it under 3 lakh.' } },
+    );
+    expect(await runAiJob(deps(), runId)).toEqual({
+      status: 'blocked_policy',
+      error_code: 'POLICY_BLOCKED',
+    });
+    expect((await row(runId)).attempt).toBe(1);
+  });
+
+  it('a moodboard ends done; a slug outside the allowed vocabulary ends blocked_policy', async () => {
+    const allowed = { material: ['oak', 'cane', 'brass'], furniture: ['sofa', 'armchair', 'coffee-table'] };
+    const ok = await textRun('moodboard', { allowed_slugs: allowed });
+    expect(await runAiJob(deps(), ok)).toEqual({ status: 'done' });
+    expect(Moodboard.parse((await row(ok)).output).materials).toEqual(['oak', 'cane', 'brass']);
+    const board = FAKE_OUTPUTS.moodboard as Record<string, unknown>;
+    const bad = await textRun('moodboard', { allowed_slugs: allowed }, { ...board, materials: ['oak', 'gold-leaf'] });
+    expect((await runAiJob(deps(), bad)).status).toBe('blocked_policy');
   });
 });
 

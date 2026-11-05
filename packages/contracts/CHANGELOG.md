@@ -519,8 +519,8 @@ Records every contract change with date and reason (08 §1.18).
   (from one brief or one room reading), `SwapMoodboardItem`, `SaveMoodboardAsBoard`,
   `SavedMoodboardBoard`. New shapes only.
 - Brief messages (TB3.1, D-TB-29 to D-TB-31): `MessageKind` gains `brief` and `ai_image` (the
-  second reserved for TB-5); `Message.card` also accepts `BriefCardPayload` (same key, a new
-  variant marked `type: 'brief'`); header `x-tatva-message-kinds` (`HEADER.messageKinds`,
+  second reserved for TB-5); `Message` gains an optional `brief` (`BriefCardPayload`, marked
+  `type: 'brief'`; `card` is unchanged); header `x-tatva-message-kinds` (`HEADER.messageKinds`,
   `EXTRA_MESSAGE_KINDS`) and `BRIEF_FALLBACK_TEXT`. A client that does not send the header never
-  receives the new kind or card: it reads a brief as a `text` message, so every installed app
+  receives the new kind or the `brief` key: it reads a brief as a `text` message, so every installed app
   keeps parsing message lists.

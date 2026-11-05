@@ -4,6 +4,7 @@ import { MeModule } from '../me/me.module';
 import { SafetyModule } from '../safety/safety.module';
 import { AdminAiController } from './admin-ai.controller';
 import { AiController } from './ai.controller';
+import { DesignBriefService } from './capabilities/design-brief';
 import { RoomAnalysisService } from './capabilities/room-analysis';
 import { AiContextService } from './context.service';
 import { AiGatewayService } from './gateway.service';
@@ -26,6 +27,7 @@ import { AiRunsService } from './runs.service';
     AiContextService,
     AiIntakeService,
     RoomAnalysisService,
+    DesignBriefService,
     { provide: AI_REGISTRY, useFactory: () => new AiRegistry([new FakeAdapter()]) },
   ],
   exports: [AiGatewayService, AiContextService, AiRunsService],

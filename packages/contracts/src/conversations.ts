@@ -249,7 +249,13 @@ export const Message = z
      * MB-3: present only on `board` messages (D-MB3-03). Absent on every other kind, so builds
      * that parse `Message` strictly keep reading text, system and call-link messages.
      */
-    card: z.union([BoardCardPayload, BriefCardPayload]).optional(),
+    card: BoardCardPayload.optional(),
+    /**
+     * TB-3: present only on `brief` messages, and only to a client that sends
+     * `x-tatva-message-kinds: brief` (D-TB-31). Every other client reads a brief as a `text` message
+     * and never sees this key, so strict parsers of `Message` keep working.
+     */
+    brief: BriefCardPayload.optional(),
   })
   .strict();
 export type Message = z.infer<typeof Message>;

@@ -141,7 +141,7 @@ describe('brief messages (TB-3, D-TB-29 to D-TB-31)', () => {
     reported_by_me: false,
     client_msg_id: RUN,
     created_at: '2026-11-05T10:00:00.000Z',
-    card,
+    brief: card,
   };
 
   it('adds brief and ai_image as message kinds', () => {
@@ -150,11 +150,12 @@ describe('brief messages (TB-3, D-TB-29 to D-TB-31)', () => {
     );
   });
 
-  it('carries a brief card in the existing card key', () => {
+  it('carries a brief card in its own optional key', () => {
     expect(BriefCardPayload.parse(card).type).toBe('brief');
     const parsed = Message.safeParse(message);
     if (!parsed.success) throw new Error(JSON.stringify(parsed.error.issues));
-    expect(parsed.data.card).toMatchObject({ type: 'brief' });
+    expect(parsed.data.brief).toMatchObject({ type: 'brief' });
+    expect(parsed.data.card).toBeUndefined();
   });
 
   it('names the header and the lock error', () => {

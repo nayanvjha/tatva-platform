@@ -15,7 +15,9 @@ import {
 } from '@nestjs/common';
 import {
   AiRunsQuery,
+  CreateDesignBrief,
   CreateRoomAnalysis,
+  PatchDesignBrief,
   PatchRoomAnalysis,
   ReportAiOutput,
   RoomPhotoCheckRequest,
@@ -34,6 +36,7 @@ import { CurrentUser, type UserActor } from '../../common/access/current-user.de
 import { ApiError } from '../../common/errors/api-error';
 import { RateLimit } from '../../common/rate-limit/rate-limit.decorator';
 import { ZodPipe } from '../../common/validation/zod.pipe';
+import { DesignBriefService } from './capabilities/design-brief';
 import { RoomAnalysisService } from './capabilities/room-analysis';
 import { AiGatewayService } from './gateway.service';
 import { AiIntakeService } from './intake';
@@ -75,6 +78,7 @@ export class AiController {
     private readonly runs: AiRunsService,
     private readonly intake: AiIntakeService,
     private readonly roomAnalysis: RoomAnalysisService,
+    private readonly briefs: DesignBriefService,
   ) {}
 
   @Get('status')
@@ -231,5 +235,37 @@ export class AiController {
   ): Promise<AiRun> {
     await this.gateway.assertEnabled();
     return this.roomAnalysis.correct(actor, runId, body);
+  }
+
+  /**
+   * TB-3 design brief (MB-9 T08, D-TB-24): 202 with the queued run and a `Location` header. No budget
+   * question while MVP-D-043 is open. A repeat within 10 minutes replays the same run.
+   */
+  @Post('briefs')
+  @Access(HOMEOWNER)
+  @RateLimit(AI_WRITE)
+  @HttpCode(202)
+  async createBrief(
+    @CurrentUser() actor: UserActor,
+    @Body(new ZodPipe(CreateDesignBrief)) body: CreateDesignBrief,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<AiRun> {
+    const { run, replayed } = await this.briefs.create(actor, body);
+    res.setHeader('Location', `/api/v1/ai/runs/${run.id}`);
+    if (replayed) res.setHeader('Idempotent-Replayed', 'true');
+    return run;
+  }
+
+  /** The person's edit of the latest brief version; a sent version is locked (D-TB-25). */
+  @Patch('briefs/:runId')
+  @Access(HOMEOWNER)
+  @RateLimit(AI_WRITE)
+  async editBrief(
+    @CurrentUser() actor: UserActor,
+    @Param('runId', uuid) runId: string,
+    @Body(new ZodPipe(PatchDesignBrief)) body: PatchDesignBrief,
+  ): Promise<AiRun> {
+    await this.gateway.preflight(actor, 'design_brief');
+    return this.briefs.edit(actor, runId, body);
   }
 }

@@ -723,9 +723,14 @@ export const CreateDesignBrief = z
   .strict();
 export type CreateDesignBrief = z.infer<typeof CreateDesignBrief>;
 
-/** `PATCH /ai/briefs/{runId}` body: changed sections only, at least one. */
+/**
+ * `PATCH /ai/briefs/{runId}` body: changed sections only, at least one. It edits the latest version;
+ * when that version was sent, `new_version: true` is required (else 409 `AI_BRIEF_LOCKED`) and the
+ * edit becomes a new version marked `after_send` (D-TB-25).
+ */
 export const PatchDesignBrief = z
   .object({
+    new_version: z.boolean().optional(),
     sections: z
       .object({
         summary: z.string().max(1500).optional(),
@@ -805,6 +810,23 @@ export const BriefCardPayload = z
   })
   .strict();
 export type BriefCardPayload = z.infer<typeof BriefCardPayload>;
+
+/** Room names for brief titles ("Living room brief"), matching the AI-05 room choices. */
+export const BRIEF_ROOM_LABEL: Record<z.infer<typeof RoomType>, string> = {
+  living: 'Living room',
+  bedroom: 'Bedroom',
+  master_bedroom: 'Main bedroom',
+  kids_bedroom: "Children's bedroom",
+  kitchen: 'Kitchen',
+  dining: 'Dining',
+  bathroom: 'Bathroom',
+  balcony: 'Balcony',
+  study: 'Study',
+  pooja: 'Pooja',
+  foyer: 'Entrance',
+  utility: 'Utility',
+  other: 'Room',
+};
 
 /** The line an app that cannot draw a `brief` card sees instead (D-TB-31). */
 export const BRIEF_FALLBACK_TEXT = 'Shared a design brief. Update Tatva to open it.';
