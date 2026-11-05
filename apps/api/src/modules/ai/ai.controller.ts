@@ -16,13 +16,16 @@ import {
 import {
   AiRunsQuery,
   CreateDesignBrief,
+  CreateMoodboard,
   CreateRoomAnalysis,
   PatchDesignBrief,
   PatchRoomAnalysis,
   ReportAiOutput,
   RoomPhotoCheckRequest,
+  SaveMoodboardAsBoard,
   SaveAiOutputToBoard,
   ShareAiOutput,
+  SwapMoodboardItem,
   UpdateAiRunOutput,
   type AiRun,
   type AiRunList,
@@ -37,6 +40,7 @@ import { ApiError } from '../../common/errors/api-error';
 import { RateLimit } from '../../common/rate-limit/rate-limit.decorator';
 import { ZodPipe } from '../../common/validation/zod.pipe';
 import { DesignBriefService } from './capabilities/design-brief';
+import { MoodboardService } from './capabilities/moodboard';
 import { RoomAnalysisService } from './capabilities/room-analysis';
 import { AiGatewayService } from './gateway.service';
 import { AiIntakeService } from './intake';
@@ -79,6 +83,7 @@ export class AiController {
     private readonly intake: AiIntakeService,
     private readonly roomAnalysis: RoomAnalysisService,
     private readonly briefs: DesignBriefService,
+    private readonly moodboards: MoodboardService,
   ) {}
 
   @Get('status')
@@ -267,5 +272,55 @@ export class AiController {
   ): Promise<AiRun> {
     await this.gateway.preflight(actor, 'design_brief');
     return this.briefs.edit(actor, runId, body);
+  }
+
+  /** TB-3 AI moodboard (MB-9 T13, D-TB-26): from one brief or one room reading; 202 with the run. */
+  @Post('moodboards')
+  @Access(HOMEOWNER)
+  @RateLimit(AI_WRITE)
+  @HttpCode(202)
+  async createMoodboard(
+    @CurrentUser() actor: UserActor,
+    @Body(new ZodPipe(CreateMoodboard)) body: CreateMoodboard,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<AiRun> {
+    const { run, replayed } = await this.moodboards.create(actor, body);
+    res.setHeader('Location', `/api/v1/ai/runs/${run.id}`);
+    if (replayed) res.setHeader('Idempotent-Replayed', 'true');
+    return run;
+  }
+
+  /** One replacement in one facet: a child run that counts as a use (D-TB-27). */
+  @Post('moodboards/:runId/swap')
+  @Access(HOMEOWNER)
+  @RateLimit(AI_WRITE)
+  @HttpCode(202)
+  async swapMoodboardItem(
+    @CurrentUser() actor: UserActor,
+    @Param('runId', uuid) runId: string,
+    @Body(new ZodPipe(SwapMoodboardItem)) body: SwapMoodboardItem,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<AiRun> {
+    const { run, replayed } = await this.moodboards.swap(actor, runId, body);
+    res.setHeader('Location', `/api/v1/ai/runs/${run.id}`);
+    if (replayed) res.setHeader('Idempotent-Replayed', 'true');
+    return run;
+  }
+
+  /** A private board marked "Made with AI", through the boards service (D-TB-28); 201 `{board_id}`. */
+  @Post('moodboards/:runId/save-as-board')
+  @Access(HOMEOWNER)
+  @RateLimit(AI_WRITE)
+  async saveMoodboardAsBoard(
+    @CurrentUser() actor: UserActor,
+    @Param('runId', uuid) runId: string,
+    @Body(new ZodPipe(SaveMoodboardAsBoard)) body: SaveMoodboardAsBoard,
+    @Headers('idempotency-key') key: string | undefined,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<{ board_id: string }> {
+    const result = await this.moodboards.saveAsBoard(actor, runId, body, key);
+    res.status(result.status);
+    if (result.replayed) res.setHeader('Idempotent-Replayed', 'true');
+    return result.body;
   }
 }

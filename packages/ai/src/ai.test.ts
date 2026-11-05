@@ -226,6 +226,12 @@ describe('pii strip (MB-8 T07)', () => {
       n: 4,
     });
   });
+
+  it('keeps a whole UUID value as an id but still strips a phone inside other text (TB-3)', () => {
+    const id = '082625a6-9669-415b-b084-5e7a4bc808ff';
+    expect(stripPiiDeep({ brief_run_id: id, ids: [id] })).toEqual({ brief_run_id: id, ids: [id] });
+    expect(stripPiiDeep({ note: `${id} call 98765 43210` }).note).toContain(REDACTED_PHONE);
+  });
 });
 
 describe('redact (MB-8 T20)', () => {

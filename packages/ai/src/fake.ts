@@ -136,11 +136,50 @@ function roomAnalysis(req: StructuredRequest): Record<string, unknown> {
   };
 }
 
+/** Replacements the fake offers for a moodboard swap (TB-3, D-TB-27), in order. */
+export const FAKE_MOODBOARD_ALTERNATES = {
+  colour: [
+    { hex: '#d9c7a8', name: 'Sand' },
+    { hex: '#a65f3e', name: 'Terracotta' },
+    { hex: '#8a9a7b', name: 'Sage' },
+    { hex: '#2e3b4e', name: 'Ink blue' },
+  ],
+  material: ['teak', 'terracotta', 'marble', 'walnut'],
+  furniture: ['bench', 'side-table', 'bookshelf', 'console'],
+} as const;
+
+/**
+ * A moodboard swap on the fake: the user text carries `Current moodboard: {json}` and
+ * `Swap: <facet> <index>`; the fake returns the current board with that one item replaced by the first
+ * alternate not already on it. Anything else gets the fixed output.
+ */
+function moodboard(req: StructuredRequest): Record<string, unknown> | undefined {
+  const swap = /^Swap: (colour|material|furniture) (\d)$/m.exec(req.user_text);
+  const current = /^Current moodboard: (\{.*\})$/m.exec(req.user_text);
+  if (!swap || !current) return undefined;
+  let board: Record<string, unknown>;
+  try {
+    board = JSON.parse(current[1]!) as Record<string, unknown>;
+  } catch {
+    return undefined;
+  }
+  const facet = swap[1] as keyof typeof FAKE_MOODBOARD_ALTERNATES;
+  const index = Number(swap[2]);
+  const key = facet === 'colour' ? 'colours' : facet === 'material' ? 'materials' : 'furniture_direction';
+  const list = Array.isArray(board[key]) ? [...(board[key] as unknown[])] : [];
+  if (index >= list.length) return board;
+  const seen = new Set(list.map((v) => JSON.stringify(v)));
+  const next = FAKE_MOODBOARD_ALTERNATES[facet].find((v) => !seen.has(JSON.stringify(v)));
+  if (next !== undefined) list[index] = next;
+  return { ...board, [key]: list };
+}
+
 function structured(req: StructuredRequest, started: number): StructuredResult {
   const output = (req.user_text.includes('[[fake:output]]')
     ? safeParse(req.user_text)
     : undefined) ??
     (req.capability === 'room_analysis' ? roomAnalysis(req) : undefined) ??
+    (req.capability === 'moodboard' ? moodboard(req) : undefined) ??
     FAKE_OUTPUTS[req.capability] ?? { text: 'ok' };
   return {
     output,
