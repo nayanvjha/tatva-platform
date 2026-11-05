@@ -64,12 +64,24 @@ hand:
 | A completed Tatva project | "Photo by {professional}" | Portfolio photo of a verified professional |
 | A staging sample | "Sample" | `is_sample` (seed content only) |
 | Licensed or editorial | "Licensed from {source}" | Library asset with an active licence |
+| Licensed (built, TC-3) | Tag "Licensed"; ST-02 shows "{source}" in place of a maker card and the licence's attribution text as the footer | Library design from a provider, contributor or creator source (D-TC-48) |
+| Tatva editorial (built, TC-3) | Tag "Tatva editorial"; same footer rule | Library design on a Tatva-owned file or from the `tatva_editorial` channel (`tatva_editorial` in `StudioContentLabel`; D-TC-48) |
 | A product photo | "Product photo" | Manufacturer channel |
 | A member post | The member's handle | `studio_posts` (Phase 7) |
 | An AI concept | "AI concept" | `ai_concept` post kind or AI output; always labelled |
 
 Two badges sit apart from the kind and come only from facts: "Reviewed" by a professional, and
 site-verified sizes. "Verified" comes only from professional verification.
+
+**As built in TC-3 (6 Nov 2026, `a1a30f5`; D-TC-48, wording open as TC3-Q3).** A library tile shows
+exactly one kind tag, "Licensed", "Product photo" or "Tatva editorial", drawn where "Sample" goes;
+"Sample" wins on a seed design. The tag comes from the source channel, the content kind and the file kind in
+`labelFor` (`apps/api/src/modules/library/library-shared.ts`), never from staff typing. The footer
+is the licence's attribution text verbatim (caption role, secondary tone), with a link only when
+the licence gives one, opened outside the app. A library tile is read aloud as "{title}, from
+{source}" and cannot be saved. The staging pilot design shows "Tatva editorial" with the footer
+"Photo for Tatva (staging test image)". The "Licensed from {source}" row above is the earlier
+proposal; the built screens show the tag plus the source name on ST-02.
 
 ## 6. Handles
 

@@ -6,6 +6,13 @@ and no external image has been loaded. The dry-run script exists so the founder 
 source would give before deciding OD-01; it needs Pixabay and Openverse keys that the founder
 obtains, and it was skipped in MB-6 for that reason (phase record, AC-8).
 
+**Update 6 Nov 2026 (Track C Part 3, TC-3, merged `a1a30f5`).** The library records, the status
+graph, the rights-first reader, the expiry, review and import jobs and the takedown path are now
+built (`docs/track-c-part-3-implementation.md`). The switch is still off on every environment, no
+external image has been loaded, no provider key is set and no real provider adapter exists. The
+corrections of `TATVA-DOCS/29-KNOWLEDGE-BASE/03_DESIGN_STUDIO/COMMUNITY/CONTENT_ACQUISITION_AND_LICENSING_STRATEGY.md`
+section 7 (provider terms read 3 Nov 2026) are applied below and summed up in section 10.
+
 The governing rule stays Canvas rule 1: Ideas are photos from verified professionals' published
 projects. Everything below applies only if the founder admits a second source kind under OD-01
 option B. The source of every rule here is `TATVA-DOCS/21-AI-MOODBOARD-PLAN/07` (sections 3, 6
@@ -16,9 +23,10 @@ and 9), read 24 October 2026; recheck each source's terms before switching anyth
 | Tier | Source | Mechanism | Main constraint |
 |---|---|---|---|
 | 1 (preferred) | Commissioned Indian photography; founding-professional programme | Written licence or assignment; `source_kind = tatva_owned`; published under the professional where one exists | Budget (founder); model releases for any identifiable person |
-| 2 | Pixabay API | Human-scale queries, 24-hour response cache, download to Tatva storage, store page URL and author | No systematic mass download; no machine-learning use; no recognisable trademarks |
+| 1b | Contributor designers and architects who are not Tatva professionals (channel B), manufacturers (channel C), directly licensed creators (channel F) | Signed contributor, manufacturer (brand) or creator agreement; `content_sources.channel` `professional`, `manufacturer` or `creator_direct`; licence types `contributor-agreement`, `manufacturer-agreement`, `creator-agreement` (D-TC-39); manufacturer images take `content_kind = product_photo` and the "Product photo" tag | Counsel has not written the three agreement templates; ahead of every stock tier (added 6 Nov 2026, strategy section 7) |
+| 2 | Pixabay API | Human-scale queries, 24-hour response cache, download to Tatva storage, store page URL and author | No systematic mass download; no machine-learning use; no recognisable trademarks; **written confirmation from Pixabay of the competing-service clause before any use** (strategy section 7; CQ-04) |
 | 3 | Openverse (`license_type=commercial`) and Wikimedia Commons | Verify each licence at the host, store the attribution string, self-host | Exclude NC and ND; never use BY-SA items as AI references |
-| 4 (capped) | Unsplash (hotlink only) and Pexels | Unsplash needs production approval and written clearance of its anti-aggregation clause; Pexels capped | Unsplash cannot be self-hosted, so it is **excluded from self-host ingestion** entirely |
+| 4 (capped) | Unsplash (hotlink only) and Pexels | Unsplash needs production approval and written clearance of its anti-aggregation clause; Pexels capped | Unsplash cannot be self-hosted, so it is **excluded from self-host ingestion** entirely; a hotlink-only licence can never reach `licensed` (D-TC-42), and link-out inspiration waits for TC3-Q7 (default no). **Pexels: not available; new API key issuance was paused when read on 3 Nov 2026, so it is out of the active tiers until it reopens** |
 | Never | Pinterest, Houzz, Instagram, competitor galleries, Pinterest-derived datasets, LAION | | Excluded in 21/07 section 4 |
 
 Share cap (PROPOSED, founder): external tiers together stay a minority of tiles on any first page
@@ -56,6 +64,15 @@ Required fields: licensed needs `licence_id`, `source_url`, `source_id`, `author
 `attribution_text`, `pulled_at`, `review_due_at`; Tatva-owned needs `licence_id`, `author`,
 `model_release`. A licence that does not fit the kind (a CC licence on a Tatva-owned file) counts
 as missing.
+
+**New rights fields (TC-3, D-TC-40).** `RightsRecord` gains four optional fields:
+`allowed_ai_features`, `allowed_ai_training`, `hotlink_only` (booleans) and `licence_record_id`
+(the `content_licences` row id). `expires_at` already existed. When a library file is uploaded,
+`files.rights` is written as a snapshot of its licence row. A `licensed` file under an agreement
+licence (`written-licence`, `contributor-agreement`, `manufacturer-agreement`, `creator-agreement`)
+needs `licence_id`, `licence_record_id`, `author`, `attribution_text` and `review_due_at`; the
+provider and Tatva-owned lists above are unchanged, so every older file keeps its verdict. Both AI
+flags default to false on the licence row: display rights never imply AI rights.
 
 ## 4. Moderation checks (21/07 section 9.6)
 
@@ -128,4 +145,45 @@ PIXABAY_API_KEY=... node scripts/content/licence-dry-run.mjs --source pixabay --
   `NODE_ENV` set to production; without the key it prints SKIPPED and requests nothing.
 
 Keys are staging or local only and never committed. If the founder adds them to staging, list
-them in `docs/deploy.md` as staging-only variables.
+them in `docs/deploy.md` as staging-only variables. (TC3.4 listed `PIXABAY_API_KEY` and
+`OPENVERSE_TOKEN` there as staging and local only, and not set.)
+
+## 10. Corrections and what TC-3 built (6 Nov 2026)
+
+Corrections from `CONTENT_ACQUISITION_AND_LICENSING_STRATEGY.md` section 7 (terms read 3 Nov 2026):
+
+| Item | Correction | Where applied |
+|---|---|---|
+| Pexels | Not available: new API key issuance paused. Out of the active tiers until it reopens | Section 1, tier 4 |
+| Pixabay | Written confirmation of the competing-service clause before any use; human-scale queries stay | Section 1, tier 2 |
+| Unsplash | Stays excluded from self-host ingestion. Link-out cards with UTM attribution only if the founder wants them (TC3-Q7, default no); a link-out can be saved only as a link | Section 1, tier 4 |
+| Channels B, C and F | New tier 1b ahead of the stock tiers: contributor, manufacturer and creator agreements | Section 1 |
+| Rights record | `allowed_ai_features`, `allowed_ai_training`, `hotlink_only`, `licence_record_id` added; `expires_at` already existed | Section 3 |
+| Takedown clocks | Counsel to restate against the February 2026 IT Rules amendment (CQ-05) | Open, counsel |
+
+What changed in the design since section 6 to 8 were written:
+
+- **J-34** (section 6) still exits while the switch is off. When on, it now also sends `approved` and
+  `published` library assets on a licence past `review_due_at` back to `under_review`. **J-35**
+  `library-expiry-sweep` runs hourly whatever the switch says and hides an expired asset's design in
+  the same transaction. **J-36** `j36-library-import` refuses production and the switch off on every
+  environment, and has only a fixture adapter, so a run ends `no_adapter` (`docs/deploy.md`).
+- **Board item kind `inspiration`** (section 7) is still not built. Library designs cannot be saved
+  to a board in this Part (D-TC-49); board saves wait for community Phase 6 and OD-01.
+- **Labels** (section 8): library designs appear only in the Studio views (`GET /studio/feed` and
+  the library detail), never in the Ideas grid or the Canvas feed (TC3-Q2). Each carries one kind
+  tag, "Licensed", "Product photo" or "Tatva editorial", and the licence's attribution text verbatim
+  as a footer (D-TC-48; wording is TC3-Q3). The "Inspiration" name in section 8 is not used.
+- **Reader gates** (D-TC-47): the view `library_designs_eligible` is the one rule. A Tatva-owned
+  editorial file needs only `features.studio`; an external (`licensed`) file also needs
+  `features.licensed_content`. `original` is never a public variant.
+- **Never-list sources** (Pinterest, Instagram, Houzz and the rest of section 1) are refused by name
+  and by licence URL with `LIBRARY_CHANNEL_REFUSED`. A research reference may store any URL as text;
+  nothing ever fetches it (D-TC-57).
+
+Switch-on gates, all open: OD-01 (TC3-Q1, founder); written provider confirmations (Pixabay CQ-04;
+Unsplash if link-outs are ever wanted); counsel's contributor, manufacturer and creator agreement
+templates; counsel's confirmation that portfolio terms cover Studio display and crops (KB-Q-101);
+takedown clocks under the February 2026 amendment (CQ-05); retention of removed originals;
+inference-time AI use of licensed images (CQ-06). The same list is in
+`docs/runbooks/studio-curation.md` section 6.

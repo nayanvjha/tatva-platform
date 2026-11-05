@@ -12,6 +12,7 @@ These are for the person running Tatva day to day, not for a developer. Each ste
 | [data-requests.md](data-requests.md) | Deletion requests, exceptions, legal holds, restoring an account in its grace period | Ops, Super admin |
 | [support.md](support.md) | Answering the support inbox, finding a member, forced sign-out | Support |
 | [maintenance.md](maintenance.md) | Turning maintenance mode on and off, reading and changing settings | Super admin |
+| [studio-curation.md](studio-curation.md) | Studio designs and categories, the content library, rights, takedown of library images, the switch-on gates (added TC3.7, 6 Nov 2026) | Ops, Super admin |
 
 ## Before you start
 

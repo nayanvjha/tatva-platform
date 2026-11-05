@@ -245,3 +245,18 @@ The `assets` list filters (status, channel, source, category, expiring within n 
   F-012 "Needs your staff sign-in", tracker "Tatva content library walk",
   https://claude.ai/artifact/PKLLzS9Qh7eZHFsydve81x (db, user, assets), probe mark round trip passed.
   F-004 notes that the shared link has no web page yet.
+
+## For phase TC3.7: records (6 Nov 2026)
+
+Records only. No code, migration, seed or setting changed; nothing was committed, pushed or deployed; no check ran. The worktree `.wt-track-c` was not touched. The `RUN_ORDER.md` tick for step 12 is left to the founder.
+
+**Platform docs:**
+- `docs/development-phases.md`: row "Content library and rights-first reader (Track C, TC-3)".
+- `docs/content/licensed-ingestion.md`: update note; the strategy section 7 corrections (Pexels out while key issuance is paused; Pixabay written confirmation; tier 1b for contributor, manufacturer and creator agreements; Unsplash and TC3-Q7); the new rights fields; new section 10 with what TC-3 built and the switch-on gates.
+- `docs/deploy.md`: unchanged. TC3.4 already lists `PIXABAY_API_KEY` and `OPENVERSE_TOKEN` as staging and local only, and not set.
+- `docs/runbooks/studio-curation.md` (new, X-13) with a rights section (4), takedown (5), the switch-on gates in one place (6) and the pilot (7); linked from `docs/runbooks/README.md`.
+- `docs/community-conventions.md` section 5: "Licensed" and "Tatva editorial" rows and the as-built label rule.
+
+**Knowledge base and status:** `17-BUILD-ROADMAP/05-STATUS-AND-SEQUENCE.md` (TC-3 row), `30-DIAGNOSIS-AND-TRACKS/report/07-TRACK-C-COMMUNITY.md` (TC-3 done and what Phases 4, 6, 11 and 12 inherit), `30-DIAGNOSIS-AND-TRACKS/RESERVATIONS.md` (0030, 0031, 023 and 0.46.0 MERGED in `a1a30f5`), and in `29-KNOWLEDGE-BASE`: `03_DESIGN_STUDIO/IMAGE_CONTENT_PIPELINE.md` (sections 2, 3, 5), `04_DATA_AND_TRAINING/DATA_GOVERNANCE.md` (AI flags), `01_PRODUCT_VISION/FEATURE_MAP.md`, `00_MASTER_INDEX/DECISION_REGISTER.md` (KB-D-313 to KB-D-334 for D-TC-37 to D-TC-58), `00_MASTER_INDEX/CHANGELOG.md`, `03_DESIGN_STUDIO/COMMUNITY/CONTENT_INGESTION_PIPELINE.md` (statuses) and `OPEN_QUESTIONS_AND_DECISIONS.md` (CP-04, CP-14, CP-18).
+
+**Open:** TC3-Q1 to TC3-Q7 (defaults built); the counsel and provider gates (`docs/runbooks/studio-curation.md` section 6); the founder walk (`WALK-TC3.md`). Next in the run order: step 13, community Phase 4 (search and discovery), plan first.
