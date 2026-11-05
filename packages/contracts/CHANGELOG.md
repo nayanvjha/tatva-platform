@@ -502,4 +502,7 @@ Records every contract change with date and reason (08 §1.18).
   `/admin/studio/` in the OpenAPI document. Error codes `STUDIO_IDEA_NOT_ELIGIBLE` (422),
   `STUDIO_DESIGN_EXISTS` (409), `STUDIO_CATEGORY_NOT_FOUND` (404), `STUDIO_CATEGORY_EXISTS` (409),
   `STUDIO_CATEGORY_NOT_ACTIVE` (409), `STUDIO_CATEGORY_IN_USE` (409). New shapes only.
+- App events (TC2.5): client event `studio_search_submitted` (`chip_count`, `text_length`; never the
+  text) for ST-03, and `studio_design_opened.from` accepts `canvas` (a design tile in the one Canvas
+  feed) and `search` (ST-03). Request enum widening only.
 

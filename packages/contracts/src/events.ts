@@ -194,10 +194,18 @@ export const CLIENT_EVENT_PROPS = {
    */
   studio_opened: z.object({ from: z.enum(['canvas', 'link']) }).strict(),
   studio_design_opened: z
-    .object({ design_id: id, from: z.enum(['feed', 'related', 'link']) })
+    .object({
+      design_id: id,
+      /** TC-2 (TC2.5): `canvas` is a design tile in the one Canvas feed, `search` is ST-03. */
+      from: z.enum(['feed', 'related', 'link', 'canvas', 'search']),
+    })
     .strict(),
   studio_filter_applied: z
     .object({ category_set: z.boolean(), room_count: count, style_count: count })
+    .strict(),
+  /** ST-03 (TC-2, TC2.5): counts only, never the text, as `ideas_search_submitted`. */
+  studio_search_submitted: z
+    .object({ chip_count: count, text_length: z.number().int().min(0).max(100) })
     .strict(),
 } as const;
 

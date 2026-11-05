@@ -76,7 +76,7 @@ export const ideasApi = {
 };
 
 /** Only the plain feed is cached for offline (a preference-filtered page is not, D-MB7-07). */
-const unfiltered = (q: IdeaQuery) =>
+export const unfiltered = (q: IdeaQuery) =>
   (q.rooms?.length ?? 0) === 0 &&
   (q.styles?.length ?? 0) === 0 &&
   !q.category &&

@@ -34,7 +34,13 @@ export function messageTarget(
 export function useMessageAction(
   first: string,
   returnTo: string,
-  target: { slug: string | null; viewer?: ProfileViewer | null; ideaId?: string } = { slug: null },
+  target: {
+    slug: string | null;
+    viewer?: ProfileViewer | null;
+    ideaId?: string;
+    /** M-03 from ST-02 carries the design id (TC-2, D-TC-16). */
+    designId?: string;
+  } = { slug: null },
 ): {
   onMessage: () => void;
   dialogs: ReactNode;
@@ -45,7 +51,13 @@ export function useMessageAction(
   const slug = target.slug;
   /** M-03 from C-02 carries the idea id (D-A2-13); the sign-in return path stays a bare M-03. */
   const withIdea = (to: string) =>
-    target.ideaId && to.startsWith('/messages/new/') ? `${to}?from=idea&idea=${target.ideaId}` : to;
+    !to.startsWith('/messages/new/')
+      ? to
+      : target.designId
+        ? `${to}?from=studio&design=${target.designId}`
+        : target.ideaId
+          ? `${to}?from=idea&idea=${target.ideaId}`
+          : to;
   const onMessage = () => {
     if (!me) {
       signInFlow.startGated(

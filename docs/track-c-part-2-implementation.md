@@ -173,3 +173,49 @@ Tests:
   contracts 102 passed; web unit 276 passed; Playwright Studio 14 runs and MB-6 content specs passed;
   API and web typecheck, eslint, token lint and prettier clean; OpenAPI stable on a second run.
 - Not pushed. Next: TC2.5, the app.
+
+## For phase TC2.5: the app (4 Nov 2026)
+
+Decisions: D-TC-26 (ST-03 is a thin new screen), D-TC-27 (C-01 waits for the Studio switch before
+its first page), D-TC-28 (one design tile builder and its spoken name), D-TC-29 (the search event and
+two new `from` values). All REVIEW.
+
+- **C-01 one feed** (`components/ideas/IdeasFeed.tsx`, new `lib/canvas-feed.ts`): while
+  `GET /studio/status` says on, the feed and a filters-only search read `GET /canvas/feed`; a text
+  search still reads `POST /ideas/search`. The page is split into the photo list (so "no photo twice"
+  keeps using the existing photo-id de-duplication) and a map of designs by photo id; a design tile
+  opens `/studio/{id}`, an idea tile `/ideas/{id}`. A "Studio categories" chip group (one at a time,
+  tap again to clear) follows the room and style chips and sends `studio_category`. The plain first
+  page is cached as `canvas:first`. With the switch off the feed reads `GET /ideas` exactly as before
+  and draws no Studio chips. The first page waits until the switch answers or its read fails
+  (`useStudioStatus().settled`), so one launch reads one feed.
+- **ST-01** (`StudioFeed.tsx`): the unfiltered first page is cached as `studio:first` and shown
+  offline with "Last updated {time}" and no next page; a search row opens `/studio/search`.
+- **ST-02** (`StudioDesignScreen.tsx`): the maker's public profile is read as C-02 reads it; the maker
+  card shows the checks and month and opens the facts sheet (H-33) and the ordering sheet;
+  "Message {first}" opens M-03 through the shared message action with `?from=studio&design={id}`
+  (a guest signs in first, a professional is offered the role switch, the maker sees no button).
+- **M-03** (`app/messages/new/[slug].tsx`, `EnquiryScreen.tsx`): `from=studio&design={uuid}` is
+  accepted (ids only); the offered first line names the design's project, read by id; the enquiry
+  sends `origin: 'studio_design'`.
+- **ST-03** (new `app/studio/search.tsx`, `components/studio/StudioSearchScreen.tsx`): field with
+  Cancel, Studio category chips, hint, results with the count line, the understood chips and the
+  designs in the masonry with their own pages, no results with Clear, error with Try again, offline
+  "Connect to search.". The Ideas refusals and copy apply. Screen id `studio/search: ST-03`.
+- **Tiles** (`components/studio/DesignTile.tsx`, `IdeaTile` gains an optional `name`): every design
+  tile reads "{title}, by {maker}" plus ", sample" for a seed design. `shortName` moved to its own
+  file (re-exported from `IdeasFeed.tsx`) to avoid a circular import.
+- **Contracts**: client event `studio_search_submitted`; `studio_design_opened.from` adds `canvas`
+  and `search`; registry test updated.
+- **Tests**: new `lib/tc2-app.test.tsx` (22) covering every state above, written first; the run
+  before the code failed on the missing modules. Two first expectations were wrong and were
+  corrected (the month reads "Oct 2026"; masonry order is by column, so the test checks each tile by
+  name). One test found the double feed read that D-TC-27 fixes.
+- **Results** (5 Nov 2026, `pnpm check` alone, 40 of 40 tasks, about 10 minutes): api 958, web 276,
+  worker 104, core 208, contracts 102, db 109, ai 12, design 31, storage 6, tokens 4, mobile 1,825
+  (92 suites), scripts 22, all passing. Against main at the start of the Part: mobile +22 (this
+  phase); api +40, web +13 and db +6 from TC2.1 to TC2.4. Earlier full runs on 4 and 5 Nov failed
+  only on time-outs while another worktree's check ran at the same time, or after the SSD dropped
+  out and stopped the local Postgres and SeaweedFS; every failing suite passed alone, and the one
+  test still failing alone under load (`pro-profile.test.tsx` P-07 onboarding) fails the same way on
+  main and passes on a quiet machine.

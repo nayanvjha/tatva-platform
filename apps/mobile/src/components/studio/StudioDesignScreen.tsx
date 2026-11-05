@@ -1,27 +1,33 @@
-import type { StudioDesign, StudioDesignDetail } from '@tatva/contracts';
-import { ROOM_LABEL } from '@tatva/core';
+import { ProfessionalProfile, type StudioDesign, type StudioDesignDetail } from '@tatva/contracts';
+import { istMonth, ROOM_LABEL } from '@tatva/core';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Image, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Image, Linking, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { track } from '@/lib/analytics';
 import { ApiError } from '@/lib/api';
+import { useAuth } from '@/lib/auth';
 import { useAppFlags } from '@/lib/boards';
+import { discoveryApi, lastOrderingText, usePublicRead } from '@/lib/discovery';
+import { siteUrl } from '@/lib/links';
 import { tileUri } from '@/lib/ideas';
 import { studioApi } from '@/lib/studio';
 import { color, radius, size, space } from '@/theme';
 import { Button } from '../Button';
-import { IdeaTile } from '../canvas/IdeaTile';
 import { clampAspect } from '../canvas/masonry-layout';
 import { MasonryGrid, type MasonryItem } from '../canvas/MasonryGrid';
 import { PaletteStrip } from '../canvas/PaletteStrip';
 import { decodeThumbhashToDataUri } from '../canvas/placeholder';
 import { useSaveToBoard } from '../canvas/SaveToBoard';
+import { FactsSheet } from '../discovery/FactsSheet';
+import { useMessageAction } from '../discovery/MessageAction';
+import { OrderingSheet } from '../discovery/OrderingSheet';
 import { SampleTag } from '../Display';
-import { shortName } from '../ideas/IdeasFeed';
+import { useOffline } from '../States';
 import { MakerCard } from '../ideas/MakerCard';
 import { PushedScreen } from '../PushedScreen';
 import { Text } from '../Text';
 import { STUDIO } from './copy';
+import { designItem } from './DesignTile';
 
 type Load =
   | { kind: 'loading' }
@@ -42,6 +48,10 @@ export function StudioDesignScreen({ id }: { id: string }) {
   const [load, setLoad] = useState<Load>({ kind: 'loading' });
   const seq = useRef(0);
   const saver = useSaveToBoard(`/studio/${id}`, { toastAction: 'see_board' });
+  const { state: auth } = useAuth();
+  const me = auth.kind === 'signed_in' ? auth.me : null;
+  const [sheet, setSheet] = useState<'facts' | 'ordering' | null>(null);
+  const offline = useOffline();
 
   /** Bumped by "Try again"; the loading state is set in that event, not in the effect. */
   const [attempt, setAttempt] = useState(0);
@@ -67,45 +77,43 @@ export function StudioDesignScreen({ id }: { id: string }) {
   }, [id, attempt]);
 
   const design = load.kind === 'ready' ? load.design : null;
+  const pro = design?.idea.professional ?? null;
+  const first = pro?.display_name.split(' ')[0] ?? '';
+  // D-TC-15: the maker's checks for the facts sheet, as C-02 reads them.
+  const profile = usePublicRead(
+    pro ? `profile:${pro.slug}` : null,
+    () => discoveryApi.profile(pro!.slug, 'ST-02'),
+    ProfessionalProfile,
+  );
+  const prof = profile.data;
+  // D-TC-16: "Message {first}" opens M-03 with this design as the origin.
+  const message = useMessageAction(first, `/studio/${id}`, {
+    slug: pro?.slug ?? null,
+    viewer: prof ? prof.viewer : undefined,
+    designId: id,
+  });
   const saveOpen = saver.open;
   const saved = saver.saved;
   const related: MasonryItem[] = useMemo(
     () =>
-      (design?.related ?? []).map((r: StudioDesign) => ({
-        id: r.id,
-        aspect:
-          r.idea.image.width && r.idea.image.height ? r.idea.image.width / r.idea.image.height : 1,
-        render: ({ width: w }) => (
-          <IdeaTile
-            image={{
-              uri: tileUri(r.idea.image),
-              width: r.idea.image.width ?? 4,
-              height: r.idea.image.height ?? 3,
-              placeholderHash: r.idea.image.placeholder_hash,
-            }}
-            room={r.title}
-            professional={shortName(r.idea.professional.display_name)}
-            sample={r.is_seed || r.idea.is_sample}
-            width={w}
-            onPress={() => {
-              track('studio_design_opened', { design_id: r.id, from: 'related' }, 'ST-02');
-              router.push(`/studio/${r.id}`);
-            }}
-            onSave={
-              flags.boards
-                ? () =>
-                    saveOpen({
-                      portfolioImageId: r.idea.id,
-                      roomType: r.idea.room_type,
-                      imageUrl: tileUri(r.idea.image),
-                      title: r.title,
-                    })
-                : undefined
-            }
-            saved={saved.has(r.idea.id)}
-          />
-        ),
-      })),
+      (design?.related ?? []).map((r: StudioDesign) =>
+        designItem(r, {
+          onPress: () => {
+            track('studio_design_opened', { design_id: r.id, from: 'related' }, 'ST-02');
+            router.push(`/studio/${r.id}`);
+          },
+          onSave: flags.boards
+            ? () =>
+                saveOpen({
+                  portfolioImageId: r.idea.id,
+                  roomType: r.idea.room_type,
+                  imageUrl: tileUri(r.idea.image),
+                  title: r.title,
+                })
+            : undefined,
+          saved: saved.has(r.idea.id),
+        }),
+      ),
     [design, flags.boards, saveOpen, saved],
   );
 
@@ -154,6 +162,8 @@ export function StudioDesignScreen({ id }: { id: string }) {
   ].filter((v): v is string => Boolean(v));
   const isSaved = saved.has(d.idea.id);
   const seed = d.is_seed || d.idea.is_sample;
+  // The maker never messages themself; anyone else (a guest signs in first) may.
+  const own = prof?.viewer?.is_self === true || me?.professional?.id === d.idea.professional.id;
 
   return (
     <PushedScreen
@@ -233,13 +243,28 @@ export function StudioDesignScreen({ id }: { id: string }) {
         ) : null}
         <MakerCard
           name={d.idea.professional.display_name}
-          business={null}
-          trade={d.category.name}
+          business={prof?.business_name ?? null}
+          trade={prof?.primary_category.name ?? d.category.name}
           sample={d.idea.is_sample}
-          checks={null}
-          verifiedAt={null}
+          checks={prof?.verification.checks ?? null}
+          verifiedAt={prof?.verification.verified_at ?? null}
+          onFacts={
+            prof
+              ? () => {
+                  track(
+                    'verification_facts_opened',
+                    { professional_id: d.idea.professional.id },
+                    'ST-02',
+                  );
+                  setSheet('facts');
+                }
+              : undefined
+          }
           onProfile={() => router.push(`/professionals/${d.idea.professional.slug}`)}
         />
+        {own ? null : (
+          <Button label={STUDIO.message(first)} variant="secondary" onPress={message.onMessage} />
+        )}
         {related.length > 0 ? (
           <View style={styles.related}>
             <Text variant="title3" accessibilityRole="header">
@@ -256,6 +281,27 @@ export function StudioDesignScreen({ id }: { id: string }) {
         ) : null}
       </View>
       {saver.sheet}
+      {prof ? (
+        <>
+          <FactsSheet
+            visible={sheet === 'facts'}
+            onClose={() => setSheet(null)}
+            firstName={first}
+            checks={prof.verification.checks}
+            verifiedAt={prof.verification.verified_at}
+            verifiedMonth={istMonth(prof.verification.verified_at)}
+            onOrdering={() => setSheet('ordering')}
+            onHowItWorks={() => void Linking.openURL(siteUrl('/trust')).catch(() => undefined)}
+            offline={offline}
+          />
+          <OrderingSheet
+            visible={sheet === 'ordering'}
+            onClose={() => setSheet(null)}
+            text={lastOrderingText()}
+          />
+        </>
+      ) : null}
+      {message.dialogs}
     </PushedScreen>
   );
 }

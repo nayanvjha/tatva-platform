@@ -8,6 +8,7 @@ import { useAuth } from '@/lib/auth';
 import { formatDay, formatTime } from '@/lib/dates';
 import { discoveryApi, peekOf, useLocalities, usePublicRead } from '@/lib/discovery';
 import { ideasApi } from '@/lib/ideas';
+import { studioApi } from '@/lib/studio';
 import {
   drafts,
   enquiryKeys,
@@ -44,10 +45,13 @@ export const FIRST_MESSAGE_MIN = 20;
 export function EnquiryScreen({
   slug,
   fromIdea = null,
+  fromDesign = null,
 }: {
   slug: string;
   /** The C-02 idea this enquiry started from; sent as `origin: 'idea'` (D-A2-05). */
   fromIdea?: string | null;
+  /** The ST-02 design it started from; sent as `origin: 'studio_design'` (TC-2, D-TC-16). */
+  fromDesign?: string | null;
 }) {
   const { state } = useAuth();
   const me = state.kind === 'signed_in' ? state.me : null;
@@ -87,8 +91,14 @@ export function EnquiryScreen({
         setRestored(true);
         return;
       }
-      if (!fromIdea) return;
-      ideasApi.detail(fromIdea).then(
+      // The design's photo is an idea; its project names the first line the same way.
+      const source = fromDesign
+        ? studioApi.detail(fromDesign).then((d) => d.idea)
+        : fromIdea
+          ? ideasApi.detail(fromIdea)
+          : null;
+      if (!source) return;
+      source.then(
         (idea) => {
           if (!live) return;
           const line = ENQUIRY.ideaDraft(
@@ -104,7 +114,7 @@ export function EnquiryScreen({
     return () => {
       live = false;
     };
-  }, [slug, fromIdea]);
+  }, [slug, fromIdea, fromDesign]);
 
   // Prefill the trade from the profile once it is known (the field stays optional).
   const primaryId = p?.primary_category.id ?? null;
@@ -151,7 +161,11 @@ export function EnquiryScreen({
           ...(categoryId ? { category_id: categoryId } : {}),
           ...(localityId ? { locality_id: localityId } : {}),
           first_message: { body: trimmed, client_msg_id: enquiryKeys.keyFor(`${action}#msg`) },
-          ...(fromIdea ? { origin: 'idea' as const } : {}),
+          ...(fromDesign
+            ? { origin: 'studio_design' as const }
+            : fromIdea
+              ? { origin: 'idea' as const }
+              : {}),
         },
         enquiryKeys.keyFor(action),
       );
