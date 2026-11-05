@@ -148,6 +148,7 @@
                   "AI_RUN_IN_PROGRESS",
                   "AI_RUN_NOT_CANCELLABLE",
                   "AI_RUN_NOT_FOUND",
+                  "AI_BRIEF_LOCKED",
                   "INVALID_CREDENTIALS",
                   "STAFF_LOCKED",
                   "CHALLENGE_EXPIRED",
@@ -5765,7 +5766,9 @@
                         "text",
                         "system",
                         "call_link",
-                        "board"
+                        "board",
+                        "brief",
+                        "ai_image"
                       ]
                     },
                     "sender_is_me": {
@@ -6082,7 +6085,9 @@
                                 "text",
                                 "system",
                                 "call_link",
-                                "board"
+                                "board",
+                                "brief",
+                                "ai_image"
                               ]
                             },
                             "sender_is_me": {
@@ -6792,7 +6797,9 @@
                         "text",
                         "system",
                         "call_link",
-                        "board"
+                        "board",
+                        "brief",
+                        "ai_image"
                       ]
                     },
                     "sender_is_me": {
@@ -7103,7 +7110,9 @@
                   "text",
                   "system",
                   "call_link",
-                  "board"
+                  "board",
+                  "brief",
+                  "ai_image"
                 ]
               },
               "sender_is_me": {
@@ -7438,7 +7447,9 @@
                       "text",
                       "system",
                       "call_link",
-                      "board"
+                      "board",
+                      "brief",
+                      "ai_image"
                     ]
                   },
                   "sender_is_me": {
@@ -7585,7 +7596,9 @@
                   "text",
                   "system",
                   "call_link",
-                  "board"
+                  "board",
+                  "brief",
+                  "ai_image"
                 ]
               },
               "sender": {
@@ -7792,6 +7805,112 @@
                   "state"
                 ],
                 "additionalProperties": false
+              },
+              "brief": {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "brief"
+                    ]
+                  },
+                  "run_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "version": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "title": {
+                    "type": "string",
+                    "maxLength": 80
+                  },
+                  "room_type": {
+                    "type": "string",
+                    "enum": [
+                      "living",
+                      "bedroom",
+                      "master_bedroom",
+                      "kids_bedroom",
+                      "kitchen",
+                      "dining",
+                      "bathroom",
+                      "balcony",
+                      "study",
+                      "pooja",
+                      "foyer",
+                      "utility",
+                      "other"
+                    ]
+                  },
+                  "sections": {
+                    "type": "object",
+                    "properties": {
+                      "summary": {
+                        "type": "string",
+                        "maxLength": 600
+                      },
+                      "room_today": {
+                        "type": "string",
+                        "maxLength": 600
+                      },
+                      "direction": {
+                        "type": "string",
+                        "maxLength": 600
+                      },
+                      "must_keep": {
+                        "type": "string",
+                        "maxLength": 400
+                      },
+                      "needs": {
+                        "type": "string",
+                        "maxLength": 600
+                      },
+                      "timeline": {
+                        "type": "string",
+                        "maxLength": 80
+                      },
+                      "questions_for_professional": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "maxLength": 160
+                        },
+                        "maxItems": 6
+                      }
+                    },
+                    "required": [
+                      "summary",
+                      "room_today",
+                      "direction",
+                      "must_keep",
+                      "needs",
+                      "timeline",
+                      "questions_for_professional"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "sent_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "run_deleted": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "type",
+                  "run_id",
+                  "version",
+                  "title",
+                  "room_type",
+                  "sections",
+                  "sent_at",
+                  "run_deleted"
+                ],
+                "additionalProperties": false
               }
             },
             "required": [
@@ -7830,7 +7949,9 @@
               "text",
               "system",
               "call_link",
-              "board"
+              "board",
+              "brief",
+              "ai_image"
             ]
           },
           "sender": {
@@ -8037,6 +8158,112 @@
               "state"
             ],
             "additionalProperties": false
+          },
+          "brief": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "brief"
+                ]
+              },
+              "run_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "version": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "title": {
+                "type": "string",
+                "maxLength": 80
+              },
+              "room_type": {
+                "type": "string",
+                "enum": [
+                  "living",
+                  "bedroom",
+                  "master_bedroom",
+                  "kids_bedroom",
+                  "kitchen",
+                  "dining",
+                  "bathroom",
+                  "balcony",
+                  "study",
+                  "pooja",
+                  "foyer",
+                  "utility",
+                  "other"
+                ]
+              },
+              "sections": {
+                "type": "object",
+                "properties": {
+                  "summary": {
+                    "type": "string",
+                    "maxLength": 600
+                  },
+                  "room_today": {
+                    "type": "string",
+                    "maxLength": 600
+                  },
+                  "direction": {
+                    "type": "string",
+                    "maxLength": 600
+                  },
+                  "must_keep": {
+                    "type": "string",
+                    "maxLength": 400
+                  },
+                  "needs": {
+                    "type": "string",
+                    "maxLength": 600
+                  },
+                  "timeline": {
+                    "type": "string",
+                    "maxLength": 80
+                  },
+                  "questions_for_professional": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 160
+                    },
+                    "maxItems": 6
+                  }
+                },
+                "required": [
+                  "summary",
+                  "room_today",
+                  "direction",
+                  "must_keep",
+                  "needs",
+                  "timeline",
+                  "questions_for_professional"
+                ],
+                "additionalProperties": false
+              },
+              "sent_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "run_deleted": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "type",
+              "run_id",
+              "version",
+              "title",
+              "room_type",
+              "sections",
+              "sent_at",
+              "run_deleted"
+            ],
+            "additionalProperties": false
           }
         },
         "required": [
@@ -8073,7 +8300,9 @@
                     "text",
                     "system",
                     "call_link",
-                    "board"
+                    "board",
+                    "brief",
+                    "ai_image"
                   ]
                 },
                 "sender": {
@@ -8278,6 +8507,112 @@
                     "cover",
                     "share_id",
                     "state"
+                  ],
+                  "additionalProperties": false
+                },
+                "brief": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "brief"
+                      ]
+                    },
+                    "run_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "version": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "title": {
+                      "type": "string",
+                      "maxLength": 80
+                    },
+                    "room_type": {
+                      "type": "string",
+                      "enum": [
+                        "living",
+                        "bedroom",
+                        "master_bedroom",
+                        "kids_bedroom",
+                        "kitchen",
+                        "dining",
+                        "bathroom",
+                        "balcony",
+                        "study",
+                        "pooja",
+                        "foyer",
+                        "utility",
+                        "other"
+                      ]
+                    },
+                    "sections": {
+                      "type": "object",
+                      "properties": {
+                        "summary": {
+                          "type": "string",
+                          "maxLength": 600
+                        },
+                        "room_today": {
+                          "type": "string",
+                          "maxLength": 600
+                        },
+                        "direction": {
+                          "type": "string",
+                          "maxLength": 600
+                        },
+                        "must_keep": {
+                          "type": "string",
+                          "maxLength": 400
+                        },
+                        "needs": {
+                          "type": "string",
+                          "maxLength": 600
+                        },
+                        "timeline": {
+                          "type": "string",
+                          "maxLength": 80
+                        },
+                        "questions_for_professional": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "maxLength": 160
+                          },
+                          "maxItems": 6
+                        }
+                      },
+                      "required": [
+                        "summary",
+                        "room_today",
+                        "direction",
+                        "must_keep",
+                        "needs",
+                        "timeline",
+                        "questions_for_professional"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "sent_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "run_deleted": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "run_id",
+                    "version",
+                    "title",
+                    "room_type",
+                    "sections",
+                    "sent_at",
+                    "run_deleted"
                   ],
                   "additionalProperties": false
                 }

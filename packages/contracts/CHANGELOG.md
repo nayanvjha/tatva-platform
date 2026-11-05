@@ -507,7 +507,7 @@ Records every contract change with date and reason (08 §1.18).
   feed) and `search` (ST-03). Request enum widening only.
 
 
-## Unreleased (track B, part 3: design brief, AI moodboard and sharing a brief, on the fake adapter)
+## 0.43.0 (6 November 2026, design brief, AI moodboard and sharing a brief on the fake adapter, Track B TB-3; version set at merge, D-TB-36)
 
 - Design brief (TB3.1, D-TB-24, D-TB-25): `DesignBrief` (MB-9 `Brief` without `budget_band` while
   MVP-D-043 is open) and `DESIGN_BRIEF_JSON_SCHEMA`; `DesignBriefSections`, `DesignBriefVersion`
@@ -524,3 +524,7 @@ Records every contract change with date and reason (08 §1.18).
   `EXTRA_MESSAGE_KINDS`) and `BRIEF_FALLBACK_TEXT`. A client that does not send the header never
   receives the new kind or the `brief` key: it reads a brief as a `text` message, so every installed app
   keeps parsing message lists.
+- Routes (TB3.2 to TB3.4): `POST /ai/briefs`, `PATCH /ai/briefs/{runId}`, `POST /ai/moodboards`,
+  `POST /ai/moodboards/{runId}/swap`, `POST /ai/moodboards/{runId}/save-as-board`, and
+  `POST /ai/runs/{id}/share` live for done briefs (201 `Message`). Like the other AI routes they are
+  not yet in the OpenAPI document (B-BL-03).
