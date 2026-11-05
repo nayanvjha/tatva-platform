@@ -2,7 +2,7 @@ import type { AiCapability, AiRunSummary } from '@tatva/contracts';
 import { router } from 'expo-router';
 import { Eye, FileText, Trash2, Wand } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
 import { FilterChip, StatusPill } from '@/components/Display';
 import { EmptyState } from '@/components/EmptyState';
@@ -61,6 +61,18 @@ function statusLine(run: AiRunSummary): string {
   return parts.join(' · ');
 }
 
+/**
+ * TB-3: a finished brief, moodboard or room reading opens its own screen from AI-10 (AI-05, AI-06,
+ * AI-03); other designs have no single screen yet.
+ */
+function openHref(run: AiRunSummary): string | null {
+  if (run.status !== 'done') return null;
+  if (run.capability === 'design_brief') return `/ai/brief/${run.id}`;
+  if (run.capability === 'moodboard') return `/ai/moodboard/${run.id}`;
+  if (run.capability === 'room_analysis') return `/ai/room/${run.id}`;
+  return null;
+}
+
 function HistoryRow({
   run,
   focused = false,
@@ -91,10 +103,16 @@ function HistoryRow({
       testID={`ai-run-${run.id}`}
       accessibilityState={focused ? { selected: true } : undefined}
     >
-      <View
+      <Pressable
         style={styles.rowMain}
         accessible
+        accessibilityRole={openHref(run) ? 'button' : undefined}
         accessibilityLabel={[name.title, AI_TAG.toLowerCase(), date, statusLine(run)].join(', ')}
+        disabled={!openHref(run)}
+        onPress={() => {
+          const href = openHref(run);
+          if (href) router.push(href);
+        }}
       >
         {image ? (
           <View style={styles.thumb}>
@@ -131,7 +149,7 @@ function HistoryRow({
             </Text>
           )}
         </View>
-      </View>
+      </Pressable>
       {kept ? (
         <IconButton
           icon={Trash2}

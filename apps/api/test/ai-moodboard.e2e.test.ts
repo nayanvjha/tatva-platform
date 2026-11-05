@@ -73,7 +73,9 @@ async function finishAsJ30(runId: string, modelOutput?: unknown): Promise<string
     system: 'sys',
     user_text:
       modelOutput === undefined
-        ? String(params.user_text ?? '')
+        ? typeof params.user_text === 'string'
+          ? params.user_text
+          : ''
         : `[[fake:output]]${JSON.stringify(modelOutput)}`,
     images: [],
     schema,
@@ -192,7 +194,7 @@ describe('POST /ai/moodboards (MB-9 T13, 22/10:337)', () => {
           system: 's',
           user_text: '',
           images: [],
-          schema: MOODBOARD_JSON_SCHEMA as unknown as JsonSchema,
+          schema: MOODBOARD_JSON_SCHEMA,
           max_output_tokens: 10,
         })
       ).output,

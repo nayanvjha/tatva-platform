@@ -429,9 +429,11 @@ export function RoomReading({ id, fileId, uri }: { id: string; fileId?: string; 
         <ListRow
           icon={Palette}
           title={READING.makeMoodboard}
-          onPress={async () => {
-            const m = await aiApi.createMoodboard({ from: { analysis_run_id: id } });
-            router.push(`/ai/moodboard/${m.id}`);
+          onPress={() => {
+            void aiApi
+              .createMoodboard({ from: { analysis_run_id: id } })
+              .then((m) => router.push(`/ai/moodboard/${m.id}`))
+              .catch(() => undefined);
           }}
         />
       ) : null}

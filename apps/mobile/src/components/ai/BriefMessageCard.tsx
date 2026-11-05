@@ -18,11 +18,14 @@ export function BriefMessageCard({
   mine,
   time,
   hidden,
+  onLongPress,
 }: {
   brief: BriefCardPayload;
   mine: boolean;
   time: string;
   hidden?: boolean;
+  /** The thread's message menu (report, D-TB-32), as a text bubble has it. */
+  onLongPress?: () => void;
 }) {
   const [open, setOpen] = useState(false);
   if (hidden) {
@@ -41,6 +44,7 @@ export function BriefMessageCard({
         accessibilityRole="button"
         accessibilityLabel={`${BRIEF_CARD.title}: ${brief.title}. ${BRIEF_CARD.open}`}
         onPress={() => setOpen(true)}
+        onLongPress={onLongPress}
         style={({ pressed }) => [styles.card, mine && styles.mine, pressed && styles.pressed]}
       >
         <View style={styles.head}>

@@ -342,7 +342,7 @@ export class BoardsService {
             body: { board_id: boardId },
           };
         },
-        async (_type, id) => ({ board_id: id }),
+        (_type, id) => Promise.resolve({ board_id: id }),
       ),
     );
   }

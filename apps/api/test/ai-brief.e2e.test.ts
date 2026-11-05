@@ -78,7 +78,9 @@ async function finishAsJ30(runId: string, modelOutput?: unknown): Promise<string
     system: 'sys',
     user_text:
       modelOutput === undefined
-        ? String(params.user_text ?? '')
+        ? typeof params.user_text === 'string'
+          ? params.user_text
+          : ''
         : `[[fake:output]]${JSON.stringify(modelOutput)}`,
     images: [],
     schema,
@@ -184,7 +186,7 @@ describe('POST /ai/briefs (MB-9 T08, 22/10:333)', () => {
         system: 's',
         user_text: '',
         images: [],
-        schema: DESIGN_BRIEF_JSON_SCHEMA as unknown as JsonSchema,
+        schema: DESIGN_BRIEF_JSON_SCHEMA,
         max_output_tokens: 10,
       })
     ).output as { sections: Record<string, unknown> };

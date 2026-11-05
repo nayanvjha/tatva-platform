@@ -71,7 +71,7 @@ async function doneBrief(needs: string): Promise<string> {
     model_id: 'fake-text-1',
     prompt_version: 'p',
     system: 's',
-    user_text: String(run!.params.user_text ?? ''),
+    user_text: typeof run!.params.user_text === 'string' ? run!.params.user_text : '',
     images: [],
     schema,
     max_output_tokens: 1200,

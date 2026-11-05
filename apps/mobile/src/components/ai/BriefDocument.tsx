@@ -32,7 +32,7 @@ type EditableKey = Exclude<SectionKey, 'timeline'>;
 
 /** The latest version of a done brief, or the AI draft as version 1. */
 export function latestVersion(run: AiRun): DesignBriefVersion | null {
-  const out = run.output as Record<string, unknown> | null;
+  const out = run.output;
   if (!out) return null;
   const stored = Array.isArray(out.versions) ? out.versions : [];
   const versions = stored.map((v) => DesignBriefVersion.safeParse(v)).filter((v) => v.success);
@@ -50,7 +50,7 @@ export function latestVersion(run: AiRun): DesignBriefVersion | null {
 }
 
 function aiDraft(run: AiRun): DesignBriefSections | null {
-  const out = run.output as Record<string, unknown> | null;
+  const out = run.output;
   const draft = DesignBrief.safeParse({ sections: out?.sections, flags: out?.flags });
   return draft.success ? draft.data.sections : null;
 }
@@ -251,9 +251,11 @@ export function BriefDocument({ id }: { id: string }) {
         {moodboardOn ? (
           <ListRow
             title={BRIEF.makeMoodboard}
-            onPress={async () => {
-              const m = await aiApi.createMoodboard({ from: { brief_run_id: id } });
-              router.push(`/ai/moodboard/${m.id}`);
+            onPress={() => {
+              void aiApi
+                .createMoodboard({ from: { brief_run_id: id } })
+                .then((m) => router.push(`/ai/moodboard/${m.id}`))
+                .catch(() => undefined);
             }}
           />
         ) : null}

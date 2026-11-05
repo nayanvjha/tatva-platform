@@ -359,7 +359,7 @@ export function useAiRun(id: string | null): {
     if (!id) return;
     let active = true;
     const ended = (r: AiRun) => (AI_TERMINAL_STATUSES as readonly AiRunStatus[]).includes(r.status);
-    (async () => {
+    void (async () => {
       try {
         let run = await aiApi.run(id);
         while (active && !ended(run)) {

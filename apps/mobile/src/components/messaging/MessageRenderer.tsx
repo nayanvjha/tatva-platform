@@ -159,6 +159,7 @@ const brief: Renderer = (m, ctx) => {
       mine={m.sender === 'me'}
       time={formatTime(m.created_at)}
       hidden={m.hidden || !m.brief}
+      onLongPress={ctx.onLongPress ? () => ctx.onLongPress!(m) : undefined}
     />
   );
 };
