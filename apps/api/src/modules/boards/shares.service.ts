@@ -195,6 +195,9 @@ export class SharesService {
       );
     }
     const card = await toCard(board, items, this.storage);
+    // TB-6 (D-TB-41, seam with Track B): for the person a board is shared with, an AI-made board says
+    // so; the owner's own views keep `shared` winning. A value inside the existing enum.
+    if (board.owner_user_id !== me && board.made_with_ai) card.tag = 'made_with_ai';
     return {
       ...card,
       items: resolved,

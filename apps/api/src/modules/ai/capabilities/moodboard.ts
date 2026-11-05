@@ -13,10 +13,14 @@ import type { UserActor } from '../../../common/access/current-user.decorator';
 import { ApiError } from '../../../common/errors/api-error';
 import { DB } from '../../../infra/infra.module';
 import { BoardsService } from '../../boards/boards.service';
+import { AiContextService } from '../context.service';
 import { AiGatewayService } from '../gateway.service';
 import { AiRunsService } from '../runs.service';
 import { pgArray } from '../sql-values';
 import { briefVersions } from './design-brief';
+
+/** At most this many board items reach a moodboard as context (newest first), as for a brief. */
+const MAX_BOARD_ITEMS = 40;
 
 const FACET_KEY = {
   colour: 'colours',
@@ -46,6 +50,7 @@ export class MoodboardService {
     private readonly gateway: AiGatewayService,
     private readonly runs: AiRunsService,
     private readonly boards: BoardsService,
+    private readonly context: AiContextService,
   ) {}
 
   /** Active material and furniture slugs: the hook refuses anything else. */
@@ -89,6 +94,35 @@ export class MoodboardService {
         `Needs: ${latest.sections.needs}`,
       ].join('\n');
       source = { brief_run_id: brief.id };
+    } else if ('board_id' in body.from) {
+      // TB-6 (D-TB-39, D-TB-40): own boards only; serialiseBoardContext answers 404 for any other
+      // board, a board shared with this person included. Notes only when ticked.
+      const boardId = body.from.board_id;
+      const includeNotes = body.from.include_notes === true;
+      const [board] = await this.db.sql<{ room_type: RoomType | null }[]>`
+        SELECT room_type::text AS room_type FROM boards
+         WHERE id = ${boardId} AND owner_user_id = ${actor.userId} AND deleted_at IS NULL`;
+      const items = board
+        ? await this.db.sql<{ id: string }[]>`
+            SELECT id FROM board_items WHERE board_id = ${boardId}
+             ORDER BY created_at DESC LIMIT ${MAX_BOARD_ITEMS}`
+        : [];
+      const ctx = await this.context.serialiseBoardContext(
+        boardId,
+        items.map((i) => i.id),
+        actor.userId,
+        { includeNotes },
+      );
+      roomType = board?.room_type ?? null;
+      text = [
+        `From a board for: ${roomType ? BRIEF_ROOM_LABEL[roomType] : 'a room'}`,
+        `Board tags: ${JSON.stringify(ctx.tags.map((t) => t.slug))}`,
+        `Board colours: ${JSON.stringify(ctx.colours.map((c) => c.hex))}`,
+        ...(includeNotes
+          ? [`Board notes: ${JSON.stringify(ctx.items.flatMap((i) => i.note_text ?? []))}`]
+          : []),
+      ].join('\n');
+      source = { board_id: boardId };
     } else {
       const reading = await this.source(actor, body.from.analysis_run_id, 'room_analysis');
       const out = {

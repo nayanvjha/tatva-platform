@@ -8,3 +8,11 @@ Prompts: `TATVA-DOCS/17-BUILD-ROADMAP/phases/TRACK-B-PART-6/`. Plan: `phases/TB6
 - Scope cut (D-TB-38): preferences are already built (MB-7) and `ai_design` items and compare need image outputs (TB-5), so TB-6 is board context, the related rail and the AI mark. Size 2.5 developer-days, estimate, against the connect phase's 4 PROPOSED.
 - Found: the recipient's shared-board view is built by `toCard` and always says `shared`; an `AiRun` has no params, so the app knows a moodboard's room only from the screen that opened it.
 - No migration or seed; contracts at merge. No code changed.
+
+## For phase TB6.1 (6 Nov 2026)
+
+- Branch `track-b/tb6-boards-and-ai` in worktree `.wt-track-b`, from `main` at `c3adbd4`.
+- Contracts: `CreateMoodboard.from` also accepts `{board_id, include_notes?}`; CHANGELOG under "Unreleased (track B, part 6)". Contract test for the new source and a mixed source refused.
+- `capabilities/moodboard.ts`: the board source reads the person's own board through `serialiseBoardContext` (up to 40 newest items; tags and colours; notes only when ticked), takes the board's room and stores `board_id` in params.
+- `boards/shares.service.ts` (Track C seam, D-TB-41): for the person a board is shared with, an AI-made board answers `tag: made_with_ai`; the owner's views keep `shared`.
+- Tests: `apps/api/test/ai-boards-context.e2e.test.ts` (3): a board a professional shared into the homeowner's conversation opens for them but is 404 `NOT_FOUND` as context for a brief and a moodboard, and no run is created; a moodboard from an own board reads it, takes its room, leaves notes out unless ticked and ends done; the recipient sees `made_with_ai` on a shared AI board while the owner sees `shared`, and a plain shared board still reads `shared`. The moodboard, boards and share suites stay green.
