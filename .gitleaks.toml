@@ -38,7 +38,7 @@ regexes = ['''"ascApiKeyIssuerId"\s*:''']
 # not a credential (first-open release, D-FO-07).
 description = "EXPLAIN plans in infra/load"
 paths = [
-  '''infra/load/explain-[a-z-]+\.txt$''',
+  '''infra/load/explain-[a-z0-9-]+\.txt$''',
 ]
 
 [[allowlists]]
