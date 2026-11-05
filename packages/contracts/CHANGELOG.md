@@ -549,7 +549,7 @@ Records every contract change with date and reason (08 §1.18).
   `studio_notification_batched`. New names and shapes only; nothing existing changes (D-FO-06).
 
 
-## Unreleased (track B, part 6: connect boards and AI, on the fake adapter)
+## 0.45.0 (6 November 2026, connect boards and AI on the fake adapter, Track B TB-6; version set at merge, D-TB-45)
 
 - AI moodboard from a board (TB6.1, D-TB-39, D-TB-40): `CreateMoodboard.from` also accepts
   `{board_id, include_notes?}`, the person's own board only; a board shared with them answers 404.
