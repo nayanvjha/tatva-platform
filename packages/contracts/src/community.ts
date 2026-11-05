@@ -111,10 +111,12 @@ export type CommunityStatus = z.infer<typeof CommunityStatus>;
 /**
  * The community screen ids registered now (COMMUNITY_UI_UX_SPECIFICATION.md), so later phases take
  * them from one place. The app's `ROUTE_SCREENS` maps a route to its id when the route is built;
- * ST-03 is already built (TC-2). ADM ids are web console pages.
+ * ST-03 is already built (TC-2); ST-04, the Studio category page, is added by TC-4b (D-TC-68). ADM
+ * ids are web console pages.
  */
 export const COMMUNITY_SCREENS = {
   'ST-03': 'Studio search',
+  'ST-04': 'Category page',
   'ST-10': 'New post',
   'ST-11': 'Member profile',
   'ST-12': 'Comments',

@@ -11,6 +11,16 @@ import { z } from './zod';
  */
 const id = z.uuid();
 const count = z.number().int().nonnegative();
+/**
+ * A search chip key `kind:slug` (D-TC-61), as `ChipKey` in `studio.ts`; listed here to keep events
+ * free of other modules. It refuses numbers, emails, URLs and free text.
+ */
+const chipKey = z
+  .string()
+  .max(60)
+  .regex(
+    /^(room|style|trade|area|material|furniture|lighting|feature|theme|colour_family):[a-z0-9]+([_-][a-z0-9]+)*$/,
+  );
 const role = z.enum(['homeowner', 'professional']);
 /** Listed here, not imported from `verification.ts`, to keep events free of other modules. */
 const verificationDocType = z.enum([
@@ -205,10 +215,29 @@ export const CLIENT_EVENT_PROPS = {
   studio_filter_applied: z
     .object({ category_set: z.boolean(), room_count: count, style_count: count })
     .strict(),
-  /** ST-03 (TC-2, TC2.5): counts only, never the text, as `ideas_search_submitted`. */
+  /**
+   * ST-03 (TC-2, TC2.5): counts only, never the text, as `ideas_search_submitted`. TC-4b (D-TC-71):
+   * optional `scope`, so earlier builds' events still pass.
+   */
   studio_search_submitted: z
-    .object({ chip_count: count, text_length: z.number().int().min(0).max(100) })
+    .object({
+      chip_count: count,
+      text_length: z.number().int().min(0).max(100),
+      scope: z.enum(['designs', 'people']).optional(),
+    })
     .strict(),
+  /**
+   * TC-4b search aids and the category page (D-TC-71). Positions, ids and enums only: never the
+   * suggestion, the chip, the typed words or a business name.
+   */
+  studio_suggest_used: z.object({ position: z.number().int().min(0).max(19) }).strict(),
+  studio_popular_used: z.object({ position: z.number().int().min(0).max(11) }).strict(),
+  studio_related_used: z.object({ position: z.number().int().min(0).max(11) }).strict(),
+  studio_people_opened: z.object({ position: z.number().int().min(0).max(999) }).strict(),
+  studio_category_opened: z
+    .object({ category_id: id, from: z.enum(['feed', 'search', 'link']) })
+    .strict(),
+  studio_facet_applied: z.object({ kind: z.enum(['material', 'colour']) }).strict(),
   /**
    * Design Studio community (community Phase 1, COMMUNITY_API_SPECIFICATION.md section 12). Ids,
    * counts, enums and booleans only: never a caption, a comment, a handle or a search text. Sent
@@ -262,6 +291,7 @@ export const CLIENT_EVENT_ENTITY: Partial<Record<ClientEventName, string>> = {
   board_canvas_opened: 'board_id',
   board_presented: 'board_id',
   studio_design_opened: 'design_id',
+  studio_category_opened: 'category_id',
   studio_post_opened: 'post_id',
   studio_post_created: 'post_id',
   studio_post_published: 'post_id',
@@ -646,6 +676,16 @@ export const SERVER_EVENT_PROPS = {
   ideas_search_results: z.object({ result_count: count, chip_count: count }).strict(),
   /** TC-2 (D-TC-13): the first page of a Studio search; never the text. */
   studio_search_results: z.object({ result_count: count, chip_count: count }).strict(),
+  /**
+   * TC-4b (D-TC-66): the chip keys a first search page used (Ideas, Studio search and find), for
+   * J-37's popular and related chips. Dictionary keys only (`kind:slug`); never the text.
+   */
+  search_chips_used: z
+    .object({
+      surface: z.enum(['ideas', 'studio']),
+      chip_keys: z.array(chipKey).min(1).max(12),
+    })
+    .strict(),
   /** Design Studio Phase 1: one row per Studio feed page served, never per tile. */
   studio_feed_served: z
     .object({ page_size: count, cursor_depth: count, filtered: z.boolean() })
@@ -779,6 +819,7 @@ export const SERVER_EVENT_ENTITY: Record<ServerEventName, string | null> = {
   library_asset_transitioned: 'asset_id',
   studio_notification_batched: null,
   studio_search_results: null,
+  search_chips_used: null,
   admin_login: null,
   user_suspended: null,
   user_reinstated: null,
@@ -842,6 +883,8 @@ export const SERVER_EVENT_ACTOR: Record<
   library_asset_transitioned: 'staff_or_system',
   studio_notification_batched: 'system',
   studio_search_results: 'viewer',
+  /** `viewer`: a guest row stores no user id (D-TC-66 counts it once). */
+  search_chips_used: 'viewer',
   admin_login: 'staff',
   user_suspended: 'staff',
   user_reinstated: 'staff',
@@ -862,6 +905,8 @@ export const SERVER_EVENTS_NEVER_FORWARDED: ReadonlySet<ServerEventName> = new S
   'data_request_resolved',
   'studio_post_moderated',
   'library_asset_transitioned',
+  // TC-4b (D-TC-66): read only by J-37 inside Tatva.
+  'search_chips_used',
 ]);
 
 /**
@@ -878,4 +923,6 @@ export const EVENT_SCHEMA_VERSION: Readonly<Record<ClientEventName | ServerEvent
   lead_submitted: 2,
   // D-A2-05: optional `origin`.
   enquiry_created: 2,
+  // D-TC-71: optional `scope`.
+  studio_search_submitted: 2,
 };

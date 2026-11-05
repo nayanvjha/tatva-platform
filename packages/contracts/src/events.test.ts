@@ -150,6 +150,14 @@ const ADDITIONS = new Set([
   'studio_post_moderated',
   'library_asset_transitioned',
   'studio_notification_batched',
+  // Track C Part 4 (TC-4b, D-TC-66, D-TC-71).
+  'search_chips_used',
+  'studio_suggest_used',
+  'studio_popular_used',
+  'studio_related_used',
+  'studio_people_opened',
+  'studio_category_opened',
+  'studio_facet_applied',
 ]);
 
 const registered = [...CLIENT_EVENT_NAMES, ...SERVER_EVENT_NAMES] as string[];

@@ -1,4 +1,4 @@
-import { SearchText } from './discovery';
+import { ProfessionalCard, SearchText } from './discovery';
 import { Chip, Idea, IdeaColour, IdeaImage } from './ideas';
 import { RoomType } from './portfolio';
 import { z } from './zod';
@@ -203,6 +203,227 @@ export const StudioSearchResult = z
   })
   .strict();
 export type StudioSearchResult = z.infer<typeof StudioSearchResult>;
+
+// ---------------------------------------------------------------------------------------------
+// Search and discovery across the Studio (Track C Part 4, TC-4b; D-TC-60 to D-TC-73). New shapes on
+// new routes only: `POST /studio/search` and every other existing route keep their shapes (D-FO-06).
+// Search text travels only in a body; a chip in a query string is a dictionary key, never free text.
+// ---------------------------------------------------------------------------------------------
+
+/** The chip kinds of the search dictionary (as `Chip.kind`). */
+export const ChipKind = z.enum([
+  'room',
+  'style',
+  'trade',
+  'area',
+  'material',
+  'furniture',
+  'lighting',
+  'feature',
+  'theme',
+  'colour_family',
+]);
+export type ChipKind = z.infer<typeof ChipKind>;
+
+/**
+ * A chip key `kind:slug` (D-TC-61), at most 60 characters. The pattern refuses a phone number, an
+ * email, a URL and free text, so a key may travel in a query string and in an event.
+ */
+export const ChipKey = z
+  .string()
+  .max(60)
+  .regex(
+    /^(room|style|trade|area|material|furniture|lighting|feature|theme|colour_family):[a-z0-9]+([_-][a-z0-9]+)*$/,
+  );
+export type ChipKey = z.infer<typeof ChipKey>;
+
+/** A chip as the app sends it; the server re-validates it against the dictionary. */
+export const ChipRef = z
+  .object({
+    kind: ChipKind,
+    slug: z
+      .string()
+      .max(50)
+      .regex(/^[a-z0-9]+([_-][a-z0-9]+)*$/),
+  })
+  .strict();
+export type ChipRef = z.infer<typeof ChipRef>;
+
+export const StudioFindScope = z.enum(['designs', 'people']);
+export type StudioFindScope = z.infer<typeof StudioFindScope>;
+
+/**
+ * Body of `POST /studio/find` (D-TC-60): text, chips and a Studio category, at least one of them.
+ * `scope` is `designs` (idea and library designs) or `people` (verified professionals by business
+ * name; chips and category are ignored there). A later page sends the same body with the cursor.
+ */
+export const StudioFindBody = z
+  .object({
+    q: SearchText.optional(),
+    chips: z.array(ChipRef).max(12).optional(),
+    category: slug.optional(),
+    scope: StudioFindScope.default('designs'),
+    cursor: z.string().min(1).max(1024).optional(),
+    limit: z.number().int().min(1).max(STUDIO_PAGE.max).optional(),
+  })
+  .strict()
+  .refine((b) => b.q !== undefined || (b.chips?.length ?? 0) > 0 || b.category !== undefined, {
+    message: 'empty',
+  });
+export type StudioFindBody = z.infer<typeof StudioFindBody>;
+
+/** The designs scope answer: both design kinds, best text match first, then newest. */
+export const StudioFindDesigns = z
+  .object({
+    scope: z.literal('designs'),
+    data: z.array(StudioFeedItem),
+    next_cursor: z.string().nullable(),
+    meta: z
+      .object({
+        /** What the search used, in order (at most 12): chips from the text and the sent chips. */
+        interpreted: z.array(Chip).max(12),
+        /** The words left for text matching, normalised; empty for a chip-only search. */
+        residual: z.string().max(100),
+        result_count: z.number().int().min(0),
+        truncated: z.boolean(),
+        /** Sent chips the dictionary does not know (a count, never the values). */
+        dropped_count: z.number().int().min(0),
+      })
+      .strict(),
+  })
+  .strict();
+export type StudioFindDesigns = z.infer<typeof StudioFindDesigns>;
+
+/** The people scope answer: discovery's professional cards, nothing more (D-TC-64). */
+export const StudioFindPeople = z
+  .object({
+    scope: z.literal('people'),
+    data: z.array(ProfessionalCard),
+    next_cursor: z.string().nullable(),
+  })
+  .strict();
+export type StudioFindPeople = z.infer<typeof StudioFindPeople>;
+
+export const StudioFindResult = z.discriminatedUnion('scope', [
+  StudioFindDesigns,
+  StudioFindPeople,
+]);
+export type StudioFindResult = z.infer<typeof StudioFindResult>;
+
+/**
+ * `GET /studio/search/suggest?q=` (D-TC-65): 1 to 40 letters, spaces and hyphens. Digits are
+ * refused, so no phone number can be typed into a URL.
+ */
+export const StudioSuggestQuery = z
+  .object({
+    q: z
+      .string()
+      .min(1)
+      .max(40)
+      .regex(/^[\p{L}\p{M} -]+$/u, { message: 'letters_spaces_hyphens_only' }),
+  })
+  .strict();
+export type StudioSuggestQuery = z.infer<typeof StudioSuggestQuery>;
+
+/** One suggestion: a dictionary chip, or a Studio category (which sets the category, not a chip). */
+export const StudioSuggestion = z
+  .object({
+    kind: z.union([ChipKind, z.literal('studio_category')]),
+    slug: z.string(),
+    label: z.string(),
+  })
+  .strict();
+export type StudioSuggestion = z.infer<typeof StudioSuggestion>;
+
+export const StudioSuggestList = z.object({ data: z.array(StudioSuggestion).max(20) }).strict();
+export type StudioSuggestList = z.infer<typeof StudioSuggestList>;
+
+/** Popular and related searches (D-TC-66, D-TC-67): chips only, never counts, never text. */
+export const StudioChipList = z.object({ data: z.array(Chip).max(12) }).strict();
+export type StudioChipList = z.infer<typeof StudioChipList>;
+
+/** `GET /studio/search/related?chips=`: 1 to 12 chip keys (repeat the parameter). */
+export const StudioRelatedQuery = z
+  .object({
+    chips: z
+      .union([ChipKey, z.array(ChipKey)])
+      .transform((v) => (Array.isArray(v) ? v : [v]))
+      .pipe(z.array(ChipKey).min(1).max(12)),
+  })
+  .strict();
+export type StudioRelatedQuery = z.infer<typeof StudioRelatedQuery>;
+
+/** `GET /studio/categories/{slug}` (ST-04, D-TC-68): the category page's header and room chips. */
+export const StudioCategoryPage = z
+  .object({
+    id,
+    slug: z.string(),
+    name: z.string(),
+    descriptor: z.string().nullable(),
+    rooms: z.array(RoomType),
+  })
+  .strict();
+export type StudioCategoryPage = z.infer<typeof StudioCategoryPage>;
+
+/** `GET /studio/facets?category=` (D-TC-69): 404 while `features.studio_facets` is off. */
+export const StudioFacetsQuery = z.object({ category: slug.optional() }).strict();
+export type StudioFacetsQuery = z.infer<typeof StudioFacetsQuery>;
+
+/**
+ * Where an option comes from: a confirmed tag (`tagged`), a word in the description (`mentioned`,
+ * only with the founder's yes, TC4-Q1) or the photo's measured colours (`measured`).
+ */
+export const FacetBasis = z.enum(['tagged', 'mentioned', 'measured']);
+export type FacetBasis = z.infer<typeof FacetBasis>;
+
+export const StudioFacets = z
+  .object({
+    groups: z
+      .array(
+        z
+          .object({
+            kind: z.enum(['material', 'colour']),
+            options: z
+              .array(z.object({ slug: z.string(), label: z.string(), basis: FacetBasis }).strict())
+              .min(1),
+          })
+          .strict(),
+      )
+      .max(2),
+  })
+  .strict();
+export type StudioFacets = z.infer<typeof StudioFacets>;
+
+/** `studio.search` setting (seed 024). Values PROPOSED. */
+export const StudioSearchSetting = z
+  .object({
+    suggest_limit: z.number().int().min(1).max(20),
+    popular_limit: z.number().int().min(0).max(12),
+    popular_window_days: z.number().int().min(1).max(365),
+    min_count: z.number().int().min(1),
+    related_limit: z.number().int().min(0).max(12),
+  })
+  .passthrough();
+export type StudioSearchSetting = z.infer<typeof StudioSearchSetting>;
+
+/** `studio.search.popular` (written by J-37): chip keys with counts rounded down to 10. */
+export const StudioSearchPopularSetting = z
+  .object({
+    generated_at: z.string().nullable(),
+    chips: z.array(z.object({ key: ChipKey, count: z.number().int().min(0) }).strict()).max(12),
+  })
+  .passthrough();
+export type StudioSearchPopularSetting = z.infer<typeof StudioSearchPopularSetting>;
+
+/** `studio.facets` (seed 024): the interim word list (off until TC4-Q1), measured colours. */
+export const StudioFacetsSetting = z
+  .object({
+    material_words: z.boolean(),
+    colour_derived: z.boolean(),
+    colour_min_share: z.number().gt(0).max(1),
+  })
+  .passthrough();
+export type StudioFacetsSetting = z.infer<typeof StudioFacetsSetting>;
 
 // ---------------------------------------------------------------------------------------------
 // Staff curation (TC-2, TC2.4; D-TC-14, D-TC-22 to D-TC-25). Admin realm only. Lists page by

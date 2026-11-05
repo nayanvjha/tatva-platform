@@ -63,6 +63,7 @@ describe('migrations', () => {
       '0029',
       '0030',
       '0031',
+      '0032',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });
@@ -113,8 +114,9 @@ describe('seeds', () => {
     // the Design Studio's `features.studio` and `studio.feed` (seed 018), and the AI design slice's
     // `features.design_studio` and `limits.design` (seed 019), and TB-2's `ai.capabilities` (seed 020),
     // and community Phase 1's `features.community`, `features.studio_foryou`, `features.studio_web` (seed 022),
-    // and TC-3's `library.min_long_edge`, `library.import`, `library.two_person` (seed 023).
-    expect(settingsCount?.n).toBe(67);
+    // and TC-3's `library.min_long_edge`, `library.import`, `library.two_person` (seed 023),
+    // and TC-4b's `features.studio_facets`, `studio.search`, `studio.search.popular`, `studio.facets` (seed 024).
+    expect(settingsCount?.n).toBe(71);
     expect(noticeCount?.n).toBe(3);
     const [categories] = await temp.sql<{ active: number; total: number }[]>`
       SELECT count(*) FILTER (WHERE status = 'active')::int AS active, count(*)::int AS total FROM categories`;
@@ -2752,5 +2754,145 @@ describe('0030 and 0031 content library (TC3.1, D-TC-37 to D-TC-41, D-TC-47, D-T
         UPDATE settings SET value = jsonb_set(value, '{enabled}', 'false') WHERE key = 'features.licensed_content'`;
     }
     expect(await eligible(ext.design)).toBe(false);
+  });
+});
+
+describe('0032 search aids and facets (TC4.1, D-TC-66, D-TC-67, D-TC-69, D-TC-73)', () => {
+  const tagId = async (slug: string) => {
+    const [t] = await temp.sql<{ id: string }[]>`SELECT id FROM tags WHERE slug = ${slug}`;
+    return t!.id;
+  };
+  let n = 0;
+  const file = async () => {
+    n += 1;
+    const [u] = await temp.sql<{ id: string }[]>`
+      INSERT INTO users (phone) VALUES (${`+9190320${String(n).padStart(5, '0')}`}) RETURNING id`;
+    const [f] = await temp.sql<{ id: string }[]>`
+      INSERT INTO files (owner_user_id, purpose, storage_key, mime, size_bytes)
+      VALUES (${u!.id}, 'portfolio', ${`test/0032/${n}`}, 'image/jpeg', 1000)
+      RETURNING id`;
+    return f!.id;
+  };
+
+  it('adds the two tables to the mirror', () => {
+    expect(schema.ALL_TABLES).toEqual(
+      expect.arrayContaining(['search_chip_pairs', 'file_colour_families']),
+    );
+  });
+
+  it('keeps chip pairs ordered, keyed by dictionary kinds only and positive', async () => {
+    await temp.sql`
+      INSERT INTO search_chip_pairs (chip_a, chip_b, count, window_start)
+      VALUES ('room:living', 'style:japandi', 5, current_date - 30)`;
+    await expect(
+      temp.sql`INSERT INTO search_chip_pairs (chip_a, chip_b, count, window_start)
+               VALUES ('style:japandi', 'room:living', 5, current_date)`,
+    ).rejects.toThrow(/search_chip_pairs_order_ck/);
+    await expect(
+      temp.sql`INSERT INTO search_chip_pairs (chip_a, chip_b, count, window_start)
+               VALUES ('room:living', 'room:living', 5, current_date)`,
+    ).rejects.toThrow(/search_chip_pairs_order_ck/);
+    for (const bad of [
+      '9876543210',
+      '+919876543210',
+      'priya.mehta@example.com',
+      'https://example.com/x',
+      'room:modern living room',
+      'area:dlf-phase-1',
+      `room:${'a'.repeat(60)}`,
+    ]) {
+      await expect(
+        temp.sql`INSERT INTO search_chip_pairs (chip_a, chip_b, count, window_start)
+                 VALUES (${'a'}, ${bad}, 5, current_date)`,
+        bad,
+      ).rejects.toThrow(/search_chip_pairs_(key|order)_ck/);
+      await expect(
+        temp.sql`INSERT INTO search_chip_pairs (chip_a, chip_b, count, window_start)
+                 VALUES (${bad}, ${'zzz:z'}, 5, current_date)`,
+        bad,
+      ).rejects.toThrow(/search_chip_pairs_(key|order)_ck/);
+    }
+    await expect(
+      temp.sql`INSERT INTO search_chip_pairs (chip_a, chip_b, count, window_start)
+               VALUES ('room:kitchen', 'style:modern', 0, current_date)`,
+    ).rejects.toThrow(/search_chip_pairs_count_ck/);
+    await temp.sql`DELETE FROM search_chip_pairs`;
+  });
+
+  it('keeps measured shares within 0 to 1 and cascades on file delete', async () => {
+    const f = await file();
+    const beige = await tagId('beige');
+    await temp.sql`INSERT INTO file_colour_families (file_id, tag_id, share) VALUES (${f}, ${beige}, 0.6)`;
+    for (const share of [0, -0.1, 1.01]) {
+      await expect(
+        temp.sql`INSERT INTO file_colour_families (file_id, tag_id, share)
+                 VALUES (${f}, ${await tagId('white')}, ${share})`,
+      ).rejects.toThrow(/file_colour_families_share_ck/);
+    }
+    await temp.sql`DELETE FROM files WHERE id = ${f}`;
+    const [left] = await temp.sql<{ n: number }[]>`
+      SELECT count(*)::int AS n FROM file_colour_families WHERE file_id = ${f}`;
+    expect(left!.n).toBe(0);
+  });
+
+  it('grants exactly as planned: the app reads, only the worker writes', async () => {
+    const privileges = ['SELECT', 'INSERT', 'UPDATE', 'DELETE'];
+    const actual: Record<string, Record<string, string>> = {};
+    for (const role of ['tatva_app', 'tatva_admin', 'tatva_worker', 'tatva_ai']) {
+      actual[role] = {};
+      for (const obj of ['search_chip_pairs', 'file_colour_families']) {
+        const held: string[] = [];
+        for (const p of privileges) {
+          const [r] = await temp.sql<{ ok: boolean }[]>`
+            SELECT has_table_privilege(${role}, ${obj}, ${p}) AS ok`;
+          if (r!.ok) held.push(p[0]!);
+        }
+        actual[role][obj] = held.join('');
+      }
+    }
+    expect(actual).toEqual({
+      tatva_app: { search_chip_pairs: 'S', file_colour_families: 'S' },
+      tatva_admin: { search_chip_pairs: 'S', file_colour_families: 'S' },
+      tatva_worker: { search_chip_pairs: 'SIUD', file_colour_families: 'SIUD' },
+      tatva_ai: { search_chip_pairs: '', file_colour_families: '' },
+    });
+    await expect(
+      temp.sql.begin(async (tx) => {
+        await tx.unsafe('SET LOCAL ROLE tatva_app');
+        await tx`INSERT INTO search_chip_pairs (chip_a, chip_b, count, window_start)
+                 VALUES ('room:living', 'style:modern', 5, current_date)`;
+      }),
+    ).rejects.toThrow(/permission denied/);
+  });
+
+  it('seeds the search settings (024) with the facets and the word list off', async () => {
+    await seed(temp.sql);
+    const rows = await temp.sql<{ key: string; value: unknown }[]>`
+      SELECT key, value FROM settings
+       WHERE key IN ('features.studio_facets', 'studio.search', 'studio.search.popular', 'studio.facets')
+       ORDER BY key`;
+    expect(rows).toEqual([
+      { key: 'features.studio_facets', value: { enabled: false } },
+      {
+        key: 'studio.facets',
+        value: { material_words: false, colour_derived: true, colour_min_share: 0.25 },
+      },
+      {
+        key: 'studio.search',
+        value: {
+          suggest_limit: 8,
+          popular_limit: 12,
+          popular_window_days: 30,
+          min_count: 5,
+          related_limit: 8,
+        },
+      },
+      { key: 'studio.search.popular', value: { generated_at: null, chips: [] } },
+    ]);
+    const [rate] = await temp.sql<{ m: number; g: number }[]>`
+      SELECT (value ->> 'studio_suggest_member_per_min')::int AS m,
+             (value ->> 'studio_suggest_guest_per_ip_min')::int AS g
+        FROM settings WHERE key = 'limits.rate'`;
+    expect(rate).toEqual({ m: 240, g: 120 });
   });
 });

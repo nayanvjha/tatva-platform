@@ -621,3 +621,26 @@ or later, D-TC-37).
   shapes only.
 - `POST /design/projects/{id}/adapt` now answers living-room candidates (D-TB-48); the response
   shape is unchanged.
+
+## Unreleased (track C, part 4b)
+
+Search, categories and discovery across the Studio (TC-4b; D-TC-59 to D-TC-74). Version set at merge
+(0.48.0 or later).
+
+- TC4.1 (6 November 2026): new shapes only, no route yet. `ChipKind`, `ChipKey` (`kind:slug`, at most
+  60 characters; refuses numbers, emails, URLs and free text), `ChipRef`, `StudioFindScope`,
+  `StudioFindBody` (optional `q`, `chips` up to 12, `category`, `scope` default `designs`, `cursor`,
+  `limit`; at least one of text, chips or category, rule `empty`), `StudioFindResult` (discriminated by
+  `scope`: `StudioFindDesigns` with `StudioFeedItem` data and `meta.dropped_count`, or
+  `StudioFindPeople` with `ProfessionalCard` data), `StudioSuggestQuery` (1 to 40 letters, combining
+  marks, spaces and hyphens; rule `letters_spaces_hyphens_only`), `StudioSuggestion`,
+  `StudioSuggestList`, `StudioChipList`, `StudioRelatedQuery`, `StudioCategoryPage`,
+  `StudioFacetsQuery`, `FacetBasis`, `StudioFacets`, and the settings `StudioSearchSetting`,
+  `StudioSearchPopularSetting`, `StudioFacetsSetting` (seed 024).
+- Events (D-TC-66, D-TC-71): server `search_chips_used { surface, chip_keys }` (viewer, never
+  forwarded); client `studio_suggest_used`, `studio_popular_used`, `studio_related_used`,
+  `studio_people_opened`, `studio_category_opened { category_id, from }` (entity `category_id`),
+  `studio_facet_applied { kind }`; `studio_search_submitted` gains optional `scope` (schema version 2;
+  earlier builds' events still pass).
+- `COMMUNITY_SCREENS` gains `ST-04` (Category page).
+- Unchanged (D-FO-06): every existing response shape, including `StudioSearchResult` and `Chip`.

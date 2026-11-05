@@ -344,12 +344,14 @@ export class StudioService {
     if (!body.cursor) {
       const who: ServerEventActor =
         actor?.kind === 'user' ? { userId: actor.userId, role: actor.activeRole } : { guest: true };
-      await this.db.db.transaction((tx) =>
-        this.events.write(tx, who, 'studio_search_results', {
+      // TC-4b (D-TC-66): the chip keys too, in the same transaction; never the text.
+      await this.db.db.transaction(async (tx) => {
+        await this.events.write(tx, who, 'studio_search_results', {
           result_count: resultCount,
           chip_count: extraction.chips.length,
-        }),
-      );
+        });
+        await this.ideaSearch.chipsUsed(tx, who, 'studio', extraction.chips);
+      });
     }
     return {
       data: page.map((r) => this.toDesign(r)),
