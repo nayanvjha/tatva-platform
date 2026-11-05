@@ -1,9 +1,9 @@
-import type { BriefTimeline, RoomType, Style } from '@tatva/contracts';
+import type { BoardCard, BriefTimeline, RoomType, Style } from '@tatva/contracts';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
-import { ChoiceCard } from '@/components/Choice';
+import { Checkbox, ChoiceCard } from '@/components/Choice';
 import { FilterChip, ListRow } from '@/components/Display';
 import { Banner } from '@/components/States';
 import { TaskScreen } from '@/components/TaskScreen';
@@ -11,6 +11,7 @@ import { Text } from '@/components/Text';
 import { TextField } from '@/components/TextField';
 import { aiApi, useAiStatus } from '@/lib/ai';
 import { useAuth } from '@/lib/auth';
+import { boardsApi } from '@/lib/boards';
 import { useIsOffline } from '@/lib/connection';
 import { ideasApi } from '@/lib/ideas';
 import { space } from '@/theme';
@@ -26,6 +27,9 @@ export interface BriefAnswers {
   keep: string[];
   keepOwn: string;
   timeline: BriefTimeline | null;
+  /** TB-6: one of the person's own boards as context, notes only when ticked. */
+  boardId?: string | null;
+  includeNotes?: boolean;
 }
 
 /** The request body from the answers; empty lists read "Not stated" on the server side. */
@@ -41,10 +45,13 @@ export function briefBody(a: BriefAnswers, analysisRunId?: string) {
     must_keep: keep.slice(0, 300),
     ...(a.timeline ? { timeline: a.timeline } : {}),
     ...(analysisRunId ? { analysis_run_id: analysisRunId } : {}),
+    ...(a.boardId ? { board_id: a.boardId, include_notes: a.includeNotes === true } : {}),
   };
 }
 
-const LAST = BRIEF.steps + 1;
+/** TB-6 (D-TB-44): an optional board step after the five numbered ones, then the review. */
+const BOARD_STEP = BRIEF.steps + 1;
+const LAST = BRIEF.steps + 2;
 
 /**
  * AI-05 design brief, the questions (TB3.5; prompt 66.5): five steps, because the budget question
@@ -71,6 +78,7 @@ export function BriefBuilder({
   const consent = useAiConsent({ status, role, onChanged: reload });
   const [step, setStep] = useState(room ? 2 : 1);
   const [styles, setStyles] = useState<Style[]>([]);
+  const [boards, setBoards] = useState<BoardCard[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const [a, setA] = useState<BriefAnswers>({
@@ -82,6 +90,17 @@ export function BriefBuilder({
     keepOwn: '',
     timeline: null,
   });
+
+  useEffect(() => {
+    let active = true;
+    boardsApi
+      .list()
+      .then((l) => active && setBoards(l.data))
+      .catch(() => active && setBoards([]));
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -252,6 +271,38 @@ export function BriefBuilder({
         ))}
       </View>
     );
+  } else if (step === BOARD_STEP) {
+    title = BRIEF.board;
+    optional = true;
+    body = (
+      <View style={styles_.stack} accessibilityRole="radiogroup" accessibilityLabel={BRIEF.board}>
+        <Text variant="small" tone="secondary">
+          {BRIEF.boardWhy}
+        </Text>
+        {boards === null ? null : boards.length === 0 ? (
+          <Text variant="small" tone="tertiary">
+            {BRIEF.noBoards}
+          </Text>
+        ) : (
+          boards.map((b) => (
+            <ChoiceCard
+              key={b.id}
+              title={b.name}
+              selected={a.boardId === b.id}
+              onSelect={() => setA({ ...a, boardId: a.boardId === b.id ? null : b.id })}
+            />
+          ))
+        )}
+        {a.boardId ? (
+          <Checkbox
+            label={BRIEF.includeNotes}
+            description={BRIEF.includeNotesWhy}
+            checked={a.includeNotes === true}
+            onChange={(v) => setA({ ...a, includeNotes: v })}
+          />
+        ) : null}
+      </View>
+    );
   } else {
     title = BRIEF.review;
     const roomLabel = BRIEF_ROOMS.find((r) => r.value === a.room)?.label ?? 'Other';
@@ -262,6 +313,7 @@ export function BriefBuilder({
       ['Needs', [...a.needs, a.needOwn.trim()].filter(Boolean).join(', '), 3],
       ['Must stay', [...a.keep, a.keepOwn.trim()].filter(Boolean).join(', '), 4],
       ['Timeline', BRIEF_TIMES.find((t) => t.value === a.timeline)?.label ?? 'Not stated', 5],
+      ['Board', boards?.find((b) => b.id === a.boardId)?.name ?? BRIEF.noBoardChosen, BOARD_STEP],
     ];
     body = (
       <View>
@@ -287,7 +339,11 @@ export function BriefBuilder({
             label={BRIEF.skip}
             variant="tertiary"
             onPress={() => {
-              setA({ ...a, timeline: null });
+              setA(
+                step === BOARD_STEP
+                  ? { ...a, boardId: null, includeNotes: false }
+                  : { ...a, timeline: null },
+              );
               setStep(step + 1);
             }}
           />
@@ -308,9 +364,13 @@ export function BriefBuilder({
       appBarTitle={BRIEF.appBar}
       onBack={back}
       lead={
-        step < LAST ? (
+        step < BOARD_STEP ? (
           <Text variant="caption" tone="tertiary" testID="ai-brief-step">
             {`Step ${step} of ${BRIEF.steps}`}
+          </Text>
+        ) : step === BOARD_STEP ? (
+          <Text variant="caption" tone="tertiary" testID="ai-brief-step">
+            {BRIEF.optionalStep}
           </Text>
         ) : undefined
       }

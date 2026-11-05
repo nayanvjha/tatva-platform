@@ -1,4 +1,4 @@
-import { Moodboard, type AiRun } from '@tatva/contracts';
+import { Moodboard, type AiRun, type RoomType } from '@tatva/contracts';
 import { router } from 'expo-router';
 import { RefreshCw, X } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
@@ -15,6 +15,7 @@ import { useIsOffline } from '@/lib/connection';
 import { color, size, space } from '@/theme';
 import { AITag } from './AITag';
 import { MOODBOARD } from './brief-copy';
+import { RelatedIdeasRail } from './RelatedIdeasRail';
 import { slugName, TEST_ANSWER } from './room-copy';
 
 type Facet = 'colour' | 'material' | 'furniture';
@@ -25,7 +26,7 @@ type Facet = 'colour' | 'material' | 'furniture';
  * "Remove" (on the phone, with Undo); "Save as board" makes a private board marked Made with AI
  * and replaces this screen with it (D-TB-28).
  */
-export function MoodboardScreen({ id }: { id: string }) {
+export function MoodboardScreen({ id, room = null }: { id: string; room?: RoomType | null }) {
   const [runId, setRunId] = useState(id);
   const { load, reload } = useAiRun(runId);
   const { status } = useAiStatus();
@@ -168,6 +169,7 @@ export function MoodboardScreen({ id }: { id: string }) {
         <Text variant="caption" tone="tertiary">
           {MOODBOARD.noImages}
         </Text>
+        <RelatedIdeasRail room={room} />
       </View>
     );
   }

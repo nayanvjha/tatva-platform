@@ -1,3 +1,5 @@
+import { AITag } from '../ai/AITag';
+import { BoardMoodboardRow } from '../ai/BoardMoodboardRow';
 import {
   BoardList,
   type BoardCard as BoardCardData,
@@ -484,6 +486,8 @@ export function BoardDetailScreen({ id }: { id: string }) {
       <Text variant="title1" accessibilityRole="header">
         {board.name}
       </Text>
+      {/* TB-6 (D-TB-41): a board the AI made says so on its own screen. */}
+      {board.tag === 'made_with_ai' ? <AITag /> : null}
       <Text variant="caption" tone="tertiary">
         {[fmt.boardMeta(roomLabel, board.item_count), shared ? BOARDS.shared : BOARDS.private].join(
           ' · ',
@@ -493,6 +497,9 @@ export function BoardDetailScreen({ id }: { id: string }) {
         <Text variant="caption" tone="tertiary">
           {BOARDS.lastUpdated(formatTime(load.board.loadedAt))}
         </Text>
+      ) : null}
+      {flags.ai && !readOnly ? (
+        <BoardMoodboardRow boardId={board.id} room={board.room_type} disabled={!canWrite} />
       ) : null}
       {shareReason && !readOnly ? (
         <Text variant="caption" tone="tertiary">

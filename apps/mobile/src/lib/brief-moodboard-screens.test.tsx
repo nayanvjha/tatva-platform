@@ -5,7 +5,9 @@ import type * as Zod from 'zod';
 import { AiHub } from '@/components/ai/AiHub';
 import { BriefBuilder } from '@/components/ai/BriefBuilder';
 import { BriefDocument } from '@/components/ai/BriefDocument';
+import { BoardMoodboardRow } from '@/components/ai/BoardMoodboardRow';
 import { MoodboardScreen } from '@/components/ai/MoodboardScreen';
+import { RelatedIdeasRail } from '@/components/ai/RelatedIdeasRail';
 import { renderMessage, type RenderContext } from '@/components/messaging/MessageRenderer';
 import type * as ApiModule from '@/lib/api';
 import { baseMe, show } from '@/lib/testing/fixtures';
@@ -138,6 +140,8 @@ function serve(over: Routes = {}, st: AiStatus = status()) {
     if (hit) return over[hit]!(opts);
     if (key === 'GET /ai/status') return Promise.resolve(st);
     if (key === 'GET /taxonomy/styles') return Promise.resolve({ data: [] });
+    if (key.startsWith('GET /boards')) return Promise.resolve({ data: [], next_cursor: null });
+    if (key.startsWith('GET /ideas')) return Promise.resolve({ data: [], next_cursor: null });
     if (key.startsWith('GET /ai/runs/')) return Promise.resolve(run());
     return Promise.reject(new Error(`unexpected ${key}`));
   });
@@ -202,6 +206,9 @@ describe('AI-05 the questions (D-TB-24)', () => {
     fireEvent.press(screen.getByText('In 1 to 3 months'));
     expect(allText()).not.toMatch(/budget/i);
     fireEvent.press(screen.getByText('Continue'));
+    // TB-6 (D-TB-44): the optional board step, skipped here.
+    expect(screen.getByTestId('ai-brief-step')).toHaveTextContent('Optional');
+    fireEvent.press(screen.getByText('Skip'));
     expect(screen.getByText("Here's what we'll use")).toBeTruthy();
     fireEvent.press(screen.getByText('Write my brief'));
     await flush();
@@ -448,5 +455,93 @@ describe('the brief card in M-02 (D-TB-30, D-TB-31)', () => {
   it('a kind this build does not know still draws a neutral line', () => {
     show(<>{renderMessage(message({ kind: 'ai_image', brief: undefined }), ctx)}</>);
     expect(screen.queryByTestId('brief-card')).toBeNull();
+  });
+});
+
+describe('TB-6 boards and AI (D-TB-39, D-TB-43, D-TB-44)', () => {
+  const BOARD = '00000000-0000-4000-8000-0000000000c9';
+
+  it('the optional board step sends the board, with notes only when ticked', async () => {
+    serve({
+      'GET /boards': () =>
+        Promise.resolve({ data: [{ id: BOARD, name: 'Calm hall' }], next_cursor: null }),
+      'POST /ai/briefs': () => Promise.resolve(run({ status: 'queued', output: null })),
+    });
+    show(<BriefBuilder room="living" />);
+    await flush();
+    fireEvent.press(screen.getByText('Continue'));
+    fireEvent.press(screen.getByText('More storage'));
+    fireEvent.press(screen.getByText('Continue'));
+    fireEvent.press(screen.getByText('Nothing, start fresh'));
+    fireEvent.press(screen.getByText('Continue'));
+    fireEvent.press(screen.getByText('Continue'));
+    expect(screen.getByText('Use one of your boards?')).toBeTruthy();
+    expect(screen.queryByText('Include my notes')).toBeNull();
+    fireEvent.press(screen.getByText('Calm hall'));
+    fireEvent.press(screen.getByText('Include my notes'));
+    fireEvent.press(screen.getByText('Continue'));
+    fireEvent.press(screen.getByText('Write my brief'));
+    await flush();
+    expect(calls('POST', '/ai/briefs')[0]![1]?.body).toMatchObject({
+      board_id: BOARD,
+      include_notes: true,
+    });
+  });
+
+  it('the related rail shows real ideas for the room and hides when there are none', async () => {
+    serve({
+      'GET /ideas': () =>
+        Promise.resolve({
+          data: [
+            {
+              id: '00000000-0000-4000-8000-0000000000aa',
+              image: { display: 'https://img.test/a.jpg', thumb: null, alt: 'A warm living room' },
+              professional: { display_name: 'Ananya Sethi' },
+            },
+          ],
+          next_cursor: null,
+        }),
+    });
+    show(<RelatedIdeasRail room="living" style="warm-modern" />);
+    await flush();
+    expect(screen.getByText('Related ideas')).toBeTruthy();
+    expect(calls('GET', '/ideas')[0]![0]).toBe('/ideas?limit=6&room=living&style=warm-modern');
+    fireEvent.press(screen.getByLabelText('A warm living room. Ananya Sethi'));
+    expect(mockPush).toHaveBeenCalledWith('/ideas/00000000-0000-4000-8000-0000000000aa');
+  });
+
+  it('the rail is hidden without a room or without ideas', async () => {
+    serve();
+    const a = show(<RelatedIdeasRail room={null} />);
+    await flush();
+    expect(screen.queryByTestId('ai-related-ideas')).toBeNull();
+    expect(calls('GET', '/ideas')).toHaveLength(0);
+    a.unmount();
+    show(<RelatedIdeasRail room="living" />);
+    await flush();
+    expect(screen.queryByTestId('ai-related-ideas')).toBeNull();
+  });
+
+  it('"Make a moodboard from this board" shows while moodboard is on and starts from the board', async () => {
+    serve({
+      'POST /ai/moodboards': () =>
+        Promise.resolve(run({ capability: 'moodboard', status: 'queued', output: null })),
+    });
+    show(<BoardMoodboardRow boardId={BOARD} room="living" />);
+    await flush();
+    fireEvent.press(screen.getByText('Make a moodboard from this board'));
+    await flush();
+    expect(calls('POST', '/ai/moodboards')[0]![1]?.body).toEqual({ from: { board_id: BOARD } });
+    expect(mockPush).toHaveBeenCalledWith({
+      pathname: '/ai/moodboard/[id]',
+      params: { id: RUN, room: 'living' },
+    });
+  });
+
+  it('the moodboard row is hidden while moodboard is off', async () => {
+    serve({}, status({ moodboard: false }));
+    show(<BoardMoodboardRow boardId={BOARD} room={null} />);
+    await flush();
+    expect(screen.queryByText('Make a moodboard from this board')).toBeNull();
   });
 });
