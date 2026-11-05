@@ -1319,6 +1319,15 @@ Planned in `TATVA-DOCS/17-BUILD-ROADMAP/phases/TRACK-B-PART-2/` and `phases/TB2-
 | D-TB-43 | 6 Nov 2026 | The related rail on AI-03 and AI-06 queries `GET /ideas` by room and style (up to 6), hides when empty, never shows an AI image; AI-06 shows it only when the opening screen passed the room | An `AiRun` carries no params; Ideas admit only user uploads | **REVIEW** |
 | D-TB-44 | 6 Nov 2026 | AI-05 gains an optional board step (own boards, "Include my notes" off by default, "Skip") after the five numbered steps | TB6-Q1; MB-9 security item 5 (22/10:233) | **REVIEW** |
 | D-TB-45 | 6 Nov 2026 | No migration and no seed; contracts at merge | Nothing new is stored | **REVIEW** |
+| D-TB-46 | 6 Nov 2026 | `POST /design/projects/{id}/bench-options {wall, users?, storage?, material_id?}` answers the engine's `BenchProposal` for the project's current scene, read only; new `BenchRequest`, `BenchOption`, `BenchProposal` contracts mirror `sizing.ts` | No route reaches `proposeBenchOptions` (TB-7 scope, 06) | **REVIEW** |
+| D-TB-47 | 6 Nov 2026 | A bench option that does not fit is shown with by how much it misses and is never offered as "Place this bench" | TC-04 (27/17:159-167); TB7-Q1 | **REVIEW** |
+| D-TB-48 | 6 Nov 2026 | `adaptRoom` proposes living rooms: a sofa on the longest clear wall, a coffee table at the LIV-01 distance in front, and a bench from `proposeBenchOptions` on another wall when one fits; every candidate validated; method `rule_based_layout_v1` | M-6 (27/17:35) | **REVIEW** |
+| D-TB-49 | 6 Nov 2026 | `benchSpanFinding` gives the span check before and after a material change on a bench, shown as a screening check; geometry unchanged | AC-16, TC-11 (27/17:85, :228) | **REVIEW** |
+| D-TB-50 | 6 Nov 2026 | The demo library gains `plywood-birch` (board) and `tv-unit-1800`; steel waits for a reviewed panel value | F-11; TC-11 needs a board material | **REVIEW** |
+| D-TB-51 | 6 Nov 2026 | A photo-only room asks for one tape measurement on DS-02; until then every size stays estimated and readiness concept only | AC-18, TC-14 (27/17:87, :258) | **REVIEW** |
+| D-TB-52 | 6 Nov 2026 | Sofa, coffee table and TV unit join the editor's add list for living rooms | The add list left them out (`DesignEditor.tsx:106-110`) | **REVIEW** |
+| D-TB-53 | 6 Nov 2026 | No design analytics events in TB-7 | D-AID-17 until F-1 | **REVIEW** |
+| D-TB-54 | 6 Nov 2026 | No migration and no seed; contracts at merge | Scenes are JSON; the library is in code | **REVIEW** |
 
 
 | D-AID-01 | 30 Oct 2026 | The AI design platform vertical slice is built now, on branch `ai-design-slice`, behind `features.design_studio` (off) and not pushed. 24/08 D-1 recommends dimension-aware design after the MVP launch; this build does not change that order of release | The founder's master prompt (30 Oct) asks for the slice; a switched-off, unpushed branch keeps the MVP order intact | **REVIEW** (founder: D-1 and when to merge) |
