@@ -252,6 +252,7 @@ describe('route coverage', () => {
       'POST /api/v1/conversations/:id/read session',
       'POST /api/v1/design/projects session',
       'POST /api/v1/design/projects/:id/adapt session',
+      'POST /api/v1/design/projects/:id/bench-options session',
       'POST /api/v1/events optional',
       'POST /api/v1/files session',
       'POST /api/v1/files/:id/complete session',
