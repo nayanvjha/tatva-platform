@@ -483,7 +483,7 @@ Records every contract change with date and reason (08 §1.18).
   the OpenAPI document yet: MB-8 never registered A24, and TB-2 did not register A25. Registering both is
   a Track B follow-up (B-BL-03).
 
-## Unreleased (track C, part 2)
+## 0.42.0 (5 November 2026, one Canvas feed, Studio search and curation, Track C TC-2; version set at merge, D-TC-20)
 
 - `GET /canvas/feed` (D-TC-09 to D-TC-11): `CanvasFeedQuery` (the `IdeasQuery` fields plus
   `studio_category`), `CanvasFeedItem` (`{ kind: 'idea', idea }` or `{ kind: 'design', design }`) and
