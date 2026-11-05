@@ -24,6 +24,7 @@ import { DELETION_JOB, runDeletion } from './jobs/deletion';
 import { BOARD_EXPORT_SWEEP_JOB, runBoardExport, runBoardExportSweep } from './jobs/board-export';
 import { runFirstReplyStats } from './jobs/first-reply';
 import { ANALYTICS_RETENTION_JOB, runAnalyticsRetention } from './jobs/analytics-retention';
+import { runStudioSearchPopular, STUDIO_SEARCH_POPULAR_JOB } from './jobs/studio-search-popular';
 import { LEAD_ERASURE_JOB, runLeadErasure } from './jobs/lead-erasure';
 import { PURGE_JOB, runPurge } from './jobs/purge';
 import {
@@ -163,6 +164,8 @@ async function main(): Promise<void> {
     [LEAD_ERASURE_JOB, SCHEDULE.daily],
     // P15: analytics retention (13 months; unlinked guest ids after 30 days).
     [ANALYTICS_RETENTION_JOB, SCHEDULE.daily],
+    // TC-4b J-37: popular Studio search chips and chip pairs (D-TC-66, D-TC-67).
+    [STUDIO_SEARCH_POPULAR_JOB, SCHEDULE.daily],
   ] as const) {
     await maintenance.upsertJobScheduler(
       name,
@@ -254,6 +257,11 @@ async function main(): Promise<void> {
       if (job.name === ANALYTICS_RETENTION_JOB) {
         const result = await runAnalyticsRetention(db.sql);
         log.info({ job: job.name, ...result }, 'analytics retention applied');
+        return result;
+      }
+      if (job.name === STUDIO_SEARCH_POPULAR_JOB) {
+        const result = await runStudioSearchPopular(db.sql);
+        log.info({ job: job.name, ...result }, 'studio search popular rebuilt');
         return result;
       }
       if (job.name === LEAD_ERASURE_JOB) {

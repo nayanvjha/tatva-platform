@@ -649,4 +649,8 @@ Search, categories and discovery across the Studio (TC-4b; D-TC-59 to D-TC-74). 
   (`StudioCategoryPage`; 404 `NOT_FOUND` for an unknown, malformed, draft or inactive slug), both in
   the OpenAPI document. `POST /studio/search` keeps its shape; its results widen for a room word to
   designs filed in the one-room Studio category for that room (D-TC-62, C-BL-03).
+- TC4.3 (6 November 2026): `GET /studio/search/suggest` (`StudioSuggestQuery`, answer
+  `StudioSuggestList`), `GET /studio/search/popular` and `GET /studio/search/related`
+  (`StudioRelatedQuery`; both answer `StudioChipList`), all in the OpenAPI document. Related answers
+  400 `VALIDATION_FAILED` (rule `unknown`) for a well-formed key the dictionary does not know.
 - Unchanged (D-FO-06): every existing response shape, including `StudioSearchResult` and `Chip`.

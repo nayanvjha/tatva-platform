@@ -9,7 +9,11 @@ import {
   StudioFeedList,
   StudioFindBody,
   StudioFindResult,
+  StudioChipList,
+  StudioRelatedQuery,
   StudioSearchBody,
+  StudioSuggestList,
+  StudioSuggestQuery,
   StudioSearchResult,
   StudioStatus,
 } from '../studio';
@@ -187,6 +191,56 @@ export function registerStudio(registry: OpenAPIRegistry, { error, requestIdHead
     responses: {
       200: ok('The category', categoryPage),
       404: error('NOT_FOUND (unknown, draft or inactive category), or Studio off'),
+      429: error('RATE_LIMITED'),
+    },
+  });
+
+  // TC4.3 (D-TC-65 to D-TC-67): suggestions from Tatva's word lists; popular and related as chips.
+  const suggestList = registry.register('StudioSuggestList', StudioSuggestList);
+  const chipList = registry.register('StudioChipList', StudioChipList);
+  registry.registerPath({
+    method: 'get',
+    path: '/studio/search/suggest',
+    operationId: 'suggestStudioSearch',
+    summary:
+      'Up to 8 suggestions from the search dictionary, room names and Studio categories (ST-03); letters, spaces and hyphens only',
+    tags: ['Studio'],
+    security: optional,
+    request: { query: StudioSuggestQuery },
+    responses: {
+      200: ok('Suggestions', suggestList),
+      400: error('VALIDATION_FAILED (empty, over 40 characters, a digit or a symbol)'),
+      404: error('Studio off'),
+      429: error('RATE_LIMITED (guest 120 per minute per IP, member 240; PROPOSED)'),
+    },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/studio/search/popular',
+    operationId: 'listStudioPopularSearches',
+    summary: 'Popular Studio searches as chips, precomputed nightly; never counts, never text',
+    tags: ['Studio'],
+    security: optional,
+    responses: {
+      200: ok('Chips (empty hides the row)', chipList),
+      404: error('Studio off'),
+      429: error('RATE_LIMITED'),
+    },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/studio/search/related',
+    operationId: 'listStudioRelatedSearches',
+    summary: 'Chips searched together with the given chips (1 to 12 keys); empty hides the row',
+    tags: ['Studio'],
+    security: optional,
+    request: { query: StudioRelatedQuery },
+    responses: {
+      200: ok('Chips', chipList),
+      400: error(
+        'VALIDATION_FAILED (no key, a malformed key or a key the dictionary does not know)',
+      ),
+      404: error('Studio off'),
       429: error('RATE_LIMITED'),
     },
   });

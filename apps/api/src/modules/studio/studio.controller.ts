@@ -13,7 +13,11 @@ import {
 import {
   StudioDesignsQuery,
   StudioFindBody,
+  StudioRelatedQuery,
   StudioSearchBody,
+  StudioSuggestQuery,
+  type StudioChipList,
+  type StudioSuggestList,
   type LibraryDesignDetail,
   type StudioCategoryList,
   type StudioCategoryPage,
@@ -34,6 +38,7 @@ import { ZodPipe } from '../../common/validation/zod.pipe';
 import { ENV, type Env } from '../../config/env';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
+import { SearchAidsService } from './search-aids.service';
 import { StudioService } from './studio.service';
 
 /** Guests and every signed-in role read the Studio, as they read Ideas (DS-03). */
@@ -73,6 +78,15 @@ const L_STUDIO_FIND = {
   limitSetting: 'ideas_search_member_per_min',
 } as const;
 
+/** Suggestions (TC-4b, D-TC-65): 240 per member per minute (PROPOSED), its own bucket. */
+const L_STUDIO_SUGGEST = {
+  id: 'L-STUDIO-SU',
+  limit: 240,
+  windowS: 60,
+  key: 'user',
+  limitSetting: 'studio_suggest_member_per_min',
+} as const;
+
 /** A category slug in a path: anything malformed is the same 404 as an unknown slug (D-TC-68). */
 const CATEGORY_SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
@@ -85,6 +99,7 @@ export class StudioController {
 
   constructor(
     private readonly studio: StudioService,
+    private readonly aids: SearchAidsService,
     private readonly limiter: RateLimitService,
     private readonly settings: SettingsService,
     @Inject(ENV) env: Env,
@@ -200,6 +215,44 @@ export class StudioController {
       await this.guestBucket(req, 'L-STUDIO-FG', 'ideas_search_guest_per_min');
     }
     return this.studio.find(req.actor, body);
+  }
+
+  /**
+   * ST-03 suggestions (TC-4b, D-TC-65): `q` is letters, spaces and hyphens only, so no number can
+   * travel in the URL; answers come from Tatva's word lists only.
+   */
+  @Get('search/suggest')
+  @Access(OPTIONAL)
+  @RateLimit(L_STUDIO_SUGGEST)
+  async suggest(
+    @Query(new ZodPipe(StudioSuggestQuery)) query: StudioSuggestQuery,
+    @Req() req: ActorRequest,
+  ): Promise<StudioSuggestList> {
+    if (req.actor?.kind !== 'user') {
+      await this.guestBucket(req, 'L-STUDIO-SUG', 'studio_suggest_guest_per_ip_min');
+    }
+    return this.aids.suggest(query.q);
+  }
+
+  /** Popular searches as chips (D-TC-66): precomputed by J-37, never counts. */
+  @Get('search/popular')
+  @Access(OPTIONAL)
+  @RateLimit(L_STUDIO)
+  async popular(@Req() req: ActorRequest): Promise<StudioChipList> {
+    if (req.actor?.kind !== 'user') await this.guestBucket(req);
+    return this.aids.popular();
+  }
+
+  /** Related searches as chips (D-TC-67): from `search_chip_pairs` only. */
+  @Get('search/related')
+  @Access(OPTIONAL)
+  @RateLimit(L_STUDIO)
+  async related(
+    @Query(new ZodPipe(StudioRelatedQuery)) query: StudioRelatedQuery,
+    @Req() req: ActorRequest,
+  ): Promise<StudioChipList> {
+    if (req.actor?.kind !== 'user') await this.guestBucket(req);
+    return this.aids.related(query.chips);
   }
 
   /**

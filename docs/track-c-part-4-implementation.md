@@ -64,3 +64,25 @@ The find route, the people scope and the category route, on `track-c/tc4b-search
 - A people-scope request whose residual is under 2 characters returns the empty page without reading its cursor.
 
 **Left for TC4.3:** `GET /studio/search/suggest`, `/popular`, `/related` and J-37; facet predicates (the hooks in `studioFindQuery` and `LibraryReader.search`) are TC4.4.
+
+## For phase TC4.3 (6 Nov 2026)
+
+Suggestions, popular and related searches, and J-37, on `track-c/tc4b-search` after TC4.2. Nothing pushed, merged or deployed; no `pnpm check` ran.
+
+**Routes** (optional access, 404 while `features.studio` is off; route coverage lists all three):
+- `GET /studio/search/suggest?q=`: phrases from the search dictionary (styles, trades, areas, active tags and synonyms, rooms and room synonyms) and active Studio category names, in phrase form. A row matches when its phrase starts with `q` or has a word starting with it. One row per `kind:slug` (its shortest phrase), ordered room, Studio category, style, trade, area, then tag kinds, then shorter phrase, then label; at most `studio.search.suggest_limit`. Buckets `L-STUDIO-SU` (member, `studio_suggest_member_per_min`) and `L-STUDIO-SUG` (guest per IP, `studio_suggest_guest_per_ip_min`).
+- `GET /studio/search/popular`: the keys in `studio.search.popular`, labelled from the dictionary at read time; keys no longer in the dictionary (inactive) and area keys are dropped; no count is served.
+- `GET /studio/search/related?chips=`: the other side of `search_chip_pairs` rows for any given key, best count (the highest across the given keys) then key, excluding given and inactive chips, at most `related_limit`.
+
+**Worker:** `apps/worker/src/jobs/studio-search-popular.ts`, J-37, registered daily (`SCHEDULE.daily`) on the maintenance queue. It reads only `props -> 'chip_keys'` of `search_chips_used` rows in the window; a member counts once per key per UTC day, a guest event once; area keys, unknown room slugs and inactive styles, trades and tags are dropped; the floor `min_count` applies to popular chips and pairs alike; popular counts are rounded down to 10. The setting update, the `DELETE` and the pair `INSERT` share one transaction.
+
+**Code:** `apps/api/src/modules/studio/search-aids.service.ts` (new); three routes in `studio.controller.ts`; `StudioModule` provides the service. OpenAPI regenerated and committed; CHANGELOG updated.
+
+**Tests run:** new `test/studio-search-aids.e2e.test.ts` (13 cases) and `apps/worker/test/studio-search-popular.test.ts` (6 cases: window, member day and guest counting, the floor, area, inactive style and tag and unknown room dropped, rounding to 10, `popular_limit`, pairs in order, a planted failure leaving the old pairs and the old popular value, a bad setting refused, and a source check that `chip_keys` is the only prop read). Full worker suite 129 (17 files). Api `route-coverage`, `event-coverage`, `studio.e2e`, `studio-search.e2e`, `canvas-feed.e2e`, `studio-library.e2e`, `studio-find.e2e` all pass (85 with coverage). Contracts 190. Typecheck and lint clean in api, worker and contracts.
+
+**Where the build departs from the plan**
+- The three routes live in the existing `StudioController` (sharing its guest bucket helper) with the logic in `search-aids.service.ts`, rather than a separate `search-aids.controller.ts`.
+- Suggest filters the cached phrase list with a linear scan instead of a binary search. A binary search covers only the "starts with" half of the rule, and the list is a few hundred phrases (from seed 007 and the taxonomy seeds, not measured).
+- Related answers 400 for a well-formed key the dictionary does not know (the phase file's test), so an app holding a chip that has since gone inactive gets a 400; the app should treat any non-200 as "hide the row" (TC4.5).
+- The job also checks room keys against the room list from core, so a malformed room slug can never reach `search_chip_pairs`.
+- No server event gained an emitter, so `event-coverage` is unchanged. `docs/deploy.md` does not yet list J-37 and J-38 (left for TC4.8 records).
