@@ -35,3 +35,13 @@ for every phase: [`community-conventions.md`](community-conventions.md).
   that failure, then ran alone: 1,012 tests in 97 files; scripts 22. Three earlier runs found and
   fixed: the pinned OpenAPI path list, a dynamic import the type checker refused, a type-only import,
   the staff route count and the server events with no emitter yet.
+- **Rebase** on main `99275f2` (TB-3 merged first with 0.43.0, migrations 0027 and 0029, seed 021):
+  one changelog conflict, both sides kept; settings count 64 and staff route count 67 still right.
+  Contracts **0.44.0**. Full `pnpm check` after the rebase, alone: 40 of 40 tasks (api 1,071, mobile
+  1,892, contracts 159, core 208, db 117, worker 113, web 276, ai 43, design 31, storage 6, tokens 4).
+- **Merge** `009a156` (`--no-ff`), pushed. CI run 42091739305 green (lint, typecheck, test, build;
+  web smoke; AI evaluation; secret scan; workflows); images green.
+- **Staging:** api, worker, web, edge and edge-admin SUCCESS on `009a156`; the api pre-deploy log
+  lists `022_community_settings.sql` as seeded; `/healthz` 200; `GET /community/status` 200
+  `{"enabled":false,"foryou":false,"web":false}`; `GET /admin/studio/library/status` 401 without a
+  staff session (no staff account created). No app update: no screen changed.
