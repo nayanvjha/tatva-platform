@@ -32,6 +32,7 @@ import { readCache, writeCache } from '@/lib/offline-cache';
 import { color, radius, size, space } from '@/theme';
 import { AITag } from './AITag';
 import { READING, ROOMS, roomName, slugName, TEST_ANSWER } from './room-copy';
+import { RelatedIdeasRail } from './RelatedIdeasRail';
 import { READ_POLL_MS } from './RoomPhoto';
 
 /** Chips shown before "Show n more" (sheet "Long furniture list": eight, then the rest). */
@@ -432,10 +433,19 @@ export function RoomReading({ id, fileId, uri }: { id: string; fileId?: string; 
           onPress={() => {
             void aiApi
               .createMoodboard({ from: { analysis_run_id: id } })
-              .then((m) => router.push(`/ai/moodboard/${m.id}`))
+              .then((m) =>
+                router.push({
+                  pathname: '/ai/moodboard/[id]',
+                  params: { id: m.id, ...(roomType ? { room: roomType } : {}) },
+                }),
+              )
               .catch(() => undefined);
           }}
         />
+      ) : null}
+      {/* TB-6 (D-TB-43): real ideas for this room and style, never an AI image. */}
+      {finished && !unclear ? (
+        <RelatedIdeasRail room={roomType} style={reading?.current_style[0] ?? null} />
       ) : null}
     </View>
   );

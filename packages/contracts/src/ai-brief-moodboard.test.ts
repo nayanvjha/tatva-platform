@@ -108,6 +108,13 @@ describe('Moodboard (TB-3, D-TB-26)', () => {
       CreateMoodboard.safeParse({ from: { brief_run_id: RUN, analysis_run_id: RUN } }).success,
     ).toBe(false);
     expect(CreateMoodboard.safeParse({ from: { redesign_run_id: RUN } }).success).toBe(false);
+    // TB-6 (D-TB-39): one of the person's own boards, notes only when ticked.
+    expect(
+      CreateMoodboard.safeParse({ from: { board_id: RUN, include_notes: true } }).success,
+    ).toBe(true);
+    expect(CreateMoodboard.safeParse({ from: { board_id: RUN, brief_run_id: RUN } }).success).toBe(
+      false,
+    );
   });
 
   it('bounds a swap and a board name', () => {

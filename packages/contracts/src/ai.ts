@@ -764,12 +764,16 @@ export type Moodboard = z.infer<typeof Moodboard>;
 /** JSON schema of `Moodboard` for `moodboard/p1` (seed 021; a test keeps them equal). */
 export const MOODBOARD_JSON_SCHEMA = z.toJSONSchema(Moodboard);
 
-/** `POST /ai/moodboards` body: from one brief or one room reading (a redesign waits for TB-5). */
+/**
+ * `POST /ai/moodboards` body: from one brief, one room reading or (TB-6, D-TB-39) one of the person's
+ * own boards; a board shared with them is refused (D-TB-40). A redesign source waits for TB-5.
+ */
 export const CreateMoodboard = z
   .object({
     from: z.union([
       z.object({ brief_run_id: id }).strict(),
       z.object({ analysis_run_id: id }).strict(),
+      z.object({ board_id: id, include_notes: z.boolean().optional() }).strict(),
     ]),
   })
   .strict();

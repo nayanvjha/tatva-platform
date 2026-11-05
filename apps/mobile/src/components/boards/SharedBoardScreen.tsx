@@ -1,3 +1,4 @@
+import { AITag } from '../ai/AITag';
 import { BoardList, SharedBoardDetail, type BoardDetail, type BoardItem } from '@tatva/contracts';
 import { ROOM_LABEL, shortPersonName } from '@tatva/core';
 import { router } from 'expo-router';
@@ -231,6 +232,8 @@ export function SharedBoardScreen({
       <Text variant="title1" accessibilityRole="header">
         {board.name}
       </Text>
+      {/* TB-6 (D-TB-41): the person it was shared with sees that the AI made it. */}
+      {board.tag === 'made_with_ai' ? <AITag /> : null}
       {ownerName ? (
         <Text variant="small" tone="secondary">
           {BOARDS.sharedBy(ownerName)}
