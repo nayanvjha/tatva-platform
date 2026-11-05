@@ -67,6 +67,13 @@ afterAll(async () => {
 
 beforeEach(async () => {
   await clearRuns();
+  // TB-2 (D-TB-10): the runs here need their capability switches on.
+  await setting('ai.capabilities', {
+    room_analysis: true,
+    design_brief: true,
+    room_redesign: true,
+    moodboard: true,
+  });
   await setting('ai.kill_switch', false);
   await setting('ai.paused_capabilities', []);
   await dropSetting('ai.limits');
@@ -432,5 +439,40 @@ describe('board context serialiser (AC-11)', () => {
     await expect(
       context.serialiseBoardContext(boardId, [randomUUID()], ho.userId),
     ).rejects.toMatchObject({ code: 'NOT_FOUND' });
+  });
+});
+
+describe('prompt version (TB-2, D-TB-15)', () => {
+  it('records the active prompt, never a newer inactive one (seed 020 p1 rows are inactive)', async () => {
+    await flag(true);
+    await consent(ho.token, 'given').expect(201);
+    const p1 = await h.db.sql<{ n: number }[]>`
+      SELECT count(*)::int AS n FROM ai_prompts WHERE version = 'p1' AND NOT active`;
+    expect(p1[0]!.n).toBe(4);
+    const first = await gateway.createRun(actor(ho.userId), {
+      capability: 'moodboard',
+      inputFileIds: [],
+      userText: 'A prompt-version check with no active prompt',
+    });
+    const [a] = await h.db.sql<{ prompt_version: string }[]>`
+      SELECT prompt_version FROM ai_runs WHERE id = ${first.runId}`;
+    expect(a!.prompt_version).toBe('0.0.0-skeleton');
+    await finishRun(first.runId);
+
+    await h.db
+      .sql`UPDATE ai_prompts SET active = true WHERE capability = 'moodboard' AND version = '0.0.0-skeleton'`;
+    try {
+      const second = await gateway.createRun(actor(ho.userId), {
+        capability: 'moodboard',
+        inputFileIds: [],
+        userText: 'A prompt-version check with an active older prompt',
+      });
+      const [b] = await h.db.sql<{ prompt_version: string }[]>`
+        SELECT prompt_version FROM ai_runs WHERE id = ${second.runId}`;
+      expect(b!.prompt_version).toBe('0.0.0-skeleton');
+    } finally {
+      await h.db
+        .sql`UPDATE ai_prompts SET active = false WHERE capability = 'moodboard' AND version = '0.0.0-skeleton'`;
+    }
   });
 });

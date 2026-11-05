@@ -10,6 +10,7 @@ import {
   type StructuredRequest,
   type StructuredResult,
 } from '@tatva/contracts';
+import { intakeFixture } from './intake-fixtures';
 import { solidPng } from './png';
 
 /**
@@ -30,13 +31,19 @@ export const FAKE_SAFETY: ProviderSafety = {
 
 /** Fixed outputs per capability (structured capabilities). Clean of prices, measurements and rankings. */
 export const FAKE_OUTPUTS: Record<string, Record<string, unknown>> = {
+  // `RoomAnalysis` (TB-2, D-TB-13); slugs are from the seed 007 vocabulary and the draft styles.
   room_analysis: {
     room_type: 'living',
-    furniture: ['sofa', 'coffee-table', 'tv-unit'],
+    room_type_confidence: 'high',
+    visible_furniture: ['sofa', 'coffee-table', 'tv-unit'],
     palette: ['#e8e1d5', '#7d5d2e', '#4a453e'],
-    style: 'warm-modern',
-    lighting: 'Natural light from one side',
-    confidence: { room_type: 0.9, style: 0.6 },
+    current_style: ['warm-modern'],
+    lighting: ['natural-light'],
+    notes: ['Natural light from one side'],
+    refusal: null,
+    warnings: [],
+    contains_text: false,
+    contains_document: false,
     flags: { injection_suspected: false },
   },
   design_brief: {
@@ -93,10 +100,28 @@ export function resetFakeFailures(): void {
   failures.clear();
 }
 
+/** Room analysis for an intake fixture photo: its refusal or warning, otherwise the fixed output. */
+function roomAnalysis(req: StructuredRequest): Record<string, unknown> {
+  const base = FAKE_OUTPUTS.room_analysis!;
+  const fixture = req.images[0] ? intakeFixture(req.images[0].sha256) : undefined;
+  if (!fixture) return base;
+  return {
+    ...base,
+    ...(fixture.refusal
+      ? { room_type: null, room_type_confidence: 'low', visible_furniture: [], notes: [] }
+      : {}),
+    refusal: fixture.refusal,
+    warnings: fixture.warnings,
+    contains_document: fixture.refusal === 'document',
+    contains_text: fixture.refusal === 'document',
+  };
+}
+
 function structured(req: StructuredRequest, started: number): StructuredResult {
   const output = (req.user_text.includes('[[fake:output]]')
     ? safeParse(req.user_text)
     : undefined) ??
+    (req.capability === 'room_analysis' ? roomAnalysis(req) : undefined) ??
     FAKE_OUTPUTS[req.capability] ?? { text: 'ok' };
   return {
     output,

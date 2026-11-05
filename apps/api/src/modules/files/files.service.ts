@@ -15,6 +15,8 @@ import type { Queue } from 'bullmq';
 import { and, eq, isNull, or, sql } from 'drizzle-orm';
 import { ApiError } from '../../common/errors/api-error';
 import { DB, MEDIA_JOBS, STORAGE } from '../../infra/infra.module';
+import { SETTING } from '../settings/keys';
+import { SettingsService } from '../settings/settings.service';
 
 type FileRow = typeof schema.files.$inferSelect;
 
@@ -54,9 +56,14 @@ export class FilesService {
     @Inject(DB) private readonly db: DbHandle,
     @Inject(STORAGE) private readonly storage: Storage,
     @Inject(MEDIA_JOBS) private readonly media: Queue<ProcessFileData>,
+    private readonly settings: SettingsService,
   ) {}
 
   async create(userId: string, body: CreateFile): Promise<CreateFileResult> {
+    // A room photo for AI (TB-2, D-TB-11): homeowners only, and only while `features.ai` and
+    // `ai.capabilities.room_analysis` are on; size and types from `ai.intake`. Private, moderation
+    // left pending by J-12 (D-MB2-11), deleted by J-31 after `ai.retention_days.input_days`.
+    if (body.purpose === 'ai_input') return this.createAiInput(userId, body);
     // Server-only purposes (data_export, ai_input, ai_output), and board_photo until the own-photo
     // moderation policy exists (OD-12, D-MB2-04).
     if ((SERVER_ONLY_PURPOSES as readonly string[]).includes(body.purpose)) {
@@ -80,6 +87,34 @@ export class FilesService {
       throw new ApiError('FILE_TYPE_NOT_ALLOWED', { allowed: [...UPLOAD_MIME] });
     }
 
+    return this.record(userId, body);
+  }
+
+  private async createAiInput(userId: string, body: CreateFile): Promise<CreateFileResult> {
+    const [flag, capabilities, intake] = await Promise.all([
+      this.settings.get(SETTING.aiFeatures.key, SETTING.aiFeatures.schema),
+      this.settings.getOptional(SETTING.aiCapabilities.key, SETTING.aiCapabilities.schema),
+      this.settings.get(SETTING.aiIntake.key, SETTING.aiIntake.schema),
+    ]);
+    if (!flag.enabled || !capabilities?.room_analysis) {
+      throw new ApiError('FILE_PURPOSE_NOT_ALLOWED', { purpose: body.purpose });
+    }
+    const held = await this.db.db
+      .select({ role: schema.userRoles.role })
+      .from(schema.userRoles)
+      .where(and(eq(schema.userRoles.userId, userId), eq(schema.userRoles.role, 'homeowner')));
+    if (held.length === 0)
+      throw new ApiError('FILE_PURPOSE_NOT_ALLOWED', { purpose: body.purpose });
+    if (body.size_bytes > intake.max_bytes) {
+      throw new ApiError('FILE_TOO_LARGE', { max_bytes: intake.max_bytes });
+    }
+    if (!(intake.mimes as readonly string[]).includes(body.mime)) {
+      throw new ApiError('FILE_TYPE_NOT_ALLOWED', { allowed: [...intake.mimes] });
+    }
+    return this.record(userId, body);
+  }
+
+  private async record(userId: string, body: CreateFile): Promise<CreateFileResult> {
     const id = randomUUID();
     const key = keys.incoming(id);
     await this.db.db.insert(schema.files).values({

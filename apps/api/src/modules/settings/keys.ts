@@ -11,6 +11,7 @@ import {
   AiRoutesSetting,
   AiRunHistorySetting,
   AiTaggingSetting,
+  AiCapabilitiesSetting,
   AiTimeoutsSetting,
   AppVersionsSetting,
   BoardsLimitsSetting,
@@ -130,6 +131,8 @@ export const SETTING = {
   aiConcurrency: { key: 'ai.concurrency', schema: AiConcurrencySetting },
   aiIntake: { key: 'ai.intake', schema: AiIntakeSetting },
   aiTagging: { key: 'ai.tagging', schema: AiTaggingSetting },
+  /** TB-2 (D-TB-10, seed 020): per-capability switches, all false. */
+  aiCapabilities: { key: 'ai.capabilities', schema: AiCapabilitiesSetting },
   /** MB-7: a filtered first page below this widens to the whole feed (seed 013, D-MB7-04). */
   ideasPrefsMinFirstPage: {
     key: 'ideas.prefs_min_first_page',

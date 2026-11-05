@@ -137,6 +137,7 @@ export class AiRunsService {
     const rows = await this.db.sql<SummaryRow[]>`
       SELECT r.id, r.capability, r.status, r.created_at FROM ai_runs r
        WHERE r.user_id = ${actor.userId} AND r.deleted_at IS NULL
+         AND NOT (r.params @> '{"stage":"intake"}'::jsonb)
          ${q.capability ? this.db.sql`AND r.capability = ${q.capability}::ai_capability` : this.db.sql``}
          ${q.kept === '1' ? this.db.sql`AND EXISTS (SELECT 1 FROM ai_run_outputs o WHERE o.run_id = r.id AND o.kept)` : this.db.sql``}
          ${q.kept === '0' ? this.db.sql`AND NOT EXISTS (SELECT 1 FROM ai_run_outputs o WHERE o.run_id = r.id AND o.kept)` : this.db.sql``}
@@ -193,12 +194,22 @@ export class AiRunsService {
       .sql`UPDATE ai_runs SET cancel_requested_at = coalesce(cancel_requested_at, now()) WHERE id = ${id}`;
   }
 
-  /** Soft delete; J-31 purges its files now. Board items that saved an output resolve to "deleted". */
+  /**
+   * Soft delete; J-31 purges its files now. Board items that saved an output resolve to "deleted".
+   * The output (and the person's corrections in it, TB2.3) goes at once; cost and provenance stay.
+   * The photo check of the same photo goes with it, so J-31 can purge the photo too.
+   */
   async remove(actor: UserActor, id: string): Promise<void> {
     await this.own(actor, id);
     await this.db.sql`
-      UPDATE ai_runs SET deleted_at = now(), cancel_requested_at = coalesce(cancel_requested_at, now())
+      UPDATE ai_runs SET deleted_at = now(), cancel_requested_at = coalesce(cancel_requested_at, now()),
+             output = NULL
        WHERE id = ${id}`;
+    await this.db.sql`
+      UPDATE ai_runs i SET deleted_at = now()
+        FROM ai_runs r
+       WHERE r.id = ${id} AND i.user_id = r.user_id AND i.deleted_at IS NULL
+         AND i.params @> '{"stage":"intake"}'::jsonb AND i.input_file_ids && r.input_file_ids`;
     await this.queue.add(AI_RETENTION_JOB, { runId: id } satisfies AiRetentionData, {
       jobId: `j31-${id}`,
     });

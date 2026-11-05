@@ -15,7 +15,10 @@ import {
 } from '@nestjs/common';
 import {
   AiRunsQuery,
+  CreateRoomAnalysis,
+  PatchRoomAnalysis,
   ReportAiOutput,
+  RoomPhotoCheckRequest,
   SaveAiOutputToBoard,
   ShareAiOutput,
   UpdateAiRunOutput,
@@ -23,6 +26,7 @@ import {
   type AiRunList,
   type AiRunOutput,
   type AiStatus,
+  type RoomPhotoCheck,
 } from '@tatva/contracts';
 import type { Response } from 'express';
 import { Access } from '../../common/access/access.decorator';
@@ -30,13 +34,17 @@ import { CurrentUser, type UserActor } from '../../common/access/current-user.de
 import { ApiError } from '../../common/errors/api-error';
 import { RateLimit } from '../../common/rate-limit/rate-limit.decorator';
 import { ZodPipe } from '../../common/validation/zod.pipe';
+import { RoomAnalysisService } from './capabilities/room-analysis';
 import { AiGatewayService } from './gateway.service';
+import { AiIntakeService } from './intake';
 import { AiRunsService } from './runs.service';
 
 /** A malformed id answers like another member's run (prompt 09 section 10 item 10). */
 const uuid = new ParseUUIDPipe({ exceptionFactory: () => new ApiError('AI_RUN_NOT_FOUND') });
 
 const SESSION = { realm: 'app', auth: 'session', states: ['active'], role: 'any' } as const;
+/** Batch A25 (TB-2) is homeowner only (D-TB-16). */
+const HOMEOWNER = { realm: 'app', auth: 'session', states: ['active'], role: 'homeowner' } as const;
 
 /** `ai.read` and `ai.write` (prompt 09 section 10 item 15, PROPOSED; values in `limits.rate`). */
 const AI_READ = {
@@ -57,13 +65,16 @@ const AI_WRITE = {
 /**
  * Batch A24 (MB-8 T14, prompt 09 section 8.4). `GET /ai/status` always answers (with `enabled:
  * false` while `features.ai` is off); every other route answers 503 `AI_DISABLED` while it is off.
- * No route here creates a run: MB-9's capability endpoints call `AiGatewayService.createRun()`.
+ * Runs are created only by the capability routes below (batch A25), through
+ * `AiGatewayService.createRun()`.
  */
 @Controller('ai')
 export class AiController {
   constructor(
     private readonly gateway: AiGatewayService,
     private readonly runs: AiRunsService,
+    private readonly intake: AiIntakeService,
+    private readonly roomAnalysis: RoomAnalysisService,
   ) {}
 
   @Get('status')
@@ -171,5 +182,54 @@ export class AiController {
     await this.gateway.assertEnabled();
     await this.runs.get(actor, id);
     throw new ApiError('AI_DISABLED', { reason: 'share_not_available' });
+  }
+
+  /**
+   * TB-2 photo intake (D-TB-11): 200 `ok` or `warn`; 422 `AI_PHOTO_REFUSED` with the reason and the
+   * photo deleted; 422 `AI_PHOTO_UNCLEAR` `still_checking` when the scan is not done in 10 s. Answers
+   * 503 `AI_DISABLED` while `features.ai` or `ai.capabilities.room_analysis` is off. Not a use.
+   */
+  @Post('room-photos')
+  @Access(HOMEOWNER)
+  @RateLimit(AI_WRITE)
+  @HttpCode(200)
+  checkRoomPhoto(
+    @CurrentUser() actor: UserActor,
+    @Body(new ZodPipe(RoomPhotoCheckRequest)) body: RoomPhotoCheckRequest,
+  ): Promise<RoomPhotoCheck> {
+    return this.intake.check(actor, body.file_id);
+  }
+
+  /**
+   * TB-2 room analysis (MB-9 T06): 202 with the queued run and a `Location` header. The photo must
+   * have passed the intake check; a warned photo needs `accept_warnings`. A repeat within 10 minutes
+   * replays the same run (gateway dedupe).
+   */
+  @Post('room-analysis')
+  @Access(HOMEOWNER)
+  @RateLimit(AI_WRITE)
+  @HttpCode(202)
+  async createRoomAnalysis(
+    @CurrentUser() actor: UserActor,
+    @Body(new ZodPipe(CreateRoomAnalysis)) body: CreateRoomAnalysis,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<AiRun> {
+    const { run, replayed } = await this.roomAnalysis.create(actor, body);
+    res.setHeader('Location', `/api/v1/ai/runs/${run.id}`);
+    if (replayed) res.setHeader('Idempotent-Replayed', 'true');
+    return run;
+  }
+
+  /** The person's corrections to a finished analysis, kept in `output.user_edits`. */
+  @Patch('room-analysis/:runId')
+  @Access(HOMEOWNER)
+  @RateLimit(AI_WRITE)
+  async correctRoomAnalysis(
+    @CurrentUser() actor: UserActor,
+    @Param('runId', uuid) runId: string,
+    @Body(new ZodPipe(PatchRoomAnalysis)) body: PatchRoomAnalysis,
+  ): Promise<AiRun> {
+    await this.gateway.assertEnabled();
+    return this.roomAnalysis.correct(actor, runId, body);
   }
 }

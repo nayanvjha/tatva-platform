@@ -1,7 +1,8 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { AiRegistry, FakeAdapter, resetFakeFailures } from '@tatva/ai';
+import { AiRegistry, FAKE_OUTPUTS, FakeAdapter, resetFakeFailures } from '@tatva/ai';
 import {
   AiProviderError,
+  RoomAnalysis,
   type AiOperation,
   type AiProvider,
   type CostEstimate,
@@ -361,6 +362,50 @@ describe('J-31, J-32 and tag suggestions', () => {
   });
 });
 
+describe('TB-2 room analysis on J-30 (TB2.3, D-TB-14)', () => {
+  const analysisRun = async (output?: unknown) => {
+    const runId = await newRun(
+      'room_analysis',
+      output === undefined ? {} : { user_text: `[[fake:output]]${JSON.stringify(output)}` },
+      [inputFile],
+    );
+    // The seed 020 prompt row carries the RoomAnalysis schema; the run names it by version.
+    await temp.sql`UPDATE ai_runs SET prompt_version = 'p1' WHERE id = ${runId}`;
+    return runId;
+  };
+  const base = FAKE_OUTPUTS.room_analysis as Record<string, unknown>;
+
+  it('ends done with a RoomAnalysis output on the fake, checked against the stored schema', async () => {
+    const runId = await analysisRun();
+    expect(await runAiJob(deps(), runId)).toEqual({ status: 'done' });
+    const r = await row(runId);
+    expect(r).toMatchObject({ provider: 'fake', attempt: 1 });
+    expect(RoomAnalysis.parse(r.output)).toEqual(base);
+  });
+
+  it.each(['A 3 m sofa', 'About 10 ft long', 'Roughly 120 sq ft', 'A 2400 mm wall'])(
+    'a measurement in a note ends blocked_policy with no regeneration: %s',
+    async (note) => {
+      const runId = await analysisRun({ ...base, notes: [note] });
+      expect(await runAiJob(deps(), runId)).toEqual({
+        status: 'blocked_policy',
+        error_code: 'POLICY_BLOCKED',
+      });
+      const r = await row(runId);
+      expect(r.attempt).toBe(1);
+      expect(r.output).toBeNull();
+    },
+  );
+
+  it('a plain count passes; a schema failure still gets the one stricter regeneration', async () => {
+    const ok = await analysisRun({ ...base, notes: ['2 windows on one wall'] });
+    expect((await runAiJob(deps(), ok)).status).toBe('done');
+    const bad = await analysisRun({ ...base, room_type: 'spaceship' });
+    expect(await runAiJob(deps(), bad)).toEqual({ status: 'failed', error_code: 'EMPTY_OUTPUT' });
+    expect((await row(bad)).attempt).toBe(2);
+  });
+});
+
 describe('J-10 account deletion (prompt 09 section 10 item 13)', () => {
   it('erases the member AI runs, outputs and usage and marks their AI files deleted', async () => {
     const [u] = await temp.sql<{ id: string }[]>`
@@ -372,6 +417,18 @@ describe('J-10 account deletion (prompt 09 section 10 item 13)', () => {
       INSERT INTO ai_runs (user_id, capability, prompt_version, input_hash, consent_version, data_left_india)
       VALUES (${id}, 'moodboard', '0.0.0-skeleton', ${hash}, 'ai-processing-0', false)`;
     await temp.sql`INSERT INTO ai_usage (user_id, capability, period_start, count) VALUES (${id}, 'moodboard', current_date, 1)`;
+    // TB2.3: a room photo and a corrected room analysis go too (corrections live in the run's output).
+    const [photo] = await temp.sql<{ id: string }[]>`
+      INSERT INTO files (owner_user_id, purpose, visibility, storage_key, mime, size_bytes, sha256,
+                         scan_status, moderation_status)
+      VALUES (${id}, 'ai_input', 'private', ${`tmp/${randomUUID()}`}, 'image/png', 10, ${hash},
+              'clean', 'pending') RETURNING id`;
+    await temp.sql`
+      INSERT INTO ai_runs (user_id, capability, status, prompt_version, input_hash, input_file_ids, output,
+                           consent_version, data_left_india)
+      VALUES (${id}, 'room_analysis', 'done', 'p1', ${hash.replace(/^./, 'b')}, ${`{${photo!.id}}`}::uuid[],
+              ${JSON.stringify({ ...FAKE_OUTPUTS.room_analysis, user_edits: { room_type: 'study', edited_at: new Date().toISOString() } })}::jsonb,
+              'ai-processing-0', false)`;
     await temp.sql`
       INSERT INTO data_requests (user_id, kind, status, requested_at, execute_after)
       VALUES (${id}, 'deletion', 'pending', now() - interval '15 days', now() - interval '1 minute')`;
@@ -383,5 +440,9 @@ describe('J-10 account deletion (prompt 09 section 10 item 13)', () => {
       { n: number }[]
     >`SELECT count(*)::int AS n FROM ai_usage WHERE user_id = ${id}`;
     expect([r!.n, g!.n]).toEqual([0, 0]);
+    const [f] = await temp.sql<
+      { deleted_at: unknown }[]
+    >`SELECT deleted_at FROM files WHERE id = ${photo!.id}`;
+    expect(f?.deleted_at ?? 'gone').not.toBeNull();
   });
 });

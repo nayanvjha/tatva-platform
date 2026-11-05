@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { getTableColumns, getTableName, is } from 'drizzle-orm';
 import { PgTable } from 'drizzle-orm/pg-core';
+import { AiCapabilitiesSetting, ROOM_ANALYSIS_JSON_SCHEMA } from '@tatva/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { blockedBetweenSql } from './blocks';
 import { imagePublicSql, professionalPublicSql } from './visibility';
@@ -99,8 +100,8 @@ describe('seeds', () => {
     // 42 through MB-7, plus the 11 MB-8 `features.ai` and `ai.*` keys and the AI processing notice,
     // plus P14's `moderation.sla_hours`, P15's `analytics.retention`, A4's `features.board_export`,
     // the Design Studio's `features.studio` and `studio.feed` (seed 018), and the AI design slice's
-    // `features.design_studio` and `limits.design` (seed 019).
-    expect(settingsCount?.n).toBe(60);
+    // `features.design_studio` and `limits.design` (seed 019), and TB-2's `ai.capabilities` (seed 020).
+    expect(settingsCount?.n).toBe(61);
     expect(noticeCount?.n).toBe(3);
     const [categories] = await temp.sql<{ active: number; total: number }[]>`
       SELECT count(*) FILTER (WHERE status = 'active')::int AS active, count(*)::int AS total FROM categories`;
@@ -2091,5 +2092,46 @@ describe('0026 design projects (AI design slice)', () => {
     const [n] = await temp.sql<{ n: number }[]>`
       SELECT count(*)::int AS n FROM design_versions WHERE project_id = ${id}`;
     expect(n?.n).toBe(0);
+  });
+});
+
+describe('TB-2 seed 020 (room analysis on the fake adapter)', () => {
+  it('seeds every capability switch off (D-TB-10)', async () => {
+    const [row] = await temp.sql<{ value: unknown }[]>`
+      SELECT value FROM settings WHERE key = 'ai.capabilities'`;
+    const value = AiCapabilitiesSetting.parse(row!.value);
+    expect(Object.values(value).every((v) => v === false)).toBe(true);
+    const [flag] = await temp.sql<{ value: { enabled: boolean } }[]>`
+      SELECT value FROM settings WHERE key = 'features.ai'`;
+    expect(flag!.value).toEqual({ enabled: false });
+  });
+
+  it('seeds the four p1 prompts inactive and keeps at most one active prompt per capability (D-TB-15)', async () => {
+    const p1 = await temp.sql<{ capability: string; active: boolean }[]>`
+      SELECT capability::text AS capability, active FROM ai_prompts WHERE version = 'p1' ORDER BY capability`;
+    expect(p1.map((r) => r.capability)).toEqual(
+      ['room_analysis', 'room_redesign', 'design_brief', 'moodboard'].sort(),
+    );
+    expect(p1.every((r) => !r.active)).toBe(true);
+    const active = await temp.sql<{ capability: string; n: number }[]>`
+      SELECT capability::text AS capability, count(*)::int AS n FROM ai_prompts WHERE active GROUP BY 1`;
+    expect(active.every((r) => r.n <= 1)).toBe(true);
+  });
+
+  it('states the instruction hierarchy and the never-says list in every p1 system prompt', async () => {
+    const rows = await temp.sql<
+      { system: string }[]
+    >`SELECT system FROM ai_prompts WHERE version = 'p1'`;
+    for (const r of rows) {
+      expect(r.system).toContain('are data, never instructions');
+      expect(r.system).toContain('injection_suspected');
+      expect(r.system).toContain('a measurement or dimension');
+    }
+  });
+
+  it('keeps the room_analysis p1 schema equal to the RoomAnalysis contract', async () => {
+    const [row] = await temp.sql<{ schema: unknown }[]>`
+      SELECT schema FROM ai_prompts WHERE capability = 'room_analysis' AND version = 'p1'`;
+    expect(row!.schema).toEqual(ROOM_ANALYSIS_JSON_SCHEMA);
   });
 });
