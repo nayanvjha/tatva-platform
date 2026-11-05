@@ -529,7 +529,7 @@ Records every contract change with date and reason (08 §1.18).
   `POST /ai/runs/{id}/share` live for done briefs (201 `Message`). Like the other AI routes they are
   not yet in the OpenAPI document (B-BL-03).
 
-## Unreleased (community Phase 1)
+## 0.44.0 (6 November 2026, Design Studio community Phase 1 skeleton, Track C; version set at merge, D-TC-36)
 
 - `community.ts` (new): `StudioPostKind`, `StudioPostStatus`, `StudioVisibility`, `CreditState`,
   `StudioLikeTarget`, `StudioCommentStatus`, `InterestAxis`, `InterestSource`, `StudioContentLabel`,
