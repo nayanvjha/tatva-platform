@@ -8,7 +8,16 @@ import {
   type RoomType,
 } from '@tatva/contracts';
 import { router } from 'expo-router';
-import { CircleAlert, Ellipsis, ImageOff, Plus, ShieldAlert, Users } from 'lucide-react-native';
+import {
+  CircleAlert,
+  Ellipsis,
+  FileText,
+  ImageOff,
+  Palette,
+  Plus,
+  ShieldAlert,
+  Users,
+} from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Image, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Button } from '@/components/Button';
@@ -399,6 +408,33 @@ export function RoomReading({ id, fileId, uri }: { id: string; fileId?: string; 
         supporting={READING.findProsSub}
         onPress={() => router.push('/discover/results')}
       />
+      {/* TB-3: a brief and a moodboard start from this reading while their switches are on. */}
+      {status?.capabilities.design_brief?.enabled && finished && !unclear ? (
+        <ListRow
+          icon={FileText}
+          title={READING.buildBrief}
+          onPress={() =>
+            router.push({
+              pathname: '/ai/brief/new',
+              params: {
+                ...(roomType ? { room: roomType } : {}),
+                analysis: id,
+                keep: furniture.map(slugName).join(','),
+              },
+            })
+          }
+        />
+      ) : null}
+      {status?.capabilities.moodboard?.enabled && finished && !unclear ? (
+        <ListRow
+          icon={Palette}
+          title={READING.makeMoodboard}
+          onPress={async () => {
+            const m = await aiApi.createMoodboard({ from: { analysis_run_id: id } });
+            router.push(`/ai/moodboard/${m.id}`);
+          }}
+        />
+      ) : null}
     </View>
   );
 

@@ -55,7 +55,11 @@ const ANSWERS = {
 };
 
 const post = (token: string, body: Record<string, unknown>, key = randomUUID()) =>
-  request(server()).post('/api/v1/ai/briefs').set(bearer(token)).set('Idempotency-Key', key).send(body);
+  request(server())
+    .post('/api/v1/ai/briefs')
+    .set(bearer(token))
+    .set('Idempotency-Key', key)
+    .send(body);
 const patch = (token: string, runId: string, body: Record<string, unknown>) =>
   request(server()).patch(`/api/v1/ai/briefs/${runId}`).set(bearer(token)).send(body);
 const getRun = (token: string, runId: string) =>
@@ -73,7 +77,9 @@ async function finishAsJ30(runId: string, modelOutput?: unknown): Promise<string
     prompt_version: '0.0.0-skeleton',
     system: 'sys',
     user_text:
-      modelOutput === undefined ? String(params.user_text ?? '') : `[[fake:output]]${JSON.stringify(modelOutput)}`,
+      modelOutput === undefined
+        ? String(params.user_text ?? '')
+        : `[[fake:output]]${JSON.stringify(modelOutput)}`,
     images: [],
     schema,
     max_output_tokens: 1200,
@@ -141,7 +147,10 @@ describe('POST /ai/briefs (MB-9 T08, 22/10:333)', () => {
     expect(res.headers.location).toBe(`/api/v1/ai/runs/${run.id}`);
     const [row] = await h.db.sql<{ params: Record<string, unknown>; input_file_ids: string[] }[]>`
       SELECT params, input_file_ids FROM ai_runs WHERE id = ${run.id}`;
-    expect(row!.params).toMatchObject({ room_type: 'living', expected_timeline: 'In 1 to 3 months' });
+    expect(row!.params).toMatchObject({
+      room_type: 'living',
+      expected_timeline: 'In 1 to 3 months',
+    });
     expect(String(row!.params.user_text)).toContain('What must stay: The sofa and the flooring.');
     expect(row!.input_file_ids).toEqual([]);
     const again = await post(ho.token, ANSWERS).expect(202);
@@ -154,23 +163,31 @@ describe('POST /ai/briefs (MB-9 T08, 22/10:333)', () => {
     const run = AiRun.parse((await getRun(ho.token, id).expect(200)).body);
     const brief = DesignBrief.parse(run.output);
     expect(brief.sections.timeline).toBe('In 1 to 3 months');
-    const skipped = await doneBrief(ho.token, { ...ANSWERS, needs: 'Easy to clean.', timeline: undefined });
-    const out = DesignBrief.parse(AiRun.parse((await getRun(ho.token, skipped).expect(200)).body).output);
+    const skipped = await doneBrief(ho.token, {
+      ...ANSWERS,
+      needs: 'Easy to clean.',
+      timeline: undefined,
+    });
+    const out = DesignBrief.parse(
+      AiRun.parse((await getRun(ho.token, skipped).expect(200)).body).output,
+    );
     expect(out.sections.timeline).toBe('Not stated');
   });
 
   it('a budget or money figure in a generated section ends blocked_policy', async () => {
     const { body } = await post(ho.token, { ...ANSWERS, needs: 'Storage.' }).expect(202);
-    const fake = (await new FakeAdapter().generateText({
-      capability: 'design_brief',
-      model_id: 'm',
-      prompt_version: 'p',
-      system: 's',
-      user_text: '',
-      images: [],
-      schema: DESIGN_BRIEF_JSON_SCHEMA as unknown as JsonSchema,
-      max_output_tokens: 10,
-    })).output as { sections: Record<string, unknown> };
+    const fake = (
+      await new FakeAdapter().generateText({
+        capability: 'design_brief',
+        model_id: 'm',
+        prompt_version: 'p',
+        system: 's',
+        user_text: '',
+        images: [],
+        schema: DESIGN_BRIEF_JSON_SCHEMA as unknown as JsonSchema,
+        max_output_tokens: 10,
+      })
+    ).output as { sections: Record<string, unknown> };
     const leaked = {
       ...fake,
       sections: { ...fake.sections, summary: 'Keep it within a budget of 5 lakh.' },
@@ -179,9 +196,9 @@ describe('POST /ai/briefs (MB-9 T08, 22/10:333)', () => {
   });
 
   it('refuses a budget_band, long answers, a professional, and switched-off states', async () => {
-    expect(code((await post(ho.token, { ...ANSWERS, budget_band: 'b2' }).expect(400)).body).code).toBe(
-      'VALIDATION_FAILED',
-    );
+    expect(
+      code((await post(ho.token, { ...ANSWERS, budget_band: 'b2' }).expect(400)).body).code,
+    ).toBe('VALIDATION_FAILED');
     await post(ho.token, { ...ANSWERS, needs: 'x'.repeat(601) }).expect(400);
     expect(code((await post(pro.token, ANSWERS).expect(403)).body).code).toBe('ROLE_REQUIRED');
     await switches(true, false);
@@ -196,7 +213,8 @@ describe('POST /ai/briefs (MB-9 T08, 22/10:333)', () => {
   it('one active run per person: a second brief while one is queued is 409', async () => {
     await post(ho.token, { ...ANSWERS, needs: 'Space for guests.' }).expect(202);
     expect(
-      code((await post(ho.token, { ...ANSWERS, needs: 'Safe for children.' }).expect(409)).body).code,
+      code((await post(ho.token, { ...ANSWERS, needs: 'Safe for children.' }).expect(409)).body)
+        .code,
     ).toBe('AI_RUN_IN_PROGRESS');
   });
 
@@ -208,10 +226,15 @@ describe('POST /ai/briefs (MB-9 T08, 22/10:333)', () => {
     ).toBe('NOT_FOUND');
     const [mine] = await h.db.sql<{ id: string }[]>`
       INSERT INTO boards (owner_user_id, name) VALUES (${ho.userId}, 'Mine') RETURNING id`;
-    await post(ho.token, { ...ANSWERS, needs: 'Better light from the board.', board_id: mine!.id }).expect(202);
+    await post(ho.token, {
+      ...ANSWERS,
+      needs: 'Better light from the board.',
+      board_id: mine!.id,
+    }).expect(202);
     await h.db.sql`UPDATE ai_runs SET status = 'cancelled' WHERE status = 'queued'`;
     expect(
-      code((await post(ho.token, { ...ANSWERS, analysis_run_id: randomUUID() }).expect(404)).body).code,
+      code((await post(ho.token, { ...ANSWERS, analysis_run_id: randomUUID() }).expect(404)).body)
+        .code,
     ).toBe('AI_RUN_NOT_FOUND');
   });
 });
@@ -244,14 +267,16 @@ describe('PATCH /ai/briefs/{runId} (D-TB-25, 22/10:334)', () => {
     await h.db.sql`
       UPDATE ai_runs SET output = jsonb_set(output, '{versions,0,sent_at}', to_jsonb(${new Date().toISOString()}::text))
        WHERE id = ${id}`;
-    expect(code((await patch(ho.token, id, { sections: { summary: 'Changed.' } }).expect(409)).body).code).toBe(
-      'AI_BRIEF_LOCKED',
-    );
+    expect(
+      code((await patch(ho.token, id, { sections: { summary: 'Changed.' } }).expect(409)).body)
+        .code,
+    ).toBe('AI_BRIEF_LOCKED');
     const after = AiRun.parse(
       (
-        await patch(ho.token, id, { new_version: true, sections: { summary: 'After send.' } }).expect(
-          200,
-        )
+        await patch(ho.token, id, {
+          new_version: true,
+          sections: { summary: 'After send.' },
+        }).expect(200)
       ).body,
     );
     const v = (after.output as { versions: DesignBriefVersion[] }).versions;
@@ -265,10 +290,14 @@ describe('PATCH /ai/briefs/{runId} (D-TB-25, 22/10:334)', () => {
 
   it('refuses a phone number, an email and a measurement in an edit, and the timeline', async () => {
     const id = await doneBrief(ho.token, { ...ANSWERS, needs: 'A refusal test.' });
-    for (const summary of ['Call me on 98765 43210', 'Mail me at asha.k@example.com', 'A 6 ft desk']) {
-      expect(code((await patch(ho.token, id, { sections: { summary } }).expect(400)).body).code).toBe(
-        'VALIDATION_FAILED',
-      );
+    for (const summary of [
+      'Call me on 98765 43210',
+      'Mail me at asha.k@example.com',
+      'A 6 ft desk',
+    ]) {
+      expect(
+        code((await patch(ho.token, id, { sections: { summary } }).expect(400)).body).code,
+      ).toBe('VALIDATION_FAILED');
     }
     await patch(ho.token, id, { sections: { timeline: 'Soon' } }).expect(400);
   });

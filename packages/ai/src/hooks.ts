@@ -54,14 +54,20 @@ const BUDGET_RE =
  * `sections.timeline` equals the label the API stored in `params.expected_timeline` ("Not stated"
  * when the step was skipped).
  */
-export function briefIssues(output: unknown, params?: Record<string, unknown>): BusinessViolation[] {
+export function briefIssues(
+  output: unknown,
+  params?: Record<string, unknown>,
+): BusinessViolation[] {
   const issues = measurementIssues(output);
   const sections = (output as { sections?: Record<string, unknown> } | null)?.sections ?? {};
   for (const [key, value] of Object.entries(sections)) {
     const texts = Array.isArray(value) ? value : [value];
     texts.forEach((t, i) => {
       if (typeof t === 'string' && BUDGET_RE.test(t))
-        issues.push({ path: `$.sections.${key}${Array.isArray(value) ? `[${i}]` : ''}`, rule: 'budget' });
+        issues.push({
+          path: `$.sections.${key}${Array.isArray(value) ? `[${i}]` : ''}`,
+          rule: 'budget',
+        });
     });
   }
   const expected = params?.expected_timeline;

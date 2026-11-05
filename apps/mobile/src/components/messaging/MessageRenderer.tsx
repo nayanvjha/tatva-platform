@@ -2,6 +2,7 @@ import type { BoardCardPayload, Message } from '@tatva/contracts';
 import { ROOM_LABEL } from '@tatva/core';
 import type { ReactNode } from 'react';
 import { formatTime } from '@/lib/dates';
+import { BriefMessageCard } from '../ai/BriefMessageCard';
 import { BoardMessageCard } from '../canvas/BoardMessageCard';
 import { CallLinkCard } from './CallLink';
 import { BUBBLE, SYSTEM } from './copy';
@@ -149,6 +150,19 @@ const board: Renderer = (m, ctx) => {
   );
 };
 
+/** TB-3 (D-TB-30): a design brief the homeowner shared, read from its frozen snapshot. */
+const brief: Renderer = (m, ctx) => {
+  if (!m.brief && !m.hidden) return <SystemLine text={BUBBLE.unknown} />;
+  return (
+    <BriefMessageCard
+      brief={m.brief!}
+      mine={m.sender === 'me'}
+      time={formatTime(m.created_at)}
+      hidden={m.hidden || !m.brief}
+    />
+  );
+};
+
 /**
  * The message renderer registry (P9.10-5, D-P9-37): one renderer per `kind`. Amendment A cards
  * (board, brief, document, product, order) register here in their own phases; an unknown kind
@@ -159,6 +173,7 @@ export const MESSAGE_RENDERERS: Record<string, Renderer> = {
   system,
   call_link: callLink,
   board,
+  brief,
 };
 
 export function renderMessage(message: Message, ctx: RenderContext): ReactNode {

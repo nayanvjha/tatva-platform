@@ -78,7 +78,8 @@ async function doneBrief(needs: string): Promise<string> {
   });
   const verdict = validateOutput(OUTPUT_COPIES.design_brief!(out.output, run!.params), schema);
   if (!verdict.ok) throw new Error('fake brief failed validation');
-  await h.db.sql`UPDATE ai_runs SET status = 'done', output = ${JSON.stringify(verdict.output)}::jsonb,
+  await h.db
+    .sql`UPDATE ai_runs SET status = 'done', output = ${JSON.stringify(verdict.output)}::jsonb,
                  finished_at = now() WHERE id = ${res.body.id}`;
   return res.body.id as string;
 }
@@ -210,7 +211,10 @@ describe('POST /ai/runs/{id}/share for a brief (MB-9 T14, 22/10:341)', () => {
   it('refuses a conversation that is not theirs, a declined one, a professional and a switch off', async () => {
     const id = await doneBrief('A refusal test.');
     const err = errorOf((await share(ho.token, id, randomUUID()).expect(422)).body);
-    expect(err).toMatchObject({ code: 'BOARD_SHARE_TARGET_INVALID', details: { reason: 'not_participant' } });
+    expect(err).toMatchObject({
+      code: 'BOARD_SHARE_TARGET_INVALID',
+      details: { reason: 'not_participant' },
+    });
     // Another homeowner cannot share someone else's brief.
     await share(otherHo.token, id).expect(404);
     await switches(false);
@@ -245,7 +249,9 @@ describe('AI items never reach a public surface (MB-9 security item 9, F-13)', (
     expect(JSON.stringify(attach.body)).toContain('wrong_purpose');
     const ideas = await request(server()).get('/api/v1/ideas');
     expect(JSON.stringify(ideas.body)).not.toContain(f!.id);
-    const [slug] = await h.db.sql<{ slug: string }[]>`SELECT slug FROM professionals WHERE id = ${pro.proId}`;
+    const [slug] = await h.db.sql<
+      { slug: string }[]
+    >`SELECT slug FROM professionals WHERE id = ${pro.proId}`;
     const profile = await request(server()).get(`/api/v1/professionals/${slug!.slug}`);
     expect(JSON.stringify(profile.body)).not.toContain(f!.id);
   });

@@ -47,7 +47,8 @@ const UUID_VALUE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
  * brief run id in moodboard params rewritten to "[number removed]").
  */
 export function stripPiiDeep<T>(value: T): T {
-  if (typeof value === 'string') return (UUID_VALUE.test(value) ? value : stripPii(value).text) as T;
+  if (typeof value === 'string')
+    return (UUID_VALUE.test(value) ? value : stripPii(value).text) as T;
   if (Array.isArray(value)) return value.map((v: unknown) => stripPiiDeep(v)) as T;
   if (value && typeof value === 'object') {
     return Object.fromEntries(

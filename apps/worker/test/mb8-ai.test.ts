@@ -412,7 +412,9 @@ describe('TB-3 design brief and moodboard on J-30 (TB3.2, TB3.3, D-TB-24, D-TB-3
   const textRun = async (capability: string, params: Record<string, unknown>, output?: unknown) => {
     const runId = await newRun(capability, {
       ...params,
-      ...(output === undefined ? { user_text: 'answers' } : { user_text: `[[fake:output]]${JSON.stringify(output)}` }),
+      ...(output === undefined
+        ? { user_text: 'answers' }
+        : { user_text: `[[fake:output]]${JSON.stringify(output)}` }),
     });
     // Seed 021 fills the p1 rows with the contract schemas; the run names p1.
     await temp.sql`UPDATE ai_runs SET prompt_version = 'p1' WHERE id = ${runId}`;
@@ -442,12 +444,19 @@ describe('TB-3 design brief and moodboard on J-30 (TB3.2, TB3.3, D-TB-24, D-TB-3
   });
 
   it('a moodboard ends done; a slug outside the allowed vocabulary ends blocked_policy', async () => {
-    const allowed = { material: ['oak', 'cane', 'brass'], furniture: ['sofa', 'armchair', 'coffee-table'] };
+    const allowed = {
+      material: ['oak', 'cane', 'brass'],
+      furniture: ['sofa', 'armchair', 'coffee-table'],
+    };
     const ok = await textRun('moodboard', { allowed_slugs: allowed });
     expect(await runAiJob(deps(), ok)).toEqual({ status: 'done' });
     expect(Moodboard.parse((await row(ok)).output).materials).toEqual(['oak', 'cane', 'brass']);
     const board = FAKE_OUTPUTS.moodboard as Record<string, unknown>;
-    const bad = await textRun('moodboard', { allowed_slugs: allowed }, { ...board, materials: ['oak', 'gold-leaf'] });
+    const bad = await textRun(
+      'moodboard',
+      { allowed_slugs: allowed },
+      { ...board, materials: ['oak', 'gold-leaf'] },
+    );
     expect((await runAiJob(deps(), bad)).status).toBe('blocked_policy');
   });
 });

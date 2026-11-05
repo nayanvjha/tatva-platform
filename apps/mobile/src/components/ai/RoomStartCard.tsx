@@ -1,4 +1,4 @@
-import { Camera, ChevronRight } from 'lucide-react-native';
+import { Camera, ChevronRight, type LucideIcon } from 'lucide-react-native';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { color, radius, size, space } from '@/theme';
 import { Text } from '../Text';
@@ -12,24 +12,33 @@ import { START } from './room-copy';
 export function RoomStartCard({
   onPress,
   disabledReason,
+  title = START.title,
+  sub = START.sub,
+  icon: Icon = Camera,
+  testID = 'ai-start-room-photo',
 }: {
   onPress: () => void;
   /** Set while offline or paused: the card cannot start and its second line says why. */
   disabledReason?: string | null;
+  /** TB-3: the same card starts a brief ("Start from a brief"). */
+  title?: string;
+  sub?: string;
+  icon?: LucideIcon;
+  testID?: string;
 }) {
   const disabled = !!disabledReason;
   return (
     <Pressable
-      testID="ai-start-room-photo"
+      testID={testID}
       accessibilityRole="button"
-      accessibilityLabel={`${START.title}. ${disabledReason ?? START.sub}`}
+      accessibilityLabel={`${title}. ${disabledReason ?? sub}`}
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => [styles.card, pressed && !disabled && styles.pressed]}
     >
       <View style={styles.icon}>
-        <Camera
+        <Icon
           size={size.iconMd}
           strokeWidth={size.iconStroke}
           absoluteStrokeWidth
@@ -37,9 +46,9 @@ export function RoomStartCard({
         />
       </View>
       <View style={styles.text}>
-        <Text variant="label">{START.title}</Text>
+        <Text variant="label">{title}</Text>
         <Text variant="small" tone="secondary">
-          {disabledReason ?? START.sub}
+          {disabledReason ?? sub}
         </Text>
       </View>
       <ChevronRight

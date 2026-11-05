@@ -495,7 +495,11 @@ export class ConversationsService {
           userId: me,
           scope: 'POST /ai/runs/:id/share',
           key,
-          body: { run: snapshot.run_id, version: snapshot.version, conversation_id: conversationId },
+          body: {
+            run: snapshot.run_id,
+            version: snapshot.version,
+            conversation_id: conversationId,
+          },
         },
         async () => {
           const { row, side } = await this.shareTarget(tx, actor, conversationId);
@@ -514,7 +518,8 @@ export class ConversationsService {
           );
           await tx.execute(sql`
             UPDATE conversations SET last_message_at = now(), ${marker} = ${messageId} WHERE id = ${row.id}`);
-          const recipientSide: ParticipantSide = side === 'homeowner' ? 'professional' : 'homeowner';
+          const recipientSide: ParticipantSide =
+            side === 'homeowner' ? 'professional' : 'homeowner';
           const recipientUserId =
             recipientSide === 'homeowner' ? row.homeowner_user_id : row.pro_user_id;
           const senderName =

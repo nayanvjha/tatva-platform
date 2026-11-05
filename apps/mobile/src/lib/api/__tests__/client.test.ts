@@ -36,6 +36,8 @@ describe('api client', () => {
     expect(headers['x-request-id']).toMatch(/^[0-9a-f-]{36}$/);
     expect(headers.Authorization).toBe('Bearer tok');
     expect(headers['x-tatva-platform']).toBe('android');
+    // TB-3 (D-TB-31): this build draws brief cards, so the server sends them as briefs.
+    expect(headers['x-tatva-message-kinds']).toBe('brief');
   });
 
   it('sends the idempotency key and the screen id only when given', async () => {

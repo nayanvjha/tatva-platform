@@ -215,7 +215,8 @@ export class DesignBriefService {
     if (run.status !== 'done' || !run.output) throw new ApiError('INVALID_STATE');
     const versions = briefVersions(run.output);
     const latest = versions[versions.length - 1]!;
-    const roomType = (run.params.room_type as CreateDesignBrief['room_type'] | undefined) ?? 'other';
+    const roomType =
+      (run.params.room_type as CreateDesignBrief['room_type'] | undefined) ?? 'other';
     const sentAt = new Date().toISOString();
     return this.conversations.shareBrief(
       actor,

@@ -165,7 +165,8 @@ function moodboard(req: StructuredRequest): Record<string, unknown> | undefined 
   }
   const facet = swap[1] as keyof typeof FAKE_MOODBOARD_ALTERNATES;
   const index = Number(swap[2]);
-  const key = facet === 'colour' ? 'colours' : facet === 'material' ? 'materials' : 'furniture_direction';
+  const key =
+    facet === 'colour' ? 'colours' : facet === 'material' ? 'materials' : 'furniture_direction';
   const list = Array.isArray(board[key]) ? [...(board[key] as unknown[])] : [];
   if (index >= list.length) return board;
   const seen = new Set(list.map((v) => JSON.stringify(v)));

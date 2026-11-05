@@ -1449,7 +1449,12 @@ describe('0015 and 0016 boards (MB-3)', () => {
     await expect(msg('ai_image', null, brief, id())).rejects.toThrow(/messages_card_ck/);
     await msg('brief', null, brief, id());
     // A board card still works after the constraint was widened.
-    await msg('board', null, { board_id: id(), share_id: id(), title: 'Hall', item_count: 1 }, id());
+    await msg(
+      'board',
+      null,
+      { board_id: id(), share_id: id(), title: 'Hall', item_count: 1 },
+      id(),
+    );
   });
 
   it('grants by role', async () => {
@@ -2167,7 +2172,9 @@ describe('TB-2 seed 020 (room analysis on the fake adapter)', () => {
   });
 
   it('fills the design_brief and moodboard p1 rows from their contracts, inactive (seed 021, D-TB-36)', async () => {
-    const rows = await temp.sql<{ capability: string; schema: unknown; template: string; active: boolean; system: string }[]>`
+    const rows = await temp.sql<
+      { capability: string; schema: unknown; template: string; active: boolean; system: string }[]
+    >`
       SELECT capability::text AS capability, schema, template, active, system FROM ai_prompts
        WHERE version = 'p1' AND capability IN ('design_brief', 'moodboard') ORDER BY capability`;
     expect(rows.map((r) => r.capability)).toEqual(['design_brief', 'moodboard']);

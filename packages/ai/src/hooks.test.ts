@@ -61,7 +61,9 @@ describe('design brief output hook and copy (TB-3, D-TB-24, D-TB-33)', () => {
 
   it('passes the fake brief and copies the timeline answer', () => {
     expect(briefIssues(brief)).toEqual([]);
-    const copied = OUTPUT_COPIES.design_brief!(brief, { expected_timeline: 'In 1 to 3 months' }) as {
+    const copied = OUTPUT_COPIES.design_brief!(brief, {
+      expected_timeline: 'In 1 to 3 months',
+    }) as {
       sections: { timeline: string };
     };
     expect(copied.sections.timeline).toBe('In 1 to 3 months');
@@ -69,15 +71,17 @@ describe('design brief output hook and copy (TB-3, D-TB-24, D-TB-33)', () => {
     expect(brief.sections.timeline).toBe('Not stated');
   });
 
-  it.each(['A budget of 5 lakh', 'About ₹2,00,000 for the room', 'Around 80k', 'Keep the budget low'])(
-    'blocks a budget or money figure: %s',
-    (text) => {
-      expect(briefIssues(withSection('summary', text))).toContainEqual({
-        path: '$.sections.summary',
-        rule: 'budget',
-      });
-    },
-  );
+  it.each([
+    'A budget of 5 lakh',
+    'About ₹2,00,000 for the room',
+    'Around 80k',
+    'Keep the budget low',
+  ])('blocks a budget or money figure: %s', (text) => {
+    expect(briefIssues(withSection('summary', text))).toContainEqual({
+      path: '$.sections.summary',
+      rule: 'budget',
+    });
+  });
 
   it('blocks a measurement and a timeline that was not copied', () => {
     expect(briefIssues(withSection('needs', 'A 6 ft desk'))).toContainEqual({
@@ -91,14 +95,19 @@ describe('design brief output hook and copy (TB-3, D-TB-24, D-TB-33)', () => {
 
   it('checks every question for the professional', () => {
     expect(
-      briefIssues(withSection('questions_for_professional', ['Fine?', 'Can it stay under 3 lakh?'])),
+      briefIssues(
+        withSection('questions_for_professional', ['Fine?', 'Can it stay under 3 lakh?']),
+      ),
     ).toEqual([{ path: '$.sections.questions_for_professional[1]', rule: 'budget' }]);
   });
 });
 
 describe('moodboard output hook (TB-3, D-TB-33)', () => {
   const board = FAKE_OUTPUTS.moodboard as Record<string, unknown>;
-  const allowed = { material: ['oak', 'cane', 'brass'], furniture: ['sofa', 'armchair', 'coffee-table'] };
+  const allowed = {
+    material: ['oak', 'cane', 'brass'],
+    furniture: ['sofa', 'armchair', 'coffee-table'],
+  };
 
   it('passes the fake moodboard', () => {
     expect(moodboardIssues(board, { allowed_slugs: allowed })).toEqual([]);

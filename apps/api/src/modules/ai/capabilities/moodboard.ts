@@ -18,7 +18,11 @@ import { AiRunsService } from '../runs.service';
 import { pgArray } from '../sql-values';
 import { briefVersions } from './design-brief';
 
-const FACET_KEY = { colour: 'colours', material: 'materials', furniture: 'furniture_direction' } as const;
+const FACET_KEY = {
+  colour: 'colours',
+  material: 'materials',
+  furniture: 'furniture_direction',
+} as const;
 
 interface SourceRow {
   id: string;
@@ -66,7 +70,10 @@ export class MoodboardService {
     return run;
   }
 
-  async create(actor: UserActor, body: CreateMoodboard): Promise<{ run: AiRun; replayed: boolean }> {
+  async create(
+    actor: UserActor,
+    body: CreateMoodboard,
+  ): Promise<{ run: AiRun; replayed: boolean }> {
     await this.gateway.preflight(actor, 'moodboard');
     let text: string;
     let roomType: RoomType | null = null;
@@ -84,10 +91,10 @@ export class MoodboardService {
       source = { brief_run_id: brief.id };
     } else {
       const reading = await this.source(actor, body.from.analysis_run_id, 'room_analysis');
-      const out = { ...reading.output!, ...((reading.output!.user_edits as object) ?? {}) } as Record<
-        string,
-        unknown
-      >;
+      const out = {
+        ...reading.output!,
+        ...((reading.output!.user_edits as object) ?? {}),
+      } as Record<string, unknown>;
       roomType = (out.room_type as RoomType | null | undefined) ?? null;
       text = [
         `From a room reading of: ${roomType ? BRIEF_ROOM_LABEL[roomType] : 'a room'}`,

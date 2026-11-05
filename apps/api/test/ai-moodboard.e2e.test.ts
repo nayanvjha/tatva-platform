@@ -52,7 +52,11 @@ const SCHEMAS: Partial<Record<AiCapability, unknown>> = {
 };
 
 const postJson = (path: string, token: string, body: object, key = randomUUID()) =>
-  request(server()).post(`/api/v1${path}`).set(bearer(token)).set('Idempotency-Key', key).send(body);
+  request(server())
+    .post(`/api/v1${path}`)
+    .set(bearer(token))
+    .set('Idempotency-Key', key)
+    .send(body);
 const getRun = (token: string, runId: string) =>
   request(server()).get(`/api/v1/ai/runs/${runId}`).set(bearer(token));
 
@@ -149,7 +153,9 @@ beforeEach(async () => {
 
 describe('POST /ai/moodboards (MB-9 T13, 22/10:337)', () => {
   it('makes a moodboard from a brief, with the active vocabulary in params, and replays a repeat', async () => {
-    const res = await postJson('/ai/moodboards', ho.token, { from: { brief_run_id: briefId } }).expect(202);
+    const res = await postJson('/ai/moodboards', ho.token, {
+      from: { brief_run_id: briefId },
+    }).expect(202);
     const run = AiRun.parse(res.body);
     expect(run.capability).toBe('moodboard');
     const [row] = await h.db.sql<{ params: Record<string, unknown> }[]>`
@@ -158,15 +164,24 @@ describe('POST /ai/moodboards (MB-9 T13, 22/10:337)', () => {
     const allowed = row!.params.allowed_slugs as { material: string[]; furniture: string[] };
     expect(allowed.material).toContain('oak');
     expect(allowed.furniture).toContain('sofa');
-    const again = await postJson('/ai/moodboards', ho.token, { from: { brief_run_id: briefId } }).expect(202);
+    const again = await postJson('/ai/moodboards', ho.token, {
+      from: { brief_run_id: briefId },
+    }).expect(202);
     expect(again.body.id).toBe(run.id);
     expect(await finishAsJ30(run.id)).toBe('done');
-    const out = Moodboard.parse(AiRun.parse((await getRun(ho.token, run.id).expect(200)).body).output);
+    const out = Moodboard.parse(
+      AiRun.parse((await getRun(ho.token, run.id).expect(200)).body).output,
+    );
     expect(out.colours.length).toBeGreaterThanOrEqual(4);
   });
 
   it('a slug outside the vocabulary ends blocked_policy', async () => {
-    const res = await postJson('/ai/moodboards', ho.token, { from: { brief_run_id: briefId } }, randomUUID());
+    const res = await postJson(
+      '/ai/moodboards',
+      ho.token,
+      { from: { brief_run_id: briefId } },
+      randomUUID(),
+    );
     const id = res.body.id as string;
     const out = Moodboard.parse(
       (
@@ -184,7 +199,9 @@ describe('POST /ai/moodboards (MB-9 T13, 22/10:337)', () => {
     );
     // The repeat replays the done run above; make a fresh run to block.
     await h.db.sql`UPDATE ai_runs SET status = 'queued', output = NULL WHERE id = ${id}`;
-    expect(await finishAsJ30(id, { ...out, materials: ['oak', 'gold-leaf'] })).toBe('blocked_policy');
+    expect(await finishAsJ30(id, { ...out, materials: ['oak', 'gold-leaf'] })).toBe(
+      'blocked_policy',
+    );
   });
 
   it('refuses two sources, a redesign source, another person run and switched-off states', async () => {
@@ -193,14 +210,25 @@ describe('POST /ai/moodboards (MB-9 T13, 22/10:337)', () => {
     }).expect(400);
     await postJson('/ai/moodboards', ho.token, { from: { redesign_run_id: briefId } }).expect(400);
     expect(
-      code((await postJson('/ai/moodboards', other.token, { from: { brief_run_id: briefId } }).expect(404)).body)
-        .code,
+      code(
+        (
+          await postJson('/ai/moodboards', other.token, { from: { brief_run_id: briefId } }).expect(
+            404,
+          )
+        ).body,
+      ).code,
     ).toBe('AI_RUN_NOT_FOUND');
     // A brief id named as a room reading is not a room reading.
     await postJson('/ai/moodboards', ho.token, { from: { analysis_run_id: briefId } }).expect(404);
     await switches(true, false);
     expect(
-      code((await postJson('/ai/moodboards', ho.token, { from: { brief_run_id: briefId } }).expect(503)).body).code,
+      code(
+        (
+          await postJson('/ai/moodboards', ho.token, { from: { brief_run_id: briefId } }).expect(
+            503,
+          )
+        ).body,
+      ).code,
     ).toBe('AI_DISABLED');
   });
 });
@@ -208,15 +236,20 @@ describe('POST /ai/moodboards (MB-9 T13, 22/10:337)', () => {
 describe('POST /ai/moodboards/{id}/swap (D-TB-27, 22/10:338)', () => {
   it('makes a child run that replaces one item and keeps the rest', async () => {
     const parent = await doneMoodboard();
-    const before = Moodboard.parse(AiRun.parse((await getRun(ho.token, parent).expect(200)).body).output);
-    const res = await postJson(`/ai/moodboards/${parent}/swap`, ho.token, { facet: 'colour', index: 1 }).expect(
-      202,
+    const before = Moodboard.parse(
+      AiRun.parse((await getRun(ho.token, parent).expect(200)).body).output,
     );
+    const res = await postJson(`/ai/moodboards/${parent}/swap`, ho.token, {
+      facet: 'colour',
+      index: 1,
+    }).expect(202);
     const [row] = await h.db.sql<{ parent_run_id: string | null }[]>`
       SELECT parent_run_id FROM ai_runs WHERE id = ${res.body.id}`;
     expect(row!.parent_run_id).toBe(parent);
     expect(await finishAsJ30(res.body.id)).toBe('done');
-    const after = Moodboard.parse(AiRun.parse((await getRun(ho.token, res.body.id).expect(200)).body).output);
+    const after = Moodboard.parse(
+      AiRun.parse((await getRun(ho.token, res.body.id).expect(200)).body).output,
+    );
     expect(after.colours[1]).not.toEqual(before.colours[1]);
     expect(after.colours[0]).toEqual(before.colours[0]);
     expect(after.materials).toEqual(before.materials);
@@ -224,8 +257,14 @@ describe('POST /ai/moodboards/{id}/swap (D-TB-27, 22/10:338)', () => {
 
   it('refuses an index out of range and a run that is not a moodboard', async () => {
     const parent = await doneMoodboard();
-    await postJson(`/ai/moodboards/${parent}/swap`, ho.token, { facet: 'material', index: 5 }).expect(400);
-    await postJson(`/ai/moodboards/${briefId}/swap`, ho.token, { facet: 'colour', index: 0 }).expect(404);
+    await postJson(`/ai/moodboards/${parent}/swap`, ho.token, {
+      facet: 'material',
+      index: 5,
+    }).expect(400);
+    await postJson(`/ai/moodboards/${briefId}/swap`, ho.token, {
+      facet: 'colour',
+      index: 0,
+    }).expect(404);
   });
 });
 
@@ -235,10 +274,17 @@ describe('POST /ai/moodboards/{id}/save-as-board (D-TB-28, 22/10:339)', () => {
     const mood = Moodboard.parse(AiRun.parse((await getRun(ho.token, id).expect(200)).body).output);
     const key = randomUUID();
     const res = await postJson(`/ai/moodboards/${id}/save-as-board`, ho.token, {}, key).expect(201);
-    const again = await postJson(`/ai/moodboards/${id}/save-as-board`, ho.token, {}, key).expect(201);
+    const again = await postJson(`/ai/moodboards/${id}/save-as-board`, ho.token, {}, key).expect(
+      201,
+    );
     expect(again.body.board_id).toBe(res.body.board_id);
     const board = BoardDetail.parse(
-      (await request(server()).get(`/api/v1/boards/${res.body.board_id}`).set(bearer(ho.token)).expect(200)).body,
+      (
+        await request(server())
+          .get(`/api/v1/boards/${res.body.board_id}`)
+          .set(bearer(ho.token))
+          .expect(200)
+      ).body,
     );
     expect(board.name).toBe('Living room moodboard');
     const [row] = await h.db.sql<{ made_with_ai: boolean; privacy: string }[]>`
@@ -259,13 +305,18 @@ describe('POST /ai/moodboards/{id}/save-as-board (D-TB-28, 22/10:339)', () => {
 
   it('keeps a custom name, respects the board limit, and is 404 for another person', async () => {
     const id = await doneMoodboard();
-    const named = await postJson(`/ai/moodboards/${id}/save-as-board`, ho.token, { name: 'Calm hall' }).expect(201);
-    const [b] = await h.db.sql<{ name: string }[]>`SELECT name FROM boards WHERE id = ${named.body.board_id}`;
+    const named = await postJson(`/ai/moodboards/${id}/save-as-board`, ho.token, {
+      name: 'Calm hall',
+    }).expect(201);
+    const [b] = await h.db.sql<
+      { name: string }[]
+    >`SELECT name FROM boards WHERE id = ${named.body.board_id}`;
     expect(b!.name).toBe('Calm hall');
     await postJson(`/ai/moodboards/${id}/save-as-board`, other.token, {}).expect(404);
     await setting('limits.boards', { ...LIMITS, boards_per_user: 1 });
     expect(
-      code((await postJson(`/ai/moodboards/${id}/save-as-board`, ho.token, {}).expect(422)).body).code,
+      code((await postJson(`/ai/moodboards/${id}/save-as-board`, ho.token, {}).expect(422)).body)
+        .code,
     ).toBe('BOARD_LIMIT_REACHED');
   });
 
@@ -273,7 +324,10 @@ describe('POST /ai/moodboards/{id}/save-as-board (D-TB-28, 22/10:339)', () => {
     const id = await doneMoodboard();
     const saved = await postJson(`/ai/moodboards/${id}/save-as-board`, ho.token, {}).expect(201);
     await request(server()).delete(`/api/v1/ai/runs/${id}`).set(bearer(ho.token)).expect(204);
-    await request(server()).get(`/api/v1/boards/${saved.body.board_id}`).set(bearer(ho.token)).expect(200);
+    await request(server())
+      .get(`/api/v1/boards/${saved.body.board_id}`)
+      .set(bearer(ho.token))
+      .expect(200);
     const ideas = await request(server()).get('/api/v1/ideas').set(bearer(ho.token));
     expect(JSON.stringify(ideas.body)).not.toContain(saved.body.board_id);
   });

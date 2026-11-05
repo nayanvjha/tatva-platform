@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { History } from 'lucide-react-native';
+import { FileText, History } from 'lucide-react-native';
 import { useEffect, useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
@@ -13,6 +13,7 @@ import { useIsOffline } from '@/lib/connection';
 import { space } from '@/theme';
 import { AIConsentSheet } from './AIConsentSheet';
 import { AIStatePanel } from './AIStatePanel';
+import { BRIEF_START } from './brief-copy';
 import { HUB, type AiStateAction, type AiStateName } from './copy';
 import { START } from './room-copy';
 import { RoomStartCard } from './RoomStartCard';
@@ -86,6 +87,15 @@ export function AiHub() {
     if (needsConsent) consent.openFirstUse();
     else router.push('/ai/room-photo');
   }
+  // TB-3: "Start from a brief" shows while `design_brief` is enabled, like the photo card.
+  const brief = status?.capabilities.design_brief;
+  const showBrief =
+    role === 'homeowner' && !suspended && (!!brief?.enabled || (!!status?.paused && !!brief));
+  const briefReason = offline ? BRIEF_START.offline : status?.paused ? BRIEF_START.paused : null;
+  function onBrief() {
+    if (needsConsent) consent.openFirstUse();
+    else router.push('/ai/brief/new');
+  }
   const designsTitle = role === 'professional' ? HUB.myDesignsPro : HUB.myDesigns;
 
   return (
@@ -121,6 +131,16 @@ export function AiHub() {
       {panel ? <AIStatePanel state={panel} role={role} onAction={onAction} /> : null}
 
       {showStart ? <RoomStartCard onPress={onStart} disabledReason={startReason} /> : null}
+      {showBrief ? (
+        <RoomStartCard
+          onPress={onBrief}
+          disabledReason={briefReason}
+          title={BRIEF_START.title}
+          sub={BRIEF_START.sub}
+          icon={FileText}
+          testID="ai-start-brief"
+        />
+      ) : null}
 
       <UsageMeter status={live} kind={role === 'professional' ? 'drafts' : 'designs'} />
 
