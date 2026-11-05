@@ -1,5 +1,7 @@
 import {
   AdaptResult,
+  BenchProposal,
+  type BenchRequest,
   DesignLibrary,
   DesignProject,
   DesignProjectList,
@@ -57,6 +59,14 @@ export const designApi = {
       method: 'POST',
       body: ideaId ? { idea_id: ideaId } : {},
       schema: AdaptResult,
+    }),
+  /** TB-7 (D-TB-46): three bench options for one wall of the last saved plan; read only. */
+  benchOptions: (id: string, body: BenchRequest) =>
+    api.request(`/design/projects/${enc(id)}/bench-options`, {
+      method: 'POST',
+      body,
+      schema: BenchProposal,
+      screenId: 'DS-04',
     }),
   share: (id: string, visibility: DesignVisibility) =>
     api.request(`/design/projects/${enc(id)}/share`, {

@@ -1,5 +1,6 @@
 import type { SceneObject } from '@tatva/contracts';
 import {
+  benchSpanFinding,
   DEMO_LIBRARY,
   DEMO_MATERIALS,
   formatMm,
@@ -71,6 +72,7 @@ export function Inspector({
   onCommand: (cmd: DesignCommand) => void;
 }) {
   const [typed, setTyped] = useState('');
+  const [span, setSpan] = useState<string | null>(null);
   const [typedError, setTypedError] = useState<string | null>(null);
   const item = libraryItem(object.catalog_id);
   const locked = object.locked;
@@ -199,9 +201,11 @@ export function Inspector({
                   accessibilityState={{ checked: on, disabled: locked }}
                   accessibilityLabel={m.label}
                   disabled={locked}
-                  onPress={() =>
-                    onCommand({ type: 'set_material', id: object.id, material_id: m.id })
-                  }
+                  onPress={() => {
+                    // TB-7 (D-TB-49, AC-16): a bench reruns its span check on a new material.
+                    setSpan(benchSpanFinding(object, object.material_id, m.id)?.message ?? null);
+                    onCommand({ type: 'set_material', id: object.id, material_id: m.id });
+                  }}
                   style={[styles.swatch, { backgroundColor: m.swatch_hex }, on && styles.swatchOn]}
                   testID={`finish-${m.id}`}
                 />
@@ -211,6 +215,11 @@ export function Inspector({
           <Text variant="caption" tone="tertiary">
             {DEMO_MATERIALS.find((m) => m.id === object.material_id)?.label ?? ''}
           </Text>
+          {span && object.category === 'bench' ? (
+            <Text variant="small" tone="secondary" testID="bench-span-change">
+              {span}
+            </Text>
+          ) : null}
         </View>
       ) : null}
 

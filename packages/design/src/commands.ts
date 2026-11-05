@@ -21,6 +21,8 @@ export type DesignCommand =
   | { type: 'set_material'; id: string; material_id: string }
   | { type: 'replace_item'; id: string; catalog_id: string }
   | { type: 'add_item'; catalog_id: string; id?: string; x_mm?: number; y_mm?: number }
+  /** TB-7 (D-TB-47): place a fully specified object, e.g. a bench option the engine proposed. */
+  | { type: 'place'; object: SceneObject }
   | { type: 'remove'; id: string }
   | { type: 'duplicate'; id: string; new_id?: string }
   | { type: 'set_locked'; id: string; locked: boolean }
@@ -158,6 +160,11 @@ export function applyCommand(scene: DesignScene, cmd: DesignCommand): DesignScen
       const o = editable(scene, cmd.id);
       const fresh = objectFromLibrary(cmd.catalog_id, o.id, o.x_mm, o.y_mm);
       return replaceObject(scene, { ...fresh, rotation_deg: o.rotation_deg, group_id: o.group_id });
+    }
+    case 'place': {
+      if (scene.objects.some((o) => o.id === cmd.object.id))
+        throw new CommandError('INVALID', `Id ${cmd.object.id} is taken`);
+      return { ...scene, objects: [...scene.objects, cmd.object] };
     }
     case 'add_item': {
       const id = cmd.id ?? nextId(scene, cmd.catalog_id.split('-')[0] ?? 'item');

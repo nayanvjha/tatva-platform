@@ -491,3 +491,88 @@ export const DesignLimitsSetting = z
   })
   .strict();
 export type DesignLimitsSetting = z.infer<typeof DesignLimitsSetting>;
+
+// ---------------------------------------------------------------------------------------------
+// Bench sizing (TB-7, D-TB-46, D-TB-47): `POST /design/projects/{id}/bench-options`. Mirrors
+// `packages/design/src/sizing.ts`; the values behind it are D-AID-27 (REVIEW) and F-11 (open).
+
+/** The request: one wall, optionally one stretch of it (mm from the wall's start). */
+export const BenchRequest = z
+  .object({
+    wall: WallSide,
+    users: z.number().int().min(1).max(6).optional(),
+    storage: z.boolean().optional(),
+    material_id: z.string().max(60).optional(),
+    segment: z
+      .object({ from_mm: mm.min(0).max(30_000), to_mm: mm.min(0).max(30_000) })
+      .strict()
+      .refine((s) => s.to_mm > s.from_mm, { message: 'to_mm after from_mm' })
+      .optional(),
+  })
+  .strict();
+export type BenchRequest = z.infer<typeof BenchRequest>;
+
+export const BenchSpanCheck = z
+  .object({
+    panel: z.string(),
+    span_mm: z.number(),
+    deflection_mm: z.number(),
+    limit_mm: z.number(),
+    ok: z.boolean(),
+    needs_centre_leg: z.boolean(),
+    formula: z.string(),
+  })
+  .strict();
+export type BenchSpanCheck = z.infer<typeof BenchSpanCheck>;
+
+export const BenchOption = z
+  .object({
+    key: z.enum(['A', 'B', 'C']),
+    label: z.string(),
+    length_mm: z.number(),
+    depth_mm: z.number(),
+    seat_height_mm: z.number(),
+    /** Null when no position fits without a new error: never offered (TC-04). */
+    object: SceneObject.nullable(),
+    occupied_m2: z.number(),
+    front_clear_mm: z.number().nullable(),
+    sofa_gap_mm: z.number().nullable(),
+    seats_comfortable: z.number().int(),
+    seats_tight: z.number().int(),
+    span: BenchSpanCheck,
+    proportion: z
+      .object({ of_wall: z.number(), of_sofa: z.number().nullable(), reading: z.string() })
+      .strict(),
+    quantities: z.array(
+      z
+        .object({
+          item: z.string(),
+          quantity: z.number(),
+          unit: z.enum(['m²', 'm', 'nos']),
+          formula: z.string(),
+        })
+        .strict(),
+    ),
+    findings: z.array(ValidationFinding),
+    warnings: z.array(z.string()),
+    reasons: z.array(z.string()),
+    depends_on_state: MeasurementState.nullable(),
+    recommended: z.boolean(),
+    /** How much longer than the clear run, when it does not fit. */
+    shortfall_mm: z.number().nullable(),
+  })
+  .strict();
+export type BenchOption = z.infer<typeof BenchOption>;
+
+export const BenchProposal = z
+  .object({
+    wall: WallSide,
+    wall_length_mm: z.number(),
+    free_run_mm: z.number(),
+    users: z.number().int(),
+    options: z.array(BenchOption).length(3),
+    /** The assumptions used (D-AID-27), with their source line. */
+    assumptions: z.record(z.string(), z.union([z.number(), z.string()])),
+  })
+  .strict();
+export type BenchProposal = z.infer<typeof BenchProposal>;

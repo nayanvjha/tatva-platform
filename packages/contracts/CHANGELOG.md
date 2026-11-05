@@ -613,3 +613,11 @@ or later, D-TC-37).
   `LibraryDuplicateOther`), all in the OpenAPI document (D-TC-54, D-TC-55). `LibraryAssetList` gains
   `counts`, one count per status under the other filters, for the console tabs (admin shape added in
   TC3.2 on this branch, not yet released). No member shape changes.
+## 0.47.0 (6 November 2026, living room and bench in the app, Track B TB-7; version set at merge, D-TB-54)
+
+- Bench sizing (TB7.2, D-TB-46, D-TB-47): `BenchRequest` (a wall, optional people, storage, material
+  and a segment of the wall), `BenchSpanCheck`, `BenchOption` (with `shortfall_mm`; `object` null
+  when it does not fit) and `BenchProposal` for `POST /design/projects/{id}/bench-options`. New
+  shapes only.
+- `POST /design/projects/{id}/adapt` now answers living-room candidates (D-TB-48); the response
+  shape is unchanged.

@@ -18,6 +18,7 @@ import {
 } from './geometry';
 import { DEMO_LIBRARY, DEMO_MATERIALS } from './library';
 import { type RuleSet, resolveRules } from './rules';
+import { proposeBenchOptions } from './sizing';
 import { clearDepth, doorSweep, validateScene, windowZone } from './validate';
 
 /**
@@ -313,6 +314,7 @@ export function adaptRoom(scene: DesignScene, options: AdaptOptions = {}): Adapt
   const dna = options.dna ?? null;
   const rules = options.rules ?? resolveRules();
   const library = options.library ?? DEMO_LIBRARY;
+  if (scene.room.room_type === 'living') return adaptLiving(scene, dna, rules, library);
   if (!BEDROOMS.includes(scene.room.room_type)) return [];
   const seen = new Set<string>();
   const out: AdaptCandidate[] = [];
@@ -560,6 +562,181 @@ function runStrategy(
       }
     }
   }
+
+  const next: DesignScene = {
+    ...scene,
+    objects: placed.map((p) => p.obj),
+    origin: {
+      kind: dna ? 'adapted_from_idea' : 'blank',
+      idea_id: dna?.idea_id ?? null,
+      strategy: strategy.key,
+    },
+  };
+  return {
+    strategy: strategy.key,
+    title: strategy.title,
+    intent: strategy.intent,
+    scene: next,
+    validation: validateScene(next, { rules }),
+    picks,
+    unplaced,
+  };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Living rooms (TB-7, D-TB-48; 27/17 M-6): a sofa on a clear wall, a coffee table at the LIV-01
+// distance in front of it, a TV unit facing the sofa where it fits, and a bench from the bench
+// engine on another wall when one fits. The same placement search and the full validator as for
+// bedrooms; no language model writes coordinates.
+
+interface LivingStrategy {
+  key: string;
+  title: string;
+  intent: string;
+  sofaWalls: (scene: DesignScene) => WallSide[];
+  tone: Strategy['tone'];
+}
+
+export const LIVING_STRATEGIES: LivingStrategy[] = [
+  {
+    key: 'sofa_long_wall',
+    title: 'Gather round',
+    intent:
+      'The sofa takes the longest solid wall, the TV faces it, a bench adds seats where it fits.',
+    sofaWalls: (scene) => solidWalls(scene),
+    tone: 'as_inspired',
+  },
+  {
+    key: 'sofa_cross_wall',
+    title: 'Open floor',
+    intent: 'The sofa takes the next solid wall, leaving the long wall free; lighter finishes.',
+    sofaWalls: (scene) => solidWalls(scene).slice(1).concat(solidWalls(scene).slice(0, 1)),
+    tone: 'lighter',
+  },
+];
+
+function adaptLiving(
+  scene: DesignScene,
+  dna: DesignDna | null,
+  rules: RuleSet,
+  library: readonly LibraryItem[],
+): AdaptCandidate[] {
+  const out: AdaptCandidate[] = [];
+  const seen = new Set<string>();
+  for (const strategy of LIVING_STRATEGIES) {
+    const c = runLiving(scene, strategy, dna, rules, library);
+    if (!c) continue;
+    const key = c.scene.objects
+      .map((o) => `${o.catalog_id}@${o.x_mm},${o.y_mm},${o.rotation_deg}`)
+      .join('|');
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(c);
+  }
+  return out;
+}
+
+function runLiving(
+  scene: DesignScene,
+  strategy: LivingStrategy,
+  dna: DesignDna | null,
+  rules: RuleSet,
+  library: readonly LibraryItem[],
+): AdaptCandidate | null {
+  const placed: Placed[] = [];
+  const picks: AdaptCandidate['picks'] = [];
+  const unplaced: string[] = [];
+  const room: ItemSignal = {
+    signal: 'room_suitability',
+    score: 1,
+    reason: 'Part of a living room',
+  };
+  const add = (obj: SceneObject, item: LibraryItem, signals: ItemSignal[]) => {
+    placed.push({ obj, poly: footprint(obj) });
+    picks.push({ object_id: obj.id, catalog_id: item.id, signals });
+  };
+  const tone = strategy.tone === 'as_inspired' ? 'as_inspired' : 'lighter';
+  const build = (item: LibraryItem, id: string) => {
+    const mat = materialFor(item, dna, tone);
+    return { obj: { ...objectFromLibrary(item.id, id, 0, 0), material_id: mat.id }, mat };
+  };
+
+  // Sofa: the first wall of the strategy where it fits, centred.
+  let sofa: SceneObject | null = null;
+  let sofaWall: WallSide | null = null;
+  for (const { item, style } of ranked('sofa', dna, library)) {
+    const { obj, mat } = build(item, 'sofa-1');
+    for (const wall of strategy.sofaWalls(scene)) {
+      const pose = placeOnWalls(scene, placed, obj, [wall], rules, 'centre');
+      if (!pose) continue;
+      sofa = pose;
+      sofaWall = wall;
+      add(pose, item, [
+        style,
+        mat.signal,
+        { signal: 'geometric_fit', score: 1, reason: `Fits on the ${wall} wall` },
+        room,
+      ]);
+      break;
+    }
+    if (sofa) break;
+  }
+  if (!sofa || !sofaWall) return null;
+
+  // Coffee table in front of the sofa at the preferred LIV-01 distance.
+  const gap = rules.sofa_table_min.preferred_mm ?? rules.sofa_table_min.value_mm;
+  const table = ranked('coffee_table', dna, library)[0];
+  if (table) {
+    const { obj, mat } = build(table.item, 'table-1');
+    const pose = relativeTo(sofa, obj, 0, sofa.depth_mm / 2 + gap + obj.depth_mm / 2, 0);
+    if (fits(scene, placed, pose, false)) {
+      add(pose, table.item, [
+        table.style,
+        mat.signal,
+        { signal: 'geometric_fit', score: 1, reason: `${gap} mm from the sofa front (LIV-01)` },
+        room,
+      ]);
+    } else unplaced.push('coffee_table');
+  }
+
+  // TV unit on the wall facing the sofa, centred, where it fits.
+  const tv = ranked('tv_unit', dna, library)[0];
+  if (tv) {
+    const { obj, mat } = build(tv.item, 'tv-1');
+    const pose = placeOnWalls(scene, placed, obj, [opposite[sofaWall]], rules, 'centre');
+    if (pose) {
+      add(pose, tv.item, [
+        tv.style,
+        mat.signal,
+        { signal: 'geometric_fit', score: 1, reason: 'Faces the sofa' },
+        room,
+      ]);
+    } else unplaced.push('tv_unit');
+  }
+
+  // A bench from the bench engine on a side wall, when an option fits cleanly.
+  const sideWalls = ALL_WALLS.filter((w) => w !== sofaWall && w !== opposite[sofaWall]);
+  const withPlaced: DesignScene = { ...scene, objects: placed.map((p) => p.obj) };
+  let benchDone = false;
+  for (const wall of sideWalls) {
+    const proposal = proposeBenchOptions(withPlaced, { wall, users: 2, rules });
+    const best = proposal.options.find((o) => o.recommended && o.object);
+    if (!best?.object) continue;
+    const item = library.find((i) => i.category === 'bench') ?? null;
+    const obj = { ...best.object, id: 'bench-1' };
+    placed.push({ obj, poly: footprint(obj) });
+    picks.push({
+      object_id: obj.id,
+      catalog_id: item?.id ?? obj.catalog_id,
+      signals: [
+        { signal: 'geometric_fit', score: 1, reason: `${best.label} fits on the ${wall} wall` },
+        room,
+      ],
+    });
+    benchDone = true;
+    break;
+  }
+  if (!benchDone) unplaced.push('bench');
 
   const next: DesignScene = {
     ...scene,

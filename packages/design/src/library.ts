@@ -188,6 +188,17 @@ export const DEMO_LIBRARY: readonly LibraryItem[] = [
     'linen-oat',
     FABRICS,
   ),
+  // TB-7 (D-TB-50): a TV unit for living rooms (TC-03, TC-04 place one on a wall).
+  t(
+    'tv-unit-1800',
+    'tv_unit',
+    'Low TV unit, 1.8 m',
+    ['warm-modern', 'contemporary', 'minimal'],
+    [1_800, 400, 500],
+    'drawers',
+    'oak-natural',
+    WOODS,
+  ),
   t(
     'coffee-table-round',
     'coffee_table',

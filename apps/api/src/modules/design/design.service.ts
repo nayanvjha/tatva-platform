@@ -2,6 +2,8 @@ import { createHash, randomBytes } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import {
   type AdaptResult,
+  BenchProposal,
+  type BenchRequest,
   type CreateDesignProject,
   type DesignAttribution,
   type DesignDna,
@@ -24,6 +26,7 @@ import {
   DEMO_MATERIALS,
   adaptRoom,
   attributionLine,
+  proposeBenchOptions,
   buildDesignDna,
   normaliseSceneStates,
   validateScene,
@@ -308,6 +311,19 @@ export class DesignService {
     const source = ideaId ?? row.source_idea_id;
     const dna = source ? await this.dna(actor, source) : null;
     return { method: ADAPT_METHOD, dna, candidates: adaptRoom({ ...scene, objects: [] }, { dna }) };
+  }
+
+  /**
+   * TB-7 (D-TB-46): the three bench options for one wall (or part of it) of the project's current
+   * scene, from the bench engine; read only, nothing is saved until the member places one.
+   */
+  async benchOptions(actor: UserActor, id: string, body: BenchRequest): Promise<BenchProposal> {
+    await this.assertOn();
+    const row = await this.owned(this.db, actor.userId, id);
+    if (row.current_version === 0) throw new ApiError('DESIGN_ROOM_REQUIRED');
+    const scene = DesignScene.parse(row.scene);
+    const proposal = proposeBenchOptions(scene, body);
+    return BenchProposal.parse({ ...proposal, assumptions: { ...proposal.assumptions } });
   }
 
   async share(

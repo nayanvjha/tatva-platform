@@ -5,6 +5,7 @@ import { StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
 import { ChoiceCard, Switch } from '@/components/Choice';
 import { FilterChip } from '@/components/Display';
+import { Banner } from '@/components/States';
 import { TextField } from '@/components/TextField';
 import { Text } from '@/components/Text';
 import { space } from '@/theme';
@@ -80,6 +81,8 @@ export function RoomForm({
   const [v, setV] = useState<Values>(() => initial(scene));
   const [source, setSource] = useState<MeasurementSource>(scene?.room.width.source ?? 'tape');
   const [ac, setAc] = useState(scene?.room.air_conditioned ?? false);
+  // TB-7 (D-TB-51, AC-18): a photo estimate asks for one wall measured with a tape.
+  const [scale, setScale] = useState('');
   const [errors, setErrors] = useState<Partial<Record<keyof Values, string>>>({});
   const set = (k: keyof Values) => (text: string) => setV((p) => ({ ...p, [k]: text }));
   // The tape choice reads "I measured the room with a tape or laser": that is the on-site
@@ -101,10 +104,15 @@ export function RoomForm({
     }
     setErrors(next);
     if (Object.keys(next).length) return;
+    // The scale reference counts only for a photo estimate and only when it reads as a length.
+    const scaleMm = source === 'photo_estimate' ? parseLength(scale) : null;
     const base = createBlankScene({
       name,
       roomType,
-      width: measurement(mm.width!, source, { onSite }),
+      width:
+        scaleMm !== null
+          ? measurement(scaleMm, 'tape', { onSite: true, note: 'Scale reference: one wall taped' })
+          : measurement(mm.width!, source, { onSite }),
       depth: measurement(mm.depth!, source, { onSite }),
       ceilingHeight: measurement(mm.height!, source, { onSite }),
       airConditioned: ac,
@@ -168,6 +176,22 @@ export function RoomForm({
         </Text>
       </View>
 
+      {source === 'photo_estimate' ? (
+        <View style={styles.group} testID="scale-reference">
+          <Banner
+            tone="neutral"
+            title="Measure one wall with a tape"
+            message="Sizes from a photo stay estimates. One wall measured with a tape gives the plan a true scale; until then everything stays a concept."
+          />
+          <TextField
+            label="Width measured with a tape (optional)"
+            value={scale}
+            onChangeText={setScale}
+            helper={parseLength(scale) !== null ? formatMm(parseLength(scale)!, true) : undefined}
+            testID="room-scale"
+          />
+        </View>
+      ) : null}
       <TextField
         label="Width (left to right)"
         value={v.width}

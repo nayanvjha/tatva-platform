@@ -13,11 +13,13 @@ import {
 } from '@nestjs/common';
 import {
   AdaptRequest,
+  BenchRequest,
   CreateDesignProject,
   SaveDesignScene,
   ShareDesignRequest,
   ShareTokenParam,
   type AdaptResult,
+  type BenchProposal,
   type DesignLibrary,
   type DesignProject,
   type DesignProjectList,
@@ -136,6 +138,19 @@ export class DesignController {
     @Body(new ZodPipe(AdaptRequest)) body: AdaptRequest,
   ): Promise<AdaptResult> {
     return this.design.adapt(actor, id, body.idea_id);
+  }
+
+  /** TB-7 (D-TB-46): bench options for one wall of the current room; read only. */
+  @Post('projects/:id/bench-options')
+  @HttpCode(200)
+  @Access(WRITE)
+  @RateLimit(L_DESIGN)
+  benchOptions(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Body(new ZodPipe(BenchRequest)) body: BenchRequest,
+  ): Promise<BenchProposal> {
+    return this.design.benchOptions(actor, id, body);
   }
 
   @Put('projects/:id/share')
