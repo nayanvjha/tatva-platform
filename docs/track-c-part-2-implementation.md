@@ -219,3 +219,48 @@ two new `from` values). All REVIEW.
   out and stopped the local Postgres and SeaweedFS; every failing suite passed alone, and the one
   test still failing alone under load (`pro-profile.test.tsx` P-07 onboarding) fails the same way on
   main and passes on a quiet machine.
+
+## For phase TC2.6: merge, deploy, update and the walk (5 Nov 2026)
+
+- **Rebase** on main `97d07e6` (TB-2 merged first). Two conflicts, both shared lists, both sides kept:
+  `packages/db/src/migrator.test.ts` (the TB-2 seed 020 tests and the 0028 tests) and
+  `packages/contracts/CHANGELOG.md`. The migration list stays 0001 to 0026 then 0028 (0027 released by
+  TB-2); the settings count stays 61 (TC-2 adds no setting, seed 021 released).
+- **Contracts 0.42.0** (`40d8804`, D-TC-20): TB-2 took 0.41.0; the "Unreleased (track C, part 2)" entry
+  became 0.42.0. OpenAPI regenerated with no change.
+- **Check after the rebase:** `pnpm check` alone; the only failures were three app suites timing out
+  under load (`a3-boards`, `portfolio-editor`, `verification-screens`, 20 s limit, load average about
+  14), which then passed alone (186 tests), and the API tests and app lint stopped when the run ended,
+  which then passed alone (API 1,004 tests in 96 files; app lint clean; scripts 22). Counts in that run:
+  core 208, storage 6, tokens 4, contracts 112, ai 33, design 31, web 276, db 114, worker 110, mobile
+  1,875 in 94 suites (with TB-2's).
+- **Merge:** `373a2ac` (`--no-ff`, main checkout on `main`), pushed. The CI runs on `373a2ac` and on
+  Track B's `dc115a8` were cancelled by newer pushes; the run on `dc115a8` showed the secret scan failing
+  on `infra/load/explain-studio-tc2.txt:125`, a Postgres plan line "Cache Key: <column>", because the
+  EXPLAIN allowlist in `.gitleaks.toml` allowed no digits in the file name. Fixed forward in `fa71e49`
+  (`explain-[a-z0-9-]+\.txt`). CI run 42073572375 on `fa71e49` green (lint, typecheck, test, build;
+  web smoke; AI evaluation; secret scan; workflows); images run 42073572312 green.
+- **Staging:** deployed after Track B's smoke (TB2.5 recorded it passed in `dab3e0b`). api, worker, web,
+  edge and edge-admin SUCCESS on `fa71e49`; migration 0028 applied by the api deploy of 22:35 IST
+  (`applied: 0028`); no seed 021; `/healthz` 200. The seed designs' `search_text` is filled by 0028
+  itself, so no rebuild was needed.
+- **Smoke** (guest, then test number 9000000004 signed in once; code and token never printed): three
+  pages of `GET /canvas/feed` gave 13 idea tiles and 47 design tiles with no photo twice;
+  `studio_category=living-rooms` returned 20 items, all designs of that category; `/studio/designs`
+  200; a design's detail 200; `POST /studio/search` with a word from a design's title found it (10
+  results); six digits 400 `VALIDATION_FAILED`; `GET /ideas` keeps its shape (`data`, `meta`,
+  `next_cursor`, no `kind`); `/admin/studio/designs` 401 without a staff session and 401 with a member
+  session; sign out 204. No staff account created; console checks on staging wait for TC2-Q2.
+- **Found in the smoke, backlog C-BL-03:** "pooja" and "mandir" find no design on staging. Search turns
+  them into the room chip "Pooja room" and filters on the photo's room, and the three pooja corner
+  samples are tagged as living rooms. The Studio category is not used as a room. Walk step F-010 uses
+  "kitchen" (8 results) instead. A fix (a room chip also matching a design in the matching Studio
+  category, or retagging the samples) is a product choice for a later Part.
+- **EAS Update** on channel preview, runtime 0.3.0, Android and iOS, from `fa71e49`: update group
+  `73d86913-8da7-47d1-95ed-ea874b7bc1c4`. No simulator.
+- **Walk:** `TATVA-DOCS/17-BUILD-ROADMAP/phases/WALK-TC2.md`, 18 steps (F-001 to F-018), steps F-015 to
+  F-017 marked "Needs your staff sign-in", and the tracker page "Tatva one feed walk",
+  https://claude.ai/artifact/NPYBkoc3RSMhMXwJ2CX11L (db, user, assets), which passed the probe mark
+  round trip (written, listed, deleted).
+- **Done:** main and staging carry TC-2, CI green, smoke passed, update `73d86913` and the walk link
+  recorded. Next: TC2.7 records, then the founder's walk.
