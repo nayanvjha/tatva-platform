@@ -462,7 +462,7 @@ Records every contract change with date and reason (08 §1.18).
 - `Measurement.on_site_confirmed` (optional): tape, laser and scan measurements are `site_verified` only
   with it; the API recomputes `state` on save (D-TB-03).
 
-## Unreleased (track B, part 2: room analysis on the fake adapter; version set at merge)
+## 0.41.0 (5 November 2026, room analysis on the fake adapter, Track B TB-2; version set at merge, D-TB-20)
 
 - `AiCapabilitiesSetting`: setting `ai.capabilities` with `room_analysis`, `design_brief`, `room_redesign`
   and `moodboard`, all false (seed 020, D-TB-10).
@@ -476,5 +476,9 @@ Records every contract change with date and reason (08 §1.18).
 - `AiRoute` type exported (TB2.2).
 - `POST /ai/room-photos` (TB2.2): body `RoomPhotoCheckRequest`, 200 `RoomPhotoCheck`; homeowner only; `ai_input` uploads
   through `POST /files` while `features.ai` and `ai.capabilities.room_analysis` are on.
+- `POST /ai/room-analysis` (TB2.3): body `CreateRoomAnalysis` (`file_id`, `accept_warnings`), needs a passed
+  intake check; `PATCH /ai/room-analysis/{runId}`: body `PatchRoomAnalysis`, corrections kept in
+  `output.user_edits`.
 - New schemas only; no existing response shape changes (D-FO-06). The AI routes (A24 and A25) are not in
-  the OpenAPI document yet: MB-8 never registered A24, so both are registered with the A25 routes.
+  the OpenAPI document yet: MB-8 never registered A24, and TB-2 did not register A25. Registering both is
+  a Track B follow-up (B-BL-03).
