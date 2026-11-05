@@ -194,6 +194,7 @@ describe('openapi', () => {
       '/studio/categories/{slug}',
       '/studio/designs',
       '/studio/designs/{id}',
+      '/studio/facets',
       '/studio/feed',
       '/studio/find',
       '/studio/library-designs/{id}',

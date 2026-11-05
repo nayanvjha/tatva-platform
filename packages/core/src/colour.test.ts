@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { deltaE, familyName, hexToLab, nearestFamily, type ColourFamily } from './colour';
+import {
+  colourFamilyShares,
+  deltaE,
+  familyName,
+  hexToLab,
+  nearestFamily,
+  type ColourFamily,
+} from './colour';
 
 // The boards palette cases (apps/api boards/palette.test.ts, MB-3-T08), moved unchanged (D-TC-69).
 const families: ColourFamily[] = [
@@ -28,5 +35,28 @@ describe('colour maths (D-TC-69)', () => {
     const withIds = families.map((f, i) => ({ ...f, id: `t${i}` }));
     expect(nearestFamily(hexToLab('#b0503a'), withIds)?.id).toBe('t2');
     expect(nearestFamily(hexToLab('#b0503a'), [])).toBeNull();
+  });
+});
+
+describe('colourFamilyShares (J-38, D-TC-69)', () => {
+  it('sums weights per nearest family, divides by the total and drops shares below the floor', () => {
+    const shares = colourFamilyShares(
+      [
+        { hex: '#ffffff', weight: 0.4 },
+        { hex: '#fafafa', weight: 0.2 },
+        { hex: '#b5543a', weight: 0.3 },
+        { hex: '#2f5d9e', weight: 0.1 },
+        { hex: 'nope', weight: 5 },
+        { hex: '#6f7358', weight: 0 },
+      ],
+      families,
+      0.25,
+    );
+    expect(shares.map((s) => [s.family.name, Number(s.share.toFixed(2))])).toEqual([
+      ['White', 0.6],
+      ['Terracotta red', 0.3],
+    ]);
+    expect(colourFamilyShares([], families, 0.25)).toEqual([]);
+    expect(colourFamilyShares([{ hex: '#ffffff', weight: 1 }], [], 0.25)).toEqual([]);
   });
 });

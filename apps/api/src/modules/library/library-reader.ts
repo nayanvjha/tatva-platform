@@ -85,7 +85,11 @@ export class LibraryReader {
    * room or the design's one-room Studio category (D-TC-62); text by word similarity on the design's
    * search text (threshold set by the caller for the transaction), scored as idea designs are.
    */
-  search(filters: LibraryReadFilters, text: string): SQL {
+  search(
+    filters: LibraryReadFilters,
+    text: string,
+    facets: ((file: SQL, text: SQL) => SQL) | null = null,
+  ): SQL {
     const category = filters.category ? sql`AND lc.slug = ${filters.category}` : sql``;
     const list = sql.join(
       filters.rooms.map((r) => sql`${r}`),
@@ -105,7 +109,18 @@ export class LibraryReader {
       SELECT le.design_id, le.published_at AS design_published_at, ${score} AS score
         FROM ${ELIGIBLE}
         JOIN studio_designs ld ON ld.id = le.design_id
-       WHERE TRUE ${category} ${rooms} ${match}`;
+       WHERE TRUE ${category} ${rooms} ${match}
+             ${facets ? facets(sql.raw('le.file_id'), sql.raw('ld.search_text')) : sql``}`;
+  }
+
+  /** The file and search text of every eligible design, optionally in one category (TC4.4 facets). */
+  files(category: string | null): SQL {
+    const where = category ? sql`AND lc.slug = ${category}` : sql``;
+    return sql`
+      SELECT le.file_id, ld.search_text AS text
+        FROM ${ELIGIBLE}
+        JOIN studio_designs ld ON ld.id = le.design_id
+       WHERE TRUE ${where}`;
   }
 
   /** The eligible designs with these ids, by id (an id that is not eligible is simply absent). */

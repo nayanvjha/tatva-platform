@@ -653,4 +653,8 @@ Search, categories and discovery across the Studio (TC-4b; D-TC-59 to D-TC-74). 
   `StudioSuggestList`), `GET /studio/search/popular` and `GET /studio/search/related`
   (`StudioRelatedQuery`; both answer `StudioChipList`), all in the OpenAPI document. Related answers
   400 `VALIDATION_FAILED` (rule `unknown`) for a well-formed key the dictionary does not know.
+- TC4.4 (6 November 2026): `GET /studio/facets` (`StudioFacetsQuery`, answer `StudioFacets`; 404
+  while `features.studio_facets` is off, 400 for an unknown category), in the OpenAPI document. With
+  the switch on, material and colour family chips sent to `POST /studio/find` filter instead of
+  joining the text; the request and answer shapes are unchanged.
 - Unchanged (D-FO-06): every existing response shape, including `StudioSearchResult` and `Chip`.

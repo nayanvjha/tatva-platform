@@ -12,11 +12,13 @@ import {
 } from '@nestjs/common';
 import {
   StudioDesignsQuery,
+  StudioFacetsQuery,
   StudioFindBody,
   StudioRelatedQuery,
   StudioSearchBody,
   StudioSuggestQuery,
   type StudioChipList,
+  type StudioFacets,
   type StudioSuggestList,
   type LibraryDesignDetail,
   type StudioCategoryList,
@@ -38,6 +40,7 @@ import { ZodPipe } from '../../common/validation/zod.pipe';
 import { ENV, type Env } from '../../config/env';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
+import { FacetsService } from './facets.service';
 import { SearchAidsService } from './search-aids.service';
 import { StudioService } from './studio.service';
 
@@ -100,6 +103,7 @@ export class StudioController {
   constructor(
     private readonly studio: StudioService,
     private readonly aids: SearchAidsService,
+    private readonly facets: FacetsService,
     private readonly limiter: RateLimitService,
     private readonly settings: SettingsService,
     @Inject(ENV) env: Env,
@@ -253,6 +257,18 @@ export class StudioController {
   ): Promise<StudioChipList> {
     if (req.actor?.kind !== 'user') await this.guestBucket(req);
     return this.aids.related(query.chips);
+  }
+
+  /** Material and colour facets (TC4.4, D-TC-69): 404 while `features.studio_facets` is off. */
+  @Get('facets')
+  @Access(OPTIONAL)
+  @RateLimit(L_STUDIO)
+  async facetOptions(
+    @Query(new ZodPipe(StudioFacetsQuery)) query: StudioFacetsQuery,
+    @Req() req: ActorRequest,
+  ): Promise<StudioFacets> {
+    if (req.actor?.kind !== 'user') await this.guestBucket(req);
+    return this.facets.facets(req.actor, query);
   }
 
   /**

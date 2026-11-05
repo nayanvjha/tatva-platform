@@ -47,6 +47,8 @@ import { IdeasService } from '../ideas/ideas.service';
 import { LibraryReader } from '../library/library-reader';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
+import { facetPredicate } from './facets.query';
+import { FacetsService } from './facets.service';
 import type { IdeaRow } from '../ideas/ideas.query';
 import {
   designsForPhotosQuery,
@@ -87,6 +89,7 @@ export class StudioService {
     private readonly ideaSearch: IdeasSearchService,
     private readonly library: LibraryReader,
     private readonly discovery: DiscoveryService,
+    private readonly facets: FacetsService,
   ) {
     this.cursorKey = env.DISCOVERY_CURSOR_KEY
       ? Buffer.from(env.DISCOVERY_CURSOR_KEY, 'base64')
@@ -413,10 +416,12 @@ export class StudioService {
       trade: of('trade')[0] ?? null,
       localities: unique(of('area')),
     };
-    // Tag chips do not filter while facets are off (TC4.4 adds the predicates); their names join
-    // the text, in chip order, as Studio search does.
+    // Tag chips join the text by name, in chip order, as Studio search does; while
+    // `features.studio_facets` is on, material and colour chips filter instead (TC4.4, D-TC-69).
+    const facets = await this.facets.resolve(chips);
+    const facetKinds = facets.on ? ['material', 'colour_family'] : [];
     const tagNames = chips
-      .filter((c) => !['room', 'style', 'trade', 'area'].includes(c.kind))
+      .filter((c) => !['room', 'style', 'trade', 'area', ...facetKinds].includes(c.kind))
       .map((c) => phraseForm(c.label));
     const residual = [extraction?.residual ?? '', ...overflow]
       .filter(Boolean)
@@ -425,7 +430,13 @@ export class StudioService {
       .trim();
     const text = [residual, ...tagNames].filter(Boolean).join(' ').slice(0, 100).trim();
 
-    const hash = inputHash({ scope: 'studio_find', s: 'designs', f: filters, t: text });
+    const hash = inputHash({
+      scope: 'studio_find',
+      s: 'designs',
+      f: filters,
+      t: text,
+      ...(facets.filter ? { x: facets.filter } : {}),
+    });
     let after: StudioSearchPosition | null = null;
     if (body.cursor) {
       const pos = decodeCursor(key, body.cursor, hash);
@@ -445,14 +456,18 @@ export class StudioService {
     const library =
       filters.styles.length > 0 || filters.trade || (filters.localities ?? []).length > 0
         ? null
-        : this.library.search({ category: filters.category, rooms: filters.rooms }, text);
+        : this.library.search(
+            { category: filters.category, rooms: filters.rooms },
+            text,
+            facets.filter ? (file, column) => facetPredicate(facets.filter, file, column) : null,
+          );
     const rows = await this.ideaSearch.read(cfg.statement_timeout_ms, async (tx) => {
       if (text) {
         await tx.execute(sql`SELECT set_config('pg_trgm.word_similarity_threshold', ${String(cfg.word_similarity_threshold)}, true),
                                     set_config('pg_trgm.similarity_threshold', ${String(cfg.similarity_threshold)}, true)`);
       }
       return (await tx.execute(
-        studioFindQuery(filters, viewer, library, text, after, limit),
+        studioFindQuery(filters, viewer, library, text, after, limit, facets.filter),
       )) as unknown as FindRow[];
     });
     const page = rows.slice(0, limit);

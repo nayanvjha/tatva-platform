@@ -1,6 +1,7 @@
 import type { RoomType } from '@tatva/contracts';
 import { sql, type SQL } from 'drizzle-orm';
 import { IDEA_COLUMNS, IDEA_JOINS, ideaConditions, type IdeaRow } from '../ideas/ideas.query';
+import { facetPredicate, type FacetFilter } from './facets.query';
 
 /**
  * Design Studio reads (28-DESIGN-STUDIO doc 09). A design is published, of the `idea` kind (the only
@@ -55,6 +56,8 @@ const ORDER = sql.raw('ORDER BY i.design_published_at DESC, i.design_id DESC');
  */
 export interface CandidateOptions {
   widenRooms?: boolean;
+  /** `POST /studio/find` only, while `features.studio_facets` is on (TC4.4, D-TC-69). */
+  facets?: FacetFilter | null;
 }
 
 /**
@@ -101,7 +104,8 @@ function candidates(
                           pairsOnly: false,
                         },
                         viewer,
-                      )} ${widen ? widenedRooms(filters.rooms) : sql``})`;
+                      )} ${widen ? widenedRooms(filters.rooms) : sql``}
+                      ${facetPredicate(options.facets, sql.raw('i.file_id'), sql.raw('d.search_text'))})`;
 }
 
 /**
@@ -314,7 +318,7 @@ export function studioIdeaDesignsQuery(ids: readonly string[], viewer: string | 
 // from `LibraryReader.search` (null when a style, trade or area chip is present: library designs
 // have none). Each branch yields `(kind, design_id, design_published_at, score)`; the keyset is
 // `(score, published_at, id)`, all descending, and `total` counts every match before the keyset.
-// Facet predicates (TC4.4) will join both branches; none are applied yet.
+// Facet predicates (TC4.4) join both branches, inside each kind's eligibility.
 // ---------------------------------------------------------------------------------------------
 
 export interface FindRow extends MixedRow {
@@ -342,6 +346,7 @@ export function studioFindQuery(
   text: string,
   after: StudioSearchPosition | null,
   limit: number,
+  facets: FacetFilter | null = null,
 ): SQL {
   const column = sql.raw('c.design_search_text');
   const libraryBranch = library
@@ -357,7 +362,7 @@ export function studioFindQuery(
       SELECT x.*, count(*) OVER () AS total
         FROM (SELECT 'idea'::text AS kind, c.design_id, c.design_published_at,
                      ${textScore(text, column)} AS score
-                FROM (${candidates(filters, viewer, null, { widenRooms: true })}) c
+                FROM (${candidates(filters, viewer, null, { widenRooms: true, facets })}) c
                WHERE TRUE ${textMatch(text, column)}
               ${libraryBranch}) x
     )
@@ -374,4 +379,22 @@ export function studioCategoryPageQuery(slug: string): SQL {
   return sql`
     SELECT id, slug::text AS slug, name, descriptor, to_json(room_types::text[]) AS rooms
       FROM studio_categories WHERE slug = ${slug} AND status = 'active'`;
+}
+
+/**
+ * The files and search texts of every eligible design of both kinds (TC4.4, D-TC-69), for the facet
+ * options: the idea branch is `candidates()` (with the viewer's blocks), the library branch the
+ * reader's `files(category)`. Rows `(file_id, text)`.
+ */
+export function studioEligibleFilesQuery(
+  category: string | null,
+  viewer: string | null,
+  library: SQL,
+): SQL {
+  return sql`
+    SELECT ei.file_id, c.design_search_text AS text
+      FROM (${candidates({ category, rooms: [], styles: [] }, viewer)}) c
+      JOIN ideas_eligible ei ON ei.idea_id = c.design_image_id
+    UNION ALL
+    SELECT l.file_id, l.text FROM (${library}) l`;
 }

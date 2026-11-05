@@ -46,3 +46,27 @@ export function nearestFamily<F extends ColourFamily>(lab: Lab, families: readon
 export function familyName(lab: Lab, families: readonly ColourFamily[]): string {
   return nearestFamily(lab, families)?.name ?? 'Colour';
 }
+
+/**
+ * Each colour family's share of a photo's measured colours (Track C Part 4, J-38, D-TC-69): every
+ * dominant colour's weight goes to its nearest family; shares are divided by the total weight and
+ * kept at or above `minShare`, largest first. Malformed hex or weightless colours are ignored.
+ */
+export function colourFamilyShares<F extends ColourFamily>(
+  colours: readonly { hex: string; weight: number }[],
+  families: readonly F[],
+  minShare: number,
+): { family: F; share: number }[] {
+  const valid = colours.filter((c) => /^#[0-9a-f]{6}$/i.test(c.hex) && c.weight > 0);
+  const total = valid.reduce((sum, c) => sum + c.weight, 0);
+  if (total <= 0 || families.length === 0) return [];
+  const sums = new Map<F, number>();
+  for (const c of valid) {
+    const family = nearestFamily(hexToLab(c.hex.toLowerCase()), families);
+    if (family) sums.set(family, (sums.get(family) ?? 0) + c.weight);
+  }
+  return [...sums.entries()]
+    .map(([family, weight]) => ({ family, share: Math.min(1, weight / total) }))
+    .filter((x) => x.share >= minShare && x.share > 0)
+    .sort((a, b) => b.share - a.share || a.family.name.localeCompare(b.family.name));
+}

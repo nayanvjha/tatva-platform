@@ -6,6 +6,8 @@ import {
   StudioDesignList,
   StudioDesignsQuery,
   StudioCategoryPage,
+  StudioFacets,
+  StudioFacetsQuery,
   StudioFeedList,
   StudioFindBody,
   StudioFindResult,
@@ -241,6 +243,25 @@ export function registerStudio(registry: OpenAPIRegistry, { error, requestIdHead
         'VALIDATION_FAILED (no key, a malformed key or a key the dictionary does not know)',
       ),
       404: error('Studio off'),
+      429: error('RATE_LIMITED'),
+    },
+  });
+
+  // TC4.4 (D-TC-69): material and colour facets behind features.studio_facets.
+  const facets = registry.register('StudioFacets', StudioFacets);
+  registry.registerPath({
+    method: 'get',
+    path: '/studio/facets',
+    operationId: 'listStudioFacets',
+    summary:
+      'Material and colour options among eligible designs, each with its basis (tagged, mentioned or measured); never from a model guess',
+    tags: ['Studio'],
+    security: optional,
+    request: { query: StudioFacetsQuery },
+    responses: {
+      200: ok('Facet groups (an empty group is omitted)', facets),
+      400: error('VALIDATION_FAILED (unknown category)'),
+      404: error('Studio off, or features.studio_facets off'),
       429: error('RATE_LIMITED'),
     },
   });

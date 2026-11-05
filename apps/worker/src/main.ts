@@ -24,6 +24,7 @@ import { DELETION_JOB, runDeletion } from './jobs/deletion';
 import { BOARD_EXPORT_SWEEP_JOB, runBoardExport, runBoardExportSweep } from './jobs/board-export';
 import { runFirstReplyStats } from './jobs/first-reply';
 import { ANALYTICS_RETENTION_JOB, runAnalyticsRetention } from './jobs/analytics-retention';
+import { runStudioColourFamilies, STUDIO_COLOUR_FAMILIES_JOB } from './jobs/studio-colour-families';
 import { runStudioSearchPopular, STUDIO_SEARCH_POPULAR_JOB } from './jobs/studio-search-popular';
 import { LEAD_ERASURE_JOB, runLeadErasure } from './jobs/lead-erasure';
 import { PURGE_JOB, runPurge } from './jobs/purge';
@@ -166,6 +167,8 @@ async function main(): Promise<void> {
     [ANALYTICS_RETENTION_JOB, SCHEDULE.daily],
     // TC-4b J-37: popular Studio search chips and chip pairs (D-TC-66, D-TC-67).
     [STUDIO_SEARCH_POPULAR_JOB, SCHEDULE.daily],
+    // TC-4b J-38: measured colour families for the colour facet (D-TC-69), whatever the switch.
+    [STUDIO_COLOUR_FAMILIES_JOB, SCHEDULE.hourly],
   ] as const) {
     await maintenance.upsertJobScheduler(
       name,
@@ -257,6 +260,11 @@ async function main(): Promise<void> {
       if (job.name === ANALYTICS_RETENTION_JOB) {
         const result = await runAnalyticsRetention(db.sql);
         log.info({ job: job.name, ...result }, 'analytics retention applied');
+        return result;
+      }
+      if (job.name === STUDIO_COLOUR_FAMILIES_JOB) {
+        const result = await runStudioColourFamilies(db.sql);
+        log.info({ job: job.name, ...result }, 'studio colour families measured');
         return result;
       }
       if (job.name === STUDIO_SEARCH_POPULAR_JOB) {
