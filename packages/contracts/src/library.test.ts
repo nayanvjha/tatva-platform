@@ -18,6 +18,11 @@ import {
   LIBRARY_IMPORT_LICENCES,
   LibraryImportRefusal,
   LibraryImportRequest,
+  LibraryAssetList,
+  LibraryBulkRequest,
+  LibraryBulkResult,
+  LibraryDuplicate,
+  LibraryDuplicateList,
 } from './library';
 import {
   LibraryDesign,
@@ -372,5 +377,85 @@ describe('the import request (TC3.4, D-TC-51)', () => {
     ]);
     expect(LibraryImportRefusal.options).toContain('production');
     expect(LibraryImportRefusal.options).toContain('licensed_content_off');
+  });
+});
+
+describe('bulk, duplicates and the list counts (TC3.5, D-TC-54, D-TC-55)', () => {
+  const ids = (n: number) =>
+    Array.from({ length: n }, (_, i) => `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`);
+  it('bulk takes 1 to 200 distinct ids and at least one change', () => {
+    expect(LibraryBulkRequest.parse({ ids: ids(200), to_status: 'rejected' }).ids).toHaveLength(
+      200,
+    );
+    expect(LibraryBulkRequest.safeParse({ ids: ids(201), to_status: 'rejected' }).success).toBe(
+      false,
+    );
+    expect(LibraryBulkRequest.safeParse({ ids: [], to_status: 'rejected' }).success).toBe(false);
+    expect(LibraryBulkRequest.safeParse({ ids: [uuid, uuid], to_status: 'rejected' }).success).toBe(
+      false,
+    );
+    expect(LibraryBulkRequest.safeParse({ ids: ids(1) }).success).toBe(false);
+    expect(LibraryBulkRequest.safeParse({ ids: ids(1), category_slug: 'Bad Slug' }).success).toBe(
+      false,
+    );
+    expect(LibraryBulkRequest.safeParse({ ids: ids(1), checklist: {} }).success).toBe(false);
+    const result = LibraryBulkResult.parse({
+      data: [
+        {
+          id: uuid,
+          ok: false,
+          status: null,
+          code: 'LIBRARY_TRANSITION_REFUSED',
+          missing: ['checklist'],
+        },
+      ],
+      done: 0,
+      refused: 1,
+    });
+    expect(result.refused).toBe(1);
+  });
+  it('a duplicate pair names its match and whether the mark holds approval', () => {
+    const pair = {
+      asset_id: uuid,
+      asset_status: 'under_review',
+      asset_title: null,
+      file_id: uuid,
+      other_kind: 'removed',
+      other_id: uuid,
+      other_asset_id: null,
+      match: 'near',
+      distance: 4,
+      marked: true,
+    };
+    expect(LibraryDuplicate.parse(pair).other_kind).toBe('removed');
+    expect(LibraryDuplicate.safeParse({ ...pair, distance: 65 }).success).toBe(false);
+    expect(LibraryDuplicate.safeParse({ ...pair, other_kind: 'post' }).success).toBe(false);
+    expect(LibraryDuplicateList.parse({ data: [pair], total: 1, page: 1 }).total).toBe(1);
+  });
+  it('the asset list carries a count for every status', () => {
+    const counts = Object.fromEntries(
+      [
+        'research_reference',
+        'awaiting_permission',
+        'permission_granted',
+        'licensed',
+        'uploaded',
+        'metadata_pending',
+        'under_review',
+        'approved',
+        'published',
+        'rejected',
+        'expired',
+        'takedown_requested',
+        'removed',
+      ].map((k) => [k, 0]),
+    );
+    expect(LibraryAssetList.parse({ data: [], total: 0, page: 1, counts }).counts.published).toBe(
+      0,
+    );
+    const { removed: _, ...short } = counts;
+    expect(LibraryAssetList.safeParse({ data: [], total: 0, page: 1, counts: short }).success).toBe(
+      false,
+    );
   });
 });

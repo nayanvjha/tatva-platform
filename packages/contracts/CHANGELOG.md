@@ -605,3 +605,11 @@ or later, D-TC-37).
   `LibraryImportStarted`, `LibraryImportRefusal` (the reasons J-36 and the route give), constant
   `LIBRARY_IMPORT_LICENCES` (the dry-run allowlist without the Tatva licences). Error code
   `LIBRARY_IMPORT_REFUSED` (409, `details.reason`) (D-TC-51).
+- TC3.5 (6 November 2026): `POST /admin/studio/library/assets/bulk` (Operations, reason C1;
+  `LibraryBulkRequest` with 1 to 200 distinct `ids` and a `category_slug` or a `to_status`; answer
+  `LibraryBulkResult` with one `LibraryBulkItem` per id), `POST /admin/studio/library/assets/{id}/clear-duplicate`
+  (Operations, reason C1; answer `LibraryAsset`) and `GET /admin/studio/library/duplicates`
+  (`LibraryDuplicatesQuery`; answer `LibraryDuplicateList` of `LibraryDuplicate` pairs, other kind
+  `LibraryDuplicateOther`), all in the OpenAPI document (D-TC-54, D-TC-55). `LibraryAssetList` gains
+  `counts`, one count per status under the other filters, for the console tabs (admin shape added in
+  TC3.2 on this branch, not yet released). No member shape changes.

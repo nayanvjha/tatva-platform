@@ -572,6 +572,46 @@ describe('J-12 library additions (D-TC-54)', () => {
     expect(held!.after.reasons).toContain('too_small');
   });
 
+  it('holds a re-upload of taken-down bytes and marks the asset so approval waits for staff (D-TC-53)', async () => {
+    await temp.sql`UPDATE settings SET value = value || '{"library_import_per_hour":100}'::jsonb WHERE key = 'limits.rate'`;
+    await externalSwitch(true);
+    let asset: { id: string; file_id: string } | undefined;
+    try {
+      const s = await source('licensed_provider', 'Fixture reupload');
+      const l = await licence(s);
+      const fixture = new FixtureProvider('fixture', [
+        item('again', await scene('kitchen', 2000, 1500)),
+      ]);
+      const { deps: d } = importDeps(new Map([['fixture reupload', fixture]]));
+      await runLibraryImport(d, run({ sourceId: s, licenceId: l }));
+      [asset] = await temp.sql<{ id: string; file_id: string }[]>`
+        SELECT id, file_id FROM library_assets WHERE source_id = ${s}`;
+    } finally {
+      await externalSwitch(false);
+    }
+    // The same bytes were taken down after the import stored them (a resolved removal request).
+    const [file] = await temp.sql<{ sha256: string }[]>`
+      SELECT sha256 FROM files WHERE id = ${asset!.file_id}`;
+    const [req] = await temp.sql<{ id: string }[]>`
+      INSERT INTO removal_requests (target_kind, target_id, kind, received_at, due_at, status,
+                                    acknowledged_at, resolved_at, resolution)
+      VALUES ('file', ${randomUUID()}, 'rights_holder', now(), now() + interval '1 day', 'resolved',
+              now(), now(), 'removed')
+      RETURNING id`;
+    await temp.sql`
+      INSERT INTO removed_fingerprints (sha256, removal_request_id) VALUES (${file!.sha256}, ${req!.id})`;
+    expect(await processFile(deps(), asset!.file_id)).toMatchObject({ moderation: 'flagged' });
+    const [held] = await temp.sql<{ after: { reasons: string[] } }[]>`
+      SELECT after FROM audit_log WHERE action = 'media.held_on_upload' AND entity_id = ${asset!.file_id}`;
+    expect(held!.after.reasons).toContain('removed_fingerprint');
+    // Staff approval approves the file, so the mark is what holds it: approve refuses `duplicate`.
+    const [fp] = await temp.sql<{ id: string }[]>`
+      SELECT id FROM removed_fingerprints WHERE removal_request_id = ${req!.id}`;
+    const [q] = await temp.sql<{ quality: { duplicate_of?: string } }[]>`
+      SELECT quality FROM library_assets WHERE id = ${asset!.id}`;
+    expect(q!.quality.duplicate_of).toBe(`removed:${fp!.id}`);
+  });
+
   it('compares a library file with library and portfolio files by pHash and marks the asset', async () => {
     await temp.sql`UPDATE settings SET value = value || '{"library_import_per_hour":100}'::jsonb WHERE key = 'limits.rate'`;
     await externalSwitch(true);

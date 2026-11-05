@@ -80,7 +80,7 @@ export interface RemoveResult {
   objects: number;
 }
 
-interface Encoded {
+export interface Encoded {
   sha256: string;
   width: number;
   height: number;
@@ -88,7 +88,7 @@ interface Encoded {
 }
 
 /** Encodes one photo with the shared derivative ladder (@tatva/storage), the same as J-12. */
-async function encodePhoto(bytes: Buffer): Promise<Encoded> {
+export async function encodePhoto(bytes: Buffer): Promise<Encoded> {
   const { data, info } = await sharp(bytes, { failOn: 'error', limitInputPixels: MAX_INPUT_PIXELS })
     .rotate()
     .removeAlpha()
@@ -124,8 +124,9 @@ class PhotoCache {
   }
 }
 
-const VARIANTS: readonly Variant[] = ['original', 'display', 'thumb', 'w800', 'w400'];
-const contentType = (v: Variant) => (v === 'w400' || v === 'w800' ? 'image/webp' : 'image/jpeg');
+export const VARIANTS: readonly Variant[] = ['original', 'display', 'thumb', 'w800', 'w400'];
+export const contentType = (v: Variant) =>
+  v === 'w400' || v === 'w800' ? 'image/webp' : 'image/jpeg';
 
 /**
  * Uploads one file's rungs to the private bucket and inserts its `files` row: clean, approved,

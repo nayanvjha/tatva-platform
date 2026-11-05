@@ -4,6 +4,7 @@ import {
   House,
   ImageIcon,
   LayoutGrid,
+  Library,
   Lightbulb,
   MapPin,
   Palette,
@@ -152,6 +153,15 @@ export const ADMIN_NAV: AdminNavGroup[] = [
         icon: Sofa,
         screen: 'ADM-14',
         phase: 'TC-2',
+        roles: ['ops', 'support'],
+      },
+      {
+        // TC-3 (TC3.5, D-TC-55): the content library, lean (ADM-30 to ADM-32); Phase 12 completes it.
+        href: '/studio/library',
+        label: 'Library',
+        icon: Library,
+        screen: 'ADM-30',
+        phase: 'TC-3',
         roles: ['ops', 'support'],
       },
     ],

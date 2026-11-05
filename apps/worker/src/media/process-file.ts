@@ -24,6 +24,7 @@ import type { RightsFields, RightsSourceKind } from '@tatva/core';
 import {
   holdCheck,
   libraryDuplicates,
+  libraryRemovedMatch,
   libraryTooSmall,
   type HoldCheck,
 } from '../content/fingerprint-hold';
@@ -250,7 +251,14 @@ export async function processFile(deps: MediaDeps, fileId: string): Promise<Proc
     }
   });
   if (features) await flagDuplicates(deps, file.id, features.phash);
-  if (file.purpose === LIBRARY) await libraryAfterProcess(deps, file.id, features?.phash ?? null);
+  if (file.purpose === LIBRARY) {
+    await libraryAfterProcess(
+      deps,
+      file.id,
+      features?.phash ?? null,
+      held?.reasons.includes('removed_fingerprint') ?? false,
+    );
+  }
   if (held?.hold) {
     await sql`
       INSERT INTO audit_log (actor_type, action, entity_type, entity_id, after)
@@ -318,13 +326,20 @@ export async function flagDuplicates(
  * TC3.4 (D-TC-54, D-TC-42): after J-12 a library file joins the duplicate comparison, and its asset
  * moves `uploaded` to `metadata_pending` when the graph allows (clean and large enough). A refused
  * move leaves the asset in `uploaded`; the hold reason is already in the audit log.
+ *
+ * TC3.5 (D-TC-53): a re-upload of taken-down content is marked `quality.duplicate_of =
+ * 'removed:{fingerprint id}'`, as the import marks it, so the approve move refuses it (`duplicate`)
+ * until staff clear the mark with a reason. The file's `flagged` verdict alone would not hold it,
+ * because staff approval approves the file.
  */
 async function libraryAfterProcess(
   deps: Pick<MediaDeps, 'sql' | 'log'>,
   fileId: string,
   phash: bigint | null,
+  removedFingerprint: boolean,
 ): Promise<void> {
   await libraryDuplicates(deps.sql, fileId, phash);
+  if (removedFingerprint) await libraryRemovedMatch(deps.sql, fileId, phash);
   const [asset] = await deps.sql<{ id: string; status: string }[]>`
     SELECT id, status::text AS status FROM library_assets WHERE file_id = ${fileId}`;
   if (!asset || asset.status !== 'uploaded') return;

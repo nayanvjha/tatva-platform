@@ -96,3 +96,32 @@ export async function libraryDuplicates(
             ${JSON.stringify({ matches: ids, asset_id: asset?.id ?? null })}::jsonb)`;
   return ids;
 }
+
+/**
+ * TC3.5 (D-TC-53): a library file that matches removed content (the `removed_fingerprint` hold)
+ * marks its asset `quality.duplicate_of = 'removed:{fingerprint id}'`, the form the import uses, so
+ * the approve move refuses it until staff clear the mark. Returns the fingerprint id, or null.
+ */
+export async function libraryRemovedMatch(
+  sql: Sql | TransactionSql,
+  fileId: string,
+  phash: bigint | null,
+): Promise<string | null> {
+  const ph = phash === null ? null : phash.toString();
+  const [match] = await sql<{ id: string }[]>`
+    SELECT rf.id FROM removed_fingerprints rf JOIN files f ON f.id = ${fileId}
+     WHERE (f.sha256 IS NOT NULL AND rf.sha256 = f.sha256)
+        OR (${ph}::bigint IS NOT NULL AND rf.phash IS NOT NULL
+            AND bit_count((rf.phash # ${ph}::bigint)::bit(64))
+                <= coalesce((SELECT (value #>> '{}')::int FROM settings
+                              WHERE key = 'media.phash_hamming_max'), 8))
+     ORDER BY (rf.sha256 = f.sha256) DESC, rf.created_at
+     LIMIT 1`;
+  if (!match) return null;
+  await sql`
+    UPDATE library_assets
+       SET quality = coalesce(quality, '{}'::jsonb)
+                     || ${JSON.stringify({ duplicate_of: `removed:${match.id}` })}::jsonb
+     WHERE file_id = ${fileId}`;
+  return match.id;
+}

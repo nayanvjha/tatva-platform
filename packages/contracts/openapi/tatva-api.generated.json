@@ -23091,12 +23091,70 @@
           "page": {
             "type": "integer",
             "minimum": 1
+          },
+          "counts": {
+            "type": "object",
+            "properties": {
+              "research_reference": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "awaiting_permission": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "permission_granted": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "licensed": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "uploaded": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "metadata_pending": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "under_review": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "approved": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "published": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "rejected": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "expired": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "takedown_requested": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "removed": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
           }
         },
         "required": [
           "data",
           "total",
-          "page"
+          "page",
+          "counts"
         ],
         "additionalProperties": false
       },
@@ -23861,6 +23919,188 @@
           "licence",
           "file",
           "events"
+        ],
+        "additionalProperties": false
+      },
+      "LibraryBulkResult": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "ok": {
+                  "type": "boolean"
+                },
+                "status": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "research_reference",
+                    "awaiting_permission",
+                    "permission_granted",
+                    "licensed",
+                    "uploaded",
+                    "metadata_pending",
+                    "under_review",
+                    "approved",
+                    "published",
+                    "rejected",
+                    "expired",
+                    "takedown_requested",
+                    "removed",
+                    null
+                  ]
+                },
+                "code": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "missing": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "ok",
+                "status",
+                "code",
+                "missing"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "done": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "refused": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "data",
+          "done",
+          "refused"
+        ],
+        "additionalProperties": false
+      },
+      "LibraryDuplicateList": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "asset_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "asset_status": {
+                  "type": "string",
+                  "enum": [
+                    "research_reference",
+                    "awaiting_permission",
+                    "permission_granted",
+                    "licensed",
+                    "uploaded",
+                    "metadata_pending",
+                    "under_review",
+                    "approved",
+                    "published",
+                    "rejected",
+                    "expired",
+                    "takedown_requested",
+                    "removed"
+                  ]
+                },
+                "asset_title": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "file_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "other_kind": {
+                  "type": "string",
+                  "enum": [
+                    "library",
+                    "portfolio",
+                    "removed"
+                  ]
+                },
+                "other_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "other_asset_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                },
+                "match": {
+                  "type": "string",
+                  "enum": [
+                    "exact",
+                    "near"
+                  ]
+                },
+                "distance": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 64
+                },
+                "marked": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "asset_id",
+                "asset_status",
+                "asset_title",
+                "file_id",
+                "other_kind",
+                "other_id",
+                "other_asset_id",
+                "match",
+                "distance",
+                "marked"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "data",
+          "total",
+          "page"
         ],
         "additionalProperties": false
       },
@@ -46345,6 +46585,451 @@
           },
           "409": {
             "description": "LIBRARY_TRANSITION_REFUSED with details.missing",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/studio/library/assets/bulk": {
+      "post": {
+        "operationId": "bulkLibraryAssets",
+        "summary": "A category or status move on up to 200 assets, one transaction each (Operations, reason C1); a move needing a new licence is refused per id",
+        "tags": [
+          "Admin Studio"
+        ],
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "x-action-reason",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "minItems": 1,
+                    "maxItems": 200
+                  },
+                  "category_slug": {
+                    "type": "string",
+                    "maxLength": 60,
+                    "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+                  },
+                  "to_status": {
+                    "type": "string",
+                    "enum": [
+                      "research_reference",
+                      "awaiting_permission",
+                      "permission_granted",
+                      "licensed",
+                      "uploaded",
+                      "metadata_pending",
+                      "under_review",
+                      "approved",
+                      "published",
+                      "rejected",
+                      "expired",
+                      "takedown_requested",
+                      "removed"
+                    ]
+                  }
+                },
+                "required": [
+                  "ids"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "One result per id",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryBulkResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED (also a missing X-Action-Reason)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No staff session, or it ended",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "STAFF_ROLE_REQUIRED or CSRF_REJECTED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "STUDIO_CATEGORY_NOT_FOUND",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/studio/library/assets/{id}/clear-duplicate": {
+      "post": {
+        "operationId": "clearLibraryDuplicate",
+        "summary": "Clear the duplicate mark that holds approval; what it pointed at is kept on the asset (Operations, reason C1)",
+        "tags": [
+          "Admin Studio"
+        ],
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "x-action-reason",
+            "in": "header"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The asset",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryAsset"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED (also a missing X-Action-Reason)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No staff session, or it ended",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "STAFF_ROLE_REQUIRED or CSRF_REJECTED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "LIBRARY_ASSET_NOT_FOUND",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "INVALID_STATE (not marked, or removed or rejected)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/studio/library/duplicates": {
+      "get": {
+        "operationId": "listLibraryDuplicates",
+        "summary": "sha256 and pHash pairs between library files and library files, portfolio files or removed content",
+        "tags": [
+          "Admin Studio"
+        ],
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1000,
+              "default": 1
+            },
+            "required": false,
+            "name": "page",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of pairs",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryDuplicateList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No staff session, or it ended",
             "headers": {
               "X-Request-Id": {
                 "schema": {

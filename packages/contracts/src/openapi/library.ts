@@ -8,6 +8,10 @@ import {
   LibraryAssetDetail,
   LibraryAssetList,
   LibraryAssetsQuery,
+  LibraryBulkRequest,
+  LibraryBulkResult,
+  LibraryDuplicateList,
+  LibraryDuplicatesQuery,
   LibraryImportRequest,
   LibraryImportStarted,
   LibraryLicence,
@@ -254,6 +258,51 @@ export function registerLibrary(registry: OpenAPIRegistry, { error, requestIdHea
       404: error('LIBRARY_ASSET_NOT_FOUND'),
       409: error('LIBRARY_TRANSITION_REFUSED with details.missing'),
     },
+  });
+  // TC3.5 (D-TC-54, D-TC-55): bulk moves, the duplicate mark and the duplicates list.
+  const bulk = registry.register('LibraryBulkResult', LibraryBulkResult);
+  registry.registerPath({
+    method: 'post',
+    path: `${base}/assets/bulk`,
+    operationId: 'bulkLibraryAssets',
+    summary:
+      'A category or status move on up to 200 assets, one transaction each (Operations, reason C1); a move needing a new licence is refused per id',
+    tags,
+    security: staff,
+    request: { headers: actionReason, body: json(LibraryBulkRequest) },
+    responses: {
+      200: ok('One result per id', bulk),
+      ...write,
+      404: error('STUDIO_CATEGORY_NOT_FOUND'),
+    },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: `${base}/assets/{id}/clear-duplicate`,
+    operationId: 'clearLibraryDuplicate',
+    summary:
+      'Clear the duplicate mark that holds approval; what it pointed at is kept on the asset (Operations, reason C1)',
+    tags,
+    security: staff,
+    request: { params, headers: actionReason },
+    responses: {
+      200: ok('The asset', asset),
+      ...write,
+      404: error('LIBRARY_ASSET_NOT_FOUND'),
+      409: error('INVALID_STATE (not marked, or removed or rejected)'),
+    },
+  });
+  const duplicates = registry.register('LibraryDuplicateList', LibraryDuplicateList);
+  registry.registerPath({
+    method: 'get',
+    path: `${base}/duplicates`,
+    operationId: 'listLibraryDuplicates',
+    summary:
+      'sha256 and pHash pairs between library files and library files, portfolio files or removed content',
+    tags,
+    security: staff,
+    request: { query: LibraryDuplicatesQuery },
+    responses: { 200: ok('A page of pairs', duplicates), ...read },
   });
   // TC3.4 (D-TC-51): the import job J-36, super admin only, fixture adapter only in this Part.
   const started = registry.register('LibraryImportStarted', LibraryImportStarted);

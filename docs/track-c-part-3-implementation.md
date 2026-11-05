@@ -171,3 +171,45 @@ Worker jobs for expiry, review and import, on `track-c/tc3-content-library`. Not
 - The pace counts the runs in the last hour that were not refused.
 
 **Left for TC3.5:** the removal hooks (`takedown_requested`, `removed`, rejection restore), bulk, the duplicates route (and a way for staff to clear `quality.duplicate_of`), the console pages ADM-30 to ADM-32 with the import form, and the staging pilot.
+
+## For phase TC3.5 (6 Nov 2026)
+
+Remaining admin routes, takedown, the lean console and the staging pilot, on `track-c/tc3-content-library`. Nothing pushed, merged or deployed. No migration, seed or setting changed. **The full `pnpm check` (step 3) was not run in this session: the founder runs it.** Only the touched packages' tests, typecheck and lint ran, plus the named api suites.
+
+**Routes added (3; staff routes now 85):**
+
+| Method | Path | Roles, reason |
+|---|---|---|
+| POST | `/admin/studio/library/assets/bulk` | ops, super_admin; C1 |
+| POST | `/admin/studio/library/assets/:id/clear-duplicate` | ops, super_admin; C1 |
+| GET | `/admin/studio/library/duplicates` | every staff role |
+
+The `assets` list filters (status, channel, source, category, expiring within n days) and paging were already built in TC3.2; the list now also answers `counts` per status. Audit actions added: `library.bulk`, `library.duplicate_clear`.
+
+**Takedown (D-TC-53):** `api/src/modules/library/library-ops.service.ts` holds the hooks, called by `admin-content/content-ops.service.ts` inside its own transactions. Opening a removal request on a published library file moves the asset to `takedown_requested` (system move) and hides its design at once, so it leaves the feed, detail, related and the public image route. Resolving `removed` moves the asset to `removed` (with `removed_at`) before the existing `killFile`, which marks the file removed, fingerprints it and queues the purge; the original stays private. A rejection or withdrawal puts it back to `published` when every publish rule holds. The asset's moves show in the `removal.create` and `removal.resolve` audit rows.
+
+**Console (apps/web):** ADM-30 `/studio/library` (assets with 14 status tabs and counts, a Duplicates view, skeleton rows, per-tab empty lines, load failure with retry, Add asset); ADM-31 `/studio/library/[id]` (photo behind an audited signed link, or a reference URL as plain text; rights panel; details form; upload; the moves `LIBRARY_EDGES` allows, with refusals item by item; re-link; clear the duplicate mark; history); ADM-32 `/studio/library/sources` (sources and licences tables, create forms, licence date edits, the Super admin import form). Nav: "Library" after "Studio" in Platform, screen ADM-30; the rail now marks only the deepest matching section. Screen ids come from `COMMUNITY_SCREENS`.
+
+**Pilot:** `packages/db/src/sample-content/library-pilot.ts`, CLI `cli.js library-pilot` (command in `docs/deploy.md`).
+
+**Tests (by addition against the TC3.4 counts; the full suites were not run except where named):**
+- api: new `test/library-takedown.e2e.test.ts` (13), so 1,122 against 1,109. Ran green: library-takedown, library, studio-library, route-coverage, admin-rbac-matrix (85), event-coverage, admin-audit-coverage, mb6-content (existing removal tests unchanged), admin-files, ai-intake.
+- contracts 177 (174 plus 3); OpenAPI regenerated.
+- db 151 (131 plus 20); full db suite ran.
+- worker 123 (122 plus 1); full worker suite ran.
+- web vitest 296 (276 plus 20); Playwright `e2e/library.spec.ts` 6 cases on desktop and mobile (12 runs) and `studio.spec.ts` green against a local production build and the stub API.
+- Typecheck and lint clean in api, worker, web, contracts and db; token lint clean.
+
+**Where the build departs from the plan**
+- Bulk takes `category_slug` (as `PATCH assets/:id`), not `category`, and answers `{data, done, refused}`. Any `under_review` move except from `metadata_pending` is refused per id as `licence_change`; approve is refused as `checklist`.
+- New route `clear-duplicate` (not in the plan) so staff can clear a duplicate mark; the old mark is kept as `quality.duplicate_cleared`.
+- `LibraryAssetList` gains `counts` (admin shape, unreleased) for the status tabs.
+- A removal resolved `removed` on an asset still `under_review` or `approved` moves it to `rejected`; earlier statuses are left (the file is removed, so publish refuses `file_removed`).
+- A rejection that cannot restore (for example the licence ended meanwhile) leaves the asset in `takedown_requested`; the missing items go into the audit row.
+- Restoring after a rejection sets a new `published_at`, so the design returns at the top of the feed.
+- J-12 gap fixed: a library re-upload matching a removed fingerprint was flagged but still moved on, and staff approval would have approved the file. J-12 now also marks the asset `quality.duplicate_of = 'removed:{fingerprint id}'` (the import's form), so approve refuses `duplicate`.
+- Every staff role may view a library file through `GET /admin/files/:id` (audited with the access reason); before, only held files were viewable, so ADM-31 could not show an approved photo.
+- Bulk select, scheduled publishing and analytics stay for Phase 12; bulk is API only.
+- The pilot guard checks the console and public hosts (`ADMIN_ORIGINS`, `PUBLIC_WEB_URL`) and `RAILWAY_ENVIRONMENT_NAME` as well as `APP_ENV`. It copies the sample photo `balcony-plants-view` (1,600 px long edge, the editorial minimum) from the repo, not from a staging sample file.
+
+**Left for TC3.6:** run `pnpm check` alone and record each package's count; confirm the staging `ADMIN_ORIGINS` and `PUBLIC_WEB_URL` hosts match the pilot guard before running the pilot; rebase, version (0.45.0 or later), merge, deploy, the pilot run, smoke, EAS update and the walk.

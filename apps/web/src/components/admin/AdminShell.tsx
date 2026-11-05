@@ -13,7 +13,7 @@ import { Button } from '../ui/Button';
 import { Banner } from '../ui/Status';
 import { ToastProvider } from '../ui/Toast';
 import styles from './admin-shell.module.css';
-import { navFor, type AdminNavItem } from './nav';
+import { ADMIN_NAV, navFor, type AdminNavItem } from './nav';
 import { IdleWarning } from './IdleWarning';
 import { OfflineBanner } from './OfflineBanner';
 
@@ -59,9 +59,18 @@ export function badgeName(label: string, q: { count: number; late: number }) {
 
 /** The rail item for a path: exact for Today, by section for the rest (/categories/abc). */
 export function isCurrent(item: AdminNavItem, pathname: string) {
-  return item.href === '/'
-    ? pathname === '/'
-    : pathname === item.href || pathname.startsWith(`${item.href}/`);
+  const under = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
+  if (item.href === '/') return pathname === '/';
+  // A nested section (Studio, then Library under it) marks only the deepest match (TC3.5).
+  return (
+    under(item.href) &&
+    !ADMIN_NAV.some((g) =>
+      g.items.some(
+        (o) =>
+          o.href.length > item.href.length && o.href.startsWith(`${item.href}/`) && under(o.href),
+      ),
+    )
+  );
 }
 
 /**

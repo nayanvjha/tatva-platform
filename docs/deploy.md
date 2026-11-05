@@ -106,6 +106,16 @@ Set in Railway (sealed for secrets). Use variable references for anything Railwa
 - **J-36 `j36-library-import`.** On demand from `POST /api/v1/admin/studio/library/import` (super admin, `X-Action-Reason`), one attempt, on `maintenance`. It refuses in production (`APP_ENV`, `RAILWAY_ENVIRONMENT_NAME` or `NODE_ENV`) and while `features.licensed_content` is off, on every environment in this Part. No real provider adapter exists and none is wired, so a run that passes the other gates ends `no_adapter`; each run writes one `library.import_run` audit row. Cap `library.import.max_per_run`, pace `limits.rate.library_import_per_hour` (both PROPOSED).
 - **Provider keys: staging and local only, and not set.** `PIXABAY_API_KEY` and `OPENVERSE_TOKEN` are the names the licence dry run reads (`scripts/content/licence-dry-run.mjs`). No service reads them in this Part; do not set them on any Railway service, and never on production.
 
+### Staging library pilot (Track C Part 3, TC3.5; D-TC-56)
+
+`cli.js library-pilot` publishes one Tatva-owned test design so the walk shows the "Tatva editorial" label and the attribution footer without a staff sign-in. Run it once after the deploy that carries 0030, 0031 and seed 023, on the staging `api` service, as the migration owner (the same login the pre-deploy command uses):
+
+```sh
+railway ssh --service api --environment staging -- sh -c 'DATABASE_URL=$MIGRATE_DATABASE_URL node node_modules/@tatva/db/dist/cli.js library-pilot'
+```
+
+It refuses before any read or write unless `APP_ENV=staging`, `RAILWAY_ENVIRONMENT_NAME=staging`, every host in `ADMIN_ORIGINS` is `edge-admin-staging-990c.up.railway.app` and `PUBLIC_WEB_URL`, when set, is `edge-staging-32ac.up.railway.app`. It makes the source "Tatva editorial", a `tatva-assignment` licence with the attribution text "Photo for Tatva (staging test image)", and one asset (`provider_asset_id = staging-pilot-1`) over a holder-owned copy of the repo's sample photo `balcony-plants-view`, then walks the core graph to `published` as the system actor with a reason on each move; the design is `is_seed`. It reads the photo from the image, never fetches anything and prints only row ids and counts. A second run changes nothing. Rollback: move the asset to `removed` in the console (Studio, Library), which hides its design.
+
 ## Staff CLI (P14 7.5; MVP-D-110, MVP-D-119)
 
 Functions without a console screen run as audited commands in the `api` service (locally: `pnpm --filter @tatva/api data:list ...` after a build). Every command takes `--by <staff email or id>` (an active staff member with the role shown) and, where shown, `--reason "<text>"` (C2 means at least 10 characters). Each prints a plain result; a refusal prints `CODE: message` and exits 1. Nothing personal is printed.

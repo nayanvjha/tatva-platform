@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
+  LibraryAssetStatus,
   RightsRecord,
   type CreateFileResult,
   type CreateLibraryAsset,
@@ -8,7 +9,6 @@ import {
   type LibraryAssetFile,
   type LibraryAssetList,
   type LibraryAssetsQuery,
-  type LibraryAssetStatus,
   type LibraryChecklist,
   type LibraryUploadRequest,
   type UpdateLibraryAsset,
@@ -147,6 +147,19 @@ export class LibraryAssetsService {
     return row;
   }
 
+  /** The asset row locked in the caller's transaction (bulk moves, removal hooks). */
+  lockedRow(tx: Tx, id: string): Promise<AssetRow> {
+    return this.row(tx, id, true);
+  }
+
+  /** The asset over a file, locked; null when the file is not a library file. */
+  async lockedByFile(tx: Tx, fileId: string): Promise<AssetRow | null> {
+    const [row] = (await tx.execute(sql`
+      SELECT ${ASSET_COLUMNS} FROM library_assets a WHERE a.file_id = ${fileId}
+         FOR UPDATE`)) as unknown as AssetRow[];
+    return row ?? null;
+  }
+
   private async event(
     tx: Tx,
     assetId: string,
@@ -169,26 +182,37 @@ export class LibraryAssetsService {
   // ------------------------------------------------------------------------------------------
 
   async list(query: LibraryAssetsQuery): Promise<LibraryAssetList> {
-    const where = sql`
-      (${query.status ?? null}::library_asset_status IS NULL OR a.status = ${query.status ?? null}::library_asset_status)
-      AND (${query.channel ?? null}::content_channel IS NULL OR s.channel = ${query.channel ?? null}::content_channel)
+    // Every filter but the status one, so the tab counts (ADM-30) agree with the other filters.
+    const filters = sql`
+      (${query.channel ?? null}::content_channel IS NULL OR s.channel = ${query.channel ?? null}::content_channel)
       AND (${query.source_id ?? null}::uuid IS NULL OR a.source_id = ${query.source_id ?? null})
       AND (${query.category ?? null}::citext IS NULL OR c.slug = ${query.category ?? null}::citext)
       AND (${query.expiring_days ?? null}::int IS NULL OR (a.status = 'published' AND (
             a.expires_at <= now() + make_interval(days => ${query.expiring_days ?? 0})
          OR l.expires_at <= now() + make_interval(days => ${query.expiring_days ?? 0}))))`;
+    const where = sql`
+      (${query.status ?? null}::library_asset_status IS NULL OR a.status = ${query.status ?? null}::library_asset_status)
+      AND ${filters}`;
     const from = sql`library_assets a
       LEFT JOIN content_sources s ON s.id = a.source_id
       LEFT JOIN content_licences l ON l.id = a.licence_id
       LEFT JOIN studio_categories c ON c.id = a.category_id`;
-    const [count] = (await this.db.db.execute(
-      sql`SELECT count(*)::int AS n FROM ${from} WHERE ${where}`,
-    )) as unknown as { n: number }[];
+    const grouped = (await this.db.db.execute(sql`
+      SELECT a.status::text AS status, count(*)::int AS n FROM ${from} WHERE ${filters}
+       GROUP BY a.status`)) as unknown as { status: LibraryAssetStatus; n: number }[];
+    const counts = Object.fromEntries(
+      LibraryAssetStatus.options.map((s) => [s, 0]),
+    ) as LibraryAssetList['counts'];
+    for (const g of grouped) counts[g.status] = Number(g.n);
+    const total =
+      query.status === undefined
+        ? Object.values(counts).reduce((a, b) => a + b, 0)
+        : counts[query.status];
     const rows = (await this.db.db.execute(sql`
       SELECT ${ASSET_COLUMNS} FROM ${from} WHERE ${where}
        ORDER BY a.updated_at DESC, a.id DESC
        LIMIT ${PAGE} OFFSET ${(query.page - 1) * PAGE}`)) as unknown as AssetRow[];
-    return { data: rows.map(toAsset), total: Number(count?.n ?? 0), page: query.page };
+    return { data: rows.map(toAsset), total, page: query.page, counts };
   }
 
   async detail(id: string): Promise<LibraryAssetDetail> {

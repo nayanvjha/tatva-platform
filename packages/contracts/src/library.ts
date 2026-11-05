@@ -356,11 +356,16 @@ export const LibraryAssetsQuery = z
   .strict();
 export type LibraryAssetsQuery = z.infer<typeof LibraryAssetsQuery>;
 
+/**
+ * A page of assets. `counts` (TC3.5) holds every status's count under the same filters except
+ * `status`, so the console's status tabs show their numbers (ADM-30).
+ */
 export const LibraryAssetList = z
   .object({
     data: z.array(LibraryAsset),
     total: z.number().int().min(0),
     page: z.number().int().min(1),
+    counts: z.record(LibraryAssetStatus, z.number().int().min(0)),
   })
   .strict();
 export type LibraryAssetList = z.infer<typeof LibraryAssetList>;
@@ -489,3 +494,84 @@ export type LibraryImportRequest = z.infer<typeof LibraryImportRequest>;
 /** 202: the run was queued; its result is the `library.import_run` audit row. */
 export const LibraryImportStarted = z.object({ run_id: id }).strict();
 export type LibraryImportStarted = z.infer<typeof LibraryImportStarted>;
+
+// ---------------------------------------------------------------------------------------------
+// Bulk moves, duplicates and the duplicate mark (TC3.5; D-TC-55, D-TC-54). Admin realm only.
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * `POST /admin/studio/library/assets/bulk` (Operations, reason C1): a category or a status move on
+ * up to 200 assets, each in its own transaction along the same graph as one move. A move that
+ * needs a new licence (a re-link) or the approve checklist is refused for that id; the rest go on.
+ */
+export const LibraryBulkRequest = z
+  .object({
+    ids: z
+      .array(id)
+      .min(1)
+      .max(200)
+      .refine((ids) => new Set(ids).size === ids.length, 'duplicate_ids'),
+    category_slug: slug.optional(),
+    to_status: LibraryAssetStatus.optional(),
+  })
+  .strict()
+  .refine((b) => b.category_slug !== undefined || b.to_status !== undefined, 'empty_bulk');
+export type LibraryBulkRequest = z.infer<typeof LibraryBulkRequest>;
+
+/** One id's result: its status after the request, or the error code and missing items. */
+export const LibraryBulkItem = z
+  .object({
+    id,
+    ok: z.boolean(),
+    status: LibraryAssetStatus.nullable(),
+    code: z.string().nullable(),
+    missing: z.array(z.string()),
+  })
+  .strict();
+export type LibraryBulkItem = z.infer<typeof LibraryBulkItem>;
+
+export const LibraryBulkResult = z
+  .object({
+    data: z.array(LibraryBulkItem),
+    done: z.number().int().min(0),
+    refused: z.number().int().min(0),
+  })
+  .strict();
+export type LibraryBulkResult = z.infer<typeof LibraryBulkResult>;
+
+/** What a library file matched: another library file, a portfolio file or removed content. */
+export const LibraryDuplicateOther = z.enum(['library', 'portfolio', 'removed']);
+export type LibraryDuplicateOther = z.infer<typeof LibraryDuplicateOther>;
+
+/**
+ * One pair from `GET /admin/studio/library/duplicates`: `exact` is the same sha256, `near` a pHash
+ * within `media.phash_hamming_max` bits. `other_id` is the other file, or the removed fingerprint.
+ * `marked` says the asset carries `quality.duplicate_of`, which holds the approve move.
+ */
+export const LibraryDuplicate = z
+  .object({
+    asset_id: id,
+    asset_status: LibraryAssetStatus,
+    asset_title: z.string().nullable(),
+    file_id: id,
+    other_kind: LibraryDuplicateOther,
+    other_id: id,
+    other_asset_id: id.nullable(),
+    match: z.enum(['exact', 'near']),
+    distance: z.number().int().min(0).max(64),
+    marked: z.boolean(),
+  })
+  .strict();
+export type LibraryDuplicate = z.infer<typeof LibraryDuplicate>;
+
+export const LibraryDuplicatesQuery = z.object({ page }).strict();
+export type LibraryDuplicatesQuery = z.infer<typeof LibraryDuplicatesQuery>;
+
+export const LibraryDuplicateList = z
+  .object({
+    data: z.array(LibraryDuplicate),
+    total: z.number().int().min(0),
+    page: z.number().int().min(1),
+  })
+  .strict();
+export type LibraryDuplicateList = z.infer<typeof LibraryDuplicateList>;

@@ -14,6 +14,8 @@ import {
   CreateLibraryLicence,
   CreateLibrarySource,
   LibraryAssetsQuery,
+  LibraryBulkRequest,
+  LibraryDuplicatesQuery,
   LibraryImportRequest,
   LibraryLicencesQuery,
   LibraryRelinkRequest,
@@ -26,6 +28,8 @@ import {
   type LibraryAsset,
   type LibraryAssetDetail,
   type LibraryAssetList,
+  type LibraryBulkResult,
+  type LibraryDuplicateList,
   type LibraryImportStarted,
   type LibraryLicence,
   type LibraryLicenceList,
@@ -40,6 +44,7 @@ import { ActionReason } from '../../common/http/action-reason';
 import { ZodPipe } from '../../common/validation/zod.pipe';
 import { LibraryAssetsService } from './library-assets.service';
 import { LibraryImportService } from './library-import.service';
+import { LibraryOpsService } from './library-ops.service';
 import { LibraryRecordsService } from './library-records.service';
 import { LibraryService } from './library.service';
 
@@ -72,6 +77,7 @@ export class LibraryAdminController {
     private readonly records: LibraryRecordsService,
     private readonly assets: LibraryAssetsService,
     private readonly imports: LibraryImportService,
+    private readonly ops: LibraryOpsService,
   ) {}
 
   @Get('status')
@@ -163,6 +169,22 @@ export class LibraryAdminController {
     return this.assets.create(staff, body, reason);
   }
 
+  /**
+   * Bulk category and status moves (TC3.5, D-TC-55): at most 200 ids, one transaction each, the
+   * same graph as one move. A move needing a new licence is refused per id. Declared before
+   * `assets/:id` so the path is never read as an id.
+   */
+  @Post('assets/bulk')
+  @HttpCode(200)
+  @Access({ realm: 'admin', auth: 'staff', staffRoles: OPS })
+  bulk(
+    @CurrentStaff() staff: StaffActor,
+    @ActionReason('C1') reason: string,
+    @Body(new ZodPipe(LibraryBulkRequest)) body: LibraryBulkRequest,
+  ): Promise<LibraryBulkResult> {
+    return this.ops.bulk(staff, body, reason);
+  }
+
   @Get('assets/:id')
   @Access({ realm: 'admin', auth: 'staff', staffRoles: ALL })
   detail(@Param('id', assetId) id: string): Promise<LibraryAssetDetail> {
@@ -225,6 +247,29 @@ export class LibraryAdminController {
     @Body(new ZodPipe(LibraryTransitionRequest)) body: LibraryTransitionRequest,
   ): Promise<LibraryAsset> {
     return this.assets.transition(staff, id, body.to_status, body.checklist, reason);
+  }
+
+  /** Staff decide a suspected duplicate is not one: the mark that holds approval is cleared. */
+  @Post('assets/:id/clear-duplicate')
+  @HttpCode(200)
+  @Access({ realm: 'admin', auth: 'staff', staffRoles: OPS })
+  clearDuplicate(
+    @CurrentStaff() staff: StaffActor,
+    @Param('id', assetId) id: string,
+    @ActionReason('C1') reason: string,
+  ): Promise<LibraryAsset> {
+    return this.ops.clearDuplicate(staff, id, reason);
+  }
+
+  // Duplicates (TC3.5) -----------------------------------------------------------------------
+
+  /** sha256 and pHash pairs across library files, portfolio files and removed fingerprints. */
+  @Get('duplicates')
+  @Access({ realm: 'admin', auth: 'staff', staffRoles: ALL })
+  duplicates(
+    @Query(new ZodPipe(LibraryDuplicatesQuery)) query: LibraryDuplicatesQuery,
+  ): Promise<LibraryDuplicateList> {
+    return this.ops.duplicates(query);
   }
 
   // Import (TC3.4) ---------------------------------------------------------------------------

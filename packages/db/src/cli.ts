@@ -4,7 +4,7 @@ import { ensureLoginRoles, runtimeRolesFromEnv } from './roles';
 import { applyStagingFeatures, sampleContentMode } from './sample-content/staging';
 
 /**
- * `node dist/cli.js migrate|seed|status|roles`. `roles` creates or updates the runtime logins
+ * `node dist/cli.js migrate|seed|status|roles|library-pilot`. `roles` creates or updates the runtime logins
  * from TATVA_API_DB_PASSWORD and TATVA_WORKER_DB_PASSWORD (D-RW-05). Reads DATABASE_URL (the migration owner in
  * deployed environments; CI runs `migrate` before the application deploys).
  *
@@ -13,6 +13,12 @@ import { applyStagingFeatures, sampleContentMode } from './sample-content/stagin
  * (`features.ai` and `ai.capabilities.*` only while every AI route is fake, D-TB-17), and `SAMPLE_CONTENT=on` writes the labelled sample professionals (idempotent, safe
  * on every deploy) or `SAMPLE_CONTENT=remove` removes them. Anywhere else both variables are ignored
  * with a warning, so a stray variable can never write samples into development or production.
+ *
+ * `library-pilot` (TC3.5, D-TC-56) publishes the one Tatva-owned test design on staging. Run it on
+ * the staging api service as the migration owner, as the pre-deploy command does
+ * (`railway ssh --service api --environment staging -- sh -c 'DATABASE_URL=$MIGRATE_DATABASE_URL
+ * node node_modules/@tatva/db/dist/cli.js library-pilot'`); everywhere else it refuses before any
+ * write. It prints row ids and counts only.
  */
 async function main(): Promise<void> {
   const command = process.argv[2];
@@ -35,12 +41,20 @@ async function main(): Promise<void> {
     } else if (command === 'roles') {
       const done = await ensureLoginRoles(handle.sql, runtimeRolesFromEnv(process.env));
       process.stdout.write(`roles: ${done.join(', ')}\n`);
+    } else if (command === 'library-pilot') {
+      // TC3.5 (D-TC-56): staging only; the guard refuses every other environment and host.
+      const { Storage, readStorageEnv } = await import('@tatva/storage');
+      const { runLibraryPilot } = await import('./sample-content/library-pilot.js');
+      const r = await runLibraryPilot(handle.sql, new Storage(readStorageEnv(process.env)));
+      process.stdout.write(
+        `library pilot: asset ${r.assetId} ${r.status}${r.designId ? `, design ${r.designId}` : ''}; ${r.created ? 'created' : 'already there'}, ${r.moves.length} moves\n`,
+      );
     } else if (command === 'status') {
       for (const m of await status(handle.sql)) {
         process.stdout.write(`${m.applied ? 'applied' : 'pending'}  ${m.version}_${m.name}\n`);
       }
     } else {
-      throw new Error('usage: cli.js migrate|seed|status|roles');
+      throw new Error('usage: cli.js migrate|seed|status|roles|library-pilot');
     }
   } finally {
     await handle.close();
