@@ -1,3 +1,4 @@
+import { BriefCardPayload } from './ai';
 import { BoardCardPayload } from './boards';
 import { CategoryRef, LocalityRef, PublicImage } from './refs';
 import { z } from './zod';
@@ -51,8 +52,13 @@ export const ConversationStatus = z.enum(['new', 'active', 'declined', 'closed']
 export type ConversationStatus = z.infer<typeof ConversationStatus>;
 export const ConversationOrigin = z.enum(['enquiry', 'consultation']);
 export type ConversationOrigin = z.infer<typeof ConversationOrigin>;
-/** `board` since MB-3: a board shared into the conversation (posted by the server only). */
-export const MessageKind = z.enum(['text', 'system', 'call_link', 'board']);
+/**
+ * `board` since MB-3: a board shared into the conversation (posted by the server only). `brief`
+ * since TB-3: a design brief shared by the homeowner (D-TB-29); sent only to a client that lists it
+ * in `x-tatva-message-kinds`, else read as a `text` line (D-TB-31). `ai_image` is reserved for TB-5
+ * and never sent yet.
+ */
+export const MessageKind = z.enum(['text', 'system', 'call_link', 'board', 'brief', 'ai_image']);
 export type MessageKind = z.infer<typeof MessageKind>;
 export const EnquiryDeclineReason = z.enum([
   'not_my_service',
@@ -244,9 +250,18 @@ export const Message = z
      * that parse `Message` strictly keep reading text, system and call-link messages.
      */
     card: BoardCardPayload.optional(),
+    /**
+     * TB-3: present only on `brief` messages, and only to a client that sends
+     * `x-tatva-message-kinds: brief` (D-TB-31). Every other client reads a brief as a `text` message
+     * and never sees this key, so strict parsers of `Message` keep working.
+     */
+    brief: BriefCardPayload.optional(),
   })
   .strict();
 export type Message = z.infer<typeof Message>;
+
+/** Message kinds a client can draw beyond the four of MB-3, sent in `x-tatva-message-kinds` (D-TB-31). */
+export const EXTRA_MESSAGE_KINDS = ['brief'] as const;
 
 /** History by `cursor` (newest page first) or a poll by `since`, never both (D-P9-11). */
 export const MessagesQuery = z

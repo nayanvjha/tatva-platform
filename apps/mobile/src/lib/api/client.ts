@@ -1,4 +1,4 @@
-import { ErrorEnvelope, HEADER, type ErrorCode } from '@tatva/contracts';
+import { EXTRA_MESSAGE_KINDS, ErrorEnvelope, HEADER, type ErrorCode } from '@tatva/contracts';
 import { uuidV4 } from '@tatva/core';
 import type { ZodType } from 'zod';
 
@@ -76,6 +76,9 @@ export function createApiClient(options: ApiClientOptions) {
       [HEADER.requestId]: requestId,
       [HEADER.appVersion]: options.appVersion,
       [HEADER.platform]: options.platform,
+      // TB-3 (D-TB-31): this build draws `brief` cards; without this header the server sends a brief
+      // as a plain text line, so older builds keep parsing message lists.
+      [HEADER.messageKinds]: EXTRA_MESSAGE_KINDS.join(','),
     };
     if (token) headers.Authorization = `Bearer ${token}`;
     if (req.idempotencyKey) headers[HEADER.idempotencyKey] = req.idempotencyKey;

@@ -33,6 +33,9 @@ export const ROUTE_SCREENS: Readonly<Record<string, string | null>> = {
   // TB2.4: the room photo and the reading of it.
   'ai/room-photo': 'AI-02',
   'ai/room/[id]': 'AI-03',
+  'ai/brief/new': 'AI-05',
+  'ai/brief/[id]': 'AI-05',
+  'ai/moodboard/[id]': 'AI-06',
   'app/update': 'A-16',
   'boards/[id]/edit': 'B-03',
   'boards/[id]': 'B-02',

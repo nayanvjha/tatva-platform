@@ -1,12 +1,20 @@
 import {
+  AI_TERMINAL_STATUSES,
   AiRun,
   AiRunList,
   AiRunOutput,
   AiStatus,
   ConsentResult,
+  Message,
   RoomPhotoCheck,
+  SavedMoodboardBoard,
+  type CreateDesignBrief,
+  type CreateMoodboard,
+  type PatchDesignBrief,
+  type SwapMoodboardItem,
   type PatchRoomAnalysis,
   type AiCapability,
+  type AiRunStatus,
   type AiRunsQuery,
   type AiRunSummary,
   type ReportAiOutput,
@@ -44,6 +52,7 @@ export const AI_PURPOSE = 'ai_processing';
 const reportKeys = new IdempotencyKeys();
 const consentKeys = new IdempotencyKeys();
 const roomKeys = new IdempotencyKeys();
+const briefKeys = new IdempotencyKeys();
 
 function runsPath(q: AiRunsQuery = {}): string {
   const params: string[] = [`limit=${q.limit ?? 50}`];
@@ -131,9 +140,82 @@ export const aiApi = {
       schema: AiRun,
       screenId: 'AI-03',
     }),
-  /** Answers 503 `AI_DISABLED` until MB-9 adds the message kinds (D-MB8-10). */
-  share: (id: string, body: ShareAiOutput) =>
-    api.request(`/ai/runs/${enc(id)}/share`, { method: 'POST', body, schema: NoContent }),
+  /**
+   * TB-3: posts a done brief into a conversation as a `brief` card (201, the message). Any other run
+   * still answers 503 `AI_DISABLED` until TB-5 (D-MB8-10).
+   */
+  share: async (id: string, body: ShareAiOutput) => {
+    const action = `share:${id}:${body.conversation_id}`;
+    const message = await api.request(`/ai/runs/${enc(id)}/share`, {
+      method: 'POST',
+      body,
+      schema: Message,
+      idempotencyKey: briefKeys.keyFor(action),
+      screenId: 'AI-05',
+    });
+    briefKeys.release(action);
+    return message;
+  },
+  /** AI-05: the answers become a brief (202 with the queued run). No budget question (D-TB-24). */
+  createBrief: async (body: CreateDesignBrief) => {
+    const action = `brief:${JSON.stringify(body)}`;
+    const run = await api.request('/ai/briefs', {
+      method: 'POST',
+      body,
+      schema: AiRun,
+      idempotencyKey: briefKeys.keyFor(action),
+      screenId: 'AI-05',
+    });
+    briefKeys.release(action);
+    return run;
+  },
+  /** AI-05: an edit of the latest version; `new_version` after a send (D-TB-25). */
+  editBrief: (runId: string, body: PatchDesignBrief) =>
+    api.request(`/ai/briefs/${enc(runId)}`, {
+      method: 'PATCH',
+      body,
+      schema: AiRun,
+      screenId: 'AI-05',
+    }),
+  /** AI-06: a moodboard from one brief or one room reading (202 with the queued run). */
+  createMoodboard: async (body: CreateMoodboard) => {
+    const action = `moodboard:${JSON.stringify(body)}`;
+    const run = await api.request('/ai/moodboards', {
+      method: 'POST',
+      body,
+      schema: AiRun,
+      idempotencyKey: briefKeys.keyFor(action),
+      screenId: 'AI-06',
+    });
+    briefKeys.release(action);
+    return run;
+  },
+  /** AI-06: one replacement in one facet, a child run that counts as a use. */
+  swapMoodboardItem: async (runId: string, body: SwapMoodboardItem) => {
+    const action = `swap:${runId}:${body.facet}:${body.index}`;
+    const run = await api.request(`/ai/moodboards/${enc(runId)}/swap`, {
+      method: 'POST',
+      body,
+      schema: AiRun,
+      idempotencyKey: briefKeys.keyFor(action),
+      screenId: 'AI-06',
+    });
+    briefKeys.release(action);
+    return run;
+  },
+  /** AI-06 "Save as board": a private board marked Made with AI (201 `{board_id}`). */
+  saveMoodboardAsBoard: async (runId: string, name?: string) => {
+    const action = `save-board:${runId}`;
+    const saved = await api.request(`/ai/moodboards/${enc(runId)}/save-as-board`, {
+      method: 'POST',
+      body: name ? { name } : {},
+      schema: SavedMoodboardBoard,
+      idempotencyKey: briefKeys.keyFor(action),
+      screenId: 'AI-06',
+    });
+    briefKeys.release(action);
+    return saved;
+  },
 };
 
 /** Gives or withdraws the AI processing consent on the notice `GET /ai/status` names. */
@@ -254,4 +336,48 @@ export const roomRunCacheKey = (id: string) => `ai:room:${id}`;
 export function isTestAnswer(status: AiStatus | null): boolean {
   const r = status?.data_processing_regions ?? [];
   return r.length === 1 && r[0] === 'local';
+}
+
+/** How often a screen re-reads a run that is still working (as AI-03). */
+export const RUN_POLL_MS = 2_000;
+
+export type RunLoad =
+  { k: 'loading' } | { k: 'ready'; run: AiRun; working: boolean } | { k: 'failed' };
+
+/**
+ * One run for a screen (TB-3: AI-05 brief, AI-06 moodboard): re-reads it every 2 s until it ends,
+ * then stops. `setRun` takes the answer of an edit so the screen shows it at once.
+ */
+export function useAiRun(id: string | null): {
+  load: RunLoad;
+  setRun: (run: AiRun) => void;
+  reload: () => void;
+} {
+  const [load, setLoad] = useState<RunLoad>({ k: 'loading' });
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    if (!id) return;
+    let active = true;
+    const ended = (r: AiRun) => (AI_TERMINAL_STATUSES as readonly AiRunStatus[]).includes(r.status);
+    void (async () => {
+      try {
+        let run = await aiApi.run(id);
+        while (active && !ended(run)) {
+          setLoad({ k: 'ready', run, working: true });
+          await new Promise((r) => setTimeout(r, RUN_POLL_MS));
+          if (!active) return;
+          run = await aiApi.run(id);
+        }
+        if (active) setLoad({ k: 'ready', run, working: false });
+      } catch {
+        if (active) setLoad({ k: 'failed' });
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [id, attempt]);
+  const setRun = useCallback((run: AiRun) => setLoad({ k: 'ready', run, working: false }), []);
+  const reload = useCallback(() => setAttempt((a) => a + 1), []);
+  return { load, setRun, reload };
 }

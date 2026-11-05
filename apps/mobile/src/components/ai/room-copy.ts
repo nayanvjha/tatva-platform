@@ -174,6 +174,8 @@ export const READING = {
   whatNext: 'What next',
   findPros: 'Find professionals for this room',
   findProsSub: 'Verified interior designers near you',
+  buildBrief: 'Build a brief from this room',
+  makeMoodboard: 'Make a moodboard from this room',
   redesign: 'Redesign this room',
   // Room redesign is off in this Part (TB-3); PROPOSED reason line, D-TB-25.
   redesignLater: 'Room designs are not switched on yet.',

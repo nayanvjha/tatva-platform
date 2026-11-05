@@ -8,6 +8,7 @@ import type {
   CreateConversation,
   DeclineEnquiry,
   MarkRead,
+  BriefCardPayload,
   Message,
   MessageList,
   MessagesQuery,
@@ -470,6 +471,71 @@ export class ConversationsService {
     const senderName = side === 'homeowner' ? (row.ho_name ?? firstName(null)) : row.display_name;
     await this.notifyMessage(tx, row.id, recipientUserId, recipientSide, senderName, me);
     return cardId;
+  }
+
+  /**
+   * TB-3 (D-TB-29, D-TB-30, D-TB-32; seam with Track B): a homeowner shares a design brief into one of
+   * their conversations. The same refusals as a board share (`shareTarget`), the same rate limit,
+   * read marker, inbox order and NTF-17 notice as a board card; the card is a snapshot frozen now.
+   * `markSent` runs in the same transaction so the brief version is locked exactly when the card
+   * exists. Idempotent on the key. Answers the message as this client reads it (D-TB-31).
+   */
+  async shareBrief(
+    actor: UserActor,
+    conversationId: string,
+    snapshot: Omit<BriefCardPayload, 'run_deleted'>,
+    markSent: (tx: Tx, info: { conversationId: string; professionalName: string }) => Promise<void>,
+    key: string | undefined,
+  ): Promise<{ status: number; body: Message; replayed: boolean }> {
+    const me = actor.userId;
+    return this.db.db.transaction((tx) =>
+      this.idempotency.run(
+        tx,
+        {
+          userId: me,
+          scope: 'POST /ai/runs/:id/share',
+          key,
+          body: {
+            run: snapshot.run_id,
+            version: snapshot.version,
+            conversation_id: conversationId,
+          },
+        },
+        async () => {
+          const { row, side } = await this.shareTarget(tx, actor, conversationId);
+          const limits = await this.limits();
+          const now = await this.dbNow(tx);
+          await this.checkMessageRate(tx, me, now, limits.messages_per_hour);
+          const [inserted] = (await tx.execute(sql`
+            INSERT INTO messages (conversation_id, sender_user_id, kind, card, client_msg_id, created_at)
+            VALUES (${row.id}, ${me}, 'brief', ${JSON.stringify(snapshot)}::jsonb, ${randomUUID()}, clock_timestamp())
+            RETURNING id`)) as unknown as { id: string }[];
+          const messageId = inserted!.id;
+          const marker = sql.raw(
+            side === 'homeowner'
+              ? 'homeowner_last_read_message_id'
+              : 'professional_last_read_message_id',
+          );
+          await tx.execute(sql`
+            UPDATE conversations SET last_message_at = now(), ${marker} = ${messageId} WHERE id = ${row.id}`);
+          const recipientSide: ParticipantSide =
+            side === 'homeowner' ? 'professional' : 'homeowner';
+          const recipientUserId =
+            recipientSide === 'homeowner' ? row.homeowner_user_id : row.pro_user_id;
+          const senderName =
+            side === 'homeowner' ? (row.ho_name ?? firstName(null)) : row.display_name;
+          await this.notifyMessage(tx, row.id, recipientUserId, recipientSide, senderName, me);
+          await markSent(tx, { conversationId: row.id, professionalName: row.display_name });
+          return {
+            status: 201,
+            resourceType: 'message',
+            resourceId: messageId,
+            body: toMessage(await loadMessage(tx, messageId), me),
+          };
+        },
+        async (_type, id) => toMessage(await loadMessage(tx, id), me),
+      ),
+    );
   }
 
   /**

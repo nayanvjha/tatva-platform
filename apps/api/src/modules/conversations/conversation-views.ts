@@ -1,12 +1,14 @@
-import type {
-  CategoryRef,
-  ConversationDetail,
-  ConversationSummary,
-  Counterpart,
-  EnquiryDeclineReason,
-  LocalityRef,
-  Message,
-  SystemEvent,
+import {
+  BRIEF_FALLBACK_TEXT,
+  type BriefCardPayload,
+  type CategoryRef,
+  type ConversationDetail,
+  type ConversationSummary,
+  type Counterpart,
+  type EnquiryDeclineReason,
+  type LocalityRef,
+  type Message,
+  type SystemEvent,
 } from '@tatva/contracts';
 import {
   callLinkHostLabel,
@@ -21,6 +23,7 @@ import { blockedBetweenSql, professionalPublicSql, type schema } from '@tatva/db
 import type { Storage } from '@tatva/storage';
 import { sql, type SQL } from 'drizzle-orm';
 import type { Tx } from '../../common/database/transaction';
+import { clientDrawsKind } from '../../common/request-context';
 import { isoSql } from '../discovery/cards';
 import { publicImage, type PublicFile } from '../discovery/images';
 
@@ -109,7 +112,8 @@ export function conversationColumns(me: string): SQL {
                                   SELECT 1 FROM board_shares lbs JOIN boards lb ON lb.id = lbs.board_id
                                    WHERE lbs.id = (lm.card->>'share_id')::uuid
                                      AND lbs.revoked_at IS NULL AND lb.deleted_at IS NULL)
-                                THEN lm.card->>'title' END,
+                                THEN lm.card->>'title'
+                                WHEN lm.kind = 'brief' THEN lm.card->>'title' END,
                               'created_at', ${iso('lm.created_at')})
        FROM messages lm WHERE lm.conversation_id = c.id
       ORDER BY lm.created_at DESC, lm.id DESC LIMIT 1) AS last_message,
@@ -203,6 +207,21 @@ function lastMessageOf(row: ConversationRow, me: string): ConversationSummary['l
   const visibleText = m.kind === 'text' && !m.hidden;
   // MB-3 (D-MB3-08): a still-shared board card previews its board name ("Shared a board: {title}").
   const boardTitle = m.kind === 'board' && !m.hidden && m.card_title ? m.card_title : null;
+  // TB-3 (D-TB-31): a brief previews its title for an app that draws briefs, else the plain line as
+  // a text message, so an app without the update still parses its inbox.
+  if (m.kind === 'brief') {
+    const draws = clientDrawsKind('brief');
+    return {
+      snippet: m.hidden
+        ? null
+        : draws
+          ? `Shared a design brief: ${m.card_title ?? 'Brief'}`.slice(0, 100)
+          : BRIEF_FALLBACK_TEXT.slice(0, 100),
+      kind: draws ? 'brief' : 'text',
+      sender_is_me: m.sender_user_id === me,
+      created_at: m.created_at,
+    };
+  }
   return {
     snippet: visibleText && m.body ? m.body.slice(0, 100) : (boardTitle?.slice(0, 100) ?? null),
     kind: m.kind,
@@ -288,6 +307,8 @@ export interface MessageRow {
   created_at: string;
   /** MB-3: the stored card of a `board` message, whether its share still resolves, its cover file. */
   card?: schema.BoardCardSnapshot | null;
+  /** TB-3: on a `brief` message, whether the sender's brief run is gone (deleted or erased). */
+  brief_run_gone?: boolean | null;
   card_active?: boolean | null;
   card_cover?: PublicFile | null;
 }
@@ -326,7 +347,10 @@ export const MESSAGE_COLUMNS = sql`
       FROM files cf
      WHERE cf.id = (m.card->>'cover_file_id')::uuid AND cf.deleted_at IS NULL
        AND cf.scan_status = 'clean' AND cf.exif_stripped AND cf.moderation_status = 'approved') END
-    AS card_cover`;
+    AS card_cover,
+  CASE WHEN m.kind = 'brief' THEN NOT EXISTS (
+    SELECT 1 FROM ai_runs br WHERE br.id = (m.card->>'run_id')::uuid AND br.deleted_at IS NULL) END
+    AS brief_run_gone`;
 
 /** The viewer's open report on each message, for the "You reported this message." line. */
 export function reportedByMe(me: string): SQL {
@@ -340,6 +364,11 @@ export function reportedByMe(me: string): SQL {
  * that kind, `client_msg_id` only on the viewer's own messages, never a sender id.
  */
 export function toMessage(row: MessageRow, me: string): Message {
+  if (row.kind === 'brief') return toBriefMessage(row, me, plainMessage(row, me));
+  return plainMessage(row, me);
+}
+
+function plainMessage(row: MessageRow, me: string): Message {
   const mine = row.sender_user_id === me;
   const showCallLink = row.kind === 'call_link' && !row.hidden && row.body;
   return {
@@ -362,6 +391,27 @@ export function toMessage(row: MessageRow, me: string): Message {
     client_msg_id: mine ? row.client_msg_id : null,
     created_at: row.created_at,
     ...(row.kind === 'board' && row.card ? { card: boardCardOf(row) } : {}),
+  };
+}
+
+/**
+ * TB-3 (D-TB-30, D-TB-31): a `brief` message. A client that draws briefs gets kind `brief` and the
+ * frozen snapshot (`run_deleted` only for the sender); any other client gets the same message as a
+ * plain `text` line, so strict parsers of `Message` keep working.
+ */
+function toBriefMessage(row: MessageRow, me: string, base: Message): Message {
+  const mine = row.sender_user_id === me;
+  if (!clientDrawsKind('brief') || !row.card) {
+    return { ...base, kind: 'text', body: row.hidden ? null : BRIEF_FALLBACK_TEXT };
+  }
+  const snapshot = row.card as unknown as Omit<BriefCardPayload, 'run_deleted'>;
+  return {
+    ...base,
+    kind: 'brief',
+    body: null,
+    ...(row.hidden
+      ? {}
+      : { brief: { ...snapshot, run_deleted: mine && row.brief_run_gone === true } }),
   };
 }
 

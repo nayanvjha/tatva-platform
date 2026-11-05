@@ -4,6 +4,10 @@ import { MeModule } from '../me/me.module';
 import { SafetyModule } from '../safety/safety.module';
 import { AdminAiController } from './admin-ai.controller';
 import { AiController } from './ai.controller';
+import { BoardsModule } from '../boards/boards.module';
+import { ConversationsModule } from '../conversations/conversations.module';
+import { DesignBriefService } from './capabilities/design-brief';
+import { MoodboardService } from './capabilities/moodboard';
 import { RoomAnalysisService } from './capabilities/room-analysis';
 import { AiContextService } from './context.service';
 import { AiGatewayService } from './gateway.service';
@@ -18,7 +22,7 @@ import { AiRunsService } from './runs.service';
  * runs through the gateway. Fake only (D-MB8-01).
  */
 @Module({
-  imports: [MeModule, SafetyModule],
+  imports: [MeModule, SafetyModule, BoardsModule, ConversationsModule],
   controllers: [AiController, AdminAiController],
   providers: [
     AiGatewayService,
@@ -26,6 +30,8 @@ import { AiRunsService } from './runs.service';
     AiContextService,
     AiIntakeService,
     RoomAnalysisService,
+    DesignBriefService,
+    MoodboardService,
     { provide: AI_REGISTRY, useFactory: () => new AiRegistry([new FakeAdapter()]) },
   ],
   exports: [AiGatewayService, AiContextService, AiRunsService],

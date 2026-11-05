@@ -3,7 +3,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { getTableColumns, getTableName, is } from 'drizzle-orm';
 import { PgTable } from 'drizzle-orm/pg-core';
-import { AiCapabilitiesSetting, ROOM_ANALYSIS_JSON_SCHEMA } from '@tatva/contracts';
+import {
+  AiCapabilitiesSetting,
+  DESIGN_BRIEF_JSON_SCHEMA,
+  MOODBOARD_JSON_SCHEMA,
+  ROOM_ANALYSIS_JSON_SCHEMA,
+} from '@tatva/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { blockedBetweenSql } from './blocks';
 import { imagePublicSql, professionalPublicSql } from './visibility';
@@ -52,7 +57,9 @@ describe('migrations', () => {
       '0024',
       '0025',
       '0026',
+      '0027',
       '0028',
+      '0029',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });
@@ -1422,6 +1429,34 @@ describe('0015 and 0016 boards (MB-3)', () => {
     await msg('board', null, card, id());
   });
 
+  it('adds the brief and ai_image kinds and checks the brief card (0027, 0029; D-TB-29)', async () => {
+    const msg = (kind: string, body: string | null, card: unknown, client: string | null) =>
+      temp.sql`INSERT INTO messages (conversation_id, kind, sender_user_id, body, client_msg_id, card)
+               VALUES (${conversation}, ${kind}::message_kind, ${owner}, ${body}, ${client},
+                       ${card === null ? null : JSON.stringify(card)}::jsonb)`;
+    const id = () => crypto.randomUUID();
+    const [kinds] = await temp.sql<{ v: string[] }[]>`
+      SELECT enum_range(NULL::message_kind)::text[] AS v`;
+    expect(kinds!.v).toEqual(['text', 'system', 'call_link', 'board', 'brief', 'ai_image']);
+    const brief = { type: 'brief', run_id: id(), version: 1, title: 'Living room brief' };
+    await expect(msg('brief', null, null, id())).rejects.toThrow(/messages_brief_ck/);
+    await expect(msg('brief', 'Hi', brief, id())).rejects.toThrow(/messages_brief_ck/);
+    await expect(msg('brief', null, brief, null)).rejects.toThrow(/messages_brief_ck/);
+    await expect(msg('brief', null, { ...brief, type: 'board' }, id())).rejects.toThrow(
+      /messages_brief_ck/,
+    );
+    // ai_image is reserved for TB-5: no card is allowed on it yet.
+    await expect(msg('ai_image', null, brief, id())).rejects.toThrow(/messages_card_ck/);
+    await msg('brief', null, brief, id());
+    // A board card still works after the constraint was widened.
+    await msg(
+      'board',
+      null,
+      { board_id: id(), share_id: id(), title: 'Hall', item_count: 1 },
+      id(),
+    );
+  });
+
   it('grants by role', async () => {
     const [grants] = await temp.sql<Record<string, boolean>[]>`
       SELECT has_table_privilege('tatva_app', 'boards', 'INSERT') AS app_boards,
@@ -2134,6 +2169,21 @@ describe('TB-2 seed 020 (room analysis on the fake adapter)', () => {
     const [row] = await temp.sql<{ schema: unknown }[]>`
       SELECT schema FROM ai_prompts WHERE capability = 'room_analysis' AND version = 'p1'`;
     expect(row!.schema).toEqual(ROOM_ANALYSIS_JSON_SCHEMA);
+  });
+
+  it('fills the design_brief and moodboard p1 rows from their contracts, inactive (seed 021, D-TB-36)', async () => {
+    const rows = await temp.sql<
+      { capability: string; schema: unknown; template: string; active: boolean; system: string }[]
+    >`
+      SELECT capability::text AS capability, schema, template, active, system FROM ai_prompts
+       WHERE version = 'p1' AND capability IN ('design_brief', 'moodboard') ORDER BY capability`;
+    expect(rows.map((r) => r.capability)).toEqual(['design_brief', 'moodboard']);
+    expect(rows[0]!.schema).toEqual(DESIGN_BRIEF_JSON_SCHEMA);
+    expect(rows[1]!.schema).toEqual(MOODBOARD_JSON_SCHEMA);
+    expect(rows.every((r) => !r.active && r.template.length > 0)).toBe(true);
+    // MVP-D-043 is open: no prompt asks for or copies a budget band (D-TB-24).
+    expect(rows[0]!.system).not.toMatch(/budget band/i);
+    expect(rows[1]!.system).toContain('no images');
   });
 });
 

@@ -1,0 +1,54 @@
+# TB3.5 (MB-9 T08, T14): a design brief sent to a professional. A homeowner opens Design with AI,
+# starts from a brief, answers the five questions (no budget, D-TB-24), writes the brief, edits the
+# summary, sends it to a professional after the confirm dialog and sees the conversation open.
+# Written, not run: the app is never run on the laptop (founder rule, 24 Oct 2026); the founder
+# walks the same steps on the iPhone (WALK-TB3).
+#
+# Run (on a machine with a simulator, against staging with `features.ai` and
+# `ai.capabilities.design_brief` on, every `ai.routes` entry `fake` (D-TB-17), signed in as a
+# homeowner who has given AI consent and has a conversation with a professional):
+#   maestro test -e PHONE=9000000002 -e CODE=<the test code, never committed> \
+#     -e PRO='<the professional in that conversation>' apps/mobile/.maestro/ai-brief-send.yaml
+appId: in.tatva.app.development
+env:
+  METRO: http%3A%2F%2F127.0.0.1%3A8081
+---
+- runFlow: subflows/launch-dev-client.yaml
+- tapOn: 'Get started'
+- tapOn: 'Mobile number'
+- inputText: '${PHONE}'
+- tapOn: 'Send code'
+- inputText: '${CODE}'
+- extendedWaitUntil:
+    visible: 'Discover'
+- tapOn: 'Canvas'
+- tapOn: 'Design with AI'
+- tapOn: 'Start from a brief'
+- assertVisible: 'Step 1 of 5'
+- tapOn: 'Living room'
+- tapOn: 'Continue'
+- tapOn: 'Continue'
+- tapOn: 'More storage'
+- tapOn: 'Continue'
+- tapOn: 'Nothing, start fresh'
+- tapOn: 'Continue'
+- tapOn: 'In 1 to 3 months'
+- tapOn: 'Continue'
+- assertVisible: "Here's what we'll use"
+- assertNotVisible: 'What budget do you have in mind?'
+- tapOn: 'Write my brief'
+- extendedWaitUntil:
+    visible: 'Made with AI from your answers. Review before sending.'
+    timeout: 20000
+- assertVisible: 'Test answer'
+- tapOn: 'Edit Summary'
+- eraseText
+- inputText: 'A calmer living room that keeps the sofa.'
+- tapOn: 'Done'
+- tapOn: 'Send to a professional'
+- tapOn: '${PRO}'
+- assertVisible: 'Send brief'
+- tapOn: 'Send brief'
+- extendedWaitUntil:
+    visible: 'Living room brief'
+    timeout: 10000

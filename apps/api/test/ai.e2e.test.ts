@@ -334,16 +334,14 @@ describe('runs: reads and owner actions (A24)', () => {
     await get(ho.token, `/api/v1/ai/runs/${runId}`).expect(404);
   });
 
-  it('share validates then answers 503 AI_DISABLED in this phase (no 501 anywhere)', async () => {
+  it('share validates; a brief that has not finished cannot be sent yet (TB-3; no 501 anywhere)', async () => {
+    // TB-3 made share live for a done design brief (ai-share.e2e); this run is still queued.
     const res = await request(server())
       .post(`/api/v1/ai/runs/${runId}/share`)
       .set(bearer(ho.token))
       .send({ conversation_id: randomUUID(), output_id: outputId })
-      .expect(503);
-    expect(res.body.error).toMatchObject({
-      code: 'AI_DISABLED',
-      details: { reason: 'share_not_available' },
-    });
+      .expect(409);
+    expect(res.body.error).toMatchObject({ code: 'INVALID_STATE' });
     await request(server())
       .post(`/api/v1/ai/runs/${runId}/share`)
       .set(bearer(ho.token))

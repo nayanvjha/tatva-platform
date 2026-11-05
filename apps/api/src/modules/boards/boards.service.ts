@@ -270,6 +270,83 @@ export class BoardsService {
     );
   }
 
+  /**
+   * TB-3 (D-TB-28, seam with Track B): a saved AI moodboard becomes one new private board marked
+   * `made_with_ai`, under the same `boards_per_user` limit and the same idempotency as `POST /boards`.
+   * Colours are `colour_swatch` items; materials, furniture direction and the one line are notes (MB-9:
+   * "material and furniture direction as notes until material_swatch exists"). The AI module calls this;
+   * it never writes boards itself.
+   */
+  async createFromAiMoodboard(
+    actor: UserActor,
+    input: {
+      name: string;
+      room_type: RoomType | null;
+      colours: { hex: string; name: string }[];
+      notes: string[];
+      source_run_id: string;
+    },
+    key: string | undefined,
+  ): Promise<{ status: number; body: { board_id: string }; replayed: boolean }> {
+    await this.access.assertOn();
+    const me = actor.userId;
+    const limits = await this.access.limits();
+    const name = this.checkedName(input.name);
+    if (input.colours.length > limits.palette_colours) {
+      throw new ApiError('BOARD_ITEM_LIMIT_REACHED', { limit: limits.palette_colours });
+    }
+    if (input.colours.length + input.notes.length > limits.items_per_board) {
+      throw new ApiError('BOARD_ITEM_LIMIT_REACHED', { limit: limits.items_per_board });
+    }
+    for (const n of input.notes) await this.noteLength(n);
+    return this.db.transaction((tx) =>
+      this.idempotency.run(
+        tx,
+        {
+          userId: me,
+          scope: 'POST /ai/moodboards/save-as-board',
+          key,
+          body: { run: input.source_run_id, name },
+        },
+        async () => {
+          await tx.execute(sql`SELECT 1 FROM users WHERE id = ${me} FOR UPDATE`);
+          const [count] = (await tx.execute(sql`
+            SELECT count(*)::int AS n FROM boards
+             WHERE owner_user_id = ${me} AND deleted_at IS NULL`)) as unknown as { n: number }[];
+          if (Number(count?.n ?? 0) >= limits.boards_per_user) {
+            throw new ApiError('BOARD_LIMIT_REACHED', { limit: limits.boards_per_user });
+          }
+          const [row] = (await tx.execute(sql`
+            INSERT INTO boards (owner_user_id, name, room_type, made_with_ai)
+            VALUES (${me}, ${name}, ${input.room_type}::room_type, true)
+            RETURNING id`)) as unknown as { id: string }[];
+          const boardId = row!.id;
+          let sort = 0;
+          for (const c of input.colours) {
+            await tx.execute(sql`INSERT INTO board_items (board_id, kind, swatch, snapshot, sort_order, added_by_user_id)
+              VALUES (${boardId}, 'colour_swatch', ${JSON.stringify({ hex: c.hex, name: c.name })}::jsonb,
+                      ${JSON.stringify({ made_with_ai: true })}::jsonb, ${sort++}, ${me})`);
+          }
+          for (const n of input.notes) {
+            await tx.execute(sql`INSERT INTO board_items (board_id, kind, note_text, snapshot, sort_order, added_by_user_id)
+              VALUES (${boardId}, 'note', ${n}, ${JSON.stringify({ made_with_ai: true })}::jsonb, ${sort++}, ${me})`);
+          }
+          await this.events.write(tx, { userId: me, role: actor.activeRole }, 'board_created', {
+            board_id: boardId,
+            has_room: Boolean(input.room_type),
+          });
+          return {
+            status: 201,
+            resourceType: 'board',
+            resourceId: boardId,
+            body: { board_id: boardId },
+          };
+        },
+        (_type, id) => Promise.resolve({ board_id: id }),
+      ),
+    );
+  }
+
   async update(actor: UserActor, id: string, body: UpdateBoard): Promise<BoardDetail> {
     await this.access.assertOn();
     const me = actor.userId;

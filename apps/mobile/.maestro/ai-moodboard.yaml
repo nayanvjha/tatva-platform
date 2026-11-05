@@ -1,0 +1,38 @@
+# TB3.5 (MB-9 T13): an AI moodboard from a brief. A homeowner opens a written brief, makes a
+# moodboard, swaps one colour, removes one item and saves it as a private board marked Made with AI.
+# Written, not run: the app is never run on the laptop (founder rule, 24 Oct 2026); the founder
+# walks the same steps on the iPhone (WALK-TB3).
+#
+# Run (on a machine with a simulator, against staging with `features.ai`,
+# `ai.capabilities.design_brief` and `ai.capabilities.moodboard` on, every route `fake`, signed in as
+# a homeowner with AI consent and one written brief):
+#   maestro test -e PHONE=9000000002 -e CODE=<the test code, never committed> \
+#     apps/mobile/.maestro/ai-moodboard.yaml
+appId: in.tatva.app.development
+env:
+  METRO: http%3A%2F%2F127.0.0.1%3A8081
+---
+- runFlow: subflows/launch-dev-client.yaml
+- tapOn: 'Get started'
+- tapOn: 'Mobile number'
+- inputText: '${PHONE}'
+- tapOn: 'Send code'
+- inputText: '${CODE}'
+- extendedWaitUntil:
+    visible: 'Discover'
+- tapOn: 'Canvas'
+- tapOn: 'Design with AI'
+- tapOn: 'My AI designs'
+- tapOn: 'Living room brief'
+- tapOn: 'Make a moodboard from this brief'
+- extendedWaitUntil:
+    visible: 'COLOUR'
+    timeout: 20000
+- assertVisible: 'Colours and words only. No pictures are made for this moodboard.'
+- tapOn: 'Swap Oak'
+- tapOn: 'Remove Teak'
+- assertVisible: 'Undo'
+- tapOn: 'Save as board'
+- extendedWaitUntil:
+    visible: 'Living room moodboard'
+    timeout: 10000

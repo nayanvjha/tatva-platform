@@ -46,15 +46,34 @@ export const FAKE_OUTPUTS: Record<string, Record<string, unknown>> = {
     contains_document: false,
     flags: { injection_suspected: false },
   },
+  // `DesignBrief` (TB-3, D-TB-24): no budget section; `timeline` is replaced by the hook check with
+  // the person's answer, so the fake writes "Not stated" (the default when the step is skipped).
   design_brief: {
-    summary: 'A warm, calm living room that keeps the existing windows.',
-    sections: [{ title: 'Direction', body: 'Soft neutrals with oak and cane accents.' }],
+    sections: {
+      summary: 'A warmer, calmer living room that keeps the sofa and the flooring.',
+      room_today: 'Off-white walls, beige tiles and dark wood furniture, with light from one side.',
+      direction: 'Warm modern: oak, linen and plaster, with soft, warm lighting.',
+      must_keep: 'The sofa and the flooring.',
+      needs: 'More storage and a corner to work from home.',
+      timeline: 'Not stated',
+      questions_for_professional: [
+        'Can the television wall take panelling?',
+        'What would you change about the lighting?',
+      ],
+    },
     flags: { injection_suspected: false },
   },
+  // `Moodboard` (TB-3, D-TB-26): words and colour values only; slugs from the seed 007 vocabulary.
   moodboard: {
-    colours: ['#e8e1d5', '#c8b9a6', '#7d5d2e', '#4a453e'],
+    colours: [
+      { hex: '#efe8dc', name: 'Lime wash' },
+      { hex: '#c8a27a', name: 'Oak' },
+      { hex: '#7d5d2e', name: 'Teak' },
+      { hex: '#3f4a3c', name: 'Deep green' },
+    ],
     materials: ['oak', 'cane', 'brass'],
-    furniture: ['sofa', 'armchair'],
+    furniture_direction: ['sofa', 'armchair', 'coffee-table'],
+    one_line: 'Warm wood, woven cane and one deep green.',
     flags: { injection_suspected: false },
   },
 };
@@ -117,11 +136,51 @@ function roomAnalysis(req: StructuredRequest): Record<string, unknown> {
   };
 }
 
+/** Replacements the fake offers for a moodboard swap (TB-3, D-TB-27), in order. */
+export const FAKE_MOODBOARD_ALTERNATES = {
+  colour: [
+    { hex: '#d9c7a8', name: 'Sand' },
+    { hex: '#a65f3e', name: 'Terracotta' },
+    { hex: '#8a9a7b', name: 'Sage' },
+    { hex: '#2e3b4e', name: 'Ink blue' },
+  ],
+  material: ['teak', 'terracotta', 'marble', 'walnut'],
+  furniture: ['bench', 'side-table', 'bookshelf', 'console'],
+} as const;
+
+/**
+ * A moodboard swap on the fake: the user text carries `Current moodboard: {json}` and
+ * `Swap: <facet> <index>`; the fake returns the current board with that one item replaced by the first
+ * alternate not already on it. Anything else gets the fixed output.
+ */
+function moodboard(req: StructuredRequest): Record<string, unknown> | undefined {
+  const swap = /^Swap: (colour|material|furniture) (\d)$/m.exec(req.user_text);
+  const current = /^Current moodboard: (\{.*\})$/m.exec(req.user_text);
+  if (!swap || !current) return undefined;
+  let board: Record<string, unknown>;
+  try {
+    board = JSON.parse(current[1]!) as Record<string, unknown>;
+  } catch {
+    return undefined;
+  }
+  const facet = swap[1] as keyof typeof FAKE_MOODBOARD_ALTERNATES;
+  const index = Number(swap[2]);
+  const key =
+    facet === 'colour' ? 'colours' : facet === 'material' ? 'materials' : 'furniture_direction';
+  const list = Array.isArray(board[key]) ? [...(board[key] as unknown[])] : [];
+  if (index >= list.length) return board;
+  const seen = new Set(list.map((v) => JSON.stringify(v)));
+  const next = FAKE_MOODBOARD_ALTERNATES[facet].find((v) => !seen.has(JSON.stringify(v)));
+  if (next !== undefined) list[index] = next;
+  return { ...board, [key]: list };
+}
+
 function structured(req: StructuredRequest, started: number): StructuredResult {
   const output = (req.user_text.includes('[[fake:output]]')
     ? safeParse(req.user_text)
     : undefined) ??
     (req.capability === 'room_analysis' ? roomAnalysis(req) : undefined) ??
+    (req.capability === 'moodboard' ? moodboard(req) : undefined) ??
     FAKE_OUTPUTS[req.capability] ?? { text: 'ok' };
   return {
     output,

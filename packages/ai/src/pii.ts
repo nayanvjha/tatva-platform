@@ -38,9 +38,17 @@ export function stripPii(text: string): {
   return { text: out, removed: { emails, phones } };
 }
 
-/** Applies `stripPii` to every string value of a params object, recursively (arrays and objects). */
+/** A whole-string UUID (a run, board or file id in params) is an id, never a phone number. */
+const UUID_VALUE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Applies `stripPii` to every string value of a params object, recursively (arrays and objects). A value
+ * that is exactly a UUID is kept: its digit runs look like a phone number but it is an id (TB-3 found a
+ * brief run id in moodboard params rewritten to "[number removed]").
+ */
 export function stripPiiDeep<T>(value: T): T {
-  if (typeof value === 'string') return stripPii(value).text as T;
+  if (typeof value === 'string')
+    return (UUID_VALUE.test(value) ? value : stripPii(value).text) as T;
   if (Array.isArray(value)) return value.map((v: unknown) => stripPiiDeep(v)) as T;
   if (value && typeof value === 'object') {
     return Object.fromEntries(
