@@ -21,7 +21,14 @@ import {
 import { computeFeatures, type Features } from './features';
 import { readMediaFeatures, readPhashThreshold } from './media-settings';
 import type { RightsFields, RightsSourceKind } from '@tatva/core';
-import { holdCheck, type HoldCheck } from '../content/fingerprint-hold';
+import {
+  holdCheck,
+  libraryDuplicates,
+  libraryRemovedMatch,
+  libraryTooSmall,
+  type HoldCheck,
+} from '../content/fingerprint-hold';
+import { systemLibraryMove } from '../content/library-moves';
 import { ModerationSetting, type ImageModerator } from './moderation';
 import { lockProjectsOfFile, runPortfolioHook, type PortfolioHookOutcome } from './portfolio-hook';
 
@@ -35,6 +42,11 @@ const MODERATED = new Set(['cover', 'portfolio']);
  * (D-MB2-11).
  */
 const UNDECIDED = new Set(['board_photo', 'ai_input', 'ai_output']);
+/**
+ * Track C Part 3 (TC3.4): a library file stays `pending` (private by constraint) until staff approve
+ * the asset; the approve move sets `approved` (D-TC-42). Held reasons turn it `flagged`.
+ */
+const LIBRARY = 'library_asset';
 
 export type ProcessOutcome =
   | { result: 'skipped' }
@@ -182,7 +194,8 @@ export async function processFile(deps: MediaDeps, fileId: string): Promise<Proc
   if (webp.w400) all.w400 = webp.w400;
   const variantsMeta = sizesOf(all);
 
-  let moderation: Moderation = UNDECIDED.has(file.purpose) ? 'pending' : 'not_applicable';
+  let moderation: Moderation =
+    UNDECIDED.has(file.purpose) || file.purpose === LIBRARY ? 'pending' : 'not_applicable';
   if (MODERATED.has(file.purpose)) {
     const [row] = await sql<{ value: unknown }[]>`
       SELECT value FROM settings WHERE key = 'moderation.image'`;
@@ -199,6 +212,13 @@ export async function processFile(deps: MediaDeps, fileId: string): Promise<Proc
   let held: HoldCheck | null = null;
   if (moderation !== 'not_applicable') {
     held = await holdCheck(sql, file, features?.phash ?? null);
+    // TC3.4 (D-TC-54): a library file below the minimum long edge for its content kind is held.
+    if (file.purpose === LIBRARY) {
+      const size = await libraryTooSmall(sql, file.id, decoded.width, decoded.height);
+      if (size.tooSmall) {
+        held = { ...held, hold: true, reasons: [...held.reasons, 'too_small'] };
+      }
+    }
     if (held.hold) moderation = 'flagged';
   }
 
@@ -231,6 +251,14 @@ export async function processFile(deps: MediaDeps, fileId: string): Promise<Proc
     }
   });
   if (features) await flagDuplicates(deps, file.id, features.phash);
+  if (file.purpose === LIBRARY) {
+    await libraryAfterProcess(
+      deps,
+      file.id,
+      features?.phash ?? null,
+      held?.reasons.includes('removed_fingerprint') ?? false,
+    );
+  }
   if (held?.hold) {
     await sql`
       INSERT INTO audit_log (actor_type, action, entity_type, entity_id, after)
@@ -292,4 +320,33 @@ export async function flagDuplicates(
             ${JSON.stringify({ matches: ids })}::jsonb)`;
   deps.log.info({ fileId, matches: ids.length }, 'possible duplicate photo');
   return ids;
+}
+
+/**
+ * TC3.4 (D-TC-54, D-TC-42): after J-12 a library file joins the duplicate comparison, and its asset
+ * moves `uploaded` to `metadata_pending` when the graph allows (clean and large enough). A refused
+ * move leaves the asset in `uploaded`; the hold reason is already in the audit log.
+ *
+ * TC3.5 (D-TC-53): a re-upload of taken-down content is marked `quality.duplicate_of =
+ * 'removed:{fingerprint id}'`, as the import marks it, so the approve move refuses it (`duplicate`)
+ * until staff clear the mark with a reason. The file's `flagged` verdict alone would not hold it,
+ * because staff approval approves the file.
+ */
+async function libraryAfterProcess(
+  deps: Pick<MediaDeps, 'sql' | 'log'>,
+  fileId: string,
+  phash: bigint | null,
+  removedFingerprint: boolean,
+): Promise<void> {
+  await libraryDuplicates(deps.sql, fileId, phash);
+  if (removedFingerprint) await libraryRemovedMatch(deps.sql, fileId, phash);
+  const [asset] = await deps.sql<{ id: string; status: string }[]>`
+    SELECT id, status::text AS status FROM library_assets WHERE file_id = ${fileId}`;
+  if (!asset || asset.status !== 'uploaded') return;
+  const moved = await deps.sql.begin((tx) =>
+    systemLibraryMove(tx, asset.id, 'metadata_pending', 'J-12 finished processing the file'),
+  );
+  if (!moved.ok) {
+    deps.log.info({ fileId, missing: moved.missing }, 'library asset stays uploaded');
+  }
 }

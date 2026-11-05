@@ -13,6 +13,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { blockedBetweenSql } from './blocks';
 import { imagePublicSql, professionalPublicSql } from './visibility';
 import { MIGRATIONS_DIR, migrate, seed, status } from './migrator';
+import { SAMPLE_PHONE_PATTERN } from './sample-content';
 import * as schema from './schema';
 import { createTempDatabase } from './testing/temp-database';
 
@@ -60,6 +61,8 @@ describe('migrations', () => {
       '0027',
       '0028',
       '0029',
+      '0030',
+      '0031',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });
@@ -109,8 +112,9 @@ describe('seeds', () => {
     // plus P14's `moderation.sla_hours`, P15's `analytics.retention`, A4's `features.board_export`,
     // the Design Studio's `features.studio` and `studio.feed` (seed 018), and the AI design slice's
     // `features.design_studio` and `limits.design` (seed 019), and TB-2's `ai.capabilities` (seed 020),
-    // and community Phase 1's `features.community`, `features.studio_foryou`, `features.studio_web` (seed 022).
-    expect(settingsCount?.n).toBe(64);
+    // and community Phase 1's `features.community`, `features.studio_foryou`, `features.studio_web` (seed 022),
+    // and TC-3's `library.min_long_edge`, `library.import`, `library.two_person` (seed 023).
+    expect(settingsCount?.n).toBe(67);
     expect(noticeCount?.n).toBe(3);
     const [categories] = await temp.sql<{ active: number; total: number }[]>`
       SELECT count(*) FILTER (WHERE status = 'active')::int AS active, count(*)::int AS total FROM categories`;
@@ -2274,5 +2278,479 @@ describe('community Phase 1 seed 022 (D-TC-30)', () => {
       'features.studio_web',
     ]);
     expect(rows.every((r) => r.value.enabled === false)).toBe(true);
+  });
+});
+
+describe('0030 and 0031 content library (TC3.1, D-TC-37 to D-TC-41, D-TC-47, D-TC-52)', () => {
+  const HOLDER = schema.LIBRARY_HOLDER_USER_ID;
+  let category: string;
+  let source: string;
+  let n = 0;
+
+  const licence = async (over: Record<string, unknown> = {}) => {
+    const row = {
+      licence_type: 'tatva-assignment',
+      attribution_required: true,
+      attribution_text: 'Photo for Tatva (test)' as string | null,
+      original_source_url: null as string | null,
+      expires_at: null as string | null,
+      allowed_commercial: true,
+      hotlink_only: false,
+      ...over,
+    };
+    const [l] = await temp.sql<{ id: string }[]>`
+      INSERT INTO content_licences (source_id, licence_type, rights_holder, original_source_url,
+                                    allowed_commercial, allowed_edit, attribution_required,
+                                    attribution_text, hotlink_only, expires_at, review_due_at)
+      VALUES (${source}, ${row.licence_type}, 'Tatva Environment', ${row.original_source_url},
+              ${row.allowed_commercial}, false, ${row.attribution_required}, ${row.attribution_text},
+              ${row.hotlink_only}, ${row.expires_at}, now() + interval '180 days')
+      RETURNING id`;
+    return l!.id;
+  };
+
+  const libraryFile = async (sourceKind: 'tatva_owned' | 'licensed' = 'tatva_owned') => {
+    n += 1;
+    const [f] = await temp.sql<{ id: string }[]>`
+      INSERT INTO files (owner_user_id, purpose, storage_key, mime, size_bytes, scan_status,
+                         moderation_status, source_kind, rights)
+      VALUES (${HOLDER}, 'library_asset'::file_purpose, ${`library/0031/${n}`}, 'image/jpeg', 1000,
+              'clean', 'approved', ${sourceKind}, '{"licence_id":"tatva-assignment"}'::jsonb)
+      RETURNING id`;
+    return f!.id;
+  };
+
+  /** A published asset with its design; returns the ids so a test can break one gate. */
+  const published = async (fileKind: 'tatva_owned' | 'licensed' = 'tatva_owned') => {
+    const lic = await licence();
+    const file = await libraryFile(fileKind);
+    const [d] = await temp.sql<{ id: string }[]>`
+      INSERT INTO studio_designs (source_kind, file_id, category_id, title, attribution, status, published_at)
+      VALUES ('licensed', ${file}, ${category}, 'A library test design', '{"label":"tatva_editorial"}'::jsonb,
+              'published', now())
+      RETURNING id`;
+    const [a] = await temp.sql<{ id: string }[]>`
+      INSERT INTO library_assets (status, source_id, licence_id, file_id, title, category_id, checklist,
+                                  studio_design_id, published_at)
+      VALUES ('published', ${source}, ${lic}, ${file}, 'A library test design', ${category}, '{}'::jsonb,
+              ${d!.id}, now())
+      RETURNING id`;
+    return { licence: lic, file, design: d!.id, asset: a!.id };
+  };
+
+  const eligible = async (design: string) => {
+    const [r] = await temp.sql<{ n: number }[]>`
+      SELECT count(*)::int AS n FROM library_designs_eligible WHERE design_id = ${design}`;
+    return r!.n === 1;
+  };
+
+  beforeAll(async () => {
+    const [c] = await temp.sql<{ id: string }[]>`
+      SELECT id FROM studio_categories WHERE slug = 'pooja-corners'`;
+    category = c!.id;
+    const [s0] = await temp.sql<{ id: string }[]>`
+      INSERT INTO content_sources (channel, name) VALUES ('tatva_editorial', 'Tatva editorial test')
+      RETURNING id`;
+    source = s0!.id;
+  });
+
+  it('adds the library_asset file purpose (0030) and the four tables', async () => {
+    const rows = await temp.sql<{ v: string }[]>`
+      SELECT unnest(enum_range(NULL::file_purpose))::text AS v`;
+    expect(rows.map((r) => r.v)).toContain('library_asset');
+    expect(schema.ALL_TABLES).toEqual(
+      expect.arrayContaining([
+        'content_sources',
+        'content_licences',
+        'library_assets',
+        'library_asset_events',
+      ]),
+    );
+  });
+
+  it('seeds the library settings (023) and keeps the external switch off', async () => {
+    await seed(temp.sql);
+    const rows = await temp.sql<{ key: string; value: unknown }[]>`
+      SELECT key, value FROM settings WHERE key LIKE 'library.%' ORDER BY key`;
+    expect(rows).toEqual([
+      { key: 'library.import', value: { max_per_run: 20 } },
+      { key: 'library.min_long_edge', value: { feed: 1200, editorial: 1600 } },
+      { key: 'library.two_person', value: { enabled: false } },
+    ]);
+    const [rate] = await temp.sql<{ v: number }[]>`
+      SELECT (value ->> 'library_import_per_hour')::int AS v FROM settings WHERE key = 'limits.rate'`;
+    expect(rate!.v).toBe(1);
+    const [sw] = await temp.sql<{ on: boolean }[]>`
+      SELECT (value ->> 'enabled')::boolean AS on FROM settings WHERE key = 'features.licensed_content'`;
+    expect(sw!.on).toBe(false);
+  });
+
+  it('creates the holder user once, suspended, outside the sample phone pattern', async () => {
+    const rows = await temp.sql<
+      { id: string; phone: string; status: string; suspended_at: Date | null; reason: string }[]
+    >`SELECT id, phone, status::text, suspended_at, suspension_reason_code AS reason
+        FROM users WHERE id = ${HOLDER} OR phone = '+910000099999'`;
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      id: HOLDER,
+      phone: '+910000099999',
+      status: 'suspended',
+      reason: 'other',
+    });
+    expect(rows[0]!.suspended_at).not.toBeNull();
+    expect(new RegExp(SAMPLE_PHONE_PATTERN).test(rows[0]!.phone)).toBe(false);
+    const [m] = await temp.sql<{ n: number }[]>`
+      SELECT count(*)::int AS n FROM users WHERE id = ${HOLDER} AND phone ~ ${SAMPLE_PHONE_PATTERN}`;
+    expect(m!.n).toBe(0);
+  });
+
+  it('fires no users trigger or rule that writes other rows for the holder (TC3-PLAN 4.2)', async () => {
+    const triggers = await temp.sql<{ tgname: string }[]>`
+      SELECT tgname FROM pg_trigger WHERE tgrelid = 'users'::regclass AND NOT tgisinternal ORDER BY tgname`;
+    expect(triggers.map((t) => t.tgname)).toEqual(['users_set_updated_at']);
+    const rules = await temp.sql`SELECT 1 FROM pg_rules WHERE tablename = 'users'`;
+    expect(rules).toHaveLength(0);
+    // Every column that references users(id): no row points at the holder until a library file exists.
+    const refs = await temp.sql<{ tbl: string; col: string }[]>`
+      SELECT c.conrelid::regclass::text AS tbl, a.attname AS col
+        FROM pg_constraint c
+        JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = ANY(c.conkey)
+       WHERE c.contype = 'f' AND c.confrelid = 'users'::regclass`;
+    expect(refs.length).toBeGreaterThan(0);
+    for (const r of refs) {
+      if (r.tbl === 'files') continue; // library files made by the tests below are the holder's
+      const [row] = await temp.sql.unsafe<{ n: number }[]>(
+        `SELECT count(*)::int AS n FROM ${r.tbl} WHERE "${r.col}" = $1`,
+        [HOLDER],
+      );
+      expect({ ref: `${r.tbl}.${r.col}`, n: row!.n }).toEqual({ ref: `${r.tbl}.${r.col}`, n: 0 });
+    }
+  });
+
+  it('refuses Pinterest, Instagram and Houzz as source names and licence URLs', async () => {
+    for (const name of ['Pinterest boards', 'instagram', 'HOUZZ India']) {
+      await expect(
+        temp.sql`INSERT INTO content_sources (channel, name) VALUES ('licensed_provider', ${name})`,
+      ).rejects.toThrow(/content_sources_never_ck/);
+    }
+    await expect(
+      temp.sql`INSERT INTO content_sources (channel, name) VALUES ('licensed_provider', 'x')`,
+    ).rejects.toThrow(/content_sources_name_ck/);
+    for (const url of [
+      'https://in.pinterest.com/pin/1',
+      'https://www.instagram.com/p/1',
+      'https://www.houzz.in/photos/1',
+    ]) {
+      await expect(licence({ original_source_url: url })).rejects.toThrow(
+        /content_licences_never_ck/,
+      );
+    }
+  });
+
+  it('accepts the thirteen licence names and refuses NC, ND and never-list names', async () => {
+    for (const t of [
+      'pixabay',
+      'pexels',
+      'unsplash',
+      'cc-by-4.0',
+      'cc-by-sa-4.0',
+      'cc0',
+      'pdm',
+      'tatva-commission',
+      'tatva-assignment',
+      'written-licence',
+      'contributor-agreement',
+      'manufacturer-agreement',
+      'creator-agreement',
+    ]) {
+      await licence({ licence_type: t });
+    }
+    for (const t of [
+      'cc-by-nc-4.0',
+      'cc-by-nd-4.0',
+      'cc-by-nc-sa-4.0',
+      'pinterest',
+      'instagram',
+      'houzz',
+    ]) {
+      await expect(licence({ licence_type: t })).rejects.toThrow(/content_licences_type_ck/);
+    }
+    await expect(licence({ attribution_text: null })).rejects.toThrow(
+      /content_licences_required_ck/,
+    );
+  });
+
+  it('refuses changes to licence terms but lets expiry move earlier', async () => {
+    const id = await licence({ expires_at: '2030-01-01T00:00:00Z' });
+    await expect(
+      temp.sql`UPDATE content_licences SET allowed_commercial = false WHERE id = ${id}`,
+    ).rejects.toThrow(/terms are immutable/);
+    await expect(
+      temp.sql`UPDATE content_licences SET attribution_text = 'Other words' WHERE id = ${id}`,
+    ).rejects.toThrow(/terms are immutable/);
+    await expect(
+      temp.sql`UPDATE content_licences SET licence_type = 'cc0' WHERE id = ${id}`,
+    ).rejects.toThrow(/terms are immutable/);
+    await expect(
+      temp.sql`UPDATE content_licences SET expires_at = '2031-01-01T00:00:00Z' WHERE id = ${id}`,
+    ).rejects.toThrow(/may only move earlier/);
+    await expect(
+      temp.sql`UPDATE content_licences SET expires_at = NULL WHERE id = ${id}`,
+    ).rejects.toThrow(/may only move earlier/);
+    await temp.sql`UPDATE content_licences SET expires_at = '2029-06-01T00:00:00Z' WHERE id = ${id}`;
+    await temp.sql`
+      UPDATE content_licences SET review_due_at = now() + interval '30 days',
+                                  takedown_contact = 'legal desk' WHERE id = ${id}`;
+    const [row] = await temp.sql<{ moved: boolean; takedown_contact: string }[]>`
+      SELECT expires_at = '2029-06-01T00:00:00Z'::timestamptz AS moved, takedown_contact
+        FROM content_licences WHERE id = ${id}`;
+    expect(row!.moved).toBe(true);
+    expect(row!.takedown_contact).toBe('legal desk');
+    // An open-ended licence may gain an expiry.
+    const open = await licence();
+    await temp.sql`UPDATE content_licences SET expires_at = '2030-01-01T00:00:00Z' WHERE id = ${open}`;
+  });
+
+  it('never deletes a licence: tatva_admin has no grant and the trigger refuses everyone', async () => {
+    const id = await licence();
+    const [g] = await temp.sql<{ ok: boolean }[]>`
+      SELECT has_table_privilege('tatva_admin', 'content_licences', 'DELETE') AS ok`;
+    expect(g!.ok).toBe(false);
+    await expect(
+      temp.sql.begin(async (tx) => {
+        await tx`SET LOCAL ROLE tatva_admin`;
+        await tx`DELETE FROM content_licences WHERE id = ${id}`;
+      }),
+    ).rejects.toThrow(/permission denied/);
+    await expect(temp.sql`DELETE FROM content_licences WHERE id = ${id}`).rejects.toThrow(
+      /never deleted/,
+    );
+  });
+
+  it('holds each status invariant on library_assets', async () => {
+    const lic = await licence();
+    const asset = (status: string, over: Record<string, unknown> = {}) => {
+      const row = {
+        source_id: source as string | null,
+        licence_id: lic as string | null,
+        file_id: null as string | null,
+        title: null as string | null,
+        summary: null as string | null,
+        checklist: null as string | null,
+        published_at: null as string | null,
+        removed_at: null as string | null,
+        content_kind: 'editorial',
+        ...over,
+      };
+      return temp.sql`
+        INSERT INTO library_assets (status, source_id, licence_id, file_id, title, summary, category_id,
+                                    checklist, published_at, removed_at, content_kind)
+        VALUES (${status}::library_asset_status, ${row.source_id}, ${row.licence_id}, ${row.file_id},
+                ${row.title}, ${row.summary}, ${category}, ${row.checklist}::jsonb, ${row.published_at},
+                ${row.removed_at}, ${row.content_kind})`;
+    };
+    // A research reference needs nothing and may not carry a file.
+    await asset('research_reference', { source_id: null, licence_id: null });
+    await expect(asset('research_reference', { file_id: await libraryFile() })).rejects.toThrow(
+      /library_assets_research_ck/,
+    );
+    // A source from awaiting_permission onward.
+    await expect(
+      asset('awaiting_permission', { source_id: null, licence_id: null }),
+    ).rejects.toThrow(/library_assets_source_ck/);
+    await asset('awaiting_permission', { licence_id: null });
+    // A licence from permission_granted onward.
+    await expect(asset('permission_granted', { licence_id: null })).rejects.toThrow(
+      /library_assets_licence_ck/,
+    );
+    await asset('permission_granted');
+    // `licensed` waits for its upload; a file from uploaded onward.
+    await asset('licensed');
+    for (const st of [
+      'uploaded',
+      'metadata_pending',
+      'under_review',
+      'expired',
+      'takedown_requested',
+    ]) {
+      await expect(asset(st)).rejects.toThrow(/library_assets_file_ck/);
+    }
+    await asset('uploaded', { file_id: await libraryFile() });
+    // Approved and published need the checklist; published needs its design and date.
+    await expect(asset('approved', { file_id: await libraryFile() })).rejects.toThrow(
+      /library_assets_approved_ck/,
+    );
+    await asset('approved', { file_id: await libraryFile(), checklist: '{}' });
+    await expect(
+      asset('published', { file_id: await libraryFile(), checklist: '{}', title: 'A good title' }),
+    ).rejects.toThrow(/library_assets_published_ck/);
+    // Removed needs removed_at.
+    await expect(asset('removed', { file_id: await libraryFile() })).rejects.toThrow(
+      /library_assets_removed_ck/,
+    );
+    await asset('removed', { file_id: await libraryFile(), removed_at: '2026-11-06T00:00:00Z' });
+    // Title 3 to 80, summary up to 280, content kinds as the schema.
+    await expect(asset('licensed', { title: 'ab' })).rejects.toThrow(/library_assets_title_ck/);
+    await expect(asset('licensed', { title: 'x'.repeat(81) })).rejects.toThrow(
+      /library_assets_title_ck/,
+    );
+    await asset('licensed', { title: 'x'.repeat(80), summary: 'y'.repeat(280) });
+    await expect(asset('licensed', { summary: 'y'.repeat(281) })).rejects.toThrow(
+      /library_assets_summary_ck/,
+    );
+    await expect(asset('licensed', { content_kind: 'meme' })).rejects.toThrow(
+      /library_assets_kind_ck/,
+    );
+  });
+
+  it('publishes only with published_at and a design, and allows one asset per file and design', async () => {
+    const p = await published();
+    await expect(
+      temp.sql`UPDATE library_assets SET published_at = NULL WHERE id = ${p.asset}`,
+    ).rejects.toThrow(/library_assets_published_ck/);
+    await expect(
+      temp.sql`UPDATE library_assets SET studio_design_id = NULL WHERE id = ${p.asset}`,
+    ).rejects.toThrow(/library_assets_published_ck/);
+    await expect(
+      temp.sql`
+        INSERT INTO library_assets (status, source_id, licence_id, file_id)
+        VALUES ('uploaded', ${source}, ${p.licence}, ${p.file})`,
+    ).rejects.toThrow(/library_assets_file_uq/);
+  });
+
+  it('keeps library_asset_events append-only and names the staff actor', async () => {
+    const p = await published();
+    await temp.sql`
+      INSERT INTO library_asset_events (asset_id, from_status, to_status, actor_type, reason)
+      VALUES (${p.asset}, 'approved', 'published', 'system', 'Pilot publish')`;
+    await expect(
+      temp.sql`
+        INSERT INTO library_asset_events (asset_id, to_status, actor_type, reason)
+        VALUES (${p.asset}, 'published', 'staff', 'No staff id')`,
+    ).rejects.toThrow(/library_asset_events_staff_ck/);
+    for (const role of ['tatva_app', 'tatva_admin', 'tatva_worker', 'tatva_ai']) {
+      const [g] = await temp.sql<{ upd: boolean; del: boolean }[]>`
+        SELECT has_table_privilege(${role}, 'library_asset_events', 'UPDATE') AS upd,
+               has_table_privilege(${role}, 'library_asset_events', 'DELETE') AS del`;
+      expect({ role, ...g }).toEqual({ role, upd: false, del: false });
+    }
+    for (const role of ['tatva_admin', 'tatva_worker']) {
+      await expect(
+        temp.sql.begin(async (tx) => {
+          await tx.unsafe(`SET LOCAL ROLE ${role}`);
+          await tx`UPDATE library_asset_events SET reason = 'changed' WHERE asset_id = ${p.asset}`;
+        }),
+      ).rejects.toThrow(/permission denied/);
+    }
+  });
+
+  it('grants exactly as planned', async () => {
+    const objects = [
+      'content_sources',
+      'content_licences',
+      'library_assets',
+      'library_asset_events',
+      'library_designs_eligible',
+    ];
+    const privileges = ['SELECT', 'INSERT', 'UPDATE', 'DELETE'];
+    const actual: Record<string, Record<string, string>> = {};
+    for (const role of ['tatva_app', 'tatva_admin', 'tatva_worker', 'tatva_ai']) {
+      actual[role] = {};
+      for (const obj of objects) {
+        const held: string[] = [];
+        for (const p of privileges) {
+          const [r] = await temp.sql<{ ok: boolean }[]>`
+            SELECT has_table_privilege(${role}, ${obj}, ${p}) AS ok`;
+          if (r!.ok) held.push(p[0]!);
+        }
+        actual[role][obj] = held.join('');
+      }
+    }
+    expect(actual).toEqual({
+      tatva_app: {
+        content_sources: 'S',
+        content_licences: 'S',
+        library_assets: 'S',
+        library_asset_events: '',
+        library_designs_eligible: 'S',
+      },
+      tatva_admin: {
+        content_sources: 'SIU',
+        content_licences: 'SIU',
+        library_assets: 'SIU',
+        library_asset_events: 'SI',
+        library_designs_eligible: 'S',
+      },
+      tatva_worker: {
+        content_sources: 'S',
+        content_licences: 'S',
+        library_assets: 'SIU',
+        library_asset_events: 'SI',
+        library_designs_eligible: 'S',
+      },
+      tatva_ai: {
+        content_sources: 'S',
+        content_licences: 'S',
+        library_assets: 'S',
+        library_asset_events: '',
+        library_designs_eligible: 'S',
+      },
+    });
+    const [w] = await temp.sql<Record<string, boolean>[]>`
+      SELECT has_column_privilege('tatva_worker', 'studio_designs', 'status', 'UPDATE') AS status,
+             has_column_privilege('tatva_worker', 'studio_designs', 'updated_at', 'UPDATE') AS updated,
+             has_column_privilege('tatva_worker', 'studio_designs', 'title', 'UPDATE') AS title,
+             has_table_privilege('tatva_worker', 'studio_designs', 'DELETE') AS del,
+             has_sequence_privilege('tatva_worker', 'library_asset_events_id_seq', 'USAGE') AS seq_worker,
+             has_sequence_privilege('tatva_admin', 'library_asset_events_id_seq', 'USAGE') AS seq_admin`;
+    expect(w).toEqual({
+      status: true,
+      updated: true,
+      title: false,
+      del: false,
+      seq_worker: true,
+      seq_admin: true,
+    });
+  });
+
+  it('shows a Tatva-owned published design and hides it when any gate breaks (D-TC-47)', async () => {
+    const ok = await published();
+    expect(await eligible(ok.design)).toBe(true);
+
+    const assetExpired = await published();
+    await temp.sql`UPDATE library_assets SET expires_at = now() - interval '1 minute' WHERE id = ${assetExpired.asset}`;
+    expect(await eligible(assetExpired.design)).toBe(false);
+
+    const licenceExpired = await published();
+    await temp.sql`
+      UPDATE content_licences SET expires_at = starts_at + interval '1 millisecond'
+       WHERE id = ${licenceExpired.licence}`;
+    expect(await eligible(licenceExpired.design)).toBe(false);
+
+    const notApproved = await published();
+    await temp.sql`UPDATE files SET moderation_status = 'flagged' WHERE id = ${notApproved.file}`;
+    expect(await eligible(notApproved.design)).toBe(false);
+
+    const hidden = await published();
+    await temp.sql`UPDATE studio_designs SET status = 'hidden' WHERE id = ${hidden.design}`;
+    expect(await eligible(hidden.design)).toBe(false);
+
+    const takedown = await published();
+    await temp.sql`UPDATE library_assets SET status = 'takedown_requested' WHERE id = ${takedown.asset}`;
+    expect(await eligible(takedown.design)).toBe(false);
+  });
+
+  it('shows an external (licensed) file only while features.licensed_content is on', async () => {
+    const ext = await published('licensed');
+    expect(await eligible(ext.design)).toBe(false);
+    await temp.sql`
+      UPDATE settings SET value = jsonb_set(value, '{enabled}', 'true') WHERE key = 'features.licensed_content'`;
+    try {
+      expect(await eligible(ext.design)).toBe(true);
+    } finally {
+      await temp.sql`
+        UPDATE settings SET value = jsonb_set(value, '{enabled}', 'false') WHERE key = 'features.licensed_content'`;
+    }
+    expect(await eligible(ext.design)).toBe(false);
   });
 });

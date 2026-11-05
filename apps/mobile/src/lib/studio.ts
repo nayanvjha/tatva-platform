@@ -1,10 +1,13 @@
 import {
+  LibraryDesignDetail,
   StudioCategoryList,
   StudioDesignDetail,
   StudioDesignList,
+  StudioFeedList,
   StudioSearchResult,
   StudioStatus,
   type RoomType,
+  type StudioFeedItem,
   type StudioSearchFilters,
 } from '@tatva/contracts';
 import { useEffect, useSyncExternalStore } from 'react';
@@ -37,6 +40,25 @@ export function studioPath(query: StudioQuery = {}, cursor?: string | null, limi
   return `/studio/designs?${parts.join('&')}`;
 }
 
+/**
+ * ST-01's feed from TC3.3 (D-TC-46): idea designs and library designs together, with the same
+ * query string as `GET /studio/designs`.
+ */
+export function studioFeedPath(
+  query: StudioQuery = {},
+  cursor?: string | null,
+  limit = 20,
+): string {
+  return studioPath(query, cursor, limit).replace(/^\/studio\/designs\?/, '/studio/feed?');
+}
+
+/** Where a feed item opens: ST-02 for both kinds, on the route for its kind (D-TC-46). */
+export function studioItemHref(item: StudioFeedItem): string {
+  return item.kind === 'library_design'
+    ? `/studio/library/${enc(item.design.id)}`
+    : `/studio/${enc(item.design.id)}`;
+}
+
 export const studioApi = {
   status: () => api.request('/studio/status', { schema: StudioStatus }),
   categories: () =>
@@ -45,6 +67,18 @@ export const studioApi = {
     api.request(studioPath(query, cursor, limit), { schema: StudioDesignList, screenId: 'ST-01' }),
   detail: (id: string) =>
     api.request(`/studio/designs/${enc(id)}`, { schema: StudioDesignDetail, screenId: 'ST-02' }),
+  /** ST-01 (TC3.3): both kinds of design, newest first. */
+  feed: (query: StudioQuery = {}, cursor?: string | null, limit?: number) =>
+    api.request(studioFeedPath(query, cursor, limit), {
+      schema: StudioFeedList,
+      screenId: 'ST-01',
+    }),
+  /** ST-02 for a library design (TC3.3): source, kind and licence attribution, no maker. */
+  libraryDetail: (id: string) =>
+    api.request(`/studio/library-designs/${enc(id)}`, {
+      schema: LibraryDesignDetail,
+      screenId: 'ST-02',
+    }),
   /** ST-03 (D-TC-13): the text travels only in the POST body; later pages send the cursor back. */
   search: (q: string, filters?: StudioSearchFilters, cursor?: string | null, limit = 20) =>
     api.request('/studio/search', {
@@ -60,24 +94,30 @@ export const studioApi = {
     }),
 };
 
-/** ST-01's unfiltered first page, kept for offline reading (D-TC-17). */
+/**
+ * The key ST-01's first page was cached under before TC3.3 (D-TC-17). It holds the old idea-only
+ * shape, so it is no longer read; kept so nothing else ever reuses the name.
+ */
 export const STUDIO_FIRST_PAGE_CACHE = 'studio:first';
+
+/** ST-01's unfiltered first page of the mixed feed, kept for offline reading (D-TC-17, D-TC-46). */
+export const STUDIO_FEED_FIRST_PAGE_CACHE = 'studio-feed:first';
 
 const plain = (q: StudioQuery) =>
   !q.category && (q.rooms?.length ?? 0) === 0 && (q.styles?.length ?? 0) === 0;
 
-/** The first page; the unfiltered one is cached and read back offline. */
+/** The first page of the mixed feed; the unfiltered one is cached and read back offline. */
 export async function loadStudioFirstPage(
   query: StudioQuery = {},
   now = Date.now(),
-): Promise<Cached<StudioDesignList>> {
+): Promise<Cached<StudioFeedList>> {
   try {
-    const value = await studioApi.list(query);
-    if (plain(query)) writeCache(STUDIO_FIRST_PAGE_CACHE, value, new Date(now));
+    const value = await studioApi.feed(query);
+    if (plain(query)) writeCache(STUDIO_FEED_FIRST_PAGE_CACHE, value, new Date(now));
     return { value, loadedAt: new Date(now).toISOString(), fromCache: false };
   } catch (err) {
     if (err instanceof NetworkError && plain(query)) {
-      const copy = await readCache(STUDIO_FIRST_PAGE_CACHE, StudioDesignList, now);
+      const copy = await readCache(STUDIO_FEED_FIRST_PAGE_CACHE, StudioFeedList, now);
       if (copy) return { value: copy.value, loadedAt: copy.savedAt, fromCache: true };
     }
     throw err;

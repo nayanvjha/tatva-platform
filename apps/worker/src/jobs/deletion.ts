@@ -1,3 +1,4 @@
+import { LIBRARY_HOLDER_USER_ID } from '@tatva/db';
 import type { Sql, TransactionSql } from 'postgres';
 
 /**
@@ -42,6 +43,15 @@ export async function runDeletion(sql: Sql): Promise<DeletionResult> {
         SELECT status FROM data_requests WHERE id = ${request.id} FOR UPDATE`;
       // Restored between pick-up and now (the member cancelled at the last moment).
       if (current?.status !== 'processing') return;
+      // The content library holder (D-TC-52) owns every library file: erasing it would erase the
+      // library. Its request is set aside for staff, never run.
+      if (request.user_id === LIBRARY_HOLDER_USER_ID) {
+        await tx`
+          UPDATE data_requests SET status = 'exception',
+                 exception_note = 'library holder account is never erased'
+           WHERE id = ${request.id}`;
+        return;
+      }
       await eraseUser(tx, request.user_id);
       await tx`
         UPDATE data_requests SET status = 'completed', completed_at = now()

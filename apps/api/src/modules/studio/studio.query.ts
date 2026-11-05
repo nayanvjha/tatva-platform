@@ -222,3 +222,63 @@ export const studioCategoriesQuery = sql`
 export function studioCategoryExistsQuery(slug: string): SQL {
   return sql`SELECT 1 AS ok FROM studio_categories WHERE slug = ${slug} AND status = 'active'`;
 }
+
+// ---------------------------------------------------------------------------------------------
+// The mixed Studio feed (TC3.3, D-TC-46). Nothing above changes: the frozen routes keep their
+// idea-only queries. The new feed pages over two branches at once: the idea branch is
+// `candidates()` as it stands (so an idea design here is exactly the one `GET /studio/designs`
+// serves), the library branch is the library module's reader (`library_designs_eligible`). Each
+// branch yields `(design_id, design_published_at)`; ids are unique across both because both are
+// `studio_designs` rows, so the keyset `(published_at, id)` never repeats or skips.
+// ---------------------------------------------------------------------------------------------
+
+export type MixedKind = 'idea' | 'library';
+
+export interface MixedRow {
+  kind: MixedKind;
+  design_id: string;
+  design_published_k: string;
+}
+
+/**
+ * One page of the mixed feed (limit + 1 rows): which designs, of which kind, in published order.
+ * `library` null leaves the library branch out (a style filter, D-TC-46). `exclude` drops one design.
+ */
+export function studioMixedPageQuery(
+  filters: StudioFilters,
+  viewer: string | null,
+  library: SQL | null,
+  after: StudioPosition | null,
+  limit: number,
+  exclude: string | null = null,
+): SQL {
+  const keyset = after
+    ? sql`AND (u.design_published_at, u.design_id) < (${after.publishedAt}::timestamptz, ${after.id}::uuid)`
+    : sql``;
+  const without = exclude ? sql`AND u.design_id <> ${exclude}::uuid` : sql``;
+  const libraryBranch = library
+    ? sql`UNION ALL
+          SELECT 'library'::text AS kind, l.design_id, l.design_published_at FROM (${library}) l`
+    : sql``;
+  return sql`
+    SELECT u.kind, u.design_id, u.design_published_at::text AS design_published_k
+      FROM (SELECT 'idea'::text AS kind, c.design_id, c.design_published_at
+              FROM (${candidates(filters, viewer)}) c
+            ${libraryBranch}) u
+     WHERE TRUE ${keyset} ${without}
+     ORDER BY u.design_published_at DESC, u.design_id DESC
+     LIMIT ${limit + 1}`;
+}
+
+/** The idea designs with these ids, shaped exactly as the Studio feed shapes them (any order). */
+export function studioIdeaDesignsQuery(ids: readonly string[], viewer: string | null): SQL {
+  const page = sql`
+    SELECT * FROM (${candidates({ category: null, rooms: [], styles: [] }, viewer)}) d
+     WHERE d.design_id IN (${sql.join(
+       ids.map((id) => sql`${id}::uuid`),
+       sql`, `,
+     )})`;
+  return sql`
+    SELECT ${IDEA_COLUMNS}, ${DESIGN_COLUMNS}
+      FROM (${decorate(page)}) i ${IDEA_JOINS}`;
+}

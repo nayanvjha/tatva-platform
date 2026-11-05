@@ -93,7 +93,7 @@ describe('Console shell', () => {
     expect(out).toContain('Maintenance mode is on. App users see the maintenance screen.');
   });
 
-  it('role-filtered rail: Support sees the queues, People, Categories, Styles and Studio', () => {
+  it('role-filtered rail: Support sees the queues, People, Categories, Styles, Studio and Library', () => {
     const labels = navFor('support').flatMap((g) => g.items.map((i) => i.label));
     expect(labels).toEqual([
       'Today',
@@ -105,10 +105,18 @@ describe('Console shell', () => {
       'Categories',
       'Styles',
       'Studio',
+      'Library',
     ]);
     const today = navFor('ops')[0]!.items[0]!;
     expect(isCurrent(today, '/')).toBe(true);
     expect(isCurrent(today, '/categories')).toBe(false);
+    // TC3.5: Library sits under the Studio path; only the deeper item is current there.
+    const items = navFor('ops').flatMap((g) => g.items);
+    const studio = items.find((i) => i.href === '/studio')!;
+    const library = items.find((i) => i.href === '/studio/library')!;
+    expect(isCurrent(studio, '/studio')).toBe(true);
+    expect(isCurrent(studio, '/studio/library/abc')).toBe(false);
+    expect(isCurrent(library, '/studio/library/abc')).toBe(true);
   });
 });
 

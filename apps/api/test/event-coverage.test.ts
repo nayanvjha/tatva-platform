@@ -25,7 +25,6 @@ const NO_EMITTER_YET: Record<string, string> = {
   // Registered in community Phase 1 so the hot file is touched once (D-TC-36); each gains its
   // emitter, and leaves this list, in the phase that builds it.
   studio_post_moderated: 'D-TC-36 (community Phase 7E, post moderation)',
-  library_asset_transitioned: 'D-TC-36 (community Phase 3, TC-3 library status graph)',
   studio_notification_batched: 'D-TC-36 (community Phase 8, notifications)',
 };
 

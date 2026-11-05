@@ -34,6 +34,9 @@ const REVIEW_PAGE = 100;
 const PREVIEWED = ['cover', 'portfolio'] as const;
 function entitled(staff: StaffActor, file: FileRow, underReview: boolean): boolean {
   if (staff.role === 'super_admin') return true;
+  // TC3.5: a content library file is Tatva-held and personal to nobody (owned by the library
+  // holder, D-TC-52); every staff role views it on ADM-31, audited with the access reason.
+  if (file.purpose === 'library_asset') return true;
   if (staff.role === 'ops' && underReview) return true;
   // Held means waiting for a staff decision: flagged by a moderator or pending review (D-RW-04).
   const held = file.moderationStatus === 'flagged' || file.moderationStatus === 'pending';

@@ -557,3 +557,59 @@ Records every contract change with date and reason (08 §1.18).
 - Shared boards (TB6.1, D-TB-41): for the person a board is shared with, `tag` is `made_with_ai` when
   the board was made by the AI (it was always `shared` there). A value inside the existing enum; the
   owner's views are unchanged.
+
+## 0.46.0 (6 November 2026, content library, licence records and the rights-first Studio reader, Track C TC-3; version set at merge, D-TC-37)
+
+Content library, licence records and the rights-first reader (TC-3). The version is set at merge (0.45.0
+or later, D-TC-37).
+
+- TC3.1 (6 November 2026): `FilePurpose` gains `library_asset` (migration 0030), and it joins
+  `SERVER_ONLY_PURPOSES`, so a member can never create one (D-TC-37).
+- `LicenceId` gains the four agreement names `written-licence`, `contributor-agreement`,
+  `manufacturer-agreement`, `creator-agreement` (D-TC-39). Admin shapes only; no app parses it. NC and
+  ND licences are still never admitted.
+- `RightsRecord` gains optional `allowed_ai_features`, `allowed_ai_training`, `hotlink_only` (booleans)
+  and `licence_record_id` (the `content_licences` row id) (D-TC-40). Still strict; every existing record
+  stays valid.
+- `library.ts`: row shapes `LibrarySource`, `LibraryLicence`, `LibraryAsset`, `LibraryAssetEvent` and
+  enums `ContentSourceStatus`, `LibraryContentKind`, `LibraryActorType` for the 0031 tables (admin realm,
+  routes in TC3.2). The `LibraryStatus.licensed_content` comment is reworded to say the switch covers
+  external files only (X-14, D-TC-47); the shape is unchanged.
+- No member route, response shape or OpenAPI path changes (D-FO-06); the generated OpenAPI document
+  is unchanged.
+- TC3.2 (6 November 2026): admin routes under `/admin/studio/library/` for sources (`GET`, `POST`,
+  `PATCH sources/{id}`), licences (`GET`, `POST`, `PATCH licences/{id}`) and assets (`GET`, `POST`,
+  `GET` and `PATCH assets/{id}`, `POST assets/{id}/relink`, `assets/{id}/upload`,
+  `assets/{id}/upload/complete`, `assets/{id}/transition`), in the OpenAPI document. Schemas
+  `CreateLibrarySource`, `UpdateLibrarySource`, `LibrarySourceList`, `CreateLibraryLicence`,
+  `UpdateLibraryLicence`, `LibraryLicencesQuery`, `LibraryLicenceList`, `CreateLibraryAsset`,
+  `UpdateLibraryAsset`, `LibraryAssetsQuery`, `LibraryAssetList`, `LibraryAssetFile`,
+  `LibraryAssetDetail`, `LibraryChecklist`, `LibraryTransitionRequest`, `LibraryRelinkRequest`,
+  `LibraryUploadRequest`; settings schemas `LibraryMinLongEdgeSetting`, `LibraryImportSetting`.
+- Error codes `LIBRARY_TRANSITION_REFUSED` (409, `details.missing`), `LIBRARY_SOURCE_NOT_FOUND`
+  (404), `LIBRARY_LICENCE_NOT_FOUND` (404), `LIBRARY_CHANNEL_REFUSED` (422, `details.reason`),
+  `LICENCE_IMMUTABLE` (409). `LIBRARY_IMPORT_REFUSED` waits for the import job (TC3.4).
+- The server event `library_asset_transitioned` now has its emitter (every library status move).
+- TC3.3 (6 November 2026): the rights-first reader on new member routes only (D-TC-46).
+  `GET /studio/feed` (query `StudioDesignsQuery`; answer `StudioFeedList`, items
+  `{ kind: 'idea_design', design: StudioDesign }` or `{ kind: 'library_design', design: LibraryDesign }`;
+  cursor scope `studio_feed`) and `GET /studio/library-designs/{id}` (`LibraryDesignDetail`, 404
+  `STUDIO_DESIGN_NOT_FOUND`), both in the OpenAPI document. New schemas `LibraryDesignLabel`
+  (`licensed`, `product_photo`, `tatva_editorial`), `LibraryDesign`, `StudioFeedItem`, `StudioFeedList`,
+  `LibraryDesignDetail`. `StudioContentLabel` gains `tatva_editorial` (D-TC-48).
+- Unchanged (D-FO-06): `StudioDesign`, `StudioDesignList`, `StudioDesignDetail`, `StudioSearchResult`,
+  `CanvasFeedItem`, `CanvasFeedList` and `Idea`, and the routes that return them.
+- TC3.4 (6 November 2026): `POST /admin/studio/library/import` (super admin, reason R, 202
+  `LibraryImportStarted { run_id }`), in the OpenAPI document. Schemas `LibraryImportRequest`
+  (`source_id`, `licence_id`, `queries` 1 to 10 of up to 60 characters, optional `cap` 1 to 200),
+  `LibraryImportStarted`, `LibraryImportRefusal` (the reasons J-36 and the route give), constant
+  `LIBRARY_IMPORT_LICENCES` (the dry-run allowlist without the Tatva licences). Error code
+  `LIBRARY_IMPORT_REFUSED` (409, `details.reason`) (D-TC-51).
+- TC3.5 (6 November 2026): `POST /admin/studio/library/assets/bulk` (Operations, reason C1;
+  `LibraryBulkRequest` with 1 to 200 distinct `ids` and a `category_slug` or a `to_status`; answer
+  `LibraryBulkResult` with one `LibraryBulkItem` per id), `POST /admin/studio/library/assets/{id}/clear-duplicate`
+  (Operations, reason C1; answer `LibraryAsset`) and `GET /admin/studio/library/duplicates`
+  (`LibraryDuplicatesQuery`; answer `LibraryDuplicateList` of `LibraryDuplicate` pairs, other kind
+  `LibraryDuplicateOther`), all in the OpenAPI document (D-TC-54, D-TC-55). `LibraryAssetList` gains
+  `counts`, one count per status under the other filters, for the console tabs (admin shape added in
+  TC3.2 on this branch, not yet released). No member shape changes.

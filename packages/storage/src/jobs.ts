@@ -92,6 +92,26 @@ export interface FirstReplyStatsData {
 /** One waiting job per professional (`j19-{professional_id}`); later replies reuse it. */
 export const firstReplyStatsJobId = (professionalId: string) => `j19-${professionalId}`;
 
+/**
+ * J-36 library import (Track C Part 3, TC3.4; D-TC-51): on demand from
+ * `POST /admin/studio/library/import`, one attempt, on the maintenance queue. The worker refuses it
+ * in production and while `features.licensed_content` is off, whatever the API already checked.
+ */
+export const LIBRARY_IMPORT_JOB = 'j36-library-import';
+export interface LibraryImportData {
+  runId: string;
+  sourceId: string;
+  licenceId: string;
+  queries: string[];
+  /** At most `library.import.max_per_run`; the worker applies the smaller. */
+  cap?: number;
+  /** The super admin who asked (audit only). */
+  staffId: string;
+}
+
+/** One job per run (`j36-{run_id}`). */
+export const libraryImportJobId = (runId: string) => `j36-${runId}`;
+
 /** MB-8 AI platform: one queue, `ai` (prompt 09 section 7). The API produces J-30; the worker runs all four. */
 export const AI_QUEUE = 'ai';
 /** J-30: one AI run (adapter call, retries, validation, outputs). jobId `j30-{runId}`. */

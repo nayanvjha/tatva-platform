@@ -226,7 +226,14 @@ const feedRoutes = (
 ) => {
   routes['GET /studio/categories'] = () => CATEGORIES;
   routes['GET /taxonomy/styles'] = () => ({ data: [] });
-  for (const [path, page] of Object.entries(pages)) routes[`GET ${path}`] = () => page;
+  // ST-01 reads the mixed feed from TC3.3 (D-TC-46): the same query on `/studio/feed`, each design
+  // as an `idea_design` item.
+  for (const [path, page] of Object.entries(pages)) {
+    routes[`GET ${path.replace('/studio/designs?', '/studio/feed?')}`] = () => ({
+      data: page.data.map((design) => ({ kind: 'idea_design' as const, design })),
+      next_cursor: page.next_cursor,
+    });
+  }
 };
 const detailOf = (over: Partial<StudioDesignDetail> = {}): StudioDesignDetail => ({
   ...design(1),
@@ -310,7 +317,7 @@ describe('ST-01 Studio feed', () => {
     fireEvent.press(screen.getByRole('button', { name: 'Pooja corners' }));
     await flush();
     expect(mockRequest.mock.calls.map((c) => c[0])).toContain(
-      '/studio/designs?limit=20&category=pooja-corners',
+      '/studio/feed?limit=20&category=pooja-corners',
     );
     expect(screen.getByText('Teak pooja niche')).toBeTruthy();
     expect(screen.queryByText('Design number 1')).toBeNull();
@@ -329,9 +336,7 @@ describe('ST-01 Studio feed', () => {
     fireEvent.press(screen.getByRole('button', { name: 'Pooja room' }));
     fireEvent.press(screen.getByText('Show designs'));
     await flush();
-    expect(mockRequest.mock.calls.map((c) => c[0])).toContain(
-      '/studio/designs?limit=20&room=pooja',
-    );
+    expect(mockRequest.mock.calls.map((c) => c[0])).toContain('/studio/feed?limit=20&room=pooja');
     expect(screen.getByLabelText('Filters (1)')).toBeTruthy();
   });
 

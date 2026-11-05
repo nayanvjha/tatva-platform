@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { LibraryModule } from '../library/library.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { ProfessionalsModule } from '../professionals/professionals.module';
 import { AdminContentController } from './admin-content.controller';
@@ -12,7 +13,7 @@ import { StylesAdminService } from './styles-admin.service';
  * infrastructure), and Studio curation (TC2.4, D-TC-14).
  */
 @Module({
-  imports: [ProfessionalsModule, NotificationsModule],
+  imports: [ProfessionalsModule, NotificationsModule, LibraryModule],
   controllers: [AdminContentController, StudioAdminController],
   providers: [StylesAdminService, ContentOpsService, StudioAdminService],
 })

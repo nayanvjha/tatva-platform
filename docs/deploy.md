@@ -11,7 +11,7 @@ One Railway project, `tatva`, with two environments, `staging` and `production`.
 | `edge` | `infra/railway/Dockerfile.edge` (Caddy) | Public host. Sends `/api/*` to `api` and everything else to `web` over Railway's private network (D-RW-02) |
 | `edge-admin` | same image as `edge` | Admin (console) host. Railway gives one generated domain per service, so the two hosts are two router services until custom domains exist |
 | `api` | `infra/compose/Dockerfile.node`, build variable `APP=api` | NestJS API. Its pre-deploy command migrates, creates the runtime login roles and seeds as the database owner before the new release starts |
-| `worker` | `infra/compose/Dockerfile.node`, `APP=worker` | BullMQ jobs: J-08 (verification SLA, delayed job plus a 15-minute sweeper), J-09, J-10, J-12 (with the portfolio hook), J-15, J-16, crop render |
+| `worker` | `infra/compose/Dockerfile.node`, `APP=worker` | BullMQ jobs: J-08 (verification SLA, delayed job plus a 15-minute sweeper), J-09, J-10, J-12 (with the portfolio hook), J-15, J-16, crop render; content library J-35 (hourly), J-34 (daily) and J-36 (on demand, refuses production) |
 | `web` | `infra/compose/Dockerfile.web` | Public profile pages and the admin console, chosen by `Host` |
 | `Postgres` | Image `ghcr.io/railwayapp-templates/postgres-ssl:16` with a volume at `/var/lib/postgresql/data` (the template defaults to 18; on 24 Oct the service was created from the image with the template's variables) | No public address. Switch on point-in-time recovery in the Backups tab |
 | `Redis` | Railway Redis template (Redis 8.2, password required, no `maxmemory`, so nothing is evicted) | Queues, rate limits, session cache. `VALKEY_URL` points at it |
@@ -98,6 +98,23 @@ Set in Railway (sealed for secrets). Use variable references for anything Railwa
 - **Variables (worker only, sealed, names only until the T21 gate is met).** `DATABASE_URL_AI` (optional: a login in the `tatva_ai` group created by migration 0013; empty falls back to `DATABASE_URL`), `AI_ANTHROPIC_API_KEY`, `AI_GEMINI_PROJECT`, `AI_GEMINI_LOCATION`, `AI_GEMINI_CREDENTIALS`. The `api` service never holds a provider key. Rotating a key is replacing the sealed variable and restarting the worker; nothing caches a key on disk.
 - **Staff controls.** No CLI: a super admin changes `ai.kill_switch`, `ai.paused_capabilities`, `ai.envelope_paise_month`, `ai.limits`, `ai.routes` and `ai.providers` through `POST /api/v1/admin/ai/settings` with an `X-Action-Reason` header; each change writes an `ai.settings_update` audit row. `GET /api/v1/admin/ai/runs` lists provenance; `include=output` needs `X-Access-Reason` and writes `ai.read_output`.
 - **Spend.** `infra/load/sql/ai-cost.sql` (read-only) gives month spend by capability, provider and model and the envelope position. The envelope alert rule in Sentry is MB-11.
+
+## Content library jobs (Track C Part 3, TC3.4)
+
+- **J-35 `library-expiry-sweep`.** Hourly on the `maintenance` queue in the `worker` service, whatever `features.licensed_content` says: a published library asset whose own or licence expiry has passed moves to `expired` and its Studio design is hidden in the same transaction (D-TC-50). Nothing to configure.
+- **J-34 `licence-review-sweep`.** Daily, unchanged schedule; still exits at once while `features.licensed_content` is off. When on, it also sends library assets on a licence past `review_due_at` back to `under_review`.
+- **J-36 `j36-library-import`.** On demand from `POST /api/v1/admin/studio/library/import` (super admin, `X-Action-Reason`), one attempt, on `maintenance`. It refuses in production (`APP_ENV`, `RAILWAY_ENVIRONMENT_NAME` or `NODE_ENV`) and while `features.licensed_content` is off, on every environment in this Part. No real provider adapter exists and none is wired, so a run that passes the other gates ends `no_adapter`; each run writes one `library.import_run` audit row. Cap `library.import.max_per_run`, pace `limits.rate.library_import_per_hour` (both PROPOSED).
+- **Provider keys: staging and local only, and not set.** `PIXABAY_API_KEY` and `OPENVERSE_TOKEN` are the names the licence dry run reads (`scripts/content/licence-dry-run.mjs`). No service reads them in this Part; do not set them on any Railway service, and never on production.
+
+### Staging library pilot (Track C Part 3, TC3.5; D-TC-56)
+
+`cli.js library-pilot` publishes one Tatva-owned test design so the walk shows the "Tatva editorial" label and the attribution footer without a staff sign-in. Run it once after the deploy that carries 0030, 0031 and seed 023, on the staging `api` service, as the migration owner (the same login the pre-deploy command uses):
+
+```sh
+railway ssh --service api --environment staging -- sh -c 'DATABASE_URL=$MIGRATE_DATABASE_URL node node_modules/@tatva/db/dist/cli.js library-pilot'
+```
+
+It refuses before any read or write unless `APP_ENV=staging`, `RAILWAY_ENVIRONMENT_NAME=staging`, every host in `ADMIN_ORIGINS` is `edge-admin-staging-990c.up.railway.app` and `PUBLIC_WEB_URL`, when set, is `edge-staging-32ac.up.railway.app`. It makes the source "Tatva editorial", a `tatva-assignment` licence with the attribution text "Photo for Tatva (staging test image)", and one asset (`provider_asset_id = staging-pilot-1`) over a holder-owned copy of the repo's sample photo `balcony-plants-view`, then walks the core graph to `published` as the system actor with a reason on each move; the design is `is_seed`. It reads the photo from the image, never fetches anything and prints only row ids and counts. A second run changes nothing. Rollback: move the asset to `removed` in the console (Studio, Library), which hides its design.
 
 ## Staff CLI (P14 7.5; MVP-D-110, MVP-D-119)
 

@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { useReducedMotion } from '@/lib/use-reduced-motion';
 import { color, radius, size, space } from '@/theme';
-import { SampleTag } from '../Display';
+import { SampleTag, Tag } from '../Display';
 import { IconButton } from '../IconButton';
 import { Text } from '../Text';
 import { AITagCorner } from './AITag';
@@ -43,6 +43,7 @@ export function IdeaTile({
   saving = false,
   aiTag = false,
   sample = false,
+  tag,
   name,
 }: {
   image: IdeaImage;
@@ -60,6 +61,11 @@ export function IdeaTile({
   aiTag?: boolean;
   /** A staging sample professional's work (D-FO): a "Sample" tag on the photo. */
   sample?: boolean;
+  /**
+   * A library design's kind tag ("Licensed", "Product photo", "Tatva editorial", D-TC-48), in the
+   * same corner as "Sample"; "Sample" wins when both apply.
+   */
+  tag?: string;
   /**
    * The tile's spoken name when it is not "{room}, by {maker}": a Studio design reads
    * "{title}, by {maker}" with ", sample" for a seed design (28/08 section 3, TC2.5).
@@ -85,7 +91,12 @@ export function IdeaTile({
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={
-          name ? fmt.namedLabel(name, saved) : fmt.ideaLabel(room, professional, saved)
+          // A library design (tagged, never saveable, D-TC-49) is read by its name alone.
+          name && tag && !onSave
+            ? name
+            : name
+              ? fmt.namedLabel(name, saved)
+              : fmt.ideaLabel(room, professional, saved)
         }
         accessibilityHint={failed ? COPY['C01.imageFailed'] : undefined}
         onPress={failed ? retry : onPress}
@@ -119,6 +130,10 @@ export function IdeaTile({
           {sample ? (
             <View style={styles.sample} pointerEvents="none">
               <SampleTag />
+            </View>
+          ) : tag ? (
+            <View style={styles.sample} pointerEvents="none">
+              <Tag label={tag} />
             </View>
           ) : null}
         </View>

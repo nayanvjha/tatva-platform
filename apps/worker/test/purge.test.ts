@@ -1,3 +1,4 @@
+import { LIBRARY_HOLDER_USER_ID } from '@tatva/db';
 import { createTempDatabase } from '@tatva/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { runPurge } from '../src/jobs/purge';
@@ -31,7 +32,8 @@ describe('J-09 purge', () => {
     expect(result).toEqual({ otpChallenges: 0, idempotencyKeys: 1, pendingConsentUsers: 1 });
 
     const ids = (await sql<{ id: string }[]>`SELECT id FROM users`).map((r) => r.id).sort();
-    expect(ids).toEqual([fresh!.id, active!.id].sort());
+    // The content library holder (0031, D-TC-52) is suspended, so the purge leaves it too.
+    expect(ids).toEqual([fresh!.id, active!.id, LIBRARY_HOLDER_USER_ID].sort());
     expect(stale).toBeDefined();
     const [left] = await sql<{ n: number }[]>`SELECT count(*)::int AS n FROM idempotency_keys`;
     expect(left?.n).toBe(1);

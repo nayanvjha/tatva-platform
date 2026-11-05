@@ -168,6 +168,14 @@ export const ERROR_STATUS = {
   LIBRARY_ASSET_NOT_FOUND: 404,
   LICENCE_EXPIRED: 409,
   BLOCKED_TEXT: 422,
+  // Content library, Track C Part 3 (TC3.2)
+  LIBRARY_TRANSITION_REFUSED: 409,
+  LIBRARY_SOURCE_NOT_FOUND: 404,
+  LIBRARY_LICENCE_NOT_FOUND: 404,
+  LIBRARY_CHANNEL_REFUSED: 422,
+  LICENCE_IMMUTABLE: 409,
+  // TC3.4: the import job J-36 refused (`details.reason`, `LibraryImportRefusal`).
+  LIBRARY_IMPORT_REFUSED: 409,
 } as const;
 
 export type ErrorCode = keyof typeof ERROR_STATUS;

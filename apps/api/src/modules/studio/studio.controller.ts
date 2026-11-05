@@ -13,7 +13,9 @@ import {
 import {
   StudioDesignsQuery,
   StudioSearchBody,
+  type LibraryDesignDetail,
   type StudioCategoryList,
+  type StudioFeedList,
   type StudioSearchResult,
   type StudioDesignDetail,
   type StudioDesignList,
@@ -113,6 +115,30 @@ export class StudioController {
   ): Promise<StudioDesignDetail> {
     if (req.actor?.kind !== 'user') await this.guestBucket(req);
     return this.studio.detail(req.actor, id);
+  }
+
+  /** ST-01 from TC3.3 (D-TC-46): idea designs and library designs together. */
+  @Get('feed')
+  @Access(OPTIONAL)
+  @RateLimit(L_STUDIO)
+  async feed(
+    @Query(new ZodPipe(StudioDesignsQuery)) query: StudioDesignsQuery,
+    @Req() req: ActorRequest,
+  ): Promise<StudioFeedList> {
+    if (req.actor?.kind !== 'user') await this.guestBucket(req);
+    return this.studio.feed(req.actor, query);
+  }
+
+  /** ST-02 for a library design (TC3.3): source name and attribution in place of a maker. */
+  @Get('library-designs/:id')
+  @Access(OPTIONAL)
+  @RateLimit(L_STUDIO_DETAIL)
+  async libraryDetail(
+    @Param('id', uuid) id: string,
+    @Req() req: ActorRequest,
+  ): Promise<LibraryDesignDetail> {
+    if (req.actor?.kind !== 'user') await this.guestBucket(req);
+    return this.studio.libraryDetail(req.actor, id);
   }
 
   /** ST-03 search. The text travels only in this body (MVP-D-077); it is never logged. */

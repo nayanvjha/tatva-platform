@@ -11,7 +11,7 @@ import type {
   AdminUsersQuery,
 } from '@tatva/contracts';
 import { looksLikePhone, maskIndianPhone, normalisePhone } from '@tatva/core';
-import { type DbHandle, professionalPublicSql } from '@tatva/db';
+import { type DbHandle, LIBRARY_HOLDER_USER_ID, professionalPublicSql } from '@tatva/db';
 import type { StaffActor } from '../../common/access/current-user.decorator';
 import { AuditService } from '../../common/audit/audit.service';
 import { ApiError } from '../../common/errors/api-error';
@@ -99,7 +99,7 @@ export class PeopleService {
              u.status, u.suspended_at, p.verification_status, u.created_at, u.last_seen_at
         FROM users u
         LEFT JOIN professionals p ON p.user_id = u.id
-       WHERE u.status <> 'pending_consent'
+       WHERE u.status <> 'pending_consent' AND u.id <> ${LIBRARY_HOLDER_USER_ID}::uuid
          AND (${filters.status}::user_status IS NULL OR u.status = ${filters.status}::user_status)
          AND (${filters.role}::user_role IS NULL
               OR EXISTS (SELECT 1 FROM user_roles r WHERE r.user_id = u.id AND r.role = ${filters.role}::user_role))
@@ -173,7 +173,7 @@ export class PeopleService {
              u.status, u.suspended_at, p.verification_status, u.created_at, u.last_seen_at
         FROM users u
         LEFT JOIN professionals p ON p.user_id = u.id
-       WHERE u.status <> 'pending_consent'
+       WHERE u.status <> 'pending_consent' AND u.id <> ${LIBRARY_HOLDER_USER_ID}::uuid
          AND CASE ${kind}
                WHEN 'phone' THEN u.phone = ${value} AND u.status <> 'deleted'
                WHEN 'id' THEN u.id = ${kind === 'id' ? value : null}::uuid
@@ -214,7 +214,7 @@ export class PeopleService {
                  WHERE m.subject_user_id = u.id AND m.target_type = 'user' AND m.action = 'suspend'
                  ORDER BY m.created_at DESC LIMIT 1) AS suspended_by
           FROM users u
-         WHERE u.id = ${userId} AND u.status <> 'pending_consent'`;
+         WHERE u.id = ${userId} AND u.status <> 'pending_consent' AND u.id <> ${LIBRARY_HOLDER_USER_ID}::uuid`;
       if (!account) throw new ApiError('NOT_FOUND');
 
       await this.audit.write(tx, {
@@ -442,7 +442,7 @@ export class PeopleService {
     return this.db.db.transaction(async (tx) => {
       const [row] = await this.db.sql<{ phone: string | null; email: string | null }[]>`
         SELECT phone, email::text AS email FROM users
-         WHERE id = ${userId} AND status <> 'pending_consent'`;
+         WHERE id = ${userId} AND status <> 'pending_consent' AND id <> ${LIBRARY_HOLDER_USER_ID}::uuid`;
       if (!row) throw new ApiError('NOT_FOUND');
       const value = body.field === 'phone' ? row.phone : row.email;
       if (!value) throw new ApiError('INVALID_STATE', { reason: 'no_value' });

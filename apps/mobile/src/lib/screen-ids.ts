@@ -51,6 +51,8 @@ export const ROUTE_SCREENS: Readonly<Record<string, string | null>> = {
   // Design Studio Phase 1 (28-DESIGN-STUDIO doc 07).
   studio: 'ST-01',
   'studio/[id]': 'ST-02',
+  // TC3.3 (D-TC-46): ST-02 for a library design, on its own route.
+  'studio/library/[id]': 'ST-02',
   // TC-2 (TC2.5): ST-03 Studio search.
   'studio/search': 'ST-03',
   // Design studio slice (26-AI-DESIGN-PLATFORM doc 05; DS ids are new in contracts 0.40.0).

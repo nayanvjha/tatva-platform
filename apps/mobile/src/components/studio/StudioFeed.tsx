@@ -1,4 +1,4 @@
-import { RoomType, type StudioCategory, type StudioDesign, type Style } from '@tatva/contracts';
+import { RoomType, type StudioCategory, type StudioFeedItem, type Style } from '@tatva/contracts';
 import { ROOM_LABEL } from '@tatva/core';
 import { router } from 'expo-router';
 import { SlidersHorizontal } from 'lucide-react-native';
@@ -9,7 +9,7 @@ import { NetworkError } from '@/lib/api';
 import { useAppFlags } from '@/lib/boards';
 import { formatTime } from '@/lib/dates';
 import { ideasApi, tileUri } from '@/lib/ideas';
-import { loadStudioFirstPage, studioApi, type StudioQuery } from '@/lib/studio';
+import { loadStudioFirstPage, studioApi, studioItemHref, type StudioQuery } from '@/lib/studio';
 import { color, radius, size, space } from '@/theme';
 import { Button } from '../Button';
 import { FilterChips } from '../canvas/FilterChips';
@@ -19,7 +19,7 @@ import { BottomSheet } from '../Overlays';
 import { SearchField } from '../SearchField';
 import { Text } from '../Text';
 import { STUDIO } from './copy';
-import { designItem } from './DesignTile';
+import { feedItem } from './DesignTile';
 
 const ALL = '__all';
 const ROOM_CHIPS = RoomType.options.map((r) => ({ id: r, label: ROOM_LABEL[r] }));
@@ -27,10 +27,11 @@ const ROOM_CHIPS = RoomType.options.map((r) => ({ id: r, label: ROOM_LABEL[r] })
 /**
  * ST-01 Studio feed (28-DESIGN-STUDIO doc 08): an intro line, the Studio category chips ("All"
  * first), a Filters sheet for room and style, and the MasonryGrid of designs from
- * `GET /studio/designs` with its signed cursor. A tile opens ST-02; its bookmark saves the source
- * photo to a board through C-04 (DS-04) while `features.boards` is on. Seed designs carry the
- * "Sample" tag. A filter change starts again from the first page; an answer for an older filter
- * set is dropped.
+ * `GET /studio/feed` (TC3.3, D-TC-46) with its signed cursor: idea designs and library designs in
+ * one published order. A tile opens ST-02 for its kind; an idea tile's bookmark saves the source
+ * photo to a board through C-04 (DS-04) while `features.boards` is on; a library tile has its kind
+ * tag and no bookmark (D-TC-49). Seed designs carry the "Sample" tag. A filter change starts again
+ * from the first page; an answer for an older filter set is dropped.
  */
 export function StudioFeed() {
   const flags = useAppFlags();
@@ -42,7 +43,7 @@ export function StudioFeed() {
   const [draftRooms, setDraftRooms] = useState<RoomType[]>([]);
   const [draftStyles, setDraftStyles] = useState<string[]>([]);
   const [sheet, setSheet] = useState(false);
-  const [items, setItems] = useState<StudioDesign[]>([]);
+  const [items, setItems] = useState<StudioFeedItem[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
   const [status, setStatus] = useState<MasonryStatus>('loading');
   const [offline, setOffline] = useState(false);
@@ -114,14 +115,14 @@ export function StudioFeed() {
     if (!cursor || loadingMore.current || status !== 'loaded') return;
     const mine = seq.current;
     loadingMore.current = true;
-    studioApi.list(query, cursor).then(
+    studioApi.feed(query, cursor).then(
       (page) => {
         loadingMore.current = false;
         if (mine !== seq.current) return;
         // A stable keyset never repeats; dropping a repeat anyway keeps the grid's keys unique.
         setItems((shown) => {
-          const seen = new Set(shown.map((d) => d.id));
-          return [...shown, ...page.data.filter((d) => !seen.has(d.id))];
+          const seen = new Set(shown.map((d) => d.design.id));
+          return [...shown, ...page.data.filter((d) => !seen.has(d.design.id))];
         });
         setCursor(page.next_cursor);
         setStatus(page.next_cursor ? 'loaded' : 'end');
@@ -184,24 +185,27 @@ export function StudioFeed() {
 
   const grid: MasonryItem[] = useMemo(
     () =>
-      items.map((d) =>
-        designItem(d, {
+      items.map((item) => {
+        const d = item.design;
+        const idea = item.kind === 'idea_design' ? item.design.idea : null;
+        return feedItem(item, {
           onPress: () => {
             track('studio_design_opened', { design_id: d.id, from: 'feed' }, 'ST-01');
-            router.push(`/studio/${d.id}`);
+            router.push(studioItemHref(item));
           },
-          onSave: flags.boards
-            ? () =>
-                saveOpen({
-                  portfolioImageId: d.idea.id,
-                  roomType: d.idea.room_type,
-                  imageUrl: tileUri(d.idea.image),
-                  title: d.title,
-                })
-            : undefined,
-          saved: saved.has(d.idea.id),
-        }),
-      ),
+          onSave:
+            flags.boards && idea
+              ? () =>
+                  saveOpen({
+                    portfolioImageId: idea.id,
+                    roomType: idea.room_type,
+                    imageUrl: tileUri(idea.image),
+                    title: d.title,
+                  })
+              : undefined,
+          saved: idea ? saved.has(idea.id) : false,
+        });
+      }),
     [items, flags.boards, saveOpen, saved],
   );
 

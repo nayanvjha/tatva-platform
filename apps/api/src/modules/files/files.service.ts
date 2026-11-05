@@ -8,8 +8,9 @@ import {
   type CreateFileResult,
   type FileStatus,
   type FileVariantQuery,
+  type RightsRecord,
 } from '@tatva/contracts';
-import { type DbHandle, schema } from '@tatva/db';
+import { type DbHandle, LIBRARY_HOLDER_USER_ID, schema } from '@tatva/db';
 import { keys, PROCESS_FILE_JOB, type ProcessFileData, type Storage } from '@tatva/storage';
 import type { Queue } from 'bullmq';
 import { and, eq, isNull, or, sql } from 'drizzle-orm';
@@ -114,7 +115,39 @@ export class FilesService {
     return this.record(userId, body);
   }
 
-  private async record(userId: string, body: CreateFile): Promise<CreateFileResult> {
+  /**
+   * A content library image (TC-3, D-TC-37, D-TC-52): staff upload it, the library holder owns it,
+   * and the rights record is the licence snapshot. Never reachable from `POST /files`
+   * (`library_asset` is server-only). Size and types as every upload; J-12 runs on complete.
+   */
+  async createLibraryFile(
+    body: Pick<CreateFile, 'mime' | 'size_bytes' | 'sha256'>,
+    sourceKind: 'licensed' | 'tatva_owned',
+    rights: RightsRecord,
+  ): Promise<CreateFileResult> {
+    if (body.size_bytes > MAX_UPLOAD_BYTES) {
+      throw new ApiError('FILE_TOO_LARGE', { max_bytes: MAX_UPLOAD_BYTES });
+    }
+    if (!(UPLOAD_MIME as readonly string[]).includes(body.mime)) {
+      throw new ApiError('FILE_TYPE_NOT_ALLOWED', { allowed: [...UPLOAD_MIME] });
+    }
+    return this.record(
+      LIBRARY_HOLDER_USER_ID,
+      { ...body, purpose: 'library_asset' },
+      { sourceKind, rights },
+    );
+  }
+
+  /** Upload complete for a library file (the holder owns it; staff call through the library). */
+  completeLibraryFile(id: string): Promise<FileStatus> {
+    return this.complete(LIBRARY_HOLDER_USER_ID, id);
+  }
+
+  private async record(
+    userId: string,
+    body: CreateFile,
+    library?: { sourceKind: 'licensed' | 'tatva_owned'; rights: RightsRecord },
+  ): Promise<CreateFileResult> {
     const id = randomUUID();
     const key = keys.incoming(id);
     await this.db.db.insert(schema.files).values({
@@ -126,6 +159,13 @@ export class FilesService {
       sizeBytes: body.size_bytes,
       sha256: body.sha256,
       moderationStatus: NOT_MODERATED.has(body.purpose) ? 'not_applicable' : 'pending',
+      ...(library
+        ? {
+            sourceKind: library.sourceKind,
+            // The Drizzle `FileRights` type predates the strict contract (`RightsRecord` is the schema).
+            rights: library.rights as unknown as (typeof schema.files.$inferInsert)['rights'],
+          }
+        : {}),
     });
     const upload = await this.storage.presignUpload(key, body.mime, body.size_bytes);
     return {

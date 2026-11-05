@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { cropRenderJobId, cropVersion, MAINTENANCE_QUEUE, verificationSlaJobId } from './jobs';
+import {
+  cropRenderJobId,
+  cropVersion,
+  LIBRARY_IMPORT_JOB,
+  libraryImportJobId,
+  MAINTENANCE_QUEUE,
+  verificationSlaJobId,
+} from './jobs';
 import { keys } from './storage';
 
 describe('crop render job', () => {
@@ -33,5 +40,12 @@ describe('crop derivative keys', () => {
       'files/f1/crop-abcd1234-display.jpg',
     );
     expect(keys.cropVariant('f1', 'abcd1234', 'thumb')).toBe('files/f1/crop-abcd1234-thumb.jpg');
+  });
+});
+
+describe('library import job (TC3.4)', () => {
+  it('names one job per run, without a colon', () => {
+    expect(LIBRARY_IMPORT_JOB).toBe('j36-library-import');
+    expect(libraryImportJobId('run1')).toBe('j36-run1');
   });
 });

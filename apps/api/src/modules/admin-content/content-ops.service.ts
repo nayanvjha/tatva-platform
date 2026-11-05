@@ -35,6 +35,7 @@ import { AuditService } from '../../common/audit/audit.service';
 import { runnerOf, type Tx } from '../../common/database/transaction';
 import { ApiError } from '../../common/errors/api-error';
 import { DB, MEDIA_JOBS } from '../../infra/infra.module';
+import { LibraryOpsService } from '../library/library-ops.service';
 import { NotificationService } from '../notifications/notification.service';
 import { ProfessionalsService } from '../professionals/professionals.service';
 import { SETTING } from '../settings/keys';
@@ -102,6 +103,7 @@ export class ContentOpsService {
     private readonly notifications: NotificationService,
     private readonly professionals: ProfessionalsService,
     private readonly settings: SettingsService,
+    private readonly library: LibraryOpsService,
   ) {}
 
   // ------------------------------------------------------------------------------------------
@@ -312,6 +314,12 @@ export class ContentOpsService {
                   ${body.kind}::removal_kind, ${body.reference ?? null}, ${receivedAt.toISOString()},
                   ${dueAt.toISOString()}, ${acknowledgeDueAt?.toISOString() ?? null}, ${staff.staffId})
           RETURNING *`)) as unknown as RemovalRow[];
+        // D-TC-53: a published library file leaves every member surface at once (its design is
+        // hidden in this transaction); the asset waits in takedown_requested for the decision.
+        const library =
+          body.target_kind === 'file'
+            ? await this.library.onRemovalOpened(tx, body.target_id, staff, reason)
+            : null;
         await this.audit.write(tx, {
           actor: { actorType: 'staff', actorId: staff.staffId, reason },
           action: 'removal.create',
@@ -323,6 +331,7 @@ export class ContentOpsService {
             kind: body.kind,
             reference: body.reference ?? null,
             due_at: dueAt.toISOString(),
+            ...(library ?? {}),
           },
         });
         return toRemoval(row!, now);
@@ -405,9 +414,22 @@ export class ContentOpsService {
       const current = await this.lockRemoval(tx, id);
       if (current.status === 'resolved') throw new ApiError('INVALID_STATE');
       let effects: Record<string, unknown> = {};
+      // D-TC-53: the library asset over a file moves first (asset lock before file lock): to
+      // removed, or back to published when the request is rejected or withdrawn.
+      const library =
+        current.target_kind === 'file'
+          ? await this.library.onRemovalResolved(
+              tx,
+              current.target_id,
+              body.resolution,
+              staff,
+              reason,
+            )
+          : null;
       if (body.resolution === 'removed') {
         effects = await this.applyRemoval(tx, current, purges);
       }
+      if (library) effects = { ...effects, ...library };
       const [row] = (await tx.execute(sql`
         UPDATE removal_requests
            SET status = 'resolved', resolved_at = now(), resolution = ${body.resolution}::removal_resolution,
