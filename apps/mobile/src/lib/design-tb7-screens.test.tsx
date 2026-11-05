@@ -11,7 +11,6 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { BenchSizer } from '@/components/design/BenchSizer';
 import { Inspector } from '@/components/design/Inspector';
 import { RoomForm } from '@/components/design/RoomForm';
-import { DesignEditor } from '@/components/design/DesignEditor';
 import { ToastProvider } from '@/components/Overlays';
 import type * as ApiModule from '@/lib/api';
 
@@ -138,7 +137,7 @@ describe('the span line on a material change (AC-16)', () => {
 
 describe('DS-02 scale reference (AC-18, TC-14)', () => {
   it('a photo estimate asks for one taped wall; given, the width is confirmed and the rest stays estimated', () => {
-    const onSave = jest.fn();
+    const onSave = jest.fn<void, [DesignScene]>();
     wrap(<RoomForm name="Living" roomType="living" scene={null} saving={false} onSave={onSave} />);
     expect(screen.queryByTestId('scale-reference')).toBeNull();
     fireEvent.press(screen.getByText('I am estimating (from a photo or memory)'));
@@ -153,7 +152,7 @@ describe('DS-02 scale reference (AC-18, TC-14)', () => {
     fireEvent.changeText(screen.getByTestId('window-sill'), '900');
     fireEvent.changeText(screen.getByTestId('room-scale'), '4150');
     fireEvent.press(screen.getByText('Save room'));
-    const saved = onSave.mock.calls[0]![0] as DesignScene;
+    const saved = onSave.mock.calls[0]![0];
     expect(saved.room.width).toMatchObject({
       value_mm: 4_150,
       source: 'tape',
