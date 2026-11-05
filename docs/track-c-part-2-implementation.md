@@ -264,3 +264,19 @@ two new `from` values). All REVIEW.
   round trip (written, listed, deleted).
 - **Done:** main and staging carry TC-2, CI green, smoke passed, update `73d86913` and the walk link
   recorded. Next: TC2.7 records, then the founder's walk.
+
+## For phase TC2.7: records and hand-back (5 Nov 2026)
+
+- `docs/development-phases.md`: row "One feed, curation and Studio search (Track C, TC-2)".
+- `TATVA-DOCS/17-BUILD-ROADMAP/05-STATUS-AND-SEQUENCE.md`: TC-2 row, READY FOR FOUNDER WALK, merge
+  `373a2ac`, update `73d86913`.
+- `TATVA-DOCS/30-DIAGNOSIS-AND-TRACKS/report/07-TRACK-C-COMMUNITY.md`: C13, C14 and C25 now work, C21's
+  facts sheet works, C27 measured locally; TC-2 marked done with what TC-3 and TC-4 inherit.
+- `backlog/TRACK-C.md`: C-BL-01 stays closed (TC2.1: page 1 p95 168 ms, detail 221 ms at 20 clients
+  locally); C-BL-02 stays open (the one feed at 820 ms); C-BL-03 added (the "pooja" search).
+- `RESERVATIONS.md`: 0028 and 0.42.0 MERGED in `373a2ac`; seed 021 released by TC-2 (now reserved by
+  TB-3).
+- Worktree `.wt-track-c` removed (nothing uncommitted); branch `track-c/tc2-one-feed` kept.
+- Next Track C Part: TC-3 (rights pipeline for licensed content, code only) or TC-4 ("For you"
+  ordering and signals, gated on OD-07). The community run order goes on with step 11
+  (`PHASE-01-ARCHITECTURE-AND-CONVENTIONS.md`); step 10 is the founder's walk.
