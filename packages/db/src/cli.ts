@@ -9,8 +9,8 @@ import { applyStagingFeatures, sampleContentMode } from './sample-content/stagin
  * deployed environments; CI runs `migrate` before the application deploys).
  *
  * `seed` also runs the staging-only steps (first-open, D-FO-04, D-FO-05) after the reference seeds,
- * on `APP_ENV=staging` only: `STAGING_FEATURES` switches the listed `features.*` settings on (never
- * `features.ai`), and `SAMPLE_CONTENT=on` writes the labelled sample professionals (idempotent, safe
+ * on `APP_ENV=staging` only: `STAGING_FEATURES` switches the listed `features.*` settings on
+ * (`features.ai` and `ai.capabilities.*` only while every AI route is fake, D-TB-17), and `SAMPLE_CONTENT=on` writes the labelled sample professionals (idempotent, safe
  * on every deploy) or `SAMPLE_CONTENT=remove` removes them. Anywhere else both variables are ignored
  * with a warning, so a stray variable can never write samples into development or production.
  */

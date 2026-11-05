@@ -231,9 +231,14 @@ describe('seed, idempotency and remove', { timeout: SEED_TIMEOUT }, () => {
 });
 
 describe('STAGING_FEATURES (D-FO-05)', () => {
-  it('refuses features.ai, non-feature keys and bad names', () => {
-    expect(() => parseStagingFeatures('features.canvas,features.ai')).toThrow(/features\.ai/);
-    expect(() => parseStagingFeatures('moderation.image')).toThrow(/features\.\* keys only/);
+  it('refuses non-feature keys, unlisted capabilities and bad names', () => {
+    expect(parseStagingFeatures('features.ai,ai.capabilities.room_analysis')).toEqual([
+      'features.ai',
+      'ai.capabilities.room_analysis',
+    ]);
+    expect(() => parseStagingFeatures('ai.capabilities.pro_brief')).toThrow(/AI capability/);
+    expect(() => parseStagingFeatures('ai.kill_switch')).toThrow(/keys only/);
+    expect(() => parseStagingFeatures('moderation.image')).toThrow(/keys only/);
     expect(() => parseStagingFeatures('features.Canvas')).toThrow();
     expect(parseStagingFeatures(' features.canvas , features.boards,,features.canvas ')).toEqual([
       'features.canvas',
@@ -250,9 +255,6 @@ describe('STAGING_FEATURES (D-FO-05)', () => {
     await expect(applyStagingFeatures(temp.sql, 'features.nope', TEST)).rejects.toThrow(
       /unknown settings/,
     );
-    await expect(applyStagingFeatures(temp.sql, 'features.ai', TEST)).rejects.toThrow(
-      /features\.ai/,
-    );
 
     expect(await applyStagingFeatures(temp.sql, list, TEST)).toEqual(list.split(','));
     expect(await applyStagingFeatures(temp.sql, list, TEST)).toEqual([]); // already on
@@ -266,6 +268,62 @@ describe('STAGING_FEATURES (D-FO-05)', () => {
       { key: 'features.canvas', on: true },
       { key: 'features.canvas_prefs', on: true },
     ]);
+  });
+
+  it('switches AI on only while every route is fake (D-TB-17)', async () => {
+    const ai = 'features.ai,ai.capabilities.room_analysis';
+    const read = async () => {
+      const [row] = await temp.sql<{ ai: boolean; caps: Record<string, boolean> }[]>`
+        SELECT (SELECT (value->>'enabled')::boolean FROM settings WHERE key = 'features.ai') AS ai,
+               (SELECT value FROM settings WHERE key = 'ai.capabilities') AS caps`;
+      return row;
+    };
+    const [routes] = await temp.sql<{ value: Record<string, unknown> }[]>`
+      SELECT value FROM settings WHERE key = 'ai.routes'`;
+    const [providers] = await temp.sql<{ value: Record<string, unknown> }[]>`
+      SELECT value FROM settings WHERE key = 'ai.providers'`;
+    if (!routes || !providers) throw new Error('seed 014 rows missing');
+    const setRoutes = (v: unknown) =>
+      temp.sql`UPDATE settings SET value = ${JSON.stringify(v)}::jsonb WHERE key = 'ai.routes'`;
+    const setProviders = (v: unknown) =>
+      temp.sql`UPDATE settings SET value = ${JSON.stringify(v)}::jsonb WHERE key = 'ai.providers'`;
+
+    // A real primary, a real fallback or a real provider enabled: refused, nothing changes.
+    await setRoutes({
+      ...routes.value,
+      room_analysis: { primary: 'gemini', model_id: 'm', region: 'asia-south1' },
+    });
+    await expect(applyStagingFeatures(temp.sql, ai, TEST)).rejects.toThrow(
+      /not fake: ai\.routes\.room_analysis\.primary/,
+    );
+    await setRoutes({
+      ...routes.value,
+      room_analysis: { primary: 'fake', fallback: 'gemini', model_id: 'm', region: 'local' },
+    });
+    await expect(applyStagingFeatures(temp.sql, ai, TEST)).rejects.toThrow(/fallback/);
+    await setRoutes(routes.value);
+    await setProviders({ ...providers.value, gemini: { enabled: true } });
+    await expect(applyStagingFeatures(temp.sql, 'features.ai', TEST)).rejects.toThrow(
+      /ai\.providers\.gemini/,
+    );
+    await setProviders(providers.value);
+    expect(await read()).toEqual({
+      ai: false,
+      caps: { room_analysis: false, design_brief: false, room_redesign: false, moodboard: false },
+    });
+
+    // Fake only: the flag and the one listed capability go on, once, with an audit row each.
+    expect(await applyStagingFeatures(temp.sql, ai, TEST)).toEqual(ai.split(','));
+    expect(await applyStagingFeatures(temp.sql, ai, TEST)).toEqual([]);
+    expect(await read()).toEqual({
+      ai: true,
+      caps: { room_analysis: true, design_brief: false, room_redesign: false, moodboard: false },
+    });
+    const audits = await temp.sql<{ key: string }[]>`
+      SELECT after->>'key' AS key FROM audit_log
+       WHERE action = 'settings.staging_feature_on' AND after->>'key' IN ('features.ai', 'ai.capabilities.room_analysis')
+       ORDER BY key`;
+    expect(audits.map((a) => a.key)).toEqual(['ai.capabilities.room_analysis', 'features.ai']);
   });
 
   it('reads SAMPLE_CONTENT strictly', () => {
