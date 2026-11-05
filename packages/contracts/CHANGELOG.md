@@ -643,4 +643,10 @@ Search, categories and discovery across the Studio (TC-4b; D-TC-59 to D-TC-74). 
   `studio_facet_applied { kind }`; `studio_search_submitted` gains optional `scope` (schema version 2;
   earlier builds' events still pass).
 - `COMMUNITY_SCREENS` gains `ST-04` (Category page).
+- TC4.2 (6 November 2026): `POST /studio/find` (body `StudioFindBody`, answer `StudioFindResult`;
+  cursor scope `studio_find`, bound to scope, filters and text; 400 `VALIDATION_FAILED` rule `empty`,
+  `INVALID_CURSOR` for a cursor from another route or scope) and `GET /studio/categories/{slug}`
+  (`StudioCategoryPage`; 404 `NOT_FOUND` for an unknown, malformed, draft or inactive slug), both in
+  the OpenAPI document. `POST /studio/search` keeps its shape; its results widen for a room word to
+  designs filed in the one-room Studio category for that room (D-TC-62, C-BL-03).
 - Unchanged (D-FO-06): every existing response shape, including `StudioSearchResult` and `Chip`.

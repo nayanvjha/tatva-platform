@@ -79,6 +79,35 @@ export class LibraryReader {
        WHERE TRUE ${category} ${rooms}`;
   }
 
+  /**
+   * Studio search over library designs (TC-4b, D-TC-63): `(design_id, design_published_at, score)`
+   * rows for `POST /studio/find`. The category filter as `candidates`; a room matches the asset's
+   * room or the design's one-room Studio category (D-TC-62); text by word similarity on the design's
+   * search text (threshold set by the caller for the transaction), scored as idea designs are.
+   */
+  search(filters: LibraryReadFilters, text: string): SQL {
+    const category = filters.category ? sql`AND lc.slug = ${filters.category}` : sql``;
+    const list = sql.join(
+      filters.rooms.map((r) => sql`${r}`),
+      sql`, `,
+    );
+    const rooms =
+      filters.rooms.length > 0
+        ? sql`AND (le.room_type::text IN (${list})
+                   OR (cardinality(lc.room_types) = 1 AND lc.room_types[1]::text IN (${list})))`
+        : sql``;
+    const score =
+      text.length > 0
+        ? sql`round(word_similarity(${text}, ld.search_text)::numeric, 6)`
+        : sql`0::numeric`;
+    const match = text.length > 0 ? sql`AND ${text} <% ld.search_text` : sql``;
+    return sql`
+      SELECT le.design_id, le.published_at AS design_published_at, ${score} AS score
+        FROM ${ELIGIBLE}
+        JOIN studio_designs ld ON ld.id = le.design_id
+       WHERE TRUE ${category} ${rooms} ${match}`;
+  }
+
   /** The eligible designs with these ids, by id (an id that is not eligible is simply absent). */
   async designs(ids: readonly string[]): Promise<Map<string, LibraryDesign>> {
     if (ids.length === 0) return new Map();

@@ -12,9 +12,12 @@ import {
 } from '@nestjs/common';
 import {
   StudioDesignsQuery,
+  StudioFindBody,
   StudioSearchBody,
   type LibraryDesignDetail,
   type StudioCategoryList,
+  type StudioCategoryPage,
+  type StudioFindResult,
   type StudioFeedList,
   type StudioSearchResult,
   type StudioDesignDetail,
@@ -61,6 +64,18 @@ const L_STUDIO_SEARCH = {
   limitSetting: 'ideas_search_member_per_min',
 } as const;
 
+/** Studio find (TC-4b, D-TC-60): the Ideas search member limit, in its own bucket. */
+const L_STUDIO_FIND = {
+  id: 'L-STUDIO-F',
+  limit: 300,
+  windowS: 60,
+  key: 'user',
+  limitSetting: 'ideas_search_member_per_min',
+} as const;
+
+/** A category slug in a path: anything malformed is the same 404 as an unknown slug (D-TC-68). */
+const CATEGORY_SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+
 const uuid = new ParseUUIDPipe({ exceptionFactory: () => new ApiError('STUDIO_DESIGN_NOT_FOUND') });
 
 /** Design Studio Phase 1 Discovery (28-DESIGN-STUDIO doc 09): status, categories, feed, detail. */
@@ -93,6 +108,19 @@ export class StudioController {
   async categories(@Req() req: ActorRequest): Promise<StudioCategoryList> {
     if (req.actor?.kind !== 'user') await this.guestBucket(req);
     return this.studio.categories();
+  }
+
+  /** ST-04 (TC-4b, D-TC-68): one active category with its rooms; its designs come from the feed. */
+  @Get('categories/:slug')
+  @Access(OPTIONAL)
+  @RateLimit(L_STUDIO)
+  async categoryPage(
+    @Param('slug') slug: string,
+    @Req() req: ActorRequest,
+  ): Promise<StudioCategoryPage> {
+    if (req.actor?.kind !== 'user') await this.guestBucket(req);
+    if (slug.length > 100 || !CATEGORY_SLUG.test(slug)) throw new ApiError('NOT_FOUND');
+    return this.studio.categoryPage(slug);
   }
 
   @Get('designs')
@@ -154,6 +182,24 @@ export class StudioController {
       await this.guestBucket(req, 'L-STUDIO-SG', 'ideas_search_guest_per_min');
     }
     return this.studio.search(req.actor, body);
+  }
+
+  /**
+   * ST-03 from TC-4b (D-TC-60): idea and library designs with chips, or people by business name.
+   * The text travels only in this body (MVP-D-077); it is never logged.
+   */
+  @Post('find')
+  @HttpCode(200)
+  @Access(OPTIONAL)
+  @RateLimit(L_STUDIO_FIND)
+  async find(
+    @Body(new ZodPipe(StudioFindBody)) body: StudioFindBody,
+    @Req() req: ActorRequest,
+  ): Promise<StudioFindResult> {
+    if (req.actor?.kind !== 'user') {
+      await this.guestBucket(req, 'L-STUDIO-FG', 'ideas_search_guest_per_min');
+    }
+    return this.studio.find(req.actor, body);
   }
 
   /**

@@ -41,3 +41,26 @@ Schema, settings, the chip event and core. Branch `track-c/tc4b-search` in `.wt-
 - Suggest's `q` pattern is `^[\p{L}\p{M} -]+$`, not `^[\p{L} -]+$`: Devanagari vowel signs are combining marks (`\p{M}`), so the planned pattern refused "पूजा". Digits are still refused.
 - `search_chips_used` is in `SERVER_EVENTS_NEVER_FORWARDED`, as plan section 9 says ("never forwarded").
 - `studio_suggest_used.position` allows 0 to 19 (the list's schema maximum is 20 rows) rather than 0 to 7, so a raised `suggest_limit` never makes the app's event invalid; `studio_related_used` allows 0 to 11 for the same reason.
+
+## For phase TC4.2 (6 Nov 2026)
+
+The find route, the people scope and the category route, on `track-c/tc4b-search` after TC4.1. Nothing pushed, merged or deployed; no `pnpm check` ran.
+
+**Routes (both `optional` access, 404 while `features.studio` is off):**
+- `POST /studio/find`: member bucket `L-STUDIO-F` (`ideas_search_member_per_min`), guest per-IP bucket `L-STUDIO-FG` (`ideas_search_guest_per_min`). Designs scope: chips from `q` (`extractChips`) and the sent chips, re-validated against the cached dictionary (new core `dictionaryChips`); unknown ones dropped and counted in `meta.dropped_count`; merged sent chips first, then the text's, under `SEARCH_CAPS`, with any chip past a cap going back to the text by its label. Room, style, trade and area chips filter; tag chips join the text by name (facet predicates wait for TC4.4). First page writes `studio_search_results` and `search_chips_used` in one transaction. People scope: the residual text goes to the exported `DiscoveryService.search`; under 2 characters an empty page with no call.
+- `GET /studio/categories/:slug`: `{ id, slug, name, descriptor, rooms }` for an active category; 404 `NOT_FOUND` for unknown, malformed, draft or inactive slugs. Bucket `L-STUDIO` plus the Studio guest bucket.
+
+**Code:** `studio.query.ts` gains `CandidateOptions.widenRooms` (the D-TC-62 fragment inside the existing eligibility check, used by `studioSearchQuery` and `studioFindQuery` only), `studioFindQuery`, `textScore`, `textMatch` and `studioCategoryPageQuery`; `LibraryReader.search(filters, text)`; `StudioService.find`, `findPeople`, `categoryPage` and a shared `shape` (the feed's existing shaping, moved out of `mixed` unchanged); `StudioModule` imports `DiscoveryModule`. OpenAPI regenerated and committed.
+
+**Query plan notes (on paper, not measured; TC4.6 measures):** the idea branch is the existing `candidates()` (partial indexes on `studio_designs`, primary-key checks into `ideas_eligible`), so without the widening its SQL text is byte for byte what the frozen routes run. The library branch reads `library_designs_eligible` and joins `studio_designs` by primary key for `search_text`. Both branches use `<%` on `studio_designs.search_text`, which has the trigram index `studio_designs_search_trgm_idx` (0028:84). `count(*) OVER ()` counts every match before the keyset, as `studioSearchQuery` already does, so a broad text costs the full match set; this is the figure TC4.6 should record.
+
+**Tests run:** new `test/studio-find.e2e.test.ts`, 27 cases (chips only, category only, idea items deep-equal to `POST /studio/search` for three texts, text plus chips with library attribution, style, trade and area leaving library out, narrowing and widening, dropped and capped chips, refusals, the seven library gates plus the external switch, C-BL-03 in both routes with bedroom not widening to wardrobes and the feed unchanged, five cursor refusals across routes and scopes, people by business name with one `search_performed`, blocks both ways, the no-call empty page, Studio off, guest 429 with Retry-After, the events, the category page and its 404s). Also `route-coverage` (two new routes), `event-coverage`, `studio.e2e`, `studio-search.e2e`, `canvas-feed.e2e`, `studio-library.e2e` (the TC3.3 byte-for-byte suite): 61, all passing. Contracts 190 (OpenAPI path list updated), core 237. Typecheck and lint clean in core, contracts and api.
+
+**Where the build departs from the plan**
+- A room chip matches the photo's (or asset's) room or a one-room category, so "living" also finds a design filed under Pooja corners whose photo is a living room. This is the plan's own condition (the photo-room match was always there); test 1 records it.
+- The widening sits inside the existing `EXISTS (... ideas_eligible ...)` check rather than as a second `EXISTS`, so there is one eligibility read per design.
+- The TC3.3 byte-for-byte suite compares two reads within one run, both with the widening, so it cannot show the `POST /studio/search` change; `studio-find.e2e` proves the pooja widening there instead. Its own pooja fixture (photo room pooja in Pooja corners) is unchanged by the widening.
+- No separate access suite lists Studio routes; `route-coverage` is the access gate and lists both new routes.
+- A people-scope request whose residual is under 2 characters returns the empty page without reading its cursor.
+
+**Left for TC4.3:** `GET /studio/search/suggest`, `/popular`, `/related` and J-37; facet predicates (the hooks in `studioFindQuery` and `LibraryReader.search`) are TC4.4.

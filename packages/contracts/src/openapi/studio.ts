@@ -5,7 +5,10 @@ import {
   StudioDesignDetail,
   StudioDesignList,
   StudioDesignsQuery,
+  StudioCategoryPage,
   StudioFeedList,
+  StudioFindBody,
+  StudioFindResult,
   StudioSearchBody,
   StudioSearchResult,
   StudioStatus,
@@ -145,6 +148,45 @@ export function registerStudio(registry: OpenAPIRegistry, { error, requestIdHead
       404: error(
         'STUDIO_DESIGN_NOT_FOUND (unknown, unpublished, expired, unlicensed or switched off), or Studio off',
       ),
+      429: error('RATE_LIMITED'),
+    },
+  });
+
+  // TC-4b (D-TC-60, D-TC-68): one search over both design kinds and people; the category page.
+  const findResult = registry.register('StudioFindResult', StudioFindResult);
+  registry.registerPath({
+    method: 'post',
+    path: '/studio/find',
+    operationId: 'findStudio',
+    summary:
+      'Search idea and library designs with chips, or verified professionals by business name (ST-03); the text only in the body',
+    tags: ['Studio'],
+    security: optional,
+    request: { body: { content: { 'application/json': { schema: StudioFindBody } } } },
+    responses: {
+      200: ok('Designs or people, by scope', findResult),
+      400: error(
+        'VALIDATION_FAILED (empty, length, six or more digits, unknown category), INVALID_CURSOR (including a cursor from another route or scope)',
+      ),
+      404: error('Studio off'),
+      429: error('RATE_LIMITED (guest per IP, member per minute, as Ideas search)'),
+      503: error('SERVICE_UNAVAILABLE (the search took too long; Retry-After)'),
+    },
+  });
+
+  const categoryPage = registry.register('StudioCategoryPage', StudioCategoryPage);
+  registry.registerPath({
+    method: 'get',
+    path: '/studio/categories/{slug}',
+    operationId: 'getStudioCategory',
+    summary:
+      'One active Studio category with its rooms (ST-04); its designs come from /studio/feed',
+    tags: ['Studio'],
+    security: optional,
+    request: { params: z.object({ slug: z.string() }) },
+    responses: {
+      200: ok('The category', categoryPage),
+      404: error('NOT_FOUND (unknown, draft or inactive category), or Studio off'),
       429: error('RATE_LIMITED'),
     },
   });

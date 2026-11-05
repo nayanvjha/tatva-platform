@@ -18023,6 +18023,832 @@
         ],
         "additionalProperties": false
       },
+      "StudioFindResult": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "scope": {
+                "type": "string",
+                "enum": [
+                  "designs"
+                ]
+              },
+              "data": {
+                "type": "array",
+                "items": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "idea_design"
+                          ]
+                        },
+                        "design": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "title": {
+                              "type": "string",
+                              "minLength": 3,
+                              "maxLength": 80
+                            },
+                            "summary": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 280
+                            },
+                            "category": {
+                              "type": "object",
+                              "properties": {
+                                "slug": {
+                                  "type": "string"
+                                },
+                                "name": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "slug",
+                                "name"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "is_seed": {
+                              "type": "boolean"
+                            },
+                            "published_at": {
+                              "type": "string",
+                              "format": "date-time"
+                            },
+                            "idea": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                "project_id": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                "project_title": {
+                                  "type": "string"
+                                },
+                                "professional": {
+                                  "type": "object",
+                                  "properties": {
+                                    "id": {
+                                      "type": "string",
+                                      "format": "uuid"
+                                    },
+                                    "slug": {
+                                      "type": "string"
+                                    },
+                                    "display_name": {
+                                      "type": "string"
+                                    },
+                                    "verified": {
+                                      "type": "boolean",
+                                      "enum": [
+                                        true
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "id",
+                                    "slug",
+                                    "display_name",
+                                    "verified"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                "image": {
+                                  "type": "object",
+                                  "properties": {
+                                    "file_id": {
+                                      "type": "string",
+                                      "format": "uuid"
+                                    },
+                                    "display": {
+                                      "type": "string",
+                                      "minLength": 1
+                                    },
+                                    "thumb": {
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    },
+                                    "w400": {
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    },
+                                    "w800": {
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    },
+                                    "width": {
+                                      "type": [
+                                        "integer",
+                                        "null"
+                                      ],
+                                      "exclusiveMinimum": 0
+                                    },
+                                    "height": {
+                                      "type": [
+                                        "integer",
+                                        "null"
+                                      ],
+                                      "exclusiveMinimum": 0
+                                    },
+                                    "placeholder_hash": {
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    },
+                                    "alt": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "file_id",
+                                    "display",
+                                    "thumb",
+                                    "w400",
+                                    "w800",
+                                    "width",
+                                    "height",
+                                    "placeholder_hash",
+                                    "alt"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                "room_type": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ],
+                                  "enum": [
+                                    "living",
+                                    "bedroom",
+                                    "master_bedroom",
+                                    "kids_bedroom",
+                                    "kitchen",
+                                    "dining",
+                                    "bathroom",
+                                    "balcony",
+                                    "study",
+                                    "pooja",
+                                    "foyer",
+                                    "utility",
+                                    "other",
+                                    null
+                                  ]
+                                },
+                                "styles": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "slug": {
+                                        "type": "string"
+                                      },
+                                      "name": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "slug",
+                                      "name"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "maxItems": 2
+                                },
+                                "caption": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ],
+                                  "maxLength": 300
+                                },
+                                "is_main": {
+                                  "type": "boolean"
+                                },
+                                "pair": {
+                                  "type": [
+                                    "object",
+                                    "null"
+                                  ],
+                                  "properties": {
+                                    "key": {
+                                      "type": "string",
+                                      "format": "uuid"
+                                    },
+                                    "role": {
+                                      "type": "string",
+                                      "enum": [
+                                        "before",
+                                        "after"
+                                      ]
+                                    },
+                                    "with_image_id": {
+                                      "type": "string",
+                                      "format": "uuid"
+                                    }
+                                  },
+                                  "required": [
+                                    "key",
+                                    "role",
+                                    "with_image_id"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                "published_at": {
+                                  "type": "string",
+                                  "format": "date-time"
+                                },
+                                "is_sample": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "project_id",
+                                "project_title",
+                                "professional",
+                                "image",
+                                "room_type",
+                                "styles",
+                                "caption",
+                                "is_main",
+                                "pair",
+                                "published_at",
+                                "is_sample"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "title",
+                            "summary",
+                            "category",
+                            "is_seed",
+                            "published_at",
+                            "idea"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "design"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "library_design"
+                          ]
+                        },
+                        "design": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "title": {
+                              "type": "string",
+                              "minLength": 3,
+                              "maxLength": 80
+                            },
+                            "summary": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 280
+                            },
+                            "category": {
+                              "type": "object",
+                              "properties": {
+                                "slug": {
+                                  "type": "string"
+                                },
+                                "name": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "slug",
+                                "name"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "is_seed": {
+                              "type": "boolean"
+                            },
+                            "published_at": {
+                              "type": "string",
+                              "format": "date-time"
+                            },
+                            "label": {
+                              "type": "string",
+                              "enum": [
+                                "licensed",
+                                "product_photo",
+                                "tatva_editorial"
+                              ]
+                            },
+                            "source_name": {
+                              "type": "string"
+                            },
+                            "attribution": {
+                              "type": "object",
+                              "properties": {
+                                "text": {
+                                  "type": "string"
+                                },
+                                "url": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ],
+                                  "format": "uri"
+                                }
+                              },
+                              "required": [
+                                "text",
+                                "url"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "room": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "enum": [
+                                "living",
+                                "bedroom",
+                                "master_bedroom",
+                                "kids_bedroom",
+                                "kitchen",
+                                "dining",
+                                "bathroom",
+                                "balcony",
+                                "study",
+                                "pooja",
+                                "foyer",
+                                "utility",
+                                "other",
+                                null
+                              ]
+                            },
+                            "image": {
+                              "type": "object",
+                              "properties": {
+                                "file_id": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                "display": {
+                                  "type": "string",
+                                  "minLength": 1
+                                },
+                                "thumb": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "w400": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "w800": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "width": {
+                                  "type": [
+                                    "integer",
+                                    "null"
+                                  ],
+                                  "exclusiveMinimum": 0
+                                },
+                                "height": {
+                                  "type": [
+                                    "integer",
+                                    "null"
+                                  ],
+                                  "exclusiveMinimum": 0
+                                },
+                                "placeholder_hash": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "alt": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "file_id",
+                                "display",
+                                "thumb",
+                                "w400",
+                                "w800",
+                                "width",
+                                "height",
+                                "placeholder_hash",
+                                "alt"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "title",
+                            "summary",
+                            "category",
+                            "is_seed",
+                            "published_at",
+                            "label",
+                            "source_name",
+                            "attribution",
+                            "room",
+                            "image"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "design"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
+                }
+              },
+              "next_cursor": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "meta": {
+                "type": "object",
+                "properties": {
+                  "interpreted": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "room",
+                            "style",
+                            "trade",
+                            "area",
+                            "material",
+                            "furniture",
+                            "lighting",
+                            "feature",
+                            "theme",
+                            "colour_family"
+                          ]
+                        },
+                        "slug": {
+                          "type": "string"
+                        },
+                        "label": {
+                          "type": "string"
+                        },
+                        "source": {
+                          "type": "string",
+                          "enum": [
+                            "exact",
+                            "synonym"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "slug",
+                        "label",
+                        "source"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "maxItems": 12
+                  },
+                  "residual": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "result_count": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "truncated": {
+                    "type": "boolean"
+                  },
+                  "dropped_count": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                },
+                "required": [
+                  "interpreted",
+                  "residual",
+                  "result_count",
+                  "truncated",
+                  "dropped_count"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "scope",
+              "data",
+              "next_cursor",
+              "meta"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "scope": {
+                "type": "string",
+                "enum": [
+                  "people"
+                ]
+              },
+              "data": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "slug": {
+                      "type": "string"
+                    },
+                    "display_name": {
+                      "type": "string"
+                    },
+                    "business_name": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "primary_category": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "slug": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "slug",
+                        "name"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "categories": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "slug": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "slug",
+                          "name"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "localities": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "slug": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "slug",
+                          "name"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "years_experience": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "minimum": 0
+                    },
+                    "cover": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "file_id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "url": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "width": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "exclusiveMinimum": 0
+                        },
+                        "height": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "exclusiveMinimum": 0
+                        },
+                        "alt": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "file_id",
+                        "url",
+                        "width",
+                        "height",
+                        "alt"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "verified_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "first_reply_median_s": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "minimum": 0
+                    },
+                    "is_sample": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "slug",
+                    "display_name",
+                    "business_name",
+                    "primary_category",
+                    "categories",
+                    "localities",
+                    "years_experience",
+                    "cover",
+                    "verified_at",
+                    "first_reply_median_s",
+                    "is_sample"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "next_cursor": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "scope",
+              "data",
+              "next_cursor"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "StudioCategoryPage": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "descriptor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "rooms": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "living",
+                "bedroom",
+                "master_bedroom",
+                "kids_bedroom",
+                "kitchen",
+                "dining",
+                "bathroom",
+                "balcony",
+                "study",
+                "pooja",
+                "foyer",
+                "utility",
+                "other"
+              ]
+            }
+          }
+        },
+        "required": [
+          "id",
+          "slug",
+          "name",
+          "descriptor",
+          "rooms"
+        ],
+        "additionalProperties": false
+      },
       "CanvasFeedList": {
         "type": "object",
         "properties": {
@@ -39938,6 +40764,268 @@
           },
           "404": {
             "description": "STUDIO_DESIGN_NOT_FOUND (unknown, unpublished, expired, unlicensed or switched off), or Studio off",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/studio/find": {
+      "post": {
+        "operationId": "findStudio",
+        "summary": "Search idea and library designs with chips, or verified professionals by business name (ST-03); the text only in the body",
+        "tags": [
+          "Studio"
+        ],
+        "security": [
+          {},
+          {
+            "session": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "q": {
+                    "type": "string",
+                    "maxLength": 400
+                  },
+                  "chips": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "room",
+                            "style",
+                            "trade",
+                            "area",
+                            "material",
+                            "furniture",
+                            "lighting",
+                            "feature",
+                            "theme",
+                            "colour_family"
+                          ]
+                        },
+                        "slug": {
+                          "type": "string",
+                          "maxLength": 50,
+                          "pattern": "^[a-z0-9]+([_-][a-z0-9]+)*$"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "slug"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "maxItems": 12
+                  },
+                  "category": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100,
+                    "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+                  },
+                  "scope": {
+                    "type": "string",
+                    "enum": [
+                      "designs",
+                      "people"
+                    ],
+                    "default": "designs"
+                  },
+                  "cursor": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1024
+                  },
+                  "limit": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 50
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Designs or people, by scope",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudioFindResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED (empty, length, six or more digits, unknown category), INVALID_CURSOR (including a cursor from another route or scope)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Studio off",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED (guest per IP, member per minute, as Ideas search)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "SERVICE_UNAVAILABLE (the search took too long; Retry-After)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/studio/categories/{slug}": {
+      "get": {
+        "operationId": "getStudioCategory",
+        "summary": "One active Studio category with its rooms (ST-04); its designs come from /studio/feed",
+        "tags": [
+          "Studio"
+        ],
+        "security": [
+          {},
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "slug",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The category",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudioCategoryPage"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (unknown, draft or inactive category), or Studio off",
             "headers": {
               "X-Request-Id": {
                 "schema": {

@@ -192,6 +192,22 @@ export function buildSearchDictionary(
   return map;
 }
 
+/**
+ * Every chip a dictionary can produce, by key (`kind:slug`), with its canonical label (Track C Part
+ * 4, D-TC-61): how the server re-validates chips the app sends. A chip absent here is unknown or
+ * inactive and is dropped.
+ */
+export function dictionaryChips(dictionary: Map<string, Candidate[]>): Map<string, SearchChip> {
+  const out = new Map<string, SearchChip>();
+  for (const cands of dictionary.values()) {
+    for (const { chip } of cands) {
+      const key = `${chip.kind}:${chip.slug}`;
+      if (!out.has(key)) out.set(key, { ...chip, source: 'exact' });
+    }
+  }
+  return out;
+}
+
 /** Splits normalised search text into chips and the text left for trigram matching. */
 export function extractChips(text: string, dictionary: Map<string, Candidate[]>): ChipExtraction {
   const words = phraseForm(text).split(' ').filter(Boolean);

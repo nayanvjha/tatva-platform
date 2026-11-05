@@ -49,14 +49,38 @@ export type StudioDetailRow = StudioRow & {
 
 const ORDER = sql.raw('ORDER BY i.design_published_at DESC, i.design_id DESC');
 
+/**
+ * Studio search only (TC-4b, D-TC-62, C-BL-03): a room chip also matches a design filed in a Studio
+ * category for exactly that one room ("pooja" finds the Pooja corners). Feeds never widen.
+ */
+export interface CandidateOptions {
+  widenRooms?: boolean;
+}
+
+/**
+ * The widened room condition inside the eligibility check: the photo's room, or the design's
+ * one-room category (alias `c`), as plan 5.1.
+ */
+function widenedRooms(rooms: readonly RoomType[]): SQL {
+  const list = sql.join(
+    rooms.map((r) => sql`${r}`),
+    sql`, `,
+  );
+  return sql`AND (i.room_type::text IN (${list})
+                  OR (cardinality(c.room_types) = 1 AND c.room_types[1]::text IN (${list})))`;
+}
+
 /** Published designs in an active category whose photo is eligible and matches the filters. */
 function candidates(
   filters: StudioFilters,
   viewer: string | null,
   designId: string | null = null,
+  options: CandidateOptions = {},
 ): SQL {
   const category = filters.category ? sql`AND c.slug = ${filters.category}` : sql``;
   const one = designId ? sql`AND d.id = ${designId}::uuid` : sql``;
+  // Without the widening the SQL text is exactly what the frozen routes have always run.
+  const widen = options.widenRooms === true && filters.rooms.length > 0;
   return sql`
     SELECT d.id AS design_id, d.portfolio_image_id AS design_image_id, d.title AS design_title,
            d.summary AS design_summary, d.is_seed AS design_is_seed,
@@ -70,14 +94,14 @@ function candidates(
                     WHERE i.idea_id = d.portfolio_image_id
                       AND ${ideaConditions(
                         {
-                          rooms: filters.rooms,
+                          rooms: widen ? [] : filters.rooms,
                           styles: filters.styles,
                           category: filters.trade ?? null,
                           localities: filters.localities ?? [],
                           pairsOnly: false,
                         },
                         viewer,
-                      )})`;
+                      )} ${widen ? widenedRooms(filters.rooms) : sql``})`;
 }
 
 /**
@@ -148,7 +172,8 @@ export interface StudioSearchPosition {
  * One Studio search page (TC2.3, D-TC-13): the eligible, filtered designs whose search text matches
  * `text` by word similarity (`<%`, threshold set by the caller for the transaction, as MB-5), best
  * score first (rounded to six places), then newest, then id. A chip-only search scores 0 everywhere,
- * so it is the Studio feed order. `total` counts every match.
+ * so it is the Studio feed order. `total` counts every match. Room chips widen to one-room Studio
+ * categories (TC-4b, D-TC-62); the shape is unchanged.
  */
 export function studioSearchQuery(
   filters: StudioFilters,
@@ -173,7 +198,7 @@ export function studioSearchQuery(
   return sql`
     WITH matched AS (
       SELECT c.*, ${score} AS score, count(*) OVER () AS total
-        FROM (${candidates(filters, viewer)}) c
+        FROM (${candidates(filters, viewer, null, { widenRooms: true })}) c
        WHERE TRUE ${match}
     )
     SELECT ${IDEA_COLUMNS}, ${DESIGN_COLUMNS}, i.total, i.score::text AS score_k
@@ -281,4 +306,72 @@ export function studioIdeaDesignsQuery(ids: readonly string[], viewer: string | 
   return sql`
     SELECT ${IDEA_COLUMNS}, ${DESIGN_COLUMNS}
       FROM (${decorate(page)}) i ${IDEA_JOINS}`;
+}
+
+// ---------------------------------------------------------------------------------------------
+// One search over both design kinds (TC-4b, D-TC-60, D-TC-63). The idea branch is `candidates()`
+// with the room widening, scored exactly as `studioSearchQuery` scores it; the library branch comes
+// from `LibraryReader.search` (null when a style, trade or area chip is present: library designs
+// have none). Each branch yields `(kind, design_id, design_published_at, score)`; the keyset is
+// `(score, published_at, id)`, all descending, and `total` counts every match before the keyset.
+// Facet predicates (TC4.4) will join both branches; none are applied yet.
+// ---------------------------------------------------------------------------------------------
+
+export interface FindRow extends MixedRow {
+  score_k: string;
+  total: string | number;
+}
+
+/** The text score of one search text column, as `studioSearchQuery` computes it. */
+export function textScore(text: string, column: SQL): SQL {
+  return text.length > 0
+    ? sql`round(word_similarity(${text}, ${column})::numeric, 6)`
+    : sql`0::numeric`;
+}
+
+/** The text match on one search text column (empty for a chip-only search). */
+export function textMatch(text: string, column: SQL): SQL {
+  return text.length > 0 ? sql`AND ${text} <% ${column}` : sql``;
+}
+
+/** One page of `POST /studio/find` (limit + 1 rows), both kinds, best score first. */
+export function studioFindQuery(
+  filters: StudioFilters,
+  viewer: string | null,
+  library: SQL | null,
+  text: string,
+  after: StudioSearchPosition | null,
+  limit: number,
+): SQL {
+  const column = sql.raw('c.design_search_text');
+  const libraryBranch = library
+    ? sql`UNION ALL
+          SELECT 'library'::text AS kind, l.design_id, l.design_published_at, l.score FROM (${library}) l`
+    : sql``;
+  const keyset = after
+    ? sql`AND (u.score, u.design_published_at, u.design_id)
+              < (${after.score}::numeric, ${after.publishedAt}::timestamptz, ${after.id}::uuid)`
+    : sql``;
+  return sql`
+    WITH u AS (
+      SELECT x.*, count(*) OVER () AS total
+        FROM (SELECT 'idea'::text AS kind, c.design_id, c.design_published_at,
+                     ${textScore(text, column)} AS score
+                FROM (${candidates(filters, viewer, null, { widenRooms: true })}) c
+               WHERE TRUE ${textMatch(text, column)}
+              ${libraryBranch}) x
+    )
+    SELECT u.kind, u.design_id, u.design_published_at::text AS design_published_k,
+           u.score::text AS score_k, u.total
+      FROM u
+     WHERE TRUE ${keyset}
+     ORDER BY u.score DESC, u.design_published_at DESC, u.design_id DESC
+     LIMIT ${limit + 1}`;
+}
+
+/** One active Studio category with its rooms, for ST-04 (D-TC-68). */
+export function studioCategoryPageQuery(slug: string): SQL {
+  return sql`
+    SELECT id, slug::text AS slug, name, descriptor, to_json(room_types::text[]) AS rooms
+      FROM studio_categories WHERE slug = ${slug} AND status = 'active'`;
 }

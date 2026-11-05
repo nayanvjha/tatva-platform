@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { chipSet } from './chip-set';
 import {
+  buildSearchDictionary,
   CHIP_KEY_MAX,
   chipKey,
+  dictionaryChips,
   isChipKey,
   parseChipKey,
   SEARCH_CAPS,
@@ -83,5 +85,30 @@ describe('chipSet (D-TC-61)', () => {
       chips: [labelled, labelled, style('a'), style('b'), style('c')],
     });
     expect(s).toEqual([labelled, style('a'), style('b')]);
+  });
+});
+
+describe('dictionaryChips (D-TC-61)', () => {
+  it('lists every chip once by key with its canonical label', () => {
+    const chips = dictionaryChips(
+      buildSearchDictionary([
+        { kind: 'style', slug: 'japandi', name: 'Japandi' },
+        { kind: 'material', slug: 'teak', name: 'Teak', synonyms: ['sagwan'] },
+      ]),
+    );
+    expect(chips.get('material:teak')).toEqual({
+      kind: 'material',
+      slug: 'teak',
+      label: 'Teak',
+      source: 'exact',
+    });
+    expect(chips.get('style:japandi')?.label).toBe('Japandi');
+    expect(chips.get('room:pooja')).toEqual({
+      kind: 'room',
+      slug: 'pooja',
+      label: 'Pooja room',
+      source: 'exact',
+    });
+    expect(chips.has('style:boho')).toBe(false);
   });
 });
