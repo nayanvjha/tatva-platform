@@ -122,9 +122,9 @@ describe('a board shared with you is never AI context (D-TB-40, 21/13:259)', () 
       404,
     );
     expect(errorOf(mood.body).code).toBe('NOT_FOUND');
-    const [{ n }] = await h.db.sql<{ n: number }[]>`
+    const [count] = await h.db.sql<{ n: number }[]>`
       SELECT count(*)::int AS n FROM ai_runs WHERE user_id = ${ho.userId} AND params->>'board_id' = ${sharedIn}`;
-    expect(n).toBe(0);
+    expect(count!.n).toBe(0);
   });
 });
 
