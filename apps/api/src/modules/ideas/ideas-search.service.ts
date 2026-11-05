@@ -267,7 +267,8 @@ export class IdeasSearchService {
     return this.cursorKey;
   }
 
-  private async loadDictionary(now = Date.now()) {
+  /** The search dictionaries (shared with Studio search, TC2.3). */
+  async loadDictionary(now = Date.now()) {
     if (this.dictionary && now - this.dictionary.at < DICTIONARY_TTL_MS) return this.dictionary.map;
     const rows = (await this.db.db.execute(searchDictionaryQuery)) as unknown as {
       kind: DictionaryEntry['kind'];
@@ -282,8 +283,11 @@ export class IdeasSearchService {
     return map;
   }
 
-  /** A transaction with the search statement timeout and feed sort memory; a timeout is 503. */
-  private async read<T>(
+  /**
+   * A transaction with the search statement timeout and feed sort memory; a timeout is 503 with
+   * Retry-After 5 (shared with Studio search, TC2.3).
+   */
+  async read<T>(
     timeoutMs: number,
     work: (tx: Parameters<Parameters<DbHandle['db']['transaction']>[0]>[0]) => Promise<T>,
   ): Promise<T> {

@@ -7,18 +7,19 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { track } from '@/lib/analytics';
 import { NetworkError } from '@/lib/api';
 import { useAppFlags } from '@/lib/boards';
+import { formatTime } from '@/lib/dates';
 import { ideasApi, tileUri } from '@/lib/ideas';
-import { studioApi, type StudioQuery } from '@/lib/studio';
+import { loadStudioFirstPage, studioApi, type StudioQuery } from '@/lib/studio';
 import { color, radius, size, space } from '@/theme';
 import { Button } from '../Button';
 import { FilterChips } from '../canvas/FilterChips';
-import { IdeaTile } from '../canvas/IdeaTile';
 import { MasonryGrid, type MasonryItem, type MasonryStatus } from '../canvas/MasonryGrid';
 import { useSaveToBoard } from '../canvas/SaveToBoard';
-import { shortName } from '../ideas/IdeasFeed';
 import { BottomSheet } from '../Overlays';
+import { SearchField } from '../SearchField';
 import { Text } from '../Text';
 import { STUDIO } from './copy';
+import { designItem } from './DesignTile';
 
 const ALL = '__all';
 const ROOM_CHIPS = RoomType.options.map((r) => ({ id: r, label: ROOM_LABEL[r] }));
@@ -45,6 +46,8 @@ export function StudioFeed() {
   const [cursor, setCursor] = useState<string | null>(null);
   const [status, setStatus] = useState<MasonryStatus>('loading');
   const [offline, setOffline] = useState(false);
+  /** When the offline copy shown was saved (D-TC-17); null for a live page. */
+  const [cachedAt, setCachedAt] = useState<string | null>(null);
   const seq = useRef(0);
   const loadingMore = useRef(false);
   const saver = useSaveToBoard('/studio');
@@ -82,13 +85,22 @@ export function StudioFeed() {
 
   useEffect(() => {
     const mine = ++seq.current;
-    studioApi.list(query).then(
-      (page) => {
+    loadStudioFirstPage(query).then(
+      (first) => {
         if (mine !== seq.current) return;
+        const page = first.value;
         setItems(page.data);
-        setCursor(page.next_cursor);
-        setOffline(false);
-        setStatus(page.data.length === 0 ? 'empty' : page.next_cursor ? 'loaded' : 'end');
+        // The offline copy asks for no next page.
+        setCursor(first.fromCache ? null : page.next_cursor);
+        setOffline(first.fromCache);
+        setCachedAt(first.fromCache ? first.loadedAt : null);
+        setStatus(
+          page.data.length === 0
+            ? 'empty'
+            : page.next_cursor && !first.fromCache
+              ? 'loaded'
+              : 'end',
+        );
       },
       (err: unknown) => {
         if (mine !== seq.current) return;
@@ -172,41 +184,24 @@ export function StudioFeed() {
 
   const grid: MasonryItem[] = useMemo(
     () =>
-      items.map((d) => ({
-        id: d.id,
-        aspect:
-          d.idea.image.width && d.idea.image.height ? d.idea.image.width / d.idea.image.height : 1,
-        render: ({ width }) => (
-          <IdeaTile
-            image={{
-              uri: tileUri(d.idea.image),
-              width: d.idea.image.width ?? 4,
-              height: d.idea.image.height ?? 3,
-              placeholderHash: d.idea.image.placeholder_hash,
-            }}
-            room={d.title}
-            professional={shortName(d.idea.professional.display_name)}
-            sample={d.is_seed || d.idea.is_sample}
-            width={width}
-            onPress={() => {
-              track('studio_design_opened', { design_id: d.id, from: 'feed' }, 'ST-01');
-              router.push(`/studio/${d.id}`);
-            }}
-            onSave={
-              flags.boards
-                ? () =>
-                    saveOpen({
-                      portfolioImageId: d.idea.id,
-                      roomType: d.idea.room_type,
-                      imageUrl: tileUri(d.idea.image),
-                      title: d.title,
-                    })
-                : undefined
-            }
-            saved={saved.has(d.idea.id)}
-          />
-        ),
-      })),
+      items.map((d) =>
+        designItem(d, {
+          onPress: () => {
+            track('studio_design_opened', { design_id: d.id, from: 'feed' }, 'ST-01');
+            router.push(`/studio/${d.id}`);
+          },
+          onSave: flags.boards
+            ? () =>
+                saveOpen({
+                  portfolioImageId: d.idea.id,
+                  roomType: d.idea.room_type,
+                  imageUrl: tileUri(d.idea.image),
+                  title: d.title,
+                })
+            : undefined,
+          saved: saved.has(d.idea.id),
+        }),
+      ),
     [items, flags.boards, saveOpen, saved],
   );
 
@@ -215,6 +210,18 @@ export function StudioFeed() {
       <Text variant="body" tone="secondary" style={s.intro}>
         {STUDIO.intro}
       </Text>
+      {/* ST-03 opens from here (D-TC-18); the text never goes in a route. */}
+      <View style={s.intro}>
+        <SearchField
+          value=""
+          onChangeText={() => undefined}
+          label={STUDIO.search}
+          placeholder={STUDIO.searchPlaceholder}
+          disabled={offline}
+          disabledReason={offline ? STUDIO.searchOffline : undefined}
+          onPressLink={() => router.push('/studio/search')}
+        />
+      </View>
       <FilterChips
         variant="room"
         group={STUDIO.categories}
@@ -251,6 +258,11 @@ export function StudioFeed() {
           </Pressable>
         ) : null}
       </View>
+      {cachedAt ? (
+        <Text variant="caption" tone="tertiary" style={s.intro}>
+          {STUDIO.lastUpdated(formatTime(cachedAt))}
+        </Text>
+      ) : null}
     </View>
   );
 

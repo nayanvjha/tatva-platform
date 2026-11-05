@@ -19,6 +19,11 @@ export interface IdeaFilters {
   category: string | null;
   localities: readonly string[];
   pairsOnly: boolean;
+  /**
+   * TC-2 one feed only (D-TC-11): photos with a published `idea` design in this active Studio
+   * category. `GET /ideas` never sets it, so its SQL is unchanged.
+   */
+  studioCategory?: string | null;
 }
 
 export interface FeedPosition {
@@ -106,6 +111,13 @@ export function ideaConditions(
     );
   }
   if (filters.pairsOnly) parts.push(sql`i.pair_role = 'after'`);
+  if (filters.studioCategory) {
+    parts.push(sql`EXISTS (SELECT 1 FROM studio_designs sd
+                             JOIN studio_categories sc ON sc.id = sd.category_id AND sc.status = 'active'
+                            WHERE sd.portfolio_image_id = i.idea_id AND sd.status = 'published'
+                              AND sd.source_kind = 'idea' AND sd.published_at IS NOT NULL
+                              AND sc.slug = ${filters.studioCategory})`);
+  }
   if (viewer) parts.push(notBlocked(viewer));
   return sql.join(parts, sql` AND `);
 }

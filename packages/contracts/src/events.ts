@@ -194,10 +194,18 @@ export const CLIENT_EVENT_PROPS = {
    */
   studio_opened: z.object({ from: z.enum(['canvas', 'link']) }).strict(),
   studio_design_opened: z
-    .object({ design_id: id, from: z.enum(['feed', 'related', 'link']) })
+    .object({
+      design_id: id,
+      /** TC-2 (TC2.5): `canvas` is a design tile in the one Canvas feed, `search` is ST-03. */
+      from: z.enum(['feed', 'related', 'link', 'canvas', 'search']),
+    })
     .strict(),
   studio_filter_applied: z
     .object({ category_set: z.boolean(), room_count: count, style_count: count })
+    .strict(),
+  /** ST-03 (TC-2, TC2.5): counts only, never the text, as `ideas_search_submitted`. */
+  studio_search_submitted: z
+    .object({ chip_count: count, text_length: z.number().int().min(0).max(100) })
     .strict(),
 } as const;
 
@@ -468,8 +476,8 @@ export const SERVER_EVENT_PROPS = {
       locality_id: id.nullable(),
       is_new_conversation: z.boolean(),
       attachment_count: count,
-      /** A2 (D-A2-05): set only when M-03 was opened from an idea (C-02). */
-      origin: z.enum(['idea']).optional(),
+      /** A2 (D-A2-05): set only when M-03 was opened from an idea (C-02) or a design (ST-02, D-TC-16). */
+      origin: z.enum(['idea', 'studio_design']).optional(),
     })
     .strict(),
   /** P9: a message was stored (a replay does not fire). No body, length or content flag. */
@@ -594,6 +602,8 @@ export const SERVER_EVENT_PROPS = {
     .strict(),
   /** MB-7 (21/12 M-02): the first page of an Ideas search; never the text. */
   ideas_search_results: z.object({ result_count: count, chip_count: count }).strict(),
+  /** TC-2 (D-TC-13): the first page of a Studio search; never the text. */
+  studio_search_results: z.object({ result_count: count, chip_count: count }).strict(),
   /** Design Studio Phase 1: one row per Studio feed page served, never per tile. */
   studio_feed_served: z
     .object({ page_size: count, cursor_depth: count, filtered: z.boolean() })
@@ -703,6 +713,7 @@ export const SERVER_EVENT_ENTITY: Record<ServerEventName, string | null> = {
   idea_impression: null,
   ideas_search_results: null,
   studio_feed_served: null,
+  studio_search_results: null,
   admin_login: null,
   user_suspended: null,
   user_reinstated: null,
@@ -762,6 +773,7 @@ export const SERVER_EVENT_ACTOR: Record<
   idea_impression: 'viewer',
   ideas_search_results: 'viewer',
   studio_feed_served: 'viewer',
+  studio_search_results: 'viewer',
   admin_login: 'staff',
   user_suspended: 'staff',
   user_reinstated: 'staff',

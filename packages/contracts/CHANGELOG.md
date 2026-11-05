@@ -482,3 +482,27 @@ Records every contract change with date and reason (08 §1.18).
 - New schemas only; no existing response shape changes (D-FO-06). The AI routes (A24 and A25) are not in
   the OpenAPI document yet: MB-8 never registered A24, and TB-2 did not register A25. Registering both is
   a Track B follow-up (B-BL-03).
+
+## 0.42.0 (5 November 2026, one Canvas feed, Studio search and curation, Track C TC-2; version set at merge, D-TC-20)
+
+- `GET /canvas/feed` (D-TC-09 to D-TC-11): `CanvasFeedQuery` (the `IdeasQuery` fields plus
+  `studio_category`), `CanvasFeedItem` (`{ kind: 'idea', idea }` or `{ kind: 'design', design }`) and
+  `CanvasFeedList` (`data`, `next_cursor`, and the Ideas `meta`). New route and shapes only; `GET /ideas`,
+  `Idea`, `IdeaList` and the Studio shapes are unchanged (D-FO-06).
+- `CreateConversation.origin` and the `enquiry_created` event accept `studio_design` beside `idea`
+  (D-TC-16). A request and event enum widening; no response shape changes.
+- `POST /studio/search` (ST-03, D-TC-13): `StudioSearchFilters`, `StudioSearchBody` (text in the body only,
+  as Ideas search) and `StudioSearchResult` (`StudioDesign` items, the interpreted chips, the residual
+  text, the count). Server event `studio_search_results` (`result_count`, `chip_count`; never the text).
+- Studio curation, admin realm (D-TC-14, D-TC-22 to D-TC-25): `StudioDesignStatus`,
+  `StudioCategoryStatus`, `AdminStudioDesign`, `AdminStudioDesignsQuery`, `AdminStudioDesignList`
+  (with counts per status), `AdminStudioCandidate`, `AdminStudioCandidatesQuery`,
+  `AdminStudioCandidateList`, `CreateStudioDesign`, `UpdateStudioDesign`, `AdminStudioCategory`,
+  `AdminStudioCategoryList`, `CreateStudioCategory`, `UpdateStudioCategory`; eleven paths under
+  `/admin/studio/` in the OpenAPI document. Error codes `STUDIO_IDEA_NOT_ELIGIBLE` (422),
+  `STUDIO_DESIGN_EXISTS` (409), `STUDIO_CATEGORY_NOT_FOUND` (404), `STUDIO_CATEGORY_EXISTS` (409),
+  `STUDIO_CATEGORY_NOT_ACTIVE` (409), `STUDIO_CATEGORY_IN_USE` (409). New shapes only.
+- App events (TC2.5): client event `studio_search_submitted` (`chip_count`, `text_length`; never the
+  text) for ST-03, and `studio_design_opened.from` accepts `canvas` (a design tile in the one Canvas
+  feed) and `search` (ST-03). Request enum widening only.
+

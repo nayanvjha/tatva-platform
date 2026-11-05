@@ -43,6 +43,7 @@ export function IdeaTile({
   saving = false,
   aiTag = false,
   sample = false,
+  name,
 }: {
   image: IdeaImage;
   /** "Bedroom": the room label. */
@@ -59,6 +60,11 @@ export function IdeaTile({
   aiTag?: boolean;
   /** A staging sample professional's work (D-FO): a "Sample" tag on the photo. */
   sample?: boolean;
+  /**
+   * The tile's spoken name when it is not "{room}, by {maker}": a Studio design reads
+   * "{title}, by {maker}" with ", sample" for a seed design (28/08 section 3, TC2.5).
+   */
+  name?: string;
 }) {
   const reduce = useReducedMotion();
   const [failed, setFailed] = useState(false);
@@ -78,7 +84,9 @@ export function IdeaTile({
     <View style={{ width }}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={fmt.ideaLabel(room, professional, saved)}
+        accessibilityLabel={
+          name ? fmt.namedLabel(name, saved) : fmt.ideaLabel(room, professional, saved)
+        }
         accessibilityHint={failed ? COPY['C01.imageFailed'] : undefined}
         onPress={failed ? retry : onPress}
         style={({ pressed }) => [pressed && !reduce && styles.pressed]}

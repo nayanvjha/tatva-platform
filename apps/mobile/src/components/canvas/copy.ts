@@ -163,6 +163,8 @@ export const fmt = {
   /** "{room}, by {professional short name}, saved" (prompt 02 §5.3, IdeaTile). */
   ideaLabel: (room: string, professional: string, saved: boolean) =>
     `${room}, by ${professional}, ${saved ? 'saved' : 'not saved'}`,
+  /** A tile with its own spoken name (a Studio design, TC2.5). */
+  namedLabel: (name: string, saved: boolean) => `${name}, ${saved ? 'saved' : 'not saved'}`,
   /** The save control on a tile. */
   saveLabel: (room: string, saved: boolean) =>
     saved ? `${room} is saved. Change board` : `Save ${room} to a board`,

@@ -9,6 +9,8 @@ import { registerDesign } from './design';
 import { registerDiscovery } from './discovery';
 import { registerIdeas } from './ideas';
 import { registerStudio } from './studio';
+import { registerCanvasFeed } from './canvas-feed';
+import { registerStudioAdmin } from './studio-admin';
 import { registerNotifications } from './notifications';
 import { registerPortfolio } from './portfolio';
 import { registerSafety } from './safety';
@@ -120,6 +122,8 @@ export function buildOpenApiDocument(version = '0.1.0') {
   registerIdeas(registry, { error, requestIdHeader });
   registerAdminOps(registry, { error, requestIdHeader });
   registerStudio(registry, { error, requestIdHeader });
+  registerCanvasFeed(registry, { error, requestIdHeader });
+  registerStudioAdmin(registry, { error, requestIdHeader });
   registerDesign(registry, { error, requestIdHeader });
 
   return new OpenApiGeneratorV31(registry.definitions).generateDocument({

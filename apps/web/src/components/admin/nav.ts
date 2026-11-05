@@ -8,6 +8,7 @@ import {
   MapPin,
   Palette,
   ShieldCheck,
+  Sofa,
   Users,
   WandSparkles,
   type LucideIcon,
@@ -142,6 +143,15 @@ export const ADMIN_NAV: AdminNavGroup[] = [
         icon: Palette,
         screen: 'ADM-14',
         phase: 'MB-6',
+        roles: ['ops', 'support'],
+      },
+      {
+        // TC-2 (TC2.4, D-TC-14): Studio designs, Add from Ideas and Studio categories.
+        href: '/studio',
+        label: 'Studio',
+        icon: Sofa,
+        screen: 'ADM-14',
+        phase: 'TC-2',
         roles: ['ops', 'support'],
       },
     ],

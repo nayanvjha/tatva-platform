@@ -149,6 +149,24 @@ describe('POST /conversations (ENQUIRY-002, 003, E2E-20)', () => {
     expect(errorOf(bad.body).code).toBe('VALIDATION_FAILED');
   });
 
+  it('records an enquiry started from a Studio design as origin studio_design (D-TC-16)', async () => {
+    await k
+      .start(ho.token, {
+        ...k.enquiryBody(pro.proId, 'Saw this design in the Studio, can you do this for us?'),
+        origin: 'studio_design',
+      })
+      .expect(200);
+    const events = await h.db.sql<{ props: Record<string, unknown> }[]>`
+      SELECT props FROM analytics_events
+       WHERE entity_id = ${conversationId} AND name = 'enquiry_created' ORDER BY occurred_at`;
+    expect(events.map((e) => e.props.origin ?? null)).toEqual([
+      null,
+      null,
+      'idea',
+      'studio_design',
+    ]);
+  });
+
   it('checks the first message and the target (D-P9-05, D-P9-10)', async () => {
     const short = await k.start(ho.token, k.enquiryBody(pro.proId, 'Too short')).expect(400);
     expect(errorOf(short.body)).toMatchObject({ code: 'VALIDATION_FAILED', details: { min: 20 } });

@@ -17,6 +17,7 @@ import { DeletionModule } from './modules/deletion/deletion.module';
 import { BoardsModule } from './modules/boards/boards.module';
 import { IdeasModule } from './modules/ideas/ideas.module';
 import { StudioModule } from './modules/studio/studio.module';
+import { CanvasModule } from './modules/canvas/canvas.module';
 import { DesignModule } from './modules/design/design.module';
 import { ConversationsModule } from './modules/conversations/conversations.module';
 import { SafetyModule } from './modules/safety/safety.module';
@@ -62,6 +63,7 @@ export const FEATURE_MODULES: Type[] = [
   BoardsModule,
   IdeasModule,
   StudioModule,
+  CanvasModule,
   DesignModule,
   AdminContentModule,
   AiModule,

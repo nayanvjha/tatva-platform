@@ -1,7 +1,20 @@
-import { Controller, Get, Inject, Param, ParseUUIDPipe, Query, Req } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Inject,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  Query,
+  Req,
+} from '@nestjs/common';
 import {
   StudioDesignsQuery,
+  StudioSearchBody,
   type StudioCategoryList,
+  type StudioSearchResult,
   type StudioDesignDetail,
   type StudioDesignList,
   type StudioStatus,
@@ -35,6 +48,15 @@ const L_STUDIO_DETAIL = {
   windowS: 60,
   key: 'user',
   limitSetting: 'studio_detail_per_min',
+} as const;
+
+/** Studio search (TC2.3): the Ideas search limits, in their own buckets (300 per member, per minute). */
+const L_STUDIO_SEARCH = {
+  id: 'L-STUDIO-S',
+  limit: 300,
+  windowS: 60,
+  key: 'user',
+  limitSetting: 'ideas_search_member_per_min',
 } as const;
 
 const uuid = new ParseUUIDPipe({ exceptionFactory: () => new ApiError('STUDIO_DESIGN_NOT_FOUND') });
@@ -93,16 +115,38 @@ export class StudioController {
     return this.studio.detail(req.actor, id);
   }
 
-  /** L-STUDIO-G: the per-IP guest bucket from `limits.rate.studio_guest_per_ip_min` (60). */
-  private async guestBucket(req: ActorRequest): Promise<void> {
+  /** ST-03 search. The text travels only in this body (MVP-D-077); it is never logged. */
+  @Post('search')
+  @HttpCode(200)
+  @Access(OPTIONAL)
+  @RateLimit(L_STUDIO_SEARCH)
+  async search(
+    @Body(new ZodPipe(StudioSearchBody)) body: StudioSearchBody,
+    @Req() req: ActorRequest,
+  ): Promise<StudioSearchResult> {
+    if (req.actor?.kind !== 'user') {
+      await this.guestBucket(req, 'L-STUDIO-SG', 'ideas_search_guest_per_min');
+    }
+    return this.studio.search(req.actor, body);
+  }
+
+  /**
+   * L-STUDIO-G: the per-IP guest bucket from `limits.rate.studio_guest_per_ip_min` (60); search uses
+   * its own bucket with the Ideas search guest setting.
+   */
+  private async guestBucket(
+    req: ActorRequest,
+    id = 'L-STUDIO-G',
+    setting = 'studio_guest_per_ip_min',
+  ): Promise<void> {
     const limits = (await this.settings.get(
       SETTING.rateLimits.key,
       SETTING.rateLimits.schema,
     )) as Record<string, unknown>;
-    const value = limits.studio_guest_per_ip_min;
+    const value = limits[setting];
     const limit = typeof value === 'number' && Number.isInteger(value) && value > 0 ? value : 60;
     const result = await this.limiter.consume(
-      { id: 'L-STUDIO-G', limit, windowS: 60 },
+      { id, limit, windowS: 60 },
       `ip:${clientIp(req, this.forwardSecret)}`,
     );
     if (!result.allowed) {

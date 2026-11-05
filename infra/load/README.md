@@ -127,3 +127,27 @@ Missed at 20 clients. Cause in the plan: the feed joins the whole `ideas` view, 
 eligible ideas (two sorts spilling about 5 MB to disk, about 206 ms for one query) before keeping 21
 rows. Handed to TC-2 (backlog TRACK-C): select the page of designs first, then apply the eligibility
 rule to those rows only.
+
+## Design Studio feed after the TC-2 speed fix (TC2.1, 3 November 2026)
+
+The same steps in a throwaway database `tatva_tc2load` (dropped afterwards): migrate (to 0028), seed,
+`seed-10k.sql`, `seed-10k-images.sql` (34,785 eligible ideas this run), then 2,000 published designs over
+the first 2,000 ideas by id, ten per category in turn, `features.studio` on and the Studio buckets opened.
+Same runner and mix. `explain-studio-tc2.txt` holds the new page 1 plan: an index scan on
+`studio_designs_feed_idx`, primary-key checks against `ideas_eligible` per candidate, and `is_main` and
+`pro_newest` for the 21 page rows only (D-TC-12, D-TC-21). The detail's related rail is inside the detail
+figures.
+
+Local numbers (Apple M1, PostgreSQL 16, one API process). Budget p95 500 ms (D-TC-06).
+
+| Clients | Page 1 p50 / p95 | Page 2 p95 | Category p95 | Detail p50 / p95 | Errors |
+|---|---|---|---|---|---|
+| 1 (5 s) | 21 / 26 ms | 28 ms | 27 ms | 26 / 38 ms | 0 |
+| 5 (30 s) | 31 / 41 ms | 43 ms | 44 ms | 41 / 53 ms | 0 |
+| 20 (60 s) | 117 / 168 ms | 162 ms | 207 ms | 159 / 221 ms | 0 |
+
+Met at 20 clients on every Studio route (TC-1: page 1 p95 1,882 ms, detail 2,566 ms). A first run had the
+detail at 590 ms p95: for one row the planner hashed the whole eligible set; a per-row LATERAL lookup with
+`LIMIT 1` took the detail query from 118 ms to 1.7 ms. Backlog C-BL-01 is closed. The Ideas feed itself is
+unchanged (its order needs the windows over every photo); the one feed inherits it (backlog C-BL-02).
+

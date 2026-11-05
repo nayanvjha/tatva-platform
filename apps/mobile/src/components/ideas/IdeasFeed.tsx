@@ -4,6 +4,8 @@ import {
   type IdeaList,
   type IdeasSearchFilters,
   type RoomType,
+  type StudioCategory,
+  type StudioDesign,
   type Style,
 } from '@tatva/contracts';
 import { ROOM_LABEL } from '@tatva/core';
@@ -23,6 +25,8 @@ import { IconButton } from '@/components/IconButton';
 import { SearchField } from '@/components/SearchField';
 import { Banner, useOffline } from '@/components/States';
 import { Text } from '@/components/Text';
+import { STUDIO } from '@/components/studio/copy';
+import { designItem } from '@/components/studio/DesignTile';
 import { StudioEntry } from '@/components/studio/StudioEntry';
 import { CanvasHero } from '@/components/canvas/CanvasHero';
 import { FilterChips } from '@/components/canvas/FilterChips';
@@ -42,6 +46,8 @@ import {
   usePreferences,
 } from '@/lib/canvas-prefs';
 import { ApiError, NetworkError } from '@/lib/api';
+import { canvasApi, loadCanvasFirstPage, splitCanvasPage } from '@/lib/canvas-feed';
+import { studioApi, useStudioStatus } from '@/lib/studio';
 import {
   appendPage,
   appliedChips,
@@ -61,6 +67,7 @@ import { color, radius, size, space } from '@/theme';
 import { IDEAS } from './copy';
 import { FilterSheet } from './FilterSheet';
 import { OrderLine } from './OrderLine';
+import { shortName } from './shortName';
 
 const ROOMS = Object.keys(ROOM_LABEL) as RoomType[];
 const ALL = 'all';
@@ -125,12 +132,7 @@ export function summaryLine(
   return IDEAS.showingCount(count);
 }
 
-/** "Kavya Rao" to "Kavya R." (prompt 61 short-name rule). */
-export function shortName(name: string): string {
-  const parts = name.trim().split(/\s+/);
-  if (parts.length < 2) return parts[0] ?? name;
-  return `${parts[0]} ${parts[parts.length - 1]!.charAt(0)}.`;
-}
+export { shortName } from './shortName';
 
 /**
  * C-01 Ideas feed (MB-4, prompt 60 section 60.5; tatva-canvas C-01): with `hero` the editorial
@@ -169,6 +171,15 @@ export function IdeasFeed({
   const [styleSlugs, setStyleSlugs] = useState<string[]>([]);
   const [styles, setStyles] = useState<Style[]>([]);
   const [items, setItems] = useState<Idea[]>([]);
+  /**
+   * The one Canvas feed (TC-2, D-TC-09): while the Studio is on, a published design stands in
+   * place of its photo. Kept by photo id, so the photo list and its de-duplication are unchanged.
+   */
+  const studio = useStudioStatus();
+  const studioOn = studio.enabled;
+  const [designs, setDesigns] = useState<ReadonlyMap<string, StudioDesign>>(new Map());
+  const [studioCategories, setStudioCategories] = useState<StudioCategory[]>([]);
+  const [studioCategory, setStudioCategory] = useState<string | null>(null);
   const [meta, setMeta] = useState<IdeaList['meta']>({
     thin_supply: false,
     styles_active: false,
@@ -219,6 +230,16 @@ export function IdeasFeed({
   // MB-7: preferences narrow the feed (prefs=1); room and style chips still filter on top.
   // A filters-only search (no text) is read from the feed: POST /ideas/search needs text.
   const textSearch = search && !isFilterOnly(search) ? search : null;
+  // The feed (not a text search) comes from GET /canvas/feed while the Studio is on (D-TC-09).
+  const oneFeed = studioOn && !textSearch;
+
+  useEffect(() => {
+    if (!studioOn) return;
+    void studioApi.categories().then(
+      (c) => setStudioCategories(c.data),
+      () => setStudioCategories([]),
+    );
+  }, [studioOn]);
   const query: IdeaQuery = useMemo(
     () =>
       search && isFilterOnly(search)
@@ -284,6 +305,7 @@ export function IdeasFeed({
           (r) => {
             if (!current()) return;
             setItems(r.data);
+            setDesigns(new Map());
             setMeta({
               thin_supply: false,
               styles_active: r.meta.styles_active,
@@ -308,11 +330,29 @@ export function IdeasFeed({
         )
         .finally(done);
     }
-    return loadFirstPage(query)
+    const firstPage = oneFeed
+      ? loadCanvasFirstPage(query, search ? null : studioCategory).then((first) => {
+          const split = splitCanvasPage(first.value);
+          return {
+            ...first,
+            value: {
+              data: split.ideas,
+              next_cursor: first.value.next_cursor,
+              meta: first.value.meta,
+            },
+            designs: split.designs,
+          };
+        })
+      : loadFirstPage(query).then((first) => ({
+          ...first,
+          designs: new Map<string, StudioDesign>(),
+        }));
+    return firstPage
       .then(
         (first) => {
           if (!current()) return;
           setItems(first.value.data);
+          setDesigns(first.designs);
           setMeta(first.value.meta);
           if (!first.fromCache) {
             track(
@@ -347,11 +387,13 @@ export function IdeasFeed({
         },
       )
       .finally(done);
-  }, [query, textSearch, clearInvalid]);
+  }, [query, textSearch, clearInvalid, oneFeed, studioCategory, search]);
 
+  // The first page waits for the Studio switch, so a launch reads one feed, not both (TC2.5).
   useEffect(() => {
+    if (!studio.settled) return;
     void load();
-  }, [load, reloadKey]);
+  }, [load, reloadKey, studio.settled]);
 
   useEffect(() => {
     if (!meta.styles_active) return;
@@ -374,9 +416,17 @@ export function IdeasFeed({
     try {
       const page = textSearch
         ? await ideasApi.search(textSearch.q, textSearch.filters, cursor)
-        : await ideasApi.list(query, cursor);
+        : oneFeed
+          ? await canvasApi.list(query, search ? null : studioCategory, cursor).then((p) => {
+              const split = splitCanvasPage(p);
+              return { data: split.ideas, next_cursor: p.next_cursor, designs: split.designs };
+            })
+          : await ideasApi.list(query, cursor);
       // A restart while this page was on its way: the page belongs to the old feed.
       if (mine !== seq.current) return;
+      if ('designs' in page && page.designs.size > 0) {
+        setDesigns((shown) => new Map([...shown, ...page.designs]));
+      }
       setItems((shown) => appendPage(shown, page.data));
       setCursor(page.next_cursor);
       setStatus(page.next_cursor ? 'loaded' : 'end');
@@ -409,6 +459,25 @@ export function IdeasFeed({
   const grid: MasonryItem[] = useMemo(
     () =>
       items.map((idea) => {
+        const d = designs.get(idea.id);
+        if (d) {
+          return designItem(d, {
+            onPress: () => {
+              track('studio_design_opened', { design_id: d.id, from: 'canvas' }, 'C-01');
+              router.push(`/studio/${d.id}`);
+            },
+            onSave: flags.boards
+              ? () =>
+                  saveOpen({
+                    portfolioImageId: idea.id,
+                    roomType: idea.room_type,
+                    imageUrl: tileUri(idea.image),
+                    title: d.title,
+                  })
+              : undefined,
+            saved: saved.has(idea.id),
+          });
+        }
         const roomLabel = idea.room_type ? ROOM_LABEL[idea.room_type] : IDEAS.room;
         return {
           id: idea.id,
@@ -448,7 +517,7 @@ export function IdeasFeed({
           ),
         };
       }),
-    [items, flags.boards, fromSearch, saveOpen, saved],
+    [items, designs, flags.boards, fromSearch, saveOpen, saved],
   );
 
   const off = connOffline || offline;
@@ -611,6 +680,19 @@ export function IdeasFeed({
           }}
         />
       ) : null}
+      {oneFeed && !search && studioCategories.length > 0 ? (
+        <FilterChips
+          variant="room"
+          group={STUDIO.canvasGroup}
+          chips={studioCategories.map((c) => ({ id: c.slug, label: c.name }))}
+          selected={studioCategory ? [studioCategory] : []}
+          disabled={off}
+          onToggle={(slug) => {
+            restart();
+            setStudioCategory((cur) => (cur === slug ? null : slug));
+          }}
+        />
+      ) : null}
       <OrderLine updatedAt={cachedAt} />
     </View>
   );
@@ -631,12 +713,17 @@ export function IdeasFeed({
     onStuckChange?.(showPinned);
   }, [showPinned, onStuckChange]);
 
-  const filtered = search !== null || room !== null || styleSlugs.length > 0;
+  const filtered =
+    search !== null ||
+    room !== null ||
+    styleSlugs.length > 0 ||
+    (oneFeed && studioCategory !== null);
   const emptyVariant = meta.thin_supply && !filtered ? 'thin_supply' : 'empty';
   const clearAll = () => {
     restart();
     setRoom(null);
     setStyleSlugs([]);
+    setStudioCategory(null);
     ideasSearchSession.set(null);
   };
   const browse = () => router.push('/discover/results');
