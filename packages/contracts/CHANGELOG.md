@@ -557,3 +557,23 @@ Records every contract change with date and reason (08 §1.18).
 - Shared boards (TB6.1, D-TB-41): for the person a board is shared with, `tag` is `made_with_ai` when
   the board was made by the AI (it was always `shared` there). A value inside the existing enum; the
   owner's views are unchanged.
+
+## Unreleased (track C, part 3)
+
+Content library, licence records and the rights-first reader (TC-3). The version is set at merge (0.45.0
+or later, D-TC-37).
+
+- TC3.1 (6 November 2026): `FilePurpose` gains `library_asset` (migration 0030), and it joins
+  `SERVER_ONLY_PURPOSES`, so a member can never create one (D-TC-37).
+- `LicenceId` gains the four agreement names `written-licence`, `contributor-agreement`,
+  `manufacturer-agreement`, `creator-agreement` (D-TC-39). Admin shapes only; no app parses it. NC and
+  ND licences are still never admitted.
+- `RightsRecord` gains optional `allowed_ai_features`, `allowed_ai_training`, `hotlink_only` (booleans)
+  and `licence_record_id` (the `content_licences` row id) (D-TC-40). Still strict; every existing record
+  stays valid.
+- `library.ts`: row shapes `LibrarySource`, `LibraryLicence`, `LibraryAsset`, `LibraryAssetEvent` and
+  enums `ContentSourceStatus`, `LibraryContentKind`, `LibraryActorType` for the 0031 tables (admin realm,
+  routes in TC3.2). The `LibraryStatus.licensed_content` comment is reworded to say the switch covers
+  external files only (X-14, D-TC-47); the shape is unchanged.
+- No member route, response shape or OpenAPI path changes (D-FO-06); the generated OpenAPI document
+  is unchanged.

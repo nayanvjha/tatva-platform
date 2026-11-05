@@ -6,6 +6,8 @@ import {
   ntf73ContentRemoved,
   removalDueAt,
   removalOverdue,
+  AGREEMENT_RIGHTS_REQUIRED,
+  RIGHTS_REQUIRED,
   rightsCompleteness,
 } from './index';
 
@@ -64,6 +66,96 @@ describe('rightsCompleteness', () => {
   it('a Tatva-owned file needs the model release answer, true or false', () => {
     const base = { licence_id: 'tatva-assignment', author: 'Photographer' };
     expect(rightsCompleteness('tatva_owned', base).missing).toEqual(['model_release']);
+  });
+});
+
+describe('rightsCompleteness for content library agreements (D-TC-40)', () => {
+  const agreement = {
+    licence_id: 'contributor-agreement',
+    licence_record_id: '7a7e11b0-0000-4000-8000-0000000000aa',
+    author: 'A contributor',
+    attribution_text: 'Photo by A contributor for Tatva',
+    review_due_at: '2027-05-06T00:00:00.000Z',
+  };
+
+  it('keeps the provider and Tatva lists exactly as before', () => {
+    expect(RIGHTS_REQUIRED).toEqual({
+      licensed: [
+        'licence_id',
+        'source_url',
+        'source_id',
+        'author',
+        'attribution_text',
+        'pulled_at',
+        'review_due_at',
+      ],
+      tatva_owned: ['licence_id', 'author', 'model_release'],
+    });
+  });
+
+  it('keeps the sample rights verdict: a tatva-assignment with author and release is complete', () => {
+    // SAMPLE_RIGHTS in packages/db/src/sample-content/index.ts, written as tatva_owned.
+    const sample = {
+      licence_id: 'tatva-assignment',
+      author: 'Tatva (design asset library)',
+      model_release: { present: false },
+      restrictions: 'Staging sample content only (first-open D2).',
+    };
+    expect(rightsCompleteness('tatva_owned', sample)).toEqual({ complete: true, missing: [] });
+  });
+
+  it('a complete agreement record passes with no provider page or id', () => {
+    for (const name of [
+      'written-licence',
+      'contributor-agreement',
+      'manufacturer-agreement',
+      'creator-agreement',
+    ]) {
+      expect(rightsCompleteness('licensed', { ...agreement, licence_id: name })).toEqual({
+        complete: true,
+        missing: [],
+      });
+    }
+  });
+
+  it('an agreement record names its missing items from the agreement list', () => {
+    expect(rightsCompleteness('licensed', { licence_id: 'creator-agreement' }).missing).toEqual(
+      AGREEMENT_RIGHTS_REQUIRED.filter((f) => f !== 'licence_id'),
+    );
+    const { licence_record_id: _drop, ...noRow } = agreement;
+    expect(rightsCompleteness('licensed', noRow).missing).toEqual(['licence_record_id']);
+  });
+
+  it('an agreement licence on a Tatva-owned file does not fit the kind', () => {
+    expect(
+      rightsCompleteness('tatva_owned', { ...agreement, model_release: { present: true } }).missing,
+    ).toEqual(['licence_id']);
+  });
+
+  it('accepts the snapshot flags without changing a provider verdict', () => {
+    const provider = {
+      licence_id: 'pexels',
+      source_url: 'https://www.pexels.com/photo/room-1/',
+      source_id: '1',
+      author: 'A',
+      attribution_text: 'Photo by A on Pexels',
+      pulled_at: '2026-10-27T00:00:00.000Z',
+      review_due_at: '2027-10-27T00:00:00.000Z',
+    };
+    expect(
+      rightsCompleteness('licensed', {
+        ...provider,
+        allowed_ai_features: false,
+        allowed_ai_training: false,
+        hotlink_only: false,
+      }),
+    ).toEqual({ complete: true, missing: [] });
+    // A provider licence still needs its page and id even with a licence row named.
+    const { source_url: _u, ...noPage } = provider;
+    expect(
+      rightsCompleteness('licensed', { ...noPage, licence_record_id: agreement.licence_record_id })
+        .missing,
+    ).toEqual(['source_url']);
   });
 });
 

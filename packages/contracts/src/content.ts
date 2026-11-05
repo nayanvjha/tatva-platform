@@ -19,7 +19,11 @@ const Slug = z
 // completeness hold, the J-34 licence review and the dry-run script all import it from here.
 // ---------------------------------------------------------------------------------------------
 
-/** Controlled licence list (21/07 section 9.1). NC and ND licences are never admitted. */
+/**
+ * Controlled licence list (21/07 section 9.1). NC and ND licences are never admitted. The last four
+ * are content library agreements (D-TC-39), matching the `content_licences_type_ck` CHECK in 0031;
+ * admin shapes only, no app parses this list.
+ */
 export const LicenceId = z.enum([
   'pixabay',
   'pexels',
@@ -30,6 +34,10 @@ export const LicenceId = z.enum([
   'pdm',
   'tatva-commission',
   'tatva-assignment',
+  'written-licence',
+  'contributor-agreement',
+  'manufacturer-agreement',
+  'creator-agreement',
 ]);
 export type LicenceId = z.infer<typeof LicenceId>;
 
@@ -60,6 +68,15 @@ export const RightsRecord = z
       .optional(),
     /** Free text for counsel (no AI reference, trademark present, and so on). */
     restrictions: z.string().trim().min(1).max(1000).optional(),
+    // Content library snapshot of the licence row, written when a library file is created (D-TC-40).
+    /** The licence allows Tatva's AI features to read the image. */
+    allowed_ai_features: z.boolean().optional(),
+    /** The licence allows the image to train a model. */
+    allowed_ai_training: z.boolean().optional(),
+    /** The licence allows hotlinking only; such an asset never reaches `licensed` (D-TC-42). */
+    hotlink_only: z.boolean().optional(),
+    /** The `content_licences` row this record was copied from (`licence_id` stays the licence name). */
+    licence_record_id: id.optional(),
   })
   .strict();
 export type RightsRecord = z.infer<typeof RightsRecord>;

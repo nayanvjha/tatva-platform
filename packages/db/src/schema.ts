@@ -8,6 +8,7 @@ import { sql } from 'drizzle-orm';
 import {
   type AnyPgColumn,
   bigint,
+  bigserial,
   boolean,
   customType,
   date,
@@ -617,6 +618,8 @@ export const filePurpose = pgEnum('file_purpose', [
   'ai_output',
   // 0024 (A4): board PDF exports, deleted after delivery (D-A4-13).
   'board_export',
+  // 0030 (TC-3): content library images, server-only, owned by the library holder (D-TC-37, D-TC-52).
+  'library_asset',
 ]);
 export const fileVisibility = pgEnum('file_visibility', ['public', 'private']);
 export const scanStatus = pgEnum('scan_status', ['pending', 'clean', 'blocked']);
@@ -1524,6 +1527,13 @@ export const removedFingerprints = pgTable('removed_fingerprints', {
 export const M13_STUDIO_TABLES = ['studio_categories', 'studio_designs'] as const;
 /** 0026 AI design slice (26-AI-DESIGN-PLATFORM doc 03 §4). */
 export const M13_DESIGN_TABLES = ['design_projects', 'design_versions'] as const;
+/** 0031 content library (Track C Part 3, D-TC-38); the tables are declared at the end of this file. */
+export const M14_LIBRARY_TABLES = [
+  'content_sources',
+  'content_licences',
+  'library_assets',
+  'library_asset_events',
+] as const;
 
 export const designVisibility = pgEnum('design_visibility', ['private', 'link']);
 
@@ -1592,6 +1602,7 @@ export const ALL_TABLES = [
   ...M13_BOARD_CANVAS_TABLES,
   ...M13_STUDIO_TABLES,
   ...M13_DESIGN_TABLES,
+  ...M14_LIBRARY_TABLES,
 ] as const;
 
 // ---------------------------------------------------------------------------------------------
@@ -1757,4 +1768,136 @@ export const studioDesigns = pgTable('studio_designs', {
   searchText: text('search_text').notNull().default(''),
   createdAt: tstz('created_at').notNull().defaultNow(),
   updatedAt: tstz('updated_at').notNull().defaultNow(),
+});
+
+// ---------------------------------------------------------------------------------------------
+// 0031 content library (Track C Part 3; COMMUNITY_DATABASE_SCHEMA.md 3.6 with D-TC-38 to D-TC-41)
+// The view `library_designs_eligible` (D-TC-47) is read with raw SQL and has no mirror here.
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * The "Tatva library" holder user created by 0031 (D-TC-52): owner of every `library_asset` file.
+ * Suspended, so it can never sign in; its number `+910000099999` sits outside `SAMPLE_PHONE_PATTERN`.
+ */
+export const LIBRARY_HOLDER_USER_ID = '7a7e11b0-0000-4000-8000-000000000001';
+
+export const libraryAssetStatus = pgEnum('library_asset_status', [
+  'research_reference',
+  'awaiting_permission',
+  'permission_granted',
+  'licensed',
+  'uploaded',
+  'metadata_pending',
+  'under_review',
+  'approved',
+  'published',
+  'rejected',
+  'expired',
+  'takedown_requested',
+  'removed',
+]);
+export const contentChannel = pgEnum('content_channel', [
+  'licensed_provider',
+  'professional',
+  'manufacturer',
+  'member',
+  'ai_generated',
+  'creator_direct',
+  'tatva_editorial',
+]);
+
+/** Who supplies library content; Pinterest, Instagram and Houzz names are refused by a CHECK. */
+export const contentSources = pgTable('content_sources', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  channel: contentChannel('channel').notNull(),
+  name: text('name').notNull(),
+  agreementRef: text('agreement_ref'),
+  professionalId: uuid('professional_id').references(() => professionals.id, {
+    onDelete: 'set null',
+  }),
+  status: text('status').notNull().default('active'),
+  notes: text('notes'),
+  createdByStaff: uuid('created_by_staff').references(() => staff.id, { onDelete: 'set null' }),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
+});
+
+/** One licence with its allowed uses; terms are immutable and rows are never deleted (D-TC-41). */
+export const contentLicences = pgTable('content_licences', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  sourceId: uuid('source_id')
+    .notNull()
+    .references(() => contentSources.id, { onDelete: 'restrict' }),
+  licenceType: text('licence_type').notNull(),
+  rightsHolder: text('rights_holder').notNull(),
+  creatorName: text('creator_name'),
+  originalSourceUrl: text('original_source_url'),
+  allowedDisplay: boolean('allowed_display').notNull().default(true),
+  allowedCommercial: boolean('allowed_commercial').notNull(),
+  allowedEdit: boolean('allowed_edit').notNull(),
+  allowedAiFeatures: boolean('allowed_ai_features').notNull().default(false),
+  allowedAiTraining: boolean('allowed_ai_training').notNull().default(false),
+  attributionRequired: boolean('attribution_required').notNull(),
+  attributionText: text('attribution_text'),
+  attributionUrl: text('attribution_url'),
+  hotlinkOnly: boolean('hotlink_only').notNull().default(false),
+  startsAt: tstz('starts_at').notNull().defaultNow(),
+  expiresAt: tstz('expires_at'),
+  reviewDueAt: tstz('review_due_at').notNull(),
+  takedownContact: text('takedown_contact'),
+  evidenceFileId: uuid('evidence_file_id').references(() => files.id, { onDelete: 'restrict' }),
+  createdByStaff: uuid('created_by_staff').references(() => staff.id, { onDelete: 'restrict' }),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
+});
+
+/** A library asset on the founder's thirteen statuses (D-TC-42); one design when published. */
+export const libraryAssets = pgTable('library_assets', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  status: libraryAssetStatus('status').notNull().default('research_reference'),
+  sourceId: uuid('source_id').references(() => contentSources.id, { onDelete: 'restrict' }),
+  licenceId: uuid('licence_id').references(() => contentLicences.id, { onDelete: 'restrict' }),
+  fileId: uuid('file_id').references(() => files.id, { onDelete: 'restrict' }),
+  /** Research only: stored as text, never fetched (D-TC-57). */
+  referenceUrl: text('reference_url'),
+  originalCreator: text('original_creator'),
+  providerAssetId: text('provider_asset_id'),
+  title: text('title'),
+  summary: text('summary'),
+  roomType: roomType('room_type'),
+  categoryId: uuid('category_id').references(() => studioCategories.id, { onDelete: 'restrict' }),
+  researchNotes: text('research_notes'),
+  trendLabel: text('trend_label'),
+  contentKind: text('content_kind').notNull().default('editorial'),
+  product: jsonb('product'),
+  /** Width, height, bytes, duplicate_of, import provenance. */
+  quality: jsonb('quality'),
+  /** The approve checklist (D-TC-44). */
+  checklist: jsonb('checklist'),
+  studioDesignId: uuid('studio_design_id').references(() => studioDesigns.id, {
+    onDelete: 'set null',
+  }),
+  approvedByStaff: uuid('approved_by_staff').references(() => staff.id, { onDelete: 'set null' }),
+  publishedAt: tstz('published_at'),
+  expiresAt: tstz('expires_at'),
+  removedAt: tstz('removed_at'),
+  createdByStaff: uuid('created_by_staff').references(() => staff.id, { onDelete: 'set null' }),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
+});
+
+/** Append-only trail of every library transition; no UPDATE or DELETE grant (D-TC-38). */
+export const libraryAssetEvents = pgTable('library_asset_events', {
+  id: bigserial('id', { mode: 'number' }).primaryKey(),
+  assetId: uuid('asset_id')
+    .notNull()
+    .references(() => libraryAssets.id, { onDelete: 'restrict' }),
+  fromStatus: libraryAssetStatus('from_status'),
+  toStatus: libraryAssetStatus('to_status').notNull(),
+  actorType: text('actor_type').notNull(),
+  staffId: uuid('staff_id').references(() => staff.id, { onDelete: 'set null' }),
+  reason: text('reason').notNull(),
+  /** The checklist or the missing list; never free text from members. */
+  details: jsonb('details'),
+  createdAt: tstz('created_at').notNull().defaultNow(),
 });
