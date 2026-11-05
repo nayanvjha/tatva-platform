@@ -113,6 +113,10 @@ export const SETTING = {
   /** Design Studio Phase 1 (28-DESIGN-STUDIO, seed 018): off until the founder turns it on (DS-05). */
   studioFeatures: { key: 'features.studio', schema: FeatureSwitchSetting },
   studioFeed: { key: 'studio.feed', schema: StudioFeedSetting },
+  // Design Studio community (community Phase 1, seed 022, D-TC-30). Read by GET /community/status.
+  communityFeatures: { key: 'features.community', schema: FeatureSwitchSetting },
+  studioForYouFeatures: { key: 'features.studio_foryou', schema: FeatureSwitchSetting },
+  studioWebFeatures: { key: 'features.studio_web', schema: FeatureSwitchSetting },
   // MB-8 AI platform (prompt 09 section 8.3). `ai.limits` and `ai.envelope_paise_month` are absent
   // while OD-08 is open; read them with `getOptional`.
   aiFeatures: { key: 'features.ai', schema: FeatureSwitchSetting },
