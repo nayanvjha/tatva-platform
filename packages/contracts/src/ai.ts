@@ -643,6 +643,173 @@ export const RoomAnalysisEdits = z
 export type RoomAnalysisEdits = z.infer<typeof RoomAnalysisEdits>;
 
 // ---------------------------------------------------------------------------------------------
+// Design brief and AI moodboard (TB-3, batch A25 continued; MB-9 22/10 sections 8.2 and 8.3).
+// Homeowner only. No budget field while MVP-D-043 is open (D-TB-24). No image field (OD-09).
+// ---------------------------------------------------------------------------------------------
+
+/** AI-05 step 5 (sheet `TIME`); copied into the brief as its label, never generated (D-TB-24). */
+export const BriefTimeline = z.enum([
+  'as_soon_as_possible',
+  'in_1_to_3_months',
+  'in_3_to_6_months',
+  'later',
+  'not_sure',
+]);
+export type BriefTimeline = z.infer<typeof BriefTimeline>;
+
+/** The words `sections.timeline` must equal for each answer; "Not stated" when skipped. */
+export const BRIEF_TIMELINE_LABEL: Record<BriefTimeline, string> = {
+  as_soon_as_possible: 'As soon as possible',
+  in_1_to_3_months: 'In 1 to 3 months',
+  in_3_to_6_months: 'In 3 to 6 months',
+  later: "Later, I'm planning",
+  not_sure: 'Not sure',
+};
+export const BRIEF_TIMELINE_NOT_STATED = 'Not stated';
+
+const BriefSectionsShape = {
+  summary: z.string().max(600),
+  room_today: z.string().max(600),
+  direction: z.string().max(600),
+  must_keep: z.string().max(400),
+  needs: z.string().max(600),
+  timeline: z.string().max(80),
+  questions_for_professional: z.array(z.string().max(160)).max(6),
+};
+
+/** The design brief output (`ai_runs.output`); MB-9 `Brief` without `budget_band` (D-TB-24). */
+export const DesignBrief = z
+  .object({
+    sections: z.object(BriefSectionsShape).strict(),
+    flags: z.object({ injection_suspected: z.boolean() }).strict(),
+  })
+  .strict();
+export type DesignBrief = z.infer<typeof DesignBrief>;
+
+/** JSON schema of `DesignBrief` for `design_brief/p1` (seed 021; a test keeps them equal). */
+export const DESIGN_BRIEF_JSON_SCHEMA = z.toJSONSchema(DesignBrief);
+
+export const DesignBriefSections = z.object(BriefSectionsShape).strict();
+export type DesignBriefSections = z.infer<typeof DesignBriefSections>;
+
+/**
+ * One version of a brief in `ai_runs.output.versions[]` (D-TB-25). Version 1 is the AI draft as
+ * edited; a sent version is locked; an edit after a send makes a new version with `after_send`.
+ */
+export const DesignBriefVersion = z
+  .object({
+    version: z.number().int().min(1),
+    sections: DesignBriefSections,
+    edited_at: isoInstant,
+    after_send: z.boolean(),
+    sent_at: isoInstant.nullable(),
+    conversation_id: id.nullable(),
+  })
+  .strict();
+export type DesignBriefVersion = z.infer<typeof DesignBriefVersion>;
+
+/** `POST /ai/briefs` body (AI-05). `budget_band` is refused while MVP-D-043 is open (D-TB-24). */
+export const CreateDesignBrief = z
+  .object({
+    room_type: RoomType,
+    style_ids: z.array(id).max(2),
+    needs: z.string().max(600),
+    must_keep: z.string().max(300),
+    timeline: BriefTimeline.optional(),
+    analysis_run_id: id.optional(),
+    board_id: id.optional(),
+    include_notes: z.boolean().optional(),
+  })
+  .strict();
+export type CreateDesignBrief = z.infer<typeof CreateDesignBrief>;
+
+/** `PATCH /ai/briefs/{runId}` body: changed sections only, at least one. */
+export const PatchDesignBrief = z
+  .object({
+    sections: z
+      .object({
+        summary: z.string().max(1500).optional(),
+        room_today: z.string().max(1500).optional(),
+        direction: z.string().max(1500).optional(),
+        must_keep: z.string().max(1500).optional(),
+        needs: z.string().max(1500).optional(),
+        questions_for_professional: z.array(z.string().max(160)).max(6).optional(),
+      })
+      .strict()
+      .refine((v) => Object.keys(v).length > 0, { message: 'at least one section' }),
+  })
+  .strict();
+export type PatchDesignBrief = z.infer<typeof PatchDesignBrief>;
+
+/** The AI moodboard output (`ai_runs.output`); words and colour values only (OD-09, D-TB-26). */
+export const Moodboard = z
+  .object({
+    colours: z
+      .array(z.object({ hex: Hex, name: z.string().min(1).max(30) }).strict())
+      .min(4)
+      .max(6),
+    materials: z.array(TagSlug).min(2).max(5),
+    furniture_direction: z.array(TagSlug).min(2).max(4),
+    one_line: z.string().max(140),
+    flags: z.object({ injection_suspected: z.boolean() }).strict(),
+  })
+  .strict();
+export type Moodboard = z.infer<typeof Moodboard>;
+
+/** JSON schema of `Moodboard` for `moodboard/p1` (seed 021; a test keeps them equal). */
+export const MOODBOARD_JSON_SCHEMA = z.toJSONSchema(Moodboard);
+
+/** `POST /ai/moodboards` body: from one brief or one room reading (a redesign waits for TB-5). */
+export const CreateMoodboard = z
+  .object({
+    from: z.union([
+      z.object({ brief_run_id: id }).strict(),
+      z.object({ analysis_run_id: id }).strict(),
+    ]),
+  })
+  .strict();
+export type CreateMoodboard = z.infer<typeof CreateMoodboard>;
+
+/** `POST /ai/moodboards/{runId}/swap` body (D-TB-27): one replacement in one facet. */
+export const SwapMoodboardItem = z
+  .object({
+    facet: z.enum(['colour', 'material', 'furniture']),
+    index: z.number().int().min(0).max(5),
+  })
+  .strict();
+export type SwapMoodboardItem = z.infer<typeof SwapMoodboardItem>;
+
+/** `POST /ai/moodboards/{runId}/save-as-board` body and its 201 answer (D-TB-28). */
+export const SaveMoodboardAsBoard = z
+  .object({ name: z.string().trim().min(1).max(60).optional() })
+  .strict();
+export type SaveMoodboardAsBoard = z.infer<typeof SaveMoodboardAsBoard>;
+export const SavedMoodboardBoard = z.object({ board_id: id }).strict();
+export type SavedMoodboardBoard = z.infer<typeof SavedMoodboardBoard>;
+
+/**
+ * The card a `brief` message carries (D-TB-30): a snapshot frozen at send, so the professional
+ * reads the brief after the run is deleted. No phone number or email (they are refused in edits).
+ * `run_deleted` is true only for the sender, once they deleted the run.
+ */
+export const BriefCardPayload = z
+  .object({
+    type: z.literal('brief'),
+    run_id: id,
+    version: z.number().int().min(1),
+    title: z.string().max(80),
+    room_type: RoomType,
+    sections: DesignBriefSections,
+    sent_at: isoInstant,
+    run_deleted: z.boolean(),
+  })
+  .strict();
+export type BriefCardPayload = z.infer<typeof BriefCardPayload>;
+
+/** The line an app that cannot draw a `brief` card sees instead (D-TB-31). */
+export const BRIEF_FALLBACK_TEXT = 'Shared a design brief. Update Tatva to open it.';
+
+// ---------------------------------------------------------------------------------------------
 // Board context (AM-091, CP-6): what a run may see from a board the user selected.
 // ---------------------------------------------------------------------------------------------
 

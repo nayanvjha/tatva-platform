@@ -506,3 +506,21 @@ Records every contract change with date and reason (08 §1.18).
   text) for ST-03, and `studio_design_opened.from` accepts `canvas` (a design tile in the one Canvas
   feed) and `search` (ST-03). Request enum widening only.
 
+
+## Unreleased (track B, part 3: design brief, AI moodboard and sharing a brief, on the fake adapter)
+
+- Design brief (TB3.1, D-TB-24, D-TB-25): `DesignBrief` (MB-9 `Brief` without `budget_band` while
+  MVP-D-043 is open) and `DESIGN_BRIEF_JSON_SCHEMA`; `DesignBriefSections`, `DesignBriefVersion`
+  (`ai_runs.output.versions[]`); `BriefTimeline` with `BRIEF_TIMELINE_LABEL` and "Not stated";
+  requests `CreateDesignBrief` (a `budget_band` key is refused) and `PatchDesignBrief` (the
+  timeline is never edited). New error `AI_BRIEF_LOCKED` (409). New shapes only.
+- AI moodboard (TB3.1, D-TB-26 to D-TB-28): `Moodboard` (4 to 6 colours, 2 to 5 materials, 2 to 4
+  furniture directions, one line, no image field) and `MOODBOARD_JSON_SCHEMA`; `CreateMoodboard`
+  (from one brief or one room reading), `SwapMoodboardItem`, `SaveMoodboardAsBoard`,
+  `SavedMoodboardBoard`. New shapes only.
+- Brief messages (TB3.1, D-TB-29 to D-TB-31): `MessageKind` gains `brief` and `ai_image` (the
+  second reserved for TB-5); `Message.card` also accepts `BriefCardPayload` (same key, a new
+  variant marked `type: 'brief'`); header `x-tatva-message-kinds` (`HEADER.messageKinds`,
+  `EXTRA_MESSAGE_KINDS`) and `BRIEF_FALLBACK_TEXT`. A client that does not send the header never
+  receives the new kind or card: it reads a brief as a `text` message, so every installed app
+  keeps parsing message lists.

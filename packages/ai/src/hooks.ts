@@ -39,8 +39,80 @@ export function measurementIssues(value: unknown, path = '$'): BusinessViolation
     .map(({ path: p }) => ({ path: p, rule: 'measurement' }));
 }
 
-export type OutputHook = (output: unknown) => BusinessViolation[];
+/**
+ * A hook sees the validated output and the run's `params` (what the API stored at creation), so a
+ * capability can check that a copied field equals the person's answer.
+ */
+export type OutputHook = (output: unknown, params?: Record<string, unknown>) => BusinessViolation[];
+
+/** A money figure or an amount word: a brief never states a budget (D-TB-24, D-TB-33). */
+const BUDGET_RE =
+  /(?:₹|rs\.?\s?|inr\s?|\$)\s?\d|\d[\d,.]*\s?(?:k\b|lakhs?|lacs?|crores?|thousand)|\bbudget\b/i;
+
+/**
+ * Design brief (D-TB-33): no measurement and no budget or money figure in any section, and
+ * `sections.timeline` equals the label the API stored in `params.expected_timeline` ("Not stated"
+ * when the step was skipped).
+ */
+export function briefIssues(output: unknown, params?: Record<string, unknown>): BusinessViolation[] {
+  const issues = measurementIssues(output);
+  const sections = (output as { sections?: Record<string, unknown> } | null)?.sections ?? {};
+  for (const [key, value] of Object.entries(sections)) {
+    const texts = Array.isArray(value) ? value : [value];
+    texts.forEach((t, i) => {
+      if (typeof t === 'string' && BUDGET_RE.test(t))
+        issues.push({ path: `$.sections.${key}${Array.isArray(value) ? `[${i}]` : ''}`, rule: 'budget' });
+    });
+  }
+  const expected = params?.expected_timeline;
+  if (typeof expected === 'string' && sections.timeline !== expected)
+    issues.push({ path: '$.sections.timeline', rule: 'timeline_not_copied' });
+  return issues;
+}
+
+/**
+ * AI moodboard (D-TB-33): no measurement, and every material and furniture slug in the active
+ * vocabulary the API stored in `params.allowed_slugs` (checked when given).
+ */
+export function moodboardIssues(
+  output: unknown,
+  params?: Record<string, unknown>,
+): BusinessViolation[] {
+  const issues = measurementIssues(output);
+  const allowed = params?.allowed_slugs;
+  if (allowed && typeof allowed === 'object') {
+    const a = allowed as { material?: unknown; furniture?: unknown };
+    const out = (output ?? {}) as { materials?: unknown; furniture_direction?: unknown };
+    const check = (list: unknown, ok: unknown, path: string) => {
+      if (!Array.isArray(list) || !Array.isArray(ok)) return;
+      list.forEach((slug, i) => {
+        if (!ok.includes(slug)) issues.push({ path: `${path}[${i}]`, rule: 'unknown_slug' });
+      });
+    };
+    check(out.materials, a.material, '$.materials');
+    check(out.furniture_direction, a.furniture, '$.furniture_direction');
+  }
+  return issues;
+}
 
 export const OUTPUT_HOOKS: Partial<Record<AiCapability, OutputHook>> = {
   room_analysis: (output) => measurementIssues(output),
+  design_brief: briefIssues,
+  moodboard: moodboardIssues,
+};
+
+/**
+ * Fields a capability copies from the person's answers instead of trusting the model (D-TB-24): J-30
+ * applies the copy before the schema check, and the hook still checks it. Returns a new object.
+ */
+export type OutputCopy = (output: unknown, params: Record<string, unknown>) => unknown;
+
+export const OUTPUT_COPIES: Partial<Record<AiCapability, OutputCopy>> = {
+  design_brief: (output, params) => {
+    const expected = params.expected_timeline;
+    const o = output as { sections?: Record<string, unknown> } | null;
+    if (typeof expected !== 'string' || !o || typeof o.sections !== 'object' || !o.sections)
+      return output;
+    return { ...o, sections: { ...o.sections, timeline: expected } };
+  },
 };

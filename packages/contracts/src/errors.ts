@@ -132,6 +132,8 @@ export const ERROR_STATUS = {
   AI_RUN_IN_PROGRESS: 409,
   AI_RUN_NOT_CANCELLABLE: 409,
   AI_RUN_NOT_FOUND: 404,
+  // TB-3: editing a brief version that was sent (D-TB-25)
+  AI_BRIEF_LOCKED: 409,
   // Admin realm
   INVALID_CREDENTIALS: 401,
   STAFF_LOCKED: 423,

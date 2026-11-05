@@ -46,15 +46,34 @@ export const FAKE_OUTPUTS: Record<string, Record<string, unknown>> = {
     contains_document: false,
     flags: { injection_suspected: false },
   },
+  // `DesignBrief` (TB-3, D-TB-24): no budget section; `timeline` is replaced by the hook check with
+  // the person's answer, so the fake writes "Not stated" (the default when the step is skipped).
   design_brief: {
-    summary: 'A warm, calm living room that keeps the existing windows.',
-    sections: [{ title: 'Direction', body: 'Soft neutrals with oak and cane accents.' }],
+    sections: {
+      summary: 'A warmer, calmer living room that keeps the sofa and the flooring.',
+      room_today: 'Off-white walls, beige tiles and dark wood furniture, with light from one side.',
+      direction: 'Warm modern: oak, linen and plaster, with soft, warm lighting.',
+      must_keep: 'The sofa and the flooring.',
+      needs: 'More storage and a corner to work from home.',
+      timeline: 'Not stated',
+      questions_for_professional: [
+        'Can the television wall take panelling?',
+        'What would you change about the lighting?',
+      ],
+    },
     flags: { injection_suspected: false },
   },
+  // `Moodboard` (TB-3, D-TB-26): words and colour values only; slugs from the seed 007 vocabulary.
   moodboard: {
-    colours: ['#e8e1d5', '#c8b9a6', '#7d5d2e', '#4a453e'],
+    colours: [
+      { hex: '#efe8dc', name: 'Lime wash' },
+      { hex: '#c8a27a', name: 'Oak' },
+      { hex: '#7d5d2e', name: 'Teak' },
+      { hex: '#3f4a3c', name: 'Deep green' },
+    ],
     materials: ['oak', 'cane', 'brass'],
-    furniture: ['sofa', 'armchair'],
+    furniture_direction: ['sofa', 'armchair', 'coffee-table'],
+    one_line: 'Warm wood, woven cane and one deep green.',
     flags: { injection_suspected: false },
   },
 };

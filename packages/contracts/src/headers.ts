@@ -7,6 +7,8 @@ export const HEADER = {
   screenId: 'x-tatva-screen-id',
   appVersion: 'x-tatva-app-version',
   platform: 'x-tatva-platform',
+  /** Comma list of extra message kinds the app can draw, e.g. `brief` (TB-3, D-TB-31). */
+  messageKinds: 'x-tatva-message-kinds',
 } as const;
 
 export const API_PREFIX = '/api/v1';
