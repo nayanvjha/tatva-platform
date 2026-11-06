@@ -20,6 +20,7 @@ import type { StaffActor } from '../../common/access/current-user.decorator';
 import { AuditService } from '../../common/audit/audit.service';
 import type { Tx } from '../../common/database/transaction';
 import { ApiError } from '../../common/errors/api-error';
+import { FeedOrderRefresh } from '../../common/jobs/feed-order-refresh';
 import { DB } from '../../infra/infra.module';
 
 const PAGE = 50;
@@ -118,6 +119,7 @@ export class StudioAdminService {
   constructor(
     @Inject(DB) private readonly db: DbHandle,
     private readonly audit: AuditService,
+    private readonly feedOrder: FeedOrderRefresh,
   ) {}
 
   // ------------------------------------------------------------------------------------------
@@ -317,7 +319,7 @@ export class StudioAdminService {
    * publish sets `published_at`; a later one keeps it, so nobody can bump a design to the top.
    */
   async publishDesign(staff: StaffActor, id: string, reason: string): Promise<AdminStudioDesign> {
-    return this.db.db.transaction(async (tx) => {
+    const published = await this.db.db.transaction(async (tx) => {
       const before = await this.design(tx, id, true);
       if (before.status === 'published') throw new ApiError('INVALID_STATE');
       if (!before.eligible) throw new ApiError('STUDIO_IDEA_NOT_ELIGIBLE');
@@ -342,11 +344,14 @@ export class StudioAdminService {
       });
       return toDesign(after);
     });
+    // J-23 (TC14.3): one debounced refresh of the Ideas order keys.
+    await this.feedOrder.request();
+    return published;
   }
 
   /** Published to hidden: gone from every member route at once. */
   async hideDesign(staff: StaffActor, id: string, reason: string): Promise<AdminStudioDesign> {
-    return this.db.db.transaction(async (tx) => {
+    const hidden = await this.db.db.transaction(async (tx) => {
       const before = await this.design(tx, id, true);
       if (before.status !== 'published') throw new ApiError('INVALID_STATE');
       await tx.execute(sql`UPDATE studio_designs SET status = 'hidden' WHERE id = ${id}`);
@@ -361,6 +366,9 @@ export class StudioAdminService {
       });
       return toDesign(await this.design(tx, id));
     });
+    // J-23 (TC14.3): one debounced refresh of the Ideas order keys.
+    await this.feedOrder.request();
+    return hidden;
   }
 
   // ------------------------------------------------------------------------------------------

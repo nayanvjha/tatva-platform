@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { FeedOrderRefresh } from '../../common/jobs/feed-order-refresh';
 import { LibraryModule } from '../library/library.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { ProfessionalsModule } from '../professionals/professionals.module';
@@ -15,6 +16,6 @@ import { StylesAdminService } from './styles-admin.service';
 @Module({
   imports: [ProfessionalsModule, NotificationsModule, LibraryModule],
   controllers: [AdminContentController, StudioAdminController],
-  providers: [StylesAdminService, ContentOpsService, StudioAdminService],
+  providers: [StylesAdminService, ContentOpsService, StudioAdminService, FeedOrderRefresh],
 })
 export class AdminContentModule {}

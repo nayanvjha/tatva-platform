@@ -66,6 +66,7 @@ describe('migrations', () => {
       '0032',
       '0033',
       '0034',
+      '0035',
       '0036',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
@@ -120,8 +121,9 @@ describe('seeds', () => {
     // and TC-3's `library.min_long_edge`, `library.import`, `library.two_person` (seed 023),
     // and TC-4b's `features.studio_facets`, `studio.search`, `studio.search.popular`, `studio.facets` (seed 024),
     // and TC-5b's `studio.rights_line` (seed 025), and TC-6a's `limits.interests` (seed 026),
-    // and TB-9's `ai.limits` (seed 028, the design assistant's cap only).
-    expect(settingsCount?.n).toBe(74);
+    // TC-14's `ideas.feed_order` (seed 027) and TB-9's `ai.limits` (seed 028, the design
+    // assistant's cap only).
+    expect(settingsCount?.n).toBe(75);
     expect(noticeCount?.n).toBe(3);
     const [categories] = await temp.sql<{ active: number; total: number }[]>`
       SELECT count(*) FILTER (WHERE status = 'active')::int AS active, count(*)::int AS total FROM categories`;
@@ -3067,6 +3069,59 @@ describe('0033 and 0034 member controls (TC-6a, D-TC-91 to D-TC-94)', () => {
       await temp.sql`UPDATE settings SET value = value || '{"studio_hide_per_min":60}'::jsonb
                       WHERE key = 'limits.rate'`;
     }
+  });
+});
+
+describe('0035 ideas feed order keys (TC14.3 J-23, D-TC-106)', () => {
+  it('holds the order keys of the ideas view, refreshable by the worker only', async () => {
+    const [mv] = await temp.sql<{ owner: string; populated: boolean }[]>`
+      SELECT matviewowner AS owner, ispopulated AS populated FROM pg_matviews
+       WHERE matviewname = 'ideas_feed_order'`;
+    expect(mv?.populated).toBe(true);
+    const cols = await temp.sql<{ c: string }[]>`
+      SELECT attname AS c FROM pg_attribute
+       WHERE attrelid = 'ideas_feed_order'::regclass AND attnum > 0 ORDER BY attnum`;
+    expect(cols.map((r) => r.c)).toEqual([
+      'idea_id',
+      'project_id',
+      'professional_id',
+      'is_main',
+      'pro_newest',
+      'published_at',
+    ]);
+    const idx = await temp.sql<{ i: string }[]>`
+      SELECT indexname AS i FROM pg_indexes WHERE tablename = 'ideas_feed_order' ORDER BY 1`;
+    expect(idx.map((r) => r.i)).toEqual(['ideas_feed_order_idea_uq', 'ideas_feed_order_sort_idx']);
+    const [fn] = await temp.sql<{ definer: boolean; owner: string }[]>`
+      SELECT p.prosecdef AS definer, pg_get_userbyid(p.proowner) AS owner FROM pg_proc p
+       WHERE p.proname = 'refresh_ideas_feed_order'`;
+    expect(fn?.definer).toBe(true);
+    expect(fn?.owner).toBe(mv?.owner);
+    const [grants] = await temp.sql<Record<string, boolean>[]>`
+      SELECT has_function_privilege('tatva_worker', 'refresh_ideas_feed_order()', 'EXECUTE') AS worker_exec,
+             has_function_privilege('tatva_app', 'refresh_ideas_feed_order()', 'EXECUTE') AS app_exec,
+             has_function_privilege('tatva_admin', 'refresh_ideas_feed_order()', 'EXECUTE') AS admin_exec,
+             has_table_privilege('tatva_app', 'ideas_feed_order', 'SELECT') AS app_select,
+             has_table_privilege('tatva_app', 'ideas_feed_order', 'INSERT') AS app_insert`;
+    expect(grants).toEqual({
+      worker_exec: true,
+      app_exec: false,
+      admin_exec: false,
+      app_select: true,
+      app_insert: false,
+    });
+    await temp.sql`SELECT refresh_ideas_feed_order()`;
+    const [diff] = await temp.sql<{ n: number }[]>`
+      SELECT count(*)::int AS n FROM (
+        SELECT idea_id, is_main, pro_newest, published_at FROM ideas
+        EXCEPT SELECT idea_id, is_main, pro_newest, published_at FROM ideas_feed_order) d`;
+    expect(diff?.n).toBe(0);
+  });
+
+  it('seeds ideas.feed_order off with a 300 s bound', async () => {
+    const [row] = await temp.sql<{ value: unknown }[]>`
+      SELECT value FROM settings WHERE key = 'ideas.feed_order'`;
+    expect(row?.value).toEqual({ enabled: false, refresh_seconds: 300 });
   });
 });
 

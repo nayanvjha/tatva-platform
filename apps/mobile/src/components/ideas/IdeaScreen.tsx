@@ -760,7 +760,7 @@ function Hero({
         accessible
         accessibilityLabel={DETAIL.counterLabel(idea.position.index, idea.position.count)}
       >
-        <Text variant="caption" style={styles.counterText}>
+        <Text variant="caption" style={styles.counterText} numberOfLines={1}>
           {DETAIL.counter(idea.position.index, idea.position.count)}
         </Text>
       </View>

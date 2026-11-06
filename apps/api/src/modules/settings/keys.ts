@@ -162,6 +162,19 @@ export const SETTING = {
     key: 'ideas.prefs_min_first_page',
     schema: z.number().int().min(0).max(50),
   },
+  /**
+   * TC14.3 J-23 (D-TC-106, seed 027): page the Ideas and Canvas feeds from `ideas_feed_order` (0035);
+   * eligibility, blocks and hides stay live. Off until the founder decides (TC14-Q6).
+   */
+  ideasFeedOrder: {
+    key: 'ideas.feed_order',
+    schema: z
+      .object({
+        enabled: z.boolean(),
+        refresh_seconds: z.number().int().min(30).max(3600),
+      })
+      .strict(),
+  },
   /** P15 retention (ANALYTICS-013, seed 016): read by the worker's retention job. */
   analyticsRetention: {
     key: 'analytics.retention',
