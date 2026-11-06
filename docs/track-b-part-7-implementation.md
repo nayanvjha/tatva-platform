@@ -28,3 +28,17 @@ Prompts: `TATVA-DOCS/17-BUILD-ROADMAP/phases/TRACK-B-PART-7/`. Plan: `phases/TB7
 - App (EAS Update only): `components/design/BenchSizer.tsx` in DS-04: pick a wall, "Show bench sizes" (disabled with "Save your changes first" while the plan has unsaved edits, because the route reads the saved scene), three option cards with seats, space in front, reasons and "Suggested"; an option that does not fit reads "Does not fit: {n} mm too long for the clear run." and has no place button (D-TB-47); "Place this bench" runs `place` and selects it. The add list gains sofa, coffee table and TV unit for living rooms (D-TB-52). The Inspector shows the span line after a material change on a bench (D-TB-49). The room form shows "Measure one wall with a tape" and an optional taped width for a photo estimate; given, the width becomes a tape measurement confirmed on site and the rest stays estimated (D-TB-51). The DS-02 note now names bedrooms and living rooms.
 - Tests: `src/lib/design-tb7-screens.test.tsx` (4: the sizer waits for a save then lists and places; a miss shows its shortfall and no button; the span line before and after; the scale reference). `lib/design.ts` gains `benchOptions`.
 - Check: full `pnpm check` alone, 40 of 40 tasks green (api 1,078, mobile 1,901, web 276, worker 113, core 208, contracts 159, db 117, ai 43, design 40, storage 6, tokens 4, scripts 22).
+
+## For phase TB7.4 (6 Nov 2026)
+
+- Merged `track-b/tb7-living-room-bench` into `main` as `e3f88ca` (no fast forward), after a rebase over Track C (changelog kept both sides) and a full check on the combined code, 40 of 40 tasks green. Contracts 0.47.0 (RESERVATIONS row). No migration or seed. Pushed.
+- CI for `e3f88ca` was cancelled because later Track C commits superseded it; staging deployed `eecf713`, which contains `e3f88ca`, and all five services reached SUCCESS. `/healthz` 200.
+- EAS update `66c9fef5-d2dc-40b3-8a35-9f6646a55d98` on the preview channel, runtime 0.3.0.
+- Staging smoke on a test homeowner: design switch on; bench options for the west wall A 914, B 1,219 (suggested), C 1,067; a run of 850 mm beside the TV gives A and B as misses by 64 and 369 mm and C fits; living-room adapt gives 2 candidates (Gather round, Open floor) with no errors; test project deleted; signed out.
+- Walk tracker published: "Tatva living room and bench walk", https://claude.ai/artifact/GEq8hPTsKVD7nBrdvv8Cps (12 steps, db round trip checked). Link added to `WALK-TB7.md`.
+
+## For phase TB7.5 (6 Nov 2026)
+
+- Status: development-phases row "Living room and bench (Track B, TB-7)", 05-STATUS TB-7 row READY FOR FOUNDER WALK, report 06 (B19 living rooms, B21 route and editor, TB-7 done note). Analytics events (D-AID-17) stay out of scope, waiting on F-1.
+- Worktree `.wt-track-b` removed when clean; branch kept.
+- Next Track B Part that can start: TB-8 (scene v2 and editor P1).
