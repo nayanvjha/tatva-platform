@@ -72,9 +72,12 @@ export function studioItemHref(item: StudioFeedItem): string {
     : `/studio/${enc(item.design.id)}`;
 }
 
-/** ST-04's route for a Studio category (D-TC-68); deep link `tatva://studio/category/{slug}`. */
-export function studioCategoryHref(slug: string): string {
-  return `/studio/category/${enc(slug)}`;
+/**
+ * ST-04's route for a Studio category (D-TC-68); deep link `tatva://studio/category/{slug}`. From
+ * ST-02's "See all" it carries `from=detail` (D-TC-87), an enum, never text.
+ */
+export function studioCategoryHref(slug: string, from?: 'detail'): string {
+  return `/studio/category/${enc(slug)}${from ? `?from=${from}` : ''}`;
 }
 
 /** What ST-03 asks `POST /studio/find` (TC-4b, D-TC-60): the text stays in the body. */

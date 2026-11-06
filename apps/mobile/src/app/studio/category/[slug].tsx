@@ -6,6 +6,7 @@ import { CategoryPage } from '@/components/studio/CategoryPage';
  * `tatva://studio/category/{slug}`. Only a slug travels in the link, never search text.
  */
 export default function StudioCategoryRoute() {
-  const { slug = '' } = useLocalSearchParams<{ slug: string }>();
-  return <CategoryPage slug={slug} />;
+  const { slug = '', from } = useLocalSearchParams<{ slug: string; from?: string }>();
+  // TC-5b (D-TC-87): ST-02's "See all" says where it came from; anything else is a link.
+  return <CategoryPage slug={slug} from={from === 'detail' ? 'detail' : 'link'} />;
 }

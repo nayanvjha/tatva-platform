@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import {
   CLIENT_EVENT_PROPS,
   type LibraryDesignDetail,
@@ -8,9 +8,11 @@ import {
   type StudioDesignDetail,
 } from '@tatva/contracts';
 import type * as ReactModule from 'react';
-import { Share } from 'react-native';
+import { AccessibilityInfo, Image, Modal, ScrollView, Share } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import StudioCategoryRoute from '@/app/studio/category/[slug]';
 import { ToastProvider } from '@/components/Overlays';
+import { CategoryPage } from '@/components/studio/CategoryPage';
 import { FactBadges } from '@/components/studio/FactBadges';
 import { LibraryDesignScreen } from '@/components/studio/LibraryDesignScreen';
 import { StudioDesignScreen } from '@/components/studio/StudioDesignScreen';
@@ -19,6 +21,7 @@ import type * as ShareModule from '@/lib/share';
 import { size } from '@/theme';
 import { resetAppFlags } from './boards';
 import { resetCommunityStatus } from './community';
+import { resetDesignStatus } from './design';
 import { resetDiscoveryCache } from './discovery';
 import { resetStudioStatus } from './studio';
 
@@ -61,6 +64,7 @@ jest.mock('@/lib/analytics', () => ({
 }));
 
 const mockPush = jest.fn<void, unknown[]>();
+let mockParams: Record<string, string> = {};
 const mockReplace = jest.fn<void, unknown[]>();
 jest.mock('expo-router', () => {
   const { useEffect } = jest.requireActual<typeof ReactModule>('react');
@@ -72,7 +76,7 @@ jest.mock('expo-router', () => {
       navigate: jest.fn(),
       canGoBack: () => true,
     },
-    useLocalSearchParams: () => ({}),
+    useLocalSearchParams: () => mockParams,
     useFocusEffect: (cb: () => void | (() => void)) => useEffect(cb, [cb]),
     useNavigation: () => ({ addListener: () => () => undefined, dispatch: jest.fn() }),
   };
@@ -153,6 +157,8 @@ beforeEach(() => {
   resetDiscoveryCache();
   resetStudioStatus();
   resetCommunityStatus();
+  resetDesignStatus();
+  mockParams = {};
   flags = { canvas: true, boards: true };
   web = false;
   mockAuth.state = { kind: 'signed_in', me: ME };
@@ -538,5 +544,333 @@ describe('Share (D-TC-83)', () => {
     expect(sent('studio_shared')).toEqual([
       { target: 'design', target_id: L.id, channel: 'system_sheet' },
     ]);
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// TC5.4: Saved, Adapt, the project carousel, the same-maker rail and "See all".
+// ---------------------------------------------------------------------------------------------
+
+const projectImage = (id: string, over: Record<string, unknown> = {}) => ({
+  id,
+  file_id: uuid(0xa00 + parseInt(id.slice(-3), 16)),
+  url: `${TATVA_IMAGES}${id}/display/1`,
+  width: 800,
+  height: 600,
+  alt: 'Living room',
+  caption: null,
+  crop: null,
+  pair: null,
+  ...over,
+});
+const PAIR_KEY = uuid(0x5555);
+/** Nine positions: four photos, the design's own photo (5th), three more, then a before and after pair. */
+const NINE = [
+  ...[0x211, 0x212, 0x213, 0x214].map((n) => projectImage(uuid(n))),
+  projectImage(D.idea.id),
+  ...[0x216, 0x217, 0x218].map((n) => projectImage(uuid(n))),
+  projectImage(uuid(0x219), {
+    pair: { key: PAIR_KEY, role: 'before', with_image_id: uuid(0x21a) },
+  }),
+  projectImage(uuid(0x21a), {
+    pair: { key: PAIR_KEY, role: 'after', with_image_id: uuid(0x219) },
+  }),
+];
+const projectOf = (images: ReturnType<typeof projectImage>[]) => ({
+  id: D.idea.project_id,
+  title: 'Courtyard home',
+  room_type: 'living',
+  locality: null,
+  year: 2026,
+  description: null,
+  ai_edited: false,
+  first_published_at: T0,
+  professional: {
+    id: PRO.id,
+    slug: PRO.slug,
+    display_name: PRO.display_name,
+    primary_category: { id: uuid(0x600), slug: 'interior-designer', name: 'Interior designer' },
+  },
+  images,
+  cover_image_id: null,
+  viewer: null,
+  is_sample: false,
+});
+const PROJECT_PATH = `GET /portfolio-projects/${D.idea.project_id}`;
+const idea = (over: Partial<StudioDesignDetail> = {}) => {
+  const d = detailOf(over);
+  routes[`GET /studio/designs/${d.id}`] = () => d;
+  routes[`GET /studio/designs/${d.id}/attribution`] = () => attribution();
+  return d;
+};
+const viewerScroller = () =>
+  screen.UNSAFE_getAllByType(ScrollView).find((v) => v.props.pagingEnabled)!;
+const NO_SOCIAL = /\b(like|likes|liked|heart|comment|comments)\b/i;
+
+describe('Saved and no social counts (D-TC-82)', () => {
+  it('reads "Saved" at open when the community answer says so', async () => {
+    idea();
+    routes[`GET /studio/designs/${D.id}/community`] = () => ({
+      likes_count: 0,
+      liked: false,
+      comments_count: 0,
+      saved: true,
+    });
+    await show(<StudioDesignScreen id={D.id} />);
+    expect(screen.getByRole('button', { name: 'Saved' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+  });
+
+  it('a failed community read leaves "Save" and logs', async () => {
+    idea();
+    routes[`GET /studio/designs/${D.id}/community`] = fail(new ApiError('RATE_LIMITED', 429, 'r'));
+    await show(<StudioDesignScreen id={D.id} />);
+    expect(screen.getByRole('button', { name: 'Save' })).toBeTruthy();
+    expect(mockBreadcrumb).toHaveBeenCalledWith(
+      expect.objectContaining({ message: 'ST-02 community not loaded' }),
+    );
+  });
+
+  it('draws no like, heart, comment or count control on either screen', async () => {
+    idea({ related: [design(2)] });
+    routes[`GET /studio/designs/${D.id}/community`] = () => ({
+      likes_count: 3,
+      liked: true,
+      comments_count: 2,
+      saved: false,
+    });
+    const first = await show(<StudioDesignScreen id={D.id} />);
+    expect(screen.queryByText(NO_SOCIAL)).toBeNull();
+    expect(screen.queryByLabelText(NO_SOCIAL)).toBeNull();
+    first.unmount();
+    routes[`GET /studio/library-designs/${L.id}`] = () => L;
+    routes[`GET /studio/designs/${L.id}/attribution`] = () => libraryAttribution();
+    await show(<LibraryDesignScreen id={L.id} />);
+    expect(screen.queryByText(NO_SOCIAL)).toBeNull();
+    expect(screen.queryByLabelText(NO_SOCIAL)).toBeNull();
+    expect(mockRequest.mock.calls.map((c) => c[0])).not.toContain(
+      `/studio/designs/${L.id}/community`,
+    );
+  });
+});
+
+describe('"Adapt to my room" (D-TC-84)', () => {
+  it('shows on an idea design while the design status is on, and opens DS-02 from the idea', async () => {
+    idea();
+    routes['GET /design/status'] = () => ({ enabled: true });
+    await show(<StudioDesignScreen id={D.id} />);
+    fireEvent.press(screen.getByText('Adapt to my room'));
+    expect(mockPush).toHaveBeenCalledWith(`/design/new?idea=${D.idea.id}`);
+  });
+
+  it('is hidden while the design status is off', async () => {
+    idea();
+    routes['GET /design/status'] = () => ({ enabled: false });
+    await show(<StudioDesignScreen id={D.id} />);
+    expect(screen.queryByText('Adapt to my room')).toBeNull();
+  });
+
+  it('is hidden for the maker', async () => {
+    mockAuth.state = {
+      kind: 'signed_in',
+      me: { ...ME, professional: { id: PRO.id, slug: PRO.slug, verification_status: 'verified' } },
+    };
+    idea();
+    routes['GET /design/status'] = () => ({ enabled: true });
+    await show(<StudioDesignScreen id={D.id} />);
+    expect(screen.queryByText('Adapt to my room')).toBeNull();
+  });
+
+  it('is absent on a library design', async () => {
+    routes['GET /design/status'] = () => ({ enabled: true });
+    routes[`GET /studio/library-designs/${L.id}`] = () => L;
+    routes[`GET /studio/designs/${L.id}/attribution`] = () => libraryAttribution();
+    await show(<LibraryDesignScreen id={L.id} />);
+    expect(screen.queryByText('Adapt to my room')).toBeNull();
+  });
+});
+
+describe('the project carousel (D-TC-85)', () => {
+  it('shows three skeleton slots while the project loads', async () => {
+    idea();
+    routes[PROJECT_PATH] = () => new Promise(() => undefined);
+    await show(<StudioDesignScreen id={D.id} />);
+    // The slots are hidden from screen readers (the section says it is busy).
+    expect(
+      screen.getAllByTestId('project-photo-skeleton', { includeHiddenElements: true }),
+    ).toHaveLength(3);
+    expect(screen.getByTestId('project-photos-loading').props.accessibilityState).toEqual({
+      busy: true,
+    });
+  });
+
+  it('shows the other 8 photos in project order, opens the viewer at the tapped one, and swipes', async () => {
+    idea();
+    routes[PROJECT_PATH] = () => projectOf(NINE);
+    await show(<StudioDesignScreen id={D.id} />);
+    const strip = within(screen.getByTestId('studio-project-strip'));
+    const tiles = strip.getAllByRole('button');
+    expect(tiles.map((t) => t.props.accessibilityLabel as string)).toEqual([
+      'Photo 1 of 9, Courtyard home',
+      'Photo 2 of 9, Courtyard home',
+      'Photo 3 of 9, Courtyard home',
+      'Photo 4 of 9, Courtyard home',
+      'Photo 6 of 9, Courtyard home',
+      'Photo 7 of 9, Courtyard home',
+      'Photo 8 of 9, Courtyard home',
+      'Photo 9 of 9, Courtyard home',
+    ]);
+    fireEvent.press(tiles[2]!);
+    expect(screen.getByLabelText('Close')).toBeTruthy();
+    expect(screen.getByText('3 of 9')).toBeTruthy();
+    expect(screen.getByLabelText('Photo 3 of 9')).toBeTruthy();
+    // A swipe to the pair (position 9) changes the index; the toggle shows the before side.
+    fireEvent(viewerScroller(), 'momentumScrollEnd', {
+      nativeEvent: { contentOffset: { x: 390 * 8, y: 0 } },
+    });
+    expect(screen.getByText('9 of 9')).toBeTruthy();
+    const before = `${TATVA_IMAGES}${uuid(0x219)}/display/1`;
+    fireEvent.press(screen.getByRole('tab', { name: 'Before' }));
+    const uris = screen
+      .UNSAFE_getAllByType(Image)
+      .map((i) => (i.props.source as { uri?: string } | undefined)?.uri);
+    expect(uris).toContain(before);
+  });
+
+  it('sends studio_carousel_swiped once, on close, with the furthest index; never without a swipe', async () => {
+    idea();
+    routes[PROJECT_PATH] = () => projectOf(NINE);
+    await show(<StudioDesignScreen id={D.id} />);
+    const tiles = () => within(screen.getByTestId('studio-project-strip')).getAllByRole('button');
+    // Opened and closed without a swipe: nothing.
+    fireEvent.press(tiles()[2]!);
+    fireEvent.press(screen.getByLabelText('Close'));
+    expect(sent('studio_carousel_swiped')).toEqual([]);
+    // Swiped forward twice and back once: the furthest index, once, on close.
+    fireEvent.press(tiles()[2]!);
+    fireEvent.press(screen.getByLabelText('Next photo'));
+    fireEvent.press(screen.getByLabelText('Next photo'));
+    fireEvent.press(screen.getByLabelText('Previous photo'));
+    expect(sent('studio_carousel_swiped')).toEqual([]);
+    fireEvent.press(screen.getByLabelText('Close'));
+    expect(sent('studio_carousel_swiped')).toEqual([{ index: 4 }]);
+    expect(mockTrack.mock.calls.find((c) => c[0] === 'studio_carousel_swiped')?.[2]).toBe('ST-02');
+  });
+
+  it('shows no strip and no "1 of 1" for a one-position project', async () => {
+    idea();
+    routes[PROJECT_PATH] = () => projectOf([projectImage(D.idea.id)]);
+    await show(<StudioDesignScreen id={D.id} />);
+    expect(screen.queryByTestId('studio-project-strip')).toBeNull();
+    expect(screen.queryByTestId('project-photos-loading')).toBeNull();
+    expect(screen.queryByText('1 of 1')).toBeNull();
+  });
+
+  it('hides the strip and logs when the project read fails', async () => {
+    idea();
+    routes[PROJECT_PATH] = fail(new ApiError('SERVICE_UNAVAILABLE', 503, 'r'));
+    await show(<StudioDesignScreen id={D.id} />);
+    expect(screen.queryByTestId('studio-project-strip')).toBeNull();
+    expect(screen.queryByTestId('project-photos-loading')).toBeNull();
+    expect(mockBreadcrumb).toHaveBeenCalledWith(
+      expect.objectContaining({ message: 'ST-02 project not loaded' }),
+    );
+    expect(screen.getByRole('header', { name: 'Design number 1' })).toBeTruthy();
+  });
+
+  it('opens without animation under reduced motion (the viewer’s own rule)', async () => {
+    const original = AccessibilityInfo.isReduceMotionEnabled;
+    AccessibilityInfo.isReduceMotionEnabled = jest.fn(() => Promise.resolve(true));
+    try {
+      idea();
+      routes[PROJECT_PATH] = () => projectOf(NINE);
+      await show(<StudioDesignScreen id={D.id} />);
+      fireEvent.press(
+        within(screen.getByTestId('studio-project-strip')).getAllByRole('button')[0]!,
+      );
+      await flush();
+      const modal = screen.UNSAFE_getAllByType(Modal).find((m) => m.props.visible === true)!;
+      expect(modal.props.animationType).toBe('none');
+    } finally {
+      AccessibilityInfo.isReduceMotionEnabled = original;
+    }
+  });
+});
+
+describe('"From {first}" (D-TC-86)', () => {
+  it('shows the same-maker designs, each opening ST-02 with from related', async () => {
+    idea();
+    const others = [design(3, { title: 'Garden flat' }), design(4, { title: 'Spa bathroom' })];
+    routes[`GET /studio/designs/${D.id}/same-maker`] = () => ({ data: others });
+    await show(<StudioDesignScreen id={D.id} />);
+    const rail = within(screen.getByTestId('studio-same-maker'));
+    expect(rail.getByRole('header', { name: 'From Kavya' })).toBeTruthy();
+    expect(rail.getByText('Garden flat')).toBeTruthy();
+    expect(rail.getByText('Spa bathroom')).toBeTruthy();
+    fireEvent.press(rail.getAllByTestId('idea-photo')[0]!);
+    expect(mockPush).toHaveBeenCalledWith(`/studio/${others[0]!.id}`);
+    expect(sent('studio_design_opened')).toEqual([{ design_id: others[0]!.id, from: 'related' }]);
+  });
+
+  it('is hidden when empty or failing, and never asked on a library design', async () => {
+    idea();
+    routes[`GET /studio/designs/${D.id}/same-maker`] = () => ({ data: [] });
+    const first = await show(<StudioDesignScreen id={D.id} />);
+    expect(screen.queryByTestId('studio-same-maker')).toBeNull();
+    first.unmount();
+    routes[`GET /studio/designs/${D.id}/same-maker`] = fail(new Error('down'));
+    const second = await show(<StudioDesignScreen id={D.id} />);
+    expect(screen.queryByTestId('studio-same-maker')).toBeNull();
+    expect(screen.queryByText('From Kavya')).toBeNull();
+    second.unmount();
+    routes[`GET /studio/library-designs/${L.id}`] = () => L;
+    routes[`GET /studio/designs/${L.id}/attribution`] = () => libraryAttribution();
+    await show(<LibraryDesignScreen id={L.id} />);
+    expect(mockRequest.mock.calls.map((c) => c[0])).not.toContain(
+      `/studio/designs/${L.id}/same-maker`,
+    );
+  });
+});
+
+describe('"See all" to ST-04 (D-TC-87)', () => {
+  it('opens the category page from both ST-02 screens', async () => {
+    idea({ related: [design(2)] });
+    const first = await show(<StudioDesignScreen id={D.id} />);
+    fireEvent.press(screen.getByRole('link', { name: 'See all in Living rooms' }));
+    expect(mockPush).toHaveBeenLastCalledWith('/studio/category/living-rooms?from=detail');
+    first.unmount();
+    routes[`GET /studio/library-designs/${L.id}`] = () => ({
+      ...L,
+      related: [{ kind: 'idea_design', design: design(2) }],
+    });
+    routes[`GET /studio/designs/${L.id}/attribution`] = () => libraryAttribution();
+    await show(<LibraryDesignScreen id={L.id} />);
+    fireEvent.press(screen.getByRole('link', { name: 'See all in Pooja corners' }));
+    expect(mockPush).toHaveBeenLastCalledWith('/studio/category/pooja-corners?from=detail');
+  });
+
+  it('ST-04 reports from detail when opened from "See all", through its route', async () => {
+    const PAGE = {
+      id: uuid(0x800),
+      slug: 'living-rooms',
+      name: 'Living rooms',
+      descriptor: null,
+      rooms: ['living'],
+    };
+    routes['GET /studio/categories/living-rooms'] = () => PAGE;
+    routes['GET /studio/feed'] = () => ({ data: [], next_cursor: null });
+    mockParams = { slug: 'living-rooms', from: 'detail' };
+    const first = await show(<StudioCategoryRoute />);
+    expect(sent('studio_category_opened')).toEqual([{ category_id: PAGE.id, from: 'detail' }]);
+    first.unmount();
+    mockTrack.mockReset();
+    // Any other value is a link.
+    mockParams = { slug: 'living-rooms', from: 'somewhere' };
+    const second = await show(<StudioCategoryRoute />);
+    expect(sent('studio_category_opened')).toEqual([{ category_id: PAGE.id, from: 'link' }]);
+    second.unmount();
+    mockTrack.mockReset();
+    await show(<CategoryPage slug="living-rooms" />);
+    expect(sent('studio_category_opened')).toEqual([{ category_id: PAGE.id, from: 'link' }]);
   });
 });

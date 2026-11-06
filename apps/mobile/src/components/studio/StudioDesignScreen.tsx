@@ -1,7 +1,7 @@
 import { ProfessionalProfile, type StudioDesign, type StudioDesignDetail } from '@tatva/contracts';
 import { istMonth, ROOM_LABEL } from '@tatva/core';
 import { router } from 'expo-router';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Image, Linking, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { track } from '@/lib/analytics';
 import { ApiError } from '@/lib/api';
@@ -24,6 +24,7 @@ import { OrderingSheet } from '../discovery/OrderingSheet';
 import { SampleTag } from '../Display';
 import { useOffline } from '../States';
 import { MakerCard } from '../ideas/MakerCard';
+import { AdaptToRoom } from '../design/AdaptToRoom';
 import { PushedScreen } from '../PushedScreen';
 import { Text } from '../Text';
 import { AttributionFooter, footerCredit } from './AttributionFooter';
@@ -31,6 +32,8 @@ import { STUDIO } from './copy';
 import { designItem } from './DesignTile';
 import { FactBadges } from './FactBadges';
 import { KindTag } from './KindTag';
+import { MoreInHeader } from './MoreInHeader';
+import { ProjectPhotos } from './ProjectPhotos';
 import { ShareSheet } from './ShareSheet';
 
 type Load =
@@ -80,8 +83,13 @@ export function StudioDesignScreen({ id }: { id: string }) {
     );
   }, [id, attempt]);
 
-  // TC-5b (D-TC-78): read beside the detail, never waited on; left out if it fails.
+  // TC-5b (D-TC-78, D-TC-82, D-TC-86): read beside the detail, never waited on; each part is left
+  // out (and logged) if its read fails.
   const attr = useStudioPart(`attribution:${id}`, 'attribution', () => studioApi.attribution(id));
+  const community = useStudioPart(`community:${id}`, 'community', () => studioApi.community(id));
+  const sameMaker = useStudioPart(`same-maker:${id}`, 'same_maker', () => studioApi.sameMaker(id));
+  /** Once the save sheet has opened, the saver knows (it reads saved-in itself), so it wins. */
+  const [saveOpened, setSaveOpened] = useState(false);
 
   const design = load.kind === 'ready' ? load.design : null;
   const pro = design?.idea.professional ?? null;
@@ -101,9 +109,9 @@ export function StudioDesignScreen({ id }: { id: string }) {
   });
   const saveOpen = saver.open;
   const saved = saver.saved;
-  const related: MasonryItem[] = useMemo(
-    () =>
-      (design?.related ?? []).map((r: StudioDesign) =>
+  const tiles = useCallback(
+    (list: readonly StudioDesign[]): MasonryItem[] =>
+      list.map((r: StudioDesign) =>
         designItem(r, {
           onPress: () => {
             track('studio_design_opened', { design_id: r.id, from: 'related' }, 'ST-02');
@@ -121,8 +129,10 @@ export function StudioDesignScreen({ id }: { id: string }) {
           saved: saved.has(r.idea.id),
         }),
       ),
-    [design, flags.boards, saveOpen, saved],
+    [flags.boards, saveOpen, saved],
   );
+  const related = useMemo(() => tiles(design?.related ?? []), [tiles, design]);
+  const fromMaker = useMemo(() => tiles(sameMaker?.data ?? []), [tiles, sameMaker]);
 
   if (load.kind === 'loading') {
     return (
@@ -167,7 +177,7 @@ export function StudioDesignScreen({ id }: { id: string }) {
     d.idea.room_type ? ROOM_LABEL[d.idea.room_type] : null,
     ...d.idea.styles.map((st) => st.name),
   ].filter((v): v is string => Boolean(v));
-  const isSaved = saved.has(d.idea.id);
+  const isSaved = saved.has(d.idea.id) || (!saveOpened && community?.saved === true);
   const seed = d.is_seed || d.idea.is_sample;
   // An AI concept is never credited to a person (D-TC-79): no maker card, no message, its own line.
   const ai = attr?.content_kind === 'ai_concept';
@@ -185,14 +195,15 @@ export function StudioDesignScreen({ id }: { id: string }) {
             <View style={styles.flex}>
               <Button
                 label={isSaved ? STUDIO.saved : STUDIO.save}
-                onPress={() =>
+                onPress={() => {
+                  setSaveOpened(true);
                   saveOpen({
                     portfolioImageId: d.idea.id,
                     roomType: d.idea.room_type,
                     imageUrl: tileUri(d.idea.image),
                     title: d.title,
-                  })
-                }
+                  });
+                }}
               />
             </View>
           ) : null}
@@ -232,6 +243,11 @@ export function StudioDesignScreen({ id }: { id: string }) {
             </View>
           ) : null}
         </View>
+        <ProjectPhotos
+          projectId={d.idea.project_id}
+          photoId={d.idea.id}
+          projectTitle={d.idea.project_title}
+        />
         <View style={styles.texts}>
           {lineTag ? (
             <View style={styles.kindLine} testID="kind-line">
@@ -300,17 +316,30 @@ export function StudioDesignScreen({ id }: { id: string }) {
         {own || ai ? null : (
           <Button label={STUDIO.message(first)} variant="secondary" onPress={message.onMessage} />
         )}
+        {ai ? null : <AdaptToRoom ideaId={d.idea.id} own={own} />}
         {related.length > 0 ? (
           <View style={styles.related}>
-            <Text variant="title3" accessibilityRole="header">
-              {STUDIO.moreIn(d.category.name)}
-            </Text>
+            <MoreInHeader name={d.category.name} slug={d.category.slug} />
             <MasonryGrid
               items={related}
               status="end"
               nested
               width={width - size.gutter * 2}
               listLabel={STUDIO.moreIn(d.category.name)}
+            />
+          </View>
+        ) : null}
+        {!ai && fromMaker.length > 0 ? (
+          <View style={styles.related} testID="studio-same-maker">
+            <Text variant="title3" accessibilityRole="header">
+              {STUDIO.fromMaker(first)}
+            </Text>
+            <MasonryGrid
+              items={fromMaker}
+              status="end"
+              nested
+              width={width - size.gutter * 2}
+              listLabel={STUDIO.fromMaker(first)}
             />
           </View>
         ) : null}

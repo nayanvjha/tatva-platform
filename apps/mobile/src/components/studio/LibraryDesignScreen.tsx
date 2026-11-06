@@ -24,6 +24,7 @@ import { STUDIO } from './copy';
 import { feedItem } from './DesignTile';
 import { FactBadges } from './FactBadges';
 import { KindTag } from './KindTag';
+import { MoreInHeader } from './MoreInHeader';
 import { ShareSheet } from './ShareSheet';
 
 type Load =
@@ -230,9 +231,7 @@ export function LibraryDesignScreen({ id }: { id: string }) {
         />
         {related.length > 0 ? (
           <View style={styles.related}>
-            <Text variant="title3" accessibilityRole="header">
-              {STUDIO.moreIn(d.category.name)}
-            </Text>
+            <MoreInHeader name={d.category.name} slug={d.category.slug} />
             <MasonryGrid
               items={related}
               status="end"

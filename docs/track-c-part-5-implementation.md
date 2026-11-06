@@ -90,3 +90,25 @@ The app: labels, attribution and share on both ST-02 screens. Jest only; no simu
 - `STUDIO.attribution` changes from "Credit" to "Attribution", so the licence footer reads "Attribution: {text}" like the professional footer (the plan's VoiceOver wording). No test read the old word.
 
 **Tests run:** new `src/lib/studio-detail-tc5.test.tsx` 16 passed (idea kind and credit link with its 44 pt target, Sample, rights line, attribution failure logged with no error state; library kind line, "Concept", rights line, fallback, kind line before the title; the AI path with no person; badges as a component and never on either screen; Share keys, app link, web address with `web`, dismissal, offline and the failure toast, the library link). Required suites: `tc2-app`, `studio-screens`, `studio-library` (one test updated), `studio-search-tc4` passed; `pro-profile` and `profile-screens` (other `shareLink` callers) passed: 162 in all. Mobile typecheck and lint clean.
+
+## For phase TC5.4 (6 Nov 2026)
+
+The app: Saved, "Adapt to my room", the project carousel, "From {first}" and "See all". Jest only; no simulator. Nothing pushed, merged or deployed; no `pnpm check` ran.
+
+**ST-02 idea design (`StudioDesignScreen`)**
+- Saved (D-TC-82): `GET /studio/designs/{id}/community` read beside the detail; the footer Save reads "Saved" at open when `saved` is true. Once the save sheet has been opened, the saver's own saved-in answer wins (the C-02 rule). A failed read leaves "Save" and logs. No like, heart, comment or count control is drawn on either screen.
+- `AdaptToRoom` (Track B's component, imported, not edited) under "Message {first}" with the photo's `idea.id`; it hides itself while `GET /design/status` is off and for the maker; not drawn on a library design or for an AI concept. No design event (D-TC-84).
+- `ProjectPhotos` (new, `components/studio/ProjectPhotos.tsx`) under the photo: the public project read, `positionsOf`, `IdeaStrip` and `ImageViewer`, all imported unchanged from C-02's pieces. Three skeleton slots while loading (hidden from screen readers, the section marked busy); the other positions in project order (up to 12); a tap opens the viewer at that position; nothing for a one-position project or a failed read (logged). `studio_carousel_swiped { index }` once per viewer session, on close, with the furthest index reached (at least the opening one; capped at 49), never without a swipe.
+- "From {first}" (D-TC-86): `GET /studio/designs/{id}/same-maker` as Studio tiles; a tap opens ST-02 with `studio_design_opened { from: 'related' }`; hidden when empty or failing; never asked on a library design; not drawn for an AI concept.
+- "See all" (D-TC-87): `MoreInHeader` (new) beside "More in {category}" on both ST-02 screens pushes `/studio/category/{slug}?from=detail` (a 44 pt link labelled "See all in {category}").
+
+**ST-04:** `app/studio/category/[slug].tsx` reads `from` and passes `detail` only for that exact value (anything else is `link`); `CategoryPage` takes `from` (default `link`) into `studio_category_opened`. `studioCategoryHref(slug, from?)`.
+
+**Departures**
+- The viewer's image mapping (positions to `ViewerImage`, pairs as two sides) is written in `ProjectPhotos` rather than moved out of `IdeaScreen`: moving it would change C-02's file, and the plan says C-02 is not changed. The shared pieces (`positionsOf`, `IdeaStrip`, `STRIP_TILE`, `ImageViewer`) are imported, not copied.
+- The strip's tile labels use "Photo {n} of {m}, {project title}" (the C-02 form with the Studio copy `photoOf`); the viewer's own counter reads "Photo {n} of {m}".
+- C-02 suites were not run: no C-02 file changed, and the run list for this Part is limited to the files touched.
+
+**Tests run:** `src/lib/studio-detail-tc5.test.tsx` now 33 passed (17 new for TC5.4: Saved at open, community failure, no social control on either screen; Adapt on, off, for the maker and absent on a library design; skeleton slots; eight thumbnails in order, the viewer at the tapped position, a swipe, the pair toggle; the swipe event once with the furthest index and never without a swipe; no strip for one position; project failure logged; reduced motion passed through; the same-maker rail, hidden when empty or failing and never asked on a library design; "See all" on both screens; ST-04 `from: 'detail'` through its route and `link` otherwise). Required suites `tc2-app`, `studio-screens`, `studio-library`, `studio-search-tc4` and the `shareLink` callers `pro-profile`, `profile-screens`: 179 passed with the new file. api `event-coverage` and `analytics-privacy` 7 passed. Mobile typecheck and lint clean.
+
+**Left for TC5.5:** local timing of the three routes and `EXPLAIN ANALYZE` of `studioSameMakerQuery` on the 10k seed; the single full `pnpm check` (not run in TC5.1 to TC5.4, by instruction); contracts version at merge.
