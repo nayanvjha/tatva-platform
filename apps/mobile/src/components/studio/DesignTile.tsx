@@ -13,7 +13,7 @@ import { STUDIO } from './copy';
  */
 export function designItem(
   d: StudioDesign,
-  opts: { onPress: () => void; onSave?: () => void; saved: boolean },
+  opts: { onPress: () => void; onSave?: () => void; saved: boolean; onMore?: () => void },
 ): MasonryItem {
   const img = d.idea.image;
   const maker = shortName(d.idea.professional.display_name);
@@ -37,6 +37,7 @@ export function designItem(
         onPress={opts.onPress}
         onSave={opts.onSave}
         saved={opts.saved}
+        onMore={opts.onMore}
       />
     ),
   };
@@ -48,7 +49,10 @@ export function designItem(
  * "{title}, from {source}". No save control: library designs cannot be saved to a board (D-TC-49).
  * The image is Tatva's own public address for the file, never an external URL.
  */
-export function libraryItem(d: LibraryDesign, opts: { onPress: () => void }): MasonryItem {
+export function libraryItem(
+  d: LibraryDesign,
+  opts: { onPress: () => void; onMore?: () => void },
+): MasonryItem {
   const img = d.image;
   return {
     id: d.id,
@@ -68,6 +72,7 @@ export function libraryItem(d: LibraryDesign, opts: { onPress: () => void }): Ma
         name={STUDIO.libraryTileLabel(d.title, d.source_name, d.is_seed)}
         width={width}
         onPress={opts.onPress}
+        onMore={opts.onMore}
       />
     ),
   };
@@ -76,9 +81,9 @@ export function libraryItem(d: LibraryDesign, opts: { onPress: () => void }): Ma
 /** One mixed feed item (ST-01, ST-02 related): each kind drawn by its own tile. */
 export function feedItem(
   item: StudioFeedItem,
-  opts: { onPress: () => void; onSave?: () => void; saved: boolean },
+  opts: { onPress: () => void; onSave?: () => void; saved: boolean; onMore?: () => void },
 ): MasonryItem {
   return item.kind === 'library_design'
-    ? libraryItem(item.design, { onPress: opts.onPress })
+    ? libraryItem(item.design, { onPress: opts.onPress, onMore: opts.onMore })
     : designItem(item.design, opts);
 }

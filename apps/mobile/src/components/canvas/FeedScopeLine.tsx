@@ -16,12 +16,15 @@ export function FeedScopeLine({
   widened,
   onShowEverything,
   onUseMine,
+  onEdit,
 }: {
   labels: readonly string[];
   showingEverything: boolean;
   widened: boolean;
   onShowEverything: () => void;
   onUseMine: () => void;
+  /** TC-6a (D-TC-94): "Edit interests" opens ST-05 while the community is on. */
+  onEdit?: () => void;
 }) {
   if (labels.length === 0) return null;
   if (widened && !showingEverything) {
@@ -30,6 +33,7 @@ export function FeedScopeLine({
         <Text variant="small" tone="secondary" style={line.text}>
           {PREFS.widened(labels[0]!)}
         </Text>
+        {onEdit ? <Button label={PREFS.editInterests} variant="tertiary" onPress={onEdit} /> : null}
       </View>
     );
   }
@@ -43,6 +47,7 @@ export function FeedScopeLine({
         variant="tertiary"
         onPress={showingEverything ? onUseMine : onShowEverything}
       />
+      {onEdit ? <Button label={PREFS.editInterests} variant="tertiary" onPress={onEdit} /> : null}
     </View>
   );
 }

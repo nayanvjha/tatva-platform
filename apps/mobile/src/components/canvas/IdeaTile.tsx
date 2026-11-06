@@ -22,6 +22,8 @@ export interface IdeaImage {
 }
 
 const PRESS_SCALE = 0.98;
+/** The overflow action's spoken name (TC-6a); the menu itself lives with its screen. */
+const COPY_MORE = 'More options';
 
 /**
  * IdeaTile (component 69.12, prompt 60.1, resolutions R1, R6, R12): one published portfolio
@@ -45,6 +47,7 @@ export function IdeaTile({
   sample = false,
   tag,
   name,
+  onMore,
 }: {
   image: IdeaImage;
   /** "Bedroom": the room label. */
@@ -71,6 +74,11 @@ export function IdeaTile({
    * "{title}, by {maker}" with ", sample" for a seed design (28/08 section 3, TC2.5).
    */
   name?: string;
+  /**
+   * TC-6a (D-TC-93): the tile's overflow menu ("Not for me"), opened by a long press or the
+   * screen reader's "More options" action. No visible control is added to the tile.
+   */
+  onMore?: () => void;
 }) {
   const reduce = useReducedMotion();
   const [failed, setFailed] = useState(false);
@@ -100,6 +108,11 @@ export function IdeaTile({
         }
         accessibilityHint={failed ? COPY['C01.imageFailed'] : undefined}
         onPress={failed ? retry : onPress}
+        onLongPress={onMore}
+        accessibilityActions={onMore ? [{ name: 'more', label: COPY_MORE }] : undefined}
+        onAccessibilityAction={(e) => {
+          if (e.nativeEvent.actionName === 'more') onMore?.();
+        }}
         style={({ pressed }) => [pressed && !reduce && styles.pressed]}
       >
         <View style={[styles.photo, { width, height }]} testID="idea-photo">

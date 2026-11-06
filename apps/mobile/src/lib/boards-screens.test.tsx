@@ -26,6 +26,7 @@ import { ToastProvider } from '@/components/Overlays';
 import type * as ApiModule from '@/lib/api';
 import { boardCacheKey, resetAppFlags, BOARD_LIST_CACHE } from './boards';
 import { writeCache } from './offline-cache';
+import { resetCommunityStatus } from './community';
 import { resetStudioStatus } from './studio';
 
 // Tests live outside src/app so expo-router never treats them as routes.
@@ -1118,5 +1119,73 @@ describe('M-02 board card', () => {
     await show(<>{renderMessage(boardMessage('revoked', false), { ...ctx, onOpenBoard })}</>);
     expect(screen.getAllByText('No longer shared').length).toBeGreaterThan(0);
     expect(screen.queryByRole('button')).toBeNull();
+  });
+});
+
+describe('board description (TC-6a, D-TC-92)', () => {
+  const on = { enabled: true, foryou: false, web: false };
+  beforeEach(() => {
+    resetCommunityStatus();
+    routes['GET /community/status'] = () => on;
+  });
+  afterEach(() => resetCommunityStatus());
+
+  it('B-02 shows the description under the name, and nothing when there is none', async () => {
+    routes[`GET /boards/${B1}`] = () => detail();
+    routes[`GET /boards/${B1}/details`] = () => ({
+      board_id: B1,
+      description: 'Warm oak and lime.',
+    });
+    await show(<BoardDetailScreen id={B1} />);
+    expect(screen.getByTestId('board-description')).toHaveTextContent('Warm oak and lime.');
+    routes[`GET /boards/${B1}/details`] = () => ({ board_id: B1, description: null });
+    resetCommunityStatus();
+    await show(<BoardDetailScreen id={B1} />);
+    expect(screen.queryByTestId('board-description')).toBeNull();
+  });
+
+  it('B-02 draws no description while the community is off, and never asks', async () => {
+    routes['GET /community/status'] = () => ({ ...on, enabled: false });
+    routes[`GET /boards/${B1}`] = () => detail();
+    await show(<BoardDetailScreen id={B1} />);
+    expect(screen.queryByTestId('board-description')).toBeNull();
+    expect(mockRequest.mock.calls.some(([p]) => p === `/boards/${B1}/details`)).toBe(false);
+  });
+
+  it('B-03 edits it with a live counter, sends it trimmed, and says what to fix on BLOCKED_TEXT', async () => {
+    routes[`GET /boards/${B1}`] = () => detail();
+    routes[`GET /boards/${B1}/details`] = () => ({ board_id: B1, description: null });
+    let sent: unknown = null;
+    routes[`PATCH /boards/${B1}`] = (opts) => {
+      sent = opts?.body;
+      throw new ApiError('BLOCKED_TEXT', 422, 'r');
+    };
+    await show(<BoardEditor boardId={B1} />);
+    const field = screen.getByLabelText('Description');
+    fireEvent.changeText(field, ' Call 98765 43210 ');
+    expect(screen.getByText(/of 280/)).toBeTruthy();
+    fireEvent.press(screen.getByLabelText('Save changes'));
+    await flush();
+    expect(sent).toEqual({ description: 'Call 98765 43210' });
+    expect(screen.getByText('Remove phone numbers and links, then save again.')).toBeTruthy();
+    expect(screen.getByDisplayValue(' Call 98765 43210 ')).toBeTruthy();
+  });
+
+  it('B-06 shows the owner description to the recipient', async () => {
+    routes[`GET /shared-boards/by-conversation/${CONV}/${B1}`] = () => ({
+      ...card({ item_count: 0 }),
+      items: [],
+      palette: [],
+      read_only: true,
+      owner_name: 'Priya M.',
+      conversation_id: CONV,
+    });
+    routes[`GET /shared-boards/by-conversation/${CONV}/${B1}/details`] = () => ({
+      board_id: B1,
+      description: 'For the kitchen visit.',
+    });
+    routes[`GET /shared-boards/by-conversation/${CONV}/${B1}/canvas`] = fail(new Error('none'));
+    await show(<SharedBoardScreen boardId={B1} conversationId={CONV} />);
+    expect(screen.getByTestId('board-description')).toHaveTextContent('For the kitchen visit.');
   });
 });

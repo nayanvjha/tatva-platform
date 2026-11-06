@@ -31,6 +31,9 @@ import { StudioEntry } from '@/components/studio/StudioEntry';
 import { CanvasHero } from '@/components/canvas/CanvasHero';
 import { FilterChips } from '@/components/canvas/FilterChips';
 import { IdeaTile } from '@/components/canvas/IdeaTile';
+import { MEMBER } from '@/components/community/copy';
+import { TileMenu } from '@/components/community/TileMenu';
+import { useToast } from '@/components/Overlays';
 import { MasonryGrid, type MasonryItem, type MasonryStatus } from '@/components/canvas/MasonryGrid';
 import { FeedScopeLine } from '@/components/canvas/FeedScopeLine';
 import { PreferencePicker } from '@/components/canvas/PreferencePicker';
@@ -45,6 +48,14 @@ import {
   setShowEverything,
   usePreferences,
 } from '@/lib/canvas-prefs';
+import {
+  HIDE_TOAST_MS,
+  hideItem,
+  interestLabels,
+  useCanHide,
+  useInterests,
+  type HideKind,
+} from '@/lib/member-controls';
 import { ApiError, NetworkError } from '@/lib/api';
 import { canvasApi, loadCanvasFirstPage, splitCanvasPage } from '@/lib/canvas-feed';
 import { studioApi, useStudioStatus } from '@/lib/studio';
@@ -163,7 +174,17 @@ export function IdeasFeed({
   const connOffline = useOffline();
   useScreenViewed('C-01');
   const { state: auth } = useAuth();
-  const prefs = usePreferences(auth.kind === 'signed_in' ? auth.me.active_role : null);
+  const role = auth.kind === 'signed_in' ? auth.me.active_role : null;
+  const prefs = usePreferences(role);
+  // TC-6a (D-TC-94): with the community on, the chosen interests (ST-05) narrow the feed instead
+  // (`prefs=2`, every axis); "Show everything" turns both off for the session.
+  const interests = useInterests(role);
+  const interestsOn = interests.active && !prefs.showEverything;
+  const canHide = useCanHide(auth.kind === 'signed_in');
+  const toast = useToast();
+  const [menuFor, setMenuFor] = useState<{ kind: HideKind; id: string; photoId: string } | null>(
+    null,
+  );
   const [prefStyles, setPrefStyles] = useState<Style[] | null>(null);
   const [prefStylesFailed, setPrefStylesFailed] = useState(false);
   const [savingPrefs, setSavingPrefs] = useState(false);
@@ -244,17 +265,22 @@ export function IdeasFeed({
     () =>
       search && isFilterOnly(search)
         ? feedQueryFor(search.filters)
-        : { rooms: room ? [room] : [], styles: styleSlugs, prefs: prefs.active },
-    [search, room, styleSlugs, prefs.active],
+        : {
+            rooms: room ? [room] : [],
+            styles: styleSlugs,
+            prefs: prefs.active && !interestsOn,
+            interests: interestsOn,
+          },
+    [search, room, styleSlugs, prefs.active, interestsOn],
   );
 
   useEffect(() => {
-    if (!prefs.enabled || prefStyles !== null) return;
+    if ((!prefs.enabled && !interests.enabled) || prefStyles !== null) return;
     void ideasApi.styles().then(
       (s) => setPrefStyles(s.data),
       () => setPrefStylesFailed(true),
     );
-  }, [prefs.enabled, prefStyles]);
+  }, [prefs.enabled, interests.enabled, prefStyles]);
 
   /** A filter change or a retry starts again from the skeleton (set in the event, not the effect). */
   const restart = useCallback((keepNotice = false) => {
@@ -462,6 +488,9 @@ export function IdeasFeed({
         const d = designs.get(idea.id);
         if (d) {
           return designItem(d, {
+            onMore: canHide
+              ? () => setMenuFor({ kind: 'design', id: d.id, photoId: idea.id })
+              : undefined,
             onPress: () => {
               track('studio_design_opened', { design_id: d.id, from: 'canvas' }, 'C-01');
               router.push(`/studio/${d.id}`);
@@ -513,11 +542,16 @@ export function IdeasFeed({
                   : undefined
               }
               saved={saved.has(idea.id)}
+              onMore={
+                canHide
+                  ? () => setMenuFor({ kind: 'idea', id: idea.id, photoId: idea.id })
+                  : undefined
+              }
             />
           ),
         };
       }),
-    [items, designs, flags.boards, fromSearch, saveOpen, saved],
+    [items, designs, flags.boards, fromSearch, saveOpen, saved, canHide],
   );
 
   const off = connOffline || offline;
@@ -603,17 +637,66 @@ export function IdeasFeed({
       ) : null}
     </View>
   ) : null;
+  /**
+   * "Not for me" (D-TC-93): the tile leaves the grid at once; "Hidden. Undo" for 6 seconds puts it
+   * back where it was. A failure puts it back and says so. Hiding the last tile on screen asks for
+   * the next page once, so the grid never sits empty while more exists.
+   */
+  const notForMe = (target: { kind: HideKind; id: string; photoId: string }) => {
+    const index = items.findIndex((i) => i.id === target.photoId);
+    const removed = items[index];
+    if (!removed) return;
+    const last = items.length === 1;
+    void hideItem({
+      kind: target.kind,
+      id: target.id,
+      from: fromSearch ? 'search' : 'canvas',
+      screenId: 'C-01',
+      remove: () => {
+        setItems((cur) => cur.filter((i) => i.id !== target.photoId));
+        if (last && cursor) void more(true);
+        else if (last) setStatus('empty');
+        return () => {
+          setItems((cur) => {
+            if (cur.some((i) => i.id === removed.id)) return cur;
+            const next = [...cur];
+            next.splice(Math.min(index, next.length), 0, removed);
+            return next;
+          });
+          setStatus((st) => (st === 'empty' ? 'end' : st));
+        };
+      },
+      onFailed: () => toast(MEMBER.couldNotHide),
+    }).then((done) => {
+      if (done) {
+        toast(
+          MEMBER.hidden,
+          { label: MEMBER.undo, onPress: () => void done.undo() },
+          HIDE_TOAST_MS,
+        );
+      }
+    });
+  };
   const prefLabels = [
     ...prefs.prefs.room_types.map((r) => ROOM_LABEL[r]),
     ...prefs.prefs.style_ids
       .map((id) => prefStyles?.find((s) => s.id === id)?.name)
       .filter((n): n is string => !!n),
   ];
+  const scopeLabels =
+    interests.active && interests.value
+      ? interestLabels(
+          interests.value,
+          (r) => ROOM_LABEL[r],
+          (id) => prefStyles?.find((s) => s.id === id)?.name,
+        )
+      : prefLabels;
   const scopeLine =
-    prefs.enabled && hasPrefs(prefs.prefs) && !search ? (
+    ((prefs.enabled && hasPrefs(prefs.prefs)) || interests.active) && !search ? (
       <View style={styles_.padded}>
         <FeedScopeLine
-          labels={prefLabels}
+          labels={scopeLabels}
+          onEdit={interests.enabled ? () => router.push('/account/interests') : undefined}
           showingEverything={prefs.showEverything}
           widened={meta.widened}
           onShowEverything={() => {
@@ -776,6 +859,14 @@ export function IdeasFeed({
         />
       ) : null}
       {saver.sheet}
+      <TileMenu
+        visible={menuFor !== null}
+        onClose={() => setMenuFor(null)}
+        disabled={off}
+        onNotForMe={() => {
+          if (menuFor) notForMe(menuFor);
+        }}
+      />
       <PreferencePicker
         visible={prefs.ask}
         initial={prefs.prefs}

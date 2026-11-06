@@ -240,6 +240,8 @@ interface ToastMessage {
   id: number;
   text: string;
   action?: { label: string; onPress: () => void };
+  /** How long it stays; the default is the 4 s token. "Hidden. Undo" keeps 6 s (TC-6a). */
+  durationMs?: number;
 }
 
 /** The Toast surface on its own, for a toast that must sit inside a modal (A-07 switch failed). */
@@ -254,7 +256,7 @@ export function Toast({ text }: { text: string }) {
 }
 
 const ToastContext = createContext<
-  ((text: string, action?: ToastMessage['action']) => void) | null
+  ((text: string, action?: ToastMessage['action'], durationMs?: number) => void) | null
 >(null);
 
 /**
@@ -264,8 +266,8 @@ const ToastContext = createContext<
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [queue, setQueue] = useState<ToastMessage[]>([]);
   const nextId = useRef(1);
-  const show = useCallback((text: string, action?: ToastMessage['action']) => {
-    setQueue((q) => [...q, { id: nextId.current++, text, action }]);
+  const show = useCallback((text: string, action?: ToastMessage['action'], durationMs?: number) => {
+    setQueue((q) => [...q, { id: nextId.current++, text, action, durationMs }]);
   }, []);
   const current = queue[0];
   const [opacity] = useState(() => new Animated.Value(0));
@@ -285,7 +287,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         duration: motion.colour,
         useNativeDriver: true,
       }).start(() => setQueue((q) => q.slice(1)));
-    }, motion.toast);
+    }, current.durationMs ?? motion.toast);
     return () => clearTimeout(t);
   }, [current, opacity]);
 

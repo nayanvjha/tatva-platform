@@ -28,6 +28,10 @@ import { openCanvasOn } from './CanvasSegments';
 import { BOARDS } from './copy';
 import { DeleteBoardDialog } from './DeleteBoardDialog';
 import { useCanvasSummary } from '@/lib/editor/canvas-summary';
+import { ApiError } from '@/lib/api';
+import { useCommunityEnabled } from '@/lib/community';
+import { boardDetailsApi, DESCRIPTION_MAX } from '@/lib/member-controls';
+import { MEMBER } from '../community/copy';
 import { useReadOnlyBoards } from './MyBoards';
 
 const NAME_MAX = 60;
@@ -73,6 +77,24 @@ export function BoardEditor({ boardId }: { boardId?: string }) {
   const [deleting, setDeleting] = useState(false);
   const pending = useRef<(() => void) | null>(null);
   const done = useRef(false);
+  // TC-6a (D-TC-92): the description, edit mode only, while the community is on. `null` until read.
+  const community = useCommunityEnabled();
+  const describe = editing && community;
+  const [savedDescription, setSavedDescription] = useState<string | null>(null);
+  const [description, setDescription] = useState('');
+  const [descriptionError, setDescriptionError] = useState<string | null>(null);
+  useEffect(() => {
+    if (!boardId || !describe) return;
+    boardDetailsApi.own(boardId, 'B-03').then(
+      (d) => {
+        setSavedDescription(d.description ?? '');
+        setDescription(d.description ?? '');
+      },
+      () => setSavedDescription(null),
+    );
+  }, [boardId, describe]);
+  const descriptionChanged =
+    describe && savedDescription !== null && description.trim() !== savedDescription;
 
   useEffect(() => {
     if (!boardId) return;
@@ -87,7 +109,7 @@ export function BoardEditor({ boardId }: { boardId?: string }) {
   }, [boardId]);
 
   const changed = editing
-    ? !!board && (name !== board.name || room !== board.room_type)
+    ? !!board && (name !== board.name || room !== board.room_type || descriptionChanged)
     : name.trim().length > 0 || room !== null;
   const changedRef = useRef(changed);
   useEffect(() => {
@@ -118,6 +140,7 @@ export function BoardEditor({ boardId }: { boardId?: string }) {
       ? boardsApi.update(boardId, {
           ...(trimmed !== board?.name ? { name: trimmed } : {}),
           ...(room !== board?.room_type ? { room_type: room } : {}),
+          ...(descriptionChanged ? { description: description.trim() } : {}),
         })
       : boardsApi.create(
           { name: trimmed, ...(room ? { room_type: room } : {}) },
@@ -155,6 +178,10 @@ export function BoardEditor({ boardId }: { boardId?: string }) {
             openCanvasOn('boards');
             signedOut(BOARDS.signedOutForm, '/canvas');
           }
+          return;
+        }
+        if (err instanceof ApiError && err.code === 'BLOCKED_TEXT') {
+          setDescriptionError(MEMBER.descriptionBlocked);
           return;
         }
         const p = boardProblemOf(err);
@@ -245,6 +272,23 @@ export function BoardEditor({ boardId }: { boardId?: string }) {
           error={nameError}
           editable={!saving && !readOnly}
         />
+        {describe && savedDescription !== null ? (
+          <TextField
+            label={MEMBER.description}
+            multiline
+            value={description}
+            onChangeText={(v) => {
+              setDescriptionError(null);
+              setDescription(v.slice(0, DESCRIPTION_MAX));
+            }}
+            maxLength={DESCRIPTION_MAX}
+            showCounter
+            counterStyle="of"
+            helper={MEMBER.descriptionHelp}
+            error={descriptionError}
+            editable={!saving && !readOnly}
+          />
+        ) : null}
         <View style={styles.group}>
           <Text variant="label">{BOARDS.room}</Text>
           <FilterChips

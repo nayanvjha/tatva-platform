@@ -9,6 +9,7 @@ import { ExternalMark, RowGroup, ValueChevron } from '@/components/AccountParts'
 import { AiProcessingReview } from '@/components/ai/AiProcessingReview';
 import { ACCOUNT_ROWS } from '@/components/ai/copy';
 import { CanvasPrefsRow } from '@/components/canvas/CanvasPrefsRow';
+import { InterestsRow } from '@/components/community/InterestsRow';
 import { AppBar } from '@/components/AppBar';
 import { Button } from '@/components/Button';
 import { Avatar, ListRow, STATUS, StatusPill, Tag } from '@/components/Display';
@@ -474,6 +475,7 @@ function AccountSettings({ me }: { me: Me }) {
         <RowGroup title="You">
           <ListRow title="Your details" onPress={() => router.push('/account/details')} />
           <CanvasPrefsRow role={me.active_role} />
+          <InterestsRow role={me.active_role} />
           {locality === null ? (
             <ListRow
               title="Add your locality"

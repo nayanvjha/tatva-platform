@@ -26,6 +26,8 @@ export const ROUTE_SCREENS: Readonly<Record<string, string | null>> = {
   'account/details': 'A-09',
   'account/notifications': 'A-19',
   'account/privacy': 'A-18',
+  // TC-6a (D-TC-95): ST-05 Interests.
+  'account/interests': 'ST-05',
   ai: 'AI-01',
   'ai/history': 'AI-10',
   // The link for one AI design lands in AI-10 (A1, D-A1-26).

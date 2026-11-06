@@ -31,6 +31,7 @@ import { BOARDS } from './copy';
 import { useReadOnlyBoards } from './MyBoards';
 import { ListRow } from '../Display';
 import { useSharedCanvasSummary } from '@/lib/editor/canvas-summary';
+import { boardDetailsApi, useBoardDescription } from '@/lib/member-controls';
 
 const cacheKey = (conversationId: string, boardId: string) =>
   `boards:shared:${conversationId}:${boardId}`;
@@ -91,6 +92,12 @@ export function SharedBoardScreen({
 
   // A4 (tatva-boards "B-06 / From conversation", D-A4-15): "View arrangement" when the board has one.
   const arrangement = useSharedCanvasSummary(conversationId, boardId, !preview);
+  // TC-6a (D-TC-92): the owner's preview reads its own description; a recipient the B-06 one.
+  const description = useBoardDescription(`${conversationId}:${boardId}:${preview}`, () =>
+    preview
+      ? boardDetailsApi.own(boardId, 'B-02')
+      : boardDetailsApi.shared(conversationId, boardId),
+  );
 
   // A board in the viewer's own list is theirs: no Report board and no Message.
   useEffect(() => {
@@ -232,6 +239,12 @@ export function SharedBoardScreen({
       <Text variant="title1" accessibilityRole="header">
         {board.name}
       </Text>
+      {/* TC-6a (D-TC-92): the owner's description; nothing when there is none. */}
+      {description ? (
+        <Text variant="body" tone="secondary" testID="board-description">
+          {description}
+        </Text>
+      ) : null}
       {/* TB-6 (D-TB-41): the person it was shared with sees that the AI made it. */}
       {board.tag === 'made_with_ai' ? <AITag /> : null}
       {ownerName ? (
