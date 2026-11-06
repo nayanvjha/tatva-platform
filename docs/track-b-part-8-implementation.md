@@ -44,3 +44,16 @@ Prompts: `TATVA-DOCS/17-BUILD-ROADMAP/phases/TRACK-B-PART-8/`. Plan: `phases/TB8
 - `Findings.tsx`: on an assumption finding (`OVERRIDABLE_RULE_IDS`) a "Change this value for this project" action opens a sheet ("Asked now: N mm", "New value", "Why this room needs it", "Use this value"; reason 10 to 300). Below the findings, "Changed for this project" lists rule, value, reason and "Remove". Regulation and geometry findings have no action; DS-03 and the shared view stay read only. `IsoView.tsx` takes any scene (columns and beams are the engine's grey boxes).
 - testIDs for a walk: `plan-view`, `plan-notch-<corner>`, `plan-column-<id>`, `plan-beam-<id>`, `plan-service-<id>`, `plan-wall-band`, `plan-dim-side-<n>`, `plan-dim-clear-left|right|top|bottom`, `multi-tools`, `multi-count`, `group-note`, `structure-add`, `structure-inspector`, `column-width|depth|x|y`, `beam-offset|width|depth`, `service-position|height`, `room-shape`, `cut-width`, `cut-depth`, `wall-thickness`, `room-shape-summary`, `override-sheet`, `override-current`, `override-value`, `override-reason`, `overrides`, `override-<rule>`, `finding-<rule>`.
 - Tests: new `lib/design-tb8-screens.test.tsx` (12) and `components/design/planGeometry.test.ts` (7); client header assertion added; tb7 test typed to v2. Mobile jest 103 suites, 2,012 tests, all passing; `@tatva/design` 81 (was 80). Mobile typecheck and lint (token lint and eslint) clean; prettier clean on touched files. Not run on a phone or simulator (house rule).
+
+## For phase TB8.4 (6 Nov 2026)
+
+- Contracts set to 0.51.0 at merge (D-TB-67), commit `6e3f359`; OpenAPI adds `DESIGN_SCENE_NEWER` and `DESIGN_OVERRIDE_NOT_ALLOWED`. RESERVATIONS row 0.51.0 MERGED. No migration or seed.
+- Full check on the branch: 39 of 40 tasks; the one miss was `a3-boards.test.tsx` "B-01 / Refresh failed, cached" timing out at 20 s under load. Run alone: 71 of 71 pass. Recorded as a load timeout, not a fault.
+- Merged `--no-ff` as `eb1e4d2` and pushed. CI on `eb1e4d2`: ci success, images success. Staging: api, worker, web, edge and edge-admin all SUCCESS on `eb1e4d2`; healthz 200.
+- EAS update (channel preview, runtime 0.3.0): group `6accc363-2558-4de0-bcf5-2c13d6fbc882`.
+- Staging smoke (test number, no secrets printed), all as expected: v1 save with no header 200; old read schema 1, new read schema 2; v2 save of an L-shaped room with a column and a BED-01 override 200, errors 0, override stamped; old read of that room `scene: null`; old-app save over it 409 `DESIGN_SCENE_NEWER`; RM-01 override 422 `DESIGN_OVERRIDE_NOT_ALLOWED`; adapt as a new app 2 candidates with no GEO-03, as an old app 0 candidates; delete 204, logout 204.
+- Walk: `TATVA-DOCS/17-BUILD-ROADMAP/phases/WALK-TB8.md` (R-401 to R-414), tracker https://claude.ai/artifact/KSq2FqA38WCTugNp89fPci.
+
+## For phase TB8.5 (6 Nov 2026)
+
+- Records: `development-phases.md` row, 05-STATUS TB-8 READY FOR FOUNDER WALK, report 06 TB-8 done note with B18 and B20 updated. Worktree `.wt-track-b` removed; branch `track-b/part-8` kept.
