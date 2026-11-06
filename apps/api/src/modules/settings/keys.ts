@@ -25,7 +25,10 @@ import {
   LibraryMinLongEdgeSetting,
   ModerationSlaHoursSetting,
   IdeasFeedSetting,
+  StudioFacetsSetting,
   StudioFeedSetting,
+  StudioSearchPopularSetting,
+  StudioSearchSetting,
   IdeasRelatedSetting,
   IdeasSearchSetting,
   LegacyVerificationRequirementsSetting,
@@ -123,6 +126,11 @@ export const SETTING = {
   libraryMinLongEdge: { key: 'library.min_long_edge', schema: LibraryMinLongEdgeSetting },
   libraryImport: { key: 'library.import', schema: LibraryImportSetting },
   libraryTwoPerson: { key: 'library.two_person', schema: FeatureSwitchSetting },
+  // Search and discovery (Track C Part 4, TC-4b, seed 024; D-TC-65 to D-TC-69, D-TC-73). Values PROPOSED.
+  studioFacetsFeature: { key: 'features.studio_facets', schema: FeatureSwitchSetting },
+  studioSearch: { key: 'studio.search', schema: StudioSearchSetting },
+  studioSearchPopular: { key: 'studio.search.popular', schema: StudioSearchPopularSetting },
+  studioFacets: { key: 'studio.facets', schema: StudioFacetsSetting },
   // MB-8 AI platform (prompt 09 section 8.3). `ai.limits` and `ai.envelope_paise_month` are absent
   // while OD-08 is open; read them with `getOptional`.
   aiFeatures: { key: 'features.ai', schema: FeatureSwitchSetting },

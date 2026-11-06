@@ -621,3 +621,40 @@ or later, D-TC-37).
   shapes only.
 - `POST /design/projects/{id}/adapt` now answers living-room candidates (D-TB-48); the response
   shape is unchanged.
+
+## 0.48.0 (6 November 2026, Studio find, suggestions, popular and related chips, facets and the category page, Track C TC-4b; version set at merge, D-TC-59)
+
+Search, categories and discovery across the Studio (TC-4b; D-TC-59 to D-TC-74). Version set at merge
+(0.48.0 or later).
+
+- TC4.1 (6 November 2026): new shapes only, no route yet. `ChipKind`, `ChipKey` (`kind:slug`, at most
+  60 characters; refuses numbers, emails, URLs and free text), `ChipRef`, `StudioFindScope`,
+  `StudioFindBody` (optional `q`, `chips` up to 12, `category`, `scope` default `designs`, `cursor`,
+  `limit`; at least one of text, chips or category, rule `empty`), `StudioFindResult` (discriminated by
+  `scope`: `StudioFindDesigns` with `StudioFeedItem` data and `meta.dropped_count`, or
+  `StudioFindPeople` with `ProfessionalCard` data), `StudioSuggestQuery` (1 to 40 letters, combining
+  marks, spaces and hyphens; rule `letters_spaces_hyphens_only`), `StudioSuggestion`,
+  `StudioSuggestList`, `StudioChipList`, `StudioRelatedQuery`, `StudioCategoryPage`,
+  `StudioFacetsQuery`, `FacetBasis`, `StudioFacets`, and the settings `StudioSearchSetting`,
+  `StudioSearchPopularSetting`, `StudioFacetsSetting` (seed 024).
+- Events (D-TC-66, D-TC-71): server `search_chips_used { surface, chip_keys }` (viewer, never
+  forwarded); client `studio_suggest_used`, `studio_popular_used`, `studio_related_used`,
+  `studio_people_opened`, `studio_category_opened { category_id, from }` (entity `category_id`),
+  `studio_facet_applied { kind }`; `studio_search_submitted` gains optional `scope` (schema version 2;
+  earlier builds' events still pass).
+- `COMMUNITY_SCREENS` gains `ST-04` (Category page).
+- TC4.2 (6 November 2026): `POST /studio/find` (body `StudioFindBody`, answer `StudioFindResult`;
+  cursor scope `studio_find`, bound to scope, filters and text; 400 `VALIDATION_FAILED` rule `empty`,
+  `INVALID_CURSOR` for a cursor from another route or scope) and `GET /studio/categories/{slug}`
+  (`StudioCategoryPage`; 404 `NOT_FOUND` for an unknown, malformed, draft or inactive slug), both in
+  the OpenAPI document. `POST /studio/search` keeps its shape; its results widen for a room word to
+  designs filed in the one-room Studio category for that room (D-TC-62, C-BL-03).
+- TC4.3 (6 November 2026): `GET /studio/search/suggest` (`StudioSuggestQuery`, answer
+  `StudioSuggestList`), `GET /studio/search/popular` and `GET /studio/search/related`
+  (`StudioRelatedQuery`; both answer `StudioChipList`), all in the OpenAPI document. Related answers
+  400 `VALIDATION_FAILED` (rule `unknown`) for a well-formed key the dictionary does not know.
+- TC4.4 (6 November 2026): `GET /studio/facets` (`StudioFacetsQuery`, answer `StudioFacets`; 404
+  while `features.studio_facets` is off, 400 for an unknown category), in the OpenAPI document. With
+  the switch on, material and colour family chips sent to `POST /studio/find` filter instead of
+  joining the text; the request and answer shapes are unchanged.
+- Unchanged (D-FO-06): every existing response shape, including `StudioSearchResult` and `Chip`.

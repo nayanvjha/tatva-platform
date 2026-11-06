@@ -8,8 +8,10 @@ import type {
 } from '@tatva/contracts';
 import {
   buildSearchDictionary,
+  chipKey,
   extractChips,
   SEARCH_CAPS,
+  type ChipRef,
   type DictionaryEntry,
 } from '@tatva/core';
 import type { DbHandle } from '@tatva/db';
@@ -19,6 +21,7 @@ import {
   ServerEventsService,
   type ServerEventActor,
 } from '../../common/analytics/server-events.service';
+import type { Tx } from '../../common/database/transaction';
 import { ApiError } from '../../common/errors/api-error';
 import {
   decodeCursor,
@@ -115,12 +118,14 @@ export class IdeasSearchService {
       // MB-7 (21/12 M-02): the first page only; counts, never the text.
       const who: ServerEventActor =
         actor?.kind === 'user' ? { userId: actor.userId, role: actor.activeRole } : { guest: true };
-      await this.db.db.transaction((tx) =>
-        this.events.write(tx, who, 'ideas_search_results', {
+      // TC-4b (D-TC-66): the chip keys too, in the same transaction; never the text.
+      await this.db.db.transaction(async (tx) => {
+        await this.events.write(tx, who, 'ideas_search_results', {
           result_count: page.meta.result_count,
           chip_count: extraction.chips.length,
-        }),
-      );
+        });
+        await this.chipsUsed(tx, who, 'ideas', extraction.chips);
+      });
     }
     return {
       ...page,
@@ -245,6 +250,21 @@ export class IdeasSearchService {
         result_count: Number(rows[0]?.total ?? 0),
       },
     };
+  }
+
+  /**
+   * `search_chips_used` (TC-4b, D-TC-66): the chip keys a first page used, for J-37's popular and
+   * related chips. Nothing is written for a search without chips.
+   */
+  async chipsUsed(
+    tx: Tx,
+    who: ServerEventActor,
+    surface: 'ideas' | 'studio',
+    chips: readonly ChipRef[],
+  ): Promise<void> {
+    const keys = [...new Set(chips.map(chipKey))].slice(0, SEARCH_CAPS.chips);
+    if (keys.length === 0) return;
+    await this.events.write(tx, who, 'search_chips_used', { surface, chip_keys: keys });
   }
 
   private position(pos: { k: (string | number | null)[]; id: string }): SearchPosition {

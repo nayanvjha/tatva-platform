@@ -2,18 +2,31 @@ import { Inject, Injectable } from '@nestjs/common';
 import type {
   LibraryDesign,
   LibraryDesignDetail,
+  ProfessionalList,
   StudioCategoryList,
+  StudioCategoryPage,
   StudioDesign,
   StudioDesignDetail,
   StudioDesignList,
   StudioDesignsQuery,
   StudioFeedItem,
   StudioFeedList,
+  StudioFindBody,
+  StudioFindDesigns,
+  StudioFindPeople,
   StudioSearchBody,
   StudioSearchResult,
   StudioStatus,
 } from '@tatva/contracts';
-import { extractChips, SEARCH_CAPS } from '@tatva/core';
+import {
+  chipKey,
+  chipKindCap,
+  dictionaryChips,
+  extractChips,
+  phraseForm,
+  SEARCH_CAPS,
+  type SearchChip,
+} from '@tatva/core';
 import { sql, type SQL } from 'drizzle-orm';
 import type { DbHandle } from '@tatva/db';
 import type { Actor } from '../../common/access/access.guard';
@@ -27,23 +40,29 @@ import { ENV, type Env } from '../../config/env';
 import { DB } from '../../infra/infra.module';
 import { familyName, hexToLab } from '../boards/palette';
 import { colourFamilies } from '../boards/views';
+import { DiscoveryService } from '../discovery/discovery.service';
 import { FEED_WORK_MEM } from '../ideas/ideas.query';
 import { IdeasSearchService } from '../ideas/ideas-search.service';
 import { IdeasService } from '../ideas/ideas.service';
 import { LibraryReader } from '../library/library-reader';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
+import { facetPredicate } from './facets.query';
+import { FacetsService } from './facets.service';
 import type { IdeaRow } from '../ideas/ideas.query';
 import {
   designsForPhotosQuery,
   type DesignForPhotoRow,
   studioCategoriesQuery,
   studioCategoryExistsQuery,
+  studioCategoryPageQuery,
   studioDetailQuery,
   studioFeedQuery,
+  studioFindQuery,
   studioIdeaDesignsQuery,
   studioMixedPageQuery,
   studioSearchQuery,
+  type FindRow,
   type MixedRow,
   type StudioDetailRow,
   type StudioSearchPosition,
@@ -69,6 +88,8 @@ export class StudioService {
     private readonly events: ServerEventsService,
     private readonly ideaSearch: IdeasSearchService,
     private readonly library: LibraryReader,
+    private readonly discovery: DiscoveryService,
+    private readonly facets: FacetsService,
   ) {
     this.cursorKey = env.DISCOVERY_CURSOR_KEY
       ? Buffer.from(env.DISCOVERY_CURSOR_KEY, 'base64')
@@ -254,24 +275,7 @@ export class StudioService {
     const rows = await this.readRows<MixedRow>(
       studioMixedPageQuery(filters, viewer, library, after, limit, exclude),
     );
-    const page = rows.slice(0, limit);
-    const ideaIds = page.filter((r) => r.kind === 'idea').map((r) => r.design_id);
-    const libraryIds = page.filter((r) => r.kind === 'library').map((r) => r.design_id);
-    const ideaRows =
-      ideaIds.length > 0
-        ? await this.readRows<StudioRow>(studioIdeaDesignsQuery(ideaIds, viewer))
-        : [];
-    const ideas = new Map(ideaRows.map((r) => [r.design_id, this.toDesign(r)]));
-    const libraries: Map<string, LibraryDesign> = await this.library.designs(libraryIds);
-    // A design that left between the two reads is dropped, never shown half-shaped.
-    const items = page.flatMap((r): StudioFeedItem[] => {
-      if (r.kind === 'idea') {
-        const design = ideas.get(r.design_id);
-        return design ? [{ kind: 'idea_design', design }] : [];
-      }
-      const design = libraries.get(r.design_id);
-      return design ? [{ kind: 'library_design', design }] : [];
-    });
+    const items = await this.shape(rows.slice(0, limit), viewer);
     return { rows, items };
   }
 
@@ -344,12 +348,14 @@ export class StudioService {
     if (!body.cursor) {
       const who: ServerEventActor =
         actor?.kind === 'user' ? { userId: actor.userId, role: actor.activeRole } : { guest: true };
-      await this.db.db.transaction((tx) =>
-        this.events.write(tx, who, 'studio_search_results', {
+      // TC-4b (D-TC-66): the chip keys too, in the same transaction; never the text.
+      await this.db.db.transaction(async (tx) => {
+        await this.events.write(tx, who, 'studio_search_results', {
           result_count: resultCount,
           chip_count: extraction.chips.length,
-        }),
-      );
+        });
+        await this.ideaSearch.chipsUsed(tx, who, 'studio', extraction.chips);
+      });
     }
     return {
       data: page.map((r) => this.toDesign(r)),
@@ -360,6 +366,206 @@ export class StudioService {
         result_count: resultCount,
         truncated: false,
       },
+    };
+  }
+
+  /**
+   * `POST /studio/find` (TC-4b, D-TC-60 to D-TC-64): one search over idea and library designs with
+   * chips, or verified professionals by business name (`scope: 'people'`). The designs scope folds
+   * the text's chips and the sent chips (re-validated against the dictionary, unknown ones dropped
+   * and counted) into filters under the search caps; tag chips join the text by name. The cursor
+   * scope is `studio_find`, bound to the scope, filters and text. The text is never logged.
+   */
+  async find(
+    actor: Actor | undefined,
+    body: StudioFindBody,
+  ): Promise<StudioFindDesigns | StudioFindPeople> {
+    await this.assertOn();
+    if (body.scope === 'people') return this.findPeople(actor, body);
+    const key = this.cursorKey;
+    if (!key) throw new ApiError('SERVICE_UNAVAILABLE');
+    const dictionary = await this.ideaSearch.loadDictionary();
+    const extraction = body.q ? extractChips(body.q, dictionary) : null;
+    if (body.category) await this.assertCategory(body.category, 'category');
+
+    // Sent chips first (the set the member built), then the text's chips; a chip appears once and
+    // one past its cap goes back to the text by name, as extractChips does (D-TC-61).
+    const known = dictionaryChips(dictionary);
+    let dropped = 0;
+    const sent: SearchChip[] = [];
+    for (const ref of body.chips ?? []) {
+      const chip = known.get(chipKey(ref));
+      if (chip) sent.push(chip);
+      else dropped += 1;
+    }
+    const chips: SearchChip[] = [];
+    const overflow: string[] = [];
+    for (const chip of [...sent, ...(extraction?.chips ?? [])]) {
+      if (chips.some((c) => c.kind === chip.kind && c.slug === chip.slug)) continue;
+      const sameKind = chips.filter((c) => c.kind === chip.kind).length;
+      if (chips.length < SEARCH_CAPS.chips && sameKind < chipKindCap(chip.kind)) chips.push(chip);
+      else overflow.push(phraseForm(chip.label));
+    }
+    const of = (kind: SearchChip['kind']) =>
+      chips.filter((c) => c.kind === kind).map((c) => c.slug);
+    const unique = <T extends string>(v: readonly T[]) => [...new Set(v)].sort();
+    const filters: StudioFilters = {
+      category: body.category ?? null,
+      rooms: unique(of('room') as StudioFilters['rooms'][number][]),
+      styles: unique(of('style')),
+      trade: of('trade')[0] ?? null,
+      localities: unique(of('area')),
+    };
+    // Tag chips join the text by name, in chip order, as Studio search does; while
+    // `features.studio_facets` is on, material and colour chips filter instead (TC4.4, D-TC-69).
+    const facets = await this.facets.resolve(chips);
+    const facetKinds = facets.on ? ['material', 'colour_family'] : [];
+    const tagNames = chips
+      .filter((c) => !['room', 'style', 'trade', 'area', ...facetKinds].includes(c.kind))
+      .map((c) => phraseForm(c.label));
+    const residual = [extraction?.residual ?? '', ...overflow]
+      .filter(Boolean)
+      .join(' ')
+      .slice(0, 100)
+      .trim();
+    const text = [residual, ...tagNames].filter(Boolean).join(' ').slice(0, 100).trim();
+
+    const hash = inputHash({
+      scope: 'studio_find',
+      s: 'designs',
+      f: filters,
+      t: text,
+      ...(facets.filter ? { x: facets.filter } : {}),
+    });
+    let after: StudioSearchPosition | null = null;
+    if (body.cursor) {
+      const pos = decodeCursor(key, body.cursor, hash);
+      const [score, publishedAt] = pos.k;
+      if (typeof score !== 'string' || typeof publishedAt !== 'string') {
+        throw new ApiError('INVALID_CURSOR');
+      }
+      after = { score, publishedAt, id: pos.id };
+    }
+    const [cfg, feed] = await Promise.all([
+      this.settings.get(SETTING.ideasSearch.key, SETTING.ideasSearch.schema),
+      this.settings.get(SETTING.studioFeed.key, SETTING.studioFeed.schema),
+    ]);
+    const limit = body.limit ?? feed.page_size;
+    const viewer = actor?.kind === 'user' ? actor.userId : null;
+    // Library designs carry no style, trade or area: any such chip leaves them out (D-TC-63).
+    const library =
+      filters.styles.length > 0 || filters.trade || (filters.localities ?? []).length > 0
+        ? null
+        : this.library.search(
+            { category: filters.category, rooms: filters.rooms },
+            text,
+            facets.filter ? (file, column) => facetPredicate(facets.filter, file, column) : null,
+          );
+    const rows = await this.ideaSearch.read(cfg.statement_timeout_ms, async (tx) => {
+      if (text) {
+        await tx.execute(sql`SELECT set_config('pg_trgm.word_similarity_threshold', ${String(cfg.word_similarity_threshold)}, true),
+                                    set_config('pg_trgm.similarity_threshold', ${String(cfg.similarity_threshold)}, true)`);
+      }
+      return (await tx.execute(
+        studioFindQuery(filters, viewer, library, text, after, limit, facets.filter),
+      )) as unknown as FindRow[];
+    });
+    const page = rows.slice(0, limit);
+    const items = await this.shape(page, viewer);
+    const last = page.at(-1);
+    const next =
+      rows.length > limit && last
+        ? encodeCursor(
+            key,
+            { k: [last.score_k, last.design_published_k], id: last.design_id },
+            hash,
+          )
+        : null;
+    const resultCount = Number(rows[0]?.total ?? 0);
+    if (!body.cursor) {
+      const who: ServerEventActor =
+        actor?.kind === 'user' ? { userId: actor.userId, role: actor.activeRole } : { guest: true };
+      await this.db.db.transaction(async (tx) => {
+        await this.events.write(tx, who, 'studio_search_results', {
+          result_count: resultCount,
+          chip_count: chips.length,
+        });
+        await this.ideaSearch.chipsUsed(tx, who, 'studio', chips);
+      });
+    }
+    return {
+      scope: 'designs',
+      data: items,
+      next_cursor: next,
+      meta: {
+        interpreted: chips,
+        residual,
+        result_count: resultCount,
+        truncated: false,
+        dropped_count: dropped,
+      },
+    };
+  }
+
+  /**
+   * The people scope (D-TC-64): the residual text (chips taken out) goes to Discovery's own search,
+   * which applies the public scope, blocks both ways and writes its own events. Under 2 characters
+   * the answer is an empty page and Discovery is not called. Chips and category are ignored.
+   */
+  private async findPeople(
+    actor: Actor | undefined,
+    body: StudioFindBody,
+  ): Promise<StudioFindPeople> {
+    const residual = body.q
+      ? extractChips(body.q, await this.ideaSearch.loadDictionary()).residual
+      : '';
+    if (residual.length < 2) return { scope: 'people', data: [], next_cursor: null };
+    const list = (await this.discovery.search(actor, {
+      q: residual,
+      ...(body.cursor ? { cursor: body.cursor } : {}),
+      ...(body.limit ? { limit: body.limit } : {}),
+    })) as ProfessionalList;
+    return { scope: 'people', data: list.data, next_cursor: list.next_cursor };
+  }
+
+  /** A page of mixed rows shaped by kind, exactly as the Studio feed shapes them. */
+  private async shape(page: readonly MixedRow[], viewer: string | null): Promise<StudioFeedItem[]> {
+    const ideaIds = page.filter((r) => r.kind === 'idea').map((r) => r.design_id);
+    const libraryIds = page.filter((r) => r.kind === 'library').map((r) => r.design_id);
+    const ideaRows =
+      ideaIds.length > 0
+        ? await this.readRows<StudioRow>(studioIdeaDesignsQuery(ideaIds, viewer))
+        : [];
+    const ideas = new Map(ideaRows.map((r) => [r.design_id, this.toDesign(r)]));
+    const libraries: Map<string, LibraryDesign> = await this.library.designs(libraryIds);
+    // A design that left between the two reads is dropped, never shown half-shaped.
+    return page.flatMap((r): StudioFeedItem[] => {
+      if (r.kind === 'idea') {
+        const design = ideas.get(r.design_id);
+        return design ? [{ kind: 'idea_design', design }] : [];
+      }
+      const design = libraries.get(r.design_id);
+      return design ? [{ kind: 'library_design', design }] : [];
+    });
+  }
+
+  /** `GET /studio/categories/:slug` (ST-04, D-TC-68): an active category with its rooms, or 404. */
+  async categoryPage(slug: string): Promise<StudioCategoryPage> {
+    await this.assertOn();
+    const [row] = (await this.db.db.execute(studioCategoryPageQuery(slug))) as unknown as {
+      id: string;
+      slug: string;
+      name: string;
+      descriptor: string | null;
+      rooms: StudioCategoryPage['rooms'];
+    }[];
+    if (!row) throw new ApiError('NOT_FOUND');
+    return {
+      id: row.id,
+      slug: row.slug,
+      name: row.name,
+      descriptor: row.descriptor,
+      rooms: row.rooms,
     };
   }
 

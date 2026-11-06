@@ -157,7 +157,8 @@ describe('community screen ids', () => {
       expect(ScreenId.safeParse(id).success, id).toBe(true);
       expect(id.startsWith('DS-')).toBe(false);
     }
-    expect(Object.keys(COMMUNITY_SCREENS)).toHaveLength(14);
+    expect(Object.keys(COMMUNITY_SCREENS)).toHaveLength(15);
+    expect(COMMUNITY_SCREENS['ST-04']).toBe('Category page');
   });
 });
 

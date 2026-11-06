@@ -1,15 +1,23 @@
 import {
   LibraryDesignDetail,
   StudioCategoryList,
+  StudioCategoryPage,
+  StudioChipList,
+  StudioFacets,
+  StudioFindResult,
+  StudioSuggestList,
   StudioDesignDetail,
   StudioDesignList,
   StudioFeedList,
   StudioSearchResult,
   StudioStatus,
+  type ChipRef,
   type RoomType,
   type StudioFeedItem,
+  type StudioFindScope,
   type StudioSearchFilters,
 } from '@tatva/contracts';
+import { chipKey } from '@tatva/core';
 import { useEffect, useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
 import { api, NetworkError } from './api';
@@ -59,6 +67,39 @@ export function studioItemHref(item: StudioFeedItem): string {
     : `/studio/${enc(item.design.id)}`;
 }
 
+/** ST-04's route for a Studio category (D-TC-68); deep link `tatva://studio/category/{slug}`. */
+export function studioCategoryHref(slug: string): string {
+  return `/studio/category/${enc(slug)}`;
+}
+
+/** What ST-03 asks `POST /studio/find` (TC-4b, D-TC-60): the text stays in the body. */
+export interface StudioFindAsk {
+  q?: string;
+  chips: readonly ChipRef[];
+  category: string | null;
+  scope: StudioFindScope;
+}
+
+/** The body for `POST /studio/find`: chips as `{ kind, slug }` only, never their labels. */
+export function studioFindBody(ask: StudioFindAsk, cursor?: string | null, limit = 20) {
+  return {
+    ...(ask.q ? { q: ask.q } : {}),
+    ...(ask.chips.length > 0
+      ? { chips: ask.chips.map((c) => ({ kind: c.kind, slug: c.slug })) }
+      : {}),
+    ...(ask.category ? { category: ask.category } : {}),
+    scope: ask.scope,
+    limit,
+    ...(cursor ? { cursor } : {}),
+  };
+}
+
+/**
+ * Suggest's `q` (D-TC-65): letters, combining marks, spaces and hyphens, 1 to 40 characters, so no
+ * phone number can ever reach a URL. Anything else asks nothing.
+ */
+export const SUGGEST_TEXT = /^[\p{L}\p{M} -]{1,40}$/u;
+
 export const studioApi = {
   status: () => api.request('/studio/status', { schema: StudioStatus }),
   categories: () =>
@@ -90,6 +131,47 @@ export const studioApi = {
         ...(cursor ? { cursor } : {}),
       },
       schema: StudioSearchResult,
+      screenId: 'ST-03',
+    }),
+  /** ST-03 (TC-4b, D-TC-60): both design kinds or people; the text only in the POST body. */
+  find: (ask: StudioFindAsk, cursor?: string | null, limit = 20) =>
+    api.request('/studio/find', {
+      method: 'POST',
+      body: studioFindBody(ask, cursor, limit),
+      schema: StudioFindResult,
+      screenId: 'ST-03',
+    }),
+  /** Suggestions from Tatva's own word lists (D-TC-65); `q` is letters only (`SUGGEST_TEXT`). */
+  suggest: (q: string) =>
+    api.request(`/studio/search/suggest?q=${enc(q)}`, {
+      schema: StudioSuggestList,
+      screenId: 'ST-03',
+    }),
+  /** Popular search chips (D-TC-66): chip keys and labels, never counts or text. */
+  popular: () =>
+    api.request('/studio/search/popular', { schema: StudioChipList, screenId: 'ST-03' }),
+  /** Chips searched together with these (D-TC-67); dictionary keys in the query, never text. */
+  related: (chips: readonly ChipRef[]) =>
+    api.request(
+      `/studio/search/related?${chips.map((c) => `chips=${enc(chipKey(c))}`).join('&')}`,
+      { schema: StudioChipList, screenId: 'ST-03' },
+    ),
+  /** ST-04's header (D-TC-68): id, name, descriptor and rooms; 404 for an unknown category. */
+  categoryPage: (slug: string) =>
+    api.request(`/studio/categories/${enc(slug)}`, {
+      schema: StudioCategoryPage,
+      screenId: 'ST-04',
+    }),
+  /** ST-04's feed: the existing mixed feed with the category fixed (D-TC-68). */
+  categoryFeed: (query: StudioQuery, cursor?: string | null, limit?: number) =>
+    api.request(studioFeedPath(query, cursor, limit), {
+      schema: StudioFeedList,
+      screenId: 'ST-04',
+    }),
+  /** Material and colour facets (D-TC-69); 404 while `features.studio_facets` is off. */
+  facets: (category?: string | null) =>
+    api.request(`/studio/facets${category ? `?category=${enc(category)}` : ''}`, {
+      schema: StudioFacets,
       screenId: 'ST-03',
     }),
 };

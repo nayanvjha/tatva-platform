@@ -189,6 +189,32 @@ describe('Studio search (TC2.3)', () => {
     expect(JSON.stringify(rows.map((r) => r.props))).not.toMatch(/teak/);
   });
 
+  it('7b. writes the chip keys of a first page once, never the text (TC4.1, D-TC-66)', async () => {
+    const chipRows = () =>
+      h.db.sql<{ props: Record<string, unknown>; user_id: string | null }[]>`
+        SELECT props, user_id FROM analytics_events
+         WHERE name = 'search_chips_used' AND props ->> 'surface' = 'studio' ORDER BY id`;
+    const before = (await chipRows()).length;
+    const first = StudioSearchResult.parse(
+      (await search({ q: 'teak in the pooja room', limit: 1 }).expect(200)).body,
+    );
+    const again = StudioSearchResult.parse(
+      (await search({ q: 'teak', limit: 1 }).expect(200)).body,
+    );
+    await search({ q: 'teak', limit: 1, cursor: again.next_cursor }).expect(200);
+    await search({ q: 'courtyard' }).expect(200);
+    expect(first.meta.interpreted.map((c) => `${c.kind}:${c.slug}`)).toEqual([
+      'material:teak',
+      'room:pooja',
+    ]);
+    const rows = (await chipRows()).slice(before);
+    expect(rows).toEqual([
+      { props: { surface: 'studio', chip_keys: ['material:teak', 'room:pooja'] }, user_id: null },
+      { props: { surface: 'studio', chip_keys: ['material:teak'] }, user_id: null },
+    ]);
+    expect(JSON.stringify(rows)).not.toMatch(/courtyard/);
+  });
+
   it('8. refuses phone numbers, too short and too long text', async () => {
     expect(errorOf((await search({ q: 'call 9876543210' }).expect(400)).body).code).toBe(
       'VALIDATION_FAILED',

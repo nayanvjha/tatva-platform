@@ -59,6 +59,54 @@ export interface ChipExtraction {
 
 export const SEARCH_CAPS = { rooms: 13, styles: 2, trades: 1, areas: 5, chips: 12 } as const;
 
+// ---------------------------------------------------------------------------------------------
+// Chip keys (Track C Part 4, D-TC-61): a chip travels as `{ kind, slug }` and is stored or sent in
+// events as `kind:slug`. The pattern refuses digits-only values, phone numbers, emails, URLs and
+// free text: every key needs a known kind, a colon and a lower-case slug.
+// ---------------------------------------------------------------------------------------------
+
+export const CHIP_KINDS: readonly ChipKind[] = [
+  'room',
+  'style',
+  'trade',
+  'area',
+  'material',
+  'furniture',
+  'lighting',
+  'feature',
+  'theme',
+  'colour_family',
+];
+
+/** A chip as the app sends it and the server re-validates it (no label, no source). */
+export interface ChipRef {
+  kind: ChipKind;
+  slug: string;
+}
+
+export const CHIP_SLUG_PATTERN = /^[a-z0-9]+([_-][a-z0-9]+)*$/;
+export const CHIP_SLUG_MAX = 50;
+export const CHIP_KEY_PATTERN =
+  /^(room|style|trade|area|material|furniture|lighting|feature|theme|colour_family):[a-z0-9]+([_-][a-z0-9]+)*$/;
+export const CHIP_KEY_MAX = 60;
+
+/** `kind:slug`. */
+export function chipKey(chip: ChipRef): string {
+  return `${chip.kind}:${chip.slug}`;
+}
+
+/** True for a well-formed chip key (it may still name nothing in the dictionary). */
+export function isChipKey(key: string): boolean {
+  return key.length <= CHIP_KEY_MAX && CHIP_KEY_PATTERN.test(key);
+}
+
+/** The chip a key names, or null when the key is malformed. */
+export function parseChipKey(key: string): ChipRef | null {
+  if (!isChipKey(key)) return null;
+  const at = key.indexOf(':');
+  return { kind: key.slice(0, at) as ChipKind, slug: key.slice(at + 1) };
+}
+
 const PRIORITY: Record<ChipKind, number> = {
   room: 0,
   style: 1,
@@ -142,6 +190,22 @@ export function buildSearchDictionary(
     }
   }
   return map;
+}
+
+/**
+ * Every chip a dictionary can produce, by key (`kind:slug`), with its canonical label (Track C Part
+ * 4, D-TC-61): how the server re-validates chips the app sends. A chip absent here is unknown or
+ * inactive and is dropped.
+ */
+export function dictionaryChips(dictionary: Map<string, Candidate[]>): Map<string, SearchChip> {
+  const out = new Map<string, SearchChip>();
+  for (const cands of dictionary.values()) {
+    for (const { chip } of cands) {
+      const key = `${chip.kind}:${chip.slug}`;
+      if (!out.has(key)) out.set(key, { ...chip, source: 'exact' });
+    }
+  }
+  return out;
 }
 
 /** Splits normalised search text into chips and the text left for trigram matching. */

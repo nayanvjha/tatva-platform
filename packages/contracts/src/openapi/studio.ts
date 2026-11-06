@@ -5,8 +5,17 @@ import {
   StudioDesignDetail,
   StudioDesignList,
   StudioDesignsQuery,
+  StudioCategoryPage,
+  StudioFacets,
+  StudioFacetsQuery,
   StudioFeedList,
+  StudioFindBody,
+  StudioFindResult,
+  StudioChipList,
+  StudioRelatedQuery,
   StudioSearchBody,
+  StudioSuggestList,
+  StudioSuggestQuery,
   StudioSearchResult,
   StudioStatus,
 } from '../studio';
@@ -145,6 +154,114 @@ export function registerStudio(registry: OpenAPIRegistry, { error, requestIdHead
       404: error(
         'STUDIO_DESIGN_NOT_FOUND (unknown, unpublished, expired, unlicensed or switched off), or Studio off',
       ),
+      429: error('RATE_LIMITED'),
+    },
+  });
+
+  // TC-4b (D-TC-60, D-TC-68): one search over both design kinds and people; the category page.
+  const findResult = registry.register('StudioFindResult', StudioFindResult);
+  registry.registerPath({
+    method: 'post',
+    path: '/studio/find',
+    operationId: 'findStudio',
+    summary:
+      'Search idea and library designs with chips, or verified professionals by business name (ST-03); the text only in the body',
+    tags: ['Studio'],
+    security: optional,
+    request: { body: { content: { 'application/json': { schema: StudioFindBody } } } },
+    responses: {
+      200: ok('Designs or people, by scope', findResult),
+      400: error(
+        'VALIDATION_FAILED (empty, length, six or more digits, unknown category), INVALID_CURSOR (including a cursor from another route or scope)',
+      ),
+      404: error('Studio off'),
+      429: error('RATE_LIMITED (guest per IP, member per minute, as Ideas search)'),
+      503: error('SERVICE_UNAVAILABLE (the search took too long; Retry-After)'),
+    },
+  });
+
+  const categoryPage = registry.register('StudioCategoryPage', StudioCategoryPage);
+  registry.registerPath({
+    method: 'get',
+    path: '/studio/categories/{slug}',
+    operationId: 'getStudioCategory',
+    summary:
+      'One active Studio category with its rooms (ST-04); its designs come from /studio/feed',
+    tags: ['Studio'],
+    security: optional,
+    request: { params: z.object({ slug: z.string() }) },
+    responses: {
+      200: ok('The category', categoryPage),
+      404: error('NOT_FOUND (unknown, draft or inactive category), or Studio off'),
+      429: error('RATE_LIMITED'),
+    },
+  });
+
+  // TC4.3 (D-TC-65 to D-TC-67): suggestions from Tatva's word lists; popular and related as chips.
+  const suggestList = registry.register('StudioSuggestList', StudioSuggestList);
+  const chipList = registry.register('StudioChipList', StudioChipList);
+  registry.registerPath({
+    method: 'get',
+    path: '/studio/search/suggest',
+    operationId: 'suggestStudioSearch',
+    summary:
+      'Up to 8 suggestions from the search dictionary, room names and Studio categories (ST-03); letters, spaces and hyphens only',
+    tags: ['Studio'],
+    security: optional,
+    request: { query: StudioSuggestQuery },
+    responses: {
+      200: ok('Suggestions', suggestList),
+      400: error('VALIDATION_FAILED (empty, over 40 characters, a digit or a symbol)'),
+      404: error('Studio off'),
+      429: error('RATE_LIMITED (guest 120 per minute per IP, member 240; PROPOSED)'),
+    },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/studio/search/popular',
+    operationId: 'listStudioPopularSearches',
+    summary: 'Popular Studio searches as chips, precomputed nightly; never counts, never text',
+    tags: ['Studio'],
+    security: optional,
+    responses: {
+      200: ok('Chips (empty hides the row)', chipList),
+      404: error('Studio off'),
+      429: error('RATE_LIMITED'),
+    },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/studio/search/related',
+    operationId: 'listStudioRelatedSearches',
+    summary: 'Chips searched together with the given chips (1 to 12 keys); empty hides the row',
+    tags: ['Studio'],
+    security: optional,
+    request: { query: StudioRelatedQuery },
+    responses: {
+      200: ok('Chips', chipList),
+      400: error(
+        'VALIDATION_FAILED (no key, a malformed key or a key the dictionary does not know)',
+      ),
+      404: error('Studio off'),
+      429: error('RATE_LIMITED'),
+    },
+  });
+
+  // TC4.4 (D-TC-69): material and colour facets behind features.studio_facets.
+  const facets = registry.register('StudioFacets', StudioFacets);
+  registry.registerPath({
+    method: 'get',
+    path: '/studio/facets',
+    operationId: 'listStudioFacets',
+    summary:
+      'Material and colour options among eligible designs, each with its basis (tagged, mentioned or measured); never from a model guess',
+    tags: ['Studio'],
+    security: optional,
+    request: { query: StudioFacetsQuery },
+    responses: {
+      200: ok('Facet groups (an empty group is omitted)', facets),
+      400: error('VALIDATION_FAILED (unknown category)'),
+      404: error('Studio off, or features.studio_facets off'),
       429: error('RATE_LIMITED'),
     },
   });

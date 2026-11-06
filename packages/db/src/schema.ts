@@ -1534,6 +1534,8 @@ export const M14_LIBRARY_TABLES = [
   'library_assets',
   'library_asset_events',
 ] as const;
+/** 0032 search aids and facets (Track C Part 4, D-TC-67, D-TC-69); declared at the end of this file. */
+export const M15_SEARCH_TABLES = ['search_chip_pairs', 'file_colour_families'] as const;
 
 export const designVisibility = pgEnum('design_visibility', ['private', 'link']);
 
@@ -1603,6 +1605,7 @@ export const ALL_TABLES = [
   ...M13_STUDIO_TABLES,
   ...M13_DESIGN_TABLES,
   ...M14_LIBRARY_TABLES,
+  ...M15_SEARCH_TABLES,
 ] as const;
 
 // ---------------------------------------------------------------------------------------------
@@ -1903,3 +1906,36 @@ export const libraryAssetEvents = pgTable('library_asset_events', {
   details: jsonb('details'),
   createdAt: tstz('created_at').notNull().defaultNow(),
 });
+
+// ---------------------------------------------------------------------------------------------
+// 0032 search aids and facets (Track C Part 4, TC-4b; D-TC-67, D-TC-69)
+// ---------------------------------------------------------------------------------------------
+
+/** Chips searched together, rebuilt by J-37 from `search_chips_used`; chip keys only, never text. */
+export const searchChipPairs = pgTable(
+  'search_chip_pairs',
+  {
+    chipA: text('chip_a').notNull(),
+    chipB: text('chip_b').notNull(),
+    count: integer('count').notNull(),
+    windowStart: date('window_start').notNull(),
+    computedAt: tstz('computed_at').notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.chipA, t.chipB] })],
+);
+
+/** Colour families measured from a file's dominant colours by J-38; never a tag (D-TC-69). */
+export const fileColourFamilies = pgTable(
+  'file_colour_families',
+  {
+    fileId: uuid('file_id')
+      .notNull()
+      .references(() => files.id, { onDelete: 'cascade' }),
+    tagId: uuid('tag_id')
+      .notNull()
+      .references(() => tags.id, { onDelete: 'cascade' }),
+    share: real('share').notNull(),
+    computedAt: tstz('computed_at').notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.fileId, t.tagId] })],
+);

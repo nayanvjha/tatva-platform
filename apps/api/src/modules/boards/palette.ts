@@ -1,4 +1,5 @@
 import type { Swatch } from '@tatva/contracts';
+import { deltaE, familyName, hexToLab, type ColourFamily, type Lab } from '@tatva/core';
 
 /**
  * The B-02 palette strip (prompt 04 MB-3-T08; prompt 61 B-02): colours stored by J-12 in
@@ -14,45 +15,10 @@ export interface WeightedColour {
   weight: number;
 }
 
-export interface ColourFamily {
-  name: string;
-  lab: [number, number, number];
-}
-
-type Lab = [number, number, number];
+// The colour maths lives in core since Track C Part 4 (D-TC-69); re-exported for the boards module.
+export { deltaE, familyName, hexToLab, type ColourFamily } from '@tatva/core';
 
 const HEX = /^#[0-9a-f]{6}$/;
-
-/** sRGB hex (lower case, `#rrggbb`) to CIELAB under D65. */
-export function hexToLab(hex: string): Lab {
-  const channel = (i: number) => {
-    const c = parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16) / 255;
-    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-  };
-  const [r, g, b] = [channel(0), channel(1), channel(2)];
-  const x = (r * 0.4124 + g * 0.3576 + b * 0.1805) / 0.95047;
-  const y = r * 0.2126 + g * 0.7152 + b * 0.0722;
-  const z = (r * 0.0193 + g * 0.1192 + b * 0.9505) / 1.08883;
-  const f = (t: number) => (t > 216 / 24389 ? Math.cbrt(t) : ((24389 / 27) * t + 16) / 116);
-  const [fx, fy, fz] = [f(x), f(y), f(z)];
-  return [116 * fy - 16, 500 * (fx - fy), 200 * (fy - fz)];
-}
-
-export const deltaE = (a: Lab, b: Lab) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
-
-/** The nearest family name, or "Colour" when the vocabulary is empty. */
-export function familyName(lab: Lab, families: readonly ColourFamily[]): string {
-  let best: ColourFamily | null = null;
-  let bestD = Infinity;
-  for (const f of families) {
-    const d = deltaE(lab, f.lab);
-    if (d < bestD) {
-      bestD = d;
-      best = f;
-    }
-  }
-  return best?.name ?? 'Colour';
-}
 
 export function buildPalette(input: {
   swatches: readonly Swatch[];

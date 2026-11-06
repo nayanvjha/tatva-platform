@@ -18,3 +18,5 @@ export * from './content';
 export * from './admin-ops';
 export * from './home-continue';
 export * from './canvas';
+export * from './chip-set';
+export * from './colour';

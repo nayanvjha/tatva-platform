@@ -55,6 +55,8 @@ export const ROUTE_SCREENS: Readonly<Record<string, string | null>> = {
   'studio/library/[id]': 'ST-02',
   // TC-2 (TC2.5): ST-03 Studio search.
   'studio/search': 'ST-03',
+  // TC-4b (D-TC-68): ST-04 Category page, deep link tatva://studio/category/{slug}.
+  'studio/category/[slug]': 'ST-04',
   // Design studio slice (26-AI-DESIGN-PLATFORM doc 05; DS ids are new in contracts 0.40.0).
   design: 'DS-01',
   'design/new': 'DS-02',

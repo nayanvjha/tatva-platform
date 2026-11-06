@@ -7,7 +7,7 @@ import {
   type StudioDesign,
   type StudioDesignDetail,
   type StudioFeedList,
-  type StudioSearchResult,
+  type StudioFindDesigns,
 } from '@tatva/contracts';
 import type * as ReactModule from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -521,26 +521,28 @@ describe('ST-02 facts and Message (TC2.5, D-TC-15, D-TC-16)', () => {
   });
 });
 
-describe('ST-03 Studio search (TC2.5, D-TC-19)', () => {
+describe('ST-03 Studio search (TC2.5, D-TC-19; on POST /studio/find since TC-4b)', () => {
   const result = (
     data: StudioDesign[],
-    over: Partial<StudioSearchResult['meta']> = {},
+    over: Partial<StudioFindDesigns['meta']> = {},
     next_cursor: string | null = null,
-  ): StudioSearchResult => ({
-    data,
+  ): StudioFindDesigns => ({
+    scope: 'designs',
+    data: data.map((d) => ({ kind: 'idea_design' as const, design: d })),
     next_cursor,
     meta: {
       interpreted: [],
       residual: 'teak',
       result_count: data.length,
       truncated: false,
+      dropped_count: 0,
       ...over,
     },
   });
   let bodies: unknown[] = [];
-  const answer = (r: StudioSearchResult | Error) => {
+  const answer = (r: StudioFindDesigns | Error) => {
     bodies = [];
-    routes['POST /studio/search'] = (o) => {
+    routes['POST /studio/find'] = (o) => {
       bodies.push(o?.body);
       if (r instanceof Error) throw r;
       return r;
@@ -590,7 +592,7 @@ describe('ST-03 Studio search (TC2.5, D-TC-19)', () => {
     await show(<StudioSearchScreen />);
     type('pooja teak');
     await submit();
-    expect(bodies).toEqual([{ q: 'pooja teak', limit: 20 }]);
+    expect(bodies).toEqual([{ q: 'pooja teak', scope: 'designs', limit: 20 }]);
     expect(mockPush).not.toHaveBeenCalled();
     expect(mockSetParams).not.toHaveBeenCalled();
     expect(screen.getByText('1 design for pooja teak')).toBeTruthy();
@@ -598,7 +600,9 @@ describe('ST-03 Studio search (TC2.5, D-TC-19)', () => {
     expect(screen.getByLabelText('Designs for pooja teak')).toBeTruthy();
     fireEvent.press(screen.getByLabelText('Teak pooja niche, by Kavya R., not saved'));
     expect(mockPush).toHaveBeenCalledWith(`/studio/${design(1).id}`);
-    expect(sent('studio_search_submitted')).toEqual([{ chip_count: 1, text_length: 10 }]);
+    expect(sent('studio_search_submitted')).toEqual([
+      { chip_count: 1, text_length: 10, scope: 'designs' },
+    ]);
     expect(sent('studio_design_opened')).toEqual([{ design_id: design(1).id, from: 'search' }]);
   });
 
@@ -626,7 +630,7 @@ describe('ST-03 Studio search (TC2.5, D-TC-19)', () => {
     answer(result([design(1)]));
     fireEvent.press(screen.getByText('Try again'));
     await flush();
-    expect(bodies).toEqual([{ q: 'teak', limit: 20 }]);
+    expect(bodies).toEqual([{ q: 'teak', scope: 'designs', limit: 20 }]);
     expect(screen.getByText('1 design for teak')).toBeTruthy();
   });
 
@@ -637,7 +641,7 @@ describe('ST-03 Studio search (TC2.5, D-TC-19)', () => {
     type('teak');
     fireEvent.press(screen.getByRole('button', { name: 'Pooja corners' }));
     await flush();
-    expect(bodies).toEqual([{ q: 'teak', limit: 20, filters: { category: 'pooja-corners' } }]);
+    expect(bodies).toEqual([{ q: 'teak', category: 'pooja-corners', scope: 'designs', limit: 20 }]);
   });
 
   it('offline: the field is disabled with "Connect to search."', async () => {

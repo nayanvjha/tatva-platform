@@ -446,3 +446,48 @@ describe('related ideas (MB-5)', () => {
     }
   });
 });
+
+describe('search_chips_used (TC4.1, D-TC-66)', () => {
+  const chipRows = () =>
+    h.db.sql<
+      {
+        props: Record<string, unknown>;
+        user_id: string | null;
+        actor_type: string;
+        forward_state: string;
+      }[]
+    >`SELECT props, user_id, actor_type::text, forward_state::text FROM analytics_events
+       WHERE name = 'search_chips_used' AND props ->> 'surface' = 'ideas' ORDER BY id`;
+
+  it('23. a first page writes its chip keys once, never the text; a guest row stores no user id', async () => {
+    const before = (await chipRows()).length;
+    const first = IdeasSearchResult.parse(
+      (await search({ q: 'bedroom', limit: 2 }).expect(200)).body,
+    );
+    expect(first.next_cursor).toBeTruthy();
+    await search({ q: 'bedroom', limit: 2, cursor: first.next_cursor }).expect(200);
+    const rows = (await chipRows()).slice(before);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toEqual({
+      props: { surface: 'ideas', chip_keys: ['room:bedroom'] },
+      user_id: null,
+      actor_type: 'guest',
+      forward_state: 'never',
+    });
+    expect(Object.keys(rows[0]!.props)).toEqual(['surface', 'chip_keys']);
+  });
+
+  it('24. a member row carries the member; a search without chips writes none', async () => {
+    const member = await k.homeowner('Chip Member', 'homeowner');
+    const before = (await chipRows()).length;
+    await search({ q: 'living room japandi' }, member.token).expect(200);
+    await search({ q: 'retreet' }, member.token).expect(200);
+    const rows = (await chipRows()).slice(before);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.props).toEqual({
+      surface: 'ideas',
+      chip_keys: ['room:living', 'style:japandi'],
+    });
+    expect(rows[0]!.user_id).toBe(member.userId);
+  });
+});
