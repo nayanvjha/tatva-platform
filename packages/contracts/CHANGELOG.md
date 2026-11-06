@@ -763,7 +763,7 @@ Design assistant on the fake adapter (TB-9; D-TB-68 to D-TB-83). Version set at 
 - Unchanged (D-FO-06): every existing response shape. No new error code (400
   `VALIDATION_FAILED`, 404 `DESIGN_PROJECT_NOT_FOUND`, 422 `DESIGN_ROOM_REQUIRED` are existing).
 
-## Unreleased (track C, part 15)
+## 0.54.0 (7 November 2026, trust and organisation fixes, Track C TC-15; version set at merge)
 
 Trust and organisation fixes (TC-15; D-EV-01 to D-EV-07, decision log D-TC-122 onward). Version set
 at merge. No existing response shape changes (D-FO-06).
