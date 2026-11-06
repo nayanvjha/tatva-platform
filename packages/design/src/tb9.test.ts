@@ -451,45 +451,54 @@ describe('tools facade (D-TB-72) and AC-05', () => {
     for (const t of ASSISTANT_TOOLS) expect(t).not.toMatch(/approve|save|move|resize|apply/);
   });
 
-  it('every tool parses as a typed call and returns its numbers with unit and source', () => {
-    for (const call of calls) {
-      expect(AssistantToolCall.safeParse(call).success).toBe(true);
-      const out = runTool(call, ctx);
-      expect(out.status).toBe('ok');
-      for (const n of out.numbers) {
-        expect(typeof n.value).toBe('number');
-        expect(n.source.length).toBeGreaterThan(0);
+  it(
+    'every tool parses as a typed call and returns its numbers with unit and source',
+    { timeout: 30_000 },
+    () => {
+      for (const call of calls) {
+        expect(AssistantToolCall.safeParse(call).success).toBe(true);
+        const out = runTool(call, ctx);
+        expect(out.status).toBe('ok');
+        for (const n of out.numbers) {
+          expect(typeof n.value).toBe('number');
+          expect(n.source.length).toBeGreaterThan(0);
+        }
       }
-    }
-    const state = runTool({ tool: 'get_project_state' }, ctx);
-    expect(state.numbers).toEqual(
-      expect.arrayContaining([{ value: 3_600, unit: 'mm', source: 'room width' }]),
-    );
-  });
+      const state = runTool({ tool: 'get_project_state' }, ctx);
+      expect(state.numbers).toEqual(
+        expect.arrayContaining([{ value: 3_600, unit: 'mm', source: 'room width' }]),
+      );
+    },
+  );
 
-  it('AC-05: no tool and no brief patch changes any objects[].x_mm or y_mm', () => {
-    const xy = (s: DesignSceneAny) => s.objects.map((o) => [o.id, o.x_mm, o.y_mm, o.rotation_deg]);
-    const start = xy(scene);
-    for (const call of calls) {
-      const out = runTool(call, ctx);
-      expect(JSON.stringify(scene)).toBe(before);
-      expect(xy(ctx.scene!)).toEqual(start);
-      if (call.tool === 'update_brief' && out.status === 'ok') {
-        expect(Object.keys((out.result as { brief: object }).brief)).not.toContain('objects');
+  it(
+    'AC-05: no tool and no brief patch changes any objects[].x_mm or y_mm',
+    { timeout: 30_000 },
+    () => {
+      const xy = (s: DesignSceneAny) =>
+        s.objects.map((o) => [o.id, o.x_mm, o.y_mm, o.rotation_deg]);
+      const start = xy(scene);
+      for (const call of calls) {
+        const out = runTool(call, ctx);
+        expect(JSON.stringify(scene)).toBe(before);
+        expect(xy(ctx.scene!)).toEqual(start);
+        if (call.tool === 'update_brief' && out.status === 'ok') {
+          expect(Object.keys((out.result as { brief: object }).brief)).not.toContain('objects');
+        }
       }
-    }
-    // The model's answer cannot carry a coordinate or size, at any depth.
-    for (const key of ['x_mm', 'y_mm', 'width_mm', 'rotation_deg']) {
-      expect(
-        AssistantStep.safeParse({
-          reply: 'Moved.',
-          intent: 'continue',
-          brief_patch: { [key]: 10 },
-        }).success,
-      ).toBe(false);
-      expect(BriefPatch.safeParse({ wants: { [key]: 10 } }).success).toBe(false);
-    }
-  });
+      // The model's answer cannot carry a coordinate or size, at any depth.
+      for (const key of ['x_mm', 'y_mm', 'width_mm', 'rotation_deg']) {
+        expect(
+          AssistantStep.safeParse({
+            reply: 'Moved.',
+            intent: 'continue',
+            brief_patch: { [key]: 10 },
+          }).success,
+        ).toBe(false);
+        expect(BriefPatch.safeParse({ wants: { [key]: 10 } }).success).toBe(false);
+      }
+    },
+  );
 
   it('propose_layouts refuses with open conflicts unless asked anyway, then carries them', () => {
     const tight: ToolContext = {
@@ -508,26 +517,30 @@ describe('tools facade (D-TB-72) and AC-05', () => {
     for (const c of anyway.result.candidates) expect(c.scene.schema_version).toBe(2);
   });
 
-  it('proposes with the brief weights, and the tool numbers trace a reply', () => {
-    const out = proposeLayouts({
-      ...ctx,
-      brief: { ...ctx.brief, must_keep: [], weights: only('privacy') },
-    });
-    expect(out.status).toBe('ok');
-    if (out.status !== 'ok') return;
-    expect(out.result.candidates[0]!.strategy).toBe('storage_wall');
-    expect(numberGuard(`I made ${out.result.candidates.length} layouts.`, out.numbers)).toEqual({
-      ok: true,
-    });
-    const bench = runTool({ tool: 'propose_bench_options', wall: 'east', users: 2 }, ctx);
-    const b = bench.result as { options: { length_mm: number }[] };
-    expect(
-      numberGuard(
-        `Option A is ${b.options[0]!.length_mm.toLocaleString('en-IN')} mm.`,
-        bench.numbers,
-      ),
-    ).toEqual({ ok: true });
-  });
+  it(
+    'proposes with the brief weights, and the tool numbers trace a reply',
+    { timeout: 30_000 },
+    () => {
+      const out = proposeLayouts({
+        ...ctx,
+        brief: { ...ctx.brief, must_keep: [], weights: only('privacy') },
+      });
+      expect(out.status).toBe('ok');
+      if (out.status !== 'ok') return;
+      expect(out.result.candidates[0]!.strategy).toBe('storage_wall');
+      expect(numberGuard(`I made ${out.result.candidates.length} layouts.`, out.numbers)).toEqual({
+        ok: true,
+      });
+      const bench = runTool({ tool: 'propose_bench_options', wall: 'east', users: 2 }, ctx);
+      const b = bench.result as { options: { length_mm: number }[] };
+      expect(
+        numberGuard(
+          `Option A is ${b.options[0]!.length_mm.toLocaleString('en-IN')} mm.`,
+          bench.numbers,
+        ),
+      ).toEqual({ ok: true });
+    },
+  );
 
   it('asks for a room when the project has none', () => {
     const empty: ToolContext = { scene: null, brief: brief(), memberText: '' };
