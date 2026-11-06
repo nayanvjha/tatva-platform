@@ -14,8 +14,11 @@ import {
   StudioPreferences,
   StudioSearchResult,
 } from '@tatva/contracts';
+import { AiLimitsSetting, AiCapability } from '@tatva/contracts';
 import request from 'supertest';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { AiContextService } from '../src/modules/ai/context.service';
+import { AiGatewayService } from '../src/modules/ai/gateway.service';
 import { errorOf } from './conversations';
 import { createHarness, type Harness } from './harness';
 import { bearer } from './member';
@@ -497,5 +500,183 @@ describe('TC15.3 "Real projects only" on the Studio feed and search (D-EV-03)', 
     const [row] = await h.db.sql<{ real_projects_only: boolean }[]>`
       SELECT real_projects_only FROM studio_preferences WHERE user_id = ${ravi.userId}`;
     expect(row!.real_projects_only).toBe(false);
+  });
+});
+
+describe('TC15.4 board text screening, the AI licence gate and AI limits (D-EV-05 to D-EV-07)', () => {
+  let board: string;
+  let note: string;
+  const send = (method: 'post' | 'patch' | 'put', path: string, body: object) => {
+    const base = request(server());
+    const r =
+      method === 'post'
+        ? base.post(`${API}${path}`)
+        : method === 'patch'
+          ? base.patch(`${API}${path}`)
+          : base.put(`${API}${path}`);
+    return r.set(bearer(asha.token)).set('Idempotency-Key', randomUUID()).send(body);
+  };
+  const blocked = (res: request.Response) => {
+    expect(res.status, JSON.stringify(res.body)).toBe(422);
+    expect(errorOf(res.body).code).toBe('BLOCKED_TEXT');
+    expect(JSON.stringify(res.body)).not.toMatch(/98765|example/);
+  };
+
+  beforeAll(async () => {
+    board = BoardDetail.parse(
+      (await send('post', '/boards', { name: 'Study wall' }).expect(201)).body,
+    ).id;
+    note = AddBoardItemResult.parse(
+      (
+        await send('post', `/boards/${board}/items`, {
+          kind: 'note',
+          note_text: 'Teak shelf',
+        }).expect(201)
+      ).body,
+    ).item.id;
+  });
+
+  it('screens board names on create and rename (closes C-BL-06)', async () => {
+    blocked(await send('post', '/boards', { name: 'Call 98765 43210' }));
+    blocked(await send('patch', `/boards/${board}`, { name: 'www.example.com' }));
+    await send('patch', `/boards/${board}`, { name: 'Study wall in teak' }).expect(200);
+  });
+
+  it('screens note items on add and edit', async () => {
+    blocked(
+      await send('post', `/boards/${board}/items`, {
+        kind: 'note',
+        note_text: 'See https://example.com/a',
+      }),
+    );
+    blocked(
+      await send('patch', `/boards/${board}/items/${note}`, { note_text: '+91 98765 43210' }),
+    );
+    await send('patch', `/boards/${board}/items/${note}`, { note_text: 'Teak, oiled' }).expect(200);
+  });
+
+  it('screens canvas labels', async () => {
+    const label = (text: string) => ({
+      base_version: 0,
+      orientation: 'landscape',
+      background: 'ivory',
+      placements: [
+        {
+          id: 'p_label00001',
+          kind: 'label',
+          text,
+          font: 'spectral',
+          size: 'title',
+          colour: 'ink',
+          align: 'left',
+          x: 40,
+          y: 520,
+          w: 400,
+          h: 40,
+          caption: false,
+        },
+      ],
+    });
+    const res = await send('put', `/boards/${board}/canvas`, label('Ask on 98765 43210'));
+    if (res.status === 400) throw new Error(`label fixture rejected: ${JSON.stringify(res.body)}`);
+    blocked(res);
+  });
+
+  it('never lets a library asset without AI permission reach a capability; training is refused always', async () => {
+    const gateway = h.app.get(AiGatewayService);
+    const spy = vi.spyOn(gateway, 'preflight').mockResolvedValue({
+      route: { primary: 'fake', model_id: 'fake-1', region: 'local' },
+      consentVersion: 'test',
+    });
+    const actor = { kind: 'user', userId: asha.userId, activeRole: 'homeowner' } as Parameters<
+      AiGatewayService['createRun']
+    >[0];
+    const refused = await kit.libraryDesign({
+      title: 'No AI licence',
+      category: 'living-rooms',
+      ago: 6,
+    });
+    const allowed = await kit.libraryDesign({
+      title: 'AI licence',
+      category: 'living-rooms',
+      ago: 7,
+    });
+    const [l] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO content_licences (source_id, licence_type, rights_holder, allowed_display,
+                                    allowed_commercial, allowed_edit, allowed_ai_features,
+                                    allowed_ai_training, attribution_required, attribution_text,
+                                    starts_at, review_due_at)
+      SELECT source_id, licence_type, rights_holder, true, true, true, true, true, true,
+             attribution_text, starts_at, review_due_at
+        FROM content_licences WHERE id = ${allowed.licence}
+      RETURNING id`;
+    await h.db.sql`UPDATE library_assets SET licence_id = ${l!.id} WHERE id = ${allowed.asset}`;
+    try {
+      const err = async (p: Promise<unknown>) => {
+        try {
+          await p;
+          return null;
+        } catch (e) {
+          return e as { code?: string; details?: Record<string, unknown> };
+        }
+      };
+      const noLicence = await err(
+        gateway.createRun(actor, { capability: 'moodboard', inputFileIds: [refused.file] }),
+      );
+      expect(noLicence).toMatchObject({
+        code: 'AI_INPUT_NOT_ALLOWED',
+        details: { reason: 'licence' },
+      });
+      const training = await err(
+        gateway.createRun(actor, {
+          capability: 'moodboard',
+          inputFileIds: [allowed.file],
+          use: 'training',
+        }),
+      );
+      expect(training).toMatchObject({
+        code: 'AI_INPUT_NOT_ALLOWED',
+        details: { reason: 'training' },
+      });
+      // Allowed by the licence, the file still has to be the member's own (the MB-8 rule): 404.
+      const own = await err(
+        gateway.createRun(actor, { capability: 'moodboard', inputFileIds: [allowed.file] }),
+      );
+      expect(own).toMatchObject({ code: 'NOT_FOUND' });
+
+      // A board's context: the library design's file goes in only with the licence's AI permission.
+      const b = BoardDetail.parse(
+        (await send('post', '/boards', { name: 'AI context' }).expect(201)).body,
+      ).id;
+      const ids: string[] = [];
+      for (const d of [refused.design, allowed.design]) {
+        ids.push(
+          AddBoardItemResult.parse(
+            (
+              await send('post', `/boards/${b}/items`, {
+                kind: 'library_design',
+                design_id: d,
+              }).expect(201)
+            ).body,
+          ).item.id,
+        );
+      }
+      const ctx = await h.app.get(AiContextService).serialiseBoardContext(b, ids, asha.userId);
+      expect(ctx.items).toEqual([
+        { kind: 'library_design', file_id: null },
+        { kind: 'library_design', file_id: allowed.file },
+      ]);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('has a limits row for every AI capability, so the quota check always runs', async () => {
+    const [row] = await h.db.sql<
+      { value: unknown }[]
+    >`SELECT value FROM settings WHERE key = 'ai.limits'`;
+    const limits = AiLimitsSetting.parse(row!.value);
+    expect(Object.keys(limits).sort()).toEqual([...AiCapability.options].sort());
+    for (const v of Object.values(limits)) expect(v.count).toBeGreaterThan(0);
   });
 });

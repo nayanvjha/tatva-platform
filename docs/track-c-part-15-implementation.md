@@ -88,3 +88,33 @@ Plan: `TATVA-DOCS/31-STUDIO-EVIDENCE-AND-EXECUTION/06-EXECUTION-PLAN.md` (Part T
 
 **Note:** the TC15.1 commit already created `studio_preferences`, so `deletion-diff` fails on that commit alone until this phase seeds and erases it.
 
+## For phase TC15.4 (7 Nov 2026, board text screening, the AI licence gate and AI limits)
+
+**Why:** D-EV-05 (names, notes and labels were not screened, C-BL-06), D-EV-06 (the licence's AI flags were read only by the library module, audit 2.11) and D-EV-07 (`ai.limits` held only the assistant's row, so the gateway skipped the quota for every other capability, D-MB8-03).
+
+**Database:** seed `030_ai_limits_every_capability.sql` (no migration). It inserts `ai.limits` as `{}` if absent, then merges a row for every capability under the stored value, so a key already set wins. Values in the seed's comments, all labelled estimates.
+
+**Core and `@tatva/ai`:** `packages/ai/src/licence.ts`: `libraryAiRefusal(licence, use)` (`features` needs `allowed_ai_features`; `training` is refused always), with its unit test.
+
+**API:**
+- `boards.service.ts`: `screen()` (the description's `screenText` rule) on every name through `checkedName` (create, rename, AI moodboard board), on note items (add and edit) and item notes; `canvas.service.ts` `check()` screens every label placement (save and copy with a canvas). 422 BLOCKED_TEXT, never echoed.
+- `ai/library-guard.ts`: `libraryAiRefusals(db, fileIds, use)` reads `library_assets` with their licences (a missing licence is a refusal).
+- `AiGatewayService.createRun`: right after the preflight, `use: 'training'` and any refused library file answer 422 AI_INPUT_NOT_ALLOWED; only then the owner rule, dedupe, quota and envelope.
+- `AiContextService.serialiseBoardContext`: resolves a library item's file through `studio_designs.file_id` and drops it (and so its tags and colours) unless the licence allows AI features.
+
+**App:** B-03 shows "Remove phone numbers and links from the name or description, then save again." on BLOCKED_TEXT (and the description line when there is one); B-02's Add note sheet and the item note sheet show the screen line. Copy in `boards/copy.ts` (PROPOSED).
+
+**Contracts:** `AI_INPUT_NOT_ALLOWED`; `BoardContext` kind `library_design`. OpenAPI regenerated.
+
+**Tests and results:**
+- api: the Part suite TC15.4 block (5 new; 21 in the file): names on create and rename, note items on add and edit, a canvas label, each 422 BLOCKED_TEXT without the text; a library file whose licence refuses AI is refused at `createRun`, training refused even with a licence that allows it, an allowed file still meets the owner rule (404); a board's context carries the allowed library file and drops the refused one; a limits row for every capability. With the seeded limits: `ai.e2e`, `ai-brief.e2e`, `ai-share.e2e`, `mb2-foundation.e2e`, `design-assistant.e2e` and the other AI suites, 9 files, 95 passed; `boards.e2e`, `board-canvas.e2e`, `board-exports.e2e`, `member-controls-tc6a.e2e`: pass; `event-coverage`, `analytics-privacy`, `settings-keys`: pass.
+- ai: 51 passed (2 new). db `migrator.test.ts`: 130 passed (1 new for seed 030; the 028 case now reads its own key with `toMatchObject`). contracts: 220 passed.
+- app: `a11y-tc14` 31 passed (1 new: B-03 with a refused name, swept); with the board, Studio and save-sheet suites, 13 suites, 367 passed.
+- Typecheck api, ai, contracts, mobile; eslint and prettier on every touched file.
+
+## Across the Part
+
+**Routes added:** `GET /boards/{id}/extras`, `GET /shared-boards/by-conversation/{conversationId}/{boardId}/extras`, `GET /studio/preferences`, `PUT /studio/preferences`. **Events:** server `board_item_noted` (new); `report_created`, `board_item_added`, `board_item_removed` version 2; client `studio_real_projects_toggled` (new). **Error codes:** `AI_INPUT_NOT_ALLOWED`. **Settings:** no new key; `ai.limits` gains rows (seed 030).
+
+**Not done, for later:** library designs on the canvas, present, PDF, cover and palette; ST-03's switch has no own a11y test beyond the sweep of the default state; TC15.5 (the full check, merge, staging, `ideas.feed_order` on in staging, smoke, EAS update, walk page, records) is the coordinator's.
+

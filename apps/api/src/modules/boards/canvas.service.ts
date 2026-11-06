@@ -9,7 +9,7 @@ import type {
   PutBoardCanvas,
   SharedBoardCanvas,
 } from '@tatva/contracts';
-import { cleanCanvas, type CanvasDoc } from '@tatva/core';
+import { cleanCanvas, screenText, type CanvasDoc } from '@tatva/core';
 import type { Storage } from '@tatva/storage';
 import { sql } from 'drizzle-orm';
 import type { UserActor } from '../../common/access/current-user.decorator';
@@ -140,6 +140,11 @@ export class CanvasService {
     const limits = await this.access.limits();
     if (placements.length > limits.placements_per_canvas) {
       throw new ApiError('BOARD_CANVAS_LIMIT_REACHED', { limit: limits.placements_per_canvas });
+    }
+    // TC-15 (D-EV-05, closes C-BL-06): a label is screened like a board description (phones and
+    // links); 422 BLOCKED_TEXT, the text never echoed or logged.
+    for (const p of placements) {
+      if (p.kind === 'label' && screenText(p.text) !== null) throw new ApiError('BLOCKED_TEXT');
     }
   }
 

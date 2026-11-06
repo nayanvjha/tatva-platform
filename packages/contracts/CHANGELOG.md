@@ -786,4 +786,8 @@ at merge. No existing response shape changes (D-FO-06).
   `false` as text), `StudioSearchBody.real_projects_only` and `StudioFindBody.real_projects_only`
   (booleans), all optional; new `StudioPreferences` for `GET` and `PUT /studio/preferences`. Client
   event `studio_real_projects_toggled` (`on`, `from` feed or search). OpenAPI regenerated.
+- TC15.4 (7 November 2026, D-EV-05 to D-EV-07, D-TC-127 to D-TC-129): error code
+  `AI_INPUT_NOT_ALLOWED` (422, `details.reason` `licence` or `training`); `BoardContext.items[].kind`
+  gains `library_design`. `BLOCKED_TEXT` now also answers board names, note items and canvas labels
+  (no shape change). OpenAPI regenerated.
 

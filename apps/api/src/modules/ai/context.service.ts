@@ -3,6 +3,7 @@ import type { BoardContext } from '@tatva/contracts';
 import { type DbHandle } from '@tatva/db';
 import { ApiError } from '../../common/errors/api-error';
 import { DB } from '../../infra/infra.module';
+import { libraryAiRefusals } from './library-guard';
 import { pgArray } from './sql-values';
 
 /** At most this many image references reach `editImage` from a board (prompt 09 T15). */
@@ -41,13 +42,25 @@ export class AiContextService {
     if (!owned[0]) throw new ApiError('NOT_FOUND');
     if (itemIds.length === 0) return { board_id: boardId, tags: [], colours: [], items: [] };
 
-    const items = await this.db.sql<ItemRow[]>`
-      SELECT bi.id, bi.kind::text AS kind, coalesce(bi.file_id, pi.file_id) AS file_id, bi.note_text
+    const rows = await this.db.sql<ItemRow[]>`
+      SELECT bi.id, bi.kind::text AS kind,
+             coalesce(bi.file_id, pi.file_id, sd.file_id) AS file_id, bi.note_text
         FROM board_items bi
         LEFT JOIN portfolio_images pi ON pi.id = bi.portfolio_image_id
+        LEFT JOIN studio_designs sd ON sd.id = bi.studio_design_id
        WHERE bi.board_id = ${boardId} AND bi.id = ANY (${pgArray(itemIds)}::uuid[])
        ORDER BY bi.sort_order, bi.id`;
-    if (items.length !== new Set(itemIds).size) throw new ApiError('NOT_FOUND');
+    if (rows.length !== new Set(itemIds).size) throw new ApiError('NOT_FOUND');
+    // TC-15 (D-EV-06): a library design reaches the run only while its licence allows AI features;
+    // otherwise its kind stays and its file, tags and colours are left out.
+    const refused = await libraryAiRefusals(
+      this.db,
+      rows.map((r) => r.file_id).filter((f): f is string => f !== null),
+      'features',
+    );
+    const items = rows.map((r) =>
+      r.file_id && refused.has(r.file_id) ? { ...r, file_id: null } : r,
+    );
 
     let imagesLeft = MAX_CONTEXT_IMAGES;
     const out: BoardContext['items'] = items.map((i) => {

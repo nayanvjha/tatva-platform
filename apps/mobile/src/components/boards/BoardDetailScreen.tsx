@@ -452,11 +452,13 @@ export function BoardDetailScreen({ id }: { id: string }) {
           }
           const p = boardProblemOf(err);
           setSheetError(
-            p.kind === 'note_limit'
-              ? BOARDS.noteLimit(p.limit)
-              : p.kind === 'item_limit'
-                ? BOARDS.itemLimit(p.limit)
-                : BOARDS.actionFailed,
+            err instanceof ApiError && err.code === 'BLOCKED_TEXT'
+              ? BOARDS.itemNoteBlocked
+              : p.kind === 'note_limit'
+                ? BOARDS.noteLimit(p.limit)
+                : p.kind === 'item_limit'
+                  ? BOARDS.itemLimit(p.limit)
+                  : BOARDS.actionFailed,
           );
         },
       );

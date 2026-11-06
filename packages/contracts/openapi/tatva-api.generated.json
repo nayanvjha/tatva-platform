@@ -150,6 +150,7 @@
                   "AI_PHOTO_REFUSED",
                   "AI_DISABLED",
                   "AI_RUN_IN_PROGRESS",
+                  "AI_INPUT_NOT_ALLOWED",
                   "AI_RUN_NOT_CANCELLABLE",
                   "AI_RUN_NOT_FOUND",
                   "AI_BRIEF_LOCKED",

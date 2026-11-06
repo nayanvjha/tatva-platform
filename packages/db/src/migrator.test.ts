@@ -5,6 +5,8 @@ import { getTableColumns, getTableName, is } from 'drizzle-orm';
 import { PgTable } from 'drizzle-orm/pg-core';
 import {
   AiCapabilitiesSetting,
+  AiCapability,
+  AiLimitsSetting,
   DESIGN_BRIEF_JSON_SCHEMA,
   MOODBOARD_JSON_SCHEMA,
   ROOM_ANALYSIS_JSON_SCHEMA,
@@ -3175,7 +3177,8 @@ describe('0036 and seed 028 design assistant (TB9.2, D-TB-68, D-TB-69)', () => {
       SELECT key, value FROM settings WHERE key IN ('ai.capabilities', 'ai.limits', 'ai.routes')`;
     const by = Object.fromEntries(rows.map((r) => [r.key, r.value]));
     expect(by['ai.capabilities']).toMatchObject({ room_analysis: false, design_assistant: false });
-    expect(by['ai.limits']).toEqual({
+    // Seed 030 (TC-15) adds a row for every other capability; this one stays as 028 set it.
+    expect(by['ai.limits']).toMatchObject({
       design_assistant: { count: 60, period_days: 7, warn_at: 50 },
     });
     expect(by['ai.routes']).toMatchObject({
@@ -3272,5 +3275,28 @@ describe('0038 trust and organisation (TC-15, D-EV-01 to D-EV-04)', () => {
       out[role] = held.join('');
     }
     expect(out).toEqual({ tatva_app: 'SIU', tatva_admin: '', tatva_worker: 'SD', tatva_ai: '' });
+  });
+});
+
+describe('seed 030 AI limits for every capability (TC-15, D-EV-07)', () => {
+  it('seeds a row for every capability, each a valid limit, keeping a stored value', async () => {
+    const read = async () => {
+      const [row] = await temp.sql<{ value: Record<string, unknown> }[]>`
+        SELECT value FROM settings WHERE key = 'ai.limits'`;
+      return row!.value;
+    };
+    const limits = AiLimitsSetting.parse(await read());
+    expect(Object.keys(limits).sort()).toEqual([...AiCapability.options].sort());
+    expect(limits.room_redesign).toEqual({ count: 5, period_days: 7, warn_at: 4 });
+    expect(limits.design_assistant).toEqual({ count: 60, period_days: 7, warn_at: 50 });
+    await temp.sql`UPDATE settings SET value = value || '{"moodboard":{"count":3,"period_days":1,"warn_at":1}}'::jsonb
+                    WHERE key = 'ai.limits'`;
+    try {
+      await seed(temp.sql);
+      expect((await read()).moodboard).toEqual({ count: 3, period_days: 1, warn_at: 1 });
+    } finally {
+      await temp.sql`UPDATE settings SET value = value || '{"moodboard":{"count":10,"period_days":7,"warn_at":8}}'::jsonb
+                      WHERE key = 'ai.limits'`;
+    }
   });
 });

@@ -853,7 +853,16 @@ export const BoardContext = z
     items: z.array(
       z
         .object({
-          kind: z.enum(['idea', 'note', 'colour_swatch', 'ai_design', 'product', 'own_photo']),
+          /** TC-15 (D-EV-06): `library_design`, whose file is present only with AI permission. */
+          kind: z.enum([
+            'idea',
+            'note',
+            'colour_swatch',
+            'ai_design',
+            'product',
+            'own_photo',
+            'library_design',
+          ]),
           file_id: id.nullable(),
           note_text: z.string().optional(),
         })

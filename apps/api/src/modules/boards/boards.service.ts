@@ -434,7 +434,7 @@ export class BoardsService {
   private checkedItemNote(value: string | null | undefined): string | null | undefined {
     if (value === undefined) return undefined;
     if (value === null || value.length === 0) return null;
-    if (screenText(value) !== null) throw new ApiError('BLOCKED_TEXT');
+    this.screen(value);
     return value;
   }
 
@@ -445,9 +445,18 @@ export class BoardsService {
     return readDetails(this.db, board.id);
   }
 
+  /**
+   * TC-15 (D-EV-05, closes C-BL-06): names, notes and labels take the board description's screen
+   * (phones by the MSG-015 rule, then links); 422 BLOCKED_TEXT, never echoed or logged.
+   */
+  private screen(text: string): void {
+    if (screenText(text) !== null) throw new ApiError('BLOCKED_TEXT');
+  }
+
   private checkedName(name: string): string {
     const checked = validateBoardName(name);
     if (!checked.ok) throw new ApiError('VALIDATION_FAILED', { field: 'name', rule: checked.rule });
+    this.screen(checked.name);
     return checked.name;
   }
 
@@ -575,6 +584,7 @@ export class BoardsService {
               VALUES (${boardId}, 'library_design', ${design.id}, ${JSON.stringify(snapshot)}::jsonb, ${sort}, ${me})`;
           } else if (body.kind === 'note') {
             await this.noteLength(body.note_text);
+            this.screen(body.note_text);
             insert = sql`INSERT INTO board_items (board_id, kind, note_text, sort_order, added_by_user_id)
               VALUES (${boardId}, 'note', ${body.note_text}, ${sort}, ${me})`;
           } else if (body.kind === 'colour_swatch') {
@@ -664,6 +674,7 @@ export class BoardsService {
           throw new ApiError('VALIDATION_FAILED', { field: 'note_text', rule: 'not_a_note' });
         }
         await this.noteLength(body.note_text);
+        this.screen(body.note_text);
         await tx.execute(
           sql`UPDATE board_items SET note_text = ${body.note_text} WHERE id = ${itemId}`,
         );

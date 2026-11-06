@@ -8,7 +8,7 @@ import {
   type AiRoute,
   type AiStatus,
 } from '@tatva/contracts';
-import { dataLeavesIndia, stripPii, stripPiiDeep } from '@tatva/ai';
+import { dataLeavesIndia, stripPii, stripPiiDeep, type AiUse } from '@tatva/ai';
 import { type DbHandle } from '@tatva/db';
 import { AI_RUN_JOB, type AiRunData } from '@tatva/storage';
 import type { Queue } from 'bullmq';
@@ -18,6 +18,7 @@ import { AI_JOBS, DB } from '../../infra/infra.module';
 import { LegalNoticesService } from '../me/legal-notices.service';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
+import { libraryAiRefusals } from './library-guard';
 import { iso, pgArray } from './sql-values';
 
 /** Dedupe window: the same user, capability and inputs within 10 minutes replays the run (21/04 section 6.2). */
@@ -33,6 +34,11 @@ export interface CreateRunInput {
   userText?: string;
   parentRunId?: string;
   priority?: 'interactive' | 'background';
+  /**
+   * TC-15 (D-EV-06): what the run does with its inputs. `features` (the default) is an AI
+   * capability; `training` is refused always (no training pipeline exists).
+   */
+  use?: AiUse;
 }
 
 export interface CreateRunResult {
@@ -204,7 +210,8 @@ export class AiGatewayService {
 
   /**
    * Creates a run or replays the existing one (MB-8 T08). Refusal order: flag, kill switch, paused
-   * capability, route, consent, input files, dedupe replay, one active run, quota, envelope.
+   * capability, route, consent, the licence and training rule (TC-15), input files, dedupe replay,
+   * one active run, quota, envelope.
    */
   async createRun(
     actor: UserActor,
@@ -212,6 +219,13 @@ export class AiGatewayService {
     now = new Date(),
   ): Promise<CreateRunResult> {
     const { route, consentVersion } = await this.preflight(actor, input.capability);
+    // TC-15 (D-EV-06): the licence decides before anything else reads an input. Training is refused
+    // always; a library asset whose licence does not allow AI features never reaches a capability.
+    const use = input.use ?? 'features';
+    if (use === 'training') throw new ApiError('AI_INPUT_NOT_ALLOWED', { reason: 'training' });
+    if ((await libraryAiRefusals(this.db, input.inputFileIds, use)).size > 0) {
+      throw new ApiError('AI_INPUT_NOT_ALLOWED', { reason: 'licence' });
+    }
     const [limits, envelope] = await Promise.all([
       this.settings.getOptional(SETTING.aiLimits.key, SETTING.aiLimits.schema),
       this.settings.getOptional(SETTING.aiEnvelope.key, SETTING.aiEnvelope.schema),

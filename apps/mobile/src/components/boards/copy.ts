@@ -88,6 +88,8 @@ export const BOARDS = {
   itemNoteCleared: 'Note removed',
   itemNoteBlocked: 'Remove phone numbers and links. Share contact details in Messages.',
   itemNoteA11y: (note: string) => `Your note: ${note}`,
+  /** TC-15 (D-EV-05): names, notes and labels are screened like the description. PROPOSED. */
+  textBlocked: 'Remove phone numbers and links from the name or description, then save again.',
   boardFull: 'This board is full.',
   emptyBody: 'Save ideas to it, or add a note or a colour.',
   shareEmpty: 'Add something to the board before sharing it.',

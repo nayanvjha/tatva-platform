@@ -872,6 +872,29 @@ describe('TC-15 "Real projects only" on ST-01 (D-EV-03)', () => {
   });
 });
 
+describe('TC-15 board names are screened (D-EV-05)', () => {
+  it('B-03 says what to fix when the server refuses the name', async () => {
+    routes = {
+      'GET /boards/limits': () => LIMITS,
+      'GET /boards': () => ({ data: [], next_cursor: null }),
+    };
+    routes['POST /boards'] = () => {
+      throw new ApiError('BLOCKED_TEXT', 422, 'r');
+    };
+    await show(<BoardEditor />);
+    fireEvent.changeText(screen.getByLabelText(/Board name/), 'Call 98765 43210');
+    const buttons = screen.getAllByRole('button', { name: /Create board|Save/ });
+    fireEvent.press(buttons.at(-1)!);
+    await flush();
+    expect(
+      screen.getByText(
+        'Remove phone numbers and links from the name or description, then save again.',
+      ),
+    ).toBeTruthy();
+    expect(a11ySweep(screen.root)).toEqual([]);
+  });
+});
+
 describe('reduced motion (D-TC-115)', () => {
   const real = AccessibilityInfo.isReduceMotionEnabled;
   const phoneAsks = (reduce: boolean) => {
