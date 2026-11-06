@@ -656,6 +656,29 @@ describe('public images of library files (D-TC-47)', () => {
     await guest(`${IMAGES}/${f}/original/12345678`).expect(404);
   });
 
+  // TC14.4 item 2: every name outside display, thumb, w400 and w800 is refused on both routes.
+  it.each([
+    'original',
+    'crop_display',
+    'crop_thumb',
+    'crop-v1-display',
+    'w1600',
+    'Display',
+    'ORIGINAL',
+    'display.jpg',
+    'original.jpg',
+    '..%2Foriginal',
+    'display%00',
+  ])('never serves the variant %s of a published library file', async (variant) => {
+    const f = lib.editorial.file;
+    const plain = await guest(`${IMAGES}/${f}/${variant}`);
+    expect(plain.status).toBe(404);
+    expect(plain.headers.location).toBeUndefined();
+    const v = await guest(`${IMAGES}/${f}/${variant}/12345678`);
+    expect(v.status).toBe(404);
+    expect(v.headers.location).toBeUndefined();
+  });
+
   it('answers 404 for an external file while the switch is off, and for every file while the Studio is off', async () => {
     await guest(`${IMAGES}/${lib.creator.file}/w400`).expect(404);
     await flag('features.licensed_content', true);

@@ -1,11 +1,13 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ADMIN_CLI_COMMANDS, ADMIN_OPS_ROUTES } from '@tatva/core';
+import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { dataResolve } from '../src/cli/data';
+import { RouteCatalogue } from '../src/common/access/route-catalogue';
 import { createHarness, type Harness } from './harness';
 import { memberFactory } from './member';
-import { staffSession } from './staff-session';
+import { ADMIN_ORIGIN, staffSession } from './staff-session';
 
 /**
  * Audit coverage (P14 7.10, P14.7-2; ADMIN-006, ADMIN-007, ADMIN-021). Each staff write and private
@@ -109,4 +111,115 @@ describe('the audit log itself (ADMIN-007, ADMIN-021)', () => {
       }
     },
   );
+});
+
+/**
+ * Track C staff writes (TC14.4 item 10, D-TC-108): every write route under `admin/studio` and
+ * `admin/studio/library` names the audit action it writes; the action is written by the API with the
+ * staff reason (`ActionReason` on every handler; `audit_reason_ck` refuses a staff row without one) and
+ * read back by a behaviour test. A new staff write route fails here until it is listed.
+ */
+const TRACK_C_STAFF_WRITES: Record<string, string> = {
+  'POST /api/v1/admin/studio/designs': 'studio.design.create',
+  'PATCH /api/v1/admin/studio/designs/:id': 'studio.design.update',
+  'POST /api/v1/admin/studio/designs/:id/publish': 'studio.design.publish',
+  'POST /api/v1/admin/studio/designs/:id/hide': 'studio.design.hide',
+  'POST /api/v1/admin/studio/categories': 'studio.category.create',
+  'PATCH /api/v1/admin/studio/categories/:id': 'studio.category.update',
+  'POST /api/v1/admin/studio/categories/:id/publish': 'studio.category.publish',
+  'POST /api/v1/admin/studio/categories/:id/retire': 'studio.category.retire',
+  'POST /api/v1/admin/studio/library/sources': 'library.source_create',
+  'PATCH /api/v1/admin/studio/library/sources/:id': 'library.source_update',
+  'POST /api/v1/admin/studio/library/licences': 'library.licence_create',
+  'PATCH /api/v1/admin/studio/library/licences/:id': 'library.licence_update',
+  'POST /api/v1/admin/studio/library/assets': 'library.asset_create',
+  'POST /api/v1/admin/studio/library/assets/bulk': 'library.bulk',
+  'PATCH /api/v1/admin/studio/library/assets/:id': 'library.asset_update',
+  'POST /api/v1/admin/studio/library/assets/:id/relink': 'library.asset_relink',
+  'POST /api/v1/admin/studio/library/assets/:id/upload': 'library.upload',
+  'POST /api/v1/admin/studio/library/assets/:id/upload/complete': 'library.transition',
+  'POST /api/v1/admin/studio/library/assets/:id/transition': 'library.transition',
+  'POST /api/v1/admin/studio/library/assets/:id/clear-duplicate': 'library.duplicate_clear',
+  'POST /api/v1/admin/studio/library/import': 'library.import_start',
+};
+const STAFF_WRITE = /^(POST|PUT|PATCH|DELETE) \/api\/v1\/admin\/studio\//;
+/** The one action only this file's behaviour case below reads back. */
+const COVERED_HERE = ['library.licence_create'];
+
+describe('Track C staff writes are audited with a reason (TC14.4)', () => {
+  it('lists every admin/studio write route, and nothing else', () => {
+    const routes = h.app
+      .get(RouteCatalogue)
+      .routes()
+      .map((r) => `${r.method} ${r.path}`)
+      .filter((r) => STAFF_WRITE.test(r))
+      .sort();
+    expect(routes).toEqual(Object.keys(TRACK_C_STAFF_WRITES).sort());
+  });
+
+  it('writes each action in the API and reads it back in a behaviour test', () => {
+    const actions = [...new Set(Object.values(TRACK_C_STAFF_WRITES))];
+    const src = sources(join(API, 'src')).join('\n');
+    expect(actions.filter((a) => !src.includes(`'${a}'`))).toEqual([]);
+    const elsewhere = readdirSync(join(API, 'test'))
+      .filter((f) => f.endsWith('.e2e.test.ts') && f !== 'admin-audit-coverage.e2e.test.ts')
+      .map((f) => readFileSync(join(API, 'test', f), 'utf8'))
+      .join('\n');
+    expect(actions.filter((a) => !elsewhere.includes(a))).toEqual(COVERED_HERE);
+  });
+
+  it('takes the staff reason on every write handler of the two controllers', () => {
+    for (const file of [
+      'src/modules/admin-content/studio-admin.controller.ts',
+      'src/modules/library/library-admin.controller.ts',
+    ]) {
+      const text = readFileSync(join(API, file), 'utf8');
+      const handlers = text.split(/(?=@(?:Get|Post|Put|Patch|Delete)\()/).slice(1);
+      const writes = handlers.filter((chunk) => /^@(Post|Put|Patch|Delete)\(/.test(chunk));
+      expect(writes.length, file).toBeGreaterThan(0);
+      const missing = writes
+        .filter((chunk) => !chunk.includes('@ActionReason('))
+        .map((chunk) => chunk.slice(0, 40));
+      expect(missing, file).toEqual([]);
+    }
+  });
+
+  it('library.licence_create: the row carries the staff id and the reason', async () => {
+    const cookie = await staffSession(h, 'audit-ops-tc14@tatva.test', 'ops');
+    const reason = 'TC14.4 audit coverage: a licence for the fixture source';
+    const write = (path: string, body: object) =>
+      request(h.app.getHttpServer())
+        .post(`/api/v1/admin/studio/library${path}`)
+        .set('Cookie', cookie)
+        .set('Origin', ADMIN_ORIGIN)
+        .set('X-Action-Reason', encodeURIComponent(reason))
+        .send(body);
+    const source = await write('/sources', { channel: 'tatva_editorial', name: 'Audit editorial' });
+    expect(source.status, JSON.stringify(source.body)).toBe(201);
+    const licence = await write('/licences', {
+      source_id: (source.body as { id: string }).id,
+      licence_type: 'tatva-assignment',
+      rights_holder: 'Tatva Environment',
+      allowed_commercial: true,
+      allowed_edit: true,
+      attribution_required: true,
+      attribution_text: 'Photo for Tatva (test image)',
+      review_due_at: new Date(Date.now() + 180 * 86_400_000).toISOString(),
+    });
+    expect(licence.status, JSON.stringify(licence.body)).toBe(201);
+    const [staff] = await h.db.sql<{ id: string }[]>`
+      SELECT id FROM staff WHERE email = 'audit-ops-tc14@tatva.test'`;
+    const rows = await h.db.sql<{ actor_type: string; actor_id: string; reason: string }[]>`
+      SELECT actor_type, actor_id, reason FROM audit_log
+       WHERE action = 'library.licence_create' AND entity_id = ${(licence.body as { id: string }).id}`;
+    expect(rows).toEqual([{ actor_type: 'staff', actor_id: staff!.id, reason }]);
+    // Without a reason the write is refused and nothing is written.
+    const bare = await request(h.app.getHttpServer())
+      .post('/api/v1/admin/studio/library/sources')
+      .set('Cookie', cookie)
+      .set('Origin', ADMIN_ORIGIN)
+      .send({ channel: 'tatva_editorial', name: 'No reason' });
+    expect(bare.status).toBe(400);
+    expect(await h.db.sql`SELECT 1 FROM content_sources WHERE name = 'No reason'`).toHaveLength(0);
+  });
 });

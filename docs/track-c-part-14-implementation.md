@@ -77,3 +77,26 @@ Prompt: community run order step 27 (`29-KNOWLEDGE-BASE/03_DESIGN_STUDIO/COMMUNI
 **Re-timed with the set on** (throwaway database only; `infra/load/README.md` "J-23"): the one feed at 20 clients p95 78 ms guest page 1, 107 ms member, 136 ms `prefs=2`, 179 ms at most (`prefs=2` with a Studio category); `GET /ideas` page 1 139 / 188 ms; room filter 328 / 396 ms. Met at every level. Write cost: a refresh takes 0.78 to 0.80 s alone and 1.2 to 1.5 s under a 20-client run (feed p95 at most 201 ms during it); the publish path adds about 1 ms (3 ms p95).
 
 **Not done, for later phases:** the switch stays off on staging and production until the founder decides (TC14-Q6, Phase 15); turning it on needs a refresh first (the job runs within `refresh_seconds`, or a manual call). The schedule interval is read when the worker starts. Ideas search and related still miss (C-BL-05, MB-11). C-BL-02 stays open until the switch is on and the merged branch is re-timed (TC14.6).
+
+## For phase TC14.4 (6 Nov 2026, security review from code, with tests and fixes)
+
+**Record:** `docs/runbooks/security-review.md` (new, linked from `docs/runbooks/README.md`): 30 rows, each with its routes or files, finding, test and result. **Counts:** pass 23, fixed 2, accepted risk awaiting initials 3 (fail open TC14-Q2; no virus scanner and no CDN TC14-Q3; `audit_log` IP and user agent TC14-Q7), finding with no change 1 (board names, notes and labels not screened, TC14-Q4), not applicable 1 (comments, captions, bios, handles). No "unknown".
+
+**Fixed (smallest change, no key or status change, no route):**
+- Uniform 404 (D-TC-110): a malformed board id answered `NOT_FOUND` while an unknown or another member's board answered `BOARD_NOT_FOUND`; the same for export and share ids. `apps/api/src/modules/boards/boards.controller.ts` now takes one pipe per id kind with the code an unknown id of that kind gets (items keep `NOT_FOUND`, as an unknown item).
+- Deletion (D-TC-111): the deletion diff found that a lead the person became (`leads.converted_user_id`) kept their name, phone, email and message for ever (J-18 skips converted leads, J-10 never touched leads). `apps/worker/src/jobs/deletion.ts` now erases those fields and drops the link, as J-18 leaves an old lead (a Track A table, fixed here under parallel rule 7).
+
+**New tests:**
+- `apps/api/test/rate-limit-coverage.test.ts` (16): walks `RouteCatalogue` for the Track C prefixes and prints each route with its bucket (90 routes); fails on a write route with neither an explicit bucket nor an accepted default with a reason, and on a bucket whose `limits.rate` key is missing; 429 with Retry-After at the limit plus one for 13 member buckets and the guest one-feed bucket.
+- `apps/api/test/track-c-404-sweep.e2e.test.ts` (8): unknown, malformed and every hidden state answer alike per route family (Ideas, Studio designs and sub-routes, library designs, categories, boards and their item, export and share ids, shared boards, public images with 6 non-public variant names); a board item whose photo left keeps no file, photo, project or professional id.
+- `apps/api/test/track-c-kit.ts`: shared set-up for the Track C hardening suites.
+- `apps/worker/test/deletion-diff.test.ts` (3): 34 user-linked columns found from foreign keys and `*user_id` names, every one seeded, J-10 run, zero rows left outside a keep list of 10 columns each with its reason, kept rows free of personal text.
+- `packages/storage/src/storage.test.ts` (4): keys hold the file id only; signed reads 300 s, no-store, forced type; the upload policy pins key, type and exact size, 600 s.
+- `apps/web/e2e/console-headers.spec.ts` (8 per project, 16): CSP with a fresh nonce, no framing, no indexing and no-store on the 7 Studio and library console pages; signed out goes to sign-in.
+- Extended: `studio-library.e2e` (11 refused variant names on both image routes; 19 to 30), `admin-audit-coverage.e2e` (Track C staff write table, writer, reader, reason on every handler, `library.licence_create` read back; 8 to 12), `boards.e2e` (idempotent item add; 44 to 45), worker `media.test` (the pixel cap from the header; 10 to 11).
+
+**Checks:** the suites above pass with a private Valkey on port 6391 (so no other worktree's Valkey databases were touched): api 111 tests in the 5 touched files; `analytics-privacy` 5, `event-coverage` 2, `idempotency-audit` 9, `route-coverage` 3, `admin-rbac-matrix.e2e` 8 unchanged; `boards.e2e`, `board-canvas.e2e` 13, `board-exports.e2e` 5 and `member-controls-tc6a.e2e` 14 after the pipe change; worker `deletion` 7, `deletion-diff` 3, `p8-jobs` 3, `media` 11; storage 11; Playwright `console-headers.spec.ts` 16 on a fresh `next build`. Typecheck api, worker, storage and web; eslint and prettier on every touched file. gitleaks 8.30.1: the branch (3 commits before this one) and the full history (550 commits) clean.
+
+**Backlog:** C-BL-06 (board text screening, TC14-Q4) and C-BL-07 (a saved idea's snapshot keeps the title and professional name after the photo leaves) added to `30-DIAGNOSIS-AND-TRACKS/backlog/TRACK-C.md`.
+
+**Not here:** the list-route eligibility sweep (item 3 for lists) is TC14.6 (`track-c-eligibility-sweep.e2e.test.ts`).

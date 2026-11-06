@@ -268,6 +268,15 @@ async function eraseUser(tx: TransactionSql, userId: string): Promise<void> {
         OR EXISTS (SELECT 1 FROM jsonb_each(e.props) AS p
                     WHERE jsonb_typeof(p.value) = 'string' AND p.value #>> '{}' IN (SELECT id::text FROM gone))`;
 
+  // A lead the person became (P8, `leads.converted_user_id`): J-18 never erases a converted lead,
+  // so its contact fields go here and the link to the person with them; the row keeps kind,
+  // category, locality, source and status, as J-18 leaves it (TC14.4 deletion diff, D-TC-111).
+  await tx`
+    UPDATE leads
+       SET name = NULL, phone = NULL, email = NULL, message = NULL,
+           erased_at = coalesce(erased_at, now()), converted_user_id = NULL
+     WHERE converted_user_id = ${userId}`;
+
   // Step 8 (P10): reports are kept (07 §9.1 KEEP) but lose what the person wrote in them.
   await tx`UPDATE reports SET note = NULL WHERE reporter_user_id = ${userId} AND note IS NOT NULL`;
 

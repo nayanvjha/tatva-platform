@@ -1,0 +1,236 @@
+import { randomUUID } from 'node:crypto';
+import { createTempDatabase } from '@tatva/db/testing';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { runDeletion } from '../src/jobs/deletion';
+
+/**
+ * The deletion diff (Track C Part 14, TC14.4 item 11; D-TC-111, risk R16). Finds every column that
+ * points at a person (a foreign key to `users`, or a column named `user_id` or `*_user_id`), seeds one
+ * member with at least one row in every one of them, runs J-10 and asserts that no row still points
+ * at the erased member except the keep list below, each with its reason (07 section 9.1 KEEP). A new
+ * user-linked table fails the coverage case until it is seeded here and either erased by J-10 or
+ * kept with a reason. `audit_log` holds the person as an entity id, not a column of this kind, and is
+ * append-only by design (ADMIN-021). Member export is not applicable (no export builder, D-TC-99).
+ */
+
+type TempDb = Awaited<ReturnType<typeof createTempDatabase>>;
+let temp: TempDb;
+
+/** What stays after erasure, and why. Each kept row is also checked for personal text below. */
+const KEEP: Record<string, string> = {
+  'professionals.user_id':
+    'the tombstone row "Former member" keeps id and category (07 section 3.5.2)',
+  'consents.user_id': 'proof of consent (07 section 9.1 KEEP)',
+  'data_requests.user_id': 'the completed deletion request itself',
+  'files.owner_user_id':
+    'rows marked deleted for J-15, which removes objects and rows; message attachments stay with the conversation (FND-DEL-3)',
+  'file_tags.created_by': 'goes with its file when J-15 removes it (the file is marked deleted)',
+  'messages.sender_user_id':
+    'messages stay for the other person, shown as a former member (MSG-014)',
+  'conversations.homeowner_user_id':
+    'closed with a member_left line, kept for the other person (D-P9-23)',
+  'reports.reporter_user_id': 'reports are kept without the note (07 section 9.1 KEEP, D-P10-31)',
+  'reports.subject_user_id': 'reports about the person are kept for safety (D-P10-31)',
+  'moderation_actions.subject_user_id': 'the staff and automated record of a decision is kept',
+};
+
+async function userColumns(): Promise<string[]> {
+  const fks = await temp.sql<{ col: string }[]>`
+    SELECT c.conrelid::regclass::text || '.' || a.attname AS col
+      FROM pg_constraint c
+      JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = ANY (c.conkey)
+     WHERE c.contype = 'f' AND c.confrelid = 'users'::regclass`;
+  const named = await temp.sql<{ col: string }[]>`
+    SELECT c.table_name || '.' || c.column_name AS col
+      FROM information_schema.columns c
+      JOIN information_schema.tables t USING (table_schema, table_name)
+     WHERE c.table_schema = 'public' AND t.table_type = 'BASE TABLE'
+       AND c.column_name ~ '(^|_)user_id$'`;
+  return [...new Set([...fks, ...named].map((r) => r.col))].sort();
+}
+
+async function countsFor(userId: string, columns: string[]): Promise<Record<string, number>> {
+  const out: Record<string, number> = {};
+  for (const col of columns) {
+    const [table, column] = col.split('.') as [string, string];
+    const [row] = await temp.sql<{ n: number }[]>`
+      SELECT count(*)::int AS n FROM ${temp.sql(table)} WHERE ${temp.sql(column)} = ${userId}`;
+    out[col] = row!.n;
+  }
+  return out;
+}
+
+const hex64 = () => randomUUID().replace(/-/g, '').repeat(2);
+
+async function user(phone: string, name: string, status = 'active'): Promise<string> {
+  const [u] = await temp.sql<{ id: string }[]>`
+    INSERT INTO users (phone, name, status, active_role)
+    VALUES (${phone}, ${name}, ${status}::user_status, 'homeowner') RETURNING id`;
+  return u!.id;
+}
+
+async function professional(userId: string, slug: string, name: string): Promise<string> {
+  const [category] = await temp.sql<{ id: string }[]>`
+    SELECT id FROM categories WHERE slug = 'painters'`;
+  const [p] = await temp.sql<{ id: string }[]>`
+    INSERT INTO professionals (user_id, slug, display_name, business_name, bio, primary_category_id)
+    VALUES (${userId}, ${slug}, ${name}, ${`${name} Works`}, 'Paint work', ${category!.id})
+    RETURNING id`;
+  return p!.id;
+}
+
+let erased: string;
+let other: string;
+let columns: string[];
+let before: Record<string, number>;
+
+/** One member with a row in every user-linked column, plus rows of others that point at them. */
+async function seedEverything(): Promise<void> {
+  const sql = temp.sql;
+  erased = await user('+919800000031', 'Asha Rao', 'deletion_pending');
+  other = await user('+919800000032', 'Neha Jain');
+  const otherPro = await professional(
+    await user('+919800000033', 'Ravi Kumar'),
+    'ravi-kumar-tc14',
+    'Ravi Kumar',
+  );
+  const myPro = await professional(erased, 'asha-rao-tc14', 'Asha Rao');
+  const [notice] = await sql<{ id: string }[]>`SELECT id FROM legal_notices LIMIT 1`;
+  const [locality] = await sql<{ id: string }[]>`SELECT id FROM localities LIMIT 1`;
+  const [tag] = await sql<{ id: string }[]>`SELECT id FROM tags LIMIT 1`;
+
+  await sql`INSERT INTO user_roles (user_id, role) VALUES (${erased}, 'homeowner'), (${erased}, 'professional')`;
+  await sql`INSERT INTO sessions (user_id, token_hash, expires_at)
+            VALUES (${erased}, ${hex64()}, now() + interval '30 days')`;
+  await sql`INSERT INTO otp_challenges (user_id, phone_hash, code_hash, expires_at)
+            VALUES (${erased}, ${hex64()}, ${hex64()}, now() + interval '5 minutes')`;
+  await sql`INSERT INTO idempotency_keys (user_id, scope, key, request_hash)
+            VALUES (${erased}, 'POST /boards', ${randomUUID()}, ${hex64()})`;
+  await sql`INSERT INTO devices (user_id, installation_id, platform, app_version)
+            VALUES (${erased}, 'install-tc14-diff', 'android', '0.3.0')`;
+  await sql`INSERT INTO consents (user_id, notice_id, purposes, action)
+            VALUES (${erased}, ${notice!.id}, '{core}', 'given')`;
+  await sql`INSERT INTO notification_preferences (user_id, event_group, channel, enabled)
+            VALUES (${erased}, 'updates', 'push', false)`;
+  await sql`INSERT INTO notifications (user_id, event_code, event_group, title)
+            VALUES (${erased}, 'NTF-37', 'security', 'Your account will be deleted')`;
+  await sql`INSERT INTO notifications (user_id, actor_user_id, event_code, event_group, title)
+            VALUES (${other}, ${erased}, 'NTF-10', 'messages', 'A new message')`;
+  await sql`INSERT INTO analytics_events (event_id, name, schema_version, source, actor_type, user_id, occurred_at)
+            VALUES (gen_random_uuid(), 'otp_verified', 1, 'server', 'user', ${erased}, now())`;
+  await sql`INSERT INTO homeowner_profiles (user_id, locality_id) VALUES (${erased}, ${locality!.id})`;
+  await sql`INSERT INTO studio_hidden (user_id, item_kind, item_id) VALUES (${erased}, 'idea', gen_random_uuid())`;
+  await sql`INSERT INTO user_interests (user_id, axis, key, source) VALUES (${erased}, 'room', 'kitchen', 'chosen')`;
+
+  const file = async (purpose: string) => {
+    const [f] = await sql<{ id: string }[]>`
+      INSERT INTO files (owner_user_id, purpose, storage_key, mime, size_bytes)
+      VALUES (${erased}, ${purpose}::file_purpose, ${`incoming/${randomUUID()}`}, 'image/jpeg', 10)
+      RETURNING id`;
+    return f!.id;
+  };
+  const cover = await file('cover');
+  await file('message');
+  await sql`INSERT INTO file_tags (file_id, tag_id, source, created_by)
+            VALUES (${cover}, ${tag!.id}, 'professional', ${erased})`;
+
+  // Conversations both ways: the erased member as homeowner, and as the professional.
+  const [asHomeowner] = await sql<{ id: string }[]>`
+    INSERT INTO conversations (homeowner_user_id, professional_id) VALUES (${erased}, ${otherPro})
+    RETURNING id`;
+  await sql`INSERT INTO conversations (homeowner_user_id, professional_id) VALUES (${other}, ${myPro})`;
+  await sql`INSERT INTO messages (conversation_id, sender_user_id, kind, body, client_msg_id)
+            VALUES (${asHomeowner!.id}, ${erased}, 'text', 'Thursday works.', ${randomUUID()})`;
+
+  await sql`INSERT INTO blocks (blocker_user_id, blocked_user_id) VALUES (${erased}, ${other}), (${other}, ${erased})`;
+  await sql`INSERT INTO reports (reporter_user_id, target_type, target_id, reason, note)
+            VALUES (${erased}, 'user', ${other}, 'spam', 'Kept sending links')`;
+  await sql`INSERT INTO reports (reporter_user_id, subject_user_id, target_type, target_id, reason)
+            VALUES (${other}, ${erased}, 'user', ${erased}, 'abuse')`;
+  await sql`INSERT INTO moderation_actions (source, target_type, target_id, action, reason_code, subject_user_id)
+            VALUES ('automated', 'user', ${erased}, 'hold', 'spam', ${erased})`;
+
+  const [board] = await sql<{ id: string }[]>`
+    INSERT INTO boards (owner_user_id, name) VALUES (${erased}, 'Kitchen ideas') RETURNING id`;
+  await sql`INSERT INTO board_items (board_id, kind, note_text, added_by_user_id)
+            VALUES (${board!.id}, 'note', 'Brass handles', ${erased})`;
+  await sql`INSERT INTO board_shares (board_id, kind, conversation_id, created_by)
+            VALUES (${board!.id}, 'conversation', ${asHomeowner!.id}, ${erased})`;
+  await sql`INSERT INTO board_canvases (board_id, updated_by_user_id) VALUES (${board!.id}, ${erased})`;
+  await sql`INSERT INTO board_exports (board_id, requested_by_user_id) VALUES (${board!.id}, ${erased})`;
+
+  const [project] = await sql<{ id: string }[]>`
+    INSERT INTO design_projects (owner_user_id, title, room_type) VALUES (${erased}, 'My kitchen', 'kitchen')
+    RETURNING id`;
+  await sql`INSERT INTO design_versions (project_id, version, scene, validation, errors, warnings, readiness, created_by)
+            VALUES (${project!.id}, 1, '{}'::jsonb, '{}'::jsonb, 0, 0, 'concept_only', ${erased})`;
+  await sql`INSERT INTO ai_runs (user_id, capability, prompt_version, input_hash, consent_version, data_left_india)
+            VALUES (${erased}, 'design_brief', 'v1', ${hex64()}, 'v1', false)`;
+  await sql`INSERT INTO ai_usage (user_id, capability, period_start) VALUES (${erased}, 'design_brief', current_date)`;
+
+  await sql`INSERT INTO leads (kind, name, phone, email, message, consent_notice_id, converted_user_id)
+            VALUES ('homeowner_interest', 'Asha Rao', '+919800000031', 'asha@example.test',
+                    'Kitchen in Sector 56', ${notice!.id}, ${erased})`;
+
+  await sql`INSERT INTO data_requests (user_id, kind, status, requested_at, execute_after)
+            VALUES (${erased}, 'deletion', 'pending', now() - interval '15 days', now() - interval '1 hour')`;
+}
+
+beforeAll(async () => {
+  temp = await createTempDatabase();
+  await seedEverything();
+  columns = await userColumns();
+  before = await countsFor(erased, columns);
+});
+
+afterAll(async () => {
+  await temp?.drop();
+});
+
+describe('the deletion diff (D-TC-111)', () => {
+  it('finds the user-linked columns and the seed reaches every one of them', () => {
+    expect(columns.length).toBeGreaterThanOrEqual(34);
+    const empty = columns.filter((c) => before[c] === 0);
+    expect(empty).toEqual([]);
+    // The keep list names only columns that exist.
+    for (const col of Object.keys(KEEP)) expect(columns, col).toContain(col);
+  });
+
+  it('leaves no row pointing at the erased member outside the keep list', async () => {
+    expect(await runDeletion(temp.sql)).toEqual({ erased: 1 });
+    const after = await countsFor(erased, columns);
+    const left = Object.entries(after)
+      .filter(([col, n]) => n > 0 && !(col in KEEP))
+      .map(([col, n]) => `${col}: ${n}`);
+    expect(left).toEqual([]);
+    // Other members' rows are untouched where they do not point at the person.
+    expect((await countsFor(other, ['reports.reporter_user_id']))['reports.reporter_user_id']).toBe(
+      1,
+    );
+  });
+
+  it('keeps the kept rows free of what the person wrote or who they are', async () => {
+    const sql = temp.sql;
+    const [u] = await sql`SELECT status, phone, name, email FROM users WHERE id = ${erased}`;
+    expect(u).toEqual({ status: 'deleted', phone: null, name: null, email: null });
+    const [p] =
+      await sql`SELECT display_name, business_name, bio FROM professionals WHERE user_id = ${erased}`;
+    expect(p).toEqual({ display_name: 'Former member', business_name: null, bio: null });
+    const files = await sql<{ purpose: string; deleted: boolean }[]>`
+      SELECT purpose::text, deleted_at IS NOT NULL AS deleted FROM files WHERE owner_user_id = ${erased}
+       ORDER BY purpose`;
+    expect(files).toEqual([
+      { purpose: 'cover', deleted: true },
+      { purpose: 'message', deleted: false },
+    ]);
+    expect(await sql`SELECT note FROM reports WHERE reporter_user_id = ${erased}`).toEqual([
+      { note: null },
+    ]);
+    // A lead the person became: contact fields erased and the link to them gone (TC14.4 fix).
+    const leads = await sql`SELECT name, phone, email, message, erased_at IS NOT NULL AS erased
+                              FROM leads WHERE kind = 'homeowner_interest'`;
+    expect(leads).toEqual([{ name: null, phone: null, email: null, message: null, erased: true }]);
+    // Other members' notifications no longer name the person.
+    expect(await sql`SELECT 1 FROM notifications WHERE actor_user_id = ${erased}`).toHaveLength(0);
+  });
+});
