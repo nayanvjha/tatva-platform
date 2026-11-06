@@ -56,7 +56,15 @@ describe('community Phase 1 enums (COMMUNITY_DATABASE_SCHEMA.md section 2)', () 
     ],
     [
       StudioContentLabel,
-      ['sample', 'ai_concept', 'licensed_from', 'photo_by', 'product_photo', 'tatva_editorial'],
+      [
+        'sample',
+        'ai_concept',
+        'licensed_from',
+        'photo_by',
+        'product_photo',
+        'tatva_editorial',
+        'concept_by',
+      ],
     ],
   ])('%# holds exactly the specified values, in order, and refuses others', (schema, values) => {
     expect(schema.options).toEqual(values);

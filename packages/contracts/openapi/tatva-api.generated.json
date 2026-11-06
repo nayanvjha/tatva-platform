@@ -19016,6 +19016,464 @@
         ],
         "additionalProperties": false
       },
+      "StudioDesignAttribution": {
+        "type": "object",
+        "properties": {
+          "design_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "content_kind": {
+            "type": "string",
+            "enum": [
+              "completed_project",
+              "editorial",
+              "product_photo",
+              "designer_concept",
+              "member_post",
+              "ai_concept"
+            ]
+          },
+          "tag": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "sample",
+              "licensed",
+              "tatva_editorial",
+              "product_photo",
+              "concept",
+              "ai_concept",
+              null
+            ]
+          },
+          "credit": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "professional"
+                    ]
+                  },
+                  "role": {
+                    "type": "string",
+                    "enum": [
+                      "photo"
+                    ]
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "slug": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "kind",
+                  "role",
+                  "name",
+                  "slug"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "source"
+                    ]
+                  },
+                  "source_name": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "text": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "url": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uri"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "source_name",
+                  "text",
+                  "url"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "ai"
+                    ]
+                  }
+                },
+                "required": [
+                  "kind"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          },
+          "rights_line": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "badges": {
+            "type": "object",
+            "properties": {
+              "reviewed": {
+                "type": "boolean"
+              },
+              "site_verified_sizes": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "reviewed",
+              "site_verified_sizes"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "design_id",
+          "content_kind",
+          "tag",
+          "credit",
+          "rights_line",
+          "badges"
+        ],
+        "additionalProperties": false
+      },
+      "StudioDesignCommunity": {
+        "type": "object",
+        "properties": {
+          "likes_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "liked": {
+            "type": "boolean"
+          },
+          "comments_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "saved": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "likes_count",
+          "liked",
+          "comments_count",
+          "saved"
+        ],
+        "additionalProperties": false
+      },
+      "StudioSameMakerList": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "title": {
+                  "type": "string",
+                  "minLength": 3,
+                  "maxLength": 80
+                },
+                "summary": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 280
+                },
+                "category": {
+                  "type": "object",
+                  "properties": {
+                    "slug": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "slug",
+                    "name"
+                  ],
+                  "additionalProperties": false
+                },
+                "is_seed": {
+                  "type": "boolean"
+                },
+                "published_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "idea": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "project_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "project_title": {
+                      "type": "string"
+                    },
+                    "professional": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "slug": {
+                          "type": "string"
+                        },
+                        "display_name": {
+                          "type": "string"
+                        },
+                        "verified": {
+                          "type": "boolean",
+                          "enum": [
+                            true
+                          ]
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "slug",
+                        "display_name",
+                        "verified"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "image": {
+                      "type": "object",
+                      "properties": {
+                        "file_id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "display": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "thumb": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "w400": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "w800": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "width": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "exclusiveMinimum": 0
+                        },
+                        "height": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "exclusiveMinimum": 0
+                        },
+                        "placeholder_hash": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "alt": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "file_id",
+                        "display",
+                        "thumb",
+                        "w400",
+                        "w800",
+                        "width",
+                        "height",
+                        "placeholder_hash",
+                        "alt"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "room_type": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "living",
+                        "bedroom",
+                        "master_bedroom",
+                        "kids_bedroom",
+                        "kitchen",
+                        "dining",
+                        "bathroom",
+                        "balcony",
+                        "study",
+                        "pooja",
+                        "foyer",
+                        "utility",
+                        "other",
+                        null
+                      ]
+                    },
+                    "styles": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "slug": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "slug",
+                          "name"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "maxItems": 2
+                    },
+                    "caption": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "maxLength": 300
+                    },
+                    "is_main": {
+                      "type": "boolean"
+                    },
+                    "pair": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "key": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "role": {
+                          "type": "string",
+                          "enum": [
+                            "before",
+                            "after"
+                          ]
+                        },
+                        "with_image_id": {
+                          "type": "string",
+                          "format": "uuid"
+                        }
+                      },
+                      "required": [
+                        "key",
+                        "role",
+                        "with_image_id"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "published_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "is_sample": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "project_id",
+                    "project_title",
+                    "professional",
+                    "image",
+                    "room_type",
+                    "styles",
+                    "caption",
+                    "is_main",
+                    "pair",
+                    "published_at",
+                    "is_sample"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "id",
+                "title",
+                "summary",
+                "category",
+                "is_seed",
+                "published_at",
+                "idea"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 12
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "additionalProperties": false
+      },
       "CanvasFeedList": {
         "type": "object",
         "properties": {
@@ -41581,6 +42039,252 @@
           },
           "404": {
             "description": "Studio off, or features.studio_facets off",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/studio/designs/{id}/attribution": {
+      "get": {
+        "operationId": "getStudioDesignAttribution",
+        "summary": "What a design is, its tag, who made it, the rights line (null while off) and its fact badges (ST-02)",
+        "tags": [
+          "Studio"
+        ],
+        "security": [
+          {},
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The attribution",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudioDesignAttribution"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "STUDIO_DESIGN_NOT_FOUND (unknown, unpublished, ineligible, blocked, expired or an AI or member kind), or Studio off",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/studio/designs/{id}/community": {
+      "get": {
+        "operationId": "getStudioDesignCommunity",
+        "summary": "Whether the viewer saved the design to one of their boards; likes and comments are constants until they exist (ST-02)",
+        "tags": [
+          "Studio"
+        ],
+        "security": [
+          {},
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The community state",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudioDesignCommunity"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "STUDIO_DESIGN_NOT_FOUND (unknown, unpublished, ineligible, blocked, expired or an AI or member kind), or Studio off",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/studio/designs/{id}/same-maker": {
+      "get": {
+        "operationId": "listStudioSameMaker",
+        "summary": "Other idea designs by the same professional, one per project, up to the setting (ST-02); empty for a library design",
+        "tags": [
+          "Studio"
+        ],
+        "security": [
+          {},
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The designs",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudioSameMakerList"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "STUDIO_DESIGN_NOT_FOUND (unknown, unpublished, ineligible, blocked, expired or an AI or member kind), or Studio off",
             "headers": {
               "X-Request-Id": {
                 "schema": {

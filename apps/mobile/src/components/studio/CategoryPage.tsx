@@ -30,10 +30,17 @@ type Load =
  * category's rooms, then the mixed feed from `GET /studio/feed?category=` in the MasonryGrid named
  * after the category. States: a skeleton header; loaded; empty ("No designs in {category} yet",
  * room chips disabled); unavailable on a 404 (the ST-02 "gone" pattern, back to the Studio); an
- * error with Try again. `studio_category_opened` carries the category id and `from: 'link'` once
- * per load: ids and enums only.
+ * error with Try again. `studio_category_opened` carries the category id and `from` (`link`, or
+ * `detail` from ST-02's "See all", D-TC-87) once per load: ids and enums only.
  */
-export function CategoryPage({ slug }: { slug: string }) {
+export function CategoryPage({
+  slug,
+  from = 'link',
+}: {
+  slug: string;
+  /** Where ST-04 was opened from: a link, or ST-02's "See all" (TC-5b, D-TC-87). */
+  from?: 'link' | 'detail';
+}) {
   const [load, setLoad] = useState<Load>({ kind: 'loading' });
   const [attempt, setAttempt] = useState(0);
   const [room, setRoom] = useState<RoomType | null>(null);
@@ -55,7 +62,7 @@ export function CategoryPage({ slug }: { slug: string }) {
         setLoad({ kind: 'ready', page });
         if (opened.current !== page.id) {
           opened.current = page.id;
-          track('studio_category_opened', { category_id: page.id, from: 'link' }, 'ST-04');
+          track('studio_category_opened', { category_id: page.id, from }, 'ST-04');
         }
       },
       (err: unknown) => {
@@ -64,7 +71,7 @@ export function CategoryPage({ slug }: { slug: string }) {
         setLoad({ kind: gone ? 'gone' : 'error' });
       },
     );
-  }, [slug, attempt]);
+  }, [slug, attempt, from]);
 
   const ready = load.kind === 'ready';
   useEffect(() => {

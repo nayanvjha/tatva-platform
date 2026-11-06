@@ -2,8 +2,11 @@ import type { OpenAPIRegistry, ResponseConfig } from '@asteasolutions/zod-to-ope
 import {
   LibraryDesignDetail,
   StudioCategoryList,
+  StudioDesignAttribution,
+  StudioDesignCommunity,
   StudioDesignDetail,
   StudioDesignList,
+  StudioSameMakerList,
   StudioDesignsQuery,
   StudioCategoryPage,
   StudioFacets,
@@ -264,5 +267,55 @@ export function registerStudio(registry: OpenAPIRegistry, { error, requestIdHead
       404: error('Studio off, or features.studio_facets off'),
       429: error('RATE_LIMITED'),
     },
+  });
+
+  // TC-5b (D-TC-78, D-TC-82, D-TC-86): the detail page's three reads, for both design kinds.
+  const designParams = { params: z.object({ id: z.uuid() }) };
+  const notFound = error(
+    'STUDIO_DESIGN_NOT_FOUND (unknown, unpublished, ineligible, blocked, expired or an AI or member kind), or Studio off',
+  );
+  const attribution = registry.register('StudioDesignAttribution', StudioDesignAttribution);
+  registry.registerPath({
+    method: 'get',
+    path: '/studio/designs/{id}/attribution',
+    operationId: 'getStudioDesignAttribution',
+    summary:
+      'What a design is, its tag, who made it, the rights line (null while off) and its fact badges (ST-02)',
+    tags: ['Studio'],
+    security: optional,
+    request: designParams,
+    responses: {
+      200: ok('The attribution', attribution),
+      404: notFound,
+      429: error('RATE_LIMITED'),
+    },
+  });
+  const community = registry.register('StudioDesignCommunity', StudioDesignCommunity);
+  registry.registerPath({
+    method: 'get',
+    path: '/studio/designs/{id}/community',
+    operationId: 'getStudioDesignCommunity',
+    summary:
+      'Whether the viewer saved the design to one of their boards; likes and comments are constants until they exist (ST-02)',
+    tags: ['Studio'],
+    security: optional,
+    request: designParams,
+    responses: {
+      200: ok('The community state', community),
+      404: notFound,
+      429: error('RATE_LIMITED'),
+    },
+  });
+  const sameMaker = registry.register('StudioSameMakerList', StudioSameMakerList);
+  registry.registerPath({
+    method: 'get',
+    path: '/studio/designs/{id}/same-maker',
+    operationId: 'listStudioSameMaker',
+    summary:
+      'Other idea designs by the same professional, one per project, up to the setting (ST-02); empty for a library design',
+    tags: ['Studio'],
+    security: optional,
+    request: designParams,
+    responses: { 200: ok('The designs', sameMaker), 404: notFound, 429: error('RATE_LIMITED') },
   });
 }

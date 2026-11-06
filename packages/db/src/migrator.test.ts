@@ -115,8 +115,9 @@ describe('seeds', () => {
     // `features.design_studio` and `limits.design` (seed 019), and TB-2's `ai.capabilities` (seed 020),
     // and community Phase 1's `features.community`, `features.studio_foryou`, `features.studio_web` (seed 022),
     // and TC-3's `library.min_long_edge`, `library.import`, `library.two_person` (seed 023),
-    // and TC-4b's `features.studio_facets`, `studio.search`, `studio.search.popular`, `studio.facets` (seed 024).
-    expect(settingsCount?.n).toBe(71);
+    // and TC-4b's `features.studio_facets`, `studio.search`, `studio.search.popular`, `studio.facets` (seed 024),
+    // and TC-5b's `studio.rights_line` (seed 025).
+    expect(settingsCount?.n).toBe(72);
     expect(noticeCount?.n).toBe(3);
     const [categories] = await temp.sql<{ active: number; total: number }[]>`
       SELECT count(*) FILTER (WHERE status = 'active')::int AS active, count(*)::int AS total FROM categories`;
@@ -2894,5 +2895,44 @@ describe('0032 search aids and facets (TC4.1, D-TC-66, D-TC-67, D-TC-69, D-TC-73
              (value ->> 'studio_suggest_guest_per_ip_min')::int AS g
         FROM settings WHERE key = 'limits.rate'`;
     expect(rate).toEqual({ m: 240, g: 120 });
+  });
+});
+
+describe('025 studio detail settings (TC-5b)', () => {
+  it('seeds the rights line off and same_maker_limit 6, and keeps a staged limit', async () => {
+    await seed(temp.sql);
+    const [rights] = await temp.sql<{ value: unknown }[]>`
+      SELECT value FROM settings WHERE key = 'studio.rights_line'`;
+    expect(rights!.value).toEqual({
+      enabled: false,
+      licensed: 'Licensed to Tatva',
+      portfolio: 'Shared by the professional under the Tatva portfolio terms',
+    });
+    const limit = async () =>
+      (
+        await temp.sql<{ n: number }[]>`
+          SELECT (value ->> 'same_maker_limit')::int AS n FROM settings WHERE key = 'studio.feed'`
+      )[0]!.n;
+    expect(await limit()).toBe(6);
+    // A value staff staged before the seed ran again is kept, and nothing else moves.
+    await temp.sql`UPDATE settings SET value = value || '{"same_maker_limit":3}'::jsonb
+                    WHERE key = 'studio.feed'`;
+    await temp.sql`UPDATE settings SET value = value || '{"enabled":true}'::jsonb
+                    WHERE key = 'studio.rights_line'`;
+    try {
+      await seed(temp.sql);
+      expect(await limit()).toBe(3);
+      const [feed] = await temp.sql<{ value: Record<string, unknown> }[]>`
+        SELECT value FROM settings WHERE key = 'studio.feed'`;
+      expect(feed!.value).toMatchObject({ page_size: 20, related_limit: 6, same_maker_limit: 3 });
+      const [on] = await temp.sql<{ enabled: boolean }[]>`
+        SELECT (value ->> 'enabled')::boolean AS enabled FROM settings WHERE key = 'studio.rights_line'`;
+      expect(on!.enabled).toBe(true);
+    } finally {
+      await temp.sql`UPDATE settings SET value = value || '{"same_maker_limit":6}'::jsonb
+                      WHERE key = 'studio.feed'`;
+      await temp.sql`UPDATE settings SET value = value || '{"enabled":false}'::jsonb
+                      WHERE key = 'studio.rights_line'`;
+    }
   });
 });

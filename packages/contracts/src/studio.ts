@@ -150,14 +150,117 @@ export const LibraryDesignDetail = LibraryDesign.extend({
 }).strict();
 export type LibraryDesignDetail = z.infer<typeof LibraryDesignDetail>;
 
-/** `studio.feed` setting (seed 018). */
+/**
+ * `studio.feed` setting (seed 018). `same_maker_limit` (seed 025, D-TC-86) is optional so a value
+ * staged before the seed still parses; the reader falls back to 6.
+ */
 export const StudioFeedSetting = z
   .object({
     page_size: z.number().int().min(1).max(STUDIO_PAGE.max),
     related_limit: z.number().int().min(0).max(12),
+    same_maker_limit: z.number().int().min(0).max(12).optional(),
   })
   .passthrough();
 export type StudioFeedSetting = z.infer<typeof StudioFeedSetting>;
+
+// ---------------------------------------------------------------------------------------------
+// The detail page and content kinds (Track C Part 5, TC-5b; D-TC-76 to D-TC-86). New shapes on new
+// routes only: every detail and feed shape above keeps its keys (D-FO-06). Each route answers for
+// both design kinds and 404s exactly as the design's own detail route does.
+// ---------------------------------------------------------------------------------------------
+
+/** What a design is (D-TC-76), derived from facts by `contentKind` in `@tatva/core`; never stored. */
+export const StudioContentKind = z.enum([
+  'completed_project',
+  'editorial',
+  'product_photo',
+  'designer_concept',
+  'member_post',
+  'ai_concept',
+]);
+export type StudioContentKind = z.infer<typeof StudioContentKind>;
+
+/** The one tag a design's detail carries (D-TC-77); null for a completed project. */
+export const StudioKindTag = z.enum([
+  'sample',
+  'licensed',
+  'tatva_editorial',
+  'product_photo',
+  'concept',
+  'ai_concept',
+]);
+export type StudioKindTag = z.infer<typeof StudioKindTag>;
+
+/** Who made it (D-TC-79): a professional, a licensed source, or AI (never a person). */
+export const StudioCredit = z.discriminatedUnion('kind', [
+  z
+    .object({
+      kind: z.literal('professional'),
+      role: z.literal('photo'),
+      name: z.string().min(1),
+      slug: z.string().min(1),
+    })
+    .strict(),
+  z
+    .object({
+      kind: z.literal('source'),
+      source_name: z.string().min(1),
+      /** The licence's attribution text, verbatim. */
+      text: z.string().min(1),
+      /** Only when the licence requires attribution and names a link (opened outside the app). */
+      url: z.string().url().nullable(),
+    })
+    .strict(),
+  z.object({ kind: z.literal('ai') }).strict(),
+]);
+export type StudioCredit = z.infer<typeof StudioCredit>;
+
+/** `GET /studio/designs/{id}/attribution` (D-TC-78 to D-TC-81). */
+export const StudioDesignAttribution = z
+  .object({
+    design_id: id,
+    content_kind: StudioContentKind,
+    tag: StudioKindTag.nullable(),
+    credit: StudioCredit,
+    /** From `studio.rights_line` (D-TC-80); null while it is off. */
+    rights_line: z.string().min(1).max(120).nullable(),
+    /** Each true only when its fact exists (D-TC-81); both false today. */
+    badges: z.object({ reviewed: z.boolean(), site_verified_sizes: z.boolean() }).strict(),
+  })
+  .strict();
+export type StudioDesignAttribution = z.infer<typeof StudioDesignAttribution>;
+
+/**
+ * `GET /studio/designs/{id}/community` (D-TC-82): `saved` is the viewer's own boards; the counts
+ * and `liked` are constants until Phases 6 and 8 add their maintained columns.
+ */
+export const StudioDesignCommunity = z
+  .object({
+    likes_count: z.number().int().min(0),
+    liked: z.boolean(),
+    comments_count: z.number().int().min(0),
+    saved: z.boolean(),
+  })
+  .strict();
+export type StudioDesignCommunity = z.infer<typeof StudioDesignCommunity>;
+
+/**
+ * `GET /studio/designs/{id}/same-maker` (D-TC-86): other idea designs by the same professional, one
+ * per project, at most `studio.feed.same_maker_limit` (the schema caps it at 12); each item exactly
+ * as `GET /studio/designs` serves it. A library design answers an empty list.
+ */
+export const StudioSameMakerList = z.object({ data: z.array(StudioDesign).max(12) }).strict();
+export type StudioSameMakerList = z.infer<typeof StudioSameMakerList>;
+
+/** `studio.rights_line` setting (seed 025, D-TC-80): strings PROPOSED for counsel; off by default. */
+export const StudioRightsLineSetting = z
+  .object({
+    enabled: z.boolean(),
+    licensed: z.string().min(1).max(120),
+    portfolio: z.string().min(1).max(120),
+  })
+  .passthrough();
+export type StudioRightsLineSetting = z.infer<typeof StudioRightsLineSetting>;
 
 /** `POST /studio/search` filters (TC-2, D-TC-13): a Studio category, rooms and styles. */
 export const StudioSearchFilters = z

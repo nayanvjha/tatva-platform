@@ -50,15 +50,29 @@ export const STUDIO = {
     licensed: 'Licensed',
     product_photo: 'Product photo',
     tatva_editorial: 'Tatva editorial',
+    /** A library designer concept on its detail (TC-5b, D-TC-77); its tile still says "Licensed". */
+    concept: 'Concept',
   },
   fromSource: (source: string) => `From ${source}`,
   libraryTileLabel: (title: string, source: string, seed: boolean) =>
     `${title}, from ${source}${seed ? ', sample' : ''}`,
   kindLine: (kind: string, source: string) => `${kind}, from ${source}`,
-  attribution: 'Credit',
+  attribution: 'Attribution',
   attributionLink: 'Open the credit link',
   attributionLinkHint: 'Opens outside the app',
   share: 'Share',
+  /** ST-02 detail page (TC-5b, D-TC-79 to D-TC-87). */
+  photoBy: (name: string) => `Photo by ${name}`,
+  photoByHint: 'Opens their profile',
+  madeWithAi: 'Made with AI',
+  aiLine: 'A concept to discuss with a professional. Not to scale.',
+  badges: { reviewed: 'Reviewed', siteVerifiedSizes: 'Site-verified sizes' },
+  shareFailed: 'Could not share. Try again.',
+  seeAll: 'See all',
+  seeAllIn: (category: string) => `See all in ${category}`,
+  fromMaker: (first: string) => `From ${first}`,
+  projectPhotos: 'Photos from this project',
+  photoOf: (n: number, m: number) => `Photo ${n} of ${m}`,
   libraryGoneBody: 'It may have been withdrawn by its source. Browse the Studio for more.',
   /** ST-03 chips, suggestions, popular and related rows, scopes and facets (TC-4b, D-TC-61 to D-TC-72). */
   chipKind: {

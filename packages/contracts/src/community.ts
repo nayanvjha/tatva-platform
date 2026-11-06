@@ -73,6 +73,8 @@ export const StudioContentLabel = z.enum([
   'product_photo',
   /** Tatva's own editorial photography in the Studio library (D-TC-48, TC3.3). */
   'tatva_editorial',
+  /** A designer concept from the library (D-TC-77, TC-5b): "Concept" on the detail. */
+  'concept_by',
 ]);
 export type StudioContentLabel = z.infer<typeof StudioContentLabel>;
 

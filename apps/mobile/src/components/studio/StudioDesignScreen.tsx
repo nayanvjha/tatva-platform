@@ -1,7 +1,7 @@
 import { ProfessionalProfile, type StudioDesign, type StudioDesignDetail } from '@tatva/contracts';
 import { istMonth, ROOM_LABEL } from '@tatva/core';
 import { router } from 'expo-router';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Image, Linking, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { track } from '@/lib/analytics';
 import { ApiError } from '@/lib/api';
@@ -10,7 +10,7 @@ import { useAppFlags } from '@/lib/boards';
 import { discoveryApi, lastOrderingText, usePublicRead } from '@/lib/discovery';
 import { siteUrl } from '@/lib/links';
 import { tileUri } from '@/lib/ideas';
-import { studioApi } from '@/lib/studio';
+import { studioApi, useStudioPart } from '@/lib/studio';
 import { color, radius, size, space } from '@/theme';
 import { Button } from '../Button';
 import { clampAspect } from '../canvas/masonry-layout';
@@ -24,10 +24,17 @@ import { OrderingSheet } from '../discovery/OrderingSheet';
 import { SampleTag } from '../Display';
 import { useOffline } from '../States';
 import { MakerCard } from '../ideas/MakerCard';
+import { AdaptToRoom } from '../design/AdaptToRoom';
 import { PushedScreen } from '../PushedScreen';
 import { Text } from '../Text';
+import { AttributionFooter, footerCredit } from './AttributionFooter';
 import { STUDIO } from './copy';
 import { designItem } from './DesignTile';
+import { FactBadges } from './FactBadges';
+import { KindTag } from './KindTag';
+import { MoreInHeader } from './MoreInHeader';
+import { ProjectPhotos } from './ProjectPhotos';
+import { ShareSheet } from './ShareSheet';
 
 type Load =
   | { kind: 'loading' }
@@ -76,6 +83,14 @@ export function StudioDesignScreen({ id }: { id: string }) {
     );
   }, [id, attempt]);
 
+  // TC-5b (D-TC-78, D-TC-82, D-TC-86): read beside the detail, never waited on; each part is left
+  // out (and logged) if its read fails.
+  const attr = useStudioPart(`attribution:${id}`, 'attribution', () => studioApi.attribution(id));
+  const community = useStudioPart(`community:${id}`, 'community', () => studioApi.community(id));
+  const sameMaker = useStudioPart(`same-maker:${id}`, 'same_maker', () => studioApi.sameMaker(id));
+  /** Once the save sheet has opened, the saver knows (it reads saved-in itself), so it wins. */
+  const [saveOpened, setSaveOpened] = useState(false);
+
   const design = load.kind === 'ready' ? load.design : null;
   const pro = design?.idea.professional ?? null;
   const first = pro?.display_name.split(' ')[0] ?? '';
@@ -94,9 +109,9 @@ export function StudioDesignScreen({ id }: { id: string }) {
   });
   const saveOpen = saver.open;
   const saved = saver.saved;
-  const related: MasonryItem[] = useMemo(
-    () =>
-      (design?.related ?? []).map((r: StudioDesign) =>
+  const tiles = useCallback(
+    (list: readonly StudioDesign[]): MasonryItem[] =>
+      list.map((r: StudioDesign) =>
         designItem(r, {
           onPress: () => {
             track('studio_design_opened', { design_id: r.id, from: 'related' }, 'ST-02');
@@ -114,8 +129,10 @@ export function StudioDesignScreen({ id }: { id: string }) {
           saved: saved.has(r.idea.id),
         }),
       ),
-    [design, flags.boards, saveOpen, saved],
+    [flags.boards, saveOpen, saved],
   );
+  const related = useMemo(() => tiles(design?.related ?? []), [tiles, design]);
+  const fromMaker = useMemo(() => tiles(sameMaker?.data ?? []), [tiles, sameMaker]);
 
   if (load.kind === 'loading') {
     return (
@@ -160,8 +177,12 @@ export function StudioDesignScreen({ id }: { id: string }) {
     d.idea.room_type ? ROOM_LABEL[d.idea.room_type] : null,
     ...d.idea.styles.map((st) => st.name),
   ].filter((v): v is string => Boolean(v));
-  const isSaved = saved.has(d.idea.id);
+  const isSaved = saved.has(d.idea.id) || (!saveOpened && community?.saved === true);
   const seed = d.is_seed || d.idea.is_sample;
+  // An AI concept is never credited to a person (D-TC-79): no maker card, no message, its own line.
+  const ai = attr?.content_kind === 'ai_concept';
+  const photoTag = ai ? 'ai_concept' : seed || attr?.tag === 'sample' ? 'sample' : null;
+  const lineTag = attr?.tag && attr.tag !== 'sample' && attr.tag !== 'ai_concept' ? attr.tag : null;
   // The maker never messages themself; anyone else (a guest signs in first) may.
   const own = prof?.viewer?.is_self === true || me?.professional?.id === d.idea.professional.id;
 
@@ -174,14 +195,15 @@ export function StudioDesignScreen({ id }: { id: string }) {
             <View style={styles.flex}>
               <Button
                 label={isSaved ? STUDIO.saved : STUDIO.save}
-                onPress={() =>
+                onPress={() => {
+                  setSaveOpened(true);
                   saveOpen({
                     portfolioImageId: d.idea.id,
                     roomType: d.idea.room_type,
                     imageUrl: tileUri(d.idea.image),
                     title: d.title,
-                  })
-                }
+                  });
+                }}
               />
             </View>
           ) : null}
@@ -194,6 +216,7 @@ export function StudioDesignScreen({ id }: { id: string }) {
               }
             />
           </View>
+          <ShareSheet kind="idea" id={d.id} title={d.title} />
         </View>
       }
     >
@@ -210,16 +233,36 @@ export function StudioDesignScreen({ id }: { id: string }) {
             accessibilityLabel={img.alt}
             accessibilityIgnoresInvertColors
           />
-          {seed ? (
+          {photoTag === 'ai_concept' ? (
+            <View style={styles.sample} pointerEvents="none">
+              <KindTag tag="ai_concept" onImage />
+            </View>
+          ) : photoTag === 'sample' ? (
             <View style={styles.sample} pointerEvents="none">
               <SampleTag />
             </View>
           ) : null}
         </View>
+        <ProjectPhotos
+          projectId={d.idea.project_id}
+          photoId={d.idea.id}
+          projectTitle={d.idea.project_title}
+        />
         <View style={styles.texts}>
+          {lineTag ? (
+            <View style={styles.kindLine} testID="kind-line">
+              <KindTag tag={lineTag} />
+            </View>
+          ) : null}
+          {attr ? <FactBadges badges={attr.badges} /> : null}
           <Text variant="title1" accessibilityRole="header">
             {d.title}
           </Text>
+          {ai ? (
+            <Text variant="body" tone="secondary">
+              {STUDIO.aiLine}
+            </Text>
+          ) : null}
           {d.summary ? <Text variant="bodyLg">{d.summary}</Text> : null}
           <Text variant="small" tone="secondary">
             {meta.join(' · ')}
@@ -241,41 +284,62 @@ export function StudioDesignScreen({ id }: { id: string }) {
             />
           </View>
         ) : null}
-        <MakerCard
-          name={d.idea.professional.display_name}
-          business={prof?.business_name ?? null}
-          trade={prof?.primary_category.name ?? d.category.name}
-          sample={d.idea.is_sample}
-          checks={prof?.verification.checks ?? null}
-          verifiedAt={prof?.verification.verified_at ?? null}
-          onFacts={
-            prof
-              ? () => {
-                  track(
-                    'verification_facts_opened',
-                    { professional_id: d.idea.professional.id },
-                    'ST-02',
-                  );
-                  setSheet('facts');
-                }
-              : undefined
-          }
-          onProfile={() => router.push(`/professionals/${d.idea.professional.slug}`)}
-        />
-        {own ? null : (
+        {ai ? null : (
+          <MakerCard
+            name={d.idea.professional.display_name}
+            business={prof?.business_name ?? null}
+            trade={prof?.primary_category.name ?? d.category.name}
+            sample={d.idea.is_sample}
+            checks={prof?.verification.checks ?? null}
+            verifiedAt={prof?.verification.verified_at ?? null}
+            onFacts={
+              prof
+                ? () => {
+                    track(
+                      'verification_facts_opened',
+                      { professional_id: d.idea.professional.id },
+                      'ST-02',
+                    );
+                    setSheet('facts');
+                  }
+                : undefined
+            }
+            onProfile={() => router.push(`/professionals/${d.idea.professional.slug}`)}
+          />
+        )}
+        {attr ? (
+          <AttributionFooter
+            credit={footerCredit(attr.credit, (slug) => router.push(`/professionals/${slug}`))}
+            rightsLine={attr.rights_line}
+          />
+        ) : null}
+        {own || ai ? null : (
           <Button label={STUDIO.message(first)} variant="secondary" onPress={message.onMessage} />
         )}
+        {ai ? null : <AdaptToRoom ideaId={d.idea.id} own={own} />}
         {related.length > 0 ? (
           <View style={styles.related}>
-            <Text variant="title3" accessibilityRole="header">
-              {STUDIO.moreIn(d.category.name)}
-            </Text>
+            <MoreInHeader name={d.category.name} slug={d.category.slug} />
             <MasonryGrid
               items={related}
               status="end"
               nested
               width={width - size.gutter * 2}
               listLabel={STUDIO.moreIn(d.category.name)}
+            />
+          </View>
+        ) : null}
+        {!ai && fromMaker.length > 0 ? (
+          <View style={styles.related} testID="studio-same-maker">
+            <Text variant="title3" accessibilityRole="header">
+              {STUDIO.fromMaker(first)}
+            </Text>
+            <MasonryGrid
+              items={fromMaker}
+              status="end"
+              nested
+              width={width - size.gutter * 2}
+              listLabel={STUDIO.fromMaker(first)}
             />
           </View>
         ) : null}
@@ -318,6 +382,7 @@ const styles = StyleSheet.create({
   fill: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
   sample: { position: 'absolute', top: space[8], left: space[8] },
   texts: { gap: space[8] },
+  kindLine: { flexDirection: 'row' },
   section: { gap: space[8] },
   related: { gap: space[12] },
   footer: { flexDirection: 'row', gap: space[12] },
