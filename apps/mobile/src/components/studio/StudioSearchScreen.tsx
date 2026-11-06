@@ -15,10 +15,18 @@ import { FlatList, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { track } from '@/lib/analytics';
 import { ApiError, NetworkError } from '@/lib/api';
+import { useAuth } from '@/lib/auth';
 import { searchRefusal } from '@/lib/ideas';
-import { studioApi, studioItemHref, SUGGEST_TEXT, type StudioFindAsk } from '@/lib/studio';
+import {
+  studioApi,
+  studioItemHref,
+  SUGGEST_TEXT,
+  useRealProjects,
+  type StudioFindAsk,
+} from '@/lib/studio';
 import { color, size, space } from '@/theme';
 import { Button } from '../Button';
+import { Switch } from '../Choice';
 import { FilterChips } from '../canvas/FilterChips';
 import { MasonryGrid, type MasonryItem, type MasonryStatus } from '../canvas/MasonryGrid';
 import { Tabs } from '../Display';
@@ -101,6 +109,13 @@ export function StudioSearchScreen() {
   const [facets, setFacets] = useState<StudioFacets | null>(null);
   const [sheet, setSheet] = useState(false);
   const [asked, setAsked] = useState<Ask | null>(null);
+  // TC-15 (D-EV-03): "Real projects only", shared with ST-01; read through a ref by the callbacks.
+  const { state: authState } = useAuth();
+  const real = useRealProjects(authState.kind === 'signed_in');
+  const realRef = useRef(real.on);
+  useEffect(() => {
+    realRef.current = real.on;
+  }, [real.on]);
   const [phase, setPhase] = useState<Phase>('idle');
   const [limited, setLimited] = useState(false);
   const [items, setItems] = useState<StudioFeedItem[]>([]);
@@ -238,7 +253,7 @@ export function StudioSearchScreen() {
       setCursor(null);
       setPhase('feed');
       setMore('loading');
-      studioApi.feed({ category: cat }).then(
+      studioApi.feed({ category: cat, ...(realRef.current ? { realOnly: true } : {}) }).then(
         (page) => {
           if (mine !== seq.current) return;
           setItems(page.data);
@@ -273,7 +288,13 @@ export function StudioSearchScreen() {
       showFeed(want.category);
       return;
     }
-    run({ q: text, chips: want.chips, category: want.category, scope: want.scope });
+    run({
+      q: text,
+      chips: want.chips,
+      category: want.category,
+      scope: want.scope,
+      ...(want.scope === 'designs' && realRef.current ? { realOnly: true } : {}),
+    });
   };
   const want = (over: Partial<Want> = {}): Want => ({ text: q, chips, category, scope, ...over });
 
@@ -395,7 +416,7 @@ export function StudioSearchScreen() {
     const mine = seq.current;
     setMore('loading');
     if (phase === 'feed' || !asked) {
-      studioApi.feed({ category }, cursor).then(
+      studioApi.feed({ category, ...(realRef.current ? { realOnly: true } : {}) }, cursor).then(
         (page) => {
           if (mine !== seq.current) return;
           setItems((shown) => {
@@ -502,6 +523,25 @@ export function StudioSearchScreen() {
     <View style={s.resultsHead}>
       {categoryChips}
       {tabs}
+      {scope === 'designs' && (asked || phase === 'feed') ? (
+        <View style={s.inset}>
+          <Switch
+            label={STUDIO.realOnly}
+            value={real.on}
+            disabled={offline}
+            disabledReason={offline ? STUDIO.realOnlyOffline : undefined}
+            onChange={(next) => {
+              real.set(next, 'search');
+              realRef.current = next;
+              if (phase === 'feed' || !asked) showFeed(category);
+              else {
+                const { realOnly: _was, ...rest } = asked;
+                run(next ? { ...rest, realOnly: true } : rest);
+              }
+            }}
+          />
+        </View>
+      ) : null}
       {phase === 'feed' ? null : scope === 'people' ? (
         <Text
           variant="small"

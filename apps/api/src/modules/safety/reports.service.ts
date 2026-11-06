@@ -42,12 +42,18 @@ const UNIQUE_VIOLATION = '23505';
 interface Resolved {
   targetType: ReportTarget;
   targetId: string;
-  /** The author of the message, the owner of the project or photo, or the person. */
-  subjectUserId: string;
+  /**
+   * The author of the message, the owner of the project or photo, or the person; null for a
+   * library design, which has no member author (TC-15, D-EV-01).
+   */
+  subjectUserId: string | null;
 }
 
 /** The report target as `moderation_target` names it (07 §4). */
-const MODERATION_TARGET: Record<Exclude<ReportTarget, 'user' | 'board' | 'ai_output'>, string> = {
+const MODERATION_TARGET: Record<
+  Exclude<ReportTarget, 'user' | 'board' | 'ai_output' | 'library_design'>,
+  string
+> = {
   message: 'message',
   portfolio_project: 'portfolio_project',
   portfolio_image: 'portfolio_image',
@@ -309,6 +315,15 @@ export class ReportsService {
         if (!o || o.owner !== me) throw new ApiError('NOT_FOUND');
         return { targetType: 'ai_output', targetId: body.target_id!, subjectUserId: o.owner };
       }
+      case 'library_design': {
+        // TC-15 (D-EV-01): a library design a member may see, by the one rule every library read
+        // uses (`library_designs_eligible`, D-TC-47). Nobody authors it, so there is no subject and
+        // no SELF_TARGET; anything else is 404.
+        const d = await one<{ design_id: string }>(sql`
+          SELECT design_id FROM library_designs_eligible WHERE design_id = ${body.target_id!}`);
+        if (!d) throw new ApiError('NOT_FOUND');
+        return { targetType: 'library_design', targetId: body.target_id!, subjectUserId: null };
+      }
       case 'user': {
         const u = await one<{ user_id: string }>(
           body.professional_id
@@ -384,19 +399,23 @@ export class ReportsService {
       UPDATE reports SET severity = 'high'${outcome === 'hold' ? sql`, auto_hidden_at = coalesce(auto_hidden_at, now())` : sql``}
        WHERE target_type = ${t.targetType}::report_target AND target_id = ${t.targetId}
          AND status IN ('open', 'in_review')`);
-    // A person and a board are never held (raise_only); the guard keeps the type narrow.
+    // A person, a board and a library design are never held (raise_only); the guard keeps the
+    // type narrow.
     if (
       outcome !== 'hold' ||
       t.targetType === 'user' ||
       t.targetType === 'board' ||
-      t.targetType === 'ai_output'
+      t.targetType === 'ai_output' ||
+      t.targetType === 'library_design' ||
+      t.subjectUserId === null
     )
       return;
+    const subjectUserId = t.subjectUserId;
 
     const [action] = (await tx.execute(sql`
       INSERT INTO moderation_actions (report_id, source, subject_user_id, target_type, target_id,
                                       action, reason_code)
-      VALUES (${reportId}, 'automated', ${t.subjectUserId},
+      VALUES (${reportId}, 'automated', ${subjectUserId},
               ${MODERATION_TARGET[t.targetType]}::moderation_target, ${t.targetId}, 'hold',
               ${holdReason(open.map((r) => r.reason))}::moderation_reason_code)
       RETURNING id`)) as unknown as { id: string }[];
@@ -408,7 +427,7 @@ export class ReportsService {
         UPDATE messages SET moderation_hidden_at = now() WHERE id = ${t.targetId}
         RETURNING conversation_id`)) as unknown as { conversation_id: string }[];
       await this.notifications.emit(tx, {
-        userId: t.subjectUserId,
+        userId: subjectUserId,
         copy: ntf33MessageUnderReview(m!.conversation_id),
         entity: { type: 'conversation', id: m!.conversation_id },
         dedupeKey: ntf33DedupeKey(actionId),
@@ -425,7 +444,7 @@ export class ReportsService {
         await tx.execute(sql`
           UPDATE portfolio_projects SET status = 'held_for_review' WHERE id = ${t.targetId}`);
         await this.notifications.emit(tx, {
-          userId: t.subjectUserId,
+          userId: subjectUserId,
           copy: ntf15PortfolioProjectAutoHidden(p!.title, t.targetId),
           entity: { type: 'portfolio_project', id: t.targetId },
           dedupeKey: ntf15DedupeKey(actionId),
@@ -449,7 +468,7 @@ export class ReportsService {
       if (withheld) {
         await refreshPortfolioCompleteness(run, withheld.professionalId);
         await this.notifications.emit(tx, {
-          userId: t.subjectUserId,
+          userId: subjectUserId,
           copy: ntf33PhotoUnderReview(withheld.projectTitle, withheld.projectId),
           entity: { type: 'portfolio_project', id: withheld.projectId },
           dedupeKey: ntf33DedupeKey(actionId),

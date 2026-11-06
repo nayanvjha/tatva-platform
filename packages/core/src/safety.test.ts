@@ -24,6 +24,7 @@ describe('safety rules (P10)', () => {
     ]);
     expect(reportTitle('user', 'Rohit')).toBe('Report Rohit');
     expect(reportTitle('message', 'Rohit')).toBe('Report this message');
+    expect(reportTitle('library_design', '')).toBe('Report this design');
     expect(reportTitle('portfolio_project', 'Rohit')).toBe('Report this project');
     expect(reportTitle('portfolio_image', 'Rohit')).toBe('Report this photo');
   });
@@ -67,6 +68,8 @@ describe('safety rules (P10)', () => {
       [['user', 9, 3, false], 'raise_only'],
     ];
     rows.push([['board', 3, 3, false], 'raise_only']);
+    // TC-15 (D-EV-01): a library design has no member author and is never held by reports.
+    rows.push([['library_design', 3, 3, false], 'raise_only']);
     for (const [args, outcome] of rows) expect(autoHideOutcome(...args)).toBe(outcome);
   });
 

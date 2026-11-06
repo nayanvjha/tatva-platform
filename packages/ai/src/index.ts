@@ -8,3 +8,4 @@ export * from './png';
 export * from './redact';
 export * from './registry';
 export * from './validate';
+export * from './licence';

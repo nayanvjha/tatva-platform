@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createHarness, type Harness } from './harness';
@@ -17,6 +18,22 @@ let kit: ReturnType<typeof trackCKit>;
 type Member = { token: string; userId: string };
 let viewer: Member;
 let bystander: Member;
+let board: string;
+
+/** TC-15 (D-EV-02): the state of each library design on the viewer's board, by design id. */
+async function boardStates(): Promise<Record<string, string>> {
+  const res = await kit.get(`${API}/boards/${board}/extras`, viewer.token).expect(200);
+  const items = (
+    res.body as {
+      library_items: {
+        state: string;
+        design: { id: string } | null;
+        snapshot: { title: string };
+      }[];
+    }
+  ).library_items;
+  return Object.fromEntries(items.map((i) => [i.snapshot.title, i.state]));
+}
 
 type Pro = Awaited<ReturnType<ReturnType<typeof trackCKit>['verifiedPro']>>;
 interface Work {
@@ -104,6 +121,20 @@ beforeAll(async () => {
   }
   viewer = await kit.homeowner('Sweep Viewer', 'homeowner');
   bystander = await kit.homeowner('Sweep Bystander', 'homeowner');
+  // TC-15 (D-EV-02): the viewer keeps library designs l1, l2 and l3 on a board.
+  const created = await kit
+    .post(`${API}/boards`, viewer.token)
+    .set('Idempotency-Key', randomUUID())
+    .send({ name: 'Sweep board' })
+    .expect(201);
+  board = (created.body as { id: string }).id;
+  for (const key of ['l1', 'l2', 'l3'] as const) {
+    await kit
+      .post(`${API}/boards/${board}/items`, viewer.token)
+      .set('Idempotency-Key', randomUUID())
+      .send({ kind: 'library_design', design_id: lib[key].design })
+      .expect(201);
+  }
   // prefs=2 reads the viewer's interests: the living room.
   await request(kit.server())
     .put(`${API}/me/interests`)
@@ -167,6 +198,16 @@ const ROUTES: Record<string, Ids> = {
       (await kit.get(`${API}/ideas/${w.p1.projects[0]!.photos[0]!}/related`, t).expect(200)).body,
     ),
   'GET /studio/feed': (t) => walk(`${API}/studio/feed?limit=5`, t, designIds),
+  // TC-15 (D-EV-03): "Real projects only" obeys every condition too.
+  'GET /studio/feed?real_projects_only': (t) =>
+    walk(`${API}/studio/feed?limit=5&real_projects_only=true`, t, designIds),
+  'POST /studio/find (real projects only)': (t) =>
+    postIds(
+      `${API}/studio/find`,
+      { q: 'courtyard', category: 'living-rooms', real_projects_only: true },
+      t,
+      designIds,
+    ),
   'POST /studio/search': (t) =>
     postIds(`${API}/studio/search`, { q: 'courtyard' }, t, (b) => ideaIds(b)),
   'POST /studio/find': (t) =>
@@ -265,7 +306,34 @@ describe('the eligibility sweep (D-TC-117)', () => {
     );
   });
 
-  it('a removed library asset leaves every list', async () => {
+  it('a removed library asset leaves every list and reads as unavailable on a board', async () => {
+    await expectGone(
+      async () => {
+        await h.db
+          .sql`UPDATE library_assets SET status = 'removed', removed_at = now() WHERE id = ${lib.l1.asset}`;
+        expect((await boardStates())['Courtyard library room 10']).toBe('unavailable');
+      },
+      async () => {
+        await h.db
+          .sql`UPDATE library_assets SET status = 'published', removed_at = NULL WHERE id = ${lib.l1.asset}`;
+        expect((await boardStates())['Courtyard library room 10']).toBe('ok');
+      },
+      () => [lib.l1.design!],
+    );
+  });
+
+  it('a library design taken down by staff (file removed) reads as unavailable on a board', async () => {
+    await expectGone(
+      async () => {
+        await h.db.sql`UPDATE files SET moderation_status = 'removed' WHERE id = ${lib.l3.file}`;
+        expect((await boardStates())['Courtyard library room 12']).toBe('unavailable');
+      },
+      () => h.db.sql`UPDATE files SET moderation_status = 'approved' WHERE id = ${lib.l3.file}`,
+      () => [lib.l3.design!],
+    );
+  });
+
+  it('a removed library asset leaves every list (TC-14 form)', async () => {
     await expectGone(
       () =>
         h.db
@@ -286,6 +354,7 @@ describe('the eligibility sweep (D-TC-117)', () => {
       null,
       () => [lib.l2.design!],
     );
+    expect((await boardStates())['Courtyard library room 11']).toBe('unavailable');
   });
 
   it.each(['the professional blocks the viewer', 'the viewer blocks the professional'] as const)(

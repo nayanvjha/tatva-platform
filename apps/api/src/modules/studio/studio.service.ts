@@ -19,6 +19,7 @@ import type {
   StudioSearchBody,
   StudioSameMakerList,
   StudioSearchResult,
+  StudioPreferences,
   StudioStatus,
 } from '@tatva/contracts';
 import {
@@ -38,6 +39,7 @@ import {
 import { sql, type SQL } from 'drizzle-orm';
 import type { DbHandle } from '@tatva/db';
 import type { Actor } from '../../common/access/access.guard';
+import type { UserActor } from '../../common/access/current-user.decorator';
 import {
   ServerEventsService,
   type ServerEventActor,
@@ -73,6 +75,7 @@ import {
   studioDesignKindQuery,
   studioSameMakerQuery,
   studioSavedQuery,
+  studioLibrarySavedQuery,
   type FindRow,
   type StudioKindRow,
   type MixedRow,
@@ -108,6 +111,48 @@ export class StudioService {
       : null;
   }
 
+  // -------------------------------------------------------------------------------------------
+  // "Real projects only" (TC-15, D-EV-03)
+
+  /**
+   * The filter for one request: the request's own value when it says, else a signed-in member's
+   * remembered choice, else off. Returned as a spread so an off request adds no key at all.
+   */
+  private async realOnly(
+    actor: Actor | undefined,
+    explicit: boolean | undefined,
+  ): Promise<{ realOnly?: true }> {
+    let on = explicit;
+    if (on === undefined && actor?.kind === 'user') {
+      const [row] = (await this.db.db.execute(sql`
+        SELECT real_projects_only FROM studio_preferences WHERE user_id = ${actor.userId}`)) as unknown as {
+        real_projects_only: boolean;
+      }[];
+      on = row?.real_projects_only === true;
+    }
+    return on === true ? { realOnly: true } : {};
+  }
+
+  /** `GET /studio/preferences`: the member's choices; off when never set. */
+  async preferences(actor: UserActor): Promise<StudioPreferences> {
+    await this.assertOn();
+    const [row] = (await this.db.db.execute(sql`
+      SELECT real_projects_only FROM studio_preferences WHERE user_id = ${actor.userId}`)) as unknown as {
+      real_projects_only: boolean;
+    }[];
+    return { real_projects_only: row?.real_projects_only === true };
+  }
+
+  /** `PUT /studio/preferences`: one row per member, written whole. */
+  async putPreferences(actor: UserActor, body: StudioPreferences): Promise<StudioPreferences> {
+    await this.assertOn();
+    await this.db.db.execute(sql`
+      INSERT INTO studio_preferences (user_id, real_projects_only)
+      VALUES (${actor.userId}, ${body.real_projects_only})
+      ON CONFLICT (user_id) DO UPDATE SET real_projects_only = EXCLUDED.real_projects_only`);
+    return { real_projects_only: body.real_projects_only };
+  }
+
   async status(): Promise<StudioStatus> {
     const flag = await this.settings.get(SETTING.studioFeatures.key, SETTING.studioFeatures.schema);
     return { enabled: flag.enabled };
@@ -137,6 +182,7 @@ export class StudioService {
       category: query.category ?? null,
       rooms: [...new Set(query.room ?? [])].sort(),
       styles: [...new Set(query.style ?? [])].sort(),
+      ...(await this.realOnly(actor, query.real_projects_only)),
     };
     if (filters.category) await this.assertCategory(filters.category, 'category');
     // The cursor is bound to the normalised filters, so a cursor from one filter set cannot
@@ -163,7 +209,11 @@ export class StudioService {
     await this.served(actor, {
       page_size: page.length,
       cursor_depth: depth,
-      filtered: filters.category !== null || filters.rooms.length > 0 || filters.styles.length > 0,
+      filtered:
+        filters.category !== null ||
+        filters.rooms.length > 0 ||
+        filters.styles.length > 0 ||
+        filters.realOnly === true,
     });
     return { data: page.map((r) => this.toDesign(r)), next_cursor: next };
   }
@@ -213,6 +263,7 @@ export class StudioService {
       category: query.category ?? null,
       rooms: [...new Set(query.room ?? [])].sort(),
       styles: [...new Set(query.style ?? [])].sort(),
+      ...(await this.realOnly(actor, query.real_projects_only)),
     };
     if (filters.category) await this.assertCategory(filters.category, 'category');
     const hash = inputHash({ scope: 'studio_feed', ...filters });
@@ -236,7 +287,11 @@ export class StudioService {
     await this.served(actor, {
       page_size: items.length,
       cursor_depth: depth,
-      filtered: filters.category !== null || filters.rooms.length > 0 || filters.styles.length > 0,
+      filtered:
+        filters.category !== null ||
+        filters.rooms.length > 0 ||
+        filters.styles.length > 0 ||
+        filters.realOnly === true,
     });
     return { data: items, next_cursor: next };
   }
@@ -384,20 +439,23 @@ export class StudioService {
 
   /**
    * `GET /studio/designs/{id}/community` (D-TC-82): `saved` is whether the signed-in viewer has the
-   * photo on any of their own boards (the `GET /boards/saved-in` rule); false for a guest, a library
-   * design, or while boards are off. Likes and comments are constants until Phases 6 and 8.
+   * photo (or, from TC-15, the library design) on any of their own boards (the `GET /boards/saved-in`
+   * rule); false for a guest or while boards are off. Likes and comments are constants until Phases 6 and 8.
    */
   async community(actor: Actor | undefined, id: string): Promise<StudioDesignCommunity> {
     const seen = await this.visibleKind(actor, id);
     let saved = false;
-    if (seen.kind === 'idea' && seen.viewer) {
+    if (seen.viewer) {
       const boards = await this.settings.get(
         SETTING.boardsFeatures.key,
         SETTING.boardsFeatures.schema,
       );
       if (boards.enabled) {
+        // TC-15 (D-EV-02): a library design can be saved too, by its design id.
         const [row] = (await this.db.db.execute(
-          studioSavedQuery(seen.viewer, seen.row.idea_id),
+          seen.kind === 'idea'
+            ? studioSavedQuery(seen.viewer, seen.row.idea_id)
+            : studioLibrarySavedQuery(seen.viewer, seen.design.id),
         )) as unknown as { saved: boolean }[];
         saved = row?.saved === true;
       }
@@ -436,8 +494,9 @@ export class StudioService {
     limit: number,
     exclude: string | null = null,
   ): Promise<{ rows: MixedRow[]; items: StudioFeedItem[] }> {
+    // A style filter or "Real projects only" leaves library designs out (TC-15, D-EV-03).
     const library =
-      filters.styles.length > 0
+      filters.styles.length > 0 || filters.realOnly === true
         ? null
         : this.library.candidates({ category: filters.category, rooms: filters.rooms });
     const rows = await this.readRows<MixedRow>(
@@ -475,6 +534,7 @@ export class StudioService {
       styles: unique([...(f.style ?? []), ...extraction.styles]).slice(0, SEARCH_CAPS.styles),
       trade: extraction.category,
       localities: unique(extraction.localities).slice(0, SEARCH_CAPS.areas),
+      ...(await this.realOnly(actor, body.real_projects_only)),
     };
     const text = extraction.text;
     const hash = inputHash({ scope: 'studio_search', f: filters, t: text });
@@ -583,6 +643,7 @@ export class StudioService {
       styles: unique(of('style')),
       trade: of('trade')[0] ?? null,
       localities: unique(of('area')),
+      ...(await this.realOnly(actor, body.real_projects_only)),
     };
     // Tag chips join the text by name, in chip order, as Studio search does; while
     // `features.studio_facets` is on, material and colour chips filter instead (TC4.4, D-TC-69).
@@ -622,7 +683,10 @@ export class StudioService {
     const viewer = actor?.kind === 'user' ? actor.userId : null;
     // Library designs carry no style, trade or area: any such chip leaves them out (D-TC-63).
     const library =
-      filters.styles.length > 0 || filters.trade || (filters.localities ?? []).length > 0
+      filters.styles.length > 0 ||
+      filters.trade ||
+      (filters.localities ?? []).length > 0 ||
+      filters.realOnly === true
         ? null
         : this.library.search(
             { category: filters.category, rooms: filters.rooms },

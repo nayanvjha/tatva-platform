@@ -50,10 +50,16 @@ export const BoardItemKind = z.enum([
   'label',
   /** TC-6a (0033, D-TC-91): reserved for saved member posts; refused until posts exist. */
   'post',
+  /**
+   * TC-15 (0038, D-EV-02): a saved library design. Never inside `BoardDetail.items` or
+   * `SharedBoardDetail.items`, which installed builds parse strictly (D-FO-06): read through
+   * `GET /boards/{id}/extras` (`BoardExtras.library_items`).
+   */
+  'library_design',
 ]);
 export type BoardItemKind = z.infer<typeof BoardItemKind>;
 /** The kinds MB-3 accepts; the others answer 422 BOARD_ITEM_KIND_UNAVAILABLE. */
-export const WritableBoardItemKind = z.enum(['idea', 'note', 'colour_swatch']);
+export const WritableBoardItemKind = z.enum(['idea', 'note', 'colour_swatch', 'library_design']);
 export type WritableBoardItemKind = z.infer<typeof WritableBoardItemKind>;
 /** How the item's source resolves at read time (Canvas rule 3); MB-3 produces `ok` and `unavailable`. */
 export const BoardItemState = z.enum(['ok', 'unavailable', 'not_sold', 'deleted_ai']);
@@ -200,6 +206,8 @@ export const AddBoardItem = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('idea'), portfolio_image_id: id }).strict(),
   z.object({ kind: z.literal('note'), note_text: z.string().trim().min(1).max(500) }).strict(),
   z.object({ kind: z.literal('colour_swatch'), swatch: Swatch }).strict(),
+  /** TC-15 (D-EV-02): a library design by its `studio_designs.id`, while the design is eligible. */
+  z.object({ kind: z.literal('library_design'), design_id: id }).strict(),
   // Known kinds MB-3 refuses with 422 BOARD_ITEM_KIND_UNAVAILABLE rather than 400.
   z.object({ kind: z.literal('product') }).passthrough(),
   z.object({ kind: z.literal('ai_design') }).passthrough(),
@@ -221,6 +229,12 @@ export const UpdateBoardItem = z
     note_text: z.string().trim().min(1).max(500).optional(),
     sort_order: z.number().int().min(0).optional(),
     move_to_board_id: id.optional(),
+    /**
+     * TC-15 (D-EV-04): "why I saved this", on any item: at most 280 characters, empty or null
+     * clears it. Phone numbers and links answer 422 BLOCKED_TEXT (never echoed). Read through
+     * `GET /boards/{id}/extras`; `BoardItem` is unchanged (D-FO-06).
+     */
+    item_note: z.string().trim().max(280).nullable().optional(),
   })
   .strict()
   .refine((b) => Object.keys(b).length > 0, { message: 'nothing to change', path: ['(root)'] });
@@ -277,7 +291,17 @@ export const BoardLimits = z
 export type BoardLimits = z.infer<typeof BoardLimits>;
 
 /** Where one portfolio image already sits among the caller's boards (C-04 "Already on this board"). */
-export const SavedInQuery = z.object({ portfolio_image_id: id }).strict();
+export const SavedInQuery = z
+  .object({
+    portfolio_image_id: id.optional(),
+    /** TC-15 (D-EV-02): where one library design sits, by its design id. */
+    library_design_id: id.optional(),
+  })
+  .strict()
+  .refine((q) => (q.portfolio_image_id === undefined) !== (q.library_design_id === undefined), {
+    message: 'Give exactly one of portfolio_image_id or library_design_id',
+    path: ['portfolio_image_id'],
+  });
 export type SavedInQuery = z.infer<typeof SavedInQuery>;
 export const SavedIn = z.object({ board_ids: z.array(id) }).strict();
 export type SavedIn = z.infer<typeof SavedIn>;

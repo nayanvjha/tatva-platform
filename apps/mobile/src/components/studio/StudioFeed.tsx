@@ -11,9 +11,16 @@ import { useAppFlags } from '@/lib/boards';
 import { HIDE_TOAST_MS, hideItem, useCanHide } from '@/lib/member-controls';
 import { formatTime } from '@/lib/dates';
 import { ideasApi, tileUri } from '@/lib/ideas';
-import { loadStudioFirstPage, studioApi, studioItemHref, type StudioQuery } from '@/lib/studio';
+import {
+  loadStudioFirstPage,
+  studioApi,
+  studioItemHref,
+  useRealProjects,
+  type StudioQuery,
+} from '@/lib/studio';
 import { color, radius, size, space } from '@/theme';
 import { Button } from '../Button';
+import { Switch } from '../Choice';
 import { FilterChips } from '../canvas/FilterChips';
 import { MasonryGrid, type MasonryItem, type MasonryStatus } from '../canvas/MasonryGrid';
 import { useSaveToBoard } from '../canvas/SaveToBoard';
@@ -51,6 +58,8 @@ export function StudioFeed() {
   // TC-6a (D-TC-93): "Not for me" from the tile menu, for a signed-in member while the community is on.
   const { state: auth } = useAuth();
   const canHide = useCanHide(auth.kind === 'signed_in');
+  // TC-15 (D-EV-03): "Real projects only", remembered for a member, in memory for a guest.
+  const real = useRealProjects(auth.kind === 'signed_in');
   const toast = useToast();
   const [menuFor, setMenuFor] = useState<string | null>(null);
   const [cursor, setCursor] = useState<string | null>(null);
@@ -63,8 +72,8 @@ export function StudioFeed() {
   const saver = useSaveToBoard('/studio');
 
   const query: StudioQuery = useMemo(
-    () => ({ category, rooms, styles: styleSlugs }),
-    [category, rooms, styleSlugs],
+    () => ({ category, rooms, styles: styleSlugs, ...(real.on ? { realOnly: true } : {}) }),
+    [category, rooms, styleSlugs, real.on],
   );
 
   useEffect(() => {
@@ -304,6 +313,21 @@ export function StudioFeed() {
           </Pressable>
         ) : null}
       </View>
+      <View style={s.intro}>
+        <Switch
+          label={STUDIO.realOnly}
+          value={real.on}
+          disabled={offline}
+          disabledReason={offline ? STUDIO.realOnlyOffline : undefined}
+          onChange={(next) => {
+            restart();
+            real.set(next, 'feed');
+          }}
+        />
+        <Text variant="small" tone="secondary">
+          {STUDIO.realOnlyHelp}
+        </Text>
+      </View>
       {cachedAt ? (
         <Text variant="caption" tone="tertiary" style={s.intro}>
           {STUDIO.lastUpdated(formatTime(cachedAt))}
@@ -324,10 +348,14 @@ export function StudioFeed() {
         onRetry={items.length > 0 ? more : retryFirst}
         emptyVariant="empty"
         emptyReason="no_results"
-        filtered={category !== null || filterCount > 0}
+        filtered={category !== null || filterCount > 0 || real.on}
         onEmptyAction={() => {
           clearFilters();
           setCategory(null);
+          if (real.on) {
+            restart();
+            real.set(false, 'feed');
+          }
         }}
       />
       <BottomSheet

@@ -42,7 +42,7 @@ import { resetAppFlags } from './boards';
 import { resetCommunityStatus } from './community';
 import { resetDiscoveryCache } from './discovery';
 import { resetInterests } from './member-controls';
-import { resetStudioStatus } from './studio';
+import { resetRealProjects, resetStudioStatus } from './studio';
 
 /**
  * The app accessibility sweep (Track C Part 14, TC14.5; D-TC-115). Renders the Track C screens with
@@ -363,6 +363,7 @@ beforeEach(() => {
   resetStudioStatus();
   resetCommunityStatus();
   resetInterests();
+  resetRealProjects();
   routes = {};
   mockRequest.mockImplementation((path, opts) => {
     const key = `${opts?.method ?? 'GET'} ${path}`;
@@ -653,6 +654,243 @@ describe('the tile menu and the "Hidden. Undo" toast (D-TC-93)', () => {
     await flush();
     expect(screen.getByText('Hidden.')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Undo' })).toBeTruthy();
+    expect(a11ySweep(screen.root)).toEqual([]);
+  });
+});
+
+const ST02_IDEA_ROUTES: Record<string, Handler> = {
+  [`GET /studio/designs/${D.id}`]: () => D,
+  [`GET /studio/designs/${D.id}/attribution`]: () => attribution(),
+  [`GET /studio/designs/${D.id}/community`]: () => ({
+    likes_count: 0,
+    liked: false,
+    comments_count: 0,
+    saved: false,
+  }),
+  [`GET /studio/designs/${D.id}/same-maker`]: () => ({ data: [] }),
+};
+const ST02_LIBRARY_ROUTES: Record<string, Handler> = {
+  [`GET /studio/library-designs/${L.id}`]: () => L,
+  [`GET /studio/designs/${L.id}/attribution`]: () =>
+    attribution({ design_id: L.id, content_kind: 'editorial', tag: 'licensed' }),
+};
+
+describe('TC-15 Report and Block on ST-02 (D-EV-01)', () => {
+  it('an idea design offers Report this design and Block or report, both pass the sweep', async () => {
+    routes = { ...ST02_IDEA_ROUTES };
+    let sent: unknown = null;
+    routes['POST /reports'] = (opts) => {
+      sent = opts?.body;
+      return { report_id: uuid(0xabc), status: 'open' };
+    };
+    await show(<StudioDesignScreen id={D.id} />);
+    fireEvent.press(screen.getByRole('button', { name: 'More options' }));
+    await flush();
+    expect(screen.getByText('Report this design')).toBeTruthy();
+    expect(screen.getByText('Block or report Kavya')).toBeTruthy();
+    expect(a11ySweep(screen.root)).toEqual([]);
+    fireEvent.press(screen.getByText('Report this design'));
+    await flush();
+    expect(a11ySweep(screen.root)).toEqual([]);
+    fireEvent.press(screen.getByText('Spam'));
+    fireEvent.press(screen.getByRole('button', { name: 'Send report' }));
+    await flush();
+    expect(sent).toMatchObject({
+      target_type: 'portfolio_image',
+      target_id: D.idea.id,
+      reason: 'spam',
+      source_screen_id: 'ST-02',
+    });
+    expect(screen.getByText('Thanks. Our team will review this design.')).toBeTruthy();
+  });
+
+  it('a library design offers Report only, with no person line, and sends library_design', async () => {
+    routes = { ...ST02_LIBRARY_ROUTES };
+    let sent: unknown = null;
+    routes['POST /reports'] = (opts) => {
+      sent = opts?.body;
+      return { report_id: uuid(0xabd), status: 'open' };
+    };
+    await show(<LibraryDesignScreen id={L.id} />);
+    fireEvent.press(screen.getByRole('button', { name: 'More options' }));
+    await flush();
+    expect(screen.queryByText(/Block or report/)).toBeNull();
+    fireEvent.press(screen.getByText('Report this design'));
+    await flush();
+    expect(screen.queryByText("The person won't know who reported them.")).toBeNull();
+    expect(a11ySweep(screen.root)).toEqual([]);
+    fireEvent.press(screen.getByText('Copyright'));
+    fireEvent.press(screen.getByRole('button', { name: 'Send report' }));
+    await flush();
+    expect(sent).toMatchObject({ target_type: 'library_design', target_id: L.id });
+  });
+
+  it('a guest is sent to sign in and comes back to the design', async () => {
+    const before = mockAuth.state;
+    mockAuth.state = { kind: 'guest' };
+    try {
+      routes = { ...ST02_LIBRARY_ROUTES };
+      await show(<LibraryDesignScreen id={L.id} />);
+      fireEvent.press(screen.getByRole('button', { name: 'More options' }));
+      await flush();
+      fireEvent.press(screen.getByText('Report this design'));
+      await flush();
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      const { signInFlow } = require('@/lib/sign-in-flow') as {
+        signInFlow: { startGated: jest.Mock };
+      };
+      expect(signInFlow.startGated).toHaveBeenCalledWith(
+        'Sign in to report this',
+        `/studio/library/${L.id}`,
+      );
+    } finally {
+      mockAuth.state = before;
+    }
+  });
+});
+
+describe('TC-15 library designs on boards and item notes (D-EV-02, D-EV-04)', () => {
+  const LIB_ITEM = {
+    id: uuid(0x1a1),
+    board_id: B1,
+    kind: 'library_design' as const,
+    state: 'ok' as const,
+    sort_order: 1,
+    design: library(7, { title: 'Brass bell shelf' }),
+    snapshot: { ...snapshot, title: 'Brass bell shelf' },
+    created_at: T0,
+  };
+  const EXTRAS = {
+    board_id: B1,
+    library_items: [LIB_ITEM],
+    notes: [{ item_id: uuid(0x100), note: 'For the window wall' }],
+  };
+
+  it('ST-02 library Save sends the design to a board through C-04', async () => {
+    routes = { ...ST02_LIBRARY_ROUTES };
+    let body: unknown = null;
+    routes['GET /boards'] = () => ({ data: [card({ item_count: 2 })], next_cursor: null });
+    routes['GET /boards/limits'] = () => LIMITS;
+    routes['GET /boards/suggestion'] = () => ({ board_id: B1, reason: 'last_used' });
+    routes[`GET /boards/saved-in?library_design_id=${L.id}`] = () => ({ board_ids: [] });
+    routes[`POST /boards/${B1}/items`] = (opts) => {
+      body = opts?.body;
+      return {
+        item: { ...ideaItem(9), kind: 'library_design', idea: null },
+        suggested: true,
+        already_present: false,
+      };
+    };
+    await show(<LibraryDesignScreen id={L.id} />);
+    fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+    await flush();
+    expect(body).toEqual({ kind: 'library_design', design_id: L.id });
+    expect(a11ySweep(screen.root)).toEqual([]);
+  });
+
+  it('B-02 draws the library design and the note, and edits a note with the screen message', async () => {
+    routes = {
+      [`GET /boards/${B1}`]: () => BOARD,
+      'GET /boards/limits': () => LIMITS,
+      [`GET /boards/${B1}/extras`]: () => EXTRAS,
+    };
+    let patched: unknown = null;
+    routes[`PATCH /boards/${B1}/items/${uuid(0x100)}`] = (opts) => {
+      patched = opts?.body;
+      throw new ApiError('BLOCKED_TEXT', 422, 'r');
+    };
+    await show(<BoardDetailScreen id={B1} />);
+    expect(screen.getByText('Brass bell shelf')).toBeTruthy();
+    expect(screen.getByLabelText('Your note: For the window wall')).toBeTruthy();
+    expect(a11ySweep(screen.root)).toEqual([]);
+    fireEvent.press(screen.getAllByRole('button', { name: 'Item actions, Warm living' })[0]!);
+    await flush();
+    fireEvent.press(screen.getByText('Edit note'));
+    await flush();
+    expect(a11ySweep(screen.root)).toEqual([]);
+    fireEvent.changeText(screen.getByDisplayValue('For the window wall'), 'Call 98765 43210');
+    fireEvent.press(screen.getAllByRole('button', { name: 'Save' }).at(-1)!);
+    await flush();
+    expect(patched).toEqual({ item_note: 'Call 98765 43210' });
+    expect(
+      screen.getByText('Remove phone numbers and links. Share contact details in Messages.'),
+    ).toBeTruthy();
+  });
+});
+
+describe('TC-15 "Real projects only" on ST-01 (D-EV-03)', () => {
+  const feedRoutes = (): Record<string, Handler> => ({
+    'GET /studio/feed': () => STUDIO_FEED,
+    'GET /studio/categories': () => CATEGORIES,
+    'GET /taxonomy/styles': () => ({ data: [] }),
+  });
+
+  it('a member reads the remembered choice, toggles it with PUT, and the feed asks for it', async () => {
+    routes = { ...feedRoutes() };
+    routes['GET /studio/preferences'] = () => ({ real_projects_only: false });
+    let put: unknown = null;
+    routes['PUT /studio/preferences'] = (opts) => {
+      put = opts?.body;
+      return { real_projects_only: true };
+    };
+    await show(<StudioFeed />);
+    const toggle = screen.getByRole('switch', { name: 'Real projects only' });
+    expect(toggle.props.accessibilityState).toMatchObject({ checked: false });
+    expect(a11ySweep(screen.root)).toEqual([]);
+    fireEvent.press(toggle);
+    await flush();
+    expect(put).toEqual({ real_projects_only: true });
+    const paths = mockRequest.mock.calls.map((c) => c[0]);
+    expect(
+      paths.some((p) => p.startsWith('/studio/feed?') && p.includes('real_projects_only=true')),
+    ).toBe(true);
+    expect(
+      screen.getByRole('switch', { name: 'Real projects only' }).props.accessibilityState,
+    ).toMatchObject({
+      checked: true,
+    });
+  });
+
+  it('a guest keeps it in memory, sent with each request, never stored', async () => {
+    const before = mockAuth.state;
+    mockAuth.state = { kind: 'guest' };
+    try {
+      routes = { ...feedRoutes() };
+      await show(<StudioFeed />);
+      fireEvent.press(screen.getByRole('switch', { name: 'Real projects only' }));
+      await flush();
+      const calls = mockRequest.mock.calls.map((c) => `${c[1]?.method ?? 'GET'} ${c[0]}`);
+      expect(calls.some((c) => c.includes('/studio/preferences'))).toBe(false);
+      expect(
+        calls.some(
+          (c) => c.startsWith('GET /studio/feed?') && c.includes('real_projects_only=true'),
+        ),
+      ).toBe(true);
+    } finally {
+      mockAuth.state = before;
+    }
+  });
+});
+
+describe('TC-15 board names are screened (D-EV-05)', () => {
+  it('B-03 says what to fix when the server refuses the name', async () => {
+    routes = {
+      'GET /boards/limits': () => LIMITS,
+      'GET /boards': () => ({ data: [], next_cursor: null }),
+    };
+    routes['POST /boards'] = () => {
+      throw new ApiError('BLOCKED_TEXT', 422, 'r');
+    };
+    await show(<BoardEditor />);
+    fireEvent.changeText(screen.getByLabelText(/Board name/), 'Call 98765 43210');
+    const buttons = screen.getAllByRole('button', { name: /Create board|Save/ });
+    fireEvent.press(buttons.at(-1)!);
+    await flush();
+    expect(
+      screen.getByText(
+        'Remove phone numbers and links from the name or description, then save again.',
+      ),
+    ).toBeTruthy();
     expect(a11ySweep(screen.root)).toEqual([]);
   });
 });

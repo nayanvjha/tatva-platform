@@ -21,6 +21,7 @@ import {
   StudioSuggestQuery,
   StudioSearchResult,
   StudioStatus,
+  StudioPreferences,
 } from '../studio';
 import { z } from '../zod';
 
@@ -317,5 +318,35 @@ export function registerStudio(registry: OpenAPIRegistry, { error, requestIdHead
     security: optional,
     request: designParams,
     responses: { 200: ok('The designs', sameMaker), 404: notFound, 429: error('RATE_LIMITED') },
+  });
+
+  // TC-15 (D-EV-03): the member's "Real projects only" choice.
+  const prefs = registry.register('StudioPreferences', StudioPreferences);
+  const session = [{ session: [] }];
+  registry.registerPath({
+    method: 'get',
+    path: '/studio/preferences',
+    operationId: 'getStudioPreferences',
+    summary:
+      'The member\'s Studio choices ("Real projects only"); off when never set (ST-01, ST-03)',
+    tags: ['Studio'],
+    security: session,
+    responses: { 200: ok('The choices', prefs), 401: error('Signed out'), 404: error('NOT_FOUND') },
+  });
+  registry.registerPath({
+    method: 'put',
+    path: '/studio/preferences',
+    operationId: 'putStudioPreferences',
+    summary:
+      "Remember the member's Studio choices; feeds and searches use them when a request does not say",
+    tags: ['Studio'],
+    security: session,
+    request: { body: { content: { 'application/json': { schema: StudioPreferences } } } },
+    responses: {
+      200: ok('The choices', prefs),
+      400: error('VALIDATION_FAILED'),
+      401: error('Signed out'),
+      404: error('NOT_FOUND'),
+    },
   });
 }

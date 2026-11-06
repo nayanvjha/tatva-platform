@@ -286,6 +286,10 @@ export const CLIENT_EVENT_PROPS = {
   studio_hidden_undo: z
     .object({ item_kind: z.enum(['idea', 'design', 'post']), item_id: id })
     .strict(),
+  /** TC-15 (D-EV-03): the "Real projects only" choice changed, on ST-01 or ST-03. */
+  studio_real_projects_toggled: z
+    .object({ on: z.boolean(), from: z.enum(['feed', 'search']) })
+    .strict(),
   /** TC-6a (D-TC-97): ST-05 saved; counts per axis only, never a tag name or id. */
   interests_saved: z
     .object({
@@ -643,6 +647,8 @@ export const SERVER_EVENT_PROPS = {
         'portfolio_image',
         'board',
         'ai_output',
+        // TC-15 (D-EV-01): version 2.
+        'library_design',
       ]),
       reason: z.enum(['spam', 'abuse', 'fake', 'copyright', 'inappropriate', 'other']),
       has_note: z.boolean(),
@@ -655,7 +661,8 @@ export const SERVER_EVENT_PROPS = {
   board_item_added: z
     .object({
       board_id: id,
-      kind: z.enum(['idea', 'note', 'colour_swatch']),
+      /** TC-15 (D-EV-02): `library_design`, version 2. */
+      kind: z.enum(['idea', 'note', 'colour_swatch', 'library_design']),
       suggested: z.boolean(),
     })
     .strict(),
@@ -686,7 +693,30 @@ export const SERVER_EVENT_PROPS = {
         'colour_swatch',
         'material_swatch',
         'label',
+        // TC-15 (D-EV-02): version 2.
+        'library_design',
       ]),
+    })
+    .strict(),
+  /**
+   * TC-15 (D-EV-04): an item note was set, changed or cleared; the item's kind and whether a note
+   * is left, never the text.
+   */
+  board_item_noted: z
+    .object({
+      board_id: id,
+      kind: z.enum([
+        'idea',
+        'product',
+        'ai_design',
+        'own_photo',
+        'note',
+        'colour_swatch',
+        'material_swatch',
+        'label',
+        'library_design',
+      ]),
+      has_note: z.boolean(),
     })
     .strict(),
   /**
@@ -771,6 +801,8 @@ export const SERVER_EVENT_PROPS = {
         'portfolio_image',
         'board',
         'ai_output',
+        // TC-15 (D-EV-01): version 2.
+        'library_design',
       ]),
       reason: z.enum(['spam', 'abuse', 'fake', 'copyright', 'inappropriate', 'other']),
       action: z.enum(['dismiss', 'hide', 'warn', 'suspend']),
@@ -838,6 +870,7 @@ export const SERVER_EVENT_ENTITY: Record<ServerEventName, string | null> = {
   shared_board_opened: 'board_id',
   board_share_revoked: 'board_id',
   board_item_removed: 'board_id',
+  board_item_noted: 'board_id',
   board_canvas_saved: 'board_id',
   board_export_requested: 'board_id',
   board_export_delivered: 'board_id',
@@ -901,6 +934,7 @@ export const SERVER_EVENT_ACTOR: Record<
   shared_board_opened: 'user',
   board_share_revoked: 'user',
   board_item_removed: 'user',
+  board_item_noted: 'user',
   board_canvas_saved: 'user',
   board_export_requested: 'user',
   board_export_delivered: 'user',
@@ -958,4 +992,8 @@ export const EVENT_SCHEMA_VERSION: Readonly<Record<ClientEventName | ServerEvent
   studio_category_opened: 2,
   // D-TC-97: the Phase 1 placeholder props were replaced before any build sent the event.
   studio_hidden_item: 2,
+  // TC-15 (D-TC-123, D-TC-124): `target_type` and `kind` gain `library_design`.
+  report_created: 2,
+  board_item_added: 2,
+  board_item_removed: 2,
 };

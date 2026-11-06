@@ -53,6 +53,9 @@ export type StudioCategory = z.infer<typeof StudioCategory>;
 export const StudioCategoryList = z.object({ data: z.array(StudioCategory) }).strict();
 export type StudioCategoryList = z.infer<typeof StudioCategoryList>;
 
+/** A query flag as text (`true` or `false`), so a URL carries no other value (TC-15). */
+const RealProjectsFlag = z.enum(['true', 'false']).transform((v) => v === 'true');
+
 /** GET /studio/designs. Filters are enums and slugs only (no free text in a URL, MVP-D-077). */
 export const StudioDesignsQuery = z
   .object({
@@ -61,6 +64,11 @@ export const StudioDesignsQuery = z
     style: styles,
     cursor: z.string().min(1).max(512).optional(),
     limit: z.coerce.number().int().min(1).max(STUDIO_PAGE.max).optional(),
+    /**
+     * TC-15 (D-EV-03): "Real projects only" for this request. Absent: a signed-in member's
+     * remembered choice (`GET /studio/preferences`), off for a guest.
+     */
+    real_projects_only: RealProjectsFlag.optional(),
   })
   .strict();
 export type StudioDesignsQuery = z.infer<typeof StudioDesignsQuery>;
@@ -283,6 +291,8 @@ export const StudioSearchBody = z
     filters: StudioSearchFilters.optional(),
     cursor: z.string().min(1).max(1024).optional(),
     limit: z.number().int().min(1).max(STUDIO_PAGE.max).optional(),
+    /** TC-15 (D-EV-03): as `StudioDesignsQuery.real_projects_only`. */
+    real_projects_only: z.boolean().optional(),
   })
   .strict();
 export type StudioSearchBody = z.infer<typeof StudioSearchBody>;
@@ -368,6 +378,8 @@ export const StudioFindBody = z
     scope: StudioFindScope.default('designs'),
     cursor: z.string().min(1).max(1024).optional(),
     limit: z.number().int().min(1).max(STUDIO_PAGE.max).optional(),
+    /** TC-15 (D-EV-03): as `StudioDesignsQuery.real_projects_only`; the people scope ignores it. */
+    real_projects_only: z.boolean().optional(),
   })
   .strict()
   .refine((b) => b.q !== undefined || (b.chips?.length ?? 0) > 0 || b.category !== undefined, {
@@ -684,3 +696,13 @@ export const UpdateStudioCategory = z
   .strict()
   .refine((b) => Object.keys(b).length > 0, { message: 'Nothing to change' });
 export type UpdateStudioCategory = z.infer<typeof UpdateStudioCategory>;
+
+/**
+ * TC-15 (D-EV-03): a signed-in member's Studio choices, `GET` and `PUT /studio/preferences`.
+ * "Real projects only" keeps to completed projects by real professionals, decided from facts (the
+ * design's kind, the seed flag, the sample professional, the file's source, the project's AI edit),
+ * never from a stored label: library designs (licensed, editorial, product photos, concepts) and AI
+ * concepts are left out. Off by default.
+ */
+export const StudioPreferences = z.object({ real_projects_only: z.boolean() }).strict();
+export type StudioPreferences = z.infer<typeof StudioPreferences>;

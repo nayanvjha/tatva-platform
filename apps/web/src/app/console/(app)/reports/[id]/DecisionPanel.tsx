@@ -61,6 +61,12 @@ function whatHappens(action: ReportDecisionAction, c: AdminReportCase): string[]
     ];
   }
   if (action === 'hide') {
+    if (c.target.type === 'library_design') {
+      return [
+        'Its photo is removed from the Studio, from search and from every board straight away.',
+        'Follow up with the source through Removal requests.',
+      ];
+    }
     return c.target.type === 'ai_output'
       ? [
           "It is removed from the person's AI designs and from any board or conversation it was saved to, straight away.",

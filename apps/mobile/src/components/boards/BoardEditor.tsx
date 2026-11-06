@@ -181,7 +181,9 @@ export function BoardEditor({ boardId }: { boardId?: string }) {
           return;
         }
         if (err instanceof ApiError && err.code === 'BLOCKED_TEXT') {
-          setDescriptionError(MEMBER.descriptionBlocked);
+          // TC-15 (D-EV-05): the name is screened too, and the server does not say which field.
+          if (description.trim().length > 0) setDescriptionError(MEMBER.descriptionBlocked);
+          setError(BOARDS.textBlocked);
           return;
         }
         const p = boardProblemOf(err);

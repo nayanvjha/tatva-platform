@@ -123,4 +123,14 @@ export const STUDIO = {
   categoryGone: 'This category is not available.',
   categoryGoneBody: 'It may have been renamed or retired. Browse the Studio for more.',
   categoryLoadError: 'Could not load this category.',
+  /** ST-02 report and block (TC-15, D-EV-01). PROPOSED: no frame draws them yet. */
+  moreOptions: 'More options',
+  reportDesign: 'Report this design',
+  blockOrReport: (first: string) => `Block or report ${first}`,
+  reportThanks: 'Thanks. Our team will review this design.',
+  /** ST-01 and ST-03 "Real projects only" (TC-15, D-EV-03). PROPOSED. */
+  realOnly: 'Real projects only',
+  realOnlyOffline: 'Connect to change this.',
+  realOnlyHelp:
+    'Completed work by verified professionals. Hides samples, licensed photos and AI concepts.',
 } as const;

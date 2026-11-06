@@ -2,6 +2,7 @@ import {
   AddBoardItemResult,
   AppFlags,
   BoardDetail,
+  BoardExtras,
   BoardItem,
   BoardLimits,
   BoardList,
@@ -12,6 +13,7 @@ import {
   SharedBoardDetail,
   type AddBoardItem,
   type BoardCard,
+  type BoardLibraryItem,
   type CreateBoard,
   type CreateShare,
   type RoomType,
@@ -81,6 +83,18 @@ export const boardsApi = {
   savedIn: (portfolioImageId: string) =>
     api.request(`/boards/saved-in?portfolio_image_id=${enc(portfolioImageId)}`, {
       schema: SavedIn,
+    }),
+  /** TC-15 (D-EV-02): where one library design sits among the caller's boards. */
+  savedInLibrary: (designId: string) =>
+    api.request(`/boards/saved-in?library_design_id=${enc(designId)}`, { schema: SavedIn }),
+  /** TC-15 (D-EV-02, D-EV-04): the board's library designs and every item note (B-02). */
+  extras: (id: string) =>
+    api.request(`/boards/${enc(id)}/extras`, { schema: BoardExtras, screenId: 'B-02' }),
+  /** TC-15: the same for a board shared into a conversation (B-06). */
+  sharedExtras: (conversationId: string, boardId: string) =>
+    api.request(`/shared-boards/by-conversation/${enc(conversationId)}/${enc(boardId)}/extras`, {
+      schema: BoardExtras,
+      screenId: 'B-06',
     }),
   shares: (id: string) => api.request(`/boards/${enc(id)}/shares`, { schema: ShareList }),
   share: (id: string, body: CreateShare, idempotencyKey: string) =>
@@ -170,6 +184,61 @@ export async function findIdeaItem(
   return (
     board.items.find((i) => i.kind === 'idea' && i.idea?.portfolio_image_id === portfolioImageId) ??
     null
+  );
+}
+
+/** TC-15: the item that holds one library design on one board, read through `/extras`. */
+export async function findLibraryItem(
+  boardId: string,
+  designId: string,
+): Promise<{ id: string } | null> {
+  const extras = await boardsApi.extras(boardId);
+  return extras.library_items.find((i) => i.design?.id === designId) ?? null;
+}
+
+/**
+ * TC-15 (D-EV-02): a library design drawn as a B-02 or B-06 tile. The tile's photo, title and
+ * source line come from the design (the source's name stands where a maker's name would); a design
+ * that is no longer available keeps its snapshot, as an idea does.
+ */
+export function libraryAsItem(li: BoardLibraryItem): BoardItem {
+  const d = li.design;
+  return {
+    id: li.id,
+    board_id: li.board_id,
+    kind: 'library_design',
+    state: li.state,
+    sort_order: li.sort_order,
+    idea: d
+      ? {
+          portfolio_image_id: d.id,
+          project_id: d.id,
+          professional: { id: d.id, slug: '', display_name: d.source_name },
+          image: {
+            file_id: d.image.file_id,
+            url: d.image.display,
+            width: d.image.width,
+            height: d.image.height,
+            alt: d.image.alt,
+          },
+        }
+      : null,
+    note_text: null,
+    swatch: null,
+    snapshot: li.snapshot,
+    created_at: li.created_at,
+    is_sample: d?.is_seed === true,
+  };
+}
+
+/** The B-02 items with the library designs in board order (`sort_order`, then creation). */
+export function mergeLibraryItems(
+  items: readonly BoardItem[],
+  extras: BoardExtras | null,
+): BoardItem[] {
+  if (!extras || extras.library_items.length === 0) return [...items];
+  return [...items, ...extras.library_items.map(libraryAsItem)].sort(
+    (a, b) => a.sort_order - b.sort_order || a.created_at.localeCompare(b.created_at),
   );
 }
 

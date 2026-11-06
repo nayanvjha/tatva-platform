@@ -30,7 +30,7 @@ import type { PushInput } from '@tatva/core';
 import { AccountActionsService } from './account-actions.service';
 
 export type HideTarget =
-  'message' | 'portfolio_project' | 'portfolio_image' | 'board' | 'ai_output';
+  'message' | 'portfolio_project' | 'portfolio_image' | 'board' | 'ai_output' | 'library_design';
 export type RestoreTarget = 'message' | 'portfolio_project' | 'portfolio_image';
 
 /** What a hide or restore changed, for the audit row and the subject's notice. */
@@ -311,6 +311,31 @@ export class ModerationService {
             copy: NTF.contentHidden('AI design', reasonCode, null),
             entity: { type: 'ai_output', id },
           },
+        };
+      }
+      case 'library_design': {
+        // TC-15 (D-EV-01): the library file is removed, so `library_designs_eligible` drops the
+        // design everywhere (feeds, detail, boards) at once. Nobody authored it: no notice. The
+        // licence and the asset stay for the takedown record (admin/removal-requests).
+        const d = await one<{ file_id: string | null; file_status: string | null }>(
+          tx,
+          sql`SELECT d.file_id, f.moderation_status::text AS file_status
+                FROM studio_designs d LEFT JOIN files f ON f.id = d.file_id
+               WHERE d.id = ${id} AND d.source_kind = 'licensed'
+               FOR UPDATE OF d`,
+        );
+        if (!d) throw new ApiError('NOT_FOUND');
+        if (d.file_status === 'removed') throw new ApiError('INVALID_STATE', { hidden: true });
+        if (d.file_id) {
+          await tx.execute(
+            sql`UPDATE files SET moderation_status = 'removed' WHERE id = ${d.file_id}`,
+          );
+        }
+        return {
+          subjectUserId: null,
+          before: { file_moderation_status: d.file_status },
+          after: { file_moderation_status: d.file_id ? 'removed' : null },
+          notice: null,
         };
       }
     }

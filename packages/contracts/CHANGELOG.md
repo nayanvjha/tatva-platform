@@ -762,3 +762,32 @@ Design assistant on the fake adapter (TB-9; D-TB-68 to D-TB-83). Version set at 
   generated_at} (D-TB-92). OpenAPI path `GET /design/projects/{id}/export?format=dxf|glb`.
 - Unchanged (D-FO-06): every existing response shape. No new error code (400
   `VALIDATION_FAILED`, 404 `DESIGN_PROJECT_NOT_FOUND`, 422 `DESIGN_ROOM_REQUIRED` are existing).
+
+## 0.54.0 (7 November 2026, trust and organisation fixes, Track C TC-15; version set at merge)
+
+Trust and organisation fixes (TC-15; D-EV-01 to D-EV-07, decision log D-TC-122 onward). Version set
+at merge. No existing response shape changes (D-FO-06).
+
+- TC15.1 (6 November 2026, D-EV-01, D-TC-123): `ReportTarget` gains `library_design` (a library
+  design by its design id; no subject, never auto-held). `AdminReportTarget` gains the
+  `library_design` case (`design_id`, `asset_id`, `title`, `source_name`, `licence_id`, `file_id`,
+  `status`). Server event `report_created` version 2 (`target_type` gains `library_design`); the
+  same enum value lands in `board_item_added` and `board_item_removed` (both version 2) for TC15.2.
+- TC15.2 (7 November 2026, D-EV-02, D-EV-04, D-TC-124, D-TC-125): `BoardItemKind` and
+  `WritableBoardItemKind` gain `library_design`; `AddBoardItem` gains
+  `{ kind: "library_design", design_id }`; `UpdateBoardItem.item_note` (trimmed, at most 280, null
+  or empty clears); `SavedInQuery` takes exactly one of `portfolio_image_id` or
+  `library_design_id`. New module `board-extras.ts`: `BoardLibraryItem`, `BoardItemNote`,
+  `BoardExtras`, served by `GET /boards/{id}/extras` and
+  `GET /shared-boards/by-conversation/{conversationId}/{boardId}/extras`. `BoardDetail`,
+  `SharedBoardDetail` and `BoardItem` are unchanged; a library item never appears in their item
+  lists. New server event `board_item_noted` (`board_id`, `kind`, `has_note`). OpenAPI regenerated.
+- TC15.3 (7 November 2026, D-EV-03, D-TC-126): `StudioDesignsQuery.real_projects_only` (`true` or
+  `false` as text), `StudioSearchBody.real_projects_only` and `StudioFindBody.real_projects_only`
+  (booleans), all optional; new `StudioPreferences` for `GET` and `PUT /studio/preferences`. Client
+  event `studio_real_projects_toggled` (`on`, `from` feed or search). OpenAPI regenerated.
+- TC15.4 (7 November 2026, D-EV-05 to D-EV-07, D-TC-127 to D-TC-129): error code
+  `AI_INPUT_NOT_ALLOWED` (422, `details.reason` `licence` or `training`); `BoardContext.items[].kind`
+  gains `library_design`. `BLOCKED_TEXT` now also answers board names, note items and canvas labels
+  (no shape change). OpenAPI regenerated.
+

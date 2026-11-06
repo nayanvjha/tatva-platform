@@ -13,6 +13,7 @@ import {
   StudioSameMakerList,
   StudioFeedList,
   StudioSearchResult,
+  StudioPreferences,
   StudioStatus,
   type ChipRef,
   type RoomType,
@@ -24,6 +25,7 @@ import { chipKey } from '@tatva/core';
 import * as Sentry from '@sentry/react-native';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
+import { track } from './analytics';
 import { api, NetworkError } from './api';
 import type { Cached } from './boards';
 import { errorFacts } from './error-events';
@@ -41,6 +43,8 @@ export interface StudioQuery {
   category?: string | null;
   rooms?: readonly RoomType[];
   styles?: readonly string[];
+  /** TC-15 (D-EV-03): "Real projects only", sent as the request's own value when known. */
+  realOnly?: boolean;
 }
 
 /** The feed query string: slugs and enums only, never text (MVP-D-077). */
@@ -49,6 +53,7 @@ export function studioPath(query: StudioQuery = {}, cursor?: string | null, limi
   if (query.category) parts.push(`category=${enc(query.category)}`);
   for (const r of query.rooms ?? []) parts.push(`room=${enc(r)}`);
   for (const s of query.styles ?? []) parts.push(`style=${enc(s)}`);
+  if (query.realOnly !== undefined) parts.push(`real_projects_only=${String(query.realOnly)}`);
   if (cursor) parts.push(`cursor=${enc(cursor)}`);
   return `/studio/designs?${parts.join('&')}`;
 }
@@ -86,6 +91,8 @@ export interface StudioFindAsk {
   chips: readonly ChipRef[];
   category: string | null;
   scope: StudioFindScope;
+  /** TC-15 (D-EV-03): "Real projects only" for this search. */
+  realOnly?: boolean;
 }
 
 /** The body for `POST /studio/find`: chips as `{ kind, slug }` only, never their labels. */
@@ -97,6 +104,9 @@ export function studioFindBody(ask: StudioFindAsk, cursor?: string | null, limit
       : {}),
     ...(ask.category ? { category: ask.category } : {}),
     scope: ask.scope,
+    ...(ask.realOnly !== undefined && ask.scope === 'designs'
+      ? { real_projects_only: ask.realOnly }
+      : {}),
     limit,
     ...(cursor ? { cursor } : {}),
   };
@@ -194,6 +204,10 @@ export const studioApi = {
       schema: StudioSameMakerList,
       screenId: 'ST-02',
     }),
+  /** TC-15 (D-EV-03): the member's remembered "Real projects only". */
+  preferences: () => api.request('/studio/preferences', { schema: StudioPreferences }),
+  putPreferences: (body: StudioPreferences) =>
+    api.request('/studio/preferences', { method: 'PUT', body, schema: StudioPreferences }),
   /** Material and colour facets (D-TC-69); 404 while `features.studio_facets` is off. */
   facets: (category?: string | null) =>
     api.request(`/studio/facets${category ? `?category=${enc(category)}` : ''}`, {
@@ -212,7 +226,10 @@ export const STUDIO_FIRST_PAGE_CACHE = 'studio:first';
 export const STUDIO_FEED_FIRST_PAGE_CACHE = 'studio-feed:first';
 
 const plain = (q: StudioQuery) =>
-  !q.category && (q.rooms?.length ?? 0) === 0 && (q.styles?.length ?? 0) === 0;
+  !q.category &&
+  (q.rooms?.length ?? 0) === 0 &&
+  (q.styles?.length ?? 0) === 0 &&
+  q.realOnly !== true;
 
 /** The first page of the mixed feed; the unfiltered one is cached and read back offline. */
 export async function loadStudioFirstPage(
@@ -366,4 +383,59 @@ export function useStudioPart<T>(
     };
   }, [key, part]);
   return state && state.key === key ? state.value : undefined;
+}
+
+// ---------------------------------------------------------------------------------------------
+// "Real projects only" (TC-15, D-EV-03): off by default. A signed-in member's choice is read once
+// from `GET /studio/preferences` and written back on every change; a guest's lives only in memory
+// and is sent with each request. ST-01 and ST-03 share it.
+
+let realOn = false;
+let realRead = false;
+const realListeners = new Set<() => void>();
+const emitReal = () => {
+  for (const l of realListeners) l();
+};
+
+export function resetRealProjects(): void {
+  realOn = false;
+  realRead = false;
+  emitReal();
+}
+
+export function useRealProjects(signedIn: boolean): {
+  on: boolean;
+  set: (on: boolean, from: 'feed' | 'search') => void;
+} {
+  const on = useSyncExternalStore(
+    (l) => {
+      realListeners.add(l);
+      return () => realListeners.delete(l);
+    },
+    () => realOn,
+  );
+  useEffect(() => {
+    if (!signedIn || realRead) return;
+    realRead = true;
+    studioApi.preferences().then(
+      (p) => {
+        realOn = p.real_projects_only;
+        emitReal();
+      },
+      () => undefined,
+    );
+  }, [signedIn]);
+  const set = (next: boolean, from: 'feed' | 'search') => {
+    const before = realOn;
+    realOn = next;
+    emitReal();
+    track('studio_real_projects_toggled', { on: next, from }, from === 'feed' ? 'ST-01' : 'ST-03');
+    if (!signedIn) return;
+    studioApi.putPreferences({ real_projects_only: next }).catch(() => {
+      // Not remembered: the screen goes back to what the server holds.
+      realOn = before;
+      emitReal();
+    });
+  };
+  return { on, set };
 }

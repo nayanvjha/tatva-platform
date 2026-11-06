@@ -397,7 +397,7 @@ describe('ST-02 for a library design (TC3.3, D-TC-48, D-TC-49)', () => {
     expect(ROUTE_SCREENS['studio/[id]']).toBe('ST-02');
   });
 
-  it('shows the kind line, the source name and the attribution verbatim, with no maker card and no Save', async () => {
+  it('shows the kind line, the source name and the attribution verbatim, with no maker card, and Save (TC-15)', async () => {
     routes[`GET /studio/library-designs/${D.id}`] = () => D;
     await show(<LibraryDesignScreen id={D.id} />);
     expect(mockRequest.mock.calls.map((c) => c[0])).toContain(`/studio/library-designs/${D.id}`);
@@ -408,12 +408,11 @@ describe('ST-02 for a library design (TC3.3, D-TC-48, D-TC-49)', () => {
       screen.getByText('Photo by Asha Creator Studio, used under licence (CA-2026-07)'),
     ).toBeTruthy();
     expect(screen.getByText('Pooja corners · Pooja room')).toBeTruthy();
-    // No maker card, no message, no project, no Save.
+    // No maker card, no message, no project. TC-15 (D-EV-02) adds Save, closing D-TC-49.
     expect(screen.queryByText('Kavya Rao')).toBeNull();
     expect(screen.queryByText('See the project')).toBeNull();
     expect(screen.queryByText(/^Message /)).toBeNull();
-    expect(screen.queryByText('Save')).toBeNull();
-    expect(screen.queryByText('Saved')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Save' })).toBeTruthy();
     // More in the category, both kinds.
     expect(screen.getByRole('header', { name: 'More in Pooja corners' })).toBeTruthy();
     expect(screen.getByText('Teak pooja niche')).toBeTruthy();

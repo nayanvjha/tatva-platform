@@ -25,6 +25,7 @@ export const TARGET_WORD: Record<QueueReport['target_type'], string> = {
   portfolio_image: 'Photo',
   board: 'Board',
   ai_output: 'AI output',
+  library_design: 'Library design',
 };
 
 /** The thing a hide removes, for "Hide this message?". */
@@ -35,6 +36,7 @@ export const TARGET_NOUN: Record<QueueReport['target_type'], string> = {
   portfolio_image: 'photo',
   board: 'board',
   ai_output: 'AI output',
+  library_design: 'library design',
 };
 
 export const REASON_WORD: Record<QueueReport['reason'], string> = {
@@ -51,6 +53,7 @@ export const ROLE_WORD = { homeowner: 'Homeowner', professional: 'Professional' 
 /** The Subject cell: a role, "Former member" once erased, "Tatva AI" for a self-reported AI output. */
 export function subjectWord(r: QueueReport): string {
   if (r.target_type === 'ai_output' && !r.subject.user_id) return 'Tatva AI';
+  if (r.target_type === 'library_design') return 'Licensed source';
   if (!r.subject.user_id) return 'Former member';
   return r.subject.role ? ROLE_WORD[r.subject.role] : 'Member';
 }
@@ -65,7 +68,9 @@ export function rowName(r: QueueReport): string {
   const about =
     r.target_type === 'ai_output' && !r.subject.user_id
       ? 'made by Tatva AI'
-      : `about ${r.subject.user_id ? `a ${subjectWord(r).toLowerCase()}` : 'a former member'}`;
+      : r.target_type === 'library_design'
+        ? 'from the content library'
+        : `about ${r.subject.user_id ? `a ${subjectWord(r).toLowerCase()}` : 'a former member'}`;
   return [
     TARGET_WORD[r.target_type],
     REASON_WORD[r.reason].toLowerCase(),
@@ -164,7 +169,9 @@ export function unavailableLine(
   if (action === 'hide' && c.target.type === 'user') return 'A user report has no content to hide.';
   if (action === 'hide') return 'The item no longer exists.';
   if (!subject) {
-    return c.target.type === 'ai_output' ? 'No person is reported.' : 'This person has left Tatva.';
+    return c.target.type === 'ai_output' || c.target.type === 'library_design'
+      ? 'No person is reported.'
+      : 'This person has left Tatva.';
   }
   if (subject.status === 'deleted') return 'This person has left Tatva.';
   if (action === 'suspend' && subject.status === 'suspended') return 'Already suspended';

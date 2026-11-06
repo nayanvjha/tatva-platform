@@ -29,6 +29,7 @@ import { PushedScreen } from '../PushedScreen';
 import { Text } from '../Text';
 import { AttributionFooter, footerCredit } from './AttributionFooter';
 import { STUDIO } from './copy';
+import { useDesignSafety } from './DesignSafety';
 import { designItem } from './DesignTile';
 import { FactBadges } from './FactBadges';
 import { KindTag } from './KindTag';
@@ -133,6 +134,28 @@ export function StudioDesignScreen({ id }: { id: string }) {
   );
   const related = useMemo(() => tiles(design?.related ?? []), [tiles, design]);
   const fromMaker = useMemo(() => tiles(sameMaker?.data ?? []), [tiles, sameMaker]);
+  // TC-15 (D-EV-01): Report this design and Block or report the professional. After a block the
+  // design is no longer shown to this member, so the detail reads again and says so.
+  const aiConcept = attr?.content_kind === 'ai_concept';
+  const ownDesign =
+    !!design &&
+    (prof?.viewer?.is_self === true || me?.professional?.id === design.idea.professional.id);
+  const safety = useDesignSafety(
+    design
+      ? {
+          kind: 'idea',
+          designId: design.id,
+          title: design.title,
+          thumbUri: tileUri(design.idea.image),
+          imageId: design.idea.id,
+          professionalId: design.idea.professional.id,
+          first,
+          ai: aiConcept,
+          own: ownDesign,
+        }
+      : null,
+    retry,
+  );
 
   if (load.kind === 'loading') {
     return (
@@ -255,9 +278,12 @@ export function StudioDesignScreen({ id }: { id: string }) {
             </View>
           ) : null}
           {attr ? <FactBadges badges={attr.badges} /> : null}
-          <Text variant="title1" accessibilityRole="header">
-            {d.title}
-          </Text>
+          <View style={styles.titleRow}>
+            <Text variant="title1" accessibilityRole="header" style={styles.flex}>
+              {d.title}
+            </Text>
+            {safety.button}
+          </View>
           {ai ? (
             <Text variant="body" tone="secondary">
               {STUDIO.aiLine}
@@ -345,6 +371,7 @@ export function StudioDesignScreen({ id }: { id: string }) {
         ) : null}
       </View>
       {saver.sheet}
+      {safety.sheets}
       {prof ? (
         <>
           <FactsSheet
@@ -382,6 +409,7 @@ const styles = StyleSheet.create({
   fill: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
   sample: { position: 'absolute', top: space[8], left: space[8] },
   texts: { gap: space[8] },
+  titleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: space[8] },
   kindLine: { flexDirection: 'row' },
   section: { gap: space[8] },
   related: { gap: space[12] },

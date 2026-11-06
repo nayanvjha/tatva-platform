@@ -13,7 +13,7 @@ import { BOARDS } from './copy';
 
 /** Width over height of a tile, for the masonry slot (notes and swatches are square). */
 export function aspectOf(item: BoardItem): number {
-  if (item.kind !== 'idea') return 1;
+  if (item.kind !== 'idea' && item.kind !== 'library_design') return 1;
   const img = item.idea?.image;
   if (img?.width && img.height) return img.width / img.height;
   if (item.snapshot.w && item.snapshot.h) return item.snapshot.w / item.snapshot.h;
@@ -36,8 +36,11 @@ export function BoardItemTile({
   onMenu,
   noteCaption = BOARDS.yourNote,
   goneCaption = BOARDS.savedIdea,
+  note = null,
 }: {
   item: BoardItem;
+  /** TC-15 (D-EV-04): the item's own note, under its caption. */
+  note?: string | null;
   width: number;
   onOpen?: () => void;
   onMenu?: () => void;
@@ -51,9 +54,23 @@ export function BoardItemTile({
     [item.snapshot.placeholder_hash],
   );
   const menu = onMenu ? <OverflowButton label={itemMenuLabel(item)} onPress={onMenu} /> : null;
+  const noteLine = note ? (
+    <Text
+      variant="small"
+      tone="secondary"
+      numberOfLines={2}
+      accessibilityLabel={BOARDS.itemNoteA11y(note)}
+      testID="item-note"
+    >
+      {note}
+    </Text>
+  ) : null;
   const caption = (lines: ReactNode) => (
     <View style={styles.caption}>
-      <View style={styles.captionText}>{lines}</View>
+      <View style={styles.captionText}>
+        {lines}
+        {noteLine}
+      </View>
       {menu}
     </View>
   );
@@ -75,6 +92,7 @@ export function BoardItemTile({
       <View style={[styles.tile, { width }]}>
         <SwatchChip hex={item.swatch.hex} name={item.swatch.name} side={width} />
         {menu ? <View style={styles.swatchMenu}>{menu}</View> : null}
+        {noteLine}
       </View>
     );
   }

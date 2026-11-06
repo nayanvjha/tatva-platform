@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { errorOf } from './conversations';
@@ -139,5 +140,37 @@ describe('the rights invariant (D-TC-117)', () => {
     expect(eligible!.n).toBe(1);
     const [bad] = await INVARIANT.eligible();
     expect(bad!.n).toBe(0);
+  });
+
+  it('never serves a library design on a board without display and commercial rights (TC-15)', async () => {
+    const member = await kit.homeowner('Rights Board', 'homeowner');
+    const created = await kit
+      .post(`${API}/boards`, member.token)
+      .set('Idempotency-Key', randomUUID())
+      .send({ name: 'Rights board' })
+      .expect(201);
+    const board = (created.body as { id: string }).id;
+    const add = (design: string | null) =>
+      kit
+        .post(`${API}/boards/${board}/items`, member.token)
+        .set('Idempotency-Key', randomUUID())
+        .send({ kind: 'library_design', design_id: design });
+    await add(made[0]!.design).expect(201);
+    for (const refused of [made[2]!, made[3]!]) {
+      const res = await add(refused.design).expect(404);
+      expect(errorOf(res.body).code).toBe('BOARD_ITEM_SOURCE_UNAVAILABLE');
+    }
+    // A row written past the API still resolves through the rule: unavailable, no design.
+    const [owner] = await h.db.sql<{ owner_user_id: string }[]>`
+      SELECT owner_user_id FROM boards WHERE id = ${board}`;
+    await h.db
+      .sql`INSERT INTO board_items (board_id, kind, studio_design_id, sort_order, added_by_user_id)
+                   VALUES (${board}, 'library_design', ${made[3]!.design}, 9, ${owner!.owner_user_id})`;
+    const extras = (await kit.get(`${API}/boards/${board}/extras`, member.token).expect(200))
+      .body as { library_items: { state: string; design: { id: string } | null }[] };
+    expect(extras.library_items.map((i) => [i.design?.id ?? null, i.state])).toEqual([
+      [made[0]!.design, 'ok'],
+      [null, 'unavailable'],
+    ]);
   });
 });

@@ -501,6 +501,22 @@ export const AdminReportTarget = z.discriminatedUnion('type', [
       provenance: z.record(z.string(), z.unknown()),
     })
     .strict(),
+  /**
+   * TC-15 (D-EV-01): a library design. The source and licence are named so staff can follow the
+   * takedown path; `file_id` is a reasoned file read like every other preview. No member subject.
+   */
+  z
+    .object({
+      type: z.literal('library_design'),
+      design_id: id,
+      asset_id: id.nullable(),
+      title: z.string(),
+      source_name: z.string().nullable(),
+      licence_id: id.nullable(),
+      file_id: id.nullable(),
+      status: z.string(),
+    })
+    .strict(),
 ]);
 export type AdminReportTarget = z.infer<typeof AdminReportTarget>;
 
