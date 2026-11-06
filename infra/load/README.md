@@ -151,3 +151,60 @@ detail at 590 ms p95: for one row the planner hashed the whole eligible set; a p
 `LIMIT 1` took the detail query from 118 ms to 1.7 ms. Backlog C-BL-01 is closed. The Ideas feed itself is
 unchanged (its order needs the windows over every photo); the one feed inherits it (backlog C-BL-02).
 
+
+## Design Studio search, find and category feed (TC4.6, 6 November 2026)
+
+Throwaway database `tatva_tc4load` (dropped afterwards): migrate (to 0032), seed (001 to 024),
+`seed-10k.sql`, `seed-10k-images.sql`, `seed-10k-search.sql`, then `seed-studio-find.sql`: 2,000 published
+designs over the first 2,000 eligible ideas by id, ten per active category in turn (the TC2.1 method),
+their search text filled, a fixture set of `file_tags` and `file_colour_families` rows on the eligible
+photos' files, `features.studio` and `features.studio_facets` on, the Studio buckets opened. No library
+designs (the library branch runs and returns no rows).
+
+Seeded counts: 10,000 professionals and projects; 35,173 eligible ideas (one file each); 10 active Studio
+categories with 200 designs each; 5 active styles, 4,027 project style rows (798 of the design photos'
+projects styled); material `file_tags` 14,035 visible (confirmed or professional) and 7,063
+`model_suggested`; colour family `file_tags` 10,650 confirmed; `file_colour_families` 42,318 rows (two
+families on about 60% of files). On the 2,000 design photos: 813 visible material rows, 1,206 files with
+measured colours.
+
+Plans: `node infra/load/explain-studio-find.mjs <DATABASE_URL> > infra/load/explain-studio-find.txt`
+(compiled from `apps/api/dist`, with the service's transaction settings). Single statement on the seed:
+find chip-only (living, widened) 25.1 ms; chips plus style (library branch off) 6.3 ms; text "warm
+wooden" 40.9 ms; text "teak" 55.4 ms; room plus material facet 6.3 ms; room plus colour facet (tag or
+measured) 8.2 ms; the category feed page query 2.2 ms; the capped style count 3.2 ms. The text match is
+a sequential scan of `studio_designs` with `<%` as a filter: the planner does not pick
+`studio_designs_search_trgm_idx` at 2,000 designs.
+
+Index check (X-4): in the material facet plan the candidates come from `studio_designs`, so the planner
+probes `file_tags_pkey (file_id, tag_id)` once per candidate (2,011 probes, about 1 microsecond each)
+rather than `file_tags_tag_visible_idx`. In the colour facet plan (tag OR measured) and in the bare
+`EXISTS` probe it reads `file_tags_tag_visible_idx` (index only scan on `tag_id`, `source <>
+'model_suggested'` as the partial predicate) and `file_colour_families_tag_idx`. Both paths are indexed
+and the facet cases are the cheapest find cases; no index was added.
+
+Load: `node infra/load/studio-find-run.mjs <base> <seconds> <clients>`, guests, mix 20% find chip-only,
+20% find text (eight phrases, one with no match), 15% find chips plus a facet (half material, half
+colour), 10% find people scope, 20% suggest, 15% `GET /studio/feed?category=`.
+
+Local, Apple M1, PostgreSQL 16, one API process, 6 November 2026. Budget p95 500 ms (D-TC-06).
+p50 / p95 in ms, 0 errors in every row.
+
+| Clients | Find chips | Find text | Find facet | Find people | Suggest | Category feed |
+|---|---|---|---|---|---|---|
+| 1 (5 s) | 23 / 39 | 25 / 64 | 26 / 36 | 58 / 105 | 2 / 2 | 19 / 20 |
+| 5 (30 s) | 41 / 69 | 38 / 98 | 41 / 55 | 76 / 154 | 3 / 4 | 30 / 40 |
+| 20 (60 s) | 148 / 194 | 149 / 246 | 164 / 214 | 149 / 260 | 5 / 17 | 146 / 193 |
+
+Met at 20 clients for every kind, text search included (F-25: Ideas text search missed at 10 and 20 in
+MB-5; Studio text runs over 2,000 designs, not 10,000 projects). A second 20-client run (start load
+average about 9) gave the same p95 within 10 ms: 198, 245, 213, 271, 17, 192.
+
+Style counts on ST-04 (D-TC-68): `style-counts.mjs` holds the candidate query (newest 1,000 eligible
+idea designs in the category, counts per active style capped at 100). Timed on the database directly,
+one connection per client, nothing else running:
+`node infra/load/studio-find-run.mjs styles <DATABASE_URL> <seconds> <clients>`. p50 / p95: 1 client
+(5 s) 4 / 4 ms; 5 clients (30 s) 7 / 8 ms; 20 clients (60 s) 9 / 134 ms (run twice, 134 both times; the
+20 closed-loop connections saturate the eight cores). The rule is p95 under 50 ms at 20 clients, so the
+counts do not ship: ST-04 shows no style counts and `GET /studio/categories/:slug/styles` is
+not built.

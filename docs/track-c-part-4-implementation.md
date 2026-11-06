@@ -135,3 +135,33 @@ The app side: ST-03 rebuilt on `POST /studio/find`, ST-04 the category page, and
 - `studioApi.search` (the frozen `POST /studio/search`) stays in the client but the app no longer calls it.
 
 **Left for TC4.6:** the full `pnpm check` (with the 1,940 mobile count), the load and EXPLAIN runs. For the walk: the 13 steps in the plan on both phones; whether the chip row above the field reads well; session recents, if wanted.
+
+## For phase TC4.6 (load) (6 Nov 2026)
+
+Steps 1 to 4 of TC4.6, on `track-c/tc4b-search` after TC4.5 (`acd960d`). Step 5, the full `pnpm check`, did not run in this session: the founder runs it alone afterwards, and its counts go in a later "For phase TC4.6 (check)" section. Nothing pushed, merged or deployed. No turbo check was running before or during the runs (checked with `pgrep`).
+
+**Database:** throwaway `tatva_tc4load` on the local Postgres (127.0.0.1:5433), migrated to 0032, seeds 001 to 024, `seed-10k.sql`, `seed-10k-images.sql`, `seed-10k-search.sql`, then the new `infra/load/seed-studio-find.sql`. Dropped afterwards, and its Valkey database flushed. The `tatva` dev database, staging and production were not touched.
+
+**Seeded counts:** 10,000 professionals and projects; 35,173 eligible ideas; 10 active Studio categories with 200 published idea designs each (2,000, ten per category in turn over the first 2,000 ideas by id, search text filled); 5 active styles and 4,027 project style rows (798 design projects styled); material `file_tags` 14,035 visible (confirmed or professional) and 7,063 `model_suggested`; colour family `file_tags` 10,650 confirmed; `file_colour_families` 42,318; on the design photos 813 visible material rows and 1,206 files with measured colours. No library designs (`library_designs_eligible` 0). `features.studio` and `features.studio_facets` on; Studio buckets opened.
+
+**Plans (`infra/load/explain-studio-find.txt`, from `explain-studio-find.mjs`):** chip-only 25.1 ms, chips plus style 6.3 ms, text "warm wooden" 40.9 ms, text "teak" 55.4 ms, room plus material facet 6.3 ms, room plus colour facet 8.2 ms, category feed page 2.2 ms, capped style count 3.2 ms (single statements). Text is a sequential scan of `studio_designs` with `<%` as a filter at 2,000 designs.
+
+**Index finding (X-4):** the colour facet (tag or measured) and the bare `EXISTS` probe use `file_tags_tag_visible_idx` (index only scan) and `file_colour_families_tag_idx`. The material facet alone is probed per candidate through `file_tags_pkey (file_id, tag_id)`, because the candidates come from `studio_designs` first; both are indexed and fast. No index added.
+
+**Load (local, Apple M1, PostgreSQL 16, one API process, guests; budget 500 ms p95, D-TC-06), p50 / p95 ms, 0 errors:**
+
+| Clients | Find chips | Find text | Find facet | Find people | Suggest | Category feed |
+|---|---|---|---|---|---|---|
+| 1 (5 s) | 23 / 39 | 25 / 64 | 26 / 36 | 58 / 105 | 2 / 2 | 19 / 20 |
+| 5 (30 s) | 41 / 69 | 38 / 98 | 41 / 55 | 76 / 154 | 3 / 4 | 30 / 40 |
+| 20 (60 s) | 148 / 194 | 149 / 246 | 164 / 214 | 149 / 260 | 5 / 17 | 146 / 193 |
+
+Every kind meets the budget at 20 clients, so no backlog row was added (F-25's miss was Ideas text search over 10,000 projects). A second 20-client run matched within 10 ms. The mix weights (20, 20, 15, 10, 20, 15) were chosen here; TC4.0 item 10 named the kinds only.
+
+**Style counts (D-TC-68):** the candidate query is in `infra/load/style-counts.mjs` (newest 1,000 eligible idea designs in the category, per active style, capped at 100), timed on the database with one connection per client: 1 client 4 / 4 ms, 5 clients 7 / 8 ms, 20 clients 9 / 134 ms p50 / p95 (two runs, 134 both). Over the 50 ms rule at 20 clients, so the counts do not ship: no `GET /studio/categories/:slug/styles` route, no app change; ST-04 shows no style counts. D-TC-68 stays as built.
+
+**Files:** `infra/load/seed-studio-find.sql`, `explain-studio-find.mjs`, `explain-studio-find.txt`, `studio-find-run.mjs`, `style-counts.mjs` (new); `infra/load/README.md` (new section). No product code changed.
+
+**Where the run departs from the phase file**
+- Library designs were not seeded: their fixture needs sources, licences, assets and files; the library branch still runs in every find and feed query and returns no rows, so its cost on real data is not measured.
+- Style counts were timed on the database directly, not through a route, because the route is built only if the figure passes.
