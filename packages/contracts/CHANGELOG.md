@@ -676,3 +676,8 @@ set at merge (0.49.0 or later).
 - Events: client `studio_carousel_swiped { index }` (0 to 49, D-TC-85); `studio_category_opened.from`
   gains `detail` (schema version 2; earlier builds' events still pass, D-TC-87).
 - Unchanged (D-FO-06): every existing response shape.
+- TC5.2 (6 November 2026): `GET /studio/designs/{id}/attribution` (`StudioDesignAttribution`),
+  `GET /studio/designs/{id}/community` (`StudioDesignCommunity`) and
+  `GET /studio/designs/{id}/same-maker` (`StudioSameMakerList`), in the OpenAPI document. Each answers
+  for idea and library designs, 404 `STUDIO_DESIGN_NOT_FOUND` exactly as the design's detail route
+  does, and 429 `RATE_LIMITED` with `Retry-After`. The frozen routes keep their shapes.

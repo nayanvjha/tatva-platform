@@ -398,3 +398,87 @@ export function studioEligibleFilesQuery(
     UNION ALL
     SELECT l.file_id, l.text FROM (${library}) l`;
 }
+
+// ---------------------------------------------------------------------------------------------
+// The detail page (Track C Part 5, TC-5b; D-TC-76, D-TC-82, D-TC-86). Nothing above changes, so the
+// frozen routes' SQL text is unchanged; the new reads call `candidates()` without the widening.
+// ---------------------------------------------------------------------------------------------
+
+/** The provenance of one idea design's photo: its file's source kind and its project's AI flag. */
+export interface StudioKindRow {
+  file_source_kind: 'user_upload' | 'ai_output' | 'licensed' | 'tatva_owned';
+  ai_edited: boolean;
+}
+
+/** The facts `contentKind` reads for an idea design (the caller has already proved it visible). */
+export function studioDesignKindQuery(id: string): SQL {
+  return sql`
+    SELECT f.source_kind::text AS file_source_kind, pp.ai_edited
+      FROM studio_designs d
+      JOIN portfolio_images pi ON pi.id = d.portfolio_image_id
+      JOIN portfolio_projects pp ON pp.id = pi.project_id
+      JOIN files f ON f.id = pi.file_id
+     WHERE d.id = ${id}::uuid AND d.source_kind = 'idea'`;
+}
+
+/**
+ * Whether the viewer has this photo on any of their own live boards: the rule of
+ * `GET /boards/saved-in` (`BoardsService.savedIn`), as one EXISTS.
+ */
+export function studioSavedQuery(viewer: string, portfolioImageId: string): SQL {
+  return sql`
+    SELECT EXISTS (SELECT 1 FROM board_items bi JOIN boards b ON b.id = bi.board_id
+                    WHERE b.owner_user_id = ${viewer}::uuid AND b.deleted_at IS NULL
+                      AND bi.portfolio_image_id = ${portfolioImageId}::uuid) AS saved`;
+}
+
+/**
+ * "From {first}" (D-TC-86, TC5-PLAN 5.3): other published idea designs by the design's professional,
+ * never from its own project, at most `perProject` per project, in tiers (0 same room, 1 a shared
+ * active style, 2 same trade, 3 same area, 4 the rest of the maker's work), then published order.
+ * Rows are shaped as `studioFeedQuery` shapes them, so each item is what `GET /studio/designs`
+ * serves. Blocks apply through `candidates()`; the maker's designs are filtered before `decorate`.
+ */
+export function studioSameMakerQuery(
+  id: string,
+  viewer: string | null,
+  caps: { perProject: number; limit: number },
+): SQL {
+  const all = { category: null, rooms: [], styles: [] };
+  return sql`
+    WITH base AS (
+      SELECT p.design_id, e.professional_id, e.project_id, e.room_type, e.category_id, e.locality_id
+        FROM (${candidates(all, viewer, id)}) p
+        JOIN ideas_eligible e ON e.idea_id = p.design_image_id
+    ),
+    mine AS (
+      SELECT c.* FROM (${candidates(all, viewer)}) c CROSS JOIN base b
+       WHERE c.design_id <> b.design_id
+         AND EXISTS (SELECT 1 FROM ideas_eligible me
+                      WHERE me.idea_id = c.design_image_id
+                        AND me.professional_id = b.professional_id
+                        AND me.project_id <> b.project_id)
+    ),
+    cand AS (
+      SELECT i.*,
+             CASE WHEN b.room_type IS NOT NULL AND i.room_type = b.room_type THEN 0
+                  WHEN EXISTS (SELECT 1 FROM portfolio_project_styles s1
+                                 JOIN portfolio_project_styles s2 ON s2.style_id = s1.style_id
+                                 JOIN styles st ON st.id = s1.style_id AND st.status = 'active'
+                                WHERE s1.project_id = i.project_id AND s2.project_id = b.project_id) THEN 1
+                  WHEN i.category_id = b.category_id THEN 2
+                  WHEN b.locality_id IS NOT NULL AND i.locality_id = b.locality_id THEN 3
+                  ELSE 4 END AS tier
+        FROM (${decorate(sql`SELECT * FROM mine`)}) i CROSS JOIN base b
+    ),
+    ranked AS (
+      SELECT c.*, row_number() OVER (PARTITION BY c.project_id
+                                     ORDER BY c.tier, c.design_published_at DESC, c.design_id DESC) AS rn
+        FROM cand c
+    )
+    SELECT ${IDEA_COLUMNS}, ${DESIGN_COLUMNS}
+      FROM ranked i ${IDEA_JOINS}
+     WHERE i.rn <= ${caps.perProject}
+     ORDER BY i.tier, i.design_published_at DESC, i.design_id DESC
+     LIMIT ${caps.limit}`;
+}

@@ -6,6 +6,8 @@ import type {
   StudioCategoryList,
   StudioCategoryPage,
   StudioDesign,
+  StudioDesignAttribution,
+  StudioDesignCommunity,
   StudioDesignDetail,
   StudioDesignList,
   StudioDesignsQuery,
@@ -15,12 +17,18 @@ import type {
   StudioFindDesigns,
   StudioFindPeople,
   StudioSearchBody,
+  StudioSameMakerList,
   StudioSearchResult,
   StudioStatus,
 } from '@tatva/contracts';
 import {
   chipKey,
   chipKindCap,
+  contentKind,
+  reviewedBadge,
+  siteVerifiedSizesBadge,
+  tagFor,
+  type ContentFacts,
   dictionaryChips,
   extractChips,
   phraseForm,
@@ -44,7 +52,7 @@ import { DiscoveryService } from '../discovery/discovery.service';
 import { FEED_WORK_MEM } from '../ideas/ideas.query';
 import { IdeasSearchService } from '../ideas/ideas-search.service';
 import { IdeasService } from '../ideas/ideas.service';
-import { LibraryReader } from '../library/library-reader';
+import { LibraryReader, type LibraryFacts } from '../library/library-reader';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
 import { facetPredicate } from './facets.query';
@@ -62,7 +70,11 @@ import {
   studioIdeaDesignsQuery,
   studioMixedPageQuery,
   studioSearchQuery,
+  studioDesignKindQuery,
+  studioSameMakerQuery,
+  studioSavedQuery,
   type FindRow,
+  type StudioKindRow,
   type MixedRow,
   type StudioDetailRow,
   type StudioSearchPosition,
@@ -258,6 +270,152 @@ export class StudioService {
       name: families.length > 0 ? familyName(hexToLab(c.hex), families) : null,
     }));
     return { ...found.design, colours, related };
+  }
+
+  // -------------------------------------------------------------------------------------------
+  // The detail page (Track C Part 5, TC-5b; D-TC-78 to D-TC-86). Three reads beside the frozen
+  // details, for both design kinds; each answers 404 exactly as the design's own detail does.
+  // -------------------------------------------------------------------------------------------
+
+  /**
+   * Which kind of design this is, for this viewer: an idea design exactly when its detail query
+   * returns a row (eligibility, active category, blocks both ways), a library design exactly when
+   * the library reader returns one (every library gate). Anything else, an `ai_concept` or
+   * `member_post` row included, is the same 404 as the detail routes; so is the Studio switched off.
+   */
+  private async visibleKind(
+    actor: Actor | undefined,
+    id: string,
+  ): Promise<
+    | { kind: 'idea'; row: StudioDetailRow; viewer: string | null }
+    | { kind: 'library'; design: LibraryDesign; facts: LibraryFacts; viewer: string | null }
+  > {
+    await this.assertOn('STUDIO_DESIGN_NOT_FOUND');
+    const viewer = actor?.kind === 'user' ? actor.userId : null;
+    const [row] = (await this.read(studioDetailQuery(id, viewer))) as StudioDetailRow[];
+    if (row) return { kind: 'idea', row, viewer };
+    const found = await this.library.one(id);
+    if (found) return { kind: 'library', design: found.design, facts: found.facts, viewer };
+    throw new ApiError('STUDIO_DESIGN_NOT_FOUND');
+  }
+
+  /**
+   * `GET /studio/designs/{id}/attribution` (D-TC-78 to D-TC-81): the kind from facts, its tag, who
+   * made it, the rights line while `studio.rights_line` is on, and both badges from their facts
+   * (none exists yet, so both are false). An AI concept is credited to no person.
+   */
+  async attribution(actor: Actor | undefined, id: string): Promise<StudioDesignAttribution> {
+    const seen = await this.visibleKind(actor, id);
+    const rights = await this.settings.get(
+      SETTING.studioRightsLine.key,
+      SETTING.studioRightsLine.schema,
+    );
+    let facts: ContentFacts;
+    let isSample: boolean;
+    if (seen.kind === 'idea') {
+      const [k] = (await this.db.db.execute(
+        studioDesignKindQuery(seen.row.design_id),
+      )) as unknown as StudioKindRow[];
+      facts = {
+        studioSource: 'idea',
+        fileSource: k?.file_source_kind ?? null,
+        projectAiEdited: k?.ai_edited ?? null,
+        libraryKind: null,
+        channel: null,
+        postKind: null,
+      };
+      isSample = seen.row.design_is_seed === true;
+    } else {
+      facts = {
+        studioSource: 'licensed',
+        fileSource: seen.facts.file_source_kind,
+        projectAiEdited: null,
+        libraryKind: seen.facts.content_kind,
+        channel: seen.facts.channel,
+        postKind: null,
+      };
+      isSample = seen.design.is_seed;
+    }
+    const kind = contentKind(facts);
+    // An AI-edited project photo never reaches here (`ideas_eligible` leaves it out); if it ever
+    // did, it is not shown at all rather than shown as a completed project.
+    if (kind === null) throw new ApiError('STUDIO_DESIGN_NOT_FOUND');
+    const designId = seen.kind === 'idea' ? seen.row.design_id : seen.design.id;
+    let credit: StudioDesignAttribution['credit'];
+    if (kind === 'ai_concept') {
+      credit = { kind: 'ai' };
+    } else if (seen.kind === 'idea') {
+      const pro = this.ideas.toIdea(seen.row).professional;
+      credit = { kind: 'professional', role: 'photo', name: pro.display_name, slug: pro.slug };
+    } else {
+      credit = {
+        kind: 'source',
+        source_name: seen.design.source_name,
+        text: seen.design.attribution.text,
+        url: seen.design.attribution.url,
+      };
+    }
+    const rightsLine =
+      !rights.enabled || kind === 'ai_concept'
+        ? null
+        : seen.kind === 'idea'
+          ? rights.portfolio
+          : rights.licensed;
+    return {
+      design_id: designId,
+      content_kind: kind,
+      tag: tagFor(kind, { ...facts, isSample }),
+      credit,
+      rights_line: rightsLine,
+      // No Studio design links to a review or a design scene yet (F-25): both facts are absent.
+      badges: { reviewed: reviewedBadge(null), site_verified_sizes: siteVerifiedSizesBadge(null) },
+    };
+  }
+
+  /**
+   * `GET /studio/designs/{id}/community` (D-TC-82): `saved` is whether the signed-in viewer has the
+   * photo on any of their own boards (the `GET /boards/saved-in` rule); false for a guest, a library
+   * design, or while boards are off. Likes and comments are constants until Phases 6 and 8.
+   */
+  async community(actor: Actor | undefined, id: string): Promise<StudioDesignCommunity> {
+    const seen = await this.visibleKind(actor, id);
+    let saved = false;
+    if (seen.kind === 'idea' && seen.viewer) {
+      const boards = await this.settings.get(
+        SETTING.boardsFeatures.key,
+        SETTING.boardsFeatures.schema,
+      );
+      if (boards.enabled) {
+        const [row] = (await this.db.db.execute(
+          studioSavedQuery(seen.viewer, seen.row.idea_id),
+        )) as unknown as { saved: boolean }[];
+        saved = row?.saved === true;
+      }
+    }
+    return { likes_count: 0, liked: false, comments_count: 0, saved };
+  }
+
+  /**
+   * `GET /studio/designs/{id}/same-maker` (D-TC-86): up to `studio.feed.same_maker_limit` other idea
+   * designs by the maker, other projects only, `ideas.related.per_project` per project. A library
+   * design has no maker: an empty list.
+   */
+  async sameMaker(actor: Actor | undefined, id: string): Promise<StudioSameMakerList> {
+    const seen = await this.visibleKind(actor, id);
+    if (seen.kind === 'library') return { data: [] };
+    const [feed, related] = await Promise.all([
+      this.settings.get(SETTING.studioFeed.key, SETTING.studioFeed.schema),
+      this.settings.get(SETTING.ideasRelated.key, SETTING.ideasRelated.schema),
+    ]);
+    const limit = Math.min(feed.same_maker_limit ?? 6, 12);
+    if (limit === 0) return { data: [] };
+    const rows = await this.read(
+      studioSameMakerQuery(seen.row.design_id, seen.viewer, {
+        perProject: related.per_project,
+        limit,
+      }),
+    );
+    return { data: rows.map((r) => this.toDesign(r)) };
   }
 
   /** One mixed page: the keyset rows (limit + 1) and the page's items, each shaped by its kind. */

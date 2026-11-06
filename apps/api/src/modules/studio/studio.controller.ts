@@ -26,7 +26,10 @@ import {
   type StudioFindResult,
   type StudioFeedList,
   type StudioSearchResult,
+  type StudioDesignAttribution,
+  type StudioDesignCommunity,
   type StudioDesignDetail,
+  type StudioSameMakerList,
   type StudioDesignList,
   type StudioStatus,
 } from '@tatva/contracts';
@@ -162,6 +165,45 @@ export class StudioController {
   ): Promise<StudioDesignDetail> {
     if (req.actor?.kind !== 'user') await this.guestBucket(req);
     return this.studio.detail(req.actor, id);
+  }
+
+  /**
+   * ST-02 from TC-5b (D-TC-78): what the design is, who made it and under which rights, for both
+   * kinds. Declared beside the detail; the extra path segment keeps it apart from `designs/:id`.
+   */
+  @Get('designs/:id/attribution')
+  @Access(OPTIONAL)
+  @RateLimit(L_STUDIO_DETAIL)
+  async attribution(
+    @Param('id', uuid) id: string,
+    @Req() req: ActorRequest,
+  ): Promise<StudioDesignAttribution> {
+    if (req.actor?.kind !== 'user') await this.guestBucket(req);
+    return this.studio.attribution(req.actor, id);
+  }
+
+  /** ST-02 from TC-5b (D-TC-82): whether the viewer saved it; likes and comments are constants. */
+  @Get('designs/:id/community')
+  @Access(OPTIONAL)
+  @RateLimit(L_STUDIO_DETAIL)
+  async community(
+    @Param('id', uuid) id: string,
+    @Req() req: ActorRequest,
+  ): Promise<StudioDesignCommunity> {
+    if (req.actor?.kind !== 'user') await this.guestBucket(req);
+    return this.studio.community(req.actor, id);
+  }
+
+  /** ST-02 from TC-5b (D-TC-86): more idea designs by the same professional; empty for a library design. */
+  @Get('designs/:id/same-maker')
+  @Access(OPTIONAL)
+  @RateLimit(L_STUDIO_DETAIL)
+  async sameMaker(
+    @Param('id', uuid) id: string,
+    @Req() req: ActorRequest,
+  ): Promise<StudioSameMakerList> {
+    if (req.actor?.kind !== 'user') await this.guestBucket(req);
+    return this.studio.sameMaker(req.actor, id);
   }
 
   /** ST-01 from TC3.3 (D-TC-46): idea designs and library designs together. */

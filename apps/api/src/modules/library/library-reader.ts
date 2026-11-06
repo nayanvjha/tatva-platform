@@ -22,6 +22,13 @@ export interface LibraryReadFilters {
   rooms: readonly RoomType[];
 }
 
+/** The provenance of one library design, as `library_designs_eligible` exposes it (0031). */
+export interface LibraryFacts {
+  content_kind: 'editorial' | 'product_photo' | 'designer_concept' | 'ai_concept';
+  channel: string;
+  file_source_kind: 'user_upload' | 'ai_output' | 'licensed' | 'tatva_owned';
+}
+
 interface LibraryRow {
   design_id: string;
   title: string;
@@ -135,14 +142,27 @@ export class LibraryReader {
     return new Map(rows.map((r) => [r.design_id, this.toDesign(r)]));
   }
 
-  /** One eligible design with its stored colours and its category slug, or null. */
+  /**
+   * One eligible design with its stored colours and its category slug, or null. `facts` are the
+   * provenance columns the detail's content kind is derived from (TC-5b, D-TC-76); they never
+   * enter `LibraryDesign`, whose shape is frozen.
+   */
   async one(id: string): Promise<{
     design: LibraryDesign;
     colours: { hex: string; weight: number }[];
+    facts: LibraryFacts;
   } | null> {
     const [row] = await this.rows(sql`le.design_id = ${id}::uuid`);
     if (!row) return null;
-    return { design: this.toDesign(row), colours: row.dominant_colours ?? [] };
+    return {
+      design: this.toDesign(row),
+      colours: row.dominant_colours ?? [],
+      facts: {
+        content_kind: row.content_kind as LibraryFacts['content_kind'],
+        channel: row.channel,
+        file_source_kind: row.file_source_kind as LibraryFacts['file_source_kind'],
+      },
+    };
   }
 
   private async rows(where: SQL): Promise<LibraryRow[]> {

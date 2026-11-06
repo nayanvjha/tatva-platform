@@ -43,3 +43,23 @@ Core, contracts and seed. Branch `track-c/tc5b-detail-kinds` in `.wt-track-c`, c
 - `apps/api/src/modules/settings/keys.ts`: `studioRightsLine`. **Settings count after seed 025: 72** (`migrator.test.ts`).
 
 **Tests run:** core `src/content` 4 files, 49 passed (16 new: 10 derivation and tag, 6 badges); contracts 19 files, 201 passed (11 new); db `migrator.test.ts` 113 passed (1 new: seed 025 values, a staged limit and switch kept on a re-run); api `settings-keys.test.ts` 64 passed (the new key parses as seeded). Typecheck and lint clean for core, contracts and db; api typecheck clean.
+
+## For phase TC5.2 (6 Nov 2026)
+
+The attribution, community and same-maker routes. Nothing pushed, merged or deployed; no `pnpm check` ran.
+
+**Routes (all `auth: optional`, bucket `L-STUDIO-D` plus the guest per-IP bucket, `:id` through the uuid pipe)**
+- `GET /studio/designs/:id/attribution`: `contentKind` and `tagFor` from core over the facts the readers hold; credit from the idea's professional (display name and slug), the licence row (text verbatim, URL only when required and present, as `LibraryDesign.attribution`) or `{ kind: 'ai' }` for an AI concept; `rights_line` from `studio.rights_line` (portfolio string for an idea design, licensed string for a library design, null while off and for AI); both badges from the predicates with `null` facts, so false.
+- `GET /studio/designs/:id/community`: constants for likes and comments; `saved` real for a signed-in viewer on an idea design while `features.boards` is on.
+- `GET /studio/designs/:id/same-maker`: `studioSameMakerQuery` (TC5-PLAN 5.3); `{ data: [] }` for a library design; limit `studio.feed.same_maker_limit` (fallback 6, capped 12), per project `ideas.related.per_project`.
+- One private `visibleKind` in `StudioService`: idea when `studioDetailQuery` returns a row, library when `LibraryReader.one` does, otherwise 404. `LibraryReader.one` now also returns `facts { content_kind, channel, file_source_kind }`; `LibraryDesign` is unchanged.
+
+**Departures from the plan (smallest correct thing)**
+- Saved: `BoardsService` is exported, but `savedIn` takes a `UserActor` and throws 404 while boards are off, so the Studio module runs one EXISTS (`studioSavedQuery`) with the exact `savedIn` rule (owner, board not deleted, the photo). It does not add the plan's `bi.kind = 'idea'` filter because `savedIn` has none; the e2e test proves both agree. The boards switch is read from `features.boards`.
+- `studioSameMakerQuery` filters the maker's designs (`mine` CTE) before `decorate`, so only the maker's rows get the window lookups; tiers, the per-project rank and the final order are as planned. The base row is `candidates()` for the one id, so the viewer's blocks apply there too.
+- `studioDesignKindQuery` reads the photo's file source kind and the project's `ai_edited` flag (the maker comes from the detail row already read). An idea design whose facts give `null` (an AI-edited project) answers 404; `ideas_eligible` already excludes it, so this is unreachable.
+- The `tagFor` and `labelFor` agreement test lives in `apps/api/test/content-kind-labels.test.ts` (core cannot import the API): 30 rows, 22 agree, the 8 non-manufacturer designer concepts differ as D-TC-77 says.
+
+**Docs:** `apps/api/src/modules/studio/README.md` (new): the three routes, the 404 rule, and that `likes_count`, `liked` and `comments_count` are constants until Phases 6 and 8.
+
+**Tests run:** new `test/studio-detail-tc5.e2e.test.ts` 26 passed (idea and library attribution, the seed tag, the rights line on and off, the designer concept tile against detail, the URL scan, the 404 matrix including AI and member-post rows, blocks both ways and six library gates, community saved for the saver only and off with boards, same-maker order, limit, deep-equality with `GET /studio/designs`, the guest bucket 429 with Retry-After); `test/content-kind-labels.test.ts` 1 passed; `route-coverage` 3, `event-coverage` 2, `analytics-privacy` 5, `settings-keys` 64; frozen suites unchanged and passing: `studio.e2e` 15, `studio-library.e2e` 19 (byte for byte), `studio-find.e2e` 27, `canvas-feed.e2e` 9. Contracts 201 passed after the OpenAPI regeneration (three paths added; the generated file is committed). Typecheck and lint clean for api and contracts.
