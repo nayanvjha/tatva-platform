@@ -72,3 +72,33 @@ For TB9.3 (mobile):
 - Report: `GET /ai/runs/{turn.run_id}` for `outputs[0].id`, then `POST /ai/runs/{run_id}/report` `{output_id, reason, note?}` with an `Idempotency-Key` header (needs `features.ai` on).
 - Errors to handle: 403 `AI_CONSENT_REQUIRED` (consent sheet), 429 `AI_LIMIT_REACHED` (`details.reset_at`), 503 `AI_DISABLED`, 409 `DESIGN_ASSISTANT_STALE` (reload the session and resend with the same `client_turn_id`), 422 `DESIGN_ROOM_REQUIRED` (draw the room first).
 - Start over: `DELETE /design/projects/:id/assistant` (204), or the member says "start over".
+
+## For phase TB9.3 (6 Nov 2026)
+
+Branch `track-b/tb9-assistant` in `.wt-track-b`. Code commit `9904b7e`. Mobile only: no contract, migration or API change; no package rebuilt. Nothing pushed or deployed. Not run on a phone or simulator (house rule).
+
+Files:
+- `apps/mobile/src/lib/design-assistant.ts`: `assistantApi` (`get`, `turn`, `layouts`, `startOver`), each parsed with the strict contract shape (`AssistantSession`, `AssistantTurnResult`, `AssistantLayoutsResult`, no content for 204); `PendingTurn` and `pendingFor` (a new uuid per message, the same one when the same text is sent again); `sendTurn` (on 409 `DESIGN_ASSISTANT_STALE` reads the session and resends once with the same `client_turn_id`); `conflictsFrom` (409 `DESIGN_BRIEF_CONFLICT` `details.conflicts`, strictly parsed); `resetAtFrom` (429 `AI_LIMIT_REACHED` `details.reset_at`); `useAssistantAvailable` (true on 200, false on 404 or any failure). The scene versions header is the API client's global one.
+- `apps/mobile/src/app/design/[id]/assistant.tsx` (route, screen id `DS-06`, added to `screen-ids.ts`).
+- `apps/mobile/src/components/design/assistant/`: `AssistantScreen.tsx`, `Bubble.tsx`, `BriefPanel.tsx`, `ClashCard.tsx`.
+- `apps/mobile/src/components/design/LayoutCandidates.tsx`: the DS-03 candidates view, extracted and reused by DS-03 and the assistant; optional "Why this one" line.
+- Edits: `DesignEditor.tsx` (chip), `DesignScreens.tsx` (uses `LayoutCandidates`), `copy.ts` (assistant copy, `WEIGHT_LABEL`, `CLASH_LABEL`, `BED_SIZE_LABEL`), `Button.tsx` and `Display.tsx` (`FilterChip`) gain an optional `testID`, `safety/BlockReportSheet.tsx` gains an optional `promise` line (null hides it).
+
+Screens:
+- DS-04 editor: chip "Talk it through" in the Plan tools row, only when `GET .../assistant` answers 200; opens `/design/[id]/assistant`.
+- DS-06 assistant: lead line; "What I heard" card (room use, people, must keep by piece label, wants, six weights as three dots each, "Start over" with a destructive confirm, then `DELETE` and a fresh read); bubbles (member right, assistant left with `AITag`, a "Test answer" tag on the fake adapter, the question under the reply, "Report"); suggestion chips for the last turn's question (a chip sends its words); amber clash cards (message, rule id and rule title from the rule table or a kind name, every engine number with its source, "Change the brief" focuses the box); "Show layouts" when `ready` or `proposed` with no clashes, "Show layouts anyway (N clashes)" with clashes; layouts in `LayoutCandidates` with "Why this one" (the concerns weighted 2 or 3 the layout scores at least 0.5 on, by `weightsScore`); "Use this layout" saves the scene with the project version, as adapt does, then replaces to the editor. One text box and "Send" in the footer (1,000 characters, off while offline).
+- Blocked turn: the server's fixed copy plus a small note; its question and chips are not shown.
+- Errors: 403 `AI_CONSENT_REQUIRED` opens the existing `AIConsentSheet` (via `useAiConsent`) and keeps the text; 429 `AI_LIMIT_REACHED` says the day it resets; 503 `AI_DISABLED` a calm line; 422 `DESIGN_ROOM_REQUIRED` asks for the room size; 404 on the session read shows "not available".
+- Report: the A-22 `BlockReportSheet` on the message target (named "Assistant", the person-promise line hidden), then `GET /ai/runs/{run_id}` for `outputs[0].id` and `POST /ai/runs/{run_id}/report` `{output_id, reason, note?}` through `aiApi.report` (Idempotency-Key). 409 reads as already reported, 404 as gone, 429 as the report limit.
+
+testIDs: `talk-it-through`, `assistant-input`, `assistant-send`, `assistant-empty`, `member-bubble-<n>`, `assistant-bubble-<n>`, `assistant-report-<n>`, `assistant-reported-<n>`, `assistant-blocked-<n>`, `assistant-suggestions`, `assistant-suggestion-<i>`, `brief-panel`, `brief-weight-<key>` (and `brief-weight-<key>-on` per filled dot), `start-over`, `clashes`, `clash-<id>`, `clash-<id>-number-<i>`, `clash-<id>-change`, `show-layouts`, `show-layouts-anyway`, `candidates`, `candidate-<strategy>`, `why-<strategy>`. `<n>` is the turn index from 0.
+
+Readings:
+- No AI screen reported an output before; the A-22 sheet is reused rather than a new one.
+- `DS-06` is a new screen id; the `ScreenId` pattern already takes it, so contracts are unchanged.
+- "Use this layout" replaces the assistant with the editor (the editor under it may hold the old version; its save then answers the existing version conflict banner).
+- After consent the member taps "Send" again; the text is kept.
+
+Tests, before and after: mobile 2,012 to 2,027 (new `lib/design-tb9-screens.test.tsx`, 15: chip hidden on 404 and shown on 200, a turn with the AI tag and Report, a suggestion chip, the brief panel dots, clash numbers, layouts anyway with "Why this one" and apply, plain layouts and a 409 read as clashes, a blocked turn, the stale retry with the same `client_turn_id`, a retry after a failure keeping the id, the report call order with a key, start over, limit, disabled and consent errors, 404 note). All 104 mobile suites pass (design, TB-7, TB-8, A4 editor, screen ids, AI and brief screens included). Mobile typecheck clean; lint clean (token lint clean); prettier on every touched file. No repo-wide check was run (the phase prompt's full `pnpm check` is left to the merge phase, one at a time).
+
+For TB9.4: walk the screen on the phone with the fake adapter (`[[fake:output]]` works only on local or test), with `features.design_studio` and `ai.capabilities.design_assistant` on for the walker.
