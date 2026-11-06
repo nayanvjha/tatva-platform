@@ -158,6 +158,8 @@ const ADDITIONS = new Set([
   'studio_people_opened',
   'studio_category_opened',
   'studio_facet_applied',
+  // Track C Part 5 (TC-5b, D-TC-85).
+  'studio_carousel_swiped',
 ]);
 
 const registered = [...CLIENT_EVENT_NAMES, ...SERVER_EVENT_NAMES] as string[];

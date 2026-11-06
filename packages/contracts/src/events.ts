@@ -234,9 +234,15 @@ export const CLIENT_EVENT_PROPS = {
   studio_popular_used: z.object({ position: z.number().int().min(0).max(11) }).strict(),
   studio_related_used: z.object({ position: z.number().int().min(0).max(11) }).strict(),
   studio_people_opened: z.object({ position: z.number().int().min(0).max(999) }).strict(),
+  /** TC-5b (D-TC-87): `detail` when opened from "See all" on ST-02 (schema version 2). */
   studio_category_opened: z
-    .object({ category_id: id, from: z.enum(['feed', 'search', 'link']) })
+    .object({ category_id: id, from: z.enum(['feed', 'search', 'link', 'detail']) })
     .strict(),
+  /**
+   * TC-5b (D-TC-85): the furthest photo reached in ST-02's project viewer, sent once on closing it
+   * after at least one swipe. A position only.
+   */
+  studio_carousel_swiped: z.object({ index: z.number().int().min(0).max(49) }).strict(),
   studio_facet_applied: z.object({ kind: z.enum(['material', 'colour']) }).strict(),
   /**
    * Design Studio community (community Phase 1, COMMUNITY_API_SPECIFICATION.md section 12). Ids,
@@ -925,4 +931,6 @@ export const EVENT_SCHEMA_VERSION: Readonly<Record<ClientEventName | ServerEvent
   enquiry_created: 2,
   // D-TC-71: optional `scope`.
   studio_search_submitted: 2,
+  // D-TC-87: `from` gains `detail`.
+  studio_category_opened: 2,
 };

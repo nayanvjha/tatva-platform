@@ -27,6 +27,7 @@ import {
   IdeasFeedSetting,
   StudioFacetsSetting,
   StudioFeedSetting,
+  StudioRightsLineSetting,
   StudioSearchPopularSetting,
   StudioSearchSetting,
   IdeasRelatedSetting,
@@ -131,6 +132,8 @@ export const SETTING = {
   studioSearch: { key: 'studio.search', schema: StudioSearchSetting },
   studioSearchPopular: { key: 'studio.search.popular', schema: StudioSearchPopularSetting },
   studioFacets: { key: 'studio.facets', schema: StudioFacetsSetting },
+  // The detail page (Track C Part 5, TC-5b, seed 025; D-TC-80). Strings PROPOSED; off until counsel.
+  studioRightsLine: { key: 'studio.rights_line', schema: StudioRightsLineSetting },
   // MB-8 AI platform (prompt 09 section 8.3). `ai.limits` and `ai.envelope_paise_month` are absent
   // while OD-08 is open; read them with `getOptional`.
   aiFeatures: { key: 'features.ai', schema: FeatureSwitchSetting },

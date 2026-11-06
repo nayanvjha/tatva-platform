@@ -658,3 +658,21 @@ Search, categories and discovery across the Studio (TC-4b; D-TC-59 to D-TC-74). 
   the switch on, material and colour family chips sent to `POST /studio/find` filter instead of
   joining the text; the request and answer shapes are unchanged.
 - Unchanged (D-FO-06): every existing response shape, including `StudioSearchResult` and `Chip`.
+
+## Unreleased (track C, part 5b)
+
+The detail page, content kinds, attribution and today's actions (TC-5b; D-TC-75 to D-TC-90). Version
+set at merge (0.49.0 or later).
+
+- TC5.1 (6 November 2026): new shapes only, no route yet. `StudioContentKind` (six kinds),
+  `StudioKindTag`, `StudioCredit` (discriminated by `kind`: `professional` with `role: photo`, `name`
+  and `slug`; `source` with `source_name`, the licence text verbatim and a nullable `url`; `ai`, never
+  a person), `StudioDesignAttribution` (`design_id`, `content_kind`, `tag`, `credit`, nullable
+  `rights_line` of 1 to 120 characters, `badges { reviewed, site_verified_sizes }`),
+  `StudioDesignCommunity` (`likes_count`, `liked`, `comments_count`, `saved`),
+  `StudioSameMakerList` (at most 12 `StudioDesign`), and the setting `StudioRightsLineSetting`
+  (seed 025). `StudioFeedSetting` gains optional `same_maker_limit` (0 to 12).
+- `StudioContentLabel` gains `concept_by` (D-TC-77).
+- Events: client `studio_carousel_swiped { index }` (0 to 49, D-TC-85); `studio_category_opened.from`
+  gains `detail` (schema version 2; earlier builds' events still pass, D-TC-87).
+- Unchanged (D-FO-06): every existing response shape.
