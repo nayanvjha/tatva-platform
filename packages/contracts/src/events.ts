@@ -19,7 +19,7 @@ const chipKey = z
   .string()
   .max(60)
   .regex(
-    /^(room|style|trade|area|material|furniture|lighting|feature|theme|colour_family):[a-z0-9]+([_-][a-z0-9]+)*$/,
+    /^(room|style|trade|area|material|furniture|lighting|feature|theme|colour_family):[a-z0-9]{1,48}(?:[_-][a-z0-9]{1,48}){0,8}$/,
   );
 const role = z.enum(['homeowner', 'professional']);
 /** Listed here, not imported from `verification.ts`, to keep events free of other modules. */

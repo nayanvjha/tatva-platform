@@ -41423,14 +41423,14 @@
                 {
                   "type": "string",
                   "maxLength": 60,
-                  "pattern": "^(room|style|trade|area|material|furniture|lighting|feature|theme|colour_family):[a-z0-9]+([_-][a-z0-9]+)*$"
+                  "pattern": "^(room|style|trade|area|material|furniture|lighting|feature|theme|colour_family):[a-z0-9]{1,48}(?:[_-][a-z0-9]{1,48}){0,8}$"
                 },
                 {
                   "type": "array",
                   "items": {
                     "type": "string",
                     "maxLength": 60,
-                    "pattern": "^(room|style|trade|area|material|furniture|lighting|feature|theme|colour_family):[a-z0-9]+([_-][a-z0-9]+)*$"
+                    "pattern": "^(room|style|trade|area|material|furniture|lighting|feature|theme|colour_family):[a-z0-9]{1,48}(?:[_-][a-z0-9]{1,48}){0,8}$"
                   }
                 }
               ]
