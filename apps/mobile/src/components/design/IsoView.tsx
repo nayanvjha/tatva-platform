@@ -1,4 +1,4 @@
-import type { DesignScene } from '@tatva/contracts';
+import type { DesignSceneAny } from '@tatva/contracts';
 import { isometricFaces } from '@tatva/design';
 import { useMemo, useState } from 'react';
 import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
@@ -8,13 +8,14 @@ import { color, space } from '@/theme';
 /**
  * The 3D view: extruded footprints from the same scene graph as the plan, in a fixed isometric
  * projection that can be turned by quarter turns. Massing only; the visualisation stage renders.
+ * TB-8 (D-TB-65): columns and beams come as grey boxes from the engine, with their own ids.
  */
 export function IsoView({
   scene,
   turn = 0,
   selectedId,
 }: {
-  scene: DesignScene;
+  scene: DesignSceneAny;
   turn?: number;
   selectedId?: string | null;
 }) {

@@ -1,7 +1,8 @@
-import type { DesignScene, SceneObject, ValidationFinding, WallSide } from '@tatva/contracts';
+import type { DesignSceneAny, SceneObject, ValidationFinding, WallSide } from '@tatva/contracts';
 import { footprint, overlaps, polygonInsideRect, type Polygon } from './geometry';
 import { libraryMaterial } from './library';
-import { type RuleSet, resolveRules } from './rules';
+import { solidPolygons, wallSpan } from './outline';
+import { type RuleSet, rulesForScene } from './rules';
 import { clearDepth, doorSweep, validateScene, weakestState, windowZone } from './validate';
 
 /**
@@ -119,13 +120,13 @@ const ROT: Record<WallSide, number> = { north: 0, east: 90, south: 180, west: 27
 const STEP_ALONG_MM = 50;
 const FT_MM = 304.8;
 
-function wallLength(scene: DesignScene, wall: WallSide) {
+function wallLength(scene: DesignSceneAny, wall: WallSide) {
   return wall === 'north' || wall === 'south'
     ? scene.room.width.value_mm
     : scene.room.depth.value_mm;
 }
 
-function pose(scene: DesignScene, wall: WallSide, along: number, depth: number) {
+function pose(scene: DesignSceneAny, wall: WallSide, along: number, depth: number) {
   const W = scene.room.width.value_mm;
   const D = scene.room.depth.value_mm;
   switch (wall) {
@@ -179,11 +180,12 @@ function key(f: ValidationFinding) {
 }
 
 /** Cheap test before the full validator: inside the room, clear of furniture and doorways. */
-function roughFit(scene: DesignScene, obj: SceneObject) {
+function roughFit(scene: DesignSceneAny, obj: SceneObject) {
   const W = scene.room.width.value_mm;
   const D = scene.room.depth.value_mm;
   const poly = footprint(obj);
   if (!polygonInsideRect(poly, W, D)) return false;
+  if (solidPolygons(scene).some((s) => overlaps(poly, s))) return false;
   if (scene.objects.some((o) => !o.floor_layer && overlaps(poly, footprint(o)))) return false;
   for (const op of scene.room.openings) {
     if (op.kind !== 'door') continue;
@@ -201,16 +203,17 @@ function roughFit(scene: DesignScene, obj: SceneObject) {
  * validator usually runs once or twice per length.
  */
 function placeBench(
-  scene: DesignScene,
+  scene: DesignSceneAny,
   wall: WallSide,
   base: SceneObject,
   rules: RuleSet,
   baseline: Set<string>,
   segment?: { from_mm: number; to_mm: number },
 ) {
-  const len = wallLength(scene, wall);
-  const lo = Math.max(0, segment?.from_mm ?? 0);
-  const hi = Math.min(len, segment?.to_mm ?? len);
+  // TB-8 (D-TB-65): only the solid wall; a notch at either end removes its length.
+  const span = wallSpan(scene, wall);
+  const lo = Math.max(span.from_mm, segment?.from_mm ?? 0);
+  const hi = Math.min(span.to_mm, segment?.to_mm ?? span.to_mm);
   const candidates: { obj: SceneObject; off: number }[] = [];
   const mid = (lo + hi) / 2;
   for (
@@ -320,9 +323,9 @@ function gapBetween(a: Polygon, b: Polygon): number {
  * Proposes three bench lengths for one wall: A 3 ft (914 mm), B 4 ft (1,219 mm) and C a custom
  * length taken from the free wall run and the number of people, then marks the best one.
  */
-export function proposeBenchOptions(scene: DesignScene, request: BenchRequest): BenchProposal {
+export function proposeBenchOptions(scene: DesignSceneAny, request: BenchRequest): BenchProposal {
   const a = BENCH_ASSUMPTIONS;
-  const rules = request.rules ?? resolveRules();
+  const rules = request.rules ?? rulesForScene(scene);
   const users = Math.max(1, Math.min(6, Math.round(request.users ?? 2)));
   const storage = request.storage ?? false;
   const depth = storage ? a.storage_depth_mm : a.seat_depth_mm;
@@ -334,8 +337,12 @@ export function proposeBenchOptions(scene: DesignScene, request: BenchRequest): 
         to_mm: Math.max(0, Math.min(fullWall, request.segment.to_mm)),
       }
     : undefined;
-  // The run the bench may use: the segment when given, else the whole wall.
-  const wallLen = seg ? Math.max(0, seg.to_mm - seg.from_mm) : fullWall;
+  // The run the bench may use: the segment when given, else the whole wall; either way only the
+  // solid wall a notch leaves (TB-8). For a v1 room the span is the whole wall.
+  const span = wallSpan(scene, request.wall);
+  const runFrom = Math.max(span.from_mm, seg?.from_mm ?? 0);
+  const runTo = Math.min(span.to_mm, seg?.to_mm ?? fullWall);
+  const wallLen = Math.max(0, runTo - runFrom);
   const baseline = new Set(validateScene(scene, { rules }).findings.map(key));
   const sofa = scene.objects.find((o) => o.category === 'sofa') ?? null;
   const state = weakestState([
@@ -391,7 +398,12 @@ export function proposeBenchOptions(scene: DesignScene, request: BenchRequest): 
       const blockers = scene.objects
         .filter((o) => !o.floor_layer)
         .map((o) => ({ obj: o, poly: footprint(o) }));
-      frontClear = clearDepth({ W, D, blockers }, obj, 'front', a.front_zone_mm);
+      frontClear = clearDepth(
+        { W, D, blockers, solids: solidPolygons(scene) },
+        obj,
+        'front',
+        a.front_zone_mm,
+      );
       if (sofa) sofaGap = gapBetween(footprint(obj), footprint(sofa));
     }
     const ofWall = Math.round((length / wallLen) * 100) / 100;

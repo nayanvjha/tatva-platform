@@ -1,6 +1,7 @@
-import type { DesignScene } from '@tatva/contracts';
-import { footprint, type Point } from './geometry';
+import type { DesignSceneAny } from '@tatva/contracts';
+import { footprint, type Point, type Polygon } from './geometry';
 import { libraryMaterial } from './library';
+import { beamRect, beamsOf, columnRect, columnsOf, rectPolygon, roomOutline } from './outline';
 
 /**
  * A 3D view computed from the same scene graph as the plan (master prompt §10: "2D and 3D
@@ -36,7 +37,11 @@ export function project(
   return { x: (x - y) * COS, y: (x + y) * SIN - p.z };
 }
 
-export function isometricFaces(scene: DesignScene, turn = 0): Face[] {
+/** Columns and beams (TB-8, D-TB-65) are drawn as plain boxes in the structure colour; their faces
+ * carry the element's id as `object_id`. */
+export const STRUCTURE_FILL = '#D8D2C6';
+
+export function isometricFaces(scene: DesignSceneAny, turn = 0): Face[] {
   const W = scene.room.width.value_mm;
   const D = scene.room.depth.value_mm;
   const H = scene.room.ceiling_height.value_mm;
@@ -46,7 +51,8 @@ export function isometricFaces(scene: DesignScene, turn = 0): Face[] {
   const wall = libraryMaterial(scene.room.wall_material_id)?.swatch_hex ?? '#F2ECDF';
   faces.push({
     object_id: null,
-    points: [pr(0, 0, 0), pr(W, 0, 0), pr(W, D, 0), pr(0, D, 0)],
+    // The outline: the rectangle, less any notches (TB-8).
+    points: roomOutline(scene).map((p) => pr(p.x, p.y, 0)),
     fill: floor,
     shade: 0,
   });
@@ -71,17 +77,47 @@ export function isometricFaces(scene: DesignScene, turn = 0): Face[] {
     });
   }
   const depthKey = (x: number, y: number) => project({ x, y, z: 0 }, W, D, turn).y;
-  const boxes = scene.objects
-    .map((o) => {
-      const poly = footprint(o);
-      const key = Math.max(...poly.map((p) => depthKey(p.x, p.y))) + (o.floor_layer ? -1e6 : 0);
-      return { o, poly, key };
+  const solids: {
+    id: string;
+    poly: Polygon;
+    z0: number;
+    z1: number;
+    fill: string;
+    low: boolean;
+  }[] = [
+    ...scene.objects.map((o) => ({
+      id: o.id,
+      poly: footprint(o),
+      z0: o.elevation_mm,
+      z1: o.elevation_mm + o.height_mm,
+      fill: libraryMaterial(o.material_id)?.swatch_hex ?? '#BDB5A6',
+      low: o.floor_layer,
+    })),
+    ...columnsOf(scene).map((c) => ({
+      id: c.id,
+      poly: rectPolygon(columnRect(c)),
+      z0: 0,
+      z1: H,
+      fill: STRUCTURE_FILL,
+      low: false,
+    })),
+    ...beamsOf(scene).map((b) => ({
+      id: b.id,
+      poly: rectPolygon(beamRect(scene, b)),
+      z0: Math.max(0, H - b.depth_below.value_mm),
+      z1: H,
+      fill: STRUCTURE_FILL,
+      low: false,
+    })),
+  ];
+  const boxes = solids
+    .map((s) => {
+      const key = Math.max(...s.poly.map((p) => depthKey(p.x, p.y))) + (s.low ? -1e6 : 0);
+      return { s, key };
     })
     .sort((a, b) => a.key - b.key);
-  for (const { o, poly } of boxes) {
-    const fill = libraryMaterial(o.material_id)?.swatch_hex ?? '#BDB5A6';
-    const z0 = o.elevation_mm;
-    const z1 = o.elevation_mm + o.height_mm;
+  for (const { s: box } of boxes) {
+    const { poly, fill, z0, z1 } = box;
     const sides = poly
       .map((a, i) => [a, poly[(i + 1) % poly.length]!] as const)
       .sort(
@@ -91,13 +127,13 @@ export function isometricFaces(scene: DesignScene, turn = 0): Face[] {
       );
     for (const [a, b] of sides) {
       faces.push({
-        object_id: o.id,
+        object_id: box.id,
         points: [pr(a.x, a.y, z0), pr(b.x, b.y, z0), pr(b.x, b.y, z1), pr(a.x, a.y, z1)],
         fill,
         shade: Math.abs(a.x - b.x) > Math.abs(a.y - b.y) ? 0.18 : 0.3,
       });
     }
-    faces.push({ object_id: o.id, points: poly.map((p) => pr(p.x, p.y, z1)), fill, shade: 0 });
+    faces.push({ object_id: box.id, points: poly.map((p) => pr(p.x, p.y, z1)), fill, shade: 0 });
   }
   return faces;
 }

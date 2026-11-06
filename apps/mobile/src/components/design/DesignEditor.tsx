@@ -1,4 +1,4 @@
-import type { CeilingStyle, DesignProject } from '@tatva/contracts';
+import type { CeilingStyle, DesignProject, DesignProjectV2, DesignSceneV2 } from '@tatva/contracts';
 import {
   CommandError,
   DEMO_LIBRARY,
@@ -7,11 +7,13 @@ import {
   snapPosition,
   startHistory,
   undo,
+  upgradeScene,
   validateScene,
+  type AlignEdge,
   type DesignCommand,
   type History,
 } from '@tatva/design';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
 import { Divider, FilterChip, Tabs } from '@/components/Display';
@@ -21,12 +23,23 @@ import { Text } from '@/components/Text';
 import { ApiError } from '@/lib/api';
 import { designApi } from '@/lib/design';
 import { space } from '@/theme';
-import { DS } from './copy';
+import { DS, SERVICE_LABEL, saveErrorText } from './copy';
 import { Findings } from './Findings';
 import { BenchSizer } from './BenchSizer';
 import { Inspector } from './Inspector';
 import { IsoView } from './IsoView';
 import { PlanView } from './PlanView';
+import { StructureAdd, StructureInspector } from './Structure';
+
+/** The six ways to line up two or more pieces (D-TB-64), in the order shown. */
+const ALIGNS: { edge: AlignEdge; label: string; a11y: string }[] = [
+  { edge: 'left', label: 'Left', a11y: 'Align left edges' },
+  { edge: 'right', label: 'Right', a11y: 'Align right edges' },
+  { edge: 'top', label: 'Top', a11y: 'Align top edges' },
+  { edge: 'bottom', label: 'Bottom', a11y: 'Align bottom edges' },
+  { edge: 'centre_x', label: 'Centre across', a11y: 'Align centres across' },
+  { edge: 'centre_y', label: 'Centre down', a11y: 'Align centres down' },
+];
 
 const CEILINGS: { key: CeilingStyle; label: string }[] = [
   { key: 'none', label: 'None' },
@@ -41,17 +54,31 @@ const CEILINGS: { key: CeilingStyle; label: string }[] = [
  * 3D massing view. Every edit is a command run through `@tatva/design`, revalidated at once with
  * the same deterministic rules the server runs, and kept for undo and redo. Save sends the scene
  * with the version it was based on; the server validates again and keeps its own report.
+ *
+ * TB-8: the scene is v2 (a v1 scene is upgraded on open, D-TB-58), so the room can be L-shaped
+ * and hold columns, beams and service points; the plan zooms and shows dimensions; "Select
+ * several" groups and lines up pieces; an assumption check can be changed with a reason.
  */
 export function DesignEditor({
   project,
   onSaved,
 }: {
-  project: DesignProject;
-  onSaved: (p: DesignProject) => void;
+  project: DesignProject | DesignProjectV2;
+  onSaved: (p: DesignProjectV2) => void;
 }) {
-  const [history, setHistory] = useState<History>(() => startHistory(project.scene!));
+  const [opened] = useState<DesignSceneV2>(() => upgradeScene(project.scene!));
+  const [history, setHistoryState] = useState<History<DesignSceneV2>>(() => startHistory(opened));
+  // The latest history, so several commands from one tap (a typed edit) each build on the last.
+  const latest = useRef(history);
+  const setHistory = (h: History<DesignSceneV2>) => {
+    latest.current = h;
+    setHistoryState(h);
+  };
   const [base, setBase] = useState(project.version);
   const [selected, setSelected] = useState<string | null>(null);
+  const [multi, setMulti] = useState(false);
+  const [picks, setPicks] = useState<string[]>([]);
+  const [dims, setDims] = useState(true);
   const [view, setView] = useState<'plan' | '3d'>('plan');
   const [turn, setTurn] = useState(0);
   const [saving, setSaving] = useState(false);
@@ -59,23 +86,57 @@ export function DesignEditor({
     tone: 'danger' | 'success' | 'warning';
     text: string;
   } | null>(null);
-  const [savedScene, setSavedScene] = useState(project.scene);
+  const [savedScene, setSavedScene] = useState<DesignSceneV2>(opened);
   const scene = history.present;
   const report = useMemo(() => validateScene(scene), [scene]);
-  const object = scene.objects.find((o) => o.id === selected) ?? null;
+  const object = multi ? null : (scene.objects.find((o) => o.id === selected) ?? null);
+  const fixture =
+    !multi && selected
+      ? (scene.structure.find((e) => e.id === selected) ??
+        scene.services.find((e) => e.id === selected) ??
+        null)
+      : null;
   const dirty = scene !== savedScene;
+  const pickedObjects = scene.objects.filter((o) => picks.includes(o.id));
+  const sharedGroup =
+    pickedObjects.length >= 2 &&
+    pickedObjects[0]!.group_id &&
+    pickedObjects.every((o) => o.group_id === pickedObjects[0]!.group_id)
+      ? pickedObjects[0]!.group_id
+      : null;
 
-  const exec = (cmd: DesignCommand) => {
+  /** Runs one command through the history; false (with a banner) when the engine refuses it. */
+  const exec = (cmd: DesignCommand): boolean => {
     try {
-      setHistory((h) => run(h, cmd));
+      setHistory(run(latest.current, cmd));
       setMessage(null);
       if (cmd.type === 'remove') setSelected(null);
+      return true;
     } catch (e) {
       setMessage({
         tone: 'warning',
         text: e instanceof CommandError ? e.message : 'That change could not be made.',
       });
+      return false;
     }
+  };
+
+  const toggleMulti = () => {
+    if (multi) {
+      setMulti(false);
+      setPicks([]);
+    } else {
+      setMulti(true);
+      setPicks(object ? [object.id] : []);
+      setSelected(null);
+    }
+  };
+
+  /** A tap on the plan or a chip: toggles membership while selecting several. */
+  const choose = (id: string | null) => {
+    if (!multi) return setSelected(id);
+    if (!id || !scene.objects.some((o) => o.id === id)) return;
+    setPicks((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
   };
 
   const onMove = (id: string, x: number, y: number) => {
@@ -97,7 +158,7 @@ export function DesignEditor({
       const code = e instanceof ApiError ? e.code : null;
       setMessage({
         tone: 'danger',
-        text: code === 'DESIGN_VERSION_CONFLICT' ? DS.conflict : "Couldn't save. Try again.",
+        text: saveErrorText(code, e instanceof ApiError ? e.details : {}),
       });
     } finally {
       setSaving(false);
@@ -131,7 +192,7 @@ export function DesignEditor({
             size="md"
             fullWidth={false}
             disabled={!history.past.length}
-            onPress={() => setHistory(undo)}
+            onPress={() => setHistory(undo(latest.current))}
           />
           <Button
             label={DS.redo}
@@ -139,7 +200,7 @@ export function DesignEditor({
             size="md"
             fullWidth={false}
             disabled={!history.future.length}
-            onPress={() => setHistory(redo)}
+            onPress={() => setHistory(redo(latest.current))}
           />
           <View style={styles.flex}>
             <Button
@@ -164,13 +225,26 @@ export function DesignEditor({
         onChange={setView}
       />
       {view === 'plan' ? (
-        <PlanView
-          scene={scene}
-          report={report}
-          selectedId={selected}
-          onSelect={setSelected}
-          onMove={onMove}
-        />
+        <View style={styles.group}>
+          <View style={styles.tools}>
+            <FilterChip label={DS.dimensions} selected={dims} onPress={() => setDims((d) => !d)} />
+            <FilterChip label={DS.selectSeveral} selected={multi} onPress={toggleMulti} />
+          </View>
+          <PlanView
+            scene={scene}
+            report={report}
+            selectedId={multi ? null : selected}
+            selectedIds={multi ? picks : undefined}
+            onSelect={choose}
+            onMove={onMove}
+            canDrag={!multi}
+            dimensions={dims}
+            zoomable
+          />
+          <Text variant="caption" tone="tertiary">
+            {multi ? DS.selectSeveralHint : DS.zoomHint}
+          </Text>
+        </View>
       ) : (
         <View style={styles.group}>
           <IsoView scene={scene} turn={turn} selectedId={selected} />
@@ -192,16 +266,114 @@ export function DesignEditor({
           <FilterChip
             key={o.id}
             label={o.label}
-            selected={o.id === selected}
-            onPress={() => setSelected(o.id === selected ? null : o.id)}
+            selected={multi ? picks.includes(o.id) : o.id === selected}
+            onPress={() => (multi ? choose(o.id) : setSelected(o.id === selected ? null : o.id))}
           />
         ))}
       </View>
+      {scene.structure.length || scene.services.length ? (
+        <View style={styles.chips} accessibilityLabel="Columns, beams and points in the room">
+          {[...scene.structure, ...scene.services].map((e, i) => (
+            <FilterChip
+              key={e.id}
+              label={
+                e.kind === 'column'
+                  ? `${DS.column} ${i + 1}`
+                  : e.kind === 'beam'
+                    ? `${DS.beam} ${i + 1}`
+                    : SERVICE_LABEL[e.kind]
+              }
+              selected={!multi && e.id === selected}
+              onPress={() => {
+                if (multi) return;
+                setSelected(e.id === selected ? null : e.id);
+              }}
+            />
+          ))}
+        </View>
+      ) : null}
 
+      {multi ? (
+        <View style={styles.group} testID="multi-tools">
+          <Text variant="small" tone="secondary" testID="multi-count">
+            {DS.selectedCount(picks.length)}
+          </Text>
+          {picks.length >= 2 ? (
+            <>
+              <View style={styles.tools}>
+                <Button
+                  label={DS.group}
+                  accessibilityLabel="Group the selected pieces"
+                  variant="secondary"
+                  size="sm"
+                  fullWidth={false}
+                  onPress={() => exec({ type: 'group', ids: picks })}
+                />
+                {sharedGroup ? (
+                  <Button
+                    label={DS.ungroup}
+                    accessibilityLabel="Ungroup the selected pieces"
+                    variant="secondary"
+                    size="sm"
+                    fullWidth={false}
+                    onPress={() => exec({ type: 'ungroup', group_id: sharedGroup })}
+                  />
+                ) : null}
+              </View>
+              <Text variant="label">{DS.alignTitle}</Text>
+              <View style={styles.tools}>
+                {ALIGNS.map((a) => (
+                  <Button
+                    key={a.edge}
+                    label={a.label}
+                    accessibilityLabel={a.a11y}
+                    variant="secondary"
+                    size="sm"
+                    fullWidth={false}
+                    onPress={() => exec({ type: 'align', ids: picks, edge: a.edge })}
+                  />
+                ))}
+              </View>
+            </>
+          ) : null}
+        </View>
+      ) : null}
+
+      {object?.group_id ? (
+        <View style={styles.tools} testID="group-note">
+          <Text variant="caption" tone="tertiary">
+            {DS.inGroup}
+          </Text>
+          <Button
+            label={DS.ungroup}
+            accessibilityLabel="Ungroup this piece's group"
+            variant="tertiary"
+            size="sm"
+            fullWidth={false}
+            onPress={() => exec({ type: 'ungroup', group_id: object.group_id! })}
+          />
+        </View>
+      ) : null}
       {object ? <Inspector object={object} onCommand={exec} /> : null}
+      {fixture ? (
+        <StructureInspector
+          scene={scene}
+          id={fixture.id}
+          onCommand={exec}
+          onRemoved={() => setSelected(null)}
+        />
+      ) : null}
 
       <Divider />
-      <Findings report={report} onSelect={setSelected} />
+      <Findings
+        report={report}
+        onSelect={(id) => {
+          if (!multi) setSelected(id);
+        }}
+        overrides={scene.rule_overrides}
+        onSetOverride={(o) => exec({ type: 'set_rule_override', override: o })}
+        onRemoveOverride={(ruleId) => exec({ type: 'remove_rule_override', rule_id: ruleId })}
+      />
 
       <Divider />
       <View style={styles.group}>
@@ -267,6 +439,17 @@ export function DesignEditor({
       />
 
       <Divider />
+      <StructureAdd
+        scene={scene}
+        onCommand={exec}
+        onAdded={(id) => {
+          setMulti(false);
+          setPicks([]);
+          setSelected(id);
+        }}
+      />
+
+      <Divider />
       <View style={styles.group}>
         <Text variant="label">{DS.addPiece}</Text>
         <View style={styles.chips}>
@@ -289,4 +472,5 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   group: { gap: space[8] },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space[8] },
+  tools: { flexDirection: 'row', flexWrap: 'wrap', gap: space[8], alignItems: 'center' },
 });

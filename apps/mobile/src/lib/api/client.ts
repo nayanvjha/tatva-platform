@@ -2,6 +2,9 @@ import { EXTRA_MESSAGE_KINDS, ErrorEnvelope, HEADER, type ErrorCode } from '@tat
 import { uuidV4 } from '@tatva/core';
 import type { ZodType } from 'zod';
 
+/** Design scene versions this build reads (TB-8, `x-tatva-scene-versions`). */
+export const SCENE_VERSIONS = '1,2';
+
 /**
  * Bearer-session API client (ported from Rapidry customer-app/src/services/api.ts with its
  * defects fixed): a cryptographic X-Request-Id that stays the same across the one retry,
@@ -79,6 +82,9 @@ export function createApiClient(options: ApiClientOptions) {
       // TB-3 (D-TB-31): this build draws `brief` cards; without this header the server sends a brief
       // as a plain text line, so older builds keep parsing message lists.
       [HEADER.messageKinds]: EXTRA_MESSAGE_KINDS.join(','),
+      // TB-8 (D-TB-56): this build reads and edits scene v2 (L-shaped rooms, columns, beams,
+      // service points, overrides); without this header the server sends v1 scenes only.
+      [HEADER.sceneVersions]: SCENE_VERSIONS,
     };
     if (token) headers.Authorization = `Bearer ${token}`;
     if (req.idempotencyKey) headers[HEADER.idempotencyKey] = req.idempotencyKey;

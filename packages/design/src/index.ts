@@ -2,6 +2,7 @@ export * from './geometry';
 export * from './units';
 export * from './rules';
 export * from './scene';
+export * from './outline';
 export * from './library';
 export * from './commands';
 export * from './validate';

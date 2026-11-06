@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import type { DesignScene } from '@tatva/contracts';
+import type { DesignScene, DesignSceneV2 } from '@tatva/contracts';
 import {
   createBlankScene,
   measurement,
@@ -137,7 +137,7 @@ describe('the span line on a material change (AC-16)', () => {
 
 describe('DS-02 scale reference (AC-18, TC-14)', () => {
   it('a photo estimate asks for one taped wall; given, the width is confirmed and the rest stays estimated', () => {
-    const onSave = jest.fn<void, [DesignScene]>();
+    const onSave = jest.fn<void, [DesignSceneV2]>();
     wrap(<RoomForm name="Living" roomType="living" scene={null} saving={false} onSave={onSave} />);
     expect(screen.queryByTestId('scale-reference')).toBeNull();
     fireEvent.press(screen.getByText('I am estimating (from a photo or memory)'));

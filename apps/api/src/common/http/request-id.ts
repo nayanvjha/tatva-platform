@@ -19,7 +19,15 @@ export function requestIdMiddleware(req: Request, res: Response, next: NextFunct
     .map((k) => k.trim().toLowerCase())
     .filter((k) => /^[a-z_]{1,20}$/.test(k))
     .slice(0, 10);
-  runWithContext({ requestId, messageKinds }, () => next());
+  // TB-8 (D-TB-56): a short comma list of design scene versions the app can read, e.g. "1,2".
+  const sceneVersions = (req.get(HEADER.sceneVersions) ?? '')
+    .slice(0, 100)
+    .split(',')
+    .map((v) => v.trim())
+    .filter((v) => /^[0-9]{1,3}$/.test(v))
+    .map(Number)
+    .slice(0, 10);
+  runWithContext({ requestId, messageKinds, sceneVersions }, () => next());
 }
 
 export function requestIdOf(req: Request): string {

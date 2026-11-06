@@ -1,5 +1,13 @@
-import type { DesignScene, MeasurementSource, Opening, RoomType, WallSide } from '@tatva/contracts';
-import { createBlankScene, formatMm, measurement, parseLength } from '@tatva/design';
+import type {
+  DesignSceneV2,
+  MeasurementSource,
+  Opening,
+  RoomCorner,
+  RoomNotch,
+  RoomType,
+  WallSide,
+} from '@tatva/contracts';
+import { createBlankScene, formatMm, measurement, parseLength, upgradeScene } from '@tatva/design';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
@@ -9,7 +17,7 @@ import { Banner } from '@/components/States';
 import { TextField } from '@/components/TextField';
 import { Text } from '@/components/Text';
 import { space } from '@/theme';
-import { STATE_HELP, STATE_LABEL } from './copy';
+import { CORNER_LABEL, DS, STATE_HELP, STATE_LABEL } from './copy';
 
 /** How the person got the numbers; the state follows (24/08 D-3). */
 const SOURCES: { source: MeasurementSource; title: string }[] = [
@@ -18,6 +26,7 @@ const SOURCES: { source: MeasurementSource; title: string }[] = [
   { source: 'photo_estimate', title: 'I am estimating (from a photo or memory)' },
 ];
 const WALLS: WallSide[] = ['north', 'east', 'south', 'west'];
+const CORNERS: RoomCorner[] = ['nw', 'ne', 'sw', 'se'];
 const WALL_LABEL: Record<WallSide, string> = {
   north: 'Top',
   east: 'Right',
@@ -38,12 +47,23 @@ interface Values {
   windowOffset: string;
   windowWidth: string;
   windowSill: string;
+  lShape: boolean;
+  corner: RoomCorner;
+  cutWidth: string;
+  cutDepth: string;
+  wall: string;
 }
 
-function initial(scene: DesignScene | null): Values {
+function initial(scene: DesignSceneV2 | null): Values {
   const door = scene?.room.openings.find((o) => o.kind === 'door');
   const win = scene?.room.openings.find((o) => o.kind === 'window');
+  const notch = scene?.room.notches[0];
   return {
+    lShape: scene?.room.shape === 'l_shape',
+    corner: notch?.corner ?? 'ne',
+    cutWidth: notch ? String(notch.width.value_mm) : '',
+    cutDepth: notch ? String(notch.depth.value_mm) : '',
+    wall: scene?.room.wall_thickness_mm ? String(scene.room.wall_thickness_mm) : '',
     width: scene ? String(scene.room.width.value_mm) : '',
     depth: scene ? String(scene.room.depth.value_mm) : '',
     height: scene ? String(scene.room.ceiling_height.value_mm) : '',
@@ -72,11 +92,11 @@ export function RoomForm({
   saving,
   onSave,
 }: {
-  scene: DesignScene | null;
+  scene: DesignSceneV2 | null;
   name: string;
   roomType: RoomType;
   saving: boolean;
-  onSave: (scene: DesignScene) => void;
+  onSave: (scene: DesignSceneV2) => void;
 }) {
   const [v, setV] = useState<Values>(() => initial(scene));
   const [source, setSource] = useState<MeasurementSource>(scene?.room.width.source ?? 'tape');
@@ -93,6 +113,8 @@ export function RoomForm({
   const submit = () => {
     const need: (keyof Values)[] = ['width', 'depth', 'height', 'doorOffset', 'doorWidth'];
     if (v.windowOn) need.push('windowOffset', 'windowWidth', 'windowSill');
+    // TB-8 (D-TB-55, D-TB-59): an L-shaped room is the rectangle with one corner cut out.
+    if (v.lShape) need.push('cutWidth', 'cutDepth');
     const next: Partial<Record<keyof Values, string>> = {};
     const mm: Partial<Record<keyof Values, number>> = {};
     for (const k of need) {
@@ -101,6 +123,18 @@ export function RoomForm({
       if (n === null || n < min || n > 30_000)
         next[k] = 'Enter a length like 3600, 360 cm or 11 ft 10 in';
       else mm[k] = n;
+    }
+    if (v.lShape && mm.cutWidth !== undefined && mm.width !== undefined && mm.cutWidth >= mm.width)
+      next.cutWidth = 'The cut-out must be narrower than the room';
+    if (v.lShape && mm.cutDepth !== undefined && mm.depth !== undefined && mm.cutDepth >= mm.depth)
+      next.cutDepth = 'The cut-out must be shallower than the room';
+    let wallMm: number | null = null;
+    if (v.wall.trim()) {
+      wallMm = parseLength(v.wall);
+      if (wallMm === null || wallMm < 50 || wallMm > 1_000) {
+        next.wall = 'Enter a thickness like 230, 23 cm or 9 in';
+        wallMm = null;
+      }
     }
     setErrors(next);
     if (Object.keys(next).length) return;
@@ -141,13 +175,28 @@ export function RoomForm({
         swing: null,
       });
     }
+    const notches: RoomNotch[] = v.lShape
+      ? [
+          {
+            corner: v.corner,
+            width: measurement(mm.cutWidth!, source, { onSite }),
+            depth: measurement(mm.cutDepth!, source, { onSite }),
+          },
+        ]
+      : [];
+    const blank = upgradeScene(base);
     const room = {
-      ...base.room,
+      ...blank.room,
       openings,
       floor_material_id: scene?.room.floor_material_id ?? null,
       wall_material_id: scene?.room.wall_material_id ?? base.room.wall_material_id,
+      shape: v.lShape ? ('l_shape' as const) : ('rectangle' as const),
+      notches,
+      wall_thickness_mm: wallMm,
     };
-    onSave(scene ? { ...scene, room } : { ...base, room });
+    // Every object, column, beam, service point and override is kept; the validator then says
+    // what no longer fits.
+    onSave(scene ? { ...scene, room } : { ...blank, room });
   };
 
   const hint = (k: keyof Values) => {
@@ -217,6 +266,69 @@ export function RoomForm({
         testID="room-height"
       />
       <Switch label="The room has air conditioning" value={ac} onChange={setAc} />
+
+      <View style={styles.group} testID="room-shape">
+        <Text variant="label">{DS.roomShape}</Text>
+        <View style={styles.chips}>
+          <FilterChip
+            single
+            label={DS.rectangle}
+            selected={!v.lShape}
+            onPress={() => setV((p) => ({ ...p, lShape: false }))}
+          />
+          <FilterChip
+            single
+            label={DS.lShape}
+            selected={v.lShape}
+            onPress={() => setV((p) => ({ ...p, lShape: true }))}
+          />
+        </View>
+        {v.lShape ? (
+          <>
+            <Text variant="small" tone="secondary">
+              {DS.cutCorner}
+            </Text>
+            <View style={styles.chips}>
+              {CORNERS.map((c) => (
+                <FilterChip
+                  key={c}
+                  single
+                  label={CORNER_LABEL[c]}
+                  selected={v.corner === c}
+                  onPress={() => setV((p) => ({ ...p, corner: c }))}
+                />
+              ))}
+            </View>
+            <Text variant="caption" tone="tertiary">
+              {DS.cutHint}
+            </Text>
+            <TextField
+              label={DS.cutWidth}
+              value={v.cutWidth}
+              onChangeText={set('cutWidth')}
+              helper={hint('cutWidth')}
+              error={errors.cutWidth}
+              testID="cut-width"
+            />
+            <TextField
+              label={DS.cutDepth}
+              value={v.cutDepth}
+              onChangeText={set('cutDepth')}
+              helper={hint('cutDepth')}
+              error={errors.cutDepth}
+              testID="cut-depth"
+            />
+          </>
+        ) : null}
+        <TextField
+          label={DS.wallThickness}
+          value={v.wall}
+          onChangeText={set('wall')}
+          helper={hint('wall') ?? DS.wallThicknessHint}
+          error={errors.wall}
+          testID="wall-thickness"
+        />
+      </View>
 
       <View style={styles.group}>
         <Text variant="label">Door</Text>

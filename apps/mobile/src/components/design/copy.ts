@@ -1,4 +1,10 @@
-import type { ExecutionReadiness, MeasurementState, RuleBasis } from '@tatva/contracts';
+import type {
+  ExecutionReadiness,
+  MeasurementState,
+  RoomCorner,
+  RuleBasis,
+  ServiceKind,
+} from '@tatva/contracts';
 
 /** Design studio words (26-AI-DESIGN-PLATFORM doc 05 §4). Plain language for homeowners. */
 
@@ -82,4 +88,88 @@ export const DS = {
   ceiling: 'False ceiling',
   sharedTitle: 'Shared room design',
   sharedNote: 'View only. Sizes and checks are as the owner saved them.',
+  // TB-8 (D-TB-56 to D-TB-65)
+  sceneNewer: 'This design was changed in a newer version of the app. Update the app to edit it.',
+  overrideRefused: 'These checks cannot be changed for a project',
+  saveFailed: "Couldn't save. Try again.",
+  fit: 'Fit',
+  dimensions: 'Dimensions',
+  zoomHint: 'Pinch to zoom, two fingers to move the plan.',
+  selectSeveral: 'Select several',
+  selectSeveralHint: 'Tap pieces to add or take them out.',
+  selectedCount: (n: number) => `${n} selected`,
+  group: 'Group',
+  ungroup: 'Ungroup',
+  inGroup: 'In a group: moving it moves the group.',
+  alignTitle: 'Line up',
+  structure: 'Columns, beams and points',
+  structureLead: 'Add what stands in the room or on its walls. Pieces are checked against them.',
+  addColumn: 'Column',
+  addBeam: 'Beam',
+  addService: 'Service point',
+  column: 'Column',
+  beam: 'Beam',
+  beamAcross: 'Runs left to right',
+  beamDown: 'Runs top to bottom',
+  sizeHint: 'Enter a size like 300, 30 cm or 1 ft',
+  changeValue: 'Change this value for this project',
+  overrideTitle: 'Change a starting value',
+  overrideLead:
+    'This is a Tatva starting value, not a building code. You can change it for this room if you say why. The reason is shown with the check.',
+  overrideNow: (mm: number) => `Asked now: ${mm.toLocaleString('en-IN')} mm`,
+  overrideValue: 'New value',
+  overrideReason: 'Why this room needs it',
+  overrideReasonHint: '10 to 300 characters. A professional will read this.',
+  overrideReasonShort: 'Give a reason of at least 10 characters',
+  overrideSave: 'Use this value',
+  overrides: 'Changed for this project',
+  overrideRow: (rule: string, mm: number | undefined) =>
+    `${rule}: ${mm === undefined ? '' : `${mm.toLocaleString('en-IN')} mm`}`,
+  roomShape: 'Room shape',
+  rectangle: 'Rectangle',
+  lShape: 'L-shaped',
+  cutCorner: 'Which corner is cut out?',
+  cutWidth: 'Cut-out width (left to right)',
+  cutDepth: 'Cut-out depth (top to bottom)',
+  cutHint: 'The part of the rectangle that is not the room, such as a bathroom or a shaft.',
+  wallThickness: 'Wall thickness (optional)',
+  wallThicknessHint: 'Drawn around the plan only. Sizes stay from the inside faces.',
 };
+
+/** Plan corners in the room form's wall words (Top is north). */
+export const CORNER_LABEL: Record<RoomCorner, string> = {
+  nw: 'Top left',
+  ne: 'Top right',
+  sw: 'Bottom left',
+  se: 'Bottom right',
+};
+
+export const SERVICE_LABEL: Record<ServiceKind, string> = {
+  switch_board: 'Switch board',
+  water: 'Water point',
+  drain: 'Drain',
+  ac_drain: 'AC drain',
+  gas: 'Gas point',
+};
+
+/** Short tags drawn beside a service dot on the plan. */
+export const SERVICE_TAG: Record<ServiceKind, string> = {
+  switch_board: 'SB',
+  water: 'W',
+  drain: 'D',
+  ac_drain: 'AC',
+  gas: 'G',
+};
+
+/** The banner text for a failed save (TB-8 adds DESIGN_SCENE_NEWER and the refused overrides). */
+export function saveErrorText(code: string | null, details: Record<string, unknown> = {}): string {
+  if (code === 'DESIGN_VERSION_CONFLICT') return DS.conflict;
+  if (code === 'DESIGN_SCENE_NEWER') return DS.sceneNewer;
+  if (code === 'DESIGN_OVERRIDE_NOT_ALLOWED') {
+    const ids = Array.isArray(details.rule_ids)
+      ? details.rule_ids.filter((x): x is string => typeof x === 'string')
+      : [];
+    return ids.length ? `${DS.overrideRefused}: ${ids.join(', ')}.` : `${DS.overrideRefused}.`;
+  }
+  return DS.saveFailed;
+}

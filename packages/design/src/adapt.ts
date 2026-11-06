@@ -1,7 +1,10 @@
 import type {
   AdaptCandidate,
+  AdaptCandidateV2,
   DesignDna,
   DesignScene,
+  DesignSceneAny,
+  DesignSceneV2,
   ItemSignal,
   LibraryItem,
   RoomType,
@@ -17,7 +20,8 @@ import {
   type Polygon,
 } from './geometry';
 import { DEMO_LIBRARY, DEMO_MATERIALS } from './library';
-import { type RuleSet, resolveRules } from './rules';
+import { solidPolygons, wallSpan } from './outline';
+import { type RuleSet, rulesForScene } from './rules';
 import { proposeBenchOptions } from './sizing';
 import { clearDepth, doorSweep, validateScene, windowZone } from './validate';
 
@@ -40,8 +44,8 @@ export interface Strategy {
   title: string;
   intent: string;
   /** Wall preference for the bed headboard, best first. */
-  bedWall: (scene: DesignScene) => WallSide[];
-  storageWall: (scene: DesignScene, bedWall: WallSide) => WallSide[];
+  bedWall: (scene: DesignSceneAny) => WallSide[];
+  storageWall: (scene: DesignSceneAny, bedWall: WallSide) => WallSide[];
   tone: 'as_inspired' | 'lighter' | 'contrast';
 }
 
@@ -53,16 +57,18 @@ const opposite: Record<WallSide, WallSide> = {
   west: 'east',
 };
 
-function wallLength(scene: DesignScene, w: WallSide) {
-  return w === 'north' || w === 'south' ? scene.room.width.value_mm : scene.room.depth.value_mm;
+/** The solid length of a wall: the whole wall, less any notch at its ends (TB-8). */
+function wallLength(scene: DesignSceneAny, w: WallSide) {
+  const span = wallSpan(scene, w);
+  return span.to_mm - span.from_mm;
 }
-function openingLength(scene: DesignScene, w: WallSide, kind?: 'door' | 'window') {
+function openingLength(scene: DesignSceneAny, w: WallSide, kind?: 'door' | 'window') {
   return scene.room.openings
     .filter((o) => o.wall === w && (!kind || o.kind === kind))
     .reduce((a, o) => a + o.width.value_mm, 0);
 }
 /** Longest solid wall first: wall length minus openings; walls with a door last. */
-function solidWalls(scene: DesignScene): WallSide[] {
+function solidWalls(scene: DesignSceneAny): WallSide[] {
   return [...ALL_WALLS].sort((a, b) => {
     const da = openingLength(scene, a, 'door') > 0 ? 1 : 0;
     const db = openingLength(scene, b, 'door') > 0 ? 1 : 0;
@@ -182,7 +188,7 @@ interface Placed {
 
 const ROT: Record<WallSide, number> = { north: 0, east: 90, south: 180, west: 270 };
 
-function wallPose(scene: DesignScene, wall: WallSide, along: number, depth: number) {
+function wallPose(scene: DesignSceneAny, wall: WallSide, along: number, depth: number) {
   const W = scene.room.width.value_mm;
   const D = scene.room.depth.value_mm;
   switch (wall) {
@@ -198,7 +204,7 @@ function wallPose(scene: DesignScene, wall: WallSide, along: number, depth: numb
 }
 
 function fits(
-  scene: DesignScene,
+  scene: DesignSceneAny,
   placed: Placed[],
   obj: SceneObject,
   avoidWindows: boolean,
@@ -207,6 +213,8 @@ function fits(
   const D = scene.room.depth.value_mm;
   const poly = footprint(obj);
   if (!polygonInsideRect(poly, W, D)) return false;
+  // TB-8 (D-TB-65): never into a notch or a column.
+  if (solidPolygons(scene).some((s) => overlaps(poly, s))) return false;
   if (!obj.floor_layer && placed.some((p) => !p.obj.floor_layer && overlaps(poly, p.poly)))
     return false;
   for (const op of scene.room.openings) {
@@ -238,7 +246,7 @@ function needFront(obj: SceneObject, rules: RuleSet) {
 }
 
 function placeOnWalls(
-  scene: DesignScene,
+  scene: DesignSceneAny,
   placed: Placed[],
   base: SceneObject,
   walls: WallSide[],
@@ -247,8 +255,13 @@ function placeOnWalls(
 ): SceneObject | null {
   let best: { obj: SceneObject; score: number } | null = null;
   walls.forEach((wall, wallRank) => {
-    const len = wallLength(scene, wall);
-    for (let along = base.width_mm / 2; along <= len - base.width_mm / 2; along += STEP) {
+    const span = wallSpan(scene, wall);
+    const len = span.to_mm - span.from_mm;
+    for (
+      let along = span.from_mm + base.width_mm / 2;
+      along <= span.to_mm - base.width_mm / 2;
+      along += STEP
+    ) {
       const pose = wallPose(scene, wall, along, base.depth_mm);
       const obj = {
         ...base,
@@ -261,6 +274,7 @@ function placeOnWalls(
         W: scene.room.width.value_mm,
         D: scene.room.depth.value_mm,
         blockers: placed.filter((p) => !p.obj.floor_layer),
+        solids: solidPolygons(scene),
       };
       const front = needFront(obj, rules);
       let score = -wallRank * 1_000;
@@ -273,7 +287,7 @@ function placeOnWalls(
         ];
         score += sides.filter((s) => s >= rules.bed_side.value_mm).length * 300;
       }
-      if (prefer === 'centre') score -= Math.abs(along - len / 2) / 10;
+      if (prefer === 'centre') score -= Math.abs(along - (span.from_mm + len / 2)) / 10;
       if (!best || score > best.score) best = { obj, score };
     }
   });
@@ -310,14 +324,38 @@ function ranked(
     .sort((a, b) => b.style.score - a.style.score || b.item.width_mm - a.item.width_mm);
 }
 
-export function adaptRoom(scene: DesignScene, options: AdaptOptions = {}): AdaptCandidate[] {
+/**
+ * Candidates for a v1 or v2 room; each candidate's scene has the version of the input. On a v2 room
+ * the search keeps out of notches and columns, and any candidate the validator still finds GEO-03
+ * in is dropped (D-TB-65). Rules: `options.rules`, else the defaults with the scene's overrides.
+ */
+export function adaptRoom(scene: DesignScene, options?: AdaptOptions): AdaptCandidate[];
+export function adaptRoom(scene: DesignSceneV2, options?: AdaptOptions): AdaptCandidateV2[];
+export function adaptRoom(
+  scene: DesignSceneAny,
+  options?: AdaptOptions,
+): (AdaptCandidate | AdaptCandidateV2)[];
+export function adaptRoom(
+  scene: DesignSceneAny,
+  options: AdaptOptions = {},
+): (AdaptCandidate | AdaptCandidateV2)[] {
+  const rules = options.rules ?? rulesForScene(scene);
+  // Each candidate scene is `{ ...scene, objects }`, so it keeps the input's version.
+  return adaptAny(scene, { ...options, rules }).filter(
+    (c) => !c.validation.findings.some((f) => f.rule_id === 'GEO-03'),
+  ) as (AdaptCandidate | AdaptCandidateV2)[];
+}
+
+type AnyCandidate = Omit<AdaptCandidate, 'scene'> & { scene: DesignSceneAny };
+
+function adaptAny(scene: DesignSceneAny, options: AdaptOptions): AnyCandidate[] {
   const dna = options.dna ?? null;
-  const rules = options.rules ?? resolveRules();
+  const rules = options.rules!;
   const library = options.library ?? DEMO_LIBRARY;
   if (scene.room.room_type === 'living') return adaptLiving(scene, dna, rules, library);
   if (!BEDROOMS.includes(scene.room.room_type)) return [];
   const seen = new Set<string>();
-  const out: AdaptCandidate[] = [];
+  const out: AnyCandidate[] = [];
   // A master bedroom gets a double bed (room_suitability); a kids' bedroom tries single beds first.
   const all = ranked('bed', dna, library);
   const beds =
@@ -333,7 +371,7 @@ export function adaptRoom(scene: DesignScene, options: AdaptOptions = {}): Adapt
     // Search over the bed choice: each bed is laid out in full, and the layout with the fewest
     // errors, then missing essentials (bed, wardrobe), then warnings wins; ties keep the ranking
     // order (style first, then size).
-    const cost = (c: AdaptCandidate) => [
+    const cost = (c: AnyCandidate) => [
       c.validation.errors,
       c.unplaced.filter((u) => u === 'bed' || u === 'wardrobe').length,
       c.validation.warnings,
@@ -342,7 +380,7 @@ export function adaptRoom(scene: DesignScene, options: AdaptOptions = {}): Adapt
       for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i]! < b[i]!;
       return false;
     };
-    let candidate: AdaptCandidate | null = null;
+    let candidate: AnyCandidate | null = null;
     for (let i = 0; i < beds.length; i++) {
       const trial = runStrategy(scene, strategy, dna, rules, library, beds.slice(i));
       if (!candidate || better(cost(trial), cost(candidate))) candidate = trial;
@@ -360,13 +398,13 @@ export function adaptRoom(scene: DesignScene, options: AdaptOptions = {}): Adapt
 }
 
 function runStrategy(
-  scene: DesignScene,
+  scene: DesignSceneAny,
   strategy: Strategy,
   dna: DesignDna | null,
   rules: RuleSet,
   library: readonly LibraryItem[],
   bedChoices: ReturnType<typeof ranked>,
-): AdaptCandidate {
+): AnyCandidate {
   const placed: Placed[] = [];
   const picks: AdaptCandidate['picks'] = [];
   const unplaced: string[] = [];
@@ -392,7 +430,12 @@ function runStrategy(
     item: LibraryItem;
     signals: ItemSignal[];
   } | null = null;
-  const bedCtx = { W: scene.room.width.value_mm, D: scene.room.depth.value_mm, blockers: placed };
+  const bedCtx = {
+    W: scene.room.width.value_mm,
+    D: scene.room.depth.value_mm,
+    blockers: placed,
+    solids: solidPolygons(scene),
+  };
   search: for (const { item, style } of bedChoices) {
     const { obj, mat } = build(item, 'bed-1');
     for (const wall of strategy.bedWall(scene)) {
@@ -455,7 +498,12 @@ function runStrategy(
       'any',
     );
     if (!pose) continue;
-    const ctx = { W: scene.room.width.value_mm, D: scene.room.depth.value_mm, blockers: placed };
+    const ctx = {
+      W: scene.room.width.value_mm,
+      D: scene.room.depth.value_mm,
+      blockers: placed,
+      solids: solidPolygons(scene),
+    };
     const need = needFront(pose, rules);
     const clear = clearDepth(ctx, pose, 'front', need);
     if (clear < need && item.front_access === 'hinged_doors') continue;
@@ -522,7 +570,12 @@ function runStrategy(
             (desk.rotation_deg + 180) % 360,
           )
         : null;
-      const ctx = { W: scene.room.width.value_mm, D: scene.room.depth.value_mm, blockers: placed };
+      const ctx = {
+        W: scene.room.width.value_mm,
+        D: scene.room.depth.value_mm,
+        blockers: placed,
+        solids: solidPolygons(scene),
+      };
       const room900 = clearDepth(ctx, desk, 'front', 900) >= 900;
       if (room900) {
         add(desk, deskChoice.item, [
@@ -563,7 +616,7 @@ function runStrategy(
     }
   }
 
-  const next: DesignScene = {
+  const next: DesignSceneAny = {
     ...scene,
     objects: placed.map((p) => p.obj),
     origin: {
@@ -593,7 +646,7 @@ interface LivingStrategy {
   key: string;
   title: string;
   intent: string;
-  sofaWalls: (scene: DesignScene) => WallSide[];
+  sofaWalls: (scene: DesignSceneAny) => WallSide[];
   tone: Strategy['tone'];
 }
 
@@ -616,12 +669,12 @@ export const LIVING_STRATEGIES: LivingStrategy[] = [
 ];
 
 function adaptLiving(
-  scene: DesignScene,
+  scene: DesignSceneAny,
   dna: DesignDna | null,
   rules: RuleSet,
   library: readonly LibraryItem[],
-): AdaptCandidate[] {
-  const out: AdaptCandidate[] = [];
+): AnyCandidate[] {
+  const out: AnyCandidate[] = [];
   const seen = new Set<string>();
   for (const strategy of LIVING_STRATEGIES) {
     const c = runLiving(scene, strategy, dna, rules, library);
@@ -637,12 +690,12 @@ function adaptLiving(
 }
 
 function runLiving(
-  scene: DesignScene,
+  scene: DesignSceneAny,
   strategy: LivingStrategy,
   dna: DesignDna | null,
   rules: RuleSet,
   library: readonly LibraryItem[],
-): AdaptCandidate | null {
+): AnyCandidate | null {
   const placed: Placed[] = [];
   const picks: AdaptCandidate['picks'] = [];
   const unplaced: string[] = [];
@@ -716,7 +769,7 @@ function runLiving(
 
   // A bench from the bench engine on a side wall, when an option fits cleanly.
   const sideWalls = ALL_WALLS.filter((w) => w !== sofaWall && w !== opposite[sofaWall]);
-  const withPlaced: DesignScene = { ...scene, objects: placed.map((p) => p.obj) };
+  const withPlaced: DesignSceneAny = { ...scene, objects: placed.map((p) => p.obj) };
   let benchDone = false;
   for (const wall of sideWalls) {
     const proposal = proposeBenchOptions(withPlaced, { wall, users: 2, rules });
@@ -738,7 +791,7 @@ function runLiving(
   }
   if (!benchDone) unplaced.push('bench');
 
-  const next: DesignScene = {
+  const next: DesignSceneAny = {
     ...scene,
     objects: placed.map((p) => p.obj),
     origin: {

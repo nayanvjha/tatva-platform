@@ -38,6 +38,8 @@ describe('api client', () => {
     expect(headers['x-tatva-platform']).toBe('android');
     // TB-3 (D-TB-31): this build draws brief cards, so the server sends them as briefs.
     expect(headers['x-tatva-message-kinds']).toBe('brief');
+    // TB-8 (D-TB-56): this build reads scene v2.
+    expect(headers['x-tatva-scene-versions']).toBe('1,2');
   });
 
   it('sends the idempotency key and the screen id only when given', async () => {
