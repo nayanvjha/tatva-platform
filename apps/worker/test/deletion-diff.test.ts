@@ -164,6 +164,9 @@ async function seedEverything(): Promise<void> {
     RETURNING id`;
   await sql`INSERT INTO design_versions (project_id, version, scene, validation, errors, warnings, readiness, created_by)
             VALUES (${project!.id}, 1, '{}'::jsonb, '{}'::jsonb, 0, 0, 'concept_only', ${erased})`;
+  // TB-9 (0036): removed with the project by cascade.
+  await sql`INSERT INTO design_assistant_sessions (project_id, user_id, brief)
+            VALUES (${project!.id}, ${erased}, '{}'::jsonb)`;
   await sql`INSERT INTO ai_runs (user_id, capability, prompt_version, input_hash, consent_version, data_left_india)
             VALUES (${erased}, 'design_brief', 'v1', ${hex64()}, 'v1', false)`;
   await sql`INSERT INTO ai_usage (user_id, capability, period_start) VALUES (${erased}, 'design_brief', current_date)`;
