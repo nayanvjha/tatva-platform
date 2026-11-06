@@ -725,7 +725,7 @@ Scene v2 and editor P1 (TB-8; D-TB-55 to D-TB-67). Version set at merge (next fr
 - Unchanged (D-TB-56): `DesignScene`, `DesignRoom`, `DesignProject`, `SaveDesignScene`,
   `AdaptCandidate`, `AdaptResult`, `SharedDesign`, `BenchOption` and every other existing shape.
 
-## Unreleased (track B, part 9)
+## 0.52.0 (6 November 2026, design assistant on the fake adapter, Track B TB-9; version set at merge, D-TB-83)
 
 Design assistant on the fake adapter (TB-9; D-TB-68 to D-TB-83). Version set at merge (D-TB-83).
 
