@@ -201,6 +201,32 @@ describe('J-10 deletion', () => {
     ]);
   });
 
+  it("erases the person's hide list and chosen interests, and nobody else's (TC-6a)", async () => {
+    const sql = temp.sql;
+    const due = await memberInGrace('+919800000090', "now() - interval '1 hour'");
+    const [other] = await sql<{ id: string }[]>`
+      INSERT INTO users (phone, name, status) VALUES ('+919800000091', 'Ravi Mehta', 'active') RETURNING id`;
+    const item = crypto.randomUUID();
+    const tag = crypto.randomUUID();
+    for (const who of [due.id, other!.id]) {
+      await sql`INSERT INTO studio_hidden (user_id, item_kind, item_id) VALUES
+                (${who}, 'design', ${item}), (${who}, 'idea', ${crypto.randomUUID()})`;
+      await sql`INSERT INTO user_interests (user_id, axis, key, source) VALUES
+                (${who}, 'material', ${tag}, 'chosen'), (${who}, 'colour_family', ${crypto.randomUUID()}, 'chosen')`;
+    }
+
+    expect(await runDeletion(sql)).toEqual({ erased: 1 });
+
+    const left = async (who: string) => {
+      const [r] = await sql<{ h: number; i: number }[]>`
+        SELECT (SELECT count(*)::int FROM studio_hidden WHERE user_id = ${who}) AS h,
+               (SELECT count(*)::int FROM user_interests WHERE user_id = ${who}) AS i`;
+      return r;
+    };
+    expect(await left(due.id)).toEqual({ h: 0, i: 0 });
+    expect(await left(other!.id)).toEqual({ h: 2, i: 2 });
+  });
+
   it("erases the person's blocks both ways and their report notes, keeping the reports (P10)", async () => {
     const sql = temp.sql;
     const due = await memberInGrace('+919800000030', "now() - interval '1 hour'");
