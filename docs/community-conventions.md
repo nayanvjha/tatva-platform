@@ -91,6 +91,35 @@ where they came from: "Confirmed by the professional or Tatva" (tags from a prof
 confirmed), "Mentioned in the description" (the word list, off until TC4-Q1) and "Measured from the
 photo" (J-38). A model's guess never lists or filters. Hashtag chips wait for Phase 7 (D-TC-70).
 
+**The kind set, tags, attribution, rights line, badges and share (built in TC-5b, 6 Nov 2026,
+`a119cc7`; D-TC-76 to D-TC-83).**
+- **Kind set.** `contentKind()` in `packages/core/src/content/content-kind.ts` derives one of six
+  kinds, `completed_project`, `editorial`, `product_photo`, `designer_concept`, `member_post` or
+  `ai_concept`, from the studio source, file source, `ai_edited`, library kind, channel and post
+  kind. AI wins over every other fact; an AI-edited project photo is never a completed project.
+  Never stored. Served by `GET /studio/designs/{id}/attribution`.
+- **Tags** (`tagFor`). None for a completed project; "Sample" on any seed design (but "AI concept"
+  wins over "Sample"); otherwise "Licensed", "Tatva editorial", "Product photo", "Concept" or
+  "AI concept" (AITag, with its mark). Tags are quiet, never gold. Tiles keep the frozen library
+  label, so a library concept tile says "Licensed" and its detail says "Concept" (TC5-Q5).
+- **Attribution line.** A project: "Photo by {name}", a 44 pt link to the professional's profile.
+  A library design: "Attribution: {licence text}" verbatim, with a link only when the licence
+  gives one. An AI concept: "Made with AI" and "A concept to discuss with a professional. Not to
+  scale."; no person is ever named, so the maker card and Message are not drawn.
+- **Rights line.** From the setting `studio.rights_line`: "Licensed to Tatva" for a library design,
+  "Shared by the professional under the Tatva portfolio terms" for a project, none for AI. Both
+  strings are PROPOSED for counsel (TC5-Q1, TC5-Q7). Off in production and, today, on staging too
+  (TC5-Q2 needs a staff sign-in to switch it on).
+- **Badges from facts only.** "Reviewed" and site-verified sizes come from pure predicates in
+  `packages/core/src/content/badges.ts`. Sizes count only when every dimension is `site_verified`
+  with `on_site_confirmed`. No Studio design links to a review or a design scene yet, so both are
+  served false and nothing is drawn.
+- **Share link form.** Text and the app link `tatva://studio/{id}` (idea design) or
+  `tatva://studio/library/{id}` (library design), plus the web address only while
+  `GET /community/status` says `web` and the build has a web origin. Never image bytes or
+  identity. Event `studio_shared { target: 'design', target_id, channel: 'system_sheet' }` once
+  per completed share. No share-link route until web Studio pages exist (C26).
+
 ## 6. Handles
 
 A member handle (D-TC-35) is 3 to 30 characters: lower-case letters and digits in groups joined by a

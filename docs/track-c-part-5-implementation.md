@@ -167,3 +167,12 @@ The app: Saved, "Adapt to my room", the project carousel, "From {first}" and "Se
 - **Walk:** `TATVA-DOCS/17-BUILD-ROADMAP/phases/WALK-TC5.md`, 12 steps (F-001 to F-012), tracker "Tatva
   detail page walk", https://claude.ai/artifact/M9h4D1hGpfydWFjoM8yLDP (db, user, assets), probe mark
   round trip passed.
+
+## For phase TC5.7: records (6 Nov 2026)
+
+Records only; no code changed. Nothing committed, pushed or checked in this phase (the coordinator commits, and ticks run order step 14). The worktree `.wt-track-c` is kept.
+
+- **Switch states in one place:** `studio.rights_line.enabled` off in production and on staging (TC5-Q2 needs a staff sign-in; TC5-Q1 and TC5-Q7 need counsel); "Adapt to my room" on ST-02 behind `features.design_studio`, on in staging only, production waits on F-1; `features.studio_web` off, so Share sends the app link only.
+- **Updated:** `docs/development-phases.md` (TC-5b row), `docs/decision-log.md` (D-TC-75 to D-TC-90 as built, still REVIEW), `docs/community-conventions.md` section 5; `infra/load/README.md` checked (written in TC5.5). Knowledge base and roadmap: `17-BUILD-ROADMAP/05-STATUS-AND-SEQUENCE.md`, `30-DIAGNOSIS-AND-TRACKS/report/07-TRACK-C-COMMUNITY.md` (Part TC-5b done), `30/backlog/TRACK-B.md` (B-BL-07 DS-02 copy on a 404, B-BL-08 the adapt event), `30/RESERVATIONS.md` (seed 025 and contracts 0.49.0 MERGED in `a119cc7`), and in `29-KNOWLEDGE-BASE`: `CREATOR_PROFILES.md`, `AI_DESIGN_INTEGRATION.md`, `DISCOVERY_FEED.md`, `FEATURE_MAP.md`, `DECISION_REGISTER.md` (KB-D-351 to KB-D-366), `CHANGELOG.md`, `COMMUNITY/CURRENT_CANVAS_FEATURE_AUDIT.md`, `CONTENT_TAXONOMY.md`, `COMMUNITY_UI_UX_SPECIFICATION.md`.
+- **No Track C backlog row:** every route met the 500 ms p95 budget (D-TC-06) in TC5.5.
+- **Next:** community run order step 15, plan first.
