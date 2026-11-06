@@ -44,6 +44,7 @@ import {
   useAppFlags,
   type Cached,
 } from '@/lib/boards';
+import { boardDetailsApi, useBoardDescription } from '@/lib/member-controls';
 import { formatTime } from '@/lib/dates';
 import { readCache } from '@/lib/offline-cache';
 import { color, radius, size, space, typography } from '@/theme';
@@ -124,6 +125,7 @@ export function BoardDetailScreen({ id }: { id: string }) {
   const keys = useRef(new IdempotencyKeys());
   const [load, setLoad] = useState<Load>({ kind: 'loading' });
   const [filter, setFilter] = useState<Filter>('all');
+  const description = useBoardDescription(id, () => boardDetailsApi.own(id, 'B-02'));
   const [barMenu, setBarMenu] = useState(false);
   const [itemMenu, setItemMenu] = useState<{ title: string; items: MenuItem[] } | null>(null);
   const [moving, setMoving] = useState<BoardItem | null>(null);
@@ -486,6 +488,12 @@ export function BoardDetailScreen({ id }: { id: string }) {
       <Text variant="title1" accessibilityRole="header">
         {board.name}
       </Text>
+      {/* TC-6a (D-TC-92): the description under the name; nothing at all when there is none. */}
+      {description ? (
+        <Text variant="body" tone="secondary" testID="board-description">
+          {description}
+        </Text>
+      ) : null}
       {/* TB-6 (D-TB-41): a board the AI made says so on its own screen. */}
       {board.tag === 'made_with_ai' ? <AITag /> : null}
       <Text variant="caption" tone="tertiary">

@@ -1,6 +1,12 @@
 import type { RoomType } from '@tatva/contracts';
 import { sql, type SQL } from 'drizzle-orm';
-import { IDEA_COLUMNS, IDEA_JOINS, ideaConditions, type IdeaRow } from '../ideas/ideas.query';
+import {
+  IDEA_COLUMNS,
+  IDEA_JOINS,
+  designNotHidden,
+  ideaConditions,
+  type IdeaRow,
+} from '../ideas/ideas.query';
 import { facetPredicate, type FacetFilter } from './facets.query';
 
 /**
@@ -58,6 +64,8 @@ export interface CandidateOptions {
   widenRooms?: boolean;
   /** `POST /studio/find` only, while `features.studio_facets` is on (TC4.4, D-TC-69). */
   facets?: FacetFilter | null;
+  /** TC-6a (D-TC-93): leave out what the viewer marked "Not for me" (discovery reads only). */
+  hidden?: boolean;
 }
 
 /**
@@ -104,6 +112,8 @@ function candidates(
                           pairsOnly: false,
                         },
                         viewer,
+                        null,
+                        { hidden: options.hidden === true },
                       )} ${widen ? widenedRooms(filters.rooms) : sql``}
                       ${facetPredicate(options.facets, sql.raw('i.file_id'), sql.raw('d.search_text'))})`;
 }
@@ -146,7 +156,7 @@ export function studioFeedQuery(
     : sql``;
   const without = exclude ? sql`AND d.design_id <> ${exclude}::uuid` : sql``;
   const page = sql`
-    SELECT * FROM (${candidates(filters, viewer)}) d
+    SELECT * FROM (${candidates(filters, viewer, null, { hidden: true })}) d
      WHERE TRUE ${keyset} ${without}
      ORDER BY d.design_published_at DESC, d.design_id DESC
      LIMIT ${limit + 1}`;
@@ -202,7 +212,7 @@ export function studioSearchQuery(
   return sql`
     WITH matched AS (
       SELECT c.*, ${score} AS score, count(*) OVER () AS total
-        FROM (${candidates(filters, viewer, null, { widenRooms: true })}) c
+        FROM (${candidates(filters, viewer, null, { widenRooms: true, hidden: true })}) c
        WHERE TRUE ${match}
     )
     SELECT ${IDEA_COLUMNS}, ${DESIGN_COLUMNS}, i.total, i.score::text AS score_k
@@ -263,6 +273,11 @@ export function studioCategoryExistsQuery(slug: string): SQL {
 
 export type MixedKind = 'idea' | 'library';
 
+/** TC-6a (D-TC-93): a library design the viewer marked "Not for me" leaves the library branch. */
+function libraryNotHidden(viewer: string | null): SQL {
+  return viewer ? sql`WHERE ${designNotHidden(viewer, sql.raw('l.design_id'))}` : sql``;
+}
+
 export interface MixedRow {
   kind: MixedKind;
   design_id: string;
@@ -287,12 +302,13 @@ export function studioMixedPageQuery(
   const without = exclude ? sql`AND u.design_id <> ${exclude}::uuid` : sql``;
   const libraryBranch = library
     ? sql`UNION ALL
-          SELECT 'library'::text AS kind, l.design_id, l.design_published_at FROM (${library}) l`
+          SELECT 'library'::text AS kind, l.design_id, l.design_published_at FROM (${library}) l
+           ${libraryNotHidden(viewer)}`
     : sql``;
   return sql`
     SELECT u.kind, u.design_id, u.design_published_at::text AS design_published_k
       FROM (SELECT 'idea'::text AS kind, c.design_id, c.design_published_at
-              FROM (${candidates(filters, viewer)}) c
+              FROM (${candidates(filters, viewer, null, { hidden: true })}) c
             ${libraryBranch}) u
      WHERE TRUE ${keyset} ${without}
      ORDER BY u.design_published_at DESC, u.design_id DESC
@@ -351,7 +367,8 @@ export function studioFindQuery(
   const column = sql.raw('c.design_search_text');
   const libraryBranch = library
     ? sql`UNION ALL
-          SELECT 'library'::text AS kind, l.design_id, l.design_published_at, l.score FROM (${library}) l`
+          SELECT 'library'::text AS kind, l.design_id, l.design_published_at, l.score FROM (${library}) l
+           ${libraryNotHidden(viewer)}`
     : sql``;
   const keyset = after
     ? sql`AND (u.score, u.design_published_at, u.design_id)
@@ -362,7 +379,7 @@ export function studioFindQuery(
       SELECT x.*, count(*) OVER () AS total
         FROM (SELECT 'idea'::text AS kind, c.design_id, c.design_published_at,
                      ${textScore(text, column)} AS score
-                FROM (${candidates(filters, viewer, null, { widenRooms: true, facets })}) c
+                FROM (${candidates(filters, viewer, null, { widenRooms: true, facets, hidden: true })}) c
                WHERE TRUE ${textMatch(text, column)}
               ${libraryBranch}) x
     )
@@ -458,7 +475,7 @@ export function studioSameMakerQuery(
                              WHERE be.idea_id = p.design_image_id LIMIT 1) e
     ),
     mine AS (
-      SELECT c.* FROM (${candidates(all, viewer)}) c
+      SELECT c.* FROM (${candidates(all, viewer, null, { hidden: true })}) c
        WHERE c.design_image_id IN (
                SELECT mi.id FROM portfolio_projects mp
                  JOIN portfolio_images mi ON mi.project_id = mp.id

@@ -35,6 +35,8 @@ export interface IdeaQuery {
   pairsOnly?: boolean;
   /** MB-7: ask for the homeowner's saved preferences as a soft filter (`prefs=1`). */
   prefs?: boolean;
+  /** TC-6a (D-TC-94): the chosen interests too (`prefs=2`, ST-05); wins over `prefs`. */
+  interests?: boolean;
 }
 
 export const IDEAS_FIRST_PAGE_CACHE = 'ideas:first';
@@ -47,7 +49,8 @@ export function ideasPath(query: IdeaQuery = {}, cursor?: string | null, limit =
   if (query.category) parts.push(`category=${enc(query.category)}`);
   for (const l of query.localities ?? []) parts.push(`locality=${enc(l)}`);
   if (query.pairsOnly) parts.push('pairs_only=true');
-  if (query.prefs) parts.push('prefs=1');
+  if (query.interests) parts.push('prefs=2');
+  else if (query.prefs) parts.push('prefs=1');
   if (cursor) parts.push(`cursor=${enc(cursor)}`);
   return `/ideas?${parts.join('&')}`;
 }
@@ -82,7 +85,8 @@ export const unfiltered = (q: IdeaQuery) =>
   !q.category &&
   (q.localities?.length ?? 0) === 0 &&
   !q.pairsOnly &&
-  !q.prefs;
+  !q.prefs &&
+  !q.interests;
 
 /** The first page; the unfiltered one is cached and read back offline. */
 export async function loadFirstPage(

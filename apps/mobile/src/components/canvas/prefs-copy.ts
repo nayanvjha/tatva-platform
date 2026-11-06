@@ -20,4 +20,6 @@ export const PREFS = {
   widened: (label: string) => `Showing everything: not enough ${label} ideas yet`,
   accountRow: "What you're looking for",
   notSet: 'Not set',
+  /** TC-6a (D-TC-94): opens ST-05 Interests from the "Why these" line. */
+  editInterests: 'Edit interests',
 };

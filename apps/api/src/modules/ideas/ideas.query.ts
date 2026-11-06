@@ -66,10 +66,37 @@ const list = (values: readonly string[]): SQL =>
   );
 
 /**
- * MB-7 soft filter (prompt 08 section 5.2): a photo of one of the preferred rooms OR a project with
- * one of the preferred styles. It only narrows the candidate set; the ORDER BY is untouched.
+ * TC-6a (D-TC-94): the chosen materials and colour families (ST-05) that join MB-7's scope when the
+ * app asks with `prefs=2`. Tag ids only; a confirmed photo tag (never a model's guess), and for
+ * colours also the measured colour family at the facets' share floor when measured colours are on.
  */
-export function scopeCondition(scope: FeedScope): SQL {
+export interface InterestScope {
+  material_ids: readonly string[];
+  colour_family_ids: readonly string[];
+  colour_min_share: number | null;
+}
+
+/** MB-7's scope, optionally widened by TC-6a's chosen interests (OR across every axis). */
+export type FeedScopeWithInterests = FeedScope & { interests?: InterestScope | null };
+
+const uuids = (values: readonly string[]): SQL =>
+  sql.join(
+    values.map((v) => sql`${v}::uuid`),
+    sql`, `,
+  );
+
+function confirmedPhotoTag(tagIds: readonly string[]): SQL {
+  return sql`EXISTS (SELECT 1 FROM file_tags ft
+                      WHERE ft.file_id = i.file_id AND ft.tag_id IN (${uuids(tagIds)})
+                        AND ft.source <> 'model_suggested')`;
+}
+
+/**
+ * MB-7 soft filter (prompt 08 section 5.2): a photo of one of the preferred rooms OR a project with
+ * one of the preferred styles. It only narrows the candidate set; the ORDER BY is untouched. TC-6a
+ * adds OR a confirmed material or colour family tag the member chose (D-TC-94).
+ */
+export function scopeCondition(scope: FeedScopeWithInterests): SQL {
   const groups: SQL[] = [];
   if (scope.room_types.length > 0) {
     groups.push(sql`i.room_type::text IN (${list(scope.room_types)})`);
@@ -82,14 +109,47 @@ export function scopeCondition(scope: FeedScope): SQL {
                                  sql`, `,
                                )}))`);
   }
+  const interests = scope.interests;
+  if (interests && interests.material_ids.length > 0) {
+    groups.push(confirmedPhotoTag(interests.material_ids));
+  }
+  if (interests && interests.colour_family_ids.length > 0) {
+    groups.push(confirmedPhotoTag(interests.colour_family_ids));
+    if (interests.colour_min_share !== null) {
+      groups.push(sql`EXISTS (SELECT 1 FROM file_colour_families fc
+                               WHERE fc.file_id = i.file_id
+                                 AND fc.tag_id IN (${uuids(interests.colour_family_ids)})
+                                 AND fc.share >= ${interests.colour_min_share})`);
+    }
+  }
   return groups.length > 0 ? sql`(${sql.join(groups, sql` OR `)})` : sql`TRUE`;
+}
+
+/**
+ * TC-6a "Not for me" (D-TC-93): the viewer has not hidden this photo, nor the Studio design made
+ * from it. Discovery reads only (feeds, search, related rails); a detail stays readable. Applied
+ * beside eligibility and blocks, never instead of them, so a hide can only remove a row.
+ */
+export function notHidden(viewer: string): SQL {
+  return sql`NOT EXISTS (SELECT 1 FROM studio_hidden h
+                          WHERE h.user_id = ${viewer} AND h.item_kind = 'idea' AND h.item_id = i.idea_id)
+         AND NOT EXISTS (SELECT 1 FROM studio_hidden h JOIN studio_designs hd ON hd.id = h.item_id
+                          WHERE h.user_id = ${viewer} AND h.item_kind = 'design'
+                            AND hd.portfolio_image_id = i.idea_id)`;
+}
+
+/** TC-6a (D-TC-93): the viewer has not hidden this design (any kind), by the design id column. */
+export function designNotHidden(viewer: string, designId: SQL): SQL {
+  return sql`NOT EXISTS (SELECT 1 FROM studio_hidden h
+                          WHERE h.user_id = ${viewer} AND h.item_kind = 'design' AND h.item_id = ${designId})`;
 }
 
 /** The filter and block conditions over the view alias `i`. */
 export function ideaConditions(
   filters: IdeaFilters,
   viewer: string | null,
-  scope: FeedScope | null = null,
+  scope: FeedScopeWithInterests | null = null,
+  options: { hidden?: boolean } = {},
 ): SQL {
   const parts: SQL[] = [sql`TRUE`];
   if (scope) parts.push(scopeCondition(scope));
@@ -119,6 +179,7 @@ export function ideaConditions(
                               AND sc.slug = ${filters.studioCategory})`);
   }
   if (viewer) parts.push(notBlocked(viewer));
+  if (viewer && options.hidden === true) parts.push(notHidden(viewer));
   return sql.join(parts, sql` AND `);
 }
 
@@ -168,7 +229,7 @@ export function feedQuery(
   viewer: string | null,
   after: FeedPosition | null,
   limit: number,
-  scope: FeedScope | null = null,
+  scope: FeedScopeWithInterests | null = null,
 ): SQL {
   const keyset = after
     ? sql`WHERE (i.is_main, i.pro_newest, i.published_at, i.idea_id)
@@ -177,7 +238,7 @@ export function feedQuery(
   return sql`
     WITH filtered AS (
       SELECT i.*, count(*) OVER () AS total FROM ideas i
-       WHERE ${ideaConditions(filters, viewer, scope)}
+       WHERE ${ideaConditions(filters, viewer, scope, { hidden: true })}
     ), page AS (
       SELECT * FROM filtered i ${keyset}
        ${FEED_ORDER}
@@ -258,7 +319,7 @@ export function searchQuery(
     WITH filtered AS (
       SELECT i.*, ${score} AS score, count(*) OVER () AS total
         FROM ideas i JOIN portfolio_projects sp ON sp.id = i.project_id
-       WHERE ${ideaConditions(filters, viewer)} ${match}
+       WHERE ${ideaConditions(filters, viewer, null, { hidden: true })} ${match}
     ), page AS (
       SELECT * FROM filtered i ${keyset}
        ORDER BY i.score DESC, i.is_main DESC, i.pro_newest DESC, i.published_at DESC, i.idea_id DESC
@@ -287,7 +348,7 @@ export function relatedQuery(
   viewer: string | null,
   caps: { perProject: number; perProfessional: number; page: number },
 ): SQL {
-  const block = viewer ? sql`AND ${notBlocked(viewer)}` : sql``;
+  const block = viewer ? sql`AND ${notBlocked(viewer)} AND ${notHidden(viewer)}` : sql``;
   return sql`
     WITH base AS (SELECT * FROM ideas WHERE idea_id = ${id}),
     cand AS (

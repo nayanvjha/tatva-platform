@@ -64,6 +64,8 @@ describe('migrations', () => {
       '0030',
       '0031',
       '0032',
+      '0033',
+      '0034',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });
@@ -116,8 +118,8 @@ describe('seeds', () => {
     // and community Phase 1's `features.community`, `features.studio_foryou`, `features.studio_web` (seed 022),
     // and TC-3's `library.min_long_edge`, `library.import`, `library.two_person` (seed 023),
     // and TC-4b's `features.studio_facets`, `studio.search`, `studio.search.popular`, `studio.facets` (seed 024),
-    // and TC-5b's `studio.rights_line` (seed 025).
-    expect(settingsCount?.n).toBe(72);
+    // and TC-5b's `studio.rights_line` (seed 025), and TC-6a's `limits.interests` (seed 026).
+    expect(settingsCount?.n).toBe(73);
     expect(noticeCount?.n).toBe(3);
     const [categories] = await temp.sql<{ active: number; total: number }[]>`
       SELECT count(*) FILTER (WHERE status = 'active')::int AS active, count(*)::int AS total FROM categories`;
@@ -2933,6 +2935,134 @@ describe('025 studio detail settings (TC-5b)', () => {
                       WHERE key = 'studio.feed'`;
       await temp.sql`UPDATE settings SET value = value || '{"enabled":false}'::jsonb
                       WHERE key = 'studio.rights_line'`;
+    }
+  });
+});
+
+describe('0033 and 0034 member controls (TC-6a, D-TC-91 to D-TC-94)', () => {
+  let n = 0;
+  const member = async () => {
+    n += 1;
+    const [u] = await temp.sql<{ id: string }[]>`
+      INSERT INTO users (phone) VALUES (${`+9190340${String(n).padStart(5, '0')}`}) RETURNING id`;
+    return u!.id;
+  };
+
+  it('appends post to board_item_kind (0033, schema only)', async () => {
+    const rows = await temp.sql<{ v: string }[]>`
+      SELECT unnest(enum_range(NULL::board_item_kind))::text AS v`;
+    expect(rows.map((r) => r.v)).toEqual([
+      'idea',
+      'product',
+      'ai_design',
+      'own_photo',
+      'note',
+      'colour_swatch',
+      'material_swatch',
+      'label',
+      'post',
+    ]);
+  });
+
+  it('adds the two tables to the mirror and the two enums', async () => {
+    expect(schema.ALL_TABLES).toEqual(expect.arrayContaining(['studio_hidden', 'user_interests']));
+    const axes = await temp.sql<
+      { v: string }[]
+    >`SELECT unnest(enum_range(NULL::interest_axis))::text AS v`;
+    expect(axes.map((r) => r.v)).toEqual([
+      'room',
+      'style',
+      'material',
+      'colour_family',
+      'category',
+      'maker',
+    ]);
+    const sources = await temp.sql<{ v: string }[]>`
+      SELECT unnest(enum_range(NULL::interest_source))::text AS v`;
+    expect(sources.map((r) => r.v)).toEqual(['chosen', 'save', 'like', 'follow', 'search']);
+  });
+
+  it('keeps a board description to 280 characters, optional', async () => {
+    const u = await member();
+    const [b] = await temp.sql<{ id: string; description: string | null }[]>`
+      INSERT INTO boards (owner_user_id, name) VALUES (${u}, 'Kitchen') RETURNING id, description`;
+    expect(b!.description).toBeNull();
+    await temp.sql`UPDATE boards SET description = ${'a'.repeat(280)} WHERE id = ${b!.id}`;
+    await expect(
+      temp.sql`UPDATE boards SET description = ${'a'.repeat(281)} WHERE id = ${b!.id}`,
+    ).rejects.toThrow(/boards_description_ck/);
+  });
+
+  it('keeps hide rows to three kinds, one per item, and interests in range', async () => {
+    const u = await member();
+    const item = crypto.randomUUID();
+    await temp.sql`INSERT INTO studio_hidden (user_id, item_kind, item_id) VALUES (${u}, 'design', ${item})`;
+    await expect(
+      temp.sql`INSERT INTO studio_hidden (user_id, item_kind, item_id) VALUES (${u}, 'design', ${item})`,
+    ).rejects.toThrow(/studio_hidden_pkey/);
+    await expect(
+      temp.sql`INSERT INTO studio_hidden (user_id, item_kind, item_id) VALUES (${u}, 'board', ${item})`,
+    ).rejects.toThrow(/studio_hidden_item_kind_check/);
+    await temp.sql`INSERT INTO user_interests (user_id, axis, key, source)
+                   VALUES (${u}, 'material', ${crypto.randomUUID()}, 'chosen')`;
+    for (const weight of [1.5, -1.01]) {
+      await expect(
+        temp.sql`INSERT INTO user_interests (user_id, axis, key, weight, source)
+                 VALUES (${u}, 'colour_family', ${crypto.randomUUID()}, ${weight}, 'chosen')`,
+      ).rejects.toThrow(/user_interests_weight_check/);
+    }
+    await expect(
+      temp.sql`INSERT INTO user_interests (user_id, axis, key, source)
+               VALUES (${u}, 'material', ${'k'.repeat(65)}, 'chosen')`,
+    ).rejects.toThrow(/user_interests_key_ck/);
+    await temp.sql`DELETE FROM users WHERE id = ${u}`;
+    const [left] = await temp.sql<{ h: number; i: number }[]>`
+      SELECT (SELECT count(*)::int FROM studio_hidden WHERE user_id = ${u}) AS h,
+             (SELECT count(*)::int FROM user_interests WHERE user_id = ${u}) AS i`;
+    expect(left).toEqual({ h: 0, i: 0 });
+  });
+
+  it('grants exactly as planned: the app writes its own rows, the worker reads and deletes', async () => {
+    const privileges = ['SELECT', 'INSERT', 'UPDATE', 'DELETE'];
+    const actual: Record<string, Record<string, string>> = {};
+    for (const role of ['tatva_app', 'tatva_admin', 'tatva_worker', 'tatva_ai']) {
+      actual[role] = {};
+      for (const obj of ['studio_hidden', 'user_interests']) {
+        const held: string[] = [];
+        for (const p of privileges) {
+          const [r] = await temp.sql<{ ok: boolean }[]>`
+            SELECT has_table_privilege(${role}, ${obj}, ${p}) AS ok`;
+          if (r!.ok) held.push(p[0]!);
+        }
+        actual[role][obj] = held.join('');
+      }
+    }
+    expect(actual).toEqual({
+      tatva_app: { studio_hidden: 'SID', user_interests: 'SIUD' },
+      tatva_admin: { studio_hidden: '', user_interests: '' },
+      tatva_worker: { studio_hidden: 'SD', user_interests: 'SD' },
+      tatva_ai: { studio_hidden: '', user_interests: '' },
+    });
+  });
+
+  it('seeds limits.interests and the hide bucket (026), keeping staged values', async () => {
+    await seed(temp.sql);
+    const read = async () => {
+      const [i] = await temp.sql<{ value: unknown }[]>`
+        SELECT value FROM settings WHERE key = 'limits.interests'`;
+      const [r] = await temp.sql<{ n: number }[]>`
+        SELECT (value ->> 'studio_hide_per_min')::int AS n FROM settings WHERE key = 'limits.rate'`;
+      return { interests: i!.value, hide: r!.n };
+    };
+    expect(await read()).toEqual({ interests: { materials: 5, colour_families: 5 }, hide: 60 });
+    await temp.sql`UPDATE settings SET value = value || '{"studio_hide_per_min":30}'::jsonb
+                    WHERE key = 'limits.rate'`;
+    try {
+      await seed(temp.sql);
+      expect((await read()).hide).toBe(30);
+    } finally {
+      await temp.sql`UPDATE settings SET value = value || '{"studio_hide_per_min":60}'::jsonb
+                      WHERE key = 'limits.rate'`;
     }
   });
 });

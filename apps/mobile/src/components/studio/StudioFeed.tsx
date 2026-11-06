@@ -6,7 +6,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { track } from '@/lib/analytics';
 import { NetworkError } from '@/lib/api';
+import { useAuth } from '@/lib/auth';
 import { useAppFlags } from '@/lib/boards';
+import { HIDE_TOAST_MS, hideItem, useCanHide } from '@/lib/member-controls';
 import { formatTime } from '@/lib/dates';
 import { ideasApi, tileUri } from '@/lib/ideas';
 import { loadStudioFirstPage, studioApi, studioItemHref, type StudioQuery } from '@/lib/studio';
@@ -15,7 +17,9 @@ import { Button } from '../Button';
 import { FilterChips } from '../canvas/FilterChips';
 import { MasonryGrid, type MasonryItem, type MasonryStatus } from '../canvas/MasonryGrid';
 import { useSaveToBoard } from '../canvas/SaveToBoard';
-import { BottomSheet } from '../Overlays';
+import { MEMBER } from '../community/copy';
+import { TileMenu } from '../community/TileMenu';
+import { BottomSheet, useToast } from '../Overlays';
 import { SearchField } from '../SearchField';
 import { Text } from '../Text';
 import { STUDIO } from './copy';
@@ -44,6 +48,11 @@ export function StudioFeed() {
   const [draftStyles, setDraftStyles] = useState<string[]>([]);
   const [sheet, setSheet] = useState(false);
   const [items, setItems] = useState<StudioFeedItem[]>([]);
+  // TC-6a (D-TC-93): "Not for me" from the tile menu, for a signed-in member while the community is on.
+  const { state: auth } = useAuth();
+  const canHide = useCanHide(auth.kind === 'signed_in');
+  const toast = useToast();
+  const [menuFor, setMenuFor] = useState<string | null>(null);
   const [cursor, setCursor] = useState<string | null>(null);
   const [status, setStatus] = useState<MasonryStatus>('loading');
   const [offline, setOffline] = useState(false);
@@ -204,10 +213,43 @@ export function StudioFeed() {
                   })
               : undefined,
           saved: idea ? saved.has(idea.id) : false,
+          onMore: canHide ? () => setMenuFor(d.id) : undefined,
         });
       }),
-    [items, flags.boards, saveOpen, saved],
+    [items, flags.boards, saveOpen, saved, canHide],
   );
+
+  /** Optimistic removal; "Hidden. Undo" for 6 seconds puts the tile back where it was. */
+  const notForMe = (designId: string) => {
+    const index = items.findIndex((i) => i.design.id === designId);
+    const removed = items[index];
+    if (!removed) return;
+    void hideItem({
+      kind: 'design',
+      id: designId,
+      from: 'studio',
+      screenId: 'ST-01',
+      remove: () => {
+        setItems((cur) => cur.filter((i) => i.design.id !== designId));
+        return () =>
+          setItems((cur) => {
+            if (cur.some((i) => i.design.id === designId)) return cur;
+            const next = [...cur];
+            next.splice(Math.min(index, next.length), 0, removed);
+            return next;
+          });
+      },
+      onFailed: () => toast(MEMBER.couldNotHide),
+    }).then((done) => {
+      if (done) {
+        toast(
+          MEMBER.hidden,
+          { label: MEMBER.undo, onPress: () => void done.undo() },
+          HIDE_TOAST_MS,
+        );
+      }
+    });
+  };
 
   const header = (
     <View style={s.header}>
@@ -319,6 +361,13 @@ export function StudioFeed() {
         </View>
       </BottomSheet>
       {saver.sheet}
+      <TileMenu
+        visible={menuFor !== null}
+        onClose={() => setMenuFor(null)}
+        onNotForMe={() => {
+          if (menuFor) notForMe(menuFor);
+        }}
+      />
     </View>
   );
 }

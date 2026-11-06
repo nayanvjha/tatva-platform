@@ -1244,6 +1244,8 @@ export const boardItemKind = pgEnum('board_item_kind', [
   'colour_swatch',
   'material_swatch',
   'label',
+  /** 0033 (TC-6a, D-TC-91): schema only; the API refuses it until posts exist. */
+  'post',
 ]);
 export const boardShareKind = pgEnum('board_share_kind', ['conversation', 'link']);
 
@@ -1260,6 +1262,8 @@ export const boards = pgTable('boards', {
   privacy: boardPrivacy('privacy').notNull().default('private'),
   madeWithAi: boolean('made_with_ai').notNull().default(false),
   layoutVersion: integer('layout_version').notNull().default(0),
+  /** 0034 (TC-6a, D-TC-92): optional, at most 280 characters, screened for phones and links. */
+  description: text('description'),
   lastEditedAt: tstz('last_edited_at').notNull().defaultNow(),
   createdAt: tstz('created_at').notNull().defaultNow(),
   updatedAt: tstz('updated_at').notNull().defaultNow(),
@@ -1536,6 +1540,8 @@ export const M14_LIBRARY_TABLES = [
 ] as const;
 /** 0032 search aids and facets (Track C Part 4, D-TC-67, D-TC-69); declared at the end of this file. */
 export const M15_SEARCH_TABLES = ['search_chip_pairs', 'file_colour_families'] as const;
+/** 0034 member controls (Track C Part 6a, D-TC-91); declared at the end of this file. */
+export const M16_MEMBER_CONTROL_TABLES = ['studio_hidden', 'user_interests'] as const;
 
 export const designVisibility = pgEnum('design_visibility', ['private', 'link']);
 
@@ -1606,6 +1612,7 @@ export const ALL_TABLES = [
   ...M13_DESIGN_TABLES,
   ...M14_LIBRARY_TABLES,
   ...M15_SEARCH_TABLES,
+  ...M16_MEMBER_CONTROL_TABLES,
 ] as const;
 
 // ---------------------------------------------------------------------------------------------
@@ -1938,4 +1945,54 @@ export const fileColourFamilies = pgTable(
     computedAt: tstz('computed_at').notNull().defaultNow(),
   },
   (t) => [primaryKey({ columns: [t.fileId, t.tagId] })],
+);
+
+// ---------------------------------------------------------------------------------------------
+// 0034 member controls (Track C Part 6a, TC-6a; D-TC-91 to D-TC-94)
+// ---------------------------------------------------------------------------------------------
+
+export const interestAxis = pgEnum('interest_axis', [
+  'room',
+  'style',
+  'material',
+  'colour_family',
+  'category',
+  'maker',
+]);
+export const interestSource = pgEnum('interest_source', [
+  'chosen',
+  'save',
+  'like',
+  'follow',
+  'search',
+]);
+
+/** A member's "Not for me" list: removes named items from their own discovery reads only. */
+export const studioHidden = pgTable(
+  'studio_hidden',
+  {
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    itemKind: text('item_kind').$type<'idea' | 'design' | 'post'>().notNull(),
+    itemId: uuid('item_id').notNull(),
+    createdAt: tstz('created_at').notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.itemKind, t.itemId] })],
+);
+
+/** Chosen interests (materials and colour families in TC-6a; source `chosen`, weight 1). */
+export const userInterests = pgTable(
+  'user_interests',
+  {
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    axis: interestAxis('axis').notNull(),
+    key: text('key').notNull(),
+    weight: real('weight').notNull().default(1),
+    source: interestSource('source').notNull(),
+    updatedAt: tstz('updated_at').notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.axis, t.key, t.source] })],
 );

@@ -28,6 +28,7 @@ import {
   type AddBoardItemResult,
   type BoardCanvasView,
   type BoardDetail,
+  type BoardDetails,
   type BoardExport,
   type CopyBoardResult,
   type SharedBoardCanvas,
@@ -137,6 +138,13 @@ export class BoardsController {
   @Access(READ)
   get(@CurrentUser() actor: UserActor, @Param('id', uuid) id: string): Promise<BoardDetail> {
     return this.boards.get(actor, id);
+  }
+
+  /** TC-6a (D-TC-92): the description on its own route; `BoardDetail` is parsed strictly. */
+  @Get(':id/details')
+  @Access(READ)
+  details(@CurrentUser() actor: UserActor, @Param('id', uuid) id: string): Promise<BoardDetails> {
+    return this.boards.details(actor, id);
   }
 
   @Patch(':id')
@@ -335,6 +343,25 @@ export class SharedBoardsController {
     boardId: string,
   ): Promise<SharedBoardCanvas> {
     return this.canvas.shared(actor, conversationId, boardId);
+  }
+
+  /** TC-6a (D-TC-92): the description for B-06, under the B-06 access rule. */
+  @Get('by-conversation/:conversationId/:boardId/details')
+  @Access(READ)
+  details(
+    @CurrentUser() actor: UserActor,
+    @Param(
+      'conversationId',
+      new ParseUUIDPipe({ exceptionFactory: () => new ApiError('BOARD_SHARE_NOT_FOUND') }),
+    )
+    conversationId: string,
+    @Param(
+      'boardId',
+      new ParseUUIDPipe({ exceptionFactory: () => new ApiError('BOARD_SHARE_NOT_FOUND') }),
+    )
+    boardId: string,
+  ): Promise<BoardDetails> {
+    return this.shares.sharedDetails(actor, conversationId, boardId);
   }
 
   @Get('by-conversation/:conversationId/:boardId')

@@ -200,6 +200,10 @@ async function eraseUser(tx: TransactionSql, userId: string): Promise<void> {
 
   // Step 4: homeowner data.
   await tx`DELETE FROM homeowner_profiles WHERE user_id = ${userId}`;
+  // TC-6a (D-TC-91): the person's "Not for me" list and chosen interests. The user row stays as a
+  // tombstone, so the ON DELETE CASCADE on both tables never fires on its own.
+  await tx`DELETE FROM studio_hidden WHERE user_id = ${userId}`;
+  await tx`DELETE FROM user_interests WHERE user_id = ${userId}`;
   // MB-3 (prompt 04 section 10, D-MB3-10): the person's boards go whole, their items and shares
   // cascading. A `board` card they posted stays with the conversation (messages are KEEP) and reads
   // "No longer shared" without the board name, because its board no longer exists. Ideas on other

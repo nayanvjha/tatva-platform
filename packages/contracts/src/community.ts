@@ -1,3 +1,4 @@
+import { RoomType } from './portfolio';
 import { z } from './zod';
 
 /**
@@ -113,12 +114,14 @@ export type CommunityStatus = z.infer<typeof CommunityStatus>;
 /**
  * The community screen ids registered now (COMMUNITY_UI_UX_SPECIFICATION.md), so later phases take
  * them from one place. The app's `ROUTE_SCREENS` maps a route to its id when the route is built;
- * ST-03 is already built (TC-2); ST-04, the Studio category page, is added by TC-4b (D-TC-68). ADM
+ * ST-03 is already built (TC-2); ST-04, the Studio category page, is added by TC-4b (D-TC-68); ST-05,
+ * Interests, by TC-6a (D-TC-95). ADM
  * ids are web console pages.
  */
 export const COMMUNITY_SCREENS = {
   'ST-03': 'Studio search',
   'ST-04': 'Category page',
+  'ST-05': 'Interests',
   'ST-10': 'New post',
   'ST-11': 'Member profile',
   'ST-12': 'Comments',
@@ -134,3 +137,91 @@ export const COMMUNITY_SCREENS = {
   'ADM-36': 'Studio analytics',
 } as const;
 export type CommunityScreenId = keyof typeof COMMUNITY_SCREENS;
+
+// ---------------------------------------------------------------------------------------------
+// Member controls (Track C Part 6a, TC-6a; D-TC-91 to D-TC-97). While `features.community` is off
+// every route below answers 404 COMMUNITY_DISABLED.
+// ---------------------------------------------------------------------------------------------
+
+/** What a "Not for me" row names (`studio_hidden.item_kind`). `post` waits for Phase 7. */
+export const HiddenItemKind = z.enum(['idea', 'design', 'post']);
+export type HiddenItemKind = z.infer<typeof HiddenItemKind>;
+
+/**
+ * `POST` and `DELETE /studio/designs/{id}/hide`, `POST` and `DELETE /ideas/{id}/hide`: idempotent;
+ * the resulting state. An item the member cannot see answers 404, as its detail does.
+ */
+export const HideResult = z.object({ hidden: z.boolean() }).strict();
+export type HideResult = z.infer<typeof HideResult>;
+
+/** `limits.interests` (seed 026): the most materials and colour families a member may choose. */
+export const InterestsLimitsSetting = z
+  .object({
+    materials: z.number().int().min(0).max(20),
+    colour_families: z.number().int().min(0).max(20),
+  })
+  .strict();
+export type InterestsLimitsSetting = z.infer<typeof InterestsLimitsSetting>;
+
+/** One active tag a member may choose on ST-05 (kind `material` or `colour_family`). */
+export const InterestOption = z
+  .object({ id: z.uuid(), slug: z.string().min(1).max(100), name: z.string().min(1).max(100) })
+  .strict();
+export type InterestOption = z.infer<typeof InterestOption>;
+
+/**
+ * `GET /me/interests` (ST-05): rooms and styles are MB-7's own storage, unchanged; materials and
+ * colour families are `user_interests` rows (source `chosen`). Retired ids drop out on read.
+ */
+export const Interests = z
+  .object({
+    room_types: z.array(RoomType).max(3),
+    style_ids: z.array(z.uuid()).max(3),
+    material_ids: z.array(z.uuid()).max(20),
+    colour_family_ids: z.array(z.uuid()).max(20),
+    limits: z
+      .object({
+        rooms: z.number().int().min(0).max(20),
+        styles: z.number().int().min(0).max(20),
+        materials: z.number().int().min(0).max(20),
+        colour_families: z.number().int().min(0).max(20),
+      })
+      .strict(),
+    options: z
+      .object({
+        materials: z.array(InterestOption).max(200),
+        colour_families: z.array(InterestOption).max(200),
+      })
+      .strict(),
+  })
+  .strict();
+export type Interests = z.infer<typeof Interests>;
+
+/**
+ * `PUT /me/interests`: replaces every axis in one transaction. Over a limit is 422
+ * `INTERESTS_TOO_MANY` (`details { axis, max }`); an unknown or retired id is 422
+ * `INTERESTS_UNKNOWN` (`details { axis, ids }`). Empty lists clear.
+ */
+export const PutInterests = z
+  .object({
+    room_types: z.array(RoomType).max(20),
+    style_ids: z.array(z.uuid()).max(20),
+    material_ids: z.array(z.uuid()).max(20),
+    colour_family_ids: z.array(z.uuid()).max(20),
+  })
+  .strict();
+export type PutInterests = z.infer<typeof PutInterests>;
+
+export const InterestAxisKey = z.enum([
+  'room_types',
+  'style_ids',
+  'material_ids',
+  'colour_family_ids',
+]);
+export type InterestAxisKey = z.infer<typeof InterestAxisKey>;
+export const InterestsTooManyDetails = z
+  .object({ axis: InterestAxisKey, max: z.number().int().min(0) })
+  .strict();
+export const InterestsUnknownDetails = z
+  .object({ axis: InterestAxisKey, ids: z.array(z.uuid()).min(1).max(20) })
+  .strict();

@@ -5,6 +5,7 @@ import type {
   AddBoardItemResult,
   BoardCard,
   BoardDetail,
+  BoardDetails,
   BoardItem,
   BoardItemKind,
   BoardLimits,
@@ -17,7 +18,7 @@ import type {
   UpdateBoard,
   UpdateBoardItem,
 } from '@tatva/contracts';
-import { validateBoardName } from '@tatva/core';
+import { screenText, validateBoardName } from '@tatva/core';
 import { blockedBetweenSql, imagePublicSql, type schema } from '@tatva/db';
 import type { Storage } from '@tatva/storage';
 import { sql } from 'drizzle-orm';
@@ -41,6 +42,7 @@ import {
   toCard,
   toItem,
   type BoardRow,
+  readDetails,
 } from './views';
 
 const PAGE = 20;
@@ -350,8 +352,12 @@ export class BoardsService {
   async update(actor: UserActor, id: string, body: UpdateBoard): Promise<BoardDetail> {
     await this.access.assertOn();
     const me = actor.userId;
+    const description = this.checkedDescription(body.description);
     return this.db.transaction(async (tx) => {
       await this.access.owned(tx, me, id, true);
+      if (description !== undefined) {
+        await tx.execute(sql`UPDATE boards SET description = ${description} WHERE id = ${id}`);
+      }
       if (body.name !== undefined) {
         await tx.execute(
           sql`UPDATE boards SET name = ${this.checkedName(body.name)} WHERE id = ${id}`,
@@ -391,6 +397,24 @@ export class BoardsService {
       await tx.execute(sql`
         UPDATE board_shares SET revoked_at = now() WHERE board_id = ${id} AND revoked_at IS NULL`);
     });
+  }
+
+  /**
+   * TC-6a (D-TC-92): the board description, trimmed by the contract; empty clears it. A phone number
+   * or a link holds it with 422 BLOCKED_TEXT, and neither the text nor the reason is echoed or logged.
+   */
+  private checkedDescription(value: string | null | undefined): string | null | undefined {
+    if (value === undefined) return undefined;
+    if (value === null || value.length === 0) return null;
+    if (screenText(value) !== null) throw new ApiError('BLOCKED_TEXT');
+    return value;
+  }
+
+  /** `GET /boards/{id}/details` (B-02, B-03): the owner's board description (D-TC-92). */
+  async details(actor: UserActor, id: string): Promise<BoardDetails> {
+    await this.access.assertOn();
+    const board = await this.access.owned(this.db, actor.userId, id);
+    return readDetails(this.db, board.id);
   }
 
   private checkedName(name: string): string {
@@ -622,7 +646,8 @@ export class BoardsService {
         tx,
         { userId: actor.userId, role: actor.activeRole },
         'board_item_removed',
-        { board_id: boardId, kind: removed.kind },
+        // A `post` row cannot exist: WRITABLE refuses the kind until posts ship (D-TC-91).
+        { board_id: boardId, kind: removed.kind as Exclude<BoardItemKind, 'post'> },
       );
     });
   }

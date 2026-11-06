@@ -160,6 +160,9 @@ const ADDITIONS = new Set([
   'studio_facet_applied',
   // Track C Part 5 (TC-5b, D-TC-85).
   'studio_carousel_swiped',
+  // Track C Part 6a (TC-6a, D-TC-97).
+  'studio_hidden_undo',
+  'interests_saved',
 ]);
 
 const registered = [...CLIENT_EVENT_NAMES, ...SERVER_EVENT_NAMES] as string[];

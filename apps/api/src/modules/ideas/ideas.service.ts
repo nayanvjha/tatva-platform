@@ -21,14 +21,17 @@ import { colourFamilies } from '../boards/views';
 import { familyName, hexToLab } from '../boards/palette';
 import { publicImageVersion, servedVariant, type PublicVariant } from '../discovery/image-version';
 import { CanvasPreferencesService } from '../homeowner/canvas-preferences.service';
+import { InterestsService } from '../homeowner/interests.service';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
 import {
   detailQuery,
   FEED_WORK_MEM,
   feedQuery,
+  seedVisibleQuery,
   stylesActiveQuery,
   type FeedPosition,
+  type FeedScopeWithInterests,
   type IdeaFilters,
   type IdeaRow,
 } from './ideas.query';
@@ -74,6 +77,7 @@ export class IdeasService {
     @Inject(ENV) private readonly env: Env,
     private readonly settings: SettingsService,
     private readonly prefs: CanvasPreferencesService,
+    private readonly interests: InterestsService,
     private readonly events: ServerEventsService,
   ) {
     this.cursorKey = env.DISCOVERY_CURSOR_KEY
@@ -121,14 +125,24 @@ export class IdeasService {
     const viewer = actor?.kind === 'user' ? actor.userId : null;
     // MB-7 (prompt 08 section 5.2): preferences only when the app asks for them, only for a
     // homeowner, only while `features.canvas_prefs` is on (scopeFor returns null when it is off).
-    const scope: FeedScope | null =
-      query.prefs === '1' && actor?.kind === 'user' && actor.activeRole === 'homeowner'
-        ? await this.prefs.scopeFor(actor.userId)
-        : null;
+    // TC-6a (D-TC-94): `prefs=2` adds the chosen materials and colour families (ST-05), only while
+    // `features.community` is on (InterestsService.scopeFor returns null when it is off).
+    const homeowner =
+      actor?.kind === 'user' && actor.activeRole === 'homeowner' ? actor.userId : null;
+    const scope: FeedScopeWithInterests | null = !homeowner
+      ? null
+      : query.prefs === '1'
+        ? await this.prefs.scopeFor(homeowner)
+        : query.prefs === '2'
+          ? await this.interests.scopeFor(homeowner)
+          : null;
     // The cursor is bound to the normalised filters and to the scope that produced the page, so a
     // cursor from one scope cannot continue another. A page that widened is bound to its own
     // "widened from" input, so later pages continue the whole feed and never widen again.
-    const hashFor = (applied: FeedScope | null, widenedFrom: FeedScope | null = null) =>
+    const hashFor = (
+      applied: FeedScopeWithInterests | null,
+      widenedFrom: FeedScopeWithInterests | null = null,
+    ) =>
       inputHash({
         scope: opts.scope,
         ...(opts.studioCategory ? { studio_category: opts.studioCategory } : {}),
@@ -162,7 +176,7 @@ export class IdeasService {
       depth = typeof d === 'number' ? d : 1;
     }
     const limit = query.limit ?? feed.page_size;
-    const run = (s: FeedScope | null) =>
+    const run = (s: FeedScopeWithInterests | null) =>
       this.db.db.transaction(async (tx) => {
         await tx.execute(FEED_WORK_MEM);
         return (await tx.execute(
@@ -218,8 +232,19 @@ export class IdeasService {
       meta: {
         thin_supply: thin,
         styles_active: active?.active === true && !thin,
-        scope,
+        scope: publicScope(scope),
         widened,
+        // Only for `prefs=2`, so builds that parse this shape strictly never see the key (D-FO-06).
+        ...(query.prefs === '2'
+          ? {
+              interests: scope?.interests
+                ? {
+                    material_ids: [...scope.interests.material_ids],
+                    colour_family_ids: [...scope.interests.colour_family_ids],
+                  }
+                : null,
+            }
+          : {}),
       },
     };
   }
@@ -235,6 +260,17 @@ export class IdeasService {
     const who: ServerEventActor =
       actor?.kind === 'user' ? { userId: actor.userId, role: actor.activeRole } : { guest: true };
     await this.db.db.transaction((tx) => this.events.write(tx, who, 'idea_impression', props));
+  }
+
+  /**
+   * TC-6a (D-TC-93): 404 `IDEA_NOT_FOUND` unless the viewer may open this idea (eligible and not
+   * blocked either way), as C-02 decides; used by "Not for me".
+   */
+  async assertVisible(actor: Actor | undefined, id: string): Promise<void> {
+    await this.assertOn('IDEA_NOT_FOUND');
+    const viewer = actor?.kind === 'user' ? actor.userId : null;
+    const [row] = (await this.db.db.execute(seedVisibleQuery(id, viewer))) as unknown as unknown[];
+    if (!row) throw new ApiError('IDEA_NOT_FOUND');
   }
 
   async detail(actor: Actor | undefined, id: string): Promise<IdeaDetail> {
@@ -315,4 +351,14 @@ export class IdeasService {
       alt: `${room} by ${r.pro_name}`,
     };
   }
+}
+
+/**
+ * The MB-7 part of a scope as `meta.scope` carries it (rooms and styles only; FeedScope is strict).
+ * A `prefs=2` scope with only materials or colours has no rooms or styles, so it reads as null.
+ */
+function publicScope(scope: FeedScopeWithInterests | null): FeedScope | null {
+  if (!scope) return null;
+  if (scope.room_types.length === 0 && scope.style_ids.length === 0) return null;
+  return { room_types: [...scope.room_types], style_ids: [...scope.style_ids] };
 }

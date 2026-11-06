@@ -48,6 +48,8 @@ export const BoardItemKind = z.enum([
   'colour_swatch',
   'material_swatch',
   'label',
+  /** TC-6a (0033, D-TC-91): reserved for saved member posts; refused until posts exist. */
+  'post',
 ]);
 export type BoardItemKind = z.infer<typeof BoardItemKind>;
 /** The kinds MB-3 accepts; the others answer 422 BOARD_ITEM_KIND_UNAVAILABLE. */
@@ -185,6 +187,11 @@ export const UpdateBoard = z
     name: BoardName.optional(),
     room_type: RoomType.nullable().optional(),
     cover_item_id: id.nullable().optional(),
+    /**
+     * TC-6a (D-TC-92): at most 280 characters; empty or null clears it. Phone numbers and links are
+     * refused with 422 BLOCKED_TEXT (the text is never echoed). Read through `GET /boards/{id}/details`.
+     */
+    description: z.string().trim().max(280).nullable().optional(),
   })
   .strict();
 export type UpdateBoard = z.infer<typeof UpdateBoard>;
@@ -199,6 +206,7 @@ export const AddBoardItem = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('own_photo') }).passthrough(),
   z.object({ kind: z.literal('material_swatch') }).passthrough(),
   z.object({ kind: z.literal('label') }).passthrough(),
+  z.object({ kind: z.literal('post') }).passthrough(),
 ]);
 export type AddBoardItem = z.infer<typeof AddBoardItem>;
 
@@ -309,3 +317,14 @@ export const BoardShareTargetDetails = z
     ]),
   })
   .strict();
+
+/**
+ * TC-6a (D-TC-92): `GET /boards/{id}/details` (owner, B-02 and B-03) and
+ * `GET /shared-boards/by-conversation/{conversationId}/{boardId}/details` (recipient, B-06, the B-06
+ * access rule). A new route because `BoardDetail` and `SharedBoardDetail` are parsed strictly by
+ * installed builds (D-FO-06); those shapes are unchanged.
+ */
+export const BoardDetails = z
+  .object({ board_id: id, description: z.string().min(1).max(280).nullable() })
+  .strict();
+export type BoardDetails = z.infer<typeof BoardDetails>;
