@@ -99,3 +99,62 @@ Timing figures change from run to run and are not pinned; every other score is p
 - Requirement satisfaction, conflict detection (T9, T10), code-check precision and recall, quantity accuracy, budget deviation, visual quality and multi-view consistency are listed as "not scored: needs reviewer". `missing_brief_items` is shown for the reviewer only.
 - adaptRoom takes no brief items, so the T9 brief is recorded but not passed to the engine.
 - The exports were checked by readers written in the tests, not yet opened in LibreCAD, QCAD or a glTF viewer.
+
+## For phase TB10.2
+
+Contracts and API. Commit `f62907e` on `track-b/tb10-bench-exports`. No migration, no seed, no new dependency. Contracts version and CHANGELOG heading not changed (set at merge, D-TB-96; the CHANGELOG has no Unreleased section). Nothing pushed.
+
+### Route and shape
+
+`GET /api/v1/design/projects/:id/export?format=dxf|glb`: READ access (session, active or suspended), L-DESIGN rate limit (`limits.rate.design_write_per_min`, 60 per member per minute; each call builds a file), owner only.
+
+`DesignExport` (strict): `format` (`dxf` or `glb`), `filename` (slug of the project title plus `.dxf` or `.glb`, lower-case letters, digits and hyphens, at most 50 characters before the extension, `design` when nothing is left), `content_type` (`application/dxf` or `model/gltf-binary`), `bytes` (decoded length), `data_base64`, `units` (`mm` for DXF, `m` for glTF), `estimated_count` (`estimatedMeasurementCount` of the scene), `engine` (`ENGINE`, `tatva-design-validator-2`), `generated_at`. Also `DesignExportFormat` and `DesignExportQuery` (strict `{format}`).
+
+The file is always made from the stored scene's v2 upgrade, whatever `x-tatva-scene-versions` says (the file is not a scene on the wire). Nothing is stored.
+
+### Errors
+
+| Case | Answer |
+|---|---|
+| Format missing, unknown, or upper case | 400 `VALIDATION_FAILED` (ZodPipe on the query) |
+| Another member's project, or no such project | 404 `DESIGN_PROJECT_NOT_FOUND` (same as `GET projects/:id`) |
+| `features.design_studio` off | 404 `NOT_FOUND`, as every design route but status (D-TB-93: no new switch) |
+| Project at version 0 (no room yet) | 422 `DESIGN_ROOM_REQUIRED` (as adapt and bench-options) |
+| Signed out | 401 |
+
+### Files
+
+| File | Change |
+|---|---|
+| `packages/contracts/src/design.ts` | `DesignExportFormat`, `DesignExportQuery`, `DesignExport` |
+| `packages/contracts/src/openapi/design.ts`, `openapi/tatva-api.generated.json` | `exportDesign` path and the `DesignExport` schema; regenerated with `pnpm --filter @tatva/contracts openapi` (only additions) |
+| `packages/contracts/src/contracts.test.ts` | path list gains `/design/projects/{id}/export` |
+| `apps/api/src/modules/design/design.controller.ts`, `design.service.ts` | route, `exportScene`, `exportFilename` |
+| `apps/api/test/route-coverage.test.ts` | inventory gains `GET /api/v1/design/projects/:id/export session` |
+| `apps/api/test/design-export.e2e.test.ts` | new, 7 tests |
+
+### Tests
+
+`design-export.e2e` 7 new, all pass against the local database: DXF decodes, file name from the title, DIMS text holds 3600 and 4200, ends with EOF; GLB header and chunks are valid and POSITION bounds are 3.6 x 2.9 x 4.2 m; a photo-estimate room gives `estimated_count` 4 (width, depth, ceiling, door) and "3600 est."; a tape room 0; a v1 save and a v2 save of its upgrade give identical bytes for both formats, with and without the v2 header; another member 404; version 0 is 422; signed out 401; `pdf`, `DXF`, empty and missing format 400; switch off 404 with the same code as `GET projects/:id`. Also run and passing: design, design-v2, design-bench, design-assistant e2e, route-coverage, rate-limit-coverage, conventions (76 tests). Contracts 220 tests before and after (one list edited). Contracts and api typecheck and lint clean; prettier check clean on touched files.
+
+## For phase TB10.3
+
+App. Commit `0ad5c7b`. No analytics events (D-AID-17). Not run on a phone or simulator.
+
+### What it does
+
+- `lib/design.ts`: `designApi.exportDesign(id, format)` and `exportDesign(id, format)`, parsed with `DesignExport`.
+- `components/design/ExportSheet.tsx` (new): BottomSheet "Export" with rows "Plan drawing (DXF)" and "3D model (glTF)" and the line "Opens in free CAD and 3D viewers. Sizes marked est. are estimates." A row calls the API, writes `data_base64` to `Paths.cache/<filename>` with expo-file-system `File` (`write(..., { encoding: 'base64' })`), calls `Sharing.shareAsync` with `application/dxf` (UTI `com.autodesk.dxf`) or `model/gltf-binary` (UTI `org.khronos.gltf.binary`), then deletes the cache copy, as PresentScreen does. The pressed row shows "Preparing the file" and a spinner and both rows are off while busy. An error closes the sheet and shows the toast "The file could not be made. Try again." Offline both rows are off with "Connect to export." (`useOffline`; the global offline strip still shows). With unsaved edits the sheet says the file comes from the last saved version.
+- `DesignEditor.tsx`: an "Export" chip in the plan tools row (testID `design-export`) beside "Talk it through".
+- `copy.ts`: DS export lines; the hints, the saved-only line and the failure line are PROPOSED (no design sheet draws them).
+- `components/Display.tsx`: `ListRow` takes an optional `testID` (needed for `export-dxf` and `export-glb`).
+
+### Tests
+
+`design-tb10-screens.test.tsx` 6 new: sheet opens with both rows and the line; DXF calls `?format=dxf`, writes base64 and shares with `application/dxf`, cache copy removed; glTF likewise with `model/gltf-binary`; busy row; API error toast and no share; offline rows off, no call. Design screen suites (design-screens, tb7, tb8, tb9, ai-design-link) and a4-present: 68 tests before, 74 with the new file, all pass. Mobile typecheck, token lint and eslint clean; prettier check clean on touched files.
+
+### Readings and limits
+
+- The UTIs are the common ones for DXF and glTF binary; whether iOS offers a viewer for each depends on the apps installed. To check on the phone walk.
+- The chip sits in the plan view's tools row only (the 3D tab has no tools row).
+- Files were not yet opened in LibreCAD, QCAD or a glTF viewer.
