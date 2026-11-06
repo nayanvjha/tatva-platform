@@ -44,9 +44,9 @@ if (process.argv[2] === 'styles') {
   const SECONDS = Number(process.argv[4] ?? 60);
   const CLIENTS = Number(process.argv[5] ?? 20);
   const sql = postgres(url, { max: CLIENTS });
-  const cats = (await sql`SELECT slug::text AS slug FROM studio_categories WHERE status = 'active'`).map(
-    (r) => r.slug,
-  );
+  const cats = (
+    await sql`SELECT slug::text AS slug FROM studio_categories WHERE status = 'active'`
+  ).map((r) => r.slug);
   const times = { style_counts: [] };
   const errors = { style_counts: 0 };
   const end = Date.now() + SECONDS * 1000;
@@ -64,7 +64,9 @@ if (process.argv[2] === 'styles') {
     }),
   );
   await sql.end();
-  console.log(JSON.stringify({ clients: CLIENTS, seconds: SECONDS, ...summary(times, errors) }, null, 2));
+  console.log(
+    JSON.stringify({ clients: CLIENTS, seconds: SECONDS, ...summary(times, errors) }, null, 2),
+  );
   process.exit(0);
 }
 
@@ -106,7 +108,11 @@ function request() {
   const r = Math.random();
   const find = (body) => ({
     url: `${BASE}/studio/find`,
-    init: { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) },
+    init: {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    },
   });
   if (r < 0.2) {
     const v = Math.random();
@@ -128,7 +134,10 @@ function request() {
   }
   if (r < 0.65) return ['find_people', find({ q: pick(people), scope: 'people' })];
   if (r < 0.85) {
-    return ['suggest', { url: `${BASE}/studio/search/suggest?q=${encodeURIComponent(pick(prefixes))}` }];
+    return [
+      'suggest',
+      { url: `${BASE}/studio/search/suggest?q=${encodeURIComponent(pick(prefixes))}` },
+    ];
   }
   return ['category', { url: `${BASE}/studio/feed?category=${pick(cats)}` }];
 }

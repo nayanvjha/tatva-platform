@@ -47,11 +47,23 @@ const find = (filters, text, facets = null) =>
 const living = { ...none, rooms: ['living'] };
 const cases = [
   ['find chip-only (room living, widened)', find(living, ''), false],
-  ['find chip-only (room living + style japandi; library branch off)', q.studioFindQuery({ ...living, styles: ['japandi'] }, null, null, '', null, 20, null), false],
+  [
+    'find chip-only (room living + style japandi; library branch off)',
+    q.studioFindQuery({ ...living, styles: ['japandi'] }, null, null, '', null, 20, null),
+    false,
+  ],
   ['find text ("warm wooden")', find(none, 'warm wooden'), true],
   ['find text ("teak")', find(none, 'teak'), true],
-  ['find chips + material facet (room living, material oak)', find(living, '', materialFacet), false],
-  ['find chips + derived colour facet (room living, colour beige, measured share >= floor)', find(living, '', colourFacet), false],
+  [
+    'find chips + material facet (room living, material oak)',
+    find(living, '', materialFacet),
+    false,
+  ],
+  [
+    'find chips + derived colour facet (room living, colour beige, measured share >= floor)',
+    find(living, '', colourFacet),
+    false,
+  ],
   [
     'GET /studio/feed?category=pooja-corners (page query)',
     q.studioMixedPageQuery(
@@ -93,5 +105,10 @@ await run(
   [oak],
   false,
 );
-await run('ST-04 style counts, capped (pooja-corners, not shipped unless under 50 ms p95)', styleCountsQuery, ['pooja-corners'], false);
+await run(
+  'ST-04 style counts, capped (pooja-corners, not shipped unless under 50 ms p95)',
+  styleCountsQuery,
+  ['pooja-corners'],
+  false,
+);
 await sql.end();
