@@ -22,6 +22,7 @@ export const STAGING_AI_CAPABILITIES: readonly string[] = [
   'design_brief',
   'room_redesign',
   'moodboard',
+  'design_assistant',
 ];
 
 const FAKE = 'fake';
