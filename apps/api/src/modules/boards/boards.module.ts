@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ConversationsModule } from '../conversations/conversations.module';
+import { LibraryModule } from '../library/library.module';
 import { BoardAccess } from './board-access';
 import { BoardsController, SharedBoardsController } from './boards.controller';
 import { BoardsService } from './boards.service';
@@ -12,7 +13,7 @@ import { SharesService } from './shares.service';
  * conversation. Depends on conversations, never the reverse (prompt 04 section 7).
  */
 @Module({
-  imports: [ConversationsModule],
+  imports: [ConversationsModule, LibraryModule],
   controllers: [BoardsController, SharedBoardsController],
   providers: [BoardAccess, BoardsService, SharesService, CanvasService, ExportsService],
   exports: [BoardsService],

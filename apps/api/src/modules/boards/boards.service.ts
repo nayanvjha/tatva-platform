@@ -6,6 +6,7 @@ import type {
   BoardCard,
   BoardDetail,
   BoardDetails,
+  BoardExtras,
   BoardItem,
   BoardItemKind,
   BoardLimits,
@@ -30,6 +31,7 @@ import { IdempotencyService } from '../../common/idempotency/idempotency.service
 import { decodeCursor, encodeCursor, inputHash } from '../../common/pagination/cursor';
 import { ENV, type Env } from '../../config/env';
 import { STORAGE } from '../../infra/infra.module';
+import { LibraryReader } from '../library/library-reader';
 import type { Runner } from '../conversations/conversation-views';
 import { BoardAccess } from './board-access';
 import {
@@ -43,10 +45,11 @@ import {
   toItem,
   type BoardRow,
   readDetails,
+  readExtras,
 } from './views';
 
 const PAGE = 20;
-const WRITABLE = new Set(['idea', 'note', 'colour_swatch']);
+const WRITABLE = new Set(['idea', 'note', 'colour_swatch', 'library_design']);
 
 interface ImageSource {
   portfolio_image_id: string;
@@ -69,6 +72,7 @@ export class BoardsService {
     private readonly access: BoardAccess,
     private readonly idempotency: IdempotencyService,
     private readonly events: ServerEventsService,
+    private readonly library: LibraryReader,
     @Inject(STORAGE) private readonly storage: Storage,
     @Inject(ENV) env: Env,
   ) {
@@ -196,12 +200,18 @@ export class BoardsService {
     return last ? { board_id: last.id, reason: 'last_used' } : { board_id: null, reason: 'none' };
   }
 
-  async savedIn(actor: UserActor, portfolioImageId: string): Promise<SavedIn> {
+  async savedIn(
+    actor: UserActor,
+    source: { portfolio_image_id?: string; library_design_id?: string },
+  ): Promise<SavedIn> {
     await this.access.assertOn();
+    // TC-15 (D-EV-02): a library design by its design id, under the same rule as a photo.
+    const match = source.library_design_id
+      ? sql`i.studio_design_id = ${source.library_design_id}`
+      : sql`i.portfolio_image_id = ${source.portfolio_image_id!}`;
     const rows = (await this.db.execute(sql`
       SELECT b.id FROM boards b JOIN board_items i ON i.board_id = b.id
-       WHERE b.owner_user_id = ${actor.userId} AND b.deleted_at IS NULL
-         AND i.portfolio_image_id = ${portfolioImageId}
+       WHERE b.owner_user_id = ${actor.userId} AND b.deleted_at IS NULL AND ${match}
        ORDER BY b.last_edited_at DESC, b.id DESC`)) as unknown as { id: string }[];
     return { board_ids: rows.map((r) => r.id) };
   }
@@ -410,6 +420,24 @@ export class BoardsService {
     return value;
   }
 
+  /** `GET /boards/{id}/extras` (B-02): library designs and item notes (TC-15, D-EV-02, D-EV-04). */
+  async extras(actor: UserActor, id: string): Promise<BoardExtras> {
+    await this.access.assertOn();
+    const board = await this.access.owned(this.db, actor.userId, id);
+    return readExtras(this.db, board.id, (ids) => this.library.designs(ids));
+  }
+
+  /**
+   * TC-15 (D-EV-04): an item note, trimmed by the contract; empty or null clears it. A phone
+   * number or a link is 422 BLOCKED_TEXT, the board description's rule (D-TC-92).
+   */
+  private checkedItemNote(value: string | null | undefined): string | null | undefined {
+    if (value === undefined) return undefined;
+    if (value === null || value.length === 0) return null;
+    if (screenText(value) !== null) throw new ApiError('BLOCKED_TEXT');
+    return value;
+  }
+
   /** `GET /boards/{id}/details` (B-02, B-03): the owner's board description (D-TC-92). */
   async details(actor: UserActor, id: string): Promise<BoardDetails> {
     await this.access.assertOn();
@@ -477,9 +505,16 @@ export class BoardsService {
     }
   }
 
-  private async existing(tx: Tx, me: string, boardId: string, imageId: string) {
+  private async existing(
+    tx: Tx,
+    me: string,
+    boardId: string,
+    imageId: string,
+    column: 'portfolio_image_id' | 'studio_design_id' = 'portfolio_image_id',
+  ) {
     const [dup] = (await tx.execute(sql`
-      SELECT id FROM board_items WHERE board_id = ${boardId} AND portfolio_image_id = ${imageId}`)) as unknown as {
+      SELECT id FROM board_items
+       WHERE board_id = ${boardId} AND ${sql.raw(column)} = ${imageId}`)) as unknown as {
       id: string;
     }[];
     if (!dup) return null;
@@ -521,6 +556,23 @@ export class BoardsService {
             };
             insert = sql`INSERT INTO board_items (board_id, kind, portfolio_image_id, snapshot, sort_order, added_by_user_id)
               VALUES (${boardId}, 'idea', ${src.portfolio_image_id}, ${JSON.stringify(snapshot)}::jsonb, ${sort}, ${me})`;
+          } else if (body.kind === 'library_design') {
+            // TC-15 (D-EV-02): only while the design passes the one library rule (D-TC-47).
+            const design = (await this.library.designs([body.design_id])).get(body.design_id);
+            if (!design) throw new ApiError('BOARD_ITEM_SOURCE_UNAVAILABLE');
+            const dup = await this.existing(tx, me, boardId, design.id, 'studio_design_id');
+            if (dup) throw new ApiError('BOARD_ITEM_EXISTS', { item: dup });
+            const suggestion = await this.suggestion(actor, design.room ?? undefined);
+            suggested = suggestion.board_id === board.id;
+            snapshot = {
+              title: design.title.slice(0, 80),
+              professional_name: design.source_name.slice(0, 80),
+              placeholder_hash: design.image.placeholder_hash,
+              w: design.image.width,
+              h: design.image.height,
+            };
+            insert = sql`INSERT INTO board_items (board_id, kind, studio_design_id, snapshot, sort_order, added_by_user_id)
+              VALUES (${boardId}, 'library_design', ${design.id}, ${JSON.stringify(snapshot)}::jsonb, ${sort}, ${me})`;
           } else if (body.kind === 'note') {
             await this.noteLength(body.note_text);
             insert = sql`INSERT INTO board_items (board_id, kind, note_text, sort_order, added_by_user_id)
@@ -586,16 +638,27 @@ export class BoardsService {
   ): Promise<BoardItem> {
     await this.access.assertOn();
     const me = actor.userId;
+    const itemNote = this.checkedItemNote(body.item_note);
     return this.db.transaction(async (tx) => {
       await this.access.owned(tx, me, boardId, true);
       const [item] = (await tx.execute(sql`
-        SELECT id, kind, portfolio_image_id FROM board_items
+        SELECT id, kind, portfolio_image_id, studio_design_id FROM board_items
          WHERE id = ${itemId} AND board_id = ${boardId} FOR UPDATE`)) as unknown as {
         id: string;
         kind: string;
         portfolio_image_id: string | null;
+        studio_design_id: string | null;
       }[];
       if (!item) throw new ApiError('NOT_FOUND');
+      if (itemNote !== undefined) {
+        await tx.execute(sql`UPDATE board_items SET item_note = ${itemNote} WHERE id = ${itemId}`);
+        // D-A3-19: the kind and whether a note is left, never the text.
+        await this.events.write(tx, { userId: me, role: actor.activeRole }, 'board_item_noted', {
+          board_id: boardId,
+          kind: item.kind as Exclude<BoardItemKind, 'post'>,
+          has_note: itemNote !== null,
+        });
+      }
       if (body.note_text !== undefined) {
         if (item.kind !== 'note') {
           throw new ApiError('VALIDATION_FAILED', { field: 'note_text', rule: 'not_a_note' });
@@ -612,6 +675,16 @@ export class BoardsService {
         await this.access.owned(tx, me, target, true);
         if (item.portfolio_image_id) {
           const dup = await this.existing(tx, me, target, item.portfolio_image_id);
+          if (dup) throw new ApiError('BOARD_ITEM_EXISTS', { item: dup });
+        }
+        if (item.studio_design_id) {
+          const dup = await this.existing(
+            tx,
+            me,
+            target,
+            item.studio_design_id,
+            'studio_design_id',
+          );
           if (dup) throw new ApiError('BOARD_ITEM_EXISTS', { item: dup });
         }
         const c = await this.checkLimits(tx, target, item.kind);

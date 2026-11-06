@@ -9569,7 +9569,8 @@
                     "colour_swatch",
                     "material_swatch",
                     "label",
-                    "post"
+                    "post",
+                    "library_design"
                   ]
                 },
                 "state": {
@@ -10018,7 +10019,8 @@
                     "colour_swatch",
                     "material_swatch",
                     "label",
-                    "post"
+                    "post",
+                    "library_design"
                   ]
                 },
                 "state": {
@@ -10298,7 +10300,8 @@
                   "colour_swatch",
                   "material_swatch",
                   "label",
-                  "post"
+                  "post",
+                  "library_design"
                 ]
               },
               "state": {
@@ -10529,7 +10532,8 @@
               "colour_swatch",
               "material_swatch",
               "label",
-              "post"
+              "post",
+              "library_design"
             ]
           },
           "state": {
@@ -11172,7 +11176,8 @@
                     "colour_swatch",
                     "material_swatch",
                     "label",
-                    "post"
+                    "post",
+                    "library_design"
                   ]
                 },
                 "state": {
@@ -11682,7 +11687,8 @@
                     "colour_swatch",
                     "material_swatch",
                     "label",
-                    "post"
+                    "post",
+                    "library_design"
                   ]
                 },
                 "state": {
@@ -12032,6 +12038,316 @@
         "required": [
           "board_id",
           "description"
+        ],
+        "additionalProperties": false
+      },
+      "BoardExtras": {
+        "type": "object",
+        "properties": {
+          "board_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "library_items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "board_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "library_design"
+                  ]
+                },
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "ok",
+                    "unavailable"
+                  ]
+                },
+                "sort_order": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "design": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "title": {
+                      "type": "string",
+                      "minLength": 3,
+                      "maxLength": 80
+                    },
+                    "summary": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "maxLength": 280
+                    },
+                    "category": {
+                      "type": "object",
+                      "properties": {
+                        "slug": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "slug",
+                        "name"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "is_seed": {
+                      "type": "boolean"
+                    },
+                    "published_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "label": {
+                      "type": "string",
+                      "enum": [
+                        "licensed",
+                        "product_photo",
+                        "tatva_editorial"
+                      ]
+                    },
+                    "source_name": {
+                      "type": "string"
+                    },
+                    "attribution": {
+                      "type": "object",
+                      "properties": {
+                        "text": {
+                          "type": "string"
+                        },
+                        "url": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "uri"
+                        }
+                      },
+                      "required": [
+                        "text",
+                        "url"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "room": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "living",
+                        "bedroom",
+                        "master_bedroom",
+                        "kids_bedroom",
+                        "kitchen",
+                        "dining",
+                        "bathroom",
+                        "balcony",
+                        "study",
+                        "pooja",
+                        "foyer",
+                        "utility",
+                        "other",
+                        null
+                      ]
+                    },
+                    "image": {
+                      "type": "object",
+                      "properties": {
+                        "file_id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "display": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "thumb": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "w400": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "w800": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "width": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "exclusiveMinimum": 0
+                        },
+                        "height": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "exclusiveMinimum": 0
+                        },
+                        "placeholder_hash": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "alt": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "file_id",
+                        "display",
+                        "thumb",
+                        "w400",
+                        "w800",
+                        "width",
+                        "height",
+                        "placeholder_hash",
+                        "alt"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "title",
+                    "summary",
+                    "category",
+                    "is_seed",
+                    "published_at",
+                    "label",
+                    "source_name",
+                    "attribution",
+                    "room",
+                    "image"
+                  ],
+                  "additionalProperties": false
+                },
+                "snapshot": {
+                  "type": "object",
+                  "properties": {
+                    "title": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "maxLength": 80
+                    },
+                    "professional_name": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "maxLength": 80
+                    },
+                    "placeholder_hash": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "w": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "h": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "title",
+                    "professional_name",
+                    "placeholder_hash",
+                    "w",
+                    "h"
+                  ],
+                  "additionalProperties": false
+                },
+                "created_at": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              },
+              "required": [
+                "id",
+                "board_id",
+                "kind",
+                "state",
+                "sort_order",
+                "design",
+                "snapshot",
+                "created_at"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "notes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "item_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "note": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 280
+                }
+              },
+              "required": [
+                "item_id",
+                "note"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "board_id",
+          "library_items",
+          "notes"
         ],
         "additionalProperties": false
       },
@@ -14532,7 +14848,8 @@
                         "portfolio_project",
                         "portfolio_image",
                         "board",
-                        "ai_output"
+                        "ai_output",
+                        "library_design"
                       ]
                     },
                     "target_id": {
@@ -15234,6 +15551,65 @@
                   "output_id",
                   "capability",
                   "provenance"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "library_design"
+                    ]
+                  },
+                  "design_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "asset_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "source_name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "licence_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "file_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "status": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type",
+                  "design_id",
+                  "asset_id",
+                  "title",
+                  "source_name",
+                  "licence_id",
+                  "file_id",
+                  "status"
                 ],
                 "additionalProperties": false
               }
@@ -35864,7 +36240,8 @@
                       "portfolio_project",
                       "portfolio_image",
                       "board",
-                      "ai_output"
+                      "ai_output",
+                      "library_design"
                     ]
                   },
                   "target_id": {
@@ -37221,8 +37598,17 @@
               "type": "string",
               "format": "uuid"
             },
-            "required": true,
+            "required": false,
             "name": "portfolio_image_id",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": false,
+            "name": "library_design_id",
             "in": "query"
           }
         ],
@@ -37858,6 +38244,26 @@
                       "kind": {
                         "type": "string",
                         "enum": [
+                          "library_design"
+                        ]
+                      },
+                      "design_id": {
+                        "type": "string",
+                        "format": "uuid"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "design_id"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
                           "product"
                         ]
                       }
@@ -38127,6 +38533,13 @@
                   "move_to_board_id": {
                     "type": "string",
                     "format": "uuid"
+                  },
+                  "item_note": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 280
                   }
                 },
                 "additionalProperties": false
@@ -40348,6 +40761,213 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/BoardDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Signed out",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "BOARD_SHARE_NOT_FOUND: not shared, revoked, owner blocked or unavailable",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/boards/{id}/extras": {
+      "get": {
+        "operationId": "getBoardExtras",
+        "summary": "The library designs on the board and every item note, owner only (B-02)",
+        "tags": [
+          "Boards"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Library designs and notes",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BoardExtras"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Signed out",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Boards off, or not the caller's board",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/shared-boards/by-conversation/{conversationId}/{boardId}/extras": {
+      "get": {
+        "operationId": "getSharedBoardExtras",
+        "summary": "Library designs and notes of a board shared into one of the caller's conversations (B-06)",
+        "tags": [
+          "Boards"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "conversationId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "boardId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Library designs and notes",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BoardExtras"
                 }
               }
             }
@@ -42741,7 +43361,8 @@
                 "portfolio_project",
                 "portfolio_image",
                 "board",
-                "ai_output"
+                "ai_output",
+                "library_design"
               ]
             },
             "required": false,

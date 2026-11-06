@@ -20,6 +20,7 @@ import {
   UpdateBoard,
   UpdateBoardItem,
 } from '../boards';
+import { BoardExtras } from '../board-extras';
 import {
   BoardCanvasView,
   BoardExport,
@@ -396,6 +397,34 @@ export function registerBoards(registry: OpenAPIRegistry, { error, requestIdHead
     request: { params: z.object({ conversationId: z.uuid(), boardId: z.uuid() }) },
     responses: {
       200: ok('The description', details),
+      ...common,
+      404: error('BOARD_SHARE_NOT_FOUND: not shared, revoked, owner blocked or unavailable'),
+    },
+  });
+
+  // TC-15 (D-EV-02, D-EV-04): library designs and item notes on new paths (D-FO-06).
+  const extras = registry.register('BoardExtras', BoardExtras);
+  registry.registerPath({
+    method: 'get',
+    path: '/boards/{id}/extras',
+    operationId: 'getBoardExtras',
+    summary: 'The library designs on the board and every item note, owner only (B-02)',
+    tags,
+    security: session,
+    request: { params: boardParams },
+    responses: { 200: ok('Library designs and notes', extras), ...common },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/shared-boards/by-conversation/{conversationId}/{boardId}/extras',
+    operationId: 'getSharedBoardExtras',
+    summary:
+      "Library designs and notes of a board shared into one of the caller's conversations (B-06)",
+    tags,
+    security: session,
+    request: { params: z.object({ conversationId: z.uuid(), boardId: z.uuid() }) },
+    responses: {
+      200: ok('Library designs and notes', extras),
       ...common,
       404: error('BOARD_SHARE_NOT_FOUND: not shared, revoked, owner blocked or unavailable'),
     },

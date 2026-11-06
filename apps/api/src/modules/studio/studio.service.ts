@@ -73,6 +73,7 @@ import {
   studioDesignKindQuery,
   studioSameMakerQuery,
   studioSavedQuery,
+  studioLibrarySavedQuery,
   type FindRow,
   type StudioKindRow,
   type MixedRow,
@@ -384,20 +385,23 @@ export class StudioService {
 
   /**
    * `GET /studio/designs/{id}/community` (D-TC-82): `saved` is whether the signed-in viewer has the
-   * photo on any of their own boards (the `GET /boards/saved-in` rule); false for a guest, a library
-   * design, or while boards are off. Likes and comments are constants until Phases 6 and 8.
+   * photo (or, from TC-15, the library design) on any of their own boards (the `GET /boards/saved-in`
+   * rule); false for a guest or while boards are off. Likes and comments are constants until Phases 6 and 8.
    */
   async community(actor: Actor | undefined, id: string): Promise<StudioDesignCommunity> {
     const seen = await this.visibleKind(actor, id);
     let saved = false;
-    if (seen.kind === 'idea' && seen.viewer) {
+    if (seen.viewer) {
       const boards = await this.settings.get(
         SETTING.boardsFeatures.key,
         SETTING.boardsFeatures.schema,
       );
       if (boards.enabled) {
+        // TC-15 (D-EV-02): a library design can be saved too, by its design id.
         const [row] = (await this.db.db.execute(
-          studioSavedQuery(seen.viewer, seen.row.idea_id),
+          seen.kind === 'idea'
+            ? studioSavedQuery(seen.viewer, seen.row.idea_id)
+            : studioLibrarySavedQuery(seen.viewer, seen.design.id),
         )) as unknown as { saved: boolean }[];
         saved = row?.saved === true;
       }

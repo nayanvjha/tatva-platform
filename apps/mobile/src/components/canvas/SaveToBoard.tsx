@@ -9,6 +9,7 @@ import {
   boardsApi,
   coverOf,
   findIdeaItem,
+  findLibraryItem,
   forgetBoard,
   fetchBoardLimits,
   knownBoardLimits,
@@ -27,9 +28,13 @@ import {
 } from './SaveSheet';
 import { track } from '@/lib/analytics';
 
-/** The photo being saved: its portfolio image id and the project's room. */
+/**
+ * What is being saved: a photo by its portfolio image id, or (TC-15, D-EV-02) a library design by
+ * its design id; and the room for the suggestion.
+ */
 export interface SaveTarget {
-  portfolioImageId: string;
+  portfolioImageId?: string;
+  libraryDesignId?: string;
   roomType: RoomType | null;
   /** The photo's URL, for the sheet's head thumbnail; a save fills it in when absent. */
   imageUrl?: string | null;
@@ -46,6 +51,9 @@ export interface SaveToBoardOptions {
 }
 
 export const ROOM_OPTIONS = RoomType.options.map((value) => ({ value, label: ROOM_LABEL[value] }));
+
+/** The id the sheet tracks a target by: the design id for a library design, else the photo id. */
+const keyOf = (t: SaveTarget): string => t.libraryDesignId ?? t.portfolioImageId ?? '';
 
 const without = (s: ReadonlySet<string>, id: string) => {
   const next = new Set(s);
@@ -139,12 +147,14 @@ export function useSaveToBoard(
     setPending((s) => (on ? new Set(s).add(boardId) : without(s, boardId)));
 
   async function saveTo(t: SaveTarget, boardId: string) {
-    const action = `save:${t.portfolioImageId}:${boardId}`;
+    const action = `save:${keyOf(t)}:${boardId}`;
     busy(boardId, true);
     try {
       const r = await boardsApi.addItem(
         boardId,
-        { kind: 'idea', portfolio_image_id: t.portfolioImageId },
+        t.libraryDesignId
+          ? { kind: 'library_design', design_id: t.libraryDesignId }
+          : { kind: 'idea', portfolio_image_id: keyOf(t) },
         keys.current.keyFor(action),
         'H-34',
       );
@@ -155,18 +165,19 @@ export function useSaveToBoard(
       setResult(r.already_present ? 'duplicate' : 'saved');
       // C-04 "Created inline": the row's count follows the save ("Bedroom, 1 item").
       if (!r.already_present && !savedInRef.current.has(boardId)) bump(boardId, 1);
-      if (!r.already_present) {
-        // MB-7 (21/12 M-03): the photo id and whether the suggested board took it; no names.
+      if (!r.already_present && !t.libraryDesignId) {
+        // MB-7 (21/12 M-03): the photo id and whether the suggested board took it; no names. A
+        // library design is counted by the server's `board_item_added` (TC-15).
         track(
           'idea_saved',
-          { idea_id: t.portfolioImageId, board_was_suggested: boardId === suggested },
+          { idea_id: keyOf(t), board_was_suggested: boardId === suggested },
           'C-04',
         );
       }
       setLastBoard(boardId);
       setChanged(true);
       setSavedIn(new Set(savedInRef.current).add(boardId));
-      setSaved((s) => new Set(s).add(t.portfolioImageId));
+      setSaved((s) => new Set(s).add(keyOf(t)));
       forgetBoard(boardId);
       setSaveKey((k) => k + 1);
     } catch (err) {
@@ -180,7 +191,11 @@ export function useSaveToBoard(
     busy(boardId, true);
     try {
       let itemId = itemIds.current.get(boardId);
-      if (!itemId) itemId = (await findIdeaItem(boardId, t.portfolioImageId))?.id;
+      if (!itemId) {
+        itemId = t.libraryDesignId
+          ? (await findLibraryItem(boardId, t.libraryDesignId))?.id
+          : (await findIdeaItem(boardId, keyOf(t)))?.id;
+      }
       // Already gone from that board (another device): only the row needs to follow.
       if (itemId) {
         try {
@@ -198,7 +213,7 @@ export function useSaveToBoard(
       const next = without(savedInRef.current, boardId);
       setSavedIn(next);
       setResult(next.size === 0 ? 'removed' : 'saved');
-      if (next.size === 0) setSaved((p) => without(p, t.portfolioImageId));
+      if (next.size === 0) setSaved((p) => without(p, keyOf(t)));
     } catch (err) {
       fail(err, () => void unsaveFrom(t, boardId));
     } finally {
@@ -233,7 +248,9 @@ export function useSaveToBoard(
         // numbers a refusal taught this session stay the fallback.
         const [list, where, suggestion, limits] = await Promise.all([
           loadBoardList(),
-          boardsApi.savedIn(t.portfolioImageId),
+          t.libraryDesignId
+            ? boardsApi.savedInLibrary(t.libraryDesignId)
+            : boardsApi.savedIn(keyOf(t)),
           boardsApi.suggestion(t.roomType),
           fetchBoardLimits(),
         ]);
@@ -246,7 +263,7 @@ export function useSaveToBoard(
           setLimit(known.boards);
         }
         setSavedIn(new Set(where.board_ids));
-        if (where.board_ids.length > 0) setSaved((p) => new Set(p).add(t.portfolioImageId));
+        if (where.board_ids.length > 0) setSaved((p) => new Set(p).add(keyOf(t)));
         setSuggested(suggestion.board_id);
         setReason(suggestion.reason);
         setLoading(false);
@@ -265,7 +282,7 @@ export function useSaveToBoard(
 
   async function create(name: string, roomType: string | null) {
     if (!target) return;
-    const action = `create:${target.portfolioImageId}:${name}`;
+    const action = `create:${keyOf(target)}:${name}`;
     setCreating(true);
     try {
       const board = await boardsApi.create(

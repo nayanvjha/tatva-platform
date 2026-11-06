@@ -35,3 +35,34 @@ Plan: `TATVA-DOCS/31-STUDIO-EVIDENCE-AND-EXECUTION/06-EXECUTION-PLAN.md` (Part T
 - db `migrator.test.ts`: 129 passed (4 new for 0038; the 0033 enum list now ends in `library_design`).
 - core `safety.test.ts`, `admin-ops.test.ts`: 32 passed.
 - app `a11y-tc14.test.tsx`: 26 passed (3 new: the idea menu, report body and thanks, both sheets swept; the library menu without Block or the person line; the guest gate).
+
+## For phase TC15.2 (7 Nov 2026, library designs on boards and a note on any item)
+
+**Why:** D-EV-02 (a library design could not be saved; P3 says saving goes to a chosen board) and D-EV-04 (a note on a saved item turns a board into a brief). Closes D-TC-49.
+
+**Database:** nothing new (0038 already holds `board_items.studio_design_id`, `item_note` and the `library_design` kind).
+
+**API (`boards` module, now importing `LibraryModule`):**
+- `POST /boards/{id}/items` `{ kind: "library_design", design_id }`: the design must pass the library reader (`library_designs_eligible`); 404 BOARD_ITEM_SOURCE_UNAVAILABLE otherwise; 409 BOARD_ITEM_EXISTS for the same design on the board; the snapshot keeps title, source name, placeholder and size; the save suggestion uses the design's room; `board_item_added` with `kind: "library_design"`.
+- `loadItems` (the lists behind `BoardDetail`, `SharedBoardDetail` and the canvas) leaves library items out (D-FO-06); `loadItem` keeps them, with `state` from the same rule, so add, move, reorder and remove work on them. Board copy carries `studio_design_id` and `item_note`. Moving checks the design duplicate on the target board.
+- New `GET /boards/{id}/extras` (owner) and `GET /shared-boards/by-conversation/{conversationId}/{boardId}/extras` (the B-06 rule): `readExtras` in `views.ts` lists the library items in board order, each resolved through `LibraryReader.designs` (null design and `unavailable` when not eligible), and every item note.
+- `PATCH /boards/{id}/items/{itemId}` `item_note`: screened like the board description (`screenText`, 422 BLOCKED_TEXT), null or empty clears; event `board_item_noted` (kind and `has_note` only).
+- `GET /boards/saved-in?library_design_id=`; `GET /studio/designs/{id}/community` `saved` now true for a library design on one of the viewer's boards (`studioLibrarySavedQuery`).
+
+**Contracts:** as the CHANGELOG entry; new module `board-extras.ts` (it imports `studio.ts`, which sits above `boards.ts`, so the shapes could not live in `boards.ts` without a cycle). OpenAPI regenerated; the path list test gains the two routes.
+
+**App:**
+- ST-02 library: a Save button (while boards are on) opens C-04 with `libraryDesignId`; "Saved" once saved this visit.
+- `SaveToBoard`: a target is a photo or a library design (`keyOf`); saved-in, add, unsave (through `/extras`) and the board-full rules work for both; `idea_saved` stays for photos only (the server event counts library saves).
+- `lib/boards.ts`: `extras`, `sharedExtras`, `savedInLibrary`, `findLibraryItem`, `libraryAsItem`, `mergeLibraryItems`.
+- B-02: reads `/extras` beside the board (a failed read leaves both out), merges library designs into the masonry in board order (counted under Ideas), opens them on ST-02, offers Move, reorder and Remove with Undo, and "Add a note" or "Edit note" on every tile; the note sheet (280, counter near the end, privacy helper) shows the BLOCKED_TEXT line. The note sits under the tile caption (two lines, its own accessibility label). B-06 draws the same library tiles and notes.
+- Copy in `boards/copy.ts` (PROPOSED).
+
+**Tests and results:**
+- api: the Part suite TC15.2 block (5 new; 11 in the file): save once, kept out of `BoardDetail`, counted, listed on `/extras`, saved-in, `community.saved`, the version 2 event; unknown, idea and display-refused designs refused; notes set, ordered, edited, screened (phone, `https://`, `www.`), 281 refused, cleared, events without text; a removed asset reads `unavailable` with its snapshot and back to `ok`; extras owner-only and the B-06 404. `track-c-eligibility-sweep` 11 passed (2 new: removed asset and staff takedown read `unavailable` on a board; the expired licence too); `library-rights-invariant` 5 passed (1 new: refused adds and a row written past the API resolve to `unavailable`). `boards.e2e`, `board-canvas.e2e`, `board-exports.e2e`, `member-controls-tc6a.e2e`, `studio-detail-tc5.e2e`, `studio-library.e2e`, `track-c-404-sweep.e2e`, `ai.e2e`, `route-coverage`, `event-coverage`, `analytics-privacy`, `rate-limit-coverage`, `idempotency-audit`: 13 files, 194 passed after the route list order fix.
+- contracts: 21 files, 220 passed.
+- app: `a11y-tc14` 28 passed (2 new: library Save body and sweep; B-02 library tile, note line, note sheet sweep, PATCH body and the BLOCKED_TEXT line); `studio-library` and `studio-detail-tc5` pass after `studio-library` now expects Save (D-TC-49 closed); with `a2-save-sheet`, `a3-boards`, `a4-editor-screens`, `boards-screens`, `boards`, `member-controls-tc6a`, `pro-boards-block`, `studio-screens`, `studio-search-tc4`: 12 suites green.
+- Typecheck api, contracts, mobile; eslint and prettier on every touched file.
+
+**Not done:** library designs on the canvas (B-04), present, PDF, the board cover and palette; the C-04 sheet head shows the library photo but no source line.
+

@@ -695,6 +695,27 @@ export const SERVER_EVENT_PROPS = {
     })
     .strict(),
   /**
+   * TC-15 (D-EV-04): an item note was set, changed or cleared; the item's kind and whether a note
+   * is left, never the text.
+   */
+  board_item_noted: z
+    .object({
+      board_id: id,
+      kind: z.enum([
+        'idea',
+        'product',
+        'ai_design',
+        'own_photo',
+        'note',
+        'colour_swatch',
+        'material_swatch',
+        'label',
+        'library_design',
+      ]),
+      has_note: z.boolean(),
+    })
+    .strict(),
+  /**
    * MB-7 (21/12 M-03 denominator): one row per Ideas feed page served, never per tile. Counts and
    * booleans only. `cursor_depth` is 0 for the first page.
    */
@@ -845,6 +866,7 @@ export const SERVER_EVENT_ENTITY: Record<ServerEventName, string | null> = {
   shared_board_opened: 'board_id',
   board_share_revoked: 'board_id',
   board_item_removed: 'board_id',
+  board_item_noted: 'board_id',
   board_canvas_saved: 'board_id',
   board_export_requested: 'board_id',
   board_export_delivered: 'board_id',
@@ -908,6 +930,7 @@ export const SERVER_EVENT_ACTOR: Record<
   shared_board_opened: 'user',
   board_share_revoked: 'user',
   board_item_removed: 'user',
+  board_item_noted: 'user',
   board_canvas_saved: 'user',
   board_export_requested: 'user',
   board_export_delivered: 'user',

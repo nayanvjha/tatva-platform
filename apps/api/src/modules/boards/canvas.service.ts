@@ -241,9 +241,10 @@ export class CanvasService {
             const [copied] = (await tx.execute(sql`
               INSERT INTO board_items (board_id, kind, portfolio_image_id, product_id, ai_run_output_id,
                                        file_id, note_text, swatch, label_text, snapshot, sort_order,
-                                       added_by_user_id)
+                                       added_by_user_id, studio_design_id, item_note)
               SELECT ${newId}, kind, portfolio_image_id, product_id, ai_run_output_id, file_id,
-                     note_text, swatch, label_text, snapshot, sort_order, ${me}
+                     note_text, swatch, label_text, snapshot, sort_order, ${me},
+                     studio_design_id, item_note
                 FROM board_items WHERE id = ${it.id}
               RETURNING id`)) as unknown as { id: string }[];
             map.set(it.id, copied!.id);

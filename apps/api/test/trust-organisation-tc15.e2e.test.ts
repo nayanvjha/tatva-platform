@@ -1,7 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import {
+  AddBoardItemResult,
   AdminReportCase,
+  BoardDetail,
+  BoardExtras,
+  BoardItem,
   ReportCreated,
+  SavedIn,
+  StudioDesignCommunity,
   StudioDesignDetail,
   StudioFeedList,
 } from '@tatva/contracts';
@@ -29,6 +35,8 @@ let asha: Member;
 let neha: Member;
 let ravi: Member;
 let photo: string;
+let secondPhoto: string;
+const project2Photo = () => secondPhoto;
 let ideaDesign: string;
 let lib: LibraryMade;
 let opsCookie: string;
@@ -48,6 +56,7 @@ beforeAll(async () => {
   pro = await kit.verifiedPro('Trust Pro');
   const project = await kit.kit.published(pro.token, 2, 'Trust courtyard');
   photo = project.images[0]!.id;
+  secondPhoto = project.images[1]!.id;
   ideaDesign = await kit.ideaDesign(photo, 'A trusted courtyard room');
   lib = await kit.libraryDesign({
     title: 'Reported editorial room',
@@ -209,5 +218,153 @@ describe('TC15.1 Report and Block on ST-02 (D-EV-01)', () => {
       SELECT moderation_status::text AS s FROM files WHERE id = ${lib.file}`;
     expect(f!.s).toBe('removed');
     await kit.get(`${API}/studio/library-designs/${lib.design}`).expect(404);
+  });
+});
+
+describe('TC15.2 library designs on boards and item notes (D-EV-02, D-EV-04)', () => {
+  let board: string;
+  let saved: LibraryMade;
+  let libItem: string;
+  let ideaItem: string;
+  const boards = (path: string) => `${API}/boards${path}`;
+  const extras = async (token = asha.token) =>
+    BoardExtras.parse((await kit.get(boards(`/${board}/extras`), token).expect(200)).body);
+  const add = (body: object, token = asha.token) =>
+    request(server())
+      .post(boards(`/${board}/items`))
+      .set(bearer(token))
+      .set('Idempotency-Key', randomUUID())
+      .send(body);
+  const patch = (itemId: string, body: object, token = asha.token) =>
+    request(server())
+      .patch(boards(`/${board}/items/${itemId}`))
+      .set(bearer(token))
+      .send(body);
+
+  beforeAll(async () => {
+    saved = await kit.libraryDesign({
+      title: 'Saved editorial room',
+      category: 'living-rooms',
+      ago: 4,
+    });
+    const created = await request(server())
+      .post(boards(''))
+      .set(bearer(asha.token))
+      .set('Idempotency-Key', randomUUID())
+      .send({ name: 'Hall ideas', room_type: 'living' })
+      .expect(201);
+    board = BoardDetail.parse(created.body).id;
+  });
+
+  it('saves a library design once, outside the frozen board shapes, read on /extras', async () => {
+    const res = AddBoardItemResult.parse(
+      (await add({ kind: 'library_design', design_id: saved.design }).expect(201)).body,
+    );
+    expect(res.item).toMatchObject({ kind: 'library_design', state: 'ok', idea: null });
+    expect(res.item.snapshot.title).toBe('Saved editorial room');
+    libItem = res.item.id;
+    const dup = await add({ kind: 'library_design', design_id: saved.design }).expect(409);
+    expect(errorOf(dup.body).code).toBe('BOARD_ITEM_EXISTS');
+    // Installed builds parse BoardDetail strictly: the library item is counted, never listed.
+    const detail = BoardDetail.parse(
+      (await kit.get(boards(`/${board}`), asha.token).expect(200)).body,
+    );
+    expect(detail.items.map((i) => i.id)).not.toContain(libItem);
+    expect(detail.item_count).toBe(1);
+    const x = await extras();
+    expect(x.library_items).toHaveLength(1);
+    expect(x.library_items[0]).toMatchObject({
+      id: libItem,
+      state: 'ok',
+      design: { id: saved.design, source_name: 'Tatva editorial' },
+    });
+    const where = SavedIn.parse(
+      (await kit.get(boards(`/saved-in?library_design_id=${saved.design}`), asha.token).expect(200))
+        .body,
+    );
+    expect(where.board_ids).toEqual([board]);
+    await kit
+      .get(
+        boards(`/saved-in?library_design_id=${saved.design}&portfolio_image_id=${photo}`),
+        asha.token,
+      )
+      .expect(400);
+    const community = StudioDesignCommunity.parse(
+      (await kit.get(`${API}/studio/designs/${saved.design}/community`, asha.token).expect(200))
+        .body,
+    );
+    expect(community.saved).toBe(true);
+    const [event] = await h.db.sql<{ schema_version: number; props: Record<string, unknown> }[]>`
+      SELECT schema_version, props FROM analytics_events
+       WHERE name = 'board_item_added' AND props ->> 'board_id' = ${board}`;
+    expect(event).toMatchObject({ schema_version: 2, props: { kind: 'library_design' } });
+  });
+
+  it('refuses an unknown, an idea or a display-refused design with BOARD_ITEM_SOURCE_UNAVAILABLE', async () => {
+    const refused = await kit.libraryDesign({
+      title: 'No display on boards',
+      category: 'living-rooms',
+      ago: 5,
+      allowedDisplay: false,
+    });
+    for (const id of [randomUUID(), ideaDesign, refused.design]) {
+      const res = await add({ kind: 'library_design', design_id: id }).expect(404);
+      expect(errorOf(res.body).code).toBe('BOARD_ITEM_SOURCE_UNAVAILABLE');
+    }
+  });
+
+  it('keeps a note on any item: shown on /extras, edited, cleared, screened, never in events', async () => {
+    const idea = AddBoardItemResult.parse(
+      (await add({ kind: 'idea', portfolio_image_id: project2Photo() }).expect(201)).body,
+    );
+    ideaItem = idea.item.id;
+    BoardItem.parse((await patch(ideaItem, { item_note: 'For the window wall' }).expect(200)).body);
+    await patch(libItem, { item_note: 'Bell colour for the pooja shelf' }).expect(200);
+    expect((await extras()).notes).toEqual([
+      { item_id: libItem, note: 'Bell colour for the pooja shelf' },
+      { item_id: ideaItem, note: 'For the window wall' },
+    ]);
+    await patch(ideaItem, { item_note: 'Teak, not oak' }).expect(200);
+    for (const bad of ['Call me on 98765 43210', 'See https://example.com/x', 'www.example.com']) {
+      const res = await patch(ideaItem, { item_note: bad }).expect(422);
+      expect(errorOf(res.body).code).toBe('BLOCKED_TEXT');
+      expect(JSON.stringify(res.body)).not.toContain('example');
+    }
+    await patch(ideaItem, { item_note: 'a'.repeat(281) }).expect(400);
+    expect((await extras()).notes.find((n) => n.item_id === ideaItem)?.note).toBe('Teak, not oak');
+    await patch(ideaItem, { item_note: null }).expect(200);
+    await patch(libItem, { item_note: '' }).expect(200);
+    expect((await extras()).notes).toEqual([]);
+    const events = await h.db.sql<{ schema_version: number; props: Record<string, unknown> }[]>`
+      SELECT schema_version, props FROM analytics_events
+       WHERE name = 'board_item_noted' AND props ->> 'board_id' = ${board} ORDER BY occurred_at`;
+    expect(events.length).toBe(5);
+    expect(events.map((e) => e.props.has_note)).toEqual([true, true, true, false, false]);
+    expect(JSON.stringify(events)).not.toMatch(/window|Teak|pooja/);
+  });
+
+  it('reads a removed library design as unavailable with its snapshot, never its image', async () => {
+    await h.db
+      .sql`UPDATE library_assets SET status = 'removed', removed_at = now() WHERE id = ${saved.asset}`;
+    try {
+      const [item] = (await extras()).library_items;
+      expect(item).toMatchObject({ state: 'unavailable', design: null });
+      expect(item!.snapshot.title).toBe('Saved editorial room');
+      const one = BoardItem.parse((await patch(libItem, { sort_order: 0 }).expect(200)).body);
+      expect(one.state).toBe('unavailable');
+    } finally {
+      await h.db
+        .sql`UPDATE library_assets SET status = 'published', removed_at = NULL WHERE id = ${saved.asset}`;
+    }
+    expect((await extras()).library_items[0]!.state).toBe('ok');
+  });
+
+  it('keeps extras to the owner and the B-06 rule', async () => {
+    const other = await kit.get(boards(`/${board}/extras`), neha.token).expect(404);
+    expect(errorOf(other.body).code).not.toBe('BOARD_ITEM_SOURCE_UNAVAILABLE');
+    const shared = await kit
+      .get(`${API}/shared-boards/by-conversation/${randomUUID()}/${board}/extras`, neha.token)
+      .expect(404);
+    expect(errorOf(shared.body).code).toBe('BOARD_SHARE_NOT_FOUND');
   });
 });

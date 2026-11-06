@@ -773,4 +773,13 @@ at merge. No existing response shape changes (D-FO-06).
   `library_design` case (`design_id`, `asset_id`, `title`, `source_name`, `licence_id`, `file_id`,
   `status`). Server event `report_created` version 2 (`target_type` gains `library_design`); the
   same enum value lands in `board_item_added` and `board_item_removed` (both version 2) for TC15.2.
+- TC15.2 (7 November 2026, D-EV-02, D-EV-04, D-TC-124, D-TC-125): `BoardItemKind` and
+  `WritableBoardItemKind` gain `library_design`; `AddBoardItem` gains
+  `{ kind: "library_design", design_id }`; `UpdateBoardItem.item_note` (trimmed, at most 280, null
+  or empty clears); `SavedInQuery` takes exactly one of `portfolio_image_id` or
+  `library_design_id`. New module `board-extras.ts`: `BoardLibraryItem`, `BoardItemNote`,
+  `BoardExtras`, served by `GET /boards/{id}/extras` and
+  `GET /shared-boards/by-conversation/{conversationId}/{boardId}/extras`. `BoardDetail`,
+  `SharedBoardDetail` and `BoardItem` are unchanged; a library item never appears in their item
+  lists. New server event `board_item_noted` (`board_id`, `kind`, `has_note`). OpenAPI regenerated.
 

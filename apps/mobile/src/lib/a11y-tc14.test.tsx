@@ -748,6 +748,75 @@ describe('TC-15 Report and Block on ST-02 (D-EV-01)', () => {
   });
 });
 
+describe('TC-15 library designs on boards and item notes (D-EV-02, D-EV-04)', () => {
+  const LIB_ITEM = {
+    id: uuid(0x1a1),
+    board_id: B1,
+    kind: 'library_design' as const,
+    state: 'ok' as const,
+    sort_order: 1,
+    design: library(7, { title: 'Brass bell shelf' }),
+    snapshot: { ...snapshot, title: 'Brass bell shelf' },
+    created_at: T0,
+  };
+  const EXTRAS = {
+    board_id: B1,
+    library_items: [LIB_ITEM],
+    notes: [{ item_id: uuid(0x100), note: 'For the window wall' }],
+  };
+
+  it('ST-02 library Save sends the design to a board through C-04', async () => {
+    routes = { ...ST02_LIBRARY_ROUTES };
+    let body: unknown = null;
+    routes['GET /boards'] = () => ({ data: [card({ item_count: 2 })], next_cursor: null });
+    routes['GET /boards/limits'] = () => LIMITS;
+    routes['GET /boards/suggestion'] = () => ({ board_id: B1, reason: 'last_used' });
+    routes[`GET /boards/saved-in?library_design_id=${L.id}`] = () => ({ board_ids: [] });
+    routes[`POST /boards/${B1}/items`] = (opts) => {
+      body = opts?.body;
+      return {
+        item: { ...ideaItem(9), kind: 'library_design', idea: null },
+        suggested: true,
+        already_present: false,
+      };
+    };
+    await show(<LibraryDesignScreen id={L.id} />);
+    fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+    await flush();
+    expect(body).toEqual({ kind: 'library_design', design_id: L.id });
+    expect(a11ySweep(screen.root)).toEqual([]);
+  });
+
+  it('B-02 draws the library design and the note, and edits a note with the screen message', async () => {
+    routes = {
+      [`GET /boards/${B1}`]: () => BOARD,
+      'GET /boards/limits': () => LIMITS,
+      [`GET /boards/${B1}/extras`]: () => EXTRAS,
+    };
+    let patched: unknown = null;
+    routes[`PATCH /boards/${B1}/items/${uuid(0x100)}`] = (opts) => {
+      patched = opts?.body;
+      throw new ApiError('BLOCKED_TEXT', 422, 'r');
+    };
+    await show(<BoardDetailScreen id={B1} />);
+    expect(screen.getByText('Brass bell shelf')).toBeTruthy();
+    expect(screen.getByLabelText('Your note: For the window wall')).toBeTruthy();
+    expect(a11ySweep(screen.root)).toEqual([]);
+    fireEvent.press(screen.getAllByRole('button', { name: 'Item actions, Warm living' })[0]!);
+    await flush();
+    fireEvent.press(screen.getByText('Edit note'));
+    await flush();
+    expect(a11ySweep(screen.root)).toEqual([]);
+    fireEvent.changeText(screen.getByDisplayValue('For the window wall'), 'Call 98765 43210');
+    fireEvent.press(screen.getAllByRole('button', { name: 'Save' }).at(-1)!);
+    await flush();
+    expect(patched).toEqual({ item_note: 'Call 98765 43210' });
+    expect(
+      screen.getByText('Remove phone numbers and links. Share contact details in Messages.'),
+    ).toBeTruthy();
+  });
+});
+
 describe('reduced motion (D-TC-115)', () => {
   const real = AccessibilityInfo.isReduceMotionEnabled;
   const phoneAsks = (reduce: boolean) => {

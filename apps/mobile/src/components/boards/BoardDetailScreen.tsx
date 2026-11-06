@@ -4,6 +4,7 @@ import {
   BoardList,
   type BoardCard as BoardCardData,
   type BoardDetail,
+  type BoardExtras,
   type BoardItem,
   type BoardLimits,
   type Swatch,
@@ -30,6 +31,7 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Image, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { ApiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import {
   BOARD_LIST_CACHE,
@@ -40,6 +42,7 @@ import {
   isSignedOut,
   loadBoard,
   loadBoardList,
+  mergeLibraryItems,
   takeSharedWith,
   useAppFlags,
   type Cached,
@@ -80,6 +83,8 @@ const KIND_OF: Record<Exclude<Filter, 'all'>, BoardItem['kind']> = {
   swatches: 'colour_swatch',
 };
 const NOTE_MAX = 500;
+/** TC-15 (D-EV-04): the note on any item (the server's limit). */
+const ITEM_NOTE_MAX = 280;
 /** The note counter appears this many characters before the limit (B-02 "Add note, keyboard open"). */
 const NOTE_COUNTER_LEAD = 100;
 const CHIP_SKELETONS = [56, 72, 88, 96];
@@ -126,6 +131,12 @@ export function BoardDetailScreen({ id }: { id: string }) {
   const [load, setLoad] = useState<Load>({ kind: 'loading' });
   const [filter, setFilter] = useState<Filter>('all');
   const description = useBoardDescription(id, () => boardDetailsApi.own(id, 'B-02'));
+  // TC-15 (D-EV-02, D-EV-04): library designs and item notes, read beside the board; a failed
+  // read leaves both out and never fails the board.
+  const [extras, setExtras] = useState<BoardExtras | null>(null);
+  const [noting, setNoting] = useState<BoardItem | null>(null);
+  const [itemNote, setItemNote] = useState('');
+  const [itemNoteError, setItemNoteError] = useState<string | null>(null);
   const [barMenu, setBarMenu] = useState(false);
   const [itemMenu, setItemMenu] = useState<{ title: string; items: MenuItem[] } | null>(null);
   const [moving, setMoving] = useState<BoardItem | null>(null);
@@ -180,6 +191,14 @@ export function BoardDetailScreen({ id }: { id: string }) {
     void fetchBoardLimits().then((l) => {
       if (mine === seq.current) setLimits(l);
     });
+    boardsApi.extras(id).then(
+      (x) => {
+        if (mine === seq.current) setExtras(x);
+      },
+      () => {
+        if (mine === seq.current) setExtras(null);
+      },
+    );
     loadBoard(id).then(
       (board) => {
         if (mine !== seq.current) return;
@@ -201,17 +220,26 @@ export function BoardDetailScreen({ id }: { id: string }) {
   useFocusEffect(reload);
 
   const board = load.kind === 'ready' ? load.board.value : null;
-  const items = useMemo(() => board?.items ?? [], [board]);
+  const items = useMemo(() => mergeLibraryItems(board?.items ?? [], extras), [board, extras]);
+  const notes = useMemo(
+    () => new Map((extras?.notes ?? []).map((n) => [n.item_id, n.note])),
+    [extras],
+  );
   const counts = useMemo(
     () => ({
-      ideas: items.filter((i) => i.kind === 'idea').length,
+      ideas: items.filter((i) => i.kind === 'idea' || i.kind === 'library_design').length,
       notes: items.filter((i) => i.kind === 'note').length,
       swatches: items.filter((i) => i.kind === 'colour_swatch').length,
     }),
     [items],
   );
   const active: Filter = filter !== 'all' && counts[filter] === 0 ? 'all' : filter;
-  const shownItems = active === 'all' ? items : items.filter((i) => i.kind === KIND_OF[active]);
+  const shownItems =
+    active === 'all'
+      ? items
+      : items.filter(
+          (i) => i.kind === KIND_OF[active] || (active === 'ideas' && i.kind === 'library_design'),
+        );
   const noteMax = limits?.note_length ?? NOTE_MAX;
   const fromCache = load.kind === 'ready' && load.board.fromCache;
   const canWrite = !readOnly && !offline && !fromCache;
@@ -239,9 +267,11 @@ export function BoardDetailScreen({ id }: { id: string }) {
         ? { kind: 'note' as const, note_text: item.note_text ?? '' }
         : item.kind === 'colour_swatch' && item.swatch
           ? { kind: 'colour_swatch' as const, swatch: item.swatch }
-          : item.idea
-            ? { kind: 'idea' as const, portfolio_image_id: item.idea.portfolio_image_id }
-            : null;
+          : item.kind === 'library_design' && item.idea
+            ? { kind: 'library_design' as const, design_id: item.idea.portfolio_image_id }
+            : item.idea
+              ? { kind: 'idea' as const, portfolio_image_id: item.idea.portfolio_image_id }
+              : null;
     if (!body) return;
     const action = `undo:${item.id}`;
     boardsApi
@@ -314,20 +344,24 @@ export function BoardDetailScreen({ id }: { id: string }) {
         : [];
     }
     if (item.idea) {
-      const idea = item.idea;
       out.push({
         label: BOARDS.openSource,
         icon: ExternalLink,
-        onPress: close(() =>
-          router.push({
-            pathname: '/projects/[id]',
-            params: { id: idea.project_id, image: idea.portfolio_image_id },
-          }),
-        ),
+        onPress: close(() => openItem(item)),
       });
     }
     if (!canWrite) return out;
-    if (item.idea) {
+    // TC-15 (D-EV-04): a note on any item.
+    out.push({
+      label: notes.has(item.id) ? BOARDS.editItemNote : BOARDS.addItemNote,
+      icon: StickyNote,
+      onPress: close(() => {
+        setItemNote(notes.get(item.id) ?? '');
+        setItemNoteError(null);
+        setNoting(item);
+      }),
+    });
+    if (item.idea && item.kind === 'idea') {
       out.push({
         label: BOARDS.setCover,
         icon: ImageIcon,
@@ -350,6 +384,48 @@ export function BoardDetailScreen({ id }: { id: string }) {
       onPress: close(() => remove(item)),
     });
     return out;
+  };
+
+  /** Opens an item's source: the photo in its project, or the library design (TC-15). */
+  const openItem = (item: BoardItem) => {
+    const idea = item.idea;
+    if (!idea) return;
+    if (item.kind === 'library_design') {
+      router.push(`/studio/library/${idea.portfolio_image_id}`);
+      return;
+    }
+    router.push({
+      pathname: '/projects/[id]',
+      params: { id: idea.project_id, image: idea.portfolio_image_id },
+    });
+  };
+
+  const saveItemNote = () => {
+    const item = noting;
+    if (!item) return;
+    const text = itemNote.trim();
+    setBusy(true);
+    setItemNoteError(null);
+    boardsApi.updateItem(id, item.id, { item_note: text.length > 0 ? text : null }).then(
+      () => {
+        setBusy(false);
+        setNoting(null);
+        after(text.length > 0 ? BOARDS.itemNoteSaved : BOARDS.itemNoteCleared);
+      },
+      (err: unknown) => {
+        setBusy(false);
+        if (isSignedOut(err)) {
+          setNoting(null);
+          signedOut(BOARDS.signedOutBoard(board?.name ?? ''), `/boards/${id}`);
+          return;
+        }
+        setItemNoteError(
+          err instanceof ApiError && err.code === 'BLOCKED_TEXT'
+            ? BOARDS.itemNoteBlocked
+            : BOARDS.actionFailed,
+        );
+      },
+    );
   };
 
   const submitNote = () => {
@@ -547,15 +623,8 @@ export function BoardDetailScreen({ id }: { id: string }) {
       <BoardItemTile
         item={item}
         width={width}
-        onOpen={
-          item.idea
-            ? () =>
-                router.push({
-                  pathname: '/projects/[id]',
-                  params: { id: item.idea!.project_id, image: item.idea!.portfolio_image_id },
-                })
-            : undefined
-        }
+        onOpen={item.idea ? () => openItem(item) : undefined}
+        note={notes.get(item.id) ?? null}
         onMenu={() => setItemMenu({ title: itemTitle(item), items: itemActions(item) })}
       />
     ),
@@ -846,6 +915,37 @@ export function BoardDetailScreen({ id }: { id: string }) {
             autoFocus
             maxLength={noteMax}
             showCounter={note.length >= noteMax - NOTE_COUNTER_LEAD}
+            counterStyle="spaced"
+          />
+        </View>
+      </BottomSheet>
+      <BottomSheet
+        visible={noting !== null}
+        onClose={() => setNoting(null)}
+        title={BOARDS.itemNoteTitle}
+        dismissible={!busy}
+        footer={
+          <Button
+            label={BOARDS.save}
+            loadingLabel={BOARDS.saving}
+            loading={busy}
+            disabled={offline}
+            reason={offline ? BOARDS.offlineAction : undefined}
+            onPress={saveItemNote}
+          />
+        }
+      >
+        <View style={styles.sheet}>
+          {itemNoteError ? <Banner tone="danger" title={itemNoteError} /> : null}
+          <TextField
+            label={BOARDS.itemNoteLabel}
+            helper={BOARDS.itemNoteHelper}
+            value={itemNote}
+            onChangeText={setItemNote}
+            multiline
+            autoFocus
+            maxLength={ITEM_NOTE_MAX}
+            showCounter={itemNote.length >= ITEM_NOTE_MAX - NOTE_COUNTER_LEAD}
             counterStyle="spaced"
           />
         </View>

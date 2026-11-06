@@ -39,7 +39,7 @@ type Load =
  * its own aspect with the thumbhash first ("Sample" on a seed design), the title, the kind line
  * (tag and source name) in place of the maker card, the summary, the category and room, the
  * colours, the licence's attribution footer verbatim, and "More in {category}" with both kinds.
- * No Save (no board item kind yet, D-TC-49). An unknown, withdrawn, expired or unlicensed design
+ * TC-15 (D-EV-02) adds Save: the library design goes to a chosen board through C-04. An unknown, withdrawn, expired or unlicensed design
  * reads "no longer available", never why. No external URL is loaded.
  *
  * TC-5b (D-TC-77 to D-TC-83): the attribution read beside the detail gives the kind ("Concept" for a
@@ -176,6 +176,21 @@ export function LibraryDesignScreen({ id }: { id: string }) {
       title={STUDIO.title}
       footer={
         <View style={styles.footer}>
+          {flags.boards ? (
+            <View style={styles.flex}>
+              <Button
+                label={saved.has(d.id) ? STUDIO.saved : STUDIO.save}
+                onPress={() => {
+                  saveOpen({
+                    libraryDesignId: d.id,
+                    roomType: d.room,
+                    imageUrl: tileUri(d.image),
+                    title: d.title,
+                  });
+                }}
+              />
+            </View>
+          ) : null}
           <ShareSheet kind="library" id={d.id} title={d.title} />
         </View>
       }

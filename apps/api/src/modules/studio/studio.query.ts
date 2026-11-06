@@ -449,6 +449,14 @@ export function studioSavedQuery(viewer: string, portfolioImageId: string): SQL 
                       AND bi.portfolio_image_id = ${portfolioImageId}::uuid) AS saved`;
 }
 
+/** TC-15 (D-EV-02): the same rule for a library design on any of the viewer's live boards. */
+export function studioLibrarySavedQuery(viewer: string, designId: string): SQL {
+  return sql`
+    SELECT EXISTS (SELECT 1 FROM board_items bi JOIN boards b ON b.id = bi.board_id
+                    WHERE b.owner_user_id = ${viewer}::uuid AND b.deleted_at IS NULL
+                      AND bi.studio_design_id = ${designId}::uuid) AS saved`;
+}
+
 /**
  * "From {first}" (D-TC-86, TC5-PLAN 5.3): other published idea designs by the design's professional,
  * never from its own project, at most `perProject` per project, in tiers (0 same room, 1 a shared

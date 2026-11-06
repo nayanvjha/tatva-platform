@@ -29,6 +29,7 @@ import {
   type BoardCanvasView,
   type BoardDetail,
   type BoardDetails,
+  type BoardExtras,
   type BoardExport,
   type CopyBoardResult,
   type SharedBoardCanvas,
@@ -120,7 +121,7 @@ export class BoardsController {
     @CurrentUser() actor: UserActor,
     @Query(new ZodPipe(SavedInQuery)) query: SavedInQuery,
   ): Promise<SavedIn> {
-    return this.boards.savedIn(actor, query.portfolio_image_id);
+    return this.boards.savedIn(actor, query);
   }
 
   @Get('limits')
@@ -148,6 +149,16 @@ export class BoardsController {
   @Access(READ)
   get(@CurrentUser() actor: UserActor, @Param('id', boardUuid) id: string): Promise<BoardDetail> {
     return this.boards.get(actor, id);
+  }
+
+  /** TC-15 (D-EV-02, D-EV-04): library designs and item notes; `BoardDetail` is parsed strictly. */
+  @Get(':id/extras')
+  @Access(READ)
+  extras(
+    @CurrentUser() actor: UserActor,
+    @Param('id', boardUuid) id: string,
+  ): Promise<BoardExtras> {
+    return this.boards.extras(actor, id);
   }
 
   /** TC-6a (D-TC-92): the description on its own route; `BoardDetail` is parsed strictly. */
@@ -359,6 +370,25 @@ export class SharedBoardsController {
     boardId: string,
   ): Promise<SharedBoardCanvas> {
     return this.canvas.shared(actor, conversationId, boardId);
+  }
+
+  /** TC-15 (D-EV-02, D-EV-04): library designs and notes for B-06, under the B-06 access rule. */
+  @Get('by-conversation/:conversationId/:boardId/extras')
+  @Access(READ)
+  extras(
+    @CurrentUser() actor: UserActor,
+    @Param(
+      'conversationId',
+      new ParseUUIDPipe({ exceptionFactory: () => new ApiError('BOARD_SHARE_NOT_FOUND') }),
+    )
+    conversationId: string,
+    @Param(
+      'boardId',
+      new ParseUUIDPipe({ exceptionFactory: () => new ApiError('BOARD_SHARE_NOT_FOUND') }),
+    )
+    boardId: string,
+  ): Promise<BoardExtras> {
+    return this.shares.sharedExtras(actor, conversationId, boardId);
   }
 
   /** TC-6a (D-TC-92): the description for B-06, under the B-06 access rule. */
