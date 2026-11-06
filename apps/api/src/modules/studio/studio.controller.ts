@@ -7,6 +7,7 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
+  Put,
   Query,
   Req,
 } from '@nestjs/common';
@@ -17,6 +18,7 @@ import {
   StudioRelatedQuery,
   StudioSearchBody,
   StudioSuggestQuery,
+  StudioPreferences,
   type StudioChipList,
   type StudioFacets,
   type StudioSuggestList,
@@ -35,6 +37,7 @@ import {
 } from '@tatva/contracts';
 import type { ActorRequest } from '../../common/access/access.guard';
 import { Access } from '../../common/access/access.decorator';
+import { CurrentUser, type UserActor } from '../../common/access/current-user.decorator';
 import { ApiError } from '../../common/errors/api-error';
 import { clientIp } from '../../common/http/client-ip';
 import { RateLimit } from '../../common/rate-limit/rate-limit.decorator';
@@ -49,6 +52,14 @@ import { StudioService } from './studio.service';
 
 /** Guests and every signed-in role read the Studio, as they read Ideas (DS-03). */
 const OPTIONAL = { realm: 'app', auth: 'optional' } as const;
+/** TC-15 (D-EV-03): a member's own Studio choices; a suspended member still reads them. */
+const PREFS_READ = {
+  realm: 'app',
+  auth: 'session',
+  states: ['active', 'suspended'],
+  role: 'any',
+} as const;
+const PREFS_WRITE = { realm: 'app', auth: 'session', states: ['active'], role: 'any' } as const;
 
 /** L-STUDIO: 300 per minute per member; a guest also passes a per-IP bucket (60) in the handler. */
 const L_STUDIO = {
@@ -204,6 +215,23 @@ export class StudioController {
   ): Promise<StudioSameMakerList> {
     if (req.actor?.kind !== 'user') await this.guestBucket(req);
     return this.studio.sameMaker(req.actor, id);
+  }
+
+  /** TC-15 (D-EV-03): "Real projects only", remembered per member. */
+  @Get('preferences')
+  @Access(PREFS_READ)
+  preferences(@CurrentUser() actor: UserActor): Promise<StudioPreferences> {
+    return this.studio.preferences(actor);
+  }
+
+  @Put('preferences')
+  @Access(PREFS_WRITE)
+  @RateLimit(L_STUDIO)
+  putPreferences(
+    @CurrentUser() actor: UserActor,
+    @Body(new ZodPipe(StudioPreferences)) body: StudioPreferences,
+  ): Promise<StudioPreferences> {
+    return this.studio.putPreferences(actor, body);
   }
 
   /** ST-01 from TC3.3 (D-TC-46): idea designs and library designs together. */

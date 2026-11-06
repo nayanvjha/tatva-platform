@@ -121,6 +121,7 @@ async function seedEverything(): Promise<void> {
   await sql`INSERT INTO homeowner_profiles (user_id, locality_id) VALUES (${erased}, ${locality!.id})`;
   await sql`INSERT INTO studio_hidden (user_id, item_kind, item_id) VALUES (${erased}, 'idea', gen_random_uuid())`;
   await sql`INSERT INTO user_interests (user_id, axis, key, source) VALUES (${erased}, 'room', 'kitchen', 'chosen')`;
+  await sql`INSERT INTO studio_preferences (user_id, real_projects_only) VALUES (${erased}, true)`;
 
   const file = async (purpose: string) => {
     const [f] = await sql<{ id: string }[]>`

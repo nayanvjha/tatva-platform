@@ -40,6 +40,8 @@ jest.mock('@/lib/api', () => {
 });
 
 const mockTrack = jest.fn<void, [string, Record<string, unknown>, string?]>();
+// TC-15: ST-03 reads the signed-in state for "Real projects only"; these cases run as a guest.
+jest.mock('@/lib/auth', () => ({ useAuth: () => ({ state: { kind: 'guest' } }) }));
 jest.mock('@/lib/analytics', () => ({
   track: (name: string, props: Record<string, unknown>, screenId?: string) =>
     mockTrack(name, props, screenId),

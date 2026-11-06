@@ -31,7 +31,24 @@ export interface StudioFilters {
   /** Studio search only (TC2.3): a trade chip and area chips, applied to the source photo. */
   trade?: string | null;
   localities?: readonly string[];
+  /**
+   * TC-15 (D-EV-03): "Real projects only". Set only when on, so every other request's SQL and
+   * cursor binding stay exactly as before.
+   */
+  realOnly?: boolean;
 }
+
+/**
+ * "Real projects only" (TC-15, D-EV-03) inside the eligibility check (alias `i` for the photo, `d`
+ * for the design): a completed project by a real professional, from the facts the label suite reads
+ * (D-TC-117), never a stored label. Not a seed design, not a sample professional's photo, not an AI
+ * output file and not from an AI-edited project (the view already leaves those out; it is repeated
+ * so the rule stands on its own). Library designs are left out by the callers.
+ */
+const REAL_ONLY = sql`
+  AND NOT d.is_seed AND NOT i.is_sample
+  AND NOT EXISTS (SELECT 1 FROM files rf WHERE rf.id = i.file_id AND rf.source_kind = 'ai_output')
+  AND NOT EXISTS (SELECT 1 FROM portfolio_projects rp WHERE rp.id = i.project_id AND rp.ai_edited)`;
 
 export interface StudioPosition {
   publishedAt: string;
@@ -115,7 +132,8 @@ function candidates(
                         null,
                         { hidden: options.hidden === true },
                       )} ${widen ? widenedRooms(filters.rooms) : sql``}
-                      ${facetPredicate(options.facets, sql.raw('i.file_id'), sql.raw('d.search_text'))})`;
+                      ${facetPredicate(options.facets, sql.raw('i.file_id'), sql.raw('d.search_text'))}
+                      ${filters.realOnly === true ? REAL_ONLY : sql``})`;
 }
 
 /**

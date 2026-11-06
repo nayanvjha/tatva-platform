@@ -10,6 +10,9 @@ import {
   StudioDesignCommunity,
   StudioDesignDetail,
   StudioFeedList,
+  StudioFindResult,
+  StudioPreferences,
+  StudioSearchResult,
 } from '@tatva/contracts';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -366,5 +369,133 @@ describe('TC15.2 library designs on boards and item notes (D-EV-02, D-EV-04)', (
       .get(`${API}/shared-boards/by-conversation/${randomUUID()}/${board}/extras`, neha.token)
       .expect(404);
     expect(errorOf(shared.body).code).toBe('BOARD_SHARE_NOT_FOUND');
+  });
+});
+
+describe('TC15.3 "Real projects only" on the Studio feed and search (D-EV-03)', () => {
+  let ravisDesign: string;
+  let seedOnly: string;
+  const feedIds = async (query: string, token?: string) =>
+    StudioFeedList.parse(
+      (await kit.get(`${API}/studio/feed?limit=50${query}`, token).expect(200)).body,
+    ).data.map((i) => i.design.id);
+  const put = (m: Member, on: boolean) =>
+    request(server())
+      .put(`${API}/studio/preferences`)
+      .set(bearer(m.token))
+      .send({ real_projects_only: on });
+
+  beforeAll(async () => {
+    const p = await kit.verifiedPro('Real Pro');
+    const project = await kit.kit.published(p.token, 2, 'Real verandah');
+    ravisDesign = await kit.ideaDesign(
+      project.images[0]!.id,
+      'A real verandah room',
+      'living-rooms',
+      0,
+    );
+    seedOnly = await kit.ideaDesign(
+      project.images[1]!.id,
+      'A seed verandah room',
+      'living-rooms',
+      0,
+      true,
+    );
+  });
+
+  it('is off by default, remembered per member, and never for a guest', async () => {
+    await request(server()).get(`${API}/studio/preferences`).expect(401);
+    await request(server())
+      .put(`${API}/studio/preferences`)
+      .send({ real_projects_only: true })
+      .expect(401);
+    expect(
+      StudioPreferences.parse(
+        (await kit.get(`${API}/studio/preferences`, ravi.token).expect(200)).body,
+      ),
+    ).toEqual({ real_projects_only: false });
+    await put(ravi, true).expect(200);
+    expect(
+      StudioPreferences.parse(
+        (await kit.get(`${API}/studio/preferences`, ravi.token).expect(200)).body,
+      ),
+    ).toEqual({ real_projects_only: true });
+    await request(server())
+      .put(`${API}/studio/preferences`)
+      .set(bearer(ravi.token))
+      .send({ real_projects_only: 'yes' })
+      .expect(400);
+  });
+
+  it('filters the feed by facts for that member only; a request can say otherwise', async () => {
+    const remembered = await feedIds('', ravi.token);
+    expect(remembered).toContain(ravisDesign);
+    expect(remembered).not.toContain(seedOnly);
+    expect(remembered).not.toContain(lib.design);
+    // Another member and a guest see everything unless they ask.
+    const others = await feedIds('', asha.token);
+    expect(others).toEqual(expect.arrayContaining([ravisDesign, seedOnly]));
+    expect(await feedIds('&real_projects_only=true')).not.toContain(seedOnly);
+    expect(await feedIds('')).toContain(seedOnly);
+    // The member's own request wins over the remembered choice.
+    expect(await feedIds('&real_projects_only=false', ravi.token)).toContain(seedOnly);
+    await kit.get(`${API}/studio/feed?real_projects_only=1`).expect(400);
+  });
+
+  it('binds a cursor to the choice, so a page cannot continue the other list', async () => {
+    const first = StudioFeedList.parse(
+      (await kit.get(`${API}/studio/feed?limit=1&real_projects_only=true`).expect(200)).body,
+    );
+    expect(first.next_cursor).not.toBeNull();
+    const res = await kit
+      .get(`${API}/studio/feed?limit=1&cursor=${encodeURIComponent(first.next_cursor!)}`)
+      .expect(400);
+    expect(errorOf(res.body).code).toBe('INVALID_CURSOR');
+  });
+
+  it('applies to Studio search and find, remembered or per request', async () => {
+    const search = StudioSearchResult.parse(
+      (await kit.post(`${API}/studio/search`, ravi.token).send({ q: 'verandah' }).expect(200)).body,
+    );
+    expect(search.data.map((d) => d.id)).toEqual([ravisDesign]);
+    const guest = StudioSearchResult.parse(
+      (await kit.post(`${API}/studio/search`).send({ q: 'verandah' }).expect(200)).body,
+    );
+    expect(guest.data.map((d) => d.id).sort()).toEqual([ravisDesign, seedOnly].sort());
+    const find = StudioFindResult.parse(
+      (
+        await kit
+          .post(`${API}/studio/find`)
+          .send({ category: 'living-rooms', real_projects_only: true })
+          .expect(200)
+      ).body,
+    );
+    expect(find.scope).toBe('designs');
+    const found = find.scope === 'designs' ? find.data.map((i) => i.design.id) : [];
+    expect(found).toContain(ravisDesign);
+    expect(found).not.toContain(seedOnly);
+    expect(find.scope === 'designs' && find.data.some((i) => i.kind === 'library_design')).toBe(
+      false,
+    );
+    // Library designs are in the plain feed and never in the real projects list.
+    const kinds = async (q: string) =>
+      StudioFeedList.parse(
+        (await kit.get(`${API}/studio/feed?limit=50${q}`).expect(200)).body,
+      ).data.map((i) => i.kind);
+    expect(await kinds('')).toContain('library_design');
+    expect(await kinds('&real_projects_only=true')).not.toContain('library_design');
+  });
+
+  it('is 404 with the Studio off, and erased with the member (J-10 deletes the row)', async () => {
+    await kit.flag('features.studio', false);
+    try {
+      await kit.get(`${API}/studio/preferences`, ravi.token).expect(404);
+    } finally {
+      await kit.flag('features.studio', true);
+    }
+    await put(ravi, false).expect(200);
+    const [row] = await h.db.sql<{ real_projects_only: boolean }[]>`
+      SELECT real_projects_only FROM studio_preferences WHERE user_id = ${ravi.userId}`;
+    expect(row!.real_projects_only).toBe(false);
   });
 });

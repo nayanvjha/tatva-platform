@@ -162,6 +162,7 @@ describe('route coverage', () => {
       'GET /api/v1/studio/facets optional',
       'GET /api/v1/studio/feed optional',
       'GET /api/v1/studio/library-designs/:id optional',
+      'GET /api/v1/studio/preferences session',
       'GET /api/v1/studio/search/popular optional',
       'GET /api/v1/studio/search/related optional',
       'GET /api/v1/studio/search/suggest optional',
@@ -303,6 +304,7 @@ describe('route coverage', () => {
       'PUT /api/v1/me/notification-preferences session',
       'PUT /api/v1/professionals/me/localities session',
       'PUT /api/v1/professionals/me/services session',
+      'PUT /api/v1/studio/preferences session',
     ]);
   });
 });

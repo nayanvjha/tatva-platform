@@ -66,3 +66,25 @@ Plan: `TATVA-DOCS/31-STUDIO-EVIDENCE-AND-EXECUTION/06-EXECUTION-PLAN.md` (Part T
 
 **Not done:** library designs on the canvas (B-04), present, PDF, the board cover and palette; the C-04 sheet head shows the library photo but no source line.
 
+## For phase TC15.3 (7 Nov 2026, "Real projects only" on the Studio feed and search)
+
+**Why:** D-EV-03. Members could not keep AI concepts, samples and licensed photos out of the Studio; the labels already come from facts, so the filter reads the same facts.
+
+**Database:** `studio_preferences` from 0038. J-10 now deletes the member's row (step 4, beside `studio_hidden` and `user_interests`).
+
+**API (`studio` module):**
+- `REAL_ONLY` in `studio.query.ts`, inside the `candidates()` eligibility check when `StudioFilters.realOnly` is set: not `d.is_seed`, not `i.is_sample`, no `ai_output` file, no AI-edited project. The library branch is dropped in the mixed feed and in find. The flag is spread in only when on, so the SQL and the cursor hashes of every other request are byte for byte as before; a cursor from the filtered list is refused by the plain one (400 INVALID_CURSOR) and the reverse.
+- `StudioService.realOnly(actor, explicit)`: the request's value, else the member's row, else off. Used by `list`, `feed`, `search` and `find`.
+- `GET /studio/preferences` (session, active or suspended) and `PUT /studio/preferences` (session, active, bucket L-STUDIO); 404 while the Studio is off.
+
+**App:** `useRealProjects` in `lib/studio.ts` (one value for ST-01 and ST-03; a member's is read once and written back on change, rolled back if the write fails; a guest's lives in memory and goes with each request); a `Switch` "Real projects only" with its help line under the ST-01 filters and above ST-03's results (designs scope), each change starting the list again; the empty state's action also turns it off. Event `studio_real_projects_toggled`. Copy in `studio/copy.ts` (PROPOSED).
+
+**Tests and results:**
+- api: the Part suite TC15.3 block (5 new; 16 in the file): off by default, guests 401 on the preference routes, remembered per member, a bad body 400; facts filtering for that member only, guest per request, the request value winning, `=1` refused; the cursor binding; search and find, remembered and per request, no library item; 404 with the Studio off. `track-c-labels.e2e` 13 passed (1 new: exactly the completed project by a real professional, a design row whose stored label lies still judged by facts, a professional marked sample leaving at once, off equal to the whole feed). `track-c-eligibility-sweep.e2e` 11 passed with two more list routes (the filtered feed and filtered find) under every condition. `studio.e2e`, `studio-find.e2e`, `studio-search.e2e`, `canvas-feed.e2e`, `rate-limit-coverage`, `admin-rbac-matrix.e2e`, `route-coverage` (2 routes added): pass.
+- worker: `deletion-diff` and `deletion` 10 passed (the diff now seeds `studio_preferences`).
+- contracts: 220 passed (path list gains `/studio/preferences`).
+- app: `a11y-tc14` 30 passed (2 new: the member reads, toggles with PUT and the feed asks for it, with the sweep; a guest never stores it); `studio-search-tc4` runs as a guest (auth mocked) and its offline line stays unique; `studio-screens` green.
+- Typecheck api, worker, contracts, mobile; eslint and prettier on every touched file.
+
+**Note:** the TC15.1 commit already created `studio_preferences`, so `deletion-diff` fails on that commit alone until this phase seeds and erases it.
+

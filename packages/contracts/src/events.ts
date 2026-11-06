@@ -286,6 +286,10 @@ export const CLIENT_EVENT_PROPS = {
   studio_hidden_undo: z
     .object({ item_kind: z.enum(['idea', 'design', 'post']), item_id: id })
     .strict(),
+  /** TC-15 (D-EV-03): the "Real projects only" choice changed, on ST-01 or ST-03. */
+  studio_real_projects_toggled: z
+    .object({ on: z.boolean(), from: z.enum(['feed', 'search']) })
+    .strict(),
   /** TC-6a (D-TC-97): ST-05 saved; counts per axis only, never a tag name or id. */
   interests_saved: z
     .object({

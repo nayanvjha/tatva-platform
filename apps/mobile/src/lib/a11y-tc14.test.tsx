@@ -42,7 +42,7 @@ import { resetAppFlags } from './boards';
 import { resetCommunityStatus } from './community';
 import { resetDiscoveryCache } from './discovery';
 import { resetInterests } from './member-controls';
-import { resetStudioStatus } from './studio';
+import { resetRealProjects, resetStudioStatus } from './studio';
 
 /**
  * The app accessibility sweep (Track C Part 14, TC14.5; D-TC-115). Renders the Track C screens with
@@ -363,6 +363,7 @@ beforeEach(() => {
   resetStudioStatus();
   resetCommunityStatus();
   resetInterests();
+  resetRealProjects();
   routes = {};
   mockRequest.mockImplementation((path, opts) => {
     const key = `${opts?.method ?? 'GET'} ${path}`;
@@ -814,6 +815,60 @@ describe('TC-15 library designs on boards and item notes (D-EV-02, D-EV-04)', ()
     expect(
       screen.getByText('Remove phone numbers and links. Share contact details in Messages.'),
     ).toBeTruthy();
+  });
+});
+
+describe('TC-15 "Real projects only" on ST-01 (D-EV-03)', () => {
+  const feedRoutes = (): Record<string, Handler> => ({
+    'GET /studio/feed': () => STUDIO_FEED,
+    'GET /studio/categories': () => CATEGORIES,
+    'GET /taxonomy/styles': () => ({ data: [] }),
+  });
+
+  it('a member reads the remembered choice, toggles it with PUT, and the feed asks for it', async () => {
+    routes = { ...feedRoutes() };
+    routes['GET /studio/preferences'] = () => ({ real_projects_only: false });
+    let put: unknown = null;
+    routes['PUT /studio/preferences'] = (opts) => {
+      put = opts?.body;
+      return { real_projects_only: true };
+    };
+    await show(<StudioFeed />);
+    const toggle = screen.getByRole('switch', { name: 'Real projects only' });
+    expect(toggle.props.accessibilityState).toMatchObject({ checked: false });
+    expect(a11ySweep(screen.root)).toEqual([]);
+    fireEvent.press(toggle);
+    await flush();
+    expect(put).toEqual({ real_projects_only: true });
+    const paths = mockRequest.mock.calls.map((c) => c[0]);
+    expect(
+      paths.some((p) => p.startsWith('/studio/feed?') && p.includes('real_projects_only=true')),
+    ).toBe(true);
+    expect(
+      screen.getByRole('switch', { name: 'Real projects only' }).props.accessibilityState,
+    ).toMatchObject({
+      checked: true,
+    });
+  });
+
+  it('a guest keeps it in memory, sent with each request, never stored', async () => {
+    const before = mockAuth.state;
+    mockAuth.state = { kind: 'guest' };
+    try {
+      routes = { ...feedRoutes() };
+      await show(<StudioFeed />);
+      fireEvent.press(screen.getByRole('switch', { name: 'Real projects only' }));
+      await flush();
+      const calls = mockRequest.mock.calls.map((c) => `${c[1]?.method ?? 'GET'} ${c[0]}`);
+      expect(calls.some((c) => c.includes('/studio/preferences'))).toBe(false);
+      expect(
+        calls.some(
+          (c) => c.startsWith('GET /studio/feed?') && c.includes('real_projects_only=true'),
+        ),
+      ).toBe(true);
+    } finally {
+      mockAuth.state = before;
+    }
   });
 });
 

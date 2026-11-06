@@ -198,6 +198,16 @@ const ROUTES: Record<string, Ids> = {
       (await kit.get(`${API}/ideas/${w.p1.projects[0]!.photos[0]!}/related`, t).expect(200)).body,
     ),
   'GET /studio/feed': (t) => walk(`${API}/studio/feed?limit=5`, t, designIds),
+  // TC-15 (D-EV-03): "Real projects only" obeys every condition too.
+  'GET /studio/feed?real_projects_only': (t) =>
+    walk(`${API}/studio/feed?limit=5&real_projects_only=true`, t, designIds),
+  'POST /studio/find (real projects only)': (t) =>
+    postIds(
+      `${API}/studio/find`,
+      { q: 'courtyard', category: 'living-rooms', real_projects_only: true },
+      t,
+      designIds,
+    ),
   'POST /studio/search': (t) =>
     postIds(`${API}/studio/search`, { q: 'courtyard' }, t, (b) => ideaIds(b)),
   'POST /studio/find': (t) =>

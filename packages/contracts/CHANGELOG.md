@@ -782,4 +782,8 @@ at merge. No existing response shape changes (D-FO-06).
   `GET /shared-boards/by-conversation/{conversationId}/{boardId}/extras`. `BoardDetail`,
   `SharedBoardDetail` and `BoardItem` are unchanged; a library item never appears in their item
   lists. New server event `board_item_noted` (`board_id`, `kind`, `has_note`). OpenAPI regenerated.
+- TC15.3 (7 November 2026, D-EV-03, D-TC-126): `StudioDesignsQuery.real_projects_only` (`true` or
+  `false` as text), `StudioSearchBody.real_projects_only` and `StudioFindBody.real_projects_only`
+  (booleans), all optional; new `StudioPreferences` for `GET` and `PUT /studio/preferences`. Client
+  event `studio_real_projects_toggled` (`on`, `from` feed or search). OpenAPI regenerated.
 
