@@ -165,3 +165,19 @@ Every kind meets the budget at 20 clients, so no backlog row was added (F-25's m
 **Where the run departs from the phase file**
 - Library designs were not seeded: their fixture needs sources, licences, assets and files; the library branch still runs in every find and feed query and returns no rows, so its cost on real data is not measured.
 - Style counts were timed on the database directly, not through a route, because the route is built only if the figure passes.
+
+## For phase TC4.6 (check, 6 Nov 2026)
+
+- `pnpm check` alone on `c3fea66`: format, lint and typecheck clean; contracts 190, core 238, db 156,
+  worker 133, web 296, ai 43, design 40, storage 7, tokens 4; app 1,943 of 1,944 with
+  `account-settings.test.tsx` waiting past its limit under load (35 of 35 alone). The API suite,
+  stopped by that failure, then ran alone and found one real failure: the analytics privacy scan
+  refused `search_chips_used.chip_keys` because the chip key pattern used `+` and `*`. The pattern
+  now uses bounded counts (`{1,48}`, `{0,8}`; the 60-character cap stays), in `events.ts` and
+  `studio.ts` (`7037bc6`). After the fix: contracts 190, API 1,187 in 110 files, the TC4 app suite
+  31, scripts 22, app lint clean. A first run also stopped on two unformatted load scripts
+  (`c3fea66`).
+- Against main at the start of the Part (TC-3 record): contracts 177 to 190, core 227 to 238, db
+  151 to 156, worker 123 to 133, API 1,128 to 1,187 (TB-6 and TB-7 merged in between and add to
+  these), app 1,909 to 1,944.
+- Contracts **0.48.0** at merge (TB-7 took 0.47.0).

@@ -622,7 +622,7 @@ or later, D-TC-37).
 - `POST /design/projects/{id}/adapt` now answers living-room candidates (D-TB-48); the response
   shape is unchanged.
 
-## Unreleased (track C, part 4b)
+## 0.48.0 (6 November 2026, Studio find, suggestions, popular and related chips, facets and the category page, Track C TC-4b; version set at merge, D-TC-59)
 
 Search, categories and discovery across the Studio (TC-4b; D-TC-59 to D-TC-74). Version set at merge
 (0.48.0 or later).
