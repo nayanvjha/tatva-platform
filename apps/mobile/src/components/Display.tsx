@@ -459,14 +459,17 @@ export function FilterChip({
   selected,
   onPress,
   single = false,
+  testID,
 }: {
   label: string;
   selected: boolean;
   onPress: () => void;
   single?: boolean;
+  testID?: string;
 }) {
   return (
     <Pressable
+      testID={testID}
       accessibilityRole={single ? 'radio' : 'button'}
       accessibilityState={single ? { checked: selected } : { selected }}
       accessibilityLabel={label}

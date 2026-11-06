@@ -13,6 +13,7 @@ import {
   type DesignCommand,
   type History,
 } from '@tatva/design';
+import { router } from 'expo-router';
 import { useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
@@ -22,6 +23,7 @@ import { Banner } from '@/components/States';
 import { Text } from '@/components/Text';
 import { ApiError } from '@/lib/api';
 import { designApi } from '@/lib/design';
+import { useAssistantAvailable } from '@/lib/design-assistant';
 import { space } from '@/theme';
 import { DS, SERVICE_LABEL, saveErrorText } from './copy';
 import { Findings } from './Findings';
@@ -87,6 +89,8 @@ export function DesignEditor({
     text: string;
   } | null>(null);
   const [savedScene, setSavedScene] = useState<DesignSceneV2>(opened);
+  // TB-9 (D-TB-82): "Talk it through" only when the assistant answers 200 for this project.
+  const assistant = useAssistantAvailable(project.id);
   const scene = history.present;
   const report = useMemo(() => validateScene(scene), [scene]);
   const object = multi ? null : (scene.objects.find((o) => o.id === selected) ?? null);
@@ -229,6 +233,14 @@ export function DesignEditor({
           <View style={styles.tools}>
             <FilterChip label={DS.dimensions} selected={dims} onPress={() => setDims((d) => !d)} />
             <FilterChip label={DS.selectSeveral} selected={multi} onPress={toggleMulti} />
+            {assistant ? (
+              <FilterChip
+                label={DS.talkItThrough}
+                selected={false}
+                onPress={() => router.push(`/design/${project.id}/assistant`)}
+                testID="talk-it-through"
+              />
+            ) : null}
           </View>
           <PlanView
             scene={scene}

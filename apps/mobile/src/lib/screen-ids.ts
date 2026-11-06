@@ -64,6 +64,8 @@ export const ROUTE_SCREENS: Readonly<Record<string, string | null>> = {
   'design/new': 'DS-02',
   'design/[id]': 'DS-03',
   'design/[id]/edit': 'DS-04',
+  // TB-9 (D-TB-82): the design assistant, opened from the DS-04 chip "Talk it through".
+  'design/[id]/assistant': 'DS-06',
   'design/shared/[token]': 'DS-05',
   'discover/results': 'H-31',
   'ideas/[id]': 'C-02',

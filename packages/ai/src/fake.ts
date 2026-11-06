@@ -10,6 +10,7 @@ import {
   type StructuredRequest,
   type StructuredResult,
 } from '@tatva/contracts';
+import { FAKE_ASSISTANT_DEFAULT, fakeAssistantStep } from './fake-assistant';
 import { intakeFixture } from './intake-fixtures';
 import { solidPng } from './png';
 
@@ -76,6 +77,9 @@ export const FAKE_OUTPUTS: Record<string, Record<string, unknown>> = {
     one_line: 'Warm wood, woven cane and one deep green.',
     flags: { injection_suspected: false },
   },
+  // `AssistantStep` (TB-9, D-TB-78): what the keyword reader answers when it hears nothing it knows.
+  // The reader itself (`fakeAssistantStep`) answers every design_assistant request.
+  design_assistant: FAKE_ASSISTANT_DEFAULT,
 };
 
 const failures = new Map<string, number>();
@@ -181,6 +185,7 @@ function structured(req: StructuredRequest, started: number): StructuredResult {
     : undefined) ??
     (req.capability === 'room_analysis' ? roomAnalysis(req) : undefined) ??
     (req.capability === 'moodboard' ? moodboard(req) : undefined) ??
+    (req.capability === 'design_assistant' ? fakeAssistantStep(req.user_text) : undefined) ??
     FAKE_OUTPUTS[req.capability] ?? { text: 'ok' };
   return {
     output,

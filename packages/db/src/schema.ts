@@ -1531,6 +1531,8 @@ export const removedFingerprints = pgTable('removed_fingerprints', {
 export const M13_STUDIO_TABLES = ['studio_categories', 'studio_designs'] as const;
 /** 0026 AI design slice (26-AI-DESIGN-PLATFORM doc 03 §4). */
 export const M13_DESIGN_TABLES = ['design_projects', 'design_versions'] as const;
+/** 0036 design assistant (Track B Part 9, D-TB-69). */
+export const M17_DESIGN_ASSISTANT_TABLES = ['design_assistant_sessions'] as const;
 /** 0031 content library (Track C Part 3, D-TC-38); the tables are declared at the end of this file. */
 export const M14_LIBRARY_TABLES = [
   'content_sources',
@@ -1589,6 +1591,24 @@ export const designVersions = pgTable(
   (t) => [primaryKey({ columns: [t.projectId, t.version] })],
 );
 
+/** One design assistant conversation per project and member (migration 0036, D-TB-69). */
+export const designAssistantSessions = pgTable('design_assistant_sessions', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  projectId: uuid('project_id')
+    .notNull()
+    .references(() => designProjects.id, { onDelete: 'cascade' }),
+  userId: uuid('user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  state: text('state').notNull().default('intake'),
+  brief: jsonb('brief').notNull(),
+  turns: jsonb('turns').notNull().default([]),
+  openConflicts: jsonb('open_conflicts').notNull().default([]),
+  version: integer('version').notNull().default(0),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
+});
+
 export const ALL_TABLES = [
   ...M1_TABLES,
   ...M2_AUTH_TABLES,
@@ -1613,6 +1633,7 @@ export const ALL_TABLES = [
   ...M14_LIBRARY_TABLES,
   ...M15_SEARCH_TABLES,
   ...M16_MEMBER_CONTROL_TABLES,
+  ...M17_DESIGN_ASSISTANT_TABLES,
 ] as const;
 
 // ---------------------------------------------------------------------------------------------
@@ -1627,6 +1648,7 @@ export const aiCapability = pgEnum('ai_capability', [
   'pro_brief',
   'boq_draft',
   'client_update',
+  'design_assistant',
 ]);
 export const aiRunStatus = pgEnum('ai_run_status', [
   'queued',

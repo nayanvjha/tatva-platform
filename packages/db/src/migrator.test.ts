@@ -67,6 +67,7 @@ describe('migrations', () => {
       '0033',
       '0034',
       '0035',
+      '0036',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });
@@ -120,8 +121,9 @@ describe('seeds', () => {
     // and TC-3's `library.min_long_edge`, `library.import`, `library.two_person` (seed 023),
     // and TC-4b's `features.studio_facets`, `studio.search`, `studio.search.popular`, `studio.facets` (seed 024),
     // and TC-5b's `studio.rights_line` (seed 025), and TC-6a's `limits.interests` (seed 026),
-    // and TC-14's `ideas.feed_order` (seed 027).
-    expect(settingsCount?.n).toBe(74);
+    // TC-14's `ideas.feed_order` (seed 027) and TB-9's `ai.limits` (seed 028, the design
+    // assistant's cap only).
+    expect(settingsCount?.n).toBe(75);
     expect(noticeCount?.n).toBe(3);
     const [categories] = await temp.sql<{ active: number; total: number }[]>`
       SELECT count(*) FILTER (WHERE status = 'active')::int AS active, count(*)::int AS total FROM categories`;
@@ -1805,6 +1807,7 @@ describe('ai platform migration (0020, MB-8)', () => {
       'pro_brief',
       'boq_draft',
       'client_update',
+      'design_assistant',
     ]);
     expect(caps.map((r) => r.v)).not.toContain('measurement');
     const kinds = await temp.sql<{ v: string }[]>`
@@ -2154,11 +2157,11 @@ describe('TB-2 seed 020 (room analysis on the fake adapter)', () => {
     expect(flag!.value).toEqual({ enabled: false });
   });
 
-  it('seeds the four p1 prompts inactive and keeps at most one active prompt per capability (D-TB-15)', async () => {
+  it('seeds the p1 prompts inactive and keeps at most one active prompt per capability (D-TB-15, D-TB-68)', async () => {
     const p1 = await temp.sql<{ capability: string; active: boolean }[]>`
       SELECT capability::text AS capability, active FROM ai_prompts WHERE version = 'p1' ORDER BY capability`;
     expect(p1.map((r) => r.capability)).toEqual(
-      ['room_analysis', 'room_redesign', 'design_brief', 'moodboard'].sort(),
+      ['room_analysis', 'room_redesign', 'design_brief', 'moodboard', 'design_assistant'].sort(),
     );
     expect(p1.every((r) => !r.active)).toBe(true);
     const active = await temp.sql<{ capability: string; n: number }[]>`
@@ -3119,5 +3122,77 @@ describe('0035 ideas feed order keys (TC14.3 J-23, D-TC-106)', () => {
     const [row] = await temp.sql<{ value: unknown }[]>`
       SELECT value FROM settings WHERE key = 'ideas.feed_order'`;
     expect(row?.value).toEqual({ enabled: false, refresh_seconds: 300 });
+  });
+});
+
+describe('0036 and seed 028 design assistant (TB9.2, D-TB-68, D-TB-69)', () => {
+  let n = 0;
+  const member = async () => {
+    n += 1;
+    const [u] = await temp.sql<{ id: string }[]>`
+      INSERT INTO users (phone) VALUES (${`+9190360${String(n).padStart(5, '0')}`}) RETURNING id`;
+    return u!.id;
+  };
+  const project = async (owner: string) => {
+    const [p] = await temp.sql<{ id: string }[]>`
+      INSERT INTO design_projects (owner_user_id, title, room_type)
+      VALUES (${owner}, 'Bedroom', 'bedroom') RETURNING id`;
+    return p!.id;
+  };
+
+  it('adds the table to the mirror', () => {
+    expect(schema.ALL_TABLES).toEqual(expect.arrayContaining(['design_assistant_sessions']));
+  });
+
+  it('keeps one session per project and member, a known state and at most 40 turns', async () => {
+    const u = await member();
+    const p = await project(u);
+    const [row] = await temp.sql<{ state: string; version: number; turns: unknown[] }[]>`
+      INSERT INTO design_assistant_sessions (project_id, user_id, brief)
+      VALUES (${p}, ${u}, '{}'::jsonb) RETURNING state, version, turns`;
+    expect(row).toMatchObject({ state: 'intake', version: 0, turns: [] });
+    await expect(
+      temp.sql`INSERT INTO design_assistant_sessions (project_id, user_id, brief) VALUES (${p}, ${u}, '{}'::jsonb)`,
+    ).rejects.toThrow(/design_assistant_sessions_uq/);
+    await expect(
+      temp.sql`UPDATE design_assistant_sessions SET state = 'chatting' WHERE project_id = ${p}`,
+    ).rejects.toThrow(/design_assistant_sessions_state_ck/);
+    const many = JSON.stringify(Array.from({ length: 41 }, () => ({})));
+    await expect(
+      temp.sql`UPDATE design_assistant_sessions SET turns = ${many}::jsonb WHERE project_id = ${p}`,
+    ).rejects.toThrow(/design_assistant_sessions_turns_ck/);
+    await temp.sql`DELETE FROM design_projects WHERE id = ${p}`;
+    const [left] = await temp.sql<{ n: number }[]>`
+      SELECT count(*)::int AS n FROM design_assistant_sessions WHERE project_id = ${p}`;
+    expect(left!.n).toBe(0);
+  });
+
+  it('seeds the switch off, the 60 per 7 days cap, the fake route, and keeps other keys', async () => {
+    const rows = await temp.sql<{ key: string; value: Record<string, unknown> }[]>`
+      SELECT key, value FROM settings WHERE key IN ('ai.capabilities', 'ai.limits', 'ai.routes')`;
+    const by = Object.fromEntries(rows.map((r) => [r.key, r.value]));
+    expect(by['ai.capabilities']).toMatchObject({ room_analysis: false, design_assistant: false });
+    expect(by['ai.limits']).toEqual({
+      design_assistant: { count: 60, period_days: 7, warn_at: 50 },
+    });
+    expect(by['ai.routes']).toMatchObject({
+      design_brief: { primary: 'fake' },
+      design_assistant: { primary: 'fake', model_id: 'fake-text-1', region: 'local' },
+    });
+  });
+
+  it('seed 028 never overwrites a value already set (idempotent merge)', async () => {
+    await temp.sql`UPDATE settings SET value = value || '{"design_assistant":true}'::jsonb
+                    WHERE key = 'ai.capabilities'`;
+    try {
+      await seed(temp.sql);
+      const [row] = await temp.sql<{ value: Record<string, unknown> }[]>`
+        SELECT value FROM settings WHERE key = 'ai.capabilities'`;
+      expect(row!.value.design_assistant).toBe(true);
+      expect(row!.value.room_analysis).toBe(false);
+    } finally {
+      await temp.sql`UPDATE settings SET value = value || '{"design_assistant":false}'::jsonb
+                      WHERE key = 'ai.capabilities'`;
+    }
   });
 });

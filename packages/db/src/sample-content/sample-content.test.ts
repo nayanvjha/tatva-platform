@@ -309,7 +309,13 @@ describe('STAGING_FEATURES (D-FO-05)', () => {
     await setProviders(providers.value);
     expect(await read()).toEqual({
       ai: false,
-      caps: { room_analysis: false, design_brief: false, room_redesign: false, moodboard: false },
+      caps: {
+        room_analysis: false,
+        design_brief: false,
+        room_redesign: false,
+        moodboard: false,
+        design_assistant: false,
+      },
     });
 
     // Fake only: the flag and the one listed capability go on, once, with an audit row each.
@@ -317,7 +323,13 @@ describe('STAGING_FEATURES (D-FO-05)', () => {
     expect(await applyStagingFeatures(temp.sql, ai, TEST)).toEqual([]);
     expect(await read()).toEqual({
       ai: true,
-      caps: { room_analysis: true, design_brief: false, room_redesign: false, moodboard: false },
+      caps: {
+        room_analysis: true,
+        design_brief: false,
+        room_redesign: false,
+        moodboard: false,
+        design_assistant: false,
+      },
     });
     const audits = await temp.sql<{ key: string }[]>`
       SELECT after->>'key' AS key FROM audit_log

@@ -1,4 +1,4 @@
-import type { AiCapability } from '@tatva/contracts';
+import { AssistantStep, type AiCapability } from '@tatva/contracts';
 import type { BusinessViolation } from './validate';
 
 /**
@@ -101,10 +101,48 @@ export function moodboardIssues(
   return issues;
 }
 
+/** A key that would place or size something: the model never writes one (AC-05, D-TB-73). */
+const COORDINATE_KEY =
+  /^(?:x|y|z|x_mm|y_mm|z_mm|[a-z_]*_mm|rotation(?:_deg)?|position|coordinates?)$/;
+
+function coordinateKeys(
+  value: unknown,
+  path: string,
+  out: BusinessViolation[],
+): BusinessViolation[] {
+  if (Array.isArray(value)) value.forEach((v, i) => coordinateKeys(v, `${path}[${i}]`, out));
+  else if (value && typeof value === 'object') {
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      if (COORDINATE_KEY.test(k)) out.push({ path: `${path}.${k}`, rule: 'coordinate' });
+      coordinateKeys(v, `${path}.${k}`, out);
+    }
+  }
+  return out;
+}
+
+/**
+ * Design assistant (TB-9, D-TB-70, D-TB-73): the output must be one strict `AssistantStep`. A key
+ * that would set a coordinate, size or rotation anywhere is named `coordinate`; any other schema
+ * miss is `schema`. The orchestrator treats an issue as a parse failure (two retries, then the
+ * fixed fallback). Numbers and phrases in the reply are checked by the engine's reply guards with
+ * this turn's tool results, which this hook cannot see.
+ */
+export function assistantIssues(output: unknown): BusinessViolation[] {
+  const coords = coordinateKeys(output, '$', []);
+  if (coords.length) return coords;
+  const parsed = AssistantStep.safeParse(output);
+  if (parsed.success) return [];
+  return parsed.error.issues.map((i) => ({
+    path: ['$', ...i.path.map(String)].join('.'),
+    rule: 'schema',
+  }));
+}
+
 export const OUTPUT_HOOKS: Partial<Record<AiCapability, OutputHook>> = {
   room_analysis: (output) => measurementIssues(output),
   design_brief: briefIssues,
   moodboard: moodboardIssues,
+  design_assistant: assistantIssues,
 };
 
 /**

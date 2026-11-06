@@ -1,4 +1,5 @@
 export * from './fake';
+export * from './fake-assistant';
 export * from './hooks';
 export * from './http';
 export * from './intake-fixtures';

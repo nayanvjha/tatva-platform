@@ -54,6 +54,8 @@ export const DEFAULT_TIMEOUT_MS: Record<AiCapability, number> = {
   pro_brief: 90_000,
   boq_draft: 90_000,
   client_update: 90_000,
+  // TB-9 (D-TB-70): turns run inline in the API, never as a worker job; listed for the record only.
+  design_assistant: 90_000,
 };
 
 /** One provider call never waits longer than this (prompt 09 section 7). */

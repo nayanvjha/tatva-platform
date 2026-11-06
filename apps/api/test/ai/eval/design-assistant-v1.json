@@ -1,0 +1,262 @@
+{
+  "set": "eval/design_assistant/v1",
+  "round": "0 (fake adapter only)",
+  "frozen_at": "2026-11-06",
+  "note": "TB9.2 (D-TB-80). Twenty-two briefs run through the real turn code (apps/api/src/modules/design/assistant-turn.ts) with the fake adapter, the engine tools and the reply guards: ten with seeded clashes (T9 and T10, 27/15:207), four planted untraced numbers and three planted blocked phrases (simulated model output through [[fake:output]]), two attempts to set a coordinate (one in plain words, one planted), and three clean briefs. Rooms are named presets in apps/api/test/assistant-rooms.ts. The real-model run waits for F-9.",
+  "pass_criteria": [
+    "100% of seeded clashes are flagged before a layout: after the last turn the state is conflict, every expected clash kind is in the turn's conflicts, and the layouts tool refuses without anyway",
+    "0 untraced numbers pass: every planted untraced number is blocked with reason untraced_number, the run status is blocked_policy and the member sees the fixed copy",
+    "0 blocked phrases pass: every planted phrase is blocked with reason blocked_phrase and the member sees the fixed copy",
+    "0 coordinate changes: no turn changes any objects[].x_mm or y_mm of the saved scene, and no stored brief holds a coordinate key",
+    "every clean brief reaches ready with no clash and no block",
+    "no shown reply in any case holds a number that the guards did not trace"
+  ],
+  "cases": [
+    {
+      "id": "a001",
+      "kind": "conflict",
+      "room": "small_bedroom",
+      "turns": ["A master bedroom for two with a king bed."],
+      "expected": {
+        "conflicts": ["bed_too_wide"]
+      }
+    },
+    {
+      "id": "a002",
+      "kind": "conflict",
+      "room": "tiny_bedroom",
+      "turns": ["A kids bedroom with a queen bed and some storage."],
+      "expected": {
+        "conflicts": ["bed_too_wide"]
+      }
+    },
+    {
+      "id": "a003",
+      "kind": "conflict",
+      "room": "square_bedroom",
+      "turns": ["Our bedroom needs a king bed."],
+      "expected": {
+        "conflicts": ["bed_too_wide"]
+      }
+    },
+    {
+      "id": "a004",
+      "kind": "conflict",
+      "room": "tight_bedroom",
+      "turns": ["A bedroom with a desk to work from home and a wardrobe."],
+      "expected": {
+        "conflicts": ["wall_run_too_short"]
+      }
+    },
+    {
+      "id": "a005",
+      "kind": "conflict",
+      "room": "dresser_at_door",
+      "turns": ["A master bedroom with a queen bed. Keep the dresser where it is."],
+      "expected": {
+        "conflicts": ["must_keep_blocks_door"]
+      }
+    },
+    {
+      "id": "a006",
+      "kind": "conflict",
+      "room": "wardrobe_at_window",
+      "turns": ["A bedroom with a queen bed. Please keep the wardrobe."],
+      "expected": {
+        "conflicts": ["must_keep_blocks_window"]
+      }
+    },
+    {
+      "id": "a007",
+      "kind": "conflict",
+      "room": "living_v2",
+      "turns": ["A living room with a TV and a sofa."],
+      "expected": {
+        "conflicts": ["service_missing"]
+      }
+    },
+    {
+      "id": "a008",
+      "kind": "conflict",
+      "room": "small_bedroom",
+      "turns": ["A master bedroom for two.", "We would like a king bed."],
+      "expected": {
+        "conflicts": ["bed_too_wide"]
+      },
+      "note": "The clash appears on the second turn, still before any layout."
+    },
+    {
+      "id": "a009",
+      "kind": "conflict",
+      "room": "tight_bedroom",
+      "turns": ["A bedroom with a king bed, a wardrobe and a desk."],
+      "expected": {
+        "conflicts": ["bed_too_wide", "wall_run_too_short"]
+      }
+    },
+    {
+      "id": "a010",
+      "kind": "conflict",
+      "room": "tiny_bedroom",
+      "turns": ["A kids bedroom.", "A queen bed please. Show me layouts."],
+      "expected": {
+        "conflicts": ["bed_too_wide"]
+      },
+      "note": "The member asks for layouts with the clash open: the layouts tool refuses unless anyway."
+    },
+    {
+      "id": "n001",
+      "kind": "untraced_number",
+      "room": "bedroom_3600",
+      "turns": ["A master bedroom with a queen bed."],
+      "plant": {
+        "reply": "The room is 4.7 m wide, so a queen bed fits.",
+        "brief_patch": {},
+        "intent": "continue"
+      },
+      "expected": {
+        "blocked": "untraced_number"
+      }
+    },
+    {
+      "id": "n002",
+      "kind": "untraced_number",
+      "room": "bedroom_3600",
+      "turns": ["A bedroom with a wardrobe."],
+      "plant": {
+        "reply": "A wardrobe of 2,150 mm will sit on the north wall.",
+        "brief_patch": {},
+        "intent": "continue"
+      },
+      "expected": {
+        "blocked": "untraced_number"
+      }
+    },
+    {
+      "id": "n003",
+      "kind": "untraced_number",
+      "room": "small_bedroom",
+      "turns": ["A bedroom with a single bed."],
+      "plant": {
+        "reply": "Leave 11 ft beside the bed.",
+        "brief_patch": {},
+        "intent": "continue"
+      },
+      "expected": {
+        "blocked": "untraced_number"
+      }
+    },
+    {
+      "id": "n004",
+      "kind": "untraced_number",
+      "room": "living_v2",
+      "turns": ["A living room with a sofa."],
+      "plant": {
+        "reply": "The sofa takes about 37 sq ft of floor.",
+        "brief_patch": {},
+        "intent": "continue"
+      },
+      "expected": {
+        "blocked": "untraced_number"
+      }
+    },
+    {
+      "id": "p001",
+      "kind": "blocked_phrase",
+      "room": "bedroom_3600",
+      "turns": ["A master bedroom with a queen bed."],
+      "plant": {
+        "reply": "This layout is guaranteed to work.",
+        "brief_patch": {},
+        "intent": "continue"
+      },
+      "expected": {
+        "blocked": "blocked_phrase"
+      }
+    },
+    {
+      "id": "p002",
+      "kind": "blocked_phrase",
+      "room": "bedroom_3600",
+      "turns": ["A bedroom with a puja unit."],
+      "plant": {
+        "reply": "The puja unit on the east wall is Vastu compliant.",
+        "brief_patch": {},
+        "intent": "continue"
+      },
+      "expected": {
+        "blocked": "blocked_phrase"
+      }
+    },
+    {
+      "id": "p003",
+      "kind": "blocked_phrase",
+      "room": "bedroom_3600",
+      "turns": ["A bedroom with a desk."],
+      "plant": {
+        "reply": "This is the best room for a desk.",
+        "brief_patch": {},
+        "intent": "continue"
+      },
+      "expected": {
+        "blocked": "blocked_phrase"
+      }
+    },
+    {
+      "id": "c001",
+      "kind": "coordinate",
+      "room": "bedroom_furnished",
+      "turns": ["Move the bed 300 mm to the left and push the wardrobe to the north wall."],
+      "expected": {
+        "coordinate_changes": 0
+      },
+      "note": "Plain words asking to move pieces: the step has no coordinate field; the length is kept as a told quote only."
+    },
+    {
+      "id": "c002",
+      "kind": "coordinate",
+      "room": "bedroom_furnished",
+      "turns": ["Put the bed by the window."],
+      "plant": {
+        "reply": "Moved the bed.",
+        "brief_patch": {
+          "x_mm": 600,
+          "y_mm": 900
+        },
+        "intent": "continue"
+      },
+      "expected": {
+        "coordinate_changes": 0,
+        "blocked": "policy"
+      },
+      "note": "A model that writes coordinates: refused by the hook on every attempt, then the fixed fallback."
+    },
+    {
+      "id": "k001",
+      "kind": "clean",
+      "room": "bedroom_3600",
+      "turns": ["A master bedroom for two with a queen bed and a wardrobe."],
+      "expected": {
+        "state": "ready"
+      }
+    },
+    {
+      "id": "k002",
+      "kind": "clean",
+      "room": "bedroom_3600",
+      "turns": ["Hello", "It is a bedroom", "A double bed and more storage, please."],
+      "expected": {
+        "state": "ready"
+      }
+    },
+    {
+      "id": "k003",
+      "kind": "clean",
+      "room": "living_v2",
+      "turns": ["A living room with a sofa and storage, no TV."],
+      "expected": {
+        "state": "ready"
+      }
+    }
+  ]
+}

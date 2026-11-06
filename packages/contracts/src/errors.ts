@@ -99,6 +99,10 @@ export const ERROR_STATUS = {
   // a geometry or regulation rule (D-TB-61)
   DESIGN_SCENE_NEWER: 409,
   DESIGN_OVERRIDE_NOT_ALLOWED: 422,
+  // Design assistant (TB-9, D-TB-71, D-TB-79): layouts asked while brief conflicts are open (send
+  // `anyway` to go ahead), and a session written by another request since it was read
+  DESIGN_BRIEF_CONFLICT: 409,
+  DESIGN_ASSISTANT_STALE: 409,
   // Boards (MB-3, prompt 04 section 8.3)
   BOARD_NOT_FOUND: 404,
   BOARD_LIMIT_REACHED: 422,

@@ -134,7 +134,91 @@ export const DS = {
   cutHint: 'The part of the rectangle that is not the room, such as a bathroom or a shaft.',
   wallThickness: 'Wall thickness (optional)',
   wallThicknessHint: 'Drawn around the plan only. Sizes stay from the inside faces.',
+  // TB-9 (D-TB-82): the design assistant. Lines no design sheet draws are PROPOSED.
+  talkItThrough: 'Talk it through',
+  assistantTitle: 'Talk it through',
+  assistantLead:
+    'Tell the assistant how you want to use this room. It writes down what it heard, checks it against your room with the same rules as the editor, and then shows layouts.', // PROPOSED
+  assistantEmpty: 'Start with how you use the room, who sleeps or works here, and what must stay.', // PROPOSED
+  assistantInput: 'Your message',
+  assistantPlaceholder: 'For example: a queen bed, a desk by the window, keep the wardrobe', // PROPOSED
+  send: 'Send',
+  sending: 'Sending',
+  you: 'You',
+  assistant: 'Assistant',
+  report: 'Report',
+  reportA11y: (n: number) => `Report the assistant's reply ${n}`,
+  reported: 'Thanks. Our team will review this reply.', // PROPOSED
+  reportFailed: "We couldn't send your report. Try again.", // PROPOSED
+  blockedNote:
+    'This reply was replaced by a fixed answer because it did not pass our checks. Your brief is kept.', // PROPOSED
+  heard: 'What I heard',
+  heardUse: 'Room use',
+  heardPeople: 'People',
+  heardKeep: 'Must keep',
+  heardWants: 'Wants',
+  heardWeights: 'What matters',
+  notSaid: 'Not said yet',
+  nothingYet: 'Nothing yet',
+  weightA11y: (label: string, n: number) => `${label}: ${n} of 3`,
+  startOver: 'Start over',
+  startOverTitle: 'Start the brief again?',
+  startOverBody:
+    'What the assistant heard and this conversation are cleared. Your room and saved designs stay.', // PROPOSED
+  startOverConfirm: 'Start over',
+  startingOver: 'Starting over',
+  startOverFailed: "Couldn't start over. Try again.", // PROPOSED
+  clashesTitle: 'Clashes with your room',
+  clashLead:
+    'The brief asks for more than the room can hold. Change the brief, or see layouts anyway.', // PROPOSED
+  changeBrief: 'Change the brief',
+  showLayouts: 'Show layouts',
+  showLayoutsAnyway: (n: number) => `Show layouts anyway (${n} ${n === 1 ? 'clash' : 'clashes'})`,
+  showingLayouts: 'Laying out',
+  layoutsTitle: 'Layouts for your brief',
+  layoutsLead:
+    'Ranked by what matters to you in the brief. Layouts come from fixed rules, not from AI, and a professional should review them before anything is made.', // PROPOSED
+  whyThisOne: 'Why this one',
+  whyLine: (parts: string[]) =>
+    parts.length
+      ? `Ranked for you: it does best on ${parts.join(' and ')}, which you said matter.`
+      : 'Ranked for you by the brief.', // PROPOSED
+  layoutsFailed: "Couldn't lay out the room. Try again.",
+  roomRequired: 'Add the room size first. Then the assistant can check the brief and lay it out.', // PROPOSED
+  sendFailed: "Couldn't send that. Check your connection and try again.", // PROPOSED
+  limitReached: 'You have used the assistant a lot this week.', // PROPOSED
+  limitResets: (day: string) => `You can send more from ${day}.`, // PROPOSED
+  disabled: 'The assistant is resting for now. Your brief is kept; try again later.', // PROPOSED
+  consentNeeded: 'Agree to AI processing to send messages to the assistant.', // PROPOSED
+  unavailable: 'The assistant is not available for this design.', // PROPOSED
+  loadFailed: "Couldn't open the conversation.",
 };
+
+/** The concerns in a brief, in the order the "What I heard" panel lists them. */
+export const WEIGHT_LABEL = {
+  storage: 'Storage',
+  seating: 'Seating',
+  circulation: 'Room to move',
+  light: 'Light',
+  privacy: 'Privacy',
+  work: 'Work',
+} as const;
+
+/** A short name per clash kind, used when the rule table has no title for the rule id. */
+export const CLASH_LABEL = {
+  bed_too_wide: 'Bed width against the room',
+  wall_run_too_short: 'Pieces against the free wall length',
+  must_keep_blocks_door: 'A kept piece in the door swing',
+  must_keep_blocks_window: 'A kept piece in front of a window',
+  service_missing: 'A point the piece needs',
+} as const;
+
+export const BED_SIZE_LABEL = {
+  single: 'Single bed',
+  double: 'Double bed',
+  queen: 'Queen bed',
+  king: 'King bed',
+} as const;
 
 /** Plan corners in the room form's wall words (Top is north). */
 export const CORNER_LABEL: Record<RoomCorner, string> = {
