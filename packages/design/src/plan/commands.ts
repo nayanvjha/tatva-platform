@@ -295,8 +295,30 @@ function moveRoomSide(
   };
 }
 
+/** Labels every closed area that has no room yet as "Room N" (type other), as drawing closes a
+ * loop: a new room starts out generic until the person names it. */
+export function labelNewRooms(plan: PlanScene): PlanScene {
+  const an = analysePlan(plan);
+  let next = plan;
+  for (const f of an.faces) {
+    if (an.roomOfFace.has(f.index) || f.area_mm2 < 250_000) continue;
+    const p = interiorPoint(f.polygon);
+    let n = next.rooms.length + 1;
+    while (next.rooms.some((x) => x.name === `Room ${n}`)) n++;
+    next = applyRaw(next, {
+      type: 'add_room',
+      name: `Room ${n}`,
+      room_type: 'other',
+      x_mm: p.x,
+      y_mm: p.y,
+    });
+  }
+  return next;
+}
+
 export function applyPlanCommand(plan: PlanScene, c: PlanCommand): PlanScene {
   let next = applyRaw(plan, c);
+  if (c.type === 'add_wall' || c.type === 'split_wall') next = labelNewRooms(next);
   if (GEOMETRY_COMMANDS.has(c.type)) {
     next = reanchorRooms(plan, next);
     next = { ...next, origin: { ...next.origin, edited: true } };
@@ -324,7 +346,7 @@ function applyRaw(plan: PlanScene, c: PlanCommand): PlanScene {
         ),
         walls: plan.walls.map((w) =>
           touched.has(w.id) && w.length.source !== 'user'
-            ? { ...w, length: provenance('user', 1000) }
+            ? { ...w, length: provenance('user', w.length.uncertainty_mm * 20 || 1_000) }
             : w,
         ),
       };

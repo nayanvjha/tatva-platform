@@ -15,12 +15,15 @@
   "dependencies": {
     "@tatva/contracts": "workspace:*",
     "@tatva/core": "workspace:*",
+    "@tatva/design": "workspace:*",
     "@tatva/tokens": "workspace:*",
     "lucide-react": "^1.49.0",
     "next": "16.3.8",
+    "pdfjs-dist": "5.4.394",
     "qrcode": "^1.5.4",
     "react": "19.2.3",
     "react-dom": "19.2.3",
+    "three": "0.187.0",
     "zod": "^4.1.12"
   },
   "devDependencies": {
@@ -28,6 +31,7 @@
     "@types/qrcode": "^1.5.6",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
+    "@types/three": "0.187.0",
     "eslint-config-next": "16.3.8",
     "vitest": "^3.2.4"
   }

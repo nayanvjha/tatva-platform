@@ -1,0 +1,457 @@
+'use client';
+
+import type { PlanFinding, PlanScene } from '@tatva/contracts';
+import {
+  EDIT_EXAMPLES,
+  type EditPreview,
+  type LadderStep,
+  type PlanAnalysis,
+  type PlanCommand,
+  parsePlanEdit,
+  planQuantities,
+  previewCommands,
+} from '@tatva/design';
+import { Check, Lock } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import type { Selection } from './Canvas2D';
+import { STATE_LABEL, STEP_LABEL, type Units } from './format';
+import { addVersion, deleteVersion, listVersions, type StoredVersion } from './store';
+import styles from './studio.module.css';
+
+export type LeftTab = 'assistant' | 'checks' | 'status' | 'quantities' | 'versions';
+
+const TABS: { id: LeftTab; label: string }[] = [
+  { id: 'assistant', label: 'Assistant' },
+  { id: 'checks', label: 'Checks' },
+  { id: 'status', label: 'Status' },
+  { id: 'quantities', label: 'Quantities' },
+  { id: 'versions', label: 'Versions' },
+];
+
+interface Message {
+  me: boolean;
+  text: string;
+}
+
+export function LeftPanel({
+  tab,
+  onTab,
+  plan,
+  analysis,
+  findings,
+  ladder,
+  selection,
+  units,
+  planId,
+  run,
+  onSelect,
+  onRestore,
+}: {
+  tab: LeftTab;
+  onTab: (t: LeftTab) => void;
+  plan: PlanScene;
+  analysis: PlanAnalysis;
+  findings: PlanFinding[];
+  ladder: LadderStep[];
+  selection: Selection;
+  units: Units;
+  planId: string;
+  run: (c: PlanCommand | PlanCommand[]) => void;
+  onSelect: (s: Selection) => void;
+  onRestore: (scene: PlanScene) => void;
+}) {
+  const errors = findings.filter((f) => f.severity === 'error').length;
+  const warnings = findings.filter((f) => f.severity === 'warning').length;
+  return (
+    <>
+      <div className={styles.tabs} role="tablist" aria-label="Plan tools">
+        {TABS.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            role="tab"
+            aria-selected={tab === t.id}
+            className={`${styles.tab} ${tab === t.id ? styles.tabActive : ''}`}
+            onClick={() => onTab(t.id)}
+          >
+            {t.label}
+            {t.id === 'checks' && errors + warnings ? ` (${errors + warnings})` : ''}
+          </button>
+        ))}
+      </div>
+      {tab === 'assistant' ? <Assistant plan={plan} selection={selection} run={run} /> : null}
+      {tab === 'checks' ? (
+        <Checks findings={findings} plan={plan} analysis={analysis} onSelect={onSelect} />
+      ) : null}
+      {tab === 'status' ? <Status ladder={ladder} /> : null}
+      {tab === 'quantities' ? <Quantities plan={plan} analysis={analysis} units={units} /> : null}
+      {tab === 'versions' ? <Versions planId={planId} plan={plan} onRestore={onRestore} /> : null}
+    </>
+  );
+}
+
+function Assistant({
+  plan,
+  selection,
+  run,
+}: {
+  plan: PlanScene;
+  selection: Selection;
+  run: (c: PlanCommand | PlanCommand[]) => void;
+}) {
+  const [messages, setMessages] = useState<Message[]>([
+    {
+      me: false,
+      text: 'Tell me one change at a time. I turn it into exact edits, show you the numbers, and change nothing until you press Apply.',
+    },
+  ]);
+  const [text, setText] = useState('');
+  const [pending, setPending] = useState<{
+    commands: PlanCommand[];
+    preview: EditPreview;
+    summary: string;
+  } | null>(null);
+  const selectedRoom = selection?.kind === 'room' ? selection.id : null;
+
+  const send = (value: string) => {
+    const t = value.trim();
+    if (!t) return;
+    setText('');
+    const parsed = parsePlanEdit(t, plan, selectedRoom);
+    const next: Message[] = [...messages, { me: true, text: t }];
+    if (!parsed.ok) {
+      setPending(null);
+      setMessages([...next, { me: false, text: parsed.reason }]);
+      return;
+    }
+    const preview = previewCommands(plan, parsed.commands);
+    if (!preview.ok) {
+      setPending(null);
+      setMessages([
+        ...next,
+        { me: false, text: `${parsed.summary} That cannot be done: ${preview.error}` },
+      ]);
+      return;
+    }
+    setPending({ commands: parsed.commands, preview, summary: parsed.summary });
+    setMessages([...next, { me: false, text: parsed.summary }]);
+  };
+
+  return (
+    <div className={`${styles.panel} ${styles.panelGrow}`}>
+      <div className={styles.chat} aria-live="polite">
+        {messages.map((m, i) => (
+          <p key={i} className={m.me ? styles.bubbleMe : styles.bubbleAi}>
+            {m.text}
+          </p>
+        ))}
+      </div>
+      {pending ? (
+        <div className={styles.preview}>
+          <strong>Proposed change</strong>
+          <ul className={styles.list}>
+            {pending.preview.lines.map((l, i) => (
+              <li key={i} className={styles.muted}>
+                {l}
+              </li>
+            ))}
+          </ul>
+          <div className={styles.row}>
+            <button
+              type="button"
+              className={styles.btnPrimary}
+              onClick={() => {
+                run(pending.commands);
+                setMessages((m) => [
+                  ...m,
+                  { me: false, text: 'Applied. The checks have run again; Undo takes it back.' },
+                ]);
+                setPending(null);
+              }}
+            >
+              Apply
+            </button>
+            <button
+              type="button"
+              className={styles.btn}
+              onClick={() => {
+                setPending(null);
+                setMessages((m) => [...m, { me: false, text: 'Discarded. Nothing changed.' }]);
+              }}
+            >
+              Discard
+            </button>
+          </div>
+        </div>
+      ) : null}
+      <form
+        className={styles.field}
+        onSubmit={(e) => {
+          e.preventDefault();
+          send(text);
+        }}
+      >
+        <label className={styles.srOnly} htmlFor="assistant-input">
+          Ask for a change
+        </label>
+        <textarea
+          id="assistant-input"
+          className={styles.textarea}
+          value={text}
+          maxLength={300}
+          placeholder={
+            selectedRoom
+              ? 'For example: make it 300 mm wider'
+              : 'For example: make the kitchen 300 mm wider'
+          }
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && !e.shiftKey) {
+              e.preventDefault();
+              send(text);
+            }
+          }}
+        />
+        <div className={styles.between}>
+          <span className={styles.caption}>{`${text.length}/300`}</span>
+          <button type="submit" className={styles.btnPrimary} disabled={!text.trim()}>
+            Send
+          </button>
+        </div>
+      </form>
+      <div className={styles.chips}>
+        {EDIT_EXAMPLES.slice(0, 5).map((x) => (
+          <button key={x} type="button" className={styles.chip} onClick={() => send(x)}>
+            {x}
+          </button>
+        ))}
+      </div>
+      <p className={styles.caption}>
+        This assistant reads a fixed set of phrases and runs in your browser. A hosted AI model is
+        not connected yet (a founder decision). Either way, the AI never draws geometry: the Tatva
+        engine does, and every change is checked.
+      </p>
+    </div>
+  );
+}
+
+function Checks({
+  findings,
+  plan,
+  analysis,
+  onSelect,
+}: {
+  findings: PlanFinding[];
+  plan: PlanScene;
+  analysis: PlanAnalysis;
+  onSelect: (s: Selection) => void;
+}) {
+  const select = (f: PlanFinding) => {
+    const id = f.element_ids[0];
+    if (!id) return;
+    if (plan.rooms.some((r) => r.id === id)) onSelect({ kind: 'room', id });
+    else if (plan.walls.some((w) => w.id === id)) onSelect({ kind: 'wall', id });
+    else if (plan.openings.some((o) => o.id === id)) onSelect({ kind: 'opening', id });
+  };
+  void analysis;
+  const order = { error: 0, warning: 1, info: 2 } as const;
+  const sorted = [...findings].sort((a, b) => order[a.severity] - order[b.severity]);
+  return (
+    <div className={styles.panel}>
+      <h2 className={styles.h2}>Checks</h2>
+      <p className={styles.caption}>
+        Run on every change by the Tatva engine. Regulation items are flagged for professional
+        review, never certified. Vastu items appear only when you asked for Vastu and set the
+        facing.
+      </p>
+      {sorted.length === 0 ? (
+        <p className={styles.muted}>
+          No findings. Rooms are closed, reachable and meet the minimums checked.
+        </p>
+      ) : null}
+      <ul className={styles.list}>
+        {sorted.map((f, i) => (
+          <li key={i}>
+            <button
+              type="button"
+              className={`${styles.finding} ${styles.findingButton} ${f.severity === 'error' ? styles.sevError : f.severity === 'warning' ? styles.sevWarning : styles.sevInfo}`}
+              onClick={() => select(f)}
+            >
+              <strong>{`${f.rule_id} · ${f.severity === 'error' ? 'Error' : f.severity === 'warning' ? 'Warning' : 'Note'} · ${f.basis}`}</strong>
+              <br />
+              {f.message}
+              {f.source ? (
+                <>
+                  <br />
+                  <span className={styles.caption}>{`Source: ${f.source}`}</span>
+                </>
+              ) : null}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function Status({ ladder }: { ladder: LadderStep[] }) {
+  return (
+    <div className={styles.panel}>
+      <h2 className={styles.h2}>Status</h2>
+      <p className={styles.caption}>
+        Worked out from the plan, never typed in. Each step needs the ones before it.
+      </p>
+      <ol className={styles.ladder}>
+        {ladder.map((s) => (
+          <li
+            key={s.step}
+            className={`${styles.rung} ${s.reached ? styles.rungReached : styles.rungLocked}`}
+          >
+            {s.reached ? (
+              <Check size={16} aria-label="Reached" />
+            ) : (
+              <Lock size={16} aria-label="Not reached" />
+            )}
+            <span>
+              <strong>{STEP_LABEL[s.step]}</strong>
+              <br />
+              <span className={styles.caption}>{s.reason}</span>
+            </span>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
+function Quantities({
+  plan,
+  analysis,
+  units,
+}: {
+  plan: PlanScene;
+  analysis: PlanAnalysis;
+  units: Units;
+}) {
+  const lines = useMemo(() => planQuantities(plan, analysis), [plan, analysis]);
+  void units;
+  const band = plan.brief?.budget ?? 'unknown';
+  return (
+    <div className={styles.panel}>
+      <h2 className={styles.h2}>Quantities</h2>
+      <p className={styles.caption}>
+        Quantities only, each with the measurement it rests on. No rates or prices: Tatva has no
+        verified rate source yet, and invented prices are not shown.
+      </p>
+      <table className={styles.table}>
+        <thead>
+          <tr>
+            <th scope="col">Item</th>
+            <th scope="col">Qty</th>
+            <th scope="col">Rests on</th>
+          </tr>
+        </thead>
+        <tbody>
+          {lines.map((l) => (
+            <tr key={l.id}>
+              <td title={l.formula}>{l.item}</td>
+              <td className={styles.num}>{`${l.quantity.toLocaleString('en-IN')} ${l.unit}`}</td>
+              <td>{l.depends_on_state ? STATE_LABEL[l.depends_on_state] : 'Count'}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <h3 className={styles.h3}>Budget</h3>
+      <p className={styles.muted}>
+        {band === 'unknown'
+          ? 'No budget band in the brief.'
+          : `Your budget band: ${band}. This is your preference, not an estimate.`}
+      </p>
+      <p className={styles.caption}>
+        Verified prices come only from a professional quote in a Tatva project, kept apart from any
+        estimate.
+      </p>
+    </div>
+  );
+}
+
+function Versions({
+  planId,
+  plan,
+  onRestore,
+}: {
+  planId: string;
+  plan: PlanScene;
+  onRestore: (s: PlanScene) => void;
+}) {
+  const [list, setList] = useState<StoredVersion[]>(() => listVersions(planId));
+  const [label, setLabel] = useState('');
+  const [msg, setMsg] = useState<string | null>(null);
+  return (
+    <div className={styles.panel}>
+      <h2 className={styles.h2}>Versions</h2>
+      <p className={styles.caption}>
+        Named copies of the plan, kept on this device (up to 20). Your work also saves itself as you
+        go.
+      </p>
+      <form
+        className={styles.row}
+        onSubmit={(e) => {
+          e.preventDefault();
+          const r = addVersion(planId, label || `Version ${list.length + 1}`, plan);
+          setMsg(r.ok ? 'Version saved.' : r.reason);
+          setList(listVersions(planId));
+          setLabel('');
+        }}
+      >
+        <input
+          className={styles.input}
+          value={label}
+          onChange={(e) => setLabel(e.target.value)}
+          placeholder="Name, for example Before Vastu changes"
+          aria-label="Version name"
+          maxLength={60}
+        />
+        <button type="submit" className={styles.btnPrimary}>
+          Save version
+        </button>
+      </form>
+      {msg ? (
+        <p className={styles.muted} role="status">
+          {msg}
+        </p>
+      ) : null}
+      <ul className={styles.list}>
+        {list.map((v) => (
+          <li key={v.id} className={styles.finding}>
+            <div className={styles.between}>
+              <span>
+                <strong>{v.label}</strong>
+                <br />
+                <span
+                  className={styles.caption}
+                >{`${new Date(v.at).toLocaleString('en-IN')} · ${v.scene.rooms.length} rooms, ${v.scene.walls.length} walls`}</span>
+              </span>
+            </div>
+            <div className={styles.row}>
+              <button type="button" className={styles.btn} onClick={() => onRestore(v.scene)}>
+                Restore
+              </button>
+              <button
+                type="button"
+                className={styles.btnGhost}
+                onClick={() => {
+                  deleteVersion(planId, v.id);
+                  setList(listVersions(planId));
+                }}
+              >
+                Delete
+              </button>
+            </div>
+          </li>
+        ))}
+      </ul>
+      {list.length === 0 ? <p className={styles.muted}>No named versions yet.</p> : null}
+    </div>
+  );
+}

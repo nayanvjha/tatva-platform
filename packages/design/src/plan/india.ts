@@ -159,3 +159,14 @@ export const VASTU_PREFERENCES: readonly {
 ];
 export const VASTU_SOURCE =
   'Popular Vastu practice: a preference, not a building rule (29-KB _CONVENTIONS rule 6)';
+
+/** Fixed colours for the 3D view (lighting and glass), kept with the materials. */
+export const SCENE_COLOURS = {
+  glass: '#9EC3DA',
+  ground: '#E6E1D6',
+  sky: '#FFFFFF',
+  skyGround: '#B8AE9C',
+  sun: '#FFF4E0',
+  wall: '#F2ECDF',
+  floor: '#E9E1D2',
+} as const;

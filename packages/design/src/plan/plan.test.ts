@@ -52,14 +52,7 @@ describe('analysePlan: rooms from walls (D-PS-04)', () => {
   it('splits a room with a T-junction wall drawn to the middle of a wall', () => {
     let p = box();
     p = applyPlanCommand(p, { type: 'add_wall', a: { x: 2_000, y: 0 }, b: { x: 2_000, y: 3_000 } });
-    const left = analysePlan(p).rooms[0]!.room.anchor.x_mm < 2_000;
-    p = applyPlanCommand(p, {
-      type: 'add_room',
-      name: 'Study',
-      room_type: 'study',
-      x_mm: left ? 3_000 : 1_000,
-      y_mm: 1_500,
-    });
+    // The new half is named on its own ("Room 2") as the drawn wall closes it.
     const an = analysePlan(p);
     expect(an.faces).toHaveLength(2);
     // The label that sat on the new wall moves into one half; the new room takes the other.
@@ -83,6 +76,20 @@ describe('analysePlan: rooms from walls (D-PS-04)', () => {
 });
 
 describe('commands and history', () => {
+  it('names a newly closed area "Room 1" when drawing closes it', () => {
+    let p = createBlankPlan('Draw');
+    const pts = [
+      { x: 0, y: 0 },
+      { x: 3_000, y: 0 },
+      { x: 3_000, y: 3_000 },
+      { x: 0, y: 3_000 },
+    ];
+    for (let i = 0; i < 4; i++)
+      p = applyPlanCommand(p, { type: 'add_wall', a: pts[i]!, b: pts[(i + 1) % 4]! });
+    expect(p.rooms.map((r) => r.name)).toEqual(['Room 1']);
+    expect(analysePlan(p).rooms[0]!.area_mm2).toBe(9_000_000);
+  });
+
   it('undo and redo walk the history', () => {
     let h = startPlanHistory(createBlankPlan('H'));
     h = runPlan(h, { type: 'add_wall', a: { x: 0, y: 0 }, b: { x: 3_000, y: 0 } });
@@ -99,21 +106,19 @@ describe('commands and history', () => {
   it('stretches a room by one side and moves the shared wall with it', () => {
     let p = box();
     p = applyPlanCommand(p, { type: 'add_wall', a: { x: 2_000, y: 0 }, b: { x: 2_000, y: 3_000 } });
-    p = applyPlanCommand(p, { type: 'update_room', id: p.rooms[0]!.id, name: 'Left' });
+    const an0 = analysePlan(p);
+    const leftId = an0.rooms.find(
+      (r) => r.polygon && Math.max(...r.polygon.map((q) => q.x)) <= 2_000,
+    )!.room.id;
+    p = applyPlanCommand(p, { type: 'update_room', id: leftId, name: 'Left' });
+    const rightId = p.rooms.find((r) => r.id !== leftId)!.id;
     p = applyPlanCommand(p, {
-      type: 'move_room_anchor',
-      id: p.rooms[0]!.id,
-      x_mm: 1_000,
-      y_mm: 1_500,
-    });
-    p = applyPlanCommand(p, {
-      type: 'add_room',
+      type: 'update_room',
+      id: rightId,
       name: 'Right',
       room_type: 'study',
-      x_mm: 3_000,
-      y_mm: 1_500,
     });
-    const left = p.rooms[0]!.id;
+    const left = leftId;
     const q = applyPlanCommand(p, {
       type: 'move_room_side',
       id: left,

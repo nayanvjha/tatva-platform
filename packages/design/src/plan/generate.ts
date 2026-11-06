@@ -122,7 +122,12 @@ export function roomsForBrief(brief: PlanBrief): RoomReq[] {
     out.push({
       key: 'bath_common',
       id: `bath${n}`,
-      name: n === 1 ? 'Bathroom' : `Common bathroom ${n}`,
+      name:
+        n === 1
+          ? 'Bathroom'
+          : baths === 1 && !out.some((r) => r.key === 'bath_common')
+            ? 'Common bathroom'
+            : `Common bathroom ${n}`,
       attachedTo: undefined,
     });
   return out;
@@ -653,7 +658,9 @@ function placeOpenings(plan: PlanScene, cells: Cell[]): PlanScene {
       if (k === 'balcony') {
         if (add(room.id, s, 'door', 1_500, DOOR_HEIGHT.habitable, 0, 'sliding')) break;
       }
-      const width = wet ? DOOR_WIDTH.wet : DOOR_WIDTH.habitable;
+      // Elders at home: 100 mm wider inner doors for a walker or a helper (Tatva ASSUMPTION).
+      const elders = plan.brief?.priorities.includes('elders') ? 100 : 0;
+      const width = (wet ? DOOR_WIDTH.wet : DOOR_WIDTH.habitable) + elders;
       const height = wet ? DOOR_HEIGHT.wet : DOOR_HEIGHT.habitable;
       if (add(room.id, s, 'door', width, height, 0, 'left')) break;
     }
