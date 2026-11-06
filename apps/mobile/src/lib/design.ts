@@ -3,6 +3,8 @@ import {
   AdaptResult,
   BenchProposal,
   type BenchRequest,
+  DesignExport,
+  type DesignExportFormat,
   DesignLibrary,
   DesignProject,
   DesignProjectList,
@@ -108,6 +110,12 @@ export const designApi = {
       schema: BenchProposal,
       screenId: 'DS-04',
     }),
+  /** TB-10 (D-TB-92): the last saved scene as a DXF plan or a glTF binary model, base64 in JSON. */
+  exportDesign: (id: string, format: DesignExportFormat) =>
+    api.request(`/design/projects/${enc(id)}/export?format=${format}`, {
+      schema: DesignExport,
+      screenId: 'DS-04',
+    }),
   share: (id: string, visibility: DesignVisibility) =>
     api.request(`/design/projects/${enc(id)}/share`, {
       method: 'PUT',
@@ -121,6 +129,10 @@ export const designApi = {
   remove: (id: string) =>
     api.request(`/design/projects/${enc(id)}`, { method: 'DELETE', schema: NoContent }),
 };
+
+/** TB-10: `designApi.exportDesign` by its own name. */
+export const exportDesign = (id: string, format: DesignExportFormat) =>
+  designApi.exportDesign(id, format);
 
 let known: boolean | null = null;
 

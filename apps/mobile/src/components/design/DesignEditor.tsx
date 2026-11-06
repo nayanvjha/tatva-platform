@@ -28,6 +28,7 @@ import { space } from '@/theme';
 import { DS, SERVICE_LABEL, saveErrorText } from './copy';
 import { Findings } from './Findings';
 import { BenchSizer } from './BenchSizer';
+import { ExportSheet } from './ExportSheet';
 import { Inspector } from './Inspector';
 import { IsoView } from './IsoView';
 import { PlanView } from './PlanView';
@@ -84,6 +85,7 @@ export function DesignEditor({
   const [view, setView] = useState<'plan' | '3d'>('plan');
   const [turn, setTurn] = useState(0);
   const [saving, setSaving] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const [message, setMessage] = useState<{
     tone: 'danger' | 'success' | 'warning';
     text: string;
@@ -220,6 +222,12 @@ export function DesignEditor({
       }
     >
       {message ? <Banner tone={message.tone} title={message.text} /> : null}
+      <ExportSheet
+        projectId={project.id}
+        visible={exporting}
+        dirty={dirty}
+        onClose={() => setExporting(false)}
+      />
       <Tabs
         tabs={[
           { key: 'plan', label: DS.view2d },
@@ -241,6 +249,12 @@ export function DesignEditor({
                 testID="talk-it-through"
               />
             ) : null}
+            <FilterChip
+              label={DS.export}
+              selected={false}
+              onPress={() => setExporting(true)}
+              testID="design-export"
+            />
           </View>
           <PlanView
             scene={scene}
