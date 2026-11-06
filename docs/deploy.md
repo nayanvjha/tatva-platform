@@ -11,7 +11,7 @@ One Railway project, `tatva`, with two environments, `staging` and `production`.
 | `edge` | `infra/railway/Dockerfile.edge` (Caddy) | Public host. Sends `/api/*` to `api` and everything else to `web` over Railway's private network (D-RW-02) |
 | `edge-admin` | same image as `edge` | Admin (console) host. Railway gives one generated domain per service, so the two hosts are two router services until custom domains exist |
 | `api` | `infra/compose/Dockerfile.node`, build variable `APP=api` | NestJS API. Its pre-deploy command migrates, creates the runtime login roles and seeds as the database owner before the new release starts |
-| `worker` | `infra/compose/Dockerfile.node`, `APP=worker` | BullMQ jobs: J-08 (verification SLA, delayed job plus a 15-minute sweeper), J-09, J-10, J-12 (with the portfolio hook), J-15, J-16, crop render; content library J-35 (hourly), J-34 (daily) and J-36 (on demand, refuses production) |
+| `worker` | `infra/compose/Dockerfile.node`, `APP=worker` | BullMQ jobs: J-08 (verification SLA, delayed job plus a 15-minute sweeper), J-09, J-10, J-12 (with the portfolio hook), J-15, J-16, crop render; content library J-35 (hourly), J-34 (daily) and J-36 (on demand, refuses production); Studio search J-37 (daily) and J-38 (hourly) |
 | `web` | `infra/compose/Dockerfile.web` | Public profile pages and the admin console, chosen by `Host` |
 | `Postgres` | Image `ghcr.io/railwayapp-templates/postgres-ssl:16` with a volume at `/var/lib/postgresql/data` (the template defaults to 18; on 24 Oct the service was created from the image with the template's variables) | No public address. Switch on point-in-time recovery in the Backups tab |
 | `Redis` | Railway Redis template (Redis 8.2, password required, no `maxmemory`, so nothing is evicted) | Queues, rate limits, session cache. `VALKEY_URL` points at it |
@@ -115,6 +115,12 @@ railway ssh --service api --environment staging -- 'DATABASE_URL="$MIGRATE_DATAB
 ```
 
 It refuses before any read or write unless `APP_ENV=staging`, `RAILWAY_ENVIRONMENT_NAME=staging`, every host in `ADMIN_ORIGINS` is `edge-admin-staging-990c.up.railway.app` and `PUBLIC_WEB_URL`, when set, is `edge-staging-32ac.up.railway.app`. It makes the source "Tatva editorial", a `tatva-assignment` licence with the attribution text "Photo for Tatva (staging test image)", and one asset (`provider_asset_id = staging-pilot-1`) over a holder-owned copy of the repo's sample photo `balcony-plants-view`, then walks the core graph to `published` as the system actor with a reason on each move; the design is `is_seed`. It reads the photo from the image, never fetches anything and prints only row ids and counts. A second run changes nothing. Pass the remote command as one quoted string, as above: through `railway ssh`, a `sh -c '...'` wrapper loses its command and exits 0 with no output (found in TC3.6). Rollback: move the asset to `removed` in the console (Studio, Library), which hides its design.
+
+## Studio search jobs (Track C Part 4b, TC4.3 and TC4.4)
+
+- **J-37 `studio-search-popular`.** Daily on the `maintenance` queue in the `worker` service (D-TC-66, D-TC-67). It reads only the chip keys of `search_chips_used` events in `studio.search.popular_window_days`, drops keys below `studio.search.min_count` (the privacy floor, 5 in seed 024), writes the top `popular_limit` to `studio.search.popular` with counts rounded down to 10, and rebuilds `search_chip_pairs`, both in one transaction. Nothing to configure. To fill popular chips at once after a deploy, queue it once on the worker (TC4.7 staging smoke, job 5818).
+- **J-38 `studio-colour-families`.** Hourly on the `maintenance` queue in the `worker` service, whatever `features.studio_facets` says (D-TC-69): measures colour families for the files of published Studio designs into `file_colour_families`, keeping families at or above `studio.facets.colour_min_share` (0.25 in seed 024), in batches of 500 files (PROPOSED). Nothing to configure.
+- **Facet switch.** `features.studio_facets` is off in seed 024 and is on in staging only, through the api's `STAGING_FEATURES` (TC4-Q6 default). Production stays off until the founder answers it.
 
 ## Staff CLI (P14 7.5; MVP-D-110, MVP-D-119)
 

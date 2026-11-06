@@ -83,6 +83,14 @@ the licence gives one, opened outside the app. A library tile is read aloud as "
 "Photo for Tatva (staging test image)". The "Licensed from {source}" row above is the earlier
 proposal; the built screens show the tag plus the source name on ST-02.
 
+**Search chips and facet labels (built in TC-4b, 6 Nov 2026, `e19877f`; D-TC-61, D-TC-69).** A
+search chip is `{ kind, slug }` with the key `kind:slug` (at most 60 characters); only the server's
+search dictionary makes chips, never typed text, and only keys reach analytics
+(`search_chips_used`). A chip is read aloud as "{Kind}, {label}, remove". Facet options always say
+where they came from: "Confirmed by the professional or Tatva" (tags from a professional, staff or
+confirmed), "Mentioned in the description" (the word list, off until TC4-Q1) and "Measured from the
+photo" (J-38). A model's guess never lists or filters. Hashtag chips wait for Phase 7 (D-TC-70).
+
 ## 6. Handles
 
 A member handle (D-TC-35) is 3 to 30 characters: lower-case letters and digits in groups joined by a

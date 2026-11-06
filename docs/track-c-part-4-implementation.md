@@ -214,3 +214,7 @@ Every kind meets the budget at 20 clients, so no backlog row was added (F-25's m
   "Tatva search and discovery walk", https://claude.ai/artifact/ABZpBo5Re4TyEMvozX5T12 (db, user,
   assets), probe mark round trip passed. ST-04 is not walked because nothing in the app links to it
   yet.
+
+## For phase TC4.8: records (6 Nov 2026)
+
+Records only; no code changed, no check ran, nothing committed or pushed in this phase. Updated: `docs/development-phases.md` (TC-4b row), `docs/decision-log.md` (as-built notes on D-TC-59, 61, 62, 66, 68, 69, 74; all stay REVIEW), `docs/deploy.md` (J-37 and J-38 job lines, the facet switch), `docs/community-conventions.md` (chip keys and facet labels); `infra/load/README.md` checked (TC4.6 section present). In `TATVA-DOCS`: `17-BUILD-ROADMAP/05-STATUS-AND-SEQUENCE.md` (TC-4b row), `30-DIAGNOSIS-AND-TRACKS/report/07-TRACK-C-COMMUNITY.md` (Part TC-4b done, inheritances), `backlog/TRACK-C.md` (C-BL-03 closed; C-BL-04 style counts), `RESERVATIONS.md` (0032 and 024 MERGED, 0.48.0 row), and the knowledge base (`SEARCH_AND_FILTERS.md`, `FEATURE_MAP.md`, `DECISION_REGISTER.md` section 10, `CHANGELOG.md`, `COMMUNITY/CURRENT_CANVAS_FEATURE_AUDIT.md`, `COMMUNITY/OPEN_QUESTIONS_AND_DECISIONS.md`). The word list question and the facet switch state are written in one place: `OPEN_QUESTIONS_AND_DECISIONS.md` "Search and discovery questions". `RUN_ORDER.md` step 13 is left for the founder to tick.
