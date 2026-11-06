@@ -181,3 +181,36 @@ Every kind meets the budget at 20 clients, so no backlog row was added (F-25's m
   151 to 156, worker 123 to 133, API 1,128 to 1,187 (TB-6 and TB-7 merged in between and add to
   these), app 1,909 to 1,944.
 - Contracts **0.48.0** at merge (TB-7 took 0.47.0).
+
+## For phase TC4.7: merge, deploy, update and the walk (6 Nov 2026)
+
+- **Merge** `e19877f` (`--no-ff`, main checkout), pushed, no rebase needed (main had not moved).
+  Contracts 0.48.0 (TB-7 took 0.47.0).
+- **CI:** the first run failed only in web smoke, on `e2e/report-case.spec.ts:452` (ADM-26 below 1024,
+  `Cannot read properties of null (reading 'y')`), a page this Part does not touch. A rerun of the
+  failed job passed: CI run 42139793846 green. Staging had marked the five deploys SKIPPED while CI
+  was red and a rerun does not trigger them, so the five services were redeployed with
+  `railway redeploy --from-source`.
+- **Staging:** api, worker, web, edge and edge-admin SUCCESS; `applied: 0032`; seed
+  `024_search_settings.sql`; `/healthz` 200. `features.studio_facets` added to the api's
+  `STAGING_FEATURES` (TC4-Q6 default yes, staging only); the deploy logged `staging features on:
+  features.studio_facets`.
+- **Smoke** (guests, and test numbers 9000000004 and 9000000005 for ten signed-in searches; codes and
+  tokens never printed): "modern living room" 12 designs with the chip `room:living` (staging has no
+  active styles, so "modern" is not a chip); with the Beige chip 0; plus "curved sofa" 0 (residual
+  "curved"); "pooja" 3, all Pooja corner designs (C-BL-03 fixed on staging); "balcony" holds the
+  Tatva editorial library design; people "interiors" 4 sample professionals; suggest "bei" offers
+  Beige; suggest "jap" empty because staging has no active style (`GET /taxonomy/styles` answers
+  `[]`); `GET /studio/categories/pooja-corners` 200; facets 404 with the switch off, then 200 with a
+  Material group of six options and no Colour group (measured colours wait for J-38 and
+  `colour_derived`, off); J-37 queued once on the worker (job 5818): it logged 17 events, 2 popular
+  chips, 0 pairs, and `GET /studio/search/popular` then answered "Living room" and "Pooja room"
+  (X-16: the floor of 5 did not leave it empty with two test numbers searching). The frozen routes
+  keep their keys: `POST /studio/search` and `GET /canvas/feed` (`data, meta, next_cursor`), `GET
+  /studio/feed` (`data, next_cursor`).
+- **EAS Update** on channel preview, runtime 0.3.0, Android and iOS, from `e19877f`: update group
+  `66ef6fcf-3e0a-4be4-a905-6f0fc5a47c0e`. No simulator.
+- **Walk:** `TATVA-DOCS/17-BUILD-ROADMAP/phases/WALK-TC4.md`, 12 steps (F-001 to F-012), tracker
+  "Tatva search and discovery walk", https://claude.ai/artifact/ABZpBo5Re4TyEMvozX5T12 (db, user,
+  assets), probe mark round trip passed. ST-04 is not walked because nothing in the app links to it
+  yet.
