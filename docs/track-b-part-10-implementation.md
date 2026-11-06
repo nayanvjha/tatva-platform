@@ -158,3 +158,26 @@ App. Commit `0ad5c7b`. No analytics events (D-AID-17). Not run on a phone or sim
 - The UTIs are the common ones for DXF and glTF binary; whether iOS offers a viewer for each depends on the apps installed. To check on the phone walk.
 - The chip sits in the plan view's tools row only (the 3D tab has no tools row).
 - Files were not yet opened in LibreCAD, QCAD or a glTF viewer.
+
+## For phase TB10.4
+
+Merge, deploy, app update, smoke and walk. 7 November 2026.
+
+- Full check on the branch (format, lint, typecheck, test for all 40 tasks, script tests): the first run gave 39 of 40, with the TB-9 weights test in `packages/design/src/tb9.test.ts` timing out at 5256 ms under load. Fix `f5592e7` gives that one test a 30 second timeout; the design suite then passed 127 of 127 and the rerun was clean.
+- Contracts set to 0.53.0 at merge (D-TB-96), CHANGELOG entry added.
+- Merged into `main` with `--no-ff` as `1239518` and pushed. CI `ci` and `images` passed on `1239518`.
+- Track C merged TC-15 on top (`d867fdf`, contracts 0.54.0). Staging deployed `d867fdf`, which contains `1239518`: api, worker, web, edge and edge-admin all SUCCESS, `/healthz` 200.
+- EAS update on the preview channel, runtime 0.3.0: group `8a807842-958b-4eff-ac1e-09aced741660`.
+- Staging smoke (scratch script, allowed test numbers, nothing printed that is secret):
+  - L-shaped room (north-east notch 1500 by 1500), a 300 mm column, a door and a photo-estimate depth saved as scene v2: 200, 0 errors. A layout from Adapt saved: 5 objects.
+  - DXF export: 200, `smoke-export-room.dxf`, `application/dxf`, 5424 bytes, `estimated_count` 1. Decoded: starts with `SECTION`, ends with `EOF`, layers DIMS, FURNITURE, NOTES, OPENINGS, STRUCTURE, WALLS (no SERVICES layer, as the room has no service points), the 4200 dimension text present, "est." present.
+  - glTF export: 200, `smoke-export-room.glb`, `model/gltf-binary`, 19128 bytes. Header magic `glTF`, version 2, length matches, 14 nodes, POSITION bounds 4.200 x 2.900 x 5.500 m (the room), the column node present.
+  - `format=ifc`: 400 VALIDATION_FAILED. Another member: 404 DESIGN_PROJECT_NOT_FOUND. Project deleted, both sessions logged out.
+  - Two smoke script mistakes were fixed on the way, not product faults: the blank v2 scene lacked `wall_thickness_mm`, `services` and `rule_overrides` (400 until added), and the first size reading took normals into the bounds (1 m too large on each axis).
+- Walk page "Tatva exports walk": https://claude.ai/artifact/Wzua1cZsfeow54Sb7UfR5Y, R-601 to R-610 (`WALK-TB10.md`), capabilities declared and a probe write read back and removed.
+
+## For phase TB10.5
+
+Records. `docs/development-phases.md` gains the TB-10 row; `05-STATUS-AND-SEQUENCE.md` marks TB-10 READY FOR FOUNDER WALK; report 06 gains the TB-10 done note; `RESERVATIONS.md` records contracts 0.53.0 (no migration, no seed). The worktree `.wt-track-b` is removed.
+
+Next Track B Part: none can start. TB-11 waits on founder decisions MVP-D-003, NB-15 and AI-07; the later Parts in report 06 wait on outside inputs. Open after the walk: opening the files in LibreCAD or QCAD and a glTF viewer (R-604, R-606), and the PROPOSED benchmark severity table.
