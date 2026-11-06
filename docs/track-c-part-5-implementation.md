@@ -126,3 +126,14 @@ The app: Saved, "Adapt to my room", the project carousel, "From {first}" and "Se
 **Timing** (new `infra/load/studio-detail-run.mjs`; local, Apple M1, 8 cores, 8 GB, PostgreSQL 16.14, one API process, guests, 6 Nov 2026; p50 / p95 ms, 0 errors): 1 client (5 s) attribution 9 / 11, community 9 / 11, same-maker 23 / 45, busiest maker 46 / 47; 5 clients (30 s) 16 / 19, 14 / 17, 39 / 72, 75 / 86; 20 clients (60 s) 74 / 96, 47 / 64, 116 / 178, 174 / 210. Budget 500 ms p95 (D-TC-06) met for every route at every level, so no backlog row. Detail in `infra/load/README.md`.
 
 **Not measured:** library designs (none seeded; the library branch returns at once), and the signed-in `community` saved check under load (guests only; the statement alone is 0.02 ms).
+
+## For phase TC5.5 (check, 6 Nov 2026)
+
+- `pnpm check` alone on `304ff80`: format, lint and typecheck clean; contracts 201, core 254, db 157,
+  worker 133, web 296, ai 43, design 40, storage 7, tokens 4; app 1,976 of 1,977 with
+  `portfolio-editor.test.tsx` (P-14 step 4, untouched by this Part) waiting past its limit under load
+  (62 of 62 alone). The API suite, stopped by that failure, then ran alone: 1,215 tests in 112 files;
+  scripts 22; app lint clean.
+- Against main at the start of the Part (`5d8d87e`): contracts 190 to 201, core 238 to 254, db 156 to
+  157, API 1,187 to 1,215, app 1,944 to 1,977.
+- Contracts **0.49.0** at merge.

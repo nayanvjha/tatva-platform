@@ -659,7 +659,7 @@ Search, categories and discovery across the Studio (TC-4b; D-TC-59 to D-TC-74). 
   joining the text; the request and answer shapes are unchanged.
 - Unchanged (D-FO-06): every existing response shape, including `StudioSearchResult` and `Chip`.
 
-## Unreleased (track C, part 5b)
+## 0.49.0 (6 November 2026, design detail page and content kinds, Track C TC-5b; version set at merge, D-TC-75)
 
 The detail page, content kinds, attribution and today's actions (TC-5b; D-TC-75 to D-TC-90). Version
 set at merge (0.49.0 or later).
