@@ -436,14 +436,14 @@ describe('ST-02 for a library design (TC3.3, D-TC-48, D-TC-49)', () => {
     open.mockRestore();
   });
 
+  // TC-5b (D-TC-83) replaced TC3.3's web-only link, which opened nothing: Share now sends the app's
+  // own link (the web address joins only while GET /community/status says web; see
+  // studio-detail-tc5.test.tsx).
   it('shares the Tatva link, never the source', async () => {
     routes[`GET /studio/library-designs/${D.id}`] = () => D;
     await show(<LibraryDesignScreen id={D.id} />);
     fireEvent.press(screen.getByText('Share'));
-    expect(mockShare).toHaveBeenCalledWith(
-      'Library design 1',
-      `https://tatva.example/studio/library/${D.id}`,
-    );
+    expect(mockShare).toHaveBeenCalledWith('Library design 1', `tatva://studio/library/${D.id}`);
     expect(JSON.stringify(mockShare.mock.calls)).not.toContain('asha.example');
   });
 

@@ -6,8 +6,11 @@ import {
   StudioFacets,
   StudioFindResult,
   StudioSuggestList,
+  StudioDesignAttribution,
+  StudioDesignCommunity,
   StudioDesignDetail,
   StudioDesignList,
+  StudioSameMakerList,
   StudioFeedList,
   StudioSearchResult,
   StudioStatus,
@@ -18,10 +21,12 @@ import {
   type StudioSearchFilters,
 } from '@tatva/contracts';
 import { chipKey } from '@tatva/core';
-import { useEffect, useSyncExternalStore } from 'react';
+import * as Sentry from '@sentry/react-native';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
 import { api, NetworkError } from './api';
 import type { Cached } from './boards';
+import { errorFacts } from './error-events';
 import { readCache, writeCache } from './offline-cache';
 
 /**
@@ -168,6 +173,24 @@ export const studioApi = {
       schema: StudioFeedList,
       screenId: 'ST-04',
     }),
+  /** ST-02 (TC-5b, D-TC-78): what the design is, who made it, the rights line and badges. */
+  attribution: (id: string) =>
+    api.request(`/studio/designs/${enc(id)}/attribution`, {
+      schema: StudioDesignAttribution,
+      screenId: 'ST-02',
+    }),
+  /** ST-02 (D-TC-82): whether the viewer saved it; likes and comments are constants for now. */
+  community: (id: string) =>
+    api.request(`/studio/designs/${enc(id)}/community`, {
+      schema: StudioDesignCommunity,
+      screenId: 'ST-02',
+    }),
+  /** ST-02 (D-TC-86): more idea designs by the same professional (empty for a library design). */
+  sameMaker: (id: string) =>
+    api.request(`/studio/designs/${enc(id)}/same-maker`, {
+      schema: StudioSameMakerList,
+      screenId: 'ST-02',
+    }),
   /** Material and colour facets (D-TC-69); 404 while `features.studio_facets` is off. */
   facets: (category?: string | null) =>
     api.request(`/studio/facets${category ? `?category=${enc(category)}` : ''}`, {
@@ -281,4 +304,63 @@ export function useStudioStatus(): { enabled: boolean; loaded: boolean; settled:
 /** Whether the Studio is on for this launch (false until the server says so). */
 export function useStudioEnabled(): boolean {
   return useStudioStatus().enabled;
+}
+
+// ---------------------------------------------------------------------------------------------
+// ST-02's extra parts (TC-5b, TC5-PLAN section 7). Each part is read beside the detail and never
+// holds it up: a part that fails is left out and noted as a breadcrumb (codes only), never shown as
+// an error.
+// ---------------------------------------------------------------------------------------------
+
+/** The app's own link to a Studio design (D-TC-83): the scheme `tatva` (app.config.ts). */
+export function studioAppLink(kind: 'idea' | 'library', id: string): string {
+  return kind === 'library' ? `tatva://studio/library/${enc(id)}` : `tatva://studio/${enc(id)}`;
+}
+
+export type StudioDetailPart = 'attribution' | 'community' | 'same_maker' | 'project';
+
+/** A part of ST-02 that could not load: a breadcrumb with the error code, nothing personal. */
+export const studioDetailLog = {
+  failed(part: StudioDetailPart, err: unknown): void {
+    Sentry.addBreadcrumb({
+      category: 'studio.detail',
+      level: 'warning',
+      message: `ST-02 ${part} not loaded`,
+      data: { error_code: errorFacts(err).error_code },
+    });
+  },
+};
+
+/**
+ * One of ST-02's parts for a design: `undefined` while loading, the answer, or `null` when it
+ * failed (logged). `key` null reads nothing (the design is not ready yet).
+ */
+export function useStudioPart<T>(
+  key: string | null,
+  part: StudioDetailPart,
+  load: () => Promise<T>,
+): T | null | undefined {
+  const [state, setState] = useState<{ key: string; value: T | null } | null>(null);
+  const loader = useRef(load);
+  // The latest loader, set before the read effect below runs (effects run in order).
+  useEffect(() => {
+    loader.current = load;
+  });
+  useEffect(() => {
+    if (!key) return;
+    let active = true;
+    loader.current().then(
+      (value) => {
+        if (active) setState({ key, value });
+      },
+      (err: unknown) => {
+        studioDetailLog.failed(part, err);
+        if (active) setState({ key, value: null });
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [key, part]);
+  return state && state.key === key ? state.value : undefined;
 }

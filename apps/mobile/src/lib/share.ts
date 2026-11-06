@@ -12,7 +12,20 @@ export function publicUrl(pathOrUrl: string): string | null {
   return ORIGIN ? `${ORIGIN}${pathOrUrl.startsWith('/') ? pathOrUrl : `/${pathOrUrl}`}` : null;
 }
 
-/** The system share sheet with "{name} on Tatva" and the canonical link; nothing about the viewer. */
-export async function shareLink(title: string, url: string): Promise<void> {
-  await Share.share({ message: `${title} on Tatva ${url}`, url, title: `${title} on Tatva` });
+/**
+ * The system share sheet with "{name} on Tatva" and the canonical link; nothing about the viewer.
+ * `also` adds a second address to the message (ST-02's web address beside the app link, D-TC-83).
+ * Resolves true when the sheet reports a share (Android always does; iOS says when it was dismissed).
+ */
+export async function shareLink(
+  title: string,
+  url: string,
+  also: string | null = null,
+): Promise<boolean> {
+  const result = await Share.share({
+    message: `${title} on Tatva ${url}${also ? ` ${also}` : ''}`,
+    url,
+    title: `${title} on Tatva`,
+  });
+  return result?.action !== Share.dismissedAction;
 }

@@ -7,8 +7,7 @@ import { track } from '@/lib/analytics';
 import { ApiError } from '@/lib/api';
 import { useAppFlags } from '@/lib/boards';
 import { tileUri } from '@/lib/ideas';
-import { publicUrl, shareLink } from '@/lib/share';
-import { studioApi, studioItemHref } from '@/lib/studio';
+import { studioApi, studioItemHref, useStudioPart } from '@/lib/studio';
 import { color, radius, size, space } from '@/theme';
 import { Button } from '../Button';
 import { clampAspect } from '../canvas/masonry-layout';
@@ -19,10 +18,13 @@ import { useSaveToBoard } from '../canvas/SaveToBoard';
 import { SampleTag } from '../Display';
 import { PushedScreen } from '../PushedScreen';
 import { Text } from '../Text';
-import { AttributionFooter } from './AttributionFooter';
+import { AttributionFooter, footerCredit } from './AttributionFooter';
 import { ContentKindLine } from './ContentKindLine';
 import { STUDIO } from './copy';
 import { feedItem } from './DesignTile';
+import { FactBadges } from './FactBadges';
+import { KindTag } from './KindTag';
+import { ShareSheet } from './ShareSheet';
 
 type Load =
   | { kind: 'loading' }
@@ -35,8 +37,13 @@ type Load =
  * its own aspect with the thumbhash first ("Sample" on a seed design), the title, the kind line
  * (tag and source name) in place of the maker card, the summary, the category and room, the
  * colours, the licence's attribution footer verbatim, and "More in {category}" with both kinds.
- * No Save (no board item kind yet, D-TC-49); Share sends the Tatva link only. An unknown, withdrawn,
- * expired or unlicensed design reads "no longer available", never why. No external URL is loaded.
+ * No Save (no board item kind yet, D-TC-49). An unknown, withdrawn, expired or unlicensed design
+ * reads "no longer available", never why. No external URL is loaded.
+ *
+ * TC-5b (D-TC-77 to D-TC-83): the attribution read beside the detail gives the kind ("Concept" for a
+ * designer concept), the rights line and the badges; if it fails, the kind line and footer come from
+ * the detail as before. The kind line is read before the title. Share sends the app link
+ * (`ShareSheet`), replacing TC3.3's web-only link, which opened nothing (no web Studio page).
  */
 export function LibraryDesignScreen({ id }: { id: string }) {
   const flags = useAppFlags();
@@ -67,6 +74,8 @@ export function LibraryDesignScreen({ id }: { id: string }) {
       },
     );
   }, [id, attempt]);
+
+  const attr = useStudioPart(`attribution:${id}`, 'attribution', () => studioApi.attribution(id));
 
   const design = load.kind === 'ready' ? load.design : null;
   const saveOpen = saver.open;
@@ -137,24 +146,23 @@ export function LibraryDesignScreen({ id }: { id: string }) {
   const meta = [d.category.name, d.room ? ROOM_LABEL[d.room] : null].filter((v): v is string =>
     Boolean(v),
   );
-  // The Tatva link only, never the source's (D-TC-49); with no web origin there is nothing to share.
-  const shareUrl = publicUrl(`/studio/library/${d.id}`);
+  const ai = attr?.content_kind === 'ai_concept';
+  // The detail's kind word: the attribution's when it names a library kind, else the tile's label.
+  const kindLabel =
+    attr?.tag === 'concept' ||
+    attr?.tag === 'licensed' ||
+    attr?.tag === 'tatva_editorial' ||
+    attr?.tag === 'product_photo'
+      ? attr.tag
+      : d.label;
 
   return (
     <PushedScreen
       title={STUDIO.title}
       footer={
-        shareUrl ? (
-          <View style={styles.footer}>
-            <View style={styles.flex}>
-              <Button
-                label={STUDIO.share}
-                variant="secondary"
-                onPress={() => void shareLink(d.title, shareUrl).catch(() => undefined)}
-              />
-            </View>
-          </View>
-        ) : undefined
+        <View style={styles.footer}>
+          <ShareSheet kind="library" id={d.id} title={d.title} />
+        </View>
       }
     >
       <View style={styles.body}>
@@ -170,17 +178,27 @@ export function LibraryDesignScreen({ id }: { id: string }) {
             accessibilityLabel={img.alt}
             accessibilityIgnoresInvertColors
           />
-          {d.is_seed ? (
+          {ai ? (
+            <View style={styles.sample} pointerEvents="none">
+              <KindTag tag="ai_concept" onImage />
+            </View>
+          ) : d.is_seed ? (
             <View style={styles.sample} pointerEvents="none">
               <SampleTag />
             </View>
           ) : null}
         </View>
         <View style={styles.texts}>
+          {ai ? null : <ContentKindLine label={kindLabel} source={d.source_name} />}
+          {attr ? <FactBadges badges={attr.badges} /> : null}
           <Text variant="title1" accessibilityRole="header">
             {d.title}
           </Text>
-          <ContentKindLine label={d.label} source={d.source_name} />
+          {ai ? (
+            <Text variant="body" tone="secondary">
+              {STUDIO.aiLine}
+            </Text>
+          ) : null}
           {d.summary ? <Text variant="bodyLg">{d.summary}</Text> : null}
           <Text variant="small" tone="secondary">
             {meta.join(' · ')}
@@ -202,7 +220,14 @@ export function LibraryDesignScreen({ id }: { id: string }) {
             />
           </View>
         ) : null}
-        <AttributionFooter text={d.attribution.text} url={d.attribution.url} />
+        <AttributionFooter
+          credit={
+            attr
+              ? footerCredit(attr.credit, (slug) => router.push(`/professionals/${slug}`))
+              : { kind: 'licence', text: d.attribution.text, url: d.attribution.url }
+          }
+          rightsLine={attr?.rights_line ?? null}
+        />
         {related.length > 0 ? (
           <View style={styles.related}>
             <Text variant="title3" accessibilityRole="header">

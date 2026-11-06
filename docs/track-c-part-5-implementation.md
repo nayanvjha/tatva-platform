@@ -63,3 +63,30 @@ The attribution, community and same-maker routes. Nothing pushed, merged or depl
 **Docs:** `apps/api/src/modules/studio/README.md` (new): the three routes, the 404 rule, and that `likes_count`, `liked` and `comments_count` are constants until Phases 6 and 8.
 
 **Tests run:** new `test/studio-detail-tc5.e2e.test.ts` 26 passed (idea and library attribution, the seed tag, the rights line on and off, the designer concept tile against detail, the URL scan, the 404 matrix including AI and member-post rows, blocks both ways and six library gates, community saved for the saver only and off with boards, same-maker order, limit, deep-equality with `GET /studio/designs`, the guest bucket 429 with Retry-After); `test/content-kind-labels.test.ts` 1 passed; `route-coverage` 3, `event-coverage` 2, `analytics-privacy` 5, `settings-keys` 64; frozen suites unchanged and passing: `studio.e2e` 15, `studio-library.e2e` 19 (byte for byte), `studio-find.e2e` 27, `canvas-feed.e2e` 9. Contracts 201 passed after the OpenAPI regeneration (three paths added; the generated file is committed). Typecheck and lint clean for api and contracts.
+
+## For phase TC5.3 (6 Nov 2026)
+
+The app: labels, attribution and share on both ST-02 screens. Jest only; no simulator. Nothing pushed, merged or deployed; no `pnpm check` ran.
+
+**Data layer (`apps/mobile/src/lib/studio.ts`)**
+- `studioApi.attribution`, `studioApi.community`, `studioApi.sameMaker` with the TC5.1 schemas (screen ST-02).
+- `studioAppLink(kind, id)`: `tatva://studio/{id}` or `tatva://studio/library/{id}`.
+- `useStudioPart(key, part, load)`: one ST-02 part read beside the detail (started at once, never waited on); `undefined` while loading, the answer, or `null` on failure. A failure is logged by `studioDetailLog.failed` as a Sentry breadcrumb (category `studio.detail`, the error code only; nothing personal), because the lint rules forbid `console`.
+- `lib/share.ts`: `shareLink(title, url, also?)` now resolves `true` when the sheet reports a share (false when iOS reports a dismissal) and takes an optional second address for the message. Existing callers ignore the result; their tests pass unchanged.
+
+**Components (`apps/mobile/src/components/studio/`)**
+- `KindTag.tsx`: `SampleTag`, `AITag` (scrim on a photo) or a quiet `Tag` with the kind word, by the server's tag.
+- `FactBadges.tsx`: `StatusPill` with words; renders nothing when both badges are false.
+- `ShareSheet.tsx`: the footer Share (icon and label "Share"); the app link, plus the web address only while `useCommunityStatus().web` is on and the build has a web origin; `studio_shared { target: 'design', target_id, channel: 'system_sheet' }` once per completed share; "Could not share. Try again." on a rejected share; offline still opens the sheet.
+- `AttributionFooter.tsx`: credit variants `licence` (as TC-3), `professional` ("Photo by {name}", a 44 pt link to `/professionals/{slug}`) and `ai` ("Made with AI"), plus an optional rights line; `footerCredit` maps the server's credit.
+- `ContentKindLine` accepts `concept`; `copy.ts` adds the TC-5b strings.
+
+**Screens**
+- `StudioDesignScreen`: the AI tag on the photo or "Sample" as before; the AI line under the title; `FactBadges`; the attribution footer and rights line under the maker card; Share in the footer. For an AI concept the maker card and "Message {first}" are not drawn, so no person is named.
+- `LibraryDesignScreen`: the kind line now sits before the title (VoiceOver reads it first) and says "Concept" when the attribution says so; footer and rights line from the attribution, falling back to the detail's licence text when that read fails; Share is `ShareSheet` with the app link.
+
+**Departures**
+- The TC3.3 library Share sent `{web origin}/studio/library/{id}` (a page that does not exist) and was hidden without a web origin. It is replaced by the app link, always drawn (D-TC-83); the old test in `studio-library.test.tsx` is updated with the decision cited.
+- `STUDIO.attribution` changes from "Credit" to "Attribution", so the licence footer reads "Attribution: {text}" like the professional footer (the plan's VoiceOver wording). No test read the old word.
+
+**Tests run:** new `src/lib/studio-detail-tc5.test.tsx` 16 passed (idea kind and credit link with its 44 pt target, Sample, rights line, attribution failure logged with no error state; library kind line, "Concept", rights line, fallback, kind line before the title; the AI path with no person; badges as a component and never on either screen; Share keys, app link, web address with `web`, dismissal, offline and the failure toast, the library link). Required suites: `tc2-app`, `studio-screens`, `studio-library` (one test updated), `studio-search-tc4` passed; `pro-profile` and `profile-screens` (other `shareLink` callers) passed: 162 in all. Mobile typecheck and lint clean.
