@@ -64,3 +64,31 @@ Prompt: community run order step 15 (`29-KNOWLEDGE-BASE/03_DESIGN_STUDIO/COMMUNI
   start (`5a4ae96`): contracts 201 to 207, core 254 to 258, db 157 to 163, worker 133 to 134, api
   1,215 to 1,233, app 1,977 to 1,993.
 - Contracts **0.50.0** at merge.
+
+## Merge, deploy, update and the walk (6 Nov 2026)
+
+- **Merge** `b5ce795` (`--no-ff`, main checkout), pushed. One conflict in `docs/decision-log.md`
+  (main's TC5.7 "As built" notes on D-TC-75 to D-TC-90 beside this branch's new D-TC-91 to D-TC-100);
+  both kept, docs only, so no new check. Contracts 0.50.0.
+- **CI** run 42161575969 on `b5ce795` green (lint, typecheck, test, build; web smoke; AI evaluation;
+  secret scan; workflows); images green.
+- **Staging:** api, worker, web, edge and edge-admin SUCCESS; `applied: 0033, 0034`; seed
+  `026_member_controls_settings.sql`; `/healthz` 200. `features.community` added to the api's
+  `STAGING_FEATURES` (staging only, for the walk); `GET /community/status` then answered
+  `{"enabled":true,"foryou":false,"web":false}`. Production keeps it off.
+- **Smoke** (test number 9000000004 signed in once; code and token never printed): hiding the first
+  Studio feed design answered `{"hidden":true}`; it left that member's Studio feed (the old second
+  item moved up) and their `POST /studio/find` results, and stayed in the guest feed; undo answered
+  `{"hidden":false}` and it came back; a random id 404 `STUDIO_DESIGN_NOT_FOUND`; `GET /me/interests`
+  with limits rooms 3, styles 3, materials 5, colour families 5; `PUT` with one room saved it;
+  `GET /ideas?prefs=2` 200 with `meta.interests` null (it lists only materials and colour families,
+  none chosen); interests cleared; a new board's description saved and read back through `GET
+  /boards/{id}/details`; a phone number in the description 422 `BLOCKED_TEXT`; board deleted; sign
+  out 204.
+- **EAS Update** on channel preview, runtime 0.3.0, Android and iOS, from `b5ce795`: update group
+  `4c890d67-9cdc-4751-ac38-0e36eed518b2`. No simulator.
+- **Walk:** `TATVA-DOCS/17-BUILD-ROADMAP/phases/WALK-TC6A.md`, 10 steps, tracker "Tatva member
+  controls walk", https://claude.ai/artifact/GRimATrQ9UuAytD9LVL4af (db, user, assets), probe mark
+  round trip passed.
+- **Skipped, gated (D-TC-100):** link sharing (OD-12, A3-Q2) and own photos on boards (A3-Q3, A4-Q2,
+  RM Q6).
