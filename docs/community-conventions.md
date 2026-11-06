@@ -120,6 +120,16 @@ photo" (J-38). A model's guess never lists or filters. Hashtag chips wait for Ph
   identity. Event `studio_shared { target: 'design', target_id, channel: 'system_sheet' }` once
   per completed share. No share-link route until web Studio pages exist (C26).
 
+**Member controls (TC-6a, D-TC-92 to D-TC-98).** "Not for me" hides one idea or design for that
+member only: it leaves their feeds, search, find, same-maker and related rails, never anyone
+else's, and the detail page stays readable so undo works; nothing ranks by it. It opens from a long
+press or the "More options" action on C-01 and ST-01 tiles, never for guests, with "Hidden. Undo"
+for 6 s. Interests (ST-05) are rooms and styles (MB-7's columns) plus confirmed material and colour
+family tags, never a model's guess; they narrow the one feed only with `prefs=2` and never change
+its order. A board description is up to 280 characters, screened on the server for phone numbers
+and links (`screenText`, 422 `BLOCKED_TEXT`), and drawn under the board name only while
+`GET /community/status` says on.
+
 ## 6. Handles
 
 A member handle (D-TC-35) is 3 to 30 characters: lower-case letters and digits in groups joined by a
