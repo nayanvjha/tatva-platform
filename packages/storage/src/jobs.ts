@@ -143,3 +143,16 @@ export const BOARD_EXPORT_JOB = 'j25-board-export';
 export interface BoardExportData {
   export_id: string;
 }
+
+/**
+ * J-23 Ideas feed order keys (Track C Part 14, TC14.3; D-TC-106): refreshes `ideas_feed_order` (0035)
+ * on the maintenance queue, on a schedule of `ideas.feed_order.refresh_seconds`, and on demand after a
+ * portfolio project or a Studio design is published or unpublished and after the sweeps that change
+ * eligibility. Every on-demand request shares one job id, so at most one refresh waits (debounced).
+ * The worker skips the refresh while `ideas.feed_order.enabled` is off.
+ */
+export const IDEAS_FEED_ORDER_JOB = 'j23-ideas-feed-order';
+/** The one pending on-demand refresh (BullMQ ignores an add whose id is already waiting). */
+export const IDEAS_FEED_ORDER_PENDING_ID = 'j23-pending';
+/** On-demand refreshes wait this long, so a burst of publishes becomes one refresh. */
+export const IDEAS_FEED_ORDER_DEBOUNCE_MS = 5_000;

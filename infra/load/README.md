@@ -453,3 +453,49 @@ the search run, 536 ms, and within in the other two). The feed rows are not chan
 their after column is the same query on a quieter machine. Write cost: none (no index, no column).
 J-23 is triggered: `GET /canvas/feed` and `GET /ideas` page 1 are still over 500 ms p95 at 20 clients
 after levers (b) and (c).
+
+## J-23 feed order keys (TC14.3, 6 November 2026)
+
+Same machine, database and runners; migration 0035 and seed 027 applied to `tatva_tc14load`,
+`ideas.feed_order.enabled` turned on in that database only (staging and production stay off), the set
+refreshed, the API restarted on the TC14.3 build. Each run waited for no check and a 1-minute load
+average under 6 (start load average 1.7 to 6.0).
+
+Plans: `explain-canvas-feed-j23.txt` (`explain-canvas-feed.mjs` adds the `feedOrderQuery` cases when the
+build has them). One statement on the seed: page 1 guest 145 to 16 ms, member with 50 hides 178 to
+1 ms, prefs=2 193 to 22 ms, studio_category 118 to 14 ms, page 3 151 to 12 ms; the sparsest filter
+tried (room pooja) 84 ms. The page walks `ideas_feed_order_sort_idx` and reads each candidate's live
+`ideas_eligible` row by primary key until it has 21.
+
+`GET /canvas/feed` with the set on (p50 / p95 ms; requests per second 58, 140, 228, 244):
+
+| Viewer and request | 1 | 5 | 10 | 20 | 20 before (TC14.1) |
+|---|---|---|---|---|---|
+| Guest, page 1 | 10 / 17 | 22 / 33 | 28 / 45 | 55 / 78 | 782 / 1,031 |
+| Guest, page 3 | 10 / 17 | 22 / 35 | 28 / 45 | 55 / 76 | 807 / 1,039 |
+| Guest, studio_category | 15 / 25 | 32 / 46 | 38 / 59 | 72 / 103 | 779 / 1,103 |
+| Member (50 hides), page 1 | 16 / 26 | 35 / 50 | 42 / 64 | 77 / 107 | 960 / 1,193 |
+| Member, page 3 | 17 / 26 | 36 / 53 | 43 / 64 | 78 / 109 | 992 / 1,337 |
+| Member, studio_category | 18 / 29 | 38 / 56 | 46 / 72 | 88 / 121 | 911 / 1,134 |
+| Member prefs=2, page 1 | 17 / 29 | 38 / 55 | 47 / 73 | 96 / 136 | 1,246 / 1,469 |
+| Member prefs=2, page 3 | 18 / 31 | 38 / 56 | 47 / 73 | 96 / 132 | 1,232 / 1,464 |
+| Member prefs=2, studio_category | 32 / 53 | 67 / 92 | 74 / 109 | 129 / 179 | 1,180 / 1,380 |
+| Ideas hide POST / DELETE | 6 / 10, 5 / 9 | 11 / 19, 11 / 20 | 15 / 26, 15 / 25 | 36 / 56, 36 / 53 | 447 / 795, 450 / 610 |
+
+`GET /ideas` with the set on (guest / member; requests per second 47, 140, 155, 158):
+
+| Request | 1 | 5 | 10 | 20 | 20 before (TC14.1) |
+|---|---|---|---|---|---|
+| Page 1 | 8 / 12, 15 / 21 | 15 / 24, 26 / 38 | 31 / 53, 49 / 83 | 80 / 139, 117 / 188 | 824 / 1,037, 1,074 / 1,319 |
+| Page 5 | 9 / 12, 15 / 20 | 14 / 22, 26 / 37 | 31 / 51, 50 / 79 | 80 / 138, 117 / 193 | 847 / 1,080, 1,088 / 1,324 |
+| Room | 42 / 76, 53 / 104 | 75 / 141, 96 / 191 | 116 / 248, 150 / 334 | 169 / 328, 214 / 396 | 751 / 984, 945 / 1,199 |
+| Detail | 6 / 9, 8 / 13 | 12 / 18, 14 / 22 | 21 / 36, 27 / 48 | 55 / 98, 79 / 135 | 611 / 873, 826 / 1,045 |
+
+Met at 20 clients for every feed request, members included (worst 396 ms, a room filter for members).
+Search and related do not read the set and still miss (backlog C-BL-05).
+
+Write cost (D-TC-107): one `refresh_ideas_feed_order()` on 34,944 photos takes 776 to 800 ms with
+nothing else running and 1,232 to 1,530 ms during a 20-client canvas run; three refreshes during that
+60 s run left the feed at p95 92 ms (guest page 1), 126 ms (member page 1) and 201 ms (prefs=2,
+studio_category). The set is 6.7 MB with its indexes. The publish path adds one settings read (cached)
+and one debounced enqueue: 0.84 ms p50, 3.1 ms p95 over 200 enqueues, which left one delayed job.

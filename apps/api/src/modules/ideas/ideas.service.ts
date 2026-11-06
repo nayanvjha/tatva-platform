@@ -27,6 +27,7 @@ import { SettingsService } from '../settings/settings.service';
 import {
   detailQuery,
   FEED_WORK_MEM,
+  feedOrderQuery,
   feedQuery,
   seedVisibleQuery,
   stylesActiveQuery,
@@ -176,17 +177,21 @@ export class IdeasService {
       depth = typeof d === 'number' ? d : 1;
     }
     const limit = query.limit ?? feed.page_size;
-    const run = (s: FeedScopeWithInterests | null) =>
+    // J-23 (TC14.3, D-TC-106): the same page from the materialised order keys while the switch is on.
+    const order = await this.settings.get(
+      SETTING.ideasFeedOrder.key,
+      SETTING.ideasFeedOrder.schema,
+    );
+    const pageFilters = opts.studioCategory
+      ? { ...filters, studioCategory: opts.studioCategory }
+      : filters;
+    const run = (s: FeedScopeWithInterests | null, size = limit) =>
       this.db.db.transaction(async (tx) => {
         await tx.execute(FEED_WORK_MEM);
         return (await tx.execute(
-          feedQuery(
-            opts.studioCategory ? { ...filters, studioCategory: opts.studioCategory } : filters,
-            viewer,
-            after,
-            limit,
-            s,
-          ),
+          order.enabled
+            ? feedOrderQuery(pageFilters, viewer, after, size, s)
+            : feedQuery(pageFilters, viewer, after, size, s),
         )) as unknown as IdeaRow[];
       });
     let rows = await run(applied);
@@ -218,7 +223,17 @@ export class IdeasService {
     const [active] = (await this.db.db.execute(stylesActiveQuery)) as unknown as {
       active: boolean;
     }[];
-    const total = Number(rows[0]?.total ?? 0);
+    // `total` only decides `thin_supply` on a first page. The order-key page carries no count: a
+    // short first page is the whole filtered set, a page at the threshold or over it is not thin, and
+    // only a requested page smaller than the threshold needs a capped second read.
+    let total = Number(rows[0]?.total ?? 0);
+    if (order.enabled && !query.cursor) {
+      const min = feed.thin_supply_min_per_room;
+      total =
+        rows.length <= limit || rows.length >= min
+          ? rows.length
+          : (await run(applied, Math.max(min - 1, 0))).length;
+    }
     const thin = !query.cursor && total < feed.thin_supply_min_per_room;
     await this.impression(actor, {
       page_size: page.length,

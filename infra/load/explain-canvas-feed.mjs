@@ -4,7 +4,7 @@
 // InterestsService.scopeFor builds the scope), a studio_category page and page 3 by keyset; then the
 // one-lookup design swap the canvas feed adds. The statements are compiled from the API build
 // (apps/api/dist), so the plans are the real queries; the transaction setting is the one the service
-// sets (FEED_WORK_MEM).
+// sets (FEED_WORK_MEM). TC14.3 adds the J-23 order-key pages (`feedOrderQuery`) when the build has them.
 // Run from the repository root after `pnpm --filter @tatva/api build`:
 //   node infra/load/explain-canvas-feed.mjs postgres://postgres@127.0.0.1:5433/tatva_tc14load > infra/load/explain-canvas-feed.txt
 import { createRequire } from 'node:module';
@@ -82,6 +82,30 @@ const cases = [
     sq.designsForPhotosQuery(page1.map((r) => r.idea_id)),
   ],
 ];
+
+// TC14.3 J-23: the same pages from the materialised order keys (0035), when the build has them.
+if (q.feedOrderQuery) {
+  cases.push(
+    ['J-23 set: feed page 1, guest', q.feedOrderQuery(none, null, null, 20)],
+    [
+      `J-23 set: feed page 1, member with ${member.hidden} hides`,
+      q.feedOrderQuery(none, member.id, null, 20),
+    ],
+    [
+      'J-23 set: feed page 1, member with prefs=2',
+      q.feedOrderQuery(none, member.id, null, 20, scope),
+    ],
+    [
+      `J-23 set: feed page 1, guest, studio_category=${cat.slug}`,
+      q.feedOrderQuery({ ...none, studioCategory: cat.slug }, null, null, 20),
+    ],
+    [
+      'J-23 set: feed page 1, guest, room=pooja',
+      q.feedOrderQuery({ ...none, rooms: ['pooja'] }, null, null, 20),
+    ],
+    ['J-23 set: feed page 3 (keyset after row 40), guest', q.feedOrderQuery(none, null, after, 20)],
+  );
+}
 
 for (const [title, fragment] of cases) {
   const plan = await run(fragment, 'EXPLAIN (ANALYZE, BUFFERS) ');

@@ -250,6 +250,44 @@ export function feedQuery(
 }
 
 /**
+ * J-23 (TC14.3, D-TC-106): the same page as `feedQuery`, paged from the materialised order keys
+ * (`ideas_feed_order`, 0035) by its sort index. Every candidate is re-checked live: its photo is read
+ * from `ideas_eligible` by primary key (a LATERAL lookup, so a photo that stopped being eligible is
+ * never returned), and the filters, scope, blocks and hides apply to that live row, exactly as in
+ * `feedQuery`. Only the order keys (is_main, pro_newest, published_at) come from the set, so a newly
+ * published photo waits for the next refresh and nothing removed is ever shown. No `total` window:
+ * the service derives it (`total` only decides `thin_supply` on a first page).
+ */
+export function feedOrderQuery(
+  filters: IdeaFilters,
+  viewer: string | null,
+  after: FeedPosition | null,
+  limit: number,
+  scope: FeedScopeWithInterests | null = null,
+): SQL {
+  const keyset = after
+    ? sql`AND (o.is_main, o.pro_newest, o.published_at, o.idea_id)
+               < (${after.isMain}, ${after.proNewest}::timestamptz, ${after.publishedAt}::timestamptz, ${after.id}::uuid)`
+    : sql``;
+  return sql`
+    WITH page AS (
+      SELECT i.* FROM ideas_feed_order o
+       CROSS JOIN LATERAL (
+         SELECT e.idea_id, e.file_id, e.project_id, e.professional_id, e.owner_user_id, e.category_id,
+                e.locality_id, e.room_type, e.caption, e.sort_order, e.pair_role, e.pair_key,
+                o.published_at, o.is_main, o.pro_newest, e.is_sample
+           FROM ideas_eligible e WHERE e.idea_id = o.idea_id
+       ) i
+       WHERE ${ideaConditions(filters, viewer, scope, { hidden: true })} ${keyset}
+       ORDER BY o.is_main DESC, o.pro_newest DESC, o.published_at DESC, o.idea_id DESC
+       LIMIT ${limit + 1}
+    )
+    SELECT ${IDEA_COLUMNS}, 0 AS total
+      FROM page i ${IDEA_JOINS}
+     ${FEED_ORDER}`;
+}
+
+/**
  * One idea for C-02, or nothing (ineligible, unknown or blocked all read as not found). The view is
  * evaluated once; the photo's place among the project's eligible photos comes from the same pass.
  */
