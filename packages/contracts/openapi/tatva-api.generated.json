@@ -23604,6 +23604,69 @@
         ],
         "additionalProperties": false
       },
+      "DesignExport": {
+        "type": "object",
+        "properties": {
+          "format": {
+            "type": "string",
+            "enum": [
+              "dxf",
+              "glb"
+            ]
+          },
+          "filename": {
+            "type": "string",
+            "pattern": "^[a-z0-9-]{1,60}\\.(dxf|glb)$"
+          },
+          "content_type": {
+            "type": "string",
+            "enum": [
+              "application/dxf",
+              "model/gltf-binary"
+            ]
+          },
+          "bytes": {
+            "type": "integer",
+            "exclusiveMinimum": 0
+          },
+          "data_base64": {
+            "type": "string",
+            "minLength": 1
+          },
+          "units": {
+            "type": "string",
+            "enum": [
+              "mm",
+              "m"
+            ]
+          },
+          "estimated_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "engine": {
+            "type": "string",
+            "minLength": 1
+          },
+          "generated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "format",
+          "filename",
+          "content_type",
+          "bytes",
+          "data_base64",
+          "units",
+          "estimated_count",
+          "engine",
+          "generated_at"
+        ],
+        "additionalProperties": false,
+        "description": "A design file for free CAD and 3D viewers (TB-10, D-TB-92)"
+      },
       "AssistantSession": {
         "type": "object",
         "properties": {
@@ -49526,6 +49589,153 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ShareDesignResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Signed out",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Design off, or not the caller's project (DESIGN_PROJECT_NOT_FOUND)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "DESIGN_ROOM_REQUIRED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/design/projects/{id}/export": {
+      "get": {
+        "operationId": "exportDesign",
+        "summary": "The saved scene as a DXF plan drawing (mm) or a glTF binary model (m), base64 in JSON; nothing is stored",
+        "tags": [
+          "Design"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "dxf",
+                "glb"
+              ]
+            },
+            "required": true,
+            "name": "format",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The file and what it holds",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesignExport"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED (format is not dxf or glb)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
                 }
               }
             }

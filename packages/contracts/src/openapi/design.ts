@@ -3,6 +3,8 @@ import {
   AdaptRequest,
   AdaptResult,
   CreateDesignProject,
+  DesignExport,
+  DesignExportFormat,
   DesignLibrary,
   DesignProject,
   DesignProjectList,
@@ -174,6 +176,24 @@ export function registerDesign(registry: OpenAPIRegistry, { error, requestIdHead
     security: session,
     request: { params },
     responses: { 204: { description: 'Deleted', headers: requestIdHeader }, ...common },
+  });
+  // Exports (TB-10, D-TB-92, D-TB-93): behind `features.design_studio`, owner only.
+  const designExport = registry.register('DesignExport', DesignExport);
+  registry.registerPath({
+    method: 'get',
+    path: '/design/projects/{id}/export',
+    operationId: 'exportDesign',
+    summary:
+      'The saved scene as a DXF plan drawing (mm) or a glTF binary model (m), base64 in JSON; nothing is stored',
+    tags,
+    security: session,
+    request: { params, query: z.object({ format: DesignExportFormat }) },
+    responses: {
+      200: ok('The file and what it holds', designExport),
+      400: error('VALIDATION_FAILED (format is not dxf or glb)'),
+      422: error('DESIGN_ROOM_REQUIRED'),
+      ...common,
+    },
   });
   // Design assistant (TB-9, D-TB-79). Behind `features.design_studio` and
   // `ai.capabilities.design_assistant`: 404 while either is off, and for anyone but the owner.

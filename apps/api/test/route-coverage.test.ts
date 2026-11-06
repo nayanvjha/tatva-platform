@@ -109,6 +109,7 @@ describe('route coverage', () => {
       'GET /api/v1/design/projects session',
       'GET /api/v1/design/projects/:id session',
       'GET /api/v1/design/projects/:id/assistant session',
+      'GET /api/v1/design/projects/:id/export session',
       'GET /api/v1/design/projects/:id/versions session',
       'GET /api/v1/design/shared/:token optional',
       'GET /api/v1/design/status optional',
