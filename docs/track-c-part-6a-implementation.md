@@ -56,3 +56,11 @@ Prompt: community run order step 15 (`29-KNOWLEDGE-BASE/03_DESIGN_STUDIO/COMMUNI
 **Walk:** `TATVA-DOCS/17-BUILD-ROADMAP/phases/WALK-TC6A.md`, 10 steps (F-001 to F-010), tracker WALK_LINK. Needs staging with `features.community` on through `STAGING_FEATURES` after merge and an EAS update.
 
 **Next:** the coordinator's single `pnpm check`, then merge, staging deploy (migrations 0033 and 0034, seed 026), `features.community` on in staging only, EAS update, the walk.
+
+## Check before merge (6 Nov 2026)
+
+- `pnpm check` alone on `5fa392b`: 40 of 40 tasks; contracts 207, core 258, db 163, worker 134, api
+  1,233, web 296, ai 43, design 40, storage 7, tokens 4, app 1,993; scripts 22. Against main at the
+  start (`5a4ae96`): contracts 201 to 207, core 254 to 258, db 157 to 163, worker 133 to 134, api
+  1,215 to 1,233, app 1,977 to 1,993.
+- Contracts **0.50.0** at merge.

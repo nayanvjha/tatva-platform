@@ -682,7 +682,7 @@ set at merge (0.49.0 or later).
   for idea and library designs, 404 `STUDIO_DESIGN_NOT_FOUND` exactly as the design's detail route
   does, and 429 `RATE_LIMITED` with `Retry-After`. The frozen routes keep their shapes.
 
-## Unreleased (track C, part 6a)
+## 0.50.0 (6 November 2026, member controls: board description, Not for me and interests, Track C TC-6a; version set at merge, D-TC-91)
 
 Member controls (TC-6a, community run order step 15; D-TC-91 to D-TC-97). Version set at merge. Link
 sharing and own photos on boards are not in this Part (their founder gates are not recorded).
