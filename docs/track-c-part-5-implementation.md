@@ -137,3 +137,33 @@ The app: Saved, "Adapt to my room", the project carousel, "From {first}" and "Se
 - Against main at the start of the Part (`5d8d87e`): contracts 190 to 201, core 238 to 254, db 156 to
   157, API 1,187 to 1,215, app 1,944 to 1,977.
 - Contracts **0.49.0** at merge.
+
+## For phase TC5.6: merge, deploy, update and the walk (6 Nov 2026)
+
+- **Merge** `a119cc7` (`--no-ff`, main checkout), pushed; main had not moved, so no rebase. Contracts
+  0.49.0.
+- **CI** run on `a119cc7` green first time (lint, typecheck, test, build; web smoke; AI evaluation;
+  secret scan; workflows); images green.
+- **Staging:** api, worker, web, edge and edge-admin SUCCESS; seed `025_studio_detail_settings.sql`
+  applied; `/healthz` 200. `features.design_studio` unchanged (on in staging, test AI only). The
+  rights line stays **off** on staging: `studio.rights_line.enabled` is not a `features.*` key, so
+  `STAGING_FEATURES` cannot set it, and the settings CLI needs a staff sign-in, which this session
+  does not create (TC5-Q2 waits on the founder).
+- **Smoke** (guest, then test number 9000000004 signed in once; code and token never printed):
+  - attribution for a sample idea design (Deepak Chauhan): `content_kind` `completed_project`, tag
+    `sample`, credit `professional` / `photo` with the name and slug, `rights_line` null, both badges
+    false;
+  - attribution for the pilot: `content_kind` `editorial`, tag `sample` (a seed design keeps "Sample",
+    D-TC-77), credit `source` "Tatva editorial" with the text "Photo for Tatva (staging test image)"
+    verbatim;
+  - a random id 404 `STUDIO_DESIGN_NOT_FOUND`;
+  - same-maker 2 designs, all from the maker's other projects;
+  - community for a guest and before saving: zero counts, `saved` false; after saving the photo to a
+    new test board `saved` true; after deleting the board `saved` false again (board removed);
+  - the frozen routes keep their keys: design detail, library design detail, `GET /studio/feed`,
+    `POST /studio/find`, `GET /canvas/feed`.
+- **EAS Update** on channel preview, runtime 0.3.0, Android and iOS, from `a119cc7`: update group
+  `76a52160-ec18-4ccf-a21a-13bb487cd6d2`. No simulator.
+- **Walk:** `TATVA-DOCS/17-BUILD-ROADMAP/phases/WALK-TC5.md`, 12 steps (F-001 to F-012), tracker "Tatva
+  detail page walk", https://claude.ai/artifact/M9h4D1hGpfydWFjoM8yLDP (db, user, assets), probe mark
+  round trip passed.
