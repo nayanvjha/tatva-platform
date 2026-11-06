@@ -217,6 +217,8 @@ async function eraseUser(tx: TransactionSql, userId: string): Promise<void> {
   await tx`DELETE FROM boards WHERE owner_user_id = ${userId}`;
   // AI design slice (26-AI-DESIGN-PLATFORM): the person's room projects go whole, versions cascading.
   await tx`DELETE FROM design_projects WHERE owner_user_id = ${userId}`;
+  // Plan Studio (PS-1, D-PS-15): the person's home plans go whole, versions cascading.
+  await tx`DELETE FROM home_plans WHERE owner_user_id = ${userId}`;
   // MB-8 (prompt 09 section 10 item 13): the person's AI runs go whole, outputs cascading; their AI
   // input photos and outputs are marked deleted for J-15; usage rows go. Boards were deleted just
   // above, so no board item of theirs still points at an output (board_items FK is SET NULL).

@@ -312,3 +312,12 @@ export type GeneratePlanResult = z.infer<typeof GeneratePlanResult>;
 
 export const PlanStatus = z.object({ enabled: z.boolean() }).strict();
 export type PlanStatus = z.infer<typeof PlanStatus>;
+
+/** `limits.plans` (seed 031, PROPOSED, D-PS-15). */
+export const PlanLimitsSetting = z
+  .object({
+    plans_per_user: z.number().int().min(1),
+    versions_per_plan: z.number().int().min(1),
+  })
+  .strict();
+export type PlanLimitsSetting = z.infer<typeof PlanLimitsSetting>;

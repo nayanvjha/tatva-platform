@@ -1,0 +1,231 @@
+import { Inject, Injectable } from '@nestjs/common';
+import {
+  type CreatePlan,
+  type GeneratePlanResult,
+  type PlanBrief,
+  type PlanDetail,
+  type PlanFinding,
+  type PlanList,
+  PlanScene,
+  type PlanStatus,
+  type PlanStatusStep,
+  type SavePlan,
+} from '@tatva/contracts';
+import {
+  currentStatus,
+  generatePlans,
+  type LadderStep,
+  normalisePlanProvenance,
+  statusLadder,
+  validatePlan,
+} from '@tatva/design';
+import type { DbHandle } from '@tatva/db';
+import { sql } from 'drizzle-orm';
+import type { UserActor } from '../../common/access/current-user.decorator';
+import { ApiError } from '../../common/errors/api-error';
+import { DB } from '../../infra/infra.module';
+import type { Runner } from '../conversations/conversation-views';
+import { SETTING } from '../settings/keys';
+import { SettingsService } from '../settings/settings.service';
+
+interface PlanRow {
+  id: string;
+  title: string;
+  current_version: number;
+  updated_at: string | Date;
+  scene: unknown;
+  findings: PlanFinding[] | null;
+  errors: number | null;
+  warnings: number | null;
+  status: PlanStatusStep | null;
+}
+
+const iso = (v: string | Date) => new Date(v).toISOString().replace(/\.\d{3}Z$/, '.000Z');
+
+/**
+ * Plan Studio storage (PS1.6, D-PS-15). The server is the authority on what a saved plan says:
+ * on every write it drops review entries a client sent (reviews are made by a named person
+ * through a future review flow, never typed into a plan), recomputes every length's provenance
+ * (a client claim of "site verified" without a review becomes "sensor"), and stores its own
+ * findings and status ladder from `@tatva/design`. Every query carries the owner predicate:
+ * another member's plan is 404. `features.plan_studio` off answers 404 except on status.
+ * AI never writes here: generation is the deterministic engine, and nothing sets the last three
+ * ladder steps (house rule: AI never touches approvals).
+ */
+@Injectable()
+export class PlansService {
+  constructor(
+    @Inject(DB) private readonly handle: DbHandle,
+    private readonly settings: SettingsService,
+  ) {}
+
+  private get db() {
+    return this.handle.db;
+  }
+
+  async status(): Promise<PlanStatus> {
+    const flag = await this.settings.get(SETTING.planFeatures.key, SETTING.planFeatures.schema);
+    return { enabled: flag.enabled };
+  }
+
+  private async assertOn(): Promise<void> {
+    if (!(await this.status()).enabled) throw new ApiError('NOT_FOUND');
+  }
+
+  /** The trust step: what is stored is the server's reading of the plan. */
+  static prepare(
+    scene: PlanScene,
+    version: number,
+    keptReviews: PlanScene['reviews'],
+  ): { scene: PlanScene; findings: PlanFinding[]; ladder: LadderStep[]; status: PlanStatusStep } {
+    const withReviews = { ...scene, reviews: keptReviews };
+    const clean = normalisePlanProvenance(withReviews, version);
+    const parsed = PlanScene.parse(clean);
+    const findings = validatePlan(parsed);
+    const ladder = statusLadder(parsed, findings, version);
+    return { scene: parsed, findings, ladder, status: currentStatus(ladder) };
+  }
+
+  private async owned(runner: Runner, me: string, id: string, lock = false): Promise<PlanRow> {
+    const rows = (await runner.execute(sql`
+      SELECT p.id, p.title, p.current_version, p.updated_at,
+             v.scene, v.findings, v.errors, v.warnings, v.status
+        FROM home_plans p
+        LEFT JOIN home_plan_versions v ON v.plan_id = p.id AND v.version = p.current_version
+       WHERE p.id = ${id} AND p.owner_user_id = ${me} AND p.deleted_at IS NULL
+       ${lock ? sql`FOR UPDATE OF p` : sql``}`)) as unknown as PlanRow[];
+    const row = rows[0];
+    if (!row || row.current_version < 1) throw new ApiError('NOT_FOUND');
+    return row;
+  }
+
+  private toDetail(row: PlanRow): PlanDetail {
+    const scene = PlanScene.parse(row.scene);
+    const findings = row.findings ?? [];
+    const ladder = statusLadder(scene, findings, row.current_version);
+    return {
+      id: row.id,
+      title: row.title,
+      current_version: row.current_version,
+      status: row.status ?? currentStatus(ladder),
+      errors: row.errors ?? 0,
+      warnings: row.warnings ?? 0,
+      updated_at: iso(row.updated_at),
+      scene,
+      findings,
+      ladder,
+    };
+  }
+
+  async list(actor: UserActor): Promise<PlanList> {
+    await this.assertOn();
+    const rows = (await this.db.execute(sql`
+      SELECT p.id, p.title, p.current_version, p.updated_at, v.errors, v.warnings, v.status
+        FROM home_plans p
+        JOIN home_plan_versions v ON v.plan_id = p.id AND v.version = p.current_version
+       WHERE p.owner_user_id = ${actor.userId} AND p.deleted_at IS NULL
+       ORDER BY p.updated_at DESC, p.id DESC
+       LIMIT 100`)) as unknown as PlanRow[];
+    return {
+      items: rows.map((r) => ({
+        id: r.id,
+        title: r.title,
+        current_version: r.current_version,
+        status: r.status ?? 'user_edited',
+        errors: r.errors ?? 0,
+        warnings: r.warnings ?? 0,
+        updated_at: iso(r.updated_at),
+      })),
+    };
+  }
+
+  async get(actor: UserActor, id: string): Promise<PlanDetail> {
+    await this.assertOn();
+    return this.toDetail(await this.owned(this.db, actor.userId, id));
+  }
+
+  async create(actor: UserActor, body: CreatePlan): Promise<PlanDetail> {
+    await this.assertOn();
+    const me = actor.userId;
+    const limits = await this.settings.get(SETTING.planLimits.key, SETTING.planLimits.schema);
+    return this.db.transaction(async (tx) => {
+      await tx.execute(sql`SELECT 1 FROM users WHERE id = ${me} FOR UPDATE`);
+      const [count] = (await tx.execute(sql`
+        SELECT count(*)::int AS n FROM home_plans WHERE owner_user_id = ${me} AND deleted_at IS NULL`)) as unknown as {
+        n: number;
+      }[];
+      if (Number(count?.n ?? 0) >= limits.plans_per_user) {
+        throw new ApiError('DESIGN_LIMIT_REACHED', { limit: limits.plans_per_user });
+      }
+      const ready = PlansService.prepare(body.scene, 1, []);
+      const [row] = (await tx.execute(sql`
+        INSERT INTO home_plans (owner_user_id, title, current_version)
+        VALUES (${me}, ${ready.scene.name}, 1) RETURNING id`)) as unknown as { id: string }[];
+      await this.insertVersion(tx, row!.id, 1, ready, me);
+      return this.toDetail(await this.owned(tx, me, row!.id));
+    });
+  }
+
+  private async insertVersion(
+    tx: Runner,
+    id: string,
+    version: number,
+    ready: ReturnType<typeof PlansService.prepare>,
+    me: string,
+  ): Promise<void> {
+    const errors = ready.findings.filter((f) => f.severity === 'error').length;
+    const warnings = ready.findings.filter((f) => f.severity === 'warning').length;
+    await tx.execute(sql`
+      INSERT INTO home_plan_versions (plan_id, version, scene, findings, errors, warnings, status, created_by)
+      VALUES (${id}, ${version}, ${JSON.stringify(ready.scene)}::jsonb, ${JSON.stringify(ready.findings)}::jsonb,
+              ${errors}, ${warnings}, ${ready.status}, ${me})`);
+  }
+
+  /** 409 DESIGN_VERSION_CONFLICT unless `base_version` is current (two tabs editing at once). */
+  async save(actor: UserActor, id: string, body: SavePlan): Promise<PlanDetail> {
+    await this.assertOn();
+    const me = actor.userId;
+    const limits = await this.settings.get(SETTING.planLimits.key, SETTING.planLimits.schema);
+    return this.db.transaction(async (tx) => {
+      const row = await this.owned(tx, me, id, true);
+      if (row.current_version !== body.base_version) {
+        throw new ApiError('DESIGN_VERSION_CONFLICT', { current_version: row.current_version });
+      }
+      if (row.current_version >= limits.versions_per_plan) {
+        throw new ApiError('DESIGN_LIMIT_REACHED', { limit: limits.versions_per_plan });
+      }
+      const version = row.current_version + 1;
+      // Reviews are the server's: carried from the stored plan, never from the client.
+      const stored = PlanScene.parse(row.scene);
+      const ready = PlansService.prepare(body.scene, version, stored.reviews);
+      await this.insertVersion(tx, id, version, ready, me);
+      await tx.execute(sql`
+        UPDATE home_plans SET current_version = ${version}, title = ${ready.scene.name} WHERE id = ${id}`);
+      return this.toDetail(await this.owned(tx, me, id));
+    });
+  }
+
+  async remove(actor: UserActor, id: string): Promise<void> {
+    await this.assertOn();
+    await this.owned(this.db, actor.userId, id);
+    await this.db.execute(sql`
+      UPDATE home_plans SET deleted_at = now()
+       WHERE id = ${id} AND owner_user_id = ${actor.userId} AND deleted_at IS NULL`);
+  }
+
+  /** Deterministic generation (no AI provider, nothing stored): three variants or a refusal. */
+  async generate(brief: PlanBrief): Promise<GeneratePlanResult> {
+    await this.assertOn();
+    const res = generatePlans(brief);
+    if (!res.ok) return { variants: [], refused: `${res.reason} ${res.suggestion}` };
+    return {
+      variants: res.variants.map((v) => ({
+        key: v.key,
+        title: v.title,
+        scene: v.scene,
+        findings: validatePlan(v.scene),
+      })),
+      refused: null,
+    };
+  }
+}

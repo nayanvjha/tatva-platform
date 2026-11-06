@@ -21,6 +21,7 @@ import { CommunityModule } from './modules/community/community.module';
 import { LibraryModule } from './modules/library/library.module';
 import { CanvasModule } from './modules/canvas/canvas.module';
 import { DesignModule } from './modules/design/design.module';
+import { PlansModule } from './modules/plans/plans.module';
 import { ConversationsModule } from './modules/conversations/conversations.module';
 import { SafetyModule } from './modules/safety/safety.module';
 import { DiscoveryModule } from './modules/discovery/discovery.module';
@@ -67,6 +68,7 @@ export const FEATURE_MODULES: Type[] = [
   StudioModule,
   CanvasModule,
   DesignModule,
+  PlansModule,
   AdminContentModule,
   AiModule,
   HomeModule,

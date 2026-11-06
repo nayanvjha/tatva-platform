@@ -1,4 +1,5 @@
 import {
+  PlanLimitsSetting,
   BoardExportSetting,
   AiConcurrencySetting,
   AiEnvelopeSetting,
@@ -143,6 +144,8 @@ export const SETTING = {
   /** AI design slice (26-AI-DESIGN-PLATFORM, seed 019): room projects and the scene editor. */
   designFeatures: { key: 'features.design_studio', schema: FeatureSwitchSetting },
   designLimits: { key: 'limits.design', schema: DesignLimitsSetting },
+  planFeatures: { key: 'features.plan_studio', schema: FeatureSwitchSetting },
+  planLimits: { key: 'limits.plans', schema: PlanLimitsSetting },
   aiRoutes: { key: 'ai.routes', schema: AiRoutesSetting },
   aiLimits: { key: 'ai.limits', schema: AiLimitsSetting },
   aiEnvelope: { key: 'ai.envelope_paise_month', schema: AiEnvelopeSetting },

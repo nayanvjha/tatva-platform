@@ -1533,6 +1533,8 @@ export const M13_STUDIO_TABLES = ['studio_categories', 'studio_designs'] as cons
 export const M13_DESIGN_TABLES = ['design_projects', 'design_versions'] as const;
 /** 0036 design assistant (Track B Part 9, D-TB-69). */
 export const M17_DESIGN_ASSISTANT_TABLES = ['design_assistant_sessions'] as const;
+/** 0039 home plans (Plan Studio PS-1, D-PS-15). */
+export const M18_HOME_PLAN_TABLES = ['home_plans', 'home_plan_versions'] as const;
 /** 0031 content library (Track C Part 3, D-TC-38); the tables are declared at the end of this file. */
 export const M14_LIBRARY_TABLES = [
   'content_sources',
@@ -1634,6 +1636,7 @@ export const ALL_TABLES = [
   ...M15_SEARCH_TABLES,
   ...M16_MEMBER_CONTROL_TABLES,
   ...M17_DESIGN_ASSISTANT_TABLES,
+  ...M18_HOME_PLAN_TABLES,
 ] as const;
 
 // ---------------------------------------------------------------------------------------------
@@ -2018,3 +2021,33 @@ export const userInterests = pgTable(
   },
   (t) => [primaryKey({ columns: [t.userId, t.axis, t.key, t.source] })],
 );
+
+/** A member's whole-home plan (migration 0039, D-PS-15); versions in `home_plan_versions`. */
+export const homePlans = pgTable('home_plans', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  ownerUserId: uuid('owner_user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'restrict' }),
+  title: text('title').notNull(),
+  currentVersion: integer('current_version').notNull().default(0),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
+  deletedAt: tstz('deleted_at'),
+});
+
+/** Append-only plan versions with the server's findings and status (migration 0039). */
+export const homePlanVersions = pgTable('home_plan_versions', {
+  planId: uuid('plan_id')
+    .notNull()
+    .references(() => homePlans.id, { onDelete: 'cascade' }),
+  version: integer('version').notNull(),
+  scene: jsonb('scene').notNull(),
+  findings: jsonb('findings').notNull(),
+  errors: integer('errors').notNull(),
+  warnings: integer('warnings').notNull(),
+  status: text('status').notNull(),
+  createdBy: uuid('created_by')
+    .notNull()
+    .references(() => users.id, { onDelete: 'restrict' }),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+});

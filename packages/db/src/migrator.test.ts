@@ -68,6 +68,7 @@ describe('migrations', () => {
       '0034',
       '0035',
       '0036',
+      '0039',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });
@@ -122,8 +123,8 @@ describe('seeds', () => {
     // and TC-4b's `features.studio_facets`, `studio.search`, `studio.search.popular`, `studio.facets` (seed 024),
     // and TC-5b's `studio.rights_line` (seed 025), and TC-6a's `limits.interests` (seed 026),
     // TC-14's `ideas.feed_order` (seed 027) and TB-9's `ai.limits` (seed 028, the design
-    // assistant's cap only).
-    expect(settingsCount?.n).toBe(75);
+    // assistant's cap only), and PS-1's `features.plan_studio` and `limits.plans` (seed 031).
+    expect(settingsCount?.n).toBe(77);
     expect(noticeCount?.n).toBe(3);
     const [categories] = await temp.sql<{ active: number; total: number }[]>`
       SELECT count(*) FILTER (WHERE status = 'active')::int AS active, count(*)::int AS total FROM categories`;
