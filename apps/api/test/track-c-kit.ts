@@ -120,6 +120,7 @@ export interface LibraryOpts {
   /** Leaves the design unpublished and the asset at this status (no published row). */
   assetStatus?: 'published' | 'approved';
   allowedCommercial?: boolean;
+  allowedDisplay?: boolean;
 }
 
 export interface LibraryMade {
@@ -148,12 +149,14 @@ async function libraryDesign(
     INSERT INTO content_sources (channel, name)
     VALUES (${channel}::content_channel, ${o.sourceName ?? 'Tatva editorial'}) RETURNING id`;
   const [licence] = await h.db.sql<{ id: string }[]>`
-    INSERT INTO content_licences (source_id, licence_type, rights_holder, allowed_commercial,
+    INSERT INTO content_licences (source_id, licence_type, rights_holder, allowed_display,
+                                  allowed_commercial,
                                   allowed_edit, attribution_required, attribution_text,
                                   starts_at, review_due_at)
     VALUES (${source!.id},
             ${tatva ? 'tatva-assignment' : channel === 'manufacturer' ? 'manufacturer-agreement' : 'creator-agreement'},
-            ${o.sourceName ?? 'Tatva Environment'}, ${o.allowedCommercial ?? true}, true, true,
+            ${o.sourceName ?? 'Tatva Environment'}, ${o.allowedDisplay ?? true},
+            ${o.allowedCommercial ?? true}, true, true,
             'Photo for Tatva (test image)', now() - interval '30 days', now() + interval '180 days')
     RETURNING id`;
   const fileId = randomUUID();
@@ -182,7 +185,7 @@ async function libraryDesign(
     VALUES (${fileId}, ${LIBRARY_HOLDER_USER_ID}, 'library_asset', ${variants.original}, 'image/jpeg',
             ${JPEG.length}, 2400, 1600, 'clean', 'approved', true, now(),
             ${tatva ? 'tatva_owned' : 'licensed'},
-            ${JSON.stringify({ licence_id: tatva ? 'tatva-assignment' : 'creator-agreement', licence_record_id: licence!.id })}::jsonb,
+            ${JSON.stringify({ licence_id: tatva ? 'tatva-assignment' : 'creator-agreement', licence_record_id: licence!.id, author: o.sourceName ?? 'Tatva Environment', model_release: { present: false } })}::jsonb,
             ${JSON.stringify(variants)}::jsonb, ${JSON.stringify(meta)}::jsonb)`;
   const category = await categoryId(o.category);
   const room = o.room === undefined ? 'living' : o.room;

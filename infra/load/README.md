@@ -499,3 +499,130 @@ nothing else running and 1,232 to 1,530 ms during a 20-client canvas run; three 
 60 s run left the feed at p95 92 ms (guest page 1), 126 ms (member page 1) and 201 ms (prefs=2,
 studio_category). The set is 6.7 MB with its indexes. The publish path adds one settings read (cached)
 and one debounced enqueue: 0.84 ms p50, 3.1 ms p95 over 200 enqueues, which left one delayed job.
+
+## Final re-time after the TC14.2 to TC14.5 fixes (TC14.6, 6 November 2026)
+
+Every route of TC14.1, again, on the branch with every TC-14 fix (`5bdf9a2` plus the TC14.6 label
+fix; no TC14.4 to TC14.6 change touches a timed query). Local only, labelled local.
+
+**Conditions.** Apple M1, 8 cores, 8 GB; PostgreSQL 16.14 (Homebrew); Node 22.22.0; Valkey on 6380,
+database 15 (flushed afterwards); one API process on port 4010 (`APP_ENV=local`, `LOG_LEVEL=warn`, fresh
+random keys in a throwaway environment file, deleted afterwards). Same recipe as TC14.1: throwaway
+database `tatva_tc14load` (migrations 0001 to 0035, seeds 001 to 027, then `seed-10k.sql`,
+`seed-10k-images.sql`, `seed-10k-search.sql`, `seed-studio-find.sql`, `seed-studio-detail.sql`,
+`seed-tc14.sql`), dropped afterwards. 60 s closed loop at 1, 5, 10 and 20 clients, `--members 200` on every
+runner. Before each run the driver waited until no `turbo run`, `pnpm check`, vitest, jest or Playwright
+ran in any worktree and the 1-minute load average was under 6. Every level was reached; 0 errors in
+every cell. `ideas.feed_order.enabled` off (today's default) for the first seven runner sets, then on
+(after one `refresh_ideas_feed_order()` and a 65 s wait for the settings cache) for the canvas and Ideas
+runners.
+
+**Seeded counts (this run).** 10,000 professionals; 35,164 eligible ideas (the random seed differs
+from TC14.1's 34,944); 2,000 published idea designs; 500 eligible library designs; 200 load members;
+9,985 `studio_hidden` rows; 2,000 `user_interests` rows; 1,997 board items. Assumptions as TC14.1
+("Assumptions, not measurements"), every count a placeholder for the founder (TC14-Q1).
+
+**Start load average (1 minute) and requests per second, at 1, 5, 10, 20 clients.** canvas, set off
+1.82, 4.38, 5.57, 5.73 (7, 13, 19, 20 rps); canvas, set on 4.58, 3.66, 5.17, 5.97 (66, 156, 184, 187);
+Ideas, off 5.10, 3.60, 5.87, 4.84 (8, 18, 22, 23); Ideas, on 5.15, 4.18, 5.40, 5.34 (47, 105, 145, 208);
+search 5.65, 3.65, 5.75, 5.67 (6, 16, 20, 20); Studio 5.22, 3.44, 5.54, 5.63 (63, 144, 162, 164); find
+5.43, 3.30, 5.94, 5.16 (26, 64, 80, 79); detail 5.21, 3.36, 5.23, 5.14 (52, 108, 133, 135); library
+5.58, 3.56, 5.00, 5.73 (32, 75, 89, 89).
+
+### Results (p50 / p95 ms; local, Apple M1)
+
+`GET /canvas/feed`, `ideas.feed_order` off / on:
+
+| Viewer and request | 1 | 5 | 10 | 20 |
+|---|---|---|---|---|
+| Guest, page 1 | 134 / 140 ; 9 / 11 | 315 / 411 ; 20 / 25 | 465 / 577 ; 36 / 46 | 812 / 1,101 ; 74 / 96 |
+| Guest, page 3 | 139 / 145 ; 9 / 11 | 328 / 450 ; 20 / 25 | 478 / 615 ; 36 / 47 | 847 / 1,115 ; 74 / 101 |
+| Guest, studio_category | 113 / 123 ; 14 / 17 | 263 / 376 ; 30 / 37 | 396 / 487 ; 49 / 63 | 772 / 1,204 ; 97 / 122 |
+| Member (50 hides), page 1 | 164 / 172 ; 16 / 18 | 395 / 576 ; 33 / 41 | 595 / 770 ; 55 / 70 | 1,020 / 1,258 ; 104 / 129 |
+| Member, page 3 | 169 / 173 ; 16 / 18 | 407 / 580 ; 33 / 41 | 617 / 765 ; 54 / 69 | 1,051 / 1,273 ; 103 / 131 |
+| Member, studio_category | 117 / 122 ; 17 / 19 | 276 / 348 ; 36 / 44 | 412 / 527 ; 60 / 75 | 1,009 / 1,175 ; 118 / 146 |
+| Member prefs=2, page 1 | 180 / 188 ; 17 / 19 | 438 / 624 ; 36 / 45 | 652 / 826 ; 62 / 79 | 1,267 / 1,585 ; 129 / 162 |
+| Member prefs=2, page 3 | 182 / 191 ; 17 / 19 | 432 / 642 ; 35 / 44 | 664 / 843 ; 61 / 76 | 1,279 / 1,674 ; 129 / 161 |
+| Member prefs=2, studio_category | 144 / 149 ; 31 / 33 | 335 / 516 ; 64 / 77 | 501 / 597 ; 96 / 115 | 1,189 / 1,590 ; 174 / 210 |
+| Ideas hide POST | 5 / 8 ; 5 / 6 | 12 / 17 ; 10 / 14 | 10 / 33 ; 20 / 29 | 250 / 472 ; 48 / 65 |
+| Ideas hide DELETE | 5 / 8 ; 5 / 6 | 12 / 18 ; 10 / 14 | 9 / 29 ; 19 / 27 | 250 / 460 ; 48 / 64 |
+
+`GET /ideas` and detail, guest / member, `ideas.feed_order` off:
+
+| Request | 1 | 5 | 10 | 20 |
+|---|---|---|---|---|
+| Page 1 | 136 / 140, 166 / 170 | 280 / 303, 349 / 375 | 462 / 541, 590 / 727 | 812 / 1,056, 1,083 / 1,337 |
+| Page 5 | 141 / 145, 169 / 175 | 287 / 303, 354 / 382 | 482 / 580, 603 / 704 | 811 / 1,101, 1,077 / 1,350 |
+| Room | 118 / 128, 124 / 132 | 240 / 257, 254 / 282 | 402 / 479, 422 / 525 | 736 / 996, 924 / 1,129 |
+| Detail | 7 / 9, 9 / 12 | 13 / 17, 16 / 22 | 13 / 30, 17 / 35 | 255 / 453, 446 / 537 |
+| Hide POST / DELETE | 6 / 7, 5 / 5 | 9 / 12, 9 / 10 | 9 / 20, 9 / 27 | 371 / 550, 368 / 554 |
+
+The same, `ideas.feed_order` on:
+
+| Request | 1 | 5 | 10 | 20 |
+|---|---|---|---|---|
+| Page 1 | 9 / 10, 15 / 18 | 19 / 27, 34 / 45 | 32 / 50, 53 / 77 | 61 / 87, 88 / 120 |
+| Page 5 | 9 / 10, 15 / 18 | 18 / 26, 33 / 44 | 32 / 51, 52 / 77 | 61 / 90, 89 / 122 |
+| Room | 43 / 77, 56 / 107 | 100 / 196, 134 / 285 | 127 / 279, 174 / 369 | 135 / 231, 181 / 332 |
+| Detail | 7 / 8, 8 / 10 | 15 / 21, 19 / 26 | 23 / 36, 30 / 48 | 43 / 63, 59 / 87 |
+| Hide POST / DELETE | 5 / 7, 5 / 7 | 11 / 16, 10 / 16 | 20 / 31, 19 / 32 | 50 / 77, 54 / 75 |
+
+`POST /ideas/search` and related (no set; guest / member):
+
+| Request | 1 | 5 | 10 | 20 |
+|---|---|---|---|---|
+| Chip-only | 118 / 121, 125 / 139 | 246 / 273, 257 / 281 | 386 / 471, 407 / 477 | 812 / 1,173, 1,034 / 1,361 |
+| Text | 138 / 263, 131 / 271 | 268 / 545, 288 / 555 | 420 / 822, 449 / 865 | 864 / 1,453, 1,136 / 1,647 |
+| Mixed | 129 / 173, 132 / 178 | 267 / 372, 274 / 373 | 414 / 579, 424 / 599 | 862 / 1,279, 1,040 / 1,464 |
+| Related | 190 / 205, 210 / 225 | 416 / 461, 453 / 526 | 673 / 802, 739 / 980 | 818 / 1,076, 1,103 / 1,361 |
+| Hide POST / DELETE (member) | 6 / 7, 5 / 9 | 10 / 12, 9 / 20 | 9 / 18, 9 / 18 | 459 / 607, 422 / 709 |
+
+Studio, guest / member:
+
+| Request | 1 | 5 | 10 | 20 |
+|---|---|---|---|---|
+| `GET /studio/designs` page 1 | 13 / 14, 16 / 18 | 28 / 34, 35 / 44 | 48 / 66, 62 / 86 | 89 / 115, 124 / 158 |
+| Page 2 | 13 / 14, 16 / 18 | 28 / 35, 35 / 44 | 48 / 65, 63 / 84 | 89 / 114, 125 / 159 |
+| Category | 13 / 16, 17 / 19 | 29 / 37, 37 / 46 | 53 / 73, 67 / 94 | 114 / 148, 149 / 187 |
+| Detail | 17 / 19, 20 / 22 | 37 / 45, 46 / 55 | 62 / 84, 74 / 96 | 123 / 151, 155 / 191 |
+| Design hide POST / DELETE (Studio run) | 11 / 13, 11 / 12 | 22 / 28, 23 / 28 | 42 / 64, 43 / 62 | 101 / 134, 101 / 130 |
+| Find chips | 25 / 45, 37 / 58 | 59 / 102, 83 / 136 | 105 / 178, 148 / 242 | 219 / 332, 308 / 447 |
+| Find text | 31 / 104, 39 / 109 | 62 / 216, 91 / 226 | 93 / 345, 181 / 378 | 233 / 478, 340 / 531 |
+| Find facet | 29 / 33, 55 / 63 | 61 / 78, 106 / 141 | 99 / 136, 172 / 254 | 238 / 313, 348 / 450 |
+| Find people | 53 / 116, 101 / 133 | 111 / 223, 136 / 246 | 143 / 319, 184 / 381 | 224 / 400, 299 / 497 |
+| `POST /studio/search` | 23 / 68, 62 / 73 | 52 / 141, 51 / 152 | 96 / 243, 98 / 272 | 169 / 320, 262 / 409 |
+| Suggest | 2 / 2, 2 / 4 | 3 / 5, 4 / 8 | 5 / 18, 8 / 27 | 7 / 18, 43 / 100 |
+| `GET /studio/feed?category=` (find run) | 23 / 25, 27 / 30 | 48 / 64, 58 / 75 | 80 / 117, 96 / 139 | 252 / 333, 307 / 414 |
+| Attribution | 9 / 11, 10 / 12 | 22 / 29, 24 / 33 | 33 / 58, 38 / 66 | 92 / 132, 125 / 179 |
+| Community (saved check for members) | 9 / 10, 10 / 12 | 20 / 26, 24 / 32 | 30 / 52, 37 / 66 | 58 / 88, 124 / 179 |
+| Same-maker | 44 / 50, 26 / 30 | 106 / 126, 62 / 79 | 182 / 242, 98 / 144 | 241 / 309, 184 / 248 |
+| Same-maker, busiest maker | 51 / 59, 34 / 39 | 122 / 143, 80 / 94 | 217 / 260, 133 / 182 | 280 / 357, 223 / 280 |
+| Design hide POST / DELETE (detail run) | 12 / 18, 11 / 12 | 25 / 32, 24 / 32 | 38 / 67, 38 / 64 | 125 / 171, 123 / 166 |
+
+Library designs, guest / member:
+
+| Request | 1 | 5 | 10 | 20 |
+|---|---|---|---|---|
+| `GET /studio/library-designs/:id` | 21 / 23, 25 / 28 | 45 / 54, 55 / 62 | 74 / 105, 85 / 126 | 195 / 252, 237 / 294 |
+| Library attribution | 11 / 12, 12 / 14 | 23 / 28, 25 / 30 | 36 / 59, 41 / 67 | 84 / 117, 117 / 164 |
+| `GET /studio/feed` (mixed) page 1 | 41 / 45, 57 / 61 | 86 / 100, 123 / 141 | 148 / 199, 218 / 275 | 243 / 314, 339 / 419 |
+| `GET /studio/feed?category=` | 22 / 26, 27 / 30 | 47 / 55, 57 / 68 | 80 / 114, 94 / 131 | 203 / 248, 243 / 310 |
+| `POST /studio/find` (library branch) | 42 / 45, 57 / 63 | 90 / 103, 123 / 137 | 154 / 205, 214 / 274 | 251 / 308, 346 / 428 |
+| Library design hide POST / DELETE | 13 / 15, 13 / 14 | 27 / 38, 27 / 35 | 44 / 68, 48 / 70 | 144 / 195, 142 / 184 |
+
+### Within budget and misses at 20 clients (budget p95 500 ms, D-TC-06)
+
+Within budget at 20 clients, members included: every Studio route (feed, pages, category, detail,
+search, suggest, attribution, community, same-maker), every library route, find chips, facet and
+people, and, with `ideas.feed_order` on, the one feed (worst 210 ms, prefs=2 with a Studio category),
+`GET /ideas` (worst 332 ms, room filter for members), Ideas detail (87 ms) and every hide pair (at most
+77 ms).
+
+| Route | p95 at 20 (guest, member) | Misses from | Slowest plan | Next lever |
+|---|---|---|---|---|
+| `GET /canvas/feed`, set off (today's default) | 1,101 to 1,674 | 5 clients for members (576 to 642), 10 for guests (577, 615; 487 with a Studio category) | `explain-canvas-feed.txt`: the `ideas` view's two windows over every eligible photo | Turn `ideas.feed_order` on (TC14-Q6, founder, with Phase 15); with it on the feed meets the budget at every level |
+| `GET /ideas` page 1, page 5, room, set off | 996 to 1,350 | 10 clients for members (525 to 727) and for guests on pages 1 and 5 (541, 580) | The same plan | The same switch |
+| `GET /ideas/:id` and the Ideas hide pair, set off, members | 537; 550, 554 (559 to 709 in the search run) | 20 | Under 2 ms in the database (TC14.2); queueing behind the feed and search requests in the same closed loop | The same switch (87 ms, 77 ms with it on); search: MB-11 |
+| `POST /ideas/search` chip, text, mixed | 1,173 to 1,647 | 5 clients for text (545) | `explain-search.txt`: the windows plus the text match | MB-11 under D-MB5-10 (C-BL-05) |
+| `GET /ideas/:id/related` | 1,076, 1,361 | 10 clients (802) | `explain-search.txt`: the windows for the candidates | MB-11 (C-BL-05) |
+| `POST /studio/find` text, members | 531 (guest 478) | 20 | `explain-studio-find.txt`; no find code changed since TC14.1 (405 ms then): within the noise of a busier run, a miss all the same | Re-time on a quieter machine; if it holds, the find text plan (C-BL-08) |
