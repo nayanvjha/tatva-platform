@@ -1,0 +1,380 @@
+import { PlanScene } from '@tatva/contracts';
+import { describe, expect, it } from 'vitest';
+import {
+  analysePlan,
+  applyPlanCommand,
+  applyPlanCommands,
+  checkBrief,
+  compassZone,
+  createBlankPlan,
+  currentStatus,
+  DEFAULT_BRIEF,
+  detectWalls,
+  generatePlans,
+  joinWallEnds,
+  normalisePlanProvenance,
+  parseBrief,
+  parsePlanEdit,
+  planDxf,
+  planQuantities,
+  planSvg,
+  previewCommands,
+  redoPlan,
+  runPlan,
+  startPlanHistory,
+  statusLadder,
+  undoPlan,
+  validatePlan,
+  wallBoxes,
+} from './index';
+
+const box = (name = 'Test') =>
+  applyPlanCommand(createBlankPlan(name), {
+    type: 'add_rect_room',
+    x_mm: 0,
+    y_mm: 0,
+    w_mm: 4_000,
+    h_mm: 3_000,
+    name: 'Bedroom',
+    room_type: 'bedroom',
+  });
+
+describe('analysePlan: rooms from walls (D-PS-04)', () => {
+  it('traces one rectangular room', () => {
+    const an = analysePlan(box());
+    expect(an.faces).toHaveLength(1);
+    expect(an.rooms[0]!.area_mm2).toBe(12_000_000);
+    expect(an.rooms[0]!.rectangle).toBe(true);
+    // Net area is less than centre-line area by half of each 115 mm wall.
+    expect(an.rooms[0]!.net_area_mm2).toBeCloseTo(12_000_000 - (14_000 * 115) / 2, -2);
+  });
+
+  it('splits a room with a T-junction wall drawn to the middle of a wall', () => {
+    let p = box();
+    p = applyPlanCommand(p, { type: 'add_wall', a: { x: 2_000, y: 0 }, b: { x: 2_000, y: 3_000 } });
+    const left = analysePlan(p).rooms[0]!.room.anchor.x_mm < 2_000;
+    p = applyPlanCommand(p, {
+      type: 'add_room',
+      name: 'Study',
+      room_type: 'study',
+      x_mm: left ? 3_000 : 1_000,
+      y_mm: 1_500,
+    });
+    const an = analysePlan(p);
+    expect(an.faces).toHaveLength(2);
+    // The label that sat on the new wall moves into one half; the new room takes the other.
+    expect(an.rooms.map((r) => r.area_mm2).sort()).toEqual([6_000_000, 6_000_000]);
+  });
+
+  it('reports an open room instead of drawing it', () => {
+    let p = box();
+    p = applyPlanCommand(p, { type: 'remove_wall', id: p.walls[0]!.id });
+    const findings = validatePlan(p);
+    expect(findings.some((f) => f.rule_id === 'PL-GEO-01')).toBe(true);
+  });
+
+  it('does not double a wall drawn over an existing one', () => {
+    let p = box();
+    const before = p.walls.length;
+    p = applyPlanCommand(p, { type: 'add_wall', a: { x: 0, y: 0 }, b: { x: 4_000, y: 0 } });
+    expect(p.walls).toHaveLength(before);
+    expect(validatePlan(p).some((f) => f.rule_id === 'PL-GEO-02')).toBe(false);
+  });
+});
+
+describe('commands and history', () => {
+  it('undo and redo walk the history', () => {
+    let h = startPlanHistory(createBlankPlan('H'));
+    h = runPlan(h, { type: 'add_wall', a: { x: 0, y: 0 }, b: { x: 3_000, y: 0 } });
+    h = runPlan(h, { type: 'add_wall', a: { x: 3_000, y: 0 }, b: { x: 3_000, y: 3_000 } });
+    expect(h.present.walls).toHaveLength(2);
+    h = undoPlan(h);
+    expect(h.present.walls).toHaveLength(1);
+    h = redoPlan(h);
+    expect(h.present.walls).toHaveLength(2);
+    // The second wall reused the first wall's end node.
+    expect(h.present.nodes).toHaveLength(3);
+  });
+
+  it('stretches a room by one side and moves the shared wall with it', () => {
+    let p = box();
+    p = applyPlanCommand(p, { type: 'add_wall', a: { x: 2_000, y: 0 }, b: { x: 2_000, y: 3_000 } });
+    p = applyPlanCommand(p, { type: 'update_room', id: p.rooms[0]!.id, name: 'Left' });
+    p = applyPlanCommand(p, {
+      type: 'move_room_anchor',
+      id: p.rooms[0]!.id,
+      x_mm: 1_000,
+      y_mm: 1_500,
+    });
+    p = applyPlanCommand(p, {
+      type: 'add_room',
+      name: 'Right',
+      room_type: 'study',
+      x_mm: 3_000,
+      y_mm: 1_500,
+    });
+    const left = p.rooms[0]!.id;
+    const q = applyPlanCommand(p, {
+      type: 'move_room_side',
+      id: left,
+      side: 'east',
+      delta_mm: 500,
+    });
+    const an = analysePlan(q);
+    expect(an.rooms.find((r) => r.room.id === left)!.area_mm2).toBe(7_500_000);
+    expect(an.rooms.find((r) => r.room.name === 'Right')!.area_mm2).toBe(4_500_000);
+    expect(q.origin.edited).toBe(true);
+  });
+
+  it('refuses a client claim of site verification', () => {
+    const p = box();
+    expect(() =>
+      applyPlanCommand(p, {
+        type: 'set_wall_source',
+        ids: [p.walls[0]!.id],
+        source: 'site_verified',
+      }),
+    ).toThrow();
+    const claimed = {
+      ...p,
+      walls: p.walls.map((w) => ({
+        ...w,
+        length: { ...w.length, source: 'site_verified' as const },
+      })),
+    };
+    const fixed = normalisePlanProvenance(claimed, 1);
+    expect(fixed.walls.every((w) => w.length.source === 'sensor')).toBe(true);
+  });
+});
+
+describe('generatePlans (deterministic, spec §8.2)', () => {
+  const briefs = [
+    { ...DEFAULT_BRIEF, bedrooms: 1, bathrooms: 1, plot_width_mm: 7_500, plot_depth_mm: 10_000 },
+    {
+      ...DEFAULT_BRIEF,
+      bedrooms: 2,
+      bathrooms: 2,
+      plot_width_mm: 9_000,
+      plot_depth_mm: 12_000,
+      extras: ['pooja' as const],
+    },
+    {
+      ...DEFAULT_BRIEF,
+      bedrooms: 3,
+      bathrooms: 3,
+      plot_width_mm: 9_150,
+      plot_depth_mm: 12_200,
+      extras: ['pooja' as const, 'utility' as const, 'balcony' as const],
+      kitchen: 'open' as const,
+    },
+    {
+      ...DEFAULT_BRIEF,
+      bedrooms: 4,
+      bathrooms: 4,
+      plot_width_mm: 12_000,
+      plot_depth_mm: 15_000,
+      extras: ['study' as const, 'store' as const],
+    },
+  ];
+
+  for (const brief of briefs) {
+    it(`${brief.bedrooms}BHK gives three valid, closed, reachable plans`, () => {
+      const res = generatePlans(brief);
+      expect(res.ok).toBe(true);
+      if (!res.ok) return;
+      expect(res.variants.map((v) => v.key)).toEqual(['A', 'B', 'C']);
+      for (const v of res.variants) {
+        expect(PlanScene.safeParse(v.scene).success).toBe(true);
+        const findings = validatePlan(v.scene);
+        const hard = findings.filter((f) => f.severity === 'error' || f.rule_id === 'PL-GEO-04');
+        expect(hard, `${v.key}: ${hard.map((f) => f.message).join(' | ')}`).toEqual([]);
+        const an = analysePlan(v.scene);
+        expect(an.rooms.every((r) => r.polygon !== null)).toBe(true);
+        // Every bedroom asked for is there.
+        expect(
+          v.scene.rooms.filter((r) =>
+            ['bedroom', 'master_bedroom', 'kids_bedroom'].includes(r.type),
+          ),
+        ).toHaveLength(brief.bedrooms);
+        expect(v.scene.rooms.filter((r) => r.type === 'bathroom')).toHaveLength(brief.bathrooms);
+        // Entrance on the top (y = 0) side.
+        expect(v.scene.openings.some((o) => o.width_mm === 1_000 && o.kind === 'door')).toBe(true);
+      }
+    });
+  }
+
+  it('is repeatable', () => {
+    const a = generatePlans(briefs[2]!);
+    const b = generatePlans(briefs[2]!);
+    expect(JSON.stringify(a)).toBe(JSON.stringify(b));
+  });
+
+  it('reports its real stages', () => {
+    const stages: string[] = [];
+    generatePlans(briefs[1]!, (s, v) => stages.push(`${s}:${v ?? ''}`));
+    expect(stages[0]).toBe('reading_brief:');
+    expect(stages.filter((s) => s.startsWith('checking'))).toHaveLength(3);
+  });
+
+  it('refuses a brief that cannot fit, with the smallest change', () => {
+    const res = checkBrief({
+      ...DEFAULT_BRIEF,
+      bedrooms: 4,
+      bathrooms: 4,
+      plot_width_mm: 6_000,
+      plot_depth_mm: 7_000,
+    });
+    expect(res.ok).toBe(false);
+    if (!res.ok) expect(res.suggestion).toMatch(/Remove a bedroom|depth/);
+  });
+
+  it("marks interior lengths as AI estimates and the plot as the person's", () => {
+    const res = generatePlans(briefs[1]!);
+    if (!res.ok) throw new Error('no plan');
+    const s = res.variants[0]!.scene;
+    expect(
+      s.walls.filter((w) => w.kind === 'exterior').every((w) => w.length.source === 'user'),
+    ).toBe(true);
+    expect(
+      s.walls.filter((w) => w.kind === 'interior').every((w) => w.length.source === 'ai_estimate'),
+    ).toBe(true);
+    const ladder = statusLadder(s, validatePlan(s), null);
+    expect(ladder.find((x) => x.step === 'ai_generated')!.reached).toBe(true);
+    expect(ladder.find((x) => x.step === 'geometry_validated')!.reached).toBe(false);
+    expect(currentStatus(ladder)).toBe('rule_checked');
+  });
+});
+
+describe('language (fixed grammar, not a model)', () => {
+  it('reads an Indian brief', () => {
+    const r = parseBrief(
+      '3BHK east facing 30x40, pooja room, open kitchen, parents stay with us, vastu',
+    );
+    expect(r.brief.bedrooms).toBe(3);
+    expect(r.brief.facing).toBe('east');
+    expect(r.brief.plot_width_mm).toBe(9_150);
+    expect(r.brief.plot_depth_mm).toBe(12_200);
+    expect(r.brief.extras).toContain('pooja');
+    expect(r.brief.kitchen).toBe('open');
+    expect(r.brief.priorities).toContain('elders');
+    expect(r.brief.vastu).toBe(true);
+  });
+
+  it('never guesses orientation', () => {
+    expect(parseBrief('2bhk 9 x 12 m').brief.facing).toBeNull();
+  });
+
+  it('turns an edit into commands with a numeric preview', () => {
+    const res = generatePlans({ ...DEFAULT_BRIEF, bedrooms: 2, bathrooms: 2 });
+    if (!res.ok) throw new Error('no plan');
+    const s = res.variants[0]!.scene;
+    const e = parsePlanEdit('make the kitchen 300 mm wider', s);
+    expect(e.ok).toBe(true);
+    if (!e.ok) return;
+    const p = previewCommands(s, e.commands);
+    expect(p.ok).toBe(true);
+    expect(p.lines.join(' ')).toMatch(/Kitchen/);
+    const swap = parsePlanEdit('swap bedroom 2 and master bedroom', s);
+    expect(swap.ok).toBe(true);
+    const bad = parsePlanEdit('make it nicer', s);
+    expect(bad.ok).toBe(false);
+  });
+
+  it('style changes never move a coordinate', () => {
+    const res = generatePlans(DEFAULT_BRIEF);
+    if (!res.ok) throw new Error('no plan');
+    const s = res.variants[0]!.scene;
+    const e = parsePlanEdit('use marble floors', s);
+    if (!e.ok) throw new Error(e.reason);
+    const after = applyPlanCommands(s, e.commands);
+    expect(after.nodes).toEqual(s.nodes);
+    expect(after.style.floor).toBe('marble-white');
+  });
+});
+
+describe('outputs', () => {
+  const res = generatePlans({ ...DEFAULT_BRIEF, bedrooms: 3, bathrooms: 2 });
+  if (!res.ok) throw new Error('no plan');
+  const s = res.variants[0]!.scene;
+
+  it('quantities carry the state they rest on', () => {
+    const q = planQuantities(s);
+    expect(q.find((x) => x.id === 'carpet')!.depends_on_state).toBe('estimated');
+    expect(q.find((x) => x.id === 'doors')!.quantity).toBeGreaterThan(4);
+  });
+
+  it('writes DXF with named layers and SVG with room names', () => {
+    const dxf = planDxf(s);
+    expect(dxf).toContain('WALLS');
+    expect(dxf).toContain('ROOMS');
+    expect(dxf.trim().endsWith('EOF')).toBe(true);
+    const svg = planSvg(s, { title: true, status: 'Rule checked' });
+    expect(svg).toContain('Master bedroom');
+    expect(svg).toContain('not for construction');
+  });
+
+  it('3D boxes leave gaps at openings', () => {
+    const boxes = wallBoxes(s);
+    expect(boxes.some((b) => b.kind === 'lintel')).toBe(true);
+    expect(boxes.some((b) => b.kind === 'glass')).toBe(true);
+  });
+});
+
+describe('Vastu zones (preference only)', () => {
+  it('maps quarters by the facing', () => {
+    // Top faces north: top-right is north-east.
+    expect(compassZone('north', 0.9, 0.1)).toBe('ne');
+    // Top faces east: top-left is north-east.
+    expect(compassZone('east', 0.1, 0.1)).toBe('ne');
+    expect(compassZone('south', 0.9, 0.1)).toBe('sw');
+  });
+
+  it('gives Vastu findings only when asked and the facing is set', () => {
+    const r1 = generatePlans({ ...DEFAULT_BRIEF, vastu: true, facing: null });
+    if (!r1.ok) throw new Error('no plan');
+    expect(validatePlan(r1.variants[0]!.scene).some((f) => f.basis === 'preference')).toBe(false);
+    const r2 = generatePlans({ ...DEFAULT_BRIEF, vastu: true, facing: 'east', extras: ['pooja'] });
+    if (!r2.ok) throw new Error('no plan');
+    const all = r2.variants.flatMap((v) => validatePlan(v.scene));
+    expect(all.filter((f) => f.basis === 'preference').every((f) => f.severity === 'info')).toBe(
+      true,
+    );
+  });
+});
+
+describe('detectWalls (experimental, deterministic)', () => {
+  it('finds the four walls of a drawn box with high confidence', () => {
+    const W = 200;
+    const H = 150;
+    const data = new Uint8Array(W * H).fill(255);
+    const ink = (x0: number, y0: number, x1: number, y1: number) => {
+      for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) data[y * W + x] = 0;
+    };
+    ink(20, 20, 180, 26);
+    ink(20, 124, 180, 130);
+    ink(20, 20, 26, 130);
+    ink(174, 20, 180, 130);
+    // A thin dimension line that must be ignored.
+    ink(20, 140, 180, 141);
+    const walls = joinWallEnds(detectWalls({ width: W, height: H, data }), 8);
+    expect(walls).toHaveLength(4);
+    expect(walls.every((w) => w.confidence > 0.7)).toBe(true);
+  });
+});
+
+describe('performance', () => {
+  it('analyses and checks a 4BHK in well under 50 ms', () => {
+    const res = generatePlans({
+      ...DEFAULT_BRIEF,
+      bedrooms: 4,
+      bathrooms: 4,
+      plot_width_mm: 12_000,
+      plot_depth_mm: 15_000,
+    });
+    if (!res.ok) throw new Error('no plan');
+    const s = res.variants[0]!.scene;
+    const t0 = performance.now();
+    for (let i = 0; i < 10; i++) validatePlan(s, analysePlan(s));
+    expect((performance.now() - t0) / 10).toBeLessThan(50);
+  });
+});

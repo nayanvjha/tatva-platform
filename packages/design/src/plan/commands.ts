@@ -1,0 +1,595 @@
+import type {
+  Facing,
+  PlanOpening,
+  PlanRoom,
+  PlanScene,
+  PlanSource,
+  PlanUnderlay,
+  PlanWall,
+  RoomType,
+} from '@tatva/contracts';
+import type { Point } from '../geometry';
+import { analysePlan, interiorPoint, projectOnWall, SNAP_TOLERANCE_MM, wallGeoms } from './analyse';
+import { EXTERIOR_WALL_MM, INTERIOR_WALL_MM, nextPlanId, planLength, provenance } from './model';
+
+/**
+ * Every plan edit is a command (the room designer's pattern, `../commands.ts`): a plain object a
+ * pure function applies. The editor, the assistant grammar, the generator and the API all change a
+ * plan this way, and undo is the previous plan. Commands never invent sizes: they come from the
+ * person, the brief or the defaults named in `model.ts`.
+ */
+export type PlanCommand =
+  | {
+      type: 'add_wall';
+      a: Point;
+      b: Point;
+      thickness_mm?: number;
+      kind?: PlanWall['kind'];
+      source?: PlanSource;
+      confidence?: number | null;
+      /** Snap new ends to existing nodes within this distance (default 1 mm). */
+      snap_mm?: number;
+    }
+  | { type: 'move_node'; id: string; x_mm: number; y_mm: number }
+  | { type: 'move_wall'; id: string; dx_mm: number; dy_mm: number }
+  | { type: 'set_wall_length'; id: string; length_mm: number; keep: 'a' | 'b'; source: PlanSource }
+  | { type: 'set_wall'; id: string; thickness_mm?: number; kind?: PlanWall['kind'] }
+  | { type: 'set_wall_source'; ids: string[]; source: PlanSource }
+  | { type: 'remove_wall'; id: string }
+  | { type: 'split_wall'; id: string; at_mm: number }
+  | {
+      type: 'add_opening';
+      opening: Omit<PlanOpening, 'id' | 'provenance'> & { id?: string; source?: PlanSource };
+    }
+  | {
+      type: 'update_opening';
+      id: string;
+      patch: Partial<Omit<PlanOpening, 'id' | 'wall_id' | 'provenance'>>;
+    }
+  | { type: 'remove_opening'; id: string }
+  | { type: 'add_room'; name: string; room_type: RoomType; x_mm: number; y_mm: number; id?: string }
+  | {
+      type: 'add_rect_room';
+      x_mm: number;
+      y_mm: number;
+      w_mm: number;
+      h_mm: number;
+      name: string;
+      room_type: RoomType;
+      source?: PlanSource;
+    }
+  | { type: 'update_room'; id: string; name?: string; room_type?: RoomType }
+  | { type: 'move_room_anchor'; id: string; x_mm: number; y_mm: number }
+  | { type: 'remove_room'; id: string }
+  | { type: 'swap_rooms'; a: string; b: string }
+  | {
+      type: 'move_room_side';
+      id: string;
+      side: 'north' | 'east' | 'south' | 'west';
+      delta_mm: number;
+    }
+  | { type: 'set_plot'; width_mm: number; depth_mm: number; source: PlanSource }
+  | { type: 'clear_plot' }
+  | { type: 'set_facing'; facing: Facing | null }
+  | { type: 'set_wall_height'; value_mm: number; source: PlanSource }
+  | { type: 'set_style'; floor?: string; wall?: string }
+  | { type: 'set_name'; name: string }
+  | { type: 'set_underlay'; underlay: PlanUnderlay | null }
+  | { type: 'confirm_extracted'; ids: string[] };
+
+export class PlanCommandError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'PlanCommandError';
+  }
+}
+
+const GEOMETRY_COMMANDS = new Set<PlanCommand['type']>([
+  'add_wall',
+  'move_node',
+  'move_wall',
+  'set_wall_length',
+  'set_wall',
+  'remove_wall',
+  'split_wall',
+  'add_opening',
+  'update_opening',
+  'remove_opening',
+  'add_room',
+  'add_rect_room',
+  'update_room',
+  'move_room_anchor',
+  'remove_room',
+  'swap_rooms',
+  'move_room_side',
+  'set_wall_source',
+  'confirm_extracted',
+]);
+
+const r = Math.round;
+
+function findOrAddNode(plan: PlanScene, p: Point, snap: number): [PlanScene, string] {
+  const hit = plan.nodes.find((n) => Math.hypot(n.x_mm - p.x, n.y_mm - p.y) <= snap);
+  if (hit) return [plan, hit.id];
+  const id = nextPlanId(plan, 'n');
+  return [{ ...plan, nodes: [...plan.nodes, { id, x_mm: r(p.x), y_mm: r(p.y) }] }, id];
+}
+
+/** Parts of a to b not already covered by a collinear wall, as distance ranges along a to b. */
+function uncovered(plan: PlanScene, a: Point, b: Point): [number, number][] {
+  const len = Math.hypot(b.x - a.x, b.y - a.y);
+  const fake = {
+    a,
+    b,
+    length_mm: len,
+    dir: { x: (b.x - a.x) / len, y: (b.y - a.y) / len },
+  } as Parameters<typeof projectOnWall>[0];
+  const covered: [number, number][] = [];
+  for (const w of wallGeoms(plan).values()) {
+    const pa = projectOnWall(fake, w.a);
+    const pb = projectOnWall(fake, w.b);
+    if (Math.abs(pa.off) <= SNAP_TOLERANCE_MM && Math.abs(pb.off) <= SNAP_TOLERANCE_MM) {
+      covered.push([Math.min(pa.t, pb.t), Math.max(pa.t, pb.t)]);
+    }
+  }
+  covered.sort((x, y) => x[0] - y[0]);
+  const out: [number, number][] = [];
+  let cur = 0;
+  for (const [lo, hi] of covered) {
+    if (hi <= cur) continue;
+    if (lo > cur + SNAP_TOLERANCE_MM) out.push([cur, Math.min(lo, len)]);
+    cur = Math.max(cur, hi);
+    if (cur >= len) break;
+  }
+  if (cur < len - SNAP_TOLERANCE_MM) out.push([cur, len]);
+  return out.filter(([lo, hi]) => hi - lo > SNAP_TOLERANCE_MM);
+}
+
+function addWall(plan: PlanScene, c: Extract<PlanCommand, { type: 'add_wall' }>): PlanScene {
+  const len = Math.hypot(c.b.x - c.a.x, c.b.y - c.a.y);
+  if (len < 100) throw new PlanCommandError('A wall must be at least 100 mm long.');
+  const snap = c.snap_mm ?? 1;
+  let next = plan;
+  const dir = { x: (c.b.x - c.a.x) / len, y: (c.b.y - c.a.y) / len };
+  for (const [lo, hi] of uncovered(plan, c.a, c.b)) {
+    const p = { x: c.a.x + dir.x * lo, y: c.a.y + dir.y * lo };
+    const q = { x: c.a.x + dir.x * hi, y: c.a.y + dir.y * hi };
+    let ida: string;
+    let idb: string;
+    [next, ida] = findOrAddNode(next, p, snap);
+    [next, idb] = findOrAddNode(next, q, snap);
+    if (ida === idb) continue;
+    const kind = c.kind ?? 'interior';
+    const wall: PlanWall = {
+      id: nextPlanId(next, 'w'),
+      a: ida,
+      b: idb,
+      thickness_mm: c.thickness_mm ?? (kind === 'exterior' ? EXTERIOR_WALL_MM : INTERIOR_WALL_MM),
+      kind,
+      length: provenance(c.source ?? 'user', hi - lo, { confidence: c.confidence ?? null }),
+    };
+    next = { ...next, walls: [...next.walls, wall] };
+  }
+  return next;
+}
+
+function dropOrphanNodes(plan: PlanScene): PlanScene {
+  const used = new Set(plan.walls.flatMap((w) => [w.a, w.b]));
+  return { ...plan, nodes: plan.nodes.filter((n) => used.has(n.id)) };
+}
+
+function needWall(plan: PlanScene, id: string): PlanWall {
+  const w = plan.walls.find((x) => x.id === id);
+  if (!w) throw new PlanCommandError(`No wall ${id}.`);
+  return w;
+}
+
+function needRoom(plan: PlanScene, id: string): PlanRoom {
+  const room = plan.rooms.find((x) => x.id === id);
+  if (!room) throw new PlanCommandError(`No room ${id}.`);
+  return room;
+}
+
+function moveNodes(plan: PlanScene, ids: Set<string>, dx: number, dy: number): PlanScene {
+  return {
+    ...plan,
+    nodes: plan.nodes.map((n) =>
+      ids.has(n.id) ? { ...n, x_mm: r(n.x_mm + dx), y_mm: r(n.y_mm + dy) } : n,
+    ),
+  };
+}
+
+/** Re-centre every room's anchor inside its (possibly moved) loop, so ids stay with their room. */
+export function reanchorRooms(before: PlanScene, after: PlanScene): PlanScene {
+  const a0 = analysePlan(before);
+  const a1 = analysePlan(after);
+  const rooms = after.rooms.map((room) => {
+    const g1 = a1.rooms.find((x) => x.room.id === room.id);
+    if (g1?.polygon) {
+      // An anchor left on (or against) a wall moves to a clear point inside its room.
+      const p = { x: room.anchor.x_mm, y: room.anchor.y_mm };
+      const near = [...a1.walls.values()].some((w) => {
+        const { t, off } = projectOnWall(w, p);
+        return t >= 0 && t <= w.length_mm && Math.abs(off) <= w.wall.thickness_mm / 2 + 50;
+      });
+      if (!near) return room;
+      const q = interiorPoint(g1.polygon);
+      return { ...room, anchor: { x_mm: q.x, y_mm: q.y } };
+    }
+    const g0 = a0.rooms.find((x) => x.room.id === room.id);
+    if (!g0?.polygon) return room;
+    // The loop moved away from the anchor: use the new face nearest the old centre.
+    const c = interiorPoint(g0.polygon);
+    let best: { d: number; p: Point } | null = null;
+    for (const f of a1.faces) {
+      if (a1.roomOfFace.has(f.index)) continue;
+      const p = interiorPoint(f.polygon);
+      const d = Math.hypot(p.x - c.x, p.y - c.y);
+      if (!best || d < best.d) best = { d, p };
+    }
+    return best && best.d < 3_000 ? { ...room, anchor: { x_mm: best.p.x, y_mm: best.p.y } } : room;
+  });
+  return { ...after, rooms };
+}
+
+function moveRoomSide(
+  plan: PlanScene,
+  c: Extract<PlanCommand, { type: 'move_room_side' }>,
+): PlanScene {
+  const g = analysePlan(plan).rooms.find((x) => x.room.id === c.id);
+  if (!g?.polygon) throw new PlanCommandError('That room is not closed by walls yet.');
+  if (!g.rectangle)
+    throw new PlanCommandError('Only rectangular rooms can be stretched by a side for now.');
+  const xs = g.polygon.map((p) => p.x);
+  const ys = g.polygon.map((p) => p.y);
+  const [minX, maxX, minY, maxY] = [
+    Math.min(...xs),
+    Math.max(...xs),
+    Math.min(...ys),
+    Math.max(...ys),
+  ];
+  const vertical = c.side === 'east' || c.side === 'west';
+  const line =
+    c.side === 'west' ? minX : c.side === 'east' ? maxX : c.side === 'north' ? minY : maxY;
+  const sign = c.side === 'east' || c.side === 'south' ? 1 : -1;
+  const d = sign * c.delta_mm;
+  const newW = maxX - minX + (vertical ? c.delta_mm : 0);
+  const newH = maxY - minY + (vertical ? 0 : c.delta_mm);
+  if (newW < 600 || newH < 600)
+    throw new PlanCommandError('That would make the room under 600 mm across.');
+  // Walls on the side's line that overlap the room's side, then every node on those walls' span.
+  const lo = vertical ? minY : minX;
+  const hi = vertical ? maxY : maxX;
+  const geoms = [...wallGeoms(plan).values()].filter((w) => {
+    const on = (p: Point) => Math.abs((vertical ? p.x : p.y) - line) <= SNAP_TOLERANCE_MM;
+    if (!on(w.a) || !on(w.b)) return false;
+    const s0 = Math.min(vertical ? w.a.y : w.a.x, vertical ? w.b.y : w.b.x);
+    const s1 = Math.max(vertical ? w.a.y : w.a.x, vertical ? w.b.y : w.b.x);
+    return s1 > lo + SNAP_TOLERANCE_MM && s0 < hi - SNAP_TOLERANCE_MM;
+  });
+  if (geoms.length === 0) throw new PlanCommandError('No wall found on that side.');
+  const s0 = Math.min(...geoms.flatMap((w) => (vertical ? [w.a.y, w.b.y] : [w.a.x, w.b.x])));
+  const s1 = Math.max(...geoms.flatMap((w) => (vertical ? [w.a.y, w.b.y] : [w.a.x, w.b.x])));
+  const ids = new Set<string>();
+  for (const n of plan.nodes) {
+    const along = vertical ? n.y_mm : n.x_mm;
+    const across = vertical ? n.x_mm : n.y_mm;
+    if (
+      Math.abs(across - line) <= SNAP_TOLERANCE_MM &&
+      along >= s0 - SNAP_TOLERANCE_MM &&
+      along <= s1 + SNAP_TOLERANCE_MM
+    ) {
+      ids.add(n.id);
+    }
+  }
+  const moved = moveNodes(plan, ids, vertical ? d : 0, vertical ? 0 : d);
+  // A moved wall's length is unchanged; the walls that stretched now rest on the person's word.
+  const touched = new Set(
+    moved.walls.filter((w) => ids.has(w.a) !== ids.has(w.b)).map((w) => w.id),
+  );
+  return {
+    ...moved,
+    walls: moved.walls.map((w) =>
+      touched.has(w.id) ? { ...w, length: { ...w.length, source: 'user', confidence: null } } : w,
+    ),
+  };
+}
+
+export function applyPlanCommand(plan: PlanScene, c: PlanCommand): PlanScene {
+  let next = applyRaw(plan, c);
+  if (GEOMETRY_COMMANDS.has(c.type)) {
+    next = reanchorRooms(plan, next);
+    next = { ...next, origin: { ...next.origin, edited: true } };
+  }
+  return next;
+}
+
+export function applyPlanCommands(plan: PlanScene, cs: readonly PlanCommand[]): PlanScene {
+  return cs.reduce(applyPlanCommand, plan);
+}
+
+function applyRaw(plan: PlanScene, c: PlanCommand): PlanScene {
+  switch (c.type) {
+    case 'add_wall':
+      return addWall(plan, c);
+    case 'move_node': {
+      if (!plan.nodes.some((n) => n.id === c.id)) throw new PlanCommandError(`No node ${c.id}.`);
+      const touched = new Set(
+        plan.walls.filter((w) => w.a === c.id || w.b === c.id).map((w) => w.id),
+      );
+      return {
+        ...plan,
+        nodes: plan.nodes.map((n) =>
+          n.id === c.id ? { ...n, x_mm: r(c.x_mm), y_mm: r(c.y_mm) } : n,
+        ),
+        walls: plan.walls.map((w) =>
+          touched.has(w.id) && w.length.source !== 'user'
+            ? { ...w, length: provenance('user', 1000) }
+            : w,
+        ),
+      };
+    }
+    case 'move_wall': {
+      const w = needWall(plan, c.id);
+      return moveNodes(plan, new Set([w.a, w.b]), c.dx_mm, c.dy_mm);
+    }
+    case 'set_wall_length': {
+      const w = needWall(plan, c.id);
+      if (c.length_mm < 100) throw new PlanCommandError('A wall must be at least 100 mm long.');
+      const g = wallGeoms(plan).get(w.id)!;
+      const fixed = c.keep === 'a' ? g.a : g.b;
+      const sign = c.keep === 'a' ? 1 : -1;
+      const p = {
+        x: fixed.x + sign * g.dir.x * c.length_mm,
+        y: fixed.y + sign * g.dir.y * c.length_mm,
+      };
+      const moveId = c.keep === 'a' ? w.b : w.a;
+      const moved = {
+        ...plan,
+        nodes: plan.nodes.map((n) => (n.id === moveId ? { ...n, x_mm: r(p.x), y_mm: r(p.y) } : n)),
+      };
+      return {
+        ...moved,
+        walls: moved.walls.map((x) =>
+          x.id === w.id ? { ...x, length: provenance(c.source, c.length_mm) } : x,
+        ),
+      };
+    }
+    case 'set_wall': {
+      needWall(plan, c.id);
+      if (c.thickness_mm !== undefined && (c.thickness_mm < 50 || c.thickness_mm > 1000)) {
+        throw new PlanCommandError('Wall thickness must be 50 to 1,000 mm.');
+      }
+      return {
+        ...plan,
+        walls: plan.walls.map((w) =>
+          w.id === c.id
+            ? {
+                ...w,
+                ...(c.thickness_mm !== undefined ? { thickness_mm: r(c.thickness_mm) } : {}),
+                ...(c.kind ? { kind: c.kind } : {}),
+              }
+            : w,
+        ),
+      };
+    }
+    case 'set_wall_source': {
+      if (c.source === 'site_verified')
+        throw new PlanCommandError('Site verification needs a named review.');
+      const ids = new Set(c.ids);
+      const g = wallGeoms(plan);
+      return {
+        ...plan,
+        walls: plan.walls.map((w) =>
+          ids.has(w.id)
+            ? { ...w, length: provenance(c.source, g.get(w.id)?.length_mm ?? 1000) }
+            : w,
+        ),
+      };
+    }
+    case 'confirm_extracted': {
+      const ids = new Set(c.ids);
+      const g = wallGeoms(plan);
+      const calibrated = plan.underlay?.calibrated === true;
+      return {
+        ...plan,
+        walls: plan.walls.map((w) =>
+          ids.has(w.id) && w.length.source === 'extracted'
+            ? {
+                ...w,
+                length: provenance(
+                  calibrated ? 'calibrated' : 'user',
+                  g.get(w.id)?.length_mm ?? 1000,
+                ),
+              }
+            : w,
+        ),
+      };
+    }
+    case 'remove_wall': {
+      needWall(plan, c.id);
+      return dropOrphanNodes({
+        ...plan,
+        walls: plan.walls.filter((w) => w.id !== c.id),
+        openings: plan.openings.filter((o) => o.wall_id !== c.id),
+      });
+    }
+    case 'split_wall': {
+      const w = needWall(plan, c.id);
+      const g = wallGeoms(plan).get(w.id)!;
+      if (c.at_mm < 100 || c.at_mm > g.length_mm - 100)
+        throw new PlanCommandError('Split at least 100 mm from each end.');
+      const p = { x: g.a.x + g.dir.x * c.at_mm, y: g.a.y + g.dir.y * c.at_mm };
+      const nid = nextPlanId(plan, 'n');
+      const with1 = { ...plan, nodes: [...plan.nodes, { id: nid, x_mm: r(p.x), y_mm: r(p.y) }] };
+      const w2id = nextPlanId(with1, 'w');
+      const first: PlanWall = { ...w, b: nid };
+      const second: PlanWall = { ...w, id: w2id, a: nid };
+      return {
+        ...with1,
+        walls: [...with1.walls.filter((x) => x.id !== w.id), first, second],
+        openings: plan.openings.map((o) =>
+          o.wall_id === w.id && o.offset_mm > c.at_mm
+            ? { ...o, wall_id: w2id, offset_mm: r(o.offset_mm - c.at_mm) }
+            : o,
+        ),
+      };
+    }
+    case 'add_opening': {
+      needWall(plan, c.opening.wall_id);
+      const { source, id, ...rest } = c.opening;
+      const opening: PlanOpening = {
+        ...rest,
+        id: id ?? nextPlanId(plan, c.opening.kind === 'window' ? 'win' : 'door'),
+        offset_mm: r(rest.offset_mm),
+        provenance: provenance(source ?? 'user', rest.width_mm),
+      };
+      return { ...plan, openings: [...plan.openings, opening] };
+    }
+    case 'update_opening': {
+      if (!plan.openings.some((o) => o.id === c.id))
+        throw new PlanCommandError(`No opening ${c.id}.`);
+      return {
+        ...plan,
+        openings: plan.openings.map((o) => (o.id === c.id ? { ...o, ...c.patch } : o)),
+      };
+    }
+    case 'remove_opening':
+      return { ...plan, openings: plan.openings.filter((o) => o.id !== c.id) };
+    case 'add_room': {
+      const room: PlanRoom = {
+        id: c.id ?? nextPlanId(plan, 'room'),
+        name: c.name.trim().slice(0, 40) || 'Room',
+        type: c.room_type,
+        anchor: { x_mm: r(c.x_mm), y_mm: r(c.y_mm) },
+      };
+      return { ...plan, rooms: [...plan.rooms, room] };
+    }
+    case 'add_rect_room': {
+      if (c.w_mm < 600 || c.h_mm < 600)
+        throw new PlanCommandError('A room must be at least 600 mm each way.');
+      const [x, y, w, h] = [c.x_mm, c.y_mm, c.w_mm, c.h_mm];
+      const corners: Point[] = [
+        { x, y },
+        { x: x + w, y },
+        { x: x + w, y: y + h },
+        { x, y: y + h },
+      ];
+      let next = plan;
+      for (let i = 0; i < 4; i++) {
+        const a = corners[i]!;
+        const b = corners[(i + 1) % 4]!;
+        if (uncovered(next, a, b).length === 0) continue;
+        next = addWall(next, { type: 'add_wall', a, b, source: c.source, snap_mm: 1 });
+      }
+      return applyRaw(next, {
+        type: 'add_room',
+        name: c.name,
+        room_type: c.room_type,
+        x_mm: x + w / 2,
+        y_mm: y + h / 2,
+      });
+    }
+    case 'update_room': {
+      needRoom(plan, c.id);
+      return {
+        ...plan,
+        rooms: plan.rooms.map((x) =>
+          x.id === c.id
+            ? {
+                ...x,
+                ...(c.name !== undefined ? { name: c.name.trim().slice(0, 40) || x.name } : {}),
+                ...(c.room_type ? { type: c.room_type } : {}),
+              }
+            : x,
+        ),
+      };
+    }
+    case 'move_room_anchor':
+      needRoom(plan, c.id);
+      return {
+        ...plan,
+        rooms: plan.rooms.map((x) =>
+          x.id === c.id ? { ...x, anchor: { x_mm: r(c.x_mm), y_mm: r(c.y_mm) } } : x,
+        ),
+      };
+    case 'remove_room':
+      needRoom(plan, c.id);
+      return { ...plan, rooms: plan.rooms.filter((x) => x.id !== c.id) };
+    case 'swap_rooms': {
+      const a = needRoom(plan, c.a);
+      const b = needRoom(plan, c.b);
+      return {
+        ...plan,
+        rooms: plan.rooms.map((x) =>
+          x.id === a.id
+            ? { ...x, name: b.name, type: b.type }
+            : x.id === b.id
+              ? { ...x, name: a.name, type: a.type }
+              : x,
+        ),
+      };
+    }
+    case 'move_room_side':
+      return moveRoomSide(plan, c);
+    case 'set_plot':
+      return {
+        ...plan,
+        plot: { width: planLength(c.width_mm, c.source), depth: planLength(c.depth_mm, c.source) },
+      };
+    case 'clear_plot':
+      return { ...plan, plot: null };
+    case 'set_facing':
+      return { ...plan, facing: c.facing };
+    case 'set_wall_height':
+      if (c.value_mm < 2_000 || c.value_mm > 6_000)
+        throw new PlanCommandError('Wall height must be 2,000 to 6,000 mm.');
+      return { ...plan, wall_height: planLength(c.value_mm, c.source) };
+    case 'set_style':
+      return {
+        ...plan,
+        style: { floor: c.floor ?? plan.style.floor, wall: c.wall ?? plan.style.wall },
+      };
+    case 'set_name':
+      return { ...plan, name: c.name.trim().slice(0, 80) || plan.name };
+    case 'set_underlay':
+      return { ...plan, underlay: c.underlay };
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// History (the room designer's `startHistory` pattern).
+
+export interface PlanHistory {
+  past: PlanScene[];
+  present: PlanScene;
+  future: PlanScene[];
+}
+
+export const PLAN_HISTORY_LIMIT = 100;
+
+export function startPlanHistory(plan: PlanScene): PlanHistory {
+  return { past: [], present: plan, future: [] };
+}
+
+export function pushPlan(h: PlanHistory, next: PlanScene): PlanHistory {
+  if (next === h.present) return h;
+  return { past: [...h.past, h.present].slice(-PLAN_HISTORY_LIMIT), present: next, future: [] };
+}
+
+export function runPlan(h: PlanHistory, cs: PlanCommand | readonly PlanCommand[]): PlanHistory {
+  const list = Array.isArray(cs) ? cs : [cs as PlanCommand];
+  return pushPlan(h, applyPlanCommands(h.present, list));
+}
+
+export function undoPlan(h: PlanHistory): PlanHistory {
+  const prev = h.past[h.past.length - 1];
+  if (!prev) return h;
+  return { past: h.past.slice(0, -1), present: prev, future: [h.present, ...h.future] };
+}
+
+export function redoPlan(h: PlanHistory): PlanHistory {
+  const [next, ...rest] = h.future;
+  if (!next) return h;
+  return { past: [...h.past, h.present], present: next, future: rest };
+}

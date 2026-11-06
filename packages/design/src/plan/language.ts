@@ -1,0 +1,518 @@
+import type { BudgetBand, PlanBrief, PlanScene, RoomType } from '@tatva/contracts';
+import { parseLength } from '../units';
+import { analysePlan, type PlanAnalysis, projectOnWall } from './analyse';
+import type { PlanCommand } from './commands';
+import { applyPlanCommands, PlanCommandError } from './commands';
+import { DOOR_HEIGHT, DOOR_WIDTH, isHabitable, PLAN_MATERIALS, WINDOW_DEFAULT } from './india';
+
+/**
+ * Words in, structure out (spec §8.1, §8.3), by fixed patterns, not a language model. The brief
+ * parser fills a structured brief the person then reviews; the edit grammar turns a sentence into
+ * typed plan commands that are previewed before they are applied. Both say plainly what they did
+ * not understand. A hosted model, when approved (OD-02), would produce the same outputs and pass
+ * the same checks.
+ */
+
+export const DEFAULT_BRIEF: PlanBrief = {
+  home: 'apartment',
+  plot_width_mm: 9_000,
+  plot_depth_mm: 12_000,
+  facing: null,
+  bedrooms: 2,
+  bathrooms: 2,
+  kitchen: 'closed',
+  extras: [],
+  priorities: [],
+  vastu: false,
+  budget: 'unknown',
+};
+
+export interface BriefParse {
+  brief: PlanBrief;
+  understood: string[];
+  /** Words that looked like requirements but were not read. */
+  ignored: string[];
+}
+
+const NUM: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, single: 1, double: 2 };
+const n = (s: string) => NUM[s] ?? Number(s);
+
+export function parseBrief(text: string, base: PlanBrief = DEFAULT_BRIEF): BriefParse {
+  const t = ` ${text.toLowerCase().replace(/[,;]+/g, ' ').replace(/\s+/g, ' ')} `;
+  const b: PlanBrief = { ...base, extras: [...base.extras], priorities: [...base.priorities] };
+  const understood: string[] = [];
+  let m: RegExpExecArray | null;
+
+  if ((m = /\b([1-4])\s*-?\s*bhk\b/.exec(t))) {
+    b.bedrooms = Number(m[1]);
+    understood.push(`${b.bedrooms} bedrooms (from ${m[1]}BHK)`);
+  } else if ((m = /\b([1-4]|one|two|three|four)\s*(?:bed ?rooms?|beds|br)\b/.exec(t))) {
+    b.bedrooms = n(m[1]!);
+    understood.push(`${b.bedrooms} bedrooms`);
+  }
+  if ((m = /\b([1-4]|one|two|three|four)\s*(?:bath ?rooms?|baths|toilets?|washrooms?)\b/.exec(t))) {
+    b.bathrooms = n(m[1]!);
+    understood.push(`${b.bathrooms} bathrooms`);
+  }
+  // Size: "30 x 40 ft", "30 by 40 feet", "9 x 12 m", "9m x 12m".
+  if (
+    (m =
+      /\b(\d{1,3}(?:\.\d+)?)\s*(m|ft|feet|')?\s*(?:x|by|\*)\s*(\d{1,3}(?:\.\d+)?)\s*(m|metres?|meters?|ft|feet|')?/.exec(
+        t,
+      ))
+  ) {
+    const unitRaw = m[4] ?? m[2];
+    const a = Number(m[1]);
+    const c = Number(m[3]);
+    let unit: 'm' | 'ft';
+    if (unitRaw) unit = unitRaw.startsWith('m') ? 'm' : 'ft';
+    else unit = a > 25 || c > 25 ? 'ft' : 'm';
+    const k = unit === 'm' ? 1_000 : 304.8;
+    b.plot_width_mm = Math.round((a * k) / 50) * 50;
+    b.plot_depth_mm = Math.round((c * k) / 50) * 50;
+    understood.push(
+      `outer size ${a} by ${c} ${unit === 'm' ? 'm' : 'ft'}${unitRaw ? '' : ' (no unit given: read as ' + (unit === 'm' ? 'metres' : 'feet') + ')'}`,
+    );
+  }
+  if ((m = /\b(north|east|south|west)[- ]?facing\b|\bfacing (north|east|south|west)\b/.exec(t))) {
+    b.facing = (m[1] ?? m[2]) as PlanBrief['facing'];
+    understood.push(`entrance faces ${b.facing}`);
+  }
+  if (/\b(flat|apartment)\b/.test(t)) {
+    b.home = 'apartment';
+    understood.push('apartment');
+  } else if (/\b(house|villa|independent|bungalow|kothi)\b/.test(t)) {
+    b.home = 'independent_house';
+    understood.push('independent house');
+  }
+  if (/\bopen kitchen\b|\bopen[- ]plan kitchen\b/.test(t)) {
+    b.kitchen = 'open';
+    understood.push('open kitchen');
+  }
+  const extras: [RegExp, PlanBrief['extras'][number], string][] = [
+    [/\b(pooja|puja|mandir|prayer)\b/, 'pooja', 'pooja room'],
+    [/\b(study|office|work room)\b/, 'study', 'study'],
+    [/\b(utility|wash area|washing area|laundry)\b/, 'utility', 'utility'],
+    [/\b(store ?room|store|storage room)\b/, 'store', 'store'],
+    [/\b(balcony|sit-out|sitout)\b/, 'balcony', 'balcony'],
+    [/\b(foyer|entrance lobby)\b/, 'foyer', 'foyer'],
+  ];
+  for (const [re, key, label] of extras) {
+    if (re.test(t) && !b.extras.includes(key)) {
+      b.extras.push(key);
+      understood.push(label);
+    }
+  }
+  const prios: [RegExp, PlanBrief['priorities'][number], string][] = [
+    [/\b(elders?|parents|grand ?parents|senior)\b/, 'elders', 'elders at home'],
+    [/\b(kids?|children|child)\b/, 'children', 'children at home'],
+    [/\b(work from home|wfh|home office)\b/, 'work_from_home', 'work from home'],
+    [/\b(more storage|lots of storage|storage)\b/, 'storage', 'more storage'],
+    [/\b(big|large|spacious) (living|hall)\b/, 'large_living', 'large living room'],
+    [/\b(big|large|spacious) bedrooms?\b/, 'large_bedrooms', 'large bedrooms'],
+  ];
+  for (const [re, key, label] of prios) {
+    if (re.test(t) && !b.priorities.includes(key)) {
+      b.priorities.push(key);
+      understood.push(label);
+    }
+  }
+  if (/\bvastu\b/.test(t) && !/\b(no|without|not) vastu\b/.test(t)) {
+    b.vastu = true;
+    understood.push(
+      b.facing ? 'Vastu as a preference' : 'Vastu as a preference (needs the facing to be set)',
+    );
+  }
+  const budgets: [RegExp, BudgetBand][] = [
+    [/\bluxury\b/, 'luxury'],
+    [/\bpremium\b/, 'premium'],
+    [/\b(comfort|mid[- ]range)\b/, 'comfort'],
+    [/\b(budget|economical|basic|essential)\b/, 'essential'],
+  ];
+  for (const [re, band] of budgets)
+    if (re.test(t)) {
+      b.budget = band;
+      understood.push(`budget band: ${band}`);
+      break;
+    }
+  b.bathrooms = Math.min(4, Math.max(1, b.bathrooms));
+  const ignored = (
+    t.match(
+      /\b(garage|parking|lift|staircase|stairs|floors?|storey|basement|terrace|garden|pool)\b/g,
+    ) ?? []
+  ).filter((x, i, a) => a.indexOf(x) === i);
+  return { brief: b, understood, ignored };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Edit grammar
+
+export type PlanEditParse =
+  { ok: true; commands: PlanCommand[]; summary: string } | { ok: false; reason: string };
+
+export const EDIT_EXAMPLES = [
+  'make the kitchen 300 mm wider',
+  'make bedroom 2 1 ft deeper',
+  'make the living room 10 percent bigger',
+  'swap bedroom 2 and study',
+  'rename bedroom 3 to guest room',
+  'make bedroom 3 a study',
+  'add a window to the dining',
+  'add a door between kitchen and passage',
+  'remove the windows in bathroom',
+  'wall height 10 ft',
+  'use marble floors',
+  'entrance faces east',
+];
+
+const TYPE_WORDS: [RegExp, RoomType][] = [
+  [/\bmaster\b/, 'master_bedroom'],
+  [/\b(kids?|children'?s?) (bed)?room\b/, 'kids_bedroom'],
+  [/\bbed ?rooms?\b/, 'bedroom'],
+  [/\b(living|hall|drawing)\b/, 'living'],
+  [/\bdining\b/, 'dining'],
+  [/\bkitchen\b/, 'kitchen'],
+  [/\b(bath ?rooms?|toilets?|washrooms?)\b/, 'bathroom'],
+  [/\b(pooja|puja|mandir)\b/, 'pooja'],
+  [/\b(study|office)\b/, 'study'],
+  [/\butility\b/, 'utility'],
+  [/\bbalcony\b/, 'balcony'],
+  [/\bfoyer\b/, 'foyer'],
+];
+
+/** Finds the room a phrase names: exact name first, then a type word. */
+export function findRoom(plan: PlanScene, phrase: string, selected: string | null = null) {
+  const p = phrase.trim().toLowerCase().replace(/^the /, '').trim();
+  if (selected && /^(it|this|this room|that|that room|here|selected|the selected room)$/.test(p)) {
+    return plan.rooms.find((r) => r.id === selected) ?? null;
+  }
+  const exact = plan.rooms.find((r) => r.name.toLowerCase() === p);
+  if (exact) return exact;
+  const starts = plan.rooms.filter((r) => r.name.toLowerCase().startsWith(p));
+  if (starts.length === 1) return starts[0]!;
+  const num = /(\d)/.exec(p)?.[1];
+  if (num) {
+    const withNum = plan.rooms.filter(
+      (r) =>
+        r.name.toLowerCase().includes(num) &&
+        p.split(' ')[0] &&
+        r.name.toLowerCase().includes(p.split(' ')[0]!),
+    );
+    if (withNum.length === 1) return withNum[0]!;
+  }
+  for (const [re, type] of TYPE_WORDS) {
+    if (re.test(p)) {
+      const list = plan.rooms.filter((r) => r.type === type);
+      if (list.length === 1) return list[0]!;
+      if (list.length > 1 && !num) return list[0]!;
+    }
+  }
+  return null;
+}
+
+const LEN = String.raw`(\d+(?:\.\d+)?\s*(?:mm|cm|m|ft|feet|foot|in|inch|inches|'|")?(?:\s*\d+(?:\.\d+)?\s*(?:in|inch|inches|"))?)`;
+
+function readLen(s: string): number | null {
+  const v = parseLength(s.replace(/feet|foot/, 'ft').trim());
+  if (v !== null) return v;
+  const bare = Number(s.trim());
+  return Number.isFinite(bare) ? Math.round(bare) : null;
+}
+
+function outsideEdges(an: PlanAnalysis, roomId: string) {
+  const face = an.rooms.find((r) => r.room.id === roomId)?.face;
+  if (face === null || face === undefined) return [];
+  return an.edges
+    .filter((e) => e.faces.includes(face) && e.faces.includes(-1))
+    .sort((a, b) => b.t1 - b.t0 - (a.t1 - a.t0));
+}
+
+function sharedEdge(an: PlanAnalysis, a: string, b: string) {
+  const fa = an.rooms.find((r) => r.room.id === a)?.face;
+  const fb = an.rooms.find((r) => r.room.id === b)?.face;
+  if (fa === null || fa === undefined || fb === null || fb === undefined) return null;
+  return (
+    an.edges
+      .filter((e) => e.faces.includes(fa) && e.faces.includes(fb))
+      .sort((x, y) => y.t1 - y.t0 - (x.t1 - x.t0))[0] ?? null
+  );
+}
+
+export function parsePlanEdit(
+  text: string,
+  plan: PlanScene,
+  selected: string | null = null,
+): PlanEditParse {
+  const t = text
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .replace(/[.!?]$/, '');
+  if (!t)
+    return { ok: false, reason: 'Type a change, for example "make the kitchen 300 mm wider".' };
+  const an = analysePlan(plan);
+  const notFound = (phrase: string) => ({
+    ok: false as const,
+    reason: `I could not find a room called "${phrase.trim()}". Rooms: ${plan.rooms.map((r) => r.name).join(', ')}.`,
+  });
+  let m: RegExpExecArray | null;
+
+  // Resize by a length: "make the kitchen 300 mm wider", "kitchen 1 ft deeper".
+  if (
+    (m = new RegExp(
+      String.raw`^(?:make )?(.+?) ${LEN} (wider|narrower|longer|shorter|deeper|shallower|bigger|smaller)$`,
+    ).exec(t))
+  ) {
+    const room = findRoom(plan, m[1]!, selected);
+    if (!room) return notFound(m[1]!);
+    const d = readLen(m[2]!);
+    if (d === null || d <= 0) return { ok: false, reason: `Could not read "${m[2]}" as a length.` };
+    const word = m[3]!;
+    const grow = ['wider', 'longer', 'deeper', 'bigger'].includes(word);
+    const side = ['deeper', 'shallower'].includes(word) ? 'south' : 'east';
+    return {
+      ok: true,
+      commands: [{ type: 'move_room_side', id: room.id, side, delta_mm: grow ? d : -d }],
+      summary: `${room.name}: ${grow ? 'add' : 'take off'} ${d.toLocaleString('en-IN')} mm on its ${side === 'east' ? 'right' : 'lower'} side; neighbours on that side give or take the same.`,
+    };
+  }
+  // Resize by percent: "make the living room 10 percent bigger".
+  if ((m = /^(?:make )?(.+?) (\d{1,2}) ?(?:%|percent|per cent) (bigger|larger|smaller)$/.exec(t))) {
+    const room = findRoom(plan, m[1]!, selected);
+    if (!room) return notFound(m[1]!);
+    const g = an.rooms.find((r) => r.room.id === room.id);
+    if (!g?.polygon) return { ok: false, reason: `${room.name} is not closed by walls yet.` };
+    const xs = g.polygon.map((p) => p.x);
+    const width = Math.max(...xs) - Math.min(...xs);
+    const pct = Number(m[2]) / 100;
+    const d = Math.round((width * pct) / 50) * 50;
+    const grow = m[3] !== 'smaller';
+    return {
+      ok: true,
+      commands: [{ type: 'move_room_side', id: room.id, side: 'east', delta_mm: grow ? d : -d }],
+      summary: `${room.name}: width ${width.toLocaleString('en-IN')} to ${(width + (grow ? d : -d)).toLocaleString('en-IN')} mm (about ${m[2]} percent of the area); the depth stays.`,
+    };
+  }
+  if ((m = /^swap (?:the )?(.+?) (?:and|with) (?:the )?(.+)$/.exec(t))) {
+    const a = findRoom(plan, m[1]!, selected);
+    const b = findRoom(plan, m[2]!, selected);
+    if (!a) return notFound(m[1]!);
+    if (!b) return notFound(m[2]!);
+    return {
+      ok: true,
+      commands: [{ type: 'swap_rooms', a: a.id, b: b.id }],
+      summary: `Swap ${a.name} and ${b.name} (names and room types change places; walls stay).`,
+    };
+  }
+  if ((m = /^rename (?:the )?(.+?) (?:to|as) (.+)$/.exec(t))) {
+    const room = findRoom(plan, m[1]!, selected);
+    if (!room) return notFound(m[1]!);
+    const name = m[2]!.replace(/\b\w/g, (c) => c.toUpperCase()).slice(0, 40);
+    return {
+      ok: true,
+      commands: [{ type: 'update_room', id: room.id, name }],
+      summary: `Rename ${room.name} to ${name}.`,
+    };
+  }
+  if ((m = /^make (?:the )?(.+?) (?:a|an|into a|into an) (.+)$/.exec(t))) {
+    const room = findRoom(plan, m[1]!, selected);
+    if (!room) return notFound(m[1]!);
+    const hit = TYPE_WORDS.find(([re]) => re.test(m![2]!));
+    if (!hit) return { ok: false, reason: `I do not know the room type "${m[2]}".` };
+    const name = m[2]!.replace(/\b\w/g, (c) => c.toUpperCase()).slice(0, 40);
+    return {
+      ok: true,
+      commands: [{ type: 'update_room', id: room.id, room_type: hit[1], name }],
+      summary: `${room.name} becomes ${name}.`,
+    };
+  }
+  if ((m = /^add (?:a |another )?window (?:to|in) (?:the )?(.+)$/.exec(t))) {
+    const room = findRoom(plan, m[1]!, selected);
+    if (!room) return notFound(m[1]!);
+    const edges = outsideEdges(an, room.id);
+    for (const e of edges) {
+      const len = e.t1 - e.t0;
+      const used = plan.openings.filter(
+        (o) => o.wall_id === e.wall_id && o.offset_mm >= e.t0 && o.offset_mm <= e.t1,
+      );
+      const width = Math.min(1_500, len - 400);
+      if (width < 600 || used.length) continue;
+      return {
+        ok: true,
+        commands: [
+          {
+            type: 'add_opening',
+            opening: {
+              wall_id: e.wall_id,
+              kind: 'window',
+              offset_mm: Math.round((e.t0 + e.t1) / 2),
+              width_mm: width,
+              height_mm: WINDOW_DEFAULT.height_mm,
+              sill_mm:
+                room.type === 'kitchen' ? WINDOW_DEFAULT.kitchen_sill_mm : WINDOW_DEFAULT.sill_mm,
+              swing: 'none',
+              side: 1,
+            },
+          },
+        ],
+        summary: `${room.name}: a ${width.toLocaleString('en-IN')} mm window on its outside wall.`,
+      };
+    }
+    return { ok: false, reason: `${room.name} has no free outside wall long enough for a window.` };
+  }
+  if ((m = /^add (?:a )?(door|opening|arch) between (?:the )?(.+?) and (?:the )?(.+)$/.exec(t))) {
+    const a = findRoom(plan, m[2]!, selected);
+    const b = findRoom(plan, m[3]!, selected);
+    if (!a) return notFound(m[2]!);
+    if (!b) return notFound(m[3]!);
+    const e = sharedEdge(an, a.id, b.id);
+    if (!e) return { ok: false, reason: `${a.name} and ${b.name} do not share a wall.` };
+    const wet = !isHabitable(a.type) || !isHabitable(b.type);
+    const kind = m[1] === 'door' ? 'door' : 'opening';
+    const width = Math.min(
+      kind === 'door' ? (wet ? DOOR_WIDTH.wet : DOOR_WIDTH.habitable) : 1_200,
+      e.t1 - e.t0 - 200,
+    );
+    if (width < 600) return { ok: false, reason: `The shared wall is too short for a ${m[1]}.` };
+    const w = an.walls.get(e.wall_id)!;
+    const side = projectOnWall(w, { x: a.anchor.x_mm, y: a.anchor.y_mm }).off >= 0 ? 1 : -1;
+    return {
+      ok: true,
+      commands: [
+        {
+          type: 'add_opening',
+          opening: {
+            wall_id: e.wall_id,
+            kind,
+            offset_mm: Math.round((e.t0 + e.t1) / 2),
+            width_mm: width,
+            height_mm: wet ? DOOR_HEIGHT.wet : DOOR_HEIGHT.habitable,
+            sill_mm: 0,
+            swing: kind === 'door' ? 'left' : 'none',
+            side,
+          },
+        },
+      ],
+      summary: `A ${width.toLocaleString('en-IN')} mm ${kind} between ${a.name} and ${b.name}.`,
+    };
+  }
+  if (
+    (m =
+      /^remove (?:the |all )?(doors?|windows?|openings?) (?:in|from|of|between) (?:the )?(.+?)(?: and (?:the )?(.+))?$/.exec(
+        t,
+      ))
+  ) {
+    const kind = m[1]!.startsWith('door')
+      ? 'door'
+      : m[1]!.startsWith('window')
+        ? 'window'
+        : 'opening';
+    const a = findRoom(plan, m[2]!, selected);
+    if (!a) return notFound(m[2]!);
+    const b = m[3] ? findRoom(plan, m[3], selected) : null;
+    if (m[3] && !b) return notFound(m[3]);
+    const ids = an.openings
+      .filter(
+        (o) => o.opening.kind === kind && o.sides.includes(a.id) && (!b || o.sides.includes(b.id)),
+      )
+      .map((o) => o.opening.id);
+    if (!ids.length) return { ok: false, reason: `No ${kind}s found there.` };
+    return {
+      ok: true,
+      commands: ids.map((id) => ({ type: 'remove_opening' as const, id })),
+      summary: `Remove ${ids.length} ${kind}${ids.length === 1 ? '' : 's'} from ${a.name}${b ? ` and ${b.name}` : ''}.`,
+    };
+  }
+  if ((m = new RegExp(String.raw`^(?:set )?(?:wall|ceiling) height (?:to )?${LEN}$`).exec(t))) {
+    const v = readLen(m[1]!);
+    if (v === null) return { ok: false, reason: `Could not read "${m[1]}" as a height.` };
+    return {
+      ok: true,
+      commands: [{ type: 'set_wall_height', value_mm: v, source: 'user' }],
+      summary: `Wall height ${plan.wall_height.value_mm.toLocaleString('en-IN')} to ${v.toLocaleString('en-IN')} mm.`,
+    };
+  }
+  if ((m = /^(?:use |make )?(?:the )?(.+?) (floors?|flooring|walls?)$/.exec(t))) {
+    const surface = m[2]!.startsWith('wall') ? 'wall' : 'floor';
+    const mat = PLAN_MATERIALS.find(
+      (x) =>
+        x.surface === surface && x.label.toLowerCase().includes(m![1]!.replace(/^(a|an) /, '')),
+    );
+    if (mat) {
+      return {
+        ok: true,
+        commands: [{ type: 'set_style', [surface]: mat.id }],
+        summary: `${surface === 'floor' ? 'Floors' : 'Walls'}: ${mat.label}. Sizes do not change.`,
+      };
+    }
+  }
+  if (
+    (m =
+      /^(?:the )?(?:entrance|front|plot|home|house) (?:faces|facing) (north|east|south|west)$|^(north|east|south|west) facing$/.exec(
+        t,
+      ))
+  ) {
+    const facing = (m[1] ?? m[2]) as PlanScene['facing'];
+    return {
+      ok: true,
+      commands: [{ type: 'set_facing', facing }],
+      summary: `The entrance side faces ${facing}.`,
+    };
+  }
+  return {
+    ok: false,
+    reason: `I did not understand that. I can do things like: ${EDIT_EXAMPLES.slice(0, 6)
+      .map((x) => `"${x}"`)
+      .join(', ')}.`,
+  };
+}
+
+/** What a set of commands would change, in numbers, before it is applied (the preview). */
+export interface EditPreview {
+  ok: boolean;
+  after: PlanScene | null;
+  lines: string[];
+  error: string | null;
+}
+
+export function previewCommands(plan: PlanScene, commands: PlanCommand[]): EditPreview {
+  let after: PlanScene;
+  try {
+    after = applyPlanCommands(plan, commands);
+  } catch (e) {
+    return {
+      ok: false,
+      after: null,
+      lines: [],
+      error: e instanceof PlanCommandError ? e.message : 'That change could not be made.',
+    };
+  }
+  const a0 = analysePlan(plan);
+  const a1 = analysePlan(after);
+  const lines: string[] = [];
+  const m2 = (v: number) => (v / 1_000_000).toLocaleString('en-IN', { maximumFractionDigits: 1 });
+  for (const g1 of a1.rooms) {
+    const g0 = a0.rooms.find((r) => r.room.id === g1.room.id);
+    if (!g0) {
+      lines.push(`New room ${g1.room.name}`);
+      continue;
+    }
+    if (Math.abs(g0.area_mm2 - g1.area_mm2) > 10_000)
+      lines.push(`${g1.room.name}: ${m2(g0.area_mm2)} to ${m2(g1.area_mm2)} m²`);
+    if (g0.room.name !== g1.room.name) lines.push(`${g0.room.name} is now ${g1.room.name}`);
+  }
+  const dOpen = after.openings.length - plan.openings.length;
+  if (dOpen > 0) lines.push(`${dOpen} opening${dOpen === 1 ? '' : 's'} added`);
+  if (dOpen < 0) lines.push(`${-dOpen} opening${dOpen === -1 ? '' : 's'} removed`);
+  if (after.wall_height.value_mm !== plan.wall_height.value_mm)
+    lines.push(`Wall height ${plan.wall_height.value_mm} to ${after.wall_height.value_mm} mm`);
+  if (after.style.floor !== plan.style.floor || after.style.wall !== plan.style.wall)
+    lines.push('Finishes change; no size changes');
+  if (after.facing !== plan.facing) lines.push(`Facing: ${after.facing ?? 'unknown'}`);
+  return {
+    ok: true,
+    after,
+    lines: lines.length ? lines : ['No visible change in room sizes.'],
+    error: null,
+  };
+}

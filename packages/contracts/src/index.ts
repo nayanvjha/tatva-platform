@@ -28,6 +28,7 @@ export * from './ai';
 export * from './admin-ops';
 export * from './home';
 export * from './design';
+export * from './plan';
 export * from './assistant';
 export * from './community';
 export * from './library';
