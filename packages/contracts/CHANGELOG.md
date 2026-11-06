@@ -754,3 +754,11 @@ Design assistant on the fake adapter (TB-9; D-TB-68 to D-TB-83). Version set at 
   `AssistantLayoutsResult`. No shape changed.
 - Unchanged (D-FO-06): `AiCapabilityLive`, `AiStatus` (`GET /ai/status`), `AdaptResult`,
   `AdaptResultV2` and every other existing response shape.
+
+## 0.53.0 (6 November 2026, design exports, Track B TB-10; version set at merge, D-TB-96)
+
+- Design: `DesignExportFormat` (`dxf`, `glb`), `DesignExportQuery` and the strict `DesignExport`
+  {format, filename, content_type, bytes, data_base64, units, estimated_count, engine,
+  generated_at} (D-TB-92). OpenAPI path `GET /design/projects/{id}/export?format=dxf|glb`.
+- Unchanged (D-FO-06): every existing response shape. No new error code (400
+  `VALIDATION_FAILED`, 404 `DESIGN_PROJECT_NOT_FOUND`, 422 `DESIGN_ROOM_REQUIRED` are existing).
