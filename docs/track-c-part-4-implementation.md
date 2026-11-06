@@ -104,3 +104,34 @@ Material and colour facets behind their switch, on `track-c/tc4b-search` after T
 - The word-list option and filter match a whole word in the design's search text (title, summary, category name and the project's text), not only the description. That is the plan's `d.search_text` predicate. As the facets test shows, "Brass guess room" in a title counts as a mention.
 - A file whose colours give no family at or above the floor keeps no rows, so J-38 measures it again each hour (arithmetic only; the run walks all due files by keyset, so nothing starves).
 - `colourFamilyShares` was added to core beside the moved maths, for J-38.
+
+## For phase TC4.5 (6 Nov 2026)
+
+The app side: ST-03 rebuilt on `POST /studio/find`, ST-04 the category page, and the TC-4b client events, on `track-c/tc4b-search` after TC4.4. Nothing pushed, merged or deployed; no `pnpm check` ran; the app was not run on a simulator or emulator (jest only). Contracts did not change.
+
+**API client (`apps/mobile/src/lib/studio.ts`):** `find` (the text only in the POST body; chips sent as `{ kind, slug }` only, through `studioFindBody`), `suggest` (only when the word matches `SUGGEST_TEXT`, letters, marks, spaces and hyphens, 1 to 40), `popular`, `related` (chip keys repeated as `chips=`), `categoryPage`, `categoryFeed` (`GET /studio/feed?category=`) and `facets`; `studioCategoryHref`.
+
+**ST-03 (`components/studio/StudioSearchScreen.tsx`, parts in `components/studio/search/`):**
+- `ChipRow`: the chips above the field, one sideways row, each chip a 44 pt control named "Style, Japandi, remove", "Clear all" at the end. The core `chipSet` reducer adds and removes; after each designs answer `meta.interpreted` replaces the set and the field keeps `meta.residual`, still editable. The field's name carries the chip count ("Search designs, 2 chips").
+- `SuggestionList`: asked 250 ms after the last key (D-TC-72, PROPOSED), never per key; a three-row skeleton while waiting; at most 8 rows; a list for screen readers; `studio_suggest_used { position }`. A Studio category row sets the category, not a chip. Offline: none.
+- Popular chips under the empty field (hidden while loading, when empty and on any failure; `studio_popular_used`); related chips under the count line after a search with chips (hidden when empty and on any answer but 200; `studio_related_used`).
+- Designs and People tabs. Designs: idea and library tiles (`feedItem`), each opening its own ST-02 route. People: `PersonRow` (business name or name, compact Verified mark, "Sample" where set, trade and first area; opens the profile; `studio_people_opened { position }`); no Follow control anywhere; the empty state reads "Search by business name".
+- `StudioFacetSheet`: the Filters control shows only when `GET /studio/facets` answers 200 with at least one group (404 while the switch is off hides it); groups as the server sends them; options split under "Confirmed by the professional or Tatva", "Mentioned in the description" and "Measured from the photo"; applying turns them into material and colour family chips and sends `studio_facet_applied { kind }` once per group used.
+- With no chips and under 2 letters the screen shows the feed in place (`GET /studio/feed`, the category's if one is set). A rate limit shows a banner and keeps the words; a network failure goes quietly back; offline keeps the results on screen.
+- `studio_search_submitted` now carries `scope`.
+
+**ST-04 (`components/studio/CategoryPage.tsx`, route `app/studio/category/[slug].tsx`, `screen-ids.ts` maps it to ST-04):** title 1 (Spectral 26) as a heading, the descriptor, room chips from `rooms`, the mixed feed with the category fixed and the grid named "Designs for {category}". States: skeleton header; empty "No designs in {category} yet" with the room chips disabled; a 404 shows the ST-02 "gone" pattern ("This category is not available.", back to the Studio); an error offers Try again. `studio_category_opened { category_id, from: 'link' }` once per category per visit.
+
+**Tests run:** new `src/lib/studio-search-tc4.test.tsx`, 31 cases (chips, suggestions with fake timers, popular, related, tabs and People, mixed kinds, facets on 404 and 200, rate limit, offline, events parsed against their schemas with no typed word in any prop or link, ST-04 states and its route). Also `tc2-app` (22; its eight ST-03 cases now answer on `POST /studio/find`: route, body and result fixture changed, expectations otherwise the same), `studio-screens`, `studio-library`, `screen-ids`: 85 in all, passing. Mobile typecheck, token lint and eslint clean. Mobile full count: 1,909 on main plus these 31, so 1,940 expected when the full suite runs in TC4.6 (not run here).
+
+**Where the build departs from the plan**
+- Suggest is asked for the last word being typed, not the whole field, so after a search left "arch" in the field, typing "arch bei" asks for "bei"; choosing a row removes that word.
+- The chip row sits above the field, as the phase file says (UI spec 2.2 puts it under).
+- "Clear all" with no usable words left returns to the idle screen with the popular chips (walk step 7); removing the last chip one by one shows the feed (the phase file's edge case).
+- `studio_search_submitted` fires on every first page of a find (submit, chip change, tab, category, facets), as the TC-2 screen fired it on every run.
+- People with no words left shows its empty state without a call (the server would answer an empty page).
+- ST-04 shows room chips only for a category with more than one room: a one-room category has nothing for them to narrow. No in-app link to ST-04 was added: ST-01 category chips keep filtering in place (plan section 7), so `from` is always `link` today.
+- Session recents in the idle state (plan section 7) were not built; the phase file does not list them.
+- `studioApi.search` (the frozen `POST /studio/search`) stays in the client but the app no longer calls it.
+
+**Left for TC4.6:** the full `pnpm check` (with the 1,940 mobile count), the load and EXPLAIN runs. For the walk: the 13 steps in the plan on both phones; whether the chip row above the field reads well; session recents, if wanted.
