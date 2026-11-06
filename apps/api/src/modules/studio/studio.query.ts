@@ -437,7 +437,12 @@ export function studioSavedQuery(viewer: string, portfolioImageId: string): SQL 
  * never from its own project, at most `perProject` per project, in tiers (0 same room, 1 a shared
  * active style, 2 same trade, 3 same area, 4 the rest of the maker's work), then published order.
  * Rows are shaped as `studioFeedQuery` shapes them, so each item is what `GET /studio/designs`
- * serves. Blocks apply through `candidates()`; the maker's designs are filtered before `decorate`.
+ * serves. Blocks apply through `candidates()`; the maker's designs are filtered before `decorate`,
+ * driven from the maker's projects and photos (tables, by index, with the base row's ids as
+ * parameters), so only the maker's rows are checked against `ideas_eligible`; tiers and the
+ * per-project rank read the eligible row by primary key, and only the page (at most `limit` rows)
+ * gets `decorate`'s window lookups; the base row is read by primary key with a LATERAL lookup, as `decorate` does
+ * (TC5.5: a plain join to the view hashed the whole eligible set, 62 ms of a 100 ms plan).
  */
 export function studioSameMakerQuery(
   id: string,
@@ -449,36 +454,44 @@ export function studioSameMakerQuery(
     WITH base AS (
       SELECT p.design_id, e.professional_id, e.project_id, e.room_type, e.category_id, e.locality_id
         FROM (${candidates(all, viewer, id)}) p
-        JOIN ideas_eligible e ON e.idea_id = p.design_image_id
+        CROSS JOIN LATERAL (SELECT * FROM ideas_eligible be
+                             WHERE be.idea_id = p.design_image_id LIMIT 1) e
     ),
     mine AS (
-      SELECT c.* FROM (${candidates(all, viewer)}) c CROSS JOIN base b
-       WHERE c.design_id <> b.design_id
-         AND EXISTS (SELECT 1 FROM ideas_eligible me
-                      WHERE me.idea_id = c.design_image_id
-                        AND me.professional_id = b.professional_id
-                        AND me.project_id <> b.project_id)
+      SELECT c.* FROM (${candidates(all, viewer)}) c
+       WHERE c.design_image_id IN (
+               SELECT mi.id FROM portfolio_projects mp
+                 JOIN portfolio_images mi ON mi.project_id = mp.id
+                WHERE mp.professional_id = (SELECT professional_id FROM base)
+                  AND mp.id <> (SELECT project_id FROM base))
+         AND c.design_id <> (SELECT design_id FROM base)
     ),
     cand AS (
-      SELECT i.*,
-             CASE WHEN b.room_type IS NOT NULL AND i.room_type = b.room_type THEN 0
+      SELECT m.*, e.project_id AS rank_project_id,
+             CASE WHEN b.room_type IS NOT NULL AND e.room_type = b.room_type THEN 0
                   WHEN EXISTS (SELECT 1 FROM portfolio_project_styles s1
                                  JOIN portfolio_project_styles s2 ON s2.style_id = s1.style_id
                                  JOIN styles st ON st.id = s1.style_id AND st.status = 'active'
-                                WHERE s1.project_id = i.project_id AND s2.project_id = b.project_id) THEN 1
-                  WHEN i.category_id = b.category_id THEN 2
-                  WHEN b.locality_id IS NOT NULL AND i.locality_id = b.locality_id THEN 3
+                                WHERE s1.project_id = e.project_id AND s2.project_id = b.project_id) THEN 1
+                  WHEN e.category_id = b.category_id THEN 2
+                  WHEN b.locality_id IS NOT NULL AND e.locality_id = b.locality_id THEN 3
                   ELSE 4 END AS tier
-        FROM (${decorate(sql`SELECT * FROM mine`)}) i CROSS JOIN base b
+        FROM mine m
+        CROSS JOIN LATERAL (SELECT * FROM ideas_eligible le
+                             WHERE le.idea_id = m.design_image_id LIMIT 1) e
+        CROSS JOIN base b
     ),
     ranked AS (
-      SELECT c.*, row_number() OVER (PARTITION BY c.project_id
+      SELECT c.*, row_number() OVER (PARTITION BY c.rank_project_id
                                      ORDER BY c.tier, c.design_published_at DESC, c.design_id DESC) AS rn
         FROM cand c
+    ),
+    page AS (
+      SELECT * FROM ranked r WHERE r.rn <= ${caps.perProject}
+       ORDER BY r.tier, r.design_published_at DESC, r.design_id DESC
+       LIMIT ${caps.limit}
     )
     SELECT ${IDEA_COLUMNS}, ${DESIGN_COLUMNS}
-      FROM ranked i ${IDEA_JOINS}
-     WHERE i.rn <= ${caps.perProject}
-     ORDER BY i.tier, i.design_published_at DESC, i.design_id DESC
-     LIMIT ${caps.limit}`;
+      FROM (${decorate(sql`SELECT * FROM page`)}) i ${IDEA_JOINS}
+     ORDER BY i.tier, i.design_published_at DESC, i.design_id DESC`;
 }

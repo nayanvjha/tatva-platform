@@ -208,3 +208,48 @@ one connection per client, nothing else running:
 20 closed-loop connections saturate the eight cores). The rule is p95 under 50 ms at 20 clients, so the
 counts do not ship: ST-04 shows no style counts and `GET /studio/categories/:slug/styles` is
 not built.
+
+## Design Studio detail reads (TC5.5, 6 November 2026)
+
+Throwaway database `tatva_tc5load` (dropped afterwards, its Valkey database 15 flushed): migrate (to
+0032), seed (001 to 025, settings 72), `seed-10k.sql`, `seed-10k-images.sql`, `seed-10k-search.sql`,
+`seed-studio-find.sql` (the TC4.6 data: 2,000 published idea designs, ten per active category in turn),
+then the new `seed-studio-detail.sql`. seed-10k gives every professional one project, so "From
+{first}" would always be empty; the new file moves the projects of designed photos to fewer makers: 60
+projects to one busy maker, 500 to 100 makers with 5 each. No library designs (the library branch of
+the three routes is not measured).
+
+Seeded counts: 10,000 professionals and projects; 35,313 eligible ideas; 2,000 published idea designs;
+1,369 makers with a design: one with 60 projects and 69 designs, 100 with 5 projects, 1,268 with one
+project. `library_designs_eligible` 0.
+
+Plans: `node infra/load/explain-studio-detail.mjs <DATABASE_URL> > infra/load/explain-studio-same-maker.txt`
+(compiled from `apps/api/dist`, work_mem 8MB as the service sets). Single statement on the seed, after
+the fix below: same-maker for the busiest maker 29.8 ms (29.2 ms with a signed-in viewer's blocks), for
+a maker with one design 2.4 ms; the detail row every route starts from 1.4 ms; the attribution kind
+facts 0.03 ms; the community saved check 0.02 ms.
+
+Fixed in this phase (TC5.5): the first `studioSameMakerQuery` took 156 ms for the busiest maker and
+101 ms for a maker with one design. Its base row joined `ideas_eligible` directly, which hashed the whole
+eligible set (62 ms); the maker's designs were found by checking every published design against the
+view; and every candidate got `decorate`'s window lookups. Now the base row is a LATERAL primary key
+lookup (as `decorate` does), the maker's designs are driven from `portfolio_projects` and
+`portfolio_images` by index with the base row's ids as parameters, and only the page (at most 6 rows)
+is decorated. Same answer; `studio-detail-tc5.e2e.test.ts` (26) passes unchanged.
+
+Load: `node infra/load/studio-detail-run.mjs <base> <DATABASE_URL> <seconds> <clients>`, guests,
+the three routes in equal shares, designs drawn from all 2,000 (nine in ten) or the busiest maker's
+(one in ten; its same-maker calls reported apart as "busy").
+
+Local, Apple M1 (8 cores, 8 GB), PostgreSQL 16.14, one API process, 6 November 2026; no check running
+(start load average 1.2 for 1 and 5 clients, 3.0 for 20). Budget p95 500 ms (D-TC-06). p50 / p95 in
+ms, 0 errors in every row.
+
+| Clients | Attribution | Community | Same-maker | Same-maker, busiest maker |
+|---|---|---|---|---|
+| 1 (5 s) | 9 / 11 | 9 / 11 | 23 / 45 | 46 / 47 |
+| 5 (30 s) | 16 / 19 | 14 / 17 | 39 / 72 | 75 / 86 |
+| 20 (60 s) | 74 / 96 | 47 / 64 | 116 / 178 | 174 / 210 |
+
+Met at 20 clients for every route. Guests only, so `community` never ran the saved check (0.02 ms on
+its own in the plan above).
