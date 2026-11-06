@@ -745,5 +745,12 @@ Design assistant on the fake adapter (TB-9; D-TB-68 to D-TB-83). Version set at 
 - AI: `AiCapability` gains `design_assistant` (D-TB-68); `AiCapabilitiesSetting` gains an optional
   `design_assistant` key (missing reads as off, so stored settings stay valid);
   `AdminAiSettings.paused_capabilities` allows 8 entries (was 7).
+- TB9.2 (6 November 2026): errors `DESIGN_BRIEF_CONFLICT` (409: layouts asked while brief
+  conflicts are open; `details.conflicts`) and `DESIGN_ASSISTANT_STALE` (409: the session was
+  written by another request). OpenAPI paths `GET` and `DELETE /design/projects/{id}/assistant`,
+  `POST /design/projects/{id}/assistant/turns` (`AssistantTurnRequest` to `AssistantTurnResult`)
+  and `POST /design/projects/{id}/assistant/layouts` (`AssistantLayoutsRequest` to
+  `AssistantLayoutsResult`); components `AssistantSession`, `AssistantTurnResult`,
+  `AssistantLayoutsResult`. No shape changed.
 - Unchanged (D-FO-06): `AiCapabilityLive`, `AiStatus` (`GET /ai/status`), `AdaptResult`,
   `AdaptResultV2` and every other existing response shape.

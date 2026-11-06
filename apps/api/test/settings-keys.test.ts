@@ -18,8 +18,12 @@ afterAll(async () => {
   await temp?.drop();
 });
 
-/** Keys deliberately left unseeded until a founder decision; the reader treats absence as "no cap" (D-MB8-03, OD-08). */
-const UNSEEDED = new Set(['ai.limits', 'ai.envelope_paise_month']);
+/**
+ * Keys deliberately left unseeded until a founder decision; the reader treats absence as "no cap"
+ * (D-MB8-03, OD-08). `ai.limits` is seeded since seed 028 with the design assistant's cap only
+ * (D-TB-68); every other capability still reads as uncapped.
+ */
+const UNSEEDED = new Set(['ai.envelope_paise_month']);
 
 describe('settings keys', () => {
   it.each(Object.entries(SETTING))('%s parses as seeded', async (_name, { key, schema }) => {

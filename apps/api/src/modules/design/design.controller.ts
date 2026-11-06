@@ -13,6 +13,8 @@ import {
 } from '@nestjs/common';
 import {
   AdaptRequest,
+  AssistantLayoutsRequest,
+  AssistantTurnRequest,
   BenchRequest,
   CreateDesignProject,
   SaveDesignSceneAny,
@@ -20,6 +22,9 @@ import {
   ShareTokenParam,
   type AdaptResult,
   type AdaptResultV2,
+  type AssistantLayoutsResult,
+  type AssistantSession,
+  type AssistantTurnResult,
   type BenchProposal,
   type DesignLibrary,
   type DesignProject,
@@ -37,6 +42,7 @@ import { CurrentUser, type UserActor } from '../../common/access/current-user.de
 import { ApiError } from '../../common/errors/api-error';
 import { RateLimit } from '../../common/rate-limit/rate-limit.decorator';
 import { ZodPipe } from '../../common/validation/zod.pipe';
+import { DesignOrchestratorService } from './design-orchestrator.service';
 import { DesignService } from './design.service';
 
 const uuid = new ParseUUIDPipe({ exceptionFactory: () => new ApiError('NOT_FOUND') });
@@ -65,7 +71,10 @@ const L_DESIGN = {
  */
 @Controller('design')
 export class DesignController {
-  constructor(private readonly design: DesignService) {}
+  constructor(
+    private readonly design: DesignService,
+    private readonly assistant: DesignOrchestratorService,
+  ) {}
 
   @Get('status')
   @Access({ realm: 'app', auth: 'optional' })
@@ -160,6 +169,50 @@ export class DesignController {
     @Body(new ZodPipe(BenchRequest)) body: BenchRequest,
   ): Promise<BenchProposal> {
     return this.design.benchOptions(actor, id, body);
+  }
+
+  // Design assistant (TB-9, D-TB-79): owner only; 404 while features.design_studio or
+  // ai.capabilities.design_assistant is off.
+
+  @Get('projects/:id/assistant')
+  @Access(READ)
+  assistantSession(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+  ): Promise<AssistantSession> {
+    return this.assistant.get(actor, id);
+  }
+
+  @Post('projects/:id/assistant/turns')
+  @HttpCode(200)
+  @Access(WRITE)
+  @RateLimit(L_DESIGN)
+  assistantTurn(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Body(new ZodPipe(AssistantTurnRequest)) body: AssistantTurnRequest,
+  ): Promise<AssistantTurnResult> {
+    return this.assistant.turn(actor, id, body);
+  }
+
+  @Post('projects/:id/assistant/layouts')
+  @HttpCode(200)
+  @Access(WRITE)
+  @RateLimit(L_DESIGN)
+  assistantLayouts(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Body(new ZodPipe(AssistantLayoutsRequest)) body: AssistantLayoutsRequest,
+  ): Promise<AssistantLayoutsResult> {
+    return this.assistant.layouts(actor, id, body);
+  }
+
+  @Delete('projects/:id/assistant')
+  @HttpCode(204)
+  @Access(WRITE)
+  @RateLimit(L_DESIGN)
+  assistantReset(@CurrentUser() actor: UserActor, @Param('id', uuid) id: string): Promise<void> {
+    return this.assistant.remove(actor, id);
   }
 
   @Put('projects/:id/share')

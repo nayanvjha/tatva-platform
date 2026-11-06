@@ -27,6 +27,8 @@ describe('error catalogue', () => {
     expect(ERROR_STATUS.OTP_LOCKED).toBe(423);
     expect(ERROR_STATUS.IDEMPOTENCY_KEY_REUSED).toBe(422);
     expect(ERROR_STATUS.NOT_FOUND).toBe(404);
+    expect(ERROR_STATUS.DESIGN_BRIEF_CONFLICT).toBe(409);
+    expect(ERROR_STATUS.DESIGN_ASSISTANT_STALE).toBe(409);
   });
 });
 
@@ -152,6 +154,9 @@ describe('openapi', () => {
       '/design/projects',
       '/design/projects/{id}',
       '/design/projects/{id}/adapt',
+      '/design/projects/{id}/assistant',
+      '/design/projects/{id}/assistant/layouts',
+      '/design/projects/{id}/assistant/turns',
       '/design/projects/{id}/scene',
       '/design/projects/{id}/share',
       '/design/projects/{id}/versions',

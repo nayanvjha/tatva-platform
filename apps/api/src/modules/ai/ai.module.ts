@@ -34,6 +34,7 @@ import { AiRunsService } from './runs.service';
     MoodboardService,
     { provide: AI_REGISTRY, useFactory: () => new AiRegistry([new FakeAdapter()]) },
   ],
-  exports: [AiGatewayService, AiContextService, AiRunsService],
+  // AI_REGISTRY: the design assistant runs its turns inline through the same registry (TB-9, D-TB-70).
+  exports: [AiGatewayService, AiContextService, AiRunsService, AI_REGISTRY],
 })
 export class AiModule {}

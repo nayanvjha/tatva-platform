@@ -13,6 +13,13 @@ import {
   ShareDesignResult,
   SharedDesign,
 } from '../design';
+import {
+  AssistantLayoutsRequest,
+  AssistantLayoutsResult,
+  AssistantSession,
+  AssistantTurnRequest,
+  AssistantTurnResult,
+} from '../assistant';
 import { z } from '../zod';
 
 interface Helpers {
@@ -167,6 +174,78 @@ export function registerDesign(registry: OpenAPIRegistry, { error, requestIdHead
     security: session,
     request: { params },
     responses: { 204: { description: 'Deleted', headers: requestIdHeader }, ...common },
+  });
+  // Design assistant (TB-9, D-TB-79). Behind `features.design_studio` and
+  // `ai.capabilities.design_assistant`: 404 while either is off, and for anyone but the owner.
+  const session_ = registry.register('AssistantSession', AssistantSession);
+  const turnResult = registry.register('AssistantTurnResult', AssistantTurnResult);
+  const layouts = registry.register('AssistantLayoutsResult', AssistantLayoutsResult);
+  const assistantCommon = {
+    401: error('Signed out'),
+    404: error(
+      "Design or the assistant off, or not the caller's project (NOT_FOUND, DESIGN_PROJECT_NOT_FOUND)",
+    ),
+    429: error('RATE_LIMITED, or AI_LIMIT_REACHED (turns per period, details.reset_at)'),
+  };
+  registry.registerPath({
+    method: 'get',
+    path: '/design/projects/{id}/assistant',
+    operationId: 'getDesignAssistant',
+    summary: "The caller's assistant session for a project, or an empty one in intake",
+    tags,
+    security: session,
+    request: { params },
+    responses: { 200: ok('The session', session_), ...assistantCommon },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: '/design/projects/{id}/assistant/turns',
+    operationId: 'postDesignAssistantTurn',
+    summary:
+      'One turn: the model answers a typed step, the engine runs the tools, the reply guards run; idempotent on client_turn_id',
+    tags,
+    security: session,
+    request: { params, body: json(AssistantTurnRequest) },
+    responses: {
+      200: ok(
+        'The turn and the session after it (a repeat client_turn_id answers the stored turn)',
+        turnResult,
+      ),
+      400: error('VALIDATION_FAILED'),
+      403: error('AI_CONSENT_REQUIRED'),
+      409: error('DESIGN_ASSISTANT_STALE (another request wrote the session), AI_RUN_IN_PROGRESS'),
+      503: error('AI_DISABLED (features.ai off, kill switch, paused)'),
+      ...assistantCommon,
+    },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: '/design/projects/{id}/assistant/layouts',
+    operationId: 'postDesignAssistantLayouts',
+    summary:
+      "Layouts from the engine ranked with the brief's weights; refused while conflicts are open unless anyway",
+    tags,
+    security: session,
+    request: { params, body: json(AssistantLayoutsRequest) },
+    responses: {
+      200: ok('Candidates (nothing is saved) and the conflicts open when they were made', layouts),
+      400: error('VALIDATION_FAILED'),
+      403: error('AI_CONSENT_REQUIRED'),
+      409: error('DESIGN_BRIEF_CONFLICT (details.conflicts), DESIGN_ASSISTANT_STALE'),
+      422: error('DESIGN_ROOM_REQUIRED'),
+      503: error('AI_DISABLED'),
+      ...assistantCommon,
+    },
+  });
+  registry.registerPath({
+    method: 'delete',
+    path: '/design/projects/{id}/assistant',
+    operationId: 'deleteDesignAssistant',
+    summary: 'Start over: the session is removed; the saved scene is untouched',
+    tags,
+    security: session,
+    request: { params },
+    responses: { 204: { description: 'Removed', headers: requestIdHeader }, ...assistantCommon },
   });
   registry.registerPath({
     method: 'get',

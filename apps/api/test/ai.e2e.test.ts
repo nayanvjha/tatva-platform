@@ -446,7 +446,8 @@ describe('prompt version (TB-2, D-TB-15)', () => {
     await consent(ho.token, 'given').expect(201);
     const p1 = await h.db.sql<{ n: number }[]>`
       SELECT count(*)::int AS n FROM ai_prompts WHERE version = 'p1' AND NOT active`;
-    expect(p1[0]!.n).toBe(4);
+    // Seed 020's four rows and seed 028's design_assistant row (TB-9, D-TB-68).
+    expect(p1[0]!.n).toBe(5);
     const first = await gateway.createRun(actor(ho.userId), {
       capability: 'moodboard',
       inputFileIds: [],
