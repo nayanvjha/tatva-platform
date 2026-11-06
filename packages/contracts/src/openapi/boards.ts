@@ -3,6 +3,7 @@ import {
   AddBoardItem,
   AddBoardItemResult,
   BoardDetail,
+  BoardDetails,
   BoardItem,
   BoardLimits,
   BoardList,
@@ -371,5 +372,32 @@ export function registerBoards(registry: OpenAPIRegistry, { error, requestIdHead
     security: session,
     request: { params: exportParams },
     responses: { 204: { description: 'Cancelled or deleted' }, ...common },
+  });
+
+  // TC-6a (D-TC-92): the board description on new paths; the shapes above are unchanged (D-FO-06).
+  const details = registry.register('BoardDetails', BoardDetails);
+  registry.registerPath({
+    method: 'get',
+    path: '/boards/{id}/details',
+    operationId: 'getBoardDetails',
+    summary: 'The board description, owner only (B-02, B-03); set it with PATCH /boards/{id}',
+    tags,
+    security: session,
+    request: { params: boardParams },
+    responses: { 200: ok('The description', details), ...common },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/shared-boards/by-conversation/{conversationId}/{boardId}/details',
+    operationId: 'getSharedBoardDetails',
+    summary: "The description of a board shared into one of the caller's conversations (B-06)",
+    tags,
+    security: session,
+    request: { params: z.object({ conversationId: z.uuid(), boardId: z.uuid() }) },
+    responses: {
+      200: ok('The description', details),
+      ...common,
+      404: error('BOARD_SHARE_NOT_FOUND: not shared, revoked, owner blocked or unavailable'),
+    },
   });
 }

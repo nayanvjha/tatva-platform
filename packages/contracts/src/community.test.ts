@@ -4,7 +4,16 @@ import {
   CommunityStatus,
   ContentChannel,
   CreditState,
+  BoardDetails,
+  CanvasFeedList,
+  CLIENT_EVENT_PROPS,
   ERROR_STATUS,
+  HideResult,
+  IdeasQuery,
+  Interests,
+  PutInterests,
+  UpdateBoard,
+  AddBoardItem,
   InterestAxis,
   InterestSource,
   LibraryAssetStatus,
@@ -165,7 +174,8 @@ describe('community screen ids', () => {
       expect(ScreenId.safeParse(id).success, id).toBe(true);
       expect(id.startsWith('DS-')).toBe(false);
     }
-    expect(Object.keys(COMMUNITY_SCREENS)).toHaveLength(15);
+    expect(Object.keys(COMMUNITY_SCREENS)).toHaveLength(16);
+    expect(COMMUNITY_SCREENS['ST-05']).toBe('Interests');
     expect(COMMUNITY_SCREENS['ST-04']).toBe('Category page');
   });
 });
@@ -175,5 +185,102 @@ describe('OpenAPI (community Phase 1)', () => {
     const paths = buildOpenApiDocument().paths ?? {};
     expect(paths['/community/status']?.get?.operationId).toBe('getCommunityStatus');
     expect(paths['/admin/studio/library/status']?.get?.operationId).toBe('adminGetLibraryStatus');
+  });
+});
+
+describe('member controls (TC-6a, D-TC-91 to D-TC-97)', () => {
+  const uuid = '7d3c1d2e-3f4a-4b5c-8d6e-9f0a1b2c3d4e';
+
+  it('answers hide state only', () => {
+    expect(HideResult.parse({ hidden: true })).toEqual({ hidden: true });
+    expect(HideResult.safeParse({ hidden: true, item_id: uuid }).success).toBe(false);
+  });
+
+  it('keeps rooms and styles at 3 on read and caps the put lists at 20', () => {
+    const base = {
+      room_types: ['kitchen'],
+      style_ids: [uuid],
+      material_ids: [uuid],
+      colour_family_ids: [],
+      limits: { rooms: 3, styles: 3, materials: 5, colour_families: 5 },
+      options: { materials: [{ id: uuid, slug: 'oak', name: 'Oak' }], colour_families: [] },
+    };
+    expect(Interests.safeParse(base).success).toBe(true);
+    expect(
+      Interests.safeParse({ ...base, room_types: ['kitchen', 'bedroom', 'bathroom', 'balcony'] })
+        .success,
+    ).toBe(false);
+    expect(
+      PutInterests.safeParse({
+        room_types: [],
+        style_ids: [],
+        material_ids: Array(21).fill(uuid),
+        colour_family_ids: [],
+      }).success,
+    ).toBe(false);
+    expect(ERROR_STATUS.INTERESTS_TOO_MANY).toBe(422);
+    expect(ERROR_STATUS.INTERESTS_UNKNOWN).toBe(422);
+  });
+
+  it('accepts prefs=2 and keeps meta.interests optional for installed builds', () => {
+    expect(IdeasQuery.safeParse({ prefs: '2' }).success).toBe(true);
+    const page = {
+      data: [],
+      next_cursor: null,
+      meta: { thin_supply: false, styles_active: true, scope: null, widened: false },
+    };
+    expect(CanvasFeedList.safeParse(page).success).toBe(true);
+    expect(
+      CanvasFeedList.safeParse({
+        ...page,
+        meta: { ...page.meta, interests: { material_ids: [uuid], colour_family_ids: [] } },
+      }).success,
+    ).toBe(true);
+  });
+
+  it('adds the board description on a new shape and refuses post items as reserved', () => {
+    expect(UpdateBoard.parse({ description: '  Warm oak  ' })).toEqual({ description: 'Warm oak' });
+    expect(UpdateBoard.safeParse({ description: 'a'.repeat(281) }).success).toBe(false);
+    expect(BoardDetails.safeParse({ board_id: uuid, description: null }).success).toBe(true);
+    expect(AddBoardItem.safeParse({ kind: 'post', post_id: uuid }).success).toBe(true);
+  });
+
+  it('carries ids, enums and counts only in the new events', () => {
+    expect(
+      CLIENT_EVENT_PROPS.studio_hidden_item.safeParse({
+        item_kind: 'design',
+        item_id: uuid,
+        from: 'canvas',
+      }).success,
+    ).toBe(true);
+    expect(
+      CLIENT_EVENT_PROPS.interests_saved.safeParse({
+        room_count: 1,
+        style_count: 0,
+        material_count: 2,
+        colour_family_count: 5,
+      }).success,
+    ).toBe(true);
+    expect(
+      CLIENT_EVENT_PROPS.interests_saved.safeParse({
+        room_count: 1,
+        style_count: 0,
+        material_count: 2,
+        colour_family_count: 5,
+        names: 'oak',
+      }).success,
+    ).toBe(false);
+  });
+
+  it('documents the new routes', () => {
+    const paths = buildOpenApiDocument().paths ?? {};
+    expect(paths['/studio/designs/{id}/hide']?.post?.operationId).toBe('hideDesign');
+    expect(paths['/studio/designs/{id}/hide']?.delete?.operationId).toBe('unhideDesign');
+    expect(paths['/ideas/{id}/hide']?.post?.operationId).toBe('hideIdea');
+    expect(paths['/me/interests']?.put?.operationId).toBe('putInterests');
+    expect(paths['/boards/{id}/details']?.get?.operationId).toBe('getBoardDetails');
+    expect(
+      paths['/shared-boards/by-conversation/{conversationId}/{boardId}/details']?.get?.operationId,
+    ).toBe('getSharedBoardDetails');
   });
 });

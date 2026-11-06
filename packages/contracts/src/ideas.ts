@@ -70,8 +70,10 @@ export const IdeasQuery = z
      * MB-7: `1` asks for the homeowner's saved preferences as a soft filter (the client sends it
      * explicitly, the server never guesses). Ignored for guests, professionals and while
      * `features.canvas_prefs` is off. The published order is unchanged; only the candidate set is.
+     * TC-6a (D-TC-94): `2` also applies the chosen materials and colour families (ST-05), only while
+     * `features.community` is on, and adds `meta.interests`; installed builds never send it.
      */
-    prefs: z.enum(['0', '1']).optional(),
+    prefs: z.enum(['0', '1', '2']).optional(),
   })
   .strict();
 export type IdeasQuery = z.infer<typeof IdeasQuery>;
@@ -151,6 +153,19 @@ export const IdeaList = z
         scope: FeedScope.nullable(),
         /** MB-7: the filtered first page was too thin, so this is the whole feed (page 1 only). */
         widened: z.boolean(),
+        /**
+         * TC-6a (D-TC-94): the chosen materials and colour families applied with `scope`, present
+         * only when the request sent `prefs=2` (null when none applied), so installed builds that
+         * parse this shape strictly never receive the key.
+         */
+        interests: z
+          .object({
+            material_ids: z.array(id).max(20),
+            colour_family_ids: z.array(id).max(20),
+          })
+          .strict()
+          .nullable()
+          .optional(),
       })
       .strict(),
   })

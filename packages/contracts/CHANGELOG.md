@@ -681,3 +681,26 @@ set at merge (0.49.0 or later).
   `GET /studio/designs/{id}/same-maker` (`StudioSameMakerList`), in the OpenAPI document. Each answers
   for idea and library designs, 404 `STUDIO_DESIGN_NOT_FOUND` exactly as the design's detail route
   does, and 429 `RATE_LIMITED` with `Retry-After`. The frozen routes keep their shapes.
+
+## Unreleased (track C, part 6a)
+
+Member controls (TC-6a, community run order step 15; D-TC-91 to D-TC-97). Version set at merge. Link
+sharing and own photos on boards are not in this Part (their founder gates are not recorded).
+
+- Boards: `BoardItemKind` gains `post` (migration 0033, schema only; `AddBoardItem` accepts the kind and the
+  API answers 422 `BOARD_ITEM_KIND_UNAVAILABLE`). `UpdateBoard` gains optional `description` (at most 280,
+  trimmed, null or empty clears; phones and links are 422 `BLOCKED_TEXT`). New `BoardDetails`
+  `{ board_id, description }` on new routes `GET /boards/{id}/details` (owner) and
+  `GET /shared-boards/by-conversation/{conversationId}/{boardId}/details` (recipient, the B-06 rule).
+- Community: `HiddenItemKind`, `HideResult` for `POST` and `DELETE /studio/designs/{id}/hide` and
+  `/ideas/{id}/hide`; `Interests`, `PutInterests`, `InterestOption`, `InterestsLimitsSetting`
+  (`limits.interests`, seed 026), `InterestAxisKey` and the details of the two new errors for
+  `GET` and `PUT /me/interests`. `COMMUNITY_SCREENS` gains `ST-05` Interests.
+- Errors: `INTERESTS_TOO_MANY` (422), `INTERESTS_UNKNOWN` (422).
+- Ideas and the one feed: `IdeasQuery.prefs` accepts `2` (chosen interests too, while
+  `features.community` is on); `IdeaList.meta` gains optional `interests`, sent only for `prefs=2`.
+- Events: client `studio_hidden_item` now `{ item_kind, item_id, from }` (schema version 2; the Phase 1
+  placeholder was never sent), new client `studio_hidden_undo { item_kind, item_id }` and
+  `interests_saved` (counts per axis). No names, tag ids or text.
+- Unchanged (D-FO-06): `BoardDetail`, `SharedBoardDetail`, `BoardCard`, `FeedScope`,
+  `CanvasPreferences` and every other existing response shape.

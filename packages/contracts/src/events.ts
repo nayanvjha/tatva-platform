@@ -272,7 +272,29 @@ export const CLIENT_EVENT_PROPS = {
       channel: z.enum(['system_sheet', 'copy_link', 'conversation']),
     })
     .strict(),
-  studio_hidden_item: z.object({ target: z.enum(['design', 'post']), target_id: id }).strict(),
+  /**
+   * TC-6a (D-TC-97): "Not for me" on a tile or a detail, and its undo. Version 2: the Phase 1
+   * placeholder `{ target, target_id }` was never sent by any build.
+   */
+  studio_hidden_item: z
+    .object({
+      item_kind: z.enum(['idea', 'design', 'post']),
+      item_id: id,
+      from: z.enum(['canvas', 'studio', 'search', 'related', 'category', 'detail']),
+    })
+    .strict(),
+  studio_hidden_undo: z
+    .object({ item_kind: z.enum(['idea', 'design', 'post']), item_id: id })
+    .strict(),
+  /** TC-6a (D-TC-97): ST-05 saved; counts per axis only, never a tag name or id. */
+  interests_saved: z
+    .object({
+      room_count: z.number().int().min(0).max(3),
+      style_count: z.number().int().min(0).max(3),
+      material_count: z.number().int().min(0).max(20),
+      colour_family_count: z.number().int().min(0).max(20),
+    })
+    .strict(),
   studio_profile_viewed: z.object({ profile_user_id: id, is_own: z.boolean() }).strict(),
   studio_foryou_opted_in: z.object({ opted_in: z.boolean() }).strict(),
 } as const;
@@ -305,7 +327,8 @@ export const CLIENT_EVENT_ENTITY: Partial<Record<ClientEventName, string>> = {
   studio_comment_posted: 'post_id',
   studio_follow_toggled: 'target_user_id',
   studio_shared: 'target_id',
-  studio_hidden_item: 'target_id',
+  studio_hidden_item: 'item_id',
+  studio_hidden_undo: 'item_id',
   studio_profile_viewed: 'profile_user_id',
 };
 
@@ -933,4 +956,6 @@ export const EVENT_SCHEMA_VERSION: Readonly<Record<ClientEventName | ServerEvent
   studio_search_submitted: 2,
   // D-TC-87: `from` gains `detail`.
   studio_category_opened: 2,
+  // D-TC-97: the Phase 1 placeholder props were replaced before any build sent the event.
+  studio_hidden_item: 2,
 };
