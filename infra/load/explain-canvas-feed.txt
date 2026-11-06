@@ -1,0 +1,769 @@
+=== feed page 1, guest
+Nested Loop  (cost=39515.92..60916.13 rows=21 width=370) (actual time=146.956..147.381 rows=21 loops=1)
+  Buffers: shared hit=5701
+  ->  Nested Loop  (cost=39515.63..39728.34 rows=21 width=194) (actual time=146.909..147.062 rows=21 loops=1)
+        Buffers: shared hit=5587
+        ->  Nested Loop  (cost=39515.34..39569.01 rows=21 width=169) (actual time=146.897..146.980 rows=21 loops=1)
+              Buffers: shared hit=5524
+              ->  Limit  (cost=39515.04..39515.10 rows=21 width=198) (actual time=146.870..146.877 rows=21 loops=1)
+                    Buffers: shared hit=5461
+                    ->  Sort  (cost=39515.04..39579.65 rows=25841 width=198) (actual time=146.869..146.875 rows=21 loops=1)
+                          Sort Key: i.is_main DESC, i.pro_newest DESC, i.published_at DESC, i.idea_id DESC
+                          Sort Method: top-N heapsort  Memory: 30kB
+                          Buffers: shared hit=5461
+                          ->  WindowAgg  (cost=37203.27..38559.92 rows=25841 width=198) (actual time=129.809..137.000 rows=34944 loops=1)
+                                Buffers: shared hit=5461
+                                ->  Subquery Scan on i  (cost=37203.27..38236.91 rows=25841 width=137) (actual time=104.326..121.837 rows=34944 loops=1)
+                                      Buffers: shared hit=5461
+                                      ->  WindowAgg  (cost=37203.27..37978.50 rows=25841 width=191) (actual time=104.325..118.672 rows=34944 loops=1)
+                                            Buffers: shared hit=5461
+                                            ->  Sort  (cost=37203.27..37267.87 rows=25841 width=145) (actual time=104.322..105.849 rows=34944 loops=1)
+                                                  Sort Key: pi.project_id, ((pi.id = pp_1.cover_image_id)) DESC, pi.sort_order, pi.id
+                                                  Sort Method: quicksort  Memory: 5489kB
+                                                  Buffers: shared hit=5461
+                                                  ->  WindowAgg  (cost=34792.64..35309.46 rows=25841 width=145) (actual time=74.226..90.046 rows=34944 loops=1)
+                                                        Buffers: shared hit=5461
+                                                        ->  Sort  (cost=34792.64..34857.24 rows=25841 width=137) (actual time=74.216..75.968 rows=34944 loops=1)
+                                                              Sort Key: pp_1.professional_id
+                                                              Sort Method: quicksort  Memory: 5296kB
+                                                              Buffers: shared hit=5461
+                                                              ->  Hash Join  (cost=31606.22..32898.83 rows=25841 width=137) (actual time=26.020..62.602 rows=34944 loops=1)
+                                                                    Hash Cond: (pr_1.user_id = u.id)
+                                                                    Buffers: shared hit=5461
+                                                                    ->  Hash Join  (cost=31189.21..32349.34 rows=25844 width=168) (actual time=23.959..53.411 rows=34944 loops=1)
+                                                                          Hash Cond: (pi.file_id = f_1.id)
+                                                                          Join Filter: ((f_1.source_kind = 'user_upload'::text) OR (pr_1.is_sample AND (f_1.source_kind = 'tatva_owned'::text)))
+                                                                          Buffers: shared hit=5299
+                                                                          ->  Hash Join  (cost=26511.50..27602.82 rows=26208 width=169) (actual time=8.826..28.257 rows=34944 loops=1)
+                                                                                Hash Cond: (pp_1.professional_id = pr_1.id)
+                                                                                Buffers: shared hit=1596
+                                                                                ->  Hash Join  (cost=1006.00..2005.56 rows=34944 width=152) (actual time=3.940..16.054 rows=34944 loops=1)
+                                                                                      Hash Cond: (pi.project_id = pp_1.id)
+                                                                                      Buffers: shared hit=1227
+                                                                                      ->  Seq Scan on portfolio_images pi  (cost=0.00..907.80 rows=34944 width=108) (actual time=0.010..4.631 rows=34944 loops=1)
+                                                                                            Filter: ((moderation_hidden_at IS NULL) AND (ideas_excluded_at IS NULL) AND ((pair_role IS NULL) OR (pair_role = 'after'::image_pair_role)))
+                                                                                            Buffers: shared hit=471
+                                                                                      ->  Hash  (cost=881.00..881.00 rows=10000 width=60) (actual time=3.912..3.912 rows=10000 loops=1)
+                                                                                            Buckets: 16384  Batches: 1  Memory Usage: 910kB
+                                                                                            Buffers: shared hit=756
+                                                                                            ->  Seq Scan on portfolio_projects pp_1  (cost=0.00..881.00 rows=10000 width=60) (actual time=0.028..2.623 rows=10000 loops=1)
+                                                                                                  Filter: ((deleted_at IS NULL) AND (moderation_hidden_at IS NULL) AND (published_at IS NOT NULL) AND show_in_ideas AND (NOT ai_edited) AND (status = 'published'::portfolio_status))
+                                                                                                  Buffers: shared hit=756
+                                                                                ->  Hash  (cost=25411.75..25411.75 rows=7500 width=33) (actual time=4.875..4.876 rows=10000 loops=1)
+                                                                                      Buckets: 16384 (originally 8192)  Batches: 1 (originally 1)  Memory Usage: 763kB
+                                                                                      Buffers: shared hit=369
+                                                                                      ->  Seq Scan on professionals pr_1  (cost=0.00..25411.75 rows=7500 width=33) (actual time=0.023..3.603 rows=10000 loops=1)
+                                                                                            Filter: ((deleted_at IS NULL) AND (verification_status = 'verified'::verification_status) AND ((hashed SubPlan 4) OR (hashed SubPlan 6)))
+                                                                                            Buffers: shared hit=369
+                                                                                            SubPlan 4
+                                                                                              ->  Seq Scan on categories vis_c  (cost=0.00..1.20 rows=15 width=16) (actual time=0.004..0.006 rows=15 loops=1)
+                                                                                                    Filter: (status = 'active'::category_status)
+                                                                                                    Rows Removed by Filter: 1
+                                                                                                    Buffers: shared hit=1
+                                                                                            SubPlan 6
+                                                                                              ->  Hash Join  (cost=0.01..1.28 rows=1 width=16) (never executed)
+                                                                                                    Hash Cond: (vis_c2.id = vis_pc.category_id)
+                                                                                                    ->  Seq Scan on categories vis_c2  (cost=0.00..1.20 rows=15 width=16) (never executed)
+                                                                                                          Filter: (status = 'active'::category_status)
+                                                                                                    ->  Hash  (cost=0.00..0.00 rows=1 width=32) (never executed)
+                                                                                                          ->  Seq Scan on professional_categories vis_pc  (cost=0.00..0.00 rows=1 width=32) (never executed)
+                                                                          ->  Hash  (cost=4234.66..4234.66 rows=35444 width=27) (actual time=15.124..15.124 rows=35444 loops=1)
+                                                                                Buckets: 65536  Batches: 1  Memory Usage: 2588kB
+                                                                                Buffers: shared hit=3703
+                                                                                ->  Seq Scan on files f_1  (cost=0.00..4234.66 rows=35444 width=27) (actual time=0.083..10.829 rows=35444 loops=1)
+                                                                                      Filter: (exif_stripped AND (deleted_at IS NULL) AND (scan_status = 'clean'::scan_status) AND (moderation_status = 'approved'::moderation_status))
+                                                                                      Buffers: shared hit=3703
+                                                                    ->  Hash  (cost=289.51..289.51 rows=10200 width=16) (actual time=2.056..2.057 rows=10200 loops=1)
+                                                                          Buckets: 16384  Batches: 1  Memory Usage: 607kB
+                                                                          Buffers: shared hit=162
+                                                                          ->  Seq Scan on users u  (cost=0.00..289.51 rows=10200 width=16) (actual time=0.004..1.255 rows=10200 loops=1)
+                                                                                Filter: (status = 'active'::user_status)
+                                                                                Rows Removed by Filter: 1
+                                                                                Buffers: shared hit=162
+              ->  Memoize  (cost=0.30..7.93 rows=1 width=40) (actual time=0.004..0.004 rows=1 loops=21)
+                    Cache Key: i.project_id
+                    Cache Mode: logical
+                    Hits: 0  Misses: 21  Evictions: 0  Overflows: 0  Memory Usage: 4kB
+                    Buffers: shared hit=63
+                    ->  Index Scan using portfolio_projects_pkey on portfolio_projects pp  (cost=0.29..7.92 rows=1 width=40) (actual time=0.004..0.004 rows=1 loops=21)
+                          Index Cond: (id = i.project_id)
+                          Buffers: shared hit=63
+        ->  Memoize  (cost=0.30..7.93 rows=1 width=41) (actual time=0.004..0.004 rows=1 loops=21)
+              Cache Key: i.professional_id
+              Cache Mode: logical
+              Hits: 0  Misses: 21  Evictions: 0  Overflows: 0  Memory Usage: 4kB
+              Buffers: shared hit=63
+              ->  Index Scan using professionals_pkey on professionals pr  (cost=0.29..7.92 rows=1 width=41) (actual time=0.003..0.003 rows=1 loops=21)
+                    Index Cond: (id = i.professional_id)
+                    Buffers: shared hit=63
+  ->  Index Scan using files_pkey on files f  (cost=0.29..8.31 rows=1 width=571) (actual time=0.003..0.003 rows=1 loops=21)
+        Index Cond: (id = i.file_id)
+        Buffers: shared hit=63
+  SubPlan 1
+    ->  Limit  (cost=0.00..995.16 rows=1 width=16) (actual time=0.000..0.000 rows=0 loops=21)
+          ->  Result  (cost=0.00..995.16 rows=1 width=16) (actual time=0.000..0.000 rows=0 loops=21)
+                One-Time Filter: (i.pair_key IS NOT NULL)
+                ->  Seq Scan on portfolio_images p2  (cost=0.00..995.16 rows=1 width=16) (never executed)
+                      Filter: ((id <> i.idea_id) AND (pair_key = i.pair_key))
+  SubPlan 2
+    ->  Aggregate  (cost=5.45..5.46 rows=1 width=32) (actual time=0.006..0.006 rows=1 loops=21)
+          Buffers: shared hit=51
+          ->  Sort  (cost=5.43..5.44 rows=1 width=26) (actual time=0.005..0.005 rows=0 loops=21)
+                Sort Key: st.sort_order, st.name
+                Sort Method: quicksort  Memory: 25kB
+                Buffers: shared hit=51
+                ->  Nested Loop  (cost=0.28..5.42 rows=1 width=26) (actual time=0.004..0.004 rows=0 loops=21)
+                      Join Filter: (ps.style_id = st.id)
+                      Rows Removed by Join Filter: 1
+                      Buffers: shared hit=51
+                      ->  Index Only Scan using portfolio_project_styles_pkey on portfolio_project_styles ps  (cost=0.28..4.30 rows=1 width=16) (actual time=0.002..0.002 rows=0 loops=21)
+                            Index Cond: (project_id = i.project_id)
+                            Heap Fetches: 0
+                            Buffers: shared hit=43
+                      ->  Seq Scan on styles st  (cost=0.00..1.06 rows=5 width=42) (actual time=0.002..0.002 rows=4 loops=8)
+                            Filter: (status = 'active'::style_status)
+                            Buffers: shared hit=8
+Planning:
+  Buffers: shared hit=85
+Planning Time: 1.650 ms
+Execution Time: 147.783 ms
+
+=== feed page 1, member with 50 hides
+Nested Loop  (cost=40850.39..62250.60 rows=21 width=370) (actual time=178.579..179.001 rows=21 loops=1)
+  Buffers: shared hit=5769
+  ->  Nested Loop  (cost=40850.10..41062.81 rows=21 width=194) (actual time=178.515..178.669 rows=21 loops=1)
+        Buffers: shared hit=5655
+        ->  Nested Loop  (cost=40849.81..40903.48 rows=21 width=169) (actual time=178.506..178.591 rows=21 loops=1)
+              Buffers: shared hit=5592
+              ->  Limit  (cost=40849.51..40849.57 rows=21 width=198) (actual time=178.483..178.496 rows=21 loops=1)
+                    Buffers: shared hit=5529
+                    ->  Sort  (cost=40849.51..40914.03 rows=25808 width=198) (actual time=178.482..178.494 rows=21 loops=1)
+                          Sort Key: ((row_number() OVER (?) = 1)) DESC, (max(pp_1.published_at) OVER (?)) DESC, pp_1.published_at DESC, pi.id DESC
+                          Sort Method: top-N heapsort  Memory: 30kB
+                          Buffers: shared hit=5529
+                          ->  WindowAgg  (cost=37371.17..39895.61 rows=25808 width=198) (actual time=161.029..168.573 rows=34895 loops=1)
+                                Buffers: shared hit=5529
+                                ->  Nested Loop Anti Join  (cost=37371.17..39573.01 rows=25808 width=137) (actual time=104.180..152.466 rows=34895 loops=1)
+                                      Join Filter: (((b.blocker_user_id = 'facfac61-186c-42a4-b3a2-f1ea1e03c6d5'::uuid) AND (b.blocked_user_id = pr_1.user_id)) OR ((b.blocker_user_id = pr_1.user_id) AND (b.blocked_user_id = 'facfac61-186c-42a4-b3a2-f1ea1e03c6d5'::uuid)))
+                                      Buffers: shared hit=5529
+                                      ->  Hash Anti Join  (cost=37371.17..39056.85 rows=25808 width=153) (actual time=104.168..127.720 rows=34895 loops=1)
+                                            Hash Cond: (pi.id = hd.portfolio_image_id)
+                                            Buffers: shared hit=5529
+                                            ->  Hash Anti Join  (cost=37216.53..38576.37 rows=25811 width=153) (actual time=104.039..123.567 rows=34914 loops=1)
+                                                  Hash Cond: (pi.id = h.item_id)
+                                                  Buffers: shared hit=5464
+                                                  ->  WindowAgg  (cost=37203.27..37978.50 rows=25841 width=191) (actual time=104.001..119.288 rows=34944 loops=1)
+                                                        Buffers: shared hit=5461
+                                                        ->  Sort  (cost=37203.27..37267.87 rows=25841 width=161) (actual time=103.995..105.498 rows=34944 loops=1)
+                                                              Sort Key: pi.project_id, ((pi.id = pp_1.cover_image_id)) DESC, pi.sort_order, pi.id
+                                                              Sort Method: quicksort  Memory: 5901kB
+                                                              Buffers: shared hit=5461
+                                                              ->  WindowAgg  (cost=34792.64..35309.46 rows=25841 width=161) (actual time=72.619..89.369 rows=34944 loops=1)
+                                                                    Buffers: shared hit=5461
+                                                                    ->  Sort  (cost=34792.64..34857.24 rows=25841 width=153) (actual time=72.610..74.283 rows=34944 loops=1)
+                                                                          Sort Key: pp_1.professional_id
+                                                                          Sort Method: quicksort  Memory: 5692kB
+                                                                          Buffers: shared hit=5461
+                                                                          ->  Hash Join  (cost=31606.22..32898.83 rows=25841 width=153) (actual time=25.577..60.998 rows=34944 loops=1)
+                                                                                Hash Cond: (pr_1.user_id = u.id)
+                                                                                Buffers: shared hit=5461
+                                                                                ->  Hash Join  (cost=31189.21..32349.34 rows=25844 width=168) (actual time=23.460..52.006 rows=34944 loops=1)
+                                                                                      Hash Cond: (pi.file_id = f_1.id)
+                                                                                      Join Filter: ((f_1.source_kind = 'user_upload'::text) OR (pr_1.is_sample AND (f_1.source_kind = 'tatva_owned'::text)))
+                                                                                      Buffers: shared hit=5299
+                                                                                      ->  Hash Join  (cost=26511.50..27602.82 rows=26208 width=169) (actual time=8.804..27.754 rows=34944 loops=1)
+                                                                                            Hash Cond: (pp_1.professional_id = pr_1.id)
+                                                                                            Buffers: shared hit=1596
+                                                                                            ->  Hash Join  (cost=1006.00..2005.56 rows=34944 width=152) (actual time=3.969..15.868 rows=34944 loops=1)
+                                                                                                  Hash Cond: (pi.project_id = pp_1.id)
+                                                                                                  Buffers: shared hit=1227
+                                                                                                  ->  Seq Scan on portfolio_images pi  (cost=0.00..907.80 rows=34944 width=108) (actual time=0.010..4.622 rows=34944 loops=1)
+                                                                                                        Filter: ((moderation_hidden_at IS NULL) AND (ideas_excluded_at IS NULL) AND ((pair_role IS NULL) OR (pair_role = 'after'::image_pair_role)))
+                                                                                                        Buffers: shared hit=471
+                                                                                                  ->  Hash  (cost=881.00..881.00 rows=10000 width=60) (actual time=3.950..3.950 rows=10000 loops=1)
+                                                                                                        Buckets: 16384  Batches: 1  Memory Usage: 910kB
+                                                                                                        Buffers: shared hit=756
+                                                                                                        ->  Seq Scan on portfolio_projects pp_1  (cost=0.00..881.00 rows=10000 width=60) (actual time=0.036..2.685 rows=10000 loops=1)
+                                                                                                              Filter: ((deleted_at IS NULL) AND (moderation_hidden_at IS NULL) AND (published_at IS NOT NULL) AND show_in_ideas AND (NOT ai_edited) AND (status = 'published'::portfolio_status))
+                                                                                                              Buffers: shared hit=756
+                                                                                            ->  Hash  (cost=25411.75..25411.75 rows=7500 width=33) (actual time=4.830..4.836 rows=10000 loops=1)
+                                                                                                  Buckets: 16384 (originally 8192)  Batches: 1 (originally 1)  Memory Usage: 763kB
+                                                                                                  Buffers: shared hit=369
+                                                                                                  ->  Seq Scan on professionals pr_1  (cost=0.00..25411.75 rows=7500 width=33) (actual time=0.018..3.650 rows=10000 loops=1)
+                                                                                                        Filter: ((deleted_at IS NULL) AND (verification_status = 'verified'::verification_status) AND ((hashed SubPlan 4) OR (hashed SubPlan 6)))
+                                                                                                        Buffers: shared hit=369
+                                                                                                        SubPlan 4
+                                                                                                          ->  Seq Scan on categories vis_c  (cost=0.00..1.20 rows=15 width=16) (actual time=0.004..0.009 rows=15 loops=1)
+                                                                                                                Filter: (status = 'active'::category_status)
+                                                                                                                Rows Removed by Filter: 1
+                                                                                                                Buffers: shared hit=1
+                                                                                                        SubPlan 6
+                                                                                                          ->  Hash Join  (cost=0.01..1.28 rows=1 width=16) (never executed)
+                                                                                                                Hash Cond: (vis_c2.id = vis_pc.category_id)
+                                                                                                                ->  Seq Scan on categories vis_c2  (cost=0.00..1.20 rows=15 width=16) (never executed)
+                                                                                                                      Filter: (status = 'active'::category_status)
+                                                                                                                ->  Hash  (cost=0.00..0.00 rows=1 width=32) (never executed)
+                                                                                                                      ->  Seq Scan on professional_categories vis_pc  (cost=0.00..0.00 rows=1 width=32) (never executed)
+                                                                                      ->  Hash  (cost=4234.66..4234.66 rows=35444 width=27) (actual time=14.647..14.648 rows=35444 loops=1)
+                                                                                            Buckets: 65536  Batches: 1  Memory Usage: 2588kB
+                                                                                            Buffers: shared hit=3703
+                                                                                            ->  Seq Scan on files f_1  (cost=0.00..4234.66 rows=35444 width=27) (actual time=0.082..10.643 rows=35444 loops=1)
+                                                                                                  Filter: (exif_stripped AND (deleted_at IS NULL) AND (scan_status = 'clean'::scan_status) AND (moderation_status = 'approved'::moderation_status))
+                                                                                                  Buffers: shared hit=3703
+                                                                                ->  Hash  (cost=289.51..289.51 rows=10200 width=16) (actual time=2.112..2.112 rows=10200 loops=1)
+                                                                                      Buckets: 16384  Batches: 1  Memory Usage: 607kB
+                                                                                      Buffers: shared hit=162
+                                                                                      ->  Seq Scan on users u  (cost=0.00..289.51 rows=10200 width=16) (actual time=0.007..1.310 rows=10200 loops=1)
+                                                                                            Filter: (status = 'active'::user_status)
+                                                                                            Rows Removed by Filter: 1
+                                                                                            Buffers: shared hit=162
+                                                  ->  Hash  (cost=12.88..12.88 rows=30 width=16) (actual time=0.026..0.026 rows=30 loops=1)
+                                                        Buckets: 1024  Batches: 1  Memory Usage: 10kB
+                                                        Buffers: shared hit=3
+                                                        ->  Index Only Scan using studio_hidden_pkey on studio_hidden h  (cost=0.29..12.88 rows=30 width=16) (actual time=0.017..0.019 rows=30 loops=1)
+                                                              Index Cond: ((user_id = 'facfac61-186c-42a4-b3a2-f1ea1e03c6d5'::uuid) AND (item_kind = 'idea'::text))
+                                                              Heap Fetches: 0
+                                                              Buffers: shared hit=3
+                                            ->  Hash  (cost=154.59..154.59 rows=4 width=16) (actual time=0.127..0.128 rows=19 loops=1)
+                                                  Buckets: 1024  Batches: 1  Memory Usage: 9kB
+                                                  Buffers: shared hit=65
+                                                  ->  Nested Loop  (cost=0.56..154.59 rows=4 width=16) (actual time=0.020..0.124 rows=20 loops=1)
+                                                        Buffers: shared hit=65
+                                                        ->  Index Only Scan using studio_hidden_pkey on studio_hidden h_1  (cost=0.29..12.68 rows=20 width=16) (actual time=0.003..0.010 rows=20 loops=1)
+                                                              Index Cond: ((user_id = 'facfac61-186c-42a4-b3a2-f1ea1e03c6d5'::uuid) AND (item_kind = 'design'::text))
+                                                              Heap Fetches: 2
+                                                              Buffers: shared hit=5
+                                                        ->  Index Scan using studio_designs_pkey on studio_designs hd  (cost=0.28..7.09 rows=1 width=32) (actual time=0.005..0.005 rows=1 loops=20)
+                                                              Index Cond: (id = h_1.item_id)
+                                                              Buffers: shared hit=60
+                                      ->  Seq Scan on blocks b  (cost=0.00..0.00 rows=1 width=32) (actual time=0.000..0.000 rows=0 loops=34895)
+                                            Filter: ((blocker_user_id = 'facfac61-186c-42a4-b3a2-f1ea1e03c6d5'::uuid) OR (blocked_user_id = 'facfac61-186c-42a4-b3a2-f1ea1e03c6d5'::uuid))
+              ->  Memoize  (cost=0.30..7.93 rows=1 width=40) (actual time=0.004..0.004 rows=1 loops=21)
+                    Cache Key: pi.project_id
+                    Cache Mode: logical
+                    Hits: 0  Misses: 21  Evictions: 0  Overflows: 0  Memory Usage: 4kB
+                    Buffers: shared hit=63
+                    ->  Index Scan using portfolio_projects_pkey on portfolio_projects pp  (cost=0.29..7.92 rows=1 width=40) (actual time=0.003..0.003 rows=1 loops=21)
+                          Index Cond: (id = pi.project_id)
+                          Buffers: shared hit=63
+        ->  Memoize  (cost=0.30..7.93 rows=1 width=41) (actual time=0.003..0.003 rows=1 loops=21)
+              Cache Key: pp_1.professional_id
+              Cache Mode: logical
+              Hits: 0  Misses: 21  Evictions: 0  Overflows: 0  Memory Usage: 4kB
+              Buffers: shared hit=63
+              ->  Index Scan using professionals_pkey on professionals pr  (cost=0.29..7.92 rows=1 width=41) (actual time=0.003..0.003 rows=1 loops=21)
+                    Index Cond: (id = pp_1.professional_id)
+                    Buffers: shared hit=63
+  ->  Index Scan using files_pkey on files f  (cost=0.29..8.31 rows=1 width=571) (actual time=0.003..0.003 rows=1 loops=21)
+        Index Cond: (id = pi.file_id)
+        Buffers: shared hit=63
+  SubPlan 1
+    ->  Limit  (cost=0.00..995.16 rows=1 width=16) (actual time=0.000..0.000 rows=0 loops=21)
+          ->  Result  (cost=0.00..995.16 rows=1 width=16) (actual time=0.000..0.000 rows=0 loops=21)
+                One-Time Filter: (pi.pair_key IS NOT NULL)
+                ->  Seq Scan on portfolio_images p2  (cost=0.00..995.16 rows=1 width=16) (never executed)
+                      Filter: ((id <> pi.id) AND (pair_key = pi.pair_key))
+  SubPlan 2
+    ->  Aggregate  (cost=5.45..5.46 rows=1 width=32) (actual time=0.006..0.006 rows=1 loops=21)
+          Buffers: shared hit=51
+          ->  Sort  (cost=5.43..5.44 rows=1 width=26) (actual time=0.005..0.005 rows=0 loops=21)
+                Sort Key: st.sort_order, st.name
+                Sort Method: quicksort  Memory: 25kB
+                Buffers: shared hit=51
+                ->  Nested Loop  (cost=0.28..5.42 rows=1 width=26) (actual time=0.004..0.004 rows=0 loops=21)
+                      Join Filter: (ps.style_id = st.id)
+                      Rows Removed by Join Filter: 1
+                      Buffers: shared hit=51
+                      ->  Index Only Scan using portfolio_project_styles_pkey on portfolio_project_styles ps  (cost=0.28..4.30 rows=1 width=16) (actual time=0.002..0.002 rows=0 loops=21)
+                            Index Cond: (project_id = pi.project_id)
+                            Heap Fetches: 0
+                            Buffers: shared hit=43
+                      ->  Seq Scan on styles st  (cost=0.00..1.06 rows=5 width=42) (actual time=0.002..0.002 rows=4 loops=8)
+                            Filter: (status = 'active'::style_status)
+                            Buffers: shared hit=8
+Planning:
+  Buffers: shared hit=244
+Planning Time: 3.689 ms
+Execution Time: 179.650 ms
+
+=== feed page 1, member with prefs=2
+Nested Loop  (cost=892979.43..914379.64 rows=21 width=370) (actual time=197.754..198.186 rows=21 loops=1)
+  Buffers: shared hit=6311
+  ->  Nested Loop  (cost=892979.14..893191.85 rows=21 width=194) (actual time=197.702..197.861 rows=21 loops=1)
+        Buffers: shared hit=6196
+        ->  Nested Loop  (cost=892978.85..893032.52 rows=21 width=169) (actual time=197.683..197.771 rows=21 loops=1)
+              Buffers: shared hit=6133
+              ->  Limit  (cost=892978.55..892978.60 rows=21 width=198) (actual time=197.657..197.665 rows=21 loops=1)
+                    Buffers: shared hit=6070
+                    ->  Sort  (cost=892978.55..893039.10 rows=24219 width=198) (actual time=197.656..197.664 rows=21 loops=1)
+                          Sort Key: i.is_main DESC, i.pro_newest DESC, i.published_at DESC, i.idea_id DESC
+                          Sort Method: top-N heapsort  Memory: 30kB
+                          Buffers: shared hit=6070
+                          ->  WindowAgg  (cost=37371.17..892083.38 rows=24219 width=198) (actual time=183.853..189.632 rows=27760 loops=1)
+                                Buffers: shared hit=6070
+                                ->  Nested Loop Anti Join  (cost=37371.17..891780.64 rows=24219 width=137) (actual time=116.990..176.903 rows=27760 loops=1)
+                                      Join Filter: (((b.blocker_user_id = 'facfac61-186c-42a4-b3a2-f1ea1e03c6d5'::uuid) AND (b.blocked_user_id = i.owner_user_id)) OR ((b.blocker_user_id = i.owner_user_id) AND (b.blocked_user_id = 'facfac61-186c-42a4-b3a2-f1ea1e03c6d5'::uuid)))
+                                      Buffers: shared hit=6070
+                                      ->  Hash Anti Join  (cost=37371.17..891296.26 rows=24219 width=153) (actual time=116.979..156.821 rows=27760 loops=1)
+                                            Hash Cond: (i.idea_id = hd.portfolio_image_id)
+                                            Buffers: shared hit=6070
+                                            ->  Hash Anti Join  (cost=37216.53..890835.84 rows=24222 width=153) (actual time=116.922..153.489 rows=27776 loops=1)
+                                                  Hash Cond: (i.idea_id = h.item_id)
+                                                  Buffers: shared hit=6005
+                                                  ->  Subquery Scan on i  (cost=37203.27..890516.46 rows=24250 width=153) (actual time=116.895..150.095 rows=27796 loops=1)
+                                                        Filter: (((i.room_type)::text = ANY ('{balcony,bedroom,dining}'::text[])) OR (hashed SubPlan 4) OR (hashed SubPlan 6) OR (hashed SubPlan 8) OR (hashed SubPlan 10))
+                                                        Rows Removed by Filter: 7148
+                                                        Buffers: shared hit=6002
+                                                        ->  WindowAgg  (cost=37203.27..37978.50 rows=25841 width=191) (actual time=104.496..120.212 rows=34944 loops=1)
+                                                              Buffers: shared hit=5461
+                                                              ->  Sort  (cost=37203.27..37267.87 rows=25841 width=161) (actual time=104.492..106.124 rows=34944 loops=1)
+                                                                    Sort Key: pi.project_id, ((pi.id = pp_1.cover_image_id)) DESC, pi.sort_order, pi.id
+                                                                    Sort Method: quicksort  Memory: 5901kB
+                                                                    Buffers: shared hit=5461
+                                                                    ->  WindowAgg  (cost=34792.64..35309.46 rows=25841 width=161) (actual time=73.253..90.145 rows=34944 loops=1)
+                                                                          Buffers: shared hit=5461
+                                                                          ->  Sort  (cost=34792.64..34857.24 rows=25841 width=153) (actual time=73.244..74.955 rows=34944 loops=1)
+                                                                                Sort Key: pp_1.professional_id
+                                                                                Sort Method: quicksort  Memory: 5692kB
+                                                                                Buffers: shared hit=5461
+                                                                                ->  Hash Join  (cost=31606.22..32898.83 rows=25841 width=153) (actual time=25.850..61.532 rows=34944 loops=1)
+                                                                                      Hash Cond: (pr_1.user_id = u.id)
+                                                                                      Buffers: shared hit=5461
+                                                                                      ->  Hash Join  (cost=31189.21..32349.34 rows=25844 width=168) (actual time=23.733..52.426 rows=34944 loops=1)
+                                                                                            Hash Cond: (pi.file_id = f_1.id)
+                                                                                            Join Filter: ((f_1.source_kind = 'user_upload'::text) OR (pr_1.is_sample AND (f_1.source_kind = 'tatva_owned'::text)))
+                                                                                            Buffers: shared hit=5299
+                                                                                            ->  Hash Join  (cost=26511.50..27602.82 rows=26208 width=169) (actual time=8.840..27.762 rows=34944 loops=1)
+                                                                                                  Hash Cond: (pp_1.professional_id = pr_1.id)
+                                                                                                  Buffers: shared hit=1596
+                                                                                                  ->  Hash Join  (cost=1006.00..2005.56 rows=34944 width=152) (actual time=3.906..15.826 rows=34944 loops=1)
+                                                                                                        Hash Cond: (pi.project_id = pp_1.id)
+                                                                                                        Buffers: shared hit=1227
+                                                                                                        ->  Seq Scan on portfolio_images pi  (cost=0.00..907.80 rows=34944 width=108) (actual time=0.010..4.615 rows=34944 loops=1)
+                                                                                                              Filter: ((moderation_hidden_at IS NULL) AND (ideas_excluded_at IS NULL) AND ((pair_role IS NULL) OR (pair_role = 'after'::image_pair_role)))
+                                                                                                              Buffers: shared hit=471
+                                                                                                        ->  Hash  (cost=881.00..881.00 rows=10000 width=60) (actual time=3.878..3.878 rows=10000 loops=1)
+                                                                                                              Buckets: 16384  Batches: 1  Memory Usage: 910kB
+                                                                                                              Buffers: shared hit=756
+                                                                                                              ->  Seq Scan on portfolio_projects pp_1  (cost=0.00..881.00 rows=10000 width=60) (actual time=0.026..2.596 rows=10000 loops=1)
+                                                                                                                    Filter: ((deleted_at IS NULL) AND (moderation_hidden_at IS NULL) AND (published_at IS NOT NULL) AND show_in_ideas AND (NOT ai_edited) AND (status = 'published'::portfolio_status))
+                                                                                                                    Buffers: shared hit=756
+                                                                                                  ->  Hash  (cost=25411.75..25411.75 rows=7500 width=33) (actual time=4.923..4.924 rows=10000 loops=1)
+                                                                                                        Buckets: 16384 (originally 8192)  Batches: 1 (originally 1)  Memory Usage: 763kB
+                                                                                                        Buffers: shared hit=369
+                                                                                                        ->  Seq Scan on professionals pr_1  (cost=0.00..25411.75 rows=7500 width=33) (actual time=0.019..3.587 rows=10000 loops=1)
+                                                                                                              Filter: ((deleted_at IS NULL) AND (verification_status = 'verified'::verification_status) AND ((hashed SubPlan 12) OR (hashed SubPlan 14)))
+                                                                                                              Buffers: shared hit=369
+                                                                                                              SubPlan 12
+                                                                                                                ->  Seq Scan on categories vis_c  (cost=0.00..1.20 rows=15 width=16) (actual time=0.004..0.006 rows=15 loops=1)
+                                                                                                                      Filter: (status = 'active'::category_status)
+                                                                                                                      Rows Removed by Filter: 1
+                                                                                                                      Buffers: shared hit=1
+                                                                                                              SubPlan 14
+                                                                                                                ->  Hash Join  (cost=0.01..1.28 rows=1 width=16) (never executed)
+                                                                                                                      Hash Cond: (vis_c2.id = vis_pc.category_id)
+                                                                                                                      ->  Seq Scan on categories vis_c2  (cost=0.00..1.20 rows=15 width=16) (never executed)
+                                                                                                                            Filter: (status = 'active'::category_status)
+                                                                                                                      ->  Hash  (cost=0.00..0.00 rows=1 width=32) (never executed)
+                                                                                                                            ->  Seq Scan on professional_categories vis_pc  (cost=0.00..0.00 rows=1 width=32) (never executed)
+                                                                                            ->  Hash  (cost=4234.66..4234.66 rows=35444 width=27) (actual time=14.872..14.873 rows=35444 loops=1)
+                                                                                                  Buckets: 65536  Batches: 1  Memory Usage: 2588kB
+                                                                                                  Buffers: shared hit=3703
+                                                                                                  ->  Seq Scan on files f_1  (cost=0.00..4234.66 rows=35444 width=27) (actual time=0.090..10.651 rows=35444 loops=1)
+                                                                                                        Filter: (exif_stripped AND (deleted_at IS NULL) AND (scan_status = 'clean'::scan_status) AND (moderation_status = 'approved'::moderation_status))
+                                                                                                        Buffers: shared hit=3703
+                                                                                      ->  Hash  (cost=289.51..289.51 rows=10200 width=16) (actual time=2.109..2.109 rows=10200 loops=1)
+                                                                                            Buckets: 16384  Batches: 1  Memory Usage: 607kB
+                                                                                            Buffers: shared hit=162
+                                                                                            ->  Seq Scan on users u  (cost=0.00..289.51 rows=10200 width=16) (actual time=0.005..1.292 rows=10200 loops=1)
+                                                                                                  Filter: (status = 'active'::user_status)
+                                                                                                  Rows Removed by Filter: 1
+                                                                                                  Buffers: shared hit=162
+                                                        SubPlan 4
+                                                          ->  Seq Scan on portfolio_project_styles ps_1  (cost=0.00..87.17 rows=2352 width=16) (actual time=0.015..0.517 rows=2352 loops=1)
+                                                                Filter: (style_id = ANY ('{32f2f6c8-3def-46de-b6ec-59e0af33cc7f,3927f6aa-c442-4a25-adeb-5f67700c153a,be31924e-4e90-4000-860e-5e85fbd2b837}'::uuid[]))
+                                                                Rows Removed by Filter: 1588
+                                                                Buffers: shared hit=33
+                                                        SubPlan 6
+                                                          ->  Index Only Scan using file_tags_tag_visible_idx on file_tags ft  (cost=0.41..335.67 rows=6948 width=16) (actual time=0.173..0.954 rows=5936 loops=1)
+                                                                Index Cond: (tag_id = ANY ('{29797e9b-4ad3-4fa9-a907-bd1be349411b,9c06dc81-da6b-4bd0-aac9-6c3cc3a686c7,a33c8afc-4935-4525-bf3e-d53b3b307230,c096f79b-c707-4425-a18d-a9369eeabf64,ecd5b8e1-63d7-4a60-ae6d-413c4ac260b8}'::uuid[]))
+                                                                Heap Fetches: 0
+                                                                Buffers: shared hit=65
+                                                        SubPlan 8
+                                                          ->  Index Only Scan using file_tags_tag_visible_idx on file_tags ft_1  (cost=0.41..198.80 rows=3699 width=16) (actual time=0.006..0.603 rows=4714 loops=1)
+                                                                Index Cond: (tag_id = ANY ('{355b0b9c-a45d-4fd2-aede-0d89c1afdf16,5b99f80b-fe7d-4a65-a2f4-a375e0296636,92dba5da-0d8d-4d19-9500-f6bb2af4508f,a18e8a8e-b7b4-4d69-8f3d-79a9002ec943,f9c492c9-6cab-4d13-a7c0-5d5de787b676}'::uuid[]))
+                                                                Heap Fetches: 0
+                                                                Buffers: shared hit=49
+                                                        SubPlan 10
+                                                          ->  Seq Scan on file_colour_families fc  (cost=0.00..1178.08 rows=18941 width=16) (actual time=0.009..6.545 rows=18973 loops=1)
+                                                                Filter: ((share >= '0.25'::real) AND (tag_id = ANY ('{355b0b9c-a45d-4fd2-aede-0d89c1afdf16,5b99f80b-fe7d-4a65-a2f4-a375e0296636,92dba5da-0d8d-4d19-9500-f6bb2af4508f,a18e8a8e-b7b4-4d69-8f3d-79a9002ec943,f9c492c9-6cab-4d13-a7c0-5d5de787b676}'::uuid[])))
+                                                                Rows Removed by Filter: 22951
+                                                                Buffers: shared hit=392
+                                                  ->  Hash  (cost=12.88..12.88 rows=30 width=16) (actual time=0.019..0.019 rows=30 loops=1)
+                                                        Buckets: 1024  Batches: 1  Memory Usage: 10kB
+                                                        Buffers: shared hit=3
+                                                        ->  Index Only Scan using studio_hidden_pkey on studio_hidden h  (cost=0.29..12.88 rows=30 width=16) (actual time=0.012..0.015 rows=30 loops=1)
+                                                              Index Cond: ((user_id = 'facfac61-186c-42a4-b3a2-f1ea1e03c6d5'::uuid) AND (item_kind = 'idea'::text))
+                                                              Heap Fetches: 0
+                                                              Buffers: shared hit=3
+                                            ->  Hash  (cost=154.59..154.59 rows=4 width=16) (actual time=0.055..0.056 rows=19 loops=1)
+                                                  Buckets: 1024  Batches: 1  Memory Usage: 9kB
+                                                  Buffers: shared hit=65
+                                                  ->  Nested Loop  (cost=0.56..154.59 rows=4 width=16) (actual time=0.010..0.053 rows=20 loops=1)
+                                                        Buffers: shared hit=65
+                                                        ->  Index Only Scan using studio_hidden_pkey on studio_hidden h_1  (cost=0.29..12.68 rows=20 width=16) (actual time=0.003..0.006 rows=20 loops=1)
+                                                              Index Cond: ((user_id = 'facfac61-186c-42a4-b3a2-f1ea1e03c6d5'::uuid) AND (item_kind = 'design'::text))
+                                                              Heap Fetches: 2
+                                                              Buffers: shared hit=5
+                                                        ->  Index Scan using studio_designs_pkey on studio_designs hd  (cost=0.28..7.09 rows=1 width=32) (actual time=0.002..0.002 rows=1 loops=20)
+                                                              Index Cond: (id = h_1.item_id)
+                                                              Buffers: shared hit=60
+                                      ->  Seq Scan on blocks b  (cost=0.00..0.00 rows=1 width=32) (actual time=0.000..0.000 rows=0 loops=27760)
+                                            Filter: ((blocker_user_id = 'facfac61-186c-42a4-b3a2-f1ea1e03c6d5'::uuid) OR (blocked_user_id = 'facfac61-186c-42a4-b3a2-f1ea1e03c6d5'::uuid))
+              ->  Memoize  (cost=0.30..7.93 rows=1 width=40) (actual time=0.005..0.005 rows=1 loops=21)
+                    Cache Key: i.project_id
+                    Cache Mode: logical
+                    Hits: 0  Misses: 21  Evictions: 0  Overflows: 0  Memory Usage: 4kB
+                    Buffers: shared hit=63
+                    ->  Index Scan using portfolio_projects_pkey on portfolio_projects pp  (cost=0.29..7.92 rows=1 width=40) (actual time=0.004..0.004 rows=1 loops=21)
+                          Index Cond: (id = i.project_id)
+                          Buffers: shared hit=63
+        ->  Memoize  (cost=0.30..7.93 rows=1 width=41) (actual time=0.004..0.004 rows=1 loops=21)
+              Cache Key: i.professional_id
+              Cache Mode: logical
+              Hits: 0  Misses: 21  Evictions: 0  Overflows: 0  Memory Usage: 4kB
+              Buffers: shared hit=63
+              ->  Index Scan using professionals_pkey on professionals pr  (cost=0.29..7.92 rows=1 width=41) (actual time=0.003..0.003 rows=1 loops=21)
+                    Index Cond: (id = i.professional_id)
+                    Buffers: shared hit=63
+  ->  Index Scan using files_pkey on files f  (cost=0.29..8.31 rows=1 width=571) (actual time=0.003..0.003 rows=1 loops=21)
+        Index Cond: (id = i.file_id)
+        Buffers: shared hit=63
+  SubPlan 1
+    ->  Limit  (cost=0.00..995.16 rows=1 width=16) (actual time=0.000..0.000 rows=0 loops=21)
+          ->  Result  (cost=0.00..995.16 rows=1 width=16) (actual time=0.000..0.000 rows=0 loops=21)
+                One-Time Filter: (i.pair_key IS NOT NULL)
+                ->  Seq Scan on portfolio_images p2  (cost=0.00..995.16 rows=1 width=16) (never executed)
+                      Filter: ((id <> i.idea_id) AND (pair_key = i.pair_key))
+  SubPlan 2
+    ->  Aggregate  (cost=5.45..5.46 rows=1 width=32) (actual time=0.006..0.006 rows=1 loops=21)
+          Buffers: shared hit=52
+          ->  Sort  (cost=5.43..5.44 rows=1 width=26) (actual time=0.005..0.005 rows=0 loops=21)
+                Sort Key: st.sort_order, st.name
+                Sort Method: quicksort  Memory: 25kB
+                Buffers: shared hit=52
+                ->  Nested Loop  (cost=0.28..5.42 rows=1 width=26) (actual time=0.004..0.004 rows=0 loops=21)
+                      Join Filter: (ps.style_id = st.id)
+                      Rows Removed by Join Filter: 1
+                      Buffers: shared hit=52
+                      ->  Index Only Scan using portfolio_project_styles_pkey on portfolio_project_styles ps  (cost=0.28..4.30 rows=1 width=16) (actual time=0.002..0.002 rows=0 loops=21)
+                            Index Cond: (project_id = i.project_id)
+                            Heap Fetches: 0
+                            Buffers: shared hit=43
+                      ->  Seq Scan on styles st  (cost=0.00..1.06 rows=5 width=42) (actual time=0.002..0.002 rows=3 loops=9)
+                            Filter: (status = 'active'::style_status)
+                            Buffers: shared hit=9
+Planning:
+  Buffers: shared hit=184
+Planning Time: 3.016 ms
+Execution Time: 199.659 ms
+
+=== feed page 1, guest, studio_category=living-rooms
+Nested Loop  (cost=38538.94..59939.15 rows=21 width=370) (actual time=120.218..120.694 rows=21 loops=1)
+  Buffers: shared hit=5758
+  ->  Nested Loop  (cost=38538.65..38751.36 rows=21 width=194) (actual time=120.171..120.353 rows=21 loops=1)
+        Buffers: shared hit=5646
+        ->  Nested Loop  (cost=38538.35..38592.03 rows=21 width=169) (actual time=120.162..120.255 rows=21 loops=1)
+              Buffers: shared hit=5583
+              ->  Limit  (cost=38538.06..38538.11 rows=21 width=198) (actual time=120.141..120.150 rows=21 loops=1)
+                    Buffers: shared hit=5520
+                    ->  Sort  (cost=38538.06..38538.28 rows=88 width=198) (actual time=120.140..120.147 rows=21 loops=1)
+                          Sort Key: ((row_number() OVER (?) = 1)) DESC, (max(pp_1.published_at) OVER (?)) DESC, pp_1.published_at DESC, pi.id DESC
+                          Sort Method: top-N heapsort  Memory: 29kB
+                          Buffers: shared hit=5520
+                          ->  WindowAgg  (cost=37431.25..38534.81 rows=88 width=198) (actual time=119.998..120.046 rows=200 loops=1)
+                                Buffers: shared hit=5520
+                                ->  Hash Semi Join  (cost=37431.25..38533.71 rows=88 width=137) (actual time=102.384..119.951 rows=200 loops=1)
+                                      Hash Cond: (pi.id = sd.portfolio_image_id)
+                                      Buffers: shared hit=5520
+                                      ->  WindowAgg  (cost=37203.27..37978.50 rows=25841 width=191) (actual time=102.150..116.476 rows=34944 loops=1)
+                                            Buffers: shared hit=5461
+                                            ->  Sort  (cost=37203.27..37267.87 rows=25841 width=145) (actual time=102.146..103.710 rows=34944 loops=1)
+                                                  Sort Key: pi.project_id, ((pi.id = pp_1.cover_image_id)) DESC, pi.sort_order, pi.id
+                                                  Sort Method: quicksort  Memory: 5489kB
+                                                  Buffers: shared hit=5461
+                                                  ->  WindowAgg  (cost=34792.64..35309.46 rows=25841 width=145) (actual time=73.127..88.595 rows=34944 loops=1)
+                                                        Buffers: shared hit=5461
+                                                        ->  Sort  (cost=34792.64..34857.24 rows=25841 width=137) (actual time=73.117..74.704 rows=34944 loops=1)
+                                                              Sort Key: pp_1.professional_id
+                                                              Sort Method: quicksort  Memory: 5296kB
+                                                              Buffers: shared hit=5461
+                                                              ->  Hash Join  (cost=31606.22..32898.83 rows=25841 width=137) (actual time=25.654..61.313 rows=34944 loops=1)
+                                                                    Hash Cond: (pr_1.user_id = u.id)
+                                                                    Buffers: shared hit=5461
+                                                                    ->  Hash Join  (cost=31189.21..32349.34 rows=25844 width=168) (actual time=23.597..52.394 rows=34944 loops=1)
+                                                                          Hash Cond: (pi.file_id = f_1.id)
+                                                                          Join Filter: ((f_1.source_kind = 'user_upload'::text) OR (pr_1.is_sample AND (f_1.source_kind = 'tatva_owned'::text)))
+                                                                          Buffers: shared hit=5299
+                                                                          ->  Hash Join  (cost=26511.50..27602.82 rows=26208 width=169) (actual time=8.871..28.028 rows=34944 loops=1)
+                                                                                Hash Cond: (pp_1.professional_id = pr_1.id)
+                                                                                Buffers: shared hit=1596
+                                                                                ->  Hash Join  (cost=1006.00..2005.56 rows=34944 width=152) (actual time=3.927..15.901 rows=34944 loops=1)
+                                                                                      Hash Cond: (pi.project_id = pp_1.id)
+                                                                                      Buffers: shared hit=1227
+                                                                                      ->  Seq Scan on portfolio_images pi  (cost=0.00..907.80 rows=34944 width=108) (actual time=0.011..4.641 rows=34944 loops=1)
+                                                                                            Filter: ((moderation_hidden_at IS NULL) AND (ideas_excluded_at IS NULL) AND ((pair_role IS NULL) OR (pair_role = 'after'::image_pair_role)))
+                                                                                            Buffers: shared hit=471
+                                                                                      ->  Hash  (cost=881.00..881.00 rows=10000 width=60) (actual time=3.902..3.902 rows=10000 loops=1)
+                                                                                            Buckets: 16384  Batches: 1  Memory Usage: 910kB
+                                                                                            Buffers: shared hit=756
+                                                                                            ->  Seq Scan on portfolio_projects pp_1  (cost=0.00..881.00 rows=10000 width=60) (actual time=0.032..2.633 rows=10000 loops=1)
+                                                                                                  Filter: ((deleted_at IS NULL) AND (moderation_hidden_at IS NULL) AND (published_at IS NOT NULL) AND show_in_ideas AND (NOT ai_edited) AND (status = 'published'::portfolio_status))
+                                                                                                  Buffers: shared hit=756
+                                                                                ->  Hash  (cost=25411.75..25411.75 rows=7500 width=33) (actual time=4.936..4.937 rows=10000 loops=1)
+                                                                                      Buckets: 16384 (originally 8192)  Batches: 1 (originally 1)  Memory Usage: 763kB
+                                                                                      Buffers: shared hit=369
+                                                                                      ->  Seq Scan on professionals pr_1  (cost=0.00..25411.75 rows=7500 width=33) (actual time=0.021..3.715 rows=10000 loops=1)
+                                                                                            Filter: ((deleted_at IS NULL) AND (verification_status = 'verified'::verification_status) AND ((hashed SubPlan 4) OR (hashed SubPlan 6)))
+                                                                                            Buffers: shared hit=369
+                                                                                            SubPlan 4
+                                                                                              ->  Seq Scan on categories vis_c  (cost=0.00..1.20 rows=15 width=16) (actual time=0.004..0.006 rows=15 loops=1)
+                                                                                                    Filter: (status = 'active'::category_status)
+                                                                                                    Rows Removed by Filter: 1
+                                                                                                    Buffers: shared hit=1
+                                                                                            SubPlan 6
+                                                                                              ->  Hash Join  (cost=0.01..1.28 rows=1 width=16) (never executed)
+                                                                                                    Hash Cond: (vis_c2.id = vis_pc.category_id)
+                                                                                                    ->  Seq Scan on categories vis_c2  (cost=0.00..1.20 rows=15 width=16) (never executed)
+                                                                                                          Filter: (status = 'active'::category_status)
+                                                                                                    ->  Hash  (cost=0.00..0.00 rows=1 width=32) (never executed)
+                                                                                                          ->  Seq Scan on professional_categories vis_pc  (cost=0.00..0.00 rows=1 width=32) (never executed)
+                                                                          ->  Hash  (cost=4234.66..4234.66 rows=35444 width=27) (actual time=14.716..14.717 rows=35444 loops=1)
+                                                                                Buckets: 65536  Batches: 1  Memory Usage: 2588kB
+                                                                                Buffers: shared hit=3703
+                                                                                ->  Seq Scan on files f_1  (cost=0.00..4234.66 rows=35444 width=27) (actual time=0.085..10.604 rows=35444 loops=1)
+                                                                                      Filter: (exif_stripped AND (deleted_at IS NULL) AND (scan_status = 'clean'::scan_status) AND (moderation_status = 'approved'::moderation_status))
+                                                                                      Buffers: shared hit=3703
+                                                                    ->  Hash  (cost=289.51..289.51 rows=10200 width=16) (actual time=2.052..2.052 rows=10200 loops=1)
+                                                                          Buckets: 16384  Batches: 1  Memory Usage: 607kB
+                                                                          Buffers: shared hit=162
+                                                                          ->  Seq Scan on users u  (cost=0.00..289.51 rows=10200 width=16) (actual time=0.003..1.249 rows=10200 loops=1)
+                                                                                Filter: (status = 'active'::user_status)
+                                                                                Rows Removed by Filter: 1
+                                                                                Buffers: shared hit=162
+                                      ->  Hash  (cost=226.61..226.61 rows=110 width=16) (actual time=0.212..0.213 rows=200 loops=1)
+                                            Buckets: 1024  Batches: 1  Memory Usage: 18kB
+                                            Buffers: shared hit=59
+                                            ->  Nested Loop  (cost=17.68..226.61 rows=110 width=16) (actual time=0.044..0.196 rows=200 loops=1)
+                                                  Buffers: shared hit=59
+                                                  ->  Seq Scan on studio_categories sc  (cost=0.00..1.15 rows=1 width=16) (actual time=0.005..0.008 rows=1 loops=1)
+                                                        Filter: ((status = 'active'::style_status) AND (slug = 'living-rooms'::citext))
+                                                        Rows Removed by Filter: 9
+                                                        Buffers: shared hit=1
+                                                  ->  Bitmap Heap Scan on studio_designs sd  (cost=17.68..224.36 rows=110 width=32) (actual time=0.037..0.171 rows=200 loops=1)
+                                                        Recheck Cond: ((sc.id = category_id) AND (published_at IS NOT NULL) AND (status = 'published'::studio_design_status))
+                                                        Filter: (source_kind = 'idea'::studio_source_kind)
+                                                        Rows Removed by Filter: 50
+                                                        Heap Blocks: exact=54
+                                                        Buffers: shared hit=58
+                                                        ->  Bitmap Index Scan on studio_designs_category_idx  (cost=0.00..17.66 rows=138 width=0) (actual time=0.025..0.025 rows=250 loops=1)
+                                                              Index Cond: ((category_id = sc.id) AND (published_at IS NOT NULL))
+                                                              Buffers: shared hit=4
+              ->  Memoize  (cost=0.30..7.93 rows=1 width=40) (actual time=0.004..0.004 rows=1 loops=21)
+                    Cache Key: pi.project_id
+                    Cache Mode: logical
+                    Hits: 0  Misses: 21  Evictions: 0  Overflows: 0  Memory Usage: 4kB
+                    Buffers: shared hit=63
+                    ->  Index Scan using portfolio_projects_pkey on portfolio_projects pp  (cost=0.29..7.92 rows=1 width=40) (actual time=0.003..0.003 rows=1 loops=21)
+                          Index Cond: (id = pi.project_id)
+                          Buffers: shared hit=63
+        ->  Memoize  (cost=0.30..7.93 rows=1 width=41) (actual time=0.004..0.004 rows=1 loops=21)
+              Cache Key: pp_1.professional_id
+              Cache Mode: logical
+              Hits: 0  Misses: 21  Evictions: 0  Overflows: 0  Memory Usage: 4kB
+              Buffers: shared hit=63
+              ->  Index Scan using professionals_pkey on professionals pr  (cost=0.29..7.92 rows=1 width=41) (actual time=0.004..0.004 rows=1 loops=21)
+                    Index Cond: (id = pp_1.professional_id)
+                    Buffers: shared hit=63
+  ->  Index Scan using files_pkey on files f  (cost=0.29..8.31 rows=1 width=571) (actual time=0.004..0.004 rows=1 loops=21)
+        Index Cond: (id = pi.file_id)
+        Buffers: shared hit=63
+  SubPlan 1
+    ->  Limit  (cost=0.00..995.16 rows=1 width=16) (actual time=0.000..0.000 rows=0 loops=21)
+          ->  Result  (cost=0.00..995.16 rows=1 width=16) (actual time=0.000..0.000 rows=0 loops=21)
+                One-Time Filter: (pi.pair_key IS NOT NULL)
+                ->  Seq Scan on portfolio_images p2  (cost=0.00..995.16 rows=1 width=16) (never executed)
+                      Filter: ((id <> pi.id) AND (pair_key = pi.pair_key))
+  SubPlan 2
+    ->  Aggregate  (cost=5.45..5.46 rows=1 width=32) (actual time=0.005..0.005 rows=1 loops=21)
+          Buffers: shared hit=49
+          ->  Sort  (cost=5.43..5.44 rows=1 width=26) (actual time=0.004..0.004 rows=0 loops=21)
+                Sort Key: st.sort_order, st.name
+                Sort Method: quicksort  Memory: 25kB
+                Buffers: shared hit=49
+                ->  Nested Loop  (cost=0.28..5.42 rows=1 width=26) (actual time=0.003..0.004 rows=0 loops=21)
+                      Join Filter: (ps.style_id = st.id)
+                      Rows Removed by Join Filter: 1
+                      Buffers: shared hit=49
+                      ->  Index Only Scan using portfolio_project_styles_pkey on portfolio_project_styles ps  (cost=0.28..4.30 rows=1 width=16) (actual time=0.002..0.002 rows=0 loops=21)
+                            Index Cond: (project_id = pi.project_id)
+                            Heap Fetches: 0
+                            Buffers: shared hit=43
+                      ->  Seq Scan on styles st  (cost=0.00..1.06 rows=5 width=42) (actual time=0.002..0.002 rows=3 loops=6)
+                            Filter: (status = 'active'::style_status)
+                            Buffers: shared hit=6
+Planning:
+  Buffers: shared hit=111
+Planning Time: 1.706 ms
+Execution Time: 122.603 ms
+
+=== feed page 3 (keyset after row 40), guest
+Nested Loop  (cost=39309.87..60710.08 rows=21 width=370) (actual time=150.105..150.537 rows=21 loops=1)
+  Buffers: shared hit=5700
+  ->  Nested Loop  (cost=39309.58..39522.28 rows=21 width=194) (actual time=150.063..150.223 rows=21 loops=1)
+        Buffers: shared hit=5587
+        ->  Nested Loop  (cost=39309.28..39362.96 rows=21 width=169) (actual time=150.049..150.138 rows=21 loops=1)
+              Buffers: shared hit=5524
+              ->  Limit  (cost=39308.99..39309.04 rows=21 width=198) (actual time=150.028..150.035 rows=21 loops=1)
+                    Buffers: shared hit=5461
+                    ->  Sort  (cost=39308.99..39330.52 rows=8614 width=198) (actual time=150.028..150.033 rows=21 loops=1)
+                          Sort Key: i.is_main DESC, i.pro_newest DESC, i.published_at DESC, i.idea_id DESC
+                          Sort Method: top-N heapsort  Memory: 30kB
+                          Buffers: shared hit=5461
+                          ->  Subquery Scan on i  (cost=37203.27..39076.74 rows=8614 width=198) (actual time=127.756..140.166 rows=34827 loops=1)
+                                Filter: (ROW(i.is_main, i.pro_newest, i.published_at, i.idea_id) < ROW(true, '2026-11-05 05:08:47.161+00'::timestamp with time zone, '2026-11-05 05:08:47.161+00'::timestamp with time zone, 'b3abd3f4-081e-4d43-ac15-900e550ac096'::uuid))
+                                Rows Removed by Filter: 117
+                                Buffers: shared hit=5461
+                                ->  WindowAgg  (cost=37203.27..38559.92 rows=25841 width=198) (actual time=127.754..134.710 rows=34944 loops=1)
+                                      Buffers: shared hit=5461
+                                      ->  Subquery Scan on i_1  (cost=37203.27..38236.91 rows=25841 width=137) (actual time=101.996..119.825 rows=34944 loops=1)
+                                            Buffers: shared hit=5461
+                                            ->  WindowAgg  (cost=37203.27..37978.50 rows=25841 width=191) (actual time=101.995..116.632 rows=34944 loops=1)
+                                                  Buffers: shared hit=5461
+                                                  ->  Sort  (cost=37203.27..37267.87 rows=25841 width=145) (actual time=101.991..103.583 rows=34944 loops=1)
+                                                        Sort Key: pi.project_id, ((pi.id = pp_1.cover_image_id)) DESC, pi.sort_order, pi.id
+                                                        Sort Method: quicksort  Memory: 5489kB
+                                                        Buffers: shared hit=5461
+                                                        ->  WindowAgg  (cost=34792.64..35309.46 rows=25841 width=145) (actual time=72.557..88.114 rows=34944 loops=1)
+                                                              Buffers: shared hit=5461
+                                                              ->  Sort  (cost=34792.64..34857.24 rows=25841 width=137) (actual time=72.548..74.099 rows=34944 loops=1)
+                                                                    Sort Key: pp_1.professional_id
+                                                                    Sort Method: quicksort  Memory: 5296kB
+                                                                    Buffers: shared hit=5461
+                                                                    ->  Hash Join  (cost=31606.22..32898.83 rows=25841 width=137) (actual time=25.657..61.240 rows=34944 loops=1)
+                                                                          Hash Cond: (pr_1.user_id = u.id)
+                                                                          Buffers: shared hit=5461
+                                                                          ->  Hash Join  (cost=31189.21..32349.34 rows=25844 width=168) (actual time=23.598..52.313 rows=34944 loops=1)
+                                                                                Hash Cond: (pi.file_id = f_1.id)
+                                                                                Join Filter: ((f_1.source_kind = 'user_upload'::text) OR (pr_1.is_sample AND (f_1.source_kind = 'tatva_owned'::text)))
+                                                                                Buffers: shared hit=5299
+                                                                                ->  Hash Join  (cost=26511.50..27602.82 rows=26208 width=169) (actual time=8.752..27.779 rows=34944 loops=1)
+                                                                                      Hash Cond: (pp_1.professional_id = pr_1.id)
+                                                                                      Buffers: shared hit=1596
+                                                                                      ->  Hash Join  (cost=1006.00..2005.56 rows=34944 width=152) (actual time=3.887..15.664 rows=34944 loops=1)
+                                                                                            Hash Cond: (pi.project_id = pp_1.id)
+                                                                                            Buffers: shared hit=1227
+                                                                                            ->  Seq Scan on portfolio_images pi  (cost=0.00..907.80 rows=34944 width=108) (actual time=0.011..4.590 rows=34944 loops=1)
+                                                                                                  Filter: ((moderation_hidden_at IS NULL) AND (ideas_excluded_at IS NULL) AND ((pair_role IS NULL) OR (pair_role = 'after'::image_pair_role)))
+                                                                                                  Buffers: shared hit=471
+                                                                                            ->  Hash  (cost=881.00..881.00 rows=10000 width=60) (actual time=3.866..3.866 rows=10000 loops=1)
+                                                                                                  Buckets: 16384  Batches: 1  Memory Usage: 910kB
+                                                                                                  Buffers: shared hit=756
+                                                                                                  ->  Seq Scan on portfolio_projects pp_1  (cost=0.00..881.00 rows=10000 width=60) (actual time=0.026..2.621 rows=10000 loops=1)
+                                                                                                        Filter: ((deleted_at IS NULL) AND (moderation_hidden_at IS NULL) AND (published_at IS NOT NULL) AND show_in_ideas AND (NOT ai_edited) AND (status = 'published'::portfolio_status))
+                                                                                                        Buffers: shared hit=756
+                                                                                      ->  Hash  (cost=25411.75..25411.75 rows=7500 width=33) (actual time=4.853..4.854 rows=10000 loops=1)
+                                                                                            Buckets: 16384 (originally 8192)  Batches: 1 (originally 1)  Memory Usage: 763kB
+                                                                                            Buffers: shared hit=369
+                                                                                            ->  Seq Scan on professionals pr_1  (cost=0.00..25411.75 rows=7500 width=33) (actual time=0.018..3.532 rows=10000 loops=1)
+                                                                                                  Filter: ((deleted_at IS NULL) AND (verification_status = 'verified'::verification_status) AND ((hashed SubPlan 4) OR (hashed SubPlan 6)))
+                                                                                                  Buffers: shared hit=369
+                                                                                                  SubPlan 4
+                                                                                                    ->  Seq Scan on categories vis_c  (cost=0.00..1.20 rows=15 width=16) (actual time=0.004..0.006 rows=15 loops=1)
+                                                                                                          Filter: (status = 'active'::category_status)
+                                                                                                          Rows Removed by Filter: 1
+                                                                                                          Buffers: shared hit=1
+                                                                                                  SubPlan 6
+                                                                                                    ->  Hash Join  (cost=0.01..1.28 rows=1 width=16) (never executed)
+                                                                                                          Hash Cond: (vis_c2.id = vis_pc.category_id)
+                                                                                                          ->  Seq Scan on categories vis_c2  (cost=0.00..1.20 rows=15 width=16) (never executed)
+                                                                                                                Filter: (status = 'active'::category_status)
+                                                                                                          ->  Hash  (cost=0.00..0.00 rows=1 width=32) (never executed)
+                                                                                                                ->  Seq Scan on professional_categories vis_pc  (cost=0.00..0.00 rows=1 width=32) (never executed)
+                                                                                ->  Hash  (cost=4234.66..4234.66 rows=35444 width=27) (actual time=14.837..14.837 rows=35444 loops=1)
+                                                                                      Buckets: 65536  Batches: 1  Memory Usage: 2588kB
+                                                                                      Buffers: shared hit=3703
+                                                                                      ->  Seq Scan on files f_1  (cost=0.00..4234.66 rows=35444 width=27) (actual time=0.079..10.794 rows=35444 loops=1)
+                                                                                            Filter: (exif_stripped AND (deleted_at IS NULL) AND (scan_status = 'clean'::scan_status) AND (moderation_status = 'approved'::moderation_status))
+                                                                                            Buffers: shared hit=3703
+                                                                          ->  Hash  (cost=289.51..289.51 rows=10200 width=16) (actual time=2.055..2.055 rows=10200 loops=1)
+                                                                                Buckets: 16384  Batches: 1  Memory Usage: 607kB
+                                                                                Buffers: shared hit=162
+                                                                                ->  Seq Scan on users u  (cost=0.00..289.51 rows=10200 width=16) (actual time=0.005..1.261 rows=10200 loops=1)
+                                                                                      Filter: (status = 'active'::user_status)
+                                                                                      Rows Removed by Filter: 1
+                                                                                      Buffers: shared hit=162
+              ->  Memoize  (cost=0.30..7.93 rows=1 width=40) (actual time=0.004..0.004 rows=1 loops=21)
+                    Cache Key: i.project_id
+                    Cache Mode: logical
+                    Hits: 0  Misses: 21  Evictions: 0  Overflows: 0  Memory Usage: 4kB
+                    Buffers: shared hit=63
+                    ->  Index Scan using portfolio_projects_pkey on portfolio_projects pp  (cost=0.29..7.92 rows=1 width=40) (actual time=0.004..0.004 rows=1 loops=21)
+                          Index Cond: (id = i.project_id)
+                          Buffers: shared hit=63
+        ->  Memoize  (cost=0.30..7.93 rows=1 width=41) (actual time=0.004..0.004 rows=1 loops=21)
+              Cache Key: i.professional_id
+              Cache Mode: logical
+              Hits: 0  Misses: 21  Evictions: 0  Overflows: 0  Memory Usage: 4kB
+              Buffers: shared hit=63
+              ->  Index Scan using professionals_pkey on professionals pr  (cost=0.29..7.92 rows=1 width=41) (actual time=0.003..0.003 rows=1 loops=21)
+                    Index Cond: (id = i.professional_id)
+                    Buffers: shared hit=63
+  ->  Index Scan using files_pkey on files f  (cost=0.29..8.31 rows=1 width=571) (actual time=0.003..0.003 rows=1 loops=21)
+        Index Cond: (id = i.file_id)
+        Buffers: shared hit=63
+  SubPlan 1
+    ->  Limit  (cost=0.00..995.16 rows=1 width=16) (actual time=0.000..0.000 rows=0 loops=21)
+          ->  Result  (cost=0.00..995.16 rows=1 width=16) (actual time=0.000..0.000 rows=0 loops=21)
+                One-Time Filter: (i.pair_key IS NOT NULL)
+                ->  Seq Scan on portfolio_images p2  (cost=0.00..995.16 rows=1 width=16) (never executed)
+                      Filter: ((id <> i.idea_id) AND (pair_key = i.pair_key))
+  SubPlan 2
+    ->  Aggregate  (cost=5.45..5.46 rows=1 width=32) (actual time=0.005..0.005 rows=1 loops=21)
+          Buffers: shared hit=50
+          ->  Sort  (cost=5.43..5.44 rows=1 width=26) (actual time=0.004..0.004 rows=0 loops=21)
+                Sort Key: st.sort_order, st.name
+                Sort Method: quicksort  Memory: 25kB
+                Buffers: shared hit=50
+                ->  Nested Loop  (cost=0.28..5.42 rows=1 width=26) (actual time=0.003..0.003 rows=0 loops=21)
+                      Join Filter: (ps.style_id = st.id)
+                      Rows Removed by Join Filter: 1
+                      Buffers: shared hit=50
+                      ->  Index Only Scan using portfolio_project_styles_pkey on portfolio_project_styles ps  (cost=0.28..4.30 rows=1 width=16) (actual time=0.002..0.002 rows=0 loops=21)
+                            Index Cond: (project_id = i.project_id)
+                            Heap Fetches: 0
+                            Buffers: shared hit=43
+                      ->  Seq Scan on styles st  (cost=0.00..1.06 rows=5 width=42) (actual time=0.002..0.002 rows=3 loops=7)
+                            Filter: (status = 'active'::style_status)
+                            Buffers: shared hit=7
+Planning:
+  Buffers: shared hit=85
+Planning Time: 1.520 ms
+Execution Time: 151.066 ms
+
+=== canvas design swap (designsForPhotosQuery, 21 photos)
+Hash Join  (cost=1.53..66.71 rows=17 width=171) (actual time=0.022..0.023 rows=0 loops=1)
+  Hash Cond: (d.category_id = c.id)
+  Buffers: shared hit=42
+  ->  Index Scan using studio_designs_image_uq on studio_designs d  (cost=0.28..65.31 rows=17 width=109) (actual time=0.022..0.022 rows=0 loops=1)
+        Index Cond: (portfolio_image_id = ANY ('{fc224e5f-d64f-4253-a7a8-100ea7b715fd,fa8fe630-7ca0-4300-88b5-6df26026cd19,f6060bb6-9556-4b21-a79a-c5c9f2787c8e,f5d8df4b-421f-47f4-9ede-2dd49ea0e56b,f12ff389-694e-48ec-97a5-ff175f9dc43a,f0f48cbe-995c-4fca-933b-2c5cccd804f2,e88bb97f-1c5c-4dad-9568-9b6094ccb66e,e06f1ff6-ade1-4d88-8345-91535d3cd38a,d91a02ea-c75a-4327-a85e-82d41512f415,c9c907bf-89a2-46bf-8069-6f050ec25cea,c98ea4d1-8862-40b9-ae73-758582c926e6,c096a940-f611-4928-ac8a-bacc692fcbbc,b0afdb24-7cb6-4e8f-9268-3986d95af6b7,8b307bb3-e7e0-4200-a324-81454d0fab9d,847ba6fa-bd04-4364-aca5-c0c3704c613e,73bb47c2-ed20-44fc-9b74-386ec4affc76,5f71eafc-ffbd-476f-8991-03612e9375d0,50344df2-9371-4abc-8c19-3ad6ce51164a,4ced5c3d-c7c7-45d9-892d-e39b6baaffed,4ce3ec69-4827-4feb-a137-e67ff23dc3d9,34b604cf-e675-43ab-ac45-a6ac6a043f8e}'::uuid[]))
+        Filter: ((published_at IS NOT NULL) AND (status = 'published'::studio_design_status) AND (source_kind = 'idea'::studio_source_kind))
+        Buffers: shared hit=42
+  ->  Hash  (cost=1.12..1.12 rows=10 width=41) (never executed)
+        ->  Seq Scan on studio_categories c  (cost=0.00..1.12 rows=10 width=41) (never executed)
+              Filter: (status = 'active'::style_status)
+Planning:
+  Buffers: shared hit=20
+Planning Time: 0.201 ms
+Execution Time: 0.035 ms
+

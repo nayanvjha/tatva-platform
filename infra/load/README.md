@@ -253,3 +253,151 @@ ms, 0 errors in every row.
 
 Met at 20 clients for every route. Guests only, so `community` never ran the saved check (0.02 ms on
 its own in the plan above).
+
+## Track C hardening baseline (TC14.1, 6 November 2026)
+
+Every built Studio and Canvas route (D-TC-105), guests and signed-in members, before any TC-14 fix.
+
+### Conditions
+
+- Local only. Machine `sysctl -n machdep.cpu.brand_string` = Apple M1, 8 cores, 8 GB; PostgreSQL 16.14
+  (Homebrew, `work_mem` 4MB by default, 8MB set per feed transaction by the service); Valkey on 6380
+  (database 15); one API process (`node dist/main.js`, `APP_ENV=local`, `LOG_LEVEL=warn`); Node 22.22.0.
+  k6 is not installed, so the node runners are used.
+- No `pnpm check`, `turbo run` or vitest ran in any worktree during a run (each run waited for
+  `pgrep -f "turbo run lint typecheck test"`, `pnpm check` and `vitest` to find nothing).
+- Each run: 60 s, closed loop (a client sends its next request when the last one answers), at 1, 5,
+  10 and 20 clients, run back to back with 5 s between runs, so the start load average below includes
+  the previous run's tail.
+- Throwaway database `tatva_tc14load` (dropped afterwards, Valkey database 15 flushed): migrate (to
+  0034), seed (001 to 026, settings 73), `seed-10k.sql`, `seed-10k-images.sql`, `seed-10k-search.sql`,
+  `seed-studio-find.sql`, `seed-studio-detail.sql`, then the new `seed-tc14.sql`.
+- Signed-in members: `--members 200` on every runner. `members.mjs` signs the 200 load members in
+  through the OTP path the api e2e harness uses (`POST /auth/otp/request`, then `/auth/otp/verify` with
+  the code the dev SMS sender issued), against a second API process on the same throwaway database
+  whose log is piped into the runner; codes and tokens stay in the runner's memory and are never
+  printed or written. Half of each runner's requests are a member's (the canvas runner: a third guest,
+  a third member, a third member with `prefs=2`); 5% of member requests add a "Not for me" POST and
+  DELETE pair (`hide_post`, `hide_delete`).
+
+### Seeded counts (this run)
+
+| Item | Count |
+|---|---|
+| Professionals, projects | 10,000 each |
+| Eligible ideas (photos) | 34,944 |
+| Published idea designs | 2,000 (10 active categories, 200 each) |
+| Library designs passing `library_designs_eligible` | 500: 5 channels (tatva_editorial, licensed_provider, professional, manufacturer, creator_direct) by 3 kinds (editorial 34, product_photo 33, designer_concept 33 per channel); none ai_concept |
+| Load members (homeowners) | 200 |
+| `studio_hidden` rows | 9,980 (5,997 ideas, 3,983 designs; 50 drawn per member, a few drawn twice) |
+| `user_interests` rows | 2,000 (5 materials and 5 colour families per member) plus 3 rooms and 3 styles each in `homeowner_profiles` |
+| Board items | 1,996 (one board each, 10 saved design photos) |
+
+### Assumptions, not measurements
+
+| Value | Who set it |
+|---|---|
+| 500 library designs, all published, spread evenly over channels, kinds, categories and rooms | Placeholder for the founder (TC14-Q1) |
+| 200 signed-in members, all homeowners | Placeholder for the founder (TC14-Q1) |
+| 50 hides per member, 30 ideas and 20 designs, drawn at random from the whole eligible set | Placeholder for the founder (TC14-Q1) |
+| Interests at the limits (3 rooms, 3 styles, 5 materials, 5 colour families) | Placeholder for the founder (TC14-Q1); the limits are `limits.interests` and MAX_PREFS |
+| One board of 10 saved photos per member | Set here so the community saved check runs; placeholder for the founder |
+| 20 clients as the target, closed loop, half the traffic signed in, 5% of member requests a hide pair | Placeholder for the founder (TC14-Q1); the 20-client budget is D-TC-06 |
+| The 10k professionals, photos, designs and tags of the earlier seeds | MB-4, MB-5, TC-2, TC-4b, TC-5b as recorded above |
+
+### Results (p50 / p95 in ms; 0 errors in every cell; local, Apple M1)
+
+Start load average (1 minute) and requests per second per run: canvas 2.0, 5.8, 7.8, 14.2 (7, 16,
+21, 21 rps); Ideas feed 15.0, 6.6, 6.2, 11.2 (7, 17, 21, 21); Ideas search 15.9, 6.5, 6.7, 10.1 (6,
+15, 20, 20); Studio feed 11.9, 5.2, 7.3, 8.0 (60, 124, 138, 109); Studio find 11.6, 5.5, 5.3, 6.8 (22,
+80, 110, 107); Studio detail 8.9, 3.6, 7.9, 22.5 (54, 102, 129, 127); library 15.9, 6.2, 6.8, 6.6 (33,
+76, 70, 92). Every level was reached.
+
+`GET /canvas/feed` (`canvas-feed-run.mjs`):
+
+| Viewer and request | 1 | 5 | 10 | 20 |
+|---|---|---|---|---|
+| Guest, page 1 | 139 / 158 | 273 / 297 | 426 / 501 | 782 / 1,031 |
+| Guest, page 3 | 143 / 155 | 281 / 321 | 440 / 507 | 807 / 1,039 |
+| Guest, studio_category | 117 / 150 | 230 / 253 | 363 / 435 | 779 / 1,103 |
+| Member (50 hides), page 1 | 168 / 191 | 348 / 382 | 553 / 635 | 960 / 1,193 |
+| Member, page 3 | 172 / 192 | 357 / 399 | 557 / 652 | 992 / 1,337 |
+| Member, studio_category | 120 / 155 | 241 / 272 | 375 / 448 | 911 / 1,134 |
+| Member prefs=2, page 1 | 185 / 202 | 378 / 405 | 601 / 700 | 1,246 / 1,469 |
+| Member prefs=2, page 3 | 186 / 195 | 381 / 410 | 616 / 718 | 1,232 / 1,464 |
+| Member prefs=2, studio_category | 148 / 159 | 294 / 319 | 460 / 537 | 1,180 / 1,380 |
+| `POST /ideas/:id/hide` | 59 / 66 | 113 / 122 | 178 / 221 | 447 / 795 |
+| `DELETE /ideas/:id/hide` | 58 / 65 | 113 / 128 | 180 / 220 | 450 / 610 |
+
+`GET /ideas` and detail (`ideas-run.mjs`):
+
+| Request | 1 | 5 | 10 | 20 |
+|---|---|---|---|---|
+| Page 1, guest / member | 136 / 141, 166 / 170 | 273 / 306, 339 / 382 | 434 / 512, 552 / 643 | 824 / 1,037, 1,074 / 1,319 |
+| Page 5, guest / member | 140 / 142, 170 / 172 | 281 / 311, 348 / 379 | 449 / 548, 569 / 650 | 847 / 1,080, 1,088 / 1,324 |
+| Room, guest / member | 118 / 127, 124 / 134 | 236 / 262, 248 / 280 | 381 / 462, 398 / 500 | 751 / 984, 945 / 1,199 |
+| Detail, guest / member | 116 / 120, 120 / 131 | 233 / 265, 238 / 267 | 376 / 448, 381 / 467 | 611 / 873, 826 / 1,045 |
+| Hide POST / DELETE | 57 / 59, 57 / 58 | 114 / 166, 114 / 121 | 183 / 209, 185 / 275 | 621 / 971, 645 / 868 |
+
+`POST /ideas/search` and related (`ideas-search-run.mjs`):
+
+| Request | 1 | 5 | 10 | 20 |
+|---|---|---|---|---|
+| Chip-only, guest / member | 119 / 122, 126 / 137 | 240 / 269, 247 / 275 | 339 / 402, 359 / 426 | 776 / 1,160, 1,007 / 1,418 |
+| Text, guest / member | 126 / 264, 132 / 274 | 258 / 530, 277 / 552 | 379 / 780, 400 / 793 | 869 / 1,366, 1,085 / 1,520 |
+| Mixed, guest / member | 129 / 174, 134 / 178 | 254 / 357, 267 / 368 | 371 / 507, 387 / 515 | 829 / 1,129, 1,014 / 1,375 |
+| Related, guest / member | 278 / 293, 294 / 319 | 580 / 641, 611 / 667 | 864 / 1,007, 901 / 1,063 | 996 / 1,255, 1,246 / 1,565 |
+
+Studio (`studio-run.mjs`, `studio-find-run.mjs`, `studio-detail-run.mjs`), guest / member:
+
+| Request | 1 | 5 | 10 | 20 |
+|---|---|---|---|---|
+| `GET /studio/designs` page 1 | 14 / 16, 17 / 19 | 30 / 44, 39 / 56 | 56 / 84, 74 / 107 | 106 / 274, 147 / 380 |
+| Page 2 | 13 / 15, 16 / 18 | 29 / 41, 37 / 52 | 56 / 81, 73 / 104 | 104 / 350, 144 / 346 |
+| Category | 14 / 16, 17 / 20 | 31 / 47, 39 / 59 | 62 / 95, 78 / 115 | 133 / 368, 172 / 443 |
+| Detail | 17 / 19, 21 / 24 | 41 / 57, 48 / 68 | 71 / 106, 85 / 118 | 143 / 347, 180 / 445 |
+| Find chips | 41 / 73, 52 / 95 | 45 / 84, 70 / 111 | 72 / 118, 102 / 165 | 159 / 236, 211 / 312 |
+| Find text | 33 / 111, 62 / 118 | 49 / 164, 89 / 175 | 77 / 259, 125 / 267 | 170 / 358, 244 / 405 |
+| Find facet | 35 / 76, 57 / 98 | 51 / 73, 85 / 121 | 77 / 105, 118 / 173 | 176 / 226, 247 / 319 |
+| Find people | 65 / 142, 74 / 146 | 76 / 160, 104 / 189 | 104 / 223, 145 / 277 | 153 / 298, 221 / 364 |
+| `POST /studio/search` | 60 / 80, 61 / 101 | 70 / 120, 90 / 131 | 68 / 164, 100 / 183 | 160 / 238, 195 / 268 |
+| Suggest | 2 / 2, 2 / 4 | 2 / 5, 3 / 8 | 4 / 10, 6 / 17 | 4 / 11, 29 / 63 |
+| `GET /studio/feed?category=` | 24 / 45, 28 / 56 | 37 / 54, 44 / 70 | 60 / 83, 70 / 93 | 180 / 230, 218 / 275 |
+| Attribution | 9 / 10, 10 / 12 | 22 / 38, 24 / 39 | 36 / 64, 41 / 68 | 96 / 148, 131 / 196 |
+| Community (saved check for members) | 8 / 10, 10 / 12 | 20 / 32, 24 / 40 | 32 / 56, 40 / 71 | 62 / 104, 130 / 194 |
+| Same-maker | 43 / 48, 26 / 31 | 105 / 154, 61 / 93 | 181 / 243, 97 / 143 | 246 / 354, 188 / 275 |
+| Same-maker, busiest maker | 49 / 53, 33 / 39 | 119 / 171, 79 / 103 | 215 / 306, 126 / 182 | 282 / 383, 233 / 332 |
+| Design hide POST / DELETE (detail run) | 14 / 19, 10 / 12 | 26 / 47, 24 / 39 | 40 / 64, 40 / 66 | 133 / 221, 134 / 232 |
+
+Library designs (`library-run.mjs`), guest / member:
+
+| Request | 1 | 5 | 10 | 20 |
+|---|---|---|---|---|
+| `GET /studio/library-designs/:id` | 21 / 22, 25 / 27 | 45 / 51, 54 / 61 | 90 / 143, 103 / 160 | 194 / 236, 227 / 291 |
+| Library attribution | 11 / 13, 12 / 14 | 23 / 26, 25 / 30 | 45 / 78, 48 / 95 | 83 / 119, 113 / 153 |
+| `GET /studio/feed` (mixed) page 1 | 41 / 44, 58 / 62 | 85 / 95, 123 / 135 | 181 / 300, 259 / 392 | 236 / 302, 335 / 411 |
+| `GET /studio/feed?category=` | 22 / 25, 27 / 30 | 47 / 55, 57 / 65 | 98 / 186, 120 / 207 | 200 / 257, 237 / 294 |
+| `POST /studio/find` (library branch) | 42 / 45, 57 / 61 | 87 / 98, 121 / 136 | 185 / 300, 252 / 378 | 247 / 307, 333 / 399 |
+| Library design hide POST / DELETE | 13 / 14, 13 / 14 | 27 / 32, 26 / 32 | 64 / 109, 59 / 108 | 138 / 181, 142 / 183 |
+
+The first library 20-client run failed to start (the sign-in API from the 10-client run had not
+released its port); `members.mjs` now waits for the sign-in API to exit, and the 20-client level was
+run again on its own (start load average 6.6).
+
+### Misses at 20 clients (budget p95 500 ms, D-TC-06) and their slowest plans
+
+Every Studio, library and detail sub-route meets the budget at 20 clients, members included (worst:
+`GET /studio/designs?category=` for members 443 ms, mixed feed for members 411 ms). The misses are
+all on the Ideas order:
+
+| Route | p95 at 20 (guest, member) | Misses from | Slowest plan |
+|---|---|---|---|
+| `GET /canvas/feed` (every viewer and request) | 1,031 to 1,469 | 10 clients for members (635 to 718), 20 for guests | `explain-canvas-feed.txt`: the `ideas` view's two windows over all 34,944 eligible photos before the page is cut: 148 ms guest, 180 ms with 50 hides, 200 ms with prefs=2; no sort spills (quicksort in memory, 5.5 MB) |
+| `GET /ideas` page 1, page 5, room | 984 to 1,324 | 10 clients for members, 20 for guests | The same plan (`feedQuery` is shared) |
+| `GET /ideas/:id` | 873, 1,045 | 20 | `detailQuery` reads the whole `ideas` view for one project (`explain-ideas.txt`, MB-4) |
+| `POST`/`DELETE /ideas/:id/hide` | 610 to 971 | 20 | The visibility check `seedVisibleQuery` reads `ideas` (the windows) for one photo |
+| `POST /ideas/search` chip, text, mixed | 1,129 to 1,520 | 5 clients for text (530), 10 for mixed, 20 for chip | `explain-search.txt` (MB-5): the windows plus the text match |
+| `GET /ideas/:id/related` | 1,255, 1,565 | 5 clients (641) | `explain-search.txt`: the windows, evaluated for the seed row and the candidates |
+
+`explain-canvas-feed.txt` holds the plans: `node infra/load/explain-canvas-feed.mjs <DATABASE_URL>`
+compiles the shipped SQL from `apps/api/dist` with the service's `work_mem`.
