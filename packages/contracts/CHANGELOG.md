@@ -724,3 +724,26 @@ Scene v2 and editor P1 (TB-8; D-TB-55 to D-TB-67). Version set at merge (next fr
 - Header: `HEADER.sceneVersions` = `x-tatva-scene-versions` (D-TB-56).
 - Unchanged (D-TB-56): `DesignScene`, `DesignRoom`, `DesignProject`, `SaveDesignScene`,
   `AdaptCandidate`, `AdaptResult`, `SharedDesign`, `BenchOption` and every other existing shape.
+
+## Unreleased (track B, part 9)
+
+Design assistant on the fake adapter (TB-9; D-TB-68 to D-TB-83). Version set at merge (D-TB-83).
+
+- TB9.1 (6 November 2026): new shapes only, no route yet. New module `assistant.ts`:
+  `BriefWeights` (storage, seating, circulation, light, privacy, work; whole numbers 0 to 3;
+  `BRIEF_WEIGHT_KEYS`, `DEFAULT_BRIEF_WEIGHTS` all 1), `BedSize`, `BriefWants`, `ToldLengthAbout`,
+  `LengthArg` (`{ quote, from: "member" }`, no number field), `ToldLength` (a `Measurement` that
+  must be `typed_by_user` and `estimated`), `AssistantBrief`, `ToldLengthPatch`, `BriefPatch`,
+  `AssistantIntent`, `AssistantAsk`, `AssistantStep` (the model's typed answer: reply, optional
+  ask, brief patch, intent; no coordinate or size field at any depth, AC-05), `AssistantNumber`,
+  `BriefConflictKind`, `BriefConflict` (rule id and the numbers the engine computed),
+  `AssistantToolName` and `AssistantToolCall` (eight tools; no approve, save or move tool),
+  `AssistantState`, `AssistantBlockReason`, `AssistantTurn`, `ASSISTANT_MAX_TURNS` (40),
+  `AssistantSession`, `AssistantTurnRequest` (`text` 1 to 1,000, `client_turn_id` uuid),
+  `AssistantTurnResult`, `AssistantLayoutsRequest` (`anyway?`) and `AssistantLayoutsResult`
+  (`AdaptResultV2` plus `weights`, `conflicts`, `anyway`). Every shape is strict.
+- AI: `AiCapability` gains `design_assistant` (D-TB-68); `AiCapabilitiesSetting` gains an optional
+  `design_assistant` key (missing reads as off, so stored settings stay valid);
+  `AdminAiSettings.paused_capabilities` allows 8 entries (was 7).
+- Unchanged (D-FO-06): `AiCapabilityLive`, `AiStatus` (`GET /ai/status`), `AdaptResult`,
+  `AdaptResultV2` and every other existing response shape.

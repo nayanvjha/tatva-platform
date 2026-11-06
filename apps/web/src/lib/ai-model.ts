@@ -17,7 +17,7 @@ import type { Tone } from '@/components/ui/Status';
  * list show. Provenance is always visible; the output never is without an access reason.
  */
 
-/** The seven capabilities in staff words (the four live ones first, OD-02). */
+/** The capabilities in staff words (the four live ones first, OD-02; TB-9 adds the assistant). */
 export const CAPABILITY_LABEL: Readonly<Record<AiCapability, string>> = {
   room_analysis: 'Room analysis',
   room_redesign: 'Room redesign',
@@ -26,6 +26,7 @@ export const CAPABILITY_LABEL: Readonly<Record<AiCapability, string>> = {
   pro_brief: 'Professional brief',
   boq_draft: 'BOQ draft',
   client_update: 'Client update',
+  design_assistant: 'Design assistant',
 };
 
 /** Run status pills: tone, icon and label, never colour alone. */

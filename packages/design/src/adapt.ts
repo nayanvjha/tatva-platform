@@ -1,6 +1,7 @@
 import type {
   AdaptCandidate,
   AdaptCandidateV2,
+  BriefWeights,
   DesignDna,
   DesignScene,
   DesignSceneAny,
@@ -19,6 +20,7 @@ import {
   polygonInsideRect,
   type Polygon,
 } from './geometry';
+import { weightsScore } from './brief';
 import { DEMO_LIBRARY, DEMO_MATERIALS } from './library';
 import { solidPolygons, wallSpan } from './outline';
 import { type RuleSet, rulesForScene } from './rules';
@@ -311,6 +313,14 @@ export interface AdaptOptions {
   dna?: DesignDna | null;
   rules?: RuleSet;
   library?: readonly LibraryItem[];
+  /**
+   * TB-9 (D-TB-76): the member's weights from the assistant brief. When given, candidates are
+   * ordered by `weightsScore` after the DNA signal has chosen the items (a stable sort, so ties keep
+   * the strategy order). Left out, the order is exactly as before.
+   */
+  weights?: BriefWeights | null;
+  /** People in the brief, for the seating part of the weighted score. */
+  people?: number | null;
 }
 
 function ranked(
@@ -341,9 +351,16 @@ export function adaptRoom(
 ): (AdaptCandidate | AdaptCandidateV2)[] {
   const rules = options.rules ?? rulesForScene(scene);
   // Each candidate scene is `{ ...scene, objects }`, so it keeps the input's version.
-  return adaptAny(scene, { ...options, rules }).filter(
+  const out = adaptAny(scene, { ...options, rules }).filter(
     (c) => !c.validation.findings.some((f) => f.rule_id === 'GEO-03'),
   ) as (AdaptCandidate | AdaptCandidateV2)[];
+  const weights = options.weights;
+  if (!weights) return out;
+  const scored = out.map((c) => ({
+    c,
+    score: weightsScore(c.scene, weights, options.people ?? null).score,
+  }));
+  return scored.sort((a, b) => b.score - a.score).map((s) => s.c);
 }
 
 type AnyCandidate = Omit<AdaptCandidate, 'scene'> & { scene: DesignSceneAny };

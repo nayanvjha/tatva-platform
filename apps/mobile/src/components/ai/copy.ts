@@ -567,6 +567,7 @@ export const CAPABILITY_NAME: Record<AiCapability, { title: string; noun: string
   pro_brief: { title: 'Client brief', noun: 'brief' },
   boq_draft: { title: 'Quotation', noun: 'quotation draft' },
   client_update: { title: 'Client update', noun: 'update' },
+  design_assistant: { title: 'Design assistant', noun: 'conversation' },
 };
 
 export const ACCOUNT_ROWS = {

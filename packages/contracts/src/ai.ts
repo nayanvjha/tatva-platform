@@ -25,6 +25,8 @@ export const AiCapability = z.enum([
   'pro_brief',
   'boq_draft',
   'client_update',
+  /** TB-9 (D-TB-68): the design assistant conversation. Its own switch, off by default. */
+  'design_assistant',
 ]);
 export type AiCapability = z.infer<typeof AiCapability>;
 
@@ -292,7 +294,7 @@ export type AdminAiRunList = z.infer<typeof AdminAiRunList>;
 export const AdminAiSettings = z
   .object({
     kill_switch: z.boolean().optional(),
-    paused_capabilities: z.array(AiCapability).max(7).optional(),
+    paused_capabilities: z.array(AiCapability).max(8).optional(),
     envelope_paise_month: z.number().int().min(0).nullable().optional(),
   })
   .strict()
@@ -522,6 +524,8 @@ export const AiCapabilitiesSetting = z
     design_brief: z.boolean(),
     room_redesign: z.boolean(),
     moodboard: z.boolean(),
+    /** TB-9 (D-TB-68): optional so stored settings stay valid; missing reads as off. */
+    design_assistant: z.boolean().optional(),
   })
   .strict();
 export type AiCapabilitiesSetting = z.infer<typeof AiCapabilitiesSetting>;
