@@ -705,7 +705,7 @@ sharing and own photos on boards are not in this Part (their founder gates are n
 - Unchanged (D-FO-06): `BoardDetail`, `SharedBoardDetail`, `BoardCard`, `FeedScope`,
   `CanvasPreferences` and every other existing response shape.
 
-## Unreleased (track B, part 8)
+## 0.51.0 (6 November 2026, scene v2 and editor P1, Track B TB-8; version set at merge, D-TB-67)
 
 Scene v2 and editor P1 (TB-8; D-TB-55 to D-TB-67). Version set at merge (next free after 0.50.0).
 
