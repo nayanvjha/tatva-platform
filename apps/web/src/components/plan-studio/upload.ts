@@ -10,6 +10,14 @@ export const ACCEPT = 'image/png,image/jpeg,application/pdf';
 /** Before calibration, one image pixel is taken as 10 mm (labelled "not scaled yet"). */
 export const UNCALIBRATED_MM_PER_PX = 10;
 
+/** Every PDF step gives up after 30 seconds with a clear message, never a spinner for ever. */
+function withTimeout<T>(p: Promise<T>, ms = 30_000): Promise<T> {
+  return Promise.race([
+    p,
+    new Promise<T>((_, reject) => setTimeout(() => reject(new Error('timeout')), ms)),
+  ]);
+}
+
 export interface LoadedPlanImage {
   url: string;
   width: number;
@@ -51,18 +59,22 @@ export async function loadPlanFile(
         'Only PNG, JPG and PDF files can be used. DWG or DXF files: save the drawing as a PDF first.',
     };
   if (kind === 'pdf') {
-    onStage('Reading the first page of the PDF');
+    onStage('Loading the PDF reader');
     try {
-      const pdfjs = await import('pdfjs-dist');
+      const pdfjs = await withTimeout(import('pdfjs-dist'));
       pdfjs.GlobalWorkerOptions.workerSrc = new URL(
         'pdfjs-dist/build/pdf.worker.min.mjs',
         import.meta.url,
       ).toString();
-      const doc = await pdfjs.getDocument({
-        data: new Uint8Array(await file.arrayBuffer()),
-        isEvalSupported: false,
-      }).promise;
-      const page = await doc.getPage(1);
+      onStage('Opening the PDF');
+      const doc = await withTimeout(
+        pdfjs.getDocument({
+          data: new Uint8Array(await file.arrayBuffer()),
+          isEvalSupported: false,
+        }).promise,
+      );
+      onStage('Drawing page 1');
+      const page = await withTimeout(doc.getPage(1));
       const base = page.getViewport({ scale: 1 });
       const scale = Math.min(4, 2_400 / Math.max(base.width, base.height));
       const vp = page.getViewport({ scale });
@@ -71,7 +83,10 @@ export async function loadPlanFile(
       canvas.height = Math.round(vp.height);
       const ctx = canvas.getContext('2d');
       if (!ctx) return { ok: false, reason: 'This browser could not draw the PDF page.' };
-      await page.render({ canvas, canvasContext: ctx, viewport: vp }).promise;
+      // Print intent draws without animation frames, so a background tab does not stall it.
+      await withTimeout(
+        page.render({ canvas, canvasContext: ctx, viewport: vp, intent: 'print' }).promise,
+      );
       const blob: Blob | null = await new Promise((r) => canvas.toBlob(r, 'image/png'));
       if (!blob) return { ok: false, reason: 'This browser could not draw the PDF page.' };
       const pages = doc.numPages;
