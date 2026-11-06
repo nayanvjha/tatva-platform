@@ -44,3 +44,21 @@ Prompt: community run order step 27 (`29-KNOWLEDGE-BASE/03_DESIGN_STUDIO/COMMUNI
 **Checks:** `pnpm format:check` on the new files; the runners were smoke-run at 2 clients first. No unit or e2e test touched in this phase (load tooling only, not in CI).
 
 **Data:** throwaway database `tatva_tc14load` only; kept for TC14.2 and TC14.3 and dropped at the end of the session with Valkey database 15 flushed. The `tatva` dev data, staging and production were not touched.
+
+## For phase TC14.2 (6 Nov 2026, fixes without a migration and the J-23 decision)
+
+**Changed (query shape only, D-TC-106 lever b; no response shape, no route, no migration):** `apps/api/src/modules/ideas/ideas.query.ts`:
+- `detailQuery` runs the `is_main` and position windows over the project's eligible photos only and reads `pro_newest` as one `max` over the professional's eligible photos (the view's own definitions, restricted to the partition they read). One statement 134 ms to 1.9 ms.
+- `seedVisibleQuery` (the visibility check of "Not for me" on ideas and of related) reads `ideas_eligible` by primary key. 63 ms to 0.06 ms.
+- `relatedQuery` reads its seed row from `ideas_eligible`, so the windows run once. 268 ms to 245 ms.
+- Same rows: the row hash of each statement is unchanged on the seed (`infra/load/explain-tc14-fixes.mjs`, `explain-tc14-fixes.txt`), and the frozen suites pass unchanged.
+
+**Levers tried and not applicable:** (a) no index applies (no plan shows a missing one); (c) no sort spills at 8MB; (d) no counters exist. The feed (`feedQuery`) has no shape change that keeps the answer: its order keys are windows over every eligible photo.
+
+**Re-timed at 10 and 20 clients** (`infra/load/README.md`, "TC14.2"): Ideas detail at 20 clients 873 to 316 ms p95 (guest), 1,045 to 448 ms (member), within budget; the Ideas hide pair 971 / 868 to 441 / 373 ms (within; 536 / 511 ms in the search run, where it queues behind search). Related, search, `GET /ideas` and the one feed still miss. Write cost: none.
+
+**J-23 decision (D-TC-106): TRIGGERED.** After levers (b) and (c), `GET /canvas/feed` page 1 is 970 ms p95 for guests and 1,281 ms for members at 20 clients, and `GET /ideas` page 1 is 768 and 1,007 ms, all over 500 ms. TC14.3 builds the feed order set; migration 0035 and seed 027 stay reserved and are used.
+
+**Not fixed here (F-5):** Ideas search and related still miss (search 953 to 1,356 ms, related 863 / 1,074 ms at 20 clients). Next lever MB-11 (stored sort keys for search, a cheaper related candidate set) under D-MB5-10; backlog C-BL-05.
+
+**Checks:** `ideas.e2e` (14), `ideas-search.e2e` (20), `ideas-search-eval.e2e` (41), `canvas-feed.e2e` (9), `member-controls-tc6a.e2e` (14) and `ideas.query.test` (4) pass unchanged; api typecheck and lint of `src/modules/ideas` clean; `pnpm format:check` on the changed files.

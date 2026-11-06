@@ -255,23 +255,34 @@ export function feedQuery(
  */
 export function detailQuery(id: string, viewer: string | null): SQL {
   const block = viewer ? sql`AND ${notBlocked(viewer)}` : sql``;
+  // TC14.2 (D-TC-106 lever b): the windows run over this project's eligible photos only and the
+  // professional's newest publication is one indexed max, instead of the \`ideas\` view ranking every
+  // eligible photo. Both are the view's own definitions (0028), restricted to the partition they
+  // read, so the row is the same.
   return sql`
     WITH proj AS (
-      SELECT i.*,
-             count(*) OVER (PARTITION BY i.project_id) AS position_count,
-             row_number() OVER (PARTITION BY i.project_id ORDER BY i.sort_order, i.idea_id) AS position_index
-        FROM ideas i
-       WHERE i.project_id = (SELECT pi0.project_id FROM portfolio_images pi0 WHERE pi0.id = ${id})
+      SELECT e.*,
+             (row_number() OVER (PARTITION BY e.project_id
+                                 ORDER BY e.is_cover DESC, e.sort_order, e.idea_id) = 1) AS is_main,
+             count(*) OVER (PARTITION BY e.project_id) AS position_count,
+             row_number() OVER (PARTITION BY e.project_id ORDER BY e.sort_order, e.idea_id) AS position_index
+        FROM ideas_eligible e
+       WHERE e.project_id = (SELECT pi0.project_id FROM portfolio_images pi0 WHERE pi0.id = ${id})
+    ), one AS (
+      SELECT p.*,
+             (SELECT max(x.published_at) FROM ideas_eligible x
+               WHERE x.professional_id = p.professional_id) AS pro_newest
+        FROM proj p WHERE p.idea_id = ${id}
     )
     SELECT ${IDEA_COLUMNS}, 1 AS total,
            c.id AS category_id_k, c.slug AS category_slug, c.name AS category_name,
            l.id AS locality_id_k, l.slug AS locality_slug, l.name AS locality_name,
            ff.dominant_colours, i.position_count, i.position_index
-      FROM proj i ${IDEA_JOINS}
+      FROM one i ${IDEA_JOINS}
       JOIN categories c ON c.id = i.category_id
       LEFT JOIN localities l ON l.id = i.locality_id
       LEFT JOIN file_features ff ON ff.file_id = i.file_id
-     WHERE i.idea_id = ${id} ${block}`;
+     WHERE TRUE ${block}`;
 }
 
 /**
@@ -333,7 +344,9 @@ export function searchQuery(
 /** The seed is an eligible idea the viewer may see (else related answers 404). */
 export function seedVisibleQuery(id: string, viewer: string | null): SQL {
   const block = viewer ? sql`AND ${notBlocked(viewer)}` : sql``;
-  return sql`SELECT 1 AS ok FROM ideas i WHERE i.idea_id = ${id} ${block}`;
+  // TC14.2: \`ideas_eligible\` holds exactly the rows of \`ideas\` (the view adds only the order
+  // windows), so the check reads one photo by primary key instead of ranking every eligible photo.
+  return sql`SELECT 1 AS ok FROM ideas_eligible i WHERE i.idea_id = ${id} ${block}`;
 }
 
 /**
@@ -350,7 +363,9 @@ export function relatedQuery(
 ): SQL {
   const block = viewer ? sql`AND ${notBlocked(viewer)} AND ${notHidden(viewer)}` : sql``;
   return sql`
-    WITH base AS (SELECT * FROM ideas WHERE idea_id = ${id}),
+    -- TC14.2: the seed's own row by primary key (no window column is read from it), so the
+    -- order windows are evaluated once, for the candidates, not a second time for the seed.
+    WITH base AS (SELECT * FROM ideas_eligible WHERE idea_id = ${id}),
     cand AS (
       SELECT i.*,
              CASE WHEN b.room_type IS NOT NULL AND i.room_type = b.room_type THEN 0

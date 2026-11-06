@@ -401,3 +401,55 @@ all on the Ideas order:
 
 `explain-canvas-feed.txt` holds the plans: `node infra/load/explain-canvas-feed.mjs <DATABASE_URL>`
 compiles the shipped SQL from `apps/api/dist` with the service's `work_mem`.
+
+## Track C hardening fixes without a migration (TC14.2, 6 November 2026)
+
+Same machine, database and runners as TC14.1; the API restarted on the TC14.2 build. Each run waited
+until no check ran in any worktree and the 1-minute load average was under 6 (a first re-run was
+discarded: another worktree's vitest started during it and the load average reached 54).
+
+Levers tried, in the order of D-TC-106, on every route over 500 ms p95 at 20 clients:
+
+1. (a) An index from `COMMUNITY_DATABASE_SCHEMA.md` section 5: none applies. No plan shows a missing
+   index; the cost is the windows of the `ideas` view (`explain-canvas-feed.txt`).
+2. (b) Query shape (`explain-tc14-fixes.mjs`, plans in `explain-tc14-fixes.txt`; the row hash is the
+   same before and after for every statement):
+   - `detailQuery` (`GET /ideas/:id`): the windows now run over the project's eligible photos only and
+     `pro_newest` is one indexed `max` over the professional's eligible photos, both the view's own
+     definitions restricted to the partition they read. 134 ms to 1.9 ms for one statement.
+   - `seedVisibleQuery` (the visibility check of "Not for me" on ideas, and of related): reads
+     `ideas_eligible` by primary key; `ideas` has exactly its rows. 63 ms to 0.06 ms.
+   - `relatedQuery`: the seed row from `ideas_eligible`, so the windows are evaluated once. 268 ms to
+     245 ms; the candidates still need the windows over every photo.
+   - The feed (`feedQuery`): no shape change keeps the answer. The order keys `is_main` and
+     `pro_newest` are windows over every eligible photo whatever the filter, and the page is already
+     cut before any join (D-MB4-08). Narrowing the sorted rows needs the view changed (a migration).
+3. (c) `work_mem`: no sort spills at 8MB in any feed plan (quicksort in memory, at most 5.9 MB), so
+   nothing to change.
+4. (d) Counters to columns: none exist (Phase 8); skipped.
+
+Re-timed (p50 / p95 ms, local, Apple M1, 60 s, 200 members; start load average 4.4 to 5.8):
+
+| Route | 10 clients before, after | 20 clients before, after |
+|---|---|---|
+| `GET /ideas/:id`, guest | 376 / 448, 12 / 19 | 611 / 873, 215 / 316 |
+| `GET /ideas/:id`, member | 381 / 467, 15 / 25 | 826 / 1,045, 313 / 448 |
+| `POST /ideas/:id/hide` (Ideas run) | 183 / 209, 9 / 22 | 621 / 971, 309 / 441 |
+| `DELETE /ideas/:id/hide` (Ideas run) | 185 / 275, 8 / 11 | 645 / 868, 273 / 373 |
+| `POST`/`DELETE /ideas/:id/hide` (canvas run) | 178 / 221, 180 / 220 ; 9 / 14, 8 / 10 | 447 / 795, 450 / 610 ; 248 / 421, 210 / 402 |
+| `POST`/`DELETE /ideas/:id/hide` (search run) | 167 / 207, 165 / 192 ; 9 / 21, 8 / 16 | 650 / 839, 632 / 903 ; 371 / 536, 374 / 511 |
+| `GET /ideas/:id/related`, guest | 864 / 1,007, 616 / 787 | 996 / 1,255, 665 / 863 |
+| `GET /ideas/:id/related`, member | 901 / 1,063, 664 / 1,150 | 1,246 / 1,565, 858 / 1,074 |
+| `GET /ideas` page 1, guest | 434 / 512, 338 / 772 | 824 / 1,037, 609 / 768 |
+| `GET /ideas` page 1, member | 552 / 643, 447 / 953 | 1,074 / 1,319, 785 / 1,007 |
+| `GET /canvas/feed` page 1, guest | 426 / 501, 325 / 369 | 782 / 1,031, 630 / 970 |
+| `GET /canvas/feed` page 1, member | 553 / 635, 429 / 496 | 960 / 1,193, 785 / 1,281 |
+| `GET /canvas/feed` page 1, prefs=2 | 601 / 700, 466 / 520 | 1,246 / 1,469, 947 / 1,371 |
+| `POST /ideas/search` text, guest | 379 / 780, 388 / 817 | 869 / 1,366, 755 / 1,165 |
+
+The detail and the hide pair now cost under 2 ms in the database; what is left at 20 clients is
+queueing behind the feed and search requests in the same closed-loop run (the hide pair is just over in
+the search run, 536 ms, and within in the other two). The feed rows are not changed by any TC14.2 code;
+their after column is the same query on a quieter machine. Write cost: none (no index, no column).
+J-23 is triggered: `GET /canvas/feed` and `GET /ideas` page 1 are still over 500 ms p95 at 20 clients
+after levers (b) and (c).
