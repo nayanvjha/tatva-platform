@@ -57,6 +57,7 @@ export function Button({
   accessibilityLabel,
   accessibilityHint,
   ref,
+  testID,
 }: {
   label: string;
   onPress: () => void;
@@ -76,6 +77,7 @@ export function Button({
   accessibilityHint?: string;
   /** For moving focus, e.g. a destructive dialog puts the first focus on Cancel. */
   ref?: Ref<View>;
+  testID?: string;
 }) {
   const inactive = disabled || loading;
   const fill = FILL[variant];
@@ -91,6 +93,7 @@ export function Button({
     <View style={[styles.wrap, fullWidth && styles.full]}>
       <Pressable
         ref={ref}
+        testID={testID}
         accessibilityRole="button"
         accessibilityLabel={accessibilityLabel ?? label}
         accessibilityHint={accessibilityHint ?? (disabled ? reason : undefined)}

@@ -16,6 +16,7 @@ import { designApi, shareLink, useLoad } from '@/lib/design';
 import { space } from '@/theme';
 import { CORNER_LABEL, DS, READINESS_LABEL, STATE_LABEL, saveErrorText } from './copy';
 import { Findings } from './Findings';
+import { LayoutCandidates } from './LayoutCandidates';
 import { PlanView } from './PlanView';
 import { RoomForm } from './RoomForm';
 
@@ -286,47 +287,12 @@ export function DesignProjectScreen({ id }: { id: string }) {
             />
           ) : null}
           {adapt ? (
-            <View style={styles.group} testID="candidates">
-              <Text variant="caption" tone="tertiary">
-                {DS.ruleBased}
-              </Text>
-              {adapt.candidates.map((c) => (
-                <Card key={c.strategy}>
-                  <Text variant="title3">{c.title}</Text>
-                  <Text variant="small" tone="secondary">
-                    {c.intent}
-                  </Text>
-                  <PlanView
-                    scene={c.scene}
-                    report={c.validation}
-                    interactive={false}
-                    maxHeight={260}
-                  />
-                  <Text variant="caption" tone="tertiary">
-                    {c.validation.errors} to fix · {c.validation.warnings} to check
-                    {c.unplaced.length
-                      ? ` · Could not fit: ${c.unplaced.join(', ').replace('_', ' ')}`
-                      : ''}
-                  </Text>
-                  <Disclosure title={DS.whyPieces}>
-                    {c.picks.map((p) => (
-                      <Text key={p.object_id} variant="caption" tone="secondary">
-                        {c.scene.objects.find((o) => o.id === p.object_id)?.label}:{' '}
-                        {p.signals.map((s) => s.reason).join('; ')}
-                      </Text>
-                    ))}
-                  </Disclosure>
-                  <Button
-                    label={DS.useLayout}
-                    size="md"
-                    loading={saving}
-                    onPress={() =>
-                      void saveScene(c.scene, () => router.push(`/design/${project.id}/edit`))
-                    }
-                  />
-                </Card>
-              ))}
-            </View>
+            <LayoutCandidates
+              candidates={adapt.candidates}
+              lead={DS.ruleBased}
+              saving={saving}
+              onUse={(c) => void saveScene(c, () => router.push(`/design/${project.id}/edit`))}
+            />
           ) : null}
 
           {project.validation ? (

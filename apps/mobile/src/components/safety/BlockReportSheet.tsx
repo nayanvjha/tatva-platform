@@ -51,6 +51,7 @@ export function BlockReportSheet({
   onReport,
   onBlock,
   onContactSupport,
+  promise = SHEET.promise,
 }: {
   visible: boolean;
   target: SafetyTarget;
@@ -64,6 +65,8 @@ export function BlockReportSheet({
   onBlock: () => Promise<BlockOutcome>;
   /** Present only when a support address exists (D-P3-27, C-25). */
   onContactSupport?: () => void;
+  /** The closing line; null hides it where there is no person behind the target (TB-9). */
+  promise?: string | null;
 }) {
   const first = target.first;
   const initial: Step = target.kind === 'user' ? 'choose' : 'report';
@@ -294,9 +297,11 @@ export function BlockReportSheet({
               {SHEET.staffMayRead}
             </Text>
           ) : null}
-          <Text variant="small" tone="secondary">
-            {SHEET.promise}
-          </Text>
+          {promise ? (
+            <Text variant="small" tone="secondary">
+              {promise}
+            </Text>
+          ) : null}
         </>
       )}
     </BottomSheet>
