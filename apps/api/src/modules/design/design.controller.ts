@@ -15,18 +15,21 @@ import {
   AdaptRequest,
   BenchRequest,
   CreateDesignProject,
-  SaveDesignScene,
+  SaveDesignSceneAny,
   ShareDesignRequest,
   ShareTokenParam,
   type AdaptResult,
+  type AdaptResultV2,
   type BenchProposal,
   type DesignLibrary,
   type DesignProject,
   type DesignProjectList,
+  type DesignProjectV2,
   type DesignStatus,
   type DesignVersionList,
   type ShareDesignResult,
   type SharedDesign,
+  type SharedDesignV2,
 } from '@tatva/contracts';
 import type { Response } from 'express';
 import { Access } from '../../common/access/access.decorator';
@@ -56,7 +59,8 @@ const L_DESIGN = {
 } as const;
 
 /**
- * AI design slice (26-AI-DESIGN-PLATFORM doc 03 §5). Fixed paths (`status`, `library`, `shared`)
+ * AI design slice (26-AI-DESIGN-PLATFORM doc 03 §5). Scenes on the wire follow
+ * `x-tatva-scene-versions` (TB-8, D-TB-56): v2 only for a client that lists 2, else v1. Fixed paths (`status`, `library`, `shared`)
  * are declared before `projects/:id`.
  */
 @Controller('design')
@@ -77,7 +81,9 @@ export class DesignController {
 
   @Get('shared/:token')
   @Access({ realm: 'app', auth: 'optional' })
-  shared(@Param('token', new ZodPipe(ShareTokenParam)) token: string): Promise<SharedDesign> {
+  shared(
+    @Param('token', new ZodPipe(ShareTokenParam)) token: string,
+  ): Promise<SharedDesign | SharedDesignV2> {
     return this.design.shared(token);
   }
 
@@ -95,7 +101,7 @@ export class DesignController {
     @Body(new ZodPipe(CreateDesignProject)) body: CreateDesignProject,
     @Headers('idempotency-key') key: string | undefined,
     @Res({ passthrough: true }) res: Response,
-  ): Promise<DesignProject> {
+  ): Promise<DesignProject | DesignProjectV2> {
     const result = await this.design.create(actor, body, key);
     res.status(result.status);
     if (result.replayed) res.setHeader('Idempotent-Replayed', 'true');
@@ -104,7 +110,10 @@ export class DesignController {
 
   @Get('projects/:id')
   @Access(READ)
-  get(@CurrentUser() actor: UserActor, @Param('id', uuid) id: string): Promise<DesignProject> {
+  get(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+  ): Promise<DesignProject | DesignProjectV2> {
     return this.design.get(actor, id);
   }
 
@@ -114,8 +123,8 @@ export class DesignController {
   save(
     @CurrentUser() actor: UserActor,
     @Param('id', uuid) id: string,
-    @Body(new ZodPipe(SaveDesignScene)) body: SaveDesignScene,
-  ): Promise<DesignProject> {
+    @Body(new ZodPipe(SaveDesignSceneAny)) body: SaveDesignSceneAny,
+  ): Promise<DesignProject | DesignProjectV2> {
     return this.design.save(actor, id, body);
   }
 
@@ -136,7 +145,7 @@ export class DesignController {
     @CurrentUser() actor: UserActor,
     @Param('id', uuid) id: string,
     @Body(new ZodPipe(AdaptRequest)) body: AdaptRequest,
-  ): Promise<AdaptResult> {
+  ): Promise<AdaptResult | AdaptResultV2> {
     return this.design.adapt(actor, id, body.idea_id);
   }
 

@@ -1,7 +1,9 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import {
+  type AdaptCandidate,
   type AdaptResult,
+  type AdaptResultV2,
   BenchProposal,
   type BenchRequest,
   type CreateDesignProject,
@@ -10,13 +12,18 @@ import {
   type DesignLibrary,
   type DesignProject,
   type DesignProjectList,
-  DesignScene,
+  type DesignProjectV2,
+  type DesignScene,
+  DesignSceneAny,
+  type DesignSceneV2,
   type DesignStatus,
   type DesignVersionList,
   type RoomType,
-  type SaveDesignScene,
+  type RuleOverride,
+  type SaveDesignSceneAny,
   type ShareDesignResult,
   type SharedDesign,
+  type SharedDesignV2,
   type ValidationReport,
   type DesignVisibility,
 } from '@tatva/contracts';
@@ -28,12 +35,17 @@ import {
   attributionLine,
   proposeBenchOptions,
   buildDesignDna,
+  downgradeScene,
   normaliseSceneStates,
+  overrideProblems,
+  upgradeScene,
+  usesV2Parts,
   validateScene,
 } from '@tatva/design';
 import type { DbHandle } from '@tatva/db';
 import { sql } from 'drizzle-orm';
 import type { UserActor } from '../../common/access/current-user.decorator';
+import { clientAcceptsSceneV2 } from '../../common/request-context';
 import { ApiError } from '../../common/errors/api-error';
 import { IdempotencyService } from '../../common/idempotency/idempotency.service';
 import { DB } from '../../infra/infra.module';
@@ -66,6 +78,40 @@ const FROM = sql`design_projects p
 
 const iso = (d: string | Date) => (d instanceof Date ? d : new Date(d)).toISOString();
 const hashToken = (token: string) => createHash('sha256').update(token).digest('hex');
+
+/** A stored scene, v1 or v2, read as v2 (D-TB-58: the upgrade is lossless). */
+const readScene = (raw: unknown): DesignSceneV2 => upgradeScene(DesignSceneAny.parse(raw));
+
+/** Same rule, same values, same reason: the override the member already saved. */
+function sameOverride(a: RuleOverride, b: RuleOverride): boolean {
+  const values = (o: RuleOverride) =>
+    JSON.stringify(Object.entries(o.values).sort(([x], [y]) => x.localeCompare(y)));
+  return a.rule_id === b.rule_id && a.reason === b.reason && values(a) === values(b);
+}
+
+/**
+ * The server stamps overrides (D-TB-61): one the previous version already held, unchanged, keeps
+ * its stored stamp; a new or changed one (or one without a stamp) is the caller's, now. A client
+ * can neither claim nor clear who overrode a rule.
+ */
+function stampOverrides(
+  scene: DesignSceneV2,
+  previous: readonly RuleOverride[],
+  me: string,
+  now: string,
+): DesignSceneV2 {
+  return {
+    ...scene,
+    rule_overrides: scene.rule_overrides.map((o) => {
+      const kept = previous.find((p) => sameOverride(p, o));
+      return {
+        ...o,
+        by_user_id: kept?.by_user_id ?? me,
+        at: kept?.by_user_id ? (kept.at ?? now) : now,
+      };
+    }),
+  };
+}
 
 /**
  * AI design slice (26-AI-DESIGN-PLATFORM doc 03): private room projects whose scene graph is
@@ -125,19 +171,25 @@ export class DesignService {
     };
   }
 
-  private toProject(row: ProjectRow): DesignProject {
-    return {
+  /**
+   * D-TB-56: a client that sends `x-tatva-scene-versions` with 2 gets the v2 scene; any other gets
+   * the v1 scene when nothing v2-only is used, else `scene: null` (the response shape is unchanged).
+   */
+  private toProject(row: ProjectRow): DesignProject | DesignProjectV2 {
+    const scene = row.current_version > 0 ? readScene(row.scene) : null;
+    const base = {
       id: row.id,
       title: row.title,
       room_type: row.room_type,
       visibility: row.visibility,
       version: row.current_version,
-      scene: row.current_version > 0 ? DesignScene.parse(row.scene) : null,
       validation: row.current_version > 0 ? row.validation : null,
       attribution: this.attribution(row),
       created_at: iso(row.created_at),
       updated_at: iso(row.updated_at),
     };
+    if (clientAcceptsSceneV2()) return { ...base, scene };
+    return { ...base, scene: scene ? downgradeScene(scene) : null };
   }
 
   // ---------------------------------------------------------------------------------------------
@@ -165,7 +217,7 @@ export class DesignService {
     };
   }
 
-  async get(actor: UserActor, id: string): Promise<DesignProject> {
+  async get(actor: UserActor, id: string): Promise<DesignProject | DesignProjectV2> {
     await this.assertOn();
     return this.toProject(await this.owned(this.db, actor.userId, id));
   }
@@ -193,7 +245,7 @@ export class DesignService {
     actor: UserActor,
     body: CreateDesignProject,
     key: string | undefined,
-  ): Promise<{ status: number; body: DesignProject; replayed: boolean }> {
+  ): Promise<{ status: number; body: DesignProject | DesignProjectV2; replayed: boolean }> {
     await this.assertOn();
     const me = actor.userId;
     const limits = await this.settings.get(SETTING.designLimits.key, SETTING.designLimits.schema);
@@ -235,14 +287,26 @@ export class DesignService {
 
   /**
    * Saves a new version. The scene is re-validated here; the stored report is the server's.
+   * A v1 save onto a latest scene that uses v2-only parts is 409 DESIGN_SCENE_NEWER (D-TB-57),
+   * checked before the version so a stale old app gets the error that explains it.
    * 409 DESIGN_VERSION_CONFLICT unless `base_version` is current (two devices editing at once).
+   * An override of a rule that is not an assumption is 422 DESIGN_OVERRIDE_NOT_ALLOWED (D-TB-61).
+   * Stored as v2 whatever was sent; overrides stamped by the server.
    */
-  async save(actor: UserActor, id: string, body: SaveDesignScene): Promise<DesignProject> {
+  async save(
+    actor: UserActor,
+    id: string,
+    body: SaveDesignSceneAny,
+  ): Promise<DesignProject | DesignProjectV2> {
     await this.assertOn();
     const me = actor.userId;
     const limits = await this.settings.get(SETTING.designLimits.key, SETTING.designLimits.schema);
     return this.db.transaction(async (tx) => {
       const row = await this.owned(tx, me, id, true);
+      const latest = row.current_version > 0 ? readScene(row.scene) : null;
+      if (body.scene.schema_version === 1 && latest && usesV2Parts(latest)) {
+        throw new ApiError('DESIGN_SCENE_NEWER', { current_version: row.current_version });
+      }
       if (row.current_version !== body.base_version) {
         throw new ApiError('DESIGN_VERSION_CONFLICT', { current_version: row.current_version });
       }
@@ -252,8 +316,20 @@ export class DesignService {
       if (row.current_version >= limits.versions_per_project) {
         throw new ApiError('DESIGN_LIMIT_REACHED', { limit: limits.versions_per_project });
       }
+      const refused = overrideProblems(body.scene);
+      if (refused.length) {
+        throw new ApiError('DESIGN_OVERRIDE_NOT_ALLOWED', {
+          rule_ids: refused.map((p) => p.rule_id),
+          problems: refused,
+        });
+      }
       // The state is the server's call too: recomputed from each source and its on-site confirmation (D-TB-03).
-      const scene = normaliseSceneStates(this.withOrigin(body.scene, row));
+      const scene = stampOverrides(
+        upgradeScene(normaliseSceneStates(this.withOrigin(body.scene, row))),
+        latest?.rule_overrides ?? [],
+        me,
+        new Date().toISOString(),
+      );
       const report = validateScene(scene);
       const version = row.current_version + 1;
       await tx.execute(sql`
@@ -268,7 +344,7 @@ export class DesignService {
   }
 
   /** The origin is the server's record: a client cannot claim or drop an attribution. */
-  private withOrigin(scene: DesignScene, row: ProjectRow): DesignScene {
+  private withOrigin<S extends DesignScene | DesignSceneV2>(scene: S, row: ProjectRow): S {
     const idea = row.source_idea_id;
     return {
       ...scene,
@@ -303,14 +379,23 @@ export class DesignService {
     actor: UserActor,
     id: string,
     ideaId: string | null | undefined,
-  ): Promise<AdaptResult> {
+  ): Promise<AdaptResult | AdaptResultV2> {
     await this.assertOn();
     const row = await this.owned(this.db, actor.userId, id);
     if (row.current_version === 0) throw new ApiError('DESIGN_ROOM_REQUIRED');
-    const scene = DesignScene.parse(row.scene);
+    const scene = readScene(row.scene);
     const source = ideaId ?? row.source_idea_id;
     const dna = source ? await this.dna(actor, source) : null;
-    return { method: ADAPT_METHOD, dna, candidates: adaptRoom({ ...scene, objects: [] }, { dna }) };
+    const candidates = adaptRoom({ ...scene, objects: [] }, { dna });
+    if (clientAcceptsSceneV2()) return { method: ADAPT_METHOD, dna, candidates };
+    // An older app reads v1 candidates only: a candidate whose scene cannot downgrade (an
+    // L-shaped room, a column, an override) is left out, so such a room answers none (D-TB-56).
+    const v1: AdaptCandidate[] = [];
+    for (const c of candidates) {
+      const down = downgradeScene(c.scene);
+      if (down) v1.push({ ...c, scene: down });
+    }
+    return { method: ADAPT_METHOD, dna, candidates: v1 };
   }
 
   /**
@@ -321,8 +406,7 @@ export class DesignService {
     await this.assertOn();
     const row = await this.owned(this.db, actor.userId, id);
     if (row.current_version === 0) throw new ApiError('DESIGN_ROOM_REQUIRED');
-    const scene = DesignScene.parse(row.scene);
-    const proposal = proposeBenchOptions(scene, body);
+    const proposal = proposeBenchOptions(readScene(row.scene), body);
     return BenchProposal.parse({ ...proposal, assumptions: { ...proposal.assumptions } });
   }
 
@@ -348,8 +432,12 @@ export class DesignService {
     });
   }
 
-  /** Link holders read the current version only: no owner identity, no history. */
-  async shared(token: string): Promise<SharedDesign> {
+  /**
+   * Link holders read the current version only: no owner identity, no history. A client that
+   * cannot read v2 asking for a scene with v2-only parts gets 409 DESIGN_SCENE_NEWER: the link
+   * is good, the app is too old (SharedDesign needs a scene, so there is no null to answer).
+   */
+  async shared(token: string): Promise<SharedDesign | SharedDesignV2> {
     await this.assertOn();
     const rows = (await this.db.execute(sql`
       SELECT ${COLUMNS} FROM ${FROM}
@@ -357,14 +445,18 @@ export class DesignService {
          AND p.deleted_at IS NULL AND p.current_version > 0`)) as unknown as ProjectRow[];
     const row = rows[0];
     if (!row) throw new ApiError('DESIGN_SHARE_NOT_FOUND');
-    return {
+    const scene = readScene(row.scene);
+    const base = {
       title: row.title,
       room_type: row.room_type,
-      scene: DesignScene.parse(row.scene),
       validation: row.validation!,
       attribution: this.attribution(row),
       updated_at: iso(row.updated_at),
     };
+    if (clientAcceptsSceneV2()) return { ...base, scene };
+    const v1 = downgradeScene(scene);
+    if (!v1) throw new ApiError('DESIGN_SCENE_NEWER');
+    return { ...base, scene: v1 };
   }
 
   async remove(actor: UserActor, id: string): Promise<void> {
