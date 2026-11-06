@@ -7,6 +7,7 @@ export * from './verification-facts';
 export * from './rooms';
 export * from './conversations';
 export * from './phone-in-text';
+export * from './text-screen';
 export * from './call-link';
 export * from './messaging-notifications';
 export * from './message-preview';
