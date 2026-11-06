@@ -533,6 +533,34 @@ describe('overrides with a reason (D-TB-61, 27/17 TC-16)', () => {
     expect(f[0]!.source).toContain('Reason: "xxx');
   });
 
+  it('sets, replaces and removes an override by command, undoably, assumption rules only', () => {
+    expect(() =>
+      applyCommand(bedroom(), { type: 'set_rule_override', override: bedOverride(400) }),
+    ).toThrow('version 2');
+    let h = startHistory(bedAt400());
+    h = run(h, {
+      type: 'set_rule_override',
+      override: { ...bedOverride(500), reason: '  The wall side is only for making the bed  ' },
+    });
+    expect(h.present.rule_overrides).toEqual([bedOverride(500)]);
+    h = run(h, { type: 'set_rule_override', override: bedOverride(400) });
+    expect(h.present.rule_overrides).toEqual([bedOverride(400)]);
+    expect(rule(validateScene(h.present), 'BED-01')).toEqual([]);
+    h = run(h, { type: 'remove_rule_override', rule_id: 'BED-01' });
+    expect(h.present.rule_overrides).toEqual([]);
+    h = undo(undo(undo(h)));
+    expect(h.present).toEqual(bedAt400());
+    const set = (o: RuleOverride) =>
+      applyCommand(bedAt400(), { type: 'set_rule_override', override: o });
+    expect(() => set({ ...bedOverride(1), rule_id: 'RM-01' })).toThrow('cannot be changed');
+    expect(() => set({ ...bedOverride(1), rule_id: 'GEO-01' })).toThrow('cannot be changed');
+    expect(() => set({ ...bedOverride(400), reason: 'too short' })).toThrow('10 to 300');
+    expect(() => set({ ...bedOverride(400), values: { value_mm: 1.5 } })).toThrow(CommandError);
+    expect(() =>
+      applyCommand(bedAt400(), { type: 'remove_rule_override', rule_id: 'BED-01' }),
+    ).toThrow(CommandError);
+  });
+
   it('refuses geometry, regulation and unknown overrides and ignores them', () => {
     const small = upgradeScene(bedroom({ w: 2_300, d: 3_800 }));
     const refused: RuleOverride[] = [

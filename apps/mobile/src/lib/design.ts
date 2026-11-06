@@ -1,19 +1,25 @@
 import {
+  AdaptCandidate,
   AdaptResult,
   BenchProposal,
   type BenchRequest,
   DesignLibrary,
   DesignProject,
   DesignProjectList,
+  DesignSceneAny,
   DesignStatus,
   DesignVersionList,
   ShareDesignResult,
   SharedDesign,
+  type AdaptResultV2,
   type CreateDesignProject,
-  type DesignScene,
+  type DesignProjectV2,
+  type DesignSceneV2,
   type DesignVisibility,
+  type SharedDesignV2,
 } from '@tatva/contracts';
 import { IdempotencyKeys } from '@tatva/core';
+import { upgradeScene } from '@tatva/design';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { z } from 'zod';
 import { api } from './api';
@@ -26,6 +32,23 @@ import { api } from './api';
  */
 
 const NoContent = z.undefined();
+
+// TB-8 (D-TB-56): the client sends `x-tatva-scene-versions: 1,2`, so the server answers v2. The
+// app still reads a v1 scene (a server before TB-8, or a stored row) and upgrades it on arrival, so
+// every screen works on v2 only. Each shape is the contract's own with the scene widened.
+const ProjectAny = z.object({ ...DesignProject.shape, scene: DesignSceneAny.nullable() }).strict();
+const AdaptAny = z
+  .object({
+    ...AdaptResult.shape,
+    candidates: z.array(z.object({ ...AdaptCandidate.shape, scene: DesignSceneAny }).strict()),
+  })
+  .strict();
+const SharedAny = z.object({ ...SharedDesign.shape, scene: DesignSceneAny }).strict();
+
+const toV2Project = (p: z.infer<typeof ProjectAny>): DesignProjectV2 => ({
+  ...p,
+  scene: p.scene ? upgradeScene(p.scene) : null,
+});
 const enc = encodeURIComponent;
 const createKeys = new IdempotencyKeys();
 
@@ -33,33 +56,50 @@ export const designApi = {
   status: () => api.request('/design/status', { schema: DesignStatus }),
   library: () => api.request('/design/library', { schema: DesignLibrary }),
   list: () => api.request('/design/projects', { schema: DesignProjectList, screenId: 'DS-01' }),
-  get: (id: string) => api.request(`/design/projects/${enc(id)}`, { schema: DesignProject }),
+  get: async (id: string) =>
+    toV2Project(await api.request(`/design/projects/${enc(id)}`, { schema: ProjectAny })),
   create: async (body: CreateDesignProject) => {
     const action = `design-create:${body.title}:${body.source_idea_id ?? ''}`;
     const created = await api.request('/design/projects', {
       method: 'POST',
       body,
-      schema: DesignProject,
+      schema: ProjectAny,
       idempotencyKey: createKeys.keyFor(action),
       screenId: 'DS-02',
     });
     createKeys.release(action);
-    return created;
+    return toV2Project(created);
   },
-  save: (id: string, baseVersion: number, scene: DesignScene) =>
-    api.request(`/design/projects/${enc(id)}/scene`, {
-      method: 'PUT',
-      body: { base_version: baseVersion, scene },
-      schema: DesignProject,
-    }),
+  /** Saves a v2 scene (`SaveDesignSceneAny`). Overrides go with `by_user_id` and `at` null; the
+   * server stamps them. 409 DESIGN_SCENE_NEWER and 422 DESIGN_OVERRIDE_NOT_ALLOWED come back as
+   * ApiError (see `saveErrorText`). */
+  save: async (id: string, baseVersion: number, scene: DesignSceneV2) =>
+    toV2Project(
+      await api.request(`/design/projects/${enc(id)}/scene`, {
+        method: 'PUT',
+        body: {
+          base_version: baseVersion,
+          scene: {
+            ...scene,
+            rule_overrides: scene.rule_overrides.map((o) => ({ ...o, by_user_id: null, at: null })),
+          },
+        },
+        schema: ProjectAny,
+      }),
+    ),
   versions: (id: string) =>
     api.request(`/design/projects/${enc(id)}/versions`, { schema: DesignVersionList }),
-  adapt: (id: string, ideaId?: string | null) =>
-    api.request(`/design/projects/${enc(id)}/adapt`, {
+  adapt: async (id: string, ideaId?: string | null): Promise<AdaptResultV2> => {
+    const out = await api.request(`/design/projects/${enc(id)}/adapt`, {
       method: 'POST',
       body: ideaId ? { idea_id: ideaId } : {},
-      schema: AdaptResult,
-    }),
+      schema: AdaptAny,
+    });
+    return {
+      ...out,
+      candidates: out.candidates.map((c) => ({ ...c, scene: upgradeScene(c.scene) })),
+    };
+  },
   /** TB-7 (D-TB-46): three bench options for one wall of the last saved plan; read only. */
   benchOptions: (id: string, body: BenchRequest) =>
     api.request(`/design/projects/${enc(id)}/bench-options`, {
@@ -74,7 +114,10 @@ export const designApi = {
       body: { visibility },
       schema: ShareDesignResult,
     }),
-  shared: (token: string) => api.request(`/design/shared/${enc(token)}`, { schema: SharedDesign }),
+  shared: async (token: string): Promise<SharedDesignV2> => {
+    const out = await api.request(`/design/shared/${enc(token)}`, { schema: SharedAny });
+    return { ...out, scene: upgradeScene(out.scene) };
+  },
   remove: (id: string) =>
     api.request(`/design/projects/${enc(id)}`, { method: 'DELETE', schema: NoContent }),
 };

@@ -1,6 +1,19 @@
-import type { DesignScene, SceneObject, ValidationReport } from '@tatva/contracts';
-import { doorSweep, footprint, libraryMaterial, pointInPolygon, windowZone } from '@tatva/design';
-import { useState } from 'react';
+import type { DesignSceneAny, SceneObject, ValidationReport } from '@tatva/contracts';
+import {
+  beamRect,
+  beamsOf,
+  columnRect,
+  columnsOf,
+  doorSweep,
+  footprint,
+  libraryMaterial,
+  notchRects,
+  pointInPolygon,
+  roomOutline,
+  servicesOf,
+  windowZone,
+} from '@tatva/design';
+import { useEffect, useState } from 'react';
 import {
   StyleSheet,
   View,
@@ -8,8 +21,23 @@ import {
   type LayoutChangeEvent,
   type ViewProps,
 } from 'react-native';
-import Svg, { G, Line, Path, Polygon, Rect, Text as SvgText } from 'react-native-svg';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import Svg, { Circle, G, Line, Path, Polygon, Rect, Text as SvgText } from 'react-native-svg';
 import { color, space } from '@/theme';
+import { Button } from '@/components/Button';
+import { DS, SERVICE_TAG } from './copy';
+import {
+  FIT_VIEW,
+  PinchPanTracker,
+  clearDims,
+  hatchLines,
+  mmLabel,
+  roomSideDims,
+  servicePointAt,
+  toContent,
+  type DimLine,
+  type PlanXf,
+} from './planGeometry';
 
 const PAD = 24;
 
@@ -31,25 +59,48 @@ function severityOf(report: ValidationReport | null, id: string): 'error' | 'war
  * their sweep, windows, the false ceiling band and every object footprint. Tap selects; dragging a
  * selected, unlocked object moves it, and the move is committed (snapped) on release. Colours of
  * objects come from their material swatch; the outline shows the worst finding on the object.
+ *
+ * TB-8: the outline follows the room's notches (hatched), a wall thickness is an outer band,
+ * columns are grey, beams dashed strips and service points labelled dots on their wall. Pinch
+ * zooms 1x to 4x and two fingers move the plan (D-TB-62); one finger still drags a piece, through
+ * the View responder, which a pinch or a two-finger pan cancels when it starts. Dimension lines
+ * (D-TB-63) show the room's sides and the selected piece's clear distances when `dimensions` is on.
  */
 export function PlanView({
   scene,
   report,
   selectedId,
+  selectedIds,
   onSelect,
   onMove,
   interactive = true,
   maxHeight,
+  dimensions = false,
+  canDrag = true,
+  zoomable = false,
 }: {
-  scene: DesignScene;
+  scene: DesignSceneAny;
   report: ValidationReport | null;
   selectedId?: string | null;
+  /** Select several (D-TB-64): every piece in the set is outlined as selected. */
+  selectedIds?: readonly string[];
   onSelect?: (id: string | null) => void;
   onMove?: (id: string, x: number, y: number) => void;
   interactive?: boolean;
   maxHeight?: number;
+  dimensions?: boolean;
+  /** False while selecting several: a tap toggles, nothing moves. */
+  canDrag?: boolean;
+  /** Pinch zoom, two-finger pan and a "Fit" button (the editor). The view is kept here so a
+   * pinch re-renders only the plan, not the whole editor (low-end Android). */
+  zoomable?: boolean;
 }) {
   const [width, setWidth] = useState(0);
+  const [view, setView] = useState<PlanXf>(FIT_VIEW);
+  const [track] = useState(() => new PinchPanTracker());
+  useEffect(() => {
+    track.sync(view);
+  }, [track, view]);
   const [drag, setDrag] = useState<{
     id: string;
     dx: number;
@@ -64,7 +115,11 @@ export function PlanView({
   const h = D * k + PAD * 2;
   const toPx = (p: Point) => ({ x: PAD + p.x * k, y: PAD + p.y * k });
 
-  const toMm = (x: number, y: number) => ({ x: (x - PAD) / k, y: (y - PAD) / k });
+  const toMm = (x: number, y: number) => {
+    const c = toContent(track.current(), x, y);
+    return { x: (c.x - PAD) / k, y: (c.y - PAD) / k };
+  };
+  const columns = columnsOf(scene);
   const hit = (x: number, y: number): SceneObject | undefined => {
     const p = toMm(x, y);
     const objs = [...scene.objects].reverse();
@@ -72,6 +127,13 @@ export function PlanView({
       objs.find((o) => !o.floor_layer && pointInPolygon(p, footprint(o))) ??
       objs.find((o) => pointInPolygon(p, footprint(o)))
     );
+  };
+  const hitColumn = (x: number, y: number) => {
+    const p = toMm(x, y);
+    return columns.find((c) => {
+      const r = columnRect(c);
+      return p.x >= r.minX && p.x <= r.maxX && p.y >= r.minY && p.y <= r.maxY;
+    });
   };
   // Touch handling with the View responder props: the drag in progress is state, set only in
   // the handlers, and the move is committed (the editor snaps it) on release.
@@ -81,8 +143,8 @@ export function PlanView({
         onResponderGrant: (e: GestureResponderEvent) => {
           const { locationX, locationY } = e.nativeEvent;
           const o = hit(locationX, locationY);
-          onSelect?.(o?.id ?? null);
-          if (o && !o.locked) {
+          onSelect?.(o?.id ?? hitColumn(locationX, locationY)?.id ?? null);
+          if (o && !o.locked && canDrag) {
             const p = toMm(locationX, locationY);
             setDrag({ id: o.id, dx: o.x_mm - p.x, dy: o.y_mm - p.y, x: o.x_mm, y: o.y_mm });
           } else setDrag(null);
@@ -105,163 +167,366 @@ export function PlanView({
       }
     : {};
 
+  // Pinch and two-finger pan (D-TB-62). Both apply their change since the last event to the
+  // current view, so they compose when they run together.
+  const boxH = width ? h : 0;
+  const canZoom = zoomable && interactive && width > 0;
+  const fit = view.s === 1 && view.tx === 0 && view.ty === 0;
+  const pinch = Gesture.Pinch()
+    .runOnJS(true)
+    .enabled(canZoom)
+    .onStart(() => track.startPinch())
+    .onUpdate((e) => setView(track.pinch(e.scale, e.focalX, e.focalY, width, boxH)));
+  const pan = Gesture.Pan()
+    .runOnJS(true)
+    .enabled(canZoom)
+    .minPointers(2)
+    .maxPointers(2)
+    .onStart(() => track.startPan())
+    .onUpdate((e) => setView(track.pan(e.translationX, e.translationY, width, boxH)));
+  const gesture = Gesture.Simultaneous(pinch, pan);
+
   const floor = libraryMaterial(scene.room.floor_material_id)?.swatch_hex ?? color.bgSubtle;
-  const poly = (pts: readonly Point[]) =>
-    pts
+  const outline = poly0(roomOutline(scene));
+  const thickness = scene.schema_version === 2 ? scene.room.wall_thickness_mm : null;
+  const selectedObj = scene.objects.find((o) => o.id === selectedId);
+  const dims: DimLine[] = dimensions
+    ? [...roomSideDims(scene), ...(selectedObj ? clearDims(scene, selectedObj) : [])]
+    : [];
+  const chosen = new Set(selectedIds ?? (selectedId ? [selectedId] : []));
+  function poly0(pts: readonly Point[]) {
+    return pts
       .map((p) => {
         const q = toPx(p);
         return `${q.x},${q.y}`;
       })
       .join(' ');
+  }
+  const poly = poly0;
   const objects = [...scene.objects].sort((a, b) => Number(b.floor_layer) - Number(a.floor_layer));
 
   return (
-    <View
-      style={[styles.box, { height: width ? h : space[80] * 3 }]}
-      onLayout={(e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width)}
-      {...handlers}
-      accessibilityLabel={`Plan of ${scene.room.name}, ${W} by ${D} millimetres, ${scene.objects.length} pieces`}
-      testID="plan-view"
-    >
-      {width ? (
-        <Svg width={width} height={h}>
-          <Rect x={PAD} y={PAD} width={W * k} height={D * k} fill={floor} />
-          {Array.from({ length: Math.floor(W / 500) }, (_, i) => (
-            <Line
-              key={`gx${i}`}
-              x1={PAD + (i + 1) * 500 * k}
-              y1={PAD}
-              x2={PAD + (i + 1) * 500 * k}
-              y2={PAD + D * k}
-              stroke={color.borderSubtle}
-              strokeWidth={0.5}
-            />
-          ))}
-          {Array.from({ length: Math.floor(D / 500) }, (_, i) => (
-            <Line
-              key={`gy${i}`}
-              x1={PAD}
-              y1={PAD + (i + 1) * 500 * k}
-              x2={PAD + W * k}
-              y2={PAD + (i + 1) * 500 * k}
-              stroke={color.borderSubtle}
-              strokeWidth={0.5}
-            />
-          ))}
-          {scene.ceiling.style !== 'none' && scene.ceiling.band_mm > 0 ? (
-            <Rect
-              x={PAD + scene.ceiling.band_mm * k}
-              y={PAD + scene.ceiling.band_mm * k}
-              width={Math.max(0, (W - 2 * scene.ceiling.band_mm) * k)}
-              height={Math.max(0, (D - 2 * scene.ceiling.band_mm) * k)}
-              rx={
-                scene.ceiling.style === 'rounded_corners' ? scene.ceiling.corner_radius_mm * k : 0
-              }
-              fill="none"
-              stroke={color.textTertiary}
-              strokeDasharray="4 4"
-              strokeWidth={1}
-            />
-          ) : null}
-          {objects.map((o) => {
-            const live = drag?.id === o.id ? { ...o, x_mm: drag.x, y_mm: drag.y } : o;
-            const pts = footprint(live);
-            const sev = severityOf(report, o.id);
-            const selected = o.id === selectedId;
-            const stroke = selected
-              ? color.actionPrimary
-              : sev === 'error'
-                ? color.dangerText
-                : sev === 'warning'
-                  ? color.warningText
-                  : color.borderStrong;
-            const fill = libraryMaterial(o.material_id)?.swatch_hex ?? color.surfaceCard;
-            const front = [pts[2]!, pts[3]!];
-            const c = toPx({ x: live.x_mm, y: live.y_mm });
-            const big = Math.min(o.width_mm, o.depth_mm) * k > 36;
-            return (
-              <G key={o.id} testID={`plan-object-${o.id}`}>
-                <Polygon
-                  points={poly(pts)}
-                  fill={fill}
-                  fillOpacity={o.floor_layer ? 0.45 : 0.9}
-                  stroke={stroke}
-                  strokeWidth={selected ? 3 : sev ? 2 : 1}
-                  strokeDasharray={o.locked ? '3 2' : undefined}
-                />
-                {!o.floor_layer ? (
+    <View style={styles.frame}>
+      <GestureDetector gesture={gesture}>
+        <View
+          style={[styles.box, { height: width ? h : space[80] * 3 }]}
+          onLayout={(e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width)}
+          {...handlers}
+          accessibilityLabel={`Plan of ${scene.room.name}, ${W} by ${D} millimetres, ${scene.objects.length} pieces`}
+          testID="plan-view"
+        >
+          {width ? (
+            <Svg width={width} height={h}>
+              <G transform={`translate(${view.tx} ${view.ty}) scale(${view.s})`}>
+                {thickness ? (
                   <Polygon
-                    points={poly(front)}
-                    stroke={color.textPrimary}
-                    strokeWidth={2}
+                    points={outline}
                     fill="none"
+                    stroke={color.borderStrong}
+                    strokeOpacity={0.6}
+                    strokeWidth={thickness * k * 2}
+                    strokeLinejoin="miter"
+                    testID="plan-wall-band"
                   />
                 ) : null}
-                {big ? (
-                  <SvgText
-                    x={c.x}
-                    y={c.y}
-                    fontSize={10}
-                    textAnchor="middle"
-                    fill={color.textPrimary}
-                  >
-                    {o.category.replace('_', ' ')}
-                  </SvgText>
-                ) : null}
-              </G>
-            );
-          })}
-          <Rect
-            x={PAD}
-            y={PAD}
-            width={W * k}
-            height={D * k}
-            fill="none"
-            stroke={color.textPrimary}
-            strokeWidth={4}
-          />
-          {scene.room.openings.map((op) => {
-            if (op.kind === 'window') {
-              const z = windowZone(op, W, D, 1);
-              return (
-                <Polygon
-                  key={op.id}
-                  points={poly(z)}
-                  stroke={color.infoText}
-                  strokeWidth={5}
-                  fill="none"
-                />
-              );
-            }
-            const gap = windowZone(op, W, D, 1);
-            const sweep = doorSweep(op, W, D);
-            const arc = sweep
-              ? `M ${poly([sweep[0]!])} L ${poly([sweep[1]!])} ${sweep
-                  .slice(2)
-                  .map((p) => `L ${poly([p])}`)
-                  .join(' ')} Z`
-              : null;
-            return (
-              <G key={op.id}>
-                <Polygon points={poly(gap)} stroke={color.bgPage} strokeWidth={5} fill="none" />
-                {arc ? (
-                  <Path
-                    d={arc}
-                    stroke={color.textSecondary}
+                <Polygon points={outline} fill={floor} />
+                {Array.from({ length: Math.floor(W / 500) }, (_, i) => (
+                  <Line
+                    key={`gx${i}`}
+                    x1={PAD + (i + 1) * 500 * k}
+                    y1={PAD}
+                    x2={PAD + (i + 1) * 500 * k}
+                    y2={PAD + D * k}
+                    stroke={color.borderSubtle}
+                    strokeWidth={0.5}
+                  />
+                ))}
+                {Array.from({ length: Math.floor(D / 500) }, (_, i) => (
+                  <Line
+                    key={`gy${i}`}
+                    x1={PAD}
+                    y1={PAD + (i + 1) * 500 * k}
+                    x2={PAD + W * k}
+                    y2={PAD + (i + 1) * 500 * k}
+                    stroke={color.borderSubtle}
+                    strokeWidth={0.5}
+                  />
+                ))}
+                {notchRects(scene).map(({ notch, rect }) => (
+                  <G key={`notch-${notch.corner}`} testID={`plan-notch-${notch.corner}`}>
+                    <Rect
+                      x={PAD + rect.minX * k}
+                      y={PAD + rect.minY * k}
+                      width={(rect.maxX - rect.minX) * k}
+                      height={(rect.maxY - rect.minY) * k}
+                      fill={color.bgSunken}
+                    />
+                    {hatchLines(rect, 200).map(([a, b], i) => {
+                      const p = toPx(a);
+                      const q = toPx(b);
+                      return (
+                        <Line
+                          key={i}
+                          x1={p.x}
+                          y1={p.y}
+                          x2={q.x}
+                          y2={q.y}
+                          stroke={color.borderStrong}
+                          strokeWidth={0.75}
+                        />
+                      );
+                    })}
+                  </G>
+                ))}
+                {scene.ceiling.style !== 'none' && scene.ceiling.band_mm > 0 ? (
+                  <Rect
+                    x={PAD + scene.ceiling.band_mm * k}
+                    y={PAD + scene.ceiling.band_mm * k}
+                    width={Math.max(0, (W - 2 * scene.ceiling.band_mm) * k)}
+                    height={Math.max(0, (D - 2 * scene.ceiling.band_mm) * k)}
+                    rx={
+                      scene.ceiling.style === 'rounded_corners'
+                        ? scene.ceiling.corner_radius_mm * k
+                        : 0
+                    }
+                    fill="none"
+                    stroke={color.textTertiary}
+                    strokeDasharray="4 4"
                     strokeWidth={1}
-                    fill="none"
-                    strokeDasharray="2 3"
                   />
                 ) : null}
+                {objects.map((o) => {
+                  const live = drag?.id === o.id ? { ...o, x_mm: drag.x, y_mm: drag.y } : o;
+                  const pts = footprint(live);
+                  const sev = severityOf(report, o.id);
+                  const selected = chosen.has(o.id);
+                  const stroke = selected
+                    ? color.actionPrimary
+                    : sev === 'error'
+                      ? color.dangerText
+                      : sev === 'warning'
+                        ? color.warningText
+                        : color.borderStrong;
+                  const fill = libraryMaterial(o.material_id)?.swatch_hex ?? color.surfaceCard;
+                  const front = [pts[2]!, pts[3]!];
+                  const c = toPx({ x: live.x_mm, y: live.y_mm });
+                  const big = Math.min(o.width_mm, o.depth_mm) * k > 36;
+                  return (
+                    <G key={o.id} testID={`plan-object-${o.id}`}>
+                      <Polygon
+                        points={poly(pts)}
+                        fill={fill}
+                        fillOpacity={o.floor_layer ? 0.45 : 0.9}
+                        stroke={stroke}
+                        strokeWidth={selected ? 3 : sev ? 2 : 1}
+                        strokeDasharray={o.locked ? '3 2' : undefined}
+                      />
+                      {!o.floor_layer ? (
+                        <Polygon
+                          points={poly(front)}
+                          stroke={color.textPrimary}
+                          strokeWidth={2}
+                          fill="none"
+                        />
+                      ) : null}
+                      {big ? (
+                        <SvgText
+                          x={c.x}
+                          y={c.y}
+                          fontSize={10}
+                          textAnchor="middle"
+                          fill={color.textPrimary}
+                        >
+                          {o.category.replace('_', ' ')}
+                        </SvgText>
+                      ) : null}
+                    </G>
+                  );
+                })}
+                {columns.map((c) => {
+                  const r = columnRect(c);
+                  return (
+                    <Rect
+                      key={c.id}
+                      testID={`plan-column-${c.id}`}
+                      x={PAD + r.minX * k}
+                      y={PAD + r.minY * k}
+                      width={(r.maxX - r.minX) * k}
+                      height={(r.maxY - r.minY) * k}
+                      fill={color.textTertiary}
+                      stroke={c.id === selectedId ? color.actionPrimary : color.textPrimary}
+                      strokeWidth={c.id === selectedId ? 3 : 1}
+                    />
+                  );
+                })}
+                {beamsOf(scene).map((b) => {
+                  const r = beamRect(scene, b);
+                  return (
+                    <Rect
+                      key={b.id}
+                      testID={`plan-beam-${b.id}`}
+                      x={PAD + r.minX * k}
+                      y={PAD + r.minY * k}
+                      width={(r.maxX - r.minX) * k}
+                      height={(r.maxY - r.minY) * k}
+                      fill={color.textTertiary}
+                      fillOpacity={0.12}
+                      stroke={b.id === selectedId ? color.actionPrimary : color.textSecondary}
+                      strokeWidth={b.id === selectedId ? 2 : 1}
+                      strokeDasharray="6 4"
+                    />
+                  );
+                })}
+                <Polygon
+                  points={outline}
+                  fill="none"
+                  stroke={color.textPrimary}
+                  strokeWidth={4}
+                  strokeLinejoin="miter"
+                />
+                {scene.room.openings.map((op) => {
+                  if (op.kind === 'window') {
+                    const z = windowZone(op, W, D, 1);
+                    return (
+                      <Polygon
+                        key={op.id}
+                        points={poly(z)}
+                        stroke={color.infoText}
+                        strokeWidth={5}
+                        fill="none"
+                      />
+                    );
+                  }
+                  const gap = windowZone(op, W, D, 1);
+                  const sweep = doorSweep(op, W, D);
+                  const arc = sweep
+                    ? `M ${poly([sweep[0]!])} L ${poly([sweep[1]!])} ${sweep
+                        .slice(2)
+                        .map((p) => `L ${poly([p])}`)
+                        .join(' ')} Z`
+                    : null;
+                  return (
+                    <G key={op.id}>
+                      <Polygon
+                        points={poly(gap)}
+                        stroke={color.bgPage}
+                        strokeWidth={5}
+                        fill="none"
+                      />
+                      {arc ? (
+                        <Path
+                          d={arc}
+                          stroke={color.textSecondary}
+                          strokeWidth={1}
+                          fill="none"
+                          strokeDasharray="2 3"
+                        />
+                      ) : null}
+                    </G>
+                  );
+                })}
+                {servicesOf(scene).map((sp) => {
+                  const at = servicePointAt(scene, sp);
+                  const c = toPx(at);
+                  const on = sp.id === selectedId;
+                  return (
+                    <G key={sp.id} testID={`plan-service-${sp.id}`}>
+                      <Circle
+                        cx={c.x}
+                        cy={c.y}
+                        r={on ? 6 : 4.5}
+                        fill={color.warningText}
+                        stroke={on ? color.actionPrimary : color.bgPage}
+                        strokeWidth={on ? 2 : 1}
+                      />
+                      <SvgText
+                        x={c.x + at.inward.x * 12}
+                        y={c.y + at.inward.y * 12 + 3}
+                        fontSize={8}
+                        textAnchor="middle"
+                        fill={color.textPrimary}
+                      >
+                        {SERVICE_TAG[sp.kind]}
+                      </SvgText>
+                    </G>
+                  );
+                })}
+                {dims.map((d) => (
+                  <Dimension key={d.id} d={d} toPx={toPx} />
+                ))}
               </G>
-            );
-          })}
-        </Svg>
+            </Svg>
+          ) : null}
+        </View>
+      </GestureDetector>
+      {zoomable && !fit ? (
+        <View style={styles.fit}>
+          <Button
+            label={DS.fit}
+            accessibilityLabel="Fit the plan to the screen"
+            variant="secondary"
+            size="sm"
+            fullWidth={false}
+            onPress={() => {
+              track.sync(FIT_VIEW);
+              setView(FIT_VIEW);
+            }}
+          />
+        </View>
       ) : null}
     </View>
   );
 }
 
+/** One dimension line: offset from the measured stretch, end ticks and the mm label. */
+function Dimension({ d, toPx }: { d: DimLine; toPx: (p: Point) => Point }) {
+  const off = d.kind === 'side' ? 11 : 0;
+  const a = toPx(d.a);
+  const b = toPx(d.b);
+  const ax = a.x + d.normal.x * off;
+  const ay = a.y + d.normal.y * off;
+  const bx = b.x + d.normal.x * off;
+  const by = b.y + d.normal.y * off;
+  const tick = 3;
+  const mx = (ax + bx) / 2 + d.normal.x * (d.kind === 'side' ? 6 : 7);
+  const my = (ay + by) / 2 + d.normal.y * (d.kind === 'side' ? 6 : 7);
+  const vertical = Math.abs(bx - ax) < Math.abs(by - ay);
+  const tone = d.kind === 'side' ? color.textSecondary : color.actionPrimary;
+  return (
+    <G testID={`plan-dim-${d.id}`}>
+      <Line x1={ax} y1={ay} x2={bx} y2={by} stroke={tone} strokeWidth={0.75} />
+      <Line
+        x1={ax - d.normal.x * tick}
+        y1={ay - d.normal.y * tick}
+        x2={ax + d.normal.x * tick}
+        y2={ay + d.normal.y * tick}
+        stroke={tone}
+        strokeWidth={0.75}
+      />
+      <Line
+        x1={bx - d.normal.x * tick}
+        y1={by - d.normal.y * tick}
+        x2={bx + d.normal.x * tick}
+        y2={by + d.normal.y * tick}
+        stroke={tone}
+        strokeWidth={0.75}
+      />
+      <SvgText
+        x={mx}
+        y={my + 3}
+        fontSize={8}
+        textAnchor="middle"
+        fill={tone}
+        transform={vertical ? `rotate(-90 ${mx} ${my})` : undefined}
+      >
+        {mmLabel(d.mm)}
+      </SvgText>
+    </G>
+  );
+}
+
 const styles = StyleSheet.create({
-  box: { width: '100%', backgroundColor: color.bgPage },
+  frame: { width: '100%' },
+  box: { width: '100%', backgroundColor: color.bgPage, overflow: 'hidden' },
+  fit: { position: 'absolute', top: space[8], right: space[8] },
 });

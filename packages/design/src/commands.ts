@@ -7,6 +7,7 @@ import type {
   Opening,
   RoomNotch,
   RoomShapeV2,
+  RuleOverride,
   SceneObject,
   ServicePoint,
   StructureBeam,
@@ -16,6 +17,7 @@ import type {
 import { bounds, footprint, normaliseDegrees, overlaps } from './geometry';
 import { libraryItem, libraryMaterial } from './library';
 import { notchRects, rectPolygon } from './outline';
+import { OVERRIDABLE_RULE_IDS } from './rules';
 
 /**
  * Every edit to a scene is a command: a plain object that a pure function applies, so the app,
@@ -57,7 +59,11 @@ export type DesignCommand =
   | { type: 'update_service'; id: string; patch: Partial<Omit<ServicePoint, 'id'>> }
   | { type: 'remove_service'; id: string }
   | { type: 'set_room_shape'; shape: RoomShapeV2; notches: RoomNotch[] }
-  | { type: 'set_wall_thickness'; mm: number | null };
+  | { type: 'set_wall_thickness'; mm: number | null }
+  // TB-8 (D-TB-61): a project value for an assumption rule, with its reason; v2 only. The server
+  // stamps `by_user_id` and `at`; the app sends them as null.
+  | { type: 'set_rule_override'; override: RuleOverride }
+  | { type: 'remove_rule_override'; rule_id: string };
 
 /** Left, right, top and bottom line up footprint edges; centre_x lines up centres across (one
  * x), centre_y lines them up down the plan (one y). */
@@ -77,6 +83,8 @@ export const V2_ONLY_COMMANDS: readonly DesignCommand['type'][] = [
   'remove_service',
   'set_room_shape',
   'set_wall_thickness',
+  'set_rule_override',
+  'remove_rule_override',
 ];
 
 export class CommandError extends Error {
@@ -357,6 +365,33 @@ export function applyCommand<S extends DesignSceneAny>(scene: S, cmd: DesignComm
       if (cmd.mm !== null && (!Number.isInteger(cmd.mm) || cmd.mm < 1 || cmd.mm > 1_000))
         throw new CommandError('INVALID', 'Wall thickness must be between 1 and 1,000 mm');
       return { ...s2, room: { ...s2.room, wall_thickness_mm: cmd.mm } } as S;
+    }
+    case 'set_rule_override': {
+      const s2 = v2(scene, cmd.type);
+      const o = cmd.override;
+      if (!OVERRIDABLE_RULE_IDS.includes(o.rule_id))
+        throw new CommandError('INVALID', `${o.rule_id} cannot be changed for a project`);
+      const reason = o.reason.trim();
+      if (reason.length < 10 || reason.length > 300)
+        throw new CommandError('INVALID', 'Give a reason of 10 to 300 characters');
+      const values = Object.entries(o.values);
+      if (!values.length || values.some(([, v]) => !Number.isInteger(v) || v < 0 || v > 100_000))
+        throw new CommandError('INVALID', 'Values must be whole millimetres from 0 to 100,000');
+      const next: RuleOverride = { ...o, reason };
+      const exists = s2.rule_overrides.some((r) => r.rule_id === o.rule_id);
+      const rule_overrides = exists
+        ? s2.rule_overrides.map((r) => (r.rule_id === o.rule_id ? next : r))
+        : [...s2.rule_overrides, next];
+      return { ...s2, rule_overrides } as S;
+    }
+    case 'remove_rule_override': {
+      const s2 = v2(scene, cmd.type);
+      if (!s2.rule_overrides.some((r) => r.rule_id === cmd.rule_id))
+        throw new CommandError('NOT_FOUND', `No override for ${cmd.rule_id}`);
+      return {
+        ...s2,
+        rule_overrides: s2.rule_overrides.filter((r) => r.rule_id !== cmd.rule_id),
+      } as S;
     }
     case 'rotate': {
       const o = editable(scene, cmd.id);

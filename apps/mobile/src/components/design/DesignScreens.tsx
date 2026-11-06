@@ -1,4 +1,4 @@
-import type { AdaptResult, DesignProject, RoomType } from '@tatva/contracts';
+import type { AdaptResultV2, DesignSceneV2, RoomType } from '@tatva/contracts';
 import { ROOM_LABEL } from '@tatva/core';
 import { formatMm, quantities } from '@tatva/design';
 import { router } from 'expo-router';
@@ -14,7 +14,7 @@ import { ApiError } from '@/lib/api';
 import { useCopyLink } from '@/lib/copy-link';
 import { designApi, shareLink, useLoad } from '@/lib/design';
 import { space } from '@/theme';
-import { DS, READINESS_LABEL, STATE_LABEL } from './copy';
+import { CORNER_LABEL, DS, READINESS_LABEL, STATE_LABEL, saveErrorText } from './copy';
 import { Findings } from './Findings';
 import { PlanView } from './PlanView';
 import { RoomForm } from './RoomForm';
@@ -144,7 +144,7 @@ export function DesignProjectScreen({ id }: { id: string }) {
   const { data: project, error, reload, setData } = useLoad(() => designApi.get(id), id);
   const [editingRoom, setEditingRoom] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [adapt, setAdapt] = useState<AdaptResult | null>(null);
+  const [adapt, setAdapt] = useState<AdaptResultV2 | null>(null);
   const [adapting, setAdapting] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [token, setToken] = useState<string | null>(null);
@@ -167,7 +167,7 @@ export function DesignProjectScreen({ id }: { id: string }) {
       </PushedScreen>
     );
 
-  const saveScene = async (scene: NonNullable<DesignProject['scene']>, then?: () => void) => {
+  const saveScene = async (scene: DesignSceneV2, then?: () => void) => {
     setSaving(true);
     try {
       const saved = await designApi.save(project.id, project.version, scene);
@@ -176,11 +176,7 @@ export function DesignProjectScreen({ id }: { id: string }) {
       setAdapt(null);
       then?.();
     } catch (e) {
-      setNotice(
-        e instanceof ApiError && e.code === 'DESIGN_VERSION_CONFLICT'
-          ? DS.conflict
-          : "Couldn't save. Try again.",
-      );
+      setNotice(e instanceof ApiError ? saveErrorText(e.code, e.details) : saveErrorText(null));
     } finally {
       setSaving(false);
     }
@@ -233,6 +229,17 @@ export function DesignProjectScreen({ id }: { id: string }) {
               {STATE_LABEL[room.width.state]} (± {room.width.uncertainty_mm} mm) ·{' '}
               {room.openings.length} openings
             </Text>
+            {room.notches.length ? (
+              <Text variant="caption" tone="tertiary" testID="room-shape-summary">
+                {DS.lShape}, cut out at{' '}
+                {room.notches
+                  .map(
+                    (n) =>
+                      `${CORNER_LABEL[n.corner].toLowerCase()} (${formatMm(n.width.value_mm)} × ${formatMm(n.depth.value_mm)})`,
+                  )
+                  .join(', ')}
+              </Text>
+            ) : null}
             <Button
               label={DS.editRoom}
               variant="tertiary"
