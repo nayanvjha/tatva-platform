@@ -244,3 +244,15 @@ export function displaySize(meta: schema.FileVariantsMeta | null | undefined) {
   const m = meta?.crop_display ?? meta?.display ?? null;
   return { w: m?.w ?? null, h: m?.h ?? null };
 }
+
+/** The description of one board, read apart from `BOARD_COLUMNS` so the frozen shapes stay as they are. */
+export async function readDetails(
+  runner: Runner,
+  boardId: string,
+): Promise<{ board_id: string; description: string | null }> {
+  const [row] = (await runner.execute(sql`
+    SELECT description FROM boards WHERE id = ${boardId}`)) as unknown as {
+    description: string | null;
+  }[];
+  return { board_id: boardId, description: row?.description ?? null };
+}

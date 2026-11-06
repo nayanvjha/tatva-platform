@@ -283,6 +283,14 @@ export class StudioService {
    * the library reader returns one (every library gate). Anything else, an `ai_concept` or
    * `member_post` row included, is the same 404 as the detail routes; so is the Studio switched off.
    */
+  /**
+   * TC-6a (D-TC-93): 404 `STUDIO_DESIGN_NOT_FOUND` unless the viewer may open this design (idea or
+   * library), exactly as its detail route decides; used by "Not for me".
+   */
+  async assertVisible(actor: Actor | undefined, id: string): Promise<void> {
+    await this.visibleKind(actor, id);
+  }
+
   private async visibleKind(
     actor: Actor | undefined,
     id: string,

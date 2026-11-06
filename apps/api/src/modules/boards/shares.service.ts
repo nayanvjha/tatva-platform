@@ -1,5 +1,12 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { BoardItem, CreateShare, Share, ShareList, SharedBoardDetail } from '@tatva/contracts';
+import type {
+  BoardDetails,
+  BoardItem,
+  CreateShare,
+  Share,
+  ShareList,
+  SharedBoardDetail,
+} from '@tatva/contracts';
 import { shortPersonName } from '@tatva/core';
 import { blockedBetweenSql, type schema } from '@tatva/db';
 import type { Storage } from '@tatva/storage';
@@ -21,6 +28,7 @@ import {
   toCard,
   toItem,
   type BoardRow,
+  readDetails,
 } from './views';
 
 const iso = (column: string) => sql.raw(isoSql(column));
@@ -206,6 +214,19 @@ export class SharesService {
       owner_name: ownerName,
       conversation_id: conversationId,
     };
+  }
+
+  /**
+   * TC-6a (D-TC-92): the board description for B-06, under the B-06 access rule (the same 404 for
+   * every miss, as the board itself).
+   */
+  async sharedDetails(
+    actor: UserActor,
+    conversationId: string,
+    boardId: string,
+  ): Promise<BoardDetails> {
+    const { board } = await this.resolveShared(actor, conversationId, boardId);
+    return readDetails(this.db, board.id);
   }
 
   /**

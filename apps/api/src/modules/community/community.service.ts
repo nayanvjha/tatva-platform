@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { CommunityStatus } from '@tatva/contracts';
+import { ApiError } from '../../common/errors/api-error';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
 
@@ -10,6 +11,15 @@ import { SettingsService } from '../settings/settings.service';
 @Injectable()
 export class CommunityService {
   constructor(private readonly settings: SettingsService) {}
+
+  /** 404 `COMMUNITY_DISABLED` while `features.community` is off (conventions 3.2). */
+  async assertOn(): Promise<void> {
+    const flag = await this.settings.get(
+      SETTING.communityFeatures.key,
+      SETTING.communityFeatures.schema,
+    );
+    if (!flag.enabled) throw new ApiError('COMMUNITY_DISABLED');
+  }
 
   /** The three switches through the settings cache (60 s); booleans only. */
   async status(): Promise<CommunityStatus> {
