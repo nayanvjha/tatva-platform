@@ -589,6 +589,26 @@ function ReportedItem({
       </Region>
     );
   }
+  if (t.type === 'library_design') {
+    return (
+      <Region title="Reported item">
+        <KeyValues
+          rows={[
+            ['Type', 'Library design'],
+            ['Title', t.title],
+            ['Source', t.source_name ?? 'Unknown source'],
+            ['Status', t.status.replace(/_/g, ' ')],
+          ]}
+        />
+        {t.file_id ? (
+          <InPlaceImage fileId={t.file_id} reason={reason} label="Reported design" />
+        ) : null}
+        <p className={styles.caption}>
+          A library design has no member author. A takedown follows Removal requests.
+        </p>
+      </Region>
+    );
+  }
   const provenance = Object.entries(t.provenance)
     .filter(([, v]) => v !== null && typeof v !== 'object')
     .map(([k, v]) => [k.replace(/_/g, ' '), String(v)] as [string, string]);

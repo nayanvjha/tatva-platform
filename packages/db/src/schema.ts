@@ -1014,6 +1014,8 @@ export const reportTarget = pgEnum('report_target', [
   'board',
   // 0020 (MB-8): an AI output the reporter owns or received in a conversation.
   'ai_output',
+  // 0038 (TC-15, D-EV-01): a library design; it has no member author.
+  'library_design',
 ]);
 export const reportReason = pgEnum('report_reason', [
   'spam',
@@ -1035,6 +1037,8 @@ export const moderationTarget = pgEnum('moderation_target', [
   'file',
   'board',
   'ai_output',
+  // 0038 (TC-15, D-EV-01).
+  'library_design',
 ]);
 export const moderationActionType = pgEnum('moderation_action_type', [
   'hold',
@@ -1246,6 +1250,8 @@ export const boardItemKind = pgEnum('board_item_kind', [
   'label',
   /** 0033 (TC-6a, D-TC-91): schema only; the API refuses it until posts exist. */
   'post',
+  /** 0038 (TC-15, D-EV-02): a library design, resolved on read through `library_designs_eligible`. */
+  'library_design',
 ]);
 export const boardShareKind = pgEnum('board_share_kind', ['conversation', 'link']);
 
@@ -1288,6 +1294,12 @@ export const boardItems = pgTable('board_items', {
   labelText: text('label_text'),
   snapshot: jsonb('snapshot').$type<BoardItemSnapshot>().notNull().default({}),
   layout: jsonb('layout'),
+  /** 0038 (TC-15, D-EV-02): the library design of a `library_design` item; SET NULL if it goes. */
+  studioDesignId: uuid('studio_design_id').references(() => studioDesigns.id, {
+    onDelete: 'set null',
+  }),
+  /** 0038 (TC-15, D-EV-04): the optional note on any item, 1 to 280 characters, screened. */
+  itemNote: text('item_note'),
   sortOrder: integer('sort_order').notNull().default(0),
   addedByUserId: uuid('added_by_user_id')
     .notNull()
@@ -1544,6 +1556,8 @@ export const M14_LIBRARY_TABLES = [
 export const M15_SEARCH_TABLES = ['search_chip_pairs', 'file_colour_families'] as const;
 /** 0034 member controls (Track C Part 6a, D-TC-91); declared at the end of this file. */
 export const M16_MEMBER_CONTROL_TABLES = ['studio_hidden', 'user_interests'] as const;
+/** 0038 trust and organisation (Track C Part 15, D-EV-03); declared at the end of this file. */
+export const M18_STUDIO_PREFERENCE_TABLES = ['studio_preferences'] as const;
 
 export const designVisibility = pgEnum('design_visibility', ['private', 'link']);
 
@@ -1634,6 +1648,7 @@ export const ALL_TABLES = [
   ...M15_SEARCH_TABLES,
   ...M16_MEMBER_CONTROL_TABLES,
   ...M17_DESIGN_ASSISTANT_TABLES,
+  ...M18_STUDIO_PREFERENCE_TABLES,
 ] as const;
 
 // ---------------------------------------------------------------------------------------------
@@ -2018,3 +2033,12 @@ export const userInterests = pgTable(
   },
   (t) => [primaryKey({ columns: [t.userId, t.axis, t.key, t.source] })],
 );
+
+/** A member's Studio choices (0038, TC-15, D-EV-03): "Real projects only", off by default. */
+export const studioPreferences = pgTable('studio_preferences', {
+  userId: uuid('user_id')
+    .primaryKey()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  realProjectsOnly: boolean('real_projects_only').notNull().default(false),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
+});

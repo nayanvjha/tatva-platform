@@ -68,6 +68,7 @@ describe('migrations', () => {
       '0034',
       '0035',
       '0036',
+      '0038',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });
@@ -2966,6 +2967,8 @@ describe('0033 and 0034 member controls (TC-6a, D-TC-91 to D-TC-94)', () => {
       'material_swatch',
       'label',
       'post',
+      // 0038 (TC-15) appends library_design after post.
+      'library_design',
     ]);
   });
 
@@ -3194,5 +3197,80 @@ describe('0036 and seed 028 design assistant (TB9.2, D-TB-68, D-TB-69)', () => {
       await temp.sql`UPDATE settings SET value = value || '{"design_assistant":false}'::jsonb
                       WHERE key = 'ai.capabilities'`;
     }
+  });
+});
+
+describe('0038 trust and organisation (TC-15, D-EV-01 to D-EV-04)', () => {
+  let n = 0;
+  const member = async () => {
+    n += 1;
+    const [u] = await temp.sql<{ id: string }[]>`
+      INSERT INTO users (phone) VALUES (${`+9190380${String(n).padStart(5, '0')}`}) RETURNING id`;
+    return u!.id;
+  };
+  const values = async (type: string) =>
+    (
+      await temp.sql<{ v: string }[]>`
+        SELECT unnest(enum_range(NULL::${temp.sql.unsafe(type)}))::text AS v`
+    ).map((r) => r.v);
+
+  it('appends library_design to the report, moderation and board item enums', async () => {
+    expect((await values('report_target')).at(-1)).toBe('library_design');
+    expect((await values('moderation_target')).at(-1)).toBe('library_design');
+    expect((await values('board_item_kind')).slice(-2)).toEqual(['post', 'library_design']);
+  });
+
+  it('keeps a note on any item to 1..280 and a design source on library items only', async () => {
+    const u = await member();
+    const [b] = await temp.sql<{ id: string }[]>`
+      INSERT INTO boards (owner_user_id, name) VALUES (${u}, 'Hall') RETURNING id`;
+    const [note] = await temp.sql<{ id: string }[]>`
+      INSERT INTO board_items (board_id, kind, note_text, added_by_user_id, item_note)
+      VALUES (${b!.id}, 'note', 'Teak', ${u}, ${'a'.repeat(280)}) RETURNING id`;
+    await expect(
+      temp.sql`UPDATE board_items SET item_note = ${'a'.repeat(281)} WHERE id = ${note!.id}`,
+    ).rejects.toThrow(/board_items_item_note_ck/);
+    await expect(
+      temp.sql`UPDATE board_items SET item_note = '' WHERE id = ${note!.id}`,
+    ).rejects.toThrow(/board_items_item_note_ck/);
+    await expect(
+      temp.sql`UPDATE board_items SET studio_design_id = gen_random_uuid() WHERE id = ${note!.id}`,
+    ).rejects.toThrow(/board_items_design_ck|board_items_studio_design_id_fkey/);
+    // A library item whose design is gone (NULL source) is allowed, as an idea's is (Canvas rule 3).
+    await temp.sql`INSERT INTO board_items (board_id, kind, added_by_user_id)
+                   VALUES (${b!.id}, 'library_design', ${u})`;
+    // The 0015 branches still hold.
+    await expect(
+      temp.sql`INSERT INTO board_items (board_id, kind, added_by_user_id) VALUES (${b!.id}, 'note', ${u})`,
+    ).rejects.toThrow(/board_items_source_ck/);
+  });
+
+  it('adds studio_preferences: off by default, one row per member, cascades with the user', async () => {
+    expect(schema.ALL_TABLES).toEqual(expect.arrayContaining(['studio_preferences']));
+    const u = await member();
+    const [row] = await temp.sql<{ real_projects_only: boolean }[]>`
+      INSERT INTO studio_preferences (user_id) VALUES (${u}) RETURNING real_projects_only`;
+    expect(row!.real_projects_only).toBe(false);
+    await expect(temp.sql`INSERT INTO studio_preferences (user_id) VALUES (${u})`).rejects.toThrow(
+      /studio_preferences_pkey/,
+    );
+    await temp.sql`DELETE FROM users WHERE id = ${u}`;
+    const [left] = await temp.sql<{ n: number }[]>`
+      SELECT count(*)::int AS n FROM studio_preferences WHERE user_id = ${u}`;
+    expect(left!.n).toBe(0);
+  });
+
+  it('grants the app read and write, the worker read and delete, nobody else', async () => {
+    const out: Record<string, string> = {};
+    for (const role of ['tatva_app', 'tatva_admin', 'tatva_worker', 'tatva_ai']) {
+      const held: string[] = [];
+      for (const p of ['SELECT', 'INSERT', 'UPDATE', 'DELETE']) {
+        const [r] = await temp.sql<{ ok: boolean }[]>`
+          SELECT has_table_privilege(${role}, 'studio_preferences', ${p}) AS ok`;
+        if (r!.ok) held.push(p[0]!);
+      }
+      out[role] = held.join('');
+    }
+    expect(out).toEqual({ tatva_app: 'SIU', tatva_admin: '', tatva_worker: 'SD', tatva_ai: '' });
   });
 });

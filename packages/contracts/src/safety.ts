@@ -37,6 +37,11 @@ export const ReportTarget = z.enum([
   'portfolio_image',
   'board',
   'ai_output',
+  /**
+   * TC-15 (0038, D-EV-01): a library design on ST-02, by its design id. It has no member author:
+   * the report has no subject, is never auto-held, and nobody is blocked through it.
+   */
+  'library_design',
 ]);
 export type ReportTarget = z.infer<typeof ReportTarget>;
 

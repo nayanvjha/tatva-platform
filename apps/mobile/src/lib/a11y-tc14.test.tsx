@@ -657,6 +657,97 @@ describe('the tile menu and the "Hidden. Undo" toast (D-TC-93)', () => {
   });
 });
 
+const ST02_IDEA_ROUTES: Record<string, Handler> = {
+  [`GET /studio/designs/${D.id}`]: () => D,
+  [`GET /studio/designs/${D.id}/attribution`]: () => attribution(),
+  [`GET /studio/designs/${D.id}/community`]: () => ({
+    likes_count: 0,
+    liked: false,
+    comments_count: 0,
+    saved: false,
+  }),
+  [`GET /studio/designs/${D.id}/same-maker`]: () => ({ data: [] }),
+};
+const ST02_LIBRARY_ROUTES: Record<string, Handler> = {
+  [`GET /studio/library-designs/${L.id}`]: () => L,
+  [`GET /studio/designs/${L.id}/attribution`]: () =>
+    attribution({ design_id: L.id, content_kind: 'editorial', tag: 'licensed' }),
+};
+
+describe('TC-15 Report and Block on ST-02 (D-EV-01)', () => {
+  it('an idea design offers Report this design and Block or report, both pass the sweep', async () => {
+    routes = { ...ST02_IDEA_ROUTES };
+    let sent: unknown = null;
+    routes['POST /reports'] = (opts) => {
+      sent = opts?.body;
+      return { report_id: uuid(0xabc), status: 'open' };
+    };
+    await show(<StudioDesignScreen id={D.id} />);
+    fireEvent.press(screen.getByRole('button', { name: 'More options' }));
+    await flush();
+    expect(screen.getByText('Report this design')).toBeTruthy();
+    expect(screen.getByText('Block or report Kavya')).toBeTruthy();
+    expect(a11ySweep(screen.root)).toEqual([]);
+    fireEvent.press(screen.getByText('Report this design'));
+    await flush();
+    expect(a11ySweep(screen.root)).toEqual([]);
+    fireEvent.press(screen.getByText('Spam'));
+    fireEvent.press(screen.getByRole('button', { name: 'Send report' }));
+    await flush();
+    expect(sent).toMatchObject({
+      target_type: 'portfolio_image',
+      target_id: D.idea.id,
+      reason: 'spam',
+      source_screen_id: 'ST-02',
+    });
+    expect(screen.getByText('Thanks. Our team will review this design.')).toBeTruthy();
+  });
+
+  it('a library design offers Report only, with no person line, and sends library_design', async () => {
+    routes = { ...ST02_LIBRARY_ROUTES };
+    let sent: unknown = null;
+    routes['POST /reports'] = (opts) => {
+      sent = opts?.body;
+      return { report_id: uuid(0xabd), status: 'open' };
+    };
+    await show(<LibraryDesignScreen id={L.id} />);
+    fireEvent.press(screen.getByRole('button', { name: 'More options' }));
+    await flush();
+    expect(screen.queryByText(/Block or report/)).toBeNull();
+    fireEvent.press(screen.getByText('Report this design'));
+    await flush();
+    expect(screen.queryByText("The person won't know who reported them.")).toBeNull();
+    expect(a11ySweep(screen.root)).toEqual([]);
+    fireEvent.press(screen.getByText('Copyright'));
+    fireEvent.press(screen.getByRole('button', { name: 'Send report' }));
+    await flush();
+    expect(sent).toMatchObject({ target_type: 'library_design', target_id: L.id });
+  });
+
+  it('a guest is sent to sign in and comes back to the design', async () => {
+    const before = mockAuth.state;
+    mockAuth.state = { kind: 'guest' };
+    try {
+      routes = { ...ST02_LIBRARY_ROUTES };
+      await show(<LibraryDesignScreen id={L.id} />);
+      fireEvent.press(screen.getByRole('button', { name: 'More options' }));
+      await flush();
+      fireEvent.press(screen.getByText('Report this design'));
+      await flush();
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      const { signInFlow } = require('@/lib/sign-in-flow') as {
+        signInFlow: { startGated: jest.Mock };
+      };
+      expect(signInFlow.startGated).toHaveBeenCalledWith(
+        'Sign in to report this',
+        `/studio/library/${L.id}`,
+      );
+    } finally {
+      mockAuth.state = before;
+    }
+  });
+});
+
 describe('reduced motion (D-TC-115)', () => {
   const real = AccessibilityInfo.isReduceMotionEnabled;
   const phoneAsks = (reduce: boolean) => {

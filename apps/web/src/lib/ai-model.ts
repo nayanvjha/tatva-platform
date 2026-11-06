@@ -51,6 +51,7 @@ export const REPORT_TARGET_LABEL: Readonly<Record<ReportTarget, string>> = {
   portfolio_image: 'Portfolio photo',
   board: 'Board',
   ai_output: 'AI output',
+  library_design: 'Library design',
 };
 
 /** The provenance a run carries (`AiProvenance` plus the capability it ran for). */

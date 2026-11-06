@@ -18,6 +18,11 @@ export interface BlockReportRequest {
   block?: Omit<CreateBlock, 'source_screen_id'>;
   /** The thanks toast when it names the target (B-06 "Thanks. Our team will review this board."). */
   thanks?: string;
+  /**
+   * The sheet's closing line; null hides it where no person is behind the target (a library
+   * design, TC-15). The sheet's own line when absent.
+   */
+  promise?: string | null;
   /** Called after a confirmed report or block, so the screen refreshes what it shows. */
   onDone?: (result: 'reported' | 'blocked') => void;
 }
@@ -47,6 +52,7 @@ export function useBlockReport(screenId: ScreenId): {
       target={request.target}
       offline={offline}
       onClose={close}
+      {...(request.promise !== undefined ? { promise: request.promise } : {})}
       onContactSupport={support ? () => void Linking.openURL(support) : undefined}
       onReport={async (reason, note, alsoBlock) => {
         const outcome = await reportTarget(

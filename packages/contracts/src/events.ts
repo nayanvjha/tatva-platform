@@ -643,6 +643,8 @@ export const SERVER_EVENT_PROPS = {
         'portfolio_image',
         'board',
         'ai_output',
+        // TC-15 (D-EV-01): version 2.
+        'library_design',
       ]),
       reason: z.enum(['spam', 'abuse', 'fake', 'copyright', 'inappropriate', 'other']),
       has_note: z.boolean(),
@@ -655,7 +657,8 @@ export const SERVER_EVENT_PROPS = {
   board_item_added: z
     .object({
       board_id: id,
-      kind: z.enum(['idea', 'note', 'colour_swatch']),
+      /** TC-15 (D-EV-02): `library_design`, version 2. */
+      kind: z.enum(['idea', 'note', 'colour_swatch', 'library_design']),
       suggested: z.boolean(),
     })
     .strict(),
@@ -686,6 +689,8 @@ export const SERVER_EVENT_PROPS = {
         'colour_swatch',
         'material_swatch',
         'label',
+        // TC-15 (D-EV-02): version 2.
+        'library_design',
       ]),
     })
     .strict(),
@@ -771,6 +776,8 @@ export const SERVER_EVENT_PROPS = {
         'portfolio_image',
         'board',
         'ai_output',
+        // TC-15 (D-EV-01): version 2.
+        'library_design',
       ]),
       reason: z.enum(['spam', 'abuse', 'fake', 'copyright', 'inappropriate', 'other']),
       action: z.enum(['dismiss', 'hide', 'warn', 'suspend']),
@@ -958,4 +965,8 @@ export const EVENT_SCHEMA_VERSION: Readonly<Record<ClientEventName | ServerEvent
   studio_category_opened: 2,
   // D-TC-97: the Phase 1 placeholder props were replaced before any build sent the event.
   studio_hidden_item: 2,
+  // TC-15 (D-TC-123, D-TC-124): `target_type` and `kind` gain `library_design`.
+  report_created: 2,
+  board_item_added: 2,
+  board_item_removed: 2,
 };

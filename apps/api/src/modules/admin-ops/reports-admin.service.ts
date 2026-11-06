@@ -643,6 +643,38 @@ export class ReportsAdminService {
           },
         };
       }
+      case 'library_design': {
+        // TC-15 (D-EV-01): what staff need to follow the takedown path; never the licence terms.
+        const d = await one<{
+          title: string;
+          asset_id: string | null;
+          source_name: string | null;
+          licence_id: string | null;
+          file_id: string | null;
+          status: string;
+        }>(
+          tx,
+          sql`SELECT d.title, la.id AS asset_id, cs.name AS source_name, la.licence_id, d.file_id,
+                     coalesce(la.status::text, d.status::text) AS status
+                FROM studio_designs d
+                LEFT JOIN library_assets la ON la.studio_design_id = d.id
+                LEFT JOIN content_sources cs ON cs.id = la.source_id
+               WHERE d.id = ${r.target_id}`,
+        );
+        if (!d) throw new ApiError('NOT_FOUND');
+        return {
+          target: {
+            type: 'library_design',
+            design_id: r.target_id,
+            asset_id: d.asset_id,
+            title: d.title,
+            source_name: d.source_name,
+            licence_id: d.licence_id,
+            file_id: d.file_id,
+            status: d.status,
+          },
+        };
+      }
     }
   }
 

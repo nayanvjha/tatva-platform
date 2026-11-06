@@ -762,3 +762,15 @@ Design assistant on the fake adapter (TB-9; D-TB-68 to D-TB-83). Version set at 
   generated_at} (D-TB-92). OpenAPI path `GET /design/projects/{id}/export?format=dxf|glb`.
 - Unchanged (D-FO-06): every existing response shape. No new error code (400
   `VALIDATION_FAILED`, 404 `DESIGN_PROJECT_NOT_FOUND`, 422 `DESIGN_ROOM_REQUIRED` are existing).
+
+## Unreleased (track C, part 15)
+
+Trust and organisation fixes (TC-15; D-EV-01 to D-EV-07, decision log D-TC-122 onward). Version set
+at merge. No existing response shape changes (D-FO-06).
+
+- TC15.1 (6 November 2026, D-EV-01, D-TC-123): `ReportTarget` gains `library_design` (a library
+  design by its design id; no subject, never auto-held). `AdminReportTarget` gains the
+  `library_design` case (`design_id`, `asset_id`, `title`, `source_name`, `licence_id`, `file_id`,
+  `status`). Server event `report_created` version 2 (`target_type` gains `library_design`); the
+  same enum value lands in `board_item_added` and `board_item_removed` (both version 2) for TC15.2.
+

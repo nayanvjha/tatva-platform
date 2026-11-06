@@ -21,6 +21,7 @@ import { Text } from '../Text';
 import { AttributionFooter, footerCredit } from './AttributionFooter';
 import { ContentKindLine } from './ContentKindLine';
 import { STUDIO } from './copy';
+import { useDesignSafety } from './DesignSafety';
 import { feedItem } from './DesignTile';
 import { FactBadges } from './FactBadges';
 import { KindTag } from './KindTag';
@@ -104,6 +105,19 @@ export function LibraryDesignScreen({ id }: { id: string }) {
         });
       }),
     [design, flags.boards, saveOpen, saved],
+  );
+
+  // TC-15 (D-EV-01): Report only; a library design has no member author to block.
+  const safety = useDesignSafety(
+    design
+      ? {
+          kind: 'library',
+          designId: design.id,
+          title: design.title,
+          thumbUri: tileUri(design.image),
+        }
+      : null,
+    retry,
   );
 
   if (load.kind === 'loading') {
@@ -192,9 +206,12 @@ export function LibraryDesignScreen({ id }: { id: string }) {
         <View style={styles.texts}>
           {ai ? null : <ContentKindLine label={kindLabel} source={d.source_name} />}
           {attr ? <FactBadges badges={attr.badges} /> : null}
-          <Text variant="title1" accessibilityRole="header">
-            {d.title}
-          </Text>
+          <View style={styles.titleRow}>
+            <Text variant="title1" accessibilityRole="header" style={styles.flex}>
+              {d.title}
+            </Text>
+            {safety.button}
+          </View>
           {ai ? (
             <Text variant="body" tone="secondary">
               {STUDIO.aiLine}
@@ -243,6 +260,7 @@ export function LibraryDesignScreen({ id }: { id: string }) {
         ) : null}
       </View>
       {saver.sheet}
+      {safety.sheets}
     </PushedScreen>
   );
 }
@@ -259,6 +277,7 @@ const styles = StyleSheet.create({
   fill: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
   sample: { position: 'absolute', top: space[8], left: space[8] },
   texts: { gap: space[8] },
+  titleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: space[8] },
   section: { gap: space[8] },
   related: { gap: space[12] },
   footer: { flexDirection: 'row', gap: space[12] },
