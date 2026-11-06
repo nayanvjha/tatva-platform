@@ -102,3 +102,19 @@ Readings:
 Tests, before and after: mobile 2,012 to 2,027 (new `lib/design-tb9-screens.test.tsx`, 15: chip hidden on 404 and shown on 200, a turn with the AI tag and Report, a suggestion chip, the brief panel dots, clash numbers, layouts anyway with "Why this one" and apply, plain layouts and a 409 read as clashes, a blocked turn, the stale retry with the same `client_turn_id`, a retry after a failure keeping the id, the report call order with a key, start over, limit, disabled and consent errors, 404 note). All 104 mobile suites pass (design, TB-7, TB-8, A4 editor, screen ids, AI and brief screens included). Mobile typecheck clean; lint clean (token lint clean); prettier on every touched file. No repo-wide check was run (the phase prompt's full `pnpm check` is left to the merge phase, one at a time).
 
 For TB9.4: walk the screen on the phone with the fake adapter (`[[fake:output]]` works only on local or test), with `features.design_studio` and `ai.capabilities.design_assistant` on for the walker.
+
+## For phase TB9.4
+
+Merge, deploy, update and walk (6 Nov 2026).
+
+- Full `pnpm check` (run alone): 37 of 40 tasks first. Fixes: `packages/design` tb9 tests given a 30 s limit (`2043659`; each takes about 1.4 s alone, they timed out at 5 s under load); `design_assistant` added to `STAGING_AI_CAPABILITIES` with its caps test (`b47149a`); the db suite's SeaweedFS failures cleared once the shared local store was restarted. Reruns: db, design and the upload suites green; mobile `studio-search-tc4` passed alone (31 of 31) after a load timeout. Last full run 39 of 40 with only that mobile timeout.
+- TC-14 merged into main first (`de92c82`); main merged into the branch (`1ed4cdd`, `migrator.test.ts` rebuilt with 0035 and 0036, settings count 75).
+- Contracts 0.52.0 (`aacf5f6`). Merge `1c7d4aa` (`--no-ff`), pushed. TC-14's fix forward `7c75224` (deletion diff seeds `design_assistant_sessions`) followed; ci and images success on `7c75224` and `7ceed82`.
+- Staging: api, worker, web, edge and edge-admin SUCCESS on `7c75224` (contains `1c7d4aa`; `7ceed82` was docs only and SKIPPED); healthz 200. `ai.capabilities.design_assistant` appended to the api `STAGING_FEATURES`; api redeployed SUCCESS.
+- EAS update (preview, runtime 0.3.0, "TB-9 design assistant"): `78b55625-73be-4486-b9d0-f3b9d3af4bb6`.
+- Smoke on staging (test number, 2,400 by 3,000 mm room): sign in; AI consent; turn 1 "Just me, a king bed and a desk, keep the wardrobe" 200, state `conflict`, `bed_too_wide`, run recorded; same `client_turn_id` again returns the same turn (1 turn); layouts 409 `DESIGN_BRIEF_CONFLICT`; layouts anyway 200 (1 candidate, 1 conflict); a move request answers `ask` with tools get_project_state, update_brief, ask_user, check_conflicts and the saved scene is unchanged (version 1); run read 200 (`design_assistant`, done); report 201; start over 204 and 0 turns; `/ai/status` capability keys unchanged; project deleted; logout. The untraced-number block is covered by the unit and e2e tests, not the smoke (the fake replies carry only traced numbers). Smoke script fixes on the way: AI consent uses the AI notice from `/ai/status`; the first room (2,800 by 3,600 mm) truly fits a king bed and a desk, so the clash room was made smaller.
+- Walk: `17-BUILD-ROADMAP/phases/WALK-TB9.md` (R-501 to R-514), tracker "Tatva talk it through walk" https://claude.ai/artifact/AYxAhMUQDcc6zXsRgckY2c (db, user, assets; probe mark written, listed and deleted).
+
+## For phase TB9.5
+
+Records: `docs/development-phases.md` row; `05-STATUS-AND-SEQUENCE.md` TB-9 READY FOR FOUNDER WALK; report 06 TB-9 done note and B25; worktree `.wt-track-b` removed (branch merged). Next Track B Part: TB-10, benchmark harness and exports (no founder decision needed for the code). TB-11 waits on MVP-D-003, NB-15 and AI-07.
