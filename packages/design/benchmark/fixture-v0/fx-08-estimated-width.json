@@ -1,0 +1,160 @@
+{
+  "id": "fx-08-estimated-width",
+  "task": "T10",
+  "title": "Bedroom, width estimated at 3,080 (truth 3,000)",
+  "tests": "An estimated width that disagrees with the segment sum by 80 mm",
+  "scene": {
+    "schema_version": 2,
+    "units": "mm",
+    "room": {
+      "id": "room",
+      "name": "Bedroom, estimated width",
+      "room_type": "bedroom",
+      "shape": "rectangle",
+      "width": {
+        "value_mm": 3080,
+        "state": "estimated",
+        "source": "photo_estimate",
+        "uncertainty_mm": 308,
+        "note": "Segment sums disagree by 80 mm: the wall pieces add to 3,000"
+      },
+      "depth": {
+        "value_mm": 3700,
+        "state": "site_verified",
+        "source": "tape",
+        "uncertainty_mm": 10,
+        "note": null,
+        "on_site_confirmed": true
+      },
+      "ceiling_height": {
+        "value_mm": 2900,
+        "state": "site_verified",
+        "source": "tape",
+        "uncertainty_mm": 10,
+        "note": null,
+        "on_site_confirmed": true
+      },
+      "air_conditioned": false,
+      "openings": [
+        {
+          "id": "door-1",
+          "kind": "door",
+          "wall": "south",
+          "offset_mm": 2000,
+          "width": {
+            "value_mm": 900,
+            "state": "site_verified",
+            "source": "tape",
+            "uncertainty_mm": 10,
+            "note": null,
+            "on_site_confirmed": true
+          },
+          "height_mm": 2100,
+          "sill_mm": 0,
+          "swing": "in_right"
+        },
+        {
+          "id": "window-1",
+          "kind": "window",
+          "wall": "north",
+          "offset_mm": 800,
+          "width": {
+            "value_mm": 1200,
+            "state": "site_verified",
+            "source": "tape",
+            "uncertainty_mm": 10,
+            "note": null,
+            "on_site_confirmed": true
+          },
+          "height_mm": 1200,
+          "sill_mm": 900,
+          "swing": null
+        }
+      ],
+      "floor_material_id": null,
+      "wall_material_id": "paint-ivory",
+      "notches": [],
+      "wall_thickness_mm": null
+    },
+    "ceiling": {
+      "style": "none",
+      "drop_mm": 0,
+      "band_mm": 0,
+      "corner_radius_mm": 0,
+      "material_id": null
+    },
+    "objects": [],
+    "structure": [],
+    "services": [],
+    "rule_overrides": [],
+    "origin": {
+      "kind": "blank",
+      "idea_id": null,
+      "strategy": null
+    }
+  },
+  "brief": {
+    "items": ["bed", "wardrobe", "side_table"],
+    "note": "Queen bed, wardrobe, side table"
+  },
+  "ground_truth": {
+    "width_mm": 3000,
+    "depth_mm": 3700,
+    "ceiling_height_mm": 2900,
+    "openings": [
+      {
+        "id": "door-1",
+        "offset_mm": 2000,
+        "width_mm": 900
+      },
+      {
+        "id": "window-1",
+        "offset_mm": 800,
+        "width_mm": 1200
+      }
+    ]
+  },
+  "reference": {
+    "label": "engineering reference, not an expert answer",
+    "note": "Placed in the true 3,000 mm room: headboard centred on the north wall, wardrobe on the south wall",
+    "objects": [
+      {
+        "id": "bed-1",
+        "catalog_id": "bed-queen-panel",
+        "category": "bed",
+        "label": "Queen bed, low panel headboard",
+        "x_mm": 1500,
+        "y_mm": 1050,
+        "rotation_deg": 0,
+        "width_mm": 1620,
+        "depth_mm": 2100,
+        "height_mm": 900,
+        "elevation_mm": 0,
+        "material_id": "oak-natural",
+        "front_access": "none",
+        "floor_layer": false,
+        "locked": false,
+        "group_id": null
+      },
+      {
+        "id": "wardrobe-1",
+        "catalog_id": "wardrobe-hinged-3",
+        "category": "wardrobe",
+        "label": "Three-door hinged wardrobe",
+        "x_mm": 750,
+        "y_mm": 3400,
+        "rotation_deg": 180,
+        "width_mm": 1500,
+        "depth_mm": 600,
+        "height_mm": 2100,
+        "elevation_mm": 0,
+        "material_id": "white-laminate",
+        "front_access": "hinged_doors",
+        "floor_layer": false,
+        "locked": false,
+        "group_id": null
+      }
+    ]
+  },
+  "label": "fixture-v0, synthetic, not bench-v1"
+}

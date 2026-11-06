@@ -782,3 +782,34 @@ export type AdaptResultV2 = z.infer<typeof AdaptResultV2>;
 
 export const SharedDesignV2 = z.object({ ...SharedDesign.shape, scene: DesignSceneV2 }).strict();
 export type SharedDesignV2 = z.infer<typeof SharedDesignV2>;
+
+// ---------------------------------------------------------------------------------------------
+// Exports (TB-10, D-TB-92): the saved scene as a plan drawing (DXF) or a 3D model (glTF binary),
+// computed by pure functions in `@tatva/design`. The file travels as base64 inside one JSON
+// response: no signed URL, nothing stored. Sizes come from the scene; estimated sizes are marked.
+
+export const DesignExportFormat = z.enum(['dxf', 'glb']);
+export type DesignExportFormat = z.infer<typeof DesignExportFormat>;
+
+export const DesignExportQuery = z.object({ format: DesignExportFormat }).strict();
+export type DesignExportQuery = z.infer<typeof DesignExportQuery>;
+
+export const DesignExport = z
+  .object({
+    format: DesignExportFormat,
+    /** Safe file name: a slug of the project title plus `.dxf` or `.glb`. */
+    filename: z.string().regex(/^[a-z0-9-]{1,60}\.(dxf|glb)$/),
+    content_type: z.enum(['application/dxf', 'model/gltf-binary']),
+    /** Length of the decoded file in bytes. */
+    bytes: z.number().int().positive(),
+    data_base64: z.string().min(1),
+    /** DXF is drawn in millimetres, glTF in metres. */
+    units: z.enum(['mm', 'm']),
+    /** Measurements in the scene that are estimated (the file marks them " est."). */
+    estimated_count: z.number().int().nonnegative(),
+    engine: z.string().min(1),
+    generated_at: isoInstant,
+  })
+  .strict()
+  .openapi({ description: 'A design file for free CAD and 3D viewers (TB-10, D-TB-92)' });
+export type DesignExport = z.infer<typeof DesignExport>;

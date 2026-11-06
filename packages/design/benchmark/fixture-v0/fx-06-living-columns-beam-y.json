@@ -1,0 +1,239 @@
+{
+  "id": "fx-06-living-columns-beam-y",
+  "task": "T5",
+  "title": "Living, 4,000 x 5,200, corner columns and a 450 mm beam",
+  "tests": "Two columns and a beam along the room",
+  "scene": {
+    "schema_version": 2,
+    "units": "mm",
+    "room": {
+      "id": "room",
+      "name": "Living with cross beam",
+      "room_type": "living",
+      "shape": "rectangle",
+      "width": {
+        "value_mm": 4000,
+        "state": "site_verified",
+        "source": "tape",
+        "uncertainty_mm": 10,
+        "note": null,
+        "on_site_confirmed": true
+      },
+      "depth": {
+        "value_mm": 5200,
+        "state": "site_verified",
+        "source": "tape",
+        "uncertainty_mm": 10,
+        "note": null,
+        "on_site_confirmed": true
+      },
+      "ceiling_height": {
+        "value_mm": 2900,
+        "state": "site_verified",
+        "source": "tape",
+        "uncertainty_mm": 10,
+        "note": null,
+        "on_site_confirmed": true
+      },
+      "air_conditioned": false,
+      "openings": [
+        {
+          "id": "door-1",
+          "kind": "door",
+          "wall": "south",
+          "offset_mm": 2800,
+          "width": {
+            "value_mm": 900,
+            "state": "site_verified",
+            "source": "tape",
+            "uncertainty_mm": 10,
+            "note": null,
+            "on_site_confirmed": true
+          },
+          "height_mm": 2100,
+          "sill_mm": 0,
+          "swing": "in_right"
+        },
+        {
+          "id": "window-1",
+          "kind": "window",
+          "wall": "north",
+          "offset_mm": 800,
+          "width": {
+            "value_mm": 1500,
+            "state": "site_verified",
+            "source": "tape",
+            "uncertainty_mm": 10,
+            "note": null,
+            "on_site_confirmed": true
+          },
+          "height_mm": 1200,
+          "sill_mm": 900,
+          "swing": null
+        }
+      ],
+      "floor_material_id": null,
+      "wall_material_id": "paint-ivory",
+      "notches": [],
+      "wall_thickness_mm": null
+    },
+    "ceiling": {
+      "style": "none",
+      "drop_mm": 0,
+      "band_mm": 0,
+      "corner_radius_mm": 0,
+      "material_id": null
+    },
+    "objects": [],
+    "structure": [
+      {
+        "id": "col-1",
+        "kind": "column",
+        "x_mm": 200,
+        "y_mm": 200,
+        "width": {
+          "value_mm": 400,
+          "state": "site_verified",
+          "source": "tape",
+          "uncertainty_mm": 10,
+          "note": null,
+          "on_site_confirmed": true
+        },
+        "depth": {
+          "value_mm": 400,
+          "state": "site_verified",
+          "source": "tape",
+          "uncertainty_mm": 10,
+          "note": null,
+          "on_site_confirmed": true
+        }
+      },
+      {
+        "id": "col-2",
+        "kind": "column",
+        "x_mm": 3800,
+        "y_mm": 5000,
+        "width": {
+          "value_mm": 400,
+          "state": "site_verified",
+          "source": "tape",
+          "uncertainty_mm": 10,
+          "note": null,
+          "on_site_confirmed": true
+        },
+        "depth": {
+          "value_mm": 400,
+          "state": "site_verified",
+          "source": "tape",
+          "uncertainty_mm": 10,
+          "note": null,
+          "on_site_confirmed": true
+        }
+      },
+      {
+        "id": "beam-1",
+        "kind": "beam",
+        "axis": "y",
+        "offset_mm": 2000,
+        "width_mm": 300,
+        "depth_below": {
+          "value_mm": 450,
+          "state": "site_verified",
+          "source": "tape",
+          "uncertainty_mm": 10,
+          "note": null,
+          "on_site_confirmed": true
+        }
+      }
+    ],
+    "services": [],
+    "rule_overrides": [],
+    "origin": {
+      "kind": "blank",
+      "idea_id": null,
+      "strategy": null
+    }
+  },
+  "brief": {
+    "items": ["sofa", "coffee_table", "tv_unit"],
+    "note": "Three-seat sofa, table, TV"
+  },
+  "reference": {
+    "label": "engineering reference, not an expert answer",
+    "note": "Sofa on the west wall between the columns, TV opposite",
+    "objects": [
+      {
+        "id": "sofa-1",
+        "catalog_id": "sofa-3-seat",
+        "category": "sofa",
+        "label": "Three-seat sofa",
+        "x_mm": 450,
+        "y_mm": 2600,
+        "rotation_deg": 270,
+        "width_mm": 2100,
+        "depth_mm": 900,
+        "height_mm": 800,
+        "elevation_mm": 0,
+        "material_id": "linen-oat",
+        "front_access": "seat",
+        "floor_layer": false,
+        "locked": false,
+        "group_id": null
+      },
+      {
+        "id": "table-1",
+        "catalog_id": "coffee-table-round",
+        "category": "coffee_table",
+        "label": "Round coffee table",
+        "x_mm": 1800,
+        "y_mm": 2600,
+        "rotation_deg": 0,
+        "width_mm": 900,
+        "depth_mm": 900,
+        "height_mm": 400,
+        "elevation_mm": 0,
+        "material_id": "oak-natural",
+        "front_access": "none",
+        "floor_layer": false,
+        "locked": false,
+        "group_id": null
+      },
+      {
+        "id": "tv-1",
+        "catalog_id": "tv-unit-1800",
+        "category": "tv_unit",
+        "label": "Low TV unit, 1.8 m",
+        "x_mm": 3800,
+        "y_mm": 2600,
+        "rotation_deg": 90,
+        "width_mm": 1800,
+        "depth_mm": 400,
+        "height_mm": 500,
+        "elevation_mm": 0,
+        "material_id": "oak-natural",
+        "front_access": "drawers",
+        "floor_layer": false,
+        "locked": false,
+        "group_id": null
+      }
+    ]
+  },
+  "label": "fixture-v0, synthetic, not bench-v1",
+  "ground_truth": {
+    "width_mm": 4000,
+    "depth_mm": 5200,
+    "ceiling_height_mm": 2900,
+    "openings": [
+      {
+        "id": "door-1",
+        "offset_mm": 2800,
+        "width_mm": 900
+      },
+      {
+        "id": "window-1",
+        "offset_mm": 800,
+        "width_mm": 1500
+      }
+    ]
+  }
+}

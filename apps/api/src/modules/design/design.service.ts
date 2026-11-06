@@ -9,6 +9,8 @@ import {
   type CreateDesignProject,
   type DesignAttribution,
   type DesignDna,
+  DesignExport,
+  type DesignExportFormat,
   type DesignLibrary,
   type DesignProject,
   type DesignProjectList,
@@ -31,13 +33,17 @@ import {
   ADAPT_METHOD,
   DEMO_LIBRARY,
   DEMO_MATERIALS,
+  ENGINE,
   adaptRoom,
   attributionLine,
   proposeBenchOptions,
   buildDesignDna,
   downgradeScene,
+  estimatedMeasurementCount,
   normaliseSceneStates,
   overrideProblems,
+  sceneToDxf,
+  sceneToGlb,
   upgradeScene,
   usesV2Parts,
   validateScene,
@@ -77,6 +83,18 @@ const FROM = sql`design_projects p
   LEFT JOIN design_versions v ON v.project_id = p.id AND v.version = p.current_version`;
 
 const iso = (d: string | Date) => (d instanceof Date ? d : new Date(d)).toISOString();
+/** A file name from the project title: lower-case letters, digits and hyphens only (D-TB-92). */
+export function exportFilename(title: string, format: DesignExportFormat): string {
+  const slug = title
+    .normalize('NFKD')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 50)
+    .replace(/-+$/g, '');
+  return `${slug || 'design'}.${format}`;
+}
+
 const hashToken = (token: string) => createHash('sha256').update(token).digest('hex');
 
 /** A stored scene, v1 or v2, read as v2 (D-TB-58: the upgrade is lossless). */
@@ -408,6 +426,35 @@ export class DesignService {
     if (row.current_version === 0) throw new ApiError('DESIGN_ROOM_REQUIRED');
     const proposal = proposeBenchOptions(readScene(row.scene), body);
     return BenchProposal.parse({ ...proposal, assumptions: { ...proposal.assumptions } });
+  }
+
+  /**
+   * TB-10 (D-TB-92, D-TB-93): the saved scene as a DXF plan drawing or a glTF binary model, owner
+   * only, behind the design switch like every other route. Always from the v2 upgrade whatever
+   * `x-tatva-scene-versions` says: the file is not a scene on the wire. Nothing is stored.
+   */
+  async exportScene(
+    actor: UserActor,
+    id: string,
+    format: DesignExportFormat,
+  ): Promise<DesignExport> {
+    await this.assertOn();
+    const row = await this.owned(this.db, actor.userId, id);
+    if (row.current_version === 0) throw new ApiError('DESIGN_ROOM_REQUIRED');
+    const scene = readScene(row.scene);
+    const data =
+      format === 'dxf' ? Buffer.from(sceneToDxf(scene), 'utf8') : Buffer.from(sceneToGlb(scene));
+    return DesignExport.parse({
+      format,
+      filename: exportFilename(row.title, format),
+      content_type: format === 'dxf' ? 'application/dxf' : 'model/gltf-binary',
+      bytes: data.length,
+      data_base64: data.toString('base64'),
+      units: format === 'dxf' ? 'mm' : 'm',
+      estimated_count: estimatedMeasurementCount(scene),
+      engine: ENGINE,
+      generated_at: new Date().toISOString(),
+    });
   }
 
   async share(
