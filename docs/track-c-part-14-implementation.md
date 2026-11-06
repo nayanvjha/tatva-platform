@@ -136,3 +136,42 @@ Prompt: community run order step 27 (`29-KNOWLEDGE-BASE/03_DESIGN_STUDIO/COMMUNI
 **Checks:** api 178 tests in the 14 affected files (the three new suites, the TC14.4 suites, `studio`, `studio-detail-tc5`, `studio-library`, `first-open-samples`, `library`, `member-controls-tc6a`, `feed-order-tc14`, `canvas-feed`, `route-coverage`), all pass with a private Valkey; api typecheck and eslint and prettier on every touched file.
 
 **Not run here (step 7):** the whole-repository `pnpm check`. Only one may run at a time across worktrees and the coordinator runs it after this phase; per-package counts against main's TC-6a record come from that run.
+
+## For phase TC14.7 (6 Nov 2026, merge, deploy, update and the walk)
+
+**Check before merge (rebased branch, phase commits TC14.1 to TC14.6, last `81eb75a`):**
+- The first `pnpm check` attempt hung when the SSD disconnected at 14:37, which also broke the local PostgreSQL and SeaweedFS. Both were restarted and the check rerun alone.
+- `pnpm check`: 36 of 40 tasks green. Counts from the run: core 258, storage 11, tokens 4, contracts 211, ai 43, web 296, design 81, db 165, worker 142 of 142; `test:scripts` pass.
+- Mobile: 2,031 of 2,035; 4 tests timed out at 20 s under load, in `ideas-screens`, `portfolio-screens` and `verification-screens`. Those three files rerun alone: 167 of 167 pass. Mobile lint, typecheck and token lint clean.
+- API: rerun 1,314 of 1,315; the one failure was a rate-limit test in `admin-verification.e2e` (a file this Part did not touch), which then passed alone, 23 of 23.
+- Contracts: no change, so no version taken (main's version stands; Track B then took 0.52.0 with TB-9).
+
+**Merge:** `track-c/tc14-perf-security` into main with `--no-ff` as `de92c82`, in the main checkout, pushed. Migration `0035_ideas_feed_order.sql` and seed `027_feed_order_settings.sql` MERGED in `de92c82`. Track B's TB-9 merge `1c7d4aa` followed with migration 0036.
+
+**CI:** the run on `de92c82` was cancelled by Track B's push of `1c7d4aa`. CI on `1c7d4aa` failed in worker `deletion-diff.test.ts` (this Part's TC14.4 test): TB-9's new `design_assistant_sessions.user_id` was a user-linked column with no seed row. J-10 already removes those rows (the projects are deleted with their owner and the sessions cascade), so the fix was the seed row only. Fix forward `7c75224`; CI on `7c75224`: ci success, images success.
+
+**Staging (on `7c75224`):** api, worker, web, edge and edge-admin SUCCESS; `/healthz` 200; tables `ideas_feed_order` and `design_assistant_sessions` exist; setting `ideas.feed_order` = `{"enabled": false, "refresh_seconds": 300}`, left off (TC14-Q6). Production untouched.
+
+**Smoke on staging** (signed in once with test number 9000000004; code and token never printed):
+- `GET /canvas/feed` 200 as guest and member; `GET /studio/feed` 200 for both.
+- A Studio detail 200 and its attribution, same-maker and community routes 200.
+- Library detail of the pilot design `d7187e90-cdad-4a12-94b0-7d4ef5d4bdc1` 200.
+- A random uuid and a malformed id both 404 `STUDIO_DESIGN_NOT_FOUND` with the same body.
+- `GET /ideas` 200; a random and a malformed board id both 404 `BOARD_NOT_FOUND` (the TC14.4 fix live); sign out 204.
+- Console `/studio` and `/studio/library` on edge-admin: CSP present, `X-Frame-Options: DENY`, `cache-control: no-store`, `x-robots-tag: noindex, nofollow`.
+
+**EAS Update:** channel preview, runtime 0.3.0, message "TC-14: accessibility fixes", update `423dac90-bca6-42c2-9e92-f7beec8c30c8`. TestFlight build 13 and the 0.3.0 APK take it. No simulator.
+
+**Walk:** `TATVA-DOCS/17-BUILD-ROADMAP/phases/WALK-TC14.md` READY, 14 steps (F-001 to F-014); tracker "Tatva accessibility walk", https://claude.ai/artifact/SFQvqWcrzNrpiTaJn5Kyxu (files in `phases/tc14-pages/walk/`; capabilities db, user, assets); a probe mark was written, read back and deleted.
+
+## For phase TC14.8 (staging load, gated)
+
+Not run: local only (TC14-Q5 default). The founder gave no go for an outward-facing load on staging in this session (D-TC-118), so `infra/load/README.md` has no staging table and every figure in it stays labelled local.
+
+## For phase TC14.9 (6 Nov 2026, records)
+
+Records written: `docs/development-phases.md` (TC-14 row), this file, `docs/decision-log.md` ("As built" on D-TC-101 to D-TC-121), `docs/runbooks/security-review.md` (merged, awaiting initials), `infra/load/README.md` (checked; staging line added); in TATVA-DOCS, `05-STATUS-AND-SEQUENCE.md`, `30/report/07-TRACK-C-COMMUNITY.md`, `30/backlog/TRACK-C.md` and `TRACK-B.md`, `30/RESERVATIONS.md`, and the knowledge base (`IMPLEMENTATION_RISKS.md`, `COMMUNITY_SECURITY_AND_MODERATION.md`, `OPEN_QUESTIONS.md` KB-Q-102, `CHANGELOG.md`, `RUN_ORDER.md` step 27). `EXISTING_ARCHITECTURE_AUDIT.md` section 8 unchanged: delivery did not change (no CDN, no storage move).
+
+**Open for the founder:** TC14-Q1 (load assumptions, placeholders) to TC14-Q7. Accepted risks awaiting initials: TC14-Q2 (rate limits fail open), TC14-Q3 (no virus scanner, no CDN), TC14-Q7 (`audit_log` keeps IP and user agent). Finding only: TC14-Q4 (board text screening, C-BL-06). Decision: TC14-Q6 (turning `ideas.feed_order` on; C-BL-02 stays open until then). TC14-Q5: staging load not run.
+
+**Next:** run order step 28 (production release) waits on the founder's launch decision.

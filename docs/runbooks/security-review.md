@@ -1,6 +1,6 @@
 # Track C security review (TC14.4)
 
-**Status: for founder review.** Track C Part 14, phase TC14.4 (item 3 completed in TC14.6), 6 Nov 2026, on branch `track-c/tc14-perf-security` (not merged). A review from the code only, with a test for each item; no third-party penetration test was done (recommended before launch). Scope is what is built on `main`: the Studio, the one Canvas feed, Ideas, boards and shared boards, the content library, search, "Not for me" and interests (D-TC-102). Decisions D-TC-108 to D-TC-114 and D-TC-121.
+**Status: final, awaiting the founder's initials** (TC14.9, 6 Nov 2026). Track C Part 14, phase TC14.4 (item 3 completed in TC14.6), 6 Nov 2026; merged in `de92c82` and on staging on `7c75224` (smoke confirmed items 4b and 9 there). No item has initials yet: the three accepted risks stay "awaiting initials" and TC14-Q4 stays a finding. A review from the code only, with a test for each item; no third-party penetration test was done (recommended before launch). Scope is what is built on `main`: the Studio, the one Canvas feed, Ideas, boards and shared boards, the content library, search, "Not for me" and interests (D-TC-102). Decisions D-TC-108 to D-TC-114 and D-TC-121.
 
 Each row ends in one result: **pass**, **fixed** (with the change), **accepted risk** (with the founder's initials, or "awaiting initials"), or **not applicable** with the phase that would bring it. No secret, token, sign-in code or signed URL appears in this record or in the tests named.
 
@@ -53,9 +53,9 @@ Link preview SSRF, post and comment exposure and enumeration, captions, bios and
 
 ## What the founder signs
 
-| Question | Default until answered |
-|---|---|
-| TC14-Q2: accept rate limits failing open when Valkey is down (every bucket but OTP)? | Accepted risk, awaiting initials |
-| TC14-Q3: accept no virus scanner and no CDN until OD-04? | Accepted risk, awaiting initials |
-| TC14-Q4: screen board names, notes and labels for phone numbers and links, as the description is? | Finding only (C-BL-06) |
-| TC14-Q7: accept `audit_log` keeping IP and user agent as today? | Accepted risk, awaiting initials |
+| Question | Default until answered | Founder's initials and date |
+|---|---|---|
+| TC14-Q2: accept rate limits failing open when Valkey is down (every bucket but OTP)? | Accepted risk, awaiting initials | Awaiting |
+| TC14-Q3: accept no virus scanner and no CDN until OD-04? | Accepted risk, awaiting initials | Awaiting |
+| TC14-Q4: screen board names, notes and labels for phone numbers and links, as the description is? | Finding only (C-BL-06) | Awaiting |
+| TC14-Q7: accept `audit_log` keeping IP and user agent as today? | Accepted risk, awaiting initials | Awaiting |

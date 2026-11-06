@@ -626,3 +626,10 @@ people, and, with `ideas.feed_order` on, the one feed (worst 210 ms, prefs=2 wit
 | `POST /ideas/search` chip, text, mixed | 1,173 to 1,647 | 5 clients for text (545) | `explain-search.txt`: the windows plus the text match | MB-11 under D-MB5-10 (C-BL-05) |
 | `GET /ideas/:id/related` | 1,076, 1,361 | 10 clients (802) | `explain-search.txt`: the windows for the candidates | MB-11 (C-BL-05) |
 | `POST /studio/find` text, members | 531 (guest 478) | 20 | `explain-studio-find.txt`; no find code changed since TC14.1 (405 ms then): within the noise of a busier run, a miss all the same | Re-time on a quieter machine; if it holds, the find text plan (C-BL-08) |
+
+## Staging load (TC14.8, 6 November 2026): not run
+
+Not run: local only (TC14-Q5 default). The founder gave no go for a staging run (D-TC-118), so every
+table above is local (Apple M1, throwaway databases) and none may be read as a staging figure.
+Checked in TC14.9: the TC14.1 to TC14.6 sections name their conditions, seeded counts and the
+"Assumptions, not measurements" placeholders (TC14-Q1). The TC-14 code is on `main` in `de92c82`.
