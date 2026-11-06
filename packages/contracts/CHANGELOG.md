@@ -704,3 +704,23 @@ sharing and own photos on boards are not in this Part (their founder gates are n
   `interests_saved` (counts per axis). No names, tag ids or text.
 - Unchanged (D-FO-06): `BoardDetail`, `SharedBoardDetail`, `BoardCard`, `FeedScope`,
   `CanvasPreferences` and every other existing response shape.
+
+## Unreleased (track B, part 8)
+
+Scene v2 and editor P1 (TB-8; D-TB-55 to D-TB-67). Version set at merge (next free after 0.50.0).
+
+- TB8.1 (6 November 2026): new shapes only, no route yet. `DesignSceneV2` (`schema_version: 2`,
+  constant `DESIGN_SCENE_V2_SCHEMA_VERSION`): every v1 field plus `DesignRoomV2` (`shape`
+  `rectangle` or `l_shape`, `notches` of `RoomNotch` at most one per `RoomCorner`, an `l_shape`
+  needs one and a `rectangle` none; `wall_thickness_mm` nullable), `structure` (`StructureElement`:
+  `StructureColumn` with a centre and measured width and depth, or `StructureBeam` with an axis, an
+  offset, a width and a measured `depth_below`), `services` (`ServicePoint`: `ServiceKind`, wall,
+  measured `position` along the wall, height) and `rule_overrides` (`RuleOverride`: rule id, values,
+  a reason of 10 to 300 characters, nullable `by_user_id` and `at`). Ids stay unique across
+  openings, objects, structure and services. `DesignSceneAny` (v1 or v2 by `schema_version`) and
+  the request `SaveDesignSceneAny`. Responses for clients that ask for v2: `DesignProjectV2`,
+  `AdaptCandidateV2`, `AdaptResultV2`, `SharedDesignV2` (the v1 shapes with the scene typed v2).
+- Errors: `DESIGN_SCENE_NEWER` (409, D-TB-57), `DESIGN_OVERRIDE_NOT_ALLOWED` (422, D-TB-61).
+- Header: `HEADER.sceneVersions` = `x-tatva-scene-versions` (D-TB-56).
+- Unchanged (D-TB-56): `DesignScene`, `DesignRoom`, `DesignProject`, `SaveDesignScene`,
+  `AdaptCandidate`, `AdaptResult`, `SharedDesign`, `BenchOption` and every other existing shape.

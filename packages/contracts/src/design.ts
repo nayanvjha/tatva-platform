@@ -576,3 +576,209 @@ export const BenchProposal = z
   })
   .strict();
 export type BenchProposal = z.infer<typeof BenchProposal>;
+
+// ---------------------------------------------------------------------------------------------
+// Scene v2 (TB-8, D-TB-55 to D-TB-61). Beside v1, never instead of it: installed apps parse v1
+// strictly, so every v1 shape above stays exactly as it was. Only clients that send
+// `x-tatva-scene-versions: 2` receive these (D-TB-56). A v2 room is the v1 rectangle, optionally
+// with corner notches (an L-shaped room, D-TB-59), plus columns, beams, service points and
+// project overrides of assumption rules with a reason.
+
+export const DESIGN_SCENE_V2_SCHEMA_VERSION = 2;
+
+/** Plan corners: nw is the origin (x 0, y 0), ne is x W, se is x W and y D, sw is y D. */
+export const RoomCorner = z.enum(['nw', 'ne', 'sw', 'se']);
+export type RoomCorner = z.infer<typeof RoomCorner>;
+
+/** A rectangle cut out of one corner of the room: `width` along x, `depth` along y. */
+export const RoomNotch = z
+  .object({ corner: RoomCorner, width: Measurement, depth: Measurement })
+  .strict();
+export type RoomNotch = z.infer<typeof RoomNotch>;
+
+export const RoomShapeV2 = z.enum(['rectangle', 'l_shape']);
+export type RoomShapeV2 = z.infer<typeof RoomShapeV2>;
+
+export const DesignRoomV2 = z
+  .object({
+    ...DesignRoom.shape,
+    shape: RoomShapeV2,
+    /** At most one per corner. `l_shape` needs at least one; `rectangle` none. */
+    notches: z.array(RoomNotch).max(4),
+    /** Drawn only (the plan stays measured from the inner wall faces). */
+    wall_thickness_mm: mm.min(1).max(1_000).nullable(),
+  })
+  .strict();
+export type DesignRoomV2 = z.infer<typeof DesignRoomV2>;
+
+/** A column standing on the floor, floor to ceiling. `x_mm` and `y_mm` are its centre. */
+export const StructureColumn = z
+  .object({
+    id: SceneId,
+    kind: z.literal('column'),
+    x_mm: mm.min(-100_000).max(200_000),
+    y_mm: mm.min(-100_000).max(200_000),
+    width: Measurement,
+    depth: Measurement,
+  })
+  .strict();
+export type StructureColumn = z.infer<typeof StructureColumn>;
+
+/** A beam across the whole room under the slab. Axis x runs left to right (west to east), at
+ * `offset_mm` from the top (north) wall to its centre line; axis y runs top to bottom, at
+ * `offset_mm` from the left (west) wall. `depth_below` is how far it hangs below the ceiling. */
+export const StructureBeam = z
+  .object({
+    id: SceneId,
+    kind: z.literal('beam'),
+    axis: z.enum(['x', 'y']),
+    offset_mm: mm.min(0).max(100_000),
+    width_mm: mm.min(1).max(5_000),
+    depth_below: Measurement,
+  })
+  .strict();
+export type StructureBeam = z.infer<typeof StructureBeam>;
+
+export const StructureElement = z.discriminatedUnion('kind', [StructureColumn, StructureBeam]);
+export type StructureElement = z.infer<typeof StructureElement>;
+
+export const ServiceKind = z.enum(['switch_board', 'water', 'drain', 'ac_drain', 'gas']);
+export type ServiceKind = z.infer<typeof ServiceKind>;
+
+/** A service point on a wall: `position` is the distance along the wall from its start (as for
+ * openings) to the point, measured so it carries a state; `height_mm` is above the floor. */
+export const ServicePoint = z
+  .object({
+    id: SceneId,
+    kind: ServiceKind,
+    wall: WallSide,
+    position: Measurement,
+    height_mm: mm.min(0).max(10_000),
+  })
+  .strict();
+export type ServicePoint = z.infer<typeof ServicePoint>;
+
+/** A project value for an assumption rule, with the reason (D-TB-61). `values` names the rule's
+ * fields (`value_mm`, `preferred_mm`). Geometry and regulation rules are never overridable; the
+ * API answers 422 DESIGN_OVERRIDE_NOT_ALLOWED for them. */
+export const RuleOverride = z
+  .object({
+    rule_id: z.string().regex(/^[A-Z0-9-]{2,20}$/),
+    values: z
+      .record(z.string().regex(/^[a-z_]{1,40}$/), mm.min(0).max(100_000))
+      .refine((v) => Object.keys(v).length >= 1 && Object.keys(v).length <= 4, {
+        message: 'One to four values',
+      }),
+    reason: z.string().trim().min(10).max(300),
+    by_user_id: id.nullable(),
+    at: isoInstant.nullable(),
+  })
+  .strict();
+export type RuleOverride = z.infer<typeof RuleOverride>;
+
+const NOTCH_X_PAIRS: [RoomCorner, RoomCorner][] = [
+  ['nw', 'ne'],
+  ['sw', 'se'],
+];
+const NOTCH_Y_PAIRS: [RoomCorner, RoomCorner][] = [
+  ['nw', 'sw'],
+  ['ne', 'se'],
+];
+
+export const DesignSceneV2 = z
+  .object({
+    schema_version: z.literal(DESIGN_SCENE_V2_SCHEMA_VERSION),
+    units: z.literal('mm'),
+    room: DesignRoomV2,
+    ceiling: CeilingDesign,
+    objects: z.array(SceneObject).max(200),
+    structure: z.array(StructureElement).max(40),
+    services: z.array(ServicePoint).max(40),
+    rule_overrides: z.array(RuleOverride).max(30),
+    origin: SceneOrigin,
+  })
+  .strict()
+  .superRefine((scene, ctx) => {
+    const seen = new Set<string>([scene.room.id]);
+    for (const item of [
+      ...scene.room.openings,
+      ...scene.objects,
+      ...scene.structure,
+      ...scene.services,
+    ]) {
+      if (seen.has(item.id)) {
+        ctx.addIssue({ code: 'custom', message: `Duplicate scene id ${item.id}` });
+      }
+      seen.add(item.id);
+    }
+    const { room } = scene;
+    if (room.shape === 'l_shape' && room.notches.length === 0) {
+      ctx.addIssue({ code: 'custom', message: 'An L-shaped room needs at least one notch' });
+    }
+    if (room.shape === 'rectangle' && room.notches.length > 0) {
+      ctx.addIssue({ code: 'custom', message: 'A rectangular room has no notches' });
+    }
+    const byCorner = new Map<RoomCorner, RoomNotch>();
+    for (const n of room.notches) {
+      if (byCorner.has(n.corner)) {
+        ctx.addIssue({ code: 'custom', message: `Two notches at corner ${n.corner}` });
+      }
+      byCorner.set(n.corner, n);
+      if (n.width.value_mm >= room.width.value_mm || n.depth.value_mm >= room.depth.value_mm) {
+        ctx.addIssue({ code: 'custom', message: `Notch ${n.corner} is as large as the room` });
+      }
+    }
+    // Two notches on the same side must leave some wall between them.
+    for (const [a, b] of NOTCH_X_PAIRS) {
+      const na = byCorner.get(a);
+      const nb = byCorner.get(b);
+      if (na && nb && na.width.value_mm + nb.width.value_mm >= room.width.value_mm) {
+        ctx.addIssue({ code: 'custom', message: `Notches ${a} and ${b} meet` });
+      }
+    }
+    for (const [a, b] of NOTCH_Y_PAIRS) {
+      const na = byCorner.get(a);
+      const nb = byCorner.get(b);
+      if (na && nb && na.depth.value_mm + nb.depth.value_mm >= room.depth.value_mm) {
+        ctx.addIssue({ code: 'custom', message: `Notches ${a} and ${b} meet` });
+      }
+    }
+    const rules = new Set<string>();
+    for (const o of scene.rule_overrides) {
+      if (rules.has(o.rule_id)) {
+        ctx.addIssue({ code: 'custom', message: `Two overrides for ${o.rule_id}` });
+      }
+      rules.add(o.rule_id);
+    }
+  });
+export type DesignSceneV2 = z.infer<typeof DesignSceneV2>;
+
+/** Any stored or sent scene: v1 or v2, told apart by `schema_version`. */
+export const DesignSceneAny = z.discriminatedUnion('schema_version', [DesignScene, DesignSceneV2]);
+export type DesignSceneAny = z.infer<typeof DesignSceneAny>;
+
+/** The save body for updated apps: a v1 or a v2 scene (D-TB-57: a v1 save over a scene that uses
+ * v2-only parts answers 409 DESIGN_SCENE_NEWER). */
+export const SaveDesignSceneAny = z
+  .object({ base_version: z.number().int().min(0), scene: DesignSceneAny })
+  .strict();
+export type SaveDesignSceneAny = z.infer<typeof SaveDesignSceneAny>;
+
+/** The v2 responses: identical to v1 with the scene typed as v2, for clients that ask for v2. */
+export const DesignProjectV2 = z
+  .object({ ...DesignProject.shape, scene: DesignSceneV2.nullable() })
+  .strict();
+export type DesignProjectV2 = z.infer<typeof DesignProjectV2>;
+
+export const AdaptCandidateV2 = z
+  .object({ ...AdaptCandidate.shape, scene: DesignSceneV2 })
+  .strict();
+export type AdaptCandidateV2 = z.infer<typeof AdaptCandidateV2>;
+
+export const AdaptResultV2 = z
+  .object({ ...AdaptResult.shape, candidates: z.array(AdaptCandidateV2) })
+  .strict();
+export type AdaptResultV2 = z.infer<typeof AdaptResultV2>;
+
+export const SharedDesignV2 = z.object({ ...SharedDesign.shape, scene: DesignSceneV2 }).strict();
+export type SharedDesignV2 = z.infer<typeof SharedDesignV2>;

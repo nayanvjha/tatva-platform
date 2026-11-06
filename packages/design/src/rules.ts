@@ -1,4 +1,10 @@
-import type { FindingSeverity, RoomType, RuleBasis } from '@tatva/contracts';
+import type {
+  DesignSceneAny,
+  FindingSeverity,
+  RoomType,
+  RuleBasis,
+  RuleOverride,
+} from '@tatva/contracts';
 
 /**
  * The rule table the validator reads. Values are never hard-coded in the checks (24/04 §4.3);
@@ -8,7 +14,8 @@ import type { FindingSeverity, RoomType, RuleBasis } from '@tatva/contracts';
  * A caller may pass overrides (configurable rules, master prompt §17), which the report shows.
  */
 
-export const RULES_VERSION = 'rules-2026.10-v1';
+/** TB-8 (D-TB-60): v2 adds GEO-03, OPN-03, BEAM-01 and SRV-01; v1 values are unchanged. */
+export const RULES_VERSION = 'rules-2026.11-v2';
 
 export interface ClearanceRule {
   id: string;
@@ -32,6 +39,15 @@ export interface RoomMinimumRule {
 }
 
 const R06 = 'TATVA-DOCS/24-AI-DESIGN-INTELLIGENCE/research/06';
+
+/**
+ * SRV-01 (TB-8): a piece whose footprint comes within this distance of a wall, and whose length
+ * along the wall spans a service point's position and whose height spans the point's height, is
+ * taken to cover the point (a switch board, tap, drain, AC drain or gas point). 100 mm leaves room
+ * for a hand behind nothing; a gap wider than that is assumed reachable. Source: Tatva assumption,
+ * REVIEW F-11 (no published value read yet).
+ */
+export const SERVICE_WALL_GAP_MM = 100;
 
 export const DEFAULT_RULES = {
   /** Bed side access strip, each used side of a double bed (PA, unverified). */
@@ -94,6 +110,25 @@ export const DEFAULT_RULES = {
     source:
       'TATVA-DOCS/24-AI-DESIGN-INTELLIGENCE/04 §6.3 and §6.5: H5 path width, example parameter 750',
   },
+  /** TB-8 (D-TB-60): the gap asked between the top of a piece and the underside of a beam over it. */
+  beam_clear: {
+    id: 'BEAM-01',
+    title: 'Clear height under a beam',
+    basis: 'assumption',
+    severity: 'warning',
+    value_mm: 0,
+    source:
+      'Tatva assumption, REVIEW F-11: a piece under a beam must be lower than the beam (no margin)',
+  },
+  /** TB-8 (D-TB-60): a piece this close to a wall, or closer, covers a service point it spans. */
+  service_gap: {
+    id: 'SRV-01',
+    title: 'Service point kept reachable',
+    basis: 'assumption',
+    severity: 'warning',
+    value_mm: SERVICE_WALL_GAP_MM,
+    source: `Tatva assumption, REVIEW F-11: a piece within ${SERVICE_WALL_GAP_MM} mm of a wall covers a service point it spans`,
+  },
 } satisfies Record<string, ClearanceRule>;
 
 export type RuleSet = typeof DEFAULT_RULES;
@@ -136,6 +171,123 @@ export const ROOM_MINIMUMS: Partial<Record<RoomType, RoomMinimumRule>> = {
     source: `${R06} RM-04: Haryana Building Code 2017 7.4(1), verified`,
   },
 };
+
+// ---------------------------------------------------------------------------------------------
+// Rule bases and project overrides with a reason (TB-8, D-TB-61; 27/10 §2.1)
+
+/** Rules the engine reports that are not in the value table: geometry checks and information. */
+const FIXED_RULE_BASIS: Record<string, RuleBasis> = {
+  'GEO-01': 'geometric',
+  'GEO-02': 'geometric',
+  'GEO-03': 'geometric',
+  'COL-01': 'geometric',
+  'OPN-01': 'geometric',
+  'OPN-02': 'geometric',
+  'OPN-03': 'geometric',
+  'CEIL-01': 'regulation',
+  'CEIL-02': 'geometric',
+  'CEIL-03': 'geometric',
+  'CEIL-04': 'geometric',
+  'MEAS-01': 'geometric',
+};
+
+/** The basis of any rule id the engine knows, or null for an unknown id. */
+export function ruleBasis(ruleId: string): RuleBasis | null {
+  const clearance = Object.values(DEFAULT_RULES).find((r) => r.id === ruleId);
+  if (clearance) return clearance.basis;
+  if (Object.values(ROOM_MINIMUMS).some((r) => r.id === ruleId)) return 'regulation';
+  return FIXED_RULE_BASIS[ruleId] ?? null;
+}
+
+/** The rule-table key for a rule id, e.g. `bed_side` for BED-01. */
+export function ruleKeyFor(ruleId: string): RuleKey | null {
+  const hit = (Object.entries(DEFAULT_RULES) as [RuleKey, ClearanceRule][]).find(
+    ([, r]) => r.id === ruleId,
+  );
+  return hit ? hit[0] : null;
+}
+
+/** Only Tatva assumption rules may be changed for a project; geometry and regulation never. */
+export const OVERRIDABLE_RULE_IDS: readonly string[] = Object.values(DEFAULT_RULES)
+  .filter((r) => r.basis === 'assumption')
+  .map((r) => r.id);
+
+export interface OverrideProblem {
+  rule_id: string;
+  reason: 'not_allowed' | 'unknown_rule' | 'unknown_value';
+}
+
+function overrideProblem(o: RuleOverride): OverrideProblem['reason'] | null {
+  const basis = ruleBasis(o.rule_id);
+  if (basis === null) return 'unknown_rule';
+  if (!OVERRIDABLE_RULE_IDS.includes(o.rule_id)) return 'not_allowed';
+  const rule = DEFAULT_RULES[ruleKeyFor(o.rule_id)!] as ClearanceRule;
+  const fields = rule.preferred_mm === undefined ? ['value_mm'] : ['value_mm', 'preferred_mm'];
+  const entries = Object.entries(o.values);
+  if (!entries.length) return 'unknown_value';
+  for (const [k, v] of entries) {
+    if (!fields.includes(k) || !Number.isInteger(v) || v < 0 || v > 100_000) return 'unknown_value';
+  }
+  return null;
+}
+
+/**
+ * The overrides in a scene the engine will not apply, one entry per refused override: a rule it
+ * does not know, a geometry or regulation rule (never overridable, 27/10:38-45), or a value name
+ * the rule does not have. The API answers 422 DESIGN_OVERRIDE_NOT_ALLOWED when this is not empty.
+ */
+export function overrideProblems(scene: DesignSceneAny): OverrideProblem[] {
+  if (scene.schema_version !== 2) return [];
+  const out: OverrideProblem[] = [];
+  for (const o of scene.rule_overrides) {
+    const reason = overrideProblem(o);
+    if (reason) out.push({ rule_id: o.rule_id, reason });
+  }
+  return out;
+}
+
+const SOURCE_MAX = 200;
+
+/**
+ * The finding source for an overridden rule, within the 200 characters a finding allows: the rule's
+ * own source, the new value and the reason in full when they fit; else the rule id and title in
+ * place of the long source; the reason is cut (with "...") only when even that is too long.
+ */
+function overriddenSource(rule: ClearanceRule, values: string, reason: string): string {
+  const tail = (r: string) => `; overridden to ${values} for this project. Reason: "${r}".`;
+  const full = `${rule.source}${tail(reason)}`;
+  if (full.length <= SOURCE_MAX) return full;
+  const head = `${rule.id} ${rule.title} (Tatva assumption)`;
+  const room = SOURCE_MAX - head.length - tail('').length;
+  if (reason.length <= room) return head + tail(reason);
+  return head + tail(`${reason.slice(0, Math.max(0, room - 3)).trimEnd()}...`);
+}
+
+/**
+ * The rule set for a scene: `base` (the defaults when left out) with every allowed override in
+ * `scene.rule_overrides` applied. The finding source names the new value and quotes the reason.
+ * Refused overrides are skipped here and reported by `overrideProblems`.
+ */
+export function rulesForScene(scene: DesignSceneAny, base: RuleSet = DEFAULT_RULES): RuleSet {
+  if (scene.schema_version !== 2 || !scene.rule_overrides.length) return base;
+  const out = { ...base } as Record<RuleKey, ClearanceRule>;
+  for (const o of scene.rule_overrides) {
+    if (overrideProblem(o)) continue;
+    const key = ruleKeyFor(o.rule_id)!;
+    const rule = out[key];
+    const value = o.values.value_mm ?? rule.value_mm;
+    const preferred = o.values.preferred_mm ?? rule.preferred_mm;
+    const shown =
+      o.values.preferred_mm !== undefined ? `${value} (preferred ${preferred})` : `${value}`;
+    out[key] = {
+      ...rule,
+      value_mm: value,
+      ...(preferred !== undefined ? { preferred_mm: Math.max(preferred, value) } : {}),
+      source: overriddenSource(rule, shown, o.reason),
+    };
+  }
+  return out as RuleSet;
+}
 
 /** Merges caller overrides (value only) onto the defaults; the source notes the override. */
 export function resolveRules(overrides: Partial<Record<RuleKey, number>> = {}): RuleSet {

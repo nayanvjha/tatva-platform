@@ -1,5 +1,6 @@
 import type {
-  DesignScene,
+  DesignSceneAny,
+  DesignSceneV2,
   ExecutionReadiness,
   MeasurementState,
   Opening,
@@ -11,22 +12,38 @@ import {
   type LocalRect,
   type Point,
   type Polygon,
+  bounds,
   distanceToPolygon,
   footprint,
   localRectToPolygon,
   overlaps,
   polygonInsideRect,
   sector,
+  GEOMETRIC_TOLERANCE_MM,
 } from './geometry';
+import {
+  beamRect,
+  beamsOf,
+  columnRect,
+  columnsOf,
+  notchRects,
+  outlineArea,
+  rectPolygon,
+  servicesOf,
+  solidPolygons,
+  upgradeScene,
+  wallSpan,
+} from './outline';
 import {
   type ClearanceRule,
   ROOM_MINIMUMS,
   RULES_VERSION,
   type RuleSet,
-  resolveRules,
+  rulesForScene,
 } from './rules';
 
-export const ENGINE = 'tatva-design-validator-1';
+/** TB-8 (D-TB-60): validator 2 reads v1 and v2 scenes; v1 findings are unchanged. */
+export const ENGINE = 'tatva-design-validator-2';
 
 /** Objects whose base is at or above this height leave the floor free (wall shelves, lights). */
 export const FLOOR_BLOCKING_MAX_ELEVATION_MM = 1_000;
@@ -48,13 +65,23 @@ export function weakestState(states: MeasurementState[]): MeasurementState | nul
 }
 
 interface Ctx {
-  scene: DesignScene;
+  scene: DesignSceneV2;
   rules: RuleSet;
   W: number;
   D: number;
   planState: MeasurementState | null;
   blockers: { obj: SceneObject; poly: Polygon }[];
+  /** Notches and columns (TB-8): floor nothing stands on. Empty for a v1 scene. */
+  solids: Polygon[];
   findings: ValidationFinding[];
+}
+
+/** What `clearDepth` and `circulation` need; `solids` is left out by v1 callers. */
+export interface FloorCtx {
+  W: number;
+  D: number;
+  blockers: { obj: SceneObject; poly: Polygon }[];
+  solids?: Polygon[];
 }
 
 function push(
@@ -97,7 +124,7 @@ function strip(o: SceneObject, side: Side, depth: number, span?: [number, number
  * up to `max`. `ignore` lists objects allowed in the strip (side tables beside a bed's head).
  */
 export function clearDepth(
-  ctx: Pick<Ctx, 'W' | 'D' | 'blockers'>,
+  ctx: FloorCtx,
   o: SceneObject,
   side: Side,
   max: number,
@@ -108,6 +135,7 @@ export function clearDepth(
   for (let d = CLEARANCE_STEP_MM; d <= max; d += CLEARANCE_STEP_MM) {
     const poly = localRectToPolygon(o, strip(o, side, d, span));
     if (!polygonInsideRect(poly, ctx.W, ctx.D)) break;
+    if (ctx.solids?.some((s) => overlaps(poly, s))) break;
     const hit = ctx.blockers.some(
       (b) => b.obj.id !== o.id && (!only || only(b.obj)) && overlaps(poly, b.poly),
     );
@@ -203,6 +231,29 @@ function checkOpeningsFit(ctx: Ctx) {
         depends_on_state: weakestState([op.width.state, ctx.planState ?? 'estimated']),
       });
     }
+    // OPN-03 (TB-8): the opening sits on wall length a notch removes.
+    const span = wallSpan(ctx.scene, op.wall);
+    const a = op.offset_mm;
+    const b = op.offset_mm + op.width.value_mm;
+    const intoStart = span.from_mm - a;
+    const intoEnd = b - span.to_mm;
+    if (intoStart > GEOMETRIC_TOLERANCE_MM || intoEnd > GEOMETRIC_TOLERANCE_MM) {
+      const notches = notchRects(ctx.scene).map((n) => n.notch);
+      push(ctx, {
+        rule_id: 'OPN-03',
+        severity: 'error',
+        basis: 'geometric',
+        message: `The ${op.kind} on the ${op.wall} wall sits where the cut-out corner removes the wall.`,
+        object_ids: [op.id],
+        measured_mm: intoStart > GEOMETRIC_TOLERANCE_MM ? a : b,
+        required_mm: intoStart > GEOMETRIC_TOLERANCE_MM ? span.from_mm : span.to_mm,
+        source: 'Geometry: an opening must sit on solid wall, not on a notch (D-TB-60)',
+        depends_on_state: weakestState([
+          op.width.state,
+          ...notches.flatMap((n) => [n.width.state, n.depth.state]),
+        ]),
+      });
+    }
   }
 }
 
@@ -218,6 +269,34 @@ function checkBoundsAndCollisions(ctx: Ctx) {
         object_ids: [o.id],
         source: 'Geometry: every object must sit inside the room',
       });
+    }
+    // GEO-03 (TB-8): nothing may stand in a notch (outside the room) or inside a column.
+    const poly = footprint(o);
+    for (const { notch, rect } of notchRects(ctx.scene)) {
+      if (overlaps(poly, rectPolygon(rect))) {
+        push(ctx, {
+          rule_id: 'GEO-03',
+          severity: 'error',
+          basis: 'geometric',
+          message: `${o.label} stands in the cut-out corner (${notch.corner}), outside the room.`,
+          object_ids: [o.id],
+          source: 'Geometry: every object must sit on the room floor, not in a notch (D-TB-60)',
+          depends_on_state: weakestState([notch.width.state, notch.depth.state]),
+        });
+      }
+    }
+    for (const c of columnsOf(ctx.scene)) {
+      if (overlaps(poly, rectPolygon(columnRect(c)))) {
+        push(ctx, {
+          rule_id: 'GEO-03',
+          severity: 'error',
+          basis: 'geometric',
+          message: `${o.label} overlaps a column.`,
+          object_ids: [o.id, c.id],
+          source: 'Geometry: an object cannot share space with a column (D-TB-60)',
+          depends_on_state: weakestState([c.width.state, c.depth.state]),
+        });
+      }
     }
   }
   for (let i = 0; i < objs.length; i++) {
@@ -376,7 +455,9 @@ function checkClearances(ctx: Ctx) {
  * point (bed sides, wardrobe and drawer fronts, desk front) must be within half a path width of a
  * reachable cell, so a person on the path can step into it.
  */
-export function circulation(ctx: Pick<Ctx, 'scene' | 'rules' | 'W' | 'D' | 'blockers'>) {
+export function circulation(
+  ctx: FloorCtx & { scene: Pick<DesignSceneAny, 'room' | 'objects'>; rules: RuleSet },
+) {
   const r = ctx.rules.path_width.value_mm / 2;
   const step = CIRCULATION_GRID_MM;
   const cols = Math.max(1, Math.floor(ctx.W / step));
@@ -388,6 +469,8 @@ export function circulation(ctx: Pick<Ctx, 'scene' | 'rules' | 'W' | 'D' | 'bloc
       const p = centre(c, rr);
       if (p.x < r || p.y < r || ctx.W - p.x < r || ctx.D - p.y < r) continue;
       if (ctx.blockers.some((b) => distanceToPolygon(p, b.poly) < r)) continue;
+      // Notches and columns (TB-8) are walls too.
+      if (ctx.solids?.some((s) => distanceToPolygon(p, s) < r)) continue;
       free[rr * cols + c] = 1;
     }
   }
@@ -532,19 +615,51 @@ function checkRoom(ctx: Ctx) {
         source: 'Geometry: inner corner radius against band width',
       });
     }
+    const beams = beamsOf(ctx.scene);
+    // TB-8: a beam deeper than the drop breaks through the false ceiling unless it is boxed in.
+    for (const b of beams) {
+      if (b.depth_below.value_mm > ceiling.drop_mm) {
+        push(ctx, {
+          rule_id: 'CEIL-04',
+          severity: 'warning',
+          basis: 'geometric',
+          message: `A beam hangs ${b.depth_below.value_mm} mm below the slab, more than the ${ceiling.drop_mm} mm drop: box it in or deepen the false ceiling.`,
+          object_ids: [b.id],
+          measured_mm: b.depth_below.value_mm,
+          required_mm: ceiling.drop_mm,
+          source: 'Geometry: beam depth below the slab against the false ceiling drop (D-TB-60)',
+          depends_on_state: b.depth_below.state,
+        });
+      }
+    }
     push(ctx, {
       rule_id: 'CEIL-04',
       severity: 'info',
       basis: 'geometric',
-      message:
-        'Services (AC ducts, wiring, lights, access panels) are not modelled yet. Check them on site before fixing the drop.',
+      message: beams.length
+        ? 'Beams are checked against the drop; ceiling services (AC ducts, wiring, lights, access panels) are not modelled yet. Check them on site before fixing the drop.'
+        : 'Services (AC ducts, wiring, lights, access panels) are not modelled yet. Check them on site before fixing the drop.',
       object_ids: [],
-      source: 'Master prompt §8: flag service conflicts; services are not in the v1 scene',
+      source: beams.length
+        ? 'Master prompt §8: flag service conflicts; ceiling services are not in the v2 scene'
+        : 'Master prompt §8: flag service conflicts; services are not in the v1 scene',
     });
   }
   if (!minimum) return;
   const finished = room.ceiling_height.value_mm - (ceiling.style === 'none' ? 0 : ceiling.drop_mm);
-  const area = ctx.W * ctx.D;
+  // TB-8: notches and columns are not floor area.
+  const area =
+    outlineArea(ctx.scene) -
+    columnsOf(ctx.scene).reduce((a, c) => a + c.width.value_mm * c.depth.value_mm, 0);
+  // The narrowest leg of an L-shaped room counts as its width; for a rectangle this is min(W, D).
+  const narrowest = Math.min(
+    ctx.W,
+    ctx.D,
+    ...notchRects(ctx.scene).flatMap(({ notch }) => [
+      ctx.W - notch.width.value_mm,
+      ctx.D - notch.depth.value_mm,
+    ]),
+  );
   const regulation = {
     rule_id: minimum.id,
     severity: 'warning' as const,
@@ -558,12 +673,12 @@ function checkRoom(ctx: Ctx) {
       object_ids: [room.id],
     });
   }
-  if (Math.min(ctx.W, ctx.D) < minimum.min_width_mm) {
+  if (narrowest < minimum.min_width_mm) {
     push(ctx, {
       ...regulation,
       message: `Room width is below ${minimum.min_width_mm} mm. Flag for professional review.`,
       object_ids: [room.id],
-      measured_mm: Math.min(ctx.W, ctx.D),
+      measured_mm: narrowest,
       required_mm: minimum.min_width_mm,
     });
   }
@@ -584,18 +699,95 @@ function checkRoom(ctx: Ctx) {
   }
 }
 
-function measurementStates(scene: DesignScene) {
+// BEAM-01 and SRV-01 (TB-8, D-TB-60): Tatva assumptions, warnings only (F-11).
+
+function checkBeams(ctx: Ctx) {
+  const rule = ctx.rules.beam_clear;
+  const H = ctx.scene.room.ceiling_height;
+  for (const b of beamsOf(ctx.scene)) {
+    const strip = rectPolygon(beamRect(ctx.scene, b));
+    const clear = H.value_mm - b.depth_below.value_mm - rule.value_mm;
+    for (const o of ctx.scene.objects) {
+      const top = o.elevation_mm + o.height_mm;
+      if (top <= clear || !overlaps(footprint(o), strip)) continue;
+      push(ctx, {
+        ...fromRule(rule),
+        message: `${o.label} is ${top} mm tall under a beam with ${clear} mm clear below it.`,
+        object_ids: [o.id, b.id],
+        measured_mm: top,
+        required_mm: clear,
+        depends_on_state: weakestState([H.state, b.depth_below.state]),
+      });
+    }
+  }
+}
+
+const SERVICE_LABEL: Record<string, string> = {
+  switch_board: 'switch board',
+  water: 'water point',
+  drain: 'drain',
+  ac_drain: 'AC drain',
+  gas: 'gas point',
+};
+
+function checkServices(ctx: Ctx) {
+  const rule = ctx.rules.service_gap;
+  for (const s of servicesOf(ctx.scene)) {
+    const t = s.position.value_mm;
+    for (const o of ctx.scene.objects) {
+      if (o.floor_layer) continue;
+      if (s.height_mm < o.elevation_mm || s.height_mm > o.elevation_mm + o.height_mm) continue;
+      const b = bounds(footprint(o));
+      const across = s.wall === 'north' || s.wall === 'south';
+      const gap =
+        s.wall === 'north'
+          ? b.minY
+          : s.wall === 'south'
+            ? ctx.D - b.maxY
+            : s.wall === 'west'
+              ? b.minX
+              : ctx.W - b.maxX;
+      const [lo, hi] = across ? [b.minX, b.maxX] : [b.minY, b.maxY];
+      if (gap > rule.value_mm || t <= lo || t >= hi) continue;
+      push(ctx, {
+        ...fromRule(rule),
+        message: `${o.label} covers the ${SERVICE_LABEL[s.kind] ?? s.kind} on the ${s.wall} wall.`,
+        object_ids: [o.id, s.id],
+        depends_on_state: s.position.state,
+      });
+    }
+  }
+}
+
+function measurementStates(scene: DesignSceneV2) {
   const { room } = scene;
   const dims: { label: string; state: MeasurementState }[] = [
     { label: 'room width', state: room.width.state },
     { label: 'room depth', state: room.depth.state },
     { label: 'ceiling height', state: room.ceiling_height.state },
     ...room.openings.map((o) => ({ label: `${o.kind} width (${o.wall})`, state: o.width.state })),
+    // TB-8: every v2 measurement counts for readiness (D-TB-60).
+    ...room.notches.flatMap((n) => [
+      { label: `cut-out width (${n.corner})`, state: n.width.state },
+      { label: `cut-out depth (${n.corner})`, state: n.depth.state },
+    ]),
+    ...scene.structure.flatMap((e) =>
+      e.kind === 'column'
+        ? [
+            { label: 'column width', state: e.width.state },
+            { label: 'column depth', state: e.depth.state },
+          ]
+        : [{ label: 'beam depth', state: e.depth_below.state }],
+    ),
+    ...scene.services.map((s) => ({
+      label: `${SERVICE_LABEL[s.kind] ?? s.kind} position (${s.wall})`,
+      state: s.position.state,
+    })),
   ];
   return dims;
 }
 
-function readiness(scene: DesignScene, errors: number): ExecutionReadiness {
+function readiness(scene: DesignSceneV2, errors: number): ExecutionReadiness {
   const states = measurementStates(scene).map((d) => d.state);
   if (states.includes('estimated')) return 'concept_only';
   if (states.some((s) => s !== 'site_verified') || errors > 0) return 'needs_site_verification';
@@ -603,20 +795,30 @@ function readiness(scene: DesignScene, errors: number): ExecutionReadiness {
 }
 
 export interface ValidateOptions {
+  /** The rule set to use as it is. Left out, the defaults with the scene's own allowed overrides
+   * (`rulesForScene`). */
   rules?: RuleSet;
 }
 
-/** Deterministic validation of a scene. Same scene and rules, same report. */
-export function validateScene(scene: DesignScene, options: ValidateOptions = {}): ValidationReport {
+/**
+ * Deterministic validation of a v1 or v2 scene. Same scene and rules, same report. A v1 scene is
+ * upgraded first (lossless), so its findings are exactly the ones validator 1 gave (D-TB-58).
+ */
+export function validateScene(
+  input: DesignSceneAny,
+  options: ValidateOptions = {},
+): ValidationReport {
+  const scene = upgradeScene(input);
   const W = scene.room.width.value_mm;
   const D = scene.room.depth.value_mm;
   const ctx: Ctx = {
     scene,
-    rules: options.rules ?? resolveRules(),
+    rules: options.rules ?? rulesForScene(scene),
     W,
     D,
     planState: weakestState([scene.room.width.state, scene.room.depth.state]),
     blockers: scene.objects.filter(blocksFloor).map((obj) => ({ obj, poly: footprint(obj) })),
+    solids: solidPolygons(scene),
     findings: [],
   };
   checkOpeningsFit(ctx);
@@ -625,6 +827,8 @@ export function validateScene(scene: DesignScene, options: ValidateOptions = {})
   checkClearances(ctx);
   checkCirculation(ctx);
   checkRoom(ctx);
+  checkBeams(ctx);
+  checkServices(ctx);
   const estimated = measurementStates(scene).filter((d) => d.state === 'estimated');
   if (estimated.length) {
     push(ctx, {

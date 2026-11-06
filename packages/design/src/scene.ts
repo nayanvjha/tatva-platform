@@ -2,6 +2,7 @@ import {
   type CeilingDesign,
   DESIGN_SCENE_SCHEMA_VERSION,
   type DesignScene,
+  type DesignSceneAny,
   type Measurement,
   type RoomType,
   type SceneOrigin,
@@ -76,8 +77,9 @@ const isMeasurement = (v: unknown): v is Measurement =>
   typeof (v as Measurement).state === 'string';
 
 /** A copy of the scene with every measurement's state recomputed from its source and confirmation,
- * so a client cannot store "site verified" it was never given (D-TB-03). */
-export function normaliseSceneStates(scene: DesignScene): DesignScene {
+ * so a client cannot store "site verified" it was never given (D-TB-03). v1 or v2 (every
+ * measurement in notches, columns, beams and services too). */
+export function normaliseSceneStates<S extends DesignSceneAny>(scene: S): S {
   const walk = (v: unknown): unknown => {
     if (Array.isArray(v)) return v.map(walk);
     if (typeof v !== 'object' || v === null) return v;
@@ -86,7 +88,7 @@ export function normaliseSceneStates(scene: DesignScene): DesignScene {
     }
     return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, walk(x)]));
   };
-  return walk(scene) as DesignScene;
+  return walk(scene) as S;
 }
 
 export interface BlankSceneInput {

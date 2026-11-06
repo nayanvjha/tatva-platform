@@ -1,4 +1,5 @@
-import type { DesignScene } from '@tatva/contracts';
+import type { DesignSceneAny } from '@tatva/contracts';
+import { notchesOf, outlineArea } from './outline';
 import { weakestState } from './validate';
 
 /**
@@ -19,7 +20,7 @@ export interface QuantityLine {
 const m2 = (mm2: number) => Math.round(mm2 / 10_000) / 100;
 const m = (mm: number) => Math.round(mm / 10) / 100;
 
-export function quantities(scene: DesignScene): QuantityLine[] {
+export function quantities(scene: DesignSceneAny): QuantityLine[] {
   const { room, ceiling } = scene;
   const W = room.width.value_mm;
   const D = room.depth.value_mm;
@@ -35,14 +36,24 @@ export function quantities(scene: DesignScene): QuantityLine[] {
   const doorWidths = room.openings
     .filter((o) => o.kind === 'door')
     .reduce((a, o) => a + o.width.value_mm, 0);
+  // TB-8: notches are not floor. The perimeter of a rectangle with corner notches is the same as
+  // the rectangle's, so the wall and skirting lines below need no change.
+  const notches = notchesOf(scene);
+  const notchArea = W * D - outlineArea(scene);
   const lines: QuantityLine[] = [
     {
       id: 'floor',
       item: 'Floor finish area',
-      quantity: m2(W * D),
+      quantity: m2(W * D - notchArea),
       unit: 'm²',
-      formula: `${W} × ${D} mm`,
-      depends_on_state: plan,
+      formula: notches.length ? `${W} × ${D} − cut-outs ${notchArea} mm²` : `${W} × ${D} mm`,
+      depends_on_state: notches.length
+        ? weakestState([
+            room.width.state,
+            room.depth.state,
+            ...notches.flatMap((n) => [n.width.state, n.depth.state]),
+          ])
+        : plan,
     },
     {
       id: 'walls',
