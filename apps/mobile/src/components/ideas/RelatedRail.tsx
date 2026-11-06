@@ -114,7 +114,7 @@ export function RelatedRail({ id, depth = 1 }: { id: string; depth?: number }) {
               accessibilityRole="button"
               accessibilityLabel={DETAIL.relatedHow}
               onPress={() => setHow(true)}
-              hitSlop={space[8]}
+              hitSlop={space[12]}
               style={({ pressed }) => [styles.how, pressed && styles.pressed]}
             >
               <Info

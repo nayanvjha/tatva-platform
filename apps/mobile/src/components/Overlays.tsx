@@ -22,6 +22,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useReducedMotion } from '@/lib/use-reduced-motion';
 import { color, elevation, FONT, motion, radius, size, space } from '@/theme';
 import { Button } from './Button';
 import { IconButton } from './IconButton';
@@ -272,19 +273,26 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const current = queue[0];
   const [opacity] = useState(() => new Animated.Value(0));
   const insets = useSafeAreaInsets();
+  // Reduced motion (TC14.5): the toast appears and leaves without its fade. Kept in a ref so a
+  // change of the setting never restarts a toast already on screen.
+  const reduce = useReducedMotion();
+  const fade = useRef<number>(motion.colour);
+  useEffect(() => {
+    fade.current = reduce ? 0 : motion.colour;
+  }, [reduce]);
 
   useEffect(() => {
     if (!current) return;
     AccessibilityInfo.announceForAccessibility(current.text);
     Animated.timing(opacity, {
       toValue: 1,
-      duration: motion.colour,
+      duration: fade.current,
       useNativeDriver: true,
     }).start();
     const t = setTimeout(() => {
       Animated.timing(opacity, {
         toValue: 0,
-        duration: motion.colour,
+        duration: fade.current,
         useNativeDriver: true,
       }).start(() => setQueue((q) => q.slice(1)));
     }, current.durationMs ?? motion.toast);

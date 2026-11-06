@@ -394,6 +394,9 @@ export function Avatar({
     >
       {sz === 'xs' ? null : (
         <Text
+          // Initials are a picture of the name, which the label reads out; they keep their size so
+          // they stay inside the circle at the largest text sizes (TC14.5).
+          allowFontScaling={false}
           style={[
             typography.label,
             styles.avatarText,
@@ -411,7 +414,7 @@ export function Avatar({
 export function Tag({ label }: { label: string }) {
   return (
     <View style={styles.tag}>
-      <Text variant="caption" tone="secondary">
+      <Text variant="caption" tone="secondary" numberOfLines={1}>
         {label}
       </Text>
     </View>

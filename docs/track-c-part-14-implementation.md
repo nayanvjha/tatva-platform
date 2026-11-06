@@ -100,3 +100,21 @@ Prompt: community run order step 27 (`29-KNOWLEDGE-BASE/03_DESIGN_STUDIO/COMMUNI
 **Backlog:** C-BL-06 (board text screening, TC14-Q4) and C-BL-07 (a saved idea's snapshot keeps the title and professional name after the photo leaves) added to `30-DIAGNOSIS-AND-TRACKS/backlog/TRACK-C.md`.
 
 **Not here:** the list-route eligibility sweep (item 3 for lists) is TC14.6 (`track-c-eligibility-sweep.e2e.test.ts`).
+
+## For phase TC14.5 (6 Nov 2026, accessibility checks and the walk script)
+
+**Built (test level only; the app was not run on the laptop):**
+- `apps/mobile/src/lib/a11y-sweep.ts`: walks a rendered tree and reports a pressable with no role, a pressable with no name (no label and no text), a target whose known size plus `hitSlop` is under 44 pt, a caption under a tile image without `numberOfLines` of 1 or 2, and a fixed-height box around text that can still grow. Sizes that come from layout are not known in jest and are left to the walk.
+- `apps/mobile/src/lib/a11y-tc14.test.tsx` (23): C-01 one feed, C-02, ST-01, ST-02 (idea and library), ST-03, ST-04, ST-05, B-01, B-02, B-03, B-05 and B-06 in the default, loading, empty (where the screen has one), error and offline states, each checked to show its content before the sweep, which must report nothing; the sweep's own case (it finds each rule on a bad tree); the tile menu and the "Hidden. Undo" toast; reduced motion on the tile press, the Studio entry card and the toast; the five kind tags carry their words on one line.
+- `apps/web/e2e/console-focus.spec.ts` (5, desktop; skipped on the phone project): no positive `tabindex`; Tab moves forward through the Studio designs list, categories, library assets and an asset page with a visible focus ring at every stop; the design edit dialog takes focus and never lets it reach the page behind.
+- `TATVA-DOCS/17-BUILD-ROADMAP/phases/WALK-TC14.md` (DRAFT, 14 steps, F-001 to F-014, estimate 30 to 45 minutes): VoiceOver on the iPhone and TalkBack on the low-end Android over the one feed, "More options", ST-02 both kinds, Save, Share, the project photos, ST-04, ST-05, a board and a shared board; the largest text size on both phones; reduced motion. The build or update number goes in at TC14.7.
+
+**Fixed (in the shared component, once):**
+- `Tag` (`components/Display.tsx`): one line (`numberOfLines={1}`), so "Sample", "Licensed", "Tatva editorial", "Product photo" and "Concept" never wrap over a tile photo.
+- Avatar initials (`Display.tsx`): `allowFontScaling={false}`; the circle is an image named by its label, and the initials no longer overflow it at large text sizes.
+- "How related ideas are chosen" (`ideas/RelatedRail.tsx`): hit slop 12 each side, 24 + 24 = 48 pt (was 40).
+- C-02 photo counter "1 of 3" (`ideas/IdeaScreen.tsx`) and the B-02 "No longer available on Tatva" tile (`boards/BoardItemTile.tsx`): bounded lines, so the text stays inside the photo-shaped box.
+- Toast (`components/Overlays.tsx`): reads `useReducedMotion` and appears and leaves without its fade when the phone asks for reduced motion.
+- `useReducedMotion` (`lib/use-reduced-motion.ts`): a platform or test double that answers nothing counts as full motion instead of throwing.
+
+**Checks:** the whole mobile jest suite after the fixes, 102 suites and 2,016 tests, all pass; `use-reduced-motion.test` 3; mobile typecheck, eslint on every touched file and the token lint clean. Playwright on a fresh `next build`: `console-focus.spec.ts` 5 passed (5 skipped on the phone project), `console-headers.spec.ts` 16 passed. Web typecheck and eslint clean. No simulator, emulator or Metro.

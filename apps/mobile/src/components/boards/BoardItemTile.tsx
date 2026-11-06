@@ -92,7 +92,7 @@ export function BoardItemTile({
       >
         <View style={[styles.photo, styles.gone, { height }]}>
           {blur ? <Image source={{ uri: blur }} style={StyleSheet.absoluteFill} /> : null}
-          <Text variant="caption" tone="secondary" style={styles.goneText}>
+          <Text variant="caption" tone="secondary" style={styles.goneText} numberOfLines={3}>
             {COPY['B02.item.noLongerAvailable']}
           </Text>
         </View>
