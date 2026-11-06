@@ -206,6 +206,44 @@ describe('J-12 processing', () => {
     expect((await fileRow(id)).sniffed_mime).toBe('image/png');
   });
 
+  it('blocks an image whose header declares more than MAX_INPUT_PIXELS before decoding it (TC14.4)', async () => {
+    // A 69-byte PNG that claims 8,000 x 8,000 (64 MP): a decompression bomb is refused from its
+    // header, so the worker never allocates the pixels.
+    const crcTable = Array.from({ length: 256 }, (_, n) => {
+      let c = n;
+      for (let k = 0; k < 8; k += 1) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+      return c >>> 0;
+    });
+    const crc32 = (buf: Buffer) => {
+      let crc = 0xffffffff;
+      for (const byte of buf) crc = crcTable[(crc ^ byte) & 0xff]! ^ (crc >>> 8);
+      return (crc ^ 0xffffffff) >>> 0;
+    };
+    const chunk = (type: string, data: Buffer) => {
+      const head = Buffer.alloc(4);
+      head.writeUInt32BE(data.length);
+      const body = Buffer.concat([Buffer.from(type), data]);
+      const tail = Buffer.alloc(4);
+      tail.writeUInt32BE(crc32(body));
+      return Buffer.concat([head, body, tail]);
+    };
+    const ihdr = Buffer.alloc(13);
+    ihdr.writeUInt32BE(8000, 0);
+    ihdr.writeUInt32BE(8000, 4);
+    ihdr[8] = 8; // bit depth; colour type 0 (grey)
+    const { deflateSync } = await import('node:zlib');
+    const bomb = Buffer.concat([
+      Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+      chunk('IHDR', ihdr),
+      chunk('IDAT', deflateSync(Buffer.alloc(100))),
+      chunk('IEND', Buffer.alloc(0)),
+    ]);
+    const id = await uploaded(bomb, { mime: 'image/png' });
+    expect(await processFile(deps(), id)).toEqual({ result: 'blocked', reason: 'too_many_pixels' });
+    expect(await fileRow(id)).toMatchObject({ scan_status: 'blocked', variants: {} });
+    expect(await storage.head(keys.incoming(id))).toBeNull();
+  });
+
   it('holds flagged public-bound images and never sends private purposes to moderation', async () => {
     const photo = await sharp({
       create: { width: 32, height: 32, channels: 3, background: '#a00' },

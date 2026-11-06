@@ -332,7 +332,9 @@ export class StudioService {
         channel: null,
         postKind: null,
       };
-      isSample = seen.row.design_is_seed === true;
+      // "Sample" on seed content (D-TC-77): a seed design, or a staging sample professional's
+      // photo, which its tile already marks (D-FO-01); the detail now agrees (TC14.6 label suite).
+      isSample = seen.row.design_is_seed === true || this.ideas.toIdea(seen.row).is_sample;
     } else {
       facts = {
         studioSource: 'licensed',

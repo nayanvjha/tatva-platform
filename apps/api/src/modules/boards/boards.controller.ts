@@ -52,8 +52,18 @@ import { CanvasService } from './canvas.service';
 import { ExportsService } from './exports.service';
 import { SharesService } from './shares.service';
 
-/** A malformed id answers 404 like another member's board (prompt 04 section 10). */
+/**
+ * A malformed id answers 404 like another member's board (prompt 04 section 10): the same code as
+ * an unknown id of the same kind (TC14.4, D-TC-110). An item keeps `NOT_FOUND`, as an unknown item.
+ */
 const uuid = new ParseUUIDPipe({ exceptionFactory: () => new ApiError('NOT_FOUND') });
+const boardUuid = new ParseUUIDPipe({ exceptionFactory: () => new ApiError('BOARD_NOT_FOUND') });
+const exportUuid = new ParseUUIDPipe({
+  exceptionFactory: () => new ApiError('BOARD_EXPORT_NOT_FOUND'),
+});
+const shareUuid = new ParseUUIDPipe({
+  exceptionFactory: () => new ApiError('BOARD_SHARE_NOT_FOUND'),
+});
 
 /** Reads: active and suspended (MVP-D-080: a suspended member reads, never writes). */
 const READ = {
@@ -136,14 +146,17 @@ export class BoardsController {
 
   @Get(':id')
   @Access(READ)
-  get(@CurrentUser() actor: UserActor, @Param('id', uuid) id: string): Promise<BoardDetail> {
+  get(@CurrentUser() actor: UserActor, @Param('id', boardUuid) id: string): Promise<BoardDetail> {
     return this.boards.get(actor, id);
   }
 
   /** TC-6a (D-TC-92): the description on its own route; `BoardDetail` is parsed strictly. */
   @Get(':id/details')
   @Access(READ)
-  details(@CurrentUser() actor: UserActor, @Param('id', uuid) id: string): Promise<BoardDetails> {
+  details(
+    @CurrentUser() actor: UserActor,
+    @Param('id', boardUuid) id: string,
+  ): Promise<BoardDetails> {
     return this.boards.details(actor, id);
   }
 
@@ -152,7 +165,7 @@ export class BoardsController {
   @RateLimit(L32)
   update(
     @CurrentUser() actor: UserActor,
-    @Param('id', uuid) id: string,
+    @Param('id', boardUuid) id: string,
     @Body(new ZodPipe(UpdateBoard)) body: UpdateBoard,
   ): Promise<BoardDetail> {
     return this.boards.update(actor, id, body);
@@ -162,7 +175,7 @@ export class BoardsController {
   @HttpCode(204)
   @Access(WRITE)
   @RateLimit(L32)
-  remove(@CurrentUser() actor: UserActor, @Param('id', uuid) id: string): Promise<void> {
+  remove(@CurrentUser() actor: UserActor, @Param('id', boardUuid) id: string): Promise<void> {
     return this.boards.remove(actor, id);
   }
 
@@ -171,7 +184,7 @@ export class BoardsController {
   @RateLimit(L32)
   async addItem(
     @CurrentUser() actor: UserActor,
-    @Param('id', uuid) id: string,
+    @Param('id', boardUuid) id: string,
     @Body(new ZodPipe(AddBoardItem)) body: AddBoardItem,
     @Headers('idempotency-key') key: string | undefined,
     @Res({ passthrough: true }) res: Response,
@@ -187,7 +200,7 @@ export class BoardsController {
   @RateLimit(L32)
   updateItem(
     @CurrentUser() actor: UserActor,
-    @Param('id', uuid) id: string,
+    @Param('id', boardUuid) id: string,
     @Param('itemId', uuid) itemId: string,
     @Body(new ZodPipe(UpdateBoardItem)) body: UpdateBoardItem,
   ): Promise<BoardItem> {
@@ -200,7 +213,7 @@ export class BoardsController {
   @RateLimit(L32)
   removeItem(
     @CurrentUser() actor: UserActor,
-    @Param('id', uuid) id: string,
+    @Param('id', boardUuid) id: string,
     @Param('itemId', uuid) itemId: string,
   ): Promise<void> {
     return this.boards.removeItem(actor, id, itemId);
@@ -211,7 +224,7 @@ export class BoardsController {
   @Access(READ)
   getCanvas(
     @CurrentUser() actor: UserActor,
-    @Param('id', uuid) id: string,
+    @Param('id', boardUuid) id: string,
   ): Promise<BoardCanvasView> {
     return this.canvas.get(actor, id);
   }
@@ -221,7 +234,7 @@ export class BoardsController {
   @RateLimit(L32)
   putCanvas(
     @CurrentUser() actor: UserActor,
-    @Param('id', uuid) id: string,
+    @Param('id', boardUuid) id: string,
     @Body(new ZodPipe(PutBoardCanvas)) body: PutBoardCanvas,
   ): Promise<BoardCanvasView> {
     return this.canvas.put(actor, id, body);
@@ -233,7 +246,7 @@ export class BoardsController {
   @RateLimit(L32)
   async copy(
     @CurrentUser() actor: UserActor,
-    @Param('id', uuid) id: string,
+    @Param('id', boardUuid) id: string,
     @Body(new ZodPipe(CopyBoard)) body: CopyBoard,
     @Headers('idempotency-key') key: string | undefined,
     @Res({ passthrough: true }) res: Response,
@@ -250,7 +263,7 @@ export class BoardsController {
   @RateLimit(L32)
   async createExport(
     @CurrentUser() actor: UserActor,
-    @Param('id', uuid) id: string,
+    @Param('id', boardUuid) id: string,
     @Body(new ZodPipe(CreateBoardExport)) body: CreateBoardExport,
     @Res({ passthrough: true }) res: Response,
   ): Promise<BoardExport> {
@@ -263,8 +276,8 @@ export class BoardsController {
   @Access(READ)
   getExport(
     @CurrentUser() actor: UserActor,
-    @Param('id', uuid) id: string,
-    @Param('exportId', uuid) exportId: string,
+    @Param('id', boardUuid) id: string,
+    @Param('exportId', exportUuid) exportId: string,
   ): Promise<BoardExport> {
     return this.exports.get(actor, id, exportId);
   }
@@ -274,15 +287,18 @@ export class BoardsController {
   @Access(READ)
   removeExport(
     @CurrentUser() actor: UserActor,
-    @Param('id', uuid) id: string,
-    @Param('exportId', uuid) exportId: string,
+    @Param('id', boardUuid) id: string,
+    @Param('exportId', exportUuid) exportId: string,
   ): Promise<void> {
     return this.exports.remove(actor, id, exportId);
   }
 
   @Get(':id/shares')
   @Access(READ)
-  listShares(@CurrentUser() actor: UserActor, @Param('id', uuid) id: string): Promise<ShareList> {
+  listShares(
+    @CurrentUser() actor: UserActor,
+    @Param('id', boardUuid) id: string,
+  ): Promise<ShareList> {
     return this.shares.list(actor, id);
   }
 
@@ -291,7 +307,7 @@ export class BoardsController {
   @RateLimit(L32)
   async share(
     @CurrentUser() actor: UserActor,
-    @Param('id', uuid) id: string,
+    @Param('id', boardUuid) id: string,
     @Body(new ZodPipe(CreateShare)) body: CreateShare,
     @Headers('idempotency-key') key: string | undefined,
     @Res({ passthrough: true }) res: Response,
@@ -308,8 +324,8 @@ export class BoardsController {
   @RateLimit(L32)
   revoke(
     @CurrentUser() actor: UserActor,
-    @Param('id', uuid) id: string,
-    @Param('shareId', uuid) shareId: string,
+    @Param('id', boardUuid) id: string,
+    @Param('shareId', shareUuid) shareId: string,
   ): Promise<void> {
     return this.shares.revoke(actor, id, shareId);
   }

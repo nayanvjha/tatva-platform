@@ -26,6 +26,12 @@ import { runFirstReplyStats } from './jobs/first-reply';
 import { ANALYTICS_RETENTION_JOB, runAnalyticsRetention } from './jobs/analytics-retention';
 import { runStudioColourFamilies, STUDIO_COLOUR_FAMILIES_JOB } from './jobs/studio-colour-families';
 import { runStudioSearchPopular, STUDIO_SEARCH_POPULAR_JOB } from './jobs/studio-search-popular';
+import {
+  IDEAS_FEED_ORDER_JOB,
+  readFeedOrderSetting,
+  requestFeedOrderRefresh,
+  runIdeasFeedOrder,
+} from './jobs/ideas-feed-order';
 import { LEAD_ERASURE_JOB, runLeadErasure } from './jobs/lead-erasure';
 import { PURGE_JOB, runPurge } from './jobs/purge';
 import {
@@ -176,6 +182,14 @@ async function main(): Promise<void> {
       { name, opts: { removeOnComplete: 100, removeOnFail: 500 } },
     );
   }
+  // TC14.3 J-23 (D-TC-106): the Ideas order keys every `ideas.feed_order.refresh_seconds` (read at
+  // start; the job itself exits while the switch is off).
+  const feedOrder = await readFeedOrderSetting(db.sql);
+  await maintenance.upsertJobScheduler(
+    IDEAS_FEED_ORDER_JOB,
+    { every: feedOrder.refresh_seconds * 1000 },
+    { name: IDEAS_FEED_ORDER_JOB, opts: { removeOnComplete: 100, removeOnFail: 500 } },
+  );
   // Fill the sitemap cache once at start, so the first crawl after a deploy needs no rebuild.
   await maintenance.add(SITEMAP_REFRESH_JOB, {}, { removeOnComplete: 100, removeOnFail: 500 });
 
@@ -183,6 +197,15 @@ async function main(): Promise<void> {
   // every run that passes the other gates ends `no_adapter`. Tests use the fixture adapter only.
   const libraryProviders: ProviderRegistry = new Map();
   const mediaJobs = new Queue(MEDIA_QUEUE, { connection });
+  // J-23 after a sweep that can change eligibility or licences: one debounced refresh. A lost
+  // enqueue is logged only; the schedule refreshes anyway and the feed re-checks every row live.
+  const feedOrderAfterSweep = async () => {
+    try {
+      await requestFeedOrderRefresh(maintenance);
+    } catch (err) {
+      log.error({ err: err instanceof Error ? err.message : 'unknown' }, 'j23 enqueue failed');
+    }
+  };
   const worker = new Worker(
     QUEUE.maintenance,
     async (job) => {
@@ -199,11 +222,18 @@ async function main(): Promise<void> {
       if (job.name === PORTFOLIO_PURGE_JOB) {
         const result = await runPortfolioPurge(db.sql);
         log.info({ job: job.name, ...result }, 'portfolio purge completed');
+        await feedOrderAfterSweep();
         return result;
       }
       if (job.name === DELETION_JOB) {
         const result = await runDeletion(db.sql);
         log.info({ job: job.name, ...result }, 'deletion completed');
+        await feedOrderAfterSweep();
+        return result;
+      }
+      if (job.name === IDEAS_FEED_ORDER_JOB) {
+        const result = await runIdeasFeedOrder(db.sql);
+        log.info({ job: job.name, ...result }, 'ideas feed order refreshed');
         return result;
       }
       if (job.name === SITEMAP_REFRESH_JOB) {
@@ -229,11 +259,13 @@ async function main(): Promise<void> {
       if (job.name === LICENCE_REVIEW_JOB) {
         const result = await runLicenceReview(db.sql);
         log.info({ job: job.name, ...result }, 'licence review sweep completed');
+        await feedOrderAfterSweep();
         return result;
       }
       if (job.name === LIBRARY_EXPIRY_JOB) {
         const result = await runLibraryExpirySweep(db.sql);
         log.info({ job: job.name, ...result }, 'library expiry sweep completed');
+        await feedOrderAfterSweep();
         return result;
       }
       if (job.name === LIBRARY_IMPORT_JOB) {

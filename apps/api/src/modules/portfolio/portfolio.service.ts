@@ -24,6 +24,7 @@ import { AuditService } from '../../common/audit/audit.service';
 import type { Tx } from '../../common/database/transaction';
 import { ApiError } from '../../common/errors/api-error';
 import { IdempotencyService } from '../../common/idempotency/idempotency.service';
+import { FeedOrderRefresh } from '../../common/jobs/feed-order-refresh';
 import { DB, MEDIA_JOBS } from '../../infra/infra.module';
 import { ProfessionalsService } from '../professionals/professionals.service';
 import {
@@ -84,6 +85,7 @@ export class PortfolioService {
     private readonly audit: AuditService,
     private readonly events: ServerEventsService,
     private readonly idempotency: IdempotencyService,
+    private readonly feedOrder: FeedOrderRefresh,
   ) {}
 
   async list(caller: PortfolioCaller): Promise<PortfolioProjectList> {
@@ -348,6 +350,8 @@ export class PortfolioService {
       after: { status: target },
     });
     const actor = { userId: caller.userId, role: 'professional' as const };
+    // J-23 (TC14.3): a publish or unpublish changes the Ideas order keys; one debounced refresh.
+    await this.feedOrder.request();
     if (target === 'published') {
       await this.events.write(tx, actor, 'portfolio_published', {
         professional_id: pro.id,

@@ -121,6 +121,24 @@ describe('boards (MB-3)', () => {
     expect(errorOf(missing.body).code).toBe('IDEMPOTENCY_KEY_REQUIRED');
   });
 
+  it('2b. replays an idempotent item add and refuses the key with another body (TC14.4)', async () => {
+    const b = await board(ho.token, 'Replay board');
+    const key = randomUUID();
+    const first = await add(ho.token, b.id, { kind: 'note', note_text: 'Brass' }, key).expect(201);
+    const again = await add(ho.token, b.id, { kind: 'note', note_text: 'Brass' }, key).expect(201);
+    expect(again.headers['idempotent-replayed']).toBe('true');
+    expect(again.body).toEqual(first.body);
+    const other = await add(ho.token, b.id, { kind: 'note', note_text: 'Copper' }, key);
+    expect(errorOf(other.body).code).toBe('IDEMPOTENCY_KEY_REUSED');
+    const detail = BoardDetail.parse((await get(ho.token, `${BOARDS}/${b.id}`).expect(200)).body);
+    expect(detail.items).toHaveLength(1);
+    const missing = await request(server())
+      .post(`${BOARDS}/${b.id}/items`)
+      .set(bearer(ho.token))
+      .send({ kind: 'note', note_text: 'No key' });
+    expect(errorOf(missing.body).code).toBe('IDEMPOTENCY_KEY_REQUIRED');
+  });
+
   it('3. refuses names of 0 and 61 characters', async () => {
     expect((await create(ho.token, { name: '' })).status).toBe(400);
     expect((await create(ho.token, { name: 'x'.repeat(61) })).status).toBe(400);
