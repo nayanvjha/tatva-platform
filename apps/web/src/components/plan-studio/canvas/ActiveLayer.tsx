@@ -3,10 +3,12 @@
 import type { PlanScene } from '@tatva/contracts';
 import {
   type DetectedWall,
+  type GuideLine,
   levelUnderlay,
   type PlanAnalysis,
   type PlanCommand,
   pointAt,
+  type WallGeom,
 } from '@tatva/design';
 import { memo } from 'react';
 import { len, type Units } from '../format';
@@ -47,6 +49,25 @@ const DetectedLines = memo(function DetectedLines({
   );
 });
 
+/** A group move or room drag in progress (DS-028): nodes in `x` move by dx, nodes in `y` by dy
+ * (the same set for a group move); `walls` are the walls touching them, worked out once. */
+export interface MovePreview {
+  x: ReadonlySet<string>;
+  y: ReadonlySet<string>;
+  walls: WallGeom[];
+  dx: number;
+  dy: number;
+}
+
+/** A finding the move being dragged would add, placed at the room it is about when known. */
+export interface LiveWarning {
+  text: string;
+  at: Pt | null;
+  cutOff: string | null;
+}
+
+const GUIDE_OVERHANG_MM = 600;
+
 export interface ActiveLayerProps {
   plan: PlanScene;
   analysis: PlanAnalysis;
@@ -54,6 +75,10 @@ export interface ActiveLayerProps {
   units: Units;
   selectedWall: string | null;
   draft: PlanCommand | null;
+  marquee?: { a: Pt; b: Pt } | null;
+  preview?: MovePreview | null;
+  guides?: GuideLine[];
+  live?: LiveWarning[];
   chain: Pt | null;
   cursor: Pt | null;
   dragStart: Pt | null;
@@ -70,6 +95,10 @@ export function ActiveLayer({
   units,
   selectedWall: selectedWallId,
   draft,
+  marquee = null,
+  preview = null,
+  guides = [],
+  live = [],
   chain,
   cursor,
   dragStart,
@@ -107,22 +136,91 @@ export function ActiveLayer({
                     draftNodes && draftNodes.id === n.id
                       ? { x: draftNodes.x_mm, y: draftNodes.y_mm }
                       : { x: n.x_mm, y: n.y_mm };
+                  // Drawn 14 px across, with a 24 px invisible target (WCAG 2.2 SC 2.5.8).
                   return (
-                    <circle
-                      key={n.id}
-                      data-kind="node"
-                      data-id={n.id}
-                      className={styles.node}
-                      cx={live.x}
-                      cy={live.y}
-                      r={7 * sw}
-                    />
+                    <g key={n.id}>
+                      <circle
+                        data-kind="node"
+                        data-id={n.id}
+                        className={styles.nodeHit}
+                        cx={live.x}
+                        cy={live.y}
+                        r={12 * sw}
+                      />
+                      <circle
+                        data-kind="node"
+                        data-id={n.id}
+                        className={styles.node}
+                        cx={live.x}
+                        cy={live.y}
+                        r={7 * sw}
+                      />
+                    </g>
                   );
                 })}
               </g>
             );
           })()
         : null}
+      {/* Group move and room drag (DS-028). */}
+      {preview
+        ? preview.walls.map((w) => {
+            const shift = (id: string) => ({
+              x: preview.x.has(id) ? preview.dx : 0,
+              y: preview.y.has(id) ? preview.dy : 0,
+            });
+            const sa = shift(w.wall.a);
+            const sb = shift(w.wall.b);
+            return (
+              <line
+                key={`mv-${w.wall.id}`}
+                className={styles.ghost}
+                x1={w.a.x + sa.x}
+                y1={w.a.y + sa.y}
+                x2={w.b.x + sb.x}
+                y2={w.b.y + sb.y}
+              />
+            );
+          })
+        : null}
+      {guides.map((g, i) => (
+        <line
+          key={`guide-${i}`}
+          className={styles.guide}
+          x1={g.axis === 'x' ? g.at : g.from - GUIDE_OVERHANG_MM}
+          y1={g.axis === 'x' ? g.from - GUIDE_OVERHANG_MM : g.at}
+          x2={g.axis === 'x' ? g.at : g.to + GUIDE_OVERHANG_MM}
+          y2={g.axis === 'x' ? g.to + GUIDE_OVERHANG_MM : g.at}
+        />
+      ))}
+      {marquee ? (
+        <rect
+          className={marquee.b.x < marquee.a.x ? styles.marqueeCrossing : styles.marquee}
+          x={Math.min(marquee.a.x, marquee.b.x)}
+          y={Math.min(marquee.a.y, marquee.b.y)}
+          width={Math.abs(marquee.b.x - marquee.a.x)}
+          height={Math.abs(marquee.b.y - marquee.a.y)}
+        />
+      ) : null}
+      {live.map((w, i) =>
+        w.at ? (
+          <g key={`warn-${i}`} className={styles.liveWarn}>
+            <path
+              className={styles.liveWarnIcon}
+              d={`M ${w.at.x} ${w.at.y - fontMm * 2.2} l ${fontMm * 0.6} ${fontMm} h ${-fontMm * 1.2} Z`}
+            />
+            <text
+              className={styles.liveWarnText}
+              x={w.at.x}
+              y={w.at.y - fontMm * 0.6}
+              fontSize={fontMm}
+              textAnchor="middle"
+            >
+              {w.text}
+            </text>
+          </g>
+        ) : null,
+      )}
       {/* Live previews. */}
       {draft && draft.type === 'move_wall'
         ? (() => {

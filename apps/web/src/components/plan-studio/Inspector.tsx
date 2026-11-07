@@ -14,11 +14,15 @@ import {
   levelUnderlay,
   type PlanCommand,
   parseLength,
+  selectionSummary,
+  type SelectionSet,
+  selectOne,
+  singleItem,
   stateOfSource,
   UNSCALED_CHECKED_NOTE,
+  EMPTY_SELECTION,
 } from '@tatva/design';
 import { useState } from 'react';
-import type { Selection } from './Canvas2D';
 import { area, len, lenBoth, SOURCE_HELP, SOURCE_LABEL, type Units } from './format';
 import styles from './studio.module.css';
 
@@ -104,20 +108,35 @@ function Provenance({ source, unscaled = false }: { source: PlanSource; unscaled
 export function Inspector({
   plan,
   analysis,
-  selection,
+  selection: set,
   findings,
   units,
   run,
-  onSelect,
+  onSelect: onSelectSet,
+  onRotate = () => {},
+  onDuplicate = () => {},
+  onDelete = () => {},
+  snapBack = false,
+  onSnapBack = () => {},
 }: {
   plan: PlanScene;
   analysis: PlanAnalysis;
-  selection: Selection;
+  selection: SelectionSet;
   findings: PlanFinding[];
   units: Units;
   run: (c: PlanCommand | PlanCommand[]) => void;
-  onSelect: (s: Selection) => void;
+  onSelect: (s: SelectionSet) => void;
+  /** DS-028 selection actions (quarter turns: 1 is clockwise). */
+  onRotate?: (quarterTurns: number) => void;
+  onDuplicate?: () => void;
+  onDelete?: () => void;
+  /** "Undo moves that cut off a room", kept on this device. */
+  snapBack?: boolean;
+  onSnapBack?: (on: boolean) => void;
 }) {
+  // Single-item panels are PS-1's; two or more items get the summary panel (DS-028).
+  const selection = singleItem(set);
+  const onSelect = (s: typeof selection) => onSelectSet(s ? selectOne(s) : EMPTY_SELECTION);
   // DS-006: the plan image lives on a level; the editor shows the lowest level.
   const underlay = levelUnderlay(plan);
   const mine = (id: string) => findings.filter((f) => f.element_ids.includes(id));
@@ -136,6 +155,21 @@ export function Inspector({
     ) : (
       <p className={styles.caption}>No findings here.</p>
     );
+
+  if (set.items.length > 1) {
+    return (
+      <MultiPanel
+        plan={plan}
+        set={set}
+        findings={findings}
+        units={units}
+        run={run}
+        onRotate={onRotate}
+        onDuplicate={onDuplicate}
+        onDelete={onDelete}
+      />
+    );
+  }
 
   if (selection?.kind === 'room') {
     const g = analysis.rooms.find((r) => r.room.id === selection.id);
@@ -198,6 +232,12 @@ export function Inspector({
           Areas are approximate: centre lines less half of each wall.
         </p>
         {g.rectangle ? <RoomStretch roomId={room.id} units={units} run={run} /> : null}
+        <p className={styles.caption}>
+          {g.rectangle
+            ? 'Drag the room, or use the arrow keys (Shift for ten steps), to move it; neighbours give or take.'
+            : 'Drag works for rectangular rooms for now.'}
+        </p>
+        <SelectionActions onRotate={onRotate} onDuplicate={onDuplicate} />
         <h3 className={styles.h3}>Checks</h3>
         {findingList(room.id)}
         <button
@@ -333,8 +373,10 @@ export function Inspector({
           </button>
         </div>
         <p className={styles.caption}>
-          Drag the wall to move it square to itself; drag the round handles to move a corner.
+          Drag the wall to move it square to itself, or use the arrow keys; drag the round handles
+          to move a corner.
         </p>
+        <SelectionActions onRotate={onRotate} onDuplicate={onDuplicate} />
         <h3 className={styles.h3}>Checks</h3>
         {findingList(w.id)}
       </div>
@@ -552,6 +594,15 @@ export function Inspector({
           </label>
         </>
       ) : null}
+      <h3 className={styles.h3}>Editing</h3>
+      <label className={styles.row}>
+        <input type="checkbox" checked={snapBack} onChange={(e) => onSnapBack(e.target.checked)} />
+        <span>Undo moves that cut off a room</span>
+      </label>
+      <p className={styles.caption}>
+        When on, a drag that leaves a room with no door route to the entrance is undone, with the
+        reason. Kept on this device, not in the plan.
+      </p>
       <h3 className={styles.h3}>Totals</h3>
       <p
         className={styles.muted}
@@ -610,6 +661,166 @@ function RoomStretch({
           −
         </button>
       </div>
+    </div>
+  );
+}
+
+/** Rotate and duplicate buttons for a selection (every drag has a button or key, WCAG 2.2 SC
+ * 2.5.7). Rotation by any angle waits for angled-wall support. */
+function SelectionActions({
+  onRotate,
+  onDuplicate,
+}: {
+  onRotate: (quarterTurns: number) => void;
+  onDuplicate: () => void;
+}) {
+  const [why, setWhy] = useState(false);
+  return (
+    <>
+      <div className={styles.row}>
+        <button
+          type="button"
+          className={styles.btn}
+          onClick={() => onRotate(-1)}
+          title="Rotate left ([)"
+        >
+          Rotate left
+        </button>
+        <button
+          type="button"
+          className={styles.btn}
+          onClick={() => onRotate(1)}
+          title="Rotate right (])"
+        >
+          Rotate right
+        </button>
+        <button
+          type="button"
+          className={styles.btn}
+          onClick={onDuplicate}
+          title="Duplicate (Ctrl or Cmd + D)"
+        >
+          Duplicate
+        </button>
+        <button
+          type="button"
+          className={`${styles.btn} ${styles.unavailable}`}
+          aria-disabled="true"
+          aria-expanded={why}
+          onClick={() => setWhy((x) => !x)}
+        >
+          Any angle
+        </button>
+      </div>
+      {why ? (
+        <p className={styles.caption}>
+          Rotate by any angle needs angled walls, coming later. Quarter turns work now.
+        </p>
+      ) : null}
+    </>
+  );
+}
+
+/** Two or more items: a summary, group actions, and (walls only) a common thickness and kind. */
+function MultiPanel({
+  plan,
+  set,
+  findings,
+  units,
+  run,
+  onRotate,
+  onDuplicate,
+  onDelete,
+}: {
+  plan: PlanScene;
+  set: SelectionSet;
+  findings: PlanFinding[];
+  units: Units;
+  run: (c: PlanCommand | PlanCommand[]) => void;
+  onRotate: (quarterTurns: number) => void;
+  onDuplicate: () => void;
+  onDelete: () => void;
+}) {
+  const ids = new Set(set.items.map((x) => x.id));
+  const walls = set.items.every((x) => x.kind === 'wall')
+    ? plan.walls.filter((w) => ids.has(w.id))
+    : [];
+  const thickness = new Set(walls.map((w) => w.thickness_mm));
+  const kinds = new Set(walls.map((w) => w.kind));
+  const mine = findings.filter((f) => f.element_ids.some((id) => ids.has(id)));
+  return (
+    <div className={styles.panel}>
+      <h2 className={styles.h2}>{`${set.items.length} selected`}</h2>
+      <p className={styles.muted}>{selectionSummary(plan, set)}</p>
+      <SelectionActions onRotate={onRotate} onDuplicate={onDuplicate} />
+      <button type="button" className={styles.btn} onClick={onDelete} title="Delete (Delete key)">
+        Delete all
+      </button>
+      <p className={styles.caption}>
+        Drag any selected item to move them all, or use the arrow keys (Shift for ten steps). One
+        undo puts everything back.
+      </p>
+      {walls.length ? (
+        <>
+          <h3 className={styles.h3}>Walls</h3>
+          <LengthField
+            label={thickness.size === 1 ? 'Thickness' : 'Thickness (they differ; this sets all)'}
+            mm={walls[0]!.thickness_mm}
+            min={50}
+            onCommit={(v) =>
+              run(walls.map((w): PlanCommand => ({ type: 'set_wall', id: w.id, thickness_mm: v })))
+            }
+          />
+          <label className={styles.field}>
+            <span>Kind</span>
+            <select
+              className={styles.select}
+              value={kinds.size === 1 ? walls[0]!.kind : ''}
+              onChange={(e) =>
+                e.target.value &&
+                run(
+                  walls.map((w): PlanCommand => ({
+                    type: 'set_wall',
+                    id: w.id,
+                    kind: e.target.value as 'exterior' | 'interior',
+                  })),
+                )
+              }
+            >
+              {kinds.size === 1 ? null : (
+                <option value="" disabled>
+                  Mixed
+                </option>
+              )}
+              <option value="exterior">Outer wall</option>
+              <option value="interior">Inner wall</option>
+            </select>
+          </label>
+          <p className={styles.caption}>{`Total length ${len(
+            walls.reduce((sum, w) => {
+              const a = plan.nodes.find((n) => n.id === w.a);
+              const b = plan.nodes.find((n) => n.id === w.b);
+              return sum + (a && b ? Math.hypot(b.x_mm - a.x_mm, b.y_mm - a.y_mm) : 0);
+            }, 0),
+            units,
+          )}`}</p>
+        </>
+      ) : null}
+      <h3 className={styles.h3}>Checks</h3>
+      {mine.length ? (
+        <ul className={styles.list}>
+          {mine.map((f, i) => (
+            <li
+              key={i}
+              className={`${styles.finding} ${f.severity === 'error' ? styles.sevError : f.severity === 'warning' ? styles.sevWarning : styles.sevInfo}`}
+            >
+              {f.message}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className={styles.caption}>No findings here.</p>
+      )}
     </div>
   );
 }

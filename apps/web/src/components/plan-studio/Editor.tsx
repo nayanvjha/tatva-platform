@@ -2,15 +2,26 @@
 
 import type { PlanScene } from '@tatva/contracts';
 import {
+  amendPlan,
   analysePlan,
+  applyPlanCommand,
   currentStatus,
+  deleteCommands,
   type DetectedWall,
+  duplicateSelectionCommand,
+  EMPTY_SELECTION,
   levelUnderlay,
+  moveSelectionCommand,
+  newElementIds,
   PlanCommandError,
   type PlanCommand,
   parseLength,
+  pruneSelection,
   redoPlan,
+  rotateSelectionCommand,
   runPlan,
+  selectionSummary,
+  type SelectionSet,
   startPlanHistory,
   statusLadder,
   undoPlan,
@@ -27,6 +38,7 @@ import {
   PanelLeft,
   PanelRight,
   Redo2,
+  TriangleAlert,
   Ruler,
   ScanLine,
   Square,
@@ -35,12 +47,13 @@ import {
   PenLine,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Canvas2D, type Selection, type Tool } from './Canvas2D';
+import { Canvas2D, type Tool } from './Canvas2D';
 import { ExportDialog } from './ExportDialog';
 import { len, STEP_LABEL, type Units } from './format';
 import { Inspector } from './Inspector';
 import { LeftPanel, type LeftTab } from './LeftPanel';
 import { Modal } from './Modal';
+import { readFlag, SNAP_BACK_KEY, writeFlag } from './prefs';
 import { savePlan } from './store';
 import styles from './studio.module.css';
 import { findWalls } from './upload';
@@ -48,14 +61,27 @@ import { type Mode3D, View3D } from './View3D';
 
 type ViewMode = '2d' | Mode3D;
 
-const TOOLS: { id: Tool; label: string; key: string; icon: typeof Square }[] = [
-  { id: 'select', label: 'Select', key: 'V', icon: MousePointer2 },
+const TOOLS: { id: Tool; label: string; key: string; icon: typeof Square; more?: string }[] = [
+  {
+    id: 'select',
+    label: 'Select',
+    key: 'V',
+    icon: MousePointer2,
+    // Shortcuts live in the tooltips until DS-029's shortcut sheet.
+    more: 'Shift-click adds or removes; drag across empty space to select an area (right to left also picks what it touches). Arrow keys nudge (Shift for ten steps), [ and ] rotate, Ctrl or Cmd + D duplicates, Delete removes, Esc clears.',
+  },
   { id: 'wall', label: 'Wall', key: 'W', icon: PenLine },
   { id: 'room', label: 'Room box', key: 'R', icon: Square },
   { id: 'door', label: 'Door', key: 'D', icon: DoorOpen },
   { id: 'window', label: 'Window', key: 'N', icon: AppWindow },
   { id: 'measure', label: 'Measure', key: 'M', icon: Ruler },
-  { id: 'pan', label: 'Pan', key: 'H', icon: Hand },
+  {
+    id: 'pan',
+    label: 'Pan',
+    key: 'H',
+    icon: Hand,
+    more: 'In any tool, hold Space and drag, or drag with the middle button.',
+  },
 ];
 
 export function Editor({
@@ -74,7 +100,7 @@ export function Editor({
   // DS-006: the plan image lives on a level; the editor shows the lowest level.
   const underlay = levelUnderlay(plan);
   const [tool, setTool] = useState<Tool>(initial.walls.length ? 'select' : 'wall');
-  const [selection, setSelection] = useState<Selection>(null);
+  const [selectionState, setSelection] = useState<SelectionSet>(EMPTY_SELECTION);
   const [view, setView] = useState<ViewMode>('2d');
   // DS-006: the plan's unit preference picks the first view; 'both' (every PS-1 plan) shows mm.
   const [units, setUnits] = useState<Units>(
@@ -102,8 +128,16 @@ export function Editor({
   const [leftOpen, setLeftOpen] = useState(false);
   const [rightOpen, setRightOpen] = useState(false);
   const [unavailable, setUnavailable] = useState<{ title: string; body: string } | null>(null);
+  const [warn, setWarn] = useState<string | null>(null);
+  const [snapBack, setSnapBackState] = useState(() => readFlag(SNAP_BACK_KEY));
+  const setSnapBack = useCallback((on: boolean) => {
+    setSnapBackState(on);
+    writeFlag(SNAP_BACK_KEY, on);
+  }, []);
 
   const analysis = useMemo(() => analysePlan(plan), [plan]);
+  // After undo or a delete, the selection keeps only what still exists (DS-028).
+  const selection = useMemo(() => pruneSelection(plan, selectionState), [plan, selectionState]);
   const findings = useMemo(() => validatePlan(plan, analysis), [plan, analysis]);
   const ladder = useMemo(() => statusLadder(plan, findings, null), [plan, findings]);
   const status = currentStatus(ladder);
@@ -154,6 +188,62 @@ export function Editor({
     return () => clearTimeout(t);
   }, [toast]);
 
+  // Selection actions (DS-028): the keyboard, the inspector buttons and the canvas share them.
+  const deleteSelection = useCallback(() => {
+    const cmds = deleteCommands(plan, selection);
+    if (cmds.length) run(cmds);
+    setSelection(EMPTY_SELECTION);
+  }, [plan, selection, run]);
+  const rotateSelection = useCallback(
+    (turns: number) => {
+      const cmd = rotateSelectionCommand(plan, analysis, selection, turns);
+      if (cmd) run(cmd);
+      else setToast('Select walls or rooms to rotate; doors and windows turn with their wall.');
+    },
+    [plan, analysis, selection, run],
+  );
+  const duplicateSelection = useCallback(() => {
+    const cmd = duplicateSelectionCommand(plan, analysis, selection);
+    if (!cmd) {
+      setToast(
+        'Select walls or rooms to duplicate; doors and windows are copied with their walls.',
+      );
+      return;
+    }
+    try {
+      const after = applyPlanCommand(plan, cmd);
+      const copy = newElementIds(plan, after);
+      setHistory((h) => pushPlan(h, after));
+      setSelection(copy);
+      setToast(`Copied ${selectionSummary(after, copy)} to the right. Undo removes the copy.`);
+    } catch (e) {
+      setToast(e instanceof PlanCommandError ? e.message : 'That copy could not be made.');
+    }
+  }, [plan, analysis, selection]);
+  // A held arrow key is one undo step: the first press adds a step, repeats amend it.
+  const nudgeHeld = useRef(false);
+  const nudge = useCallback(
+    (dx: number, dy: number, repeat: boolean) => {
+      const cmd = moveSelectionCommand(plan, analysis, selection, dx, dy);
+      if (!cmd) {
+        setToast('Arrow keys move walls and rooms. Move a door or window in the inspector.');
+        return;
+      }
+      const amend = repeat && nudgeHeld.current;
+      setHistory((h) => {
+        try {
+          const next = amend ? amendPlan(h, cmd) : runPlan(h, cmd);
+          nudgeHeld.current = true;
+          return next;
+        } catch (e) {
+          setToast(e instanceof PlanCommandError ? e.message : 'That change could not be made.');
+          return h;
+        }
+      });
+    },
+    [plan, analysis, selection],
+  );
+
   // Keyboard shortcuts (not while typing).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -161,6 +251,12 @@ export function Editor({
       if (el?.closest('input, textarea, select, [contenteditable="true"], dialog')) return;
       if (view !== '2d' && el?.tagName === 'CANVAS') return;
       const mod = e.metaKey || e.ctrlKey;
+      const has = selection.items.length > 0 && view === '2d';
+      if (mod && e.key.toLowerCase() === 'd' && has) {
+        e.preventDefault();
+        duplicateSelection();
+        return;
+      }
       if (mod && e.key.toLowerCase() === 'z') {
         e.preventDefault();
         setHistory((h) => (e.shiftKey ? redoPlan(h) : undoPlan(h)));
@@ -172,24 +268,49 @@ export function Editor({
         return;
       }
       if (mod) return;
-      if ((e.key === 'Delete' || e.key === 'Backspace') && selection) {
+      if ((e.key === 'Delete' || e.key === 'Backspace') && has) {
         e.preventDefault();
-        if (selection.kind === 'wall') run({ type: 'remove_wall', id: selection.id });
-        if (selection.kind === 'opening') run({ type: 'remove_opening', id: selection.id });
-        if (selection.kind === 'room') run({ type: 'remove_room', id: selection.id });
-        setSelection(null);
+        deleteSelection();
         return;
       }
       if (e.key === 'Escape') {
-        setTool('select');
+        // Clears the selection first; pressed again, it returns to the Select tool.
+        if (selection.items.length) setSelection(EMPTY_SELECTION);
+        else setTool('select');
+        return;
+      }
+      if (has && e.key.startsWith('Arrow')) {
+        e.preventDefault();
+        const step = gridMm * (e.shiftKey ? 10 : 1);
+        const [dx, dy] =
+          e.key === 'ArrowLeft'
+            ? [-step, 0]
+            : e.key === 'ArrowRight'
+              ? [step, 0]
+              : e.key === 'ArrowUp'
+                ? [0, -step]
+                : [0, step];
+        nudge(dx, dy, e.repeat);
+        return;
+      }
+      if (has && (e.key === '[' || e.key === ']')) {
+        e.preventDefault();
+        rotateSelection(e.key === ']' ? 1 : -1);
         return;
       }
       const t = TOOLS.find((x) => x.key.toLowerCase() === e.key.toLowerCase());
       if (t && view === '2d') setTool(t.id);
     };
+    const onKeyUp = (e: KeyboardEvent) => {
+      if (e.key.startsWith('Arrow')) nudgeHeld.current = false;
+    };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [selection, run, view]);
+    window.addEventListener('keyup', onKeyUp);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('keyup', onKeyUp);
+    };
+  }, [selection, view, gridMm, deleteSelection, duplicateSelection, nudge, rotateSelection]);
 
   const applyCalibration = () => {
     if (!calib || !underlay) return;
@@ -451,6 +572,7 @@ export function Editor({
             <Canvas2D
               plan={plan}
               analysis={analysis}
+              findings={findings}
               selection={selection}
               tool={tool}
               units={units}
@@ -460,13 +582,16 @@ export function Editor({
               underlayUrl={underlayUrl}
               detected={shownDetected}
               fitKey={fitKey}
+              snapBack={snapBack}
               onSelect={(s) => {
                 setSelection(s);
-                if (s) setRightOpen(true);
+                if (s.items.length) setRightOpen(true);
               }}
               onCommand={run}
               onCalibrate={(a, b) => setCalib({ a, b })}
               onHint={setHint}
+              onWarn={setWarn}
+              onToast={setToast}
             />
           ) : (
             <View3D plan={plan} mode={view} />
@@ -476,6 +601,12 @@ export function Editor({
               <p className={styles.hint}>Start here: click to place the first corner of a wall.</p>
             ) : null}
             {hint && view2d ? <p className={styles.hint}>{hint}</p> : null}
+            {warn && view2d ? (
+              <p className={styles.warnLine} role="status">
+                <TriangleAlert size={16} aria-hidden="true" className={styles.warnIcon} />
+                <span>{warn}</span>
+              </p>
+            ) : null}
             {view === 'walk' ? (
               <p className={styles.hint}>
                 Click the view, then use the arrow keys or W, A, S, D to walk; drag to look around.
@@ -540,6 +671,11 @@ export function Editor({
             units={units}
             run={run}
             onSelect={setSelection}
+            onRotate={rotateSelection}
+            onDuplicate={duplicateSelection}
+            onDelete={deleteSelection}
+            snapBack={snapBack}
+            onSnapBack={setSnapBack}
           />
         </aside>
       </div>
@@ -553,7 +689,7 @@ export function Editor({
             aria-pressed={tool === t.id}
             disabled={!view2d}
             onClick={() => setTool(t.id)}
-            title={`${t.label} (${t.key})`}
+            title={`${t.label} (${t.key})${t.more ? `. ${t.more}` : ''}`}
           >
             <t.icon size={18} aria-hidden="true" />
             {t.label}

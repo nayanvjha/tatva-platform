@@ -96,14 +96,24 @@ export interface EditorDriver {
   host: HTMLElement;
   svg(): SVGSVGElement;
   toClient(x: number, y: number): { x: number; y: number };
-  key(key: string, mods?: { ctrlKey?: boolean; shiftKey?: boolean }): void;
+  key(
+    key: string,
+    mods?: { ctrlKey?: boolean; shiftKey?: boolean; repeat?: boolean; type?: 'keydown' | 'keyup' },
+  ): void;
   /** A pointer event at plan millimetres, on `target` (default: the canvas). */
   pointer(
     type: 'pointerdown' | 'pointermove' | 'pointerup',
     x: number,
     y: number,
     target?: Element | null,
-    opts?: { altKey?: boolean; shiftKey?: boolean; detail?: number },
+    opts?: {
+      altKey?: boolean;
+      shiftKey?: boolean;
+      ctrlKey?: boolean;
+      metaKey?: boolean;
+      detail?: number;
+      button?: number;
+    },
   ): void;
   click(x: number, y: number, target?: Element | null): void;
   drag(from: [number, number], to: [number, number], target: Element | null, steps?: number): void;
@@ -150,10 +160,12 @@ export function mountEditor(
           cancelable: true,
           clientX: c.x,
           clientY: c.y,
-          button: 0,
+          button: opts.button ?? 0,
           buttons: type === 'pointerup' ? 0 : 1,
           altKey: opts.altKey ?? false,
           shiftKey: opts.shiftKey ?? false,
+          ctrlKey: opts.ctrlKey ?? false,
+          metaKey: opts.metaKey ?? false,
           detail: opts.detail ?? 1,
         }),
       );
@@ -165,10 +177,10 @@ export function mountEditor(
     host,
     svg,
     toClient,
-    key(key, mods = {}) {
+    key(key, { type = 'keydown', ...mods } = {}) {
       act(() => {
         document.body.dispatchEvent(
-          new window.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...mods }),
+          new window.KeyboardEvent(type, { key, bubbles: true, cancelable: true, ...mods }),
         );
         flushFrames();
       });

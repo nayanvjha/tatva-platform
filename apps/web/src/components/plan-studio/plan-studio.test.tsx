@@ -1,7 +1,10 @@
 import type { PlanScene } from '@tatva/contracts';
 import {
+  analysePlan,
   applyPlanCommand,
   createBlankPlan,
+  selectionFromIds,
+  validatePlan,
   DEFAULT_BRIEF,
   downgradePlan,
   generatePlans,
@@ -10,6 +13,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { PlanThumb } from './BriefWizard';
 import { area, len, safeFileName } from './format';
+import { Inspector } from './Inspector';
 import {
   addVersion,
   deletePlan,
@@ -179,5 +183,56 @@ describe('plan thumbnail', () => {
     );
     expect(html).toContain('aria-label="Layout A"');
     expect((html.match(/<polygon/g) ?? []).length).toBe(res.variants[0]!.scene.rooms.length);
+  });
+});
+
+describe('multi-select inspector (DS-028)', () => {
+  it('summarises the selection and offers the group actions and a common wall editor', () => {
+    let plan = applyPlanCommand(createBlankPlan('Multi'), {
+      type: 'add_rect_room',
+      x_mm: 0,
+      y_mm: 0,
+      w_mm: 4_000,
+      h_mm: 3_000,
+      name: 'Bedroom',
+      room_type: 'bedroom',
+    });
+    plan = applyPlanCommand(plan, {
+      type: 'add_opening',
+      opening: {
+        wall_id: 'w1',
+        kind: 'door',
+        offset_mm: 1_500,
+        width_mm: 900,
+        height_mm: 2_100,
+        sill_mm: 0,
+        swing: 'left',
+        side: 1,
+      },
+    });
+    const analysis = analysePlan(plan);
+    const render = (ids: string[]) =>
+      renderToStaticMarkup(
+        <Inspector
+          plan={plan}
+          analysis={analysis}
+          selection={selectionFromIds(plan, ids)}
+          findings={validatePlan(plan, analysis)}
+          units="metric"
+          run={() => {}}
+          onSelect={() => {}}
+        />,
+      );
+    const mixed = render(['w1', 'w2', 'w3', plan.openings[0]!.id]);
+    expect(mixed).toContain('4 selected');
+    expect(mixed).toContain('3 walls, 1 door');
+    for (const label of ['Rotate left', 'Rotate right', 'Duplicate', 'Delete all'])
+      expect(mixed).toContain(label);
+    expect(mixed).not.toContain('Thickness');
+    const walls = render(['w1', 'w2']);
+    expect(walls).toContain('Thickness');
+    expect(walls).toContain('Outer wall');
+    // One item keeps the PS-1 panel.
+    expect(render(['w1'])).toContain('Length (moves the far end)');
   });
 });

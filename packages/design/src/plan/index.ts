@@ -11,3 +11,7 @@ export * from './upgrade';
 export * from './validate';
 export * from './fixtures/large-plans';
 export * from './spatial';
+export * from './errors';
+export * from './manipulate';
+export * from './selection';
+export * from './guides';
