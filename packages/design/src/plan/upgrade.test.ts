@@ -447,9 +447,18 @@ describe('edits keep the new parts and clean up references (sub-task 14)', () =>
       y_mm: 0,
     });
     expect(moved.furniture).toBe(p.furniture);
-    expect(moved.annotations).toBe(p.annotations);
+    // DS-029 (D-DS-083): a note attached to the room moves with its centre; a free note stays.
+    expect(moved.annotations[0]!.at).not.toEqual(p.annotations[0]!.at);
     expect(moved.layers).toBe(p.layers);
     expect(PlanScene.safeParse(moved).success).toBe(true);
+    const free = { ...p, annotations: [{ ...note('a1', base.rooms[0]!.id), target_id: null }] };
+    const moved2 = applyPlanCommand(free, {
+      type: 'move_node',
+      id: p.nodes[0]!.id,
+      x_mm: -200,
+      y_mm: 0,
+    });
+    expect(moved2.annotations).toBe(free.annotations);
   });
 
   it('removing a wall turns anchors on its dropped nodes into points and clears its notes', () => {

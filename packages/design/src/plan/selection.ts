@@ -8,7 +8,7 @@ import { nodesCentre, roomWallIds } from './manipulate';
  * picked). Editor state only, never saved in the plan. Pure helpers, so the canvas, the
  * inspector, the Checks list and the keyboard all change it the same way.
  */
-export type SelectionKind = 'room' | 'wall' | 'opening' | 'node';
+export type SelectionKind = 'room' | 'wall' | 'opening' | 'node' | 'annotation' | 'dimension';
 
 export interface SelectionItem {
   readonly kind: SelectionKind;
@@ -105,6 +105,8 @@ export function pruneSelection(plan: PlanScene, set: SelectionSet): SelectionSet
     wall: new Set(plan.walls.map((x) => x.id)),
     opening: new Set(plan.openings.map((x) => x.id)),
     node: new Set(plan.nodes.map((x) => x.id)),
+    annotation: new Set(plan.annotations.map((x) => x.id)),
+    dimension: new Set(plan.dimensions.map((x) => x.id)),
   };
   const items = set.items.filter((x) => have[x.kind].has(x.id));
   if (items.length === set.items.length) return set;
@@ -120,6 +122,8 @@ export function selectionFromIds(plan: PlanScene, ids: readonly string[]): Selec
   for (const x of plan.rooms) kindOf.set(x.id, 'room');
   for (const x of plan.walls) kindOf.set(x.id, 'wall');
   for (const x of plan.openings) kindOf.set(x.id, 'opening');
+  for (const x of plan.annotations) kindOf.set(x.id, 'annotation');
+  for (const x of plan.dimensions) kindOf.set(x.id, 'dimension');
   const items = ids.flatMap((id) => {
     const kind = kindOf.get(id);
     return kind ? [{ kind, id }] : [];
@@ -157,6 +161,8 @@ export function selectionSummary(plan: PlanScene, set: SelectionSet): string {
     [openings.filter((k) => k === 'window').length, 'window', 'windows'],
     [openings.filter((k) => k === 'opening').length, 'opening', 'openings'],
     [count('node'), 'corner', 'corners'],
+    [count('annotation'), 'note', 'notes'],
+    [count('dimension'), 'dimension', 'dimensions'],
   ] as const;
   const text = parts
     .filter(([n]) => n > 0)
@@ -177,7 +183,16 @@ export function deleteCommands(plan: PlanScene, set: SelectionSet): PlanCommand[
   for (const w of plan.walls) if (nodes.has(w.a) || nodes.has(w.b)) walls.add(w.id);
   const openings = ids('opening');
   const rooms = ids('room');
+  const notes = ids('annotation');
+  const dims = ids('dimension');
   return [
+    // DS-029: notes and dimensions go first, so nothing below leaves them pointing at nothing.
+    ...plan.annotations
+      .filter((x) => notes.has(x.id))
+      .map((x): PlanCommand => ({ type: 'remove_annotation', id: x.id })),
+    ...plan.dimensions
+      .filter((x) => dims.has(x.id))
+      .map((x): PlanCommand => ({ type: 'remove_dimension', id: x.id })),
     ...plan.openings
       .filter((o) => openings.has(o.id) && !walls.has(o.wall_id))
       .map((o): PlanCommand => ({ type: 'remove_opening', id: o.id })),
