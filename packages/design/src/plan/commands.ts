@@ -11,6 +11,14 @@ import type {
 } from '@tatva/contracts';
 import type { Point } from '../geometry';
 import { analysePlan, interiorPoint, projectOnWall, SNAP_TOLERANCE_MM, wallGeoms } from './analyse';
+import { PlanCommandError } from './errors';
+import {
+  duplicateElements,
+  moveElements,
+  moveRoom,
+  rotateElements,
+  type ManipulateCommand,
+} from './manipulate';
 import {
   EXTERIOR_WALL_MM,
   INTERIOR_WALL_MM,
@@ -111,14 +119,11 @@ export type PlanCommand =
   /** Set the underlay's scale (DS-002-A): multiply every position by `factor`, mark the underlay
    * calibrated, and upgrade the walls traced or checked on it to `calibrated`. Wall-finder walls
    * stay `extracted` until a person checks them. */
-  | { type: 'calibrate_underlay'; factor: number; level_id?: string };
+  | { type: 'calibrate_underlay'; factor: number; level_id?: string }
+  /** DS-028: move, rotate, duplicate a selection and drag a room (`manipulate.ts`). */
+  | ManipulateCommand;
 
-export class PlanCommandError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = 'PlanCommandError';
-  }
-}
+export { PlanCommandError };
 
 const GEOMETRY_COMMANDS = new Set<PlanCommand['type']>([
   'add_wall',
@@ -141,6 +146,10 @@ const GEOMETRY_COMMANDS = new Set<PlanCommand['type']>([
   'set_wall_source',
   'confirm_extracted',
   'calibrate_underlay',
+  'move_elements',
+  'rotate_elements',
+  'duplicate_elements',
+  'move_room',
 ]);
 
 const r = Math.round;
@@ -564,6 +573,14 @@ function applyRaw(plan: PlanScene, c: PlanCommand): PlanScene {
     }
     case 'calibrate_underlay':
       return calibrateUnderlay(plan, c);
+    case 'move_elements':
+      return moveElements(plan, c);
+    case 'rotate_elements':
+      return rotateElements(plan, c);
+    case 'duplicate_elements':
+      return duplicateElements(plan, c);
+    case 'move_room':
+      return moveRoom(plan, c);
     case 'remove_wall': {
       needWall(plan, c.id);
       return dropOrphanNodes({
@@ -820,6 +837,17 @@ export function pushPlan(h: PlanHistory, next: PlanScene): PlanHistory {
 export function runPlan(h: PlanHistory, cs: PlanCommand | readonly PlanCommand[]): PlanHistory {
   const list = Array.isArray(cs) ? cs : [cs as PlanCommand];
   return pushPlan(h, applyPlanCommands(h.present, list));
+}
+
+/**
+ * Applies commands into the current history step instead of a new one (DS-028): a held arrow key
+ * nudges many times but undoes in one step. With no step yet, it starts one.
+ */
+export function amendPlan(h: PlanHistory, cs: PlanCommand | readonly PlanCommand[]): PlanHistory {
+  if (!h.past.length) return runPlan(h, cs);
+  const list = Array.isArray(cs) ? cs : [cs as PlanCommand];
+  const next = applyPlanCommands(h.present, list);
+  return next === h.present ? h : { ...h, present: next, future: [] };
 }
 
 export function undoPlan(h: PlanHistory): PlanHistory {
