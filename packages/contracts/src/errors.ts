@@ -144,6 +144,11 @@ export const ERROR_STATUS = {
   AI_RUN_NOT_FOUND: 404,
   // TB-3: editing a brief version that was sent (D-TB-25)
   AI_BRIEF_LOCKED: 409,
+  // TB-11 professional tools (D-TB-99, D-TB-103 to D-TB-105)
+  PRO_TOOLS_UNAVAILABLE: 422,
+  PRO_DOCUMENT_NOT_FOUND: 404,
+  PRO_DOCUMENT_LOCKED: 409,
+  PRO_DOCUMENT_INCOMPLETE: 422,
   // Admin realm
   INVALID_CREDENTIALS: 401,
   STAFF_LOCKED: 423,
