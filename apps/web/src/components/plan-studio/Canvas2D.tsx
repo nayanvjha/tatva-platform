@@ -1,14 +1,33 @@
 'use client';
 
-import type { PlanScene } from '@tatva/contracts';
+import type { PlanFinding, PlanScene } from '@tatva/contracts';
 import {
+  addToSelection,
+  alignmentGuides,
+  applyPlanCommand,
+  boxGuidePoints,
   buildPlanSpatialIndex,
+  EMPTY_SELECTION,
+  type GuideLine,
+  isSelected,
   levelUnderlay,
+  nodesOf,
   type DetectedWall,
   type PlanAnalysis,
   type PlanCommand,
+  PlanCommandError,
+  pointAt,
   projectOnWall,
+  roomDragNodes,
+  segmentTouchesRect,
+  type SelectionItem,
+  type SelectionSet,
+  selectOne,
+  singleItem,
+  toggleSelection,
   tracedSource,
+  validatePlan,
+  type WallGeom,
 } from '@tatva/design';
 import {
   type PointerEvent as RPointerEvent,
@@ -20,23 +39,21 @@ import {
   useRef,
   useState,
 } from 'react';
-import { ActiveLayer } from './canvas/ActiveLayer';
+import { ActiveLayer, type LiveWarning, type MovePreview } from './canvas/ActiveLayer';
 import { lookupsFor, type Pt, snapPoint as snapWith, wallAt as wallAtWith } from './canvas/hit';
 import { Backdrop, StaticLayer, type View } from './canvas/StaticLayer';
 import { len, type Units } from './format';
+import { PAN_HINT_KEY, readFlag, writeFlag } from './prefs';
 import styles from './studio.module.css';
 
 export type Tool = 'select' | 'wall' | 'room' | 'door' | 'window' | 'measure' | 'pan' | 'calibrate';
-export type Selection =
-  | { kind: 'room'; id: string }
-  | { kind: 'wall'; id: string }
-  | { kind: 'opening'; id: string }
-  | null;
 
 export interface CanvasProps {
   plan: PlanScene;
   analysis: PlanAnalysis;
-  selection: Selection;
+  /** The findings of `plan`, to tell which ones a move would add. */
+  findings: PlanFinding[];
+  selection: SelectionSet;
   tool: Tool;
   units: Units;
   snapOn: boolean;
@@ -45,13 +62,77 @@ export interface CanvasProps {
   underlayUrl: string | null;
   detected: DetectedWall[] | null;
   fitKey: number;
-  onSelect: (s: Selection) => void;
+  /** "Undo moves that cut off a room" (on this device). */
+  snapBack: boolean;
+  onSelect: (s: SelectionSet) => void;
   onCommand: (c: PlanCommand | PlanCommand[]) => void;
   onCalibrate: (a: Pt, b: Pt) => void;
   onHint: (text: string | null) => void;
+  /** What the move being dragged would break, live (null when nothing). */
+  onWarn: (text: string | null) => void;
+  /** A message for the toast (a refused or undone move). */
+  onToast: (text: string) => void;
 }
 
-const SNAP_PX = 12;
+/** Snapping and guide reach, in screen pixels (DS-027; guides D-DS-043). */
+export const SNAP_PX = 12;
+/** Live checks run once a frame while they take under this long, else on a pause (D-DS-042). */
+const LIVE_FRAME_BUDGET_MS = 8;
+const LIVE_PAUSE_MS = 120;
+
+const SELECT_HINT =
+  'Click to select; Shift-click adds or removes. Drag across empty space to select an area. Hold Space and drag to pan.';
+
+const findingKey = (f: PlanFinding) => `${f.rule_id}|${f.element_ids.join(',')}`;
+
+/** The findings a changed plan has that the current plan does not (by rule and elements). */
+function newFindings(base: PlanFinding[], next: PlanFinding[]): PlanFinding[] {
+  const had = new Set(base.map(findingKey));
+  return next.filter((f) => f.severity !== 'info' && !had.has(findingKey(f)));
+}
+
+/** "Bedroom 2 would be cut off from the entrance." for each room a change would cut off. */
+export function liveWarnings(next: PlanScene, added: PlanFinding[]): LiveWarning[] {
+  return added.slice(0, 4).map((f) => {
+    if (f.rule_id === 'PL-GEO-04') {
+      const room = next.rooms.find((r) => r.id === f.element_ids[0]);
+      return {
+        text: `${room?.name ?? 'A room'} would be cut off from the entrance.`,
+        at: room ? { x: room.anchor.x_mm, y: room.anchor.y_mm } : null,
+        cutOff: room?.id ?? null,
+      };
+    }
+    return { text: f.message, at: null, cutOff: null };
+  });
+}
+
+type Drag =
+  | { kind: 'node' | 'opening' | 'wall'; id: string; start: Pt; moved: boolean }
+  | {
+      kind: 'group';
+      start: Pt;
+      moved: boolean;
+      nodes: ReadonlySet<string>;
+      walls: WallGeom[];
+      points: Pt[];
+      dx: number;
+      dy: number;
+      /** A click without a move picks just this item. */
+      item: SelectionItem;
+    }
+  | {
+      kind: 'room';
+      id: string;
+      start: Pt;
+      moved: boolean;
+      x: ReadonlySet<string>;
+      y: ReadonlySet<string>;
+      walls: WallGeom[];
+      points: Pt[];
+      dx: number;
+      dy: number;
+    }
+  | { kind: 'marquee'; start: Pt; moved: boolean; additive: boolean };
 
 function dist(a: Pt, b: Pt) {
   return Math.hypot(a.x - b.x, a.y - b.y);
@@ -89,6 +170,11 @@ export function Canvas2D(props: CanvasProps) {
     draftRef.current = c;
     setDraftState(c);
   }, []);
+  const [marquee, setMarquee] = useState<{ a: Pt; b: Pt } | null>(null);
+  const [preview, setPreview] = useState<MovePreview | null>(null);
+  const [guides, setGuides] = useState<GuideLine[]>([]);
+  const [live, setLive] = useState<LiveWarning[]>([]);
+  const space = useRef(false);
   const [pxW, setPxW] = useState(1_000);
   const [prevTool, setPrevTool] = useState(tool);
   if (prevTool !== tool) {
@@ -119,12 +205,7 @@ export function Canvas2D(props: CanvasProps) {
       window.removeEventListener('resize', forget);
     };
   }, []);
-  const drag = useRef<{
-    kind: 'node' | 'opening' | 'wall';
-    id: string;
-    start: Pt;
-    moved: boolean;
-  } | null>(null);
+  const drag = useRef<Drag | null>(null);
 
   // Fit the plan into view when asked (load, new plan, "Fit").
   useEffect(() => {
@@ -168,6 +249,18 @@ export function Canvas2D(props: CanvasProps) {
     return { x: p.x, y: p.y };
   }, []);
 
+  // The selection by kind, as stable sets so the static layer only redraws when it changes.
+  const { selectedRooms, selectedWalls, selectedOpenings } = useMemo(() => {
+    const of = (k: SelectionItem['kind']) =>
+      new Set(selection.items.filter((x) => x.kind === k).map((x) => x.id));
+    return {
+      selectedRooms: of('room'),
+      selectedWalls: of('wall'),
+      selectedOpenings: of('opening'),
+    };
+  }, [selection]);
+  const single = singleItem(selection);
+
   // Nodes, walls and rooms by place, rebuilt only when the plan changes.
   const index = useMemo(() => buildPlanSpatialIndex(plan.nodes, analysis), [plan.nodes, analysis]);
 
@@ -182,39 +275,176 @@ export function Canvas2D(props: CanvasProps) {
     [index, plan.nodes, analysis, snapOn, mmPerPx, gridMm],
   );
 
+  /** Snapping for drawing: PS-1's rules, then, for a first corner (no chain to follow) that
+   * found no corner or wall, alignment guides (D-DS-043). Alt turns both off. */
+  const drawSnap = (raw: Pt, from: Pt | null, alt: boolean) => {
+    const r = snapPoint(raw, from, alt);
+    if (from || alt || r.label || (tool !== 'wall' && tool !== 'room'))
+      return { ...r, lines: [] as GuideLine[] };
+    const g = alignmentGuides(index, [r.p], { tol: SNAP_PX * mmPerPx(), extent: viewRect() });
+    const p = snapOn ? { x: Math.round(r.p.x + g.dx), y: Math.round(r.p.y + g.dy) } : r.p;
+    return { p, label: g.lines.length ? 'in line' : null, lines: g.lines };
+  };
+
   /** The wall under a point and where along it, for doors and windows. */
   const wallAt = useCallback(
     (p: Pt) => wallAtWith(lookupsFor(index, plan.nodes, analysis), p, 8 * mmPerPx()),
     [index, plan.nodes, analysis, mmPerPx],
   );
 
-  // Escape ends a wall chain or a drag.
+  const endLive = useRef<() => void>(() => {});
+
+  // Escape ends a wall chain or a drag. A drag or a box selection in progress is cancelled
+  // without also clearing the selection (the editor's Escape), so this listens first.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        if (drag.current) {
+          drag.current = null;
+          e.stopImmediatePropagation();
+        }
         setChain(null);
         setDragStart(null);
         setMeasure([]);
         setDraft(null);
+        setMarquee(null);
+        setPreview(null);
+        setGuides([]);
+        endLive.current();
       }
     };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
   }, [setDraft]);
+
+  // Space held turns a left drag into a pan (D-DS-038).
+  useEffect(() => {
+    const typing = (e: KeyboardEvent) =>
+      e.target instanceof Element &&
+      !!e.target.closest('input, textarea, select, [contenteditable="true"]');
+    const down = (e: KeyboardEvent) => {
+      if (e.key !== ' ' || typing(e)) return;
+      space.current = true;
+      if (e.target === svg.current || e.target === document.body) e.preventDefault();
+    };
+    const up = (e: KeyboardEvent) => {
+      if (e.key === ' ') space.current = false;
+    };
+    const blur = () => {
+      space.current = false;
+    };
+    window.addEventListener('keydown', down);
+    window.addEventListener('keyup', up);
+    window.addEventListener('blur', blur);
+    return () => {
+      window.removeEventListener('keydown', down);
+      window.removeEventListener('keyup', up);
+      window.removeEventListener('blur', blur);
+    };
+  }, []);
 
   useEffect(() => {
     const hints: Record<Tool, string | null> = {
-      select: null,
+      select: SELECT_HINT,
       wall: 'Click to start a wall, click again for each corner. Double-click or Esc to finish. Alt turns snapping off.',
       room: 'Drag a rectangle to add a room with four walls.',
       door: 'Click on a wall to add a 900 mm door. The side you click is the side it opens into.',
       window: 'Click on a wall to add a 1,200 mm window.',
       measure: 'Click two points to measure. Nothing in the plan changes.',
-      pan: 'Drag to move around. Scroll to zoom.',
+      pan: 'Drag to move around. Scroll to zoom. In other tools, hold Space and drag.',
       calibrate: 'Click the two ends of a length printed on your plan, then type that length.',
     };
     props.onHint(hints[tool]);
   }, [tool]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const viewRect = () => ({ x0: view.x, y0: view.y, x1: view.x + view.w, y1: view.y + view.h });
+
+  // ---- Live checks while dragging (DS-028 sub-task 10, D-DS-042). ----
+  const liveCost = useRef(0);
+  const liveFrame = useRef<number | null>(null);
+  const liveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastWarn = useRef<string | null>(null);
+  const warn = (text: string | null) => {
+    if (text === lastWarn.current) return;
+    lastWarn.current = text;
+    props.onWarn(text);
+  };
+  const cancelLive = () => {
+    if (liveFrame.current !== null) cancelAnimationFrame(liveFrame.current);
+    if (liveTimer.current !== null) clearTimeout(liveTimer.current);
+    liveFrame.current = null;
+    liveTimer.current = null;
+  };
+
+  /** The command a release would apply, and the plan it gives. A room drag that would bend a
+   * wall slides along one axis instead (the larger part of the move first). Throws the refusal. */
+  const resolve = (cmd: PlanCommand): { cmd: PlanCommand; next: PlanScene } => {
+    if (cmd.type !== 'move_room') return { cmd, next: applyPlanCommand(plan, cmd) };
+    const { dx_mm: dx, dy_mm: dy } = cmd;
+    const tries: [number, number][] = [[dx, dy]];
+    const axes: [number, number][] =
+      Math.abs(dx) >= Math.abs(dy)
+        ? [
+            [dx, 0],
+            [0, dy],
+          ]
+        : [
+            [0, dy],
+            [dx, 0],
+          ];
+    for (const t of axes) if ((t[0] || t[1]) && (t[0] !== dx || t[1] !== dy)) tries.push(t);
+    let first: unknown = null;
+    for (const [x, y] of tries) {
+      const c: PlanCommand = { ...cmd, dx_mm: x, dy_mm: y };
+      try {
+        return { cmd: c, next: applyPlanCommand(plan, c) };
+      } catch (err) {
+        first ??= err;
+      }
+    }
+    throw first;
+  };
+
+  const runLive = () => {
+    liveFrame.current = null;
+    liveTimer.current = null;
+    const d = drag.current;
+    const cmd = draftRef.current;
+    if (!d || !cmd || !d.moved) return;
+    const t0 = performance.now();
+    let warnings: LiveWarning[] = [];
+    let refused: string | null = null;
+    try {
+      const r = resolve(cmd);
+      if (r.cmd !== cmd && r.cmd.type === 'move_room' && d.kind === 'room') {
+        // Show where the room will really go.
+        setPreview({ x: d.x, y: d.y, walls: d.walls, dx: r.cmd.dx_mm, dy: r.cmd.dy_mm });
+      }
+      warnings = liveWarnings(r.next, newFindings(props.findings, validatePlan(r.next)));
+    } catch (err) {
+      refused = err instanceof PlanCommandError ? err.message : 'That move cannot be made.';
+    }
+    liveCost.current = performance.now() - t0;
+    setLive((l) => (l.length || warnings.length ? warnings : l));
+    warn(refused ?? (warnings.length ? warnings.map((w) => w.text).join(' ') : null));
+  };
+  const runLiveRef = useRef(runLive);
+  useLayoutEffect(() => {
+    runLiveRef.current = runLive;
+    endLive.current = () => {
+      cancelLive();
+      setLive((l) => (l.length ? [] : l));
+      warn(null);
+    };
+  });
+  /** Once a frame while checks are quick; on a 120 ms pause when they are not. */
+  const scheduleLive = () => {
+    cancelLive();
+    if (liveCost.current <= LIVE_FRAME_BUDGET_MS)
+      liveFrame.current = requestAnimationFrame(() => runLiveRef.current());
+    else liveTimer.current = setTimeout(() => runLiveRef.current(), LIVE_PAUSE_MS);
+  };
+  useEffect(() => () => cancelLive(), []);
 
   /** One pointer move, exactly as PS-1 handled it; called for each queued move in order. */
   const handleMove = (e: Move) => {
@@ -233,9 +463,63 @@ export function Canvas2D(props: CanvasProps) {
     if (d) {
       if (dist(raw, d.start) < 3 * mmPerPx() && !d.moved) return;
       d.moved = true;
+      if (d.kind === 'marquee') {
+        setMarquee({ a: d.start, b: raw });
+        return;
+      }
+      if (d.kind === 'group' || d.kind === 'room') {
+        const step = snapOn && !e.altKey ? gridMm : 10;
+        let dx = Math.round((raw.x - d.start.x) / step) * step;
+        let dy = Math.round((raw.y - d.start.y) / step) * step;
+        let lines: GuideLine[] = [];
+        if (!e.altKey) {
+          const g = alignmentGuides(
+            index,
+            boxGuidePoints(d.points.map((q) => ({ x: q.x + dx, y: q.y + dy }))),
+            {
+              tol: SNAP_PX * mmPerPx(),
+              extent: viewRect(),
+              excludeNodes: d.kind === 'group' ? d.nodes : new Set([...d.x, ...d.y]),
+              excludeRooms: d.kind === 'room' ? new Set([d.id]) : selectedRooms,
+            },
+          );
+          if (snapOn) {
+            dx = Math.round(dx + g.dx);
+            dy = Math.round(dy + g.dy);
+          }
+          lines = g.lines;
+        }
+        setGuides(lines);
+        if (dx === d.dx && dy === d.dy) return;
+        d.dx = dx;
+        d.dy = dy;
+        if (d.kind === 'group') {
+          setDraft({ type: 'move_elements', node_ids: [...d.nodes], dx_mm: dx, dy_mm: dy });
+          setPreview({ x: d.nodes, y: d.nodes, walls: d.walls, dx, dy });
+        } else {
+          setDraft({ type: 'move_room', id: d.id, dx_mm: dx, dy_mm: dy });
+          setPreview({ x: d.x, y: d.y, walls: d.walls, dx, dy });
+        }
+        scheduleLive();
+        return;
+      }
       if (d.kind === 'node') {
-        const { p } = snapPoint(raw, null, e.altKey);
+        const snapped = snapPoint(raw, null, e.altKey);
+        let p = snapped.p;
+        // Guides line a corner up with others when it has not snapped to a corner or wall.
+        let lines: GuideLine[] = [];
+        if (!e.altKey && !snapped.label) {
+          const g = alignmentGuides(index, [p], {
+            tol: SNAP_PX * mmPerPx(),
+            extent: viewRect(),
+            excludeNodes: new Set([d.id]),
+          });
+          if (snapOn) p = { x: Math.round(p.x + g.dx), y: Math.round(p.y + g.dy) };
+          lines = g.lines;
+        }
+        setGuides(lines);
         setDraft({ type: 'move_node', id: d.id, x_mm: p.x, y_mm: p.y });
+        scheduleLive();
       } else if (d.kind === 'opening') {
         const o = plan.openings.find((x) => x.id === d.id);
         const w = o && analysis.walls.get(o.wall_id);
@@ -249,6 +533,7 @@ export function Canvas2D(props: CanvasProps) {
             id: o.id,
             patch: { offset_mm: Math.round(t / 10) * 10 },
           });
+          scheduleLive();
         }
       } else if (d.kind === 'wall') {
         const w = analysis.walls.get(d.id);
@@ -264,12 +549,14 @@ export function Canvas2D(props: CanvasProps) {
             dx_mm: Math.round(n.x * off),
             dy_mm: Math.round(n.y * off),
           });
+          scheduleLive();
         }
       }
       return;
     }
-    const { p, label } = snapPoint(raw, tool === 'wall' ? chain : null, e.altKey);
+    const { p, label, lines } = drawSnap(raw, tool === 'wall' ? chain : null, e.altKey);
     setCursor(p);
+    setGuides((g) => (g.length || lines.length ? lines : g));
     if (tool === 'wall' && chain)
       props.onHint(
         `${len(dist(chain, p), units)}${label ? ` · snapped to ${label}` : ''}. Click to place, Esc to finish.`,
@@ -326,20 +613,14 @@ export function Canvas2D(props: CanvasProps) {
     flushMoves();
     svg.current?.focus();
     const raw = toPlan(e);
-    if (
-      tool === 'pan' ||
-      e.button === 1 ||
-      (e.button === 0 &&
-        e.shiftKey &&
-        tool === 'select' &&
-        !(e.target as Element).getAttribute('data-id'))
-    ) {
+    // Pan: the Pan tool, the middle button, or Space held (D-DS-038). Shift-drag no longer pans.
+    if (tool === 'pan' || e.button === 1 || (e.button === 0 && space.current)) {
       pan.current = { sx: e.clientX, sy: e.clientY, view };
       (e.target as Element).setPointerCapture?.(e.pointerId);
       return;
     }
     if (e.button !== 0) return;
-    const { p } = snapPoint(raw, chain, e.altKey);
+    const { p } = drawSnap(raw, chain, e.altKey);
     if (tool === 'wall') {
       if (chain && dist(chain, p) >= 100) {
         props.onCommand({
@@ -355,7 +636,7 @@ export function Canvas2D(props: CanvasProps) {
       return;
     }
     if (tool === 'room') {
-      setDragStart(snapPoint(raw, null, e.altKey).p);
+      setDragStart(drawSnap(raw, null, e.altKey).p);
       (e.target as Element).setPointerCapture?.(e.pointerId);
       return;
     }
@@ -392,22 +673,166 @@ export function Canvas2D(props: CanvasProps) {
     const target = e.target as Element;
     const kind = target.getAttribute('data-kind');
     const id = target.getAttribute('data-id');
+    const capture = () => target.setPointerCapture?.(e.pointerId);
+    const toggle = e.shiftKey || e.metaKey || e.ctrlKey;
     if (kind === 'node' && id) {
       drag.current = { kind: 'node', id, start: raw, moved: false };
-      (e.target as Element).setPointerCapture?.(e.pointerId);
+      capture();
       return;
     }
-    if ((kind === 'opening' || kind === 'wall') && id) {
-      props.onSelect({ kind, id });
+    if ((kind === 'opening' || kind === 'wall' || kind === 'room') && id) {
+      const item: SelectionItem = { kind, id };
+      if (toggle) {
+        props.onSelect(toggleSelection(selection, item));
+        return;
+      }
+      if (selection.items.length > 1 && isSelected(selection, item)) {
+        // Dragging any selected item moves the whole set.
+        const nodes = new Set(nodesOf(plan, analysis, selection));
+        if (!nodes.size) {
+          props.onHint('Drag doors and windows one at a time, along their wall.');
+          return;
+        }
+        drag.current = {
+          kind: 'group',
+          start: raw,
+          moved: false,
+          nodes,
+          walls: [...analysis.walls.values()].filter(
+            (w) => nodes.has(w.wall.a) || nodes.has(w.wall.b),
+          ),
+          points: plan.nodes.filter((n) => nodes.has(n.id)).map((n) => ({ x: n.x_mm, y: n.y_mm })),
+          dx: 0,
+          dy: 0,
+          item,
+        };
+        props.onHint(
+          `Drag to move ${selection.items.length} items. Alt turns snapping off. Esc cancels.`,
+        );
+        capture();
+        return;
+      }
+      if (kind === 'room') {
+        const one = singleItem(selection);
+        if (one?.kind === 'room' && one.id === id) {
+          // A selected room drags as a room (D-DS-040).
+          let carried: { x: string[]; y: string[] };
+          try {
+            carried = roomDragNodes(plan, id, analysis);
+          } catch (err) {
+            props.onHint(err instanceof PlanCommandError ? err.message : null);
+            return;
+          }
+          const x = new Set(carried.x);
+          const y = new Set(carried.y);
+          const g = analysis.rooms.find((r) => r.room.id === id);
+          drag.current = {
+            kind: 'room',
+            id,
+            start: raw,
+            moved: false,
+            x,
+            y,
+            walls: [...analysis.walls.values()].filter(
+              (w) => x.has(w.wall.a) || x.has(w.wall.b) || y.has(w.wall.a) || y.has(w.wall.b),
+            ),
+            points: g?.polygon ?? [],
+            dx: 0,
+            dy: 0,
+          };
+          props.onHint(
+            `Drag to move ${g?.room.name ?? 'the room'}; neighbours give or take. Alt turns snapping off. Esc cancels.`,
+          );
+          capture();
+          return;
+        }
+        props.onSelect(selectOne(item));
+        return;
+      }
+      props.onSelect(selectOne(item));
       drag.current = { kind, id, start: raw, moved: false };
-      (e.target as Element).setPointerCapture?.(e.pointerId);
+      capture();
       return;
     }
-    if (kind === 'room' && id) {
-      props.onSelect({ kind: 'room', id });
+    // Empty canvas: a box selection; Shift adds to the set (D-DS-038, D-DS-039).
+    drag.current = { kind: 'marquee', start: raw, moved: false, additive: toggle };
+    capture();
+    if (e.shiftKey && !readFlag(PAN_HINT_KEY)) {
+      writeFlag(PAN_HINT_KEY, true);
+      props.onHint(
+        'Pan now uses Space and drag (or the middle button, or the Pan tool). Shift and drag adds to the selection.',
+      );
+    }
+  };
+
+  /** What a box selection picks. Left to right: what is wholly inside. Right to left: what it
+   * touches (D-DS-039). */
+  const marqueeItems = (a: Pt, b: Pt): SelectionItem[] => {
+    const r = {
+      x0: Math.min(a.x, b.x),
+      y0: Math.min(a.y, b.y),
+      x1: Math.max(a.x, b.x),
+      y1: Math.max(a.y, b.y),
+    };
+    const crossing = b.x < a.x;
+    const inside = (p: Pt) => p.x >= r.x0 && p.x <= r.x1 && p.y >= r.y0 && p.y <= r.y1;
+    const centreRoom = index.roomAt({ x: (r.x0 + r.x1) / 2, y: (r.y0 + r.y1) / 2 });
+    const rooms = analysis.rooms.filter((g) => {
+      const poly = g.polygon;
+      if (!poly) return false;
+      if (!crossing) return poly.every(inside);
+      return (
+        centreRoom?.room.id === g.room.id ||
+        poly.some((p, i) => segmentTouchesRect(p, poly[(i + 1) % poly.length]!, r))
+      );
+    });
+    const touched = index.wallsInRect(r);
+    const walls = crossing ? touched : touched.filter((w) => inside(w.a) && inside(w.b));
+    const openings = analysis.openings.filter((o) => {
+      if (!o.wall) return false;
+      const p = pointAt(o.wall, o.opening.offset_mm - o.opening.width_mm / 2);
+      const q = pointAt(o.wall, o.opening.offset_mm + o.opening.width_mm / 2);
+      return crossing ? segmentTouchesRect(p, q, r) : inside(p) && inside(q);
+    });
+    return [
+      ...rooms.map((g): SelectionItem => ({ kind: 'room', id: g.room.id })),
+      ...walls.map((w): SelectionItem => ({ kind: 'wall', id: w.wall.id })),
+      ...openings.map((o): SelectionItem => ({ kind: 'opening', id: o.opening.id })),
+    ];
+  };
+
+  /** Applies a finished move: a room drag slides along one axis if it must; with snap back on,
+   * a move that would cut a room off is undone with the reason (D-DS-042). */
+  const commit = (cmd: PlanCommand) => {
+    if (cmd.type !== 'move_room' && !props.snapBack) {
+      props.onCommand(cmd);
       return;
     }
-    props.onSelect(null);
+    let c = cmd;
+    try {
+      const r = resolve(cmd);
+      c = r.cmd;
+      if (props.snapBack) {
+        const cut = liveWarnings(
+          r.next,
+          newFindings(props.findings, validatePlan(r.next)).filter(
+            (f) => f.rule_id === 'PL-GEO-04',
+          ),
+        );
+        if (cut.length) {
+          props.onToast(
+            `Move undone: ${cut.map((w) => w.text.replace(/\.$/, '')).join('; ')}. To keep moves like this, turn off "Undo moves that cut off a room" in the plan panel.`,
+          );
+          return;
+        }
+      }
+    } catch (err) {
+      props.onToast(
+        err instanceof PlanCommandError ? err.message : 'That change could not be made.',
+      );
+      return;
+    }
+    props.onCommand(c);
   };
 
   const onPointerUp = (e: RPointerEvent<SVGSVGElement>) => {
@@ -419,13 +844,30 @@ export function Canvas2D(props: CanvasProps) {
     if (drag.current) {
       const d = drag.current;
       drag.current = null;
+      if (d.kind === 'marquee') {
+        setMarquee(null);
+        if (!d.moved) {
+          if (!d.additive) props.onSelect(EMPTY_SELECTION);
+          return;
+        }
+        const items = marqueeItems(d.start, toPlan(e));
+        props.onSelect(addToSelection(d.additive ? selection : EMPTY_SELECTION, items));
+        return;
+      }
       const current = draftRef.current;
-      if (d.moved && current) props.onCommand(current);
+      setGuides((g) => (g.length ? [] : g));
+      if (d.kind === 'group' || d.kind === 'room') {
+        setPreview(null);
+        props.onHint(tool === 'select' ? SELECT_HINT : null);
+        if (!d.moved && d.kind === 'group') props.onSelect(selectOne(d.item));
+      }
+      endLive.current();
+      if (d.moved && current) commit(current);
       setDraft(null);
       return;
     }
     if (tool === 'room' && dragStart) {
-      const q = snapPoint(toPlan(e), null, e.altKey).p;
+      const q = drawSnap(toPlan(e), null, e.altKey).p;
       const x = Math.min(dragStart.x, q.x);
       const y = Math.min(dragStart.y, q.y);
       const w = Math.abs(q.x - dragStart.x);
@@ -481,9 +923,9 @@ export function Canvas2D(props: CanvasProps) {
         units={units}
         warnRooms={props.warnRooms}
         underlayUrl={props.underlayUrl}
-        selectedRoom={selection?.kind === 'room' ? selection.id : null}
-        selectedWall={selection?.kind === 'wall' ? selection.id : null}
-        selectedOpening={selection?.kind === 'opening' ? selection.id : null}
+        selectedRooms={selectedRooms}
+        selectedWalls={selectedWalls}
+        selectedOpenings={selectedOpenings}
         fontMm={fontMm}
       />
       <ActiveLayer
@@ -491,8 +933,12 @@ export function Canvas2D(props: CanvasProps) {
         analysis={analysis}
         tool={tool}
         units={units}
-        selectedWall={selection?.kind === 'wall' ? selection.id : null}
+        selectedWall={single?.kind === 'wall' ? single.id : null}
         draft={draft}
+        marquee={marquee}
+        preview={preview}
+        guides={guides}
+        live={live}
         chain={chain}
         cursor={cursor}
         dragStart={dragStart}
