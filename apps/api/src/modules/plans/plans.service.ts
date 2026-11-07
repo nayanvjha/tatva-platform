@@ -7,6 +7,7 @@ import {
   type PlanFinding,
   type PlanList,
   PlanScene,
+  PlanSceneAny,
   type PlanStatus,
   type PlanStatusStep,
   type SavePlan,
@@ -17,6 +18,7 @@ import {
   type LadderStep,
   normalisePlanProvenance,
   statusLadder,
+  upgradePlan,
   validatePlan,
 } from '@tatva/design';
 import type { DbHandle } from '@tatva/db';
@@ -51,6 +53,10 @@ const iso = (v: string | Date) => new Date(v).toISOString().replace(/\.\d{3}Z$/,
  * another member's plan is 404. `features.plan_studio` off answers 404 except on status.
  * AI never writes here: generation is the deterministic engine, and nothing sets the last three
  * ladder steps (house rule: AI never touches approvals).
+ *
+ * DS-006 (D-DS-020, D-DS-021): clients may send `plan-1` or `plan-2`; the server upgrades to
+ * `plan-2` before anything else and stores only `plan-2`. Stored versions are append-only and are
+ * never rewritten: a `plan-1` row stays as it is and is upgraded each time it is read.
  */
 @Injectable()
 export class PlansService {
@@ -74,11 +80,11 @@ export class PlansService {
 
   /** The trust step: what is stored is the server's reading of the plan. */
   static prepare(
-    scene: PlanScene,
+    scene: PlanSceneAny,
     version: number,
     keptReviews: PlanScene['reviews'],
   ): { scene: PlanScene; findings: PlanFinding[]; ladder: LadderStep[]; status: PlanStatusStep } {
-    const withReviews = { ...scene, reviews: keptReviews };
+    const withReviews = { ...upgradePlan(scene), reviews: keptReviews };
     const clean = normalisePlanProvenance(withReviews, version);
     const parsed = PlanScene.parse(clean);
     const findings = validatePlan(parsed);
@@ -99,8 +105,18 @@ export class PlansService {
     return row;
   }
 
+  /**
+   * A stored scene of either version, upgraded to `plan-2`. A row that parses as neither is a
+   * server fault (500); the error names the plan only, never the scene's content.
+   */
+  static readStored(planId: string, stored: unknown): PlanScene {
+    const parsed = PlanSceneAny.safeParse(stored);
+    if (!parsed.success) throw new Error(`Stored plan ${planId} does not parse as a plan scene`);
+    return upgradePlan(parsed.data);
+  }
+
   private toDetail(row: PlanRow): PlanDetail {
-    const scene = PlanScene.parse(row.scene);
+    const scene = PlansService.readStored(row.id, row.scene);
     const findings = row.findings ?? [];
     const ladder = statusLadder(scene, findings, row.current_version);
     return {
@@ -196,7 +212,7 @@ export class PlansService {
       }
       const version = row.current_version + 1;
       // Reviews are the server's: carried from the stored plan, never from the client.
-      const stored = PlanScene.parse(row.scene);
+      const stored = PlansService.readStored(row.id, row.scene);
       const ready = PlansService.prepare(body.scene, version, stored.reviews);
       await this.insertVersion(tx, id, version, ready, me);
       await tx.execute(sql`

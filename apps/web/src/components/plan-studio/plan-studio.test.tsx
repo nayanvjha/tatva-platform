@@ -1,4 +1,11 @@
-import { createBlankPlan, DEFAULT_BRIEF, generatePlans } from '@tatva/design';
+import type { PlanScene } from '@tatva/contracts';
+import {
+  applyPlanCommand,
+  createBlankPlan,
+  DEFAULT_BRIEF,
+  downgradePlan,
+  generatePlans,
+} from '@tatva/design';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { PlanThumb } from './BriefWizard';
@@ -10,6 +17,7 @@ import {
   listVersions,
   loadPlan,
   MAX_VERSIONS,
+  readPlanFile,
   savePlan,
 } from './store';
 
@@ -54,6 +62,102 @@ describe('plan store (on this device)', () => {
     const plan = createBlankPlan('V');
     for (let i = 0; i < MAX_VERSIONS + 3; i++) addVersion('p4', `v${i}`, plan);
     expect(listVersions('p4')).toHaveLength(MAX_VERSIONS);
+  });
+});
+
+describe('plan-2 on this device (DS-006)', () => {
+  const room = () =>
+    applyPlanCommand(createBlankPlan('Flat 12B'), {
+      type: 'add_rect_room',
+      x_mm: 0,
+      y_mm: 0,
+      w_mm: 4_000,
+      h_mm: 3_000,
+      name: 'Bedroom',
+      room_type: 'bedroom',
+    });
+
+  it('loads a plan-1 draft saved before plan-2 as plan-2, and saves plan-2', () => {
+    const v1 = downgradePlan(room())!;
+    expect(v1.schema).toBe('plan-1');
+    window.localStorage.setItem('tatva.plans.plan.v1.old', JSON.stringify(v1));
+    window.localStorage.setItem(
+      'tatva.plans.versions.v1.old',
+      JSON.stringify([{ id: 'v1', label: 'Before', at: '2026-11-01T10:00:00.000Z', scene: v1 }]),
+    );
+    const loaded = loadPlan('old')!;
+    expect(loaded.schema).toBe('plan-2');
+    expect(downgradePlan(loaded)).toEqual(v1);
+    expect(listVersions('old')[0]!.scene.schema).toBe('plan-2');
+    expect(savePlan('old', loaded).ok).toBe(true);
+    const stored = JSON.parse(window.localStorage.getItem('tatva.plans.plan.v1.old')!) as {
+      schema: string;
+    };
+    expect(stored.schema).toBe('plan-2');
+  });
+
+  it('keeps furniture and annotations through an edit and a save', () => {
+    const base = room();
+    const plan: PlanScene = {
+      ...base,
+      furniture: [
+        {
+          id: 'f1',
+          level_id: 'l1',
+          item: { kind: 'demo_template', ref: 'bed-q', variant_ref: null, label: 'Queen bed' },
+          category: 'bed',
+          x_mm: 2_000,
+          y_mm: 1_500,
+          rotation_deg: 0,
+          size: {
+            width_mm: 1_600,
+            depth_mm: 2_000,
+            height_mm: 500,
+            source: 'demo_template',
+            note: null,
+          },
+          elevation_mm: 0,
+          front_access: 'none',
+          floor_layer: false,
+          layer_id: null,
+          locked: false,
+        },
+      ],
+      annotations: [
+        {
+          id: 'a1',
+          level_id: 'l1',
+          kind: 'room_note',
+          at: { x_mm: 1_000, y_mm: 1_000 },
+          text: 'Window seat',
+          target_id: base.rooms[0]!.id,
+          rotation_deg: 0,
+          size: 'small',
+          layer_id: null,
+        },
+      ],
+    };
+    const edited = applyPlanCommand(plan, { type: 'set_name', name: 'Flat 12B, v2' });
+    expect(edited.furniture).toEqual(plan.furniture);
+    expect(edited.annotations).toEqual(plan.annotations);
+    expect(savePlan('p5', edited).ok).toBe(true);
+    expect(loadPlan('p5')!.furniture).toEqual(plan.furniture);
+  });
+
+  it('imports plan-1 and plan-2 files and refuses a newer schema', () => {
+    const v1 = downgradePlan(room())!;
+    const a = readPlanFile(JSON.parse(JSON.stringify(v1)));
+    expect(a.ok && a.scene.schema).toBe('plan-2');
+    const b = readPlanFile(JSON.parse(JSON.stringify(room())));
+    expect(b.ok).toBe(true);
+    const newer = readPlanFile({ ...room(), schema: 'plan-3' });
+    expect(newer).toEqual({
+      ok: false,
+      reason: 'This plan file was made by a newer version of Tatva.',
+    });
+    const junk = readPlanFile({ hello: 'world' });
+    expect(junk.ok).toBe(false);
+    if (!junk.ok) expect(junk.reason).toMatch(/not a Tatva plan file/);
   });
 });
 

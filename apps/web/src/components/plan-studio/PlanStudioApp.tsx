@@ -1,6 +1,6 @@
 'use client';
 
-import { PlanScene } from '@tatva/contracts';
+import type { PlanScene } from '@tatva/contracts';
 import {
   applyPlanCommand,
   createBlankPlan,
@@ -17,6 +17,7 @@ import {
   listPlans,
   loadPlan,
   newPlanId,
+  readPlanFile,
   savePlan,
   type StoredPlanMeta,
   storageAvailable,
@@ -355,15 +356,14 @@ function ImportStart({ onDone }: { onDone: (scene: PlanScene) => void }) {
               return;
             }
             try {
-              const parsed = PlanScene.safeParse(JSON.parse(await f.text()));
-              if (!parsed.success) {
-                setError(
-                  'That is not a Tatva plan file, or it has values outside the allowed range.',
-                );
+              // DS-006: plan-1 files upgrade to plan-2; a newer schema is refused.
+              const read = readPlanFile(JSON.parse(await f.text()));
+              if (!read.ok) {
+                setError(read.reason);
                 return;
               }
               // A file cannot claim site verification: there is no review on this device (D-PS-05).
-              onDone(normalisePlanProvenance(parsed.data, -1));
+              onDone(normalisePlanProvenance(read.scene, -1));
             } catch {
               setError('That file could not be read.');
             }

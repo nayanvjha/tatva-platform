@@ -42,7 +42,7 @@ packages/design (exists)   packages/contracts (exists)   packages/ai (exists, fa
 
 | Module | Owns | Must not | Proof today |
 |---|---|---|---|
-| `packages/contracts` (`src/plan.ts`) | Plan shapes `plan-1`, `PlanLimits`, API bodies | Hold logic beyond parsing | `packages/contracts/src/plan.ts` |
+| `packages/contracts` (`src/plan.ts`) | Plan shapes `plan-2` (current) and `plan-1` (read only, DS-006), `PlanLimits`, API bodies | Hold logic beyond parsing | `packages/contracts/src/plan.ts` |
 | `packages/design/src/plan` | Geometry, rooms from walls, commands, checks, ladder, generator, grammars, SVG, DXF, 3D boxes, wall finder | Read storage, the network, the clock or unseeded randomness | `packages/design/package.json` ("no framework, no I/O"); ADR 0003 |
 | `apps/api/src/modules/plans` | Ownership, the switch, versions, re-running checks on every write | Trust client reviews, status or `site_verified` | `plans.service.ts` (`prepare`) |
 | `home-projects` (DS-009), `catalogue` (DS-032), `reviews` (DS-054), `shares` (DS-059), `estimates` (DS-058) | Their own records, under the same rules as `plans` | Write another module's trust fields | not built |
@@ -57,7 +57,7 @@ packages/design (exists)   packages/contracts (exists)   packages/ai (exists, fa
 2. `PUT /api/v1/plans/:id` with `{ base_version, scene }` (body up to 2.2 MB, D-DS-002, `apps/api/src/common/http/body.ts`).
 3. `ZodPipe(SavePlan)` in `plans.controller.ts`; access `realm: 'app'`, session; rate limit `L-PLAN`.
 4. `PlansService.save`: the switch (`features.plan_studio`), `owned(..., lock = true)` takes `FOR UPDATE` on the plan, compares `current_version` with `base_version` (409 `DESIGN_VERSION_CONFLICT`), checks `limits.plans.versions_per_plan`.
-5. `PlansService.prepare`: keeps the stored reviews (client reviews are dropped), `normalisePlanProvenance`, `PlanScene.parse`, `validatePlan`, `statusLadder`, `currentStatus`.
+5. `PlansService.prepare`: `upgradePlan` (a `plan-1` body becomes `plan-2`, DS-006), keeps the stored reviews (client reviews are dropped), `normalisePlanProvenance`, `PlanScene.parse`, `validatePlan`, `statusLadder`, `currentStatus`.
 6. Insert into `home_plan_versions` and bump `home_plans.current_version`.
 7. The response carries the server's findings, ladder and status.
 
@@ -70,6 +70,7 @@ packages/design (exists)   packages/contracts (exists)   packages/ai (exists, fa
 | Execution approval | A named approver | Not yet enforced beyond the ladder needing a stored review; prompt DS-054 | DS-054 |
 | Status ladder | Computed, never typed (D-PS-06) | `statusLadder` and `currentStatus` on every write (`validate.ts`, `plans.service.ts`) | exists |
 | Unscaled lengths | Stay `ai_estimate` until the scale is set (D-DS-001) | `tracedSource`, `confirm_extracted`, `calibrate_underlay` (`packages/design/src/plan`) | exists |
+| `plan-2` trust fields: level elevations and heights, columns, stairs, voids (as lengths), furniture size `site_verified`, north `site_verified` | Only with a site-verification review on that version | `normalisePlanProvenance` downgrades lengths to `sensor` and furniture sizes and north to `user` (DS-006) | DS-055 |
 
 ## 2.6 AI path
 
@@ -84,14 +85,37 @@ No model output reaches `@tatva/design` unparsed. **No Studio AI capability exis
 
 | Limit | Value | Where |
 |---|---|---|
-| Walls, nodes, openings, rooms | 400, 800, 200, 100 | `PlanLimits`, `packages/contracts/src/plan.ts` |
+| Walls, nodes, openings, rooms per level | 400, 800, 200, 100 | `PlanLevelLimits`, `packages/contracts/src/plan.ts` |
+| Per plan (`plan-2`, D-DS-018) | levels 6, nodes 2,400, walls 1,200, openings 600, rooms 300, columns 300, stairs 12, voids 24, furniture 600, annotations 300, dimensions 600, layers 32 | `PlanLimits`, same file |
 | Scene size in a version | 2 MB (`pg_column_size`) | `home_plan_versions_scene_ck`, `packages/db/migrations/0039_home_plans.sql` |
 | JSON body, plan writes | 2,200,000 bytes | `PLAN_JSON_BODY_LIMIT_BYTES`, `apps/api/src/common/http/body.ts` (D-DS-002) |
 | JSON body, every other route | 64 KB | `JSON_BODY_LIMIT_BYTES`, same file |
 | Plans per member, versions per plan | 20, 500 | `limits.plans`, `packages/db/seeds/031_plan_studio_settings.sql` |
 | Plan writes | 60 a minute (`L-PLAN`, setting `design_write_per_min`) | `apps/api/src/modules/plans/plans.controller.ts` |
 
-The 64 KB against 2 MB gap that DS-001 measured is closed for the two plan write routes by DS-002-A. DS-006 reviews the limits again for `plan-2`.
+The 64 KB against 2 MB gap that DS-001 measured is closed for the two plan write routes by DS-002-A. DS-006 measured a `plan-2` at every per-plan limit at 985,460 bytes and kept the 2,200,000-byte limit (D-DS-019).
+
+## 2.7a The plan document `plan-2` (DS-006)
+
+Every reader parses `PlanSceneAny` and calls `upgradePlan`; every writer writes `plan-2`. Stored `plan-1` rows are never rewritten (D-DS-021). U is what `upgradePlan` writes.
+
+| Field | `plan-1` | `plan-2` | U |
+|---|---|---|---|
+| `schema` | `'plan-1'` | `'plan-2'` | `'plan-2'` |
+| `units`, `name`, `facing`, `wall_height`, `brief`, `origin`, `style`, `reviews` | as PS-1 | unchanged (`wall_height` is the default for levels without their own) | copied |
+| `display_units` | absent | `metric`, `imperial` or `both` | `both` |
+| `plot` | `{ width, depth }` or null | adds `outline` (3 to 64 points or null), `road_sides` (sheet sides), `rule_set_id` | `null`, `[]`, `null` |
+| `north` | absent | `{ bearing_deg, source: user, drawing or site_verified, note }` or null | `null` (derived from `facing` when read, D-DS-015) |
+| `levels` | absent | 1 to 6 `PlanLevel { id, name, order, elevation, wall_height, slab_mm, underlay }` | one: `l1`, Ground floor, order 0, elevation 0 (D-DS-016) |
+| `nodes` | `{ id, x_mm, y_mm }` | adds `level_id` | the one level |
+| `walls` | kind `exterior` or `interior` | adds kinds `partition`, `glass`; both nodes on one level | copied |
+| `openings` | as PS-1 | unchanged; level is the wall's | copied |
+| `rooms` | `{ id, name, type, anchor }` | adds `level_id`, `finishes` (floor, wall, ceiling material ids or null) | the one level, `null` |
+| `columns`, `stairs`, `voids`, `furniture`, `annotations`, `dimensions` | absent | shapes only; tools come with DS-014, DS-015, DS-029, DS-035 | `[]` |
+| `layers` | absent | system layers (each key once) and user layers | the eight system layers, visible, unlocked |
+| `underlay` | top level | moved to `levels[].underlay`, with optional `source_id`, `page` | moved to the one level |
+
+`downgradePlan` gives back the exact `plan-1` for any plan that uses none of the new parts (used in tests only). Engine functions take a level id and default to the lowest level; `validatePlan` runs per level in `order` and adds `PL-NORTH-01` (info) on a north and facing disagreement.
 
 ## 2.8 Switches
 

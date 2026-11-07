@@ -13,6 +13,7 @@ import {
   generatePlans,
   isUnscaledEstimate,
   joinWallEnds,
+  levelUnderlay,
   normalisePlanProvenance,
   parseBrief,
   parsePlanEdit,
@@ -486,8 +487,8 @@ describe('unscaled images keep estimates (DS-002-A)', () => {
     const checkedId = p.walls.at(-1)!.id;
     p = applyPlanCommand(p, { type: 'confirm_extracted', ids: [checkedId] });
     const after = applyPlanCommand(p, { type: 'calibrate_underlay', factor: 2 });
-    expect(after.underlay!.calibrated).toBe(true);
-    expect(after.underlay!.mm_per_px).toBe(20);
+    expect(levelUnderlay(after)!.calibrated).toBe(true);
+    expect(levelUnderlay(after)!.mm_per_px).toBe(20);
     const byId = new Map(after.walls.map((w) => [w.id, w]));
     expect(byId.get(foundId)!.length.source).toBe('extracted');
     expect(byId.get(checkedId)!.length.source).toBe('calibrated');

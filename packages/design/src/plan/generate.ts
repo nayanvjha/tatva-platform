@@ -3,6 +3,7 @@ import type { Point } from '../geometry';
 import { analysePlan, type PlanAnalysis, projectOnWall } from './analyse';
 import {
   createBlankPlan,
+  DEFAULT_LEVEL_ID,
   EXTERIOR_WALL_MM,
   INTERIOR_WALL_MM,
   planLength,
@@ -439,12 +440,12 @@ function buildPlan(
   });
   // Edges shared with a same-room cell were removed from both sides above; but the other side of
   // that shared edge may belong to a different room's cell, whose edge still draws the wall.
-  const nodes = new Map<string, { id: string; x_mm: number; y_mm: number }>();
+  const nodes = new Map<string, PlanScene['nodes'][number]>();
   const nodeAt = (x: number, y: number) => {
     const k = `${x},${y}`;
     let n = nodes.get(k);
     if (!n) {
-      n = { id: `n${nodes.size + 1}`, x_mm: x, y_mm: y };
+      n = { id: `n${nodes.size + 1}`, level_id: DEFAULT_LEVEL_ID, x_mm: x, y_mm: y };
       nodes.set(k, n);
     }
     return n.id;
@@ -513,9 +514,11 @@ function buildPlan(
     }
     rooms.push({
       id: c.room,
+      level_id: DEFAULT_LEVEL_ID,
       name: c.name,
       type: c.type,
       anchor: { x_mm: Math.round(ax), y_mm: Math.round(ay) },
+      finishes: null,
     });
   }
   return { ...plan, rooms };
@@ -721,7 +724,7 @@ function transpose(plan: PlanScene): PlanScene {
   // Swap x and y, then mirror so the band order runs left to right with the entrance at y = 0.
   return {
     ...plan,
-    plot: plan.plot ? { width: plan.plot.depth, depth: plan.plot.width } : null,
+    plot: plan.plot ? { ...plan.plot, width: plan.plot.depth, depth: plan.plot.width } : null,
     nodes: plan.nodes.map((n) => ({ ...n, x_mm: n.y_mm, y_mm: n.x_mm })),
     rooms: plan.rooms.map((r) => ({ ...r, anchor: { x_mm: r.anchor.y_mm, y_mm: r.anchor.x_mm } })),
   };
@@ -852,7 +855,14 @@ export function generatePlans(
     if (s.turned) {
       // Openings are placed after turning, so the entrance stays on y = 0.
       plan = transpose(plan);
-      plan = { ...plan, plot: { width: planLength(W, 'user'), depth: planLength(D, 'user') } };
+      plan = {
+        ...plan,
+        plot: plan.plot && {
+          ...plan.plot,
+          width: planLength(W, 'user'),
+          depth: planLength(D, 'user'),
+        },
+      };
       const turnedCells = cells.map((c) => ({ ...c, x: c.y, y: c.x, w: c.h, h: c.w }));
       plan = placeOpenings(plan, turnedCells);
     } else {

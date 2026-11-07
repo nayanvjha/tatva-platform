@@ -1,5 +1,6 @@
 import type { PlanOpening, PlanRoom, PlanScene, PlanWall } from '@tatva/contracts';
 import { type Point, pointInPolygon } from '../geometry';
+import { levelView } from './model';
 
 /**
  * Plan analysis (D-PS-04): walls are stored, rooms are derived. Walls are split where they cross
@@ -7,6 +8,7 @@ import { type Point, pointInPolygon } from '../geometry';
  * Each room is the smallest loop around its anchor. Every wall piece keeps which wall it came from
  * and the two faces on its sides, so doors, reachability and quantities read one structure.
  * Pure and deterministic; runs on every edit (budget: 100 walls well under 16 ms, tested).
+ * DS-006: one level at a time (the lowest by default); another level's walls are never seen.
  */
 
 /** Points closer than this are one vertex; a node this close to a wall is on it. */
@@ -184,7 +186,8 @@ function crossing(w1: WallGeom, w2: WallGeom): [number, number] | null {
   return [t * w1.length_mm, u * w2.length_mm];
 }
 
-export function analysePlan(plan: PlanScene): PlanAnalysis {
+export function analysePlan(scene: PlanScene, levelId?: string | null): PlanAnalysis {
+  const plan = levelView(scene, levelId);
   const walls = wallGeoms(plan);
   const list = [...walls.values()];
   // 1. Cut points along each wall.

@@ -5,6 +5,7 @@ import {
   analysePlan,
   currentStatus,
   type DetectedWall,
+  levelUnderlay,
   PlanCommandError,
   type PlanCommand,
   parseLength,
@@ -70,10 +71,15 @@ export function Editor({
 }) {
   const [history, setHistory] = useState(() => startPlanHistory(initial));
   const plan = history.present;
+  // DS-006: the plan image lives on a level; the editor shows the lowest level.
+  const underlay = levelUnderlay(plan);
   const [tool, setTool] = useState<Tool>(initial.walls.length ? 'select' : 'wall');
   const [selection, setSelection] = useState<Selection>(null);
   const [view, setView] = useState<ViewMode>('2d');
-  const [units, setUnits] = useState<Units>('metric');
+  // DS-006: the plan's unit preference picks the first view; 'both' (every PS-1 plan) shows mm.
+  const [units, setUnits] = useState<Units>(
+    initial.display_units === 'imperial' ? 'imperial' : 'metric',
+  );
   const [leftTab, setLeftTab] = useState<LeftTab>(
     initial.origin.kind === 'generated' ? 'assistant' : 'checks',
   );
@@ -181,7 +187,7 @@ export function Editor({
   }, [selection, run, view]);
 
   const applyCalibration = () => {
-    if (!calib || !plan.underlay) return;
+    if (!calib || !underlay) return;
     const v = parseLength(calibText);
     const d = Math.hypot(calib.b.x - calib.a.x, calib.b.y - calib.a.y);
     if (!v || v < 100 || d < 1) {
@@ -191,7 +197,7 @@ export function Editor({
     // DS-002-A: one command scales the plan and upgrades the walls traced or checked on the image;
     // wall-finder walls stay "found" until checked.
     const k = v / d;
-    const u = plan.underlay;
+    const u = underlay;
     const cmds: PlanCommand[] = [{ type: 'calibrate_underlay', factor: k }];
     run(cmds);
     setCalib(null);
@@ -205,13 +211,13 @@ export function Editor({
   };
 
   const runFinder = async () => {
-    if (!plan.underlay || !underlayUrl) return;
+    if (!underlay || !underlayUrl) return;
     setFinding(true);
     setHint(
       'Looking for straight, dark, wall-thick lines in your image. This runs on your device.',
     );
     try {
-      const found = await findWalls(underlayUrl, plan.underlay.width_px, plan.underlay.height_px);
+      const found = await findWalls(underlayUrl, underlay.width_px, underlay.height_px);
       setDetected(found);
       setHint(
         found.length
@@ -226,8 +232,8 @@ export function Editor({
   };
 
   const acceptDetected = () => {
-    if (!detected || !plan.underlay) return;
-    const k = plan.underlay.mm_per_px;
+    if (!detected || !underlay) return;
+    const k = underlay.mm_per_px;
     const keep = detected.filter((d) => d.confidence >= minConfidence);
     // Lines on the outer edge of everything found are taken as outer walls.
     const xs = keep.flatMap((d) => [d.x1, d.x2]);
@@ -461,7 +467,7 @@ export function Editor({
             <View3D plan={plan} mode={view} />
           )}
           <div className={styles.hud}>
-            {plan.walls.length === 0 && view2d && tool === 'wall' && !plan.underlay ? (
+            {plan.walls.length === 0 && view2d && tool === 'wall' && !underlay ? (
               <p className={styles.hint}>Start here: click to place the first corner of a wall.</p>
             ) : null}
             {hint && view2d ? <p className={styles.hint}>{hint}</p> : null}
@@ -549,7 +555,7 @@ export function Editor({
             <span className={styles.kbd}>{t.key}</span>
           </button>
         ))}
-        {plan.underlay ? (
+        {underlay ? (
           <>
             <span className={styles.divider} />
             <button
@@ -560,7 +566,7 @@ export function Editor({
             >
               <Ruler size={18} aria-hidden="true" />
               Calibrate
-              <span className={styles.kbd}>{plan.underlay.calibrated ? 'set' : 'needed'}</span>
+              <span className={styles.kbd}>{underlay.calibrated ? 'set' : 'needed'}</span>
             </button>
             <button
               type="button"

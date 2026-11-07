@@ -1,0 +1,589 @@
+import { describe, expect, it } from 'vitest';
+import {
+  CreatePlan,
+  PLAN_SCHEMA,
+  PLAN_SCHEMA_V1,
+  type PlanAnnotation,
+  type PlanDimension,
+  type PlanFurniture,
+  PlanLayerSystemKey,
+  PlanLevelLimits,
+  PlanLimits,
+  PlanLimitsV1,
+  PlanScene,
+  PlanSceneAny,
+  PlanSceneV1,
+  type PlanUnderlay,
+  SavePlan,
+} from './index';
+
+// DS-006: plan-2 beside plan-1. These tests use hand-built documents (the contract only parses).
+
+const prov = (source: 'user' | 'ai_estimate' | 'site_verified' = 'user') => ({
+  source,
+  confidence: null,
+  uncertainty_mm: 50,
+  note: null,
+});
+const len = (value_mm: number) => ({ value_mm, provenance: prov() });
+
+const underlay: PlanUnderlay = {
+  file_name: 'plan.png',
+  width_px: 1_000,
+  height_px: 800,
+  mm_per_px: 10,
+  calibrated: false,
+  opacity: 0.5,
+};
+
+const v1 = {
+  schema: PLAN_SCHEMA_V1,
+  units: 'mm',
+  name: 'Flat',
+  plot: { width: len(9_000), depth: len(12_000) },
+  facing: 'east',
+  wall_height: len(3_000),
+  nodes: [
+    { id: 'n1', x_mm: 0, y_mm: 0 },
+    { id: 'n2', x_mm: 4_000, y_mm: 0 },
+  ],
+  walls: [{ id: 'w1', a: 'n1', b: 'n2', thickness_mm: 230, kind: 'exterior', length: prov() }],
+  openings: [
+    {
+      id: 'door1',
+      wall_id: 'w1',
+      kind: 'door',
+      offset_mm: 2_000,
+      width_mm: 900,
+      height_mm: 2_100,
+      sill_mm: 0,
+      swing: 'left',
+      side: 1,
+      provenance: prov(),
+    },
+  ],
+  rooms: [{ id: 'room1', name: 'Living', type: 'living', anchor: { x_mm: 2_000, y_mm: 1_500 } }],
+  underlay,
+  brief: null,
+  origin: { kind: 'blank', variant: null, seed: null, edited: false },
+  style: { floor: 'tile-vitrified-ivory', wall: 'paint-ivory' },
+  reviews: [],
+};
+
+const systemLayers = PlanLayerSystemKey.options.map((k) => ({
+  id: `ly-${k}`,
+  name: k,
+  kind: 'system' as const,
+  system_key: k,
+  visible: true,
+  locked: false,
+}));
+
+const level = (id: string, order: number, elevation_mm: number) => ({
+  id,
+  name: order === 0 ? 'Ground floor' : `Level ${order}`,
+  order,
+  elevation: { value_mm: elevation_mm, provenance: elevation_mm === 0 ? null : prov() },
+  wall_height: null,
+  slab_mm: null,
+  underlay: null,
+});
+
+const furniture = (id: string, level_id: string): PlanFurniture => ({
+  id,
+  level_id,
+  item: { kind: 'demo_template', ref: 'sofa-3', variant_ref: null, label: 'Sofa' },
+  category: 'sofa',
+  x_mm: 2_000,
+  y_mm: 1_500,
+  rotation_deg: 90,
+  size: { width_mm: 2_000, depth_mm: 900, height_mm: 800, source: 'demo_template', note: null },
+  elevation_mm: 0,
+  front_access: 'seat',
+  floor_layer: false,
+  layer_id: null,
+  locked: false,
+});
+
+const v2 = () => ({
+  schema: PLAN_SCHEMA,
+  units: 'mm' as const,
+  name: 'Flat',
+  display_units: 'both' as const,
+  plot: {
+    width: len(9_000),
+    depth: len(12_000),
+    outline: null,
+    road_sides: ['top' as const],
+    rule_set_id: null,
+  },
+  facing: 'east' as const,
+  north: { bearing_deg: 270, source: 'user' as const, note: null },
+  wall_height: len(3_000),
+  levels: [{ ...level('l1', 0, 0), underlay }, level('l2', 1, 3_150)],
+  nodes: [
+    { id: 'n1', level_id: 'l1', x_mm: 0, y_mm: 0 },
+    { id: 'n2', level_id: 'l1', x_mm: 4_000, y_mm: 0 },
+    { id: 'n3', level_id: 'l2', x_mm: 0, y_mm: 0 },
+    { id: 'n4', level_id: 'l2', x_mm: 4_000, y_mm: 0 },
+  ],
+  walls: [
+    { id: 'w1', a: 'n1', b: 'n2', thickness_mm: 230, kind: 'exterior' as const, length: prov() },
+    { id: 'w2', a: 'n3', b: 'n4', thickness_mm: 100, kind: 'glass' as const, length: prov() },
+  ],
+  openings: [{ ...v1.openings[0]!, swing: 'left' as const, side: 1 as const }],
+  rooms: [
+    {
+      id: 'room1',
+      level_id: 'l1',
+      name: 'Living',
+      type: 'living' as const,
+      anchor: { x_mm: 2_000, y_mm: 1_500 },
+      finishes: { floor: 'marble-white', wall: null, ceiling: null },
+    },
+  ],
+  columns: [
+    {
+      id: 'c1',
+      level_id: 'l1',
+      x_mm: 0,
+      y_mm: 0,
+      width_mm: 230,
+      depth_mm: 450,
+      provenance: prov(),
+    },
+  ],
+  stairs: [
+    {
+      id: 's1',
+      from_level_id: 'l1',
+      to_level_id: 'l2',
+      kind: 'dog_leg' as const,
+      x_mm: 3_000,
+      y_mm: 3_000,
+      rotation_deg: 90 as const,
+      width: len(1_000),
+      run: len(3_000),
+      risers: 18,
+      riser_mm: 175,
+      tread_mm: 250,
+    },
+  ],
+  voids: [
+    {
+      id: 'v1',
+      level_id: 'l2',
+      kind: 'stair_well' as const,
+      outline: [
+        { x_mm: 3_000, y_mm: 3_000 },
+        { x_mm: 5_000, y_mm: 3_000 },
+        { x_mm: 5_000, y_mm: 6_000 },
+      ],
+      stair_id: 's1',
+      provenance: prov(),
+    },
+  ],
+  furniture: [furniture('f1', 'l1'), { ...furniture('f2', 'l2'), category: 'swing_chair' }],
+  annotations: [
+    {
+      id: 'a1',
+      level_id: 'l1',
+      kind: 'leader' as const,
+      at: { x_mm: 1_000, y_mm: 1_000 },
+      text: 'Keep this wall',
+      target_id: 'w1',
+      rotation_deg: 0,
+      size: 'medium' as const,
+      layer_id: null,
+    } satisfies PlanAnnotation,
+  ],
+  dimensions: [
+    {
+      id: 'd1',
+      level_id: 'l1',
+      kind: 'aligned' as const,
+      a: { type: 'node' as const, node_id: 'n1' },
+      b: { type: 'point' as const, x_mm: 4_000, y_mm: 0 },
+      offset_mm: -600,
+      layer_id: 'ly-mine',
+    } satisfies PlanDimension,
+  ],
+  layers: [
+    ...systemLayers,
+    {
+      id: 'ly-mine',
+      name: 'My notes',
+      kind: 'user' as const,
+      system_key: null,
+      visible: true,
+      locked: false,
+    },
+  ],
+  brief: null,
+  origin: { kind: 'blank' as const, variant: null, seed: null, edited: false },
+  style: { floor: 'tile-vitrified-ivory', wall: 'paint-ivory' },
+  reviews: [],
+});
+
+type V2 = ReturnType<typeof v2>;
+const fails = (patch: (p: V2) => unknown, message: RegExp) => {
+  const res = PlanScene.safeParse(patch(v2()));
+  expect(res.success).toBe(false);
+  if (!res.success) expect(res.error.issues.map((i) => i.message).join(' | ')).toMatch(message);
+};
+
+describe('PlanSceneV1 (plan-1, kept for reading)', () => {
+  it('accepts a PS-1 document and keeps the PS-1 limits and checks', () => {
+    expect(PlanSceneV1.safeParse(v1).success).toBe(true);
+    expect(PlanLimitsV1).toEqual({ walls: 400, nodes: 800, openings: 200, rooms: 100 });
+    expect(PlanSceneV1.safeParse({ ...v1, walls: [{ ...v1.walls[0], b: 'n1' }] }).success).toBe(
+      false,
+    );
+    expect(
+      PlanSceneV1.safeParse({ ...v1, walls: [{ ...v1.walls[0], kind: 'glass' }] }).success,
+    ).toBe(false);
+    // plan-2 fields are not plan-1.
+    expect(PlanSceneV1.safeParse({ ...v1, display_units: 'both' }).success).toBe(false);
+  });
+});
+
+describe('PlanScene (plan-2)', () => {
+  it('accepts a two-level plan with every part', () => {
+    const res = PlanScene.safeParse(v2());
+    expect(res.success ? 'ok' : res.error.issues.map((i) => i.message).join(' | ')).toBe('ok');
+  });
+
+  it('PlanSceneAny discriminates on schema', () => {
+    expect(PlanSceneAny.parse(v1).schema).toBe('plan-1');
+    expect(PlanSceneAny.parse(v2()).schema).toBe('plan-2');
+    expect(PlanSceneAny.safeParse({ ...v1, schema: 'plan-3' }).success).toBe(false);
+    // A plan-1 body with plan-2 parts is neither.
+    expect(PlanSceneAny.safeParse({ ...v2(), schema: 'plan-1' }).success).toBe(false);
+    expect(CreatePlan.safeParse({ scene: v1 }).success).toBe(true);
+    expect(SavePlan.safeParse({ base_version: 1, scene: v2() }).success).toBe(true);
+  });
+
+  it('rejects duplicate ids across every array', () => {
+    fails((p) => ({ ...p, furniture: [furniture('w1', 'l1')] }), /Duplicate id w1/);
+    fails(
+      (p) => ({ ...p, layers: [...p.layers.slice(0, -1), { ...p.layers.at(-1)!, id: 'l1' }] }),
+      /Duplicate id l1/,
+    );
+  });
+
+  it('checks levels: unique order, rising elevation, datum provenance', () => {
+    fails(
+      (p) => ({ ...p, levels: [p.levels[0], { ...p.levels[1]!, order: 0 }] }),
+      /order 0 repeats/,
+    );
+    fails(
+      (p) => ({
+        ...p,
+        levels: [p.levels[0], { ...p.levels[1]!, elevation: { value_mm: 0, provenance: null } }],
+      }),
+      /higher than the level below/,
+    );
+    fails(
+      (p) => ({
+        ...p,
+        levels: [
+          p.levels[0],
+          { ...p.levels[1]!, elevation: { value_mm: 3_150, provenance: null } },
+        ],
+      }),
+      /needs provenance/,
+    );
+    fails((p) => ({ ...p, levels: [] }), /./);
+  });
+
+  it('checks nodes, walls, openings and rooms against levels', () => {
+    fails(
+      (p) => ({ ...p, nodes: [...p.nodes.slice(0, 3), { ...p.nodes[3]!, level_id: 'l9' }] }),
+      /missing level/,
+    );
+    fails(
+      (p) => ({ ...p, walls: [{ ...p.walls[0]!, b: 'n3' }, p.walls[1]] }),
+      /joins nodes on two levels/,
+    );
+    fails(
+      (p) => ({ ...p, walls: [{ ...p.walls[0]!, b: 'n1' }, p.walls[1]] }),
+      /Wall w1 needs two different nodes/,
+    );
+    fails(
+      (p) => ({ ...p, openings: [{ ...p.openings[0]!, wall_id: 'w9' }] }),
+      /Opening door1 is on a missing wall/,
+    );
+    fails(
+      (p) => ({ ...p, rooms: [{ ...p.rooms[0]!, level_id: 'l9' }] }),
+      /Room room1 is on a missing level/,
+    );
+  });
+
+  it('checks stairs and voids', () => {
+    fails(
+      (p) => ({ ...p, stairs: [{ ...p.stairs[0]!, to_level_id: 'l1' }] }),
+      /must join two levels/,
+    );
+    fails(
+      (p) => ({ ...p, stairs: [{ ...p.stairs[0]!, from_level_id: 'l2', to_level_id: 'l1' }] }),
+      /must rise/,
+    );
+    fails((p) => ({ ...p, stairs: [{ ...p.stairs[0]!, to_level_id: 'l9' }] }), /missing level/);
+    fails((p) => ({ ...p, stairs: [{ ...p.stairs[0]!, riser_mm: 260 }] }), /./);
+    fails((p) => ({ ...p, voids: [{ ...p.voids[0]!, stair_id: 's9' }] }), /missing stair/);
+    fails(
+      (p) => ({ ...p, voids: [{ ...p.voids[0]!, outline: p.voids[0]!.outline.slice(0, 2) }] }),
+      /./,
+    );
+  });
+
+  it('checks furniture, annotations and dimensions', () => {
+    fails(
+      (p) => ({ ...p, furniture: [{ ...p.furniture[0]!, layer_id: 'ly-none' }] }),
+      /missing layer/,
+    );
+    fails((p) => ({ ...p, furniture: [{ ...p.furniture[0]!, category: 'Sofa!' }] }), /./);
+    fails(
+      (p) => ({
+        ...p,
+        furniture: [
+          { ...p.furniture[0]!, size: { ...p.furniture[0]!.size, source: 'ai_estimate' } },
+        ],
+      }),
+      /./,
+    );
+    fails(
+      (p) => ({ ...p, annotations: [{ ...p.annotations[0]!, target_id: 'w9' }] }),
+      /missing element/,
+    );
+    fails(
+      (p) => ({ ...p, annotations: [{ ...p.annotations[0]!, target_id: 'ly-walls' }] }),
+      /missing element/,
+    );
+    fails(
+      (p) => ({ ...p, dimensions: [{ ...p.dimensions[0]!, a: { type: 'node', node_id: 'n3' } }] }),
+      /anchored to a node that is missing or on another level/,
+    );
+  });
+
+  it('checks layers and the north source', () => {
+    fails(
+      (p) => ({ ...p, layers: p.layers.slice(1) }),
+      /walls system layer must appear exactly once/,
+    );
+    fails(
+      (p) => ({ ...p, layers: [...p.layers, { ...p.layers[0]!, id: 'ly-x' }] }),
+      /exactly once/,
+    );
+    fails(
+      (p) => ({
+        ...p,
+        layers: [...p.layers.slice(0, -1), { ...p.layers.at(-1)!, system_key: 'walls' }],
+      }),
+      /system key exactly when/,
+    );
+    fails((p) => ({ ...p, north: { bearing_deg: 0, source: 'ai_estimate', note: null } }), /./);
+    fails((p) => ({ ...p, north: { bearing_deg: 360, source: 'user', note: null } }), /./);
+    fails((p) => ({ ...p, plot: { ...p.plot, road_sides: ['top', 'top'] } }), /Road sides repeat/);
+  });
+
+  it('keeps per-level limits inside the per-plan limits', () => {
+    expect(PlanLevelLimits).toEqual(PlanLimitsV1);
+    const p = v2();
+    const many = Array.from({ length: PlanLevelLimits.rooms + 1 }, (_, i) => ({
+      ...p.rooms[0]!,
+      id: `r${i}`,
+    }));
+    fails(() => ({ ...p, rooms: many }), /Level l1 has more than 100 rooms/);
+    // The same count split over two levels is fine.
+    const split = many.map((r, i) => ({ ...r, level_id: i % 2 ? 'l2' : 'l1' }));
+    expect(PlanScene.safeParse({ ...p, rooms: split }).success).toBe(true);
+    const tooMany = Array.from({ length: PlanLimits.furniture + 1 }, (_, i) =>
+      furniture(`f${i}`, 'l1'),
+    );
+    fails(() => ({ ...p, furniture: tooMany }), /./);
+  });
+});
+
+/** A plan at every per-plan limit with realistic values (ids of 4 to 6 characters, notes null). */
+function planAtLimits() {
+  const L = PlanLimits.levels;
+  const per = (n: number) => Math.ceil(n / L);
+  const levels = Array.from({ length: L }, (_, i) => ({
+    ...level(`lvl${i}`, i, i * 3_150),
+    wall_height: len(3_000),
+    slab_mm: 150,
+    underlay: { ...underlay, file_name: `level-${i}-plan.png`, calibrated: true },
+  }));
+  const nodes = Array.from({ length: PlanLimits.nodes }, (_, i) => ({
+    id: `n${i}`,
+    level_id: `lvl${Math.floor(i / per(PlanLimits.nodes))}`,
+    x_mm: (i % 40) * 450,
+    y_mm: Math.floor((i % per(PlanLimits.nodes)) / 40) * 450,
+  }));
+  const wallsPerLevel = per(PlanLimits.walls);
+  const nodesPerLevel = per(PlanLimits.nodes);
+  const walls = Array.from({ length: PlanLimits.walls }, (_, i) => {
+    const l = Math.floor(i / wallsPerLevel);
+    const k = i % wallsPerLevel;
+    return {
+      id: `w${i}`,
+      a: `n${l * nodesPerLevel + k}`,
+      b: `n${l * nodesPerLevel + k + 1}`,
+      thickness_mm: 230,
+      kind: 'interior' as const,
+      length: prov('ai_estimate'),
+    };
+  });
+  const openings = Array.from({ length: PlanLimits.openings }, (_, i) => ({
+    ...v1.openings[0]!,
+    id: `o${i}`,
+    wall_id: `w${i * 2}`,
+    swing: 'left' as const,
+    side: 1 as const,
+  }));
+  const rooms = Array.from({ length: PlanLimits.rooms }, (_, i) => ({
+    id: `r${i}`,
+    level_id: `lvl${Math.floor(i / per(PlanLimits.rooms))}`,
+    name: `Bedroom ${i}`,
+    type: 'bedroom' as const,
+    anchor: { x_mm: 12_345, y_mm: 6_789 },
+    finishes: null,
+  }));
+  const columns = Array.from({ length: PlanLimits.columns }, (_, i) => ({
+    id: `c${i}`,
+    level_id: `lvl${i % L}`,
+    x_mm: 4_500,
+    y_mm: 9_000,
+    width_mm: 230,
+    depth_mm: 450,
+    provenance: prov(),
+  }));
+  const stairs = Array.from({ length: PlanLimits.stairs }, (_, i) => ({
+    ...v2().stairs[0]!,
+    id: `s${i}`,
+    from_level_id: `lvl${i % (L - 1)}`,
+    to_level_id: `lvl${(i % (L - 1)) + 1}`,
+  }));
+  const voids = Array.from({ length: PlanLimits.voids }, (_, i) => ({
+    id: `v${i}`,
+    level_id: `lvl${i % L}`,
+    kind: 'cutout' as const,
+    outline: Array.from({ length: 64 }, (_, k) => ({
+      x_mm: 10_000 + k * 31,
+      y_mm: 12_000 - k * 17,
+    })),
+    stair_id: null,
+    provenance: prov(),
+  }));
+  const furn = Array.from({ length: PlanLimits.furniture }, (_, i) => ({
+    ...furniture(`f${i}`, `lvl${i % L}`),
+    item: {
+      kind: 'catalogue' as const,
+      ref: `cat-${100_000 + i}`,
+      variant_ref: 'teak-3-seat',
+      label: 'Three-seat sofa, teak',
+    },
+    layer_id: 'ly-u0',
+  }));
+  const annotations = Array.from({ length: PlanLimits.annotations }, (_, i) => ({
+    id: `a${i}`,
+    level_id: `lvl${i % L}`,
+    kind: 'room_note' as const,
+    at: { x_mm: 3_210, y_mm: 4_560 },
+    text: 'Keep the window sill at 900 mm for the desk.',
+    target_id: `r${i}`,
+    rotation_deg: 0,
+    size: 'medium' as const,
+    layer_id: null,
+  }));
+  const dimensions = Array.from({ length: PlanLimits.dimensions }, (_, i) => {
+    const l = i % L;
+    return {
+      id: `d${i}`,
+      level_id: `lvl${l}`,
+      kind: 'aligned' as const,
+      a: { type: 'node' as const, node_id: `n${l * nodesPerLevel + (i % 300)}` },
+      b: { type: 'node' as const, node_id: `n${l * nodesPerLevel + (i % 300) + 1}` },
+      offset_mm: -600,
+      layer_id: null,
+    };
+  });
+  const layers = [
+    ...systemLayers,
+    ...Array.from({ length: PlanLimits.layers - systemLayers.length }, (_, i) => ({
+      id: `ly-u${i}`,
+      name: `Layer ${i}`,
+      kind: 'user' as const,
+      system_key: null,
+      visible: true,
+      locked: false,
+    })),
+  ];
+  const outline = Array.from({ length: 64 }, (_, k) => ({ x_mm: k * 140, y_mm: (k % 2) * 50 }));
+  return {
+    ...v2(),
+    plot: {
+      width: len(18_000),
+      depth: len(24_000),
+      outline,
+      road_sides: ['top' as const, 'left' as const],
+      rule_set_id: 'in-ka-bbmp-2023',
+    },
+    levels,
+    nodes,
+    walls,
+    openings,
+    rooms,
+    columns,
+    stairs,
+    voids,
+    furniture: furn,
+    annotations,
+    dimensions,
+    layers,
+    brief: {
+      home: 'independent_house' as const,
+      plot_width_mm: 18_000,
+      plot_depth_mm: 24_000,
+      facing: 'east' as const,
+      bedrooms: 4,
+      bathrooms: 4,
+      kitchen: 'open' as const,
+      extras: ['pooja' as const, 'study' as const],
+      priorities: ['elders' as const],
+      vastu: true,
+      budget: 'comfort' as const,
+    },
+    reviews: Array.from({ length: 20 }, (_, i) => ({
+      step: 'professionally_reviewed' as const,
+      by_user_id: null,
+      by_name: 'A. Architect',
+      at: '2026-11-07T10:00:00.000Z',
+      version: i + 1,
+      note: null,
+    })),
+  };
+}
+
+describe('size at the plan-2 limits (DS-006 sub-task 16)', () => {
+  it('parses, and its JSON size is recorded', () => {
+    const plan = planAtLimits();
+    const res = PlanScene.safeParse(plan);
+    expect(
+      res.success
+        ? 'ok'
+        : res.error.issues
+            .slice(0, 3)
+            .map((i) => i.message)
+            .join(' | '),
+    ).toBe('ok');
+    const json = JSON.stringify(plan);
+    const bytes = Buffer.byteLength(json);
+    // Measured 7 Nov 2026 (DS-006, D-DS-019): 985,460 bytes (all ASCII, so characters equal
+    // bytes). The band catches a change in the shapes or limits that moves the size.
+    expect(bytes).toBe(json.length);
+    expect(bytes).toBeGreaterThan(900_000);
+    expect(bytes).toBeLessThan(1_300_000);
+  });
+});
