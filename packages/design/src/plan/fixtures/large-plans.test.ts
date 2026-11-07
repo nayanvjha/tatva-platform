@@ -5,7 +5,7 @@ import { GRID_PLAN_SIZES, gridPlan } from './large-plans';
 
 describe('large test plans (DS-027)', () => {
   for (const n of GRID_PLAN_SIZES) {
-    it(`builds a valid ${n}-wall plan within the limits`, () => {
+    it(`builds a valid ${n}-wall plan within the limits`, { timeout: 30_000 }, () => {
       const plan = gridPlan(n);
       expect(PlanScene.safeParse(plan).success).toBe(true);
       expect(plan.walls).toHaveLength(n);

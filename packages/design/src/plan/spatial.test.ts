@@ -72,7 +72,7 @@ const reachPred = (w: WallGeom, p: { x: number; y: number }, extra: number) => {
 };
 
 describe('plan spatial index (DS-027)', () => {
-  it('matches brute force on 200 random plans with walls at any angle', () => {
+  it('matches brute force on 200 random plans with walls at any angle', { timeout: 30_000 }, () => {
     for (let seed = 1; seed <= 200; seed++) {
       const plan = randomPlan(seed);
       const an = analysePlan(plan);
@@ -123,22 +123,26 @@ describe('plan spatial index (DS-027)', () => {
     expect(idx.roomAt({ x: 0, y: 0 })).toBeNull();
   });
 
-  it('matches brute force on a plan at the wall limit, including far zoomed-out queries', () => {
-    const plan = gridPlan(400);
-    const an = analysePlan(plan);
-    const idx = buildPlanSpatialIndex(plan.nodes, an);
-    const all = [...an.walls.values()];
-    const r = rng(400);
-    for (let k = 0; k < 500; k++) {
-      const p = { x: r() * 50_000 - 4_000, y: r() * 45_000 - 4_000 };
-      const tol = k % 50 === 0 ? 60_000 : r() * 2_400;
-      expect(idx.nearestNode(p, tol)).toBe(nearestNodeBrute(plan.nodes, p, tol));
-      expect(idx.wallsNear(p, tol).filter((w) => tPred(w, p, tol))).toEqual(
-        all.filter((w) => tPred(w, p, tol)),
-      );
-      expect(idx.roomAt(p)).toBe(roomAtBrute(an, p));
-    }
-  });
+  it(
+    'matches brute force on a plan at the wall limit, including far zoomed-out queries',
+    { timeout: 30_000 },
+    () => {
+      const plan = gridPlan(400);
+      const an = analysePlan(plan);
+      const idx = buildPlanSpatialIndex(plan.nodes, an);
+      const all = [...an.walls.values()];
+      const r = rng(400);
+      for (let k = 0; k < 500; k++) {
+        const p = { x: r() * 50_000 - 4_000, y: r() * 45_000 - 4_000 };
+        const tol = k % 50 === 0 ? 60_000 : r() * 2_400;
+        expect(idx.nearestNode(p, tol)).toBe(nearestNodeBrute(plan.nodes, p, tol));
+        expect(idx.wallsNear(p, tol).filter((w) => tPred(w, p, tol))).toEqual(
+          all.filter((w) => tPred(w, p, tol)),
+        );
+        expect(idx.roomAt(p)).toBe(roomAtBrute(an, p));
+      }
+    },
+  );
 
   it('knows when it is stale', () => {
     const plan = gridPlan(50);

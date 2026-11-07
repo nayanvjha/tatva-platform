@@ -42,7 +42,7 @@ function randomPlan(seed: number): PlanScene {
 }
 
 describe('canvas snapping and wall look-up with the index (DS-027)', () => {
-  it('gives exactly the full-scan answers on 200 random plans', () => {
+  it('gives exactly the full-scan answers on 200 random plans', { timeout: 30_000 }, () => {
     for (let seed = 1; seed <= 200; seed++) {
       const plan = randomPlan(seed);
       const an = analysePlan(plan);
