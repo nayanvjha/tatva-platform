@@ -25,6 +25,9 @@ export function requireJsonBody(req: Request, res: Response, next: NextFunction)
  * allows up to 2 MB (`home_plan_versions_scene_ck`, migration 0039). They get 2 MB plus room for
  * the envelope; every other route keeps 64 KB. `strict` stays on, and the `PlanScene` zod parse
  * with `PlanLimits` still rejects oversize arrays.
+ * DS-006 (D-DS-019): a `plan-2` at every per-plan limit with realistic values measured 985,460
+ * bytes (`packages/contracts/src/plan.test.ts`), so this limit already fits it with more than the
+ * 25 percent margin; it is kept, not raised or lowered.
  */
 export const PLAN_JSON_BODY_LIMIT_BYTES = 2_200_000;
 
