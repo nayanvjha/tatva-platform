@@ -1,5 +1,6 @@
 import { BriefCardPayload } from './ai';
 import { BoardCardPayload } from './boards';
+import { DocumentCardPayload } from './pro-tools';
 import { CategoryRef, LocalityRef, PublicImage } from './refs';
 import { z } from './zod';
 
@@ -56,9 +57,18 @@ export type ConversationOrigin = z.infer<typeof ConversationOrigin>;
  * `board` since MB-3: a board shared into the conversation (posted by the server only). `brief`
  * since TB-3: a design brief shared by the homeowner (D-TB-29); sent only to a client that lists it
  * in `x-tatva-message-kinds`, else read as a `text` line (D-TB-31). `ai_image` is reserved for TB-5
- * and never sent yet.
+ * and never sent yet. `document` since TB-11: a professional's sent document (D-TB-104), under the same
+ * header rule as `brief`.
  */
-export const MessageKind = z.enum(['text', 'system', 'call_link', 'board', 'brief', 'ai_image']);
+export const MessageKind = z.enum([
+  'text',
+  'system',
+  'call_link',
+  'board',
+  'brief',
+  'ai_image',
+  'document',
+]);
 export type MessageKind = z.infer<typeof MessageKind>;
 export const EnquiryDeclineReason = z.enum([
   'not_my_service',
@@ -256,12 +266,17 @@ export const Message = z
      * and never sees this key, so strict parsers of `Message` keep working.
      */
     brief: BriefCardPayload.optional(),
+    /**
+     * TB-11: present only on `document` messages, and only to a client that sends
+     * `x-tatva-message-kinds: document` (D-TB-104), as `brief` above.
+     */
+    document: DocumentCardPayload.optional(),
   })
   .strict();
 export type Message = z.infer<typeof Message>;
 
 /** Message kinds a client can draw beyond the four of MB-3, sent in `x-tatva-message-kinds` (D-TB-31). */
-export const EXTRA_MESSAGE_KINDS = ['brief'] as const;
+export const EXTRA_MESSAGE_KINDS = ['brief', 'document'] as const;
 
 /** History by `cursor` (newest page first) or a poll by `since`, never both (D-P9-11). */
 export const MessagesQuery = z

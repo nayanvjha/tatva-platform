@@ -45,6 +45,10 @@ export const OPERATION: Partial<Record<AiCapability, AiOperation>> = {
   room_redesign: 'editImage',
   design_brief: 'generateText',
   moodboard: 'generateText',
+  // TB-11 (D-TB-97): the professional tools, text only.
+  pro_brief: 'generateText',
+  boq_draft: 'generateText',
+  client_update: 'generateText',
 };
 
 export interface RunDeps {

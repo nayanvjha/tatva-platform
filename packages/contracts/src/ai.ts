@@ -526,6 +526,10 @@ export const AiCapabilitiesSetting = z
     moodboard: z.boolean(),
     /** TB-9 (D-TB-68): optional so stored settings stay valid; missing reads as off. */
     design_assistant: z.boolean().optional(),
+    /** TB-11 (D-TB-97): the professional tools, optional as above; missing reads as off. */
+    pro_brief: z.boolean().optional(),
+    boq_draft: z.boolean().optional(),
+    client_update: z.boolean().optional(),
   })
   .strict();
 export type AiCapabilitiesSetting = z.infer<typeof AiCapabilitiesSetting>;

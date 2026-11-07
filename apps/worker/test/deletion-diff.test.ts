@@ -139,7 +139,12 @@ async function seedEverything(): Promise<void> {
   const [asHomeowner] = await sql<{ id: string }[]>`
     INSERT INTO conversations (homeowner_user_id, professional_id) VALUES (${erased}, ${otherPro})
     RETURNING id`;
-  await sql`INSERT INTO conversations (homeowner_user_id, professional_id) VALUES (${other}, ${myPro})`;
+  const [asProfessional] = await sql<{ id: string }[]>`
+    INSERT INTO conversations (homeowner_user_id, professional_id) VALUES (${other}, ${myPro})
+    RETURNING id`;
+  // TB-11 (0037): the person's draft document in a conversation where they are the professional.
+  await sql`INSERT INTO pro_documents (conversation_id, author_user_id, tool, title, body)
+            VALUES (${asProfessional!.id}, ${erased}, 'client_update', 'Site update', '{"text":"Frames fixed."}')`;
   await sql`INSERT INTO messages (conversation_id, sender_user_id, kind, body, client_msg_id)
             VALUES (${asHomeowner!.id}, ${erased}, 'text', 'Thursday works.', ${randomUUID()})`;
 
