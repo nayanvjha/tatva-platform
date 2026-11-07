@@ -1,4 +1,12 @@
-import { FrontAccess, FurnitureCategory } from './design';
+import {
+  DoorSwing,
+  FrontAccess,
+  FurnitureCategory,
+  MeasurementState,
+  RoomCorner,
+  RoomShapeV2,
+  WallSide,
+} from './design';
 import { RoomType } from './portfolio';
 import { z } from './zod';
 
@@ -751,6 +759,62 @@ export type PlanScene = z.infer<typeof PlanScene>;
 /** Either version, discriminated on `schema` (as `DesignSceneAny`). Read with this, then upgrade. */
 export const PlanSceneAny = z.discriminatedUnion('schema', [PlanSceneV1, PlanScene]);
 export type PlanSceneAny = z.infer<typeof PlanSceneAny>;
+
+// ---------------------------------------------------------------------------------------------
+// Plan room to room designer link (DS-007, ADR 0004). `projectPlanRoom` in the engine turns one
+// plan room into a room-designer scene (`DesignSceneV2`); this shape is what that projection held,
+// so `reconcilePlanRoom` can tell later whether the plan, the room scene or both changed. DS-037
+// stores it with the link. Lengths are inner-face millimetres in the room designer's frame.
+
+const linkMm = mm.min(0).max(100_000);
+
+export const PlanRoomLinkNotch = z
+  .object({ corner: RoomCorner, width_mm: linkMm.min(1), depth_mm: linkMm.min(1) })
+  .strict();
+export type PlanRoomLinkNotch = z.infer<typeof PlanRoomLinkNotch>;
+
+export const PlanRoomLinkOpening = z
+  .object({
+    id: PlanId,
+    kind: z.enum(['door', 'window']),
+    wall: WallSide,
+    offset_mm: linkMm,
+    width_mm: linkMm.min(1),
+    height_mm: mm.min(1).max(10_000),
+    sill_mm: mm.min(0).max(10_000),
+    swing: DoorSwing.nullable(),
+  })
+  .strict();
+export type PlanRoomLinkOpening = z.infer<typeof PlanRoomLinkOpening>;
+
+/** Keys of `states`: `width`, `depth`, `ceiling_height`, `notch:<corner>:width`,
+ * `notch:<corner>:depth` and `opening:<id>:width`. */
+export const PlanRoomLinkStateKey = z
+  .string()
+  .regex(
+    /^(width|depth|ceiling_height|notch:(nw|ne|sw|se):(width|depth)|opening:[a-z0-9_-]{1,40}:width)$/,
+  );
+
+export const PlanRoomLinkBase = z
+  .object({
+    room_id: PlanId,
+    level_id: PlanId,
+    /** The stored plan version projected; null for an unsaved plan. */
+    plan_version: z.number().int().min(1).nullable(),
+    /** The plan rules version of the engine that projected it (`PLAN_RULES_VERSION`). */
+    engine: z.string().min(1).max(60),
+    shape: RoomShapeV2,
+    width_mm: linkMm.min(1),
+    depth_mm: linkMm.min(1),
+    ceiling_height_mm: linkMm.min(1),
+    wall_thickness_mm: mm.min(1).max(1_000).nullable(),
+    notches: z.array(PlanRoomLinkNotch).max(4),
+    openings: z.array(PlanRoomLinkOpening).max(20),
+    /** The measurement state each projected length had. */
+    states: z.record(PlanRoomLinkStateKey, MeasurementState),
+  })
+  .strict();
+export type PlanRoomLinkBase = z.infer<typeof PlanRoomLinkBase>;
 
 export const PlanFindingSeverity = z.enum(['error', 'warning', 'info']);
 export const PlanRuleBasis = z.enum([
