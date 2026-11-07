@@ -13,3 +13,4 @@ export * from './spatial';
 export * from './errors';
 export * from './manipulate';
 export * from './selection';
+export * from './guides';
