@@ -2,24 +2,27 @@
 
 import type { PlanScene } from '@tatva/contracts';
 import {
+  buildPlanSpatialIndex,
   type DetectedWall,
-  interiorPoint,
   type PlanAnalysis,
   type PlanCommand,
-  pointAt,
   projectOnWall,
   tracedSource,
-  wallBands,
 } from '@tatva/design';
 import {
   type PointerEvent as RPointerEvent,
   useCallback,
   useEffect,
+  useId,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
 } from 'react';
-import { area, len, type Units } from './format';
+import { ActiveLayer } from './canvas/ActiveLayer';
+import { lookupsFor, type Pt, snapPoint as snapWith, wallAt as wallAtWith } from './canvas/hit';
+import { Backdrop, StaticLayer, type View } from './canvas/StaticLayer';
+import { len, type Units } from './format';
 import styles from './studio.module.css';
 
 export type Tool = 'select' | 'wall' | 'room' | 'door' | 'window' | 'measure' | 'pan' | 'calibrate';
@@ -28,18 +31,6 @@ export type Selection =
   | { kind: 'wall'; id: string }
   | { kind: 'opening'; id: string }
   | null;
-
-interface Pt {
-  x: number;
-  y: number;
-}
-
-interface View {
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-}
 
 export interface CanvasProps {
   plan: PlanScene;
@@ -65,15 +56,36 @@ function dist(a: Pt, b: Pt) {
   return Math.hypot(a.x - b.x, a.y - b.y);
 }
 
+/** What a pointer move needs, kept after the event is gone (moves are handled once a frame). */
+interface Move {
+  clientX: number;
+  clientY: number;
+  altKey: boolean;
+}
+
+/**
+ * The 2D plan canvas. One SVG in three parts (DS-027, D-DS-031): the backdrop (paper and grid),
+ * the static layer (plan shapes and labels, memoised) and the active layer (handles, previews,
+ * snap marker). Pointer moves are queued and handled once per animation frame, in order, so the
+ * result is the same as handling each move, with one render per frame. Snapping and wall look-ups
+ * use the spatial index (D-DS-030).
+ */
 export function Canvas2D(props: CanvasProps) {
   const { plan, analysis, selection, tool, units, snapOn, gridMm } = props;
   const svg = useRef<SVGSVGElement>(null);
+  const patternId = `grid${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
   const [view, setView] = useState<View>({ x: -2_000, y: -2_000, w: 16_000, h: 12_000 });
   const [cursor, setCursor] = useState<Pt | null>(null);
   const [chain, setChain] = useState<Pt | null>(null);
   const [dragStart, setDragStart] = useState<Pt | null>(null);
   const [measure, setMeasure] = useState<Pt[]>([]);
-  const [draft, setDraft] = useState<PlanCommand | null>(null);
+  const [draft, setDraftState] = useState<PlanCommand | null>(null);
+  // The latest draft, readable at pointer up even before React has rendered it.
+  const draftRef = useRef<PlanCommand | null>(null);
+  const setDraft = useCallback((c: PlanCommand | null) => {
+    draftRef.current = c;
+    setDraftState(c);
+  }, []);
   const [pxW, setPxW] = useState(1_000);
   const [prevTool, setPrevTool] = useState(tool);
   if (prevTool !== tool) {
@@ -83,12 +95,26 @@ export function Canvas2D(props: CanvasProps) {
     setMeasure([]);
   }
   const pan = useRef<{ sx: number; sy: number; view: View } | null>(null);
+  // The inverse screen matrix, cached until the view, the size or the page position changes.
+  const ctm = useRef<{ key: string; inv: DOMMatrix } | null>(null);
   useEffect(() => {
     const el = svg.current;
     if (!el) return;
-    const ro = new ResizeObserver(() => setPxW(Math.max(1, el.clientWidth)));
+    const ro = new ResizeObserver(() => {
+      ctm.current = null;
+      setPxW(Math.max(1, el.clientWidth));
+    });
     ro.observe(el);
-    return () => ro.disconnect();
+    const forget = () => {
+      ctm.current = null;
+    };
+    window.addEventListener('scroll', forget, true);
+    window.addEventListener('resize', forget);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener('scroll', forget, true);
+      window.removeEventListener('resize', forget);
+    };
   }, []);
   const drag = useRef<{
     kind: 'node' | 'opening' | 'wall';
@@ -130,75 +156,33 @@ export function Canvas2D(props: CanvasProps) {
     const pt = el.createSVGPoint();
     pt.x = e.clientX;
     pt.y = e.clientY;
-    const m = el.getScreenCTM();
-    const p = m ? pt.matrixTransform(m.inverse()) : pt;
+    const key = el.getAttribute('viewBox') ?? '';
+    if (!ctm.current || ctm.current.key !== key) {
+      const m = el.getScreenCTM();
+      ctm.current = m ? { key, inv: m.inverse() } : null;
+    }
+    const p = ctm.current ? pt.matrixTransform(ctm.current.inv) : pt;
     return { x: p.x, y: p.y };
   }, []);
 
+  // Nodes, walls and rooms by place, rebuilt only when the plan changes.
+  const index = useMemo(() => buildPlanSpatialIndex(plan.nodes, analysis), [plan.nodes, analysis]);
+
   /** Snaps a point: existing nodes, then wall lines, then 0/45/90 degrees from `from`, then grid. */
   const snapPoint = useCallback(
-    (p: Pt, from: Pt | null, alt: boolean): { p: Pt; label: string | null } => {
-      if (!snapOn || alt) return { p: { x: Math.round(p.x), y: Math.round(p.y) }, label: null };
-      const tol = SNAP_PX * mmPerPx();
-      let best: Pt | null = null;
-      let bestD = tol;
-      for (const n of plan.nodes) {
-        const d = dist(p, { x: n.x_mm, y: n.y_mm });
-        if (d < bestD) {
-          bestD = d;
-          best = { x: n.x_mm, y: n.y_mm };
-        }
-      }
-      if (best) return { p: best, label: 'corner' };
-      let q = { ...p };
-      if (from) {
-        const dx = p.x - from.x;
-        const dy = p.y - from.y;
-        const ang = Math.atan2(dy, dx);
-        const step = Math.PI / 4;
-        const snapped = Math.round(ang / step) * step;
-        if (Math.abs(snapped - ang) < (7 * Math.PI) / 180) {
-          const L = Math.round(Math.hypot(dx, dy) / gridMm) * gridMm;
-          q = { x: from.x + Math.cos(snapped) * L, y: from.y + Math.sin(snapped) * L };
-          // Pure axes stay exact.
-          if (Math.abs(Math.sin(snapped)) < 1e-9) q.y = from.y;
-          if (Math.abs(Math.cos(snapped)) < 1e-9) q.x = from.x;
-        }
-      } else {
-        q = { x: Math.round(p.x / gridMm) * gridMm, y: Math.round(p.y / gridMm) * gridMm };
-      }
-      // A point on an existing wall line (T-junction).
-      for (const w of analysis.walls.values()) {
-        const { t, off } = projectOnWall(w, q);
-        if (t > 0 && t < w.length_mm && Math.abs(off) < tol) {
-          const on = pointAt(w, t);
-          if (!from || Math.abs(on.x - from.x) < 1 || Math.abs(on.y - from.y) < 1 || !snapOn)
-            return { p: { x: Math.round(on.x), y: Math.round(on.y) }, label: 'on wall' };
-        }
-      }
-      return { p: { x: Math.round(q.x), y: Math.round(q.y) }, label: null };
-    },
-    [snapOn, mmPerPx, plan.nodes, gridMm, analysis.walls],
+    (p: Pt, from: Pt | null, alt: boolean) =>
+      snapWith(lookupsFor(index, plan.nodes, analysis), p, from, alt, {
+        snapOn,
+        tol: SNAP_PX * mmPerPx(),
+        gridMm,
+      }),
+    [index, plan.nodes, analysis, snapOn, mmPerPx, gridMm],
   );
 
   /** The wall under a point and where along it, for doors and windows. */
   const wallAt = useCallback(
-    (p: Pt) => {
-      let best: { id: string; t: number; off: number } | null = null;
-      for (const w of analysis.walls.values()) {
-        const { t, off } = projectOnWall(w, p);
-        const reach = w.wall.thickness_mm / 2 + 8 * mmPerPx();
-        if (
-          t >= 0 &&
-          t <= w.length_mm &&
-          Math.abs(off) <= reach &&
-          (!best || Math.abs(off) < Math.abs(best.off))
-        )
-          best = { id: w.wall.id, t, off };
-      }
-      return best;
-    },
-    [analysis.walls, mmPerPx],
+    (p: Pt) => wallAtWith(lookupsFor(index, plan.nodes, analysis), p, 8 * mmPerPx()),
+    [index, plan.nodes, analysis, mmPerPx],
   );
 
   // Escape ends a wall chain or a drag.
@@ -213,7 +197,7 @@ export function Canvas2D(props: CanvasProps) {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, []);
+  }, [setDraft]);
 
   useEffect(() => {
     const hints: Record<Tool, string | null> = {
@@ -229,7 +213,95 @@ export function Canvas2D(props: CanvasProps) {
     props.onHint(hints[tool]);
   }, [tool]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  /** One pointer move, exactly as PS-1 handled it; called for each queued move in order. */
+  const handleMove = (e: Move) => {
+    if (pan.current) {
+      const k = view.w / Math.max(1, svg.current!.clientWidth);
+      const v = pan.current.view;
+      setView({
+        ...v,
+        x: v.x - (e.clientX - pan.current.sx) * k,
+        y: v.y - (e.clientY - pan.current.sy) * k,
+      });
+      return;
+    }
+    const raw = toPlan(e);
+    const d = drag.current;
+    if (d) {
+      if (dist(raw, d.start) < 3 * mmPerPx() && !d.moved) return;
+      d.moved = true;
+      if (d.kind === 'node') {
+        const { p } = snapPoint(raw, null, e.altKey);
+        setDraft({ type: 'move_node', id: d.id, x_mm: p.x, y_mm: p.y });
+      } else if (d.kind === 'opening') {
+        const o = plan.openings.find((x) => x.id === d.id);
+        const w = o && analysis.walls.get(o.wall_id);
+        if (o && w) {
+          const t = Math.max(
+            o.width_mm / 2,
+            Math.min(w.length_mm - o.width_mm / 2, projectOnWall(w, raw).t),
+          );
+          setDraft({
+            type: 'update_opening',
+            id: o.id,
+            patch: { offset_mm: Math.round(t / 10) * 10 },
+          });
+        }
+      } else if (d.kind === 'wall') {
+        const w = analysis.walls.get(d.id);
+        if (w) {
+          // Walls move square to themselves, on the grid step.
+          const n = { x: -w.dir.y, y: w.dir.x };
+          const s = (raw.x - d.start.x) * n.x + (raw.y - d.start.y) * n.y;
+          const step = snapOn && !e.altKey ? gridMm : 10;
+          const off = Math.round(s / step) * step;
+          setDraft({
+            type: 'move_wall',
+            id: d.id,
+            dx_mm: Math.round(n.x * off),
+            dy_mm: Math.round(n.y * off),
+          });
+        }
+      }
+      return;
+    }
+    const { p, label } = snapPoint(raw, tool === 'wall' ? chain : null, e.altKey);
+    setCursor(p);
+    if (tool === 'wall' && chain)
+      props.onHint(
+        `${len(dist(chain, p), units)}${label ? ` · snapped to ${label}` : ''}. Click to place, Esc to finish.`,
+      );
+  };
+
+  // Moves wait for the next animation frame; any other pointer event handles them first.
+  const queue = useRef<Move[]>([]);
+  const frame = useRef<number | null>(null);
+  const handleMoveRef = useRef(handleMove);
+  useLayoutEffect(() => {
+    handleMoveRef.current = handleMove;
+  });
+  const flushMoves = useCallback(() => {
+    if (frame.current !== null) {
+      cancelAnimationFrame(frame.current);
+      frame.current = null;
+    }
+    const moves = queue.current;
+    queue.current = [];
+    for (const m of moves) handleMoveRef.current(m);
+  }, []);
+  useEffect(
+    () => () => {
+      if (frame.current !== null) cancelAnimationFrame(frame.current);
+    },
+    [],
+  );
+
+  const onPointerMove = (e: RPointerEvent<SVGSVGElement>) => {
+    handleMove({ clientX: e.clientX, clientY: e.clientY, altKey: e.altKey });
+  };
+
   const onWheel = (e: React.WheelEvent) => {
+    flushMoves();
     const p = toPlan(e);
     const k = Math.exp(Math.sign(e.deltaY) * 0.12);
     const w = Math.min(200_000, Math.max(1_000, view.w * k));
@@ -243,6 +315,7 @@ export function Canvas2D(props: CanvasProps) {
   };
 
   const onPointerDown = (e: RPointerEvent<SVGSVGElement>) => {
+    flushMoves();
     svg.current?.focus();
     const raw = toPlan(e);
     if (
@@ -329,66 +402,8 @@ export function Canvas2D(props: CanvasProps) {
     props.onSelect(null);
   };
 
-  const onPointerMove = (e: RPointerEvent<SVGSVGElement>) => {
-    if (pan.current) {
-      const k = view.w / Math.max(1, svg.current!.clientWidth);
-      const v = pan.current.view;
-      setView({
-        ...v,
-        x: v.x - (e.clientX - pan.current.sx) * k,
-        y: v.y - (e.clientY - pan.current.sy) * k,
-      });
-      return;
-    }
-    const raw = toPlan(e);
-    const d = drag.current;
-    if (d) {
-      if (dist(raw, d.start) < 3 * mmPerPx() && !d.moved) return;
-      d.moved = true;
-      if (d.kind === 'node') {
-        const { p } = snapPoint(raw, null, e.altKey);
-        setDraft({ type: 'move_node', id: d.id, x_mm: p.x, y_mm: p.y });
-      } else if (d.kind === 'opening') {
-        const o = plan.openings.find((x) => x.id === d.id);
-        const w = o && analysis.walls.get(o.wall_id);
-        if (o && w) {
-          const t = Math.max(
-            o.width_mm / 2,
-            Math.min(w.length_mm - o.width_mm / 2, projectOnWall(w, raw).t),
-          );
-          setDraft({
-            type: 'update_opening',
-            id: o.id,
-            patch: { offset_mm: Math.round(t / 10) * 10 },
-          });
-        }
-      } else if (d.kind === 'wall') {
-        const w = analysis.walls.get(d.id);
-        if (w) {
-          // Walls move square to themselves, on the grid step.
-          const n = { x: -w.dir.y, y: w.dir.x };
-          const s = (raw.x - d.start.x) * n.x + (raw.y - d.start.y) * n.y;
-          const step = snapOn && !e.altKey ? gridMm : 10;
-          const off = Math.round(s / step) * step;
-          setDraft({
-            type: 'move_wall',
-            id: d.id,
-            dx_mm: Math.round(n.x * off),
-            dy_mm: Math.round(n.y * off),
-          });
-        }
-      }
-      return;
-    }
-    const { p, label } = snapPoint(raw, tool === 'wall' ? chain : null, e.altKey);
-    setCursor(p);
-    if (tool === 'wall' && chain)
-      props.onHint(
-        `${len(dist(chain, p), units)}${label ? ` · snapped to ${label}` : ''}. Click to place, Esc to finish.`,
-      );
-  };
-
   const onPointerUp = (e: RPointerEvent<SVGSVGElement>) => {
+    flushMoves();
     if (pan.current) {
       pan.current = null;
       return;
@@ -396,7 +411,8 @@ export function Canvas2D(props: CanvasProps) {
     if (drag.current) {
       const d = drag.current;
       drag.current = null;
-      if (d.moved && draft) props.onCommand(draft);
+      const current = draftRef.current;
+      if (d.moved && current) props.onCommand(current);
       setDraft(null);
       return;
     }
@@ -423,45 +439,17 @@ export function Canvas2D(props: CanvasProps) {
   };
 
   const onDoubleClick = () => {
+    flushMoves();
     if (tool === 'wall') setChain(null);
   };
 
-  const bands = useMemo(() => wallBands(plan, analysis), [plan, analysis]);
+  const onPointerLeave = () => {
+    flushMoves();
+    setCursor(null);
+  };
+
   const fontMm = Math.max(120, Math.min(400, view.w / 60));
   const sw = mmPerPx();
-
-  // Grid lines in view.
-  const grid = useMemo(() => {
-    const minor = view.w / gridMm > 160 ? gridMm * 10 : gridMm;
-    const major = minor * 10;
-    const lines: { k: string; major: boolean; x1: number; y1: number; x2: number; y2: number }[] =
-      [];
-    const x0 = Math.floor(view.x / minor) * minor;
-    const y0 = Math.floor(view.y / minor) * minor;
-    for (let x = x0; x <= view.x + view.w; x += minor)
-      lines.push({
-        k: `x${x}`,
-        major: x % major === 0,
-        x1: x,
-        y1: view.y,
-        x2: x,
-        y2: view.y + view.h,
-      });
-    for (let y = y0; y <= view.y + view.h; y += minor)
-      lines.push({
-        k: `y${y}`,
-        major: y % major === 0,
-        x1: view.x,
-        y1: y,
-        x2: view.x + view.w,
-        y2: y,
-      });
-    return lines.slice(0, 600);
-  }, [view, gridMm]);
-
-  const selectedWall =
-    selection?.kind === 'wall' ? plan.walls.find((w) => w.id === selection.id) : null;
-  const draftNodes = draft?.type === 'move_node' ? draft : null;
 
   return (
     <svg
@@ -476,319 +464,35 @@ export function Canvas2D(props: CanvasProps) {
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
       onDoubleClick={onDoubleClick}
-      onPointerLeave={() => setCursor(null)}
+      onPointerLeave={onPointerLeave}
     >
-      <rect className={styles.paper} x={view.x} y={view.y} width={view.w} height={view.h} />
-      {grid.map((l) => (
-        <line
-          key={l.k}
-          className={l.major ? styles.gridMajor : styles.gridMinor}
-          x1={l.x1}
-          y1={l.y1}
-          x2={l.x2}
-          y2={l.y2}
-        />
-      ))}
-      {props.underlayUrl && plan.underlay ? (
-        <image
-          className={styles.underlay}
-          href={props.underlayUrl}
-          x={0}
-          y={0}
-          width={plan.underlay.width_px * plan.underlay.mm_per_px}
-          height={plan.underlay.height_px * plan.underlay.mm_per_px}
-          opacity={plan.underlay.opacity}
-          preserveAspectRatio="none"
-        />
-      ) : null}
-      {plan.plot ? (
-        <rect
-          className={styles.plot}
-          x={0}
-          y={0}
-          width={plan.plot.width.value_mm}
-          height={plan.plot.depth.value_mm}
-        />
-      ) : null}
-      {analysis.rooms.map((r) =>
-        r.polygon ? (
-          <polygon
-            key={r.room.id}
-            data-kind="room"
-            data-id={r.room.id}
-            className={`${styles.room} ${selection?.kind === 'room' && selection.id === r.room.id ? styles.roomSelected : props.warnRooms.has(r.room.id) ? styles.roomWarn : ''}`}
-            points={r.polygon.map((p) => `${p.x},${p.y}`).join(' ')}
-          />
-        ) : null,
-      )}
-      {bands.map((b) => {
-        const w = plan.walls.find((x) => x.id === b.wall_id)!;
-        const cls =
-          selection?.kind === 'wall' && selection.id === w.id
-            ? styles.wallSelected
-            : w.length.source === 'extracted'
-              ? styles.wallExtracted
-              : w.length.source === 'ai_estimate'
-                ? styles.wallEstimated
-                : styles.wall;
-        return b.pieces.map((piece, i) => (
-          <polygon
-            key={`${w.id}-${i}`}
-            data-kind="wall"
-            data-id={w.id}
-            className={`${styles.wall} ${cls}`}
-            points={piece.map((p) => `${p.x},${p.y}`).join(' ')}
-          >
-            <title>{`Wall ${len(analysis.walls.get(w.id)?.length_mm ?? 0, units)}`}</title>
-          </polygon>
-        ));
-      })}
-      {analysis.openings.map((o) => {
-        if (!o.wall) return null;
-        const g = o.wall;
-        const a = pointAt(g, o.opening.offset_mm - o.opening.width_mm / 2);
-        const c = pointAt(g, o.opening.offset_mm + o.opening.width_mm / 2);
-        const sel = selection?.kind === 'opening' && selection.id === o.opening.id;
-        const common = { 'data-kind': 'opening', 'data-id': o.opening.id } as const;
-        let shape = null;
-        if (o.opening.kind === 'window') {
-          shape = (
-            <line
-              className={`${styles.windowLine} ${sel ? styles.openingSelected : ''}`}
-              x1={a.x}
-              y1={a.y}
-              x2={c.x}
-              y2={c.y}
-              {...common}
-            />
-          );
-        } else if (
-          o.opening.kind === 'door' &&
-          (o.opening.swing === 'left' || o.opening.swing === 'right')
-        ) {
-          const s = o.opening.side;
-          const hinge = o.opening.swing === 'left' ? a : c;
-          const free = o.opening.swing === 'left' ? c : a;
-          const tip = {
-            x: hinge.x - g.dir.y * s * o.opening.width_mm,
-            y: hinge.y + g.dir.x * s * o.opening.width_mm,
-          };
-          const sweep = (o.opening.swing === 'left') === (s === 1) ? 1 : 0;
-          shape = (
-            <g {...common}>
-              <line
-                className={`${styles.doorLeaf} ${sel ? styles.openingSelected : ''}`}
-                x1={hinge.x}
-                y1={hinge.y}
-                x2={tip.x}
-                y2={tip.y}
-                {...common}
-              />
-              <path
-                className={styles.doorArc}
-                d={`M ${tip.x} ${tip.y} A ${o.opening.width_mm} ${o.opening.width_mm} 0 0 ${sweep} ${free.x} ${free.y}`}
-              />
-            </g>
-          );
-        } else {
-          shape = (
-            <line
-              className={`${styles.openingLine} ${sel ? styles.openingSelected : ''}`}
-              x1={a.x}
-              y1={a.y}
-              x2={c.x}
-              y2={c.y}
-              {...common}
-            />
-          );
-        }
-        return (
-          <g key={o.opening.id}>
-            {shape}
-            <line className={styles.openingHit} x1={a.x} y1={a.y} x2={c.x} y2={c.y} {...common}>
-              <title>{`${o.opening.kind} ${len(o.opening.width_mm, units)}`}</title>
-            </line>
-          </g>
-        );
-      })}
-      {analysis.rooms.map((r) => {
-        if (!r.polygon) return null;
-        const p = interiorPoint(r.polygon);
-        // Labels shrink to fit narrow rooms (about 0.55 of the font size per character).
-        const xs = r.polygon.map((q) => q.x);
-        const roomW = Math.max(...xs) - Math.min(...xs);
-        const f = Math.max(
-          60,
-          Math.min(fontMm, (roomW * 0.9) / Math.max(4, r.room.name.length * 0.55)),
-        );
-        return (
-          <g key={`l-${r.room.id}`}>
-            <text
-              className={styles.label}
-              x={p.x}
-              y={p.y - f * 0.2}
-              fontSize={f}
-              textAnchor="middle"
-            >
-              {r.room.name}
-            </text>
-            <text
-              className={styles.labelMuted}
-              x={p.x}
-              y={p.y + f}
-              fontSize={f * 0.8}
-              textAnchor="middle"
-            >
-              {area(r.net_area_mm2, units)}
-            </text>
-          </g>
-        );
-      })}
-      {/* Wall length labels for the selected wall, and its end handles. */}
-      {selectedWall
-        ? (() => {
-            const g = analysis.walls.get(selectedWall.id);
-            if (!g) return null;
-            const mid = pointAt(g, g.length_mm / 2);
-            const nodes = [selectedWall.a, selectedWall.b].map((id) =>
-              plan.nodes.find((n) => n.id === id)!,
-            );
-            return (
-              <g>
-                <text
-                  className={styles.dimText}
-                  x={mid.x - g.dir.y * fontMm * 1.6}
-                  y={mid.y + g.dir.x * fontMm * 1.6}
-                  fontSize={fontMm}
-                  textAnchor="middle"
-                >
-                  {len(g.length_mm, units)}
-                </text>
-                {nodes.map((n) => {
-                  const live =
-                    draftNodes && draftNodes.id === n.id
-                      ? { x: draftNodes.x_mm, y: draftNodes.y_mm }
-                      : { x: n.x_mm, y: n.y_mm };
-                  return (
-                    <circle
-                      key={n.id}
-                      data-kind="node"
-                      data-id={n.id}
-                      className={styles.node}
-                      cx={live.x}
-                      cy={live.y}
-                      r={7 * sw}
-                    />
-                  );
-                })}
-              </g>
-            );
-          })()
-        : null}
-      {/* Live previews. */}
-      {draft && draft.type === 'move_wall'
-        ? (() => {
-            const w = analysis.walls.get(draft.id);
-            if (!w) return null;
-            return (
-              <line
-                className={styles.ghost}
-                x1={w.a.x + draft.dx_mm}
-                y1={w.a.y + draft.dy_mm}
-                x2={w.b.x + draft.dx_mm}
-                y2={w.b.y + draft.dy_mm}
-              />
-            );
-          })()
-        : null}
-      {draft && draft.type === 'update_opening'
-        ? (() => {
-            const o = plan.openings.find((x) => x.id === draft.id);
-            const w = o && analysis.walls.get(o.wall_id);
-            if (!o || !w || draft.patch.offset_mm === undefined) return null;
-            const a = pointAt(w, draft.patch.offset_mm - o.width_mm / 2);
-            const c = pointAt(w, draft.patch.offset_mm + o.width_mm / 2);
-            return <line className={styles.ghost} x1={a.x} y1={a.y} x2={c.x} y2={c.y} />;
-          })()
-        : null}
-      {tool === 'wall' && chain && cursor ? (
-        <g>
-          <line className={styles.ghost} x1={chain.x} y1={chain.y} x2={cursor.x} y2={cursor.y} />
-          <text
-            className={styles.dimText}
-            x={(chain.x + cursor.x) / 2}
-            y={(chain.y + cursor.y) / 2 - fontMm * 0.6}
-            fontSize={fontMm}
-            textAnchor="middle"
-          >
-            {len(dist(chain, cursor), units)}
-          </text>
-        </g>
-      ) : null}
-      {tool === 'room' && dragStart && cursor ? (
-        <g>
-          <rect
-            className={styles.ghost}
-            x={Math.min(dragStart.x, cursor.x)}
-            y={Math.min(dragStart.y, cursor.y)}
-            width={Math.abs(cursor.x - dragStart.x)}
-            height={Math.abs(cursor.y - dragStart.y)}
-          />
-          <text
-            className={styles.dimText}
-            x={(dragStart.x + cursor.x) / 2}
-            y={(dragStart.y + cursor.y) / 2}
-            fontSize={fontMm}
-            textAnchor="middle"
-          >
-            {`${len(Math.abs(cursor.x - dragStart.x), units)} × ${len(Math.abs(cursor.y - dragStart.y), units)}`}
-          </text>
-        </g>
-      ) : null}
-      {(tool === 'measure' || tool === 'calibrate') && measure.length ? (
-        <g>
-          {measure.map((m, i) => (
-            <circle key={i} className={styles.calPoint} cx={m.x} cy={m.y} r={5 * sw} />
-          ))}
-          {measure.length === 2 || cursor
-            ? (() => {
-                const b = measure[1] ?? cursor!;
-                const a = measure[0]!;
-                return (
-                  <g>
-                    <line className={styles.ghost} x1={a.x} y1={a.y} x2={b.x} y2={b.y} />
-                    {tool === 'measure' ? (
-                      <text
-                        className={styles.dimText}
-                        x={(a.x + b.x) / 2}
-                        y={(a.y + b.y) / 2 - fontMm * 0.6}
-                        fontSize={fontMm}
-                        textAnchor="middle"
-                      >
-                        {len(dist(a, b), units)}
-                      </text>
-                    ) : null}
-                  </g>
-                );
-              })()
-            : null}
-        </g>
-      ) : null}
-      {props.detected
-        ? props.detected.map((d, i) => (
-            <line
-              key={`d${i}`}
-              className={styles.ghost}
-              x1={d.x1 * (plan.underlay?.mm_per_px ?? 1)}
-              y1={d.y1 * (plan.underlay?.mm_per_px ?? 1)}
-              x2={d.x2 * (plan.underlay?.mm_per_px ?? 1)}
-              y2={d.y2 * (plan.underlay?.mm_per_px ?? 1)}
-            />
-          ))
-        : null}
-      {cursor && (tool === 'wall' || tool === 'room') ? (
-        <circle className={styles.snap} cx={cursor.x} cy={cursor.y} r={4 * sw} />
-      ) : null}
+      <Backdrop view={view} gridMm={gridMm} sw={sw} id={patternId} />
+      <StaticLayer
+        plan={plan}
+        analysis={analysis}
+        units={units}
+        warnRooms={props.warnRooms}
+        underlayUrl={props.underlayUrl}
+        selectedRoom={selection?.kind === 'room' ? selection.id : null}
+        selectedWall={selection?.kind === 'wall' ? selection.id : null}
+        selectedOpening={selection?.kind === 'opening' ? selection.id : null}
+        fontMm={fontMm}
+      />
+      <ActiveLayer
+        plan={plan}
+        analysis={analysis}
+        tool={tool}
+        units={units}
+        selectedWall={selection?.kind === 'wall' ? selection.id : null}
+        draft={draft}
+        chain={chain}
+        cursor={cursor}
+        dragStart={dragStart}
+        measure={measure}
+        detected={props.detected}
+        fontMm={fontMm}
+        sw={sw}
+      />
     </svg>
   );
 }

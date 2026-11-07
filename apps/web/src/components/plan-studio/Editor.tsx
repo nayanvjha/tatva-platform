@@ -101,6 +101,11 @@ export function Editor({
   const findings = useMemo(() => validatePlan(plan, analysis), [plan, analysis]);
   const ladder = useMemo(() => statusLadder(plan, findings, null), [plan, findings]);
   const status = currentStatus(ladder);
+  // The same array until the lines or the threshold change, so the canvas can skip work.
+  const shownDetected = useMemo(
+    () => detected?.filter((d) => d.confidence >= minConfidence) ?? null,
+    [detected, minConfidence],
+  );
   const warnRooms = useMemo(
     () => new Set(findings.filter((f) => f.severity !== 'info').flatMap((f) => f.element_ids)),
     [findings],
@@ -447,7 +452,7 @@ export function Editor({
               gridMm={gridMm}
               warnRooms={warnRooms}
               underlayUrl={underlayUrl}
-              detected={detected?.filter((d) => d.confidence >= minConfidence) ?? null}
+              detected={shownDetected}
               fitKey={fitKey}
               onSelect={(s) => {
                 setSelection(s);
