@@ -45,6 +45,9 @@ import {
   Undo2,
   AppWindow,
   PenLine,
+  Keyboard,
+  MoveHorizontal,
+  StickyNote,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas2D, type Tool } from './Canvas2D';
@@ -54,6 +57,8 @@ import { Inspector } from './Inspector';
 import { LeftPanel, type LeftTab } from './LeftPanel';
 import { Modal } from './Modal';
 import { readFlag, SNAP_BACK_KEY, writeFlag } from './prefs';
+import { matchShortcut, shortcut } from './shortcuts';
+import { ShortcutSheet } from './ShortcutSheet';
 import { savePlan } from './store';
 import styles from './studio.module.css';
 import { findWalls } from './upload';
@@ -61,24 +66,24 @@ import { type Mode3D, View3D } from './View3D';
 
 type ViewMode = '2d' | Mode3D;
 
-const TOOLS: { id: Tool; label: string; key: string; icon: typeof Square; more?: string }[] = [
+/** The toolbar. Labels and keys come from the shortcut registry (DS-029, D-DS-080). */
+const TOOLS: { id: Tool; shortcut: string; icon: typeof Square; more?: string }[] = [
   {
     id: 'select',
-    label: 'Select',
-    key: 'V',
+    shortcut: 'tool.select',
     icon: MousePointer2,
-    // Shortcuts live in the tooltips until DS-029's shortcut sheet.
-    more: 'Shift-click adds or removes; drag across empty space to select an area (right to left also picks what it touches). Arrow keys nudge (Shift for ten steps), [ and ] rotate, Ctrl or Cmd + D duplicates, Delete removes, Esc clears.',
+    more: 'Shift-click adds or removes; drag across empty space to select an area (right to left also picks what it touches). Arrow keys nudge (Shift for ten steps), [ and ] rotate, Ctrl or Cmd + D duplicates, Delete removes, Esc clears. Press ? for every shortcut.',
   },
-  { id: 'wall', label: 'Wall', key: 'W', icon: PenLine },
-  { id: 'room', label: 'Room box', key: 'R', icon: Square },
-  { id: 'door', label: 'Door', key: 'D', icon: DoorOpen },
-  { id: 'window', label: 'Window', key: 'N', icon: AppWindow },
-  { id: 'measure', label: 'Measure', key: 'M', icon: Ruler },
+  { id: 'wall', shortcut: 'tool.wall', icon: PenLine },
+  { id: 'room', shortcut: 'tool.room', icon: Square },
+  { id: 'door', shortcut: 'tool.door', icon: DoorOpen },
+  { id: 'window', shortcut: 'tool.window', icon: AppWindow },
+  { id: 'measure', shortcut: 'tool.measure', icon: Ruler },
+  { id: 'dimension', shortcut: 'tool.dimension', icon: MoveHorizontal },
+  { id: 'note', shortcut: 'tool.note', icon: StickyNote },
   {
     id: 'pan',
-    label: 'Pan',
-    key: 'H',
+    shortcut: 'tool.pan',
     icon: Hand,
     more: 'In any tool, hold Space and drag, or drag with the middle button.',
   },
@@ -129,6 +134,9 @@ export function Editor({
   const [rightOpen, setRightOpen] = useState(false);
   const [unavailable, setUnavailable] = useState<{ title: string; body: string } | null>(null);
   const [warn, setWarn] = useState<string | null>(null);
+  const [sheetOpen, setSheetOpen] = useState(false);
+  // Shift+F10 or the Menu key: the canvas opens the menu at the selection (DS-029).
+  const [menuKey, setMenuKey] = useState(0);
   const [snapBack, setSnapBackState] = useState(() => readFlag(SNAP_BACK_KEY));
   const setSnapBack = useCallback((on: boolean) => {
     setSnapBackState(on);
@@ -244,62 +252,72 @@ export function Editor({
     [plan, analysis, selection],
   );
 
-  // Keyboard shortcuts (not while typing).
+  // Keyboard shortcuts (not while typing), from the one registry (DS-029, `shortcuts.ts`).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const el = e.target instanceof Element ? e.target : null;
-      if (el?.closest('input, textarea, select, [contenteditable="true"], dialog')) return;
+      if (el?.closest('input, textarea, select, [contenteditable="true"], dialog, [role="menu"]'))
+        return;
       if (view !== '2d' && el?.tagName === 'CANVAS') return;
-      const mod = e.metaKey || e.ctrlKey;
       const has = selection.items.length > 0 && view === '2d';
-      if (mod && e.key.toLowerCase() === 'd' && has) {
-        e.preventDefault();
-        duplicateSelection();
-        return;
+      const s = matchShortcut(e, { selection: has });
+      if (!s) return;
+      switch (s.id) {
+        case 'selection.duplicate':
+          e.preventDefault();
+          duplicateSelection();
+          return;
+        case 'edit.undo':
+          e.preventDefault();
+          setHistory((h) => undoPlan(h));
+          return;
+        case 'edit.redo':
+          e.preventDefault();
+          setHistory((h) => redoPlan(h));
+          return;
+        case 'selection.delete':
+          e.preventDefault();
+          deleteSelection();
+          return;
+        case 'edit.escape':
+          // Clears the selection first; pressed again, it returns to the Select tool.
+          if (selection.items.length) setSelection(EMPTY_SELECTION);
+          else setTool('select');
+          return;
+        case 'selection.nudge':
+        case 'selection.nudge10': {
+          e.preventDefault();
+          const step = gridMm * (e.shiftKey ? 10 : 1);
+          const [dx, dy] =
+            e.key === 'ArrowLeft'
+              ? [-step, 0]
+              : e.key === 'ArrowRight'
+                ? [step, 0]
+                : e.key === 'ArrowUp'
+                  ? [0, -step]
+                  : [0, step];
+          nudge(dx, dy, e.repeat);
+          return;
+        }
+        case 'selection.rotateLeft':
+        case 'selection.rotateRight':
+          e.preventDefault();
+          rotateSelection(s.id === 'selection.rotateRight' ? 1 : -1);
+          return;
+        case 'view.shortcuts':
+          e.preventDefault();
+          setSheetOpen(true);
+          return;
+        case 'edit.menu':
+          if (view !== '2d') return;
+          e.preventDefault();
+          setMenuKey((k) => k + 1);
+          return;
+        default: {
+          const t = TOOLS.find((x) => x.shortcut === s.id);
+          if (t && view === '2d') setTool(t.id);
+        }
       }
-      if (mod && e.key.toLowerCase() === 'z') {
-        e.preventDefault();
-        setHistory((h) => (e.shiftKey ? redoPlan(h) : undoPlan(h)));
-        return;
-      }
-      if (mod && e.key.toLowerCase() === 'y') {
-        e.preventDefault();
-        setHistory((h) => redoPlan(h));
-        return;
-      }
-      if (mod) return;
-      if ((e.key === 'Delete' || e.key === 'Backspace') && has) {
-        e.preventDefault();
-        deleteSelection();
-        return;
-      }
-      if (e.key === 'Escape') {
-        // Clears the selection first; pressed again, it returns to the Select tool.
-        if (selection.items.length) setSelection(EMPTY_SELECTION);
-        else setTool('select');
-        return;
-      }
-      if (has && e.key.startsWith('Arrow')) {
-        e.preventDefault();
-        const step = gridMm * (e.shiftKey ? 10 : 1);
-        const [dx, dy] =
-          e.key === 'ArrowLeft'
-            ? [-step, 0]
-            : e.key === 'ArrowRight'
-              ? [step, 0]
-              : e.key === 'ArrowUp'
-                ? [0, -step]
-                : [0, step];
-        nudge(dx, dy, e.repeat);
-        return;
-      }
-      if (has && (e.key === '[' || e.key === ']')) {
-        e.preventDefault();
-        rotateSelection(e.key === ']' ? 1 : -1);
-        return;
-      }
-      const t = TOOLS.find((x) => x.key.toLowerCase() === e.key.toLowerCase());
-      if (t && view === '2d') setTool(t.id);
     };
     const onKeyUp = (e: KeyboardEvent) => {
       if (e.key.startsWith('Arrow')) nudgeHeld.current = false;
@@ -503,6 +521,14 @@ export function Editor({
             ft
           </button>
         </span>
+        <button
+          type="button"
+          className={styles.btn}
+          onClick={() => setSheetOpen(true)}
+          title="Keyboard shortcuts (?)"
+        >
+          <Keyboard size={16} aria-hidden="true" /> Shortcuts
+        </button>
         {unavailableButton(
           'Render',
           'AI render is not connected',
@@ -592,6 +618,7 @@ export function Editor({
               onHint={setHint}
               onWarn={setWarn}
               onToast={setToast}
+              menuKey={menuKey}
             />
           ) : (
             <View3D plan={plan} mode={view} />
@@ -681,21 +708,25 @@ export function Editor({
       </div>
 
       <footer className={styles.bottombar} role="toolbar" aria-label="Drawing tools">
-        {TOOLS.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            className={`${styles.tool} ${tool === t.id && view2d ? styles.toolActive : ''}`}
-            aria-pressed={tool === t.id}
-            disabled={!view2d}
-            onClick={() => setTool(t.id)}
-            title={`${t.label} (${t.key})${t.more ? `. ${t.more}` : ''}`}
-          >
-            <t.icon size={18} aria-hidden="true" />
-            {t.label}
-            <span className={styles.kbd}>{t.key}</span>
-          </button>
-        ))}
+        {TOOLS.map((t) => {
+          const s = shortcut(t.shortcut);
+          const key = s.keys[0]!;
+          return (
+            <button
+              key={t.id}
+              type="button"
+              className={`${styles.tool} ${tool === t.id && view2d ? styles.toolActive : ''}`}
+              aria-pressed={tool === t.id}
+              disabled={!view2d}
+              onClick={() => setTool(t.id)}
+              title={`${s.label} (${key})${t.more ? `. ${t.more}` : ''}`}
+            >
+              <t.icon size={18} aria-hidden="true" />
+              {s.label}
+              <span className={styles.kbd}>{key}</span>
+            </button>
+          );
+        })}
         {underlay ? (
           <>
             <span className={styles.divider} />
@@ -760,6 +791,7 @@ export function Editor({
         </span>
       </footer>
 
+      <ShortcutSheet open={sheetOpen} onClose={() => setSheetOpen(false)} />
       <ExportDialog
         open={exportOpen}
         onClose={() => setExportOpen(false)}

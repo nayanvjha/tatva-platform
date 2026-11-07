@@ -14,6 +14,8 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { PlanThumb } from './BriefWizard';
 import { area, len, safeFileName } from './format';
 import { Inspector } from './Inspector';
+import { SHORTCUTS } from './shortcuts';
+import { ShortcutSheet } from './ShortcutSheet';
 import {
   addVersion,
   deletePlan,
@@ -234,5 +236,14 @@ describe('multi-select inspector (DS-028)', () => {
     expect(walls).toContain('Outer wall');
     // One item keeps the PS-1 panel.
     expect(render(['w1'])).toContain('Length (moves the far end)');
+  });
+});
+
+describe('shortcut sheet (DS-029)', () => {
+  it('lists every shortcut in the registry, by group', () => {
+    const html = renderToStaticMarkup(<ShortcutSheet open onClose={() => {}} />);
+    for (const s of SHORTCUTS) expect(html).toContain(`data-shortcut="${s.id}"`);
+    for (const g of ['Tools', 'Edit', 'Selection', 'View']) expect(html).toContain(`>${g}</h3>`);
+    expect(html).toMatch(/(Ctrl|Cmd) \+ Shift \+ Z or (Ctrl|Cmd) \+ Y/);
   });
 });

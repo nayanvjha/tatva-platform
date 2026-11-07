@@ -46,7 +46,17 @@ import { len, type Units } from './format';
 import { PAN_HINT_KEY, readFlag, writeFlag } from './prefs';
 import styles from './studio.module.css';
 
-export type Tool = 'select' | 'wall' | 'room' | 'door' | 'window' | 'measure' | 'pan' | 'calibrate';
+export type Tool =
+  | 'select'
+  | 'wall'
+  | 'room'
+  | 'door'
+  | 'window'
+  | 'measure'
+  | 'dimension'
+  | 'note'
+  | 'pan'
+  | 'calibrate';
 
 export interface CanvasProps {
   plan: PlanScene;
@@ -72,6 +82,8 @@ export interface CanvasProps {
   onWarn: (text: string | null) => void;
   /** A message for the toast (a refused or undone move). */
   onToast: (text: string) => void;
+  /** Bumped by Shift+F10 or the Menu key: open the context menu at the selection (DS-029). */
+  menuKey?: number;
 }
 
 /** Snapping and guide reach, in screen pixels (DS-027; guides D-DS-043). */
@@ -350,7 +362,11 @@ export function Canvas2D(props: CanvasProps) {
       room: 'Drag a rectangle to add a room with four walls.',
       door: 'Click on a wall to add a 900 mm door. The side you click is the side it opens into.',
       window: 'Click on a wall to add a 1,200 mm window.',
-      measure: 'Click two points to measure. Nothing in the plan changes.',
+      measure:
+        'Click two points to measure. Shift-click adds points for a running total. Nothing in the plan changes.',
+      dimension:
+        'Click two points, then a third to place the dimension line. Hold Shift on the third click to carry on in a chain. Esc ends.',
+      note: 'Click where the note goes; on a room or wall it is attached and moves with it.',
       pan: 'Drag to move around. Scroll to zoom. In other tools, hold Space and drag.',
       calibrate: 'Click the two ends of a length printed on your plan, then type that length.',
     };

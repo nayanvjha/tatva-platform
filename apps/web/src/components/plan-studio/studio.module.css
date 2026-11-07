@@ -1138,3 +1138,20 @@
   fill: none;
   stroke: var(--tv-border-default);
 }
+
+/* ---------- DS-029: shortcut sheet ---------- */
+.sheetGroups {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  gap: var(--tv-space-16);
+}
+
+.sheetGroup {
+  min-width: 0;
+}
+
+.sheetKeys {
+  color: var(--tv-text-secondary);
+  text-align: right;
+  overflow-wrap: anywhere;
+}
