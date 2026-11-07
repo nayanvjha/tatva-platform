@@ -8,3 +8,4 @@ export * from './model';
 export * from './outputs';
 export * from './validate';
 export * from './fixtures/large-plans';
+export * from './spatial';
