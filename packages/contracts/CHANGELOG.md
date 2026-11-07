@@ -830,3 +830,27 @@ at merge. No existing response shape changes (D-FO-06).
   the settings count after the merge is 77, measured by the migrator test (seeds 029 and 030 add no
   keys; seed 031 adds `features.plan_studio` and `limits.plans`); the version is 0.56.0, the next
   free minor in `RESERVATIONS.md`.
+
+## 0.57.0 (7 November 2026, plan-2, DS-006; version set at merge)
+
+- `PlanScene` is now the `plan-2` document (`PLAN_SCHEMA = 'plan-2'`): new fields `display_units`
+  (`PlanDisplayUnits`), `north` (`PlanNorth`, `PlanNorthSource`), `levels` (`PlanLevel`,
+  `PlanSignedLength`; the underlay moves from the top level onto a level), `columns`
+  (`PlanColumn`), `stairs` (`PlanStair`, `PlanStairKind`), `voids` (`PlanVoid`, `PlanVoidKind`),
+  `furniture` (`PlanFurniture`, `PlanFurnitureSize`, `PlanFurnitureSizeSource`,
+  `PlanFurnitureCategory`, `PLAN_KNOWN_FURNITURE_CATEGORIES`), `annotations` (`PlanAnnotation`),
+  `dimensions` (`PlanDimension`, `PlanDimAnchor`) and `layers` (`PlanLayer`,
+  `PlanLayerSystemKey`). Nodes and rooms gain `level_id`; rooms gain `finishes`
+  (`PlanRoomFinishes`); `WallKind` adds `partition` and `glass`; the plot is `PlanPlot` with
+  `outline`, `road_sides` (`PlanSheetSide`) and `rule_set_id`; `PlanUnderlay` gains optional
+  `source_id` and `page`. The refine checks ids across every array, levels, stairs, voids, layers,
+  dimension anchors, annotation targets and per-level limits.
+- Renamed and kept for reading: `PlanSceneV1` (`PLAN_SCHEMA_V1 = 'plan-1'`, accepting exactly what
+  0.56.0's `PlanScene` accepted), `PlanNodeV1`, `PlanWallV1`, `WallKindV1`, `PlanRoomV1`,
+  `PlanUnderlayV1`, `PlanLimitsV1`. New `PlanSceneAny` (discriminated on `schema`).
+- `PlanLimits` is now per plan (levels 6, nodes 2,400, walls 1,200, openings 600, rooms 300,
+  columns 300, stairs 12, voids 24, furniture 600, annotations 300, dimensions 600, layers 32);
+  `PlanLevelLimits` keeps the 0.56.0 values per level.
+- Request bodies: `CreatePlan.scene` and `SavePlan.scene` are `PlanSceneAny` (either version).
+  Responses `PlanDetail.scene` and `PlanVariant.scene` are `plan-2`.
+- `package.json` stays 0.56.0 on the branch; 0.57.0 is reserved in `RESERVATIONS.md` for the merge.

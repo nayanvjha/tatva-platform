@@ -1,7 +1,7 @@
 import type { PlanFinding, PlanScene, PlanStatusStep } from '@tatva/contracts';
 import { ROOM_MINIMUMS } from '../rules';
 import { analysePlan, type PlanAnalysis } from './analyse';
-import { isUnscaledEstimate } from './model';
+import { defaultLevel, isUnscaledEstimate, levelView, planNorth } from './model';
 import {
   DOOR_SOURCE,
   DOOR_WIDTH,
@@ -23,10 +23,38 @@ const END_CLEARANCE_MM = 50;
 const m2 = (mm2: number) => (mm2 / 1_000_000).toLocaleString('en-IN', { maximumFractionDigits: 1 });
 const mm = (v: number) => Math.round(v).toLocaleString('en-IN');
 
-export function validatePlan(
-  plan: PlanScene,
-  analysis: PlanAnalysis = analysePlan(plan),
-): PlanFinding[] {
+/**
+ * DS-006: the checks run per level, in level `order`, and the findings are joined. `analysis`, when
+ * given, is the lowest level's. One plan-wide check follows: PL-NORTH-01 (info only) when a stored
+ * north and the facing disagree by more than 1 degree. Nothing is corrected.
+ */
+export function validatePlan(plan: PlanScene, analysis?: PlanAnalysis): PlanFinding[] {
+  const lowest = defaultLevel(plan).id;
+  const out: PlanFinding[] = [];
+  for (const level of [...plan.levels].sort((a, b) => a.order - b.order)) {
+    const an = level.id === lowest && analysis ? analysis : analysePlan(plan, level.id);
+    out.push(...validateLevel(levelView(plan, level.id), an));
+  }
+  const north = planNorth(plan);
+  if (plan.north && plan.facing && north) {
+    const fromFacing = planNorth({ north: null, facing: plan.facing })!.bearing_deg;
+    const d = Math.abs(north.bearing_deg - fromFacing) % 360;
+    if (Math.min(d, 360 - d) > 1) {
+      out.push({
+        rule_id: 'PL-NORTH-01',
+        severity: 'info',
+        basis: 'geometric',
+        message: 'The north arrow and the facing you chose disagree.',
+        element_ids: [],
+        source: null,
+      });
+    }
+  }
+  return out;
+}
+
+/** The PS-1 checks on one level's view of the plan. */
+function validateLevel(plan: PlanScene, analysis: PlanAnalysis): PlanFinding[] {
   const out: PlanFinding[] = [];
   const f = (x: PlanFinding) => out.push(x);
 

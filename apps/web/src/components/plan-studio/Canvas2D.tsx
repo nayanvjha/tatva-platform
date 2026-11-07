@@ -3,6 +3,7 @@
 import type { PlanScene } from '@tatva/contracts';
 import {
   buildPlanSpatialIndex,
+  levelUnderlay,
   type DetectedWall,
   type PlanAnalysis,
   type PlanCommand,
@@ -72,6 +73,8 @@ interface Move {
  */
 export function Canvas2D(props: CanvasProps) {
   const { plan, analysis, selection, tool, units, snapOn, gridMm } = props;
+  // DS-006: the plan image lives on a level; the editor shows the lowest level.
+  const underlay = levelUnderlay(plan);
   const svg = useRef<SVGSVGElement>(null);
   const patternId = `grid${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
   const [view, setView] = useState<View>({ x: -2_000, y: -2_000, w: 16_000, h: 12_000 });
@@ -131,9 +134,9 @@ export function Canvas2D(props: CanvasProps) {
       xs.push(0, plan.plot.width.value_mm);
       ys.push(0, plan.plot.depth.value_mm);
     }
-    if (plan.underlay) {
-      xs.push(0, plan.underlay.width_px * plan.underlay.mm_per_px);
-      ys.push(0, plan.underlay.height_px * plan.underlay.mm_per_px);
+    if (underlay) {
+      xs.push(0, underlay.width_px * underlay.mm_per_px);
+      ys.push(0, underlay.height_px * underlay.mm_per_px);
     }
     const box = xs.length
       ? { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) }

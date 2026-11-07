@@ -3,9 +3,17 @@ import {
   PlanDetail,
   PlanList,
   PlanStatus,
+  type PlanFurniture,
   type PlanScene,
 } from '@tatva/contracts';
-import { DEFAULT_BRIEF, applyPlanCommand, createBlankPlan, planLength } from '@tatva/design';
+import {
+  DEFAULT_BRIEF,
+  applyPlanCommand,
+  createBlankPlan,
+  downgradePlan,
+  planLength,
+  provenance,
+} from '@tatva/design';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { conversationKit } from './conversations';
@@ -47,7 +55,12 @@ function atLimits(): PlanScene {
   const p = createBlankPlan('Limits', { width_mm: 30_000, depth_mm: 20_000, source: 'user' });
   const prov = planLength(600, 'user').provenance;
   for (let i = 0; i < 800; i++)
-    p.nodes.push({ id: `n${i + 1}`, x_mm: (i % 40) * 600, y_mm: Math.floor(i / 40) * 1_000 });
+    p.nodes.push({
+      id: `n${i + 1}`,
+      level_id: 'l1',
+      x_mm: (i % 40) * 600,
+      y_mm: Math.floor(i / 40) * 1_000,
+    });
   let w = 0;
   for (let i = 0; i < 800 && w < 400; i++) {
     if (i % 40 === 39) continue;
@@ -77,9 +90,11 @@ function atLimits(): PlanScene {
   for (let i = 0; i < 100; i++)
     p.rooms.push({
       id: `r${i + 1}`,
+      level_id: 'l1',
       name: `Room ${i + 1}`,
       type: 'other',
       anchor: { x_mm: i * 100 + 50, y_mm: 500 },
+      finishes: null,
     });
   return p;
 }
@@ -237,15 +252,258 @@ describe('plan studio API', () => {
     expect(huge.body.error.code).toBe('PAYLOAD_TOO_LARGE');
     expect(huge.body.error.details.max_bytes).toBe(2_200_000);
 
-    // Every other route keeps 64 KB, including the plan brief route.
-    for (const path of ['/api/v1/boards', `${BASE}/generate`]) {
-      const other = await request(server())
-        .post(path)
+    // Every other route keeps 64 KB, including the plan brief route and the room designer's
+    // scene save (DS-006).
+    for (const [method, path] of [
+      ['post', '/api/v1/boards'],
+      ['post', `${BASE}/generate`],
+      ['put', '/api/v1/design/projects/00000000-0000-4000-8000-000000000000/scene'],
+    ] as const) {
+      const agent = request(server());
+      const other = await (method === 'post' ? agent.post(path) : agent.put(path))
         .set(bearer(ho.token))
         .set('content-type', 'application/json')
         .send(JSON.stringify({ pad: 'x'.repeat(100 * 1024) }));
       expect(other.status, path).toBe(413);
       expect(other.body.error.details.max_bytes, path).toBe(64 * 1024);
     }
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// DS-006: plan-1 and plan-2 in, plan-2 out; stored plan-1 rows are read, never rewritten.
+
+const sofa = (id: string, level_id: string): PlanFurniture => ({
+  id,
+  level_id,
+  item: { kind: 'demo_template', ref: 'sofa-3', variant_ref: null, label: 'Sofa' },
+  category: 'sofa',
+  x_mm: 1_500,
+  y_mm: 1_500,
+  rotation_deg: 90,
+  size: { width_mm: 2_000, depth_mm: 900, height_mm: 800, source: 'demo_template', note: null },
+  elevation_mm: 0,
+  front_access: 'seat',
+  floor_layer: false,
+  layer_id: null,
+  locked: false,
+});
+
+/** Two levels, a box on each, furniture and a note: every plan-2 part this prompt stores. */
+function twoStoreys(): PlanScene {
+  const blank = createBlankPlan('Duplex');
+  let p: PlanScene = {
+    ...blank,
+    levels: [
+      ...blank.levels,
+      {
+        id: 'l2',
+        name: 'First floor',
+        order: 1,
+        elevation: { value_mm: 3_150, provenance: provenance('user', 3_150) },
+        wall_height: null,
+        slab_mm: 150,
+        underlay: null,
+      },
+    ],
+  };
+  for (const level_id of ['l1', 'l2'])
+    p = applyPlanCommand(p, {
+      type: 'add_rect_room',
+      x_mm: 0,
+      y_mm: 0,
+      w_mm: 3_000,
+      h_mm: 3_000,
+      name: 'Bedroom',
+      room_type: 'bedroom',
+      level_id,
+    });
+  return {
+    ...p,
+    furniture: [sofa('f1', 'l1'), sofa('f2', 'l2')],
+    annotations: [
+      {
+        id: 'a1',
+        level_id: 'l2',
+        kind: 'room_note',
+        at: { x_mm: 1_000, y_mm: 1_000 },
+        text: 'Window seat here',
+        target_id: p.rooms.find((r) => r.level_id === 'l2')!.id,
+        rotation_deg: 0,
+        size: 'medium',
+        layer_id: null,
+      },
+    ],
+  };
+}
+
+describe('plan-2 (DS-006)', () => {
+  const create = (scene: unknown) =>
+    request(server()).post(BASE).set(bearer(ho.token)).send({ scene });
+
+  it('8. accepts a plan-1 and answers with the same plan as plan-2', async () => {
+    const v1 = downgradePlan(room())!;
+    expect(v1.schema).toBe('plan-1');
+    const res = await create(v1);
+    expect(res.status).toBe(201);
+    const plan = PlanDetail.parse(res.body);
+    expect(plan.scene.schema).toBe('plan-2');
+    expect(downgradePlan(plan.scene)).toEqual(v1);
+    const [row] = await h.db.sql<{ schema: string }[]>`
+      SELECT scene->>'schema' AS schema FROM home_plan_versions WHERE plan_id = ${plan.id}`;
+    expect(row!.schema).toBe('plan-2');
+  });
+
+  it('9. round-trips a plan-2 with two levels, furniture and a note', async () => {
+    const scene = twoStoreys();
+    const plan = PlanDetail.parse((await create(scene).expect(201)).body);
+    expect(plan.scene.levels.map((l) => l.id)).toEqual(['l1', 'l2']);
+    expect(plan.scene.furniture).toEqual(scene.furniture);
+    expect(plan.scene.annotations).toEqual(scene.annotations);
+    expect(plan.scene.nodes).toEqual(scene.nodes);
+    // Checks ran per level: two closed rooms, no overlap finding across levels.
+    expect(plan.findings.some((f) => f.rule_id === 'PL-GEO-02')).toBe(false);
+    expect(plan.findings.some((f) => f.rule_id === 'PL-GEO-01')).toBe(false);
+    const again = PlanDetail.parse((await get(ho.token, `${BASE}/${plan.id}`).expect(200)).body);
+    expect(again.scene).toEqual(plan.scene);
+  });
+
+  it('10. downgrades client site-verified claims on furniture sizes, north and levels', async () => {
+    const scene = twoStoreys();
+    const claimed: PlanScene = {
+      ...scene,
+      north: { bearing_deg: 0, source: 'site_verified', note: null },
+      furniture: scene.furniture.map((f) => ({
+        ...f,
+        size: { ...f.size, source: 'site_verified' },
+      })),
+      levels: scene.levels.map((l) =>
+        l.id === 'l2'
+          ? {
+              ...l,
+              elevation: { value_mm: 3_150, provenance: provenance('site_verified', 3_150) },
+            }
+          : l,
+      ),
+    };
+    const plan = PlanDetail.parse((await create(claimed).expect(201)).body);
+    expect(plan.scene.north!.source).toBe('user');
+    expect(plan.scene.furniture.every((f) => f.size.source === 'user')).toBe(true);
+    expect(plan.scene.levels[1]!.elevation.provenance!.source).toBe('sensor');
+  });
+
+  it('11. reads a stored plan-1 row as plan-2 and saves over it, leaving the old row as it was', async () => {
+    const plan = PlanDetail.parse((await create(room()).expect(201)).body);
+    const v1 = downgradePlan(plan.scene)!;
+    // A row written before DS-006 (inserted directly, as PS-1 stored it).
+    await h.db.sql`
+      UPDATE home_plan_versions SET scene = ${JSON.stringify(v1)}::jsonb
+       WHERE plan_id = ${plan.id} AND version = 1`;
+    const read = PlanDetail.parse((await get(ho.token, `${BASE}/${plan.id}`).expect(200)).body);
+    expect(read.scene.schema).toBe('plan-2');
+    expect(downgradePlan(read.scene)).toEqual(v1);
+    const saved = PlanDetail.parse(
+      (
+        await request(server())
+          .put(`${BASE}/${plan.id}`)
+          .set(bearer(ho.token))
+          .send({ base_version: 1, scene: { ...v1, name: 'Flat 4B, saved again' } })
+          .expect(200)
+      ).body,
+    );
+    expect(saved.current_version).toBe(2);
+    expect(saved.scene.schema).toBe('plan-2');
+    const rows = await h.db.sql<{ version: number; schema: string }[]>`
+      SELECT version, scene->>'schema' AS schema FROM home_plan_versions
+       WHERE plan_id = ${plan.id} ORDER BY version`;
+    expect(rows.map((r) => [r.version, r.schema])).toEqual([
+      [1, 'plan-1'],
+      [2, 'plan-2'],
+    ]);
+  });
+
+  it('12. rejects dangling references with 400 and field paths only', async () => {
+    const scene = twoStoreys();
+    const bad = {
+      ...scene,
+      annotations: [{ ...scene.annotations[0]!, target_id: 'gone1' }],
+      furniture: [{ ...scene.furniture[0]!, level_id: 'l9' }],
+    };
+    const res = await create(bad);
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('VALIDATION_FAILED');
+    expect(JSON.stringify(res.body)).not.toContain('Window seat here');
+  });
+
+  it('13. saves a plan-2 near the per-plan limits through the plan write routes', async () => {
+    const one = atLimits();
+    const levels = ['l1', 'l2', 'l3'];
+    const pre = (l: string, id: string) => (l === 'l1' ? id : `${l}${id}`);
+    const big: PlanScene = {
+      ...one,
+      levels: levels.map((id, i) => ({
+        ...one.levels[0]!,
+        id,
+        name: i === 0 ? one.levels[0]!.name : `Level ${i}`,
+        order: i,
+        elevation:
+          i === 0
+            ? one.levels[0]!.elevation
+            : { value_mm: i * 3_150, provenance: provenance('user', i * 3_150) },
+      })),
+      nodes: levels.flatMap((l) => one.nodes.map((n) => ({ ...n, id: pre(l, n.id), level_id: l }))),
+      walls: levels.flatMap((l) =>
+        one.walls.map((w) => ({ ...w, id: pre(l, w.id), a: pre(l, w.a), b: pre(l, w.b) })),
+      ),
+      openings: levels.flatMap((l) =>
+        one.openings.map((o) => ({ ...o, id: pre(l, o.id), wall_id: pre(l, o.wall_id) })),
+      ),
+      rooms: levels.flatMap((l) => one.rooms.map((r) => ({ ...r, id: pre(l, r.id), level_id: l }))),
+      furniture: Array.from({ length: 600 }, (_, i) => sofa(`f${i}`, levels[i % 3]!)),
+      annotations: Array.from({ length: 300 }, (_, i) => ({
+        id: `a${i}`,
+        level_id: 'l1',
+        kind: 'room_note' as const,
+        at: { x_mm: 1_000, y_mm: 1_000 },
+        text: 'Keep the window sill at 900 mm for the desk.',
+        target_id: `r${(i % 100) + 1}`,
+        rotation_deg: 0,
+        size: 'medium' as const,
+        layer_id: null,
+      })),
+      dimensions: Array.from({ length: 600 }, (_, i) => ({
+        id: `d${i}`,
+        level_id: 'l1',
+        kind: 'aligned' as const,
+        a: { type: 'node' as const, node_id: `n${(i % 799) + 1}` },
+        b: { type: 'point' as const, x_mm: 0, y_mm: 0 },
+        offset_mm: -600,
+        layer_id: null,
+      })),
+    };
+    const bytes = Buffer.byteLength(JSON.stringify({ scene: big }));
+    expect(bytes).toBeGreaterThan(600_000);
+    const created = PlanDetail.parse((await create(big).expect(201)).body);
+    expect(created.scene.walls).toHaveLength(1_200);
+    expect(created.scene.furniture).toHaveLength(600);
+    await request(server())
+      .put(`${BASE}/${created.id}`)
+      .set(bearer(ho.token))
+      .send({ base_version: 1, scene: created.scene })
+      .expect(200);
+    await request(server()).delete(`${BASE}/${created.id}`).set(bearer(ho.token)).expect(204);
+  });
+
+  it('14. a stored row that parses as neither version is a 500 that leaks no scene content', async () => {
+    const plan = PlanDetail.parse((await create(room()).expect(201)).body);
+    await h.db.sql`
+      UPDATE home_plan_versions
+         SET scene = ${JSON.stringify({ schema: 'plan-9', name: 'Secret floor plan of 12B' })}::jsonb
+       WHERE plan_id = ${plan.id} AND version = 1`;
+    const res = await get(ho.token, `${BASE}/${plan.id}`);
+    expect(res.status).toBe(500);
+    expect(res.body.error.code).toBe('INTERNAL_ERROR');
+    expect(JSON.stringify(res.body)).not.toContain('Secret');
+    expect(JSON.stringify(res.body)).not.toContain('plan-9');
   });
 });

@@ -1,7 +1,13 @@
 'use client';
 
 import type { PlanScene } from '@tatva/contracts';
-import { type DetectedWall, type PlanAnalysis, type PlanCommand, pointAt } from '@tatva/design';
+import {
+  type DetectedWall,
+  levelUnderlay,
+  type PlanAnalysis,
+  type PlanCommand,
+  pointAt,
+} from '@tatva/design';
 import { memo } from 'react';
 import { len, type Units } from '../format';
 import styles from '../studio.module.css';
@@ -207,7 +213,7 @@ export function ActiveLayer({
         </g>
       ) : null}
       {detected ? (
-        <DetectedLines detected={detected} mmPerPx={plan.underlay?.mm_per_px ?? 1} />
+        <DetectedLines detected={detected} mmPerPx={levelUnderlay(plan)?.mm_per_px ?? 1} />
       ) : null}
       {cursor && (tool === 'wall' || tool === 'room') ? (
         <circle className={styles.snap} cx={cursor.x} cy={cursor.y} r={4 * sw} />

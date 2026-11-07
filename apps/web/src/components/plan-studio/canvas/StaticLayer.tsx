@@ -1,7 +1,7 @@
 'use client';
 
 import type { PlanScene, PlanWall } from '@tatva/contracts';
-import { interiorPoint, type PlanAnalysis, pointAt, wallBands } from '@tatva/design';
+import { interiorPoint, levelUnderlay, type PlanAnalysis, pointAt, wallBands } from '@tatva/design';
 import { memo, useEffect, useMemo } from 'react';
 import { area, len, type Units } from '../format';
 import styles from '../studio.module.css';
@@ -89,20 +89,22 @@ const PlanShapes = memo(function PlanShapes({
   useEffect(() => {
     canvasRenderCounts.shapes++;
   });
+  // DS-006: the plan image lives on a level; the editor shows the lowest level.
+  const underlay = levelUnderlay(plan);
   const bands = useMemo(() => wallBands(plan, analysis), [plan, analysis]);
   // One look-up table instead of a search per wall (was quadratic in the wall count).
   const wallById = useMemo(() => new Map(plan.walls.map((w) => [w.id, w])), [plan.walls]);
   return (
     <>
-      {underlayUrl && plan.underlay ? (
+      {underlayUrl && underlay ? (
         <image
           className={styles.underlay}
           href={underlayUrl}
           x={0}
           y={0}
-          width={plan.underlay.width_px * plan.underlay.mm_per_px}
-          height={plan.underlay.height_px * plan.underlay.mm_per_px}
-          opacity={plan.underlay.opacity}
+          width={underlay.width_px * underlay.mm_per_px}
+          height={underlay.height_px * underlay.mm_per_px}
+          opacity={underlay.opacity}
           preserveAspectRatio="none"
         />
       ) : null}
