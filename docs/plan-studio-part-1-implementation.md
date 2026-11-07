@@ -1,0 +1,35 @@
+# Plan Studio Part 1 (PS-1): implementation record
+
+Branch `track-b/ps1-plan-studio`, cut from main `ab67c2d` (6 Nov 2026). Plan and research: `TATVA-DOCS/32-AI-DESIGN-STUDIO/` (01 Maket report, 02 audit, 03 specification, 04 build report, 05 review). Decisions D-PS-01 to D-PS-23 in `decision-log.md`.
+
+## What it adds
+
+- **Contracts** `packages/contracts/src/plan.ts`: `PlanScene` (`plan-1`), provenance, brief, findings, status steps, plan API shapes, `PlanLimitsSetting`. Contracts version is set at merge (next free 0.53.0 after TB-10, if TB-10 merges first).
+- **Engine** `packages/design/src/plan/`: `analyse` (room tracing), `commands` (plus history), `validate` (checks and ladder), `generate`, `language` (brief reader, edit grammar, preview), `outputs` (quantities, SVG, DXF, 3D boxes), `detect` (wall finder), `india` (room table, door and window values, materials, Vastu preferences), `model` (provenance, blank plan, server normalisation). Exported from `@tatva/design`.
+- **Web** `apps/web/src/app/site/studio/plan/page.tsx` and `apps/web/src/components/plan-studio/`: the editor. New dependencies in `apps/web`: `three` 0.187.0, `@types/three`, `pdfjs-dist` 5.4.394, `@tatva/design`; `@tatva/design` added to `transpilePackages`.
+- **API** `apps/api/src/modules/plans/`: `GET /api/v1/plans/status`, `GET /plans`, `POST /plans`, `GET /plans/:id`, `PUT /plans/:id`, `DELETE /plans/:id`, `POST /plans/generate`. Settings keys `planFeatures`, `planLimits`.
+- **Database** `0039_home_plans.sql`, seed `031_plan_studio_settings.sql`, `schema.ts` tables, migrator test lists 0039 and 77 settings.
+- **Worker** account deletion removes `home_plans` (versions cascade); deletion diff seeds them.
+
+## Switches
+
+| Switch | Default | Effect |
+|---|---|---|
+| `PLAN_STUDIO` (web server env) | unset (off) | `/studio/plan` answers 404 unless `on` |
+| `features.plan_studio` (setting, seed 031) | off | Every `/plans` route but `status` answers 404 |
+
+## Run it locally
+
+```
+cd apps/web && PUBLIC_HOST=localhost:3100 ADMIN_HOST=admin.localhost:3100 APP_ENV=local PLAN_STUDIO=on npx next dev --port 3100
+```
+
+Then open `http://localhost:3100/studio/plan`. Build `packages/contracts` and `packages/design` first (`pnpm build` in each) because the web app reads their `dist`.
+
+## Tests
+
+`packages/design/src/plan/plan.test.ts` (27), `apps/web/src/components/plan-studio/plan-studio.test.tsx` (5), `apps/api/test/plans.e2e.test.ts` (6), `apps/worker/test/deletion-diff.test.ts` (updated), `packages/db/src/migrator.test.ts` (updated).
+
+## Not in this Part
+
+Web sign-in, saving the editor to the API, sharing, room hand-off, a review flow, a hosted language model, AI renders, multi-floor, phone viewer. See `TATVA-DOCS/32-AI-DESIGN-STUDIO/04-BUILD-REPORT.md` §5 and §6.

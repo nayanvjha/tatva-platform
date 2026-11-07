@@ -811,3 +811,22 @@ at merge. No existing response shape changes (D-FO-06).
   is unchanged.
 - Error codes `PRO_TOOLS_UNAVAILABLE` (422, `details.reason`), `PRO_DOCUMENT_NOT_FOUND` (404),
   `PRO_DOCUMENT_LOCKED` (409), `PRO_DOCUMENT_INCOMPLETE` (422, `details.gaps`).
+
+## 0.56.0 (7 November 2026, Plan Studio Part 1, PS-1 via DS-002; version set at merge)
+
+- New `plan.ts`: the whole-home plan model `PlanScene` (`plan-1`) with `PlanId`, `PlanSource`,
+  `Provenance`, `PlanLength`, `PlanNode`, `WallKind`, `PlanWall`, `PlanOpeningKind`, `PlanSwing`,
+  `PlanOpening`, `PlanRoom`, `Facing`, `HomeKind`, `BudgetBand`, `PlanPriority`, `PlanBrief`,
+  `PlanUnderlay`, `PlanReview` and `PlanLimits` (400 walls, 800 nodes, 200 openings, 100 rooms);
+  checks `PlanFindingSeverity`, `PlanRuleBasis`, `PlanFinding`, `PlanStatusStep`; API shapes
+  `PlanSummary`, `PlanList`, `PlanDetail`, `CreatePlan`, `SavePlan`, `GeneratePlanRequest`,
+  `PlanVariant`, `GeneratePlanResult`, `PlanStatus`, `PlanLimitsSetting`.
+- Routes `GET /plans/status` (optional session), `GET` and `POST /plans`, `POST /plans/generate`,
+  `GET`, `PUT` and `DELETE /plans/{id}`, behind `features.plan_studio` (off). They are not yet
+  registered in the OpenAPI document; the regenerated document is unchanged.
+- No change to any existing shape.
+- Merge choices (DS-002, for DS-004 to record as D-DS rows): PS-1's `M18_HOME_PLAN_TABLES` in
+  `packages/db/src/schema.ts` is renamed `M20_HOME_PLAN_TABLES` (main already uses M18 and M19);
+  the settings count after the merge is 77, measured by the migrator test (seeds 029 and 030 add no
+  keys; seed 031 adds `features.plan_studio` and `limits.plans`); the version is 0.56.0, the next
+  free minor in `RESERVATIONS.md`.

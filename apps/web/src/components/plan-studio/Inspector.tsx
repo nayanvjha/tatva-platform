@@ -1,0 +1,600 @@
+'use client';
+
+import {
+  type Facing,
+  type PlanFinding,
+  type PlanScene,
+  type PlanSource,
+  RoomType,
+} from '@tatva/contracts';
+import {
+  PLAN_MATERIALS,
+  type PlanAnalysis,
+  type PlanCommand,
+  parseLength,
+  stateOfSource,
+} from '@tatva/design';
+import { useState } from 'react';
+import type { Selection } from './Canvas2D';
+import { area, len, lenBoth, SOURCE_HELP, SOURCE_LABEL, type Units } from './format';
+import styles from './studio.module.css';
+
+const ROOM_TYPE_LABEL: Record<RoomType, string> = {
+  living: 'Living room',
+  bedroom: 'Bedroom',
+  master_bedroom: 'Master bedroom',
+  kids_bedroom: "Children's bedroom",
+  kitchen: 'Kitchen',
+  dining: 'Dining',
+  bathroom: 'Bathroom',
+  balcony: 'Balcony',
+  study: 'Study',
+  pooja: 'Pooja',
+  foyer: 'Foyer',
+  utility: 'Utility',
+  other: 'Other (passage, store)',
+};
+
+/** A length field that accepts mm, cm, m, ft and in ("3.6 m", "11 ft 10 in") and applies on Enter
+ * or when it loses focus. */
+function LengthField({
+  label,
+  mm,
+  onCommit,
+  min = 1,
+}: {
+  label: string;
+  mm: number;
+  onCommit: (v: number) => void;
+  min?: number;
+}) {
+  const [text, setText] = useState(String(mm));
+  const [bad, setBad] = useState(false);
+  const [prev, setPrev] = useState(mm);
+  if (prev !== mm) {
+    // The plan changed underneath (undo, a drag): show the new value.
+    setPrev(mm);
+    setText(String(Math.round(mm)));
+  }
+  const commit = () => {
+    const v = parseLength(text);
+    if (v === null || v < min) {
+      setBad(true);
+      return;
+    }
+    setBad(false);
+    if (v !== Math.round(mm)) onCommit(v);
+  };
+  return (
+    <label className={styles.field}>
+      <span>{label}</span>
+      <input
+        className={`${styles.input} ${bad ? styles.inputError : ''}`}
+        value={text}
+        inputMode="decimal"
+        aria-invalid={bad}
+        onChange={(e) => setText(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => e.key === 'Enter' && commit()}
+      />
+      {bad ? (
+        <span className={styles.error}>Type a length such as 3600, 3.6 m or 11 ft 10 in.</span>
+      ) : null}
+    </label>
+  );
+}
+
+function Provenance({ source }: { source: PlanSource }) {
+  const state = stateOfSource(source);
+  return (
+    <span className={styles.prov} title={SOURCE_HELP[source]}>
+      <span className={`${styles.dot} ${styles[`dot_${state}`] ?? ''}`} aria-hidden="true" />
+      {SOURCE_LABEL[source]}
+    </span>
+  );
+}
+
+export function Inspector({
+  plan,
+  analysis,
+  selection,
+  findings,
+  units,
+  run,
+  onSelect,
+}: {
+  plan: PlanScene;
+  analysis: PlanAnalysis;
+  selection: Selection;
+  findings: PlanFinding[];
+  units: Units;
+  run: (c: PlanCommand | PlanCommand[]) => void;
+  onSelect: (s: Selection) => void;
+}) {
+  const mine = (id: string) => findings.filter((f) => f.element_ids.includes(id));
+  const findingList = (id: string) =>
+    mine(id).length ? (
+      <ul className={styles.list}>
+        {mine(id).map((f, i) => (
+          <li
+            key={i}
+            className={`${styles.finding} ${f.severity === 'error' ? styles.sevError : f.severity === 'warning' ? styles.sevWarning : styles.sevInfo}`}
+          >
+            {f.message}
+          </li>
+        ))}
+      </ul>
+    ) : (
+      <p className={styles.caption}>No findings here.</p>
+    );
+
+  if (selection?.kind === 'room') {
+    const g = analysis.rooms.find((r) => r.room.id === selection.id);
+    if (!g) return <p className={styles.muted}>That room is gone.</p>;
+    const room = g.room;
+    return (
+      <div className={styles.panel}>
+        <h2 className={styles.h2}>Room</h2>
+        <label className={styles.field}>
+          <span>Name</span>
+          <input
+            className={styles.input}
+            defaultValue={room.name}
+            key={room.id + room.name}
+            maxLength={40}
+            onBlur={(e) =>
+              e.target.value.trim() &&
+              e.target.value !== room.name &&
+              run({ type: 'update_room', id: room.id, name: e.target.value })
+            }
+          />
+        </label>
+        <label className={styles.field}>
+          <span>Type</span>
+          <select
+            className={styles.select}
+            value={room.type}
+            onChange={(e) =>
+              run({ type: 'update_room', id: room.id, room_type: e.target.value as RoomType })
+            }
+          >
+            {RoomType.options.map((t) => (
+              <option key={t} value={t}>
+                {ROOM_TYPE_LABEL[t]}
+              </option>
+            ))}
+          </select>
+        </label>
+        {g.polygon ? (
+          <table className={styles.table}>
+            <tbody>
+              <tr>
+                <th scope="row">Inside the walls</th>
+                <td className={styles.num}>{area(g.net_area_mm2, units)}</td>
+              </tr>
+              <tr>
+                <th scope="row">To wall centres</th>
+                <td className={styles.num}>{area(g.area_mm2, units)}</td>
+              </tr>
+              <tr>
+                <th scope="row">Least width</th>
+                <td className={styles.num}>{len(g.least_width_mm, units)}</td>
+              </tr>
+            </tbody>
+          </table>
+        ) : (
+          <p className={styles.error}>Not closed by walls yet. Draw the missing wall.</p>
+        )}
+        <p className={styles.caption}>
+          Areas are approximate: centre lines less half of each wall.
+        </p>
+        {g.rectangle ? <RoomStretch roomId={room.id} units={units} run={run} /> : null}
+        <h3 className={styles.h3}>Checks</h3>
+        {findingList(room.id)}
+        <button
+          type="button"
+          className={`${styles.btn} ${styles.unavailable}`}
+          aria-disabled="true"
+          title="Needs web sign-in and the room designer on the web (next Part)"
+        >
+          Open in room designer (not available yet)
+        </button>
+        <p className={styles.caption}>
+          The phone room designer takes one room at a time; the hand-off from this plan needs web
+          sign-in first.
+        </p>
+        <button
+          type="button"
+          className={styles.btnGhost}
+          onClick={() => {
+            run({ type: 'remove_room', id: room.id });
+            onSelect(null);
+          }}
+        >
+          Remove room label
+        </button>
+      </div>
+    );
+  }
+
+  if (selection?.kind === 'wall') {
+    const w = plan.walls.find((x) => x.id === selection.id);
+    const g = w && analysis.walls.get(w.id);
+    if (!w || !g) return <p className={styles.muted}>That wall is gone.</p>;
+    return (
+      <div className={styles.panel}>
+        <h2 className={styles.h2}>Wall</h2>
+        <LengthField
+          label="Length (moves the far end)"
+          mm={g.length_mm}
+          min={100}
+          onCommit={(v) =>
+            run({ type: 'set_wall_length', id: w.id, length_mm: v, keep: 'a', source: 'user' })
+          }
+        />
+        <p className={styles.caption}>{lenBoth(g.length_mm)}</p>
+        <div className={styles.field}>
+          <span>Where this length came from</span>
+          <Provenance source={w.length.source} />
+          <span
+            className={styles.caption}
+          >{`Plus or minus ${w.length.uncertainty_mm.toLocaleString('en-IN')} mm${w.length.confidence !== null ? `, confidence ${Math.round(w.length.confidence * 100)}%` : ''}`}</span>
+        </div>
+        {w.length.source === 'extracted' || w.length.source === 'ai_estimate' ? (
+          <button
+            type="button"
+            className={styles.btnPrimary}
+            onClick={() =>
+              run(
+                w.length.source === 'extracted'
+                  ? { type: 'confirm_extracted', ids: [w.id] }
+                  : { type: 'set_wall_source', ids: [w.id], source: 'user' },
+              )
+            }
+          >
+            I have checked this wall
+          </button>
+        ) : null}
+        <label className={styles.field}>
+          <span>Change the source</span>
+          <select
+            className={styles.select}
+            value={w.length.source}
+            onChange={(e) =>
+              run({ type: 'set_wall_source', ids: [w.id], source: e.target.value as PlanSource })
+            }
+          >
+            {(['user', 'calibrated', 'sensor', 'ai_estimate', 'extracted'] as PlanSource[]).map(
+              (s) => (
+                <option key={s} value={s}>
+                  {SOURCE_LABEL[s]}
+                </option>
+              ),
+            )}
+            <option value="site_verified" disabled>
+              Verified on site (needs a named site visit)
+            </option>
+          </select>
+        </label>
+        <LengthField
+          label="Thickness"
+          mm={w.thickness_mm}
+          min={50}
+          onCommit={(v) => run({ type: 'set_wall', id: w.id, thickness_mm: v })}
+        />
+        <label className={styles.field}>
+          <span>Kind</span>
+          <select
+            className={styles.select}
+            value={w.kind}
+            onChange={(e) =>
+              run({ type: 'set_wall', id: w.id, kind: e.target.value as 'exterior' | 'interior' })
+            }
+          >
+            <option value="exterior">Outer wall</option>
+            <option value="interior">Inner wall</option>
+          </select>
+        </label>
+        <div className={styles.row}>
+          <button
+            type="button"
+            className={styles.btn}
+            onClick={() =>
+              run({ type: 'split_wall', id: w.id, at_mm: Math.round(g.length_mm / 2) })
+            }
+            disabled={g.length_mm < 300}
+          >
+            Split in the middle
+          </button>
+          <button
+            type="button"
+            className={styles.btn}
+            onClick={() => {
+              run({ type: 'remove_wall', id: w.id });
+              onSelect(null);
+            }}
+          >
+            Delete wall
+          </button>
+        </div>
+        <p className={styles.caption}>
+          Drag the wall to move it square to itself; drag the round handles to move a corner.
+        </p>
+        <h3 className={styles.h3}>Checks</h3>
+        {findingList(w.id)}
+      </div>
+    );
+  }
+
+  if (selection?.kind === 'opening') {
+    const o = plan.openings.find((x) => x.id === selection.id);
+    if (!o) return <p className={styles.muted}>That opening is gone.</p>;
+    const patch = (p: Partial<typeof o>) => run({ type: 'update_opening', id: o.id, patch: p });
+    return (
+      <div className={styles.panel}>
+        <h2 className={styles.h2}>
+          {o.kind === 'door' ? 'Door' : o.kind === 'window' ? 'Window' : 'Opening'}
+        </h2>
+        <label className={styles.field}>
+          <span>Kind</span>
+          <select
+            className={styles.select}
+            value={o.kind}
+            onChange={(e) =>
+              patch({
+                kind: e.target.value as typeof o.kind,
+                sill_mm: e.target.value === 'window' ? 900 : 0,
+                swing: e.target.value === 'door' ? 'left' : 'none',
+              })
+            }
+          >
+            <option value="door">Door</option>
+            <option value="window">Window</option>
+            <option value="opening">Opening (no door)</option>
+          </select>
+        </label>
+        <div className={styles.grid2}>
+          <LengthField
+            label="Width"
+            mm={o.width_mm}
+            min={300}
+            onCommit={(v) => patch({ width_mm: v })}
+          />
+          <LengthField
+            label="Height"
+            mm={o.height_mm}
+            min={300}
+            onCommit={(v) => patch({ height_mm: v })}
+          />
+        </div>
+        {o.kind === 'window' ? (
+          <LengthField
+            label="Sill height"
+            mm={o.sill_mm}
+            min={0}
+            onCommit={(v) => patch({ sill_mm: v })}
+          />
+        ) : null}
+        <LengthField
+          label="Centre from wall start"
+          mm={o.offset_mm}
+          min={0}
+          onCommit={(v) => patch({ offset_mm: v })}
+        />
+        {o.kind === 'door' ? (
+          <>
+            <label className={styles.field}>
+              <span>Opens</span>
+              <select
+                className={styles.select}
+                value={o.swing}
+                onChange={(e) => patch({ swing: e.target.value as typeof o.swing })}
+              >
+                <option value="left">Hinged, hinge at the start</option>
+                <option value="right">Hinged, hinge at the end</option>
+                <option value="sliding">Sliding</option>
+              </select>
+            </label>
+            <button
+              type="button"
+              className={styles.btn}
+              onClick={() => patch({ side: o.side === 1 ? -1 : 1 })}
+            >
+              Open to the other side
+            </button>
+          </>
+        ) : null}
+        <Provenance source={o.provenance.source} />
+        <button
+          type="button"
+          className={styles.btnGhost}
+          onClick={() => {
+            run({ type: 'remove_opening', id: o.id });
+            onSelect(null);
+          }}
+        >
+          Delete
+        </button>
+        <p className={styles.caption}>Drag it along its wall to move it.</p>
+        <h3 className={styles.h3}>Checks</h3>
+        {findingList(o.id)}
+      </div>
+    );
+  }
+
+  // Nothing selected: the plan.
+  return (
+    <div className={styles.panel}>
+      <h2 className={styles.h2}>Plan</h2>
+      <div className={styles.grid2}>
+        <LengthField
+          label="Plot width"
+          mm={plan.plot?.width.value_mm ?? 0}
+          min={1_000}
+          onCommit={(v) =>
+            run({
+              type: 'set_plot',
+              width_mm: v,
+              depth_mm: plan.plot?.depth.value_mm ?? v,
+              source: 'user',
+            })
+          }
+        />
+        <LengthField
+          label="Plot depth"
+          mm={plan.plot?.depth.value_mm ?? 0}
+          min={1_000}
+          onCommit={(v) =>
+            run({
+              type: 'set_plot',
+              width_mm: plan.plot?.width.value_mm ?? v,
+              depth_mm: v,
+              source: 'user',
+            })
+          }
+        />
+      </div>
+      {plan.plot ? (
+        <Provenance source={plan.plot.width.provenance.source} />
+      ) : (
+        <p className={styles.caption}>No plot set. Type a width and depth to show it.</p>
+      )}
+      <label className={styles.field}>
+        <span>The entrance side (top of the plan) faces</span>
+        <select
+          className={styles.select}
+          value={plan.facing ?? ''}
+          onChange={(e) =>
+            run({ type: 'set_facing', facing: (e.target.value || null) as Facing | null })
+          }
+        >
+          <option value="">I do not know</option>
+          <option value="north">North</option>
+          <option value="east">East</option>
+          <option value="south">South</option>
+          <option value="west">West</option>
+        </select>
+      </label>
+      <p className={styles.caption}>Tatva never guesses which way a home faces.</p>
+      <LengthField
+        label="Wall height"
+        mm={plan.wall_height.value_mm}
+        min={2_000}
+        onCommit={(v) => run({ type: 'set_wall_height', value_mm: v, source: 'user' })}
+      />
+      <h3 className={styles.h3}>Style (3D)</h3>
+      <p className={styles.caption}>Finishes change the look only; no size moves.</p>
+      <label className={styles.field}>
+        <span>Floors</span>
+        <select
+          className={styles.select}
+          value={plan.style.floor}
+          onChange={(e) => run({ type: 'set_style', floor: e.target.value })}
+        >
+          {PLAN_MATERIALS.filter((m) => m.surface === 'floor').map((m) => (
+            <option key={m.id} value={m.id}>
+              {m.label}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className={styles.field}>
+        <span>Walls</span>
+        <select
+          className={styles.select}
+          value={plan.style.wall}
+          onChange={(e) => run({ type: 'set_style', wall: e.target.value })}
+        >
+          {PLAN_MATERIALS.filter((m) => m.surface === 'wall').map((m) => (
+            <option key={m.id} value={m.id}>
+              {m.label}
+            </option>
+          ))}
+        </select>
+      </label>
+      <p className={styles.caption}>Material colours are demo swatches, not products or prices.</p>
+      {plan.underlay ? (
+        <>
+          <h3 className={styles.h3}>Uploaded plan</h3>
+          <p
+            className={styles.caption}
+          >{`${plan.underlay.file_name}. ${plan.underlay.calibrated ? 'Scaled from a length you typed.' : 'Not scaled yet: use Calibrate.'}`}</p>
+          <label className={styles.field}>
+            <span>Image strength</span>
+            <input
+              type="range"
+              min={0}
+              max={1}
+              step={0.05}
+              value={plan.underlay.opacity}
+              onChange={(e) =>
+                run({
+                  type: 'set_underlay',
+                  underlay: { ...plan.underlay!, opacity: Number(e.target.value) },
+                })
+              }
+            />
+          </label>
+        </>
+      ) : null}
+      <h3 className={styles.h3}>Totals</h3>
+      <p
+        className={styles.muted}
+      >{`${plan.walls.length} walls, ${plan.rooms.length} rooms, ${plan.openings.length} doors and windows.`}</p>
+    </div>
+  );
+}
+
+function RoomStretch({
+  roomId,
+  units,
+  run,
+}: {
+  roomId: string;
+  units: Units;
+  run: (c: PlanCommand) => void;
+}) {
+  const [side, setSide] = useState<'north' | 'east' | 'south' | 'west'>('east');
+  const [text, setText] = useState(units === 'metric' ? '300' : '1 ft');
+  const [bad, setBad] = useState(false);
+  const go = (sign: 1 | -1) => {
+    const v = parseLength(text);
+    if (!v) {
+      setBad(true);
+      return;
+    }
+    setBad(false);
+    run({ type: 'move_room_side', id: roomId, side, delta_mm: sign * v });
+  };
+  return (
+    <div className={styles.field}>
+      <span>Stretch a side (neighbours on that side give or take)</span>
+      <div className={styles.row}>
+        <select
+          className={styles.select}
+          value={side}
+          onChange={(e) => setSide(e.target.value as typeof side)}
+          aria-label="Side"
+        >
+          <option value="north">Top</option>
+          <option value="east">Right</option>
+          <option value="south">Bottom</option>
+          <option value="west">Left</option>
+        </select>
+        <input
+          className={`${styles.input} ${bad ? styles.inputError : ''}`}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          aria-label="By how much"
+          size={6}
+        />
+        <button type="button" className={styles.btn} onClick={() => go(1)} aria-label="Grow">
+          +
+        </button>
+        <button type="button" className={styles.btn} onClick={() => go(-1)} aria-label="Shrink">
+          −
+        </button>
+      </div>
+    </div>
+  );
+}

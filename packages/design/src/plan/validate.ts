@@ -1,0 +1,393 @@
+import type { PlanFinding, PlanScene, PlanStatusStep } from '@tatva/contracts';
+import { ROOM_MINIMUMS } from '../rules';
+import { analysePlan, type PlanAnalysis } from './analyse';
+import {
+  DOOR_SOURCE,
+  DOOR_WIDTH,
+  isHabitable,
+  VASTU_PREFERENCES,
+  VASTU_SOURCE,
+  WINDOW_FLOOR_RATIO,
+  WINDOW_SOURCE,
+} from './india';
+
+/**
+ * Plan checks (spec §7.1). Deterministic, with a rule id, a basis and a source on every finding.
+ * Regulation findings are "flag for professional review", never a certificate. Vastu findings
+ * are preferences and only appear when the person turned Vastu on and set the facing.
+ */
+
+export const PLAN_RULES_VERSION = 'plan-rules-2026.11-v1';
+const END_CLEARANCE_MM = 50;
+const m2 = (mm2: number) => (mm2 / 1_000_000).toLocaleString('en-IN', { maximumFractionDigits: 1 });
+const mm = (v: number) => Math.round(v).toLocaleString('en-IN');
+
+export function validatePlan(
+  plan: PlanScene,
+  analysis: PlanAnalysis = analysePlan(plan),
+): PlanFinding[] {
+  const out: PlanFinding[] = [];
+  const f = (x: PlanFinding) => out.push(x);
+
+  // PL-GEO-01: rooms closed by walls; two labels in one room.
+  const faceOwner = new Map<number, string>();
+  for (const g of analysis.rooms) {
+    if (g.face === null) {
+      f({
+        rule_id: 'PL-GEO-01',
+        severity: 'error',
+        basis: 'geometric',
+        message: `${g.room.name} is not closed by walls (or shares a closed area with another room).`,
+        element_ids: [g.room.id],
+        source: null,
+      });
+    } else faceOwner.set(g.face, g.room.id);
+  }
+  // PL-GEO-02: walls on top of each other.
+  for (const [a, b] of analysis.overlaps) {
+    f({
+      rule_id: 'PL-GEO-02',
+      severity: 'error',
+      basis: 'geometric',
+      message: 'Two walls lie on top of each other.',
+      element_ids: [a, b],
+      source: null,
+    });
+  }
+  // PL-GEO-03: openings fit their wall and do not overlap.
+  for (const o of analysis.openings) {
+    if (!o.wall) continue;
+    const half = o.opening.width_mm / 2;
+    if (
+      o.opening.offset_mm - half < END_CLEARANCE_MM ||
+      o.opening.offset_mm + half > o.wall.length_mm - END_CLEARANCE_MM
+    ) {
+      f({
+        rule_id: 'PL-GEO-03',
+        severity: 'error',
+        basis: 'geometric',
+        message: `The ${o.opening.kind} does not fit on its wall (it needs ${END_CLEARANCE_MM} mm clear at each end).`,
+        element_ids: [o.opening.id],
+        source: null,
+      });
+    }
+  }
+  const byWall = new Map<string, typeof analysis.openings>();
+  for (const o of analysis.openings)
+    byWall.set(o.opening.wall_id, [...(byWall.get(o.opening.wall_id) ?? []), o]);
+  for (const list of byWall.values()) {
+    const s = [...list].sort((a, b) => a.opening.offset_mm - b.opening.offset_mm);
+    for (let i = 0; i + 1 < s.length; i++) {
+      const a = s[i]!.opening;
+      const b = s[i + 1]!.opening;
+      if (a.offset_mm + a.width_mm / 2 > b.offset_mm - b.width_mm / 2) {
+        f({
+          rule_id: 'PL-GEO-03',
+          severity: 'error',
+          basis: 'geometric',
+          message: 'Two openings overlap on one wall.',
+          element_ids: [a.id, b.id],
+          source: null,
+        });
+      }
+    }
+  }
+  // PL-GEO-04: every room reachable through doors or openings from a room with an outside door.
+  const passable = analysis.openings.filter((o) => o.opening.kind !== 'window' && o.wall);
+  const adj = new Map<string, Set<string>>();
+  const entries = new Set<string>();
+  for (const o of passable) {
+    const [l, r] = o.sides;
+    const edge = analysis.edges.find(
+      (e) =>
+        e.wall_id === o.opening.wall_id &&
+        e.t0 <= o.opening.offset_mm &&
+        o.opening.offset_mm <= e.t1,
+    );
+    const outside = edge ? edge.faces.includes(-1) : false;
+    if (l && r) {
+      adj.set(l, (adj.get(l) ?? new Set()).add(r));
+      adj.set(r, (adj.get(r) ?? new Set()).add(l));
+    } else if (outside && (l || r)) entries.add((l ?? r)!);
+  }
+  const closedRooms = analysis.rooms.filter((g) => g.face !== null);
+  if (closedRooms.length > 0) {
+    if (entries.size === 0) {
+      f({
+        rule_id: 'PL-GEO-04',
+        severity: 'warning',
+        basis: 'geometric',
+        message: 'No door to the outside yet.',
+        element_ids: [],
+        source: null,
+      });
+    } else {
+      const seen = new Set<string>(entries);
+      const queue = [...entries];
+      while (queue.length) {
+        const x = queue.shift()!;
+        for (const y of adj.get(x) ?? [])
+          if (!seen.has(y)) {
+            seen.add(y);
+            queue.push(y);
+          }
+      }
+      for (const g of closedRooms) {
+        if (!seen.has(g.room.id)) {
+          f({
+            rule_id: 'PL-GEO-04',
+            severity: 'warning',
+            basis: 'geometric',
+            message: `${g.room.name} cannot be reached through a door from the entrance.`,
+            element_ids: [g.room.id],
+            source: null,
+          });
+        }
+      }
+    }
+  }
+  // PL-GEO-05: inside the plot.
+  if (plan.plot && plan.nodes.length) {
+    const W = plan.plot.width.value_mm;
+    const D = plan.plot.depth.value_mm;
+    const out5 = plan.nodes.filter(
+      (n) => n.x_mm < -2 || n.y_mm < -2 || n.x_mm > W + 2 || n.y_mm > D + 2,
+    );
+    if (out5.length) {
+      f({
+        rule_id: 'PL-GEO-05',
+        severity: 'warning',
+        basis: 'geometric',
+        message: `Walls go outside the ${mm(W)} by ${mm(D)} mm plot.`,
+        element_ids: out5.map((n) => n.id),
+        source: null,
+      });
+    }
+  }
+  // RM-01/02/04: room minimums (HBC 2017 7.4, reused from rules.ts).
+  for (const g of closedRooms) {
+    const rule = ROOM_MINIMUMS[g.room.type];
+    if (!rule) continue;
+    const small = g.net_area_mm2 < rule.min_area_mm2;
+    const narrow = g.least_width_mm < rule.min_width_mm;
+    if (small || narrow) {
+      const parts: string[] = [];
+      if (small)
+        parts.push(
+          `about ${m2(g.net_area_mm2)} m² inside the walls, under ${m2(rule.min_area_mm2)} m²`,
+        );
+      if (narrow)
+        parts.push(
+          `least width about ${mm(g.least_width_mm)} mm, under ${mm(rule.min_width_mm)} mm`,
+        );
+      f({
+        rule_id: rule.id,
+        severity: 'warning',
+        basis: 'regulation',
+        message: `${g.room.name}: ${parts.join('; ')}. Flag for professional review.`,
+        element_ids: [g.room.id],
+        source: rule.source,
+      });
+    }
+  }
+  // PL-DOOR-01: door clear widths.
+  for (const o of analysis.openings) {
+    if (o.opening.kind !== 'door') continue;
+    const rooms = o.sides
+      .filter(Boolean)
+      .map((id) => plan.rooms.find((r) => r.id === id)!)
+      .filter(Boolean);
+    const needHabitable = rooms.some((r) => isHabitable(r.type));
+    const allWet = rooms.length > 0 && rooms.every((r) => !isHabitable(r.type));
+    const need = needHabitable && !allWet ? DOOR_WIDTH.habitable : DOOR_WIDTH.wet;
+    if (o.opening.width_mm < need) {
+      f({
+        rule_id: 'PL-DOOR-01',
+        severity: 'warning',
+        basis: 'regulation',
+        message: `Door ${mm(o.opening.width_mm)} mm wide, under ${mm(need)} mm. Flag for professional review.`,
+        element_ids: [o.opening.id],
+        source: DOOR_SOURCE,
+      });
+    }
+  }
+  // PL-WIN-01: window area at least 1/8 of floor in habitable rooms and kitchens.
+  for (const g of closedRooms) {
+    if (!(isHabitable(g.room.type) || g.room.type === 'kitchen')) continue;
+    const area = analysis.openings
+      .filter((o) => o.opening.kind === 'window' && o.sides.includes(g.room.id))
+      .reduce((s, o) => s + o.opening.width_mm * o.opening.height_mm, 0);
+    const need = g.net_area_mm2 * WINDOW_FLOOR_RATIO;
+    if (area < need) {
+      f({
+        rule_id: 'PL-WIN-01',
+        severity: 'warning',
+        basis: 'regulation',
+        message: `${g.room.name}: window area ${m2(area)} m², under one eighth of the floor (${m2(need)} m²). Flag for professional review.`,
+        element_ids: [g.room.id],
+        source: WINDOW_SOURCE,
+      });
+    }
+  }
+  // PL-MEAS-01: estimated or extracted lengths.
+  const weak = plan.walls.filter(
+    (w) => w.length.source === 'ai_estimate' || w.length.source === 'extracted',
+  );
+  if (weak.length) {
+    f({
+      rule_id: 'PL-MEAS-01',
+      severity: 'info',
+      basis: 'geometric',
+      message: `${weak.length} wall length${weak.length === 1 ? '' : 's'} rest on an AI estimate or the wall finder. Confirm them before anything is built.`,
+      element_ids: weak.map((w) => w.id),
+      source: null,
+    });
+  }
+  // PL-VASTU: preferences only.
+  if (plan.brief?.vastu && plan.facing && closedRooms.length) {
+    const xs = plan.nodes.map((n) => n.x_mm);
+    const ys = plan.nodes.map((n) => n.y_mm);
+    const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+    for (const pref of VASTU_PREFERENCES) {
+      for (const g of closedRooms.filter((r) => pref.types.includes(r.room.type))) {
+        const zone = compassZone(
+          plan.facing,
+          (g.room.anchor.x_mm - x0) / Math.max(1, x1 - x0),
+          (g.room.anchor.y_mm - y0) / Math.max(1, y1 - y0),
+        );
+        if (zone !== pref.zone) {
+          f({
+            rule_id: pref.id,
+            severity: 'info',
+            basis: 'preference',
+            message: `Vastu preference: ${pref.text}. ${g.room.name} is in the ${ZONE_NAME[zone]}.`,
+            element_ids: [g.room.id],
+            source: VASTU_SOURCE,
+          });
+        }
+      }
+    }
+  }
+  return out;
+}
+
+const ZONE_NAME = {
+  ne: 'north-east',
+  se: 'south-east',
+  sw: 'south-west',
+  nw: 'north-west',
+} as const;
+
+/**
+ * The compass quarter of a point given as fractions across (u, left to right) and down (v, from
+ * the entrance side at the top). `facing` is the direction the entrance side (the top) faces.
+ */
+export function compassZone(
+  facing: NonNullable<PlanScene['facing']>,
+  u: number,
+  v: number,
+): 'ne' | 'se' | 'sw' | 'nw' {
+  // North on the plan (x right, y down), given which way the top faces; east is north turned a
+  // quarter clockwise on screen.
+  const north: Record<NonNullable<PlanScene['facing']>, [number, number]> = {
+    north: [0, -1],
+    east: [-1, 0],
+    south: [0, 1],
+    west: [1, 0],
+  };
+  const n = north[facing];
+  const e: [number, number] = [-n[1], n[0]];
+  const px = u - 0.5;
+  const py = v - 0.5;
+  const isNorth = px * n[0] + py * n[1] > 0;
+  const isEast = px * e[0] + py * e[1] > 0;
+  return isNorth ? (isEast ? 'ne' : 'nw') : isEast ? 'se' : 'sw';
+}
+
+export interface LadderStep {
+  step: PlanStatusStep;
+  reached: boolean;
+  reason: string;
+}
+
+/**
+ * The status ladder (spec §7.2, D-PS-06). Computed, never typed in; each step needs all the steps
+ * before it. `version` is the stored version the reviews must match (null on the device).
+ */
+export function statusLadder(
+  plan: PlanScene,
+  findings: PlanFinding[],
+  version: number | null,
+): LadderStep[] {
+  const errors = findings.filter((x) => x.severity === 'error').length;
+  const weak = plan.walls.some(
+    (w) => w.length.source === 'ai_estimate' || w.length.source === 'extracted',
+  );
+  const hasGeometry = plan.walls.length > 0;
+  const review = (step: string) =>
+    version !== null && plan.reviews.some((r) => r.step === step && r.version === version);
+  const allSite = hasGeometry && plan.walls.every((w) => w.length.source === 'site_verified');
+  const steps: LadderStep[] = [
+    {
+      step: 'ai_generated',
+      reached: plan.origin.kind === 'generated',
+      reason:
+        plan.origin.kind === 'generated'
+          ? 'Made by the Tatva generator from your brief.'
+          : 'Not generated: drawn, traced or uploaded by a person.',
+    },
+    {
+      step: 'user_edited',
+      reached: plan.origin.edited || plan.origin.kind !== 'generated',
+      reason:
+        plan.origin.edited || plan.origin.kind !== 'generated'
+          ? 'A person has shaped this plan.'
+          : 'Change anything to make this your plan.',
+    },
+    {
+      step: 'rule_checked',
+      reached: hasGeometry && errors === 0,
+      reason: !hasGeometry
+        ? 'Draw some walls first.'
+        : errors
+          ? `${errors} error${errors === 1 ? '' : 's'} to fix in Checks.`
+          : 'Checks ran on this version with no errors.',
+    },
+    {
+      step: 'geometry_validated',
+      reached: hasGeometry && errors === 0 && !weak,
+      reason: weak
+        ? 'Some lengths are AI estimates or from the wall finder: confirm or type them.'
+        : 'Every length was entered, traced on a scaled plan or measured.',
+    },
+    {
+      step: 'professionally_reviewed',
+      reached: review('professionally_reviewed'),
+      reason:
+        version === null
+          ? 'Needs the plan saved to your Tatva account and a named professional review.'
+          : 'A named professional review of this version.',
+    },
+    {
+      step: 'site_verified',
+      reached: review('site_verified') && allSite,
+      reason: 'Every wall measured on site by a named person.',
+    },
+    {
+      step: 'execution_approved',
+      reached: review('execution_approved'),
+      reason: 'Approved for execution by a named person. AI never sets this.',
+    },
+  ];
+  // Each step needs the ones before it (the first two are independent facts).
+  for (let i = 3; i < steps.length; i++) if (!steps[i - 1]!.reached) steps[i]!.reached = false;
+  if (!steps[2]!.reached) for (let i = 3; i < steps.length; i++) steps[i]!.reached = false;
+  return steps;
+}
+
+export function currentStatus(ladder: LadderStep[]): PlanStatusStep {
+  let last: PlanStatusStep = ladder[0]!.reached ? 'ai_generated' : 'user_edited';
+  if (ladder[1]!.reached) last = 'user_edited';
+  for (let i = 2; i < ladder.length; i++) if (ladder[i]!.reached) last = ladder[i]!.step;
+  return last;
+}

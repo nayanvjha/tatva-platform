@@ -173,6 +173,11 @@ async function seedEverything(): Promise<void> {
   // TB-9 (0036): removed with the project by cascade.
   await sql`INSERT INTO design_assistant_sessions (project_id, user_id, brief)
             VALUES (${project!.id}, ${erased}, '{}'::jsonb)`;
+  // PS-1 (0039): the person's home plans go whole, versions by cascade.
+  const [plan] = await sql<{ id: string }[]>`
+    INSERT INTO home_plans (owner_user_id, title, current_version) VALUES (${erased}, 'My flat', 1) RETURNING id`;
+  await sql`INSERT INTO home_plan_versions (plan_id, version, scene, findings, errors, warnings, status, created_by)
+            VALUES (${plan!.id}, 1, '{}'::jsonb, '[]'::jsonb, 0, 0, 'user_edited', ${erased})`;
   await sql`INSERT INTO ai_runs (user_id, capability, prompt_version, input_hash, consent_version, data_left_india)
             VALUES (${erased}, 'design_brief', 'v1', ${hex64()}, 'v1', false)`;
   await sql`INSERT INTO ai_usage (user_id, capability, period_start) VALUES (${erased}, 'design_brief', current_date)`;
