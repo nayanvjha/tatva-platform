@@ -23,6 +23,7 @@ import {
   EMPTY_SELECTION,
   dimensionGeom,
   layerState,
+  NOTE_TEXT_MAX,
   lockedMessage,
 } from '@tatva/design';
 import type { RoomSizePrefs } from './prefs';
@@ -501,6 +502,86 @@ export function Inspector({
         <p className={styles.caption}>Drag it along its wall to move it.</p>
         <h3 className={styles.h3}>Checks</h3>
         {findingList(o.id)}
+      </div>
+    );
+  }
+
+  if (selection?.kind === 'annotation') {
+    const n = plan.annotations.find((x) => x.id === selection.id);
+    if (!n) return <p className={styles.muted}>That note is gone.</p>;
+    const lock = layerState(plan, 'annotations');
+    const patch = (p: Extract<PlanCommand, { type: 'update_annotation' }>['patch']) =>
+      run({ type: 'update_annotation', id: n.id, patch: p });
+    const targetName = n.target_id
+      ? (plan.rooms.find((r) => r.id === n.target_id)?.name ??
+        (plan.walls.some((w) => w.id === n.target_id) ? 'a wall' : 'a door or window'))
+      : null;
+    return (
+      <div className={styles.panel}>
+        <h2 className={styles.h2}>Note</h2>
+        {lock.locked ? <p className={styles.caption}>{lockedMessage(lock.name)}</p> : null}
+        <label className={styles.field}>
+          <span>Text</span>
+          <input
+            className={styles.input}
+            defaultValue={n.text}
+            key={n.id + n.text}
+            maxLength={NOTE_TEXT_MAX}
+            onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
+            onBlur={(e) =>
+              e.target.value.trim() && e.target.value !== n.text && patch({ text: e.target.value })
+            }
+          />
+          <span className={styles.caption}>{`Plain text, up to ${NOTE_TEXT_MAX} characters.`}</span>
+        </label>
+        <div className={styles.grid2}>
+          <label className={styles.field}>
+            <span>Size</span>
+            <select
+              className={styles.select}
+              value={n.size}
+              onChange={(e) => patch({ size: e.target.value as typeof n.size })}
+            >
+              <option value="small">Small</option>
+              <option value="medium">Medium</option>
+              <option value="large">Large</option>
+            </select>
+          </label>
+          <label className={styles.field}>
+            <span>Turn</span>
+            <select
+              className={styles.select}
+              value={n.rotation_deg === 90 ? 90 : 0}
+              onChange={(e) => patch({ rotation_deg: Number(e.target.value) })}
+            >
+              <option value={0}>Level</option>
+              <option value={90}>Upright (90°)</option>
+            </select>
+          </label>
+        </div>
+        {targetName ? (
+          <>
+            <p className={styles.caption}>{`Attached to ${targetName}: it moves with it.`}</p>
+            <button type="button" className={styles.btn} onClick={() => patch({ target_id: null })}>
+              Detach
+            </button>
+          </>
+        ) : (
+          <p className={styles.caption}>
+            A free note. To attach one, add it with the Note tool on a room or wall.
+          </p>
+        )}
+        <p className={styles.caption}>Drag the note to move it; double-click to edit its text.</p>
+        <button
+          type="button"
+          className={styles.btnGhost}
+          onClick={() => {
+            run({ type: 'remove_annotation', id: n.id });
+            onSelect(null);
+          }}
+        >
+          Delete
+        </button>
       </div>
     );
   }

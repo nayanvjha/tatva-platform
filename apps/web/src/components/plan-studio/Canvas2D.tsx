@@ -1,6 +1,6 @@
 'use client';
 
-import type { PlanFinding, PlanScene } from '@tatva/contracts';
+import { type PlanFinding, PlanLimits, type PlanScene } from '@tatva/contracts';
 import {
   addToSelection,
   alignmentGuides,
@@ -9,6 +9,7 @@ import {
   layerState,
   lockedMessage,
   MIN_DIMENSION_MM,
+  NOTE_LIMIT_MESSAGE,
   offsetFor,
   applyPlanCommand,
   boxGuidePoints,
@@ -103,6 +104,12 @@ export interface CanvasProps {
   onMeasure?: (points: Pt[]) => void;
   /** Bumped to clear the measurement (after "Keep as dimension"). */
   measureClearKey?: number;
+  /** The note tool picked a point; `target` is the room, wall or opening under it (DS-029). */
+  onNoteAt?: (at: Pt, target: { kind: string; id: string } | null) => void;
+  /** A note was double-clicked. */
+  onEditNote?: (id: string) => void;
+  /** Where a note is being written, marked on the canvas. */
+  pendingNote?: Pt | null;
 }
 
 const NO_ROOM_SIZES: RoomSizes = { all: false, rooms: {} };
@@ -141,8 +148,8 @@ export function liveWarnings(next: PlanScene, added: PlanFinding[]): LiveWarning
 
 type Drag =
   | { kind: 'node' | 'opening' | 'wall'; id: string; start: Pt; moved: boolean }
-  /** DS-029: a dimension line dragged to a new offset. */
-  | { kind: 'dimension'; id: string; start: Pt; moved: boolean }
+  /** DS-029: a dimension line dragged to a new offset, or a note moved. */
+  | { kind: 'dimension' | 'annotation'; id: string; start: Pt; moved: boolean }
   | {
       kind: 'group';
       start: Pt;
@@ -607,6 +614,18 @@ export function Canvas2D(props: CanvasProps) {
           });
           scheduleLive();
         }
+      } else if (d.kind === 'annotation') {
+        const note = plan.annotations.find((x) => x.id === d.id);
+        if (note) {
+          const step = snapOn && !e.altKey ? gridMm : 10;
+          const dx = Math.round((raw.x - d.start.x) / step) * step;
+          const dy = Math.round((raw.y - d.start.y) / step) * step;
+          setDraft({
+            type: 'update_annotation',
+            id: note.id,
+            patch: { at: { x_mm: note.at.x_mm + dx, y_mm: note.at.y_mm + dy } },
+          });
+        }
       } else if (d.kind === 'dimension') {
         const dim = plan.dimensions.find((x) => x.id === d.id);
         const g = dim && dimensionGeom(plan, dim);
@@ -765,6 +784,32 @@ export function Canvas2D(props: CanvasProps) {
       setMeasure((m) => (e.shiftKey && m.length ? [...m, q] : m.length >= 2 ? [q] : [...m, q]));
       return;
     }
+    if (tool === 'note') {
+      const st = layerState(plan, 'annotations');
+      if (st.locked) {
+        props.onHint(lockedMessage(st.name));
+        return;
+      }
+      if (!st.visible) {
+        props.onHint('The notes layer is hidden. Show it in Layers to add notes.');
+        return;
+      }
+      if (plan.annotations.length >= PlanLimits.annotations) {
+        props.onHint(NOTE_LIMIT_MESSAGE);
+        return;
+      }
+      const t = e.target as Element;
+      const k = t.getAttribute('data-kind');
+      const tid = t.getAttribute('data-id');
+      const target =
+        tid && (k === 'room' || k === 'wall' || k === 'opening') ? { kind: k, id: tid } : null;
+      const step = snapOn && !e.altKey ? gridMm : 10;
+      props.onNoteAt?.(
+        { x: Math.round(raw.x / step) * step, y: Math.round(raw.y / step) * step },
+        target,
+      );
+      return;
+    }
     if (tool === 'dimension') {
       const st = layerState(plan, 'dimensions');
       if (st.locked) {
@@ -826,14 +871,14 @@ export function Canvas2D(props: CanvasProps) {
       capture();
       return;
     }
-    if (kind === 'dimension' && id) {
+    if ((kind === 'dimension' || kind === 'annotation') && id) {
       const item: SelectionItem = { kind, id };
       if (toggle) {
         props.onSelect(toggleSelection(selection, item));
         return;
       }
       props.onSelect(selectOne(item));
-      drag.current = { kind: 'dimension', id, start: raw, moved: false };
+      drag.current = { kind, id, start: raw, moved: false };
       capture();
       return;
     }
@@ -1045,9 +1090,13 @@ export function Canvas2D(props: CanvasProps) {
     }
   };
 
-  const onDoubleClick = () => {
+  const onDoubleClick = (e: React.MouseEvent) => {
     flushMoves();
     if (tool === 'wall') setChain(null);
+    const t = e.target as Element;
+    const id = t.getAttribute('data-id');
+    if (tool === 'select' && t.getAttribute('data-kind') === 'annotation' && id)
+      props.onEditNote?.(id);
   };
 
   const onPointerLeave = () => {
@@ -1111,6 +1160,7 @@ export function Canvas2D(props: CanvasProps) {
         measure={measure}
         dimPts={dimPts}
         chainOffset={chainOffset}
+        pendingNote={props.pendingNote ?? null}
         detected={props.detected}
         fontMm={fontMm}
         sw={sw}

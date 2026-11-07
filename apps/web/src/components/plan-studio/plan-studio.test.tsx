@@ -16,6 +16,7 @@ import { area, len, safeFileName } from './format';
 import { Inspector } from './Inspector';
 import { SHORTCUTS } from './shortcuts';
 import { ShortcutSheet } from './ShortcutSheet';
+import { AnnotationLayer } from './canvas/AnnotationLayer';
 import {
   addVersion,
   deletePlan,
@@ -245,5 +246,33 @@ describe('shortcut sheet (DS-029)', () => {
     for (const s of SHORTCUTS) expect(html).toContain(`data-shortcut="${s.id}"`);
     for (const g of ['Tools', 'Edit', 'Selection', 'View']) expect(html).toContain(`>${g}</h3>`);
     expect(html).toMatch(/(Ctrl|Cmd) \+ Shift \+ Z or (Ctrl|Cmd) \+ Y/);
+  });
+});
+
+describe('notes render as text (DS-029)', () => {
+  it('markup in a note is escaped, never parsed', () => {
+    const p = applyPlanCommand(createBlankPlan('Notes'), {
+      type: 'add_annotation',
+      text: '<script>alert(1)</script><img src=x onerror=alert(2)>',
+      at: { x_mm: 0, y_mm: 0 },
+    });
+    const html = renderToStaticMarkup(
+      <svg>
+        <AnnotationLayer
+          plan={p}
+          analysis={analysePlan(p)}
+          units="metric"
+          fontMm={200}
+          selectedDims={new Set()}
+          selectedNotes={new Set()}
+          roomSizes={{ all: false, rooms: {} }}
+        />
+      </svg>,
+    );
+    expect(html).toContain(
+      '&lt;script&gt;alert(1)&lt;/script&gt;&lt;img src=x onerror=alert(2)&gt;',
+    );
+    expect(html).not.toContain('<script');
+    expect(html).not.toContain('<img');
   });
 });

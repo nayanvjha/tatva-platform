@@ -70,6 +70,7 @@ import {
 } from './prefs';
 import { matchShortcut, shortcut } from './shortcuts';
 import { ShortcutSheet } from './ShortcutSheet';
+import { type NoteDraft, NoteField } from './NoteField';
 import { savePlan } from './store';
 import styles from './studio.module.css';
 import { findWalls } from './upload';
@@ -152,6 +153,7 @@ export function Editor({
   // DS-029: the measure tool's points, and automatic room sizes (on this device, D-DS-085).
   const [measurePts, setMeasurePts] = useState<Pt[]>([]);
   const [measureClearKey, setMeasureClearKey] = useState(0);
+  const [noteDraft, setNoteDraft] = useState<NoteDraft | null>(null);
   const [roomSizes, setRoomSizesState] = useState<RoomSizePrefs>(() => readRoomSizes(planId));
   const setRoomSizes = useCallback(
     (next: RoomSizePrefs) => {
@@ -441,6 +443,64 @@ export function Editor({
     setLeftTab('checks');
   };
 
+  /** The note tool picked a point: open the inline field, attached to what is under it. */
+  const startNote = useCallback(
+    (at: Pt, target: { kind: string; id: string } | null) => {
+      const name =
+        target?.kind === 'room'
+          ? (plan.rooms.find((r) => r.id === target.id)?.name ?? 'this room')
+          : target?.kind === 'wall'
+            ? 'this wall'
+            : target
+              ? 'this door or window'
+              : null;
+      setNoteDraft({
+        id: null,
+        at,
+        text: '',
+        size: 'medium',
+        rotation: 0,
+        target: target && name ? { id: target.id, name } : null,
+        attach: true,
+      });
+    },
+    [plan.rooms],
+  );
+  const editNote = useCallback(
+    (id: string) => {
+      const n = plan.annotations.find((x) => x.id === id);
+      if (!n) return;
+      setNoteDraft({
+        id,
+        at: { x: n.at.x_mm, y: n.at.y_mm },
+        text: n.text,
+        size: n.size,
+        rotation: n.rotation_deg === 90 ? 90 : 0,
+        target: null,
+        attach: n.target_id !== null,
+      });
+    },
+    [plan.annotations],
+  );
+  const saveNote = (d: NoteDraft) => {
+    if (d.id)
+      run({
+        type: 'update_annotation',
+        id: d.id,
+        patch: { text: d.text, size: d.size, rotation_deg: d.rotation },
+      });
+    else
+      run({
+        type: 'add_annotation',
+        text: d.text,
+        at: { x_mm: d.at.x, y_mm: d.at.y },
+        size: d.size,
+        rotation_deg: d.rotation,
+        target_id: d.target && d.attach ? d.target.id : null,
+      });
+    setNoteDraft(null);
+  };
+
   /** "Keep as dimension": the measured path becomes stored dimensions, one undo step. */
   const keepMeasure = () => {
     const cmds = chainDimensionCommands(plan, measurePts, 0);
@@ -662,6 +722,9 @@ export function Editor({
               roomSizes={roomSizes}
               onMeasure={setMeasurePts}
               measureClearKey={measureClearKey}
+              onNoteAt={startNote}
+              onEditNote={editNote}
+              pendingNote={noteDraft && !noteDraft.id ? noteDraft.at : null}
             />
           ) : (
             <View3D plan={plan} mode={view} />
@@ -671,6 +734,14 @@ export function Editor({
               <p className={styles.hint}>Start here: click to place the first corner of a wall.</p>
             ) : null}
             {hint && view2d ? <p className={styles.hint}>{hint}</p> : null}
+            {view2d && noteDraft ? (
+              <NoteField
+                key={`${noteDraft.id ?? 'new'}-${noteDraft.at.x}-${noteDraft.at.y}`}
+                draft={noteDraft}
+                onSave={saveNote}
+                onCancel={() => setNoteDraft(null)}
+              />
+            ) : null}
             {view2d && tool === 'measure' && measurePts.length >= 2 ? (
               <div className={styles.measurePanel} role="status" aria-label="Measurement">
                 <span>

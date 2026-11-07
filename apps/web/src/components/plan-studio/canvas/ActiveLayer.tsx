@@ -89,6 +89,8 @@ export interface ActiveLayerProps {
   /** DS-029 dimension tool: points picked, and the offset a chain carries on at. */
   dimPts?: Pt[];
   chainOffset?: number | null;
+  /** Where a note is being written (DS-029). */
+  pendingNote?: Pt | null;
   detected: DetectedWall[] | null;
   fontMm: number;
   sw: number;
@@ -123,6 +125,7 @@ export function ActiveLayer({
   measure,
   dimPts = [],
   chainOffset = null,
+  pendingNote = null,
   detected,
   fontMm,
   sw,
@@ -420,6 +423,25 @@ export function ActiveLayer({
             if (!g) return null;
             return (
               <line className={styles.ghost} x1={g.la.x} y1={g.la.y} x2={g.lb.x} y2={g.lb.y} />
+            );
+          })()
+        : null}
+      {pendingNote ? (
+        <circle className={styles.notePending} cx={pendingNote.x} cy={pendingNote.y} r={6 * sw} />
+      ) : null}
+      {draft && draft.type === 'update_annotation' && draft.patch.at
+        ? (() => {
+            const note = plan.annotations.find((x) => x.id === draft.id);
+            if (!note) return null;
+            return (
+              <text
+                className={styles.ghostText}
+                x={draft.patch.at.x_mm}
+                y={draft.patch.at.y_mm}
+                fontSize={fontMm}
+              >
+                {note.text}
+              </text>
             );
           })()
         : null}

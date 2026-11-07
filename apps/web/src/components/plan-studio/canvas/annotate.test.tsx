@@ -171,3 +171,89 @@ describe('automatic room sizes (DS-029)', () => {
     expect(JSON.stringify(await d.savedPlan(key))).not.toContain('room-sizes');
   });
 });
+
+/** Types into a React-controlled input. */
+function typeInto(input: HTMLInputElement, value: string) {
+  const desc = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!;
+  act(() => {
+    desc.set!.call(input, value);
+    input.dispatchEvent(new window.Event('input', { bubbles: true }));
+  });
+}
+const button = (d: EditorDriver, text: string) =>
+  [...d.host.querySelectorAll('button')].find((b) => b.textContent === text)!;
+const noteInput = (d: EditorDriver) =>
+  d.host.querySelector<HTMLInputElement>('form[aria-label$="note"] input')!;
+
+describe('notes and labels (DS-029)', () => {
+  it('the note tool on a room adds an attached label; markup shows as plain text', async () => {
+    const p = box();
+    const { d, key } = mount(p);
+    d.key('t');
+    d.click(1_000, 1_000, d.find('polygon[data-kind="room"]'));
+    expect(d.host.textContent).toContain('Attach to Bedroom (moves with it)');
+    const text = '<script>alert(1)</script><img src=x onerror=alert(2)>';
+    typeInto(noteInput(d), text);
+    act(() => button(d, 'Save note').click());
+    const saved = await d.savedPlan(key);
+    expect(saved.annotations).toEqual([
+      {
+        id: 'note1',
+        level_id: 'l1',
+        kind: 'room_note',
+        at: { x_mm: 1_000, y_mm: 1_000 },
+        text,
+        target_id: p.rooms[0]!.id,
+        rotation_deg: 0,
+        size: 'medium',
+        layer_id: null,
+      },
+    ]);
+    const el = d.find('text[data-kind="annotation"][data-id="note1"]');
+    expect(el.textContent).toBe(text);
+    expect(el.children).toHaveLength(0);
+    expect(d.host.querySelector('svg script, svg img')).toBeNull();
+  });
+
+  it('Escape in the field cancels and adds nothing', async () => {
+    const { d, key } = mount(box());
+    d.key('t');
+    d.click(500, 500);
+    typeInto(noteInput(d), 'Not this one');
+    act(() => {
+      noteInput(d).dispatchEvent(
+        new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+      );
+    });
+    expect(d.host.querySelector('form[aria-label$="note"]')).toBeNull();
+    expect((await d.savedPlan(key)).annotations).toEqual([]);
+  });
+
+  it('double-click edits, drag moves, Delete removes: each one undo step', async () => {
+    const p = applyPlanCommand(box(), {
+      type: 'add_annotation',
+      text: 'Check beam',
+      at: { x_mm: 1_000, y_mm: 1_000 },
+    });
+    const { d, key } = mount(p);
+    d.key('v');
+    const note = () => d.find('text[data-kind="annotation"][data-id="note1"]');
+    act(() => {
+      note().dispatchEvent(new window.MouseEvent('dblclick', { bubbles: true, cancelable: true }));
+    });
+    expect(noteInput(d).value).toBe('Check beam');
+    typeInto(noteInput(d), 'Beam checked');
+    act(() => button(d, 'Save note').click());
+    expect((await d.savedPlan(key)).annotations[0]!.text).toBe('Beam checked');
+    d.drag([1_000, 1_000], [2_000, 1_500], note());
+    expect((await d.savedPlan(key)).annotations[0]!.at).toEqual({ x_mm: 2_000, y_mm: 1_500 });
+    d.key('Delete');
+    expect((await d.savedPlan(key)).annotations).toEqual([]);
+    d.key('z', { ctrlKey: true });
+    d.key('z', { ctrlKey: true });
+    expect((await d.savedPlan(key)).annotations[0]).toMatchObject({
+      text: 'Beam checked',
+      at: { x_mm: 1_000, y_mm: 1_000 },
+    });
+  });
+});

@@ -1258,3 +1258,20 @@
   font-size: var(--tv-type-small-size);
   pointer-events: auto;
 }
+
+.ghostText {
+  fill: var(--tv-color-brand);
+  fill-opacity: 0.6;
+  font-family: var(--tv-font-family-text);
+  pointer-events: none;
+}
+
+.noteField {
+  display: grid;
+  gap: var(--tv-space-8);
+  padding: var(--tv-space-12);
+  border-radius: var(--tv-radius-card);
+  background: var(--tv-surface-card);
+  box-shadow: var(--tv-shadow-soft);
+  font-size: var(--tv-type-small-size);
+}
