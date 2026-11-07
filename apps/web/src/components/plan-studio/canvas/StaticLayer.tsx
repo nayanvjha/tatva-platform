@@ -1,0 +1,289 @@
+'use client';
+
+import type { PlanScene, PlanWall } from '@tatva/contracts';
+import { interiorPoint, levelUnderlay, type PlanAnalysis, pointAt, wallBands } from '@tatva/design';
+import { memo, useEffect, useMemo } from 'react';
+import { area, len, type Units } from '../format';
+import styles from '../studio.module.css';
+
+/**
+ * The static layer of the plan canvas (DS-027, D-DS-031): what only changes when the plan, the
+ * selection, the units or the zoom changes. Hover, drafts and snapping live in the active layer,
+ * so moving the pointer never re-renders these elements.
+ */
+
+export interface View {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** Commits of the static layer, for the development render check (DS-027 acceptance). */
+export const canvasRenderCounts = { shapes: 0, labels: 0 };
+
+/** Paper and grid: one rectangle per grid level drawn with a pattern (D-DS-032). */
+export const Backdrop = memo(function Backdrop({
+  view,
+  gridMm,
+  sw,
+  id,
+}: {
+  view: View;
+  gridMm: number;
+  sw: number;
+  id: string;
+}) {
+  // The same steps as before: a 10 times coarser grid once more than 160 lines would show.
+  const minor = view.w / gridMm > 160 ? gridMm * 10 : gridMm;
+  const major = minor * 10;
+  const box = { x: view.x, y: view.y, width: view.w, height: view.h };
+  return (
+    <>
+      <rect className={styles.paper} {...box} />
+      <defs>
+        <pattern id={`${id}-minor`} patternUnits="userSpaceOnUse" width={minor} height={minor}>
+          <path
+            className={styles.gridPatternMinor}
+            d={`M0 0H${minor}V${minor}H0Z`}
+            strokeWidth={sw}
+          />
+        </pattern>
+        <pattern id={`${id}-major`} patternUnits="userSpaceOnUse" width={major} height={major}>
+          <path
+            className={styles.gridPatternMajor}
+            d={`M0 0H${major}V${major}H0Z`}
+            strokeWidth={sw}
+          />
+        </pattern>
+      </defs>
+      <rect {...box} fill={`url(#${id}-minor)`} />
+      <rect {...box} fill={`url(#${id}-major)`} />
+    </>
+  );
+});
+
+export interface StaticLayerProps {
+  plan: PlanScene;
+  analysis: PlanAnalysis;
+  units: Units;
+  warnRooms: Set<string>;
+  underlayUrl: string | null;
+  selectedRoom: string | null;
+  selectedWall: string | null;
+  selectedOpening: string | null;
+  fontMm: number;
+}
+
+/** Underlay, plot, rooms, walls and openings: independent of the view. */
+const PlanShapes = memo(function PlanShapes({
+  plan,
+  analysis,
+  units,
+  warnRooms,
+  underlayUrl,
+  selectedRoom,
+  selectedWall,
+  selectedOpening,
+}: Omit<StaticLayerProps, 'fontMm'>) {
+  useEffect(() => {
+    canvasRenderCounts.shapes++;
+  });
+  // DS-006: the plan image lives on a level; the editor shows the lowest level.
+  const underlay = levelUnderlay(plan);
+  const bands = useMemo(() => wallBands(plan, analysis), [plan, analysis]);
+  // One look-up table instead of a search per wall (was quadratic in the wall count).
+  const wallById = useMemo(() => new Map(plan.walls.map((w) => [w.id, w])), [plan.walls]);
+  return (
+    <>
+      {underlayUrl && underlay ? (
+        <image
+          className={styles.underlay}
+          href={underlayUrl}
+          x={0}
+          y={0}
+          width={underlay.width_px * underlay.mm_per_px}
+          height={underlay.height_px * underlay.mm_per_px}
+          opacity={underlay.opacity}
+          preserveAspectRatio="none"
+        />
+      ) : null}
+      {plan.plot ? (
+        <rect
+          className={styles.plot}
+          x={0}
+          y={0}
+          width={plan.plot.width.value_mm}
+          height={plan.plot.depth.value_mm}
+        />
+      ) : null}
+      {analysis.rooms.map((r) =>
+        r.polygon ? (
+          <polygon
+            key={r.room.id}
+            data-kind="room"
+            data-id={r.room.id}
+            className={`${styles.room} ${selectedRoom === r.room.id ? styles.roomSelected : warnRooms.has(r.room.id) ? styles.roomWarn : ''}`}
+            points={r.polygon.map((p) => `${p.x},${p.y}`).join(' ')}
+          />
+        ) : null,
+      )}
+      {bands.map((b) => {
+        const w = wallById.get(b.wall_id) as PlanWall;
+        const cls =
+          selectedWall === w.id
+            ? styles.wallSelected
+            : w.length.source === 'extracted'
+              ? styles.wallExtracted
+              : w.length.source === 'ai_estimate'
+                ? styles.wallEstimated
+                : styles.wall;
+        return b.pieces.map((piece, i) => (
+          <polygon
+            key={`${w.id}-${i}`}
+            data-kind="wall"
+            data-id={w.id}
+            className={`${styles.wall} ${cls}`}
+            points={piece.map((p) => `${p.x},${p.y}`).join(' ')}
+          >
+            <title>{`Wall ${len(analysis.walls.get(w.id)?.length_mm ?? 0, units)}`}</title>
+          </polygon>
+        ));
+      })}
+      {analysis.openings.map((o) => {
+        if (!o.wall) return null;
+        const g = o.wall;
+        const a = pointAt(g, o.opening.offset_mm - o.opening.width_mm / 2);
+        const c = pointAt(g, o.opening.offset_mm + o.opening.width_mm / 2);
+        const sel = selectedOpening === o.opening.id;
+        const common = { 'data-kind': 'opening', 'data-id': o.opening.id } as const;
+        let shape = null;
+        if (o.opening.kind === 'window') {
+          shape = (
+            <line
+              className={`${styles.windowLine} ${sel ? styles.openingSelected : ''}`}
+              x1={a.x}
+              y1={a.y}
+              x2={c.x}
+              y2={c.y}
+              {...common}
+            />
+          );
+        } else if (
+          o.opening.kind === 'door' &&
+          (o.opening.swing === 'left' || o.opening.swing === 'right')
+        ) {
+          const s = o.opening.side;
+          const hinge = o.opening.swing === 'left' ? a : c;
+          const free = o.opening.swing === 'left' ? c : a;
+          const tip = {
+            x: hinge.x - g.dir.y * s * o.opening.width_mm,
+            y: hinge.y + g.dir.x * s * o.opening.width_mm,
+          };
+          const sweep = (o.opening.swing === 'left') === (s === 1) ? 1 : 0;
+          shape = (
+            <g {...common}>
+              <line
+                className={`${styles.doorLeaf} ${sel ? styles.openingSelected : ''}`}
+                x1={hinge.x}
+                y1={hinge.y}
+                x2={tip.x}
+                y2={tip.y}
+                {...common}
+              />
+              <path
+                className={styles.doorArc}
+                d={`M ${tip.x} ${tip.y} A ${o.opening.width_mm} ${o.opening.width_mm} 0 0 ${sweep} ${free.x} ${free.y}`}
+              />
+            </g>
+          );
+        } else {
+          shape = (
+            <line
+              className={`${styles.openingLine} ${sel ? styles.openingSelected : ''}`}
+              x1={a.x}
+              y1={a.y}
+              x2={c.x}
+              y2={c.y}
+              {...common}
+            />
+          );
+        }
+        return (
+          <g key={o.opening.id}>
+            {shape}
+            <line className={styles.openingHit} x1={a.x} y1={a.y} x2={c.x} y2={c.y} {...common}>
+              <title>{`${o.opening.kind} ${len(o.opening.width_mm, units)}`}</title>
+            </line>
+          </g>
+        );
+      })}
+    </>
+  );
+});
+
+/** Room names and areas; positions and widths are worked out once per analysis. */
+const RoomLabels = memo(function RoomLabels({
+  analysis,
+  units,
+  fontMm,
+}: {
+  analysis: PlanAnalysis;
+  units: Units;
+  fontMm: number;
+}) {
+  useEffect(() => {
+    canvasRenderCounts.labels++;
+  });
+  const spots = useMemo(
+    () =>
+      analysis.rooms.flatMap((r) => {
+        if (!r.polygon) return [];
+        const xs = r.polygon.map((q) => q.x);
+        return [{ r, p: interiorPoint(r.polygon), roomW: Math.max(...xs) - Math.min(...xs) }];
+      }),
+    [analysis],
+  );
+  return (
+    <>
+      {spots.map(({ r, p, roomW }) => {
+        // Labels shrink to fit narrow rooms (about 0.55 of the font size per character).
+        const f = Math.max(
+          60,
+          Math.min(fontMm, (roomW * 0.9) / Math.max(4, r.room.name.length * 0.55)),
+        );
+        return (
+          <g key={`l-${r.room.id}`}>
+            <text
+              className={styles.label}
+              x={p.x}
+              y={p.y - f * 0.2}
+              fontSize={f}
+              textAnchor="middle"
+            >
+              {r.room.name}
+            </text>
+            <text
+              className={styles.labelMuted}
+              x={p.x}
+              y={p.y + f}
+              fontSize={f * 0.8}
+              textAnchor="middle"
+            >
+              {area(r.net_area_mm2, units)}
+            </text>
+          </g>
+        );
+      })}
+    </>
+  );
+});
+
+export function StaticLayer({ fontMm, ...shapes }: StaticLayerProps) {
+  return (
+    <>
+      <PlanShapes {...shapes} />
+      <RoomLabels analysis={shapes.analysis} units={shapes.units} fontMm={fontMm} />
+    </>
+  );
+}

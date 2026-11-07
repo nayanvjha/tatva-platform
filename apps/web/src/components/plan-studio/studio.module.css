@@ -1046,3 +1046,25 @@
   overflow: hidden;
   background: var(--tv-bg-sunken);
 }
+
+/* Large test plans (DS-027): never mistaken for a real plan. */
+.fixtureBadge {
+  position: fixed;
+  top: var(--tv-space-8);
+  left: 50%;
+  z-index: calc(var(--tv-z-dialog) + 1);
+  margin: 0;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+/* Grid drawn as patterns (DS-027, D-DS-032); same colours as .gridMinor and .gridMajor. */
+.gridPatternMinor {
+  fill: none;
+  stroke: var(--tv-border-subtle);
+}
+
+.gridPatternMajor {
+  fill: none;
+  stroke: var(--tv-border-default);
+}

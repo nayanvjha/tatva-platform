@@ -9,3 +9,5 @@ export * from './outputs';
 export * from './room-link';
 export * from './upgrade';
 export * from './validate';
+export * from './fixtures/large-plans';
+export * from './spatial';
