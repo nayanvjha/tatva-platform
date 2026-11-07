@@ -23,6 +23,10 @@ export const STAGING_AI_CAPABILITIES: readonly string[] = [
   'room_redesign',
   'moodboard',
   'design_assistant',
+  // TB-11 (D-TB-97): staging only, on the fake adapter.
+  'pro_brief',
+  'boq_draft',
+  'client_update',
 ];
 
 const FAKE = 'fake';

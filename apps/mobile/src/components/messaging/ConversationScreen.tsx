@@ -1,4 +1,4 @@
-import type { ConversationDetail, Message } from '@tatva/contracts';
+import type { ConversationDetail, Message, ProTool } from '@tatva/contracts';
 import { containsPhoneNumber } from '@tatva/core';
 import { router, useFocusEffect } from 'expo-router';
 import { Copy, Flag, MessageCircle, SearchX } from 'lucide-react-native';
@@ -21,6 +21,7 @@ import { useAuth } from '@/lib/auth';
 import { useAppFlags } from '@/lib/boards';
 import { dayLabel, formatDay, formatTime } from '@/lib/dates';
 import { drafts, phoneNotice } from '@/lib/messaging';
+import { proToolsApi } from '@/lib/pro-tools';
 import { onSafetyChange } from '@/lib/safety';
 import { useThread, type Pending, type Thread } from '@/lib/thread';
 import { color, space } from '@/theme';
@@ -260,6 +261,25 @@ function Loaded({
     | { kind: 'copy'; message: { id: string; text: string; mine: boolean } }
   >(null);
   const [menu, setMenu] = useState(false);
+  // TB-11 (D-TB-99): the professional tools that are on in this conversation; none for a homeowner.
+  const [aiTools, setAiTools] = useState<ProTool[]>([]);
+  useEffect(() => {
+    if (!pro) return;
+    let active = true;
+    proToolsApi
+      .status(id)
+      .then((s) => {
+        if (!active) return;
+        const on = (['client_brief', 'quotation', 'client_update'] as const).filter(
+          (t) => s.available && s.tools[t].enabled,
+        );
+        setAiTools(on);
+      })
+      .catch(() => active && setAiTools([]));
+    return () => {
+      active = false;
+    };
+  }, [pro, id]);
   const safety = useBlockReport('M-02');
   // A block or report anywhere refreshes this thread (footer, hidden messages, P10).
   const refresh = thread.refresh;
@@ -557,6 +577,11 @@ function Loaded({
         onClose={() => setSheet(null)}
         onCallLink={() => setSheet({ kind: 'link' })}
         onShareBoard={() => setSheet({ kind: 'boards' })}
+        aiTools={aiTools}
+        onAiTool={(t) => {
+          setSheet(null);
+          router.push(`/pro-tools/${id}/${t}`);
+        }}
       />
       {flags.boards ? (
         <BoardPickerSheet

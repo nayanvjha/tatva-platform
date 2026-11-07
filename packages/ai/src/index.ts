@@ -9,3 +9,5 @@ export * from './redact';
 export * from './registry';
 export * from './validate';
 export * from './licence';
+export * from './fake-pro';
+export * from './pro-tools';

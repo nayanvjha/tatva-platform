@@ -1,5 +1,16 @@
-import { CirclePlus, LayoutDashboard, Phone, Plus } from 'lucide-react-native';
+import type { ProTool } from '@tatva/contracts';
+import {
+  CirclePlus,
+  FileText,
+  LayoutDashboard,
+  List,
+  MessageSquareText,
+  Phone,
+  Plus,
+} from 'lucide-react-native';
 import { View } from 'react-native';
+import { Text } from '../Text';
+import { TOOLS_MENU } from '../pro-tools/copy';
 import { ListRow } from '../Display';
 import { IconButton } from '../IconButton';
 import { BottomSheet } from '../Overlays';
@@ -33,9 +44,9 @@ export function ComposerMenuButton({
 /**
  * "Add to this conversation": real actions only. The professional gets "Share a call link" (the
  * existing call link sheet) and "Share a board"; the homeowner gets "Share a board". "Share a
- * board" shows only while `features.boards` is on. The sheet's three AI draft rows (brief,
- * quotation, update) follow `features.ai`, but AI drafting is not built, so they are left out
- * rather than drawn as dead rows (D-NG-24).
+ * board" shows only while `features.boards` is on. TB-11 (D-TB-99, 67.4): under "Draft with AI" the
+ * professional gets the client brief, quotation and client update rows, each only while its switch
+ * is on and the tools are available in this conversation; never a dead row.
  */
 export function ComposerMenu({
   visible,
@@ -46,6 +57,8 @@ export function ComposerMenu({
   onClose,
   onCallLink,
   onShareBoard,
+  aiTools = [],
+  onAiTool,
 }: {
   visible: boolean;
   pro: boolean;
@@ -58,6 +71,9 @@ export function ComposerMenu({
   onClose: () => void;
   onCallLink: () => void;
   onShareBoard: () => void;
+  /** TB-11: the professional tools that are on here, in menu order. */
+  aiTools?: ProTool[];
+  onAiTool?: (tool: ProTool) => void;
 }) {
   return (
     <BottomSheet visible={visible} onClose={onClose} title={COMPOSER_MENU.title}>
@@ -79,6 +95,25 @@ export function ComposerMenu({
             disabledReason={boardDisabledReason ?? undefined}
             onPress={onShareBoard}
           />
+        ) : null}
+        {pro && aiTools.length > 0 && onAiTool ? (
+          <>
+            <Text variant="caption" tone="tertiary" accessibilityRole="header">
+              {TOOLS_MENU.eyebrow.toUpperCase()}
+            </Text>
+            {aiTools.map((t) => (
+              <ListRow
+                key={t}
+                testID={`tools-${t}`}
+                title={TOOLS_MENU.rows[t].title}
+                supporting={TOOLS_MENU.rows[t].sub}
+                icon={
+                  t === 'client_brief' ? FileText : t === 'quotation' ? List : MessageSquareText
+                }
+                onPress={() => onAiTool(t)}
+              />
+            ))}
+          </>
         ) : null}
       </View>
     </BottomSheet>

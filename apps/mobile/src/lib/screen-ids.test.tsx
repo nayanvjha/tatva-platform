@@ -37,6 +37,8 @@ const SELF_SOURCES: Record<string, string[]> = {
   '(tabs)/home': ['app/(tabs)/home.tsx', 'components/home/HomeownerHome.tsx'],
   '(tabs)/canvas': ['components/ideas/IdeasFeed.tsx', 'components/boards/MyBoards.tsx'],
   boards: ['components/boards/MyBoards.tsx'],
+  // TB-11: AI-07, AI-08 or AI-09 from the tool in the route.
+  'pro-tools/[conversationId]/[tool]': ['app/pro-tools/[conversationId]/[tool].tsx'],
 };
 
 describe('screen ids for every route (ANALYTICS-005, MVP-D-040; P15 7.9)', () => {

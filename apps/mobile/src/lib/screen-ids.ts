@@ -38,6 +38,8 @@ export const ROUTE_SCREENS: Readonly<Record<string, string | null>> = {
   'ai/brief/new': 'AI-05',
   'ai/brief/[id]': 'AI-05',
   'ai/moodboard/[id]': 'AI-06',
+  // TB-11: AI-07, AI-08 or AI-09 by the tool in the route, recorded by the route itself.
+  'pro-tools/[conversationId]/[tool]': 'self',
   'app/update': 'A-16',
   'boards/[id]/edit': 'B-03',
   'boards/[id]': 'B-02',

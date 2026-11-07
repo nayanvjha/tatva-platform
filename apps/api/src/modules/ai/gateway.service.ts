@@ -3,6 +3,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import {
   AI_ACTIVE_STATUSES,
   AiCapabilityLive,
+  type AiCapabilityStatus,
   type AiCapabilitiesSetting,
   type AiCapability,
   type AiRoute,
@@ -124,6 +125,35 @@ export class AiGatewayService {
       noticeVersion: notice?.version ?? null,
       current: Boolean(held && notice && last.notice_id === notice.id),
     };
+  }
+
+  /**
+   * One capability's status for a member, as `GET /ai/status` computes it for the live four (TB-11,
+   * D-TB-103): on only when `features.ai`, its switch and its route are all on and it is not paused;
+   * `remaining` only while `ai.limits` holds an entry for it.
+   */
+  async capabilityStatus(actor: UserActor, capability: AiCapability): Promise<AiCapabilityStatus> {
+    const [flag, kill, paused, routes, limits, caps] = await Promise.all([
+      this.settings.get(SETTING.aiFeatures.key, SETTING.aiFeatures.schema),
+      this.settings.get(SETTING.aiKillSwitch.key, SETTING.aiKillSwitch.schema),
+      this.settings.get(SETTING.aiPaused.key, SETTING.aiPaused.schema),
+      this.settings.get(SETTING.aiRoutes.key, SETTING.aiRoutes.schema),
+      this.settings.getOptional(SETTING.aiLimits.key, SETTING.aiLimits.schema),
+      this.capabilitiesOn(),
+    ]);
+    const on = (caps as Record<string, boolean | undefined> | undefined)?.[capability] === true;
+    const entry: AiCapabilityStatus = {
+      enabled:
+        flag.enabled && on && !kill && !paused.includes(capability) && Boolean(routes[capability]),
+    };
+    const limit = limits?.[capability];
+    if (limit) {
+      const used = await this.usedInPeriod(actor.userId, capability, limit.period_days);
+      entry.remaining = Math.max(0, limit.count - used.count);
+      entry.reset_at = used.resetAt.toISOString();
+      entry.warn_at = limit.warn_at;
+    }
+    return entry;
   }
 
   /** GET /ai/status (21/08 C.3). `remaining` appears only while `ai.limits` exists (OD-08). */

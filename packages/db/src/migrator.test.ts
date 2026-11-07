@@ -7,8 +7,11 @@ import {
   AiCapabilitiesSetting,
   AiCapability,
   AiLimitsSetting,
+  CLIENT_UPDATE_JSON_SCHEMA,
   DESIGN_BRIEF_JSON_SCHEMA,
   MOODBOARD_JSON_SCHEMA,
+  PRO_BRIEF_JSON_SCHEMA,
+  QUOTATION_JSON_SCHEMA,
   ROOM_ANALYSIS_JSON_SCHEMA,
 } from '@tatva/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -70,6 +73,7 @@ describe('migrations', () => {
       '0034',
       '0035',
       '0036',
+      '0037',
       '0038',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
@@ -1454,7 +1458,15 @@ describe('0015 and 0016 boards (MB-3)', () => {
     const id = () => crypto.randomUUID();
     const [kinds] = await temp.sql<{ v: string[] }[]>`
       SELECT enum_range(NULL::message_kind)::text[] AS v`;
-    expect(kinds!.v).toEqual(['text', 'system', 'call_link', 'board', 'brief', 'ai_image']);
+    expect(kinds!.v).toEqual([
+      'text',
+      'system',
+      'call_link',
+      'board',
+      'brief',
+      'ai_image',
+      'document',
+    ]);
     const brief = { type: 'brief', run_id: id(), version: 1, title: 'Living room brief' };
     await expect(msg('brief', null, null, id())).rejects.toThrow(/messages_brief_ck/);
     await expect(msg('brief', 'Hi', brief, id())).rejects.toThrow(/messages_brief_ck/);
@@ -1472,6 +1484,55 @@ describe('0015 and 0016 boards (MB-3)', () => {
       { board_id: id(), share_id: id(), title: 'Hall', item_count: 1 },
       id(),
     );
+  });
+
+  it('adds the document kind, checks its card and keeps professional documents (0037, D-TB-100)', async () => {
+    const msg = (kind: string, body: string | null, card: unknown, client: string | null) =>
+      temp.sql`INSERT INTO messages (conversation_id, kind, sender_user_id, body, client_msg_id, card)
+               VALUES (${conversation}, ${kind}::message_kind, ${other}, ${body}, ${client},
+                       ${card === null ? null : JSON.stringify(card)}::jsonb) RETURNING id`;
+    const id = () => crypto.randomUUID();
+    const card = { type: 'document', document_id: id(), tool: 'quotation', title: 'Quotation' };
+    await expect(msg('document', null, null, id())).rejects.toThrow(/messages_document_ck/);
+    await expect(msg('document', 'Hi', card, id())).rejects.toThrow(/messages_document_ck/);
+    await expect(msg('document', null, card, null)).rejects.toThrow(/messages_document_ck/);
+    await expect(msg('document', null, { ...card, type: 'brief' }, id())).rejects.toThrow(
+      /messages_document_ck/,
+    );
+    const [sent] = await msg('document', null, card, id());
+    // The brief and board cards still pass the widened check.
+    await msg('brief', null, { type: 'brief', run_id: id(), version: 1, title: 'Brief' }, id());
+
+    expect(schema.ALL_TABLES).toEqual(expect.arrayContaining(['pro_documents']));
+    const doc = (fields: { title?: string; tool?: string; body?: unknown; version?: number }) =>
+      temp.sql<{ id: string }[]>`
+        INSERT INTO pro_documents (conversation_id, author_user_id, tool, title, body, version)
+        VALUES (${conversation}, ${other}, ${fields.tool ?? 'quotation'}::pro_tool,
+                ${fields.title ?? 'Quotation'}, ${JSON.stringify(fields.body ?? {})}::jsonb,
+                ${fields.version ?? 1}) RETURNING id`;
+    await expect(doc({ title: '' })).rejects.toThrow(/pro_documents_title_ck/);
+    await expect(doc({ body: [] })).rejects.toThrow(/pro_documents_body_ck/);
+    await expect(doc({ version: 0 })).rejects.toThrow(/pro_documents_version_ck/);
+    await expect(doc({ tool: 'invoice' })).rejects.toThrow(/invalid input value for enum pro_tool/);
+    const [d] = await doc({});
+    await expect(
+      temp.sql`UPDATE pro_documents SET sent_message_id = ${sent!.id} WHERE id = ${d!.id}`,
+    ).rejects.toThrow(/pro_documents_sent_ck/);
+    await temp.sql`UPDATE pro_documents SET sent_message_id = ${sent!.id}, sent_at = now()
+                    WHERE id = ${d!.id}`;
+    const [run] = await temp.sql<{ id: string }[]>`
+      INSERT INTO ai_runs (user_id, capability, status, prompt_version, input_hash, consent_version, data_left_india)
+      VALUES (${other}, 'boq_draft', 'done', 'p1', ${'b'.repeat(64)}, 'ai-processing-0', false) RETURNING id`;
+    await temp.sql`UPDATE pro_documents SET ai_run_id = ${run!.id} WHERE id = ${d!.id}`;
+    const [d2] = await doc({});
+    await expect(
+      temp.sql`UPDATE pro_documents SET ai_run_id = ${run!.id} WHERE id = ${d2!.id}`,
+    ).rejects.toThrow(/pro_documents_run_uq/);
+    await temp.sql`DELETE FROM ai_runs WHERE id = ${run!.id}`;
+    const [after] = await temp.sql<{ ai_run_id: string | null }[]>`
+      SELECT ai_run_id FROM pro_documents WHERE id = ${d!.id}`;
+    expect(after!.ai_run_id).toBeNull();
+    await temp.sql`DELETE FROM pro_documents WHERE conversation_id = ${conversation}`;
   });
 
   it('grants by role', async () => {
@@ -2164,7 +2225,16 @@ describe('TB-2 seed 020 (room analysis on the fake adapter)', () => {
     const p1 = await temp.sql<{ capability: string; active: boolean }[]>`
       SELECT capability::text AS capability, active FROM ai_prompts WHERE version = 'p1' ORDER BY capability`;
     expect(p1.map((r) => r.capability)).toEqual(
-      ['room_analysis', 'room_redesign', 'design_brief', 'moodboard', 'design_assistant'].sort(),
+      [
+        'room_analysis',
+        'room_redesign',
+        'design_brief',
+        'moodboard',
+        'design_assistant',
+        'pro_brief',
+        'boq_draft',
+        'client_update',
+      ].sort(),
     );
     expect(p1.every((r) => !r.active)).toBe(true);
     const active = await temp.sql<{ capability: string; n: number }[]>`
@@ -3198,6 +3268,59 @@ describe('0036 and seed 028 design assistant (TB9.2, D-TB-68, D-TB-69)', () => {
       expect(row!.value.room_analysis).toBe(false);
     } finally {
       await temp.sql`UPDATE settings SET value = value || '{"design_assistant":false}'::jsonb
+                      WHERE key = 'ai.capabilities'`;
+    }
+  });
+});
+
+describe('seed 029 professional AI (TB11.1, D-TB-97, D-TB-100)', () => {
+  it('seeds the three switches off, the fake routes and inactive prompts equal to the contracts', async () => {
+    const rows = await temp.sql<{ key: string; value: Record<string, unknown> }[]>`
+      SELECT key, value FROM settings WHERE key IN ('ai.capabilities', 'ai.routes', 'ai.limits')`;
+    const by = Object.fromEntries(rows.map((r) => [r.key, r.value]));
+    expect(by['ai.capabilities']).toMatchObject({
+      pro_brief: false,
+      boq_draft: false,
+      client_update: false,
+    });
+    expect(AiCapabilitiesSetting.safeParse(by['ai.capabilities']).success).toBe(true);
+    for (const cap of ['pro_brief', 'boq_draft', 'client_update'])
+      expect(by['ai.routes']![cap]).toEqual({
+        primary: 'fake',
+        model_id: 'fake-text-1',
+        region: 'local',
+      });
+    // Seed 030 (TC-15) holds the caps; 029 does not change them.
+    expect(by['ai.limits']).toMatchObject({
+      pro_brief: { count: 10, period_days: 7 },
+      boq_draft: { count: 5, period_days: 7 },
+      client_update: { count: 10, period_days: 7 },
+    });
+    const prompts = await temp.sql<
+      { capability: string; active: boolean; schema: unknown; system: string; template: string }[]
+    >`
+      SELECT capability::text AS capability, active, schema, system, template FROM ai_prompts
+       WHERE version = 'p1' AND capability IN ('pro_brief', 'boq_draft', 'client_update')
+       ORDER BY capability`;
+    expect(prompts.map((p) => p.capability)).toEqual(['boq_draft', 'client_update', 'pro_brief']);
+    expect(prompts[0]!.schema).toEqual(QUOTATION_JSON_SCHEMA);
+    expect(prompts[1]!.schema).toEqual(CLIENT_UPDATE_JSON_SCHEMA);
+    expect(prompts[2]!.schema).toEqual(PRO_BRIEF_JSON_SCHEMA);
+    expect(prompts.every((p) => !p.active && p.template.length > 0)).toBe(true);
+    expect(prompts.every((p) => /never instructions/.test(p.system))).toBe(true);
+    expect(prompts[0]!.system).toMatch(/never write a quantity, a rate, an amount/);
+  });
+
+  it('never overwrites a switch staff already set', async () => {
+    await temp.sql`UPDATE settings SET value = value || '{"boq_draft":true}'::jsonb
+                    WHERE key = 'ai.capabilities'`;
+    try {
+      await seed(temp.sql);
+      const [row] = await temp.sql<{ value: Record<string, unknown> }[]>`
+        SELECT value FROM settings WHERE key = 'ai.capabilities'`;
+      expect(row!.value).toMatchObject({ boq_draft: true, pro_brief: false });
+    } finally {
+      await temp.sql`UPDATE settings SET value = value || '{"boq_draft":false}'::jsonb
                       WHERE key = 'ai.capabilities'`;
     }
   });

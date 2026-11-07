@@ -17,6 +17,7 @@ import { registerSafety } from './safety';
 import { registerVerification } from './verification';
 import { registerCommunity } from './community';
 import { registerLibrary } from './library';
+import { registerProTools } from './pro-tools';
 
 /**
  * The OpenAPI 3.1 document is generated from the same zod schemas the API validates with
@@ -129,6 +130,7 @@ export function buildOpenApiDocument(version = '0.1.0') {
   registerDesign(registry, { error, requestIdHeader });
   registerCommunity(registry, { error, requestIdHeader });
   registerLibrary(registry, { error, requestIdHeader });
+  registerProTools(registry, { error, requestIdHeader });
 
   return new OpenApiGeneratorV31(registry.definitions).generateDocument({
     openapi: '3.1.0',

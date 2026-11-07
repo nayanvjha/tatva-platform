@@ -11,6 +11,7 @@ import {
   type StructuredResult,
 } from '@tatva/contracts';
 import { FAKE_ASSISTANT_DEFAULT, fakeAssistantStep } from './fake-assistant';
+import { fakeClientUpdate, fakeProBrief, fakeQuotation } from './fake-pro';
 import { intakeFixture } from './intake-fixtures';
 import { solidPng } from './png';
 
@@ -186,6 +187,9 @@ function structured(req: StructuredRequest, started: number): StructuredResult {
     (req.capability === 'room_analysis' ? roomAnalysis(req) : undefined) ??
     (req.capability === 'moodboard' ? moodboard(req) : undefined) ??
     (req.capability === 'design_assistant' ? fakeAssistantStep(req.user_text) : undefined) ??
+    (req.capability === 'pro_brief' ? fakeProBrief(req.user_text) : undefined) ??
+    (req.capability === 'boq_draft' ? fakeQuotation(req.user_text) : undefined) ??
+    (req.capability === 'client_update' ? fakeClientUpdate(req.user_text) : undefined) ??
     FAKE_OUTPUTS[req.capability] ?? { text: 'ok' };
   return {
     output,

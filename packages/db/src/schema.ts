@@ -1558,6 +1558,8 @@ export const M15_SEARCH_TABLES = ['search_chip_pairs', 'file_colour_families'] a
 export const M16_MEMBER_CONTROL_TABLES = ['studio_hidden', 'user_interests'] as const;
 /** 0038 trust and organisation (Track C Part 15, D-EV-03); declared at the end of this file. */
 export const M18_STUDIO_PREFERENCE_TABLES = ['studio_preferences'] as const;
+/** 0037 professional documents (Track B Part 11, D-TB-100); declared at the end of this file. */
+export const M19_PRO_DOCUMENT_TABLES = ['pro_documents'] as const;
 
 export const designVisibility = pgEnum('design_visibility', ['private', 'link']);
 
@@ -1649,6 +1651,7 @@ export const ALL_TABLES = [
   ...M16_MEMBER_CONTROL_TABLES,
   ...M17_DESIGN_ASSISTANT_TABLES,
   ...M18_STUDIO_PREFERENCE_TABLES,
+  ...M19_PRO_DOCUMENT_TABLES,
 ] as const;
 
 // ---------------------------------------------------------------------------------------------
@@ -2041,4 +2044,34 @@ export const studioPreferences = pgTable('studio_preferences', {
     .references(() => users.id, { onDelete: 'cascade' }),
   realProjectsOnly: boolean('real_projects_only').notNull().default(false),
   updatedAt: tstz('updated_at').notNull().defaultNow(),
+});
+
+/** The three professional drafting tools (0037, TB-11, D-TB-100). */
+export const proTool = pgEnum('pro_tool', ['client_brief', 'quotation', 'client_update']);
+
+/**
+ * A professional's document in one conversation (0037, TB-11, D-TB-100): a draft visible to its author
+ * only until it is sent as a `document` card, then locked.
+ */
+export const proDocuments = pgTable('pro_documents', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  conversationId: uuid('conversation_id')
+    .notNull()
+    .references(() => conversations.id),
+  authorUserId: uuid('author_user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  tool: proTool('tool').notNull(),
+  version: integer('version').notNull().default(1),
+  title: text('title').notNull(),
+  body: jsonb('body').notNull(),
+  aiRunId: uuid('ai_run_id').references(() => aiRuns.id, { onDelete: 'set null' }),
+  madeWithAi: boolean('made_with_ai').notNull().default(false),
+  figuresRemoved: boolean('figures_removed').notNull().default(false),
+  replacesDocumentId: uuid('replaces_document_id'),
+  sentMessageId: uuid('sent_message_id').references(() => messages.id, { onDelete: 'set null' }),
+  sentAt: tstz('sent_at'),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
+  deletedAt: tstz('deleted_at'),
 });

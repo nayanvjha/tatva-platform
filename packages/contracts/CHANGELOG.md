@@ -791,3 +791,23 @@ at merge. No existing response shape changes (D-FO-06).
   gains `library_design`. `BLOCKED_TEXT` now also answers board names, note items and canvas labels
   (no shape change). OpenAPI regenerated.
 
+
+## 0.55.0 (7 November 2026, professional AI on the fake adapter, Track B TB-11; version set at merge, D-TB-113)
+
+- New `pro-tools.ts`: `ProTool` (`client_brief`, `quotation`, `client_update`) and
+  `PRO_TOOL_CAPABILITY`; model outputs `ProBriefDraft`, `QuotationDraft` (descriptions and units
+  only, no figure field) and `ClientUpdateDraft` with their JSON schemas for the `p1` prompts;
+  document bodies `ClientBriefBody`, `QuotationBody`, `ClientUpdateBody`; `quotationTotals` and
+  `quotationGaps` (paise, from the professional's figures only); `ProDocument`, `ProDocumentList`,
+  `StartProDraft`, `CreateProDocument`, `PatchProDocument`, `SendProDocument`, `ProToolsStatus`,
+  `DocumentCardPayload`, `DOCUMENT_FALLBACK_TEXT`.
+- Routes `GET /conversations/{id}/pro-tools`, `POST /conversations/{id}/pro-tools/{tool}/drafts`,
+  `POST` and `GET /conversations/{id}/pro-documents`, `GET`, `PATCH`, `DELETE /pro-documents/{id}`,
+  `POST /pro-documents/{id}/new-version`, `POST /pro-documents/{id}/send`. OpenAPI regenerated.
+- `MessageKind` gains `document`; `Message` gains an optional `document` key, present only for a
+  client that lists `document` in `x-tatva-message-kinds` (as `brief`); every other client reads a
+  plain text line. `EXTRA_MESSAGE_KINDS` is `['brief', 'document']`.
+- `AiCapabilitiesSetting` gains optional `pro_brief`, `boq_draft`, `client_update`. `GET /ai/status`
+  is unchanged.
+- Error codes `PRO_TOOLS_UNAVAILABLE` (422, `details.reason`), `PRO_DOCUMENT_NOT_FOUND` (404),
+  `PRO_DOCUMENT_LOCKED` (409), `PRO_DOCUMENT_INCOMPLETE` (422, `details.gaps`).

@@ -16,6 +16,6 @@ import { SharesService } from './shares.service';
   imports: [ConversationsModule, LibraryModule],
   controllers: [BoardsController, SharedBoardsController],
   providers: [BoardAccess, BoardsService, SharesService, CanvasService, ExportsService],
-  exports: [BoardsService],
+  exports: [BoardsService, SharesService],
 })
 export class BoardsModule {}
