@@ -1,0 +1,188 @@
+{
+  "id": "gen-1bhk-a",
+  "source": "generatePlans (DS-022 brief gen-1bhk, variant A)",
+  "walls": [
+    {
+      "a": [0, 0],
+      "b": [7500, 0],
+      "thickness_mm": 230,
+      "exterior": true
+    },
+    {
+      "a": [0, 4050],
+      "b": [7500, 4050],
+      "thickness_mm": 115,
+      "exterior": false
+    },
+    {
+      "a": [0, 5950],
+      "b": [3250, 5950],
+      "thickness_mm": 115,
+      "exterior": false
+    },
+    {
+      "a": [4300, 5950],
+      "b": [7500, 5950],
+      "thickness_mm": 115,
+      "exterior": false
+    },
+    {
+      "a": [0, 7000],
+      "b": [7500, 7000],
+      "thickness_mm": 115,
+      "exterior": false
+    },
+    {
+      "a": [0, 10000],
+      "b": [7500, 10000],
+      "thickness_mm": 230,
+      "exterior": true
+    },
+    {
+      "a": [0, 0],
+      "b": [0, 10000],
+      "thickness_mm": 230,
+      "exterior": true
+    },
+    {
+      "a": [3250, 4050],
+      "b": [3250, 5950],
+      "thickness_mm": 115,
+      "exterior": false
+    },
+    {
+      "a": [4300, 4050],
+      "b": [4300, 5950],
+      "thickness_mm": 115,
+      "exterior": false
+    },
+    {
+      "a": [4700, 0],
+      "b": [4700, 4050],
+      "thickness_mm": 115,
+      "exterior": false
+    },
+    {
+      "a": [7500, 0],
+      "b": [7500, 10000],
+      "thickness_mm": 230,
+      "exterior": true
+    }
+  ],
+  "openings": [
+    {
+      "wall": 0,
+      "kind": "door",
+      "offset_mm": 2350,
+      "width_mm": 1000,
+      "swing": "left",
+      "side": 1
+    },
+    {
+      "wall": 1,
+      "kind": "opening",
+      "offset_mm": 3775,
+      "width_mm": 850,
+      "swing": "none",
+      "side": -1
+    },
+    {
+      "wall": 9,
+      "kind": "opening",
+      "offset_mm": 2025,
+      "width_mm": 1500,
+      "swing": "none",
+      "side": -1
+    },
+    {
+      "wall": 2,
+      "kind": "door",
+      "offset_mm": 1625,
+      "width_mm": 750,
+      "swing": "left",
+      "side": -1
+    },
+    {
+      "wall": 3,
+      "kind": "door",
+      "offset_mm": 1600,
+      "width_mm": 750,
+      "swing": "left",
+      "side": -1
+    },
+    {
+      "wall": 4,
+      "kind": "door",
+      "offset_mm": 3750,
+      "width_mm": 900,
+      "swing": "left",
+      "side": 1
+    },
+    {
+      "wall": 6,
+      "kind": "window",
+      "offset_mm": 2025,
+      "width_mm": 2000,
+      "swing": "none",
+      "side": -1
+    },
+    {
+      "wall": 10,
+      "kind": "window",
+      "offset_mm": 2025,
+      "width_mm": 1200,
+      "swing": "none",
+      "side": 1
+    },
+    {
+      "wall": 6,
+      "kind": "window",
+      "offset_mm": 5000,
+      "width_mm": 900,
+      "swing": "none",
+      "side": -1
+    },
+    {
+      "wall": 10,
+      "kind": "window",
+      "offset_mm": 5000,
+      "width_mm": 600,
+      "swing": "none",
+      "side": 1
+    },
+    {
+      "wall": 5,
+      "kind": "window",
+      "offset_mm": 3750,
+      "width_mm": 2350,
+      "swing": "none",
+      "side": -1
+    }
+  ],
+  "rooms": [
+    {
+      "name": "Living room",
+      "at": [2350, 2025]
+    },
+    {
+      "name": "Dining",
+      "at": [6100, 2025]
+    },
+    {
+      "name": "Kitchen",
+      "at": [1625, 5000]
+    },
+    {
+      "name": "Bathroom",
+      "at": [5900, 5000]
+    },
+    {
+      "name": "Passage",
+      "at": [3775, 5000]
+    },
+    {
+      "name": "Master bedroom",
+      "at": [3750, 8500]
+    }
+  ]
+}

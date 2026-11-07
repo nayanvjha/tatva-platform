@@ -1,0 +1,331 @@
+{
+  "version": "recognition-label-1",
+  "id": "rv0-046",
+  "image": {
+    "file": "rv0-046.png",
+    "width": 1184,
+    "height": 1424,
+    "sha256": "2d1aa9c884ef7b4431c3812500777e71beafdb1c359a81828d958a3fbcf2e7b2",
+    "hash_of": "grey_pixels"
+  },
+  "licence": {
+    "kind": "tatva_drawn",
+    "holder": "Tatva",
+    "licence_name": "Tatva-owned synthetic drawing",
+    "licence_url": "rights note: drawn by Tatva code (packages/design/src/plan/recognition-bench), no third-party content",
+    "read_on": "2026-11-08",
+    "commercial_use": true,
+    "notes": "Generated from Tatva layouts (generatePlans output or hand-written in Tatva code) by a seeded drawing script. Not a member upload, not a web image, not from any dataset."
+  },
+  "scale": {
+    "mm_per_px": 12.5,
+    "how": "drawn"
+  },
+  "walls": [
+    {
+      "x1": 112,
+      "y1": 112,
+      "x2": 1072,
+      "y2": 112,
+      "thickness_px": 18.4
+    },
+    {
+      "x1": 112,
+      "y1": 420,
+      "x2": 1072,
+      "y2": 420,
+      "thickness_px": 9.2
+    },
+    {
+      "x1": 112,
+      "y1": 564,
+      "x2": 552,
+      "y2": 564,
+      "thickness_px": 9.2
+    },
+    {
+      "x1": 636,
+      "y1": 564,
+      "x2": 1072,
+      "y2": 564,
+      "thickness_px": 9.2
+    },
+    {
+      "x1": 112,
+      "y1": 648,
+      "x2": 1072,
+      "y2": 648,
+      "thickness_px": 9.2
+    },
+    {
+      "x1": 264,
+      "y1": 1120,
+      "x2": 392,
+      "y2": 1120,
+      "thickness_px": 9.2
+    },
+    {
+      "x1": 528,
+      "y1": 1120,
+      "x2": 636,
+      "y2": 1120,
+      "thickness_px": 9.2
+    },
+    {
+      "x1": 772,
+      "y1": 1120,
+      "x2": 880,
+      "y2": 1120,
+      "thickness_px": 9.2
+    },
+    {
+      "x1": 112,
+      "y1": 1312,
+      "x2": 1072,
+      "y2": 1312,
+      "thickness_px": 18.4
+    },
+    {
+      "x1": 112,
+      "y1": 112,
+      "x2": 112,
+      "y2": 1312,
+      "thickness_px": 18.4
+    },
+    {
+      "x1": 264,
+      "y1": 1120,
+      "x2": 264,
+      "y2": 1312,
+      "thickness_px": 9.2
+    },
+    {
+      "x1": 392,
+      "y1": 648,
+      "x2": 392,
+      "y2": 1312,
+      "thickness_px": 9.2
+    },
+    {
+      "x1": 528,
+      "y1": 1120,
+      "x2": 528,
+      "y2": 1312,
+      "thickness_px": 9.2
+    },
+    {
+      "x1": 552,
+      "y1": 420,
+      "x2": 552,
+      "y2": 564,
+      "thickness_px": 9.2
+    },
+    {
+      "x1": 636,
+      "y1": 420,
+      "x2": 636,
+      "y2": 564,
+      "thickness_px": 9.2
+    },
+    {
+      "x1": 636,
+      "y1": 648,
+      "x2": 636,
+      "y2": 1312,
+      "thickness_px": 9.2
+    },
+    {
+      "x1": 716,
+      "y1": 112,
+      "x2": 716,
+      "y2": 420,
+      "thickness_px": 9.2
+    },
+    {
+      "x1": 772,
+      "y1": 1120,
+      "x2": 772,
+      "y2": 1312,
+      "thickness_px": 9.2
+    },
+    {
+      "x1": 880,
+      "y1": 648,
+      "x2": 880,
+      "y2": 1312,
+      "thickness_px": 9.2
+    },
+    {
+      "x1": 1072,
+      "y1": 112,
+      "x2": 1072,
+      "y2": 1312,
+      "thickness_px": 18.4
+    }
+  ],
+  "openings": [
+    {
+      "kind": "door",
+      "wall_index": 0,
+      "centre_px": [414, 112],
+      "width_px": 80,
+      "swing": "left"
+    },
+    {
+      "kind": "opening",
+      "wall_index": 1,
+      "centre_px": [594, 420],
+      "width_px": 68,
+      "swing": "none"
+    },
+    {
+      "kind": "opening",
+      "wall_index": 16,
+      "centre_px": [716, 266],
+      "width_px": 120,
+      "swing": "none"
+    },
+    {
+      "kind": "door",
+      "wall_index": 2,
+      "centre_px": [332, 564],
+      "width_px": 60,
+      "swing": "left"
+    },
+    {
+      "kind": "door",
+      "wall_index": 3,
+      "centre_px": [854, 564],
+      "width_px": 60,
+      "swing": "left"
+    },
+    {
+      "kind": "door",
+      "wall_index": 4,
+      "centre_px": [252, 648],
+      "width_px": 72,
+      "swing": "left"
+    },
+    {
+      "kind": "door",
+      "wall_index": 10,
+      "centre_px": [264, 1216],
+      "width_px": 60,
+      "swing": "left"
+    },
+    {
+      "kind": "door",
+      "wall_index": 4,
+      "centre_px": [514, 648],
+      "width_px": 72,
+      "swing": "left"
+    },
+    {
+      "kind": "door",
+      "wall_index": 12,
+      "centre_px": [528, 1216],
+      "width_px": 60,
+      "swing": "left"
+    },
+    {
+      "kind": "door",
+      "wall_index": 4,
+      "centre_px": [758, 648],
+      "width_px": 72,
+      "swing": "left"
+    },
+    {
+      "kind": "door",
+      "wall_index": 17,
+      "centre_px": [772, 1216],
+      "width_px": 60,
+      "swing": "left"
+    },
+    {
+      "kind": "door",
+      "wall_index": 4,
+      "centre_px": [976, 648],
+      "width_px": 72,
+      "swing": "left"
+    },
+    {
+      "kind": "window",
+      "wall_index": 9,
+      "centre_px": [112, 266],
+      "width_px": 244,
+      "swing": "none"
+    },
+    {
+      "kind": "window",
+      "wall_index": 0,
+      "centre_px": [894, 112],
+      "width_px": 144,
+      "swing": "none"
+    },
+    {
+      "kind": "window",
+      "wall_index": 9,
+      "centre_px": [112, 492],
+      "width_px": 84,
+      "swing": "none"
+    },
+    {
+      "kind": "window",
+      "wall_index": 19,
+      "centre_px": [1072, 492],
+      "width_px": 48,
+      "swing": "none"
+    },
+    {
+      "kind": "window",
+      "wall_index": 9,
+      "centre_px": [112, 980],
+      "width_px": 212,
+      "swing": "none"
+    },
+    {
+      "kind": "window",
+      "wall_index": 8,
+      "centre_px": [328, 1312],
+      "width_px": 48,
+      "swing": "none"
+    },
+    {
+      "kind": "window",
+      "wall_index": 8,
+      "centre_px": [460, 1312],
+      "width_px": 120,
+      "swing": "none"
+    },
+    {
+      "kind": "window",
+      "wall_index": 8,
+      "centre_px": [582, 1312],
+      "width_px": 48,
+      "swing": "none"
+    },
+    {
+      "kind": "window",
+      "wall_index": 8,
+      "centre_px": [704, 1312],
+      "width_px": 120,
+      "swing": "none"
+    },
+    {
+      "kind": "window",
+      "wall_index": 8,
+      "centre_px": [826, 1312],
+      "width_px": 48,
+      "swing": "none"
+    },
+    {
+      "kind": "window",
+      "wall_index": 19,
+      "centre_px": [1072, 980],
+      "width_px": 168,
+      "swing": "none"
+    }
+  ],
+  "dimension_texts": [],
+  "tags": ["synthetic", "clean_cad"]
+}

@@ -1,0 +1,166 @@
+{
+  "version": "recognition-label-1",
+  "id": "rv0-058",
+  "image": {
+    "file": "rv0-058.png",
+    "width": 1319,
+    "height": 1182,
+    "sha256": "742f5216d19a08059b975792317c6186c888fca986bd77bbe81f611aa6f0cb67",
+    "hash_of": "grey_pixels"
+  },
+  "licence": {
+    "kind": "tatva_drawn",
+    "holder": "Tatva",
+    "licence_name": "Tatva-owned synthetic drawing",
+    "licence_url": "rights note: drawn by Tatva code (packages/design/src/plan/recognition-bench), no third-party content",
+    "read_on": "2026-11-08",
+    "commercial_use": true,
+    "notes": "Generated from Tatva layouts (generatePlans output or hand-written in Tatva code) by a seeded drawing script. Not a member upload, not a web image, not from any dataset."
+  },
+  "scale": {
+    "mm_per_px": 11,
+    "how": "drawn"
+  },
+  "walls": [
+    {
+      "x1": 250.41,
+      "y1": 250.09,
+      "x2": 1068.59,
+      "y2": 250.09,
+      "thickness_px": 20.91
+    },
+    {
+      "x1": 1068.59,
+      "y1": 250.09,
+      "x2": 1068.59,
+      "y2": 795.55,
+      "thickness_px": 20.91
+    },
+    {
+      "x1": 932.23,
+      "y1": 931.91,
+      "x2": 1068.59,
+      "y2": 795.55,
+      "thickness_px": 20.91
+    },
+    {
+      "x1": 386.77,
+      "y1": 931.91,
+      "x2": 932.23,
+      "y2": 931.91,
+      "thickness_px": 20.91
+    },
+    {
+      "x1": 250.41,
+      "y1": 795.55,
+      "x2": 386.77,
+      "y2": 931.91,
+      "thickness_px": 20.91
+    },
+    {
+      "x1": 250.41,
+      "y1": 250.09,
+      "x2": 250.41,
+      "y2": 795.55,
+      "thickness_px": 20.91
+    },
+    {
+      "x1": 659.5,
+      "y1": 250.09,
+      "x2": 659.5,
+      "y2": 931.91,
+      "thickness_px": 10.45
+    },
+    {
+      "x1": 250.41,
+      "y1": 568.27,
+      "x2": 659.5,
+      "y2": 568.27,
+      "thickness_px": 10.45
+    }
+  ],
+  "openings": [
+    {
+      "kind": "window",
+      "wall_index": 0,
+      "centre_px": [450.41, 250.09],
+      "width_px": 109.09,
+      "swing": "none"
+    },
+    {
+      "kind": "window",
+      "wall_index": 0,
+      "centre_px": [868.59, 250.09],
+      "width_px": 136.36,
+      "swing": "none"
+    },
+    {
+      "kind": "window",
+      "wall_index": 2,
+      "centre_px": [1000.45, 863.68],
+      "width_px": 81.82,
+      "swing": "none"
+    },
+    {
+      "kind": "door",
+      "wall_index": 3,
+      "centre_px": [659.5, 931.91],
+      "width_px": 90.91,
+      "swing": "right"
+    },
+    {
+      "kind": "window",
+      "wall_index": 4,
+      "centre_px": [318.63, 863.77],
+      "width_px": 81.82,
+      "swing": "none"
+    },
+    {
+      "kind": "door",
+      "wall_index": 6,
+      "centre_px": [659.5, 750.09],
+      "width_px": 81.82,
+      "swing": "left"
+    },
+    {
+      "kind": "door",
+      "wall_index": 7,
+      "centre_px": [523.14, 568.27],
+      "width_px": 72.73,
+      "swing": "left"
+    }
+  ],
+  "dimension_texts": [
+    {
+      "text": "9000",
+      "box": [625, 167, 69, 21],
+      "value_mm": 9000
+    },
+    {
+      "text": "6000",
+      "box": [1130, 512, 69, 21],
+      "value_mm": 6000
+    },
+    {
+      "text": "2120",
+      "box": [1032, 919, 69, 21],
+      "value_mm": 2120
+    },
+    {
+      "text": "6000",
+      "box": [625, 994, 69, 21],
+      "value_mm": 6000
+    },
+    {
+      "text": "2120",
+      "box": [218, 919, 69, 21],
+      "value_mm": 2120
+    },
+    {
+      "text": "6000",
+      "box": [120, 512, 69, 21],
+      "value_mm": 6000
+    }
+  ],
+  "tags": ["synthetic", "diagonal", "hatched", "dimension_text", "room_names"]
+}
