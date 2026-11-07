@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
+import { planFixtureFromQuery } from '@/components/plan-studio/fixture';
 import { PlanStudio } from '@/components/plan-studio/PlanStudioClient';
 
 /**
@@ -14,7 +15,16 @@ export const metadata: Metadata = {
 
 export const dynamic = 'force-dynamic';
 
-export default function PlanStudioPage() {
+export default async function PlanStudioPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   if (process.env.PLAN_STUDIO !== 'on') notFound();
-  return <PlanStudio />;
+  // `?fixture=grid-400` opens a test plan in local and test builds only (DS-027, D-DS-033).
+  const fixture = planFixtureFromQuery((await searchParams).fixture, {
+    APP_ENV: process.env.APP_ENV,
+    PLAN_STUDIO: process.env.PLAN_STUDIO,
+  });
+  return <PlanStudio fixture={fixture} />;
 }
