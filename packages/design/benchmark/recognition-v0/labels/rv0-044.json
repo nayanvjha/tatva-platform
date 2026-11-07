@@ -1,0 +1,303 @@
+{
+  "version": "recognition-label-1",
+  "id": "rv0-044",
+  "image": {
+    "file": "rv0-044.png",
+    "width": 918,
+    "height": 1181,
+    "sha256": "77d9f92040ee53065474cc1570d1dbb740443e47ba8209e52e427b295bdb1560",
+    "hash_of": "grey_pixels"
+  },
+  "licence": {
+    "kind": "tatva_drawn",
+    "holder": "Tatva",
+    "licence_name": "Tatva-owned synthetic drawing",
+    "licence_url": "rights note: drawn by Tatva code (packages/design/src/plan/recognition-bench), no third-party content",
+    "read_on": "2026-11-08",
+    "commercial_use": true,
+    "notes": "Generated from Tatva layouts (generatePlans output or hand-written in Tatva code) by a seeded drawing script. Not a member upload, not a web image, not from any dataset."
+  },
+  "scale": {
+    "mm_per_px": 18,
+    "how": "drawn"
+  },
+  "walls": [
+    {
+      "x1": 202.66,
+      "y1": 160.31,
+      "x2": 160.5,
+      "y2": 992.58,
+      "thickness_px": 12.78
+    },
+    {
+      "x1": 369.11,
+      "y1": 168.75,
+      "x2": 326.95,
+      "y2": 1001.01,
+      "thickness_px": 6.39
+    },
+    {
+      "x1": 468.98,
+      "y1": 173.8,
+      "x2": 449.31,
+      "y2": 562.2,
+      "thickness_px": 6.39
+    },
+    {
+      "x1": 446.36,
+      "y1": 620.45,
+      "x2": 426.82,
+      "y2": 1006.07,
+      "thickness_px": 6.39
+    },
+    {
+      "x1": 527.24,
+      "y1": 176.76,
+      "x2": 485.08,
+      "y2": 1009.02,
+      "thickness_px": 6.39
+    },
+    {
+      "x1": 612.53,
+      "y1": 414.71,
+      "x2": 607.48,
+      "y2": 514.58,
+      "thickness_px": 6.39
+    },
+    {
+      "x1": 598.06,
+      "y1": 700.45,
+      "x2": 593,
+      "y2": 800.33,
+      "thickness_px": 6.39
+    },
+    {
+      "x1": 757.5,
+      "y1": 188.42,
+      "x2": 715.34,
+      "y2": 1020.69,
+      "thickness_px": 12.78
+    },
+    {
+      "x1": 202.66,
+      "y1": 160.31,
+      "x2": 757.5,
+      "y2": 188.42,
+      "thickness_px": 12.78
+    },
+    {
+      "x1": 612.53,
+      "y1": 414.71,
+      "x2": 745.7,
+      "y2": 421.46,
+      "thickness_px": 6.39
+    },
+    {
+      "x1": 510.38,
+      "y1": 509.66,
+      "x2": 740.64,
+      "y2": 521.33,
+      "thickness_px": 6.39
+    },
+    {
+      "x1": 349.44,
+      "y1": 557.14,
+      "x2": 449.31,
+      "y2": 562.2,
+      "thickness_px": 6.39
+    },
+    {
+      "x1": 346.49,
+      "y1": 615.39,
+      "x2": 446.36,
+      "y2": 620.45,
+      "thickness_px": 6.39
+    },
+    {
+      "x1": 598.06,
+      "y1": 700.45,
+      "x2": 731.22,
+      "y2": 707.2,
+      "thickness_px": 6.39
+    },
+    {
+      "x1": 176.1,
+      "y1": 684.64,
+      "x2": 342.55,
+      "y2": 693.07,
+      "thickness_px": 6.39
+    },
+    {
+      "x1": 495.9,
+      "y1": 795.41,
+      "x2": 726.16,
+      "y2": 807.07,
+      "thickness_px": 6.39
+    },
+    {
+      "x1": 160.5,
+      "y1": 992.58,
+      "x2": 715.34,
+      "y2": 1020.69,
+      "thickness_px": 12.78
+    }
+  ],
+  "openings": [
+    {
+      "kind": "door",
+      "wall_index": 8,
+      "centre_px": [285.88, 164.53],
+      "width_px": 55.56,
+      "swing": "left"
+    },
+    {
+      "kind": "opening",
+      "wall_index": 1,
+      "centre_px": [347.96, 586.27],
+      "width_px": 47.22,
+      "swing": "none"
+    },
+    {
+      "kind": "opening",
+      "wall_index": 14,
+      "centre_px": [259.32, 688.86],
+      "width_px": 83.33,
+      "swing": "none"
+    },
+    {
+      "kind": "door",
+      "wall_index": 2,
+      "centre_px": [459.15, 368],
+      "width_px": 41.67,
+      "swing": "left"
+    },
+    {
+      "kind": "door",
+      "wall_index": 3,
+      "centre_px": [436.59, 813.26],
+      "width_px": 41.67,
+      "swing": "left"
+    },
+    {
+      "kind": "door",
+      "wall_index": 4,
+      "centre_px": [518.81, 343.21],
+      "width_px": 50,
+      "swing": "left"
+    },
+    {
+      "kind": "door",
+      "wall_index": 9,
+      "centre_px": [679.12, 418.08],
+      "width_px": 41.67,
+      "swing": "left"
+    },
+    {
+      "kind": "door",
+      "wall_index": 4,
+      "centre_px": [503.14, 652.53],
+      "width_px": 50,
+      "swing": "left"
+    },
+    {
+      "kind": "door",
+      "wall_index": 13,
+      "centre_px": [664.64, 703.83],
+      "width_px": 41.67,
+      "swing": "left"
+    },
+    {
+      "kind": "door",
+      "wall_index": 4,
+      "centre_px": [490.49, 902.21],
+      "width_px": 50,
+      "swing": "left"
+    },
+    {
+      "kind": "window",
+      "wall_index": 0,
+      "centre_px": [189.38, 422.48],
+      "width_px": 166.67,
+      "swing": "none"
+    },
+    {
+      "kind": "window",
+      "wall_index": 0,
+      "centre_px": [168.3, 838.61],
+      "width_px": 97.22,
+      "swing": "none"
+    },
+    {
+      "kind": "window",
+      "wall_index": 8,
+      "centre_px": [419.05, 171.28],
+      "width_px": 75,
+      "swing": "none"
+    },
+    {
+      "kind": "window",
+      "wall_index": 16,
+      "centre_px": [376.89, 1003.54],
+      "width_px": 33.33,
+      "swing": "none"
+    },
+    {
+      "kind": "window",
+      "wall_index": 7,
+      "centre_px": [751.6, 304.94],
+      "width_px": 119.44,
+      "swing": "none"
+    },
+    {
+      "kind": "window",
+      "wall_index": 7,
+      "centre_px": [743.17, 471.39],
+      "width_px": 33.33,
+      "swing": "none"
+    },
+    {
+      "kind": "window",
+      "wall_index": 7,
+      "centre_px": [735.93, 614.26],
+      "width_px": 100,
+      "swing": "none"
+    },
+    {
+      "kind": "window",
+      "wall_index": 7,
+      "centre_px": [728.69, 757.14],
+      "width_px": 33.33,
+      "swing": "none"
+    },
+    {
+      "kind": "window",
+      "wall_index": 16,
+      "centre_px": [600.21, 1014.85],
+      "width_px": 94.44,
+      "swing": "none"
+    }
+  ],
+  "dimension_texts": [
+    {
+      "text": "49'-3\"",
+      "box": [74, 566, 70, 14],
+      "value_mm": 15011
+    },
+    {
+      "text": "49'-3\"",
+      "box": [774, 601, 70, 14],
+      "value_mm": 15011
+    },
+    {
+      "text": "32'-10\"",
+      "box": [441, 121, 82, 14],
+      "value_mm": 10008
+    },
+    {
+      "text": "32'-10\"",
+      "box": [395, 1046, 82, 14],
+      "value_mm": 10008
+    }
+  ],
+  "tags": ["synthetic", "rotated", "photo", "blur", "noise", "dimension_text", "indian_feet_inches"]
+}

@@ -1,0 +1,1748 @@
+{
+  "set": "recognition-v0",
+  "label_version": "recognition-label-1",
+  "note": "Every row is a Tatva-drawn synthetic image drawn from its layout, profile and seed by packages/design/src/plan/recognition-bench/render.ts. No member upload, web image, listing image or dataset image. Real images: 0 (target 20; see README).",
+  "counts": {
+    "images": 66,
+    "dev": 46,
+    "holdout": 20,
+    "real": 0,
+    "synthetic": 66
+  },
+  "images": [
+    {
+      "id": "rv0-001",
+      "file": "rv0-001.png",
+      "label": "labels/rv0-001.json",
+      "width": 1146,
+      "height": 1424,
+      "sha256": "06d0f66845096b66cd7064b14e8b218917ec1af8eeee561811330e05eaec4f1e",
+      "hash_of": "grey_pixels",
+      "split": "dev",
+      "tags": ["synthetic", "clean_cad"],
+      "draw": {
+        "layout": "layouts/gen-1bhk-a.json",
+        "profile": "clean",
+        "seed": 1000
+      },
+      "licence": {
+        "kind": "tatva_drawn",
+        "holder": "Tatva",
+        "licence_name": "Tatva-owned synthetic drawing",
+        "licence_url": "rights note: drawn by Tatva code (packages/design/src/plan/recognition-bench), no third-party content",
+        "read_on": "2026-11-08",
+        "commercial_use": true,
+        "notes": "Generated from Tatva layouts (generatePlans output or hand-written in Tatva code) by a seeded drawing script. Not a member upload, not a web image, not from any dataset."
+      }
+    },
+    {
+      "id": "rv0-002",
+      "file": "rv0-002.png",
+      "label": "labels/rv0-002.json",
+      "width": 1541,
+      "height": 1835,
+      "sha256": "6e0d4f47b67e84e708fce1106c64330a3fb10b631a301cc3ea9ad4ee9cc499e6",
+      "hash_of": "grey_pixels",
+      "split": "dev",
+      "tags": ["synthetic", "clean_cad", "dimension_text", "room_names"],
+      "draw": {
+        "layout": "layouts/gen-1bhk-a.json",
+        "profile": "clean_dims",
+        "seed": 8919
+      },
+      "licence": {
+        "kind": "tatva_drawn",
+        "holder": "Tatva",
+        "licence_name": "Tatva-owned synthetic drawing",
+        "licence_url": "rights note: drawn by Tatva code (packages/design/src/plan/recognition-bench), no third-party content",
+        "read_on": "2026-11-08",
+        "commercial_use": true,
+        "notes": "Generated from Tatva layouts (generatePlans output or hand-written in Tatva code) by a seeded drawing script. Not a member upload, not a web image, not from any dataset."
+      }
+    },
+    {
+      "id": "rv0-003",
+      "file": "rv0-003.png",
+      "label": "labels/rv0-003.json",
+      "width": 1182,
+      "height": 1410,
+      "sha256": "bdbd7cbbf2dfcc31d3ee4fe8b4113b65be97e0c55cdfe55623e8a425d43dca5e",
+      "hash_of": "grey_pixels",
+      "split": "holdout",
+      "tags": ["synthetic", "outline_walls", "dimension_text"],
+      "draw": {
+        "layout": "layouts/gen-1bhk-a.json",
+        "profile": "outline",
+        "seed": 16838
+      },
+      "licence": {
+        "kind": "tatva_drawn",
+        "holder": "Tatva",
+        "licence_name": "Tatva-owned synthetic drawing",
+        "licence_url": "rights note: drawn by Tatva code (packages/design/src/plan/recognition-bench), no third-party content",
+        "read_on": "2026-11-08",
+        "commercial_use": true,
+        "notes": "Generated from Tatva layouts (generatePlans output or hand-written in Tatva code) by a seeded drawing script. Not a member upload, not a web image, not from any dataset."
+      }
+    },
+    {
+      "id": "rv0-004",
+      "file": "rv0-004.png",
+      "label": "labels/rv0-004.json",
+      "width": 1227,
+      "height": 1465,
+      "sha256": "cd5cd53959dd1f14b25f4998bc145fa475733eaf70456763d1cc43f9f6f344ea",
+      "hash_of": "grey_pixels",
+      "split": "dev",
+      "tags": ["synthetic", "hatched", "dimension_text"],
+      "draw": {
+        "layout": "layouts/gen-1bhk-b.json",
+        "profile": "hatched",
+        "seed": 24757
+      },
+      "licence": {
+        "kind": "tatva_drawn",
+        "holder": "Tatva",
+        "licence_name": "Tatva-owned synthetic drawing",
+        "licence_url": "rights note: drawn by Tatva code (packages/design/src/plan/recognition-bench), no third-party content",
+        "read_on": "2026-11-08",
+        "commercial_use": true,
+        "notes": "Generated from Tatva layouts (generatePlans output or hand-written in Tatva code) by a seeded drawing script. Not a member upload, not a web image, not from any dataset."
+      }
+    },
+    {
+      "id": "rv0-005",
+      "file": "rv0-005.png",
+      "label": "labels/rv0-005.json",
+      "width": 1227,
+      "height": 1465,
+      "sha256": "67d8f7c9ef5764941076db350882885ee71248006f0472e9daefdbc0c49485a3",
+      "hash_of": "grey_pixels",
+      "split": "dev",
+      "tags": ["synthetic", "scan", "blur", "noise", "dimension_text"],
+      "draw": {
+        "layout": "layouts/gen-1bhk-b.json",
+        "profile": "scan",
+        "seed": 32676
+      },
+      "licence": {
+        "kind": "tatva_drawn",
+        "holder": "Tatva",
+        "licence_name": "Tatva-owned synthetic drawing",
+        "licence_url": "rights note: drawn by Tatva code (packages/design/src/plan/recognition-bench), no third-party content",
+        "read_on": "2026-11-08",
+        "commercial_use": true,
+        "notes": "Generated from Tatva layouts (generatePlans output or hand-written in Tatva code) by a seeded drawing script. Not a member upload, not a web image, not from any dataset."
+      }
+    },
+    {
+      "id": "rv0-006",
+      "file": "rv0-006.png",
+      "label": "labels/rv0-006.json",
+      "width": 1583,
+      "height": 1867,
+      "sha256": "c0538ff232c9494eca02929c0450d4c3f7c83279f9f9bc5ebd4107b41d38f6e9",
+      "hash_of": "grey_pixels",
+      "split": "holdout",
+      "tags": ["synthetic", "rotated", "scan", "blur", "noise", "dimension_text"],
+      "draw": {
+        "layout": "layouts/gen-1bhk-b.json",
+        "profile": "scan_rotated",
+        "seed": 40595
+      },
+      "licence": {
+        "kind": "tatva_drawn",
+        "holder": "Tatva",
+        "licence_name": "Tatva-owned synthetic drawing",
+        "licence_url": "rights note: drawn by Tatva code (packages/design/src/plan/recognition-bench), no third-party content",
+        "read_on": "2026-11-08",
+        "commercial_use": true,
+        "notes": "Generated from Tatva layouts (generatePlans output or hand-written in Tatva code) by a seeded drawing script. Not a member upload, not a web image, not from any dataset."
+      }
+    },
+    {
+      "id": "rv0-007",
+      "file": "rv0-007.png",
+      "label": "labels/rv0-007.json",
+      "width": 1474,
+      "height": 1752,
+      "sha256": "e599410ba22c58f21b9b0c2bf693deee563d124307a5571fc41ebe260402172c",
+      "hash_of": "grey_pixels",
+      "split": "dev",
+      "tags": ["synthetic", "low_contrast", "noise", "dimension_text", "room_names"],
+      "draw": {
+        "layout": "layouts/gen-1bhk-c.json",
+        "profile": "low_contrast",
+        "seed": 48514
+      },
+      "licence": {
+        "kind": "tatva_drawn",
+        "holder": "Tatva",
+        "licence_name": "Tatva-owned synthetic drawing",
+        "licence_url": "rights note: drawn by Tatva code (packages/design/src/plan/recognition-bench), no third-party content",
+        "read_on": "2026-11-08",
+        "commercial_use": true,
+        "notes": "Generated from Tatva layouts (generatePlans output or hand-written in Tatva code) by a seeded drawing script. Not a member upload, not a web image, not from any dataset."
+      }
+    },
+    {
+      "id": "rv0-008",
+      "file": "rv0-008.png",
+      "label": "labels/rv0-008.json",
+      "width": 1261,
+      "height": 1490,
+      "sha256": "98acaff750c74a4192f52bcb1c7ccac383cc91602ad7ad787d5aa3acb08d135e",
+      "hash_of": "grey_pixels",
+      "split": "dev",
+      "tags": [
+        "synthetic",
+        "rotated",
+        "photo",
+        "blur",
+        "noise",
+        "dimension_text",
+        "indian_feet_inches",
+        "room_names"
+      ],
+      "draw": {
+        "layout": "layouts/gen-1bhk-c.json",
+        "profile": "photo",
+        "seed": 56433
+      },
+      "licence": {
+        "kind": "tatva_drawn",
+        "holder": "Tatva",
+        "licence_name": "Tatva-owned synthetic drawing",
+        "licence_url": "rights note: drawn by Tatva code (packages/design/src/plan/recognition-bench), no third-party content",
+        "read_on": "2026-11-08",
+        "commercial_use": true,
+        "notes": "Generated from Tatva layouts (generatePlans output or hand-written in Tatva code) by a seeded drawing script. Not a member upload, not a web image, not from any dataset."
+      }
+    },
+    {
+      "id": "rv0-009",
+      "file": "rv0-009.png",
+      "label": "labels/rv0-009.json",
+      "width": 1541,
+      "height": 1835,
+      "sha256": "911135fdf1526ac18b7cc8818404c446085437b9b14d93b902565a187c99b0ce",
+      "hash_of": "grey_pixels",
+      "split": "holdout",
+      "tags": ["synthetic", "clean_cad", "dimension_text", "indian_feet_inches", "room_names"],
+      "draw": {
+        "layout": "layouts/gen-1bhk-c.json",
+        "profile": "feet_inches",
+        "seed": 64352
+      },
+      "licence": {
+        "kind": "tatva_drawn",
+        "holder": "Tatva",
+        "licence_name": "Tatva-owned synthetic drawing",
+        "licence_url": "rights note: drawn by Tatva code (packages/design/src/plan/recognition-bench), no third-party content",
+        "read_on": "2026-11-08",
+        "commercial_use": true,
+        "notes": "Generated from Tatva layouts (generatePlans output or hand-written in Tatva code) by a seeded drawing script. Not a member upload, not a web image, not from any dataset."
+      }
+    },
+    {
+      "id": "rv0-010",
+      "file": "rv0-010.png",
+      "label": "labels/rv0-010.json",
+      "width": 843,
+      "height": 1058,
+      "sha256": "693ee860fd27fd42e39bc63cc8c4ef96abb8b7254b61623759e2947f68b1e56b",
+      "hash_of": "grey_pixels",
+      "split": "dev",
+      "tags": ["synthetic", "clean_cad"],
+      "draw": {
+        "layout": "layouts/gen-2bhk-a.json",
+        "profile": "clean",
+        "seed": 72271
+      },
+      "licence": {
+        "kind": "tatva_drawn",
+        "holder": "Tatva",
+        "licence_name": "Tatva-owned synthetic drawing",
+        "licence_url": "rights note: drawn by Tatva code (packages/design/src/plan/recognition-bench), no third-party content",
+        "read_on": "2026-11-08",
+        "commercial_use": true,
+        "notes": "Generated from Tatva layouts (generatePlans output or hand-written in Tatva code) by a seeded drawing script. Not a member upload, not a web image, not from any dataset."
+      }
+    },
+    {
+      "id": "rv0-011",
+      "file": "rv0-011.png",
+      "label": "labels/rv0-011.json",
+      "width": 1089,
+      "height": 1304,
+      "sha256": "e1d4b92adc9f9b411bf017de8cb683dc27772e4e5c01d868970dff8829ed6540",
+      "hash_of": "grey_pixels",
+      "split": "dev",
+      "tags": ["synthetic", "clean_cad", "dimension_text", "room_names"],
+      "draw": {
+        "layout": "layouts/gen-2bhk-a.json",
+        "profile": "clean_dims",
+        "seed": 80190
+      },
+      "licence": {
+        "kind": "tatva_drawn",
+        "holder": "Tatva",
+        "licence_name": "Tatva-owned synthetic drawing",
+        "licence_url": "rights note: drawn by Tatva code (packages/design/src/plan/recognition-bench), no third-party content",
+        "read_on": "2026-11-08",
+        "commercial_use": true,
+        "notes": "Generated from Tatva layouts (generatePlans output or hand-written in Tatva code) by a seeded drawing script. Not a member upload, not a web image, not from any dataset."
+      }
+    },
+    {
+      "id": "rv0-012",
+      "file": "rv0-012.png",
+      "label": "labels/rv0-012.json",
+      "width": 1155,
+      "height": 1386,
+      "sha256": "acecd66ac376b6c1beb92b3c34056fce90386a67e8b805ec310e4bede5b2a44b",
+      "hash_of": "grey_pixels",
+      "split": "dev",
+      "tags": ["synthetic", "outline_walls", "dimension_text", "room_names"],
+      "draw": {
+        "layout": "layouts/gen-2bhk-a.json",
+        "profile": "outline",
+        "seed": 88109
+      },
+      "licence": {
+        "kind": "tatva_drawn",
+        "holder": "Tatva",
+        "licence_name": "Tatva-owned synthetic drawing",
+        "licence_url": "rights note: drawn by Tatva code (packages/design/src/plan/recognition-bench), no third-party content",
+        "read_on": "2026-11-08",
+        "commercial_use": true,
+        "notes": "Generated from Tatva layouts (generatePlans output or hand-written in Tatva code) by a seeded drawing script. Not a member upload, not a web image, not from any dataset."
+      }
+    },
+    {
+      "id": "rv0-013",
+      "file": "rv0-013.png",
+      "label": "labels/rv0-013.json",
+      "width": 1273,
+      "height": 1534,
+      "sha256": "43b481b8797362191e711a83f0e38ccf603a539baa1f2d99757a2e1bd3ef7412",
+      "hash_of": "grey_pixels",
+      "split": "holdout",
+      "tags": ["synthetic", "hatched", "dimension_text"],
+      "draw": {
+        "layout": "layouts/gen-2bhk-b.json",
+        "profile": "hatched",
+        "seed": 96028
+      },
+      "licence": {
+        "kind": "tatva_drawn",
+        "holder": "Tatva",
+        "licence_name": "Tatva-owned synthetic drawing",
+        "licence_url": "rights note: drawn by Tatva code (packages/design/src/plan/recognition-bench), no third-party content",
+        "read_on": "2026-11-08",
+        "commercial_use": true,
+        "notes": "Generated from Tatva layouts (generatePlans output or hand-written in Tatva code) by a seeded drawing script. Not a member upload, not a web image, not from any dataset."
+      }
+    },
+    {
+      "id": "rv0-014",
+      "file": "rv0-014.png",
+      "label": "labels/rv0-014.json",
+      "width": 950,
+      "height": 1150,
+      "sha256": "43f47e52a9745cd535f4c204e6af3a7256a50ae391dffef2c84598d9a8c774d3",
+      "hash_of": "grey_pixels",
+      "split": "dev",
+      "tags": ["synthetic", "scan", "blur", "noise", "dimension_text", "room_names"],
+      "draw": {
+        "layout": "layouts/gen-2bhk-b.json",
+        "profile": "scan",
+        "seed": 103947
+      },
+      "licence": {
+        "kind": "tatva_drawn",
+        "holder": "Tatva",
+        "licence_name": "Tatva-owned synthetic drawing",
+        "licence_url": "rights note: drawn by Tatva code (packages/design/src/plan/recognition-bench), no third-party content",
+        "read_on": "2026-11-08",
+        "commercial_use": true,
+        "notes": "Generated from Tatva layouts (generatePlans output or hand-written in Tatva code) by a seeded drawing script. Not a member upload, not a web image, not from any dataset."
+      }
+    },
+    {
+      "id": "rv0-015",
+      "file": "rv0-015.png",
+      "label": "labels/rv0-015.json",
+      "width": 1265,
+      "height": 1506,
+      "sha256": "ab664a17f49cec6e794a9e6dca93137824b6448284ffda819c9943bdeda23b8f",
+      "hash_of": "grey_pixels",
+      "split": "dev",
+      "tags": ["synthetic", "rotated", "scan", "blur", "noise", "dimension_text"],
+      "draw": {
+        "layout": "layouts/gen-2bhk-b.json",
+        "profile": "scan_rotated",
+        "seed": 111866
+      },
+      "licence": {
+        "kind": "tatva_drawn",
+        "holder": "Tatva",
+        "licence_name": "Tatva-owned synthetic drawing",
+        "licence_url": "rights note: drawn by Tatva code (packages/design/src/plan/recognition-bench), no third-party content",
+        "read_on": "2026-11-08",
+        "commercial_use": true,
+        "notes": "Generated from Tatva layouts (generatePlans output or hand-written in Tatva code) by a seeded drawing script. Not a member upload, not a web image, not from any dataset."
+      }
+    },
+    {
+      "id": "rv0-016",
+      "file": "rv0-016.png",
+      "label": "labels/rv0-016.json",
+      "width": 950,
+      "height": 1150,
+      "sha256": "04949db40098b7c7095d50191144144d0d8dff77b52695441c855477cbfaa5c8",
+      "hash_of": "grey_pixels",
+      "split": "holdout",
+      "tags": ["synthetic", "low_contrast", "noise", "dimension_text"],
+      "draw": {
+        "layout": "layouts/gen-2bhk-c.json",
+        "profile": "low_contrast",
+        "seed": 119785
+      },
+      "licence": {
+        "kind": "tatva_drawn",
+        "holder": "Tatva",
+        "licence_name": "Tatva-owned synthetic drawing",
+        "licence_url": "rights note: drawn by Tatva code (packages/design/src/plan/recognition-bench), no third-party content",
+        "read_on": "2026-11-08",
+        "commercial_use": true,
+        "notes": "Generated from Tatva layouts (generatePlans output or hand-written in Tatva code) by a seeded drawing script. Not a member upload, not a web image, not from any dataset."
+      }
+    },
+    {
+      "id": "rv0-017",
+      "file": "rv0-017.png",
+      "label": "labels/rv0-017.json",
+      "width": 996,
+      "height": 1199,
+      "sha256": "f32b47c129a99f726835d0b304c88f5cbd37837d332b29ba7e00da6daa5b5b24",
+      "hash_of": "grey_pixels",
+      "split": "dev",
+      "tags": [
+        "synthetic",
+        "rotated",
+        "photo",
+        "blur",
+        "noise",
+        "dimension_text",
+        "indian_feet_inches",
+        "room_names"
+      ],
+      "draw": {
+        "layout": "layouts/gen-2bhk-c.json",
+        "profile": "photo",
+        "seed": 127704
+      },
+      "licence": {
+        "kind": "tatva_drawn",
+        "holder": "Tatva",
+        "licence_name": "Tatva-owned synthetic drawing",
+        "licence_url": "rights note: drawn by Tatva code (packages/design/src/plan/recognition-bench), no third-party content",
+        "read_on": "2026-11-08",
+        "commercial_use": true,
+        "notes": "Generated from Tatva layouts (generatePlans output or hand-written in Tatva code) by a seeded drawing script. Not a member upload, not a web image, not from any dataset."
+      }
+    },
+    {
+      "id": "rv0-018",
+      "file": "rv0-018.png",
+      "label": "labels/rv0-018.json",
+      "width": 1370,
+      "height": 1655,
+      "sha256": "87e96edd3341537d601cab3b559554b2c8fa0c5cff58aac5646aa661c1129e07",
+      "hash_of": "grey_pixels",
+      "split": "dev",
+      "tags": ["synthetic", "clean_cad", "dimension_text", "indian_feet_inches", "room_names"],
+      "draw": {
+        "layout": "layouts/gen-2bhk-c.json",
+        "profile": "feet_inches",
+        "seed": 135623
+      },
+      "licence": {
+        "kind": "tatva_drawn",
+        "holder": "Tatva",
+        "licence_name": "Tatva-owned synthetic drawing",
+        "licence_url": "rights note: drawn by Tatva code (packages/design/src/plan/recognition-bench), no third-party content",
+        "read_on": "2026-11-08",
+        "commercial_use": true,
+        "notes": "Generated from Tatva layouts (generatePlans output or hand-written in Tatva code) by a seeded drawing script. Not a member upload, not a web image, not from any dataset."
+      }
+    },
+    {
+      "id": "rv0-019",
+      "file": "rv0-019.png",
+      "label": "labels/rv0-019.json",
+      "width": 909,
+      "height": 1216,
+      "sha256": "36b22bc7e05798a9c23b30778871ebba2acf6b90ffae98878471a44558637065",
+      "hash_of": "grey_pixels",
+      "split": "holdout",
+      "tags": ["synthetic", "clean_cad"],
+      "draw": {
+        "layout": "layouts/gen-2bhk-open-a.json",
+        "profile": "clean",
+        "seed": 143542
+      },
+      "licence": {
+        "kind": "tatva_drawn",
+        "holder": "Tatva",
+        "licence_name": "Tatva-owned synthetic drawing",
+        "licence_url": "rights note: drawn by Tatva code (packages/design/src/plan/recognition-bench), no third-party content",
+        "read_on": "2026-11-08",
+        "commercial_use": true,
+        "notes": "Generated from Tatva layouts (generatePlans output or hand-written in Tatva code) by a seeded drawing script. Not a member upload, not a web image, not from any dataset."
+      }
+    },
+    {
+      "id": "rv0-020",
+      "file": "rv0-020.png",
+      "label": "labels/rv0-020.json",
+      "width": 1121,
+      "height": 1417,
+      "sha256": "e52b30cb769ea09b8e94c3c6c4e2472162c3ca713cede177c6a386654840815a",
+      "hash_of": "grey_pixels",
+      "split": "dev",
+      "tags": ["synthetic", "clean_cad", "dimension_text", "room_names"],
+      "draw": {
+        "layout": "layouts/gen-2bhk-open-a.json",
+        "profile": "clean_dims",
+        "seed": 151461
+      },
+      "licence": {
+        "kind": "tatva_drawn",
+        "holder": "Tatva",
+        "licence_name": "Tatva-owned synthetic drawing",
+        "licence_url": "rights note: drawn by Tatva code (packages/design/src/plan/recognition-bench), no third-party content",
+        "read_on": "2026-11-08",
+        "commercial_use": true,
+        "notes": "Generated from Tatva layouts (generatePlans output or hand-written in Tatva code) by a seeded drawing script. Not a member upload, not a web image, not from any dataset."
+      }
+    },
+    {
+      "id": "rv0-021",
+      "file": "rv0-021.png",
+      "label": "labels/rv0-021.json",
+      "width": 925,
+      "height": 1183,
+      "sha256": "591899770b4f54458905e1d950c27f5fb85ced547ab95182ad43a53dfde445d2",
+      "hash_of": "grey_pixels",
+      "split": "dev",
+      "tags": ["synthetic", "outline_walls", "dimension_text", "room_names"],
+      "draw": {
+        "layout": "layouts/gen-2bhk-open-a.json",
+        "profile": "outline",
+        "seed": 159380
+      },
+      "licence": {
+        "kind": "tatva_drawn",
+        "holder": "Tatva",
+        "licence_name": "Tatva-owned synthetic drawing",
+        "licence_url": "rights note: drawn by Tatva code (packages/design/src/plan/recognition-bench), no third-party content",
+        "read_on": "2026-11-08",
+        "commercial_use": true,
+        "notes": "Generated from Tatva layouts (generatePlans output or hand-written in Tatva code) by a seeded drawing script. Not a member upload, not a web image, not from any dataset."
+      }
+    },
+    {
+      "id": "rv0-022",
+      "file": "rv0-022.png",
+      "label": "labels/rv0-022.json",
+      "width": 903,
+      "height": 1153,
+      "sha256": "7b9e286d43f4f17bbff0eaafcb725fcc07749fefb413de3601eb5baa21d05254",
+      "hash_of": "grey_pixels",
+      "split": "dev",
+      "tags": ["synthetic", "hatched", "dimension_text"],
+      "draw": {
+        "layout": "layouts/gen-2bhk-open-b.json",
+        "profile": "hatched",
+        "seed": 167299
+      },
+      "licence": {
+        "kind": "tatva_drawn",
+        "holder": "Tatva",
+        "licence_name": "Tatva-owned synthetic drawing",
+        "licence_url": "rights note: drawn by Tatva code (packages/design/src/plan/recognition-bench), no third-party content",
+        "read_on": "2026-11-08",
+        "commercial_use": true,
+        "notes": "Generated from Tatva layouts (generatePlans output or hand-written in Tatva code) by a seeded drawing script. Not a member upload, not a web image, not from any dataset."
+      }
+    },
+    {
+      "id": "rv0-023",
+      "file": "rv0-023.png",
+      "label": "labels/rv0-023.json",
+      "width": 1230,
+      "height": 1564,
+      "sha256": "2a9024f57455ae34bbf3ba095cecd4e95d7755bad7915771ac150e8ae50d3324",
+      "hash_of": "grey_pixels",
+      "split": "holdout",
+      "tags": ["synthetic", "scan", "blur", "noise", "dimension_text", "room_names"],
+      "draw": {
+        "layout": "layouts/gen-2bhk-open-b.json",
+        "profile": "scan",
+        "seed": 175218
+      },
+      "licence": {
+        "kind": "tatva_drawn",
+        "holder": "Tatva",
+        "licence_name": "Tatva-owned synthetic drawing",
+        "licence_url": "rights note: drawn by Tatva code (packages/design/src/plan/recognition-bench), no third-party content",
+        "read_on": "2026-11-08",
+        "commercial_use": true,
+        "notes": "Generated from Tatva layouts (generatePlans output or hand-written in Tatva code) by a seeded drawing script. Not a member upload, not a web image, not from any dataset."
+      }
+    },
+    {
+      "id": "rv0-024",
+      "file": "rv0-024.png",
+      "label": "labels/rv0-024.json",
+      "width": 986,
+      "height": 1242,
+      "sha256": "131207c8bf5219d0d1e17224c1ed78faa9fab0ccae68487158f984c586d2a8bb",
+      "hash_of": "grey_pixels",
+      "split": "dev",
+      "tags": [
+        "synthetic",
+        "rotated",
+        "scan",
+        "blur",
+        "noise",
+        "dimension_text",
+        "indian_feet_inches",
+        "room_names"
+      ],
+      "draw": {
+        "layout": "layouts/gen-2bhk-open-b.json",
+        "profile": "scan_rotated",
+        "seed": 183137
+      },
+      "licence": {
+        "kind": "tatva_drawn",
+        "holder": "Tatva",
+        "licence_name": "Tatva-owned synthetic drawing",
+        "licence_url": "rights note: drawn by Tatva code (packages/design/src/plan/recognition-bench), no third-party content",
+        "read_on": "2026-11-08",
+        "commercial_use": true,
+        "notes": "Generated from Tatva layouts (generatePlans output or hand-written in Tatva code) by a seeded drawing script. Not a member upload, not a web image, not from any dataset."
+      }
+    },
+    {
+      "id": "rv0-025",
+      "file": "rv0-025.png",
+      "label": "labels/rv0-025.json",
+      "width": 1089,
+      "height": 1375,
+      "sha256": "e7a1d8453633e8f7cc438f18d7c8ae662f98b2a94d4d4b5f1323d81476a7d933",
+      "hash_of": "grey_pixels",
+      "split": "dev",
+      "tags": ["synthetic", "low_contrast", "noise", "dimension_text", "room_names"],
+      "draw": {
+        "layout": "layouts/gen-2bhk-open-c.json",
+        "profile": "low_contrast",
+        "seed": 191056
+      },
+      "licence": {
+        "kind": "tatva_drawn",
+        "holder": "Tatva",
+        "licence_name": "Tatva-owned synthetic drawing",
+        "licence_url": "rights note: drawn by Tatva code (packages/design/src/plan/recognition-bench), no third-party content",
+        "read_on": "2026-11-08",
+        "commercial_use": true,
+        "notes": "Generated from Tatva layouts (generatePlans output or hand-written in Tatva code) by a seeded drawing script. Not a member upload, not a web image, not from any dataset."
+      }
+    },
+    {
+      "id": "rv0-026",
+      "file": "rv0-026.png",
+      "label": "labels/rv0-026.json",
+      "width": 996,
+      "height": 1267,
+      "sha256": "ec73644a9d33409d2a8e33a1d89128b3abf416dfeee0743e13e314459d7b1067",
+      "hash_of": "grey_pixels",
+      "split": "holdout",
+      "tags": [
+        "synthetic",
+        "rotated",
+        "photo",
+        "blur",
+        "noise",
+        "dimension_text",
+        "indian_feet_inches",
+        "room_names"
+      ],
+      "draw": {
+        "layout": "layouts/gen-2bhk-open-c.json",
+        "profile": "photo",
+        "seed": 198975
+      },
+      "licence": {
+        "kind": "tatva_drawn",
+        "holder": "Tatva",
+        "licence_name": "Tatva-owned synthetic drawing",
+        "licence_url": "rights note: drawn by Tatva code (packages/design/src/plan/recognition-bench), no third-party content",
+        "read_on": "2026-11-08",
+        "commercial_use": true,
+        "notes": "Generated from Tatva layouts (generatePlans output or hand-written in Tatva code) by a seeded drawing script. Not a member upload, not a web image, not from any dataset."
+      }
+    },
+    {
+      "id": "rv0-027",
+      "file": "rv0-027.png",
+      "label": "labels/rv0-027.json",
+      "width": 950,
+      "height": 1217,
+      "sha256": "4343a04daa9b5509144a89dba3beda521f186ba0831573339cc1729f547b6680",
+      "hash_of": "grey_pixels",
+      "split": "dev",
+      "tags": ["synthetic", "clean_cad", "dimension_text", "indian_feet_inches", "room_names"],
+      "draw": {
+        "layout": "layouts/gen-2bhk-open-c.json",
+        "profile": "feet_inches",
+        "seed": 206894
+      },
+      "licence": {
+        "kind": "tatva_drawn",
+        "holder": "Tatva",
+        "licence_name": "Tatva-owned synthetic drawing",
+        "licence_url": "rights note: drawn by Tatva code (packages/design/src/plan/recognition-bench), no third-party content",
+        "read_on": "2026-11-08",
+        "commercial_use": true,
+        "notes": "Generated from Tatva layouts (generatePlans output or hand-written in Tatva code) by a seeded drawing script. Not a member upload, not a web image, not from any dataset."
+      }
+    },
+    {
+      "id": "rv0-028",
+      "file": "rv0-028.png",
+      "label": "labels/rv0-028.json",
+      "width": 1024,
+      "height": 1344,
+      "sha256": "2ab21e552820d3e58a3cc03900d5dec1715a67521a42a39d07ea19f9f0b6cd07",
+      "hash_of": "grey_pixels",
+      "split": "dev",
+      "tags": ["synthetic", "clean_cad"],
+      "draw": {
+        "layout": "layouts/gen-3bhk-a.json",
+        "profile": "clean",
+        "seed": 214813
+      },
+      "licence": {
+        "kind": "tatva_drawn",
+        "holder": "Tatva",
+        "licence_name": "Tatva-owned synthetic drawing",
+        "licence_url": "rights note: drawn by Tatva code (packages/design/src/plan/recognition-bench), no third-party content",
+        "read_on": "2026-11-08",
+        "commercial_use": true,
+        "notes": "Generated from Tatva layouts (generatePlans output or hand-written in Tatva code) by a seeded drawing script. Not a member upload, not a web image, not from any dataset."
+      }
+    },
+    {
+      "id": "rv0-029",
+      "file": "rv0-029.png",
+      "label": "labels/rv0-029.json",
+      "width": 1195,
+      "height": 1492,
+      "sha256": "b2daa14de231b6119fa5cde711df3e5443e7d8a8978be661229c6786f0457b30",
+      "hash_of": "grey_pixels",
+      "split": "holdout",
+      "tags": ["synthetic", "clean_cad", "dimension_text", "room_names"],
+      "draw": {
+        "layout": "layouts/gen-3bhk-a.json",
+        "profile": "clean_dims",
+        "seed": 222732
+      },
+      "licence": {
+        "kind": "tatva_drawn",
+        "holder": "Tatva",
+        "licence_name": "Tatva-owned synthetic drawing",
+        "licence_url": "rights note: drawn by Tatva code (packages/design/src/plan/recognition-bench), no third-party content",
+        "read_on": "2026-11-08",
+        "commercial_use": true,
+        "notes": "Generated from Tatva layouts (generatePlans output or hand-written in Tatva code) by a seeded drawing script. Not a member upload, not a web image, not from any dataset."
+      }
+    },
+    {
+      "id": "rv0-030",
+      "file": "rv0-030.png",
+      "label": "labels/rv0-030.json",
+      "width": 1068,
+      "height": 1401,
+      "sha256": "f61c41d31413d63dda0817bece849075627227a3e91b950f7a0bb79425c4329b",
+      "hash_of": "grey_pixels",
+      "split": "dev",
+      "tags": ["synthetic", "outline_walls", "room_names"],
+      "draw": {
+        "layout": "layouts/gen-3bhk-a.json",
+        "profile": "outline",
+        "seed": 230651
+      },
+      "licence": {
+        "kind": "tatva_drawn",
+        "holder": "Tatva",
+        "licence_name": "Tatva-owned synthetic drawing",
+        "licence_url": "rights note: drawn by Tatva code (packages/design/src/plan/recognition-bench), no third-party content",
+        "read_on": "2026-11-08",
+        "commercial_use": true,
+        "notes": "Generated from Tatva layouts (generatePlans output or hand-written in Tatva code) by a seeded drawing script. Not a member upload, not a web image, not from any dataset."
+      }
+    },
+    {
+      "id": "rv0-031",
+      "file": "rv0-031.png",
+      "label": "labels/rv0-031.json",
+      "width": 1232,
+      "height": 1539,
+      "sha256": "6c69bad36d1fb6dfdbf4876c78f2a13271be5e3a894a875bc9cdcf8d43abbdb0",
+      "hash_of": "grey_pixels",
+      "split": "dev",
+      "tags": ["synthetic", "hatched", "dimension_text", "room_names"],
+      "draw": {
+        "layout": "layouts/gen-3bhk-b.json",
+        "profile": "hatched",
+        "seed": 238570
+      },
+      "licence": {
+        "kind": "tatva_drawn",
+        "holder": "Tatva",
+        "licence_name": "Tatva-owned synthetic drawing",
+        "licence_url": "rights note: drawn by Tatva code (packages/design/src/plan/recognition-bench), no third-party content",
+        "read_on": "2026-11-08",
+        "commercial_use": true,
+        "notes": "Generated from Tatva layouts (generatePlans output or hand-written in Tatva code) by a seeded drawing script. Not a member upload, not a web image, not from any dataset."
+      }
+    },
+    {
+      "id": "rv0-032",
+      "file": "rv0-032.png",
+      "label": "labels/rv0-032.json",
+      "width": 990,
+      "height": 1248,
+      "sha256": "3f3d46bcf6cf7f87867b43f3ad9342aac453fda5ad0ce1f246373a0a274b136d",
+      "hash_of": "grey_pixels",
+      "split": "dev",
+      "tags": ["synthetic", "scan", "blur", "noise", "dimension_text", "room_names"],
+      "draw": {
+        "layout": "layouts/gen-3bhk-b.json",
+        "profile": "scan",
+        "seed": 246489
+      },
+      "licence": {
+        "kind": "tatva_drawn",
+        "holder": "Tatva",
+        "licence_name": "Tatva-owned synthetic drawing",
+        "licence_url": "rights note: drawn by Tatva code (packages/design/src/plan/recognition-bench), no third-party content",
+        "read_on": "2026-11-08",
+        "commercial_use": true,
+        "notes": "Generated from Tatva layouts (generatePlans output or hand-written in Tatva code) by a seeded drawing script. Not a member upload, not a web image, not from any dataset."
+      }
+    },
+    {
+      "id": "rv0-033",
+      "file": "rv0-033.png",
+      "label": "labels/rv0-033.json",
+      "width": 1342,
+      "height": 1667,
+      "sha256": "3d7d5765d6410e556587cdafea8c196f4a00deef13c5c04ccc80ec9e6aad726c",
+      "hash_of": "grey_pixels",
+      "split": "holdout",
+      "tags": ["synthetic", "rotated", "scan", "blur", "noise", "dimension_text", "room_names"],
+      "draw": {
+        "layout": "layouts/gen-3bhk-b.json",
+        "profile": "scan_rotated",
+        "seed": 254408
+      },
+      "licence": {
+        "kind": "tatva_drawn",
+        "holder": "Tatva",
+        "licence_name": "Tatva-owned synthetic drawing",
+        "licence_url": "rights note: drawn by Tatva code (packages/design/src/plan/recognition-bench), no third-party content",
+        "read_on": "2026-11-08",
+        "commercial_use": true,
+        "notes": "Generated from Tatva layouts (generatePlans output or hand-written in Tatva code) by a seeded drawing script. Not a member upload, not a web image, not from any dataset."
+      }
+    },
+    {
+      "id": "rv0-034",
+      "file": "rv0-034.png",
+      "label": "labels/rv0-034.json",
+      "width": 1048,
+      "height": 1324,
+      "sha256": "5ea6f540b0901d79a99f3666f1542c2f395919ae79bce6eb97f7fbd513ad449b",
+      "hash_of": "grey_pixels",
+      "split": "dev",
+      "tags": ["synthetic", "low_contrast", "noise", "dimension_text", "room_names"],
+      "draw": {
+        "layout": "layouts/gen-3bhk-c.json",
+        "profile": "low_contrast",
+        "seed": 262327
+      },
+      "licence": {
+        "kind": "tatva_drawn",
+        "holder": "Tatva",
+        "licence_name": "Tatva-owned synthetic drawing",
+        "licence_url": "rights note: drawn by Tatva code (packages/design/src/plan/recognition-bench), no third-party content",
+        "read_on": "2026-11-08",
+        "commercial_use": true,
+        "notes": "Generated from Tatva layouts (generatePlans output or hand-written in Tatva code) by a seeded drawing script. Not a member upload, not a web image, not from any dataset."
+      }
+    },
+    {
+      "id": "rv0-035",
+      "file": "rv0-035.png",
+      "label": "labels/rv0-035.json",
+      "width": 1235,
+      "height": 1519,
+      "sha256": "f31d1337a08706c99bcd043d80f48694e2cbb6eb7ed6ef1d7a235904ce3b3310",
+      "hash_of": "grey_pixels",
+      "split": "dev",
+      "tags": [
+        "synthetic",
+        "rotated",
+        "photo",
+        "blur",
+        "noise",
+        "dimension_text",
+        "indian_feet_inches"
+      ],
+      "draw": {
+        "layout": "layouts/gen-3bhk-c.json",
+        "profile": "photo",
+        "seed": 270246
+      },
+      "licence": {
+        "kind": "tatva_drawn",
+        "holder": "Tatva",
+        "licence_name": "Tatva-owned synthetic drawing",
+        "licence_url": "rights note: drawn by Tatva code (packages/design/src/plan/recognition-bench), no third-party content",
+        "read_on": "2026-11-08",
+        "commercial_use": true,
+        "notes": "Generated from Tatva layouts (generatePlans output or hand-written in Tatva code) by a seeded drawing script. Not a member upload, not a web image, not from any dataset."
+      }
+    },
+    {
+      "id": "rv0-036",
+      "file": "rv0-036.png",
+      "label": "labels/rv0-036.json",
+      "width": 1314,
+      "height": 1647,
+      "sha256": "9164236eb533a98c171f984823d0b26c8557e8d7e6a9194c3d347cbd0f72e561",
+      "hash_of": "grey_pixels",
+      "split": "holdout",
+      "tags": ["synthetic", "clean_cad", "dimension_text", "indian_feet_inches", "room_names"],
+      "draw": {
+        "layout": "layouts/gen-3bhk-c.json",
+        "profile": "feet_inches",
+        "seed": 278165
+      },
+      "licence": {
+        "kind": "tatva_drawn",
+        "holder": "Tatva",
+        "licence_name": "Tatva-owned synthetic drawing",
+        "licence_url": "rights note: drawn by Tatva code (packages/design/src/plan/recognition-bench), no third-party content",
+        "read_on": "2026-11-08",
+        "commercial_use": true,
+        "notes": "Generated from Tatva layouts (generatePlans output or hand-written in Tatva code) by a seeded drawing script. Not a member upload, not a web image, not from any dataset."
+      }
+    },
+    {
+      "id": "rv0-037",
+      "file": "rv0-037.png",
+      "label": "labels/rv0-037.json",
+      "width": 949,
+      "height": 1320,
+      "sha256": "5b9adf2bb2302f27bbc8e09e7d6fd9e178d4d40f78242bda4eeb2d2787e3d95e",
+      "hash_of": "grey_pixels",
+      "split": "dev",
+      "tags": ["synthetic", "clean_cad"],
+      "draw": {
+        "layout": "layouts/gen-3bhk-house-a.json",
+        "profile": "clean",
+        "seed": 286084
+      },
+      "licence": {
+        "kind": "tatva_drawn",
+        "holder": "Tatva",
+        "licence_name": "Tatva-owned synthetic drawing",
+        "licence_url": "rights note: drawn by Tatva code (packages/design/src/plan/recognition-bench), no third-party content",
+        "read_on": "2026-11-08",
+        "commercial_use": true,
+        "notes": "Generated from Tatva layouts (generatePlans output or hand-written in Tatva code) by a seeded drawing script. Not a member upload, not a web image, not from any dataset."
+      }
+    },
+    {
+      "id": "rv0-038",
+      "file": "rv0-038.png",
+      "label": "labels/rv0-038.json",
+      "width": 1048,
+      "height": 1393,
+      "sha256": "75e58e1e9c3bb0e781371daddd85fd878cb0732f74e06a062c6f559c8a6bb542",
+      "hash_of": "grey_pixels",
+      "split": "dev",
+      "tags": ["synthetic", "clean_cad", "dimension_text", "room_names"],
+      "draw": {
+        "layout": "layouts/gen-3bhk-house-a.json",
+        "profile": "clean_dims",
+        "seed": 294003
+      },
+      "licence": {
+        "kind": "tatva_drawn",
+        "holder": "Tatva",
+        "licence_name": "Tatva-owned synthetic drawing",
+        "licence_url": "rights note: drawn by Tatva code (packages/design/src/plan/recognition-bench), no third-party content",
+        "read_on": "2026-11-08",
+        "commercial_use": true,
+        "notes": "Generated from Tatva layouts (generatePlans output or hand-written in Tatva code) by a seeded drawing script. Not a member upload, not a web image, not from any dataset."
+      }
+    },
+    {
+      "id": "rv0-039",
+      "file": "rv0-039.png",
+      "label": "labels/rv0-039.json",
+      "width": 1048,
+      "height": 1393,
+      "sha256": "14fa3814eb32d5e48a9d9a2f3fa45d9f5e595c6d33909e431fbaa0b09085e4ba",
+      "hash_of": "grey_pixels",
+      "split": "holdout",
+      "tags": ["synthetic", "outline_walls", "dimension_text", "room_names"],
+      "draw": {
+        "layout": "layouts/gen-3bhk-house-a.json",
+        "profile": "outline",
+        "seed": 301922
+      },
+      "licence": {
+        "kind": "tatva_drawn",
+        "holder": "Tatva",
+        "licence_name": "Tatva-owned synthetic drawing",
+        "licence_url": "rights note: drawn by Tatva code (packages/design/src/plan/recognition-bench), no third-party content",
+        "read_on": "2026-11-08",
+        "commercial_use": true,
+        "notes": "Generated from Tatva layouts (generatePlans output or hand-written in Tatva code) by a seeded drawing script. Not a member upload, not a web image, not from any dataset."
+      }
+    },
+    {
+      "id": "rv0-040",
+      "file": "rv0-040.png",
+      "label": "labels/rv0-040.json",
+      "width": 1195,
+      "height": 1566,
+      "sha256": "580d7caccaf967aa8ff81f2cf2fe8cb3bc89c9c10c4557ae24e6c99b35a4c624",
+      "hash_of": "grey_pixels",
+      "split": "dev",
+      "tags": ["synthetic", "hatched", "dimension_text", "room_names"],
+      "draw": {
+        "layout": "layouts/gen-3bhk-house-b.json",
+        "profile": "hatched",
+        "seed": 309841
+      },
+      "licence": {
+        "kind": "tatva_drawn",
+        "holder": "Tatva",
+        "licence_name": "Tatva-owned synthetic drawing",
+        "licence_url": "rights note: drawn by Tatva code (packages/design/src/plan/recognition-bench), no third-party content",
+        "read_on": "2026-11-08",
+        "commercial_use": true,
+        "notes": "Generated from Tatva layouts (generatePlans output or hand-written in Tatva code) by a seeded drawing script. Not a member upload, not a web image, not from any dataset."
+      }
+    },
+    {
+      "id": "rv0-041",
+      "file": "rv0-041.png",
+      "label": "labels/rv0-041.json",
+      "width": 1161,
+      "height": 1518,
+      "sha256": "bf9fbf9265c74f1045da7601751b647086f362a5b919ccf82e1de6b71a1829f0",
+      "hash_of": "grey_pixels",
+      "split": "dev",
+      "tags": ["synthetic", "scan", "blur", "noise", "dimension_text"],
+      "draw": {
+        "layout": "layouts/gen-3bhk-house-b.json",
+        "profile": "scan",
+        "seed": 317760
+      },
+      "licence": {
+        "kind": "tatva_drawn",
+        "holder": "Tatva",
+        "licence_name": "Tatva-owned synthetic drawing",
+        "licence_url": "rights note: drawn by Tatva code (packages/design/src/plan/recognition-bench), no third-party content",
+        "read_on": "2026-11-08",
+        "commercial_use": true,
+        "notes": "Generated from Tatva layouts (generatePlans output or hand-written in Tatva code) by a seeded drawing script. Not a member upload, not a web image, not from any dataset."
+      }
+    },
+    {
+      "id": "rv0-042",
+      "file": "rv0-042.png",
+      "label": "labels/rv0-042.json",
+      "width": 961,
+      "height": 1239,
+      "sha256": "3aaa5326c45f835f34541db6dff3ecb6f2c94bd38153268320fa2a0d26936ea9",
+      "hash_of": "grey_pixels",
+      "split": "dev",
+      "tags": ["synthetic", "rotated", "scan", "blur", "noise", "dimension_text", "room_names"],
+      "draw": {
+        "layout": "layouts/gen-3bhk-house-b.json",
+        "profile": "scan_rotated",
+        "seed": 325679
+      },
+      "licence": {
+        "kind": "tatva_drawn",
+        "holder": "Tatva",
+        "licence_name": "Tatva-owned synthetic drawing",
+        "licence_url": "rights note: drawn by Tatva code (packages/design/src/plan/recognition-bench), no third-party content",
+        "read_on": "2026-11-08",
+        "commercial_use": true,
+        "notes": "Generated from Tatva layouts (generatePlans output or hand-written in Tatva code) by a seeded drawing script. Not a member upload, not a web image, not from any dataset."
+      }
+    },
+    {
+      "id": "rv0-043",
+      "file": "rv0-043.png",
+      "label": "labels/rv0-043.json",
+      "width": 876,
+      "height": 1154,
+      "sha256": "f12f1b0afffdd102a54c1b48f56f9e09dab8d71acd006ed2824ab0858e25ef06",
+      "hash_of": "grey_pixels",
+      "split": "holdout",
+      "tags": ["synthetic", "low_contrast", "noise", "dimension_text", "room_names"],
+      "draw": {
+        "layout": "layouts/gen-3bhk-house-c.json",
+        "profile": "low_contrast",
+        "seed": 333598
+      },
+      "licence": {
+        "kind": "tatva_drawn",
+        "holder": "Tatva",
+        "licence_name": "Tatva-owned synthetic drawing",
+        "licence_url": "rights note: drawn by Tatva code (packages/design/src/plan/recognition-bench), no third-party content",
+        "read_on": "2026-11-08",
+        "commercial_use": true,
+        "notes": "Generated from Tatva layouts (generatePlans output or hand-written in Tatva code) by a seeded drawing script. Not a member upload, not a web image, not from any dataset."
+      }
+    },
+    {
+      "id": "rv0-044",
+      "file": "rv0-044.png",
+      "label": "labels/rv0-044.json",
+      "width": 918,
+      "height": 1181,
+      "sha256": "77d9f92040ee53065474cc1570d1dbb740443e47ba8209e52e427b295bdb1560",
+      "hash_of": "grey_pixels",
+      "split": "dev",
+      "tags": [
+        "synthetic",
+        "rotated",
+        "photo",
+        "blur",
+        "noise",
+        "dimension_text",
+        "indian_feet_inches"
+      ],
+      "draw": {
+        "layout": "layouts/gen-3bhk-house-c.json",
+        "profile": "photo",
+        "seed": 341517
+      },
+      "licence": {
+        "kind": "tatva_drawn",
+        "holder": "Tatva",
+        "licence_name": "Tatva-owned synthetic drawing",
+        "licence_url": "rights note: drawn by Tatva code (packages/design/src/plan/recognition-bench), no third-party content",
+        "read_on": "2026-11-08",
+        "commercial_use": true,
+        "notes": "Generated from Tatva layouts (generatePlans output or hand-written in Tatva code) by a seeded drawing script. Not a member upload, not a web image, not from any dataset."
+      }
+    },
+    {
+      "id": "rv0-045",
+      "file": "rv0-045.png",
+      "label": "labels/rv0-045.json",
+      "width": 876,
+      "height": 1154,
+      "sha256": "97ecd1b5514ee5e7ab4d9930041639863b8fb9dfb74560c8c197f5c9c9f9a0e1",
+      "hash_of": "grey_pixels",
+      "split": "dev",
+      "tags": ["synthetic", "clean_cad", "dimension_text", "indian_feet_inches", "room_names"],
+      "draw": {
+        "layout": "layouts/gen-3bhk-house-c.json",
+        "profile": "feet_inches",
+        "seed": 349436
+      },
+      "licence": {
+        "kind": "tatva_drawn",
+        "holder": "Tatva",
+        "licence_name": "Tatva-owned synthetic drawing",
+        "licence_url": "rights note: drawn by Tatva code (packages/design/src/plan/recognition-bench), no third-party content",
+        "read_on": "2026-11-08",
+        "commercial_use": true,
+        "notes": "Generated from Tatva layouts (generatePlans output or hand-written in Tatva code) by a seeded drawing script. Not a member upload, not a web image, not from any dataset."
+      }
+    },
+    {
+      "id": "rv0-046",
+      "file": "rv0-046.png",
+      "label": "labels/rv0-046.json",
+      "width": 1184,
+      "height": 1424,
+      "sha256": "2d1aa9c884ef7b4431c3812500777e71beafdb1c359a81828d958a3fbcf2e7b2",
+      "hash_of": "grey_pixels",
+      "split": "holdout",
+      "tags": ["synthetic", "clean_cad"],
+      "draw": {
+        "layout": "layouts/gen-4bhk-a.json",
+        "profile": "clean",
+        "seed": 357355
+      },
+      "licence": {
+        "kind": "tatva_drawn",
+        "holder": "Tatva",
+        "licence_name": "Tatva-owned synthetic drawing",
+        "licence_url": "rights note: drawn by Tatva code (packages/design/src/plan/recognition-bench), no third-party content",
+        "read_on": "2026-11-08",
+        "commercial_use": true,
+        "notes": "Generated from Tatva layouts (generatePlans output or hand-written in Tatva code) by a seeded drawing script. Not a member upload, not a web image, not from any dataset."
+      }
+    },
+    {
+      "id": "rv0-047",
+      "file": "rv0-047.png",
+      "label": "labels/rv0-047.json",
+      "width": 1062,
+      "height": 1244,
+      "sha256": "f8e7ddf9669cd97f70e4e32abd5ad6a85e0d643ea3377265ed1a0e6839b5ef16",
+      "hash_of": "grey_pixels",
+      "split": "dev",
+      "tags": ["synthetic", "clean_cad", "dimension_text", "room_names"],
+      "draw": {
+        "layout": "layouts/gen-4bhk-a.json",
+        "profile": "clean_dims",
+        "seed": 365274
+      },
+      "licence": {
+        "kind": "tatva_drawn",
+        "holder": "Tatva",
+        "licence_name": "Tatva-owned synthetic drawing",
+        "licence_url": "rights note: drawn by Tatva code (packages/design/src/plan/recognition-bench), no third-party content",
+        "read_on": "2026-11-08",
+        "commercial_use": true,
+        "notes": "Generated from Tatva layouts (generatePlans output or hand-written in Tatva code) by a seeded drawing script. Not a member upload, not a web image, not from any dataset."
+      }
+    },
+    {
+      "id": "rv0-048",
+      "file": "rv0-048.png",
+      "label": "labels/rv0-048.json",
+      "width": 1034,
+      "height": 1211,
+      "sha256": "477ef932f2cbc2da3c47f185f6f3a4ca529c5b7d55adc983ad317a291f88db60",
+      "hash_of": "grey_pixels",
+      "split": "dev",
+      "tags": ["synthetic", "outline_walls", "dimension_text"],
+      "draw": {
+        "layout": "layouts/gen-4bhk-a.json",
+        "profile": "outline",
+        "seed": 373193
+      },
+      "licence": {
+        "kind": "tatva_drawn",
+        "holder": "Tatva",
+        "licence_name": "Tatva-owned synthetic drawing",
+        "licence_url": "rights note: drawn by Tatva code (packages/design/src/plan/recognition-bench), no third-party content",
+        "read_on": "2026-11-08",
+        "commercial_use": true,
+        "notes": "Generated from Tatva layouts (generatePlans output or hand-written in Tatva code) by a seeded drawing script. Not a member upload, not a web image, not from any dataset."
+      }
+    },
+    {
+      "id": "rv0-049",
+      "file": "rv0-049.png",
+      "label": "labels/rv0-049.json",
+      "width": 1186,
+      "height": 1393,
+      "sha256": "1e6089ada46c9c870f41e364a06bef951797fd89b3cbe332f24e71b947ce89a2",
+      "hash_of": "grey_pixels",
+      "split": "holdout",
+      "tags": ["synthetic", "hatched", "dimension_text", "room_names"],
+      "draw": {
+        "layout": "layouts/gen-4bhk-b.json",
+        "profile": "hatched",
+        "seed": 381112
+      },
+      "licence": {
+        "kind": "tatva_drawn",
+        "holder": "Tatva",
+        "licence_name": "Tatva-owned synthetic drawing",
+        "licence_url": "rights note: drawn by Tatva code (packages/design/src/plan/recognition-bench), no third-party content",
+        "read_on": "2026-11-08",
+        "commercial_use": true,
+        "notes": "Generated from Tatva layouts (generatePlans output or hand-written in Tatva code) by a seeded drawing script. Not a member upload, not a web image, not from any dataset."
+      }
+    },
+    {
+      "id": "rv0-050",
+      "file": "rv0-050.png",
+      "label": "labels/rv0-050.json",
+      "width": 1062,
+      "height": 1244,
+      "sha256": "76d3120f7ee129ba8cabad4a4c793df46c8c76c5fe6f47352dd479f9655fe0f2",
+      "hash_of": "grey_pixels",
+      "split": "dev",
+      "tags": ["synthetic", "scan", "blur", "noise", "dimension_text"],
+      "draw": {
+        "layout": "layouts/gen-4bhk-b.json",
+        "profile": "scan",
+        "seed": 389031
+      },
+      "licence": {
+        "kind": "tatva_drawn",
+        "holder": "Tatva",
+        "licence_name": "Tatva-owned synthetic drawing",
+        "licence_url": "rights note: drawn by Tatva code (packages/design/src/plan/recognition-bench), no third-party content",
+        "read_on": "2026-11-08",
+        "commercial_use": true,
+        "notes": "Generated from Tatva layouts (generatePlans output or hand-written in Tatva code) by a seeded drawing script. Not a member upload, not a web image, not from any dataset."
+      }
+    },
+    {
+      "id": "rv0-051",
+      "file": "rv0-051.png",
+      "label": "labels/rv0-051.json",
+      "width": 1339,
+      "height": 1546,
+      "sha256": "b86ce6cc28ad02e720c8d2daa3efa9439589ae5026814a5a87f60d22a2132f4e",
+      "hash_of": "grey_pixels",
+      "split": "dev",
+      "tags": [
+        "synthetic",
+        "rotated",
+        "scan",
+        "blur",
+        "noise",
+        "dimension_text",
+        "indian_feet_inches"
+      ],
+      "draw": {
+        "layout": "layouts/gen-4bhk-b.json",
+        "profile": "scan_rotated",
+        "seed": 396950
+      },
+      "licence": {
+        "kind": "tatva_drawn",
+        "holder": "Tatva",
+        "licence_name": "Tatva-owned synthetic drawing",
+        "licence_url": "rights note: drawn by Tatva code (packages/design/src/plan/recognition-bench), no third-party content",
+        "read_on": "2026-11-08",
+        "commercial_use": true,
+        "notes": "Generated from Tatva layouts (generatePlans output or hand-written in Tatva code) by a seeded drawing script. Not a member upload, not a web image, not from any dataset."
+      }
+    },
+    {
+      "id": "rv0-052",
+      "file": "rv0-052.png",
+      "label": "labels/rv0-052.json",
+      "width": 1062,
+      "height": 1244,
+      "sha256": "9395d1aa29c7a3d94827495448513da32fac05fb76932c3532017b9be47e8edd",
+      "hash_of": "grey_pixels",
+      "split": "dev",
+      "tags": ["synthetic", "low_contrast", "noise", "dimension_text", "room_names"],
+      "draw": {
+        "layout": "layouts/gen-4bhk-c.json",
+        "profile": "low_contrast",
+        "seed": 404869
+      },
+      "licence": {
+        "kind": "tatva_drawn",
+        "holder": "Tatva",
+        "licence_name": "Tatva-owned synthetic drawing",
+        "licence_url": "rights note: drawn by Tatva code (packages/design/src/plan/recognition-bench), no third-party content",
+        "read_on": "2026-11-08",
+        "commercial_use": true,
+        "notes": "Generated from Tatva layouts (generatePlans output or hand-written in Tatva code) by a seeded drawing script. Not a member upload, not a web image, not from any dataset."
+      }
+    },
+    {
+      "id": "rv0-053",
+      "file": "rv0-053.png",
+      "label": "labels/rv0-053.json",
+      "width": 1081,
+      "height": 1259,
+      "sha256": "3e0c35e42a4246d4514164f5e11ade90c53b8deecff2a71abf65f38bfcec8c36",
+      "hash_of": "grey_pixels",
+      "split": "holdout",
+      "tags": [
+        "synthetic",
+        "rotated",
+        "photo",
+        "blur",
+        "noise",
+        "dimension_text",
+        "indian_feet_inches"
+      ],
+      "draw": {
+        "layout": "layouts/gen-4bhk-c.json",
+        "profile": "photo",
+        "seed": 412788
+      },
+      "licence": {
+        "kind": "tatva_drawn",
+        "holder": "Tatva",
+        "licence_name": "Tatva-owned synthetic drawing",
+        "licence_url": "rights note: drawn by Tatva code (packages/design/src/plan/recognition-bench), no third-party content",
+        "read_on": "2026-11-08",
+        "commercial_use": true,
+        "notes": "Generated from Tatva layouts (generatePlans output or hand-written in Tatva code) by a seeded drawing script. Not a member upload, not a web image, not from any dataset."
+      }
+    },
+    {
+      "id": "rv0-054",
+      "file": "rv0-054.png",
+      "label": "labels/rv0-054.json",
+      "width": 1186,
+      "height": 1393,
+      "sha256": "7d499f00bf316d516f2cd6717ca306eda484875661363f7a36d1f4ceec2e357d",
+      "hash_of": "grey_pixels",
+      "split": "dev",
+      "tags": ["synthetic", "clean_cad", "dimension_text", "indian_feet_inches", "room_names"],
+      "draw": {
+        "layout": "layouts/gen-4bhk-c.json",
+        "profile": "feet_inches",
+        "seed": 420707
+      },
+      "licence": {
+        "kind": "tatva_drawn",
+        "holder": "Tatva",
+        "licence_name": "Tatva-owned synthetic drawing",
+        "licence_url": "rights note: drawn by Tatva code (packages/design/src/plan/recognition-bench), no third-party content",
+        "read_on": "2026-11-08",
+        "commercial_use": true,
+        "notes": "Generated from Tatva layouts (generatePlans output or hand-written in Tatva code) by a seeded drawing script. Not a member upload, not a web image, not from any dataset."
+      }
+    },
+    {
+      "id": "rv0-055",
+      "file": "rv0-055.png",
+      "label": "labels/rv0-055.json",
+      "width": 1347,
+      "height": 1242,
+      "sha256": "1c9aac63fcf0f6d25083176d61d1548739de5e6c72177b032016031e4bcd73c3",
+      "hash_of": "grey_pixels",
+      "split": "dev",
+      "tags": ["synthetic", "diagonal", "clean_cad"],
+      "draw": {
+        "layout": "layouts/hand-chamfer-2bhk.json",
+        "profile": "clean",
+        "seed": 428626
+      },
+      "licence": {
+        "kind": "tatva_drawn",
+        "holder": "Tatva",
+        "licence_name": "Tatva-owned synthetic drawing",
+        "licence_url": "rights note: drawn by Tatva code (packages/design/src/plan/recognition-bench), no third-party content",
+        "read_on": "2026-11-08",
+        "commercial_use": true,
+        "notes": "Generated from Tatva layouts (generatePlans output or hand-written in Tatva code) by a seeded drawing script. Not a member upload, not a web image, not from any dataset."
+      }
+    },
+    {
+      "id": "rv0-056",
+      "file": "rv0-056.png",
+      "label": "labels/rv0-056.json",
+      "width": 1608,
+      "height": 1508,
+      "sha256": "e232878c4a62b22caf3d2309c020d5e2f84a39c632fd069ca67249cd1d572d47",
+      "hash_of": "grey_pixels",
+      "split": "holdout",
+      "tags": ["synthetic", "diagonal", "clean_cad", "dimension_text", "room_names"],
+      "draw": {
+        "layout": "layouts/hand-chamfer-2bhk.json",
+        "profile": "clean_dims",
+        "seed": 436545
+      },
+      "licence": {
+        "kind": "tatva_drawn",
+        "holder": "Tatva",
+        "licence_name": "Tatva-owned synthetic drawing",
+        "licence_url": "rights note: drawn by Tatva code (packages/design/src/plan/recognition-bench), no third-party content",
+        "read_on": "2026-11-08",
+        "commercial_use": true,
+        "notes": "Generated from Tatva layouts (generatePlans output or hand-written in Tatva code) by a seeded drawing script. Not a member upload, not a web image, not from any dataset."
+      }
+    },
+    {
+      "id": "rv0-057",
+      "file": "rv0-057.png",
+      "label": "labels/rv0-057.json",
+      "width": 1465,
+      "height": 1370,
+      "sha256": "726e0296a605a27ac11a760bd4429cd09c8cd3f21870c4a5258ba84fed3f393f",
+      "hash_of": "grey_pixels",
+      "split": "dev",
+      "tags": ["synthetic", "diagonal", "outline_walls", "dimension_text"],
+      "draw": {
+        "layout": "layouts/hand-chamfer-2bhk.json",
+        "profile": "outline",
+        "seed": 444464
+      },
+      "licence": {
+        "kind": "tatva_drawn",
+        "holder": "Tatva",
+        "licence_name": "Tatva-owned synthetic drawing",
+        "licence_url": "rights note: drawn by Tatva code (packages/design/src/plan/recognition-bench), no third-party content",
+        "read_on": "2026-11-08",
+        "commercial_use": true,
+        "notes": "Generated from Tatva layouts (generatePlans output or hand-written in Tatva code) by a seeded drawing script. Not a member upload, not a web image, not from any dataset."
+      }
+    },
+    {
+      "id": "rv0-058",
+      "file": "rv0-058.png",
+      "label": "labels/rv0-058.json",
+      "width": 1319,
+      "height": 1182,
+      "sha256": "742f5216d19a08059b975792317c6186c888fca986bd77bbe81f611aa6f0cb67",
+      "hash_of": "grey_pixels",
+      "split": "dev",
+      "tags": ["synthetic", "diagonal", "hatched", "dimension_text", "room_names"],
+      "draw": {
+        "layout": "layouts/hand-bay-3room.json",
+        "profile": "hatched",
+        "seed": 452383
+      },
+      "licence": {
+        "kind": "tatva_drawn",
+        "holder": "Tatva",
+        "licence_name": "Tatva-owned synthetic drawing",
+        "licence_url": "rights note: drawn by Tatva code (packages/design/src/plan/recognition-bench), no third-party content",
+        "read_on": "2026-11-08",
+        "commercial_use": true,
+        "notes": "Generated from Tatva layouts (generatePlans output or hand-written in Tatva code) by a seeded drawing script. Not a member upload, not a web image, not from any dataset."
+      }
+    },
+    {
+      "id": "rv0-059",
+      "file": "rv0-059.png",
+      "label": "labels/rv0-059.json",
+      "width": 1508,
+      "height": 1358,
+      "sha256": "0d80ed1488a0550d3a631b05c3421e7b62c2e5195c8eb69196c6d5653f4f3e69",
+      "hash_of": "grey_pixels",
+      "split": "holdout",
+      "tags": ["synthetic", "diagonal", "scan", "blur", "noise", "dimension_text", "room_names"],
+      "draw": {
+        "layout": "layouts/hand-bay-3room.json",
+        "profile": "scan",
+        "seed": 460302
+      },
+      "licence": {
+        "kind": "tatva_drawn",
+        "holder": "Tatva",
+        "licence_name": "Tatva-owned synthetic drawing",
+        "licence_url": "rights note: drawn by Tatva code (packages/design/src/plan/recognition-bench), no third-party content",
+        "read_on": "2026-11-08",
+        "commercial_use": true,
+        "notes": "Generated from Tatva layouts (generatePlans output or hand-written in Tatva code) by a seeded drawing script. Not a member upload, not a web image, not from any dataset."
+      }
+    },
+    {
+      "id": "rv0-060",
+      "file": "rv0-060.png",
+      "label": "labels/rv0-060.json",
+      "width": 1334,
+      "height": 1201,
+      "sha256": "fd0e1fd0e5023bb48cf63bdf4432fccb8c2e386257642a94c6f690d7f22aab33",
+      "hash_of": "grey_pixels",
+      "split": "dev",
+      "tags": ["synthetic", "diagonal", "rotated", "scan", "blur", "noise", "dimension_text"],
+      "draw": {
+        "layout": "layouts/hand-bay-3room.json",
+        "profile": "scan_rotated",
+        "seed": 468221
+      },
+      "licence": {
+        "kind": "tatva_drawn",
+        "holder": "Tatva",
+        "licence_name": "Tatva-owned synthetic drawing",
+        "licence_url": "rights note: drawn by Tatva code (packages/design/src/plan/recognition-bench), no third-party content",
+        "read_on": "2026-11-08",
+        "commercial_use": true,
+        "notes": "Generated from Tatva layouts (generatePlans output or hand-written in Tatva code) by a seeded drawing script. Not a member upload, not a web image, not from any dataset."
+      }
+    },
+    {
+      "id": "rv0-061",
+      "file": "rv0-061.png",
+      "label": "labels/rv0-061.json",
+      "width": 1760,
+      "height": 1635,
+      "sha256": "fb5a2b52b3d48fc70b055a0f7b787267ec17add1b49dba4855920a1271b2e1bd",
+      "hash_of": "grey_pixels",
+      "split": "dev",
+      "tags": ["synthetic", "diagonal", "low_contrast", "noise", "dimension_text"],
+      "draw": {
+        "layout": "layouts/hand-sloped-roof-edge.json",
+        "profile": "low_contrast",
+        "seed": 476140
+      },
+      "licence": {
+        "kind": "tatva_drawn",
+        "holder": "Tatva",
+        "licence_name": "Tatva-owned synthetic drawing",
+        "licence_url": "rights note: drawn by Tatva code (packages/design/src/plan/recognition-bench), no third-party content",
+        "read_on": "2026-11-08",
+        "commercial_use": true,
+        "notes": "Generated from Tatva layouts (generatePlans output or hand-written in Tatva code) by a seeded drawing script. Not a member upload, not a web image, not from any dataset."
+      }
+    },
+    {
+      "id": "rv0-062",
+      "file": "rv0-062.png",
+      "label": "labels/rv0-062.json",
+      "width": 1484,
+      "height": 1381,
+      "sha256": "5545bd2340f42e51fac7332ac88a633ded7fc521970abf9fa4cc4e11314d0844",
+      "hash_of": "grey_pixels",
+      "split": "dev",
+      "tags": [
+        "synthetic",
+        "diagonal",
+        "rotated",
+        "photo",
+        "blur",
+        "noise",
+        "dimension_text",
+        "indian_feet_inches"
+      ],
+      "draw": {
+        "layout": "layouts/hand-sloped-roof-edge.json",
+        "profile": "photo",
+        "seed": 484059
+      },
+      "licence": {
+        "kind": "tatva_drawn",
+        "holder": "Tatva",
+        "licence_name": "Tatva-owned synthetic drawing",
+        "licence_url": "rights note: drawn by Tatva code (packages/design/src/plan/recognition-bench), no third-party content",
+        "read_on": "2026-11-08",
+        "commercial_use": true,
+        "notes": "Generated from Tatva layouts (generatePlans output or hand-written in Tatva code) by a seeded drawing script. Not a member upload, not a web image, not from any dataset."
+      }
+    },
+    {
+      "id": "rv0-063",
+      "file": "rv0-063.png",
+      "label": "labels/rv0-063.json",
+      "width": 1529,
+      "height": 1418,
+      "sha256": "25edfd05eaf1bdc3c31fac62b0ffc2550432b77b56143f5a990f1863ebca0e50",
+      "hash_of": "grey_pixels",
+      "split": "holdout",
+      "tags": [
+        "synthetic",
+        "diagonal",
+        "clean_cad",
+        "dimension_text",
+        "indian_feet_inches",
+        "room_names"
+      ],
+      "draw": {
+        "layout": "layouts/hand-sloped-roof-edge.json",
+        "profile": "feet_inches",
+        "seed": 491978
+      },
+      "licence": {
+        "kind": "tatva_drawn",
+        "holder": "Tatva",
+        "licence_name": "Tatva-owned synthetic drawing",
+        "licence_url": "rights note: drawn by Tatva code (packages/design/src/plan/recognition-bench), no third-party content",
+        "read_on": "2026-11-08",
+        "commercial_use": true,
+        "notes": "Generated from Tatva layouts (generatePlans output or hand-written in Tatva code) by a seeded drawing script. Not a member upload, not a web image, not from any dataset."
+      }
+    },
+    {
+      "id": "rv0-064",
+      "file": "rv0-064.png",
+      "label": "labels/rv0-064.json",
+      "width": 1174,
+      "height": 1441,
+      "sha256": "8d5db63524b01b0a47bda9500e2a80b263cdc67e75579c6e2d2baddbed2ab0fd",
+      "hash_of": "grey_pixels",
+      "split": "dev",
+      "tags": ["synthetic", "diagonal", "clean_cad"],
+      "draw": {
+        "layout": "layouts/hand-studio-diagonal.json",
+        "profile": "clean",
+        "seed": 499897
+      },
+      "licence": {
+        "kind": "tatva_drawn",
+        "holder": "Tatva",
+        "licence_name": "Tatva-owned synthetic drawing",
+        "licence_url": "rights note: drawn by Tatva code (packages/design/src/plan/recognition-bench), no third-party content",
+        "read_on": "2026-11-08",
+        "commercial_use": true,
+        "notes": "Generated from Tatva layouts (generatePlans output or hand-written in Tatva code) by a seeded drawing script. Not a member upload, not a web image, not from any dataset."
+      }
+    },
+    {
+      "id": "rv0-065",
+      "file": "rv0-065.png",
+      "label": "labels/rv0-065.json",
+      "width": 1584,
+      "height": 1851,
+      "sha256": "bf2dac84617ae61b4d5a9d1a117ad1e3280f5cff15a8ca5d9f7a45aec362352e",
+      "hash_of": "grey_pixels",
+      "split": "dev",
+      "tags": ["synthetic", "diagonal", "clean_cad", "dimension_text", "room_names"],
+      "draw": {
+        "layout": "layouts/hand-studio-diagonal.json",
+        "profile": "clean_dims",
+        "seed": 507816
+      },
+      "licence": {
+        "kind": "tatva_drawn",
+        "holder": "Tatva",
+        "licence_name": "Tatva-owned synthetic drawing",
+        "licence_url": "rights note: drawn by Tatva code (packages/design/src/plan/recognition-bench), no third-party content",
+        "read_on": "2026-11-08",
+        "commercial_use": true,
+        "notes": "Generated from Tatva layouts (generatePlans output or hand-written in Tatva code) by a seeded drawing script. Not a member upload, not a web image, not from any dataset."
+      }
+    },
+    {
+      "id": "rv0-066",
+      "file": "rv0-066.png",
+      "label": "labels/rv0-066.json",
+      "width": 1258,
+      "height": 1543,
+      "sha256": "e002a8eceb21a837ebc8db867dc3e9c057011d6825e64c2ac60df411d26df56f",
+      "hash_of": "grey_pixels",
+      "split": "holdout",
+      "tags": ["synthetic", "diagonal", "outline_walls"],
+      "draw": {
+        "layout": "layouts/hand-studio-diagonal.json",
+        "profile": "outline",
+        "seed": 515735
+      },
+      "licence": {
+        "kind": "tatva_drawn",
+        "holder": "Tatva",
+        "licence_name": "Tatva-owned synthetic drawing",
+        "licence_url": "rights note: drawn by Tatva code (packages/design/src/plan/recognition-bench), no third-party content",
+        "read_on": "2026-11-08",
+        "commercial_use": true,
+        "notes": "Generated from Tatva layouts (generatePlans output or hand-written in Tatva code) by a seeded drawing script. Not a member upload, not a web image, not from any dataset."
+      }
+    }
+  ]
+}

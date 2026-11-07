@@ -1,0 +1,254 @@
+{
+  "version": "recognition-label-1",
+  "id": "rv0-030",
+  "image": {
+    "file": "rv0-030.png",
+    "width": 1068,
+    "height": 1401,
+    "sha256": "f61c41d31413d63dda0817bece849075627227a3e91b950f7a0bb79425c4329b",
+    "hash_of": "grey_pixels"
+  },
+  "licence": {
+    "kind": "tatva_drawn",
+    "holder": "Tatva",
+    "licence_name": "Tatva-owned synthetic drawing",
+    "licence_url": "rights note: drawn by Tatva code (packages/design/src/plan/recognition-bench), no third-party content",
+    "read_on": "2026-11-08",
+    "commercial_use": true,
+    "notes": "Generated from Tatva layouts (generatePlans output or hand-written in Tatva code) by a seeded drawing script. Not a member upload, not a web image, not from any dataset."
+  },
+  "scale": {
+    "mm_per_px": 12,
+    "how": "drawn"
+  },
+  "walls": [
+    {
+      "x1": 117.33,
+      "y1": 117.17,
+      "x2": 950.67,
+      "y2": 117.17,
+      "thickness_px": 19.17
+    },
+    {
+      "x1": 117.33,
+      "y1": 488,
+      "x2": 950.67,
+      "y2": 488,
+      "thickness_px": 9.58
+    },
+    {
+      "x1": 117.33,
+      "y1": 638,
+      "x2": 492.33,
+      "y2": 638,
+      "thickness_px": 9.58
+    },
+    {
+      "x1": 579.83,
+      "y1": 638,
+      "x2": 950.67,
+      "y2": 638,
+      "thickness_px": 9.58
+    },
+    {
+      "x1": 117.33,
+      "y1": 725.5,
+      "x2": 950.67,
+      "y2": 725.5,
+      "thickness_px": 9.58
+    },
+    {
+      "x1": 329.83,
+      "y1": 1083.83,
+      "x2": 479.83,
+      "y2": 1083.83,
+      "thickness_px": 9.58
+    },
+    {
+      "x1": 117.33,
+      "y1": 1283.83,
+      "x2": 950.67,
+      "y2": 1283.83,
+      "thickness_px": 19.17
+    },
+    {
+      "x1": 117.33,
+      "y1": 117.17,
+      "x2": 117.33,
+      "y2": 1283.83,
+      "thickness_px": 19.17
+    },
+    {
+      "x1": 329.83,
+      "y1": 1083.83,
+      "x2": 329.83,
+      "y2": 1283.83,
+      "thickness_px": 9.58
+    },
+    {
+      "x1": 479.83,
+      "y1": 725.5,
+      "x2": 479.83,
+      "y2": 1283.83,
+      "thickness_px": 9.58
+    },
+    {
+      "x1": 492.33,
+      "y1": 488,
+      "x2": 492.33,
+      "y2": 638,
+      "thickness_px": 9.58
+    },
+    {
+      "x1": 579.83,
+      "y1": 488,
+      "x2": 579.83,
+      "y2": 638,
+      "thickness_px": 9.58
+    },
+    {
+      "x1": 642.33,
+      "y1": 117.17,
+      "x2": 642.33,
+      "y2": 488,
+      "thickness_px": 9.58
+    },
+    {
+      "x1": 713.17,
+      "y1": 725.5,
+      "x2": 713.17,
+      "y2": 1283.83,
+      "thickness_px": 9.58
+    },
+    {
+      "x1": 950.67,
+      "y1": 117.17,
+      "x2": 950.67,
+      "y2": 1283.83,
+      "thickness_px": 19.17
+    }
+  ],
+  "openings": [
+    {
+      "kind": "door",
+      "wall_index": 0,
+      "centre_px": [379.83, 117.17],
+      "width_px": 83.33,
+      "swing": "left"
+    },
+    {
+      "kind": "opening",
+      "wall_index": 1,
+      "centre_px": [536.08, 488],
+      "width_px": 70.83,
+      "swing": "none"
+    },
+    {
+      "kind": "opening",
+      "wall_index": 12,
+      "centre_px": [642.33, 302.58],
+      "width_px": 125,
+      "swing": "none"
+    },
+    {
+      "kind": "door",
+      "wall_index": 2,
+      "centre_px": [304.83, 638],
+      "width_px": 62.5,
+      "swing": "left"
+    },
+    {
+      "kind": "door",
+      "wall_index": 3,
+      "centre_px": [765.25, 638],
+      "width_px": 62.5,
+      "swing": "left"
+    },
+    {
+      "kind": "door",
+      "wall_index": 4,
+      "centre_px": [298.58, 725.5],
+      "width_px": 75,
+      "swing": "left"
+    },
+    {
+      "kind": "door",
+      "wall_index": 8,
+      "centre_px": [329.83, 1183.83],
+      "width_px": 62.5,
+      "swing": "left"
+    },
+    {
+      "kind": "door",
+      "wall_index": 4,
+      "centre_px": [596.5, 725.5],
+      "width_px": 75,
+      "swing": "left"
+    },
+    {
+      "kind": "door",
+      "wall_index": 4,
+      "centre_px": [831.92, 725.5],
+      "width_px": 75,
+      "swing": "left"
+    },
+    {
+      "kind": "window",
+      "wall_index": 7,
+      "centre_px": [117.33, 302.58],
+      "width_px": 245.83,
+      "swing": "none"
+    },
+    {
+      "kind": "window",
+      "wall_index": 14,
+      "centre_px": [950.67, 302.58],
+      "width_px": 145.83,
+      "swing": "none"
+    },
+    {
+      "kind": "window",
+      "wall_index": 7,
+      "centre_px": [117.33, 563],
+      "width_px": 75,
+      "swing": "none"
+    },
+    {
+      "kind": "window",
+      "wall_index": 14,
+      "centre_px": [950.67, 563],
+      "width_px": 50,
+      "swing": "none"
+    },
+    {
+      "kind": "window",
+      "wall_index": 7,
+      "centre_px": [117.33, 1004.67],
+      "width_px": 216.67,
+      "swing": "none"
+    },
+    {
+      "kind": "window",
+      "wall_index": 6,
+      "centre_px": [404.83, 1283.83],
+      "width_px": 50,
+      "swing": "none"
+    },
+    {
+      "kind": "window",
+      "wall_index": 6,
+      "centre_px": [596.5, 1283.83],
+      "width_px": 166.67,
+      "swing": "none"
+    },
+    {
+      "kind": "window",
+      "wall_index": 14,
+      "centre_px": [950.67, 1004.67],
+      "width_px": 166.67,
+      "swing": "none"
+    }
+  ],
+  "dimension_texts": [],
+  "tags": ["synthetic", "outline_walls", "room_names"]
+}
