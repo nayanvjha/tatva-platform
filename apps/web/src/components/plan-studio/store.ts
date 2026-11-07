@@ -1,10 +1,43 @@
-import { PlanScene } from '@tatva/contracts';
+import { PlanScene, PlanSceneAny } from '@tatva/contracts';
+import { upgradePlan } from '@tatva/design';
 
 /**
  * Plans saved on this device (spec §2, D-PS-01): browser storage, because web member sign-in does
  * not exist yet. Every read is parsed with the contract schema, so a damaged entry is skipped, not
  * trusted. Named versions are full copies (at most 20 per plan).
+ *
+ * DS-006: entries saved before plan-2 are `plan-1`. Reads accept either and upgrade to `plan-2`
+ * (losslessly, `upgradePlan`); writes are always `plan-2`. The old entry is replaced only when the
+ * plan is next saved.
  */
+
+/** A stored scene of either version as plan-2, or null when it is neither. */
+export function readScene(raw: unknown): PlanScene | null {
+  const parsed = PlanSceneAny.safeParse(raw);
+  return parsed.success ? upgradePlan(parsed.data) : null;
+}
+
+/** The highest plan schema this build reads (`plan-2`). */
+const KNOWN_SCHEMA = 2;
+
+/**
+ * An imported plan file (DS-006): `plan-1` or `plan-2` comes back as `plan-2`; a file from a newer
+ * Tatva (`plan-3` and later) is refused with its own message rather than "not a plan file".
+ */
+export function readPlanFile(
+  raw: unknown,
+): { ok: true; scene: PlanScene } | { ok: false; reason: string } {
+  const scene = readScene(raw);
+  if (scene) return { ok: true, scene };
+  const schema = (raw as { schema?: unknown } | null)?.schema;
+  const m = typeof schema === 'string' ? /^plan-(\d+)$/.exec(schema) : null;
+  if (m && Number(m[1]) > KNOWN_SCHEMA)
+    return { ok: false, reason: 'This plan file was made by a newer version of Tatva.' };
+  return {
+    ok: false,
+    reason: 'That is not a Tatva plan file, or it has values outside the allowed range.',
+  };
+}
 
 export interface StoredPlanMeta {
   id: string;
@@ -66,8 +99,7 @@ export function loadPlan(id: string): PlanScene | null {
   const s = storage();
   if (!s) return null;
   try {
-    const parsed = PlanScene.safeParse(JSON.parse(s.getItem(PLAN(id)) ?? 'null'));
-    return parsed.success ? parsed.data : null;
+    return readScene(JSON.parse(s.getItem(PLAN(id)) ?? 'null'));
   } catch {
     return null;
   }
@@ -116,8 +148,8 @@ export function listVersions(id: string): StoredVersion[] {
     const raw = JSON.parse(s.getItem(VERSIONS(id)) ?? '[]') as unknown[];
     return raw.flatMap((v) => {
       const x = v as StoredVersion;
-      const parsed = PlanScene.safeParse(x?.scene);
-      return parsed.success && typeof x.id === 'string' ? [{ ...x, scene: parsed.data }] : [];
+      const scene = readScene(x?.scene);
+      return scene && typeof x.id === 'string' ? [{ ...x, scene }] : [];
     });
   } catch {
     return [];

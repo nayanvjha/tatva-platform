@@ -4,6 +4,7 @@ import type { PlanScene } from '@tatva/contracts';
 import {
   type DetectedWall,
   interiorPoint,
+  levelUnderlay,
   type PlanAnalysis,
   type PlanCommand,
   pointAt,
@@ -67,6 +68,8 @@ function dist(a: Pt, b: Pt) {
 
 export function Canvas2D(props: CanvasProps) {
   const { plan, analysis, selection, tool, units, snapOn, gridMm } = props;
+  // DS-006: the plan image lives on a level; the editor shows the lowest level.
+  const underlay = levelUnderlay(plan);
   const svg = useRef<SVGSVGElement>(null);
   const [view, setView] = useState<View>({ x: -2_000, y: -2_000, w: 16_000, h: 12_000 });
   const [cursor, setCursor] = useState<Pt | null>(null);
@@ -105,9 +108,9 @@ export function Canvas2D(props: CanvasProps) {
       xs.push(0, plan.plot.width.value_mm);
       ys.push(0, plan.plot.depth.value_mm);
     }
-    if (plan.underlay) {
-      xs.push(0, plan.underlay.width_px * plan.underlay.mm_per_px);
-      ys.push(0, plan.underlay.height_px * plan.underlay.mm_per_px);
+    if (underlay) {
+      xs.push(0, underlay.width_px * underlay.mm_per_px);
+      ys.push(0, underlay.height_px * underlay.mm_per_px);
     }
     const box = xs.length
       ? { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) }
@@ -489,15 +492,15 @@ export function Canvas2D(props: CanvasProps) {
           y2={l.y2}
         />
       ))}
-      {props.underlayUrl && plan.underlay ? (
+      {props.underlayUrl && underlay ? (
         <image
           className={styles.underlay}
           href={props.underlayUrl}
           x={0}
           y={0}
-          width={plan.underlay.width_px * plan.underlay.mm_per_px}
-          height={plan.underlay.height_px * plan.underlay.mm_per_px}
-          opacity={plan.underlay.opacity}
+          width={underlay.width_px * underlay.mm_per_px}
+          height={underlay.height_px * underlay.mm_per_px}
+          opacity={underlay.opacity}
           preserveAspectRatio="none"
         />
       ) : null}
@@ -779,10 +782,10 @@ export function Canvas2D(props: CanvasProps) {
             <line
               key={`d${i}`}
               className={styles.ghost}
-              x1={d.x1 * (plan.underlay?.mm_per_px ?? 1)}
-              y1={d.y1 * (plan.underlay?.mm_per_px ?? 1)}
-              x2={d.x2 * (plan.underlay?.mm_per_px ?? 1)}
-              y2={d.y2 * (plan.underlay?.mm_per_px ?? 1)}
+              x1={d.x1 * (underlay?.mm_per_px ?? 1)}
+              y1={d.y1 * (underlay?.mm_per_px ?? 1)}
+              x2={d.x2 * (underlay?.mm_per_px ?? 1)}
+              y2={d.y2 * (underlay?.mm_per_px ?? 1)}
             />
           ))
         : null}

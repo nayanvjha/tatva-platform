@@ -11,6 +11,7 @@ import {
   PLAN_MATERIALS,
   type PlanAnalysis,
   isUnscaledEstimate,
+  levelUnderlay,
   type PlanCommand,
   parseLength,
   stateOfSource,
@@ -117,6 +118,8 @@ export function Inspector({
   run: (c: PlanCommand | PlanCommand[]) => void;
   onSelect: (s: Selection) => void;
 }) {
+  // DS-006: the plan image lives on a level; the editor shows the lowest level.
+  const underlay = levelUnderlay(plan);
   const mine = (id: string) => findings.filter((f) => f.element_ids.includes(id));
   const findingList = (id: string) =>
     mine(id).length ? (
@@ -525,12 +528,12 @@ export function Inspector({
         </select>
       </label>
       <p className={styles.caption}>Material colours are demo swatches, not products or prices.</p>
-      {plan.underlay ? (
+      {underlay ? (
         <>
           <h3 className={styles.h3}>Uploaded plan</h3>
           <p
             className={styles.caption}
-          >{`${plan.underlay.file_name}. ${plan.underlay.calibrated ? 'Scaled from a length you typed.' : 'Not scaled yet: use Calibrate.'}`}</p>
+          >{`${underlay.file_name}. ${underlay.calibrated ? 'Scaled from a length you typed.' : 'Not scaled yet: use Calibrate.'}`}</p>
           <label className={styles.field}>
             <span>Image strength</span>
             <input
@@ -538,11 +541,11 @@ export function Inspector({
               min={0}
               max={1}
               step={0.05}
-              value={plan.underlay.opacity}
+              value={underlay.opacity}
               onChange={(e) =>
                 run({
                   type: 'set_underlay',
-                  underlay: { ...plan.underlay!, opacity: Number(e.target.value) },
+                  underlay: { ...underlay, opacity: Number(e.target.value) },
                 })
               }
             />
