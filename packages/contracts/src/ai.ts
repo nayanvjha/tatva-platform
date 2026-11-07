@@ -526,6 +526,10 @@ export const AiCapabilitiesSetting = z
     moodboard: z.boolean(),
     /** TB-9 (D-TB-68): optional so stored settings stay valid; missing reads as off. */
     design_assistant: z.boolean().optional(),
+    /** TB-11 (D-TB-97): the professional tools, optional as above; missing reads as off. */
+    pro_brief: z.boolean().optional(),
+    boq_draft: z.boolean().optional(),
+    client_update: z.boolean().optional(),
   })
   .strict();
 export type AiCapabilitiesSetting = z.infer<typeof AiCapabilitiesSetting>;
@@ -853,7 +857,16 @@ export const BoardContext = z
     items: z.array(
       z
         .object({
-          kind: z.enum(['idea', 'note', 'colour_swatch', 'ai_design', 'product', 'own_photo']),
+          /** TC-15 (D-EV-06): `library_design`, whose file is present only with AI permission. */
+          kind: z.enum([
+            'idea',
+            'note',
+            'colour_swatch',
+            'ai_design',
+            'product',
+            'own_photo',
+            'library_design',
+          ]),
           file_id: id.nullable(),
           note_text: z.string().optional(),
         })

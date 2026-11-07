@@ -12,7 +12,8 @@
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
-    "test": "vitest run"
+    "test": "vitest run",
+    "benchmark": "tsc -p tsconfig.build.json && node scripts/benchmark.mjs && prettier --write benchmark"
   },
   "dependencies": {
     "@tatva/contracts": "workspace:*"

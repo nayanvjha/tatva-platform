@@ -1,4 +1,5 @@
 import { AssistantStep, type AiCapability } from '@tatva/contracts';
+import { groundProOutput, proTextIssues, quotationIssues } from './pro-tools';
 import type { BusinessViolation } from './validate';
 
 /**
@@ -143,6 +144,10 @@ export const OUTPUT_HOOKS: Partial<Record<AiCapability, OutputHook>> = {
   design_brief: briefIssues,
   moodboard: moodboardIssues,
   design_assistant: assistantIssues,
+  // TB-11 (D-TB-102): the copy step below has already removed what these refuse.
+  pro_brief: proTextIssues,
+  boq_draft: (output) => quotationIssues(output),
+  client_update: proTextIssues,
 };
 
 /**
@@ -159,4 +164,8 @@ export const OUTPUT_COPIES: Partial<Record<AiCapability, OutputCopy>> = {
       return output;
     return { ...o, sections: { ...o.sections, timeline: expected } };
   },
+  // TB-11 (D-TB-102, D-TB-114): grounding removes unsourced figures, prices and measurements.
+  pro_brief: (output, params) => groundProOutput('pro_brief', output, params),
+  boq_draft: (output, params) => groundProOutput('boq_draft', output, params),
+  client_update: (output, params) => groundProOutput('client_update', output, params),
 };

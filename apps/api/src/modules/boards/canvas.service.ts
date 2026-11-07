@@ -9,7 +9,7 @@ import type {
   PutBoardCanvas,
   SharedBoardCanvas,
 } from '@tatva/contracts';
-import { cleanCanvas, type CanvasDoc } from '@tatva/core';
+import { cleanCanvas, screenText, type CanvasDoc } from '@tatva/core';
 import type { Storage } from '@tatva/storage';
 import { sql } from 'drizzle-orm';
 import type { UserActor } from '../../common/access/current-user.decorator';
@@ -141,6 +141,11 @@ export class CanvasService {
     if (placements.length > limits.placements_per_canvas) {
       throw new ApiError('BOARD_CANVAS_LIMIT_REACHED', { limit: limits.placements_per_canvas });
     }
+    // TC-15 (D-EV-05, closes C-BL-06): a label is screened like a board description (phones and
+    // links); 422 BLOCKED_TEXT, the text never echoed or logged.
+    for (const p of placements) {
+      if (p.kind === 'label' && screenText(p.text) !== null) throw new ApiError('BLOCKED_TEXT');
+    }
   }
 
   private async write(
@@ -241,9 +246,10 @@ export class CanvasService {
             const [copied] = (await tx.execute(sql`
               INSERT INTO board_items (board_id, kind, portfolio_image_id, product_id, ai_run_output_id,
                                        file_id, note_text, swatch, label_text, snapshot, sort_order,
-                                       added_by_user_id)
+                                       added_by_user_id, studio_design_id, item_note)
               SELECT ${newId}, kind, portfolio_image_id, product_id, ai_run_output_id, file_id,
-                     note_text, swatch, label_text, snapshot, sort_order, ${me}
+                     note_text, swatch, label_text, snapshot, sort_order, ${me},
+                     studio_design_id, item_note
                 FROM board_items WHERE id = ${it.id}
               RETURNING id`)) as unknown as { id: string }[];
             map.set(it.id, copied!.id);

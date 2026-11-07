@@ -1,5 +1,11 @@
 import { AITag } from '../ai/AITag';
-import { BoardList, SharedBoardDetail, type BoardDetail, type BoardItem } from '@tatva/contracts';
+import {
+  BoardList,
+  SharedBoardDetail,
+  type BoardDetail,
+  type BoardExtras,
+  type BoardItem,
+} from '@tatva/contracts';
 import { ROOM_LABEL, shortPersonName } from '@tatva/core';
 import { router } from 'expo-router';
 import { EllipsisVertical, Flag, Presentation, WifiOff } from 'lucide-react-native';
@@ -7,7 +13,13 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Image, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '@/lib/auth';
-import { BOARD_LIST_CACHE, boardProblemOf, boardsApi, loadBoard } from '@/lib/boards';
+import {
+  BOARD_LIST_CACHE,
+  boardProblemOf,
+  boardsApi,
+  loadBoard,
+  mergeLibraryItems,
+} from '@/lib/boards';
 import { formatDay, formatTime } from '@/lib/dates';
 import { dropCache, readCache, writeCache } from '@/lib/offline-cache';
 import { color, radius, size, space } from '@/theme';
@@ -88,6 +100,8 @@ export function SharedBoardScreen({
   const [allNotes, setAllNotes] = useState(false);
   const [menu, setMenu] = useState(false);
   const [mine, setMine] = useState(false);
+  // TC-15 (D-EV-02, D-EV-04): library designs and item notes; a failed read leaves both out.
+  const [extras, setExtras] = useState<BoardExtras | null>(null);
   const seq = useRef(0);
 
   // A4 (tatva-boards "B-06 / From conversation", D-A4-15): "View arrangement" when the board has one.
@@ -114,6 +128,14 @@ export function SharedBoardScreen({
   const ownerLabel = me ? shortPersonName(me.name) : null;
   const reload = useCallback(() => {
     const now = ++seq.current;
+    (preview ? boardsApi.extras(boardId) : boardsApi.sharedExtras(conversationId, boardId)).then(
+      (x) => {
+        if (now === seq.current) setExtras(x);
+      },
+      () => {
+        if (now === seq.current) setExtras(null);
+      },
+    );
     if (preview) {
       loadBoard(boardId).then(
         (r) => {
@@ -183,18 +205,26 @@ export function SharedBoardScreen({
   const board = load.kind === 'ready' ? load.board : null;
   const ownerName = board?.owner_name ?? '';
   const ownerFirst = ownerName.split(' ')[0] ?? '';
-  const visible = board?.items.filter((i) => i.state === 'ok') ?? [];
+  const all = mergeLibraryItems(board?.items ?? [], extras);
+  const itemNotes = new Map((extras?.notes ?? []).map((n) => [n.item_id, n.note]));
+  const visible = all.filter((i) => i.state === 'ok');
   const notes = visible.filter((i) => i.kind === 'note');
   // The preview keeps gone items, marked "Not shown to others"; recipients never see them.
-  const tiles =
-    board?.items.filter((i) => i.kind !== 'note' && (preview || i.state === 'ok')) ?? [];
+  const tiles = all.filter((i) => i.kind !== 'note' && (preview || i.state === 'ok'));
   const counts = {
-    ideas: tiles.filter((i) => i.kind === 'idea' && i.state === 'ok').length,
+    ideas: tiles.filter(
+      (i) => (i.kind === 'idea' || i.kind === 'library_design') && i.state === 'ok',
+    ).length,
     swatches: tiles.filter((i) => i.kind === 'colour_swatch').length,
   };
   const okTiles = tiles.filter((i) => i.state === 'ok').length;
   const active: Filter = filter !== 'all' && counts[filter] === 0 ? 'all' : filter;
-  const shownTiles = active === 'all' ? tiles : tiles.filter((i) => i.kind === KIND_OF[active]);
+  const shownTiles =
+    active === 'all'
+      ? tiles
+      : tiles.filter(
+          (i) => i.kind === KIND_OF[active] || (active === 'ideas' && i.kind === 'library_design'),
+        );
   const recipient = !preview && !mine;
 
   const canMessage = recipient && !suspended && !!ownerName;
@@ -324,13 +354,16 @@ export function SharedBoardScreen({
         width={width}
         noteCaption={ownerName ? BOARDS.ownerNote(ownerName) : COPY['B02.note.label']}
         goneCaption={BOARDS.notShown}
+        note={itemNotes.get(item.id) ?? null}
         onOpen={
           item.idea
             ? () =>
-                router.push({
-                  pathname: '/projects/[id]',
-                  params: { id: item.idea!.project_id, image: item.idea!.portfolio_image_id },
-                })
+                item.kind === 'library_design'
+                  ? router.push(`/studio/library/${item.idea!.portfolio_image_id}`)
+                  : router.push({
+                      pathname: '/projects/[id]',
+                      params: { id: item.idea!.project_id, image: item.idea!.portfolio_image_id },
+                    })
             : undefined
         }
       />

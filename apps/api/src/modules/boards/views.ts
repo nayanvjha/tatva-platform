@@ -1,6 +1,8 @@
 import type {
   BoardCard,
+  BoardExtras,
   BoardItem,
+  LibraryDesign,
   BoardSnapshot,
   PublicImage,
   RoomType,
@@ -56,6 +58,8 @@ export interface ItemRow {
   project_title: string | null;
   file: PublicFile | null;
   colours: WeightedColour[] | null;
+  /** TC-15 (D-EV-02): a library item whose design passes `library_designs_eligible`. */
+  library_ok: boolean | null;
 }
 
 /**
@@ -74,7 +78,9 @@ export function itemColumns(): SQL {
     CASE WHEN i.kind = 'idea' AND pi.id IS NOT NULL AND ${rule}
          THEN json_build_object('id', f.id, 'variants', f.variants, 'variants_meta', f.variants_meta)
     END AS file,
-    CASE WHEN i.kind = 'idea' AND pi.id IS NOT NULL AND ${rule} THEN ff.dominant_colours END AS colours`;
+    CASE WHEN i.kind = 'idea' AND pi.id IS NOT NULL AND ${rule} THEN ff.dominant_colours END AS colours,
+    (i.kind::text = 'library_design' AND EXISTS (
+       SELECT 1 FROM library_designs_eligible le WHERE le.design_id = i.studio_design_id)) AS library_ok`;
 }
 
 export function itemJoins(viewer: string): SQL {
@@ -89,7 +95,11 @@ export function itemJoins(viewer: string): SQL {
     LEFT JOIN file_features ff ON ff.file_id = f.id`;
 }
 
-/** Items of the given boards, in board order (sort_order, then created_at). */
+/**
+ * Items of the given boards, in board order (sort_order, then created_at). Library designs are left
+ * out: these lists feed `BoardDetail`, `SharedBoardDetail` and the canvas, which installed builds
+ * parse strictly (D-FO-06); they are read through `readExtras` (TC-15, D-EV-02).
+ */
 export async function loadItems(
   runner: Runner,
   viewer: string,
@@ -102,7 +112,7 @@ export async function loadItems(
   );
   return (await runner.execute(sql`
     SELECT ${itemColumns()} ${itemJoins(viewer)}
-     WHERE i.board_id IN (${ids})
+     WHERE i.board_id IN (${ids}) AND i.kind::text <> 'library_design'
      ORDER BY i.board_id, i.sort_order, i.created_at, i.id`)) as unknown as ItemRow[];
 }
 
@@ -144,7 +154,10 @@ export async function toItem(
       };
     }
   }
-  const state: BoardItem['state'] = row.kind === 'idea' && !idea ? 'unavailable' : 'ok';
+  const state: BoardItem['state'] =
+    (row.kind === 'idea' && !idea) || (row.kind === 'library_design' && row.library_ok !== true)
+      ? 'unavailable'
+      : 'ok';
   return {
     id: row.id,
     board_id: row.board_id,
@@ -255,4 +268,52 @@ export async function readDetails(
     description: string | null;
   }[];
   return { board_id: boardId, description: row?.description ?? null };
+}
+
+/**
+ * TC-15 (D-EV-02, D-EV-04): the board's library designs in board order, each resolved through the
+ * library reader (the `library_designs_eligible` rule, D-TC-47), and every item note. A design that
+ * is not eligible any more is `unavailable` with its snapshot; nothing says why.
+ */
+export async function readExtras(
+  runner: Runner,
+  boardId: string,
+  designs: (ids: readonly string[]) => Promise<Map<string, LibraryDesign>>,
+): Promise<BoardExtras> {
+  const rows = (await runner.execute(sql`
+    SELECT id, board_id, sort_order, studio_design_id, snapshot, ${iso('created_at')} AS created_at
+      FROM board_items
+     WHERE board_id = ${boardId} AND kind::text = 'library_design'
+     ORDER BY sort_order, created_at, id`)) as unknown as {
+    id: string;
+    board_id: string;
+    sort_order: number;
+    studio_design_id: string | null;
+    snapshot: Partial<BoardSnapshot>;
+    created_at: string;
+  }[];
+  const found = await designs(
+    rows.map((r) => r.studio_design_id).filter((v): v is string => v !== null),
+  );
+  const notes = (await runner.execute(sql`
+    SELECT id AS item_id, item_note AS note FROM board_items
+     WHERE board_id = ${boardId} AND item_note IS NOT NULL
+     ORDER BY sort_order, created_at, id`)) as unknown as { item_id: string; note: string }[];
+  return {
+    board_id: boardId,
+    library_items: rows.map((r) => {
+      const design = r.studio_design_id ? (found.get(r.studio_design_id) ?? null) : null;
+      return {
+        id: r.id,
+        board_id: r.board_id,
+        kind: 'library_design' as const,
+        state: design ? ('ok' as const) : ('unavailable' as const),
+        sort_order: r.sort_order,
+        design,
+        snapshot: snapshotOf(r.snapshot ?? {}),
+        created_at: r.created_at,
+      };
+    }),
+    notes: notes.map((n) => ({ item_id: n.item_id, note: n.note })),
+  };
 }

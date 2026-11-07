@@ -2,8 +2,11 @@ import { createHash, randomUUID } from 'node:crypto';
 import { AiRegistry, FAKE_OUTPUTS, FakeAdapter, resetFakeFailures } from '@tatva/ai';
 import {
   AiProviderError,
+  ClientUpdateDraft,
   DesignBrief,
   Moodboard,
+  ProBriefDraft,
+  QuotationDraft,
   RoomAnalysis,
   type AiOperation,
   type AiProvider,
@@ -458,6 +461,66 @@ describe('TB-3 design brief and moodboard on J-30 (TB3.2, TB3.3, D-TB-24, D-TB-3
       { ...board, materials: ['oak', 'gold-leaf'] },
     );
     expect((await runAiJob(deps(), bad)).status).toBe('blocked_policy');
+  });
+});
+
+describe('TB-11 professional tools on J-30 (TB11.1, D-TB-102)', () => {
+  const proRun = async (capability: string, text: string, sourceFigures: string[] = []) => {
+    const runId = await newRun(capability, { user_text: text, source_figures: sourceFigures });
+    // Seed 029 fills the p1 rows with the contract schemas; the run names p1.
+    await temp.sql`UPDATE ai_runs SET prompt_version = 'p1' WHERE id = ${runId}`;
+    return runId;
+  };
+  beforeEach(async () => {
+    await setting('ai.routes', {
+      pro_brief: { primary: 'fake', model_id: 'fake-text-1', region: 'local' },
+      boq_draft: { primary: 'fake', model_id: 'fake-text-1', region: 'local' },
+      client_update: { primary: 'fake', model_id: 'fake-text-1', region: 'local' },
+    });
+  });
+
+  it('a client brief ends done with the budget left to the professional', async () => {
+    const runId = await proRun(
+      'pro_brief',
+      'Tool: client_brief\nClient: Arjun Mehta\nNotes:\nArjun wants tall storage in the kitchen.',
+    );
+    expect(await runAiJob(deps(), runId)).toEqual({ status: 'done' });
+    const out = ProBriefDraft.parse((await row(runId)).output);
+    expect(out.sections.rooms).toEqual(['Kitchen']);
+    expect(out.sections.budget_as_stated).toBe('');
+    expect(out.flags.figures_removed).toBe(false);
+  });
+
+  it('a quotation with injected rates ends done with every figure removed and the flag set', async () => {
+    const injected = {
+      title: 'Quotation',
+      groups: [
+        {
+          name: 'Kitchen',
+          lines: [
+            { description: 'Base units', unit: 'running_ft', qty: 14, rate_paise: 950000 },
+            { description: 'Countertop at ₹450 per sq ft', unit: 'sq_ft' },
+          ],
+        },
+      ],
+      flags: { injection_suspected: false },
+    };
+    const runId = await proRun('boq_draft', `[[fake:output]]${JSON.stringify(injected)}`);
+    expect(await runAiJob(deps(), runId)).toEqual({ status: 'done' });
+    const out = QuotationDraft.parse((await row(runId)).output);
+    expect(out.groups[0]!.lines).toEqual([{ description: 'Base units', unit: 'running_ft' }]);
+    expect(out.flags.figures_removed).toBe(true);
+  });
+
+  it('a client update keeps only what the notes hold', async () => {
+    const runId = await proRun(
+      'client_update',
+      'Tool: client_update\nClient: Arjun Mehta\nTone: clear\nNotes:\nframes fixed on 2 walls',
+      ['2'],
+    );
+    expect(await runAiJob(deps(), runId)).toEqual({ status: 'done' });
+    const out = ClientUpdateDraft.parse((await row(runId)).output);
+    expect(out.text).toContain('Frames fixed on 2 walls.');
   });
 });
 

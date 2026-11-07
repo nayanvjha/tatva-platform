@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type {
   BoardDetails,
+  BoardExtras,
   BoardItem,
   CreateShare,
   Share,
@@ -16,6 +17,7 @@ import { ServerEventsService } from '../../common/analytics/server-events.servic
 import { ApiError } from '../../common/errors/api-error';
 import { IdempotencyService } from '../../common/idempotency/idempotency.service';
 import { STORAGE } from '../../infra/infra.module';
+import { LibraryReader } from '../library/library-reader';
 import { isoSql } from '../discovery/cards';
 import { loadConversation, type Runner } from '../conversations/conversation-views';
 import { ConversationsService } from '../conversations/conversations.service';
@@ -24,6 +26,7 @@ import {
   BOARD_COLUMNS,
   colourFamilies,
   loadItems,
+  readExtras,
   paletteOf,
   toCard,
   toItem,
@@ -56,6 +59,7 @@ export class SharesService {
     private readonly conversations: ConversationsService,
     private readonly idempotency: IdempotencyService,
     private readonly events: ServerEventsService,
+    private readonly library: LibraryReader,
     @Inject(STORAGE) private readonly storage: Storage,
   ) {}
 
@@ -227,6 +231,16 @@ export class SharesService {
   ): Promise<BoardDetails> {
     const { board } = await this.resolveShared(actor, conversationId, boardId);
     return readDetails(this.db, board.id);
+  }
+
+  /** TC-15 (D-EV-02, D-EV-04): B-06's library designs and notes, under the B-06 access rule. */
+  async sharedExtras(
+    actor: UserActor,
+    conversationId: string,
+    boardId: string,
+  ): Promise<BoardExtras> {
+    const { board } = await this.resolveShared(actor, conversationId, boardId);
+    return readExtras(this.db, board.id, (ids) => this.library.designs(ids));
   }
 
   /**

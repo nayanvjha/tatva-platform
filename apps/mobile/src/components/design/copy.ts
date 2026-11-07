@@ -134,6 +134,19 @@ export const DS = {
   cutHint: 'The part of the rectangle that is not the room, such as a bathroom or a shaft.',
   wallThickness: 'Wall thickness (optional)',
   wallThicknessHint: 'Drawn around the plan only. Sizes stay from the inside faces.',
+  // TB-10 (D-TB-94): exports of the last saved plan. Lines no design sheet draws are PROPOSED.
+  export: 'Export',
+  exportTitle: 'Export',
+  exportDxf: 'Plan drawing (DXF)',
+  exportDxfHint: 'Walls, doors, windows and furniture with sizes in millimetres', // PROPOSED
+  exportGlb: '3D model (glTF)',
+  exportGlbHint: 'The room and its pieces in metres', // PROPOSED
+  exportLead: 'Opens in free CAD and 3D viewers. Sizes marked est. are estimates.',
+  exportSavedOnly:
+    'The file is made from the last saved version. Save first to include your changes.', // PROPOSED
+  exportOffline: 'Connect to export.',
+  exportPreparing: 'Preparing the file',
+  exportFailed: 'The file could not be made. Try again.', // PROPOSED
   // TB-9 (D-TB-82): the design assistant. Lines no design sheet draws are PROPOSED.
   talkItThrough: 'Talk it through',
   assistantTitle: 'Talk it through',

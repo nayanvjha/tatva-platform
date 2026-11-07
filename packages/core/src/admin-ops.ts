@@ -245,7 +245,14 @@ export function rolesFor(method: AdminRoute['method'], path: string): StaffRole[
 // Report decisions (08 §4.6.4; 12 §4.6, §5.4; SRS J-A08)
 
 export type ReportTargetType =
-  'user' | 'message' | 'portfolio_project' | 'portfolio_image' | 'board' | 'ai_output';
+  | 'user'
+  | 'message'
+  | 'portfolio_project'
+  | 'portfolio_image'
+  | 'board'
+  | 'ai_output'
+  /** TC-15 (D-EV-01): a hide removes the library file, as an AI design's (no member to tell). */
+  | 'library_design';
 export type DecisionAction = 'dismiss' | 'hide' | 'warn' | 'suspend';
 
 /** The reason level each decision needs (08 §4.6.4). */
@@ -263,6 +270,7 @@ const HIDEABLE: ReadonlySet<ReportTargetType> = new Set([
   'portfolio_image',
   'board',
   'ai_output',
+  'library_design',
 ]);
 
 /**

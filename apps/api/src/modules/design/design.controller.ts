@@ -9,6 +9,7 @@ import {
   ParseUUIDPipe,
   Post,
   Put,
+  Query,
   Res,
 } from '@nestjs/common';
 import {
@@ -17,6 +18,7 @@ import {
   AssistantTurnRequest,
   BenchRequest,
   CreateDesignProject,
+  DesignExportQuery,
   SaveDesignSceneAny,
   ShareDesignRequest,
   ShareTokenParam,
@@ -26,6 +28,7 @@ import {
   type AssistantSession,
   type AssistantTurnResult,
   type BenchProposal,
+  type DesignExport,
   type DesignLibrary,
   type DesignProject,
   type DesignProjectList,
@@ -169,6 +172,21 @@ export class DesignController {
     @Body(new ZodPipe(BenchRequest)) body: BenchRequest,
   ): Promise<BenchProposal> {
     return this.design.benchOptions(actor, id, body);
+  }
+
+  /**
+   * TB-10 (D-TB-92): the saved scene as a DXF plan drawing or a glTF binary model, base64 in JSON;
+   * read only, owner only, rate limited like the design writes because each call builds a file.
+   */
+  @Get('projects/:id/export')
+  @Access(READ)
+  @RateLimit(L_DESIGN)
+  exportScene(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Query(new ZodPipe(DesignExportQuery)) query: DesignExportQuery,
+  ): Promise<DesignExport> {
+    return this.design.exportScene(actor, id, query.format);
   }
 
   // Design assistant (TB-9, D-TB-79): owner only; 404 while features.design_studio or

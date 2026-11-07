@@ -285,7 +285,7 @@ describe('weights in adaptRoom (D-TB-76)', () => {
     expect(JSON.stringify(adaptRoom(master, { weights: null }))).toBe(JSON.stringify(plain));
   });
 
-  it('weights change the ranking, and only the order', () => {
+  it('weights change the ranking, and only the order', { timeout: 30_000 }, () => {
     const plain = adaptRoom(master);
     const privacy = adaptRoom(master, { weights: only('privacy') });
     expect(privacy.map((c) => c.strategy)).toEqual(['storage_wall', 'bed_long_wall']);

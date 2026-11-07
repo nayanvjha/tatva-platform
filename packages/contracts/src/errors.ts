@@ -138,10 +138,17 @@ export const ERROR_STATUS = {
   AI_PHOTO_REFUSED: 422,
   AI_DISABLED: 503,
   AI_RUN_IN_PROGRESS: 409,
+  // TC-15 (D-EV-06): a library asset whose licence does not allow AI features, or any training use.
+  AI_INPUT_NOT_ALLOWED: 422,
   AI_RUN_NOT_CANCELLABLE: 409,
   AI_RUN_NOT_FOUND: 404,
   // TB-3: editing a brief version that was sent (D-TB-25)
   AI_BRIEF_LOCKED: 409,
+  // TB-11 professional tools (D-TB-99, D-TB-103 to D-TB-105)
+  PRO_TOOLS_UNAVAILABLE: 422,
+  PRO_DOCUMENT_NOT_FOUND: 404,
+  PRO_DOCUMENT_LOCKED: 409,
+  PRO_DOCUMENT_INCOMPLETE: 422,
   // Admin realm
   INVALID_CREDENTIALS: 401,
   STAFF_LOCKED: 423,

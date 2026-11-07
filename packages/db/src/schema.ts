@@ -1014,6 +1014,8 @@ export const reportTarget = pgEnum('report_target', [
   'board',
   // 0020 (MB-8): an AI output the reporter owns or received in a conversation.
   'ai_output',
+  // 0038 (TC-15, D-EV-01): a library design; it has no member author.
+  'library_design',
 ]);
 export const reportReason = pgEnum('report_reason', [
   'spam',
@@ -1035,6 +1037,8 @@ export const moderationTarget = pgEnum('moderation_target', [
   'file',
   'board',
   'ai_output',
+  // 0038 (TC-15, D-EV-01).
+  'library_design',
 ]);
 export const moderationActionType = pgEnum('moderation_action_type', [
   'hold',
@@ -1246,6 +1250,8 @@ export const boardItemKind = pgEnum('board_item_kind', [
   'label',
   /** 0033 (TC-6a, D-TC-91): schema only; the API refuses it until posts exist. */
   'post',
+  /** 0038 (TC-15, D-EV-02): a library design, resolved on read through `library_designs_eligible`. */
+  'library_design',
 ]);
 export const boardShareKind = pgEnum('board_share_kind', ['conversation', 'link']);
 
@@ -1288,6 +1294,12 @@ export const boardItems = pgTable('board_items', {
   labelText: text('label_text'),
   snapshot: jsonb('snapshot').$type<BoardItemSnapshot>().notNull().default({}),
   layout: jsonb('layout'),
+  /** 0038 (TC-15, D-EV-02): the library design of a `library_design` item; SET NULL if it goes. */
+  studioDesignId: uuid('studio_design_id').references(() => studioDesigns.id, {
+    onDelete: 'set null',
+  }),
+  /** 0038 (TC-15, D-EV-04): the optional note on any item, 1 to 280 characters, screened. */
+  itemNote: text('item_note'),
   sortOrder: integer('sort_order').notNull().default(0),
   addedByUserId: uuid('added_by_user_id')
     .notNull()
@@ -1534,7 +1546,7 @@ export const M13_DESIGN_TABLES = ['design_projects', 'design_versions'] as const
 /** 0036 design assistant (Track B Part 9, D-TB-69). */
 export const M17_DESIGN_ASSISTANT_TABLES = ['design_assistant_sessions'] as const;
 /** 0039 home plans (Plan Studio PS-1, D-PS-15). */
-export const M18_HOME_PLAN_TABLES = ['home_plans', 'home_plan_versions'] as const;
+export const M20_HOME_PLAN_TABLES = ['home_plans', 'home_plan_versions'] as const;
 /** 0031 content library (Track C Part 3, D-TC-38); the tables are declared at the end of this file. */
 export const M14_LIBRARY_TABLES = [
   'content_sources',
@@ -1546,6 +1558,10 @@ export const M14_LIBRARY_TABLES = [
 export const M15_SEARCH_TABLES = ['search_chip_pairs', 'file_colour_families'] as const;
 /** 0034 member controls (Track C Part 6a, D-TC-91); declared at the end of this file. */
 export const M16_MEMBER_CONTROL_TABLES = ['studio_hidden', 'user_interests'] as const;
+/** 0038 trust and organisation (Track C Part 15, D-EV-03); declared at the end of this file. */
+export const M18_STUDIO_PREFERENCE_TABLES = ['studio_preferences'] as const;
+/** 0037 professional documents (Track B Part 11, D-TB-100); declared at the end of this file. */
+export const M19_PRO_DOCUMENT_TABLES = ['pro_documents'] as const;
 
 export const designVisibility = pgEnum('design_visibility', ['private', 'link']);
 
@@ -1636,7 +1652,9 @@ export const ALL_TABLES = [
   ...M15_SEARCH_TABLES,
   ...M16_MEMBER_CONTROL_TABLES,
   ...M17_DESIGN_ASSISTANT_TABLES,
-  ...M18_HOME_PLAN_TABLES,
+  ...M18_STUDIO_PREFERENCE_TABLES,
+  ...M19_PRO_DOCUMENT_TABLES,
+  ...M20_HOME_PLAN_TABLES,
 ] as const;
 
 // ---------------------------------------------------------------------------------------------
@@ -2021,6 +2039,45 @@ export const userInterests = pgTable(
   },
   (t) => [primaryKey({ columns: [t.userId, t.axis, t.key, t.source] })],
 );
+
+/** A member's Studio choices (0038, TC-15, D-EV-03): "Real projects only", off by default. */
+export const studioPreferences = pgTable('studio_preferences', {
+  userId: uuid('user_id')
+    .primaryKey()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  realProjectsOnly: boolean('real_projects_only').notNull().default(false),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
+});
+
+/** The three professional drafting tools (0037, TB-11, D-TB-100). */
+export const proTool = pgEnum('pro_tool', ['client_brief', 'quotation', 'client_update']);
+
+/**
+ * A professional's document in one conversation (0037, TB-11, D-TB-100): a draft visible to its author
+ * only until it is sent as a `document` card, then locked.
+ */
+export const proDocuments = pgTable('pro_documents', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  conversationId: uuid('conversation_id')
+    .notNull()
+    .references(() => conversations.id),
+  authorUserId: uuid('author_user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  tool: proTool('tool').notNull(),
+  version: integer('version').notNull().default(1),
+  title: text('title').notNull(),
+  body: jsonb('body').notNull(),
+  aiRunId: uuid('ai_run_id').references(() => aiRuns.id, { onDelete: 'set null' }),
+  madeWithAi: boolean('made_with_ai').notNull().default(false),
+  figuresRemoved: boolean('figures_removed').notNull().default(false),
+  replacesDocumentId: uuid('replaces_document_id'),
+  sentMessageId: uuid('sent_message_id').references(() => messages.id, { onDelete: 'set null' }),
+  sentAt: tstz('sent_at'),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
+  deletedAt: tstz('deleted_at'),
+});
 
 /** A member's whole-home plan (migration 0039, D-PS-15); versions in `home_plan_versions`. */
 export const homePlans = pgTable('home_plans', {

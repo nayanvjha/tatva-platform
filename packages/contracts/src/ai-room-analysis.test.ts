@@ -39,7 +39,9 @@ describe('TB-2 capability switches (D-TB-10)', () => {
       moodboard: false,
     };
     expect(AiCapabilitiesSetting.safeParse(off).success).toBe(true);
-    expect(AiCapabilitiesSetting.safeParse({ ...off, pro_brief: true }).success).toBe(false);
+    // TB-11 (D-TB-97) added the professional keys as optional; an unknown key still fails.
+    expect(AiCapabilitiesSetting.safeParse({ ...off, pro_brief: true }).success).toBe(true);
+    expect(AiCapabilitiesSetting.safeParse({ ...off, invoice: true }).success).toBe(false);
     expect(AiCapabilitiesSetting.safeParse({ room_analysis: false }).success).toBe(false);
   });
 });

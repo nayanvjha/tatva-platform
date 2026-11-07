@@ -43,6 +43,7 @@ const TARGET_WORD: Record<QueueReport['target_type'], string> = {
   portfolio_image: 'Photo',
   board: 'Board',
   ai_output: 'AI design',
+  library_design: 'Library design',
 };
 const REPORT_REASON: Record<QueueReport['reason'], string> = {
   spam: 'Spam',

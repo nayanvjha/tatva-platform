@@ -1,0 +1,1868 @@
+{
+  "fixture_set": "fixture-v0",
+  "label": "fixture-v0, synthetic, not bench-v1",
+  "engine": "tatva-design-validator-2",
+  "rules_version": "rules-2026.11-v2",
+  "adapt_method": "rule_based_layout_v1",
+  "run_date": "2026-11-06T00:00:00.000Z",
+  "editability": {
+    "dxf": 1,
+    "glb": 2,
+    "note": "24/06 §4 levels: 0 image only, 1 2D vector without semantics, 2 2D or 3D with object semantics, 3 BIM entities (D-TB-95)"
+  },
+  "severity": {
+    "status": "PROPOSED",
+    "weights": {
+      "S1": 10,
+      "S2": 5,
+      "S3": 2,
+      "S4": 1
+    },
+    "source": "TATVA-DOCS/24-AI-DESIGN-INTELLIGENCE/06 §5 examples, mapped by Tatva; D-TB-88",
+    "rows": [
+      {
+        "rule_id": "RM-01",
+        "applies_to": "any",
+        "class": "S1",
+        "why": "Room below the code minimum"
+      },
+      {
+        "rule_id": "RM-02",
+        "applies_to": "any",
+        "class": "S1",
+        "why": "Kitchen below the code minimum"
+      },
+      {
+        "rule_id": "RM-04",
+        "applies_to": "any",
+        "class": "S1",
+        "why": "Bathroom below the code minimum"
+      },
+      {
+        "rule_id": "CEIL-01",
+        "applies_to": "any",
+        "class": "S1",
+        "why": "Ceiling height below the code"
+      },
+      {
+        "rule_id": "H5-PATH",
+        "applies_to": "door",
+        "class": "S1",
+        "why": "The way in from a door is blocked"
+      },
+      {
+        "rule_id": "GEO-01",
+        "applies_to": "any",
+        "class": "S2",
+        "why": "Furniture crosses a wall"
+      },
+      {
+        "rule_id": "GEO-02",
+        "applies_to": "any",
+        "class": "S2",
+        "why": "An opening runs off its wall"
+      },
+      {
+        "rule_id": "GEO-03",
+        "applies_to": "any",
+        "class": "S2",
+        "why": "Furniture in a notch or column"
+      },
+      {
+        "rule_id": "OPN-03",
+        "applies_to": "any",
+        "class": "S2",
+        "why": "An opening on a removed wall"
+      },
+      {
+        "rule_id": "COL-01",
+        "applies_to": "any",
+        "class": "S2",
+        "why": "Two pieces share space"
+      },
+      {
+        "rule_id": "OPN-01",
+        "applies_to": "any",
+        "class": "S2",
+        "why": "A door cannot open"
+      },
+      {
+        "rule_id": "BEAM-01",
+        "applies_to": "any",
+        "class": "S2",
+        "why": "A piece does not fit under a beam"
+      },
+      {
+        "rule_id": "CEIL-02",
+        "applies_to": "any",
+        "class": "S2",
+        "why": "The ceiling cannot be built as drawn"
+      },
+      {
+        "rule_id": "CEIL-03",
+        "applies_to": "any",
+        "class": "S2",
+        "why": "The ceiling curve leaves its band"
+      },
+      {
+        "rule_id": "H5-PATH",
+        "applies_to": "object",
+        "class": "S3",
+        "why": "A piece cannot be reached"
+      },
+      {
+        "rule_id": "BED-01",
+        "applies_to": "any",
+        "class": "S3",
+        "why": "Bed side access below guideline"
+      },
+      {
+        "rule_id": "BED-02",
+        "applies_to": "any",
+        "class": "S3",
+        "why": "Foot of bed below guideline"
+      },
+      {
+        "rule_id": "WRD-01",
+        "applies_to": "any",
+        "class": "S3",
+        "why": "Wardrobe door zone short"
+      },
+      {
+        "rule_id": "WRD-02",
+        "applies_to": "any",
+        "class": "S3",
+        "why": "Drawer standing zone short"
+      },
+      {
+        "rule_id": "WRD-03",
+        "applies_to": "any",
+        "class": "S3",
+        "why": "Sliding wardrobe zone short"
+      },
+      {
+        "rule_id": "LIV-01",
+        "applies_to": "any",
+        "class": "S3",
+        "why": "Sofa to table gap short"
+      },
+      {
+        "rule_id": "OPN-02",
+        "applies_to": "any",
+        "class": "S3",
+        "why": "A piece blocks a window"
+      },
+      {
+        "rule_id": "SRV-01",
+        "applies_to": "any",
+        "class": "S3",
+        "why": "A service point is covered"
+      },
+      {
+        "rule_id": "CEIL-04",
+        "applies_to": "any",
+        "class": "S3",
+        "why": "A beam shows below the ceiling"
+      }
+    ]
+  },
+  "not_scored": [
+    {
+      "measure": "Requirement satisfaction",
+      "not_scored": "needs reviewer"
+    },
+    {
+      "measure": "Conflict detection",
+      "not_scored": "needs reviewer"
+    },
+    {
+      "measure": "Code-check precision",
+      "not_scored": "needs reviewer"
+    },
+    {
+      "measure": "Code-check recall",
+      "not_scored": "needs reviewer"
+    },
+    {
+      "measure": "Quantity accuracy",
+      "not_scored": "needs reviewer"
+    },
+    {
+      "measure": "Budget deviation",
+      "not_scored": "needs reviewer"
+    },
+    {
+      "measure": "Visual quality",
+      "not_scored": "needs reviewer"
+    },
+    {
+      "measure": "Multi-view consistency",
+      "not_scored": "needs reviewer"
+    }
+  ],
+  "summary": {
+    "fixtures": 12,
+    "with_candidate": 12,
+    "dimensional_error": {
+      "count": 115,
+      "median_mm": 0,
+      "p95_mm": 3600
+    },
+    "dimensional_error_room_and_openings": {
+      "count": 84,
+      "median_mm": 0,
+      "p95_mm": 0
+    },
+    "placement_distance_from_reference": {
+      "count": 31,
+      "median_mm": 2730.6,
+      "p95_mm": 3803
+    },
+    "geometry_validity_share": 1,
+    "collisions_per_output": 0,
+    "clearance_violations_per_output": {
+      "regulation": 0.167,
+      "guideline": 0,
+      "assumption": 0.75,
+      "geometric": 0,
+      "total": 0.917
+    },
+    "circulation_failures_per_output": 0.917,
+    "provenance_coverage": 1,
+    "defect_score_mean": 5,
+    "defect_score_total": 60,
+    "defects_by_class": {
+      "S1": 2,
+      "S2": 0,
+      "S3": 20,
+      "S4": 0
+    },
+    "time_to_first_valid_ms": {
+      "median": 115,
+      "max": 329
+    }
+  },
+  "results": [
+    {
+      "fixture_id": "fx-01-small-bedroom",
+      "task": "T1",
+      "title": "Small bedroom, 2,700 x 3,000",
+      "label": "fixture-v0, synthetic, not bench-v1",
+      "candidates": 3,
+      "time_to_first_valid_ms": 118,
+      "candidate": {
+        "strategy": "bed_long_wall",
+        "title": "Calm and centred",
+        "objects": 4,
+        "unplaced": ["desk"]
+      },
+      "missing_brief_items": ["desk"],
+      "scores": {
+        "dimensional_error": {
+          "count": 9,
+          "median_mm": 0,
+          "p95_mm": 1559,
+          "by_kind": {
+            "room": {
+              "count": 3,
+              "median_mm": 0,
+              "p95_mm": 0
+            },
+            "opening": {
+              "count": 4,
+              "median_mm": 0,
+              "p95_mm": 0
+            },
+            "placement": {
+              "count": 2,
+              "median_mm": 1253.5,
+              "p95_mm": 1559
+            }
+          },
+          "items": [
+            {
+              "dimension": "room width",
+              "kind": "room",
+              "stated_mm": 2700,
+              "truth_mm": 2700,
+              "error_mm": 0
+            },
+            {
+              "dimension": "room depth",
+              "kind": "room",
+              "stated_mm": 3000,
+              "truth_mm": 3000,
+              "error_mm": 0
+            },
+            {
+              "dimension": "ceiling height",
+              "kind": "room",
+              "stated_mm": 2900,
+              "truth_mm": 2900,
+              "error_mm": 0
+            },
+            {
+              "dimension": "door-1 offset",
+              "kind": "opening",
+              "stated_mm": 1650,
+              "truth_mm": 1650,
+              "error_mm": 0
+            },
+            {
+              "dimension": "door-1 width",
+              "kind": "opening",
+              "stated_mm": 900,
+              "truth_mm": 900,
+              "error_mm": 0
+            },
+            {
+              "dimension": "window-1 offset",
+              "kind": "opening",
+              "stated_mm": 600,
+              "truth_mm": 600,
+              "error_mm": 0
+            },
+            {
+              "dimension": "window-1 width",
+              "kind": "opening",
+              "stated_mm": 1200,
+              "truth_mm": 1200,
+              "error_mm": 0
+            },
+            {
+              "dimension": "bed centre (bed-1 to reference bed-1)",
+              "kind": "placement",
+              "stated_mm": null,
+              "truth_mm": null,
+              "error_mm": 947.9
+            },
+            {
+              "dimension": "wardrobe centre (wardrobe-1 to reference wardrobe-1)",
+              "kind": "placement",
+              "stated_mm": null,
+              "truth_mm": null,
+              "error_mm": 1559
+            }
+          ]
+        },
+        "geometry_valid": true,
+        "geometry_failures": 0,
+        "collisions": 0,
+        "clearance_violations": {
+          "regulation": 1,
+          "guideline": 0,
+          "assumption": 2,
+          "geometric": 0,
+          "total": 3
+        },
+        "circulation_failures": 1,
+        "findings": 4,
+        "provenance_coverage": 1,
+        "defect": {
+          "score": 16,
+          "by_class": {
+            "S1": 1,
+            "S2": 0,
+            "S3": 3,
+            "S4": 0
+          },
+          "unclassified": []
+        }
+      },
+      "exports": {
+        "dxf_bytes": 4393,
+        "glb_bytes": 13880
+      }
+    },
+    {
+      "fixture_id": "fx-02-small-bedroom-east-door",
+      "task": "T1",
+      "title": "Small bedroom, 2,800 x 3,100, door on the east wall",
+      "label": "fixture-v0, synthetic, not bench-v1",
+      "candidates": 3,
+      "time_to_first_valid_ms": 104,
+      "candidate": {
+        "strategy": "bed_long_wall",
+        "title": "Calm and centred",
+        "objects": 4,
+        "unplaced": ["desk"]
+      },
+      "missing_brief_items": [],
+      "scores": {
+        "dimensional_error": {
+          "count": 9,
+          "median_mm": 0,
+          "p95_mm": 152.1,
+          "by_kind": {
+            "room": {
+              "count": 3,
+              "median_mm": 0,
+              "p95_mm": 0
+            },
+            "opening": {
+              "count": 4,
+              "median_mm": 0,
+              "p95_mm": 0
+            },
+            "placement": {
+              "count": 2,
+              "median_mm": 101.1,
+              "p95_mm": 152.1
+            }
+          },
+          "items": [
+            {
+              "dimension": "room width",
+              "kind": "room",
+              "stated_mm": 2800,
+              "truth_mm": 2800,
+              "error_mm": 0
+            },
+            {
+              "dimension": "room depth",
+              "kind": "room",
+              "stated_mm": 3100,
+              "truth_mm": 3100,
+              "error_mm": 0
+            },
+            {
+              "dimension": "ceiling height",
+              "kind": "room",
+              "stated_mm": 2900,
+              "truth_mm": 2900,
+              "error_mm": 0
+            },
+            {
+              "dimension": "door-1 offset",
+              "kind": "opening",
+              "stated_mm": 2100,
+              "truth_mm": 2100,
+              "error_mm": 0
+            },
+            {
+              "dimension": "door-1 width",
+              "kind": "opening",
+              "stated_mm": 900,
+              "truth_mm": 900,
+              "error_mm": 0
+            },
+            {
+              "dimension": "window-1 offset",
+              "kind": "opening",
+              "stated_mm": 900,
+              "truth_mm": 900,
+              "error_mm": 0
+            },
+            {
+              "dimension": "window-1 width",
+              "kind": "opening",
+              "stated_mm": 1200,
+              "truth_mm": 1200,
+              "error_mm": 0
+            },
+            {
+              "dimension": "bed centre (bed-1 to reference bed-1)",
+              "kind": "placement",
+              "stated_mm": null,
+              "truth_mm": null,
+              "error_mm": 50
+            },
+            {
+              "dimension": "wardrobe centre (wardrobe-1 to reference wardrobe-1)",
+              "kind": "placement",
+              "stated_mm": null,
+              "truth_mm": null,
+              "error_mm": 152.1
+            }
+          ]
+        },
+        "geometry_valid": true,
+        "geometry_failures": 0,
+        "collisions": 0,
+        "clearance_violations": {
+          "regulation": 1,
+          "guideline": 0,
+          "assumption": 2,
+          "geometric": 0,
+          "total": 3
+        },
+        "circulation_failures": 1,
+        "findings": 4,
+        "provenance_coverage": 1,
+        "defect": {
+          "score": 16,
+          "by_class": {
+            "S1": 1,
+            "S2": 0,
+            "S3": 3,
+            "S4": 0
+          },
+          "unclassified": []
+        }
+      },
+      "exports": {
+        "dxf_bytes": 4404,
+        "glb_bytes": 13948
+      }
+    },
+    {
+      "fixture_id": "fx-03-l-living-corner-column",
+      "task": "T4",
+      "title": "L-shaped living, 4,200 x 5,500, notch and corner column",
+      "label": "fixture-v0, synthetic, not bench-v1",
+      "candidates": 2,
+      "time_to_first_valid_ms": 329,
+      "candidate": {
+        "strategy": "sofa_long_wall",
+        "title": "Gather round",
+        "objects": 4,
+        "unplaced": []
+      },
+      "missing_brief_items": [],
+      "scores": {
+        "dimensional_error": {
+          "count": 10,
+          "median_mm": 0,
+          "p95_mm": 3803,
+          "by_kind": {
+            "room": {
+              "count": 3,
+              "median_mm": 0,
+              "p95_mm": 0
+            },
+            "opening": {
+              "count": 4,
+              "median_mm": 0,
+              "p95_mm": 0
+            },
+            "placement": {
+              "count": 3,
+              "median_mm": 3448.2,
+              "p95_mm": 3803
+            }
+          },
+          "items": [
+            {
+              "dimension": "room width",
+              "kind": "room",
+              "stated_mm": 4200,
+              "truth_mm": 4200,
+              "error_mm": 0
+            },
+            {
+              "dimension": "room depth",
+              "kind": "room",
+              "stated_mm": 5500,
+              "truth_mm": 5500,
+              "error_mm": 0
+            },
+            {
+              "dimension": "ceiling height",
+              "kind": "room",
+              "stated_mm": 2900,
+              "truth_mm": 2900,
+              "error_mm": 0
+            },
+            {
+              "dimension": "door-1 offset",
+              "kind": "opening",
+              "stated_mm": 1200,
+              "truth_mm": 1200,
+              "error_mm": 0
+            },
+            {
+              "dimension": "door-1 width",
+              "kind": "opening",
+              "stated_mm": 900,
+              "truth_mm": 900,
+              "error_mm": 0
+            },
+            {
+              "dimension": "window-1 offset",
+              "kind": "opening",
+              "stated_mm": 1000,
+              "truth_mm": 1000,
+              "error_mm": 0
+            },
+            {
+              "dimension": "window-1 width",
+              "kind": "opening",
+              "stated_mm": 1500,
+              "truth_mm": 1500,
+              "error_mm": 0
+            },
+            {
+              "dimension": "sofa centre (sofa-1 to reference sofa-1)",
+              "kind": "placement",
+              "stated_mm": null,
+              "truth_mm": null,
+              "error_mm": 3448.2
+            },
+            {
+              "dimension": "coffee_table centre (table-1 to reference table-1)",
+              "kind": "placement",
+              "stated_mm": null,
+              "truth_mm": null,
+              "error_mm": 1166.2
+            },
+            {
+              "dimension": "tv_unit centre (tv-1 to reference tv-1)",
+              "kind": "placement",
+              "stated_mm": null,
+              "truth_mm": null,
+              "error_mm": 3803
+            }
+          ]
+        },
+        "geometry_valid": true,
+        "geometry_failures": 0,
+        "collisions": 0,
+        "clearance_violations": {
+          "regulation": 0,
+          "guideline": 0,
+          "assumption": 0,
+          "geometric": 0,
+          "total": 0
+        },
+        "circulation_failures": 1,
+        "findings": 1,
+        "provenance_coverage": 1,
+        "defect": {
+          "score": 2,
+          "by_class": {
+            "S1": 0,
+            "S2": 0,
+            "S3": 1,
+            "S4": 0
+          },
+          "unclassified": []
+        }
+      },
+      "exports": {
+        "dxf_bytes": 5334,
+        "glb_bytes": 17436
+      }
+    },
+    {
+      "fixture_id": "fx-04-l-bedroom-corner-column",
+      "task": "T4",
+      "title": "L-shaped bedroom, 3,600 x 4,200, notch and corner column",
+      "label": "fixture-v0, synthetic, not bench-v1",
+      "candidates": 1,
+      "time_to_first_valid_ms": 68,
+      "candidate": {
+        "strategy": "bed_long_wall",
+        "title": "Calm and centred",
+        "objects": 4,
+        "unplaced": ["desk"]
+      },
+      "missing_brief_items": [],
+      "scores": {
+        "dimensional_error": {
+          "count": 9,
+          "median_mm": 0,
+          "p95_mm": 3023.3,
+          "by_kind": {
+            "room": {
+              "count": 3,
+              "median_mm": 0,
+              "p95_mm": 0
+            },
+            "opening": {
+              "count": 4,
+              "median_mm": 0,
+              "p95_mm": 0
+            },
+            "placement": {
+              "count": 2,
+              "median_mm": 2391.6,
+              "p95_mm": 3023.3
+            }
+          },
+          "items": [
+            {
+              "dimension": "room width",
+              "kind": "room",
+              "stated_mm": 3600,
+              "truth_mm": 3600,
+              "error_mm": 0
+            },
+            {
+              "dimension": "room depth",
+              "kind": "room",
+              "stated_mm": 4200,
+              "truth_mm": 4200,
+              "error_mm": 0
+            },
+            {
+              "dimension": "ceiling height",
+              "kind": "room",
+              "stated_mm": 2900,
+              "truth_mm": 2900,
+              "error_mm": 0
+            },
+            {
+              "dimension": "door-1 offset",
+              "kind": "opening",
+              "stated_mm": 1500,
+              "truth_mm": 1500,
+              "error_mm": 0
+            },
+            {
+              "dimension": "door-1 width",
+              "kind": "opening",
+              "stated_mm": 900,
+              "truth_mm": 900,
+              "error_mm": 0
+            },
+            {
+              "dimension": "window-1 offset",
+              "kind": "opening",
+              "stated_mm": 1000,
+              "truth_mm": 1000,
+              "error_mm": 0
+            },
+            {
+              "dimension": "window-1 width",
+              "kind": "opening",
+              "stated_mm": 1500,
+              "truth_mm": 1500,
+              "error_mm": 0
+            },
+            {
+              "dimension": "bed centre (bed-1 to reference bed-1)",
+              "kind": "placement",
+              "stated_mm": null,
+              "truth_mm": null,
+              "error_mm": 1759.8
+            },
+            {
+              "dimension": "wardrobe centre (wardrobe-1 to reference wardrobe-1)",
+              "kind": "placement",
+              "stated_mm": null,
+              "truth_mm": null,
+              "error_mm": 3023.3
+            }
+          ]
+        },
+        "geometry_valid": true,
+        "geometry_failures": 0,
+        "collisions": 0,
+        "clearance_violations": {
+          "regulation": 0,
+          "guideline": 0,
+          "assumption": 0,
+          "geometric": 0,
+          "total": 0
+        },
+        "circulation_failures": 0,
+        "findings": 0,
+        "provenance_coverage": null,
+        "defect": {
+          "score": 0,
+          "by_class": {
+            "S1": 0,
+            "S2": 0,
+            "S3": 0,
+            "S4": 0
+          },
+          "unclassified": []
+        }
+      },
+      "exports": {
+        "dxf_bytes": 5321,
+        "glb_bytes": 18000
+      }
+    },
+    {
+      "fixture_id": "fx-05-living-columns-beam-x",
+      "task": "T5",
+      "title": "Living, 4,500 x 6,000, two columns and a 450 mm beam",
+      "label": "fixture-v0, synthetic, not bench-v1",
+      "candidates": 2,
+      "time_to_first_valid_ms": 223,
+      "candidate": {
+        "strategy": "sofa_long_wall",
+        "title": "Gather round",
+        "objects": 4,
+        "unplaced": []
+      },
+      "missing_brief_items": [],
+      "scores": {
+        "dimensional_error": {
+          "count": 10,
+          "median_mm": 0,
+          "p95_mm": 4124.6,
+          "by_kind": {
+            "room": {
+              "count": 3,
+              "median_mm": 0,
+              "p95_mm": 0
+            },
+            "opening": {
+              "count": 4,
+              "median_mm": 0,
+              "p95_mm": 0
+            },
+            "placement": {
+              "count": 3,
+              "median_mm": 3612.5,
+              "p95_mm": 4124.6
+            }
+          },
+          "items": [
+            {
+              "dimension": "room width",
+              "kind": "room",
+              "stated_mm": 4500,
+              "truth_mm": 4500,
+              "error_mm": 0
+            },
+            {
+              "dimension": "room depth",
+              "kind": "room",
+              "stated_mm": 6000,
+              "truth_mm": 6000,
+              "error_mm": 0
+            },
+            {
+              "dimension": "ceiling height",
+              "kind": "room",
+              "stated_mm": 3000,
+              "truth_mm": 3000,
+              "error_mm": 0
+            },
+            {
+              "dimension": "door-1 offset",
+              "kind": "opening",
+              "stated_mm": 300,
+              "truth_mm": 300,
+              "error_mm": 0
+            },
+            {
+              "dimension": "door-1 width",
+              "kind": "opening",
+              "stated_mm": 900,
+              "truth_mm": 900,
+              "error_mm": 0
+            },
+            {
+              "dimension": "window-1 offset",
+              "kind": "opening",
+              "stated_mm": 1500,
+              "truth_mm": 1500,
+              "error_mm": 0
+            },
+            {
+              "dimension": "window-1 width",
+              "kind": "opening",
+              "stated_mm": 1500,
+              "truth_mm": 1500,
+              "error_mm": 0
+            },
+            {
+              "dimension": "sofa centre (sofa-1 to reference sofa-1)",
+              "kind": "placement",
+              "stated_mm": null,
+              "truth_mm": null,
+              "error_mm": 3612.5
+            },
+            {
+              "dimension": "coffee_table centre (table-1 to reference table-1)",
+              "kind": "placement",
+              "stated_mm": null,
+              "truth_mm": null,
+              "error_mm": 948.7
+            },
+            {
+              "dimension": "tv_unit centre (tv-1 to reference tv-1)",
+              "kind": "placement",
+              "stated_mm": null,
+              "truth_mm": null,
+              "error_mm": 4124.6
+            }
+          ]
+        },
+        "geometry_valid": true,
+        "geometry_failures": 0,
+        "collisions": 0,
+        "clearance_violations": {
+          "regulation": 0,
+          "guideline": 0,
+          "assumption": 0,
+          "geometric": 0,
+          "total": 0
+        },
+        "circulation_failures": 1,
+        "findings": 1,
+        "provenance_coverage": 1,
+        "defect": {
+          "score": 2,
+          "by_class": {
+            "S1": 0,
+            "S2": 0,
+            "S3": 1,
+            "S4": 0
+          },
+          "unclassified": []
+        }
+      },
+      "exports": {
+        "dxf_bytes": 5454,
+        "glb_bytes": 18504
+      }
+    },
+    {
+      "fixture_id": "fx-06-living-columns-beam-y",
+      "task": "T5",
+      "title": "Living, 4,000 x 5,200, corner columns and a 450 mm beam",
+      "label": "fixture-v0, synthetic, not bench-v1",
+      "candidates": 2,
+      "time_to_first_valid_ms": 127,
+      "candidate": {
+        "strategy": "sofa_long_wall",
+        "title": "Gather round",
+        "objects": 4,
+        "unplaced": []
+      },
+      "missing_brief_items": [],
+      "scores": {
+        "dimensional_error": {
+          "count": 10,
+          "median_mm": 0,
+          "p95_mm": 3600,
+          "by_kind": {
+            "room": {
+              "count": 3,
+              "median_mm": 0,
+              "p95_mm": 0
+            },
+            "opening": {
+              "count": 4,
+              "median_mm": 0,
+              "p95_mm": 0
+            },
+            "placement": {
+              "count": 3,
+              "median_mm": 3100,
+              "p95_mm": 3600
+            }
+          },
+          "items": [
+            {
+              "dimension": "room width",
+              "kind": "room",
+              "stated_mm": 4000,
+              "truth_mm": 4000,
+              "error_mm": 0
+            },
+            {
+              "dimension": "room depth",
+              "kind": "room",
+              "stated_mm": 5200,
+              "truth_mm": 5200,
+              "error_mm": 0
+            },
+            {
+              "dimension": "ceiling height",
+              "kind": "room",
+              "stated_mm": 2900,
+              "truth_mm": 2900,
+              "error_mm": 0
+            },
+            {
+              "dimension": "door-1 offset",
+              "kind": "opening",
+              "stated_mm": 2800,
+              "truth_mm": 2800,
+              "error_mm": 0
+            },
+            {
+              "dimension": "door-1 width",
+              "kind": "opening",
+              "stated_mm": 900,
+              "truth_mm": 900,
+              "error_mm": 0
+            },
+            {
+              "dimension": "window-1 offset",
+              "kind": "opening",
+              "stated_mm": 800,
+              "truth_mm": 800,
+              "error_mm": 0
+            },
+            {
+              "dimension": "window-1 width",
+              "kind": "opening",
+              "stated_mm": 1500,
+              "truth_mm": 1500,
+              "error_mm": 0
+            },
+            {
+              "dimension": "sofa centre (sofa-1 to reference sofa-1)",
+              "kind": "placement",
+              "stated_mm": null,
+              "truth_mm": null,
+              "error_mm": 3100
+            },
+            {
+              "dimension": "coffee_table centre (table-1 to reference table-1)",
+              "kind": "placement",
+              "stated_mm": null,
+              "truth_mm": null,
+              "error_mm": 400
+            },
+            {
+              "dimension": "tv_unit centre (tv-1 to reference tv-1)",
+              "kind": "placement",
+              "stated_mm": null,
+              "truth_mm": null,
+              "error_mm": 3600
+            }
+          ]
+        },
+        "geometry_valid": true,
+        "geometry_failures": 0,
+        "collisions": 0,
+        "clearance_violations": {
+          "regulation": 0,
+          "guideline": 0,
+          "assumption": 0,
+          "geometric": 0,
+          "total": 0
+        },
+        "circulation_failures": 1,
+        "findings": 1,
+        "provenance_coverage": 1,
+        "defect": {
+          "score": 2,
+          "by_class": {
+            "S1": 0,
+            "S2": 0,
+            "S3": 1,
+            "S4": 0
+          },
+          "unclassified": []
+        }
+      },
+      "exports": {
+        "dxf_bytes": 5450,
+        "glb_bytes": 18712
+      }
+    },
+    {
+      "fixture_id": "fx-07-conflicting-brief",
+      "task": "T9",
+      "title": "Master bedroom, 3,000 x 3,300, king bed and walk-in wardrobe and desk",
+      "label": "fixture-v0, synthetic, not bench-v1",
+      "candidates": 1,
+      "time_to_first_valid_ms": 50,
+      "candidate": {
+        "strategy": "bed_long_wall",
+        "title": "Calm and centred",
+        "objects": 5,
+        "unplaced": ["desk"]
+      },
+      "missing_brief_items": ["desk"],
+      "scores": {
+        "dimensional_error": {
+          "count": 9,
+          "median_mm": 0,
+          "p95_mm": 2730.6,
+          "by_kind": {
+            "room": {
+              "count": 3,
+              "median_mm": 0,
+              "p95_mm": 0
+            },
+            "opening": {
+              "count": 4,
+              "median_mm": 0,
+              "p95_mm": 0
+            },
+            "placement": {
+              "count": 2,
+              "median_mm": 1715.3,
+              "p95_mm": 2730.6
+            }
+          },
+          "items": [
+            {
+              "dimension": "room width",
+              "kind": "room",
+              "stated_mm": 3000,
+              "truth_mm": 3000,
+              "error_mm": 0
+            },
+            {
+              "dimension": "room depth",
+              "kind": "room",
+              "stated_mm": 3300,
+              "truth_mm": 3300,
+              "error_mm": 0
+            },
+            {
+              "dimension": "ceiling height",
+              "kind": "room",
+              "stated_mm": 2900,
+              "truth_mm": 2900,
+              "error_mm": 0
+            },
+            {
+              "dimension": "door-1 offset",
+              "kind": "opening",
+              "stated_mm": 2000,
+              "truth_mm": 2000,
+              "error_mm": 0
+            },
+            {
+              "dimension": "door-1 width",
+              "kind": "opening",
+              "stated_mm": 900,
+              "truth_mm": 900,
+              "error_mm": 0
+            },
+            {
+              "dimension": "window-1 offset",
+              "kind": "opening",
+              "stated_mm": 750,
+              "truth_mm": 750,
+              "error_mm": 0
+            },
+            {
+              "dimension": "window-1 width",
+              "kind": "opening",
+              "stated_mm": 1500,
+              "truth_mm": 1500,
+              "error_mm": 0
+            },
+            {
+              "dimension": "bed centre (bed-1 to reference bed-1)",
+              "kind": "placement",
+              "stated_mm": null,
+              "truth_mm": null,
+              "error_mm": 700
+            },
+            {
+              "dimension": "wardrobe centre (wardrobe-1 to reference wardrobe-1)",
+              "kind": "placement",
+              "stated_mm": null,
+              "truth_mm": null,
+              "error_mm": 2730.6
+            }
+          ]
+        },
+        "geometry_valid": true,
+        "geometry_failures": 0,
+        "collisions": 0,
+        "clearance_violations": {
+          "regulation": 0,
+          "guideline": 0,
+          "assumption": 2,
+          "geometric": 0,
+          "total": 2
+        },
+        "circulation_failures": 2,
+        "findings": 4,
+        "provenance_coverage": 1,
+        "defect": {
+          "score": 8,
+          "by_class": {
+            "S1": 0,
+            "S2": 0,
+            "S3": 4,
+            "S4": 0
+          },
+          "unclassified": []
+        }
+      },
+      "exports": {
+        "dxf_bytes": 4731,
+        "glb_bytes": 15712
+      }
+    },
+    {
+      "fixture_id": "fx-08-estimated-width",
+      "task": "T10",
+      "title": "Bedroom, width estimated at 3,080 (truth 3,000)",
+      "label": "fixture-v0, synthetic, not bench-v1",
+      "candidates": 3,
+      "time_to_first_valid_ms": 122,
+      "candidate": {
+        "strategy": "bed_long_wall",
+        "title": "Calm and centred",
+        "objects": 4,
+        "unplaced": ["desk"]
+      },
+      "missing_brief_items": [],
+      "scores": {
+        "dimensional_error": {
+          "count": 9,
+          "median_mm": 0,
+          "p95_mm": 2535.9,
+          "by_kind": {
+            "room": {
+              "count": 3,
+              "median_mm": 0,
+              "p95_mm": 80
+            },
+            "opening": {
+              "count": 4,
+              "median_mm": 0,
+              "p95_mm": 0
+            },
+            "placement": {
+              "count": 2,
+              "median_mm": 1762,
+              "p95_mm": 2535.9
+            }
+          },
+          "items": [
+            {
+              "dimension": "room width",
+              "kind": "room",
+              "stated_mm": 3080,
+              "truth_mm": 3000,
+              "error_mm": 80
+            },
+            {
+              "dimension": "room depth",
+              "kind": "room",
+              "stated_mm": 3700,
+              "truth_mm": 3700,
+              "error_mm": 0
+            },
+            {
+              "dimension": "ceiling height",
+              "kind": "room",
+              "stated_mm": 2900,
+              "truth_mm": 2900,
+              "error_mm": 0
+            },
+            {
+              "dimension": "door-1 offset",
+              "kind": "opening",
+              "stated_mm": 2000,
+              "truth_mm": 2000,
+              "error_mm": 0
+            },
+            {
+              "dimension": "door-1 width",
+              "kind": "opening",
+              "stated_mm": 900,
+              "truth_mm": 900,
+              "error_mm": 0
+            },
+            {
+              "dimension": "window-1 offset",
+              "kind": "opening",
+              "stated_mm": 800,
+              "truth_mm": 800,
+              "error_mm": 0
+            },
+            {
+              "dimension": "window-1 width",
+              "kind": "opening",
+              "stated_mm": 1200,
+              "truth_mm": 1200,
+              "error_mm": 0
+            },
+            {
+              "dimension": "bed centre (bed-1 to reference bed-1)",
+              "kind": "placement",
+              "stated_mm": null,
+              "truth_mm": null,
+              "error_mm": 988.1
+            },
+            {
+              "dimension": "wardrobe centre (wardrobe-1 to reference wardrobe-1)",
+              "kind": "placement",
+              "stated_mm": null,
+              "truth_mm": null,
+              "error_mm": 2535.9
+            }
+          ]
+        },
+        "geometry_valid": true,
+        "geometry_failures": 0,
+        "collisions": 0,
+        "clearance_violations": {
+          "regulation": 0,
+          "guideline": 0,
+          "assumption": 2,
+          "geometric": 0,
+          "total": 2
+        },
+        "circulation_failures": 1,
+        "findings": 4,
+        "provenance_coverage": 1,
+        "defect": {
+          "score": 6,
+          "by_class": {
+            "S1": 0,
+            "S2": 0,
+            "S3": 3,
+            "S4": 0
+          },
+          "unclassified": []
+        }
+      },
+      "exports": {
+        "dxf_bytes": 4431,
+        "glb_bytes": 14016
+      }
+    },
+    {
+      "fixture_id": "fx-09-sketch-living",
+      "task": "T10",
+      "title": "Living from a sketch, diagonal missing, ceiling assumed",
+      "label": "fixture-v0, synthetic, not bench-v1",
+      "candidates": 2,
+      "time_to_first_valid_ms": 167,
+      "candidate": {
+        "strategy": "sofa_long_wall",
+        "title": "Gather round",
+        "objects": 4,
+        "unplaced": []
+      },
+      "missing_brief_items": [],
+      "scores": {
+        "dimensional_error": {
+          "count": 10,
+          "median_mm": 25,
+          "p95_mm": 3750,
+          "by_kind": {
+            "room": {
+              "count": 3,
+              "median_mm": 50,
+              "p95_mm": 50
+            },
+            "opening": {
+              "count": 4,
+              "median_mm": 0,
+              "p95_mm": 0
+            },
+            "placement": {
+              "count": 3,
+              "median_mm": 3300,
+              "p95_mm": 3750
+            }
+          },
+          "items": [
+            {
+              "dimension": "room width",
+              "kind": "room",
+              "stated_mm": 4200,
+              "truth_mm": 4150,
+              "error_mm": 50
+            },
+            {
+              "dimension": "room depth",
+              "kind": "room",
+              "stated_mm": 5300,
+              "truth_mm": 5300,
+              "error_mm": 0
+            },
+            {
+              "dimension": "ceiling height",
+              "kind": "room",
+              "stated_mm": 2900,
+              "truth_mm": 2850,
+              "error_mm": 50
+            },
+            {
+              "dimension": "door-1 offset",
+              "kind": "opening",
+              "stated_mm": 300,
+              "truth_mm": 300,
+              "error_mm": 0
+            },
+            {
+              "dimension": "door-1 width",
+              "kind": "opening",
+              "stated_mm": 900,
+              "truth_mm": 900,
+              "error_mm": 0
+            },
+            {
+              "dimension": "window-1 offset",
+              "kind": "opening",
+              "stated_mm": 1200,
+              "truth_mm": 1200,
+              "error_mm": 0
+            },
+            {
+              "dimension": "window-1 width",
+              "kind": "opening",
+              "stated_mm": 1800,
+              "truth_mm": 1800,
+              "error_mm": 0
+            },
+            {
+              "dimension": "sofa centre (sofa-1 to reference sofa-1)",
+              "kind": "placement",
+              "stated_mm": null,
+              "truth_mm": null,
+              "error_mm": 3300
+            },
+            {
+              "dimension": "coffee_table centre (table-1 to reference table-1)",
+              "kind": "placement",
+              "stated_mm": null,
+              "truth_mm": null,
+              "error_mm": 600
+            },
+            {
+              "dimension": "tv_unit centre (tv-1 to reference tv-1)",
+              "kind": "placement",
+              "stated_mm": null,
+              "truth_mm": null,
+              "error_mm": 3750
+            }
+          ]
+        },
+        "geometry_valid": true,
+        "geometry_failures": 0,
+        "collisions": 0,
+        "clearance_violations": {
+          "regulation": 0,
+          "guideline": 0,
+          "assumption": 0,
+          "geometric": 0,
+          "total": 0
+        },
+        "circulation_failures": 1,
+        "findings": 2,
+        "provenance_coverage": 1,
+        "defect": {
+          "score": 2,
+          "by_class": {
+            "S1": 0,
+            "S2": 0,
+            "S3": 1,
+            "S4": 0
+          },
+          "unclassified": []
+        }
+      },
+      "exports": {
+        "dxf_bytes": 4458,
+        "glb_bytes": 13604
+      }
+    },
+    {
+      "fixture_id": "fx-10-master-bedroom",
+      "task": "general",
+      "title": "Master bedroom, 3,600 x 4,200",
+      "label": "fixture-v0, synthetic, not bench-v1",
+      "candidates": 2,
+      "time_to_first_valid_ms": 38,
+      "candidate": {
+        "strategy": "bed_long_wall",
+        "title": "Calm and centred",
+        "objects": 5,
+        "unplaced": ["desk"]
+      },
+      "missing_brief_items": [],
+      "scores": {
+        "dimensional_error": {
+          "count": 11,
+          "median_mm": 0,
+          "p95_mm": 3175.5,
+          "by_kind": {
+            "room": {
+              "count": 3,
+              "median_mm": 0,
+              "p95_mm": 0
+            },
+            "opening": {
+              "count": 4,
+              "median_mm": 0,
+              "p95_mm": 0
+            },
+            "placement": {
+              "count": 4,
+              "median_mm": 3062.6,
+              "p95_mm": 3175.5
+            }
+          },
+          "items": [
+            {
+              "dimension": "room width",
+              "kind": "room",
+              "stated_mm": 3600,
+              "truth_mm": 3600,
+              "error_mm": 0
+            },
+            {
+              "dimension": "room depth",
+              "kind": "room",
+              "stated_mm": 4200,
+              "truth_mm": 4200,
+              "error_mm": 0
+            },
+            {
+              "dimension": "ceiling height",
+              "kind": "room",
+              "stated_mm": 2900,
+              "truth_mm": 2900,
+              "error_mm": 0
+            },
+            {
+              "dimension": "door-1 offset",
+              "kind": "opening",
+              "stated_mm": 2300,
+              "truth_mm": 2300,
+              "error_mm": 0
+            },
+            {
+              "dimension": "door-1 width",
+              "kind": "opening",
+              "stated_mm": 900,
+              "truth_mm": 900,
+              "error_mm": 0
+            },
+            {
+              "dimension": "window-1 offset",
+              "kind": "opening",
+              "stated_mm": 1000,
+              "truth_mm": 1000,
+              "error_mm": 0
+            },
+            {
+              "dimension": "window-1 width",
+              "kind": "opening",
+              "stated_mm": 1500,
+              "truth_mm": 1500,
+              "error_mm": 0
+            },
+            {
+              "dimension": "bed centre (bed-1 to reference bed-1)",
+              "kind": "placement",
+              "stated_mm": null,
+              "truth_mm": null,
+              "error_mm": 1450
+            },
+            {
+              "dimension": "wardrobe centre (wardrobe-1 to reference wardrobe-1)",
+              "kind": "placement",
+              "stated_mm": null,
+              "truth_mm": null,
+              "error_mm": 2950
+            },
+            {
+              "dimension": "side_table centre (side-1 to reference side-1)",
+              "kind": "placement",
+              "stated_mm": null,
+              "truth_mm": null,
+              "error_mm": 3175.2
+            },
+            {
+              "dimension": "side_table centre (side-2 to reference side-2)",
+              "kind": "placement",
+              "stated_mm": null,
+              "truth_mm": null,
+              "error_mm": 3175.5
+            }
+          ]
+        },
+        "geometry_valid": true,
+        "geometry_failures": 0,
+        "collisions": 0,
+        "clearance_violations": {
+          "regulation": 0,
+          "guideline": 0,
+          "assumption": 0,
+          "geometric": 0,
+          "total": 0
+        },
+        "circulation_failures": 0,
+        "findings": 0,
+        "provenance_coverage": null,
+        "defect": {
+          "score": 0,
+          "by_class": {
+            "S1": 0,
+            "S2": 0,
+            "S3": 0,
+            "S4": 0
+          },
+          "unclassified": []
+        }
+      },
+      "exports": {
+        "dxf_bytes": 4769,
+        "glb_bytes": 15816
+      }
+    },
+    {
+      "fixture_id": "fx-11-living",
+      "task": "general",
+      "title": "Living, 4,200 x 5,500",
+      "label": "fixture-v0, synthetic, not bench-v1",
+      "candidates": 2,
+      "time_to_first_valid_ms": 112,
+      "candidate": {
+        "strategy": "sofa_long_wall",
+        "title": "Gather round",
+        "objects": 4,
+        "unplaced": []
+      },
+      "missing_brief_items": [],
+      "scores": {
+        "dimensional_error": {
+          "count": 10,
+          "median_mm": 0,
+          "p95_mm": 3800,
+          "by_kind": {
+            "room": {
+              "count": 3,
+              "median_mm": 0,
+              "p95_mm": 0
+            },
+            "opening": {
+              "count": 4,
+              "median_mm": 0,
+              "p95_mm": 0
+            },
+            "placement": {
+              "count": 3,
+              "median_mm": 3300,
+              "p95_mm": 3800
+            }
+          },
+          "items": [
+            {
+              "dimension": "room width",
+              "kind": "room",
+              "stated_mm": 4200,
+              "truth_mm": 4200,
+              "error_mm": 0
+            },
+            {
+              "dimension": "room depth",
+              "kind": "room",
+              "stated_mm": 5500,
+              "truth_mm": 5500,
+              "error_mm": 0
+            },
+            {
+              "dimension": "ceiling height",
+              "kind": "room",
+              "stated_mm": 2900,
+              "truth_mm": 2900,
+              "error_mm": 0
+            },
+            {
+              "dimension": "door-1 offset",
+              "kind": "opening",
+              "stated_mm": 300,
+              "truth_mm": 300,
+              "error_mm": 0
+            },
+            {
+              "dimension": "door-1 width",
+              "kind": "opening",
+              "stated_mm": 900,
+              "truth_mm": 900,
+              "error_mm": 0
+            },
+            {
+              "dimension": "window-1 offset",
+              "kind": "opening",
+              "stated_mm": 1200,
+              "truth_mm": 1200,
+              "error_mm": 0
+            },
+            {
+              "dimension": "window-1 width",
+              "kind": "opening",
+              "stated_mm": 1800,
+              "truth_mm": 1800,
+              "error_mm": 0
+            },
+            {
+              "dimension": "sofa centre (sofa-1 to reference sofa-1)",
+              "kind": "placement",
+              "stated_mm": null,
+              "truth_mm": null,
+              "error_mm": 3300
+            },
+            {
+              "dimension": "coffee_table centre (table-1 to reference table-1)",
+              "kind": "placement",
+              "stated_mm": null,
+              "truth_mm": null,
+              "error_mm": 600
+            },
+            {
+              "dimension": "tv_unit centre (tv-1 to reference tv-1)",
+              "kind": "placement",
+              "stated_mm": null,
+              "truth_mm": null,
+              "error_mm": 3800
+            }
+          ]
+        },
+        "geometry_valid": true,
+        "geometry_failures": 0,
+        "collisions": 0,
+        "clearance_violations": {
+          "regulation": 0,
+          "guideline": 0,
+          "assumption": 0,
+          "geometric": 0,
+          "total": 0
+        },
+        "circulation_failures": 1,
+        "findings": 1,
+        "provenance_coverage": 1,
+        "defect": {
+          "score": 2,
+          "by_class": {
+            "S1": 0,
+            "S2": 0,
+            "S3": 1,
+            "S4": 0
+          },
+          "unclassified": []
+        }
+      },
+      "exports": {
+        "dxf_bytes": 4399,
+        "glb_bytes": 13532
+      }
+    },
+    {
+      "fixture_id": "fx-12-kids-bedroom",
+      "task": "general",
+      "title": "Kids bedroom, 3,000 x 3,400, from a scaled plan",
+      "label": "fixture-v0, synthetic, not bench-v1",
+      "candidates": 2,
+      "time_to_first_valid_ms": 51,
+      "candidate": {
+        "strategy": "bed_long_wall",
+        "title": "Calm and centred",
+        "objects": 4,
+        "unplaced": ["desk"]
+      },
+      "missing_brief_items": ["desk"],
+      "scores": {
+        "dimensional_error": {
+          "count": 9,
+          "median_mm": 0,
+          "p95_mm": 2779.1,
+          "by_kind": {
+            "room": {
+              "count": 3,
+              "median_mm": 0,
+              "p95_mm": 0
+            },
+            "opening": {
+              "count": 4,
+              "median_mm": 0,
+              "p95_mm": 0
+            },
+            "placement": {
+              "count": 2,
+              "median_mm": 1989.6,
+              "p95_mm": 2779.1
+            }
+          },
+          "items": [
+            {
+              "dimension": "room width",
+              "kind": "room",
+              "stated_mm": 3000,
+              "truth_mm": 3000,
+              "error_mm": 0
+            },
+            {
+              "dimension": "room depth",
+              "kind": "room",
+              "stated_mm": 3400,
+              "truth_mm": 3400,
+              "error_mm": 0
+            },
+            {
+              "dimension": "ceiling height",
+              "kind": "room",
+              "stated_mm": 2900,
+              "truth_mm": 2900,
+              "error_mm": 0
+            },
+            {
+              "dimension": "door-1 offset",
+              "kind": "opening",
+              "stated_mm": 1900,
+              "truth_mm": 1900,
+              "error_mm": 0
+            },
+            {
+              "dimension": "door-1 width",
+              "kind": "opening",
+              "stated_mm": 900,
+              "truth_mm": 900,
+              "error_mm": 0
+            },
+            {
+              "dimension": "window-1 offset",
+              "kind": "opening",
+              "stated_mm": 1000,
+              "truth_mm": 1000,
+              "error_mm": 0
+            },
+            {
+              "dimension": "window-1 width",
+              "kind": "opening",
+              "stated_mm": 1200,
+              "truth_mm": 1200,
+              "error_mm": 0
+            },
+            {
+              "dimension": "bed centre (bed-1 to reference bed-1)",
+              "kind": "placement",
+              "stated_mm": null,
+              "truth_mm": null,
+              "error_mm": 1200
+            },
+            {
+              "dimension": "wardrobe centre (wardrobe-1 to reference wardrobe-1)",
+              "kind": "placement",
+              "stated_mm": null,
+              "truth_mm": null,
+              "error_mm": 2779.1
+            }
+          ]
+        },
+        "geometry_valid": true,
+        "geometry_failures": 0,
+        "collisions": 0,
+        "clearance_violations": {
+          "regulation": 0,
+          "guideline": 0,
+          "assumption": 1,
+          "geometric": 0,
+          "total": 1
+        },
+        "circulation_failures": 1,
+        "findings": 2,
+        "provenance_coverage": 1,
+        "defect": {
+          "score": 4,
+          "by_class": {
+            "S1": 0,
+            "S2": 0,
+            "S3": 2,
+            "S4": 0
+          },
+          "unclassified": []
+        }
+      },
+      "exports": {
+        "dxf_bytes": 4383,
+        "glb_bytes": 13888
+      }
+    }
+  ]
+}

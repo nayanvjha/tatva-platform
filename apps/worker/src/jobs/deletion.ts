@@ -204,6 +204,8 @@ async function eraseUser(tx: TransactionSql, userId: string): Promise<void> {
   // tombstone, so the ON DELETE CASCADE on both tables never fires on its own.
   await tx`DELETE FROM studio_hidden WHERE user_id = ${userId}`;
   await tx`DELETE FROM user_interests WHERE user_id = ${userId}`;
+  // TC-15 (D-EV-03): the person's "Real projects only" choice.
+  await tx`DELETE FROM studio_preferences WHERE user_id = ${userId}`;
   // MB-3 (prompt 04 section 10, D-MB3-10): the person's boards go whole, their items and shares
   // cascading. A `board` card they posted stays with the conversation (messages are KEEP) and reads
   // "No longer shared" without the board name, because its board no longer exists. Ideas on other
@@ -219,6 +221,9 @@ async function eraseUser(tx: TransactionSql, userId: string): Promise<void> {
   await tx`DELETE FROM design_projects WHERE owner_user_id = ${userId}`;
   // Plan Studio (PS-1, D-PS-15): the person's home plans go whole, versions cascading.
   await tx`DELETE FROM home_plans WHERE owner_user_id = ${userId}`;
+  // TB-11 (D-TB-112): the person's professional documents go, drafts and sent ones. A `document` card
+  // they sent is a message and stays with the conversation under the KEEP rule, with its frozen snapshot.
+  await tx`DELETE FROM pro_documents WHERE author_user_id = ${userId}`;
   // MB-8 (prompt 09 section 10 item 13): the person's AI runs go whole, outputs cascading; their AI
   // input photos and outputs are marked deleted for J-15; usage rows go. Boards were deleted just
   // above, so no board item of theirs still points at an output (board_items FK is SET NULL).

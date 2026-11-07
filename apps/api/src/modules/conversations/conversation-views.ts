@@ -1,5 +1,7 @@
 import {
   BRIEF_FALLBACK_TEXT,
+  DOCUMENT_FALLBACK_TEXT,
+  type DocumentCardPayload,
   type BriefCardPayload,
   type CategoryRef,
   type ConversationDetail,
@@ -113,7 +115,7 @@ export function conversationColumns(me: string): SQL {
                                    WHERE lbs.id = (lm.card->>'share_id')::uuid
                                      AND lbs.revoked_at IS NULL AND lb.deleted_at IS NULL)
                                 THEN lm.card->>'title'
-                                WHEN lm.kind = 'brief' THEN lm.card->>'title' END,
+                                WHEN lm.kind IN ('brief', 'document') THEN lm.card->>'title' END,
                               'created_at', ${iso('lm.created_at')})
        FROM messages lm WHERE lm.conversation_id = c.id
       ORDER BY lm.created_at DESC, lm.id DESC LIMIT 1) AS last_message,
@@ -218,6 +220,20 @@ function lastMessageOf(row: ConversationRow, me: string): ConversationSummary['l
           ? `Shared a design brief: ${m.card_title ?? 'Brief'}`.slice(0, 100)
           : BRIEF_FALLBACK_TEXT.slice(0, 100),
       kind: draws ? 'brief' : 'text',
+      sender_is_me: m.sender_user_id === me,
+      created_at: m.created_at,
+    };
+  }
+  // TB-11 (D-TB-104): a document previews its title for an app that draws documents, as a brief does.
+  if (m.kind === 'document') {
+    const draws = clientDrawsKind('document');
+    return {
+      snippet: m.hidden
+        ? null
+        : draws
+          ? `Shared a document: ${m.card_title ?? 'Document'}`.slice(0, 100)
+          : DOCUMENT_FALLBACK_TEXT.slice(0, 100),
+      kind: draws ? 'document' : 'text',
       sender_is_me: m.sender_user_id === me,
       created_at: m.created_at,
     };
@@ -365,7 +381,24 @@ export function reportedByMe(me: string): SQL {
  */
 export function toMessage(row: MessageRow, me: string): Message {
   if (row.kind === 'brief') return toBriefMessage(row, me, plainMessage(row, me));
+  if (row.kind === 'document') return toDocumentMessage(row, plainMessage(row, me));
   return plainMessage(row, me);
+}
+
+/**
+ * TB-11 (D-TB-104): a `document` message. A client that draws documents gets kind `document` and the
+ * frozen snapshot; any other client gets a plain `text` line, as for a brief.
+ */
+function toDocumentMessage(row: MessageRow, base: Message): Message {
+  if (!clientDrawsKind('document') || !row.card) {
+    return { ...base, kind: 'text', body: row.hidden ? null : DOCUMENT_FALLBACK_TEXT };
+  }
+  return {
+    ...base,
+    kind: 'document',
+    body: null,
+    ...(row.hidden ? {} : { document: row.card as unknown as DocumentCardPayload }),
+  };
 }
 
 function plainMessage(row: MessageRow, me: string): Message {

@@ -236,7 +236,8 @@ describe('STAGING_FEATURES (D-FO-05)', () => {
       'features.ai',
       'ai.capabilities.room_analysis',
     ]);
-    expect(() => parseStagingFeatures('ai.capabilities.pro_brief')).toThrow(/AI capability/);
+    // Every capability is listed since TB-11 (D-TB-97); an unknown one is still refused.
+    expect(() => parseStagingFeatures('ai.capabilities.invoice')).toThrow(/AI capability/);
     expect(() => parseStagingFeatures('ai.kill_switch')).toThrow(/keys only/);
     expect(() => parseStagingFeatures('moderation.image')).toThrow(/keys only/);
     expect(() => parseStagingFeatures('features.Canvas')).toThrow();
@@ -315,6 +316,9 @@ describe('STAGING_FEATURES (D-FO-05)', () => {
         room_redesign: false,
         moodboard: false,
         design_assistant: false,
+        pro_brief: false,
+        boq_draft: false,
+        client_update: false,
       },
     });
 
@@ -329,6 +333,9 @@ describe('STAGING_FEATURES (D-FO-05)', () => {
         room_redesign: false,
         moodboard: false,
         design_assistant: false,
+        pro_brief: false,
+        boq_draft: false,
+        client_update: false,
       },
     });
     const audits = await temp.sql<{ key: string }[]>`

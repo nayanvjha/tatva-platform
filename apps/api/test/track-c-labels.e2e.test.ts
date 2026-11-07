@@ -196,4 +196,33 @@ describe('labels from facts (D-TC-117)', () => {
     });
     expect((await attribution(ideaDesign)).credit).toMatchObject({ kind: 'professional' });
   });
+
+  it('"Real projects only" keeps exactly the completed projects by real professionals (TC-15)', async () => {
+    const ids = async (path: string, token?: string) =>
+      StudioFeedList.parse((await kit.get(path, token).expect(200)).body).data.map(
+        (i) => i.design.id,
+      );
+    const real = await ids(`${API}/studio/feed?limit=50&real_projects_only=true`);
+    expect(real).toEqual([ideaDesign]);
+    // A stored label never decides it: a design row that claims to be a project is still judged by
+    // its facts, and a professional marked as a sample leaves at once.
+    await h.db.sql`UPDATE studio_designs SET attribution = '{"label":"completed_project"}'::jsonb
+                    WHERE id = ${seedDesign}`;
+    expect(await ids(`${API}/studio/feed?limit=50&real_projects_only=true`)).toEqual([ideaDesign]);
+    const [p] = await h.db.sql<{ id: string }[]>`
+      SELECT pp.professional_id AS id FROM studio_designs d
+        JOIN portfolio_images pi ON pi.id = d.portfolio_image_id
+        JOIN portfolio_projects pp ON pp.id = pi.project_id
+       WHERE d.id = ${ideaDesign}`;
+    await h.db.sql`UPDATE professionals SET is_sample = true WHERE id = ${p!.id}`;
+    try {
+      expect(await ids(`${API}/studio/feed?limit=50&real_projects_only=true`)).toEqual([]);
+    } finally {
+      await h.db.sql`UPDATE professionals SET is_sample = false WHERE id = ${p!.id}`;
+    }
+    // Off (the default, and false) is the whole feed.
+    const all = await ids(`${API}/studio/feed?limit=50`);
+    expect(await ids(`${API}/studio/feed?limit=50&real_projects_only=false`)).toEqual(all);
+    expect(all.length).toBeGreaterThan(1);
+  });
 });
