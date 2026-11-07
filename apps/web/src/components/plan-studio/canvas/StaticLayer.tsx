@@ -22,56 +22,43 @@ export interface View {
 /** Commits of the static layer, for the development render check (DS-027 acceptance). */
 export const canvasRenderCounts = { shapes: 0, labels: 0 };
 
-/** Paper and grid lines in view. */
+/** Paper and grid: one rectangle per grid level drawn with a pattern (D-DS-032). */
 export const Backdrop = memo(function Backdrop({
   view,
   gridMm,
+  sw,
+  id,
 }: {
   view: View;
   gridMm: number;
   sw: number;
   id: string;
 }) {
-  const grid = useMemo(() => {
-    const minor = view.w / gridMm > 160 ? gridMm * 10 : gridMm;
-    const major = minor * 10;
-    const lines: { k: string; major: boolean; x1: number; y1: number; x2: number; y2: number }[] =
-      [];
-    const x0 = Math.floor(view.x / minor) * minor;
-    const y0 = Math.floor(view.y / minor) * minor;
-    for (let x = x0; x <= view.x + view.w; x += minor)
-      lines.push({
-        k: `x${x}`,
-        major: x % major === 0,
-        x1: x,
-        y1: view.y,
-        x2: x,
-        y2: view.y + view.h,
-      });
-    for (let y = y0; y <= view.y + view.h; y += minor)
-      lines.push({
-        k: `y${y}`,
-        major: y % major === 0,
-        x1: view.x,
-        y1: y,
-        x2: view.x + view.w,
-        y2: y,
-      });
-    return lines.slice(0, 600);
-  }, [view, gridMm]);
+  // The same steps as before: a 10 times coarser grid once more than 160 lines would show.
+  const minor = view.w / gridMm > 160 ? gridMm * 10 : gridMm;
+  const major = minor * 10;
+  const box = { x: view.x, y: view.y, width: view.w, height: view.h };
   return (
     <>
-      <rect className={styles.paper} x={view.x} y={view.y} width={view.w} height={view.h} />
-      {grid.map((l) => (
-        <line
-          key={l.k}
-          className={l.major ? styles.gridMajor : styles.gridMinor}
-          x1={l.x1}
-          y1={l.y1}
-          x2={l.x2}
-          y2={l.y2}
-        />
-      ))}
+      <rect className={styles.paper} {...box} />
+      <defs>
+        <pattern id={`${id}-minor`} patternUnits="userSpaceOnUse" width={minor} height={minor}>
+          <path
+            className={styles.gridPatternMinor}
+            d={`M0 0H${minor}V${minor}H0Z`}
+            strokeWidth={sw}
+          />
+        </pattern>
+        <pattern id={`${id}-major`} patternUnits="userSpaceOnUse" width={major} height={major}>
+          <path
+            className={styles.gridPatternMajor}
+            d={`M0 0H${major}V${major}H0Z`}
+            strokeWidth={sw}
+          />
+        </pattern>
+      </defs>
+      <rect {...box} fill={`url(#${id}-minor)`} />
+      <rect {...box} fill={`url(#${id}-major)`} />
     </>
   );
 });

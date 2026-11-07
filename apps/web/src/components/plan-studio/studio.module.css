@@ -1058,3 +1058,13 @@
   pointer-events: none;
 }
 
+/* Grid drawn as patterns (DS-027, D-DS-032); same colours as .gridMinor and .gridMajor. */
+.gridPatternMinor {
+  fill: none;
+  stroke: var(--tv-border-subtle);
+}
+
+.gridPatternMajor {
+  fill: none;
+  stroke: var(--tv-border-default);
+}

@@ -297,7 +297,12 @@ export function Canvas2D(props: CanvasProps) {
   );
 
   const onPointerMove = (e: RPointerEvent<SVGSVGElement>) => {
-    handleMove({ clientX: e.clientX, clientY: e.clientY, altKey: e.altKey });
+    queue.current.push({ clientX: e.clientX, clientY: e.clientY, altKey: e.altKey });
+    if (frame.current === null)
+      frame.current = requestAnimationFrame(() => {
+        frame.current = null;
+        flushMoves();
+      });
   };
 
   const onWheel = (e: React.WheelEvent) => {
