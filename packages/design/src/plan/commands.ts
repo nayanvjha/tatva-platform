@@ -10,7 +10,17 @@ import type {
 } from '@tatva/contracts';
 import type { Point } from '../geometry';
 import { analysePlan, interiorPoint, projectOnWall, SNAP_TOLERANCE_MM, wallGeoms } from './analyse';
-import { EXTERIOR_WALL_MM, INTERIOR_WALL_MM, nextPlanId, planLength, provenance } from './model';
+import {
+  EXTERIOR_WALL_MM,
+  INTERIOR_WALL_MM,
+  isTracedOnUnderlay,
+  isUnscaled,
+  nextPlanId,
+  planLength,
+  provenance,
+  UNSCALED_CHECKED_NOTE,
+  UNSCALED_TRACED_NOTE,
+} from './model';
 
 /**
  * Every plan edit is a command (the room designer's pattern, `../commands.ts`): a plain object a
@@ -75,7 +85,11 @@ export type PlanCommand =
   | { type: 'set_style'; floor?: string; wall?: string }
   | { type: 'set_name'; name: string }
   | { type: 'set_underlay'; underlay: PlanUnderlay | null }
-  | { type: 'confirm_extracted'; ids: string[] };
+  | { type: 'confirm_extracted'; ids: string[] }
+  /** Set the underlay's scale (DS-002-A): multiply every position by `factor`, mark the underlay
+   * calibrated, and upgrade the walls traced or checked on it to `calibrated`. Wall-finder walls
+   * stay `extracted` until a person checks them. */
+  | { type: 'calibrate_underlay'; factor: number };
 
 export class PlanCommandError extends Error {
   constructor(message: string) {
@@ -104,6 +118,7 @@ const GEOMETRY_COMMANDS = new Set<PlanCommand['type']>([
   'move_room_side',
   'set_wall_source',
   'confirm_extracted',
+  'calibrate_underlay',
 ]);
 
 const r = Math.round;
@@ -166,7 +181,10 @@ function addWall(plan: PlanScene, c: Extract<PlanCommand, { type: 'add_wall' }>)
       b: idb,
       thickness_mm: c.thickness_mm ?? (kind === 'exterior' ? EXTERIOR_WALL_MM : INTERIOR_WALL_MM),
       kind,
-      length: provenance(c.source ?? 'user', hi - lo, { confidence: c.confidence ?? null }),
+      length: provenance(c.source ?? 'user', hi - lo, {
+        confidence: c.confidence ?? null,
+        note: c.source === 'ai_estimate' && isUnscaled(plan) ? UNSCALED_TRACED_NOTE : null,
+      }),
     };
     next = { ...next, walls: [...next.walls, wall] };
   }
@@ -290,7 +308,15 @@ function moveRoomSide(
   return {
     ...moved,
     walls: moved.walls.map((w) =>
-      touched.has(w.id) ? { ...w, length: { ...w.length, source: 'user', confidence: null } } : w,
+      touched.has(w.id)
+        ? {
+            ...w,
+            // DS-002-A: on an image with no scale, a dragged length is still an estimate.
+            length: isUnscaled(plan)
+              ? { ...w.length, source: 'ai_estimate', confidence: null, note: UNSCALED_TRACED_NOTE }
+              : { ...w.length, source: 'user', confidence: null },
+          }
+        : w,
     ),
   };
 }
@@ -345,9 +371,16 @@ function applyRaw(plan: PlanScene, c: PlanCommand): PlanScene {
           n.id === c.id ? { ...n, x_mm: r(c.x_mm), y_mm: r(c.y_mm) } : n,
         ),
         walls: plan.walls.map((w) =>
-          touched.has(w.id) && w.length.source !== 'user'
-            ? { ...w, length: provenance('user', w.length.uncertainty_mm * 20 || 1_000) }
-            : w,
+          touched.has(w.id) && isUnscaled(plan)
+            ? {
+                ...w,
+                length: provenance('ai_estimate', w.length.uncertainty_mm * 10 || 1_000, {
+                  note: UNSCALED_TRACED_NOTE,
+                }),
+              }
+            : touched.has(w.id) && w.length.source !== 'user'
+              ? { ...w, length: provenance('user', w.length.uncertainty_mm * 20 || 1_000) }
+              : w,
         ),
       };
     }
@@ -412,18 +445,47 @@ function applyRaw(plan: PlanScene, c: PlanCommand): PlanScene {
     case 'confirm_extracted': {
       const ids = new Set(c.ids);
       const g = wallGeoms(plan);
-      const calibrated = plan.underlay?.calibrated === true;
+      // DS-002-A: on an image with no scale, a checked wall is still an estimate. It becomes
+      // `calibrated` when the scale is set (`calibrate_underlay`), never `user`.
+      const unscaled = isUnscaled(plan);
       return {
         ...plan,
         walls: plan.walls.map((w) =>
           ids.has(w.id) && w.length.source === 'extracted'
             ? {
                 ...w,
-                length: provenance(
-                  calibrated ? 'calibrated' : 'user',
-                  g.get(w.id)?.length_mm ?? 1000,
-                ),
+                length: unscaled
+                  ? provenance('ai_estimate', g.get(w.id)?.length_mm ?? 1000, {
+                      note: UNSCALED_CHECKED_NOTE,
+                    })
+                  : provenance('calibrated', g.get(w.id)?.length_mm ?? 1000),
               }
+            : w,
+        ),
+      };
+    }
+    case 'calibrate_underlay': {
+      const u = plan.underlay;
+      if (!u) throw new PlanCommandError('Add a plan image before setting its scale.');
+      const k = c.factor;
+      if (!Number.isFinite(k) || k <= 0)
+        throw new PlanCommandError('The scale must be above zero.');
+      const scaled: PlanScene = {
+        ...plan,
+        underlay: { ...u, mm_per_px: u.mm_per_px * k, calibrated: true },
+        nodes: plan.nodes.map((n) => ({ ...n, x_mm: r(n.x_mm * k), y_mm: r(n.y_mm * k) })),
+        openings: plan.openings.map((o) => ({ ...o, offset_mm: r(o.offset_mm * k) })),
+        rooms: plan.rooms.map((x) => ({
+          ...x,
+          anchor: { x_mm: r(x.anchor.x_mm * k), y_mm: r(x.anchor.y_mm * k) },
+        })),
+      };
+      const g = wallGeoms(scaled);
+      return {
+        ...scaled,
+        walls: scaled.walls.map((w) =>
+          isTracedOnUnderlay(w.length)
+            ? { ...w, length: provenance('calibrated', g.get(w.id)?.length_mm ?? 1000) }
             : w,
         ),
       };

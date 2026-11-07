@@ -11,6 +11,7 @@ import {
   DEFAULT_BRIEF,
   detectWalls,
   generatePlans,
+  isUnscaledEstimate,
   joinWallEnds,
   normalisePlanProvenance,
   parseBrief,
@@ -23,6 +24,8 @@ import {
   runPlan,
   startPlanHistory,
   statusLadder,
+  tracedSource,
+  UNSCALED_TRACED_NOTE,
   undoPlan,
   validatePlan,
   wallBoxes,
@@ -381,5 +384,130 @@ describe('performance', () => {
     const t0 = performance.now();
     for (let i = 0; i < 10; i++) validatePlan(s, analysePlan(s));
     expect((performance.now() - t0) / 10).toBeLessThan(50);
+  });
+});
+
+describe('unscaled images keep estimates (DS-002-A)', () => {
+  const underlay = (calibrated: boolean) => ({
+    file_name: 'plan.png',
+    width_px: 1_000,
+    height_px: 800,
+    mm_per_px: 10,
+    calibrated,
+    opacity: 0.5,
+  });
+  const withImage = (calibrated: boolean) =>
+    applyPlanCommand(createBlankPlan('Traced'), {
+      type: 'set_underlay',
+      underlay: underlay(calibrated),
+    });
+  const found = (calibrated: boolean) =>
+    applyPlanCommand(withImage(calibrated), {
+      type: 'add_wall',
+      a: { x: 0, y: 0 },
+      b: { x: 4_000, y: 0 },
+      source: 'extracted',
+      confidence: 0.8,
+    });
+  const traceBox = (calibrated: boolean) => {
+    const p = withImage(calibrated);
+    return applyPlanCommand(p, {
+      type: 'add_rect_room',
+      x_mm: 0,
+      y_mm: 0,
+      w_mm: 4_000,
+      h_mm: 3_000,
+      name: 'Bedroom',
+      room_type: 'bedroom',
+      source: tracedSource(p),
+    });
+  };
+
+  it('confirm_extracted on an image with no scale gives ai_estimate, never user', () => {
+    const p = applyPlanCommand(found(false), { type: 'confirm_extracted', ids: ['w1'] });
+    expect(p.walls[0]!.length.source).toBe('ai_estimate');
+    expect(p.walls[0]!.length.confidence).toBeNull();
+    expect(isUnscaledEstimate(p.walls[0]!.length)).toBe(true);
+  });
+
+  it('confirm_extracted on a scaled image gives calibrated', () => {
+    const p = applyPlanCommand(found(true), { type: 'confirm_extracted', ids: ['w1'] });
+    expect(p.walls[0]!.length.source).toBe('calibrated');
+  });
+
+  it('drawing over an image with no scale gives ai_estimate; on a blank plan it gives user', () => {
+    expect(tracedSource(createBlankPlan('x'))).toBe('user');
+    expect(tracedSource(withImage(true))).toBe('calibrated');
+    const traced = traceBox(false);
+    expect(traced.walls.length).toBe(4);
+    expect(traced.walls.every((w) => w.length.source === 'ai_estimate')).toBe(true);
+    expect(traced.walls.every((w) => w.length.note === UNSCALED_TRACED_NOTE)).toBe(true);
+    expect(box().walls.every((w) => w.length.source === 'user')).toBe(true);
+  });
+
+  it('dragging a traced wall on an image with no scale keeps it an estimate', () => {
+    const p = traceBox(false);
+    const n = p.nodes[0]!;
+    const moved = applyPlanCommand(p, {
+      type: 'move_node',
+      id: n.id,
+      x_mm: n.x_mm - 200,
+      y_mm: n.y_mm,
+    });
+    expect(moved.walls.some((w) => w.length.source === 'user')).toBe(false);
+  });
+
+  it('the ladder stops before geometry validated, with the scale reason', () => {
+    const p = traceBox(false);
+    const steps = statusLadder(p, validatePlan(p), null);
+    const geo = steps.find((s) => s.step === 'geometry_validated')!;
+    expect(geo.reached).toBe(false);
+    expect(geo.reason).toBe('Set the scale to measure traced walls.');
+    expect(currentStatus(steps)).not.toBe('geometry_validated');
+  });
+
+  it('setting the scale upgrades traced and checked walls to calibrated; found walls stay found', () => {
+    let p = traceBox(false);
+    p = applyPlanCommand(p, {
+      type: 'add_wall',
+      a: { x: 0, y: 5_000 },
+      b: { x: 4_000, y: 5_000 },
+      source: 'extracted',
+      confidence: 0.7,
+    });
+    const foundId = p.walls.at(-1)!.id;
+    p = applyPlanCommand(p, {
+      type: 'add_wall',
+      a: { x: 0, y: 7_000 },
+      b: { x: 4_000, y: 7_000 },
+      source: 'extracted',
+      confidence: 0.7,
+    });
+    const checkedId = p.walls.at(-1)!.id;
+    p = applyPlanCommand(p, { type: 'confirm_extracted', ids: [checkedId] });
+    const after = applyPlanCommand(p, { type: 'calibrate_underlay', factor: 2 });
+    expect(after.underlay!.calibrated).toBe(true);
+    expect(after.underlay!.mm_per_px).toBe(20);
+    const byId = new Map(after.walls.map((w) => [w.id, w]));
+    expect(byId.get(foundId)!.length.source).toBe('extracted');
+    expect(byId.get(checkedId)!.length.source).toBe('calibrated');
+    for (const w of after.walls.filter((x) => x.id !== foundId && x.id !== checkedId))
+      expect(w.length.source).toBe('calibrated');
+    const width = analysePlan(after).walls.get(after.walls[0]!.id)!.length_mm;
+    expect(width).toBe(8_000);
+    expect(() =>
+      applyPlanCommand(createBlankPlan('x'), { type: 'calibrate_underlay', factor: 2 }),
+    ).toThrow();
+  });
+
+  it('the SVG escapes single quotes in room names', () => {
+    const p = applyPlanCommand(box(), {
+      type: 'update_room',
+      id: box().rooms[0]!.id,
+      name: "Ma's room",
+    });
+    const svg = planSvg(p);
+    expect(svg).toContain('Ma&#39;s room');
+    expect(svg).not.toContain("Ma's room");
   });
 });

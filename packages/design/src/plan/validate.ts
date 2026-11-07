@@ -1,6 +1,7 @@
 import type { PlanFinding, PlanScene, PlanStatusStep } from '@tatva/contracts';
 import { ROOM_MINIMUMS } from '../rules';
 import { analysePlan, type PlanAnalysis } from './analyse';
+import { isUnscaledEstimate } from './model';
 import {
   DOOR_SOURCE,
   DOOR_WIDTH,
@@ -323,6 +324,8 @@ export function statusLadder(
   const weak = plan.walls.some(
     (w) => w.length.source === 'ai_estimate' || w.length.source === 'extracted',
   );
+  // DS-002-A: walls traced or checked on an image with no scale wait for the scale.
+  const unscaled = plan.walls.some((w) => isUnscaledEstimate(w.length));
   const hasGeometry = plan.walls.length > 0;
   const review = (step: string) =>
     version !== null && plan.reviews.some((r) => r.step === step && r.version === version);
@@ -356,9 +359,11 @@ export function statusLadder(
     {
       step: 'geometry_validated',
       reached: hasGeometry && errors === 0 && !weak,
-      reason: weak
-        ? 'Some lengths are AI estimates or from the wall finder: confirm or type them.'
-        : 'Every length was entered, traced on a scaled plan or measured.',
+      reason: unscaled
+        ? 'Set the scale to measure traced walls.'
+        : weak
+          ? 'Some lengths are AI estimates or from the wall finder: confirm or type them.'
+          : 'Every length was entered, traced on a scaled plan or measured.',
     },
     {
       step: 'professionally_reviewed',
