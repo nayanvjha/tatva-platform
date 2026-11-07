@@ -32,6 +32,13 @@ const KEEP: Record<string, string> = {
   'reports.reporter_user_id': 'reports are kept without the note (07 section 9.1 KEEP, D-P10-31)',
   'reports.subject_user_id': 'reports about the person are kept for safety (D-P10-31)',
   'moderation_actions.subject_user_id': 'the staff and automated record of a decision is kept',
+  // PR-1 (D-PR1-14): the project record is kept for the other side.
+  'projects.homeowner_user_id': 'record kept for the other side, shown as Former member (D-PR1-14)',
+  'projects.created_by_user_id':
+    'record kept for the homeowner when the professional is erased, cancelled as account_closed (D-PR1-14)',
+  'project_estimates.decided_by_user_id':
+    'history of what was agreed, kept with the record (D-PR1-14)',
+  'project_events.actor_user_id': 'history of what was agreed, kept with the record (D-PR1-14)',
 };
 
 async function userColumns(): Promise<string[]> {
@@ -147,6 +154,25 @@ async function seedEverything(): Promise<void> {
             VALUES (${asProfessional!.id}, ${erased}, 'client_update', 'Site update', '{"text":"Frames fixed."}')`;
   await sql`INSERT INTO messages (conversation_id, sender_user_id, kind, body, client_msg_id)
             VALUES (${asHomeowner!.id}, ${erased}, 'text', 'Thursday works.', ${randomUUID()})`;
+  // PR-1 (0041): a project where the person is the homeowner and accepted its estimate, and one where they
+  // are the professional who started it.
+  const [ravi] = await sql<
+    { user_id: string }[]
+  >`SELECT user_id FROM professionals WHERE id = ${otherPro}`;
+  const [hoProject] = await sql<{ id: string }[]>`
+    INSERT INTO projects (conversation_id, homeowner_user_id, professional_id, title, status,
+                          accepted_estimate_version, accepted_at, created_by_user_id)
+    VALUES (${asHomeowner!.id}, ${erased}, ${otherPro}, 'Kitchen', 'active', 1, now(), ${ravi!.user_id})
+    RETURNING id`;
+  await sql`INSERT INTO project_estimates (project_id, version, status, sent_at, decided_at, decided_by_user_id)
+            VALUES (${hoProject!.id}, 1, 'accepted', now(), now(), ${erased})`;
+  await sql`INSERT INTO project_events (project_id, kind, actor_user_id)
+            VALUES (${hoProject!.id}, 'estimate_accepted', ${erased})`;
+  const [proProject] = await sql<{ id: string }[]>`
+    INSERT INTO projects (conversation_id, homeowner_user_id, professional_id, title, created_by_user_id)
+    VALUES (${asProfessional!.id}, ${other}, ${myPro}, 'Living room', ${erased}) RETURNING id`;
+  await sql`INSERT INTO project_events (project_id, kind, actor_user_id)
+            VALUES (${proProject!.id}, 'project_proposed', ${erased})`;
 
   await sql`INSERT INTO blocks (blocker_user_id, blocked_user_id) VALUES (${erased}, ${other}), (${other}, ${erased})`;
   await sql`INSERT INTO reports (reporter_user_id, target_type, target_id, reason, note)

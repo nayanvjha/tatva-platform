@@ -307,3 +307,163 @@ describe('J-10 deletion', () => {
     expect(kept).toEqual({ portfolio_image_id: null, title: 'Painted hall' });
   });
 });
+
+describe('J-10 deletion and the project record (PR-1, D-PR1-14)', () => {
+  async function activeUser(phone: string, name: string): Promise<string> {
+    const [u] = await temp.sql<{ id: string }[]>`
+      INSERT INTO users (phone, name, status, active_role)
+      VALUES (${phone}, ${name}, 'active', 'homeowner') RETURNING id`;
+    return u!.id;
+  }
+  async function pro(userId: string, slug: string, deleted = false): Promise<string> {
+    const [category] = await temp.sql<
+      { id: string }[]
+    >`SELECT id FROM categories WHERE slug = 'painters'`;
+    const [p] = await temp.sql<{ id: string }[]>`
+      INSERT INTO professionals (user_id, slug, display_name, primary_category_id, deleted_at)
+      VALUES (${userId}, ${slug}, 'Ravi Kumar', ${category!.id}, CASE WHEN ${deleted} THEN now() END) RETURNING id`;
+    return p!.id;
+  }
+  async function conversation(homeownerId: string, professionalId: string): Promise<string> {
+    const [c] = await temp.sql<{ id: string }[]>`
+      INSERT INTO conversations (homeowner_user_id, professional_id, status, first_reply_at)
+      VALUES (${homeownerId}, ${professionalId}, 'active', now()) RETURNING id`;
+    return c!.id;
+  }
+
+  it("keeps the homeowner's projects for the professional and clears their design link", async () => {
+    const sql = temp.sql;
+    const due = await memberInGrace('+919810000141', "now() - interval '1 hour'");
+    const raviUser = await activeUser('+919810000142', 'Ravi Kumar');
+    const raviPro = await pro(raviUser, 'ravi-kumar-pr1-a');
+    const conv = await conversation(due.id, raviPro);
+    const [design] = await sql<{ id: string }[]>`
+      INSERT INTO design_projects (owner_user_id, title, room_type) VALUES (${due.id}, 'My kitchen', 'kitchen')
+      RETURNING id`;
+    await sql`INSERT INTO design_versions (project_id, version, scene, validation, errors, warnings, readiness, created_by)
+              VALUES (${design!.id}, 1, '{}'::jsonb, '{}'::jsonb, 0, 0, 'concept_only', ${due.id})`;
+    const [project] = await sql<{ id: string }[]>`
+      INSERT INTO projects (conversation_id, homeowner_user_id, professional_id, title, status,
+                            accepted_estimate_version, accepted_at, design_project_id, design_version,
+                            professional_name, created_by_user_id)
+      VALUES (${conv}, ${due.id}, ${raviPro}, 'Kitchen', 'active', 1, now(), ${design!.id}, 1, 'Kumar Paints', ${raviUser})
+      RETURNING id`;
+    await sql`INSERT INTO project_estimates (project_id, version, status, sent_at, decided_at, decided_by_user_id, total_paise, subtotal_paise)
+              VALUES (${project!.id}, 1, 'accepted', now(), now(), ${due.id}, 500000, 500000)`;
+
+    expect(await runDeletion(sql)).toEqual({ erased: 1 });
+
+    const [row] = await sql`
+      SELECT status::text, homeowner_user_id, design_project_id, design_version, cancel_code
+        FROM projects WHERE id = ${project!.id}`;
+    expect(row).toEqual({
+      status: 'active',
+      homeowner_user_id: due.id,
+      design_project_id: null,
+      design_version: null,
+      cancel_code: null,
+    });
+    const [est] = await sql`
+      SELECT status::text, total_paise::int AS total FROM project_estimates WHERE project_id = ${project!.id}`;
+    expect(est).toEqual({ status: 'accepted', total: 500000 });
+    const [u] = await sql`SELECT status::text FROM users WHERE id = ${due.id}`;
+    expect(u).toEqual({ status: 'deleted' });
+  });
+
+  it("cancels the professional's open projects with account_closed, a history row and a card", async () => {
+    const sql = temp.sql;
+    const due = await memberInGrace('+919810000143', "now() - interval '1 hour'");
+    const [duePro] = await sql<
+      { id: string }[]
+    >`SELECT id FROM professionals WHERE user_id = ${due.id}`;
+    const neha = await activeUser('+919810000144', 'Neha Jain');
+    const conv = await conversation(neha, duePro!.id);
+    const [earlier] = await sql<{ id: string }[]>`
+      INSERT INTO projects (conversation_id, homeowner_user_id, professional_id, title, status, cancelled_at,
+                            cancel_code, created_by_user_id)
+      VALUES (${conv}, ${neha}, ${duePro!.id}, 'Balcony', 'cancelled', now() - interval '3 days', 'by_homeowner', ${due.id})
+      RETURNING id`;
+    const [open] = await sql<{ id: string }[]>`
+      INSERT INTO projects (conversation_id, homeowner_user_id, professional_id, title, professional_name,
+                            created_by_user_id)
+      VALUES (${conv}, ${neha}, ${duePro!.id}, 'Living room', 'Rao Paints', ${due.id}) RETURNING id`;
+    await sql`INSERT INTO project_estimates (project_id, version) VALUES (${open!.id}, 1)`;
+    await sql`INSERT INTO project_estimate_lines (project_id, version, line_no, label, quantity, unit, rate_paise, amount_paise)
+              VALUES (${open!.id}, 1, 1, 'Wall putty', 120.75, 'sq_ft', 1800, 217350)`;
+    await sql`UPDATE project_estimates SET status = 'sent', sent_at = now(), subtotal_paise = 217350, total_paise = 217350
+               WHERE project_id = ${open!.id}`;
+
+    expect(await runDeletion(sql)).toEqual({ erased: 1 });
+
+    const [p] = await sql`
+      SELECT status::text, cancel_code, cancelled_at IS NOT NULL AS cancelled, professional_name
+        FROM projects WHERE id = ${open!.id}`;
+    expect(p).toEqual({
+      status: 'cancelled',
+      cancel_code: 'account_closed',
+      cancelled: true,
+      professional_name: 'Rao Paints',
+    });
+    const [before] = await sql`SELECT cancel_code FROM projects WHERE id = ${earlier!.id}`;
+    expect(before).toEqual({ cancel_code: 'by_homeowner' });
+    const events = await sql<
+      { id: string; kind: string; actor_user_id: string | null; message_id: string }[]
+    >`
+      SELECT id, kind::text, actor_user_id, message_id FROM project_events WHERE project_id = ${open!.id}`;
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({ kind: 'project_cancelled', actor_user_id: null });
+    const [m] = await sql<
+      { kind: string; sender_user_id: string | null; body: string; card: Record<string, unknown> }[]
+    >`
+      SELECT kind::text, sender_user_id, body, card FROM messages WHERE id = ${events[0]!.message_id}`;
+    expect(m).toEqual({
+      kind: 'project_event',
+      sender_user_id: null,
+      body: 'Living room was cancelled. Update Tatva to open it.',
+      card: {
+        type: 'project_event',
+        event_id: events[0]!.id,
+        project_id: open!.id,
+        kind: 'project_cancelled',
+        title: 'Living room',
+        professional_name: 'Rao Paints',
+      },
+    });
+    // The sent version and its lines are what was agreed; they stay.
+    const [lines] = await sql<{ n: number }[]>`
+      SELECT count(*)::int AS n FROM project_estimate_lines WHERE project_id = ${open!.id}`;
+    expect(lines!.n).toBe(1);
+  });
+
+  it('deletes the projects of a conversation erased whole, with versions, lines and events', async () => {
+    const sql = temp.sql;
+    const due = await memberInGrace('+919810000145', "now() - interval '1 hour'");
+    const goneUser = await activeUser('+919810000146', 'Ravi Kumar');
+    const gonePro = await pro(goneUser, 'ravi-kumar-pr1-c', true);
+    const conv = await conversation(due.id, gonePro);
+    const [project] = await sql<{ id: string }[]>`
+      INSERT INTO projects (conversation_id, homeowner_user_id, professional_id, title, created_by_user_id)
+      VALUES (${conv}, ${due.id}, ${gonePro}, 'Bedroom', ${goneUser}) RETURNING id`;
+    await sql`INSERT INTO project_estimates (project_id, version) VALUES (${project!.id}, 1)`;
+    await sql`INSERT INTO project_estimate_lines (project_id, version, line_no, label, quantity, unit, rate_paise, amount_paise)
+              VALUES (${project!.id}, 1, 1, 'Wardrobe', 1, 'nos', 4500000, 4500000)`;
+    await sql`UPDATE project_estimates SET status = 'sent', sent_at = now() WHERE project_id = ${project!.id}`;
+    const [msg] = await sql<{ id: string }[]>`
+      INSERT INTO messages (conversation_id, sender_user_id, kind, body, card, client_msg_id)
+      VALUES (${conv}, ${goneUser}, 'project_event', 'Ravi sent an estimate for Bedroom. Update Tatva to open it.',
+              ${JSON.stringify({ type: 'project_event', event_id: project!.id })}::jsonb, gen_random_uuid())
+      RETURNING id`;
+    await sql`INSERT INTO project_events (project_id, kind, actor_user_id, message_id)
+              VALUES (${project!.id}, 'estimate_sent', ${goneUser}, ${msg!.id})`;
+
+    expect(await runDeletion(sql)).toEqual({ erased: 1 });
+
+    const [left] = await sql<{ p: number; e: number; l: number; v: number; c: number }[]>`
+      SELECT (SELECT count(*)::int FROM projects WHERE id = ${project!.id}) AS p,
+             (SELECT count(*)::int FROM project_estimates WHERE project_id = ${project!.id}) AS e,
+             (SELECT count(*)::int FROM project_estimate_lines WHERE project_id = ${project!.id}) AS l,
+             (SELECT count(*)::int FROM project_events WHERE project_id = ${project!.id}) AS v,
+             (SELECT count(*)::int FROM conversations WHERE id = ${conv}) AS c`;
+    expect(left).toEqual({ p: 0, e: 0, l: 0, v: 0, c: 0 });
+  });
+});

@@ -1,3 +1,4 @@
+import { FORMER_PROFESSIONAL_NAME, projectEventFallbackText } from '@tatva/contracts';
 import { LIBRARY_HOLDER_USER_ID } from '@tatva/db';
 import type { Sql, TransactionSql } from 'postgres';
 
@@ -6,7 +7,7 @@ import type { Sql, TransactionSql } from 'postgres';
  * Built for the tables that exist in P3; each later phase adds its own step here (consultations,
  * professional data, homeowner data, notifications, files, leads, reports). Conversations are
  * step 2 since P9; blocks and report notes since P10 (steps 5 and 8, D-P10-31); boards since MB-3
- * (step 4).
+ * (step 4); project records since PR-1 (step 2, `keepProjects`, D-PR1-14).
  *
  * Steps run in one transaction per request, so a crash leaves the row `processing` with all or
  * nothing applied; a `processing` row older than 15 minutes is picked up again.
@@ -127,11 +128,15 @@ export async function closeConversations(tx: TransactionSql, userId: string): Pr
       UPDATE conversations SET homeowner_last_read_message_id = NULL,
                                professional_last_read_message_id = NULL
        WHERE id IN ${tx(gone)}`;
+    // PR-1 (D-PR1-14): a project hangs off its conversation with ON DELETE RESTRICT, so the projects of a
+    // conversation erased whole go first; versions, lines and events cascade.
+    await tx`DELETE FROM projects WHERE conversation_id IN ${tx(gone)}`;
     await tx`DELETE FROM messages WHERE conversation_id IN ${tx(gone)}`;
     await tx`DELETE FROM conversations WHERE id IN ${tx(gone)}`;
   }
   const kept = mine.filter((c) => !c.other_deleted).map((c) => c.id);
   if (kept.length === 0) return;
+  await keepProjects(tx, userId, kept);
   const open = mine.filter((c) => !c.other_deleted && c.status !== 'closed').map((c) => c.id);
   if (open.length > 0) {
     await tx`
@@ -150,6 +155,62 @@ export async function closeConversations(tx: TransactionSql, userId: string): Pr
            professional_last_read_message_id = CASE WHEN c.homeowner_user_id = ${userId}
                                                     THEN c.professional_last_read_message_id ELSE NULL END
      WHERE c.id IN ${tx(kept)}`;
+}
+
+/**
+ * PR-1 (D-PR1-14) for the conversations kept for the other side. The homeowner's projects stay for the
+ * professional (the user row reads "Former member") and lose their design link, since the homeowner's designs
+ * go with them. The professional's open projects (proposed or active) become cancelled with code
+ * `account_closed`, a history row with no actor and a `project_event` card whose body is the plain line an
+ * older build shows; the business name snapshot stays (F-PR-5 default (a)).
+ */
+export async function keepProjects(
+  tx: TransactionSql,
+  userId: string,
+  kept: readonly string[],
+): Promise<void> {
+  if (kept.length === 0) return;
+  await tx`
+    UPDATE projects SET design_project_id = NULL, design_version = NULL
+     WHERE homeowner_user_id = ${userId} AND conversation_id IN ${tx(kept)}
+       AND design_project_id IS NOT NULL`;
+  const open = await tx<
+    { id: string; conversation_id: string; title: string; professional_name: string | null }[]
+  >`
+    SELECT p.id, p.conversation_id, p.title, p.professional_name
+      FROM projects p
+      JOIN professionals pr ON pr.id = p.professional_id
+     WHERE pr.user_id = ${userId} AND p.conversation_id IN ${tx(kept)}
+       AND p.status IN ('proposed', 'active')
+     ORDER BY p.created_at
+     FOR UPDATE OF p`;
+  for (const p of open) {
+    await tx`
+      UPDATE projects SET status = 'cancelled', cancelled_at = now(), cancel_code = 'account_closed'
+       WHERE id = ${p.id}`;
+    const [event] = await tx<{ id: string }[]>`
+      INSERT INTO project_events (project_id, kind, actor_user_id, payload)
+      VALUES (${p.id}, 'project_cancelled', NULL, ${JSON.stringify({ cancel_code: 'account_closed' })}::jsonb)
+      RETURNING id`;
+    const card = {
+      type: 'project_event',
+      event_id: event!.id,
+      project_id: p.id,
+      kind: 'project_cancelled',
+      title: p.title,
+      professional_name: p.professional_name ?? FORMER_PROFESSIONAL_NAME,
+    };
+    const body = projectEventFallbackText('project_cancelled', {
+      actor: card.professional_name,
+      title: p.title,
+    });
+    const [message] = await tx<{ id: string }[]>`
+      INSERT INTO messages (conversation_id, sender_user_id, kind, body, card, client_msg_id, created_at)
+      VALUES (${p.conversation_id}, NULL, 'project_event', ${body}, ${JSON.stringify(card)}::jsonb,
+              gen_random_uuid(), clock_timestamp())
+      RETURNING id`;
+    await tx`UPDATE project_events SET message_id = ${message!.id} WHERE id = ${event!.id}`;
+  }
 }
 
 /** 07 §9.2 steps 2 to 7 and 9 for the tables built so far; consents stay as proof (07 §9.1 KEEP). */

@@ -1,0 +1,57 @@
+# Project Record Part 1 (PR-1): project record and the estimate
+
+| Field | Value |
+|---|---|
+| Prompts | `TATVA-DOCS/17-BUILD-ROADMAP/phases/PROJECT-RECORD-PART-1/` |
+| Plan | `TATVA-DOCS/33-PROJECT-RECORD/` (00 to 05), corrected by `PROJECT-RECORD-PART-1/02-FACTS-DECISIONS-AND-DEFAULTS.md` |
+| Design | `DESIGN/02-DESIGN-SHEETS/src/tatva-project-record.html` |
+| Decisions | D-PR1-01 to D-PR1-25 in `docs/decision-log.md` |
+| Branch | `track-a/pr1-project-record` in `/Volumes/Crucial/Tatva/.wt-project-record`, cut from local `main` `7878883` |
+
+## For phase PR1.1 (7 to 8 Nov 2026): data, contracts and deletion
+
+**Gate.** The founder overrode the Track A Part 1 walk gate (D-PR1-01) in chat on 7 Nov 2026 and asked for PR1.1 to PR1.5 to run now. Recorded in the D-PR1-01 row.
+
+**Numbers.** Migrations 0040 and 0041 and seed 032, as reserved on 7 Nov 2026 (`RESERVATIONS.md`); checked free on local `main` and every open branch before writing. Contracts stay 0.56.0 on the branch; the version is set at merge, with the entry under "Unreleased (track A, PR-1)".
+
+### What was built
+
+- `packages/db/migrations/0040_project_event_message_kind.sql`: `message_kind` value `project_event`; `messages_card_ck` dropped and re-added with `project_event`; `messages_project_event_ck` (client id, a non-empty fallback body and a `project_event` card naming its `event_id`; no sender needed, so a system event can post). Every check compares `kind::text`, as 0037 did.
+- `packages/db/migrations/0041_project_record.sql`:
+  - enums `project_status`, `project_estimate_status`, `project_line_kind`, `project_event_kind`;
+  - `projects`, with the pair trigger `projects_pair_guard` (error `projects_pair_ck`), the partial unique index `projects_open_uq` (one `proposed` or `active` project per conversation), the composite FK to `design_versions` with both columns cleared together, and the state checks;
+  - `project_estimates`, with one draft per project (`project_estimates_draft_uq`), the change reason rule from version 2, GST and totals checks, and the trigger `project_estimates_frozen`;
+  - `project_estimate_lines`, with `amount_paise = round(quantity * rate_paise)`, the QuotationUnit list as a text check, unique `line_key` per version, `line_no` 1 to 300, and the trigger `project_estimate_lines_frozen`;
+  - `project_events`, append-only for the API (SELECT and INSERT only);
+  - grants: `tatva_app` writes projects, estimates and lines; `tatva_admin` reads all four; `tatva_worker` has all four rights for deletion.
+- `packages/db/seeds/032_project_record_settings.sql`: `features.project_record` `{"enabled":false}`; `limits.rate` keys `project_create_per_day` 10, `estimate_send_per_hour` 6, `project_nudge_per_day` 1, each added only when missing (estimates).
+- `packages/db/src/schema.ts`: Drizzle mirror of the four tables and enums, `M21_PROJECT_RECORD_TABLES` in `ALL_TABLES`.
+- `apps/api/src/modules/settings/keys.ts`: `SETTING.projectRecordFeatures` (`features.project_record`).
+- `packages/contracts/src/project-record.ts` (exported from `index.ts`): the shapes and pure helpers listed in the contracts CHANGELOG. `errors.ts` gains `PROJECT_STATE` and `ESTIMATE_STALE` (both 409). `conversations.ts`: `MessageKind` and `EXTRA_MESSAGE_KINDS` gain `project_event`, `Message` an optional `project_event` key. `events.ts`: six server events in all three maps. `openapi/project-record.ts` registered in the document, which was regenerated.
+- `apps/worker/src/jobs/deletion.ts`: in `closeConversations`, the projects of a conversation erased whole are deleted before its messages and the conversation; a new exported step `keepProjects` clears the erased homeowner's design links and cancels the erased professional's open projects (`cancel_code = 'account_closed'`, a `project_events` row with no actor, and a `project_event` message with the fallback line and the card).
+
+### Tests
+
+| Command | Result |
+|---|---|
+| `pnpm --filter @tatva/contracts exec vitest run` | 22 files, 236 tests passed (new `project-record.test.ts`: 16) |
+| `vitest run src/project-record.test.ts` in `packages/db` (new) | 21 passed |
+| `vitest run test/deletion.test.ts test/deletion-diff.test.ts` in `apps/worker` | 13 passed (3 new deletion cases; the diff test seeds the four new person columns) |
+| `pnpm check` (run as `pnpm format:check`, then `turbo run lint typecheck test --continue`, then `pnpm test:scripts`) | Format, lint, typecheck and test:scripts pass. Tests: contracts 236, core 258, design 161, ai 60, storage 11, tokens 4, web 301, mobile 2,070 all pass. db 186 passed and 6 failed, worker 82 passed and 40 failed, api 1,211 passed and 57 failed (after the two fixes below, rerun in isolation). Every failure is an upload to the shared local SeaweedFS, which answers 500 with "failed to find writable volumes" (its log); no failing test touches PR-1 code, and the J-10 deletion tests pass in the same run |
+
+Fixes found by the full run: `migrator.test.ts` listed the `message_kind` values (now with `project_event`), and `apps/api/test/event-coverage.test.ts` needs the PR-1 events in `NO_EMITTER_YET` until PR1.2 emits them (`project_cancelled` is left out because the J-10 step already names it as a project event kind, so the text check finds it). An earlier full run also hit `@tatva/design` timeouts while another worktree's check loaded the machine; they passed on the next run.
+
+The local SeaweedFS was not restarted: other worktrees share it. Before PR1.5 merges, `pnpm check` must be rerun green once its volumes are fixed (restart it or raise its volume limit).
+
+The database tests cover: the enum value, the message check both ways, the pair trigger on insert and update, one open project per conversation, the state, title, cancel and design checks, one draft, the change reason rule, GST and totals checks, the amount check, a 300-line random cross-check of the contracts amount against PostgreSQL `round`, unique line keys, both frozen triggers (edit, insert, delete, status still moves, a draft can be discarded), a whole project removed with its rows, and the grants (`tatva_app` cannot UPDATE or DELETE `project_events`).
+
+**Staging schema copy (step 6): skipped.** The staging Postgres service exposes only its private address (`postgres.railway.internal`; no `DATABASE_PUBLIC_URL` or TCP proxy), so a read-only `pg_dump --schema-only` from this Mac cannot connect. Adding a public proxy would change staging infrastructure, which this phase must not do. The fresh-database test (all 41 migrations and 32 seeds) stands in; PR1.5 applies the two files on staging through the normal deploy.
+
+### Notes for PR1.2
+
+- Until PR1.2 adds a `project_event` branch to `toMessage` and `lastMessageOf` in `apps/api/src/modules/conversations/conversation-views.ts`, a `project_event` row would reach every client as kind `project_event` with a null body. No such row can exist while the switch is off, except one written by J-10 for a professional's open project, and no project can exist yet. Map it as `document` is mapped: kind `text` with the stored `body` for a client that does not list the kind.
+- The mobile client sends `EXTRA_MESSAGE_KINDS` in `x-tatva-message-kinds`, so a build from this branch now claims `project_event`. The card must be drawn (PR1.3 or PR1.4) before any build or update from this branch ships.
+- Use `estimateLineAmount` and `computeTotals` for every stored amount; floating `Math.round(q * r)` disagrees with the database check on some halves.
+- Postgres returns `numeric` and `bigint` as strings through postgres.js; parse `quantity`, `gst_rate_percent` and the paise columns with `Number` before handing them to contracts.
+- Accept moves the project to `active`: set `accepted_estimate_version` and `accepted_at` in the same update, or `projects_accepted_ck` refuses it. Sending version 2 onward needs `change_reason` in the same update.
+- Sending the first estimate should set `projects.professional_name` (D-PR1-15).

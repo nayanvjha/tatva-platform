@@ -830,3 +830,26 @@ at merge. No existing response shape changes (D-FO-06).
   the settings count after the merge is 77, measured by the migrator test (seeds 029 and 030 add no
   keys; seed 031 adds `features.plan_studio` and `limits.plans`); the version is 0.56.0, the next
   free minor in `RESERVATIONS.md`.
+
+## Unreleased (track A, PR-1; version set at merge)
+
+- New `project-record.ts` (PR1.1, D-PR1-04 to D-PR1-12): `ProjectStatus`, `OPEN_PROJECT_STATUSES`,
+  `EstimateStatus`, `LineKind`, `ProjectEventKind`, `ProjectCancelCode`, `ProjectSide`, `ProjectNeed`,
+  limits (`PROJECT_TITLE_MAX`, `ESTIMATE_LINES_MAX` 300, `ESTIMATE_TERMS_MAX`, `REASON_MIN`/`REASON_MAX`
+  and others), `LineQuantity`, `LineRatePaise`, `GstRatePercent`, `LineSpec`, `LineSource`,
+  `EstimateLineInput`, `EstimateLine`, `EstimateTotals`, `EstimateLineField`, `EstimateDiff`,
+  `EstimateDraftBody`, `SendEstimateBody`, `Estimate`, `EstimateSummary`, `EstimateList`,
+  `AcceptEstimateBody`, `DeclineEstimateBody`, `FillFromDesignBody`, `FillFromQuotationBody`,
+  `ProjectDesignLink`, `Project`, `ProjectSummary`, `ProjectListQuery`, `ProjectList`,
+  `CreateProjectBody`, `PatchProjectBody`, `LinkProjectDesignBody`, `CancelProjectBody`,
+  `ProjectEventCardPayload`, `FORMER_PROFESSIONAL_NAME`; pure helpers `estimateLineAmount`,
+  `computeTotals`, `diffEstimates`, `projectEventFallbackText`. Units and GST reuse `QuotationUnit`
+  and `GstMode` from `pro-tools.ts`.
+- Error codes `PROJECT_STATE` (409) and `ESTIMATE_STALE` (409).
+- `MessageKind` gains `project_event`; `EXTRA_MESSAGE_KINDS` gains `project_event`; `Message` gains an
+  optional `project_event` key, present only on that kind and only for a client that lists it.
+- Server events `project_created`, `estimate_sent`, `estimate_accepted`, `estimate_declined`,
+  `estimate_change_sent`, `project_cancelled` (anchor `project_id`; no amounts, no free text).
+- OpenAPI: the PR-1 routes under `/conversations/{id}/projects` and `/projects` registered (built in
+  PR1.2, behind `features.project_record`, off); document regenerated. No existing shape changes
+  except the additive enum values and the optional `project_event` key.

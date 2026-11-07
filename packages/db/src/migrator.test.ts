@@ -76,6 +76,8 @@ describe('migrations', () => {
       '0037',
       '0038',
       '0039',
+      '0040',
+      '0041',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });
@@ -131,8 +133,9 @@ describe('seeds', () => {
     // and TC-5b's `studio.rights_line` (seed 025), and TC-6a's `limits.interests` (seed 026),
     // TC-14's `ideas.feed_order` (seed 027) and TB-9's `ai.limits` (seed 028, the design
     // assistant's cap only); TB-11's seed 029 and TC-15's seed 030 merge into existing `ai.*` keys and add
-    // none; and PS-1's `features.plan_studio` and `limits.plans` (seed 031, merged by DS-002).
-    expect(settingsCount?.n).toBe(77);
+    // none; and PS-1's `features.plan_studio` and `limits.plans` (seed 031, merged by DS-002); and PR-1's
+    // `features.project_record` (seed 032; its three `limits.rate` keys merge into an existing key).
+    expect(settingsCount?.n).toBe(78);
     expect(noticeCount?.n).toBe(3);
     const [categories] = await temp.sql<{ active: number; total: number }[]>`
       SELECT count(*) FILTER (WHERE status = 'active')::int AS active, count(*)::int AS total FROM categories`;
@@ -1468,6 +1471,8 @@ describe('0015 and 0016 boards (MB-3)', () => {
       'brief',
       'ai_image',
       'document',
+      // PR-1 (0040, D-PR1-04).
+      'project_event',
     ]);
     const brief = { type: 'brief', run_id: id(), version: 1, title: 'Living room brief' };
     await expect(msg('brief', null, null, id())).rejects.toThrow(/messages_brief_ck/);

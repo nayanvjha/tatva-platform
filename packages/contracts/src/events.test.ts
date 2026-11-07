@@ -166,6 +166,13 @@ const ADDITIONS = new Set([
   // Track C Part 15 (TC-15, D-TC-124, D-TC-126).
   'board_item_noted',
   'studio_real_projects_toggled',
+  // Project record, Track A PR-1 (D-PR1-04 to D-PR1-22).
+  'project_created',
+  'estimate_sent',
+  'estimate_accepted',
+  'estimate_declined',
+  'estimate_change_sent',
+  'project_cancelled',
 ]);
 
 const registered = [...CLIENT_EVENT_NAMES, ...SERVER_EVENT_NAMES] as string[];
