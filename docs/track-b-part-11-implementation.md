@@ -48,3 +48,20 @@ App. Commit `e059521`. Not run on a phone or simulator.
 - `lib/pro-tools.ts`: the client, `rupees` (Indian grouping) and the typed-figure parsers. `screen-ids`: the route records AI-07, AI-08 or AI-09 itself. The app now lists `document` in `x-tatva-message-kinds` (from `EXTRA_MESSAGE_KINDS`), so an updated app draws the card and an older one keeps the fallback line.
 - Tests `pro-tools-tb11-screens` 6: menu rows for the professional only; brief sends notes and the ticked board then opens the draft with the removed-figures Banner; write it myself makes no draft call and send waits for the tick; quotation amount from the professional's figures and send off while unpriced; quotation card label, total and footer with no pay control. Also passing: screen-ids, messaging suites. Mobile typecheck, token lint and eslint clean.
 - Not built (D-TB-106 to D-TB-108): "Put in message" for an update, voice, a private card, Portfolio > Tools and the conversation picker, PDF download, "Replaced by version 2" on the old card.
+
+## For phase TB11.4
+
+Merge, deploy, app update and smoke. 7 November 2026.
+
+- Full check on the branch: format clean; 37 of 40 tasks passed. `@tatva/design#test` timed out on six tests while the machine load average was about 8 (the package is untouched by TB-11; alone it passed 127 of 127). `@tatva/mobile#lint` (two `any` member reads in the new screen test) and `@tatva/mobile#test` (two older tests that pinned the message kinds header and the renderer list) were fixed in `76cf7f7`; the three tasks then passed (mobile 2,070 tests).
+- Contracts 0.55.0 with a CHANGELOG entry. Merged into `main` with `--no-ff` as `06bc306` and pushed. CI `ci` and `images` success on `06bc306`.
+- Staging: `STAGING_FEATURES` on api gains `ai.capabilities.pro_brief`, `ai.capabilities.boq_draft`, `ai.capabilities.client_update` (fake adapter only, allowed by the staging guard). api, worker, web, edge and edge-admin SUCCESS on `06bc306`; `/healthz` 200.
+- EAS update on preview, runtime 0.3.0: group `44a781ae-089b-4d78-9c40-6ad770148e51`.
+- Smoke: none of the staging test numbers 9000000001 to 9000000010 holds the professional role, so the drafting path (draft, document, send) could not run on staging; it is covered by `pro-tools.e2e` (10) and the eval (27) locally. Staging shows: as a homeowner, `GET /conversations/{id}/pro-tools` and `GET /pro-documents/{id}` answer 403 ROLE_REQUIRED (the routes are live), and `GET /ai/status` lists only the four homeowner capabilities (unchanged shape). Ten sign-ins in a row met the sign-in rate limit; the homeowner check ran after it cleared.
+- Walk: `phases/WALK-TB11.md`, R-701 to R-713. The tracker page files are in `phases/tb11-pages/walk/`; publishing failed because the artifact tools stopped working in this session, so the page waits for a new session.
+
+## For phase TB11.5
+
+Records: `docs/development-phases.md` TB-11 row; `05-STATUS-AND-SEQUENCE.md` TB-11 row; report 06 TB-11 status; `RESERVATIONS.md` 0037, 029 and 0.55.0 merged (next free migration 0040, seed 032, contracts 0.56.0); decisions recorded from the founder's chat in `14-MVP-DEFINITION/01` §7 and `17` (MVP-D-003), `17-BUILD-ROADMAP/02` and `03` (AI-07, NB-15).
+
+Open: a staff-verified staging test professional for the drafting smoke and the walk; the founder's walk; the walk page; signing MVP-D-003; counsel wording (TB11-Q3); TB11-Q1, Q2, Q4, Q5 kept at their defaults. Track B has no further Part that can start: the later work in report 06 waits on outside inputs.
