@@ -4,6 +4,12 @@ import type { PlanFinding, PlanScene } from '@tatva/contracts';
 import {
   addToSelection,
   alignmentGuides,
+  anchorAt,
+  dimensionGeom,
+  layerState,
+  lockedMessage,
+  MIN_DIMENSION_MM,
+  offsetFor,
   applyPlanCommand,
   boxGuidePoints,
   buildPlanSpatialIndex,
@@ -40,7 +46,14 @@ import {
   useState,
 } from 'react';
 import { ActiveLayer, type LiveWarning, type MovePreview } from './canvas/ActiveLayer';
-import { lookupsFor, type Pt, snapPoint as snapWith, wallAt as wallAtWith } from './canvas/hit';
+import { AnnotationLayer, type RoomSizes } from './canvas/AnnotationLayer';
+import {
+  lookupsFor,
+  type Pt,
+  snapMeasurePoint,
+  snapPoint as snapWith,
+  wallAt as wallAtWith,
+} from './canvas/hit';
 import { Backdrop, StaticLayer, type View } from './canvas/StaticLayer';
 import { len, type Units } from './format';
 import { PAN_HINT_KEY, readFlag, writeFlag } from './prefs';
@@ -84,7 +97,15 @@ export interface CanvasProps {
   onToast: (text: string) => void;
   /** Bumped by Shift+F10 or the Menu key: open the context menu at the selection (DS-029). */
   menuKey?: number;
+  /** Automatic room sizes, on this device (DS-029, D-DS-085). */
+  roomSizes?: RoomSizes;
+  /** The measure tool's points, for the editor's measure panel (DS-029). */
+  onMeasure?: (points: Pt[]) => void;
+  /** Bumped to clear the measurement (after "Keep as dimension"). */
+  measureClearKey?: number;
 }
+
+const NO_ROOM_SIZES: RoomSizes = { all: false, rooms: {} };
 
 /** Snapping and guide reach, in screen pixels (DS-027; guides D-DS-043). */
 export const SNAP_PX = 12;
@@ -120,6 +141,8 @@ export function liveWarnings(next: PlanScene, added: PlanFinding[]): LiveWarning
 
 type Drag =
   | { kind: 'node' | 'opening' | 'wall'; id: string; start: Pt; moved: boolean }
+  /** DS-029: a dimension line dragged to a new offset. */
+  | { kind: 'dimension'; id: string; start: Pt; moved: boolean }
   | {
       kind: 'group';
       start: Pt;
@@ -175,6 +198,9 @@ export function Canvas2D(props: CanvasProps) {
   const [chain, setChain] = useState<Pt | null>(null);
   const [dragStart, setDragStart] = useState<Pt | null>(null);
   const [measure, setMeasure] = useState<Pt[]>([]);
+  // DS-029 dimension tool: the points picked so far, and the offset a chain carries on at.
+  const [dimPts, setDimPts] = useState<Pt[]>([]);
+  const [chainOffset, setChainOffset] = useState<number | null>(null);
   const [draft, setDraftState] = useState<PlanCommand | null>(null);
   // The latest draft, readable at pointer up even before React has rendered it.
   const draftRef = useRef<PlanCommand | null>(null);
@@ -194,7 +220,18 @@ export function Canvas2D(props: CanvasProps) {
     setChain(null);
     setDragStart(null);
     setMeasure([]);
+    setDimPts([]);
+    setChainOffset(null);
   }
+  const [prevClear, setPrevClear] = useState(props.measureClearKey);
+  if (prevClear !== props.measureClearKey) {
+    setPrevClear(props.measureClearKey);
+    setMeasure([]);
+  }
+  const onMeasure = props.onMeasure;
+  useEffect(() => {
+    onMeasure?.(tool === 'measure' ? measure : []);
+  }, [measure, tool, onMeasure]);
   const pan = useRef<{ sx: number; sy: number; view: View } | null>(null);
   // The inverse screen matrix, cached until the view, the size or the page position changes.
   const ctm = useRef<{ key: string; inv: DOMMatrix } | null>(null);
@@ -262,15 +299,18 @@ export function Canvas2D(props: CanvasProps) {
   }, []);
 
   // The selection by kind, as stable sets so the static layer only redraws when it changes.
-  const { selectedRooms, selectedWalls, selectedOpenings } = useMemo(() => {
-    const of = (k: SelectionItem['kind']) =>
-      new Set(selection.items.filter((x) => x.kind === k).map((x) => x.id));
-    return {
-      selectedRooms: of('room'),
-      selectedWalls: of('wall'),
-      selectedOpenings: of('opening'),
-    };
-  }, [selection]);
+  const { selectedRooms, selectedWalls, selectedOpenings, selectedDims, selectedNotes } =
+    useMemo(() => {
+      const of = (k: SelectionItem['kind']) =>
+        new Set(selection.items.filter((x) => x.kind === k).map((x) => x.id));
+      return {
+        selectedRooms: of('room'),
+        selectedWalls: of('wall'),
+        selectedOpenings: of('opening'),
+        selectedDims: of('dimension'),
+        selectedNotes: of('annotation'),
+      };
+    }, [selection]);
   const single = singleItem(selection);
 
   // Nodes, walls and rooms by place, rebuilt only when the plan changes.
@@ -298,6 +338,20 @@ export function Canvas2D(props: CanvasProps) {
     return { p, label: g.lines.length ? 'in line' : null, lines: g.lines };
   };
 
+  /** Snapping for the measure and dimension tools: corners, wall faces and centre lines, grid. */
+  const measureSnap = (raw: Pt, alt: boolean) =>
+    snapMeasurePoint(lookupsFor(index, plan.nodes, analysis), raw, alt, {
+      snapOn,
+      tol: SNAP_PX * mmPerPx(),
+      gridMm,
+    });
+
+  /** A dimension line's offset, on the grid step while snapping (10 mm otherwise). */
+  const stepOffset = (o: number, alt: boolean) => {
+    const step = snapOn && !alt ? gridMm : 10;
+    return Math.max(-20_000, Math.min(20_000, Math.round(o / step) * step));
+  };
+
   /** The wall under a point and where along it, for doors and windows. */
   const wallAt = useCallback(
     (p: Pt) => wallAtWith(lookupsFor(index, plan.nodes, analysis), p, 8 * mmPerPx()),
@@ -318,6 +372,8 @@ export function Canvas2D(props: CanvasProps) {
         setChain(null);
         setDragStart(null);
         setMeasure([]);
+        setDimPts([]);
+        setChainOffset(null);
         setDraft(null);
         setMarquee(null);
         setPreview(null);
@@ -551,6 +607,18 @@ export function Canvas2D(props: CanvasProps) {
           });
           scheduleLive();
         }
+      } else if (d.kind === 'dimension') {
+        const dim = plan.dimensions.find((x) => x.id === d.id);
+        const g = dim && dimensionGeom(plan, dim);
+        if (dim && g) {
+          // The offset is measured square to the dimension's own direction.
+          const q = { x: g.lb.x - g.la.x + g.a.x, y: g.lb.y - g.la.y + g.a.y };
+          setDraft({
+            type: 'update_dimension',
+            id: dim.id,
+            patch: { offset_mm: stepOffset(offsetFor(g.a, q, raw), e.altKey) },
+          });
+        }
       } else if (d.kind === 'wall') {
         const w = analysis.walls.get(d.id);
         if (w) {
@@ -568,6 +636,12 @@ export function Canvas2D(props: CanvasProps) {
           scheduleLive();
         }
       }
+      return;
+    }
+    if (tool === 'measure' || tool === 'dimension') {
+      const m = measureSnap(raw, e.altKey);
+      setCursor(m.p);
+      setGuides((g) => (g.length ? [] : g));
       return;
     }
     const { p, label, lines } = drawSnap(raw, tool === 'wall' ? chain : null, e.altKey);
@@ -679,10 +753,66 @@ export function Canvas2D(props: CanvasProps) {
       });
       return;
     }
-    if (tool === 'measure' || tool === 'calibrate') {
+    if (tool === 'calibrate') {
       const next = measure.length >= 2 ? [p] : [...measure, p];
       setMeasure(next);
-      if (tool === 'calibrate' && next.length === 2) props.onCalibrate(next[0]!, next[1]!);
+      if (next.length === 2) props.onCalibrate(next[0]!, next[1]!);
+      return;
+    }
+    if (tool === 'measure') {
+      // Shift-click adds a point to a running total; a plain click after two starts again.
+      const q = measureSnap(raw, e.altKey).p;
+      setMeasure((m) => (e.shiftKey && m.length ? [...m, q] : m.length >= 2 ? [q] : [...m, q]));
+      return;
+    }
+    if (tool === 'dimension') {
+      const st = layerState(plan, 'dimensions');
+      if (st.locked) {
+        props.onHint(lockedMessage(st.name));
+        return;
+      }
+      if (!st.visible) {
+        props.onHint('The dimensions layer is hidden. Show it in Layers to add dimensions.');
+        return;
+      }
+      const q = measureSnap(raw, e.altKey).p;
+      const first = dimPts[0];
+      if (first && dist(first, q) < MIN_DIMENSION_MM) {
+        props.onHint('Pick a second point away from the first.');
+        return;
+      }
+      // In a chain the next point places the next dimension on the same line.
+      if (first && chainOffset !== null) {
+        props.onCommand({
+          type: 'add_dimension',
+          a: anchorAt(plan, first),
+          b: anchorAt(plan, q),
+          offset_mm: chainOffset,
+        });
+        if (e.shiftKey) setDimPts([q]);
+        else {
+          setDimPts([]);
+          setChainOffset(null);
+        }
+        return;
+      }
+      if (dimPts.length < 2) {
+        setDimPts([...dimPts, q]);
+        return;
+      }
+      const [a, b] = dimPts as [Pt, Pt];
+      const offset = stepOffset(offsetFor(a, b, raw), e.altKey);
+      props.onCommand({
+        type: 'add_dimension',
+        a: anchorAt(plan, a),
+        b: anchorAt(plan, b),
+        offset_mm: offset,
+      });
+      if (e.shiftKey) {
+        setDimPts([b]);
+        setChainOffset(offset);
+        props.onHint('Chain: click the next point. Shift-click carries on; Esc ends.');
+      } else setDimPts([]);
       return;
     }
     // Select: what was hit carries data attributes.
@@ -693,6 +823,17 @@ export function Canvas2D(props: CanvasProps) {
     const toggle = e.shiftKey || e.metaKey || e.ctrlKey;
     if (kind === 'node' && id) {
       drag.current = { kind: 'node', id, start: raw, moved: false };
+      capture();
+      return;
+    }
+    if (kind === 'dimension' && id) {
+      const item: SelectionItem = { kind, id };
+      if (toggle) {
+        props.onSelect(toggleSelection(selection, item));
+        return;
+      }
+      props.onSelect(selectOne(item));
+      drag.current = { kind: 'dimension', id, start: raw, moved: false };
       capture();
       return;
     }
@@ -944,6 +1085,15 @@ export function Canvas2D(props: CanvasProps) {
         selectedOpenings={selectedOpenings}
         fontMm={fontMm}
       />
+      <AnnotationLayer
+        plan={plan}
+        analysis={analysis}
+        units={units}
+        fontMm={fontMm}
+        selectedDims={selectedDims}
+        selectedNotes={selectedNotes}
+        roomSizes={props.roomSizes ?? NO_ROOM_SIZES}
+      />
       <ActiveLayer
         plan={plan}
         analysis={analysis}
@@ -959,6 +1109,8 @@ export function Canvas2D(props: CanvasProps) {
         cursor={cursor}
         dragStart={dragStart}
         measure={measure}
+        dimPts={dimPts}
+        chainOffset={chainOffset}
         detected={props.detected}
         fontMm={fontMm}
         sw={sw}

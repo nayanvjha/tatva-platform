@@ -4,7 +4,9 @@ import type { PlanScene } from '@tatva/contracts';
 import {
   amendPlan,
   analysePlan,
+  chainDimensionCommands,
   applyPlanCommand,
+  applyPlanCommands,
   currentStatus,
   deleteCommands,
   type DetectedWall,
@@ -52,11 +54,20 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas2D, type Tool } from './Canvas2D';
 import { ExportDialog } from './ExportDialog';
-import { len, STEP_LABEL, type Units } from './format';
+import { len, lenBoth, STEP_LABEL, type Units } from './format';
 import { Inspector } from './Inspector';
 import { LeftPanel, type LeftTab } from './LeftPanel';
 import { Modal } from './Modal';
-import { readFlag, SNAP_BACK_KEY, writeFlag } from './prefs';
+import { measureText, measureTotal } from './canvas/ActiveLayer';
+import type { Pt } from './canvas/hit';
+import {
+  readFlag,
+  readRoomSizes,
+  type RoomSizePrefs,
+  SNAP_BACK_KEY,
+  writeFlag,
+  writeRoomSizes,
+} from './prefs';
 import { matchShortcut, shortcut } from './shortcuts';
 import { ShortcutSheet } from './ShortcutSheet';
 import { savePlan } from './store';
@@ -138,6 +149,17 @@ export function Editor({
   // Shift+F10 or the Menu key: the canvas opens the menu at the selection (DS-029).
   const [menuKey, setMenuKey] = useState(0);
   const [snapBack, setSnapBackState] = useState(() => readFlag(SNAP_BACK_KEY));
+  // DS-029: the measure tool's points, and automatic room sizes (on this device, D-DS-085).
+  const [measurePts, setMeasurePts] = useState<Pt[]>([]);
+  const [measureClearKey, setMeasureClearKey] = useState(0);
+  const [roomSizes, setRoomSizesState] = useState<RoomSizePrefs>(() => readRoomSizes(planId));
+  const setRoomSizes = useCallback(
+    (next: RoomSizePrefs) => {
+      setRoomSizesState(next);
+      writeRoomSizes(planId, next);
+    },
+    [planId],
+  );
   const setSnapBack = useCallback((on: boolean) => {
     setSnapBackState(on);
     writeFlag(SNAP_BACK_KEY, on);
@@ -419,6 +441,24 @@ export function Editor({
     setLeftTab('checks');
   };
 
+  /** "Keep as dimension": the measured path becomes stored dimensions, one undo step. */
+  const keepMeasure = () => {
+    const cmds = chainDimensionCommands(plan, measurePts, 0);
+    if (!cmds.length) return;
+    try {
+      const after = applyPlanCommands(plan, cmds);
+      setHistory((h) => pushPlan(h, after));
+      setMeasureClearKey((k) => k + 1);
+      setToast(
+        cmds.length === 1
+          ? 'Kept as a dimension. Undo takes it back.'
+          : `Kept as ${cmds.length} dimensions. Undo takes them back.`,
+      );
+    } catch (e) {
+      setToast(e instanceof PlanCommandError ? e.message : 'That change could not be made.');
+    }
+  };
+
   const view2d = view === '2d';
   const has3d = !view2d;
   const unavailableButton = (label: string, title: string, body: string) => (
@@ -619,6 +659,9 @@ export function Editor({
               onWarn={setWarn}
               onToast={setToast}
               menuKey={menuKey}
+              roomSizes={roomSizes}
+              onMeasure={setMeasurePts}
+              measureClearKey={measureClearKey}
             />
           ) : (
             <View3D plan={plan} mode={view} />
@@ -628,6 +671,27 @@ export function Editor({
               <p className={styles.hint}>Start here: click to place the first corner of a wall.</p>
             ) : null}
             {hint && view2d ? <p className={styles.hint}>{hint}</p> : null}
+            {view2d && tool === 'measure' && measurePts.length >= 2 ? (
+              <div className={styles.measurePanel} role="status" aria-label="Measurement">
+                <span>
+                  {measureText(
+                    measurePts[measurePts.length - 2]!,
+                    measurePts[measurePts.length - 1]!,
+                  )}
+                </span>
+                {measurePts.length > 2 ? (
+                  <strong>{`Total ${lenBoth(measureTotal(measurePts))}`}</strong>
+                ) : null}
+                <div className={styles.row}>
+                  <button type="button" className={styles.btn} onClick={keepMeasure}>
+                    Keep as dimension
+                  </button>
+                  <span className={styles.caption}>
+                    Nothing in the plan changes until you press it.
+                  </span>
+                </div>
+              </div>
+            ) : null}
             {warn && view2d ? (
               <p className={styles.warnLine} role="status">
                 <TriangleAlert size={16} aria-hidden="true" className={styles.warnIcon} />
@@ -703,6 +767,8 @@ export function Editor({
             onDelete={deleteSelection}
             snapBack={snapBack}
             onSnapBack={setSnapBack}
+            roomSizes={roomSizes}
+            onRoomSizes={setRoomSizes}
           />
         </aside>
       </div>
