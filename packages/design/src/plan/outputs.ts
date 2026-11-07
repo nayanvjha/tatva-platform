@@ -2,12 +2,14 @@ import type { MeasurementState, PlanScene } from '@tatva/contracts';
 import type { Point } from '../geometry';
 import { weakestState } from '../validate';
 import { analysePlan, interiorPoint, type PlanAnalysis, pointAt } from './analyse';
-import { stateOfSource } from './model';
+import { levelView, levelWallHeight, stateOfSource } from './model';
 
 /**
  * Everything derived from the plan for people to take away (spec §6): quantities with the
  * measurement state each rests on (no rates, as in `../quantities.ts`; D-AID-09), an SVG drawing,
  * a DXF file and the 3D wall pieces. One plan in, the same numbers everywhere.
+ * DS-006: each output is for one level (`levelId`, the lowest by default), with that level's
+ * height; an `an` passed in must be that level's analysis.
  */
 
 export interface PlanQuantity {
@@ -23,11 +25,15 @@ const m2 = (mm2: number) => Math.round(mm2 / 10_000) / 100;
 const mlen = (mm: number) => Math.round(mm / 10) / 100;
 
 export function planQuantities(
-  plan: PlanScene,
-  an: PlanAnalysis = analysePlan(plan),
+  scene: PlanScene,
+  analysis?: PlanAnalysis,
+  levelId?: string | null,
 ): PlanQuantity[] {
+  const plan = levelView(scene, levelId);
+  const an = analysis ?? analysePlan(scene, levelId);
+  const height = levelWallHeight(scene, levelId);
   const wallState = weakestState(plan.walls.map((w) => stateOfSource(w.length.source)));
-  const H = plan.wall_height.value_mm;
+  const H = height.value_mm;
   const rooms = an.rooms.filter((r) => r.polygon);
   const carpet = rooms.reduce((s, r) => s + r.net_area_mm2, 0);
   const builtXs = plan.nodes.map((n) => n.x_mm);
@@ -36,7 +42,9 @@ export function planQuantities(
     ? (Math.max(...builtXs) - Math.min(...builtXs)) * (Math.max(...builtYs) - Math.min(...builtYs))
     : 0;
   const ext = plan.walls.filter((w) => w.kind === 'exterior');
-  const int = plan.walls.filter((w) => w.kind === 'interior');
+  // Every wall that is not outer counts as inner (plan-2 partition and glass walls too, until
+  // DS-014 gives them their own lines).
+  const int = plan.walls.filter((w) => w.kind !== 'exterior');
   const len = (ids: string[]) => ids.reduce((s, id) => s + (an.walls.get(id)?.length_mm ?? 0), 0);
   const extLen = len(ext.map((w) => w.id));
   const intLen = len(int.map((w) => w.id));
@@ -81,9 +89,7 @@ export function planQuantities(
       unit: 'm²',
       formula: `(outer + inner length) × ${H} mm − openings`,
       depends_on_state: weakestState(
-        [wallState, stateOfSource(plan.wall_height.provenance.source)].filter(
-          Boolean,
-        ) as MeasurementState[],
+        [wallState, stateOfSource(height.provenance.source)].filter(Boolean) as MeasurementState[],
       ),
     },
     {
@@ -126,7 +132,13 @@ export interface WallBand {
 }
 
 /** A wall as solid pieces with gaps at its openings (the plan cut at sill level). */
-export function wallBands(plan: PlanScene, an: PlanAnalysis = analysePlan(plan)): WallBand[] {
+export function wallBands(
+  scene: PlanScene,
+  analysis?: PlanAnalysis,
+  levelId?: string | null,
+): WallBand[] {
+  const plan = levelView(scene, levelId);
+  const an = analysis ?? analysePlan(scene, levelId);
   return plan.walls.map((w) => {
     const g = an.walls.get(w.id);
     if (!g) return { wall_id: w.id, pieces: [] };
@@ -199,10 +211,11 @@ const esc = (s: string) =>
 
 /** A self-contained SVG drawing of the plan (mm units), for download, PNG and the PDF sheet. */
 export function planSvg(
-  plan: PlanScene,
-  options: { title?: boolean; status?: string } = {},
+  scene: PlanScene,
+  options: { title?: boolean; status?: string; levelId?: string | null } = {},
 ): string {
-  const an = analysePlan(plan);
+  const plan = levelView(scene, options.levelId);
+  const an = analysePlan(scene, options.levelId);
   const b = planBounds(plan, 1_500);
   const w = b.maxX - b.minX;
   const h = b.maxY - b.minY + (options.title ? 1_400 : 0);
@@ -217,7 +230,7 @@ export function planSvg(
       `<polygon points="${r.polygon.map((p) => `${p.x},${p.y}`).join(' ')}" fill="#F3EEE4" stroke="none"/>`,
     );
   }
-  for (const band of wallBands(plan, an)) {
+  for (const band of wallBands(scene, an, options.levelId)) {
     for (const piece of band.pieces)
       parts.push(
         `<polygon points="${piece.map((p) => `${p.x},${p.y}`).join(' ')}" fill="#2B2A27"/>`,
@@ -299,8 +312,8 @@ export function planSvg(
 }
 
 /** DXF (R12 ASCII): layers WALLS, OPENINGS, ROOMS, TEXT; units mm ($INSUNITS 4). Lines only. */
-export function planDxf(plan: PlanScene): string {
-  const an = analysePlan(plan);
+export function planDxf(scene: PlanScene, levelId?: string | null): string {
+  const an = analysePlan(scene, levelId);
   const out: string[] = [];
   const g = (code: number, value: string | number) => out.push(String(code), String(value));
   g(0, 'SECTION');
@@ -342,7 +355,8 @@ export function planDxf(plan: PlanScene): string {
   };
   const poly = (layer: string, pts: Point[]) =>
     pts.forEach((p, i) => line(layer, p, pts[(i + 1) % pts.length]!));
-  for (const band of wallBands(plan, an)) for (const piece of band.pieces) poly('WALLS', piece);
+  for (const band of wallBands(scene, an, levelId))
+    for (const piece of band.pieces) poly('WALLS', piece);
   for (const o of an.openings) {
     if (!o.wall) continue;
     const a = pointAt(o.wall, o.opening.offset_mm - o.opening.width_mm / 2);
@@ -387,8 +401,14 @@ export interface Box3 {
   wall_id: string;
 }
 
-export function wallBoxes(plan: PlanScene, an: PlanAnalysis = analysePlan(plan)): Box3[] {
-  const H = plan.wall_height.value_mm;
+export function wallBoxes(
+  scene: PlanScene,
+  analysis?: PlanAnalysis,
+  levelId?: string | null,
+): Box3[] {
+  const plan = levelView(scene, levelId);
+  const an = analysis ?? analysePlan(scene, levelId);
+  const H = levelWallHeight(scene, levelId).value_mm;
   const out: Box3[] = [];
   for (const w of plan.walls) {
     const g = an.walls.get(w.id);

@@ -6,6 +6,7 @@ import {
   applyPlanCommands,
   createBlankPlan,
   DEFAULT_BRIEF,
+  downgradePlan,
   generatePlans,
   normalisePlanProvenance,
   planDxf,
@@ -40,9 +41,12 @@ function stable(value: unknown): string {
   return `${JSON.stringify(sort(value), null, 1)}\n`;
 }
 
-/** The scene as stored in the snapshot (plan-1 form). */
+/** The scene as stored in the snapshot (plan-1 form): since DS-006 the engine makes plan-2, and
+ * `downgradePlan` must give back exactly the plan-1 the old engine made. */
 function asPlan1(scene: PlanScene): unknown {
-  return scene;
+  const v1 = downgradePlan(scene);
+  if (!v1) throw new Error('A single-level fixture must downgrade to plan-1');
+  return v1;
 }
 
 function outputs(scene: PlanScene, version: number | null) {
