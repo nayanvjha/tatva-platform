@@ -192,7 +192,10 @@ export function planBounds(plan: PlanScene, margin = 0): Bounds {
 }
 
 const esc = (s: string) =>
-  s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+  s.replace(
+    /[&<>"']/g,
+    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!,
+  );
 
 /** A self-contained SVG drawing of the plan (mm units), for download, PNG and the PDF sheet. */
 export function planSvg(
