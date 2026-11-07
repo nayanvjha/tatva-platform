@@ -6,5 +6,6 @@ export * from './india';
 export * from './language';
 export * from './model';
 export * from './outputs';
+export * from './room-link';
 export * from './upgrade';
 export * from './validate';
