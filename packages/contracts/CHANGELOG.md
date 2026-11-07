@@ -831,7 +831,7 @@ at merge. No existing response shape changes (D-FO-06).
   keys; seed 031 adds `features.plan_studio` and `limits.plans`); the version is 0.56.0, the next
   free minor in `RESERVATIONS.md`.
 
-## Unreleased (DS-006, plan-2; version set at merge)
+## 0.57.0 (7 November 2026, plan-2, DS-006; version set at merge)
 
 - `PlanScene` is now the `plan-2` document (`PLAN_SCHEMA = 'plan-2'`): new fields `display_units`
   (`PlanDisplayUnits`), `north` (`PlanNorth`, `PlanNorthSource`), `levels` (`PlanLevel`,
