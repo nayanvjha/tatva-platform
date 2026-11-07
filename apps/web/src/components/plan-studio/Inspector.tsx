@@ -10,9 +10,11 @@ import {
 import {
   PLAN_MATERIALS,
   type PlanAnalysis,
+  isUnscaledEstimate,
   type PlanCommand,
   parseLength,
   stateOfSource,
+  UNSCALED_CHECKED_NOTE,
 } from '@tatva/design';
 import { useState } from 'react';
 import type { Selection } from './Canvas2D';
@@ -84,12 +86,16 @@ function LengthField({
   );
 }
 
-function Provenance({ source }: { source: PlanSource }) {
+/** DS-002-A: a length traced or checked on a plan image with no scale. */
+const UNSCALED_HELP =
+  'Traced or checked on an image with no scale. Set the scale to make this length measured.';
+
+function Provenance({ source, unscaled = false }: { source: PlanSource; unscaled?: boolean }) {
   const state = stateOfSource(source);
   return (
-    <span className={styles.prov} title={SOURCE_HELP[source]}>
+    <span className={styles.prov} title={unscaled ? UNSCALED_HELP : SOURCE_HELP[source]}>
       <span className={`${styles.dot} ${styles[`dot_${state}`] ?? ''}`} aria-hidden="true" />
-      {SOURCE_LABEL[source]}
+      {unscaled ? 'Estimate (no scale)' : SOURCE_LABEL[source]}
     </span>
   );
 }
@@ -235,12 +241,18 @@ export function Inspector({
         <p className={styles.caption}>{lenBoth(g.length_mm)}</p>
         <div className={styles.field}>
           <span>Where this length came from</span>
-          <Provenance source={w.length.source} />
+          <Provenance source={w.length.source} unscaled={isUnscaledEstimate(w.length)} />
           <span
             className={styles.caption}
           >{`Plus or minus ${w.length.uncertainty_mm.toLocaleString('en-IN')} mm${w.length.confidence !== null ? `, confidence ${Math.round(w.length.confidence * 100)}%` : ''}`}</span>
         </div>
-        {w.length.source === 'extracted' || w.length.source === 'ai_estimate' ? (
+        {isUnscaledEstimate(w.length) ? (
+          <p className={styles.caption}>
+            {w.length.note === UNSCALED_CHECKED_NOTE
+              ? 'Checked. Set the scale to make this length measured.'
+              : 'Set the scale to measure traced walls.'}
+          </p>
+        ) : w.length.source === 'extracted' || w.length.source === 'ai_estimate' ? (
           <button
             type="button"
             className={styles.btnPrimary}
