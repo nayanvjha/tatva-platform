@@ -253,7 +253,10 @@ describe('write it myself and the review tick', () => {
     fireEvent.press(screen.getByTestId('pro-review'));
     await flush();
     expect(screen.getByText(REVIEW.seenManual('Arjun'))).toBeTruthy();
-    expect(screen.getByTestId('pro-send').props.accessibilityState?.disabled).toBe(true);
+    expect(
+      (screen.getByTestId('pro-send').props as { accessibilityState?: { disabled?: boolean } })
+        .accessibilityState?.disabled,
+    ).toBe(true);
     fireEvent.press(screen.getByLabelText(REVIEW.tick.client_update));
     fireEvent.press(screen.getByTestId('pro-send'));
     await flush();
@@ -282,7 +285,10 @@ describe('quotation (AI-08)', () => {
     await flush();
     expect(screen.getByText(REVIEW.incomplete)).toBeTruthy();
     fireEvent.press(screen.getByLabelText(REVIEW.tick.quotation));
-    expect(screen.getByTestId('pro-send').props.accessibilityState?.disabled).toBe(true);
+    expect(
+      (screen.getByTestId('pro-send').props as { accessibilityState?: { disabled?: boolean } })
+        .accessibilityState?.disabled,
+    ).toBe(true);
   });
 });
 

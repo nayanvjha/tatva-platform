@@ -189,6 +189,7 @@ describe('the renderer registry (P9.10-5)', () => {
       'board',
       'brief',
       'call_link',
+      'document',
       'system',
       'text',
     ]);
