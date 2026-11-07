@@ -451,7 +451,7 @@ Records every contract change with date and reason (08 §1.18).
   `ValidationReport` (rule id, basis, measured and required mm, source, measurement state), `DesignDna`,
   library items and materials, projects, versions, adapt candidates with per-item signals, link shares.
 - Routes: `GET /design/status`, `GET /design/library`, `GET|POST /design/projects`, `GET|DELETE
-  /design/projects/{id}`, `PUT /design/projects/{id}/scene`, `GET /design/projects/{id}/versions`,
+/design/projects/{id}`, `PUT /design/projects/{id}/scene`, `GET /design/projects/{id}/versions`,
   `POST /design/projects/{id}/adapt`, `PUT /design/projects/{id}/share`, `GET /design/shared/{token}`.
 - `GET /design/status` is separate from `GET /app/flags` so installed builds that parse `AppFlags`
   strictly never meet a new key (D-MB2-03).
@@ -506,7 +506,6 @@ Records every contract change with date and reason (08 §1.18).
   text) for ST-03, and `studio_design_opened.from` accepts `canvas` (a design tile in the one Canvas
   feed) and `search` (ST-03). Request enum widening only.
 
-
 ## 0.43.0 (6 November 2026, design brief, AI moodboard and sharing a brief on the fake adapter, Track B TB-3; version set at merge, D-TB-36)
 
 - Design brief (TB3.1, D-TB-24, D-TB-25): `DesignBrief` (MB-9 `Brief` without `budget_band` while
@@ -547,7 +546,6 @@ Records every contract change with date and reason (08 §1.18).
   `studio_shared`, `studio_hidden_item`, `studio_profile_viewed`, `studio_foryou_opted_in`; server
   events `studio_post_moderated`, `library_asset_transitioned` (both never forwarded),
   `studio_notification_batched`. New names and shapes only; nothing existing changes (D-FO-06).
-
 
 ## 0.45.0 (6 November 2026, connect boards and AI on the fake adapter, Track B TB-6; version set at merge, D-TB-45)
 
@@ -613,6 +611,7 @@ or later, D-TC-37).
   `LibraryDuplicateOther`), all in the OpenAPI document (D-TC-54, D-TC-55). `LibraryAssetList` gains
   `counts`, one count per status under the other filters, for the console tabs (admin shape added in
   TC3.2 on this branch, not yet released). No member shape changes.
+
 ## 0.47.0 (6 November 2026, living room and bench in the app, Track B TB-7; version set at merge, D-TB-54)
 
 - Bench sizing (TB7.2, D-TB-46, D-TB-47): `BenchRequest` (a wall, optional people, storage, material
@@ -791,7 +790,6 @@ at merge. No existing response shape changes (D-FO-06).
   gains `library_design`. `BLOCKED_TEXT` now also answers board names, note items and canvas labels
   (no shape change). OpenAPI regenerated.
 
-
 ## 0.55.0 (7 November 2026, professional AI on the fake adapter, Track B TB-11; version set at merge, D-TB-113)
 
 - New `pro-tools.ts`: `ProTool` (`client_brief`, `quotation`, `client_update`) and
@@ -854,3 +852,14 @@ at merge. No existing response shape changes (D-FO-06).
 - Request bodies: `CreatePlan.scene` and `SavePlan.scene` are `PlanSceneAny` (either version).
   Responses `PlanDetail.scene` and `PlanVariant.scene` are `plan-2`.
 - `package.json` stays 0.56.0 on the branch; 0.57.0 is reserved in `RESERVATIONS.md` for the merge.
+
+## 0.58.0 (8 November 2026, plan room to room designer link, DS-007; version set at merge)
+
+- New `PlanRoomLinkBase` in `plan.ts` (strict), with `PlanRoomLinkNotch`, `PlanRoomLinkOpening`
+  and `PlanRoomLinkStateKey`: what a projection of one plan room into a room-designer scene held
+  (`room_id`, `level_id`, `plan_version`, `engine`, `shape`, inner `width_mm`, `depth_mm`,
+  `ceiling_height_mm`, `wall_thickness_mm`, `notches`, `openings` and the measurement state of
+  each length), so the engine's `reconcilePlanRoom` can report which side changed. DS-037 stores
+  it with the link. No existing shape changes; `DesignScene`, `DesignSceneV2` and `SceneOrigin`
+  are untouched (ADR 0004).
+- `package.json` is 0.58.0, reserved in `RESERVATIONS.md` for DS-007.
