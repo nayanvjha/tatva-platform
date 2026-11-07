@@ -37,11 +37,13 @@ function gridFor(n: number): { rows: number; cols: number } {
 export function gridPlan(walls: GridPlanSize): PlanScene {
   const { rows, cols } = gridFor(walls);
   const plan = createBlankPlan(`Test plan, ${walls} walls`);
+  // Everything sits on the plan's one level (plan-2, DS-006).
+  const level = plan.levels[0]!.id;
   const nodes: PlanNode[] = [];
   const nodeId = (r: number, c: number) => `n${r * (cols + 1) + c + 1}`;
   for (let r = 0; r <= rows; r++)
     for (let c = 0; c <= cols; c++)
-      nodes.push({ id: nodeId(r, c), x_mm: c * CELL_MM, y_mm: r * CELL_MM });
+      nodes.push({ id: nodeId(r, c), level_id: level, x_mm: c * CELL_MM, y_mm: r * CELL_MM });
 
   interface Edge {
     a: string;
@@ -81,6 +83,7 @@ export function gridPlan(walls: GridPlanSize): PlanScene {
       extra--;
       const mid: PlanNode = {
         id: `n${midNo++}`,
+        level_id: level,
         x_mm: (a.x_mm + b.x_mm) / 2,
         y_mm: (a.y_mm + b.y_mm) / 2,
       };
@@ -130,9 +133,11 @@ export function gridPlan(walls: GridPlanSize): PlanScene {
       const i = rooms.length;
       rooms.push({
         id: `r${i + 1}`,
+        level_id: level,
         name: `Room ${i + 1}`,
         type: ROOM_TYPES[i % ROOM_TYPES.length]!,
         anchor: { x_mm: c * CELL_MM + CELL_MM / 2, y_mm: r * CELL_MM + CELL_MM / 2 },
+        finishes: null,
       });
       // Doors on the top wall; the top row's on the left wall (the corner room has none).
       if (r > 0) addOpening(`h${r},${c}`, 'door');

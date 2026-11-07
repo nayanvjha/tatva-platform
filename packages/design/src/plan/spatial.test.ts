@@ -39,6 +39,7 @@ function randomPlan(seed: number): PlanScene {
   for (let i = 0; i < extra; i++) {
     const a = {
       id: `ra${i}`,
+      level_id: base.levels[0]!.id,
       x_mm: Math.round(r() * 30_000 - 15_000),
       y_mm: Math.round(r() * 30_000 - 15_000),
     };
@@ -46,6 +47,7 @@ function randomPlan(seed: number): PlanScene {
     const L = 300 + r() * 8_000;
     const b = {
       id: `rb${i}`,
+      level_id: base.levels[0]!.id,
       x_mm: Math.round(a.x_mm + Math.cos(ang) * L),
       y_mm: Math.round(a.y_mm + Math.sin(ang) * L),
     };
@@ -72,7 +74,7 @@ const reachPred = (w: WallGeom, p: { x: number; y: number }, extra: number) => {
 };
 
 describe('plan spatial index (DS-027)', () => {
-  it('matches brute force on 200 random plans with walls at any angle', { timeout: 30_000 }, () => {
+  it('matches brute force on 200 random plans with walls at any angle', () => {
     for (let seed = 1; seed <= 200; seed++) {
       const plan = randomPlan(seed);
       const an = analysePlan(plan);

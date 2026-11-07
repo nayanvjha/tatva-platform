@@ -1,10 +1,12 @@
 {
   "blank": {
-    "schema": "plan-1",
+    "schema": "plan-2",
     "units": "mm",
     "name": "Behaviour blank",
+    "display_units": "both",
     "plot": null,
     "facing": null,
+    "north": null,
     "wall_height": {
       "value_mm": 3000,
       "provenance": {
@@ -14,44 +16,66 @@
         "note": null
       }
     },
+    "levels": [
+      {
+        "id": "l1",
+        "name": "Ground floor",
+        "order": 0,
+        "elevation": {
+          "value_mm": 0,
+          "provenance": null
+        },
+        "wall_height": null,
+        "slab_mm": null,
+        "underlay": null
+      }
+    ],
     "nodes": [
       {
         "id": "n1",
+        "level_id": "l1",
         "x_mm": 600,
         "y_mm": 1000
       },
       {
         "id": "n2",
+        "level_id": "l1",
         "x_mm": 5300,
         "y_mm": 1000
       },
       {
         "id": "n3",
+        "level_id": "l1",
         "x_mm": 5300,
         "y_mm": 4000
       },
       {
         "id": "n4",
+        "level_id": "l1",
         "x_mm": 600,
         "y_mm": 4000
       },
       {
         "id": "n5",
+        "level_id": "l1",
         "x_mm": 6000,
         "y_mm": 5000
       },
       {
         "id": "n6",
+        "level_id": "l1",
         "x_mm": 9000,
         "y_mm": 5000
       },
       {
         "id": "n7",
+        "level_id": "l1",
         "x_mm": 9000,
         "y_mm": 7100
       },
       {
         "id": "n8",
+        "level_id": "l1",
         "x_mm": 6000,
         "y_mm": 7100
       }
@@ -201,24 +225,99 @@
     "rooms": [
       {
         "id": "room1",
+        "level_id": "l1",
         "name": "Room 1",
         "type": "other",
         "anchor": {
           "x_mm": 3000,
           "y_mm": 2500
-        }
+        },
+        "finishes": null
       },
       {
         "id": "room2",
+        "level_id": "l1",
         "name": "Room 2",
         "type": "other",
         "anchor": {
           "x_mm": 7500,
           "y_mm": 6050
-        }
+        },
+        "finishes": null
       }
     ],
-    "underlay": null,
+    "columns": [],
+    "stairs": [],
+    "voids": [],
+    "furniture": [],
+    "annotations": [],
+    "dimensions": [],
+    "layers": [
+      {
+        "id": "ly-walls",
+        "name": "Walls",
+        "kind": "system",
+        "system_key": "walls",
+        "visible": true,
+        "locked": false
+      },
+      {
+        "id": "ly-openings",
+        "name": "Doors and windows",
+        "kind": "system",
+        "system_key": "openings",
+        "visible": true,
+        "locked": false
+      },
+      {
+        "id": "ly-rooms",
+        "name": "Rooms",
+        "kind": "system",
+        "system_key": "rooms",
+        "visible": true,
+        "locked": false
+      },
+      {
+        "id": "ly-stairs",
+        "name": "Stairs",
+        "kind": "system",
+        "system_key": "stairs",
+        "visible": true,
+        "locked": false
+      },
+      {
+        "id": "ly-furniture",
+        "name": "Furniture",
+        "kind": "system",
+        "system_key": "furniture",
+        "visible": true,
+        "locked": false
+      },
+      {
+        "id": "ly-annotations",
+        "name": "Notes",
+        "kind": "system",
+        "system_key": "annotations",
+        "visible": true,
+        "locked": false
+      },
+      {
+        "id": "ly-dimensions",
+        "name": "Dimensions",
+        "kind": "system",
+        "system_key": "dimensions",
+        "visible": true,
+        "locked": false
+      },
+      {
+        "id": "ly-underlay",
+        "name": "Plan image",
+        "kind": "system",
+        "system_key": "underlay",
+        "visible": true,
+        "locked": false
+      }
+    ],
     "brief": null,
     "origin": {
       "kind": "blank",
@@ -233,11 +332,13 @@
     "reviews": []
   },
   "grid": {
-    "schema": "plan-1",
+    "schema": "plan-2",
     "units": "mm",
     "name": "Test plan, 50 walls",
+    "display_units": "both",
     "plot": null,
     "facing": null,
+    "north": null,
     "wall_height": {
       "value_mm": 3000,
       "provenance": {
@@ -247,174 +348,222 @@
         "note": null
       }
     },
+    "levels": [
+      {
+        "id": "l1",
+        "name": "Ground floor",
+        "order": 0,
+        "elevation": {
+          "value_mm": 0,
+          "provenance": null
+        },
+        "wall_height": null,
+        "slab_mm": null,
+        "underlay": null
+      }
+    ],
     "nodes": [
       {
         "id": "n1",
+        "level_id": "l1",
         "x_mm": 0,
         "y_mm": 0
       },
       {
         "id": "n2",
+        "level_id": "l1",
         "x_mm": 3000,
         "y_mm": 0
       },
       {
         "id": "n3",
+        "level_id": "l1",
         "x_mm": 6000,
         "y_mm": 0
       },
       {
         "id": "n4",
+        "level_id": "l1",
         "x_mm": 9000,
         "y_mm": 0
       },
       {
         "id": "n5",
+        "level_id": "l1",
         "x_mm": 12000,
         "y_mm": 0
       },
       {
         "id": "n6",
+        "level_id": "l1",
         "x_mm": 15000,
         "y_mm": 0
       },
       {
         "id": "n7",
+        "level_id": "l1",
         "x_mm": 0,
         "y_mm": 3000
       },
       {
         "id": "n8",
+        "level_id": "l1",
         "x_mm": 3000,
         "y_mm": 3000
       },
       {
         "id": "n9",
+        "level_id": "l1",
         "x_mm": 6000,
         "y_mm": 3000
       },
       {
         "id": "n10",
+        "level_id": "l1",
         "x_mm": 9000,
         "y_mm": 3000
       },
       {
         "id": "n11",
+        "level_id": "l1",
         "x_mm": 12000,
         "y_mm": 3000
       },
       {
         "id": "n12",
+        "level_id": "l1",
         "x_mm": 15000,
         "y_mm": 3000
       },
       {
         "id": "n13",
+        "level_id": "l1",
         "x_mm": 0,
         "y_mm": 6000
       },
       {
         "id": "n14",
+        "level_id": "l1",
         "x_mm": 3000,
         "y_mm": 6000
       },
       {
         "id": "n15",
+        "level_id": "l1",
         "x_mm": 6000,
         "y_mm": 6000
       },
       {
         "id": "n16",
+        "level_id": "l1",
         "x_mm": 9000,
         "y_mm": 6000
       },
       {
         "id": "n17",
+        "level_id": "l1",
         "x_mm": 12000,
         "y_mm": 6000
       },
       {
         "id": "n18",
+        "level_id": "l1",
         "x_mm": 15000,
         "y_mm": 6000
       },
       {
         "id": "n19",
+        "level_id": "l1",
         "x_mm": 300,
         "y_mm": 9000
       },
       {
         "id": "n20",
+        "level_id": "l1",
         "x_mm": 3000,
         "y_mm": 9000
       },
       {
         "id": "n21",
+        "level_id": "l1",
         "x_mm": 6000,
         "y_mm": 9000
       },
       {
         "id": "n22",
+        "level_id": "l1",
         "x_mm": 9000,
         "y_mm": 9000
       },
       {
         "id": "n23",
+        "level_id": "l1",
         "x_mm": 12000,
         "y_mm": 9000
       },
       {
         "id": "n24",
+        "level_id": "l1",
         "x_mm": 15000,
         "y_mm": 9000
       },
       {
         "id": "n25",
+        "level_id": "l1",
         "x_mm": 300,
         "y_mm": 12000
       },
       {
         "id": "n26",
+        "level_id": "l1",
         "x_mm": 3000,
         "y_mm": 12000
       },
       {
         "id": "n27",
+        "level_id": "l1",
         "x_mm": 6000,
         "y_mm": 12000
       },
       {
         "id": "n28",
+        "level_id": "l1",
         "x_mm": 9000,
         "y_mm": 12000
       },
       {
         "id": "n29",
+        "level_id": "l1",
         "x_mm": 12000,
         "y_mm": 12000
       },
       {
         "id": "n30",
+        "level_id": "l1",
         "x_mm": 15000,
         "y_mm": 12000
       },
       {
         "id": "n31",
+        "level_id": "l1",
         "x_mm": 1932,
         "y_mm": 3254
       },
       {
         "id": "n32",
+        "level_id": "l1",
         "x_mm": 1500,
         "y_mm": 1500
       },
       {
         "id": "n33",
+        "level_id": "l1",
         "x_mm": 4414,
         "y_mm": 4414
       },
       {
         "id": "n34",
+        "level_id": "l1",
         "x_mm": 4414,
         "y_mm": 6000
       }
@@ -1761,195 +1910,308 @@
     "rooms": [
       {
         "id": "r1",
+        "level_id": "l1",
         "name": "Room 1",
         "type": "bedroom",
         "anchor": {
           "x_mm": 1506,
           "y_mm": 1564
-        }
+        },
+        "finishes": null
       },
       {
         "id": "r2",
+        "level_id": "l1",
         "name": "Room 2",
         "type": "living",
         "anchor": {
           "x_mm": 4500,
           "y_mm": 1500
-        }
+        },
+        "finishes": null
       },
       {
         "id": "r3",
+        "level_id": "l1",
         "name": "Room 3",
         "type": "kitchen",
         "anchor": {
           "x_mm": 7500,
           "y_mm": 1500
-        }
+        },
+        "finishes": null
       },
       {
         "id": "r4",
+        "level_id": "l1",
         "name": "Room 4",
         "type": "bathroom",
         "anchor": {
           "x_mm": 10500,
           "y_mm": 1500
-        }
+        },
+        "finishes": null
       },
       {
         "id": "r5",
+        "level_id": "l1",
         "name": "Room 5",
         "type": "dining",
         "anchor": {
           "x_mm": 13500,
           "y_mm": 1500
-        }
+        },
+        "finishes": null
       },
       {
         "id": "r6",
+        "level_id": "l1",
         "name": "Room 6",
         "type": "study",
         "anchor": {
           "x_mm": 1500,
           "y_mm": 4500
-        }
+        },
+        "finishes": null
       },
       {
         "id": "r7",
+        "level_id": "l1",
         "name": "Room 7",
         "type": "bedroom",
         "anchor": {
           "x_mm": 4987,
           "y_mm": 4321
-        }
+        },
+        "finishes": null
       },
       {
         "id": "r8",
+        "level_id": "l1",
         "name": "Room 8",
         "type": "living",
         "anchor": {
           "x_mm": 7500,
           "y_mm": 4500
-        }
+        },
+        "finishes": null
       },
       {
         "id": "r9",
+        "level_id": "l1",
         "name": "Room 9",
         "type": "kitchen",
         "anchor": {
           "x_mm": 10500,
           "y_mm": 4500
-        }
+        },
+        "finishes": null
       },
       {
         "id": "r10",
+        "level_id": "l1",
         "name": "Room 10",
         "type": "bathroom",
         "anchor": {
           "x_mm": 13500,
           "y_mm": 4500
-        }
+        },
+        "finishes": null
       },
       {
         "id": "r11",
+        "level_id": "l1",
         "name": "Room 11",
         "type": "dining",
         "anchor": {
           "x_mm": 1500,
           "y_mm": 7500
-        }
+        },
+        "finishes": null
       },
       {
         "id": "r12",
+        "level_id": "l1",
         "name": "Room 12",
         "type": "study",
         "anchor": {
           "x_mm": 4500,
           "y_mm": 7500
-        }
+        },
+        "finishes": null
       },
       {
         "id": "r13",
+        "level_id": "l1",
         "name": "Room 13",
         "type": "bedroom",
         "anchor": {
           "x_mm": 7500,
           "y_mm": 7500
-        }
+        },
+        "finishes": null
       },
       {
         "id": "r14",
+        "level_id": "l1",
         "name": "Room 14",
         "type": "living",
         "anchor": {
           "x_mm": 10500,
           "y_mm": 7500
-        }
+        },
+        "finishes": null
       },
       {
         "id": "r15",
+        "level_id": "l1",
         "name": "Room 15",
         "type": "kitchen",
         "anchor": {
           "x_mm": 13500,
           "y_mm": 7500
-        }
+        },
+        "finishes": null
       },
       {
         "id": "r16",
+        "level_id": "l1",
         "name": "Room 16",
         "type": "bathroom",
         "anchor": {
           "x_mm": 1500,
           "y_mm": 10500
-        }
+        },
+        "finishes": null
       },
       {
         "id": "r17",
+        "level_id": "l1",
         "name": "Room 17",
         "type": "dining",
         "anchor": {
           "x_mm": 4500,
           "y_mm": 10500
-        }
+        },
+        "finishes": null
       },
       {
         "id": "r18",
+        "level_id": "l1",
         "name": "Room 18",
         "type": "study",
         "anchor": {
           "x_mm": 7500,
           "y_mm": 10500
-        }
+        },
+        "finishes": null
       },
       {
         "id": "r19",
+        "level_id": "l1",
         "name": "Room 19",
         "type": "bedroom",
         "anchor": {
           "x_mm": 10500,
           "y_mm": 10500
-        }
+        },
+        "finishes": null
       },
       {
         "id": "r20",
+        "level_id": "l1",
         "name": "Room 20",
         "type": "living",
         "anchor": {
           "x_mm": 13500,
           "y_mm": 10500
-        }
+        },
+        "finishes": null
       },
       {
         "id": "room1",
+        "level_id": "l1",
         "name": "Room 21",
         "type": "other",
         "anchor": {
           "x_mm": 3634,
           "y_mm": 4817
-        }
+        },
+        "finishes": null
       }
     ],
-    "underlay": null,
+    "columns": [],
+    "stairs": [],
+    "voids": [],
+    "furniture": [],
+    "annotations": [],
+    "dimensions": [],
+    "layers": [
+      {
+        "id": "ly-walls",
+        "name": "Walls",
+        "kind": "system",
+        "system_key": "walls",
+        "visible": true,
+        "locked": false
+      },
+      {
+        "id": "ly-openings",
+        "name": "Doors and windows",
+        "kind": "system",
+        "system_key": "openings",
+        "visible": true,
+        "locked": false
+      },
+      {
+        "id": "ly-rooms",
+        "name": "Rooms",
+        "kind": "system",
+        "system_key": "rooms",
+        "visible": true,
+        "locked": false
+      },
+      {
+        "id": "ly-stairs",
+        "name": "Stairs",
+        "kind": "system",
+        "system_key": "stairs",
+        "visible": true,
+        "locked": false
+      },
+      {
+        "id": "ly-furniture",
+        "name": "Furniture",
+        "kind": "system",
+        "system_key": "furniture",
+        "visible": true,
+        "locked": false
+      },
+      {
+        "id": "ly-annotations",
+        "name": "Notes",
+        "kind": "system",
+        "system_key": "annotations",
+        "visible": true,
+        "locked": false
+      },
+      {
+        "id": "ly-dimensions",
+        "name": "Dimensions",
+        "kind": "system",
+        "system_key": "dimensions",
+        "visible": true,
+        "locked": false
+      },
+      {
+        "id": "ly-underlay",
+        "name": "Plan image",
+        "kind": "system",
+        "system_key": "underlay",
+        "visible": true,
+        "locked": false
+      }
+    ],
     "brief": null,
     "origin": {
       "kind": "blank",

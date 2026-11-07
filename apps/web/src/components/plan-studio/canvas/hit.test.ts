@@ -20,11 +20,17 @@ function randomPlan(seed: number): PlanScene {
   const base = gridPlan(seed % 3 === 0 ? 200 : 50);
   const plan: PlanScene = { ...base, nodes: [...base.nodes], walls: [...base.walls] };
   for (let i = 0; i < 15; i++) {
-    const a = { id: `ra${i}`, x_mm: Math.round(r() * 40_000), y_mm: Math.round(r() * 30_000) };
+    const a = {
+      id: `ra${i}`,
+      level_id: base.levels[0]!.id,
+      x_mm: Math.round(r() * 40_000),
+      y_mm: Math.round(r() * 30_000),
+    };
     const ang = r() * Math.PI * 2;
     const L = 300 + r() * 6_000;
     const b = {
       id: `rb${i}`,
+      level_id: base.levels[0]!.id,
       x_mm: Math.round(a.x_mm + Math.cos(ang) * L),
       y_mm: Math.round(a.y_mm + Math.sin(ang) * L),
     };
