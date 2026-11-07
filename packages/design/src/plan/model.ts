@@ -45,6 +45,37 @@ export function defaultPlanUncertainty(source: PlanSource, valueMm: number): num
   }
 }
 
+/** Provenance notes that mark a length traced or checked on a plan image with no scale (DS-002-A).
+ * Such a length stays `ai_estimate` until the scale is set, then becomes `calibrated`. */
+export const UNSCALED_TRACED_NOTE = 'Traced on an image with no scale';
+export const UNSCALED_CHECKED_NOTE = 'Checked on an image with no scale';
+
+/** True when the plan has an image under it whose scale is not set. */
+export function isUnscaled(plan: Pick<PlanScene, 'underlay'>): boolean {
+  return plan.underlay !== null && plan.underlay.calibrated !== true;
+}
+
+/** The source for a length a person draws now (DS-002-A): `user` with no image, `calibrated` over a
+ * scaled image, and `ai_estimate` over an image with no scale. */
+export function tracedSource(plan: Pick<PlanScene, 'underlay'>): PlanSource {
+  if (!plan.underlay) return 'user';
+  return plan.underlay.calibrated ? 'calibrated' : 'ai_estimate';
+}
+
+/** A length traced or checked on the unscaled image (`ai_estimate` with a marker note). */
+export function isUnscaledEstimate(p: Provenance): boolean {
+  return (
+    p.source === 'ai_estimate' &&
+    (p.note === UNSCALED_TRACED_NOTE || p.note === UNSCALED_CHECKED_NOTE)
+  );
+}
+
+/** Lengths that setting the scale upgrades to `calibrated`: hand-traced `user` lengths (PS-1
+ * behaviour) and the unscaled estimates above. */
+export function isTracedOnUnderlay(p: Provenance): boolean {
+  return p.source === 'user' || isUnscaledEstimate(p);
+}
+
 export function provenance(
   source: PlanSource,
   valueMm: number,

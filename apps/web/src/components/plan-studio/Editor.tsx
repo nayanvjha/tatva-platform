@@ -188,27 +188,11 @@ export function Editor({
       setCalibError('Type the real length, for example 3600, 3.6 m or 11 ft 10 in.');
       return;
     }
+    // DS-002-A: one command scales the plan and upgrades the walls traced or checked on the image;
+    // wall-finder walls stay "found" until checked.
     const k = v / d;
     const u = plan.underlay;
-    const cmds: PlanCommand[] = [
-      { type: 'set_underlay', underlay: { ...u, mm_per_px: u.mm_per_px * k, calibrated: true } },
-      ...plan.nodes.map((n) => ({
-        type: 'move_node' as const,
-        id: n.id,
-        x_mm: n.x_mm * k,
-        y_mm: n.y_mm * k,
-      })),
-      // Hand-traced walls now rest on the scale; walls from the wall finder stay "found" until checked.
-      ...(plan.walls.some((w) => w.length.source === 'user')
-        ? [
-            {
-              type: 'set_wall_source' as const,
-              ids: plan.walls.filter((w) => w.length.source === 'user').map((w) => w.id),
-              source: 'calibrated' as const,
-            },
-          ]
-        : []),
-    ];
+    const cmds: PlanCommand[] = [{ type: 'calibrate_underlay', factor: k }];
     run(cmds);
     setCalib(null);
     setCalibText('');
@@ -216,7 +200,7 @@ export function Editor({
     setTool('wall');
     setFitKey((x) => x + 1);
     setToast(
-      `Scale set: 1 image pixel is ${(u.mm_per_px * k).toFixed(1)} mm. Hand-traced walls now rest on this scale; walls from the wall finder still need checking.`,
+      `Scale set: 1 image pixel is ${(u.mm_per_px * k).toFixed(1)} mm. Walls traced or checked on the image now rest on this scale; walls from the wall finder still need checking.`,
     );
   };
 

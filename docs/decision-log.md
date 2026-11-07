@@ -1519,3 +1519,13 @@ Ordinary product and library decisions made in the session under the founder's m
 | D-PS-21 | 6 Nov 2026 | PDF upload reads page 1 with pdfjs-dist 5.4 (Apache 2.0), drawn with print intent and a 30 s timeout per step | Draws in background tabs too; never an endless spinner | REVIEW |
 | D-PS-22 | 7 Nov 2026 | The server drops review entries sent by a client and carries the stored ones; a review flow is a later Part | No one can approve by editing JSON | REVIEW |
 | D-PS-23 | 7 Nov 2026 | Plans reuse the error codes `DESIGN_VERSION_CONFLICT`, `DESIGN_LIMIT_REACHED` and `NOT_FOUND` | No contract error-code change for this Part | REVIEW |
+
+## AI Design Studio (DS prompts, TATVA-DOCS/32-AI-DESIGN-STUDIO/IMPLEMENTATION-PROMPTS)
+
+Decisions made while running the Design Studio prompt library (DS-001 to DS-076). Ids continue from the last row here; DS-004 continues after DS-002-A's rows.
+
+| ID | Date | Decision | Why | Status |
+|---|---|---|---|---|
+| D-DS-001 | 7 Nov 2026 | A length traced, dragged or checked on a plan image with no scale is `ai_estimate`, never `user`, marked by the provenance note "Traced on an image with no scale" or "Checked on an image with no scale" (`UNSCALED_*_NOTE`, `tracedSource` in `packages/design/src/plan/model.ts`). The ladder stops at "Rule checked" with "Set the scale to measure traced walls." (DS-002-A) | Spec 03 §3.2: unscaled lengths are estimates; a `user` source let an unscaled traced plan reach "Geometry validated". The note keeps `plan-1` readable with no schema change | REVIEW |
+| D-DS-002 | 7 Nov 2026 | `POST /api/v1/plans` and `PUT /api/v1/plans/:id` accept JSON bodies up to 2,200,000 bytes (`PLAN_JSON_BODY_LIMIT_BYTES`, chosen by path in `jsonBodyParser`); every other route, including `POST /plans/generate`, keeps 64 KB; same `PAYLOAD_TOO_LARGE` envelope with the route's `max_bytes` (DS-002-A) | A plan at the PS-1 limits is about 140 KB (DS-001, measured) and the scene check allows 2 MB; the global limit stays as the 08 §1.1 default | REVIEW |
+| D-DS-003 | 7 Nov 2026 | Setting the scale is one engine command, `calibrate_underlay` (factor): it scales nodes, opening offsets and room anchors, marks the underlay calibrated, and upgrades `user` and unscaled-estimate walls to `calibrated`; wall-finder walls stay `extracted` (DS-002-A) | The editor used `move_node` for every node, which silently turned wall-finder walls into `user` walls; one command keeps provenance honest and undo whole | REVIEW |

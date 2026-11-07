@@ -8,6 +8,7 @@ import {
   type PlanCommand,
   pointAt,
   projectOnWall,
+  tracedSource,
   wallBands,
 } from '@tatva/design';
 import {
@@ -264,7 +265,7 @@ export function Canvas2D(props: CanvasProps) {
           type: 'add_wall',
           a: chain,
           b: p,
-          source: plan.underlay?.calibrated ? 'calibrated' : 'user',
+          source: tracedSource(plan),
           snap_mm: 2,
         });
         // Closing on the chain's first corner ends the chain.
@@ -415,7 +416,7 @@ export function Canvas2D(props: CanvasProps) {
           h_mm: h,
           name: `Room ${plan.rooms.length + 1}`,
           room_type: 'other',
-          source: 'user',
+          source: tracedSource(plan),
         });
       } else props.onHint('A room needs at least 600 mm each way.');
     }

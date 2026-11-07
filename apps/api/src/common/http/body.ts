@@ -20,16 +20,34 @@ export function requireJsonBody(req: Request, res: Response, next: NextFunction)
   next();
 }
 
+/**
+ * DS-002-A (D-DS-002): the two Plan Studio writes carry a whole plan scene, which the database
+ * allows up to 2 MB (`home_plan_versions_scene_ck`, migration 0039). They get 2 MB plus room for
+ * the envelope; every other route keeps 64 KB. `strict` stays on, and the `PlanScene` zod parse
+ * with `PlanLimits` still rejects oversize arrays.
+ */
+export const PLAN_JSON_BODY_LIMIT_BYTES = 2_200_000;
+
 const parseJson = express.json({ limit: JSON_BODY_LIMIT_BYTES, strict: true });
+const parsePlanJson = express.json({ limit: PLAN_JSON_BODY_LIMIT_BYTES, strict: true });
+
+/** `POST /api/v1/plans` and `PUT /api/v1/plans/:id` only (not `/plans/generate`, a brief). */
+export function isPlanWrite(method: string, path: string): boolean {
+  if (method === 'POST') return /^\/api\/v1\/plans\/?$/.test(path);
+  if (method === 'PUT') return /^\/api\/v1\/plans\/[^/]+\/?$/.test(path);
+  return false;
+}
 
 /** express.json with its failures mapped onto the error envelope instead of an HTML page. */
 export function jsonBodyParser(req: Request, res: Response, next: NextFunction): void {
-  parseJson(req, res, (err?: unknown) => {
+  const plan = isPlanWrite(req.method, req.path);
+  const parse = plan ? parsePlanJson : parseJson;
+  parse(req, res, (err?: unknown) => {
     if (!err) return next();
     const type = (err as { type?: string }).type;
     if (type === 'entity.too.large') {
       writeError(res, requestIdOf(req), 'PAYLOAD_TOO_LARGE', {
-        details: { max_bytes: JSON_BODY_LIMIT_BYTES },
+        details: { max_bytes: plan ? PLAN_JSON_BODY_LIMIT_BYTES : JSON_BODY_LIMIT_BYTES },
       });
     } else if (type === 'entity.parse.failed') {
       writeError(res, requestIdOf(req), 'MALFORMED_JSON');
