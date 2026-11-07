@@ -19,8 +19,24 @@ const OUT = process.env.PLAN_COST_OUT ?? 'test-results/plan-render-cost';
 const EVENTS = 60;
 const WARM = 10;
 const RUNS = 3;
-const SCENARIOS = ['hover_wall_tool', 'pan', 'zoom', 'drag_wall', 'drag_node'] as const;
-type Scenario = (typeof SCENARIOS)[number];
+// DS-028 adds two drags with a selection active: a two-wall set and a selected room.
+const ALL_SCENARIOS = [
+  'hover_wall_tool',
+  'pan',
+  'zoom',
+  'drag_wall',
+  'drag_node',
+  'drag_group',
+  'drag_room',
+] as const;
+type Scenario = (typeof ALL_SCENARIOS)[number];
+// PLAN_COST_SCENARIOS and PLAN_COST_SIZES (comma lists) run a subset.
+const SCENARIOS = ALL_SCENARIOS.filter(
+  (s) => !process.env.PLAN_COST_SCENARIOS || process.env.PLAN_COST_SCENARIOS.split(',').includes(s),
+);
+const SIZES = GRID_PLAN_SIZES.filter(
+  (n) => !process.env.PLAN_COST_SIZES || process.env.PLAN_COST_SIZES.split(',').includes(String(n)),
+);
 
 let renderMs = 0;
 const onRender = (_id: string, _phase: string, actual: number) => {
@@ -63,7 +79,9 @@ function measure(size: number, scenario: Scenario) {
   const cx = (Math.min(...xs) + Math.max(...xs)) / 2;
   const cy = (Math.min(...ys) + Math.max(...ys)) / 2;
   const d = mountEditor(`cost-${size}-${scenario}`, plan, onRender);
-  const wall = ['hover_wall_tool', 'pan', 'zoom'].includes(scenario) ? null : middleWall(d, cx, cy);
+  const wall = ['hover_wall_tool', 'pan', 'zoom', 'drag_room'].includes(scenario)
+    ? null
+    : middleWall(d, cx, cy);
   const ring = (i: number, r: number) => [
     cx + Math.cos((i / 20) * Math.PI * 2) * r,
     cy + Math.sin((i / 20) * Math.PI * 2) * r,
@@ -85,6 +103,28 @@ function measure(size: number, scenario: Scenario) {
     };
   } else if (scenario === 'zoom') {
     step = (i) => d.wheel(cx, cy, i % 8 < 4 ? -100 : 100);
+  } else if (scenario === 'drag_group') {
+    // Two walls selected (click, then Shift-click a neighbour), then drag the first.
+    d.key('v');
+    d.click(wall!.x, wall!.y, wall!.el);
+    const other = middleWall(d, wall!.x + 2_500, wall!.y + 2_500);
+    d.pointer('pointerdown', other.x, other.y, other.el, { shiftKey: true });
+    d.pointer('pointerup', other.x, other.y, other.el, { shiftKey: true });
+    d.pointer('pointerdown', wall!.x, wall!.y, wall!.el);
+    step = (i) => d.pointer('pointermove', wall!.x + (i % 10) * 60, wall!.y + (i % 10) * 60);
+  } else if (scenario === 'drag_room') {
+    d.key('v');
+    const room = d.host.querySelector('polygon[data-kind="room"]');
+    if (!room) throw new Error('The test plan has no room');
+    const pts = room
+      .getAttribute('points')!
+      .split(' ')
+      .map((p) => p.split(',').map(Number));
+    const rx = pts.reduce((a, p) => a + p[0]!, 0) / pts.length;
+    const ry = pts.reduce((a, p) => a + p[1]!, 0) / pts.length;
+    d.click(rx, ry, room);
+    d.pointer('pointerdown', rx, ry, room);
+    step = (i) => d.pointer('pointermove', rx + (i % 10) * 60, ry);
   } else if (scenario === 'drag_wall') {
     d.key('v');
     d.pointer('pointerdown', wall!.x, wall!.y, wall!.el);
@@ -130,7 +170,7 @@ afterEach(() => {
 
 it('measures the render cost per pointer event', { timeout: 20 * 60_000 }, () => {
   const results: Record<string, Record<string, unknown>> = {};
-  for (const size of GRID_PLAN_SIZES) {
+  for (const size of SIZES) {
     const per: Record<string, unknown> = {};
     for (const scenario of SCENARIOS) {
       const runs = Array.from({ length: RUNS }, () => measure(size, scenario));
@@ -151,7 +191,7 @@ it('measures the render cost per pointer event', { timeout: 20 * 60_000 }, () =>
     results[`walls_${size}`] = per;
   }
   const report = {
-    prompt: 'DS-027',
+    prompt: 'DS-027 (DS-028 adds drag_group and drag_room)',
     label: LABEL,
     measured_at: new Date().toISOString(),
     method:
@@ -171,5 +211,5 @@ it('measures the render cost per pointer event', { timeout: 20 * 60_000 }, () =>
   };
   mkdirSync(OUT, { recursive: true });
   writeFileSync(join(OUT, `cost-${LABEL}.json`), `${JSON.stringify(report, null, 2)}\n`);
-  expect(Object.keys(results)).toHaveLength(3);
+  expect(Object.keys(results)).toHaveLength(SIZES.length);
 });

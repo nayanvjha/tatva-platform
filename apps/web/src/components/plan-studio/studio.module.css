@@ -687,6 +687,76 @@
   cursor: move;
 }
 
+.nodeHit {
+  fill: transparent;
+  stroke: none;
+  cursor: move;
+}
+
+/* DS-028: box selection, alignment guides and live warnings. */
+.marquee {
+  fill: var(--tv-color-brand-subtle);
+  fill-opacity: 0.35;
+  stroke: var(--tv-color-brand);
+  stroke-width: 1;
+  stroke-dasharray: 6 4;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+
+.marqueeCrossing {
+  fill: var(--tv-color-brand-subtle);
+  fill-opacity: 0.2;
+  stroke: var(--tv-color-brand);
+  stroke-width: 1;
+  stroke-dasharray: 2 3;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+
+.guide {
+  stroke: var(--tv-color-info);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+
+.liveWarn {
+  pointer-events: none;
+}
+
+.liveWarnIcon {
+  fill: var(--tv-color-warn);
+}
+
+.liveWarnText {
+  fill: var(--tv-color-warn);
+  font-family: var(--tv-font-family-text);
+  font-weight: 600;
+  paint-order: stroke;
+  stroke: var(--tv-surface-card);
+  stroke-width: 3;
+  vector-effect: non-scaling-stroke;
+}
+
+.warnLine {
+  display: flex;
+  gap: var(--tv-space-8);
+  align-items: flex-start;
+  padding: var(--tv-space-8) var(--tv-space-12);
+  border-radius: var(--tv-radius-field);
+  border: var(--tv-border-width-hairline) solid var(--tv-color-warn);
+  background: var(--tv-status-warning-bg);
+  color: var(--tv-text-primary);
+  font-size: var(--tv-type-small-size);
+  box-shadow: var(--tv-shadow-soft);
+}
+
+.warnIcon {
+  flex: none;
+  color: var(--tv-color-warn);
+}
+
 .calPoint {
   fill: var(--tv-color-err);
   pointer-events: none;

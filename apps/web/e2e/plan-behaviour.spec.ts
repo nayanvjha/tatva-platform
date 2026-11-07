@@ -1,6 +1,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, type Page, test } from '@playwright/test';
+import type { PlanScene as Plan } from '@tatva/contracts';
 
 // DS-027 behaviour script in a real browser: draw a wall chain, close a room, add a door and a
 // window, drag a wall, stretch a room side, drag a corner, undo twice, redo once, measure, then
@@ -91,5 +92,130 @@ test.describe('Plan canvas behaviour (DS-027)', () => {
     writeFileSync(join(OUT, `plan-${LABEL}.json`), pretty);
     if (process.env.PLAN_BEHAVIOUR_EXPECT)
       expect(pretty).toBe(readFileSync(process.env.PLAN_BEHAVIOUR_EXPECT, 'utf8'));
+  });
+});
+
+// DS-028 selection script in a real browser: three rooms in a row, then box selection both ways,
+// Shift-click, group move, room drag, rotate, duplicate and delete, with undo after each. Every
+// step's plan (read from the device store) is compared with the engine's own result for the same
+// command, so the canvas and the engine must agree. Same switch as above:
+//   PLAN_STUDIO_E2E=on PLAN_BEHAVIOUR=1 pnpm --filter @tatva/web exec playwright test --project=plan-behaviour
+// The jsdom version runs on every check (src/components/plan-studio/canvas/selection.test.tsx).
+
+async function stored(page: Page): Promise<Plan> {
+  await page.waitForTimeout(800);
+  const json = await page.evaluate(
+    (id) => window.localStorage.getItem(`tatva.plans.plan.v1.${id}`),
+    ID,
+  );
+  expect(json).not.toBeNull();
+  return JSON.parse(json!) as Plan;
+}
+
+const shape = (p: Plan) => ({
+  nodes: p.nodes,
+  walls: p.walls,
+  openings: p.openings,
+  rooms: p.rooms,
+});
+
+test.describe('Plan selection and direct manipulation (DS-028)', () => {
+  test.skip(!process.env.PLAN_BEHAVIOUR, 'set PLAN_BEHAVIOUR=1 (and PLAN_STUDIO_E2E=on) to run');
+
+  test('each gesture gives the engine result and undoes in one step', async ({ page }) => {
+    const design = await import('@tatva/design');
+    await page.goto(`${BASE}/studio/plan?fixture=blank`, { waitUntil: 'load' });
+    await expect(page.getByText('Test plan', { exact: true })).toBeVisible();
+    const inspector = page.getByRole('complementary', { name: 'Inspector' });
+    // Three 3 by 4 m rooms with the Room box tool.
+    await page.keyboard.press('r');
+    for (const x of [0, 3_000, 6_000]) await drag(page, [x, 0], [x + 3_000, 4_000]);
+    await page.keyboard.press('v');
+    const p0 = await stored(page);
+    expect(p0.rooms).toHaveLength(3);
+    const wallAtX = (x: number) =>
+      p0.walls.find((w) =>
+        [w.a, w.b].every((id) => p0.nodes.find((n) => n.id === id)!.x_mm === x),
+      )!;
+    const roomNamed = (name: string) => p0.rooms.find((r) => r.name === name)!;
+    const undoTo = async (p: Plan) => {
+      await page.keyboard.press('Control+z');
+      expect(shape(await stored(page))).toEqual(shape(p));
+    };
+    const expectEngine = async (cmd: Parameters<typeof design.applyPlanCommand>[1]) => {
+      expect(shape(await stored(page))).toEqual(shape(design.applyPlanCommand(p0, cmd)));
+    };
+
+    // Box selection both ways.
+    await drag(page, [-500, -500], [3_200, 4_500]);
+    await expect(inspector).toContainText('1 room, 4 walls');
+    await drag(page, [3_500, 2_000], [2_500, 1_000]);
+    await expect(inspector).toContainText('2 rooms, 1 wall');
+
+    // Shift-click two walls and drag one: a group move.
+    await click(page, 3_000, 2_000);
+    const b = await at(page, 6_000, 2_000);
+    await page.keyboard.down('Shift');
+    await page.mouse.click(b.x, b.y);
+    await page.keyboard.up('Shift');
+    await expect(inspector).toContainText('2 walls');
+    await drag(page, [3_000, 2_000], [3_500, 2_000]);
+    const walls = [wallAtX(3_000), wallAtX(6_000)];
+    await expectEngine({
+      type: 'move_elements',
+      node_ids: p0.nodes
+        .filter((n) => walls.some((w) => w.a === n.id || w.b === n.id))
+        .map((n) => n.id),
+      dx_mm: 500,
+      dy_mm: 0,
+    });
+    await undoTo(p0);
+
+    // Drag a selected room between its neighbours.
+    const roomB = roomNamed('Room 2');
+    await click(page, 4_500, 2_000);
+    await drag(page, [4_500, 2_000], [5_000, 2_000]);
+    await expectEngine({ type: 'move_room', id: roomB.id, dx_mm: 500, dy_mm: 0 });
+    await undoTo(p0);
+
+    // Select everything and turn it a quarter right.
+    await drag(page, [-500, -500], [9_500, 4_500]);
+    await page.keyboard.press(']');
+    const all = design.selectionFromIds(
+      p0,
+      [...p0.rooms, ...p0.walls].map((x) => x.id),
+    );
+    await expectEngine(design.rotateSelectionCommand(p0, design.analysePlan(p0), all, 1)!);
+    await undoTo(p0);
+
+    // Duplicate room A.
+    await click(page, 1_500, 2_000);
+    await page.keyboard.press('Control+d');
+    await expectEngine(
+      design.duplicateSelectionCommand(
+        p0,
+        design.analysePlan(p0),
+        design.selectOne({ kind: 'room', id: roomNamed('Room 1').id }),
+      )!,
+    );
+    await undoTo(p0);
+
+    // Delete everything in one step.
+    await drag(page, [-500, -500], [9_500, 4_500]);
+    await page.keyboard.press('Delete');
+    expect((await stored(page)).walls).toEqual([]);
+    await undoTo(p0);
+
+    // Shift-drag no longer pans; Space-drag does.
+    const box = () => page.locator('svg[role="application"]').getAttribute('viewBox');
+    const before = await box();
+    await page.keyboard.down('Shift');
+    await drag(page, [-800, -800], [-300, -300]);
+    await page.keyboard.up('Shift');
+    expect(await box()).toBe(before);
+    await page.keyboard.down('Space');
+    await drag(page, [0, 0], [1_000, 0]);
+    await page.keyboard.up('Space');
+    expect(await box()).not.toBe(before);
   });
 });

@@ -10,10 +10,12 @@ import {
   parsePlanEdit,
   planQuantities,
   previewCommands,
+  selectionFromIds,
+  type SelectionSet,
+  singleItem,
 } from '@tatva/design';
 import { Check, Lock } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import type { Selection } from './Canvas2D';
 import { STATE_LABEL, STEP_LABEL, type Units } from './format';
 import { addVersion, deleteVersion, listVersions, type StoredVersion } from './store';
 import styles from './studio.module.css';
@@ -53,11 +55,11 @@ export function LeftPanel({
   analysis: PlanAnalysis;
   findings: PlanFinding[];
   ladder: LadderStep[];
-  selection: Selection;
+  selection: SelectionSet;
   units: Units;
   planId: string;
   run: (c: PlanCommand | PlanCommand[]) => void;
-  onSelect: (s: Selection) => void;
+  onSelect: (s: SelectionSet) => void;
   onRestore: (scene: PlanScene) => void;
 }) {
   const errors = findings.filter((f) => f.severity === 'error').length;
@@ -96,7 +98,7 @@ function Assistant({
   run,
 }: {
   plan: PlanScene;
-  selection: Selection;
+  selection: SelectionSet;
   run: (c: PlanCommand | PlanCommand[]) => void;
 }) {
   const [messages, setMessages] = useState<Message[]>([
@@ -111,7 +113,8 @@ function Assistant({
     preview: EditPreview;
     summary: string;
   } | null>(null);
-  const selectedRoom = selection?.kind === 'room' ? selection.id : null;
+  const one = singleItem(selection);
+  const selectedRoom = one?.kind === 'room' ? one.id : null;
 
   const send = (value: string) => {
     const t = value.trim();
@@ -244,14 +247,12 @@ function Checks({
   findings: PlanFinding[];
   plan: PlanScene;
   analysis: PlanAnalysis;
-  onSelect: (s: Selection) => void;
+  onSelect: (s: SelectionSet) => void;
 }) {
+  // A finding selects every element it names (DS-028).
   const select = (f: PlanFinding) => {
-    const id = f.element_ids[0];
-    if (!id) return;
-    if (plan.rooms.some((r) => r.id === id)) onSelect({ kind: 'room', id });
-    else if (plan.walls.some((w) => w.id === id)) onSelect({ kind: 'wall', id });
-    else if (plan.openings.some((o) => o.id === id)) onSelect({ kind: 'opening', id });
+    const s = selectionFromIds(plan, f.element_ids);
+    if (s.items.length) onSelect(s);
   };
   void analysis;
   const order = { error: 0, warning: 1, info: 2 } as const;

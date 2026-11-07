@@ -69,9 +69,9 @@ export interface StaticLayerProps {
   units: Units;
   warnRooms: Set<string>;
   underlayUrl: string | null;
-  selectedRoom: string | null;
-  selectedWall: string | null;
-  selectedOpening: string | null;
+  selectedRooms: ReadonlySet<string>;
+  selectedWalls: ReadonlySet<string>;
+  selectedOpenings: ReadonlySet<string>;
   fontMm: number;
 }
 
@@ -82,9 +82,9 @@ const PlanShapes = memo(function PlanShapes({
   units,
   warnRooms,
   underlayUrl,
-  selectedRoom,
-  selectedWall,
-  selectedOpening,
+  selectedRooms,
+  selectedWalls,
+  selectedOpenings,
 }: Omit<StaticLayerProps, 'fontMm'>) {
   useEffect(() => {
     canvasRenderCounts.shapes++;
@@ -123,21 +123,20 @@ const PlanShapes = memo(function PlanShapes({
             key={r.room.id}
             data-kind="room"
             data-id={r.room.id}
-            className={`${styles.room} ${selectedRoom === r.room.id ? styles.roomSelected : warnRooms.has(r.room.id) ? styles.roomWarn : ''}`}
+            className={`${styles.room} ${selectedRooms.has(r.room.id) ? styles.roomSelected : warnRooms.has(r.room.id) ? styles.roomWarn : ''}`}
             points={r.polygon.map((p) => `${p.x},${p.y}`).join(' ')}
           />
         ) : null,
       )}
       {bands.map((b) => {
         const w = wallById.get(b.wall_id) as PlanWall;
-        const cls =
-          selectedWall === w.id
-            ? styles.wallSelected
-            : w.length.source === 'extracted'
-              ? styles.wallExtracted
-              : w.length.source === 'ai_estimate'
-                ? styles.wallEstimated
-                : styles.wall;
+        const cls = selectedWalls.has(w.id)
+          ? styles.wallSelected
+          : w.length.source === 'extracted'
+            ? styles.wallExtracted
+            : w.length.source === 'ai_estimate'
+              ? styles.wallEstimated
+              : styles.wall;
         return b.pieces.map((piece, i) => (
           <polygon
             key={`${w.id}-${i}`}
@@ -155,7 +154,7 @@ const PlanShapes = memo(function PlanShapes({
         const g = o.wall;
         const a = pointAt(g, o.opening.offset_mm - o.opening.width_mm / 2);
         const c = pointAt(g, o.opening.offset_mm + o.opening.width_mm / 2);
-        const sel = selectedOpening === o.opening.id;
+        const sel = selectedOpenings.has(o.opening.id);
         const common = { 'data-kind': 'opening', 'data-id': o.opening.id } as const;
         let shape = null;
         if (o.opening.kind === 'window') {

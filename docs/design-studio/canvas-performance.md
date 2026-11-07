@@ -54,3 +54,43 @@ Render cost per pointer event, p95 in ms, median of 3 runs of 60 events, measure
 | 400 | drag corner | 359.0 | 13.8 |
 
 The 50-wall hover p95 is within the run-to-run spread (before 103 to 175, after 92 to 225; it is the first scenario of each run, so it also carries warm-up); its p50 fell from 59.9 to 38.5. Hover stays the costliest scenario because the live length hint re-renders the editor shell on every frame (D-DS-037).
+
+## Selecting and moving (DS-028)
+
+Decisions D-DS-038 to D-DS-044. Engine: `packages/design/src/plan/selection.ts` (the selection set and command builders), `manipulate.ts` (`move_elements`, `rotate_elements`, `duplicate_elements`, `move_room`), `guides.ts` (alignment guides). The selection is editor state, never saved in the plan.
+
+| To do this | Mouse | Keyboard or panel |
+|---|---|---|
+| Select one item | Click a wall, door, window or room | Pick a finding in Checks (selects every element it names) |
+| Add or remove an item | Shift-click (or Cmd or Ctrl-click) | |
+| Select an area | Drag across empty canvas: left to right picks what is wholly inside, right to left what it touches; Shift adds | |
+| Clear | Click empty canvas | Esc (pressed again: back to the Select tool) |
+| Move a set | Drag any selected item (two or more selected) | Arrow keys by the grid step, Shift plus arrow by ten steps; a held key is one undo step |
+| Move a room | Select the room, then drag inside it (rectangular rooms; neighbours give or take) | Arrow keys with the room selected; Stretch a side in the inspector |
+| Move one wall | Drag it (square to itself, as before) | Arrow keys; Length in the inspector |
+| Move a corner | Drag a round handle of the selected wall (24 px target) | Length in the inspector |
+| Rotate | | `[` left, `]` right; Rotate left and Rotate right in the inspector (quarter turns) |
+| Duplicate | | Ctrl or Cmd plus D; Duplicate in the inspector (lands to the right) |
+| Delete | | Delete or Backspace; Delete all in the inspector |
+| Pan | Space plus drag, middle button, or the Pan tool (H) | |
+| Snapping and guides off | Hold Alt while dragging | Snap checkbox in the bottom bar |
+| Undo any of these | | Ctrl or Cmd plus Z (each is one step) |
+
+While a move is dragged, the canvas checks the draft plan and shows what the move would break in the hud, and beside a room it would cut off from the entrance. The check runs every frame while it is quick (8 ms or less) and on a 120 ms pause otherwise (D-DS-042). With "Undo moves that cut off a room" ticked in the plan panel (stored on the device), such a move is undone on release with the reason.
+
+Refusals come from the engine and leave the plan unchanged, with the message in the toast: a wall under 100 mm, walls that would cross, a room turned inside out, a straight wall bent by a room drag, an opening that would no longer fit, and duplicates past the 400-wall floor limit.
+
+Scripts: `src/components/plan-studio/canvas/selection.test.tsx` runs every gesture through the real editor in jsdom and checks each plan against the engine's result; `e2e/plan-behaviour.spec.ts` has the same steps for a browser (`PLAN_BEHAVIOUR=1`). The DS-027 behaviour script (`canvas/behaviour.test.tsx`) still gives byte-identical plan JSON.
+
+### Drag cost with a selection (DS-028)
+
+The render-cost script gained two scenarios, `drag_group` (two walls selected, one dragged) and `drag_room` (a selected room dragged sideways), and `PLAN_COST_SIZES` and `PLAN_COST_SCENARIOS` to run a subset. Measured 8 Nov 2026 on the development M1 (Node 22, jsdom) while another worktree's full check was running, so noisy; 400 walls, p95 per pointer event in ms, median of 3 runs (raw runs in brackets):
+
+| Scenario | DS-027 after | DS-028 |
+|---|---|---|
+| drag wall | 17.6 | 8.96 (8.96, 19.78, 6.22) |
+| drag corner | 13.8 | 6.55 (12.70, 6.14, 6.55) |
+| drag a two-wall set | not measured | 14.31 (11.62, 21.83, 14.31) |
+| drag a room | not measured | 18.26 (28.01, 18.26, 10.50) |
+
+The first live check of a drag runs on the next frame; at 400 walls it takes far over the 8 ms budget, so the rest of that drag checks on a 120 ms pause (D-DS-042). That first check falls inside the script's 10 warm-up events, so it is not in these numbers.
