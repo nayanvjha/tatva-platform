@@ -5,7 +5,7 @@ import {
   PlanStatus,
   type PlanScene,
 } from '@tatva/contracts';
-import { DEFAULT_BRIEF, applyPlanCommand, createBlankPlan } from '@tatva/design';
+import { DEFAULT_BRIEF, applyPlanCommand, createBlankPlan, planLength } from '@tatva/design';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { conversationKit } from './conversations';
@@ -39,6 +39,49 @@ function room(): PlanScene {
     name: 'Bedroom',
     room_type: 'bedroom',
   });
+}
+
+/** A plan at the PS-1 limits (DS-002-A): 800 nodes in 20 rows of 40, 400 walls along the rows,
+ * 200 windows and 100 rooms. About 140 KB of JSON, over the 64 KB global body limit. */
+function atLimits(): PlanScene {
+  const p = createBlankPlan('Limits', { width_mm: 30_000, depth_mm: 20_000, source: 'user' });
+  const prov = planLength(600, 'user').provenance;
+  for (let i = 0; i < 800; i++)
+    p.nodes.push({ id: `n${i + 1}`, x_mm: (i % 40) * 600, y_mm: Math.floor(i / 40) * 1_000 });
+  let w = 0;
+  for (let i = 0; i < 800 && w < 400; i++) {
+    if (i % 40 === 39) continue;
+    w++;
+    p.walls.push({
+      id: `w${w}`,
+      a: `n${i + 1}`,
+      b: `n${i + 2}`,
+      thickness_mm: 115,
+      kind: 'interior',
+      length: prov,
+    });
+  }
+  for (let i = 0; i < 200; i++)
+    p.openings.push({
+      id: `o${i + 1}`,
+      wall_id: `w${i + 1}`,
+      kind: 'window',
+      offset_mm: 300,
+      width_mm: 300,
+      height_mm: 600,
+      sill_mm: 900,
+      swing: 'none',
+      side: 1,
+      provenance: prov,
+    });
+  for (let i = 0; i < 100; i++)
+    p.rooms.push({
+      id: `r${i + 1}`,
+      name: `Room ${i + 1}`,
+      type: 'other',
+      anchor: { x_mm: i * 100 + 50, y_mm: 500 },
+    });
+  return p;
 }
 
 beforeAll(async () => {
@@ -169,5 +212,40 @@ describe('plan studio API', () => {
     );
     expect(refused.variants).toEqual([]);
     expect(refused.refused).toMatch(/need|small/);
+  });
+  it('7. saves a plan at the PS-1 limits; the 2.2 MB limit is for plan writes only (DS-002-A)', async () => {
+    const scene = atLimits();
+    expect(JSON.stringify({ scene }).length).toBeGreaterThan(64 * 1024);
+    const created = PlanDetail.parse(
+      (await request(server()).post(BASE).set(bearer(ho.token)).send({ scene }).expect(201)).body,
+    );
+    expect(created.scene.walls).toHaveLength(400);
+    const saved = await request(server())
+      .put(`${BASE}/${created.id}`)
+      .set(bearer(ho.token))
+      .send({ base_version: 1, scene: { ...created.scene, name: 'Limits, option 2' } });
+    expect(saved.status).toBe(200);
+    await request(server()).delete(`${BASE}/${created.id}`).set(bearer(ho.token)).expect(204);
+
+    // Over 2.2 MB on a plan route: 413 with the standard envelope.
+    const huge = await request(server())
+      .put(`${BASE}/${created.id}`)
+      .set(bearer(ho.token))
+      .set('content-type', 'application/json')
+      .send(JSON.stringify({ base_version: 2, scene: { pad: 'x'.repeat(2_300_000) } }));
+    expect(huge.status).toBe(413);
+    expect(huge.body.error.code).toBe('PAYLOAD_TOO_LARGE');
+    expect(huge.body.error.details.max_bytes).toBe(2_200_000);
+
+    // Every other route keeps 64 KB, including the plan brief route.
+    for (const path of ['/api/v1/boards', `${BASE}/generate`]) {
+      const other = await request(server())
+        .post(path)
+        .set(bearer(ho.token))
+        .set('content-type', 'application/json')
+        .send(JSON.stringify({ pad: 'x'.repeat(100 * 1024) }));
+      expect(other.status, path).toBe(413);
+      expect(other.body.error.details.max_bytes, path).toBe(64 * 1024);
+    }
   });
 });
