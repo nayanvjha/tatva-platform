@@ -10,6 +10,9 @@ import {
   roomOutline,
   upgradeScene,
 } from './outline';
+import { furnitureBlocks } from './dxf/furniture';
+import { standardLayers } from './dxf/layers';
+import { dimension, dxfDocument, type DxfWriter } from './dxf/writer';
 import { RULES_VERSION } from './rules';
 import { ENGINE } from './validate';
 
@@ -17,6 +20,9 @@ import { ENGINE } from './validate';
  * Plan drawing export (TB-10, D-TB-90): ASCII DXF R12 (AC1009) written here in TypeScript, so no
  * new runtime (the ezdxf named in 27/15 is Python, and the worker is Node). Millimetres. Only LINE
  * and TEXT entities, on seven layers, so the file opens in free viewers such as LibreCAD and QCAD.
+ * DS-062: written through the shared writer in `./dxf/writer.ts` with the layer standard in
+ * `./dxf/layers.ts`; the bytes are frozen by `./dxf/room-golden.test.ts`. The option
+ * `{ furniture: 'blocks' }` writes furniture as BLOCK and INSERT entities instead of lines.
  * Every size in the file comes from the scene; a size whose measurement is estimated is written
  * with " est.". The output is a pure function of the scene: no timestamps, no handles, no random
  * ids, so the same scene always gives the same bytes.
@@ -42,7 +48,6 @@ const TEXT_MM = 100;
 const NOTE_TEXT_MM = 150;
 const DIM_OFFSET_MM = 300;
 const OUTER_DIM_OFFSET_MM = 700;
-const TICK_MM = 75;
 const JAMB_MM = 120;
 const SERVICE_MARK_MM = 75;
 
@@ -70,59 +75,6 @@ export function sceneMeasurements(input: DesignSceneAny): Measurement[] {
 /** How many measurements in the scene are estimated (what the export marks " est."). */
 export function estimatedMeasurementCount(scene: DesignSceneAny): number {
   return sceneMeasurements(scene).filter(isEstimated).length;
-}
-
-/** Numbers as DXF text: at most three decimals, no exponent, no negative zero. */
-function num(n: number): string {
-  const r = Math.round(n * 1000) / 1000;
-  return (Object.is(r, -0) ? 0 : r).toString();
-}
-
-/** DXF R12 text is plain ASCII on one line. */
-function ascii(s: string): string {
-  return s.replace(/[\r\n]+/g, ' ').replace(/[^\x20-\x7E]/g, '?');
-}
-
-class DxfWriter {
-  private readonly out: string[] = [];
-  pair(code: number, value: string | number) {
-    this.out.push(String(code), typeof value === 'number' ? num(value) : value);
-  }
-  line(layer: DxfLayer, a: Point, b: Point, linetype?: string) {
-    this.pair(0, 'LINE');
-    this.pair(8, layer);
-    if (linetype) this.pair(6, linetype);
-    this.pair(10, a.x);
-    this.pair(20, a.y);
-    this.pair(30, 0);
-    this.pair(11, b.x);
-    this.pair(21, b.y);
-    this.pair(31, 0);
-  }
-  polygon(layer: DxfLayer, poly: Polygon, linetype?: string) {
-    poly.forEach((a, i) => this.line(layer, a, poly[(i + 1) % poly.length]!, linetype));
-  }
-  /** Text centred on `at` (horizontal 1, vertical 2, alignment point in 11 and 21), or with its
-   * baseline starting at `at` when `centred` is false. */
-  text(layer: DxfLayer, at: Point, value: string, height = TEXT_MM, rotation = 0, centred = true) {
-    this.pair(0, 'TEXT');
-    this.pair(8, layer);
-    this.pair(10, at.x);
-    this.pair(20, at.y);
-    this.pair(30, 0);
-    this.pair(40, height);
-    this.pair(1, ascii(value));
-    if (rotation) this.pair(50, rotation);
-    if (!centred) return;
-    this.pair(72, 1);
-    this.pair(11, at.x);
-    this.pair(21, at.y);
-    this.pair(31, 0);
-    this.pair(73, 2);
-  }
-  toString() {
-    return `${this.out.join('\n')}\n`;
-  }
 }
 
 const CORNERS_OF_WALL: Record<'north' | 'south' | 'east' | 'west', [RoomCorner, RoomCorner]> = {
@@ -186,8 +138,14 @@ export function outlineSegments(input: DesignSceneAny): OutlineSegment[] {
   });
 }
 
+export interface SceneToDxfOptions {
+  /** `lines` (the default, TB-10's bytes): each object's footprint as four lines. `blocks`: one
+   * BLOCK per kind and footprint and one INSERT per object (DS-062, D-DS-215). */
+  furniture?: 'lines' | 'blocks';
+}
+
 /** The plan as an R12 DXF drawing in millimetres (D-TB-90). v1 scenes are upgraded first. */
-export function sceneToDxf(input: DesignSceneAny): string {
+export function sceneToDxf(input: DesignSceneAny, options: SceneToDxfOptions = {}): string {
   const scene = upgradeScene(input);
   const { room } = scene;
   const W = room.width.value_mm;
@@ -195,62 +153,48 @@ export function sceneToDxf(input: DesignSceneAny): string {
   // Plan y runs south, DXF y runs up: flip about the room depth (see the file comment).
   const P = (pt: Point): Point => ({ x: pt.x, y: D - pt.y });
   const poly = (pl: Polygon): Polygon => pl.map(P);
-  const w = new DxfWriter();
+  const furniture =
+    options.furniture === 'blocks'
+      ? furnitureBlocks(
+          scene.objects.map((o) => ({
+            id: o.id,
+            kind: o.catalog_id || o.category,
+            label: o.label,
+            x_mm: o.x_mm,
+            y_mm: o.y_mm,
+            rotation_deg: o.rotation_deg,
+            width_mm: o.width_mm,
+            depth_mm: o.depth_mm,
+          })),
+          P,
+          TEXT_MM,
+        )
+      : null;
 
   // HEADER: the version only, plus the drawing extents. R12 has no units variable ($INSUNITS
-  // arrived in R2000), so the units are stated in a NOTES text instead.
-  w.pair(0, 'SECTION');
-  w.pair(2, 'HEADER');
-  w.pair(9, '$ACADVER');
-  w.pair(1, 'AC1009');
-  w.pair(9, '$EXTMIN');
-  w.pair(10, -OUTER_DIM_OFFSET_MM - 500);
-  w.pair(20, -OUTER_DIM_OFFSET_MM - 1_000);
-  w.pair(30, 0);
-  w.pair(9, '$EXTMAX');
-  w.pair(10, W + OUTER_DIM_OFFSET_MM + 500);
-  w.pair(20, D + OUTER_DIM_OFFSET_MM + 500);
-  w.pair(30, 0);
-  w.pair(0, 'ENDSEC');
+  // arrived in R2000), so the units are stated in a NOTES text instead. TABLES: line types
+  // (continuous, and dashed for beams overhead), then the seven room layers.
+  return dxfDocument({
+    extents: {
+      min: { x: -OUTER_DIM_OFFSET_MM - 500, y: -OUTER_DIM_OFFSET_MM - 1_000 },
+      max: { x: W + OUTER_DIM_OFFSET_MM + 500, y: D + OUTER_DIM_OFFSET_MM + 500 },
+    },
+    layers: standardLayers(DXF_LAYERS.map((l) => l.name)),
+    blocks: furniture?.blocks,
+    entities: (w) => roomEntities(w, scene, P, poly, furniture?.draw ?? null),
+  });
+}
 
-  // TABLES: line types (continuous, and dashed for beams overhead), then the layers.
-  w.pair(0, 'SECTION');
-  w.pair(2, 'TABLES');
-  w.pair(0, 'TABLE');
-  w.pair(2, 'LTYPE');
-  w.pair(70, 2);
-  w.pair(0, 'LTYPE');
-  w.pair(2, 'CONTINUOUS');
-  w.pair(70, 0);
-  w.pair(3, 'Solid line');
-  w.pair(72, 65);
-  w.pair(73, 0);
-  w.pair(40, 0);
-  w.pair(0, 'LTYPE');
-  w.pair(2, 'DASHED');
-  w.pair(70, 0);
-  w.pair(3, 'Dashed, overhead');
-  w.pair(72, 65);
-  w.pair(73, 2);
-  w.pair(40, 150);
-  w.pair(49, 100);
-  w.pair(49, -50);
-  w.pair(0, 'ENDTAB');
-  w.pair(0, 'TABLE');
-  w.pair(2, 'LAYER');
-  w.pair(70, DXF_LAYERS.length);
-  for (const layer of DXF_LAYERS) {
-    w.pair(0, 'LAYER');
-    w.pair(2, layer.name);
-    w.pair(70, 0);
-    w.pair(62, layer.color);
-    w.pair(6, 'CONTINUOUS');
-  }
-  w.pair(0, 'ENDTAB');
-  w.pair(0, 'ENDSEC');
-
-  w.pair(0, 'SECTION');
-  w.pair(2, 'ENTITIES');
+function roomEntities(
+  w: DxfWriter,
+  scene: DesignSceneV2,
+  P: (pt: Point) => Point,
+  poly: (pl: Polygon) => Polygon,
+  furnitureBlocksDraw: ((w: DxfWriter) => void) | null,
+) {
+  const { room } = scene;
+  const W = room.width.value_mm;
+  const D = room.depth.value_mm;
 
   // WALLS: the inner wall faces along the outline, so notches show.
   const segments = outlineSegments(scene);
@@ -328,23 +272,20 @@ export function sceneToDxf(input: DesignSceneAny): string {
     );
   }
 
-  // FURNITURE: every object's footprint, with its name at its centre.
-  for (const o of scene.objects) {
-    w.polygon('FURNITURE', poly(footprint(o)));
-    w.text('FURNITURE', P({ x: o.x_mm, y: o.y_mm }), o.label);
-  }
+  // FURNITURE: every object's footprint, with its name at its centre (or, with the blocks
+  // option, one INSERT per object and its name).
+  if (furnitureBlocksDraw) furnitureBlocksDraw(w);
+  else
+    for (const o of scene.objects) {
+      w.polygon('FURNITURE', poly(footprint(o)));
+      w.text('FURNITURE', P({ x: o.x_mm, y: o.y_mm }), o.label);
+    }
 
   // DIMS: overall width and depth outside the plan, then each outline edge just outside it.
-  const dim = (a: Point, b: Point, value: string, vertical: boolean) => {
-    w.line('DIMS', a, b);
-    const tick = vertical ? { x: TICK_MM, y: 0 } : { x: 0, y: TICK_MM };
-    for (const e of [a, b]) {
-      w.line('DIMS', { x: e.x - tick.x, y: e.y - tick.y }, { x: e.x + tick.x, y: e.y + tick.y });
-    }
-    const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
-    const off = vertical ? { x: -TEXT_MM, y: 0 } : { x: 0, y: TEXT_MM };
-    w.text('DIMS', { x: mid.x + off.x, y: mid.y + off.y }, value, TEXT_MM, vertical ? 90 : 0);
-  };
+  // TB-10 passed "vertical" itself; the shared `dimension` reads it from the line, and every
+  // line here is horizontal or vertical, so the bytes are the same.
+  const dim = (a: Point, b: Point, value: string, _vertical: boolean) =>
+    dimension(w, a, b, value, TEXT_MM);
   dim(
     { x: 0, y: D + OUTER_DIM_OFFSET_MM },
     { x: W, y: D + OUTER_DIM_OFFSET_MM },
@@ -389,8 +330,4 @@ export function sceneToDxf(input: DesignSceneAny): string {
     0,
     false,
   );
-
-  w.pair(0, 'ENDSEC');
-  w.pair(0, 'EOF');
-  return w.toString();
 }
