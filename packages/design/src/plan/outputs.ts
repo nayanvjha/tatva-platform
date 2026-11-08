@@ -12,7 +12,10 @@ import {
 import { columnPolygon } from './columns';
 import { type WallFace, wallFaces } from './faces';
 import { BUILT_UP_DEFINITION, RERA_CARPET_CITATION, WALL_TYPES } from './india';
-import { levelView, levelWallHeight, stateOfSource } from './model';
+import { levelsByElevation } from './levels';
+import { levelView, levelWallHeight, planLevel, stateOfSource } from './model';
+import { stairGeometry, stairsStartingOn } from './stairs';
+import { levelVoids } from './voids';
 
 /**
  * Everything derived from the plan for people to take away (spec §6): quantities with the
@@ -224,6 +227,44 @@ export function planQuantities(
       unavailable: null,
     },
   ];
+  // DS-015: stair lines for the stairs that start on this level (counts and footprint, no rates).
+  const stairs = stairsStartingOn(scene, planLevel(scene, levelId).id);
+  if (stairs.length) {
+    const geoms = stairs.map((st) => stairGeometry(st, scene.levels));
+    const stairState = weakestState(stairs.map((st) => stateOfSource(st.width.provenance.source)));
+    lines.push(
+      {
+        id: 'stair_flights',
+        item: 'Stair flights',
+        quantity: geoms.reduce((n, g) => n + g.flights.length, 0),
+        unit: 'nos',
+        formula: `${stairs.length} stair${stairs.length === 1 ? '' : 's'} going up from this floor`,
+        depends_on_state: null,
+        definition: null,
+        unavailable: null,
+      },
+      {
+        id: 'stair_risers',
+        item: 'Stair risers',
+        quantity: stairs.reduce((n, st) => n + st.risers, 0),
+        unit: 'nos',
+        formula: 'Count',
+        depends_on_state: null,
+        definition: null,
+        unavailable: null,
+      },
+      {
+        id: 'stair_area',
+        item: 'Stair footprint',
+        quantity: m2(geoms.reduce((n, g) => n + g.footprint_area_mm2, 0)),
+        unit: 'm²',
+        formula: 'Flights and landings on plan',
+        depends_on_state: stairState,
+        definition: 'The area the stair covers on plan, landings included',
+        unavailable: null,
+      },
+    );
+  }
   for (const r of rooms) {
     // DS-014: exact when the room is closed, its outline was built and no wall is an AI estimate.
     const estimated = (an.faces[r.face!]?.ring_walls ?? []).some(
@@ -236,15 +277,60 @@ export function planQuantities(
       quantity: m2(r.net_area_mm2),
       unit: 'm²',
       formula:
-        r.column_area_mm2 > 0 || r.stub_area_mm2 > 0
-          ? 'Inside the wall faces, less columns and free wall pieces'
-          : 'Inside the wall faces',
+        r.void_area_mm2 > 0
+          ? 'Inside the wall faces, less columns, free wall pieces and floor openings'
+          : r.column_area_mm2 > 0 || r.stub_area_mm2 > 0
+            ? 'Inside the wall faces, less columns and free wall pieces'
+            : 'Inside the wall faces',
       depends_on_state: wallState,
       definition: 'Floor area inside the walls',
       unavailable: null,
     });
   }
   return lines;
+}
+
+/**
+ * DS-015 (sub-task 11): the whole home's quantities, each level's lines added up by id in level
+ * order (lowest first). Room floor lines keep one line per room, named with its floor. A line a
+ * floor cannot give (no closed outer wall) is still summed over the floors that can, and says
+ * which floors are missing.
+ */
+export function planQuantitiesWholeHome(scene: PlanScene): PlanQuantity[] {
+  const levels = levelsByElevation(scene);
+  const multi = levels.length > 1;
+  const out: PlanQuantity[] = [];
+  const byId = new Map<string, { line: PlanQuantity; floors: number; missing: string[] }>();
+  for (const level of levels) {
+    for (const line of planQuantities(scene, undefined, level.id)) {
+      const room = line.id.startsWith('floor_');
+      const item = room && multi ? `${level.name}, ${line.item}` : line.item;
+      const got = byId.get(line.id);
+      if (!got) {
+        const copy = { ...line, item };
+        byId.set(line.id, {
+          line: copy,
+          floors: 1,
+          missing: line.unavailable ? [level.name] : [],
+        });
+        out.push(copy);
+        continue;
+      }
+      got.floors += 1;
+      got.line.quantity = Math.round((got.line.quantity + line.quantity) * 100) / 100;
+      got.line.depends_on_state = weakestState(
+        [got.line.depends_on_state, line.depends_on_state].filter(Boolean) as MeasurementState[],
+      );
+      if (line.unavailable) got.missing.push(level.name);
+    }
+  }
+  for (const { line, floors, missing } of byId.values()) {
+    if (floors > 1) line.formula = `Sum over ${floors} floors: ${line.formula}`;
+    if (missing.length && multi)
+      line.unavailable =
+        missing.length === floors ? line.unavailable : `Not counted on: ${missing.join(', ')}`;
+  }
+  return out;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -387,6 +473,8 @@ export function planSvg(
     parts.push(
       `<polygon class="column" points="${pts(columnPolygon(c))}" fill="${WALL_TYPES.exterior.fill}"/>`,
     );
+  // DS-015: floor openings and stairs on this level (none on a single-level PS-1 plan).
+  parts.push(...stairAndVoidSvg(scene, planLevel(scene, options.levelId).id));
   for (const o of an.openings) {
     if (!o.wall || !o.centre) continue;
     const g = o.wall;
@@ -451,7 +539,7 @@ export function planSvg(
   if (options.title) {
     const y = b.maxY + 300;
     parts.push(
-      `<text x="${b.minX + 300}" y="${y + 300}" font-size="320" fill="#1E1D1A">${esc(plan.name)}</text>`,
+      `<text x="${b.minX + 300}" y="${y + 300}" font-size="320" fill="#1E1D1A">${esc(scene.levels.length > 1 ? `${plan.name}: ${planLevel(scene, options.levelId).name}` : plan.name)}</text>`,
     );
     const facing = plan.facing ? `Entrance faces ${plan.facing}` : 'Orientation not given';
     parts.push(
@@ -460,6 +548,61 @@ export function planSvg(
   }
   parts.push('</svg>');
   return parts.join('');
+}
+
+/**
+ * DS-015: the plan symbols for one level, in the house drawing style: a floor opening as a dashed
+ * outline with a cross; a stair going up from this level with its treads, walking line, arrow and
+ * a cut line across the first flight ("UP"); a stair arriving from below drawn dashed ("DN").
+ */
+export function stairAndVoidSvg(scene: PlanScene, levelId: string): string[] {
+  if (!scene.stairs.length && !scene.voids.length) return [];
+  const out: string[] = [];
+  const f = (v: number) => Math.round(v * 10) / 10;
+  const pts = (poly: Point[]) => poly.map((p) => `${f(p.x)},${f(p.y)}`).join(' ');
+  for (const v of levelVoids(scene, levelId)) {
+    const poly = v.outline.map((p) => ({ x: p.x_mm, y: p.y_mm }));
+    out.push(
+      `<polygon class="void" points="${pts(poly)}" fill="none" stroke="#5C5A54" stroke-width="15" stroke-dasharray="80 60"/>`,
+    );
+    if (poly.length >= 4)
+      out.push(
+        `<line class="void" x1="${f(poly[0]!.x)}" y1="${f(poly[0]!.y)}" x2="${f(poly[2]!.x)}" y2="${f(poly[2]!.y)}" stroke="#5C5A54" stroke-width="10"/>`,
+      );
+  }
+  for (const s of scene.stairs) {
+    if (s.kind === 'spiral') continue;
+    const up = s.from_level_id === levelId;
+    const down = s.to_level_id === levelId;
+    if (!up && !down) continue;
+    const g = stairGeometry(s, scene.levels);
+    const dash = up ? '' : ' stroke-dasharray="60 40"';
+    out.push(
+      `<polygon class="stair" points="${pts(g.footprint)}" fill="#FCFAF7" stroke="#1E1D1A" stroke-width="20"${dash}/>`,
+    );
+    for (const fl of g.flights)
+      for (const [a, b] of fl.riser_lines)
+        out.push(
+          `<line class="stair-riser" x1="${f(a.x)}" y1="${f(a.y)}" x2="${f(b.x)}" y2="${f(b.y)}" stroke="#5C5A54" stroke-width="10"${dash}/>`,
+        );
+    if (up) {
+      out.push(
+        `<polyline class="stair-walk" points="${pts(g.walking_line)}" fill="none" stroke="#1E1D1A" stroke-width="12"/>`,
+      );
+      const a = g.arrow;
+      out.push(
+        `<polygon class="stair-arrow" points="${pts([a.tip, a.left, a.right])}" fill="#1E1D1A"/>`,
+      );
+      out.push(
+        `<line class="stair-cut" x1="${f(g.cut[0].x)}" y1="${f(g.cut[0].y)}" x2="${f(g.cut[1].x)}" y2="${f(g.cut[1].y)}" stroke="#1E1D1A" stroke-width="20"/>`,
+      );
+    }
+    const label = g.walking_line[0]!;
+    out.push(
+      `<text class="stair-label" x="${f(label.x)}" y="${f(label.y)}" font-size="180" text-anchor="middle" fill="#1E1D1A">${up ? 'UP' : 'DN'}</text>`,
+    );
+  }
+  return out;
 }
 
 /** DXF (R12 ASCII): layers WALLS, OPENINGS, ROOMS, TEXT; units mm ($INSUNITS 4). Lines only. */
