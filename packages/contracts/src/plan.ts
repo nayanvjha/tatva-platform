@@ -371,6 +371,205 @@ export const PlanPlot = z
   });
 export type PlanPlot = z.infer<typeof PlanPlot>;
 
+// ---------------------------------------------------------------------------------------------
+// The plot site (DS-018, contracts 0.62.0, D-DS-145). Additive: `PlanScene.site` is optional, so
+// every `plan-2` document written before 0.62.0 parses and saves unchanged. The PS-1 `plot`
+// rectangle (and its unused `outline`, `road_sides` and `rule_set_id` fields from DS-006) stays
+// for plans without a site; `siteFromPlot` in the engine turns a rectangle into a site only when
+// the person confirms. True north is the plan's `north` (DS-006); the site never stores its own.
+
+/** Up to 12 corners (Tatva limit, labelled, D-DS-145). */
+export const PLAN_SITE_MAX_VERTICES = 12;
+/** Bounds on the numbers a person types for "your numbers" rule sets (Tatva bounds, labelled,
+ * D-DS-149): setbacks 0 to 50 m, coverage 0 to 100 per cent, FAR 0 to 10, height up to 100 m,
+ * floors 1 to 20, road width 1 to 100 m. */
+export const PlanSiteBounds = {
+  setback_mm: [0, 50_000],
+  coverage_pct: [0, 100],
+  far: [0, 10],
+  height_mm: [1_000, 100_000],
+  floors: [1, 20],
+  road_width_mm: [1_000, 100_000],
+  edge_mm: 100,
+} as const;
+
+/** How an edge is treated for setbacks: front (on a road), rear (opposite the main road) or side. */
+export const PlanSiteEdgeClass = z.enum(['front', 'rear', 'side']);
+export type PlanSiteEdgeClass = z.infer<typeof PlanSiteEdgeClass>;
+
+/** Edge i runs from corner i to corner i + 1 (the last back to the first). */
+export const PlanSiteEdge = z
+  .object({
+    /** Where the edge's length came from (typed: `user`; surveyed later: `sensor`). */
+    length: Provenance,
+    /** The person's choice of class; null: worked out by the engine (`auto`). */
+    class_override: PlanSiteEdgeClass.nullable(),
+  })
+  .strict();
+export type PlanSiteEdge = z.infer<typeof PlanSiteEdge>;
+
+const siteEdgeIndex = z
+  .number()
+  .int()
+  .min(0)
+  .max(PLAN_SITE_MAX_VERTICES - 1);
+
+export const PlanRoadEdge = z
+  .object({
+    edge_index: siteEdgeIndex,
+    road_width_mm: z
+      .object({
+        value_mm: mm.min(PlanSiteBounds.road_width_mm[0]).max(PlanSiteBounds.road_width_mm[1]),
+        provenance: Provenance,
+      })
+      .strict(),
+  })
+  .strict();
+export type PlanRoadEdge = z.infer<typeof PlanRoadEdge>;
+
+const setbackMm = mm.min(PlanSiteBounds.setback_mm[0]).max(PlanSiteBounds.setback_mm[1]);
+const siteSetbacks = z.object({ front: setbackMm, rear: setbackMm, side: setbackMm }).strict();
+
+/**
+ * The rules a plot is screened against (D-DS-147):
+ * - `city`: a verified city rule set shipped in the engine, by id and version. None exists yet
+ *   (SD-03 is not decided); the engine says so and skips the checks.
+ * - `national`: the national guidance layer (Model Building Bye-Laws 2016) for coverage, FAR and
+ *   height by plot area, with setbacks the person types (no national setback row is verified).
+ * - `custom`: every number typed by the person ("your numbers"); null means no limit given.
+ */
+export const PlanSiteRuleSet = z.discriminatedUnion('kind', [
+  z
+    .object({
+      kind: z.literal('city'),
+      id: z.string().regex(/^[a-z0-9_.-]{1,60}$/),
+      version: z.string().regex(/^[a-z0-9_.-]{1,60}$/),
+    })
+    .strict(),
+  z
+    .object({
+      kind: z.literal('national'),
+      id: z.string().regex(/^[a-z0-9_.-]{1,60}$/),
+      version: z.string().regex(/^[a-z0-9_.-]{1,60}$/),
+      setbacks_mm: siteSetbacks,
+    })
+    .strict(),
+  z
+    .object({
+      kind: z.literal('custom'),
+      setbacks_mm: siteSetbacks,
+      ground_coverage_pct: z
+        .number()
+        .min(PlanSiteBounds.coverage_pct[0])
+        .max(PlanSiteBounds.coverage_pct[1])
+        .nullable(),
+      far: z.number().min(PlanSiteBounds.far[0]).max(PlanSiteBounds.far[1]).nullable(),
+      max_height_mm: mm
+        .min(PlanSiteBounds.height_mm[0])
+        .max(PlanSiteBounds.height_mm[1])
+        .nullable(),
+      max_floors: z
+        .number()
+        .int()
+        .min(PlanSiteBounds.floors[0])
+        .max(PlanSiteBounds.floors[1])
+        .nullable(),
+    })
+    .strict(),
+]);
+export type PlanSiteRuleSet = z.infer<typeof PlanSiteRuleSet>;
+
+type XY = { x_mm: number; y_mm: number };
+const cross3 = (a: XY, b: XY, c: XY) =>
+  (b.x_mm - a.x_mm) * (c.y_mm - a.y_mm) - (b.y_mm - a.y_mm) * (c.x_mm - a.x_mm);
+const onSeg = (a: XY, b: XY, p: XY) =>
+  Math.min(a.x_mm, b.x_mm) <= p.x_mm &&
+  p.x_mm <= Math.max(a.x_mm, b.x_mm) &&
+  Math.min(a.y_mm, b.y_mm) <= p.y_mm &&
+  p.y_mm <= Math.max(a.y_mm, b.y_mm);
+function segmentsTouch(a: XY, b: XY, c: XY, d: XY): boolean {
+  const d1 = cross3(c, d, a);
+  const d2 = cross3(c, d, b);
+  const d3 = cross3(a, b, c);
+  const d4 = cross3(a, b, d);
+  if (((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) && ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0)))
+    return true;
+  return (
+    (d1 === 0 && onSeg(c, d, a)) ||
+    (d2 === 0 && onSeg(c, d, b)) ||
+    (d3 === 0 && onSeg(a, b, c)) ||
+    (d4 === 0 && onSeg(a, b, d))
+  );
+}
+
+/** Twice the signed (shoelace) area of a ring in plan numbers. */
+export function ringArea2(ring: readonly XY[]): number {
+  let s = 0;
+  for (let i = 0; i < ring.length; i++) {
+    const a = ring[i]!;
+    const b = ring[(i + 1) % ring.length]!;
+    s += a.x_mm * b.y_mm - b.x_mm * a.y_mm;
+  }
+  return s;
+}
+
+/** True when no two non-neighbouring edges of the ring touch and no corner repeats. */
+export function isSimpleRing(ring: readonly XY[]): boolean {
+  const n = ring.length;
+  if (n < 3) return false;
+  for (let i = 0; i < n; i++)
+    for (let j = i + 1; j < n; j++) {
+      const adjacent = j === i + 1 || (i === 0 && j === n - 1);
+      if (adjacent) continue;
+      if (segmentsTouch(ring[i]!, ring[(i + 1) % n]!, ring[j]!, ring[(j + 1) % n]!)) return false;
+    }
+  return true;
+}
+
+/**
+ * The plot site (DS-018). `plot` is a closed simple polygon of 3 to 12 corners in integer mm, in
+ * the plan's own numbers (x right, y down the sheet), stored with a positive shoelace area
+ * ("anticlockwise" in the plan's x and y numbers, which looks clockwise on screen because y runs
+ * down; D-DS-145). `edges[i]` describes the edge from corner i to corner i + 1.
+ */
+export const PlanSite = z
+  .object({
+    plot: z.array(planPoint).min(3).max(PLAN_SITE_MAX_VERTICES),
+    edges: z.array(PlanSiteEdge).min(3).max(PLAN_SITE_MAX_VERTICES),
+    /** Zero roads is allowed; the screen and PL-SITE-05 say so. */
+    road_edges: z.array(PlanRoadEdge).max(PLAN_SITE_MAX_VERTICES),
+    /** The edge with the main entrance; null: not set. */
+    entrance_edge: siteEdgeIndex.nullable(),
+    rule_set: PlanSiteRuleSet.nullable(),
+  })
+  .strict()
+  .superRefine((site, ctx) => {
+    const issue = (message: string, path: (string | number)[]) =>
+      ctx.addIssue({ code: 'custom', message, path });
+    const n = site.plot.length;
+    if (site.edges.length !== n) issue('The plot needs one edge entry per corner', ['edges']);
+    for (let i = 0; i < n; i++) {
+      const a = site.plot[i]!;
+      const b = site.plot[(i + 1) % n]!;
+      if (Math.hypot(b.x_mm - a.x_mm, b.y_mm - a.y_mm) < PlanSiteBounds.edge_mm)
+        issue(`Plot edge ${i + 1} is shorter than ${PlanSiteBounds.edge_mm} mm`, ['plot', i]);
+    }
+    if (!isSimpleRing(site.plot)) issue('The plot outline crosses itself', ['plot']);
+    else if (ringArea2(site.plot) <= 0)
+      issue('The plot corners must run with a positive area (anticlockwise in plan numbers)', [
+        'plot',
+      ]);
+    const seen = new Set<number>();
+    site.road_edges.forEach((r, i) => {
+      if (r.edge_index >= n) issue(`Road ${i + 1} is on a missing edge`, ['road_edges', i]);
+      if (seen.has(r.edge_index)) issue('A road edge repeats', ['road_edges', i]);
+      seen.add(r.edge_index);
+    });
+    if (site.entrance_edge !== null && site.entrance_edge >= n)
+      issue('The entrance is on a missing edge', ['entrance_edge']);
+  });
+export type PlanSite = z.infer<typeof PlanSite>;
+
 /** A height that may be at or below the datum. Provenance is null only for 0, the datum itself,
  * which is not a measurement. */
 export const PlanSignedLength = z
@@ -611,6 +810,9 @@ export const PlanScene = z
     display_units: PlanDisplayUnits,
     /** One per home. */
     plot: PlanPlot.nullable(),
+    /** DS-018 (0.62.0): the plot polygon, roads, entrance edge and rule set. Optional: absent or
+     * null means no site, and the PS-1 `plot` rectangle is used as before. */
+    site: PlanSite.nullable().optional(),
     /** The direction the top of the sheet faces, set only by a person (D-PS-12). */
     facing: Facing.nullable(),
     north: PlanNorth.nullable(),
@@ -906,7 +1108,11 @@ export const SavePlan = z
   .strict();
 export type SavePlan = z.infer<typeof SavePlan>;
 
-export const GeneratePlanRequest = z.object({ brief: PlanBrief }).strict();
+/** DS-018 (0.62.0): `site` is optional; with it the server checks the brief against the plot's
+ * buildable area and places the plans inside a rectangular one. */
+export const GeneratePlanRequest = z
+  .object({ brief: PlanBrief, site: PlanSite.optional() })
+  .strict();
 export type GeneratePlanRequest = z.infer<typeof GeneratePlanRequest>;
 
 export const PlanVariant = z

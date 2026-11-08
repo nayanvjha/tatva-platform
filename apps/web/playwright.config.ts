@@ -67,6 +67,12 @@ export default defineConfig({
             testMatch: /plan-floors\.spec\.ts$/,
             use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
           },
+          // DS-018: the plot and site walk, with screenshots for the record.
+          {
+            name: 'plan-site',
+            testMatch: /plan-site\.spec\.ts$/,
+            use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
+          },
           // DS-030: accessibility (axe-core and keyboard) and touch, tablet sized for touch.
           {
             name: 'plan-a11y',

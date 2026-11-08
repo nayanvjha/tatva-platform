@@ -922,3 +922,22 @@ at merge. No existing response shape changes (D-FO-06).
 - No other shape changes: levels, stairs, voids and their limits came with 0.57.0 (DS-006).
 - `package.json` is 0.61.0, reserved in `RESERVATIONS.md`; if another Part merges first the next
   free minor is used at merge.
+
+## 0.62.0 (8 November 2026, plot and site model, DS-018; version set at merge)
+
+- `PlanSite` (new): the plot as a closed simple polygon of 3 to 12 corners in integer mm with a
+  positive shoelace area in plan numbers; `edges[i]` (one per corner) holds the edge length's
+  provenance and an optional class override (`front`, `rear`, `side`); `road_edges` (edge index
+  and road width with provenance; zero allowed, no repeats); `entrance_edge` (index or null);
+  `rule_set` (`city` by id and version, `national` guidance with typed setbacks, or `custom` typed
+  numbers; null: none). The refine rejects self-crossing outlines, edges under 100 mm, a negative
+  area, and road or entrance indices past the last edge. Bounds (`PlanSiteBounds`) are Tatva
+  bounds, labelled: setbacks 0 to 50 m, coverage 0 to 100 per cent, FAR 0 to 10, height 1 to
+  100 m, floors 1 to 20, road width 1 to 100 m.
+- `PlanScene.site` (optional `PlanSite` or null): `plan-2` documents written before 0.62.0 parse
+  and save unchanged. True north stays the plan's `north`.
+- `GeneratePlanRequest.site` (optional `PlanSite`): the server checks the brief against the
+  buildable area and places plans inside a rectangular one; refusals stay in `refused`.
+- Helpers `isSimpleRing` and `ringArea2` (pure, used by the refine).
+- `package.json` is 0.62.0, reserved in `RESERVATIONS.md`; if another Part merges first the next
+  free minor is used at merge.

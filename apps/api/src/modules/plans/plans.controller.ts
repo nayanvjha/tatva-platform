@@ -64,7 +64,7 @@ export class PlansController {
   generate(
     @Body(new ZodPipe(GeneratePlanRequest)) body: GeneratePlanRequest,
   ): Promise<GeneratePlanResult> {
-    return this.plans.generate(body.brief);
+    return this.plans.generate(body.brief, body.site);
   }
 
   @Get()

@@ -88,6 +88,7 @@ import {
   zoomAboutCentre,
 } from './touch';
 import { PAN_HINT_KEY, readFlag, writeFlag } from './prefs';
+import { SiteShapes } from './canvas/SiteLayer';
 import styles from './studio.module.css';
 
 export type Tool =
@@ -122,6 +123,8 @@ export interface CanvasProps {
   fitKey: number;
   /** "Undo moves that cut off a room" (on this device). */
   snapBack: boolean;
+  /** DS-018: draw the Site layer (plot polygon, roads, envelope, setbacks) when the plan has one. */
+  showSite?: boolean;
   onSelect: (s: SelectionSet) => void;
   onCommand: (c: PlanCommand | PlanCommand[]) => void;
   onCalibrate: (a: Pt, b: Pt) => void;
@@ -397,6 +400,11 @@ export function Canvas2D(props: CanvasProps) {
     if (plan.plot) {
       xs.push(0, plan.plot.width.value_mm);
       ys.push(0, plan.plot.depth.value_mm);
+    }
+    // DS-018: the site's corners are part of the drawing.
+    for (const p of plan.site?.plot ?? []) {
+      xs.push(p.x_mm);
+      ys.push(p.y_mm);
     }
     if (underlay) {
       xs.push(0, underlay.width_px * underlay.mm_per_px);
@@ -1834,6 +1842,9 @@ export function Canvas2D(props: CanvasProps) {
         onContextMenu={onContextMenu}
       >
         <Backdrop view={view} gridMm={gridMm} sw={sw} id={patternId} />
+        {plan.site && props.showSite !== false ? (
+          <SiteShapes site={plan.site} units={units} fontMm={fontMm} />
+        ) : null}
         <StaticLayer
           plan={plan}
           analysis={analysis}

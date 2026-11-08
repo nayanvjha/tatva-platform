@@ -112,6 +112,7 @@ export function plan2Parts(scene: PlanScene): string | null {
     (scene.plot.outline !== null || scene.plot.road_sides.length || scene.plot.rule_set_id !== null)
   )
     return 'plot outline or road details';
+  if (scene.site) return 'a plot site';
   return null;
 }
 

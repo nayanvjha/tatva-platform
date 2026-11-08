@@ -3,6 +3,7 @@ import {
   type CreatePlan,
   type GeneratePlanResult,
   type PlanBrief,
+  type PlanSite,
   type PlanDetail,
   type PlanFinding,
   type PlanList,
@@ -15,6 +16,7 @@ import {
 import {
   currentStatus,
   generatePlans,
+  generatePlansOnSite,
   type LadderStep,
   normalisePlanProvenance,
   statusLadder,
@@ -229,10 +231,12 @@ export class PlansService {
        WHERE id = ${id} AND owner_user_id = ${actor.userId} AND deleted_at IS NULL`);
   }
 
-  /** Deterministic generation (no AI provider, nothing stored): three variants or a refusal. */
-  async generate(brief: PlanBrief): Promise<GeneratePlanResult> {
+  /** Deterministic generation (no AI provider, nothing stored): three variants or a refusal.
+   * DS-018: with a site the brief is checked against the buildable area the server works out
+   * (nothing the client computed is trusted) and plans are placed inside a rectangular one. */
+  async generate(brief: PlanBrief, site?: PlanSite): Promise<GeneratePlanResult> {
     await this.assertOn();
-    const res = generatePlans(brief);
+    const res = site ? generatePlansOnSite(brief, site) : generatePlans(brief);
     if (!res.ok) return { variants: [], refused: `${res.reason} ${res.suggestion}` };
     return {
       variants: res.variants.map((v) => ({

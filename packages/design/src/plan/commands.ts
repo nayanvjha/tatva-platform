@@ -18,6 +18,7 @@ import { PlanCommandError } from './errors';
 import { WALL_TYPES } from './india';
 import { applyLayerCommand, assertUnlocked, type LayerCommand } from './layers';
 import { applyLevelCommand, type LevelCommand } from './levels';
+import { applySiteCommand, type SiteCommand } from './site';
 import { applyStairCommand, type StairCommand } from './stairs';
 import { applyVoidCommand, type VoidCommand } from './voids';
 import {
@@ -150,7 +151,9 @@ export type PlanCommand =
   /** DS-015: stairs and their linked openings (`stairs.ts`). */
   | StairCommand
   /** DS-015: floor openings for double-height spaces and shafts (`voids.ts`). */
-  | VoidCommand;
+  | VoidCommand
+  /** DS-018: the plot site, its roads, entrance, north and rule set (`site.ts`). */
+  | SiteCommand;
 
 export { PlanCommandError };
 
@@ -814,6 +817,16 @@ function applyRaw(plan: PlanScene, c: PlanCommand): PlanScene {
     case 'update_void':
     case 'remove_void':
       return applyVoidCommand(plan, c);
+    case 'set_site':
+    case 'update_site_edge':
+    case 'set_road_edge':
+    case 'clear_road_edge':
+    case 'set_entrance_edge':
+    case 'set_site_edge_class':
+    case 'set_north':
+    case 'set_rule_set':
+    case 'clear_site':
+      return applySiteCommand(plan, c);
     case 'set_underlay': {
       const id = levelIdOf(plan, c.level_id);
       return {

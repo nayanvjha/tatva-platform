@@ -8,7 +8,11 @@ import {
 } from '@tatva/contracts';
 import {
   analysePlan,
+  applyPlanCommand,
   checkBrief,
+  checkBriefOnSite,
+  generatePlansOnSite,
+  NON_RECTANGLE_ENVELOPE,
   DEFAULT_BRIEF,
   type GeneratedVariant,
   type GenerationStage,
@@ -19,7 +23,8 @@ import {
   validatePlan,
 } from '@tatva/design';
 import { useState } from 'react';
-import { area, lenBoth } from './format';
+import { area, len, lenBoth } from './format';
+import { SiteSetup, type SiteSetupResult } from './SiteSetup';
 import styles from './studio.module.css';
 
 const STEPS = ['Home', 'Rooms', 'People', 'Preferences', 'Review'] as const;
@@ -141,6 +146,9 @@ export function BriefWizard({
   const [refused, setRefused] = useState<{ reason: string; suggestion: string } | null>(null);
   const [pick, setPick] = useState<string | null>(null);
   const [sizeError, setSizeError] = useState<string | null>(null);
+  // DS-018: the plot setup (optional), and whether its screen is showing.
+  const [site, setSite] = useState<SiteSetupResult | null>(null);
+  const [siteOpen, setSiteOpen] = useState(false);
 
   const set = (p: Partial<PlanBrief>) => setBrief((b) => ({ ...b, ...p }));
   const toMm = (v: string) => Math.round((Number(v) * (unit === 'm' ? 1_000 : 304.8)) / 50) * 50;
@@ -183,9 +191,10 @@ export function BriefWizard({
     setResult(null);
     setRefused(null);
     // Generation runs here in the browser; each stage is reported by the engine as it happens.
-    const res = generatePlans(brief, (s, v) => {
+    const stage = (s: GenerationStage, v: string | null) => {
       seen.push(`${STAGE_LABEL[s]}${v ? ` (layout ${v})` : ''}`);
-    });
+    };
+    const res = site ? generatePlansOnSite(brief, site.site, stage) : generatePlans(brief, stage);
     setStages(seen);
     if (!res.ok) {
       setRefused({ reason: res.reason, suggestion: res.suggestion });
@@ -199,7 +208,43 @@ export function BriefWizard({
     setPick(list[0]?.variant.key ?? null);
   };
 
-  const precheck = checkBrief(brief);
+  const onSite = site ? checkBriefOnSite(brief, site.site) : null;
+  const precheck: { ok: true } | { ok: false; reason: string; suggestion: string } = !onSite
+    ? checkBrief(brief)
+    : !onSite.ok
+      ? onSite
+      : !onSite.outer
+        ? { ok: false, reason: NON_RECTANGLE_ENVELOPE, suggestion: '' }
+        : brief.plot_width_mm > onSite.outer.width_mm || brief.plot_depth_mm > onSite.outer.depth_mm
+          ? {
+              ok: false,
+              reason: `The outer size is larger than the buildable area allows (${lenBoth(onSite.outer.width_mm)} by ${lenBoth(onSite.outer.depth_mm)}).`,
+              suggestion: 'Use the pre-filled size or smaller, or change the setbacks.',
+            }
+          : { ok: true };
+
+  const useSite = (r: SiteSetupResult) => {
+    setSite(r);
+    setSiteOpen(false);
+    const c = checkBriefOnSite(brief, r.site);
+    if (c.ok && c.outer) {
+      const per = unit === 'm' ? 1_000 : 304.8;
+      const dp = unit === 'm' ? 100 : 10;
+      setW(String(Math.floor((c.outer.width_mm / per) * dp) / dp));
+      setD(String(Math.floor((c.outer.depth_mm / per) * dp) / dp));
+      set({ home: 'independent_house' });
+    }
+  };
+
+  if (siteOpen)
+    return (
+      <SiteSetup
+        units={unit === 'm' ? 'metric' : 'imperial'}
+        initial={site}
+        onCancel={() => setSiteOpen(false)}
+        onDone={useSite}
+      />
+    );
 
   return (
     <div className={styles.dialogBody}>
@@ -306,12 +351,33 @@ export function BriefWizard({
               </select>
             </label>
           </div>
+          {brief.home === 'independent_house' ? (
+            <div className={styles.row}>
+              <button type="button" className={styles.btn} onClick={() => setSiteOpen(true)}>
+                {site ? 'Edit plot shape, roads and rules' : 'Set up plot shape, roads and rules'}
+              </button>
+              {site ? (
+                <button type="button" className={styles.btnGhost} onClick={() => setSite(null)}>
+                  Stop using the plot
+                </button>
+              ) : null}
+            </div>
+          ) : null}
+          {site && onSite ? (
+            <p className={onSite.ok && onSite.outer ? styles.caption : styles.notice}>
+              {!onSite.ok
+                ? `${onSite.reason} ${onSite.suggestion}`
+                : onSite.outer
+                  ? `Sizes pre-filled from the buildable area: at most ${len(onSite.outer.width_mm, unit === 'm' ? 'metric' : 'imperial')} by ${len(onSite.outer.depth_mm, unit === 'm' ? 'metric' : 'imperial')}. Screening only: confirm with your local authority.`
+                  : NON_RECTANGLE_ENVELOPE}
+            </p>
+          ) : null}
           {sizeError ? (
             <p className={styles.error}>{sizeError}</p>
           ) : (
             <p
               className={styles.caption}
-            >{`${lenBoth(toMm(w) || 0)} by ${lenBoth(toMm(d) || 0)}. ${brief.home === 'independent_house' ? 'Setbacks are set by your local rules and are not applied: enter the area you can build on.' : ''}`}</p>
+            >{`${lenBoth(toMm(w) || 0)} by ${lenBoth(toMm(d) || 0)}. ${brief.home === 'independent_house' && !site ? 'Without a plot set up, setbacks are not applied: enter the area you can build on.' : ''}`}</p>
           )}
           <label className={styles.field}>
             <span>The entrance side faces</span>
@@ -633,7 +699,14 @@ export function BriefWizard({
             onClick={() => {
               const chosen = result?.find((r) => r.variant.key === pick);
               if (chosen && PlanSceneSchema.safeParse(chosen.variant.scene).success)
-                onDone(chosen.variant.scene);
+                onDone(
+                  site?.north
+                    ? applyPlanCommand(chosen.variant.scene, {
+                        type: 'set_north',
+                        north: site.north,
+                      })
+                    : chosen.variant.scene,
+                );
             }}
           >
             Open this layout

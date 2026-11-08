@@ -6,6 +6,7 @@ import { compareIds } from './robust';
 import { wallFaces } from './faces';
 import { levelsByElevation, levelStackFindings } from './levels';
 import { defaultLevel, isUnscaledEstimate, levelView, planNorth } from './model';
+import { siteFindings } from './site-checks';
 import { stairFindings, stairLinks } from './stairs';
 import { voidFindings } from './voids';
 import {
@@ -63,6 +64,8 @@ export function validatePlan(plan: PlanScene, analysis?: PlanAnalysis): PlanFind
     for (const level of levelsByElevation(plan))
       extra.push(...voidFindings(plan, level.id, analyses.get(level.id)));
   if (multi) extra.push(...levelStackFindings(plan));
+  // DS-018: site screening (PL-SITE-01 to 06) replaces PL-GEO-05 when a site is set.
+  if (plan.site) extra.push(...siteFindings(plan, analyses));
   out.push(
     ...(multi
       ? extra
@@ -309,8 +312,8 @@ function validateLevel(
       }
     }
   }
-  // PL-GEO-05: inside the plot.
-  if (plan.plot && plan.nodes.length) {
+  // PL-GEO-05: inside the plot (plans without a site; with one, PL-SITE-01 does this).
+  if (plan.plot && !plan.site && plan.nodes.length) {
     const W = plan.plot.width.value_mm;
     const D = plan.plot.depth.value_mm;
     const out5 = plan.nodes.filter(

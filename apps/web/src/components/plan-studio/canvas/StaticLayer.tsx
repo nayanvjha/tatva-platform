@@ -148,7 +148,7 @@ const PlanShapes = memo(function PlanShapes({
           preserveAspectRatio="none"
         />
       ) : null}
-      {plan.plot ? (
+      {plan.plot && !plan.site ? (
         <rect
           className={styles.plot}
           x={0}

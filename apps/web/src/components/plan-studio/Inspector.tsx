@@ -49,6 +49,7 @@ import {
   SOURCE_LABEL,
   type Units,
 } from './format';
+import { SitePanel } from './SitePanel';
 import styles from './studio.module.css';
 
 /** A length field that accepts mm, cm, m, ft and in ("3.6 m", "11 ft 10 in") and applies on Enter
@@ -129,6 +130,8 @@ export function Inspector({
   onSnapBack = () => {},
   roomSizes = { all: false, rooms: {} },
   onRoomSizes = () => {},
+  showSite = true,
+  onShowSite = () => {},
 }: {
   plan: PlanScene;
   analysis: PlanAnalysis;
@@ -147,6 +150,9 @@ export function Inspector({
   /** Automatic room sizes, on this device (DS-029). */
   roomSizes?: RoomSizePrefs;
   onRoomSizes?: (next: RoomSizePrefs) => void;
+  /** DS-018: the Site layer on the drawing. */
+  showSite?: boolean;
+  onShowSite?: (on: boolean) => void;
 }) {
   // Single-item panels are PS-1's; two or more items get the summary panel (DS-028).
   const selection = singleItem(set);
@@ -771,6 +777,7 @@ export function Inspector({
         </select>
       </label>
       <p className={styles.caption}>Tatva never guesses which way a home faces.</p>
+      <SitePanel plan={plan} units={units} run={run} showSite={showSite} onShowSite={onShowSite} />
       <LengthField
         label="Wall height"
         mm={plan.wall_height.value_mm}
