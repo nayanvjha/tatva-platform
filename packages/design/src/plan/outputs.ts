@@ -19,8 +19,8 @@ import { levelVoids } from './voids';
 
 /**
  * Everything derived from the plan for people to take away (spec §6): quantities with the
- * measurement state each rests on (no rates, as in `../quantities.ts`; D-AID-09), an SVG drawing,
- * a DXF file and the 3D wall pieces. One plan in, the same numbers everywhere.
+ * measurement state each rests on (no rates, as in `../quantities.ts`; D-AID-09), an SVG drawing
+ * and the 3D wall pieces. The DXF file moved to `./dxf.ts` (DS-062), on the shared writer. One plan in, the same numbers everywhere.
  * DS-006: each output is for one level (`levelId`, the lowest by default), with that level's
  * height; an `an` passed in must be that level's analysis.
  */
@@ -363,48 +363,6 @@ export function wallBands(
   }));
 }
 
-/** PS-1's bands (each end stretched by half the thickness), kept for the DXF writer only: DXF
- * keeps its PS-1 behaviour until the shared writer (DS-062). */
-function squareWallBands(scene: PlanScene, an: PlanAnalysis, levelId?: string | null): Point[][][] {
-  const plan = levelView(scene, levelId);
-  return plan.walls.map((w) => {
-    const g = an.walls.get(w.id);
-    if (!g) return [];
-    const gaps = plan.openings
-      .filter((o) => o.wall_id === w.id)
-      .map(
-        (o) =>
-          [
-            Math.max(0, o.offset_mm - o.width_mm / 2),
-            Math.min(g.length_mm, o.offset_mm + o.width_mm / 2),
-          ] as [number, number],
-      )
-      .sort((a, b) => a[0] - b[0]);
-    const spans: [number, number][] = [];
-    let cur = 0;
-    for (const [a, b] of gaps) {
-      if (a > cur) spans.push([cur, a]);
-      cur = Math.max(cur, b);
-    }
-    if (cur < g.length_mm) spans.push([cur, g.length_mm]);
-    const nx = -g.dir.y * (w.thickness_mm / 2);
-    const ny = g.dir.x * (w.thickness_mm / 2);
-    const ext = w.thickness_mm / 2;
-    return spans.map(([a, b]) => {
-      const a2 = a === 0 ? -ext : a;
-      const b2 = b === g.length_mm ? g.length_mm + ext : b;
-      const p = pointAt(g, a2);
-      const q = pointAt(g, b2);
-      return [
-        { x: p.x + nx, y: p.y + ny },
-        { x: q.x + nx, y: q.y + ny },
-        { x: q.x - nx, y: q.y - ny },
-        { x: p.x - nx, y: p.y - ny },
-      ];
-    });
-  });
-}
-
 export interface Bounds {
   minX: number;
   minY: number;
@@ -603,78 +561,6 @@ export function stairAndVoidSvg(scene: PlanScene, levelId: string): string[] {
     );
   }
   return out;
-}
-
-/** DXF (R12 ASCII): layers WALLS, OPENINGS, ROOMS, TEXT; units mm ($INSUNITS 4). Lines only. */
-export function planDxf(scene: PlanScene, levelId?: string | null): string {
-  const an = analysePlan(scene, levelId);
-  const out: string[] = [];
-  const g = (code: number, value: string | number) => out.push(String(code), String(value));
-  g(0, 'SECTION');
-  g(2, 'HEADER');
-  g(9, '$INSUNITS');
-  g(70, 4);
-  g(0, 'ENDSEC');
-  g(0, 'SECTION');
-  g(2, 'TABLES');
-  g(0, 'TABLE');
-  g(2, 'LAYER');
-  g(70, 4);
-  for (const [name, colour] of [
-    ['WALLS', 7],
-    ['OPENINGS', 5],
-    ['ROOMS', 8],
-    ['TEXT', 2],
-  ] as const) {
-    g(0, 'LAYER');
-    g(2, name);
-    g(70, 0);
-    g(62, colour);
-    g(6, 'CONTINUOUS');
-  }
-  g(0, 'ENDTAB');
-  g(0, 'ENDSEC');
-  g(0, 'SECTION');
-  g(2, 'ENTITIES');
-  // DXF y points up; the plan's y points down, so y is negated.
-  const line = (layer: string, a: Point, b: Point) => {
-    g(0, 'LINE');
-    g(8, layer);
-    g(10, a.x.toFixed(1));
-    g(20, (-a.y).toFixed(1));
-    g(30, 0);
-    g(11, b.x.toFixed(1));
-    g(21, (-b.y).toFixed(1));
-    g(31, 0);
-  };
-  const poly = (layer: string, pts: Point[]) =>
-    pts.forEach((p, i) => line(layer, p, pts[(i + 1) % pts.length]!));
-  for (const band of squareWallBands(scene, an, levelId))
-    for (const piece of band) poly('WALLS', piece);
-  for (const o of an.openings) {
-    if (!o.wall) continue;
-    const a = pointAt(o.wall, o.opening.offset_mm - o.opening.width_mm / 2);
-    const c = pointAt(o.wall, o.opening.offset_mm + o.opening.width_mm / 2);
-    line('OPENINGS', a, c);
-  }
-  for (const r of an.rooms) {
-    if (!r.polygon) continue;
-    poly('ROOMS', r.polygon);
-    const p = interiorPoint(r.polygon);
-    g(0, 'TEXT');
-    g(8, 'TEXT');
-    g(10, p.x.toFixed(1));
-    g(20, (-p.y).toFixed(1));
-    g(30, 0);
-    g(40, 200);
-    g(
-      1,
-      `${r.room.name} ${(r.net_area_mm2 / 1_000_000).toFixed(1)} m2`.replace(/[^\x20-\x7E]/g, ''),
-    );
-  }
-  g(0, 'ENDSEC');
-  g(0, 'EOF');
-  return `${out.join('\n')}\n`;
 }
 
 // ---------------------------------------------------------------------------------------------
