@@ -15,10 +15,16 @@ import {
   NON_RECTANGLE_ENVELOPE,
   DEFAULT_BRIEF,
   type GeneratedVariant,
+  type GeneratedVariantMF,
   type GeneratedVariantV2,
+  type GenerationStageMF,
   type GenerationStageV2,
   generatePlans,
+  generatePlansMultiFloor,
   generatePlansV2,
+  isMultiFloorBrief,
+  LEVEL_NAMES,
+  levelView,
   TOO_LONG,
   interiorPoint,
   parseBrief,
@@ -26,14 +32,20 @@ import {
   validatePlan,
 } from '@tatva/design';
 import { useState } from 'react';
+import { FloorRooms, floorsProblem, FloorsStep, withFloorSummary } from './FloorsStep';
 import { area, len, lenBoth } from './format';
 import { SiteSetup, type SiteSetupResult } from './SiteSetup';
 import styles from './studio.module.css';
 
-const STEPS = ['Home', 'Rooms', 'People', 'Preferences', 'Review'] as const;
+/** DS-021: an independent house gets a Floors step after Home; a flat stays on one floor. */
+const STEPS_FLAT = ['Home', 'Rooms', 'People', 'Preferences', 'Review'] as const;
+const STEPS_HOUSE = ['Home', 'Floors', 'Rooms', 'People', 'Preferences', 'Review'] as const;
+type StepName = (typeof STEPS_HOUSE)[number] | 'Layouts';
 
-const STAGE_LABEL: Record<GenerationStageV2, string> = {
+const STAGE_LABEL: Record<GenerationStageV2 | GenerationStageMF, string> = {
   reading_brief: 'Reading the brief',
+  placing_stair: 'Placing the stair on every floor',
+  stacking: 'Stacking wet rooms over each other',
   zoning: 'Zoning public, service and private areas',
   sizing_rooms: 'Sizing rooms from the India room table',
   building_walls: 'Building walls',
@@ -49,20 +61,32 @@ export const SCORE_NOTE =
 export const VASTU_NOTE = 'A preference, not a building rule.';
 export const VASTU_NEEDS_FACING = 'Set which way the plot faces to see Vastu preferences.';
 
-const isV2 = (v: GeneratedVariant | GeneratedVariantV2): v is GeneratedVariantV2 =>
+type AnyVariant = GeneratedVariant | GeneratedVariantV2 | GeneratedVariantMF;
+const isV2 = (v: AnyVariant): v is GeneratedVariantV2 | GeneratedVariantMF =>
   'engine' in v && v.engine === 'v2';
+const isMF = (v: AnyVariant): v is GeneratedVariantMF => 'core' in v;
 
-/** DS-019: the score, reasons and Vastu line under a v2 layout card (text, not only a graphic). */
+/** DS-021: the whole-home score note for homes on two or three floors. */
+export const HOME_SCORE_NOTE =
+  "For a home on two or three floors the score is mostly the floors' own scores (the six parts above, averaged over the floors), plus wet rooms stacked over each other, where the stair starts and arrives, and how the rooms upstairs are reached. The weights are Tatva assumptions, not a rule and not a measure of what you will like.";
+
+/** DS-019: the score, reasons and Vastu line under a v2 layout card (text, not only a graphic).
+ * DS-021: also a home on two or three floors (whole-home parts, plain notes). */
 export function VariantScore({
   variant,
   vastuAsked,
 }: {
-  variant: GeneratedVariantV2;
+  variant: Pick<GeneratedVariantV2, 'key' | 'score' | 'vastu'> & {
+    components: { key: string; label: string; value: number; weight: number }[];
+    reasons: { tone: 'good' | 'bad' | 'info'; text: string }[];
+  };
   vastuAsked: boolean;
 }) {
   const good = variant.reasons.filter((r) => r.tone === 'good');
   const bad = variant.reasons.filter((r) => r.tone === 'bad');
+  const notes = variant.reasons.filter((r) => r.tone === 'info');
   const shown = [...good.slice(0, bad.length ? 2 : 3), ...bad.slice(0, 1)];
+  const home = variant.components.some((c) => c.key === 'wet_stacking');
   return (
     <div className={styles.scoreBlock}>
       <p className={styles.scoreLine}>
@@ -71,6 +95,7 @@ export function VariantScore({
       <details>
         <summary className={styles.muted}>How this is scored</summary>
         <p className={styles.caption}>{SCORE_NOTE}</p>
+        {home ? <p className={styles.caption}>{HOME_SCORE_NOTE}</p> : null}
         <ul className={styles.list} aria-label={`Score parts for layout ${variant.key}`}>
           {variant.components.map((c) => (
             <li key={c.key} className={styles.caption}>
@@ -85,12 +110,17 @@ export function VariantScore({
             {`${r.tone === 'good' ? 'Good: ' : 'To weigh: '}${r.text}`}
           </li>
         ))}
+        {notes.map((r) => (
+          <li key={r.text} className={styles.muted}>
+            {`Note: ${r.text}`}
+          </li>
+        ))}
       </ul>
       {vastuAsked ? (
         variant.vastu ? (
           <div>
             <p className={styles.caption}>
-              {`Vastu preferences: ${variant.vastu.met} of ${variant.vastu.of} met. ${VASTU_NOTE}`}
+              {`Vastu preferences: ${variant.vastu.met} of ${variant.vastu.of} met. ${VASTU_NOTE}${home ? ' Checked on the ground floor only.' : ''}`}
             </p>
             <ul className={styles.list} aria-label={`Vastu preferences for layout ${variant.key}`}>
               {variant.vastu.items.map((i) => (
@@ -193,7 +223,7 @@ function toggle<T>(list: T[], v: T): T[] {
 }
 
 interface Generated {
-  variant: GeneratedVariant | GeneratedVariantV2;
+  variant: AnyVariant;
   findings: PlanFinding[];
 }
 
@@ -227,6 +257,11 @@ export function BriefWizard({
   const [problems, setProblems] = useState<string[]>([]);
 
   const set = (p: Partial<PlanBrief>) => setBrief((b) => ({ ...b, ...p }));
+  // DS-021: steps by name (a flat has no Floors step).
+  const steps: readonly StepName[] = brief.home === 'independent_house' ? STEPS_HOUSE : STEPS_FLAT;
+  const name: StepName = steps[step] ?? 'Layouts';
+  const at = (n: StepName) => (n === 'Layouts' ? steps.length : steps.indexOf(n));
+  const multi = isMultiFloorBrief(brief);
   const toMm = (v: string) => Math.round((Number(v) * (unit === 'm' ? 1_000 : 304.8)) / 50) * 50;
 
   const applySize = (): boolean => {
@@ -268,11 +303,27 @@ export function BriefWizard({
     setRefused(null);
     setProblems([]);
     // Generation runs here in the browser; each stage is reported by the engine as it happens.
-    const stage = (s: GenerationStageV2, v: string | null) => {
-      seen.push(`${STAGE_LABEL[s]}${v ? ` (layout ${v})` : ''}`);
+    const stage = (
+      s: GenerationStageV2 | GenerationStageMF,
+      v: string | null,
+      l?: string | null,
+    ) => {
+      const floor = l ? LEVEL_NAMES[Number(l.slice(1)) - 1]?.toLowerCase() : null;
+      seen.push(`${STAGE_LABEL[s]}${v ? ` (layout ${v}${floor ? `, ${floor}` : ''})` : ''}`);
     };
-    let res: ReturnType<typeof generatePlansV2> | ReturnType<typeof generatePlans>;
-    if (use === 'v2') {
+    let res:
+      | ReturnType<typeof generatePlansV2>
+      | ReturnType<typeof generatePlans>
+      | ReturnType<typeof generatePlansMultiFloor>;
+    if (multi) {
+      // DS-021: two or three floors always use the new engine's multi-floor path.
+      const mf = generatePlansMultiFloor(
+        { brief: withFloorSummary(brief), site: site?.site ?? null },
+        stage,
+      );
+      setProblems(mf.problems);
+      res = mf;
+    } else if (use === 'v2') {
       const v2 = generatePlansV2({ brief, site: site?.site ?? null }, stage);
       setProblems(v2.problems);
       res = v2;
@@ -291,22 +342,27 @@ export function BriefWizard({
   };
 
   const onSite = site ? checkBriefOnSite(brief, site.site) : null;
-  const precheck: { ok: true } | { ok: false; reason: string; suggestion: string } = !onSite
-    ? checkBrief(brief)
-    : !onSite.ok
-      ? onSite
-      : engine === 'v2'
-        ? { ok: true }
-        : !onSite.outer
-          ? { ok: false, reason: NON_RECTANGLE_ENVELOPE, suggestion: '' }
-          : brief.plot_width_mm > onSite.outer.width_mm ||
-              brief.plot_depth_mm > onSite.outer.depth_mm
-            ? {
-                ok: false,
-                reason: `The outer size is larger than the buildable area allows (${lenBoth(onSite.outer.width_mm)} by ${lenBoth(onSite.outer.depth_mm)}).`,
-                suggestion: 'Use the pre-filled size or smaller, or change the setbacks.',
-              }
-            : { ok: true };
+  const floorIssue = multi ? floorsProblem(brief) : null;
+  const precheck: { ok: true } | { ok: false; reason: string; suggestion: string } = multi
+    ? floorIssue
+      ? { ok: false, reason: floorIssue, suggestion: '' }
+      : { ok: true }
+    : !onSite
+      ? checkBrief(brief)
+      : !onSite.ok
+        ? onSite
+        : engine === 'v2'
+          ? { ok: true }
+          : !onSite.outer
+            ? { ok: false, reason: NON_RECTANGLE_ENVELOPE, suggestion: '' }
+            : brief.plot_width_mm > onSite.outer.width_mm ||
+                brief.plot_depth_mm > onSite.outer.depth_mm
+              ? {
+                  ok: false,
+                  reason: `The outer size is larger than the buildable area allows (${lenBoth(onSite.outer.width_mm)} by ${lenBoth(onSite.outer.depth_mm)}).`,
+                  suggestion: 'Use the pre-filled size or smaller, or change the setbacks.',
+                }
+              : { ok: true };
 
   const useSite = (r: SiteSetupResult) => {
     setSite(r);
@@ -340,7 +396,7 @@ export function BriefWizard({
         </button>
       </div>
       <ol className={styles.steps} aria-label="Steps">
-        {STEPS.map((s, i) => (
+        {steps.map((s, i) => (
           <li
             key={s}
             className={`${styles.stepPill} ${i === step ? styles.stepPillOn : ''}`}
@@ -349,10 +405,12 @@ export function BriefWizard({
             {`${i + 1}. ${s}`}
           </li>
         ))}
-        <li className={`${styles.stepPill} ${step === 5 ? styles.stepPillOn : ''}`}>6. Layouts</li>
+        <li
+          className={`${styles.stepPill} ${name === 'Layouts' ? styles.stepPillOn : ''}`}
+        >{`${steps.length + 1}. Layouts`}</li>
       </ol>
 
-      {step === 0 ? (
+      {name === 'Home' ? (
         <>
           <label className={styles.field}>
             <span>Describe your home in a line (optional). I fill the form; you check it.</span>
@@ -391,7 +449,12 @@ export function BriefWizard({
                 type="button"
                 className={`${styles.chip} ${brief.home === 'apartment' ? styles.chipOn : ''}`}
                 aria-pressed={brief.home === 'apartment'}
-                onClick={() => set({ home: 'apartment' })}
+                onClick={() =>
+                  setBrief(({ floors: _f, stair: _s, kind: _k, ...b }) => ({
+                    ...b,
+                    home: 'apartment',
+                  }))
+                }
               >
                 Apartment or flat
               </button>
@@ -483,7 +546,13 @@ export function BriefWizard({
         </>
       ) : null}
 
-      {step === 1 ? (
+      {name === 'Floors' ? (
+        <FloorsStep brief={brief} site={site?.site ?? null} onChange={setBrief} />
+      ) : null}
+
+      {name === 'Rooms' && multi ? <FloorRooms brief={brief} onChange={setBrief} /> : null}
+
+      {name === 'Rooms' && !multi ? (
         <>
           <div className={styles.chips}>
             {[1, 2, 3, 4].map((n) => (
@@ -567,7 +636,7 @@ export function BriefWizard({
         </>
       ) : null}
 
-      {step === 2 ? (
+      {name === 'People' ? (
         <fieldset className={styles.field}>
           <legend className={styles.h3}>Who lives here and what matters</legend>
           <div className={styles.chips}>
@@ -598,7 +667,7 @@ export function BriefWizard({
         </fieldset>
       ) : null}
 
-      {step === 3 ? (
+      {name === 'Preferences' ? (
         <>
           <label className={styles.row}>
             <input
@@ -631,7 +700,7 @@ export function BriefWizard({
         </>
       ) : null}
 
-      {step === 4 ? (
+      {name === 'Review' ? (
         <>
           <table className={styles.table}>
             <tbody>
@@ -639,7 +708,11 @@ export function BriefWizard({
                 <th scope="row">Home</th>
                 <td>{`${brief.home === 'apartment' ? 'Apartment' : 'Independent house'}, ${lenBoth(brief.plot_width_mm)} by ${lenBoth(brief.plot_depth_mm)} (${area(brief.plot_width_mm * brief.plot_depth_mm, 'metric')})`}</td>
                 <td>
-                  <button type="button" className={styles.btnGhost} onClick={() => setStep(0)}>
+                  <button
+                    type="button"
+                    className={styles.btnGhost}
+                    onClick={() => setStep(at('Home'))}
+                  >
                     Edit
                   </button>
                 </td>
@@ -649,11 +722,39 @@ export function BriefWizard({
                 <td>{brief.facing ?? 'Not given'}</td>
                 <td />
               </tr>
+              {multi ? (
+                <tr>
+                  <th scope="row">Floors</th>
+                  <td>{`${brief.kind === 'duplex' ? 'Duplex' : `G+${brief.floors!.length - 1}`}, stair ${(brief.stair ?? 'internal') === 'internal' ? 'inside' : brief.stair === 'external' ? 'outside' : 'inside or outside'}`}</td>
+                  <td>
+                    <button
+                      type="button"
+                      className={styles.btnGhost}
+                      onClick={() => setStep(at('Floors'))}
+                    >
+                      Edit
+                    </button>
+                  </td>
+                </tr>
+              ) : null}
               <tr>
                 <th scope="row">Rooms</th>
-                <td>{`${brief.bedrooms} bedrooms, ${brief.bathrooms} bathrooms, ${brief.kitchen} kitchen${brief.extras.length ? `, ${brief.extras.join(', ')}` : ''}`}</td>
                 <td>
-                  <button type="button" className={styles.btnGhost} onClick={() => setStep(1)}>
+                  {multi
+                    ? brief
+                        .floors!.map(
+                          (f, i) =>
+                            `${LEVEL_NAMES[i]}: ${f.bedrooms} bedrooms, ${f.bathrooms} bathrooms, ${f.kitchen === 'none' ? 'no kitchen' : `${f.kitchen} kitchen`}${f.extras.length ? `, ${f.extras.join(', ')}` : ''}`,
+                        )
+                        .join('; ')
+                    : `${brief.bedrooms} bedrooms, ${brief.bathrooms} bathrooms, ${brief.kitchen} kitchen${brief.extras.length ? `, ${brief.extras.join(', ')}` : ''}`}
+                </td>
+                <td>
+                  <button
+                    type="button"
+                    className={styles.btnGhost}
+                    onClick={() => setStep(at('Rooms'))}
+                  >
                     Edit
                   </button>
                 </td>
@@ -666,7 +767,11 @@ export function BriefWizard({
                     : 'None'}
                 </td>
                 <td>
-                  <button type="button" className={styles.btnGhost} onClick={() => setStep(2)}>
+                  <button
+                    type="button"
+                    className={styles.btnGhost}
+                    onClick={() => setStep(at('People'))}
+                  >
                     Edit
                   </button>
                 </td>
@@ -675,14 +780,25 @@ export function BriefWizard({
                 <th scope="row">Vastu, budget</th>
                 <td>{`${brief.vastu ? 'Vastu on' : 'Vastu off'}, budget ${brief.budget}`}</td>
                 <td>
-                  <button type="button" className={styles.btnGhost} onClick={() => setStep(3)}>
+                  <button
+                    type="button"
+                    className={styles.btnGhost}
+                    onClick={() => setStep(at('Preferences'))}
+                  >
                     Edit
                   </button>
                 </td>
               </tr>
             </tbody>
           </table>
-          <label className={styles.row}>
+          {multi ? (
+            <p className={styles.caption}>
+              Homes on two or three floors always use the new layout engine: it places one stair
+              that lines up on every floor and stacks bathrooms and kitchens where it can. Rule
+              based, no AI.
+            </p>
+          ) : null}
+          <label className={multi ? styles.hidden : styles.row}>
             <input
               type="checkbox"
               checked={engine === 'v2'}
@@ -709,7 +825,7 @@ export function BriefWizard({
         </>
       ) : null}
 
-      {step === 5 ? (
+      {name === 'Layouts' ? (
         <>
           <details>
             <summary
@@ -726,7 +842,7 @@ export function BriefWizard({
               <p className={styles.error}>
                 {refused.reason === TOO_LONG ? TOO_LONG : `${refused.reason} ${refused.suggestion}`}
               </p>
-              {engine === 'v2' ? (
+              {engine === 'v2' && !multi ? (
                 <button
                   type="button"
                   className={styles.btn}
@@ -738,11 +854,18 @@ export function BriefWizard({
                   Use the simpler layout engine
                 </button>
               ) : null}
+              {multi && refused.reason === TOO_LONG ? (
+                <button type="button" className={styles.btn} onClick={() => setStep(at('Floors'))}>
+                  Try fewer floors
+                </button>
+              ) : null}
             </div>
           ) : null}
           {result && problems.length ? (
             <p className={styles.notice} role="note">
-              {`Fewer than three layouts: ${problems.join(' ')}`}
+              {result.length < 3
+                ? `Fewer than three layouts: ${problems.join(' ')}`
+                : problems.join(' ')}
             </p>
           ) : null}
           {result ? (
@@ -760,10 +883,24 @@ export function BriefWizard({
                       aria-pressed={pick === variant.key}
                       onClick={() => setPick(variant.key)}
                     >
-                      <PlanThumb
-                        scene={variant.scene}
-                        label={`Layout ${variant.key}: ${variant.title}`}
-                      />
+                      {isMF(variant) ? (
+                        <span className={styles.floorThumbs}>
+                          {variant.scene.levels.map((l) => (
+                            <span key={l.id} className={styles.floorThumb}>
+                              <PlanThumb
+                                scene={levelView(variant.scene, l.id)}
+                                label={`Layout ${variant.key}, ${l.name}: ${variant.title}`}
+                              />
+                              <span className={styles.caption}>{l.name}</span>
+                            </span>
+                          ))}
+                        </span>
+                      ) : (
+                        <PlanThumb
+                          scene={variant.scene}
+                          label={`Layout ${variant.key}: ${variant.title}`}
+                        />
+                      )}
                       <span className={styles.cardTitle}>{`${variant.key}. ${variant.title}`}</span>
                       <span className={styles.caption}>{variant.description}</span>
                       <span
@@ -800,28 +937,29 @@ export function BriefWizard({
         >
           Back
         </button>
-        {step < 4 ? (
+        {step < at('Review') ? (
           <button
             type="button"
             className={styles.btnPrimary}
+            disabled={name === 'Rooms' && floorIssue !== null}
             onClick={() => {
-              if (step === 0 && !applySize()) return;
+              if (name === 'Home' && !applySize()) return;
               setStep((s) => s + 1);
             }}
           >
             Next
           </button>
-        ) : step === 4 ? (
+        ) : name === 'Review' ? (
           <button
             type="button"
             className={styles.btnPrimary}
             disabled={!precheck.ok}
             onClick={() => {
-              setStep(5);
+              setStep(at('Layouts'));
               generate();
             }}
           >
-            {engine === 'v2' ? 'Generate layouts' : 'Generate 3 layouts'}
+            {engine === 'v2' || multi ? 'Generate layouts' : 'Generate 3 layouts'}
           </button>
         ) : (
           <button

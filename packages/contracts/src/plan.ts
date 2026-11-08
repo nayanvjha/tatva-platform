@@ -177,7 +177,58 @@ export const PlanPriority = z.enum([
 ]);
 export type PlanPriority = z.infer<typeof PlanPriority>;
 
-/** The structured brief (spec §3.1, §8): what the generator reads. Never a free prompt. */
+/** The extras a brief may ask for (PS-1). */
+export const PlanExtra = z.enum(['pooja', 'study', 'utility', 'store', 'balcony', 'foyer']);
+export type PlanExtra = z.infer<typeof PlanExtra>;
+
+/** DS-021 (0.64.0): the most floors the generator lays out (D-DS-176). */
+export const PLAN_MAX_FLOORS = 3;
+/** DS-021: the refusal for more floors, word for word (contract message and engine). */
+export const PLAN_FLOOR_LIMIT_MESSAGE = 'Tatva lays out up to three floors.';
+/** DS-021: a duplex's kitchen rule, word for word. */
+export const PLAN_DUPLEX_KITCHEN_MESSAGE = 'A duplex needs one kitchen.';
+
+/** DS-021: a floor's kitchen; `none` for a floor without one (an upper floor of a duplex). */
+export const PlanFloorKitchen = z.enum(['closed', 'open', 'none']);
+export type PlanFloorKitchen = z.infer<typeof PlanFloorKitchen>;
+
+/**
+ * DS-021 (0.64.0): what one floor holds. A floor with a kitchen also gets a living room and a
+ * dining area. `living` (optional) asks for a living room on a floor without a kitchen (a family
+ * lounge); a floor with a kitchen always keeps its living room, so `false` there is refused.
+ * `label` is a name for the floor's home, for example "Parents".
+ */
+export const PlanFloorBrief = z
+  .object({
+    bedrooms: z.number().int().min(0).max(4),
+    bathrooms: z.number().int().min(0).max(4),
+    kitchen: PlanFloorKitchen,
+    extras: z.array(PlanExtra).max(6),
+    living: z.boolean().optional(),
+    label: z.string().trim().min(1).max(40).optional(),
+  })
+  .strict();
+export type PlanFloorBrief = z.infer<typeof PlanFloorBrief>;
+
+/** DS-021: where the stair may go: inside the main walls, outside them (its own stair hall with
+ * an outside door, inside the plot's buildable area), or either. */
+export const PlanStairChoice = z.enum(['internal', 'external', 'either']);
+export type PlanStairChoice = z.infer<typeof PlanStairChoice>;
+
+/** DS-021: one floor; a G+1 or G+2 (each floor may be its own home); or a duplex (one home over
+ * two floors with one kitchen and an internal stair). Definitions: D-DS-175. */
+export const PlanHomeLayout = z.enum(['single', 'g_plus', 'duplex']);
+export type PlanHomeLayout = z.infer<typeof PlanHomeLayout>;
+
+/**
+ * The structured brief (spec §3.1, §8): what the generator reads. Never a free prompt.
+ *
+ * DS-021 (0.64.0), additive: `floors` (1 to 3 per-floor programmes, ground floor first), `stair`
+ * and `kind`. A brief without `floors` keeps its PS-1 meaning exactly. With two or more floors the
+ * generator reads the floors, and the top-level `bedrooms`, `bathrooms`, `kitchen` and `extras`
+ * are a summary for names and lists (the wizard writes the home's totals, capped at the PS-1
+ * limits); the generator ignores them.
+ */
 export const PlanBrief = z
   .object({
     home: HomeKind,
@@ -188,12 +239,54 @@ export const PlanBrief = z
     bedrooms: z.number().int().min(1).max(4),
     bathrooms: z.number().int().min(1).max(4),
     kitchen: z.enum(['closed', 'open']),
-    extras: z.array(z.enum(['pooja', 'study', 'utility', 'store', 'balcony', 'foyer'])).max(6),
+    extras: z.array(PlanExtra).max(6),
     priorities: z.array(PlanPriority).max(6),
     vastu: z.boolean(),
     budget: BudgetBand,
+    floors: z
+      .array(PlanFloorBrief)
+      .min(1)
+      .max(PLAN_MAX_FLOORS, { message: PLAN_FLOOR_LIMIT_MESSAGE })
+      .optional(),
+    stair: PlanStairChoice.optional(),
+    kind: PlanHomeLayout.optional(),
   })
-  .strict();
+  .strict()
+  .superRefine((b, ctx) => {
+    const issue = (message: string, path: (string | number)[]) =>
+      ctx.addIssue({ code: 'custom', message, path });
+    const floors = b.floors;
+    if (!floors) {
+      if (b.kind && b.kind !== 'single') issue('A G+1 or a duplex needs its floors', ['floors']);
+      if (b.stair) issue('A stair needs two or more floors', ['stair']);
+      return;
+    }
+    const kind = b.kind ?? (floors.length === 1 ? 'single' : 'g_plus');
+    const kitchens = floors.filter((f) => f.kitchen !== 'none').length;
+    floors.forEach((f, i) => {
+      if (f.kitchen !== 'none' && f.living === false)
+        issue('A floor with a kitchen keeps its living room', ['floors', i, 'living']);
+    });
+    if (kind === 'single') {
+      if (floors.length !== 1) issue('One floor means exactly one floor', ['floors']);
+      if (b.stair) issue('A stair needs two or more floors', ['stair']);
+      const f = floors[0]!;
+      if (f.kitchen === 'none') issue('The home needs a kitchen', ['floors', 0, 'kitchen']);
+      if (f.bedrooms < 1) issue('The home needs a bedroom', ['floors', 0, 'bedrooms']);
+      if (f.bathrooms < 1) issue('The home needs a bathroom', ['floors', 0, 'bathrooms']);
+      return;
+    }
+    if (floors.length < 2) issue('A G+1 or a duplex needs two or more floors', ['floors']);
+    if (kind === 'duplex') {
+      if (floors.length !== 2) issue('A duplex has exactly two floors', ['floors']);
+      if (kitchens !== 1) issue(PLAN_DUPLEX_KITCHEN_MESSAGE, ['floors']);
+      if (b.stair === 'external') issue('A duplex has an internal stair', ['stair']);
+    } else if (floors[0]!.kitchen === 'none') {
+      issue('The ground floor needs a kitchen', ['floors', 0, 'kitchen']);
+    }
+    if (!floors.some((f) => f.bedrooms > 0)) issue('The home needs a bedroom', ['floors']);
+    if (!floors.some((f) => f.bathrooms > 0)) issue('The home needs a bathroom', ['floors']);
+  });
 export type PlanBrief = z.infer<typeof PlanBrief>;
 
 const planUnderlayShape = {
@@ -1121,7 +1214,8 @@ export const GeneratePlanRequest = z
 export type GeneratePlanRequest = z.infer<typeof GeneratePlanRequest>;
 
 /** DS-019: one part of a layout's score, 0 to 100, with its weight (weights are Tatva
- * assumptions, D-DS-157). */
+ * assumptions, D-DS-157). DS-021 (0.64.0) adds three whole-home keys for homes on two or three
+ * floors: `wet_stacking`, `stair_position` and `floor_circulation` (weights D-DS-180). */
 export const PlanScoreComponent = z
   .object({
     key: z.enum([
@@ -1131,6 +1225,9 @@ export const PlanScoreComponent = z
       'circulation',
       'compactness',
       'wet_clustering',
+      'wet_stacking',
+      'stair_position',
+      'floor_circulation',
     ]),
     label: z.string().max(80),
     value: z.number().int().min(0).max(100),
@@ -1139,9 +1236,11 @@ export const PlanScoreComponent = z
   .strict();
 export type PlanScoreComponent = z.infer<typeof PlanScoreComponent>;
 
-/** DS-019: a plain sentence about a layout: up to 5 good and 3 to improve. */
+/** DS-019: a plain sentence about a layout: up to 5 good and 3 to improve. DS-021 (0.64.0): tone
+ * `info` for a plain note that is neither (for example that walls above are not checked for
+ * structure). */
 export const PlanScoreReason = z
-  .object({ tone: z.enum(['good', 'bad']), text: z.string().max(200) })
+  .object({ tone: z.enum(['good', 'bad', 'info']), text: z.string().max(200) })
   .strict();
 export type PlanScoreReason = z.infer<typeof PlanScoreReason>;
 
@@ -1170,7 +1269,8 @@ export type PlanVastuScore = z.infer<typeof PlanVastuScore>;
 
 /** DS-019 (0.63.0): `engine`, `score`, `components`, `reasons` and `vastu` are optional; v1
  * variants carry none of them. Scores are worked out by the server for its answer; a client never
- * sends one. */
+ * sends one. DS-021 (0.64.0): up to nine components and ten reasons (a home on two or three
+ * floors adds the whole-home components and notes). */
 export const PlanVariant = z
   .object({
     key: z.string(),
@@ -1179,8 +1279,8 @@ export const PlanVariant = z
     findings: z.array(PlanFinding),
     engine: PlanGeneratorEngine.optional(),
     score: z.number().int().min(0).max(100).optional(),
-    components: z.array(PlanScoreComponent).max(6).optional(),
-    reasons: z.array(PlanScoreReason).max(8).optional(),
+    components: z.array(PlanScoreComponent).max(9).optional(),
+    reasons: z.array(PlanScoreReason).max(10).optional(),
     vastu: PlanVastuScore.nullable().optional(),
   })
   .strict();
