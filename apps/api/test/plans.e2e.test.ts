@@ -11,6 +11,7 @@ import {
   applyPlanCommand,
   createBlankPlan,
   downgradePlan,
+  generatePlans,
   makeSite,
   planLength,
   rectSite,
@@ -812,6 +813,120 @@ describe('plan-2 (DS-006)', () => {
     );
     expect(res.variants).toEqual([]);
     expect(res.refused).toMatch(/Remove a bedroom, or choose a plot of at least about [\d,]+ m²/);
+  });
+
+  it('26. generator v2 on request: up to three variants with scores and reasons, no AI (DS-019)', async () => {
+    const brief = {
+      ...DEFAULT_BRIEF,
+      bedrooms: 3,
+      bathrooms: 2,
+      plot_width_mm: 11_000,
+      plot_depth_mm: 14_000,
+    };
+    const res = GeneratePlanResult.parse(
+      (
+        await request(server())
+          .post(`${BASE}/generate`)
+          .set(bearer(ho.token))
+          .send({ brief, engine: 'v2' })
+          .expect(200)
+      ).body,
+    );
+    expect(res.refused).toBeNull();
+    expect(res.variants.length).toBeGreaterThanOrEqual(1);
+    expect(res.variants.length).toBeLessThanOrEqual(3);
+    for (const v of res.variants) {
+      expect(v.engine).toBe('v2');
+      expect(v.score).toBeGreaterThanOrEqual(0);
+      expect(v.components).toHaveLength(6);
+      expect(v.reasons!.length).toBeGreaterThan(0);
+      expect(v.vastu).toBeNull();
+      expect(v.scene.origin.variant).toBe(`v2:${v.key}`);
+      expect(v.findings.some((f) => f.severity === 'error')).toBe(false);
+    }
+    // Nothing is stored.
+    const list = PlanList.parse((await get(ho.token, BASE).expect(200)).body);
+    expect(list.items.every((p) => !p.title.includes('(A)'))).toBe(true);
+  });
+
+  it('27. with the setting off and no engine, v1 answers exactly as before (DS-019)', async () => {
+    await setFlag('features.plan_generator_v2', false);
+    h.settings.invalidate();
+    const brief = { ...DEFAULT_BRIEF, bedrooms: 2, bathrooms: 2 };
+    const res = GeneratePlanResult.parse(
+      (
+        await request(server())
+          .post(`${BASE}/generate`)
+          .set(bearer(ho.token))
+          .send({ brief })
+          .expect(200)
+      ).body,
+    );
+    const v1 = generatePlans(brief);
+    if (!v1.ok) throw new Error('fixture');
+    expect(res.variants.map((v) => v.scene)).toEqual(v1.variants.map((v) => v.scene));
+    expect(res.variants.every((v) => v.score === undefined && v.engine === undefined)).toBe(true);
+  });
+
+  it('28. with the setting on and no engine, v2 answers; v1 can still be asked for (DS-019)', async () => {
+    await setFlag('features.plan_generator_v2', true);
+    h.settings.invalidate();
+    try {
+      const brief = { ...DEFAULT_BRIEF };
+      const v2 = GeneratePlanResult.parse(
+        (
+          await request(server())
+            .post(`${BASE}/generate`)
+            .set(bearer(ho.token))
+            .send({ brief })
+            .expect(200)
+        ).body,
+      );
+      expect(v2.variants.every((v) => v.engine === 'v2')).toBe(true);
+      const v1 = GeneratePlanResult.parse(
+        (
+          await request(server())
+            .post(`${BASE}/generate`)
+            .set(bearer(ho.token))
+            .send({ brief, engine: 'v1' })
+            .expect(200)
+        ).body,
+      );
+      expect(v1.variants.every((v) => v.engine === undefined)).toBe(true);
+    } finally {
+      await setFlag('features.plan_generator_v2', false);
+      h.settings.invalidate();
+    }
+  });
+
+  it('29. generator v2 refuses a site too small for the brief, and rejects an unknown engine (DS-019)', async () => {
+    const site = {
+      ...rectSite(9_000, 10_000, 'user'),
+      rule_set: {
+        kind: 'custom' as const,
+        setbacks_mm: { front: 3_000, rear: 2_000, side: 1_500 },
+        ground_coverage_pct: null,
+        far: null,
+        max_height_mm: null,
+        max_floors: null,
+      },
+    };
+    const res = GeneratePlanResult.parse(
+      (
+        await request(server())
+          .post(`${BASE}/generate`)
+          .set(bearer(ho.token))
+          .send({ brief: { ...DEFAULT_BRIEF, bedrooms: 3, bathrooms: 2 }, site, engine: 'v2' })
+          .expect(200)
+      ).body,
+    );
+    expect(res.variants).toEqual([]);
+    expect(res.refused).toMatch(/need at least about/);
+    const bad = await request(server())
+      .post(`${BASE}/generate`)
+      .set(bearer(ho.token))
+      .send({ brief: DEFAULT_BRIEF, engine: 'v9' });
+    expect(bad.status).toBe(400);
   });
 
   it('14. a stored row that parses as neither version is a 500 that leaks no scene content', async () => {
