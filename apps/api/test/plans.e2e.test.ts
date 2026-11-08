@@ -929,6 +929,112 @@ describe('plan-2 (DS-006)', () => {
     expect(bad.status).toBe(400);
   });
 
+  it('30. a G+1 brief returns homes with two levels, a stair and a linked opening (DS-021)', async () => {
+    const floor = (bedrooms: number, bathrooms: number, kitchen: 'closed' | 'none') => ({
+      bedrooms,
+      bathrooms,
+      kitchen,
+      extras: [],
+    });
+    const brief = {
+      ...DEFAULT_BRIEF,
+      home: 'independent_house' as const,
+      plot_width_mm: 9_000,
+      plot_depth_mm: 15_000,
+      bedrooms: 4,
+      bathrooms: 4,
+      kind: 'g_plus' as const,
+      stair: 'internal' as const,
+      floors: [floor(2, 2, 'closed'), floor(2, 2, 'closed')],
+    };
+    // v1 is asked for and the setting is off: two floors still go to the multi-floor path.
+    const res = GeneratePlanResult.parse(
+      (
+        await request(server())
+          .post(`${BASE}/generate`)
+          .set(bearer(ho.token))
+          .send({ brief, engine: 'v1' })
+          .expect(200)
+      ).body,
+    );
+    expect(res.refused).toBeNull();
+    expect(res.variants.length).toBeGreaterThanOrEqual(1);
+    for (const v of res.variants) {
+      expect(v.engine).toBe('v2');
+      expect(v.scene.levels).toHaveLength(2);
+      expect(v.scene.stairs).toHaveLength(1);
+      const stair = v.scene.stairs[0]!;
+      expect(
+        v.scene.voids.filter((x) => x.stair_id === stair.id && x.level_id === stair.to_level_id),
+      ).toHaveLength(1);
+      expect(v.scene.origin.variant).toBe(`v2-mf:${v.key}`);
+      expect(v.findings.some((f) => f.severity === 'error')).toBe(false);
+      expect(
+        v.findings.some((f) => f.rule_id === 'PL-VOID-01' || f.rule_id === 'PL-STAIR-06'),
+      ).toBe(false);
+      expect(v.components!.map((c) => c.key)).toContain('wet_stacking');
+      expect(v.reasons!.some((r) => r.tone === 'info')).toBe(true);
+    }
+    // A generated home saves through the existing create route with the server's re-checks.
+    const saved = PlanDetail.parse((await create(res.variants[0]!.scene).expect(201)).body);
+    expect(saved.findings.some((f) => f.severity === 'error')).toBe(false);
+  });
+
+  it('31. a four-floor brief is a 400 from the contract; a duplex with two kitchens too (DS-021)', async () => {
+    const floor = { bedrooms: 1, bathrooms: 1, kitchen: 'none' as const, extras: [] };
+    const four = {
+      ...DEFAULT_BRIEF,
+      floors: [{ ...floor, kitchen: 'closed' as const }, floor, floor, floor],
+    };
+    const bad = await request(server())
+      .post(`${BASE}/generate`)
+      .set(bearer(ho.token))
+      .send({ brief: four });
+    expect(bad.status).toBe(400);
+    // The error envelope carries field paths and rules only; the wizard says the plain words.
+    expect(bad.body.error.details.fields).toContainEqual({ path: 'brief.floors', rule: 'too_big' });
+    const duplex = await request(server())
+      .post(`${BASE}/generate`)
+      .set(bearer(ho.token))
+      .send({
+        brief: {
+          ...DEFAULT_BRIEF,
+          kind: 'duplex',
+          floors: [
+            { ...floor, kitchen: 'closed' },
+            { ...floor, kitchen: 'open' },
+          ],
+        },
+      });
+    expect(duplex.status).toBe(400);
+  });
+
+  it('32. a tight plot is refused with the reason and the smallest change (DS-021)', async () => {
+    const res = GeneratePlanResult.parse(
+      (
+        await request(server())
+          .post(`${BASE}/generate`)
+          .set(bearer(ho.token))
+          .send({
+            brief: {
+              ...DEFAULT_BRIEF,
+              plot_width_mm: 7_000,
+              plot_depth_mm: 8_000,
+              floors: [
+                { bedrooms: 1, bathrooms: 1, kitchen: 'closed', extras: [] },
+                { bedrooms: 3, bathrooms: 3, kitchen: 'none', extras: [] },
+              ],
+            },
+          })
+          .expect(200)
+      ).body,
+    );
+    expect(res.variants).toEqual([]);
+    expect(res.refused).toMatch(
+      /^The stair needs about [\d.]+ m² on each floor; .+ Remove a bedroom from the ground floor, or choose a larger plot\.$/,
+    );
+  });
+
   it('14. a stored row that parses as neither version is a 500 that leaks no scene content', async () => {
     const plan = PlanDetail.parse((await create(room()).expect(201)).body);
     await h.db.sql`
