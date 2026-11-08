@@ -20,7 +20,12 @@ export const PARALLEL_TOLERANCE_DEG = 1;
 const sub = (a: Point, b: Point): Point => ({ x: a.x - b.x, y: a.y - b.y });
 const dot = (a: Point, b: Point) => a.x * b.x + a.y * b.y;
 const cross = (a: Point, b: Point) => a.x * b.y - a.y * b.x;
-const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
+const dist = (a: Point, b: Point) => {
+  // Math.sqrt rather than Math.hypot: the same result here and much faster in V8.
+  const dx = a.x - b.x;
+  const dy = a.y - b.y;
+  return Math.sqrt(dx * dx + dy * dy);
+};
 
 /**
  * Which side of the line a to b the point c lies: 1 left (anticlockwise in maths axes), -1 right,
@@ -141,8 +146,8 @@ function clamp(v: number, hi: number): number {
 }
 
 /**
- * Merges points closer than a tolerance into one vertex (D-DS-101). A hash grid with cells one
- * tolerance wide finds the candidates; a point joins the nearest existing vertex within the
+ * Merges points closer than a tolerance into one vertex (D-DS-101). A hash grid with cells two
+ * tolerances wide finds the candidates; a point joins the nearest existing vertex within the
  * tolerance (the earliest on a tie), else it starts a new one. The first point inserted is the
  * vertex's position, so the result depends only on insertion order, which callers fix (the plan
  * analysis inserts in wall id order). Two points 0.4 mm apart either side of a half millimetre
@@ -151,31 +156,41 @@ function clamp(v: number, hi: number): number {
 export class VertexIndex {
   readonly points: Point[] = [];
   readonly keys: string[] = [];
+  /** Buckets by a 30-bit hash of the cell (small integers stay fast map keys); a bucket may hold
+   * several cells, which the distance test sorts out. */
   private readonly cells = new Map<number, number[]>();
   private readonly used = new Set<string>();
 
   constructor(readonly tolMm: number) {}
 
-  private cell(v: number): number {
-    return Math.floor(v / this.tolMm);
-  }
-
   private static code(cx: number, cy: number): number {
-    // Plan coordinates stay within plus or minus 200,000 mm, so cells fit well inside 2^53.
-    return cx * 4_194_304 + cy;
+    return (Math.imul(cx, 73_856_093) ^ Math.imul(cy, 19_349_663)) & 0x3fffffff;
   }
 
-  /** The vertex within tolerance of p, or -1. */
+  /** The vertex within tolerance of p, or -1. Cells are two tolerances wide, so the disc of
+   * radius one tolerance round p touches at most the 2 by 2 block of cells nearest p. */
   find(p: Point): number {
-    const cx = this.cell(p.x);
-    const cy = this.cell(p.y);
+    const size = 2 * this.tolMm;
+    const fx = p.x / size;
+    const fy = p.y / size;
+    const cx = Math.floor(fx);
+    const cy = Math.floor(fy);
+    const x0 = fx - cx < 0.5 ? cx - 1 : cx;
+    const y0 = fy - cy < 0.5 ? cy - 1 : cy;
+    const tol2 = this.tolMm * this.tolMm;
     let best = -1;
     let bestD = Infinity;
-    for (let dx = -1; dx <= 1; dx++) {
-      for (let dy = -1; dy <= 1; dy++) {
-        for (const i of this.cells.get(VertexIndex.code(cx + dx, cy + dy)) ?? []) {
-          const d = dist(p, this.points[i]!);
-          if (d <= this.tolMm && (d < bestD || (d === bestD && i < best))) {
+    for (let gx = x0; gx <= x0 + 1; gx++) {
+      for (let gy = y0; gy <= y0 + 1; gy++) {
+        const bucket = this.cells.get(VertexIndex.code(gx, gy));
+        if (!bucket) continue;
+        for (let k = 0; k < bucket.length; k++) {
+          const i = bucket[k]!;
+          const q = this.points[i]!;
+          const ex = p.x - q.x;
+          const ey = p.y - q.y;
+          const d = ex * ex + ey * ey;
+          if (d <= tol2 && (d < bestD || (d === bestD && i < best))) {
             best = i;
             bestD = d;
           }
@@ -196,7 +211,8 @@ export class VertexIndex {
     if (this.used.has(k)) k = `${k}#${i}`;
     this.used.add(k);
     this.keys.push(k);
-    const code = VertexIndex.code(this.cell(p.x), this.cell(p.y));
+    const size = 2 * this.tolMm;
+    const code = VertexIndex.code(Math.floor(p.x / size), Math.floor(p.y / size));
     const list = this.cells.get(code);
     if (list) list.push(i);
     else this.cells.set(code, [i]);
