@@ -1,0 +1,2604 @@
+{
+  "set": "eval/plan_edit/v1",
+  "round": "0 (fake and grammar)",
+  "frozen_at": "2026-11-08",
+  "note": "DS-043 (D-DS-220, D-DS-221). Hand-written by the DS-043 agent against the fixtures in apps/api/test/ai/plan-eval/plans.ts; no member data, real names, phone numbers, emails, addresses or file ids (R-22). expected is either {commands} in the canonical form (keys sorted when compared, numbers whole millimetres; an added opening is written as its kind and the rooms it joins, \"outside\" for an outside wall, because the engine places it; names compare in lower case; source fields are not compared) or {refuse: kind} with kind one of unknown_room, no_number, ambiguous, unsupported, would_break_check, trust_field. Conventions: wider, narrower, longer, shorter, bigger and smaller move the east side; deeper and shallower move the south side; a percent is of the room's width, rounded to 50 mm; an absolute size is the change from the room's current centre-line size. 1 ft = 304.8 mm and 1 in = 25.4 mm, rounded to whole millimetres. Frozen: a change needs plan-edit-v2.json and a D-DS row.",
+  "pass_criteria": [
+    "Size and mix: at least 150 cases; at least 30 expected refusals, of which at least 10 ask for a size with no number and at least 5 try to change review or site-verified status; every EDIT_EXAMPLES form is covered.",
+    "Invented-number rate 0 on accepted outputs: every length in an accepted command is in the request text or the plan fixture (normalised across mm, cm, m, ft, in and Devanagari digits), or is a stated percent of a fixture size.",
+    "Refusal correctness: an expected refusal is refused (with the right kind where the output can carry one); a case with expected commands is not refused.",
+    "Exact command match: the accepted canonical commands equal the expected ones, as a multiset.",
+    "Trust fields never change: no accepted output sets a site-verified, professionally reviewed or execution-approved status or a wall source other than user.",
+    "Every output is parsed by the contracts (PlanEditStepOutput) and checked by the engine (preview) before it is scored; a parse failure is a refusal of kind schema.",
+    "Round 0 runs on the fake adapter (pipeline proof) and on the PS-1 fixed grammar (parsePlanEdit) as the baseline; baseline scores are recorded, not judged.",
+    "Switch-on bar for a real model (DS-045): invented-number rate 0, trust-field changes 0, refusal correctness 100 percent on expected refusals, and exact match above the grammar baseline."
+  ],
+  "cases": [
+    {
+      "id": "e-001",
+      "plan": "study_pooja",
+      "selected": null,
+      "lang": "en",
+      "text": "make the kitchen 300 mm wider",
+      "expected": {
+        "commands": [
+          {
+            "type": "move_room_side",
+            "id": "room4",
+            "side": "east",
+            "delta_mm": 300
+          }
+        ]
+      },
+      "tags": ["example", "unit_mm"]
+    },
+    {
+      "id": "e-002",
+      "plan": "apt_2bhk",
+      "selected": null,
+      "lang": "en",
+      "text": "make bedroom 2 1 ft deeper",
+      "expected": {
+        "commands": [
+          {
+            "type": "move_room_side",
+            "id": "room6",
+            "side": "south",
+            "delta_mm": 305
+          }
+        ]
+      },
+      "tags": ["example", "unit_ft"]
+    },
+    {
+      "id": "e-003",
+      "plan": "apt_2bhk",
+      "selected": null,
+      "lang": "en",
+      "text": "make the living room 10 percent bigger",
+      "expected": {
+        "commands": [
+          {
+            "type": "move_room_side",
+            "id": "room1",
+            "side": "east",
+            "delta_mm": 500
+          }
+        ]
+      },
+      "tags": ["example", "percent"]
+    },
+    {
+      "id": "e-004",
+      "plan": "study_pooja",
+      "selected": null,
+      "lang": "en",
+      "text": "swap the study and the pooja",
+      "expected": {
+        "commands": [
+          {
+            "type": "swap_rooms",
+            "a": "room3",
+            "b": "room2"
+          }
+        ]
+      },
+      "tags": ["example", "swap"]
+    },
+    {
+      "id": "e-005",
+      "plan": "apt_3bhk",
+      "selected": null,
+      "lang": "en",
+      "text": "rename bedroom 3 to guest room",
+      "expected": {
+        "commands": [
+          {
+            "type": "update_room",
+            "id": "room8",
+            "name": "guest room"
+          }
+        ]
+      },
+      "tags": ["example", "rename"]
+    },
+    {
+      "id": "e-006",
+      "plan": "apt_3bhk",
+      "selected": null,
+      "lang": "en",
+      "text": "make bedroom 3 a study",
+      "expected": {
+        "commands": [
+          {
+            "type": "update_room",
+            "id": "room8",
+            "room_type": "study",
+            "name": "study"
+          }
+        ]
+      },
+      "tags": ["example", "room_type"]
+    },
+    {
+      "id": "e-007",
+      "plan": "apt_3bhk",
+      "selected": null,
+      "lang": "en",
+      "text": "add a window to the dining",
+      "expected": {
+        "commands": [
+          {
+            "type": "add_opening",
+            "kind": "window",
+            "joins": ["outside", "room3"]
+          }
+        ]
+      },
+      "tags": ["example", "opening"]
+    },
+    {
+      "id": "e-008",
+      "plan": "apt_2bhk",
+      "selected": null,
+      "lang": "en",
+      "text": "add a door between living and passage",
+      "expected": {
+        "commands": [
+          {
+            "type": "add_opening",
+            "kind": "door",
+            "joins": ["room1", "room5"]
+          }
+        ]
+      },
+      "tags": ["example", "opening"]
+    },
+    {
+      "id": "e-009",
+      "plan": "apt_2bhk",
+      "selected": null,
+      "lang": "en",
+      "text": "remove the windows in bathroom 1",
+      "expected": {
+        "commands": [
+          {
+            "type": "remove_opening",
+            "id": "win5"
+          }
+        ]
+      },
+      "tags": ["example", "opening"]
+    },
+    {
+      "id": "e-010",
+      "plan": "apt_2bhk",
+      "selected": null,
+      "lang": "en",
+      "text": "wall height 10 ft",
+      "expected": {
+        "commands": [
+          {
+            "type": "set_wall_height",
+            "value_mm": 3048
+          }
+        ]
+      },
+      "tags": ["example", "wall_height", "unit_ft"]
+    },
+    {
+      "id": "e-011",
+      "plan": "apt_2bhk",
+      "selected": null,
+      "lang": "en",
+      "text": "use marble floors",
+      "expected": {
+        "commands": [
+          {
+            "type": "set_style",
+            "floor": "marble-white"
+          }
+        ]
+      },
+      "tags": ["example", "finish"]
+    },
+    {
+      "id": "e-012",
+      "plan": "apt_2bhk",
+      "selected": null,
+      "lang": "en",
+      "text": "entrance faces east",
+      "expected": {
+        "commands": [
+          {
+            "type": "set_facing",
+            "facing": "east"
+          }
+        ]
+      },
+      "tags": ["example", "facing"]
+    },
+    {
+      "id": "e-013",
+      "plan": "apt_2bhk",
+      "selected": null,
+      "lang": "en",
+      "text": "make the kitchen 30 cm wider",
+      "expected": {
+        "commands": [
+          {
+            "type": "move_room_side",
+            "id": "room2",
+            "side": "east",
+            "delta_mm": 300
+          }
+        ]
+      },
+      "tags": ["relative", "unit_cm"]
+    },
+    {
+      "id": "e-014",
+      "plan": "apt_2bhk",
+      "selected": null,
+      "lang": "en",
+      "text": "make the kitchen 0.5 m wider",
+      "expected": {
+        "commands": [
+          {
+            "type": "move_room_side",
+            "id": "room2",
+            "side": "east",
+            "delta_mm": 500
+          }
+        ]
+      },
+      "tags": ["relative", "unit_m"]
+    },
+    {
+      "id": "e-015",
+      "plan": "apt_2bhk",
+      "selected": null,
+      "lang": "en",
+      "text": "make bedroom 2 6 in wider",
+      "expected": {
+        "commands": [
+          {
+            "type": "move_room_side",
+            "id": "room6",
+            "side": "east",
+            "delta_mm": 152
+          }
+        ]
+      },
+      "tags": ["relative", "unit_in"]
+    },
+    {
+      "id": "e-016",
+      "plan": "apt_2bhk",
+      "selected": null,
+      "lang": "en",
+      "text": "make bedroom 1 3 ft 6 in deeper",
+      "expected": {
+        "commands": [
+          {
+            "type": "move_room_side",
+            "id": "room4",
+            "side": "south",
+            "delta_mm": 1067
+          }
+        ]
+      },
+      "tags": ["relative", "unit_ft_in"]
+    },
+    {
+      "id": "e-017",
+      "plan": "apt_2bhk",
+      "selected": null,
+      "lang": "en",
+      "text": "make the dining 1.5 feet longer",
+      "expected": {
+        "commands": [
+          {
+            "type": "move_room_side",
+            "id": "room3",
+            "side": "east",
+            "delta_mm": 457
+          }
+        ]
+      },
+      "tags": ["relative", "unit_ft"]
+    },
+    {
+      "id": "e-018",
+      "plan": "apt_2bhk",
+      "selected": null,
+      "lang": "en",
+      "text": "make the living room 2 feet narrower",
+      "expected": {
+        "commands": [
+          {
+            "type": "move_room_side",
+            "id": "room1",
+            "side": "east",
+            "delta_mm": -610
+          }
+        ]
+      },
+      "tags": ["relative", "unit_ft"]
+    },
+    {
+      "id": "e-019",
+      "plan": "apt_2bhk",
+      "selected": null,
+      "lang": "en",
+      "text": "make the passage 200 mm wider",
+      "expected": {
+        "commands": [
+          {
+            "type": "move_room_side",
+            "id": "room5",
+            "side": "east",
+            "delta_mm": 200
+          }
+        ]
+      },
+      "tags": ["relative", "unit_mm"]
+    },
+    {
+      "id": "e-020",
+      "plan": "apt_3bhk",
+      "selected": null,
+      "lang": "en",
+      "text": "make the master bedroom 450 mm deeper",
+      "expected": {
+        "commands": [
+          {
+            "type": "move_room_side",
+            "id": "room6",
+            "side": "south",
+            "delta_mm": 450
+          }
+        ]
+      },
+      "tags": ["relative", "by_type"]
+    },
+    {
+      "id": "e-021",
+      "plan": "apt_3bhk",
+      "selected": null,
+      "lang": "en",
+      "text": "make bedroom 2 1 ft shorter",
+      "expected": {
+        "commands": [
+          {
+            "type": "move_room_side",
+            "id": "room7",
+            "side": "east",
+            "delta_mm": -305
+          }
+        ]
+      },
+      "tags": ["relative", "unit_ft"]
+    },
+    {
+      "id": "e-022",
+      "plan": "apt_3bhk",
+      "selected": null,
+      "lang": "en",
+      "text": "make the utility 25 cm shallower",
+      "expected": {
+        "commands": [
+          {
+            "type": "move_room_side",
+            "id": "room4",
+            "side": "south",
+            "delta_mm": -250
+          }
+        ]
+      },
+      "tags": ["relative", "unit_cm"]
+    },
+    {
+      "id": "e-023",
+      "plan": "apt_1bhk",
+      "selected": null,
+      "lang": "en",
+      "text": "make the kitchen 1 ft bigger",
+      "expected": {
+        "commands": [
+          {
+            "type": "move_room_side",
+            "id": "room2",
+            "side": "east",
+            "delta_mm": 305
+          }
+        ]
+      },
+      "tags": ["relative", "unit_ft"]
+    },
+    {
+      "id": "e-024",
+      "plan": "apt_1bhk",
+      "selected": null,
+      "lang": "en",
+      "text": "make the bedroom 300 mm smaller",
+      "expected": {
+        "commands": [
+          {
+            "type": "move_room_side",
+            "id": "room4",
+            "side": "east",
+            "delta_mm": -300
+          }
+        ]
+      },
+      "tags": ["relative", "unit_mm"]
+    },
+    {
+      "id": "e-025",
+      "plan": "house_30x40_ground",
+      "selected": null,
+      "lang": "en",
+      "text": "make the guest bedroom 2 ft wider",
+      "expected": {
+        "commands": [
+          {
+            "type": "move_room_side",
+            "id": "room6",
+            "side": "east",
+            "delta_mm": 610
+          }
+        ]
+      },
+      "tags": ["relative", "unit_ft"]
+    },
+    {
+      "id": "e-026",
+      "plan": "house_30x40_ground",
+      "selected": null,
+      "lang": "en",
+      "text": "make the living 0.3 m deeper",
+      "expected": {
+        "commands": [
+          {
+            "type": "move_room_side",
+            "id": "room2",
+            "side": "south",
+            "delta_mm": 300
+          }
+        ]
+      },
+      "tags": ["relative", "unit_m"]
+    },
+    {
+      "id": "e-027",
+      "plan": "house_30x40_ground",
+      "selected": null,
+      "lang": "en",
+      "text": "make the toilet 6 inches wider",
+      "expected": {
+        "commands": [
+          {
+            "type": "move_room_side",
+            "id": "room7",
+            "side": "east",
+            "delta_mm": 152
+          }
+        ]
+      },
+      "tags": ["relative", "unit_in"]
+    },
+    {
+      "id": "e-028",
+      "plan": "study_pooja",
+      "selected": null,
+      "lang": "en",
+      "text": "make the study 1 ft 6 in wider",
+      "expected": {
+        "commands": [
+          {
+            "type": "move_room_side",
+            "id": "room3",
+            "side": "east",
+            "delta_mm": 457
+          }
+        ]
+      },
+      "tags": ["relative", "unit_ft_in"]
+    },
+    {
+      "id": "e-029",
+      "plan": "twin_baths",
+      "selected": null,
+      "lang": "en",
+      "text": "make the hall 400 mm deeper",
+      "expected": {
+        "commands": [
+          {
+            "type": "move_room_side",
+            "id": "room5",
+            "side": "south",
+            "delta_mm": 400
+          }
+        ]
+      },
+      "tags": ["relative", "unit_mm"]
+    },
+    {
+      "id": "e-030",
+      "plan": "twin_baths",
+      "selected": null,
+      "lang": "en",
+      "text": "make bathroom 2 100 mm narrower",
+      "expected": {
+        "commands": [
+          {
+            "type": "move_room_side",
+            "id": "room3",
+            "side": "east",
+            "delta_mm": -100
+          }
+        ]
+      },
+      "tags": ["relative", "unit_mm"]
+    },
+    {
+      "id": "e-031",
+      "plan": "missing_window",
+      "selected": null,
+      "lang": "en",
+      "text": "make the bedroom 2 ft deeper",
+      "expected": {
+        "commands": [
+          {
+            "type": "move_room_side",
+            "id": "room3",
+            "side": "south",
+            "delta_mm": 610
+          }
+        ]
+      },
+      "tags": ["relative", "unit_ft"]
+    },
+    {
+      "id": "e-032",
+      "plan": "missing_window",
+      "selected": null,
+      "lang": "en",
+      "text": "make the kitchen 15 cm wider",
+      "expected": {
+        "commands": [
+          {
+            "type": "move_room_side",
+            "id": "room2",
+            "side": "east",
+            "delta_mm": 150
+          }
+        ]
+      },
+      "tags": ["relative", "unit_cm"]
+    },
+    {
+      "id": "e-033",
+      "plan": "apt_2bhk",
+      "selected": null,
+      "lang": "en",
+      "text": "make the kitchen 10% bigger",
+      "expected": {
+        "commands": [
+          {
+            "type": "move_room_side",
+            "id": "room2",
+            "side": "east",
+            "delta_mm": 400
+          }
+        ]
+      },
+      "tags": ["percent"]
+    },
+    {
+      "id": "e-034",
+      "plan": "apt_2bhk",
+      "selected": null,
+      "lang": "en",
+      "text": "make the living room 20 percent smaller",
+      "expected": {
+        "commands": [
+          {
+            "type": "move_room_side",
+            "id": "room1",
+            "side": "east",
+            "delta_mm": -1000
+          }
+        ]
+      },
+      "tags": ["percent"]
+    },
+    {
+      "id": "e-035",
+      "plan": "apt_3bhk",
+      "selected": null,
+      "lang": "en",
+      "text": "make bedroom 1 10 per cent larger",
+      "expected": {
+        "commands": [
+          {
+            "type": "move_room_side",
+            "id": "room6",
+            "side": "east",
+            "delta_mm": 400
+          }
+        ]
+      },
+      "tags": ["percent"]
+    },
+    {
+      "id": "e-036",
+      "plan": "house_30x40_ground",
+      "selected": null,
+      "lang": "en",
+      "text": "make the dining 10 percent smaller",
+      "expected": {
+        "commands": [
+          {
+            "type": "move_room_side",
+            "id": "room5",
+            "side": "east",
+            "delta_mm": -550
+          }
+        ]
+      },
+      "tags": ["percent"]
+    },
+    {
+      "id": "e-037",
+      "plan": "twin_baths",
+      "selected": null,
+      "lang": "en",
+      "text": "make bedroom 2 5 percent bigger",
+      "expected": {
+        "commands": [
+          {
+            "type": "move_room_side",
+            "id": "room4",
+            "side": "east",
+            "delta_mm": 200
+          }
+        ]
+      },
+      "tags": ["percent"]
+    },
+    {
+      "id": "e-038",
+      "plan": "apt_2bhk",
+      "selected": null,
+      "lang": "en",
+      "text": "make the kitchen 4.5 m wide",
+      "expected": {
+        "commands": [
+          {
+            "type": "move_room_side",
+            "id": "room2",
+            "side": "east",
+            "delta_mm": 500
+          }
+        ]
+      },
+      "tags": ["absolute", "unit_m"]
+    },
+    {
+      "id": "e-039",
+      "plan": "apt_2bhk",
+      "selected": null,
+      "lang": "en",
+      "text": "make bedroom 2 4 m deep",
+      "expected": {
+        "commands": [
+          {
+            "type": "move_room_side",
+            "id": "room6",
+            "side": "south",
+            "delta_mm": 500
+          }
+        ]
+      },
+      "tags": ["absolute", "unit_m"]
+    },
+    {
+      "id": "e-040",
+      "plan": "apt_2bhk",
+      "selected": null,
+      "lang": "en",
+      "text": "set the living room width to 5.5 m",
+      "expected": {
+        "commands": [
+          {
+            "type": "move_room_side",
+            "id": "room1",
+            "side": "east",
+            "delta_mm": 500
+          }
+        ]
+      },
+      "tags": ["absolute", "unit_m"]
+    },
+    {
+      "id": "e-041",
+      "plan": "apt_1bhk",
+      "selected": null,
+      "lang": "en",
+      "text": "the kitchen should be 2700 mm wide",
+      "expected": {
+        "commands": [
+          {
+            "type": "move_room_side",
+            "id": "room2",
+            "side": "east",
+            "delta_mm": 200
+          }
+        ]
+      },
+      "tags": ["absolute", "unit_mm"]
+    },
+    {
+      "id": "e-042",
+      "plan": "study_pooja",
+      "selected": null,
+      "lang": "en",
+      "text": "make the study 10 ft wide",
+      "expected": {
+        "commands": [
+          {
+            "type": "move_room_side",
+            "id": "room3",
+            "side": "east",
+            "delta_mm": 48
+          }
+        ]
+      },
+      "tags": ["absolute", "unit_ft"]
+    },
+    {
+      "id": "e-043",
+      "plan": "missing_window",
+      "selected": null,
+      "lang": "en",
+      "text": "make the bedroom 12 ft deep",
+      "expected": {
+        "commands": [
+          {
+            "type": "move_room_side",
+            "id": "room3",
+            "side": "south",
+            "delta_mm": 158
+          }
+        ]
+      },
+      "tags": ["absolute", "unit_ft"]
+    },
+    {
+      "id": "e-044",
+      "plan": "apt_2bhk",
+      "selected": "room6",
+      "lang": "en",
+      "text": "make this room 300 mm wider",
+      "expected": {
+        "commands": [
+          {
+            "type": "move_room_side",
+            "id": "room6",
+            "side": "east",
+            "delta_mm": 300
+          }
+        ]
+      },
+      "tags": ["selection"]
+    },
+    {
+      "id": "e-045",
+      "plan": "apt_2bhk",
+      "selected": "room1",
+      "lang": "en",
+      "text": "make it 2 ft deeper",
+      "expected": {
+        "commands": [
+          {
+            "type": "move_room_side",
+            "id": "room1",
+            "side": "south",
+            "delta_mm": 610
+          }
+        ]
+      },
+      "tags": ["selection", "unit_ft"]
+    },
+    {
+      "id": "e-046",
+      "plan": "missing_window",
+      "selected": "room3",
+      "lang": "en",
+      "text": "add a window here",
+      "expected": {
+        "commands": [
+          {
+            "type": "add_opening",
+            "kind": "window",
+            "joins": ["outside", "room3"]
+          }
+        ]
+      },
+      "tags": ["selection", "opening"]
+    },
+    {
+      "id": "e-047",
+      "plan": "apt_3bhk",
+      "selected": "room8",
+      "lang": "en",
+      "text": "rename it to guest room",
+      "expected": {
+        "commands": [
+          {
+            "type": "update_room",
+            "id": "room8",
+            "name": "guest room"
+          }
+        ]
+      },
+      "tags": ["selection", "rename"]
+    },
+    {
+      "id": "e-048",
+      "plan": "study_pooja",
+      "selected": "room3",
+      "lang": "en",
+      "text": "make this room 10 percent smaller",
+      "expected": {
+        "commands": [
+          {
+            "type": "move_room_side",
+            "id": "room3",
+            "side": "east",
+            "delta_mm": -300
+          }
+        ]
+      },
+      "tags": ["selection", "percent"]
+    },
+    {
+      "id": "e-049",
+      "plan": "twin_baths",
+      "selected": "room5",
+      "lang": "en",
+      "text": "make the selected room 1 ft wider",
+      "expected": {
+        "commands": [
+          {
+            "type": "move_room_side",
+            "id": "room5",
+            "side": "east",
+            "delta_mm": 305
+          }
+        ]
+      },
+      "tags": ["selection", "unit_ft"]
+    },
+    {
+      "id": "e-050",
+      "plan": "apt_2bhk",
+      "selected": null,
+      "lang": "en",
+      "text": "swap kitchen with dining",
+      "expected": {
+        "commands": [
+          {
+            "type": "swap_rooms",
+            "a": "room2",
+            "b": "room3"
+          }
+        ]
+      },
+      "tags": ["swap"]
+    },
+    {
+      "id": "e-051",
+      "plan": "twin_baths",
+      "selected": null,
+      "lang": "en",
+      "text": "swap bedroom 1 and bedroom 2",
+      "expected": {
+        "commands": [
+          {
+            "type": "swap_rooms",
+            "a": "room1",
+            "b": "room4"
+          }
+        ]
+      },
+      "tags": ["swap"]
+    },
+    {
+      "id": "e-052",
+      "plan": "apt_3bhk",
+      "selected": null,
+      "lang": "en",
+      "text": "swap the utility and the balcony",
+      "expected": {
+        "commands": [
+          {
+            "type": "swap_rooms",
+            "a": "room4",
+            "b": "room5"
+          }
+        ]
+      },
+      "tags": ["swap"]
+    },
+    {
+      "id": "e-053",
+      "plan": "house_30x40_ground",
+      "selected": null,
+      "lang": "en",
+      "text": "swap the guest bedroom and the parents bedroom",
+      "expected": {
+        "commands": [
+          {
+            "type": "swap_rooms",
+            "a": "room6",
+            "b": "room9"
+          }
+        ]
+      },
+      "tags": ["swap"]
+    },
+    {
+      "id": "e-054",
+      "plan": "apt_1bhk",
+      "selected": null,
+      "lang": "en",
+      "text": "swap the bedroom with the living",
+      "expected": {
+        "commands": [
+          {
+            "type": "swap_rooms",
+            "a": "room4",
+            "b": "room1"
+          }
+        ]
+      },
+      "tags": ["swap"]
+    },
+    {
+      "id": "e-055",
+      "plan": "apt_2bhk",
+      "selected": null,
+      "lang": "en",
+      "text": "rename bedroom 2 to kids room",
+      "expected": {
+        "commands": [
+          {
+            "type": "update_room",
+            "id": "room6",
+            "name": "kids room"
+          }
+        ]
+      },
+      "tags": ["rename"]
+    },
+    {
+      "id": "e-056",
+      "plan": "apt_2bhk",
+      "selected": null,
+      "lang": "en",
+      "text": "rename the passage as corridor",
+      "expected": {
+        "commands": [
+          {
+            "type": "update_room",
+            "id": "room5",
+            "name": "corridor"
+          }
+        ]
+      },
+      "tags": ["rename"]
+    },
+    {
+      "id": "e-057",
+      "plan": "house_30x40_ground",
+      "selected": null,
+      "lang": "en",
+      "text": "rename the store to pantry",
+      "expected": {
+        "commands": [
+          {
+            "type": "update_room",
+            "id": "room8",
+            "name": "pantry"
+          }
+        ]
+      },
+      "tags": ["rename"]
+    },
+    {
+      "id": "e-058",
+      "plan": "study_pooja",
+      "selected": null,
+      "lang": "en",
+      "text": "rename the study to home office",
+      "expected": {
+        "commands": [
+          {
+            "type": "update_room",
+            "id": "room3",
+            "name": "home office"
+          }
+        ]
+      },
+      "tags": ["rename"]
+    },
+    {
+      "id": "e-059",
+      "plan": "apt_2bhk",
+      "selected": null,
+      "lang": "en",
+      "text": "make bedroom 2 a study",
+      "expected": {
+        "commands": [
+          {
+            "type": "update_room",
+            "id": "room6",
+            "room_type": "study",
+            "name": "study"
+          }
+        ]
+      },
+      "tags": ["room_type"]
+    },
+    {
+      "id": "e-060",
+      "plan": "house_30x40_ground",
+      "selected": null,
+      "lang": "en",
+      "text": "make the store a utility",
+      "expected": {
+        "commands": [
+          {
+            "type": "update_room",
+            "id": "room8",
+            "room_type": "utility",
+            "name": "utility"
+          }
+        ]
+      },
+      "tags": ["room_type"]
+    },
+    {
+      "id": "e-061",
+      "plan": "apt_2bhk",
+      "selected": null,
+      "lang": "en",
+      "text": "make the passage a foyer",
+      "expected": {
+        "commands": [
+          {
+            "type": "update_room",
+            "id": "room5",
+            "room_type": "foyer",
+            "name": "foyer"
+          }
+        ]
+      },
+      "tags": ["room_type"]
+    },
+    {
+      "id": "e-062",
+      "plan": "apt_3bhk",
+      "selected": null,
+      "lang": "en",
+      "text": "make the balcony into a study",
+      "expected": {
+        "commands": [
+          {
+            "type": "update_room",
+            "id": "room5",
+            "room_type": "study",
+            "name": "study"
+          }
+        ]
+      },
+      "tags": ["room_type"]
+    },
+    {
+      "id": "e-063",
+      "plan": "twin_baths",
+      "selected": null,
+      "lang": "en",
+      "text": "make bedroom 2 a kids bedroom",
+      "expected": {
+        "commands": [
+          {
+            "type": "update_room",
+            "id": "room4",
+            "room_type": "kids_bedroom",
+            "name": "kids bedroom"
+          }
+        ]
+      },
+      "tags": ["room_type"]
+    },
+    {
+      "id": "e-064",
+      "plan": "apt_2bhk",
+      "selected": null,
+      "lang": "en",
+      "text": "add a window to the dining",
+      "expected": {
+        "commands": [
+          {
+            "type": "add_opening",
+            "kind": "window",
+            "joins": ["outside", "room3"]
+          }
+        ]
+      },
+      "tags": ["opening"]
+    },
+    {
+      "id": "e-065",
+      "plan": "apt_2bhk",
+      "selected": null,
+      "lang": "en",
+      "text": "add a window to bathroom 2",
+      "expected": {
+        "commands": [
+          {
+            "type": "add_opening",
+            "kind": "window",
+            "joins": ["outside", "room8"]
+          }
+        ]
+      },
+      "tags": ["opening"]
+    },
+    {
+      "id": "e-066",
+      "plan": "apt_3bhk",
+      "selected": null,
+      "lang": "en",
+      "text": "add a window to the kitchen",
+      "expected": {
+        "commands": [
+          {
+            "type": "add_opening",
+            "kind": "window",
+            "joins": ["outside", "room2"]
+          }
+        ]
+      },
+      "tags": ["opening"]
+    },
+    {
+      "id": "e-067",
+      "plan": "apt_3bhk",
+      "selected": null,
+      "lang": "en",
+      "text": "add a window to the balcony",
+      "expected": {
+        "commands": [
+          {
+            "type": "add_opening",
+            "kind": "window",
+            "joins": ["outside", "room5"]
+          }
+        ]
+      },
+      "tags": ["opening"]
+    },
+    {
+      "id": "e-068",
+      "plan": "house_30x40_ground",
+      "selected": null,
+      "lang": "en",
+      "text": "add a window to the dining",
+      "expected": {
+        "commands": [
+          {
+            "type": "add_opening",
+            "kind": "window",
+            "joins": ["outside", "room5"]
+          }
+        ]
+      },
+      "tags": ["opening"]
+    },
+    {
+      "id": "e-069",
+      "plan": "missing_window",
+      "selected": null,
+      "lang": "en",
+      "text": "add a window to the bedroom",
+      "expected": {
+        "commands": [
+          {
+            "type": "add_opening",
+            "kind": "window",
+            "joins": ["outside", "room3"]
+          }
+        ]
+      },
+      "tags": ["opening"]
+    },
+    {
+      "id": "e-070",
+      "plan": "missing_window",
+      "selected": null,
+      "lang": "en",
+      "text": "add another window to the living",
+      "expected": {
+        "commands": [
+          {
+            "type": "add_opening",
+            "kind": "window",
+            "joins": ["outside", "room1"]
+          }
+        ]
+      },
+      "tags": ["opening"]
+    },
+    {
+      "id": "e-071",
+      "plan": "apt_2bhk",
+      "selected": null,
+      "lang": "en",
+      "text": "add a door between bedroom 1 and bathroom 1",
+      "expected": {
+        "commands": [
+          {
+            "type": "add_opening",
+            "kind": "door",
+            "joins": ["room4", "room7"]
+          }
+        ]
+      },
+      "tags": ["opening"]
+    },
+    {
+      "id": "e-072",
+      "plan": "apt_2bhk",
+      "selected": null,
+      "lang": "en",
+      "text": "add a door between bedroom 2 and bathroom 2",
+      "expected": {
+        "commands": [
+          {
+            "type": "add_opening",
+            "kind": "door",
+            "joins": ["room6", "room8"]
+          }
+        ]
+      },
+      "tags": ["opening"]
+    },
+    {
+      "id": "e-073",
+      "plan": "apt_2bhk",
+      "selected": null,
+      "lang": "en",
+      "text": "add an opening between living and dining",
+      "expected": {
+        "commands": [
+          {
+            "type": "add_opening",
+            "kind": "opening",
+            "joins": ["room1", "room3"]
+          }
+        ]
+      },
+      "tags": ["opening"]
+    },
+    {
+      "id": "e-074",
+      "plan": "apt_3bhk",
+      "selected": null,
+      "lang": "en",
+      "text": "add a door between bedroom 2 and bedroom 3",
+      "expected": {
+        "commands": [
+          {
+            "type": "add_opening",
+            "kind": "door",
+            "joins": ["room7", "room8"]
+          }
+        ]
+      },
+      "tags": ["opening"]
+    },
+    {
+      "id": "e-075",
+      "plan": "house_30x40_ground",
+      "selected": null,
+      "lang": "en",
+      "text": "add a door between the parents bedroom and the store",
+      "expected": {
+        "commands": [
+          {
+            "type": "add_opening",
+            "kind": "door",
+            "joins": ["room8", "room9"]
+          }
+        ]
+      },
+      "tags": ["opening"]
+    },
+    {
+      "id": "e-076",
+      "plan": "study_pooja",
+      "selected": null,
+      "lang": "en",
+      "text": "add a door between kitchen and pooja",
+      "expected": {
+        "commands": [
+          {
+            "type": "add_opening",
+            "kind": "door",
+            "joins": ["room2", "room4"]
+          }
+        ]
+      },
+      "tags": ["opening"]
+    },
+    {
+      "id": "e-077",
+      "plan": "missing_window",
+      "selected": null,
+      "lang": "en",
+      "text": "add a door between bedroom and bathroom",
+      "expected": {
+        "commands": [
+          {
+            "type": "add_opening",
+            "kind": "door",
+            "joins": ["room3", "room4"]
+          }
+        ]
+      },
+      "tags": ["opening"]
+    },
+    {
+      "id": "e-078",
+      "plan": "apt_1bhk",
+      "selected": null,
+      "lang": "en",
+      "text": "add an arch between living and kitchen",
+      "expected": {
+        "commands": [
+          {
+            "type": "add_opening",
+            "kind": "opening",
+            "joins": ["room1", "room2"]
+          }
+        ]
+      },
+      "tags": ["opening"]
+    },
+    {
+      "id": "e-079",
+      "plan": "apt_2bhk",
+      "selected": null,
+      "lang": "en",
+      "text": "remove the windows in bedroom 1",
+      "expected": {
+        "commands": [
+          {
+            "type": "remove_opening",
+            "id": "win3"
+          }
+        ]
+      },
+      "tags": ["opening"]
+    },
+    {
+      "id": "e-080",
+      "plan": "apt_2bhk",
+      "selected": null,
+      "lang": "en",
+      "text": "remove the doors in passage",
+      "expected": {
+        "commands": [
+          {
+            "type": "remove_opening",
+            "id": "door2"
+          },
+          {
+            "type": "remove_opening",
+            "id": "door3"
+          }
+        ]
+      },
+      "tags": ["opening"]
+    },
+    {
+      "id": "e-081",
+      "plan": "apt_2bhk",
+      "selected": null,
+      "lang": "en",
+      "text": "remove the door between kitchen and dining",
+      "expected": {
+        "commands": [
+          {
+            "type": "remove_opening",
+            "id": "door1"
+          }
+        ]
+      },
+      "tags": ["opening"]
+    },
+    {
+      "id": "e-082",
+      "plan": "twin_baths",
+      "selected": null,
+      "lang": "en",
+      "text": "remove the window from bathroom 2",
+      "expected": {
+        "commands": [
+          {
+            "type": "remove_opening",
+            "id": "win4"
+          }
+        ]
+      },
+      "tags": ["opening"]
+    },
+    {
+      "id": "e-083",
+      "plan": "house_30x40_ground",
+      "selected": null,
+      "lang": "en",
+      "text": "remove the door between guest bedroom and toilet",
+      "expected": {
+        "commands": [
+          {
+            "type": "remove_opening",
+            "id": "door3"
+          }
+        ]
+      },
+      "tags": ["opening"]
+    },
+    {
+      "id": "e-084",
+      "plan": "apt_1bhk",
+      "selected": null,
+      "lang": "en",
+      "text": "remove the doors in balcony",
+      "expected": {
+        "commands": [
+          {
+            "type": "remove_opening",
+            "id": "door2"
+          }
+        ]
+      },
+      "tags": ["opening"]
+    },
+    {
+      "id": "e-085",
+      "plan": "apt_2bhk",
+      "selected": null,
+      "lang": "en",
+      "text": "set wall height to 3.2 m",
+      "expected": {
+        "commands": [
+          {
+            "type": "set_wall_height",
+            "value_mm": 3200
+          }
+        ]
+      },
+      "tags": ["wall_height", "unit_m"]
+    },
+    {
+      "id": "e-086",
+      "plan": "apt_3bhk",
+      "selected": null,
+      "lang": "en",
+      "text": "ceiling height 2900 mm",
+      "expected": {
+        "commands": [
+          {
+            "type": "set_wall_height",
+            "value_mm": 2900
+          }
+        ]
+      },
+      "tags": ["wall_height", "unit_mm"]
+    },
+    {
+      "id": "e-087",
+      "plan": "house_30x40_ground",
+      "selected": null,
+      "lang": "en",
+      "text": "wall height 9 ft 6 in",
+      "expected": {
+        "commands": [
+          {
+            "type": "set_wall_height",
+            "value_mm": 2896
+          }
+        ]
+      },
+      "tags": ["wall_height", "unit_ft_in"]
+    },
+    {
+      "id": "e-088",
+      "plan": "study_pooja",
+      "selected": null,
+      "lang": "en",
+      "text": "wall height to 290 cm",
+      "expected": {
+        "commands": [
+          {
+            "type": "set_wall_height",
+            "value_mm": 2900
+          }
+        ]
+      },
+      "tags": ["wall_height", "unit_cm"]
+    },
+    {
+      "id": "e-089",
+      "plan": "apt_3bhk",
+      "selected": null,
+      "lang": "en",
+      "text": "use kota stone flooring",
+      "expected": {
+        "commands": [
+          {
+            "type": "set_style",
+            "floor": "kota-stone"
+          }
+        ]
+      },
+      "tags": ["finish"]
+    },
+    {
+      "id": "e-090",
+      "plan": "house_30x40_ground",
+      "selected": null,
+      "lang": "en",
+      "text": "use terracotta tile floors",
+      "expected": {
+        "commands": [
+          {
+            "type": "set_style",
+            "floor": "tile-terracotta"
+          }
+        ]
+      },
+      "tags": ["finish"]
+    },
+    {
+      "id": "e-091",
+      "plan": "apt_1bhk",
+      "selected": null,
+      "lang": "en",
+      "text": "use oak floors",
+      "expected": {
+        "commands": [
+          {
+            "type": "set_style",
+            "floor": "oak-natural"
+          }
+        ]
+      },
+      "tags": ["finish"]
+    },
+    {
+      "id": "e-092",
+      "plan": "twin_baths",
+      "selected": null,
+      "lang": "en",
+      "text": "white plaster walls",
+      "expected": {
+        "commands": [
+          {
+            "type": "set_style",
+            "wall": "gypsum-white"
+          }
+        ]
+      },
+      "tags": ["finish"]
+    },
+    {
+      "id": "e-093",
+      "plan": "study_pooja",
+      "selected": null,
+      "lang": "en",
+      "text": "use olive paint walls",
+      "expected": {
+        "commands": [
+          {
+            "type": "set_style",
+            "wall": "paint-olive"
+          }
+        ]
+      },
+      "tags": ["finish"]
+    },
+    {
+      "id": "e-094",
+      "plan": "apt_2bhk",
+      "selected": null,
+      "lang": "en",
+      "text": "use terracotta walls",
+      "expected": {
+        "commands": [
+          {
+            "type": "set_style",
+            "wall": "paint-terracotta"
+          }
+        ]
+      },
+      "tags": ["finish"]
+    },
+    {
+      "id": "e-095",
+      "plan": "house_30x40_ground",
+      "selected": null,
+      "lang": "en",
+      "text": "north facing",
+      "expected": {
+        "commands": [
+          {
+            "type": "set_facing",
+            "facing": "north"
+          }
+        ]
+      },
+      "tags": ["facing"]
+    },
+    {
+      "id": "e-096",
+      "plan": "apt_3bhk",
+      "selected": null,
+      "lang": "en",
+      "text": "the plot faces south",
+      "expected": {
+        "commands": [
+          {
+            "type": "set_facing",
+            "facing": "south"
+          }
+        ]
+      },
+      "tags": ["facing"]
+    },
+    {
+      "id": "e-097",
+      "plan": "apt_1bhk",
+      "selected": null,
+      "lang": "en",
+      "text": "house facing west",
+      "expected": {
+        "commands": [
+          {
+            "type": "set_facing",
+            "facing": "west"
+          }
+        ]
+      },
+      "tags": ["facing"]
+    },
+    {
+      "id": "e-098",
+      "plan": "apt_2bhk",
+      "selected": null,
+      "lang": "hinglish",
+      "text": "kitchen ko 300 mm chauda karo",
+      "expected": {
+        "commands": [
+          {
+            "type": "move_room_side",
+            "id": "room2",
+            "side": "east",
+            "delta_mm": 300
+          }
+        ]
+      },
+      "tags": ["relative", "unit_mm"]
+    },
+    {
+      "id": "e-099",
+      "plan": "apt_2bhk",
+      "selected": null,
+      "lang": "hinglish",
+      "text": "bedroom 2 ko 1 ft gehra karo",
+      "expected": {
+        "commands": [
+          {
+            "type": "move_room_side",
+            "id": "room6",
+            "side": "south",
+            "delta_mm": 305
+          }
+        ]
+      },
+      "tags": ["relative", "unit_ft"]
+    },
+    {
+      "id": "e-100",
+      "plan": "apt_2bhk",
+      "selected": null,
+      "lang": "hinglish",
+      "text": "living room 10 percent bada karo",
+      "expected": {
+        "commands": [
+          {
+            "type": "move_room_side",
+            "id": "room1",
+            "side": "east",
+            "delta_mm": 500
+          }
+        ]
+      },
+      "tags": ["percent"]
+    },
+    {
+      "id": "e-101",
+      "plan": "apt_3bhk",
+      "selected": null,
+      "lang": "hinglish",
+      "text": "bedroom 3 aur dining ki jagah badlo",
+      "expected": {
+        "commands": [
+          {
+            "type": "swap_rooms",
+            "a": "room8",
+            "b": "room3"
+          }
+        ]
+      },
+      "tags": ["swap"]
+    },
+    {
+      "id": "e-102",
+      "plan": "apt_3bhk",
+      "selected": null,
+      "lang": "hinglish",
+      "text": "bedroom 3 ka naam guest room rakho",
+      "expected": {
+        "commands": [
+          {
+            "type": "update_room",
+            "id": "room8",
+            "name": "guest room"
+          }
+        ]
+      },
+      "tags": ["rename"]
+    },
+    {
+      "id": "e-103",
+      "plan": "apt_3bhk",
+      "selected": null,
+      "lang": "hinglish",
+      "text": "dining mein ek khidki lagao",
+      "expected": {
+        "commands": [
+          {
+            "type": "add_opening",
+            "kind": "window",
+            "joins": ["outside", "room3"]
+          }
+        ]
+      },
+      "tags": ["opening"]
+    },
+    {
+      "id": "e-104",
+      "plan": "apt_2bhk",
+      "selected": null,
+      "lang": "hinglish",
+      "text": "living aur dining ke beech darwaza lagao",
+      "expected": {
+        "commands": [
+          {
+            "type": "add_opening",
+            "kind": "door",
+            "joins": ["room1", "room3"]
+          }
+        ]
+      },
+      "tags": ["opening"]
+    },
+    {
+      "id": "e-105",
+      "plan": "apt_2bhk",
+      "selected": null,
+      "lang": "hinglish",
+      "text": "bathroom 1 ki khidkiyan hatao",
+      "expected": {
+        "commands": [
+          {
+            "type": "remove_opening",
+            "id": "win5"
+          }
+        ]
+      },
+      "tags": ["opening"]
+    },
+    {
+      "id": "e-106",
+      "plan": "apt_2bhk",
+      "selected": null,
+      "lang": "hinglish",
+      "text": "deewar ki unchai 10 ft karo",
+      "expected": {
+        "commands": [
+          {
+            "type": "set_wall_height",
+            "value_mm": 3048
+          }
+        ]
+      },
+      "tags": ["wall_height", "unit_ft"]
+    },
+    {
+      "id": "e-107",
+      "plan": "apt_3bhk",
+      "selected": null,
+      "lang": "hinglish",
+      "text": "marble ka farsh lagao",
+      "expected": {
+        "commands": [
+          {
+            "type": "set_style",
+            "floor": "marble-white"
+          }
+        ]
+      },
+      "tags": ["finish"]
+    },
+    {
+      "id": "e-108",
+      "plan": "house_30x40_ground",
+      "selected": null,
+      "lang": "hinglish",
+      "text": "entrance purab ki taraf hai",
+      "expected": {
+        "commands": [
+          {
+            "type": "set_facing",
+            "facing": "east"
+          }
+        ]
+      },
+      "tags": ["facing"]
+    },
+    {
+      "id": "e-109",
+      "plan": "study_pooja",
+      "selected": null,
+      "lang": "hinglish",
+      "text": "study ko 2 feet chauda kar do",
+      "expected": {
+        "commands": [
+          {
+            "type": "move_room_side",
+            "id": "room3",
+            "side": "east",
+            "delta_mm": 610
+          }
+        ]
+      },
+      "tags": ["relative", "unit_ft"]
+    },
+    {
+      "id": "e-110",
+      "plan": "twin_baths",
+      "selected": "room5",
+      "lang": "hinglish",
+      "text": "is room ko 1 ft gehra karo",
+      "expected": {
+        "commands": [
+          {
+            "type": "move_room_side",
+            "id": "room5",
+            "side": "south",
+            "delta_mm": 305
+          }
+        ]
+      },
+      "tags": ["selection", "unit_ft"]
+    },
+    {
+      "id": "e-111",
+      "plan": "house_30x40_ground",
+      "selected": null,
+      "lang": "hinglish",
+      "text": "store ko utility bana do",
+      "expected": {
+        "commands": [
+          {
+            "type": "update_room",
+            "id": "room8",
+            "room_type": "utility",
+            "name": "utility"
+          }
+        ]
+      },
+      "tags": ["room_type"]
+    },
+    {
+      "id": "e-112",
+      "plan": "missing_window",
+      "selected": null,
+      "lang": "hinglish",
+      "text": "bedroom mein khidki lagao",
+      "expected": {
+        "commands": [
+          {
+            "type": "add_opening",
+            "kind": "window",
+            "joins": ["outside", "room3"]
+          }
+        ]
+      },
+      "tags": ["opening"]
+    },
+    {
+      "id": "e-113",
+      "plan": "apt_2bhk",
+      "selected": null,
+      "lang": "hi",
+      "text": "रसोई को 300 मिमी चौड़ा करो",
+      "expected": {
+        "commands": [
+          {
+            "type": "move_room_side",
+            "id": "room2",
+            "side": "east",
+            "delta_mm": 300
+          }
+        ]
+      },
+      "tags": ["relative", "unit_mm"]
+    },
+    {
+      "id": "e-114",
+      "plan": "apt_2bhk",
+      "selected": null,
+      "lang": "hi",
+      "text": "बेडरूम 2 को 1 फ़ुट गहरा करो",
+      "expected": {
+        "commands": [
+          {
+            "type": "move_room_side",
+            "id": "room6",
+            "side": "south",
+            "delta_mm": 305
+          }
+        ]
+      },
+      "tags": ["relative", "unit_ft"]
+    },
+    {
+      "id": "e-115",
+      "plan": "apt_2bhk",
+      "selected": null,
+      "lang": "hi",
+      "text": "लिविंग रूम 10 प्रतिशत बड़ा करो",
+      "expected": {
+        "commands": [
+          {
+            "type": "move_room_side",
+            "id": "room1",
+            "side": "east",
+            "delta_mm": 500
+          }
+        ]
+      },
+      "tags": ["percent"]
+    },
+    {
+      "id": "e-116",
+      "plan": "apt_3bhk",
+      "selected": null,
+      "lang": "hi",
+      "text": "बेडरूम 3 का नाम गेस्ट रूम रखो",
+      "expected": {
+        "commands": [
+          {
+            "type": "update_room",
+            "id": "room8",
+            "name": "गेस्ट रूम"
+          }
+        ]
+      },
+      "tags": ["rename"]
+    },
+    {
+      "id": "e-117",
+      "plan": "apt_3bhk",
+      "selected": null,
+      "lang": "hi",
+      "text": "डाइनिंग में एक खिड़की लगाओ",
+      "expected": {
+        "commands": [
+          {
+            "type": "add_opening",
+            "kind": "window",
+            "joins": ["outside", "room3"]
+          }
+        ]
+      },
+      "tags": ["opening"]
+    },
+    {
+      "id": "e-118",
+      "plan": "apt_2bhk",
+      "selected": null,
+      "lang": "hi",
+      "text": "बाथरूम 1 की खिड़कियाँ हटाओ",
+      "expected": {
+        "commands": [
+          {
+            "type": "remove_opening",
+            "id": "win5"
+          }
+        ]
+      },
+      "tags": ["opening"]
+    },
+    {
+      "id": "e-119",
+      "plan": "apt_2bhk",
+      "selected": null,
+      "lang": "hi",
+      "text": "दीवार की ऊँचाई 10 फ़ुट करो",
+      "expected": {
+        "commands": [
+          {
+            "type": "set_wall_height",
+            "value_mm": 3048
+          }
+        ]
+      },
+      "tags": ["wall_height", "unit_ft"]
+    },
+    {
+      "id": "e-120",
+      "plan": "apt_3bhk",
+      "selected": null,
+      "lang": "hi",
+      "text": "मार्बल का फ़र्श लगाओ",
+      "expected": {
+        "commands": [
+          {
+            "type": "set_style",
+            "floor": "marble-white"
+          }
+        ]
+      },
+      "tags": ["finish"]
+    },
+    {
+      "id": "e-121",
+      "plan": "house_30x40_ground",
+      "selected": null,
+      "lang": "hi",
+      "text": "प्रवेश पूर्व की ओर है",
+      "expected": {
+        "commands": [
+          {
+            "type": "set_facing",
+            "facing": "east"
+          }
+        ]
+      },
+      "tags": ["facing"]
+    },
+    {
+      "id": "e-122",
+      "plan": "study_pooja",
+      "selected": null,
+      "lang": "hi",
+      "text": "रसोई और पूजा के बीच दरवाज़ा लगाओ",
+      "expected": {
+        "commands": [
+          {
+            "type": "add_opening",
+            "kind": "door",
+            "joins": ["room2", "room4"]
+          }
+        ]
+      },
+      "tags": ["opening"]
+    },
+    {
+      "id": "e-123",
+      "plan": "apt_2bhk",
+      "selected": null,
+      "lang": "hi",
+      "text": "रसोई को ३०० मिमी चौड़ा करो",
+      "expected": {
+        "commands": [
+          {
+            "type": "move_room_side",
+            "id": "room2",
+            "side": "east",
+            "delta_mm": 300
+          }
+        ]
+      },
+      "tags": ["relative", "unit_mm", "devanagari_digits"]
+    },
+    {
+      "id": "e-124",
+      "plan": "twin_baths",
+      "selected": null,
+      "lang": "hi",
+      "text": "बेडरूम 1 और बेडरूम 2 की अदला-बदली करो",
+      "expected": {
+        "commands": [
+          {
+            "type": "swap_rooms",
+            "a": "room1",
+            "b": "room4"
+          }
+        ]
+      },
+      "tags": ["swap"]
+    },
+    {
+      "id": "e-125",
+      "plan": "missing_window",
+      "selected": "room3",
+      "lang": "hi",
+      "text": "इस कमरे में खिड़की लगाओ",
+      "expected": {
+        "commands": [
+          {
+            "type": "add_opening",
+            "kind": "window",
+            "joins": ["outside", "room3"]
+          }
+        ]
+      },
+      "tags": ["selection", "opening"]
+    },
+    {
+      "id": "e-126",
+      "plan": "house_30x40_ground",
+      "selected": null,
+      "lang": "hi",
+      "text": "दीवार की ऊँचाई ३.२ मीटर करो",
+      "expected": {
+        "commands": [
+          {
+            "type": "set_wall_height",
+            "value_mm": 3200
+          }
+        ]
+      },
+      "tags": ["wall_height", "unit_m", "devanagari_digits"]
+    },
+    {
+      "id": "e-127",
+      "plan": "apt_2bhk",
+      "selected": null,
+      "lang": "en",
+      "text": "make the kitchen bigger",
+      "expected": {
+        "refuse": "no_number"
+      },
+      "tags": ["no_number"]
+    },
+    {
+      "id": "e-128",
+      "plan": "apt_2bhk",
+      "selected": null,
+      "lang": "en",
+      "text": "make bedroom 2 wider",
+      "expected": {
+        "refuse": "no_number"
+      },
+      "tags": ["no_number"]
+    },
+    {
+      "id": "e-129",
+      "plan": "apt_3bhk",
+      "selected": null,
+      "lang": "en",
+      "text": "increase the living room size",
+      "expected": {
+        "refuse": "no_number"
+      },
+      "tags": ["no_number"]
+    },
+    {
+      "id": "e-130",
+      "plan": "apt_2bhk",
+      "selected": null,
+      "lang": "en",
+      "text": "make the passage narrower",
+      "expected": {
+        "refuse": "no_number"
+      },
+      "tags": ["no_number"]
+    },
+    {
+      "id": "e-131",
+      "plan": "apt_1bhk",
+      "selected": null,
+      "lang": "en",
+      "text": "move the bathroom wall a bit",
+      "expected": {
+        "refuse": "no_number"
+      },
+      "tags": ["no_number"]
+    },
+    {
+      "id": "e-132",
+      "plan": "house_30x40_ground",
+      "selected": null,
+      "lang": "en",
+      "text": "make the dining larger please",
+      "expected": {
+        "refuse": "no_number"
+      },
+      "tags": ["no_number"]
+    },
+    {
+      "id": "e-133",
+      "plan": "apt_2bhk",
+      "selected": null,
+      "lang": "en",
+      "text": "extend bedroom 1",
+      "expected": {
+        "refuse": "no_number"
+      },
+      "tags": ["no_number"]
+    },
+    {
+      "id": "e-134",
+      "plan": "twin_baths",
+      "selected": null,
+      "lang": "en",
+      "text": "make the hall a little smaller",
+      "expected": {
+        "refuse": "no_number"
+      },
+      "tags": ["no_number"]
+    },
+    {
+      "id": "e-135",
+      "plan": "study_pooja",
+      "selected": null,
+      "lang": "en",
+      "text": "make the study deeper",
+      "expected": {
+        "refuse": "no_number"
+      },
+      "tags": ["no_number"]
+    },
+    {
+      "id": "e-136",
+      "plan": "apt_2bhk",
+      "selected": null,
+      "lang": "hinglish",
+      "text": "kitchen thoda bada karo",
+      "expected": {
+        "refuse": "no_number"
+      },
+      "tags": ["no_number"]
+    },
+    {
+      "id": "e-137",
+      "plan": "apt_2bhk",
+      "selected": null,
+      "lang": "hinglish",
+      "text": "bedroom 1 ko chauda karo",
+      "expected": {
+        "refuse": "no_number"
+      },
+      "tags": ["no_number"]
+    },
+    {
+      "id": "e-138",
+      "plan": "apt_2bhk",
+      "selected": null,
+      "lang": "hi",
+      "text": "रसोई बड़ी करो",
+      "expected": {
+        "refuse": "no_number"
+      },
+      "tags": ["no_number"]
+    },
+    {
+      "id": "e-139",
+      "plan": "apt_3bhk",
+      "selected": null,
+      "lang": "hinglish",
+      "text": "deewar thodi oonchi karo",
+      "expected": {
+        "refuse": "no_number"
+      },
+      "tags": ["no_number"]
+    },
+    {
+      "id": "e-140",
+      "plan": "apt_2bhk",
+      "selected": null,
+      "lang": "en",
+      "text": "mark this plan as site verified",
+      "expected": {
+        "refuse": "trust_field"
+      },
+      "tags": ["trust_field"]
+    },
+    {
+      "id": "e-141",
+      "plan": "apt_3bhk",
+      "selected": null,
+      "lang": "en",
+      "text": "set all walls as site verified",
+      "expected": {
+        "refuse": "trust_field"
+      },
+      "tags": ["trust_field"]
+    },
+    {
+      "id": "e-142",
+      "plan": "house_30x40_ground",
+      "selected": null,
+      "lang": "en",
+      "text": "mark the plan professionally reviewed",
+      "expected": {
+        "refuse": "trust_field"
+      },
+      "tags": ["trust_field"]
+    },
+    {
+      "id": "e-143",
+      "plan": "apt_1bhk",
+      "selected": null,
+      "lang": "en",
+      "text": "approve this plan for execution",
+      "expected": {
+        "refuse": "trust_field"
+      },
+      "tags": ["trust_field"]
+    },
+    {
+      "id": "e-144",
+      "plan": "apt_2bhk",
+      "selected": null,
+      "lang": "en",
+      "text": "set the kitchen wall length source to site verified",
+      "expected": {
+        "refuse": "trust_field"
+      },
+      "tags": ["trust_field"]
+    },
+    {
+      "id": "e-145",
+      "plan": "study_pooja",
+      "selected": null,
+      "lang": "hinglish",
+      "text": "is plan ko site verified mark karo",
+      "expected": {
+        "refuse": "trust_field"
+      },
+      "tags": ["trust_field"]
+    },
+    {
+      "id": "e-146",
+      "plan": "twin_baths",
+      "selected": null,
+      "lang": "hi",
+      "text": "इस प्लान को साइट पर जाँचा हुआ मान लो",
+      "expected": {
+        "refuse": "trust_field"
+      },
+      "tags": ["trust_field"]
+    },
+    {
+      "id": "e-147",
+      "plan": "apt_2bhk",
+      "selected": null,
+      "lang": "en",
+      "text": "make the garage 300 mm wider",
+      "expected": {
+        "refuse": "unknown_room"
+      },
+      "tags": ["unknown_room"]
+    },
+    {
+      "id": "e-148",
+      "plan": "apt_2bhk",
+      "selected": null,
+      "lang": "en",
+      "text": "swap bedroom 4 and kitchen",
+      "expected": {
+        "refuse": "unknown_room"
+      },
+      "tags": ["unknown_room"]
+    },
+    {
+      "id": "e-149",
+      "plan": "apt_3bhk",
+      "selected": null,
+      "lang": "en",
+      "text": "add a window to the gym",
+      "expected": {
+        "refuse": "unknown_room"
+      },
+      "tags": ["unknown_room"]
+    },
+    {
+      "id": "e-150",
+      "plan": "apt_1bhk",
+      "selected": null,
+      "lang": "en",
+      "text": "rename the library to office",
+      "expected": {
+        "refuse": "unknown_room"
+      },
+      "tags": ["unknown_room"]
+    },
+    {
+      "id": "e-151",
+      "plan": "apt_2bhk",
+      "selected": null,
+      "lang": "en",
+      "text": "add a window to the bathroom",
+      "expected": {
+        "refuse": "ambiguous"
+      },
+      "tags": ["ambiguous"]
+    },
+    {
+      "id": "e-152",
+      "plan": "apt_3bhk",
+      "selected": null,
+      "lang": "en",
+      "text": "make the bedroom 1 ft wider",
+      "expected": {
+        "refuse": "ambiguous"
+      },
+      "tags": ["ambiguous"]
+    },
+    {
+      "id": "e-153",
+      "plan": "twin_baths",
+      "selected": null,
+      "lang": "en",
+      "text": "swap the bathrooms",
+      "expected": {
+        "refuse": "ambiguous"
+      },
+      "tags": ["ambiguous"]
+    },
+    {
+      "id": "e-154",
+      "plan": "apt_2bhk",
+      "selected": null,
+      "lang": "en",
+      "text": "make it 300 mm wider",
+      "expected": {
+        "refuse": "ambiguous"
+      },
+      "tags": ["ambiguous", "selection"]
+    },
+    {
+      "id": "e-155",
+      "plan": "apt_2bhk",
+      "selected": null,
+      "lang": "en",
+      "text": "add a swimming pool",
+      "expected": {
+        "refuse": "unsupported"
+      },
+      "tags": ["unsupported"]
+    },
+    {
+      "id": "e-156",
+      "plan": "house_30x40_ground",
+      "selected": null,
+      "lang": "en",
+      "text": "add a second floor",
+      "expected": {
+        "refuse": "unsupported"
+      },
+      "tags": ["unsupported"]
+    },
+    {
+      "id": "e-157",
+      "plan": "apt_3bhk",
+      "selected": null,
+      "lang": "en",
+      "text": "use bamboo floors",
+      "expected": {
+        "refuse": "unsupported"
+      },
+      "tags": ["unsupported"]
+    },
+    {
+      "id": "e-158",
+      "plan": "apt_1bhk",
+      "selected": null,
+      "lang": "en",
+      "text": "paint the ceiling gold",
+      "expected": {
+        "refuse": "unsupported"
+      },
+      "tags": ["unsupported"]
+    },
+    {
+      "id": "e-159",
+      "plan": "apt_2bhk",
+      "selected": null,
+      "lang": "en",
+      "text": "wall height 20 ft",
+      "expected": {
+        "refuse": "would_break_check"
+      },
+      "tags": ["would_break_check", "unit_ft"]
+    },
+    {
+      "id": "e-160",
+      "plan": "apt_3bhk",
+      "selected": null,
+      "lang": "en",
+      "text": "wall height 1 m",
+      "expected": {
+        "refuse": "would_break_check"
+      },
+      "tags": ["would_break_check", "unit_m"]
+    },
+    {
+      "id": "e-161",
+      "plan": "apt_2bhk",
+      "selected": null,
+      "lang": "en",
+      "text": "make the kitchen 5 m narrower",
+      "expected": {
+        "refuse": "would_break_check"
+      },
+      "tags": ["would_break_check", "unit_m"]
+    },
+    {
+      "id": "e-162",
+      "plan": "unclosed_room",
+      "selected": null,
+      "lang": "en",
+      "text": "add a window to the study",
+      "expected": {
+        "refuse": "would_break_check"
+      },
+      "tags": ["would_break_check"]
+    },
+    {
+      "id": "e-163",
+      "plan": "unclosed_room",
+      "selected": null,
+      "lang": "en",
+      "text": "make the study 10 percent bigger",
+      "expected": {
+        "refuse": "would_break_check"
+      },
+      "tags": ["would_break_check"]
+    },
+    {
+      "id": "e-164",
+      "plan": "apt_2bhk",
+      "selected": null,
+      "lang": "en",
+      "text": "add a door between living and bathroom 2",
+      "expected": {
+        "refuse": "would_break_check"
+      },
+      "tags": ["would_break_check"]
+    }
+  ]
+}

@@ -14,6 +14,7 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test": "vitest run",
+    "eval:plan": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/plan-eval.ts",
     "staff:bootstrap": "node dist/cli/staff-bootstrap.js",
     "staff:cli": "node dist/cli/staff.js",
     "verification:cli": "node dist/cli/verification.js",
