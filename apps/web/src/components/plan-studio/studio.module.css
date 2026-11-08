@@ -1809,3 +1809,22 @@
   font-family: var(--tv-font-family-text);
   pointer-events: none;
 }
+
+/* DS-021: per-floor thumbnails on a layout card, labelled by floor name. */
+.floorThumbs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+  gap: var(--tv-space-8);
+  width: 100%;
+}
+
+.floorThumb {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-space-4);
+  min-width: 0;
+}
+
+.hidden {
+  display: none;
+}
