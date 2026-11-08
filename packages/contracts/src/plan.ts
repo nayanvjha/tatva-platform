@@ -1108,25 +1108,91 @@ export const SavePlan = z
   .strict();
 export type SavePlan = z.infer<typeof SavePlan>;
 
+/** DS-019 (0.63.0): which layout engine generates. `v1` is PS-1's band generator; `v2` the
+ * rule-based layout search (no AI). Absent: the server's setting `features.plan_generator_v2`. */
+export const PlanGeneratorEngine = z.enum(['v1', 'v2']);
+export type PlanGeneratorEngine = z.infer<typeof PlanGeneratorEngine>;
+
 /** DS-018 (0.62.0): `site` is optional; with it the server checks the brief against the plot's
- * buildable area and places the plans inside a rectangular one. */
+ * buildable area and places the plans inside it. DS-019 (0.63.0): optional `engine`. */
 export const GeneratePlanRequest = z
-  .object({ brief: PlanBrief, site: PlanSite.optional() })
+  .object({ brief: PlanBrief, site: PlanSite.optional(), engine: PlanGeneratorEngine.optional() })
   .strict();
 export type GeneratePlanRequest = z.infer<typeof GeneratePlanRequest>;
 
+/** DS-019: one part of a layout's score, 0 to 100, with its weight (weights are Tatva
+ * assumptions, D-DS-157). */
+export const PlanScoreComponent = z
+  .object({
+    key: z.enum([
+      'area_fit',
+      'adjacency',
+      'daylight',
+      'circulation',
+      'compactness',
+      'wet_clustering',
+    ]),
+    label: z.string().max(80),
+    value: z.number().int().min(0).max(100),
+    weight: z.number().min(0).max(100),
+  })
+  .strict();
+export type PlanScoreComponent = z.infer<typeof PlanScoreComponent>;
+
+/** DS-019: a plain sentence about a layout: up to 5 good and 3 to improve. */
+export const PlanScoreReason = z
+  .object({ tone: z.enum(['good', 'bad']), text: z.string().max(200) })
+  .strict();
+export type PlanScoreReason = z.infer<typeof PlanScoreReason>;
+
+/** DS-019: the Vastu preference score, separate from the score: only the three existing
+ * preferences, only when Vastu is on and the facing is known. A preference, not a building rule. */
+export const PlanVastuScore = z
+  .object({
+    met: z.number().int().min(0).max(3),
+    of: z.number().int().min(0).max(3),
+    items: z
+      .array(
+        z
+          .object({
+            id: z.string().max(20),
+            text: z.string().max(120),
+            met: z.boolean(),
+            room: z.string().max(80).nullable(),
+          })
+          .strict(),
+      )
+      .max(3),
+    note: z.string().max(200),
+  })
+  .strict();
+export type PlanVastuScore = z.infer<typeof PlanVastuScore>;
+
+/** DS-019 (0.63.0): `engine`, `score`, `components`, `reasons` and `vastu` are optional; v1
+ * variants carry none of them. Scores are worked out by the server for its answer; a client never
+ * sends one. */
 export const PlanVariant = z
   .object({
     key: z.string(),
     title: z.string(),
     scene: PlanScene,
     findings: z.array(PlanFinding),
+    engine: PlanGeneratorEngine.optional(),
+    score: z.number().int().min(0).max(100).optional(),
+    components: z.array(PlanScoreComponent).max(6).optional(),
+    reasons: z.array(PlanScoreReason).max(8).optional(),
+    vastu: PlanVastuScore.nullable().optional(),
   })
   .strict();
 export type PlanVariant = z.infer<typeof PlanVariant>;
 
+/** DS-019 (0.63.0): `problems` (optional) says in plain words why a layout is missing. */
 export const GeneratePlanResult = z
-  .object({ variants: z.array(PlanVariant), refused: z.string().nullable() })
+  .object({
+    variants: z.array(PlanVariant),
+    refused: z.string().nullable(),
+    problems: z.array(z.string().max(300)).max(3).optional(),
+  })
   .strict();
 export type GeneratePlanResult = z.infer<typeof GeneratePlanResult>;
 
