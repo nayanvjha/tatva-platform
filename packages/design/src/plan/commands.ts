@@ -17,6 +17,9 @@ import { type AnnotateCommand, applyAnnotateCommand, carryAttachedNotes } from '
 import { PlanCommandError } from './errors';
 import { WALL_TYPES } from './india';
 import { applyLayerCommand, assertUnlocked, type LayerCommand } from './layers';
+import { applyLevelCommand, type LevelCommand } from './levels';
+import { applyStairCommand, type StairCommand } from './stairs';
+import { applyVoidCommand, type VoidCommand } from './voids';
 import {
   duplicateElements,
   moveElements,
@@ -141,7 +144,13 @@ export type PlanCommand =
   /** DS-013: stretch any side of a polygon room, grow or shrink it, turn a wall (`polygon.ts`). */
   | PolygonCommand
   /** DS-014: add, move, resize and turn, and remove a column (`columns.ts`). */
-  | ColumnCommand;
+  | ColumnCommand
+  /** DS-015: add, copy, rename, raise and delete floors (`levels.ts`). */
+  | LevelCommand
+  /** DS-015: stairs and their linked openings (`stairs.ts`). */
+  | StairCommand
+  /** DS-015: floor openings for double-height spaces and shafts (`voids.ts`). */
+  | VoidCommand;
 
 export { PlanCommandError };
 
@@ -177,6 +186,18 @@ const GEOMETRY_COMMANDS = new Set<PlanCommand['type']>([
   'move_column',
   'set_column',
   'remove_column',
+  'add_level',
+  'set_level_height',
+  'set_level_elevation',
+  'delete_level',
+  'add_stair',
+  'update_stair',
+  'move_stair',
+  'rotate_stair',
+  'remove_stair',
+  'add_void',
+  'update_void',
+  'remove_void',
 ]);
 
 const r = Math.round;
@@ -431,7 +452,10 @@ function assertOnSheet(before: PlanScene, after: PlanScene): void {
   const bad =
     (after.nodes !== before.nodes && after.nodes.some((n) => off(n.x_mm, n.y_mm))) ||
     (after.rooms !== before.rooms && after.rooms.some((r) => off(r.anchor.x_mm, r.anchor.y_mm))) ||
-    (after.columns !== before.columns && after.columns.some((k) => off(k.x_mm, k.y_mm)));
+    (after.columns !== before.columns && after.columns.some((k) => off(k.x_mm, k.y_mm))) ||
+    // DS-015: stair corners and floor openings (a stair's opening follows its outline).
+    (after.voids !== before.voids &&
+      after.voids.some((v) => v.outline.some((p) => off(p.x_mm, p.y_mm))));
   if (bad) throw new PlanCommandError('That is outside the sheet.');
 }
 
@@ -442,6 +466,11 @@ export function applyPlanCommand(plan: PlanScene, c: PlanCommand): PlanScene {
   // layer is unlocked, so it is never refused.
   if (c.type !== 'set_layer') assertUnlocked(plan, next);
   if (c.type === 'add_wall') next = labelNewRooms(next, c.level_id);
+  // DS-015: copied outer walls close an area; it is labelled as drawing would label it.
+  if (c.type === 'add_level' && c.copy === 'outline') {
+    const added = next.levels.find((l) => !plan.levels.some((x) => x.id === l.id));
+    if (added) next = labelNewRooms(next, added.id);
+  }
   if (c.type === 'split_wall') {
     const w = plan.walls.find((x) => x.id === c.id);
     next = labelNewRooms(next, (w && wallLevelId(plan, w)) ?? undefined);
@@ -769,6 +798,22 @@ function applyRaw(plan: PlanScene, c: PlanCommand): PlanScene {
     case 'set_column':
     case 'remove_column':
       return applyColumnCommand(plan, c);
+    case 'add_level':
+    case 'rename_level':
+    case 'set_level_height':
+    case 'set_level_elevation':
+    case 'delete_level':
+      return applyLevelCommand(plan, c);
+    case 'add_stair':
+    case 'update_stair':
+    case 'move_stair':
+    case 'rotate_stair':
+    case 'remove_stair':
+      return applyStairCommand(plan, c);
+    case 'add_void':
+    case 'update_void':
+    case 'remove_void':
+      return applyVoidCommand(plan, c);
     case 'set_underlay': {
       const id = levelIdOf(plan, c.level_id);
       return {

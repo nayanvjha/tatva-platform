@@ -375,9 +375,11 @@ describe('levels in the engine', () => {
     expect(analysePlan(p).rooms).toHaveLength(1);
     expect(analysePlan(p, 'l2').rooms).toHaveLength(1);
     expect(analysePlan(p, 'l2').rooms[0]!.room.level_id).toBe('l2');
-    // Findings come in level order: the ground floor's first.
+    // DS-015: reachability is worked out across levels from the lowest level's entrance, so "No
+    // door to the outside yet" is said once, on the ground floor (it was once per level).
     const perRoom = findings.filter((f) => f.rule_id === 'PL-GEO-04');
-    expect(perRoom.length).toBe(2);
+    expect(perRoom.length).toBe(1);
+    expect(perRoom[0]!.level_id).toBe('l1');
     // The upper level uses its own height in 3D and quantities.
     const h2 = wallBoxes(p, undefined, 'l2').filter((b) => b.kind === 'wall');
     expect(Math.max(...h2.map((b) => b.height))).toBe(2_850);

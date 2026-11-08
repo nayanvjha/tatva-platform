@@ -1,7 +1,14 @@
 import type { PlanOpening, PlanRoom, PlanScene, PlanWall } from '@tatva/contracts';
 import { type Point, pointInPolygon } from '../geometry';
-import { levelView } from './model';
-import { convexOverlapArea, offsetRing, rectAround, ringArea, ringPerimeter } from './offset';
+import { levelView, planLevel } from './model';
+import {
+  convexOverlapArea,
+  offsetRing,
+  polygonOverlapArea,
+  rectAround,
+  ringArea,
+  ringPerimeter,
+} from './offset';
 import {
   classifySegments,
   compareIds,
@@ -101,6 +108,9 @@ export interface RoomGeom {
   column_area_mm2: number;
   /** DS-014: area of free wall stubs standing in the room (subtracted). */
   stub_area_mm2: number;
+  /** DS-015: area of floor openings (voids) on this level over the room's floor (subtracted from
+   * `net_area_mm2`, so carpet and built-up areas leave them out). 0 with no voids. */
+  void_area_mm2: number;
   /** DS-014: false when the inside outline could not be built (the walls overlap across the room);
    * `net_area_mm2` is then PS-1's approximation. */
   area_exact: boolean;
@@ -279,6 +289,12 @@ export function isAxisRectangle(g: Pick<RoomGeom, 'rectangle' | 'polygon'>): boo
 
 export function analysePlan(scene: PlanScene, levelId?: string | null): PlanAnalysis {
   const plan = levelView(scene, levelId);
+  // DS-015: the floor openings on this level (none on every plan before DS-015).
+  const levelVoidPolys = scene.voids.length
+    ? scene.voids
+        .filter((v) => v.level_id === planLevel(scene, levelId).id)
+        .map((v) => v.outline.map((p) => ({ x: p.x_mm, y: p.y_mm })))
+    : [];
   const walls = wallGeoms(plan);
   // Natural id order, so the array order of walls and nodes never changes the result (D-DS-101).
   const list = [...walls.values()].sort((a, b) => compareIds(a.wall.id, b.wall.id));
@@ -644,6 +660,7 @@ export function analysePlan(scene: PlanScene, levelId?: string | null): PlanAnal
         inner_holes: [],
         column_area_mm2: 0,
         stub_area_mm2: 0,
+        void_area_mm2: 0,
         area_exact: false,
         perimeter_mm: 0,
         least_width_mm: 0,
@@ -676,17 +693,22 @@ export function analysePlan(scene: PlanScene, levelId?: string | null): PlanAnal
     const square = cornerAngles(corners).map((a) => Math.abs(a - 90) <= RIGHT_ANGLE_TOLERANCE_DEG);
     const orthogonal = corners.length >= 4 && square.every(Boolean);
     const inside = insideMeasures(best, thickness, columns, stubs);
+    const floorOutline = inside ? inside.inner : best.polygon;
+    let voidArea = 0;
+    for (const v of levelVoidPolys) voidArea += polygonOverlapArea(floorOutline, v);
+    const net = inside ? inside.net : Math.max(0, best.area_mm2 - halfWalls);
     return {
       room,
       face: best.index,
       polygon: best.polygon,
       area_mm2: best.area_mm2,
-      net_area_mm2: inside ? inside.net : Math.max(0, best.area_mm2 - halfWalls),
+      net_area_mm2: voidArea > 0 ? Math.max(0, net - voidArea) : net,
       inner_polygon: inside?.inner ?? [],
       inner_perimeter_mm: inside ? ringPerimeter(inside.inner) : 0,
       inner_holes: inside?.holes ?? [],
       column_area_mm2: inside?.columns ?? 0,
       stub_area_mm2: inside?.stubs ?? 0,
+      void_area_mm2: voidArea,
       area_exact: inside !== null,
       perimeter_mm: perimeter,
       least_width_mm: inside
