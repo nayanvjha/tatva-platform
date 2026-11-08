@@ -529,3 +529,97 @@ export function projectEventFallbackText(
   })();
   return `${line} ${tail}`.slice(0, 4_000);
 }
+
+// ---------------------------------------------------------------------------------------------
+// Staff read-only view (ADM-PR-01, PR1.4, D-PR1-24, D-PR1-52 to D-PR1-58)
+// ---------------------------------------------------------------------------------------------
+
+/** One person on the project as staff see it: the account id and the name, nothing private. */
+export const AdminProjectPerson = z
+  .object({
+    user_id: id,
+    display_name: z.string().max(PROJECT_NAME_MAX),
+    is_former_member: z.boolean(),
+  })
+  .strict();
+export type AdminProjectPerson = z.infer<typeof AdminProjectPerson>;
+
+/**
+ * One history row. `fields` names what a `project_updated` row changed (`created`, `title`, `board`,
+ * `design`); empty for every other kind. No free text: reasons are read on the estimate or the header.
+ */
+export const AdminProjectEvent = z
+  .object({
+    id,
+    kind: ProjectEventKind,
+    /** Null for a row the system wrote (the deletion job's cancel). */
+    actor: z
+      .object({
+        user_id: id,
+        side: ProjectSide,
+        display_name: z.string().max(PROJECT_NAME_MAX),
+      })
+      .strict()
+      .nullable(),
+    version: z.number().int().min(1).nullable(),
+    fields: z.array(z.string().max(20)).max(8),
+    cancel_code: ProjectCancelCode.nullable(),
+    created_at: isoInstant,
+  })
+  .strict();
+export type AdminProjectEvent = z.infer<typeof AdminProjectEvent>;
+
+export const ADMIN_PROJECT_EVENTS_MAX = 500;
+
+/**
+ * `GET /admin/projects/{id}`: the header, every version that left the professional (sent and after, oldest
+ * first; the working draft stays the professional's, D-PR1-54) and the history, oldest first. Read only.
+ */
+export const AdminProjectRecord = z
+  .object({
+    id,
+    conversation_id: id,
+    title: z.string().max(PROJECT_TITLE_MAX),
+    status: ProjectStatus,
+    homeowner: AdminProjectPerson,
+    professional: AdminProjectPerson.extend({
+      professional_id: id,
+      /** The business name snapshot taken at the first send; null before it (D-PR1-15). */
+      name_snapshot: z.string().max(PROJECT_NAME_MAX).nullable(),
+    }).strict(),
+    design: ProjectDesignLink.nullable(),
+    board_id: id.nullable(),
+    accepted_estimate_version: z.number().int().min(1).nullable(),
+    accepted_at: isoInstant.nullable(),
+    closed_at: isoInstant.nullable(),
+    cancelled_at: isoInstant.nullable(),
+    cancel_code: ProjectCancelCode.nullable(),
+    cancel_reason: z.string().max(REASON_MAX).nullable(),
+    frozen: z.boolean(),
+    has_draft: z.boolean(),
+    estimates: z.array(Estimate).max(999),
+    events: z.array(AdminProjectEvent).max(ADMIN_PROJECT_EVENTS_MAX),
+    created_at: isoInstant,
+    updated_at: isoInstant,
+  })
+  .strict();
+export type AdminProjectRecord = z.infer<typeof AdminProjectRecord>;
+
+/** `GET /admin/projects?conversation_id=`: reach the view from a conversation shown in the console. */
+export const AdminProjectListQuery = z.object({ conversation_id: id }).strict();
+export type AdminProjectListQuery = z.infer<typeof AdminProjectListQuery>;
+
+export const AdminProjectListItem = z
+  .object({
+    id,
+    title: z.string().max(PROJECT_TITLE_MAX),
+    status: ProjectStatus,
+    created_at: isoInstant,
+    updated_at: isoInstant,
+  })
+  .strict();
+export type AdminProjectListItem = z.infer<typeof AdminProjectListItem>;
+
+/** Newest first. A conversation holds at most one open project, so the list stays short. */
+export const AdminProjectList = z.object({ data: z.array(AdminProjectListItem).max(100) }).strict();
+export type AdminProjectList = z.infer<typeof AdminProjectList>;

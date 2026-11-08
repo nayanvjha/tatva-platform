@@ -5,7 +5,7 @@
 | Prompts | `TATVA-DOCS/17-BUILD-ROADMAP/phases/PROJECT-RECORD-PART-1/` |
 | Plan | `TATVA-DOCS/33-PROJECT-RECORD/` (00 to 05), corrected by `PROJECT-RECORD-PART-1/02-FACTS-DECISIONS-AND-DEFAULTS.md` |
 | Design | `DESIGN/02-DESIGN-SHEETS/src/tatva-project-record.html` |
-| Decisions | D-PR1-01 to D-PR1-51 in `docs/decision-log.md` |
+| Decisions | D-PR1-01 to D-PR1-58 in `docs/decision-log.md` |
 | Branch | `track-a/pr1-project-record` in `/Volumes/Crucial/Tatva/.wt-project-record`, cut from local `main` `7878883` |
 
 ## For phase PR1.1 (7 to 8 Nov 2026): data, contracts and deletion
@@ -117,3 +117,36 @@ The copy scan reads `copy.ts` and `ProjectEventCard.tsx` for escrow, protected, 
 - The console reads the same shapes; `ScreenId` now allows `PR`, but ADM-PR-01 and ADM-PR-02 are `ADM-` ids. Reuse `diffEstimates`, `computeTotals` and `QUOTATION_UNIT_LABEL` for the read-only estimate tab; the app's copy is in `copy.ts` if wording should match.
 - PR1.5 phone walk needs the switch on for staging and a verified test professional with an active conversation; the update is JavaScript only.
 - Open: the verified mark on PR-01 (D-PR1-49), sharper list rows (D-PR1-44).
+
+## For phase PR1.4 (8 Nov 2026): console read-only project view (ADM-PR-01)
+
+**Layout PROPOSED.** ADM-PR-01 was not drawn in PR1.0. It is built from `tatva-admin-shell.html` and `tatva-admin-operations.html` (the ADM-25 record frame) with the PR-02 estimate content, read only (D-PR1-58).
+
+### What was built
+
+- **API** (`apps/api/src/modules/project-record/project-record-admin.controller.ts` and `.service.ts`, registered in `ProjectRecordModule`):
+  - `GET /api/v1/admin/projects/{id}`: header (title, status, homeowner and professional by account id and display name, the business name snapshot, design and board links, agreed version, cancel facts, frozen), every version that left the professional with lines, totals, GST, terms and change reason (oldest first; the draft is not shown, `has_draft` says one exists), and the history (oldest first, at most 500 rows, no free text). 404 NOT_FOUND for an unknown or malformed id. The switch does not hide it (D-PR1-57).
+  - `GET /api/v1/admin/projects?conversation_id=`: the projects of one conversation, newest first, titles and states only.
+  - Both need `X-Access-Reason` and write one `audit_log` row in the read's transaction before data returns: `project.view` (entity `project`) and `project.list` (entity `conversation`) (D-PR1-53). No admin write route exists for projects.
+  - Role guard: rows 101 and 102 in `ADMIN_OPS_ROUTES` (`packages/core/src/admin-ops.ts`), read with `rolesFor` as the admin-ops routes do; Ops, Support and Super admin allowed (D-PR1-52).
+- **Contracts** (`project-record.ts`, appended): `AdminProjectPerson`, `AdminProjectEvent`, `AdminProjectRecord`, `AdminProjectListQuery`, `AdminProjectListItem`, `AdminProjectList`, `ADMIN_PROJECT_EVENTS_MAX`. OpenAPI routes registered and the document regenerated. CHANGELOG under "Unreleased (track A, PR-1)".
+- **Console** (`apps/web`):
+  - `src/app/console/(app)/projects/[id]/`: `page.tsx` (staff only, UUID check), `ProjectRecordScreen.tsx` (access reason dialog over a skeleton, reason reused for 30 minutes, not found and failed states), `ProjectRecordView.tsx` (header block, version tabs, the chosen version's facts, change reason, lines table with room, quantity and unit label, rate and amount, totals, payment terms, history with time and actor). The only buttons are the version tabs.
+  - `src/lib/project-record-admin.ts`: copy, status labels, `inr`, `quantityText` (`QUOTATION_UNIT_LABEL`), `gstText`, `totalsRows` ("Agreed amount" on the accepted version, else "Estimate total"), `totalsMatch` (`computeTotals`), `eventLine`.
+  - The way in (D-PR1-56): `src/components/admin/ConversationProjects.tsx`, shown in the message report case (ADM-26, `reports/[id]/ReportCase.tsx`) under the conversation excerpt, read with the case's access reason; nothing shows when the conversation has no project.
+- **Route coverage**: the two routes added to the surface list in `route-coverage.test.ts`; the RBAC matrix count is 87 staff routes and the audit coverage count 25 actions.
+
+### Tests
+
+| Command | Result |
+|---|---|
+| `vitest run test/project-record-admin.e2e.test.ts` (apps/api, new) | 9 passed: support reads the whole record (every sent version, lines, totals equal `computeTotals`, GST, terms, change reason, history with actors, no draft) and each view writes one `project.view` row with the staff id and reason; ops and super admin audited under their own ids; no session and a member's app session (homeowner and professional) 401 with no audit row; no access reason 400 with no audit row; unknown and malformed id 404; readable with the switch off; the conversation list audited as `project.list`, empty for a conversation with none, 400 without the query; no write method on the route |
+| `vitest run` route-coverage, admin-rbac-matrix, admin-audit-coverage (apps/api) | 23 passed (surface gains the two routes; 87 staff routes; 25 audited actions) |
+| `vitest run src/project-record-screens.test.tsx` (apps/web, new) | 10 passed: header with both people linked, audited notice, every version in the picker and each version rendered (lines, unit labels, totals, GST, terms, reason), history with time and actor in order, no form or input and the only buttons are the version tabs, a totals mismatch shown as a fact, cancelled, frozen, former member and no versions, the report case links, and the copy scan (no escrow, protected, guaranteed, secure payment, paid, due to Tatva or em dash in source or rendered page) |
+| `vitest run` (contracts) and `src/admin-ops.test.ts` (core) | 238 and 18 passed |
+| `pnpm check` (run as `pnpm format:check`, then `turbo run lint typecheck test --continue`, then `pnpm test:scripts`) | Format, lint and typecheck (every package) and test:scripts (22) pass. Tests: api 1,466, contracts 238, core 258, db 198, worker 148, web 311, ai 60, storage 11, tokens 4 all pass. design 155 of 161 and mobile 2,142 of 2,146 failed only on timeouts (load average up to about 14 from other worktrees); rerun alone straight after on the same code: design 161 of 161, mobile 2,146 of 2,146 |
+
+### Notes for PR1.5
+
+- The view is reached only from a message report case. If staff need to open a project from a person record, a later Part can add an additive `GET /admin/projects?user_id=` (not built).
+- No staff account was created anywhere real; the test sessions are fixtures in the test database.

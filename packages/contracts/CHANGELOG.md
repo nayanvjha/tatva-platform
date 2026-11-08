@@ -859,3 +859,7 @@ at merge. No existing response shape changes (D-FO-06).
   `against` optional on the diff route, and the send route lists ESTIMATE_INCOMPLETE; document regenerated.
 - PR1.3 (D-PR1-37): `ScreenId` accepts the `PR` prefix (PR-01 to PR-14, the project record screens);
   additive, every id valid before stays valid. OpenAPI document regenerated.
+- PR1.4 (D-PR1-52 to D-PR1-58): staff read-only shapes `AdminProjectPerson`, `AdminProjectEvent`,
+  `AdminProjectRecord`, `AdminProjectListQuery`, `AdminProjectListItem`, `AdminProjectList` and
+  `ADMIN_PROJECT_EVENTS_MAX` (500). OpenAPI: `GET /admin/projects` and `GET /admin/projects/{id}` (staff
+  session, `X-Access-Reason`); document regenerated. All new; no existing shape changes.

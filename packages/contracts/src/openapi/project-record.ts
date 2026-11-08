@@ -1,6 +1,9 @@
 import type { OpenAPIRegistry, ResponseConfig } from '@asteasolutions/zod-to-openapi';
 import {
   AcceptEstimateBody,
+  AdminProjectList,
+  AdminProjectListQuery,
+  AdminProjectRecord,
   CancelProjectBody,
   CreateProjectBody,
   DeclineEstimateBody,
@@ -249,6 +252,44 @@ export function registerProjectRecord(
       204: { description: 'Reminder written', headers: requestIdHeader },
       ...common,
       409: error('PROJECT_STATE (nothing waits on the homeowner, or the pair is blocked)'),
+    },
+  });
+  // ADM-PR-01, staff read only (PR1.4, D-PR1-52): every staff role, X-Access-Reason audited before data.
+  const adminRecord = registry.register('AdminProjectRecord', AdminProjectRecord);
+  const adminList = registry.register('AdminProjectList', AdminProjectList);
+  const staffSecurity = [{ staffSession: [] }];
+  const adminTags = ['Admin project record'];
+  const accessReason = z.object({ 'x-access-reason': z.string().min(1) });
+  const staffCommon = {
+    400: error('VALIDATION_FAILED or REASON_REQUIRED'),
+    401: error('No staff session, or it ended'),
+    403: error('STAFF_ROLE_REQUIRED'),
+    429: error('Rate limited'),
+  };
+  registry.registerPath({
+    method: 'get',
+    path: '/admin/projects',
+    operationId: 'listAdminProjects',
+    summary:
+      'The projects of one conversation, newest first (ADM-PR-01). Audited project.list with the access reason',
+    tags: adminTags,
+    security: staffSecurity,
+    request: { query: AdminProjectListQuery, headers: accessReason },
+    responses: { 200: ok('Projects, titles and states only', adminList), ...staffCommon },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/admin/projects/{id}',
+    operationId: 'getAdminProject',
+    summary:
+      'A project read only (ADM-PR-01): header, every sent version with lines and totals, history. Audited project.view',
+    tags: adminTags,
+    security: staffSecurity,
+    request: { params: pid, headers: accessReason },
+    responses: {
+      200: ok('The project', adminRecord),
+      ...staffCommon,
+      404: error('No such project (the switch does not hide staff reads)'),
     },
   });
 }

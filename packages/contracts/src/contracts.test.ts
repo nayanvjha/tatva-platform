@@ -83,6 +83,8 @@ describe('openapi', () => {
       '/admin/moderation/hide',
       '/admin/moderation/restore',
       '/admin/professionals/{id}/publishing',
+      '/admin/projects',
+      '/admin/projects/{id}',
       '/admin/reports',
       '/admin/reports/{id}',
       '/admin/reports/{id}/decision',

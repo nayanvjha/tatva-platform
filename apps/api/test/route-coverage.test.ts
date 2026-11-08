@@ -67,6 +67,8 @@ describe('route coverage', () => {
       'GET /api/v1/admin/ideas staff',
       'GET /api/v1/admin/locations staff',
       'GET /api/v1/admin/me staff',
+      'GET /api/v1/admin/projects staff',
+      'GET /api/v1/admin/projects/:id staff',
       'GET /api/v1/admin/removal-requests staff',
       'GET /api/v1/admin/reports staff',
       'GET /api/v1/admin/reports/:id staff',
