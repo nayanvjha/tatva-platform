@@ -69,7 +69,8 @@ test.describe('Plan canvas behaviour (DS-027)', () => {
     await page.keyboard.press('v');
     await drag(page, [1_000, 2_500], [600, 2_500]);
     await click(page, 2_800, 2_500);
-    await page.getByRole('button', { name: 'Grow' }).click();
+    // DS-013: the Sides list replaced the side picker; the east side's Grow does the same.
+    await page.getByRole('button', { name: /^Grow side \d+ \(east\)$/ }).click();
     await svg.focus();
     await click(page, 4_000, 1_000);
     await drag(page, [5_300, 1_000], [5_800, 700]);
@@ -302,4 +303,72 @@ test.describe('Dimensions, notes, layers and shortcuts (DS-029)', () => {
     expect(after.layers).toEqual(p.layers);
     await expect(page.locator('polygon[data-kind="room"]')).toHaveCount(0);
   });
+});
+
+// DS-013 walk in a real browser (section 7 and the browser criterion of section 14): type a 3.6 m
+// wall at 30 degrees, snap a wall end onto that angled wall, put a door on it, select the room and
+// see its Sides, at 1440 by 900 and at 1024 by 768. Screenshots go to SHOTS (the record's folder
+// when run for the record). Same switch as above:
+//   PLAN_STUDIO_E2E=on PLAN_BEHAVIOUR=1 \
+//     DS013_SHOTS=../../../TATVA-DOCS/32-AI-DESIGN-STUDIO/IMPLEMENTATION-PROMPTS/records/DS-013 \
+//     pnpm --filter @tatva/web exec playwright test --project=plan-behaviour -g "DS-013"
+// The jsdom version runs on every check (src/components/plan-studio/canvas/angled.test.tsx).
+const SHOTS = process.env.DS013_SHOTS ?? 'test-results/ds-013';
+
+test.describe('Angled walls and polygon rooms (DS-013)', () => {
+  test.skip(!process.env.PLAN_BEHAVIOUR, 'set PLAN_BEHAVIOUR=1 (and PLAN_STUDIO_E2E=on) to run');
+
+  for (const [w, h] of [
+    [1440, 900],
+    [1024, 768],
+  ] as const) {
+    test(`typed 30 degree wall, snap onto it, door on it, sides at ${w} by ${h}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: w, height: h });
+      await page.goto(`${BASE}/studio/plan?fixture=blank`, { waitUntil: 'load' });
+      await expect(page.getByText('Test plan', { exact: true })).toBeVisible();
+      mkdirSync(SHOTS, { recursive: true });
+
+      // A 6 by 4 m room (Room box tool), then the Wall tool from its bottom-left corner.
+      await page.keyboard.press('r');
+      await drag(page, [0, 0], [6_000, 4_000]);
+      await page.keyboard.press('w');
+      await click(page, 0, 4_000);
+      const next = page.getByRole('group', { name: 'Next corner' });
+      await next.getByLabel('Length').fill('3.6 m');
+      await next.getByLabel('Angle').fill('30');
+      await next.getByLabel('Length').press('Enter');
+      await page.keyboard.press('Escape');
+      let p = await stored(page);
+      const tip = p.nodes.find((n) => n.x_mm === 3_118 && n.y_mm === 2_200);
+      expect(tip).toBeDefined();
+      await page.screenshot({ path: join(SHOTS, `typed-30-degree-wall-${w}.png`) });
+
+      // A wall from the top edge down onto the angled wall, ending a little off it: it snaps on.
+      await click(page, 2_000, 0);
+      await page.waitForTimeout(400);
+      const onWall = { x: Math.cos(Math.PI / 6) * 1_800, y: 4_000 - Math.sin(Math.PI / 6) * 1_800 };
+      const pt = await at(page, onWall.x + 25, onWall.y + 20);
+      await page.mouse.move(pt.x, pt.y);
+      await expect(page.getByText(/on wall w\d+/).first()).toBeVisible();
+      await page.screenshot({ path: join(SHOTS, `snap-on-angled-wall-${w}.png`) });
+      await page.mouse.click(pt.x, pt.y);
+      await page.keyboard.press('Escape');
+
+      // A door on the angled wall: the leaf stands square to the wall.
+      await page.keyboard.press('d');
+      await click(page, Math.cos(Math.PI / 6) * 900, 4_000 - Math.sin(Math.PI / 6) * 900);
+      p = await stored(page);
+      expect(p.openings).toHaveLength(1);
+      await page.screenshot({ path: join(SHOTS, `door-on-angled-wall-${w}.png`) });
+
+      // Select the four-sided room the two new walls closed off, and see its sides.
+      await page.keyboard.press('v');
+      await click(page, 600, 800);
+      await expect(page.getByRole('list', { name: 'Sides' })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Grow all sides' })).toBeVisible();
+      await page.screenshot({ path: join(SHOTS, `room-sides-${w}.png`) });
+    });
+  }
 });
