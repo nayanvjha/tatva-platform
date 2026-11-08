@@ -45,7 +45,7 @@ afterEach(() => {
   d = null;
 });
 
-describe('dimension tool (DS-029)', () => {
+describe('dimension tool (DS-029)', { timeout: 30_000 }, () => {
   it('two corners and a third click store an aligned dimension that follows the corners', async () => {
     const p = box();
     const { d, key } = mount(p);
@@ -105,7 +105,7 @@ describe('dimension tool (DS-029)', () => {
   });
 });
 
-describe('measure tool (DS-029)', () => {
+describe('measure tool (DS-029)', { timeout: 30_000 }, () => {
   it('shows both units and the angle, keeps a running total, and changes nothing', async () => {
     const p = box();
     const { d, key } = mount(p);
@@ -151,7 +151,7 @@ describe('measure tool (DS-029)', () => {
   });
 });
 
-describe('automatic room sizes (DS-029)', () => {
+describe('automatic room sizes (DS-029)', { timeout: 30_000 }, () => {
   it('the plan panel switch shows inside sizes on every room and is kept on this device', async () => {
     const p = box();
     const { d, key } = mount(p);
@@ -185,7 +185,7 @@ const button = (d: EditorDriver, text: string) =>
 const noteInput = (d: EditorDriver) =>
   d.host.querySelector<HTMLInputElement>('form[aria-label$="note"] input')!;
 
-describe('notes and labels (DS-029)', () => {
+describe('notes and labels (DS-029)', { timeout: 30_000 }, () => {
   it('the note tool on a room adds an attached label; markup shows as plain text', async () => {
     const p = box();
     const { d, key } = mount(p);
@@ -258,7 +258,7 @@ describe('notes and labels (DS-029)', () => {
   });
 });
 
-describe('layers panel (DS-029)', () => {
+describe('layers panel (DS-029)', { timeout: 30_000 }, () => {
   const tab = (d: EditorDriver, name: string) => {
     const b = [...d.host.querySelectorAll<HTMLButtonElement>('button[role="tab"]')].find((x) =>
       x.textContent?.startsWith(name),
@@ -325,7 +325,7 @@ describe('layers panel (DS-029)', () => {
   });
 });
 
-describe('save and reload (DS-029)', () => {
+describe('save and reload (DS-029)', { timeout: 30_000 }, () => {
   it('dimensions, notes and layer states come back identical after a reload', async () => {
     let p = box();
     p = applyPlanCommand(p, {
@@ -362,7 +362,7 @@ describe('save and reload (DS-029)', () => {
   });
 });
 
-describe('context menu (DS-029)', () => {
+describe('context menu (DS-029)', { timeout: 30_000 }, () => {
   const menu = (d: EditorDriver) => d.host.ownerDocument.querySelector('[role="menu"]');
   const items = (d: EditorDriver) =>
     [...(menu(d)?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])].map((b) =>

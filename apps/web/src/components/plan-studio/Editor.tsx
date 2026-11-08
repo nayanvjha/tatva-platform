@@ -57,6 +57,8 @@ import {
   List,
   MoveHorizontal,
   StickyNote,
+  ZoomIn,
+  ZoomOut,
 } from 'lucide-react';
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Canvas2D, type Tool } from './Canvas2D';
@@ -145,6 +147,8 @@ export function Editor({
   const [toast, setToast] = useState<string | null>(null);
   const [saved, setSaved] = useState<string>('Saved');
   const [fitKey, setFitKey] = useState(0);
+  // DS-030: the zoom buttons (a single-pointer way to zoom, SC 2.5.1).
+  const [zoomRequest, setZoomRequest] = useState({ n: 0, factor: 1 });
   const [exportOpen, setExportOpen] = useState(false);
   const [calib, setCalib] = useState<{
     a: { x: number; y: number };
@@ -988,6 +992,7 @@ export function Editor({
           {view2d ? (
             <Canvas2D
               domId={canvasId}
+              zoomRequest={zoomRequest}
               plan={plan}
               analysis={analysis}
               findings={findings}
@@ -1218,14 +1223,36 @@ export function Editor({
           </select>
         </label>
         <span className={styles.spacer} />
-        <button
-          type="button"
-          className={styles.btn}
-          onClick={() => setFitKey((x) => x + 1)}
-          disabled={!view2d}
-        >
-          <Maximize size={16} aria-hidden="true" /> Fit
-        </button>
+        <span className={styles.group} role="group" aria-label="Zoom">
+          <button
+            type="button"
+            className={styles.iconBtn}
+            aria-label="Zoom out"
+            title="Zoom out (or pinch, or scroll)"
+            onClick={() => setZoomRequest((z) => ({ n: z.n + 1, factor: 1.25 }))}
+            disabled={!view2d}
+          >
+            <ZoomOut size={16} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            className={styles.iconBtn}
+            aria-label="Zoom in"
+            title="Zoom in (or pinch, or scroll)"
+            onClick={() => setZoomRequest((z) => ({ n: z.n + 1, factor: 0.8 }))}
+            disabled={!view2d}
+          >
+            <ZoomIn size={16} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            className={styles.btn}
+            onClick={() => setFitKey((x) => x + 1)}
+            disabled={!view2d}
+          >
+            <Maximize size={16} aria-hidden="true" /> Fit
+          </button>
+        </span>
         <span className={styles.caption}>
           <Box size={12} aria-hidden="true" />{' '}
           {`${analysis.rooms.filter((r) => r.polygon).length} rooms · ${findings.filter((f) => f.severity === 'error').length} errors · ${findings.filter((f) => f.severity === 'warning').length} warnings`}

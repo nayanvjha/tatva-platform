@@ -1501,6 +1501,34 @@
   pointer-events: none;
 }
 
+/* Long press on a tablet: a ring at the finger while the menu opens. */
+.pressCue {
+  fill: var(--tv-focus-halo);
+  fill-opacity: 0.5;
+  stroke: var(--tv-focus-ring);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+
+.svg {
+  -webkit-touch-callout: none;
+}
+
+/* Tablet widths (48 to 64 rem): the toolbar keeps every tool on one line and scrolls
+   sideways when it must, instead of wrapping under the canvas. */
+@media (min-width: 48rem) and (max-width: 64rem) {
+  .bottombar {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+  }
+
+  .bottombar > * {
+    flex: 0 0 auto;
+  }
+}
+
 /* Fingers get larger hit areas on doors, windows and dimension lines (2.5.8). */
 @media (pointer: coarse) {
   .openingHit,

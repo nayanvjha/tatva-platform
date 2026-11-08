@@ -11,7 +11,7 @@ import {
   wallBands,
 } from '@tatva/design';
 import { memo, useEffect, useMemo } from 'react';
-import { elementDomId, openingLabel, roomLabel, wallLabel } from '../a11y/names';
+import { elementDomId, openingLabel, roomLabel, wallLabel, wallSidesMap } from '../a11y/names';
 import { area, len, type Units } from '../format';
 import styles from '../studio.module.css';
 
@@ -114,6 +114,8 @@ const PlanShapes = memo(function PlanShapes({
   const bands = useMemo(() => wallBands(plan, analysis), [plan, analysis]);
   // One look-up table instead of a search per wall (was quadratic in the wall count).
   const wallById = useMemo(() => new Map(plan.walls.map((w) => [w.id, w])), [plan.walls]);
+  // DS-030: the rooms either side of each wall, for the walls' accessible names.
+  const sides = useMemo(() => wallSidesMap(analysis), [analysis]);
   return (
     <>
       {underlayUrl && underlay && show.underlay ? (
@@ -160,7 +162,7 @@ const PlanShapes = memo(function PlanShapes({
               ? styles.wallEstimated
               : styles.wall;
         // DS-030: the first piece carries the wall's name; the rest are hidden from screen readers.
-        const label = wallLabel(plan, analysis, w.id, units);
+        const label = wallLabel(plan, analysis, w.id, units, sides);
         return b.pieces.map((piece, i) => (
           <polygon
             key={`${w.id}-${i}`}

@@ -73,6 +73,16 @@ import {
   sameItem,
 } from './a11y/order';
 import { len, type Units } from './format';
+import {
+  type Finger,
+  isDoubleTap,
+  LONG_PRESS_MS,
+  midpoint,
+  movedPast,
+  pinchView,
+  spread,
+  zoomAboutCentre,
+} from './touch';
 import { PAN_HINT_KEY, readFlag, writeFlag } from './prefs';
 import styles from './studio.module.css';
 
@@ -130,6 +140,8 @@ export interface CanvasProps {
   onContextMenu?: (m: { clientX: number; clientY: number; at: Pt }) => void;
   /** The canvas element's id, for the skip link (DS-030). */
   domId?: string;
+  /** Bumped by the zoom buttons: zoom by `factor` about the middle of the view (DS-030). */
+  zoomRequest?: { n: number; factor: number };
   /** Says a short message in the polite live region (DS-030). */
   announce?: (text: string) => void;
   /** The accessible name of an element, for keyboard focus announcements (DS-030). */
@@ -206,6 +218,33 @@ type Drag =
 function dist(a: Pt, b: Pt) {
   return Math.hypot(a.x - b.x, a.y - b.y);
 }
+
+/** What a pointer down needs; a finger tap is replayed from this when it lifts (DS-030). */
+type DownEv = Pick<
+  RPointerEvent<SVGSVGElement>,
+  | 'clientX'
+  | 'clientY'
+  | 'button'
+  | 'altKey'
+  | 'shiftKey'
+  | 'metaKey'
+  | 'ctrlKey'
+  | 'detail'
+  | 'target'
+  | 'pointerId'
+>;
+
+/** Tools that act the moment a mouse button goes down; a finger acts when it lifts instead, so
+ * a second finger arriving makes it a pinch, not a wall (DS-030). */
+const TAP_TOOLS: ReadonlySet<Tool> = new Set([
+  'wall',
+  'door',
+  'window',
+  'measure',
+  'dimension',
+  'note',
+  'calibrate',
+]);
 
 /** What a pointer move needs, kept after the event is gone (moves are handled once a frame). */
 interface Move {
@@ -291,7 +330,11 @@ export function Canvas2D(props: CanvasProps) {
     };
     window.addEventListener('scroll', forget, true);
     window.addEventListener('resize', forget);
+    // DS-030: Safari's own pinch gesture would zoom the page; inside the canvas it is ours.
+    const noPageZoom = (ev: Event) => ev.preventDefault();
+    el.addEventListener('gesturestart', noPageZoom);
     return () => {
+      el.removeEventListener('gesturestart', noPageZoom);
       ro.disconnect();
       window.removeEventListener('scroll', forget, true);
       window.removeEventListener('resize', forget);
@@ -735,7 +778,7 @@ export function Canvas2D(props: CanvasProps) {
     [],
   );
 
-  const onPointerMove = (e: RPointerEvent<SVGSVGElement>) => {
+  const queueMove = (e: RPointerEvent<SVGSVGElement>) => {
     queue.current.push({ clientX: e.clientX, clientY: e.clientY, altKey: e.altKey });
     if (frame.current === null)
       frame.current = requestAnimationFrame(() => {
@@ -815,7 +858,7 @@ export function Canvas2D(props: CanvasProps) {
     } else props.onHint('A room needs at least 600 mm each way.');
   };
 
-  const onPointerDown = (e: RPointerEvent<SVGSVGElement>) => {
+  const pointerDownCore = (e: DownEv) => {
     flushMoves();
     spaceSelect.current = false;
     svg.current?.focus();
@@ -1127,7 +1170,7 @@ export function Canvas2D(props: CanvasProps) {
     props.onCommand(c);
   };
 
-  const onPointerUp = (e: RPointerEvent<SVGSVGElement>) => {
+  const pointerUpCore = (e: RPointerEvent<SVGSVGElement>) => {
     flushMoves();
     if (pan.current) {
       pan.current = null;
@@ -1170,11 +1213,200 @@ export function Canvas2D(props: CanvasProps) {
       props.onEditNote?.(id);
   };
 
-  /** Right-click: the item under the pointer joins (or becomes) the selection, then the menu. */
-  const onContextMenu = (e: React.MouseEvent<SVGSVGElement>) => {
-    e.preventDefault();
-    flushMoves();
-    const t = e.target as Element;
+  // ---- Tablet touch (DS-030, D-DS-095). ----
+  const fingers = useRef(new Map<number, Finger>());
+  /** A pinch in progress: the view, the screen matrix and the plan point under the fingers when
+   * the second finger landed, and the fingers' spread then. */
+  const pinch = useRef<{ view: View; inv: DOMMatrix | null; anchor: Pt; spread: number } | null>(
+    null,
+  );
+  /** True from a second finger landing until every finger has lifted: no tool action. */
+  const gestured = useRef(false);
+  const press = useRef<{ timer: ReturnType<typeof setTimeout>; fired: boolean } | null>(null);
+  const pendingTap = useRef<DownEv | null>(null);
+  const lastTap = useRef<{ t: number; x: number; y: number } | null>(null);
+  const [pressAt, setPressAt] = useState<Pt | null>(null);
+  useEffect(
+    () => () => {
+      if (press.current) clearTimeout(press.current.timer);
+    },
+    [],
+  );
+
+  /** Drops whatever one finger had started: no command is applied. */
+  const abandonToolAction = () => {
+    drag.current = null;
+    pan.current = null;
+    pendingTap.current = null;
+    setDraft(null);
+    setMarquee(null);
+    setPreview(null);
+    setGuides((g) => (g.length ? [] : g));
+    setDragStart(null);
+    endLive.current();
+  };
+  const cancelPress = () => {
+    if (press.current && !press.current.fired) clearTimeout(press.current.timer);
+    if (press.current && !press.current.fired) press.current = null;
+  };
+
+  const planAt = (inv: DOMMatrix | null, c: Pt): Pt => {
+    const el = svg.current!;
+    const q = el.createSVGPoint();
+    q.x = c.x;
+    q.y = c.y;
+    const r = inv ? q.matrixTransform(inv) : q;
+    return { x: r.x, y: r.y };
+  };
+
+  const startPinch = () => {
+    const [a, b] = [...fingers.current.values()];
+    if (!a || !b) return;
+    const m = svg.current?.getScreenCTM() ?? null;
+    const inv = m ? m.inverse() : null;
+    pinch.current = { view, inv, anchor: planAt(inv, midpoint(a, b)), spread: spread(a, b) };
+  };
+
+  const onPointerDown = (e: RPointerEvent<SVGSVGElement>) => {
+    if (e.pointerType !== 'touch') {
+      pointerDownCore(e);
+      return;
+    }
+    fingers.current.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY });
+    (e.target as Element).setPointerCapture?.(e.pointerId);
+    if (fingers.current.size >= 2) {
+      // A second finger: a pinch and pan. Whatever the first finger started is dropped.
+      cancelPress();
+      abandonToolAction();
+      gestured.current = true;
+      startPinch();
+      return;
+    }
+    if (gestured.current) return;
+    svg.current?.focus();
+    // A long press opens the context menu at the finger.
+    const at = { clientX: e.clientX, clientY: e.clientY, target: e.target };
+    press.current = {
+      fired: false,
+      timer: setTimeout(() => {
+        if (!press.current) return;
+        press.current.fired = true;
+        abandonToolAction();
+        openMenuAt(at.clientX, at.clientY, at.target as Element);
+        setPressAt(toPlan(at));
+      }, LONG_PRESS_MS),
+    };
+    if (TAP_TOOLS.has(tool)) {
+      pendingTap.current = {
+        clientX: e.clientX,
+        clientY: e.clientY,
+        button: 0,
+        altKey: e.altKey,
+        shiftKey: e.shiftKey,
+        metaKey: e.metaKey,
+        ctrlKey: e.ctrlKey,
+        detail: 1,
+        target: e.target,
+        pointerId: e.pointerId,
+      };
+      return;
+    }
+    pointerDownCore(e);
+  };
+
+  const onPointerMove = (e: RPointerEvent<SVGSVGElement>) => {
+    if (e.pointerType !== 'touch') {
+      queueMove(e);
+      return;
+    }
+    const f = fingers.current.get(e.pointerId);
+    if (f) {
+      f.x = e.clientX;
+      f.y = e.clientY;
+      if (movedPast(f)) cancelPress();
+    }
+    if (gestured.current) {
+      const p = pinch.current;
+      const [a, b] = [...fingers.current.values()];
+      if (p && a && b) {
+        setView(
+          pinchView(p.view, p.anchor, planAt(p.inv, midpoint(a, b)), p.spread / spread(a, b)),
+        );
+      }
+      return;
+    }
+    if (press.current?.fired) return;
+    // A finger aiming a tap tool moves the cursor preview; the tap lands where it lifts.
+    if (pendingTap.current) {
+      pendingTap.current = { ...pendingTap.current, clientX: e.clientX, clientY: e.clientY };
+    }
+    queueMove(e);
+  };
+
+  const onPointerUp = (e: RPointerEvent<SVGSVGElement>) => {
+    if (e.pointerType !== 'touch') {
+      pointerUpCore(e);
+      return;
+    }
+    fingers.current.delete(e.pointerId);
+    cancelPress();
+    if (gestured.current) {
+      // One of two fingers lifted: the view change is kept and no tool action starts.
+      pinch.current = null;
+      if (fingers.current.size === 0) gestured.current = false;
+      return;
+    }
+    if (press.current?.fired) {
+      press.current = null;
+      setPressAt(null);
+      return;
+    }
+    press.current = null;
+    const tap = pendingTap.current;
+    pendingTap.current = null;
+    if (tap) {
+      // The event's own time, so a slow render between taps does not split a double tap.
+      const now = e.timeStamp;
+      const at = { x: e.clientX, y: e.clientY };
+      // A double tap with the Wall tool ends the chain, as a double-click does.
+      if (tool === 'wall' && isDoubleTap(lastTap.current, now, at)) {
+        lastTap.current = null;
+        setChain(null);
+        props.onHint('Wall chain finished. Tap to start a new wall.');
+        return;
+      }
+      lastTap.current = { t: now, ...at };
+      pointerDownCore({ ...tap, clientX: e.clientX, clientY: e.clientY });
+      return;
+    }
+    pointerUpCore(e);
+  };
+
+  /** The browser took the touch away (a system gesture): drop everything, change nothing. */
+  const onPointerCancel = (e: RPointerEvent<SVGSVGElement>) => {
+    if (e.pointerType !== 'touch') return;
+    fingers.current.delete(e.pointerId);
+    cancelPress();
+    press.current = null;
+    setPressAt(null);
+    abandonToolAction();
+    if (fingers.current.size === 0) {
+      gestured.current = false;
+      pinch.current = null;
+    }
+  };
+
+  // The zoom buttons (single-pointer alternative to pinch, SC 2.5.1).
+  const lastZoom = useRef(props.zoomRequest?.n);
+  useEffect(() => {
+    const z = props.zoomRequest;
+    if (!z || z.n === lastZoom.current) return;
+    lastZoom.current = z.n;
+    setView((v) => zoomAboutCentre(v, z.factor));
+  }, [props.zoomRequest]);
+
+  /** The item under a point joins (or becomes) the selection, then the menu opens there. */
+  const openMenuAt = (clientX: number, clientY: number, t: Element) => {
     const kind = t.getAttribute('data-kind');
     const id = t.getAttribute('data-id');
     if (
@@ -1187,7 +1419,21 @@ export function Canvas2D(props: CanvasProps) {
       !isSelected(selection, { kind, id })
     )
       props.onSelect(selectOne({ kind, id }));
-    props.onContextMenu?.({ clientX: e.clientX, clientY: e.clientY, at: toPlan(e) });
+    props.onContextMenu?.({ clientX, clientY, at: toPlan({ clientX, clientY }) });
+  };
+
+  /** Right-click: the item under the pointer joins (or becomes) the selection, then the menu. */
+  const onContextMenu = (e: React.MouseEvent<SVGSVGElement>) => {
+    e.preventDefault();
+    flushMoves();
+    if (press.current) {
+      // A long press: the menu opens once, whether the browser or the timer says so first.
+      if (press.current.fired) return;
+      clearTimeout(press.current.timer);
+      press.current.fired = true;
+      abandonToolAction();
+    }
+    openMenuAt(e.clientX, e.clientY, e.target as Element);
   };
 
   // Shift+F10 or the Menu key: the menu opens at the middle of the selection, or of the view.
@@ -1426,6 +1672,7 @@ export function Canvas2D(props: CanvasProps) {
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
+        onPointerCancel={onPointerCancel}
         onDoubleClick={onDoubleClick}
         onPointerLeave={onPointerLeave}
         onContextMenu={onContextMenu}
@@ -1476,6 +1723,15 @@ export function Canvas2D(props: CanvasProps) {
             sw={sw}
           />
           <FocusRing analysis={analysis} item={focusItem} />
+          {pressAt ? (
+            <circle
+              className={styles.pressCue}
+              cx={pressAt.x}
+              cy={pressAt.y}
+              r={18 * sw}
+              data-testid="press-cue"
+            />
+          ) : null}
         </g>
       </svg>
     </>

@@ -60,23 +60,37 @@ function sidesPhrase(plan: PlanScene, sides: readonly (string | null)[]): string
   return `, between ${a ?? 'outside'} and ${b ?? 'outside'}`;
 }
 
-/** The rooms a wall bounds, from the faces either side of its edge. */
-export function wallSides(an: PlanAnalysis, wallId: string): (string | null)[] {
-  const out = new Set<string | null>();
+/** The rooms each wall bounds, from the faces either side of its pieces: one pass per plan. */
+export function wallSidesMap(an: PlanAnalysis): Map<string, (string | null)[]> {
+  const sets = new Map<string, Set<string | null>>();
   for (const e of an.edges) {
-    if (e.wall_id !== wallId) continue;
-    for (const f of e.faces) out.add(f < 0 ? null : (an.roomOfFace.get(f) ?? null));
+    let set = sets.get(e.wall_id);
+    if (!set) sets.set(e.wall_id, (set = new Set()));
+    for (const f of e.faces) set.add(f < 0 ? null : (an.roomOfFace.get(f) ?? null));
   }
-  return [...out].slice(0, 2);
+  const out = new Map<string, (string | null)[]>();
+  for (const [id, set] of sets) out.set(id, [...set].slice(0, 2));
+  return out;
+}
+
+/** The rooms a wall bounds. */
+export function wallSides(an: PlanAnalysis, wallId: string): (string | null)[] {
+  return wallSidesMap(an).get(wallId) ?? [];
 }
 
 /** "Wall, 3,600 mm, outside wall, entered by you, between Kitchen and outside". */
-export function wallLabel(plan: PlanScene, an: PlanAnalysis, wallId: string, units: Units): string {
+export function wallLabel(
+  plan: PlanScene,
+  an: PlanAnalysis,
+  wallId: string,
+  units: Units,
+  sides?: Map<string, (string | null)[]>,
+): string {
   const w = plan.walls.find((x) => x.id === wallId);
   const g = an.walls.get(wallId);
   if (!w || !g) return 'Wall';
   const kind = w.kind === 'exterior' ? 'outside wall' : 'inside wall';
-  return `Wall, ${len(g.length_mm, units)}, ${kind}, ${SOURCE_LABEL[w.length.source].toLowerCase()}${sidesPhrase(plan, wallSides(an, wallId))}`;
+  return `Wall, ${len(g.length_mm, units)}, ${kind}, ${SOURCE_LABEL[w.length.source].toLowerCase()}${sidesPhrase(plan, sides ? (sides.get(wallId) ?? []) : wallSides(an, wallId))}`;
 }
 
 /** "Door, 900 mm, between Kitchen and Living". */
