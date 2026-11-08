@@ -22,6 +22,7 @@ import {
 } from '@tatva/design';
 import { Check, Lock } from 'lucide-react';
 import { type KeyboardEvent, useId, useMemo, useState } from 'react';
+import { BoqView } from './BoqView';
 import { STATE_LABEL, STEP_LABEL, type Units } from './format';
 import { LayersPanel } from './LayersPanel';
 import { PlanOutline } from './PlanOutline';
@@ -495,6 +496,8 @@ function Quantities({
   // DS-015: this floor's lines (stair lines included) or the whole home's, added up by line.
   const multi = doc.levels.length > 1;
   const [scope, setScope] = useState<'floor' | 'home'>('floor');
+  // DS-056: the whole-plan list (PS-1) or the bill of quantities by room.
+  const [view, setView] = useState<'list' | 'rooms'>('list');
   const lines = useMemo(
     () =>
       !multi
@@ -513,7 +516,26 @@ function Quantities({
         Quantities only, each with the measurement it rests on. No rates or prices: Tatva has no
         verified rate source yet, and invented prices are not shown.
       </p>
-      {multi ? (
+      <span className={styles.seg} role="group" aria-label="Quantities view">
+        <button
+          type="button"
+          className={`${styles.btn} ${view === 'list' ? styles.active : ''}`}
+          aria-pressed={view === 'list'}
+          onClick={() => setView('list')}
+        >
+          Whole list
+        </button>
+        <button
+          type="button"
+          className={`${styles.btn} ${view === 'rooms' ? styles.active : ''}`}
+          aria-pressed={view === 'rooms'}
+          onClick={() => setView('rooms')}
+        >
+          By room
+        </button>
+      </span>
+      {view === 'rooms' ? <BoqView doc={doc} units={units} /> : null}
+      {view === 'list' && multi ? (
         <span className={styles.seg} role="group" aria-label="Quantities for">
           <button
             type="button"
@@ -533,32 +555,34 @@ function Quantities({
           </button>
         </span>
       ) : null}
-      <table className={styles.table}>
-        <thead>
-          <tr>
-            <th scope="col">Item</th>
-            <th scope="col">Qty</th>
-            <th scope="col">Rests on</th>
-          </tr>
-        </thead>
-        <tbody>
-          {lines.map((l) => (
-            <tr key={l.id}>
-              <td title={l.formula}>
-                {l.item}
-                {/* DS-014: each area line says what it means and, where one exists, its source. */}
-                {l.definition && !l.id.startsWith('floor_') ? (
-                  <span className={styles.qtyDefinition}>{l.definition}</span>
-                ) : null}
-              </td>
-              <td className={styles.num}>
-                {l.unavailable ?? `${l.quantity.toLocaleString('en-IN')} ${l.unit}`}
-              </td>
-              <td>{l.depends_on_state ? STATE_LABEL[l.depends_on_state] : 'Count'}</td>
+      {view === 'list' ? (
+        <table className={styles.table}>
+          <thead>
+            <tr>
+              <th scope="col">Item</th>
+              <th scope="col">Qty</th>
+              <th scope="col">Rests on</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {lines.map((l) => (
+              <tr key={l.id}>
+                <td title={l.formula}>
+                  {l.item}
+                  {/* DS-014: each area line says what it means and, where one exists, its source. */}
+                  {l.definition && !l.id.startsWith('floor_') ? (
+                    <span className={styles.qtyDefinition}>{l.definition}</span>
+                  ) : null}
+                </td>
+                <td className={styles.num}>
+                  {l.unavailable ?? `${l.quantity.toLocaleString('en-IN')} ${l.unit}`}
+                </td>
+                <td>{l.depends_on_state ? STATE_LABEL[l.depends_on_state] : 'Count'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : null}
       <h3 className={styles.h3}>Budget</h3>
       <p className={styles.muted}>
         {band === 'unknown'
