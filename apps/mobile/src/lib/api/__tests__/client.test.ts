@@ -37,8 +37,8 @@ describe('api client', () => {
     expect(headers.Authorization).toBe('Bearer tok');
     expect(headers['x-tatva-platform']).toBe('android');
     // TB-3 (D-TB-31): this build draws brief cards, so the server sends them as briefs.
-    // TB-11 (D-TB-104): the app draws document cards too.
-    expect(headers['x-tatva-message-kinds']).toBe('brief,document');
+    // TB-11 (D-TB-104): the app draws document cards too. PR-1 (D-PR1-05): project cards.
+    expect(headers['x-tatva-message-kinds']).toBe('brief,document,project_event');
     // TB-8 (D-TB-56): this build reads scene v2.
     expect(headers['x-tatva-scene-versions']).toBe('1,2');
   });

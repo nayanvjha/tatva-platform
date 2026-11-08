@@ -156,4 +156,72 @@ export const NTF = {
     body: null,
     deepLink: '/pro/portfolio',
   }),
+  /**
+   * Project record PR-1 (PR1.2, D-PR1-29): one notice per card kind plus the nudge, group `messages` so
+   * quiet hours and the Messages preference apply. Names and the project title only; never an amount, and
+   * never anything that says money moves through Tatva (D-PR1-23). Each opens the project, `/record/{id}`.
+   */
+  projectProposed: (proName: string, title: string, projectId: string): InAppCopy => ({
+    code: 'NTF-71',
+    group: 'messages',
+    priority: 'high',
+    title: `${proName} proposed a project: ${title}`,
+    body: 'Open it to review the estimate.',
+    deepLink: `/record/${projectId}`,
+  }),
+  /** A later version to review: a change to an agreed estimate, or a new estimate after changes were asked. */
+  estimateToReview: (
+    proName: string,
+    title: string,
+    projectId: string,
+    change: boolean,
+  ): InAppCopy => ({
+    code: 'NTF-72',
+    group: 'messages',
+    priority: 'high',
+    title: change
+      ? `${proName} changed the estimate for ${title}`
+      : `${proName} sent a new estimate for ${title}`,
+    body: change ? 'Open it to see the changes.' : 'Open it to review the estimate.',
+    deepLink: `/record/${projectId}`,
+  }),
+  estimateAccepted: (
+    homeownerName: string,
+    title: string,
+    projectId: string,
+    change: boolean,
+  ): InAppCopy => ({
+    code: 'NTF-73',
+    group: 'messages',
+    priority: 'normal',
+    title: change
+      ? `${homeownerName} accepted the changes for ${title}`
+      : `${homeownerName} accepted the estimate for ${title}`,
+    body: null,
+    deepLink: `/record/${projectId}`,
+  }),
+  estimateDeclined: (homeownerName: string, title: string, projectId: string): InAppCopy => ({
+    code: 'NTF-74',
+    group: 'messages',
+    priority: 'normal',
+    title: `${homeownerName} asked for changes to the estimate for ${title}`,
+    body: 'Open it to edit the estimate.',
+    deepLink: `/record/${projectId}`,
+  }),
+  projectCancelled: (title: string, projectId: string): InAppCopy => ({
+    code: 'NTF-75',
+    group: 'messages',
+    priority: 'normal',
+    title: `Project cancelled: ${title}`,
+    body: null,
+    deepLink: `/record/${projectId}`,
+  }),
+  projectNudge: (proName: string, title: string, projectId: string): InAppCopy => ({
+    code: 'NTF-76',
+    group: 'messages',
+    priority: 'normal',
+    title: `${proName} is waiting for your reply on the estimate for ${title}`,
+    body: null,
+    deepLink: `/record/${projectId}`,
+  }),
 };

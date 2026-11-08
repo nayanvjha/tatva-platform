@@ -15,6 +15,7 @@ import {
   inet,
   integer,
   jsonb,
+  numeric,
   pgEnum,
   real,
   pgTable,
@@ -1562,6 +1563,13 @@ export const M16_MEMBER_CONTROL_TABLES = ['studio_hidden', 'user_interests'] as 
 export const M18_STUDIO_PREFERENCE_TABLES = ['studio_preferences'] as const;
 /** 0037 professional documents (Track B Part 11, D-TB-100); declared at the end of this file. */
 export const M19_PRO_DOCUMENT_TABLES = ['pro_documents'] as const;
+/** 0041 project record (Track A, PR-1, D-PR1-04); declared at the end of this file. */
+export const M21_PROJECT_RECORD_TABLES = [
+  'projects',
+  'project_estimates',
+  'project_estimate_lines',
+  'project_events',
+] as const;
 
 export const designVisibility = pgEnum('design_visibility', ['private', 'link']);
 
@@ -1655,6 +1663,7 @@ export const ALL_TABLES = [
   ...M18_STUDIO_PREFERENCE_TABLES,
   ...M19_PRO_DOCUMENT_TABLES,
   ...M20_HOME_PLAN_TABLES,
+  ...M21_PROJECT_RECORD_TABLES,
 ] as const;
 
 // ---------------------------------------------------------------------------------------------
@@ -2106,5 +2115,135 @@ export const homePlanVersions = pgTable('home_plan_versions', {
   createdBy: uuid('created_by')
     .notNull()
     .references(() => users.id, { onDelete: 'restrict' }),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+});
+
+// ---------------------------------------------------------------------------------------------
+// 0041 project record (Track A, Project Record Part 1, PR1.1; D-PR1-04)
+// ---------------------------------------------------------------------------------------------
+
+export const projectStatus = pgEnum('project_status', [
+  'proposed',
+  'active',
+  'handover',
+  'closed',
+  'cancelled',
+]);
+export const projectEstimateStatus = pgEnum('project_estimate_status', [
+  'draft',
+  'sent',
+  'accepted',
+  'declined',
+  'superseded',
+  'withdrawn',
+]);
+export const projectLineKind = pgEnum('project_line_kind', [
+  'item',
+  'labour',
+  'material',
+  'service',
+  'other',
+]);
+export const projectEventKind = pgEnum('project_event_kind', [
+  'project_proposed',
+  'estimate_sent',
+  'estimate_accepted',
+  'estimate_declined',
+  'change_sent',
+  'change_accepted',
+  'project_cancelled',
+  'project_updated',
+]);
+
+/**
+ * One home job between the homeowner and the professional of one conversation (0041). The pair is checked
+ * against the conversation by a trigger; at most one `proposed` or `active` project per conversation.
+ */
+export const projects = pgTable('projects', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  conversationId: uuid('conversation_id')
+    .notNull()
+    .references(() => conversations.id),
+  homeownerUserId: uuid('homeowner_user_id')
+    .notNull()
+    .references(() => users.id),
+  professionalId: uuid('professional_id')
+    .notNull()
+    .references(() => professionals.id),
+  professionalName: text('professional_name'),
+  title: text('title').notNull(),
+  status: projectStatus('status').notNull().default('proposed'),
+  designProjectId: uuid('design_project_id'),
+  designVersion: integer('design_version'),
+  boardId: uuid('board_id').references(() => boards.id, { onDelete: 'set null' }),
+  acceptedEstimateVersion: integer('accepted_estimate_version'),
+  acceptedAt: tstz('accepted_at'),
+  closedAt: tstz('closed_at'),
+  cancelledAt: tstz('cancelled_at'),
+  cancelReason: text('cancel_reason'),
+  cancelCode: text('cancel_code'),
+  createdByUserId: uuid('created_by_user_id')
+    .notNull()
+    .references(() => users.id),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
+});
+
+/** Each version of a project's estimate (0041); frozen once it leaves draft. */
+export const projectEstimates = pgTable(
+  'project_estimates',
+  {
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    version: integer('version').notNull(),
+    status: projectEstimateStatus('status').notNull().default('draft'),
+    paymentTerms: text('payment_terms').notNull().default(''),
+    changeReason: text('change_reason'),
+    gstMode: text('gst_mode'),
+    gstRatePercent: numeric('gst_rate_percent', { precision: 4, scale: 2 }),
+    subtotalPaise: bigint('subtotal_paise', { mode: 'number' }).notNull().default(0),
+    gstPaise: bigint('gst_paise', { mode: 'number' }),
+    totalPaise: bigint('total_paise', { mode: 'number' }).notNull().default(0),
+    sentAt: tstz('sent_at'),
+    decidedAt: tstz('decided_at'),
+    decidedByUserId: uuid('decided_by_user_id').references(() => users.id),
+    createdAt: tstz('created_at').notNull().defaultNow(),
+    updatedAt: tstz('updated_at').notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.projectId, t.version] })],
+);
+
+/** The lines of one estimate version (0041); `line_key` is stable across versions. */
+export const projectEstimateLines = pgTable(
+  'project_estimate_lines',
+  {
+    projectId: uuid('project_id').notNull(),
+    version: integer('version').notNull(),
+    lineNo: integer('line_no').notNull(),
+    lineKey: uuid('line_key').notNull().defaultRandom(),
+    room: text('room'),
+    kind: projectLineKind('kind').notNull().default('item'),
+    label: text('label').notNull(),
+    quantity: numeric('quantity', { precision: 12, scale: 2 }).notNull(),
+    unit: text('unit').notNull(),
+    ratePaise: bigint('rate_paise', { mode: 'number' }).notNull(),
+    amountPaise: bigint('amount_paise', { mode: 'number' }).notNull(),
+    spec: jsonb('spec'),
+    source: jsonb('source'),
+  },
+  (t) => [primaryKey({ columns: [t.projectId, t.version, t.lineNo] })],
+);
+
+/** Append-only project history (0041); the API may only read and insert. */
+export const projectEvents = pgTable('project_events', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  projectId: uuid('project_id')
+    .notNull()
+    .references(() => projects.id, { onDelete: 'cascade' }),
+  kind: projectEventKind('kind').notNull(),
+  actorUserId: uuid('actor_user_id').references(() => users.id),
+  payload: jsonb('payload').notNull().default({}),
+  messageId: uuid('message_id').references(() => messages.id, { onDelete: 'set null' }),
   createdAt: tstz('created_at').notNull().defaultNow(),
 });

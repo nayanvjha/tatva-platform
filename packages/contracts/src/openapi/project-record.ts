@@ -1,0 +1,295 @@
+import type { OpenAPIRegistry, ResponseConfig } from '@asteasolutions/zod-to-openapi';
+import {
+  AcceptEstimateBody,
+  AdminProjectList,
+  AdminProjectListQuery,
+  AdminProjectRecord,
+  CancelProjectBody,
+  CreateProjectBody,
+  DeclineEstimateBody,
+  Estimate,
+  EstimateDiff,
+  EstimateDraftBody,
+  EstimateList,
+  FillFromDesignBody,
+  FillFromQuotationBody,
+  LinkProjectDesignBody,
+  PatchProjectBody,
+  Project,
+  ProjectList,
+  ProjectListQuery,
+  SendEstimateBody,
+} from '../project-record';
+import { z } from '../zod';
+
+interface Helpers {
+  error: (description: string) => ResponseConfig;
+  requestIdHeader: Record<string, { schema: { type: 'string' }; description: string }>;
+}
+
+/**
+ * Project record, Part 1 (Track A PR-1, D-PR1-11, D-PR1-17). Only the homeowner and the professional of the
+ * conversation reach a project; anyone else gets NOT_FOUND (no 403 leak, as conversations). Behind
+ * `features.project_record` (off): with the switch off every route answers NOT_FOUND. The routes are built in
+ * PR1.2; the shapes here are the contract they answer with.
+ */
+export function registerProjectRecord(
+  registry: OpenAPIRegistry,
+  { error, requestIdHeader }: Helpers,
+) {
+  const project = registry.register('Project', Project);
+  const list = registry.register('ProjectList', ProjectList);
+  const estimate = registry.register('Estimate', Estimate);
+  const estimates = registry.register('EstimateList', EstimateList);
+  const diff = registry.register('EstimateDiff', EstimateDiff);
+
+  const tags = ['Project record'];
+  const security = [{ session: [] }];
+  const json = (schema: z.ZodType) => ({ content: { 'application/json': { schema } } });
+  const ok = (description: string, schema: z.ZodType) => ({
+    description,
+    headers: requestIdHeader,
+    ...json(schema),
+  });
+  const pid = z.object({ id: z.uuid() });
+  const pv = z.object({ id: z.uuid(), v: z.coerce.number().int().min(1) });
+  const common = {
+    401: error('Signed out'),
+    404: error('NOT_FOUND (not part of this project, or the switch is off)'),
+    429: error('RATE_LIMITED'),
+  };
+  const writes = {
+    409: error('PROJECT_STATE (not allowed in this state, or the pair is blocked)'),
+    422: error('BLOCKED_TEXT (a phone number or a link in the text)'),
+  };
+
+  registry.registerPath({
+    method: 'post',
+    path: '/conversations/{id}/projects',
+    operationId: 'createProject',
+    summary:
+      'The professional of an active conversation starts a project with an empty draft estimate',
+    tags,
+    security,
+    request: { params: pid, body: json(CreateProjectBody) },
+    responses: { 201: ok('The project', project), ...common, ...writes },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/projects',
+    operationId: 'listProjects',
+    summary: 'My projects on either side, newest activity first, cursor paged',
+    tags,
+    security,
+    request: { query: ProjectListQuery },
+    responses: { 200: ok('Projects', list), 401: error('Signed out'), 429: error('RATE_LIMITED') },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/projects/{id}',
+    operationId: 'getProject',
+    summary: 'The project, its current estimate and what needs the viewer',
+    tags,
+    security,
+    request: { params: pid },
+    responses: { 200: ok('The project', project), ...common },
+  });
+  registry.registerPath({
+    method: 'patch',
+    path: '/projects/{id}',
+    operationId: 'patchProject',
+    summary: 'The professional, while proposed: title and a board shared in this conversation',
+    tags,
+    security,
+    request: { params: pid, body: json(PatchProjectBody) },
+    responses: { 200: ok('The project', project), ...common, ...writes },
+  });
+  registry.registerPath({
+    method: 'put',
+    path: '/projects/{id}/design',
+    operationId: 'linkProjectDesign',
+    summary: 'The homeowner links one of their own designs (its newest version) or clears the link',
+    tags,
+    security,
+    request: { params: pid, body: json(LinkProjectDesignBody) },
+    responses: { 200: ok('The project', project), ...common, ...writes },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: '/projects/{id}/cancel',
+    operationId: 'cancelProject',
+    summary: 'Either side cancels; a reason is needed once the project is active',
+    tags,
+    security,
+    request: { params: pid, body: json(CancelProjectBody) },
+    responses: { 200: ok('The project', project), ...common, ...writes },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/projects/{id}/estimates',
+    operationId: 'listEstimates',
+    summary: 'Versions of the estimate (the draft only to the professional)',
+    tags,
+    security,
+    request: { params: pid },
+    responses: { 200: ok('Versions', estimates), ...common },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/projects/{id}/estimates/{v}',
+    operationId: 'getEstimate',
+    summary: 'One version with its lines',
+    tags,
+    security,
+    request: { params: pv },
+    responses: { 200: ok('The version', estimate), ...common },
+  });
+  registry.registerPath({
+    method: 'put',
+    path: '/projects/{id}/estimates/draft',
+    operationId: 'putEstimateDraft',
+    summary: 'The professional replaces the whole draft; totals are computed by the server',
+    tags,
+    security,
+    request: { params: pid, body: json(EstimateDraftBody) },
+    responses: {
+      200: ok('The draft', estimate),
+      400: error('VALIDATION_FAILED'),
+      ...common,
+      ...writes,
+    },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: '/projects/{id}/estimates/draft/fill-from-design',
+    operationId: 'fillEstimateFromDesign',
+    summary: 'Appends one unpriced line per object of the design version the homeowner linked',
+    tags,
+    security,
+    request: { params: pid, body: json(FillFromDesignBody) },
+    responses: { 200: ok('The draft', estimate), ...common, ...writes },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: '/projects/{id}/estimates/draft/fill-from-quotation',
+    operationId: 'fillEstimateFromQuotation',
+    summary:
+      'Appends the lines, terms and GST of a quotation this professional sent in this conversation',
+    tags,
+    security,
+    request: { params: pid, body: json(FillFromQuotationBody) },
+    responses: { 200: ok('The draft', estimate), ...common, ...writes },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: '/projects/{id}/estimates/draft/send',
+    operationId: 'sendEstimate',
+    summary:
+      'Sends the draft as a card in the conversation; every line priced; a change reason from version 2',
+    tags,
+    security,
+    request: { params: pid, body: json(SendEstimateBody) },
+    responses: {
+      200: ok('The sent version', estimate),
+      ...common,
+      409: error('PROJECT_STATE (not allowed in this state, or the pair is blocked)'),
+      422: error(
+        'BLOCKED_TEXT, or ESTIMATE_INCOMPLETE (details.reason empty, unpriced with details.line_nos, or change_reason)',
+      ),
+    },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/projects/{id}/estimates/{v}/diff',
+    operationId: 'diffEstimates',
+    summary: 'Lines added, removed and changed against another version, matched on line_key',
+    tags,
+    security,
+    request: {
+      params: pv,
+      query: z.object({ against: z.coerce.number().int().min(1).optional() }),
+    },
+    responses: { 200: ok('The difference', diff), ...common },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: '/projects/{id}/estimates/{v}/accept',
+    operationId: 'acceptEstimate',
+    summary: 'The homeowner accepts the newest sent version with the total they saw',
+    tags,
+    security,
+    request: { params: pv, body: json(AcceptEstimateBody) },
+    responses: {
+      200: ok('The project', project),
+      ...common,
+      409: error('PROJECT_STATE, or ESTIMATE_STALE (not the newest sent version with that total)'),
+    },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: '/projects/{id}/estimates/{v}/decline',
+    operationId: 'declineEstimate',
+    summary: 'The homeowner declines the newest sent version',
+    tags,
+    security,
+    request: { params: pv, body: json(DeclineEstimateBody) },
+    responses: {
+      200: ok('The project', project),
+      ...common,
+      409: error('PROJECT_STATE, or ESTIMATE_STALE (not the newest sent version with that total)'),
+    },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: '/projects/{id}/nudge',
+    operationId: 'nudgeProject',
+    summary:
+      'The professional reminds the homeowner of an estimate waiting for them (a notice, no card; once a day)',
+    tags,
+    security,
+    request: { params: pid },
+    responses: {
+      204: { description: 'Reminder written', headers: requestIdHeader },
+      ...common,
+      409: error('PROJECT_STATE (nothing waits on the homeowner, or the pair is blocked)'),
+    },
+  });
+  // ADM-PR-01, staff read only (PR1.4, D-PR1-52): every staff role, X-Access-Reason audited before data.
+  const adminRecord = registry.register('AdminProjectRecord', AdminProjectRecord);
+  const adminList = registry.register('AdminProjectList', AdminProjectList);
+  const staffSecurity = [{ staffSession: [] }];
+  const adminTags = ['Admin project record'];
+  const accessReason = z.object({ 'x-access-reason': z.string().min(1) });
+  const staffCommon = {
+    400: error('VALIDATION_FAILED or REASON_REQUIRED'),
+    401: error('No staff session, or it ended'),
+    403: error('STAFF_ROLE_REQUIRED'),
+    429: error('Rate limited'),
+  };
+  registry.registerPath({
+    method: 'get',
+    path: '/admin/projects',
+    operationId: 'listAdminProjects',
+    summary:
+      'The projects of one conversation, newest first (ADM-PR-01). Audited project.list with the access reason',
+    tags: adminTags,
+    security: staffSecurity,
+    request: { query: AdminProjectListQuery, headers: accessReason },
+    responses: { 200: ok('Projects, titles and states only', adminList), ...staffCommon },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/admin/projects/{id}',
+    operationId: 'getAdminProject',
+    summary:
+      'A project read only (ADM-PR-01): header, every sent version with lines and totals, history. Audited project.view',
+    tags: adminTags,
+    security: staffSecurity,
+    request: { params: pid, headers: accessReason },
+    responses: {
+      200: ok('The project', adminRecord),
+      ...staffCommon,
+      404: error('No such project (the switch does not hide staff reads)'),
+    },
+  });
+}

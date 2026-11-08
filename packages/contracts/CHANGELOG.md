@@ -863,3 +863,38 @@ at merge. No existing response shape changes (D-FO-06).
   it with the link. No existing shape changes; `DesignScene`, `DesignSceneV2` and `SceneOrigin`
   are untouched (ADR 0004).
 - `package.json` is 0.58.0, reserved in `RESERVATIONS.md` for DS-007.
+
+## 0.59.0 (8 November 2026, project record and the estimate, PR-1; version set at merge)
+
+- New `project-record.ts` (PR1.1, D-PR1-04 to D-PR1-12): `ProjectStatus`, `OPEN_PROJECT_STATUSES`,
+  `EstimateStatus`, `LineKind`, `ProjectEventKind`, `ProjectCancelCode`, `ProjectSide`, `ProjectNeed`,
+  limits (`PROJECT_TITLE_MAX`, `ESTIMATE_LINES_MAX` 300, `ESTIMATE_TERMS_MAX`, `REASON_MIN`/`REASON_MAX`
+  and others), `LineQuantity`, `LineRatePaise`, `GstRatePercent`, `LineSpec`, `LineSource`,
+  `EstimateLineInput`, `EstimateLine`, `EstimateTotals`, `EstimateLineField`, `EstimateDiff`,
+  `EstimateDraftBody`, `SendEstimateBody`, `Estimate`, `EstimateSummary`, `EstimateList`,
+  `AcceptEstimateBody`, `DeclineEstimateBody`, `FillFromDesignBody`, `FillFromQuotationBody`,
+  `ProjectDesignLink`, `Project`, `ProjectSummary`, `ProjectListQuery`, `ProjectList`,
+  `CreateProjectBody`, `PatchProjectBody`, `LinkProjectDesignBody`, `CancelProjectBody`,
+  `ProjectEventCardPayload`, `FORMER_PROFESSIONAL_NAME`; pure helpers `estimateLineAmount`,
+  `computeTotals`, `diffEstimates`, `projectEventFallbackText`. Units and GST reuse `QuotationUnit`
+  and `GstMode` from `pro-tools.ts`.
+- Error codes `PROJECT_STATE` (409) and `ESTIMATE_STALE` (409).
+- `MessageKind` gains `project_event`; `EXTRA_MESSAGE_KINDS` gains `project_event`; `Message` gains an
+  optional `project_event` key, present only on that kind and only for a client that lists it.
+- Server events `project_created`, `estimate_sent`, `estimate_accepted`, `estimate_declined`,
+  `estimate_change_sent`, `project_cancelled` (anchor `project_id`; no amounts, no free text).
+- OpenAPI: the PR-1 routes under `/conversations/{id}/projects` and `/projects` registered (built in
+  PR1.2, behind `features.project_record`, off); document regenerated. No existing shape changes
+  except the additive enum values and the optional `project_event` key.
+- PR1.2 (D-PR1-26 to D-PR1-29): `CreateProjectBody` gains optional `board_id`; `ProjectEventCardPayload`
+  gains optional `reason` and `cancel_code`; `ESTIMATE_INCOMPLETE` (422, `details.reason` `empty`,
+  `unpriced` with `details.line_nos`, or `change_reason`). OpenAPI: `POST /projects/{id}/nudge` (204),
+  `against` optional on the diff route, and the send route lists ESTIMATE_INCOMPLETE; document regenerated.
+- PR1.3 (D-PR1-37): `ScreenId` accepts the `PR` prefix (PR-01 to PR-14, the project record screens);
+  additive, every id valid before stays valid. OpenAPI document regenerated.
+- PR1.4 (D-PR1-52 to D-PR1-58): staff read-only shapes `AdminProjectPerson`, `AdminProjectEvent`,
+  `AdminProjectRecord`, `AdminProjectListQuery`, `AdminProjectListItem`, `AdminProjectList` and
+  `ADMIN_PROJECT_EVENTS_MAX` (500). OpenAPI: `GET /admin/projects` and `GET /admin/projects/{id}` (staff
+  session, `X-Access-Reason`); document regenerated. All new; no existing shape changes.
+- `package.json` is 0.59.0, the next free minor in `RESERVATIONS.md` at the merge (main took 0.57.0
+  and 0.58.0 for DS-006 and DS-007).

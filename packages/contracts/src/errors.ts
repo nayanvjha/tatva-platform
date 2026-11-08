@@ -194,6 +194,14 @@ export const ERROR_STATUS = {
   LICENCE_IMMUTABLE: 409,
   // TC3.4: the import job J-36 refused (`details.reason`, `LibraryImportRefusal`).
   LIBRARY_IMPORT_REFUSED: 409,
+  // Project record, Track A PR-1 (D-PR1-11): an action the project's state does not allow, and an accept or
+  // decline of an estimate that is no longer the newest sent version with that total (409, not 412: no route
+  // answers 412 and the house pattern for a stale write is 409).
+  PROJECT_STATE: 409,
+  ESTIMATE_STALE: 409,
+  // PR1.2 (D-PR1-28): a send the draft cannot make yet (`details.reason`: `empty`, `unpriced` with
+  // `details.line_nos`, or `change_reason`).
+  ESTIMATE_INCOMPLETE: 422,
 } as const;
 
 export type ErrorCode = keyof typeof ERROR_STATUS;

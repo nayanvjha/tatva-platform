@@ -1,6 +1,7 @@
 import type { ProTool } from '@tatva/contracts';
 import {
   CirclePlus,
+  ClipboardList,
   FileText,
   LayoutDashboard,
   List,
@@ -11,6 +12,7 @@ import {
 import { View } from 'react-native';
 import { Text } from '../Text';
 import { TOOLS_MENU } from '../pro-tools/copy';
+import { START } from '../project-record/copy';
 import { ListRow } from '../Display';
 import { IconButton } from '../IconButton';
 import { BottomSheet } from '../Overlays';
@@ -59,6 +61,8 @@ export function ComposerMenu({
   onShareBoard,
   aiTools = [],
   onAiTool,
+  project,
+  onStartProject,
 }: {
   visible: boolean;
   pro: boolean;
@@ -74,10 +78,30 @@ export function ComposerMenu({
   /** TB-11: the professional tools that are on here, in menu order. */
   aiTools?: ProTool[];
   onAiTool?: (tool: ProTool) => void;
+  /**
+   * PR-1 (PR1.3, PR-10 "Tools menu"): "Start a project", only while `features.project_record` is on and
+   * the conversation is active; `openTitle` names the open project that makes it unavailable (D-PR1-03).
+   * Absent: no row.
+   */
+  project?: { openTitle: string | null } | null;
+  onStartProject?: () => void;
 }) {
   return (
     <BottomSheet visible={visible} onClose={onClose} title={COMPOSER_MENU.title}>
       <View>
+        {pro && project && onStartProject ? (
+          <ListRow
+            testID="tools-start-project"
+            title={START.menuTitle}
+            supporting={START.menuSub(first)}
+            icon={ClipboardList}
+            disabled={project.openTitle !== null}
+            disabledReason={
+              project.openTitle !== null ? START.menuOpen(first, project.openTitle) : undefined
+            }
+            onPress={onStartProject}
+          />
+        ) : null}
         {pro ? (
           <ListRow
             title={COMPOSER.callLink}

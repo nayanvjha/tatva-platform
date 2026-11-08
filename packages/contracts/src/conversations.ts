@@ -1,6 +1,7 @@
 import { BriefCardPayload } from './ai';
 import { BoardCardPayload } from './boards';
 import { DocumentCardPayload } from './pro-tools';
+import { ProjectEventCardPayload } from './project-record';
 import { CategoryRef, LocalityRef, PublicImage } from './refs';
 import { z } from './zod';
 
@@ -58,7 +59,8 @@ export type ConversationOrigin = z.infer<typeof ConversationOrigin>;
  * since TB-3: a design brief shared by the homeowner (D-TB-29); sent only to a client that lists it
  * in `x-tatva-message-kinds`, else read as a `text` line (D-TB-31). `ai_image` is reserved for TB-5
  * and never sent yet. `document` since TB-11: a professional's sent document (D-TB-104), under the same
- * header rule as `brief`.
+ * header rule as `brief`. `project_event` since PR-1: a change to a project record (D-PR1-05), under the
+ * same header rule.
  */
 export const MessageKind = z.enum([
   'text',
@@ -68,6 +70,7 @@ export const MessageKind = z.enum([
   'brief',
   'ai_image',
   'document',
+  'project_event',
 ]);
 export type MessageKind = z.infer<typeof MessageKind>;
 export const EnquiryDeclineReason = z.enum([
@@ -271,12 +274,18 @@ export const Message = z
      * `x-tatva-message-kinds: document` (D-TB-104), as `brief` above.
      */
     document: DocumentCardPayload.optional(),
+    /**
+     * PR-1: present only on `project_event` messages, and only to a client that sends
+     * `x-tatva-message-kinds: project_event` (D-PR1-05), as `brief` above. Other clients read the
+     * fallback line as a `text` message.
+     */
+    project_event: ProjectEventCardPayload.optional(),
   })
   .strict();
 export type Message = z.infer<typeof Message>;
 
 /** Message kinds a client can draw beyond the four of MB-3, sent in `x-tatva-message-kinds` (D-TB-31). */
-export const EXTRA_MESSAGE_KINDS = ['brief', 'document'] as const;
+export const EXTRA_MESSAGE_KINDS = ['brief', 'document', 'project_event'] as const;
 
 /** History by `cursor` (newest page first) or a poll by `since`, never both (D-P9-11). */
 export const MessagesQuery = z
