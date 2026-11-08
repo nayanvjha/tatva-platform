@@ -863,3 +863,13 @@ at merge. No existing response shape changes (D-FO-06).
   it with the link. No existing shape changes; `DesignScene`, `DesignSceneV2` and `SceneOrigin`
   are untouched (ADR 0004).
 - `package.json` is 0.58.0, reserved in `RESERVATIONS.md` for DS-007.
+
+## 0.59.0 (8 November 2026, wall faces, joins, columns and true areas, DS-014; version set at merge)
+
+- `PlanColumn.rotation_deg`: optional, 0 to under 360 degrees, anticlockwise on screen (the
+  D-DS-105 angle convention); the engine reads a missing value as 0. `plan-2` documents written
+  before 0.59.0 parse and save unchanged (no field is added); `plan-1` documents are untouched.
+- No other shape changes. `WallKind` already held `exterior`, `interior`, `partition` and
+  `glass` (0.57.0, D-DS-022); column ids were already in the duplicate-id check and
+  `PlanLimits.columns` (300) already existed. Column sizes stay 100 to 3,000 mm.
+- `package.json` is 0.59.0, reserved in `RESERVATIONS.md` for DS-014.

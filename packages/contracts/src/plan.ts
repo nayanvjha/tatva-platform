@@ -404,7 +404,8 @@ export const PlanLevel = z
   .strict();
 export type PlanLevel = z.infer<typeof PlanLevel>;
 
-/** A structural column (DS-014). */
+/** A structural column (DS-006 shape, DS-014 drawing). Drawn only: Tatva never sizes columns or
+ * beams; a structural engineer does. */
 export const PlanColumn = z
   .object({
     id: PlanId,
@@ -414,6 +415,9 @@ export const PlanColumn = z
     y_mm: coord,
     width_mm: mm.min(100).max(3_000),
     depth_mm: mm.min(100).max(3_000),
+    /** DS-014: turn about the centre, degrees anticlockwise on screen (D-DS-105). Optional, read
+     * as 0 when absent, so `plan-2` documents written before 0.59.0 parse and save unchanged. */
+    rotation_deg: z.number().min(0).lt(360).optional(),
     provenance: Provenance,
   })
   .strict();
