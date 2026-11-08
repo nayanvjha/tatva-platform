@@ -18,8 +18,10 @@ import {
   MIN_DIMENSION_MM,
   NOTE_LIMIT_MESSAGE,
   offsetFor,
+  type AngleStep,
   applyPlanCommand,
   boxGuidePoints,
+  directionDeg,
   buildPlanSpatialIndex,
   EMPTY_SELECTION,
   type GuideLine,
@@ -148,10 +150,25 @@ export interface CanvasProps {
   describe?: (item: SelectionItem) => string;
   /** Keyboard focus moved inside the canvas (the editor closes drawers on narrow screens). */
   onKeyboardFocus?: () => void;
+  /** DS-013: the drawing angle step (15, 45, 90 or off; 45 by default). */
+  angleStep?: AngleStep;
+  /** DS-013: the open wall chain's next corner as the pointer has it (null when no chain). */
+  onChain?: (info: ChainInfo | null) => void;
+  /** DS-013: the editor placed a typed corner (its own command); the chain carries on from `p`. */
+  chainTo?: { n: number; p: Pt };
+}
+
+/** The open wall chain, for the typed Length and Angle fields (DS-013). */
+export interface ChainInfo {
+  /** The chain's last corner. */
+  from: Pt;
+  length_mm: number | null;
+  angle_deg: number | null;
+  label: string | null;
 }
 
 const NO_ROOM_SIZES: RoomSizes = { all: false, rooms: {} };
-const NO_LOOKUPS: Lookups = { nearestNode: () => null, wallsNear: () => [] };
+const NO_LOOKUPS: Lookups = { nearestNode: () => null, wallsNear: () => [], allWalls: () => [] };
 
 /** Snapping and guide reach, in screen pixels (DS-027; guides D-DS-043). */
 export const SNAP_PX = 12;
@@ -277,6 +294,12 @@ export function Canvas2D(props: CanvasProps) {
   const [view, setView] = useState<View>({ x: -2_000, y: -2_000, w: 16_000, h: 12_000 });
   const [cursor, setCursor] = useState<Pt | null>(null);
   const [chain, setChain] = useState<Pt | null>(null);
+  // DS-013: a typed corner was placed by the editor; carry the chain on from it.
+  const [prevChainTo, setPrevChainTo] = useState(props.chainTo?.n);
+  if (props.chainTo && prevChainTo !== props.chainTo.n) {
+    setPrevChainTo(props.chainTo.n);
+    if (chain) setChain(props.chainTo.p);
+  }
   const [dragStart, setDragStart] = useState<Pt | null>(null);
   const [measure, setMeasure] = useState<Pt[]>([]);
   // DS-029 dimension tool: the points picked so far, and the offset a chain carries on at.
@@ -408,15 +431,16 @@ export function Canvas2D(props: CanvasProps) {
     [wallsShown, index, plan.nodes, analysis],
   );
 
-  /** Snaps a point: existing nodes, then wall lines, then 0/45/90 degrees from `from`, then grid. */
+  /** Snaps a point with the engine's drawing rules (DS-013, D-DS-107). */
   const snapPoint = useCallback(
     (p: Pt, from: Pt | null, alt: boolean) =>
       snapWith(look(), p, from, alt, {
         snapOn,
         tol: SNAP_PX * mmPerPx(),
         gridMm,
+        angleStep: props.angleStep,
       }),
-    [look, snapOn, mmPerPx, gridMm],
+    [look, snapOn, mmPerPx, gridMm, props.angleStep],
   );
 
   /** Snapping for drawing: PS-1's rules, then, for a first corner (no chain to follow) that
@@ -749,10 +773,18 @@ export function Canvas2D(props: CanvasProps) {
     const { p, label, lines } = drawSnap(raw, tool === 'wall' ? chain : null, e.altKey);
     setCursor(p);
     setGuides((g) => (g.length || lines.length ? lines : g));
-    if (tool === 'wall' && chain)
+    if (tool === 'wall' && chain) {
+      // DS-013: "3,600 mm at 30 degrees, parallel to wall w3" (angles per D-DS-105).
+      const length = dist(chain, p);
+      const angle =
+        length > 0
+          ? Math.round(directionDeg({ x: p.x - chain.x, y: p.y - chain.y }) * 10) / 10
+          : null;
       props.onHint(
-        `${len(dist(chain, p), units)}${label ? ` · snapped to ${label}` : ''}. Click to place, Esc to finish.`,
+        `${len(length, units)}${angle !== null ? ` at ${angle} degrees` : ''}${label ? `, ${label}` : ''}. Click to place or type a length, Esc to finish.`,
       );
+      props.onChain?.({ from: chain, length_mm: length, angle_deg: angle, label });
+    }
   };
 
   // Moves wait for the next animation frame; any other pointer event handles them first.
@@ -837,6 +869,11 @@ export function Canvas2D(props: CanvasProps) {
     } else setChain(p);
   };
 
+  // DS-013: the typed fields follow the chain; a typed length places the next corner exactly.
+  const onChain = props.onChain;
+  useEffect(() => {
+    onChain?.(chain ? { from: chain, length_mm: null, angle_deg: null, label: null } : null);
+  }, [chain, onChain]);
   /** The Room box tool finishes a rectangle from `dragStart` to `q`. */
   const finishRoom = (start: Pt, q: Pt) => {
     const x = Math.min(start.x, q.x);

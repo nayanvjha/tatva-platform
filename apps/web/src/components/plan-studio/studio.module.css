@@ -1548,3 +1548,40 @@
     scroll-behavior: auto;
   }
 }
+
+/* DS-013: a closed room's sides, each with a stretch control. */
+.sideList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-space-4);
+}
+
+.sideRow {
+  display: grid;
+  grid-template-columns: 1fr auto auto auto;
+  gap: var(--tv-space-8);
+  align-items: center;
+  color: var(--tv-text-primary);
+}
+
+/* DS-013: typed length and angle for the next wall corner, in the bottom toolbar. */
+.typedEntry {
+  display: flex;
+  gap: var(--tv-space-8);
+  align-items: flex-start;
+}
+
+.typedField {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-space-4);
+  font-size: var(--tv-type-caption-size);
+  color: var(--tv-text-secondary);
+}
+
+.typedField .input {
+  width: 6.5em;
+}

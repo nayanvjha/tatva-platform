@@ -22,9 +22,12 @@ import {
   UNSCALED_CHECKED_NOTE,
   EMPTY_SELECTION,
   dimensionGeom,
+  isAxisRectangle,
   layerState,
   NOTE_TEXT_MAX,
   lockedMessage,
+  roomSides,
+  wallAngleDeg,
 } from '@tatva/design';
 import type { RoomSizePrefs } from './prefs';
 import { useState } from 'react';
@@ -32,6 +35,8 @@ import {
   area,
   len,
   lenBoth,
+  parseAngle,
+  parseTypedLength,
   ROOM_TYPE_LABEL,
   SOURCE_HELP,
   SOURCE_LABEL,
@@ -233,11 +238,11 @@ export function Inspector({
         <p className={styles.caption}>
           Areas are approximate: centre lines less half of each wall.
         </p>
-        {g.rectangle ? <RoomStretch roomId={room.id} units={units} run={run} /> : null}
+        <RoomSides analysis={analysis} roomId={room.id} units={units} run={run} />
         <p className={styles.caption}>
-          {g.rectangle
+          {isAxisRectangle(g)
             ? 'Drag the room, or use the arrow keys (Shift for ten steps), to move it; neighbours give or take.'
-            : 'Drag works for rectangular rooms for now.'}
+            : 'Drag works for rectangular rooms set square to the sheet for now; stretch the sides instead.'}
         </p>
         {g.polygon ? (
           <label className={styles.row}>
@@ -252,7 +257,7 @@ export function Inspector({
               }
             />
             <span>
-              {g.rectangle ? 'Show inside width and depth' : 'Show overall width and depth'}
+              {isAxisRectangle(g) ? 'Show inside width and depth' : 'Show overall width and depth'}
             </span>
           </label>
         ) : null}
@@ -301,6 +306,10 @@ export function Inspector({
           }
         />
         <p className={styles.caption}>{lenBoth(g.length_mm)}</p>
+        <AngleField
+          deg={wallAngleDeg(g)}
+          onCommit={(v) => run({ type: 'set_wall_angle', id: w.id, degrees: v, keep: 'a' })}
+        />
         <div className={styles.field}>
           <span>Where this length came from</span>
           <Provenance source={w.length.source} unscaled={isUnscaledEstimate(w.length)} />
@@ -783,53 +792,156 @@ export function Inspector({
   );
 }
 
-function RoomStretch({
-  roomId,
-  units,
-  run,
-}: {
-  roomId: string;
-  units: Units;
-  run: (c: PlanCommand) => void;
-}) {
-  const [side, setSide] = useState<'north' | 'east' | 'south' | 'west'>('east');
-  const [text, setText] = useState(units === 'metric' ? '300' : '1 ft');
+/** The wall's angle (D-DS-105): degrees anticlockwise on screen from the sheet's left-to-right
+ * line, measured from the wall's first corner. Enter or leaving the field turns the wall about
+ * that corner, keeping its length. */
+function AngleField({ deg, onCommit }: { deg: number; onCommit: (v: number) => void }) {
+  const shown = Math.round(deg * 10) / 10;
+  const [text, setText] = useState(String(shown));
   const [bad, setBad] = useState(false);
-  const go = (sign: 1 | -1) => {
-    const v = parseLength(text);
-    if (!v) {
+  const [prev, setPrev] = useState(shown);
+  if (prev !== shown) {
+    setPrev(shown);
+    setText(String(shown));
+  }
+  const commit = () => {
+    const v = parseAngle(text);
+    if (v === null) {
       setBad(true);
       return;
     }
     setBad(false);
-    run({ type: 'move_room_side', id: roomId, side, delta_mm: sign * v });
+    if (Math.abs(v - shown) > 0.05) onCommit(v);
   };
   return (
-    <div className={styles.field}>
-      <span>Stretch a side (neighbours on that side give or take)</span>
-      <div className={styles.row}>
-        <select
-          className={styles.select}
-          value={side}
-          onChange={(e) => setSide(e.target.value as typeof side)}
-          aria-label="Side"
+    <label className={styles.field}>
+      <span>Angle in degrees (turns the wall about its first corner)</span>
+      <input
+        className={`${styles.input} ${bad ? styles.inputError : ''}`}
+        value={text}
+        inputMode="decimal"
+        aria-invalid={bad}
+        onChange={(e) => setText(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => e.key === 'Enter' && commit()}
+      />
+      <span className={styles.caption}>
+        0 points right across the sheet, 90 points up the sheet; angles go anticlockwise. The length
+        and where it came from stay the same.
+      </span>
+      {bad ? <span className={styles.error}>Type an angle in degrees, such as 30.</span> : null}
+    </label>
+  );
+}
+
+/** DS-013: every side of a closed room with a stretch control (`move_room_edge`), and "Grow or
+ * shrink all sides" (`offset_room`). Replaces PS-1's rectangle-only stretch. */
+function RoomSides({
+  analysis,
+  roomId,
+  units,
+  run,
+}: {
+  analysis: PlanAnalysis;
+  roomId: string;
+  units: Units;
+  run: (c: PlanCommand) => void;
+}) {
+  const [text, setText] = useState(units === 'metric' ? '300' : '1 ft');
+  const [bad, setBad] = useState(false);
+  const sides = roomSides(analysis, roomId);
+  const amount = (): number | null => {
+    const v = parseTypedLength(text, units);
+    if (!v) {
+      setBad(true);
+      return null;
+    }
+    setBad(false);
+    return v;
+  };
+  const edge = (wallId: string, sign: 1 | -1) => {
+    const v = amount();
+    if (v) run({ type: 'move_room_edge', id: roomId, wall_id: wallId, delta_mm: sign * v });
+  };
+  const all = (sign: 1 | -1) => {
+    const v = amount();
+    if (v) run({ type: 'offset_room', id: roomId, delta_mm: sign * v });
+  };
+  if (!sides.length) {
+    return (
+      <div className={styles.field}>
+        <span>Sides</span>
+        <button
+          type="button"
+          className={styles.btn}
+          disabled
+          aria-describedby={`${roomId}-sides-why`}
         >
-          <option value="north">Top</option>
-          <option value="east">Right</option>
-          <option value="south">Bottom</option>
-          <option value="west">Left</option>
-        </select>
+          Stretch a side
+        </button>
+        <span id={`${roomId}-sides-why`} className={styles.caption}>
+          Close this room with walls first.
+        </span>
+      </div>
+    );
+  }
+  return (
+    <div className={styles.field}>
+      <span>Sides (neighbours on a side give or take)</span>
+      <label className={styles.row}>
+        <span className={styles.caption}>By how much</span>
         <input
           className={`${styles.input} ${bad ? styles.inputError : ''}`}
           value={text}
           onChange={(e) => setText(e.target.value)}
           aria-label="By how much"
+          aria-invalid={bad}
           size={6}
         />
-        <button type="button" className={styles.btn} onClick={() => go(1)} aria-label="Grow">
+      </label>
+      {bad ? <span className={styles.error}>Type a length such as 300, 0.3 m or 1 ft.</span> : null}
+      <ul className={styles.sideList} aria-label="Sides">
+        {sides.map((s) => (
+          <li key={s.index} className={styles.sideRow}>
+            <span>{`Side ${s.index}, facing ${s.facing}`}</span>
+            <span className={styles.num}>{len(s.length_mm, units)}</span>
+            <button
+              type="button"
+              className={styles.btn}
+              onClick={() => edge(s.wall_id, 1)}
+              aria-label={`Grow side ${s.index} (${s.facing})`}
+              title="Move this side out"
+            >
+              +
+            </button>
+            <button
+              type="button"
+              className={styles.btn}
+              onClick={() => edge(s.wall_id, -1)}
+              aria-label={`Shrink side ${s.index} (${s.facing})`}
+              title="Move this side in"
+            >
+              −
+            </button>
+          </li>
+        ))}
+      </ul>
+      <div className={styles.row}>
+        <span className={styles.caption}>Grow or shrink all sides</span>
+        <button
+          type="button"
+          className={styles.btn}
+          onClick={() => all(1)}
+          aria-label="Grow all sides"
+        >
           +
         </button>
-        <button type="button" className={styles.btn} onClick={() => go(-1)} aria-label="Shrink">
+        <button
+          type="button"
+          className={styles.btn}
+          onClick={() => all(-1)}
+          aria-label="Shrink all sides"
+        >
           −
         </button>
       </div>
@@ -838,7 +950,7 @@ function RoomStretch({
 }
 
 /** Rotate and duplicate buttons for a selection (every drag has a button or key, WCAG 2.2 SC
- * 2.5.7). Rotation by any angle waits for angled-wall support. */
+ * 2.5.7). Turning a selection by any angle is not built yet (one wall's angle is, DS-013). */
 function SelectionActions({
   onRotate,
   onDuplicate,
@@ -886,7 +998,8 @@ function SelectionActions({
       </div>
       {why ? (
         <p className={styles.caption}>
-          Rotate by any angle needs angled walls, coming later. Quarter turns work now.
+          Turning a selection by any angle is not built yet; quarter turns work now. To set the
+          angle of one wall, select the wall and type the angle.
         </p>
       ) : null}
     </>

@@ -3,6 +3,11 @@
 import type { PlanScene } from '@tatva/contracts';
 import {
   addToSelection,
+  ANGLE_STEPS,
+  type AngleStep,
+  DEFAULT_ANGLE_STEP,
+  pointAtLengthAndAngle,
+  tracedSource,
   amendPlan,
   analysePlan,
   hittable,
@@ -61,7 +66,8 @@ import {
   ZoomOut,
 } from 'lucide-react';
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { Canvas2D, type Tool } from './Canvas2D';
+import { Canvas2D, type ChainInfo, type Tool } from './Canvas2D';
+import { TypedEntry } from './TypedEntry';
 import { ExportDialog } from './ExportDialog';
 import { len, lenBoth, STEP_LABEL, type Units } from './format';
 import { Inspector } from './Inspector';
@@ -143,6 +149,10 @@ export function Editor({
   );
   const [snapOn, setSnapOn] = useState(true);
   const [gridMm, setGridMm] = useState(100);
+  // DS-013: the drawing angle step (45 by default, PS-1's), the open chain, and typed corners.
+  const [angleStep, setAngleStep] = useState<AngleStep>(DEFAULT_ANGLE_STEP);
+  const [chainInfo, setChainInfo] = useState<ChainInfo | null>(null);
+  const [chainTo, setChainTo] = useState<{ n: number; p: Pt }>({ n: 0, p: { x: 0, y: 0 } });
   const [hint, setHint] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [saved, setSaved] = useState<string>('Saved');
@@ -253,6 +263,17 @@ export function Editor({
     },
     [fail],
   );
+
+  /** DS-013: a typed Length and Angle places the next wall corner exactly (as a click would). */
+  const placeTypedCorner = (lengthMm: number, angleDeg: number) => {
+    if (!chainInfo) return;
+    const walls = layerState(plan, 'walls');
+    if (walls.locked) return fail(lockedMessage(walls.name));
+    if (!walls.visible) return fail('The walls layer is hidden. Show it in Layers first.');
+    const p = pointAtLengthAndAngle(chainInfo.from, lengthMm, angleDeg);
+    run({ type: 'add_wall', a: chainInfo.from, b: p, source: tracedSource(plan), snap_mm: 2 });
+    setChainTo((c) => ({ n: c.n + 1, p }));
+  };
 
   // DS-030: every change to the plan is said once, in words, by the polite live region.
   const spoken = useRef({ plan, analysis });
@@ -1001,6 +1022,9 @@ export function Editor({
               units={units}
               snapOn={snapOn}
               gridMm={gridMm}
+              angleStep={angleStep}
+              onChain={setChainInfo}
+              chainTo={chainTo}
               warnRooms={warnRooms}
               underlayUrl={underlayUrl}
               detected={shownDetected}
@@ -1222,6 +1246,25 @@ export function Editor({
             <option value={500}>{len(500, units)}</option>
           </select>
         </label>
+        <label className={styles.row}>
+          <span className={styles.muted}>Angle step</span>
+          <select
+            className={styles.select}
+            value={angleStep === null ? 'off' : String(angleStep)}
+            onChange={(e) =>
+              setAngleStep(e.target.value === 'off' ? null : (Number(e.target.value) as AngleStep))
+            }
+            aria-label="Angle step"
+          >
+            {ANGLE_STEPS.map((a) => (
+              <option key={a} value={String(a)}>{`${a} degrees`}</option>
+            ))}
+            <option value="off">Off</option>
+          </select>
+        </label>
+        {view2d && tool === 'wall' ? (
+          <TypedEntry units={units} chain={chainInfo} onPlace={placeTypedCorner} />
+        ) : null}
         <span className={styles.spacer} />
         <span className={styles.group} role="group" aria-label="Zoom">
           <button
