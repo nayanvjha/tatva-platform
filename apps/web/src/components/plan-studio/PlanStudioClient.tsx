@@ -17,7 +17,14 @@ const PlanStudioApp = dynamic(() => import('./PlanStudioApp'), {
 /** Large test plans for performance checks; the page passes one only outside production. */
 const FixtureStudio = dynamic(() => import('./FixtureStudio'), { ssr: false });
 
-export function PlanStudio({ fixture = null }: { fixture?: PlanFixtureId | null }) {
+export function PlanStudio({
+  fixture = null,
+  generatorV2 = false,
+}: {
+  fixture?: PlanFixtureId | null;
+  /** DS-019: generator v2 as the wizard's default engine. */
+  generatorV2?: boolean;
+}) {
   if (fixture) return <FixtureStudio fixture={fixture} />;
-  return <PlanStudioApp />;
+  return <PlanStudioApp generatorV2={generatorV2} />;
 }
