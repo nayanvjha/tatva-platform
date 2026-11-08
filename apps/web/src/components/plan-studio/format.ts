@@ -1,5 +1,5 @@
 import type { MeasurementState, PlanSource, PlanStatusStep, RoomType } from '@tatva/contracts';
-import { MM_PER_INCH } from '@tatva/design';
+import { MM_PER_INCH, parseLength } from '@tatva/design';
 
 export type Units = 'metric' | 'imperial';
 
@@ -89,4 +89,23 @@ export function safeFileName(name: string): string {
       .replace(/\s+/g, '-')
       .slice(0, 60) || 'plan'
   );
+}
+
+/**
+ * A length typed in the person's units (DS-013): anything `parseLength` reads ("3.6 m", "360 cm",
+ * "11 ft 10 in", "142 in"), and a bare number in the display unit: millimetres in metric, feet
+ * in imperial ("12" is 12 ft). Null when it cannot be read.
+ */
+export function parseTypedLength(text: string, units: Units): number | null {
+  const t = text.trim();
+  if (units === 'imperial' && /^\d+(?:\.\d+)?$/.test(t.replace(/,/g, ''))) {
+    return Math.round(Number(t.replace(/,/g, '')) * 12 * MM_PER_INCH);
+  }
+  return parseLength(t);
+}
+
+/** An angle in degrees ("30", "30°", "17.3 deg", "-45 degrees"), or null (D-DS-105). */
+export function parseAngle(text: string): number | null {
+  const m = /^(-?\d+(?:\.\d+)?)\s*(?:°|deg|degs|degree|degrees)?$/i.exec(text.trim());
+  return m ? Number(m[1]) : null;
 }

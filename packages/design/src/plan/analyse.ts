@@ -1,6 +1,16 @@
 import type { PlanOpening, PlanRoom, PlanScene, PlanWall } from '@tatva/contracts';
 import { type Point, pointInPolygon } from '../geometry';
 import { levelView } from './model';
+import {
+  classifySegments,
+  compareIds,
+  cornerAngles,
+  isConvex,
+  polygonMinWidth,
+  RIGHT_ANGLE_TOLERANCE_DEG,
+  simplifyPolygon,
+  VertexIndex,
+} from './robust';
 
 /**
  * Plan analysis (D-PS-04): walls are stored, rooms are derived. Walls are split where they cross
@@ -9,6 +19,11 @@ import { levelView } from './model';
  * and the two faces on its sides, so doors, reachability and quantities read one structure.
  * Pure and deterministic; runs on every edit (budget: 100 walls well under 16 ms, tested).
  * DS-006: one level at a time (the lowest by default); another level's walls are never seen.
+ * DS-013: walls at any angle. Cuts, touches and overlaps come from one distance-based test
+ * (`classifySegments`, D-DS-100); corners closer than `SNAP_TOLERANCE_MM` are one vertex
+ * (`VertexIndex`, D-DS-101); walls are read in natural id order, so the analysis does not depend
+ * on the order of the walls or nodes arrays; a group of walls standing free inside a room is a
+ * hole in that room (D-DS-104).
  */
 
 /** Points closer than this are one vertex; a node this close to a wall is on it. */
@@ -39,10 +54,15 @@ export interface PlanEdge {
 
 export interface PlanFace {
   index: number;
+  /** The outer ring. */
   polygon: Point[];
+  /** Area inside the outer ring less the holes (D-DS-104). */
   area_mm2: number;
-  /** Edge indices around the face. */
+  /** Edge indices around the outer ring. */
   edges: number[];
+  /** Outlines of free-standing groups of walls inside this face (a wardrobe box, a shaft), each
+   * subtracted from `area_mm2`. Their own loops are faces (rooms) in their own right (D-DS-104). */
+  holes: Point[][];
 }
 
 export interface RoomGeom {
@@ -52,10 +72,20 @@ export interface RoomGeom {
   area_mm2: number;
   /** Area inside the wall faces: the centre-line area less half of each bounding wall. Approximate. */
   net_area_mm2: number;
+  /** Centre-line perimeter, including the outlines of holes. */
   perimeter_mm: number;
-  /** Least of the bounding box sides less one wall thickness. Approximate for non-rectangles. */
+  /** The polygon's least caliper width (`polygonMinWidth`) less the thickest bounding wall
+   * (D-DS-102). Exact for convex rooms at any angle. */
   least_width_mm: number;
+  /** False when the room is not convex or has holes: the least width is then the width of the
+   * room's convex hull, and narrow parts inside can be narrower (D-DS-102). */
+  least_width_exact: boolean;
+  /** Four corners, each within 0.5 degrees of square, at any orientation (D-DS-103). */
   rectangle: boolean;
+  /** Every corner square (90 or 270 degrees), at any orientation (D-DS-103). */
+  orthogonal: boolean;
+  /** The face's holes (D-DS-104). */
+  holes: Point[][];
 }
 
 export interface OpeningGeom {
@@ -79,7 +109,6 @@ export interface PlanAnalysis {
   overlaps: [string, string][];
 }
 
-const key = (p: Point) => `${Math.round(p.x)},${Math.round(p.y)}`;
 const sub = (a: Point, b: Point): Point => ({ x: a.x - b.x, y: a.y - b.y });
 const dot = (a: Point, b: Point) => a.x * b.x + a.y * b.y;
 const cross = (a: Point, b: Point) => a.x * b.y - a.y * b.x;
@@ -171,54 +200,67 @@ export function pointAt(w: WallGeom, t: number): Point {
   return { x: w.a.x + w.dir.x * t, y: w.a.y + w.dir.y * t };
 }
 
-/** Where two walls' centre lines cross, as distances along each, or null. */
-function crossing(w1: WallGeom, w2: WallGeom): [number, number] | null {
-  const r = sub(w1.b, w1.a);
-  const s = sub(w2.b, w2.a);
-  const den = cross(r, s);
-  if (Math.abs(den) < 1e-9) return null;
-  const qp = sub(w2.a, w1.a);
-  const t = cross(qp, s) / den;
-  const u = cross(qp, r) / den;
-  const e1 = SNAP_TOLERANCE_MM / w1.length_mm;
-  const e2 = SNAP_TOLERANCE_MM / w2.length_mm;
-  if (t < -e1 || t > 1 + e1 || u < -e2 || u > 1 + e2) return null;
-  return [t * w1.length_mm, u * w2.length_mm];
+/** A cut distance that is a whole millimetre plus floating-point noise goes back to that whole
+ * millimetre, so square plans on whole-millimetre nodes give exactly the numbers they always did. */
+function tidy(t: number): number {
+  const r = Math.round(t);
+  return Math.abs(t - r) < 1e-6 ? r : t;
+}
+
+/** Cut distances along a wall, ascending, from 0 to its length. A cut within the tolerance of
+ * the cut before it, or of the far end, is dropped: its corner merges with the kept one. */
+function cutList(ts: number[], len: number): number[] {
+  if (len < SNAP_TOLERANCE_MM) return [];
+  const sorted = ts
+    .map(tidy)
+    .filter((t) => t > 0 && t < len)
+    .sort((a, b) => a - b);
+  const out = [0];
+  for (const t of sorted) {
+    if (t - out[out.length - 1]! >= SNAP_TOLERANCE_MM && len - t >= SNAP_TOLERANCE_MM) out.push(t);
+  }
+  out.push(len);
+  return out;
+}
+
+/** Whether p is inside the face: inside its outer ring and outside its holes. */
+export function pointInFace(p: Point, face: Pick<PlanFace, 'polygon' | 'holes'>): boolean {
+  return pointInPolygon(p, face.polygon) && !face.holes.some((h) => pointInPolygon(p, h));
+}
+
+/** A rectangle whose sides run along the plan axes (what the PS-1 drag and size labels need). */
+export function isAxisRectangle(g: Pick<RoomGeom, 'rectangle' | 'polygon'>): boolean {
+  if (!g.rectangle || !g.polygon) return false;
+  const c = simplify(g.polygon);
+  return c.every((a, i) => {
+    const b = c[(i + 1) % c.length]!;
+    return Math.abs(a.x - b.x) <= 0.5 || Math.abs(a.y - b.y) <= 0.5;
+  });
 }
 
 export function analysePlan(scene: PlanScene, levelId?: string | null): PlanAnalysis {
   const plan = levelView(scene, levelId);
   const walls = wallGeoms(plan);
-  const list = [...walls.values()];
-  // 1. Cut points along each wall.
-  const cuts = new Map<string, number[]>(list.map((w) => [w.wall.id, [0, w.length_mm]]));
+  // Natural id order, so the array order of walls and nodes never changes the result (D-DS-101).
+  const list = [...walls.values()].sort((a, b) => compareIds(a.wall.id, b.wall.id));
+  // 1. Cut points along each wall, from one distance-based test per pair (D-DS-100).
+  const cuts = new Map<string, number[]>(list.map((w) => [w.wall.id, []]));
   const overlaps: [string, string][] = [];
   for (let i = 0; i < list.length; i++) {
+    const w1 = list[i]!;
+    const c1 = cuts.get(w1.wall.id)!;
     for (let j = i + 1; j < list.length; j++) {
-      const w1 = list[i]!;
       const w2 = list[j]!;
-      const x = crossing(w1, w2);
-      if (x) {
-        cuts.get(w1.wall.id)!.push(Math.max(0, Math.min(w1.length_mm, x[0])));
-        cuts.get(w2.wall.id)!.push(Math.max(0, Math.min(w2.length_mm, x[1])));
-        continue;
-      }
-      // Parallel: collinear walls that share more than a point overlap.
-      if (Math.abs(cross(w1.dir, w2.dir)) < 1e-6) {
-        const pa = projectOnWall(w1, w2.a);
-        const pb = projectOnWall(w1, w2.b);
-        if (Math.abs(pa.off) <= SNAP_TOLERANCE_MM && Math.abs(pb.off) <= SNAP_TOLERANCE_MM) {
-          const lo = Math.max(0, Math.min(pa.t, pb.t));
-          const hi = Math.min(w1.length_mm, Math.max(pa.t, pb.t));
-          if (hi - lo > SNAP_TOLERANCE_MM) overlaps.push([w1.wall.id, w2.wall.id]);
-          for (const t of [pa.t, pb.t]) {
-            if (t > 0 && t < w1.length_mm) cuts.get(w1.wall.id)!.push(t);
-          }
-          for (const p of [w1.a, w1.b]) {
-            const t = projectOnWall(w2, p).t;
-            if (t > 0 && t < w2.length_mm) cuts.get(w2.wall.id)!.push(t);
-          }
-        }
+      const rel = classifySegments(w1.a, w1.b, w2.a, w2.b, SNAP_TOLERANCE_MM);
+      if (rel.kind === 'none') continue;
+      const c2 = cuts.get(w2.wall.id)!;
+      if (rel.kind === 'overlap') {
+        overlaps.push([w1.wall.id, w2.wall.id]);
+        c1.push(rel.t0, rel.t1);
+        c2.push(rel.u0, rel.u1);
+      } else {
+        c1.push(rel.t);
+        c2.push(rel.u);
       }
     }
   }
@@ -237,111 +279,172 @@ export function analysePlan(scene: PlanScene, levelId?: string | null): PlanAnal
     }
   }
 
-  // 2. Pieces, deduplicated by their vertex pair.
-  const vertices = new Map<string, Point>();
+  // 2. Pieces between cuts; their ends merge into vertices (D-DS-101); a piece repeating a
+  // vertex pair (a doubled wall) is kept once.
+  const vx = new VertexIndex(SNAP_TOLERANCE_MM);
   const edges: PlanEdge[] = [];
-  const pairSeen = new Set<string>();
+  const ends: [number, number][] = [];
+  const neighbours: number[][] = [];
   for (const w of list) {
-    const ts = [...new Set(cuts.get(w.wall.id)!.map((t) => Math.round(t)))].sort((a, b) => a - b);
+    const ts = cutList(cuts.get(w.wall.id)!, w.length_mm);
     for (let i = 0; i + 1 < ts.length; i++) {
       const t0 = ts[i]!;
       const t1 = ts[i + 1]!;
-      if (t1 - t0 < SNAP_TOLERANCE_MM) continue;
-      const p = pointAt(w, t0);
-      const q = pointAt(w, t1);
-      const u = key(p);
-      const v = key(q);
-      if (u === v) continue;
-      const pair = u < v ? `${u}|${v}` : `${v}|${u}`;
-      if (pairSeen.has(pair)) continue;
-      pairSeen.add(pair);
-      if (!vertices.has(u)) vertices.set(u, p);
-      if (!vertices.has(v)) vertices.set(v, q);
+      const p = t0 === 0 ? w.a : pointAt(w, t0);
+      const q = t1 === w.length_mm ? w.b : pointAt(w, t1);
+      const iu = vx.add(p);
+      const iv = vx.add(q);
+      if (iu === iv) continue;
+      const u = vx.keys[iu]!;
+      const v = vx.keys[iv]!;
+      while (neighbours.length < vx.points.length) neighbours.push([]);
+      if (neighbours[iu]!.includes(iv)) continue;
+      neighbours[iu]!.push(iv);
+      neighbours[iv]!.push(iu);
       edges.push({ u, v, p, q, wall_id: w.wall.id, t0, t1, faces: [-1, -1] });
+      ends.push([iu, iv]);
+    }
+  }
+  const vertices = vx.points;
+
+  // 3. Drop dangling pieces (a vertex with one piece cannot bound a room): what is left is the
+  // graph's 2-core, found with a queue so a long chain costs one pass.
+  const alive = new Array<boolean>(edges.length).fill(true);
+  const degree = new Array<number>(vertices.length).fill(0);
+  const incident: number[][] = vertices.map(() => []);
+  ends.forEach(([a, b], i) => {
+    degree[a]!++;
+    degree[b]!++;
+    incident[a]!.push(i);
+    incident[b]!.push(i);
+  });
+  const queue: number[] = [];
+  degree.forEach((d, v) => {
+    if (d === 1) queue.push(v);
+  });
+  while (queue.length) {
+    const v = queue.pop()!;
+    for (const i of incident[v]!) {
+      if (!alive[i]) continue;
+      alive[i] = false;
+      for (const x of ends[i]!) {
+        degree[x]!--;
+        if (degree[x] === 1) queue.push(x);
+      }
     }
   }
 
-  // 3. Drop dangling pieces (a vertex with one piece cannot bound a room).
-  const alive = new Array<boolean>(edges.length).fill(true);
-  const degree = new Map<string, number>();
-  const bump = (k: string, d: number) => degree.set(k, (degree.get(k) ?? 0) + d);
-  edges.forEach((e) => {
-    bump(e.u, 1);
-    bump(e.v, 1);
-  });
-  let changed = true;
-  while (changed) {
-    changed = false;
-    edges.forEach((e, i) => {
-      if (alive[i] && ((degree.get(e.u) ?? 0) < 2 || (degree.get(e.v) ?? 0) < 2)) {
-        alive[i] = false;
-        bump(e.u, -1);
-        bump(e.v, -1);
-        changed = true;
-      }
+  // 4. Trace faces. Half-edge h = 2i is u to v, 2i + 1 is v to u. Each vertex keeps its
+  // outgoing half-edges in angle order, and each half-edge its place in that ring.
+  const from = (h: number) => ends[h >> 1]![h & 1]!;
+  const to = (h: number) => ends[h >> 1]![1 - (h & 1)]!;
+  const rings: number[][] = vertices.map(() => []);
+  const angleOf = new Float64Array(2 * edges.length);
+  for (let i = 0; i < edges.length; i++) {
+    if (!alive[i]) continue;
+    for (const h of [2 * i, 2 * i + 1]) {
+      const a = vertices[from(h)]!;
+      const b = vertices[to(h)]!;
+      angleOf[h] = Math.atan2(b.y - a.y, b.x - a.x);
+      rings[from(h)]!.push(h);
+    }
+  }
+  const place = new Int32Array(2 * edges.length);
+  for (const ring of rings) {
+    // Stable: equal angles keep insertion order, as PS-1's sort did.
+    ring.sort((p, q) => angleOf[p]! - angleOf[q]!);
+    ring.forEach((h, k) => {
+      place[h] = k;
     });
   }
-
-  // 4. Trace faces. Half-edge h = 2i is u to v, 2i + 1 is v to u.
-  const out = new Map<string, { h: number; angle: number }[]>();
-  const from = (h: number) => (h % 2 === 0 ? edges[h >> 1]!.u : edges[h >> 1]!.v);
-  const to = (h: number) => (h % 2 === 0 ? edges[h >> 1]!.v : edges[h >> 1]!.u);
-  edges.forEach((e, i) => {
-    if (!alive[i]) return;
-    for (const h of [2 * i, 2 * i + 1]) {
-      const a = vertices.get(from(h))!;
-      const b = vertices.get(to(h))!;
-      const list2 = out.get(from(h)) ?? [];
-      list2.push({ h, angle: Math.atan2(b.y - a.y, b.x - a.x) });
-      out.set(from(h), list2);
-    }
-  });
-  for (const l of out.values()) l.sort((p, q) => p.angle - q.angle);
-  const faceOfHalf = new Map<number, number>();
+  const faceOfHalf = new Int32Array(2 * edges.length).fill(-1);
   const faces: PlanFace[] = [];
   const rawFaces: { halves: number[]; area: number; poly: Point[] }[] = [];
-  edges.forEach((_, i) => {
-    if (!alive[i]) return;
+  // Every half-edge is visited once, so this bound is never reached on a sound graph (section 11).
+  const guardMax = Math.max(10_000, 2 * edges.length + 2);
+  for (let i = 0; i < edges.length; i++) {
+    if (!alive[i]) continue;
     for (const start of [2 * i, 2 * i + 1]) {
-      if (faceOfHalf.has(start)) continue;
+      if (faceOfHalf[start] !== -1) continue;
       const halves: number[] = [];
       let h = start;
       let guard = 0;
-      while (!faceOfHalf.has(h) && guard++ < 10_000) {
-        faceOfHalf.set(h, rawFaces.length);
+      while (faceOfHalf[h] === -1 && guard++ < guardMax) {
+        faceOfHalf[h] = rawFaces.length;
         halves.push(h);
-        const v = to(h);
         const twin = h ^ 1;
-        const ring = out.get(v)!;
-        const idx = ring.findIndex((r) => r.h === twin);
+        const ring = rings[to(h)]!;
         // Next clockwise from the twin (previous in angle order).
-        h = ring[(idx - 1 + ring.length) % ring.length]!.h;
+        h = ring[(place[twin]! - 1 + ring.length) % ring.length]!;
       }
-      const poly = halves.map((x) => vertices.get(from(x))!);
+      const poly = halves.map((x) => vertices[from(x)]!);
       rawFaces.push({ halves, area: signedArea(poly), poly });
     }
-  });
+  }
   // One turn rule gives every bounded face one sign and every outer face the other; the face
   // with the largest area is always an outer face, so it fixes which sign is bounded.
   let biggest = 0;
   for (const f of rawFaces) if (Math.abs(f.area) > Math.abs(biggest)) biggest = f.area;
   const boundedSign = biggest > 0 ? -1 : 1;
   const faceIndex = new Map<number, number>();
+  const ringArea: number[] = [];
   rawFaces.forEach((f, i) => {
     if (f.area * boundedSign > 1) {
       faceIndex.set(i, faces.length);
+      ringArea.push(Math.abs(f.area));
       faces.push({
         index: faces.length,
         polygon: f.poly,
         area_mm2: Math.abs(f.area),
         edges: [...new Set(f.halves.map((h) => h >> 1))],
+        holes: [],
       });
     }
   });
+
+  // 4b. Holes (D-DS-104): each connected group of walls has one outer loop. When that loop lies
+  // inside a face of another group, the group is a hole of the smallest such face.
+  const parent = vertices.map((_, i) => i);
+  const root = (x: number): number => {
+    while (parent[x] !== x) {
+      parent[x] = parent[parent[x]!]!;
+      x = parent[x]!;
+    }
+    return x;
+  };
+  ends.forEach(([a, b], i) => {
+    if (!alive[i]) return;
+    const ra = root(a);
+    const rb = root(b);
+    if (ra !== rb) parent[Math.max(ra, rb)] = Math.min(ra, rb);
+  });
+  const groupOfRaw = rawFaces.map((f) => root(from(f.halves[0]!)));
+  const groupOfFace = faces.map(() => -1);
+  faceIndex.forEach((fi, ri) => {
+    groupOfFace[fi] = groupOfRaw[ri]!;
+  });
+  const holeHalves = new Map<number, number[]>();
+  rawFaces.forEach((f, ri) => {
+    if (!(f.area * boundedSign < -1)) return;
+    const probe = f.poly[0]!;
+    let host = -1;
+    for (const face of faces) {
+      if (groupOfFace[face.index] === groupOfRaw[ri]) continue;
+      if (!pointInPolygon(probe, face.polygon)) continue;
+      if (host < 0 || ringArea[face.index]! < ringArea[host]!) host = face.index;
+    }
+    if (host < 0) return;
+    const face = faces[host]!;
+    face.holes.push(f.poly);
+    face.area_mm2 -= Math.abs(f.area);
+    faceIndex.set(ri, host);
+    holeHalves.set(host, [...(holeHalves.get(host) ?? []), ...f.halves]);
+  });
+
   edges.forEach((e, i) => {
     if (!alive[i]) return;
-    const left = faceIndex.get(faceOfHalf.get(2 * i)!) ?? -1;
-    const right = faceIndex.get(faceOfHalf.get(2 * i + 1)!) ?? -1;
+    const left = faceIndex.get(faceOfHalf[2 * i]!) ?? -1;
+    const right = faceIndex.get(faceOfHalf[2 * i + 1]!) ?? -1;
     e.faces = [left, right];
   });
   const liveEdges = edges.filter((_, i) => alive[i]);
@@ -352,6 +455,10 @@ export function analysePlan(scene: PlanScene, levelId?: string | null): PlanAnal
     if (alive[i]) remap.set(i, k++);
   });
   for (const f of faces) f.edges = f.edges.map((i) => remap.get(i)!).filter((i) => i !== undefined);
+  const holeEdges = new Map<number, number[]>();
+  holeHalves.forEach((hs, fi) => {
+    holeEdges.set(fi, [...new Set(hs.map((h) => remap.get(h >> 1)!))]);
+  });
 
   // 5. Rooms: the smallest face around each anchor; one room per face (first wins).
   const roomOfFace = new Map<number, string>();
@@ -360,7 +467,7 @@ export function analysePlan(scene: PlanScene, levelId?: string | null): PlanAnal
     const p = { x: room.anchor.x_mm, y: room.anchor.y_mm };
     let best: PlanFace | null = null;
     for (const f of faces) {
-      if (pointInPolygon(p, f.polygon) && (!best || f.area_mm2 < best.area_mm2)) best = f;
+      if (pointInFace(p, f) && (!best || f.area_mm2 < best.area_mm2)) best = f;
     }
     if (!best || roomOfFace.has(best.index)) {
       return {
@@ -371,7 +478,10 @@ export function analysePlan(scene: PlanScene, levelId?: string | null): PlanAnal
         net_area_mm2: 0,
         perimeter_mm: 0,
         least_width_mm: 0,
+        least_width_exact: false,
         rectangle: false,
+        orthogonal: false,
+        holes: [],
       };
     }
     roomOfFace.set(best.index, room.id);
@@ -386,11 +496,16 @@ export function analysePlan(scene: PlanScene, levelId?: string | null): PlanAnal
       halfWalls += (len * t) / 2;
       maxT = Math.max(maxT, t);
     }
-    const xs = best.polygon.map((q) => q.x);
-    const ys = best.polygon.map((q) => q.y);
-    const bw = Math.max(...xs) - Math.min(...xs);
-    const bh = Math.max(...ys) - Math.min(...ys);
-    const rectangle = simplify(best.polygon).length === 4 && Math.abs(bw * bh - best.area_mm2) < 10;
+    // A hole's walls take half their thickness out of this room too.
+    for (const ei of holeEdges.get(best.index) ?? []) {
+      const e = liveEdges[ei]!;
+      const len = dist(e.p, e.q);
+      perimeter += len;
+      halfWalls += (len * (thickness.get(e.wall_id) ?? 0)) / 2;
+    }
+    const corners = simplify(best.polygon);
+    const square = cornerAngles(corners).map((a) => Math.abs(a - 90) <= RIGHT_ANGLE_TOLERANCE_DEG);
+    const orthogonal = corners.length >= 4 && square.every(Boolean);
     return {
       room,
       face: best.index,
@@ -398,8 +513,11 @@ export function analysePlan(scene: PlanScene, levelId?: string | null): PlanAnal
       area_mm2: best.area_mm2,
       net_area_mm2: Math.max(0, best.area_mm2 - halfWalls),
       perimeter_mm: perimeter,
-      least_width_mm: Math.max(0, Math.min(bw, bh) - maxT),
-      rectangle,
+      least_width_mm: Math.max(0, polygonMinWidth(best.polygon) - maxT),
+      least_width_exact: best.holes.length === 0 && isConvex(corners),
+      rectangle: corners.length === 4 && orthogonal,
+      orthogonal,
+      holes: best.holes,
     };
   });
 
@@ -422,16 +540,10 @@ export function analysePlan(scene: PlanScene, levelId?: string | null): PlanAnal
   return { walls, edges: liveEdges, faces, rooms, openings, roomOfFace, overlaps };
 }
 
-/** Drops collinear vertices. */
+/** Drops corners lying within 1 mm of the chord between their neighbours (D-DS-103; PS-1 used
+ * an absolute area of 1 mm², which did not scale with the edge length). */
 export function simplify(poly: Point[]): Point[] {
-  const out: Point[] = [];
-  for (let i = 0; i < poly.length; i++) {
-    const a = poly[(i - 1 + poly.length) % poly.length]!;
-    const b = poly[i]!;
-    const c = poly[(i + 1) % poly.length]!;
-    if (Math.abs(cross(sub(b, a), sub(c, b))) > 1) out.push(b);
-  }
-  return out;
+  return simplifyPolygon(poly);
 }
 
 export function roomGeom(analysis: PlanAnalysis, roomId: string): RoomGeom | undefined {

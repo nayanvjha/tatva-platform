@@ -12,6 +12,7 @@ import {
   type PlanAnalysis,
   SNAP_TOLERANCE_MM,
   wallGeoms,
+  isAxisRectangle,
 } from './analyse';
 import { PlanCommandError } from './errors';
 import { isUnscaled, levelView, planIds, UNSCALED_TRACED_NOTE, wallLevelId } from './model';
@@ -499,7 +500,7 @@ function sideNodes(
 /**
  * The nodes a room drag carries, by axis: `x` moves with a sideways drag (the left and right side
  * lines), `y` with an up-down drag (the top and bottom side lines). Throws the plain refusal if
- * the room cannot be dragged (open, or not a rectangle before DS-013).
+ * the room cannot be dragged (open, or not a rectangle along the plan axes).
  */
 export function roomDragNodes(
   plan: PlanScene,
@@ -511,7 +512,8 @@ export function roomDragNodes(
   const an = analysis ?? analysePlan(plan, room.level_id);
   const g = an.rooms.find((x) => x.room.id === roomId);
   if (!g?.polygon) throw new PlanCommandError('That room is not closed by walls yet.');
-  if (!g.rectangle) throw new PlanCommandError('Drag works for rectangular rooms for now.');
+  // DS-013: rectangles at any angle exist now; the drag still moves side lines along the axes.
+  if (!isAxisRectangle(g)) throw new PlanCommandError('Drag works for rectangular rooms for now.');
   const xs = g.polygon.map((p) => p.x);
   const ys = g.polygon.map((p) => p.y);
   const box = {

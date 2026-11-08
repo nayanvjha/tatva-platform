@@ -545,6 +545,47 @@ describe('plan-2 (DS-006)', () => {
     expect(saved.scene).toEqual(again.scene);
   });
 
+  it('16. saves a triangular room with a 30 degree wall and a door on it (DS-013)', async () => {
+    // A right-angled triangle whose long side runs from (0, 3000) up the sheet at 30 degrees.
+    const A = { x: 0, y: 3_000 };
+    const B = { x: 5_196, y: 3_000 };
+    const C = { x: 5_196, y: 0 };
+    let scene = createBlankPlan('Corner flat');
+    for (const [a, b] of [
+      [A, B],
+      [B, C],
+      [C, A],
+    ] as const)
+      scene = applyPlanCommand(scene, { type: 'add_wall', a, b });
+    const slant = scene.walls.find((w) => {
+      const na = scene.nodes.find((n) => n.id === w.a)!;
+      const nb = scene.nodes.find((n) => n.id === w.b)!;
+      return na.x_mm !== nb.x_mm && na.y_mm !== nb.y_mm;
+    })!;
+    scene = applyPlanCommand(scene, {
+      type: 'add_opening',
+      opening: {
+        wall_id: slant.id,
+        kind: 'door',
+        offset_mm: 3_000,
+        width_mm: 900,
+        height_mm: 2_100,
+        sill_mm: 0,
+        swing: 'left',
+        side: 1,
+      },
+    });
+    const res = await create(scene);
+    expect([200, 201]).toContain(res.status);
+    const plan = PlanDetail.parse(res.body);
+    expect(plan.scene.rooms).toHaveLength(1);
+    expect(plan.findings.some((f) => f.rule_id === 'PL-GEO-01')).toBe(false);
+    const door = plan.scene.openings[0]!.id;
+    expect(
+      plan.findings.some((f) => f.rule_id === 'PL-GEO-03' && f.element_ids.includes(door)),
+    ).toBe(false);
+  });
+
   it('14. a stored row that parses as neither version is a 500 that leaks no scene content', async () => {
     const plan = PlanDetail.parse((await create(room()).expect(201)).body);
     await h.db.sql`

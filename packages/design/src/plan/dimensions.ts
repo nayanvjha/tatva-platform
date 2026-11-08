@@ -13,6 +13,7 @@ import {
   polygonCentroid,
   SNAP_TOLERANCE_MM,
   wallGeoms,
+  isAxisRectangle,
 } from './analyse';
 import { PlanCommandError } from './errors';
 import { nextPlanId, planLevel } from './model';
@@ -447,7 +448,8 @@ export function roomSizeLines(an: PlanAnalysis, roomId: string): RoomSizeLine[] 
   const top = y0 + sideThickness(an, false, y0, x0, x1) / 2;
   const bottom = y1 - sideThickness(an, false, y1, x0, x1) / 2;
   if (right <= left || bottom <= top) return [];
-  const overall = !g.rectangle;
+  // DS-013: a turned rectangle is a rectangle, but these lines run along the axes.
+  const overall = !isAxisRectangle(g);
   // Lines sit a fifth of the way in, so they clear the room's name in the middle.
   const yLine = top + (bottom - top) * 0.2;
   const xLine = left + (right - left) * 0.2;

@@ -41,3 +41,8 @@ DS-002-A (7 Nov 2026, D-DS-001 to D-DS-003):
 - **Unscaled lengths stay estimates.** Walls traced, dragged or checked on a plan image with no scale are `ai_estimate` with a note ("Traced on an image with no scale" or "Checked on an image with no scale"). The Inspector shows "Estimate (no scale)", and the status ladder stops at "Rule checked" with "Set the scale to measure traced walls." Setting the scale (`calibrate_underlay`) makes them `calibrated`; wall-finder walls stay "found" until checked.
 - **Large plans save.** `POST /plans` and `PUT /plans/:id` accept up to 2.2 MB; every other route keeps 64 KB.
 - **SVG escaping.** Room names with a single quote are escaped as `&#39;`. The DXF writer writes names as plain group-code text and needs no change.
+
+DS-013 (8 Nov 2026, D-DS-100 to D-DS-107):
+
+- **Known limitation 8 resolved.** "Room stretch works on rectangular rooms only" (`TATVA-DOCS/32-AI-DESIGN-STUDIO/04-BUILD-REPORT.md`) no longer holds: any side of any closed room can be stretched (`move_room_edge`), every side can grow or shrink at once (`offset_room`), and `move_room_side` works for rectangles at any angle. The room drag (DS-028) still needs a rectangle set square to the sheet.
+- **Walls at any angle.** Room tracing, holes (free-standing wall groups inside a room), least width, rectangle detection, snapping and typed length and angle work for walls at any angle. See "Geometry: angles, polygons and tolerances" in `docs/architecture/design-studio.md`.

@@ -205,9 +205,13 @@ function validateLevel(plan: PlanScene, analysis: PlanAnalysis): PlanFinding[] {
         parts.push(
           `about ${m2(g.net_area_mm2)} m² inside the walls, under ${m2(rule.min_area_mm2)} m²`,
         );
+      // DS-013 (D-DS-102): a non-convex room's width is its hull's, so say how it was measured
+      // instead of giving a false exact figure.
       if (narrow)
         parts.push(
-          `least width about ${mm(g.least_width_mm)} mm, under ${mm(rule.min_width_mm)} mm`,
+          g.least_width_exact
+            ? `least width about ${mm(g.least_width_mm)} mm, under ${mm(rule.min_width_mm)} mm`
+            : `least width about ${mm(g.least_width_mm)} mm measured across the narrowest direction, under ${mm(rule.min_width_mm)} mm; check the narrow parts`,
         );
       f({
         rule_id: rule.id,
