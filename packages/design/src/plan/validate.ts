@@ -4,7 +4,10 @@ import { analysePlan, type PlanAnalysis } from './analyse';
 import { columnOpeningClashes } from './columns';
 import { compareIds } from './robust';
 import { wallFaces } from './faces';
+import { levelsByElevation, levelStackFindings } from './levels';
 import { defaultLevel, isUnscaledEstimate, levelView, planNorth } from './model';
+import { stairFindings, stairLinks } from './stairs';
+import { voidFindings } from './voids';
 import {
   DOOR_SOURCE,
   DOOR_WIDTH,
@@ -34,10 +37,40 @@ const mm = (v: number) => Math.round(v).toLocaleString('en-IN');
 export function validatePlan(plan: PlanScene, analysis?: PlanAnalysis): PlanFinding[] {
   const lowest = defaultLevel(plan).id;
   const out: PlanFinding[] = [];
+  const multi = plan.levels.length > 1;
+  const analyses = new Map<string, PlanAnalysis>();
+  for (const level of plan.levels)
+    analyses.set(
+      level.id,
+      level.id === lowest && analysis ? analysis : analysePlan(plan, level.id),
+    );
+  // DS-015: on a plan with more than one level, reachability is worked out across levels (stairs
+  // join rooms) from the entrance doors on the lowest level (sub-task 9).
+  const links = plan.stairs.length ? stairLinks(plan, analyses) : [];
+  const reach = multi ? reachAcrossLevels(plan, analyses, links) : null;
   for (const level of [...plan.levels].sort((a, b) => a.order - b.order)) {
-    const an = level.id === lowest && analysis ? analysis : analysePlan(plan, level.id);
-    out.push(...validateLevel(levelView(plan, level.id), an));
+    const found = validateLevel(
+      levelView(plan, level.id),
+      analyses.get(level.id)!,
+      reach ? { ...reach, isEntrance: level.id === reach.entranceLevel } : undefined,
+    );
+    out.push(...(multi ? found.map((f) => ({ ...f, level_id: level.id })) : found));
   }
+  // DS-015: stairs, floor openings and the level stack (none of them on a PS-1 plan).
+  const extra: PlanFinding[] = [];
+  if (plan.stairs.length) extra.push(...stairFindings(plan, links));
+  if (plan.voids.length)
+    for (const level of levelsByElevation(plan))
+      extra.push(...voidFindings(plan, level.id, analyses.get(level.id)));
+  if (multi) extra.push(...levelStackFindings(plan));
+  out.push(
+    ...(multi
+      ? extra
+      : extra.map((f) => {
+          const { level_id: _drop, ...rest } = f;
+          return rest;
+        })),
+  );
   const north = planNorth(plan);
   if (plan.north && plan.facing && north) {
     const fromFacing = planNorth({ north: null, facing: plan.facing })!.bearing_deg;
@@ -56,8 +89,76 @@ export function validatePlan(plan: PlanScene, analysis?: PlanAnalysis): PlanFind
   return out;
 }
 
-/** The PS-1 checks on one level's view of the plan. */
-function validateLevel(plan: PlanScene, analysis: PlanAnalysis): PlanFinding[] {
+interface Reach {
+  /** Rooms reachable from the entrance across all levels. */
+  seen: Set<string>;
+  /** True when the entrance level has a door to the outside. */
+  anyEntry: boolean;
+  entranceLevel: string;
+}
+
+/** The rooms of one level joined by doors and openings, and those with a door to the outside. */
+function levelPassages(analysis: PlanAnalysis) {
+  const passable = analysis.openings.filter((o) => o.opening.kind !== 'window' && o.wall);
+  const adj = new Map<string, Set<string>>();
+  const entries = new Set<string>();
+  for (const o of passable) {
+    const [l, r] = o.sides;
+    const edge = analysis.edges.find(
+      (e) =>
+        e.wall_id === o.opening.wall_id &&
+        e.t0 <= o.opening.offset_mm &&
+        o.opening.offset_mm <= e.t1,
+    );
+    const outside = edge ? edge.faces.includes(-1) : false;
+    if (l && r) {
+      adj.set(l, (adj.get(l) ?? new Set()).add(r));
+      adj.set(r, (adj.get(r) ?? new Set()).add(l));
+    } else if (outside && (l || r)) entries.add((l ?? r)!);
+  }
+  return { adj, entries };
+}
+
+/** DS-015 (sub-task 9): rooms reachable from the lowest level's entrance doors through doors,
+ * openings and stairs (a stair joins the room at its foot and the room at its head). */
+function reachAcrossLevels(
+  plan: PlanScene,
+  analyses: Map<string, PlanAnalysis>,
+  links: ReturnType<typeof stairLinks>,
+): Reach {
+  const entranceLevel = levelsByElevation(plan)[0]!.id;
+  const adj = new Map<string, Set<string>>();
+  const join = (a: string, b: string) => {
+    adj.set(a, (adj.get(a) ?? new Set()).add(b));
+    adj.set(b, (adj.get(b) ?? new Set()).add(a));
+  };
+  let entries = new Set<string>();
+  for (const [id, an] of analyses) {
+    const p = levelPassages(an);
+    for (const [a, set] of p.adj) for (const b of set) join(a, b);
+    if (id === entranceLevel) entries = p.entries;
+  }
+  for (const l of links) if (l.foot_room && l.head_room) join(l.foot_room, l.head_room);
+  const seen = new Set<string>(entries);
+  const queue = [...entries];
+  while (queue.length) {
+    const x = queue.shift()!;
+    for (const y of adj.get(x) ?? [])
+      if (!seen.has(y)) {
+        seen.add(y);
+        queue.push(y);
+      }
+  }
+  return { seen, anyEntry: entries.size > 0, entranceLevel };
+}
+
+/** The PS-1 checks on one level's view of the plan. With `reach` (plans with more than one
+ * level), PL-GEO-04 reads the across-levels reachability instead of this level's alone. */
+function validateLevel(
+  plan: PlanScene,
+  analysis: PlanAnalysis,
+  reach?: Reach & { isEntrance: boolean },
+): PlanFinding[] {
   const out: PlanFinding[] = [];
   const f = (x: PlanFinding) => out.push(x);
 
@@ -148,7 +249,32 @@ function validateLevel(plan: PlanScene, analysis: PlanAnalysis): PlanFinding[] {
     } else if (outside && (l || r)) entries.add((l ?? r)!);
   }
   const closedRooms = analysis.rooms.filter((g) => g.face !== null);
-  if (closedRooms.length > 0) {
+  if (reach && closedRooms.length > 0) {
+    if (!reach.anyEntry) {
+      if (reach.isEntrance)
+        f({
+          rule_id: 'PL-GEO-04',
+          severity: 'warning',
+          basis: 'geometric',
+          message: 'No door to the outside yet.',
+          element_ids: [],
+          source: null,
+        });
+    } else {
+      for (const g of closedRooms)
+        if (!reach.seen.has(g.room.id))
+          f({
+            rule_id: 'PL-GEO-04',
+            severity: 'warning',
+            basis: 'geometric',
+            message: reach.isEntrance
+              ? `${g.room.name} cannot be reached through a door from the entrance.`
+              : `${g.room.name} cannot be reached from the entrance through a door or a stair.`,
+            element_ids: [g.room.id],
+            source: null,
+          });
+    }
+  } else if (closedRooms.length > 0) {
     if (entries.size === 0) {
       f({
         rule_id: 'PL-GEO-04',
@@ -384,9 +510,13 @@ export function statusLadder(
   version: number | null,
 ): LadderStep[] {
   const errors = findings.filter((x) => x.severity === 'error').length;
-  const weak = plan.walls.some(
-    (w) => w.length.source === 'ai_estimate' || w.length.source === 'extracted',
-  );
+  const weakSource = (src: string) => src === 'ai_estimate' || src === 'extracted';
+  // DS-015: stair widths and goings count as lengths too (none on a PS-1 plan).
+  const weak =
+    plan.walls.some((w) => weakSource(w.length.source)) ||
+    plan.stairs.some(
+      (st) => weakSource(st.width.provenance.source) || weakSource(st.run.provenance.source),
+    );
   // DS-002-A: walls traced or checked on an image with no scale wait for the scale.
   const unscaled = plan.walls.some((w) => isUnscaledEstimate(w.length));
   const hasGeometry = plan.walls.length > 0;

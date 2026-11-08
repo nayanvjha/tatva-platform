@@ -40,6 +40,11 @@ import {
   undoPlan,
   validatePlan,
   pushPlan,
+  defaultLevel,
+  focusLevel,
+  levelsByElevation,
+  STAIR_RULES,
+  withActiveLevel,
 } from '@tatva/design';
 import {
   ArrowLeft,
@@ -65,6 +70,7 @@ import {
   ZoomIn,
   ZoomOut,
   SquareDot,
+  Footprints,
 } from 'lucide-react';
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Canvas2D, type ChainInfo, type Tool } from './Canvas2D';
@@ -73,6 +79,9 @@ import { ColumnSizeEntry, type ColumnSizeText, readColumnSize } from './ColumnSi
 import { ExportDialog } from './ExportDialog';
 import { len, lenBoth, STEP_LABEL, type Units } from './format';
 import { Inspector } from './Inspector';
+import { LevelBar } from './LevelBar';
+import { LevelPartInspector } from './LevelPartInspector';
+import { levelDrawing } from './canvas/LevelLayer';
 import { LeftPanel, type LeftTab } from './LeftPanel';
 import { Modal } from './Modal';
 import { measureText, measureTotal } from './canvas/ActiveLayer';
@@ -123,6 +132,12 @@ const TOOLS: { id: Tool; shortcut: string; icon: typeof Square; more?: string }[
     more: 'Type the width and depth first. Drawn only: Tatva does not size columns or beams.',
   },
   {
+    id: 'stair',
+    shortcut: 'tool.stair',
+    icon: Footprints,
+    more: 'Press at the foot, drag the way it goes up, release. Needs a second floor.',
+  },
+  {
     id: 'pan',
     shortcut: 'tool.pan',
     icon: Hand,
@@ -142,8 +157,18 @@ export function Editor({
   onExit: () => void;
 }) {
   const [history, setHistory] = useState(() => startPlanHistory(initial));
-  const plan = history.present;
-  // DS-006: the plan image lives on a level; the editor shows the lowest level.
+  // DS-015: `doc` is the whole plan (saved, undone, exported as a file); `plan` is the active
+  // floor as the canvas and panels see it (`focusLevel`, D-DS-137). Commands always run on `doc`.
+  const doc = history.present;
+  const [activeState, setActiveLevel] = useState(() => defaultLevel(initial).id);
+  const activeLevel = doc.levels.some((l) => l.id === activeState)
+    ? activeState
+    : defaultLevel(doc).id;
+  const multi = doc.levels.length > 1;
+  const plan = useMemo(() => focusLevel(doc, activeLevel), [doc, activeLevel]);
+  const [showGhost, setShowGhost] = useState(true);
+  const [part, setPart] = useState<{ kind: 'stair' | 'void'; id: string } | null>(null);
+  // DS-006: the plan image lives on a level; the editor shows the active level's.
   const underlay = levelUnderlay(plan);
   const [tool, setTool] = useState<Tool>(initial.walls.length ? 'select' : 'wall');
   // DS-014: the Column tool's size, empty until the person types one (kept while the editor is open).
@@ -251,8 +276,34 @@ export function Editor({
     const items = hittable(plan, s.items);
     return items.length === s.items.length ? s : addToSelection(EMPTY_SELECTION, items);
   }, [plan, selectionState]);
-  const findings = useMemo(() => validatePlan(plan, analysis), [plan, analysis]);
-  const ladder = useMemo(() => statusLadder(plan, findings, null), [plan, findings]);
+  // DS-015: checks and the ladder are for the whole home; the canvas gets the active floor's.
+  const findings = useMemo(
+    () => validatePlan(doc, activeLevel === defaultLevel(doc).id ? analysis : undefined),
+    [doc, activeLevel, analysis],
+  );
+  const canvasFindings = useMemo(
+    () =>
+      multi
+        ? findings
+            .filter((f) => f.level_id === activeLevel)
+            .map((f) => {
+              const { level_id: _l, ...rest } = f;
+              return rest;
+            })
+        : findings,
+    [findings, multi, activeLevel],
+  );
+  const ladder = useMemo(() => statusLadder(doc, findings, null), [doc, findings]);
+  const drawing = useMemo(
+    () => (multi ? levelDrawing(doc, activeLevel, showGhost) : undefined),
+    [doc, activeLevel, showGhost, multi],
+  );
+  /** DS-015: commands from the canvas and panels name the active floor when they create things. */
+  const onLevel = useCallback(
+    (c: PlanCommand | PlanCommand[]) =>
+      (Array.isArray(c) ? c : [c]).map((x) => withActiveLevel(x, activeLevel)),
+    [activeLevel],
+  );
   const status = currentStatus(ladder);
   // The same array until the lines or the threshold change, so the canvas can skip work.
   const shownDetected = useMemo(
@@ -260,22 +311,91 @@ export function Editor({
     [detected, minConfidence],
   );
   const warnRooms = useMemo(
-    () => new Set(findings.filter((f) => f.severity !== 'info').flatMap((f) => f.element_ids)),
-    [findings],
+    () =>
+      new Set(canvasFindings.filter((f) => f.severity !== 'info').flatMap((f) => f.element_ids)),
+    [canvasFindings],
   );
 
   const run = useCallback(
     (c: PlanCommand | PlanCommand[]) => {
       setHistory((h) => {
         try {
-          return runPlan(h, c);
+          return runPlan(h, onLevel(c));
         } catch (e) {
           fail(e instanceof PlanCommandError ? e.message : 'That change could not be made.');
           return h;
         }
       });
     },
-    [fail],
+    [fail, onLevel],
+  );
+
+  /** DS-015: the Stair tool needs two floors; it says so instead of doing nothing. */
+  const pickTool = useCallback(
+    (id: Tool) => {
+      if (id === 'stair' && doc.levels.length < 2) {
+        setToast('Add a second floor first. Use Add floor above the plan.');
+        return;
+      }
+      setTool(id);
+    },
+    [doc.levels.length],
+  );
+  /** DS-015: switch floors (the switcher, Page Up and Page Down, a finding on another floor). */
+  const goToLevel = useCallback(
+    (id: string) => {
+      setActiveLevel(id);
+      setSelection(EMPTY_SELECTION);
+      setPart(null);
+      const l = doc.levels.find((x) => x.id === id);
+      if (l) announcer.say(`Now on the ${l.name}.`);
+    },
+    [doc.levels, announcer],
+  );
+  const stepLevel = useCallback(
+    (by: 1 | -1) => {
+      const list = levelsByElevation(doc);
+      const i = list.findIndex((l) => l.id === activeLevel);
+      const next = list[i + by];
+      if (next) goToLevel(next.id);
+      else setToast(by > 0 ? 'This is the top floor.' : 'This is the lowest floor.');
+    },
+    [doc, activeLevel, goToLevel],
+  );
+  /** DS-015: the Stair tool released. Defaults are the cited minimum width and going (editable);
+   * the riser count is the smallest that keeps risers within the cited maximum. */
+  const addStairAt = useCallback(
+    (foot: Pt, rotation: 0 | 90 | 180 | 270) => {
+      if (doc.levels.length < 2) return fail('Add a second floor first.');
+      const width = STAIR_RULES.width_min.value;
+      const d = { 0: [0, -1], 90: [1, 0], 180: [0, 1], 270: [-1, 0] }[rotation];
+      // The foot is the middle of the first step; the stored corner is on the walker's left.
+      const right = { x: -d[1]!, y: d[0]! };
+      const before = new Set(doc.stairs.map((x) => x.id));
+      setHistory((h) => {
+        try {
+          const next = runPlan(h, {
+            type: 'add_stair',
+            from_level_id: activeLevel,
+            x_mm: foot.x - (right.x * width) / 2,
+            y_mm: foot.y - (right.y * width) / 2,
+            rotation_deg: rotation,
+            width_mm: width,
+            going_mm: STAIR_RULES.going_min.value,
+          });
+          const added = next.present.stairs.find((x) => !before.has(x.id));
+          if (added) {
+            setPart({ kind: 'stair', id: added.id });
+            setRightOpen(true);
+          }
+          return next;
+        } catch (e) {
+          fail(e instanceof PlanCommandError ? e.message : 'That stair could not be added.');
+          return h;
+        }
+      });
+    },
+    [doc, activeLevel, fail],
   );
 
   /** DS-013: a typed Length and Angle places the next wall corner exactly (as a click would). */
@@ -321,12 +441,12 @@ export function Editor({
   useEffect(() => {
     if (first.current) {
       first.current = false;
-      savePlan(planId, plan);
+      savePlan(planId, doc);
       return;
     }
     setSaved('Saving');
     const t = setTimeout(() => {
-      const r = savePlan(planId, plan);
+      const r = savePlan(planId, doc);
       setSaved(
         r.ok
           ? `Saved ${new Date(r.at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}`
@@ -334,7 +454,7 @@ export function Editor({
       );
     }, 500);
     return () => clearTimeout(t);
-  }, [plan, planId]);
+  }, [doc, planId]);
 
   useEffect(() => {
     if (!toast) return;
@@ -365,15 +485,15 @@ export function Editor({
       return;
     }
     try {
-      const after = applyPlanCommand(plan, cmd);
-      const copy = newElementIds(plan, after);
+      const after = applyPlanCommand(doc, withActiveLevel(cmd, activeLevel));
+      const copy = newElementIds(plan, focusLevel(after, activeLevel));
       setHistory((h) => pushPlan(h, after));
       setSelection(copy);
       setToast(`Copied ${selectionSummary(after, copy)} to the right. Undo removes the copy.`);
     } catch (e) {
       fail(e instanceof PlanCommandError ? e.message : 'That copy could not be made.');
     }
-  }, [plan, analysis, selection, fail]);
+  }, [doc, plan, analysis, selection, fail, activeLevel]);
   // A held arrow key is one undo step: the first press adds a step, repeats amend it.
   const nudgeHeld = useRef(false);
   const nudge = useCallback(
@@ -454,6 +574,11 @@ export function Editor({
           e.preventDefault();
           setSheetOpen(true);
           return;
+        case 'view.levelUp':
+        case 'view.levelDown':
+          e.preventDefault();
+          stepLevel(s.id === 'view.levelUp' ? 1 : -1);
+          return;
         case 'edit.menu':
           if (view !== '2d') return;
           e.preventDefault();
@@ -461,7 +586,7 @@ export function Editor({
           return;
         default: {
           const t = TOOLS.find((x) => x.shortcut === s.id);
-          if (t && view === '2d') setTool(t.id);
+          if (t && view === '2d') pickTool(t.id);
         }
       }
     };
@@ -485,6 +610,8 @@ export function Editor({
     singleKeys,
     undo,
     redo,
+    stepLevel,
+    pickTool,
   ]);
 
   const applyCalibration = () => {
@@ -564,7 +691,7 @@ export function Editor({
     let added = 0;
     for (const c of cmds) {
       try {
-        h = runPlan(h, c);
+        h = runPlan(h, withActiveLevel(c, activeLevel));
         added++;
       } catch {
         /* too short: skipped */
@@ -761,7 +888,7 @@ export function Editor({
     const cmds = chainDimensionCommands(plan, measurePts, 0);
     if (!cmds.length) return;
     try {
-      const after = applyPlanCommands(plan, cmds);
+      const after = applyPlanCommands(doc, onLevel(cmds));
       setHistory((h) => pushPlan(h, after));
       setMeasureClearKey((k) => k + 1);
       setToast(
@@ -1015,6 +1142,16 @@ export function Editor({
             }}
             status={status}
             outlineHeadingId={outlineHeadingId}
+            doc={doc}
+            activeLevel={activeLevel}
+            onLevelFinding={(levelId, ids) => {
+              goToLevel(levelId);
+              const s = selectionFromIds(focusLevel(doc, levelId), ids);
+              if (s.items.length) setSelection(s);
+              const pick = ids.find((id) => doc.stairs.some((x) => x.id === id));
+              if (pick) setPart({ kind: 'stair', id: pick });
+              setView('2d');
+            }}
             onRestore={(scene) => {
               setHistory((h) => pushPlan(h, scene));
               setFitKey((x) => x + 1);
@@ -1030,7 +1167,7 @@ export function Editor({
               zoomRequest={zoomRequest}
               plan={plan}
               analysis={analysis}
-              findings={findings}
+              findings={canvasFindings}
               selection={selection}
               tool={tool}
               units={units}
@@ -1047,8 +1184,16 @@ export function Editor({
               snapBack={snapBack}
               onSelect={(s) => {
                 setSelection(s);
+                setPart(null);
                 if (s.items.length) setRightOpen(true);
               }}
+              levelDrawing={drawing}
+              selectedPart={part?.id ?? null}
+              onPickPart={(p) => {
+                setPart(p);
+                setRightOpen(true);
+              }}
+              onStairAt={addStairAt}
               onCommand={run}
               onCalibrate={(a, b) => setCalib({ a, b })}
               onHint={setHint}
@@ -1071,8 +1216,19 @@ export function Editor({
               onContextMenu={(m) => setMenu({ x: m.clientX, y: m.clientY, at: m.at })}
             />
           ) : (
-            <View3D plan={plan} mode={view} />
+            <View3D plan={plan} mode={view} doc={doc} levelId={activeLevel} />
           )}
+          {view2d ? (
+            <LevelBar
+              doc={doc}
+              active={activeLevel}
+              onActive={goToLevel}
+              run={run}
+              showGhost={showGhost}
+              onShowGhost={setShowGhost}
+            />
+          ) : null}
+
           <div className={styles.hud}>
             {plan.walls.length === 0 && view2d && tool === 'wall' && !underlay ? (
               <p className={styles.hint}>Start here: click to place the first corner of a wall.</p>
@@ -1173,6 +1329,16 @@ export function Editor({
           aria-label="Inspector"
           onKeyDown={(e) => drawerKey(e, 'right')}
         >
+          {part ? (
+            <LevelPartInspector
+              doc={doc}
+              part={part}
+              findings={findings}
+              units={units}
+              run={run}
+              onClose={() => setPart(null)}
+            />
+          ) : null}
           <Inspector
             plan={plan}
             analysis={analysis}
@@ -1203,7 +1369,7 @@ export function Editor({
               className={`${styles.tool} ${tool === t.id && view2d ? styles.toolActive : ''}`}
               aria-pressed={tool === t.id}
               disabled={!view2d}
-              onClick={() => setTool(t.id)}
+              onClick={() => pickTool(t.id)}
               title={`${s.label} (${key})${t.more ? `. ${t.more}` : ''}`}
             >
               <t.icon size={18} aria-hidden="true" />
@@ -1343,7 +1509,8 @@ export function Editor({
       <ExportDialog
         open={exportOpen}
         onClose={() => setExportOpen(false)}
-        plan={plan}
+        plan={doc}
+        levelId={activeLevel}
         status={status}
         has3d={has3d}
       />

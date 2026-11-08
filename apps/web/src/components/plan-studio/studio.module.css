@@ -1610,3 +1610,109 @@
   font-size: var(--tv-type-caption-size);
   overflow-wrap: anywhere;
 }
+
+/* DS-015: floors. The level bar above the canvas, the ghost of the floor below, stairs and floor
+   openings. */
+.levelBar {
+  position: absolute;
+  top: var(--tv-space-12);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--tv-space-8);
+  align-items: center;
+  max-width: calc(100% - 2 * var(--tv-space-12));
+  padding: var(--tv-space-4) var(--tv-space-8);
+  border-radius: var(--tv-radius-card);
+  background: var(--tv-surface-card);
+  box-shadow: var(--tv-shadow-soft);
+}
+
+.levelToggle {
+  display: inline-flex;
+  gap: var(--tv-space-4);
+  align-items: center;
+  font-size: var(--tv-type-small-size);
+  color: var(--tv-text-secondary);
+}
+
+.ghost {
+  pointer-events: none;
+}
+
+.ghostWall {
+  fill: var(--tv-color-ink-1);
+  opacity: 0.18;
+  pointer-events: none;
+}
+
+.stair {
+  fill: var(--tv-surface-card);
+  stroke: var(--tv-color-ink-1);
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+  cursor: pointer;
+}
+
+.stairArriving {
+  stroke-dasharray: 6 4;
+}
+
+.stairRiser {
+  stroke: var(--tv-text-secondary);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+.stairWalk {
+  fill: none;
+  stroke: var(--tv-color-ink-1);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+.stairArrow {
+  fill: var(--tv-color-ink-1);
+}
+
+.stairCut {
+  stroke: var(--tv-color-ink-1);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+
+.stairLabel {
+  fill: var(--tv-text-primary);
+  font-family: var(--tv-font-family-text);
+  pointer-events: none;
+}
+
+.voidShape {
+  fill: var(--tv-bg-subtle);
+  stroke: var(--tv-text-secondary);
+  stroke-width: 1.5;
+  stroke-dasharray: 6 4;
+  vector-effect: non-scaling-stroke;
+  cursor: pointer;
+}
+
+.levelPartSelected {
+  stroke: var(--tv-border-selected);
+  stroke-width: 3;
+}
+
+.honestNote {
+  position: absolute;
+  bottom: var(--tv-space-8);
+  left: var(--tv-space-8);
+  margin: 0;
+  padding: var(--tv-space-4) var(--tv-space-8);
+  border-radius: var(--tv-radius-ctl);
+  background: var(--tv-surface-card);
+  color: var(--tv-text-secondary);
+  font-size: var(--tv-type-small-size);
+  box-shadow: var(--tv-shadow-soft);
+}

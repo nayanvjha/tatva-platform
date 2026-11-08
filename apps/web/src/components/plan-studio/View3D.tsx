@@ -7,6 +7,7 @@ import {
   levelView,
   planMaterial,
   SCENE_COLOURS,
+  stairSolids,
   WALL_TYPES,
   wallSolids,
 } from '@tatva/design';
@@ -24,7 +25,18 @@ export type Mode3D = 'orbit' | 'iso' | 'walk';
  * view, drag turns in quarter steps. Walkthrough: eye height 1,600 mm, arrow keys or W A S D to
  * walk, drag to look. A view of the model, not an AI render.
  */
-export function View3D({ plan, mode }: { plan: PlanScene; mode: Mode3D }) {
+export function View3D({
+  plan,
+  mode,
+  doc,
+  levelId,
+}: {
+  plan: PlanScene;
+  mode: Mode3D;
+  /** DS-015: the whole plan, for the stairs going up from the floor shown. */
+  doc?: PlanScene;
+  levelId?: string;
+}) {
   const mount = useRef<HTMLDivElement>(null);
   const [error] = useState<string | null>(() => {
     try {
@@ -123,6 +135,11 @@ export function View3D({ plan, mode }: { plan: PlanScene; mode: Mode3D }) {
     for (const c of levelView(plan).columns) {
       addSolid(new THREE.Mesh(extrude(columnPolygon(c), 0, H3), extMat), H3, true);
     }
+    // DS-015: stairs going up from this floor, as simple tread and landing blocks.
+    if (doc && levelId)
+      for (const st of doc.stairs.filter((x) => x.from_level_id === levelId))
+        for (const b of stairSolids(st, doc.levels))
+          addSolid(new THREE.Mesh(extrude(b.polygon, b.z0, b.z1), extMat), b.z1, true);
     for (const r of an.rooms) {
       if (!r.polygon) continue;
       const shape = new THREE.Shape(r.polygon.map((p) => new THREE.Vector2(p.x * k, p.y * k)));
@@ -322,11 +339,16 @@ export function View3D({ plan, mode }: { plan: PlanScene; mode: Mode3D }) {
       renderer.dispose();
       canvas.remove();
     };
-  }, [plan, mode, error]);
+  }, [plan, mode, error, doc, levelId]);
 
   return (
     <div ref={mount} className={styles.fill} data-testid="view3d">
       {error ? <p className={styles.hint}>{error}</p> : null}
+      {doc && doc.levels.length > 1 ? (
+        <p className={styles.honestNote} role="note">
+          {`Showing the ${doc.levels.find((l) => l.id === levelId)?.name ?? 'floor'} only. Whole-house 3D with all floors comes later.`}
+        </p>
+      ) : null}
     </div>
   );
 }

@@ -427,9 +427,14 @@ export const PlanStairKind = z.enum(['straight', 'dog_leg', 'l_turn', 'u_turn', 
 export type PlanStairKind = z.infer<typeof PlanStairKind>;
 
 /**
- * A stair between two levels (shape only; DS-015 adds geometry and checks). The riser (100 to
- * 250 mm) and tread (200 to 400 mm) ranges are Tatva ASSUMPTIONS for parsing only, until DS-015
- * cites a code.
+ * A stair between two levels (DS-006 shape; DS-015 geometry, commands and checks in the engine's
+ * `plan/stairs.ts`). The riser (100 to 250 mm) and tread (200 to 400 mm) ranges and the riser
+ * count (2 to 40) are Tatva ASSUMPTIONS for parsing only; the code values the checks use are cited
+ * in the engine (D-DS-133). `riser_mm` is kept equal to the rise between the two levels divided
+ * by `risers` by every engine command; `tread_mm` is the going and `run` the total going with its
+ * provenance. DS-015 (0.61.0) adds the optional `landing_mm` (landing depth along the first
+ * flight, for `l_turn`, `dog_leg` and `u_turn`; null or absent: the stair width) and `turn`
+ * (which way the stair turns at its landing; null or absent: right).
  */
 export const PlanStair = z
   .object({
@@ -446,6 +451,8 @@ export const PlanStair = z
     risers: z.number().int().min(2).max(40),
     riser_mm: mm.min(100).max(250),
     tread_mm: mm.min(200).max(400),
+    landing_mm: PlanLength.nullable().optional(),
+    turn: z.enum(['left', 'right']).nullable().optional(),
   })
   .strict();
 export type PlanStair = z.infer<typeof PlanStair>;
@@ -716,6 +723,10 @@ export const PlanScene = z
       onLevel(v.level_id, ['voids', i, 'level_id'], `Void ${v.id}`);
       if (v.stair_id !== null && !stairIds.has(v.stair_id))
         issue(`Void ${v.id} names a missing stair`, ['voids', i, 'stair_id']);
+      // DS-015: a stair's opening is cut in the floor the stair reaches.
+      const stair = v.stair_id === null ? undefined : plan.stairs.find((s) => s.id === v.stair_id);
+      if (stair && stair.to_level_id !== v.level_id)
+        issue(`Void ${v.id} must be on the level its stair reaches`, ['voids', i, 'level_id']);
     });
 
     // Layers: each system key once; system_key exactly for system layers.
@@ -837,6 +848,8 @@ export const PlanFinding = z
     message: z.string(),
     element_ids: z.array(z.string()),
     source: z.string().nullable(),
+    /** DS-015 (0.61.0): the level the finding is on, set on plans with more than one level. */
+    level_id: z.string().optional(),
   })
   .strict();
 export type PlanFinding = z.infer<typeof PlanFinding>;

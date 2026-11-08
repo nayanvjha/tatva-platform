@@ -24,3 +24,6 @@ export * from './faces';
 export * from './areas';
 export * from './offset';
 export * from './columns';
+export * from './levels';
+export * from './stairs';
+export * from './voids';

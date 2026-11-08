@@ -58,6 +58,8 @@ export const SHORTCUTS: readonly Shortcut[] = [
   { id: 'tool.note', keys: ['T'], label: 'Note', group: 'Tools', when: 'editor', loose: true },
   // DS-014.
   { id: 'tool.column', keys: ['C'], label: 'Column', group: 'Tools', when: 'editor', loose: true },
+  // DS-015.
+  { id: 'tool.stair', keys: ['S'], label: 'Stair', group: 'Tools', when: 'editor', loose: true },
   // Edit.
   { id: 'edit.undo', keys: ['Mod+Z'], label: 'Undo', group: 'Edit', when: 'editor' },
   { id: 'edit.redo', keys: ['Mod+Shift+Z', 'Mod+Y'], label: 'Redo', group: 'Edit', when: 'editor' },
@@ -142,6 +144,21 @@ export const SHORTCUTS: readonly Shortcut[] = [
     when: 'canvas',
   },
   // View.
+  // DS-015: switch floors (no other shortcut used these keys).
+  {
+    id: 'view.levelUp',
+    keys: ['PageUp'],
+    label: 'Go to the floor above',
+    group: 'View',
+    when: 'editor',
+  },
+  {
+    id: 'view.levelDown',
+    keys: ['PageDown'],
+    label: 'Go to the floor below',
+    group: 'View',
+    when: 'editor',
+  },
   {
     id: 'view.shortcuts',
     keys: ['?'],
@@ -260,6 +277,8 @@ const NAMES: Record<string, string> = {
   ArrowDown: 'Down',
   Escape: 'Esc',
   ContextMenu: 'Menu key',
+  PageUp: 'Page Up',
+  PageDown: 'Page Down',
   Backspace: 'Backspace',
 };
 

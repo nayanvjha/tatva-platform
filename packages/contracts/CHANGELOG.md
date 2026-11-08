@@ -908,3 +908,17 @@ at merge. No existing response shape changes (D-FO-06).
   `glass` (0.57.0, D-DS-022); column ids were already in the duplicate-id check and
   `PlanLimits.columns` (300) already existed. Column sizes stay 100 to 3,000 mm.
 - `package.json` is 0.60.0: PR-1 merged first with 0.59.0, so DS-014 took the next free minor at merge (`RESERVATIONS.md`).
+
+## 0.61.0 (8 November 2026, floors and stairs, DS-015; version set at merge)
+
+- `PlanStair.landing_mm` (optional `PlanLength` or null: the landing depth along the first flight
+  of a turning stair; absent or null reads as the stair width) and `PlanStair.turn` (optional
+  `left`, `right` or null; absent or null reads as right). `plan-2` documents written before
+  0.61.0 parse and save unchanged.
+- `PlanFinding.level_id` (optional string): the engine sets it on findings of plans with more than
+  one level; single-level findings are unchanged, so stored and golden outputs stay identical.
+- `PlanScene` refine: a void linked to a stair must lie on the level the stair reaches ("Void v1
+  must be on the level its stair reaches"). No editor wrote stairs before DS-015.
+- No other shape changes: levels, stairs, voids and their limits came with 0.57.0 (DS-006).
+- `package.json` is 0.61.0, reserved in `RESERVATIONS.md`; if another Part merges first the next
+  free minor is used at merge.

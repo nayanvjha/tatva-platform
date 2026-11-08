@@ -12,7 +12,7 @@ import {
   wallBands,
   WALL_TYPES,
 } from '@tatva/design';
-import { memo, useEffect, useMemo } from 'react';
+import { memo, type ReactNode, useEffect, useMemo } from 'react';
 import { elementDomId, openingLabel, roomLabel, wallLabel, wallSidesMap } from '../a11y/names';
 import { area, len, type Units } from '../format';
 import styles from '../studio.module.css';
@@ -86,6 +86,8 @@ export interface StaticLayerProps {
   /** DS-014. */
   selectedColumns?: ReadonlySet<string>;
   fontMm: number;
+  /** DS-015: the faint walls of the floor below, drawn over the room fills and under the walls. */
+  ghost?: ReactNode;
   /** Prefix for element ids, so the canvas can point `aria-activedescendant` at them (DS-030). */
   idPrefix?: string;
 }
@@ -112,6 +114,7 @@ const PlanShapes = memo(function PlanShapes({
   selectedOpenings,
   selectedColumns = NO_IDS,
   idPrefix = 'plan',
+  ghost = null,
 }: Omit<StaticLayerProps, 'fontMm'>) {
   useEffect(() => {
     canvasRenderCounts.shapes++;
@@ -167,6 +170,7 @@ const PlanShapes = memo(function PlanShapes({
           />
         ) : null,
       )}
+      {ghost}
       {(show.walls ? bands : []).map((b) => {
         const w = wallById.get(b.wall_id) as PlanWall;
         const cls = selectedWalls.has(w.id)

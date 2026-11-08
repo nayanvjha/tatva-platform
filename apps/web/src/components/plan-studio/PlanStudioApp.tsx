@@ -11,11 +11,13 @@ import { FileUp, PenLine, Sparkles, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { BriefWizard, PlanThumb } from './BriefWizard';
 import { Editor } from './Editor';
+import { download, safeFileName } from './format';
 import { Modal } from './Modal';
 import {
   deletePlan,
   listPlans,
   loadPlan,
+  loadRawPlan,
   newPlanId,
   readPlanFile,
   savePlan,
@@ -128,7 +130,24 @@ export default function PlanStudioApp() {
                     className={styles.caption}
                   >{`${p.rooms} rooms · ${new Date(p.updated_at).toLocaleString('en-IN')}`}</span>
                   {!scene ? (
-                    <span className={styles.error}>This plan could not be read.</span>
+                    <span className={styles.error} role="status">
+                      This plan could not be read. Download the saved file to keep it.{' '}
+                      <button
+                        type="button"
+                        className={styles.btn}
+                        onClick={() => {
+                          const raw = loadRawPlan(p.id);
+                          if (raw)
+                            download(
+                              `${safeFileName(p.name)}.unreadable.json`,
+                              'application/json',
+                              raw,
+                            );
+                        }}
+                      >
+                        Download the saved file
+                      </button>
+                    </span>
                   ) : null}
                   <div className={styles.row}>
                     <button
