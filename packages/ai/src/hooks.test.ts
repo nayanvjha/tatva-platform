@@ -123,3 +123,77 @@ describe('moodboard output hook (TB-3, D-TB-33)', () => {
     ]);
   });
 });
+
+describe('Studio output hooks (DS-042, D-DS-201)', () => {
+  const flags = { injection_suspected: false };
+  const draft = {
+    home: 'apartment',
+    bedrooms: 2,
+    bathrooms: 2,
+    kitchen: 'open',
+    extras: [],
+    priorities: [],
+    vastu: null,
+    told: { plot: '30 x 40', facing: 'east facing', budget: null },
+    questions: ['Do you want a study?'],
+    flags,
+  };
+  const said = 'A 30 x 40 plot, east facing, two bedrooms';
+  const step = { reply: 'I will ask the editor to add a door.', tools: [], flags };
+  const explanation = {
+    explanations: [{ rule_id: 'room.min_area', text: 'This bedroom is small for two beds.' }],
+    flags,
+  };
+
+  it('plan_brief: clean passes; a coordinate key, a measurement, a schema miss or an unquoted told value is refused', () => {
+    const hook = OUTPUT_HOOKS.plan_brief!;
+    expect(hook(draft, { user_text: said })).toEqual([]);
+    expect(hook({ ...draft, plot_width_mm: 9000 }, { user_text: said })).toEqual([
+      { path: '$.plot_width_mm', rule: 'coordinate' },
+    ]);
+    expect(hook({ ...draft, questions: ['Is the plot 9 m wide?'] }, { user_text: said })).toEqual([
+      { path: '$.questions[0]', rule: 'measurement' },
+    ]);
+    expect(hook({ ...draft, bedrooms: 'three' })).toEqual([{ path: '$.bedrooms', rule: 'schema' }]);
+    expect(
+      hook({ ...draft, told: { ...draft.told, facing: 'north' } }, { user_text: said }),
+    ).toEqual([{ path: '$.told.facing', rule: 'told_not_quoted' }]);
+  });
+
+  it('plan_edit: clean passes; a coordinate key, a measurement or a schema miss is refused', () => {
+    const hook = OUTPUT_HOOKS.plan_edit!;
+    expect(hook(step)).toEqual([]);
+    expect(
+      hook({ ...step, tools: [{ name: 'move_wall', args: { wall_id: 'w1', x: 1 } }] }),
+    ).toEqual([{ path: '$.tools[0].args.x', rule: 'coordinate' }]);
+    expect(hook({ ...step, reply: 'I moved the wall 1.2 m to the north.' })).toEqual([
+      { path: '$.reply', rule: 'measurement' },
+    ]);
+    expect(hook({ ...step, tools: [{ name: 'add_room', args: { width: '3 m' } }] })).toEqual([
+      { path: '$.tools[0].args.width', rule: 'measurement' },
+    ]);
+    expect(hook({ reply: 'Hi', flags })).toEqual([{ path: '$.tools', rule: 'schema' }]);
+  });
+
+  it('plan_explain: clean passes; a coordinate key, a measurement, a schema miss or an unknown rule is refused', () => {
+    const hook = OUTPUT_HOOKS.plan_explain!;
+    expect(hook(explanation, { rule_ids: ['room.min_area'] })).toEqual([]);
+    expect(
+      hook({ ...explanation, explanations: [{ rule_id: 'a', text: 'b', position: 1 }] }),
+    ).toEqual([{ path: '$.explanations[0].position', rule: 'coordinate' }]);
+    expect(
+      hook({
+        ...explanation,
+        explanations: [{ rule_id: 'room.min_area', text: 'It should be at least 9.5 sq m.' }],
+      }),
+    ).toEqual([{ path: '$.explanations[0].text', rule: 'measurement' }]);
+    expect(hook({ flags })).toEqual([{ path: '$.explanations', rule: 'schema' }]);
+    expect(hook(explanation, { rule_ids: ['door.clear_width'] })).toEqual([
+      { path: '$.explanations[0].rule_id', rule: 'unknown_rule' },
+    ]);
+  });
+
+  it('plan_render has no text hook', () => {
+    expect(OUTPUT_HOOKS.plan_render).toBeUndefined();
+  });
+});

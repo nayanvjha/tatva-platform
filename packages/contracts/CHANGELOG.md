@@ -977,3 +977,14 @@ at merge. No existing response shape changes (D-FO-06).
   `PlanScoreReason.tone` adds `info`; `PlanVariant.components` up to nine and `reasons` up to ten.
 - No other shape changes. `package.json` is 0.64.0, reserved in `RESERVATIONS.md`; if another
   Part merges first the next free minor is used at merge.
+
+## 0.65.0 (8 November 2026, Studio AI capabilities on the fake adapter, DS-042; version set at merge)
+
+- `AiCapability` gains `plan_brief`, `plan_edit`, `plan_explain` and `plan_render`;
+  `AiCapabilitiesSetting` gains them as optional switches (missing reads as off). They are not in
+  `AiCapabilityLive`, so `GET /ai/status` is unchanged. Every switch is false in seed 034.
+- New Studio AI shapes: `PlanAiCapability`, `PlanAiInlineCapability`, `PlanBriefDraftOutput`,
+  `PlanEditToolCall`, `PlanEditStepOutput`, `PlanExplanationOutput`, `PlanAiStatusReason`,
+  `PlanAiStatus` (route `GET /api/v1/plans/ai/status`; 404 while `features.plan_studio` is off).
+- `AdminAiSettings.paused_capabilities` may hold every capability (its cap of 8 is lifted).
+- No real provider, key or route: OD-02, OD-03, OD-08 and MVP-D-003 stand (D-DS-200 to D-DS-209).

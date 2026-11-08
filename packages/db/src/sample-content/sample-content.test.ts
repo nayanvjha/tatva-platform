@@ -319,6 +319,11 @@ describe('STAGING_FEATURES (D-FO-05)', () => {
         pro_brief: false,
         boq_draft: false,
         client_update: false,
+        // DS-042 (seed 034): the four Studio switches, always off.
+        plan_brief: false,
+        plan_edit: false,
+        plan_explain: false,
+        plan_render: false,
       },
     });
 
@@ -336,6 +341,11 @@ describe('STAGING_FEATURES (D-FO-05)', () => {
         pro_brief: false,
         boq_draft: false,
         client_update: false,
+        // DS-042 (seed 034): the four Studio switches, always off.
+        plan_brief: false,
+        plan_edit: false,
+        plan_explain: false,
+        plan_render: false,
       },
     });
     const audits = await temp.sql<{ key: string }[]>`

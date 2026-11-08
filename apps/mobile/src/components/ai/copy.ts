@@ -568,6 +568,12 @@ export const CAPABILITY_NAME: Record<AiCapability, { title: string; noun: string
   boq_draft: { title: 'Quotation', noun: 'quotation draft' },
   client_update: { title: 'Client update', noun: 'update' },
   design_assistant: { title: 'Design assistant', noun: 'conversation' },
+  // DS-042 (D-DS-200): the Design Studio capabilities (web Studio, switched off). Named here only
+  // because the map covers every capability; no phone screen lists them.
+  plan_brief: { title: 'Plan brief', noun: 'brief' },
+  plan_edit: { title: 'Plan assistant', noun: 'conversation' },
+  plan_explain: { title: 'Plan explanations', noun: 'explanation' },
+  plan_render: { title: 'Plan render', noun: 'render' },
 };
 
 export const ACCOUNT_ROWS = {

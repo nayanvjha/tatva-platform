@@ -100,6 +100,26 @@ Values quoted from code are from `main` plus this branch: seeds `014_mb8_ai_sett
 | Failure state | AI-06 states |
 | Evaluation | `eval/moodboard/v1` (MB-9 T13) |
 
+## 5. Design Studio capabilities (`plan_brief`, `plan_edit`, `plan_explain`, `plan_render`; DS-042)
+
+Added 8 Nov 2026 by DS-042 (`TATVA-DOCS/32-AI-DESIGN-STUDIO/IMPLEMENTATION-PROMPTS/PHASE-11-AI-ENGINE/DS-042-studio-ai-capabilities.md`; D-DS-200 to D-DS-209). **Status: PROPOSED.** Gate: MVP-D-003 is decided as zero user-facing AI in the MVP; OD-02, OD-03 and OD-08 are open. Every switch is false in every seed (seed 034), every route is the fake adapter in region `local`, and no Studio screen calls these yet (DS-044, DS-045, DS-046, DS-048 add the UI). Not in `AiCapabilityLive`, so `GET /ai/status` is unchanged; `GET /api/v1/plans/ai/status` reports them.
+
+| Field | `plan_brief` | `plan_edit` | `plan_explain` | `plan_render` |
+|---|---|---|---|---|
+| Purpose | Draft the plan brief form from what the person wrote (DS-044) | One assistant step that asks the engine for named tools (DS-045) | Plain-words explanations of checker findings (DS-046) | Restyle an image of the person's 3D plan view (DS-048) |
+| Operation | `generateText`, inline in the API (`PlanAiService.call`) | `generateText`, inline | `generateText`, inline | `editImage`, worker J-30 |
+| Inputs | The person's text (PII stripped); plan context in `params` | The person's text; plan context in `params` | The person's text; `params.rule_ids` (the findings to explain) | One snapshot file (DS-048), `params.instruction`, `params.concepts` |
+| Output contract | `PlanBriefDraftOutput` (`packages/contracts/src/plan-ai.ts`): fields null unless stated; plot, facing and budget only as `told` quotes | `PlanEditStepOutput`: `reply`, `tools` (name and id, word or count arguments), flags | `PlanExplanationOutput`: `explanations[{rule_id, text}]`, flags | Image concepts stored as private `ai_output` files |
+| Hooks | Coordinate keys refused; schema; measurement in `questions`; every `told` quote must appear in the person's words (`told_not_quoted`) | Coordinate keys refused; schema; measurement in `reply` and text arguments | Coordinate keys refused; schema; measurement in `text`; `rule_id` must be one given (`unknown_rule`) | None (no text) |
+| Switch | `ai.capabilities.plan_brief` false | `plan_edit` false | `plan_explain` false | `plan_render` false |
+| Limit (ESTIMATE until OD-08) | 20 per 7 days, warn at 18 | 60 per 7 days, warn at 50 | 60 per 7 days, warn at 50 | 5 per 7 days, warn at 4 |
+| Route | `fake`, `fake-text-1`, `local` | `fake`, `fake-text-1`, `local` | `fake`, `fake-text-1`, `local` | `fake`, `fake-image-1`, `local` |
+| Prompt | `plan_brief/p1`, inactive; schema equals the contract | `plan_edit/p1`, inactive | `plan_explain/p1`, inactive | `plan_render/p1`, inactive, schema `{}` |
+| Output cap and timeout (ESTIMATES) | 600 tokens, 20 s | 400 tokens, 20 s | 800 tokens, 20 s | 300,000 ms run timeout, 2 in flight (the `room_redesign` values) |
+| Gate | MVP-D-003, OD-02, OD-03, OD-08 | Same | Same | Same, and F-1 (render provider) |
+
+Shared for all four: the gateway preflight order (`features.ai`, switch, kill switch, paused list, route and adapter, consent), PII strip before storage and before the call, `injection_suspected` from the shared `INJECTION_RE`, dedupe for 10 minutes (only a finished run replays), the quota and the monthly envelope, one `ai_runs` row with tokens, cost from `estimate()` (zero on the fake, basis "fake adapter: no provider price"), latency and `data_left_india` (false for region `local`). Training on member inputs stays refused. Real adapters are not wired (P2.5 and P2.6 not built; OD-02 and OD-03 open).
+
 ## Open
 
 - MVP-D-003, OD-03, OD-08, OD-09, MVP-D-043 and counsel's notice text (MVP-D-032) fill the pending fields.

@@ -256,11 +256,6 @@ export class AiGatewayService {
     if ((await libraryAiRefusals(this.db, input.inputFileIds, use)).size > 0) {
       throw new ApiError('AI_INPUT_NOT_ALLOWED', { reason: 'licence' });
     }
-    const [limits, envelope] = await Promise.all([
-      this.settings.getOptional(SETTING.aiLimits.key, SETTING.aiLimits.schema),
-      this.settings.getOptional(SETTING.aiEnvelope.key, SETTING.aiEnvelope.schema),
-    ]);
-
     const files = input.inputFileIds.length
       ? await this.db.sql<{ id: string; sha256: string | null }[]>`
           SELECT id, sha256 FROM files
@@ -279,22 +274,10 @@ export class AiGatewayService {
       userText,
     );
 
-    const since = new Date(now.getTime() - DEDUPE_WINDOW_MS);
-    const recent = await this.db.sql<{ id: string }[]>`
-      SELECT id FROM ai_runs
-       WHERE user_id = ${actor.userId} AND capability = ${input.capability}::ai_capability
-         AND input_hash = ${hash} AND created_at > ${since.toISOString()}::timestamptz AND deleted_at IS NULL
-       ORDER BY created_at DESC LIMIT 1`;
-    if (recent[0]) return { runId: recent[0].id, replayed: true };
+    const recent = await this.recentRun(actor.userId, input.capability, hash, now);
+    if (recent) return { runId: recent.id, replayed: true };
 
-    const limit = limits?.[input.capability];
-    if (limit) {
-      const used = await this.usedInPeriod(actor.userId, input.capability, limit.period_days, now);
-      if (used.count >= limit.count)
-        throw new ApiError('AI_LIMIT_REACHED', { reset_at: used.resetAt.toISOString() });
-    }
-    if (await this.envelopeReached(envelope, now))
-      throw new ApiError('AI_DISABLED', { reason: 'paused' });
+    await this.assertWithinLimits(actor.userId, input.capability, now);
 
     let runId: string;
     try {
@@ -316,6 +299,45 @@ export class AiGatewayService {
       priority: input.priority === 'background' ? 10 : 1,
     });
     return { runId, replayed: false };
+  }
+
+  /**
+   * The newest run of the same user, capability and input hash inside the dedupe window (21/04
+   * section 6.2). Shared by `createRun` and the inline Studio runs (DS-042, D-DS-205).
+   */
+  async recentRun(
+    userId: string,
+    capability: AiCapability,
+    hash: string,
+    now = new Date(),
+  ): Promise<{ id: string; status: string; output: unknown } | undefined> {
+    const since = new Date(now.getTime() - DEDUPE_WINDOW_MS);
+    const rows = await this.db.sql<{ id: string; status: string; output: unknown }[]>`
+      SELECT id, status::text AS status, output FROM ai_runs
+       WHERE user_id = ${userId} AND capability = ${capability}::ai_capability
+         AND input_hash = ${hash} AND created_at > ${since.toISOString()}::timestamptz AND deleted_at IS NULL
+       ORDER BY created_at DESC LIMIT 1`;
+    return rows[0];
+  }
+
+  /**
+   * The per-member quota (`ai.limits`, 429 `AI_LIMIT_REACHED` with `reset_at`) and then the monthly
+   * envelope (503 `AI_DISABLED` paused), in that order. Shared by `createRun` and the inline Studio
+   * runs (DS-042, D-DS-205); `createRun` behaves exactly as before.
+   */
+  async assertWithinLimits(userId: string, capability: AiCapability, now = new Date()) {
+    const [limits, envelope] = await Promise.all([
+      this.settings.getOptional(SETTING.aiLimits.key, SETTING.aiLimits.schema),
+      this.settings.getOptional(SETTING.aiEnvelope.key, SETTING.aiEnvelope.schema),
+    ]);
+    const limit = limits?.[capability];
+    if (limit) {
+      const used = await this.usedInPeriod(userId, capability, limit.period_days, now);
+      if (used.count >= limit.count)
+        throw new ApiError('AI_LIMIT_REACHED', { reset_at: used.resetAt.toISOString() });
+    }
+    if (await this.envelopeReached(envelope, now))
+      throw new ApiError('AI_DISABLED', { reason: 'paused' });
   }
 
   /** The active prompt only; a newer inactive row (seed 020 `p1`) is never picked (D-TB-15). */

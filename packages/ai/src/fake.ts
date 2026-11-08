@@ -11,6 +11,13 @@ import {
   type StructuredResult,
 } from '@tatva/contracts';
 import { FAKE_ASSISTANT_DEFAULT, fakeAssistantStep } from './fake-assistant';
+import {
+  fakePlanBriefDraft,
+  fakePlanEditStep,
+  fakePlanExplanation,
+  fakePlanRenderConcepts,
+  planRuleIdsFromText,
+} from './fake-plan';
 import { fakeClientUpdate, fakeProBrief, fakeQuotation } from './fake-pro';
 import { intakeFixture } from './intake-fixtures';
 import { solidPng } from './png';
@@ -190,6 +197,12 @@ function structured(req: StructuredRequest, started: number): StructuredResult {
     (req.capability === 'pro_brief' ? fakeProBrief(req.user_text) : undefined) ??
     (req.capability === 'boq_draft' ? fakeQuotation(req.user_text) : undefined) ??
     (req.capability === 'client_update' ? fakeClientUpdate(req.user_text) : undefined) ??
+    // DS-042 (D-DS-203): the Studio capabilities, keyed by the text only.
+    (req.capability === 'plan_brief' ? fakePlanBriefDraft(req.user_text) : undefined) ??
+    (req.capability === 'plan_edit' ? fakePlanEditStep(req.user_text) : undefined) ??
+    (req.capability === 'plan_explain'
+      ? fakePlanExplanation(planRuleIdsFromText(req.user_text))
+      : undefined) ??
     FAKE_OUTPUTS[req.capability] ?? { text: 'ok' };
   return {
     output,
@@ -237,12 +250,15 @@ export class FakeAdapter implements AiProvider {
     const started = Date.now();
     await inject(req);
     const seed = createHash('sha256').update(key(req)).digest();
-    const concepts = Array.from({ length: req.concepts }, (_, i) => ({
-      bytes: solidPng(320, 240, [seed[i % 32]!, seed[(i + 7) % 32]!, seed[(i + 13) % 32]!]),
-      mime: 'image/png' as const,
-      width: 320,
-      height: 240,
-    }));
+    const concepts =
+      req.capability === 'plan_render'
+        ? fakePlanRenderConcepts(req)
+        : Array.from({ length: req.concepts }, (_, i) => ({
+            bytes: solidPng(320, 240, [seed[i % 32]!, seed[(i + 7) % 32]!, seed[(i + 13) % 32]!]),
+            mime: 'image/png' as const,
+            width: 320,
+            height: 240,
+          }));
     return {
       concepts,
       usage: { tokens_in: 1120 * req.images.length, tokens_out: 0, images_out: req.concepts },
