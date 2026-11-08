@@ -361,3 +361,84 @@ describe('save and reload (DS-029)', () => {
     );
   });
 });
+
+describe('context menu (DS-029)', () => {
+  const menu = (d: EditorDriver) => d.host.ownerDocument.querySelector('[role="menu"]');
+  const items = (d: EditorDriver) =>
+    [...(menu(d)?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])].map((b) =>
+      b.getAttribute('data-menu'),
+    );
+
+  it('right-click on a wall selects it and offers the actions that fit; Delete works', async () => {
+    const p = box();
+    const { d, key } = mount(p);
+    d.key('v');
+    const w = d.find(`polygon[data-kind="wall"][data-id="${p.walls[0]!.id}"]`);
+    const c = d.toClient(2_000, 0);
+    act(() => {
+      w.dispatchEvent(
+        new window.MouseEvent('contextmenu', {
+          bubbles: true,
+          cancelable: true,
+          clientX: c.x,
+          clientY: c.y,
+          button: 2,
+        }),
+      );
+    });
+    expect(menu(d)?.getAttribute('aria-label')).toBe('Actions for 1 wall');
+    expect(items(d)).toEqual([
+      'delete',
+      'duplicate',
+      'rotate-left',
+      'rotate-right',
+      'add-dimension',
+      'add-note',
+      'lock-layer',
+      'hide-layer',
+      'properties',
+      'select-kind',
+      'shortcuts',
+    ]);
+    expect(document.activeElement?.getAttribute('data-menu')).toBe('delete');
+    act(() => {
+      menu(d)!.querySelector<HTMLButtonElement>('[data-menu="add-dimension"]')!.click();
+    });
+    expect(menu(d)).toBeNull();
+    const saved = await d.savedPlan(key);
+    expect(saved.dimensions).toHaveLength(1);
+    expect(saved.dimensions[0]).toMatchObject({
+      a: { type: 'node', node_id: p.walls[0]!.a },
+      b: { type: 'node', node_id: p.walls[0]!.b },
+    });
+  });
+
+  it('Shift+F10 opens it at the selection; arrow keys move and Escape closes', () => {
+    const p = box();
+    const { d } = mount(p);
+    d.key('v');
+    d.click(2_000, 0, d.find(`polygon[data-kind="wall"][data-id="${p.walls[0]!.id}"]`));
+    d.svg().focus();
+    d.key('F10', { shiftKey: true });
+    expect(menu(d)).not.toBeNull();
+    const press = (key: string) =>
+      act(() => {
+        document.activeElement!.dispatchEvent(
+          new window.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }),
+        );
+      });
+    press('ArrowDown');
+    expect(document.activeElement?.getAttribute('data-menu')).toBe('duplicate');
+    press('End');
+    expect(document.activeElement?.getAttribute('data-menu')).toBe('shortcuts');
+    press('ArrowDown');
+    expect(document.activeElement?.getAttribute('data-menu')).toBe('delete');
+    press('Escape');
+    expect(menu(d)).toBeNull();
+    // The Menu key opens it too, with nothing selected: plan actions.
+    d.key('Escape');
+    d.key('ContextMenu');
+    expect(menu(d)?.getAttribute('aria-label')).toBe('Plan actions');
+    expect(items(d)).toEqual(['add-dimension', 'add-note', 'shortcuts']);
+  });
+});

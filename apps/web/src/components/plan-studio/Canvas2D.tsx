@@ -118,6 +118,8 @@ export interface CanvasProps {
   onEditNote?: (id: string) => void;
   /** Where a note is being written, marked on the canvas. */
   pendingNote?: Pt | null;
+  /** Open the context menu at a screen point, for a plan point (DS-029). */
+  onContextMenu?: (m: { clientX: number; clientY: number; at: Pt }) => void;
 }
 
 const NO_ROOM_SIZES: RoomSizes = { all: false, rooms: {} };
@@ -1130,6 +1132,71 @@ export function Canvas2D(props: CanvasProps) {
       props.onEditNote?.(id);
   };
 
+  /** Right-click: the item under the pointer joins (or becomes) the selection, then the menu. */
+  const onContextMenu = (e: React.MouseEvent<SVGSVGElement>) => {
+    e.preventDefault();
+    flushMoves();
+    const t = e.target as Element;
+    const kind = t.getAttribute('data-kind');
+    const id = t.getAttribute('data-id');
+    if (
+      id &&
+      (kind === 'room' ||
+        kind === 'wall' ||
+        kind === 'opening' ||
+        kind === 'annotation' ||
+        kind === 'dimension') &&
+      !isSelected(selection, { kind, id })
+    )
+      props.onSelect(selectOne({ kind, id }));
+    props.onContextMenu?.({ clientX: e.clientX, clientY: e.clientY, at: toPlan(e) });
+  };
+
+  // Shift+F10 or the Menu key: the menu opens at the middle of the selection, or of the view.
+  const lastMenuKey = useRef(props.menuKey);
+  useEffect(() => {
+    if (props.menuKey === lastMenuKey.current) return;
+    lastMenuKey.current = props.menuKey;
+    const el = svg.current;
+    if (!el) return;
+    const pts: Pt[] = [];
+    for (const it of selection.items) {
+      if (it.kind === 'wall') {
+        const w = analysis.walls.get(it.id);
+        if (w) pts.push(pointAt(w, w.length_mm / 2));
+      } else if (it.kind === 'room') {
+        const r = analysis.rooms.find((x) => x.room.id === it.id);
+        if (r) pts.push({ x: r.room.anchor.x_mm, y: r.room.anchor.y_mm });
+      } else if (it.kind === 'opening') {
+        const o = analysis.openings.find((x) => x.opening.id === it.id);
+        if (o?.wall) pts.push(pointAt(o.wall, o.opening.offset_mm));
+      } else if (it.kind === 'annotation') {
+        const n = plan.annotations.find((x) => x.id === it.id);
+        if (n) pts.push({ x: n.at.x_mm, y: n.at.y_mm });
+      } else if (it.kind === 'dimension') {
+        const dm = plan.dimensions.find((x) => x.id === it.id);
+        const g = dm && dimensionGeom(plan, dm);
+        if (g) pts.push({ x: (g.la.x + g.lb.x) / 2, y: (g.la.y + g.lb.y) / 2 });
+      }
+    }
+    const at = pts.length
+      ? {
+          x: pts.reduce((s, p) => s + p.x, 0) / pts.length,
+          y: pts.reduce((s, p) => s + p.y, 0) / pts.length,
+        }
+      : { x: view.x + view.w / 2, y: view.y + view.h / 2 };
+    const m = el.getScreenCTM();
+    const q = el.createSVGPoint();
+    q.x = at.x;
+    q.y = at.y;
+    const c = m ? q.matrixTransform(m) : q;
+    props.onContextMenu?.({
+      clientX: c.x,
+      clientY: c.y,
+      at: { x: Math.round(at.x), y: Math.round(at.y) },
+    });
+  }, [props.menuKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const onPointerLeave = () => {
     flushMoves();
     setCursor(null);
@@ -1152,6 +1219,7 @@ export function Canvas2D(props: CanvasProps) {
       onPointerUp={onPointerUp}
       onDoubleClick={onDoubleClick}
       onPointerLeave={onPointerLeave}
+      onContextMenu={onContextMenu}
     >
       <Backdrop view={view} gridMm={gridMm} sw={sw} id={patternId} />
       <StaticLayer
