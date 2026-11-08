@@ -3,7 +3,8 @@ import { PlanCommandError } from './errors';
 import { SYSTEM_LAYER_NAME } from './model';
 
 /**
- * Drawing layers (DS-029), the `plan-2` system layers DS-006 defined: walls (with their corners),
+ * Drawing layers (DS-029), the `plan-2` system layers DS-006 defined: walls (with their corners
+ * and, since DS-014, columns),
  * doors and windows, rooms, stairs, furniture, notes, dimensions and the plan image.
  *
  * - `set_layer` shows, hides, locks or unlocks one layer. It is stored in the plan and is one undo
@@ -89,6 +90,7 @@ export function hittable<T extends { kind: string }>(
 export const SELECTION_LAYER: Record<string, PlanLayerSystemKey | undefined> = {
   wall: 'walls',
   node: 'walls',
+  column: 'walls',
   opening: 'openings',
   room: 'rooms',
   annotation: 'annotations',
@@ -97,7 +99,12 @@ export const SELECTION_LAYER: Record<string, PlanLayerSystemKey | undefined> = {
 
 /** The system layer an element id is on (its own `layer_id` aside), or null if unknown. */
 export function layerOfId(plan: PlanScene, id: string): PlanLayerSystemKey | null {
-  if (plan.walls.some((x) => x.id === id) || plan.nodes.some((x) => x.id === id)) return 'walls';
+  if (
+    plan.walls.some((x) => x.id === id) ||
+    plan.nodes.some((x) => x.id === id) ||
+    plan.columns.some((x) => x.id === id)
+  )
+    return 'walls';
   if (plan.openings.some((x) => x.id === id)) return 'openings';
   if (plan.rooms.some((x) => x.id === id)) return 'rooms';
   if (plan.annotations.some((x) => x.id === id)) return 'annotations';
@@ -162,7 +169,9 @@ export function lockedLayerChange(before: PlanScene, after: PlanScene): string |
   const isLocked = (k: PlanLayerSystemKey) => sys(k)?.locked === true;
   if (
     isLocked('walls') &&
-    (!sameList(before.nodes, after.nodes) || !sameList(before.walls, after.walls))
+    (!sameList(before.nodes, after.nodes) ||
+      !sameList(before.walls, after.walls) ||
+      !sameList(before.columns, after.columns))
   )
     return sys('walls')!.name;
   if (isLocked('openings') && !sameList(before.openings, after.openings))
