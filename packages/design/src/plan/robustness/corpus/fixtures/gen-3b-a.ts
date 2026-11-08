@@ -1,0 +1,31 @@
+import { PlanScene } from '@tatva/contracts';
+import { fixture } from '../define';
+import json from '../generator/gen-3b-a.json';
+
+export default fixture({
+  id: 'gen-3b-a',
+  category: 'generator',
+  description:
+    'PS-1 generator variant A for a 3-bedroom brief (the golden-test brief), frozen on 8 Nov 2026.',
+  plan: PlanScene.parse(json),
+  expected: {
+    rooms: 13,
+    faces: 13,
+    areas: {
+      living: 18_810_000,
+      dining: 11_020_000,
+      balcony: 4_940_000,
+      kitchen: 6_100_000,
+      pooja: 2_000_000,
+      utility: 3_900_000,
+      bath3: 4_200_000,
+      passage: 11_707_500,
+      bed1: 15_420_000,
+      bath1: 3_840_000,
+      bed2: 13_492_500,
+      bath2: 3_360_000,
+      bed3: 12_840_000,
+    },
+    findings: ['PL-DOOR-01', 'PL-DOOR-01', 'PL-DOOR-01', 'PL-MEAS-01', 'RM-01', 'RM-02', 'RM-04'],
+  },
+});

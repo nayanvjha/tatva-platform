@@ -1,0 +1,601 @@
+{
+  "schema": "plan-2",
+  "units": "mm",
+  "name": "2BHK, 9 m by 12 m (B)",
+  "display_units": "both",
+  "plot": {
+    "width": {
+      "value_mm": 9000,
+      "provenance": { "source": "user", "confidence": null, "uncertainty_mm": 180, "note": null }
+    },
+    "depth": {
+      "value_mm": 12000,
+      "provenance": { "source": "user", "confidence": null, "uncertainty_mm": 240, "note": null }
+    },
+    "outline": null,
+    "road_sides": [],
+    "rule_set_id": null
+  },
+  "facing": null,
+  "north": null,
+  "wall_height": {
+    "value_mm": 3000,
+    "provenance": { "source": "user", "confidence": null, "uncertainty_mm": 60, "note": null }
+  },
+  "levels": [
+    {
+      "id": "l1",
+      "name": "Ground floor",
+      "order": 0,
+      "elevation": { "value_mm": 0, "provenance": null },
+      "wall_height": null,
+      "slab_mm": null,
+      "underlay": null
+    }
+  ],
+  "nodes": [
+    { "id": "n1", "level_id": "l1", "x_mm": 0, "y_mm": 0 },
+    { "id": "n2", "level_id": "l1", "x_mm": 9000, "y_mm": 0 },
+    { "id": "n3", "level_id": "l1", "x_mm": 0, "y_mm": 5450 },
+    { "id": "n4", "level_id": "l1", "x_mm": 9000, "y_mm": 5450 },
+    { "id": "n5", "level_id": "l1", "x_mm": 0, "y_mm": 6500 },
+    { "id": "n6", "level_id": "l1", "x_mm": 9000, "y_mm": 6500 },
+    { "id": "n7", "level_id": "l1", "x_mm": 2100, "y_mm": 9600 },
+    { "id": "n8", "level_id": "l1", "x_mm": 3850, "y_mm": 9600 },
+    { "id": "n9", "level_id": "l1", "x_mm": 0, "y_mm": 12000 },
+    { "id": "n10", "level_id": "l1", "x_mm": 9000, "y_mm": 12000 },
+    { "id": "n11", "level_id": "l1", "x_mm": 2100, "y_mm": 12000 },
+    { "id": "n12", "level_id": "l1", "x_mm": 3850, "y_mm": 6500 },
+    { "id": "n13", "level_id": "l1", "x_mm": 3850, "y_mm": 12000 },
+    { "id": "n14", "level_id": "l1", "x_mm": 4450, "y_mm": 0 },
+    { "id": "n15", "level_id": "l1", "x_mm": 4450, "y_mm": 5450 },
+    { "id": "n16", "level_id": "l1", "x_mm": 5050, "y_mm": 6500 },
+    { "id": "n17", "level_id": "l1", "x_mm": 5050, "y_mm": 12000 },
+    { "id": "n18", "level_id": "l1", "x_mm": 6050, "y_mm": 6500 },
+    { "id": "n19", "level_id": "l1", "x_mm": 6050, "y_mm": 12000 },
+    { "id": "n20", "level_id": "l1", "x_mm": 7050, "y_mm": 0 },
+    { "id": "n21", "level_id": "l1", "x_mm": 7050, "y_mm": 5450 }
+  ],
+  "walls": [
+    {
+      "id": "w1",
+      "a": "n1",
+      "b": "n2",
+      "thickness_mm": 230,
+      "kind": "exterior",
+      "length": { "source": "user", "confidence": null, "uncertainty_mm": 180, "note": null }
+    },
+    {
+      "id": "w2",
+      "a": "n3",
+      "b": "n4",
+      "thickness_mm": 115,
+      "kind": "interior",
+      "length": { "source": "ai_estimate", "confidence": 0.5, "uncertainty_mm": 900, "note": null }
+    },
+    {
+      "id": "w3",
+      "a": "n5",
+      "b": "n6",
+      "thickness_mm": 115,
+      "kind": "interior",
+      "length": { "source": "ai_estimate", "confidence": 0.5, "uncertainty_mm": 900, "note": null }
+    },
+    {
+      "id": "w4",
+      "a": "n7",
+      "b": "n8",
+      "thickness_mm": 115,
+      "kind": "interior",
+      "length": { "source": "ai_estimate", "confidence": 0.5, "uncertainty_mm": 175, "note": null }
+    },
+    {
+      "id": "w5",
+      "a": "n9",
+      "b": "n10",
+      "thickness_mm": 230,
+      "kind": "exterior",
+      "length": { "source": "user", "confidence": null, "uncertainty_mm": 180, "note": null }
+    },
+    {
+      "id": "w6",
+      "a": "n1",
+      "b": "n9",
+      "thickness_mm": 230,
+      "kind": "exterior",
+      "length": { "source": "user", "confidence": null, "uncertainty_mm": 240, "note": null }
+    },
+    {
+      "id": "w7",
+      "a": "n7",
+      "b": "n11",
+      "thickness_mm": 115,
+      "kind": "interior",
+      "length": { "source": "ai_estimate", "confidence": 0.5, "uncertainty_mm": 240, "note": null }
+    },
+    {
+      "id": "w8",
+      "a": "n12",
+      "b": "n13",
+      "thickness_mm": 115,
+      "kind": "interior",
+      "length": { "source": "ai_estimate", "confidence": 0.5, "uncertainty_mm": 550, "note": null }
+    },
+    {
+      "id": "w9",
+      "a": "n14",
+      "b": "n15",
+      "thickness_mm": 115,
+      "kind": "interior",
+      "length": { "source": "ai_estimate", "confidence": 0.5, "uncertainty_mm": 545, "note": null }
+    },
+    {
+      "id": "w10",
+      "a": "n16",
+      "b": "n17",
+      "thickness_mm": 115,
+      "kind": "interior",
+      "length": { "source": "ai_estimate", "confidence": 0.5, "uncertainty_mm": 550, "note": null }
+    },
+    {
+      "id": "w11",
+      "a": "n18",
+      "b": "n19",
+      "thickness_mm": 115,
+      "kind": "interior",
+      "length": { "source": "ai_estimate", "confidence": 0.5, "uncertainty_mm": 550, "note": null }
+    },
+    {
+      "id": "w12",
+      "a": "n20",
+      "b": "n21",
+      "thickness_mm": 115,
+      "kind": "interior",
+      "length": { "source": "ai_estimate", "confidence": 0.5, "uncertainty_mm": 545, "note": null }
+    },
+    {
+      "id": "w13",
+      "a": "n2",
+      "b": "n10",
+      "thickness_mm": 230,
+      "kind": "exterior",
+      "length": { "source": "user", "confidence": null, "uncertainty_mm": 240, "note": null }
+    }
+  ],
+  "openings": [
+    {
+      "id": "door1",
+      "wall_id": "w1",
+      "kind": "door",
+      "offset_mm": 2225,
+      "width_mm": 1000,
+      "height_mm": 2100,
+      "sill_mm": 0,
+      "swing": "left",
+      "side": 1,
+      "provenance": {
+        "source": "ai_estimate",
+        "confidence": 0.5,
+        "uncertainty_mm": 100,
+        "note": null
+      }
+    },
+    {
+      "id": "door2",
+      "wall_id": "w2",
+      "kind": "opening",
+      "offset_mm": 2225,
+      "width_mm": 1000,
+      "height_mm": 2100,
+      "sill_mm": 0,
+      "swing": "none",
+      "side": -1,
+      "provenance": {
+        "source": "ai_estimate",
+        "confidence": 0.5,
+        "uncertainty_mm": 100,
+        "note": null
+      }
+    },
+    {
+      "id": "door3",
+      "wall_id": "w9",
+      "kind": "opening",
+      "offset_mm": 2725,
+      "width_mm": 1500,
+      "height_mm": 2100,
+      "sill_mm": 0,
+      "swing": "none",
+      "side": -1,
+      "provenance": {
+        "source": "ai_estimate",
+        "confidence": 0.5,
+        "uncertainty_mm": 150,
+        "note": null
+      }
+    },
+    {
+      "id": "door4",
+      "wall_id": "w12",
+      "kind": "door",
+      "offset_mm": 2725,
+      "width_mm": 750,
+      "height_mm": 2000,
+      "sill_mm": 0,
+      "swing": "left",
+      "side": -1,
+      "provenance": {
+        "source": "ai_estimate",
+        "confidence": 0.5,
+        "uncertainty_mm": 75,
+        "note": null
+      }
+    },
+    {
+      "id": "door5",
+      "wall_id": "w3",
+      "kind": "door",
+      "offset_mm": 1925,
+      "width_mm": 900,
+      "height_mm": 2100,
+      "sill_mm": 0,
+      "swing": "left",
+      "side": 1,
+      "provenance": {
+        "source": "ai_estimate",
+        "confidence": 0.5,
+        "uncertainty_mm": 90,
+        "note": null
+      }
+    },
+    {
+      "id": "door6",
+      "wall_id": "w7",
+      "kind": "door",
+      "offset_mm": 1200,
+      "width_mm": 750,
+      "height_mm": 2000,
+      "sill_mm": 0,
+      "swing": "left",
+      "side": -1,
+      "provenance": {
+        "source": "ai_estimate",
+        "confidence": 0.5,
+        "uncertainty_mm": 75,
+        "note": null
+      }
+    },
+    {
+      "id": "door7",
+      "wall_id": "w3",
+      "kind": "door",
+      "offset_mm": 4450,
+      "width_mm": 750,
+      "height_mm": 2000,
+      "sill_mm": 0,
+      "swing": "left",
+      "side": 1,
+      "provenance": {
+        "source": "ai_estimate",
+        "confidence": 0.5,
+        "uncertainty_mm": 75,
+        "note": null
+      }
+    },
+    {
+      "id": "door8",
+      "wall_id": "w3",
+      "kind": "door",
+      "offset_mm": 5550,
+      "width_mm": 800,
+      "height_mm": 2100,
+      "sill_mm": 0,
+      "swing": "left",
+      "side": 1,
+      "provenance": {
+        "source": "ai_estimate",
+        "confidence": 0.5,
+        "uncertainty_mm": 80,
+        "note": null
+      }
+    },
+    {
+      "id": "door9",
+      "wall_id": "w3",
+      "kind": "door",
+      "offset_mm": 7525,
+      "width_mm": 900,
+      "height_mm": 2100,
+      "sill_mm": 0,
+      "swing": "left",
+      "side": 1,
+      "provenance": {
+        "source": "ai_estimate",
+        "confidence": 0.5,
+        "uncertainty_mm": 90,
+        "note": null
+      }
+    },
+    {
+      "id": "win10",
+      "wall_id": "w6",
+      "kind": "window",
+      "offset_mm": 2725,
+      "width_mm": 2550,
+      "height_mm": 1200,
+      "sill_mm": 900,
+      "swing": "none",
+      "side": -1,
+      "provenance": {
+        "source": "ai_estimate",
+        "confidence": 0.5,
+        "uncertainty_mm": 255,
+        "note": null
+      }
+    },
+    {
+      "id": "win11",
+      "wall_id": "w1",
+      "kind": "window",
+      "offset_mm": 5750,
+      "width_mm": 1500,
+      "height_mm": 1200,
+      "sill_mm": 900,
+      "swing": "none",
+      "side": 1,
+      "provenance": {
+        "source": "ai_estimate",
+        "confidence": 0.5,
+        "uncertainty_mm": 150,
+        "note": null
+      }
+    },
+    {
+      "id": "win12",
+      "wall_id": "w13",
+      "kind": "window",
+      "offset_mm": 2725,
+      "width_mm": 1150,
+      "height_mm": 1200,
+      "sill_mm": 1050,
+      "swing": "none",
+      "side": 1,
+      "provenance": {
+        "source": "ai_estimate",
+        "confidence": 0.5,
+        "uncertainty_mm": 115,
+        "note": null
+      }
+    },
+    {
+      "id": "win13",
+      "wall_id": "w6",
+      "kind": "window",
+      "offset_mm": 9250,
+      "width_mm": 1800,
+      "height_mm": 1200,
+      "sill_mm": 900,
+      "swing": "none",
+      "side": -1,
+      "provenance": {
+        "source": "ai_estimate",
+        "confidence": 0.5,
+        "uncertainty_mm": 180,
+        "note": null
+      }
+    },
+    {
+      "id": "win14",
+      "wall_id": "w5",
+      "kind": "window",
+      "offset_mm": 2975,
+      "width_mm": 600,
+      "height_mm": 450,
+      "sill_mm": 1800,
+      "swing": "none",
+      "side": -1,
+      "provenance": {
+        "source": "ai_estimate",
+        "confidence": 0.5,
+        "uncertainty_mm": 60,
+        "note": null
+      }
+    },
+    {
+      "id": "win15",
+      "wall_id": "w5",
+      "kind": "window",
+      "offset_mm": 4450,
+      "width_mm": 600,
+      "height_mm": 450,
+      "sill_mm": 1800,
+      "swing": "none",
+      "side": -1,
+      "provenance": {
+        "source": "ai_estimate",
+        "confidence": 0.5,
+        "uncertainty_mm": 60,
+        "note": null
+      }
+    },
+    {
+      "id": "win16",
+      "wall_id": "w13",
+      "kind": "window",
+      "offset_mm": 9250,
+      "width_mm": 1700,
+      "height_mm": 1200,
+      "sill_mm": 900,
+      "swing": "none",
+      "side": 1,
+      "provenance": {
+        "source": "ai_estimate",
+        "confidence": 0.5,
+        "uncertainty_mm": 170,
+        "note": null
+      }
+    }
+  ],
+  "rooms": [
+    {
+      "id": "living",
+      "level_id": "l1",
+      "name": "Living room",
+      "type": "living",
+      "anchor": { "x_mm": 2225, "y_mm": 2725 },
+      "finishes": null
+    },
+    {
+      "id": "dining",
+      "level_id": "l1",
+      "name": "Dining",
+      "type": "dining",
+      "anchor": { "x_mm": 5750, "y_mm": 2725 },
+      "finishes": null
+    },
+    {
+      "id": "kitchen",
+      "level_id": "l1",
+      "name": "Kitchen",
+      "type": "kitchen",
+      "anchor": { "x_mm": 8025, "y_mm": 2725 },
+      "finishes": null
+    },
+    {
+      "id": "passage",
+      "level_id": "l1",
+      "name": "Passage",
+      "type": "other",
+      "anchor": { "x_mm": 4500, "y_mm": 5975 },
+      "finishes": null
+    },
+    {
+      "id": "bed1",
+      "level_id": "l1",
+      "name": "Master bedroom",
+      "type": "master_bedroom",
+      "anchor": { "x_mm": 1050, "y_mm": 9250 },
+      "finishes": null
+    },
+    {
+      "id": "bath1",
+      "level_id": "l1",
+      "name": "Master bathroom",
+      "type": "bathroom",
+      "anchor": { "x_mm": 2975, "y_mm": 10800 },
+      "finishes": null
+    },
+    {
+      "id": "bath2",
+      "level_id": "l1",
+      "name": "Common bathroom",
+      "type": "bathroom",
+      "anchor": { "x_mm": 4450, "y_mm": 9250 },
+      "finishes": null
+    },
+    {
+      "id": "pooja",
+      "level_id": "l1",
+      "name": "Pooja",
+      "type": "pooja",
+      "anchor": { "x_mm": 5550, "y_mm": 9250 },
+      "finishes": null
+    },
+    {
+      "id": "bed2",
+      "level_id": "l1",
+      "name": "Bedroom 2",
+      "type": "bedroom",
+      "anchor": { "x_mm": 7525, "y_mm": 9250 },
+      "finishes": null
+    }
+  ],
+  "columns": [],
+  "stairs": [],
+  "voids": [],
+  "furniture": [],
+  "annotations": [],
+  "dimensions": [],
+  "layers": [
+    {
+      "id": "ly-walls",
+      "name": "Walls",
+      "kind": "system",
+      "system_key": "walls",
+      "visible": true,
+      "locked": false
+    },
+    {
+      "id": "ly-openings",
+      "name": "Doors and windows",
+      "kind": "system",
+      "system_key": "openings",
+      "visible": true,
+      "locked": false
+    },
+    {
+      "id": "ly-rooms",
+      "name": "Rooms",
+      "kind": "system",
+      "system_key": "rooms",
+      "visible": true,
+      "locked": false
+    },
+    {
+      "id": "ly-stairs",
+      "name": "Stairs",
+      "kind": "system",
+      "system_key": "stairs",
+      "visible": true,
+      "locked": false
+    },
+    {
+      "id": "ly-furniture",
+      "name": "Furniture",
+      "kind": "system",
+      "system_key": "furniture",
+      "visible": true,
+      "locked": false
+    },
+    {
+      "id": "ly-annotations",
+      "name": "Notes",
+      "kind": "system",
+      "system_key": "annotations",
+      "visible": true,
+      "locked": false
+    },
+    {
+      "id": "ly-dimensions",
+      "name": "Dimensions",
+      "kind": "system",
+      "system_key": "dimensions",
+      "visible": true,
+      "locked": false
+    },
+    {
+      "id": "ly-underlay",
+      "name": "Plan image",
+      "kind": "system",
+      "system_key": "underlay",
+      "visible": true,
+      "locked": false
+    }
+  ],
+  "brief": {
+    "home": "apartment",
+    "plot_width_mm": 9000,
+    "plot_depth_mm": 12000,
+    "facing": null,
+    "bedrooms": 2,
+    "bathrooms": 2,
+    "kitchen": "closed",
+    "extras": ["pooja"],
+    "priorities": [],
+    "vastu": false,
+    "budget": "unknown"
+  },
+  "origin": { "kind": "generated", "variant": "B", "seed": 2, "edited": false },
+  "style": { "floor": "tile-vitrified-ivory", "wall": "paint-ivory" },
+  "reviews": []
+}
