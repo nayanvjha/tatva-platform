@@ -163,6 +163,10 @@ export function ExportDialog({
       <p className={styles.caption}>
         Concept drawings: not for construction until professionally reviewed and site verified.
       </p>
+      <p className={styles.caption}>
+        Dimensions and notes are not in exports yet. They are saved with the plan and in the plan
+        file.
+      </p>
     </Modal>
   );
 }
