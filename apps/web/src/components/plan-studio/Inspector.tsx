@@ -28,7 +28,14 @@ import {
   lockedMessage,
   roomSides,
   wallAngleDeg,
+  COLUMN_MAX_MM,
+  COLUMN_MIN_MM,
+  COLUMN_NOTE,
+  WALL_TYPE_ORDER,
+  WALL_TYPES,
+  wallTypeThickness,
 } from '@tatva/design';
+import type { WallKind } from '@tatva/contracts';
 import type { RoomSizePrefs } from './prefs';
 import { useState } from 'react';
 import {
@@ -219,7 +226,7 @@ export function Inspector({
           <table className={styles.table}>
             <tbody>
               <tr>
-                <th scope="row">Inside the walls</th>
+                <th scope="row">Floor area inside the walls</th>
                 <td className={styles.num}>{area(g.net_area_mm2, units)}</td>
               </tr>
               <tr>
@@ -235,9 +242,13 @@ export function Inspector({
         ) : (
           <p className={styles.error}>Not closed by walls yet. Draw the missing wall.</p>
         )}
-        <p className={styles.caption}>
-          Areas are approximate: centre lines less half of each wall.
-        </p>
+        {g.polygon ? (
+          <p className={styles.caption}>
+            {g.area_exact
+              ? `Measured inside the wall faces${g.column_area_mm2 > 0 ? ', less the columns standing in the room' : ''}.`
+              : 'Approximate: the walls are thicker than this room allows, so this is the centre-line area less half of each wall.'}
+          </p>
+        ) : null}
         <RoomSides analysis={analysis} roomId={room.id} units={units} run={run} />
         <p className={styles.caption}>
           {isAxisRectangle(g)
@@ -365,19 +376,12 @@ export function Inspector({
           min={50}
           onCommit={(v) => run({ type: 'set_wall', id: w.id, thickness_mm: v })}
         />
-        <label className={styles.field}>
-          <span>Kind</span>
-          <select
-            className={styles.select}
-            value={w.kind}
-            onChange={(e) =>
-              run({ type: 'set_wall', id: w.id, kind: e.target.value as 'exterior' | 'interior' })
-            }
-          >
-            <option value="exterior">Outer wall</option>
-            <option value="interior">Inner wall</option>
-          </select>
-        </label>
+        <WallTypeField
+          key={w.id}
+          kind={w.kind}
+          thickness={w.thickness_mm}
+          onChange={(kind) => run({ type: 'set_wall', id: w.id, kind })}
+        />
         <div className={styles.row}>
           <button
             type="button"
@@ -407,6 +411,72 @@ export function Inspector({
         <SelectionActions onRotate={onRotate} onDuplicate={onDuplicate} />
         <h3 className={styles.h3}>Checks</h3>
         {findingList(w.id)}
+      </div>
+    );
+  }
+
+  if (selection?.kind === 'column') {
+    const c = plan.columns.find((x) => x.id === selection.id);
+    if (!c) return <p className={styles.muted}>That column is gone.</p>;
+    const set = (patch: { width_mm?: number; depth_mm?: number; rotation_deg?: number }) =>
+      run({ type: 'set_column', id: c.id, ...patch });
+    return (
+      <div className={styles.panel}>
+        <h2 className={styles.h2}>Column</h2>
+        <p className={styles.caption}>{COLUMN_NOTE}</p>
+        <div className={styles.grid2}>
+          <LengthField
+            label="Width"
+            mm={c.width_mm}
+            min={COLUMN_MIN_MM}
+            onCommit={(v) => set({ width_mm: v })}
+          />
+          <LengthField
+            label="Depth"
+            mm={c.depth_mm}
+            min={COLUMN_MIN_MM}
+            onCommit={(v) => set({ depth_mm: v })}
+          />
+        </div>
+        <p className={styles.caption}>
+          {`Sizes from ${COLUMN_MIN_MM} to ${COLUMN_MAX_MM.toLocaleString('en-IN')} mm, as you give them.`}
+        </p>
+        <AngleField
+          label="Turn in degrees (about the centre)"
+          help="Anticlockwise on the sheet, 0 to 359."
+          deg={c.rotation_deg ?? 0}
+          onCommit={(v) => set({ rotation_deg: ((v % 360) + 360) % 360 })}
+        />
+        <div className={styles.grid2}>
+          <LengthField
+            label="Centre across"
+            mm={c.x_mm}
+            min={-1_000_000}
+            onCommit={(v) => run({ type: 'move_column', id: c.id, x_mm: v, y_mm: c.y_mm })}
+          />
+          <LengthField
+            label="Centre down"
+            mm={c.y_mm}
+            min={-1_000_000}
+            onCommit={(v) => run({ type: 'move_column', id: c.id, x_mm: c.x_mm, y_mm: v })}
+          />
+        </div>
+        <div className={styles.field}>
+          <span>Where this size came from</span>
+          <Provenance source={c.provenance.source} />
+        </div>
+        <button
+          type="button"
+          className={styles.btn}
+          onClick={() => {
+            run({ type: 'remove_column', id: c.id });
+            onSelect(null);
+          }}
+        >
+          Delete column
+        </button>
+        <h3 className={styles.h3}>Checks</h3>
+        {findingList(c.id)}
       </div>
     );
   }
@@ -795,7 +865,63 @@ export function Inspector({
 /** The wall's angle (D-DS-105): degrees anticlockwise on screen from the sheet's left-to-right
  * line, measured from the wall's first corner. Enter or leaving the field turns the wall about
  * that corner, keeping its length. */
-function AngleField({ deg, onCommit }: { deg: number; onCommit: (v: number) => void }) {
+/** The wall type select (DS-014, D-DS-111) with a one-line note on what happened to the thickness. */
+function WallTypeField({
+  kind,
+  thickness,
+  onChange,
+}: {
+  kind: WallKind;
+  thickness: number;
+  onChange: (kind: WallKind) => void;
+}) {
+  const [note, setNote] = useState<string | null>(null);
+  return (
+    <label className={styles.field}>
+      <span>Type</span>
+      <select
+        className={styles.select}
+        value={kind}
+        onChange={(e) => {
+          const next = e.target.value as WallKind;
+          const t = wallTypeThickness({ kind, thickness_mm: thickness }, next);
+          const label = WALL_TYPES[next].label;
+          setNote(
+            t !== thickness
+              ? `Thickness set to the ${label} default, ${t.toLocaleString('en-IN')} mm.`
+              : t !== WALL_TYPES[next].default_mm
+                ? `Your thickness of ${t.toLocaleString('en-IN')} mm is kept (the ${label} default is ${WALL_TYPES[next].default_mm.toLocaleString('en-IN')} mm).`
+                : null,
+          );
+          onChange(next);
+        }}
+      >
+        {WALL_TYPE_ORDER.map((k) => (
+          <option key={k} value={k}>
+            {WALL_TYPES[k].label}
+          </option>
+        ))}
+      </select>
+      {note ? (
+        <span className={styles.caption} role="status">
+          {note}
+        </span>
+      ) : null}
+    </label>
+  );
+}
+
+function AngleField({
+  deg,
+  onCommit,
+  label = 'Angle in degrees (turns the wall about its first corner)',
+  help = '0 points right across the sheet, 90 points up the sheet; angles go anticlockwise. The length and where it came from stay the same.',
+}: {
+  deg: number;
+  onCommit: (v: number) => void;
+  label?: string;
+  help?: string;
+}) {
   const shown = Math.round(deg * 10) / 10;
   const [text, setText] = useState(String(shown));
   const [bad, setBad] = useState(false);
@@ -815,7 +941,7 @@ function AngleField({ deg, onCommit }: { deg: number; onCommit: (v: number) => v
   };
   return (
     <label className={styles.field}>
-      <span>Angle in degrees (turns the wall about its first corner)</span>
+      <span>{label}</span>
       <input
         className={`${styles.input} ${bad ? styles.inputError : ''}`}
         value={text}
@@ -825,10 +951,7 @@ function AngleField({ deg, onCommit }: { deg: number; onCommit: (v: number) => v
         onBlur={commit}
         onKeyDown={(e) => e.key === 'Enter' && commit()}
       />
-      <span className={styles.caption}>
-        0 points right across the sheet, 90 points up the sheet; angles go anticlockwise. The length
-        and where it came from stay the same.
-      </span>
+      <span className={styles.caption}>{help}</span>
       {bad ? <span className={styles.error}>Type an angle in degrees, such as 30.</span> : null}
     </label>
   );
@@ -1057,7 +1180,7 @@ function MultiPanel({
             }
           />
           <label className={styles.field}>
-            <span>Kind</span>
+            <span>Type</span>
             <select
               className={styles.select}
               value={kinds.size === 1 ? walls[0]!.kind : ''}
@@ -1067,7 +1190,7 @@ function MultiPanel({
                   walls.map((w): PlanCommand => ({
                     type: 'set_wall',
                     id: w.id,
-                    kind: e.target.value as 'exterior' | 'interior',
+                    kind: e.target.value as WallKind,
                   })),
                 )
               }
@@ -1077,8 +1200,11 @@ function MultiPanel({
                   Mixed
                 </option>
               )}
-              <option value="exterior">Outer wall</option>
-              <option value="interior">Inner wall</option>
+              {WALL_TYPE_ORDER.map((k) => (
+                <option key={k} value={k}>
+                  {WALL_TYPES[k].label}
+                </option>
+              ))}
             </select>
           </label>
           <p className={styles.caption}>{`Total length ${len(

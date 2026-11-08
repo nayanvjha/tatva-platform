@@ -50,7 +50,9 @@ describe('analysePlan: rooms from walls (D-PS-04)', () => {
     expect(an.rooms[0]!.area_mm2).toBe(12_000_000);
     expect(an.rooms[0]!.rectangle).toBe(true);
     // Net area is less than centre-line area by half of each 115 mm wall.
-    expect(an.rooms[0]!.net_area_mm2).toBeCloseTo(12_000_000 - (14_000 * 115) / 2, -2);
+    // DS-014: the true area inside the 115 mm wall faces (PS-1 subtracted half of each wall,
+    // counting the corners twice: 11,195,000).
+    expect(an.rooms[0]!.net_area_mm2).toBe((4_000 - 115) * (3_000 - 115));
   });
 
   it('splits a room with a T-junction wall drawn to the middle of a wall', () => {

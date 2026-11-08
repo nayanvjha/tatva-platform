@@ -424,8 +424,16 @@ function Quantities({
         <tbody>
           {lines.map((l) => (
             <tr key={l.id}>
-              <td title={l.formula}>{l.item}</td>
-              <td className={styles.num}>{`${l.quantity.toLocaleString('en-IN')} ${l.unit}`}</td>
+              <td title={l.formula}>
+                {l.item}
+                {/* DS-014: each area line says what it means and, where one exists, its source. */}
+                {l.definition && !l.id.startsWith('floor_') ? (
+                  <span className={styles.qtyDefinition}>{l.definition}</span>
+                ) : null}
+              </td>
+              <td className={styles.num}>
+                {l.unavailable ?? `${l.quantity.toLocaleString('en-IN')} ${l.unit}`}
+              </td>
               <td>{l.depends_on_state ? STATE_LABEL[l.depends_on_state] : 'Count'}</td>
             </tr>
           ))}

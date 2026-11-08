@@ -372,3 +372,91 @@ test.describe('Angled walls and polygon rooms (DS-013)', () => {
     });
   }
 });
+
+// DS-014 walk in a real browser (section 7): draw L, T and cross joins and a 30 degree corner,
+// look at them closely, change a wall to glass, add a column, and read the Quantities tab, at
+// 1440 by 900. Written, not run (DS-014). Same switch as above:
+//   PLAN_STUDIO_E2E=on PLAN_BEHAVIOUR=1 \
+//     DS014_SHOTS=../../../TATVA-DOCS/32-AI-DESIGN-STUDIO/IMPLEMENTATION-PROMPTS/records/DS-014 \
+//     pnpm --filter @tatva/web exec playwright test --project=plan-behaviour -g "DS-014"
+const SHOTS14 = process.env.DS014_SHOTS ?? 'test-results/ds-014';
+
+test.describe('Wall faces, joins, columns and areas (DS-014)', () => {
+  test.skip(!process.env.PLAN_BEHAVIOUR, 'set PLAN_BEHAVIOUR=1 (and PLAN_STUDIO_E2E=on) to run');
+
+  test('joins, a glass wall, a column and the area definitions at 1440 by 900', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(`${BASE}/studio/plan?fixture=blank`, { waitUntil: 'load' });
+    await expect(page.getByText('Test plan', { exact: true })).toBeVisible();
+    mkdirSync(SHOTS14, { recursive: true });
+
+    // A 6 by 4 m room: four L corners.
+    await page.keyboard.press('r');
+    await drag(page, [0, 0], [6_000, 4_000]);
+    // A wall across the middle: two T joins.
+    await page.keyboard.press('w');
+    await click(page, 3_000, 0);
+    await click(page, 3_000, 4_000);
+    await page.keyboard.press('Escape');
+    // A wall across that one: a cross at (3,000, 2,000).
+    await click(page, 0, 2_000);
+    await click(page, 6_000, 2_000);
+    await page.keyboard.press('Escape');
+    // A 30 degree corner off the room's top-right corner.
+    await click(page, 6_000, 0);
+    const next = page.getByRole('group', { name: 'Next corner' });
+    await next.getByLabel('Length').fill('2 m');
+    await next.getByLabel('Angle').fill('30');
+    await next.getByLabel('Length').press('Enter');
+    await page.keyboard.press('Escape');
+    await page.screenshot({ path: join(SHOTS14, 'joins-overview.png') });
+    // Close looks (400 per cent of the default view) at the L, T, cross and 30 degree corner.
+    for (const [name, x, y] of [
+      ['l-corner', 0, 0],
+      ['t-join', 3_000, 0],
+      ['cross', 3_000, 2_000],
+      ['corner-30', 6_000, 0],
+    ] as const) {
+      const p = await at(page, x, y);
+      await page.screenshot({
+        path: join(SHOTS14, `${name}.png`),
+        clip: { x: p.x - 60, y: p.y - 60, width: 120, height: 120 },
+        scale: 'device',
+      });
+    }
+
+    // Change the left wall to glass: the type select and its one-line note.
+    await page.keyboard.press('v');
+    await click(page, 0, 1_000);
+    await page.getByLabel('Type').selectOption('glass');
+    await expect(page.getByText(/Thickness set to the Glass default/)).toBeVisible();
+    await page.screenshot({ path: join(SHOTS14, 'glass-wall.png') });
+
+    // The Column tool refuses until a size is typed, then places one.
+    await page.keyboard.press('c');
+    await click(page, 1_500, 1_000);
+    await expect(page.getByText(/Type the column width and depth/).first()).toBeVisible();
+    const size = page.getByRole('group', { name: 'Column size' });
+    await size.getByLabel('Width').fill('300');
+    await size.getByLabel('Depth').fill('450');
+    await click(page, 1_500, 1_000);
+    const plan = await stored(page);
+    expect(plan.columns).toHaveLength(1);
+    await page.keyboard.press('v');
+    await click(page, 1_500, 1_000);
+    await expect(
+      page.getByText(
+        'Drawn only. Tatva does not size columns or beams. A structural engineer does.',
+      ),
+    ).toBeVisible();
+    await page.screenshot({ path: join(SHOTS14, 'column.png') });
+
+    // The Quantities tab: carpet area with its RERA section 2(k) source, built-up as Tatva's.
+    await page.getByRole('tab', { name: 'Quantities' }).click();
+    await expect(page.getByText(/section 2\(k\)/).first()).toBeVisible();
+    await expect(page.getByText(/Tatva definition, not a statutory term/)).toBeVisible();
+    await page.screenshot({ path: join(SHOTS14, 'quantities.png'), fullPage: true });
+  });
+});

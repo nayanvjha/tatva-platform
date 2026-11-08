@@ -41,60 +41,124 @@
  ],
  "quantities": [
   {
+   "definition": "As defined in the Real Estate (Regulation and Development) Act, 2016, section 2(k). Source: The Real Estate (Regulation and Development) Act, 2016 (No. 16 of 2016), section 2(k) and its Explanation; Gazette of India Extraordinary, Part II section 1, No. 17, 26 March 2016; https://udd.tripura.gov.in/sites/default/files/2023-10/The%20Real%20Estate%20%28Regulation%20And%20Development%20%29%20Act%2C%202016_compressed.pdf; read 8 November 2026.",
    "depends_on_state": null,
-   "formula": "Sum of room areas less half of each bounding wall",
+   "formula": "Floor inside the walls of every room except balconies, plus the area under internal walls between those rooms; external walls, balconies and their walls are left out. Columns and free wall pieces inside a room count as internal partitions (Tatva reading). No service shafts, verandahs or open terraces are modelled.",
    "id": "carpet",
-   "item": "Carpet area (inside walls, approximate)",
+   "item": "Carpet area (RERA Act 2016, section 2(k) method)",
    "quantity": 0,
+   "unavailable": "Needs a closed outer wall",
    "unit": "m²"
   },
   {
+   "definition": "The area inside the outer faces of the outer walls (each closed group of walls counted once).",
    "depends_on_state": null,
-   "formula": "Width × depth of the drawn walls",
+   "formula": "Inside the outer faces of the outer walls",
    "id": "outline",
-   "item": "Outer rectangle of the plan",
+   "item": "Plan footprint",
    "quantity": 0,
+   "unavailable": "Needs a closed outer wall",
    "unit": "m²"
   },
   {
+   "definition": null,
    "depends_on_state": null,
    "formula": "0 walls",
    "id": "ext_wall",
-   "item": "Outer wall length (centre line)",
+   "item": "External wall length (centre line)",
    "quantity": 0,
+   "unavailable": null,
    "unit": "m"
   },
   {
+   "definition": null,
    "depends_on_state": null,
    "formula": "0 walls",
    "id": "int_wall",
-   "item": "Inner wall length (centre line)",
+   "item": "Internal wall length (centre line)",
    "quantity": 0,
+   "unavailable": null,
    "unit": "m"
   },
   {
+   "definition": null,
    "depends_on_state": "estimated",
-   "formula": "(outer + inner length) × 3000 mm − openings",
+   "formula": "(external + internal length) × 3000 mm − openings",
    "id": "masonry",
    "item": "Wall face area for masonry, net of openings (one face)",
    "quantity": 0,
+   "unavailable": null,
    "unit": "m²"
   },
   {
+   "definition": null,
    "depends_on_state": null,
    "formula": "Count",
    "id": "doors",
    "item": "Doors",
    "quantity": 0,
+   "unavailable": null,
    "unit": "nos"
   },
   {
+   "definition": null,
    "depends_on_state": null,
    "formula": "Count",
    "id": "windows",
    "item": "Windows and ventilators",
    "quantity": 0,
+   "unavailable": null,
    "unit": "nos"
+  },
+  {
+   "definition": "Tatva definition, not a statutory term: the floor area of every closed room (balconies included) plus the area under all the walls around them.",
+   "depends_on_state": null,
+   "formula": "Every closed room, balconies included, plus the area under its walls",
+   "id": "built_up",
+   "item": "Built-up area",
+   "quantity": 0,
+   "unavailable": "Needs a closed outer wall",
+   "unit": "m²"
+  },
+  {
+   "definition": null,
+   "depends_on_state": null,
+   "formula": "0 walls",
+   "id": "partition_wall",
+   "item": "Partition wall length (centre line)",
+   "quantity": 0,
+   "unavailable": null,
+   "unit": "m"
+  },
+  {
+   "definition": null,
+   "depends_on_state": null,
+   "formula": "0 walls",
+   "id": "glass_wall",
+   "item": "Glass wall length (centre line)",
+   "quantity": 0,
+   "unavailable": null,
+   "unit": "m"
+  },
+  {
+   "definition": null,
+   "depends_on_state": "estimated",
+   "formula": "Both face lengths of external and internal walls, as drawn with their corners, × 3000 mm − openings on each face",
+   "id": "masonry_both",
+   "item": "Wall face area for masonry, net of openings (both faces)",
+   "quantity": 0,
+   "unavailable": null,
+   "unit": "m²"
+  },
+  {
+   "definition": null,
+   "depends_on_state": "estimated",
+   "formula": "Glass wall length × 3000 mm − openings",
+   "id": "glass_area",
+   "item": "Glass wall area, net of openings (one face)",
+   "quantity": 0,
+   "unavailable": null,
+   "unit": "m²"
   }
  ],
  "scene": {

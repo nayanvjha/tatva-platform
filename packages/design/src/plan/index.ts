@@ -20,3 +20,7 @@ export * from './layers';
 export * from './robust';
 export * from './polygon';
 export * from './snap';
+export * from './faces';
+export * from './areas';
+export * from './offset';
+export * from './columns';

@@ -13,6 +13,7 @@ import {
   type PlanWall,
   type Provenance,
 } from '@tatva/contracts';
+import { WALL_TYPES } from './india';
 
 /**
  * Plan model helpers (D-PS-05). The six provenance sources map onto the three measurement states
@@ -130,7 +131,8 @@ export function wallLevelId(plan: Pick<PlanScene, 'nodes'>, wall: PlanWall): str
 }
 
 /**
- * The plan seen from one level: only that level's nodes, walls, openings and rooms. Everything
+ * The plan seen from one level: only that level's nodes, walls, openings, rooms and (DS-014)
+ * columns. Everything
  * else is kept as it is. A single-level plan comes back as the same object, so single-level
  * results cannot differ from plan-1's.
  */
@@ -147,6 +149,7 @@ export function levelView(plan: PlanScene, levelId?: string | null): PlanScene {
     walls,
     openings: plan.openings.filter((o) => wallIds.has(o.wall_id)),
     rooms: plan.rooms.filter((r) => r.level_id === level.id),
+    columns: plan.columns.filter((c) => c.level_id === level.id),
   };
 }
 
@@ -232,9 +235,10 @@ export function planLength(valueMm: number, source: PlanSource): PlanLength {
 
 export const DEFAULT_WALL_HEIGHT_MM = 3_000;
 /** 230 mm (9 inch) brick for outer walls and 115 mm (4.5 inch) for partitions: common Indian
- * practice, a Tatva ASSUMPTION used as the default only; every wall's thickness is editable. */
-export const EXTERIOR_WALL_MM = 230;
-export const INTERIOR_WALL_MM = 115;
+ * practice, a Tatva ASSUMPTION used as the default only; every wall's thickness is editable.
+ * DS-014: the values live in `WALL_TYPES` (`india.ts`); these names stay for existing imports. */
+export const EXTERIOR_WALL_MM = WALL_TYPES.exterior.default_mm;
+export const INTERIOR_WALL_MM = WALL_TYPES.interior.default_mm;
 
 export function createBlankPlan(
   name: string,

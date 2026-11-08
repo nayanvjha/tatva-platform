@@ -1,6 +1,9 @@
 import type { PlanFinding, PlanScene, PlanStatusStep } from '@tatva/contracts';
 import { ROOM_MINIMUMS } from '../rules';
 import { analysePlan, type PlanAnalysis } from './analyse';
+import { columnOpeningClashes } from './columns';
+import { compareIds } from './robust';
+import { wallFaces } from './faces';
 import { defaultLevel, isUnscaledEstimate, levelView, planNorth } from './model';
 import {
   DOOR_SOURCE,
@@ -105,21 +108,26 @@ function validateLevel(plan: PlanScene, analysis: PlanAnalysis): PlanFinding[] {
   for (const o of analysis.openings)
     byWall.set(o.opening.wall_id, [...(byWall.get(o.opening.wall_id) ?? []), o]);
   for (const list of byWall.values()) {
-    const s = [...list].sort((a, b) => a.opening.offset_mm - b.opening.offset_mm);
-    for (let i = 0; i + 1 < s.length; i++) {
-      const a = s[i]!.opening;
-      const b = s[i + 1]!.opening;
-      if (a.offset_mm + a.width_mm / 2 > b.offset_mm - b.width_mm / 2) {
-        f({
-          rule_id: 'PL-GEO-03',
-          severity: 'error',
-          basis: 'geometric',
-          message: 'Two openings overlap on one wall.',
-          element_ids: [a.id, b.id],
-          source: null,
-        });
+    // DS-014 (DS-016 BUG-01): every overlapping pair, in (offset, id) order, so the findings do
+    // not depend on the order of the openings array (PS-1 compared neighbours only).
+    const s = [...list].sort(
+      (a, b) => a.opening.offset_mm - b.opening.offset_mm || compareIds(a.opening.id, b.opening.id),
+    );
+    for (let i = 0; i < s.length; i++)
+      for (let j = i + 1; j < s.length; j++) {
+        const a = s[i]!.opening;
+        const b = s[j]!.opening;
+        if (a.offset_mm + a.width_mm / 2 > b.offset_mm - b.width_mm / 2) {
+          f({
+            rule_id: 'PL-GEO-03',
+            severity: 'error',
+            basis: 'geometric',
+            message: 'Two openings overlap on one wall.',
+            element_ids: [a.id, b.id],
+            source: null,
+          });
+        }
       }
-    }
   }
   // PL-GEO-04: every room reachable through doors or openings from a room with an outside door.
   const passable = analysis.openings.filter((o) => o.opening.kind !== 'window' && o.wall);
@@ -193,7 +201,30 @@ function validateLevel(plan: PlanScene, analysis: PlanAnalysis): PlanFinding[] {
       });
     }
   }
-  // RM-01/02/04: room minimums (HBC 2017 7.4, reused from rules.ts).
+  // PL-GEO-06 (DS-014): a corner the face builder could not resolve; drawn as PS-1 bands.
+  for (const u of wallFaces(plan, analysis).unresolved) {
+    f({
+      rule_id: 'PL-GEO-06',
+      severity: 'info',
+      basis: 'geometric',
+      message: 'This corner could not be drawn cleanly; check the walls meeting here.',
+      element_ids: u.wall_ids,
+      source: null,
+    });
+  }
+  // PL-COL-01 (DS-014): a column over a door or window.
+  for (const clash of columnOpeningClashes(plan, analysis)) {
+    f({
+      rule_id: 'PL-COL-01',
+      severity: 'warning',
+      basis: 'geometric',
+      message: 'A column overlaps a door or window. Move the column or the opening.',
+      element_ids: [clash.column_id, clash.opening_id],
+      source: null,
+    });
+  }
+  // RM-01/02/04: room minimums (HBC 2017 7.4, reused from rules.ts). DS-014: the true floor area
+  // inside the wall faces and the least width of that outline.
   for (const g of closedRooms) {
     const rule = ROOM_MINIMUMS[g.room.type];
     if (!rule) continue;

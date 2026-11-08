@@ -8,11 +8,14 @@ import type {
   PlanUnderlay,
   PlanWall,
   RoomType,
+  WallKind,
 } from '@tatva/contracts';
 import type { Point } from '../geometry';
 import { analysePlan, interiorPoint, projectOnWall, SNAP_TOLERANCE_MM, wallGeoms } from './analyse';
+import { applyColumnCommand, type ColumnCommand } from './columns';
 import { type AnnotateCommand, applyAnnotateCommand, carryAttachedNotes } from './dimensions';
 import { PlanCommandError } from './errors';
+import { WALL_TYPES } from './india';
 import { applyLayerCommand, assertUnlocked, type LayerCommand } from './layers';
 import {
   duplicateElements,
@@ -136,7 +139,9 @@ export type PlanCommand =
   /** DS-029: show, hide, lock or unlock a layer (`layers.ts`); one undo step. */
   | LayerCommand
   /** DS-013: stretch any side of a polygon room, grow or shrink it, turn a wall (`polygon.ts`). */
-  | PolygonCommand;
+  | PolygonCommand
+  /** DS-014: add, move, resize and turn, and remove a column (`columns.ts`). */
+  | ColumnCommand;
 
 export { PlanCommandError };
 
@@ -168,6 +173,10 @@ const GEOMETRY_COMMANDS = new Set<PlanCommand['type']>([
   'move_room_edge',
   'offset_room',
   'set_wall_angle',
+  'add_column',
+  'move_column',
+  'set_column',
+  'remove_column',
 ]);
 
 const r = Math.round;
@@ -229,6 +238,20 @@ function uncovered(plan: PlanScene, a: Point, b: Point, levelId: string): [numbe
   return out.filter(([lo, hi]) => hi - lo > SNAP_TOLERANCE_MM);
 }
 
+/**
+ * The thickness a wall gets when its type changes to `kind` (D-DS-111): the new type's default if
+ * the wall still has its old type's default, else its own thickness.
+ */
+export function wallTypeThickness(
+  wall: Pick<PlanWall, 'kind' | 'thickness_mm'>,
+  kind: WallKind,
+): number {
+  if (kind === wall.kind) return wall.thickness_mm;
+  return wall.thickness_mm === WALL_TYPES[wall.kind].default_mm
+    ? WALL_TYPES[kind].default_mm
+    : wall.thickness_mm;
+}
+
 function addWall(plan: PlanScene, c: Extract<PlanCommand, { type: 'add_wall' }>): PlanScene {
   const len = Math.hypot(c.b.x - c.a.x, c.b.y - c.a.y);
   if (len < 100) throw new PlanCommandError('A wall must be at least 100 mm long.');
@@ -249,7 +272,13 @@ function addWall(plan: PlanScene, c: Extract<PlanCommand, { type: 'add_wall' }>)
       id: nextPlanId(next, 'w'),
       a: ida,
       b: idb,
-      thickness_mm: c.thickness_mm ?? (kind === 'exterior' ? EXTERIOR_WALL_MM : INTERIOR_WALL_MM),
+      thickness_mm:
+        c.thickness_mm ??
+        (kind === 'exterior'
+          ? EXTERIOR_WALL_MM
+          : kind === 'interior'
+            ? INTERIOR_WALL_MM
+            : WALL_TYPES[kind].default_mm),
       kind,
       length: provenance(c.source ?? 'user', hi - lo, {
         confidence: c.confidence ?? null,
@@ -386,8 +415,29 @@ export function cleanPlanReferences(before: PlanScene, after: PlanScene): PlanSc
   return changed ? { ...after, dimensions, annotations } : after;
 }
 
+/** The contract's coordinate range (`coord` in `plan.ts`): plus or minus 200 m. */
+const SHEET_LIMIT_MM = 200_000;
+
+/**
+ * DS-014 (DS-016 BUG-06): a command may not leave a node, room label or column outside the
+ * sheet the contract accepts, or the editor would hold a plan the API refuses on save.
+ */
+function assertOnSheet(before: PlanScene, after: PlanScene): void {
+  const off = (x: number, y: number) =>
+    !Number.isFinite(x) ||
+    !Number.isFinite(y) ||
+    Math.abs(x) > SHEET_LIMIT_MM ||
+    Math.abs(y) > SHEET_LIMIT_MM;
+  const bad =
+    (after.nodes !== before.nodes && after.nodes.some((n) => off(n.x_mm, n.y_mm))) ||
+    (after.rooms !== before.rooms && after.rooms.some((r) => off(r.anchor.x_mm, r.anchor.y_mm))) ||
+    (after.columns !== before.columns && after.columns.some((k) => off(k.x_mm, k.y_mm)));
+  if (bad) throw new PlanCommandError('That is outside the sheet.');
+}
+
 export function applyPlanCommand(plan: PlanScene, c: PlanCommand): PlanScene {
   let next = applyRaw(plan, c);
+  assertOnSheet(plan, next);
   // DS-029: nothing on a locked layer changes, whatever asked (D-DS-084). `set_layer` is how a
   // layer is unlocked, so it is never refused.
   if (c.type !== 'set_layer') assertUnlocked(plan, next);
@@ -467,17 +517,23 @@ function applyRaw(plan: PlanScene, c: PlanCommand): PlanScene {
       };
     }
     case 'set_wall': {
-      needWall(plan, c.id);
+      const old = needWall(plan, c.id);
       if (c.thickness_mm !== undefined && (c.thickness_mm < 50 || c.thickness_mm > 1000)) {
         throw new PlanCommandError('Wall thickness must be 50 to 1,000 mm.');
       }
+      // DS-014 (D-DS-111): a new type brings its default thickness only when the wall still has
+      // the old type's default; a thickness the person set is kept (the inspector says so).
+      const thickness =
+        c.thickness_mm !== undefined
+          ? r(c.thickness_mm)
+          : wallTypeThickness(old, c.kind ?? old.kind);
       return {
         ...plan,
         walls: plan.walls.map((w) =>
           w.id === c.id
             ? {
                 ...w,
-                ...(c.thickness_mm !== undefined ? { thickness_mm: r(c.thickness_mm) } : {}),
+                thickness_mm: thickness,
                 ...(c.kind ? { kind: c.kind } : {}),
               }
             : w,
@@ -708,6 +764,11 @@ function applyRaw(plan: PlanScene, c: PlanCommand): PlanScene {
       return applyAnnotateCommand(plan, c);
     case 'set_layer':
       return applyLayerCommand(plan, c);
+    case 'add_column':
+    case 'move_column':
+    case 'set_column':
+    case 'remove_column':
+      return applyColumnCommand(plan, c);
     case 'set_underlay': {
       const id = levelIdOf(plan, c.level_id);
       return {

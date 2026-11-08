@@ -1,4 +1,4 @@
-import type { RoomType } from '@tatva/contracts';
+import type { RoomType, WallKind } from '@tatva/contracts';
 import { ROOM_MINIMUMS } from '../rules';
 
 /**
@@ -170,3 +170,108 @@ export const SCENE_COLOURS = {
   wall: '#F2ECDF',
   floor: '#E9E1D2',
 } as const;
+
+/**
+ * Wall types (DS-014 sub-task 7, D-DS-111). Per type: the display name, the default thickness a new
+ * wall of that type gets, whether it is an external wall for the RERA carpet area, how the 2D
+ * drawing shows it, the 3D material and where the default came from. Every thickness is editable;
+ * the defaults are Tatva ASSUMPTIONS, never code values.
+ */
+export interface WallTypeSpec {
+  kind: WallKind;
+  label: string;
+  default_mm: number;
+  /** Counts as an external wall in the RERA carpet area (Act 2016, section 2(k)). */
+  external: boolean;
+  /** 2D drawing: `solid` is a filled band; `outline` is a thin double line (glass). */
+  line: 'solid' | 'outline';
+  fill: string;
+  stroke: string | null;
+  material: 'exterior' | 'interior' | 'partition' | 'glass';
+  basis: string;
+}
+
+export const WALL_TYPES: Record<WallKind, WallTypeSpec> = {
+  exterior: {
+    kind: 'exterior',
+    label: 'External',
+    default_mm: 230,
+    external: true,
+    line: 'solid',
+    fill: '#2B2A27',
+    stroke: null,
+    material: 'exterior',
+    basis:
+      'Tatva ASSUMPTION: 230 mm (9 inch) brick, common Indian practice; the default only (PS-1)',
+  },
+  interior: {
+    kind: 'interior',
+    label: 'Internal',
+    default_mm: 115,
+    external: false,
+    line: 'solid',
+    fill: '#2B2A27',
+    stroke: null,
+    material: 'interior',
+    basis:
+      'Tatva ASSUMPTION: 115 mm (4.5 inch) half-brick, common Indian practice; the default only (PS-1)',
+  },
+  partition: {
+    kind: 'partition',
+    label: 'Partition',
+    default_mm: 75,
+    external: false,
+    line: 'solid',
+    fill: '#5C5A54',
+    stroke: null,
+    material: 'partition',
+    basis:
+      'Tatva ASSUMPTION (D-DS-111): 75 mm, because board-and-stud or panel partitions are usually thinner than a half-brick wall',
+  },
+  glass: {
+    kind: 'glass',
+    label: 'Glass',
+    default_mm: 50,
+    external: false,
+    line: 'outline',
+    fill: '#9EC3DA',
+    stroke: '#4E7FA3',
+    material: 'glass',
+    basis:
+      'Tatva ASSUMPTION (D-DS-111): 50 mm, the least wall thickness the plan allows, for a framed glass wall; real frames vary',
+  },
+};
+
+/** The display order of wall types in the inspector. */
+export const WALL_TYPE_ORDER: readonly WallKind[] = ['exterior', 'interior', 'partition', 'glass'];
+
+/**
+ * Room types that are not part of an apartment's net usable floor area for the RERA carpet area:
+ * the Act excludes the exclusive balcony or verandah area and the exclusive open terrace area
+ * (section 2(k)). The plan has one such type, `balcony`; there is no verandah, terrace or service
+ * shaft type, so none is modelled.
+ */
+export const CARPET_EXCLUDED_ROOM_TYPES: readonly RoomType[] = ['balcony'];
+
+/**
+ * The RERA carpet area source (DS-014 sub-task 12). Read from the Gazette of India copy hosted by
+ * the Government of Tripura (DS-017 source S6), because the India Code copy did not load on
+ * 8 Nov 2026 (DS-017 source S7: HTTP 504).
+ */
+export const RERA_CARPET_SOURCE = {
+  act: 'The Real Estate (Regulation and Development) Act, 2016 (No. 16 of 2016)',
+  clause: 'section 2(k) and its Explanation',
+  url: 'https://udd.tripura.gov.in/sites/default/files/2023-10/The%20Real%20Estate%20%28Regulation%20And%20Development%20%29%20Act%2C%202016_compressed.pdf',
+  gazette: 'Gazette of India Extraordinary, Part II section 1, No. 17, 26 March 2016',
+  read_on: '8 November 2026',
+  /** A paraphrase, not the statute's words. */
+  summary:
+    'Net usable floor area of an apartment, including the area under its internal partition walls, excluding the area under external walls, service shafts, the exclusive balcony or verandah area and the exclusive open terrace area.',
+} as const;
+
+export const RERA_CARPET_CITATION = `${RERA_CARPET_SOURCE.act}, ${RERA_CARPET_SOURCE.clause}; ${RERA_CARPET_SOURCE.gazette}; ${RERA_CARPET_SOURCE.url}; read ${RERA_CARPET_SOURCE.read_on}`;
+
+/** Built-up area (DS-014 sub-task 13, D-DS-112): neither the RERA Act nor the national rows of
+ * DS-017 define it, so this is Tatva's own definition. */
+export const BUILT_UP_DEFINITION =
+  'Tatva definition, not a statutory term: the floor area of every closed room (balconies included) plus the area under all the walls around them.';

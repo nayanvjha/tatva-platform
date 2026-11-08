@@ -566,6 +566,39 @@ function planAtLimits() {
   };
 }
 
+describe('DS-014 wall kinds and columns (0.59.0)', () => {
+  it('accepts the four wall kinds in plan-2 and only exterior and interior in plan-1', () => {
+    for (const kind of ['exterior', 'interior', 'partition', 'glass']) {
+      const p = v2();
+      expect(PlanScene.safeParse({ ...p, walls: [{ ...p.walls[0], kind }] }).success).toBe(true);
+    }
+    expect(
+      PlanScene.safeParse({ ...v2(), walls: [{ ...v2().walls[0], kind: 'curtain' }] }).success,
+    ).toBe(false);
+    expect(
+      PlanSceneV1.safeParse({ ...v1, walls: [{ ...v1.walls[0], kind: 'partition' }] }).success,
+    ).toBe(false);
+  });
+
+  it('takes an optional column rotation, so documents written before 0.59.0 parse unchanged', () => {
+    const p = v2();
+    const parsed = PlanScene.parse(p);
+    expect(parsed.columns[0]!.rotation_deg).toBeUndefined();
+    expect(parsed).toEqual(p);
+    const turned = PlanScene.parse({ ...p, columns: [{ ...p.columns[0], rotation_deg: 30 }] });
+    expect(turned.columns[0]!.rotation_deg).toBe(30);
+    fails((x) => ({ ...x, columns: [{ ...x.columns[0], rotation_deg: 360 }] }), /360|less than/);
+    fails((x) => ({ ...x, columns: [{ ...x.columns[0], width_mm: 99 }] }), /100|greater/);
+    // An empty columns list is still required in plan-2 and absent in plan-1.
+    expect(PlanScene.parse({ ...p, columns: [] }).columns).toEqual([]);
+    expect(PlanSceneV1.safeParse(v1).success).toBe(true);
+  });
+
+  it('includes column ids in the duplicate-id check', () => {
+    fails((x) => ({ ...x, columns: [{ ...x.columns[0], id: 'w1' }] }), /Duplicate id w1/);
+  });
+});
+
 describe('size at the plan-2 limits (DS-006 sub-task 16)', () => {
   it('parses, and its JSON size is recorded', () => {
     const plan = planAtLimits();
