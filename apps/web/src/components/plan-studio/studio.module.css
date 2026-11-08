@@ -1342,5 +1342,106 @@
 .menuItem:hover,
 .menuItem:focus-visible {
   background: var(--tv-surface-selected);
+}
+
+.menuItem:focus-visible {
+  outline: var(--tv-border-width-focus) solid var(--tv-focus-ring);
+  outline-offset: calc(var(--tv-border-width-focus) * -1);
+}
+
+/* ---------- DS-030: accessibility and touch ---------- */
+
+/* Skip link: off screen until it has focus. */
+.skipLink {
+  position: absolute;
+  left: var(--tv-space-8);
+  top: var(--tv-space-8);
+  z-index: var(--tv-z-toast);
+  padding: var(--tv-space-8) var(--tv-space-12);
+  border-radius: var(--tv-radius-ctl);
+  background: var(--tv-surface-card);
+  color: var(--tv-text-primary);
+  box-shadow: var(--tv-shadow-lift);
+  transform: translateY(-200%);
+}
+
+.skipLink:focus,
+.skipLink:focus-visible {
+  transform: none;
+  outline: var(--tv-border-width-focus) solid var(--tv-focus-ring);
+  outline-offset: var(--tv-border-focus-offset);
+}
+
+/* One visible focus style for every control in the studio (2.4.7). */
+.app :where(button, a, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: var(--tv-border-width-focus) solid var(--tv-focus-ring);
+  outline-offset: var(--tv-border-focus-offset);
+  box-shadow: 0 0 0 calc(var(--tv-border-width-focus) * 2) var(--tv-focus-halo);
+}
+
+.app .svg:focus-visible {
   outline: none;
+  box-shadow: none;
+}
+
+.nameInput:focus-visible {
+  outline: var(--tv-border-width-focus) solid var(--tv-focus-ring);
+}
+
+.tabPanel {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* Target size (2.5.8): at least 24 by 24 CSS pixels. */
+.tab {
+  min-height: var(--tv-space-24);
+}
+
+/* Meaning not by colour alone (1.4.1): outlines and dashes as well as fills. */
+.roomSelected {
+  stroke: var(--tv-border-selected);
+  stroke-width: 3;
+  vector-effect: non-scaling-stroke;
+}
+
+.roomWarn {
+  stroke: var(--tv-color-warn);
+  stroke-width: 2;
+  stroke-dasharray: 6 4;
+  vector-effect: non-scaling-stroke;
+}
+
+.wallSelected {
+  stroke: var(--tv-border-selected);
+  stroke-width: 3;
+  vector-effect: non-scaling-stroke;
+}
+
+.wallEstimated {
+  stroke: var(--tv-color-ink-1);
+  stroke-width: 1;
+  stroke-dasharray: 4 3;
+  vector-effect: non-scaling-stroke;
+}
+
+.wallExtracted {
+  stroke: var(--tv-color-ink-1);
+  stroke-width: 1;
+  stroke-dasharray: 2 2;
+  vector-effect: non-scaling-stroke;
+}
+
+.openingSelected {
+  stroke-width: 4;
+}
+
+/* Fingers get larger hit areas on doors, windows and dimension lines (2.5.8). */
+@media (pointer: coarse) {
+  .openingHit,
+  .dimHit {
+    stroke-width: 24;
+  }
 }

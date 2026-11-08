@@ -11,6 +11,7 @@ import {
   wallBands,
 } from '@tatva/design';
 import { memo, useEffect, useMemo } from 'react';
+import { elementDomId, openingLabel, roomLabel, wallLabel } from '../a11y/names';
 import { area, len, type Units } from '../format';
 import styles from '../studio.module.css';
 
@@ -47,7 +48,7 @@ export const Backdrop = memo(function Backdrop({
   const major = minor * 10;
   const box = { x: view.x, y: view.y, width: view.w, height: view.h };
   return (
-    <>
+    <g aria-hidden="true">
       <rect className={styles.paper} {...box} />
       <defs>
         <pattern id={`${id}-minor`} patternUnits="userSpaceOnUse" width={minor} height={minor}>
@@ -67,7 +68,7 @@ export const Backdrop = memo(function Backdrop({
       </defs>
       <rect {...box} fill={`url(#${id}-minor)`} />
       <rect {...box} fill={`url(#${id}-major)`} />
-    </>
+    </g>
   );
 });
 
@@ -81,6 +82,8 @@ export interface StaticLayerProps {
   selectedWalls: ReadonlySet<string>;
   selectedOpenings: ReadonlySet<string>;
   fontMm: number;
+  /** Prefix for element ids, so the canvas can point `aria-activedescendant` at them (DS-030). */
+  idPrefix?: string;
 }
 
 /** Underlay, plot, rooms, walls and openings: independent of the view. */
@@ -93,6 +96,7 @@ const PlanShapes = memo(function PlanShapes({
   selectedRooms,
   selectedWalls,
   selectedOpenings,
+  idPrefix = 'plan',
 }: Omit<StaticLayerProps, 'fontMm'>) {
   useEffect(() => {
     canvasRenderCounts.shapes++;
@@ -137,6 +141,9 @@ const PlanShapes = memo(function PlanShapes({
         r.polygon && show.rooms ? (
           <polygon
             key={r.room.id}
+            id={elementDomId(idPrefix, 'room', r.room.id)}
+            role="graphics-symbol"
+            aria-label={roomLabel(analysis, r, units)}
             {...(hit.rooms ? { 'data-kind': 'room', 'data-id': r.room.id } : {})}
             className={`${styles.room} ${selectedRooms.has(r.room.id) ? styles.roomSelected : warnRooms.has(r.room.id) ? styles.roomWarn : ''} ${hit.rooms ? '' : styles.noHit}`}
             points={r.polygon.map((p) => `${p.x},${p.y}`).join(' ')}
@@ -152,9 +159,18 @@ const PlanShapes = memo(function PlanShapes({
             : w.length.source === 'ai_estimate'
               ? styles.wallEstimated
               : styles.wall;
+        // DS-030: the first piece carries the wall's name; the rest are hidden from screen readers.
+        const label = wallLabel(plan, analysis, w.id, units);
         return b.pieces.map((piece, i) => (
           <polygon
             key={`${w.id}-${i}`}
+            {...(i === 0
+              ? {
+                  id: elementDomId(idPrefix, 'wall', w.id),
+                  role: 'graphics-symbol',
+                  'aria-label': label,
+                }
+              : { 'aria-hidden': true })}
             {...(hit.walls ? { 'data-kind': 'wall', 'data-id': w.id } : {})}
             className={`${styles.wall} ${cls} ${hit.walls ? '' : styles.noHit}`}
             points={piece.map((p) => `${p.x},${p.y}`).join(' ')}
@@ -226,8 +242,18 @@ const PlanShapes = memo(function PlanShapes({
         }
         return (
           <g key={o.opening.id} className={hit.openings ? undefined : styles.noHit}>
-            {shape}
-            <line className={styles.openingHit} x1={a.x} y1={a.y} x2={c.x} y2={c.y} {...common}>
+            <g aria-hidden="true">{shape}</g>
+            <line
+              className={styles.openingHit}
+              id={elementDomId(idPrefix, 'opening', o.opening.id)}
+              role="graphics-symbol"
+              aria-label={openingLabel(plan, analysis, o.opening.id, units)}
+              x1={a.x}
+              y1={a.y}
+              x2={c.x}
+              y2={c.y}
+              {...common}
+            >
               <title>{`${o.opening.kind} ${len(o.opening.width_mm, units)}`}</title>
             </line>
           </g>
@@ -271,7 +297,7 @@ const RoomLabels = memo(function RoomLabels({
           Math.min(fontMm, (roomW * 0.9) / Math.max(4, r.room.name.length * 0.55)),
         );
         return (
-          <g key={`l-${r.room.id}`}>
+          <g key={`l-${r.room.id}`} aria-hidden="true">
             <text
               className={styles.label}
               x={p.x}

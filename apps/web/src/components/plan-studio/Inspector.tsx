@@ -28,24 +28,16 @@ import {
 } from '@tatva/design';
 import type { RoomSizePrefs } from './prefs';
 import { useState } from 'react';
-import { area, len, lenBoth, SOURCE_HELP, SOURCE_LABEL, type Units } from './format';
+import {
+  area,
+  len,
+  lenBoth,
+  ROOM_TYPE_LABEL,
+  SOURCE_HELP,
+  SOURCE_LABEL,
+  type Units,
+} from './format';
 import styles from './studio.module.css';
-
-const ROOM_TYPE_LABEL: Record<RoomType, string> = {
-  living: 'Living room',
-  bedroom: 'Bedroom',
-  master_bedroom: 'Master bedroom',
-  kids_bedroom: "Children's bedroom",
-  kitchen: 'Kitchen',
-  dining: 'Dining',
-  bathroom: 'Bathroom',
-  balcony: 'Balcony',
-  study: 'Study',
-  pooja: 'Pooja',
-  foyer: 'Foyer',
-  utility: 'Utility',
-  other: 'Other (passage, store)',
-};
 
 /** A length field that accepts mm, cm, m, ft and in ("3.6 m", "11 ft 10 in") and applies on Enter
  * or when it loses focus. */

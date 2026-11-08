@@ -18,7 +18,7 @@ import {
   singleItem,
 } from '@tatva/design';
 import { Check, Lock } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { type KeyboardEvent, useId, useMemo, useState } from 'react';
 import { STATE_LABEL, STEP_LABEL, type Units } from './format';
 import { LayersPanel } from './LayersPanel';
 import { addVersion, deleteVersion, listVersions, type StoredVersion } from './store';
@@ -69,31 +69,59 @@ export function LeftPanel({
 }) {
   const errors = findings.filter((f) => f.severity === 'error').length;
   const warnings = findings.filter((f) => f.severity === 'warning').length;
+  // DS-030: the tabs pattern (WAI-ARIA): one tab stop, arrow keys, Home and End move between tabs.
+  const base = useId();
+  const tabId = (t: LeftTab) => `${base}-tab-${t}`;
+  const panelId = `${base}-panel`;
+  const onTabKey = (e: KeyboardEvent<HTMLButtonElement>) => {
+    const i = TABS.findIndex((t) => t.id === tab);
+    const next =
+      e.key === 'ArrowRight' || e.key === 'ArrowDown'
+        ? (i + 1) % TABS.length
+        : e.key === 'ArrowLeft' || e.key === 'ArrowUp'
+          ? (i - 1 + TABS.length) % TABS.length
+          : e.key === 'Home'
+            ? 0
+            : e.key === 'End'
+              ? TABS.length - 1
+              : -1;
+    if (next < 0) return;
+    e.preventDefault();
+    const t = TABS[next]!.id;
+    onTab(t);
+    requestAnimationFrame(() => document.getElementById(tabId(t))?.focus());
+  };
   return (
     <>
       <div className={styles.tabs} role="tablist" aria-label="Plan tools">
         {TABS.map((t) => (
           <button
             key={t.id}
+            id={tabId(t.id)}
             type="button"
             role="tab"
             aria-selected={tab === t.id}
+            aria-controls={panelId}
+            tabIndex={tab === t.id ? 0 : -1}
             className={`${styles.tab} ${tab === t.id ? styles.tabActive : ''}`}
             onClick={() => onTab(t.id)}
+            onKeyDown={onTabKey}
           >
             {t.label}
             {t.id === 'checks' && errors + warnings ? ` (${errors + warnings})` : ''}
           </button>
         ))}
       </div>
-      {tab === 'assistant' ? <Assistant plan={plan} selection={selection} run={run} /> : null}
-      {tab === 'checks' ? (
-        <Checks findings={findings} plan={plan} analysis={analysis} onSelect={onSelect} />
-      ) : null}
-      {tab === 'status' ? <Status ladder={ladder} /> : null}
-      {tab === 'quantities' ? <Quantities plan={plan} analysis={analysis} units={units} /> : null}
-      {tab === 'versions' ? <Versions planId={planId} plan={plan} onRestore={onRestore} /> : null}
-      {tab === 'layers' ? <LayersPanel plan={plan} run={run} /> : null}
+      <div id={panelId} role="tabpanel" aria-labelledby={tabId(tab)} className={styles.tabPanel}>
+        {tab === 'assistant' ? <Assistant plan={plan} selection={selection} run={run} /> : null}
+        {tab === 'checks' ? (
+          <Checks findings={findings} plan={plan} analysis={analysis} onSelect={onSelect} />
+        ) : null}
+        {tab === 'status' ? <Status ladder={ladder} /> : null}
+        {tab === 'quantities' ? <Quantities plan={plan} analysis={analysis} units={units} /> : null}
+        {tab === 'versions' ? <Versions planId={planId} plan={plan} onRestore={onRestore} /> : null}
+        {tab === 'layers' ? <LayersPanel plan={plan} run={run} /> : null}
+      </div>
     </>
   );
 }

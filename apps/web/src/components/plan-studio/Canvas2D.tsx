@@ -120,6 +120,8 @@ export interface CanvasProps {
   pendingNote?: Pt | null;
   /** Open the context menu at a screen point, for a plan point (DS-029). */
   onContextMenu?: (m: { clientX: number; clientY: number; at: Pt }) => void;
+  /** The canvas element's id, for the skip link (DS-030). */
+  domId?: string;
 }
 
 const NO_ROOM_SIZES: RoomSizes = { all: false, rooms: {} };
@@ -211,6 +213,8 @@ export function Canvas2D(props: CanvasProps) {
   const underlay = levelUnderlay(plan);
   const svg = useRef<SVGSVGElement>(null);
   const patternId = `grid${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
+  // DS-030: element ids for `aria-activedescendant`.
+  const idPrefix = `${patternId}-el`;
   const [view, setView] = useState<View>({ x: -2_000, y: -2_000, w: 16_000, h: 12_000 });
   const [cursor, setCursor] = useState<Pt | null>(null);
   const [chain, setChain] = useState<Pt | null>(null);
@@ -1208,6 +1212,7 @@ export function Canvas2D(props: CanvasProps) {
   return (
     <svg
       ref={svg}
+      id={props.domId}
       className={styles.svg}
       viewBox={`${view.x} ${view.y} ${view.w} ${view.h}`}
       role="application"
@@ -1232,6 +1237,7 @@ export function Canvas2D(props: CanvasProps) {
         selectedWalls={selectedWalls}
         selectedOpenings={selectedOpenings}
         fontMm={fontMm}
+        idPrefix={idPrefix}
       />
       <AnnotationLayer
         plan={plan}
@@ -1242,28 +1248,30 @@ export function Canvas2D(props: CanvasProps) {
         selectedNotes={selectedNotes}
         roomSizes={props.roomSizes ?? NO_ROOM_SIZES}
       />
-      <ActiveLayer
-        plan={plan}
-        analysis={analysis}
-        tool={tool}
-        units={units}
-        selectedWall={single?.kind === 'wall' ? single.id : null}
-        draft={draft}
-        marquee={marquee}
-        preview={preview}
-        guides={guides}
-        live={live}
-        chain={chain}
-        cursor={cursor}
-        dragStart={dragStart}
-        measure={measure}
-        dimPts={dimPts}
-        chainOffset={chainOffset}
-        pendingNote={props.pendingNote ?? null}
-        detected={props.detected}
-        fontMm={fontMm}
-        sw={sw}
-      />
+      <g aria-hidden="true">
+        <ActiveLayer
+          plan={plan}
+          analysis={analysis}
+          tool={tool}
+          units={units}
+          selectedWall={single?.kind === 'wall' ? single.id : null}
+          draft={draft}
+          marquee={marquee}
+          preview={preview}
+          guides={guides}
+          live={live}
+          chain={chain}
+          cursor={cursor}
+          dragStart={dragStart}
+          measure={measure}
+          dimPts={dimPts}
+          chainOffset={chainOffset}
+          pendingNote={props.pendingNote ?? null}
+          detected={props.detected}
+          fontMm={fontMm}
+          sw={sw}
+        />
+      </g>
     </svg>
   );
 }

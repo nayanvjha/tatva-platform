@@ -163,6 +163,11 @@ export function Editor({
   const [noteDraft, setNoteDraft] = useState<NoteDraft | null>(null);
   const [menu, setMenu] = useState<{ x: number; y: number; at: Pt } | null>(null);
   const inspectorId = useId();
+  // DS-030: the skip link, the drawers and their toggles.
+  const canvasId = useId();
+  const leftId = useId();
+  const leftToggle = useRef<HTMLButtonElement>(null);
+  const rightToggle = useRef<HTMLButtonElement>(null);
   const [roomSizes, setRoomSizesState] = useState<RoomSizePrefs>(() => readRoomSizes(planId));
   const setRoomSizes = useCallback(
     (next: RoomSizePrefs) => {
@@ -653,6 +658,33 @@ export function Editor({
     }
   };
 
+  /** Below 1,024 px the side panels are drawers (D-PS-02). */
+  const drawerMode = () => {
+    try {
+      return window.matchMedia('(max-width: 64rem)').matches;
+    } catch {
+      return false;
+    }
+  };
+  /** Opening a drawer moves focus into it; closing it returns focus to its toggle (DS-030). */
+  const toggleDrawer = (side: 'left' | 'right') => {
+    const open = side === 'left' ? leftOpen : rightOpen;
+    (side === 'left' ? setLeftOpen : setRightOpen)(!open);
+    if (!open)
+      requestAnimationFrame(() =>
+        document.getElementById(side === 'left' ? leftId : inspectorId)?.focus(),
+      );
+  };
+  /** Escape inside an open drawer closes it and returns focus to its toggle. */
+  const drawerKey = (e: React.KeyboardEvent, side: 'left' | 'right') => {
+    if (e.key !== 'Escape' || !drawerMode()) return;
+    const el = e.target instanceof Element ? e.target : null;
+    if (el?.closest('input, textarea, select, dialog, [role="menu"]')) return;
+    e.stopPropagation();
+    (side === 'left' ? setLeftOpen : setRightOpen)(false);
+    (side === 'left' ? leftToggle : rightToggle).current?.focus();
+  };
+
   const view2d = view === '2d';
   const has3d = !view2d;
   const unavailableButton = (label: string, title: string, body: string) => (
@@ -668,6 +700,17 @@ export function Editor({
 
   return (
     <div className={styles.app}>
+      <a
+        className={styles.skipLink}
+        href={`#${canvasId}`}
+        onClick={(e) => {
+          e.preventDefault();
+          if (view !== '2d') setView('2d');
+          requestAnimationFrame(() => document.getElementById(canvasId)?.focus());
+        }}
+      >
+        Skip to the plan
+      </a>
       <header className={styles.topbar}>
         <button type="button" className={styles.btnGhost} onClick={onExit}>
           <ArrowLeft size={16} aria-hidden="true" /> Plans
@@ -782,18 +825,24 @@ export function Editor({
           Export
         </button>
         <button
+          ref={leftToggle}
           type="button"
           className={`${styles.iconBtn} ${styles.drawerToggle}`}
-          aria-label="Show tools panel"
-          onClick={() => setLeftOpen((x) => !x)}
+          aria-label="Assistant and checks panel"
+          aria-expanded={leftOpen}
+          aria-controls={leftId}
+          onClick={() => toggleDrawer('left')}
         >
           <PanelLeft size={16} aria-hidden="true" />
         </button>
         <button
+          ref={rightToggle}
           type="button"
           className={`${styles.iconBtn} ${styles.drawerToggle}`}
-          aria-label="Show inspector"
-          onClick={() => setRightOpen((x) => !x)}
+          aria-label="Inspector panel"
+          aria-expanded={rightOpen}
+          aria-controls={inspectorId}
+          onClick={() => toggleDrawer('right')}
         >
           <PanelRight size={16} aria-hidden="true" />
         </button>
@@ -801,8 +850,11 @@ export function Editor({
 
       <div className={styles.body}>
         <aside
+          id={leftId}
+          tabIndex={-1}
           className={`${styles.left} ${leftOpen ? '' : styles.drawerClosed}`}
           aria-label="Assistant and checks"
+          onKeyDown={(e) => drawerKey(e, 'left')}
         >
           <LeftPanel
             tab={leftTab}
@@ -830,6 +882,7 @@ export function Editor({
         <main className={styles.canvasWrap} aria-label="Plan">
           {view2d ? (
             <Canvas2D
+              domId={canvasId}
               plan={plan}
               analysis={analysis}
               findings={findings}
@@ -951,7 +1004,7 @@ export function Editor({
               </p>
             ) : null}
           </div>
-          <div className={styles.north} aria-label="Orientation">
+          <div className={styles.north}>
             {plan.facing ? `Entrance (top) faces ${plan.facing}` : 'Orientation not given'}
           </div>
         </main>
@@ -961,6 +1014,7 @@ export function Editor({
           tabIndex={-1}
           className={`${styles.right} ${rightOpen ? '' : styles.drawerClosed}`}
           aria-label="Inspector"
+          onKeyDown={(e) => drawerKey(e, 'right')}
         >
           <Inspector
             plan={plan}
@@ -1103,8 +1157,14 @@ export function Editor({
             onChange={(e) => setCalibText(e.target.value)}
             placeholder="3600, 3.6 m or 11 ft 10 in"
             aria-label="Real length"
+            aria-invalid={calibError ? true : undefined}
+            aria-describedby={calibError ? `${canvasId}-calib-error` : undefined}
           />
-          {calibError ? <p className={styles.error}>{calibError}</p> : null}
+          {calibError ? (
+            <p id={`${canvasId}-calib-error`} className={styles.error}>
+              {calibError}
+            </p>
+          ) : null}
           <div className={styles.row}>
             <button type="submit" className={styles.btnPrimary}>
               Set scale
