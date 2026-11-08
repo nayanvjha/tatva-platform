@@ -638,6 +638,80 @@ describe('plan-2 (DS-006)', () => {
     expect(plan.scene.columns).toEqual([]);
   });
 
+  // DS-015: floors and stairs. A ground floor box, the first floor copied from it, and a straight
+  // stair with its opening cut in the first floor by the engine.
+  const withStair = (): PlanScene => {
+    let p = applyPlanCommand(createBlankPlan('Two floors'), {
+      type: 'add_rect_room',
+      x_mm: 0,
+      y_mm: 0,
+      w_mm: 8_000,
+      h_mm: 6_000,
+      name: 'Living',
+      room_type: 'living',
+    });
+    p = applyPlanCommand(p, {
+      type: 'add_level',
+      name: 'First floor',
+      height_mm: 3_000,
+      copy_from: 'l1',
+      copy: 'all',
+    });
+    return applyPlanCommand(p, {
+      type: 'add_stair',
+      from_level_id: 'l1',
+      x_mm: 1_000,
+      y_mm: 5_500,
+      width_mm: 1_000,
+      going_mm: 250,
+    });
+  };
+
+  it('19. saves a two-level plan with a stair; findings carry level_id; PL-VOID-01 absent (DS-015)', async () => {
+    const scene = withStair();
+    const res = await create(scene);
+    expect(res.status).toBe(201);
+    const plan = PlanDetail.parse(res.body);
+    expect(plan.scene.stairs).toHaveLength(1);
+    expect(plan.scene.voids).toHaveLength(1);
+    expect(plan.findings.some((f) => f.rule_id === 'PL-VOID-01')).toBe(false);
+    expect(plan.findings.length).toBeGreaterThan(0);
+    expect(plan.findings.every((f) => typeof f.level_id === 'string')).toBe(true);
+    // 16 risers in one straight flight: over the cited 12, a warning with its source.
+    const flight = plan.findings.find((f) => f.rule_id === 'PL-STAIR-05')!;
+    expect(flight).toMatchObject({ severity: 'warning', basis: 'regulation', level_id: 'l1' });
+    expect(flight.source).toContain('Model Building Bye-Laws 2016');
+  });
+
+  it('20. without the opening above, the server reports PL-VOID-01 (DS-015)', async () => {
+    const scene = { ...withStair(), voids: [] };
+    const plan = PlanDetail.parse((await create(scene).expect(201)).body);
+    const f = plan.findings.find((x) => x.rule_id === 'PL-VOID-01');
+    expect(f).toMatchObject({ severity: 'error', level_id: 'l2' });
+    expect(plan.status).not.toBe('geometry_validated');
+  });
+
+  it('21. a stair width marked site_verified without a review is downgraded to sensor (DS-015)', async () => {
+    const scene = withStair();
+    const claimed: PlanScene = {
+      ...scene,
+      stairs: scene.stairs.map((s) => ({
+        ...s,
+        width: { value_mm: s.width.value_mm, provenance: provenance('site_verified', 1_000) },
+      })),
+    };
+    const plan = PlanDetail.parse((await create(claimed).expect(201)).body);
+    expect(plan.scene.stairs[0]!.width.provenance.source).toBe('sensor');
+  });
+
+  it('22. a dangling stair or void level fails the contract with 400 (DS-015)', async () => {
+    const scene = withStair();
+    const bad = { ...scene, voids: scene.voids.map((v) => ({ ...v, level_id: 'l1' })) };
+    expect((await create(bad)).status).toBe(400);
+    const gone = { ...scene, stairs: scene.stairs.map((s) => ({ ...s, to_level_id: 'l9' })) };
+    expect((await create(gone)).status).toBe(400);
+  });
+
   it('14. a stored row that parses as neither version is a 500 that leaks no scene content', async () => {
     const plan = PlanDetail.parse((await create(room()).expect(201)).body);
     await h.db.sql`
