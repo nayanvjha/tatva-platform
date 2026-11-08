@@ -27,6 +27,8 @@ export default fixture({
       bath3: 3_240_000,
       bed4: 18_000_000,
     },
+    // DS-014 (D-DS-113): room minimums read the true width inside the wall faces, so a narrow-room
+    // warning bounded by a 115 mm wall clears (the same change as the DS-006 golden outputs).
     findings: [
       'PL-DOOR-01',
       'PL-DOOR-01',
@@ -38,8 +40,6 @@ export default fixture({
       'RM-01',
       'RM-01',
       'RM-02',
-      'RM-04',
-      'RM-04',
     ],
   },
 });

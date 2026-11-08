@@ -17,6 +17,8 @@ export default fixture({
     rooms: 3,
     faces: 3,
     areas: { room1: 9_000_000, room2: 315_000, room3: 8_685_000 },
-    findings: ['PL-GEO-04'],
+    // DS-014 (D-DS-115): the face builder cannot draw these near-coincident joins cleanly, so it
+    // falls back to PS-1's square bands for them and says so with info findings PL-GEO-06.
+    findings: ['PL-GEO-04', 'PL-GEO-06', 'PL-GEO-06'],
   },
 });

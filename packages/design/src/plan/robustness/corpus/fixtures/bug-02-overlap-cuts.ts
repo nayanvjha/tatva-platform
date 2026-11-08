@@ -12,9 +12,13 @@ export default fixture({
   }),
   expected: {
     rooms: 1,
-    faces: 1,
+    // Pinned on the fix (DS-014): the room and the 450 mm² triangle the second wall closes off
+    // against the top and right walls (the room's 8,999,550 mm² already excludes it).
+    faces: 2,
     areas: { room1: 8_999_550 },
-    findings: ['PL-GEO-02', 'PL-GEO-04'],
+    // DS-014 (D-DS-115): the face builder cannot draw these near-coincident joins cleanly, so it
+    // falls back to PS-1's square bands for them and says so with info findings PL-GEO-06.
+    findings: ['PL-GEO-02', 'PL-GEO-04', 'PL-GEO-06', 'PL-GEO-06'],
   },
   knownBug: 'BUG-02',
 });

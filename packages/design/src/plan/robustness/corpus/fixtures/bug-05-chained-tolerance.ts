@@ -20,9 +20,13 @@ export default fixture({
   }),
   expected: {
     rooms: 1,
-    faces: null,
-    areas: {},
-    findings: ['PL-GEO-04'],
+    // Pinned on the fix (DS-014): the room, the sliver beside w7 (2,101 mm²), a 3 mm² sliver where
+    // w5 and w7 meet, the box east of w6 and the triangle under the X.
+    faces: 5,
+    areas: { room1: 8_098_769 },
+    // DS-014 (D-DS-115): the face builder cannot draw these near-coincident joins cleanly, so it
+    // falls back to PS-1's square bands for them and says so with info findings PL-GEO-06.
+    findings: ['PL-GEO-04', 'PL-GEO-06', 'PL-GEO-06', 'PL-GEO-06', 'PL-GEO-06'],
   },
   knownBug: 'BUG-05',
 });

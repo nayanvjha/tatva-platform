@@ -27,7 +27,28 @@ export type KnownBugId = keyof typeof KNOWN_BUGS;
 const STRICT = process.env.PLAN_KNOWN_BUGS === 'strict';
 
 /** A test that fails because of a listed bug (see the note above). */
+/**
+ * Bugs DS-014 fixed (D-DS-117, regression tests in `ds016-bugs.test.ts`): their tests run as
+ * ordinary tests and must pass; any bug not listed here stays an expected failure.
+ * BUG-04: its corpus counterexample passes since the BUG-02 and BUG-05 piece split (the faces no
+ * longer change when the plan moves). Faces of a few mm² can still exist where walls lie within
+ * millimetres of each other (the BUG-05 plan keeps a 3 mm² one); a long fuzz hunt has not been
+ * re-run, so a property-level BUG-04 failure may still turn up.
+ */
+export const FIXED_BUGS: ReadonlySet<KnownBugId> = new Set<KnownBugId>([
+  'BUG-01',
+  'BUG-02',
+  'BUG-03',
+  'BUG-04',
+  'BUG-05',
+  'BUG-06',
+]);
+
 export function itKnownBug(bug: KnownBugId, name: string, fn: () => void, timeout?: number): void {
+  if (FIXED_BUGS.has(bug)) {
+    it(`${name} [${bug} fixed in DS-014]`, fn, timeout);
+    return;
+  }
   const title = `${name} [known ${bug}: ${KNOWN_BUGS[bug]}; see records/DS-016/bugs-for-DS-014.md]`;
   (STRICT ? it : it.fails)(title, fn, timeout);
 }
