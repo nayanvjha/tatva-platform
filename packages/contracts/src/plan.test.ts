@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
   CreatePlan,
+  PLAN_DUPLEX_KITCHEN_MESSAGE,
+  PLAN_FLOOR_LIMIT_MESSAGE,
+  PLAN_MAX_FLOORS,
+  PlanBrief,
+  PlanScoreComponent,
+  PlanScoreReason,
   PLAN_SCHEMA,
   PLAN_SCHEMA_V1,
   type PlanAnnotation,
@@ -838,5 +844,139 @@ describe('DS-019 generator v2 fields (0.63.0)', () => {
         problems: ['Layout C (side corridor) did not fit this plot with every room reachable.'],
       }).success,
     ).toBe(true);
+  });
+});
+
+describe('DS-021 multi-floor brief (0.64.0)', () => {
+  const base = {
+    home: 'independent_house',
+    plot_width_mm: 9_000,
+    plot_depth_mm: 15_000,
+    facing: null,
+    bedrooms: 4,
+    bathrooms: 4,
+    kitchen: 'closed',
+    extras: [],
+    priorities: [],
+    vastu: false,
+    budget: 'unknown',
+  } as const;
+  const floor = (bedrooms: number, bathrooms: number, kitchen: 'closed' | 'open' | 'none') => ({
+    bedrooms,
+    bathrooms,
+    kitchen,
+    extras: [],
+  });
+  const ok = (b: object) => PlanBrief.safeParse(b).success;
+  const messages = (b: object) => {
+    const r = PlanBrief.safeParse(b);
+    return r.success ? [] : r.error.issues.map((i) => i.message);
+  };
+
+  it('a brief without floors keeps its PS-1 shape and meaning', () => {
+    expect(ok(base)).toBe(true);
+    expect(PlanBrief.parse(base)).toEqual(base);
+    expect(ok({ ...base, stair: 'internal' })).toBe(false);
+    expect(ok({ ...base, kind: 'duplex' })).toBe(false);
+    expect(ok({ ...base, kind: 'single' })).toBe(true);
+  });
+
+  it('accepts a G+1 with two kitchens, a G+2, and a duplex with one kitchen', () => {
+    const gPlus1 = {
+      ...base,
+      kind: 'g_plus',
+      stair: 'either',
+      floors: [floor(2, 2, 'closed'), floor(2, 2, 'open')],
+    };
+    expect(ok(gPlus1)).toBe(true);
+    expect(ok({ ...gPlus1, floors: [...gPlus1.floors, floor(1, 1, 'none')] })).toBe(true);
+    expect(
+      ok({
+        ...base,
+        kind: 'duplex',
+        stair: 'internal',
+        floors: [floor(1, 1, 'closed'), floor(2, 2, 'none')],
+      }),
+    ).toBe(true);
+    // kind absent with two floors reads as a G+1.
+    expect(ok({ ...base, floors: [floor(2, 2, 'closed'), floor(2, 1, 'none')] })).toBe(true);
+  });
+
+  it('refuses four floors with the plain message', () => {
+    const four = {
+      ...base,
+      floors: [
+        floor(1, 1, 'closed'),
+        floor(1, 1, 'none'),
+        floor(1, 1, 'none'),
+        floor(1, 1, 'none'),
+      ],
+    };
+    expect(ok(four)).toBe(false);
+    expect(messages(four)).toContain(PLAN_FLOOR_LIMIT_MESSAGE);
+    expect(PLAN_MAX_FLOORS).toBe(3);
+  });
+
+  it('a duplex needs exactly two floors, one kitchen and an internal stair', () => {
+    const two = { ...base, kind: 'duplex', floors: [floor(1, 1, 'closed'), floor(2, 2, 'open')] };
+    expect(messages(two)).toContain(PLAN_DUPLEX_KITCHEN_MESSAGE);
+    expect(ok({ ...two, floors: [floor(1, 1, 'none'), floor(2, 2, 'none')] })).toBe(false);
+    expect(
+      ok({ ...two, floors: [floor(1, 1, 'closed'), floor(1, 1, 'none'), floor(1, 1, 'none')] }),
+    ).toBe(false);
+    expect(
+      ok({ ...two, stair: 'external', floors: [floor(1, 1, 'closed'), floor(2, 2, 'none')] }),
+    ).toBe(false);
+  });
+
+  it('a G+1 needs a ground-floor kitchen, a bedroom and a bathroom somewhere', () => {
+    expect(
+      ok({ ...base, kind: 'g_plus', floors: [floor(1, 1, 'none'), floor(2, 2, 'closed')] }),
+    ).toBe(false);
+    expect(
+      ok({ ...base, kind: 'g_plus', floors: [floor(0, 1, 'closed'), floor(0, 1, 'none')] }),
+    ).toBe(false);
+    expect(
+      ok({ ...base, kind: 'g_plus', floors: [floor(1, 0, 'closed'), floor(1, 0, 'none')] }),
+    ).toBe(false);
+    expect(ok({ ...base, kind: 'g_plus', floors: [floor(2, 2, 'closed')] })).toBe(false);
+  });
+
+  it('per-floor limits follow the brief: up to 4 bedrooms and bathrooms, 6 extras, a short label', () => {
+    const f = floor(2, 2, 'closed');
+    expect(ok({ ...base, floors: [{ ...f, bedrooms: 5 }, floor(1, 1, 'none')] })).toBe(false);
+    expect(ok({ ...base, floors: [{ ...f, label: 'Parents' }, floor(1, 1, 'none')] })).toBe(true);
+    expect(ok({ ...base, floors: [{ ...f, label: 'x'.repeat(41) }, floor(1, 1, 'none')] })).toBe(
+      false,
+    );
+    expect(ok({ ...base, floors: [{ ...f, living: false }, floor(1, 1, 'none')] })).toBe(false);
+    expect(ok({ ...base, floors: [f, { ...floor(1, 1, 'none'), living: true }] })).toBe(true);
+    expect(ok({ ...base, floors: [{ ...f, extras: ['gym'] }, floor(1, 1, 'none')] })).toBe(false);
+  });
+
+  it('variants carry whole-home components and info reasons', () => {
+    expect(
+      PlanScoreComponent.safeParse({
+        key: 'wet_stacking',
+        label: 'Wet rooms stacked',
+        value: 80,
+        weight: 15,
+      }).success,
+    ).toBe(true);
+    expect(
+      PlanScoreComponent.safeParse({ key: 'stair_position', label: 'x', value: 80, weight: 10 })
+        .success,
+    ).toBe(true);
+    expect(
+      PlanScoreComponent.safeParse({ key: 'floor_circulation', label: 'x', value: 80, weight: 5 })
+        .success,
+    ).toBe(true);
+    expect(
+      PlanScoreReason.safeParse({
+        tone: 'info',
+        text: 'Walls above are not checked for structure.',
+      }).success,
+    ).toBe(true);
+    expect(PlanScoreReason.safeParse({ tone: 'maybe', text: 'x' }).success).toBe(false);
   });
 });
