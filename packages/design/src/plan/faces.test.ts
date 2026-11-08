@@ -387,46 +387,51 @@ function starPlan(stars: number, spokes: number): PlanScene {
   return planFrom(segs);
 }
 
-describe('performance (DS-014 sub-task 19, section 11)', () => {
-  it('analyse, checks and faces for the 100-wall angled plan', () => {
-    const p = angledHundredPlan();
-    const ms = median(() => {
-      const an = analysePlan(p);
-      validatePlan(p, an);
-      wallFaces(p, an);
+// Wall-clock budgets run on demand only (`PLAN_PERF=1`, as `robustness/limits.perf.test.ts`),
+// not in the full check, where a loaded 8 GB laptop slows them past any fixed budget (D-DS-152).
+describe.runIf(process.env.PLAN_PERF === '1')(
+  'performance (DS-014 sub-task 19, section 11)',
+  () => {
+    it('analyse, checks and faces for the 100-wall angled plan', () => {
+      const p = angledHundredPlan();
+      const ms = median(() => {
+        const an = analysePlan(p);
+        validatePlan(p, an);
+        wallFaces(p, an);
+      });
+      // Budget 16 ms median on a quiet machine (measured figure in the record); this guard is
+      // generous because the laptop runs many suites at once.
+      // eslint-disable-next-line no-console -- the measured figure goes into the record
+      console.info(`DS-014 analyse + validate + faces, 100 walls: median ${ms.toFixed(2)} ms`);
+      expect(ms).toBeLessThan(400);
     });
-    // Budget 16 ms median on a quiet machine (measured figure in the record); this guard is
-    // generous because the laptop runs many suites at once.
-    // eslint-disable-next-line no-console -- the measured figure goes into the record
-    console.info(`DS-014 analyse + validate + faces, 100 walls: median ${ms.toFixed(2)} ms`);
-    expect(ms).toBeLessThan(400);
-  });
 
-  it(
-    'builds faces for 400 walls in stars of 40 pieces well inside a second',
-    { timeout: 120_000 },
-    () => {
-      const p = starPlan(20, 20);
-      expect(p.walls).toHaveLength(400);
+    it(
+      'builds faces for 400 walls in stars of 40 pieces well inside a second',
+      { timeout: 120_000 },
+      () => {
+        const p = starPlan(20, 20);
+        expect(p.walls).toHaveLength(400);
+        const an = analysePlan(p);
+        const s = performance.now();
+        const set = wallFaces(p, an);
+        const ms = performance.now() - s;
+        // eslint-disable-next-line no-console -- the measured figure goes into the record
+        console.info(`DS-014 faces, 400 walls in 20 stars: ${ms.toFixed(1)} ms`);
+        expect(set.faces.length).toBeGreaterThanOrEqual(800);
+        expect(ms).toBeLessThan(5_000);
+      },
+    );
+
+    it('builds faces for 400 walls all crossing each other', { timeout: 120_000 }, () => {
+      const p = allCrossingPlan(400);
       const an = analysePlan(p);
       const s = performance.now();
-      const set = wallFaces(p, an);
+      wallFaces(p, an);
       const ms = performance.now() - s;
       // eslint-disable-next-line no-console -- the measured figure goes into the record
-      console.info(`DS-014 faces, 400 walls in 20 stars: ${ms.toFixed(1)} ms`);
-      expect(set.faces.length).toBeGreaterThanOrEqual(800);
-      expect(ms).toBeLessThan(5_000);
-    },
-  );
-
-  it('builds faces for 400 walls all crossing each other', { timeout: 120_000 }, () => {
-    const p = allCrossingPlan(400);
-    const an = analysePlan(p);
-    const s = performance.now();
-    wallFaces(p, an);
-    const ms = performance.now() - s;
-    // eslint-disable-next-line no-console -- the measured figure goes into the record
-    console.info(`DS-014 faces, 400 walls all crossing: ${ms.toFixed(1)} ms`);
-    expect(ms).toBeLessThan(10_000);
-  });
-});
+      console.info(`DS-014 faces, 400 walls all crossing: ${ms.toFixed(1)} ms`);
+      expect(ms).toBeLessThan(10_000);
+    });
+  },
+);

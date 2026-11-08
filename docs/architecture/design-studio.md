@@ -218,6 +218,18 @@ Every area line in the Quantities tab carries its definition; a line that cannot
 - **Wizard.** An independent house gets a Floors step after Home (one floor, G+1, duplex; G+2 behind "More floors"; stair inside, outside or either) and a per-floor room picker; flats keep their five steps. Layout cards show one thumbnail per floor, the whole-home score, the stacking reason, the notes and the ground-floor Vastu line. Opening a layout opens the editor on the ground floor with DS-015's floor bar.
 - **Not yet.** Projections and balconies outside the ground floor's footprint, structure, L-turn stairs, plots that are not rectangles, terraces and roofs, whole-house 3D (DS-038), kitchen and bathroom fit-out (DS-052).
 
+## 2.7j Bill of quantities (DS-056)
+
+- **What it is.** `planBoq(scene, { generated_at, plan_id, version, units, analyses })` in `packages/design/src/plan/boq.ts` turns a plan into a room-wise bill of quantities (`PlanBoq`, `boq-1`, `packages/contracts/src/plan-boq.ts`). Pure: no clock, no I/O. `planQuantities` (the whole-plan list) is unchanged; the BOQ is a second view beside it.
+- **No rates.** No price, rate, amount, currency or wastage field exists in the shapes, and they are strict, so a contract test refuses such keys (D-AID-09; SD-12 is RECOMMENDED, not decided; D-DS-074: AI never sets a rate). Every BOQ carries the fixed disclaimer: "Quantities only, from the plan as drawn. No rates or prices. Lines resting on estimated lengths must be measured before ordering. Wastage is not included."
+- **Room categories and formulas.** Per closed room, grouped by floor: flooring (floor area inside the wall faces, DS-014, less columns, free wall pieces and floor openings), skirting (inside face perimeter less door and open passage widths), wall finish (inside face perimeter times the floor's clear height less every opening on the room's faces; an interior wall gives one face to each room), ceiling (flat ceiling assumed, equal to the floor area, D-DS-191), doors, windows and ventilators by type (one line per size and swing or sill, counted in the room on the swing side, D-DS-190; a window with a sill of 1,800 mm or more is a ventilator, D-DS-194), electrical points (not modelled in plans yet, so no lines and a note) and furniture (count per catalogue or template reference when placements exist). The wording follows the room designer's `quantities()`; a test shows both agree within 0.01 on a one-room plan.
+- **Whole-home lines.** Carpet area (RERA Act 2016 section 2(k) method, with DS-014's citation in the notes) and built-up area (Tatva definition) summed over floors, external wall face area, internal wall length, masonry face area net of openings, and the door, passage, window and ventilator schedule totals (D-DS-198).
+- **Measurement state.** Each line has `depends_on_state` (the weakest state of the walls, height and openings it uses, via `weakestState` and `stateOfSource`), `source_counts` (how many of those lengths come from each `PlanSource`) and `caution`, set when any length is `ai_estimate` or `extracted`, shown as "Rests on estimated lengths: measure before ordering" (D-DS-196).
+- **Units.** `QuotationUnit` words (`sq_m`, `running_m`, `nos`; `sq_ft` and `running_ft` in feet) so a later hand-off to a professional's quotation, where the professional enters rates, loses nothing. Two decimals, rounded once from millimetres; feet from millimetres, never from a rounded figure (D-DS-192). The web view shows both units.
+- **Rooms that cannot be measured.** A room whose walls do not close is listed as "Rooms not closed" with its reason and no lines, never a zero area; an engine fault in one room lists it under "Could not measure" and the rest of the BOQ is returned. A plan with no walls says "Draw or generate a plan first." and its CSV is the header row only.
+- **CSV.** `boqCsv(boq)`: UTF-8, no byte order mark (D-DS-193), RFC 4180 quoting, CRLF, header `Level, Room, Category, Item, Quantity, Unit, Formula, Measurement state, Caution`; a cell starting with `=`, `+`, `-`, `@`, tab or carriage return is prefixed with a single quote. Rooms sort by floor, then name, then id, and lines by category, so the same plan gives the same bytes.
+- **Where it runs.** API: `GET /api/v1/plans/:id/boq` (JSON) and `GET /api/v1/plans/:id/boq.csv` (`text/csv; charset=utf-8`, `attachment; filename="<title>-v<n>-boq.csv"`), both owner only, `?version=n` and `?units=metric|imperial`, computed from the stored version with the version's save time as `generated_at` (D-DS-197). Web: the Quantities tab's "By room" view (`BoqView.tsx`) and Export's "BOQ (CSV)" and "BOQ sheet (print)" (A4, browser print, `boq-print.ts`), computed on the device. "Get prices" is shown as unavailable until DS-058.
+
 ## 2.8 Switches
 
 | Switch | Where | Default |
@@ -252,6 +264,7 @@ The public `/studio/*` and the console `/studio` do not collide, because the web
 | `POST /api/v1/plans/generate` | exists |
 | `GET`, `PUT`, `DELETE /api/v1/plans/:id` | exist |
 | `GET /api/v1/plans/ai/status` (session) | exists (DS-042: the four Studio AI capabilities, each off with its reason) |
+| `GET /api/v1/plans/:id/boq`, `GET /api/v1/plans/:id/boq.csv` | exist (DS-056) |
 | `/api/v1/home-projects` | proposed by DS-009 |
 | `/api/v1/plans/:id/versions` | proposed by DS-011 |
 | `/api/v1/plans/:id/sources` | proposed by DS-012 |

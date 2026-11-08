@@ -3,22 +3,28 @@ import {
   Controller,
   Delete,
   Get,
+  Header,
   HttpCode,
   Param,
   ParseUUIDPipe,
   Post,
   Put,
+  Query,
+  Res,
 } from '@nestjs/common';
 import {
   CreatePlan,
   GeneratePlanRequest,
+  PlanBoqQuery,
   SavePlan,
+  type PlanBoq,
   type GeneratePlanResult,
   type PlanDetail,
   type PlanAiStatus,
   type PlanList,
   type PlanStatus,
 } from '@tatva/contracts';
+import type { Response } from 'express';
 import { Access } from '../../common/access/access.decorator';
 import { CurrentUser, type UserActor } from '../../common/access/current-user.decorator';
 import { ApiError } from '../../common/errors/api-error';
@@ -104,6 +110,33 @@ export class PlansController {
   @Access(READ)
   get(@CurrentUser() actor: UserActor, @Param('id', uuid) id: string): Promise<PlanDetail> {
     return this.plans.get(actor, id);
+  }
+
+  /** DS-056: the bill of quantities of the current version (or `?version=n`), no rates. Owner
+   * only (TODO(DS-059): shared roles). Declared with `:id` reads; no other `:id/...` route clashes. */
+  @Get(':id/boq')
+  @Access(READ)
+  async boq(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Query(new ZodPipe(PlanBoqQuery)) query: PlanBoqQuery,
+  ): Promise<PlanBoq> {
+    return (await this.plans.boq(actor, id, query)).boq;
+  }
+
+  /** DS-056: the same as CSV, as a download (`units` picks metric or imperial). */
+  @Get(':id/boq.csv')
+  @Access(READ)
+  @Header('Content-Type', 'text/csv; charset=utf-8')
+  async boqCsv(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Query(new ZodPipe(PlanBoqQuery)) query: PlanBoqQuery,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<string> {
+    const { csv, filename } = await this.plans.boqCsv(actor, id, query);
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    return csv;
   }
 
   @Put(':id')
