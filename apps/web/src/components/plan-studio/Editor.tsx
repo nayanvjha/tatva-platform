@@ -215,6 +215,8 @@ export function Editor({
   const [sheetOpen, setSheetOpen] = useState(false);
   // Shift+F10 or the Menu key: the canvas opens the menu at the selection (DS-029).
   const [menuKey, setMenuKey] = useState(0);
+  // DS-018: the Site layer (plot, roads, envelope) is shown unless the person hides it.
+  const [showSite, setShowSite] = useState(true);
   const [snapBack, setSnapBackState] = useState(() => readFlag(SNAP_BACK_KEY));
   // DS-029: the measure tool's points, and automatic room sizes (on this device, D-DS-085).
   const [measurePts, setMeasurePts] = useState<Pt[]>([]);
@@ -1182,6 +1184,7 @@ export function Editor({
               detected={shownDetected}
               fitKey={fitKey}
               snapBack={snapBack}
+              showSite={showSite}
               onSelect={(s) => {
                 setSelection(s);
                 setPart(null);
@@ -1354,6 +1357,8 @@ export function Editor({
             onSnapBack={setSnapBack}
             roomSizes={roomSizes}
             onRoomSizes={setRoomSizes}
+            showSite={showSite}
+            onShowSite={setShowSite}
           />
         </aside>
       </div>

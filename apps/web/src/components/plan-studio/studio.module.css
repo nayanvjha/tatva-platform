@@ -1716,3 +1716,79 @@
   font-size: var(--tv-type-small-size);
   box-shadow: var(--tv-shadow-soft);
 }
+
+/* DS-018: plot setup and the Site layer. The screening notice is body text, not a tooltip. */
+.notice {
+  margin: 0;
+  padding: var(--tv-space-8) var(--tv-space-12);
+  border-radius: var(--tv-radius-field);
+  border-left: var(--tv-border-width-indicator) solid var(--tv-color-warn);
+  background: var(--tv-status-warning-bg);
+  color: var(--tv-status-warning-text);
+  font-size: var(--tv-type-small-size);
+}
+
+.siteDrawing {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  background: var(--tv-bg-subtle);
+  border-radius: var(--tv-radius-img);
+}
+
+.siteEdgeRow {
+  display: grid;
+  gap: var(--tv-space-8);
+  padding: var(--tv-space-8) 0;
+  border-bottom: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+}
+
+.sitePlot {
+  fill: none;
+  stroke: var(--tv-color-olive);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+
+.siteEnvelope {
+  fill: var(--tv-color-brand-subtle);
+  fill-opacity: 0.35;
+  stroke: var(--tv-color-brand);
+  stroke-width: 1.5;
+  stroke-dasharray: 6 4;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+
+.siteEdge {
+  stroke: var(--tv-color-olive);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+
+/* Roads: thicker and dotted as well as coloured (meaning not by colour alone). */
+.siteRoad {
+  stroke: var(--tv-color-ink-1);
+  stroke-width: 5;
+  stroke-dasharray: 2 3;
+  vector-effect: non-scaling-stroke;
+}
+
+.siteEdgeActive {
+  stroke: var(--tv-color-brand);
+}
+
+.siteEdgeHit {
+  cursor: pointer;
+}
+
+.siteLabel {
+  fill: var(--tv-text-secondary);
+  font-family: var(--tv-font-family-text);
+  pointer-events: none;
+}
+
+.siteSetback {
+  fill: var(--tv-color-brand);
+  font-family: var(--tv-font-family-text);
+  pointer-events: none;
+}

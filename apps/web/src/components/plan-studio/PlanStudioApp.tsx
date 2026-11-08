@@ -3,6 +3,7 @@
 import type { PlanScene } from '@tatva/contracts';
 import {
   applyPlanCommand,
+  applyPlanCommands,
   createBlankPlan,
   normalisePlanProvenance,
   parseLength,
@@ -24,6 +25,8 @@ import {
   type StoredPlanMeta,
   storageAvailable,
 } from './store';
+import { siteSetupCommands } from './SitePanel';
+import { SiteSetup } from './SiteSetup';
 import styles from './studio.module.css';
 import { ACCEPT, loadPlanFile, UNCALIBRATED_MM_PER_PX } from './upload';
 
@@ -311,6 +314,19 @@ function BlankStart({ onDone }: { onDone: (scene: PlanScene) => void }) {
   const [w, setW] = useState('9 m');
   const [d, setD] = useState('12 m');
   const [error, setError] = useState<string | null>(null);
+  // DS-018: an independent house can start from its plot shape, roads and rules.
+  const [siteOpen, setSiteOpen] = useState(false);
+  if (siteOpen)
+    return (
+      <SiteSetup
+        units="metric"
+        onCancel={() => setSiteOpen(false)}
+        onDone={(r) => {
+          const blank = createBlankPlan(name.trim() || 'My home');
+          onDone(applyPlanCommands(blank, siteSetupCommands(blank, r)));
+        }}
+      />
+    );
   return (
     <form
       className={styles.field}
@@ -350,9 +366,14 @@ function BlankStart({ onDone }: { onDone: (scene: PlanScene) => void }) {
         </label>
       </div>
       {error ? <p className={styles.error}>{error}</p> : null}
-      <button type="submit" className={styles.btnPrimary}>
-        Start drawing
-      </button>
+      <div className={styles.row}>
+        <button type="submit" className={styles.btnPrimary}>
+          Start drawing
+        </button>
+        <button type="button" className={styles.btn} onClick={() => setSiteOpen(true)}>
+          Set up the plot shape, roads and rules first
+        </button>
+      </div>
     </form>
   );
 }
