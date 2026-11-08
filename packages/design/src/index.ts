@@ -16,6 +16,24 @@ export * from './brief';
 export * from './tools';
 export * from './guard';
 export * from './export-dxf';
+// DS-062: the shared DXF writer and layer standard (for DS-063 and DS-064 callers).
+export {
+  DXF_LAYER_STANDARD,
+  DXF_LINETYPES,
+  standardLayers,
+  type DxfLayerDef,
+  type DxfLayerName,
+  type DxfLinetypeDef,
+} from './dxf/layers';
+export {
+  DxfWriter,
+  dxfDocument,
+  dimension as dxfDimension,
+  blockName as dxfBlockName,
+  type DxfBlock,
+  type DxfDocumentInput,
+} from './dxf/writer';
+export { furnitureBlocks, furnitureBlockName, type DxfFurnitureItem } from './dxf/furniture';
 export * from './export-gltf';
 export * from './benchmark/index';
 export * from './plan';

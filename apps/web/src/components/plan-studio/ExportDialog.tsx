@@ -1,7 +1,7 @@
 'use client';
 
 import type { PlanScene, PlanStatusStep } from '@tatva/contracts';
-import { planDxf, planLevel, planSvg } from '@tatva/design';
+import { PLAN_DXF_LAYERS, planDxfByLevel, planLevel, planSvg } from '@tatva/design';
 import { useState } from 'react';
 import { download, safeFileName, STEP_LABEL } from './format';
 import { Modal } from './Modal';
@@ -9,9 +9,24 @@ import styles from './studio.module.css';
 
 /**
  * Exports (spec §4 S27). Every file is made in the browser from the same plan: SVG and PNG
- * drawings, a DXF for CAD tools (layers WALLS, OPENINGS, ROOMS, TEXT; millimetres), the plan as
- * JSON, a print sheet the browser can save as PDF, and the current 3D view as a picture.
+ * drawings, DXF for CAD tools (DS-062: the shared layer standard, one file per floor,
+ * millimetres), the plan as JSON, a print sheet the browser can save as PDF, and the current 3D
+ * view as a picture.
  */
+
+/** "WALLS, OPENINGS, ... and STAIRS": the plan DXF layers, from the engine's list. */
+export const DXF_LAYER_CAPTION = `Millimetres. Layers ${PLAN_DXF_LAYERS.slice(0, -1).join(', ')} and ${PLAN_DXF_LAYERS[PLAN_DXF_LAYERS.length - 1]}. Opens in AutoCAD and most CAD tools.`;
+
+export const DXF_ERROR =
+  'This plan could not be turned into DXF. Save it and try again, or download the plan file.';
+export const EMPTY_FLOOR_CAPTION = 'Empty floor: the file holds only notes';
+
+/** The DXF status line: how many files, and any walls that could not be drawn. */
+export function dxfStatus(files: number, skipped: number): string {
+  const head = files === 1 ? 'DXF downloaded.' : `${files} DXF files downloaded, one per floor.`;
+  if (!skipped) return head;
+  return `${head} ${skipped} ${skipped === 1 ? 'wall' : 'walls'} could not be drawn.`;
+}
 export function ExportDialog({
   open,
   onClose,
@@ -36,6 +51,29 @@ export function ExportDialog({
   const base = safeFileName(multi ? `${plan.name} ${level.name}` : plan.name);
   const fileBase = safeFileName(plan.name);
   const svg = () => planSvg(plan, { title: true, status: STEP_LABEL[status], levelId: level.id });
+  const levelHasWalls = (id: string) =>
+    plan.walls.some((w) => plan.nodes.find((n) => n.id === w.a)?.level_id === id);
+
+  /** DS-062: every floor's DXF (`only`: one floor), downloaded in turn. */
+  const dxf = (only?: string) => {
+    try {
+      const files = planDxfByLevel(plan, { status: STEP_LABEL[status] }).filter(
+        (f) => !only || f.level_id === only,
+      );
+      for (const f of files) {
+        const name = multi ? `${fileBase}-${safeFileName(f.level_name)}` : fileBase;
+        download(`${name}.dxf`, 'application/dxf', f.dxf);
+      }
+      setMsg(
+        dxfStatus(
+          files.length,
+          files.reduce((n, f) => n + f.skipped, 0),
+        ),
+      );
+    } catch {
+      setMsg(DXF_ERROR);
+    }
+  };
 
   const png = async () => {
     setMsg('Drawing the picture');
@@ -100,7 +138,7 @@ export function ExportDialog({
       </p>
       {multi ? (
         <p className={styles.muted} role="note">
-          {`The PDF, DXF, PNG and SVG show the ${level.name} only (the floor on screen). The plan file holds every floor. One drawing with all floors comes later.`}
+          {`The PDF, PNG and SVG show the ${level.name} only (the floor on screen). The DXF gives one file per floor. The plan file holds every floor.`}
         </p>
       ) : null}
       <div className={styles.grid2}>
@@ -111,18 +149,16 @@ export function ExportDialog({
             Save as PDF.
           </span>
         </button>
-        <button
-          type="button"
-          className={styles.card}
-          onClick={() => {
-            download(`${base}.dxf`, 'application/dxf', planDxf(plan, level.id));
-            setMsg('DXF downloaded.');
-          }}
-        >
-          <span className={styles.cardTitle}>DXF for CAD</span>
+        <button type="button" className={styles.card} onClick={() => dxf()}>
+          <span className={styles.cardTitle}>
+            {multi ? `DXF for CAD, ${plan.levels.length} files` : 'DXF for CAD'}
+          </span>
           <span className={styles.caption}>
-            Millimetres. Layers WALLS, OPENINGS, ROOMS and TEXT. Opens in AutoCAD and most CAD
-            tools.
+            {multi
+              ? `One file per floor. ${DXF_LAYER_CAPTION}`
+              : levelHasWalls(level.id)
+                ? DXF_LAYER_CAPTION
+                : `${EMPTY_FLOOR_CAPTION}. ${DXF_LAYER_CAPTION}`}
           </span>
         </button>
         <button type="button" className={styles.card} onClick={() => void png()}>
@@ -172,6 +208,22 @@ export function ExportDialog({
           </span>
         </button>
       </div>
+      {multi ? (
+        <div className={styles.list} aria-label="DXF by floor">
+          {[...plan.levels]
+            .sort((a, b) => a.order - b.order)
+            .map((l) => (
+              <div key={l.id} className={styles.row}>
+                <button type="button" className={styles.btn} onClick={() => dxf(l.id)}>
+                  {`DXF: ${l.name}`}
+                </button>
+                {levelHasWalls(l.id) ? null : (
+                  <span className={styles.caption}>{EMPTY_FLOOR_CAPTION}</span>
+                )}
+              </div>
+            ))}
+        </div>
+      ) : null}
       {msg ? (
         <p className={styles.muted} role="status">
           {msg}
@@ -181,7 +233,8 @@ export function ExportDialog({
         Concept drawings: not for construction until professionally reviewed and site verified.
       </p>
       <p className={styles.caption}>
-        Dimensions and notes are not in exports yet. They are saved with the plan and in the plan
+        The DXF holds wall and room dimensions and your own dimensions and notes. The PDF, PNG and
+        SVG do not show your dimensions and notes yet; they are saved with the plan and in the plan
         file.
       </p>
     </Modal>

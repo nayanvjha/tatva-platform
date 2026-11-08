@@ -12,6 +12,7 @@ import {
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { PlanThumb } from './BriefWizard';
+import { DXF_LAYER_CAPTION, ExportDialog } from './ExportDialog';
 import { roomLabel } from './a11y/names';
 import { planOutline } from './a11y/outline';
 import { PlanOutline } from './PlanOutline';
@@ -428,5 +429,39 @@ describe('wall types, columns and area definitions (DS-014)', () => {
     expect(html).toContain('Floor area inside the walls');
     expect(html).toContain('less the columns standing in the room');
     expect(html).not.toContain('approximate');
+  });
+});
+
+describe('Export dialog DXF card (DS-062)', () => {
+  it('lists the shared layer standard, not the retired TEXT layer', () => {
+    expect(DXF_LAYER_CAPTION).toBe(
+      'Millimetres. Layers WALLS, OPENINGS, STRUCTURE, FURNITURE, DIMS, NOTES, ROOMS and STAIRS. Opens in AutoCAD and most CAD tools.',
+    );
+    const plan = applyPlanCommand(createBlankPlan('Flat'), {
+      type: 'add_rect_room',
+      x_mm: 0,
+      y_mm: 0,
+      w_mm: 4_000,
+      h_mm: 3_000,
+      name: 'Bedroom',
+      room_type: 'bedroom',
+    });
+    const html = renderToStaticMarkup(
+      <ExportDialog open onClose={() => {}} plan={plan} status="user_edited" has3d={false} />,
+    );
+    expect(html).toContain('DXF for CAD');
+    expect(html).toContain('ROOMS and STAIRS');
+    expect(html).not.toContain('TEXT.');
+    // An empty plan still offers its file and says what it holds.
+    const empty = renderToStaticMarkup(
+      <ExportDialog
+        open
+        onClose={() => {}}
+        plan={createBlankPlan('Empty')}
+        status="user_edited"
+        has3d={false}
+      />,
+    );
+    expect(empty).toContain('Empty floor: the file holds only notes');
   });
 });
