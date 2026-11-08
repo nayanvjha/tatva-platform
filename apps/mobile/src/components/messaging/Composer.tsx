@@ -24,6 +24,23 @@ export function takeComposerFocus(conversationId: string): boolean {
 }
 
 /**
+ * PR-1 (PR-02 "Ask for changes", D-PR1-41): text to start the composer with, taken once by M-02 when it is
+ * in front, with the focus. The reader's own draft stays after it.
+ */
+const textFor = new Map<string, string>();
+
+export function requestComposerText(conversationId: string, text: string): void {
+  textFor.set(conversationId, text);
+  focusFor.add(conversationId);
+}
+
+export function takeComposerText(conversationId: string): string | null {
+  const text = textFor.get(conversationId) ?? null;
+  textFor.delete(conversationId);
+  return text;
+}
+
+/**
  * The composer (kit `textarea`, 51.5): one row of an optional leading button (the Amendment A
  * menu, "Tools" or "More actions", D-NG-21), the field and Send (44 by 44).
  * No attach, camera, emoji or voice. The field grows from one line to six; Send is the button

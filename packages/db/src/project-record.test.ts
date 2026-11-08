@@ -1,0 +1,457 @@
+import { randomUUID } from 'node:crypto';
+import { computeTotals, estimateLineAmount } from '@tatva/contracts';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { seed } from './migrator';
+import * as schema from './schema';
+import { createTempDatabase } from './testing/temp-database';
+
+/**
+ * Migrations 0040 and 0041 and seed 032: the project record (Track A, Project Record Part 1, PR1.1;
+ * D-PR1-03, D-PR1-04, D-PR1-05, D-PR1-07, D-PR1-08, D-PR1-13, D-PR1-20, D-PR1-21).
+ */
+type Temp = Awaited<ReturnType<typeof createTempDatabase>>;
+let temp: Temp;
+
+beforeAll(async () => {
+  temp = await createTempDatabase();
+});
+afterAll(async () => {
+  await temp?.drop();
+});
+
+let n = 0;
+async function member(): Promise<string> {
+  n += 1;
+  const [u] = await temp.sql<{ id: string }[]>`
+    INSERT INTO users (phone, name, status) VALUES (${`+9190410${String(n).padStart(5, '0')}`}, 'Neha Jain', 'active')
+    RETURNING id`;
+  return u!.id;
+}
+
+async function professional(): Promise<{ id: string; userId: string }> {
+  const userId = await member();
+  const [category] = await temp.sql<
+    { id: string }[]
+  >`SELECT id FROM categories WHERE slug = 'painters'`;
+  const [p] = await temp.sql<{ id: string }[]>`
+    INSERT INTO professionals (user_id, slug, display_name, primary_category_id)
+    VALUES (${userId}, ${`ankit-pr1-${n}`}, 'Ankit Sharma', ${category!.id}) RETURNING id`;
+  return { id: p!.id, userId };
+}
+
+interface Pair {
+  conversationId: string;
+  homeownerId: string;
+  pro: { id: string; userId: string };
+}
+
+async function pair(): Promise<Pair> {
+  const homeownerId = await member();
+  const pro = await professional();
+  const [c] = await temp.sql<{ id: string }[]>`
+    INSERT INTO conversations (homeowner_user_id, professional_id, status, first_reply_at)
+    VALUES (${homeownerId}, ${pro.id}, 'active', now()) RETURNING id`;
+  return { conversationId: c!.id, homeownerId, pro };
+}
+
+async function project(p: Pair, title = 'Kitchen and living room'): Promise<string> {
+  const [row] = await temp.sql<{ id: string }[]>`
+    INSERT INTO projects (conversation_id, homeowner_user_id, professional_id, title, created_by_user_id)
+    VALUES (${p.conversationId}, ${p.homeownerId}, ${p.pro.id}, ${title}, ${p.pro.userId}) RETURNING id`;
+  return row!.id;
+}
+
+async function draft(projectId: string, version = 1): Promise<void> {
+  await temp.sql`INSERT INTO project_estimates (project_id, version) VALUES (${projectId}, ${version})`;
+}
+
+async function addLine(
+  projectId: string,
+  version: number,
+  lineNo: number,
+  quantity: string,
+  rate: number,
+  amount?: number,
+) {
+  return temp.sql`
+    INSERT INTO project_estimate_lines (project_id, version, line_no, label, quantity, unit, rate_paise, amount_paise)
+    VALUES (${projectId}, ${version}, ${lineNo}, 'Base cabinet', ${quantity}::numeric, 'nos', ${rate},
+            ${amount ?? estimateLineAmount({ quantity: Number(quantity), rate_paise: rate })})`;
+}
+
+async function send(projectId: string, version: number, reason: string | null = null) {
+  return temp.sql`
+    UPDATE project_estimates SET status = 'sent', sent_at = now(), change_reason = ${reason}
+     WHERE project_id = ${projectId} AND version = ${version}`;
+}
+
+describe('0040 project_event message kind (D-PR1-05)', () => {
+  it('appends project_event to message_kind', async () => {
+    const values = await temp.sql<{ v: string }[]>`
+      SELECT unnest(enum_range(NULL::message_kind))::text AS v`;
+    expect(values.map((r) => r.v).at(-1)).toBe('project_event');
+  });
+
+  it('needs the fallback body, a client id and a project_event card naming its event; no sender needed', async () => {
+    const p = await pair();
+    const card = JSON.stringify({ type: 'project_event', event_id: randomUUID() });
+    const insert = (
+      body: string | null,
+      c: string | null,
+      clientId: string | null = randomUUID(),
+    ) =>
+      temp.sql`
+        INSERT INTO messages (conversation_id, kind, body, card, client_msg_id)
+        VALUES (${p.conversationId}, 'project_event', ${body}, ${c}::jsonb, ${clientId})`;
+    await insert('Ankit sent an estimate for Kitchen. Update Tatva to open it.', card);
+    await expect(insert(null, card)).rejects.toThrow(/messages_project_event_ck/);
+    await expect(insert('Line', null)).rejects.toThrow(/messages_project_event_ck/);
+    await expect(insert('Line', card, null)).rejects.toThrow(/messages_project_event_ck/);
+    await expect(insert('Line', JSON.stringify({ type: 'project_event' }))).rejects.toThrow(
+      /messages_project_event_ck/,
+    );
+    await expect(
+      insert('Line', JSON.stringify({ type: 'document', event_id: randomUUID() })),
+    ).rejects.toThrow(/messages_project_event_ck/);
+  });
+
+  it('still refuses a card on a text message', async () => {
+    const p = await pair();
+    await expect(
+      temp.sql`
+        INSERT INTO messages (conversation_id, sender_user_id, kind, body, card, client_msg_id)
+        VALUES (${p.conversationId}, ${p.homeownerId}, 'text', 'Hi', '{"type":"project_event"}'::jsonb, ${randomUUID()})`,
+    ).rejects.toThrow(/messages_card_ck/);
+  });
+});
+
+describe('0041 projects (D-PR1-03, D-PR1-04)', () => {
+  it('adds the four tables to the Drizzle mirror', () => {
+    expect(schema.ALL_TABLES).toEqual(
+      expect.arrayContaining([
+        'projects',
+        'project_estimates',
+        'project_estimate_lines',
+        'project_events',
+      ]),
+    );
+  });
+
+  it('keeps the project people equal to the conversation pair (trigger)', async () => {
+    const p = await pair();
+    const stranger = await member();
+    const other = await professional();
+    await expect(
+      temp.sql`
+        INSERT INTO projects (conversation_id, homeowner_user_id, professional_id, title, created_by_user_id)
+        VALUES (${p.conversationId}, ${stranger}, ${p.pro.id}, 'Hall', ${p.pro.userId})`,
+    ).rejects.toThrow(/projects_pair_ck/);
+    await expect(
+      temp.sql`
+        INSERT INTO projects (conversation_id, homeowner_user_id, professional_id, title, created_by_user_id)
+        VALUES (${p.conversationId}, ${p.homeownerId}, ${other.id}, 'Hall', ${p.pro.userId})`,
+    ).rejects.toThrow(/projects_pair_ck/);
+    const id = await project(p);
+    await expect(
+      temp.sql`UPDATE projects SET homeowner_user_id = ${stranger} WHERE id = ${id}`,
+    ).rejects.toThrow(/projects_pair_ck/);
+  });
+
+  it('allows one open project per conversation; a cancelled one makes room', async () => {
+    const p = await pair();
+    const first = await project(p);
+    await expect(project(p, 'Bedroom')).rejects.toThrow(/projects_open_uq/);
+    await temp.sql`
+      UPDATE projects SET status = 'cancelled', cancelled_at = now(), cancel_code = 'by_professional'
+       WHERE id = ${first}`;
+    await project(p, 'Bedroom');
+  });
+
+  it('checks the title, the state fields, the cancel reason and code', async () => {
+    const p = await pair();
+    const id = await project(p);
+    await expect(temp.sql`UPDATE projects SET title = '' WHERE id = ${id}`).rejects.toThrow(
+      /projects_title_ck/,
+    );
+    await expect(
+      temp.sql`UPDATE projects SET title = ${'a'.repeat(81)} WHERE id = ${id}`,
+    ).rejects.toThrow(/projects_title_ck/);
+    await expect(temp.sql`UPDATE projects SET status = 'active' WHERE id = ${id}`).rejects.toThrow(
+      /projects_accepted_ck/,
+    );
+    await expect(
+      temp.sql`UPDATE projects SET status = 'cancelled' WHERE id = ${id}`,
+    ).rejects.toThrow(/projects_cancelled_ck/);
+    await expect(
+      temp.sql`UPDATE projects SET cancel_reason = 'no' WHERE id = ${id}`,
+    ).rejects.toThrow(/projects_cancel_reason_ck/);
+    await expect(
+      temp.sql`UPDATE projects SET cancel_code = 'by_staff' WHERE id = ${id}`,
+    ).rejects.toThrow(/projects_cancel_code_ck/);
+    await temp.sql`
+      UPDATE projects SET status = 'active', accepted_estimate_version = 1, accepted_at = now() WHERE id = ${id}`;
+  });
+
+  it('links a design version as a pair of columns that clear together when the version goes', async () => {
+    const p = await pair();
+    const id = await project(p);
+    const [d] = await temp.sql<{ id: string }[]>`
+      INSERT INTO design_projects (owner_user_id, title, room_type)
+      VALUES (${p.homeownerId}, 'My kitchen', 'kitchen') RETURNING id`;
+    await temp.sql`
+      INSERT INTO design_versions (project_id, version, scene, validation, errors, warnings, readiness, created_by)
+      VALUES (${d!.id}, 1, '{}'::jsonb, '{}'::jsonb, 0, 0, 'concept_only', ${p.homeownerId})`;
+    await expect(
+      temp.sql`UPDATE projects SET design_project_id = ${d!.id} WHERE id = ${id}`,
+    ).rejects.toThrow(/projects_design_ck/);
+    await expect(
+      temp.sql`UPDATE projects SET design_project_id = ${d!.id}, design_version = 2 WHERE id = ${id}`,
+    ).rejects.toThrow(/projects_design_version_fkey/);
+    await temp.sql`UPDATE projects SET design_project_id = ${d!.id}, design_version = 1 WHERE id = ${id}`;
+    await temp.sql`DELETE FROM design_projects WHERE id = ${d!.id}`;
+    const [row] =
+      await temp.sql`SELECT design_project_id, design_version FROM projects WHERE id = ${id}`;
+    expect(row).toEqual({ design_project_id: null, design_version: null });
+  });
+});
+
+describe('0041 estimates and lines (D-PR1-07, D-PR1-08, D-PR1-13)', () => {
+  it('allows one draft per project', async () => {
+    const id = await project(await pair());
+    await draft(id, 1);
+    await expect(draft(id, 2)).rejects.toThrow(/project_estimates_draft_uq/);
+    await send(id, 1);
+    await draft(id, 2);
+  });
+
+  it('needs a change reason to send version 2 onwards, 5 to 280 characters', async () => {
+    const id = await project(await pair());
+    await draft(id, 1);
+    await send(id, 1);
+    await draft(id, 2);
+    await expect(send(id, 2)).rejects.toThrow(/project_estimates_reason_needed_ck/);
+    await expect(send(id, 2, 'more')).rejects.toThrow(/project_estimates_reason_ck/);
+    await send(id, 2, 'Added a loft above the tall unit.');
+  });
+
+  it('checks GST, totals, sent and decided fields', async () => {
+    const p = await pair();
+    const id = await project(p);
+    await draft(id, 1);
+    const set = (frag: string) =>
+      temp.sql`UPDATE project_estimates SET ${temp.sql.unsafe(frag)} WHERE project_id = ${id} AND version = 1`;
+    await expect(set('gst_rate_percent = 18')).rejects.toThrow(/project_estimates_gst_rate_ck/);
+    await expect(set("gst_mode = 'exclusive', gst_rate_percent = 28.5")).rejects.toThrow(
+      /project_estimates_gst_rate_ck/,
+    );
+    await expect(set("gst_mode = 'reverse'")).rejects.toThrow(/project_estimates_gst_mode_ck/);
+    await expect(set('gst_paise = 10')).rejects.toThrow(/project_estimates_totals_ck/);
+    await expect(set('total_paise = -1')).rejects.toThrow(/project_estimates_totals_ck/);
+    await expect(set(`payment_terms = '${'a'.repeat(2001)}'`)).rejects.toThrow(
+      /project_estimates_terms_ck/,
+    );
+    await expect(set("status = 'sent'")).rejects.toThrow(/project_estimates_sent_ck/);
+    await set("gst_mode = 'inclusive', gst_rate_percent = 12.5, gst_paise = 0");
+    await send(id, 1);
+    await expect(set("status = 'accepted', decided_at = now()")).rejects.toThrow(
+      /project_estimates_decided_ck/,
+    );
+    await temp.sql`
+      UPDATE project_estimates SET status = 'accepted', decided_at = now(), decided_by_user_id = ${p.homeownerId}
+       WHERE project_id = ${id} AND version = 1`;
+  });
+
+  it('stores amount = round(quantity x rate) and refuses anything else', async () => {
+    const id = await project(await pair());
+    await draft(id, 1);
+    await addLine(id, 1, 1, '1.15', 10);
+    const [row] = await temp.sql<{ amount_paise: string }[]>`
+      SELECT amount_paise::text FROM project_estimate_lines WHERE project_id = ${id} AND line_no = 1`;
+    expect(row!.amount_paise).toBe('12');
+    await expect(addLine(id, 1, 2, '1.15', 10, 11)).rejects.toThrow(
+      /project_estimate_lines_amount_ck/,
+    );
+    await expect(addLine(id, 1, 3, '0', 10, 0)).rejects.toThrow(/project_estimate_lines_qty_ck/);
+    await expect(addLine(id, 1, 4, '1000000.01', 1)).rejects.toThrow(
+      /project_estimate_lines_qty_ck/,
+    );
+    await expect(addLine(id, 1, 301, '1', 1)).rejects.toThrow(/project_estimate_lines_no_ck/);
+    await expect(
+      temp.sql`
+        INSERT INTO project_estimate_lines (project_id, version, line_no, label, quantity, unit, rate_paise, amount_paise)
+        VALUES (${id}, 1, 5, 'Putty', 1, 'sqft', 1, 1)`,
+    ).rejects.toThrow(/project_estimate_lines_unit_ck/);
+    await expect(
+      temp.sql`
+        INSERT INTO project_estimate_lines (project_id, version, line_no, label, quantity, unit, rate_paise, amount_paise, source)
+        VALUES (${id}, 1, 6, 'Putty', 1, 'sq_ft', 1, 1, '{"kind":"board"}'::jsonb)`,
+    ).rejects.toThrow(/project_estimate_lines_source_ck/);
+    await expect(
+      temp.sql`
+        INSERT INTO project_estimate_lines (project_id, version, line_no, label, quantity, unit, rate_paise, amount_paise, spec)
+        VALUES (${id}, 1, 7, 'Putty', 1, 'sq_ft', 1, 1, '[1]'::jsonb)`,
+    ).rejects.toThrow(/project_estimate_lines_spec_ck/);
+  });
+
+  it('agrees with the contracts line amount and totals on 300 random lines', async () => {
+    const rows: { q: string; r: number }[] = [];
+    for (let i = 0; i < 300; i += 1) {
+      const q = (Math.floor(Math.random() * 100_000_000) + 1) / 100;
+      const r = Math.floor(Math.random() * 10_000_000);
+      rows.push({ q: q.toFixed(2), r });
+    }
+    const db = await temp.sql<{ amount: string }[]>`
+      SELECT round(x.q::numeric(12,2) * x.r)::text AS amount
+        FROM jsonb_to_recordset(${JSON.stringify(rows)}::jsonb) AS x(q text, r bigint)`;
+    const mismatches = rows.filter(
+      (row, i) =>
+        String(estimateLineAmount({ quantity: Number(row.q), rate_paise: row.r })) !==
+        db[i]!.amount,
+    );
+    expect(mismatches).toEqual([]);
+    const sum = db.reduce((acc, x) => acc + BigInt(x.amount), 0n);
+    expect(
+      computeTotals(
+        rows.map((r) => ({ quantity: Number(r.q), rate_paise: r.r })),
+        { gst_mode: null, gst_rate_percent: null },
+      ).subtotal_paise,
+    ).toBe(Number(sum));
+  });
+
+  it('keeps line keys unique within a version', async () => {
+    const id = await project(await pair());
+    await draft(id, 1);
+    const key = randomUUID();
+    const ins = (no: number) => temp.sql`
+      INSERT INTO project_estimate_lines (project_id, version, line_no, line_key, label, quantity, unit, rate_paise, amount_paise)
+      VALUES (${id}, 1, ${no}, ${key}, 'Tile', 1, 'sq_m', 1, 1)`;
+    await ins(1);
+    await expect(ins(2)).rejects.toThrow(/project_estimate_lines_key_uq/);
+  });
+
+  it('freezes a sent version and its lines; status still moves', async () => {
+    const p = await pair();
+    const id = await project(p);
+    await draft(id, 1);
+    await addLine(id, 1, 1, '2', 1_000);
+    // A draft line changes freely.
+    await temp.sql`UPDATE project_estimate_lines SET label = 'Wall cabinet' WHERE project_id = ${id}`;
+    await temp.sql`UPDATE project_estimates SET total_paise = 2000, subtotal_paise = 2000 WHERE project_id = ${id}`;
+    await send(id, 1);
+    await expect(
+      temp.sql`UPDATE project_estimate_lines SET label = 'Tall unit' WHERE project_id = ${id}`,
+    ).rejects.toThrow(/project_estimate_lines_frozen/);
+    await expect(addLine(id, 1, 2, '1', 1)).rejects.toThrow(/project_estimate_lines_frozen/);
+    await expect(
+      temp.sql`DELETE FROM project_estimate_lines WHERE project_id = ${id}`,
+    ).rejects.toThrow(/project_estimate_lines_frozen/);
+    await expect(
+      temp.sql`UPDATE project_estimates SET total_paise = 1 WHERE project_id = ${id}`,
+    ).rejects.toThrow(/project_estimates_frozen/);
+    await expect(
+      temp.sql`UPDATE project_estimates SET payment_terms = 'Half now' WHERE project_id = ${id}`,
+    ).rejects.toThrow(/project_estimates_frozen/);
+    await expect(temp.sql`DELETE FROM project_estimates WHERE project_id = ${id}`).rejects.toThrow(
+      /project_estimates_frozen/,
+    );
+    await temp.sql`
+      UPDATE project_estimates SET status = 'accepted', decided_at = now(), decided_by_user_id = ${p.homeownerId}
+       WHERE project_id = ${id}`;
+    // A draft can be discarded with its lines.
+    await draft(id, 2);
+    await addLine(id, 2, 1, '1', 5);
+    await temp.sql`DELETE FROM project_estimates WHERE project_id = ${id} AND version = 2`;
+  });
+
+  it('removes a whole project with its versions, lines and events (the deletion job path)', async () => {
+    const p = await pair();
+    const id = await project(p);
+    await draft(id, 1);
+    await addLine(id, 1, 1, '1', 100);
+    await send(id, 1);
+    await temp.sql`INSERT INTO project_events (project_id, kind, actor_user_id) VALUES (${id}, 'estimate_sent', ${p.pro.userId})`;
+    await temp.sql`DELETE FROM projects WHERE id = ${id}`;
+    const [left] = await temp.sql<{ e: number; l: number; v: number }[]>`
+      SELECT (SELECT count(*)::int FROM project_estimates WHERE project_id = ${id}) AS e,
+             (SELECT count(*)::int FROM project_estimate_lines WHERE project_id = ${id}) AS l,
+             (SELECT count(*)::int FROM project_events WHERE project_id = ${id}) AS v`;
+    expect(left).toEqual({ e: 0, l: 0, v: 0 });
+  });
+
+  it('refuses a payload that is not an object on an event', async () => {
+    const id = await project(await pair());
+    await expect(
+      temp.sql`INSERT INTO project_events (project_id, kind, payload) VALUES (${id}, 'project_updated', '[]'::jsonb)`,
+    ).rejects.toThrow(/project_events_payload_ck/);
+  });
+});
+
+describe('0041 grants', () => {
+  async function held(table: string): Promise<Record<string, string>> {
+    const out: Record<string, string> = {};
+    for (const role of ['tatva_app', 'tatva_admin', 'tatva_worker', 'tatva_ai']) {
+      const got: string[] = [];
+      for (const priv of ['SELECT', 'INSERT', 'UPDATE', 'DELETE']) {
+        const [r] = await temp.sql<{ ok: boolean }[]>`
+          SELECT has_table_privilege(${role}, ${table}, ${priv}) AS ok`;
+        if (r!.ok) got.push(priv[0]!);
+      }
+      out[role] = got.join('');
+    }
+    return out;
+  }
+
+  it('keeps project_events append-only for the app and read-only for staff', async () => {
+    expect(await held('project_events')).toEqual({
+      tatva_app: 'SI',
+      tatva_admin: 'S',
+      tatva_worker: 'SIUD',
+      tatva_ai: '',
+    });
+  });
+
+  it('lets the app write projects, estimates and lines, staff only read, the worker erase', async () => {
+    expect(await held('projects')).toEqual({
+      tatva_app: 'SIU',
+      tatva_admin: 'S',
+      tatva_worker: 'SIUD',
+      tatva_ai: '',
+    });
+    for (const t of ['project_estimates', 'project_estimate_lines']) {
+      expect(await held(t), t).toEqual({
+        tatva_app: 'SIUD',
+        tatva_admin: 'S',
+        tatva_worker: 'SIUD',
+        tatva_ai: '',
+      });
+    }
+  });
+});
+
+describe('seed 032 (D-PR1-20, D-PR1-21)', () => {
+  it('turns features.project_record off and adds the three rate keys', async () => {
+    const [flag] = await temp.sql<{ value: unknown }[]>`
+      SELECT value FROM settings WHERE key = 'features.project_record'`;
+    expect(flag!.value).toEqual({ enabled: false });
+    const [rate] = await temp.sql<{ value: Record<string, unknown> }[]>`
+      SELECT value FROM settings WHERE key = 'limits.rate'`;
+    expect(rate!.value).toMatchObject({
+      project_create_per_day: 10,
+      estimate_send_per_hour: 6,
+      project_nudge_per_day: 1,
+    });
+  });
+
+  it('keeps a value staff already set', async () => {
+    await temp.sql`
+      UPDATE settings SET value = value || '{"estimate_send_per_hour":3}'::jsonb WHERE key = 'limits.rate'`;
+    await temp.sql`UPDATE settings SET value = '{"enabled":true}' WHERE key = 'features.project_record'`;
+    await seed(temp.sql);
+    const [rate] = await temp.sql<{ value: Record<string, unknown> }[]>`
+      SELECT value FROM settings WHERE key = 'limits.rate'`;
+    expect(rate!.value.estimate_send_per_hour).toBe(3);
+    const [flag] = await temp.sql<{ value: unknown }[]>`
+      SELECT value FROM settings WHERE key = 'features.project_record'`;
+    expect(flag!.value).toEqual({ enabled: true });
+  });
+});

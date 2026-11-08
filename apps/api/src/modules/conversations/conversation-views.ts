@@ -10,6 +10,7 @@ import {
   type EnquiryDeclineReason,
   type LocalityRef,
   type Message,
+  type ProjectEventCardPayload,
   type SystemEvent,
 } from '@tatva/contracts';
 import {
@@ -115,7 +116,7 @@ export function conversationColumns(me: string): SQL {
                                    WHERE lbs.id = (lm.card->>'share_id')::uuid
                                      AND lbs.revoked_at IS NULL AND lb.deleted_at IS NULL)
                                 THEN lm.card->>'title'
-                                WHEN lm.kind IN ('brief', 'document') THEN lm.card->>'title' END,
+                                WHEN lm.kind IN ('brief', 'document', 'project_event') THEN lm.card->>'title' END,
                               'created_at', ${iso('lm.created_at')})
        FROM messages lm WHERE lm.conversation_id = c.id
       ORDER BY lm.created_at DESC, lm.id DESC LIMIT 1) AS last_message,
@@ -234,6 +235,21 @@ function lastMessageOf(row: ConversationRow, me: string): ConversationSummary['l
           ? `Shared a document: ${m.card_title ?? 'Document'}`.slice(0, 100)
           : DOCUMENT_FALLBACK_TEXT.slice(0, 100),
       kind: draws ? 'document' : 'text',
+      sender_is_me: m.sender_user_id === me,
+      created_at: m.created_at,
+    };
+  }
+  // PR-1 (D-PR1-05, D-PR1-30): a project card previews its project title for an app that draws it; any
+  // other app gets the stored plain line as a text message, as a document does.
+  if (m.kind === 'project_event') {
+    const draws = clientDrawsKind('project_event');
+    return {
+      snippet: m.hidden
+        ? null
+        : draws
+          ? `Project: ${m.card_title ?? 'Project'}`.slice(0, 100)
+          : (m.body?.slice(0, 100) ?? null),
+      kind: draws ? 'project_event' : 'text',
       sender_is_me: m.sender_user_id === me,
       created_at: m.created_at,
     };
@@ -382,7 +398,25 @@ export function reportedByMe(me: string): SQL {
 export function toMessage(row: MessageRow, me: string): Message {
   if (row.kind === 'brief') return toBriefMessage(row, me, plainMessage(row, me));
   if (row.kind === 'document') return toDocumentMessage(row, plainMessage(row, me));
+  if (row.kind === 'project_event') return toProjectEventMessage(row, plainMessage(row, me));
   return plainMessage(row, me);
+}
+
+/**
+ * PR-1 (D-PR1-05): a `project_event` message. A client that lists the kind in `x-tatva-message-kinds` gets
+ * kind `project_event` and the card; any other client gets kind `text` with the stored plain line, so an
+ * older build shows a sentence and its strict parser keeps working.
+ */
+function toProjectEventMessage(row: MessageRow, base: Message): Message {
+  if (!clientDrawsKind('project_event') || !row.card) {
+    return { ...base, kind: 'text', body: row.hidden ? null : row.body };
+  }
+  return {
+    ...base,
+    kind: 'project_event',
+    body: null,
+    ...(row.hidden ? {} : { project_event: row.card as unknown as ProjectEventCardPayload }),
+  };
 }
 
 /**

@@ -173,6 +173,8 @@ export const P10_SLOTS = [
   'new_primary',
   'checklist',
   'enquiries',
+  // PR-13 (PR1.3): "Projects" by status while `features.project_record` is on and there are any.
+  'projects',
   'counts',
   // "Your purchases and boards" (70.3, A1): the boards half now, purchases with A7 (D-A1-15).
   // "Draft with AI" joins after `enquiries` with A10 (D-A1-19).

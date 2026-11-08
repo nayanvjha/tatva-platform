@@ -34,3 +34,4 @@ export * from './plan';
 export * from './assistant';
 export * from './community';
 export * from './library';
+export * from './project-record';

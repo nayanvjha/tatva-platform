@@ -45,9 +45,10 @@ const verificationReasonCode = z.enum([
 /**
  * Canonical screen ids (scope §5.2), e.g. A-04, H-32, ADM-03; C and B are Canvas and Boards
  * (MB-7); AI-01 and AI-10 are the AI screens the app already names (D-P15-06; 04 has no AI rows);
- * DS-01 to DS-05 are the design studio screens (26-AI-DESIGN-PLATFORM, D-AID-17).
+ * DS-01 to DS-05 are the design studio screens (26-AI-DESIGN-PLATFORM, D-AID-17). PR-01 to PR-14 are the
+ * project record screens (Track A PR-1, D-PR1-18, D-PR1-37).
  */
-export const ScreenId = z.string().regex(/^(A|H|P|M|N|ADM|C|B|AI|ST|DS)-\d{2}$/);
+export const ScreenId = z.string().regex(/^(A|H|P|M|N|ADM|C|B|AI|ST|DS|PR)-\d{2}$/);
 const screenOrNull = ScreenId.nullable();
 
 /** The app's own error codes for `error_shown` (no API answer behind them). */
@@ -826,6 +827,30 @@ export const SERVER_EVENT_PROPS = {
       days_open: count,
     })
     .strict(),
+  // Project record, Track A PR-1 (D-PR1-04 to D-PR1-22): ids, versions and counts only; never an amount,
+  // a title, payment terms or a reason.
+  project_created: z.object({ project_id: id, conversation_id: id }).strict(),
+  estimate_sent: z
+    .object({ project_id: id, version: z.number().int().min(1), line_count: count })
+    .strict(),
+  estimate_accepted: z.object({ project_id: id, version: z.number().int().min(1) }).strict(),
+  estimate_declined: z.object({ project_id: id, version: z.number().int().min(1) }).strict(),
+  estimate_change_sent: z
+    .object({
+      project_id: id,
+      version: z.number().int().min(2),
+      lines_added: count,
+      lines_removed: count,
+      lines_changed: count,
+    })
+    .strict(),
+  project_cancelled: z
+    .object({
+      project_id: id,
+      cancel_code: z.enum(['by_homeowner', 'by_professional', 'account_closed']),
+      from_status: z.enum(['proposed', 'active']),
+    })
+    .strict(),
 } as const;
 
 export type ServerEventName = keyof typeof SERVER_EVENT_PROPS;
@@ -887,6 +912,12 @@ export const SERVER_EVENT_ENTITY: Record<ServerEventName, string | null> = {
   user_reinstated: null,
   report_decided: 'report_id',
   data_request_resolved: 'request_id',
+  project_created: 'project_id',
+  estimate_sent: 'project_id',
+  estimate_accepted: 'project_id',
+  estimate_declined: 'project_id',
+  estimate_change_sent: 'project_id',
+  project_cancelled: 'project_id',
 };
 
 /**
@@ -954,6 +985,12 @@ export const SERVER_EVENT_ACTOR: Record<
   report_decided: 'staff',
   /** `staff_or_system`: resolved by staff from the CLI, or by the worker after grace (13 §2.3.10). */
   data_request_resolved: 'staff_or_system',
+  project_created: 'user',
+  estimate_sent: 'user',
+  estimate_accepted: 'user',
+  estimate_declined: 'user',
+  estimate_change_sent: 'user',
+  project_cancelled: 'user',
 };
 
 /** Server events kept inside Tatva (`forward_state = never`): staff work is not product analytics. */

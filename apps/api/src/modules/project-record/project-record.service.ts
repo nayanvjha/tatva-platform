@@ -1,0 +1,1089 @@
+import { randomBytes, randomUUID } from 'node:crypto';
+import { Inject, Injectable } from '@nestjs/common';
+import {
+  computeTotals,
+  diffEstimates,
+  estimateLineAmount,
+  projectEventFallbackText,
+  ESTIMATE_LINES_MAX,
+  QuotationBody,
+  type CancelProjectBody,
+  type CreateProjectBody,
+  type Estimate,
+  type EstimateDiff,
+  type EstimateDraftBody,
+  type EstimateLine,
+  type EstimateLineInput,
+  type EstimateList,
+  type LineSpec,
+  type PatchProjectBody,
+  type Project,
+  type ProjectCancelCode,
+  type ProjectEventCardPayload,
+  type ProjectEventKind,
+  type ProjectList,
+  type ProjectListQuery,
+  type ProjectSide,
+  type SendEstimateBody,
+} from '@tatva/contracts';
+import { screenText } from '@tatva/core';
+import { libraryMaterial } from '@tatva/design';
+import { type DbHandle } from '@tatva/db';
+import { sql } from 'drizzle-orm';
+import { z } from 'zod';
+import type { UserActor } from '../../common/access/current-user.decorator';
+import { ServerEventsService } from '../../common/analytics/server-events.service';
+import type { Tx } from '../../common/database/transaction';
+import { ApiError } from '../../common/errors/api-error';
+import { decodeCursor, encodeCursor, inputHash } from '../../common/pagination/cursor';
+import { ENV, type Env } from '../../config/env';
+import { DB } from '../../infra/infra.module';
+import {
+  counterpartState,
+  loadConversation,
+  sideOf,
+  type Runner,
+} from '../conversations/conversation-views';
+import { NTF, type InAppCopy } from '../notifications/catalogue';
+import { NotificationService } from '../notifications/notification.service';
+import { SETTING } from '../settings/keys';
+import { SettingsService } from '../settings/settings.service';
+import {
+  homeownerNameOf,
+  isOpen,
+  loadEstimate,
+  loadEstimates,
+  loadLines,
+  loadProject,
+  PROJECT_JOINS,
+  proNameOf,
+  proSnapshotName,
+  sideOfProject,
+  summaryColumns,
+  toEstimate,
+  toProject,
+  toProjectSummary,
+  type EstimateRow,
+  type ProjectRow,
+  type SummaryRow,
+} from './project-record.views';
+
+const HOUR_S = 3_600;
+const DAY_S = 86_400;
+/** Fallbacks when `limits.rate` does not hold the key (seed 032 adds them; estimates, D-PR1-20). */
+const DEFAULT_LIMITS = {
+  project_create_per_day: 10,
+  estimate_send_per_hour: 6,
+  project_nudge_per_day: 1,
+} as const;
+
+/** The parts of a stored design scene a fill reads; the rest of the scene is not this module's. */
+const FillScene = z.object({
+  room: z.object({ name: z.string() }).passthrough(),
+  objects: z
+    .array(
+      z
+        .object({
+          id: z.string(),
+          catalog_id: z.string().nullable().optional(),
+          label: z.string(),
+          width_mm: z.number(),
+          depth_mm: z.number(),
+          height_mm: z.number(),
+          material_id: z.string().nullable().optional(),
+        })
+        .passthrough(),
+    )
+    .max(200),
+});
+
+type LineIn = EstimateLineInput & { line_key: string };
+
+const mm = (n: number) => Math.min(100_000, Math.max(1, Math.round(n)));
+
+/** Screens every free-text field (BLOCKED_TEXT); the text is never echoed or logged (F-12). */
+function screen(...texts: (string | null | undefined)[]) {
+  for (const t of texts) if (t && screenText(t) !== null) throw new ApiError('BLOCKED_TEXT');
+}
+
+function screenLine(l: EstimateLineInput) {
+  screen(l.label, l.room, l.spec?.note, l.spec?.finish);
+}
+
+const state = (reason: string) => new ApiError('PROJECT_STATE', { reason });
+
+/**
+ * Project record, Part 1 (PR1.2; TATVA-DOCS/33-PROJECT-RECORD/03 sections 2 to 4, corrected by
+ * PROJECT-RECORD-PART-1/02). A project is one home job between the homeowner and the professional of one
+ * active conversation, with a versioned, item-wise estimate. No money moves through Tatva (D-PR1-23).
+ * Only the two people reach a project; anyone else reads NOT_FOUND, and so does everyone while
+ * `features.project_record` is off. A block between the pair freezes every write (PROJECT_STATE with
+ * reason `frozen`); reads stay. Every write runs in one transaction with its `project_events` row, and the
+ * changes the other side must see post a `project_event` card and a notice.
+ */
+@Injectable()
+export class ProjectRecordService {
+  private readonly cursorKey: Buffer;
+
+  constructor(
+    @Inject(DB) private readonly db: DbHandle,
+    @Inject(ENV) env: Env,
+    private readonly settings: SettingsService,
+    private readonly events: ServerEventsService,
+    private readonly notifications: NotificationService,
+  ) {
+    this.cursorKey = env.DISCOVERY_CURSOR_KEY
+      ? Buffer.from(env.DISCOVERY_CURSOR_KEY, 'base64')
+      : randomBytes(32);
+  }
+
+  // -------------------------------------------------------------------------------------------
+  // Switch, seats and state
+
+  private async assertOn(): Promise<void> {
+    const flag = await this.settings.get(
+      SETTING.projectRecordFeatures.key,
+      SETTING.projectRecordFeatures.schema,
+    );
+    if (!flag.enabled) throw new ApiError('NOT_FOUND');
+  }
+
+  private async limit(key: keyof typeof DEFAULT_LIMITS): Promise<number> {
+    const limits = (await this.settings.get(
+      SETTING.rateLimits.key,
+      SETTING.rateLimits.schema,
+    )) as Record<string, unknown>;
+    const v = limits[key];
+    return typeof v === 'number' && Number.isInteger(v) && v > 0 ? v : DEFAULT_LIMITS[key];
+  }
+
+  /**
+   * The project for one of its two people. `seat` limits a route to one side: the other side reads
+   * NOT_FOUND, as a stranger does. On routes either side may use, the active role must be the seat
+   * (ROLE_REQUIRED), as conversations do.
+   */
+  private async project(
+    runner: Runner,
+    actor: UserActor,
+    id: string,
+    opts: { seat?: ProjectSide; lock?: boolean } = {},
+  ): Promise<{ row: ProjectRow; side: ProjectSide }> {
+    const row = await loadProject(runner, id, actor.userId, opts.lock);
+    if (!row) throw new ApiError('NOT_FOUND');
+    const side = sideOfProject(row, actor.userId);
+    if (opts.seat && opts.seat !== side) throw new ApiError('NOT_FOUND');
+    if (!opts.seat && actor.activeRole !== side) {
+      throw new ApiError('ROLE_REQUIRED', { required_role: side });
+    }
+    return { row, side };
+  }
+
+  /** Writes need an open project, no block between the pair and both people still members. */
+  private assertWritable(row: ProjectRow) {
+    if (row.blocked) throw state('frozen');
+    if (!isOpen(row.status)) throw state(row.status);
+    if (row.ho_status === 'deleted' || row.pro_deleted || row.pro_user_status === 'deleted') {
+      throw state('member_left');
+    }
+  }
+
+  private async view(runner: Runner, row: ProjectRow, me: string): Promise<Project> {
+    const fresh = (await loadProject(runner, row.id, me)) ?? row;
+    const side = sideOfProject(fresh, me);
+    return toProject(fresh, me, await loadEstimates(runner, row.id, side));
+  }
+
+  private async draftOf(runner: Runner, projectId: string): Promise<EstimateRow | null> {
+    const [d] = (await runner.execute(sql`
+      SELECT version FROM project_estimates WHERE project_id = ${projectId} AND status = 'draft'`)) as unknown as {
+      version: number;
+    }[];
+    return d ? loadEstimate(runner, projectId, d.version) : null;
+  }
+
+  private async estimateOut(runner: Runner, projectId: string, version: number): Promise<Estimate> {
+    const e = await loadEstimate(runner, projectId, version);
+    if (!e) throw new ApiError('NOT_FOUND');
+    return toEstimate(e, await loadLines(runner, projectId, version));
+  }
+
+  // -------------------------------------------------------------------------------------------
+  // Boards, cards, notices
+
+  /** A board shared into this conversation (an unrevoked conversation share of a live board). */
+  private async assertSharedBoard(runner: Runner, conversationId: string, boardId: string) {
+    const rows = (await runner.execute(sql`
+      SELECT 1 FROM board_shares s JOIN boards b ON b.id = s.board_id
+       WHERE s.conversation_id = ${conversationId} AND s.kind = 'conversation' AND s.revoked_at IS NULL
+         AND b.id = ${boardId} AND b.deleted_at IS NULL
+         AND EXISTS (SELECT 1 FROM messages m WHERE m.conversation_id = ${conversationId}
+                       AND m.kind = 'board' AND m.card->>'board_id' = ${boardId}::text)
+       LIMIT 1`)) as unknown as unknown[];
+    if (rows.length === 0) throw new ApiError('NOT_FOUND');
+  }
+
+  /** A history row with no card (project_updated). */
+  private async history(
+    tx: Tx,
+    projectId: string,
+    kind: ProjectEventKind,
+    actorUserId: string,
+    payload: Record<string, unknown>,
+  ) {
+    await tx.execute(sql`
+      INSERT INTO project_events (project_id, kind, actor_user_id, payload)
+      VALUES (${projectId}, ${kind}::project_event_kind, ${actorUserId}, ${JSON.stringify(payload)}::jsonb)`);
+  }
+
+  /**
+   * The history row and its `project_event` card (D-PR1-05). The event id is chosen first so the card can
+   * name it and the row can name its message in one insert each (the API may not update history). The card
+   * moves the inbox order and the actor's read marker, as every other card.
+   */
+  private async card(
+    tx: Tx,
+    row: ProjectRow,
+    side: ProjectSide,
+    actorUserId: string,
+    kind: ProjectEventKind,
+    extra: Pick<ProjectEventCardPayload, 'version' | 'total_paise' | 'reason' | 'cancel_code'>,
+    payload: Record<string, unknown>,
+  ): Promise<string> {
+    const eventId = randomUUID();
+    const proName = proNameOf(row);
+    const card: ProjectEventCardPayload = {
+      type: 'project_event',
+      event_id: eventId,
+      project_id: row.id,
+      kind,
+      title: row.title,
+      professional_name: proName,
+      ...Object.fromEntries(Object.entries(extra).filter(([, v]) => v !== undefined)),
+    };
+    const actor = side === 'professional' ? proName : homeownerNameOf(row).name;
+    const body = projectEventFallbackText(kind, { actor, title: row.title });
+    const [message] = (await tx.execute(sql`
+      INSERT INTO messages (conversation_id, sender_user_id, kind, body, card, client_msg_id, created_at)
+      VALUES (${row.conversation_id}, ${actorUserId}, 'project_event', ${body}, ${JSON.stringify(card)}::jsonb,
+              ${randomUUID()}, clock_timestamp())
+      RETURNING id`)) as unknown as { id: string }[];
+    const marker = sql.raw(
+      side === 'homeowner' ? 'homeowner_last_read_message_id' : 'professional_last_read_message_id',
+    );
+    await tx.execute(sql`
+      UPDATE conversations SET last_message_at = now(), ${marker} = ${message!.id}
+       WHERE id = ${row.conversation_id}`);
+    await tx.execute(sql`
+      INSERT INTO project_events (id, project_id, kind, actor_user_id, payload, message_id)
+      VALUES (${eventId}, ${row.id}, ${kind}::project_event_kind, ${actorUserId},
+              ${JSON.stringify(payload)}::jsonb, ${message!.id})`);
+    return eventId;
+  }
+
+  private async notify(
+    tx: Tx,
+    row: ProjectRow,
+    to: ProjectSide,
+    actorUserId: string,
+    copy: InAppCopy,
+    dedupeKey: string,
+  ) {
+    await this.notifications.emit(tx, {
+      userId: to === 'homeowner' ? row.homeowner_user_id : row.pro_user_id,
+      copy,
+      entity: { type: 'project', id: row.id },
+      dedupeKey,
+      actorUserId,
+    });
+  }
+
+  private async touch(tx: Tx, projectId: string) {
+    await tx.execute(sql`UPDATE projects SET updated_at = now() WHERE id = ${projectId}`);
+  }
+
+  private rateLimited(oldest: string | null, windowS: number): ApiError {
+    const until = oldest ? new Date(oldest).getTime() + windowS * 1000 : Date.now();
+    const retry = Math.max(1, Math.ceil((until - Date.now()) / 1000));
+    return new ApiError('RATE_LIMITED', { retry_after_s: retry }, undefined, {
+      'Retry-After': String(retry),
+    });
+  }
+
+  // -------------------------------------------------------------------------------------------
+  // POST /conversations/{id}/projects
+
+  async create(
+    actor: UserActor,
+    conversationId: string,
+    body: CreateProjectBody,
+  ): Promise<Project> {
+    await this.assertOn();
+    const me = actor.userId;
+    return this.db.db.transaction(async (tx) => {
+      const conv = await loadConversation(tx, conversationId, me, true);
+      if (!conv || sideOf(conv, me) !== 'professional') throw new ApiError('NOT_FOUND');
+      if (conv.blocked) throw state('frozen');
+      if (conv.status !== 'active') throw state('conversation_not_active');
+      if (counterpartState(conv, 'professional') !== 'active') throw state('member_left');
+      screen(body.title);
+      if (body.board_id) await this.assertSharedBoard(tx, conv.id, body.board_id);
+      const [open] = (await tx.execute(sql`
+        SELECT 1 FROM projects WHERE conversation_id = ${conv.id} AND status IN ('proposed', 'active')`)) as unknown as unknown[];
+      if (open) throw state('open_project');
+      const limit = await this.limit('project_create_per_day');
+      const [made] = (await tx.execute(sql`
+        SELECT count(*)::int AS n, ${sql.raw('to_char(min(created_at) AT TIME ZONE \'UTC\', \'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"\')')} AS oldest
+          FROM projects WHERE created_by_user_id = ${me} AND created_at > now() - interval '1 day'`)) as unknown as {
+        n: number;
+        oldest: string | null;
+      }[];
+      if (Number(made?.n ?? 0) >= limit) throw this.rateLimited(made?.oldest ?? null, DAY_S);
+
+      const [inserted] = (await tx.execute(sql`
+        INSERT INTO projects (conversation_id, homeowner_user_id, professional_id, title, board_id, created_by_user_id)
+        VALUES (${conv.id}, ${conv.homeowner_user_id}, ${conv.professional_id}, ${body.title},
+                ${body.board_id ?? null}, ${me})
+        RETURNING id`)) as unknown as { id: string }[];
+      const projectId = inserted!.id;
+      await tx.execute(sql`
+        INSERT INTO project_estimates (project_id, version) VALUES (${projectId}, 1)`);
+      await this.history(tx, projectId, 'project_updated', me, { change: 'created' });
+      await this.events.write(tx, { userId: me, role: 'professional' }, 'project_created', {
+        project_id: projectId,
+        conversation_id: conv.id,
+      });
+      const row = (await loadProject(tx, projectId, me))!;
+      return this.view(tx, row, me);
+    });
+  }
+
+  // -------------------------------------------------------------------------------------------
+  // GET /projects, GET /projects/{id}
+
+  async list(actor: UserActor, query: ProjectListQuery): Promise<ProjectList> {
+    await this.assertOn();
+    const me = actor.userId;
+    const side: ProjectSide = actor.activeRole ?? 'homeowner';
+    const limit = query.limit ?? 20;
+    const hash = inputHash({ side, list: 'projects' });
+    const after = query.cursor ? decodeCursor(this.cursorKey, query.cursor, hash) : null;
+    const mine = side === 'homeowner' ? sql`p.homeowner_user_id = ${me}` : sql`pr.user_id = ${me}`;
+    const page = after
+      ? sql`AND (p.updated_at, p.id) < (${after.k[0] as string}::timestamptz, ${after.id}::uuid)`
+      : sql``;
+    const rows = (await this.db.db.execute(sql`
+      SELECT ${summaryColumns(side)} ${PROJECT_JOINS}
+       WHERE ${mine} ${page}
+       ORDER BY p.updated_at DESC, p.id DESC
+       LIMIT ${limit + 1}`)) as unknown as SummaryRow[];
+    const data = rows.slice(0, limit);
+    const last = data.at(-1);
+    return {
+      data: data.map((r) => toProjectSummary(r, me)),
+      next_cursor:
+        rows.length > limit && last
+          ? encodeCursor(this.cursorKey, { k: [last.sort_at], id: last.id }, hash)
+          : null,
+    };
+  }
+
+  async get(actor: UserActor, id: string): Promise<Project> {
+    await this.assertOn();
+    const { row } = await this.project(this.db.db, actor, id);
+    return this.view(this.db.db, row, actor.userId);
+  }
+
+  // -------------------------------------------------------------------------------------------
+  // PATCH /projects/{id}, PUT /projects/{id}/design
+
+  async patch(actor: UserActor, id: string, body: PatchProjectBody): Promise<Project> {
+    await this.assertOn();
+    const me = actor.userId;
+    return this.db.db.transaction(async (tx) => {
+      const { row } = await this.project(tx, actor, id, { seat: 'professional', lock: true });
+      this.assertWritable(row);
+      if (row.status !== 'proposed') throw state(row.status);
+      if (body.title !== undefined) screen(body.title);
+      if (body.board_id) await this.assertSharedBoard(tx, row.conversation_id, body.board_id);
+      const fields: string[] = [];
+      if (body.title !== undefined && body.title !== row.title) fields.push('title');
+      if (body.board_id !== undefined && body.board_id !== row.board_id) fields.push('board');
+      if (fields.length > 0) {
+        await tx.execute(sql`
+          UPDATE projects
+             SET title = ${body.title ?? row.title},
+                 board_id = ${body.board_id === undefined ? row.board_id : body.board_id}
+           WHERE id = ${row.id}`);
+        await this.history(tx, row.id, 'project_updated', me, { fields });
+      }
+      return this.view(tx, row, me);
+    });
+  }
+
+  /** The homeowner links one of their own designs, at its newest version, or clears it (D-PR1-09). */
+  async linkDesign(actor: UserActor, id: string, designId: string | null): Promise<Project> {
+    await this.assertOn();
+    const me = actor.userId;
+    return this.db.db.transaction(async (tx) => {
+      const { row } = await this.project(tx, actor, id, { seat: 'homeowner', lock: true });
+      this.assertWritable(row);
+      let version: number | null = null;
+      if (designId) {
+        const [d] = (await tx.execute(sql`
+          SELECT current_version FROM design_projects
+           WHERE id = ${designId} AND owner_user_id = ${me} AND deleted_at IS NULL AND current_version >= 1`)) as unknown as {
+          current_version: number;
+        }[];
+        if (!d) throw new ApiError('NOT_FOUND');
+        version = Number(d.current_version);
+      }
+      if (designId !== row.design_project_id || version !== row.design_version) {
+        await tx.execute(sql`
+          UPDATE projects SET design_project_id = ${designId}, design_version = ${version}
+           WHERE id = ${row.id}`);
+        await this.history(tx, row.id, 'project_updated', me, {
+          fields: ['design'],
+          ...(version === null ? {} : { design_version: version }),
+        });
+      }
+      return this.view(tx, row, me);
+    });
+  }
+
+  // -------------------------------------------------------------------------------------------
+  // POST /projects/{id}/cancel
+
+  async cancel(actor: UserActor, id: string, body: CancelProjectBody): Promise<Project> {
+    await this.assertOn();
+    const me = actor.userId;
+    return this.db.db.transaction(async (tx) => {
+      const { row, side } = await this.project(tx, actor, id, { lock: true });
+      this.assertWritable(row);
+      const reason = body.reason?.trim() || null;
+      if (row.status === 'active' && !reason) {
+        throw new ApiError('VALIDATION_FAILED', {
+          issues: [{ path: '$.reason', rule: 'required' }],
+        });
+      }
+      screen(reason);
+      const code: ProjectCancelCode = side === 'homeowner' ? 'by_homeowner' : 'by_professional';
+      await tx.execute(sql`
+        UPDATE projects SET status = 'cancelled', cancelled_at = now(), cancel_code = ${code},
+                            cancel_reason = ${reason}
+         WHERE id = ${row.id}`);
+      const eventId = await this.card(
+        tx,
+        row,
+        side,
+        me,
+        'project_cancelled',
+        { cancel_code: code, ...(reason ? { reason } : {}) },
+        { cancel_code: code, from_status: row.status },
+      );
+      const other: ProjectSide = side === 'homeowner' ? 'professional' : 'homeowner';
+      await this.notify(
+        tx,
+        row,
+        other,
+        me,
+        NTF.projectCancelled(row.title, row.id),
+        `ntf75:${eventId}`,
+      );
+      await this.events.write(tx, { userId: me, role: side }, 'project_cancelled', {
+        project_id: row.id,
+        cancel_code: code,
+        from_status: row.status as 'proposed' | 'active',
+      });
+      return this.view(tx, row, me);
+    });
+  }
+
+  // -------------------------------------------------------------------------------------------
+  // Estimates: reads
+
+  async listEstimates(actor: UserActor, id: string): Promise<EstimateList> {
+    await this.assertOn();
+    const { row, side } = await this.project(this.db.db, actor, id);
+    const rows = await loadEstimates(this.db.db, row.id, side);
+    return {
+      data: rows.map((e) => ({
+        version: e.version,
+        status: e.status,
+        total_paise: Number(e.total_paise),
+        line_count: Number(e.line_count),
+        sent_at: e.sent_at,
+        decided_at: e.decided_at,
+      })),
+    };
+  }
+
+  /** A version the viewer may see: the draft only to the professional. */
+  private async visibleEstimate(
+    runner: Runner,
+    row: ProjectRow,
+    side: ProjectSide,
+    version: number,
+  ): Promise<EstimateRow> {
+    const e = await loadEstimate(runner, row.id, version);
+    if (!e || (side === 'homeowner' && e.status === 'draft')) throw new ApiError('NOT_FOUND');
+    return e;
+  }
+
+  async getEstimate(actor: UserActor, id: string, version: number): Promise<Estimate> {
+    await this.assertOn();
+    const { row, side } = await this.project(this.db.db, actor, id);
+    const e = await this.visibleEstimate(this.db.db, row, side, version);
+    return toEstimate(e, await loadLines(this.db.db, row.id, version));
+  }
+
+  /**
+   * Lines added, removed and changed from `against` to `v`, matched on `line_key`. Without `against`: the
+   * agreed version, else the newest version before `v` that the viewer may see (D-PR1-32).
+   */
+  async diff(
+    actor: UserActor,
+    id: string,
+    version: number,
+    against: number | undefined,
+  ): Promise<EstimateDiff> {
+    await this.assertOn();
+    const runner = this.db.db;
+    const { row, side } = await this.project(runner, actor, id);
+    const to = await this.visibleEstimate(runner, row, side, version);
+    let base = against;
+    if (base === undefined) {
+      const accepted = row.accepted_estimate_version;
+      if (accepted !== null && accepted !== version) base = accepted;
+      else {
+        const earlier = (await loadEstimates(runner, row.id, side)).filter(
+          (e) => e.version < version,
+        );
+        base = earlier.at(-1)?.version;
+      }
+    }
+    if (base === undefined) throw new ApiError('NOT_FOUND');
+    const from = await this.visibleEstimate(runner, row, side, base);
+    return diffEstimates(
+      {
+        version: from.version,
+        total_paise: Number(from.total_paise),
+        lines: await loadLines(runner, row.id, from.version),
+      },
+      {
+        version: to.version,
+        total_paise: Number(to.total_paise),
+        lines: await loadLines(runner, row.id, to.version),
+      },
+    );
+  }
+
+  // -------------------------------------------------------------------------------------------
+  // Estimates: the draft
+
+  /**
+   * The draft, made when there is none: the next version, copying the lines (with their `line_key`s),
+   * terms and GST of the newest sent, accepted or declined version so the diff matches (D-PR1-33).
+   */
+  private async ensureDraft(tx: Tx, projectId: string): Promise<number> {
+    const draft = await this.draftOf(tx, projectId);
+    if (draft) return draft.version;
+    const [base] = (await tx.execute(sql`
+      SELECT version FROM project_estimates
+       WHERE project_id = ${projectId} AND status IN ('sent', 'accepted', 'declined')
+       ORDER BY version DESC LIMIT 1`)) as unknown as { version: number }[];
+    const [next] = (await tx.execute(sql`
+      SELECT coalesce(max(version), 0) + 1 AS v FROM project_estimates WHERE project_id = ${projectId}`)) as unknown as {
+      v: number;
+    }[];
+    const version = Number(next!.v);
+    if (base) {
+      await tx.execute(sql`
+        INSERT INTO project_estimates (project_id, version, payment_terms, gst_mode, gst_rate_percent,
+                                       subtotal_paise, gst_paise, total_paise)
+        SELECT project_id, ${version}, payment_terms, gst_mode, gst_rate_percent, subtotal_paise, gst_paise,
+               total_paise
+          FROM project_estimates WHERE project_id = ${projectId} AND version = ${base.version}`);
+      await tx.execute(sql`
+        INSERT INTO project_estimate_lines (project_id, version, line_no, line_key, room, kind, label, quantity,
+                                            unit, rate_paise, amount_paise, spec, source)
+        SELECT project_id, ${version}, line_no, line_key, room, kind, label, quantity, unit, rate_paise,
+               amount_paise, spec, source
+          FROM project_estimate_lines WHERE project_id = ${projectId} AND version = ${base.version}`);
+    } else {
+      await tx.execute(sql`
+        INSERT INTO project_estimates (project_id, version) VALUES (${projectId}, ${version})`);
+    }
+    return version;
+  }
+
+  /** Replaces the draft's lines and recomputes its totals with `computeTotals` (never a float round). */
+  private async writeLines(
+    tx: Tx,
+    projectId: string,
+    version: number,
+    lines: readonly LineIn[],
+    terms: {
+      payment_terms: string;
+      gst_mode: Estimate['gst_mode'];
+      gst_rate_percent: number | null;
+    },
+  ) {
+    if (lines.length > ESTIMATE_LINES_MAX) {
+      throw new ApiError('VALIDATION_FAILED', {
+        issues: [{ path: '$.lines', rule: 'too_many_lines' }],
+      });
+    }
+    const keys = new Set(lines.map((l) => l.line_key));
+    if (keys.size !== lines.length) {
+      throw new ApiError('VALIDATION_FAILED', {
+        issues: [{ path: '$.lines', rule: 'line_key_repeated' }],
+      });
+    }
+    await tx.execute(sql`
+      DELETE FROM project_estimate_lines WHERE project_id = ${projectId} AND version = ${version}`);
+    if (lines.length > 0) {
+      const records = lines.map((l, i) => ({
+        line_no: i + 1,
+        line_key: l.line_key,
+        room: l.room,
+        kind: l.kind,
+        label: l.label,
+        quantity: l.quantity,
+        unit: l.unit,
+        rate_paise: l.rate_paise,
+        amount_paise: estimateLineAmount(l),
+        spec: l.spec,
+        source: l.source,
+      }));
+      await tx.execute(sql`
+        INSERT INTO project_estimate_lines (project_id, version, line_no, line_key, room, kind, label, quantity,
+                                            unit, rate_paise, amount_paise, spec, source)
+        SELECT ${projectId}, ${version}, x.line_no, x.line_key, x.room, x.kind, x.label, x.quantity, x.unit,
+               x.rate_paise, x.amount_paise, x.spec, x.source
+          FROM jsonb_to_recordset(${JSON.stringify(records)}::jsonb) AS x(
+                 line_no int, line_key uuid, room text, kind project_line_kind, label text, quantity numeric,
+                 unit text, rate_paise bigint, amount_paise bigint, spec jsonb, source jsonb)`);
+    }
+    const totals = computeTotals(lines, terms);
+    await tx.execute(sql`
+      UPDATE project_estimates
+         SET payment_terms = ${terms.payment_terms}, gst_mode = ${terms.gst_mode},
+             gst_rate_percent = ${terms.gst_rate_percent}, subtotal_paise = ${totals.subtotal_paise},
+             gst_paise = ${totals.gst_paise}, total_paise = ${totals.total_paise}
+       WHERE project_id = ${projectId} AND version = ${version} AND status = 'draft'`);
+    await this.touch(tx, projectId);
+  }
+
+  /** `PUT /projects/{id}/estimates/draft`: the whole draft, idempotent (D-PR1-13). */
+  async putDraft(actor: UserActor, id: string, body: EstimateDraftBody): Promise<Estimate> {
+    await this.assertOn();
+    return this.db.db.transaction(async (tx) => {
+      const { row } = await this.project(tx, actor, id, { seat: 'professional', lock: true });
+      this.assertWritable(row);
+      screen(body.title, body.payment_terms);
+      for (const l of body.lines) screenLine(l);
+      if (body.title !== undefined && body.title !== row.title) {
+        if (row.status !== 'proposed') throw state(row.status);
+        await tx.execute(sql`UPDATE projects SET title = ${body.title} WHERE id = ${row.id}`);
+      }
+      const draft = await this.draftOf(tx, row.id);
+      const version =
+        draft?.version ??
+        Number(
+          (
+            (await tx.execute(sql`
+              INSERT INTO project_estimates (project_id, version)
+              SELECT ${row.id}, coalesce(max(version), 0) + 1 FROM project_estimates WHERE project_id = ${row.id}
+              RETURNING version`)) as unknown as { version: number }[]
+          )[0]!.version,
+        );
+      const lines = body.lines.map((l) => ({ ...l, line_key: l.line_key ?? randomUUID() }));
+      await this.writeLines(tx, row.id, version, lines, {
+        payment_terms: body.payment_terms,
+        gst_mode: body.gst_mode,
+        gst_rate_percent: body.gst_rate_percent,
+      });
+      return this.estimateOut(tx, row.id, version);
+    });
+  }
+
+  private asInputs(lines: readonly EstimateLine[]): LineIn[] {
+    return lines.map((l) => ({
+      line_key: l.line_key,
+      room: l.room,
+      kind: l.kind,
+      label: l.label,
+      quantity: l.quantity,
+      unit: l.unit,
+      rate_paise: l.rate_paise,
+      spec: l.spec,
+      source: l.source,
+    }));
+  }
+
+  /**
+   * Fill from design (D-PR1-10): one unpriced line per object of the design version the homeowner linked
+   * to this project, appended to the draft. A project with no linked design, or a design since deleted,
+   * reads NOT_FOUND. Never prices anything.
+   */
+  async fillFromDesign(actor: UserActor, id: string): Promise<Estimate> {
+    await this.assertOn();
+    return this.db.db.transaction(async (tx) => {
+      const { row } = await this.project(tx, actor, id, { seat: 'professional', lock: true });
+      this.assertWritable(row);
+      if (!row.design_project_id || row.design_version === null) throw new ApiError('NOT_FOUND');
+      const [v] = (await tx.execute(sql`
+        SELECT dv.scene FROM design_versions dv JOIN design_projects dp ON dp.id = dv.project_id
+         WHERE dv.project_id = ${row.design_project_id} AND dv.version = ${row.design_version}
+           AND dp.owner_user_id = ${row.homeowner_user_id} AND dp.deleted_at IS NULL`)) as unknown as {
+        scene: unknown;
+      }[];
+      if (!v) throw new ApiError('NOT_FOUND');
+      const parsed = FillScene.safeParse(v.scene);
+      if (!parsed.success) throw new ApiError('NOT_FOUND');
+      const scene = parsed.data;
+      const room = scene.room.name.trim().slice(0, 60) || null;
+      const added: LineIn[] = scene.objects.map((o) => {
+        const materialId = o.material_id?.slice(0, 80) ?? null;
+        const spec: LineSpec = {
+          width_mm: mm(o.width_mm),
+          depth_mm: mm(o.depth_mm),
+          height_mm: mm(o.height_mm),
+          material_id: materialId,
+          material_label: libraryMaterial(materialId)?.label.slice(0, 120) ?? null,
+        };
+        return {
+          line_key: randomUUID(),
+          room,
+          kind: 'item',
+          label: o.label.trim().slice(0, 120) || 'Item',
+          quantity: 1,
+          unit: 'nos',
+          rate_paise: 0,
+          spec,
+          source: {
+            kind: 'design',
+            design_project_id: row.design_project_id!,
+            version: row.design_version!,
+            scene_object_id: o.id.slice(0, 80),
+            catalog_id: o.catalog_id?.slice(0, 80) ?? null,
+          },
+        };
+      });
+      for (const l of added) screenLine(l);
+      const version = await this.ensureDraft(tx, row.id);
+      const current = await this.estimateOut(tx, row.id, version);
+      await this.writeLines(tx, row.id, version, [...this.asInputs(current.lines), ...added], {
+        payment_terms: current.payment_terms,
+        gst_mode: current.gst_mode,
+        gst_rate_percent: current.gst_rate_percent,
+      });
+      return this.estimateOut(tx, row.id, version);
+    });
+  }
+
+  /**
+   * Fill from quotation (D-PR1-10): a `quotation` document this professional sent in this conversation.
+   * Its lines are appended (a line marked to be confirmed arrives at rate 0 with the note "To be
+   * confirmed"); its terms and GST fill the draft's only when the draft has none. The AI mark is never
+   * copied: the estimate is the professional's. Never synced afterwards (D-PR1-06).
+   */
+  async fillFromQuotation(actor: UserActor, id: string, documentId: string): Promise<Estimate> {
+    await this.assertOn();
+    return this.db.db.transaction(async (tx) => {
+      const { row } = await this.project(tx, actor, id, { seat: 'professional', lock: true });
+      this.assertWritable(row);
+      const [doc] = (await tx.execute(sql`
+        SELECT body FROM pro_documents
+         WHERE id = ${documentId} AND tool = 'quotation' AND conversation_id = ${row.conversation_id}
+           AND author_user_id = ${actor.userId} AND sent_at IS NOT NULL AND deleted_at IS NULL`)) as unknown as {
+        body: unknown;
+      }[];
+      if (!doc) throw new ApiError('NOT_FOUND');
+      const parsed = QuotationBody.safeParse(doc.body);
+      if (!parsed.success) throw new ApiError('NOT_FOUND');
+      const q = parsed.data;
+      const added: LineIn[] = q.groups.flatMap((g) =>
+        g.lines.map((l) => {
+          const tbc = l.to_be_confirmed || l.rate_paise === null;
+          return {
+            line_key: randomUUID(),
+            room: g.name.trim().slice(0, 60) || null,
+            kind: 'item' as const,
+            label: l.description.trim().slice(0, 120),
+            quantity: l.qty !== null && l.qty > 0 ? l.qty : 1,
+            unit: l.unit,
+            rate_paise: tbc ? 0 : l.rate_paise!,
+            spec: tbc ? { note: 'To be confirmed' } : null,
+            source: { kind: 'quotation' as const, document_id: documentId },
+          };
+        }),
+      );
+      for (const l of added) screenLine(l);
+      const version = await this.ensureDraft(tx, row.id);
+      const current = await this.estimateOut(tx, row.id, version);
+      const takeGst = current.gst_mode === null && q.gst_mode !== null;
+      const terms = current.payment_terms.trim() ? current.payment_terms : q.terms.slice(0, 2_000);
+      screen(terms);
+      await this.writeLines(tx, row.id, version, [...this.asInputs(current.lines), ...added], {
+        payment_terms: terms,
+        gst_mode: takeGst ? q.gst_mode : current.gst_mode,
+        gst_rate_percent: takeGst
+          ? q.gst_rate_percent === null
+            ? null
+            : Math.round(q.gst_rate_percent * 100) / 100
+          : current.gst_rate_percent,
+      });
+      return this.estimateOut(tx, row.id, version);
+    });
+  }
+
+  // -------------------------------------------------------------------------------------------
+  // POST /projects/{id}/estimates/draft/send
+
+  async send(actor: UserActor, id: string, body: SendEstimateBody): Promise<Estimate> {
+    await this.assertOn();
+    const me = actor.userId;
+    return this.db.db.transaction(async (tx) => {
+      const { row } = await this.project(tx, actor, id, { seat: 'professional', lock: true });
+      this.assertWritable(row);
+      const draft = await this.draftOf(tx, row.id);
+      if (!draft) throw state('no_draft');
+      const lines = await loadLines(tx, row.id, draft.version);
+      if (lines.length === 0) throw new ApiError('ESTIMATE_INCOMPLETE', { reason: 'empty' });
+      const unpriced = lines.filter((l) => l.rate_paise === 0).map((l) => l.line_no);
+      if (unpriced.length > 0) {
+        throw new ApiError('ESTIMATE_INCOMPLETE', { reason: 'unpriced', line_nos: unpriced });
+      }
+      const reason = draft.version >= 2 ? (body.change_reason?.trim() ?? '') : '';
+      if (draft.version >= 2 && !reason) {
+        throw new ApiError('ESTIMATE_INCOMPLETE', { reason: 'change_reason' });
+      }
+      screen(reason);
+      const limit = await this.limit('estimate_send_per_hour');
+      const [sent] = (await tx.execute(sql`
+        SELECT count(*)::int AS n, ${sql.raw('to_char(min(sent_at) AT TIME ZONE \'UTC\', \'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"\')')} AS oldest
+          FROM project_estimates WHERE project_id = ${row.id} AND sent_at > now() - interval '1 hour'`)) as unknown as {
+        n: number;
+        oldest: string | null;
+      }[];
+      if (Number(sent?.n ?? 0) >= limit) throw this.rateLimited(sent?.oldest ?? null, HOUR_S);
+
+      // An older version still waiting on the homeowner is withdrawn: only the newest can be answered.
+      await tx.execute(sql`
+        UPDATE project_estimates SET status = 'withdrawn'
+         WHERE project_id = ${row.id} AND status = 'sent'`);
+      await tx.execute(sql`
+        UPDATE project_estimates SET status = 'sent', sent_at = now(), change_reason = ${reason || null}
+         WHERE project_id = ${row.id} AND version = ${draft.version} AND status = 'draft'`);
+      if (!row.professional_name) {
+        await tx.execute(sql`
+          UPDATE projects SET professional_name = ${proSnapshotName(row)} WHERE id = ${row.id}`);
+      }
+      await this.touch(tx, row.id);
+      const fresh = (await loadProject(tx, row.id, me))!;
+      const agreed = fresh.accepted_estimate_version !== null;
+      const kind: ProjectEventKind =
+        draft.version === 1 ? 'project_proposed' : agreed ? 'change_sent' : 'estimate_sent';
+      const total = Number(draft.total_paise);
+      const eventId = await this.card(
+        tx,
+        fresh,
+        'professional',
+        me,
+        kind,
+        { version: draft.version, total_paise: total, ...(reason ? { reason } : {}) },
+        { version: draft.version },
+      );
+      const proName = proNameOf(fresh);
+      await this.notify(
+        tx,
+        fresh,
+        'homeowner',
+        me,
+        draft.version === 1
+          ? NTF.projectProposed(proName, fresh.title, fresh.id)
+          : NTF.estimateToReview(proName, fresh.title, fresh.id, agreed),
+        `ntf${draft.version === 1 ? 71 : 72}:${eventId}`,
+      );
+      const role = { userId: me, role: 'professional' as const };
+      await this.events.write(tx, role, 'estimate_sent', {
+        project_id: row.id,
+        version: draft.version,
+        line_count: lines.length,
+      });
+      if (draft.version >= 2) {
+        const baseVersion =
+          fresh.accepted_estimate_version ??
+          (
+            (await tx.execute(sql`
+              SELECT max(version) AS v FROM project_estimates
+               WHERE project_id = ${row.id} AND version < ${draft.version} AND status <> 'draft'`)) as unknown as {
+              v: number | null;
+            }[]
+          )[0]?.v ??
+          null;
+        const base = baseVersion === null ? [] : await loadLines(tx, row.id, Number(baseVersion));
+        const d = diffEstimates(
+          { version: Number(baseVersion ?? 1), total_paise: 0, lines: base },
+          { version: draft.version, total_paise: total, lines },
+        );
+        await this.events.write(tx, role, 'estimate_change_sent', {
+          project_id: row.id,
+          version: draft.version,
+          lines_added: d.added.length,
+          lines_removed: d.removed.length,
+          lines_changed: d.changed.length,
+        });
+      }
+      return this.estimateOut(tx, row.id, draft.version);
+    });
+  }
+
+  // -------------------------------------------------------------------------------------------
+  // POST /projects/{id}/estimates/{v}/accept and /decline
+
+  /** The version must be the newest sent one, with the total the homeowner saw (D-PR1-12). */
+  private async answerable(
+    tx: Tx,
+    actor: UserActor,
+    id: string,
+    version: number,
+    body: { version: number; total_paise: number },
+  ) {
+    const { row } = await this.project(tx, actor, id, { seat: 'homeowner', lock: true });
+    this.assertWritable(row);
+    const e = await loadEstimate(tx, row.id, version);
+    if (!e || e.status === 'draft') throw new ApiError('NOT_FOUND');
+    const [newest] = (await tx.execute(sql`
+      SELECT max(version) AS v FROM project_estimates
+       WHERE project_id = ${row.id} AND status <> 'draft'`)) as unknown as { v: number | null }[];
+    if (
+      body.version !== version ||
+      e.status !== 'sent' ||
+      Number(newest?.v) !== version ||
+      Number(e.total_paise) !== body.total_paise
+    ) {
+      throw new ApiError('ESTIMATE_STALE');
+    }
+    return { row, e };
+  }
+
+  async accept(
+    actor: UserActor,
+    id: string,
+    version: number,
+    body: { version: number; total_paise: number },
+  ): Promise<Project> {
+    await this.assertOn();
+    const me = actor.userId;
+    return this.db.db.transaction(async (tx) => {
+      const { row, e } = await this.answerable(tx, actor, id, version, body);
+      const change = row.accepted_estimate_version !== null;
+      await tx.execute(sql`
+        UPDATE project_estimates SET status = 'superseded'
+         WHERE project_id = ${row.id} AND status = 'accepted'`);
+      await tx.execute(sql`
+        UPDATE project_estimates SET status = 'accepted', decided_at = now(), decided_by_user_id = ${me}
+         WHERE project_id = ${row.id} AND version = ${version}`);
+      await tx.execute(sql`
+        UPDATE projects SET status = 'active', accepted_estimate_version = ${version}, accepted_at = now()
+         WHERE id = ${row.id}`);
+      const eventId = await this.card(
+        tx,
+        row,
+        'homeowner',
+        me,
+        change ? 'change_accepted' : 'estimate_accepted',
+        { version, total_paise: Number(e.total_paise) },
+        { version },
+      );
+      await this.notify(
+        tx,
+        row,
+        'professional',
+        me,
+        NTF.estimateAccepted(homeownerNameOf(row).name, row.title, row.id, change),
+        `ntf73:${eventId}`,
+      );
+      await this.events.write(tx, { userId: me, role: 'homeowner' }, 'estimate_accepted', {
+        project_id: row.id,
+        version,
+      });
+      return this.view(tx, row, me);
+    });
+  }
+
+  async decline(
+    actor: UserActor,
+    id: string,
+    version: number,
+    body: { version: number; total_paise: number },
+  ): Promise<Project> {
+    await this.assertOn();
+    const me = actor.userId;
+    return this.db.db.transaction(async (tx) => {
+      const { row } = await this.answerable(tx, actor, id, version, body);
+      await tx.execute(sql`
+        UPDATE project_estimates SET status = 'declined', decided_at = now(), decided_by_user_id = ${me}
+         WHERE project_id = ${row.id} AND version = ${version}`);
+      await this.touch(tx, row.id);
+      const eventId = await this.card(
+        tx,
+        row,
+        'homeowner',
+        me,
+        'estimate_declined',
+        { version },
+        { version },
+      );
+      await this.notify(
+        tx,
+        row,
+        'professional',
+        me,
+        NTF.estimateDeclined(homeownerNameOf(row).name, row.title, row.id),
+        `ntf74:${eventId}`,
+      );
+      await this.events.write(tx, { userId: me, role: 'homeowner' }, 'estimate_declined', {
+        project_id: row.id,
+        version,
+      });
+      return this.view(tx, row, me);
+    });
+  }
+
+  // -------------------------------------------------------------------------------------------
+  // POST /projects/{id}/nudge
+
+  /** A reminder to the homeowner of a version waiting for them: a notice, no card (D-PR1-34). */
+  async nudge(actor: UserActor, id: string): Promise<void> {
+    await this.assertOn();
+    const me = actor.userId;
+    await this.db.db.transaction(async (tx) => {
+      const { row } = await this.project(tx, actor, id, { seat: 'professional', lock: true });
+      this.assertWritable(row);
+      const [waiting] = (await tx.execute(sql`
+        SELECT 1 FROM project_estimates WHERE project_id = ${row.id} AND status = 'sent'`)) as unknown as unknown[];
+      if (!waiting) throw state('nothing_waiting');
+      const limit = await this.limit('project_nudge_per_day');
+      const [done] = (await tx.execute(sql`
+        SELECT count(*)::int AS n, ${sql.raw('to_char(min(created_at) AT TIME ZONE \'UTC\', \'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"\')')} AS oldest
+          FROM notifications
+         WHERE event_code = 'NTF-76' AND entity_type = 'project' AND entity_id = ${row.id}
+           AND created_at > now() - interval '1 day'`)) as unknown as {
+        n: number;
+        oldest: string | null;
+      }[];
+      if (Number(done?.n ?? 0) >= limit) throw this.rateLimited(done?.oldest ?? null, DAY_S);
+      await this.notify(
+        tx,
+        row,
+        'homeowner',
+        me,
+        NTF.projectNudge(proNameOf(row), row.title, row.id),
+        `ntf76:${row.id}:${randomUUID()}`,
+      );
+    });
+  }
+}

@@ -34,6 +34,8 @@ import { color, size, space } from '@/theme';
 import { useBellAction } from '../notifications/useBellAction';
 import { useAccountAvatar } from '../AccountAvatar';
 import { proBoardShown, ProBoardsBlock, useProBoard } from './ProBoardsBlock';
+import { ProProjectsSection, proProjectsShown } from '../project-record/ProjectsList';
+import { useProjects } from '@/lib/project-record';
 
 function openSupport() {
   const url = supportMailto('Verification') ?? websiteUrl('/help');
@@ -75,6 +77,7 @@ export function ProfessionalHome() {
   const first = useRef(true);
   const [boardsKey, setBoardsKey] = useState(0);
   const proBoard = useProBoard(boardsKey);
+  const projects = useProjects(20, 'PR-13', boardsKey);
   useFocusEffect(
     useCallback(() => {
       if (first.current) {
@@ -230,6 +233,7 @@ export function ProfessionalHome() {
             </View>
           </Card>
         ) : null,
+      projects: () => (proProjectsShown(projects) ? <ProProjectsSection load={projects} /> : null),
       counts: () => (
         <WeekCounts
           counts={

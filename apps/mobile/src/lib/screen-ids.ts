@@ -99,6 +99,14 @@ export const ROUTE_SCREENS: Readonly<Record<string, string | null>> = {
   'sign-in/verify': 'A-04',
   suspended: 'A-17',
   welcome: 'A-02',
+  // PR-1 project record (PR1.3, D-PR1-17, D-PR1-18, D-PR1-43).
+  'record/[id]': 'PR-01',
+  'record/[id]/estimate/[v]': 'PR-02',
+  'record/[id]/changes/[v]': 'PR-03',
+  'record/new/[conversationId]': 'PR-10',
+  'record/[id]/edit': 'PR-11',
+  'pro/records': 'PR-13',
+  record: 'PR-14',
 };
 
 /** The route key for a segments list: `['boards', '[id]', 'index']` is `boards/[id]`. */

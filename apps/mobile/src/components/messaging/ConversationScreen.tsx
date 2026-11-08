@@ -22,6 +22,7 @@ import { useAppFlags } from '@/lib/boards';
 import { dayLabel, formatDay, formatTime } from '@/lib/dates';
 import { drafts, phoneNotice } from '@/lib/messaging';
 import { proToolsApi } from '@/lib/pro-tools';
+import { projectRecordApi } from '@/lib/project-record';
 import { onSafetyChange } from '@/lib/safety';
 import { useThread, type Pending, type Thread } from '@/lib/thread';
 import { color, space } from '@/theme';
@@ -38,7 +39,7 @@ import { OverflowButton, OverflowMenu } from '../safety/OverflowMenu';
 import { useBlockReport } from '../safety/useBlockReport';
 import { BoardPickerSheet } from './BoardPickerSheet';
 import { CallLinkSheet, JoinCallDialog, type CallLinkOutcome } from './CallLink';
-import { Composer, takeComposerFocus } from './Composer';
+import { Composer, takeComposerFocus, takeComposerText } from './Composer';
 import { ComposerMenu, ComposerMenuButton } from './ComposerMenu';
 import { ConversationHeader } from './ConversationHeader';
 import { BUBBLE, CARD, COMPOSER, COMPOSER_MENU, DECLINE, DELIVERY, THREAD } from './copy';
@@ -80,9 +81,13 @@ export function ConversationScreen({ id, from }: { id: string; from: string | nu
   const [focused, setFocused] = useState(true);
   useFocusLifecycle(setFocused);
   const [composerFocus, setComposerFocus] = useState(0);
+  // PR-02 "Ask for changes" (D-PR1-41): text to start the composer with, once.
+  const [prefill, setPrefill] = useState<{ text: string; n: number } | null>(null);
   // B-06 "Message {owner}" asks for the composer once, when the thread comes back to the front.
   useFocusEffect(
     useCallback(() => {
+      const t = takeComposerText(id);
+      if (t) setPrefill((p) => ({ text: t, n: (p?.n ?? 0) + 1 }));
       if (takeComposerFocus(id)) setComposerFocus((n) => n + 1);
     }, [id]),
   );
@@ -185,6 +190,7 @@ export function ConversationScreen({ id, from }: { id: string; from: string | nu
       onBack={back}
       toast={toast}
       composerFocus={composerFocus}
+      prefill={prefill}
     />
   );
 }
@@ -232,6 +238,7 @@ function Loaded({
   onBack,
   toast,
   composerFocus,
+  prefill,
 }: {
   id: string;
   thread: Thread;
@@ -241,6 +248,7 @@ function Loaded({
   onBack: () => void;
   toast: (text: string) => void;
   composerFocus: number;
+  prefill?: { text: string; n: number } | null;
 }) {
   const pro = viewer === 'professional';
   const flags = useAppFlags();
@@ -280,6 +288,32 @@ function Loaded({
       active = false;
     };
   }, [pro, id]);
+  // PR-1 (PR1.3, PR-10): "Start a project" while the switch is on (GET /projects answers) and the
+  // conversation is active; the open project here, if the first page of projects shows one (D-PR1-42).
+  const [project, setProject] = useState<{ openTitle: string | null } | null>(null);
+  const projectsEligible = pro && d.status === 'active' && !d.read_only_reason && d.can_send;
+  useFocusEffect(
+    useCallback(() => {
+      if (!projectsEligible) {
+        setProject(null);
+        return undefined;
+      }
+      let active = true;
+      projectRecordApi
+        .list({ limit: 20 }, 'M-02')
+        .then((res) => {
+          if (!active) return;
+          const open = (res?.data ?? []).find(
+            (p) => p.conversation_id === id && (p.status === 'proposed' || p.status === 'active'),
+          );
+          setProject({ openTitle: open ? open.title : null });
+        })
+        .catch(() => active && setProject(null));
+      return () => {
+        active = false;
+      };
+    }, [projectsEligible, id]),
+  );
   const safety = useBlockReport('M-02');
   // A block or report anywhere refreshes this thread (footer, hidden messages, P10).
   const refresh = thread.refresh;
@@ -307,6 +341,13 @@ function Loaded({
     setText(t);
     drafts.write(`conversation-${id}`, t);
   };
+  // PR-02 "Ask for changes": start the composer with the prefix, keeping anything already typed.
+  const [prefillSeen, setPrefillSeen] = useState(0);
+  if (prefill && prefill.n !== prefillSeen) {
+    setPrefillSeen(prefill.n);
+    const p = prefill.text;
+    setText((v) => (v.startsWith(p) ? v : `${p}${v}`));
+  }
 
   // The 429 wait counts down and Send comes back by itself (M-02 "Message limit reached").
   const limit = thread.rateLimit;
@@ -387,6 +428,7 @@ function Loaded({
             pathname: '/boards/shared/[id]',
             params: { id: card.board_id, conversationId: d.id },
           }),
+    onOpenProject: (href) => router.push(href),
   };
 
   const subtitle =
@@ -581,6 +623,11 @@ function Loaded({
         onAiTool={(t) => {
           setSheet(null);
           router.push(`/pro-tools/${id}/${t}`);
+        }}
+        project={project}
+        onStartProject={() => {
+          setSheet(null);
+          router.push(`/record/new/${id}`);
         }}
       />
       {flags.boards ? (

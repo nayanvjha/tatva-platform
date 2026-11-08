@@ -1,0 +1,625 @@
+import { GstMode, QuotationUnit } from './pro-tools';
+import { z } from './zod';
+
+/**
+ * Project record, Part 1 (Track A, PR-1; TATVA-DOCS/33-PROJECT-RECORD, corrected by
+ * 17-BUILD-ROADMAP/phases/PROJECT-RECORD-PART-1/02-FACTS-DECISIONS-AND-DEFAULTS.md). A project is the shared
+ * record of one home job between the homeowner and the professional of one conversation, with a versioned,
+ * item-wise estimate. No money moves through Tatva: amounts are what the two people agreed, written down
+ * (D-PR1-23). Units, the two-decimal quantity rule and the GST fields follow the TB-11 quotation
+ * (D-PR1-07, D-PR1-08). Every shape here is new (D-FO-06). Behind `features.project_record` (off).
+ */
+
+const isoInstant = z.iso.datetime({ offset: false });
+const id = z.uuid();
+
+// ---------------------------------------------------------------------------------------------
+// States and kinds (migration 0041)
+// ---------------------------------------------------------------------------------------------
+
+export const ProjectStatus = z.enum(['proposed', 'active', 'handover', 'closed', 'cancelled']);
+export type ProjectStatus = z.infer<typeof ProjectStatus>;
+/** At most one project per conversation is open at a time (D-PR1-03). */
+export const OPEN_PROJECT_STATUSES: readonly ProjectStatus[] = ['proposed', 'active'];
+
+export const EstimateStatus = z.enum([
+  'draft',
+  'sent',
+  'accepted',
+  'declined',
+  'superseded',
+  'withdrawn',
+]);
+export type EstimateStatus = z.infer<typeof EstimateStatus>;
+
+export const LineKind = z.enum(['item', 'labour', 'material', 'service', 'other']);
+export type LineKind = z.infer<typeof LineKind>;
+
+export const ProjectEventKind = z.enum([
+  'project_proposed',
+  'estimate_sent',
+  'estimate_accepted',
+  'estimate_declined',
+  'change_sent',
+  'change_accepted',
+  'project_cancelled',
+  'project_updated',
+]);
+export type ProjectEventKind = z.infer<typeof ProjectEventKind>;
+
+export const ProjectCancelCode = z.enum(['by_homeowner', 'by_professional', 'account_closed']);
+export type ProjectCancelCode = z.infer<typeof ProjectCancelCode>;
+
+export const ProjectSide = z.enum(['homeowner', 'professional']);
+export type ProjectSide = z.infer<typeof ProjectSide>;
+
+/** What the viewer is waiting to do on a project (PR-01 and the Home rows). */
+export const ProjectNeed = z.enum(['send_estimate', 'review_estimate', 'review_change']);
+export type ProjectNeed = z.infer<typeof ProjectNeed>;
+
+// ---------------------------------------------------------------------------------------------
+// Limits, as the database checks them (0041)
+// ---------------------------------------------------------------------------------------------
+
+export const PROJECT_TITLE_MAX = 80;
+export const PROJECT_NAME_MAX = 120;
+export const ESTIMATE_LINES_MAX = 300;
+export const ESTIMATE_TERMS_MAX = 2_000;
+export const LINE_LABEL_MAX = 120;
+export const LINE_ROOM_MAX = 60;
+export const REASON_MIN = 5;
+export const REASON_MAX = 280;
+export const LINE_QUANTITY_MAX = 1_000_000;
+/** Largest rate on one line, as the quotation: ₹1,00,00,00,000 in paise. */
+export const LINE_RATE_MAX_PAISE = 10_000_000_000;
+
+/**
+ * Up to two decimals. Compared with a small tolerance, because `1.15 * 100` is 114.99999999999999 in
+ * floating point and an exact comparison would refuse a valid quantity (PR1.2, D-PR1-36).
+ */
+const twoDecimals = (n: number) => Math.abs(Math.round(n * 100) - n * 100) < 1e-6;
+
+/** A quantity above 0, up to two decimals (D-PR1-07). */
+export const LineQuantity = z
+  .number()
+  .gt(0)
+  .max(LINE_QUANTITY_MAX)
+  .refine(twoDecimals, 'two_decimals');
+
+export const LineRatePaise = z.number().int().min(0).max(LINE_RATE_MAX_PAISE);
+
+/** A GST rate from 0 to 28, up to two decimals (numeric(4,2) in the database). */
+export const GstRatePercent = z.number().min(0).max(28).refine(twoDecimals, 'two_decimals');
+
+const reason = z.string().trim().min(REASON_MIN).max(REASON_MAX);
+const mm = z.number().int().min(1).max(100_000);
+
+// ---------------------------------------------------------------------------------------------
+// Lines
+// ---------------------------------------------------------------------------------------------
+
+/** Size and finish copied from a design object or typed by the professional (D-PR1-10). */
+export const LineSpec = z
+  .object({
+    width_mm: mm.nullable().optional(),
+    depth_mm: mm.nullable().optional(),
+    height_mm: mm.nullable().optional(),
+    material_id: z.string().max(80).nullable().optional(),
+    material_label: z.string().max(120).nullable().optional(),
+    finish: z.string().trim().max(120).nullable().optional(),
+    note: z.string().trim().max(280).nullable().optional(),
+  })
+  .strict();
+export type LineSpec = z.infer<typeof LineSpec>;
+
+/** Where a line was filled from; never synced after the fill (D-PR1-06). */
+export const LineSource = z.discriminatedUnion('kind', [
+  z
+    .object({
+      kind: z.literal('design'),
+      design_project_id: id,
+      version: z.number().int().min(1),
+      scene_object_id: z.string().min(1).max(80),
+      catalog_id: z.string().max(80).nullable(),
+    })
+    .strict(),
+  z.object({ kind: z.literal('quotation'), document_id: id }).strict(),
+]);
+export type LineSource = z.infer<typeof LineSource>;
+
+/** A line as the professional writes it in the draft. `line_key` is kept from an earlier version. */
+export const EstimateLineInput = z
+  .object({
+    line_key: id.optional(),
+    room: z.string().trim().min(1).max(LINE_ROOM_MAX).nullable(),
+    kind: LineKind,
+    label: z.string().trim().min(1).max(LINE_LABEL_MAX),
+    quantity: LineQuantity,
+    unit: QuotationUnit,
+    rate_paise: LineRatePaise,
+    spec: LineSpec.nullable(),
+    source: LineSource.nullable(),
+  })
+  .strict();
+export type EstimateLineInput = z.infer<typeof EstimateLineInput>;
+
+/** A stored line: numbered, keyed and with its amount. */
+export const EstimateLine = EstimateLineInput.extend({
+  line_no: z.number().int().min(1).max(ESTIMATE_LINES_MAX),
+  line_key: id,
+  amount_paise: z.number().int().min(0),
+}).strict();
+export type EstimateLine = z.infer<typeof EstimateLine>;
+
+// ---------------------------------------------------------------------------------------------
+// Totals and the version-to-version diff (pure)
+// ---------------------------------------------------------------------------------------------
+
+export const EstimateTotals = z
+  .object({
+    subtotal_paise: z.number().int().min(0),
+    /** Null when no GST mode is set. */
+    gst_paise: z.number().int().min(0).nullable(),
+    total_paise: z.number().int().min(0),
+  })
+  .strict();
+export type EstimateTotals = z.infer<typeof EstimateTotals>;
+
+export interface EstimateGst {
+  gst_mode: GstMode | null;
+  gst_rate_percent: number | null;
+}
+
+/** Halves round away from zero, as PostgreSQL `round(numeric)`; all inputs here are 0 or more. */
+function divRound(numerator: bigint, denominator: bigint): bigint {
+  return (numerator * 2n + denominator) / (denominator * 2n);
+}
+
+/**
+ * A line's amount in whole paise: round(quantity x rate), exactly as the database check
+ * `amount_paise = round(quantity * rate_paise)` computes it. Integer arithmetic, because
+ * `1.15 * 10` is 11.4999... in floating point and would round the other way.
+ */
+export function estimateLineAmount(line: { quantity: number; rate_paise: number }): number {
+  const hundredths = BigInt(Math.round(line.quantity * 100));
+  return Number(divRound(hundredths * BigInt(line.rate_paise), 100n));
+}
+
+/**
+ * Subtotal of every line; GST added when prices exclude it, or the part inside the total when they include
+ * it; GST is null until a mode and a rate are both set (the quotation rule, D-PR1-08).
+ */
+export function computeTotals(
+  lines: readonly { quantity: number; rate_paise: number }[],
+  gst: EstimateGst,
+): EstimateTotals {
+  let subtotal = 0n;
+  for (const line of lines) subtotal += BigInt(estimateLineAmount(line));
+  const rate = gst.gst_rate_percent;
+  let gstPaise: bigint | null = null;
+  let total = subtotal;
+  if (gst.gst_mode !== null && rate !== null) {
+    const rateHundredths = BigInt(Math.round(rate * 100));
+    if (gst.gst_mode === 'exclusive') {
+      gstPaise = divRound(subtotal * rateHundredths, 10_000n);
+      total = subtotal + gstPaise;
+    } else {
+      gstPaise = divRound(subtotal * rateHundredths, 10_000n + rateHundredths);
+    }
+  }
+  return {
+    subtotal_paise: Number(subtotal),
+    gst_paise: gstPaise === null ? null : Number(gstPaise),
+    total_paise: Number(total),
+  };
+}
+
+export const EstimateLineField = z.enum([
+  'room',
+  'kind',
+  'label',
+  'quantity',
+  'unit',
+  'rate_paise',
+  'amount_paise',
+  'spec',
+]);
+export type EstimateLineField = z.infer<typeof EstimateLineField>;
+
+export const EstimateDiff = z
+  .object({
+    from_version: z.number().int().min(1),
+    to_version: z.number().int().min(1),
+    added: z.array(EstimateLine),
+    removed: z.array(EstimateLine),
+    changed: z.array(
+      z
+        .object({
+          line_key: id,
+          fields: z.array(EstimateLineField).min(1),
+          before: EstimateLine,
+          after: EstimateLine,
+        })
+        .strict(),
+    ),
+    old_total_paise: z.number().int().min(0),
+    new_total_paise: z.number().int().min(0),
+  })
+  .strict();
+export type EstimateDiff = z.infer<typeof EstimateDiff>;
+
+/** JSON with object keys sorted, so two specs with the same content compare equal. */
+function canonical(value: unknown): string {
+  if (value === null || value === undefined) return 'null';
+  if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`;
+  if (typeof value === 'object') {
+    const entries = Object.entries(value as Record<string, unknown>)
+      .filter(([, v]) => v !== undefined && v !== null)
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+    return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${canonical(v)}`).join(',')}}`;
+  }
+  return JSON.stringify(value);
+}
+
+export interface DiffableEstimate {
+  version: number;
+  total_paise: number;
+  lines: readonly EstimateLine[];
+}
+
+/**
+ * Lines added, removed and changed from `from` to `to`, matched on `line_key` (never on position or label),
+ * with the fields that changed. Order follows `to` for added and changed lines and `from` for removed ones.
+ */
+export function diffEstimates(from: DiffableEstimate, to: DiffableEstimate): EstimateDiff {
+  const before = new Map(from.lines.map((l) => [l.line_key, l]));
+  const after = new Map(to.lines.map((l) => [l.line_key, l]));
+  const added: EstimateLine[] = [];
+  const changed: EstimateDiff['changed'] = [];
+  for (const line of to.lines) {
+    const old = before.get(line.line_key);
+    if (!old) {
+      added.push(line);
+      continue;
+    }
+    const fields = EstimateLineField.options.filter((f) =>
+      f === 'spec' ? canonical(old.spec) !== canonical(line.spec) : old[f] !== line[f],
+    );
+    if (fields.length > 0)
+      changed.push({ line_key: line.line_key, fields, before: old, after: line });
+  }
+  const removed = from.lines.filter((l) => !after.has(l.line_key));
+  return {
+    from_version: from.version,
+    to_version: to.version,
+    added,
+    removed,
+    changed,
+    old_total_paise: from.total_paise,
+    new_total_paise: to.total_paise,
+  };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Estimates
+// ---------------------------------------------------------------------------------------------
+
+/** `PUT /projects/{id}/estimates/draft`: replaces the whole draft (D-PR1-13). */
+export const EstimateDraftBody = z
+  .object({
+    title: z.string().trim().min(1).max(PROJECT_TITLE_MAX).optional(),
+    lines: z.array(EstimateLineInput).max(ESTIMATE_LINES_MAX),
+    payment_terms: z.string().max(ESTIMATE_TERMS_MAX),
+    gst_mode: GstMode.nullable(),
+    gst_rate_percent: GstRatePercent.nullable(),
+  })
+  .strict()
+  .refine((b) => b.gst_rate_percent === null || b.gst_mode !== null, {
+    message: 'gst_mode_required',
+    path: ['gst_mode'],
+  });
+export type EstimateDraftBody = z.infer<typeof EstimateDraftBody>;
+
+/** `POST /projects/{id}/estimates/draft/send`: a reason is needed from version 2. */
+export const SendEstimateBody = z.object({ change_reason: reason.optional() }).strict();
+export type SendEstimateBody = z.infer<typeof SendEstimateBody>;
+
+export const Estimate = z
+  .object({
+    version: z.number().int().min(1),
+    status: EstimateStatus,
+    payment_terms: z.string().max(ESTIMATE_TERMS_MAX),
+    change_reason: z.string().max(REASON_MAX).nullable(),
+    gst_mode: GstMode.nullable(),
+    gst_rate_percent: z.number().min(0).max(28).nullable(),
+    ...EstimateTotals.shape,
+    lines: z.array(EstimateLine).max(ESTIMATE_LINES_MAX),
+    sent_at: isoInstant.nullable(),
+    decided_at: isoInstant.nullable(),
+    created_at: isoInstant,
+    updated_at: isoInstant,
+  })
+  .strict();
+export type Estimate = z.infer<typeof Estimate>;
+
+export const EstimateSummary = z
+  .object({
+    version: z.number().int().min(1),
+    status: EstimateStatus,
+    total_paise: z.number().int().min(0),
+    line_count: z.number().int().min(0).max(ESTIMATE_LINES_MAX),
+    sent_at: isoInstant.nullable(),
+    decided_at: isoInstant.nullable(),
+  })
+  .strict();
+export type EstimateSummary = z.infer<typeof EstimateSummary>;
+
+export const EstimateList = z.object({ data: z.array(EstimateSummary).max(999) }).strict();
+export type EstimateList = z.infer<typeof EstimateList>;
+
+/**
+ * Accept or decline: the version and its total as the homeowner saw them. The server refuses with
+ * ESTIMATE_STALE unless it is the newest `sent` version with that total (D-PR1-12).
+ */
+export const AcceptEstimateBody = z
+  .object({ version: z.number().int().min(1), total_paise: z.number().int().min(0) })
+  .strict();
+export type AcceptEstimateBody = z.infer<typeof AcceptEstimateBody>;
+export const DeclineEstimateBody = AcceptEstimateBody;
+export type DeclineEstimateBody = AcceptEstimateBody;
+
+/** Fill from design reads only the version the homeowner linked; there is nothing to choose (D-PR1-10). */
+export const FillFromDesignBody = z.object({}).strict();
+export type FillFromDesignBody = z.infer<typeof FillFromDesignBody>;
+
+/** A `quotation` document this professional sent in this conversation (D-PR1-10). */
+export const FillFromQuotationBody = z.object({ document_id: id }).strict();
+export type FillFromQuotationBody = z.infer<typeof FillFromQuotationBody>;
+
+// ---------------------------------------------------------------------------------------------
+// Projects
+// ---------------------------------------------------------------------------------------------
+
+export const ProjectDesignLink = z
+  .object({ design_project_id: id, version: z.number().int().min(1) })
+  .strict();
+export type ProjectDesignLink = z.infer<typeof ProjectDesignLink>;
+
+export const Project = z
+  .object({
+    id,
+    conversation_id: id,
+    title: z.string().max(PROJECT_TITLE_MAX),
+    status: ProjectStatus,
+    my_side: ProjectSide,
+    /** The business name snapshot taken at the first send; null before it (D-PR1-15). */
+    professional_name: z.string().max(PROJECT_NAME_MAX).nullable(),
+    homeowner: z
+      .object({ display_name: z.string().max(PROJECT_NAME_MAX), is_former_member: z.boolean() })
+      .strict(),
+    design: ProjectDesignLink.nullable(),
+    board_id: id.nullable(),
+    accepted_estimate_version: z.number().int().min(1).nullable(),
+    accepted_at: isoInstant.nullable(),
+    closed_at: isoInstant.nullable(),
+    cancelled_at: isoInstant.nullable(),
+    cancel_code: ProjectCancelCode.nullable(),
+    cancel_reason: z.string().max(REASON_MAX).nullable(),
+    /** The newest version the viewer may see (drafts only to the professional). */
+    current_estimate: EstimateSummary.nullable(),
+    needs_me: z.array(ProjectNeed).max(ProjectNeed.options.length),
+    /** A block between the pair freezes the project: readable, no new actions. */
+    frozen: z.boolean(),
+    created_at: isoInstant,
+    updated_at: isoInstant,
+  })
+  .strict();
+export type Project = z.infer<typeof Project>;
+
+export const ProjectSummary = z
+  .object({
+    id,
+    conversation_id: id,
+    title: z.string().max(PROJECT_TITLE_MAX),
+    status: ProjectStatus,
+    my_side: ProjectSide,
+    /** The other side's name as the viewer sees it ("Former member" after an erasure). */
+    counterpart_name: z.string().max(PROJECT_NAME_MAX),
+    current_version: z.number().int().min(1).nullable(),
+    current_total_paise: z.number().int().min(0).nullable(),
+    needs_me: z.array(ProjectNeed).max(ProjectNeed.options.length),
+    updated_at: isoInstant,
+  })
+  .strict();
+export type ProjectSummary = z.infer<typeof ProjectSummary>;
+
+export const ProjectListQuery = z
+  .object({
+    cursor: z.string().max(400).optional(),
+    limit: z.coerce.number().int().min(1).max(20).optional(),
+  })
+  .strict();
+export type ProjectListQuery = z.infer<typeof ProjectListQuery>;
+
+export const ProjectList = z
+  .object({ data: z.array(ProjectSummary).max(20), next_cursor: z.string().nullable() })
+  .strict();
+export type ProjectList = z.infer<typeof ProjectList>;
+
+/**
+ * `POST /conversations/{id}/projects`: a project with an empty draft (professional only). `board_id` is a
+ * board shared in this conversation as a `board` card (PR1.2, D-PR1-26).
+ */
+export const CreateProjectBody = z
+  .object({ title: z.string().trim().min(1).max(PROJECT_TITLE_MAX), board_id: id.optional() })
+  .strict();
+export type CreateProjectBody = z.infer<typeof CreateProjectBody>;
+
+/** `PATCH /projects/{id}`: the professional while `proposed`; a board shared in this conversation. */
+export const PatchProjectBody = z
+  .object({
+    title: z.string().trim().min(1).max(PROJECT_TITLE_MAX).optional(),
+    board_id: id.nullable().optional(),
+  })
+  .strict();
+export type PatchProjectBody = z.infer<typeof PatchProjectBody>;
+
+/** The homeowner links one of their own designs (its newest version) or clears it (D-PR1-09). */
+export const LinkProjectDesignBody = z.object({ design_project_id: id.nullable() }).strict();
+export type LinkProjectDesignBody = z.infer<typeof LinkProjectDesignBody>;
+
+/** A reason is required to cancel an `active` project, optional while `proposed` (D-PR1-22). */
+export const CancelProjectBody = z.object({ reason: reason.optional() }).strict();
+export type CancelProjectBody = z.infer<typeof CancelProjectBody>;
+
+// ---------------------------------------------------------------------------------------------
+// The card in the conversation (D-PR1-05)
+// ---------------------------------------------------------------------------------------------
+
+export const ProjectEventCardPayload = z
+  .object({
+    type: z.literal('project_event'),
+    event_id: id,
+    project_id: id,
+    kind: ProjectEventKind,
+    title: z.string().max(PROJECT_TITLE_MAX),
+    version: z.number().int().min(1).optional(),
+    total_paise: z.number().int().min(0).optional(),
+    professional_name: z.string().max(PROJECT_NAME_MAX),
+    /** The change reason (change_sent) or the cancel reason (project_cancelled), when given (D-PR1-27). */
+    reason: z.string().max(REASON_MAX).optional(),
+    /** Who cancelled (project_cancelled); a card written by the deletion job has none (D-PR1-27). */
+    cancel_code: ProjectCancelCode.optional(),
+  })
+  .strict();
+export type ProjectEventCardPayload = z.infer<typeof ProjectEventCardPayload>;
+
+/** Shown for a professional with no business name snapshot, or after an erasure under F-PR-5 (b). */
+export const FORMER_PROFESSIONAL_NAME = 'Former member';
+
+/**
+ * The plain line written as the message body, which an older build shows as text instead of the card
+ * (D-PR1-05). States the change as a fact; never says paid, due or anything about money moving.
+ */
+export function projectEventFallbackText(
+  kind: ProjectEventKind,
+  names: { actor: string; title: string },
+): string {
+  const { actor, title } = names;
+  const tail = 'Update Tatva to open it.';
+  const line = (() => {
+    switch (kind) {
+      case 'project_proposed':
+        return `${actor} started a project: ${title}.`;
+      case 'estimate_sent':
+        return `${actor} sent an estimate for ${title}.`;
+      case 'estimate_accepted':
+        return `${actor} accepted the estimate for ${title}.`;
+      case 'estimate_declined':
+        return `${actor} declined the estimate for ${title}.`;
+      case 'change_sent':
+        return `${actor} sent a change to the estimate for ${title}.`;
+      case 'change_accepted':
+        return `${actor} accepted the change to the estimate for ${title}.`;
+      case 'project_cancelled':
+        return `${title} was cancelled.`;
+      case 'project_updated':
+        return `${actor} updated ${title}.`;
+    }
+  })();
+  return `${line} ${tail}`.slice(0, 4_000);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Staff read-only view (ADM-PR-01, PR1.4, D-PR1-24, D-PR1-52 to D-PR1-58)
+// ---------------------------------------------------------------------------------------------
+
+/** One person on the project as staff see it: the account id and the name, nothing private. */
+export const AdminProjectPerson = z
+  .object({
+    user_id: id,
+    display_name: z.string().max(PROJECT_NAME_MAX),
+    is_former_member: z.boolean(),
+  })
+  .strict();
+export type AdminProjectPerson = z.infer<typeof AdminProjectPerson>;
+
+/**
+ * One history row. `fields` names what a `project_updated` row changed (`created`, `title`, `board`,
+ * `design`); empty for every other kind. No free text: reasons are read on the estimate or the header.
+ */
+export const AdminProjectEvent = z
+  .object({
+    id,
+    kind: ProjectEventKind,
+    /** Null for a row the system wrote (the deletion job's cancel). */
+    actor: z
+      .object({
+        user_id: id,
+        side: ProjectSide,
+        display_name: z.string().max(PROJECT_NAME_MAX),
+      })
+      .strict()
+      .nullable(),
+    version: z.number().int().min(1).nullable(),
+    fields: z.array(z.string().max(20)).max(8),
+    cancel_code: ProjectCancelCode.nullable(),
+    created_at: isoInstant,
+  })
+  .strict();
+export type AdminProjectEvent = z.infer<typeof AdminProjectEvent>;
+
+export const ADMIN_PROJECT_EVENTS_MAX = 500;
+
+/**
+ * `GET /admin/projects/{id}`: the header, every version that left the professional (sent and after, oldest
+ * first; the working draft stays the professional's, D-PR1-54) and the history, oldest first. Read only.
+ */
+export const AdminProjectRecord = z
+  .object({
+    id,
+    conversation_id: id,
+    title: z.string().max(PROJECT_TITLE_MAX),
+    status: ProjectStatus,
+    homeowner: AdminProjectPerson,
+    professional: AdminProjectPerson.extend({
+      professional_id: id,
+      /** The business name snapshot taken at the first send; null before it (D-PR1-15). */
+      name_snapshot: z.string().max(PROJECT_NAME_MAX).nullable(),
+    }).strict(),
+    design: ProjectDesignLink.nullable(),
+    board_id: id.nullable(),
+    accepted_estimate_version: z.number().int().min(1).nullable(),
+    accepted_at: isoInstant.nullable(),
+    closed_at: isoInstant.nullable(),
+    cancelled_at: isoInstant.nullable(),
+    cancel_code: ProjectCancelCode.nullable(),
+    cancel_reason: z.string().max(REASON_MAX).nullable(),
+    frozen: z.boolean(),
+    has_draft: z.boolean(),
+    estimates: z.array(Estimate).max(999),
+    events: z.array(AdminProjectEvent).max(ADMIN_PROJECT_EVENTS_MAX),
+    created_at: isoInstant,
+    updated_at: isoInstant,
+  })
+  .strict();
+export type AdminProjectRecord = z.infer<typeof AdminProjectRecord>;
+
+/** `GET /admin/projects?conversation_id=`: reach the view from a conversation shown in the console. */
+export const AdminProjectListQuery = z.object({ conversation_id: id }).strict();
+export type AdminProjectListQuery = z.infer<typeof AdminProjectListQuery>;
+
+export const AdminProjectListItem = z
+  .object({
+    id,
+    title: z.string().max(PROJECT_TITLE_MAX),
+    status: ProjectStatus,
+    created_at: isoInstant,
+    updated_at: isoInstant,
+  })
+  .strict();
+export type AdminProjectListItem = z.infer<typeof AdminProjectListItem>;
+
+/** Newest first. A conversation holds at most one open project, so the list stays short. */
+export const AdminProjectList = z.object({ data: z.array(AdminProjectListItem).max(100) }).strict();
+export type AdminProjectList = z.infer<typeof AdminProjectList>;

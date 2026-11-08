@@ -1,0 +1,170 @@
+import { Inject, Injectable } from '@nestjs/common';
+import {
+  ADMIN_PROJECT_EVENTS_MAX,
+  type AdminProjectEvent,
+  type AdminProjectList,
+  type AdminProjectRecord,
+  type ProjectCancelCode,
+  type ProjectEventKind,
+} from '@tatva/contracts';
+import type { DbHandle } from '@tatva/db';
+import { sql } from 'drizzle-orm';
+import type { StaffActor } from '../../common/access/current-user.decorator';
+import { AuditService } from '../../common/audit/audit.service';
+import { ApiError } from '../../common/errors/api-error';
+import { isoSql } from '../discovery/cards';
+import { DB } from '../../infra/infra.module';
+import {
+  homeownerNameOf,
+  loadEstimates,
+  loadLines,
+  PROJECT_COLUMNS,
+  PROJECT_JOINS,
+  proNameOf,
+  type ProjectRow,
+  toEstimate,
+} from './project-record.views';
+
+interface EventRow {
+  id: string;
+  kind: ProjectEventKind;
+  actor_user_id: string | null;
+  payload: Record<string, unknown> | null;
+  created_at: string;
+}
+
+const FIELDS = new Set(['created', 'title', 'board', 'design']);
+const CANCEL_CODES = new Set<string>(['by_homeowner', 'by_professional', 'account_closed']);
+
+/** The safe parts of a history row's payload: a version, the field names, a cancel code. No free text. */
+function eventOf(row: EventRow, project: ProjectRow): AdminProjectEvent {
+  const p = row.payload ?? {};
+  const version = typeof p.version === 'number' && p.version >= 1 ? p.version : null;
+  const named = Array.isArray(p.fields) ? p.fields : p.change === 'created' ? ['created'] : [];
+  const fields = named
+    .filter((f): f is string => typeof f === 'string' && FIELDS.has(f))
+    .slice(0, 8);
+  const cancel =
+    typeof p.cancel_code === 'string' && CANCEL_CODES.has(p.cancel_code)
+      ? (p.cancel_code as ProjectCancelCode)
+      : null;
+  let actor: AdminProjectEvent['actor'] = null;
+  if (row.actor_user_id === project.homeowner_user_id) {
+    actor = {
+      user_id: row.actor_user_id,
+      side: 'homeowner',
+      display_name: homeownerNameOf(project).name,
+    };
+  } else if (row.actor_user_id !== null && row.actor_user_id === project.pro_user_id) {
+    actor = { user_id: row.actor_user_id, side: 'professional', display_name: proNameOf(project) };
+  }
+  return {
+    id: row.id,
+    kind: row.kind,
+    actor,
+    version,
+    fields,
+    cancel_code: cancel,
+    created_at: row.created_at,
+  };
+}
+
+/**
+ * ADM-PR-01, the staff read-only project view (PR1.4, D-PR1-24, D-PR1-52 to D-PR1-58). Staff read any
+ * project whatever `features.project_record` says (a record made while the switch was on stays readable).
+ * Every read writes one `audit_log` row with the access reason inside the same transaction, before the data
+ * returns, as the person record does. Nothing here writes to a project table: there is no admin write.
+ */
+@Injectable()
+export class ProjectRecordAdminService {
+  constructor(
+    @Inject(DB) private readonly db: DbHandle,
+    private readonly audit: AuditService,
+  ) {}
+
+  async record(staff: StaffActor, id: string, reason: string): Promise<AdminProjectRecord> {
+    return this.db.db.transaction(async (tx) => {
+      const [row] = (await tx.execute(sql`
+        SELECT ${PROJECT_COLUMNS} ${PROJECT_JOINS} WHERE p.id = ${id}`)) as unknown as ProjectRow[];
+      if (!row) throw new ApiError('NOT_FOUND');
+
+      await this.audit.write(tx, {
+        actor: { actorType: 'staff', actorId: staff.staffId, reason },
+        action: 'project.view',
+        entityType: 'project',
+        entityId: row.id,
+      });
+
+      // The professional's working draft is not shown: it has not left them (D-PR1-54).
+      const all = await loadEstimates(tx, row.id, 'professional');
+      const shown = all.filter((e) => e.status !== 'draft');
+      const estimates = await Promise.all(
+        shown.map(async (e) => toEstimate(e, await loadLines(tx, row.id, e.version))),
+      );
+      const events = (await tx.execute(sql`
+        SELECT id, kind::text AS kind, actor_user_id, payload,
+               ${sql.raw(isoSql('created_at'))} AS created_at
+          FROM project_events WHERE project_id = ${row.id}
+         ORDER BY created_at, id
+         LIMIT ${ADMIN_PROJECT_EVENTS_MAX}`)) as unknown as EventRow[];
+
+      const ho = homeownerNameOf(row);
+      return {
+        id: row.id,
+        conversation_id: row.conversation_id,
+        title: row.title,
+        status: row.status,
+        homeowner: {
+          user_id: row.homeowner_user_id,
+          display_name: ho.name,
+          is_former_member: ho.former,
+        },
+        professional: {
+          user_id: row.pro_user_id,
+          professional_id: row.professional_id,
+          display_name: proNameOf(row),
+          is_former_member: row.pro_deleted || row.pro_user_status === 'deleted',
+          name_snapshot: row.professional_name,
+        },
+        design:
+          row.design_project_id && row.design_version !== null
+            ? { design_project_id: row.design_project_id, version: Number(row.design_version) }
+            : null,
+        board_id: row.board_id,
+        accepted_estimate_version: row.accepted_estimate_version,
+        accepted_at: row.accepted_at,
+        closed_at: row.closed_at,
+        cancelled_at: row.cancelled_at,
+        cancel_code: row.cancel_code,
+        cancel_reason: row.cancel_reason,
+        frozen: row.blocked,
+        has_draft: all.some((e) => e.status === 'draft'),
+        estimates,
+        events: events.map((e) => eventOf(e, row)),
+        created_at: row.created_at,
+        updated_at: row.updated_at,
+      };
+    });
+  }
+
+  /** The projects of one conversation, newest first: titles and states only, audited with the reason. */
+  async list(staff: StaffActor, conversationId: string, reason: string): Promise<AdminProjectList> {
+    return this.db.db.transaction(async (tx) => {
+      const rows = (await tx.execute(sql`
+        SELECT id, title, status::text AS status,
+               ${sql.raw(isoSql('created_at'))} AS created_at,
+               ${sql.raw(isoSql('updated_at'))} AS updated_at
+          FROM projects WHERE conversation_id = ${conversationId}
+         ORDER BY created_at DESC, id
+         LIMIT 100`)) as unknown as AdminProjectList['data'];
+      await this.audit.write(tx, {
+        actor: { actorType: 'staff', actorId: staff.staffId, reason },
+        action: 'project.list',
+        entityType: 'conversation',
+        entityId: conversationId,
+        after: { count: rows.length },
+      });
+      return { data: rows.map((r) => ({ ...r })) };
+    });
+  }
+}

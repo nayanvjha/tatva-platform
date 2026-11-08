@@ -6,6 +6,7 @@ import { BriefMessageCard } from '../ai/BriefMessageCard';
 import { DocumentMessageCard } from '../pro-tools/DocumentMessageCard';
 import { BoardMessageCard } from '../canvas/BoardMessageCard';
 import { CallLinkCard } from './CallLink';
+import { ProjectEventCard } from './ProjectEventCard';
 import { BUBBLE, SYSTEM } from './copy';
 import { DeliveryLine, MessageBubble, SystemLine, type Delivery } from './ThreadParts';
 
@@ -30,6 +31,8 @@ export interface RenderContext {
   onEditLink?: (url: string) => void;
   /** A board card (MB-3): the owner opens B-02, the recipient B-06. */
   onOpenBoard?: (card: BoardCardPayload, mine: boolean) => void;
+  /** PR-1: a project card opens the project record (PR-01, PR-03 or PR-11). */
+  onOpenProject?: (href: string) => void;
 }
 
 type Renderer = (message: Message, ctx: RenderContext) => ReactNode;
@@ -180,6 +183,28 @@ const document: Renderer = (m, ctx) => {
 };
 
 /**
+ * PR-1 (PR1.3, D-PR1-05): a change to a project record, read from its card. A card Tatva wrote has no
+ * sender; it sits on the left like the other side's.
+ */
+const projectEvent: Renderer = (m, ctx) => {
+  if (!m.project_event && !m.hidden) {
+    return m.body ? text({ ...m, kind: 'text' }, ctx) : <SystemLine text={BUBBLE.unknown} />;
+  }
+  return (
+    <ProjectEventCard
+      card={m.project_event!}
+      viewer={ctx.viewer}
+      mine={m.sender === 'me'}
+      counterpartFirst={ctx.counterpartFirst}
+      time={formatTime(m.created_at)}
+      hidden={m.hidden || !m.project_event}
+      hiddenText={BUBBLE.hidden}
+      onOpen={(href) => ctx.onOpenProject?.(href)}
+    />
+  );
+};
+
+/**
  * The message renderer registry (P9.10-5, D-P9-37): one renderer per `kind`. Amendment A cards
  * (board, brief, document, product, order) register here in their own phases; an unknown kind
  * renders a safe neutral line instead of failing, so an older app never breaks on a newer server.
@@ -191,6 +216,7 @@ export const MESSAGE_RENDERERS: Record<string, Renderer> = {
   board,
   brief,
   document,
+  project_event: projectEvent,
 };
 
 export function renderMessage(message: Message, ctx: RenderContext): ReactNode {

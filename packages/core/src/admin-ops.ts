@@ -186,6 +186,24 @@ export const ADMIN_OPS_ROUTES: readonly AdminRoute[] = [
     reason: 'C2',
     audit: ['settings.update'],
   },
+  // Project record Part 1 (PR1.4, ADM-PR-01, D-PR1-52): read only, every staff role, each read audited
+  // with the access reason. Rows 101 and 102 sit outside the 08 §5 numbering, which predates projects.
+  {
+    row: 101,
+    method: 'GET',
+    path: '/admin/projects',
+    grants: { ops: 'A', support: 'A', super_admin: 'A' },
+    reason: 'AR',
+    audit: ['project.list'],
+  },
+  {
+    row: 102,
+    method: 'GET',
+    path: '/admin/projects/{id}',
+    grants: { ops: 'A', support: 'A', super_admin: 'A' },
+    reason: 'AR',
+    audit: ['project.view'],
+  },
 ];
 
 export interface AdminCliCommand {

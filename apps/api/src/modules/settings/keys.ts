@@ -201,4 +201,6 @@ export const SETTING = {
       })
       .passthrough(),
   },
+  /** Project record PR-1 (D-PR1-21, seed 032): projects and estimates in a conversation; off. */
+  projectRecordFeatures: { key: 'features.project_record', schema: FeatureSwitchSetting },
 } as const;

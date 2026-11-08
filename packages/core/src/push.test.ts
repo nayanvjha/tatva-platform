@@ -46,6 +46,12 @@ const samples: PushInput[] = [
     'NTF-54',
     'NTF-55',
     'NTF-70',
+    'NTF-71',
+    'NTF-72',
+    'NTF-73',
+    'NTF-74',
+    'NTF-75',
+    'NTF-76',
   ].map((code) => ({ code })),
 ];
 
@@ -158,6 +164,7 @@ describe('push deep links (D-P11-14)', () => {
       ['NTF-50', m.ntf50ChangeNotApproved('bio', 'x').deepLink],
       ['NTF-51', m.ntf51Reinstated().deepLink],
       ['NTF-70', '/app/update'],
+      ['NTF-71', `/record/${id}`],
     ];
     for (const [code, link] of links) {
       expect(m.isPushCode(code), code).toBe(true);

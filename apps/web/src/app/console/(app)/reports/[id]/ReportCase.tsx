@@ -12,6 +12,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { AuditedNotice, KeyValues, LatePill, Region } from '@/components/admin/Operations';
+import { ConversationProjects } from '@/components/admin/ConversationProjects';
 import { PageState } from '@/components/admin/PageState';
 import styles from '@/components/admin/operations.module.css';
 import consoleStyles from '@/components/admin/console.module.css';
@@ -512,6 +513,7 @@ function ReportedItem({
           ))}
         </ul>
         <p className={styles.caption}>{CASE_COPY.excerpt}</p>
+        <ConversationProjects conversationId={t.conversation_id} reason={reason} />
       </Region>
     );
   }
