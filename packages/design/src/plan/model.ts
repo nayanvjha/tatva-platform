@@ -413,5 +413,29 @@ export function normalisePlanProvenance(plan: PlanScene, version: number): PlanS
       plan.north && plan.north.source === 'site_verified' && !verified
         ? { ...plan.north, source: 'user' }
         : plan.north,
+    // DS-018: plot edge lengths and road widths follow the same trust rule.
+    ...(plan.site
+      ? {
+          site: {
+            ...plan.site,
+            edges: plan.site.edges.map((e, i) => {
+              const n = plan.site!.plot.length;
+              const a = plan.site!.plot[i]!;
+              const b = plan.site!.plot[(i + 1) % n]!;
+              return {
+                ...e,
+                length: fix(e.length, Math.max(1, Math.hypot(b.x_mm - a.x_mm, b.y_mm - a.y_mm))),
+              };
+            }),
+            road_edges: plan.site.road_edges.map((r) => ({
+              ...r,
+              road_width_mm: {
+                ...r.road_width_mm,
+                provenance: fix(r.road_width_mm.provenance, r.road_width_mm.value_mm),
+              },
+            })),
+          },
+        }
+      : {}),
   };
 }
