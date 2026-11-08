@@ -6,6 +6,7 @@ import {
   type PlanAnnotation,
   type PlanDimension,
   type PlanFurniture,
+  PlanFinding,
   PlanLayerSystemKey,
   PlanLevelLimits,
   PlanLimits,
@@ -253,6 +254,27 @@ describe('PlanScene (plan-2)', () => {
     expect(res.success ? 'ok' : res.error.issues.map((i) => i.message).join(' | ')).toBe('ok');
   });
 
+  it('accepts the DS-015 stair landing, turn and finding level (0.61.0)', () => {
+    const p = v2();
+    const withLanding = {
+      ...p,
+      stairs: [{ ...p.stairs[0]!, landing_mm: len(1_100), turn: 'left' as const }],
+    };
+    expect(PlanScene.safeParse(withLanding).success).toBe(true);
+    const nulls = { ...p, stairs: [{ ...p.stairs[0]!, landing_mm: null, turn: null }] };
+    expect(PlanScene.safeParse(nulls).success).toBe(true);
+    const finding = {
+      rule_id: 'PL-STAIR-01',
+      severity: 'warning',
+      basis: 'regulation',
+      message: 'x',
+      element_ids: ['s1'],
+      source: null,
+    };
+    expect(PlanFinding.safeParse(finding).success).toBe(true);
+    expect(PlanFinding.safeParse({ ...finding, level_id: 'l1' }).success).toBe(true);
+  });
+
   it('PlanSceneAny discriminates on schema', () => {
     expect(PlanSceneAny.parse(v1).schema).toBe('plan-1');
     expect(PlanSceneAny.parse(v2()).schema).toBe('plan-2');
@@ -331,6 +353,13 @@ describe('PlanScene (plan-2)', () => {
     fails((p) => ({ ...p, stairs: [{ ...p.stairs[0]!, to_level_id: 'l9' }] }), /missing level/);
     fails((p) => ({ ...p, stairs: [{ ...p.stairs[0]!, riser_mm: 260 }] }), /./);
     fails((p) => ({ ...p, voids: [{ ...p.voids[0]!, stair_id: 's9' }] }), /missing stair/);
+    // DS-015: a stair's void is on the level the stair reaches.
+    fails(
+      (p) => ({ ...p, voids: [{ ...p.voids[0]!, level_id: 'l1' }] }),
+      /must be on the level its stair reaches/,
+    );
+    fails((p) => ({ ...p, stairs: [{ ...p.stairs[0]!, turn: 'up' }] }), /./);
+    fails((p) => ({ ...p, stairs: [{ ...p.stairs[0]!, landing_mm: { value_mm: 0 } }] }), /./);
     fails(
       (p) => ({ ...p, voids: [{ ...p.voids[0]!, outline: p.voids[0]!.outline.slice(0, 2) }] }),
       /./,
