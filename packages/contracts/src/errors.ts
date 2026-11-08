@@ -199,6 +199,9 @@ export const ERROR_STATUS = {
   // answers 412 and the house pattern for a stale write is 409).
   PROJECT_STATE: 409,
   ESTIMATE_STALE: 409,
+  // PR1.2 (D-PR1-28): a send the draft cannot make yet (`details.reason`: `empty`, `unpriced` with
+  // `details.line_nos`, or `change_reason`).
+  ESTIMATE_INCOMPLETE: 422,
 } as const;
 
 export type ErrorCode = keyof typeof ERROR_STATUS;

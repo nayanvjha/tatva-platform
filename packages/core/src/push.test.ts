@@ -46,6 +46,12 @@ const samples: PushInput[] = [
     'NTF-54',
     'NTF-55',
     'NTF-70',
+    'NTF-71',
+    'NTF-72',
+    'NTF-73',
+    'NTF-74',
+    'NTF-75',
+    'NTF-76',
   ].map((code) => ({ code })),
 ];
 

@@ -26,14 +26,6 @@ const NO_EMITTER_YET: Record<string, string> = {
   // emitter, and leaves this list, in the phase that builds it.
   studio_post_moderated: 'D-TC-36 (community Phase 7E, post moderation)',
   studio_notification_batched: 'D-TC-36 (community Phase 8, notifications)',
-  // Project record PR-1: registered in PR1.1 (contracts first); the API emits them from PR1.2.
-  // `project_cancelled` is not listed: the J-10 deletion step already names it (a project event
-  // kind), so this text check finds it; PR1.2 adds its analytics emitter.
-  project_created: 'D-PR1-04 (PR1.2, project record API)',
-  estimate_sent: 'D-PR1-04 (PR1.2, project record API)',
-  estimate_accepted: 'D-PR1-04 (PR1.2, project record API)',
-  estimate_declined: 'D-PR1-04 (PR1.2, project record API)',
-  estimate_change_sent: 'D-PR1-04 (PR1.2, project record API)',
 };
 
 describe('server event emitters (P15.1-4)', () => {

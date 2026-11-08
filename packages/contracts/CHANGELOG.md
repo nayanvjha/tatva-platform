@@ -853,3 +853,7 @@ at merge. No existing response shape changes (D-FO-06).
 - OpenAPI: the PR-1 routes under `/conversations/{id}/projects` and `/projects` registered (built in
   PR1.2, behind `features.project_record`, off); document regenerated. No existing shape changes
   except the additive enum values and the optional `project_event` key.
+- PR1.2 (D-PR1-26 to D-PR1-29): `CreateProjectBody` gains optional `board_id`; `ProjectEventCardPayload`
+  gains optional `reason` and `cancel_code`; `ESTIMATE_INCOMPLETE` (422, `details.reason` `empty`,
+  `unpriced` with `details.line_nos`, or `change_reason`). OpenAPI: `POST /projects/{id}/nudge` (204),
+  `against` optional on the diff route, and the send route lists ESTIMATE_INCOMPLETE; document regenerated.

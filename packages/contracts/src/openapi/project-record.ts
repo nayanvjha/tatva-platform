@@ -182,11 +182,18 @@ export function registerProjectRecord(
     path: '/projects/{id}/estimates/draft/send',
     operationId: 'sendEstimate',
     summary:
-      'Sends the draft as a card in the conversation; a change reason is needed from version 2',
+      'Sends the draft as a card in the conversation; every line priced; a change reason from version 2',
     tags,
     security,
     request: { params: pid, body: json(SendEstimateBody) },
-    responses: { 200: ok('The sent version', estimate), ...common, ...writes },
+    responses: {
+      200: ok('The sent version', estimate),
+      ...common,
+      409: error('PROJECT_STATE (not allowed in this state, or the pair is blocked)'),
+      422: error(
+        'BLOCKED_TEXT, or ESTIMATE_INCOMPLETE (details.reason empty, unpriced with details.line_nos, or change_reason)',
+      ),
+    },
   });
   registry.registerPath({
     method: 'get',
@@ -195,7 +202,10 @@ export function registerProjectRecord(
     summary: 'Lines added, removed and changed against another version, matched on line_key',
     tags,
     security,
-    request: { params: pv, query: z.object({ against: z.coerce.number().int().min(1) }) },
+    request: {
+      params: pv,
+      query: z.object({ against: z.coerce.number().int().min(1).optional() }),
+    },
     responses: { 200: ok('The difference', diff), ...common },
   });
   registry.registerPath({
@@ -224,6 +234,21 @@ export function registerProjectRecord(
       200: ok('The project', project),
       ...common,
       409: error('PROJECT_STATE, or ESTIMATE_STALE (not the newest sent version with that total)'),
+    },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: '/projects/{id}/nudge',
+    operationId: 'nudgeProject',
+    summary:
+      'The professional reminds the homeowner of an estimate waiting for them (a notice, no card; once a day)',
+    tags,
+    security,
+    request: { params: pid },
+    responses: {
+      204: { description: 'Reminder written', headers: requestIdHeader },
+      ...common,
+      409: error('PROJECT_STATE (nothing waits on the homeowner, or the pair is blocked)'),
     },
   });
 }

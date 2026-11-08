@@ -5,7 +5,7 @@
 | Prompts | `TATVA-DOCS/17-BUILD-ROADMAP/phases/PROJECT-RECORD-PART-1/` |
 | Plan | `TATVA-DOCS/33-PROJECT-RECORD/` (00 to 05), corrected by `PROJECT-RECORD-PART-1/02-FACTS-DECISIONS-AND-DEFAULTS.md` |
 | Design | `DESIGN/02-DESIGN-SHEETS/src/tatva-project-record.html` |
-| Decisions | D-PR1-01 to D-PR1-25 in `docs/decision-log.md` |
+| Decisions | D-PR1-01 to D-PR1-36 in `docs/decision-log.md` |
 | Branch | `track-a/pr1-project-record` in `/Volumes/Crucial/Tatva/.wt-project-record`, cut from local `main` `7878883` |
 
 ## For phase PR1.1 (7 to 8 Nov 2026): data, contracts and deletion
@@ -55,3 +55,32 @@ The database tests cover: the enum value, the message check both ways, the pair 
 - Postgres returns `numeric` and `bigint` as strings through postgres.js; parse `quantity`, `gst_rate_percent` and the paise columns with `Number` before handing them to contracts.
 - Accept moves the project to `active`: set `accepted_estimate_version` and `accepted_at` in the same update, or `projects_accepted_ck` refuses it. Sending version 2 onward needs `change_reason` in the same update.
 - Sending the first estimate should set `projects.professional_name` (D-PR1-15).
+
+## For phase PR1.2 (8 Nov 2026): server routes, cards and notices
+
+### What was built
+
+- `apps/api/src/modules/project-record/` (controller, service, views, module; `ProjectRecordModule` appended to the app module). Every route is under `/api/v1`, answers NOT_FOUND while `features.project_record` is off, and NOT_FOUND to anyone who is not the homeowner or the professional's user on the project (a one-side route also answers NOT_FOUND to the other side when the active role matches; when it does not, the access policy answers 403 ROLE_REQUIRED).
+- Routes: `POST /conversations/{id}/projects` (professional, 201), `GET /projects`, `GET /projects/{id}`, `PATCH /projects/{id}` (professional, while proposed), `PUT /projects/{id}/design` (homeowner), `POST /projects/{id}/cancel` (either side), `POST /projects/{id}/nudge` (professional, 204), `GET /projects/{id}/estimates`, `GET /projects/{id}/estimates/{v}`, `PUT /projects/{id}/estimates/draft`, `POST .../estimates/draft/fill-from-design`, `POST .../estimates/draft/fill-from-quotation`, `POST .../estimates/draft/send`, `GET .../estimates/{v}/diff?against={u}`, `POST .../estimates/{v}/accept`, `POST .../estimates/{v}/decline` (homeowner).
+- Rules: a block between the pair freezes writes (409 PROJECT_STATE `reason: frozen`), reads stay; `screenText` on the title, payment terms, change reason, cancel reason, line labels, rooms and spec notes and finishes (422 BLOCKED_TEXT, never echoed); every state refusal is PROJECT_STATE with `details.reason` (`frozen`, `member_left`, `conversation_not_active`, `open_project`, `no_draft`, `nothing_waiting`, or the project status). Every write is one transaction with its `project_events` row; draft edits and fills write none (D-PR1-33).
+- Cards: a `project_event` message per send, accept, decline and cancel, with the fallback line as the body. The event id is chosen first, so the message and the history row each take one insert (the API cannot update history). `conversation-views.ts` maps the kind for clients that list it and turns it into a text line for others, in the message list and the inbox preview (D-PR1-30).
+- Notices NTF-71 to NTF-76 in the catalogue (group `messages`, `/record/{id}`); fixed push copy for the six codes in `@tatva/core` `PUSH_CODES` (D-PR1-29). Six analytics events emitted; `event-coverage.test.ts` no longer lists them as silent.
+- Contracts: `CreateProjectBody.board_id`, `ProjectEventCardPayload.reason` and `cancel_code`, `ESTIMATE_INCOMPLETE` (422), the two-decimal fix (D-PR1-36), OpenAPI nudge route and optional `against`, document regenerated.
+
+### Tests
+
+| Command | Result |
+|---|---|
+| `vitest run test/project-record.e2e.test.ts` (apps/api, new) | 26 passed |
+| `vitest run` route-coverage, event-coverage, conversations-send, notifications-matrix, pro-tools, notifications catalogue (apps/api) | 6 files, 55 passed |
+| `vitest run src/project-record.test.ts` (contracts) | 18 passed (2 new) |
+| `vitest run src/push.test.ts` (core) | 18 passed |
+| `pnpm check` (run as `pnpm format:check`, then `turbo run lint typecheck test --continue`, then `pnpm test:scripts`) | Format, lint, typecheck (every package) and test:scripts pass. Tests: api 1,457, contracts 238, core 258, db 198, worker 148, web 301, ai 60, storage 11, tokens 4 all pass (SeaweedFS uploads passed this time). design 158 of 161 and mobile 2,065 of 2,070 failed only on timeouts while the machine load average was about 20 to 46 from other worktrees; run alone straight after on the same code, design passed 161 of 161 and mobile 2,070 of 2,070 |
+
+The new suite covers, for every route, the homeowner, the professional and a stranger; the switch off on all sixteen routes; a blocked pair (reads fine, eight writes refused); stale accept (wrong total, wrong version, withdrawn version, already accepted); a sent version that never changes (route makes version 2, both database triggers refuse); totals equal the stored lines after every PUT, without GST, exclusive and inclusive; fill from design refusing a project with no linked or a deleted design; fill from quotation refusing another conversation's, another professional's, an unsent and an unknown document; screening of phones and links in title, label, room, spec note, terms, change and cancel reasons; one open project per conversation; cancel rules; card shape for a new and an old client and in the inbox; notices written; the three limits.
+
+### Notes for PR1.3 (the app)
+
+- `GET /projects` answers 404 while the switch is off: use that to hide "Start a project" and the Home rows.
+- `/record/[id]` must join `PUSH_LINK_ROUTES` in `@tatva/core` with the screen (the mobile test checks every route is a screen). Until then a push tap opens the notification centre.
+- Send errors: 422 ESTIMATE_INCOMPLETE `details.reason` `empty`, `unpriced` (`details.line_nos`, 1-based) or `change_reason`.

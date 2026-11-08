@@ -214,6 +214,7 @@ describe('openapi', () => {
       '/projects/{id}/estimates/{v}/accept',
       '/projects/{id}/estimates/{v}/decline',
       '/projects/{id}/estimates/{v}/diff',
+      '/projects/{id}/nudge',
       '/public/images/{fileId}/{variant}',
       '/public/images/{fileId}/{variant}/{v}',
       '/reports',

@@ -4,6 +4,9 @@ import { ERROR_STATUS } from './errors';
 import { QuotationUnit } from './pro-tools';
 import {
   AcceptEstimateBody,
+  CreateProjectBody,
+  GstRatePercent,
+  LineQuantity,
   computeTotals,
   diffEstimates,
   estimateLineAmount,
@@ -284,5 +287,37 @@ describe('error codes (D-PR1-11)', () => {
   it('adds PROJECT_STATE and ESTIMATE_STALE at 409', () => {
     expect(ERROR_STATUS.PROJECT_STATE).toBe(409);
     expect(ERROR_STATUS.ESTIMATE_STALE).toBe(409);
+  });
+});
+
+describe('PR1.2 contract additions', () => {
+  it('accepts every two-decimal quantity, including ones floating point cannot hold exactly', () => {
+    for (const q of [1.15, 0.29, 4.35, 1.01, 999_999.99, 0.01])
+      expect(LineQuantity.safeParse(q).success, String(q)).toBe(true);
+    for (const q of [1.155, 0.001, 0]) expect(LineQuantity.safeParse(q).success).toBe(false);
+    expect(GstRatePercent.safeParse(12.35).success).toBe(true);
+    expect(GstRatePercent.safeParse(12.345).success).toBe(false);
+  });
+
+  it('adds ESTIMATE_INCOMPLETE at 422, board_id on create and reason on the card', () => {
+    expect(ERROR_STATUS.ESTIMATE_INCOMPLETE).toBe(422);
+    expect(CreateProjectBody.parse({ title: 'Kitchen' })).toEqual({ title: 'Kitchen' });
+    expect(CreateProjectBody.safeParse({ title: 'K', board_id: 'x' }).success).toBe(false);
+    const card = {
+      type: 'project_event',
+      event_id: '00000000-0000-4000-8000-000000000001',
+      project_id: '00000000-0000-4000-8000-000000000002',
+      kind: 'project_cancelled',
+      title: 'Kitchen',
+      professional_name: 'Ankit Sharma',
+    };
+    expect(ProjectEventCardPayload.safeParse(card).success).toBe(true);
+    expect(
+      ProjectEventCardPayload.safeParse({
+        ...card,
+        reason: 'Waiting till March',
+        cancel_code: 'by_homeowner',
+      }).success,
+    ).toBe(true);
   });
 });

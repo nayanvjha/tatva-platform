@@ -42,6 +42,13 @@ export const PUSH_CODES: Readonly<Record<string, { group: PushGroup; channel: An
   'NTF-54': { group: 'safety', channel: 'account' },
   'NTF-55': { group: 'safety', channel: 'account' },
   'NTF-70': { group: 'account', channel: 'account' },
+  // Project record PR-1 (D-PR1-29): the messages group, so the Messages preference and quiet hours apply.
+  'NTF-71': { group: 'messages', channel: 'messages' },
+  'NTF-72': { group: 'messages', channel: 'messages' },
+  'NTF-73': { group: 'messages', channel: 'messages' },
+  'NTF-74': { group: 'messages', channel: 'messages' },
+  'NTF-75': { group: 'messages', channel: 'messages' },
+  'NTF-76': { group: 'messages', channel: 'messages' },
 };
 
 /** Groups the member may turn off (C-5): only messages. Everything else keeps the account safe. */
@@ -94,6 +101,13 @@ const FIXED: Readonly<Record<string, PushCopy>> = {
     title: 'Update Tatva',
     body: 'A new version is ready with fixes you need. Update from the store.',
   },
+  // Project record PR-1 (D-PR1-29): fixed lines with no name, no title and never an amount.
+  'NTF-71': { title: 'A project estimate for you', body: 'Open Tatva to review it.' },
+  'NTF-72': { title: 'An estimate was updated', body: 'Open Tatva to review it.' },
+  'NTF-73': { title: 'Your estimate was accepted', body: 'Open Tatva to see the project.' },
+  'NTF-74': { title: 'Changes asked on your estimate', body: 'Open Tatva to see the project.' },
+  'NTF-75': { title: 'A project was cancelled', body: 'Open Tatva to see the project.' },
+  'NTF-76': { title: 'An estimate is waiting for you', body: 'Open Tatva to review it.' },
 };
 
 /** The values a push may name (D-P11-03): display labels and fixed-list labels only. */

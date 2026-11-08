@@ -198,7 +198,8 @@
                   "LICENCE_IMMUTABLE",
                   "LIBRARY_IMPORT_REFUSED",
                   "PROJECT_STATE",
-                  "ESTIMATE_STALE"
+                  "ESTIMATE_STALE",
+                  "ESTIMATE_INCOMPLETE"
                 ]
               },
               "message": {
@@ -8438,6 +8439,18 @@
                   "professional_name": {
                     "type": "string",
                     "maxLength": 120
+                  },
+                  "reason": {
+                    "type": "string",
+                    "maxLength": 280
+                  },
+                  "cancel_code": {
+                    "type": "string",
+                    "enum": [
+                      "by_homeowner",
+                      "by_professional",
+                      "account_closed"
+                    ]
                   }
                 },
                 "required": [
@@ -9288,6 +9301,18 @@
               "professional_name": {
                 "type": "string",
                 "maxLength": 120
+              },
+              "reason": {
+                "type": "string",
+                "maxLength": 280
+              },
+              "cancel_code": {
+                "type": "string",
+                "enum": [
+                  "by_homeowner",
+                  "by_professional",
+                  "account_closed"
+                ]
               }
             },
             "required": [
@@ -10136,6 +10161,18 @@
                     "professional_name": {
                       "type": "string",
                       "maxLength": 120
+                    },
+                    "reason": {
+                      "type": "string",
+                      "maxLength": 280
+                    },
+                    "cancel_code": {
+                      "type": "string",
+                      "enum": [
+                        "by_homeowner",
+                        "by_professional",
+                        "account_closed"
+                      ]
                     }
                   },
                   "required": [
@@ -33064,6 +33101,18 @@
               "professional_name": {
                 "type": "string",
                 "maxLength": 120
+              },
+              "reason": {
+                "type": "string",
+                "maxLength": 280
+              },
+              "cancel_code": {
+                "type": "string",
+                "enum": [
+                  "by_homeowner",
+                  "by_professional",
+                  "account_closed"
+                ]
               }
             },
             "required": [
@@ -62461,6 +62510,10 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 80
+                  },
+                  "board_id": {
+                    "type": "string",
+                    "format": "uuid"
                   }
                 },
                 "required": [
@@ -64145,7 +64198,7 @@
     "/projects/{id}/estimates/draft/send": {
       "post": {
         "operationId": "sendEstimate",
-        "summary": "Sends the draft as a card in the conversation; a change reason is needed from version 2",
+        "summary": "Sends the draft as a card in the conversation; every line priced; a change reason from version 2",
         "tags": [
           "Project record"
         ],
@@ -64256,7 +64309,7 @@
             }
           },
           "422": {
-            "description": "BLOCKED_TEXT (a phone number or a link in the text)",
+            "description": "BLOCKED_TEXT, or ESTIMATE_INCOMPLETE (details.reason empty, unpriced with details.line_nos, or change_reason)",
             "headers": {
               "X-Request-Id": {
                 "schema": {
@@ -64330,7 +64383,7 @@
               "type": "integer",
               "minimum": 1
             },
-            "required": true,
+            "required": false,
             "name": "against",
             "in": "query"
           }
@@ -64674,6 +64727,116 @@
           },
           "409": {
             "description": "PROJECT_STATE, or ESTIMATE_STALE (not the newest sent version with that total)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/projects/{id}/nudge": {
+      "post": {
+        "operationId": "nudgeProject",
+        "summary": "The professional reminds the homeowner of an estimate waiting for them (a notice, no card; once a day)",
+        "tags": [
+          "Project record"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Reminder written",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            }
+          },
+          "401": {
+            "description": "Signed out",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (not part of this project, or the switch is off)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "PROJECT_STATE (nothing waits on the homeowner, or the pair is blocked)",
             "headers": {
               "X-Request-Id": {
                 "schema": {

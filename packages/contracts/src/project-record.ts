@@ -73,7 +73,11 @@ export const LINE_QUANTITY_MAX = 1_000_000;
 /** Largest rate on one line, as the quotation: ₹1,00,00,00,000 in paise. */
 export const LINE_RATE_MAX_PAISE = 10_000_000_000;
 
-const twoDecimals = (n: number) => Math.round(n * 100) === n * 100;
+/**
+ * Up to two decimals. Compared with a small tolerance, because `1.15 * 100` is 114.99999999999999 in
+ * floating point and an exact comparison would refuse a valid quantity (PR1.2, D-PR1-36).
+ */
+const twoDecimals = (n: number) => Math.abs(Math.round(n * 100) - n * 100) < 1e-6;
 
 /** A quantity above 0, up to two decimals (D-PR1-07). */
 export const LineQuantity = z
@@ -442,9 +446,12 @@ export const ProjectList = z
   .strict();
 export type ProjectList = z.infer<typeof ProjectList>;
 
-/** `POST /conversations/{id}/projects`: a project with an empty draft (professional only). */
+/**
+ * `POST /conversations/{id}/projects`: a project with an empty draft (professional only). `board_id` is a
+ * board shared in this conversation as a `board` card (PR1.2, D-PR1-26).
+ */
 export const CreateProjectBody = z
-  .object({ title: z.string().trim().min(1).max(PROJECT_TITLE_MAX) })
+  .object({ title: z.string().trim().min(1).max(PROJECT_TITLE_MAX), board_id: id.optional() })
   .strict();
 export type CreateProjectBody = z.infer<typeof CreateProjectBody>;
 
@@ -479,6 +486,10 @@ export const ProjectEventCardPayload = z
     version: z.number().int().min(1).optional(),
     total_paise: z.number().int().min(0).optional(),
     professional_name: z.string().max(PROJECT_NAME_MAX),
+    /** The change reason (change_sent) or the cancel reason (project_cancelled), when given (D-PR1-27). */
+    reason: z.string().max(REASON_MAX).optional(),
+    /** Who cancelled (project_cancelled); a card written by the deletion job has none (D-PR1-27). */
+    cancel_code: ProjectCancelCode.optional(),
   })
   .strict();
 export type ProjectEventCardPayload = z.infer<typeof ProjectEventCardPayload>;
