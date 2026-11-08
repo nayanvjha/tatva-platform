@@ -64,7 +64,25 @@ import {
   wallAt as wallAtWith,
 } from './canvas/hit';
 import { Backdrop, StaticLayer, type View } from './canvas/StaticLayer';
+import { elementDomId } from './a11y/names';
+import {
+  type Direction,
+  itemCentre,
+  nearestInDirection,
+  readingOrder,
+  sameItem,
+} from './a11y/order';
 import { len, type Units } from './format';
+import {
+  type Finger,
+  isDoubleTap,
+  LONG_PRESS_MS,
+  midpoint,
+  movedPast,
+  pinchView,
+  spread,
+  zoomAboutCentre,
+} from './touch';
 import { PAN_HINT_KEY, readFlag, writeFlag } from './prefs';
 import styles from './studio.module.css';
 
@@ -120,6 +138,16 @@ export interface CanvasProps {
   pendingNote?: Pt | null;
   /** Open the context menu at a screen point, for a plan point (DS-029). */
   onContextMenu?: (m: { clientX: number; clientY: number; at: Pt }) => void;
+  /** The canvas element's id, for the skip link (DS-030). */
+  domId?: string;
+  /** Bumped by the zoom buttons: zoom by `factor` about the middle of the view (DS-030). */
+  zoomRequest?: { n: number; factor: number };
+  /** Says a short message in the polite live region (DS-030). */
+  announce?: (text: string) => void;
+  /** The accessible name of an element, for keyboard focus announcements (DS-030). */
+  describe?: (item: SelectionItem) => string;
+  /** Keyboard focus moved inside the canvas (the editor closes drawers on narrow screens). */
+  onKeyboardFocus?: () => void;
 }
 
 const NO_ROOM_SIZES: RoomSizes = { all: false, rooms: {} };
@@ -191,6 +219,33 @@ function dist(a: Pt, b: Pt) {
   return Math.hypot(a.x - b.x, a.y - b.y);
 }
 
+/** What a pointer down needs; a finger tap is replayed from this when it lifts (DS-030). */
+type DownEv = Pick<
+  RPointerEvent<SVGSVGElement>,
+  | 'clientX'
+  | 'clientY'
+  | 'button'
+  | 'altKey'
+  | 'shiftKey'
+  | 'metaKey'
+  | 'ctrlKey'
+  | 'detail'
+  | 'target'
+  | 'pointerId'
+>;
+
+/** Tools that act the moment a mouse button goes down; a finger acts when it lifts instead, so
+ * a second finger arriving makes it a pinch, not a wall (DS-030). */
+const TAP_TOOLS: ReadonlySet<Tool> = new Set([
+  'wall',
+  'door',
+  'window',
+  'measure',
+  'dimension',
+  'note',
+  'calibrate',
+]);
+
 /** What a pointer move needs, kept after the event is gone (moves are handled once a frame). */
 interface Move {
   clientX: number;
@@ -211,6 +266,14 @@ export function Canvas2D(props: CanvasProps) {
   const underlay = levelUnderlay(plan);
   const svg = useRef<SVGSVGElement>(null);
   const patternId = `grid${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
+  // DS-030: element ids for `aria-activedescendant`, and the canvas instructions.
+  const idPrefix = `${patternId}-el`;
+  const helpId = `${patternId}-help`;
+  // DS-030 keyboard model (D-DS-090): the element with the keyboard focus ring, and the keyboard
+  // cursor of the Wall and Room box tools.
+  const [kbFocus, setKbFocus] = useState<SelectionItem | null>(null);
+  const [kbCursor, setKbCursor] = useState<Pt | null>(null);
+  const spaceSelect = useRef(false);
   const [view, setView] = useState<View>({ x: -2_000, y: -2_000, w: 16_000, h: 12_000 });
   const [cursor, setCursor] = useState<Pt | null>(null);
   const [chain, setChain] = useState<Pt | null>(null);
@@ -235,6 +298,7 @@ export function Canvas2D(props: CanvasProps) {
   const [prevTool, setPrevTool] = useState(tool);
   if (prevTool !== tool) {
     setPrevTool(tool);
+    setKbCursor(null);
     setChain(null);
     setDragStart(null);
     setMeasure([]);
@@ -266,7 +330,11 @@ export function Canvas2D(props: CanvasProps) {
     };
     window.addEventListener('scroll', forget, true);
     window.addEventListener('resize', forget);
+    // DS-030: Safari's own pinch gesture would zoom the page; inside the canvas it is ours.
+    const noPageZoom = (ev: Event) => ev.preventDefault();
+    el.addEventListener('gesturestart', noPageZoom);
     return () => {
+      el.removeEventListener('gesturestart', noPageZoom);
       ro.disconnect();
       window.removeEventListener('scroll', forget, true);
       window.removeEventListener('resize', forget);
@@ -392,6 +460,7 @@ export function Canvas2D(props: CanvasProps) {
         }
         setChain(null);
         setDragStart(null);
+        setKbCursor(null);
         setMeasure([]);
         setDimPts([]);
         setChainOffset(null);
@@ -709,7 +778,7 @@ export function Canvas2D(props: CanvasProps) {
     [],
   );
 
-  const onPointerMove = (e: RPointerEvent<SVGSVGElement>) => {
+  const queueMove = (e: RPointerEvent<SVGSVGElement>) => {
     queue.current.push({ clientX: e.clientX, clientY: e.clientY, altKey: e.altKey });
     if (frame.current === null)
       frame.current = requestAnimationFrame(() => {
@@ -732,19 +801,8 @@ export function Canvas2D(props: CanvasProps) {
     });
   };
 
-  const onPointerDown = (e: RPointerEvent<SVGSVGElement>) => {
-    flushMoves();
-    svg.current?.focus();
-    const raw = toPlan(e);
-    // Pan: the Pan tool, the middle button, or Space held (D-DS-038). Shift-drag no longer pans.
-    if (tool === 'pan' || e.button === 1 || (e.button === 0 && space.current)) {
-      pan.current = { sx: e.clientX, sy: e.clientY, view };
-      (e.target as Element).setPointerCapture?.(e.pointerId);
-      return;
-    }
-    if (e.button !== 0) return;
-    const { p } = drawSnap(raw, chain, e.altKey);
-    // DS-029: tools that would change a locked or hidden layer say so and do nothing.
+  /** DS-029: tools that would change a locked or hidden layer say so and do nothing. */
+  const blockedByLayers = () => {
     const needs: Partial<Record<Tool, PlanLayerSystemKey[]>> = {
       wall: ['walls'],
       room: ['walls', 'rooms'],
@@ -755,25 +813,67 @@ export function Canvas2D(props: CanvasProps) {
       const st = layerState(plan, key);
       if (st.locked) {
         props.onHint(lockedMessage(st.name));
-        return;
+        return true;
       }
       if (!st.visible) {
         props.onHint(`The ${st.name.toLowerCase()} layer is hidden. Show it in Layers first.`);
-        return;
+        return true;
       }
     }
+    return false;
+  };
+
+  /** The Wall tool places a corner at `p` (a click, or Enter at the keyboard cursor). */
+  const placeWallPoint = (p: Pt) => {
+    if (chain && dist(chain, p) >= 100) {
+      props.onCommand({
+        type: 'add_wall',
+        a: chain,
+        b: p,
+        source: tracedSource(plan),
+        snap_mm: 2,
+      });
+      setChain(p);
+    } else setChain(p);
+  };
+
+  /** The Room box tool finishes a rectangle from `dragStart` to `q`. */
+  const finishRoom = (start: Pt, q: Pt) => {
+    const x = Math.min(start.x, q.x);
+    const y = Math.min(start.y, q.y);
+    const w = Math.abs(q.x - start.x);
+    const h = Math.abs(q.y - start.y);
+    setDragStart(null);
+    if (w >= 600 && h >= 600) {
+      props.onCommand({
+        type: 'add_rect_room',
+        x_mm: x,
+        y_mm: y,
+        w_mm: w,
+        h_mm: h,
+        name: `Room ${plan.rooms.length + 1}`,
+        room_type: 'other',
+        source: tracedSource(plan),
+      });
+    } else props.onHint('A room needs at least 600 mm each way.');
+  };
+
+  const pointerDownCore = (e: DownEv) => {
+    flushMoves();
+    spaceSelect.current = false;
+    svg.current?.focus();
+    const raw = toPlan(e);
+    // Pan: the Pan tool, the middle button, or Space held (D-DS-038). Shift-drag no longer pans.
+    if (tool === 'pan' || e.button === 1 || (e.button === 0 && space.current)) {
+      pan.current = { sx: e.clientX, sy: e.clientY, view };
+      (e.target as Element).setPointerCapture?.(e.pointerId);
+      return;
+    }
+    if (e.button !== 0) return;
+    const { p } = drawSnap(raw, chain, e.altKey);
+    if (blockedByLayers()) return;
     if (tool === 'wall') {
-      if (chain && dist(chain, p) >= 100) {
-        props.onCommand({
-          type: 'add_wall',
-          a: chain,
-          b: p,
-          source: tracedSource(plan),
-          snap_mm: 2,
-        });
-        // Closing on the chain's first corner ends the chain.
-        setChain(plan.nodes.some((n) => n.x_mm === p.x && n.y_mm === p.y) && e.detail < 2 ? p : p);
-      } else setChain(p);
+      placeWallPoint(p);
       return;
     }
     if (tool === 'room') {
@@ -1070,7 +1170,7 @@ export function Canvas2D(props: CanvasProps) {
     props.onCommand(c);
   };
 
-  const onPointerUp = (e: RPointerEvent<SVGSVGElement>) => {
+  const pointerUpCore = (e: RPointerEvent<SVGSVGElement>) => {
     flushMoves();
     if (pan.current) {
       pan.current = null;
@@ -1101,26 +1201,7 @@ export function Canvas2D(props: CanvasProps) {
       setDraft(null);
       return;
     }
-    if (tool === 'room' && dragStart) {
-      const q = drawSnap(toPlan(e), null, e.altKey).p;
-      const x = Math.min(dragStart.x, q.x);
-      const y = Math.min(dragStart.y, q.y);
-      const w = Math.abs(q.x - dragStart.x);
-      const h = Math.abs(q.y - dragStart.y);
-      setDragStart(null);
-      if (w >= 600 && h >= 600) {
-        props.onCommand({
-          type: 'add_rect_room',
-          x_mm: x,
-          y_mm: y,
-          w_mm: w,
-          h_mm: h,
-          name: `Room ${plan.rooms.length + 1}`,
-          room_type: 'other',
-          source: tracedSource(plan),
-        });
-      } else props.onHint('A room needs at least 600 mm each way.');
-    }
+    if (tool === 'room' && dragStart) finishRoom(dragStart, drawSnap(toPlan(e), null, e.altKey).p);
   };
 
   const onDoubleClick = (e: React.MouseEvent) => {
@@ -1132,11 +1213,200 @@ export function Canvas2D(props: CanvasProps) {
       props.onEditNote?.(id);
   };
 
-  /** Right-click: the item under the pointer joins (or becomes) the selection, then the menu. */
-  const onContextMenu = (e: React.MouseEvent<SVGSVGElement>) => {
-    e.preventDefault();
-    flushMoves();
-    const t = e.target as Element;
+  // ---- Tablet touch (DS-030, D-DS-095). ----
+  const fingers = useRef(new Map<number, Finger>());
+  /** A pinch in progress: the view, the screen matrix and the plan point under the fingers when
+   * the second finger landed, and the fingers' spread then. */
+  const pinch = useRef<{ view: View; inv: DOMMatrix | null; anchor: Pt; spread: number } | null>(
+    null,
+  );
+  /** True from a second finger landing until every finger has lifted: no tool action. */
+  const gestured = useRef(false);
+  const press = useRef<{ timer: ReturnType<typeof setTimeout>; fired: boolean } | null>(null);
+  const pendingTap = useRef<DownEv | null>(null);
+  const lastTap = useRef<{ t: number; x: number; y: number } | null>(null);
+  const [pressAt, setPressAt] = useState<Pt | null>(null);
+  useEffect(
+    () => () => {
+      if (press.current) clearTimeout(press.current.timer);
+    },
+    [],
+  );
+
+  /** Drops whatever one finger had started: no command is applied. */
+  const abandonToolAction = () => {
+    drag.current = null;
+    pan.current = null;
+    pendingTap.current = null;
+    setDraft(null);
+    setMarquee(null);
+    setPreview(null);
+    setGuides((g) => (g.length ? [] : g));
+    setDragStart(null);
+    endLive.current();
+  };
+  const cancelPress = () => {
+    if (press.current && !press.current.fired) clearTimeout(press.current.timer);
+    if (press.current && !press.current.fired) press.current = null;
+  };
+
+  const planAt = (inv: DOMMatrix | null, c: Pt): Pt => {
+    const el = svg.current!;
+    const q = el.createSVGPoint();
+    q.x = c.x;
+    q.y = c.y;
+    const r = inv ? q.matrixTransform(inv) : q;
+    return { x: r.x, y: r.y };
+  };
+
+  const startPinch = () => {
+    const [a, b] = [...fingers.current.values()];
+    if (!a || !b) return;
+    const m = svg.current?.getScreenCTM() ?? null;
+    const inv = m ? m.inverse() : null;
+    pinch.current = { view, inv, anchor: planAt(inv, midpoint(a, b)), spread: spread(a, b) };
+  };
+
+  const onPointerDown = (e: RPointerEvent<SVGSVGElement>) => {
+    if (e.pointerType !== 'touch') {
+      pointerDownCore(e);
+      return;
+    }
+    fingers.current.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY });
+    (e.target as Element).setPointerCapture?.(e.pointerId);
+    if (fingers.current.size >= 2) {
+      // A second finger: a pinch and pan. Whatever the first finger started is dropped.
+      cancelPress();
+      abandonToolAction();
+      gestured.current = true;
+      startPinch();
+      return;
+    }
+    if (gestured.current) return;
+    svg.current?.focus();
+    // A long press opens the context menu at the finger.
+    const at = { clientX: e.clientX, clientY: e.clientY, target: e.target };
+    press.current = {
+      fired: false,
+      timer: setTimeout(() => {
+        if (!press.current) return;
+        press.current.fired = true;
+        abandonToolAction();
+        openMenuAt(at.clientX, at.clientY, at.target as Element);
+        setPressAt(toPlan(at));
+      }, LONG_PRESS_MS),
+    };
+    if (TAP_TOOLS.has(tool)) {
+      pendingTap.current = {
+        clientX: e.clientX,
+        clientY: e.clientY,
+        button: 0,
+        altKey: e.altKey,
+        shiftKey: e.shiftKey,
+        metaKey: e.metaKey,
+        ctrlKey: e.ctrlKey,
+        detail: 1,
+        target: e.target,
+        pointerId: e.pointerId,
+      };
+      return;
+    }
+    pointerDownCore(e);
+  };
+
+  const onPointerMove = (e: RPointerEvent<SVGSVGElement>) => {
+    if (e.pointerType !== 'touch') {
+      queueMove(e);
+      return;
+    }
+    const f = fingers.current.get(e.pointerId);
+    if (f) {
+      f.x = e.clientX;
+      f.y = e.clientY;
+      if (movedPast(f)) cancelPress();
+    }
+    if (gestured.current) {
+      const p = pinch.current;
+      const [a, b] = [...fingers.current.values()];
+      if (p && a && b) {
+        setView(
+          pinchView(p.view, p.anchor, planAt(p.inv, midpoint(a, b)), p.spread / spread(a, b)),
+        );
+      }
+      return;
+    }
+    if (press.current?.fired) return;
+    // A finger aiming a tap tool moves the cursor preview; the tap lands where it lifts.
+    if (pendingTap.current) {
+      pendingTap.current = { ...pendingTap.current, clientX: e.clientX, clientY: e.clientY };
+    }
+    queueMove(e);
+  };
+
+  const onPointerUp = (e: RPointerEvent<SVGSVGElement>) => {
+    if (e.pointerType !== 'touch') {
+      pointerUpCore(e);
+      return;
+    }
+    fingers.current.delete(e.pointerId);
+    cancelPress();
+    if (gestured.current) {
+      // One of two fingers lifted: the view change is kept and no tool action starts.
+      pinch.current = null;
+      if (fingers.current.size === 0) gestured.current = false;
+      return;
+    }
+    if (press.current?.fired) {
+      press.current = null;
+      setPressAt(null);
+      return;
+    }
+    press.current = null;
+    const tap = pendingTap.current;
+    pendingTap.current = null;
+    if (tap) {
+      // The event's own time, so a slow render between taps does not split a double tap.
+      const now = e.timeStamp;
+      const at = { x: e.clientX, y: e.clientY };
+      // A double tap with the Wall tool ends the chain, as a double-click does.
+      if (tool === 'wall' && isDoubleTap(lastTap.current, now, at)) {
+        lastTap.current = null;
+        setChain(null);
+        props.onHint('Wall chain finished. Tap to start a new wall.');
+        return;
+      }
+      lastTap.current = { t: now, ...at };
+      pointerDownCore({ ...tap, clientX: e.clientX, clientY: e.clientY });
+      return;
+    }
+    pointerUpCore(e);
+  };
+
+  /** The browser took the touch away (a system gesture): drop everything, change nothing. */
+  const onPointerCancel = (e: RPointerEvent<SVGSVGElement>) => {
+    if (e.pointerType !== 'touch') return;
+    fingers.current.delete(e.pointerId);
+    cancelPress();
+    press.current = null;
+    setPressAt(null);
+    abandonToolAction();
+    if (fingers.current.size === 0) {
+      gestured.current = false;
+      pinch.current = null;
+    }
+  };
+
+  // The zoom buttons (single-pointer alternative to pinch, SC 2.5.1).
+  const lastZoom = useRef(props.zoomRequest?.n);
+  useEffect(() => {
+    const z = props.zoomRequest;
+    if (!z || z.n === lastZoom.current) return;
+    lastZoom.current = z.n;
+    setView((v) => zoomAboutCentre(v, z.factor));
+  }, [props.zoomRequest]);
+
+  /** The item under a point joins (or becomes) the selection, then the menu opens there. */
+  const openMenuAt = (clientX: number, clientY: number, t: Element) => {
     const kind = t.getAttribute('data-kind');
     const id = t.getAttribute('data-id');
     if (
@@ -1149,7 +1419,21 @@ export function Canvas2D(props: CanvasProps) {
       !isSelected(selection, { kind, id })
     )
       props.onSelect(selectOne({ kind, id }));
-    props.onContextMenu?.({ clientX: e.clientX, clientY: e.clientY, at: toPlan(e) });
+    props.onContextMenu?.({ clientX, clientY, at: toPlan({ clientX, clientY }) });
+  };
+
+  /** Right-click: the item under the pointer joins (or becomes) the selection, then the menu. */
+  const onContextMenu = (e: React.MouseEvent<SVGSVGElement>) => {
+    e.preventDefault();
+    flushMoves();
+    if (press.current) {
+      // A long press: the menu opens once, whether the browser or the timer says so first.
+      if (press.current.fired) return;
+      clearTimeout(press.current.timer);
+      press.current.fired = true;
+      abandonToolAction();
+    }
+    openMenuAt(e.clientX, e.clientY, e.target as Element);
   };
 
   // Shift+F10 or the Menu key: the menu opens at the middle of the selection, or of the view.
@@ -1197,6 +1481,162 @@ export function Canvas2D(props: CanvasProps) {
     });
   }, [props.menuKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // ---- Keyboard model (DS-030, D-DS-090). ----
+  const order = useMemo(() => readingOrder(plan, analysis), [plan, analysis]);
+  // Keyboard focus on something that has gone (deleted, hidden, locked) is dropped.
+  const focusItem = kbFocus && order.some((x) => sameItem(x, kbFocus)) ? kbFocus : null;
+
+  /** Moves the keyboard focus ring, says what is there and keeps it in view. */
+  const focusOn = (it: SelectionItem | null) => {
+    if (!it) return;
+    setKbFocus(it);
+    props.onKeyboardFocus?.();
+    const i = order.findIndex((x) => sameItem(x, it));
+    const name = props.describe?.(it) ?? it.kind;
+    props.announce?.(`${name}. ${i + 1} of ${order.length}.`);
+    const c = itemCentre(plan, analysis, it);
+    if (c) {
+      const m = view.w * 0.1;
+      if (
+        c.x < view.x + m ||
+        c.x > view.x + view.w - m ||
+        c.y < view.y + m ||
+        c.y > view.y + view.h - m
+      )
+        setView({ ...view, x: c.x - view.w / 2, y: c.y - view.h / 2 });
+    }
+  };
+
+  /** Selects the focused element; with Shift it joins or leaves the selection. */
+  const selectFocused = (additive: boolean) => {
+    if (!focusItem) {
+      props.announce?.('Nothing focused. Press J or an arrow key to move to a room, wall or door.');
+      return;
+    }
+    const next = additive ? toggleSelection(selection, focusItem) : selectOne(focusItem);
+    props.onSelect(next);
+    const name = props.describe?.(focusItem) ?? focusItem.kind;
+    props.announce?.(
+      !additive
+        ? `Selected: ${name}.`
+        : isSelected(next, focusItem)
+          ? `Added to the selection: ${name}. ${next.items.length} selected.`
+          : `Taken out of the selection: ${name}. ${next.items.length} selected.`,
+    );
+  };
+
+  /** Where the keyboard cursor starts: the open chain's end, else the middle of the view. */
+  const cursorStart = (): Pt =>
+    kbCursor ??
+    chain ??
+    dragStart ?? {
+      x: Math.round((view.x + view.w / 2) / gridMm) * gridMm,
+      y: Math.round((view.y + view.h / 2) / gridMm) * gridMm,
+    };
+
+  const onKeyDown = (e: React.KeyboardEvent<SVGSVGElement>) => {
+    const arrow = e.key.startsWith('Arrow');
+    const dirOf: Record<string, Direction> = {
+      ArrowLeft: 'left',
+      ArrowRight: 'right',
+      ArrowUp: 'up',
+      ArrowDown: 'down',
+    };
+    // Wall and Room box: arrows move a keyboard cursor on the grid step, Enter places a point.
+    if ((tool === 'wall' || tool === 'room') && (arrow || e.key === 'Enter')) {
+      e.preventDefault();
+      e.stopPropagation();
+      const at = cursorStart();
+      if (arrow) {
+        const step = gridMm * (e.shiftKey ? 10 : 1);
+        const d = dirOf[e.key]!;
+        const next = {
+          x: at.x + (d === 'left' ? -step : d === 'right' ? step : 0),
+          y: at.y + (d === 'up' ? -step : d === 'down' ? step : 0),
+        };
+        setKbCursor(next);
+        setCursor(next);
+        const from = tool === 'wall' ? chain : dragStart;
+        props.announce?.(
+          from
+            ? `${len(dist(from, next), units)} from the last point.`
+            : `Cursor at ${len(next.x, units)} across, ${len(next.y, units)} down.`,
+        );
+        return;
+      }
+      if (blockedByLayers()) return;
+      setKbCursor(at);
+      if (tool === 'wall') {
+        placeWallPoint(at);
+        props.announce?.(
+          chain
+            ? 'Corner placed. Arrows move on, Enter places the next corner, Escape finishes.'
+            : 'First corner placed. Arrows move, Enter places the next corner.',
+        );
+      } else if (dragStart) finishRoom(dragStart, at);
+      else {
+        setDragStart(at);
+        props.announce?.(
+          'First corner of the room placed. Move to the opposite corner and press Enter.',
+        );
+      }
+      return;
+    }
+    // J and K, or arrows with nothing selected: next and previous in reading order.
+    // Alt and an arrow: the nearest element that way. Enter: select.
+    const k = e.key.toLowerCase();
+    const i = focusItem ? order.findIndex((x) => sameItem(x, focusItem)) : -1;
+    const step = (by: number) => {
+      if (!order.length) {
+        props.announce?.('Nothing on the plan to move to yet.');
+        return;
+      }
+      focusOn(
+        order[i < 0 ? (by > 0 ? 0 : order.length - 1) : (i + by + order.length) % order.length]!,
+      );
+    };
+    if (arrow && e.altKey) {
+      e.preventDefault();
+      e.stopPropagation();
+      const from = focusItem ? itemCentre(plan, analysis, focusItem) : null;
+      if (!from) {
+        step(1);
+        return;
+      }
+      const next = nearestInDirection(plan, analysis, order, from, dirOf[e.key]!, focusItem);
+      if (next) focusOn(next);
+      else props.announce?.(`Nothing further ${dirOf[e.key]}.`);
+      return;
+    }
+    const noMods = !e.metaKey && !e.ctrlKey && !e.altKey;
+    if (noMods && (k === 'j' || k === 'k')) {
+      e.preventDefault();
+      e.stopPropagation();
+      step(k === 'j' ? 1 : -1);
+      return;
+    }
+    if (arrow && noMods && !e.shiftKey && selection.items.length === 0) {
+      e.preventDefault();
+      e.stopPropagation();
+      step(e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : -1);
+      return;
+    }
+    if (e.key === 'Enter' && !e.metaKey && !e.ctrlKey) {
+      e.preventDefault();
+      e.stopPropagation();
+      selectFocused(e.shiftKey);
+      return;
+    }
+    if (e.key === ' ' && !e.repeat) spaceSelect.current = !!focusItem;
+  };
+
+  /** Space selects on release, unless it was held to pan with a drag (D-DS-038). */
+  const onKeyUp = (e: React.KeyboardEvent<SVGSVGElement>) => {
+    if (e.key !== ' ' || !spaceSelect.current) return;
+    spaceSelect.current = false;
+    selectFocused(e.shiftKey);
+  };
+
   const onPointerLeave = () => {
     flushMoves();
     setCursor(null);
@@ -1206,64 +1646,121 @@ export function Canvas2D(props: CanvasProps) {
   const sw = mmPerPx();
 
   return (
-    <svg
-      ref={svg}
-      className={styles.svg}
-      viewBox={`${view.x} ${view.y} ${view.w} ${view.h}`}
-      role="application"
-      aria-label="Floor plan canvas. Use the toolbar below to choose a tool."
-      tabIndex={0}
-      onWheel={onWheel}
-      onPointerDown={onPointerDown}
-      onPointerMove={onPointerMove}
-      onPointerUp={onPointerUp}
-      onDoubleClick={onDoubleClick}
-      onPointerLeave={onPointerLeave}
-      onContextMenu={onContextMenu}
-    >
-      <Backdrop view={view} gridMm={gridMm} sw={sw} id={patternId} />
-      <StaticLayer
-        plan={plan}
-        analysis={analysis}
-        units={units}
-        warnRooms={props.warnRooms}
-        underlayUrl={props.underlayUrl}
-        selectedRooms={selectedRooms}
-        selectedWalls={selectedWalls}
-        selectedOpenings={selectedOpenings}
-        fontMm={fontMm}
-      />
-      <AnnotationLayer
-        plan={plan}
-        analysis={analysis}
-        units={units}
-        fontMm={fontMm}
-        selectedDims={selectedDims}
-        selectedNotes={selectedNotes}
-        roomSizes={props.roomSizes ?? NO_ROOM_SIZES}
-      />
-      <ActiveLayer
-        plan={plan}
-        analysis={analysis}
-        tool={tool}
-        units={units}
-        selectedWall={single?.kind === 'wall' ? single.id : null}
-        draft={draft}
-        marquee={marquee}
-        preview={preview}
-        guides={guides}
-        live={live}
-        chain={chain}
-        cursor={cursor}
-        dragStart={dragStart}
-        measure={measure}
-        dimPts={dimPts}
-        chainOffset={chainOffset}
-        pendingNote={props.pendingNote ?? null}
-        detected={props.detected}
-        fontMm={fontMm}
-        sw={sw}
-      />
-    </svg>
+    <>
+      <p id={helpId} className={styles.srOnly}>
+        J or the down arrow moves to the next room, wall or door; K or the up arrow to the previous.
+        Alt and an arrow moves to the nearest one that way. Enter or Space selects; Shift and Enter
+        adds to the selection. With something selected, arrows move it. The Wall and Room box tools
+        use the arrows to move a cursor and Enter to place a corner. Shift and F10 opens the menu.
+        Plan as a list, in the top bar, lists every room.
+      </p>
+      <svg
+        ref={svg}
+        id={props.domId}
+        className={styles.svg}
+        viewBox={`${view.x} ${view.y} ${view.w} ${view.h}`}
+        role="application"
+        aria-label="Floor plan canvas"
+        aria-describedby={helpId}
+        aria-activedescendant={
+          focusItem ? elementDomId(idPrefix, focusItem.kind, focusItem.id) : undefined
+        }
+        tabIndex={0}
+        onKeyDown={onKeyDown}
+        onKeyUp={onKeyUp}
+        onWheel={onWheel}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={onPointerCancel}
+        onDoubleClick={onDoubleClick}
+        onPointerLeave={onPointerLeave}
+        onContextMenu={onContextMenu}
+      >
+        <Backdrop view={view} gridMm={gridMm} sw={sw} id={patternId} />
+        <StaticLayer
+          plan={plan}
+          analysis={analysis}
+          units={units}
+          warnRooms={props.warnRooms}
+          underlayUrl={props.underlayUrl}
+          selectedRooms={selectedRooms}
+          selectedWalls={selectedWalls}
+          selectedOpenings={selectedOpenings}
+          fontMm={fontMm}
+          idPrefix={idPrefix}
+        />
+        <AnnotationLayer
+          plan={plan}
+          analysis={analysis}
+          units={units}
+          fontMm={fontMm}
+          selectedDims={selectedDims}
+          selectedNotes={selectedNotes}
+          roomSizes={props.roomSizes ?? NO_ROOM_SIZES}
+        />
+        <g aria-hidden="true">
+          <ActiveLayer
+            plan={plan}
+            analysis={analysis}
+            tool={tool}
+            units={units}
+            selectedWall={single?.kind === 'wall' ? single.id : null}
+            draft={draft}
+            marquee={marquee}
+            preview={preview}
+            guides={guides}
+            live={live}
+            chain={chain}
+            cursor={cursor}
+            dragStart={dragStart}
+            measure={measure}
+            dimPts={dimPts}
+            chainOffset={chainOffset}
+            pendingNote={props.pendingNote ?? null}
+            detected={props.detected}
+            fontMm={fontMm}
+            sw={sw}
+          />
+          <FocusRing analysis={analysis} item={focusItem} />
+          {pressAt ? (
+            <circle
+              className={styles.pressCue}
+              cx={pressAt.x}
+              cy={pressAt.y}
+              r={18 * sw}
+              data-testid="press-cue"
+            />
+          ) : null}
+        </g>
+      </svg>
+    </>
+  );
+}
+
+/** The keyboard focus ring on the plan (DS-030): an outline in the focus colour with a halo. */
+function FocusRing({ analysis, item }: { analysis: PlanAnalysis; item: SelectionItem | null }) {
+  if (!item) return null;
+  let d: string | null = null;
+  if (item.kind === 'room') {
+    const g = analysis.rooms.find((r) => r.room.id === item.id);
+    if (g?.polygon) d = `M ${g.polygon.map((p) => `${p.x} ${p.y}`).join(' L ')} Z`;
+  } else if (item.kind === 'wall') {
+    const w = analysis.walls.get(item.id);
+    if (w) d = `M ${w.a.x} ${w.a.y} L ${w.b.x} ${w.b.y}`;
+  } else if (item.kind === 'opening') {
+    const o = analysis.openings.find((x) => x.opening.id === item.id);
+    if (o?.wall) {
+      const a = pointAt(o.wall, o.opening.offset_mm - o.opening.width_mm / 2);
+      const b = pointAt(o.wall, o.opening.offset_mm + o.opening.width_mm / 2);
+      d = `M ${a.x} ${a.y} L ${b.x} ${b.y}`;
+    }
+  }
+  if (!d) return null;
+  return (
+    <g data-focus-ring={`${item.kind}:${item.id}`}>
+      <path className={styles.kbFocusHalo} d={d} />
+      <path className={styles.kbFocus} d={d} />
+    </g>
   );
 }

@@ -4,6 +4,7 @@ import type { PlanScene } from '@tatva/contracts';
 import { analysePlan, planMaterial, SCENE_COLOURS, wallBoxes } from '@tatva/design';
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
+import { prefersReducedMotion, WALK_STEP_M, WALK_TURN_RAD } from './a11y/motion';
 import styles from './studio.module.css';
 
 export type Mode3D = 'orbit' | 'iso' | 'walk';
@@ -231,11 +232,23 @@ export function View3D({ plan, mode }: { plan: PlanScene; mode: Mode3D }) {
       place();
     };
     const keys = new Set<string>();
+    // DS-030: with "reduce motion" on, each key press jumps one step or a turn of 15 degrees
+    // instead of gliding while the key is held. The camera never eases or turns by itself.
+    const reduced = prefersReducedMotion();
     const kd = (e: KeyboardEvent) => {
       if (mode !== 'walk') return;
       if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'w', 'a', 's', 'd'].includes(e.key)) {
-        keys.add(e.key);
         e.preventDefault();
+        if (!reduced) {
+          keys.add(e.key);
+          return;
+        }
+        const fwd = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
+        if (e.key === 'ArrowUp' || e.key === 'w') eye.addScaledVector(fwd, WALK_STEP_M);
+        if (e.key === 'ArrowDown' || e.key === 's') eye.addScaledVector(fwd, -WALK_STEP_M);
+        if (e.key === 'ArrowLeft' || e.key === 'a') yaw += WALK_TURN_RAD;
+        if (e.key === 'ArrowRight' || e.key === 'd') yaw -= WALK_TURN_RAD;
+        place();
       }
     };
     const ku = (e: KeyboardEvent) => keys.delete(e.key);

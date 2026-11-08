@@ -1,4 +1,4 @@
-import type { MeasurementState, PlanSource, PlanStatusStep } from '@tatva/contracts';
+import type { MeasurementState, PlanSource, PlanStatusStep, RoomType } from '@tatva/contracts';
 import { MM_PER_INCH } from '@tatva/design';
 
 export type Units = 'metric' | 'imperial';
@@ -19,6 +19,22 @@ export function area(mm2: number, units: Units): string {
     return `${(mm2 / 1_000_000).toLocaleString('en-IN', { maximumFractionDigits: 1 })} m²`;
   return `${Math.round(mm2 / 92_903.04).toLocaleString('en-IN')} sq ft`;
 }
+
+export const ROOM_TYPE_LABEL: Record<RoomType, string> = {
+  living: 'Living room',
+  bedroom: 'Bedroom',
+  master_bedroom: 'Master bedroom',
+  kids_bedroom: "Children's bedroom",
+  kitchen: 'Kitchen',
+  dining: 'Dining',
+  bathroom: 'Bathroom',
+  balcony: 'Balcony',
+  study: 'Study',
+  pooja: 'Pooja',
+  foyer: 'Foyer',
+  utility: 'Utility',
+  other: 'Other (passage, store)',
+};
 
 export const SOURCE_LABEL: Record<PlanSource, string> = {
   user: 'Entered by you',

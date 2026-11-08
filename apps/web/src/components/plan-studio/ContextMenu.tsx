@@ -60,7 +60,9 @@ export function ContextMenu({
 
   const close = (restore = true) => {
     closeRef.current();
-    if (restore && opener.current instanceof HTMLElement) opener.current.focus();
+    // DS-030: the plan canvas is an SVG element, not an HTML one; both can take focus back.
+    if (restore && (opener.current instanceof HTMLElement || opener.current instanceof SVGElement))
+      opener.current.focus();
   };
 
   const move = (to: number) => {

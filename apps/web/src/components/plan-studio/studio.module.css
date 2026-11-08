@@ -1342,5 +1342,209 @@
 .menuItem:hover,
 .menuItem:focus-visible {
   background: var(--tv-surface-selected);
+}
+
+.menuItem:focus-visible {
+  outline: var(--tv-border-width-focus) solid var(--tv-focus-ring);
+  outline-offset: calc(var(--tv-border-width-focus) * -1);
+}
+
+/* ---------- DS-030: accessibility and touch ---------- */
+
+/* Skip link: off screen until it has focus. */
+.skipLink {
+  position: absolute;
+  left: var(--tv-space-8);
+  top: var(--tv-space-8);
+  z-index: var(--tv-z-toast);
+  padding: var(--tv-space-8) var(--tv-space-12);
+  border-radius: var(--tv-radius-ctl);
+  background: var(--tv-surface-card);
+  color: var(--tv-text-primary);
+  box-shadow: var(--tv-shadow-lift);
+  transform: translateY(-200%);
+}
+
+.skipLink:focus,
+.skipLink:focus-visible {
+  transform: none;
+  outline: var(--tv-border-width-focus) solid var(--tv-focus-ring);
+  outline-offset: var(--tv-border-focus-offset);
+}
+
+/* One visible focus style for every control in the studio (2.4.7). */
+.app :where(button, a, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: var(--tv-border-width-focus) solid var(--tv-focus-ring);
+  outline-offset: var(--tv-border-focus-offset);
+  box-shadow: 0 0 0 calc(var(--tv-border-width-focus) * 2) var(--tv-focus-halo);
+}
+
+.app .svg:focus-visible {
   outline: none;
+  box-shadow: none;
+}
+
+.nameInput:focus-visible {
+  outline: var(--tv-border-width-focus) solid var(--tv-focus-ring);
+}
+
+.tabPanel {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* Target size (2.5.8): at least 24 by 24 CSS pixels. */
+.tab {
+  min-height: var(--tv-space-24);
+}
+
+/* Meaning not by colour alone (1.4.1): outlines and dashes as well as fills. */
+.roomSelected {
+  stroke: var(--tv-border-selected);
+  stroke-width: 3;
+  vector-effect: non-scaling-stroke;
+}
+
+.roomWarn {
+  stroke: var(--tv-color-warn);
+  stroke-width: 2;
+  stroke-dasharray: 6 4;
+  vector-effect: non-scaling-stroke;
+}
+
+.wallSelected {
+  stroke: var(--tv-border-selected);
+  stroke-width: 3;
+  vector-effect: non-scaling-stroke;
+}
+
+.wallEstimated {
+  stroke: var(--tv-color-ink-1);
+  stroke-width: 1;
+  stroke-dasharray: 4 3;
+  vector-effect: non-scaling-stroke;
+}
+
+.wallExtracted {
+  stroke: var(--tv-color-ink-1);
+  stroke-width: 1;
+  stroke-dasharray: 2 2;
+  vector-effect: non-scaling-stroke;
+}
+
+.openingSelected {
+  stroke-width: 4;
+}
+
+/* Plan as a list. */
+.outlineList {
+  display: grid;
+  gap: var(--tv-space-16);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.outlineRoom {
+  display: grid;
+  gap: var(--tv-space-8);
+  padding-bottom: var(--tv-space-12);
+  border-bottom: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+}
+
+.outlineFacts {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--tv-space-2) var(--tv-space-12);
+  margin: 0;
+  font-size: var(--tv-type-small-size);
+}
+
+.outlineFacts dt {
+  color: var(--tv-text-secondary);
+}
+
+.outlineFacts dd {
+  margin: 0;
+}
+
+.linkBtn {
+  min-height: var(--tv-space-24);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--tv-text-link);
+  font: inherit;
+  text-align: left;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* Keyboard focus ring on the plan (2.4.7): focus colour on a halo, dashed so it differs from
+   the selection outline. */
+.kbFocusHalo {
+  fill: none;
+  stroke: var(--tv-focus-halo);
+  stroke-width: 8;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+
+.kbFocus {
+  fill: none;
+  stroke: var(--tv-focus-ring);
+  stroke-width: 3;
+  stroke-dasharray: 6 3;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+
+/* Long press on a tablet: a ring at the finger while the menu opens. */
+.pressCue {
+  fill: var(--tv-focus-halo);
+  fill-opacity: 0.5;
+  stroke: var(--tv-focus-ring);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+
+.svg {
+  -webkit-touch-callout: none;
+}
+
+/* Tablet widths (48 to 64 rem): the toolbar keeps every tool on one line and scrolls
+   sideways when it must, instead of wrapping under the canvas. */
+@media (min-width: 48rem) and (max-width: 64rem) {
+  .bottombar {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+  }
+
+  .bottombar > * {
+    flex: 0 0 auto;
+  }
+}
+
+/* Fingers get larger hit areas on doors, windows and dimension lines (2.5.8). */
+@media (pointer: coarse) {
+  .openingHit,
+  .dimHit {
+    stroke-width: 24;
+  }
+}
+
+/* Reduce motion (DS-030): no transitions or animations in the studio. The 3D walkthrough moves
+   in steps instead of gliding (View3D reads the same setting). */
+@media (prefers-reduced-motion: reduce) {
+  .app *,
+  .app *::before,
+  .app *::after {
+    transition: none;
+    animation: none;
+    scroll-behavior: auto;
+  }
 }

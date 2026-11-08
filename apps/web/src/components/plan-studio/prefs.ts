@@ -4,6 +4,8 @@
  */
 export const PAN_HINT_KEY = 'tatva.plans.hint.pan-space.v1';
 export const SNAP_BACK_KEY = 'tatva.plans.snap-back.v1';
+/** DS-030: set when single character shortcuts are turned off (they are on by default). */
+export const SINGLE_KEYS_OFF_KEY = 'tatva.plans.single-keys-off.v1';
 
 export function readFlag(key: string): boolean {
   try {

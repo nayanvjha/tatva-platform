@@ -113,3 +113,26 @@ Decisions D-DS-080 to D-DS-088. Engine: `packages/design/src/plan/dimensions.ts`
 | All shortcuts | ? or the Shortcuts button in the top bar. |
 
 Exports (PDF, DXF, PNG, SVG) do not draw dimensions or notes yet (D-DS-087, follow-up DS-062 and DS-063). Tests: `dimensions.test.ts` and `layers.test.ts` (engine), `canvas/annotate.test.tsx` (each tool through the real editor in jsdom, save and reload), `shortcuts.test.ts`, `plan-studio.test.tsx`, `apps/api/test/plans.e2e.test.ts` case 15, and the browser steps in `e2e/plan-behaviour.spec.ts` (DS-029 block). The DS-027 behaviour script still gives byte-identical plan JSON.
+
+## Accessibility and touch (DS-030)
+
+The audit, walk scripts and evidence are in `TATVA-DOCS/32-AI-DESIGN-STUDIO/IMPLEMENTATION-PROMPTS/records/DS-030/` (`audit.md`, `walk-voiceover.md`, `walk-tablet.md`). Decisions D-DS-090 to D-DS-097.
+
+**Keyboard on the plan (D-DS-090).** Tab reaches the canvas once (or use the "Skip to the plan" link). J or Down/Right moves a dashed focus ring to the next room, wall or door; K or Up/Left to the previous (arrows only while nothing is selected; with a selection they nudge, as in DS-028). Alt and an arrow moves to the nearest element that way. Enter or Space selects; Shift and Enter adds or removes. Shift+F10 opens the menu. With the Wall or Room box tool, arrows move a keyboard cursor on the grid step (Shift for ten) and Enter places a corner. Code: `a11y/order.ts`, `Canvas2D.tsx` (`onKeyDown`).
+
+**Names and announcements (D-DS-092).** Rooms, walls and openings carry `role="graphics-symbol"` and names from `a11y/names.ts`; the canvas points `aria-activedescendant` at the focused one. `a11y/announce.ts` and `a11y/LiveRegions.tsx` give one polite region (changes, described by `a11y/describe.ts`, debounced 250 ms) and one assertive region (errors only).
+
+**Plan as a list (D-DS-093).** `PlanOutline.tsx` and `a11y/outline.ts`: the "Plan list" tab, opened by "Plan as a list" in the top bar or the second skip link.
+
+**Single-key shortcuts (D-DS-091).** The shortcut sheet has a switch, on by default, kept on the device; off, letters and symbols do nothing (WCAG 2.2 SC 2.1.4).
+
+**Touch (D-DS-095).** `touch.ts` holds the maths; `Canvas2D.tsx` tracks fingers by `pointerId`. Two fingers pinch and pan; tap tools act on lift; long press 500 ms (8 px slop) opens the menu; a double tap ends a wall chain. Single-pointer alternatives: Zoom in, Zoom out, Fit, the Pan tool. `touch-action: none` is on the canvas only.
+
+**Reduce motion (D-DS-096).** `@media (prefers-reduced-motion: reduce)` at the end of `studio.module.css`; `View3D.tsx` reads `a11y/motion.ts` and steps the walkthrough.
+
+**Tests.** jsdom: `a11y/keyboard.test.tsx` (keyboard-only script and axe-core 4.13.0, MPL-2.0, D-DS-094), `a11y/outline.test.tsx`, `a11y/units.test.tsx`, `a11y/motion.test.ts`, `canvas/touch.test.tsx`, plus outline cases in `plan-studio.test.tsx`. Browser (not in the default run):
+
+```
+PLAN_STUDIO_E2E=on PLAN_A11Y=1 pnpm --filter @tatva/web exec playwright test --project=plan-a11y
+PLAN_STUDIO_E2E=on PLAN_TOUCH=1 pnpm --filter @tatva/web exec playwright test --project=plan-touch
+```
