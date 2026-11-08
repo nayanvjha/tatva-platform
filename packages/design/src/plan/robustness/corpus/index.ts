@@ -31,6 +31,9 @@ import gen3bC from './fixtures/gen-3b-c';
 import gen4bA from './fixtures/gen-4b-a';
 import gen4bB from './fixtures/gen-4b-b';
 import gen4bC from './fixtures/gen-4b-c';
+import genV2LPlot from './fixtures/gen-v2-2b-l-plot';
+import genV2Rect from './fixtures/gen-v2-3b-rect';
+import genV2Splayed from './fixtures/gen-v2-3b-splayed';
 import island01Wardrobe from './fixtures/island-01-wardrobe';
 import island02FreeWall from './fixtures/island-02-free-wall';
 import island03Diamond from './fixtures/island-03-diamond';
@@ -114,6 +117,9 @@ export const CORPUS: readonly CorpusFixture[] = [
   gen4bA,
   gen4bB,
   gen4bC,
+  genV2Rect,
+  genV2Splayed,
+  genV2LPlot,
   island01Wardrobe,
   island02FreeWall,
   island03Diamond,
