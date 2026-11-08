@@ -13,7 +13,7 @@
     "test": "turbo run test",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "check": "pnpm format:check && turbo run lint typecheck test && pnpm test:scripts",
+    "check": "pnpm format:check && turbo run lint typecheck test --concurrency=4 && pnpm test:scripts",
     "local:up": "bash infra/local/up.sh",
     "local:down": "bash infra/local/down.sh",
     "db:migrate": "pnpm --filter @tatva/db migrate",

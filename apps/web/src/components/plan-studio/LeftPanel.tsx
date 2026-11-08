@@ -1,24 +1,32 @@
 'use client';
 
-import type { PlanFinding, PlanScene } from '@tatva/contracts';
+import type { PlanFinding, PlanScene, PlanStatusStep } from '@tatva/contracts';
 import {
   EDIT_EXAMPLES,
   type EditPreview,
   type LadderStep,
   type PlanAnalysis,
   type PlanCommand,
+  isLayerVisible,
+  layerOfId,
   parsePlanEdit,
+  SYSTEM_LAYER_NAME,
   planQuantities,
   previewCommands,
+  selectionFromIds,
+  type SelectionSet,
+  singleItem,
 } from '@tatva/design';
 import { Check, Lock } from 'lucide-react';
-import { useMemo, useState } from 'react';
-import type { Selection } from './Canvas2D';
+import { type KeyboardEvent, useId, useMemo, useState } from 'react';
 import { STATE_LABEL, STEP_LABEL, type Units } from './format';
+import { LayersPanel } from './LayersPanel';
+import { PlanOutline } from './PlanOutline';
 import { addVersion, deleteVersion, listVersions, type StoredVersion } from './store';
 import styles from './studio.module.css';
 
-export type LeftTab = 'assistant' | 'checks' | 'status' | 'quantities' | 'versions';
+export type LeftTab =
+  'assistant' | 'checks' | 'status' | 'quantities' | 'versions' | 'layers' | 'outline';
 
 const TABS: { id: LeftTab; label: string }[] = [
   { id: 'assistant', label: 'Assistant' },
@@ -26,6 +34,9 @@ const TABS: { id: LeftTab; label: string }[] = [
   { id: 'status', label: 'Status' },
   { id: 'quantities', label: 'Quantities' },
   { id: 'versions', label: 'Versions' },
+  { id: 'layers', label: 'Layers' },
+  // DS-030: the plan as text.
+  { id: 'outline', label: 'Plan list' },
 ];
 
 interface Message {
@@ -46,6 +57,8 @@ export function LeftPanel({
   run,
   onSelect,
   onRestore,
+  status,
+  outlineHeadingId,
 }: {
   tab: LeftTab;
   onTab: (t: LeftTab) => void;
@@ -53,39 +66,81 @@ export function LeftPanel({
   analysis: PlanAnalysis;
   findings: PlanFinding[];
   ladder: LadderStep[];
-  selection: Selection;
+  selection: SelectionSet;
   units: Units;
   planId: string;
   run: (c: PlanCommand | PlanCommand[]) => void;
-  onSelect: (s: Selection) => void;
+  onSelect: (s: SelectionSet) => void;
   onRestore: (scene: PlanScene) => void;
+  /** DS-030: for the plan list. */
+  status: PlanStatusStep;
+  outlineHeadingId: string;
 }) {
   const errors = findings.filter((f) => f.severity === 'error').length;
   const warnings = findings.filter((f) => f.severity === 'warning').length;
+  // DS-030: the tabs pattern (WAI-ARIA): one tab stop, arrow keys, Home and End move between tabs.
+  const base = useId();
+  const tabId = (t: LeftTab) => `${base}-tab-${t}`;
+  const panelId = `${base}-panel`;
+  const onTabKey = (e: KeyboardEvent<HTMLButtonElement>) => {
+    const i = TABS.findIndex((t) => t.id === tab);
+    const next =
+      e.key === 'ArrowRight' || e.key === 'ArrowDown'
+        ? (i + 1) % TABS.length
+        : e.key === 'ArrowLeft' || e.key === 'ArrowUp'
+          ? (i - 1 + TABS.length) % TABS.length
+          : e.key === 'Home'
+            ? 0
+            : e.key === 'End'
+              ? TABS.length - 1
+              : -1;
+    if (next < 0) return;
+    e.preventDefault();
+    const t = TABS[next]!.id;
+    onTab(t);
+    requestAnimationFrame(() => document.getElementById(tabId(t))?.focus());
+  };
   return (
     <>
       <div className={styles.tabs} role="tablist" aria-label="Plan tools">
         {TABS.map((t) => (
           <button
             key={t.id}
+            id={tabId(t.id)}
             type="button"
             role="tab"
             aria-selected={tab === t.id}
+            aria-controls={panelId}
+            tabIndex={tab === t.id ? 0 : -1}
             className={`${styles.tab} ${tab === t.id ? styles.tabActive : ''}`}
             onClick={() => onTab(t.id)}
+            onKeyDown={onTabKey}
           >
             {t.label}
             {t.id === 'checks' && errors + warnings ? ` (${errors + warnings})` : ''}
           </button>
         ))}
       </div>
-      {tab === 'assistant' ? <Assistant plan={plan} selection={selection} run={run} /> : null}
-      {tab === 'checks' ? (
-        <Checks findings={findings} plan={plan} analysis={analysis} onSelect={onSelect} />
-      ) : null}
-      {tab === 'status' ? <Status ladder={ladder} /> : null}
-      {tab === 'quantities' ? <Quantities plan={plan} analysis={analysis} units={units} /> : null}
-      {tab === 'versions' ? <Versions planId={planId} plan={plan} onRestore={onRestore} /> : null}
+      <div id={panelId} role="tabpanel" aria-labelledby={tabId(tab)} className={styles.tabPanel}>
+        {tab === 'assistant' ? <Assistant plan={plan} selection={selection} run={run} /> : null}
+        {tab === 'checks' ? (
+          <Checks findings={findings} plan={plan} analysis={analysis} onSelect={onSelect} />
+        ) : null}
+        {tab === 'status' ? <Status ladder={ladder} /> : null}
+        {tab === 'quantities' ? <Quantities plan={plan} analysis={analysis} units={units} /> : null}
+        {tab === 'versions' ? <Versions planId={planId} plan={plan} onRestore={onRestore} /> : null}
+        {tab === 'layers' ? <LayersPanel plan={plan} run={run} /> : null}
+        {tab === 'outline' ? (
+          <PlanOutline
+            plan={plan}
+            analysis={analysis}
+            findings={findings}
+            status={status}
+            headingId={outlineHeadingId}
+            onSelect={onSelect}
+          />
+        ) : null}
+      </div>
     </>
   );
 }
@@ -96,7 +151,7 @@ function Assistant({
   run,
 }: {
   plan: PlanScene;
-  selection: Selection;
+  selection: SelectionSet;
   run: (c: PlanCommand | PlanCommand[]) => void;
 }) {
   const [messages, setMessages] = useState<Message[]>([
@@ -111,7 +166,8 @@ function Assistant({
     preview: EditPreview;
     summary: string;
   } | null>(null);
-  const selectedRoom = selection?.kind === 'room' ? selection.id : null;
+  const one = singleItem(selection);
+  const selectedRoom = one?.kind === 'room' ? one.id : null;
 
   const send = (value: string) => {
     const t = value.trim();
@@ -244,16 +300,24 @@ function Checks({
   findings: PlanFinding[];
   plan: PlanScene;
   analysis: PlanAnalysis;
-  onSelect: (s: Selection) => void;
+  onSelect: (s: SelectionSet) => void;
 }) {
+  // A finding selects every element it names (DS-028).
   const select = (f: PlanFinding) => {
-    const id = f.element_ids[0];
-    if (!id) return;
-    if (plan.rooms.some((r) => r.id === id)) onSelect({ kind: 'room', id });
-    else if (plan.walls.some((w) => w.id === id)) onSelect({ kind: 'wall', id });
-    else if (plan.openings.some((o) => o.id === id)) onSelect({ kind: 'opening', id });
+    const s = selectionFromIds(plan, f.element_ids);
+    if (s.items.length) onSelect(s);
   };
   void analysis;
+  // DS-029: checks run on every layer; a finding on a hidden layer says so.
+  const hiddenOf = (f: PlanFinding) => {
+    const keys = new Set(
+      f.element_ids.flatMap((id) => {
+        const k = layerOfId(plan, id);
+        return k && !isLayerVisible(plan, k) ? [k] : [];
+      }),
+    );
+    return [...keys].map((k) => SYSTEM_LAYER_NAME[k]).join(', ');
+  };
   const order = { error: 0, warning: 1, info: 2 } as const;
   const sorted = [...findings].sort((a, b) => order[a.severity] - order[b.severity]);
   return (
@@ -280,6 +344,12 @@ function Checks({
               <strong>{`${f.rule_id} · ${f.severity === 'error' ? 'Error' : f.severity === 'warning' ? 'Warning' : 'Note'} · ${f.basis}`}</strong>
               <br />
               {f.message}
+              {hiddenOf(f) ? (
+                <>
+                  <br />
+                  <span className={styles.caption}>{`On a hidden layer: ${hiddenOf(f)}.`}</span>
+                </>
+              ) : null}
               {f.source ? (
                 <>
                   <br />

@@ -1,0 +1,112 @@
+{
+  "id": "hand-sloped-roof-edge",
+  "source": "hand-written (DS-022): two rooms under a 27 degree sloping outer wall",
+  "walls": [
+    {
+      "a": [0, 0],
+      "b": [8000, 0],
+      "thickness_mm": 230,
+      "exterior": true
+    },
+    {
+      "a": [8000, 0],
+      "b": [8000, 5000],
+      "thickness_mm": 230,
+      "exterior": true
+    },
+    {
+      "a": [8000, 5000],
+      "b": [4000, 7000],
+      "thickness_mm": 230,
+      "exterior": true
+    },
+    {
+      "a": [4000, 7000],
+      "b": [0, 7000],
+      "thickness_mm": 230,
+      "exterior": true
+    },
+    {
+      "a": [0, 7000],
+      "b": [0, 0],
+      "thickness_mm": 230,
+      "exterior": true
+    },
+    {
+      "a": [4000, 0],
+      "b": [4000, 7000],
+      "thickness_mm": 115,
+      "exterior": false
+    },
+    {
+      "a": [0, 3000],
+      "b": [4000, 3000],
+      "thickness_mm": 115,
+      "exterior": false
+    }
+  ],
+  "openings": [
+    {
+      "wall": 0,
+      "kind": "window",
+      "offset_mm": 2000,
+      "width_mm": 1200,
+      "swing": "none",
+      "side": 1
+    },
+    {
+      "wall": 1,
+      "kind": "window",
+      "offset_mm": 2500,
+      "width_mm": 1500,
+      "swing": "none",
+      "side": 1
+    },
+    {
+      "wall": 2,
+      "kind": "window",
+      "offset_mm": 2236,
+      "width_mm": 1200,
+      "swing": "none",
+      "side": 1
+    },
+    {
+      "wall": 3,
+      "kind": "door",
+      "offset_mm": 2000,
+      "width_mm": 1000,
+      "swing": "left",
+      "side": -1
+    },
+    {
+      "wall": 5,
+      "kind": "door",
+      "offset_mm": 4500,
+      "width_mm": 900,
+      "swing": "left",
+      "side": 1
+    },
+    {
+      "wall": 6,
+      "kind": "door",
+      "offset_mm": 2000,
+      "width_mm": 800,
+      "swing": "left",
+      "side": -1
+    }
+  ],
+  "rooms": [
+    {
+      "name": "BATH",
+      "at": [2000, 1500]
+    },
+    {
+      "name": "HALL",
+      "at": [6000, 2500]
+    },
+    {
+      "name": "ROOM",
+      "at": [2000, 5000]
+    }
+  ]
+}

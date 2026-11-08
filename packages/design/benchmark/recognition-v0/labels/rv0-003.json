@@ -1,0 +1,205 @@
+{
+  "version": "recognition-label-1",
+  "id": "rv0-003",
+  "image": {
+    "file": "rv0-003.png",
+    "width": 1182,
+    "height": 1410,
+    "sha256": "bdbd7cbbf2dfcc31d3ee4fe8b4113b65be97e0c55cdfe55623e8a425d43dca5e",
+    "hash_of": "grey_pixels"
+  },
+  "licence": {
+    "kind": "tatva_drawn",
+    "holder": "Tatva",
+    "licence_name": "Tatva-owned synthetic drawing",
+    "licence_url": "rights note: drawn by Tatva code (packages/design/src/plan/recognition-bench), no third-party content",
+    "read_on": "2026-11-08",
+    "commercial_use": true,
+    "notes": "Generated from Tatva layouts (generatePlans output or hand-written in Tatva code) by a seeded drawing script. Not a member upload, not a web image, not from any dataset."
+  },
+  "scale": {
+    "mm_per_px": 11,
+    "how": "drawn"
+  },
+  "walls": [
+    {
+      "x1": 250.09,
+      "y1": 250.45,
+      "x2": 931.91,
+      "y2": 250.45,
+      "thickness_px": 20.91
+    },
+    {
+      "x1": 250.09,
+      "y1": 618.64,
+      "x2": 931.91,
+      "y2": 618.64,
+      "thickness_px": 10.45
+    },
+    {
+      "x1": 250.09,
+      "y1": 791.36,
+      "x2": 545.55,
+      "y2": 791.36,
+      "thickness_px": 10.45
+    },
+    {
+      "x1": 641,
+      "y1": 791.36,
+      "x2": 931.91,
+      "y2": 791.36,
+      "thickness_px": 10.45
+    },
+    {
+      "x1": 250.09,
+      "y1": 886.82,
+      "x2": 931.91,
+      "y2": 886.82,
+      "thickness_px": 10.45
+    },
+    {
+      "x1": 250.09,
+      "y1": 1159.55,
+      "x2": 931.91,
+      "y2": 1159.55,
+      "thickness_px": 20.91
+    },
+    {
+      "x1": 250.09,
+      "y1": 250.45,
+      "x2": 250.09,
+      "y2": 1159.55,
+      "thickness_px": 20.91
+    },
+    {
+      "x1": 545.55,
+      "y1": 618.64,
+      "x2": 545.55,
+      "y2": 791.36,
+      "thickness_px": 10.45
+    },
+    {
+      "x1": 641,
+      "y1": 618.64,
+      "x2": 641,
+      "y2": 791.36,
+      "thickness_px": 10.45
+    },
+    {
+      "x1": 677.36,
+      "y1": 250.45,
+      "x2": 677.36,
+      "y2": 618.64,
+      "thickness_px": 10.45
+    },
+    {
+      "x1": 931.91,
+      "y1": 250.45,
+      "x2": 931.91,
+      "y2": 1159.55,
+      "thickness_px": 20.91
+    }
+  ],
+  "openings": [
+    {
+      "kind": "door",
+      "wall_index": 0,
+      "centre_px": [463.73, 250.45],
+      "width_px": 90.91,
+      "swing": "left"
+    },
+    {
+      "kind": "opening",
+      "wall_index": 1,
+      "centre_px": [593.27, 618.64],
+      "width_px": 77.27,
+      "swing": "none"
+    },
+    {
+      "kind": "opening",
+      "wall_index": 9,
+      "centre_px": [677.36, 434.55],
+      "width_px": 136.36,
+      "swing": "none"
+    },
+    {
+      "kind": "door",
+      "wall_index": 2,
+      "centre_px": [397.82, 791.36],
+      "width_px": 68.18,
+      "swing": "left"
+    },
+    {
+      "kind": "door",
+      "wall_index": 3,
+      "centre_px": [786.45, 791.36],
+      "width_px": 68.18,
+      "swing": "left"
+    },
+    {
+      "kind": "door",
+      "wall_index": 4,
+      "centre_px": [591, 886.82],
+      "width_px": 81.82,
+      "swing": "left"
+    },
+    {
+      "kind": "window",
+      "wall_index": 6,
+      "centre_px": [250.09, 434.55],
+      "width_px": 181.82,
+      "swing": "none"
+    },
+    {
+      "kind": "window",
+      "wall_index": 10,
+      "centre_px": [931.91, 434.55],
+      "width_px": 109.09,
+      "swing": "none"
+    },
+    {
+      "kind": "window",
+      "wall_index": 6,
+      "centre_px": [250.09, 705],
+      "width_px": 81.82,
+      "swing": "none"
+    },
+    {
+      "kind": "window",
+      "wall_index": 10,
+      "centre_px": [931.91, 705],
+      "width_px": 54.55,
+      "swing": "none"
+    },
+    {
+      "kind": "window",
+      "wall_index": 5,
+      "centre_px": [591, 1159.55],
+      "width_px": 213.64,
+      "swing": "none"
+    }
+  ],
+  "dimension_texts": [
+    {
+      "text": "7500",
+      "box": [557, 168, 69, 21],
+      "value_mm": 7500
+    },
+    {
+      "text": "7500",
+      "box": [557, 1221, 69, 21],
+      "value_mm": 7500
+    },
+    {
+      "text": "10000",
+      "box": [101, 695, 87, 21],
+      "value_mm": 10000
+    },
+    {
+      "text": "10000",
+      "box": [994, 695, 87, 21],
+      "value_mm": 10000
+    }
+  ],
+  "tags": ["synthetic", "outline_walls", "dimension_text"]
+}

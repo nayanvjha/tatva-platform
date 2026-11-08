@@ -1,0 +1,261 @@
+{
+ "areas": [
+  {
+   "area_mm2": 0,
+   "face": null,
+   "id": "room1",
+   "least_width_mm": 0,
+   "net_area_mm2": 0,
+   "perimeter_mm": 0,
+   "rectangle": false
+  }
+ ],
+ "dxf": "0\nSECTION\n2\nHEADER\n9\n$INSUNITS\n70\n4\n0\nENDSEC\n0\nSECTION\n2\nTABLES\n0\nTABLE\n2\nLAYER\n70\n4\n0\nLAYER\n2\nWALLS\n70\n0\n62\n7\n6\nCONTINUOUS\n0\nLAYER\n2\nOPENINGS\n70\n0\n62\n5\n6\nCONTINUOUS\n0\nLAYER\n2\nROOMS\n70\n0\n62\n8\n6\nCONTINUOUS\n0\nLAYER\n2\nTEXT\n70\n0\n62\n2\n6\nCONTINUOUS\n0\nENDTAB\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n0\nLINE\n8\nWALLS\n10\n3942.5\n20\n57.5\n30\n0\n11\n3942.5\n21\n-3057.5\n31\n0\n0\nLINE\n8\nWALLS\n10\n3942.5\n20\n-3057.5\n30\n0\n11\n4057.5\n21\n-3057.5\n31\n0\n0\nLINE\n8\nWALLS\n10\n4057.5\n20\n-3057.5\n30\n0\n11\n4057.5\n21\n57.5\n31\n0\n0\nLINE\n8\nWALLS\n10\n4057.5\n20\n57.5\n30\n0\n11\n3942.5\n21\n57.5\n31\n0\n0\nLINE\n8\nWALLS\n10\n4057.5\n20\n-2942.5\n30\n0\n11\n-57.5\n21\n-2942.5\n31\n0\n0\nLINE\n8\nWALLS\n10\n-57.5\n20\n-2942.5\n30\n0\n11\n-57.5\n21\n-3057.5\n31\n0\n0\nLINE\n8\nWALLS\n10\n-57.5\n20\n-3057.5\n30\n0\n11\n4057.5\n21\n-3057.5\n31\n0\n0\nLINE\n8\nWALLS\n10\n4057.5\n20\n-3057.5\n30\n0\n11\n4057.5\n21\n-2942.5\n31\n0\n0\nLINE\n8\nWALLS\n10\n57.5\n20\n-3057.5\n30\n0\n11\n57.5\n21\n57.5\n31\n0\n0\nLINE\n8\nWALLS\n10\n57.5\n20\n57.5\n30\n0\n11\n-57.5\n21\n57.5\n31\n0\n0\nLINE\n8\nWALLS\n10\n-57.5\n20\n57.5\n30\n0\n11\n-57.5\n21\n-3057.5\n31\n0\n0\nLINE\n8\nWALLS\n10\n-57.5\n20\n-3057.5\n30\n0\n11\n57.5\n21\n-3057.5\n31\n0\n0\nENDSEC\n0\nEOF\n",
+ "findings": [
+  {
+   "basis": "geometric",
+   "element_ids": [
+    "room1"
+   ],
+   "message": "Bedroom is not closed by walls (or shares a closed area with another room).",
+   "rule_id": "PL-GEO-01",
+   "severity": "error",
+   "source": null
+  }
+ ],
+ "ladder": [
+  {
+   "reached": false,
+   "reason": "Not generated: drawn, traced or uploaded by a person.",
+   "step": "ai_generated"
+  },
+  {
+   "reached": true,
+   "reason": "A person has shaped this plan.",
+   "step": "user_edited"
+  },
+  {
+   "reached": false,
+   "reason": "1 error to fix in Checks.",
+   "step": "rule_checked"
+  },
+  {
+   "reached": false,
+   "reason": "Every length was entered, traced on a scaled plan or measured.",
+   "step": "geometry_validated"
+  },
+  {
+   "reached": false,
+   "reason": "Needs the plan saved to your Tatva account and a named professional review.",
+   "step": "professionally_reviewed"
+  },
+  {
+   "reached": false,
+   "reason": "Every wall measured on site by a named person.",
+   "step": "site_verified"
+  },
+  {
+   "reached": false,
+   "reason": "Approved for execution by a named person. AI never sets this.",
+   "step": "execution_approved"
+  }
+ ],
+ "quantities": [
+  {
+   "depends_on_state": "estimated",
+   "formula": "Sum of room areas less half of each bounding wall",
+   "id": "carpet",
+   "item": "Carpet area (inside walls, approximate)",
+   "quantity": 0,
+   "unit": "m²"
+  },
+  {
+   "depends_on_state": "estimated",
+   "formula": "Width × depth of the drawn walls",
+   "id": "outline",
+   "item": "Outer rectangle of the plan",
+   "quantity": 12,
+   "unit": "m²"
+  },
+  {
+   "depends_on_state": null,
+   "formula": "0 walls",
+   "id": "ext_wall",
+   "item": "Outer wall length (centre line)",
+   "quantity": 0,
+   "unit": "m"
+  },
+  {
+   "depends_on_state": "estimated",
+   "formula": "3 walls",
+   "id": "int_wall",
+   "item": "Inner wall length (centre line)",
+   "quantity": 10,
+   "unit": "m"
+  },
+  {
+   "depends_on_state": "estimated",
+   "formula": "(outer + inner length) × 3000 mm − openings",
+   "id": "masonry",
+   "item": "Wall face area for masonry, net of openings (one face)",
+   "quantity": 30,
+   "unit": "m²"
+  },
+  {
+   "depends_on_state": null,
+   "formula": "Count",
+   "id": "doors",
+   "item": "Doors",
+   "quantity": 0,
+   "unit": "nos"
+  },
+  {
+   "depends_on_state": null,
+   "formula": "Count",
+   "id": "windows",
+   "item": "Windows and ventilators",
+   "quantity": 0,
+   "unit": "nos"
+  }
+ ],
+ "scene": {
+  "brief": null,
+  "facing": null,
+  "name": "Test",
+  "nodes": [
+   {
+    "id": "n1",
+    "x_mm": 0,
+    "y_mm": 0
+   },
+   {
+    "id": "n2",
+    "x_mm": 4000,
+    "y_mm": 0
+   },
+   {
+    "id": "n3",
+    "x_mm": 4000,
+    "y_mm": 3000
+   },
+   {
+    "id": "n4",
+    "x_mm": 0,
+    "y_mm": 3000
+   }
+  ],
+  "openings": [],
+  "origin": {
+   "edited": true,
+   "kind": "blank",
+   "seed": null,
+   "variant": null
+  },
+  "plot": null,
+  "reviews": [],
+  "rooms": [
+   {
+    "anchor": {
+     "x_mm": 2000,
+     "y_mm": 1500
+    },
+    "id": "room1",
+    "name": "Bedroom",
+    "type": "bedroom"
+   }
+  ],
+  "schema": "plan-1",
+  "style": {
+   "floor": "tile-vitrified-ivory",
+   "wall": "paint-ivory"
+  },
+  "underlay": null,
+  "units": "mm",
+  "wall_height": {
+   "provenance": {
+    "confidence": null,
+    "note": null,
+    "source": "user",
+    "uncertainty_mm": 60
+   },
+   "value_mm": 3000
+  },
+  "walls": [
+   {
+    "a": "n2",
+    "b": "n3",
+    "id": "w2",
+    "kind": "interior",
+    "length": {
+     "confidence": null,
+     "note": null,
+     "source": "user",
+     "uncertainty_mm": 60
+    },
+    "thickness_mm": 115
+   },
+   {
+    "a": "n3",
+    "b": "n4",
+    "id": "w3",
+    "kind": "interior",
+    "length": {
+     "confidence": null,
+     "note": null,
+     "source": "user",
+     "uncertainty_mm": 80
+    },
+    "thickness_mm": 115
+   },
+   {
+    "a": "n4",
+    "b": "n1",
+    "id": "w4",
+    "kind": "interior",
+    "length": {
+     "confidence": null,
+     "note": null,
+     "source": "user",
+     "uncertainty_mm": 60
+    },
+    "thickness_mm": 115
+   }
+  ]
+ },
+ "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"-1500 -1500 7000 7400\" width=\"700\" height=\"740\" font-family=\"Helvetica, Arial, sans-serif\"><rect x=\"-1500\" y=\"-1500\" width=\"7000\" height=\"7400\" fill=\"#FCFAF7\"/><polygon points=\"3942.5,-57.5 3942.5,3057.5 4057.5,3057.5 4057.5,-57.5\" fill=\"#2B2A27\"/><polygon points=\"4057.5,2942.5 -57.5,2942.5 -57.5,3057.5 4057.5,3057.5\" fill=\"#2B2A27\"/><polygon points=\"57.5,3057.5 57.5,-57.5 -57.5,-57.5 -57.5,3057.5\" fill=\"#2B2A27\"/><line x1=\"0\" y1=\"-700\" x2=\"4000\" y2=\"-700\" stroke=\"#5C5A54\" stroke-width=\"15\"/><text x=\"2000\" y=\"-800\" font-size=\"220\" text-anchor=\"middle\" fill=\"#5C5A54\">4,000 mm</text><line x1=\"-700\" y1=\"0\" x2=\"-700\" y2=\"3000\" stroke=\"#5C5A54\" stroke-width=\"15\"/><text x=\"-800\" y=\"1500\" font-size=\"220\" text-anchor=\"middle\" fill=\"#5C5A54\" transform=\"rotate(-90 -800 1500)\">3,000 mm</text><text x=\"-1200\" y=\"5100\" font-size=\"320\" fill=\"#1E1D1A\">Test</text><text x=\"-1200\" y=\"5500\" font-size=\"200\" fill=\"#5C5A54\">Orientation not given. Status: Rule checked. Lengths in mm. Concept drawing: not for construction until professionally reviewed and site verified. Made in Tatva Plan Studio.</text></svg>",
+ "wall_boxes": [
+  {
+   "angle": 1.5707963267948966,
+   "cx": 4000,
+   "cy": 1500,
+   "cz": 1500,
+   "height": 3000,
+   "kind": "wall",
+   "length": 3115,
+   "thickness": 115,
+   "wall_id": "w2"
+  },
+  {
+   "angle": 3.141592653589793,
+   "cx": 2000,
+   "cy": 3000,
+   "cz": 1500,
+   "height": 3000,
+   "kind": "wall",
+   "length": 4115,
+   "thickness": 115,
+   "wall_id": "w3"
+  },
+  {
+   "angle": -1.5707963267948966,
+   "cx": 0,
+   "cy": 1500,
+   "cz": 1500,
+   "height": 3000,
+   "kind": "wall",
+   "length": 3115,
+   "thickness": 115,
+   "wall_id": "w4"
+  }
+ ]
+}

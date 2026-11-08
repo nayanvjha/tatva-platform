@@ -1,0 +1,191 @@
+{
+  "version": "recognition-label-1",
+  "id": "rv0-005",
+  "image": {
+    "file": "rv0-005.png",
+    "width": 1227,
+    "height": 1465,
+    "sha256": "67d8f7c9ef5764941076db350882885ee71248006f0472e9daefdbc0c49485a3",
+    "hash_of": "grey_pixels"
+  },
+  "licence": {
+    "kind": "tatva_drawn",
+    "holder": "Tatva",
+    "licence_name": "Tatva-owned synthetic drawing",
+    "licence_url": "rights note: drawn by Tatva code (packages/design/src/plan/recognition-bench), no third-party content",
+    "read_on": "2026-11-08",
+    "commercial_use": true,
+    "notes": "Generated from Tatva layouts (generatePlans output or hand-written in Tatva code) by a seeded drawing script. Not a member upload, not a web image, not from any dataset."
+  },
+  "scale": {
+    "mm_per_px": 10.5,
+    "how": "drawn"
+  },
+  "walls": [
+    {
+      "x1": 256.36,
+      "y1": 256.31,
+      "x2": 970.64,
+      "y2": 256.31,
+      "thickness_px": 21.9
+    },
+    {
+      "x1": 256.36,
+      "y1": 822.98,
+      "x2": 970.64,
+      "y2": 822.98,
+      "thickness_px": 10.95
+    },
+    {
+      "x1": 256.36,
+      "y1": 922.98,
+      "x2": 970.64,
+      "y2": 922.98,
+      "thickness_px": 10.95
+    },
+    {
+      "x1": 256.36,
+      "y1": 1208.69,
+      "x2": 970.64,
+      "y2": 1208.69,
+      "thickness_px": 21.9
+    },
+    {
+      "x1": 256.36,
+      "y1": 256.31,
+      "x2": 256.36,
+      "y2": 1208.69,
+      "thickness_px": 21.9
+    },
+    {
+      "x1": 570.64,
+      "y1": 256.31,
+      "x2": 570.64,
+      "y2": 822.98,
+      "thickness_px": 10.95
+    },
+    {
+      "x1": 799.21,
+      "y1": 256.31,
+      "x2": 799.21,
+      "y2": 822.98,
+      "thickness_px": 10.95
+    },
+    {
+      "x1": 832.55,
+      "y1": 922.98,
+      "x2": 832.55,
+      "y2": 1208.69,
+      "thickness_px": 10.95
+    },
+    {
+      "x1": 970.64,
+      "y1": 256.31,
+      "x2": 970.64,
+      "y2": 1208.69,
+      "thickness_px": 21.9
+    }
+  ],
+  "openings": [
+    {
+      "kind": "door",
+      "wall_index": 0,
+      "centre_px": [413.5, 256.31],
+      "width_px": 95.24,
+      "swing": "left"
+    },
+    {
+      "kind": "opening",
+      "wall_index": 1,
+      "centre_px": [413.5, 822.98],
+      "width_px": 95.24,
+      "swing": "none"
+    },
+    {
+      "kind": "opening",
+      "wall_index": 5,
+      "centre_px": [570.64, 539.64],
+      "width_px": 142.86,
+      "swing": "none"
+    },
+    {
+      "kind": "door",
+      "wall_index": 6,
+      "centre_px": [799.21, 539.64],
+      "width_px": 71.43,
+      "swing": "left"
+    },
+    {
+      "kind": "door",
+      "wall_index": 2,
+      "centre_px": [544.45, 922.98],
+      "width_px": 85.71,
+      "swing": "left"
+    },
+    {
+      "kind": "door",
+      "wall_index": 2,
+      "centre_px": [901.6, 922.98],
+      "width_px": 71.43,
+      "swing": "left"
+    },
+    {
+      "kind": "window",
+      "wall_index": 4,
+      "centre_px": [256.36, 539.64],
+      "width_px": 195.24,
+      "swing": "none"
+    },
+    {
+      "kind": "window",
+      "wall_index": 0,
+      "centre_px": [684.93, 256.31],
+      "width_px": 142.86,
+      "swing": "none"
+    },
+    {
+      "kind": "window",
+      "wall_index": 8,
+      "centre_px": [970.64, 539.64],
+      "width_px": 109.52,
+      "swing": "none"
+    },
+    {
+      "kind": "window",
+      "wall_index": 3,
+      "centre_px": [544.45, 1208.69],
+      "width_px": 180.95,
+      "swing": "none"
+    },
+    {
+      "kind": "window",
+      "wall_index": 8,
+      "centre_px": [970.64, 1065.83],
+      "width_px": 57.14,
+      "swing": "none"
+    }
+  ],
+  "dimension_texts": [
+    {
+      "text": "7500",
+      "box": [579, 171, 69, 21],
+      "value_mm": 7500
+    },
+    {
+      "text": "7500",
+      "box": [579, 1273, 69, 21],
+      "value_mm": 7500
+    },
+    {
+      "text": "10000",
+      "box": [105, 722, 87, 21],
+      "value_mm": 10000
+    },
+    {
+      "text": "10000",
+      "box": [1035, 722, 87, 21],
+      "value_mm": 10000
+    }
+  ],
+  "tags": ["synthetic", "scan", "blur", "noise", "dimension_text"]
+}

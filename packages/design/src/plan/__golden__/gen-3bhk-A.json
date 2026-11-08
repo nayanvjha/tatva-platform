@@ -1,0 +1,2296 @@
+{
+ "areas": [
+  {
+   "area_mm2": 18810000,
+   "face": 0,
+   "id": "living",
+   "least_width_mm": 3570,
+   "net_area_mm2": 17300625,
+   "perimeter_mm": 17500,
+   "rectangle": true
+  },
+  {
+   "area_mm2": 11020000,
+   "face": 1,
+   "id": "dining",
+   "least_width_mm": 2670,
+   "net_area_mm2": 10082750,
+   "perimeter_mm": 13400,
+   "rectangle": true
+  },
+  {
+   "area_mm2": 4940000,
+   "face": 2,
+   "id": "balcony",
+   "least_width_mm": 1070,
+   "net_area_mm2": 4060250,
+   "perimeter_mm": 10200,
+   "rectangle": true
+  },
+  {
+   "area_mm2": 6100000,
+   "face": 3,
+   "id": "kitchen",
+   "least_width_mm": 1770,
+   "net_area_mm2": 5404250,
+   "perimeter_mm": 10100,
+   "rectangle": true
+  },
+  {
+   "area_mm2": 2000000,
+   "face": 4,
+   "id": "pooja",
+   "least_width_mm": 885,
+   "net_area_mm2": 1655000,
+   "perimeter_mm": 6000,
+   "rectangle": true
+  },
+  {
+   "area_mm2": 3900000,
+   "face": 6,
+   "id": "utility",
+   "least_width_mm": 1835,
+   "net_area_mm2": 3445750,
+   "perimeter_mm": 7900,
+   "rectangle": true
+  },
+  {
+   "area_mm2": 4200000,
+   "face": 7,
+   "id": "bath3",
+   "least_width_mm": 1770,
+   "net_area_mm2": 3613500,
+   "perimeter_mm": 8200,
+   "rectangle": true
+  },
+  {
+   "area_mm2": 11707500,
+   "face": 5,
+   "id": "passage",
+   "least_width_mm": 2820,
+   "net_area_mm2": 10183750,
+   "perimeter_mm": 24400,
+   "rectangle": false
+  },
+  {
+   "area_mm2": 15420000,
+   "face": 8,
+   "id": "bed1",
+   "least_width_mm": 3370,
+   "net_area_mm2": 13968125,
+   "perimeter_mm": 17900,
+   "rectangle": false
+  },
+  {
+   "area_mm2": 3840000,
+   "face": 11,
+   "id": "bath1",
+   "least_width_mm": 1370,
+   "net_area_mm2": 3288000,
+   "perimeter_mm": 8000,
+   "rectangle": true
+  },
+  {
+   "area_mm2": 13492500,
+   "face": 9,
+   "id": "bed2",
+   "least_width_mm": 2920,
+   "net_area_mm2": 12414375,
+   "perimeter_mm": 17000,
+   "rectangle": false
+  },
+  {
+   "area_mm2": 3360000,
+   "face": 12,
+   "id": "bath2",
+   "least_width_mm": 1170,
+   "net_area_mm2": 2842500,
+   "perimeter_mm": 7600,
+   "rectangle": true
+  },
+  {
+   "area_mm2": 12840000,
+   "face": 10,
+   "id": "bed3",
+   "least_width_mm": 2170,
+   "net_area_mm2": 11503125,
+   "perimeter_mm": 15500,
+   "rectangle": true
+  }
+ ],
+ "dxf": "0\nSECTION\n2\nHEADER\n9\n$INSUNITS\n70\n4\n0\nENDSEC\n0\nSECTION\n2\nTABLES\n0\nTABLE\n2\nLAYER\n70\n4\n0\nLAYER\n2\nWALLS\n70\n0\n62\n7\n6\nCONTINUOUS\n0\nLAYER\n2\nOPENINGS\n70\n0\n62\n5\n6\nCONTINUOUS\n0\nLAYER\n2\nROOMS\n70\n0\n62\n8\n6\nCONTINUOUS\n0\nLAYER\n2\nTEXT\n70\n0\n62\n2\n6\nCONTINUOUS\n0\nENDTAB\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n0\nLINE\n8\nWALLS\n10\n-115.0\n20\n-115.0\n30\n0\n11\n1975.0\n21\n-115.0\n31\n0\n0\nLINE\n8\nWALLS\n10\n1975.0\n20\n-115.0\n30\n0\n11\n1975.0\n21\n115.0\n31\n0\n0\nLINE\n8\nWALLS\n10\n1975.0\n20\n115.0\n30\n0\n11\n-115.0\n21\n115.0\n31\n0\n0\nLINE\n8\nWALLS\n10\n-115.0\n20\n115.0\n30\n0\n11\n-115.0\n21\n-115.0\n31\n0\n0\nLINE\n8\nWALLS\n10\n2975.0\n20\n-115.0\n30\n0\n11\n5825.0\n21\n-115.0\n31\n0\n0\nLINE\n8\nWALLS\n10\n5825.0\n20\n-115.0\n30\n0\n11\n5825.0\n21\n115.0\n31\n0\n0\nLINE\n8\nWALLS\n10\n5825.0\n20\n115.0\n30\n0\n11\n2975.0\n21\n115.0\n31\n0\n0\nLINE\n8\nWALLS\n10\n2975.0\n20\n115.0\n30\n0\n11\n2975.0\n21\n-115.0\n31\n0\n0\nLINE\n8\nWALLS\n10\n6975.0\n20\n-115.0\n30\n0\n11\n9265.0\n21\n-115.0\n31\n0\n0\nLINE\n8\nWALLS\n10\n9265.0\n20\n-115.0\n30\n0\n11\n9265.0\n21\n115.0\n31\n0\n0\nLINE\n8\nWALLS\n10\n9265.0\n20\n115.0\n30\n0\n11\n6975.0\n21\n115.0\n31\n0\n0\nLINE\n8\nWALLS\n10\n6975.0\n20\n115.0\n30\n0\n11\n6975.0\n21\n-115.0\n31\n0\n0\nLINE\n8\nWALLS\n10\n-57.5\n20\n-3857.5\n30\n0\n11\n3150.0\n21\n-3857.5\n31\n0\n0\nLINE\n8\nWALLS\n10\n3150.0\n20\n-3857.5\n30\n0\n11\n3150.0\n21\n-3742.5\n31\n0\n0\nLINE\n8\nWALLS\n10\n3150.0\n20\n-3742.5\n30\n0\n11\n-57.5\n21\n-3742.5\n31\n0\n0\nLINE\n8\nWALLS\n10\n-57.5\n20\n-3742.5\n30\n0\n11\n-57.5\n21\n-3857.5\n31\n0\n0\nLINE\n8\nWALLS\n10\n3950.0\n20\n-3857.5\n30\n0\n11\n4150.0\n21\n-3857.5\n31\n0\n0\nLINE\n8\nWALLS\n10\n4150.0\n20\n-3857.5\n30\n0\n11\n4150.0\n21\n-3742.5\n31\n0\n0\nLINE\n8\nWALLS\n10\n4150.0\n20\n-3742.5\n30\n0\n11\n3950.0\n21\n-3742.5\n31\n0\n0\nLINE\n8\nWALLS\n10\n3950.0\n20\n-3742.5\n30\n0\n11\n3950.0\n21\n-3857.5\n31\n0\n0\nLINE\n8\nWALLS\n10\n4850.0\n20\n-3857.5\n30\n0\n11\n9207.5\n21\n-3857.5\n31\n0\n0\nLINE\n8\nWALLS\n10\n9207.5\n20\n-3857.5\n30\n0\n11\n9207.5\n21\n-3742.5\n31\n0\n0\nLINE\n8\nWALLS\n10\n9207.5\n20\n-3742.5\n30\n0\n11\n4850.0\n21\n-3742.5\n31\n0\n0\nLINE\n8\nWALLS\n10\n4850.0\n20\n-3742.5\n30\n0\n11\n4850.0\n21\n-3857.5\n31\n0\n0\nLINE\n8\nWALLS\n10\n-57.5\n20\n-5857.5\n30\n0\n11\n1150.0\n21\n-5857.5\n31\n0\n0\nLINE\n8\nWALLS\n10\n1150.0\n20\n-5857.5\n30\n0\n11\n1150.0\n21\n-5742.5\n31\n0\n0\nLINE\n8\nWALLS\n10\n1150.0\n20\n-5742.5\n30\n0\n11\n-57.5\n21\n-5742.5\n31\n0\n0\nLINE\n8\nWALLS\n10\n-57.5\n20\n-5742.5\n30\n0\n11\n-57.5\n21\n-5857.5\n31\n0\n0\nLINE\n8\nWALLS\n10\n1900.0\n20\n-5857.5\n30\n0\n11\n4107.5\n21\n-5857.5\n31\n0\n0\nLINE\n8\nWALLS\n10\n4107.5\n20\n-5857.5\n30\n0\n11\n4107.5\n21\n-5742.5\n31\n0\n0\nLINE\n8\nWALLS\n10\n4107.5\n20\n-5742.5\n30\n0\n11\n1900.0\n21\n-5742.5\n31\n0\n0\nLINE\n8\nWALLS\n10\n1900.0\n20\n-5742.5\n30\n0\n11\n1900.0\n21\n-5857.5\n31\n0\n0\nLINE\n8\nWALLS\n10\n5042.5\n20\n-5857.5\n30\n0\n11\n7725.0\n21\n-5857.5\n31\n0\n0\nLINE\n8\nWALLS\n10\n7725.0\n20\n-5857.5\n30\n0\n11\n7725.0\n21\n-5742.5\n31\n0\n0\nLINE\n8\nWALLS\n10\n7725.0\n20\n-5742.5\n30\n0\n11\n5042.5\n21\n-5742.5\n31\n0\n0\nLINE\n8\nWALLS\n10\n5042.5\n20\n-5742.5\n30\n0\n11\n5042.5\n21\n-5857.5\n31\n0\n0\nLINE\n8\nWALLS\n10\n8475.0\n20\n-5857.5\n30\n0\n11\n9207.5\n21\n-5857.5\n31\n0\n0\nLINE\n8\nWALLS\n10\n9207.5\n20\n-5857.5\n30\n0\n11\n9207.5\n21\n-5742.5\n31\n0\n0\nLINE\n8\nWALLS\n10\n9207.5\n20\n-5742.5\n30\n0\n11\n8475.0\n21\n-5742.5\n31\n0\n0\nLINE\n8\nWALLS\n10\n8475.0\n20\n-5742.5\n30\n0\n11\n8475.0\n21\n-5857.5\n31\n0\n0\nLINE\n8\nWALLS\n10\n-57.5\n20\n-6907.5\n30\n0\n11\n1350.0\n21\n-6907.5\n31\n0\n0\nLINE\n8\nWALLS\n10\n1350.0\n20\n-6907.5\n30\n0\n11\n1350.0\n21\n-6792.5\n31\n0\n0\nLINE\n8\nWALLS\n10\n1350.0\n20\n-6792.5\n30\n0\n11\n-57.5\n21\n-6792.5\n31\n0\n0\nLINE\n8\nWALLS\n10\n-57.5\n20\n-6792.5\n30\n0\n11\n-57.5\n21\n-6907.5\n31\n0\n0\nLINE\n8\nWALLS\n10\n2250.0\n20\n-6907.5\n30\n0\n11\n4725.0\n21\n-6907.5\n31\n0\n0\nLINE\n8\nWALLS\n10\n4725.0\n20\n-6907.5\n30\n0\n11\n4725.0\n21\n-6792.5\n31\n0\n0\nLINE\n8\nWALLS\n10\n4725.0\n20\n-6792.5\n30\n0\n11\n2250.0\n21\n-6792.5\n31\n0\n0\nLINE\n8\nWALLS\n10\n2250.0\n20\n-6792.5\n30\n0\n11\n2250.0\n21\n-6907.5\n31\n0\n0\nLINE\n8\nWALLS\n10\n5625.0\n20\n-6907.5\n30\n0\n11\n7500.0\n21\n-6907.5\n31\n0\n0\nLINE\n8\nWALLS\n10\n7500.0\n20\n-6907.5\n30\n0\n11\n7500.0\n21\n-6792.5\n31\n0\n0\nLINE\n8\nWALLS\n10\n7500.0\n20\n-6792.5\n30\n0\n11\n5625.0\n21\n-6792.5\n31\n0\n0\nLINE\n8\nWALLS\n10\n5625.0\n20\n-6792.5\n30\n0\n11\n5625.0\n21\n-6907.5\n31\n0\n0\nLINE\n8\nWALLS\n10\n8400.0\n20\n-6907.5\n30\n0\n11\n9207.5\n21\n-6907.5\n31\n0\n0\nLINE\n8\nWALLS\n10\n9207.5\n20\n-6907.5\n30\n0\n11\n9207.5\n21\n-6792.5\n31\n0\n0\nLINE\n8\nWALLS\n10\n9207.5\n20\n-6792.5\n30\n0\n11\n8400.0\n21\n-6792.5\n31\n0\n0\nLINE\n8\nWALLS\n10\n8400.0\n20\n-6792.5\n30\n0\n11\n8400.0\n21\n-6907.5\n31\n0\n0\nLINE\n8\nWALLS\n10\n1942.5\n20\n-9857.5\n30\n0\n11\n3657.5\n21\n-9857.5\n31\n0\n0\nLINE\n8\nWALLS\n10\n3657.5\n20\n-9857.5\n30\n0\n11\n3657.5\n21\n-9742.5\n31\n0\n0\nLINE\n8\nWALLS\n10\n3657.5\n20\n-9742.5\n30\n0\n11\n1942.5\n21\n-9742.5\n31\n0\n0\nLINE\n8\nWALLS\n10\n1942.5\n20\n-9742.5\n30\n0\n11\n1942.5\n21\n-9857.5\n31\n0\n0\nLINE\n8\nWALLS\n10\n5292.5\n20\n-9857.5\n30\n0\n11\n6807.5\n21\n-9857.5\n31\n0\n0\nLINE\n8\nWALLS\n10\n6807.5\n20\n-9857.5\n30\n0\n11\n6807.5\n21\n-9742.5\n31\n0\n0\nLINE\n8\nWALLS\n10\n6807.5\n20\n-9742.5\n30\n0\n11\n5292.5\n21\n-9742.5\n31\n0\n0\nLINE\n8\nWALLS\n10\n5292.5\n20\n-9742.5\n30\n0\n11\n5292.5\n21\n-9857.5\n31\n0\n0\nLINE\n8\nWALLS\n10\n-115.0\n20\n-12315.0\n30\n0\n11\n2500.0\n21\n-12315.0\n31\n0\n0\nLINE\n8\nWALLS\n10\n2500.0\n20\n-12315.0\n30\n0\n11\n2500.0\n21\n-12085.0\n31\n0\n0\nLINE\n8\nWALLS\n10\n2500.0\n20\n-12085.0\n30\n0\n11\n-115.0\n21\n-12085.0\n31\n0\n0\nLINE\n8\nWALLS\n10\n-115.0\n20\n-12085.0\n30\n0\n11\n-115.0\n21\n-12315.0\n31\n0\n0\nLINE\n8\nWALLS\n10\n3100.0\n20\n-12315.0\n30\n0\n11\n3750.0\n21\n-12315.0\n31\n0\n0\nLINE\n8\nWALLS\n10\n3750.0\n20\n-12315.0\n30\n0\n11\n3750.0\n21\n-12085.0\n31\n0\n0\nLINE\n8\nWALLS\n10\n3750.0\n20\n-12085.0\n30\n0\n11\n3100.0\n21\n-12085.0\n31\n0\n0\nLINE\n8\nWALLS\n10\n3100.0\n20\n-12085.0\n30\n0\n11\n3100.0\n21\n-12315.0\n31\n0\n0\nLINE\n8\nWALLS\n10\n5200.0\n20\n-12315.0\n30\n0\n11\n5750.0\n21\n-12315.0\n31\n0\n0\nLINE\n8\nWALLS\n10\n5750.0\n20\n-12315.0\n30\n0\n11\n5750.0\n21\n-12085.0\n31\n0\n0\nLINE\n8\nWALLS\n10\n5750.0\n20\n-12085.0\n30\n0\n11\n5200.0\n21\n-12085.0\n31\n0\n0\nLINE\n8\nWALLS\n10\n5200.0\n20\n-12085.0\n30\n0\n11\n5200.0\n21\n-12315.0\n31\n0\n0\nLINE\n8\nWALLS\n10\n6350.0\n20\n-12315.0\n30\n0\n11\n9265.0\n21\n-12315.0\n31\n0\n0\nLINE\n8\nWALLS\n10\n9265.0\n20\n-12315.0\n30\n0\n11\n9265.0\n21\n-12085.0\n31\n0\n0\nLINE\n8\nWALLS\n10\n9265.0\n20\n-12085.0\n30\n0\n11\n6350.0\n21\n-12085.0\n31\n0\n0\nLINE\n8\nWALLS\n10\n6350.0\n20\n-12085.0\n30\n0\n11\n6350.0\n21\n-12315.0\n31\n0\n0\nLINE\n8\nWALLS\n10\n-115.0\n20\n115.0\n30\n0\n11\n-115.0\n21\n-900.0\n31\n0\n0\nLINE\n8\nWALLS\n10\n-115.0\n20\n-900.0\n30\n0\n11\n115.0\n21\n-900.0\n31\n0\n0\nLINE\n8\nWALLS\n10\n115.0\n20\n-900.0\n30\n0\n11\n115.0\n21\n115.0\n31\n0\n0\nLINE\n8\nWALLS\n10\n115.0\n20\n115.0\n30\n0\n11\n-115.0\n21\n115.0\n31\n0\n0\nLINE\n8\nWALLS\n10\n-115.0\n20\n-2900.0\n30\n0\n11\n-115.0\n21\n-4350.0\n31\n0\n0\nLINE\n8\nWALLS\n10\n-115.0\n20\n-4350.0\n30\n0\n11\n115.0\n21\n-4350.0\n31\n0\n0\nLINE\n8\nWALLS\n10\n115.0\n20\n-4350.0\n30\n0\n11\n115.0\n21\n-2900.0\n31\n0\n0\nLINE\n8\nWALLS\n10\n115.0\n20\n-2900.0\n30\n0\n11\n-115.0\n21\n-2900.0\n31\n0\n0\nLINE\n8\nWALLS\n10\n-115.0\n20\n-5250.0\n30\n0\n11\n-115.0\n21\n-8700.0\n31\n0\n0\nLINE\n8\nWALLS\n10\n-115.0\n20\n-8700.0\n30\n0\n11\n115.0\n21\n-8700.0\n31\n0\n0\nLINE\n8\nWALLS\n10\n115.0\n20\n-8700.0\n30\n0\n11\n115.0\n21\n-5250.0\n31\n0\n0\nLINE\n8\nWALLS\n10\n115.0\n20\n-5250.0\n30\n0\n11\n-115.0\n21\n-5250.0\n31\n0\n0\nLINE\n8\nWALLS\n10\n-115.0\n20\n-10350.0\n30\n0\n11\n-115.0\n21\n-12315.0\n31\n0\n0\nLINE\n8\nWALLS\n10\n-115.0\n20\n-12315.0\n30\n0\n11\n115.0\n21\n-12315.0\n31\n0\n0\nLINE\n8\nWALLS\n10\n115.0\n20\n-12315.0\n30\n0\n11\n115.0\n21\n-10350.0\n31\n0\n0\nLINE\n8\nWALLS\n10\n115.0\n20\n-10350.0\n30\n0\n11\n-115.0\n21\n-10350.0\n31\n0\n0\nLINE\n8\nWALLS\n10\n1942.5\n20\n-9742.5\n30\n0\n11\n1942.5\n21\n-10625.0\n31\n0\n0\nLINE\n8\nWALLS\n10\n1942.5\n20\n-10625.0\n30\n0\n11\n2057.5\n21\n-10625.0\n31\n0\n0\nLINE\n8\nWALLS\n10\n2057.5\n20\n-10625.0\n30\n0\n11\n2057.5\n21\n-9742.5\n31\n0\n0\nLINE\n8\nWALLS\n10\n2057.5\n20\n-9742.5\n30\n0\n11\n1942.5\n21\n-9742.5\n31\n0\n0\nLINE\n8\nWALLS\n10\n1942.5\n20\n-11375.0\n30\n0\n11\n1942.5\n21\n-12257.5\n31\n0\n0\nLINE\n8\nWALLS\n10\n1942.5\n20\n-12257.5\n30\n0\n11\n2057.5\n21\n-12257.5\n31\n0\n0\nLINE\n8\nWALLS\n10\n2057.5\n20\n-12257.5\n30\n0\n11\n2057.5\n21\n-11375.0\n31\n0\n0\nLINE\n8\nWALLS\n10\n2057.5\n20\n-11375.0\n30\n0\n11\n1942.5\n21\n-11375.0\n31\n0\n0\nLINE\n8\nWALLS\n10\n2992.5\n20\n-3742.5\n30\n0\n11\n2992.5\n21\n-5857.5\n31\n0\n0\nLINE\n8\nWALLS\n10\n2992.5\n20\n-5857.5\n30\n0\n11\n3107.5\n21\n-5857.5\n31\n0\n0\nLINE\n8\nWALLS\n10\n3107.5\n20\n-5857.5\n30\n0\n11\n3107.5\n21\n-3742.5\n31\n0\n0\nLINE\n8\nWALLS\n10\n3107.5\n20\n-3742.5\n30\n0\n11\n2992.5\n21\n-3742.5\n31\n0\n0\nLINE\n8\nWALLS\n10\n3542.5\n20\n-6792.5\n30\n0\n11\n3542.5\n21\n-12257.5\n31\n0\n0\nLINE\n8\nWALLS\n10\n3542.5\n20\n-12257.5\n30\n0\n11\n3657.5\n21\n-12257.5\n31\n0\n0\nLINE\n8\nWALLS\n10\n3657.5\n20\n-12257.5\n30\n0\n11\n3657.5\n21\n-6792.5\n31\n0\n0\nLINE\n8\nWALLS\n10\n3657.5\n20\n-6792.5\n30\n0\n11\n3542.5\n21\n-6792.5\n31\n0\n0\nLINE\n8\nWALLS\n10\n3992.5\n20\n-3742.5\n30\n0\n11\n3992.5\n21\n-5857.5\n31\n0\n0\nLINE\n8\nWALLS\n10\n3992.5\n20\n-5857.5\n30\n0\n11\n4107.5\n21\n-5857.5\n31\n0\n0\nLINE\n8\nWALLS\n10\n4107.5\n20\n-5857.5\n30\n0\n11\n4107.5\n21\n-3742.5\n31\n0\n0\nLINE\n8\nWALLS\n10\n4107.5\n20\n-3742.5\n30\n0\n11\n3992.5\n21\n-3742.5\n31\n0\n0\nLINE\n8\nWALLS\n10\n4892.5\n20\n57.5\n30\n0\n11\n4892.5\n21\n-1150.0\n31\n0\n0\nLINE\n8\nWALLS\n10\n4892.5\n20\n-1150.0\n30\n0\n11\n5007.5\n21\n-1150.0\n31\n0\n0\nLINE\n8\nWALLS\n10\n5007.5\n20\n-1150.0\n30\n0\n11\n5007.5\n21\n57.5\n31\n0\n0\nLINE\n8\nWALLS\n10\n5007.5\n20\n57.5\n30\n0\n11\n4892.5\n21\n57.5\n31\n0\n0\nLINE\n8\nWALLS\n10\n4892.5\n20\n-2650.0\n30\n0\n11\n4892.5\n21\n-3857.5\n31\n0\n0\nLINE\n8\nWALLS\n10\n4892.5\n20\n-3857.5\n30\n0\n11\n5007.5\n21\n-3857.5\n31\n0\n0\nLINE\n8\nWALLS\n10\n5007.5\n20\n-3857.5\n30\n0\n11\n5007.5\n21\n-2650.0\n31\n0\n0\nLINE\n8\nWALLS\n10\n5007.5\n20\n-2650.0\n30\n0\n11\n4892.5\n21\n-2650.0\n31\n0\n0\nLINE\n8\nWALLS\n10\n5042.5\n20\n-3742.5\n30\n0\n11\n5042.5\n21\n-4425.0\n31\n0\n0\nLINE\n8\nWALLS\n10\n5042.5\n20\n-4425.0\n30\n0\n11\n5157.5\n21\n-4425.0\n31\n0\n0\nLINE\n8\nWALLS\n10\n5157.5\n20\n-4425.0\n30\n0\n11\n5157.5\n21\n-3742.5\n31\n0\n0\nLINE\n8\nWALLS\n10\n5157.5\n20\n-3742.5\n30\n0\n11\n5042.5\n21\n-3742.5\n31\n0\n0\nLINE\n8\nWALLS\n10\n5042.5\n20\n-5175.0\n30\n0\n11\n5042.5\n21\n-5857.5\n31\n0\n0\nLINE\n8\nWALLS\n10\n5042.5\n20\n-5857.5\n30\n0\n11\n5157.5\n21\n-5857.5\n31\n0\n0\nLINE\n8\nWALLS\n10\n5157.5\n20\n-5857.5\n30\n0\n11\n5157.5\n21\n-5175.0\n31\n0\n0\nLINE\n8\nWALLS\n10\n5157.5\n20\n-5175.0\n30\n0\n11\n5042.5\n21\n-5175.0\n31\n0\n0\nLINE\n8\nWALLS\n10\n5292.5\n20\n-9742.5\n30\n0\n11\n5292.5\n21\n-10625.0\n31\n0\n0\nLINE\n8\nWALLS\n10\n5292.5\n20\n-10625.0\n30\n0\n11\n5407.5\n21\n-10625.0\n31\n0\n0\nLINE\n8\nWALLS\n10\n5407.5\n20\n-10625.0\n30\n0\n11\n5407.5\n21\n-9742.5\n31\n0\n0\nLINE\n8\nWALLS\n10\n5407.5\n20\n-9742.5\n30\n0\n11\n5292.5\n21\n-9742.5\n31\n0\n0\nLINE\n8\nWALLS\n10\n5292.5\n20\n-11375.0\n30\n0\n11\n5292.5\n21\n-12257.5\n31\n0\n0\nLINE\n8\nWALLS\n10\n5292.5\n20\n-12257.5\n30\n0\n11\n5407.5\n21\n-12257.5\n31\n0\n0\nLINE\n8\nWALLS\n10\n5407.5\n20\n-12257.5\n30\n0\n11\n5407.5\n21\n-11375.0\n31\n0\n0\nLINE\n8\nWALLS\n10\n5407.5\n20\n-11375.0\n30\n0\n11\n5292.5\n21\n-11375.0\n31\n0\n0\nLINE\n8\nWALLS\n10\n6692.5\n20\n-6792.5\n30\n0\n11\n6692.5\n21\n-12257.5\n31\n0\n0\nLINE\n8\nWALLS\n10\n6692.5\n20\n-12257.5\n30\n0\n11\n6807.5\n21\n-12257.5\n31\n0\n0\nLINE\n8\nWALLS\n10\n6807.5\n20\n-12257.5\n30\n0\n11\n6807.5\n21\n-6792.5\n31\n0\n0\nLINE\n8\nWALLS\n10\n6807.5\n20\n-6792.5\n30\n0\n11\n6692.5\n21\n-6792.5\n31\n0\n0\nLINE\n8\nWALLS\n10\n6992.5\n20\n-3742.5\n30\n0\n11\n6992.5\n21\n-5857.5\n31\n0\n0\nLINE\n8\nWALLS\n10\n6992.5\n20\n-5857.5\n30\n0\n11\n7107.5\n21\n-5857.5\n31\n0\n0\nLINE\n8\nWALLS\n10\n7107.5\n20\n-5857.5\n30\n0\n11\n7107.5\n21\n-3742.5\n31\n0\n0\nLINE\n8\nWALLS\n10\n7107.5\n20\n-3742.5\n30\n0\n11\n6992.5\n21\n-3742.5\n31\n0\n0\nLINE\n8\nWALLS\n10\n7792.5\n20\n57.5\n30\n0\n11\n7792.5\n21\n-1150.0\n31\n0\n0\nLINE\n8\nWALLS\n10\n7792.5\n20\n-1150.0\n30\n0\n11\n7907.5\n21\n-1150.0\n31\n0\n0\nLINE\n8\nWALLS\n10\n7907.5\n20\n-1150.0\n30\n0\n11\n7907.5\n21\n57.5\n31\n0\n0\nLINE\n8\nWALLS\n10\n7907.5\n20\n57.5\n30\n0\n11\n7792.5\n21\n57.5\n31\n0\n0\nLINE\n8\nWALLS\n10\n7792.5\n20\n-2650.0\n30\n0\n11\n7792.5\n21\n-3857.5\n31\n0\n0\nLINE\n8\nWALLS\n10\n7792.5\n20\n-3857.5\n30\n0\n11\n7907.5\n21\n-3857.5\n31\n0\n0\nLINE\n8\nWALLS\n10\n7907.5\n20\n-3857.5\n30\n0\n11\n7907.5\n21\n-2650.0\n31\n0\n0\nLINE\n8\nWALLS\n10\n7907.5\n20\n-2650.0\n30\n0\n11\n7792.5\n21\n-2650.0\n31\n0\n0\nLINE\n8\nWALLS\n10\n9035.0\n20\n115.0\n30\n0\n11\n9035.0\n21\n-4500.0\n31\n0\n0\nLINE\n8\nWALLS\n10\n9035.0\n20\n-4500.0\n30\n0\n11\n9265.0\n21\n-4500.0\n31\n0\n0\nLINE\n8\nWALLS\n10\n9265.0\n20\n-4500.0\n30\n0\n11\n9265.0\n21\n115.0\n31\n0\n0\nLINE\n8\nWALLS\n10\n9265.0\n20\n115.0\n30\n0\n11\n9035.0\n21\n115.0\n31\n0\n0\nLINE\n8\nWALLS\n10\n9035.0\n20\n-5100.0\n30\n0\n11\n9035.0\n21\n-8850.0\n31\n0\n0\nLINE\n8\nWALLS\n10\n9035.0\n20\n-8850.0\n30\n0\n11\n9265.0\n21\n-8850.0\n31\n0\n0\nLINE\n8\nWALLS\n10\n9265.0\n20\n-8850.0\n30\n0\n11\n9265.0\n21\n-5100.0\n31\n0\n0\nLINE\n8\nWALLS\n10\n9265.0\n20\n-5100.0\n30\n0\n11\n9035.0\n21\n-5100.0\n31\n0\n0\nLINE\n8\nWALLS\n10\n9035.0\n20\n-10200.0\n30\n0\n11\n9035.0\n21\n-12315.0\n31\n0\n0\nLINE\n8\nWALLS\n10\n9035.0\n20\n-12315.0\n30\n0\n11\n9265.0\n21\n-12315.0\n31\n0\n0\nLINE\n8\nWALLS\n10\n9265.0\n20\n-12315.0\n30\n0\n11\n9265.0\n21\n-10200.0\n31\n0\n0\nLINE\n8\nWALLS\n10\n9265.0\n20\n-10200.0\n30\n0\n11\n9035.0\n21\n-10200.0\n31\n0\n0\nLINE\n8\nOPENINGS\n10\n1975.0\n20\n0.0\n30\n0\n11\n2975.0\n21\n0.0\n31\n0\n0\nLINE\n8\nOPENINGS\n10\n4150.0\n20\n-3800.0\n30\n0\n11\n4850.0\n21\n-3800.0\n31\n0\n0\nLINE\n8\nOPENINGS\n10\n4950.0\n20\n-1150.0\n30\n0\n11\n4950.0\n21\n-2650.0\n31\n0\n0\nLINE\n8\nOPENINGS\n10\n7850.0\n20\n-1150.0\n30\n0\n11\n7850.0\n21\n-2650.0\n31\n0\n0\nLINE\n8\nOPENINGS\n10\n1150.0\n20\n-5800.0\n30\n0\n11\n1900.0\n21\n-5800.0\n31\n0\n0\nLINE\n8\nOPENINGS\n10\n3150.0\n20\n-3800.0\n30\n0\n11\n3950.0\n21\n-3800.0\n31\n0\n0\nLINE\n8\nOPENINGS\n10\n5100.0\n20\n-4425.0\n30\n0\n11\n5100.0\n21\n-5175.0\n31\n0\n0\nLINE\n8\nOPENINGS\n10\n7725.0\n20\n-5800.0\n30\n0\n11\n8475.0\n21\n-5800.0\n31\n0\n0\nLINE\n8\nOPENINGS\n10\n1350.0\n20\n-6850.0\n30\n0\n11\n2250.0\n21\n-6850.0\n31\n0\n0\nLINE\n8\nOPENINGS\n10\n2000.0\n20\n-10625.0\n30\n0\n11\n2000.0\n21\n-11375.0\n31\n0\n0\nLINE\n8\nOPENINGS\n10\n4725.0\n20\n-6850.0\n30\n0\n11\n5625.0\n21\n-6850.0\n31\n0\n0\nLINE\n8\nOPENINGS\n10\n5350.0\n20\n-10625.0\n30\n0\n11\n5350.0\n21\n-11375.0\n31\n0\n0\nLINE\n8\nOPENINGS\n10\n7500.0\n20\n-6850.0\n30\n0\n11\n8400.0\n21\n-6850.0\n31\n0\n0\nLINE\n8\nOPENINGS\n10\n0.0\n20\n-900.0\n30\n0\n11\n0.0\n21\n-2900.0\n31\n0\n0\nLINE\n8\nOPENINGS\n10\n5825.0\n20\n0.0\n30\n0\n11\n6975.0\n21\n0.0\n31\n0\n0\nLINE\n8\nOPENINGS\n10\n0.0\n20\n-4350.0\n30\n0\n11\n0.0\n21\n-5250.0\n31\n0\n0\nLINE\n8\nOPENINGS\n10\n9150.0\n20\n-4500.0\n30\n0\n11\n9150.0\n21\n-5100.0\n31\n0\n0\nLINE\n8\nOPENINGS\n10\n0.0\n20\n-8700.0\n30\n0\n11\n0.0\n21\n-10350.0\n31\n0\n0\nLINE\n8\nOPENINGS\n10\n2500.0\n20\n-12200.0\n30\n0\n11\n3100.0\n21\n-12200.0\n31\n0\n0\nLINE\n8\nOPENINGS\n10\n3750.0\n20\n-12200.0\n30\n0\n11\n5200.0\n21\n-12200.0\n31\n0\n0\nLINE\n8\nOPENINGS\n10\n5750.0\n20\n-12200.0\n30\n0\n11\n6350.0\n21\n-12200.0\n31\n0\n0\nLINE\n8\nOPENINGS\n10\n9150.0\n20\n-8850.0\n30\n0\n11\n9150.0\n21\n-10200.0\n31\n0\n0\nLINE\n8\nROOMS\n10\n0.0\n20\n0.0\n30\n0\n11\n4950.0\n21\n0.0\n31\n0\n0\nLINE\n8\nROOMS\n10\n4950.0\n20\n0.0\n30\n0\n11\n4950.0\n21\n-3800.0\n31\n0\n0\nLINE\n8\nROOMS\n10\n4950.0\n20\n-3800.0\n30\n0\n11\n4050.0\n21\n-3800.0\n31\n0\n0\nLINE\n8\nROOMS\n10\n4050.0\n20\n-3800.0\n30\n0\n11\n3050.0\n21\n-3800.0\n31\n0\n0\nLINE\n8\nROOMS\n10\n3050.0\n20\n-3800.0\n30\n0\n11\n0.0\n21\n-3800.0\n31\n0\n0\nLINE\n8\nROOMS\n10\n0.0\n20\n-3800.0\n30\n0\n11\n0.0\n21\n0.0\n31\n0\n0\nTEXT\n8\nTEXT\n10\n2475.0\n20\n-1900.0\n30\n0\n40\n200\n1\nLiving room 17.3 m2\n0\nLINE\n8\nROOMS\n10\n4950.0\n20\n0.0\n30\n0\n11\n7850.0\n21\n0.0\n31\n0\n0\nLINE\n8\nROOMS\n10\n7850.0\n20\n0.0\n30\n0\n11\n7850.0\n21\n-3800.0\n31\n0\n0\nLINE\n8\nROOMS\n10\n7850.0\n20\n-3800.0\n30\n0\n11\n7050.0\n21\n-3800.0\n31\n0\n0\nLINE\n8\nROOMS\n10\n7050.0\n20\n-3800.0\n30\n0\n11\n5100.0\n21\n-3800.0\n31\n0\n0\nLINE\n8\nROOMS\n10\n5100.0\n20\n-3800.0\n30\n0\n11\n4950.0\n21\n-3800.0\n31\n0\n0\nLINE\n8\nROOMS\n10\n4950.0\n20\n-3800.0\n30\n0\n11\n4950.0\n21\n0.0\n31\n0\n0\nTEXT\n8\nTEXT\n10\n6400.0\n20\n-1900.0\n30\n0\n40\n200\n1\nDining 10.1 m2\n0\nLINE\n8\nROOMS\n10\n7850.0\n20\n0.0\n30\n0\n11\n9150.0\n21\n0.0\n31\n0\n0\nLINE\n8\nROOMS\n10\n9150.0\n20\n0.0\n30\n0\n11\n9150.0\n21\n-3800.0\n31\n0\n0\nLINE\n8\nROOMS\n10\n9150.0\n20\n-3800.0\n30\n0\n11\n7850.0\n21\n-3800.0\n31\n0\n0\nLINE\n8\nROOMS\n10\n7850.0\n20\n-3800.0\n30\n0\n11\n7850.0\n21\n0.0\n31\n0\n0\nTEXT\n8\nTEXT\n10\n8500.0\n20\n-1900.0\n30\n0\n40\n200\n1\nBalcony 4.1 m2\n0\nLINE\n8\nROOMS\n10\n0.0\n20\n-3800.0\n30\n0\n11\n3050.0\n21\n-3800.0\n31\n0\n0\nLINE\n8\nROOMS\n10\n3050.0\n20\n-3800.0\n30\n0\n11\n3050.0\n21\n-5800.0\n31\n0\n0\nLINE\n8\nROOMS\n10\n3050.0\n20\n-5800.0\n30\n0\n11\n0.0\n21\n-5800.0\n31\n0\n0\nLINE\n8\nROOMS\n10\n0.0\n20\n-5800.0\n30\n0\n11\n0.0\n21\n-3800.0\n31\n0\n0\nTEXT\n8\nTEXT\n10\n1525.0\n20\n-4800.0\n30\n0\n40\n200\n1\nKitchen (open) 5.4 m2\n0\nLINE\n8\nROOMS\n10\n3050.0\n20\n-3800.0\n30\n0\n11\n4050.0\n21\n-3800.0\n31\n0\n0\nLINE\n8\nROOMS\n10\n4050.0\n20\n-3800.0\n30\n0\n11\n4050.0\n21\n-5800.0\n31\n0\n0\nLINE\n8\nROOMS\n10\n4050.0\n20\n-5800.0\n30\n0\n11\n3050.0\n21\n-5800.0\n31\n0\n0\nLINE\n8\nROOMS\n10\n3050.0\n20\n-5800.0\n30\n0\n11\n3050.0\n21\n-3800.0\n31\n0\n0\nTEXT\n8\nTEXT\n10\n3550.0\n20\n-4800.0\n30\n0\n40\n200\n1\nPooja 1.7 m2\n0\nLINE\n8\nROOMS\n10\n5100.0\n20\n-3800.0\n30\n0\n11\n7050.0\n21\n-3800.0\n31\n0\n0\nLINE\n8\nROOMS\n10\n7050.0\n20\n-3800.0\n30\n0\n11\n7050.0\n21\n-5800.0\n31\n0\n0\nLINE\n8\nROOMS\n10\n7050.0\n20\n-5800.0\n30\n0\n11\n5100.0\n21\n-5800.0\n31\n0\n0\nLINE\n8\nROOMS\n10\n5100.0\n20\n-5800.0\n30\n0\n11\n5100.0\n21\n-3800.0\n31\n0\n0\nTEXT\n8\nTEXT\n10\n6075.0\n20\n-4800.0\n30\n0\n40\n200\n1\nUtility 3.4 m2\n0\nLINE\n8\nROOMS\n10\n7050.0\n20\n-3800.0\n30\n0\n11\n7850.0\n21\n-3800.0\n31\n0\n0\nLINE\n8\nROOMS\n10\n7850.0\n20\n-3800.0\n30\n0\n11\n9150.0\n21\n-3800.0\n31\n0\n0\nLINE\n8\nROOMS\n10\n9150.0\n20\n-3800.0\n30\n0\n11\n9150.0\n21\n-5800.0\n31\n0\n0\nLINE\n8\nROOMS\n10\n9150.0\n20\n-5800.0\n30\n0\n11\n7050.0\n21\n-5800.0\n31\n0\n0\nLINE\n8\nROOMS\n10\n7050.0\n20\n-5800.0\n30\n0\n11\n7050.0\n21\n-3800.0\n31\n0\n0\nTEXT\n8\nTEXT\n10\n8100.0\n20\n-4800.0\n30\n0\n40\n200\n1\nCommon bathroom 3.6 m2\n0\nLINE\n8\nROOMS\n10\n4050.0\n20\n-3800.0\n30\n0\n11\n4950.0\n21\n-3800.0\n31\n0\n0\nLINE\n8\nROOMS\n10\n4950.0\n20\n-3800.0\n30\n0\n11\n5100.0\n21\n-3800.0\n31\n0\n0\nLINE\n8\nROOMS\n10\n5100.0\n20\n-3800.0\n30\n0\n11\n5100.0\n21\n-5800.0\n31\n0\n0\nLINE\n8\nROOMS\n10\n5100.0\n20\n-5800.0\n30\n0\n11\n7050.0\n21\n-5800.0\n31\n0\n0\nLINE\n8\nROOMS\n10\n7050.0\n20\n-5800.0\n30\n0\n11\n9150.0\n21\n-5800.0\n31\n0\n0\nLINE\n8\nROOMS\n10\n9150.0\n20\n-5800.0\n30\n0\n11\n9150.0\n21\n-6850.0\n31\n0\n0\nLINE\n8\nROOMS\n10\n9150.0\n20\n-6850.0\n30\n0\n11\n6750.0\n21\n-6850.0\n31\n0\n0\nLINE\n8\nROOMS\n10\n6750.0\n20\n-6850.0\n30\n0\n11\n3600.0\n21\n-6850.0\n31\n0\n0\nLINE\n8\nROOMS\n10\n3600.0\n20\n-6850.0\n30\n0\n11\n0.0\n21\n-6850.0\n31\n0\n0\nLINE\n8\nROOMS\n10\n0.0\n20\n-6850.0\n30\n0\n11\n0.0\n21\n-5800.0\n31\n0\n0\nLINE\n8\nROOMS\n10\n0.0\n20\n-5800.0\n30\n0\n11\n3050.0\n21\n-5800.0\n31\n0\n0\nLINE\n8\nROOMS\n10\n3050.0\n20\n-5800.0\n30\n0\n11\n4050.0\n21\n-5800.0\n31\n0\n0\nLINE\n8\nROOMS\n10\n4050.0\n20\n-5800.0\n30\n0\n11\n4050.0\n21\n-3800.0\n31\n0\n0\nTEXT\n8\nTEXT\n10\n4575.0\n20\n-6051.0\n30\n0\n40\n200\n1\nPassage 10.2 m2\n0\nLINE\n8\nROOMS\n10\n0.0\n20\n-6850.0\n30\n0\n11\n3600.0\n21\n-6850.0\n31\n0\n0\nLINE\n8\nROOMS\n10\n3600.0\n20\n-6850.0\n30\n0\n11\n3600.0\n21\n-9800.0\n31\n0\n0\nLINE\n8\nROOMS\n10\n3600.0\n20\n-9800.0\n30\n0\n11\n2000.0\n21\n-9800.0\n31\n0\n0\nLINE\n8\nROOMS\n10\n2000.0\n20\n-9800.0\n30\n0\n11\n2000.0\n21\n-12200.0\n31\n0\n0\nLINE\n8\nROOMS\n10\n2000.0\n20\n-12200.0\n30\n0\n11\n0.0\n21\n-12200.0\n31\n0\n0\nLINE\n8\nROOMS\n10\n0.0\n20\n-12200.0\n30\n0\n11\n0.0\n21\n-6850.0\n31\n0\n0\nTEXT\n8\nTEXT\n10\n1551.0\n20\n-9158.0\n30\n0\n40\n200\n1\nMaster bedroom 14.0 m2\n0\nLINE\n8\nROOMS\n10\n2000.0\n20\n-9800.0\n30\n0\n11\n3600.0\n21\n-9800.0\n31\n0\n0\nLINE\n8\nROOMS\n10\n3600.0\n20\n-9800.0\n30\n0\n11\n3600.0\n21\n-12200.0\n31\n0\n0\nLINE\n8\nROOMS\n10\n3600.0\n20\n-12200.0\n30\n0\n11\n2000.0\n21\n-12200.0\n31\n0\n0\nLINE\n8\nROOMS\n10\n2000.0\n20\n-12200.0\n30\n0\n11\n2000.0\n21\n-9800.0\n31\n0\n0\nTEXT\n8\nTEXT\n10\n2800.0\n20\n-11000.0\n30\n0\n40\n200\n1\nMaster bathroom 3.3 m2\n0\nLINE\n8\nROOMS\n10\n3600.0\n20\n-6850.0\n30\n0\n11\n6750.0\n21\n-6850.0\n31\n0\n0\nLINE\n8\nROOMS\n10\n6750.0\n20\n-6850.0\n30\n0\n11\n6750.0\n21\n-9800.0\n31\n0\n0\nLINE\n8\nROOMS\n10\n6750.0\n20\n-9800.0\n30\n0\n11\n5350.0\n21\n-9800.0\n31\n0\n0\nLINE\n8\nROOMS\n10\n5350.0\n20\n-9800.0\n30\n0\n11\n5350.0\n21\n-12200.0\n31\n0\n0\nLINE\n8\nROOMS\n10\n5350.0\n20\n-12200.0\n30\n0\n11\n3600.0\n21\n-12200.0\n31\n0\n0\nLINE\n8\nROOMS\n10\n3600.0\n20\n-12200.0\n30\n0\n11\n3600.0\n21\n-9800.0\n31\n0\n0\nLINE\n8\nROOMS\n10\n3600.0\n20\n-9800.0\n30\n0\n11\n3600.0\n21\n-6850.0\n31\n0\n0\nTEXT\n8\nTEXT\n10\n4957.0\n20\n-9158.0\n30\n0\n40\n200\n1\nBedroom 2 12.4 m2\n0\nLINE\n8\nROOMS\n10\n5350.0\n20\n-9800.0\n30\n0\n11\n6750.0\n21\n-9800.0\n31\n0\n0\nLINE\n8\nROOMS\n10\n6750.0\n20\n-9800.0\n30\n0\n11\n6750.0\n21\n-12200.0\n31\n0\n0\nLINE\n8\nROOMS\n10\n6750.0\n20\n-12200.0\n30\n0\n11\n5350.0\n21\n-12200.0\n31\n0\n0\nLINE\n8\nROOMS\n10\n5350.0\n20\n-12200.0\n30\n0\n11\n5350.0\n21\n-9800.0\n31\n0\n0\nTEXT\n8\nTEXT\n10\n6050.0\n20\n-11000.0\n30\n0\n40\n200\n1\nBathroom 2 2.8 m2\n0\nLINE\n8\nROOMS\n10\n6750.0\n20\n-6850.0\n30\n0\n11\n9150.0\n21\n-6850.0\n31\n0\n0\nLINE\n8\nROOMS\n10\n9150.0\n20\n-6850.0\n30\n0\n11\n9150.0\n21\n-12200.0\n31\n0\n0\nLINE\n8\nROOMS\n10\n9150.0\n20\n-12200.0\n30\n0\n11\n6750.0\n21\n-12200.0\n31\n0\n0\nLINE\n8\nROOMS\n10\n6750.0\n20\n-12200.0\n30\n0\n11\n6750.0\n21\n-9800.0\n31\n0\n0\nLINE\n8\nROOMS\n10\n6750.0\n20\n-9800.0\n30\n0\n11\n6750.0\n21\n-6850.0\n31\n0\n0\nTEXT\n8\nTEXT\n10\n7950.0\n20\n-9525.0\n30\n0\n40\n200\n1\nBedroom 3 11.5 m2\n0\nENDSEC\n0\nEOF\n",
+ "findings": [
+  {
+   "basis": "regulation",
+   "element_ids": [
+    "kitchen"
+   ],
+   "message": "Kitchen (open): about 5.4 m² inside the walls, under 5.5 m²; least width about 1,770 mm, under 1,800 mm. Flag for professional review.",
+   "rule_id": "RM-02",
+   "severity": "warning",
+   "source": "TATVA-DOCS/24-AI-DESIGN-INTELLIGENCE/research/06 RM-02: Haryana Building Code 2017 7.4(1), verified"
+  },
+  {
+   "basis": "regulation",
+   "element_ids": [
+    "bath2"
+   ],
+   "message": "Bathroom 2: least width about 1,170 mm, under 1,200 mm. Flag for professional review.",
+   "rule_id": "RM-04",
+   "severity": "warning",
+   "source": "TATVA-DOCS/24-AI-DESIGN-INTELLIGENCE/research/06 RM-04: Haryana Building Code 2017 7.4(1), verified"
+  },
+  {
+   "basis": "regulation",
+   "element_ids": [
+    "bed3"
+   ],
+   "message": "Bedroom 3: least width about 2,170 mm, under 2,400 mm. Flag for professional review.",
+   "rule_id": "RM-01",
+   "severity": "warning",
+   "source": "TATVA-DOCS/24-AI-DESIGN-INTELLIGENCE/research/06 RM-01: Haryana Building Code 2017 7.4(1) and 7.4(2), verified"
+  },
+  {
+   "basis": "regulation",
+   "element_ids": [
+    "door6"
+   ],
+   "message": "Door 800 mm wide, under 900 mm. Flag for professional review.",
+   "rule_id": "PL-DOOR-01",
+   "severity": "warning",
+   "source": "Haryana Building Code 2017 via TATVA-DOCS/24-AI-DESIGN-INTELLIGENCE/01 (verified)"
+  },
+  {
+   "basis": "regulation",
+   "element_ids": [
+    "door10"
+   ],
+   "message": "Door 750 mm wide, under 900 mm. Flag for professional review.",
+   "rule_id": "PL-DOOR-01",
+   "severity": "warning",
+   "source": "Haryana Building Code 2017 via TATVA-DOCS/24-AI-DESIGN-INTELLIGENCE/01 (verified)"
+  },
+  {
+   "basis": "regulation",
+   "element_ids": [
+    "door12"
+   ],
+   "message": "Door 750 mm wide, under 900 mm. Flag for professional review.",
+   "rule_id": "PL-DOOR-01",
+   "severity": "warning",
+   "source": "Haryana Building Code 2017 via TATVA-DOCS/24-AI-DESIGN-INTELLIGENCE/01 (verified)"
+  },
+  {
+   "basis": "geometric",
+   "element_ids": [
+    "w2",
+    "w3",
+    "w4",
+    "w5",
+    "w6",
+    "w7",
+    "w10",
+    "w11",
+    "w12",
+    "w13",
+    "w14",
+    "w15",
+    "w16",
+    "w17",
+    "w18",
+    "w19"
+   ],
+   "message": "16 wall lengths rest on an AI estimate or the wall finder. Confirm them before anything is built.",
+   "rule_id": "PL-MEAS-01",
+   "severity": "info",
+   "source": null
+  }
+ ],
+ "ladder": [
+  {
+   "reached": true,
+   "reason": "Made by the Tatva generator from your brief.",
+   "step": "ai_generated"
+  },
+  {
+   "reached": false,
+   "reason": "Change anything to make this your plan.",
+   "step": "user_edited"
+  },
+  {
+   "reached": true,
+   "reason": "Checks ran on this version with no errors.",
+   "step": "rule_checked"
+  },
+  {
+   "reached": false,
+   "reason": "Some lengths are AI estimates or from the wall finder: confirm or type them.",
+   "step": "geometry_validated"
+  },
+  {
+   "reached": false,
+   "reason": "Needs the plan saved to your Tatva account and a named professional review.",
+   "step": "professionally_reviewed"
+  },
+  {
+   "reached": false,
+   "reason": "Every wall measured on site by a named person.",
+   "step": "site_verified"
+  },
+  {
+   "reached": false,
+   "reason": "Approved for execution by a named person. AI never sets this.",
+   "step": "execution_approved"
+  }
+ ],
+ "quantities": [
+  {
+   "depends_on_state": "estimated",
+   "formula": "Sum of room areas less half of each bounding wall",
+   "id": "carpet",
+   "item": "Carpet area (inside walls, approximate)",
+   "quantity": 99.76,
+   "unit": "m²"
+  },
+  {
+   "depends_on_state": "estimated",
+   "formula": "Width × depth of the drawn walls",
+   "id": "outline",
+   "item": "Outer rectangle of the plan",
+   "quantity": 111.63,
+   "unit": "m²"
+  },
+  {
+   "depends_on_state": "estimated",
+   "formula": "4 walls",
+   "id": "ext_wall",
+   "item": "Outer wall length (centre line)",
+   "quantity": 42.7,
+   "unit": "m"
+  },
+  {
+   "depends_on_state": "estimated",
+   "formula": "16 walls",
+   "id": "int_wall",
+   "item": "Inner wall length (centre line)",
+   "quantity": 60.5,
+   "unit": "m"
+  },
+  {
+   "depends_on_state": "estimated",
+   "formula": "(outer + inner length) × 3000 mm − openings",
+   "id": "masonry",
+   "item": "Wall face area for masonry, net of openings (one face)",
+   "quantity": 273.87,
+   "unit": "m²"
+  },
+  {
+   "depends_on_state": null,
+   "formula": "Count",
+   "id": "doors",
+   "item": "Doors",
+   "quantity": 11,
+   "unit": "nos"
+  },
+  {
+   "depends_on_state": null,
+   "formula": "Count",
+   "id": "windows",
+   "item": "Windows and ventilators",
+   "quantity": 9,
+   "unit": "nos"
+  },
+  {
+   "depends_on_state": "estimated",
+   "formula": "Inside the walls",
+   "id": "floor_living",
+   "item": "Living room: floor (approximate)",
+   "quantity": 17.3,
+   "unit": "m²"
+  },
+  {
+   "depends_on_state": "estimated",
+   "formula": "Inside the walls",
+   "id": "floor_dining",
+   "item": "Dining: floor (approximate)",
+   "quantity": 10.08,
+   "unit": "m²"
+  },
+  {
+   "depends_on_state": "estimated",
+   "formula": "Inside the walls",
+   "id": "floor_balcony",
+   "item": "Balcony: floor (approximate)",
+   "quantity": 4.06,
+   "unit": "m²"
+  },
+  {
+   "depends_on_state": "estimated",
+   "formula": "Inside the walls",
+   "id": "floor_kitchen",
+   "item": "Kitchen (open): floor (approximate)",
+   "quantity": 5.4,
+   "unit": "m²"
+  },
+  {
+   "depends_on_state": "estimated",
+   "formula": "Inside the walls",
+   "id": "floor_pooja",
+   "item": "Pooja: floor (approximate)",
+   "quantity": 1.66,
+   "unit": "m²"
+  },
+  {
+   "depends_on_state": "estimated",
+   "formula": "Inside the walls",
+   "id": "floor_utility",
+   "item": "Utility: floor (approximate)",
+   "quantity": 3.45,
+   "unit": "m²"
+  },
+  {
+   "depends_on_state": "estimated",
+   "formula": "Inside the walls",
+   "id": "floor_bath3",
+   "item": "Common bathroom: floor (approximate)",
+   "quantity": 3.61,
+   "unit": "m²"
+  },
+  {
+   "depends_on_state": "estimated",
+   "formula": "Inside the walls",
+   "id": "floor_passage",
+   "item": "Passage: floor (approximate)",
+   "quantity": 10.18,
+   "unit": "m²"
+  },
+  {
+   "depends_on_state": "estimated",
+   "formula": "Inside the walls",
+   "id": "floor_bed1",
+   "item": "Master bedroom: floor (approximate)",
+   "quantity": 13.97,
+   "unit": "m²"
+  },
+  {
+   "depends_on_state": "estimated",
+   "formula": "Inside the walls",
+   "id": "floor_bath1",
+   "item": "Master bathroom: floor (approximate)",
+   "quantity": 3.29,
+   "unit": "m²"
+  },
+  {
+   "depends_on_state": "estimated",
+   "formula": "Inside the walls",
+   "id": "floor_bed2",
+   "item": "Bedroom 2: floor (approximate)",
+   "quantity": 12.41,
+   "unit": "m²"
+  },
+  {
+   "depends_on_state": "estimated",
+   "formula": "Inside the walls",
+   "id": "floor_bath2",
+   "item": "Bathroom 2: floor (approximate)",
+   "quantity": 2.84,
+   "unit": "m²"
+  },
+  {
+   "depends_on_state": "estimated",
+   "formula": "Inside the walls",
+   "id": "floor_bed3",
+   "item": "Bedroom 3: floor (approximate)",
+   "quantity": 11.5,
+   "unit": "m²"
+  }
+ ],
+ "scene": {
+  "brief": {
+   "bathrooms": 3,
+   "bedrooms": 3,
+   "budget": "unknown",
+   "extras": [
+    "pooja",
+    "utility",
+    "balcony"
+   ],
+   "facing": null,
+   "home": "apartment",
+   "kitchen": "open",
+   "plot_depth_mm": 12200,
+   "plot_width_mm": 9150,
+   "priorities": [],
+   "vastu": false
+  },
+  "facing": null,
+  "name": "3BHK, 9.15 m by 12.2 m (A)",
+  "nodes": [
+   {
+    "id": "n1",
+    "x_mm": 0,
+    "y_mm": 0
+   },
+   {
+    "id": "n2",
+    "x_mm": 9150,
+    "y_mm": 0
+   },
+   {
+    "id": "n3",
+    "x_mm": 0,
+    "y_mm": 3800
+   },
+   {
+    "id": "n4",
+    "x_mm": 9150,
+    "y_mm": 3800
+   },
+   {
+    "id": "n5",
+    "x_mm": 0,
+    "y_mm": 5800
+   },
+   {
+    "id": "n6",
+    "x_mm": 4050,
+    "y_mm": 5800
+   },
+   {
+    "id": "n7",
+    "x_mm": 5100,
+    "y_mm": 5800
+   },
+   {
+    "id": "n8",
+    "x_mm": 9150,
+    "y_mm": 5800
+   },
+   {
+    "id": "n9",
+    "x_mm": 0,
+    "y_mm": 6850
+   },
+   {
+    "id": "n10",
+    "x_mm": 9150,
+    "y_mm": 6850
+   },
+   {
+    "id": "n11",
+    "x_mm": 2000,
+    "y_mm": 9800
+   },
+   {
+    "id": "n12",
+    "x_mm": 3600,
+    "y_mm": 9800
+   },
+   {
+    "id": "n13",
+    "x_mm": 5350,
+    "y_mm": 9800
+   },
+   {
+    "id": "n14",
+    "x_mm": 6750,
+    "y_mm": 9800
+   },
+   {
+    "id": "n15",
+    "x_mm": 0,
+    "y_mm": 12200
+   },
+   {
+    "id": "n16",
+    "x_mm": 9150,
+    "y_mm": 12200
+   },
+   {
+    "id": "n17",
+    "x_mm": 2000,
+    "y_mm": 12200
+   },
+   {
+    "id": "n18",
+    "x_mm": 3050,
+    "y_mm": 3800
+   },
+   {
+    "id": "n19",
+    "x_mm": 3050,
+    "y_mm": 5800
+   },
+   {
+    "id": "n20",
+    "x_mm": 3600,
+    "y_mm": 6850
+   },
+   {
+    "id": "n21",
+    "x_mm": 3600,
+    "y_mm": 12200
+   },
+   {
+    "id": "n22",
+    "x_mm": 4050,
+    "y_mm": 3800
+   },
+   {
+    "id": "n23",
+    "x_mm": 4950,
+    "y_mm": 0
+   },
+   {
+    "id": "n24",
+    "x_mm": 4950,
+    "y_mm": 3800
+   },
+   {
+    "id": "n25",
+    "x_mm": 5100,
+    "y_mm": 3800
+   },
+   {
+    "id": "n26",
+    "x_mm": 5350,
+    "y_mm": 12200
+   },
+   {
+    "id": "n27",
+    "x_mm": 6750,
+    "y_mm": 6850
+   },
+   {
+    "id": "n28",
+    "x_mm": 6750,
+    "y_mm": 12200
+   },
+   {
+    "id": "n29",
+    "x_mm": 7050,
+    "y_mm": 3800
+   },
+   {
+    "id": "n30",
+    "x_mm": 7050,
+    "y_mm": 5800
+   },
+   {
+    "id": "n31",
+    "x_mm": 7850,
+    "y_mm": 0
+   },
+   {
+    "id": "n32",
+    "x_mm": 7850,
+    "y_mm": 3800
+   }
+  ],
+  "openings": [
+   {
+    "height_mm": 2100,
+    "id": "door1",
+    "kind": "door",
+    "offset_mm": 2475,
+    "provenance": {
+     "confidence": 0.5,
+     "note": null,
+     "source": "ai_estimate",
+     "uncertainty_mm": 100
+    },
+    "side": 1,
+    "sill_mm": 0,
+    "swing": "left",
+    "wall_id": "w1",
+    "width_mm": 1000
+   },
+   {
+    "height_mm": 2100,
+    "id": "door2",
+    "kind": "opening",
+    "offset_mm": 4500,
+    "provenance": {
+     "confidence": 0.5,
+     "note": null,
+     "source": "ai_estimate",
+     "uncertainty_mm": 70
+    },
+    "side": -1,
+    "sill_mm": 0,
+    "swing": "none",
+    "wall_id": "w2",
+    "width_mm": 700
+   },
+   {
+    "height_mm": 2100,
+    "id": "door3",
+    "kind": "opening",
+    "offset_mm": 1900,
+    "provenance": {
+     "confidence": 0.5,
+     "note": null,
+     "source": "ai_estimate",
+     "uncertainty_mm": 150
+    },
+    "side": -1,
+    "sill_mm": 0,
+    "swing": "none",
+    "wall_id": "w14",
+    "width_mm": 1500
+   },
+   {
+    "height_mm": 2100,
+    "id": "door4",
+    "kind": "door",
+    "offset_mm": 1900,
+    "provenance": {
+     "confidence": 0.5,
+     "note": null,
+     "source": "ai_estimate",
+     "uncertainty_mm": 150
+    },
+    "side": -1,
+    "sill_mm": 0,
+    "swing": "sliding",
+    "wall_id": "w19",
+    "width_mm": 1500
+   },
+   {
+    "height_mm": 2000,
+    "id": "door5",
+    "kind": "door",
+    "offset_mm": 1525,
+    "provenance": {
+     "confidence": 0.5,
+     "note": null,
+     "source": "ai_estimate",
+     "uncertainty_mm": 75
+    },
+    "side": -1,
+    "sill_mm": 0,
+    "swing": "left",
+    "wall_id": "w3",
+    "width_mm": 750
+   },
+   {
+    "height_mm": 2100,
+    "id": "door6",
+    "kind": "door",
+    "offset_mm": 3550,
+    "provenance": {
+     "confidence": 0.5,
+     "note": null,
+     "source": "ai_estimate",
+     "uncertainty_mm": 80
+    },
+    "side": 1,
+    "sill_mm": 0,
+    "swing": "left",
+    "wall_id": "w2",
+    "width_mm": 800
+   },
+   {
+    "height_mm": 2000,
+    "id": "door7",
+    "kind": "door",
+    "offset_mm": 1000,
+    "provenance": {
+     "confidence": 0.5,
+     "note": null,
+     "source": "ai_estimate",
+     "uncertainty_mm": 75
+    },
+    "side": -1,
+    "sill_mm": 0,
+    "swing": "left",
+    "wall_id": "w15",
+    "width_mm": 750
+   },
+   {
+    "height_mm": 2000,
+    "id": "door8",
+    "kind": "door",
+    "offset_mm": 3000,
+    "provenance": {
+     "confidence": 0.5,
+     "note": null,
+     "source": "ai_estimate",
+     "uncertainty_mm": 75
+    },
+    "side": -1,
+    "sill_mm": 0,
+    "swing": "left",
+    "wall_id": "w4",
+    "width_mm": 750
+   },
+   {
+    "height_mm": 2100,
+    "id": "door9",
+    "kind": "door",
+    "offset_mm": 1800,
+    "provenance": {
+     "confidence": 0.5,
+     "note": null,
+     "source": "ai_estimate",
+     "uncertainty_mm": 90
+    },
+    "side": 1,
+    "sill_mm": 0,
+    "swing": "left",
+    "wall_id": "w5",
+    "width_mm": 900
+   },
+   {
+    "height_mm": 2000,
+    "id": "door10",
+    "kind": "door",
+    "offset_mm": 1200,
+    "provenance": {
+     "confidence": 0.5,
+     "note": null,
+     "source": "ai_estimate",
+     "uncertainty_mm": 75
+    },
+    "side": -1,
+    "sill_mm": 0,
+    "swing": "left",
+    "wall_id": "w10",
+    "width_mm": 750
+   },
+   {
+    "height_mm": 2100,
+    "id": "door11",
+    "kind": "door",
+    "offset_mm": 5175,
+    "provenance": {
+     "confidence": 0.5,
+     "note": null,
+     "source": "ai_estimate",
+     "uncertainty_mm": 90
+    },
+    "side": 1,
+    "sill_mm": 0,
+    "swing": "left",
+    "wall_id": "w5",
+    "width_mm": 900
+   },
+   {
+    "height_mm": 2000,
+    "id": "door12",
+    "kind": "door",
+    "offset_mm": 1200,
+    "provenance": {
+     "confidence": 0.5,
+     "note": null,
+     "source": "ai_estimate",
+     "uncertainty_mm": 75
+    },
+    "side": -1,
+    "sill_mm": 0,
+    "swing": "left",
+    "wall_id": "w16",
+    "width_mm": 750
+   },
+   {
+    "height_mm": 2100,
+    "id": "door13",
+    "kind": "door",
+    "offset_mm": 7950,
+    "provenance": {
+     "confidence": 0.5,
+     "note": null,
+     "source": "ai_estimate",
+     "uncertainty_mm": 90
+    },
+    "side": 1,
+    "sill_mm": 0,
+    "swing": "left",
+    "wall_id": "w5",
+    "width_mm": 900
+   },
+   {
+    "height_mm": 1200,
+    "id": "win14",
+    "kind": "window",
+    "offset_mm": 1900,
+    "provenance": {
+     "confidence": 0.5,
+     "note": null,
+     "source": "ai_estimate",
+     "uncertainty_mm": 200
+    },
+    "side": -1,
+    "sill_mm": 900,
+    "swing": "none",
+    "wall_id": "w9",
+    "width_mm": 2000
+   },
+   {
+    "height_mm": 1200,
+    "id": "win15",
+    "kind": "window",
+    "offset_mm": 6400,
+    "provenance": {
+     "confidence": 0.5,
+     "note": null,
+     "source": "ai_estimate",
+     "uncertainty_mm": 115
+    },
+    "side": 1,
+    "sill_mm": 900,
+    "swing": "none",
+    "wall_id": "w1",
+    "width_mm": 1150
+   },
+   {
+    "height_mm": 1200,
+    "id": "win16",
+    "kind": "window",
+    "offset_mm": 4800,
+    "provenance": {
+     "confidence": 0.5,
+     "note": null,
+     "source": "ai_estimate",
+     "uncertainty_mm": 90
+    },
+    "side": -1,
+    "sill_mm": 1050,
+    "swing": "none",
+    "wall_id": "w9",
+    "width_mm": 900
+   },
+   {
+    "height_mm": 450,
+    "id": "win17",
+    "kind": "window",
+    "offset_mm": 4800,
+    "provenance": {
+     "confidence": 0.5,
+     "note": null,
+     "source": "ai_estimate",
+     "uncertainty_mm": 60
+    },
+    "side": 1,
+    "sill_mm": 1800,
+    "swing": "none",
+    "wall_id": "w20",
+    "width_mm": 600
+   },
+   {
+    "height_mm": 1200,
+    "id": "win18",
+    "kind": "window",
+    "offset_mm": 9525,
+    "provenance": {
+     "confidence": 0.5,
+     "note": null,
+     "source": "ai_estimate",
+     "uncertainty_mm": 165
+    },
+    "side": -1,
+    "sill_mm": 900,
+    "swing": "none",
+    "wall_id": "w9",
+    "width_mm": 1650
+   },
+   {
+    "height_mm": 450,
+    "id": "win19",
+    "kind": "window",
+    "offset_mm": 2800,
+    "provenance": {
+     "confidence": 0.5,
+     "note": null,
+     "source": "ai_estimate",
+     "uncertainty_mm": 60
+    },
+    "side": -1,
+    "sill_mm": 1800,
+    "swing": "none",
+    "wall_id": "w8",
+    "width_mm": 600
+   },
+   {
+    "height_mm": 1200,
+    "id": "win20",
+    "kind": "window",
+    "offset_mm": 4475,
+    "provenance": {
+     "confidence": 0.5,
+     "note": null,
+     "source": "ai_estimate",
+     "uncertainty_mm": 145
+    },
+    "side": -1,
+    "sill_mm": 900,
+    "swing": "none",
+    "wall_id": "w8",
+    "width_mm": 1450
+   },
+   {
+    "height_mm": 450,
+    "id": "win21",
+    "kind": "window",
+    "offset_mm": 6050,
+    "provenance": {
+     "confidence": 0.5,
+     "note": null,
+     "source": "ai_estimate",
+     "uncertainty_mm": 60
+    },
+    "side": -1,
+    "sill_mm": 1800,
+    "swing": "none",
+    "wall_id": "w8",
+    "width_mm": 600
+   },
+   {
+    "height_mm": 1200,
+    "id": "win22",
+    "kind": "window",
+    "offset_mm": 9525,
+    "provenance": {
+     "confidence": 0.5,
+     "note": null,
+     "source": "ai_estimate",
+     "uncertainty_mm": 135
+    },
+    "side": 1,
+    "sill_mm": 900,
+    "swing": "none",
+    "wall_id": "w20",
+    "width_mm": 1350
+   }
+  ],
+  "origin": {
+   "edited": false,
+   "kind": "generated",
+   "seed": 1,
+   "variant": "A"
+  },
+  "plot": {
+   "depth": {
+    "provenance": {
+     "confidence": null,
+     "note": null,
+     "source": "user",
+     "uncertainty_mm": 244
+    },
+    "value_mm": 12200
+   },
+   "width": {
+    "provenance": {
+     "confidence": null,
+     "note": null,
+     "source": "user",
+     "uncertainty_mm": 183
+    },
+    "value_mm": 9150
+   }
+  },
+  "reviews": [],
+  "rooms": [
+   {
+    "anchor": {
+     "x_mm": 2475,
+     "y_mm": 1900
+    },
+    "id": "living",
+    "name": "Living room",
+    "type": "living"
+   },
+   {
+    "anchor": {
+     "x_mm": 6400,
+     "y_mm": 1900
+    },
+    "id": "dining",
+    "name": "Dining",
+    "type": "dining"
+   },
+   {
+    "anchor": {
+     "x_mm": 8500,
+     "y_mm": 1900
+    },
+    "id": "balcony",
+    "name": "Balcony",
+    "type": "balcony"
+   },
+   {
+    "anchor": {
+     "x_mm": 1525,
+     "y_mm": 4800
+    },
+    "id": "kitchen",
+    "name": "Kitchen (open)",
+    "type": "kitchen"
+   },
+   {
+    "anchor": {
+     "x_mm": 3550,
+     "y_mm": 4800
+    },
+    "id": "pooja",
+    "name": "Pooja",
+    "type": "pooja"
+   },
+   {
+    "anchor": {
+     "x_mm": 6075,
+     "y_mm": 4800
+    },
+    "id": "utility",
+    "name": "Utility",
+    "type": "utility"
+   },
+   {
+    "anchor": {
+     "x_mm": 8100,
+     "y_mm": 4800
+    },
+    "id": "bath3",
+    "name": "Common bathroom",
+    "type": "bathroom"
+   },
+   {
+    "anchor": {
+     "x_mm": 4575,
+     "y_mm": 4800
+    },
+    "id": "passage",
+    "name": "Passage",
+    "type": "other"
+   },
+   {
+    "anchor": {
+     "x_mm": 1000,
+     "y_mm": 9525
+    },
+    "id": "bed1",
+    "name": "Master bedroom",
+    "type": "master_bedroom"
+   },
+   {
+    "anchor": {
+     "x_mm": 2800,
+     "y_mm": 11000
+    },
+    "id": "bath1",
+    "name": "Master bathroom",
+    "type": "bathroom"
+   },
+   {
+    "anchor": {
+     "x_mm": 4475,
+     "y_mm": 9525
+    },
+    "id": "bed2",
+    "name": "Bedroom 2",
+    "type": "bedroom"
+   },
+   {
+    "anchor": {
+     "x_mm": 6050,
+     "y_mm": 11000
+    },
+    "id": "bath2",
+    "name": "Bathroom 2",
+    "type": "bathroom"
+   },
+   {
+    "anchor": {
+     "x_mm": 7950,
+     "y_mm": 9525
+    },
+    "id": "bed3",
+    "name": "Bedroom 3",
+    "type": "bedroom"
+   }
+  ],
+  "schema": "plan-1",
+  "style": {
+   "floor": "tile-vitrified-ivory",
+   "wall": "paint-ivory"
+  },
+  "underlay": null,
+  "units": "mm",
+  "wall_height": {
+   "provenance": {
+    "confidence": null,
+    "note": null,
+    "source": "user",
+    "uncertainty_mm": 60
+   },
+   "value_mm": 3000
+  },
+  "walls": [
+   {
+    "a": "n1",
+    "b": "n2",
+    "id": "w1",
+    "kind": "exterior",
+    "length": {
+     "confidence": null,
+     "note": null,
+     "source": "user",
+     "uncertainty_mm": 183
+    },
+    "thickness_mm": 230
+   },
+   {
+    "a": "n3",
+    "b": "n4",
+    "id": "w2",
+    "kind": "interior",
+    "length": {
+     "confidence": 0.5,
+     "note": null,
+     "source": "ai_estimate",
+     "uncertainty_mm": 915
+    },
+    "thickness_mm": 115
+   },
+   {
+    "a": "n5",
+    "b": "n6",
+    "id": "w3",
+    "kind": "interior",
+    "length": {
+     "confidence": 0.5,
+     "note": null,
+     "source": "ai_estimate",
+     "uncertainty_mm": 405
+    },
+    "thickness_mm": 115
+   },
+   {
+    "a": "n7",
+    "b": "n8",
+    "id": "w4",
+    "kind": "interior",
+    "length": {
+     "confidence": 0.5,
+     "note": null,
+     "source": "ai_estimate",
+     "uncertainty_mm": 405
+    },
+    "thickness_mm": 115
+   },
+   {
+    "a": "n9",
+    "b": "n10",
+    "id": "w5",
+    "kind": "interior",
+    "length": {
+     "confidence": 0.5,
+     "note": null,
+     "source": "ai_estimate",
+     "uncertainty_mm": 915
+    },
+    "thickness_mm": 115
+   },
+   {
+    "a": "n11",
+    "b": "n12",
+    "id": "w6",
+    "kind": "interior",
+    "length": {
+     "confidence": 0.5,
+     "note": null,
+     "source": "ai_estimate",
+     "uncertainty_mm": 160
+    },
+    "thickness_mm": 115
+   },
+   {
+    "a": "n13",
+    "b": "n14",
+    "id": "w7",
+    "kind": "interior",
+    "length": {
+     "confidence": 0.5,
+     "note": null,
+     "source": "ai_estimate",
+     "uncertainty_mm": 140
+    },
+    "thickness_mm": 115
+   },
+   {
+    "a": "n15",
+    "b": "n16",
+    "id": "w8",
+    "kind": "exterior",
+    "length": {
+     "confidence": null,
+     "note": null,
+     "source": "user",
+     "uncertainty_mm": 183
+    },
+    "thickness_mm": 230
+   },
+   {
+    "a": "n1",
+    "b": "n15",
+    "id": "w9",
+    "kind": "exterior",
+    "length": {
+     "confidence": null,
+     "note": null,
+     "source": "user",
+     "uncertainty_mm": 244
+    },
+    "thickness_mm": 230
+   },
+   {
+    "a": "n11",
+    "b": "n17",
+    "id": "w10",
+    "kind": "interior",
+    "length": {
+     "confidence": 0.5,
+     "note": null,
+     "source": "ai_estimate",
+     "uncertainty_mm": 240
+    },
+    "thickness_mm": 115
+   },
+   {
+    "a": "n18",
+    "b": "n19",
+    "id": "w11",
+    "kind": "interior",
+    "length": {
+     "confidence": 0.5,
+     "note": null,
+     "source": "ai_estimate",
+     "uncertainty_mm": 200
+    },
+    "thickness_mm": 115
+   },
+   {
+    "a": "n20",
+    "b": "n21",
+    "id": "w12",
+    "kind": "interior",
+    "length": {
+     "confidence": 0.5,
+     "note": null,
+     "source": "ai_estimate",
+     "uncertainty_mm": 535
+    },
+    "thickness_mm": 115
+   },
+   {
+    "a": "n22",
+    "b": "n6",
+    "id": "w13",
+    "kind": "interior",
+    "length": {
+     "confidence": 0.5,
+     "note": null,
+     "source": "ai_estimate",
+     "uncertainty_mm": 200
+    },
+    "thickness_mm": 115
+   },
+   {
+    "a": "n23",
+    "b": "n24",
+    "id": "w14",
+    "kind": "interior",
+    "length": {
+     "confidence": 0.5,
+     "note": null,
+     "source": "ai_estimate",
+     "uncertainty_mm": 380
+    },
+    "thickness_mm": 115
+   },
+   {
+    "a": "n25",
+    "b": "n7",
+    "id": "w15",
+    "kind": "interior",
+    "length": {
+     "confidence": 0.5,
+     "note": null,
+     "source": "ai_estimate",
+     "uncertainty_mm": 200
+    },
+    "thickness_mm": 115
+   },
+   {
+    "a": "n13",
+    "b": "n26",
+    "id": "w16",
+    "kind": "interior",
+    "length": {
+     "confidence": 0.5,
+     "note": null,
+     "source": "ai_estimate",
+     "uncertainty_mm": 240
+    },
+    "thickness_mm": 115
+   },
+   {
+    "a": "n27",
+    "b": "n28",
+    "id": "w17",
+    "kind": "interior",
+    "length": {
+     "confidence": 0.5,
+     "note": null,
+     "source": "ai_estimate",
+     "uncertainty_mm": 535
+    },
+    "thickness_mm": 115
+   },
+   {
+    "a": "n29",
+    "b": "n30",
+    "id": "w18",
+    "kind": "interior",
+    "length": {
+     "confidence": 0.5,
+     "note": null,
+     "source": "ai_estimate",
+     "uncertainty_mm": 200
+    },
+    "thickness_mm": 115
+   },
+   {
+    "a": "n31",
+    "b": "n32",
+    "id": "w19",
+    "kind": "interior",
+    "length": {
+     "confidence": 0.5,
+     "note": null,
+     "source": "ai_estimate",
+     "uncertainty_mm": 380
+    },
+    "thickness_mm": 115
+   },
+   {
+    "a": "n2",
+    "b": "n16",
+    "id": "w20",
+    "kind": "exterior",
+    "length": {
+     "confidence": null,
+     "note": null,
+     "source": "user",
+     "uncertainty_mm": 244
+    },
+    "thickness_mm": 230
+   }
+  ]
+ },
+ "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"-1500 -1500 12150 16600\" width=\"1215\" height=\"1660\" font-family=\"Helvetica, Arial, sans-serif\"><rect x=\"-1500\" y=\"-1500\" width=\"12150\" height=\"16600\" fill=\"#FCFAF7\"/><polygon points=\"0,0 4950,0 4950,3800 4050,3800 3050,3800 0,3800\" fill=\"#F3EEE4\" stroke=\"none\"/><polygon points=\"4950,0 7850,0 7850,3800 7050,3800 5100,3800 4950,3800\" fill=\"#F3EEE4\" stroke=\"none\"/><polygon points=\"7850,0 9150,0 9150,3800 7850,3800\" fill=\"#F3EEE4\" stroke=\"none\"/><polygon points=\"0,3800 3050,3800 3050,5800 0,5800\" fill=\"#F3EEE4\" stroke=\"none\"/><polygon points=\"3050,3800 4050,3800 4050,5800 3050,5800\" fill=\"#F3EEE4\" stroke=\"none\"/><polygon points=\"5100,3800 7050,3800 7050,5800 5100,5800\" fill=\"#F3EEE4\" stroke=\"none\"/><polygon points=\"7050,3800 7850,3800 9150,3800 9150,5800 7050,5800\" fill=\"#F3EEE4\" stroke=\"none\"/><polygon points=\"4050,3800 4950,3800 5100,3800 5100,5800 7050,5800 9150,5800 9150,6850 6750,6850 3600,6850 0,6850 0,5800 3050,5800 4050,5800\" fill=\"#F3EEE4\" stroke=\"none\"/><polygon points=\"0,6850 3600,6850 3600,9800 2000,9800 2000,12200 0,12200\" fill=\"#F3EEE4\" stroke=\"none\"/><polygon points=\"2000,9800 3600,9800 3600,12200 2000,12200\" fill=\"#F3EEE4\" stroke=\"none\"/><polygon points=\"3600,6850 6750,6850 6750,9800 5350,9800 5350,12200 3600,12200 3600,9800\" fill=\"#F3EEE4\" stroke=\"none\"/><polygon points=\"5350,9800 6750,9800 6750,12200 5350,12200\" fill=\"#F3EEE4\" stroke=\"none\"/><polygon points=\"6750,6850 9150,6850 9150,12200 6750,12200 6750,9800\" fill=\"#F3EEE4\" stroke=\"none\"/><polygon points=\"-115,115 1975,115 1975,-115 -115,-115\" fill=\"#2B2A27\"/><polygon points=\"2975,115 5825,115 5825,-115 2975,-115\" fill=\"#2B2A27\"/><polygon points=\"6975,115 9265,115 9265,-115 6975,-115\" fill=\"#2B2A27\"/><polygon points=\"-57.5,3857.5 3150,3857.5 3150,3742.5 -57.5,3742.5\" fill=\"#2B2A27\"/><polygon points=\"3950,3857.5 4150,3857.5 4150,3742.5 3950,3742.5\" fill=\"#2B2A27\"/><polygon points=\"4850,3857.5 9207.5,3857.5 9207.5,3742.5 4850,3742.5\" fill=\"#2B2A27\"/><polygon points=\"-57.5,5857.5 1150,5857.5 1150,5742.5 -57.5,5742.5\" fill=\"#2B2A27\"/><polygon points=\"1900,5857.5 4107.5,5857.5 4107.5,5742.5 1900,5742.5\" fill=\"#2B2A27\"/><polygon points=\"5042.5,5857.5 7725,5857.5 7725,5742.5 5042.5,5742.5\" fill=\"#2B2A27\"/><polygon points=\"8475,5857.5 9207.5,5857.5 9207.5,5742.5 8475,5742.5\" fill=\"#2B2A27\"/><polygon points=\"-57.5,6907.5 1350,6907.5 1350,6792.5 -57.5,6792.5\" fill=\"#2B2A27\"/><polygon points=\"2250,6907.5 4725,6907.5 4725,6792.5 2250,6792.5\" fill=\"#2B2A27\"/><polygon points=\"5625,6907.5 7500,6907.5 7500,6792.5 5625,6792.5\" fill=\"#2B2A27\"/><polygon points=\"8400,6907.5 9207.5,6907.5 9207.5,6792.5 8400,6792.5\" fill=\"#2B2A27\"/><polygon points=\"1942.5,9857.5 3657.5,9857.5 3657.5,9742.5 1942.5,9742.5\" fill=\"#2B2A27\"/><polygon points=\"5292.5,9857.5 6807.5,9857.5 6807.5,9742.5 5292.5,9742.5\" fill=\"#2B2A27\"/><polygon points=\"-115,12315 2500,12315 2500,12085 -115,12085\" fill=\"#2B2A27\"/><polygon points=\"3100,12315 3750,12315 3750,12085 3100,12085\" fill=\"#2B2A27\"/><polygon points=\"5200,12315 5750,12315 5750,12085 5200,12085\" fill=\"#2B2A27\"/><polygon points=\"6350,12315 9265,12315 9265,12085 6350,12085\" fill=\"#2B2A27\"/><polygon points=\"-115,-115 -115,900 115,900 115,-115\" fill=\"#2B2A27\"/><polygon points=\"-115,2900 -115,4350 115,4350 115,2900\" fill=\"#2B2A27\"/><polygon points=\"-115,5250 -115,8700 115,8700 115,5250\" fill=\"#2B2A27\"/><polygon points=\"-115,10350 -115,12315 115,12315 115,10350\" fill=\"#2B2A27\"/><polygon points=\"1942.5,9742.5 1942.5,10625 2057.5,10625 2057.5,9742.5\" fill=\"#2B2A27\"/><polygon points=\"1942.5,11375 1942.5,12257.5 2057.5,12257.5 2057.5,11375\" fill=\"#2B2A27\"/><polygon points=\"2992.5,3742.5 2992.5,5857.5 3107.5,5857.5 3107.5,3742.5\" fill=\"#2B2A27\"/><polygon points=\"3542.5,6792.5 3542.5,12257.5 3657.5,12257.5 3657.5,6792.5\" fill=\"#2B2A27\"/><polygon points=\"3992.5,3742.5 3992.5,5857.5 4107.5,5857.5 4107.5,3742.5\" fill=\"#2B2A27\"/><polygon points=\"4892.5,-57.5 4892.5,1150 5007.5,1150 5007.5,-57.5\" fill=\"#2B2A27\"/><polygon points=\"4892.5,2650 4892.5,3857.5 5007.5,3857.5 5007.5,2650\" fill=\"#2B2A27\"/><polygon points=\"5042.5,3742.5 5042.5,4425 5157.5,4425 5157.5,3742.5\" fill=\"#2B2A27\"/><polygon points=\"5042.5,5175 5042.5,5857.5 5157.5,5857.5 5157.5,5175\" fill=\"#2B2A27\"/><polygon points=\"5292.5,9742.5 5292.5,10625 5407.5,10625 5407.5,9742.5\" fill=\"#2B2A27\"/><polygon points=\"5292.5,11375 5292.5,12257.5 5407.5,12257.5 5407.5,11375\" fill=\"#2B2A27\"/><polygon points=\"6692.5,6792.5 6692.5,12257.5 6807.5,12257.5 6807.5,6792.5\" fill=\"#2B2A27\"/><polygon points=\"6992.5,3742.5 6992.5,5857.5 7107.5,5857.5 7107.5,3742.5\" fill=\"#2B2A27\"/><polygon points=\"7792.5,-57.5 7792.5,1150 7907.5,1150 7907.5,-57.5\" fill=\"#2B2A27\"/><polygon points=\"7792.5,2650 7792.5,3857.5 7907.5,3857.5 7907.5,2650\" fill=\"#2B2A27\"/><polygon points=\"9035,-115 9035,4500 9265,4500 9265,-115\" fill=\"#2B2A27\"/><polygon points=\"9035,5100 9035,8850 9265,8850 9265,5100\" fill=\"#2B2A27\"/><polygon points=\"9035,10200 9035,12315 9265,12315 9265,10200\" fill=\"#2B2A27\"/><line x1=\"1975\" y1=\"0\" x2=\"1975\" y2=\"1000\" stroke=\"#7D5D2E\" stroke-width=\"30\"/><path d=\"M 1975 1000 A 1000 1000 0 0 1 2975 0\" fill=\"none\" stroke=\"#7D5D2E\" stroke-width=\"15\" stroke-dasharray=\"60 40\"/><line x1=\"4150\" y1=\"3800\" x2=\"4850\" y2=\"3800\" stroke=\"#7D5D2E\" stroke-width=\"20\" stroke-dasharray=\"80 60\"/><line x1=\"4950\" y1=\"1150\" x2=\"4950\" y2=\"2650\" stroke=\"#7D5D2E\" stroke-width=\"20\" stroke-dasharray=\"80 60\"/><line x1=\"7850\" y1=\"1150\" x2=\"7850\" y2=\"2650\" stroke=\"#7D5D2E\" stroke-width=\"20\" stroke-dasharray=\"80 60\"/><line x1=\"1150\" y1=\"5800\" x2=\"1150\" y2=\"5050\" stroke=\"#7D5D2E\" stroke-width=\"30\"/><path d=\"M 1150 5050 A 750 750 0 0 0 1900 5800\" fill=\"none\" stroke=\"#7D5D2E\" stroke-width=\"15\" stroke-dasharray=\"60 40\"/><line x1=\"3150\" y1=\"3800\" x2=\"3150\" y2=\"4600\" stroke=\"#7D5D2E\" stroke-width=\"30\"/><path d=\"M 3150 4600 A 800 800 0 0 1 3950 3800\" fill=\"none\" stroke=\"#7D5D2E\" stroke-width=\"15\" stroke-dasharray=\"60 40\"/><line x1=\"5100\" y1=\"4425\" x2=\"5850\" y2=\"4425\" stroke=\"#7D5D2E\" stroke-width=\"30\"/><path d=\"M 5850 4425 A 750 750 0 0 0 5100 5175\" fill=\"none\" stroke=\"#7D5D2E\" stroke-width=\"15\" stroke-dasharray=\"60 40\"/><line x1=\"7725\" y1=\"5800\" x2=\"7725\" y2=\"5050\" stroke=\"#7D5D2E\" stroke-width=\"30\"/><path d=\"M 7725 5050 A 750 750 0 0 0 8475 5800\" fill=\"none\" stroke=\"#7D5D2E\" stroke-width=\"15\" stroke-dasharray=\"60 40\"/><line x1=\"1350\" y1=\"6850\" x2=\"1350\" y2=\"7750\" stroke=\"#7D5D2E\" stroke-width=\"30\"/><path d=\"M 1350 7750 A 900 900 0 0 1 2250 6850\" fill=\"none\" stroke=\"#7D5D2E\" stroke-width=\"15\" stroke-dasharray=\"60 40\"/><line x1=\"2000\" y1=\"10625\" x2=\"2750\" y2=\"10625\" stroke=\"#7D5D2E\" stroke-width=\"30\"/><path d=\"M 2750 10625 A 750 750 0 0 0 2000 11375\" fill=\"none\" stroke=\"#7D5D2E\" stroke-width=\"15\" stroke-dasharray=\"60 40\"/><line x1=\"4725\" y1=\"6850\" x2=\"4725\" y2=\"7750\" stroke=\"#7D5D2E\" stroke-width=\"30\"/><path d=\"M 4725 7750 A 900 900 0 0 1 5625 6850\" fill=\"none\" stroke=\"#7D5D2E\" stroke-width=\"15\" stroke-dasharray=\"60 40\"/><line x1=\"5350\" y1=\"10625\" x2=\"6100\" y2=\"10625\" stroke=\"#7D5D2E\" stroke-width=\"30\"/><path d=\"M 6100 10625 A 750 750 0 0 0 5350 11375\" fill=\"none\" stroke=\"#7D5D2E\" stroke-width=\"15\" stroke-dasharray=\"60 40\"/><line x1=\"7500\" y1=\"6850\" x2=\"7500\" y2=\"7750\" stroke=\"#7D5D2E\" stroke-width=\"30\"/><path d=\"M 7500 7750 A 900 900 0 0 1 8400 6850\" fill=\"none\" stroke=\"#7D5D2E\" stroke-width=\"15\" stroke-dasharray=\"60 40\"/><line x1=\"0\" y1=\"900\" x2=\"0\" y2=\"2900\" stroke=\"#4E7FA3\" stroke-width=\"80\"/><line x1=\"5825\" y1=\"0\" x2=\"6975\" y2=\"0\" stroke=\"#4E7FA3\" stroke-width=\"80\"/><line x1=\"0\" y1=\"4350\" x2=\"0\" y2=\"5250\" stroke=\"#4E7FA3\" stroke-width=\"80\"/><line x1=\"9150\" y1=\"4500\" x2=\"9150\" y2=\"5100\" stroke=\"#4E7FA3\" stroke-width=\"80\"/><line x1=\"0\" y1=\"8700\" x2=\"0\" y2=\"10350\" stroke=\"#4E7FA3\" stroke-width=\"80\"/><line x1=\"2500\" y1=\"12200\" x2=\"3100\" y2=\"12200\" stroke=\"#4E7FA3\" stroke-width=\"80\"/><line x1=\"3750\" y1=\"12200\" x2=\"5200\" y2=\"12200\" stroke=\"#4E7FA3\" stroke-width=\"80\"/><line x1=\"5750\" y1=\"12200\" x2=\"6350\" y2=\"12200\" stroke=\"#4E7FA3\" stroke-width=\"80\"/><line x1=\"9150\" y1=\"8850\" x2=\"9150\" y2=\"10200\" stroke=\"#4E7FA3\" stroke-width=\"80\"/><text x=\"2475\" y=\"1780\" font-size=\"260\" text-anchor=\"middle\" fill=\"#1E1D1A\">Living room</text><text x=\"2475\" y=\"2120\" font-size=\"200\" text-anchor=\"middle\" fill=\"#5C5A54\">17.3 m²</text><text x=\"6400\" y=\"1780\" font-size=\"260\" text-anchor=\"middle\" fill=\"#1E1D1A\">Dining</text><text x=\"6400\" y=\"2120\" font-size=\"200\" text-anchor=\"middle\" fill=\"#5C5A54\">10.1 m²</text><text x=\"8500\" y=\"1780\" font-size=\"260\" text-anchor=\"middle\" fill=\"#1E1D1A\">Balcony</text><text x=\"8500\" y=\"2120\" font-size=\"200\" text-anchor=\"middle\" fill=\"#5C5A54\">4.1 m²</text><text x=\"1525\" y=\"4680\" font-size=\"260\" text-anchor=\"middle\" fill=\"#1E1D1A\">Kitchen (open)</text><text x=\"1525\" y=\"5020\" font-size=\"200\" text-anchor=\"middle\" fill=\"#5C5A54\">5.4 m²</text><text x=\"3550\" y=\"4680\" font-size=\"260\" text-anchor=\"middle\" fill=\"#1E1D1A\">Pooja</text><text x=\"3550\" y=\"5020\" font-size=\"200\" text-anchor=\"middle\" fill=\"#5C5A54\">1.7 m²</text><text x=\"6075\" y=\"4680\" font-size=\"260\" text-anchor=\"middle\" fill=\"#1E1D1A\">Utility</text><text x=\"6075\" y=\"5020\" font-size=\"200\" text-anchor=\"middle\" fill=\"#5C5A54\">3.4 m²</text><text x=\"8100\" y=\"4680\" font-size=\"260\" text-anchor=\"middle\" fill=\"#1E1D1A\">Common bathroom</text><text x=\"8100\" y=\"5020\" font-size=\"200\" text-anchor=\"middle\" fill=\"#5C5A54\">3.6 m²</text><text x=\"4575\" y=\"5931\" font-size=\"260\" text-anchor=\"middle\" fill=\"#1E1D1A\">Passage</text><text x=\"4575\" y=\"6271\" font-size=\"200\" text-anchor=\"middle\" fill=\"#5C5A54\">10.2 m²</text><text x=\"1551\" y=\"9038\" font-size=\"260\" text-anchor=\"middle\" fill=\"#1E1D1A\">Master bedroom</text><text x=\"1551\" y=\"9378\" font-size=\"200\" text-anchor=\"middle\" fill=\"#5C5A54\">14.0 m²</text><text x=\"2800\" y=\"10880\" font-size=\"260\" text-anchor=\"middle\" fill=\"#1E1D1A\">Master bathroom</text><text x=\"2800\" y=\"11220\" font-size=\"200\" text-anchor=\"middle\" fill=\"#5C5A54\">3.3 m²</text><text x=\"4957\" y=\"9038\" font-size=\"260\" text-anchor=\"middle\" fill=\"#1E1D1A\">Bedroom 2</text><text x=\"4957\" y=\"9378\" font-size=\"200\" text-anchor=\"middle\" fill=\"#5C5A54\">12.4 m²</text><text x=\"6050\" y=\"10880\" font-size=\"260\" text-anchor=\"middle\" fill=\"#1E1D1A\">Bathroom 2</text><text x=\"6050\" y=\"11220\" font-size=\"200\" text-anchor=\"middle\" fill=\"#5C5A54\">2.8 m²</text><text x=\"7950\" y=\"9405\" font-size=\"260\" text-anchor=\"middle\" fill=\"#1E1D1A\">Bedroom 3</text><text x=\"7950\" y=\"9745\" font-size=\"200\" text-anchor=\"middle\" fill=\"#5C5A54\">11.5 m²</text><line x1=\"0\" y1=\"-700\" x2=\"9150\" y2=\"-700\" stroke=\"#5C5A54\" stroke-width=\"15\"/><text x=\"4575\" y=\"-800\" font-size=\"220\" text-anchor=\"middle\" fill=\"#5C5A54\">9,150 mm</text><line x1=\"-700\" y1=\"0\" x2=\"-700\" y2=\"12200\" stroke=\"#5C5A54\" stroke-width=\"15\"/><text x=\"-800\" y=\"6100\" font-size=\"220\" text-anchor=\"middle\" fill=\"#5C5A54\" transform=\"rotate(-90 -800 6100)\">12,200 mm</text><text x=\"-1200\" y=\"14300\" font-size=\"320\" fill=\"#1E1D1A\">3BHK, 9.15 m by 12.2 m (A)</text><text x=\"-1200\" y=\"14700\" font-size=\"200\" fill=\"#5C5A54\">Orientation not given. Status: Rule checked. Lengths in mm. Concept drawing: not for construction until professionally reviewed and site verified. Made in Tatva Plan Studio.</text></svg>",
+ "wall_boxes": [
+  {
+   "angle": 0,
+   "cx": 930,
+   "cy": 0,
+   "cz": 1500,
+   "height": 3000,
+   "kind": "wall",
+   "length": 2090,
+   "thickness": 230,
+   "wall_id": "w1"
+  },
+  {
+   "angle": 0,
+   "cx": 2475,
+   "cy": 0,
+   "cz": 2550,
+   "height": 900,
+   "kind": "lintel",
+   "length": 1000,
+   "thickness": 230,
+   "wall_id": "w1"
+  },
+  {
+   "angle": 0,
+   "cx": 4400,
+   "cy": 0,
+   "cz": 1500,
+   "height": 3000,
+   "kind": "wall",
+   "length": 2850,
+   "thickness": 230,
+   "wall_id": "w1"
+  },
+  {
+   "angle": 0,
+   "cx": 6400,
+   "cy": 0,
+   "cz": 450,
+   "height": 900,
+   "kind": "sill",
+   "length": 1150,
+   "thickness": 230,
+   "wall_id": "w1"
+  },
+  {
+   "angle": 0,
+   "cx": 6400,
+   "cy": 0,
+   "cz": 2550,
+   "height": 900,
+   "kind": "lintel",
+   "length": 1150,
+   "thickness": 230,
+   "wall_id": "w1"
+  },
+  {
+   "angle": 0,
+   "cx": 6400,
+   "cy": 0,
+   "cz": 1500,
+   "height": 1200,
+   "kind": "glass",
+   "length": 1150,
+   "thickness": 20,
+   "wall_id": "w1"
+  },
+  {
+   "angle": 0,
+   "cx": 8120,
+   "cy": 0,
+   "cz": 1500,
+   "height": 3000,
+   "kind": "wall",
+   "length": 2290,
+   "thickness": 230,
+   "wall_id": "w1"
+  },
+  {
+   "angle": 0,
+   "cx": 1546.25,
+   "cy": 3800,
+   "cz": 1500,
+   "height": 3000,
+   "kind": "wall",
+   "length": 3207.5,
+   "thickness": 115,
+   "wall_id": "w2"
+  },
+  {
+   "angle": 0,
+   "cx": 3550,
+   "cy": 3800,
+   "cz": 2550,
+   "height": 900,
+   "kind": "lintel",
+   "length": 800,
+   "thickness": 115,
+   "wall_id": "w2"
+  },
+  {
+   "angle": 0,
+   "cx": 4050,
+   "cy": 3800,
+   "cz": 1500,
+   "height": 3000,
+   "kind": "wall",
+   "length": 200,
+   "thickness": 115,
+   "wall_id": "w2"
+  },
+  {
+   "angle": 0,
+   "cx": 4500,
+   "cy": 3800,
+   "cz": 2550,
+   "height": 900,
+   "kind": "lintel",
+   "length": 700,
+   "thickness": 115,
+   "wall_id": "w2"
+  },
+  {
+   "angle": 0,
+   "cx": 7028.75,
+   "cy": 3800,
+   "cz": 1500,
+   "height": 3000,
+   "kind": "wall",
+   "length": 4357.5,
+   "thickness": 115,
+   "wall_id": "w2"
+  },
+  {
+   "angle": 0,
+   "cx": 546.25,
+   "cy": 5800,
+   "cz": 1500,
+   "height": 3000,
+   "kind": "wall",
+   "length": 1207.5,
+   "thickness": 115,
+   "wall_id": "w3"
+  },
+  {
+   "angle": 0,
+   "cx": 1525,
+   "cy": 5800,
+   "cz": 2500,
+   "height": 1000,
+   "kind": "lintel",
+   "length": 750,
+   "thickness": 115,
+   "wall_id": "w3"
+  },
+  {
+   "angle": 0,
+   "cx": 3003.75,
+   "cy": 5800,
+   "cz": 1500,
+   "height": 3000,
+   "kind": "wall",
+   "length": 2207.5,
+   "thickness": 115,
+   "wall_id": "w3"
+  },
+  {
+   "angle": 0,
+   "cx": 6383.75,
+   "cy": 5800,
+   "cz": 1500,
+   "height": 3000,
+   "kind": "wall",
+   "length": 2682.5,
+   "thickness": 115,
+   "wall_id": "w4"
+  },
+  {
+   "angle": 0,
+   "cx": 8100,
+   "cy": 5800,
+   "cz": 2500,
+   "height": 1000,
+   "kind": "lintel",
+   "length": 750,
+   "thickness": 115,
+   "wall_id": "w4"
+  },
+  {
+   "angle": 0,
+   "cx": 8841.25,
+   "cy": 5800,
+   "cz": 1500,
+   "height": 3000,
+   "kind": "wall",
+   "length": 732.5,
+   "thickness": 115,
+   "wall_id": "w4"
+  },
+  {
+   "angle": 0,
+   "cx": 646.25,
+   "cy": 6850,
+   "cz": 1500,
+   "height": 3000,
+   "kind": "wall",
+   "length": 1407.5,
+   "thickness": 115,
+   "wall_id": "w5"
+  },
+  {
+   "angle": 0,
+   "cx": 1800,
+   "cy": 6850,
+   "cz": 2550,
+   "height": 900,
+   "kind": "lintel",
+   "length": 900,
+   "thickness": 115,
+   "wall_id": "w5"
+  },
+  {
+   "angle": 0,
+   "cx": 3487.5,
+   "cy": 6850,
+   "cz": 1500,
+   "height": 3000,
+   "kind": "wall",
+   "length": 2475,
+   "thickness": 115,
+   "wall_id": "w5"
+  },
+  {
+   "angle": 0,
+   "cx": 5175,
+   "cy": 6850,
+   "cz": 2550,
+   "height": 900,
+   "kind": "lintel",
+   "length": 900,
+   "thickness": 115,
+   "wall_id": "w5"
+  },
+  {
+   "angle": 0,
+   "cx": 6562.5,
+   "cy": 6850,
+   "cz": 1500,
+   "height": 3000,
+   "kind": "wall",
+   "length": 1875,
+   "thickness": 115,
+   "wall_id": "w5"
+  },
+  {
+   "angle": 0,
+   "cx": 7950,
+   "cy": 6850,
+   "cz": 2550,
+   "height": 900,
+   "kind": "lintel",
+   "length": 900,
+   "thickness": 115,
+   "wall_id": "w5"
+  },
+  {
+   "angle": 0,
+   "cx": 8803.75,
+   "cy": 6850,
+   "cz": 1500,
+   "height": 3000,
+   "kind": "wall",
+   "length": 807.5,
+   "thickness": 115,
+   "wall_id": "w5"
+  },
+  {
+   "angle": 0,
+   "cx": 2800,
+   "cy": 9800,
+   "cz": 1500,
+   "height": 3000,
+   "kind": "wall",
+   "length": 1715,
+   "thickness": 115,
+   "wall_id": "w6"
+  },
+  {
+   "angle": 0,
+   "cx": 6050,
+   "cy": 9800,
+   "cz": 1500,
+   "height": 3000,
+   "kind": "wall",
+   "length": 1515,
+   "thickness": 115,
+   "wall_id": "w7"
+  },
+  {
+   "angle": 0,
+   "cx": 1192.5,
+   "cy": 12200,
+   "cz": 1500,
+   "height": 3000,
+   "kind": "wall",
+   "length": 2615,
+   "thickness": 230,
+   "wall_id": "w8"
+  },
+  {
+   "angle": 0,
+   "cx": 2800,
+   "cy": 12200,
+   "cz": 900,
+   "height": 1800,
+   "kind": "sill",
+   "length": 600,
+   "thickness": 230,
+   "wall_id": "w8"
+  },
+  {
+   "angle": 0,
+   "cx": 2800,
+   "cy": 12200,
+   "cz": 2625,
+   "height": 750,
+   "kind": "lintel",
+   "length": 600,
+   "thickness": 230,
+   "wall_id": "w8"
+  },
+  {
+   "angle": 0,
+   "cx": 2800,
+   "cy": 12200,
+   "cz": 2025,
+   "height": 450,
+   "kind": "glass",
+   "length": 600,
+   "thickness": 20,
+   "wall_id": "w8"
+  },
+  {
+   "angle": 0,
+   "cx": 3425,
+   "cy": 12200,
+   "cz": 1500,
+   "height": 3000,
+   "kind": "wall",
+   "length": 650,
+   "thickness": 230,
+   "wall_id": "w8"
+  },
+  {
+   "angle": 0,
+   "cx": 4475,
+   "cy": 12200,
+   "cz": 450,
+   "height": 900,
+   "kind": "sill",
+   "length": 1450,
+   "thickness": 230,
+   "wall_id": "w8"
+  },
+  {
+   "angle": 0,
+   "cx": 4475,
+   "cy": 12200,
+   "cz": 2550,
+   "height": 900,
+   "kind": "lintel",
+   "length": 1450,
+   "thickness": 230,
+   "wall_id": "w8"
+  },
+  {
+   "angle": 0,
+   "cx": 4475,
+   "cy": 12200,
+   "cz": 1500,
+   "height": 1200,
+   "kind": "glass",
+   "length": 1450,
+   "thickness": 20,
+   "wall_id": "w8"
+  },
+  {
+   "angle": 0,
+   "cx": 5475,
+   "cy": 12200,
+   "cz": 1500,
+   "height": 3000,
+   "kind": "wall",
+   "length": 550,
+   "thickness": 230,
+   "wall_id": "w8"
+  },
+  {
+   "angle": 0,
+   "cx": 6050,
+   "cy": 12200,
+   "cz": 900,
+   "height": 1800,
+   "kind": "sill",
+   "length": 600,
+   "thickness": 230,
+   "wall_id": "w8"
+  },
+  {
+   "angle": 0,
+   "cx": 6050,
+   "cy": 12200,
+   "cz": 2625,
+   "height": 750,
+   "kind": "lintel",
+   "length": 600,
+   "thickness": 230,
+   "wall_id": "w8"
+  },
+  {
+   "angle": 0,
+   "cx": 6050,
+   "cy": 12200,
+   "cz": 2025,
+   "height": 450,
+   "kind": "glass",
+   "length": 600,
+   "thickness": 20,
+   "wall_id": "w8"
+  },
+  {
+   "angle": 0,
+   "cx": 7807.5,
+   "cy": 12200,
+   "cz": 1500,
+   "height": 3000,
+   "kind": "wall",
+   "length": 2915,
+   "thickness": 230,
+   "wall_id": "w8"
+  },
+  {
+   "angle": 1.5707963267948966,
+   "cx": 0,
+   "cy": 392.5,
+   "cz": 1500,
+   "height": 3000,
+   "kind": "wall",
+   "length": 1015,
+   "thickness": 230,
+   "wall_id": "w9"
+  },
+  {
+   "angle": 1.5707963267948966,
+   "cx": 0,
+   "cy": 1900,
+   "cz": 450,
+   "height": 900,
+   "kind": "sill",
+   "length": 2000,
+   "thickness": 230,
+   "wall_id": "w9"
+  },
+  {
+   "angle": 1.5707963267948966,
+   "cx": 0,
+   "cy": 1900,
+   "cz": 2550,
+   "height": 900,
+   "kind": "lintel",
+   "length": 2000,
+   "thickness": 230,
+   "wall_id": "w9"
+  },
+  {
+   "angle": 1.5707963267948966,
+   "cx": 0,
+   "cy": 1900,
+   "cz": 1500,
+   "height": 1200,
+   "kind": "glass",
+   "length": 2000,
+   "thickness": 20,
+   "wall_id": "w9"
+  },
+  {
+   "angle": 1.5707963267948966,
+   "cx": 0,
+   "cy": 3625,
+   "cz": 1500,
+   "height": 3000,
+   "kind": "wall",
+   "length": 1450,
+   "thickness": 230,
+   "wall_id": "w9"
+  },
+  {
+   "angle": 1.5707963267948966,
+   "cx": 0,
+   "cy": 4800,
+   "cz": 525,
+   "height": 1050,
+   "kind": "sill",
+   "length": 900,
+   "thickness": 230,
+   "wall_id": "w9"
+  },
+  {
+   "angle": 1.5707963267948966,
+   "cx": 0,
+   "cy": 4800,
+   "cz": 2625,
+   "height": 750,
+   "kind": "lintel",
+   "length": 900,
+   "thickness": 230,
+   "wall_id": "w9"
+  },
+  {
+   "angle": 1.5707963267948966,
+   "cx": 0,
+   "cy": 4800,
+   "cz": 1650,
+   "height": 1200,
+   "kind": "glass",
+   "length": 900,
+   "thickness": 20,
+   "wall_id": "w9"
+  },
+  {
+   "angle": 1.5707963267948966,
+   "cx": 0,
+   "cy": 6975,
+   "cz": 1500,
+   "height": 3000,
+   "kind": "wall",
+   "length": 3450,
+   "thickness": 230,
+   "wall_id": "w9"
+  },
+  {
+   "angle": 1.5707963267948966,
+   "cx": 0,
+   "cy": 9525,
+   "cz": 450,
+   "height": 900,
+   "kind": "sill",
+   "length": 1650,
+   "thickness": 230,
+   "wall_id": "w9"
+  },
+  {
+   "angle": 1.5707963267948966,
+   "cx": 0,
+   "cy": 9525,
+   "cz": 2550,
+   "height": 900,
+   "kind": "lintel",
+   "length": 1650,
+   "thickness": 230,
+   "wall_id": "w9"
+  },
+  {
+   "angle": 1.5707963267948966,
+   "cx": 0,
+   "cy": 9525,
+   "cz": 1500,
+   "height": 1200,
+   "kind": "glass",
+   "length": 1650,
+   "thickness": 20,
+   "wall_id": "w9"
+  },
+  {
+   "angle": 1.5707963267948966,
+   "cx": 0,
+   "cy": 11332.5,
+   "cz": 1500,
+   "height": 3000,
+   "kind": "wall",
+   "length": 1965,
+   "thickness": 230,
+   "wall_id": "w9"
+  },
+  {
+   "angle": 1.5707963267948966,
+   "cx": 2000,
+   "cy": 10183.75,
+   "cz": 1500,
+   "height": 3000,
+   "kind": "wall",
+   "length": 882.5,
+   "thickness": 115,
+   "wall_id": "w10"
+  },
+  {
+   "angle": 1.5707963267948966,
+   "cx": 2000,
+   "cy": 11000,
+   "cz": 2500,
+   "height": 1000,
+   "kind": "lintel",
+   "length": 750,
+   "thickness": 115,
+   "wall_id": "w10"
+  },
+  {
+   "angle": 1.5707963267948966,
+   "cx": 2000,
+   "cy": 11816.25,
+   "cz": 1500,
+   "height": 3000,
+   "kind": "wall",
+   "length": 882.5,
+   "thickness": 115,
+   "wall_id": "w10"
+  },
+  {
+   "angle": 1.5707963267948966,
+   "cx": 3050,
+   "cy": 4800,
+   "cz": 1500,
+   "height": 3000,
+   "kind": "wall",
+   "length": 2115,
+   "thickness": 115,
+   "wall_id": "w11"
+  },
+  {
+   "angle": 1.5707963267948966,
+   "cx": 3600,
+   "cy": 9525,
+   "cz": 1500,
+   "height": 3000,
+   "kind": "wall",
+   "length": 5465,
+   "thickness": 115,
+   "wall_id": "w12"
+  },
+  {
+   "angle": 1.5707963267948966,
+   "cx": 4050,
+   "cy": 4800,
+   "cz": 1500,
+   "height": 3000,
+   "kind": "wall",
+   "length": 2115,
+   "thickness": 115,
+   "wall_id": "w13"
+  },
+  {
+   "angle": 1.5707963267948966,
+   "cx": 4950,
+   "cy": 546.25,
+   "cz": 1500,
+   "height": 3000,
+   "kind": "wall",
+   "length": 1207.5,
+   "thickness": 115,
+   "wall_id": "w14"
+  },
+  {
+   "angle": 1.5707963267948966,
+   "cx": 4950,
+   "cy": 1900,
+   "cz": 2550,
+   "height": 900,
+   "kind": "lintel",
+   "length": 1500,
+   "thickness": 115,
+   "wall_id": "w14"
+  },
+  {
+   "angle": 1.5707963267948966,
+   "cx": 4950,
+   "cy": 3253.75,
+   "cz": 1500,
+   "height": 3000,
+   "kind": "wall",
+   "length": 1207.5,
+   "thickness": 115,
+   "wall_id": "w14"
+  },
+  {
+   "angle": 1.5707963267948966,
+   "cx": 5100,
+   "cy": 4083.75,
+   "cz": 1500,
+   "height": 3000,
+   "kind": "wall",
+   "length": 682.5,
+   "thickness": 115,
+   "wall_id": "w15"
+  },
+  {
+   "angle": 1.5707963267948966,
+   "cx": 5100,
+   "cy": 4800,
+   "cz": 2500,
+   "height": 1000,
+   "kind": "lintel",
+   "length": 750,
+   "thickness": 115,
+   "wall_id": "w15"
+  },
+  {
+   "angle": 1.5707963267948966,
+   "cx": 5100,
+   "cy": 5516.25,
+   "cz": 1500,
+   "height": 3000,
+   "kind": "wall",
+   "length": 682.5,
+   "thickness": 115,
+   "wall_id": "w15"
+  },
+  {
+   "angle": 1.5707963267948966,
+   "cx": 5350,
+   "cy": 10183.75,
+   "cz": 1500,
+   "height": 3000,
+   "kind": "wall",
+   "length": 882.5,
+   "thickness": 115,
+   "wall_id": "w16"
+  },
+  {
+   "angle": 1.5707963267948966,
+   "cx": 5350,
+   "cy": 11000,
+   "cz": 2500,
+   "height": 1000,
+   "kind": "lintel",
+   "length": 750,
+   "thickness": 115,
+   "wall_id": "w16"
+  },
+  {
+   "angle": 1.5707963267948966,
+   "cx": 5350,
+   "cy": 11816.25,
+   "cz": 1500,
+   "height": 3000,
+   "kind": "wall",
+   "length": 882.5,
+   "thickness": 115,
+   "wall_id": "w16"
+  },
+  {
+   "angle": 1.5707963267948966,
+   "cx": 6750,
+   "cy": 9525,
+   "cz": 1500,
+   "height": 3000,
+   "kind": "wall",
+   "length": 5465,
+   "thickness": 115,
+   "wall_id": "w17"
+  },
+  {
+   "angle": 1.5707963267948966,
+   "cx": 7050,
+   "cy": 4800,
+   "cz": 1500,
+   "height": 3000,
+   "kind": "wall",
+   "length": 2115,
+   "thickness": 115,
+   "wall_id": "w18"
+  },
+  {
+   "angle": 1.5707963267948966,
+   "cx": 7850,
+   "cy": 546.25,
+   "cz": 1500,
+   "height": 3000,
+   "kind": "wall",
+   "length": 1207.5,
+   "thickness": 115,
+   "wall_id": "w19"
+  },
+  {
+   "angle": 1.5707963267948966,
+   "cx": 7850,
+   "cy": 1900,
+   "cz": 2550,
+   "height": 900,
+   "kind": "lintel",
+   "length": 1500,
+   "thickness": 115,
+   "wall_id": "w19"
+  },
+  {
+   "angle": 1.5707963267948966,
+   "cx": 7850,
+   "cy": 3253.75,
+   "cz": 1500,
+   "height": 3000,
+   "kind": "wall",
+   "length": 1207.5,
+   "thickness": 115,
+   "wall_id": "w19"
+  },
+  {
+   "angle": 1.5707963267948966,
+   "cx": 9150,
+   "cy": 2192.5,
+   "cz": 1500,
+   "height": 3000,
+   "kind": "wall",
+   "length": 4615,
+   "thickness": 230,
+   "wall_id": "w20"
+  },
+  {
+   "angle": 1.5707963267948966,
+   "cx": 9150,
+   "cy": 4800,
+   "cz": 900,
+   "height": 1800,
+   "kind": "sill",
+   "length": 600,
+   "thickness": 230,
+   "wall_id": "w20"
+  },
+  {
+   "angle": 1.5707963267948966,
+   "cx": 9150,
+   "cy": 4800,
+   "cz": 2625,
+   "height": 750,
+   "kind": "lintel",
+   "length": 600,
+   "thickness": 230,
+   "wall_id": "w20"
+  },
+  {
+   "angle": 1.5707963267948966,
+   "cx": 9150,
+   "cy": 4800,
+   "cz": 2025,
+   "height": 450,
+   "kind": "glass",
+   "length": 600,
+   "thickness": 20,
+   "wall_id": "w20"
+  },
+  {
+   "angle": 1.5707963267948966,
+   "cx": 9150,
+   "cy": 6975,
+   "cz": 1500,
+   "height": 3000,
+   "kind": "wall",
+   "length": 3750,
+   "thickness": 230,
+   "wall_id": "w20"
+  },
+  {
+   "angle": 1.5707963267948966,
+   "cx": 9150,
+   "cy": 9525,
+   "cz": 450,
+   "height": 900,
+   "kind": "sill",
+   "length": 1350,
+   "thickness": 230,
+   "wall_id": "w20"
+  },
+  {
+   "angle": 1.5707963267948966,
+   "cx": 9150,
+   "cy": 9525,
+   "cz": 2550,
+   "height": 900,
+   "kind": "lintel",
+   "length": 1350,
+   "thickness": 230,
+   "wall_id": "w20"
+  },
+  {
+   "angle": 1.5707963267948966,
+   "cx": 9150,
+   "cy": 9525,
+   "cz": 1500,
+   "height": 1200,
+   "kind": "glass",
+   "length": 1350,
+   "thickness": 20,
+   "wall_id": "w20"
+  },
+  {
+   "angle": 1.5707963267948966,
+   "cx": 9150,
+   "cy": 11257.5,
+   "cz": 1500,
+   "height": 3000,
+   "kind": "wall",
+   "length": 2115,
+   "thickness": 230,
+   "wall_id": "w20"
+  }
+ ]
+}

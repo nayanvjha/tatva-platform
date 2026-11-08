@@ -1,8 +1,26 @@
-import { createBlankPlan, DEFAULT_BRIEF, generatePlans } from '@tatva/design';
+import type { PlanScene } from '@tatva/contracts';
+import {
+  analysePlan,
+  applyPlanCommand,
+  createBlankPlan,
+  selectionFromIds,
+  validatePlan,
+  DEFAULT_BRIEF,
+  downgradePlan,
+  generatePlans,
+} from '@tatva/design';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { PlanThumb } from './BriefWizard';
+import { roomLabel } from './a11y/names';
+import { planOutline } from './a11y/outline';
+import { PlanOutline } from './PlanOutline';
 import { area, len, safeFileName } from './format';
+import { Inspector } from './Inspector';
+import { SHORTCUTS } from './shortcuts';
+import { ShortcutSheet } from './ShortcutSheet';
+import { AnnotationLayer } from './canvas/AnnotationLayer';
+import { LayersPanel } from './LayersPanel';
 import {
   addVersion,
   deletePlan,
@@ -10,6 +28,7 @@ import {
   listVersions,
   loadPlan,
   MAX_VERSIONS,
+  readPlanFile,
   savePlan,
 } from './store';
 
@@ -57,6 +76,102 @@ describe('plan store (on this device)', () => {
   });
 });
 
+describe('plan-2 on this device (DS-006)', () => {
+  const room = () =>
+    applyPlanCommand(createBlankPlan('Flat 12B'), {
+      type: 'add_rect_room',
+      x_mm: 0,
+      y_mm: 0,
+      w_mm: 4_000,
+      h_mm: 3_000,
+      name: 'Bedroom',
+      room_type: 'bedroom',
+    });
+
+  it('loads a plan-1 draft saved before plan-2 as plan-2, and saves plan-2', () => {
+    const v1 = downgradePlan(room())!;
+    expect(v1.schema).toBe('plan-1');
+    window.localStorage.setItem('tatva.plans.plan.v1.old', JSON.stringify(v1));
+    window.localStorage.setItem(
+      'tatva.plans.versions.v1.old',
+      JSON.stringify([{ id: 'v1', label: 'Before', at: '2026-11-01T10:00:00.000Z', scene: v1 }]),
+    );
+    const loaded = loadPlan('old')!;
+    expect(loaded.schema).toBe('plan-2');
+    expect(downgradePlan(loaded)).toEqual(v1);
+    expect(listVersions('old')[0]!.scene.schema).toBe('plan-2');
+    expect(savePlan('old', loaded).ok).toBe(true);
+    const stored = JSON.parse(window.localStorage.getItem('tatva.plans.plan.v1.old')!) as {
+      schema: string;
+    };
+    expect(stored.schema).toBe('plan-2');
+  });
+
+  it('keeps furniture and annotations through an edit and a save', () => {
+    const base = room();
+    const plan: PlanScene = {
+      ...base,
+      furniture: [
+        {
+          id: 'f1',
+          level_id: 'l1',
+          item: { kind: 'demo_template', ref: 'bed-q', variant_ref: null, label: 'Queen bed' },
+          category: 'bed',
+          x_mm: 2_000,
+          y_mm: 1_500,
+          rotation_deg: 0,
+          size: {
+            width_mm: 1_600,
+            depth_mm: 2_000,
+            height_mm: 500,
+            source: 'demo_template',
+            note: null,
+          },
+          elevation_mm: 0,
+          front_access: 'none',
+          floor_layer: false,
+          layer_id: null,
+          locked: false,
+        },
+      ],
+      annotations: [
+        {
+          id: 'a1',
+          level_id: 'l1',
+          kind: 'room_note',
+          at: { x_mm: 1_000, y_mm: 1_000 },
+          text: 'Window seat',
+          target_id: base.rooms[0]!.id,
+          rotation_deg: 0,
+          size: 'small',
+          layer_id: null,
+        },
+      ],
+    };
+    const edited = applyPlanCommand(plan, { type: 'set_name', name: 'Flat 12B, v2' });
+    expect(edited.furniture).toEqual(plan.furniture);
+    expect(edited.annotations).toEqual(plan.annotations);
+    expect(savePlan('p5', edited).ok).toBe(true);
+    expect(loadPlan('p5')!.furniture).toEqual(plan.furniture);
+  });
+
+  it('imports plan-1 and plan-2 files and refuses a newer schema', () => {
+    const v1 = downgradePlan(room())!;
+    const a = readPlanFile(JSON.parse(JSON.stringify(v1)));
+    expect(a.ok && a.scene.schema).toBe('plan-2');
+    const b = readPlanFile(JSON.parse(JSON.stringify(room())));
+    expect(b.ok).toBe(true);
+    const newer = readPlanFile({ ...room(), schema: 'plan-3' });
+    expect(newer).toEqual({
+      ok: false,
+      reason: 'This plan file was made by a newer version of Tatva.',
+    });
+    const junk = readPlanFile({ hello: 'world' });
+    expect(junk.ok).toBe(false);
+    if (!junk.ok) expect(junk.reason).toMatch(/not a Tatva plan file/);
+  });
+});
+
 describe('formatting', () => {
   it('shows millimetres or feet and inches', () => {
     expect(len(3_600, 'metric')).toBe('3,600 mm');
@@ -75,5 +190,180 @@ describe('plan thumbnail', () => {
     );
     expect(html).toContain('aria-label="Layout A"');
     expect((html.match(/<polygon/g) ?? []).length).toBe(res.variants[0]!.scene.rooms.length);
+  });
+});
+
+describe('multi-select inspector (DS-028)', () => {
+  it('summarises the selection and offers the group actions and a common wall editor', () => {
+    let plan = applyPlanCommand(createBlankPlan('Multi'), {
+      type: 'add_rect_room',
+      x_mm: 0,
+      y_mm: 0,
+      w_mm: 4_000,
+      h_mm: 3_000,
+      name: 'Bedroom',
+      room_type: 'bedroom',
+    });
+    plan = applyPlanCommand(plan, {
+      type: 'add_opening',
+      opening: {
+        wall_id: 'w1',
+        kind: 'door',
+        offset_mm: 1_500,
+        width_mm: 900,
+        height_mm: 2_100,
+        sill_mm: 0,
+        swing: 'left',
+        side: 1,
+      },
+    });
+    const analysis = analysePlan(plan);
+    const render = (ids: string[]) =>
+      renderToStaticMarkup(
+        <Inspector
+          plan={plan}
+          analysis={analysis}
+          selection={selectionFromIds(plan, ids)}
+          findings={validatePlan(plan, analysis)}
+          units="metric"
+          run={() => {}}
+          onSelect={() => {}}
+        />,
+      );
+    const mixed = render(['w1', 'w2', 'w3', plan.openings[0]!.id]);
+    expect(mixed).toContain('4 selected');
+    expect(mixed).toContain('3 walls, 1 door');
+    for (const label of ['Rotate left', 'Rotate right', 'Duplicate', 'Delete all'])
+      expect(mixed).toContain(label);
+    expect(mixed).not.toContain('Thickness');
+    const walls = render(['w1', 'w2']);
+    expect(walls).toContain('Thickness');
+    expect(walls).toContain('Outer wall');
+    // One item keeps the PS-1 panel.
+    expect(render(['w1'])).toContain('Length (moves the far end)');
+  });
+});
+
+describe('shortcut sheet (DS-029)', () => {
+  it('lists every shortcut in the registry, by group', () => {
+    const html = renderToStaticMarkup(<ShortcutSheet open onClose={() => {}} />);
+    for (const s of SHORTCUTS) expect(html).toContain(`data-shortcut="${s.id}"`);
+    for (const g of ['Tools', 'Edit', 'Selection', 'View']) expect(html).toContain(`>${g}</h3>`);
+    expect(html).toMatch(/(Ctrl|Cmd) \+ Shift \+ Z or (Ctrl|Cmd) \+ Y/);
+  });
+});
+
+describe('notes render as text (DS-029)', () => {
+  it('markup in a note is escaped, never parsed', () => {
+    const p = applyPlanCommand(createBlankPlan('Notes'), {
+      type: 'add_annotation',
+      text: '<script>alert(1)</script><img src=x onerror=alert(2)>',
+      at: { x_mm: 0, y_mm: 0 },
+    });
+    const html = renderToStaticMarkup(
+      <svg>
+        <AnnotationLayer
+          plan={p}
+          analysis={analysePlan(p)}
+          units="metric"
+          fontMm={200}
+          selectedDims={new Set()}
+          selectedNotes={new Set()}
+          roomSizes={{ all: false, rooms: {} }}
+        />
+      </svg>,
+    );
+    expect(html).toContain(
+      '&lt;script&gt;alert(1)&lt;/script&gt;&lt;img src=x onerror=alert(2)&gt;',
+    );
+    expect(html).not.toContain('<script');
+    expect(html).not.toContain('<img');
+  });
+});
+
+describe('layers panel (DS-029)', () => {
+  it('lists the eight layers with Shown and Unlocked toggle buttons', () => {
+    const html = renderToStaticMarkup(<LayersPanel plan={createBlankPlan('L')} run={() => {}} />);
+    for (const k of [
+      'walls',
+      'openings',
+      'rooms',
+      'furniture',
+      'stairs',
+      'annotations',
+      'dimensions',
+      'underlay',
+    ])
+      expect(html).toContain(`data-layer="${k}"`);
+    expect(html.match(/aria-pressed="true"/g)).toHaveLength(8);
+    expect(html).toContain('Shown');
+    expect(html).toContain('Unlocked');
+    expect(html).toContain('No furniture yet');
+  });
+});
+
+describe('plan as a list (DS-030)', () => {
+  const threeBhk = () => {
+    const res = generatePlans({ ...DEFAULT_BRIEF, bedrooms: 3 });
+    if (!res.ok) throw new Error('no plan');
+    return res.variants[0]!.scene;
+  };
+
+  it('lists every room of a generated 3BHK with size, area in both units, openings and links', () => {
+    const plan = threeBhk();
+    const an = analysePlan(plan);
+    const data = planOutline(plan, an, validatePlan(plan, an), 'ai_generated');
+    expect(data.rooms).toHaveLength(plan.rooms.length);
+    expect(data.rooms.filter((r) => r.type === 'Bedroom' || /bedroom/i.test(r.type)).length).toBe(
+      3,
+    );
+    for (const r of data.rooms) {
+      expect(r.size).toMatch(/mm by .* mm \(\d+ ft \d+ in by \d+ ft \d+ in\)$/);
+      expect(r.area).toMatch(/m² \(\d+ sq ft\)$/);
+    }
+    // Every door joins two rooms, and both rooms list each other.
+    const linked = data.rooms.filter((r) => r.opensInto.length > 0);
+    expect(linked.length).toBeGreaterThan(plan.rooms.length / 2);
+    for (const r of linked)
+      for (const o of r.opensInto)
+        expect(data.rooms.find((x) => x.id === o.id)?.opensInto.map((x) => x.id)).toContain(r.id);
+    expect(data.totals.rooms).toBe(an.rooms.filter((r) => r.polygon).length);
+    expect(data.totals.doors).toBe(plan.openings.filter((o) => o.kind === 'door').length);
+
+    const html = renderToStaticMarkup(
+      <PlanOutline
+        plan={plan}
+        analysis={an}
+        findings={validatePlan(plan, an)}
+        status="ai_generated"
+        headingId="h"
+        onSelect={() => {}}
+      />,
+    );
+    for (const r of plan.rooms) expect(html).toContain(`>${r.name}</button>`);
+    expect(html).toContain('Status: AI generated.');
+  });
+
+  it('shows markup in a room name as text, in the list and in the canvas name', () => {
+    const plan = applyPlanCommand(threeBhk(), {
+      type: 'update_room',
+      id: threeBhk().rooms[0]!.id,
+      name: '<b onclick="x()">Hall</b>',
+    });
+    const an = analysePlan(plan);
+    const html = renderToStaticMarkup(
+      <PlanOutline
+        plan={plan}
+        analysis={an}
+        findings={[]}
+        status="user_edited"
+        headingId="h"
+        onSelect={() => {}}
+      />,
+    );
+    expect(html).toContain('&lt;b onclick=&quot;x()&quot;&gt;Hall&lt;/b&gt;');
+    expect(html).not.toContain('<b onclick');
+    const g = an.rooms.find((r) => r.room.id === plan.rooms[0]!.id)!;
+    expect(roomLabel(an, g, 'metric').startsWith('<b onclick="x()">Hall</b>, ')).toBe(true);
   });
 });

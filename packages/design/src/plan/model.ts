@@ -1,9 +1,16 @@
 import {
+  type Facing,
   type MeasurementState,
   PLAN_SCHEMA,
+  type PlanLayer,
+  PlanLayerSystemKey,
   type PlanLength,
+  type PlanLevel,
+  type PlanNorthSource,
   type PlanScene,
   type PlanSource,
+  type PlanUnderlay,
+  type PlanWall,
   type Provenance,
 } from '@tatva/contracts';
 
@@ -50,16 +57,145 @@ export function defaultPlanUncertainty(source: PlanSource, valueMm: number): num
 export const UNSCALED_TRACED_NOTE = 'Traced on an image with no scale';
 export const UNSCALED_CHECKED_NOTE = 'Checked on an image with no scale';
 
-/** True when the plan has an image under it whose scale is not set. */
-export function isUnscaled(plan: Pick<PlanScene, 'underlay'>): boolean {
-  return plan.underlay !== null && plan.underlay.calibrated !== true;
+// ---------------------------------------------------------------------------------------------
+// Levels (DS-006). A plan-2 has one or more levels; every node and room names one, a wall's level
+// is its nodes' level and an opening's level is its wall's. Engine functions that read geometry
+// take a level id and default to the lowest level, so a single-level plan behaves as plan-1 did.
+
+/** The id, name and system layers that `upgradePlan` and `createBlankPlan` write (D-DS-016). */
+export const DEFAULT_LEVEL_ID = 'l1';
+export const DEFAULT_LEVEL_NAME = 'Ground floor';
+export const SYSTEM_LAYER_NAME: Record<PlanLayerSystemKey, string> = {
+  walls: 'Walls',
+  openings: 'Doors and windows',
+  rooms: 'Rooms',
+  stairs: 'Stairs',
+  furniture: 'Furniture',
+  annotations: 'Notes',
+  dimensions: 'Dimensions',
+  underlay: 'Plan image',
+};
+
+/** `base` if it is free, else `base-2`, `base-3` and so on. */
+export function freePlanId(used: ReadonlySet<string>, base: string): string {
+  if (!used.has(base)) return base;
+  let i = 2;
+  while (used.has(`${base}-${i}`)) i++;
+  return `${base}-${i}`;
+}
+
+/** The eight system layers (ids `ly-walls` and so on), visible and unlocked. */
+export function systemLayers(used: ReadonlySet<string> = new Set()): PlanLayer[] {
+  return PlanLayerSystemKey.options.map((key) => ({
+    id: freePlanId(used, `ly-${key}`),
+    name: SYSTEM_LAYER_NAME[key],
+    kind: 'system',
+    system_key: key,
+    visible: true,
+    locked: false,
+  }));
+}
+
+/** The level a single-level plan is on: the ground floor at the datum. */
+export function groundLevel(id: string, underlay: PlanUnderlay | null): PlanLevel {
+  return {
+    id,
+    name: DEFAULT_LEVEL_NAME,
+    order: 0,
+    elevation: { value_mm: 0, provenance: null },
+    wall_height: null,
+    slab_mm: null,
+    underlay,
+  };
+}
+
+/** The level with the lowest `order`. */
+export function defaultLevel(plan: Pick<PlanScene, 'levels'>): PlanLevel {
+  let best = plan.levels[0]!;
+  for (const l of plan.levels) if (l.order < best.order) best = l;
+  return best;
+}
+
+/** The level with this id, or the lowest level when `levelId` is not given. Throws on a missing id. */
+export function planLevel(plan: Pick<PlanScene, 'levels'>, levelId?: string | null): PlanLevel {
+  if (levelId === undefined || levelId === null) return defaultLevel(plan);
+  const level = plan.levels.find((l) => l.id === levelId);
+  if (!level) throw new Error(`No level ${levelId}.`);
+  return level;
+}
+
+/** The level a wall is on (its first node's level), or null for a wall with a missing node. */
+export function wallLevelId(plan: Pick<PlanScene, 'nodes'>, wall: PlanWall): string | null {
+  return plan.nodes.find((n) => n.id === wall.a)?.level_id ?? null;
+}
+
+/**
+ * The plan seen from one level: only that level's nodes, walls, openings and rooms. Everything
+ * else is kept as it is. A single-level plan comes back as the same object, so single-level
+ * results cannot differ from plan-1's.
+ */
+export function levelView(plan: PlanScene, levelId?: string | null): PlanScene {
+  const level = planLevel(plan, levelId);
+  if (plan.levels.length === 1) return plan;
+  const nodes = plan.nodes.filter((n) => n.level_id === level.id);
+  const ids = new Set(nodes.map((n) => n.id));
+  const walls = plan.walls.filter((w) => ids.has(w.a));
+  const wallIds = new Set(walls.map((w) => w.id));
+  return {
+    ...plan,
+    nodes,
+    walls,
+    openings: plan.openings.filter((o) => wallIds.has(o.wall_id)),
+    rooms: plan.rooms.filter((r) => r.level_id === level.id),
+  };
+}
+
+/** The plan image under a level (the lowest level by default). */
+export function levelUnderlay(
+  plan: Pick<PlanScene, 'levels'>,
+  levelId?: string | null,
+): PlanUnderlay | null {
+  return planLevel(plan, levelId).underlay;
+}
+
+/** A level's clear height: its own, or the plan's default. */
+export function levelWallHeight(plan: PlanScene, levelId?: string | null): PlanLength {
+  return planLevel(plan, levelId).wall_height ?? plan.wall_height;
+}
+
+/** Bearing of true north, clockwise from the top of the sheet, for each `facing` (the direction
+ * the top faces). The same table `compassZone` uses. */
+export const FACING_NORTH_BEARING: Record<Facing, number> = {
+  north: 0,
+  east: 270,
+  south: 180,
+  west: 90,
+};
+
+/**
+ * The north reference (DS-006, D-DS-015): the stored `north` when a person set one, else one
+ * derived from `facing` when read (never stored), else null.
+ */
+export function planNorth(
+  plan: Pick<PlanScene, 'north' | 'facing'>,
+): { bearing_deg: number; source: PlanNorthSource | 'from_facing' } | null {
+  if (plan.north) return { bearing_deg: plan.north.bearing_deg, source: plan.north.source };
+  if (plan.facing) return { bearing_deg: FACING_NORTH_BEARING[plan.facing], source: 'from_facing' };
+  return null;
+}
+
+/** True when a level has an image under it whose scale is not set. */
+export function isUnscaled(plan: Pick<PlanScene, 'levels'>, levelId?: string | null): boolean {
+  const u = levelUnderlay(plan, levelId);
+  return u !== null && u.calibrated !== true;
 }
 
 /** The source for a length a person draws now (DS-002-A): `user` with no image, `calibrated` over a
  * scaled image, and `ai_estimate` over an image with no scale. */
-export function tracedSource(plan: Pick<PlanScene, 'underlay'>): PlanSource {
-  if (!plan.underlay) return 'user';
-  return plan.underlay.calibrated ? 'calibrated' : 'ai_estimate';
+export function tracedSource(plan: Pick<PlanScene, 'levels'>, levelId?: string | null): PlanSource {
+  const u = levelUnderlay(plan, levelId);
+  if (!u) return 'user';
+  return u.calibrated ? 'calibrated' : 'ai_estimate';
 }
 
 /** A length traced or checked on the unscaled image (`ai_estimate` with a marker note). */
@@ -108,19 +244,31 @@ export function createBlankPlan(
     schema: PLAN_SCHEMA,
     units: 'mm',
     name,
+    display_units: 'both',
     plot: plot
       ? {
           width: planLength(plot.width_mm, plot.source),
           depth: planLength(plot.depth_mm, plot.source),
+          outline: null,
+          road_sides: [],
+          rule_set_id: null,
         }
       : null,
     facing: null,
+    north: null,
     wall_height: planLength(DEFAULT_WALL_HEIGHT_MM, 'user'),
+    levels: [groundLevel(DEFAULT_LEVEL_ID, null)],
     nodes: [],
     walls: [],
     openings: [],
     rooms: [],
-    underlay: null,
+    columns: [],
+    stairs: [],
+    voids: [],
+    furniture: [],
+    annotations: [],
+    dimensions: [],
+    layers: systemLayers(),
     brief: null,
     origin: { kind: 'blank', variant: null, seed: null, edited: false },
     style: { floor: 'tile-vitrified-ivory', wall: 'paint-ivory' },
@@ -128,33 +276,59 @@ export function createBlankPlan(
   };
 }
 
+/** Every id in the plan, across every array (ids are unique plan-wide). */
+export function planIds(plan: PlanScene): Set<string> {
+  return new Set<string>(
+    [
+      plan.levels,
+      plan.nodes,
+      plan.walls,
+      plan.openings,
+      plan.rooms,
+      plan.columns,
+      plan.stairs,
+      plan.voids,
+      plan.furniture,
+      plan.annotations,
+      plan.dimensions,
+      plan.layers,
+    ].flatMap((list: readonly { id: string }[]) => list.map((x) => x.id)),
+  );
+}
+
 /** A fresh id with a prefix that is not used in the plan yet (stable, url-safe). */
 export function nextPlanId(plan: PlanScene, prefix: string): string {
-  const used = new Set<string>([
-    ...plan.nodes.map((n) => n.id),
-    ...plan.walls.map((w) => w.id),
-    ...plan.openings.map((o) => o.id),
-    ...plan.rooms.map((r) => r.id),
-  ]);
+  const used = planIds(plan);
   let i = 1;
   while (used.has(`${prefix}${i}`)) i++;
   return `${prefix}${i}`;
 }
 
-/** Every length's provenance in the plan (walls, plot, wall height, openings). */
+/** Every length's provenance in the plan (walls, plot, wall height, openings, and the plan-2
+ * levels, columns, stairs and voids). */
 export function allProvenance(plan: PlanScene): Provenance[] {
   return [
     ...plan.walls.map((w) => w.length),
     ...plan.openings.map((o) => o.provenance),
     plan.wall_height.provenance,
     ...(plan.plot ? [plan.plot.width.provenance, plan.plot.depth.provenance] : []),
+    ...plan.levels.flatMap((l) => [
+      ...(l.elevation.provenance ? [l.elevation.provenance] : []),
+      ...(l.wall_height ? [l.wall_height.provenance] : []),
+    ]),
+    ...plan.columns.map((c) => c.provenance),
+    ...plan.stairs.flatMap((s) => [s.width.provenance, s.run.provenance]),
+    ...plan.voids.map((v) => v.provenance),
   ];
 }
 
 /**
  * The server-side trust step (mirrors `normaliseSceneStates`, D-TB-03): a client may not claim
  * `site_verified`. Lengths marked so are downgraded to `sensor` unless a site-verification review
- * on `version` exists, and uncertainty is never below the source's default.
+ * on `version` exists, and uncertainty is never below the source's default. DS-006 adds the
+ * plan-2 trust fields: level elevations and heights, columns, stairs and voids as lengths; a
+ * furniture size or the north reference marked `site_verified` without that review becomes
+ * `user` (ADR 0008).
  */
 export function normalisePlanProvenance(plan: PlanScene, version: number): PlanScene {
   const verified = plan.reviews.some((r) => r.step === 'site_verified' && r.version === version);
@@ -170,6 +344,10 @@ export function normalisePlanProvenance(plan: PlanScene, version: number): PlanS
       confidence: source === 'extracted' || source === 'ai_estimate' ? p.confidence : null,
     };
   };
+  const fixLength = <T extends PlanLength>(l: T): T => ({
+    ...l,
+    provenance: fix(l.provenance, l.value_mm),
+  });
   const nodes = new Map(plan.nodes.map((n) => [n.id, n]));
   return {
     ...plan,
@@ -186,6 +364,7 @@ export function normalisePlanProvenance(plan: PlanScene, version: number): PlanS
     },
     plot: plan.plot
       ? {
+          ...plan.plot,
           width: {
             ...plan.plot.width,
             provenance: fix(plan.plot.width.provenance, plan.plot.width.value_mm),
@@ -196,5 +375,39 @@ export function normalisePlanProvenance(plan: PlanScene, version: number): PlanS
           },
         }
       : null,
+    levels: plan.levels.map((l) => ({
+      ...l,
+      elevation: l.elevation.provenance
+        ? {
+            ...l.elevation,
+            provenance: fix(l.elevation.provenance, Math.max(1, Math.abs(l.elevation.value_mm))),
+          }
+        : l.elevation,
+      wall_height: l.wall_height ? fixLength(l.wall_height) : null,
+    })),
+    columns: plan.columns.map((c) => ({
+      ...c,
+      provenance: fix(c.provenance, Math.max(c.width_mm, c.depth_mm)),
+    })),
+    stairs: plan.stairs.map((st) => ({
+      ...st,
+      width: fixLength(st.width),
+      run: fixLength(st.run),
+    })),
+    voids: plan.voids.map((v) => {
+      const xs = v.outline.map((p) => p.x_mm);
+      const ys = v.outline.map((p) => p.y_mm);
+      const span = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
+      return { ...v, provenance: fix(v.provenance, Math.max(1, span)) };
+    }),
+    furniture: plan.furniture.map((f) =>
+      f.size.source === 'site_verified' && !verified
+        ? { ...f, size: { ...f.size, source: 'user' } }
+        : f,
+    ),
+    north:
+      plan.north && plan.north.source === 'site_verified' && !verified
+        ? { ...plan.north, source: 'user' }
+        : plan.north,
   };
 }

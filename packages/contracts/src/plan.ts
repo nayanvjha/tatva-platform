@@ -1,3 +1,12 @@
+import {
+  DoorSwing,
+  FrontAccess,
+  FurnitureCategory,
+  MeasurementState,
+  RoomCorner,
+  RoomShapeV2,
+  WallSide,
+} from './design';
 import { RoomType } from './portfolio';
 import { z } from './zod';
 
@@ -8,6 +17,20 @@ import { z } from './zod';
  * walls around each room's anchor point (D-PS-04). Every wall length and opening carries its
  * provenance (D-PS-05). The language model never writes this document: the deterministic engine
  * in `@tatva/design` (plan/*) does, from a brief or from typed commands.
+ *
+ * Versions (DS-006, D-DS-014):
+ * - `plan-1` (`PlanSceneV1`): PS-1's single-level document. Kept for reading only: device drafts,
+ *   plan files and stored versions written before DS-006 are `plan-1`, and `PlanSceneV1` accepts
+ *   exactly what PS-1's `PlanScene` accepted.
+ * - `plan-2` (`PlanScene`): the current document. It adds levels (each node and room names one;
+ *   the underlay moves onto a level), stairs, voids, columns, furniture placements, annotations,
+ *   dimensions, layers, a north reference with its source, the display unit preference, wall kinds
+ *   `partition` and `glass`, room finishes and plot outline fields.
+ * - `PlanSceneAny` reads either. The upgrade rule: everything that reads a stored or saved plan
+ *   parses `PlanSceneAny` and calls `upgradePlan` (`@tatva/design`, plan/upgrade.ts), which is
+ *   pure and lossless; everything that writes writes `plan-2`. `downgradePlan` gives back the
+ *   `plan-1` for any plan that uses no `plan-2` part. Stored versions are never rewritten.
+ * This file only parses; every rule that changes a plan lives in the engine.
  */
 
 const mm = z.number().int();
@@ -44,23 +67,37 @@ export const PlanLength = z
   .strict();
 export type PlanLength = z.infer<typeof PlanLength>;
 
-export const PlanNode = z.object({ id: PlanId, x_mm: coord, y_mm: coord }).strict();
+export const PlanNodeV1 = z.object({ id: PlanId, x_mm: coord, y_mm: coord }).strict();
+export type PlanNodeV1 = z.infer<typeof PlanNodeV1>;
+
+/** `plan-2`: every node names its level; a wall's level is its nodes' level. */
+export const PlanNode = z
+  .object({ id: PlanId, level_id: PlanId, x_mm: coord, y_mm: coord })
+  .strict();
 export type PlanNode = z.infer<typeof PlanNode>;
 
-export const WallKind = z.enum(['exterior', 'interior']);
+export const WallKindV1 = z.enum(['exterior', 'interior']);
+export type WallKindV1 = z.infer<typeof WallKindV1>;
+
+/** `plan-2` wall kinds (DS-006 sub-task 21, for DS-014): `exterior` and `interior` keep their
+ * `plan-1` meaning; `partition` is a light non-masonry divider and `glass` a glazed wall. */
+export const WallKind = z.enum(['exterior', 'interior', 'partition', 'glass']);
 export type WallKind = z.infer<typeof WallKind>;
 
-export const PlanWall = z
-  .object({
-    id: PlanId,
-    a: PlanId,
-    b: PlanId,
-    thickness_mm: mm.min(50).max(1_000),
-    kind: WallKind,
-    /** The provenance of this wall's length; the length itself is the distance between nodes. */
-    length: Provenance,
-  })
-  .strict();
+const planWallShape = {
+  id: PlanId,
+  a: PlanId,
+  b: PlanId,
+  thickness_mm: mm.min(50).max(1_000),
+  kind: WallKind,
+  /** The provenance of this wall's length; the length itself is the distance between nodes. */
+  length: Provenance,
+};
+
+export const PlanWallV1 = z.object({ ...planWallShape, kind: WallKindV1 }).strict();
+export type PlanWallV1 = z.infer<typeof PlanWallV1>;
+
+export const PlanWall = z.object(planWallShape).strict();
 export type PlanWall = z.infer<typeof PlanWall>;
 
 export const PlanOpeningKind = z.enum(['door', 'window', 'opening']);
@@ -87,12 +124,36 @@ export const PlanOpening = z
   .strict();
 export type PlanOpening = z.infer<typeof PlanOpening>;
 
-export const PlanRoom = z
+const planPoint = z.object({ x_mm: coord, y_mm: coord }).strict();
+
+export const PlanRoomV1 = z
   .object({
     id: PlanId,
     name: z.string().trim().min(1).max(40),
     type: RoomType,
-    anchor: z.object({ x_mm: coord, y_mm: coord }).strict(),
+    anchor: planPoint,
+  })
+  .strict();
+export type PlanRoomV1 = z.infer<typeof PlanRoomV1>;
+
+/** Material ids for one room, each overriding the plan's `style` when set (DS-033, DS-050). */
+export const PlanRoomFinishes = z
+  .object({
+    floor: z.string().max(40).nullable(),
+    wall: z.string().max(40).nullable(),
+    ceiling: z.string().max(40).nullable(),
+  })
+  .strict();
+export type PlanRoomFinishes = z.infer<typeof PlanRoomFinishes>;
+
+export const PlanRoom = z
+  .object({
+    id: PlanId,
+    level_id: PlanId,
+    name: z.string().trim().min(1).max(40),
+    type: RoomType,
+    anchor: planPoint,
+    finishes: PlanRoomFinishes.nullable(),
   })
   .strict();
 export type PlanRoom = z.infer<typeof PlanRoom>;
@@ -135,14 +196,25 @@ export const PlanBrief = z
   .strict();
 export type PlanBrief = z.infer<typeof PlanBrief>;
 
+const planUnderlayShape = {
+  file_name: z.string().max(200),
+  width_px: z.number().int().min(1).max(20_000),
+  height_px: z.number().int().min(1).max(20_000),
+  mm_per_px: z.number().positive().max(10_000),
+  calibrated: z.boolean(),
+  opacity: z.number().min(0).max(1),
+};
+
+export const PlanUnderlayV1 = z.object(planUnderlayShape).strict();
+export type PlanUnderlayV1 = z.infer<typeof PlanUnderlayV1>;
+
+/** `plan-2` underlay, held per level. `source_id` and `page` (DS-012: the stored upload and the
+ * page of a PDF) are optional; absent or null means not known. */
 export const PlanUnderlay = z
   .object({
-    file_name: z.string().max(200),
-    width_px: z.number().int().min(1).max(20_000),
-    height_px: z.number().int().min(1).max(20_000),
-    mm_per_px: z.number().positive().max(10_000),
-    calibrated: z.boolean(),
-    opacity: z.number().min(0).max(1),
+    ...planUnderlayShape,
+    source_id: PlanId.nullable().optional(),
+    page: z.number().int().min(1).max(999).nullable().optional(),
   })
   .strict();
 export type PlanUnderlay = z.infer<typeof PlanUnderlay>;
@@ -167,35 +239,63 @@ export const PlanReview = z
   .strict();
 export type PlanReview = z.infer<typeof PlanReview>;
 
-export const PLAN_SCHEMA = 'plan-1';
+export const PLAN_SCHEMA_V1 = 'plan-1';
+export const PLAN_SCHEMA = 'plan-2';
 
-export const PlanLimits = { walls: 400, nodes: 800, openings: 200, rooms: 100 } as const;
+/** `plan-1` limits (PS-1). In `plan-2` they are the per-level limits. */
+export const PlanLimitsV1 = { walls: 400, nodes: 800, openings: 200, rooms: 100 } as const;
+export const PlanLevelLimits = PlanLimitsV1;
 
-export const PlanScene = z
+/**
+ * `plan-2` per-plan limits (DS-006 sub-task 11, D-DS-018, PROPOSED). Tatva estimates sized for a
+ * G+2 home with a terrace (three to four storeys at the `plan-1` limits each, plus room for later
+ * parts); not taken from any code or measured home. Each level also keeps `PlanLevelLimits`.
+ */
+export const PlanLimits = {
+  levels: 6,
+  nodes: 2_400,
+  walls: 1_200,
+  openings: 600,
+  rooms: 300,
+  columns: 300,
+  stairs: 12,
+  voids: 24,
+  furniture: 600,
+  annotations: 300,
+  dimensions: 600,
+  layers: 32,
+} as const;
+
+const planOrigin = z
   .object({
-    schema: z.literal(PLAN_SCHEMA),
+    kind: z.enum(['generated', 'uploaded', 'blank']),
+    variant: z.string().max(40).nullable(),
+    seed: z.number().int().nullable(),
+    /** True once a person changed a generated plan (status ladder, spec §7.2). */
+    edited: z.boolean(),
+  })
+  .strict();
+
+/** Floor and wall styles for 3D; never coordinates (spec §8.4). */
+const planStyle = z.object({ floor: z.string().max(40), wall: z.string().max(40) }).strict();
+
+/** PS-1's document, kept for reading (DS-006). Accepts exactly what PS-1's `PlanScene` did. */
+export const PlanSceneV1 = z
+  .object({
+    schema: z.literal(PLAN_SCHEMA_V1),
     units: z.literal('mm'),
     name: z.string().trim().min(1).max(80),
     plot: z.object({ width: PlanLength, depth: PlanLength }).strict().nullable(),
     facing: Facing.nullable(),
     wall_height: PlanLength,
-    nodes: z.array(PlanNode).max(PlanLimits.nodes),
-    walls: z.array(PlanWall).max(PlanLimits.walls),
-    openings: z.array(PlanOpening).max(PlanLimits.openings),
-    rooms: z.array(PlanRoom).max(PlanLimits.rooms),
-    underlay: PlanUnderlay.nullable(),
+    nodes: z.array(PlanNodeV1).max(PlanLimitsV1.nodes),
+    walls: z.array(PlanWallV1).max(PlanLimitsV1.walls),
+    openings: z.array(PlanOpening).max(PlanLimitsV1.openings),
+    rooms: z.array(PlanRoomV1).max(PlanLimitsV1.rooms),
+    underlay: PlanUnderlayV1.nullable(),
     brief: PlanBrief.nullable(),
-    origin: z
-      .object({
-        kind: z.enum(['generated', 'uploaded', 'blank']),
-        variant: z.string().max(40).nullable(),
-        seed: z.number().int().nullable(),
-        /** True once a person changed a generated plan (status ladder, spec §7.2). */
-        edited: z.boolean(),
-      })
-      .strict(),
-    /** Floor and wall styles for 3D; never coordinates (spec §8.4). */
-    style: z.object({ floor: z.string().max(40), wall: z.string().max(40) }).strict(),
+    origin: planOrigin,
+    style: planStyle,
     reviews: z.array(PlanReview).max(20),
   })
   .strict()
@@ -218,7 +318,503 @@ export const PlanScene = z
       }
     }
   });
+export type PlanSceneV1 = z.infer<typeof PlanSceneV1>;
+
+// ---------------------------------------------------------------------------------------------
+// plan-2 parts (DS-006). Each later prompt that gives a part its tools and checks is named.
+
+/** The project's unit preference: what is shown first. Storage stays millimetres. */
+export const PlanDisplayUnits = z.enum(['metric', 'imperial', 'both']);
+export type PlanDisplayUnits = z.infer<typeof PlanDisplayUnits>;
+
+/**
+ * Who set the north reference. There is no AI source: AI never sets orientation. `drawing` is a
+ * north arrow read from an uploaded plan and confirmed by the person; `site_verified` is set only
+ * through a named site review (the server downgrades a client's claim to `user`).
+ */
+export const PlanNorthSource = z.enum(['user', 'drawing', 'site_verified']);
+export type PlanNorthSource = z.infer<typeof PlanNorthSource>;
+
+/** True north (DS-018). Stored only when a person sets it; otherwise it is derived from `facing`
+ * when read (`planNorth` in the engine, D-DS-015). */
+export const PlanNorth = z
+  .object({
+    /** Clockwise from the top of the sheet to true north, in degrees. */
+    bearing_deg: z.number().min(0).lt(360),
+    source: PlanNorthSource,
+    note: z.string().max(200).nullable(),
+  })
+  .strict();
+export type PlanNorth = z.infer<typeof PlanNorth>;
+
+/** Where the plot meets a road, as sides of the sheet (DS-018). */
+export const PlanSheetSide = z.enum(['top', 'right', 'bottom', 'left']);
+export type PlanSheetSide = z.infer<typeof PlanSheetSide>;
+
+export const PlanPlot = z
+  .object({
+    width: PlanLength,
+    depth: PlanLength,
+    /** The plot boundary when it is not the width by depth rectangle (DS-018); null: rectangle. */
+    outline: z.array(planPoint).min(3).max(64).nullable(),
+    road_sides: z.array(PlanSheetSide).max(4),
+    /** The local building rule set the plot is checked against (DS-018); null: none chosen. */
+    rule_set_id: z
+      .string()
+      .regex(/^[a-z0-9_.-]{1,60}$/)
+      .nullable(),
+  })
+  .strict()
+  .superRefine((plot, ctx) => {
+    if (new Set(plot.road_sides).size !== plot.road_sides.length)
+      ctx.addIssue({ code: 'custom', message: 'Road sides repeat', path: ['road_sides'] });
+  });
+export type PlanPlot = z.infer<typeof PlanPlot>;
+
+/** A height that may be at or below the datum. Provenance is null only for 0, the datum itself,
+ * which is not a measurement. */
+export const PlanSignedLength = z
+  .object({ value_mm: mm.min(-20_000).max(200_000), provenance: Provenance.nullable() })
+  .strict()
+  .superRefine((v, ctx) => {
+    if (v.provenance === null && v.value_mm !== 0)
+      ctx.addIssue({
+        code: 'custom',
+        message: 'A level above or below the datum needs provenance',
+        path: ['provenance'],
+      });
+  });
+export type PlanSignedLength = z.infer<typeof PlanSignedLength>;
+
+/** One floor of the home (DS-015, DS-021). */
+export const PlanLevel = z
+  .object({
+    id: PlanId,
+    name: z.string().trim().min(1).max(40),
+    /** Stacking order: 0 is the ground floor, negative below it. */
+    order: z.number().int().min(-3).max(20),
+    /** Finished floor level above the datum. */
+    elevation: PlanSignedLength,
+    /** Clear height for this level; null: the plan's `wall_height`. */
+    wall_height: PlanLength.nullable(),
+    /** Slab thickness under this level; null: not known. */
+    slab_mm: mm.min(0).max(1_000).nullable(),
+    underlay: PlanUnderlay.nullable(),
+  })
+  .strict();
+export type PlanLevel = z.infer<typeof PlanLevel>;
+
+/** A structural column (DS-014). */
+export const PlanColumn = z
+  .object({
+    id: PlanId,
+    level_id: PlanId,
+    /** Centre. */
+    x_mm: coord,
+    y_mm: coord,
+    width_mm: mm.min(100).max(3_000),
+    depth_mm: mm.min(100).max(3_000),
+    provenance: Provenance,
+  })
+  .strict();
+export type PlanColumn = z.infer<typeof PlanColumn>;
+
+export const PlanStairKind = z.enum(['straight', 'dog_leg', 'l_turn', 'u_turn', 'spiral']);
+export type PlanStairKind = z.infer<typeof PlanStairKind>;
+
+/**
+ * A stair between two levels (shape only; DS-015 adds geometry and checks). The riser (100 to
+ * 250 mm) and tread (200 to 400 mm) ranges are Tatva ASSUMPTIONS for parsing only, until DS-015
+ * cites a code.
+ */
+export const PlanStair = z
+  .object({
+    id: PlanId,
+    from_level_id: PlanId,
+    to_level_id: PlanId,
+    kind: PlanStairKind,
+    /** The start corner, in the from-level's coordinates. */
+    x_mm: coord,
+    y_mm: coord,
+    rotation_deg: z.union([z.literal(0), z.literal(90), z.literal(180), z.literal(270)]),
+    width: PlanLength,
+    run: PlanLength,
+    risers: z.number().int().min(2).max(40),
+    riser_mm: mm.min(100).max(250),
+    tread_mm: mm.min(200).max(400),
+  })
+  .strict();
+export type PlanStair = z.infer<typeof PlanStair>;
+
+export const PlanVoidKind = z.enum(['stair_well', 'double_height', 'shaft', 'courtyard', 'cutout']);
+export type PlanVoidKind = z.infer<typeof PlanVoidKind>;
+
+/** An opening in a level's floor (shape only; DS-015). */
+export const PlanVoid = z
+  .object({
+    id: PlanId,
+    level_id: PlanId,
+    kind: PlanVoidKind,
+    outline: z.array(planPoint).min(3).max(64),
+    stair_id: PlanId.nullable(),
+    provenance: Provenance,
+  })
+  .strict();
+export type PlanVoid = z.infer<typeof PlanVoid>;
+
+/**
+ * Where a furniture size came from (D-DS-017). Separate from `PlanSource`, which describes
+ * building geometry and feeds the status ladder: a catalogue size is neither a person's entry nor
+ * a measurement. No AI source. `site_verified` is server-owned (downgraded to `user` without a
+ * matching review).
+ */
+export const PlanFurnitureSizeSource = z.enum([
+  'demo_template',
+  'catalogue_listed',
+  'user',
+  'site_verified',
+]);
+export type PlanFurnitureSizeSource = z.infer<typeof PlanFurnitureSizeSource>;
+
+export const PlanFurnitureSize = z
+  .object({
+    width_mm: mm.min(10).max(20_000),
+    depth_mm: mm.min(10).max(20_000),
+    height_mm: mm.min(10).max(20_000),
+    source: PlanFurnitureSizeSource,
+    note: z.string().max(200).nullable(),
+  })
+  .strict();
+export type PlanFurnitureSize = z.infer<typeof PlanFurnitureSize>;
+
+/** The furniture categories the room designer knows (`FurnitureCategory`). */
+export const PLAN_KNOWN_FURNITURE_CATEGORIES: readonly string[] = FurnitureCategory.options;
+
+/**
+ * A furniture category (DS-032): an open list owned by the catalogue, so it is a validated
+ * lower-case key rather than an enum. Keys outside `PLAN_KNOWN_FURNITURE_CATEGORIES` are kept as
+ * given and shown as "Other".
+ */
+export const PlanFurnitureCategory = z.string().regex(/^[a-z][a-z0-9_]{0,39}$/);
+export type PlanFurnitureCategory = z.infer<typeof PlanFurnitureCategory>;
+
+/** A furniture placement (DS-035, DS-036). Its room is derived from its position. */
+export const PlanFurniture = z
+  .object({
+    id: PlanId,
+    level_id: PlanId,
+    item: z
+      .object({
+        kind: z.enum(['demo_template', 'catalogue']),
+        /** Not checked against any table yet (DS-032). */
+        ref: z.string().min(1).max(60),
+        variant_ref: z.string().min(1).max(60).nullable(),
+        label: z.string().min(1).max(80),
+      })
+      .strict(),
+    category: PlanFurnitureCategory,
+    /** Centre of the footprint. */
+    x_mm: coord,
+    y_mm: coord,
+    /** Clockwise; 0 means the front faces +y, as `SceneObject`. */
+    rotation_deg: z.number().min(0).lt(360),
+    size: PlanFurnitureSize,
+    elevation_mm: mm.min(0).max(10_000),
+    front_access: FrontAccess,
+    floor_layer: z.boolean(),
+    layer_id: PlanId.nullable(),
+    locked: z.boolean(),
+  })
+  .strict();
+export type PlanFurniture = z.infer<typeof PlanFurniture>;
+
+/** Member text (DS-029). Rendered escaped; screened before any sharing (DS-059). */
+export const PlanAnnotation = z
+  .object({
+    id: PlanId,
+    level_id: PlanId,
+    kind: z.enum(['text', 'leader', 'room_note']),
+    at: planPoint,
+    text: z.string().min(1).max(200),
+    /** The element a leader or room note points at; null: none. */
+    target_id: PlanId.nullable(),
+    rotation_deg: z.number().min(0).lt(360),
+    size: z.enum(['small', 'medium', 'large']),
+    layer_id: PlanId.nullable(),
+  })
+  .strict();
+export type PlanAnnotation = z.infer<typeof PlanAnnotation>;
+
+export const PlanDimAnchor = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('node'), node_id: PlanId }).strict(),
+  z.object({ type: z.literal('point'), x_mm: coord, y_mm: coord }).strict(),
+]);
+export type PlanDimAnchor = z.infer<typeof PlanDimAnchor>;
+
+/** A dimension line (DS-029). It never stores its number: the length shown is always computed
+ * from the geometry, so it cannot go stale. */
+export const PlanDimension = z
+  .object({
+    id: PlanId,
+    level_id: PlanId,
+    kind: z.enum(['aligned', 'horizontal', 'vertical']),
+    a: PlanDimAnchor,
+    b: PlanDimAnchor,
+    offset_mm: mm.min(-20_000).max(20_000),
+    layer_id: PlanId.nullable(),
+  })
+  .strict();
+export type PlanDimension = z.infer<typeof PlanDimension>;
+
+export const PlanLayerSystemKey = z.enum([
+  'walls',
+  'openings',
+  'rooms',
+  'stairs',
+  'furniture',
+  'annotations',
+  'dimensions',
+  'underlay',
+]);
+export type PlanLayerSystemKey = z.infer<typeof PlanLayerSystemKey>;
+
+/** Drawing layers (DS-029). A null `layer_id` on an element means its system layer. */
+export const PlanLayer = z
+  .object({
+    id: PlanId,
+    name: z.string().trim().min(1).max(40),
+    kind: z.enum(['system', 'user']),
+    system_key: PlanLayerSystemKey.nullable(),
+    visible: z.boolean(),
+    locked: z.boolean(),
+  })
+  .strict();
+export type PlanLayer = z.infer<typeof PlanLayer>;
+
+/** The `plan-2` document (DS-006). See the version note at the top of this file. */
+export const PlanScene = z
+  .object({
+    schema: z.literal(PLAN_SCHEMA),
+    units: z.literal('mm'),
+    name: z.string().trim().min(1).max(80),
+    display_units: PlanDisplayUnits,
+    /** One per home. */
+    plot: PlanPlot.nullable(),
+    /** The direction the top of the sheet faces, set only by a person (D-PS-12). */
+    facing: Facing.nullable(),
+    north: PlanNorth.nullable(),
+    /** The default clear height for every level that does not set its own. */
+    wall_height: PlanLength,
+    levels: z.array(PlanLevel).min(1).max(PlanLimits.levels),
+    nodes: z.array(PlanNode).max(PlanLimits.nodes),
+    walls: z.array(PlanWall).max(PlanLimits.walls),
+    openings: z.array(PlanOpening).max(PlanLimits.openings),
+    rooms: z.array(PlanRoom).max(PlanLimits.rooms),
+    columns: z.array(PlanColumn).max(PlanLimits.columns),
+    stairs: z.array(PlanStair).max(PlanLimits.stairs),
+    voids: z.array(PlanVoid).max(PlanLimits.voids),
+    furniture: z.array(PlanFurniture).max(PlanLimits.furniture),
+    annotations: z.array(PlanAnnotation).max(PlanLimits.annotations),
+    dimensions: z.array(PlanDimension).max(PlanLimits.dimensions),
+    layers: z.array(PlanLayer).max(PlanLimits.layers),
+    brief: PlanBrief.nullable(),
+    origin: planOrigin,
+    style: planStyle,
+    reviews: z.array(PlanReview).max(20),
+  })
+  .strict()
+  .superRefine((plan, ctx) => {
+    const issue = (message: string, path: (string | number)[]) =>
+      ctx.addIssue({ code: 'custom', message, path });
+    // Unique ids across every array (the PS-1 message is kept).
+    const ids = new Set<string>();
+    for (const item of [
+      ...plan.levels,
+      ...plan.nodes,
+      ...plan.walls,
+      ...plan.openings,
+      ...plan.rooms,
+      ...plan.columns,
+      ...plan.stairs,
+      ...plan.voids,
+      ...plan.furniture,
+      ...plan.annotations,
+      ...plan.dimensions,
+      ...plan.layers,
+    ]) {
+      if (ids.has(item.id)) ctx.addIssue({ code: 'custom', message: `Duplicate id ${item.id}` });
+      ids.add(item.id);
+    }
+
+    // Levels: unique order, elevations rising with order.
+    const levels = new Map(plan.levels.map((l) => [l.id, l]));
+    const orders = new Set<number>();
+    plan.levels.forEach((l, i) => {
+      if (orders.has(l.order)) issue(`Level order ${l.order} repeats`, ['levels', i, 'order']);
+      orders.add(l.order);
+    });
+    const byOrder = [...plan.levels].sort((a, b) => a.order - b.order);
+    for (let i = 1; i < byOrder.length; i++) {
+      if (byOrder[i]!.elevation.value_mm <= byOrder[i - 1]!.elevation.value_mm)
+        issue(`Level ${byOrder[i]!.id} must be higher than the level below it`, ['levels']);
+    }
+    const onLevel = (id: string, path: (string | number)[], what: string) => {
+      if (!levels.has(id)) issue(`${what} is on a missing level`, path);
+    };
+
+    // Nodes, walls, openings, rooms (PS-1 messages kept), per level.
+    const nodeLevel = new Map(plan.nodes.map((n) => [n.id, n.level_id]));
+    plan.nodes.forEach((n, i) => onLevel(n.level_id, ['nodes', i, 'level_id'], `Node ${n.id}`));
+    const wallLevel = new Map<string, string>();
+    plan.walls.forEach((w, i) => {
+      if (!nodeLevel.has(w.a) || !nodeLevel.has(w.b) || w.a === w.b) {
+        issue(`Wall ${w.id} needs two different nodes`, ['walls', i]);
+      } else if (nodeLevel.get(w.a) !== nodeLevel.get(w.b)) {
+        issue(`Wall ${w.id} joins nodes on two levels`, ['walls', i]);
+      } else wallLevel.set(w.id, nodeLevel.get(w.a)!);
+    });
+    const wallIds = new Set(plan.walls.map((w) => w.id));
+    const openingLevel = new Map<string, string>();
+    plan.openings.forEach((o, i) => {
+      if (!wallIds.has(o.wall_id))
+        issue(`Opening ${o.id} is on a missing wall`, ['openings', i, 'wall_id']);
+      const level = wallLevel.get(o.wall_id);
+      if (level) openingLevel.set(o.id, level);
+    });
+    plan.rooms.forEach((r, i) => onLevel(r.level_id, ['rooms', i, 'level_id'], `Room ${r.id}`));
+    for (const l of plan.levels) {
+      const count = {
+        nodes: plan.nodes.filter((n) => n.level_id === l.id).length,
+        walls: [...wallLevel.values()].filter((x) => x === l.id).length,
+        openings: [...openingLevel.values()].filter((x) => x === l.id).length,
+        rooms: plan.rooms.filter((r) => r.level_id === l.id).length,
+      };
+      for (const k of ['nodes', 'walls', 'openings', 'rooms'] as const) {
+        if (count[k] > PlanLevelLimits[k])
+          issue(`Level ${l.id} has more than ${PlanLevelLimits[k]} ${k}`, [k]);
+      }
+    }
+
+    // Columns, stairs, voids.
+    plan.columns.forEach((c, i) =>
+      onLevel(c.level_id, ['columns', i, 'level_id'], `Column ${c.id}`),
+    );
+    const stairIds = new Set(plan.stairs.map((s) => s.id));
+    plan.stairs.forEach((s, i) => {
+      const from = levels.get(s.from_level_id);
+      const to = levels.get(s.to_level_id);
+      if (!from || !to) issue(`Stair ${s.id} is on a missing level`, ['stairs', i]);
+      else if (from.id === to.id) issue(`Stair ${s.id} must join two levels`, ['stairs', i]);
+      else if (to.elevation.value_mm <= from.elevation.value_mm)
+        issue(`Stair ${s.id} must rise from its from-level to its to-level`, ['stairs', i]);
+    });
+    plan.voids.forEach((v, i) => {
+      onLevel(v.level_id, ['voids', i, 'level_id'], `Void ${v.id}`);
+      if (v.stair_id !== null && !stairIds.has(v.stair_id))
+        issue(`Void ${v.id} names a missing stair`, ['voids', i, 'stair_id']);
+    });
+
+    // Layers: each system key once; system_key exactly for system layers.
+    const layerIds = new Set(plan.layers.map((l) => l.id));
+    const keys = new Map<string, number>();
+    plan.layers.forEach((l, i) => {
+      if ((l.kind === 'system') !== (l.system_key !== null))
+        issue(`Layer ${l.id} needs a system key exactly when it is a system layer`, ['layers', i]);
+      if (l.system_key) keys.set(l.system_key, (keys.get(l.system_key) ?? 0) + 1);
+    });
+    for (const k of PlanLayerSystemKey.options) {
+      if (keys.get(k) !== 1) issue(`The ${k} system layer must appear exactly once`, ['layers']);
+    }
+    const layerRef = (id: string | null, path: (string | number)[]) => {
+      if (id !== null && !layerIds.has(id)) issue('Names a missing layer', path);
+    };
+
+    // Furniture, annotations, dimensions.
+    plan.furniture.forEach((f, i) => {
+      onLevel(f.level_id, ['furniture', i, 'level_id'], `Furniture ${f.id}`);
+      layerRef(f.layer_id, ['furniture', i, 'layer_id']);
+    });
+    plan.annotations.forEach((a, i) => {
+      onLevel(a.level_id, ['annotations', i, 'level_id'], `Annotation ${a.id}`);
+      layerRef(a.layer_id, ['annotations', i, 'layer_id']);
+      if (a.target_id !== null && (!ids.has(a.target_id) || layerIds.has(a.target_id)))
+        issue(`Annotation ${a.id} points at a missing element`, ['annotations', i, 'target_id']);
+    });
+    plan.dimensions.forEach((d, i) => {
+      onLevel(d.level_id, ['dimensions', i, 'level_id'], `Dimension ${d.id}`);
+      layerRef(d.layer_id, ['dimensions', i, 'layer_id']);
+      for (const end of ['a', 'b'] as const) {
+        const anchor = d[end];
+        if (anchor.type === 'node' && nodeLevel.get(anchor.node_id) !== d.level_id)
+          issue(`Dimension ${d.id} is anchored to a node that is missing or on another level`, [
+            'dimensions',
+            i,
+            end,
+          ]);
+      }
+    });
+  });
 export type PlanScene = z.infer<typeof PlanScene>;
+
+/** Either version, discriminated on `schema` (as `DesignSceneAny`). Read with this, then upgrade. */
+export const PlanSceneAny = z.discriminatedUnion('schema', [PlanSceneV1, PlanScene]);
+export type PlanSceneAny = z.infer<typeof PlanSceneAny>;
+
+// ---------------------------------------------------------------------------------------------
+// Plan room to room designer link (DS-007, ADR 0004). `projectPlanRoom` in the engine turns one
+// plan room into a room-designer scene (`DesignSceneV2`); this shape is what that projection held,
+// so `reconcilePlanRoom` can tell later whether the plan, the room scene or both changed. DS-037
+// stores it with the link. Lengths are inner-face millimetres in the room designer's frame.
+
+const linkMm = mm.min(0).max(100_000);
+
+export const PlanRoomLinkNotch = z
+  .object({ corner: RoomCorner, width_mm: linkMm.min(1), depth_mm: linkMm.min(1) })
+  .strict();
+export type PlanRoomLinkNotch = z.infer<typeof PlanRoomLinkNotch>;
+
+export const PlanRoomLinkOpening = z
+  .object({
+    id: PlanId,
+    kind: z.enum(['door', 'window']),
+    wall: WallSide,
+    offset_mm: linkMm,
+    width_mm: linkMm.min(1),
+    height_mm: mm.min(1).max(10_000),
+    sill_mm: mm.min(0).max(10_000),
+    swing: DoorSwing.nullable(),
+  })
+  .strict();
+export type PlanRoomLinkOpening = z.infer<typeof PlanRoomLinkOpening>;
+
+/** Keys of `states`: `width`, `depth`, `ceiling_height`, `notch:<corner>:width`,
+ * `notch:<corner>:depth` and `opening:<id>:width`. */
+export const PlanRoomLinkStateKey = z
+  .string()
+  .regex(
+    /^(width|depth|ceiling_height|notch:(nw|ne|sw|se):(width|depth)|opening:[a-z0-9_-]{1,40}:width)$/,
+  );
+
+export const PlanRoomLinkBase = z
+  .object({
+    room_id: PlanId,
+    level_id: PlanId,
+    /** The stored plan version projected; null for an unsaved plan. */
+    plan_version: z.number().int().min(1).nullable(),
+    /** The plan rules version of the engine that projected it (`PLAN_RULES_VERSION`). */
+    engine: z.string().min(1).max(60),
+    shape: RoomShapeV2,
+    width_mm: linkMm.min(1),
+    depth_mm: linkMm.min(1),
+    ceiling_height_mm: linkMm.min(1),
+    wall_thickness_mm: mm.min(1).max(1_000).nullable(),
+    notches: z.array(PlanRoomLinkNotch).max(4),
+    openings: z.array(PlanRoomLinkOpening).max(20),
+    /** The measurement state each projected length had. */
+    states: z.record(PlanRoomLinkStateKey, MeasurementState),
+  })
+  .strict();
+export type PlanRoomLinkBase = z.infer<typeof PlanRoomLinkBase>;
 
 export const PlanFindingSeverity = z.enum(['error', 'warning', 'info']);
 export const PlanRuleBasis = z.enum([
@@ -284,11 +880,12 @@ export const PlanDetail = z
   .strict();
 export type PlanDetail = z.infer<typeof PlanDetail>;
 
-export const CreatePlan = z.object({ scene: PlanScene }).strict();
+/** DS-006: a client may send `plan-1` or `plan-2`; the server upgrades it and stores `plan-2`. */
+export const CreatePlan = z.object({ scene: PlanSceneAny }).strict();
 export type CreatePlan = z.infer<typeof CreatePlan>;
 
 export const SavePlan = z
-  .object({ base_version: z.number().int().min(1), scene: PlanScene })
+  .object({ base_version: z.number().int().min(1), scene: PlanSceneAny })
   .strict();
 export type SavePlan = z.infer<typeof SavePlan>;
 

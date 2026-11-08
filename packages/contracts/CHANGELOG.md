@@ -451,7 +451,7 @@ Records every contract change with date and reason (08 §1.18).
   `ValidationReport` (rule id, basis, measured and required mm, source, measurement state), `DesignDna`,
   library items and materials, projects, versions, adapt candidates with per-item signals, link shares.
 - Routes: `GET /design/status`, `GET /design/library`, `GET|POST /design/projects`, `GET|DELETE
-  /design/projects/{id}`, `PUT /design/projects/{id}/scene`, `GET /design/projects/{id}/versions`,
+/design/projects/{id}`, `PUT /design/projects/{id}/scene`, `GET /design/projects/{id}/versions`,
   `POST /design/projects/{id}/adapt`, `PUT /design/projects/{id}/share`, `GET /design/shared/{token}`.
 - `GET /design/status` is separate from `GET /app/flags` so installed builds that parse `AppFlags`
   strictly never meet a new key (D-MB2-03).
@@ -506,7 +506,6 @@ Records every contract change with date and reason (08 §1.18).
   text) for ST-03, and `studio_design_opened.from` accepts `canvas` (a design tile in the one Canvas
   feed) and `search` (ST-03). Request enum widening only.
 
-
 ## 0.43.0 (6 November 2026, design brief, AI moodboard and sharing a brief on the fake adapter, Track B TB-3; version set at merge, D-TB-36)
 
 - Design brief (TB3.1, D-TB-24, D-TB-25): `DesignBrief` (MB-9 `Brief` without `budget_band` while
@@ -547,7 +546,6 @@ Records every contract change with date and reason (08 §1.18).
   `studio_shared`, `studio_hidden_item`, `studio_profile_viewed`, `studio_foryou_opted_in`; server
   events `studio_post_moderated`, `library_asset_transitioned` (both never forwarded),
   `studio_notification_batched`. New names and shapes only; nothing existing changes (D-FO-06).
-
 
 ## 0.45.0 (6 November 2026, connect boards and AI on the fake adapter, Track B TB-6; version set at merge, D-TB-45)
 
@@ -613,6 +611,7 @@ or later, D-TC-37).
   `LibraryDuplicateOther`), all in the OpenAPI document (D-TC-54, D-TC-55). `LibraryAssetList` gains
   `counts`, one count per status under the other filters, for the console tabs (admin shape added in
   TC3.2 on this branch, not yet released). No member shape changes.
+
 ## 0.47.0 (6 November 2026, living room and bench in the app, Track B TB-7; version set at merge, D-TB-54)
 
 - Bench sizing (TB7.2, D-TB-46, D-TB-47): `BenchRequest` (a wall, optional people, storage, material
@@ -791,7 +790,6 @@ at merge. No existing response shape changes (D-FO-06).
   gains `library_design`. `BLOCKED_TEXT` now also answers board names, note items and canvas labels
   (no shape change). OpenAPI regenerated.
 
-
 ## 0.55.0 (7 November 2026, professional AI on the fake adapter, Track B TB-11; version set at merge, D-TB-113)
 
 - New `pro-tools.ts`: `ProTool` (`client_brief`, `quotation`, `client_update`) and
@@ -831,7 +829,42 @@ at merge. No existing response shape changes (D-FO-06).
   keys; seed 031 adds `features.plan_studio` and `limits.plans`); the version is 0.56.0, the next
   free minor in `RESERVATIONS.md`.
 
-## Unreleased (track A, PR-1; version set at merge)
+## 0.57.0 (7 November 2026, plan-2, DS-006; version set at merge)
+
+- `PlanScene` is now the `plan-2` document (`PLAN_SCHEMA = 'plan-2'`): new fields `display_units`
+  (`PlanDisplayUnits`), `north` (`PlanNorth`, `PlanNorthSource`), `levels` (`PlanLevel`,
+  `PlanSignedLength`; the underlay moves from the top level onto a level), `columns`
+  (`PlanColumn`), `stairs` (`PlanStair`, `PlanStairKind`), `voids` (`PlanVoid`, `PlanVoidKind`),
+  `furniture` (`PlanFurniture`, `PlanFurnitureSize`, `PlanFurnitureSizeSource`,
+  `PlanFurnitureCategory`, `PLAN_KNOWN_FURNITURE_CATEGORIES`), `annotations` (`PlanAnnotation`),
+  `dimensions` (`PlanDimension`, `PlanDimAnchor`) and `layers` (`PlanLayer`,
+  `PlanLayerSystemKey`). Nodes and rooms gain `level_id`; rooms gain `finishes`
+  (`PlanRoomFinishes`); `WallKind` adds `partition` and `glass`; the plot is `PlanPlot` with
+  `outline`, `road_sides` (`PlanSheetSide`) and `rule_set_id`; `PlanUnderlay` gains optional
+  `source_id` and `page`. The refine checks ids across every array, levels, stairs, voids, layers,
+  dimension anchors, annotation targets and per-level limits.
+- Renamed and kept for reading: `PlanSceneV1` (`PLAN_SCHEMA_V1 = 'plan-1'`, accepting exactly what
+  0.56.0's `PlanScene` accepted), `PlanNodeV1`, `PlanWallV1`, `WallKindV1`, `PlanRoomV1`,
+  `PlanUnderlayV1`, `PlanLimitsV1`. New `PlanSceneAny` (discriminated on `schema`).
+- `PlanLimits` is now per plan (levels 6, nodes 2,400, walls 1,200, openings 600, rooms 300,
+  columns 300, stairs 12, voids 24, furniture 600, annotations 300, dimensions 600, layers 32);
+  `PlanLevelLimits` keeps the 0.56.0 values per level.
+- Request bodies: `CreatePlan.scene` and `SavePlan.scene` are `PlanSceneAny` (either version).
+  Responses `PlanDetail.scene` and `PlanVariant.scene` are `plan-2`.
+- `package.json` stays 0.56.0 on the branch; 0.57.0 is reserved in `RESERVATIONS.md` for the merge.
+
+## 0.58.0 (8 November 2026, plan room to room designer link, DS-007; version set at merge)
+
+- New `PlanRoomLinkBase` in `plan.ts` (strict), with `PlanRoomLinkNotch`, `PlanRoomLinkOpening`
+  and `PlanRoomLinkStateKey`: what a projection of one plan room into a room-designer scene held
+  (`room_id`, `level_id`, `plan_version`, `engine`, `shape`, inner `width_mm`, `depth_mm`,
+  `ceiling_height_mm`, `wall_thickness_mm`, `notches`, `openings` and the measurement state of
+  each length), so the engine's `reconcilePlanRoom` can report which side changed. DS-037 stores
+  it with the link. No existing shape changes; `DesignScene`, `DesignSceneV2` and `SceneOrigin`
+  are untouched (ADR 0004).
+- `package.json` is 0.58.0, reserved in `RESERVATIONS.md` for DS-007.
+
+## 0.59.0 (8 November 2026, project record and the estimate, PR-1; version set at merge)
 
 - New `project-record.ts` (PR1.1, D-PR1-04 to D-PR1-12): `ProjectStatus`, `OPEN_PROJECT_STATUSES`,
   `EstimateStatus`, `LineKind`, `ProjectEventKind`, `ProjectCancelCode`, `ProjectSide`, `ProjectNeed`,
@@ -863,3 +896,5 @@ at merge. No existing response shape changes (D-FO-06).
   `AdminProjectRecord`, `AdminProjectListQuery`, `AdminProjectListItem`, `AdminProjectList` and
   `ADMIN_PROJECT_EVENTS_MAX` (500). OpenAPI: `GET /admin/projects` and `GET /admin/projects/{id}` (staff
   session, `X-Access-Reason`); document regenerated. All new; no existing shape changes.
+- `package.json` is 0.59.0, the next free minor in `RESERVATIONS.md` at the merge (main took 0.57.0
+  and 0.58.0 for DS-006 and DS-007).

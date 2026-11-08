@@ -11,31 +11,33 @@ import {
   PLAN_MATERIALS,
   type PlanAnalysis,
   isUnscaledEstimate,
+  levelUnderlay,
   type PlanCommand,
   parseLength,
+  selectionSummary,
+  type SelectionSet,
+  selectOne,
+  singleItem,
   stateOfSource,
   UNSCALED_CHECKED_NOTE,
+  EMPTY_SELECTION,
+  dimensionGeom,
+  layerState,
+  NOTE_TEXT_MAX,
+  lockedMessage,
 } from '@tatva/design';
+import type { RoomSizePrefs } from './prefs';
 import { useState } from 'react';
-import type { Selection } from './Canvas2D';
-import { area, len, lenBoth, SOURCE_HELP, SOURCE_LABEL, type Units } from './format';
+import {
+  area,
+  len,
+  lenBoth,
+  ROOM_TYPE_LABEL,
+  SOURCE_HELP,
+  SOURCE_LABEL,
+  type Units,
+} from './format';
 import styles from './studio.module.css';
-
-const ROOM_TYPE_LABEL: Record<RoomType, string> = {
-  living: 'Living room',
-  bedroom: 'Bedroom',
-  master_bedroom: 'Master bedroom',
-  kids_bedroom: "Children's bedroom",
-  kitchen: 'Kitchen',
-  dining: 'Dining',
-  bathroom: 'Bathroom',
-  balcony: 'Balcony',
-  study: 'Study',
-  pooja: 'Pooja',
-  foyer: 'Foyer',
-  utility: 'Utility',
-  other: 'Other (passage, store)',
-};
 
 /** A length field that accepts mm, cm, m, ft and in ("3.6 m", "11 ft 10 in") and applies on Enter
  * or when it loses focus. */
@@ -103,20 +105,42 @@ function Provenance({ source, unscaled = false }: { source: PlanSource; unscaled
 export function Inspector({
   plan,
   analysis,
-  selection,
+  selection: set,
   findings,
   units,
   run,
-  onSelect,
+  onSelect: onSelectSet,
+  onRotate = () => {},
+  onDuplicate = () => {},
+  onDelete = () => {},
+  snapBack = false,
+  onSnapBack = () => {},
+  roomSizes = { all: false, rooms: {} },
+  onRoomSizes = () => {},
 }: {
   plan: PlanScene;
   analysis: PlanAnalysis;
-  selection: Selection;
+  selection: SelectionSet;
   findings: PlanFinding[];
   units: Units;
   run: (c: PlanCommand | PlanCommand[]) => void;
-  onSelect: (s: Selection) => void;
+  onSelect: (s: SelectionSet) => void;
+  /** DS-028 selection actions (quarter turns: 1 is clockwise). */
+  onRotate?: (quarterTurns: number) => void;
+  onDuplicate?: () => void;
+  onDelete?: () => void;
+  /** "Undo moves that cut off a room", kept on this device. */
+  snapBack?: boolean;
+  onSnapBack?: (on: boolean) => void;
+  /** Automatic room sizes, on this device (DS-029). */
+  roomSizes?: RoomSizePrefs;
+  onRoomSizes?: (next: RoomSizePrefs) => void;
 }) {
+  // Single-item panels are PS-1's; two or more items get the summary panel (DS-028).
+  const selection = singleItem(set);
+  const onSelect = (s: typeof selection) => onSelectSet(s ? selectOne(s) : EMPTY_SELECTION);
+  // DS-006: the plan image lives on a level; the editor shows the lowest level.
+  const underlay = levelUnderlay(plan);
   const mine = (id: string) => findings.filter((f) => f.element_ids.includes(id));
   const findingList = (id: string) =>
     mine(id).length ? (
@@ -133,6 +157,21 @@ export function Inspector({
     ) : (
       <p className={styles.caption}>No findings here.</p>
     );
+
+  if (set.items.length > 1) {
+    return (
+      <MultiPanel
+        plan={plan}
+        set={set}
+        findings={findings}
+        units={units}
+        run={run}
+        onRotate={onRotate}
+        onDuplicate={onDuplicate}
+        onDelete={onDelete}
+      />
+    );
+  }
 
   if (selection?.kind === 'room') {
     const g = analysis.rooms.find((r) => r.room.id === selection.id);
@@ -195,6 +234,29 @@ export function Inspector({
           Areas are approximate: centre lines less half of each wall.
         </p>
         {g.rectangle ? <RoomStretch roomId={room.id} units={units} run={run} /> : null}
+        <p className={styles.caption}>
+          {g.rectangle
+            ? 'Drag the room, or use the arrow keys (Shift for ten steps), to move it; neighbours give or take.'
+            : 'Drag works for rectangular rooms for now.'}
+        </p>
+        {g.polygon ? (
+          <label className={styles.row}>
+            <input
+              type="checkbox"
+              checked={roomSizes.rooms[room.id] ?? roomSizes.all}
+              onChange={(e) =>
+                onRoomSizes({
+                  ...roomSizes,
+                  rooms: { ...roomSizes.rooms, [room.id]: e.target.checked },
+                })
+              }
+            />
+            <span>
+              {g.rectangle ? 'Show inside width and depth' : 'Show overall width and depth'}
+            </span>
+          </label>
+        ) : null}
+        <SelectionActions onRotate={onRotate} onDuplicate={onDuplicate} />
         <h3 className={styles.h3}>Checks</h3>
         {findingList(room.id)}
         <button
@@ -330,8 +392,10 @@ export function Inspector({
           </button>
         </div>
         <p className={styles.caption}>
-          Drag the wall to move it square to itself; drag the round handles to move a corner.
+          Drag the wall to move it square to itself, or use the arrow keys; drag the round handles
+          to move a corner.
         </p>
+        <SelectionActions onRotate={onRotate} onDuplicate={onDuplicate} />
         <h3 className={styles.h3}>Checks</h3>
         {findingList(w.id)}
       </div>
@@ -434,6 +498,146 @@ export function Inspector({
     );
   }
 
+  if (selection?.kind === 'annotation') {
+    const n = plan.annotations.find((x) => x.id === selection.id);
+    if (!n) return <p className={styles.muted}>That note is gone.</p>;
+    const lock = layerState(plan, 'annotations');
+    const patch = (p: Extract<PlanCommand, { type: 'update_annotation' }>['patch']) =>
+      run({ type: 'update_annotation', id: n.id, patch: p });
+    const targetName = n.target_id
+      ? (plan.rooms.find((r) => r.id === n.target_id)?.name ??
+        (plan.walls.some((w) => w.id === n.target_id) ? 'a wall' : 'a door or window'))
+      : null;
+    return (
+      <div className={styles.panel}>
+        <h2 className={styles.h2}>Note</h2>
+        {lock.locked ? <p className={styles.caption}>{lockedMessage(lock.name)}</p> : null}
+        <label className={styles.field}>
+          <span>Text</span>
+          <input
+            className={styles.input}
+            defaultValue={n.text}
+            key={n.id + n.text}
+            maxLength={NOTE_TEXT_MAX}
+            onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
+            onBlur={(e) =>
+              e.target.value.trim() && e.target.value !== n.text && patch({ text: e.target.value })
+            }
+          />
+          <span className={styles.caption}>{`Plain text, up to ${NOTE_TEXT_MAX} characters.`}</span>
+        </label>
+        <div className={styles.grid2}>
+          <label className={styles.field}>
+            <span>Size</span>
+            <select
+              className={styles.select}
+              value={n.size}
+              onChange={(e) => patch({ size: e.target.value as typeof n.size })}
+            >
+              <option value="small">Small</option>
+              <option value="medium">Medium</option>
+              <option value="large">Large</option>
+            </select>
+          </label>
+          <label className={styles.field}>
+            <span>Turn</span>
+            <select
+              className={styles.select}
+              value={n.rotation_deg === 90 ? 90 : 0}
+              onChange={(e) => patch({ rotation_deg: Number(e.target.value) })}
+            >
+              <option value={0}>Level</option>
+              <option value={90}>Upright (90°)</option>
+            </select>
+          </label>
+        </div>
+        {targetName ? (
+          <>
+            <p className={styles.caption}>{`Attached to ${targetName}: it moves with it.`}</p>
+            <button type="button" className={styles.btn} onClick={() => patch({ target_id: null })}>
+              Detach
+            </button>
+          </>
+        ) : (
+          <p className={styles.caption}>
+            A free note. To attach one, add it with the Note tool on a room or wall.
+          </p>
+        )}
+        <p className={styles.caption}>Drag the note to move it; double-click to edit its text.</p>
+        <button
+          type="button"
+          className={styles.btnGhost}
+          onClick={() => {
+            run({ type: 'remove_annotation', id: n.id });
+            onSelect(null);
+          }}
+        >
+          Delete
+        </button>
+      </div>
+    );
+  }
+
+  if (selection?.kind === 'dimension') {
+    const d = plan.dimensions.find((x) => x.id === selection.id);
+    const g = d && dimensionGeom(plan, d);
+    if (!d || !g) return <p className={styles.muted}>That dimension is gone.</p>;
+    const lock = layerState(plan, 'dimensions');
+    const ends = [g.attached.a, g.attached.b].filter(Boolean).length;
+    return (
+      <div className={styles.panel}>
+        <h2 className={styles.h2}>Dimension</h2>
+        <p className={styles.num}>{lenBoth(g.value_mm)}</p>
+        <p className={styles.caption}>
+          {ends === 2
+            ? 'Both ends follow corners: when they move, this dimension follows and shows the new length.'
+            : ends === 1
+              ? 'One end is not attached to a corner (dashed): it stays where it is when the plan changes.'
+              : 'Neither end is attached to a corner (dashed): it measures two fixed points.'}
+        </p>
+        <p className={styles.caption}>
+          The number is worked out from the plan. Typing a size here never moves a wall: change the
+          wall in its own panel.
+        </p>
+        {lock.locked ? <p className={styles.caption}>{lockedMessage(lock.name)}</p> : null}
+        <LengthField
+          label="Distance of the line from what it measures"
+          mm={Math.abs(d.offset_mm)}
+          min={0}
+          onCommit={(v) =>
+            run({
+              type: 'update_dimension',
+              id: d.id,
+              patch: { offset_mm: Math.min(20_000, v) * (d.offset_mm < 0 ? -1 : 1) },
+            })
+          }
+        />
+        <div className={styles.row}>
+          <button
+            type="button"
+            className={styles.btn}
+            onClick={() =>
+              run({ type: 'update_dimension', id: d.id, patch: { offset_mm: -d.offset_mm } })
+            }
+          >
+            Other side
+          </button>
+          <button
+            type="button"
+            className={styles.btnGhost}
+            onClick={() => {
+              run({ type: 'remove_dimension', id: d.id });
+              onSelect(null);
+            }}
+          >
+            Delete
+          </button>
+        </div>
+        <p className={styles.caption}>Drag the line to move it nearer or further.</p>
+      </div>
+    );
+  }
+
   // Nothing selected: the plan.
   return (
     <div className={styles.panel}>
@@ -525,12 +729,12 @@ export function Inspector({
         </select>
       </label>
       <p className={styles.caption}>Material colours are demo swatches, not products or prices.</p>
-      {plan.underlay ? (
+      {underlay ? (
         <>
           <h3 className={styles.h3}>Uploaded plan</h3>
           <p
             className={styles.caption}
-          >{`${plan.underlay.file_name}. ${plan.underlay.calibrated ? 'Scaled from a length you typed.' : 'Not scaled yet: use Calibrate.'}`}</p>
+          >{`${underlay.file_name}. ${underlay.calibrated ? 'Scaled from a length you typed.' : 'Not scaled yet: use Calibrate.'}`}</p>
           <label className={styles.field}>
             <span>Image strength</span>
             <input
@@ -538,17 +742,39 @@ export function Inspector({
               min={0}
               max={1}
               step={0.05}
-              value={plan.underlay.opacity}
+              value={underlay.opacity}
               onChange={(e) =>
                 run({
                   type: 'set_underlay',
-                  underlay: { ...plan.underlay!, opacity: Number(e.target.value) },
+                  underlay: { ...underlay, opacity: Number(e.target.value) },
                 })
               }
             />
           </label>
         </>
       ) : null}
+      <h3 className={styles.h3}>Room sizes</h3>
+      <label className={styles.row}>
+        <input
+          type="checkbox"
+          checked={roomSizes.all}
+          onChange={(e) => onRoomSizes({ all: e.target.checked, rooms: {} })}
+        />
+        <span>Show the width and depth of every room</span>
+      </label>
+      <p className={styles.caption}>
+        Inside sizes between wall faces; rooms that are not rectangles show their overall sizes.
+        Drawn from the walls, so they always match. Kept on this device, not in the plan.
+      </p>
+      <h3 className={styles.h3}>Editing</h3>
+      <label className={styles.row}>
+        <input type="checkbox" checked={snapBack} onChange={(e) => onSnapBack(e.target.checked)} />
+        <span>Undo moves that cut off a room</span>
+      </label>
+      <p className={styles.caption}>
+        When on, a drag that leaves a room with no door route to the entrance is undone, with the
+        reason. Kept on this device, not in the plan.
+      </p>
       <h3 className={styles.h3}>Totals</h3>
       <p
         className={styles.muted}
@@ -607,6 +833,166 @@ function RoomStretch({
           −
         </button>
       </div>
+    </div>
+  );
+}
+
+/** Rotate and duplicate buttons for a selection (every drag has a button or key, WCAG 2.2 SC
+ * 2.5.7). Rotation by any angle waits for angled-wall support. */
+function SelectionActions({
+  onRotate,
+  onDuplicate,
+}: {
+  onRotate: (quarterTurns: number) => void;
+  onDuplicate: () => void;
+}) {
+  const [why, setWhy] = useState(false);
+  return (
+    <>
+      <div className={styles.row}>
+        <button
+          type="button"
+          className={styles.btn}
+          onClick={() => onRotate(-1)}
+          title="Rotate left ([)"
+        >
+          Rotate left
+        </button>
+        <button
+          type="button"
+          className={styles.btn}
+          onClick={() => onRotate(1)}
+          title="Rotate right (])"
+        >
+          Rotate right
+        </button>
+        <button
+          type="button"
+          className={styles.btn}
+          onClick={onDuplicate}
+          title="Duplicate (Ctrl or Cmd + D)"
+        >
+          Duplicate
+        </button>
+        <button
+          type="button"
+          className={`${styles.btn} ${styles.unavailable}`}
+          aria-disabled="true"
+          aria-expanded={why}
+          onClick={() => setWhy((x) => !x)}
+        >
+          Any angle
+        </button>
+      </div>
+      {why ? (
+        <p className={styles.caption}>
+          Rotate by any angle needs angled walls, coming later. Quarter turns work now.
+        </p>
+      ) : null}
+    </>
+  );
+}
+
+/** Two or more items: a summary, group actions, and (walls only) a common thickness and kind. */
+function MultiPanel({
+  plan,
+  set,
+  findings,
+  units,
+  run,
+  onRotate,
+  onDuplicate,
+  onDelete,
+}: {
+  plan: PlanScene;
+  set: SelectionSet;
+  findings: PlanFinding[];
+  units: Units;
+  run: (c: PlanCommand | PlanCommand[]) => void;
+  onRotate: (quarterTurns: number) => void;
+  onDuplicate: () => void;
+  onDelete: () => void;
+}) {
+  const ids = new Set(set.items.map((x) => x.id));
+  const walls = set.items.every((x) => x.kind === 'wall')
+    ? plan.walls.filter((w) => ids.has(w.id))
+    : [];
+  const thickness = new Set(walls.map((w) => w.thickness_mm));
+  const kinds = new Set(walls.map((w) => w.kind));
+  const mine = findings.filter((f) => f.element_ids.some((id) => ids.has(id)));
+  return (
+    <div className={styles.panel}>
+      <h2 className={styles.h2}>{`${set.items.length} selected`}</h2>
+      <p className={styles.muted}>{selectionSummary(plan, set)}</p>
+      <SelectionActions onRotate={onRotate} onDuplicate={onDuplicate} />
+      <button type="button" className={styles.btn} onClick={onDelete} title="Delete (Delete key)">
+        Delete all
+      </button>
+      <p className={styles.caption}>
+        Drag any selected item to move them all, or use the arrow keys (Shift for ten steps). One
+        undo puts everything back.
+      </p>
+      {walls.length ? (
+        <>
+          <h3 className={styles.h3}>Walls</h3>
+          <LengthField
+            label={thickness.size === 1 ? 'Thickness' : 'Thickness (they differ; this sets all)'}
+            mm={walls[0]!.thickness_mm}
+            min={50}
+            onCommit={(v) =>
+              run(walls.map((w): PlanCommand => ({ type: 'set_wall', id: w.id, thickness_mm: v })))
+            }
+          />
+          <label className={styles.field}>
+            <span>Kind</span>
+            <select
+              className={styles.select}
+              value={kinds.size === 1 ? walls[0]!.kind : ''}
+              onChange={(e) =>
+                e.target.value &&
+                run(
+                  walls.map((w): PlanCommand => ({
+                    type: 'set_wall',
+                    id: w.id,
+                    kind: e.target.value as 'exterior' | 'interior',
+                  })),
+                )
+              }
+            >
+              {kinds.size === 1 ? null : (
+                <option value="" disabled>
+                  Mixed
+                </option>
+              )}
+              <option value="exterior">Outer wall</option>
+              <option value="interior">Inner wall</option>
+            </select>
+          </label>
+          <p className={styles.caption}>{`Total length ${len(
+            walls.reduce((sum, w) => {
+              const a = plan.nodes.find((n) => n.id === w.a);
+              const b = plan.nodes.find((n) => n.id === w.b);
+              return sum + (a && b ? Math.hypot(b.x_mm - a.x_mm, b.y_mm - a.y_mm) : 0);
+            }, 0),
+            units,
+          )}`}</p>
+        </>
+      ) : null}
+      <h3 className={styles.h3}>Checks</h3>
+      {mine.length ? (
+        <ul className={styles.list}>
+          {mine.map((f, i) => (
+            <li
+              key={i}
+              className={`${styles.finding} ${f.severity === 'error' ? styles.sevError : f.severity === 'warning' ? styles.sevWarning : styles.sevInfo}`}
+            >
+              {f.message}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className={styles.caption}>No findings here.</p>
+      )}
     </div>
   );
 }

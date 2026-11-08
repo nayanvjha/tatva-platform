@@ -1,0 +1,191 @@
+{
+  "version": "recognition-label-1",
+  "id": "rv0-007",
+  "image": {
+    "file": "rv0-007.png",
+    "width": 1474,
+    "height": 1752,
+    "sha256": "e599410ba22c58f21b9b0c2bf693deee563d124307a5571fc41ebe260402172c",
+    "hash_of": "grey_pixels"
+  },
+  "licence": {
+    "kind": "tatva_drawn",
+    "holder": "Tatva",
+    "licence_name": "Tatva-owned synthetic drawing",
+    "licence_url": "rights note: drawn by Tatva code (packages/design/src/plan/recognition-bench), no third-party content",
+    "read_on": "2026-11-08",
+    "commercial_use": true,
+    "notes": "Generated from Tatva layouts (generatePlans output or hand-written in Tatva code) by a seeded drawing script. Not a member upload, not a web image, not from any dataset."
+  },
+  "scale": {
+    "mm_per_px": 9,
+    "how": "drawn"
+  },
+  "walls": [
+    {
+      "x1": 320.33,
+      "y1": 320.44,
+      "x2": 320.33,
+      "y2": 1431.56,
+      "thickness_px": 25.56
+    },
+    {
+      "x1": 703.67,
+      "y1": 320.44,
+      "x2": 703.67,
+      "y2": 1431.56,
+      "thickness_px": 12.78
+    },
+    {
+      "x1": 820.33,
+      "y1": 320.44,
+      "x2": 820.33,
+      "y2": 1431.56,
+      "thickness_px": 12.78
+    },
+    {
+      "x1": 1153.67,
+      "y1": 320.44,
+      "x2": 1153.67,
+      "y2": 1431.56,
+      "thickness_px": 25.56
+    },
+    {
+      "x1": 320.33,
+      "y1": 320.44,
+      "x2": 1153.67,
+      "y2": 320.44,
+      "thickness_px": 25.56
+    },
+    {
+      "x1": 320.33,
+      "y1": 870.44,
+      "x2": 703.67,
+      "y2": 870.44,
+      "thickness_px": 12.78
+    },
+    {
+      "x1": 320.33,
+      "y1": 1192.67,
+      "x2": 703.67,
+      "y2": 1192.67,
+      "thickness_px": 12.78
+    },
+    {
+      "x1": 820.33,
+      "y1": 1214.89,
+      "x2": 1153.67,
+      "y2": 1214.89,
+      "thickness_px": 12.78
+    },
+    {
+      "x1": 320.33,
+      "y1": 1431.56,
+      "x2": 1153.67,
+      "y2": 1431.56,
+      "thickness_px": 25.56
+    }
+  ],
+  "openings": [
+    {
+      "kind": "door",
+      "wall_index": 4,
+      "centre_px": [512, 320.44],
+      "width_px": 111.11,
+      "swing": "left"
+    },
+    {
+      "kind": "opening",
+      "wall_index": 1,
+      "centre_px": [703.67, 595.44],
+      "width_px": 111.11,
+      "swing": "none"
+    },
+    {
+      "kind": "opening",
+      "wall_index": 5,
+      "centre_px": [512, 870.44],
+      "width_px": 166.67,
+      "swing": "none"
+    },
+    {
+      "kind": "door",
+      "wall_index": 6,
+      "centre_px": [512, 1192.67],
+      "width_px": 83.33,
+      "swing": "left"
+    },
+    {
+      "kind": "door",
+      "wall_index": 2,
+      "centre_px": [820.33, 767.67],
+      "width_px": 100,
+      "swing": "left"
+    },
+    {
+      "kind": "door",
+      "wall_index": 2,
+      "centre_px": [820.33, 1323.22],
+      "width_px": 83.33,
+      "swing": "left"
+    },
+    {
+      "kind": "window",
+      "wall_index": 0,
+      "centre_px": [320.33, 595.44],
+      "width_px": 200,
+      "swing": "none"
+    },
+    {
+      "kind": "window",
+      "wall_index": 0,
+      "centre_px": [320.33, 1031.56],
+      "width_px": 116.67,
+      "swing": "none"
+    },
+    {
+      "kind": "window",
+      "wall_index": 8,
+      "centre_px": [512, 1431.56],
+      "width_px": 100,
+      "swing": "none"
+    },
+    {
+      "kind": "window",
+      "wall_index": 3,
+      "centre_px": [1153.67, 767.67],
+      "width_px": 283.33,
+      "swing": "none"
+    },
+    {
+      "kind": "window",
+      "wall_index": 8,
+      "centre_px": [987, 1431.56],
+      "width_px": 66.67,
+      "swing": "none"
+    }
+  ],
+  "dimension_texts": [
+    {
+      "text": "10000",
+      "box": [129, 862, 116, 28],
+      "value_mm": 10000
+    },
+    {
+      "text": "10000",
+      "box": [1229, 862, 116, 28],
+      "value_mm": 10000
+    },
+    {
+      "text": "7500",
+      "box": [691, 217, 92, 28],
+      "value_mm": 7500
+    },
+    {
+      "text": "7500",
+      "box": [691, 1507, 92, 28],
+      "value_mm": 7500
+    }
+  ],
+  "tags": ["synthetic", "low_contrast", "noise", "dimension_text", "room_names"]
+}

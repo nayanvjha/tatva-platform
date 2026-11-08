@@ -1,5 +1,6 @@
 import type {
   Facing,
+  PlanDimension,
   PlanOpening,
   PlanRoom,
   PlanScene,
@@ -10,16 +11,30 @@ import type {
 } from '@tatva/contracts';
 import type { Point } from '../geometry';
 import { analysePlan, interiorPoint, projectOnWall, SNAP_TOLERANCE_MM, wallGeoms } from './analyse';
+import { type AnnotateCommand, applyAnnotateCommand, carryAttachedNotes } from './dimensions';
+import { PlanCommandError } from './errors';
+import { applyLayerCommand, assertUnlocked, type LayerCommand } from './layers';
+import {
+  duplicateElements,
+  moveElements,
+  moveRoom,
+  rotateElements,
+  type ManipulateCommand,
+} from './manipulate';
 import {
   EXTERIOR_WALL_MM,
   INTERIOR_WALL_MM,
   isTracedOnUnderlay,
   isUnscaled,
+  levelView,
   nextPlanId,
+  planIds,
   planLength,
+  planLevel,
   provenance,
   UNSCALED_CHECKED_NOTE,
   UNSCALED_TRACED_NOTE,
+  wallLevelId,
 } from './model';
 
 /**
@@ -27,6 +42,13 @@ import {
  * pure function applies. The editor, the assistant grammar, the generator and the API all change a
  * plan this way, and undo is the previous plan. Commands never invent sizes: they come from the
  * person, the brief or the defaults named in `model.ts`.
+ *
+ * DS-006 (plan-2): commands that create nodes or rooms, and the underlay commands, take an
+ * optional `level_id` (default: the lowest level). Commands spread the plan, so parts no command
+ * edits yet (furniture, annotations and the rest) are kept as they are. A command that removes a
+ * node, wall, opening or room leaves a valid plan: a dimension anchored to a removed node keeps
+ * the node's last position as a point, and an annotation pointing at a removed element points at
+ * nothing. Nothing else is changed silently.
  */
 export type PlanCommand =
   | {
@@ -39,6 +61,7 @@ export type PlanCommand =
       confidence?: number | null;
       /** Snap new ends to existing nodes within this distance (default 1 mm). */
       snap_mm?: number;
+      level_id?: string;
     }
   | { type: 'move_node'; id: string; x_mm: number; y_mm: number }
   | { type: 'move_wall'; id: string; dx_mm: number; dy_mm: number }
@@ -57,7 +80,15 @@ export type PlanCommand =
       patch: Partial<Omit<PlanOpening, 'id' | 'wall_id' | 'provenance'>>;
     }
   | { type: 'remove_opening'; id: string }
-  | { type: 'add_room'; name: string; room_type: RoomType; x_mm: number; y_mm: number; id?: string }
+  | {
+      type: 'add_room';
+      name: string;
+      room_type: RoomType;
+      x_mm: number;
+      y_mm: number;
+      id?: string;
+      level_id?: string;
+    }
   | {
       type: 'add_rect_room';
       x_mm: number;
@@ -67,6 +98,7 @@ export type PlanCommand =
       name: string;
       room_type: RoomType;
       source?: PlanSource;
+      level_id?: string;
     }
   | { type: 'update_room'; id: string; name?: string; room_type?: RoomType }
   | { type: 'move_room_anchor'; id: string; x_mm: number; y_mm: number }
@@ -84,19 +116,20 @@ export type PlanCommand =
   | { type: 'set_wall_height'; value_mm: number; source: PlanSource }
   | { type: 'set_style'; floor?: string; wall?: string }
   | { type: 'set_name'; name: string }
-  | { type: 'set_underlay'; underlay: PlanUnderlay | null }
+  | { type: 'set_underlay'; underlay: PlanUnderlay | null; level_id?: string }
   | { type: 'confirm_extracted'; ids: string[] }
   /** Set the underlay's scale (DS-002-A): multiply every position by `factor`, mark the underlay
    * calibrated, and upgrade the walls traced or checked on it to `calibrated`. Wall-finder walls
    * stay `extracted` until a person checks them. */
-  | { type: 'calibrate_underlay'; factor: number };
+  | { type: 'calibrate_underlay'; factor: number; level_id?: string }
+  /** DS-028: move, rotate, duplicate a selection and drag a room (`manipulate.ts`). */
+  | ManipulateCommand
+  /** DS-029: dimension lines and notes (`dimensions.ts`). They do not mark a plan as edited. */
+  | AnnotateCommand
+  /** DS-029: show, hide, lock or unlock a layer (`layers.ts`); one undo step. */
+  | LayerCommand;
 
-export class PlanCommandError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = 'PlanCommandError';
-  }
-}
+export { PlanCommandError };
 
 const GEOMETRY_COMMANDS = new Set<PlanCommand['type']>([
   'add_wall',
@@ -119,19 +152,43 @@ const GEOMETRY_COMMANDS = new Set<PlanCommand['type']>([
   'set_wall_source',
   'confirm_extracted',
   'calibrate_underlay',
+  'move_elements',
+  'rotate_elements',
+  'duplicate_elements',
+  'move_room',
 ]);
 
 const r = Math.round;
 
-function findOrAddNode(plan: PlanScene, p: Point, snap: number): [PlanScene, string] {
-  const hit = plan.nodes.find((n) => Math.hypot(n.x_mm - p.x, n.y_mm - p.y) <= snap);
-  if (hit) return [plan, hit.id];
-  const id = nextPlanId(plan, 'n');
-  return [{ ...plan, nodes: [...plan.nodes, { id, x_mm: r(p.x), y_mm: r(p.y) }] }, id];
+/** The level a command acts on (the lowest by default); an unknown id is a command error. */
+function levelIdOf(plan: PlanScene, levelId: string | undefined): string {
+  try {
+    return planLevel(plan, levelId).id;
+  } catch {
+    throw new PlanCommandError(`No level ${levelId}.`);
+  }
 }
 
-/** Parts of a to b not already covered by a collinear wall, as distance ranges along a to b. */
-function uncovered(plan: PlanScene, a: Point, b: Point): [number, number][] {
+function findOrAddNode(
+  plan: PlanScene,
+  p: Point,
+  snap: number,
+  levelId: string,
+): [PlanScene, string] {
+  const hit = plan.nodes.find(
+    (n) => n.level_id === levelId && Math.hypot(n.x_mm - p.x, n.y_mm - p.y) <= snap,
+  );
+  if (hit) return [plan, hit.id];
+  const id = nextPlanId(plan, 'n');
+  return [
+    { ...plan, nodes: [...plan.nodes, { id, level_id: levelId, x_mm: r(p.x), y_mm: r(p.y) }] },
+    id,
+  ];
+}
+
+/** Parts of a to b not already covered by a collinear wall on the level, as distance ranges
+ * along a to b. */
+function uncovered(plan: PlanScene, a: Point, b: Point, levelId: string): [number, number][] {
   const len = Math.hypot(b.x - a.x, b.y - a.y);
   const fake = {
     a,
@@ -140,7 +197,7 @@ function uncovered(plan: PlanScene, a: Point, b: Point): [number, number][] {
     dir: { x: (b.x - a.x) / len, y: (b.y - a.y) / len },
   } as Parameters<typeof projectOnWall>[0];
   const covered: [number, number][] = [];
-  for (const w of wallGeoms(plan).values()) {
+  for (const w of wallGeoms(levelView(plan, levelId)).values()) {
     const pa = projectOnWall(fake, w.a);
     const pb = projectOnWall(fake, w.b);
     if (Math.abs(pa.off) <= SNAP_TOLERANCE_MM && Math.abs(pb.off) <= SNAP_TOLERANCE_MM) {
@@ -164,15 +221,16 @@ function addWall(plan: PlanScene, c: Extract<PlanCommand, { type: 'add_wall' }>)
   const len = Math.hypot(c.b.x - c.a.x, c.b.y - c.a.y);
   if (len < 100) throw new PlanCommandError('A wall must be at least 100 mm long.');
   const snap = c.snap_mm ?? 1;
+  const levelId = levelIdOf(plan, c.level_id);
   let next = plan;
   const dir = { x: (c.b.x - c.a.x) / len, y: (c.b.y - c.a.y) / len };
-  for (const [lo, hi] of uncovered(plan, c.a, c.b)) {
+  for (const [lo, hi] of uncovered(plan, c.a, c.b, levelId)) {
     const p = { x: c.a.x + dir.x * lo, y: c.a.y + dir.y * lo };
     const q = { x: c.a.x + dir.x * hi, y: c.a.y + dir.y * hi };
     let ida: string;
     let idb: string;
-    [next, ida] = findOrAddNode(next, p, snap);
-    [next, idb] = findOrAddNode(next, q, snap);
+    [next, ida] = findOrAddNode(next, p, snap, levelId);
+    [next, idb] = findOrAddNode(next, q, snap, levelId);
     if (ida === idb) continue;
     const kind = c.kind ?? 'interior';
     const wall: PlanWall = {
@@ -183,7 +241,7 @@ function addWall(plan: PlanScene, c: Extract<PlanCommand, { type: 'add_wall' }>)
       kind,
       length: provenance(c.source ?? 'user', hi - lo, {
         confidence: c.confidence ?? null,
-        note: c.source === 'ai_estimate' && isUnscaled(plan) ? UNSCALED_TRACED_NOTE : null,
+        note: c.source === 'ai_estimate' && isUnscaled(plan, levelId) ? UNSCALED_TRACED_NOTE : null,
       }),
     };
     next = { ...next, walls: [...next.walls, wall] };
@@ -217,11 +275,22 @@ function moveNodes(plan: PlanScene, ids: Set<string>, dx: number, dy: number): P
   };
 }
 
-/** Re-centre every room's anchor inside its (possibly moved) loop, so ids stay with their room. */
+/** Re-centre every room's anchor inside its (possibly moved) loop, so ids stay with their room.
+ * Each room is read on its own level. */
 export function reanchorRooms(before: PlanScene, after: PlanScene): PlanScene {
-  const a0 = analysePlan(before);
-  const a1 = analysePlan(after);
+  const byLevel = new Map(
+    after.levels.map((l) => [
+      l.id,
+      {
+        a0: before.levels.some((x) => x.id === l.id) ? analysePlan(before, l.id) : null,
+        a1: analysePlan(after, l.id),
+      },
+    ]),
+  );
   const rooms = after.rooms.map((room) => {
+    const pair = byLevel.get(room.level_id);
+    if (!pair) return room;
+    const { a0, a1 } = pair;
     const g1 = a1.rooms.find((x) => x.room.id === room.id);
     if (g1?.polygon) {
       // An anchor left on (or against) a wall moves to a clear point inside its room.
@@ -234,7 +303,7 @@ export function reanchorRooms(before: PlanScene, after: PlanScene): PlanScene {
       const q = interiorPoint(g1.polygon);
       return { ...room, anchor: { x_mm: q.x, y_mm: q.y } };
     }
-    const g0 = a0.rooms.find((x) => x.room.id === room.id);
+    const g0 = a0?.rooms.find((x) => x.room.id === room.id);
     if (!g0?.polygon) return room;
     // The loop moved away from the anchor: use the new face nearest the old centre.
     const c = interiorPoint(g0.polygon);
@@ -254,7 +323,9 @@ function moveRoomSide(
   plan: PlanScene,
   c: Extract<PlanCommand, { type: 'move_room_side' }>,
 ): PlanScene {
-  const g = analysePlan(plan).rooms.find((x) => x.room.id === c.id);
+  const room = needRoom(plan, c.id);
+  const levelId = room.level_id;
+  const g = analysePlan(plan, levelId).rooms.find((x) => x.room.id === c.id);
   if (!g?.polygon) throw new PlanCommandError('That room is not closed by walls yet.');
   if (!g.rectangle)
     throw new PlanCommandError('Only rectangular rooms can be stretched by a side for now.');
@@ -278,7 +349,7 @@ function moveRoomSide(
   // Walls on the side's line that overlap the room's side, then every node on those walls' span.
   const lo = vertical ? minY : minX;
   const hi = vertical ? maxY : maxX;
-  const geoms = [...wallGeoms(plan).values()].filter((w) => {
+  const geoms = [...wallGeoms(levelView(plan, levelId)).values()].filter((w) => {
     const on = (p: Point) => Math.abs((vertical ? p.x : p.y) - line) <= SNAP_TOLERANCE_MM;
     if (!on(w.a) || !on(w.b)) return false;
     const s0 = Math.min(vertical ? w.a.y : w.a.x, vertical ? w.b.y : w.b.x);
@@ -290,6 +361,7 @@ function moveRoomSide(
   const s1 = Math.max(...geoms.flatMap((w) => (vertical ? [w.a.y, w.b.y] : [w.a.x, w.b.x])));
   const ids = new Set<string>();
   for (const n of plan.nodes) {
+    if (n.level_id !== levelId) continue;
     const along = vertical ? n.y_mm : n.x_mm;
     const across = vertical ? n.x_mm : n.y_mm;
     if (
@@ -312,7 +384,7 @@ function moveRoomSide(
         ? {
             ...w,
             // DS-002-A: on an image with no scale, a dragged length is still an estimate.
-            length: isUnscaled(plan)
+            length: isUnscaled(plan, levelId)
               ? { ...w.length, source: 'ai_estimate', confidence: null, note: UNSCALED_TRACED_NOTE }
               : { ...w.length, source: 'user', confidence: null },
           }
@@ -323,8 +395,9 @@ function moveRoomSide(
 
 /** Labels every closed area that has no room yet as "Room N" (type other), as drawing closes a
  * loop: a new room starts out generic until the person names it. */
-export function labelNewRooms(plan: PlanScene): PlanScene {
-  const an = analysePlan(plan);
+export function labelNewRooms(plan: PlanScene, levelId?: string): PlanScene {
+  const level = levelIdOf(plan, levelId);
+  const an = analysePlan(plan, level);
   let next = plan;
   for (const f of an.faces) {
     if (an.roomOfFace.has(f.index) || f.area_mm2 < 250_000) continue;
@@ -337,16 +410,59 @@ export function labelNewRooms(plan: PlanScene): PlanScene {
       room_type: 'other',
       x_mm: p.x,
       y_mm: p.y,
+      level_id: level,
     });
   }
   return next;
 }
 
+/**
+ * Referential clean-up after a command (DS-006 sub-task 14): a dimension anchored to a node that
+ * is gone keeps the node's last position as a point anchor, and an annotation that pointed at a
+ * removed element points at nothing. Nothing else changes.
+ */
+export function cleanPlanReferences(before: PlanScene, after: PlanScene): PlanScene {
+  if (after.dimensions.length === 0 && after.annotations.length === 0) return after;
+  const nodes = new Set(after.nodes.map((n) => n.id));
+  const old = new Map(before.nodes.map((n) => [n.id, n]));
+  const ids = planIds(after);
+  for (const l of after.layers) ids.delete(l.id);
+  let changed = false;
+  const anchor = (a: PlanDimension['a']): PlanDimension['a'] => {
+    if (a.type !== 'node' || nodes.has(a.node_id)) return a;
+    const n = old.get(a.node_id);
+    if (!n) return a;
+    changed = true;
+    return { type: 'point', x_mm: n.x_mm, y_mm: n.y_mm };
+  };
+  const dimensions = after.dimensions.map((d) => {
+    const a = anchor(d.a);
+    const b = anchor(d.b);
+    return a === d.a && b === d.b ? d : { ...d, a, b };
+  });
+  const annotations = after.annotations.map((x) => {
+    if (x.target_id === null || ids.has(x.target_id)) return x;
+    changed = true;
+    return { ...x, target_id: null };
+  });
+  return changed ? { ...after, dimensions, annotations } : after;
+}
+
 export function applyPlanCommand(plan: PlanScene, c: PlanCommand): PlanScene {
   let next = applyRaw(plan, c);
-  if (c.type === 'add_wall' || c.type === 'split_wall') next = labelNewRooms(next);
+  // DS-029: nothing on a locked layer changes, whatever asked (D-DS-084). `set_layer` is how a
+  // layer is unlocked, so it is never refused.
+  if (c.type !== 'set_layer') assertUnlocked(plan, next);
+  if (c.type === 'add_wall') next = labelNewRooms(next, c.level_id);
+  if (c.type === 'split_wall') {
+    const w = plan.walls.find((x) => x.id === c.id);
+    next = labelNewRooms(next, (w && wallLevelId(plan, w)) ?? undefined);
+  }
+  next = cleanPlanReferences(plan, next);
   if (GEOMETRY_COMMANDS.has(c.type)) {
     next = reanchorRooms(plan, next);
+    // DS-029: notes attached to a room, wall or opening move with it (D-DS-083).
+    next = carryAttachedNotes(plan, next);
     next = { ...next, origin: { ...next.origin, edited: true } };
   }
   return next;
@@ -361,7 +477,9 @@ function applyRaw(plan: PlanScene, c: PlanCommand): PlanScene {
     case 'add_wall':
       return addWall(plan, c);
     case 'move_node': {
-      if (!plan.nodes.some((n) => n.id === c.id)) throw new PlanCommandError(`No node ${c.id}.`);
+      const node = plan.nodes.find((n) => n.id === c.id);
+      if (!node) throw new PlanCommandError(`No node ${c.id}.`);
+      const unscaled = isUnscaled(plan, node.level_id);
       const touched = new Set(
         plan.walls.filter((w) => w.a === c.id || w.b === c.id).map((w) => w.id),
       );
@@ -371,7 +489,7 @@ function applyRaw(plan: PlanScene, c: PlanCommand): PlanScene {
           n.id === c.id ? { ...n, x_mm: r(c.x_mm), y_mm: r(c.y_mm) } : n,
         ),
         walls: plan.walls.map((w) =>
-          touched.has(w.id) && isUnscaled(plan)
+          touched.has(w.id) && unscaled
             ? {
                 ...w,
                 length: provenance('ai_estimate', w.length.uncertainty_mm * 10 || 1_000, {
@@ -447,14 +565,14 @@ function applyRaw(plan: PlanScene, c: PlanCommand): PlanScene {
       const g = wallGeoms(plan);
       // DS-002-A: on an image with no scale, a checked wall is still an estimate. It becomes
       // `calibrated` when the scale is set (`calibrate_underlay`), never `user`.
-      const unscaled = isUnscaled(plan);
+      const unscaled = (w: PlanWall) => isUnscaled(plan, wallLevelId(plan, w));
       return {
         ...plan,
         walls: plan.walls.map((w) =>
           ids.has(w.id) && w.length.source === 'extracted'
             ? {
                 ...w,
-                length: unscaled
+                length: unscaled(w)
                   ? provenance('ai_estimate', g.get(w.id)?.length_mm ?? 1000, {
                       note: UNSCALED_CHECKED_NOTE,
                     })
@@ -464,32 +582,16 @@ function applyRaw(plan: PlanScene, c: PlanCommand): PlanScene {
         ),
       };
     }
-    case 'calibrate_underlay': {
-      const u = plan.underlay;
-      if (!u) throw new PlanCommandError('Add a plan image before setting its scale.');
-      const k = c.factor;
-      if (!Number.isFinite(k) || k <= 0)
-        throw new PlanCommandError('The scale must be above zero.');
-      const scaled: PlanScene = {
-        ...plan,
-        underlay: { ...u, mm_per_px: u.mm_per_px * k, calibrated: true },
-        nodes: plan.nodes.map((n) => ({ ...n, x_mm: r(n.x_mm * k), y_mm: r(n.y_mm * k) })),
-        openings: plan.openings.map((o) => ({ ...o, offset_mm: r(o.offset_mm * k) })),
-        rooms: plan.rooms.map((x) => ({
-          ...x,
-          anchor: { x_mm: r(x.anchor.x_mm * k), y_mm: r(x.anchor.y_mm * k) },
-        })),
-      };
-      const g = wallGeoms(scaled);
-      return {
-        ...scaled,
-        walls: scaled.walls.map((w) =>
-          isTracedOnUnderlay(w.length)
-            ? { ...w, length: provenance('calibrated', g.get(w.id)?.length_mm ?? 1000) }
-            : w,
-        ),
-      };
-    }
+    case 'calibrate_underlay':
+      return calibrateUnderlay(plan, c);
+    case 'move_elements':
+      return moveElements(plan, c);
+    case 'rotate_elements':
+      return rotateElements(plan, c);
+    case 'duplicate_elements':
+      return duplicateElements(plan, c);
+    case 'move_room':
+      return moveRoom(plan, c);
     case 'remove_wall': {
       needWall(plan, c.id);
       return dropOrphanNodes({
@@ -505,7 +607,11 @@ function applyRaw(plan: PlanScene, c: PlanCommand): PlanScene {
         throw new PlanCommandError('Split at least 100 mm from each end.');
       const p = { x: g.a.x + g.dir.x * c.at_mm, y: g.a.y + g.dir.y * c.at_mm };
       const nid = nextPlanId(plan, 'n');
-      const with1 = { ...plan, nodes: [...plan.nodes, { id: nid, x_mm: r(p.x), y_mm: r(p.y) }] };
+      const level_id = wallLevelId(plan, w) ?? levelIdOf(plan, undefined);
+      const with1 = {
+        ...plan,
+        nodes: [...plan.nodes, { id: nid, level_id, x_mm: r(p.x), y_mm: r(p.y) }],
+      };
       const w2id = nextPlanId(with1, 'w');
       const first: PlanWall = { ...w, b: nid };
       const second: PlanWall = { ...w, id: w2id, a: nid };
@@ -543,9 +649,11 @@ function applyRaw(plan: PlanScene, c: PlanCommand): PlanScene {
     case 'add_room': {
       const room: PlanRoom = {
         id: c.id ?? nextPlanId(plan, 'room'),
+        level_id: levelIdOf(plan, c.level_id),
         name: c.name.trim().slice(0, 40) || 'Room',
         type: c.room_type,
         anchor: { x_mm: r(c.x_mm), y_mm: r(c.y_mm) },
+        finishes: null,
       };
       return { ...plan, rooms: [...plan.rooms, room] };
     }
@@ -559,12 +667,13 @@ function applyRaw(plan: PlanScene, c: PlanCommand): PlanScene {
         { x: x + w, y: y + h },
         { x, y: y + h },
       ];
+      const level_id = levelIdOf(plan, c.level_id);
       let next = plan;
       for (let i = 0; i < 4; i++) {
         const a = corners[i]!;
         const b = corners[(i + 1) % 4]!;
-        if (uncovered(next, a, b).length === 0) continue;
-        next = addWall(next, { type: 'add_wall', a, b, source: c.source, snap_mm: 1 });
+        if (uncovered(next, a, b, level_id).length === 0) continue;
+        next = addWall(next, { type: 'add_wall', a, b, source: c.source, snap_mm: 1, level_id });
       }
       return applyRaw(next, {
         type: 'add_room',
@@ -572,6 +681,7 @@ function applyRaw(plan: PlanScene, c: PlanCommand): PlanScene {
         room_type: c.room_type,
         x_mm: x + w / 2,
         y_mm: y + h / 2,
+        level_id,
       });
     }
     case 'update_room': {
@@ -619,7 +729,15 @@ function applyRaw(plan: PlanScene, c: PlanCommand): PlanScene {
     case 'set_plot':
       return {
         ...plan,
-        plot: { width: planLength(c.width_mm, c.source), depth: planLength(c.depth_mm, c.source) },
+        // The plot's outline, road sides and rule set (plan-2) stay as they were.
+        plot: {
+          outline: null,
+          road_sides: [],
+          rule_set_id: null,
+          ...plan.plot,
+          width: planLength(c.width_mm, c.source),
+          depth: planLength(c.depth_mm, c.source),
+        },
       };
     case 'clear_plot':
       return { ...plan, plot: null };
@@ -636,9 +754,84 @@ function applyRaw(plan: PlanScene, c: PlanCommand): PlanScene {
       };
     case 'set_name':
       return { ...plan, name: c.name.trim().slice(0, 80) || plan.name };
-    case 'set_underlay':
-      return { ...plan, underlay: c.underlay };
+    case 'add_dimension':
+    case 'update_dimension':
+    case 'remove_dimension':
+    case 'add_annotation':
+    case 'update_annotation':
+    case 'remove_annotation':
+      return applyAnnotateCommand(plan, c);
+    case 'set_layer':
+      return applyLayerCommand(plan, c);
+    case 'set_underlay': {
+      const id = levelIdOf(plan, c.level_id);
+      return {
+        ...plan,
+        levels: plan.levels.map((l) => (l.id === id ? { ...l, underlay: c.underlay } : l)),
+      };
+    }
   }
+}
+
+/**
+ * Set a level's underlay scale (DS-002-A, per level since DS-006): every position on that level
+ * is multiplied by `factor` (nodes, opening offsets on its walls, room anchors, and the plan-2
+ * parts placed on it), the underlay is marked calibrated, and the walls traced or checked on it
+ * become `calibrated`. Sizes (furniture, columns) are not scaled: they are not traced.
+ */
+function calibrateUnderlay(
+  plan: PlanScene,
+  c: Extract<PlanCommand, { type: 'calibrate_underlay' }>,
+): PlanScene {
+  const levelId = levelIdOf(plan, c.level_id);
+  const level = plan.levels.find((l) => l.id === levelId)!;
+  const u = level.underlay;
+  if (!u) throw new PlanCommandError('Add a plan image before setting its scale.');
+  const k = c.factor;
+  if (!Number.isFinite(k) || k <= 0) throw new PlanCommandError('The scale must be above zero.');
+  const on = (id: string) => id === levelId;
+  const view = levelView(plan, levelId);
+  const nodeIds = new Set(view.nodes.map((n) => n.id));
+  const wallIds = new Set(view.walls.map((w) => w.id));
+  const pt = <T extends { x_mm: number; y_mm: number }>(p: T): T => ({
+    ...p,
+    x_mm: r(p.x_mm * k),
+    y_mm: r(p.y_mm * k),
+  });
+  const scaled: PlanScene = {
+    ...plan,
+    levels: plan.levels.map((l) =>
+      on(l.id) ? { ...l, underlay: { ...u, mm_per_px: u.mm_per_px * k, calibrated: true } } : l,
+    ),
+    nodes: plan.nodes.map((n) => (nodeIds.has(n.id) ? pt(n) : n)),
+    openings: plan.openings.map((o) =>
+      wallIds.has(o.wall_id) ? { ...o, offset_mm: r(o.offset_mm * k) } : o,
+    ),
+    rooms: plan.rooms.map((x) => (on(x.level_id) ? { ...x, anchor: pt(x.anchor) } : x)),
+    columns: plan.columns.map((x) => (on(x.level_id) ? pt(x) : x)),
+    stairs: plan.stairs.map((x) => (on(x.from_level_id) ? pt(x) : x)),
+    voids: plan.voids.map((x) => (on(x.level_id) ? { ...x, outline: x.outline.map(pt) } : x)),
+    furniture: plan.furniture.map((x) => (on(x.level_id) ? pt(x) : x)),
+    annotations: plan.annotations.map((x) => (on(x.level_id) ? { ...x, at: pt(x.at) } : x)),
+    dimensions: plan.dimensions.map((x) =>
+      on(x.level_id)
+        ? {
+            ...x,
+            a: x.a.type === 'point' ? pt(x.a) : x.a,
+            b: x.b.type === 'point' ? pt(x.b) : x.b,
+          }
+        : x,
+    ),
+  };
+  const g = wallGeoms(scaled);
+  return {
+    ...scaled,
+    walls: scaled.walls.map((w) =>
+      wallIds.has(w.id) && isTracedOnUnderlay(w.length)
+        ? { ...w, length: provenance('calibrated', g.get(w.id)?.length_mm ?? 1000) }
+        : w,
+    ),
+  };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -664,6 +857,17 @@ export function pushPlan(h: PlanHistory, next: PlanScene): PlanHistory {
 export function runPlan(h: PlanHistory, cs: PlanCommand | readonly PlanCommand[]): PlanHistory {
   const list = Array.isArray(cs) ? cs : [cs as PlanCommand];
   return pushPlan(h, applyPlanCommands(h.present, list));
+}
+
+/**
+ * Applies commands into the current history step instead of a new one (DS-028): a held arrow key
+ * nudges many times but undoes in one step. With no step yet, it starts one.
+ */
+export function amendPlan(h: PlanHistory, cs: PlanCommand | readonly PlanCommand[]): PlanHistory {
+  if (!h.past.length) return runPlan(h, cs);
+  const list = Array.isArray(cs) ? cs : [cs as PlanCommand];
+  const next = applyPlanCommands(h.present, list);
+  return next === h.present ? h : { ...h, present: next, future: [] };
 }
 
 export function undoPlan(h: PlanHistory): PlanHistory {

@@ -1,5 +1,10 @@
 import { defineConfig, devices } from '@playwright/test';
 
+// Plan Studio scripts (DS-027) run only when asked: PLAN_STUDIO_E2E=on turns the studio on in the
+// test server and adds the plan-perf and plan-behaviour projects. The default run is unchanged.
+const planStudio = process.env.PLAN_STUDIO_E2E === 'on';
+const PLAN_SPECS = /plan-(perf|behaviour|a11y|touch)\.spec\.ts$/;
+
 /**
  * Web smoke (spec §21: Playwright for admin and the public web). Runs against a production
  * build: `pnpm --filter @tatva/web build` first. Browsers resolve *.localhost to 127.0.0.1,
@@ -29,14 +34,49 @@ export default defineConfig({
         API_INTERNAL_URL: 'http://127.0.0.1:4100',
         // The stub serves the stand-in signed image links (e2e/stub-api.ts).
         IMAGE_ORIGINS: 'http://127.0.0.1:4100',
+        ...(planStudio ? { PLAN_STUDIO: 'on' } : {}),
       },
     },
   ],
   projects: [
     {
       name: 'desktop',
+      testIgnore: PLAN_SPECS,
       use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
     },
-    { name: 'mobile', use: { ...devices['Pixel 7'] } },
+    { name: 'mobile', testIgnore: PLAN_SPECS, use: { ...devices['Pixel 7'] } },
+    ...(planStudio
+      ? [
+          {
+            name: 'plan-perf',
+            testMatch: /plan-perf\.spec\.ts$/,
+            use: {
+              ...devices['Desktop Chrome'],
+              viewport: { width: 1440, height: 900 },
+              deviceScaleFactor: 1,
+            },
+          },
+          {
+            name: 'plan-behaviour',
+            testMatch: /plan-behaviour\.spec\.ts$/,
+            use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
+          },
+          // DS-030: accessibility (axe-core and keyboard) and touch, tablet sized for touch.
+          {
+            name: 'plan-a11y',
+            testMatch: /plan-a11y\.spec\.ts$/,
+            use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
+          },
+          {
+            name: 'plan-touch',
+            testMatch: /plan-touch\.spec\.ts$/,
+            use: {
+              ...devices['Desktop Chrome'],
+              viewport: { width: 1024, height: 768 },
+              hasTouch: true,
+            },
+          },
+        ]
+      : []),
   ],
 });
