@@ -12,6 +12,13 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
   test: {
     include: ['src/**/*.test.ts'],
+    // DS-016: wall-clock budgets run on demand (`pnpm --filter @tatva/design test:perf`), not in the
+    // full check, where an 8 GB laptop under load slows them ten times or more (DS-003, DS-028).
+    exclude: [
+      '**/node_modules/**',
+      '**/dist/**',
+      ...(process.env.PLAN_PERF === '1' ? [] : ['src/**/*.perf.test.ts']),
+    ],
     pool: 'forks',
     poolOptions: { forks: { maxForks: 2, minForks: 1 } },
     testTimeout: 30_000,
