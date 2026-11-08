@@ -161,7 +161,12 @@ export type PlanRoom = z.infer<typeof PlanRoom>;
 export const Facing = z.enum(['north', 'east', 'south', 'west']);
 export type Facing = z.infer<typeof Facing>;
 
-export const HomeKind = z.enum(['apartment', 'independent_house']);
+/** DS-051 (contracts version set at merge): `row_house` and `villa` added (D-DS-240). Older
+ * briefs with `apartment` or `independent_house` read unchanged. */
+export const HOME_KIND_MESSAGE = 'Choose an apartment, an independent house, a row house or a villa.';
+export const HomeKind = z.enum(['apartment', 'independent_house', 'row_house', 'villa'], {
+  message: HOME_KIND_MESSAGE,
+});
 export type HomeKind = z.infer<typeof HomeKind>;
 
 export const BudgetBand = z.enum(['unknown', 'essential', 'comfort', 'premium', 'luxury']);
@@ -242,6 +247,15 @@ export const PlanBrief = z
     extras: z.array(PlanExtra).max(6),
     priorities: z.array(PlanPriority).max(6),
     vastu: z.boolean(),
+    /**
+     * DS-051 (additive, D-DS-241): which Vastu preferences are switched on, by id
+     * (`PL-VASTU-nn`). Absent: every preference in the default set. Read only when `vastu` is
+     * true and the facing is set. An id the engine does not know is ignored.
+     */
+    vastu_preferences: z
+      .array(z.string().regex(/^PL-VASTU-\d{2}$/))
+      .max(20)
+      .optional(),
     budget: BudgetBand,
     floors: z
       .array(PlanFloorBrief)

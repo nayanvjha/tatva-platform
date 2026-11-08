@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   CreatePlan,
+  HOME_KIND_MESSAGE,
   PLAN_DUPLEX_KITCHEN_MESSAGE,
   PLAN_FLOOR_LIMIT_MESSAGE,
   PLAN_MAX_FLOORS,
@@ -978,5 +979,44 @@ describe('DS-021 multi-floor brief (0.64.0)', () => {
       }).success,
     ).toBe(true);
     expect(PlanScoreReason.safeParse({ tone: 'maybe', text: 'x' }).success).toBe(false);
+  });
+});
+
+describe('DS-051 home kinds and Vastu preference choices (additive)', () => {
+  const brief = {
+    home: 'apartment',
+    plot_width_mm: 9_000,
+    plot_depth_mm: 12_000,
+    facing: 'east',
+    bedrooms: 2,
+    bathrooms: 2,
+    kitchen: 'closed',
+    extras: [],
+    priorities: [],
+    vastu: true,
+    budget: 'unknown',
+  };
+
+  it('takes row_house and villa, and older briefs read unchanged', () => {
+    for (const home of ['apartment', 'independent_house', 'row_house', 'villa'])
+      expect(PlanBrief.safeParse({ ...brief, home }).success, home).toBe(true);
+    expect(PlanBrief.parse(brief)).toEqual(brief);
+  });
+
+  it('refuses an unknown home kind with a plain message', () => {
+    const r = PlanBrief.safeParse({ ...brief, home: 'castle' });
+    expect(r.success).toBe(false);
+    if (!r.success) expect(r.error.issues[0]!.message).toBe(HOME_KIND_MESSAGE);
+  });
+
+  it('takes an optional list of Vastu preference ids, and refuses other strings', () => {
+    expect(PlanBrief.safeParse({ ...brief, vastu_preferences: [] }).success).toBe(true);
+    expect(
+      PlanBrief.safeParse({ ...brief, vastu_preferences: ['PL-VASTU-01', 'PL-VASTU-03'] }).success,
+    ).toBe(true);
+    expect(PlanBrief.safeParse({ ...brief, vastu_preferences: ['kitchen'] }).success).toBe(false);
+    expect(
+      PlanBrief.safeParse({ ...brief, vastu_preferences: Array(21).fill('PL-VASTU-01') }).success,
+    ).toBe(false);
   });
 });

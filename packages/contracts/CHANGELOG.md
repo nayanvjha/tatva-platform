@@ -1003,3 +1003,15 @@ at merge. No existing response shape changes (D-FO-06).
 - No change to existing shapes. `package.json` is 0.66.0, reserved in `RESERVATIONS.md` (DS-021
   holds 0.64.0 and DS-042 0.65.0); if another Part merges first the next free minor is used at
   merge.
+
+## 0.68.0 (8 November 2026, Indian home data, DS-051; version set at merge)
+
+- `HomeKind` gains `row_house` and `villa` (D-DS-240). Older briefs with `apartment` or
+  `independent_house` read unchanged. An unknown kind is refused with `HOME_KIND_MESSAGE`
+  ("Choose an apartment, an independent house, a row house or a villa.").
+- `PlanBrief.vastu_preferences` (optional, additive, D-DS-241): the Vastu preference ids switched
+  on (`PL-VASTU-nn`, at most 20). Absent means every preference in the default set. `vastu`
+  stays a boolean, so old and new briefs share one shape and the generate route accepts both.
+- No other change. `package.json` is 0.68.0, reserved in `RESERVATIONS.md` (DS-044 holds 0.67.0,
+  not merged at reservation time); if the order of merges changes, the next free minor is used at
+  merge.
