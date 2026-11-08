@@ -56,6 +56,12 @@ export const DEFAULT_TIMEOUT_MS: Record<AiCapability, number> = {
   client_update: 90_000,
   // TB-9 (D-TB-70): turns run inline in the API, never as a worker job; listed for the record only.
   design_assistant: 90_000,
+  // DS-042 (D-DS-202): plan_render is the one Studio capability on J-30 (the room_redesign value);
+  // the three text capabilities run inline in the API and are listed for the record only.
+  plan_brief: 90_000,
+  plan_edit: 90_000,
+  plan_explain: 90_000,
+  plan_render: 300_000,
 };
 
 /** One provider call never waits longer than this (prompt 09 section 7). */
