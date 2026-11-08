@@ -66,7 +66,7 @@ interface Cell {
 const STEP = 50;
 const snap = (v: number) => Math.round(v / STEP) * STEP;
 
-interface RoomReq {
+export interface RoomReq {
   key: PlanRoomKey;
   id: string;
   name: string;
@@ -132,6 +132,11 @@ export function roomsForBrief(brief: PlanBrief): RoomReq[] {
       attachedTo: undefined,
     });
   return out;
+}
+
+/** A room's target area for this brief, with the priority adjustments (DS-019 reuses it). */
+export function roomTargetArea(key: PlanRoomKey, brief: PlanBrief): number {
+  return target(key, brief);
 }
 
 function target(key: PlanRoomKey, brief: PlanBrief): number {

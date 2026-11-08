@@ -275,3 +275,99 @@ export const RERA_CARPET_CITATION = `${RERA_CARPET_SOURCE.act}, ${RERA_CARPET_SO
  * DS-017 define it, so this is Tatva's own definition. */
 export const BUILT_UP_DEFINITION =
   'Tatva definition, not a statutory term: the floor area of every closed room (balconies included) plus the area under all the walls around them.';
+
+/**
+ * Generator v2 adjacency rules (DS-019 sub-task 4, D-DS-155). Which rooms should touch, or should
+ * not open into each other, and why. Every row is a Tatva ASSUMPTION about good layouts (or a
+ * preference the person chose); none is a regulation. `must` rows are hard requirements for a
+ * variant to be returned; `should` rows count in the adjacency score; `avoid` rows count against
+ * it. There is no Vastu row here: new Vastu content waits on SD-13 (DS-051), and the Vastu
+ * preference score reads only `VASTU_PREFERENCES`.
+ */
+export type AdjacencyKind = 'must' | 'should' | 'avoid';
+
+export interface AdjacencyRule {
+  id: string;
+  kind: AdjacencyKind;
+  /** `assumption`: Tatva's judgement of good practice; `preference`: shown only when chosen. */
+  basis: 'assumption' | 'preference';
+  /** Relative weight inside its kind (Tatva assumption). */
+  weight: number;
+  /** A plain one-line reason, shown in reasons and the decision log. */
+  reason: string;
+}
+
+export const ADJACENCY_RULES = {
+  attached_bath: {
+    id: 'ADJ-01',
+    kind: 'must',
+    basis: 'assumption',
+    weight: 1,
+    reason: 'An attached bathroom opens only from its own bedroom.',
+  },
+  entrance_living: {
+    id: 'ADJ-02',
+    kind: 'must',
+    basis: 'assumption',
+    weight: 1,
+    reason: 'The main door opens into the foyer or the living room.',
+  },
+  kitchen_dining: {
+    id: 'ADJ-03',
+    kind: 'should',
+    basis: 'assumption',
+    weight: 3,
+    reason: 'The kitchen sits beside the dining area, so food does not cross the home.',
+  },
+  living_dining: {
+    id: 'ADJ-04',
+    kind: 'should',
+    basis: 'assumption',
+    weight: 2,
+    reason: 'Living and dining sit together as the shared part of the home.',
+  },
+  foyer_living: {
+    id: 'ADJ-05',
+    kind: 'should',
+    basis: 'assumption',
+    weight: 2,
+    reason: 'The foyer leads straight into the living room.',
+  },
+  utility_kitchen: {
+    id: 'ADJ-06',
+    kind: 'should',
+    basis: 'assumption',
+    weight: 2,
+    reason: 'The utility (wash area) sits beside the kitchen.',
+  },
+  bedroom_outside: {
+    id: 'ADJ-07',
+    kind: 'should',
+    basis: 'assumption',
+    weight: 2,
+    reason: 'Every bedroom has an outside wall for daylight and air.',
+  },
+  wet_cluster: {
+    id: 'ADJ-08',
+    kind: 'should',
+    basis: 'assumption',
+    weight: 1,
+    reason: 'Bathrooms, kitchen and utility share walls, so plumbing runs stay short.',
+  },
+  study_living: {
+    id: 'ADJ-09',
+    kind: 'should',
+    basis: 'assumption',
+    weight: 1,
+    reason: 'The study is reached without going through a bedroom.',
+  },
+  bath_door_kitchen: {
+    id: 'ADJ-10',
+    kind: 'avoid',
+    basis: 'assumption',
+    weight: 2,
+    reason: 'A bathroom door should not open into the kitchen or dining area.',
+  },
+} as const satisfies Record<string, AdjacencyRule>;
+
+export type AdjacencyRuleKey = keyof typeof ADJACENCY_RULES;
