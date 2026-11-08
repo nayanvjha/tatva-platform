@@ -586,6 +586,58 @@ describe('plan-2 (DS-006)', () => {
     ).toBe(false);
   });
 
+  it('17. saves a glass wall and a column; PL-COL-01 when the column stands on a door (DS-014)', async () => {
+    let scene = applyPlanCommand(room(), {
+      type: 'set_wall',
+      id: room().walls[0]!.id,
+      kind: 'glass',
+    });
+    const wall = scene.walls[1]!;
+    scene = applyPlanCommand(scene, {
+      type: 'add_opening',
+      opening: {
+        wall_id: wall.id,
+        kind: 'door',
+        offset_mm: 1_000,
+        width_mm: 900,
+        height_mm: 2_100,
+        sill_mm: 0,
+        swing: 'left',
+        side: 1,
+      },
+    });
+    const nodes = new Map(scene.nodes.map((n) => [n.id, n]));
+    const a = nodes.get(wall.a)!;
+    const b = nodes.get(wall.b)!;
+    const len = Math.hypot(b.x_mm - a.x_mm, b.y_mm - a.y_mm);
+    const at = {
+      x_mm: Math.round(a.x_mm + ((b.x_mm - a.x_mm) * 1_000) / len),
+      y_mm: Math.round(a.y_mm + ((b.y_mm - a.y_mm) * 1_000) / len),
+    };
+    scene = applyPlanCommand(scene, {
+      type: 'add_column',
+      ...at,
+      width_mm: 300,
+      depth_mm: 300,
+      rotation_deg: 15,
+    });
+    const res = await create(scene);
+    expect(res.status).toBe(201);
+    const plan = PlanDetail.parse(res.body);
+    expect(plan.scene.walls[0]!.kind).toBe('glass');
+    expect(plan.scene.columns).toHaveLength(1);
+    expect(plan.scene.columns[0]!.rotation_deg).toBe(15);
+    const clash = plan.findings.find((f) => f.rule_id === 'PL-COL-01');
+    expect(clash?.element_ids).toEqual([plan.scene.columns[0]!.id, plan.scene.openings[0]!.id]);
+  });
+
+  it('18. a plan-1 document with no columns still saves (DS-014)', async () => {
+    const v1 = downgradePlan(room())!;
+    expect('columns' in v1).toBe(false);
+    const plan = PlanDetail.parse((await create(v1).expect(201)).body);
+    expect(plan.scene.columns).toEqual([]);
+  });
+
   it('14. a stored row that parses as neither version is a 500 that leaks no scene content', async () => {
     const plan = PlanDetail.parse((await create(room()).expect(201)).body);
     await h.db.sql`

@@ -238,7 +238,9 @@ describe('multi-select inspector (DS-028)', () => {
     expect(mixed).not.toContain('Thickness');
     const walls = render(['w1', 'w2']);
     expect(walls).toContain('Thickness');
-    expect(walls).toContain('Outer wall');
+    // DS-014: the four wall types by their display names.
+    expect(walls).toContain('External');
+    expect(walls).toContain('Glass');
     // One item keeps the PS-1 panel.
     expect(render(['w1'])).toContain('Length (moves the far end)');
   });
@@ -365,5 +367,66 @@ describe('plan as a list (DS-030)', () => {
     expect(html).not.toContain('<b onclick');
     const g = an.rooms.find((r) => r.room.id === plan.rooms[0]!.id)!;
     expect(roomLabel(an, g, 'metric').startsWith('<b onclick="x()">Hall</b>, ')).toBe(true);
+  });
+});
+
+describe('wall types, columns and area definitions (DS-014)', () => {
+  const base = () => {
+    let plan = applyPlanCommand(createBlankPlan('Faces'), {
+      type: 'add_rect_room',
+      x_mm: 0,
+      y_mm: 0,
+      w_mm: 4_000,
+      h_mm: 3_000,
+      name: 'Bedroom',
+      room_type: 'bedroom',
+    });
+    plan = applyPlanCommand(plan, {
+      type: 'add_column',
+      x_mm: 2_000,
+      y_mm: 1_500,
+      width_mm: 300,
+      depth_mm: 450,
+      id: 'col1',
+    });
+    return plan;
+  };
+  const inspect = (plan: PlanScene, ids: string[]) => {
+    const analysis = analysePlan(plan);
+    return renderToStaticMarkup(
+      <Inspector
+        plan={plan}
+        analysis={analysis}
+        selection={selectionFromIds(plan, ids)}
+        findings={validatePlan(plan, analysis)}
+        units="metric"
+        run={() => {}}
+        onSelect={() => {}}
+      />,
+    );
+  };
+
+  it('the wall panel offers the four types by name', () => {
+    const html = inspect(base(), ['w1']);
+    for (const t of ['External', 'Internal', 'Partition', 'Glass']) expect(html).toContain(t);
+    expect(html).toContain('>Type<');
+  });
+
+  it('the column panel shows its sizes and the structural note', () => {
+    const html = inspect(base(), ['col1']);
+    expect(html).toContain('Column');
+    expect(html).toContain('Width');
+    expect(html).toContain('Depth');
+    expect(html).toContain(
+      'Drawn only. Tatva does not size columns or beams. A structural engineer does.',
+    );
+    expect(html).toContain('Delete column');
+  });
+
+  it('the room panel reads the floor area inside the walls, less the column', () => {
+    const html = inspect(base(), ['room1']);
+    expect(html).toContain('Floor area inside the walls');
+    expect(html).toContain('less the columns standing in the room');
+    expect(html).not.toContain('approximate');
   });
 });
