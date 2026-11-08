@@ -12,6 +12,9 @@ import {
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { PlanThumb } from './BriefWizard';
+import { roomLabel } from './a11y/names';
+import { planOutline } from './a11y/outline';
+import { PlanOutline } from './PlanOutline';
 import { area, len, safeFileName } from './format';
 import { Inspector } from './Inspector';
 import { SHORTCUTS } from './shortcuts';
@@ -296,5 +299,71 @@ describe('layers panel (DS-029)', () => {
     expect(html).toContain('Shown');
     expect(html).toContain('Unlocked');
     expect(html).toContain('No furniture yet');
+  });
+});
+
+describe('plan as a list (DS-030)', () => {
+  const threeBhk = () => {
+    const res = generatePlans({ ...DEFAULT_BRIEF, bedrooms: 3 });
+    if (!res.ok) throw new Error('no plan');
+    return res.variants[0]!.scene;
+  };
+
+  it('lists every room of a generated 3BHK with size, area in both units, openings and links', () => {
+    const plan = threeBhk();
+    const an = analysePlan(plan);
+    const data = planOutline(plan, an, validatePlan(plan, an), 'ai_generated');
+    expect(data.rooms).toHaveLength(plan.rooms.length);
+    expect(data.rooms.filter((r) => r.type === 'Bedroom' || /bedroom/i.test(r.type)).length).toBe(
+      3,
+    );
+    for (const r of data.rooms) {
+      expect(r.size).toMatch(/mm by .* mm \(\d+ ft \d+ in by \d+ ft \d+ in\)$/);
+      expect(r.area).toMatch(/m² \(\d+ sq ft\)$/);
+    }
+    // Every door joins two rooms, and both rooms list each other.
+    const linked = data.rooms.filter((r) => r.opensInto.length > 0);
+    expect(linked.length).toBeGreaterThan(plan.rooms.length / 2);
+    for (const r of linked)
+      for (const o of r.opensInto)
+        expect(data.rooms.find((x) => x.id === o.id)?.opensInto.map((x) => x.id)).toContain(r.id);
+    expect(data.totals.rooms).toBe(an.rooms.filter((r) => r.polygon).length);
+    expect(data.totals.doors).toBe(plan.openings.filter((o) => o.kind === 'door').length);
+
+    const html = renderToStaticMarkup(
+      <PlanOutline
+        plan={plan}
+        analysis={an}
+        findings={validatePlan(plan, an)}
+        status="ai_generated"
+        headingId="h"
+        onSelect={() => {}}
+      />,
+    );
+    for (const r of plan.rooms) expect(html).toContain(`>${r.name}</button>`);
+    expect(html).toContain('Status: AI generated.');
+  });
+
+  it('shows markup in a room name as text, in the list and in the canvas name', () => {
+    const plan = applyPlanCommand(threeBhk(), {
+      type: 'update_room',
+      id: threeBhk().rooms[0]!.id,
+      name: '<b onclick="x()">Hall</b>',
+    });
+    const an = analysePlan(plan);
+    const html = renderToStaticMarkup(
+      <PlanOutline
+        plan={plan}
+        analysis={an}
+        findings={[]}
+        status="user_edited"
+        headingId="h"
+        onSelect={() => {}}
+      />,
+    );
+    expect(html).toContain('&lt;b onclick=&quot;x()&quot;&gt;Hall&lt;/b&gt;');
+    expect(html).not.toContain('<b onclick');
+    const g = an.rooms.find((r) => r.room.id === plan.rooms[0]!.id)!;
+    expect(roomLabel(an, g, 'metric').startsWith('<b onclick="x()">Hall</b>, ')).toBe(true);
   });
 });

@@ -54,6 +54,7 @@ import {
   AppWindow,
   PenLine,
   Keyboard,
+  List,
   MoveHorizontal,
   StickyNote,
 } from 'lucide-react';
@@ -171,6 +172,7 @@ export function Editor({
   // DS-030: the skip link, the drawers and their toggles.
   const canvasId = useId();
   const leftId = useId();
+  const outlineHeadingId = useId();
   const leftToggle = useRef<HTMLButtonElement>(null);
   const rightToggle = useRef<HTMLButtonElement>(null);
   const [roomSizes, setRoomSizesState] = useState<RoomSizePrefs>(() => readRoomSizes(planId));
@@ -733,6 +735,13 @@ export function Editor({
     }
   };
 
+  /** "Plan as a list": the left panel's list tab, with focus on its heading (DS-030). */
+  const openOutline = () => {
+    setLeftTab('outline');
+    setLeftOpen(true);
+    requestAnimationFrame(() => document.getElementById(outlineHeadingId)?.focus());
+  };
+
   /** Below 1,024 px the side panels are drawers (D-PS-02). */
   const drawerMode = () => {
     try {
@@ -785,6 +794,16 @@ export function Editor({
         }}
       >
         Skip to the plan
+      </a>
+      <a
+        className={styles.skipLink}
+        href={`#${outlineHeadingId}`}
+        onClick={(e) => {
+          e.preventDefault();
+          openOutline();
+        }}
+      >
+        Skip to the plan as a list
       </a>
       <header className={styles.topbar}>
         <button type="button" className={styles.btnGhost} onClick={onExit}>
@@ -876,6 +895,15 @@ export function Editor({
         <button
           type="button"
           className={styles.btn}
+          onClick={openOutline}
+          aria-controls={leftId}
+          data-testid="plan-as-list"
+        >
+          <List size={16} aria-hidden="true" /> Plan as a list
+        </button>
+        <button
+          type="button"
+          className={styles.btn}
           onClick={() => setSheetOpen(true)}
           title="Keyboard shortcuts (?)"
         >
@@ -946,6 +974,8 @@ export function Editor({
               setSelection(s);
               setView('2d');
             }}
+            status={status}
+            outlineHeadingId={outlineHeadingId}
             onRestore={(scene) => {
               setHistory((h) => pushPlan(h, scene));
               setFitKey((x) => x + 1);
