@@ -79,7 +79,7 @@ packages/design (exists)   packages/contracts (exists)   packages/ai (exists, fa
 3. Output is parsed by a contracts schema (`packages/ai/src/validate.ts`) before use.
 4. Only parsed output may become a brief or engine commands, which the engine validates like any edit.
 
-No model output reaches `@tatva/design` unparsed. **No Studio AI capability exists yet.** MVP-D-003 (zero user-facing AI in the MVP) keeps every Studio capability off for members; OD-02, OD-03 and OD-08 are open, so no real provider is chosen. Plan Studio's words today are fixed grammars, not a model (D-PS-14).
+No model output reaches `@tatva/design` unparsed. **Studio AI capabilities (DS-042, D-DS-200 to D-DS-209):** `plan_brief`, `plan_edit` and `plan_explain` run inline through `PlanAiService` (`apps/api/src/modules/plans/plan-ai.service.ts`), with the same preflight, PII strip, dedupe, quota, envelope and hook as every run; `plan_render` runs through J-30 as `editImage`. Each is on the fake adapter in region `local`, switched off in every seed (seed 034), with an estimate limit; `GET /api/v1/plans/ai/status` reports each with its reason. Output shapes are in `packages/contracts/src/plan-ai.ts`. No screen calls them yet. MVP-D-003 (zero user-facing AI in the MVP) keeps every Studio capability off for members; OD-02, OD-03 and OD-08 are open, so no real provider is chosen. Plan Studio's words today are fixed grammars, not a model (D-PS-14).
 
 ## 2.7 Limits (as built)
 
@@ -233,6 +233,7 @@ The public `/studio/*` and the console `/studio` do not collide, because the web
 | `GET /api/v1/plans`, `POST /api/v1/plans` | exist |
 | `POST /api/v1/plans/generate` | exists |
 | `GET`, `PUT`, `DELETE /api/v1/plans/:id` | exist |
+| `GET /api/v1/plans/ai/status` (session) | exists (DS-042: the four Studio AI capabilities, each off with its reason) |
 | `/api/v1/home-projects` | proposed by DS-009 |
 | `/api/v1/plans/:id/versions` | proposed by DS-011 |
 | `/api/v1/plans/:id/sources` | proposed by DS-012 |
