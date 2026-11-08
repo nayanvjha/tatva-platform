@@ -26,5 +26,7 @@ export default async function PlanStudioPage({
     APP_ENV: process.env.APP_ENV,
     PLAN_STUDIO: process.env.PLAN_STUDIO,
   });
-  return <PlanStudio fixture={fixture} />;
+  // DS-019: the web has no member sign-in to read the API setting `features.plan_generator_v2`,
+  // so the server switch PLAN_GENERATOR_V2=on mirrors it here (off unless set, D-DS-163).
+  return <PlanStudio fixture={fixture} generatorV2={process.env.PLAN_GENERATOR_V2 === 'on'} />;
 }

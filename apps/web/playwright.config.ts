@@ -3,7 +3,7 @@ import { defineConfig, devices } from '@playwright/test';
 // Plan Studio scripts (DS-027) run only when asked: PLAN_STUDIO_E2E=on turns the studio on in the
 // test server and adds the plan-perf and plan-behaviour projects. The default run is unchanged.
 const planStudio = process.env.PLAN_STUDIO_E2E === 'on';
-const PLAN_SPECS = /plan-(perf|behaviour|a11y|touch|floors)\.spec\.ts$/;
+const PLAN_SPECS = /plan-(perf|behaviour|a11y|touch|floors|generator-v2)\.spec\.ts$/;
 
 /**
  * Web smoke (spec §21: Playwright for admin and the public web). Runs against a production
@@ -71,6 +71,12 @@ export default defineConfig({
           {
             name: 'plan-site',
             testMatch: /plan-site\.spec\.ts$/,
+            use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
+          },
+          // DS-019: the generator v2 walk, with screenshots for the record.
+          {
+            name: 'plan-generator-v2',
+            testMatch: /plan-generator-v2\.spec\.ts$/,
             use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
           },
           // DS-030: accessibility (axe-core and keyboard) and touch, tablet sized for touch.

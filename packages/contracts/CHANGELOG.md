@@ -941,3 +941,19 @@ at merge. No existing response shape changes (D-FO-06).
 - Helpers `isSimpleRing` and `ringArea2` (pure, used by the refine).
 - `package.json` is 0.62.0, reserved in `RESERVATIONS.md`; if another Part merges first the next
   free minor is used at merge.
+
+## 0.63.0 (8 November 2026, generator v2, DS-019; version set at merge)
+
+- `PlanGeneratorEngine` (new): `v1` (PS-1's band generator) or `v2` (the rule-based layout search;
+  no AI provider, no learned model).
+- `GeneratePlanRequest.engine` (optional): absent means the server's setting
+  `features.plan_generator_v2` decides (off: `v1`, so existing callers get unchanged output).
+- `PlanVariant.engine`, `score` (whole number 0 to 100), `components` (up to six
+  `PlanScoreComponent`: key, label, value 0 to 100, weight), `reasons` (up to eight
+  `PlanScoreReason`: tone `good` or `bad`, text) and `vastu` (`PlanVastuScore` or null: met and of
+  out of the three existing preferences, the items, and the note "a preference, not a building
+  rule"), all optional. v1 variants carry none of them; a client never sends a score.
+- `GeneratePlanResult.problems` (optional, up to three plain sentences): why a layout is missing
+  when fewer than three are returned.
+- No other shape changes. `package.json` is 0.63.0, reserved in `RESERVATIONS.md`; if another
+  Part merges first the next free minor is used at merge.

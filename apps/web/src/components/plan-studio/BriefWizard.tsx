@@ -15,8 +15,11 @@ import {
   NON_RECTANGLE_ENVELOPE,
   DEFAULT_BRIEF,
   type GeneratedVariant,
-  type GenerationStage,
+  type GeneratedVariantV2,
+  type GenerationStageV2,
   generatePlans,
+  generatePlansV2,
+  TOO_LONG,
   interiorPoint,
   parseBrief,
   planBounds,
@@ -29,14 +32,81 @@ import styles from './studio.module.css';
 
 const STEPS = ['Home', 'Rooms', 'People', 'Preferences', 'Review'] as const;
 
-const STAGE_LABEL: Record<GenerationStage, string> = {
+const STAGE_LABEL: Record<GenerationStageV2, string> = {
   reading_brief: 'Reading the brief',
   zoning: 'Zoning public, service and private areas',
   sizing_rooms: 'Sizing rooms from the India room table',
   building_walls: 'Building walls',
   placing_doors_windows: 'Placing doors and windows',
+  scoring: 'Scoring the layout',
   checking: 'Checking rules',
 };
+
+/** DS-019: the label on every layout card (nothing else says "AI generated"). */
+export const ENGINE_LABEL = 'Tatva layout engine (rule based, no AI)';
+export const SCORE_NOTE =
+  'The score adds six parts, each out of 100: room sizes against the brief, rooms that should touch, outside walls for daylight, passage space, room shapes and plumbing rooms together. The weights are Tatva assumptions, not a rule and not a measure of what you will like.';
+export const VASTU_NOTE = 'A preference, not a building rule.';
+export const VASTU_NEEDS_FACING = 'Set which way the plot faces to see Vastu preferences.';
+
+const isV2 = (v: GeneratedVariant | GeneratedVariantV2): v is GeneratedVariantV2 =>
+  'engine' in v && v.engine === 'v2';
+
+/** DS-019: the score, reasons and Vastu line under a v2 layout card (text, not only a graphic). */
+export function VariantScore({
+  variant,
+  vastuAsked,
+}: {
+  variant: GeneratedVariantV2;
+  vastuAsked: boolean;
+}) {
+  const good = variant.reasons.filter((r) => r.tone === 'good');
+  const bad = variant.reasons.filter((r) => r.tone === 'bad');
+  const shown = [...good.slice(0, bad.length ? 2 : 3), ...bad.slice(0, 1)];
+  return (
+    <div className={styles.scoreBlock}>
+      <p className={styles.scoreLine}>
+        <strong>{`Score ${variant.score} out of 100`}</strong>
+      </p>
+      <details>
+        <summary className={styles.muted}>How this is scored</summary>
+        <p className={styles.caption}>{SCORE_NOTE}</p>
+        <ul className={styles.list} aria-label={`Score parts for layout ${variant.key}`}>
+          {variant.components.map((c) => (
+            <li key={c.key} className={styles.caption}>
+              {`${c.label}: ${c.value} out of 100 (weight ${c.weight})`}
+            </li>
+          ))}
+        </ul>
+      </details>
+      <ul className={styles.list} aria-label={`Why layout ${variant.key}`}>
+        {shown.map((r) => (
+          <li key={r.text} className={r.tone === 'good' ? styles.caption : styles.muted}>
+            {`${r.tone === 'good' ? 'Good: ' : 'To weigh: '}${r.text}`}
+          </li>
+        ))}
+      </ul>
+      {vastuAsked ? (
+        variant.vastu ? (
+          <div>
+            <p className={styles.caption}>
+              {`Vastu preferences: ${variant.vastu.met} of ${variant.vastu.of} met. ${VASTU_NOTE}`}
+            </p>
+            <ul className={styles.list} aria-label={`Vastu preferences for layout ${variant.key}`}>
+              {variant.vastu.items.map((i) => (
+                <li key={i.id} className={styles.muted}>
+                  {`${i.met ? 'Met' : 'Not met'}: ${i.text}`}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : (
+          <p className={styles.muted}>{VASTU_NEEDS_FACING}</p>
+        )
+      ) : null}
+    </div>
+  );
+}
 
 export function PlanThumb({ scene, label }: { scene: PlanScene; label: string }) {
   const an = analysePlan(scene);
@@ -123,16 +193,19 @@ function toggle<T>(list: T[], v: T): T[] {
 }
 
 interface Generated {
-  variant: GeneratedVariant;
+  variant: GeneratedVariant | GeneratedVariantV2;
   findings: PlanFinding[];
 }
 
 export function BriefWizard({
   onDone,
   onCancel,
+  defaultEngine = 'v1',
 }: {
   onDone: (scene: PlanScene) => void;
   onCancel: () => void;
+  /** DS-019: the default layout engine (`PLAN_GENERATOR_V2=on` mirrors the API setting). */
+  defaultEngine?: 'v1' | 'v2';
 }) {
   const [step, setStep] = useState(0);
   const [brief, setBrief] = useState<PlanBrief>(DEFAULT_BRIEF);
@@ -149,6 +222,9 @@ export function BriefWizard({
   // DS-018: the plot setup (optional), and whether its screen is showing.
   const [site, setSite] = useState<SiteSetupResult | null>(null);
   const [siteOpen, setSiteOpen] = useState(false);
+  // DS-019: which layout engine runs, and why some layouts are missing.
+  const [engine, setEngine] = useState<'v1' | 'v2'>(defaultEngine);
+  const [problems, setProblems] = useState<string[]>([]);
 
   const set = (p: Partial<PlanBrief>) => setBrief((b) => ({ ...b, ...p }));
   const toMm = (v: string) => Math.round((Number(v) * (unit === 'm' ? 1_000 : 304.8)) / 50) * 50;
@@ -185,16 +261,22 @@ export function BriefWizard({
     ]);
   };
 
-  const generate = () => {
+  const generate = (use: 'v1' | 'v2' = engine) => {
     const seen: string[] = [];
     setStages([]);
     setResult(null);
     setRefused(null);
+    setProblems([]);
     // Generation runs here in the browser; each stage is reported by the engine as it happens.
-    const stage = (s: GenerationStage, v: string | null) => {
+    const stage = (s: GenerationStageV2, v: string | null) => {
       seen.push(`${STAGE_LABEL[s]}${v ? ` (layout ${v})` : ''}`);
     };
-    const res = site ? generatePlansOnSite(brief, site.site, stage) : generatePlans(brief, stage);
+    let res: ReturnType<typeof generatePlansV2> | ReturnType<typeof generatePlans>;
+    if (use === 'v2') {
+      const v2 = generatePlansV2({ brief, site: site?.site ?? null }, stage);
+      setProblems(v2.problems);
+      res = v2;
+    } else res = site ? generatePlansOnSite(brief, site.site, stage) : generatePlans(brief, stage);
     setStages(seen);
     if (!res.ok) {
       setRefused({ reason: res.reason, suggestion: res.suggestion });
@@ -213,15 +295,18 @@ export function BriefWizard({
     ? checkBrief(brief)
     : !onSite.ok
       ? onSite
-      : !onSite.outer
-        ? { ok: false, reason: NON_RECTANGLE_ENVELOPE, suggestion: '' }
-        : brief.plot_width_mm > onSite.outer.width_mm || brief.plot_depth_mm > onSite.outer.depth_mm
-          ? {
-              ok: false,
-              reason: `The outer size is larger than the buildable area allows (${lenBoth(onSite.outer.width_mm)} by ${lenBoth(onSite.outer.depth_mm)}).`,
-              suggestion: 'Use the pre-filled size or smaller, or change the setbacks.',
-            }
-          : { ok: true };
+      : engine === 'v2'
+        ? { ok: true }
+        : !onSite.outer
+          ? { ok: false, reason: NON_RECTANGLE_ENVELOPE, suggestion: '' }
+          : brief.plot_width_mm > onSite.outer.width_mm ||
+              brief.plot_depth_mm > onSite.outer.depth_mm
+            ? {
+                ok: false,
+                reason: `The outer size is larger than the buildable area allows (${lenBoth(onSite.outer.width_mm)} by ${lenBoth(onSite.outer.depth_mm)}).`,
+                suggestion: 'Use the pre-filled size or smaller, or change the setbacks.',
+              }
+            : { ok: true };
 
   const useSite = (r: SiteSetupResult) => {
     setSite(r);
@@ -369,7 +454,9 @@ export function BriefWizard({
                 ? `${onSite.reason} ${onSite.suggestion}`
                 : onSite.outer
                   ? `Sizes pre-filled from the buildable area: at most ${len(onSite.outer.width_mm, unit === 'm' ? 'metric' : 'imperial')} by ${len(onSite.outer.depth_mm, unit === 'm' ? 'metric' : 'imperial')}. Screening only: confirm with your local authority.`
-                  : NON_RECTANGLE_ENVELOPE}
+                  : engine === 'v2'
+                    ? 'The new layout engine lays out rooms inside this plot shape. Screening only: confirm with your local authority.'
+                    : `${NON_RECTANGLE_ENVELOPE} Or choose "Try the new layout engine" on the review step.`}
             </p>
           ) : null}
           {sizeError ? (
@@ -595,12 +682,27 @@ export function BriefWizard({
               </tr>
             </tbody>
           </table>
+          <label className={styles.row}>
+            <input
+              type="checkbox"
+              checked={engine === 'v2'}
+              onChange={(e) => setEngine(e.target.checked ? 'v2' : 'v1')}
+            />
+            <span>
+              {defaultEngine === 'v2' ? 'Use the new layout engine' : 'Try the new layout engine'}
+            </span>
+          </label>
+          <p className={styles.caption}>
+            {engine === 'v2'
+              ? 'The new engine searches many layouts by fixed rules, scores each one and says why. It also fills angled and stepped plots. Rule based, no AI.'
+              : 'The simpler engine slices the home into bands. Rule based, no AI.'}
+          </p>
           {!precheck.ok ? (
             <p className={styles.error}>{`${precheck.reason} ${precheck.suggestion}`}</p>
           ) : (
             <p className={styles.caption}>
-              Three layouts are made by the Tatva engine on this device, from fixed rules. The same
-              brief always gives the same layouts. Interior sizes are estimates until you check
+              Up to three layouts are made by the Tatva engine on this device, from fixed rules. The
+              same brief always gives the same layouts. Interior sizes are estimates until you check
               them.
             </p>
           )}
@@ -620,7 +722,28 @@ export function BriefWizard({
             </ol>
           </details>
           {refused ? (
-            <p className={styles.error}>{`${refused.reason} ${refused.suggestion}`}</p>
+            <div className={styles.row}>
+              <p className={styles.error}>
+                {refused.reason === TOO_LONG ? TOO_LONG : `${refused.reason} ${refused.suggestion}`}
+              </p>
+              {engine === 'v2' ? (
+                <button
+                  type="button"
+                  className={styles.btn}
+                  onClick={() => {
+                    setEngine('v1');
+                    generate('v1');
+                  }}
+                >
+                  Use the simpler layout engine
+                </button>
+              ) : null}
+            </div>
+          ) : null}
+          {result && problems.length ? (
+            <p className={styles.notice} role="note">
+              {`Fewer than three layouts: ${problems.join(' ')}`}
+            </p>
           ) : null}
           {result ? (
             <div className={styles.grid3}>
@@ -630,28 +753,37 @@ export function BriefWizard({
                 const warn = findings.filter((f) => f.severity === 'warning').length;
                 const err = findings.filter((f) => f.severity === 'error').length;
                 return (
-                  <button
-                    key={variant.key}
-                    type="button"
-                    className={`${styles.card} ${pick === variant.key ? styles.cardSelected : ''}`}
-                    aria-pressed={pick === variant.key}
-                    onClick={() => setPick(variant.key)}
-                  >
-                    <PlanThumb
-                      scene={variant.scene}
-                      label={`Layout ${variant.key}: ${variant.title}`}
-                    />
-                    <span className={styles.cardTitle}>{`${variant.key}. ${variant.title}`}</span>
-                    <span className={styles.caption}>{variant.description}</span>
-                    <span
-                      className={styles.muted}
-                    >{`${area(carpet, 'metric')} inside walls · ${variant.scene.rooms.length} spaces`}</span>
-                    <span
-                      className={`${styles.badge} ${err ? styles.badgeErr : warn ? styles.badgeWarn : styles.badgeOk}`}
+                  <div key={variant.key} className={styles.cardWrap}>
+                    <button
+                      type="button"
+                      className={`${styles.card} ${pick === variant.key ? styles.cardSelected : ''}`}
+                      aria-pressed={pick === variant.key}
+                      onClick={() => setPick(variant.key)}
                     >
-                      {err ? `${err} errors` : warn ? `${warn} warnings to review` : 'No warnings'}
-                    </span>
-                  </button>
+                      <PlanThumb
+                        scene={variant.scene}
+                        label={`Layout ${variant.key}: ${variant.title}`}
+                      />
+                      <span className={styles.cardTitle}>{`${variant.key}. ${variant.title}`}</span>
+                      <span className={styles.caption}>{variant.description}</span>
+                      <span
+                        className={styles.muted}
+                      >{`${area(carpet, 'metric')} inside walls · ${variant.scene.rooms.length} spaces`}</span>
+                      <span
+                        className={`${styles.badge} ${err ? styles.badgeErr : warn ? styles.badgeWarn : styles.badgeOk}`}
+                      >
+                        {err
+                          ? `${err} errors`
+                          : warn
+                            ? `${warn} warnings to review`
+                            : 'No warnings'}
+                      </span>
+                      <span className={styles.caption}>{ENGINE_LABEL}</span>
+                    </button>
+                    {isV2(variant) ? (
+                      <VariantScore variant={variant} vastuAsked={brief.vastu} />
+                    ) : null}
+                  </div>
                 );
               })}
             </div>
@@ -689,7 +821,7 @@ export function BriefWizard({
               generate();
             }}
           >
-            Generate 3 layouts
+            {engine === 'v2' ? 'Generate layouts' : 'Generate 3 layouts'}
           </button>
         ) : (
           <button

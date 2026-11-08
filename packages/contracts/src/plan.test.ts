@@ -17,7 +17,9 @@ import {
   type PlanUnderlay,
   SavePlan,
   GeneratePlanRequest,
+  GeneratePlanResult,
   PlanSite,
+  PlanVariant,
   isSimpleRing,
 } from './index';
 
@@ -763,5 +765,78 @@ describe('DS-018 plot site (0.62.0)', () => {
     expect(
       GeneratePlanRequest.safeParse({ brief, site: { ...site(), entrance_edge: 9 } }).success,
     ).toBe(false);
+  });
+});
+
+describe('DS-019 generator v2 fields (0.63.0)', () => {
+  const brief = {
+    home: 'apartment',
+    plot_width_mm: 9_000,
+    plot_depth_mm: 12_000,
+    facing: null,
+    bedrooms: 2,
+    bathrooms: 2,
+    kitchen: 'closed',
+    extras: [],
+    priorities: [],
+    vastu: false,
+    budget: 'unknown',
+  };
+  const scene = PlanScene.parse(v2());
+
+  it('GeneratePlanRequest takes an optional engine, v1 or v2 only', () => {
+    expect(GeneratePlanRequest.safeParse({ brief, engine: 'v2' }).success).toBe(true);
+    expect(GeneratePlanRequest.safeParse({ brief, engine: 'v1' }).success).toBe(true);
+    expect(GeneratePlanRequest.safeParse({ brief, engine: 'v3' }).success).toBe(false);
+    expect(GeneratePlanRequest.safeParse({ brief }).success).toBe(true);
+  });
+
+  it('a v1 variant (no score fields) still parses', () => {
+    expect(PlanVariant.safeParse({ key: 'A', title: 'x', scene, findings: [] }).success).toBe(true);
+  });
+
+  it('a v2 variant carries score, components, reasons and a separate Vastu score', () => {
+    const v = {
+      key: 'A',
+      title: 'Living at the entrance',
+      scene,
+      findings: [],
+      engine: 'v2',
+      score: 86,
+      components: [
+        { key: 'daylight', label: 'Outside walls for daylight', value: 100, weight: 20 },
+      ],
+      reasons: [
+        { tone: 'good', text: 'All 2 bedrooms have an outside wall' },
+        { tone: 'bad', text: 'The kitchen does not touch the dining area' },
+      ],
+      vastu: {
+        met: 2,
+        of: 3,
+        items: [
+          { id: 'PL-VASTU-01', text: 'Kitchen in the south-east', met: true, room: 'Kitchen' },
+        ],
+        note: 'A preference, not a building rule.',
+      },
+    };
+    expect(PlanVariant.safeParse(v).success).toBe(true);
+    expect(PlanVariant.safeParse({ ...v, vastu: null }).success).toBe(true);
+    expect(PlanVariant.safeParse({ ...v, score: 101 }).success).toBe(false);
+    expect(PlanVariant.safeParse({ ...v, score: 80.5 }).success).toBe(false);
+    expect(
+      PlanVariant.safeParse({ ...v, components: [{ ...v.components[0], key: 'beauty' }] }).success,
+    ).toBe(false);
+    expect(PlanVariant.safeParse({ ...v, vastu: { ...v.vastu, met: 4 } }).success).toBe(false);
+  });
+
+  it('GeneratePlanResult takes optional problems', () => {
+    expect(GeneratePlanResult.safeParse({ variants: [], refused: null }).success).toBe(true);
+    expect(
+      GeneratePlanResult.safeParse({
+        variants: [],
+        refused: null,
+        problems: ['Layout C (side corridor) did not fit this plot with every room reachable.'],
+      }).success,
+    ).toBe(true);
   });
 });

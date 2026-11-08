@@ -34,7 +34,8 @@ type Screen =
   { kind: 'home' } | { kind: 'editor'; id: string; scene: PlanScene; underlayUrl: string | null };
 type Start = null | 'choose' | 'generate' | 'upload' | 'blank' | 'import';
 
-export default function PlanStudioApp() {
+/** DS-019: `generatorV2` makes generator v2 the wizard's default (`PLAN_GENERATOR_V2=on`). */
+export default function PlanStudioApp({ generatorV2 = false }: { generatorV2?: boolean }) {
   const [screen, setScreen] = useState<Screen>({ kind: 'home' });
   const [plans, setPlans] = useState<StoredPlanMeta[]>(() => listPlans());
   const [start, setStart] = useState<Start>(null);
@@ -204,7 +205,11 @@ export default function PlanStudioApp() {
         </div>
       </Modal>
       <Modal open={start === 'generate'} onClose={() => setStart(null)} title="New plan" wide>
-        <BriefWizard onCancel={() => setStart(null)} onDone={(scene) => open(scene)} />
+        <BriefWizard
+          onCancel={() => setStart(null)}
+          onDone={(scene) => open(scene)}
+          defaultEngine={generatorV2 ? 'v2' : 'v1'}
+        />
       </Modal>
       <Modal open={start === 'upload'} onClose={() => setStart(null)} title="Upload a floor plan">
         <UploadStart onDone={(scene, url) => open(scene, url)} />
