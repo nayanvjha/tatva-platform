@@ -20,6 +20,7 @@ import {
   type PlanBoq,
   type GeneratePlanResult,
   type PlanDetail,
+  type PlanAiStatus,
   type PlanList,
   type PlanStatus,
 } from '@tatva/contracts';
@@ -29,6 +30,7 @@ import { CurrentUser, type UserActor } from '../../common/access/current-user.de
 import { ApiError } from '../../common/errors/api-error';
 import { RateLimit } from '../../common/rate-limit/rate-limit.decorator';
 import { ZodPipe } from '../../common/validation/zod.pipe';
+import { PlanAiService } from './plan-ai.service';
 import { PlansService } from './plans.service';
 
 const uuid = new ParseUUIDPipe({ exceptionFactory: () => new ApiError('NOT_FOUND') });
@@ -55,12 +57,27 @@ const L_PLAN = {
  */
 @Controller('plans')
 export class PlansController {
-  constructor(private readonly plans: PlansService) {}
+  constructor(
+    private readonly plans: PlansService,
+    private readonly planAi: PlanAiService,
+  ) {}
 
   @Get('status')
   @Access({ realm: 'app', auth: 'optional' })
   status(): Promise<PlanStatus> {
     return this.plans.status();
+  }
+
+  /**
+   * DS-042 (D-DS-205): the Studio AI capabilities for this member, each with the gateway's reason.
+   * Behind `features.plan_studio` (404 when off, as every plan route). Reads no plan. With the
+   * seeds every capability reads off.
+   */
+  @Get('ai/status')
+  @Access(READ)
+  async aiStatus(@CurrentUser() actor: UserActor): Promise<PlanAiStatus> {
+    await this.plans.assertOn();
+    return this.planAi.status(actor);
   }
 
   @Post('generate')

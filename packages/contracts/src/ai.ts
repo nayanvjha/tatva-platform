@@ -27,6 +27,15 @@ export const AiCapability = z.enum([
   'client_update',
   /** TB-9 (D-TB-68): the design assistant conversation. Its own switch, off by default. */
   'design_assistant',
+  /**
+   * DS-042 (D-DS-200): the Design Studio capabilities. Off by default in every seed, gated by
+   * MVP-D-003 (zero user-facing AI in the MVP), OD-02, OD-03 (provider and region) and OD-08 (spend
+   * and real limits). Fake adapter only. Never in `AiCapabilityLive`.
+   */
+  'plan_brief',
+  'plan_edit',
+  'plan_explain',
+  'plan_render',
 ]);
 export type AiCapability = z.infer<typeof AiCapability>;
 
@@ -294,7 +303,8 @@ export type AdminAiRunList = z.infer<typeof AdminAiRunList>;
 export const AdminAiSettings = z
   .object({
     kill_switch: z.boolean().optional(),
-    paused_capabilities: z.array(AiCapability).max(8).optional(),
+    /** DS-042 (D-DS-206): room for every capability, so staff can pause all of them. */
+    paused_capabilities: z.array(AiCapability).max(AiCapability.options.length).optional(),
     envelope_paise_month: z.number().int().min(0).nullable().optional(),
   })
   .strict()
@@ -530,6 +540,14 @@ export const AiCapabilitiesSetting = z
     pro_brief: z.boolean().optional(),
     boq_draft: z.boolean().optional(),
     client_update: z.boolean().optional(),
+    /**
+     * DS-042 (D-DS-200): the Design Studio capabilities, optional as above; missing reads as off.
+     * Gated by MVP-D-003, OD-02, OD-03 and OD-08; every seed leaves them false.
+     */
+    plan_brief: z.boolean().optional(),
+    plan_edit: z.boolean().optional(),
+    plan_explain: z.boolean().optional(),
+    plan_render: z.boolean().optional(),
   })
   .strict();
 export type AiCapabilitiesSetting = z.infer<typeof AiCapabilitiesSetting>;

@@ -958,6 +958,37 @@ at merge. No existing response shape changes (D-FO-06).
 - No other shape changes. `package.json` is 0.63.0, reserved in `RESERVATIONS.md`; if another
   Part merges first the next free minor is used at merge.
 
+## 0.64.0 (8 November 2026, multi-floor generation, DS-021; version set at merge)
+
+- `PlanBrief.floors` (optional): one to three `PlanFloorBrief` (ground floor first), each with
+  `bedrooms` and `bathrooms` (0 to 4), `kitchen` (`closed`, `open` or `none`), `extras` (as
+  `PlanBrief.extras`), optional `living` (a living room on a floor without a kitchen) and optional
+  `label`. More than three floors is refused with "Tatva lays out up to three floors."
+- `PlanBrief.stair` (optional): `internal`, `external` or `either`. `PlanBrief.kind` (optional):
+  `single`, `g_plus` or `duplex`; absent means `single` for one floor and `g_plus` for more.
+- Brief rules (refinements): a duplex has exactly two floors, exactly one kitchen ("A duplex needs
+  one kitchen.") and no external stair; a G+1 or G+2 has a kitchen on the ground floor; the home
+  has at least one bedroom and one bathroom; a floor with a kitchen keeps its living room; `stair`
+  needs two or more floors. A brief without `floors` parses and means exactly what it did.
+- `PlanExtra` (new, the existing extras enum, now shared), `PlanFloorBrief`, `PlanFloorKitchen`,
+  `PlanStairChoice`, `PlanHomeLayout`, `PLAN_MAX_FLOORS`, `PLAN_FLOOR_LIMIT_MESSAGE` and
+  `PLAN_DUPLEX_KITCHEN_MESSAGE` exported.
+- `PlanScoreComponent.key` adds `wet_stacking`, `stair_position` and `floor_circulation`;
+  `PlanScoreReason.tone` adds `info`; `PlanVariant.components` up to nine and `reasons` up to ten.
+- No other shape changes. `package.json` is 0.64.0, reserved in `RESERVATIONS.md`; if another
+  Part merges first the next free minor is used at merge.
+
+## 0.65.0 (8 November 2026, Studio AI capabilities on the fake adapter, DS-042; version set at merge)
+
+- `AiCapability` gains `plan_brief`, `plan_edit`, `plan_explain` and `plan_render`;
+  `AiCapabilitiesSetting` gains them as optional switches (missing reads as off). They are not in
+  `AiCapabilityLive`, so `GET /ai/status` is unchanged. Every switch is false in seed 034.
+- New Studio AI shapes: `PlanAiCapability`, `PlanAiInlineCapability`, `PlanBriefDraftOutput`,
+  `PlanEditToolCall`, `PlanEditStepOutput`, `PlanExplanationOutput`, `PlanAiStatusReason`,
+  `PlanAiStatus` (route `GET /api/v1/plans/ai/status`; 404 while `features.plan_studio` is off).
+- `AdminAiSettings.paused_capabilities` may hold every capability (its cap of 8 is lifted).
+- No real provider, key or route: OD-02, OD-03, OD-08 and MVP-D-003 stand (D-DS-200 to D-DS-209).
+
 ## 0.66.0 (8 November 2026, bill of quantities without rates, DS-056; version set at merge)
 
 - `plan-boq.ts` (new): `PlanBoq` (`schema` `boq-1`, `plan_id` and `version` or null on the device,

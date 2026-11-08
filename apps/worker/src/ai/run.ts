@@ -49,6 +49,9 @@ export const OPERATION: Partial<Record<AiCapability, AiOperation>> = {
   pro_brief: 'generateText',
   boq_draft: 'generateText',
   client_update: 'generateText',
+  // DS-042 (D-DS-202): Studio renders go through J-30 (DS-048). plan_brief, plan_edit and
+  // plan_explain run inline in the API (PlanAiService), like the room assistant, so they are not here.
+  plan_render: 'editImage',
 };
 
 export interface RunDeps {

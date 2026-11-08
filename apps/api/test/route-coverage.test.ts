@@ -145,6 +145,7 @@ describe('route coverage', () => {
       'GET /api/v1/plans/:id session',
       'GET /api/v1/plans/:id/boq session',
       'GET /api/v1/plans/:id/boq.csv session',
+      'GET /api/v1/plans/ai/status session',
       'GET /api/v1/plans/status optional',
       'GET /api/v1/portfolio-projects/:id optional',
       'GET /api/v1/pro-documents/:id session',

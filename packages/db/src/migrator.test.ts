@@ -10,6 +10,9 @@ import {
   CLIENT_UPDATE_JSON_SCHEMA,
   DESIGN_BRIEF_JSON_SCHEMA,
   MOODBOARD_JSON_SCHEMA,
+  PLAN_BRIEF_DRAFT_JSON_SCHEMA,
+  PLAN_EDIT_STEP_JSON_SCHEMA,
+  PLAN_EXPLANATION_JSON_SCHEMA,
   PRO_BRIEF_JSON_SCHEMA,
   QUOTATION_JSON_SCHEMA,
   ROOM_ANALYSIS_JSON_SCHEMA,
@@ -78,6 +81,7 @@ describe('migrations', () => {
       '0039',
       '0040',
       '0041',
+      '0042',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });
@@ -135,7 +139,8 @@ describe('seeds', () => {
     // assistant's cap only); TB-11's seed 029 and TC-15's seed 030 merge into existing `ai.*` keys and add
     // none; and PS-1's `features.plan_studio` and `limits.plans` (seed 031, merged by DS-002); and PR-1's
     // `features.project_record` (seed 032; its three `limits.rate` keys merge into an existing key);
-    // and DS-019's `features.plan_generator_v2` (seed 033).
+    // and DS-019's `features.plan_generator_v2` (seed 033); DS-042's seed 034 merges into existing
+    // `ai.*` keys and adds none.
     expect(settingsCount?.n).toBe(79);
     expect(noticeCount?.n).toBe(3);
     const [categories] = await temp.sql<{ active: number; total: number }[]>`
@@ -1880,6 +1885,11 @@ describe('ai platform migration (0020, MB-8)', () => {
       'boq_draft',
       'client_update',
       'design_assistant',
+      // DS-042 (0042, D-DS-200): the Design Studio capabilities.
+      'plan_brief',
+      'plan_edit',
+      'plan_explain',
+      'plan_render',
     ]);
     expect(caps.map((r) => r.v)).not.toContain('measurement');
     const kinds = await temp.sql<{ v: string }[]>`
@@ -2242,6 +2252,10 @@ describe('TB-2 seed 020 (room analysis on the fake adapter)', () => {
         'pro_brief',
         'boq_draft',
         'client_update',
+        'plan_brief',
+        'plan_edit',
+        'plan_explain',
+        'plan_render',
       ].sort(),
     );
     expect(p1.every((r) => !r.active)).toBe(true);
@@ -3429,5 +3443,70 @@ describe('seed 030 AI limits for every capability (TC-15, D-EV-07)', () => {
       await temp.sql`UPDATE settings SET value = value || '{"moodboard":{"count":10,"period_days":7,"warn_at":8}}'::jsonb
                       WHERE key = 'ai.limits'`;
     }
+  });
+});
+
+describe('DS-042 Studio AI capabilities (migration 0042, seed 034, D-DS-200 to D-DS-203)', () => {
+  const STUDIO = ['plan_brief', 'plan_edit', 'plan_explain', 'plan_render'] as const;
+  const read = async () => {
+    const rows = await temp.sql<{ key: string; value: Record<string, unknown> }[]>`
+      SELECT key, value FROM settings
+       WHERE key IN ('ai.capabilities', 'ai.limits', 'ai.routes', 'ai.timeouts_ms', 'ai.concurrency')`;
+    return Object.fromEntries(rows.map((r) => [r.key, r.value]));
+  };
+
+  it('seeds every Studio switch off, an estimate limit and a fake route in India for each', async () => {
+    const by = await read();
+    const caps = AiCapabilitiesSetting.parse(by['ai.capabilities']);
+    for (const c of STUDIO) expect(caps[c]).toBe(false);
+    const limits = AiLimitsSetting.parse(by['ai.limits']);
+    expect(limits.plan_brief).toEqual({ count: 20, period_days: 7, warn_at: 18 });
+    expect(limits.plan_edit).toEqual({ count: 60, period_days: 7, warn_at: 50 });
+    expect(limits.plan_explain).toEqual({ count: 60, period_days: 7, warn_at: 50 });
+    expect(limits.plan_render).toEqual({ count: 5, period_days: 7, warn_at: 4 });
+    for (const c of STUDIO)
+      expect(by['ai.routes']![c]).toEqual({
+        primary: 'fake',
+        model_id: c === 'plan_render' ? 'fake-image-1' : 'fake-text-1',
+        region: 'local',
+      });
+    expect(by['ai.timeouts_ms']!.plan_render).toBe(300000);
+    expect(by['ai.concurrency']!.plan_render).toBe(2);
+    const [providers] = await temp.sql<{ value: unknown }[]>`
+      SELECT value FROM settings WHERE key = 'ai.providers'`;
+    expect(providers!.value).toEqual({ fake: { enabled: true } });
+  });
+
+  it('a second seed run changes nothing, and a stored value wins', async () => {
+    const before = await read();
+    await seed(temp.sql);
+    expect(await read()).toEqual(before);
+    await temp.sql`UPDATE settings SET value = value || '{"plan_edit":true}'::jsonb
+                    WHERE key = 'ai.capabilities'`;
+    try {
+      await seed(temp.sql);
+      const by = await read();
+      expect(by['ai.capabilities']!.plan_edit).toBe(true);
+      expect(by['ai.capabilities']!.plan_brief).toBe(false);
+    } finally {
+      await temp.sql`UPDATE settings SET value = value || '{"plan_edit":false}'::jsonb
+                      WHERE key = 'ai.capabilities'`;
+    }
+  });
+
+  it('seeds four inactive p1 prompts, the text schemas equal to the contracts', async () => {
+    const rows = await temp.sql<
+      { capability: string; schema: unknown; active: boolean; system: string }[]
+    >`
+      SELECT capability::text AS capability, schema, active, system FROM ai_prompts
+       WHERE version = 'p1' AND capability::text LIKE 'plan_%' ORDER BY capability`;
+    expect(rows.map((r) => r.capability)).toEqual([...STUDIO].sort());
+    expect(rows.every((r) => !r.active)).toBe(true);
+    const by = Object.fromEntries(rows.map((r) => [r.capability, r]));
+    expect(by.plan_brief!.schema).toEqual(PLAN_BRIEF_DRAFT_JSON_SCHEMA);
+    expect(by.plan_edit!.schema).toEqual(PLAN_EDIT_STEP_JSON_SCHEMA);
+    expect(by.plan_explain!.schema).toEqual(PLAN_EXPLANATION_JSON_SCHEMA);
+    expect(by.plan_render!.schema).toEqual({});
+    for (const r of rows) expect(r.system).toContain('never write a coordinate, a size');
   });
 });
