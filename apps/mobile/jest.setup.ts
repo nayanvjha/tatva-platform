@@ -70,3 +70,9 @@ jest.mock('expo-sharing', () => ({
   isAvailableAsync: jest.fn(() => Promise.resolve(true)),
   shareAsync: jest.fn(() => Promise.resolve()),
 }));
+
+// DS-003-B (D-DS-150): on the founder's 8 GB laptop during the full check, the first screen query
+// in a file can miss the library's default 1 s wait while modules are still loading (seen in
+// `verification-screens`, `home-screens`, `account-settings`). Give `findBy*` and `waitFor` 5 s.
+// Tests that pass still pass as fast as before; only slow first renders get more time.
+require('@testing-library/react-native').configure({ asyncUtilTimeout: 5000 });
