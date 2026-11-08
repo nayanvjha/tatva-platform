@@ -1,4 +1,11 @@
-import { AssistantStep, type AiCapability } from '@tatva/contracts';
+import {
+  AssistantStep,
+  PlanBriefDraftOutput,
+  PlanEditStepOutput,
+  PlanExplanationOutput,
+  type AiCapability,
+} from '@tatva/contracts';
+import type { ZodType } from 'zod';
 import { groundProOutput, proTextIssues, quotationIssues } from './pro-tools';
 import type { BusinessViolation } from './validate';
 
@@ -139,6 +146,91 @@ export function assistantIssues(output: unknown): BusinessViolation[] {
   }));
 }
 
+/** Schema issues named `schema`, with their paths. */
+function schemaIssues(schema: ZodType, output: unknown): BusinessViolation[] {
+  const parsed = schema.safeParse(output);
+  if (parsed.success) return [];
+  return parsed.error.issues.map((i) => ({
+    path: ['$', ...i.path.map(String)].join('.'),
+    rule: 'schema',
+  }));
+}
+
+/**
+ * The shared Studio check (DS-042, D-DS-201): a coordinate, size or rotation key anywhere is
+ * `coordinate` and ends the check; then any schema miss is `schema`; then a measurement in the
+ * named free-text fields is `measurement`.
+ */
+function studioIssues(
+  schema: ZodType,
+  output: unknown,
+  freeText: (o: Record<string, unknown>) => { path: string; value: unknown }[],
+): BusinessViolation[] {
+  const coords = coordinateKeys(output, '$', []);
+  if (coords.length) return coords;
+  const schemaMiss = schemaIssues(schema, output);
+  if (schemaMiss.length) return schemaMiss;
+  return freeText(output as Record<string, unknown>).flatMap(({ path, value }) =>
+    measurementIssues(value, path),
+  );
+}
+
+const lower = (s: string) => s.toLowerCase().replace(/\s+/g, ' ').trim();
+
+/**
+ * `plan_brief` (DS-042): the shared check on `questions`; and every `told` quote must appear in the
+ * person's own words (`params.user_text`, checked when given), so a length, facing or budget is
+ * never invented, only quoted (`told_not_quoted`).
+ */
+export function planBriefIssues(
+  output: unknown,
+  params?: Record<string, unknown>,
+): BusinessViolation[] {
+  const issues = studioIssues(PlanBriefDraftOutput, output, (o) => [
+    { path: '$.questions', value: o.questions },
+  ]);
+  if (issues.length) return issues;
+  const said = params?.user_text;
+  if (typeof said !== 'string') return [];
+  const told = (output as PlanBriefDraftOutput).told;
+  return Object.entries<string | null>(told)
+    .filter(([, quote]) => quote !== null && !lower(said).includes(lower(quote)))
+    .map(([k]) => ({ path: `$.told.${k}`, rule: 'told_not_quoted' }));
+}
+
+/** `plan_edit` (DS-042): the shared check on the reply and on every tool argument that is text. */
+export function planEditIssues(output: unknown): BusinessViolation[] {
+  return studioIssues(PlanEditStepOutput, output, (o) => [
+    { path: '$.reply', value: o.reply },
+    { path: '$.tools', value: o.tools },
+  ]);
+}
+
+/**
+ * `plan_explain` (DS-042): the shared check on every explanation's text; and each `rule_id` must
+ * be one the caller gave (`params.rule_ids`, checked when given), so an explanation never cites a
+ * rule the checker did not raise (`unknown_rule`).
+ */
+export function planExplainIssues(
+  output: unknown,
+  params?: Record<string, unknown>,
+): BusinessViolation[] {
+  const issues = studioIssues(PlanExplanationOutput, output, (o) =>
+    (o.explanations as { text: string }[]).map((e, i) => ({
+      path: `$.explanations[${i}].text`,
+      value: e.text,
+    })),
+  );
+  if (issues.length) return issues;
+  const given = params?.rule_ids;
+  if (!Array.isArray(given)) return [];
+  return (output as PlanExplanationOutput).explanations.flatMap((e, i) =>
+    given.includes(e.rule_id)
+      ? []
+      : [{ path: `$.explanations[${i}].rule_id`, rule: 'unknown_rule' }],
+  );
+}
+
 export const OUTPUT_HOOKS: Partial<Record<AiCapability, OutputHook>> = {
   room_analysis: (output) => measurementIssues(output),
   design_brief: briefIssues,
@@ -148,6 +240,10 @@ export const OUTPUT_HOOKS: Partial<Record<AiCapability, OutputHook>> = {
   pro_brief: proTextIssues,
   boq_draft: (output) => quotationIssues(output),
   client_update: proTextIssues,
+  // DS-042 (D-DS-201): the Studio text capabilities. `plan_render` has no text hook.
+  plan_brief: planBriefIssues,
+  plan_edit: (output) => planEditIssues(output),
+  plan_explain: planExplainIssues,
 };
 
 /**
