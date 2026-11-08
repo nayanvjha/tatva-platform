@@ -734,6 +734,12 @@ function minimumDemand(brief: PlanBrief): number {
   return roomsForBrief(brief).reduce((s, r) => s + ROOM_TABLE[r.key].min_area_mm2, 0);
 }
 
+/** DS-018: the floor area a brief needs at its rooms' minimum sizes plus passages, for an area
+ * whose longer side is `longSideMm` (the same sum `checkBrief` uses). */
+export function briefAreaNeed(brief: PlanBrief, longSideMm: number): number {
+  return minimumDemand(brief) + PASSAGE_MM * longSideMm * 1.5;
+}
+
 /** Refuses a brief that cannot fit, with the reason and the smallest change (spec §3.1). */
 export function checkBrief(
   brief: PlanBrief,
@@ -748,7 +754,7 @@ export function checkBrief(
     };
   }
   const area = W * D;
-  const need = minimumDemand(brief) + PASSAGE_MM * Math.max(W, D) * 1.5;
+  const need = briefAreaNeed(brief, Math.max(W, D));
   if (need > area * 0.95) {
     const depth = Math.ceil(need / 0.95 / W / 500) * 500;
     return {
