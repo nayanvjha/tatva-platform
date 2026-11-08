@@ -17,3 +17,6 @@ export * from './selection';
 export * from './guides';
 export * from './dimensions';
 export * from './layers';
+export * from './robust';
+export * from './polygon';
+export * from './snap';

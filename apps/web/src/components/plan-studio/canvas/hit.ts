@@ -1,19 +1,24 @@
 import type { PlanNode } from '@tatva/contracts';
 import {
+  type AngleStep,
+  DEFAULT_ANGLE_STEP,
   isIndexFor,
   nearestNodeBrute,
   type PlanAnalysis,
   type PlanSpatialIndex,
   pointAt,
   projectOnWall,
+  type SnapKind,
+  snapPlanPoint,
   type WallGeom,
 } from '@tatva/design';
 
 /**
- * Snapping and wall look-up for the plan canvas (DS-027). The rules are exactly PS-1's
- * (`Canvas2D.tsx` before DS-027): nodes first, then 0, 45 and 90 degrees or the grid, then a
- * point on a wall line. Only where the candidates come from changed: the spatial index gives the
- * few nodes and walls near the point, in plan order, so "first match wins" is unchanged.
+ * Snapping and wall look-up for the plan canvas (DS-027). Since DS-013 the drawing snap rules
+ * live in the engine (`snapPlanPoint`, D-DS-107): corners, where the drawing line meets a wall,
+ * any point on a wall at any angle, parallel or square to a wall, the angle step, the grid. The
+ * spatial index gives the few nodes and walls near the point, in plan order, so "first match
+ * wins" is unchanged.
  */
 
 export interface Pt {
@@ -24,6 +29,8 @@ export interface Pt {
 export interface Lookups {
   nearestNode(p: Pt, tol: number): PlanNode | null;
   wallsNear(p: Pt, tol: number): Iterable<WallGeom>;
+  /** Every wall in plan order (parallel and square snapping, DS-013). */
+  allWalls(): Iterable<WallGeom>;
 }
 
 /** Scans every node and wall: the reference, and the fallback when the index is stale. */
@@ -31,6 +38,7 @@ export function bruteLookups(nodes: readonly PlanNode[], analysis: PlanAnalysis)
   return {
     nearestNode: (p, tol) => nearestNodeBrute(nodes, p, tol),
     wallsNear: () => analysis.walls.values(),
+    allWalls: () => analysis.walls.values(),
   };
 }
 
@@ -42,7 +50,12 @@ export function lookupsFor(
   nodes: readonly PlanNode[],
   analysis: PlanAnalysis,
 ): Lookups {
-  if (isIndexFor(index, nodes, analysis)) return index;
+  if (isIndexFor(index, nodes, analysis))
+    return {
+      nearestNode: (p, tol) => index.nearestNode(p, tol),
+      wallsNear: (p, tol) => index.wallsNear(p, tol),
+      allWalls: () => analysis.walls.values(),
+    };
   if (!warnedStale && process.env.NODE_ENV !== 'production') {
     warnedStale = true;
     // A development-only note (DS-027 section 12); production builds never reach this line.
@@ -57,46 +70,32 @@ export interface SnapOptions {
   /** Snapping reach in millimetres (12 screen pixels). */
   tol: number;
   gridMm: number;
+  /** DS-013: 15, 45 or 90 degrees, or null for off. */
+  angleStep?: AngleStep;
 }
 
-/** Snaps a point: existing nodes, then wall lines, then 0/45/90 degrees from `from`, then grid. */
+/** Snaps a drawing point with the engine's rules (D-DS-107). `angleStep` is the toolbar's
+ * angle step (45 by default, PS-1's). */
 export function snapPoint(
   look: Lookups,
   p: Pt,
   from: Pt | null,
   alt: boolean,
-  { snapOn, tol, gridMm }: SnapOptions,
-): { p: Pt; label: string | null } {
-  if (!snapOn || alt) return { p: { x: Math.round(p.x), y: Math.round(p.y) }, label: null };
-  const node = look.nearestNode(p, tol);
-  if (node) return { p: { x: node.x_mm, y: node.y_mm }, label: 'corner' };
-  let q = { ...p };
-  if (from) {
-    const dx = p.x - from.x;
-    const dy = p.y - from.y;
-    const ang = Math.atan2(dy, dx);
-    const step = Math.PI / 4;
-    const snapped = Math.round(ang / step) * step;
-    if (Math.abs(snapped - ang) < (7 * Math.PI) / 180) {
-      const L = Math.round(Math.hypot(dx, dy) / gridMm) * gridMm;
-      q = { x: from.x + Math.cos(snapped) * L, y: from.y + Math.sin(snapped) * L };
-      // Pure axes stay exact.
-      if (Math.abs(Math.sin(snapped)) < 1e-9) q.y = from.y;
-      if (Math.abs(Math.cos(snapped)) < 1e-9) q.x = from.x;
-    }
-  } else {
-    q = { x: Math.round(p.x / gridMm) * gridMm, y: Math.round(p.y / gridMm) * gridMm };
-  }
-  // A point on an existing wall line (T-junction).
-  for (const w of look.wallsNear(q, tol)) {
-    const { t, off } = projectOnWall(w, q);
-    if (t > 0 && t < w.length_mm && Math.abs(off) < tol) {
-      const on = pointAt(w, t);
-      if (!from || Math.abs(on.x - from.x) < 1 || Math.abs(on.y - from.y) < 1 || !snapOn)
-        return { p: { x: Math.round(on.x), y: Math.round(on.y) }, label: 'on wall' };
-    }
-  }
-  return { p: { x: Math.round(q.x), y: Math.round(q.y) }, label: null };
+  { snapOn, tol, gridMm, angleStep = DEFAULT_ANGLE_STEP }: SnapOptions,
+): { p: Pt; label: string | null; kind: SnapKind; angle_deg: number | null } {
+  const r = snapPlanPoint({
+    p,
+    from,
+    nodes: [],
+    walls: look.allWalls(),
+    gridMm,
+    angleStepDeg: angleStep,
+    tolMm: tol,
+    snapOn,
+    alt,
+    lookups: look,
+  });
+  return { p: r.point, label: r.label, kind: r.kind, angle_deg: r.angle_deg };
 }
 
 /** The wall under a point and where along it, for doors and windows. `extra` is 8 screen

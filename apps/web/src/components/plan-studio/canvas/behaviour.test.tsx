@@ -51,7 +51,10 @@ async function blankSequence() {
   d.drag([1_000, 2_500], [600, 2_500], wall(d, 'w4'));
   // Select the room and stretch its right side by 300 mm.
   d.click(2_800, 2_500, d.find('polygon[data-kind="room"]'));
-  const grow = d.host.querySelector<HTMLButtonElement>('button[aria-label="Grow"]');
+  // DS-013: the Sides list replaced PS-1's side picker; the east side's Grow button does the same.
+  const grow = d.host.querySelector<HTMLButtonElement>(
+    'button[aria-label^="Grow side"][aria-label$="(east)"]',
+  );
   if (!grow) throw new Error('No stretch control for the selected room');
   act(() => grow.click());
   // Select a wall and drag one of its corners.
