@@ -18,3 +18,4 @@ export * from './guides';
 export * from './dimensions';
 export * from './layers';
 export * from './robust';
+export * from './polygon';

@@ -22,6 +22,13 @@ import {
   type ManipulateCommand,
 } from './manipulate';
 import {
+  moveRoomEdge,
+  moveRoomSideByCompass,
+  offsetRoom,
+  type PolygonCommand,
+  setWallAngle,
+} from './polygon';
+import {
   EXTERIOR_WALL_MM,
   INTERIOR_WALL_MM,
   isTracedOnUnderlay,
@@ -127,7 +134,9 @@ export type PlanCommand =
   /** DS-029: dimension lines and notes (`dimensions.ts`). They do not mark a plan as edited. */
   | AnnotateCommand
   /** DS-029: show, hide, lock or unlock a layer (`layers.ts`); one undo step. */
-  | LayerCommand;
+  | LayerCommand
+  /** DS-013: stretch any side of a polygon room, grow or shrink it, turn a wall (`polygon.ts`). */
+  | PolygonCommand;
 
 export { PlanCommandError };
 
@@ -156,6 +165,9 @@ const GEOMETRY_COMMANDS = new Set<PlanCommand['type']>([
   'rotate_elements',
   'duplicate_elements',
   'move_room',
+  'move_room_edge',
+  'offset_room',
+  'set_wall_angle',
 ]);
 
 const r = Math.round;
@@ -317,80 +329,6 @@ export function reanchorRooms(before: PlanScene, after: PlanScene): PlanScene {
     return best && best.d < 3_000 ? { ...room, anchor: { x_mm: best.p.x, y_mm: best.p.y } } : room;
   });
   return { ...after, rooms };
-}
-
-function moveRoomSide(
-  plan: PlanScene,
-  c: Extract<PlanCommand, { type: 'move_room_side' }>,
-): PlanScene {
-  const room = needRoom(plan, c.id);
-  const levelId = room.level_id;
-  const g = analysePlan(plan, levelId).rooms.find((x) => x.room.id === c.id);
-  if (!g?.polygon) throw new PlanCommandError('That room is not closed by walls yet.');
-  if (!g.rectangle)
-    throw new PlanCommandError('Only rectangular rooms can be stretched by a side for now.');
-  const xs = g.polygon.map((p) => p.x);
-  const ys = g.polygon.map((p) => p.y);
-  const [minX, maxX, minY, maxY] = [
-    Math.min(...xs),
-    Math.max(...xs),
-    Math.min(...ys),
-    Math.max(...ys),
-  ];
-  const vertical = c.side === 'east' || c.side === 'west';
-  const line =
-    c.side === 'west' ? minX : c.side === 'east' ? maxX : c.side === 'north' ? minY : maxY;
-  const sign = c.side === 'east' || c.side === 'south' ? 1 : -1;
-  const d = sign * c.delta_mm;
-  const newW = maxX - minX + (vertical ? c.delta_mm : 0);
-  const newH = maxY - minY + (vertical ? 0 : c.delta_mm);
-  if (newW < 600 || newH < 600)
-    throw new PlanCommandError('That would make the room under 600 mm across.');
-  // Walls on the side's line that overlap the room's side, then every node on those walls' span.
-  const lo = vertical ? minY : minX;
-  const hi = vertical ? maxY : maxX;
-  const geoms = [...wallGeoms(levelView(plan, levelId)).values()].filter((w) => {
-    const on = (p: Point) => Math.abs((vertical ? p.x : p.y) - line) <= SNAP_TOLERANCE_MM;
-    if (!on(w.a) || !on(w.b)) return false;
-    const s0 = Math.min(vertical ? w.a.y : w.a.x, vertical ? w.b.y : w.b.x);
-    const s1 = Math.max(vertical ? w.a.y : w.a.x, vertical ? w.b.y : w.b.x);
-    return s1 > lo + SNAP_TOLERANCE_MM && s0 < hi - SNAP_TOLERANCE_MM;
-  });
-  if (geoms.length === 0) throw new PlanCommandError('No wall found on that side.');
-  const s0 = Math.min(...geoms.flatMap((w) => (vertical ? [w.a.y, w.b.y] : [w.a.x, w.b.x])));
-  const s1 = Math.max(...geoms.flatMap((w) => (vertical ? [w.a.y, w.b.y] : [w.a.x, w.b.x])));
-  const ids = new Set<string>();
-  for (const n of plan.nodes) {
-    if (n.level_id !== levelId) continue;
-    const along = vertical ? n.y_mm : n.x_mm;
-    const across = vertical ? n.x_mm : n.y_mm;
-    if (
-      Math.abs(across - line) <= SNAP_TOLERANCE_MM &&
-      along >= s0 - SNAP_TOLERANCE_MM &&
-      along <= s1 + SNAP_TOLERANCE_MM
-    ) {
-      ids.add(n.id);
-    }
-  }
-  const moved = moveNodes(plan, ids, vertical ? d : 0, vertical ? 0 : d);
-  // A moved wall's length is unchanged; the walls that stretched now rest on the person's word.
-  const touched = new Set(
-    moved.walls.filter((w) => ids.has(w.a) !== ids.has(w.b)).map((w) => w.id),
-  );
-  return {
-    ...moved,
-    walls: moved.walls.map((w) =>
-      touched.has(w.id)
-        ? {
-            ...w,
-            // DS-002-A: on an image with no scale, a dragged length is still an estimate.
-            length: isUnscaled(plan, levelId)
-              ? { ...w.length, source: 'ai_estimate', confidence: null, note: UNSCALED_TRACED_NOTE }
-              : { ...w.length, source: 'user', confidence: null },
-          }
-        : w,
-    ),
-  };
 }
 
 /** Labels every closed area that has no room yet as "Room N" (type other), as drawing closes a
@@ -725,7 +663,14 @@ function applyRaw(plan: PlanScene, c: PlanCommand): PlanScene {
       };
     }
     case 'move_room_side':
-      return moveRoomSide(plan, c);
+      // DS-013: re-built on the side stretch, for rectangles at any angle.
+      return moveRoomSideByCompass(plan, c);
+    case 'move_room_edge':
+      return moveRoomEdge(plan, c);
+    case 'offset_room':
+      return offsetRoom(plan, c);
+    case 'set_wall_angle':
+      return setWallAngle(plan, c);
     case 'set_plot':
       return {
         ...plan,
