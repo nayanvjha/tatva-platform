@@ -1,12 +1,14 @@
 import type { PlanOpening, PlanRoom, PlanScene, PlanWall } from '@tatva/contracts';
 import { type Point, pointInPolygon } from '../geometry';
 import { levelView } from './model';
+import { convexOverlapArea, offsetRing, rectAround, ringArea, ringPerimeter } from './offset';
 import {
   classifySegments,
   compareIds,
   cornerAngles,
   isConvex,
   polygonMinWidth,
+  selfIntersects,
   RIGHT_ANGLE_TOLERANCE_DEG,
   simplifyPolygon,
   VertexIndex,
@@ -24,6 +26,9 @@ import {
  * (`VertexIndex`, D-DS-101); walls are read in natural id order, so the analysis does not depend
  * on the order of the walls or nodes arrays; a group of walls standing free inside a room is a
  * hole in that room (D-DS-104).
+ * DS-014: each room also gets its true floor outline inside the wall faces (`inner_polygon`, the
+ * same join rules as `faces.ts`), and `net_area_mm2` is that area less holes, columns and free wall
+ * stubs standing in the room (D-DS-113).
  */
 
 /** Points closer than this are one vertex; a node this close to a wall is on it. */
@@ -63,6 +68,17 @@ export interface PlanFace {
   /** Outlines of free-standing groups of walls inside this face (a wardrobe box, a shaft), each
    * subtracted from `area_mm2`. Their own loops are faces (rooms) in their own right (D-DS-104). */
   holes: Point[][];
+  /** DS-014: the wall of each side of `polygon` (side i runs from corner i to corner i + 1). */
+  ring_walls: string[];
+  /** DS-014: the wall of each side of each hole, as `ring_walls`. */
+  hole_walls: string[][];
+}
+
+/** DS-014: the outer loop of a group of walls that is not a hole (centre line), with the wall of
+ * each side; the plan footprint is these loops grown by half each wall's thickness. */
+export interface PlanOutline {
+  polygon: Point[];
+  ring_walls: string[];
 }
 
 export interface RoomGeom {
@@ -70,12 +86,28 @@ export interface RoomGeom {
   face: number | null;
   polygon: Point[] | null;
   area_mm2: number;
-  /** Area inside the wall faces: the centre-line area less half of each bounding wall. Approximate. */
+  /** DS-014 (D-DS-113): the floor area inside the wall faces, `inner_polygon`'s area less the
+   * holes (grown to their walls' outer faces), columns and free wall stubs standing in the room.
+   * Exact for closed rooms; when `area_exact` is false (walls thicker than the room is wide) it
+   * falls back to PS-1's centre-line area less half of each bounding wall. */
   net_area_mm2: number;
+  /** DS-014: the floor outline inside the wall faces (empty for an open room). */
+  inner_polygon: Point[];
+  /** DS-014: the perimeter of `inner_polygon` (holes' faces not included). */
+  inner_perimeter_mm: number;
+  /** DS-014: each hole's outline at its walls' outer faces (subtracted from the area). */
+  inner_holes: Point[][];
+  /** DS-014: area of columns inside the room's floor outline (subtracted). */
+  column_area_mm2: number;
+  /** DS-014: area of free wall stubs standing in the room (subtracted). */
+  stub_area_mm2: number;
+  /** DS-014: false when the inside outline could not be built (the walls overlap across the room);
+   * `net_area_mm2` is then PS-1's approximation. */
+  area_exact: boolean;
   /** Centre-line perimeter, including the outlines of holes. */
   perimeter_mm: number;
-  /** The polygon's least caliper width (`polygonMinWidth`) less the thickest bounding wall
-   * (D-DS-102). Exact for convex rooms at any angle. */
+  /** DS-014: the least caliper width (`polygonMinWidth`) of `inner_polygon` (D-DS-102 measured on
+   * the centre line less the thickest wall). Exact for convex rooms at any angle. */
   least_width_mm: number;
   /** False when the room is not convex or has holes: the least width is then the width of the
    * room's convex hull, and narrow parts inside can be narrower (D-DS-102). */
@@ -107,6 +139,13 @@ export interface PlanAnalysis {
   roomOfFace: Map<number, string>;
   /** Walls lying on top of each other along their length (PL-GEO-02). */
   overlaps: [string, string][];
+  /** DS-014: every wall piece, dangling ones included (`edges` is the closed part only). A dangling
+   * piece has faces [-1, -1]. */
+  pieces: PlanEdge[];
+  /** DS-014: the position of each vertex key. */
+  vertexPoints: Map<string, Point>;
+  /** DS-014: outer loops of the groups of walls that are not holes. */
+  outlines: PlanOutline[];
 }
 
 const sub = (a: Point, b: Point): Point => ({ x: a.x - b.x, y: a.y - b.y });
@@ -398,6 +437,8 @@ export function analysePlan(scene: PlanScene, levelId?: string | null): PlanAnal
         area_mm2: Math.abs(f.area),
         edges: [...new Set(f.halves.map((h) => h >> 1))],
         holes: [],
+        ring_walls: f.halves.map((h) => edges[h >> 1]!.wall_id),
+        hole_walls: [],
       });
     }
   });
@@ -424,6 +465,7 @@ export function analysePlan(scene: PlanScene, levelId?: string | null): PlanAnal
     groupOfFace[fi] = groupOfRaw[ri]!;
   });
   const holeHalves = new Map<number, number[]>();
+  const outlines: PlanOutline[] = [];
   rawFaces.forEach((f, ri) => {
     if (!(f.area * boundedSign < -1)) return;
     const probe = f.poly[0]!;
@@ -433,9 +475,14 @@ export function analysePlan(scene: PlanScene, levelId?: string | null): PlanAnal
       if (!pointInPolygon(probe, face.polygon)) continue;
       if (host < 0 || ringArea[face.index]! < ringArea[host]!) host = face.index;
     }
-    if (host < 0) return;
+    const walls = f.halves.map((h) => edges[h >> 1]!.wall_id);
+    if (host < 0) {
+      outlines.push({ polygon: f.poly, ring_walls: walls });
+      return;
+    }
     const face = faces[host]!;
     face.holes.push(f.poly);
+    face.hole_walls.push(walls);
     face.area_mm2 -= Math.abs(f.area);
     faceIndex.set(ri, host);
     holeHalves.set(host, [...(holeHalves.get(host) ?? []), ...f.halves]);
@@ -463,6 +510,18 @@ export function analysePlan(scene: PlanScene, levelId?: string | null): PlanAnal
   // 5. Rooms: the smallest face around each anchor; one room per face (first wins).
   const roomOfFace = new Map<number, string>();
   const thickness = new Map(plan.walls.map((w) => [w.id, w.thickness_mm]));
+  // DS-014: columns as drawn rectangles, and free wall stubs (dangling pieces) as rectangles
+  // square at both ends; each takes its floor area out of the room it stands in.
+  const columns = plan.columns.map((c) =>
+    rectAround({ x: c.x_mm, y: c.y_mm }, c.width_mm, c.depth_mm, c.rotation_deg ?? 0),
+  );
+  const stubs: { rect: Point[]; mid: Point }[] = [];
+  edges.forEach((e, i) => {
+    if (alive[i]) return;
+    const p = vertices[ends[i]![0]]!;
+    const q = vertices[ends[i]![1]]!;
+    stubs.push({ rect: stubRect(p, q, (thickness.get(e.wall_id) ?? 0) / 2), mid: midpoint(p, q) });
+  });
   const rooms: RoomGeom[] = plan.rooms.map((room) => {
     const p = { x: room.anchor.x_mm, y: room.anchor.y_mm };
     let best: PlanFace | null = null;
@@ -476,6 +535,12 @@ export function analysePlan(scene: PlanScene, levelId?: string | null): PlanAnal
         polygon: null,
         area_mm2: 0,
         net_area_mm2: 0,
+        inner_polygon: [],
+        inner_perimeter_mm: 0,
+        inner_holes: [],
+        column_area_mm2: 0,
+        stub_area_mm2: 0,
+        area_exact: false,
         perimeter_mm: 0,
         least_width_mm: 0,
         least_width_exact: false,
@@ -506,15 +571,25 @@ export function analysePlan(scene: PlanScene, levelId?: string | null): PlanAnal
     const corners = simplify(best.polygon);
     const square = cornerAngles(corners).map((a) => Math.abs(a - 90) <= RIGHT_ANGLE_TOLERANCE_DEG);
     const orthogonal = corners.length >= 4 && square.every(Boolean);
+    const inside = insideMeasures(best, thickness, columns, stubs);
     return {
       room,
       face: best.index,
       polygon: best.polygon,
       area_mm2: best.area_mm2,
-      net_area_mm2: Math.max(0, best.area_mm2 - halfWalls),
+      net_area_mm2: inside ? inside.net : Math.max(0, best.area_mm2 - halfWalls),
+      inner_polygon: inside?.inner ?? [],
+      inner_perimeter_mm: inside ? ringPerimeter(inside.inner) : 0,
+      inner_holes: inside?.holes ?? [],
+      column_area_mm2: inside?.columns ?? 0,
+      stub_area_mm2: inside?.stubs ?? 0,
+      area_exact: inside !== null,
       perimeter_mm: perimeter,
-      least_width_mm: Math.max(0, polygonMinWidth(best.polygon) - maxT),
-      least_width_exact: best.holes.length === 0 && isConvex(corners),
+      least_width_mm: inside
+        ? polygonMinWidth(inside.inner)
+        : Math.max(0, polygonMinWidth(best.polygon) - maxT),
+      least_width_exact:
+        best.holes.length === 0 && isConvex(inside ? simplify(inside.inner) : corners),
       rectangle: corners.length === 4 && orthogonal,
       orthogonal,
       holes: best.holes,
@@ -537,7 +612,68 @@ export function analysePlan(scene: PlanScene, levelId?: string | null): PlanAnal
     return { opening, wall: w, centre, sides, fits };
   });
 
-  return { walls, edges: liveEdges, faces, rooms, openings, roomOfFace, overlaps };
+  const vertexPoints = new Map<string, Point>(vx.keys.map((k, i) => [k, vertices[i]!]));
+  return {
+    walls,
+    edges: liveEdges,
+    faces,
+    rooms,
+    openings,
+    roomOfFace,
+    overlaps,
+    pieces: edges,
+    vertexPoints,
+    outlines,
+  };
+}
+
+const midpoint = (a: Point, b: Point): Point => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+
+/** A wall piece from p to q as a rectangle `half` either side, square at both ends. */
+function stubRect(p: Point, q: Point, half: number): Point[] {
+  const l = dist(p, q) || 1;
+  const nx = (-(q.y - p.y) / l) * half;
+  const ny = ((q.x - p.x) / l) * half;
+  return [
+    { x: p.x + nx, y: p.y + ny },
+    { x: q.x + nx, y: q.y + ny },
+    { x: q.x - nx, y: q.y - ny },
+    { x: p.x - nx, y: p.y - ny },
+  ];
+}
+
+/**
+ * A room's floor inside its wall faces (DS-014, D-DS-113): the face's centre-line ring offset
+ * inwards by half each side's wall (`offsetRing`, the `faces.ts` join rules), less each hole grown
+ * outwards to its walls' faces, less the columns and free wall stubs standing in it. Null when the
+ * offset outline is not a sound polygon (walls thicker than the room is wide).
+ */
+function insideMeasures(
+  face: PlanFace,
+  thickness: Map<string, number>,
+  columns: Point[][],
+  stubs: { rect: Point[]; mid: Point }[],
+): { inner: Point[]; holes: Point[][]; net: number; columns: number; stubs: number } | null {
+  const half = (walls: string[]) => walls.map((w) => (thickness.get(w) ?? 0) / 2);
+  const sign = ringArea(face.polygon) > 0 ? 1 : -1;
+  const inner = offsetRing(face.polygon, half(face.ring_walls), sign > 0 ? 'left' : 'right');
+  if (inner.length < 3 || ringArea(inner) * sign <= 0 || selfIntersects(inner)) return null;
+  const holes = face.holes.map((h, i) =>
+    offsetRing(h, half(face.hole_walls[i] ?? []), ringArea(h) > 0 ? 'right' : 'left'),
+  );
+  let area = Math.abs(ringArea(inner));
+  for (const h of holes) area -= Math.abs(ringArea(h));
+  // A column or stub counts where it covers this room's floor: inside the outline, outside holes.
+  const covered = (rect: Point[]) => {
+    let a = convexOverlapArea(inner, rect);
+    for (const h of holes) a -= convexOverlapArea(h, rect);
+    return Math.max(0, a);
+  };
+  let col = 0;
+  for (const c of columns) col += covered(c);
+  let stub = 0;
+  for (const s of stubs) if (pointInFace(s.mid, face)) stub += covered(s.rect);
+  return { inner, holes, net: Math.max(0, area - col - stub), columns: col, stubs: stub };
 }
 
 /** Drops corners lying within 1 mm of the chord between their neighbours (D-DS-103; PS-1 used
