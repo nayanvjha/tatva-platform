@@ -81,7 +81,8 @@ export class PlansService {
     return { enabled: flag.enabled };
   }
 
-  private async assertOn(): Promise<void> {
+  /** 404 unless `features.plan_studio` is on (every plan route but status; DS-042 uses it too). */
+  async assertOn(): Promise<void> {
     if (!(await this.status()).enabled) throw new ApiError('NOT_FOUND');
   }
 
