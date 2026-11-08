@@ -70,6 +70,7 @@ import {
   readFlag,
   readRoomSizes,
   type RoomSizePrefs,
+  SINGLE_KEYS_OFF_KEY,
   SNAP_BACK_KEY,
   writeFlag,
   writeRoomSizes,
@@ -78,6 +79,10 @@ import { formatKeys, isMac, matchShortcut, shortcut } from './shortcuts';
 import { ShortcutSheet } from './ShortcutSheet';
 import { type NoteDraft, NoteField } from './NoteField';
 import { ContextMenu, type MenuItem } from './ContextMenu';
+import { createAnnouncer } from './a11y/announce';
+import { describeChange } from './a11y/describe';
+import { LiveRegions } from './a11y/LiveRegions';
+import { openingLabel, roomLabel, wallLabel } from './a11y/names';
 import { savePlan } from './store';
 import styles from './studio.module.css';
 import { findWalls } from './upload';
@@ -176,6 +181,33 @@ export function Editor({
     },
     [planId],
   );
+  // DS-030: screen reader announcements, and the single-key shortcut switch (SC 2.1.4).
+  const announcer = useMemo(() => createAnnouncer(), []);
+  useEffect(() => () => announcer.dispose(), [announcer]);
+  const [errorText, setErrorText] = useState<string | null>(null);
+  /** An error: shown in the toast and said at once by the assertive live region (3.3.1). */
+  const fail = useCallback(
+    (text: string) => {
+      setErrorText(text);
+      setToast(text);
+      announcer.say(text, { assertive: true });
+    },
+    [announcer],
+  );
+  const [singleKeys, setSingleKeysState] = useState(() => !readFlag(SINGLE_KEYS_OFF_KEY));
+  const setSingleKeys = useCallback((on: boolean) => {
+    setSingleKeysState(on);
+    writeFlag(SINGLE_KEYS_OFF_KEY, !on);
+  }, []);
+  const lastAction = useRef<'undo' | 'redo' | null>(null);
+  const undo = useCallback(() => {
+    lastAction.current = 'undo';
+    setHistory((h) => undoPlan(h));
+  }, []);
+  const redo = useCallback(() => {
+    lastAction.current = 'redo';
+    setHistory((h) => redoPlan(h));
+  }, []);
   const setSnapBack = useCallback((on: boolean) => {
     setSnapBackState(on);
     writeFlag(SNAP_BACK_KEY, on);
@@ -202,16 +234,46 @@ export function Editor({
     [findings],
   );
 
-  const run = useCallback((c: PlanCommand | PlanCommand[]) => {
-    setHistory((h) => {
-      try {
-        return runPlan(h, c);
-      } catch (e) {
-        setToast(e instanceof PlanCommandError ? e.message : 'That change could not be made.');
-        return h;
+  const run = useCallback(
+    (c: PlanCommand | PlanCommand[]) => {
+      setHistory((h) => {
+        try {
+          return runPlan(h, c);
+        } catch (e) {
+          fail(e instanceof PlanCommandError ? e.message : 'That change could not be made.');
+          return h;
+        }
+      });
+    },
+    [fail],
+  );
+
+  // DS-030: every change to the plan is said once, in words, by the polite live region.
+  const spoken = useRef({ plan, analysis });
+  useEffect(() => {
+    const prev = spoken.current;
+    spoken.current = { plan, analysis };
+    if (prev.plan === plan) return;
+    const act = lastAction.current;
+    lastAction.current = null;
+    const msg = describeChange(prev.plan, plan, prev.analysis, analysis, units);
+    if (msg)
+      announcer.say(act === 'undo' ? `Undone: ${msg}` : act === 'redo' ? `Redone: ${msg}` : msg);
+  }, [plan, analysis, units, announcer]);
+
+  /** The accessible name of a canvas element, for keyboard focus (DS-030). */
+  const describeItem = useCallback(
+    (it: { kind: string; id: string }) => {
+      if (it.kind === 'room') {
+        const g = analysis.rooms.find((r) => r.room.id === it.id);
+        return g ? roomLabel(analysis, g, units) : 'Room';
       }
-    });
-  }, []);
+      if (it.kind === 'wall') return wallLabel(plan, analysis, it.id, units);
+      if (it.kind === 'opening') return openingLabel(plan, analysis, it.id, units);
+      return it.kind;
+    },
+    [plan, analysis, units],
+  );
 
   // Autosave, debounced.
   const first = useRef(true);
@@ -268,9 +330,9 @@ export function Editor({
       setSelection(copy);
       setToast(`Copied ${selectionSummary(after, copy)} to the right. Undo removes the copy.`);
     } catch (e) {
-      setToast(e instanceof PlanCommandError ? e.message : 'That copy could not be made.');
+      fail(e instanceof PlanCommandError ? e.message : 'That copy could not be made.');
     }
-  }, [plan, analysis, selection]);
+  }, [plan, analysis, selection, fail]);
   // A held arrow key is one undo step: the first press adds a step, repeats amend it.
   const nudgeHeld = useRef(false);
   const nudge = useCallback(
@@ -287,12 +349,12 @@ export function Editor({
           nudgeHeld.current = true;
           return next;
         } catch (e) {
-          setToast(e instanceof PlanCommandError ? e.message : 'That change could not be made.');
+          fail(e instanceof PlanCommandError ? e.message : 'That change could not be made.');
           return h;
         }
       });
     },
-    [plan, analysis, selection],
+    [plan, analysis, selection, fail],
   );
 
   // Keyboard shortcuts (not while typing), from the one registry (DS-029, `shortcuts.ts`).
@@ -303,7 +365,7 @@ export function Editor({
         return;
       if (view !== '2d' && el?.tagName === 'CANVAS') return;
       const has = selection.items.length > 0 && view === '2d';
-      const s = matchShortcut(e, { selection: has });
+      const s = matchShortcut(e, { selection: has, singleKeys });
       if (!s) return;
       switch (s.id) {
         case 'selection.duplicate':
@@ -312,11 +374,11 @@ export function Editor({
           return;
         case 'edit.undo':
           e.preventDefault();
-          setHistory((h) => undoPlan(h));
+          undo();
           return;
         case 'edit.redo':
           e.preventDefault();
-          setHistory((h) => redoPlan(h));
+          redo();
           return;
         case 'selection.delete':
           e.preventDefault();
@@ -371,14 +433,27 @@ export function Editor({
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('keyup', onKeyUp);
     };
-  }, [selection, view, gridMm, deleteSelection, duplicateSelection, nudge, rotateSelection]);
+  }, [
+    selection,
+    view,
+    gridMm,
+    deleteSelection,
+    duplicateSelection,
+    nudge,
+    rotateSelection,
+    singleKeys,
+    undo,
+    redo,
+  ]);
 
   const applyCalibration = () => {
     if (!calib || !underlay) return;
     const v = parseLength(calibText);
     const d = Math.hypot(calib.b.x - calib.a.x, calib.b.y - calib.a.y);
     if (!v || v < 100 || d < 1) {
-      setCalibError('Type the real length, for example 3600, 3.6 m or 11 ft 10 in.');
+      const msg = 'Type the real length, for example 3600, 3.6 m or 11 ft 10 in.';
+      setCalibError(msg);
+      announcer.say(msg, { assertive: true });
       return;
     }
     // DS-002-A: one command scales the plan and upgrades the walls traced or checked on the image;
@@ -654,7 +729,7 @@ export function Editor({
           : `Kept as ${cmds.length} dimensions. Undo takes them back.`,
       );
     } catch (e) {
-      setToast(e instanceof PlanCommandError ? e.message : 'That change could not be made.');
+      fail(e instanceof PlanCommandError ? e.message : 'That change could not be made.');
     }
   };
 
@@ -744,7 +819,7 @@ export function Editor({
             aria-label="Undo"
             title="Undo (Ctrl or Cmd + Z)"
             disabled={!history.past.length}
-            onClick={() => setHistory(undoPlan)}
+            onClick={undo}
           >
             <Undo2 size={16} aria-hidden="true" />
           </button>
@@ -754,7 +829,7 @@ export function Editor({
             aria-label="Redo"
             title="Redo (Shift + Ctrl or Cmd + Z)"
             disabled={!history.future.length}
-            onClick={() => setHistory(redoPlan)}
+            onClick={redo}
           >
             <Redo2 size={16} aria-hidden="true" />
           </button>
@@ -904,7 +979,14 @@ export function Editor({
               onCalibrate={(a, b) => setCalib({ a, b })}
               onHint={setHint}
               onWarn={setWarn}
-              onToast={setToast}
+              onToast={fail}
+              announce={(text) => announcer.say(text)}
+              describe={describeItem}
+              onKeyboardFocus={() => {
+                if (!drawerMode()) return;
+                setLeftOpen(false);
+                setRightOpen(false);
+              }}
               menuKey={menuKey}
               roomSizes={roomSizes}
               onMeasure={setMeasurePts}
@@ -999,7 +1081,8 @@ export function Editor({
               </div>
             ) : null}
             {toast ? (
-              <p className={styles.hint} role="status">
+              // Errors are said by the assertive region already; other toasts are a status.
+              <p className={styles.hint} role={toast === errorText ? undefined : 'status'}>
                 {toast}
               </p>
             ) : null}
@@ -1119,7 +1202,13 @@ export function Editor({
         </span>
       </footer>
 
-      <ShortcutSheet open={sheetOpen} onClose={() => setSheetOpen(false)} />
+      <ShortcutSheet
+        open={sheetOpen}
+        onClose={() => setSheetOpen(false)}
+        singleKeys={singleKeys}
+        onSingleKeys={setSingleKeys}
+      />
+      <LiveRegions announcer={announcer} />
       {menu && view2d ? (
         <ContextMenu
           x={menu.x}

@@ -29,7 +29,9 @@ export function Modal({
       d.showModal();
     } else if (!open && d.open) {
       d.close();
-      if (opener.current instanceof HTMLElement) opener.current.focus();
+      // DS-030: the opener may be the plan canvas, an SVG element.
+      if (opener.current instanceof HTMLElement || opener.current instanceof SVGElement)
+        opener.current.focus();
     }
   }, [open]);
   return (

@@ -189,6 +189,11 @@ export const SHORTCUTS: readonly Shortcut[] = [
 export interface ShortcutContext {
   /** Something is selected in the 2D view. */
   selection: boolean;
+  /**
+   * Single character shortcuts (tool letters, ?, [ and ]) are on. WCAG 2.2 SC 2.1.4: they can be
+   * turned off in the shortcut sheet (DS-030, D-DS-091). Default on.
+   */
+  singleKeys?: boolean;
 }
 
 interface Combo {
@@ -206,6 +211,12 @@ function parse(combo: string): Combo {
 
 const HANDLED: ReadonlySet<ShortcutWhen> = new Set(['editor', 'selection']);
 
+/** A shortcut that is one letter, number, punctuation or symbol with no Ctrl or Cmd (SC 2.1.4). */
+export function isCharacterKey(combo: string): boolean {
+  const c = parse(combo);
+  return !c.mod && c.key.length === 1 && c.key !== ' ';
+}
+
 /** The shortcut a key press means here, or null. Modifier-exact, except loose ones ignore Shift. */
 export function matchShortcut(
   e: Pick<KeyboardEvent, 'key' | 'metaKey' | 'ctrlKey' | 'shiftKey'>,
@@ -220,6 +231,7 @@ export function matchShortcut(
       if (c.key.toLowerCase() !== e.key.toLowerCase()) continue;
       if (c.mod !== mod) continue;
       if (!s.loose && c.shift !== e.shiftKey) continue;
+      if (ctx.singleKeys === false && isCharacterKey(k)) continue;
       return s;
     }
   }

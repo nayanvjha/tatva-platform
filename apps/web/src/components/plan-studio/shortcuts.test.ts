@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  isCharacterKey,
   formatCombo,
   formatKeys,
   matchShortcut,
@@ -99,5 +100,33 @@ describe('shortcut registry (DS-029)', () => {
     expect(formatCombo('Mod+Shift+Z', false)).toBe('Ctrl + Shift + Z');
     expect(formatKeys(shortcut('selection.delete'), false)).toBe('Delete or Backspace');
     expect(formatKeys(shortcut('edit.menu'), false)).toBe('Shift + F10 or Menu key');
+  });
+});
+
+describe('single-key shortcuts switch (DS-030, WCAG 2.2 SC 2.1.4)', () => {
+  const ev = (key: string, mods: Partial<KeyboardEvent> = {}) => ({
+    key,
+    metaKey: false,
+    ctrlKey: false,
+    shiftKey: false,
+    ...mods,
+  });
+  it('turned off, letters and symbols do nothing; Ctrl, Delete, Escape and arrows still work', () => {
+    const off = { selection: true, singleKeys: false };
+    expect(matchShortcut(ev('w'), off)).toBeNull();
+    expect(matchShortcut(ev('?', { shiftKey: true }), off)).toBeNull();
+    expect(matchShortcut(ev('['), off)).toBeNull();
+    expect(matchShortcut(ev('z', { ctrlKey: true }), off)?.id).toBe('edit.undo');
+    expect(matchShortcut(ev('Delete'), off)?.id).toBe('selection.delete');
+    expect(matchShortcut(ev('Escape'), off)?.id).toBe('edit.escape');
+    expect(matchShortcut(ev('ArrowLeft'), off)?.id).toBe('selection.nudge');
+    expect(matchShortcut(ev('w'), { selection: false })?.id).toBe('tool.wall');
+  });
+  it('knows which combinations are character keys', () => {
+    expect(isCharacterKey('W')).toBe(true);
+    expect(isCharacterKey('?')).toBe(true);
+    expect(isCharacterKey('Mod+D')).toBe(false);
+    expect(isCharacterKey('Escape')).toBe(false);
+    expect(isCharacterKey('Shift+F10')).toBe(false);
   });
 });

@@ -1438,6 +1438,25 @@
   stroke-width: 4;
 }
 
+/* Keyboard focus ring on the plan (2.4.7): focus colour on a halo, dashed so it differs from
+   the selection outline. */
+.kbFocusHalo {
+  fill: none;
+  stroke: var(--tv-focus-halo);
+  stroke-width: 8;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+
+.kbFocus {
+  fill: none;
+  stroke: var(--tv-focus-ring);
+  stroke-width: 3;
+  stroke-dasharray: 6 3;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+
 /* Fingers get larger hit areas on doors, windows and dimension lines (2.5.8). */
 @media (pointer: coarse) {
   .openingHit,
