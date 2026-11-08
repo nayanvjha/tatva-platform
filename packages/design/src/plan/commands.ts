@@ -415,8 +415,29 @@ export function cleanPlanReferences(before: PlanScene, after: PlanScene): PlanSc
   return changed ? { ...after, dimensions, annotations } : after;
 }
 
+/** The contract's coordinate range (`coord` in `plan.ts`): plus or minus 200 m. */
+const SHEET_LIMIT_MM = 200_000;
+
+/**
+ * DS-014 (DS-016 BUG-06): a command may not leave a node, room label or column outside the
+ * sheet the contract accepts, or the editor would hold a plan the API refuses on save.
+ */
+function assertOnSheet(before: PlanScene, after: PlanScene): void {
+  const off = (x: number, y: number) =>
+    !Number.isFinite(x) ||
+    !Number.isFinite(y) ||
+    Math.abs(x) > SHEET_LIMIT_MM ||
+    Math.abs(y) > SHEET_LIMIT_MM;
+  const bad =
+    (after.nodes !== before.nodes && after.nodes.some((n) => off(n.x_mm, n.y_mm))) ||
+    (after.rooms !== before.rooms && after.rooms.some((r) => off(r.anchor.x_mm, r.anchor.y_mm))) ||
+    (after.columns !== before.columns && after.columns.some((k) => off(k.x_mm, k.y_mm)));
+  if (bad) throw new PlanCommandError('That is outside the sheet.');
+}
+
 export function applyPlanCommand(plan: PlanScene, c: PlanCommand): PlanScene {
   let next = applyRaw(plan, c);
+  assertOnSheet(plan, next);
   // DS-029: nothing on a locked layer changes, whatever asked (D-DS-084). `set_layer` is how a
   // layer is unlocked, so it is never refused.
   if (c.type !== 'set_layer') assertUnlocked(plan, next);

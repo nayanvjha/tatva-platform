@@ -2,6 +2,7 @@ import type { PlanFinding, PlanScene, PlanStatusStep } from '@tatva/contracts';
 import { ROOM_MINIMUMS } from '../rules';
 import { analysePlan, type PlanAnalysis } from './analyse';
 import { columnOpeningClashes } from './columns';
+import { compareIds } from './robust';
 import { wallFaces } from './faces';
 import { defaultLevel, isUnscaledEstimate, levelView, planNorth } from './model';
 import {
@@ -107,21 +108,26 @@ function validateLevel(plan: PlanScene, analysis: PlanAnalysis): PlanFinding[] {
   for (const o of analysis.openings)
     byWall.set(o.opening.wall_id, [...(byWall.get(o.opening.wall_id) ?? []), o]);
   for (const list of byWall.values()) {
-    const s = [...list].sort((a, b) => a.opening.offset_mm - b.opening.offset_mm);
-    for (let i = 0; i + 1 < s.length; i++) {
-      const a = s[i]!.opening;
-      const b = s[i + 1]!.opening;
-      if (a.offset_mm + a.width_mm / 2 > b.offset_mm - b.width_mm / 2) {
-        f({
-          rule_id: 'PL-GEO-03',
-          severity: 'error',
-          basis: 'geometric',
-          message: 'Two openings overlap on one wall.',
-          element_ids: [a.id, b.id],
-          source: null,
-        });
+    // DS-014 (DS-016 BUG-01): every overlapping pair, in (offset, id) order, so the findings do
+    // not depend on the order of the openings array (PS-1 compared neighbours only).
+    const s = [...list].sort(
+      (a, b) => a.opening.offset_mm - b.opening.offset_mm || compareIds(a.opening.id, b.opening.id),
+    );
+    for (let i = 0; i < s.length; i++)
+      for (let j = i + 1; j < s.length; j++) {
+        const a = s[i]!.opening;
+        const b = s[j]!.opening;
+        if (a.offset_mm + a.width_mm / 2 > b.offset_mm - b.width_mm / 2) {
+          f({
+            rule_id: 'PL-GEO-03',
+            severity: 'error',
+            basis: 'geometric',
+            message: 'Two openings overlap on one wall.',
+            element_ids: [a.id, b.id],
+            source: null,
+          });
+        }
       }
-    }
   }
   // PL-GEO-04: every room reachable through doors or openings from a room with an outside door.
   const passable = analysis.openings.filter((o) => o.opening.kind !== 'window' && o.wall);

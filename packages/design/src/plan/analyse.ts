@@ -285,6 +285,8 @@ export function analysePlan(scene: PlanScene, levelId?: string | null): PlanAnal
   // 1. Cut points along each wall, from one distance-based test per pair (D-DS-100).
   const cuts = new Map<string, number[]>(list.map((w) => [w.wall.id, []]));
   const overlaps: [string, string][] = [];
+  // DS-014: where each related pair meets, as spans along each wall (for step 2's split check).
+  const related: { a: WallGeom; b: WallGeom; sa: [number, number]; sb: [number, number] }[] = [];
   for (let i = 0; i < list.length; i++) {
     const w1 = list[i]!;
     const c1 = cuts.get(w1.wall.id)!;
@@ -297,9 +299,16 @@ export function analysePlan(scene: PlanScene, levelId?: string | null): PlanAnal
         overlaps.push([w1.wall.id, w2.wall.id]);
         c1.push(rel.t0, rel.t1);
         c2.push(rel.u0, rel.u1);
+        related.push({
+          a: w1,
+          b: w2,
+          sa: [Math.min(rel.t0, rel.t1), Math.max(rel.t0, rel.t1)],
+          sb: [Math.min(rel.u0, rel.u1), Math.max(rel.u0, rel.u1)],
+        });
       } else {
         c1.push(rel.t);
         c2.push(rel.u);
+        related.push({ a: w1, b: w2, sa: [rel.t, rel.t], sb: [rel.u, rel.u] });
       }
     }
   }
@@ -320,27 +329,115 @@ export function analysePlan(scene: PlanScene, levelId?: string | null): PlanAnal
 
   // 2. Pieces between cuts; their ends merge into vertices (D-DS-101); a piece repeating a
   // vertex pair (a doubled wall) is kept once.
+  // DS-014 (DS-016 BUG-02, BUG-05): a vertex lying within the tolerance of a piece's inside (one
+  // wall's cut that another wall's tolerance merged differently) splits that piece there, so walls
+  // on top of each other share their pieces and the graph stays planar.
   const vx = new VertexIndex(SNAP_TOLERANCE_MM);
-  const edges: PlanEdge[] = [];
-  const ends: [number, number][] = [];
-  const neighbours: number[][] = [];
+  const raw: { iu: number; iv: number; w: WallGeom; t0: number; t1: number }[] = [];
   for (const w of list) {
     const ts = cutList(cuts.get(w.wall.id)!, w.length_mm);
     for (let i = 0; i + 1 < ts.length; i++) {
       const t0 = ts[i]!;
       const t1 = ts[i + 1]!;
-      const p = t0 === 0 ? w.a : pointAt(w, t0);
-      const q = t1 === w.length_mm ? w.b : pointAt(w, t1);
-      const iu = vx.add(p);
-      const iv = vx.add(q);
-      if (iu === iv) continue;
-      const u = vx.keys[iu]!;
-      const v = vx.keys[iv]!;
-      while (neighbours.length < vx.points.length) neighbours.push([]);
-      if (neighbours[iu]!.includes(iv)) continue;
+      const iu = vx.add(t0 === 0 ? w.a : pointAt(w, t0));
+      const iv = vx.add(t1 === w.length_mm ? w.b : pointAt(w, t1));
+      if (iu !== iv) raw.push({ iu, iv, w, t0, t1 });
+    }
+  }
+  // Candidates: a vertex can lie within the tolerance of a wall it was not cut on only next to
+  // where that wall meets another (a touch, crossing or overlap), so each related pair offers the
+  // other wall's corners near their meeting span. Each wall's candidates are sorted along it.
+  const tol = SNAP_TOLERANCE_MM;
+  const ownVerts = new Map<string, { t: number; k: number }[]>();
+  for (const r of raw) {
+    const own = ownVerts.get(r.w.wall.id) ?? [];
+    if (!own.length) ownVerts.set(r.w.wall.id, own);
+    own.push({ t: r.t0, k: r.iu }, { t: r.t1, k: r.iv });
+  }
+  for (const own of ownVerts.values()) own.sort((x, y) => x.t - y.t);
+  const cand = new Map<string, Map<number, number>>();
+  const offer = (to: WallGeom, from: WallGeom, span: [number, number]) => {
+    const own = ownVerts.get(from.wall.id);
+    if (!own) return;
+    let lo = 0;
+    let hi = own.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (own[mid]!.t < span[0] - 2 * tol) lo = mid + 1;
+      else hi = mid;
+    }
+    for (let i = lo; i < own.length && own[i]!.t <= span[1] + 2 * tol; i++) {
+      const c = own[i]!;
+      const { t, off } = projectOnWall(to, vx.points[c.k]!);
+      if (Math.abs(off) > tol) continue;
+      let m = cand.get(to.wall.id);
+      if (!m) {
+        m = new Map<number, number>();
+        cand.set(to.wall.id, m);
+      }
+      m.set(c.k, t);
+    }
+  };
+  for (const r of related) {
+    offer(r.a, r.b, r.sb);
+    offer(r.b, r.a, r.sa);
+  }
+  const near = new Map<string, { t: number; k: number }[]>();
+  for (const [id, m] of cand)
+    near.set(
+      id,
+      [...m].map(([k, t]) => ({ t, k })).sort((x, y) => x.t - y.t),
+    );
+  const edges: PlanEdge[] = [];
+  const ends: [number, number][] = [];
+  const neighbours: number[][] = vx.points.map(() => []);
+  for (const r of raw) {
+    const list2 = near.get(r.w.wall.id) ?? [];
+    const splits: { t: number; k: number }[] = [];
+    if (list2.length) {
+      // Measured along the piece between its merged corners (a corner may sit up to the
+      // tolerance off the wall's own end).
+      const P = vx.points[r.iu]!;
+      const Q = vx.points[r.iv]!;
+      const len = dist(P, Q);
+      let lo = 0;
+      let hi = list2.length;
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        if (list2[mid]!.t < r.t0 - 2 * tol) lo = mid + 1;
+        else hi = mid;
+      }
+      for (let i = lo; i < list2.length && list2[i]!.t <= r.t1 + 2 * tol; i++) {
+        const c = list2[i]!;
+        if (c.k === r.iu || c.k === r.iv) continue;
+        const V = vx.points[c.k]!;
+        const a2 = len > 0 ? ((V.x - P.x) * (Q.x - P.x) + (V.y - P.y) * (Q.y - P.y)) / len : 0;
+        if (a2 <= tol || a2 >= len - tol) continue;
+        splits.push({ t: r.t0 + (a2 / len) * (r.t1 - r.t0), k: c.k });
+      }
+      splits.sort((m, n) => m.t - n.t);
+    }
+    const chain = [{ t: r.t0, k: r.iu }, ...splits, { t: r.t1, k: r.iv }];
+    for (let i = 0; i + 1 < chain.length; i++) {
+      const iu = chain[i]!.k;
+      const iv = chain[i + 1]!.k;
+      if (iu === iv || neighbours[iu]!.includes(iv)) continue;
       neighbours[iu]!.push(iv);
       neighbours[iv]!.push(iu);
-      edges.push({ u, v, p, q, wall_id: w.wall.id, t0, t1, faces: [-1, -1] });
+      const first = i === 0;
+      const last = i + 2 === chain.length;
+      const t0 = chain[i]!.t;
+      const t1 = chain[i + 1]!.t;
+      edges.push({
+        u: vx.keys[iu]!,
+        v: vx.keys[iv]!,
+        p: first ? (r.t0 === 0 ? r.w.a : pointAt(r.w, r.t0)) : vx.points[iu]!,
+        q: last ? (r.t1 === r.w.length_mm ? r.w.b : pointAt(r.w, r.t1)) : vx.points[iv]!,
+        wall_id: r.w.wall.id,
+        t0,
+        t1,
+        faces: [-1, -1],
+      });
       ends.push([iu, iv]);
     }
   }
@@ -522,7 +619,14 @@ export function analysePlan(scene: PlanScene, levelId?: string | null): PlanAnal
     const q = vertices[ends[i]![1]]!;
     stubs.push({ rect: stubRect(p, q, (thickness.get(e.wall_id) ?? 0) / 2), mid: midpoint(p, q) });
   });
-  const rooms: RoomGeom[] = plan.rooms.map((room) => {
+  // DS-014 (DS-016 BUG-03): labels claim faces in natural id order, so when two labels sit in one
+  // closed area the lower id wins whatever the order of the rooms array; the output keeps plan
+  // order.
+  const claimOrder = [...plan.rooms].sort((a, b) => compareIds(a.id, b.id));
+  const byRoom = new Map<string, RoomGeom>();
+  for (const room of claimOrder) byRoom.set(room.id, roomGeomOf(room));
+  const rooms: RoomGeom[] = plan.rooms.map((room) => byRoom.get(room.id)!);
+  function roomGeomOf(room: PlanRoom): RoomGeom {
     const p = { x: room.anchor.x_mm, y: room.anchor.y_mm };
     let best: PlanFace | null = null;
     for (const f of faces) {
@@ -594,7 +698,7 @@ export function analysePlan(scene: PlanScene, levelId?: string | null): PlanAnal
       orthogonal,
       holes: best.holes,
     };
-  });
+  }
 
   // 6. Openings: their wall piece and the rooms either side.
   const openings: OpeningGeom[] = plan.openings.map((opening) => {
