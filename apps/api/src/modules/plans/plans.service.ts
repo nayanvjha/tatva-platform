@@ -3,6 +3,7 @@ import {
   type CreatePlan,
   type GeneratePlanResult,
   type PlanBrief,
+  type PlanGeneratorEngine,
   type PlanSite,
   type PlanDetail,
   type PlanFinding,
@@ -17,6 +18,7 @@ import {
   currentStatus,
   generatePlans,
   generatePlansOnSite,
+  generatePlansV2,
   type LadderStep,
   normalisePlanProvenance,
   statusLadder,
@@ -60,6 +62,9 @@ const iso = (v: string | Date) => new Date(v).toISOString().replace(/\.\d{3}Z$/,
  * `plan-2` before anything else and stores only `plan-2`. Stored versions are append-only and are
  * never rewritten: a `plan-1` row stays as it is and is upgraded each time it is read.
  */
+/** DS-019 (proposal, D-DS-162): the longest generator v2 may run for one request. */
+export const GENERATE_TIME_LIMIT_MS = 5_000;
+
 @Injectable()
 export class PlansService {
   constructor(
@@ -231,11 +236,51 @@ export class PlansService {
        WHERE id = ${id} AND owner_user_id = ${actor.userId} AND deleted_at IS NULL`);
   }
 
-  /** Deterministic generation (no AI provider, nothing stored): three variants or a refusal.
+  /** Deterministic generation (no AI provider, nothing stored): up to three variants or a refusal.
    * DS-018: with a site the brief is checked against the buildable area the server works out
-   * (nothing the client computed is trusted) and plans are placed inside a rectangular one. */
-  async generate(brief: PlanBrief, site?: PlanSite): Promise<GeneratePlanResult> {
+   * (nothing the client computed is trusted) and plans are placed inside it.
+   * DS-019: `engine` picks v1 or v2; absent, the setting `features.plan_generator_v2` decides (off:
+   * v1, unchanged output). v2's scores and reasons are worked out here, never taken from a client,
+   * and it stops at `GENERATE_TIME_LIMIT_MS` with a refusal rather than hanging. */
+  async generate(
+    brief: PlanBrief,
+    site?: PlanSite,
+    engine?: PlanGeneratorEngine,
+  ): Promise<GeneratePlanResult> {
     await this.assertOn();
+    const use =
+      engine ??
+      ((await this.settings.get(SETTING.planGeneratorV2.key, SETTING.planGeneratorV2.schema))
+        .enabled
+        ? 'v2'
+        : 'v1');
+    if (use === 'v2') {
+      const t0 = performance.now();
+      const res = generatePlansV2({ brief, site: site ?? null }, undefined, {
+        overTime: () => performance.now() - t0 > GENERATE_TIME_LIMIT_MS,
+      });
+      if (!res.ok)
+        return {
+          variants: [],
+          refused: `${res.reason} ${res.suggestion}`,
+          ...(res.problems.length ? { problems: res.problems } : {}),
+        };
+      return {
+        variants: res.variants.map((v) => ({
+          key: v.key,
+          title: v.title,
+          scene: v.scene,
+          findings: validatePlan(v.scene),
+          engine: 'v2' as const,
+          score: v.score,
+          components: v.components,
+          reasons: v.reasons,
+          vastu: v.vastu,
+        })),
+        refused: null,
+        ...(res.problems.length ? { problems: res.problems } : {}),
+      };
+    }
     const res = site ? generatePlansOnSite(brief, site) : generatePlans(brief);
     if (!res.ok) return { variants: [], refused: `${res.reason} ${res.suggestion}` };
     return {

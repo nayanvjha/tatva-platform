@@ -146,6 +146,8 @@ export const SETTING = {
   designLimits: { key: 'limits.design', schema: DesignLimitsSetting },
   planFeatures: { key: 'features.plan_studio', schema: FeatureSwitchSetting },
   planLimits: { key: 'limits.plans', schema: PlanLimitsSetting },
+  /** DS-019 (seed 033): generator v2 by default when no engine is asked for; off (v1). */
+  planGeneratorV2: { key: 'features.plan_generator_v2', schema: FeatureSwitchSetting },
   aiRoutes: { key: 'ai.routes', schema: AiRoutesSetting },
   aiLimits: { key: 'ai.limits', schema: AiLimitsSetting },
   aiEnvelope: { key: 'ai.envelope_paise_month', schema: AiEnvelopeSetting },

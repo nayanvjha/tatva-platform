@@ -134,8 +134,9 @@ describe('seeds', () => {
     // TC-14's `ideas.feed_order` (seed 027) and TB-9's `ai.limits` (seed 028, the design
     // assistant's cap only); TB-11's seed 029 and TC-15's seed 030 merge into existing `ai.*` keys and add
     // none; and PS-1's `features.plan_studio` and `limits.plans` (seed 031, merged by DS-002); and PR-1's
-    // `features.project_record` (seed 032; its three `limits.rate` keys merge into an existing key).
-    expect(settingsCount?.n).toBe(78);
+    // `features.project_record` (seed 032; its three `limits.rate` keys merge into an existing key);
+    // and DS-019's `features.plan_generator_v2` (seed 033).
+    expect(settingsCount?.n).toBe(79);
     expect(noticeCount?.n).toBe(3);
     const [categories] = await temp.sql<{ active: number; total: number }[]>`
       SELECT count(*) FILTER (WHERE status = 'active')::int AS active, count(*)::int AS total FROM categories`;
