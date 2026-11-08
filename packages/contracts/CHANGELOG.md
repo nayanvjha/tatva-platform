@@ -957,3 +957,18 @@ at merge. No existing response shape changes (D-FO-06).
   when fewer than three are returned.
 - No other shape changes. `package.json` is 0.63.0, reserved in `RESERVATIONS.md`; if another
   Part merges first the next free minor is used at merge.
+
+## 0.66.0 (8 November 2026, bill of quantities without rates, DS-056; version set at merge)
+
+- `plan-boq.ts` (new): `PlanBoq` (`schema` `boq-1`, `plan_id` and `version` or null on the device,
+  `title`, `generated_at` passed in, `unit_preference` `metric` or `imperial`, `rooms`,
+  `home_lines`, `notes`, the fixed `disclaimer`), `BoqRoom` (room and floor ids and names, `status`
+  `measured`, `not_closed` or `failed` with a `reason`, `lines`), `BoqLine` (`id`, `category`,
+  `item`, `quantity`, `unit` from `QuotationUnit`, `formula`, `depends_on_state`, `source_counts`
+  per `PlanSource`, `caution`), `BoqCategory` with labels, `BoqSourceCounts`, `PlanBoqQuery`
+  (`version`, `units`), and the constants `BOQ_DISCLAIMER` and `BOQ_CAUTION_TEXT`.
+- Every shape is strict and has no price, rate, amount, currency or wastage field (D-AID-09;
+  SD-12 is RECOMMENDED, not decided). A contract test checks that such keys are refused.
+- No change to existing shapes. `package.json` is 0.66.0, reserved in `RESERVATIONS.md` (DS-021
+  holds 0.64.0 and DS-042 0.65.0); if another Part merges first the next free minor is used at
+  merge.
