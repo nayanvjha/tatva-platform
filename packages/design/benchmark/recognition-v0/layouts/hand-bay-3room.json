@@ -1,0 +1,126 @@
+{
+  "id": "hand-bay-3room",
+  "source": "hand-written (DS-022): three rooms with a canted bay at the front",
+  "walls": [
+    {
+      "a": [0, 0],
+      "b": [9000, 0],
+      "thickness_mm": 230,
+      "exterior": true
+    },
+    {
+      "a": [9000, 0],
+      "b": [9000, 6000],
+      "thickness_mm": 230,
+      "exterior": true
+    },
+    {
+      "a": [9000, 6000],
+      "b": [7500, 7500],
+      "thickness_mm": 230,
+      "exterior": true
+    },
+    {
+      "a": [7500, 7500],
+      "b": [1500, 7500],
+      "thickness_mm": 230,
+      "exterior": true
+    },
+    {
+      "a": [1500, 7500],
+      "b": [0, 6000],
+      "thickness_mm": 230,
+      "exterior": true
+    },
+    {
+      "a": [0, 6000],
+      "b": [0, 0],
+      "thickness_mm": 230,
+      "exterior": true
+    },
+    {
+      "a": [4500, 0],
+      "b": [4500, 7500],
+      "thickness_mm": 115,
+      "exterior": false
+    },
+    {
+      "a": [0, 3500],
+      "b": [4500, 3500],
+      "thickness_mm": 115,
+      "exterior": false
+    }
+  ],
+  "openings": [
+    {
+      "wall": 0,
+      "kind": "window",
+      "offset_mm": 2200,
+      "width_mm": 1200,
+      "swing": "none",
+      "side": 1
+    },
+    {
+      "wall": 0,
+      "kind": "window",
+      "offset_mm": 6800,
+      "width_mm": 1500,
+      "swing": "none",
+      "side": 1
+    },
+    {
+      "wall": 2,
+      "kind": "window",
+      "offset_mm": 1060,
+      "width_mm": 900,
+      "swing": "none",
+      "side": 1
+    },
+    {
+      "wall": 3,
+      "kind": "door",
+      "offset_mm": 3000,
+      "width_mm": 1000,
+      "swing": "left",
+      "side": -1
+    },
+    {
+      "wall": 4,
+      "kind": "window",
+      "offset_mm": 1060,
+      "width_mm": 900,
+      "swing": "none",
+      "side": 1
+    },
+    {
+      "wall": 6,
+      "kind": "door",
+      "offset_mm": 5500,
+      "width_mm": 900,
+      "swing": "left",
+      "side": 1
+    },
+    {
+      "wall": 7,
+      "kind": "door",
+      "offset_mm": 3000,
+      "width_mm": 800,
+      "swing": "left",
+      "side": 1
+    }
+  ],
+  "rooms": [
+    {
+      "name": "STUDY",
+      "at": [2000, 1700]
+    },
+    {
+      "name": "LIVING",
+      "at": [6700, 3500]
+    },
+    {
+      "name": "BEDROOM",
+      "at": [2000, 5500]
+    }
+  ]
+}

@@ -1,0 +1,200 @@
+{
+  "version": "recognition-label-1",
+  "id": "rv0-008",
+  "image": {
+    "file": "rv0-008.png",
+    "width": 1261,
+    "height": 1490,
+    "sha256": "98acaff750c74a4192f52bcb1c7ccac383cc91602ad7ad787d5aa3acb08d135e",
+    "hash_of": "grey_pixels"
+  },
+  "licence": {
+    "kind": "tatva_drawn",
+    "holder": "Tatva",
+    "licence_name": "Tatva-owned synthetic drawing",
+    "licence_url": "rights note: drawn by Tatva code (packages/design/src/plan/recognition-bench), no third-party content",
+    "read_on": "2026-11-08",
+    "commercial_use": true,
+    "notes": "Generated from Tatva layouts (generatePlans output or hand-written in Tatva code) by a seeded drawing script. Not a member upload, not a web image, not from any dataset."
+  },
+  "scale": {
+    "mm_per_px": 10.5,
+    "how": "drawn"
+  },
+  "walls": [
+    {
+      "x1": 291.05,
+      "y1": 256.04,
+      "x2": 256.15,
+      "y2": 1207.78,
+      "thickness_px": 21.9
+    },
+    {
+      "x1": 619.4,
+      "y1": 268.08,
+      "x2": 584.5,
+      "y2": 1219.82,
+      "thickness_px": 10.95
+    },
+    {
+      "x1": 719.33,
+      "y1": 271.75,
+      "x2": 684.43,
+      "y2": 1223.49,
+      "thickness_px": 10.95
+    },
+    {
+      "x1": 1004.85,
+      "y1": 282.22,
+      "x2": 969.95,
+      "y2": 1233.96,
+      "thickness_px": 21.9
+    },
+    {
+      "x1": 291.05,
+      "y1": 256.04,
+      "x2": 1004.85,
+      "y2": 282.22,
+      "thickness_px": 21.9
+    },
+    {
+      "x1": 273.77,
+      "y1": 727.15,
+      "x2": 602.12,
+      "y2": 739.19,
+      "thickness_px": 10.95
+    },
+    {
+      "x1": 263.65,
+      "y1": 1003.16,
+      "x2": 592,
+      "y2": 1015.2,
+      "thickness_px": 10.95
+    },
+    {
+      "x1": 691.24,
+      "y1": 1037.9,
+      "x2": 976.76,
+      "y2": 1048.37,
+      "thickness_px": 10.95
+    },
+    {
+      "x1": 256.15,
+      "y1": 1207.78,
+      "x2": 969.95,
+      "y2": 1233.96,
+      "thickness_px": 21.9
+    }
+  ],
+  "openings": [
+    {
+      "kind": "door",
+      "wall_index": 4,
+      "centre_px": [455.22, 262.06],
+      "width_px": 95.24,
+      "swing": "left"
+    },
+    {
+      "kind": "opening",
+      "wall_index": 1,
+      "centre_px": [610.76, 503.64],
+      "width_px": 95.24,
+      "swing": "none"
+    },
+    {
+      "kind": "opening",
+      "wall_index": 5,
+      "centre_px": [437.95, 733.17],
+      "width_px": 142.86,
+      "swing": "none"
+    },
+    {
+      "kind": "door",
+      "wall_index": 6,
+      "centre_px": [427.83, 1009.18],
+      "width_px": 71.43,
+      "swing": "left"
+    },
+    {
+      "kind": "door",
+      "wall_index": 2,
+      "centre_px": [705.28, 654.82],
+      "width_px": 85.71,
+      "swing": "left"
+    },
+    {
+      "kind": "door",
+      "wall_index": 2,
+      "centre_px": [687.83, 1130.69],
+      "width_px": 71.43,
+      "swing": "left"
+    },
+    {
+      "kind": "window",
+      "wall_index": 0,
+      "centre_px": [282.41, 491.6],
+      "width_px": 171.43,
+      "swing": "none"
+    },
+    {
+      "kind": "window",
+      "wall_index": 0,
+      "centre_px": [268.71, 865.16],
+      "width_px": 100,
+      "swing": "none"
+    },
+    {
+      "kind": "window",
+      "wall_index": 8,
+      "centre_px": [420.32, 1213.8],
+      "width_px": 85.71,
+      "swing": "none"
+    },
+    {
+      "kind": "window",
+      "wall_index": 3,
+      "centre_px": [990.81, 665.29],
+      "width_px": 242.86,
+      "swing": "none"
+    },
+    {
+      "kind": "window",
+      "wall_index": 8,
+      "centre_px": [827.19, 1228.72],
+      "width_px": 57.14,
+      "swing": "none"
+    }
+  ],
+  "dimension_texts": [
+    {
+      "text": "32'-10\"",
+      "box": [86, 717, 123, 21],
+      "value_mm": 10008
+    },
+    {
+      "text": "32'-10\"",
+      "box": [1052, 752, 123, 21],
+      "value_mm": 10008
+    },
+    {
+      "text": "24'-7\"",
+      "box": [598, 182, 105, 21],
+      "value_mm": 7493
+    },
+    {
+      "text": "24'-7\"",
+      "box": [558, 1287, 105, 21],
+      "value_mm": 7493
+    }
+  ],
+  "tags": [
+    "synthetic",
+    "rotated",
+    "photo",
+    "blur",
+    "noise",
+    "dimension_text",
+    "indian_feet_inches",
+    "room_names"
+  ]
+}

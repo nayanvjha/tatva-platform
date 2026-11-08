@@ -1,0 +1,138 @@
+{
+  "id": "hand-chamfer-2bhk",
+  "source": "hand-written (DS-022): 2BHK with a 45 degree chamfered corner",
+  "walls": [
+    {
+      "a": [0, 0],
+      "b": [8000, 0],
+      "thickness_mm": 230,
+      "exterior": true
+    },
+    {
+      "a": [8000, 0],
+      "b": [10000, 2000],
+      "thickness_mm": 230,
+      "exterior": true
+    },
+    {
+      "a": [10000, 2000],
+      "b": [10000, 9000],
+      "thickness_mm": 230,
+      "exterior": true
+    },
+    {
+      "a": [10000, 9000],
+      "b": [0, 9000],
+      "thickness_mm": 230,
+      "exterior": true
+    },
+    {
+      "a": [0, 9000],
+      "b": [0, 0],
+      "thickness_mm": 230,
+      "exterior": true
+    },
+    {
+      "a": [4500, 0],
+      "b": [4500, 9000],
+      "thickness_mm": 115,
+      "exterior": false
+    },
+    {
+      "a": [0, 4500],
+      "b": [4500, 4500],
+      "thickness_mm": 115,
+      "exterior": false
+    },
+    {
+      "a": [4500, 5000],
+      "b": [10000, 5000],
+      "thickness_mm": 115,
+      "exterior": false
+    }
+  ],
+  "openings": [
+    {
+      "wall": 3,
+      "kind": "door",
+      "offset_mm": 2000,
+      "width_mm": 1000,
+      "swing": "left",
+      "side": 1
+    },
+    {
+      "wall": 0,
+      "kind": "window",
+      "offset_mm": 2200,
+      "width_mm": 1500,
+      "swing": "none",
+      "side": 1
+    },
+    {
+      "wall": 1,
+      "kind": "window",
+      "offset_mm": 1414,
+      "width_mm": 1200,
+      "swing": "none",
+      "side": 1
+    },
+    {
+      "wall": 2,
+      "kind": "window",
+      "offset_mm": 5000,
+      "width_mm": 1500,
+      "swing": "none",
+      "side": 1
+    },
+    {
+      "wall": 5,
+      "kind": "door",
+      "offset_mm": 3500,
+      "width_mm": 900,
+      "swing": "left",
+      "side": -1
+    },
+    {
+      "wall": 5,
+      "kind": "door",
+      "offset_mm": 7000,
+      "width_mm": 900,
+      "swing": "left",
+      "side": 1
+    },
+    {
+      "wall": 6,
+      "kind": "door",
+      "offset_mm": 2500,
+      "width_mm": 800,
+      "swing": "left",
+      "side": 1
+    },
+    {
+      "wall": 7,
+      "kind": "door",
+      "offset_mm": 2000,
+      "width_mm": 900,
+      "swing": "left",
+      "side": -1
+    }
+  ],
+  "rooms": [
+    {
+      "name": "BEDROOM",
+      "at": [2000, 2000]
+    },
+    {
+      "name": "KITCHEN",
+      "at": [2000, 6500]
+    },
+    {
+      "name": "LIVING",
+      "at": [7000, 2500]
+    },
+    {
+      "name": "BEDROOM",
+      "at": [7000, 7000]
+    }
+  ]
+}

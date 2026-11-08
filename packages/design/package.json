@@ -13,7 +13,9 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test": "vitest run",
-    "benchmark": "tsc -p tsconfig.build.json && node scripts/benchmark.mjs && prettier --write benchmark"
+    "benchmark": "tsc -p tsconfig.build.json && node scripts/benchmark.mjs && prettier --write benchmark",
+    "bench:recognition": "tsc -p tsconfig.build.json && node scripts/recognition-benchmark.mjs run && prettier --write benchmark/reports",
+    "bench:recognition:generate": "tsc -p tsconfig.build.json && node scripts/recognition-benchmark.mjs generate && prettier --write benchmark/recognition-v0"
   },
   "dependencies": {
     "@tatva/contracts": "workspace:*"
