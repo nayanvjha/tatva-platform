@@ -2,6 +2,7 @@ export * from './analyse';
 export * from './commands';
 export * from './detect';
 export * from './generate';
+export * from './generate-v2';
 export * from './india';
 export * from './language';
 export * from './model';

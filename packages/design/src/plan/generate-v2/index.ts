@@ -1,0 +1,337 @@
+import type { PlanBrief, PlanScene, PlanSite } from '@tatva/contracts';
+import { analysePlan } from '../analyse';
+import type { GenerationStage } from '../generate';
+import { planNameForBrief } from '../generate';
+import { createBlankPlan, planLength } from '../model';
+import { checkBriefOnSite } from '../site-checks';
+import { validatePlan } from '../validate';
+import { type AdjacencyEdge, buildAdjacency } from './adjacency';
+import { wallsFromCells } from './build';
+import { type Candidate, KEEP, type LayoutCtx, SEARCH_BUDGET, searchStrategy } from './layout';
+import { type AccessRoom, PASSAGE_ID, placeOpenings } from './openings';
+import { buildProgramme, type Programme } from './programme';
+import { canonicalJson, hash32 } from './rng';
+import {
+  SCORE_BANDS,
+  type ScoreComponent,
+  type ScoreMetrics,
+  type ScoreReason,
+  scoreLayout,
+  statsFromPlan,
+} from './score';
+import { vastuScore, type VastuScore } from './vastu-score';
+import { type Frame, makeFrame, V2_STRATEGIES, type StrategyKey, toWorld } from './zoning';
+
+export * from './adjacency';
+export * from './corridors';
+export { SEARCH_BUDGET, KEEP, slice as sliceV2 } from './layout';
+export * from './programme';
+export * from './rng';
+export * from './score';
+export * from './vastu-score';
+export {
+  makeFrame,
+  V2_STRATEGIES,
+  topFacingFor,
+  zoneRooms,
+  type Frame,
+  type StrategyKey,
+} from './zoning';
+export { planAccess, doorNeed, type AccessPlan, type AccessRoom } from './openings';
+
+/**
+ * Generator v2 (DS-019): a rule-based layout engine with no language model and no learned model.
+ * It reads the brief and, when given, the plot's buildable envelope; builds an adjacency graph;
+ * zones the home by the entrance side; searches a bounded set of slicing layouts per strategy
+ * (living at the entrance, kitchen beside living, side corridor); builds walls, doors and windows;
+ * checks each plan; and scores it with plain reasons. A Vastu preference score is reported
+ * separately, only when asked for and the facing is known. The same input always gives the same
+ * plans: nothing here reads the clock or `Math.random`, and nothing is kept between calls
+ * (problems are returned, not stored).
+ */
+
+export type GenerationStageV2 = GenerationStage | 'scoring';
+
+export interface GenerateV2Input {
+  brief: PlanBrief;
+  site: PlanSite | null;
+}
+
+export interface GenerateV2Options {
+  /** Layouts evaluated per strategy (tuning value, D-DS-161). */
+  budget?: number;
+  /** The caller's clock check (the API's time limit); the engine never reads a clock itself. */
+  overTime?: () => boolean;
+}
+
+export interface GeneratedVariantV2 {
+  key: StrategyKey;
+  title: string;
+  description: string;
+  scene: PlanScene;
+  engine: 'v2';
+  score: number;
+  components: ScoreComponent[];
+  reasons: ScoreReason[];
+  vastu: VastuScore | null;
+  metrics: ScoreMetrics;
+}
+
+export type GenerateV2Result =
+  | { ok: true; variants: GeneratedVariantV2[]; problems: string[]; seed: number }
+  | { ok: false; reason: string; suggestion: string; problems: string[] };
+
+export const TOO_LONG = 'This took too long; try fewer rooms or a simpler plot.';
+/** Least share of room pairs whose touching differs for two variants to count as distinct
+ * (proposal, measured on the benchmark: D-DS-160). */
+export const DISTINCT_MIN = 0.2;
+
+/** Share of room pairs that touch in one layout and not the other (0 the same, 1 all differ). */
+export function variantDistance(a: ReadonlySet<string>, b: ReadonlySet<string>): number {
+  const union = new Set([...a, ...b]);
+  if (!union.size) return 0;
+  let diff = 0;
+  for (const k of union) if (a.has(k) !== b.has(k)) diff++;
+  return diff / union.size;
+}
+
+export function touchingPairs(shared: ReadonlyMap<string, number>): Set<string> {
+  const out = new Set<string>();
+  for (const [k, v] of shared) if (v >= SCORE_BANDS.touch_mm) out.add(k);
+  return out;
+}
+
+/** The seed: a hash of the input with meaningless orders removed (extras, priorities, roads). */
+export function seedFor(input: GenerateV2Input): number {
+  const brief = {
+    ...input.brief,
+    extras: [...input.brief.extras].sort(),
+    priorities: [...input.brief.priorities].sort(),
+  };
+  const site = input.site
+    ? {
+        ...input.site,
+        road_edges: [...input.site.road_edges].sort((a, b) => a.edge_index - b.edge_index),
+      }
+    : null;
+  return hash32(canonicalJson({ brief, site }));
+}
+
+function entranceSegments(frame: Frame) {
+  const segs: [{ x: number; y: number }, { x: number; y: number }][] = [];
+  const n = frame.poly.length;
+  for (let i = 0; i < n; i++) {
+    const a = frame.poly[i]!;
+    const b = frame.poly[(i + 1) % n]!;
+    const l = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+    // Outward normal of a positive ring in plan numbers: (dy, -dx).
+    if (-(b.x - a.x) / l <= -0.7) segs.push([a, b]);
+  }
+  return segs;
+}
+
+function sceneFor(
+  input: GenerateV2Input,
+  frame: Frame,
+  name: string,
+  key: StrategyKey,
+  seed: number,
+  local: PlanScene,
+): PlanScene {
+  const nodes = local.nodes.map((n) => {
+    const w = toWorld(frame, { x: n.x_mm, y: n.y_mm });
+    return { ...n, x_mm: w.x, y_mm: w.y };
+  });
+  const rooms = local.rooms.map((r) => {
+    const w = toWorld(frame, { x: r.anchor.x_mm, y: r.anchor.y_mm });
+    return { ...r, anchor: { x_mm: w.x, y_mm: w.y } };
+  });
+  const site = input.site;
+  const blank = createBlankPlan(name, {
+    width_mm: site ? Math.max(...site.plot.map((p) => p.x_mm)) : frame.W,
+    depth_mm: site ? Math.max(...site.plot.map((p) => p.y_mm)) : frame.D,
+    source: 'user',
+  });
+  return {
+    ...blank,
+    facing: frame.topFacing,
+    brief: input.brief,
+    origin: { kind: 'generated', variant: `v2:${key}`, seed, edited: false },
+    nodes,
+    walls: local.walls,
+    openings: local.openings,
+    rooms,
+    ...(site
+      ? {
+          site,
+          plot: {
+            ...blank.plot!,
+            width: planLength(Math.max(...site.plot.map((p) => p.x_mm)), 'user'),
+            depth: planLength(Math.max(...site.plot.map((p) => p.y_mm)), 'user'),
+          },
+        }
+      : {}),
+  };
+}
+
+interface Finished {
+  variant: GeneratedVariantV2;
+  pairs: Set<string>;
+}
+
+function finish(
+  input: GenerateV2Input,
+  frame: Frame,
+  p: Programme,
+  adj: AdjacencyEdge[],
+  accessRooms: AccessRoom[],
+  name: string,
+  seed: number,
+  c: Candidate,
+): Finished | null {
+  const built = wallsFromCells(p, c.cells);
+  if (!built.ok) return null;
+  const local: PlanScene = {
+    ...createBlankPlan(name, { width_mm: frame.W, depth_mm: frame.D, source: 'user' }),
+    brief: input.brief,
+    nodes: built.nodes,
+    walls: built.walls,
+    rooms: built.rooms,
+  };
+  const opened = placeOpenings(local, accessRooms, c.access, input.brief, { x: 0, y: -1 });
+  if (opened.failed.length) return null;
+  const scene = sceneFor(input, frame, name, c.strategy, seed, opened.scene);
+  const analysis = analysePlan(scene);
+  const findings = validatePlan(scene, analysis);
+  if (findings.some((f) => f.severity === 'error' || f.rule_id === 'PL-GEO-04')) return null;
+  const stats = statsFromPlan(
+    scene,
+    frame.entranceWorld,
+    { deadEndsMm: c.stats.deadEndsMm, relaxed: c.access.relaxed },
+    analysis,
+  );
+  const s = scoreLayout(p, adj, stats);
+  if (s.mustMissing.length) return null;
+  const spec = V2_STRATEGIES.find((x) => x.key === c.strategy)!;
+  return {
+    variant: {
+      key: c.strategy,
+      title: spec.title,
+      description: spec.description,
+      scene,
+      engine: 'v2',
+      score: s.score,
+      components: s.components,
+      reasons: s.reasons,
+      vastu: vastuScore(scene),
+      metrics: s.metrics,
+    },
+    pairs: touchingPairs(stats.shared),
+  };
+}
+
+export function generatePlansV2(
+  input: GenerateV2Input,
+  onStage: (stage: GenerationStageV2, variant: string | null) => void = () => {},
+  options: GenerateV2Options = {},
+): GenerateV2Result {
+  const { brief } = input;
+  const site = input.site ?? null;
+  onStage('reading_brief', null);
+  const check = checkBriefOnSite(brief, site);
+  if (!check.ok) return { ...check, problems: [] };
+  const frame = makeFrame(brief, site, site && check.envelope?.ok ? check.envelope : null);
+  if ('error' in frame)
+    return {
+      ok: false,
+      reason: frame.error,
+      suggestion: 'Lower the setbacks, or choose a larger plot.',
+      problems: [],
+    };
+  const p = buildProgramme(brief);
+  const adj = buildAdjacency(p);
+  const seed = seedFor({ brief, site });
+  const accessRooms: AccessRoom[] = [
+    ...p.rooms.map((r) => ({
+      id: r.id,
+      key: r.key,
+      attachedTo: r.attachedTo,
+      habitable: r.habitable,
+    })),
+    { id: PASSAGE_ID, key: 'passage' as const, attachedTo: null, habitable: false },
+  ];
+  const ctx: LayoutCtx = {
+    p,
+    adj,
+    frame,
+    brief,
+    entranceSegs: entranceSegments(frame),
+    accessRooms,
+    elders: brief.priorities.includes('elders'),
+    seed,
+  };
+  const name = planNameForBrief(brief);
+  const overTime = options.overTime ?? (() => false);
+  const budget = options.budget ?? SEARCH_BUDGET;
+  const chosen: Finished[] = [];
+  const problems: string[] = [];
+  for (const spec of V2_STRATEGIES) {
+    onStage('zoning', spec.key);
+    onStage('sizing_rooms', spec.key);
+    const res = searchStrategy(ctx, spec.key, budget, overTime);
+    if (res.timedOut || overTime())
+      return {
+        ok: false,
+        reason: TOO_LONG,
+        suggestion: 'Use the simpler layout engine.',
+        problems,
+      };
+    onStage('building_walls', spec.key);
+    onStage('placing_doors_windows', spec.key);
+    let done: Finished | null = null;
+    let tooClose: string | null = null;
+    let tries = 0;
+    for (const c of res.ranked) {
+      if (tries >= KEEP) break;
+      const pairs = touchingPairs(c.stats.shared);
+      const near = chosen.find((x) => variantDistance(pairs, x.pairs) < DISTINCT_MIN);
+      if (near) {
+        tooClose = near.variant.key;
+        continue;
+      }
+      tries++;
+      const f = finish(
+        { brief, site },
+        frame,
+        p,
+        adj,
+        accessRooms,
+        `${name} (${spec.key})`,
+        seed,
+        c,
+      );
+      if (!f) continue;
+      if (chosen.some((x) => variantDistance(f.pairs, x.pairs) < DISTINCT_MIN)) continue;
+      done = f;
+      break;
+    }
+    onStage('scoring', spec.key);
+    onStage('checking', spec.key);
+    if (done) chosen.push(done);
+    else
+      problems.push(
+        tooClose && res.ranked.length
+          ? `Layout ${spec.key} (${spec.title.toLowerCase()}) came out too close to layout ${tooClose}, so it is not shown.`
+          : `Layout ${spec.key} (${spec.title.toLowerCase()}) did not fit this plot with every room reachable.`,
+      );
+  }
+  if (!chosen.length)
+    return {
+      ok: false,
+      reason: 'The rooms do not fit this plot with every room reachable and the rules met.',
+      suggestion:
+        brief.bedrooms > 1 ? 'Remove a bedroom, or choose a larger plot.' : 'Choose a larger plot.',
+      problems,
+    };
+  return { ok: true, variants: chosen.map((c) => c.variant), problems, seed };
+}
