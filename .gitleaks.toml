@@ -57,3 +57,12 @@ condition = "AND"
 regexTarget = "line"
 paths = ['''^apps/mobile/src/components/boards/BoardDetailScreen\.tsx$''']
 regexes = ['''^const COACH_KEY = 'tatva\.a4\.coach_dismissed';$''']
+
+[[allowlists]]
+# The line keys in the PR-1 contracts test are fixed UUIDs that name estimate lines, not
+# credentials (PR1.5 fix forward; D-PR1-59).
+description = "KEY_A to KEY_C line-key UUIDs in the project record contracts test"
+condition = "AND"
+regexTarget = "line"
+paths = ['''^packages/contracts/src/project-record\.test\.ts$''']
+regexes = ['''const KEY_[A-C] = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';''']
