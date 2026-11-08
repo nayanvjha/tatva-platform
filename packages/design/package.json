@@ -13,6 +13,8 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test": "vitest run",
+    "test:fuzz": "PLAN_FUZZ_RUNS=2000 vitest run src/plan/robustness",
+    "test:known-bugs": "PLAN_KNOWN_BUGS=strict vitest run src/plan/robustness",
     "benchmark": "tsc -p tsconfig.build.json && node scripts/benchmark.mjs && prettier --write benchmark",
     "bench:recognition": "tsc -p tsconfig.build.json && node scripts/recognition-benchmark.mjs run && prettier --write benchmark/reports",
     "bench:recognition:generate": "tsc -p tsconfig.build.json && node scripts/recognition-benchmark.mjs generate && prettier --write benchmark/recognition-v0"
@@ -21,6 +23,7 @@
     "@tatva/contracts": "workspace:*"
   },
   "devDependencies": {
+    "fast-check": "4.10.2",
     "vitest": "^3.2.4"
   }
 }
