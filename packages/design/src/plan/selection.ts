@@ -8,7 +8,15 @@ import { nodesCentre, roomWallIds } from './manipulate';
  * picked). Editor state only, never saved in the plan. Pure helpers, so the canvas, the
  * inspector, the Checks list and the keyboard all change it the same way.
  */
-export type SelectionKind = 'room' | 'wall' | 'opening' | 'node' | 'annotation' | 'dimension';
+export type SelectionKind =
+  | 'room'
+  | 'wall'
+  | 'opening'
+  | 'node'
+  | 'annotation'
+  | 'dimension'
+  /** DS-014. */
+  | 'column';
 
 export interface SelectionItem {
   readonly kind: SelectionKind;
@@ -107,6 +115,7 @@ export function pruneSelection(plan: PlanScene, set: SelectionSet): SelectionSet
     node: new Set(plan.nodes.map((x) => x.id)),
     annotation: new Set(plan.annotations.map((x) => x.id)),
     dimension: new Set(plan.dimensions.map((x) => x.id)),
+    column: new Set(plan.columns.map((x) => x.id)),
   };
   const items = set.items.filter((x) => have[x.kind].has(x.id));
   if (items.length === set.items.length) return set;
@@ -124,6 +133,7 @@ export function selectionFromIds(plan: PlanScene, ids: readonly string[]): Selec
   for (const x of plan.openings) kindOf.set(x.id, 'opening');
   for (const x of plan.annotations) kindOf.set(x.id, 'annotation');
   for (const x of plan.dimensions) kindOf.set(x.id, 'dimension');
+  for (const x of plan.columns) kindOf.set(x.id, 'column');
   const items = ids.flatMap((id) => {
     const kind = kindOf.get(id);
     return kind ? [{ kind, id }] : [];
@@ -163,6 +173,7 @@ export function selectionSummary(plan: PlanScene, set: SelectionSet): string {
     [count('node'), 'corner', 'corners'],
     [count('annotation'), 'note', 'notes'],
     [count('dimension'), 'dimension', 'dimensions'],
+    [count('column'), 'column', 'columns'],
   ] as const;
   const text = parts
     .filter(([n]) => n > 0)
@@ -185,7 +196,11 @@ export function deleteCommands(plan: PlanScene, set: SelectionSet): PlanCommand[
   const rooms = ids('room');
   const notes = ids('annotation');
   const dims = ids('dimension');
+  const cols = ids('column');
   return [
+    ...plan.columns
+      .filter((x) => cols.has(x.id))
+      .map((x): PlanCommand => ({ type: 'remove_column', id: x.id })),
     // DS-029: notes and dimensions go first, so nothing below leaves them pointing at nothing.
     ...plan.annotations
       .filter((x) => notes.has(x.id))

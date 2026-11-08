@@ -56,6 +56,8 @@ export const SHORTCUTS: readonly Shortcut[] = [
     loose: true,
   },
   { id: 'tool.note', keys: ['T'], label: 'Note', group: 'Tools', when: 'editor', loose: true },
+  // DS-014.
+  { id: 'tool.column', keys: ['C'], label: 'Column', group: 'Tools', when: 'editor', loose: true },
   // Edit.
   { id: 'edit.undo', keys: ['Mod+Z'], label: 'Undo', group: 'Edit', when: 'editor' },
   { id: 'edit.redo', keys: ['Mod+Shift+Z', 'Mod+Y'], label: 'Redo', group: 'Edit', when: 'editor' },

@@ -592,6 +592,22 @@
   fill: var(--tv-color-brand);
 }
 
+.wallPartition {
+  fill: var(--tv-color-n4);
+}
+
+/* DS-014: a glass wall is a thin double line over a light fill. */
+.wallGlass {
+  fill: var(--tv-status-info-bg);
+  stroke: var(--tv-color-info);
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+
+.column {
+  stroke: none;
+}
+
 .wallHit {
   fill: transparent;
   stroke: transparent;
@@ -1584,4 +1600,13 @@
 
 .typedField .input {
   width: 6.5em;
+}
+
+/* DS-014: the definition under an area line in the Quantities tab. */
+.qtyDefinition {
+  display: block;
+  margin-top: var(--tv-space-2);
+  color: var(--tv-text-secondary);
+  font-size: var(--tv-type-caption-size);
+  overflow-wrap: anywhere;
 }

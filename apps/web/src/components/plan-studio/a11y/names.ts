@@ -89,7 +89,15 @@ export function wallLabel(
   const w = plan.walls.find((x) => x.id === wallId);
   const g = an.walls.get(wallId);
   if (!w || !g) return 'Wall';
-  const kind = w.kind === 'exterior' ? 'outside wall' : 'inside wall';
+  // DS-014: partition and glass walls say so; outside and inside keep their PS-1 words.
+  const kind =
+    w.kind === 'exterior'
+      ? 'outside wall'
+      : w.kind === 'interior'
+        ? 'inside wall'
+        : w.kind === 'partition'
+          ? 'partition'
+          : 'glass wall';
   return `Wall, ${len(g.length_mm, units)}, ${kind}, ${SOURCE_LABEL[w.length.source].toLowerCase()}${sidesPhrase(plan, sides ? (sides.get(wallId) ?? []) : wallSides(an, wallId))}`;
 }
 

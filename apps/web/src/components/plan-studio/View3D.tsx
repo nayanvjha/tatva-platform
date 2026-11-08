@@ -1,7 +1,15 @@
 'use client';
 
 import type { PlanScene } from '@tatva/contracts';
-import { analysePlan, planMaterial, SCENE_COLOURS, wallBoxes } from '@tatva/design';
+import {
+  analysePlan,
+  columnPolygon,
+  levelView,
+  planMaterial,
+  SCENE_COLOURS,
+  WALL_TYPES,
+  wallSolids,
+} from '@tatva/design';
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { prefersReducedMotion, WALK_STEP_M, WALK_TURN_RAD } from './a11y/motion';
@@ -79,19 +87,41 @@ export function View3D({ plan, mode }: { plan: PlanScene; mode: Mode3D }) {
     const disposables: { dispose: () => void }[] = [wallMat, extMat, glassMat, floorMat];
 
     const group = new THREE.Group();
-    for (const b of wallBoxes(plan, an)) {
-      const geo = new THREE.BoxGeometry(b.length * k, b.height * k, b.thickness * k);
+    // DS-014: walls are the face polygons (joins resolved, openings cut) extruded upwards. The
+    // shape is drawn in plan x and y, turned so plan y becomes scene z, and extruded downwards
+    // from the top of the piece.
+    const extrude = (poly: { x: number; y: number }[], z0: number, z1: number) => {
+      const shape = new THREE.Shape(poly.map((p) => new THREE.Vector2(p.x * k, p.y * k)));
+      const geo = new THREE.ExtrudeGeometry(shape, { depth: (z1 - z0) * k, bevelEnabled: false });
       disposables.push(geo);
-      const wall = plan.walls.find((w) => w.id === b.wall_id);
-      const mesh = new THREE.Mesh(
-        geo,
-        b.kind === 'glass' ? glassMat : wall?.kind === 'exterior' ? extMat : wallMat,
-      );
-      mesh.position.set(b.cx * k, b.cz * k, b.cy * k);
-      mesh.rotation.y = -b.angle;
-      mesh.castShadow = b.kind !== 'glass';
+      return geo;
+    };
+    const partitionMat = new THREE.MeshStandardMaterial({
+      color: new THREE.Color(wallHex).multiplyScalar(0.97),
+      roughness: 0.7,
+    });
+    disposables.push(partitionMat);
+    const materialFor = (s: { kind: string; wall_kind: keyof typeof WALL_TYPES }) => {
+      if (s.kind === 'glass') return glassMat;
+      const m = WALL_TYPES[s.wall_kind].material;
+      if (m === 'glass' && s.kind === 'wall') return glassMat;
+      return m === 'exterior' ? extMat : m === 'partition' ? partitionMat : wallMat;
+    };
+    const addSolid = (mesh: THREE.Mesh, z1: number, shadow: boolean) => {
+      mesh.rotation.x = Math.PI / 2;
+      mesh.position.y = z1 * k;
+      mesh.castShadow = shadow;
       mesh.receiveShadow = true;
       group.add(mesh);
+    };
+    for (const s of wallSolids(plan, an)) {
+      const mat = materialFor(s);
+      addSolid(new THREE.Mesh(extrude(s.polygon, s.z0, s.z1), mat), s.z1, mat !== glassMat);
+    }
+    // Columns: drawn to the clear height with the outer-wall material (drawn only, never sized).
+    const H3 = plan.wall_height.value_mm;
+    for (const c of levelView(plan).columns) {
+      addSolid(new THREE.Mesh(extrude(columnPolygon(c), 0, H3), extMat), H3, true);
     }
     for (const r of an.rooms) {
       if (!r.polygon) continue;

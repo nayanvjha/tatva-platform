@@ -98,7 +98,9 @@ export type Tool =
   | 'dimension'
   | 'note'
   | 'pan'
-  | 'calibrate';
+  | 'calibrate'
+  /** DS-014: click to place a column of the size typed in the toolbar. */
+  | 'column';
 
 export interface CanvasProps {
   plan: PlanScene;
@@ -156,6 +158,8 @@ export interface CanvasProps {
   onChain?: (info: ChainInfo | null) => void;
   /** DS-013: the editor placed a typed corner (its own command); the chain carries on from `p`. */
   chainTo?: { n: number; p: Pt };
+  /** DS-014: the column size typed in the toolbar, or null while a field is empty or wrong. */
+  columnSize?: { width_mm: number; depth_mm: number } | null;
 }
 
 /** The open wall chain, for the typed Length and Angle fields (DS-013). */
@@ -261,6 +265,7 @@ const TAP_TOOLS: ReadonlySet<Tool> = new Set([
   'dimension',
   'note',
   'calibrate',
+  'column',
 ]);
 
 /** What a pointer move needs, kept after the event is gone (moves are handled once a frame). */
@@ -408,18 +413,25 @@ export function Canvas2D(props: CanvasProps) {
   }, []);
 
   // The selection by kind, as stable sets so the static layer only redraws when it changes.
-  const { selectedRooms, selectedWalls, selectedOpenings, selectedDims, selectedNotes } =
-    useMemo(() => {
-      const of = (k: SelectionItem['kind']) =>
-        new Set(selection.items.filter((x) => x.kind === k).map((x) => x.id));
-      return {
-        selectedRooms: of('room'),
-        selectedWalls: of('wall'),
-        selectedOpenings: of('opening'),
-        selectedDims: of('dimension'),
-        selectedNotes: of('annotation'),
-      };
-    }, [selection]);
+  const {
+    selectedRooms,
+    selectedWalls,
+    selectedOpenings,
+    selectedDims,
+    selectedNotes,
+    selectedColumns,
+  } = useMemo(() => {
+    const of = (k: SelectionItem['kind']) =>
+      new Set(selection.items.filter((x) => x.kind === k).map((x) => x.id));
+    return {
+      selectedRooms: of('room'),
+      selectedWalls: of('wall'),
+      selectedOpenings: of('opening'),
+      selectedDims: of('dimension'),
+      selectedNotes: of('annotation'),
+      selectedColumns: of('column'),
+    };
+  }, [selection]);
   const single = singleItem(selection);
 
   // Nodes, walls and rooms by place, rebuilt only when the plan changes.
@@ -539,6 +551,8 @@ export function Canvas2D(props: CanvasProps) {
       note: 'Click where the note goes; on a room or wall it is attached and moves with it.',
       pan: 'Drag to move around. Scroll to zoom. In other tools, hold Space and drag.',
       calibrate: 'Click the two ends of a length printed on your plan, then type that length.',
+      column:
+        'Type the column width and depth in the toolbar, then click where its centre goes. Tatva draws columns; it does not size them.',
     };
     props.onHint(hints[tool]);
   }, [tool]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -953,6 +967,37 @@ export function Canvas2D(props: CanvasProps) {
       setMeasure((m) => (e.shiftKey && m.length ? [...m, q] : m.length >= 2 ? [q] : [...m, q]));
       return;
     }
+    if (tool === 'column') {
+      // DS-014: columns are drawn, never sized: the size comes from the toolbar fields.
+      const st = layerState(plan, 'walls');
+      if (st.locked) {
+        props.onHint(lockedMessage(st.name));
+        return;
+      }
+      if (!st.visible) {
+        props.onHint('The walls layer is hidden. Show it in Layers to add columns.');
+        return;
+      }
+      if (!props.columnSize) {
+        props.onHint(
+          'Type the column width and depth in the toolbar first. Tatva does not size columns.',
+        );
+        return;
+      }
+      if (plan.columns.length >= PlanLimits.columns) {
+        props.onHint(`A plan can hold ${PlanLimits.columns} columns.`);
+        return;
+      }
+      const step = snapOn && !e.altKey ? gridMm : 10;
+      props.onCommand({
+        type: 'add_column',
+        x_mm: Math.round(raw.x / step) * step,
+        y_mm: Math.round(raw.y / step) * step,
+        width_mm: props.columnSize.width_mm,
+        depth_mm: props.columnSize.depth_mm,
+      });
+      return;
+    }
     if (tool === 'note') {
       const st = layerState(plan, 'annotations');
       if (st.locked) {
@@ -1038,6 +1083,12 @@ export function Canvas2D(props: CanvasProps) {
     if (kind === 'node' && id) {
       drag.current = { kind: 'node', id, start: raw, moved: false };
       capture();
+      return;
+    }
+    if (kind === 'column' && id) {
+      // DS-014: a column is picked here and moved or sized in the inspector.
+      const item: SelectionItem = { kind, id };
+      props.onSelect(toggle ? toggleSelection(selection, item) : selectOne(item));
       return;
     }
     if ((kind === 'dimension' || kind === 'annotation') && id) {
@@ -1724,6 +1775,7 @@ export function Canvas2D(props: CanvasProps) {
           selectedRooms={selectedRooms}
           selectedWalls={selectedWalls}
           selectedOpenings={selectedOpenings}
+          selectedColumns={selectedColumns}
           fontMm={fontMm}
           idPrefix={idPrefix}
         />

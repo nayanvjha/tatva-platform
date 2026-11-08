@@ -8,7 +8,9 @@ import {
   levelUnderlay,
   type PlanAnalysis,
   pointAt,
+  columnPolygon,
   wallBands,
+  WALL_TYPES,
 } from '@tatva/design';
 import { memo, useEffect, useMemo } from 'react';
 import { elementDomId, openingLabel, roomLabel, wallLabel, wallSidesMap } from '../a11y/names';
@@ -81,10 +83,22 @@ export interface StaticLayerProps {
   selectedRooms: ReadonlySet<string>;
   selectedWalls: ReadonlySet<string>;
   selectedOpenings: ReadonlySet<string>;
+  /** DS-014. */
+  selectedColumns?: ReadonlySet<string>;
   fontMm: number;
   /** Prefix for element ids, so the canvas can point `aria-activedescendant` at them (DS-030). */
   idPrefix?: string;
 }
+
+const NO_IDS: ReadonlySet<string> = new Set();
+
+/** DS-014: the drawing style of each wall type (glass is a thin double line). */
+const WALL_TYPE_CLASS = {
+  exterior: '',
+  interior: '',
+  partition: styles.wallPartition ?? '',
+  glass: styles.wallGlass ?? '',
+} as const;
 
 /** Underlay, plot, rooms, walls and openings: independent of the view. */
 const PlanShapes = memo(function PlanShapes({
@@ -96,6 +110,7 @@ const PlanShapes = memo(function PlanShapes({
   selectedRooms,
   selectedWalls,
   selectedOpenings,
+  selectedColumns = NO_IDS,
   idPrefix = 'plan',
 }: Omit<StaticLayerProps, 'fontMm'>) {
   useEffect(() => {
@@ -174,13 +189,29 @@ const PlanShapes = memo(function PlanShapes({
                 }
               : { 'aria-hidden': true })}
             {...(hit.walls ? { 'data-kind': 'wall', 'data-id': w.id } : {})}
-            className={`${styles.wall} ${cls} ${hit.walls ? '' : styles.noHit}`}
+            className={`${styles.wall} ${WALL_TYPE_CLASS[w.kind]} ${cls} ${hit.walls ? '' : styles.noHit}`}
             points={piece.map((p) => `${p.x},${p.y}`).join(' ')}
           >
-            <title>{`Wall ${len(analysis.walls.get(w.id)?.length_mm ?? 0, units)}`}</title>
+            <title>{`${WALL_TYPES[w.kind].label} wall ${len(analysis.walls.get(w.id)?.length_mm ?? 0, units)}`}</title>
           </polygon>
         ));
       })}
+      {/* DS-014: columns, drawn with the wall fill so a column in a wall reads as one with it. */}
+      {(show.walls ? plan.columns : []).map((c) => (
+        <polygon
+          key={c.id}
+          id={elementDomId(idPrefix, 'column', c.id)}
+          role="graphics-symbol"
+          aria-label={`Column ${len(c.width_mm, units)} by ${len(c.depth_mm, units)}`}
+          {...(hit.walls ? { 'data-kind': 'column', 'data-id': c.id } : {})}
+          className={`${styles.wall} ${styles.column} ${selectedColumns.has(c.id) ? styles.wallSelected : ''} ${hit.walls ? '' : styles.noHit}`}
+          points={columnPolygon(c)
+            .map((p) => `${p.x},${p.y}`)
+            .join(' ')}
+        >
+          <title>{`Column ${len(c.width_mm, units)} by ${len(c.depth_mm, units)}`}</title>
+        </polygon>
+      ))}
       {analysis.openings.map((o) => {
         if (!o.wall || !show.openings) return null;
         const g = o.wall;

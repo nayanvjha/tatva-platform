@@ -64,10 +64,12 @@ import {
   StickyNote,
   ZoomIn,
   ZoomOut,
+  SquareDot,
 } from 'lucide-react';
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Canvas2D, type ChainInfo, type Tool } from './Canvas2D';
 import { TypedEntry } from './TypedEntry';
+import { ColumnSizeEntry, type ColumnSizeText, readColumnSize } from './ColumnSizeEntry';
 import { ExportDialog } from './ExportDialog';
 import { len, lenBoth, STEP_LABEL, type Units } from './format';
 import { Inspector } from './Inspector';
@@ -115,6 +117,12 @@ const TOOLS: { id: Tool; shortcut: string; icon: typeof Square; more?: string }[
   { id: 'dimension', shortcut: 'tool.dimension', icon: MoveHorizontal },
   { id: 'note', shortcut: 'tool.note', icon: StickyNote },
   {
+    id: 'column',
+    shortcut: 'tool.column',
+    icon: SquareDot,
+    more: 'Type the width and depth first. Drawn only: Tatva does not size columns or beams.',
+  },
+  {
     id: 'pan',
     shortcut: 'tool.pan',
     icon: Hand,
@@ -138,12 +146,18 @@ export function Editor({
   // DS-006: the plan image lives on a level; the editor shows the lowest level.
   const underlay = levelUnderlay(plan);
   const [tool, setTool] = useState<Tool>(initial.walls.length ? 'select' : 'wall');
+  // DS-014: the Column tool's size, empty until the person types one (kept while the editor is open).
+  const [columnText, setColumnText] = useState<ColumnSizeText>({ width: '', depth: '' });
   const [selectionState, setSelection] = useState<SelectionSet>(EMPTY_SELECTION);
   const [view, setView] = useState<ViewMode>('2d');
   // DS-006: the plan's unit preference picks the first view; 'both' (every PS-1 plan) shows mm.
   const [units, setUnits] = useState<Units>(
     initial.display_units === 'imperial' ? 'imperial' : 'metric',
   );
+  const columnSize = useMemo(() => {
+    const r = readColumnSize(columnText, units);
+    return 'message' in r ? null : r;
+  }, [columnText, units]);
   const [leftTab, setLeftTab] = useState<LeftTab>(
     initial.origin.kind === 'generated' ? 'assistant' : 'checks',
   );
@@ -1025,6 +1039,7 @@ export function Editor({
               angleStep={angleStep}
               onChain={setChainInfo}
               chainTo={chainTo}
+              columnSize={columnSize}
               warnRooms={warnRooms}
               underlayUrl={underlayUrl}
               detected={shownDetected}
@@ -1264,6 +1279,9 @@ export function Editor({
         </label>
         {view2d && tool === 'wall' ? (
           <TypedEntry units={units} chain={chainInfo} onPlace={placeTypedCorner} />
+        ) : null}
+        {view2d && tool === 'column' ? (
+          <ColumnSizeEntry value={columnText} units={units} onChange={setColumnText} />
         ) : null}
         <span className={styles.spacer} />
         <span className={styles.group} role="group" aria-label="Zoom">
