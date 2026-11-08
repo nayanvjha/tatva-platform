@@ -41309,7 +41309,7 @@
                   },
                   "source_screen_id": {
                     "type": "string",
-                    "pattern": "^(A|H|P|M|N|ADM|C|B|AI|ST|DS)-\\d{2}$"
+                    "pattern": "^(A|H|P|M|N|ADM|C|B|AI|ST|DS|PR)-\\d{2}$"
                   }
                 },
                 "additionalProperties": false
@@ -41740,7 +41740,7 @@
                   },
                   "source_screen_id": {
                     "type": "string",
-                    "pattern": "^(A|H|P|M|N|ADM|C|B|AI|ST|DS)-\\d{2}$"
+                    "pattern": "^(A|H|P|M|N|ADM|C|B|AI|ST|DS|PR)-\\d{2}$"
                   }
                 },
                 "required": [

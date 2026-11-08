@@ -5,7 +5,7 @@
 | Prompts | `TATVA-DOCS/17-BUILD-ROADMAP/phases/PROJECT-RECORD-PART-1/` |
 | Plan | `TATVA-DOCS/33-PROJECT-RECORD/` (00 to 05), corrected by `PROJECT-RECORD-PART-1/02-FACTS-DECISIONS-AND-DEFAULTS.md` |
 | Design | `DESIGN/02-DESIGN-SHEETS/src/tatva-project-record.html` |
-| Decisions | D-PR1-01 to D-PR1-36 in `docs/decision-log.md` |
+| Decisions | D-PR1-01 to D-PR1-51 in `docs/decision-log.md` |
 | Branch | `track-a/pr1-project-record` in `/Volumes/Crucial/Tatva/.wt-project-record`, cut from local `main` `7878883` |
 
 ## For phase PR1.1 (7 to 8 Nov 2026): data, contracts and deletion
@@ -84,3 +84,36 @@ The new suite covers, for every route, the homeowner, the professional and a str
 - `GET /projects` answers 404 while the switch is off: use that to hide "Start a project" and the Home rows.
 - `/record/[id]` must join `PUSH_LINK_ROUTES` in `@tatva/core` with the screen (the mobile test checks every route is a screen). Until then a push tap opens the notification centre.
 - Send errors: 422 ESTIMATE_INCOMPLETE `details.reason` `empty`, `unpriced` (`details.line_nos`, 1-based) or `change_reason`.
+
+## For phase PR1.3 (8 Nov 2026): app screens and chat cards
+
+**Native change: none.** No new dependency, no Expo plugin, no `app.json` or native config change (D-PR1-51). Every screen uses libraries already in `apps/mobile/package.json` (Expo Router, React Native, lucide icons, zod, the contracts and core packages). PR1.5 can ship this as an over-the-air update onto the existing TestFlight build. The app was never run on the laptop; all checks are Jest.
+
+### What was built
+
+- **Data:** `apps/mobile/src/lib/project-record.ts`: typed calls for every PR1.2 route (screen id in `X-Tatva-Screen-Id`), cache keys, `recordProblemOf` (NOT_FOUND, ESTIMATE_STALE, BLOCKED_TEXT, PROJECT_STATE with its reason, ESTIMATE_INCOMPLETE with `line_nos`, RATE_LIMITED, offline), money and date formats (`inr`, `signedInr`, `shortDay`), `quantityText` with `QUOTATION_UNIT_LABEL`, `specText`, `groupByRoom`, `asLineInput`, and `useProjects`, whose 404 is the switch read (D-PR1-39). Totals use `computeTotals` and `estimateLineAmount`; the diff comes from the server's `diffEstimates`. `x-tatva-message-kinds` already carried `project_event` (PR1.1).
+- **Copy:** `apps/mobile/src/components/project-record/copy.ts`, every string from the sheet; the fixed accept line verbatim (`FIXED_LINE`).
+- **Parts** (`parts.tsx`): the sheet's local parts built once: header, room heading, line row (amount never wraps), lines card, room groups, totals band, terms box, fixed line, reason quote, project row and skeleton, version row, the accept sheet, the status pills.
+- **Routes and screen ids** (`screen-ids.ts`, appended): `record/[id]` PR-01, `record/[id]/estimate/[v]` PR-02, `record/[id]/changes/[v]` PR-03, `record/new/[conversationId]` PR-10, `record/[id]/edit` PR-11, `pro/records` PR-13, `record` (the homeowner's full list) PR-14 (D-PR1-43). `ScreenId` in contracts accepts the `PR` prefix (D-PR1-37); OpenAPI regenerated.
+- **Homeowner:** PR-01 (proposed, active, change waiting, Files empty, cancel sheet, cancelled, not found, failed, blocked pair; design link sheet; board row); PR-02 (sent with Accept and Ask for changes, accept sheet with the fixed line carrying version and total, accepted, stale, decline confirm in the overflow, declined, offline, 360 fit); PR-03 (reason, totals with the computed signed difference, Added, Changed with the old amount struck and the field named, Removed, Unchanged count, terms and GST old and new, accept sheet, stale). "Ask for changes" fills the M-02 composer with "About the estimate: " (D-PR1-41). PR-14 "Your projects" above Continue on H-10 and H-11 (`HomeProjectsSection`, its own `GET /projects?limit=3`; `HomeContinue` untouched; D-PR1-46).
+- **Professional:** "Start a project" row first in the composer Tools menu (switch on, conversation active and writable; disabled with the open project's title, D-PR1-42); PR-10 (name 1 to 80 with counter, board shared here, design row, BLOCKED_TEXT under the field, open project and not active states); PR-11 (empty draft, lines by room, Add or edit line sheet with a two-decimal quantity field (D-PR1-45), unit select, rate in rupees stored as paise, size and finish; Fill from design disabled with the reason when no design is linked; Fill from quotation only with a sent quotation; GST select; payment terms; totals; debounced autosave (D-PR1-47); Send sheet for version 1, change reason from version 2; an unpriced line blocks Send and is named; BLOCKED_TEXT placed under the terms or the line (D-PR1-48); 360 fit). PR-01 for the professional (D-PR1-40). PR-13 on the professional Home (slot `projects` after `enquiries` in `P10_SLOTS`) and the full list on `pro/records`.
+- **Cards:** `components/messaging/ProjectEventCard.tsx` and the `project_event` branch in `MessageRenderer`: one layout per kind (proposed, estimate sent, accepted, change sent, change accepted, declined, cancelled, account closed with no sender), amounts labelled "Estimate total", "Agreed amount" or "New total", none on a cancelled card. Tap opens PR-01, PR-03 for a change (homeowner) or PR-11 after "asked for changes" (professional). A message without the payload shows its fallback text.
+- **Push:** `/record/[id]` added to `PUSH_LINK_ROUTES` in `@tatva/core` (D-PR1-38); the core test checks NTF-71's link and the mobile test checks the route file exists.
+
+### Tests
+
+| Command | Result |
+|---|---|
+| New Jest files (10): `copy.test.ts` 6, `pr01-project-home` 13, `pr02-estimate` 11, `pr03-changes` 4, `pr10-start` 7, `pr11-editor` 12, `pr13-projects-list` 6, `pr14-home-projects` 5, `messaging/project-event-card` 7, `lib/project-record.test.ts` 5 | 76 passed |
+| `vitest run src/push.test.ts` (core) | 18 passed |
+| `vitest run` (contracts) | 238 passed |
+| Mobile `tsc --noEmit`, `eslint .`, token lint | clean |
+| `pnpm check` (first as `pnpm check`, which stopped at `@tatva/design`; then `pnpm format:check`, `turbo run lint typecheck test --continue`, `pnpm test:scripts`) | Format, lint, typecheck (every package) and test:scripts (22) pass. Tests under a load average of about 13 to 35 from other worktrees: contracts 238, core 258, db 198, worker 148, web 301, ai 60, storage 11, tokens 4 pass; api 1,446 passed with one file (`track-c-eligibility-sweep.e2e`) failing on a 60 s hook timeout; design 156 of 161 and mobile 2,133 of 2,146 failed only on timeouts (one PR-11 test hit the 20 s limit on the real autosave wait and the next tests in that file cascaded; PR-11 now sets a 60 s timeout). Rerun alone straight after on the same code at a load of about 3: mobile 2,146 of 2,146, design 161 of 161, the api eligibility file 11 of 11 |
+
+The copy scan reads `copy.ts` and `ProjectEventCard.tsx` for escrow, protected, guaranteed, secure payment, paid and due to Tatva, and for em dashes. The 360 dp checks render PR-02 and PR-11 at 360 wide and assert amounts are one line with no fixed width, labels flex and wrap, the bar holds two full-width buttons and the fill buttons share a wrapping row.
+
+### Notes for PR1.4 (the console) and PR1.5
+
+- The console reads the same shapes; `ScreenId` now allows `PR`, but ADM-PR-01 and ADM-PR-02 are `ADM-` ids. Reuse `diffEstimates`, `computeTotals` and `QUOTATION_UNIT_LABEL` for the read-only estimate tab; the app's copy is in `copy.ts` if wording should match.
+- PR1.5 phone walk needs the switch on for staging and a verified test professional with an active conversation; the update is JavaScript only.
+- Open: the verified mark on PR-01 (D-PR1-49), sharper list rows (D-PR1-44).

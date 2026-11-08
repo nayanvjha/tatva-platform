@@ -248,6 +248,8 @@ export const PUSH_LINK_ROUTES = [
   '/account',
   '/suspended',
   '/home',
+  // PR-1 (PR1.3, D-PR1-38): NTF-71 to NTF-76 open the project record (PR-01).
+  '/record/[id]',
 ] as const;
 
 const routeRegex = (route: string) =>

@@ -164,6 +164,7 @@ describe('push deep links (D-P11-14)', () => {
       ['NTF-50', m.ntf50ChangeNotApproved('bio', 'x').deepLink],
       ['NTF-51', m.ntf51Reinstated().deepLink],
       ['NTF-70', '/app/update'],
+      ['NTF-71', `/record/${id}`],
     ];
     for (const [code, link] of links) {
       expect(m.isPushCode(code), code).toBe(true);

@@ -36,6 +36,7 @@ import { siteUrl } from '@/lib/links';
 import { useProfessionalRole } from '@/lib/pro-onboarding';
 import { useSignInFlow } from '@/lib/sign-in-flow';
 import { color, radius, size, space } from '@/theme';
+import { HomeProjectsSection } from '@/components/project-record/ProjectsList';
 import { ContinueList } from './ContinueList';
 import { FeatureTile } from './FeatureTile';
 import aiAfterPhoto from '../../../assets/home/ai-after.jpg';
@@ -51,7 +52,7 @@ const H11_ROWS = 2;
 
 /** One block of Home. A1 (hub redesign) replaces or adds slots without rewriting the screen. */
 export interface HomeSlot {
-  key: 'conversations' | 'area' | 'tiles' | 'near_you' | 'how_it_works';
+  key: 'projects' | 'conversations' | 'area' | 'tiles' | 'near_you' | 'how_it_works';
   node: ReactNode;
 }
 
@@ -225,6 +226,8 @@ export function HomeownerHome() {
   const active = continuable === true || (continuable === null && conversations.length > 0);
   const staleContinue = !!cont.data && !!cont.problem && cont.problem.kind !== 'offline';
   const slots: HomeSlot[] = [];
+  // PR-14 (PR1.3, D-PR1-16): "Your projects" above Continue, from its own GET /projects; it hides itself.
+  slots.push({ key: 'projects', node: <HomeProjectsSection refreshKey={focusCount} /> });
   if (active && cont.data)
     // H-11 "Pick up where you left off" (70.2, A1): conversations, boards and AI designs from
     // GET /home/continue, ordered needs-you first (D-A1-03), each source failing on its own line.

@@ -857,3 +857,5 @@ at merge. No existing response shape changes (D-FO-06).
   gains optional `reason` and `cancel_code`; `ESTIMATE_INCOMPLETE` (422, `details.reason` `empty`,
   `unpriced` with `details.line_nos`, or `change_reason`). OpenAPI: `POST /projects/{id}/nudge` (204),
   `against` optional on the diff route, and the send route lists ESTIMATE_INCOMPLETE; document regenerated.
+- PR1.3 (D-PR1-37): `ScreenId` accepts the `PR` prefix (PR-01 to PR-14, the project record screens);
+  additive, every id valid before stays valid. OpenAPI document regenerated.
