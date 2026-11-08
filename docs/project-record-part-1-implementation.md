@@ -150,3 +150,14 @@ The copy scan reads `copy.ts` and `ProjectEventCard.tsx` for escrow, protected, 
 
 - The view is reached only from a message report case. If staff need to open a project from a person record, a later Part can add an additive `GET /admin/projects?user_id=` (not built).
 - No staff account was created anywhere real; the test sessions are fixtures in the test database.
+
+## For phase PR1.5
+
+- Founder asked in chat (7 Nov 2026) to run PR1.1 to PR1.5 and push to main with a TestFlight update, and answered "Push all" for the other unpushed commits on local main.
+- Main moved twice during the phase; `main` was merged into the branch each time (`6b0adf1`, `e545f65`) and `pnpm check` rerun: 40 of 40 tasks green (api 1,475, worker 148, mobile 2,146, design 458, web 393, contracts 252, db 198, core 258; test:scripts 22). One earlier run failed only the timing-based `delete-account.test.tsx` "locked" case, which passed alone.
+- Contracts 0.59.0 (`6604a08`). Merge into main `f21c60e`; pushed `05a4cc9..f21c60e` (95 commits including PS-1 and the DS work), then `a095ed4`.
+- CI run 42446475304 on `f21c60e` failed on the secret scan only (gitleaks generic-api-key on the fixed line-key UUIDs in `project-record.test.ts`); `a095ed4` allows exactly those lines (D-PR1-59). CI 42448624468 and images 42448624474 succeeded on `a095ed4`. Railway skipped `f21c60e` and deployed `a095ed4`.
+- Staging: api, worker, web, edge and edge-admin SUCCESS on `a095ed4`. The api log shows migrations 0039, 0040, 0041 applied and seed 032 seeded. `features.project_record` appended to the api `STAGING_FEATURES` (17 entries; staging only); api redeploy SUCCESS.
+- Smoke (`staging-act` style script, no code or token printed), homeowner 9000000003 and stranger 9000000004: homeowner `GET /projects` 200, homeowner unknown project 404, stranger unknown project, its estimates and its cancel 404, stranger own list 200: 6 of 6 pass. Professional half (create, draft, send, accept, stale accept, version 2, diff, cancel) BLOCKED: no staging test number is a verified professional (D-PR1-61); covered locally by `project-record.e2e` (26).
+- EAS update group `815a2aca-f0a9-4bc5-8698-1584a6541750`, runtime 0.3.0, channel preview, both platforms. No native change since the last update base `06bc306`.
+- Walk: `TATVA-DOCS/17-BUILD-ROADMAP/phases/WALK-PR1.md` (R-801 to R-819) and tracker https://claude.ai/artifact/NUUDcre64Yf8aiEu77dAtV (private until shared).
