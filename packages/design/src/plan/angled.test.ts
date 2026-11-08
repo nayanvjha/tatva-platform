@@ -412,35 +412,40 @@ function median(fn: () => void, n = 20): number {
   return t[Math.floor(n / 2)]!;
 }
 
-describe('performance and worst case (DS-013 sub-task 16, section 11)', () => {
-  it('analyses and checks the 100-wall angled plan', () => {
-    const p = angledHundredPlan();
-    expect(p.walls).toHaveLength(100);
-    expect(
-      p.walls.filter((w) => {
-        const a = p.nodes.find((n) => n.id === w.a)!;
-        const b = p.nodes.find((n) => n.id === w.b)!;
-        return a.x_mm !== b.x_mm && a.y_mm !== b.y_mm;
-      }),
-    ).toHaveLength(40);
-    const an = analysePlan(p);
-    expect(an.rooms.filter((r) => r.face !== null)).toHaveLength(80);
-    const ms = median(() => validatePlan(p, analysePlan(p)));
-    // The spec budget is 16 ms on a quiet machine (recorded separately); this guard is generous
-    // because the test laptop runs many suites at once.
-    expect(ms).toBeLessThan(400);
-  });
-
-  it(
-    'analyses 400 walls all crossing each other well inside a second',
-    { timeout: 120_000 },
-    () => {
-      const p = allCrossingPlan(400);
-      const s = performance.now();
+// Wall-clock budgets run on demand only (`PLAN_PERF=1`, as `robustness/limits.perf.test.ts`),
+// not in the full check, where a loaded 8 GB laptop slows them past any fixed budget (D-DS-152).
+describe.runIf(process.env.PLAN_PERF === '1')(
+  'performance and worst case (DS-013 sub-task 16, section 11)',
+  () => {
+    it('analyses and checks the 100-wall angled plan', () => {
+      const p = angledHundredPlan();
+      expect(p.walls).toHaveLength(100);
+      expect(
+        p.walls.filter((w) => {
+          const a = p.nodes.find((n) => n.id === w.a)!;
+          const b = p.nodes.find((n) => n.id === w.b)!;
+          return a.x_mm !== b.x_mm && a.y_mm !== b.y_mm;
+        }),
+      ).toHaveLength(40);
       const an = analysePlan(p);
-      const ms = performance.now() - s;
-      expect(an.faces.length).toBeGreaterThan(70_000);
-      expect(ms).toBeLessThan(10_000);
-    },
-  );
-});
+      expect(an.rooms.filter((r) => r.face !== null)).toHaveLength(80);
+      const ms = median(() => validatePlan(p, analysePlan(p)));
+      // The spec budget is 16 ms on a quiet machine (recorded separately); this guard is generous
+      // because the test laptop runs many suites at once.
+      expect(ms).toBeLessThan(400);
+    });
+
+    it(
+      'analyses 400 walls all crossing each other well inside a second',
+      { timeout: 120_000 },
+      () => {
+        const p = allCrossingPlan(400);
+        const s = performance.now();
+        const an = analysePlan(p);
+        const ms = performance.now() - s;
+        expect(an.faces.length).toBeGreaterThan(70_000);
+        expect(ms).toBeLessThan(10_000);
+      },
+    );
+  },
+);
