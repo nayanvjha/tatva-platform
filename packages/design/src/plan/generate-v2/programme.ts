@@ -1,5 +1,5 @@
 import type { PlanBrief, RoomType } from '@tatva/contracts';
-import { roomsForBrief, roomTargetArea } from '../generate';
+import { type RoomReq, roomsForBrief, roomTargetArea } from '../generate';
 import { isHabitable, isWet, type PlanRoomKey, ROOM_TABLE } from '../india';
 
 /**
@@ -52,14 +52,27 @@ const ZONE: Record<PlanRoomKey, Zone> = {
 };
 
 export function buildProgramme(brief: PlanBrief): Programme {
-  const rooms: ProgrammeRoom[] = roomsForBrief(brief).map((r) => {
+  return programmeFromRooms(roomsForBrief(brief), brief);
+}
+
+/**
+ * A programme from a room list (DS-021: each floor of a multi-floor home gives its own list).
+ * `zoneOf`, when given, overrides a room's zone (an upper floor without shared rooms puts one of
+ * its rooms at the stair side so the layout has a front band).
+ */
+export function programmeFromRooms(
+  reqs: readonly RoomReq[],
+  brief: PlanBrief,
+  zoneOf?: (r: RoomReq) => Zone | null,
+): Programme {
+  const rooms: ProgrammeRoom[] = reqs.map((r) => {
     const spec = ROOM_TABLE[r.key];
     return {
       id: r.id,
       key: r.key,
       name: r.name,
       type: spec.type,
-      zone: ZONE[r.key],
+      zone: zoneOf?.(r) ?? ZONE[r.key],
       target_mm2: roomTargetArea(r.key, brief),
       min_area_mm2: spec.min_area_mm2,
       min_width_mm: spec.min_width_mm,

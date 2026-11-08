@@ -79,6 +79,12 @@ export default defineConfig({
             testMatch: /plan-generator-v2\.spec\.ts$/,
             use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
           },
+          // DS-021: multi-floor generation walk (steps only; not run in its session).
+          {
+            name: 'plan-multi-floor',
+            testMatch: /plan-multi-floor\.spec\.ts$/,
+            use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
+          },
           // DS-030: accessibility (axe-core and keyboard) and touch, tablet sized for touch.
           {
             name: 'plan-a11y',

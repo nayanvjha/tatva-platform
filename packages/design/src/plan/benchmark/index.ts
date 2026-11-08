@@ -16,6 +16,7 @@ import { validatePlan } from '../validate';
 import { PLAN_FIXTURE_LABEL, PLAN_FIXTURE_SET, type PlanFixture, planFixtures } from './fixtures';
 
 export * from './fixtures';
+export * from './multifloor';
 
 /**
  * The plan generator benchmark (DS-019 sub-task 15): runs v1 (where it can run: no site, or a

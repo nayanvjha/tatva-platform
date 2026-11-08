@@ -22,7 +22,12 @@ export interface AdjacencyEdge {
   reason: string;
 }
 
-export function buildAdjacency(p: Programme): AdjacencyEdge[] {
+export interface AdjacencyOptions {
+  /** DS-021: false on an upper floor, entered by its stair rather than a main door. */
+  entrance?: boolean;
+}
+
+export function buildAdjacency(p: Programme, opts: AdjacencyOptions = {}): AdjacencyEdge[] {
   const out: AdjacencyEdge[] = [];
   const has = (key: string) => p.rooms.filter((r) => r.key === key);
   const add = (rule: AdjacencyRuleKey, a: string, b: string, alternatives?: string[]) => {
@@ -39,20 +44,23 @@ export function buildAdjacency(p: Programme): AdjacencyEdge[] {
     });
   };
   for (const r of p.rooms) if (r.attachedTo) add('attached_bath', r.id, r.attachedTo);
-  const entry = has('foyer')[0] ?? has('living')[0]!;
-  add(
-    'entrance_living',
-    entry.id,
-    ENTRANCE,
-    entry.key === 'foyer' ? [has('living')[0]!.id] : undefined,
-  );
-  const kitchen = has('kitchen')[0]!;
+  // DS-021: a floor may have no living room or kitchen (an upper floor of a duplex); the rules
+  // that name them are then left out. A single-floor programme always has both.
+  const living = has('living')[0];
+  const entry = has('foyer')[0] ?? living;
+  if (entry && opts.entrance !== false)
+    add(
+      'entrance_living',
+      entry.id,
+      ENTRANCE,
+      entry.key === 'foyer' && living ? [living.id] : undefined,
+    );
+  const kitchen = has('kitchen')[0];
   const dining = has('dining')[0];
-  const living = has('living')[0]!;
-  if (dining) add('kitchen_dining', kitchen.id, dining.id);
-  if (dining) add('living_dining', living.id, dining.id);
-  if (has('foyer')[0]) add('foyer_living', has('foyer')[0]!.id, living.id);
-  for (const u of has('utility')) add('utility_kitchen', u.id, kitchen.id);
+  if (dining && kitchen) add('kitchen_dining', kitchen.id, dining.id);
+  if (dining && living) add('living_dining', living.id, dining.id);
+  if (has('foyer')[0] && living) add('foyer_living', has('foyer')[0]!.id, living.id);
+  if (kitchen) for (const u of has('utility')) add('utility_kitchen', u.id, kitchen.id);
   for (const b of p.rooms.filter((r) => r.zone === 'private' && r.habitable && r.key !== 'study'))
     add('bedroom_outside', b.id, OUTSIDE);
   const wet = p.rooms.filter((r) => r.wet);
@@ -64,10 +72,9 @@ export function buildAdjacency(p: Programme): AdjacencyEdge[] {
       wet.filter((x) => x.id !== w.id).map((x) => x.id),
     );
   for (const s of has('study')) add('study_living', s.id, 'not_bedroom');
-  for (const b of p.rooms.filter((r) => r.key === 'bath_common'))
-    add('bath_door_kitchen', b.id, 'kitchen_or_dining', [
-      kitchen.id,
-      ...(dining ? [dining.id] : []),
-    ]);
+  const near = [...(kitchen ? [kitchen.id] : []), ...(dining ? [dining.id] : [])];
+  if (near.length)
+    for (const b of p.rooms.filter((r) => r.key === 'bath_common'))
+      add('bath_door_kitchen', b.id, 'kitchen_or_dining', near);
   return out;
 }
