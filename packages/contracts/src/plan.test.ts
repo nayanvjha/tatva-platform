@@ -16,6 +16,9 @@ import {
   PlanSceneV1,
   type PlanUnderlay,
   SavePlan,
+  GeneratePlanRequest,
+  PlanSite,
+  isSimpleRing,
 } from './index';
 
 // DS-006: plan-2 beside plan-1. These tests use hand-built documents (the contract only parses).
@@ -647,5 +650,118 @@ describe('size at the plan-2 limits (DS-006 sub-task 16)', () => {
     expect(bytes).toBe(json.length);
     expect(bytes).toBeGreaterThan(900_000);
     expect(bytes).toBeLessThan(1_300_000);
+  });
+});
+
+describe('DS-018 plot site (0.62.0)', () => {
+  const edge = () => ({ length: prov(), class_override: null });
+  const rect = (w: number, d: number) => [
+    { x_mm: 0, y_mm: 0 },
+    { x_mm: w, y_mm: 0 },
+    { x_mm: w, y_mm: d },
+    { x_mm: 0, y_mm: d },
+  ];
+  const site = (plot = rect(9_000, 12_000)) => ({
+    plot,
+    edges: plot.map(edge),
+    road_edges: [{ edge_index: 0, road_width_mm: len(9_000) }],
+    entrance_edge: 0,
+    rule_set: {
+      kind: 'custom' as const,
+      setbacks_mm: { front: 3_000, rear: 1_500, side: 1_000 },
+      ground_coverage_pct: 60,
+      far: 1.8,
+      max_height_mm: 12_000,
+      max_floors: null,
+    },
+  });
+
+  it('accepts a rectangle and an L-shaped plot, and plan-2 with or without a site', () => {
+    expect(PlanSite.safeParse(site()).success).toBe(true);
+    const L = [
+      { x_mm: 0, y_mm: 0 },
+      { x_mm: 12_000, y_mm: 0 },
+      { x_mm: 12_000, y_mm: 6_000 },
+      { x_mm: 6_000, y_mm: 6_000 },
+      { x_mm: 6_000, y_mm: 12_000 },
+      { x_mm: 0, y_mm: 12_000 },
+    ];
+    expect(PlanSite.safeParse(site(L)).success).toBe(true);
+    expect(PlanScene.safeParse(v2()).success).toBe(true);
+    expect(PlanScene.safeParse({ ...v2(), site: site() }).success).toBe(true);
+    expect(PlanScene.safeParse({ ...v2(), site: null }).success).toBe(true);
+  });
+
+  it('rejects a self-crossing outline and the wrong winding', () => {
+    const bow = [
+      { x_mm: 0, y_mm: 0 },
+      { x_mm: 9_000, y_mm: 9_000 },
+      { x_mm: 9_000, y_mm: 0 },
+      { x_mm: 0, y_mm: 9_000 },
+    ];
+    expect(isSimpleRing(bow)).toBe(false);
+    expect(PlanSite.safeParse(site(bow)).success).toBe(false);
+    expect(PlanSite.safeParse(site([...rect(9_000, 9_000)].reverse())).success).toBe(false);
+  });
+
+  it('bounds corners, edges, road indices and the entrance', () => {
+    const many = Array.from({ length: 13 }, (_, i) => ({
+      x_mm: Math.round(10_000 * Math.cos((i / 13) * 2 * Math.PI)),
+      y_mm: Math.round(10_000 * Math.sin((i / 13) * 2 * Math.PI)),
+    }));
+    expect(PlanSite.safeParse(site(many)).success).toBe(false);
+    const s = site();
+    expect(PlanSite.safeParse({ ...s, edges: s.edges.slice(1) }).success).toBe(false);
+    expect(
+      PlanSite.safeParse({ ...s, road_edges: [{ edge_index: 4, road_width_mm: len(9_000) }] })
+        .success,
+    ).toBe(false);
+    expect(
+      PlanSite.safeParse({
+        ...s,
+        road_edges: [
+          { edge_index: 1, road_width_mm: len(9_000) },
+          { edge_index: 1, road_width_mm: len(6_000) },
+        ],
+      }).success,
+    ).toBe(false);
+    expect(PlanSite.safeParse({ ...s, entrance_edge: 7 }).success).toBe(false);
+    expect(PlanSite.safeParse({ ...s, road_edges: [] }).success).toBe(true);
+  });
+
+  it('bounds the numbers a person types', () => {
+    const s = site();
+    const custom = s.rule_set;
+    const bad = (patch: object) =>
+      PlanSite.safeParse({ ...s, rule_set: { ...custom, ...patch } }).success;
+    expect(bad({ setbacks_mm: { front: 50_001, rear: 0, side: 0 } })).toBe(false);
+    expect(bad({ ground_coverage_pct: 101 })).toBe(false);
+    expect(bad({ far: 10.5 })).toBe(false);
+    expect(bad({ far: null, ground_coverage_pct: null, max_height_mm: null })).toBe(true);
+    expect(
+      PlanSite.safeParse({ ...s, rule_set: { kind: 'city', id: 'gurugram', version: 'x' } })
+        .success,
+    ).toBe(true);
+  });
+
+  it('GeneratePlanRequest takes an optional site', () => {
+    const brief = {
+      home: 'independent_house',
+      plot_width_mm: 9_000,
+      plot_depth_mm: 12_000,
+      facing: null,
+      bedrooms: 2,
+      bathrooms: 2,
+      kitchen: 'closed',
+      extras: [],
+      priorities: [],
+      vastu: false,
+      budget: 'unknown',
+    };
+    expect(GeneratePlanRequest.safeParse({ brief }).success).toBe(true);
+    expect(GeneratePlanRequest.safeParse({ brief, site: site() }).success).toBe(true);
+    expect(
+      GeneratePlanRequest.safeParse({ brief, site: { ...site(), entrance_edge: 9 } }).success,
+    ).toBe(false);
   });
 });
