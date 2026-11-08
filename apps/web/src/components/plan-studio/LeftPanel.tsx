@@ -11,7 +11,10 @@ import {
   layerOfId,
   parsePlanEdit,
   SYSTEM_LAYER_NAME,
+  levelLabel,
+  levelsByElevation,
   planQuantities,
+  planQuantitiesWholeHome,
   previewCommands,
   selectionFromIds,
   type SelectionSet,
@@ -59,6 +62,9 @@ export function LeftPanel({
   onRestore,
   status,
   outlineHeadingId,
+  doc,
+  activeLevel,
+  onLevelFinding,
 }: {
   tab: LeftTab;
   onTab: (t: LeftTab) => void;
@@ -75,7 +81,13 @@ export function LeftPanel({
   /** DS-030: for the plan list. */
   status: PlanStatusStep;
   outlineHeadingId: string;
+  /** DS-015: the whole plan (all floors) and the floor on screen; a finding on another floor
+   * switches to it. Absent: `plan` is the whole plan. */
+  doc?: PlanScene;
+  activeLevel?: string;
+  onLevelFinding?: (levelId: string, elementIds: string[]) => void;
 }) {
+  const whole = doc ?? plan;
   const errors = findings.filter((f) => f.severity === 'error').length;
   const warnings = findings.filter((f) => f.severity === 'warning').length;
   // DS-030: the tabs pattern (WAI-ARIA): one tab stop, arrow keys, Home and End move between tabs.
@@ -124,11 +136,29 @@ export function LeftPanel({
       <div id={panelId} role="tabpanel" aria-labelledby={tabId(tab)} className={styles.tabPanel}>
         {tab === 'assistant' ? <Assistant plan={plan} selection={selection} run={run} /> : null}
         {tab === 'checks' ? (
-          <Checks findings={findings} plan={plan} analysis={analysis} onSelect={onSelect} />
+          <Checks
+            findings={findings}
+            plan={plan}
+            analysis={analysis}
+            onSelect={onSelect}
+            doc={whole}
+            activeLevel={activeLevel}
+            onLevelFinding={onLevelFinding}
+          />
         ) : null}
         {tab === 'status' ? <Status ladder={ladder} /> : null}
-        {tab === 'quantities' ? <Quantities plan={plan} analysis={analysis} units={units} /> : null}
-        {tab === 'versions' ? <Versions planId={planId} plan={plan} onRestore={onRestore} /> : null}
+        {tab === 'quantities' ? (
+          <Quantities
+            plan={plan}
+            analysis={analysis}
+            units={units}
+            doc={whole}
+            activeLevel={activeLevel}
+          />
+        ) : null}
+        {tab === 'versions' ? (
+          <Versions planId={planId} plan={whole} onRestore={onRestore} />
+        ) : null}
         {tab === 'layers' ? <LayersPanel plan={plan} run={run} /> : null}
         {tab === 'outline' ? (
           <PlanOutline
@@ -296,14 +326,35 @@ function Checks({
   plan,
   analysis,
   onSelect,
+  doc,
+  activeLevel,
+  onLevelFinding,
 }: {
   findings: PlanFinding[];
   plan: PlanScene;
   analysis: PlanAnalysis;
   onSelect: (s: SelectionSet) => void;
+  doc: PlanScene;
+  activeLevel?: string;
+  onLevelFinding?: (levelId: string, elementIds: string[]) => void;
 }) {
-  // A finding selects every element it names (DS-028).
+  // DS-015: on a plan with floors, findings are grouped by floor, with a floor filter.
+  const levels = levelsByElevation(doc);
+  const multi = levels.length > 1;
+  const [filter, setFilter] = useState<string>('all');
+  // A finding selects every element it names (DS-028); on another floor it switches there first.
   const select = (f: PlanFinding) => {
+    if (
+      multi &&
+      f.level_id &&
+      onLevelFinding &&
+      (f.level_id !== activeLevel ||
+        f.rule_id.startsWith('PL-STAIR') ||
+        f.rule_id.startsWith('PL-VOID'))
+    ) {
+      onLevelFinding(f.level_id, f.element_ids);
+      return;
+    }
     const s = selectionFromIds(plan, f.element_ids);
     if (s.items.length) onSelect(s);
   };
@@ -319,10 +370,39 @@ function Checks({
     return [...keys].map((k) => SYSTEM_LAYER_NAME[k]).join(', ');
   };
   const order = { error: 0, warning: 1, info: 2 } as const;
-  const sorted = [...findings].sort((a, b) => order[a.severity] - order[b.severity]);
+  const shown =
+    multi && filter !== 'all' ? findings.filter((f) => f.level_id === filter) : findings;
+  const sorted = [...shown].sort((a, b) => order[a.severity] - order[b.severity]);
+  const groups = multi
+    ? [
+        ...levels.map((l) => ({
+          key: l.id,
+          title: levelLabel(l),
+          list: sorted.filter((f) => f.level_id === l.id),
+        })),
+        { key: 'plan', title: 'Whole plan', list: sorted.filter((f) => !f.level_id) },
+      ].filter((g) => g.list.length)
+    : [{ key: 'all', title: '', list: sorted }];
   return (
     <div className={styles.panel}>
       <h2 className={styles.h2}>Checks</h2>
+      {multi ? (
+        <label className={styles.field}>
+          <span>Floor</span>
+          <select
+            className={styles.select}
+            value={filter}
+            onChange={(e) => setFilter(e.target.value)}
+          >
+            <option value="all">All floors</option>
+            {levels.map((l) => (
+              <option key={l.id} value={l.id}>
+                {l.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      ) : null}
       <p className={styles.caption}>
         Run on every change by the Tatva engine. Regulation items are flagged for professional
         review, never certified. Vastu items appear only when you asked for Vastu and set the
@@ -333,33 +413,38 @@ function Checks({
           No findings. Rooms are closed, reachable and meet the minimums checked.
         </p>
       ) : null}
-      <ul className={styles.list}>
-        {sorted.map((f, i) => (
-          <li key={i}>
-            <button
-              type="button"
-              className={`${styles.finding} ${styles.findingButton} ${f.severity === 'error' ? styles.sevError : f.severity === 'warning' ? styles.sevWarning : styles.sevInfo}`}
-              onClick={() => select(f)}
-            >
-              <strong>{`${f.rule_id} · ${f.severity === 'error' ? 'Error' : f.severity === 'warning' ? 'Warning' : 'Note'} · ${f.basis}`}</strong>
-              <br />
-              {f.message}
-              {hiddenOf(f) ? (
-                <>
+      {groups.map((g) => (
+        <section key={g.key}>
+          {g.title ? <h3 className={styles.h3}>{g.title}</h3> : null}
+          <ul className={styles.list}>
+            {g.list.map((f, i) => (
+              <li key={i}>
+                <button
+                  type="button"
+                  className={`${styles.finding} ${styles.findingButton} ${f.severity === 'error' ? styles.sevError : f.severity === 'warning' ? styles.sevWarning : styles.sevInfo}`}
+                  onClick={() => select(f)}
+                >
+                  <strong>{`${f.rule_id} · ${f.severity === 'error' ? 'Error' : f.severity === 'warning' ? 'Warning' : 'Note'} · ${f.basis}`}</strong>
                   <br />
-                  <span className={styles.caption}>{`On a hidden layer: ${hiddenOf(f)}.`}</span>
-                </>
-              ) : null}
-              {f.source ? (
-                <>
-                  <br />
-                  <span className={styles.caption}>{`Source: ${f.source}`}</span>
-                </>
-              ) : null}
-            </button>
-          </li>
-        ))}
-      </ul>
+                  {f.message}
+                  {hiddenOf(f) ? (
+                    <>
+                      <br />
+                      <span className={styles.caption}>{`On a hidden layer: ${hiddenOf(f)}.`}</span>
+                    </>
+                  ) : null}
+                  {f.source ? (
+                    <>
+                      <br />
+                      <span className={styles.caption}>{`Source: ${f.source}`}</span>
+                    </>
+                  ) : null}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
     </div>
   );
 }
@@ -398,12 +483,27 @@ function Quantities({
   plan,
   analysis,
   units,
+  doc,
+  activeLevel,
 }: {
   plan: PlanScene;
   analysis: PlanAnalysis;
   units: Units;
+  doc: PlanScene;
+  activeLevel?: string;
 }) {
-  const lines = useMemo(() => planQuantities(plan, analysis), [plan, analysis]);
+  // DS-015: this floor's lines (stair lines included) or the whole home's, added up by line.
+  const multi = doc.levels.length > 1;
+  const [scope, setScope] = useState<'floor' | 'home'>('floor');
+  const lines = useMemo(
+    () =>
+      !multi
+        ? planQuantities(plan, analysis)
+        : scope === 'home'
+          ? planQuantitiesWholeHome(doc)
+          : planQuantities(doc, analysis, activeLevel),
+    [plan, analysis, doc, multi, scope, activeLevel],
+  );
   void units;
   const band = plan.brief?.budget ?? 'unknown';
   return (
@@ -413,6 +513,26 @@ function Quantities({
         Quantities only, each with the measurement it rests on. No rates or prices: Tatva has no
         verified rate source yet, and invented prices are not shown.
       </p>
+      {multi ? (
+        <span className={styles.seg} role="group" aria-label="Quantities for">
+          <button
+            type="button"
+            className={`${styles.btn} ${scope === 'floor' ? styles.active : ''}`}
+            aria-pressed={scope === 'floor'}
+            onClick={() => setScope('floor')}
+          >
+            This floor
+          </button>
+          <button
+            type="button"
+            className={`${styles.btn} ${scope === 'home' ? styles.active : ''}`}
+            aria-pressed={scope === 'home'}
+            onClick={() => setScope('home')}
+          >
+            Whole home
+          </button>
+        </span>
+      ) : null}
       <table className={styles.table}>
         <thead>
           <tr>

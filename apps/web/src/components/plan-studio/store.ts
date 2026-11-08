@@ -105,6 +105,18 @@ export function loadPlan(id: string): PlanScene | null {
   }
 }
 
+/** DS-015 (section 12): the stored text of a plan that no longer parses, so the person can
+ * download it instead of facing a blank editor. Null when nothing is stored. */
+export function loadRawPlan(id: string): string | null {
+  const s = storage();
+  if (!s) return null;
+  try {
+    return s.getItem(PLAN(id));
+  } catch {
+    return null;
+  }
+}
+
 export type SaveResult = { ok: true; at: string } | { ok: false; reason: string };
 
 export function savePlan(id: string, scene: PlanScene): SaveResult {

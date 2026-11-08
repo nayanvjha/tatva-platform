@@ -1,7 +1,7 @@
 'use client';
 
 import type { PlanScene, PlanStatusStep } from '@tatva/contracts';
-import { planDxf, planSvg } from '@tatva/design';
+import { planDxf, planLevel, planSvg } from '@tatva/design';
 import { useState } from 'react';
 import { download, safeFileName, STEP_LABEL } from './format';
 import { Modal } from './Modal';
@@ -16,18 +16,26 @@ export function ExportDialog({
   open,
   onClose,
   plan,
+  levelId,
   status,
   has3d,
 }: {
   open: boolean;
   onClose: () => void;
+  /** The whole plan (the plan file holds every floor). */
   plan: PlanScene;
+  /** DS-015: the floor the drawings show (the lowest when not given). */
+  levelId?: string;
   status: PlanStatusStep;
   has3d: boolean;
 }) {
   const [msg, setMsg] = useState<string | null>(null);
-  const base = safeFileName(plan.name);
-  const svg = () => planSvg(plan, { title: true, status: STEP_LABEL[status] });
+  const multi = plan.levels.length > 1;
+  const level = planLevel(plan, levelId);
+  // DS-015: drawings of a plan with floors are one floor each, named in the file and title.
+  const base = safeFileName(multi ? `${plan.name} ${level.name}` : plan.name);
+  const fileBase = safeFileName(plan.name);
+  const svg = () => planSvg(plan, { title: true, status: STEP_LABEL[status], levelId: level.id });
 
   const png = async () => {
     setMsg('Drawing the picture');
@@ -58,7 +66,7 @@ export function ExportDialog({
       setMsg('The browser blocked the print window. Allow pop-ups for this page and try again.');
       return;
     }
-    w.document.title = plan.name;
+    w.document.title = multi ? `${plan.name}, ${level.name}` : plan.name;
     w.document.body.innerHTML = svg().replace('<svg ', '<svg preserveAspectRatio="xMidYMin meet" ');
     const el = w.document.body.querySelector('svg');
     if (el) {
@@ -90,6 +98,11 @@ export function ExportDialog({
         Files are made on this device from the plan as it is now. Status on every drawing:{' '}
         {STEP_LABEL[status]}.
       </p>
+      {multi ? (
+        <p className={styles.muted} role="note">
+          {`The PDF, DXF, PNG and SVG show the ${level.name} only (the floor on screen). The plan file holds every floor. One drawing with all floors comes later.`}
+        </p>
+      ) : null}
       <div className={styles.grid2}>
         <button type="button" className={`${styles.card}`} onClick={pdf}>
           <span className={styles.cardTitle}>PDF sheet</span>
@@ -102,7 +115,7 @@ export function ExportDialog({
           type="button"
           className={styles.card}
           onClick={() => {
-            download(`${base}.dxf`, 'application/dxf', planDxf(plan));
+            download(`${base}.dxf`, 'application/dxf', planDxf(plan, level.id));
             setMsg('DXF downloaded.');
           }}
         >
@@ -145,7 +158,11 @@ export function ExportDialog({
           type="button"
           className={styles.card}
           onClick={() => {
-            download(`${base}.tatva-plan.json`, 'application/json', JSON.stringify(plan, null, 2));
+            download(
+              `${fileBase}.tatva-plan.json`,
+              'application/json',
+              JSON.stringify(plan, null, 2),
+            );
             setMsg('Plan file downloaded.');
           }}
         >
