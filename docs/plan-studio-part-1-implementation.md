@@ -46,3 +46,8 @@ DS-013 (8 Nov 2026, D-DS-100 to D-DS-107):
 
 - **Known limitation 8 resolved.** "Room stretch works on rectangular rooms only" (`TATVA-DOCS/32-AI-DESIGN-STUDIO/04-BUILD-REPORT.md`) no longer holds: any side of any closed room can be stretched (`move_room_edge`), every side can grow or shrink at once (`offset_room`), and `move_room_side` works for rectangles at any angle. The room drag (DS-028) still needs a rectangle set square to the sheet.
 - **Walls at any angle.** Room tracing, holes (free-standing wall groups inside a room), least width, rectangle detection, snapping and typed length and angle work for walls at any angle. See "Geometry: angles, polygons and tolerances" in `docs/architecture/design-studio.md`.
+
+DS-014 (8 Nov 2026, D-DS-110 to D-DS-117):
+
+- **Known limitation 10 resolved.** "Room areas are approximate" (centre-line area less half of each bounding wall) no longer holds: every closed room's area is measured inside its wall faces (`RoomGeom.inner_polygon`), exact for square rooms to the millimetre, less holes, columns and free wall pieces. "(approximate)" stays only where the inside outline cannot be built or a bounding wall is an AI estimate.
+- **Walls drawn as solid shapes.** Corners mitre, T-joins keep the through wall whole, crosses and stars close each sector, and free ends stop at the node. Four wall types (External, Internal, Partition, Glass) and drawn columns. Carpet area by the RERA Act 2016 section 2(k) method, a labelled Tatva built-up area and the true footprint. See "Wall faces and joins" and "Areas: definitions and sources" in `docs/architecture/design-studio.md`.
