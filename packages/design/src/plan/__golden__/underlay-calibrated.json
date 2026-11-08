@@ -5,7 +5,7 @@
    "face": 0,
    "id": "room1",
    "least_width_mm": 5885,
-   "net_area_mm2": 46390000,
+   "net_area_mm2": 46403225,
    "perimeter_mm": 28000,
    "rectangle": true
   }
@@ -80,67 +80,133 @@
  ],
  "quantities": [
   {
+   "definition": "As defined in the Real Estate (Regulation and Development) Act, 2016, section 2(k). Source: The Real Estate (Regulation and Development) Act, 2016 (No. 16 of 2016), section 2(k) and its Explanation; Gazette of India Extraordinary, Part II section 1, No. 17, 26 March 2016; https://udd.tripura.gov.in/sites/default/files/2023-10/The%20Real%20Estate%20%28Regulation%20And%20Development%20%29%20Act%2C%202016_compressed.pdf; read 8 November 2026.",
    "depends_on_state": "estimated",
-   "formula": "Sum of room areas less half of each bounding wall",
+   "formula": "Floor inside the walls of every room except balconies, plus the area under internal walls between those rooms; external walls, balconies and their walls are left out. Columns and free wall pieces inside a room count as internal partitions (Tatva reading). No service shafts, verandahs or open terraces are modelled.",
    "id": "carpet",
-   "item": "Carpet area (inside walls, approximate)",
-   "quantity": 46.39,
+   "item": "Carpet area (RERA Act 2016, section 2(k) method)",
+   "quantity": 46.4,
+   "unavailable": null,
    "unit": "m²"
   },
   {
+   "definition": "The area inside the outer faces of the outer walls (each closed group of walls counted once).",
    "depends_on_state": "estimated",
-   "formula": "Width × depth of the drawn walls",
+   "formula": "Inside the outer faces of the outer walls",
    "id": "outline",
-   "item": "Outer rectangle of the plan",
-   "quantity": 80,
+   "item": "Plan footprint",
+   "quantity": 49.62,
+   "unavailable": null,
    "unit": "m²"
   },
   {
+   "definition": null,
    "depends_on_state": null,
    "formula": "0 walls",
    "id": "ext_wall",
-   "item": "Outer wall length (centre line)",
+   "item": "External wall length (centre line)",
    "quantity": 0,
+   "unavailable": null,
    "unit": "m"
   },
   {
+   "definition": null,
    "depends_on_state": "estimated",
    "formula": "5 walls",
    "id": "int_wall",
-   "item": "Inner wall length (centre line)",
+   "item": "Internal wall length (centre line)",
    "quantity": 36,
+   "unavailable": null,
    "unit": "m"
   },
   {
+   "definition": null,
    "depends_on_state": "estimated",
-   "formula": "(outer + inner length) × 3000 mm − openings",
+   "formula": "(external + internal length) × 3000 mm − openings",
    "id": "masonry",
    "item": "Wall face area for masonry, net of openings (one face)",
    "quantity": 108,
+   "unavailable": null,
    "unit": "m²"
   },
   {
+   "definition": null,
    "depends_on_state": null,
    "formula": "Count",
    "id": "doors",
    "item": "Doors",
    "quantity": 0,
+   "unavailable": null,
    "unit": "nos"
   },
   {
+   "definition": null,
    "depends_on_state": null,
    "formula": "Count",
    "id": "windows",
    "item": "Windows and ventilators",
    "quantity": 0,
+   "unavailable": null,
    "unit": "nos"
   },
   {
+   "definition": "Tatva definition, not a statutory term: the floor area of every closed room (balconies included) plus the area under all the walls around them.",
    "depends_on_state": "estimated",
-   "formula": "Inside the walls",
+   "formula": "Every closed room, balconies included, plus the area under its walls",
+   "id": "built_up",
+   "item": "Built-up area",
+   "quantity": 49.62,
+   "unavailable": null,
+   "unit": "m²"
+  },
+  {
+   "definition": null,
+   "depends_on_state": null,
+   "formula": "0 walls",
+   "id": "partition_wall",
+   "item": "Partition wall length (centre line)",
+   "quantity": 0,
+   "unavailable": null,
+   "unit": "m"
+  },
+  {
+   "definition": null,
+   "depends_on_state": null,
+   "formula": "0 walls",
+   "id": "glass_wall",
+   "item": "Glass wall length (centre line)",
+   "quantity": 0,
+   "unavailable": null,
+   "unit": "m"
+  },
+  {
+   "definition": null,
+   "depends_on_state": "estimated",
+   "formula": "Both face lengths of external and internal walls, as drawn with their corners, × 3000 mm − openings on each face",
+   "id": "masonry_both",
+   "item": "Wall face area for masonry, net of openings (both faces)",
+   "quantity": 216,
+   "unavailable": null,
+   "unit": "m²"
+  },
+  {
+   "definition": null,
+   "depends_on_state": "estimated",
+   "formula": "Glass wall length × 3000 mm − openings",
+   "id": "glass_area",
+   "item": "Glass wall area, net of openings (one face)",
+   "quantity": 0,
+   "unavailable": null,
+   "unit": "m²"
+  },
+  {
+   "definition": "Floor area inside the walls",
+   "depends_on_state": "estimated",
+   "formula": "Inside the wall faces",
    "id": "floor_room1",
-   "item": "Bedroom: floor (approximate)",
-   "quantity": 46.39,
+   "item": "Bedroom: floor",
+   "quantity": 46.4,
+   "unavailable": null,
    "unit": "m²"
   }
  ],
@@ -291,7 +357,7 @@
    }
   ]
  },
- "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"-1500 -1500 11000 14400\" width=\"1100\" height=\"1440\" font-family=\"Helvetica, Arial, sans-serif\"><rect x=\"-1500\" y=\"-1500\" width=\"11000\" height=\"14400\" fill=\"#FCFAF7\"/><polygon points=\"8000,0 0,0 0,6000 8000,6000\" fill=\"#F3EEE4\" stroke=\"none\"/><polygon points=\"-57.5,57.5 8057.5,57.5 8057.5,-57.5 -57.5,-57.5\" fill=\"#2B2A27\"/><polygon points=\"7942.5,-57.5 7942.5,6057.5 8057.5,6057.5 8057.5,-57.5\" fill=\"#2B2A27\"/><polygon points=\"8057.5,5942.5 -57.5,5942.5 -57.5,6057.5 8057.5,6057.5\" fill=\"#2B2A27\"/><polygon points=\"57.5,6057.5 57.5,-57.5 -57.5,-57.5 -57.5,6057.5\" fill=\"#2B2A27\"/><polygon points=\"-57.5,10057.5 8057.5,10057.5 8057.5,9942.5 -57.5,9942.5\" fill=\"#2B2A27\"/><text x=\"4000\" y=\"2880\" font-size=\"260\" text-anchor=\"middle\" fill=\"#1E1D1A\">Bedroom</text><text x=\"4000\" y=\"3220\" font-size=\"200\" text-anchor=\"middle\" fill=\"#5C5A54\">46.4 m²</text><line x1=\"0\" y1=\"-700\" x2=\"8000\" y2=\"-700\" stroke=\"#5C5A54\" stroke-width=\"15\"/><text x=\"4000\" y=\"-800\" font-size=\"220\" text-anchor=\"middle\" fill=\"#5C5A54\">8,000 mm</text><line x1=\"-700\" y1=\"0\" x2=\"-700\" y2=\"10000\" stroke=\"#5C5A54\" stroke-width=\"15\"/><text x=\"-800\" y=\"5000\" font-size=\"220\" text-anchor=\"middle\" fill=\"#5C5A54\" transform=\"rotate(-90 -800 5000)\">10,000 mm</text><text x=\"-1200\" y=\"12100\" font-size=\"320\" fill=\"#1E1D1A\">Traced</text><text x=\"-1200\" y=\"12500\" font-size=\"200\" fill=\"#5C5A54\">Orientation not given. Status: Rule checked. Lengths in mm. Concept drawing: not for construction until professionally reviewed and site verified. Made in Tatva Plan Studio.</text></svg>",
+ "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"-1500 -1500 11000 14400\" width=\"1100\" height=\"1440\" font-family=\"Helvetica, Arial, sans-serif\"><rect x=\"-1500\" y=\"-1500\" width=\"11000\" height=\"14400\" fill=\"#FCFAF7\"/><polygon points=\"8000,0 0,0 0,6000 8000,6000\" fill=\"#F3EEE4\" stroke=\"none\"/><polygon class=\"wall-face wall-interior\" points=\"-57.5,-57.5 0,0 57.5,57.5 7942.5,57.5 8000,0 8057.5,-57.5\" fill=\"#2B2A27\"/><polygon class=\"wall-face wall-interior\" points=\"8057.5,-57.5 8000,0 7942.5,57.5 7942.5,5942.5 8000,6000 8057.5,6057.5\" fill=\"#2B2A27\"/><polygon class=\"wall-face wall-interior\" points=\"8057.5,6057.5 8000,6000 7942.5,5942.5 57.5,5942.5 0,6000 -57.5,6057.5\" fill=\"#2B2A27\"/><polygon class=\"wall-face wall-interior\" points=\"-57.5,6057.5 0,6000 57.5,5942.5 57.5,57.5 0,0 -57.5,-57.5\" fill=\"#2B2A27\"/><polygon class=\"wall-face wall-interior\" points=\"0,9942.5 0,10057.5 8000,10057.5 8000,9942.5\" fill=\"#2B2A27\"/><text x=\"4000\" y=\"2880\" font-size=\"260\" text-anchor=\"middle\" fill=\"#1E1D1A\">Bedroom</text><text x=\"4000\" y=\"3220\" font-size=\"200\" text-anchor=\"middle\" fill=\"#5C5A54\">46.4 m²</text><line x1=\"0\" y1=\"-700\" x2=\"8000\" y2=\"-700\" stroke=\"#5C5A54\" stroke-width=\"15\"/><text x=\"4000\" y=\"-800\" font-size=\"220\" text-anchor=\"middle\" fill=\"#5C5A54\">8,000 mm</text><line x1=\"-700\" y1=\"0\" x2=\"-700\" y2=\"10000\" stroke=\"#5C5A54\" stroke-width=\"15\"/><text x=\"-800\" y=\"5000\" font-size=\"220\" text-anchor=\"middle\" fill=\"#5C5A54\" transform=\"rotate(-90 -800 5000)\">10,000 mm</text><text x=\"-1200\" y=\"12100\" font-size=\"320\" fill=\"#1E1D1A\">Traced</text><text x=\"-1200\" y=\"12500\" font-size=\"200\" fill=\"#5C5A54\">Orientation not given. Status: Rule checked. Lengths in mm. Concept drawing: not for construction until professionally reviewed and site verified. Made in Tatva Plan Studio.</text></svg>",
  "wall_boxes": [
   {
    "angle": 0,
