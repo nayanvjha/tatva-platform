@@ -27,6 +27,11 @@ export const CAPABILITY_LABEL: Readonly<Record<AiCapability, string>> = {
   boq_draft: 'BOQ draft',
   client_update: 'Client update',
   design_assistant: 'Design assistant',
+  // DS-042 (D-DS-200): the Design Studio capabilities, all switched off.
+  plan_brief: 'Plan brief',
+  plan_edit: 'Plan assistant',
+  plan_explain: 'Plan explanations',
+  plan_render: 'Plan render',
 };
 
 /** Run status pills: tone, icon and label, never colour alone. */
