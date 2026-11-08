@@ -6,7 +6,10 @@ import {
   AiCapabilityLive,
   PlanAiCapability,
   PlanAiStatus,
+  PlanBriefDraft,
   PlanBriefDraftOutput,
+  PlanBriefReadRequest,
+  PlanBriefReadResult,
   PlanEditStepOutput,
   PlanExplanationOutput,
 } from './index';
@@ -97,5 +100,96 @@ describe('Studio AI capabilities (DS-042)', () => {
     expect(
       PlanAiStatus.safeParse({ capabilities: { plan_brief: off, plan_edit: off } }).success,
     ).toBe(false);
+  });
+});
+
+/** DS-044 (D-DS-230, D-DS-233): the brief draft with per-field quotes and the read result. */
+const none = { value: null, quote: null };
+const draft = {
+  home: none,
+  plot: null,
+  facing: none,
+  bedrooms: none,
+  bathrooms: none,
+  kitchen: none,
+  extras: [],
+  priorities: [],
+  vastu: none,
+  budget: none,
+  questions: [],
+  language: 'en',
+  flags: { injection_suspected: false },
+};
+
+describe('PlanBriefDraft (DS-044)', () => {
+  it('parses an empty draft and a quoted one', () => {
+    expect(PlanBriefDraft.safeParse(draft).success).toBe(true);
+    const filled = {
+      ...draft,
+      plot: { width: 30, depth: 40, unit: 'ft', quote: '30 by 40 feet' },
+      facing: { value: 'east', quote: 'east facing' },
+      bedrooms: { value: 3, quote: '3BHK' },
+      extras: [{ value: 'pooja', quote: 'pooja room' }],
+      questions: [{ field: 'budget', text: 'Which budget band suits you?' }],
+    };
+    expect(PlanBriefDraft.safeParse(filled).success).toBe(true);
+  });
+
+  it('refuses a coordinate or millimetre key, an unknown unit and a long quote', () => {
+    expect(PlanBriefDraft.safeParse({ ...draft, plot_width_mm: 9000 }).success).toBe(false);
+    expect(
+      PlanBriefDraft.safeParse({
+        ...draft,
+        plot: { width: 30, depth: 40, unit: 'gaj', quote: '30 by 40' },
+      }).success,
+    ).toBe(false);
+    expect(
+      PlanBriefDraft.safeParse({ ...draft, home: { value: 'apartment', quote: 'x'.repeat(121) } })
+        .success,
+    ).toBe(false);
+    expect(
+      PlanBriefDraft.safeParse({ ...draft, facing: { value: 'east', quote: null, x: 1 } }).success,
+    ).toBe(false);
+  });
+
+  it('caps questions at five and their text at 140 characters', () => {
+    const q = { field: 'plot', text: 'How big is the plot?' };
+    expect(PlanBriefDraft.safeParse({ ...draft, questions: Array(6).fill(q) }).success).toBe(false);
+    expect(
+      PlanBriefDraft.safeParse({ ...draft, questions: [{ ...q, text: 'x'.repeat(141) }] }).success,
+    ).toBe(false);
+  });
+
+  it('reads the request text 1 to 2,000 characters after trim', () => {
+    expect(PlanBriefReadRequest.safeParse({ text: '  3BHK  ' }).data).toEqual({ text: '3BHK' });
+    expect(PlanBriefReadRequest.safeParse({ text: '   ' }).success).toBe(false);
+    expect(PlanBriefReadRequest.safeParse({ text: 'x'.repeat(2_001) }).success).toBe(false);
+  });
+
+  it('a read result holds a brief and no plan', () => {
+    const brief = {
+      home: 'apartment',
+      plot_width_mm: 9000,
+      plot_depth_mm: 12000,
+      facing: null,
+      bedrooms: 3,
+      bathrooms: 2,
+      kitchen: 'closed',
+      extras: [],
+      priorities: [],
+      vastu: false,
+      budget: 'unknown',
+    };
+    const result = {
+      reader: 'grammar',
+      brief,
+      from_words: { bedrooms: '3BHK' },
+      needs: ['plot', 'facing'],
+      questions: [],
+      language: 'en',
+      fallback_reason: 'ai_off',
+    };
+    expect(PlanBriefReadResult.safeParse(result).success).toBe(true);
+    expect(PlanBriefReadResult.safeParse({ ...result, scene: {} }).success).toBe(false);
   });
 });
