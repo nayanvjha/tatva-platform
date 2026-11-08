@@ -15,7 +15,7 @@
     "test": "vitest run",
     "test:fuzz": "PLAN_FUZZ_RUNS=2000 vitest run src/plan/robustness",
     "test:known-bugs": "PLAN_KNOWN_BUGS=strict vitest run src/plan/robustness",
-    "test:perf": "PLAN_PERF=1 vitest run src/plan/robustness/limits.perf.test.ts src/plan/generate-v2/generate-v2.perf.test.ts src/plan/generate-v2/multifloor.perf.test.ts",
+    "test:perf": "PLAN_PERF=1 vitest run src/plan/robustness/limits.perf.test.ts src/plan/generate-v2/generate-v2.perf.test.ts src/plan/generate-v2/multifloor.perf.test.ts src/plan/levels.perf.test.ts src/plan/site.perf.test.ts src/plan/faces.test.ts src/plan/angled.test.ts",
     "benchmark": "tsc -p tsconfig.build.json && node scripts/benchmark.mjs && prettier --write benchmark",
     "bench:recognition": "tsc -p tsconfig.build.json && node scripts/recognition-benchmark.mjs run && prettier --write benchmark/reports",
     "bench:recognition:generate": "tsc -p tsconfig.build.json && node scripts/recognition-benchmark.mjs generate && prettier --write benchmark/recognition-v0",

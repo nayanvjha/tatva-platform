@@ -1,8 +1,16 @@
 'use client';
 
 import type { PlanScene, PlanStatusStep } from '@tatva/contracts';
-import { PLAN_DXF_LAYERS, planDxfByLevel, planLevel, planSvg } from '@tatva/design';
+import {
+  boqCsv,
+  PLAN_DXF_LAYERS,
+  planBoq,
+  planDxfByLevel,
+  planLevel,
+  planSvg,
+} from '@tatva/design';
 import { useState } from 'react';
+import { printBoq } from './boq-print';
 import { download, safeFileName, STEP_LABEL } from './format';
 import { Modal } from './Modal';
 import styles from './studio.module.css';
@@ -116,6 +124,20 @@ export function ExportDialog({
     setMsg('Print window opened. Choose "Save as PDF" as the printer.');
   };
 
+  // DS-056: the bill of quantities of the whole plan (every floor), in the plan's display units.
+  const boq = () =>
+    planBoq(plan, {
+      generated_at: new Date().toISOString(),
+      units: plan.display_units === 'imperial' ? 'imperial' : 'metric',
+    });
+  const boqSheet = () => {
+    if (!printBoq(boq())) {
+      setMsg('The browser blocked the print window. Allow pop-ups for this page and try again.');
+      return;
+    }
+    setMsg('Print window opened. Choose "Save as PDF" as the printer.');
+  };
+
   const shot3d = () => {
     const c = document.querySelector<HTMLCanvasElement>('[data-testid="view3d"] canvas');
     if (!c) {
@@ -176,6 +198,26 @@ export function ExportDialog({
           <span className={styles.cardTitle}>SVG drawing</span>
           <span className={styles.caption}>
             Sharp at any size; opens in browsers and design tools.
+          </span>
+        </button>
+        <button
+          type="button"
+          className={styles.card}
+          onClick={() => {
+            download(`${fileBase}-boq.csv`, 'text/csv;charset=utf-8', boqCsv(boq()));
+            setMsg('BOQ (CSV) downloaded.');
+          }}
+        >
+          <span className={styles.cardTitle}>BOQ (CSV)</span>
+          <span className={styles.caption}>
+            Bill of quantities by room, every floor. Opens in spreadsheet apps. Quantities only, no
+            prices.
+          </span>
+        </button>
+        <button type="button" className={styles.card} onClick={boqSheet}>
+          <span className={styles.cardTitle}>BOQ sheet (print)</span>
+          <span className={styles.caption}>
+            The bill of quantities on A4 with a title block. Opens the print window.
           </span>
         </button>
         <button
