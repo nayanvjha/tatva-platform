@@ -11,7 +11,9 @@ import {
   applyPlanCommand,
   createBlankPlan,
   downgradePlan,
+  makeSite,
   planLength,
+  rectSite,
   provenance,
 } from '@tatva/design';
 import request from 'supertest';
@@ -710,6 +712,106 @@ describe('plan-2 (DS-006)', () => {
     expect((await create(bad)).status).toBe(400);
     const gone = { ...scene, stairs: scene.stairs.map((s) => ({ ...s, to_level_id: 'l9' })) };
     expect((await create(gone)).status).toBe(400);
+  });
+
+  it('23. saves a polygon site with your numbers; PL-SITE-01 when a wall crosses the setback (DS-018)', async () => {
+    const site = {
+      ...makeSite(
+        [
+          { x_mm: 0, y_mm: 0 },
+          { x_mm: 12_000, y_mm: 0 },
+          { x_mm: 12_000, y_mm: 6_000 },
+          { x_mm: 6_000, y_mm: 6_000 },
+          { x_mm: 6_000, y_mm: 12_000 },
+          { x_mm: 0, y_mm: 12_000 },
+        ],
+        'user',
+      ),
+      road_edges: [{ edge_index: 0, road_width_mm: planLength(9_000, 'user') }],
+      rule_set: {
+        kind: 'custom' as const,
+        setbacks_mm: { front: 3_000, rear: 1_000, side: 1_000 },
+        ground_coverage_pct: null,
+        far: null,
+        max_height_mm: null,
+        max_floors: null,
+      },
+    };
+    // The room starts 1 m from the road edge, inside the 3 m front setback.
+    const scene = applyPlanCommand(
+      applyPlanCommand(createBlankPlan('Site'), { type: 'set_site', site }),
+      {
+        type: 'add_rect_room',
+        x_mm: 1_500,
+        y_mm: 1_000,
+        w_mm: 3_000,
+        h_mm: 3_000,
+        name: 'Living',
+        room_type: 'living',
+      },
+    );
+    const plan = PlanDetail.parse((await create(scene).expect(201)).body);
+    expect(plan.scene.site?.plot).toHaveLength(6);
+    const f = plan.findings.find((x) => x.rule_id === 'PL-SITE-01');
+    expect(f?.message).toMatch(/Screening only: confirm with your local authority\.$/);
+    expect(plan.findings.some((x) => x.rule_id === 'PL-GEO-05')).toBe(false);
+    // The server works the checks out itself: moving the room inside clears the finding.
+    const inside = applyPlanCommand(scene, {
+      type: 'move_elements',
+      node_ids: scene.nodes.map((n) => n.id),
+      dx_mm: 0,
+      dy_mm: 2_500,
+    });
+    const saved = PlanDetail.parse(
+      (
+        await request(server())
+          .put(`${BASE}/${plan.id}`)
+          .set(bearer(ho.token))
+          .send({ base_version: 1, scene: inside })
+          .expect(200)
+      ).body,
+    );
+    expect(saved.findings.some((x) => x.rule_id === 'PL-SITE-01')).toBe(false);
+  });
+
+  it('24. a dangling road edge or a crossing plot outline fails the contract with 400 (DS-018)', async () => {
+    const site = rectSite(9_000, 12_000, 'user');
+    const dangling = {
+      ...createBlankPlan('Bad'),
+      site: { ...site, road_edges: [{ edge_index: 4, road_width_mm: planLength(9_000, 'user') }] },
+    };
+    expect((await create(dangling)).status).toBe(400);
+    const crossing = {
+      ...createBlankPlan('Bad'),
+      site: { ...site, plot: [site.plot[0], site.plot[2], site.plot[1], site.plot[3]] },
+    };
+    expect((await create(crossing)).status).toBe(400);
+  });
+
+  it('25. generating with a site too small for the brief is refused with the smallest change (DS-018)', async () => {
+    const site = {
+      ...rectSite(9_000, 9_000, 'user'),
+      road_edges: [{ edge_index: 0, road_width_mm: planLength(9_000, 'user') }],
+      rule_set: {
+        kind: 'custom' as const,
+        setbacks_mm: { front: 3_000, rear: 2_000, side: 1_500 },
+        ground_coverage_pct: null,
+        far: null,
+        max_height_mm: null,
+        max_floors: null,
+      },
+    };
+    const res = GeneratePlanResult.parse(
+      (
+        await request(server())
+          .post(`${BASE}/generate`)
+          .set(bearer(ho.token))
+          .send({ brief: { ...DEFAULT_BRIEF, bedrooms: 4, bathrooms: 3 }, site })
+          .expect(200)
+      ).body,
+    );
+    expect(res.variants).toEqual([]);
+    expect(res.refused).toMatch(/Remove a bedroom, or choose a plot of at least about [\d,]+ m²/);
   });
 
   it('14. a stored row that parses as neither version is a 500 that leaks no scene content', async () => {
