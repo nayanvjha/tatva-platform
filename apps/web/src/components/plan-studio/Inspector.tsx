@@ -53,7 +53,7 @@ import styles from './studio.module.css';
 
 /** A length field that accepts mm, cm, m, ft and in ("3.6 m", "11 ft 10 in") and applies on Enter
  * or when it loses focus. */
-function LengthField({
+export function LengthField({
   label,
   mm,
   onCommit,

@@ -12,6 +12,7 @@ import {
   anchorAt,
   dimensionGeom,
   hittable,
+  hitLayers,
   isLayerVisible,
   layerState,
   lockedMessage,
@@ -66,6 +67,7 @@ import {
   wallAt as wallAtWith,
 } from './canvas/hit';
 import { Backdrop, StaticLayer, type View } from './canvas/StaticLayer';
+import { GhostLayer, type LevelDrawing, StairLayer } from './canvas/LevelLayer';
 import { elementDomId } from './a11y/names';
 import {
   type Direction,
@@ -100,7 +102,9 @@ export type Tool =
   | 'pan'
   | 'calibrate'
   /** DS-014: click to place a column of the size typed in the toolbar. */
-  | 'column';
+  | 'column'
+  /** DS-015: press at the foot of a stair, drag the way it goes up, release. */
+  | 'stair';
 
 export interface CanvasProps {
   plan: PlanScene;
@@ -160,6 +164,14 @@ export interface CanvasProps {
   chainTo?: { n: number; p: Pt };
   /** DS-014: the column size typed in the toolbar, or null while a field is empty or wrong. */
   columnSize?: { width_mm: number; depth_mm: number } | null;
+  /** DS-015: the ghost of the floor below, and the stairs and floor openings on this floor. */
+  levelDrawing?: LevelDrawing;
+  /** DS-015: the picked stair or floor opening (shown in the inspector). */
+  selectedPart?: string | null;
+  /** DS-015: a stair or floor opening was clicked with the Select tool. */
+  onPickPart?: (part: { kind: 'stair' | 'void'; id: string }) => void;
+  /** DS-015: the Stair tool: the foot point and the way the stair goes up (quarter turns). */
+  onStairAt?: (foot: Pt, rotation: 0 | 90 | 180 | 270) => void;
 }
 
 /** The open wall chain, for the typed Length and Angle fields (DS-013). */
@@ -306,6 +318,14 @@ export function Canvas2D(props: CanvasProps) {
     if (chain) setChain(props.chainTo.p);
   }
   const [dragStart, setDragStart] = useState<Pt | null>(null);
+  // DS-015: where the Stair tool was pressed (the stair's foot).
+  const stairStart = useRef<Pt | null>(null);
+  // DS-015: one element per ghost, so the memoised plan shapes do not redraw on every render.
+  const ghostBands = props.levelDrawing?.ghost ?? null;
+  const ghostEl = useMemo(
+    () => (ghostBands ? <GhostLayer ghost={ghostBands} /> : null),
+    [ghostBands],
+  );
   const [measure, setMeasure] = useState<Pt[]>([]);
   // DS-029 dimension tool: the points picked so far, and the offset a chain carries on at.
   const [dimPts, setDimPts] = useState<Pt[]>([]);
@@ -553,6 +573,8 @@ export function Canvas2D(props: CanvasProps) {
       calibrate: 'Click the two ends of a length printed on your plan, then type that length.',
       column:
         'Type the column width and depth in the toolbar, then click where its centre goes. Tatva draws columns; it does not size them.',
+      stair:
+        'Press where the stair starts (its foot), drag the way it goes up, and release. Its opening is cut in the floor above.',
     };
     props.onHint(hints[tool]);
   }, [tool]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -932,6 +954,26 @@ export function Canvas2D(props: CanvasProps) {
       (e.target as Element).setPointerCapture?.(e.pointerId);
       return;
     }
+    if (tool === 'stair') {
+      // DS-015: the foot is where the press lands (snapped to the grid); release sets the way up.
+      const st = layerState(plan, 'stairs');
+      if (st.locked) {
+        props.onHint(lockedMessage(st.name));
+        return;
+      }
+      if (!st.visible) {
+        props.onHint('The stairs layer is hidden. Show it in Layers to add stairs.');
+        return;
+      }
+      const step = snapOn && !e.altKey ? gridMm : 10;
+      stairStart.current = {
+        x: Math.round(raw.x / step) * step,
+        y: Math.round(raw.y / step) * step,
+      };
+      (e.target as Element).setPointerCapture?.(e.pointerId);
+      props.onHint('Drag the way the stair goes up, then release.');
+      return;
+    }
     if (tool === 'door' || tool === 'window') {
       const hit = wallAt(raw);
       if (!hit) {
@@ -1083,6 +1125,12 @@ export function Canvas2D(props: CanvasProps) {
     if (kind === 'node' && id) {
       drag.current = { kind: 'node', id, start: raw, moved: false };
       capture();
+      return;
+    }
+    if ((kind === 'stair' || kind === 'void') && id) {
+      // DS-015: a stair or floor opening is picked here and changed in the inspector.
+      props.onSelect(EMPTY_SELECTION);
+      props.onPickPart?.({ kind, id });
       return;
     }
     if (kind === 'column' && id) {
@@ -1290,6 +1338,26 @@ export function Canvas2D(props: CanvasProps) {
       return;
     }
     if (tool === 'room' && dragStart) finishRoom(dragStart, drawSnap(toPlan(e), null, e.altKey).p);
+    if (tool === 'stair' && stairStart.current) {
+      const foot = stairStart.current;
+      stairStart.current = null;
+      const q = toPlan(e);
+      const dx = q.x - foot.x;
+      const dy = q.y - foot.y;
+      // A short drag goes up the sheet; otherwise the nearest quarter turn (D-DS-131).
+      const rotation: 0 | 90 | 180 | 270 =
+        Math.hypot(dx, dy) < 200
+          ? 0
+          : Math.abs(dx) > Math.abs(dy)
+            ? dx > 0
+              ? 90
+              : 270
+            : dy > 0
+              ? 180
+              : 0;
+      props.onHint(null);
+      props.onStairAt?.(foot, rotation);
+    }
   };
 
   const onDoubleClick = (e: React.MouseEvent) => {
@@ -1778,7 +1846,15 @@ export function Canvas2D(props: CanvasProps) {
           selectedColumns={selectedColumns}
           fontMm={fontMm}
           idPrefix={idPrefix}
+          ghost={ghostEl}
         />
+        {props.levelDrawing && isLayerVisible(plan, 'stairs') ? (
+          <StairLayer
+            drawing={props.levelDrawing}
+            selected={props.selectedPart ?? null}
+            hit={hitLayers(plan).stairs && tool === 'select'}
+          />
+        ) : null}
         <AnnotationLayer
           plan={plan}
           analysis={analysis}
