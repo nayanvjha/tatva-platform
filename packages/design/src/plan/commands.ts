@@ -11,7 +11,9 @@ import type {
 } from '@tatva/contracts';
 import type { Point } from '../geometry';
 import { analysePlan, interiorPoint, projectOnWall, SNAP_TOLERANCE_MM, wallGeoms } from './analyse';
+import { type AnnotateCommand, applyAnnotateCommand, carryAttachedNotes } from './dimensions';
 import { PlanCommandError } from './errors';
+import { applyLayerCommand, assertUnlocked, type LayerCommand } from './layers';
 import {
   duplicateElements,
   moveElements,
@@ -121,7 +123,11 @@ export type PlanCommand =
    * stay `extracted` until a person checks them. */
   | { type: 'calibrate_underlay'; factor: number; level_id?: string }
   /** DS-028: move, rotate, duplicate a selection and drag a room (`manipulate.ts`). */
-  | ManipulateCommand;
+  | ManipulateCommand
+  /** DS-029: dimension lines and notes (`dimensions.ts`). They do not mark a plan as edited. */
+  | AnnotateCommand
+  /** DS-029: show, hide, lock or unlock a layer (`layers.ts`); one undo step. */
+  | LayerCommand;
 
 export { PlanCommandError };
 
@@ -444,6 +450,9 @@ export function cleanPlanReferences(before: PlanScene, after: PlanScene): PlanSc
 
 export function applyPlanCommand(plan: PlanScene, c: PlanCommand): PlanScene {
   let next = applyRaw(plan, c);
+  // DS-029: nothing on a locked layer changes, whatever asked (D-DS-084). `set_layer` is how a
+  // layer is unlocked, so it is never refused.
+  if (c.type !== 'set_layer') assertUnlocked(plan, next);
   if (c.type === 'add_wall') next = labelNewRooms(next, c.level_id);
   if (c.type === 'split_wall') {
     const w = plan.walls.find((x) => x.id === c.id);
@@ -452,6 +461,8 @@ export function applyPlanCommand(plan: PlanScene, c: PlanCommand): PlanScene {
   next = cleanPlanReferences(plan, next);
   if (GEOMETRY_COMMANDS.has(c.type)) {
     next = reanchorRooms(plan, next);
+    // DS-029: notes attached to a room, wall or opening move with it (D-DS-083).
+    next = carryAttachedNotes(plan, next);
     next = { ...next, origin: { ...next.origin, edited: true } };
   }
   return next;
@@ -743,6 +754,15 @@ function applyRaw(plan: PlanScene, c: PlanCommand): PlanScene {
       };
     case 'set_name':
       return { ...plan, name: c.name.trim().slice(0, 80) || plan.name };
+    case 'add_dimension':
+    case 'update_dimension':
+    case 'remove_dimension':
+    case 'add_annotation':
+    case 'update_annotation':
+    case 'remove_annotation':
+      return applyAnnotateCommand(plan, c);
+    case 'set_layer':
+      return applyLayerCommand(plan, c);
     case 'set_underlay': {
       const id = levelIdOf(plan, c.level_id);
       return {

@@ -494,6 +494,57 @@ describe('plan-2 (DS-006)', () => {
     await request(server()).delete(`${BASE}/${created.id}`).set(bearer(ho.token)).expect(204);
   });
 
+  it('15. stores dimensions, notes and layer states through POST and PUT unchanged (DS-029)', async () => {
+    let scene = room();
+    const n = (x: number, y: number) => scene.nodes.find((q) => q.x_mm === x && q.y_mm === y)!.id;
+    scene = applyPlanCommand(scene, {
+      type: 'add_dimension',
+      a: { type: 'node', node_id: n(0, 0) },
+      b: { type: 'node', node_id: n(3_000, 0) },
+      offset_mm: -600,
+    });
+    scene = applyPlanCommand(scene, {
+      type: 'add_dimension',
+      a: { type: 'point', x_mm: 0, y_mm: 3_500 },
+      b: { type: 'point', x_mm: 1_500, y_mm: 3_500 },
+      offset_mm: 0,
+    });
+    scene = applyPlanCommand(scene, {
+      type: 'add_annotation',
+      text: '<script>alert(1)</script> keep this wall',
+      at: { x_mm: 1_500, y_mm: 1_000 },
+      size: 'large',
+      rotation_deg: 90,
+      target_id: scene.rooms[0]!.id,
+    });
+    scene = applyPlanCommand(scene, { type: 'set_layer', layer: 'walls', locked: true });
+    scene = applyPlanCommand(scene, { type: 'set_layer', layer: 'underlay', visible: false });
+    const plan = PlanDetail.parse((await create(scene).expect(201)).body);
+    expect(plan.scene.dimensions).toEqual(scene.dimensions);
+    expect(plan.scene.annotations).toEqual(scene.annotations);
+    expect(plan.scene.layers).toEqual(scene.layers);
+    const moved = applyPlanCommand(plan.scene, {
+      type: 'update_annotation',
+      id: 'note1',
+      patch: { text: 'Beam checked' },
+    });
+    const saved = PlanDetail.parse(
+      (
+        await request(server())
+          .put(`${BASE}/${plan.id}`)
+          .set(bearer(ho.token))
+          .send({ base_version: 1, scene: moved })
+          .expect(200)
+      ).body,
+    );
+    const again = PlanDetail.parse((await get(ho.token, `${BASE}/${plan.id}`).expect(200)).body);
+    expect(again.current_version).toBe(2);
+    expect(again.scene.annotations[0]!.text).toBe('Beam checked');
+    expect(again.scene.dimensions).toEqual(scene.dimensions);
+    expect(again.scene.layers).toEqual(scene.layers);
+    expect(saved.scene).toEqual(again.scene);
+  });
+
   it('14. a stored row that parses as neither version is a 500 that leaks no scene content', async () => {
     const plan = PlanDetail.parse((await create(room()).expect(201)).body);
     await h.db.sql`

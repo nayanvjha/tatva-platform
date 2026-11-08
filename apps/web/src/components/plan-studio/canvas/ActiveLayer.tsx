@@ -2,7 +2,10 @@
 
 import type { PlanScene } from '@tatva/contracts';
 import {
+  angleFromHorizontal,
   type DetectedWall,
+  dimensionGeom,
+  offsetFor,
   type GuideLine,
   levelUnderlay,
   type PlanAnalysis,
@@ -11,7 +14,7 @@ import {
   type WallGeom,
 } from '@tatva/design';
 import { memo } from 'react';
-import { len, type Units } from '../format';
+import { len, lenBoth, type Units } from '../format';
 import styles from '../studio.module.css';
 import type { Pt } from './hit';
 
@@ -83,9 +86,26 @@ export interface ActiveLayerProps {
   cursor: Pt | null;
   dragStart: Pt | null;
   measure: Pt[];
+  /** DS-029 dimension tool: points picked, and the offset a chain carries on at. */
+  dimPts?: Pt[];
+  chainOffset?: number | null;
+  /** Where a note is being written (DS-029). */
+  pendingNote?: Pt | null;
   detected: DetectedWall[] | null;
   fontMm: number;
   sw: number;
+}
+
+/** "3,600 mm (11 ft 10 in) at 0°" for one measured segment. */
+export function measureText(a: Pt, b: Pt): string {
+  return `${lenBoth(dist(a, b))} at ${angleFromHorizontal(a, b)}°`;
+}
+
+/** The running total of a measured path. */
+export function measureTotal(points: readonly Pt[]): number {
+  let t = 0;
+  for (let i = 1; i < points.length; i++) t += dist(points[i - 1]!, points[i]!);
+  return t;
 }
 
 export function ActiveLayer({
@@ -103,6 +123,9 @@ export function ActiveLayer({
   cursor,
   dragStart,
   measure,
+  dimPts = [],
+  chainOffset = null,
+  pendingNote = null,
   detected,
   fontMm,
   sw,
@@ -281,7 +304,7 @@ export function ActiveLayer({
           </text>
         </g>
       ) : null}
-      {(tool === 'measure' || tool === 'calibrate') && measure.length ? (
+      {tool === 'calibrate' && measure.length ? (
         <g>
           {measure.map((m, i) => (
             <circle key={i} className={styles.calPoint} cx={m.x} cy={m.y} r={5 * sw} />
@@ -290,30 +313,143 @@ export function ActiveLayer({
             ? (() => {
                 const b = measure[1] ?? cursor!;
                 const a = measure[0]!;
+                return <line className={styles.ghost} x1={a.x} y1={a.y} x2={b.x} y2={b.y} />;
+              })()
+            : null}
+        </g>
+      ) : null}
+      {tool === 'measure' && measure.length ? (
+        <g>
+          {measure.map((m, i) => (
+            <circle key={i} className={styles.calPoint} cx={m.x} cy={m.y} r={5 * sw} />
+          ))}
+          {measure.slice(1).map((b, i) => {
+            const a = measure[i]!;
+            return (
+              <line key={`m${i}`} className={styles.ghost} x1={a.x} y1={a.y} x2={b.x} y2={b.y} />
+            );
+          })}
+          {(() => {
+            // The live segment follows the pointer until two points are placed.
+            const last = measure[measure.length - 1]!;
+            const b = measure.length >= 2 ? last : cursor;
+            const a = measure.length >= 2 ? measure[measure.length - 2]! : last;
+            if (!b) return null;
+            return (
+              <g>
+                {measure.length < 2 ? (
+                  <line className={styles.ghost} x1={a.x} y1={a.y} x2={b.x} y2={b.y} />
+                ) : null}
+                <text
+                  className={styles.dimText}
+                  x={(a.x + b.x) / 2}
+                  y={(a.y + b.y) / 2 - fontMm * 0.6}
+                  fontSize={fontMm}
+                  textAnchor="middle"
+                >
+                  {measureText(a, b)}
+                </text>
+                {measure.length > 2 ? (
+                  <text
+                    className={styles.dimText}
+                    x={b.x}
+                    y={b.y + fontMm * 1.4}
+                    fontSize={fontMm}
+                    textAnchor="middle"
+                  >
+                    {`Total ${lenBoth(measureTotal(measure))}`}
+                  </text>
+                ) : null}
+              </g>
+            );
+          })()}
+        </g>
+      ) : null}
+      {tool === 'dimension' && dimPts.length ? (
+        <g>
+          {dimPts.map((m, i) => (
+            <circle key={i} className={styles.calPoint} cx={m.x} cy={m.y} r={5 * sw} />
+          ))}
+          {cursor
+            ? (() => {
+                const a = dimPts[0]!;
+                // Two points: the line follows the pointer sideways; one point (or a chain):
+                // the second end follows the pointer.
+                const b = dimPts.length >= 2 ? dimPts[1]! : cursor;
+                const offset = dimPts.length >= 2 ? offsetFor(a, b, cursor) : (chainOffset ?? 0);
+                const g = dimensionGeom(
+                  { nodes: [] },
+                  {
+                    id: 'preview',
+                    level_id: 'preview',
+                    kind: 'aligned',
+                    a: { type: 'point', x_mm: a.x, y_mm: a.y },
+                    b: { type: 'point', x_mm: b.x, y_mm: b.y },
+                    offset_mm: offset,
+                    layer_id: null,
+                  },
+                );
+                if (!g) return null;
                 return (
                   <g>
-                    <line className={styles.ghost} x1={a.x} y1={a.y} x2={b.x} y2={b.y} />
-                    {tool === 'measure' ? (
-                      <text
-                        className={styles.dimText}
-                        x={(a.x + b.x) / 2}
-                        y={(a.y + b.y) / 2 - fontMm * 0.6}
-                        fontSize={fontMm}
-                        textAnchor="middle"
-                      >
-                        {len(dist(a, b), units)}
-                      </text>
-                    ) : null}
+                    <line className={styles.ghost} x1={g.a.x} y1={g.a.y} x2={g.la.x} y2={g.la.y} />
+                    <line className={styles.ghost} x1={g.b.x} y1={g.b.y} x2={g.lb.x} y2={g.lb.y} />
+                    <line
+                      className={styles.ghost}
+                      x1={g.la.x}
+                      y1={g.la.y}
+                      x2={g.lb.x}
+                      y2={g.lb.y}
+                    />
+                    <text
+                      className={styles.dimText}
+                      x={(g.la.x + g.lb.x) / 2}
+                      y={(g.la.y + g.lb.y) / 2 - fontMm * 0.6}
+                      fontSize={fontMm}
+                      textAnchor="middle"
+                    >
+                      {len(g.value_mm, units)}
+                    </text>
                   </g>
                 );
               })()
             : null}
         </g>
       ) : null}
+      {draft && draft.type === 'update_dimension' && draft.patch.offset_mm !== undefined
+        ? (() => {
+            const d = plan.dimensions.find((x) => x.id === draft.id);
+            const g = d && dimensionGeom(plan, { ...d, offset_mm: draft.patch.offset_mm });
+            if (!g) return null;
+            return (
+              <line className={styles.ghost} x1={g.la.x} y1={g.la.y} x2={g.lb.x} y2={g.lb.y} />
+            );
+          })()
+        : null}
+      {pendingNote ? (
+        <circle className={styles.notePending} cx={pendingNote.x} cy={pendingNote.y} r={6 * sw} />
+      ) : null}
+      {draft && draft.type === 'update_annotation' && draft.patch.at
+        ? (() => {
+            const note = plan.annotations.find((x) => x.id === draft.id);
+            if (!note) return null;
+            return (
+              <text
+                className={styles.ghostText}
+                x={draft.patch.at.x_mm}
+                y={draft.patch.at.y_mm}
+                fontSize={fontMm}
+              >
+                {note.text}
+              </text>
+            );
+          })()
+        : null}
       {detected ? (
         <DetectedLines detected={detected} mmPerPx={levelUnderlay(plan)?.mm_per_px ?? 1} />
       ) : null}
-      {cursor && (tool === 'wall' || tool === 'room') ? (
+      {cursor &&
+      (tool === 'wall' || tool === 'room' || tool === 'measure' || tool === 'dimension') ? (
         <circle className={styles.snap} cx={cursor.x} cy={cursor.y} r={4 * sw} />
       ) : null}
     </>

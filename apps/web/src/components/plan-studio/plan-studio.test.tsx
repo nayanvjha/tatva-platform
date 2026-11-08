@@ -14,6 +14,10 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { PlanThumb } from './BriefWizard';
 import { area, len, safeFileName } from './format';
 import { Inspector } from './Inspector';
+import { SHORTCUTS } from './shortcuts';
+import { ShortcutSheet } from './ShortcutSheet';
+import { AnnotationLayer } from './canvas/AnnotationLayer';
+import { LayersPanel } from './LayersPanel';
 import {
   addVersion,
   deletePlan,
@@ -234,5 +238,63 @@ describe('multi-select inspector (DS-028)', () => {
     expect(walls).toContain('Outer wall');
     // One item keeps the PS-1 panel.
     expect(render(['w1'])).toContain('Length (moves the far end)');
+  });
+});
+
+describe('shortcut sheet (DS-029)', () => {
+  it('lists every shortcut in the registry, by group', () => {
+    const html = renderToStaticMarkup(<ShortcutSheet open onClose={() => {}} />);
+    for (const s of SHORTCUTS) expect(html).toContain(`data-shortcut="${s.id}"`);
+    for (const g of ['Tools', 'Edit', 'Selection', 'View']) expect(html).toContain(`>${g}</h3>`);
+    expect(html).toMatch(/(Ctrl|Cmd) \+ Shift \+ Z or (Ctrl|Cmd) \+ Y/);
+  });
+});
+
+describe('notes render as text (DS-029)', () => {
+  it('markup in a note is escaped, never parsed', () => {
+    const p = applyPlanCommand(createBlankPlan('Notes'), {
+      type: 'add_annotation',
+      text: '<script>alert(1)</script><img src=x onerror=alert(2)>',
+      at: { x_mm: 0, y_mm: 0 },
+    });
+    const html = renderToStaticMarkup(
+      <svg>
+        <AnnotationLayer
+          plan={p}
+          analysis={analysePlan(p)}
+          units="metric"
+          fontMm={200}
+          selectedDims={new Set()}
+          selectedNotes={new Set()}
+          roomSizes={{ all: false, rooms: {} }}
+        />
+      </svg>,
+    );
+    expect(html).toContain(
+      '&lt;script&gt;alert(1)&lt;/script&gt;&lt;img src=x onerror=alert(2)&gt;',
+    );
+    expect(html).not.toContain('<script');
+    expect(html).not.toContain('<img');
+  });
+});
+
+describe('layers panel (DS-029)', () => {
+  it('lists the eight layers with Shown and Unlocked toggle buttons', () => {
+    const html = renderToStaticMarkup(<LayersPanel plan={createBlankPlan('L')} run={() => {}} />);
+    for (const k of [
+      'walls',
+      'openings',
+      'rooms',
+      'furniture',
+      'stairs',
+      'annotations',
+      'dimensions',
+      'underlay',
+    ])
+      expect(html).toContain(`data-layer="${k}"`);
+    expect(html.match(/aria-pressed="true"/g)).toHaveLength(8);
+    expect(html).toContain('Shown');
+    expect(html).toContain('Unlocked');
+    expect(html).toContain('No furniture yet');
   });
 });

@@ -1138,3 +1138,209 @@
   fill: none;
   stroke: var(--tv-border-default);
 }
+
+/* ---------- DS-029: shortcut sheet ---------- */
+.sheetGroups {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  gap: var(--tv-space-16);
+}
+
+.sheetGroup {
+  min-width: 0;
+}
+
+.sheetKeys {
+  color: var(--tv-text-secondary);
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- DS-029: dimensions, notes and room sizes ---------- */
+.noHit,
+.noHit * {
+  pointer-events: none;
+}
+
+.dimLine {
+  stroke: var(--tv-text-secondary);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+  fill: none;
+}
+
+.dimExt {
+  stroke: var(--tv-text-secondary);
+  stroke-width: 0.5;
+  stroke-opacity: 0.7;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+
+.dimDetached {
+  stroke: var(--tv-color-warn);
+  stroke-dasharray: 5 4;
+}
+
+.dimSelected {
+  stroke: var(--tv-border-selected);
+  stroke-width: 2;
+}
+
+.dimValue {
+  fill: var(--tv-text-secondary);
+  font-family: var(--tv-font-family-text);
+  pointer-events: none;
+  paint-order: stroke;
+  stroke: var(--tv-surface-card);
+  stroke-width: 3;
+  vector-effect: non-scaling-stroke;
+}
+
+.dimValueDetached {
+  fill: var(--tv-color-warn);
+}
+
+.dimHit {
+  stroke: transparent;
+  stroke-width: 14;
+  vector-effect: non-scaling-stroke;
+  cursor: pointer;
+}
+
+.roomSize {
+  pointer-events: none;
+}
+
+.roomSizeLine {
+  stroke: var(--tv-text-tertiary);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+  fill: none;
+}
+
+.roomSizeText {
+  fill: var(--tv-text-tertiary);
+  font-family: var(--tv-font-family-text);
+}
+
+.note {
+  fill: var(--tv-text-primary);
+  font-family: var(--tv-font-family-text);
+  cursor: pointer;
+  pointer-events: bounding-box;
+}
+
+.noteSelected {
+  fill: var(--tv-border-selected);
+  text-decoration: underline;
+}
+
+.noteLeader {
+  stroke: var(--tv-text-secondary);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+
+.notePending {
+  fill: var(--tv-color-brand);
+  pointer-events: none;
+}
+
+.measurePanel {
+  display: grid;
+  gap: var(--tv-space-8);
+  padding: var(--tv-space-8) var(--tv-space-12);
+  border-radius: var(--tv-radius-field);
+  background: var(--tv-surface-card);
+  box-shadow: var(--tv-shadow-soft);
+  font-size: var(--tv-type-small-size);
+  pointer-events: auto;
+}
+
+.ghostText {
+  fill: var(--tv-color-brand);
+  fill-opacity: 0.6;
+  font-family: var(--tv-font-family-text);
+  pointer-events: none;
+}
+
+.noteField {
+  display: grid;
+  gap: var(--tv-space-8);
+  padding: var(--tv-space-12);
+  border-radius: var(--tv-radius-card);
+  background: var(--tv-surface-card);
+  box-shadow: var(--tv-shadow-soft);
+  font-size: var(--tv-type-small-size);
+}
+
+/* ---------- DS-029: layers panel ---------- */
+.layerList {
+  display: grid;
+  gap: var(--tv-space-8);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.layerRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tv-space-8);
+}
+
+.layerName {
+  display: grid;
+  flex: 1 1 8rem;
+  min-width: 0;
+}
+
+.layerToggle {
+  min-width: var(--tv-space-24);
+  min-height: var(--tv-space-24);
+}
+
+/* ---------- DS-029: context menu ---------- */
+.menu {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: var(--tv-z-overlay);
+  display: grid;
+  min-width: 14rem;
+  max-width: calc(100vw - 2rem);
+  margin: 0;
+  padding: var(--tv-space-4);
+  list-style: none;
+  border-radius: var(--tv-radius-card);
+  border: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+  background: var(--tv-surface-card);
+  box-shadow: var(--tv-shadow-soft);
+}
+
+.menuItem {
+  display: flex;
+  width: 100%;
+  min-height: var(--tv-space-32);
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--tv-space-16);
+  padding: var(--tv-space-4) var(--tv-space-8);
+  border: 0;
+  border-radius: var(--tv-radius-ctl);
+  background: transparent;
+  color: var(--tv-text-primary);
+  font: inherit;
+  font-size: var(--tv-type-small-size);
+  text-align: left;
+  cursor: pointer;
+}
+
+.menuItem:hover,
+.menuItem:focus-visible {
+  background: var(--tv-surface-selected);
+  outline: none;
+}

@@ -2,9 +2,17 @@
 
 import type { PlanScene } from '@tatva/contracts';
 import {
+  addToSelection,
   amendPlan,
   analysePlan,
+  hittable,
+  layerState,
+  lockedMessage,
+  SELECTION_LAYER,
+  selectionFromIds,
+  chainDimensionCommands,
   applyPlanCommand,
+  applyPlanCommands,
   currentStatus,
   deleteCommands,
   type DetectedWall,
@@ -45,15 +53,31 @@ import {
   Undo2,
   AppWindow,
   PenLine,
+  Keyboard,
+  MoveHorizontal,
+  StickyNote,
 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Canvas2D, type Tool } from './Canvas2D';
 import { ExportDialog } from './ExportDialog';
-import { len, STEP_LABEL, type Units } from './format';
+import { len, lenBoth, STEP_LABEL, type Units } from './format';
 import { Inspector } from './Inspector';
 import { LeftPanel, type LeftTab } from './LeftPanel';
 import { Modal } from './Modal';
-import { readFlag, SNAP_BACK_KEY, writeFlag } from './prefs';
+import { measureText, measureTotal } from './canvas/ActiveLayer';
+import type { Pt } from './canvas/hit';
+import {
+  readFlag,
+  readRoomSizes,
+  type RoomSizePrefs,
+  SNAP_BACK_KEY,
+  writeFlag,
+  writeRoomSizes,
+} from './prefs';
+import { formatKeys, isMac, matchShortcut, shortcut } from './shortcuts';
+import { ShortcutSheet } from './ShortcutSheet';
+import { type NoteDraft, NoteField } from './NoteField';
+import { ContextMenu, type MenuItem } from './ContextMenu';
 import { savePlan } from './store';
 import styles from './studio.module.css';
 import { findWalls } from './upload';
@@ -61,24 +85,24 @@ import { type Mode3D, View3D } from './View3D';
 
 type ViewMode = '2d' | Mode3D;
 
-const TOOLS: { id: Tool; label: string; key: string; icon: typeof Square; more?: string }[] = [
+/** The toolbar. Labels and keys come from the shortcut registry (DS-029, D-DS-080). */
+const TOOLS: { id: Tool; shortcut: string; icon: typeof Square; more?: string }[] = [
   {
     id: 'select',
-    label: 'Select',
-    key: 'V',
+    shortcut: 'tool.select',
     icon: MousePointer2,
-    // Shortcuts live in the tooltips until DS-029's shortcut sheet.
-    more: 'Shift-click adds or removes; drag across empty space to select an area (right to left also picks what it touches). Arrow keys nudge (Shift for ten steps), [ and ] rotate, Ctrl or Cmd + D duplicates, Delete removes, Esc clears.',
+    more: 'Shift-click adds or removes; drag across empty space to select an area (right to left also picks what it touches). Arrow keys nudge (Shift for ten steps), [ and ] rotate, Ctrl or Cmd + D duplicates, Delete removes, Esc clears. Press ? for every shortcut.',
   },
-  { id: 'wall', label: 'Wall', key: 'W', icon: PenLine },
-  { id: 'room', label: 'Room box', key: 'R', icon: Square },
-  { id: 'door', label: 'Door', key: 'D', icon: DoorOpen },
-  { id: 'window', label: 'Window', key: 'N', icon: AppWindow },
-  { id: 'measure', label: 'Measure', key: 'M', icon: Ruler },
+  { id: 'wall', shortcut: 'tool.wall', icon: PenLine },
+  { id: 'room', shortcut: 'tool.room', icon: Square },
+  { id: 'door', shortcut: 'tool.door', icon: DoorOpen },
+  { id: 'window', shortcut: 'tool.window', icon: AppWindow },
+  { id: 'measure', shortcut: 'tool.measure', icon: Ruler },
+  { id: 'dimension', shortcut: 'tool.dimension', icon: MoveHorizontal },
+  { id: 'note', shortcut: 'tool.note', icon: StickyNote },
   {
     id: 'pan',
-    label: 'Pan',
-    key: 'H',
+    shortcut: 'tool.pan',
     icon: Hand,
     more: 'In any tool, hold Space and drag, or drag with the middle button.',
   },
@@ -129,7 +153,24 @@ export function Editor({
   const [rightOpen, setRightOpen] = useState(false);
   const [unavailable, setUnavailable] = useState<{ title: string; body: string } | null>(null);
   const [warn, setWarn] = useState<string | null>(null);
+  const [sheetOpen, setSheetOpen] = useState(false);
+  // Shift+F10 or the Menu key: the canvas opens the menu at the selection (DS-029).
+  const [menuKey, setMenuKey] = useState(0);
   const [snapBack, setSnapBackState] = useState(() => readFlag(SNAP_BACK_KEY));
+  // DS-029: the measure tool's points, and automatic room sizes (on this device, D-DS-085).
+  const [measurePts, setMeasurePts] = useState<Pt[]>([]);
+  const [measureClearKey, setMeasureClearKey] = useState(0);
+  const [noteDraft, setNoteDraft] = useState<NoteDraft | null>(null);
+  const [menu, setMenu] = useState<{ x: number; y: number; at: Pt } | null>(null);
+  const inspectorId = useId();
+  const [roomSizes, setRoomSizesState] = useState<RoomSizePrefs>(() => readRoomSizes(planId));
+  const setRoomSizes = useCallback(
+    (next: RoomSizePrefs) => {
+      setRoomSizesState(next);
+      writeRoomSizes(planId, next);
+    },
+    [planId],
+  );
   const setSnapBack = useCallback((on: boolean) => {
     setSnapBackState(on);
     writeFlag(SNAP_BACK_KEY, on);
@@ -137,7 +178,12 @@ export function Editor({
 
   const analysis = useMemo(() => analysePlan(plan), [plan]);
   // After undo or a delete, the selection keeps only what still exists (DS-028).
-  const selection = useMemo(() => pruneSelection(plan, selectionState), [plan, selectionState]);
+  const selection = useMemo(() => {
+    const s = pruneSelection(plan, selectionState);
+    // DS-029: nothing on a hidden or locked layer stays selected.
+    const items = hittable(plan, s.items);
+    return items.length === s.items.length ? s : addToSelection(EMPTY_SELECTION, items);
+  }, [plan, selectionState]);
   const findings = useMemo(() => validatePlan(plan, analysis), [plan, analysis]);
   const ladder = useMemo(() => statusLadder(plan, findings, null), [plan, findings]);
   const status = currentStatus(ladder);
@@ -244,62 +290,72 @@ export function Editor({
     [plan, analysis, selection],
   );
 
-  // Keyboard shortcuts (not while typing).
+  // Keyboard shortcuts (not while typing), from the one registry (DS-029, `shortcuts.ts`).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const el = e.target instanceof Element ? e.target : null;
-      if (el?.closest('input, textarea, select, [contenteditable="true"], dialog')) return;
+      if (el?.closest('input, textarea, select, [contenteditable="true"], dialog, [role="menu"]'))
+        return;
       if (view !== '2d' && el?.tagName === 'CANVAS') return;
-      const mod = e.metaKey || e.ctrlKey;
       const has = selection.items.length > 0 && view === '2d';
-      if (mod && e.key.toLowerCase() === 'd' && has) {
-        e.preventDefault();
-        duplicateSelection();
-        return;
+      const s = matchShortcut(e, { selection: has });
+      if (!s) return;
+      switch (s.id) {
+        case 'selection.duplicate':
+          e.preventDefault();
+          duplicateSelection();
+          return;
+        case 'edit.undo':
+          e.preventDefault();
+          setHistory((h) => undoPlan(h));
+          return;
+        case 'edit.redo':
+          e.preventDefault();
+          setHistory((h) => redoPlan(h));
+          return;
+        case 'selection.delete':
+          e.preventDefault();
+          deleteSelection();
+          return;
+        case 'edit.escape':
+          // Clears the selection first; pressed again, it returns to the Select tool.
+          if (selection.items.length) setSelection(EMPTY_SELECTION);
+          else setTool('select');
+          return;
+        case 'selection.nudge':
+        case 'selection.nudge10': {
+          e.preventDefault();
+          const step = gridMm * (e.shiftKey ? 10 : 1);
+          const [dx, dy] =
+            e.key === 'ArrowLeft'
+              ? [-step, 0]
+              : e.key === 'ArrowRight'
+                ? [step, 0]
+                : e.key === 'ArrowUp'
+                  ? [0, -step]
+                  : [0, step];
+          nudge(dx, dy, e.repeat);
+          return;
+        }
+        case 'selection.rotateLeft':
+        case 'selection.rotateRight':
+          e.preventDefault();
+          rotateSelection(s.id === 'selection.rotateRight' ? 1 : -1);
+          return;
+        case 'view.shortcuts':
+          e.preventDefault();
+          setSheetOpen(true);
+          return;
+        case 'edit.menu':
+          if (view !== '2d') return;
+          e.preventDefault();
+          setMenuKey((k) => k + 1);
+          return;
+        default: {
+          const t = TOOLS.find((x) => x.shortcut === s.id);
+          if (t && view === '2d') setTool(t.id);
+        }
       }
-      if (mod && e.key.toLowerCase() === 'z') {
-        e.preventDefault();
-        setHistory((h) => (e.shiftKey ? redoPlan(h) : undoPlan(h)));
-        return;
-      }
-      if (mod && e.key.toLowerCase() === 'y') {
-        e.preventDefault();
-        setHistory((h) => redoPlan(h));
-        return;
-      }
-      if (mod) return;
-      if ((e.key === 'Delete' || e.key === 'Backspace') && has) {
-        e.preventDefault();
-        deleteSelection();
-        return;
-      }
-      if (e.key === 'Escape') {
-        // Clears the selection first; pressed again, it returns to the Select tool.
-        if (selection.items.length) setSelection(EMPTY_SELECTION);
-        else setTool('select');
-        return;
-      }
-      if (has && e.key.startsWith('Arrow')) {
-        e.preventDefault();
-        const step = gridMm * (e.shiftKey ? 10 : 1);
-        const [dx, dy] =
-          e.key === 'ArrowLeft'
-            ? [-step, 0]
-            : e.key === 'ArrowRight'
-              ? [step, 0]
-              : e.key === 'ArrowUp'
-                ? [0, -step]
-                : [0, step];
-        nudge(dx, dy, e.repeat);
-        return;
-      }
-      if (has && (e.key === '[' || e.key === ']')) {
-        e.preventDefault();
-        rotateSelection(e.key === ']' ? 1 : -1);
-        return;
-      }
-      const t = TOOLS.find((x) => x.key.toLowerCase() === e.key.toLowerCase());
-      if (t && view === '2d') setTool(t.id);
     };
     const onKeyUp = (e: KeyboardEvent) => {
       if (e.key.startsWith('Arrow')) nudgeHeld.current = false;
@@ -399,6 +455,202 @@ export function Editor({
       `${added} walls added as "found in your plan image". Confirm each in the inspector, or select and delete the wrong ones.`,
     );
     setLeftTab('checks');
+  };
+
+  /** The note tool picked a point: open the inline field, attached to what is under it. */
+  const startNote = useCallback(
+    (at: Pt, target: { kind: string; id: string } | null) => {
+      const name =
+        target?.kind === 'room'
+          ? (plan.rooms.find((r) => r.id === target.id)?.name ?? 'this room')
+          : target?.kind === 'wall'
+            ? 'this wall'
+            : target
+              ? 'this door or window'
+              : null;
+      setNoteDraft({
+        id: null,
+        at,
+        text: '',
+        size: 'medium',
+        rotation: 0,
+        target: target && name ? { id: target.id, name } : null,
+        attach: true,
+      });
+    },
+    [plan.rooms],
+  );
+  const editNote = useCallback(
+    (id: string) => {
+      const n = plan.annotations.find((x) => x.id === id);
+      if (!n) return;
+      setNoteDraft({
+        id,
+        at: { x: n.at.x_mm, y: n.at.y_mm },
+        text: n.text,
+        size: n.size,
+        rotation: n.rotation_deg === 90 ? 90 : 0,
+        target: null,
+        attach: n.target_id !== null,
+      });
+    },
+    [plan.annotations],
+  );
+  const saveNote = (d: NoteDraft) => {
+    if (d.id)
+      run({
+        type: 'update_annotation',
+        id: d.id,
+        patch: { text: d.text, size: d.size, rotation_deg: d.rotation },
+      });
+    else
+      run({
+        type: 'add_annotation',
+        text: d.text,
+        at: { x_mm: d.at.x, y_mm: d.at.y },
+        size: d.size,
+        rotation_deg: d.rotation,
+        target_id: d.target && d.attach ? d.target.id : null,
+      });
+    setNoteDraft(null);
+  };
+
+  /** The context menu's items for the selection (DS-029). Each runs the same action as its
+   * shortcut or inspector button; a refusal shows the engine's message in the toast. */
+  const menuItems = (at: Pt): MenuItem[] => {
+    const mac = isMac();
+    const hint = (id: string) => formatKeys(shortcut(id), mac);
+    const items = selection.items;
+    const primary = selection.primary !== null ? items[selection.primary] : undefined;
+    const shape = items.some((x) => x.kind === 'wall' || x.kind === 'room');
+    const out: MenuItem[] = [];
+    if (items.length) {
+      out.push({
+        id: 'delete',
+        label: 'Delete',
+        hint: hint('selection.delete'),
+        onSelect: deleteSelection,
+      });
+      if (shape) {
+        out.push(
+          {
+            id: 'duplicate',
+            label: 'Duplicate',
+            hint: hint('selection.duplicate'),
+            onSelect: duplicateSelection,
+          },
+          {
+            id: 'rotate-left',
+            label: 'Rotate left',
+            hint: hint('selection.rotateLeft'),
+            onSelect: () => rotateSelection(-1),
+          },
+          {
+            id: 'rotate-right',
+            label: 'Rotate right',
+            hint: hint('selection.rotateRight'),
+            onSelect: () => rotateSelection(1),
+          },
+        );
+      }
+    }
+    const wall = primary?.kind === 'wall' ? plan.walls.find((w) => w.id === primary.id) : undefined;
+    out.push({
+      id: 'add-dimension',
+      label: wall ? 'Add dimension to this wall' : 'Add dimension',
+      hint: hint('tool.dimension'),
+      onSelect: () => {
+        if (wall) {
+          run({
+            type: 'add_dimension',
+            a: { type: 'node', node_id: wall.a },
+            b: { type: 'node', node_id: wall.b },
+            offset_mm: Math.max(600, wall.thickness_mm * 3),
+          });
+        } else setTool('dimension');
+      },
+    });
+    out.push({
+      id: 'add-note',
+      label: 'Add note here',
+      hint: hint('tool.note'),
+      onSelect: () => {
+        const target =
+          primary &&
+          (primary.kind === 'room' || primary.kind === 'wall' || primary.kind === 'opening')
+            ? primary
+            : null;
+        const st = layerState(plan, 'annotations');
+        if (st.locked) setToast(lockedMessage(st.name));
+        else startNote(at, target);
+      },
+    });
+    const key = primary ? SELECTION_LAYER[primary.kind] : undefined;
+    if (primary && key) {
+      const st = layerState(plan, key);
+      out.push(
+        {
+          id: 'lock-layer',
+          label: `Lock the ${st.name.toLowerCase()} layer`,
+          onSelect: () => run({ type: 'set_layer', layer: key, locked: true }),
+        },
+        {
+          id: 'hide-layer',
+          label: `Hide the ${st.name.toLowerCase()} layer`,
+          onSelect: () => run({ type: 'set_layer', layer: key, visible: false }),
+        },
+        {
+          id: 'properties',
+          label: 'Properties',
+          onSelect: () => {
+            setRightOpen(true);
+            requestAnimationFrame(() => document.getElementById(inspectorId)?.focus());
+          },
+        },
+        {
+          id: 'select-kind',
+          label: 'Select all of this kind',
+          onSelect: () => {
+            const ids: string[] =
+              primary.kind === 'wall' || primary.kind === 'node'
+                ? plan.walls.map((x) => x.id)
+                : primary.kind === 'room'
+                  ? plan.rooms.map((x) => x.id)
+                  : primary.kind === 'opening'
+                    ? plan.openings.map((x) => x.id)
+                    : primary.kind === 'annotation'
+                      ? plan.annotations.map((x) => x.id)
+                      : plan.dimensions.map((x) => x.id);
+            setSelection(selectionFromIds(plan, ids));
+          },
+        },
+      );
+    }
+    out.push({
+      id: 'shortcuts',
+      label: 'Keyboard shortcuts',
+      hint: hint('view.shortcuts'),
+      onSelect: () => setSheetOpen(true),
+    });
+    return out;
+  };
+
+  /** "Keep as dimension": the measured path becomes stored dimensions, one undo step. */
+  const keepMeasure = () => {
+    const cmds = chainDimensionCommands(plan, measurePts, 0);
+    if (!cmds.length) return;
+    try {
+      const after = applyPlanCommands(plan, cmds);
+      setHistory((h) => pushPlan(h, after));
+      setMeasureClearKey((k) => k + 1);
+      setToast(
+        cmds.length === 1
+          ? 'Kept as a dimension. Undo takes it back.'
+          : `Kept as ${cmds.length} dimensions. Undo takes them back.`,
+      );
+    } catch (e) {
+      setToast(e instanceof PlanCommandError ? e.message : 'That change could not be made.');
+    }
   };
 
   const view2d = view === '2d';
@@ -503,6 +755,14 @@ export function Editor({
             ft
           </button>
         </span>
+        <button
+          type="button"
+          className={styles.btn}
+          onClick={() => setSheetOpen(true)}
+          title="Keyboard shortcuts (?)"
+        >
+          <Keyboard size={16} aria-hidden="true" /> Shortcuts
+        </button>
         {unavailableButton(
           'Render',
           'AI render is not connected',
@@ -592,6 +852,14 @@ export function Editor({
               onHint={setHint}
               onWarn={setWarn}
               onToast={setToast}
+              menuKey={menuKey}
+              roomSizes={roomSizes}
+              onMeasure={setMeasurePts}
+              measureClearKey={measureClearKey}
+              onNoteAt={startNote}
+              onEditNote={editNote}
+              pendingNote={noteDraft && !noteDraft.id ? noteDraft.at : null}
+              onContextMenu={(m) => setMenu({ x: m.clientX, y: m.clientY, at: m.at })}
             />
           ) : (
             <View3D plan={plan} mode={view} />
@@ -601,6 +869,35 @@ export function Editor({
               <p className={styles.hint}>Start here: click to place the first corner of a wall.</p>
             ) : null}
             {hint && view2d ? <p className={styles.hint}>{hint}</p> : null}
+            {view2d && noteDraft ? (
+              <NoteField
+                key={`${noteDraft.id ?? 'new'}-${noteDraft.at.x}-${noteDraft.at.y}`}
+                draft={noteDraft}
+                onSave={saveNote}
+                onCancel={() => setNoteDraft(null)}
+              />
+            ) : null}
+            {view2d && tool === 'measure' && measurePts.length >= 2 ? (
+              <div className={styles.measurePanel} role="status" aria-label="Measurement">
+                <span>
+                  {measureText(
+                    measurePts[measurePts.length - 2]!,
+                    measurePts[measurePts.length - 1]!,
+                  )}
+                </span>
+                {measurePts.length > 2 ? (
+                  <strong>{`Total ${lenBoth(measureTotal(measurePts))}`}</strong>
+                ) : null}
+                <div className={styles.row}>
+                  <button type="button" className={styles.btn} onClick={keepMeasure}>
+                    Keep as dimension
+                  </button>
+                  <span className={styles.caption}>
+                    Nothing in the plan changes until you press it.
+                  </span>
+                </div>
+              </div>
+            ) : null}
             {warn && view2d ? (
               <p className={styles.warnLine} role="status">
                 <TriangleAlert size={16} aria-hidden="true" className={styles.warnIcon} />
@@ -660,6 +957,8 @@ export function Editor({
         </main>
 
         <aside
+          id={inspectorId}
+          tabIndex={-1}
           className={`${styles.right} ${rightOpen ? '' : styles.drawerClosed}`}
           aria-label="Inspector"
         >
@@ -676,26 +975,32 @@ export function Editor({
             onDelete={deleteSelection}
             snapBack={snapBack}
             onSnapBack={setSnapBack}
+            roomSizes={roomSizes}
+            onRoomSizes={setRoomSizes}
           />
         </aside>
       </div>
 
       <footer className={styles.bottombar} role="toolbar" aria-label="Drawing tools">
-        {TOOLS.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            className={`${styles.tool} ${tool === t.id && view2d ? styles.toolActive : ''}`}
-            aria-pressed={tool === t.id}
-            disabled={!view2d}
-            onClick={() => setTool(t.id)}
-            title={`${t.label} (${t.key})${t.more ? `. ${t.more}` : ''}`}
-          >
-            <t.icon size={18} aria-hidden="true" />
-            {t.label}
-            <span className={styles.kbd}>{t.key}</span>
-          </button>
-        ))}
+        {TOOLS.map((t) => {
+          const s = shortcut(t.shortcut);
+          const key = s.keys[0]!;
+          return (
+            <button
+              key={t.id}
+              type="button"
+              className={`${styles.tool} ${tool === t.id && view2d ? styles.toolActive : ''}`}
+              aria-pressed={tool === t.id}
+              disabled={!view2d}
+              onClick={() => setTool(t.id)}
+              title={`${s.label} (${key})${t.more ? `. ${t.more}` : ''}`}
+            >
+              <t.icon size={18} aria-hidden="true" />
+              {s.label}
+              <span className={styles.kbd}>{key}</span>
+            </button>
+          );
+        })}
         {underlay ? (
           <>
             <span className={styles.divider} />
@@ -760,6 +1065,20 @@ export function Editor({
         </span>
       </footer>
 
+      <ShortcutSheet open={sheetOpen} onClose={() => setSheetOpen(false)} />
+      {menu && view2d ? (
+        <ContextMenu
+          x={menu.x}
+          y={menu.y}
+          label={
+            selection.items.length
+              ? `Actions for ${selectionSummary(plan, selection)}`
+              : 'Plan actions'
+          }
+          items={menuItems(menu.at)}
+          onClose={() => setMenu(null)}
+        />
+      ) : null}
       <ExportDialog
         open={exportOpen}
         onClose={() => setExportOpen(false)}

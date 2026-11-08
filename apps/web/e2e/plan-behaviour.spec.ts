@@ -219,3 +219,87 @@ test.describe('Plan selection and direct manipulation (DS-028)', () => {
     expect(await box()).not.toBe(before);
   });
 });
+
+// DS-029 in a real browser: a dimension chain, a note, the measure tool's Keep as dimension, the
+// layers panel (hide and lock), the context menu by keyboard and the shortcut sheet; then a
+// reload, and everything is back. Written for a person or CI to run; not run by DS-029 (the
+// laptop was busy with another worktree's full check). Same switch as above:
+//   PLAN_STUDIO_E2E=on PLAN_BEHAVIOUR=1 pnpm --filter @tatva/web exec playwright test --project=plan-behaviour
+// The jsdom version runs on every check (src/components/plan-studio/canvas/annotate.test.tsx).
+test.describe('Dimensions, notes, layers and shortcuts (DS-029)', () => {
+  test.skip(!process.env.PLAN_BEHAVIOUR, 'set PLAN_BEHAVIOUR=1 (and PLAN_STUDIO_E2E=on) to run');
+
+  test('a dimension chain, a note and layer states survive a reload', async ({ page }) => {
+    await page.goto(`${BASE}/studio/plan?fixture=blank`, { waitUntil: 'load' });
+    await expect(page.getByText('Test plan', { exact: true })).toBeVisible();
+    // One 4 by 3 m room.
+    await page.keyboard.press('r');
+    await drag(page, [0, 0], [4_000, 3_000]);
+
+    // A chain of three dimensions along the bottom: Shift on the placing clicks.
+    await page.keyboard.press('l');
+    await click(page, 0, 3_000);
+    await page.waitForTimeout(400);
+    await click(page, 1_000, 3_000);
+    await page.waitForTimeout(400);
+    await page.keyboard.down('Shift');
+    await click(page, 500, 3_600);
+    await page.waitForTimeout(400);
+    await click(page, 2_500, 3_000);
+    await page.keyboard.up('Shift');
+    await page.waitForTimeout(400);
+    await click(page, 4_000, 3_000);
+    let p = await stored(page);
+    expect(p.dimensions.map((d) => d.offset_mm)).toEqual([600, 600, 600]);
+
+    // A note attached to the room: T, click, type, Enter.
+    await page.keyboard.press('t');
+    await click(page, 2_000, 1_500);
+    await expect(page.getByText('Attach to Room 1 (moves with it)')).toBeVisible();
+    await page.keyboard.type('<b>Check the beam</b>');
+    await page.keyboard.press('Enter');
+    await expect(page.locator('text[data-kind="annotation"]')).toHaveText('<b>Check the beam</b>');
+
+    // Measure two points and keep it as a dimension.
+    await page.keyboard.press('m');
+    await click(page, 0, 0);
+    await page.waitForTimeout(400);
+    await click(page, 4_000, 0);
+    await expect(page.getByText('4,000 mm (13 ft 1 in) at 0°').first()).toBeVisible();
+    await page.getByRole('button', { name: 'Keep as dimension' }).click();
+
+    // Hide the rooms layer and lock the walls layer.
+    await page.getByRole('tab', { name: 'Layers' }).click();
+    await page.locator('li[data-layer="rooms"] button').first().click();
+    await page.locator('li[data-layer="walls"] button').nth(1).click();
+    await expect(page.locator('polygon[data-kind="room"]')).toHaveCount(0);
+    await expect(page.locator('li[data-layer="walls"] button').nth(1)).toHaveText(/Locked/);
+
+    // The context menu by keyboard on the note, and the shortcut sheet.
+    await page.keyboard.press('v');
+    await page.locator('text[data-kind="annotation"]').click();
+    await page.keyboard.press('Shift+F10');
+    const menu = page.getByRole('menu');
+    await expect(menu).toBeVisible();
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Escape');
+    await expect(menu).toHaveCount(0);
+    await page.keyboard.press('?');
+    await expect(page.getByRole('dialog', { name: 'Keyboard shortcuts' })).toBeVisible();
+    await page.keyboard.press('Escape');
+
+    // Reload: dimensions, notes and layer states are back exactly.
+    p = await stored(page);
+    expect(p.dimensions).toHaveLength(4);
+    expect(p.annotations).toHaveLength(1);
+    // The fixture page always starts a fresh plan, so reopen the stored one from the plan list.
+    await page.goto(`${BASE}/studio/plan`, { waitUntil: 'load' });
+    await page.getByText('Test plan, blank').first().click();
+    await expect(page.locator('svg[role="application"]')).toBeVisible();
+    const after = await stored(page);
+    expect(after.dimensions).toEqual(p.dimensions);
+    expect(after.annotations).toEqual(p.annotations);
+    expect(after.layers).toEqual(p.layers);
+    await expect(page.locator('polygon[data-kind="room"]')).toHaveCount(0);
+  });
+});

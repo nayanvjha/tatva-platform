@@ -120,3 +120,43 @@ export function wallAt(
   }
   return best;
 }
+
+/** Extra reach for the wall look-up so a face half a thick wall (up to 1,000 mm) away is found. */
+const FACE_REACH_MM = 500;
+
+/**
+ * Snapping for the measure and dimension tools (DS-029): a corner first, then the nearest wall
+ * face or centre line within reach, then the grid. Alt or snapping off gives the raw point.
+ */
+export function snapMeasurePoint(
+  look: Lookups,
+  p: Pt,
+  alt: boolean,
+  { snapOn, tol, gridMm }: SnapOptions,
+): { p: Pt; label: string | null } {
+  if (!snapOn || alt) return { p: { x: Math.round(p.x), y: Math.round(p.y) }, label: null };
+  const node = look.nearestNode(p, tol);
+  if (node) return { p: { x: node.x_mm, y: node.y_mm }, label: 'corner' };
+  let best: { d: number; q: Pt; label: string } | null = null;
+  for (const w of look.wallsNear(p, tol + FACE_REACH_MM)) {
+    const { t, off } = projectOnWall(w, p);
+    if (t < 0 || t > w.length_mm) continue;
+    const half = w.wall.thickness_mm / 2;
+    const n = { x: -w.dir.y, y: w.dir.x };
+    const on = pointAt(w, t);
+    for (const [target, label] of [
+      [0, 'centre line'],
+      [half, 'wall face'],
+      [-half, 'wall face'],
+    ] as const) {
+      const d = Math.abs(off - target);
+      if (d <= tol && (!best || d < best.d))
+        best = { d, q: { x: on.x + n.x * target, y: on.y + n.y * target }, label };
+    }
+  }
+  if (best) return { p: { x: Math.round(best.q.x), y: Math.round(best.q.y) }, label: best.label };
+  return {
+    p: { x: Math.round(p.x / gridMm) * gridMm, y: Math.round(p.y / gridMm) * gridMm },
+    label: null,
+  };
+}

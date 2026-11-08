@@ -21,7 +21,12 @@ import {
   stateOfSource,
   UNSCALED_CHECKED_NOTE,
   EMPTY_SELECTION,
+  dimensionGeom,
+  layerState,
+  NOTE_TEXT_MAX,
+  lockedMessage,
 } from '@tatva/design';
+import type { RoomSizePrefs } from './prefs';
 import { useState } from 'react';
 import { area, len, lenBoth, SOURCE_HELP, SOURCE_LABEL, type Units } from './format';
 import styles from './studio.module.css';
@@ -118,6 +123,8 @@ export function Inspector({
   onDelete = () => {},
   snapBack = false,
   onSnapBack = () => {},
+  roomSizes = { all: false, rooms: {} },
+  onRoomSizes = () => {},
 }: {
   plan: PlanScene;
   analysis: PlanAnalysis;
@@ -133,6 +140,9 @@ export function Inspector({
   /** "Undo moves that cut off a room", kept on this device. */
   snapBack?: boolean;
   onSnapBack?: (on: boolean) => void;
+  /** Automatic room sizes, on this device (DS-029). */
+  roomSizes?: RoomSizePrefs;
+  onRoomSizes?: (next: RoomSizePrefs) => void;
 }) {
   // Single-item panels are PS-1's; two or more items get the summary panel (DS-028).
   const selection = singleItem(set);
@@ -237,6 +247,23 @@ export function Inspector({
             ? 'Drag the room, or use the arrow keys (Shift for ten steps), to move it; neighbours give or take.'
             : 'Drag works for rectangular rooms for now.'}
         </p>
+        {g.polygon ? (
+          <label className={styles.row}>
+            <input
+              type="checkbox"
+              checked={roomSizes.rooms[room.id] ?? roomSizes.all}
+              onChange={(e) =>
+                onRoomSizes({
+                  ...roomSizes,
+                  rooms: { ...roomSizes.rooms, [room.id]: e.target.checked },
+                })
+              }
+            />
+            <span>
+              {g.rectangle ? 'Show inside width and depth' : 'Show overall width and depth'}
+            </span>
+          </label>
+        ) : null}
         <SelectionActions onRotate={onRotate} onDuplicate={onDuplicate} />
         <h3 className={styles.h3}>Checks</h3>
         {findingList(room.id)}
@@ -479,6 +506,146 @@ export function Inspector({
     );
   }
 
+  if (selection?.kind === 'annotation') {
+    const n = plan.annotations.find((x) => x.id === selection.id);
+    if (!n) return <p className={styles.muted}>That note is gone.</p>;
+    const lock = layerState(plan, 'annotations');
+    const patch = (p: Extract<PlanCommand, { type: 'update_annotation' }>['patch']) =>
+      run({ type: 'update_annotation', id: n.id, patch: p });
+    const targetName = n.target_id
+      ? (plan.rooms.find((r) => r.id === n.target_id)?.name ??
+        (plan.walls.some((w) => w.id === n.target_id) ? 'a wall' : 'a door or window'))
+      : null;
+    return (
+      <div className={styles.panel}>
+        <h2 className={styles.h2}>Note</h2>
+        {lock.locked ? <p className={styles.caption}>{lockedMessage(lock.name)}</p> : null}
+        <label className={styles.field}>
+          <span>Text</span>
+          <input
+            className={styles.input}
+            defaultValue={n.text}
+            key={n.id + n.text}
+            maxLength={NOTE_TEXT_MAX}
+            onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
+            onBlur={(e) =>
+              e.target.value.trim() && e.target.value !== n.text && patch({ text: e.target.value })
+            }
+          />
+          <span className={styles.caption}>{`Plain text, up to ${NOTE_TEXT_MAX} characters.`}</span>
+        </label>
+        <div className={styles.grid2}>
+          <label className={styles.field}>
+            <span>Size</span>
+            <select
+              className={styles.select}
+              value={n.size}
+              onChange={(e) => patch({ size: e.target.value as typeof n.size })}
+            >
+              <option value="small">Small</option>
+              <option value="medium">Medium</option>
+              <option value="large">Large</option>
+            </select>
+          </label>
+          <label className={styles.field}>
+            <span>Turn</span>
+            <select
+              className={styles.select}
+              value={n.rotation_deg === 90 ? 90 : 0}
+              onChange={(e) => patch({ rotation_deg: Number(e.target.value) })}
+            >
+              <option value={0}>Level</option>
+              <option value={90}>Upright (90°)</option>
+            </select>
+          </label>
+        </div>
+        {targetName ? (
+          <>
+            <p className={styles.caption}>{`Attached to ${targetName}: it moves with it.`}</p>
+            <button type="button" className={styles.btn} onClick={() => patch({ target_id: null })}>
+              Detach
+            </button>
+          </>
+        ) : (
+          <p className={styles.caption}>
+            A free note. To attach one, add it with the Note tool on a room or wall.
+          </p>
+        )}
+        <p className={styles.caption}>Drag the note to move it; double-click to edit its text.</p>
+        <button
+          type="button"
+          className={styles.btnGhost}
+          onClick={() => {
+            run({ type: 'remove_annotation', id: n.id });
+            onSelect(null);
+          }}
+        >
+          Delete
+        </button>
+      </div>
+    );
+  }
+
+  if (selection?.kind === 'dimension') {
+    const d = plan.dimensions.find((x) => x.id === selection.id);
+    const g = d && dimensionGeom(plan, d);
+    if (!d || !g) return <p className={styles.muted}>That dimension is gone.</p>;
+    const lock = layerState(plan, 'dimensions');
+    const ends = [g.attached.a, g.attached.b].filter(Boolean).length;
+    return (
+      <div className={styles.panel}>
+        <h2 className={styles.h2}>Dimension</h2>
+        <p className={styles.num}>{lenBoth(g.value_mm)}</p>
+        <p className={styles.caption}>
+          {ends === 2
+            ? 'Both ends follow corners: when they move, this dimension follows and shows the new length.'
+            : ends === 1
+              ? 'One end is not attached to a corner (dashed): it stays where it is when the plan changes.'
+              : 'Neither end is attached to a corner (dashed): it measures two fixed points.'}
+        </p>
+        <p className={styles.caption}>
+          The number is worked out from the plan. Typing a size here never moves a wall: change the
+          wall in its own panel.
+        </p>
+        {lock.locked ? <p className={styles.caption}>{lockedMessage(lock.name)}</p> : null}
+        <LengthField
+          label="Distance of the line from what it measures"
+          mm={Math.abs(d.offset_mm)}
+          min={0}
+          onCommit={(v) =>
+            run({
+              type: 'update_dimension',
+              id: d.id,
+              patch: { offset_mm: Math.min(20_000, v) * (d.offset_mm < 0 ? -1 : 1) },
+            })
+          }
+        />
+        <div className={styles.row}>
+          <button
+            type="button"
+            className={styles.btn}
+            onClick={() =>
+              run({ type: 'update_dimension', id: d.id, patch: { offset_mm: -d.offset_mm } })
+            }
+          >
+            Other side
+          </button>
+          <button
+            type="button"
+            className={styles.btnGhost}
+            onClick={() => {
+              run({ type: 'remove_dimension', id: d.id });
+              onSelect(null);
+            }}
+          >
+            Delete
+          </button>
+        </div>
+        <p className={styles.caption}>Drag the line to move it nearer or further.</p>
+      </div>
+    );
+  }
+
   // Nothing selected: the plan.
   return (
     <div className={styles.panel}>
@@ -594,6 +761,19 @@ export function Inspector({
           </label>
         </>
       ) : null}
+      <h3 className={styles.h3}>Room sizes</h3>
+      <label className={styles.row}>
+        <input
+          type="checkbox"
+          checked={roomSizes.all}
+          onChange={(e) => onRoomSizes({ all: e.target.checked, rooms: {} })}
+        />
+        <span>Show the width and depth of every room</span>
+      </label>
+      <p className={styles.caption}>
+        Inside sizes between wall faces; rooms that are not rectangles show their overall sizes.
+        Drawn from the walls, so they always match. Kept on this device, not in the plan.
+      </p>
       <h3 className={styles.h3}>Editing</h3>
       <label className={styles.row}>
         <input type="checkbox" checked={snapBack} onChange={(e) => onSnapBack(e.target.checked)} />

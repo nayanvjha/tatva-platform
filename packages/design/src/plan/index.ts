@@ -15,3 +15,5 @@ export * from './errors';
 export * from './manipulate';
 export * from './selection';
 export * from './guides';
+export * from './dimensions';
+export * from './layers';

@@ -22,3 +22,35 @@ export function writeFlag(key: string, on: boolean): void {
     /* storage blocked: the preference lasts for this visit only */
   }
 }
+
+/** DS-029: automatic room sizes, per plan, on this device (`plan-2` has no field for the switch,
+ * D-DS-085). */
+export const roomSizesKey = (planId: string) => `tatva.plans.room-sizes.v1.${planId}`;
+
+export interface RoomSizePrefs {
+  all: boolean;
+  rooms: Record<string, boolean>;
+}
+
+export function readRoomSizes(planId: string): RoomSizePrefs {
+  try {
+    if (typeof window === 'undefined') return { all: false, rooms: {} };
+    const raw = window.localStorage.getItem(roomSizesKey(planId));
+    const v = raw ? (JSON.parse(raw) as Partial<RoomSizePrefs>) : null;
+    const rooms: Record<string, boolean> = {};
+    if (v?.rooms && typeof v.rooms === 'object')
+      for (const [k, on] of Object.entries(v.rooms)) if (typeof on === 'boolean') rooms[k] = on;
+    return { all: v?.all === true, rooms };
+  } catch {
+    return { all: false, rooms: {} };
+  }
+}
+
+export function writeRoomSizes(planId: string, prefs: RoomSizePrefs): void {
+  try {
+    if (typeof window === 'undefined') return;
+    window.localStorage.setItem(roomSizesKey(planId), JSON.stringify(prefs));
+  } catch {
+    /* storage blocked: the choice lasts for this visit only */
+  }
+}

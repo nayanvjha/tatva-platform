@@ -94,3 +94,22 @@ The render-cost script gained two scenarios, `drag_group` (two walls selected, o
 | drag a room | not measured | 18.26 (28.01, 18.26, 10.50) |
 
 The first live check of a drag runs on the next frame; at 400 walls it takes far over the 8 ms budget, so the rest of that drag checks on a 120 ms pause (D-DS-042). That first check falls inside the script's 10 warm-up events, so it is not in these numbers.
+
+## Dimensions, notes, layers and shortcuts (DS-029)
+
+Decisions D-DS-080 to D-DS-088. Engine: `packages/design/src/plan/dimensions.ts` (dimension and note commands, `dimensionGeom`, `carryAttachedNotes`, `roomSizeLines`) and `layers.ts` (`set_layer`, `hitLayers`, lock enforcement in `applyPlanCommand`). Web: `canvas/AnnotationLayer.tsx` draws dimensions, notes and room sizes in the static layer (no re-render on pointer moves); `LayersPanel.tsx`, `NoteField.tsx`, `ContextMenu.tsx`, `ShortcutSheet.tsx`, `shortcuts.ts`. Everything is stored in DS-006's `plan-2` fields (`dimensions`, `annotations`, `layers`); nothing was added to the model.
+
+| To do this | How |
+|---|---|
+| Measure | M, click two points: length in mm and feet and inches, and the angle from horizontal. Shift-click adds points and shows a running total. Nothing changes until "Keep as dimension" (one undo step). |
+| Add a dimension | L, click two points (they snap to corners, wall faces, centre lines or the grid), then a third to place the line. Ends on corners follow them; ends elsewhere are dashed ("not attached"). |
+| Chain dimensions | Hold Shift on the placing click; each next click adds a dimension on the same line. Esc ends. |
+| Move a dimension line | Select tool: drag the line, or type its distance and press Other side in the inspector. |
+| Show room sizes | Plan panel: "Show the width and depth of every room"; room panel: per room. Kept on this device (D-DS-085). |
+| Add a note | T, click; on a room or wall it is attached and moves with it. Type, Enter saves, Esc cancels. Size and turn in the field or the inspector. |
+| Edit or move a note | Double-click to edit; drag to move; Detach and Delete in the inspector. |
+| Show, hide, lock layers | The Layers tab: Shown or Hidden, Locked or Unlocked for each of the eight layers; each is one undo step and saved with the plan. |
+| Context menu | Right-click, or Shift+F10 or the Menu key on the selection; arrow keys, Home, End, Enter, Esc. |
+| All shortcuts | ? or the Shortcuts button in the top bar. |
+
+Exports (PDF, DXF, PNG, SVG) do not draw dimensions or notes yet (D-DS-087, follow-up DS-062 and DS-063). Tests: `dimensions.test.ts` and `layers.test.ts` (engine), `canvas/annotate.test.tsx` (each tool through the real editor in jsdom, save and reload), `shortcuts.test.ts`, `plan-studio.test.tsx`, `apps/api/test/plans.e2e.test.ts` case 15, and the browser steps in `e2e/plan-behaviour.spec.ts` (DS-029 block). The DS-027 behaviour script still gives byte-identical plan JSON.
