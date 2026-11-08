@@ -120,6 +120,8 @@ Added 8 Nov 2026 by DS-042 (`TATVA-DOCS/32-AI-DESIGN-STUDIO/IMPLEMENTATION-PROMP
 
 Shared for all four: the gateway preflight order (`features.ai`, switch, kill switch, paused list, route and adapter, consent), PII strip before storage and before the call, `injection_suspected` from the shared `INJECTION_RE`, dedupe for 10 minutes (only a finished run replays), the quota and the monthly envelope, one `ai_runs` row with tokens, cost from `estimate()` (zero on the fake, basis "fake adapter: no provider price"), latency and `data_left_india` (false for region `local`). Training on member inputs stays refused. Real adapters are not wired (P2.5 and P2.6 not built; OD-02 and OD-03 open).
 
+Evaluation (DS-043, D-DS-220 to D-DS-229): `plan_brief` and `plan_edit` must pass the frozen sets `apps/api/test/ai/eval/plan-brief-v1.json` (113 briefs), `plan-edit-v1.json` (164 edits) and `plan-injection-v1.json` (40 injection cases) before switch-on; metrics, the CI bar, the grammar baseline and how to request a real run are in [`plan-eval.md`](plan-eval.md). `plan_explain` gets its citation set in DS-046 and `plan_render` its evaluation in DS-048.
+
 ## Open
 
 - MVP-D-003, OD-03, OD-08, OD-09, MVP-D-043 and counsel's notice text (MVP-D-032) fill the pending fields.
