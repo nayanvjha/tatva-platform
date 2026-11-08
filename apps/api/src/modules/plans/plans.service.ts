@@ -7,6 +7,8 @@ import {
   type PlanSite,
   type PlanDetail,
   type PlanFinding,
+  type PlanBoq,
+  type PlanBoqQuery,
   type PlanList,
   PlanScene,
   PlanSceneAny,
@@ -15,12 +17,14 @@ import {
   type SavePlan,
 } from '@tatva/contracts';
 import {
+  boqCsv,
   currentStatus,
   generatePlans,
   generatePlansOnSite,
   generatePlansV2,
   type LadderStep,
   normalisePlanProvenance,
+  planBoq,
   statusLadder,
   upgradePlan,
   validatePlan,
@@ -165,6 +169,65 @@ export class PlansService {
   async get(actor: UserActor, id: string): Promise<PlanDetail> {
     await this.assertOn();
     return this.toDetail(await this.owned(this.db, actor.userId, id));
+  }
+
+  /**
+   * DS-056: the bill of quantities of a stored version (the current one, or `?version=n`), worked
+   * out here from the stored scene; nothing a client computed is used, and nothing is stored.
+   * Quantities only, no rates (D-AID-09). `generated_at` is the version's save time, so the same
+   * version always gives the same JSON and CSV bytes. Owner predicate as every plan read: another
+   * member's plan, a deleted plan or a missing version is 404.
+   * TODO(DS-059): widen the predicate to shared roles when plan sharing lands.
+   */
+  async boq(
+    actor: UserActor,
+    id: string,
+    query: PlanBoqQuery,
+  ): Promise<{ boq: PlanBoq; filename: string }> {
+    await this.assertOn();
+    const rows = (await this.db.execute(sql`
+      SELECT p.id, p.title, v.version, v.scene, v.created_at
+        FROM home_plans p
+        JOIN home_plan_versions v
+          ON v.plan_id = p.id AND v.version = COALESCE(${query.version ?? null}::int, p.current_version)
+       WHERE p.id = ${id} AND p.owner_user_id = ${actor.userId} AND p.deleted_at IS NULL`)) as unknown as {
+      id: string;
+      title: string;
+      version: number;
+      scene: unknown;
+      created_at: string | Date;
+    }[];
+    const row = rows[0];
+    if (!row) throw new ApiError('NOT_FOUND');
+    const scene = PlansService.readStored(row.id, row.scene);
+    const boq = planBoq(scene, {
+      generated_at: iso(row.created_at),
+      plan_id: row.id,
+      version: row.version,
+      ...(query.units ? { units: query.units } : {}),
+    });
+    return { boq, filename: PlansService.boqFilename(row.title, row.version) };
+  }
+
+  /** DS-056: the CSV text of `boq` (UTF-8, RFC 4180, formula cells written as text). */
+  async boqCsv(
+    actor: UserActor,
+    id: string,
+    query: PlanBoqQuery,
+  ): Promise<{ csv: string; filename: string }> {
+    const { boq, filename } = await this.boq(actor, id, query);
+    return { csv: boqCsv(boq), filename };
+  }
+
+  /** `<safe-title>-v<version>-boq.csv`: only A-Z, a-z, 0-9, `-` and `_` from the title, at most
+   * 60 characters, so no path character or quote can reach the header. */
+  static boqFilename(title: string, version: number): string {
+    const safe =
+      title
+        .replace(/\s+/g, '-')
+        .replace(/[^A-Za-z0-9_-]/g, '')
+        .slice(0, 60) || 'plan';
+    return `${safe}-v${version}-boq.csv`;
   }
 
   async create(actor: UserActor, body: CreatePlan): Promise<PlanDetail> {
