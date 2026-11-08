@@ -90,16 +90,23 @@ export function doorNeed(a: AccessRoom, b: AccessRoom | null, elders: boolean): 
   return (habitable ? DOOR_WIDTH.habitable : DOOR_WIDTH.wet) + 200 + (elders ? 100 : 0);
 }
 
+/**
+ * `entryId` (DS-021): the room the floor is entered from when it is not a main door (an upper
+ * floor is entered from its stair hall); absent, the foyer or living room on the entrance side.
+ */
 export function planAccess(
   rooms: readonly AccessRoom[],
   touch: (a: string, b: string) => number,
   entrance: (a: string) => number,
   elders: boolean,
+  entryId?: string,
 ): AccessPlan {
   const byId = new Map(rooms.map((r) => [r.id, r]));
   const entry =
-    rooms.find((r) => r.key === 'foyer' && entrance(r.id) >= doorNeed(r, null, elders)) ??
-    rooms.find((r) => r.key === 'living' && entrance(r.id) >= doorNeed(r, null, elders));
+    entryId !== undefined
+      ? byId.get(entryId)
+      : (rooms.find((r) => r.key === 'foyer' && entrance(r.id) >= doorNeed(r, null, elders)) ??
+        rooms.find((r) => r.key === 'living' && entrance(r.id) >= doorNeed(r, null, elders)));
   if (!entry)
     return { entry: null, links: [], relaxed: false, unreachable: rooms.map((r) => r.id) };
   const seen = new Set([entry.id]);
@@ -156,7 +163,7 @@ export function planAccess(
   };
 }
 
-interface Shared {
+export interface Shared {
   wall_id: string;
   t0: number;
   t1: number;
@@ -164,7 +171,7 @@ interface Shared {
   q: Point;
 }
 
-function sharedEdges(an: PlanAnalysis, roomA: string, roomB: string | null): Shared[] {
+export function sharedEdges(an: PlanAnalysis, roomA: string, roomB: string | null): Shared[] {
   const fa = an.rooms.find((r) => r.room.id === roomA)?.face;
   if (fa === null || fa === undefined) return [];
   const fb = roomB === null ? -1 : an.rooms.find((r) => r.room.id === roomB)?.face;
@@ -183,12 +190,51 @@ export interface OpeningsResult {
   failed: string[];
 }
 
+/** DS-021 options; absent, DS-019's behaviour. */
+export interface OpeningOptions {
+  /** False on an upper floor: its entry room (the stair hall) has no outside door. */
+  mainDoor?: boolean;
+  /** Where a room's doors may go (the stair hall's landing edges): a link that involves the room
+   * gets its door only on the parts of the shared wall along these segments. */
+  doorSegs?: ReadonlyMap<string, readonly [Point, Point][]>;
+}
+
+/** The parts of a shared wall piece that lie along any of `segs` (2 mm slack). */
+export function restrictShared(s: Shared, segs: readonly [Point, Point][]): Shared[] {
+  const dx = s.q.x - s.p.x;
+  const dy = s.q.y - s.p.y;
+  const len = Math.hypot(dx, dy);
+  if (len < 1) return [];
+  const ux = dx / len;
+  const uy = dy / len;
+  const out: Shared[] = [];
+  for (const [a, b] of segs) {
+    const off = (pt: Point) => Math.abs((pt.x - s.p.x) * uy - (pt.y - s.p.y) * ux);
+    if (off(a) > 2 || off(b) > 2) continue;
+    const ta = (a.x - s.p.x) * ux + (a.y - s.p.y) * uy;
+    const tb = (b.x - s.p.x) * ux + (b.y - s.p.y) * uy;
+    const lo = Math.max(0, Math.min(ta, tb));
+    const hi = Math.min(len, Math.max(ta, tb));
+    if (hi - lo < 1) continue;
+    const k = (s.t1 - s.t0) / len;
+    out.push({
+      wall_id: s.wall_id,
+      t0: s.t0 + lo * k,
+      t1: s.t0 + hi * k,
+      p: { x: s.p.x + ux * lo, y: s.p.y + uy * lo },
+      q: { x: s.p.x + ux * hi, y: s.p.y + uy * hi },
+    });
+  }
+  return out.sort((x, y) => y.t1 - y.t0 - (x.t1 - x.t0) || x.t0 - y.t0);
+}
+
 export function placeOpenings(
   plan: PlanScene,
   rooms: readonly (ProgrammeRoom | AccessRoom)[],
   access: AccessPlan,
   brief: PlanBrief,
   entranceDir: Point,
+  options: OpeningOptions = {},
 ): OpeningsResult {
   const an = analysePlan(plan);
   const keyOf = new Map(rooms.map((r) => [r.id, r.key]));
@@ -245,7 +291,7 @@ export function placeOpenings(
   };
 
   // Main door on the entrance side of the entry room.
-  if (access.entry) {
+  if (access.entry && options.mainDoor !== false) {
     const outside = sharedEdges(an, access.entry, null).filter((s) => {
       const dx = s.q.x - s.p.x;
       const dy = s.q.y - s.p.y;
@@ -273,7 +319,10 @@ export function placeOpenings(
     const pk = keyOf.get(parent)!;
     const c = roomById.get(child)!;
     const p = roomById.get(parent)!;
-    const shared = sharedEdges(an, child, parent);
+    const segs = options.doorSegs?.get(child) ?? options.doorSegs?.get(parent);
+    const shared = segs
+      ? sharedEdges(an, child, parent).flatMap((x) => restrictShared(x, segs))
+      : sharedEdges(an, child, parent);
     const pair = new Set([ck, pk]);
     const habitable = c.habitable || p.habitable;
     const doorW = (habitable ? DOOR_WIDTH.habitable : DOOR_WIDTH.wet) + (elders ? 100 : 0);

@@ -38,6 +38,10 @@ export {
   type StrategyKey,
 } from './zoning';
 export { planAccess, doorNeed, type AccessPlan, type AccessRoom } from './openings';
+export * from './floors';
+export * from './stair-core';
+export * from './stacking';
+export * from './multifloor';
 
 /**
  * Generator v2 (DS-019): a rule-based layout engine with no language model and no learned model.

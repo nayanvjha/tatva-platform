@@ -57,6 +57,15 @@ export interface LayoutCtx {
   accessRooms: AccessRoom[];
   elders: boolean;
   seed: number;
+  /** DS-021: cells fixed before the search (the stair hall), added to every layout. */
+  fixed?: Cell[];
+  /** DS-021: the room the floor is entered from when not a main door (the stair hall). */
+  entryId?: string;
+  /** DS-021: where a room's doors may go; its touch with other rooms is measured along these
+   * segments only (the stair hall's landing edges). */
+  doorSegs?: ReadonlyMap<string, readonly [Point, Point][]>;
+  /** DS-021: added to a layout's score when ranking (wet rooms over the floor below). */
+  bias?: (cells: Cell[]) => number;
 }
 
 export interface Candidate {
@@ -69,6 +78,8 @@ export interface Candidate {
   stats: LayoutStats;
   quick: ScoreResult;
   vastu: VastuScore | null;
+  /** DS-021: the ranking value when a bias applies (score plus bias); absent, the score. */
+  rank?: number;
 }
 
 const isRectQ = (f: Frame) => isAxisRect(f.poly);
@@ -773,11 +784,24 @@ function evaluate(
     const s = sharedWithSegs(c.poly, ctx.entranceSegs);
     if (s > 0) entrance.set(c.room, (entrance.get(c.room) ?? 0) + s);
   }
+  const segs = ctx.doorSegs;
+  const touchOf = segs?.size
+    ? (a: string, b: string) => {
+        const s = segs.get(a) ?? segs.get(b);
+        if (!s) return longest.get(pairKey(a, b)) ?? 0;
+        const other = segs.has(a) ? b : a;
+        let best = 0;
+        for (const c of cells)
+          if (c.room === other) best = Math.max(best, sharedWithSegs(c.poly, s));
+        return best;
+      }
+    : (a: string, b: string) => longest.get(pairKey(a, b)) ?? 0;
   const access = planAccess(
     ctx.accessRooms,
-    (a, b) => longest.get(pairKey(a, b)) ?? 0,
+    touchOf,
     (a) => entrance.get(a) ?? 0,
     ctx.elders,
+    ctx.entryId,
   );
   if (!access.entry || access.unreachable.length) return null;
   const doors: [string, string][] = [
@@ -830,12 +854,27 @@ function evaluate(
       }),
     );
   }
-  return { strategy, index, params, cells, passageRects, access, stats, quick, vastu };
+  const cand: Candidate = {
+    strategy,
+    index,
+    params,
+    cells,
+    passageRects,
+    access,
+    stats,
+    quick,
+    vastu,
+  };
+  if (ctx.bias) cand.rank = quick.score + ctx.bias(cells);
+  return cand;
 }
 
-/** Ranking: main score, then (when asked for) Vastu preferences met, then candidate index. */
+/** Ranking: main score (DS-021: plus the bias, when one applies), then (when asked for) Vastu
+ * preferences met, then candidate index. */
 export function better(a: Candidate, b: Candidate): number {
-  if (a.quick.score !== b.quick.score) return b.quick.score - a.quick.score;
+  const ra = a.rank ?? a.quick.score;
+  const rb = b.rank ?? b.quick.score;
+  if (ra !== rb) return rb - ra;
   const va = a.vastu?.met ?? 0;
   const vb = b.vastu?.met ?? 0;
   if (va !== vb) return vb - va;
@@ -870,8 +909,9 @@ export function searchStrategy(
     seen.add(key);
     const built = BUILDERS[strategy](ctx, q);
     if (!built) continue;
-    const cells = clipCells(ctx, built);
-    if (!cells) continue;
+    const clipped = clipCells(ctx, built);
+    if (!clipped) continue;
+    const cells = ctx.fixed ? [...clipped, ...ctx.fixed] : clipped;
     evaluated++;
     const cand = evaluate(ctx, strategy, attempts - 1, key, cells, built.passageRects);
     if (!cand) continue;
