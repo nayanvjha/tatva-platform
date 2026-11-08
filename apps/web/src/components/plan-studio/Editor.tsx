@@ -2,8 +2,10 @@
 
 import type { PlanScene } from '@tatva/contracts';
 import {
+  addToSelection,
   amendPlan,
   analysePlan,
+  hittable,
   chainDimensionCommands,
   applyPlanCommand,
   applyPlanCommands,
@@ -169,7 +171,12 @@ export function Editor({
 
   const analysis = useMemo(() => analysePlan(plan), [plan]);
   // After undo or a delete, the selection keeps only what still exists (DS-028).
-  const selection = useMemo(() => pruneSelection(plan, selectionState), [plan, selectionState]);
+  const selection = useMemo(() => {
+    const s = pruneSelection(plan, selectionState);
+    // DS-029: nothing on a hidden or locked layer stays selected.
+    const items = hittable(plan, s.items);
+    return items.length === s.items.length ? s : addToSelection(EMPTY_SELECTION, items);
+  }, [plan, selectionState]);
   const findings = useMemo(() => validatePlan(plan, analysis), [plan, analysis]);
   const ladder = useMemo(() => statusLadder(plan, findings, null), [plan, findings]);
   const status = currentStatus(ladder);

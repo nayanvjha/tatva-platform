@@ -17,6 +17,7 @@ import { Inspector } from './Inspector';
 import { SHORTCUTS } from './shortcuts';
 import { ShortcutSheet } from './ShortcutSheet';
 import { AnnotationLayer } from './canvas/AnnotationLayer';
+import { LayersPanel } from './LayersPanel';
 import {
   addVersion,
   deletePlan,
@@ -274,5 +275,26 @@ describe('notes render as text (DS-029)', () => {
     );
     expect(html).not.toContain('<script');
     expect(html).not.toContain('<img');
+  });
+});
+
+describe('layers panel (DS-029)', () => {
+  it('lists the eight layers with Shown and Unlocked toggle buttons', () => {
+    const html = renderToStaticMarkup(<LayersPanel plan={createBlankPlan('L')} run={() => {}} />);
+    for (const k of [
+      'walls',
+      'openings',
+      'rooms',
+      'furniture',
+      'stairs',
+      'annotations',
+      'dimensions',
+      'underlay',
+    ])
+      expect(html).toContain(`data-layer="${k}"`);
+    expect(html.match(/aria-pressed="true"/g)).toHaveLength(8);
+    expect(html).toContain('Shown');
+    expect(html).toContain('Unlocked');
+    expect(html).toContain('No furniture yet');
   });
 });

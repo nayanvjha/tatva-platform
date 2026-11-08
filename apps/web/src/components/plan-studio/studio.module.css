@@ -1275,3 +1275,30 @@
   box-shadow: var(--tv-shadow-soft);
   font-size: var(--tv-type-small-size);
 }
+
+/* ---------- DS-029: layers panel ---------- */
+.layerList {
+  display: grid;
+  gap: var(--tv-space-8);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.layerRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tv-space-8);
+}
+
+.layerName {
+  display: grid;
+  flex: 1 1 8rem;
+  min-width: 0;
+}
+
+.layerToggle {
+  min-width: var(--tv-space-24);
+  min-height: var(--tv-space-24);
+}

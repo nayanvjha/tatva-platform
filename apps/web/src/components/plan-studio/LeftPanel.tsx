@@ -7,7 +7,10 @@ import {
   type LadderStep,
   type PlanAnalysis,
   type PlanCommand,
+  isLayerVisible,
+  layerOfId,
   parsePlanEdit,
+  SYSTEM_LAYER_NAME,
   planQuantities,
   previewCommands,
   selectionFromIds,
@@ -17,10 +20,11 @@ import {
 import { Check, Lock } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { STATE_LABEL, STEP_LABEL, type Units } from './format';
+import { LayersPanel } from './LayersPanel';
 import { addVersion, deleteVersion, listVersions, type StoredVersion } from './store';
 import styles from './studio.module.css';
 
-export type LeftTab = 'assistant' | 'checks' | 'status' | 'quantities' | 'versions';
+export type LeftTab = 'assistant' | 'checks' | 'status' | 'quantities' | 'versions' | 'layers';
 
 const TABS: { id: LeftTab; label: string }[] = [
   { id: 'assistant', label: 'Assistant' },
@@ -28,6 +32,7 @@ const TABS: { id: LeftTab; label: string }[] = [
   { id: 'status', label: 'Status' },
   { id: 'quantities', label: 'Quantities' },
   { id: 'versions', label: 'Versions' },
+  { id: 'layers', label: 'Layers' },
 ];
 
 interface Message {
@@ -88,6 +93,7 @@ export function LeftPanel({
       {tab === 'status' ? <Status ladder={ladder} /> : null}
       {tab === 'quantities' ? <Quantities plan={plan} analysis={analysis} units={units} /> : null}
       {tab === 'versions' ? <Versions planId={planId} plan={plan} onRestore={onRestore} /> : null}
+      {tab === 'layers' ? <LayersPanel plan={plan} run={run} /> : null}
     </>
   );
 }
@@ -255,6 +261,16 @@ function Checks({
     if (s.items.length) onSelect(s);
   };
   void analysis;
+  // DS-029: checks run on every layer; a finding on a hidden layer says so.
+  const hiddenOf = (f: PlanFinding) => {
+    const keys = new Set(
+      f.element_ids.flatMap((id) => {
+        const k = layerOfId(plan, id);
+        return k && !isLayerVisible(plan, k) ? [k] : [];
+      }),
+    );
+    return [...keys].map((k) => SYSTEM_LAYER_NAME[k]).join(', ');
+  };
   const order = { error: 0, warning: 1, info: 2 } as const;
   const sorted = [...findings].sort((a, b) => order[a.severity] - order[b.severity]);
   return (
@@ -281,6 +297,12 @@ function Checks({
               <strong>{`${f.rule_id} · ${f.severity === 'error' ? 'Error' : f.severity === 'warning' ? 'Warning' : 'Note'} · ${f.basis}`}</strong>
               <br />
               {f.message}
+              {hiddenOf(f) ? (
+                <>
+                  <br />
+                  <span className={styles.caption}>{`On a hidden layer: ${hiddenOf(f)}.`}</span>
+                </>
+              ) : null}
               {f.source ? (
                 <>
                   <br />

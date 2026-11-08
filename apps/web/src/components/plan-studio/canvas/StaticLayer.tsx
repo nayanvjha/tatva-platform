@@ -1,7 +1,15 @@
 'use client';
 
 import type { PlanScene, PlanWall } from '@tatva/contracts';
-import { interiorPoint, levelUnderlay, type PlanAnalysis, pointAt, wallBands } from '@tatva/design';
+import {
+  hitLayers,
+  interiorPoint,
+  isLayerVisible,
+  levelUnderlay,
+  type PlanAnalysis,
+  pointAt,
+  wallBands,
+} from '@tatva/design';
 import { memo, useEffect, useMemo } from 'react';
 import { area, len, type Units } from '../format';
 import styles from '../studio.module.css';
@@ -91,12 +99,20 @@ const PlanShapes = memo(function PlanShapes({
   });
   // DS-006: the plan image lives on a level; the editor shows the lowest level.
   const underlay = levelUnderlay(plan);
+  // DS-029: hidden layers are not drawn; locked ones are drawn without hit targets.
+  const hit = hitLayers(plan);
+  const show = {
+    underlay: isLayerVisible(plan, 'underlay'),
+    rooms: isLayerVisible(plan, 'rooms'),
+    walls: isLayerVisible(plan, 'walls'),
+    openings: isLayerVisible(plan, 'openings'),
+  };
   const bands = useMemo(() => wallBands(plan, analysis), [plan, analysis]);
   // One look-up table instead of a search per wall (was quadratic in the wall count).
   const wallById = useMemo(() => new Map(plan.walls.map((w) => [w.id, w])), [plan.walls]);
   return (
     <>
-      {underlayUrl && underlay ? (
+      {underlayUrl && underlay && show.underlay ? (
         <image
           className={styles.underlay}
           href={underlayUrl}
@@ -118,17 +134,16 @@ const PlanShapes = memo(function PlanShapes({
         />
       ) : null}
       {analysis.rooms.map((r) =>
-        r.polygon ? (
+        r.polygon && show.rooms ? (
           <polygon
             key={r.room.id}
-            data-kind="room"
-            data-id={r.room.id}
-            className={`${styles.room} ${selectedRooms.has(r.room.id) ? styles.roomSelected : warnRooms.has(r.room.id) ? styles.roomWarn : ''}`}
+            {...(hit.rooms ? { 'data-kind': 'room', 'data-id': r.room.id } : {})}
+            className={`${styles.room} ${selectedRooms.has(r.room.id) ? styles.roomSelected : warnRooms.has(r.room.id) ? styles.roomWarn : ''} ${hit.rooms ? '' : styles.noHit}`}
             points={r.polygon.map((p) => `${p.x},${p.y}`).join(' ')}
           />
         ) : null,
       )}
-      {bands.map((b) => {
+      {(show.walls ? bands : []).map((b) => {
         const w = wallById.get(b.wall_id) as PlanWall;
         const cls = selectedWalls.has(w.id)
           ? styles.wallSelected
@@ -140,9 +155,8 @@ const PlanShapes = memo(function PlanShapes({
         return b.pieces.map((piece, i) => (
           <polygon
             key={`${w.id}-${i}`}
-            data-kind="wall"
-            data-id={w.id}
-            className={`${styles.wall} ${cls}`}
+            {...(hit.walls ? { 'data-kind': 'wall', 'data-id': w.id } : {})}
+            className={`${styles.wall} ${cls} ${hit.walls ? '' : styles.noHit}`}
             points={piece.map((p) => `${p.x},${p.y}`).join(' ')}
           >
             <title>{`Wall ${len(analysis.walls.get(w.id)?.length_mm ?? 0, units)}`}</title>
@@ -150,12 +164,14 @@ const PlanShapes = memo(function PlanShapes({
         ));
       })}
       {analysis.openings.map((o) => {
-        if (!o.wall) return null;
+        if (!o.wall || !show.openings) return null;
         const g = o.wall;
         const a = pointAt(g, o.opening.offset_mm - o.opening.width_mm / 2);
         const c = pointAt(g, o.opening.offset_mm + o.opening.width_mm / 2);
         const sel = selectedOpenings.has(o.opening.id);
-        const common = { 'data-kind': 'opening', 'data-id': o.opening.id } as const;
+        const common = hit.openings
+          ? ({ 'data-kind': 'opening', 'data-id': o.opening.id } as const)
+          : {};
         let shape = null;
         if (o.opening.kind === 'window') {
           shape = (
@@ -209,7 +225,7 @@ const PlanShapes = memo(function PlanShapes({
           );
         }
         return (
-          <g key={o.opening.id}>
+          <g key={o.opening.id} className={hit.openings ? undefined : styles.noHit}>
             {shape}
             <line className={styles.openingHit} x1={a.x} y1={a.y} x2={c.x} y2={c.y} {...common}>
               <title>{`${o.opening.kind} ${len(o.opening.width_mm, units)}`}</title>
@@ -226,10 +242,13 @@ const RoomLabels = memo(function RoomLabels({
   analysis,
   units,
   fontMm,
+  show = true,
 }: {
   analysis: PlanAnalysis;
   units: Units;
   fontMm: number;
+  /** DS-029: false while the rooms layer is hidden. */
+  show?: boolean;
 }) {
   useEffect(() => {
     canvasRenderCounts.labels++;
@@ -245,7 +264,7 @@ const RoomLabels = memo(function RoomLabels({
   );
   return (
     <>
-      {spots.map(({ r, p, roomW }) => {
+      {(show ? spots : []).map(({ r, p, roomW }) => {
         // Labels shrink to fit narrow rooms (about 0.55 of the font size per character).
         const f = Math.max(
           60,
@@ -282,7 +301,12 @@ export function StaticLayer({ fontMm, ...shapes }: StaticLayerProps) {
   return (
     <>
       <PlanShapes {...shapes} />
-      <RoomLabels analysis={shapes.analysis} units={shapes.units} fontMm={fontMm} />
+      <RoomLabels
+        analysis={shapes.analysis}
+        units={shapes.units}
+        fontMm={fontMm}
+        show={isLayerVisible(shapes.plan, 'rooms')}
+      />
     </>
   );
 }

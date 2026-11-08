@@ -257,3 +257,107 @@ describe('notes and labels (DS-029)', () => {
     });
   });
 });
+
+describe('layers panel (DS-029)', () => {
+  const tab = (d: EditorDriver, name: string) => {
+    const b = [...d.host.querySelectorAll<HTMLButtonElement>('button[role="tab"]')].find((x) =>
+      x.textContent?.startsWith(name),
+    )!;
+    act(() => {
+      b.click();
+    });
+  };
+  const toggle = (d: EditorDriver, layer: string, which: 0 | 1) => {
+    const b = d.host.querySelectorAll<HTMLButtonElement>(`li[data-layer="${layer}"] button`)[
+      which
+    ]!;
+    act(() => {
+      b.click();
+    });
+  };
+
+  it('hides and locks layers, each one undo step; hidden is not drawn, locked is not picked', async () => {
+    const { d, key } = mount(box());
+    tab(d, 'Layers');
+    expect(d.host.querySelectorAll('li[data-layer]')).toHaveLength(8);
+    expect(d.host.querySelector('li[data-layer="furniture"]')!.textContent).toContain(
+      'No furniture yet',
+    );
+    toggle(d, 'rooms', 0);
+    expect(d.host.querySelector('polygon[data-kind="room"]')).toBeNull();
+    expect(d.svg().textContent).not.toContain('Bedroom');
+    toggle(d, 'walls', 1);
+    expect(d.host.querySelector('polygon[data-kind="wall"]')).toBeNull();
+    expect(d.host.querySelectorAll('svg polygon').length).toBeGreaterThan(0);
+    const lockBtn = d.host.querySelectorAll('li[data-layer="walls"] button')[1]!;
+    expect(lockBtn.getAttribute('aria-pressed')).toBe('true');
+    expect(lockBtn.textContent).toContain('Locked');
+    d.key('w');
+    d.click(6_000, 0);
+    expect(hud(d)).toContain('The walls layer is locked.');
+    let saved = await d.savedPlan(key);
+    expect(saved.layers.find((l) => l.system_key === 'rooms')!.visible).toBe(false);
+    expect(saved.layers.find((l) => l.system_key === 'walls')!.locked).toBe(true);
+    expect(saved.walls).toHaveLength(4);
+    // Furniture has nothing to lock: the button explains instead.
+    toggle(d, 'furniture', 1);
+    expect(d.host.textContent).toContain('No furniture yet: nothing to lock yet.');
+    d.key('z', { ctrlKey: true });
+    saved = await d.savedPlan(key);
+    expect(saved.layers.find((l) => l.system_key === 'walls')!.locked).toBe(false);
+    expect(saved.layers.find((l) => l.system_key === 'rooms')!.visible).toBe(false);
+  });
+
+  it('a finding on a hidden layer says so in Checks', () => {
+    const open = applyPlanCommand(
+      applyPlanCommand(createBlankPlan('Open'), {
+        type: 'add_room',
+        name: 'Hall',
+        room_type: 'living',
+        x_mm: 500,
+        y_mm: 500,
+      }),
+      { type: 'set_layer', layer: 'rooms', visible: false },
+    );
+    const { d } = mount(open);
+    tab(d, 'Checks');
+    expect(d.host.textContent).toContain('On a hidden layer: Rooms.');
+  });
+});
+
+describe('save and reload (DS-029)', () => {
+  it('dimensions, notes and layer states come back identical after a reload', async () => {
+    let p = box();
+    p = applyPlanCommand(p, {
+      type: 'add_dimension',
+      a: { type: 'node', node_id: nodeAt(p, 0, 0) },
+      b: { type: 'node', node_id: nodeAt(p, 4_000, 0) },
+      offset_mm: -600,
+    });
+    p = applyPlanCommand(p, {
+      type: 'add_annotation',
+      text: 'Keep',
+      at: { x_mm: 100, y_mm: 100 },
+      target_id: p.rooms[0]!.id,
+      size: 'small',
+    });
+    const first = mount(p);
+    first.d.key('t');
+    first.d.click(2_000, 2_000);
+    typeInto(noteInput(first.d), 'Second note');
+    act(() => button(first.d, 'Save note').click());
+    const before = await first.d.savedPlan(first.key);
+    first.d.unmount();
+    // Reload: a new editor from what this device stored.
+    const again = mountEditor(first.key, before);
+    d = again;
+    const after = await again.savedPlan(first.key);
+    expect(after.dimensions).toEqual(before.dimensions);
+    expect(after.annotations).toEqual(before.annotations);
+    expect(after.layers).toEqual(before.layers);
+    expect(after.annotations).toHaveLength(2);
+    expect(again.find('text[data-kind="annotation"][data-id="note2"]').textContent).toBe(
+      'Second note',
+    );
+  });
+});

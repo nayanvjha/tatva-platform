@@ -1,11 +1,18 @@
 'use client';
 
-import { type PlanFinding, PlanLimits, type PlanScene } from '@tatva/contracts';
+import {
+  type PlanFinding,
+  type PlanLayerSystemKey,
+  PlanLimits,
+  type PlanScene,
+} from '@tatva/contracts';
 import {
   addToSelection,
   alignmentGuides,
   anchorAt,
   dimensionGeom,
+  hittable,
+  isLayerVisible,
   layerState,
   lockedMessage,
   MIN_DIMENSION_MM,
@@ -49,6 +56,7 @@ import {
 import { ActiveLayer, type LiveWarning, type MovePreview } from './canvas/ActiveLayer';
 import { AnnotationLayer, type RoomSizes } from './canvas/AnnotationLayer';
 import {
+  type Lookups,
   lookupsFor,
   type Pt,
   snapMeasurePoint,
@@ -113,6 +121,7 @@ export interface CanvasProps {
 }
 
 const NO_ROOM_SIZES: RoomSizes = { all: false, rooms: {} };
+const NO_LOOKUPS: Lookups = { nearestNode: () => null, wallsNear: () => [] };
 
 /** Snapping and guide reach, in screen pixels (DS-027; guides D-DS-043). */
 export const SNAP_PX = 12;
@@ -322,16 +331,22 @@ export function Canvas2D(props: CanvasProps) {
 
   // Nodes, walls and rooms by place, rebuilt only when the plan changes.
   const index = useMemo(() => buildPlanSpatialIndex(plan.nodes, analysis), [plan.nodes, analysis]);
+  // DS-029: a hidden walls layer is not hit-tested, so nothing snaps to it.
+  const wallsShown = isLayerVisible(plan, 'walls');
+  const look = useCallback(
+    () => (wallsShown ? lookupsFor(index, plan.nodes, analysis) : NO_LOOKUPS),
+    [wallsShown, index, plan.nodes, analysis],
+  );
 
   /** Snaps a point: existing nodes, then wall lines, then 0/45/90 degrees from `from`, then grid. */
   const snapPoint = useCallback(
     (p: Pt, from: Pt | null, alt: boolean) =>
-      snapWith(lookupsFor(index, plan.nodes, analysis), p, from, alt, {
+      snapWith(look(), p, from, alt, {
         snapOn,
         tol: SNAP_PX * mmPerPx(),
         gridMm,
       }),
-    [index, plan.nodes, analysis, snapOn, mmPerPx, gridMm],
+    [look, snapOn, mmPerPx, gridMm],
   );
 
   /** Snapping for drawing: PS-1's rules, then, for a first corner (no chain to follow) that
@@ -347,7 +362,7 @@ export function Canvas2D(props: CanvasProps) {
 
   /** Snapping for the measure and dimension tools: corners, wall faces and centre lines, grid. */
   const measureSnap = (raw: Pt, alt: boolean) =>
-    snapMeasurePoint(lookupsFor(index, plan.nodes, analysis), raw, alt, {
+    snapMeasurePoint(look(), raw, alt, {
       snapOn,
       tol: SNAP_PX * mmPerPx(),
       gridMm,
@@ -360,10 +375,7 @@ export function Canvas2D(props: CanvasProps) {
   };
 
   /** The wall under a point and where along it, for doors and windows. */
-  const wallAt = useCallback(
-    (p: Pt) => wallAtWith(lookupsFor(index, plan.nodes, analysis), p, 8 * mmPerPx()),
-    [index, plan.nodes, analysis, mmPerPx],
-  );
+  const wallAt = useCallback((p: Pt) => wallAtWith(look(), p, 8 * mmPerPx()), [look, mmPerPx]);
 
   const endLive = useRef<() => void>(() => {});
 
@@ -730,6 +742,24 @@ export function Canvas2D(props: CanvasProps) {
     }
     if (e.button !== 0) return;
     const { p } = drawSnap(raw, chain, e.altKey);
+    // DS-029: tools that would change a locked or hidden layer say so and do nothing.
+    const needs: Partial<Record<Tool, PlanLayerSystemKey[]>> = {
+      wall: ['walls'],
+      room: ['walls', 'rooms'],
+      door: ['walls', 'openings'],
+      window: ['walls', 'openings'],
+    };
+    for (const key of needs[tool] ?? []) {
+      const st = layerState(plan, key);
+      if (st.locked) {
+        props.onHint(lockedMessage(st.name));
+        return;
+      }
+      if (!st.visible) {
+        props.onHint(`The ${st.name.toLowerCase()} layer is hidden. Show it in Layers first.`);
+        return;
+      }
+    }
     if (tool === 'wall') {
       if (chain && dist(chain, p) >= 100) {
         props.onCommand({
@@ -996,11 +1026,12 @@ export function Canvas2D(props: CanvasProps) {
       const q = pointAt(o.wall, o.opening.offset_mm + o.opening.width_mm / 2);
       return crossing ? segmentTouchesRect(p, q, r) : inside(p) && inside(q);
     });
-    return [
+    // DS-029: nothing on a hidden or locked layer is picked.
+    return hittable(plan, [
       ...rooms.map((g): SelectionItem => ({ kind: 'room', id: g.room.id })),
       ...walls.map((w): SelectionItem => ({ kind: 'wall', id: w.wall.id })),
       ...openings.map((o): SelectionItem => ({ kind: 'opening', id: o.opening.id })),
-    ];
+    ]);
   };
 
   /** Applies a finished move: a room drag slides along one axis if it must; with snap back on,
