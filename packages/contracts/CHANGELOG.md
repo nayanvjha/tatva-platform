@@ -1060,3 +1060,18 @@ at merge. No existing response shape changes (D-FO-06).
   (D-DS-260 to D-DS-264).
 - `package.json` is 0.70.0, reserved in `RESERVATIONS.md` (0.68.0 DS-051 and 0.69.0 DS-063 are
   reserved ahead of it); if the order of merges changes the next free minor is used at merge.
+
+## 0.71.0 (12 November 2026, explanations grounded in rules, DS-046; version set at merge)
+
+- `plan-ai.ts` explain section (new, additive): `PLAN_EXPLANATION_MAX_TEXT` (600),
+  `PLAN_EXPLANATION_MAX_CITATIONS` (6), `PlanRuleId`, `PlanExplanationCitation`,
+  `PlanExplanationReader` (`rules`, `model`), `PlanExplanation` (`text`, `citations`, `reader`),
+  `PlanRuleSourceFrom`, `PlanRuleEntry` (a rule catalogue entry), `PlanExplainTarget` (a finding
+  by rule id and element ids, or a generated layout by index), `PlanExplainRequest`,
+  `PlanExplainFallbackReason`, `PlanExplainResult` (route `POST /api/v1/plans/:id/explain`),
+  `PLAN_ADVICE_PHRASES` and `PLAN_SOURCE_WORDS_PATTERN` (shared by the `plan_explain` hook and the
+  engine's explanation guard).
+- `PlanExplanationOutput` (DS-042 `p1`) is unchanged and is the model's output shape; no seed
+  changes (D-DS-270 to D-DS-274).
+- `package.json` is 0.71.0, reserved in `RESERVATIONS.md`; if the order of merges changes the next
+  free minor is used at merge.
