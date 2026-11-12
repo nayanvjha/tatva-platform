@@ -63,3 +63,16 @@ DS-019 (8 Nov 2026, D-DS-155 to D-DS-165), with DS-018 (D-DS-145 to D-DS-149):
 DS-021 (8 Nov 2026, D-DS-175 to D-DS-184):
 
 - **Known limitation 6 resolved for generation.** "Single floor" (`TATVA-DOCS/32-AI-DESIGN-STUDIO/04-BUILD-REPORT.md`) no longer holds for the generator: the brief wizard asks for one floor, a G+1 or a duplex (G+2 behind "More floors") and what goes on each floor, and generator v2 lays out up to three floors with one stair that lines up on every floor, its opening cut in the floor above, bathrooms and kitchens stacked where it can, and the outer walls on the same footprint. Still to come: whole-house 3D (DS-038), one DXF with all floors (DS-062), projections and cantilevers, and plots that are not rectangles. See "Multi-floor generation (DS-021, part of generator v2)" in `docs/architecture/design-studio.md`.
+
+## India home data and its sources (DS-051)
+
+`packages/design/src/plan/india/` holds the India-specific data the plan engine reads; `india.ts` re-exports it so older imports keep working.
+
+- `sources.ts`: the source registry (`INDIA_SOURCES`, ten sources: Haryana Building Code 2017, Model Building Bye-Laws 2016, RERA Act 2016, Indian Bureau of Mines yearbooks 2019 and 2022, GI application 405, World Housing Encyclopedia report 154, popular Vastu practice and two published Vastu guides). Every figure names one of them or `tatva-assumption` with a reason; `sources.test.ts` walks every figure.
+- `rooms.ts`: the room table (values unchanged from PS-1), each row with `min_source` and `target_source`; `roomMinimumFor` (city overrides only when a plan's site names a city rule set; none exist until DS-017 part B); `roomSizeGuide` for the inspector.
+- `typologies.ts`: apartment, independent house, row house, villa (D-DS-240).
+- `storage.ts`: loft (MBBL 2016 4.6), shoe rack and pooja unit (Tatva assumptions) (D-DS-242).
+- `regional-materials.ts`: ten sourced material notes in six regions, no prices (D-DS-246).
+- `vastu.ts`: the three default preferences, `activeVastuPreferences`, the facing note and the banned-word check (D-DS-241, D-DS-245). More preferences wait on SD-13.
+
+The full source list with URLs and access dates, and the room table review, are in `TATVA-DOCS/32-AI-DESIGN-STUDIO/research/DS-051-indian-home-data.md`.

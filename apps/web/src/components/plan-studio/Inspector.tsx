@@ -34,6 +34,9 @@ import {
   WALL_TYPE_ORDER,
   WALL_TYPES,
   wallTypeThickness,
+  planCityId,
+  roomSizeGuide,
+  typologyTargetMm2,
 } from '@tatva/design';
 import type { WallKind } from '@tatva/contracts';
 import type { RoomSizePrefs } from './prefs';
@@ -255,6 +258,7 @@ export function Inspector({
               : 'Approximate: the walls are thicker than this room allows, so this is the centre-line area less half of each wall.'}
           </p>
         ) : null}
+        <SizeGuide plan={plan} type={room.type} units={units} />
         <RoomSides analysis={analysis} roomId={room.id} units={units} run={run} />
         <p className={styles.caption}>
           {isAxisRectangle(g)
@@ -1240,5 +1244,29 @@ function MultiPanel({
         <p className={styles.caption}>No findings here.</p>
       )}
     </div>
+  );
+}
+
+/** DS-051: the room's size guide: the minimum with its source and basis, and the target (a
+ * Tatva guide when it is an assumption). */
+function SizeGuide({
+  plan,
+  type,
+  units,
+}: {
+  plan: PlanScene;
+  type: PlanScene['rooms'][number]['type'];
+  units: Units;
+}) {
+  const g = roomSizeGuide(type, planCityId(plan), plan.brief?.home ?? null, typologyTargetMm2);
+  if (!g) return null;
+  return (
+    <p className={styles.caption} aria-label="Size guide">
+      <strong>Size guide: </strong>
+      {`minimum ${area(g.min_area_mm2, units)}, at least ${len(g.min_width_mm, units)} wide `}
+      <span className={styles.badge}>{g.min_badge}</span>
+      {` (${g.min_source}); target ${area(g.target_area_mm2, units)} `}
+      <span className={styles.badge}>{g.target_badge}</span>
+    </p>
   );
 }

@@ -14,6 +14,13 @@ import {
   generatePlansOnSite,
   NON_RECTANGLE_ENVELOPE,
   DEFAULT_BRIEF,
+  HOME_TYPOLOGIES,
+  HOME_TYPOLOGY_ORDER,
+  isPlottedHome,
+  activeVastuPreferences,
+  sourceLine,
+  VASTU_PREFERENCE_NOTE,
+  VASTU_PREFERENCES,
   type GeneratedVariant,
   type GeneratedVariantMF,
   type GeneratedVariantV2,
@@ -27,19 +34,29 @@ import {
   levelView,
   TOO_LONG,
   interiorPoint,
-  parseBrief,
   planBounds,
   validatePlan,
 } from '@tatva/design';
 import { useState } from 'react';
 import { FloorRooms, floorsProblem, FloorsStep, withFloorSummary } from './FloorsStep';
+import { DescribeStep } from './DescribeStep';
 import { area, len, lenBoth } from './format';
 import { SiteSetup, type SiteSetupResult } from './SiteSetup';
 import styles from './studio.module.css';
 
-/** DS-021: an independent house gets a Floors step after Home; a flat stays on one floor. */
-const STEPS_FLAT = ['Home', 'Rooms', 'People', 'Preferences', 'Review'] as const;
-const STEPS_HOUSE = ['Home', 'Floors', 'Rooms', 'People', 'Preferences', 'Review'] as const;
+/** DS-021: an independent house gets a Floors step after Home; a flat stays on one floor.
+ * DS-051: every plotted home (independent house, row house, villa) gets the Floors step. */
+/** DS-044: "Describe your home" comes first; Next skips it for anyone who prefers the form. */
+const STEPS_FLAT = ['Describe', 'Home', 'Rooms', 'People', 'Preferences', 'Review'] as const;
+const STEPS_HOUSE = [
+  'Describe',
+  'Home',
+  'Floors',
+  'Rooms',
+  'People',
+  'Preferences',
+  'Review',
+] as const;
 type StepName = (typeof STEPS_HOUSE)[number] | 'Layouts';
 
 const STAGE_LABEL: Record<GenerationStageV2 | GenerationStageMF, string> = {
@@ -242,8 +259,6 @@ export function BriefWizard({
   const [unit, setUnit] = useState<'m' | 'ft'>('ft');
   const [w, setW] = useState('30');
   const [d, setD] = useState('40');
-  const [describe, setDescribe] = useState('');
-  const [heard, setHeard] = useState<string[] | null>(null);
   const [stages, setStages] = useState<string[]>([]);
   const [result, setResult] = useState<Generated[] | null>(null);
   const [refused, setRefused] = useState<{ reason: string; suggestion: string } | null>(null);
@@ -258,7 +273,7 @@ export function BriefWizard({
 
   const set = (p: Partial<PlanBrief>) => setBrief((b) => ({ ...b, ...p }));
   // DS-021: steps by name (a flat has no Floors step).
-  const steps: readonly StepName[] = brief.home === 'independent_house' ? STEPS_HOUSE : STEPS_FLAT;
+  const steps: readonly StepName[] = isPlottedHome(brief.home) ? STEPS_HOUSE : STEPS_FLAT;
   const name: StepName = steps[step] ?? 'Layouts';
   const at = (n: StepName) => (n === 'Layouts' ? steps.length : steps.indexOf(n));
   const multi = isMultiFloorBrief(brief);
@@ -283,17 +298,17 @@ export function BriefWizard({
     return true;
   };
 
-  const readDescription = () => {
-    const r = parseBrief(describe, brief);
-    setBrief(r.brief);
-    const unitW = r.brief.plot_width_mm / (unit === 'm' ? 1_000 : 304.8);
-    const unitD = r.brief.plot_depth_mm / (unit === 'm' ? 1_000 : 304.8);
-    setW(String(Math.round(unitW * 10) / 10));
-    setD(String(Math.round(unitD * 10) / 10));
-    setHeard([
-      ...r.understood.map((x) => `Understood: ${x}`),
-      ...r.ignored.map((x) => `Not handled in this version: ${x}`),
-    ]);
+  /** DS-044: the describe step changed the brief; the plot sizes follow only the person's own. */
+  const fromDescribe = (b: PlanBrief, plotFromPerson: boolean) => {
+    setBrief(b);
+    const per = unit === 'm' ? 1_000 : 304.8;
+    if (plotFromPerson) {
+      setW(String(Math.round((b.plot_width_mm / per) * 10) / 10));
+      setD(String(Math.round((b.plot_depth_mm / per) * 10) / 10));
+    } else {
+      setW('');
+      setD('');
+    }
   };
 
   const generate = (use: 'v1' | 'v2' = engine) => {
@@ -373,7 +388,7 @@ export function BriefWizard({
       const dp = unit === 'm' ? 100 : 10;
       setW(String(Math.floor((c.outer.width_mm / per) * dp) / dp));
       setD(String(Math.floor((c.outer.depth_mm / per) * dp) / dp));
-      set({ home: 'independent_house' });
+      set({ home: isPlottedHome(brief.home) ? brief.home : 'independent_house' });
     }
   };
 
@@ -410,63 +425,55 @@ export function BriefWizard({
         >{`${steps.length + 1}. Layouts`}</li>
       </ol>
 
+      {name === 'Describe' ? (
+        <>
+          <h3 className={styles.h3}>Describe your home</h3>
+          <DescribeStep brief={brief} onBrief={fromDescribe} />
+        </>
+      ) : null}
+
       {name === 'Home' ? (
         <>
-          <label className={styles.field}>
-            <span>Describe your home in a line (optional). I fill the form; you check it.</span>
-            <textarea
-              className={styles.textarea}
-              maxLength={300}
-              value={describe}
-              onChange={(e) => setDescribe(e.target.value)}
-              placeholder="For example: 3BHK, 30 x 40 ft, east facing, pooja room, open kitchen, parents live with us"
-            />
-          </label>
-          <div className={styles.row}>
-            <button
-              type="button"
-              className={styles.btn}
-              disabled={!describe.trim()}
-              onClick={readDescription}
-            >
-              Fill the form from this
-            </button>
-            <span className={styles.caption}>A fixed reader on this device, not an AI model.</span>
-          </div>
-          {heard ? (
-            <ul className={styles.list}>
-              {heard.map((h) => (
-                <li key={h} className={styles.muted}>
-                  {h}
-                </li>
-              ))}
-            </ul>
-          ) : null}
           <fieldset className={styles.field}>
             <legend className={styles.h3}>Home</legend>
             <div className={styles.chips}>
-              <button
-                type="button"
-                className={`${styles.chip} ${brief.home === 'apartment' ? styles.chipOn : ''}`}
-                aria-pressed={brief.home === 'apartment'}
-                onClick={() =>
-                  setBrief(({ floors: _f, stair: _s, kind: _k, ...b }) => ({
-                    ...b,
-                    home: 'apartment',
-                  }))
-                }
-              >
-                Apartment or flat
-              </button>
-              <button
-                type="button"
-                className={`${styles.chip} ${brief.home === 'independent_house' ? styles.chipOn : ''}`}
-                aria-pressed={brief.home === 'independent_house'}
-                onClick={() => set({ home: 'independent_house' })}
-              >
-                Independent house
-              </button>
+              {HOME_TYPOLOGY_ORDER.map((k) => (
+                <button
+                  key={k}
+                  type="button"
+                  className={`${styles.chip} ${brief.home === k ? styles.chipOn : ''}`}
+                  aria-pressed={brief.home === k}
+                  aria-describedby={`home-desc-${k}`}
+                  onClick={() =>
+                    k === 'apartment'
+                      ? setBrief(({ floors: _f, stair: _s, kind: _k, ...b }) => ({
+                          ...b,
+                          home: 'apartment',
+                        }))
+                      : // DS-051: a villa suggests its usual extras; the person can untick them.
+                        setBrief((b) => ({
+                          ...b,
+                          home: k,
+                          extras: [
+                            ...b.extras,
+                            ...HOME_TYPOLOGIES[k].suggested_extras.filter(
+                              (x) => !b.extras.includes(x),
+                            ),
+                          ].slice(0, 6),
+                        }))
+                  }
+                >
+                  {HOME_TYPOLOGIES[k].label}
+                </button>
+              ))}
             </div>
+            <ul className={styles.list} aria-label="Home types">
+              {HOME_TYPOLOGY_ORDER.map((k) => (
+                <li key={k} id={`home-desc-${k}`} className={styles.caption}>
+                  {`${HOME_TYPOLOGIES[k].label}: ${HOME_TYPOLOGIES[k].description}`}
+                </li>
+              ))}
+            </ul>
           </fieldset>
           <div className={styles.grid3}>
             <label className={styles.field}>
@@ -499,7 +506,7 @@ export function BriefWizard({
               </select>
             </label>
           </div>
-          {brief.home === 'independent_house' ? (
+          {isPlottedHome(brief.home) ? (
             <div className={styles.row}>
               <button type="button" className={styles.btn} onClick={() => setSiteOpen(true)}>
                 {site ? 'Edit plot shape, roads and rules' : 'Set up plot shape, roads and rules'}
@@ -527,7 +534,7 @@ export function BriefWizard({
           ) : (
             <p
               className={styles.caption}
-            >{`${lenBoth(toMm(w) || 0)} by ${lenBoth(toMm(d) || 0)}. ${brief.home === 'independent_house' && !site ? 'Without a plot set up, setbacks are not applied: enter the area you can build on.' : ''}`}</p>
+            >{`${lenBoth(toMm(w) || 0)} by ${lenBoth(toMm(d) || 0)}. ${isPlottedHome(brief.home) && !site ? 'Without a plot set up, setbacks are not applied: enter the area you can build on.' : ''}`}</p>
           )}
           <label className={styles.field}>
             <span>The entrance side faces</span>
@@ -683,6 +690,48 @@ export function BriefWizard({
               ? 'Vastu notes are preferences, never building rules, and never stop a plan.'
               : 'Vastu needs the direction your entrance faces. Set it in step 1 if you know it; Tatva does not guess.'}
           </p>
+          <p className={styles.caption}>{VASTU_PREFERENCE_NOTE}</p>
+          {brief.vastu || !brief.facing ? (
+            <fieldset className={styles.field} disabled={!brief.facing}>
+              <legend className={styles.h3}>Vastu preferences to show</legend>
+              {!brief.facing ? (
+                <p className={styles.muted}>Set the entrance facing first.</p>
+              ) : null}
+              {VASTU_PREFERENCES.map((p) => {
+                const on = activeVastuPreferences({ ...brief, vastu: true }).some(
+                  (a) => a.id === p.id,
+                );
+                return (
+                  <label key={p.id} className={styles.row}>
+                    <input
+                      type="checkbox"
+                      checked={brief.facing ? on : false}
+                      aria-describedby={`vastu-src-${p.id}`}
+                      onChange={(e) => {
+                        const now = activeVastuPreferences({ ...brief, vastu: true }).map(
+                          (a) => a.id,
+                        );
+                        set({
+                          vastu_preferences: e.target.checked
+                            ? VASTU_PREFERENCES.map((x) => x.id).filter(
+                                (id) => id === p.id || now.includes(id),
+                              )
+                            : now.filter((id) => id !== p.id),
+                        });
+                      }}
+                    />
+                    <span>
+                      {p.text}
+                      <br />
+                      <span id={`vastu-src-${p.id}`} className={styles.caption}>
+                        {`Source: ${sourceLine({ source_id: p.source_id })}. Preference, not a rule.`}
+                      </span>
+                    </span>
+                  </label>
+                );
+              })}
+            </fieldset>
+          ) : null}
           <label className={styles.field}>
             <span>Budget band (your preference, not a price)</span>
             <select
@@ -706,7 +755,7 @@ export function BriefWizard({
             <tbody>
               <tr>
                 <th scope="row">Home</th>
-                <td>{`${brief.home === 'apartment' ? 'Apartment' : 'Independent house'}, ${lenBoth(brief.plot_width_mm)} by ${lenBoth(brief.plot_depth_mm)} (${area(brief.plot_width_mm * brief.plot_depth_mm, 'metric')})`}</td>
+                <td>{`${brief.home === 'apartment' ? 'Apartment' : HOME_TYPOLOGIES[brief.home].label}, ${lenBoth(brief.plot_width_mm)} by ${lenBoth(brief.plot_depth_mm)} (${area(brief.plot_width_mm * brief.plot_depth_mm, 'metric')})`}</td>
                 <td>
                   <button
                     type="button"
@@ -778,7 +827,7 @@ export function BriefWizard({
               </tr>
               <tr>
                 <th scope="row">Vastu, budget</th>
-                <td>{`${brief.vastu ? 'Vastu on' : 'Vastu off'}, budget ${brief.budget}`}</td>
+                <td>{`${brief.vastu ? `Vastu on (${activeVastuPreferences(brief).length} of ${VASTU_PREFERENCES.length} preferences)` : 'Vastu off'}, budget ${brief.budget}`}</td>
                 <td>
                   <button
                     type="button"

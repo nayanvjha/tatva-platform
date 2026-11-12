@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import {
   dataLeavesIndia,
   INJECTION_RE,
+  OUTPUT_COPIES,
   OUTPUT_HOOKS,
   stripPii,
   stripPiiDeep,
@@ -12,7 +13,7 @@ import {
   AiProviderError,
   PlanAiCapability,
   PlanAiInlineCapability,
-  PlanBriefDraftOutput,
+  PlanBriefDraft,
   PlanEditStepOutput,
   PlanExplanationOutput,
   type AiRunErrorCode,
@@ -43,13 +44,13 @@ export const PLAN_AI_MAX_OUTPUT_TOKENS: Record<PlanAiInlineCapability, number> =
 export const PLAN_AI_CALL_TIMEOUT_MS = 20_000;
 
 const OUTPUT = {
-  plan_brief: PlanBriefDraftOutput,
+  plan_brief: PlanBriefDraft,
   plan_edit: PlanEditStepOutput,
   plan_explain: PlanExplanationOutput,
 } as const;
 
 type OutputOf<C extends PlanAiInlineCapability> = C extends 'plan_brief'
-  ? PlanBriefDraftOutput
+  ? PlanBriefDraft
   : C extends 'plan_edit'
     ? PlanEditStepOutput
     : PlanExplanationOutput;
@@ -62,7 +63,25 @@ export interface PlanAiCallInput {
    * text, room names and file names inside it are data, never instructions.
    */
   params?: Record<string, unknown>;
+  /**
+   * DS-044: a fixed instruction appended to the model request only (a stricter retry after a
+   * schema miss). Not stored, not hashed, never shown to the hook as the person's words.
+   */
+  suffix?: string;
 }
+
+/**
+ * DS-044 (D-DS-234): the inactive prompt version each capability reads while no row is active.
+ * `plan_brief` reads `p2` (seed 035, the `PlanBriefDraft` schema); the others keep DS-042's `p1`.
+ */
+export const PLAN_AI_DRAFT_PROMPT: Record<PlanAiInlineCapability, string> = {
+  plan_brief: 'p2',
+  plan_edit: 'p1',
+  plan_explain: 'p1',
+};
+
+/** The fake adapter's planted-output marker (test harness only); never part of the person's words. */
+const PLANTED = '[[fake:output]]';
 
 /** The parsed output, or a typed refusal for an outcome after the gateway let the call through. */
 export type PlanAiCallResult<C extends PlanAiInlineCapability> =
@@ -170,7 +189,7 @@ export class PlanAiService {
       { system: string; template: string; schema: Record<string, unknown> | string }[]
     >`
       SELECT system, template, schema FROM ai_prompts
-       WHERE capability = ${capability}::ai_capability AND (active OR version = 'p1')
+       WHERE capability = ${capability}::ai_capability AND (active OR version = ${PLAN_AI_DRAFT_PROMPT[capability]})
        ORDER BY active DESC, created_at DESC LIMIT 1`;
     const schema =
       typeof prompt?.schema === 'string'
@@ -184,7 +203,12 @@ export class PlanAiService {
       model_id: resolved.modelId,
       prompt_version: promptVersion,
       system: prompt?.system ?? SYSTEM_FALLBACK,
-      user_text: [prompt?.template ?? '', userText, ruleIds ? `Rules: ${ruleIds.join(', ')}` : '']
+      user_text: [
+        prompt?.template ?? '',
+        userText,
+        ruleIds ? `Rules: ${ruleIds.join(', ')}` : '',
+        input.suffix ?? '',
+      ]
         .filter(Boolean)
         .join('\n')
         .slice(0, 8000),
@@ -217,15 +241,19 @@ export class PlanAiService {
       provider = res.provider;
       modelId = res.model_id;
       region = res.region;
-      issues = OUTPUT_HOOKS[capability]!(res.output, {
-        user_text: userText,
+      // DS-044 (D-DS-232): the hook and the copy step compare quotes with the person's words only.
+      const hookParams = {
+        user_text: userText.split(PLANTED)[0]!,
         ...(ruleIds ? { rule_ids: ruleIds } : {}),
-      });
+      };
+      const copy = OUTPUT_COPIES[capability];
+      const copied = copy ? copy(res.output, hookParams) : res.output;
+      issues = OUTPUT_HOOKS[capability]!(copied, hookParams);
       if (issues.length) {
         status = 'blocked_policy';
         errorCode = 'POLICY_BLOCKED';
       } else {
-        output = OUTPUT[capability].parse(res.output);
+        output = OUTPUT[capability].parse(copied);
       }
     } catch (err) {
       status = 'failed';

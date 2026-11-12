@@ -133,9 +133,10 @@ describe('brief wizard with floors', () => {
     document.body.append(host);
     root = createRoot(host);
     act(() => root!.render(<BriefWizard onCancel={() => {}} onDone={() => {}} />));
+    click('Next'); // DS-044: Describe comes first
     click('Independent house');
     click('Next');
-    expect(host.textContent).toContain('2. Floors');
+    expect(host.textContent).toContain('3. Floors');
     click('G+1 (two floors)');
     click('More floors');
     expect(host.textContent).toContain('Tatva lays out up to three floors.');

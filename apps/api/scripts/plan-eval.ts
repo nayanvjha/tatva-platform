@@ -16,7 +16,7 @@ import { join, resolve } from 'node:path';
  * `test/ai/plan-eval.test.ts`. Plain Node (type stripping): no workspace imports.
  */
 
-export const SET_FILES = ['plan-brief-v1.json', 'plan-edit-v1.json', 'plan-injection-v1.json'];
+export const SET_FILES = ['plan-brief-v2.json', 'plan-edit-v1.json', 'plan-injection-v1.json'];
 
 export const SPEND_FILE = /^SPEND-(\d{4}-\d{2}-\d{2})-plan-eval\.md$/;
 

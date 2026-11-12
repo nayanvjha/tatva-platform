@@ -84,7 +84,7 @@ describe('brief wizard engine choice', () => {
     document.body.append(host);
     root = createRoot(host);
     act(() => root!.render(<BriefWizard onCancel={() => {}} onDone={() => {}} />));
-    for (let i = 0; i < 4; i++) click('Next');
+    for (let i = 0; i < 5; i++) click('Next'); // DS-044: Describe comes first
     const box = [...host.querySelectorAll('label')].find((l) =>
       l.textContent?.includes('Try the new layout engine'),
     )!;
@@ -106,7 +106,7 @@ describe('brief wizard engine choice', () => {
     act(() =>
       root!.render(<BriefWizard onCancel={() => {}} onDone={() => {}} defaultEngine="v2" />),
     );
-    for (let i = 0; i < 4; i++) click('Next');
+    for (let i = 0; i < 5; i++) click('Next'); // DS-044: Describe comes first
     const box = [...host.querySelectorAll('label')].find((l) =>
       l.textContent?.includes('Use the new layout engine'),
     )!;

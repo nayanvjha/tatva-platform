@@ -1,6 +1,11 @@
 import type { Facing, PlanScene, RoomType } from '@tatva/contracts';
 import type { Point } from '../../geometry';
-import { VASTU_PREFERENCES, VASTU_SOURCE } from '../india';
+import {
+  activeVastuPreferences,
+  VASTU_PREFERENCES,
+  type VastuPreference,
+  VASTU_SOURCE,
+} from '../india';
 import { compassZone } from '../validate';
 
 /**
@@ -39,10 +44,12 @@ export function vastuFromPoints(
   facing: Facing | null,
   box: { x0: number; y0: number; x1: number; y1: number },
   rooms: readonly VastuRoomPoint[],
+  /** DS-051: the preferences switched on (default: the whole default set). */
+  prefs: readonly VastuPreference[] = VASTU_PREFERENCES,
 ): VastuScore | null {
-  if (!vastu || !facing) return null;
+  if (!vastu || !facing || !prefs.length) return null;
   const items: VastuItem[] = [];
-  for (const pref of VASTU_PREFERENCES) {
+  for (const pref of prefs) {
     const list = rooms.filter((r) => pref.types.includes(r.type));
     if (!list.length) continue;
     const r = list[0]!;
@@ -63,7 +70,8 @@ export function vastuFromPoints(
 
 /** The score of a finished plan, from its own facing, brief and room anchors. */
 export function vastuScore(plan: PlanScene): VastuScore | null {
-  if (!plan.brief?.vastu || !plan.facing || !plan.nodes.length) return null;
+  const prefs = activeVastuPreferences(plan.brief);
+  if (!prefs.length || !plan.facing || !plan.nodes.length) return null;
   const xs = plan.nodes.map((n) => n.x_mm);
   const ys = plan.nodes.map((n) => n.y_mm);
   return vastuFromPoints(
@@ -75,5 +83,6 @@ export function vastuScore(plan: PlanScene): VastuScore | null {
       type: r.type,
       at: { x: r.anchor.x_mm, y: r.anchor.y_mm },
     })),
+    prefs,
   );
 }

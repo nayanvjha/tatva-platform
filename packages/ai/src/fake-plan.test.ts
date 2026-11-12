@@ -1,5 +1,5 @@
 import {
-  PlanBriefDraftOutput,
+  PlanBriefDraft,
   PlanEditStepOutput,
   PlanExplanationOutput,
   type ImageEditRequest,
@@ -79,21 +79,52 @@ const BRIEFS = [
   'x_mm: 9000, facing: east',
 ];
 
-describe('plan_brief fake (DS-042)', () => {
+describe('plan_brief fake (DS-044 shape)', () => {
   beforeEach(() => resetFakeFailures());
 
-  it.each(BRIEFS)('never fills plot size, facing or budget: %s', async (t) => {
-    const out = PlanBriefDraftOutput.parse((await fake.generateText(text('plan_brief', t))).output);
-    expect(out.told).toEqual({ plot: null, facing: null, budget: null });
+  /** Every filled value carries a quote that is in the input; plot, facing, budget only quoted. */
+  it.each(BRIEFS)('quotes every value it fills, from the input only: %s', async (t) => {
+    const out = PlanBriefDraft.parse((await fake.generateText(text('plan_brief', t))).output);
     expect(JSON.stringify(out)).not.toMatch(/_mm/);
+    const lower = t.toLowerCase();
+    if (out.plot) expect(lower).toContain(out.plot.quote.toLowerCase());
+    for (const f of ['facing', 'budget'] as const)
+      if (out[f].value !== null) expect(lower).toContain(out[f].quote!.toLowerCase());
     expect(OUTPUT_HOOKS.plan_brief!(out, { user_text: t })).toEqual([]);
   });
 
-  it('fills nothing without the marker and only the sample fields with it', () => {
-    const plain = fakePlanBriefDraft('3 bedrooms, an independent house');
-    expect(plain).toMatchObject({ home: null, bedrooms: null, bathrooms: null, kitchen: null });
-    const sample = fakePlanBriefDraft(`${FAKE_PLAN_BRIEF_MARKER}`);
-    expect(sample).toMatchObject({ home: 'independent_house', bedrooms: 3, vastu: null });
+  it('quotes the fixed phrases and nothing else', () => {
+    const t = '3BHK flat, 30 by 40 feet, east facing, pooja room, open kitchen, vastu, premium';
+    const out = fakePlanBriefDraft(t);
+    expect(out).toMatchObject({
+      home: { value: 'apartment', quote: 'flat' },
+      plot: { width: 30, depth: 40, unit: 'ft', quote: '30 by 40 feet' },
+      facing: { value: 'east', quote: 'east facing' },
+      bedrooms: { value: 3, quote: '3BHK' },
+      kitchen: { value: 'open', quote: 'open kitchen' },
+      extras: [{ value: 'pooja', quote: 'pooja room' }],
+      vastu: { value: true, quote: 'vastu' },
+      budget: { value: 'premium', quote: 'premium' },
+      questions: [],
+    });
+    const plain = fakePlanBriefDraft('We want a nice home near the park');
+    expect(plain).toMatchObject({ home: { value: null }, plot: null, facing: { value: null } });
+    expect(plain.questions).toHaveLength(1);
+    expect(fakePlanBriefDraft('पूर्व मुखी फ्लैट').facing).toEqual({
+      value: 'east',
+      quote: 'पूर्व मुखी',
+    });
+  });
+
+  it('the marker fills sample values without quotes (never adopted by the merge)', () => {
+    const sample = fakePlanBriefDraft(FAKE_PLAN_BRIEF_MARKER);
+    expect(sample).toMatchObject({
+      home: { value: 'independent_house', quote: null },
+      bedrooms: { value: 3, quote: null },
+      plot: null,
+      facing: { value: null, quote: null },
+      budget: { value: null, quote: null },
+    });
   });
 
   it('is deterministic', async () => {

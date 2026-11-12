@@ -195,13 +195,18 @@ describe('PlanAiService.call outcomes', () => {
     expect(String(params.user_text)).toContain(REDACTED_PHONE);
   });
 
-  it('never fills plot, facing or budget on the fake, even with the sample marker', async () => {
+  it('never fills plot, facing or budget on the fake, even with the sample marker (DS-044 shape)', async () => {
     const res = await svc.call(actor(ho.userId), 'plan_brief', {
       userText: `${FAKE_PLAN_BRIEF_MARKER} 30 x 40 plot facing east, budget 40 lakh`,
     });
     expect(res).toMatchObject({
       ok: true,
-      output: { home: 'independent_house', told: { plot: null, facing: null, budget: null } },
+      output: {
+        home: { value: 'independent_house', quote: null },
+        plot: null,
+        facing: { value: null, quote: null },
+        budget: { value: null, quote: null },
+      },
     });
   });
 

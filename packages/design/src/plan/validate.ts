@@ -1,5 +1,4 @@
 import type { PlanFinding, PlanScene, PlanStatusStep } from '@tatva/contracts';
-import { ROOM_MINIMUMS } from '../rules';
 import { analysePlan, type PlanAnalysis } from './analyse';
 import { columnOpeningClashes } from './columns';
 import { compareIds } from './robust';
@@ -12,8 +11,10 @@ import { voidFindings } from './voids';
 import {
   DOOR_SOURCE,
   DOOR_WIDTH,
+  activeVastuPreferences,
   isHabitable,
-  VASTU_PREFERENCES,
+  planCityId,
+  roomMinimumFor,
   VASTU_SOURCE,
   WINDOW_FLOOR_RATIO,
   WINDOW_SOURCE,
@@ -353,9 +354,11 @@ function validateLevel(
     });
   }
   // RM-01/02/04: room minimums (HBC 2017 7.4, reused from rules.ts). DS-014: the true floor area
-  // inside the wall faces and the least width of that outline.
+  // inside the wall faces and the least width of that outline. DS-051: read through the reviewed
+  // room table; a city override applies only when the plan names that city (none exists yet).
+  const cityId = planCityId(plan);
   for (const g of closedRooms) {
-    const rule = ROOM_MINIMUMS[g.room.type];
+    const rule = roomMinimumFor(g.room.type, cityId);
     if (!rule) continue;
     const small = g.net_area_mm2 < rule.min_area_mm2;
     const narrow = g.least_width_mm < rule.min_width_mm;
@@ -436,12 +439,14 @@ function validateLevel(
       source: null,
     });
   }
-  // PL-VASTU: preferences only.
-  if (plan.brief?.vastu && plan.facing && closedRooms.length) {
+  // PL-VASTU: preferences only. DS-051: only the preferences the person kept switched on; with
+  // no facing there is no finding (the editor shows `vastuNote` instead).
+  const vastuPrefs = activeVastuPreferences(plan.brief);
+  if (vastuPrefs.length && plan.facing && closedRooms.length) {
     const xs = plan.nodes.map((n) => n.x_mm);
     const ys = plan.nodes.map((n) => n.y_mm);
     const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
-    for (const pref of VASTU_PREFERENCES) {
+    for (const pref of vastuPrefs) {
       for (const g of closedRooms.filter((r) => pref.types.includes(r.room.type))) {
         const zone = compassZone(
           plan.facing,

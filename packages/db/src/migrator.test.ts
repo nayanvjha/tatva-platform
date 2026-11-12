@@ -11,6 +11,7 @@ import {
   DESIGN_BRIEF_JSON_SCHEMA,
   MOODBOARD_JSON_SCHEMA,
   PLAN_BRIEF_DRAFT_JSON_SCHEMA,
+  PLAN_BRIEF_DRAFT_P2_JSON_SCHEMA,
   PLAN_EDIT_STEP_JSON_SCHEMA,
   PLAN_EXPLANATION_JSON_SCHEMA,
   PRO_BRIEF_JSON_SCHEMA,
@@ -3580,5 +3581,56 @@ describe('DS-063 plan exports (migration 0043, seed 036, D-DS-252, D-DS-253)', (
     const [row] = await temp.sql<{ value: Record<string, unknown> }[]>`
       SELECT value FROM settings WHERE key = 'features.plan_sheets'`;
     expect(row!.value).toEqual({ enabled: false, url_ttl_seconds: 300, sweep_after_minutes: 30 });
+  });
+});
+
+describe('DS-044 plan_brief p2 prompt (seed 035, D-DS-230, D-DS-234)', () => {
+  it('adds one inactive p2 row with the PlanBriefDraft schema; p1 and the switch are unchanged', async () => {
+    const rows = await temp.sql<
+      { version: string; schema: unknown; active: boolean; system: string }[]
+    >`
+      SELECT version, schema, active, system FROM ai_prompts
+       WHERE capability = 'plan_brief' ORDER BY version`;
+    expect(rows.map((r) => r.version)).toEqual(['p1', 'p2']);
+    expect(rows.every((r) => !r.active)).toBe(true);
+    const p2 = rows[1]!;
+    expect(p2.schema).toEqual(PLAN_BRIEF_DRAFT_P2_JSON_SCHEMA);
+    expect(p2.system).toContain('never write a coordinate');
+    expect(p2.system).toContain('copy into quote the exact words');
+    expect(rows[0]!.schema).toEqual(PLAN_BRIEF_DRAFT_JSON_SCHEMA);
+    const [caps] = await temp.sql<{ value: Record<string, unknown> }[]>`
+      SELECT value FROM settings WHERE key = 'ai.capabilities'`;
+    expect(caps!.value.plan_brief).toBe(false);
+    await seed(temp.sql);
+    const again = await temp.sql<{ n: number }[]>`
+      SELECT count(*)::int AS n FROM ai_prompts WHERE capability = 'plan_brief'`;
+    expect(again[0]!.n).toBe(2);
+  });
+});
+
+describe('DS-051 plan_brief schemas follow HomeKind (seed 038, D-DS-248)', () => {
+  it('stores the current contract schemas for p1 and p2, keeps them inactive, and keeps a staff change', async () => {
+    const rows = async () =>
+      temp.sql<{ version: string; schema: Record<string, unknown>; active: boolean }[]>`
+        SELECT version, schema, active FROM ai_prompts
+         WHERE capability = 'plan_brief' ORDER BY version`;
+    const now = await rows();
+    expect(now.map((r) => r.version)).toEqual(['p1', 'p2']);
+    expect(now[0]!.schema).toEqual(PLAN_BRIEF_DRAFT_JSON_SCHEMA);
+    expect(now[1]!.schema).toEqual(PLAN_BRIEF_DRAFT_P2_JSON_SCHEMA);
+    expect(JSON.stringify(now[1]!.schema)).toContain('"villa"');
+    expect(now.every((r) => !r.active)).toBe(true);
+    await seed(temp.sql);
+    expect(await rows()).toEqual(now);
+    const changed = { ...PLAN_BRIEF_DRAFT_P2_JSON_SCHEMA, description: 'staff edit' };
+    await temp.sql`UPDATE ai_prompts SET schema = ${JSON.stringify(changed)}::jsonb
+                    WHERE capability = 'plan_brief' AND version = 'p2'`;
+    try {
+      await seed(temp.sql);
+      expect((await rows())[1]!.schema).toEqual(changed);
+    } finally {
+      await temp.sql`UPDATE ai_prompts SET schema = ${JSON.stringify(PLAN_BRIEF_DRAFT_P2_JSON_SCHEMA)}::jsonb
+                      WHERE capability = 'plan_brief' AND version = 'p2'`;
+    }
   });
 });
