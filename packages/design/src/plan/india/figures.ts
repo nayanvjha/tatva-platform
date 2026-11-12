@@ -16,7 +16,7 @@ export function allIndiaFigures(): { where: string; basis: FigureBasis }[] {
   for (const t of Object.values(HOME_TYPOLOGIES)) {
     out.push({ where: `typology ${t.id} description`, basis: t.description_source });
     for (const [k, v] of Object.entries(t.target_overrides))
-      out.push({ where: `typology ${t.id} ${k} target`, basis: v!.source });
+      out.push({ where: `typology ${t.id} ${k} target`, basis: v.source });
   }
   for (const e of Object.values(STORAGE_ELEMENTS))
     for (const s of e.sizes) out.push({ where: `storage ${e.id} ${s.label}`, basis: s.source });

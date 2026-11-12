@@ -35,7 +35,7 @@ describe('DS-051 home typologies', () => {
     const v = typologyTargetMm2('villa', 'living')!;
     expect(v).toBeGreaterThan(ROOM_TABLE.living.target_area_mm2);
     for (const t of Object.values(HOME_TYPOLOGIES.villa.target_overrides))
-      expect(t!.source.source_id).toBe('tatva-assumption');
+      expect(t.source.source_id).toBe('tatva-assumption');
   });
 });
 

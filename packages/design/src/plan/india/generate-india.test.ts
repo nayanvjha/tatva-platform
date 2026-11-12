@@ -8,7 +8,7 @@ import { DEFAULT_BRIEF } from '../language';
 import { validatePlan } from '../validate';
 import { ROOM_TABLE } from './rooms';
 
-const REG = new Set(Object.values(ROOM_MINIMUMS).map((r) => r!.id));
+const REG = new Set(Object.values(ROOM_MINIMUMS).map((r) => r.id));
 
 const brief = (home: HomeKind, vastu: boolean): PlanBrief => ({
   ...DEFAULT_BRIEF,
