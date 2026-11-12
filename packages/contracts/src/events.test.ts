@@ -173,6 +173,9 @@ const ADDITIONS = new Set([
   'estimate_declined',
   'estimate_change_sent',
   'project_cancelled',
+  // Design Studio DS-063 drawing sheets (D-DS-256).
+  'plan_sheets_requested',
+  'plan_sheets_delivered',
 ]);
 
 const registered = [...CLIENT_EVENT_NAMES, ...SERVER_EVENT_NAMES] as string[];
