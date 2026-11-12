@@ -22,6 +22,7 @@ import pino from 'pino';
 import { loadWorkerEnv, type WorkerEnv } from './env';
 import { DELETION_JOB, runDeletion } from './jobs/deletion';
 import { BOARD_EXPORT_SWEEP_JOB, runBoardExport, runBoardExportSweep } from './jobs/board-export';
+import { PLAN_SHEETS_SWEEP_JOB, runPlanSheets, runPlanSheetsSweep } from './jobs/plan-sheets';
 import { runFirstReplyStats } from './jobs/first-reply';
 import { ANALYTICS_RETENTION_JOB, runAnalyticsRetention } from './jobs/analytics-retention';
 import { runStudioColourFamilies, STUDIO_COLOUR_FAMILIES_JOB } from './jobs/studio-colour-families';
@@ -80,6 +81,8 @@ import {
   AI_USAGE_RESET_JOB,
   BOARD_EXPORT_JOB,
   EXPORT_QUEUE,
+  PLAN_SHEETS_JOB,
+  type PlanSheetsData,
   type AiRetentionData,
   type BoardExportData,
   type AiRunData,
@@ -165,6 +168,8 @@ async function main(): Promise<void> {
     // MB-6: removal clocks every 15 minutes; J-34 licence review daily (exits while disabled).
     [REMOVAL_SLA_SWEEP_JOB, SCHEDULE.every15min],
     [BOARD_EXPORT_SWEEP_JOB, SCHEDULE.every15min],
+    // DS-063 J-39: drawing sheet PDFs older than `features.plan_sheets.sweep_after_minutes`.
+    [PLAN_SHEETS_SWEEP_JOB, SCHEDULE.every15min],
     [LICENCE_REVIEW_JOB, SCHEDULE.daily],
     // TC3.4 J-35: library expiry hourly, whatever the external switch (D-TC-50).
     [LIBRARY_EXPIRY_JOB, SCHEDULE.hourly],
@@ -326,6 +331,14 @@ async function main(): Promise<void> {
             FROM settings WHERE key = 'features.board_export'`;
         const result = await runBoardExportSweep({ sql: db.sql, storage }, row?.minutes ?? 30);
         log.info({ job: job.name, ...result }, 'board export sweep completed');
+        return result;
+      }
+      if (job.name === PLAN_SHEETS_SWEEP_JOB) {
+        const [row] = await db.sql<{ minutes: number }[]>`
+          SELECT coalesce((value->>'sweep_after_minutes')::int, 30) AS minutes
+            FROM settings WHERE key = 'features.plan_sheets'`;
+        const result = await runPlanSheetsSweep({ sql: db.sql, storage }, row?.minutes ?? 30);
+        log.info({ job: job.name, ...result }, 'plan sheets sweep completed');
         return result;
       }
       if (job.name === VERIFICATION_SLA_SWEEP_JOB) {
@@ -500,18 +513,27 @@ async function main(): Promise<void> {
       .then((dead) => log.error({ job: job?.name, deliveryId: job?.id, dead }, 'push dead letter'));
   });
 
-  // J-25 board PDF exports (A4, D-A4-30): their own queue; one at a time keeps memory flat.
+  // J-25 board PDF exports (A4, D-A4-30) and J-39 plan drawing sheets (DS-063): their own queue,
+  // routed by job name; one at a time keeps memory flat. Any other name still throws.
   const exportsWorker = new Worker(
     EXPORT_QUEUE,
     async (job) => {
-      if (job.name !== BOARD_EXPORT_JOB) throw new Error(`unknown job ${job.name}`);
-      const { export_id } = job.data as BoardExportData;
-      const outcome = await runBoardExport(
-        { sql: db.sql, storage, webOrigin: env.PUBLIC_WEB_URL, log },
-        export_id,
-      );
-      log.info({ job: job.name, exportId: export_id, outcome }, 'board export');
-      return { outcome };
+      if (job.name === BOARD_EXPORT_JOB) {
+        const { export_id } = job.data as BoardExportData;
+        const outcome = await runBoardExport(
+          { sql: db.sql, storage, webOrigin: env.PUBLIC_WEB_URL, log },
+          export_id,
+        );
+        log.info({ job: job.name, exportId: export_id, outcome }, 'board export');
+        return { outcome };
+      }
+      if (job.name === PLAN_SHEETS_JOB) {
+        const { export_id } = job.data as PlanSheetsData;
+        const outcome = await runPlanSheets({ sql: db.sql, storage, log }, export_id);
+        log.info({ job: job.name, exportId: export_id, outcome }, 'plan sheets');
+        return { outcome };
+      }
+      throw new Error(`unknown job ${job.name}`);
     },
     { connection, concurrency: 1 },
   );

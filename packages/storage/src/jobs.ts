@@ -143,6 +143,14 @@ export const BOARD_EXPORT_JOB = 'j25-board-export';
 export interface BoardExportData {
   export_id: string;
 }
+/**
+ * J-39 (DS-063, D-DS-254): one plan's drawing sheets as a PDF, on the same `exports` queue. The API
+ * produces it with jobId `j39-{export_id}`; the worker routes by name, so J-25 is unchanged.
+ */
+export const PLAN_SHEETS_JOB = 'j39-plan-sheets';
+export interface PlanSheetsData {
+  export_id: string;
+}
 
 /**
  * J-23 Ideas feed order keys (Track C Part 14, TC14.3; D-TC-106): refreshes `ideas_feed_order` (0035)
