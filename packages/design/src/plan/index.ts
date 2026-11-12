@@ -38,3 +38,6 @@ export * from './site';
 export * from './site-checks';
 export * from './site-rules';
 export * from './benchmark';
+export * from './wet';
+export * from './kitchen';
+export * from './ventilation';

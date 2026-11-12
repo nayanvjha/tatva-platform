@@ -40,6 +40,12 @@ export default fixture({
       'RM-01',
       'RM-01',
       'RM-02',
+      'PL-VENT-02',
+      'PL-WET-01',
+      'PL-WET-01',
+      'PL-WET-01',
+      'PL-WET-01',
+      'PL-WET-01',
     ],
   },
 });
