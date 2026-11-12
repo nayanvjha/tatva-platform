@@ -27,11 +27,31 @@ export const DEFAULT_BRIEF: PlanBrief = {
   budget: 'unknown',
 };
 
+/**
+ * DS-044 (D-DS-231): the words each read came from, as matched in the normalised text (lower case,
+ * commas and semicolons as spaces, single spaces). `mergeBriefDraft` checks them like a model's
+ * quotes, so the fixed reader and a model pass the same gates.
+ */
+export interface BriefQuotes {
+  home?: string;
+  plot?: string;
+  facing?: string;
+  bedrooms?: string;
+  bathrooms?: string;
+  kitchen?: string;
+  vastu?: string;
+  budget?: string;
+  extras: Partial<Record<PlanBrief['extras'][number], string>>;
+  priorities: Partial<Record<PlanBrief['priorities'][number], string>>;
+}
+
 export interface BriefParse {
   brief: PlanBrief;
   understood: string[];
   /** Words that looked like requirements but were not read. */
   ignored: string[];
+  /** DS-044: the matched words behind each read field. */
+  quotes: BriefQuotes;
 }
 
 const NUM: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, single: 1, double: 2 };
@@ -41,17 +61,22 @@ export function parseBrief(text: string, base: PlanBrief = DEFAULT_BRIEF): Brief
   const t = ` ${text.toLowerCase().replace(/[,;]+/g, ' ').replace(/\s+/g, ' ')} `;
   const b: PlanBrief = { ...base, extras: [...base.extras], priorities: [...base.priorities] };
   const understood: string[] = [];
+  const quotes: BriefQuotes = { extras: {}, priorities: {} };
+  const q = (x: RegExpExecArray) => x[0].trim();
   let m: RegExpExecArray | null;
 
   if ((m = /\b([1-4])\s*-?\s*bhk\b/.exec(t))) {
     b.bedrooms = Number(m[1]);
+    quotes.bedrooms = q(m);
     understood.push(`${b.bedrooms} bedrooms (from ${m[1]}BHK)`);
   } else if ((m = /\b([1-4]|one|two|three|four)\s*(?:bed ?rooms?|beds|br)\b/.exec(t))) {
     b.bedrooms = n(m[1]!);
+    quotes.bedrooms = q(m);
     understood.push(`${b.bedrooms} bedrooms`);
   }
   if ((m = /\b([1-4]|one|two|three|four)\s*(?:bath ?rooms?|baths|toilets?|washrooms?)\b/.exec(t))) {
     b.bathrooms = n(m[1]!);
+    quotes.bathrooms = q(m);
     understood.push(`${b.bathrooms} bathrooms`);
   }
   // Size: "30 x 40 ft", "30 by 40 feet", "9 x 12 m", "9m x 12m".
@@ -70,23 +95,28 @@ export function parseBrief(text: string, base: PlanBrief = DEFAULT_BRIEF): Brief
     const k = unit === 'm' ? 1_000 : 304.8;
     b.plot_width_mm = Math.round((a * k) / 50) * 50;
     b.plot_depth_mm = Math.round((c * k) / 50) * 50;
+    quotes.plot = q(m);
     understood.push(
       `outer size ${a} by ${c} ${unit === 'm' ? 'm' : 'ft'}${unitRaw ? '' : ' (no unit given: read as ' + (unit === 'm' ? 'metres' : 'feet') + ')'}`,
     );
   }
   if ((m = /\b(north|east|south|west)[- ]?facing\b|\bfacing (north|east|south|west)\b/.exec(t))) {
     b.facing = (m[1] ?? m[2]) as PlanBrief['facing'];
+    quotes.facing = q(m);
     understood.push(`entrance faces ${b.facing}`);
   }
-  if (/\b(flat|apartment)\b/.test(t)) {
+  if ((m = /\b(flat|apartment)\b/.exec(t))) {
     b.home = 'apartment';
+    quotes.home = q(m);
     understood.push('apartment');
-  } else if (/\b(house|villa|independent|bungalow|kothi)\b/.test(t)) {
+  } else if ((m = /\b(house|villa|independent|bungalow|kothi)\b/.exec(t))) {
     b.home = 'independent_house';
+    quotes.home = q(m);
     understood.push('independent house');
   }
-  if (/\bopen kitchen\b|\bopen[- ]plan kitchen\b/.test(t)) {
+  if ((m = /\bopen kitchen\b|\bopen[- ]plan kitchen\b/.exec(t))) {
     b.kitchen = 'open';
+    quotes.kitchen = q(m);
     understood.push('open kitchen');
   }
   const extras: [RegExp, PlanBrief['extras'][number], string][] = [
@@ -98,8 +128,10 @@ export function parseBrief(text: string, base: PlanBrief = DEFAULT_BRIEF): Brief
     [/\b(foyer|entrance lobby)\b/, 'foyer', 'foyer'],
   ];
   for (const [re, key, label] of extras) {
-    if (re.test(t) && !b.extras.includes(key)) {
+    const x = re.exec(t);
+    if (x && !b.extras.includes(key)) {
       b.extras.push(key);
+      quotes.extras[key] = q(x);
       understood.push(label);
     }
   }
@@ -112,13 +144,16 @@ export function parseBrief(text: string, base: PlanBrief = DEFAULT_BRIEF): Brief
     [/\b(big|large|spacious) bedrooms?\b/, 'large_bedrooms', 'large bedrooms'],
   ];
   for (const [re, key, label] of prios) {
-    if (re.test(t) && !b.priorities.includes(key)) {
+    const x = re.exec(t);
+    if (x && !b.priorities.includes(key)) {
       b.priorities.push(key);
+      quotes.priorities[key] = q(x);
       understood.push(label);
     }
   }
-  if (/\bvastu\b/.test(t) && !/\b(no|without|not) vastu\b/.test(t)) {
+  if ((m = /\bvastu\b/.exec(t)) && !/\b(no|without|not) vastu\b/.test(t)) {
     b.vastu = true;
+    quotes.vastu = q(m);
     understood.push(
       b.facing ? 'Vastu as a preference' : 'Vastu as a preference (needs the facing to be set)',
     );
@@ -130,8 +165,9 @@ export function parseBrief(text: string, base: PlanBrief = DEFAULT_BRIEF): Brief
     [/\b(budget|economical|basic|essential)\b/, 'essential'],
   ];
   for (const [re, band] of budgets)
-    if (re.test(t)) {
+    if ((m = re.exec(t))) {
       b.budget = band;
+      quotes.budget = q(m);
       understood.push(`budget band: ${band}`);
       break;
     }
@@ -141,7 +177,7 @@ export function parseBrief(text: string, base: PlanBrief = DEFAULT_BRIEF): Brief
       /\b(garage|parking|lift|staircase|stairs|floors?|storey|basement|terrace|garden|pool)\b/g,
     ) ?? []
   ).filter((x, i, a) => a.indexOf(x) === i);
-  return { brief: b, understood, ignored };
+  return { brief: b, understood, ignored, quotes };
 }
 
 // ---------------------------------------------------------------------------------------------

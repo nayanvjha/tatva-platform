@@ -11,6 +11,7 @@ import {
   DESIGN_BRIEF_JSON_SCHEMA,
   MOODBOARD_JSON_SCHEMA,
   PLAN_BRIEF_DRAFT_JSON_SCHEMA,
+  PLAN_BRIEF_DRAFT_P2_JSON_SCHEMA,
   PLAN_EDIT_STEP_JSON_SCHEMA,
   PLAN_EXPLANATION_JSON_SCHEMA,
   PRO_BRIEF_JSON_SCHEMA,
@@ -3508,5 +3509,29 @@ describe('DS-042 Studio AI capabilities (migration 0042, seed 034, D-DS-200 to D
     expect(by.plan_explain!.schema).toEqual(PLAN_EXPLANATION_JSON_SCHEMA);
     expect(by.plan_render!.schema).toEqual({});
     for (const r of rows) expect(r.system).toContain('never write a coordinate, a size');
+  });
+});
+
+describe('DS-044 plan_brief p2 prompt (seed 035, D-DS-230, D-DS-234)', () => {
+  it('adds one inactive p2 row with the PlanBriefDraft schema; p1 and the switch are unchanged', async () => {
+    const rows = await temp.sql<
+      { version: string; schema: unknown; active: boolean; system: string }[]
+    >`
+      SELECT version, schema, active, system FROM ai_prompts
+       WHERE capability = 'plan_brief' ORDER BY version`;
+    expect(rows.map((r) => r.version)).toEqual(['p1', 'p2']);
+    expect(rows.every((r) => !r.active)).toBe(true);
+    const p2 = rows[1]!;
+    expect(p2.schema).toEqual(PLAN_BRIEF_DRAFT_P2_JSON_SCHEMA);
+    expect(p2.system).toContain('never write a coordinate');
+    expect(p2.system).toContain('copy into quote the exact words');
+    expect(rows[0]!.schema).toEqual(PLAN_BRIEF_DRAFT_JSON_SCHEMA);
+    const [caps] = await temp.sql<{ value: Record<string, unknown> }[]>`
+      SELECT value FROM settings WHERE key = 'ai.capabilities'`;
+    expect(caps!.value.plan_brief).toBe(false);
+    await seed(temp.sql);
+    const again = await temp.sql<{ n: number }[]>`
+      SELECT count(*)::int AS n FROM ai_prompts WHERE capability = 'plan_brief'`;
+    expect(again[0]!.n).toBe(2);
   });
 });

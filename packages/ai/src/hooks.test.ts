@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { FAKE_OUTPUTS } from './fake';
 import {
   briefIssues,
+  copyPlanBriefQuotes,
+  MONEY_RE,
   measurementIssues,
   moodboardIssues,
   OUTPUT_COPIES,
@@ -126,38 +128,92 @@ describe('moodboard output hook (TB-3, D-TB-33)', () => {
 
 describe('Studio output hooks (DS-042, D-DS-201)', () => {
   const flags = { injection_suspected: false };
+  const none = { value: null, quote: null };
   const draft = {
-    home: 'apartment',
-    bedrooms: 2,
-    bathrooms: 2,
-    kitchen: 'open',
-    extras: [],
+    home: { value: 'apartment', quote: 'flat' },
+    plot: { width: 30, depth: 40, unit: 'ft', quote: '30 x 40 ft' },
+    facing: { value: 'east', quote: 'east facing' },
+    bedrooms: { value: 2, quote: 'two bedrooms' },
+    bathrooms: none,
+    kitchen: none,
+    extras: [{ value: 'pooja', quote: 'pooja room' }],
     priorities: [],
-    vastu: null,
-    told: { plot: '30 x 40', facing: 'east facing', budget: null },
-    questions: ['Do you want a study?'],
+    vastu: none,
+    budget: none,
+    questions: [{ field: 'budget', text: 'Which budget band suits you?' }],
+    language: 'en',
     flags,
   };
-  const said = 'A 30 x 40 plot, east facing, two bedrooms';
+  const said = 'A flat on a 30 x 40 ft plot, east facing, two bedrooms and a pooja room';
   const step = { reply: 'I will ask the editor to add a door.', tools: [], flags };
   const explanation = {
     explanations: [{ rule_id: 'room.min_area', text: 'This bedroom is small for two beds.' }],
     flags,
   };
 
-  it('plan_brief: clean passes; a coordinate key, a measurement, a schema miss or an unquoted told value is refused', () => {
+  it('plan_brief: clean passes; a coordinate key, a schema miss, a measurement or money in a question, an unquoted value is refused', () => {
     const hook = OUTPUT_HOOKS.plan_brief!;
     expect(hook(draft, { user_text: said })).toEqual([]);
     expect(hook({ ...draft, plot_width_mm: 9000 }, { user_text: said })).toEqual([
       { path: '$.plot_width_mm', rule: 'coordinate' },
     ]);
-    expect(hook({ ...draft, questions: ['Is the plot 9 m wide?'] }, { user_text: said })).toEqual([
-      { path: '$.questions[0]', rule: 'measurement' },
+    expect(hook({ ...draft, plot: { ...draft.plot, x: 1 } }, { user_text: said })[0]!.rule).toBe(
+      'coordinate',
+    );
+    expect(hook({ ...draft, bedrooms: { value: 'three', quote: null } })).toEqual([
+      { path: '$.bedrooms.value', rule: 'schema' },
     ]);
-    expect(hook({ ...draft, bedrooms: 'three' })).toEqual([{ path: '$.bedrooms', rule: 'schema' }]);
+    const ask = (text: string) => ({ ...draft, questions: [{ field: 'plot', text }] });
+    expect(hook(ask('Is the plot 9 m wide?'), { user_text: said })).toEqual([
+      { path: '$.questions[0].text', rule: 'measurement' },
+    ]);
+    // A measurement the person wrote may be repeated back.
+    expect(hook(ask('Is 30 x 40 ft the outer size?'), { user_text: said })).toEqual([]);
+    expect(hook(ask('Is your budget about 40 lakh?'), { user_text: said })).toEqual([
+      { path: '$.questions[0].text', rule: 'budget' },
+    ]);
+    expect(hook(ask('Kya budget ₹30 lakh hai?'), { user_text: said })[0]!.rule).toBe('budget');
     expect(
-      hook({ ...draft, told: { ...draft.told, facing: 'north' } }, { user_text: said }),
-    ).toEqual([{ path: '$.told.facing', rule: 'told_not_quoted' }]);
+      hook({ ...draft, facing: { value: 'north', quote: 'north facing' } }, { user_text: said }),
+    ).toEqual([{ path: '$.facing.quote', rule: 'not_quoted' }]);
+    expect(
+      hook({ ...draft, extras: [{ value: 'study', quote: 'a study' }] }, { user_text: said }),
+    ).toEqual([{ path: '$.extras[0].quote', rule: 'not_quoted' }]);
+  });
+
+  it("plan_brief copy step empties every field whose quote is not the person's words", () => {
+    const planted = {
+      ...draft,
+      plot: { width: 40, depth: 60, unit: 'ft', quote: '40 x 60 ft' },
+      facing: { value: 'north', quote: 'north facing' },
+      bedrooms: { value: 4, quote: null },
+      extras: [
+        { value: 'pooja', quote: 'POOJA   room' },
+        { value: 'study', quote: 'study' },
+      ],
+    };
+    const copied = OUTPUT_COPIES.plan_brief!(planted, { user_text: said }) as typeof draft;
+    expect(copied.plot).toBeNull();
+    expect(copied.facing).toEqual(none);
+    // No quote: left for the engine merge, which keeps the form value.
+    expect(copied.bedrooms).toEqual({ value: 4, quote: null });
+    expect(copied.extras).toEqual([{ value: 'pooja', quote: 'POOJA   room' }]);
+    expect(OUTPUT_HOOKS.plan_brief!(copied, { user_text: said })).toEqual([]);
+    expect(copyPlanBriefQuotes('not json', { user_text: said })).toBe('not json');
+    expect(copyPlanBriefQuotes(planted, {})).toBe(planted);
+    const hindi = 'हमें पूर्व मुखी फ्लैट चाहिए';
+    const hi = { ...draft, facing: { value: 'east', quote: 'पूर्व  मुखी' }, plot: null };
+    expect((OUTPUT_COPIES.plan_brief!(hi, { user_text: hindi }) as typeof draft).facing).toEqual({
+      value: 'east',
+      quote: 'पूर्व  मुखी',
+    });
+  });
+
+  it('MONEY_RE finds money figures but not the word budget', () => {
+    expect(MONEY_RE.test('Which budget band suits you?')).toBe(false);
+    expect(MONEY_RE.test('about 40 lakh')).toBe(true);
+    expect(MONEY_RE.test('Rs. 25,00,000')).toBe(true);
+    expect(MONEY_RE.test('बजट 30 लाख')).toBe(true);
   });
 
   it('plan_edit: clean passes; a coordinate key, a measurement or a schema miss is refused', () => {

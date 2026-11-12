@@ -27,19 +27,28 @@ import {
   levelView,
   TOO_LONG,
   interiorPoint,
-  parseBrief,
   planBounds,
   validatePlan,
 } from '@tatva/design';
 import { useState } from 'react';
 import { FloorRooms, floorsProblem, FloorsStep, withFloorSummary } from './FloorsStep';
+import { DescribeStep } from './DescribeStep';
 import { area, len, lenBoth } from './format';
 import { SiteSetup, type SiteSetupResult } from './SiteSetup';
 import styles from './studio.module.css';
 
 /** DS-021: an independent house gets a Floors step after Home; a flat stays on one floor. */
-const STEPS_FLAT = ['Home', 'Rooms', 'People', 'Preferences', 'Review'] as const;
-const STEPS_HOUSE = ['Home', 'Floors', 'Rooms', 'People', 'Preferences', 'Review'] as const;
+/** DS-044: "Describe your home" comes first; Next skips it for anyone who prefers the form. */
+const STEPS_FLAT = ['Describe', 'Home', 'Rooms', 'People', 'Preferences', 'Review'] as const;
+const STEPS_HOUSE = [
+  'Describe',
+  'Home',
+  'Floors',
+  'Rooms',
+  'People',
+  'Preferences',
+  'Review',
+] as const;
 type StepName = (typeof STEPS_HOUSE)[number] | 'Layouts';
 
 const STAGE_LABEL: Record<GenerationStageV2 | GenerationStageMF, string> = {
@@ -242,8 +251,6 @@ export function BriefWizard({
   const [unit, setUnit] = useState<'m' | 'ft'>('ft');
   const [w, setW] = useState('30');
   const [d, setD] = useState('40');
-  const [describe, setDescribe] = useState('');
-  const [heard, setHeard] = useState<string[] | null>(null);
   const [stages, setStages] = useState<string[]>([]);
   const [result, setResult] = useState<Generated[] | null>(null);
   const [refused, setRefused] = useState<{ reason: string; suggestion: string } | null>(null);
@@ -283,17 +290,17 @@ export function BriefWizard({
     return true;
   };
 
-  const readDescription = () => {
-    const r = parseBrief(describe, brief);
-    setBrief(r.brief);
-    const unitW = r.brief.plot_width_mm / (unit === 'm' ? 1_000 : 304.8);
-    const unitD = r.brief.plot_depth_mm / (unit === 'm' ? 1_000 : 304.8);
-    setW(String(Math.round(unitW * 10) / 10));
-    setD(String(Math.round(unitD * 10) / 10));
-    setHeard([
-      ...r.understood.map((x) => `Understood: ${x}`),
-      ...r.ignored.map((x) => `Not handled in this version: ${x}`),
-    ]);
+  /** DS-044: the describe step changed the brief; the plot sizes follow only the person's own. */
+  const fromDescribe = (b: PlanBrief, plotFromPerson: boolean) => {
+    setBrief(b);
+    const per = unit === 'm' ? 1_000 : 304.8;
+    if (plotFromPerson) {
+      setW(String(Math.round((b.plot_width_mm / per) * 10) / 10));
+      setD(String(Math.round((b.plot_depth_mm / per) * 10) / 10));
+    } else {
+      setW('');
+      setD('');
+    }
   };
 
   const generate = (use: 'v1' | 'v2' = engine) => {
@@ -410,38 +417,15 @@ export function BriefWizard({
         >{`${steps.length + 1}. Layouts`}</li>
       </ol>
 
+      {name === 'Describe' ? (
+        <>
+          <h3 className={styles.h3}>Describe your home</h3>
+          <DescribeStep brief={brief} onBrief={fromDescribe} />
+        </>
+      ) : null}
+
       {name === 'Home' ? (
         <>
-          <label className={styles.field}>
-            <span>Describe your home in a line (optional). I fill the form; you check it.</span>
-            <textarea
-              className={styles.textarea}
-              maxLength={300}
-              value={describe}
-              onChange={(e) => setDescribe(e.target.value)}
-              placeholder="For example: 3BHK, 30 x 40 ft, east facing, pooja room, open kitchen, parents live with us"
-            />
-          </label>
-          <div className={styles.row}>
-            <button
-              type="button"
-              className={styles.btn}
-              disabled={!describe.trim()}
-              onClick={readDescription}
-            >
-              Fill the form from this
-            </button>
-            <span className={styles.caption}>A fixed reader on this device, not an AI model.</span>
-          </div>
-          {heard ? (
-            <ul className={styles.list}>
-              {heard.map((h) => (
-                <li key={h} className={styles.muted}>
-                  {h}
-                </li>
-              ))}
-            </ul>
-          ) : null}
           <fieldset className={styles.field}>
             <legend className={styles.h3}>Home</legend>
             <div className={styles.chips}>

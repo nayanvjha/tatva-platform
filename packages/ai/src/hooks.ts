@@ -1,6 +1,6 @@
 import {
   AssistantStep,
-  PlanBriefDraftOutput,
+  PlanBriefDraft,
   PlanEditStepOutput,
   PlanExplanationOutput,
   type AiCapability,
@@ -56,6 +56,16 @@ export type OutputHook = (output: unknown, params?: Record<string, unknown>) => 
 /** A money figure or an amount word: a brief never states a budget (D-TB-24, D-TB-33). */
 const BUDGET_RE =
   /(?:₹|rs\.?\s?|inr\s?|\$)\s?\d|\d[\d,.]*\s?(?:k\b|lakhs?|lacs?|crores?|thousand)|\bbudget\b/i;
+
+/**
+ * DS-044: the money-figure part of `BUDGET_RE` (a rupee amount or an amount word after a number),
+ * without the bare word "budget", so a plan brief question may ask which budget band suits the
+ * person but never states a figure. Hindi amount words too.
+ */
+export const MONEY_RE = new RegExp(
+  `${BUDGET_RE.source.replace(String.raw`|\bbudget\b`, '')}|लाख|करोड़`,
+  'i',
+);
 
 /**
  * Design brief (D-TB-33): no measurement and no budget or money figure in any section, and
@@ -175,27 +185,97 @@ function studioIssues(
   );
 }
 
-const lower = (s: string) => s.toLowerCase().replace(/\s+/g, ' ').trim();
+/** Quote form: NFC, lower case, commas and semicolons as spaces, single spaces (as the engine's
+ * `normaliseForQuote` in `@tatva/design`; this package does not depend on the engine). */
+const quoteForm = (s: string) =>
+  s.normalize('NFC').toLowerCase().replace(/[,;]+/g, ' ').replace(/\s+/g, ' ').trim();
+const isQuote = (said: string, quote: unknown): boolean =>
+  typeof quote === 'string' &&
+  quoteForm(quote).length > 0 &&
+  quoteForm(said).includes(quoteForm(quote));
+
+/** The single-value fields of a `PlanBriefDraft` (`{ value, quote }`). */
+const BRIEF_QUOTED_FIELDS = [
+  'home',
+  'facing',
+  'bedrooms',
+  'bathrooms',
+  'kitchen',
+  'vastu',
+  'budget',
+] as const;
+
+/** Every quote in a draft with its path. */
+function briefQuotes(o: Record<string, unknown>): { path: string; quote: unknown }[] {
+  const out: { path: string; quote: unknown }[] = [];
+  for (const f of BRIEF_QUOTED_FIELDS) {
+    const v = o[f] as { quote?: unknown } | null | undefined;
+    if (v && v.quote !== null && v.quote !== undefined)
+      out.push({ path: `$.${f}.quote`, quote: v.quote });
+  }
+  const plot = o.plot as { quote?: unknown } | null | undefined;
+  if (plot) out.push({ path: '$.plot.quote', quote: plot.quote });
+  for (const k of ['extras', 'priorities'] as const) {
+    const items = Array.isArray(o[k]) ? (o[k] as { quote?: unknown }[]) : [];
+    items.forEach((i, n) => out.push({ path: `$.${k}[${n}].quote`, quote: i?.quote }));
+  }
+  return out;
+}
 
 /**
- * `plan_brief` (DS-042): the shared check on `questions`; and every `told` quote must appear in the
- * person's own words (`params.user_text`, checked when given), so a length, facing or budget is
- * never invented, only quoted (`told_not_quoted`).
+ * `plan_brief` (DS-044, D-DS-232; replaces DS-042's `p1` check): a coordinate key anywhere is
+ * `coordinate`; then any `PlanBriefDraft` schema miss is `schema`; then a question holding a
+ * measurement that is not in the person's words is `measurement`, and one holding a money figure is
+ * `budget`; then every quote must be the person's own words (`params.user_text`, checked when given):
+ * `not_quoted`. The copy step (`OUTPUT_COPIES.plan_brief`) has already removed fields whose quote
+ * fails, so `not_quoted` here means the copy step did not run.
  */
 export function planBriefIssues(
   output: unknown,
   params?: Record<string, unknown>,
 ): BusinessViolation[] {
-  const issues = studioIssues(PlanBriefDraftOutput, output, (o) => [
-    { path: '$.questions', value: o.questions },
-  ]);
-  if (issues.length) return issues;
-  const said = params?.user_text;
-  if (typeof said !== 'string') return [];
-  const told = (output as PlanBriefDraftOutput).told;
-  return Object.entries<string | null>(told)
-    .filter(([, quote]) => quote !== null && !lower(said).includes(lower(quote)))
-    .map(([k]) => ({ path: `$.told.${k}`, rule: 'told_not_quoted' }));
+  const coords = coordinateKeys(output, '$', []);
+  if (coords.length) return coords;
+  const schemaMiss = schemaIssues(PlanBriefDraft, output);
+  if (schemaMiss.length) return schemaMiss;
+  const draft = output as PlanBriefDraft;
+  const said = typeof params?.user_text === 'string' ? params.user_text : null;
+  const issues: BusinessViolation[] = [];
+  draft.questions.forEach((q, i) => {
+    const path = `$.questions[${i}].text`;
+    const m = MEASUREMENT_RE.exec(q.text.replace(/-/g, ' '));
+    if (m && !(said && isQuote(said, m[0]))) issues.push({ path, rule: 'measurement' });
+    if (MONEY_RE.test(q.text)) issues.push({ path, rule: 'budget' });
+  });
+  if (said)
+    for (const { path, quote } of briefQuotes(draft))
+      if (!isQuote(said, quote)) issues.push({ path, rule: 'not_quoted' });
+  return issues;
+}
+
+/**
+ * `plan_brief` copy step (DS-044, D-DS-232; proposal): before the schema check, a field whose quote
+ * is not the person's words (`params.user_text`) is emptied (`{ value: null, quote: null }`, the
+ * plot `null`, a list item removed), so a value the person did not state never reaches the merge.
+ * A value with no quote is left for the engine merge, which keeps the form value. Returns a new
+ * object; anything that is not an object is returned as it is for the schema check to refuse.
+ */
+export function copyPlanBriefQuotes(output: unknown, params: Record<string, unknown>): unknown {
+  const said = params.user_text;
+  if (typeof said !== 'string' || !output || typeof output !== 'object' || Array.isArray(output))
+    return output;
+  const o = { ...(output as Record<string, unknown>) };
+  for (const f of BRIEF_QUOTED_FIELDS) {
+    const v = o[f] as { quote?: unknown } | null | undefined;
+    if (v && typeof v === 'object' && typeof v.quote === 'string' && !isQuote(said, v.quote))
+      o[f] = { value: null, quote: null };
+  }
+  const plot = o.plot as { quote?: unknown } | null | undefined;
+  if (plot && typeof plot === 'object' && !isQuote(said, plot.quote)) o.plot = null;
+  for (const k of ['extras', 'priorities'] as const)
+    if (Array.isArray(o[k]))
+      o[k] = (o[k] as { quote?: unknown }[]).filter((i) => isQuote(said, i?.quote));
+  return o;
 }
 
 /** `plan_edit` (DS-042): the shared check on the reply and on every tool argument that is text. */
@@ -240,7 +320,8 @@ export const OUTPUT_HOOKS: Partial<Record<AiCapability, OutputHook>> = {
   pro_brief: proTextIssues,
   boq_draft: (output) => quotationIssues(output),
   client_update: proTextIssues,
-  // DS-042 (D-DS-201): the Studio text capabilities. `plan_render` has no text hook.
+  // DS-042 (D-DS-201): the Studio text capabilities. `plan_render` has no text hook. DS-044
+  // replaces the `plan_brief` check for the `PlanBriefDraft` shape.
   plan_brief: planBriefIssues,
   plan_edit: (output) => planEditIssues(output),
   plan_explain: planExplainIssues,
@@ -260,6 +341,8 @@ export const OUTPUT_COPIES: Partial<Record<AiCapability, OutputCopy>> = {
       return output;
     return { ...o, sections: { ...o.sections, timeline: expected } };
   },
+  // DS-044 (D-DS-232): a field whose quote is not the person's words is emptied.
+  plan_brief: copyPlanBriefQuotes,
   // TB-11 (D-TB-102, D-TB-114): grounding removes unsourced figures, prices and measurements.
   pro_brief: (output, params) => groundProOutput('pro_brief', output, params),
   boq_draft: (output, params) => groundProOutput('boq_draft', output, params),
