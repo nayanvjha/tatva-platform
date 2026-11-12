@@ -156,6 +156,9 @@ const HOME_WORDS: Record<HomeKind, RegExp> = {
   apartment: /\b(flat|apartment)\b|फ्लैट|फ़्लैट|अपार्टमेंट/i,
   independent_house:
     /\b(house|villa|independent|bungalow|kothi|duplex)\b|मकान|बंगला|कोठी|इंडिपेंडेंट|स्वतंत्र/i,
+  // DS-051: a villa is also an independent house above, so either reading of "villa" is backed.
+  row_house: /\brow[- ]?houses?\b|\brow housing\b|रो हाउस/i,
+  villa: /\bvillas?\b|विला/i,
 };
 
 const KITCHEN_WORDS: Record<'open' | 'closed', RegExp> = {
@@ -172,7 +175,7 @@ export const BRIEF_QUESTION_TEXT: Record<PlanBriefField, string> = {
   plot: 'How wide and how deep is the plot or flat? Give both sizes with a unit, feet or metres.',
   facing:
     'Which way does the entrance side face: north, east, south or west? Or say it is not known yet.',
-  home: 'Is it an apartment (a flat) or an independent house?',
+  home: 'Is it an apartment (a flat), an independent house, a row house or a villa?',
   bedrooms: 'How many bedrooms would you like?',
   bathrooms: 'How many bathrooms would you like?',
   kitchen: 'Would you like a closed kitchen or an open kitchen?',

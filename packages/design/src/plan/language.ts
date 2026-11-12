@@ -109,7 +109,17 @@ export function parseBrief(text: string, base: PlanBrief = DEFAULT_BRIEF): Brief
     b.home = 'apartment';
     quotes.home = q(m);
     understood.push('apartment');
-  } else if ((m = /\b(house|villa|independent|bungalow|kothi)\b/.exec(t))) {
+  } else if ((m = /\brow[- ]?houses?\b|\brow housing\b/.exec(t))) {
+    // DS-051: "row house" before "house", so it is not read as an independent house.
+    b.home = 'row_house';
+    quotes.home = q(m);
+    understood.push('row house');
+  } else if ((m = /\bvillas?\b/.exec(t))) {
+    b.home = 'villa';
+    quotes.home = q(m);
+    understood.push('villa');
+  } else if ((m = /\b(house|independent|bungalow|kothi)\b/.exec(t))) {
+    // DS-051: "kothi" (a north Indian word for a detached house) reads as an independent house.
     b.home = 'independent_house';
     quotes.home = q(m);
     understood.push('independent house');
