@@ -117,6 +117,7 @@ describe('DS-051 brief wizard: home types and Vastu choices', () => {
 
   it('offers row house and villa with one-line descriptions; a villa gets the Floors step', () => {
     open();
+    click('Next'); // DS-044: Describe comes first
     for (const t of ['Apartment or flat', 'Independent house', 'Row house', 'Villa'])
       expect(button(t), t).toBeDefined();
     expect(host!.textContent).toContain('Row house: One of a row of houses');
@@ -124,12 +125,12 @@ describe('DS-051 brief wizard: home types and Vastu choices', () => {
     click('Villa');
     expect(button('Villa')!.getAttribute('aria-pressed')).toBe('true');
     click('Next');
-    expect(host!.textContent).toContain('2. Floors');
+    expect(host!.textContent).toContain('3. Floors');
   });
 
   it('shows the Vastu checklist disabled until the facing is set', () => {
     open();
-    for (let i = 0; i < 3; i++) click('Next');
+    for (let i = 0; i < 4; i++) click('Next');
     expect(host!.textContent).toContain('Show Vastu preferences');
     expect(host!.textContent).toContain('Vastu is a preference, not a building rule.');
     expect(host!.textContent).toContain('Set the entrance facing first.');

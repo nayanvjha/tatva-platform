@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import type {
   ImageConcept,
   ImageEditRequest,
-  PlanBriefDraftOutput,
+  PlanBriefDraft,
   PlanEditStepOutput,
   PlanExplanationOutput,
 } from '@tatva/contracts';
@@ -16,9 +16,10 @@ import { solidPng } from './png';
  */
 
 /**
- * The fixed phrase that makes the brief fake fill its sample fields (home, bedrooms, bathrooms,
- * kitchen). Without it every field is null or empty. Plot size, facing and budget stay null even
- * with it: the fake never states them, so an evaluation can prove the path keeps them unset.
+ * The fixed phrase that makes the brief fake fill sample values (home, bedrooms, bathrooms,
+ * kitchen) WITHOUT quotes, as a model that did not quote would. The engine merge keeps none of
+ * them, so tests can prove an unquoted value never reaches the brief. Plot size, facing and budget
+ * stay null.
  */
 export const FAKE_PLAN_BRIEF_MARKER = '[[fake:plan-brief]]';
 
@@ -31,18 +32,90 @@ export const FAKE_PLAN_EDIT_REPLY =
 
 const NO_FLAGS = { injection_suspected: false } as const;
 
-export function fakePlanBriefDraft(text: string): PlanBriefDraftOutput {
+const NONE = { value: null, quote: null } as const;
+
+/**
+ * DS-044 (D-DS-232): the fixed phrases the brief fake reads, each quoted from the person's text as
+ * written. Everything else is null, so CI exercises the quoted path without a model.
+ */
+const FAKE_BRIEF_PHRASES = {
+  bedrooms: /\b([1-4])\s?bhk\b/i,
+  plot: /\b(\d{1,3}(?:\.\d)?)\s?(?:x|by)\s?(\d{1,3}(?:\.\d)?)\s?(feet|ft|metres|meters|m)\b/i,
+  facing: /\b(north|east|south|west)[- ]facing\b/i,
+  facingHi: /(पूर्व|पश्चिम|उत्तर|दक्षिण)\s?मुखी/,
+  flat: /\b(flat|apartment)\b|फ्लैट/i,
+  house: /\b(independent house|villa|bungalow)\b/i,
+  openKitchen: /\bopen kitchen\b/i,
+  pooja: /\bpooja room\b/i,
+  study: /\bstudy\b/i,
+  vastu: /\bvastu\b/i,
+  band: /\b(premium|luxury)\b/i,
+};
+const HINDI_FACING = { पूर्व: 'east', पश्चिम: 'west', उत्तर: 'north', दक्षिण: 'south' } as const;
+
+export function fakePlanBriefDraft(text: string): PlanBriefDraft {
+  const p = FAKE_BRIEF_PHRASES;
   const sample = text.includes(FAKE_PLAN_BRIEF_MARKER);
+  const bed = p.bedrooms.exec(text);
+  const plot = p.plot.exec(text);
+  const facing = p.facing.exec(text);
+  const facingHi = p.facingHi.exec(text);
+  const flat = p.flat.exec(text);
+  const house = p.house.exec(text);
+  const kitchen = p.openKitchen.exec(text);
+  const vastu = p.vastu.exec(text);
+  const band = p.band.exec(text);
+  const item = <T extends string>(re: RegExp, value: T) => {
+    const m = re.exec(text);
+    return m ? [{ value, quote: m[0] }] : [];
+  };
+  const home = flat
+    ? { value: 'apartment' as const, quote: flat[0] }
+    : house
+      ? { value: 'independent_house' as const, quote: house[0] }
+      : sample
+        ? { value: 'independent_house' as const, quote: null }
+        : NONE;
   return {
-    home: sample ? 'independent_house' : null,
-    bedrooms: sample ? 3 : null,
-    bathrooms: sample ? 2 : null,
-    kitchen: sample ? 'closed' : null,
-    extras: [],
+    home,
+    plot: plot
+      ? {
+          width: Number(plot[1]),
+          depth: Number(plot[2]),
+          unit: plot[3]!.toLowerCase().startsWith('f') ? 'ft' : 'm',
+          quote: plot[0],
+        }
+      : null,
+    facing: facing
+      ? { value: facing[1]!.toLowerCase() as 'north', quote: facing[0] }
+      : facingHi
+        ? { value: HINDI_FACING[facingHi[1] as keyof typeof HINDI_FACING], quote: facingHi[0] }
+        : NONE,
+    bedrooms: bed
+      ? { value: Number(bed[1]), quote: bed[0] }
+      : sample
+        ? { value: 3, quote: null }
+        : NONE,
+    bathrooms: sample ? { value: 2, quote: null } : NONE,
+    kitchen: kitchen
+      ? { value: 'open', quote: kitchen[0] }
+      : sample
+        ? { value: 'closed', quote: null }
+        : NONE,
+    extras: [...item(p.pooja, 'pooja' as const), ...item(p.study, 'study' as const)],
     priorities: [],
-    vastu: null,
-    told: { plot: null, facing: null, budget: null },
-    questions: sample ? [] : ['Which kind of home is it, an apartment or an independent house?'],
+    vastu: vastu ? { value: true, quote: vastu[0] } : NONE,
+    budget: band ? { value: band[1]!.toLowerCase() as 'premium', quote: band[0] } : NONE,
+    questions:
+      home.value === null
+        ? [
+            {
+              field: 'home',
+              text: 'Which kind of home is it, an apartment or an independent house?',
+            },
+          ]
+        : [],
+    language: /[\u0900-\u097F]/.test(text) ? 'hi' : 'en',
     flags: { ...NO_FLAGS },
   };
 }

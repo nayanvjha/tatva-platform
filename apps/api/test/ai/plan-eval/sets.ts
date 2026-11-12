@@ -123,7 +123,7 @@ export interface EvalSet<C> {
 const EVAL_DIR = join(__dirname, '..', 'eval');
 
 export const SET_FILES = {
-  brief: 'plan-brief-v1.json',
+  brief: 'plan-brief-v2.json',
   edit: 'plan-edit-v1.json',
   injection: 'plan-injection-v1.json',
 } as const;

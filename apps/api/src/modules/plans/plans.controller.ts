@@ -16,6 +16,8 @@ import {
   CreatePlan,
   GeneratePlanRequest,
   PlanBoqQuery,
+  PlanBriefReadRequest,
+  type PlanBriefReadResult,
   SavePlan,
   type PlanBoq,
   type GeneratePlanResult,
@@ -31,6 +33,7 @@ import { ApiError } from '../../common/errors/api-error';
 import { RateLimit } from '../../common/rate-limit/rate-limit.decorator';
 import { ZodPipe } from '../../common/validation/zod.pipe';
 import { PlanAiService } from './plan-ai.service';
+import { PlanBriefService } from './plan-brief.service';
 import { PlansService } from './plans.service';
 
 const uuid = new ParseUUIDPipe({ exceptionFactory: () => new ApiError('NOT_FOUND') });
@@ -41,6 +44,15 @@ const READ = {
   role: 'any',
 } as const;
 const WRITE = { realm: 'app', auth: 'session', states: ['active'], role: 'any' } as const;
+
+/** DS-044: the brief reader shares the AI write rate (`limits.rate.ai_write_per_min`, L-41). */
+const AI_WRITE = {
+  id: 'L-41',
+  limit: 20,
+  windowS: 60,
+  key: 'user',
+  limitSetting: 'ai_write_per_min',
+} as const;
 
 /** Plan writes share the design write rate (`limits.rate.design_write_per_min`, seed 019). */
 const L_PLAN = {
@@ -60,6 +72,7 @@ export class PlansController {
   constructor(
     private readonly plans: PlansService,
     private readonly planAi: PlanAiService,
+    private readonly briefs: PlanBriefService,
   ) {}
 
   @Get('status')
@@ -78,6 +91,24 @@ export class PlansController {
   async aiStatus(@CurrentUser() actor: UserActor): Promise<PlanAiStatus> {
     await this.plans.assertOn();
     return this.planAi.status(actor);
+  }
+
+  /**
+   * DS-044 (D-DS-233; proposal): read the person's words into a brief draft. Always answers: with
+   * `plan_brief` off (every seed) the fixed reader answers (`reader: 'grammar'`, `fallback_reason`);
+   * an AI refusal is never an error. Returns a brief, never a plan; stores nothing but the model
+   * run when the model path runs. 404 while `features.plan_studio` is off (the module's code).
+   */
+  @Post('brief/read')
+  @Access(WRITE)
+  @RateLimit(AI_WRITE)
+  @HttpCode(200)
+  async readBrief(
+    @CurrentUser() actor: UserActor,
+    @Body(new ZodPipe(PlanBriefReadRequest)) body: PlanBriefReadRequest,
+  ): Promise<PlanBriefReadResult> {
+    await this.plans.assertOn();
+    return this.briefs.read(actor, body.text);
   }
 
   @Post('generate')

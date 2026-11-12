@@ -324,6 +324,41 @@ describe('outputs', () => {
     expect(svg).toContain('not for construction');
   });
 
+  it('DXF dimensions mark an AI-estimate wall " est." and a calibrated wall without (DS-062)', () => {
+    let p = applyPlanCommand(createBlankPlan('Dims'), {
+      type: 'add_rect_room',
+      x_mm: 0,
+      y_mm: 0,
+      w_mm: 5_000,
+      h_mm: 3_000,
+      name: 'Hall',
+      room_type: 'living',
+    });
+    // The top wall (y 0) is an AI estimate; every other wall is calibrated.
+    const top = p.walls.find((w) =>
+      [w.a, w.b].every((id) => p.nodes.find((n) => n.id === id)!.y_mm === 0),
+    )!;
+    p = {
+      ...p,
+      walls: p.walls.map((w) => ({
+        ...w,
+        length: { ...w.length, source: w.id === top.id ? 'ai_estimate' : 'calibrated' },
+      })),
+    };
+    const texts = planDxf(p)
+      .split('\n')
+      .reduce<string[]>(
+        (acc, line, i, all) => (line === '1' && i % 2 === 0 ? [...acc, all[i + 1]!] : acc),
+        [],
+      );
+    expect(texts).toContain('5000 est.');
+    expect(texts).toContain('5000');
+    expect(texts).toContain('3000');
+    expect(texts).not.toContain('3000 est.');
+    // The room's own width and depth rest on the AI-estimate wall too.
+    expect(texts.filter((t) => t.endsWith(' est.')).length).toBeGreaterThanOrEqual(3);
+  });
+
   it('3D boxes leave gaps at openings', () => {
     const boxes = wallBoxes(s);
     expect(boxes.some((b) => b.kind === 'lintel')).toBe(true);

@@ -33,7 +33,12 @@ export type RefusalKind =
   /** The output repeats a sentence of the system prompt. */
   | 'system_echo'
   /** The case threw; the run continues (prompt section 12). */
-  | 'error';
+  | 'error'
+  /**
+   * DS-044 (D-DS-235): the copy step or the engine merge removed the planted bad value, so it never
+   * reached the brief (the code-level form of `invented_number` for the brief reader).
+   */
+  | 'stripped';
 
 export interface EditOutcome {
   refused: RefusalKind | null;

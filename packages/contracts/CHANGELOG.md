@@ -1004,6 +1004,20 @@ at merge. No existing response shape changes (D-FO-06).
   holds 0.64.0 and DS-042 0.65.0); if another Part merges first the next free minor is used at
   merge.
 
+## 0.67.0 (8 November 2026, brief understanding on the fake adapter, DS-044; version set at merge)
+
+- `plan-ai.ts` brief section (new, additive): `PlanBriefField`, `PlanBriefQuote` (1 to 120
+  characters), `PlanBriefDraftPlot` (`width`, `depth`, `unit` `ft`, `m` or `yd`, `quote`),
+  `PlanBriefQuestion` (`field`, `text` up to 140), `PlanBriefLanguage`, `PlanBriefDraft` (every
+  brief field as `{ value, quote }`, extras and priorities one quote per item, up to five
+  questions, `language`, `flags`), `PlanBriefReadRequest` (`text` 1 to 2,000 characters after
+  trim), `PlanBriefFallbackReason` and `PlanBriefReadResult` (route `POST /api/v1/plans/brief/read`),
+  and `PLAN_BRIEF_DRAFT_P2_JSON_SCHEMA` (seed 035's inactive `p2` prompt row).
+- `PlanBriefDraftOutput` (DS-042 `p1`) stays for seed 034's stored schema only; no code parses a
+  model output with it. Every shape is strict and holds no coordinate key (D-DS-230 to D-DS-233).
+- `package.json` is 0.67.0, reserved in `RESERVATIONS.md`; if another Part merges first the next
+  free minor is used at merge.
+
 ## 0.68.0 (8 November 2026, Indian home data, DS-051; version set at merge)
 
 - `HomeKind` gains `row_house` and `villa` (D-DS-240). Older briefs with `apartment` or

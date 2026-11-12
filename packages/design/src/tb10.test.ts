@@ -298,6 +298,28 @@ describe('DXF export (D-TB-90)', () => {
     expect(estimatedMeasurementCount(bedroom())).toBe(0);
   });
 
+  it('writes furniture as blocks and inserts with { furniture: "blocks" } (DS-062)', () => {
+    const scene = lLiving();
+    const { sections } = readDxf(sceneToDxf(scene, { furniture: 'blocks' }));
+    expect([...sections.keys()]).toEqual(['HEADER', 'TABLES', 'BLOCKS', 'ENTITIES']);
+    const blocks = sections
+      .get('BLOCKS')!
+      .filter((e) => e.type === 'BLOCK')
+      .map((e) => get(e, 2));
+    expect(blocks).toEqual([
+      'FURN_COFFEE_TABLE_ROUND_900X900',
+      expect.stringMatching(/^FURN_SOFA_3_SEAT_/),
+    ]);
+    const entities = sections.get('ENTITIES')!;
+    const inserts = entities.filter((e) => e.type === 'INSERT');
+    expect(inserts).toHaveLength(scene.objects.length);
+    for (const e of inserts) expect(blocks).toContain(get(e, 2));
+    expect(lines(entities, 'FURNITURE')).toHaveLength(0);
+    expect(texts(entities, 'FURNITURE')).toEqual(
+      [...scene.objects].sort((a, b) => (a.id < b.id ? -1 : 1)).map((o) => o.label),
+    );
+  });
+
   it('is deterministic and the same for a v1 scene and its upgrade', () => {
     const scene = bedroom();
     expect(sceneToDxf(scene)).toBe(sceneToDxf(scene));
