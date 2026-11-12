@@ -4,7 +4,7 @@ import {
   kitchenLayoutCandidates,
   type KitchenLayoutKind,
   type PlanAnalysis,
-  sourceLine,
+  sourceRef,
 } from '@tatva/design';
 import { len, type Units } from './format';
 import styles from './studio.module.css';
@@ -42,7 +42,8 @@ export function WetAreasToggle({ on, onChange }: { on: boolean; onChange: (on: b
   );
 }
 
-const NKBA = sourceLine(KITCHEN_FIGURES.triangle_leg_min_mm.basis);
+/** A short source line for the cards; the checks list carries the full one. */
+const NKBA = `NKBA ${sourceRef('nkba-kpg')?.title ?? 'Kitchen Planning Guidelines'}, Guideline 3 (work triangle)`;
 const RUN_GUIDE = `Tatva guide: at least ${KITCHEN_FIGURES.counter_run_min_mm.value.toLocaleString('en-IN')} mm of counter`;
 
 export function KitchenLayoutCards({
