@@ -1,0 +1,46 @@
+# Plan rules catalogue
+
+Generated from `PLAN_RULE_CATALOGUE` in `packages/design/src/plan/rule-catalogue.ts` (DS-046, D-DS-270), rules version `plan-rules-2026.11-v1`. It is the single source of citations for "Why?" answers: an explanation cites only these ids, and the source shown beside it is the one here (for site screening, the rule row named on the finding the server recomputed). Sources are imported from the engine tables (`rules.ts`, `india`, `stairs.ts`), never retyped; a test holds them equal.
+
+Verified means the source string records a check in its primary source (regulation basis only). Geometry checks have no source. Vastu items are preferences, not rules. Regulation items are flagged for professional review, never certified; nothing here is structural, legal or approval advice.
+
+Regenerate after a rule change: `node -e "console.log(require('./packages/design/dist/index.js').planRuleCatalogueTable())"` after building `@tatva/design`.
+
+| Id | Title | Kind | Basis | Source | Verified |
+|---|---|---|---|---|---|
+| PL-GEO-01 | Room closed by walls | check | geometric | None | No |
+| PL-GEO-02 | Walls on top of each other | check | geometric | None | No |
+| PL-GEO-03 | Openings fit their wall | check | geometric | None | No |
+| PL-GEO-04 | Rooms reachable from the entrance | check | geometric | None | No |
+| PL-GEO-05 | Inside the plot | check | geometric | None | No |
+| PL-GEO-06 | Corner drawn cleanly | check | geometric | None | No |
+| PL-COL-01 | Column over an opening | check | geometric | None | No |
+| RM-01 | Habitable room minimum size | check | regulation | TATVA-DOCS/24-AI-DESIGN-INTELLIGENCE/research/06 RM-01: Haryana Building Code 2017 7.4(1) and 7.4(2), verified | Yes |
+| RM-02 | Kitchen minimum size | check | regulation | TATVA-DOCS/24-AI-DESIGN-INTELLIGENCE/research/06 RM-02: Haryana Building Code 2017 7.4(1), verified | Yes |
+| RM-04 | Bathroom minimum size | check | regulation | TATVA-DOCS/24-AI-DESIGN-INTELLIGENCE/research/06 RM-04: Haryana Building Code 2017 7.4(1), verified | Yes |
+| PL-DOOR-01 | Door clear width | check | regulation | Haryana Building Code 2017 via TATVA-DOCS/24-AI-DESIGN-INTELLIGENCE/01 (verified) | Yes |
+| PL-WIN-01 | Window area for daylight | check | regulation | Haryana Building Code 2017, 1/8 of floor area, via TATVA-DOCS/27/01 (verified) | Yes |
+| PL-MEAS-01 | Lengths still estimated | check | geometric | None | No |
+| PL-VASTU-01 | Vastu preference: Kitchen in the south-east part of the home | check | preference | Popular Vastu practice: a preference, not a building rule (29-KB _CONVENTIONS rule 6) | No |
+| PL-VASTU-02 | Vastu preference: Master bedroom in the south-west part of the home | check | preference | Popular Vastu practice: a preference, not a building rule (29-KB _CONVENTIONS rule 6) | No |
+| PL-VASTU-03 | Vastu preference: Pooja room in the north-east part of the home | check | preference | Popular Vastu practice: a preference, not a building rule (29-KB _CONVENTIONS rule 6) | No |
+| PL-NORTH-01 | North arrow and facing disagree | check | geometric | None | No |
+| PL-STAIR-01 | Stair riser height | check | regulation | Model Building Bye-Laws 2016 (TCPO, Ministry of Housing and Urban Affairs; national advisory model, not your city's bye-law), clause 4.17.4.1, p.57; https://www.mohua.gov.in/static/uploads/2026/07/0e33558a9326c8a89f945cae00cc3647.pdf; read 8 November 2026 (DS-017 row NAT-IN-MBBL16-STAIR-RISER-01) | Yes |
+| PL-STAIR-02 | Stair going | check | regulation | Model Building Bye-Laws 2016 (TCPO, Ministry of Housing and Urban Affairs; national advisory model, not your city's bye-law), clause 4.17.3, p.57; https://www.mohua.gov.in/static/uploads/2026/07/0e33558a9326c8a89f945cae00cc3647.pdf; read 8 November 2026 (DS-017 row NAT-IN-MBBL16-STAIR-TREAD-01) | Yes |
+| PL-STAIR-03 | Stair width | check | regulation | Model Building Bye-Laws 2016 (TCPO, Ministry of Housing and Urban Affairs; national advisory model, not your city's bye-law), clause 4.17.2 item A, p.57; https://www.mohua.gov.in/static/uploads/2026/07/0e33558a9326c8a89f945cae00cc3647.pdf; read 8 November 2026 (DS-017 row NAT-IN-MBBL16-STAIR-WIDTH-01) | Yes |
+| PL-STAIR-04 | Stair landing depth | check | assumption | Tatva assumption, not a code value: a landing at least as deep as the stair is wide. No landing depth for dwellings was found in the Model Building Bye-Laws 2016 (DS-017, read 8 November 2026) | No |
+| PL-STAIR-05 | Steps in one flight | check | regulation | Model Building Bye-Laws 2016 (TCPO, Ministry of Housing and Urban Affairs; national advisory model, not your city's bye-law), clause 4.17.4.1, p.57; https://www.mohua.gov.in/static/uploads/2026/07/0e33558a9326c8a89f945cae00cc3647.pdf; read 8 November 2026 (DS-017 row NAT-IN-MBBL16-STAIR-RISERS-01) | Yes |
+| PL-STAIR-06 | Stair ends inside rooms | check | geometric | None | No |
+| PL-STAIR-07 | Spiral stair not checked | check | geometric | None | No |
+| PL-VOID-01 | Opening above a stair | check | geometric | None | No |
+| PL-VOID-02 | Floor opening across room walls | check | geometric | None | No |
+| PL-VOID-03 | Floor opening outside the home | check | geometric | None | No |
+| PL-LVL-01 | Floors stack without a gap | check | geometric | None | No |
+| PL-SITE-01 | Inside the setback line | check | guideline | The site rule row named on the finding | No |
+| PL-SITE-02 | Ground coverage | check | guideline | The site rule row named on the finding | No |
+| PL-SITE-03 | Floor area ratio (FAR) | check | guideline | The site rule row named on the finding | No |
+| PL-SITE-04 | Height and number of floors | check | guideline | The site rule row named on the finding | No |
+| PL-SITE-05 | Road side not set | check | geometric | None | No |
+| PL-SITE-06 | Site rule list out of date | check | guideline | None | No |
+| PL-GEN-ROOMS | Generated room sizes | generator | assumption | Tatva assumption (spec 03 §10), not a code value | No |
+| PL-GEN-SCORE | Layout score | generator | assumption | Tatva assumption (D-DS-157): generator v2 score weights and bands, not a code value | No |

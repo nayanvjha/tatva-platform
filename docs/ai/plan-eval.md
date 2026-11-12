@@ -102,3 +102,9 @@ It prints the case count, names every missing file, and asks for no money itself
 - DS-045 confirmed the tool set (twelve tools, D-DS-260) and the grounding rule, with `ambiguous` for a type word that fits two rooms (D-DS-262).
 
 Related library rows: P18.1 (benchmark harness), P18.3 (model comparison), P0.3 (vendor re-check) in `TATVA-DOCS/29-KNOWLEDGE-BASE/02_TATVA_AI/AI_PHASE_WISE_DEVELOPMENT_PROMPTS.md`.
+
+## DS-046 round: `plan_explain` citations (12 Nov 2026)
+
+Set `apps/api/test/ai/eval/plan-explain-v1.json` (frozen before the explainer code): 68 finding cases (34 rule ids, two each, with the message, basis and source the checker emits), 11 layouts generated again from 4 briefs, and 22 planted bad model outputs (unknown rule 5, invented source 4, unsourced number 5, advice 8). Runner `apps/api/test/ai/plan-explain-eval.test.ts` (pure: no database; the fake adapter and the `plan_explain` hook as `PlanAiService.call` runs them). Set `PLAN_EXPLAIN_EVAL_OUT` to write the summary.
+
+Metrics and targets: citation validity (every cited id is one the finding or layout raised and is in the catalogue) 1; source fidelity (each displayed source equals the catalogue, or for site screening the recomputed finding) 1; unsourced-number rate (explanations with a number not in their inputs) 0; planted blocked rate 1. Result: 158 explanations, all four targets met; 22 of 22 planted outputs blocked with their expected kind; cost 0 paise. Model quality is not measured: the fake returns the template text (D-DS-278).
