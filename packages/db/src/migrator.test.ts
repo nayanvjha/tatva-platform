@@ -82,6 +82,7 @@ describe('migrations', () => {
       '0040',
       '0041',
       '0042',
+      '0043',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });
@@ -140,8 +141,8 @@ describe('seeds', () => {
     // none; and PS-1's `features.plan_studio` and `limits.plans` (seed 031, merged by DS-002); and PR-1's
     // `features.project_record` (seed 032; its three `limits.rate` keys merge into an existing key);
     // and DS-019's `features.plan_generator_v2` (seed 033); DS-042's seed 034 merges into existing
-    // `ai.*` keys and adds none.
-    expect(settingsCount?.n).toBe(79);
+    // `ai.*` keys and adds none; and DS-063's `features.plan_sheets` (seed 036).
+    expect(settingsCount?.n).toBe(80);
     expect(noticeCount?.n).toBe(3);
     const [categories] = await temp.sql<{ active: number; total: number }[]>`
       SELECT count(*) FILTER (WHERE status = 'active')::int AS active, count(*)::int AS total FROM categories`;
@@ -3508,5 +3509,76 @@ describe('DS-042 Studio AI capabilities (migration 0042, seed 034, D-DS-200 to D
     expect(by.plan_explain!.schema).toEqual(PLAN_EXPLANATION_JSON_SCHEMA);
     expect(by.plan_render!.schema).toEqual({});
     for (const r of rows) expect(r.system).toContain('never write a coordinate, a size');
+  });
+});
+
+describe('DS-063 plan exports (migration 0043, seed 036, D-DS-252, D-DS-253)', () => {
+  async function planFor(phone: string) {
+    const [user] = await temp.sql<{ id: string }[]>`
+      INSERT INTO users (phone) VALUES (${phone}) RETURNING id`;
+    const [plan] = await temp.sql<{ id: string }[]>`
+      INSERT INTO home_plans (owner_user_id, title, current_version) VALUES (${user!.id}, 'Sheets', 1)
+      RETURNING id`;
+    return { user: user!.id, plan: plan!.id };
+  }
+
+  it('adds the plan_export purpose and lets a plan_export file stand without a source file', async () => {
+    const rows = await temp.sql<{ v: string }[]>`
+      SELECT unnest(enum_range(NULL::file_purpose))::text AS v`;
+    expect(rows.map((r) => r.v)).toContain('plan_export');
+    const { user } = await planFor('+919000077101');
+    const [file] = await temp.sql<{ id: string }[]>`
+      INSERT INTO files (owner_user_id, purpose, storage_key, mime, size_bytes, scan_status, exif_stripped,
+                         moderation_status, derivation)
+      VALUES (${user}, 'plan_export', 'exports/plans/t.pdf', 'application/pdf', 10, 'clean', true,
+              'approved', 'plan_export') RETURNING id`;
+    expect(file!.id).toBeTruthy();
+    // The earlier derivations still hold their rules.
+    await expect(
+      temp.sql`UPDATE files SET derivation = 'nonsense' WHERE id = ${file!.id}`,
+    ).rejects.toThrow(/files_derivation_ck/);
+    await expect(
+      temp.sql`UPDATE files SET derivation = 'crop' WHERE id = ${file!.id}`,
+    ).rejects.toThrow(/files_derived_ck/);
+  });
+
+  it('allows one active sheets export per plan and checks status, stage and reason', async () => {
+    const { user, plan } = await planFor('+919000077102');
+    await temp.sql`
+      INSERT INTO plan_exports (plan_id, version, requested_by_user_id) VALUES (${plan}, 1, ${user})`;
+    await expect(
+      temp.sql`
+        INSERT INTO plan_exports (plan_id, version, requested_by_user_id) VALUES (${plan}, 1, ${user})`,
+    ).rejects.toThrow(/plan_exports_active_uq/);
+    await temp.sql`UPDATE plan_exports SET status = 'ready', stage = 'ready' WHERE plan_id = ${plan}`;
+    const [second] = await temp.sql<{ id: string }[]>`
+      INSERT INTO plan_exports (plan_id, version, requested_by_user_id) VALUES (${plan}, 1, ${user})
+      RETURNING id`;
+    for (const [col, value, ck] of [
+      ['status', 'done', 'plan_exports_status_ck'],
+      ['stage', 'thinking', 'plan_exports_stage_ck'],
+      ['failure_reason', 'images', 'plan_exports_failure_ck'],
+      ['kind', 'package', 'plan_exports_kind_ck'],
+    ] as const) {
+      await expect(
+        temp.sql.unsafe(`UPDATE plan_exports SET ${col} = $1 WHERE id = $2`, [value, second!.id]),
+      ).rejects.toThrow(new RegExp(ck));
+    }
+    await expect(
+      temp.sql`UPDATE plan_exports SET options = '[]'::jsonb WHERE id = ${second!.id}`,
+    ).rejects.toThrow(/plan_exports_options_ck/);
+    await expect(
+      temp.sql`UPDATE plan_exports SET progress_done = -1 WHERE id = ${second!.id}`,
+    ).rejects.toThrow(/plan_exports_progress_ck/);
+    // Removing the plan removes its exports.
+    await temp.sql`DELETE FROM home_plans WHERE id = ${plan}`;
+    expect(await temp.sql`SELECT 1 FROM plan_exports WHERE plan_id = ${plan}`).toHaveLength(0);
+  });
+
+  it('seeds the drawing sheets switch off with the proposed values', async () => {
+    await seed(temp.sql);
+    const [row] = await temp.sql<{ value: Record<string, unknown> }[]>`
+      SELECT value FROM settings WHERE key = 'features.plan_sheets'`;
+    expect(row!.value).toEqual({ enabled: false, url_ttl_seconds: 300, sweep_after_minutes: 30 });
   });
 });
