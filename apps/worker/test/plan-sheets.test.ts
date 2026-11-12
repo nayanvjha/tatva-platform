@@ -462,6 +462,37 @@ describe('runPlanSheets (J-39)', () => {
     expect(gone).toEqual({ d: true });
   });
 
+  it('records every stage change in order: reading, drawing, writing, ready', async () => {
+    // A test-only trigger logs each stage the job writes, so the whole sequence is seen.
+    await temp.sql.unsafe(`
+      CREATE TABLE test_stage_log (n bigserial PRIMARY KEY, export_id uuid, stage text);
+      CREATE FUNCTION test_log_stage() RETURNS trigger LANGUAGE plpgsql AS $$
+      BEGIN
+        IF NEW.stage IS DISTINCT FROM OLD.stage THEN
+          INSERT INTO test_stage_log (export_id, stage) VALUES (NEW.id, NEW.stage);
+        END IF;
+        RETURN NEW;
+      END $$;
+      CREATE TRIGGER test_plan_exports_stage AFTER UPDATE ON plan_exports
+        FOR EACH ROW EXECUTE FUNCTION test_log_stage();`);
+    try {
+      const planId = await savedPlan(twoLevels());
+      const id = await exportFor(planId);
+      expect(await runPlanSheets({ sql: temp.sql, storage }, id)).toBe('ready');
+      const log = await temp.sql<{ stage: string }[]>`
+        SELECT stage FROM test_stage_log WHERE export_id = ${id} ORDER BY n`;
+      expect(log.map((r) => r.stage)).toEqual([
+        'reading_plan',
+        'drawing_sheets',
+        'writing_file',
+        'ready',
+      ]);
+    } finally {
+      await temp.sql.unsafe(`DROP TRIGGER test_plan_exports_stage ON plan_exports;
+                             DROP FUNCTION test_log_stage(); DROP TABLE test_stage_log;`);
+    }
+  });
+
   it('stops at the next sheet when cancelled and stores nothing', async () => {
     const planId = await savedPlan(twoLevels());
     const id = await exportFor(planId);
