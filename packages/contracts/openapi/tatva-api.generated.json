@@ -199,7 +199,9 @@
                   "LIBRARY_IMPORT_REFUSED",
                   "PROJECT_STATE",
                   "ESTIMATE_STALE",
-                  "ESTIMATE_INCOMPLETE"
+                  "ESTIMATE_INCOMPLETE",
+                  "PLAN_VERSION_NOT_FOUND",
+                  "PLAN_LEVEL_NOT_FOUND"
                 ]
               },
               "message": {
@@ -6492,7 +6494,11 @@
                             "pro_brief",
                             "boq_draft",
                             "client_update",
-                            "design_assistant"
+                            "design_assistant",
+                            "plan_brief",
+                            "plan_edit",
+                            "plan_explain",
+                            "plan_render"
                           ]
                         },
                         "status": {
@@ -32083,7 +32089,11 @@
               "pro_brief",
               "boq_draft",
               "client_update",
-              "design_assistant"
+              "design_assistant",
+              "plan_brief",
+              "plan_edit",
+              "plan_explain",
+              "plan_render"
             ]
           },
           "status": {
