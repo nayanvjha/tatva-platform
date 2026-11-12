@@ -8,6 +8,7 @@ export * from './language';
 export * from './model';
 export * from './outputs';
 export * from './boq';
+export * from './dxf';
 export * from './room-link';
 export * from './upgrade';
 export * from './validate';
