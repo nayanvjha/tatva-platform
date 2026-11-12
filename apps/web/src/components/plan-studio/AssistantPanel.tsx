@@ -1,16 +1,26 @@
 'use client';
 
-import type { PlanAssistantTurnResult, PlanScene } from '@tatva/contracts';
+import type {
+  PlanAssistantTurnResult,
+  PlanExplanation,
+  PlanFinding,
+  PlanScene,
+} from '@tatva/contracts';
 import {
   analysePlan,
   buildProposal,
+  explainFinding,
+  findingForWhyQuestion,
   type PlanCommand,
   grammarTurn,
   type SelectionSet,
   singleItem,
+  validatePlan,
+  WHY_NOT_FOUND_REPLY,
 } from '@tatva/design';
 import { useId, useRef, useState } from 'react';
 import styles from './studio.module.css';
+import { WhyPanel } from './WhyPanel';
 
 /**
  * DS-045 plan assistant panel (sub-tasks 10, 11 and 13; D-DS-263, D-DS-266). The person asks for a
@@ -49,6 +59,8 @@ interface Message {
   text: string;
   reader?: PlanAssistantTurnResult['reader'];
   examples?: string[];
+  /** DS-046: a "why" question answered from the rule table. */
+  why?: { explanation: PlanExplanation; finding: PlanFinding };
 }
 
 interface Card {
@@ -128,6 +140,20 @@ export function AssistantPanel({
     setText('');
     showCard(null);
     say({ me: true, text: t });
+    // DS-046 (sub-task 10): a "why" question that names a room with a check is explained from
+    // the rule table in the browser; any other "why" gets the fixed answer. No model is asked.
+    const why = findingForWhyQuestion(t, plan, validatePlan(plan));
+    if (why) {
+      if (why.finding)
+        say({
+          me: false,
+          text: `Here is why ${why.finding.rule_id} is raised.`,
+          reader: 'grammar',
+          why: { explanation: explainFinding(why.finding, plan), finding: why.finding },
+        });
+      else say({ me: false, text: WHY_NOT_FOUND_REPLY, reader: 'grammar' });
+      return;
+    }
     setStage('reading');
     let res: PlanAssistantTurnResult;
     try {
@@ -198,6 +224,13 @@ export function AssistantPanel({
         {messages.map((m) => (
           <div key={m.id} className={m.me ? styles.bubbleMe : styles.bubbleAi}>
             <p className={styles.bubbleText}>{m.text}</p>
+            {m.why ? (
+              <WhyPanel
+                explanation={m.why.explanation}
+                findings={[m.why.finding]}
+                label={`Why ${m.why.finding.rule_id}`}
+              />
+            ) : null}
             {m.reader ? <p className={styles.readerNote}>{READER_NOTE[m.reader]}</p> : null}
             {m.examples ? (
               <div

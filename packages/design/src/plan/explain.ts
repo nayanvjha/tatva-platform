@@ -42,10 +42,12 @@ const clean = (s: string) =>
 
 const sentence = (s: string) => {
   const t = s.trim();
-  return !t ? '' : /[.!?)]$/.test(t) ? t : `${t}.`;
+  return !t ? '' : /[.!?]$/.test(t) ? t : `${t}.`;
 };
 
-const lowerFirst = (s: string) => (s ? s[0]!.toLowerCase() + s.slice(1) : s);
+/** Lower-cases the first letter to follow a colon, keeping names ("Tatva", "Vastu", "FAR"). */
+const lowerFirst = (s: string) =>
+  !s || /^(?:Tatva|Vastu|FAR|[A-Z]{2,})\b/.test(s) ? s : s[0]!.toLowerCase() + s.slice(1);
 
 /** Element id to display name for rooms and levels (other parts have no name). */
 export function planElementNames(

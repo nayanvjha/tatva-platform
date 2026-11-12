@@ -1963,3 +1963,38 @@
   fill-opacity: 0.35;
   pointer-events: none;
 }
+
+/* DS-046: "Why?" beside a finding or a layout card, and its panel. */
+.whyWrap {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-space-4);
+  padding: 0 var(--tv-space-12);
+}
+
+.whyPanel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-space-8);
+  padding: var(--tv-space-8) var(--tv-space-12);
+  border: var(--tv-border-width-hairline) solid var(--tv-border-default);
+  border-radius: var(--tv-radius-field);
+  background: var(--tv-bg-page);
+  font-size: var(--tv-type-small-size);
+}
+
+.whyRule {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--tv-space-4) var(--tv-space-8);
+  margin: 0;
+}
+
+.whyRule dt {
+  color: var(--tv-text-secondary);
+}
+
+.whyRule dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
