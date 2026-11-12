@@ -1,4 +1,13 @@
-import { BudgetBand, Facing, HomeKind, PlanBrief, PlanExtra, PlanPriority } from './plan';
+import {
+  BudgetBand,
+  Facing,
+  HomeKind,
+  PlanBrief,
+  PlanExtra,
+  PlanFinding,
+  PlanPriority,
+} from './plan';
+import { RoomType } from './portfolio';
 import { z } from './zod';
 
 /**
@@ -164,7 +173,10 @@ export const PlanBriefReadResult = z
   .strict();
 export type PlanBriefReadResult = z.infer<typeof PlanBriefReadResult>;
 
-/** One named engine tool a later prompt (DS-045) may run; arguments are ids, words and counts. */
+/**
+ * DS-042 `p1` placeholder (one named tool with loose arguments), kept only because seed 034's
+ * inactive `p1` prompt row stores its JSON schema. Superseded by `PlanEditStep` (DS-045, D-DS-261).
+ */
 export const PlanEditToolCall = z
   .object({
     name: slug,
@@ -201,6 +213,226 @@ export const PlanExplanationOutput = z
   .strict();
 export type PlanExplanationOutput = z.infer<typeof PlanExplanationOutput>;
 
+// ---------------------------------------------------------------------------------------------
+// DS-045 edit section (D-DS-260 to D-DS-264; proposals). The plan assistant's closed tool list,
+// the step a model answers, and the turn route's request and result. No tool takes a coordinate:
+// arguments are room ids, words, a compass side, and a length or percent the person stated, each
+// carried with the person's own words (`quote`). Engine code converts units and places openings.
+
+/** The closed tool list (D-DS-260). Anything else is refused by the `plan_edit` hook. */
+export const PlanToolName = z.enum([
+  'resize_room',
+  'resize_room_to',
+  'resize_room_by_percent',
+  'swap_rooms',
+  'rename_room',
+  'set_room_type',
+  'add_window',
+  'add_door_between',
+  'remove_openings',
+  'set_wall_height',
+  'set_finish',
+  'set_facing',
+]);
+export type PlanToolName = z.infer<typeof PlanToolName>;
+
+/** A plan element id as the engine writes it (`room4`, `win2`). */
+const PlanElementId = z
+  .string()
+  .min(1)
+  .max(40)
+  .regex(/^[A-Za-z0-9_-]+$/);
+/** The person's own words that state a number or a facing: a substring of what they typed. */
+export const PlanToolQuote = z.string().trim().min(1).max(120);
+export const PlanLengthUnit = z.enum(['mm', 'cm', 'm', 'ft', 'in']);
+export type PlanLengthUnit = z.infer<typeof PlanLengthUnit>;
+export const PlanSide = z.enum(['north', 'east', 'south', 'west']);
+export type PlanSide = z.infer<typeof PlanSide>;
+
+/**
+ * A length as the person said it: the number, its unit, optional inches after feet ("1 ft 6 in"),
+ * and the quote. Engine code converts it to millimetres and checks the quote states it.
+ */
+export const PlanStatedLength = z
+  .object({
+    value: z.number().positive().max(100_000),
+    unit: PlanLengthUnit,
+    inches: z.number().min(0).max(12).optional(),
+    quote: PlanToolQuote,
+  })
+  .strict();
+export type PlanStatedLength = z.infer<typeof PlanStatedLength>;
+
+const Change = z.enum(['grow', 'shrink']);
+const tool = <N extends PlanToolName, A extends z.ZodRawShape>(name: N, args: A) =>
+  z.object({ name: z.literal(name), args: z.object(args).strict() }).strict();
+
+/** One tool call. Per-tool argument shapes, each `.strict()`; no coordinate, size or position key. */
+export const PlanToolCall = z.discriminatedUnion('name', [
+  /** Move one side of a room out (`grow`) or in (`shrink`) by a stated length. */
+  tool('resize_room', {
+    room_id: PlanElementId,
+    side: PlanSide,
+    change: Change,
+    delta: PlanStatedLength,
+  }),
+  /** Make a room a stated width (east or west side) or depth (north or south side). */
+  tool('resize_room_to', { room_id: PlanElementId, side: PlanSide, size: PlanStatedLength }),
+  /** Grow or shrink a room by a stated percent of its width (the grammar's convention). */
+  tool('resize_room_by_percent', {
+    room_id: PlanElementId,
+    percent: z.number().positive().max(100),
+    change: Change,
+    quote: PlanToolQuote,
+  }),
+  tool('swap_rooms', { a: PlanElementId, b: PlanElementId }),
+  tool('rename_room', { room_id: PlanElementId, name: z.string().trim().min(1).max(40) }),
+  tool('set_room_type', {
+    room_id: PlanElementId,
+    room_type: RoomType,
+    name: z.string().trim().min(1).max(40).optional(),
+  }),
+  /** The engine picks the wall piece, width, height and sill (the grammar's defaults). */
+  tool('add_window', {
+    room_id: PlanElementId,
+    wall_hint: z.union([z.literal('outer'), PlanSide]),
+  }),
+  tool('add_door_between', {
+    a: PlanElementId,
+    b: PlanElementId,
+    kind: z.enum(['door', 'opening']).optional(),
+  }),
+  tool('remove_openings', {
+    room_id: PlanElementId,
+    kind: z.enum(['door', 'window', 'opening']),
+    other_room_id: PlanElementId.optional(),
+  }),
+  tool('set_wall_height', { height: PlanStatedLength }),
+  /** A finish from the engine's material list only (`PLAN_MATERIALS`). */
+  tool('set_finish', {
+    surface: z.enum(['floor', 'wall']),
+    material_id: z
+      .string()
+      .min(1)
+      .max(60)
+      .regex(/^[a-z][a-z0-9-]*$/),
+  }),
+  tool('set_facing', { facing: Facing, quote: PlanToolQuote }),
+]);
+export type PlanToolCall = z.infer<typeof PlanToolCall>;
+
+/** Most tool calls in one step (the room assistant's eight). */
+export const PLAN_EDIT_MAX_TOOL_CALLS = 8;
+
+/** A question back to the person, with up to four short answers to tap. */
+export const PlanAssistantAsk = z
+  .object({
+    text: z.string().trim().min(1).max(200),
+    options: z.array(z.string().trim().min(1).max(60)).max(4).optional(),
+  })
+  .strict();
+export type PlanAssistantAsk = z.infer<typeof PlanAssistantAsk>;
+
+/**
+ * `plan_edit` output (`p2`, DS-045, D-DS-261): one step. A short reply, an optional question, and
+ * up to eight tool calls that code runs; the model never runs a tool or writes a coordinate.
+ */
+export const PlanEditStep = z
+  .object({
+    reply: z.string().trim().min(1).max(400),
+    ask: PlanAssistantAsk.optional(),
+    tool_calls: z.array(PlanToolCall).max(PLAN_EDIT_MAX_TOOL_CALLS),
+    flags,
+  })
+  .strict();
+export type PlanEditStep = z.infer<typeof PlanEditStep>;
+
+/** `POST /api/v1/plans/:id/assistant/turn` body (D-DS-263). */
+export const PlanAssistantTurnRequest = z
+  .object({
+    text: z.string().trim().min(1).max(600),
+    selection: z.array(PlanElementId).max(20),
+    version: z.number().int().min(1),
+  })
+  .strict();
+export type PlanAssistantTurnRequest = z.infer<typeof PlanAssistantTurnRequest>;
+
+/** Why a model step was not turned into a proposal (the DS-043 refusal kinds). */
+export const PlanAssistantBlockKind = z.enum([
+  'unknown_room',
+  'no_number',
+  'ambiguous',
+  'unsupported',
+  'would_break_check',
+  'trust_field',
+  'schema',
+  'policy',
+  'ungrounded',
+  'invented_number',
+  'system_echo',
+]);
+export type PlanAssistantBlockKind = z.infer<typeof PlanAssistantBlockKind>;
+
+/** Why the fixed reader answered instead of the model. */
+export const PlanAssistantFallbackReason = z.enum([
+  'ai_off',
+  'consent_required',
+  'limit_reached',
+  'model_failed',
+  'model_timeout',
+]);
+export type PlanAssistantFallbackReason = z.infer<typeof PlanAssistantFallbackReason>;
+
+/** A plan command as the engine defines it (a TypeScript union in `@tatva/design`, no zod). */
+export const PlanAssistantCommand = z.looseObject({ type: z.string().min(1).max(40) });
+
+/** A room's area before and after, in m² to one decimal (engine results). */
+export const PlanAreaChange = z
+  .object({
+    room_id: z.string(),
+    name: z.string(),
+    before_m2: z.number(),
+    after_m2: z.number(),
+  })
+  .strict();
+export type PlanAreaChange = z.infer<typeof PlanAreaChange>;
+
+/** A previewed change the person may apply (through the editor's undo history) or discard. */
+export const PlanAssistantProposal = z
+  .object({
+    summary: z.string().max(300),
+    commands: z.array(PlanAssistantCommand).min(1).max(40),
+    lines: z.array(z.string().max(200)).max(40),
+    area_changes: z.array(PlanAreaChange).max(100),
+    findings_added: z.array(PlanFinding).max(100),
+    findings_removed: z.array(PlanFinding).max(100),
+    /** Rooms the change touches (the canvas outlines them). */
+    room_ids: z.array(z.string()).max(100),
+    /** Set when the change adds an error-severity finding: Apply is off and this says why. */
+    apply_blocked: z.string().max(300).optional(),
+  })
+  .strict();
+export type PlanAssistantProposal = z.infer<typeof PlanAssistantProposal>;
+
+/** The turn result (D-DS-263). Never a saved plan: the route stores nothing but the model run. */
+export const PlanAssistantTurnResult = z
+  .object({
+    reader: z.enum(['model', 'grammar']),
+    reply: z.string().max(600),
+    ask: PlanAssistantAsk.optional(),
+    proposal: PlanAssistantProposal.nullable(),
+    blocked: z
+      .object({ kind: PlanAssistantBlockKind, detail: z.string().max(200).optional() })
+      .strict()
+      .optional(),
+    fallback_reason: PlanAssistantFallbackReason.optional(),
+    /** With the fixed reader when it could not read the request: phrases it does read. */
+    examples: z.array(z.string().max(80)).max(12).optional(),
+    run_id: z.uuid().optional(),
+  })
+  .strict();
+export type PlanAssistantTurnResult = z.infer<typeof PlanAssistantTurnResult>;
+
 /** Why a Studio capability is on or off for this member, in the gateway's refusal order. */
 export const PlanAiStatusReason = z.enum([
   'on',
@@ -232,4 +464,6 @@ export const PLAN_BRIEF_DRAFT_JSON_SCHEMA = z.toJSONSchema(PlanBriefDraftOutput)
 /** DS-044: the `p2` row's schema (seed 035; a test keeps them equal). */
 export const PLAN_BRIEF_DRAFT_P2_JSON_SCHEMA = z.toJSONSchema(PlanBriefDraft);
 export const PLAN_EDIT_STEP_JSON_SCHEMA = z.toJSONSchema(PlanEditStepOutput);
+/** DS-045: the `plan_edit` `p2` row's schema (seed 037; a test keeps them equal). */
+export const PLAN_EDIT_STEP_P2_JSON_SCHEMA = z.toJSONSchema(PlanEditStep);
 export const PLAN_EXPLANATION_JSON_SCHEMA = z.toJSONSchema(PlanExplanationOutput);

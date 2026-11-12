@@ -2,27 +2,23 @@
 
 import type { PlanFinding, PlanScene, PlanStatusStep } from '@tatva/contracts';
 import {
-  EDIT_EXAMPLES,
-  type EditPreview,
   type LadderStep,
   type PlanAnalysis,
   type PlanCommand,
   isLayerVisible,
   layerOfId,
-  parsePlanEdit,
   SYSTEM_LAYER_NAME,
   levelLabel,
   levelsByElevation,
   planQuantities,
   planQuantitiesWholeHome,
-  previewCommands,
   selectionFromIds,
   type SelectionSet,
-  singleItem,
   vastuNote,
 } from '@tatva/design';
 import { Check, Lock } from 'lucide-react';
 import { type KeyboardEvent, useId, useMemo, useState } from 'react';
+import { AssistantPanel } from './AssistantPanel';
 import { BoqView } from './BoqView';
 import { STATE_LABEL, STEP_LABEL, type Units } from './format';
 import { LayersPanel } from './LayersPanel';
@@ -44,11 +40,6 @@ const TABS: { id: LeftTab; label: string }[] = [
   { id: 'outline', label: 'Plan list' },
 ];
 
-interface Message {
-  me: boolean;
-  text: string;
-}
-
 export function LeftPanel({
   tab,
   onTab,
@@ -67,6 +58,7 @@ export function LeftPanel({
   doc,
   activeLevel,
   onLevelFinding,
+  assistant,
 }: {
   tab: LeftTab;
   onTab: (t: LeftTab) => void;
@@ -88,6 +80,13 @@ export function LeftPanel({
   doc?: PlanScene;
   activeLevel?: string;
   onLevelFinding?: (levelId: string, elementIds: string[]) => void;
+  /** DS-045: the assistant's link to the editor history (apply as one step, undo, canvas outline). */
+  assistant?: {
+    present: PlanScene;
+    apply: (commands: PlanCommand[], summary: string) => PlanScene | null;
+    undo: () => void;
+    preview: (outlines: { x: number; y: number }[][] | null) => void;
+  };
 }) {
   const whole = doc ?? plan;
   const errors = findings.filter((f) => f.severity === 'error').length;
@@ -136,7 +135,19 @@ export function LeftPanel({
         ))}
       </div>
       <div id={panelId} role="tabpanel" aria-labelledby={tabId(tab)} className={styles.tabPanel}>
-        {tab === 'assistant' ? <Assistant plan={plan} selection={selection} run={run} /> : null}
+        {/* DS-045: kept mounted so the conversation and the change list survive a tab switch. */}
+        <div hidden={tab !== 'assistant'}>
+          {assistant ? (
+            <AssistantPanel
+              plan={plan}
+              selection={selection}
+              present={assistant.present}
+              onApply={assistant.apply}
+              onUndo={assistant.undo}
+              onPreview={assistant.preview}
+            />
+          ) : null}
+        </div>
         {tab === 'checks' ? (
           <Checks
             findings={findings}
@@ -174,152 +185,6 @@ export function LeftPanel({
         ) : null}
       </div>
     </>
-  );
-}
-
-function Assistant({
-  plan,
-  selection,
-  run,
-}: {
-  plan: PlanScene;
-  selection: SelectionSet;
-  run: (c: PlanCommand | PlanCommand[]) => void;
-}) {
-  const [messages, setMessages] = useState<Message[]>([
-    {
-      me: false,
-      text: 'Tell me one change at a time. I turn it into exact edits, show you the numbers, and change nothing until you press Apply.',
-    },
-  ]);
-  const [text, setText] = useState('');
-  const [pending, setPending] = useState<{
-    commands: PlanCommand[];
-    preview: EditPreview;
-    summary: string;
-  } | null>(null);
-  const one = singleItem(selection);
-  const selectedRoom = one?.kind === 'room' ? one.id : null;
-
-  const send = (value: string) => {
-    const t = value.trim();
-    if (!t) return;
-    setText('');
-    const parsed = parsePlanEdit(t, plan, selectedRoom);
-    const next: Message[] = [...messages, { me: true, text: t }];
-    if (!parsed.ok) {
-      setPending(null);
-      setMessages([...next, { me: false, text: parsed.reason }]);
-      return;
-    }
-    const preview = previewCommands(plan, parsed.commands);
-    if (!preview.ok) {
-      setPending(null);
-      setMessages([
-        ...next,
-        { me: false, text: `${parsed.summary} That cannot be done: ${preview.error}` },
-      ]);
-      return;
-    }
-    setPending({ commands: parsed.commands, preview, summary: parsed.summary });
-    setMessages([...next, { me: false, text: parsed.summary }]);
-  };
-
-  return (
-    <div className={`${styles.panel} ${styles.panelGrow}`}>
-      <div className={styles.chat} aria-live="polite">
-        {messages.map((m, i) => (
-          <p key={i} className={m.me ? styles.bubbleMe : styles.bubbleAi}>
-            {m.text}
-          </p>
-        ))}
-      </div>
-      {pending ? (
-        <div className={styles.preview}>
-          <strong>Proposed change</strong>
-          <ul className={styles.list}>
-            {pending.preview.lines.map((l, i) => (
-              <li key={i} className={styles.muted}>
-                {l}
-              </li>
-            ))}
-          </ul>
-          <div className={styles.row}>
-            <button
-              type="button"
-              className={styles.btnPrimary}
-              onClick={() => {
-                run(pending.commands);
-                setMessages((m) => [
-                  ...m,
-                  { me: false, text: 'Applied. The checks have run again; Undo takes it back.' },
-                ]);
-                setPending(null);
-              }}
-            >
-              Apply
-            </button>
-            <button
-              type="button"
-              className={styles.btn}
-              onClick={() => {
-                setPending(null);
-                setMessages((m) => [...m, { me: false, text: 'Discarded. Nothing changed.' }]);
-              }}
-            >
-              Discard
-            </button>
-          </div>
-        </div>
-      ) : null}
-      <form
-        className={styles.field}
-        onSubmit={(e) => {
-          e.preventDefault();
-          send(text);
-        }}
-      >
-        <label className={styles.srOnly} htmlFor="assistant-input">
-          Ask for a change
-        </label>
-        <textarea
-          id="assistant-input"
-          className={styles.textarea}
-          value={text}
-          maxLength={300}
-          placeholder={
-            selectedRoom
-              ? 'For example: make it 300 mm wider'
-              : 'For example: make the kitchen 300 mm wider'
-          }
-          onChange={(e) => setText(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && !e.shiftKey) {
-              e.preventDefault();
-              send(text);
-            }
-          }}
-        />
-        <div className={styles.between}>
-          <span className={styles.caption}>{`${text.length}/300`}</span>
-          <button type="submit" className={styles.btnPrimary} disabled={!text.trim()}>
-            Send
-          </button>
-        </div>
-      </form>
-      <div className={styles.chips}>
-        {EDIT_EXAMPLES.slice(0, 5).map((x) => (
-          <button key={x} type="button" className={styles.chip} onClick={() => send(x)}>
-            {x}
-          </button>
-        ))}
-      </div>
-      <p className={styles.caption}>
-        This assistant reads a fixed set of phrases and runs in your browser. A hosted AI model is
-        not connected yet (a founder decision). Either way, the AI never draws geometry: the Tatva
-        engine does, and every change is checked.
-      </p>
-    </div>
   );
 }
 

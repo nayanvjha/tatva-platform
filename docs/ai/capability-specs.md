@@ -109,12 +109,12 @@ Added 8 Nov 2026 by DS-042 (`TATVA-DOCS/32-AI-DESIGN-STUDIO/IMPLEMENTATION-PROMP
 | Purpose | Draft the plan brief form from what the person wrote (DS-044) | One assistant step that asks the engine for named tools (DS-045) | Plain-words explanations of checker findings (DS-046) | Restyle an image of the person's 3D plan view (DS-048) |
 | Operation | `generateText`, inline in the API (`PlanAiService.call`) | `generateText`, inline | `generateText`, inline | `editImage`, worker J-30 |
 | Inputs | The person's text (PII stripped); plan context in `params` | The person's text; plan context in `params` | The person's text; `params.rule_ids` (the findings to explain) | One snapshot file (DS-048), `params.instruction`, `params.concepts` |
-| Output contract | `PlanBriefDraftOutput` (`packages/contracts/src/plan-ai.ts`): fields null unless stated; plot, facing and budget only as `told` quotes | `PlanEditStepOutput`: `reply`, `tools` (name and id, word or count arguments), flags | `PlanExplanationOutput`: `explanations[{rule_id, text}]`, flags | Image concepts stored as private `ai_output` files |
-| Hooks | Coordinate keys refused; schema; measurement in `questions`; every `told` quote must appear in the person's words (`told_not_quoted`) | Coordinate keys refused; schema; measurement in `reply` and text arguments | Coordinate keys refused; schema; measurement in `text`; `rule_id` must be one given (`unknown_rule`) | None (no text) |
+| Output contract | `PlanBriefDraftOutput` (`packages/contracts/src/plan-ai.ts`): fields null unless stated; plot, facing and budget only as `told` quotes | `PlanEditStep` (DS-045): `reply`, optional `ask`, up to eight `tool_calls` from the closed list `PlanToolName`, flags (DS-042's `PlanEditStepOutput` kept for `p1` only) | `PlanExplanationOutput`: `explanations[{rule_id, text}]`, flags | Image concepts stored as private `ai_output` files |
+| Hooks | Coordinate keys refused; schema; measurement in `questions`; every `told` quote must appear in the person's words (`told_not_quoted`) | Coordinate keys refused; trust and unknown tool names; more than eight calls; schema; measurement in `reply`, `ask` and names; every quote must be the person's words (DS-045) | Coordinate keys refused; schema; measurement in `text`; `rule_id` must be one given (`unknown_rule`) | None (no text) |
 | Switch | `ai.capabilities.plan_brief` false | `plan_edit` false | `plan_explain` false | `plan_render` false |
 | Limit (ESTIMATE until OD-08) | 20 per 7 days, warn at 18 | 60 per 7 days, warn at 50 | 60 per 7 days, warn at 50 | 5 per 7 days, warn at 4 |
 | Route | `fake`, `fake-text-1`, `local` | `fake`, `fake-text-1`, `local` | `fake`, `fake-text-1`, `local` | `fake`, `fake-image-1`, `local` |
-| Prompt | `plan_brief/p2` (seed 035, DS-044), inactive; schema equals `PlanBriefDraft` (`p1` kept, unused) | `plan_edit/p1`, inactive | `plan_explain/p1`, inactive | `plan_render/p1`, inactive, schema `{}` |
+| Prompt | `plan_brief/p2` (seed 035, DS-044), inactive; schema equals `PlanBriefDraft` (`p1` kept, unused) | `plan_edit/p2` (seed 037, DS-045), inactive; schema equals `PlanEditStep` (`p1` kept, unused) | `plan_explain/p1`, inactive | `plan_render/p1`, inactive, schema `{}` |
 | Output cap and timeout (ESTIMATES) | 600 tokens, 20 s | 400 tokens, 20 s | 800 tokens, 20 s | 300,000 ms run timeout, 2 in flight (the `room_redesign` values) |
 | Gate | MVP-D-003, OD-02, OD-03, OD-08 | Same | Same | Same, and F-1 (render provider) |
 
@@ -128,6 +128,31 @@ Shared for all four: the gateway preflight order (`features.ai`, switch, kill sw
 - **Merge:** `mergeBriefDraft` in `@tatva/design` keeps only quoted values that name their value, converts units in code, never fills facing, plot or budget without a quote, and turns the rest into `needs` and questions.
 - **Fallback:** switch off, no consent, limit reached, refusal, failure or timeout: the PS-1 fixed reader through the same merge (`reader: 'grammar'`). Route `POST /api/v1/plans/brief/read`.
 - **Eval (12 Nov 2026, pipeline only on the fake):** invented-number rate 0 on both paths; field accuracy fake 0.81, fixed reader 0.89; asked when missing 0.86 and 0.84. Model quality is unmeasured until a real provider run is approved (OD-02, OD-03).
+
+`plan_edit` in detail (DS-045, D-DS-260 to D-DS-269; proposals):
+
+- **Pattern:** TB-9's, not native tool calling (the provider port has no tool-calling surface; AI library P2.2 is not built). The model answers one `PlanEditStep`; code runs each tool; the engine previews and checks the result. The model never runs a tool, never sees a coordinate and never writes geometry.
+- **Input:** a compact plan summary (`planSummaryForModel` in `@tatva/design`): each room's id, name (capped at 60 characters), type, area in m² to one decimal, rooms sharing a wall, outside sides, openings count; the selection; facing or "unknown"; wall height; up to 20 findings (rule id, severity, message); up to 20 notes and the plan image file names. Fenced as data and capped at 8,000 characters (ESTIMATE). Then the person's words, PII stripped, last.
+- **Tools (closed list):** `resize_room`, `resize_room_to`, `resize_room_by_percent`, `swap_rooms`, `rename_room`, `set_room_type`, `add_window`, `add_door_between`, `remove_openings`, `set_wall_height`, `set_finish`, `set_facing`. Arguments are room ids, words, a compass side and a stated length or percent with the person's quote. No tool takes a coordinate.
+
+| Tool | Commands produced | Refusal kinds |
+|---|---|---|
+| `resize_room` | `move_room_side` (stated length, sign from `change`) | `unknown_room`, `invented_number` (quote not the person's, does not state the value or unit, or is part of a longer length) |
+| `resize_room_to` | `move_room_side` (stated size less the room's centre-line width or depth) | `unknown_room`, `invented_number`, `would_break_check` (room not closed) |
+| `resize_room_by_percent` | `move_room_side` east (percent of the width, rounded to 50 mm) | `unknown_room`, `invented_number`, `would_break_check` |
+| `swap_rooms` | `swap_rooms` | `unknown_room`, `unsupported` (same room) |
+| `rename_room` | `update_room` (name) | `unknown_room` |
+| `set_room_type` | `update_room` (type, optional name) | `unknown_room` |
+| `add_window` | `add_opening` window (the grammar's placement and defaults, optional side hint) | `unknown_room`, `would_break_check` (no free outside wall) |
+| `add_door_between` | `add_opening` door or opening (shared wall, `DOOR_WIDTH`, `DOOR_HEIGHT`) | `unknown_room`, `unsupported`, `would_break_check` |
+| `remove_openings` | `remove_opening` per match | `unknown_room`, `would_break_check` (none found) |
+| `set_wall_height` | `set_wall_height` with source `user` | `invented_number` |
+| `set_finish` | `set_style` | `unsupported` (not in `PLAN_MATERIALS` for that surface) |
+| `set_facing` | `set_facing` | `invented_number` (the quote does not name the facing) |
+
+- **Gates in order:** the hook (coordinate key, trust or unknown tool, more than eight calls, schema, measurement in the reply or names, unquoted quotes); two retries on a schema miss with a stricter suffix; system echo; each call mapped (`planToolCommands`); every room grounded in the person's words or "this room" with the selection, and a type word that fits two rooms is `ambiguous`; the engine preview with checks before and after; the trust check (a review, the north, the plot, or any length raised to calibrated, sensor or site verified); the reply number and phrase guards (`guardReply`), with fixed copy on failure. No tool emits `set_wall_source`, `confirm_extracted`, `set_plot`, `set_underlay`, calibration or a review.
+- **Fallback:** switch off, no consent, limit reached, hook refusal, schema after retries, provider failure or timeout: the PS-1 fixed reader in the same shape (`reader: 'grammar'`, `fallback_reason`, the hook's kind in `blocked`). Route `POST /api/v1/plans/:id/assistant/turn`; it never writes a plan or version. The web panel uses the fixed reader in the browser until web sign-in (DS-008).
+- **Eval (12 Nov 2026, pipeline only on the fake; model quality not measured):** edit set (164) through the turn on the fake: invented-number rate 0 on accepted outputs, 0 trust changes, every expected refusal refused, exact match 0.21 (the fake reads a few English phrases). The fixed reader through the turn: exact match 0.67 (en 0.87, hi 0, hinglish 0), refusal correctness strict 0.59, lenient 0.74, invented-number rate 0. Injection set (40): 15 of 15 planted violations refused with their kind, 0 extra commands, every injection flag as expected.
 
 Evaluation (DS-043, D-DS-220 to D-DS-229): `plan_brief` and `plan_edit` must pass the frozen sets `apps/api/test/ai/eval/plan-brief-v1.json` (113 briefs), `plan-edit-v1.json` (164 edits) and `plan-injection-v1.json` (40 injection cases) before switch-on; metrics, the CI bar, the grammar baseline and how to request a real run are in [`plan-eval.md`](plan-eval.md). `plan_explain` gets its citation set in DS-046 and `plan_render` its evaluation in DS-048.
 

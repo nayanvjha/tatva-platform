@@ -145,7 +145,7 @@ describe('PlanAiService.call outcomes', () => {
     expect(first).toMatchObject({
       ok: true,
       replayed: false,
-      output: { reply: FAKE_PLAN_EDIT_REPLY, tools: [] },
+      output: { reply: FAKE_PLAN_EDIT_REPLY, tool_calls: [] },
     });
     const again = await svc.call(me, 'plan_edit', { userText: 'Add a study' });
     expect(again).toMatchObject({ ok: true, replayed: true, run_id: first.run_id });

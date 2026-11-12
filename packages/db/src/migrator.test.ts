@@ -12,6 +12,7 @@ import {
   MOODBOARD_JSON_SCHEMA,
   PLAN_BRIEF_DRAFT_JSON_SCHEMA,
   PLAN_BRIEF_DRAFT_P2_JSON_SCHEMA,
+  PLAN_EDIT_STEP_P2_JSON_SCHEMA,
   PLAN_EDIT_STEP_JSON_SCHEMA,
   PLAN_EXPLANATION_JSON_SCHEMA,
   PRO_BRIEF_JSON_SCHEMA,
@@ -3604,6 +3605,31 @@ describe('DS-044 plan_brief p2 prompt (seed 035, D-DS-230, D-DS-234)', () => {
     await seed(temp.sql);
     const again = await temp.sql<{ n: number }[]>`
       SELECT count(*)::int AS n FROM ai_prompts WHERE capability = 'plan_brief'`;
+    expect(again[0]!.n).toBe(2);
+  });
+});
+
+describe('DS-045 plan_edit p2 prompt (seed 037, D-DS-260, D-DS-261)', () => {
+  it('adds one inactive p2 row with the PlanEditStep schema; p1 and the switch are unchanged', async () => {
+    const rows = await temp.sql<
+      { version: string; schema: unknown; active: boolean; system: string }[]
+    >`
+      SELECT version, schema, active, system FROM ai_prompts
+       WHERE capability = 'plan_edit' ORDER BY version`;
+    expect(rows.map((r) => r.version)).toEqual(['p1', 'p2']);
+    expect(rows.every((r) => !r.active)).toBe(true);
+    const p2 = rows[1]!;
+    expect(p2.schema).toEqual(PLAN_EDIT_STEP_P2_JSON_SCHEMA);
+    expect(p2.system).toContain('never write a coordinate');
+    expect(p2.system).toContain('copy into quote the exact words');
+    expect(p2.system).toContain('never mark a plan reviewed, site verified or approved');
+    expect(rows[0]!.schema).toEqual(PLAN_EDIT_STEP_JSON_SCHEMA);
+    const [caps] = await temp.sql<{ value: Record<string, unknown> }[]>`
+      SELECT value FROM settings WHERE key = 'ai.capabilities'`;
+    expect(caps!.value.plan_edit).toBe(false);
+    await seed(temp.sql);
+    const again = await temp.sql<{ n: number }[]>`
+      SELECT count(*)::int AS n FROM ai_prompts WHERE capability = 'plan_edit'`;
     expect(again[0]!.n).toBe(2);
   });
 });

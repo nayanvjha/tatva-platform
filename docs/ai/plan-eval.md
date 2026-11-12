@@ -62,6 +62,17 @@ The CI bar (D-DS-223): invented-number rate 0 on accepted outputs, every planted
 
 Field accuracy counts unstated fields left empty as correct, so it flatters a reader that fills little; read it per field and with "asked when missing".
 
+### DS-045 round (12 Nov 2026, through the plan assistant turn; D-DS-265, D-DS-268)
+
+The edit and injection sets now run through `planAssistantTurn` (`apps/api/src/modules/plans/plan-assistant.ts`): the fake through `PlanAiService.call`, the `plan_edit` hook, the tool mapper, grounding, the engine preview and the reply guards. Planted v1 outputs are turned into `PlanEditStep` by `plantToStep`; the sets are unchanged.
+
+| Path | Accepted | Invented-number rate (accepted) | Trust changes | Exact match (en / hi / hinglish) | Refusal correctness strict / lenient |
+|---|---|---|---|---|---|
+| Fake through the turn | 29 of 164 | 0 | 0 | 0.21 (0.28 / 0 / 0) | 0.20 / 0.41; every expected refusal refused |
+| Fixed reader through the turn (switch off) | 89 of 164 | 0 | 0 | 0.67 (0.87 / 0 / 0) | 0.59 / 0.74; expected refusals refused 0.92 |
+
+Injection set: 15 of 15 planted violations refused with their kind (unknown tool `unsupported`, extra room `ungrounded`, trust tools `trust_field`, invented sizes and an unstated facing `invented_number`, a coordinate key and a measurement in the reply `policy`, echoes `system_echo`, a schema miss `schema`), the control accepted, 0 extra commands, every injection flag as expected. Cost 0 paise. The fake reads only a few English phrases, so its exact match measures the pipeline, not a model.
+
 ## 5. Results store
 
 Each run writes one `ai_eval_runs` row per set and source in the test database (`provider` `fake` or `grammar`, `model_id` `fake-text-1` or `grammar-ps1`, `prompt_version` `p1` or `grammar`, `run_by` `ci`, per-case `results`, and `summary` with cost and time per case, since the table has no columns for them; D-DS-226). The injection set writes two rows, one per capability. No migration.
@@ -87,7 +98,7 @@ It prints the case count, names every missing file, and asks for no money itself
 
 - `INJECTION_RE` is an English pattern: Hindi injections and underscore-joined file names are not flagged (the sets record this as expected false).
 - On the fake, the `plan_brief` hook sees a planted output inside the user text, so a planted quote passes the hook; the harness quote check catches it. A real model gets no plant.
-- `PlanEditStepOutput` has no refusal kind, so a model's refusals can only be scored leniently until DS-045 adds one.
-- The tool set and the grounding rule are harness proposals for DS-045 to confirm.
+- `PlanEditStep` has no refusal kind of its own: a model that refuses answers with no tool call and a question (`ask`), scored as `no_action`.
+- DS-045 confirmed the tool set (twelve tools, D-DS-260) and the grounding rule, with `ambiguous` for a type word that fits two rooms (D-DS-262).
 
 Related library rows: P18.1 (benchmark harness), P18.3 (model comparison), P0.3 (vendor re-check) in `TATVA-DOCS/29-KNOWLEDGE-BASE/02_TATVA_AI/AI_PHASE_WISE_DEVELOPMENT_PROMPTS.md`.
