@@ -90,6 +90,7 @@ import {
 import { PAN_HINT_KEY, readFlag, writeFlag } from './prefs';
 import { SiteShapes } from './canvas/SiteLayer';
 import styles from './studio.module.css';
+import { WORK_POINT_LABEL, type WetDrawing } from './wet-overlay';
 
 export type Tool =
   | 'select'
@@ -173,6 +174,8 @@ export interface CanvasProps {
   selectedPart?: string | null;
   /** DS-045: the after-state outlines of the rooms an open assistant proposal changes. */
   proposalOutline?: { x: number; y: number }[][] | null;
+  /** DS-052: the "Wet areas" overlay and the picked kitchen layout (computed, never stored). */
+  wetDrawing?: WetDrawing | null;
   /** DS-015: a stair or floor opening was clicked with the Select tool. */
   onPickPart?: (part: { kind: 'stair' | 'void'; id: string }) => void;
   /** DS-015: the Stair tool: the foot point and the way the stair goes up (quarter turns). */
@@ -1861,6 +1864,57 @@ export function Canvas2D(props: CanvasProps) {
           idPrefix={idPrefix}
           ghost={ghostEl}
         />
+        {props.wetDrawing ? (
+          <g aria-hidden="true" data-testid="wet-overlay">
+            {props.wetDrawing.rooms.map((r) => (
+              <polygon
+                key={r.id}
+                className={styles.wetRoom}
+                points={r.poly.map((q) => `${q.x},${q.y}`).join(' ')}
+              />
+            ))}
+            {props.wetDrawing.walls.map((w) => (
+              <line
+                key={w.id}
+                className={styles.wetWall}
+                x1={w.a.x}
+                y1={w.a.y}
+                x2={w.b.x}
+                y2={w.b.y}
+              />
+            ))}
+            {props.wetDrawing.kitchen ? (
+              <g data-testid="kitchen-preview">
+                {props.wetDrawing.kitchen.runs.map((poly, i) => (
+                  <polygon
+                    key={i}
+                    className={styles.kitchenRun}
+                    points={poly.map((q) => `${q.x},${q.y}`).join(' ')}
+                  />
+                ))}
+                {props.wetDrawing.kitchen.points.map((pt) => (
+                  <g key={pt.kind}>
+                    <circle
+                      className={styles.kitchenPoint}
+                      cx={pt.at.x}
+                      cy={pt.at.y}
+                      r={fontMm * 0.5}
+                    />
+                    <text
+                      className={styles.kitchenPointLabel}
+                      x={pt.at.x}
+                      y={pt.at.y - fontMm * 0.8}
+                      fontSize={fontMm}
+                      textAnchor="middle"
+                    >
+                      {WORK_POINT_LABEL[pt.kind]}
+                    </text>
+                  </g>
+                ))}
+              </g>
+            ) : null}
+          </g>
+        ) : null}
         {props.proposalOutline?.length ? (
           <g aria-hidden="true" data-testid="proposal-outline">
             {props.proposalOutline.map((poly, i) => (

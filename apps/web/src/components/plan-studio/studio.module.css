@@ -1963,3 +1963,94 @@
   fill-opacity: 0.35;
   pointer-events: none;
 }
+
+/* DS-052: the "Wet areas" overlay and the kitchen layout preview (computed, never stored). */
+.wetRoom {
+  fill: var(--tv-status-info-bg);
+  fill-opacity: 0.7;
+  stroke: var(--tv-status-info-text);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+
+.wetWall {
+  stroke: var(--tv-status-info-text);
+  stroke-width: 6;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+
+.kitchenRun {
+  fill: var(--tv-color-brand-subtle);
+  fill-opacity: 0.8;
+  stroke: var(--tv-color-brand);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+
+.kitchenPoint {
+  fill: var(--tv-color-brand);
+  pointer-events: none;
+}
+
+.kitchenPointLabel {
+  fill: var(--tv-text-primary);
+  font-family: var(--tv-font-family-text);
+  pointer-events: none;
+}
+
+.wetLegend {
+  display: flex;
+  align-items: center;
+  gap: var(--tv-space-8);
+}
+
+.wetSwatch {
+  display: inline-block;
+  width: var(--tv-space-16);
+  height: var(--tv-space-16);
+  border-radius: var(--tv-radius-xs);
+  background: var(--tv-status-info-bg);
+  border: var(--tv-border-width-hairline) solid var(--tv-status-info-text);
+}
+
+.wetSwatchWall {
+  display: inline-block;
+  width: var(--tv-space-16);
+  height: var(--tv-space-4);
+  background: var(--tv-status-info-text);
+}
+
+.kitchenCards {
+  display: grid;
+  gap: var(--tv-space-8);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.kitchenCard {
+  display: block;
+  width: 100%;
+  padding: var(--tv-space-8);
+  border: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+  border-radius: var(--tv-radius-field);
+  background: var(--tv-surface-card);
+  color: var(--tv-text-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.kitchenCard[aria-pressed='true'] {
+  border-color: var(--tv-color-brand);
+  background: var(--tv-color-brand-subtle);
+}
+
+.kitchenCard[aria-disabled='true'] {
+  color: var(--tv-text-secondary);
+  cursor: not-allowed;
+}
