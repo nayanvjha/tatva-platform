@@ -6,6 +6,7 @@ import {
   PLAN_DATA_OPEN,
   PLAN_SUMMARY_MAX_CHARS,
   PLAN_SUMMARY_NAME_MAX,
+  PLAN_SUMMARY_NOTE_MAX,
   planSummaryForModel,
   planSummaryNumbers,
   planSummaryText,
@@ -99,5 +100,19 @@ describe('planSummaryForModel (DS-045)', () => {
       unit: 'mm',
       source: 'wall height',
     });
+  });
+
+  it('carries notes and plan image file names as capped data', () => {
+    let p = plan();
+    p = applyPlanCommand(p, {
+      type: 'add_annotation',
+      text: `Contractor note: ${'y'.repeat(150)}`,
+      at: { x_mm: 100, y_mm: 100 },
+    });
+    const s = planSummaryForModel(p);
+    expect(s.notes).toHaveLength(1);
+    expect(s.notes[0]!.length).toBeLessThanOrEqual(PLAN_SUMMARY_NOTE_MAX);
+    expect(s.files).toEqual([]);
+    expect(planSummaryText(s)).toContain('Contractor note');
   });
 });

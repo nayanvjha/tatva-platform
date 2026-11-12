@@ -7,7 +7,7 @@ import type {
   RoomType,
 } from '@tatva/contracts';
 import { analysePlan, type PlanAnalysis } from './analyse';
-import { isQuoteOf, numbersIn } from './brief-draft';
+import { isQuoteOf, normaliseForQuote, numbersIn } from './brief-draft';
 import type { PlanCommand } from './commands';
 import { PLAN_MATERIALS } from './india';
 import { openingIdsIn, placeDoorBetween, placeWindow } from './language';
@@ -111,7 +111,30 @@ export function quoteStatesLength(said: string, l: PlanStatedLength): boolean {
   const has = (n: number) => nums.some((x) => Math.abs(x - n) < 1e-9);
   if (!has(l.value)) return false;
   if (l.inches !== undefined && l.inches > 0 && !has(l.inches)) return false;
-  return UNIT_WORDS[l.unit].test(l.quote);
+  if (!UNIT_WORDS[l.unit].test(l.quote)) return false;
+  return !partOfLongerLength(said, l.quote);
+}
+
+const FEET_BEFORE = /\d\s*(?:ft|feet|foot|'|′|फ़ुट|फुट|फीट)\s*(?:and\s*)?$/i;
+const INCHES_AFTER = /^\s*(?:and\s*)?\d+(?:\.\d+)?\s*(?:in\b|inch|inches|"|″|इंच)/i;
+
+/**
+ * The quote is only part of a longer length the person said: "6 in" out of "3 ft 6 in", or
+ * "3 ft" without its "6 in". Every place the quote appears must stand on its own.
+ */
+function partOfLongerLength(said: string, quote: string): boolean {
+  const t = normaliseForQuote(said);
+  const q = normaliseForQuote(quote);
+  let at = t.indexOf(q);
+  if (at < 0) return false;
+  while (at >= 0) {
+    const before = t.slice(0, at);
+    const after = t.slice(at + q.length);
+    const feetQuote = /(?:ft|feet|foot|'|′|फ़ुट|फुट|फीट)\s*$/i.test(q);
+    if (!FEET_BEFORE.test(before) && !(feetQuote && INCHES_AFTER.test(after))) return false;
+    at = t.indexOf(q, at + 1);
+  }
+  return true;
 }
 
 const FACING_WORDS: Record<Facing, RegExp> = {

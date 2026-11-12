@@ -219,6 +219,10 @@ describe('plan assistant tools (DS-045)', () => {
     expect(statedLengthMm(len(30, 'cm', '30 cm'))).toBe(300);
     expect(quoteStatesLength('दीवार की ऊँचाई १० फ़ुट करो', len(10, 'ft', '१० फ़ुट'))).toBe(true);
     expect(quoteStatesLength('make it 1 ft 6 in wider', len(1, 'ft', '1 ft 6 in', 6))).toBe(true);
+    // Part of a longer length: "6 in" out of "3 ft 6 in", or "3 ft" without its inches.
+    expect(quoteStatesLength('make bedroom 1 3 ft 6 in deeper', len(6, 'in', '6 in'))).toBe(false);
+    expect(quoteStatesLength('make bedroom 1 3 ft 6 in deeper', len(3, 'ft', '3 ft'))).toBe(false);
+    expect(quoteStatesLength('make bedroom 2 6 in wider', len(6, 'in', '6 in'))).toBe(true);
   });
 
   it('refuses by kind', () => {

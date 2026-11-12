@@ -19,6 +19,9 @@ export const PLAN_SUMMARY_NAME_MAX = 60;
 export const PLAN_SUMMARY_MESSAGE_MAX = 160;
 /** Most findings passed to a model. */
 export const PLAN_SUMMARY_FINDINGS_MAX = 20;
+/** Most notes passed to a model, and the longest note. */
+export const PLAN_SUMMARY_NOTES_MAX = 20;
+export const PLAN_SUMMARY_NOTE_MAX = 120;
 /** Largest data block in characters (ESTIMATE: about 100 rooms of one line each). */
 export const PLAN_SUMMARY_MAX_CHARS = 8_000;
 
@@ -45,6 +48,9 @@ export interface PlanSummaryForModel {
   facing: PlanScene['facing'] | 'unknown';
   wall_height_mm: number;
   findings: { rule_id: string; severity: PlanFinding['severity']; message: string }[];
+  /** Plan notes and plan image file names: data, capped, never instructions. */
+  notes: string[];
+  files: string[];
 }
 
 const cap = (s: string, n: number) =>
@@ -102,6 +108,12 @@ export function planSummaryForModel(
       severity: f.severity,
       message: cap(f.message, PLAN_SUMMARY_MESSAGE_MAX),
     })),
+    notes: plan.annotations
+      .slice(0, PLAN_SUMMARY_NOTES_MAX)
+      .map((a) => cap(a.text, PLAN_SUMMARY_NOTE_MAX)),
+    files: plan.levels.flatMap((l) =>
+      l.underlay ? [cap(l.underlay.file_name, PLAN_SUMMARY_NAME_MAX)] : [],
+    ),
   };
 }
 
@@ -121,6 +133,9 @@ export function planSummaryText(s: PlanSummaryForModel): string {
     ...(s.findings.length
       ? s.findings.map((f) => `- ${f.rule_id} | ${f.severity} | ${f.message}`)
       : ['- none']),
+    'Notes:',
+    ...(s.notes.length ? s.notes.map((n) => `- ${n}`) : ['- none']),
+    `Plan image files: ${s.files.join(' ; ') || 'none'}`,
   ];
   const body = lines.join('\n').slice(0, PLAN_SUMMARY_MAX_CHARS - PLAN_DATA_CLOSE.length - 1);
   return `${body}\n${PLAN_DATA_CLOSE}`;

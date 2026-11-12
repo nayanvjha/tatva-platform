@@ -14,7 +14,7 @@ import {
   PlanAiCapability,
   PlanAiInlineCapability,
   PlanBriefDraft,
-  PlanEditStepOutput,
+  PlanEditStep,
   PlanExplanationOutput,
   type AiRunErrorCode,
   type AiRunStatus,
@@ -45,14 +45,14 @@ export const PLAN_AI_CALL_TIMEOUT_MS = 20_000;
 
 const OUTPUT = {
   plan_brief: PlanBriefDraft,
-  plan_edit: PlanEditStepOutput,
+  plan_edit: PlanEditStep,
   plan_explain: PlanExplanationOutput,
 } as const;
 
 type OutputOf<C extends PlanAiInlineCapability> = C extends 'plan_brief'
   ? PlanBriefDraft
   : C extends 'plan_edit'
-    ? PlanEditStepOutput
+    ? PlanEditStep
     : PlanExplanationOutput;
 
 export interface PlanAiCallInput {
@@ -68,15 +68,21 @@ export interface PlanAiCallInput {
    * schema miss). Not stored, not hashed, never shown to the hook as the person's words.
    */
   suffix?: string;
+  /**
+   * DS-045: the person's own words when `userText` also holds context (the plan summary). The
+   * hook checks quotes and measurements against these only. Default: `userText` before a plant.
+   */
+  said?: string;
 }
 
 /**
  * DS-044 (D-DS-234): the inactive prompt version each capability reads while no row is active.
- * `plan_brief` reads `p2` (seed 035, the `PlanBriefDraft` schema); the others keep DS-042's `p1`.
+ * `plan_brief` reads `p2` (seed 035, the `PlanBriefDraft` schema); DS-045: `plan_edit` reads `p2`
+ * (seed 037, the `PlanEditStep` schema); `plan_explain` keeps DS-042's `p1`.
  */
 export const PLAN_AI_DRAFT_PROMPT: Record<PlanAiInlineCapability, string> = {
   plan_brief: 'p2',
-  plan_edit: 'p1',
+  plan_edit: 'p2',
   plan_explain: 'p1',
 };
 
@@ -91,6 +97,8 @@ export type PlanAiCallResult<C extends PlanAiInlineCapability> =
       run_id: string;
       refusal: 'blocked_policy' | 'unavailable';
       issues: BusinessViolation[];
+      /** DS-045: the stored run's error code (`TIMED_OUT` tells a timeout apart). */
+      error_code: AiRunErrorCode | null;
     };
 
 const SYSTEM_FALLBACK =
@@ -146,6 +154,15 @@ export class PlanAiService {
       if (r === 'no_adapter') return 'no_adapter';
       return 'paused';
     }
+  }
+
+  /** DS-045: the system text a capability's next call uses (for the turn's echo check). */
+  async systemText(capability: PlanAiInlineCapability): Promise<string> {
+    const [prompt] = await this.handle.sql<{ system: string }[]>`
+      SELECT system FROM ai_prompts
+       WHERE capability = ${capability}::ai_capability AND (active OR version = ${PLAN_AI_DRAFT_PROMPT[capability]})
+       ORDER BY active DESC, created_at DESC LIMIT 1`;
+    return prompt?.system ?? SYSTEM_FALLBACK;
   }
 
   async call<C extends PlanAiInlineCapability>(
@@ -243,7 +260,7 @@ export class PlanAiService {
       region = res.region;
       // DS-044 (D-DS-232): the hook and the copy step compare quotes with the person's words only.
       const hookParams = {
-        user_text: userText.split(PLANTED)[0]!,
+        user_text: input.said ?? userText.split(PLANTED)[0]!,
         ...(ruleIds ? { rule_ids: ruleIds } : {}),
       };
       const copy = OUTPUT_COPIES[capability];
@@ -305,6 +322,7 @@ export class PlanAiService {
       run_id: runId,
       refusal: status === 'blocked_policy' ? 'blocked_policy' : 'unavailable',
       issues,
+      error_code: errorCode,
     };
   }
 }
