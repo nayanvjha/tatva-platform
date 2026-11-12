@@ -2053,6 +2053,7 @@
 .kitchenCard[aria-disabled='true'] {
   color: var(--tv-text-secondary);
   cursor: not-allowed;
+}
 
 /* DS-046: "Why?" beside a finding or a layout card, and its panel. */
 .whyWrap {
