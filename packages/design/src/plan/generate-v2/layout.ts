@@ -1,7 +1,7 @@
 import type { PlanBrief } from '@tatva/contracts';
 import type { Point } from '../../geometry';
 import { interiorPoint } from '../analyse';
-import { PASSAGE_MM } from '../india';
+import { activeVastuPreferences, PASSAGE_MM } from '../india';
 import type { AdjacencyEdge } from './adjacency';
 import { DOOR_ALONG_MM, deadEnds, trimRun } from './corridors';
 import {
@@ -840,7 +840,8 @@ function evaluate(
   const quick = scoreLayout(ctx.p, ctx.adj, stats, false);
   if (quick.mustMissing.length) return null;
   let vastu: VastuScore | null = null;
-  if (ctx.brief.vastu && ctx.frame.topFacing) {
+  const vastuPrefs = activeVastuPreferences(ctx.brief);
+  if (vastuPrefs.length && ctx.frame.topFacing) {
     const world = ctx.frame.poly.map((p) => toWorld(ctx.frame, p));
     const wb = bbox(world);
     vastu = vastuFromPoints(
@@ -852,6 +853,7 @@ function evaluate(
         const big = [...list].sort((a, b) => polyArea(b.poly) - polyArea(a.poly))[0]!;
         return { name: r.name, type: r.type, at: toWorld(ctx.frame, interiorPoint(big.poly)) };
       }),
+      vastuPrefs,
     );
   }
   const cand: Candidate = {

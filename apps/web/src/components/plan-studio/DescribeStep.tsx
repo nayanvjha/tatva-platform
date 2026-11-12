@@ -7,7 +7,12 @@ import type {
   PlanBriefField,
   PlanBriefReadResult,
 } from '@tatva/contracts';
-import { BRIEF_DRAFT_FIELDS, readBriefByGrammar } from '@tatva/design';
+import {
+  BRIEF_DRAFT_FIELDS,
+  HOME_TYPOLOGIES,
+  HOME_TYPOLOGY_ORDER,
+  readBriefByGrammar,
+} from '@tatva/design';
 import { useState } from 'react';
 import styles from './studio.module.css';
 
@@ -232,7 +237,7 @@ export function DescribeStep({
       case 'home':
         return (
           <div className={styles.chips} role="group" aria-label="Home">
-            {(['apartment', 'independent_house'] as const).map((h) => (
+            {HOME_TYPOLOGY_ORDER.map((h) => (
               <button
                 key={h}
                 type="button"
@@ -240,7 +245,7 @@ export function DescribeStep({
                 aria-pressed={answered.includes('home') && b.home === h}
                 onClick={() => answer('home', { home: h })}
               >
-                {h === 'apartment' ? 'Apartment or flat' : 'Independent house'}
+                {HOME_TYPOLOGIES[h].label}
               </button>
             ))}
           </div>

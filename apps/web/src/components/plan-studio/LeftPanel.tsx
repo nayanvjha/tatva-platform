@@ -14,6 +14,7 @@ import {
   planQuantitiesWholeHome,
   selectionFromIds,
   type SelectionSet,
+  vastuNote,
 } from '@tatva/design';
 import { Check, Lock } from 'lucide-react';
 import { type KeyboardEvent, useId, useMemo, useState } from 'react';
@@ -187,7 +188,7 @@ export function LeftPanel({
   );
 }
 
-function Checks({
+export function Checks({
   findings,
   plan,
   analysis,
@@ -238,7 +239,11 @@ function Checks({
   const order = { error: 0, warning: 1, info: 2 } as const;
   const shown =
     multi && filter !== 'all' ? findings.filter((f) => f.level_id === filter) : findings;
-  const sorted = [...shown].sort((a, b) => order[a.severity] - order[b.severity]);
+  const all = [...shown].sort((a, b) => order[a.severity] - order[b.severity]);
+  // DS-051: preferences (Vastu) sit under their own heading, never mixed with errors.
+  const sorted = all.filter((f) => f.basis !== 'preference');
+  const preferences = all.filter((f) => f.basis === 'preference');
+  const vastuHint = vastuNote(plan);
   const groups = multi
     ? [
         ...levels.map((l) => ({
@@ -274,7 +279,7 @@ function Checks({
         review, never certified. Vastu items appear only when you asked for Vastu and set the
         facing.
       </p>
-      {sorted.length === 0 ? (
+      {all.length === 0 ? (
         <p className={styles.muted}>
           No findings. Rooms are closed, reachable and meet the minimums checked.
         </p>
@@ -311,6 +316,33 @@ function Checks({
           </ul>
         </section>
       ))}
+      {preferences.length || vastuHint ? (
+        <section aria-label="Preferences">
+          <h3 className={styles.h3}>Preferences</h3>
+          {vastuHint ? <p className={styles.muted}>{vastuHint}</p> : null}
+          <ul className={styles.list}>
+            {preferences.map((f, i) => (
+              <li key={i}>
+                <button
+                  type="button"
+                  className={`${styles.finding} ${styles.findingButton} ${styles.sevInfo}`}
+                  onClick={() => select(f)}
+                >
+                  <span className={styles.badge}>Preference</span> <strong>{f.rule_id}</strong>
+                  <br />
+                  {f.message}
+                  {f.source ? (
+                    <>
+                      <br />
+                      <span className={styles.caption}>{`Source: ${f.source}`}</span>
+                    </>
+                  ) : null}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
     </div>
   );
 }

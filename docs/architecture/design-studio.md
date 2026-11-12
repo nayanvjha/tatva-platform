@@ -239,6 +239,17 @@ Every area line in the Quantities tab carries its definition; a line that cannot
 - **Tests.** `dxf/dxf.test.ts` reads every output back with `dxf-parser` (dev dependency only, D-DS-216).
 - **Next.** DS-063 (drawing sheets) and DS-064 (project package) call `planDxfByLevel` from the worker.
 
+## 2.7l Drawing sheets (DS-063)
+
+Drawing sheets are made on the server from a saved plan version, as ADR 0007 asks (D-DS-250 to D-DS-258).
+
+1. `POST /api/v1/plans/:id/exports/sheets` (owner only; 404 unless `features.plan_studio` and `features.plan_sheets` are on) checks the version and levels, inserts a `plan_exports` row (0043) with the options, writes `plan_sheets_requested` in the same transaction, and queues J-39 `j39-plan-sheets` on the `exports` queue with jobId `j39-<id>`. A second request returns the active export (200).
+2. The worker (`apps/worker/src/jobs/plan-sheets.ts`) claims the row (`reading_plan`), reads only that version joined to its owner, upgrades it, sets `drawing_sheets` with the sheet count, renders through the pure `renderPlanSheets` (`apps/worker/src/exports/plan-sheets-pdf.ts`), writing `progress_done` after each sheet and stopping at the next sheet if the row was cancelled, then sets `writing_file`, stores `exports/plans/<id>.pdf` as a private `plan_export` file and marks the row `ready`. Faults end as `failed` with `render` or `plan_gone`; logs carry ids and error names only.
+3. `GET /api/v1/plans/:id/exports/:exportId` returns the stage and, when ready, a signed link with the setting's life (at most 3,600 s); storage keys are never returned. `DELETE` cancels a running export or removes a ready one and its file (`plan_sheets_delivered`).
+4. The J-39 sweep (every 15 minutes, maintenance queue) removes every export and file older than `features.plan_sheets.sweep_after_minutes`. Account deletion removes the person's rows and marks their files for J-15.
+
+Sheets are A4 or A3 landscape: a title block, a notes strip with the fixed disclaimers, one plan per level at one standard scale with a scale bar, a north arrow only from `planNorth`, then door, window, furniture and material schedules continued over sheets. The web card in the Export dialog needs the plan saved to the member's account; until web sign-in exists it shows why it cannot be used.
+
 ## 2.8 Switches
 
 | Switch | Where | Default |
@@ -246,6 +257,7 @@ Every area line in the Quantities tab carries its definition; a line that cannot
 | `PLAN_STUDIO=on` environment variable | `apps/web/src/app/site/studio/plan/page.tsx` (`notFound()` otherwise; `robots` noindex) | off |
 | `features.plan_studio` setting | `PlansService.assertOn`; seed 031 | off |
 | `features.plan_generator_v2` setting | `PlansService.generate` (engine when none is asked for); seed 033 | off (v1) |
+| `features.plan_sheets` setting | `PlanExportsService` (sheets routes) and the J-39 sweep age; seed 036 | off |
 | `PLAN_GENERATOR_V2=on` environment variable | `apps/web/src/app/site/studio/plan/page.tsx` (the wizard's default engine; mirrors the setting, the web has no member sign-in) | off (v1) |
 
 ## 2.9 Route map
@@ -274,6 +286,7 @@ The public `/studio/*` and the console `/studio` do not collide, because the web
 | `GET`, `PUT`, `DELETE /api/v1/plans/:id` | exist |
 | `GET /api/v1/plans/ai/status` (session) | exists (DS-042: the four Studio AI capabilities, each off with its reason) |
 | `GET /api/v1/plans/:id/boq`, `GET /api/v1/plans/:id/boq.csv` | exist (DS-056) |
+| `POST /api/v1/plans/:id/exports/sheets`, `GET` and `DELETE /api/v1/plans/:id/exports/:exportId` | exist (DS-063, behind `features.plan_sheets`) |
 | `/api/v1/home-projects` | proposed by DS-009 |
 | `/api/v1/plans/:id/versions` | proposed by DS-011 |
 | `/api/v1/plans/:id/sources` | proposed by DS-012 |
@@ -331,5 +344,5 @@ Compared with `03-ARCHITECTURE-AND-DEPENDENCY-MAP.md` (this document follows the
 2. `03` section 3 lists `home_plan_versions` with an "author, note". The table has `created_by` and no note column (`0039_home_plans.sql`).
 3. `03` section 3 says `home_plans` is a "plan per project". There is no `project_id` today; DS-009 adds the project link.
 4. `03` section 1 shows plan sources in object storage. Today uploaded images stay on the device (D-PS-16); DS-012 adds stored sources.
-5. The only worker PDF today is the board export (`apps/worker/src/exports/board-pdf.ts`, job `jobs/board-export.ts`); Plan Studio's PDF is a browser print sheet (D-PS-10).
+5. The worker PDFs are the board export (`apps/worker/src/exports/board-pdf.ts`, job `jobs/board-export.ts`) and, since DS-063, the plan drawing sheets (section 2.7l); Plan Studio's browser print sheet stays as "Quick print" (D-PS-10, D-DS-258).
 6. The 64 KB body limit gap named in `01` and DS-001 was closed for plan writes by DS-002-A (D-DS-002) before this document.

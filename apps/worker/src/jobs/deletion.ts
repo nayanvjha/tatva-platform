@@ -280,6 +280,10 @@ async function eraseUser(tx: TransactionSql, userId: string): Promise<void> {
   await tx`DELETE FROM boards WHERE owner_user_id = ${userId}`;
   // AI design slice (26-AI-DESIGN-PLATFORM): the person's room projects go whole, versions cascading.
   await tx`DELETE FROM design_projects WHERE owner_user_id = ${userId}`;
+  // DS-063 (D-DS-252): drawing sheet exports the person asked for go (their PDFs are marked deleted
+  // below for J-15, which removes the stored objects). Exports of the person's own plans would also
+  // cascade with the plans just below; this removes any row first, whatever plan it points at.
+  await tx`DELETE FROM plan_exports WHERE requested_by_user_id = ${userId}`;
   // Plan Studio (PS-1, D-PS-15): the person's home plans go whole, versions cascading.
   await tx`DELETE FROM home_plans WHERE owner_user_id = ${userId}`;
   // TB-11 (D-TB-112): the person's professional documents go, drafts and sent ones. A `document` card
@@ -290,7 +294,7 @@ async function eraseUser(tx: TransactionSql, userId: string): Promise<void> {
   // above, so no board item of theirs still points at an output (board_items FK is SET NULL).
   await tx`
     UPDATE files SET deleted_at = coalesce(deleted_at, now())
-     WHERE owner_user_id = ${userId} AND purpose IN ('ai_input', 'ai_output', 'board_export')`;
+     WHERE owner_user_id = ${userId} AND purpose IN ('ai_input', 'ai_output', 'board_export', 'plan_export')`;
   await tx`DELETE FROM ai_runs WHERE user_id = ${userId}`;
   await tx`DELETE FROM ai_usage WHERE user_id = ${userId}`;
 

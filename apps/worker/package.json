@@ -25,6 +25,7 @@
     "@tatva/contracts": "workspace:*",
     "@tatva/core": "workspace:*",
     "@tatva/db": "workspace:*",
+    "@tatva/design": "workspace:*",
     "@tatva/storage": "workspace:*",
     "@tatva/tokens": "workspace:*",
     "bullmq": "^5.81.5",

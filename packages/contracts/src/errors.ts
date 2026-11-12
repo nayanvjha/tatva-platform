@@ -202,6 +202,9 @@ export const ERROR_STATUS = {
   // PR1.2 (D-PR1-28): a send the draft cannot make yet (`details.reason`: `empty`, `unpriced` with
   // `details.line_nos`, or `change_reason`).
   ESTIMATE_INCOMPLETE: 422,
+  // DS-063 drawing sheets (D-DS-254): the asked plan version is not stored, or a named level is not in it.
+  PLAN_VERSION_NOT_FOUND: 409,
+  PLAN_LEVEL_NOT_FOUND: 422,
 } as const;
 
 export type ErrorCode = keyof typeof ERROR_STATUS;

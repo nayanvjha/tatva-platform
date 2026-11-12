@@ -16,6 +16,7 @@ import {
   PASSAGE_MM,
   type PlanRoomKey,
   ROOM_TABLE,
+  typologyTargetMm2,
   VENTILATOR,
   WINDOW_DEFAULT,
   WINDOW_FLOOR_RATIO,
@@ -140,7 +141,9 @@ export function roomTargetArea(key: PlanRoomKey, brief: PlanBrief): number {
 }
 
 function target(key: PlanRoomKey, brief: PlanBrief): number {
-  const base = ROOM_TABLE[key].target_area_mm2;
+  // DS-051: a typology may set its own target (a labelled Tatva assumption; villa only today).
+  // Minimums never change, so the apartment and independent house outputs are unchanged.
+  const base = typologyTargetMm2(brief.home, key) ?? ROOM_TABLE[key].target_area_mm2;
   if (key === 'living' && brief.priorities.includes('large_living')) return base * 1.25;
   if (
     (key === 'master_bedroom' || key === 'bedroom') &&

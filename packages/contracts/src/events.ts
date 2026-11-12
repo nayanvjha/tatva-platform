@@ -851,6 +851,12 @@ export const SERVER_EVENT_PROPS = {
       from_status: z.enum(['proposed', 'active']),
     })
     .strict(),
+  // DS-063 (D-DS-256): drawing sheets made on the server. Ids, enums and counts only, never a plan
+  // or room name. The `plan_` prefix keeps them apart from the community `studio_*` events.
+  plan_sheets_requested: z
+    .object({ plan_id: id, paper: z.enum(['A4', 'A3']), level_count: count })
+    .strict(),
+  plan_sheets_delivered: z.object({ plan_id: id, page_count: count }).strict(),
 } as const;
 
 export type ServerEventName = keyof typeof SERVER_EVENT_PROPS;
@@ -918,6 +924,8 @@ export const SERVER_EVENT_ENTITY: Record<ServerEventName, string | null> = {
   estimate_declined: 'project_id',
   estimate_change_sent: 'project_id',
   project_cancelled: 'project_id',
+  plan_sheets_requested: 'plan_id',
+  plan_sheets_delivered: 'plan_id',
 };
 
 /**
@@ -991,6 +999,8 @@ export const SERVER_EVENT_ACTOR: Record<
   estimate_declined: 'user',
   estimate_change_sent: 'user',
   project_cancelled: 'user',
+  plan_sheets_requested: 'user',
+  plan_sheets_delivered: 'user',
 };
 
 /** Server events kept inside Tatva (`forward_state = never`): staff work is not product analytics. */
