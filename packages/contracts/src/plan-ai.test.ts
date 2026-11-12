@@ -13,6 +13,12 @@ import {
   PlanEditStep,
   PlanEditStepOutput,
   PlanExplanationOutput,
+  PlanExplanation,
+  PlanExplainRequest,
+  PlanExplainResult,
+  PlanRuleId,
+  PLAN_ADVICE_PHRASES,
+  PLAN_SOURCE_WORDS_PATTERN,
   PLAN_EDIT_STEP_P2_JSON_SCHEMA,
   PlanAssistantTurnRequest,
   PlanAssistantTurnResult,
@@ -276,5 +282,70 @@ describe('plan assistant shapes (DS-045)', () => {
     const result = { reader: 'grammar', reply: 'ok', proposal: null, fallback_reason: 'ai_off' };
     expect(PlanAssistantTurnResult.safeParse(result).success).toBe(true);
     expect(PlanAssistantTurnResult.safeParse({ ...result, scene: {} }).success).toBe(false);
+  });
+});
+
+describe('DS-046 explain section', () => {
+  it('PlanExplanation caps text at 600 and citations at 6, with a closed reader', () => {
+    const ok = { text: 'Why.', citations: [{ rule_id: 'RM-02' }], reader: 'rules' };
+    expect(PlanExplanation.safeParse(ok).success).toBe(true);
+    expect(PlanExplanation.safeParse({ ...ok, text: 'x'.repeat(601) }).success).toBe(false);
+    const seven = Array.from({ length: 7 }, () => ({ rule_id: 'RM-01' }));
+    expect(PlanExplanation.safeParse({ ...ok, citations: seven }).success).toBe(false);
+    expect(PlanExplanation.safeParse({ ...ok, reader: 'grammar' }).success).toBe(false);
+    expect(PlanExplanation.safeParse({ ...ok, source: 'NBC' }).success).toBe(false);
+  });
+
+  it('rule ids are engine-shaped; the request is a finding or a variant index', () => {
+    for (const id of ['RM-02', 'PL-GEO-04', 'PL-GEN-ROOMS'])
+      expect(PlanRuleId.safeParse(id).success).toBe(true);
+    for (const id of ['room.min_area', 'rm-02', 'RM', 'RM-02 '])
+      expect(PlanRuleId.safeParse(id).success).toBe(false);
+    expect(
+      PlanExplainRequest.safeParse({
+        version: 1,
+        target: { kind: 'finding', rule_id: 'RM-02', element_ids: ['room2'] },
+      }).success,
+    ).toBe(true);
+    expect(
+      PlanExplainRequest.safeParse({ version: 1, target: { kind: 'variant', index: 2 } }).success,
+    ).toBe(true);
+    expect(
+      PlanExplainRequest.safeParse({ version: 1, target: { kind: 'variant', index: -1 } }).success,
+    ).toBe(false);
+    expect(
+      PlanExplainRequest.safeParse({ version: 1, target: { kind: 'finding', rule_id: 'RM-02' } })
+        .success,
+    ).toBe(false);
+  });
+
+  it('PlanExplainResult is strict', () => {
+    const r = {
+      explanation: { text: 'Why.', citations: [], reader: 'rules' },
+      rules: [],
+      sources: [],
+      fallback_reason: 'ai_off',
+    };
+    expect(PlanExplainResult.safeParse(r).success).toBe(true);
+    expect(PlanExplainResult.safeParse({ ...r, advice: 'x' }).success).toBe(false);
+  });
+
+  it('advice phrases and source words compile and catch their examples', () => {
+    const re = PLAN_ADVICE_PHRASES.map((p) => new RegExp(p.pattern, 'i'));
+    const hit = (t: string) => re.some((r) => r.test(t));
+    for (const t of [
+      'The stair is structurally safe.',
+      'This wall is load-bearing.',
+      'The plan is compliant.',
+      'It will be approved.',
+      'It is legal.',
+      'As per law you must widen it.',
+      'You can build this.',
+      'A bigger window is guaranteed to help.',
+    ])
+      expect(hit(t), t).toBe(true);
+    expect(hit('Flag for professional review.')).toBe(false);
+    expect(new RegExp(PLAN_SOURCE_WORDS_PATTERN, 'i').test('IS 456 sets this')).toBe(true);
+    expect(new RegExp(PLAN_SOURCE_WORDS_PATTERN, 'i').test('The kitchen is small.')).toBe(false);
   });
 });

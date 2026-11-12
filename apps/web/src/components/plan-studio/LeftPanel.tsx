@@ -14,6 +14,8 @@ import {
   planQuantitiesWholeHome,
   selectionFromIds,
   type SelectionSet,
+  explainFinding,
+  planElementNames,
   vastuNote,
   isWaterAndAirRule,
 } from '@tatva/design';
@@ -26,6 +28,7 @@ import { LayersPanel } from './LayersPanel';
 import { PlanOutline } from './PlanOutline';
 import { addVersion, deleteVersion, listVersions, type StoredVersion } from './store';
 import styles from './studio.module.css';
+import { WhyButton, whyLabel } from './WhyPanel';
 
 export type LeftTab =
   'assistant' | 'checks' | 'status' | 'quantities' | 'versions' | 'layers' | 'outline';
@@ -256,6 +259,8 @@ export function Checks({
   const sorted = all.filter((f) => f.basis !== 'preference' && !isWaterAndAirRule(f.rule_id));
   const preferences = all.filter((f) => f.basis === 'preference');
   const vastuHint = vastuNote(plan);
+  // DS-046: element names for "Why?" (rooms and floors of the whole plan).
+  const names = planElementNames(doc);
   const groups = multi
     ? [
         ...levels.map((l) => ({
@@ -323,6 +328,11 @@ export function Checks({
                     </>
                   ) : null}
                 </button>
+                <WhyButton
+                  explain={() => explainFinding(f, names)}
+                  findings={[f]}
+                  ariaLabel={whyLabel(f, names)}
+                />
               </li>
             ))}
           </ul>
@@ -356,6 +366,11 @@ export function Checks({
                     {f.source ? `Source: ${f.source}` : 'Source: measured from the plan'}
                   </span>
                 </button>
+                <WhyButton
+                  explain={() => explainFinding(f, names)}
+                  findings={[f]}
+                  ariaLabel={whyLabel(f, names)}
+                />
               </li>
             ))}
           </ul>
@@ -383,6 +398,11 @@ export function Checks({
                     </>
                   ) : null}
                 </button>
+                <WhyButton
+                  explain={() => explainFinding(f, names)}
+                  findings={[f]}
+                  ariaLabel={whyLabel(f, names)}
+                />
               </li>
             ))}
           </ul>

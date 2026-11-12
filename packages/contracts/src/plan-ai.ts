@@ -6,6 +6,7 @@ import {
   PlanExtra,
   PlanFinding,
   PlanPriority,
+  PlanRuleBasis,
 } from './plan';
 import { RoomType } from './portfolio';
 import { z } from './zod';
@@ -432,6 +433,143 @@ export const PlanAssistantTurnResult = z
   })
   .strict();
 export type PlanAssistantTurnResult = z.infer<typeof PlanAssistantTurnResult>;
+
+// ---------------------------------------------------------------------------------------------
+// DS-046 explain section (D-DS-270 to D-DS-274; proposals). "Why?" answers grounded in the plan
+// engine's rule catalogue. The template reader (`rules`) answers by default; the model path
+// (`model`) may only reword it and cite rule ids it was given. A displayed source always comes
+// from the catalogue (or, for site screening, the server's own recomputed finding), never from a
+// model.
+
+/** Most characters in one explanation's text. */
+export const PLAN_EXPLANATION_MAX_TEXT = 600;
+/** Most rule ids one explanation cites. */
+export const PLAN_EXPLANATION_MAX_CITATIONS = 6;
+
+/** A plan rule id as the engine writes it (`RM-02`, `PL-GEO-04`, `PL-GEN-ROOMS`). */
+export const PlanRuleId = z
+  .string()
+  .min(2)
+  .max(40)
+  .regex(/^[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+$/);
+export type PlanRuleId = z.infer<typeof PlanRuleId>;
+
+export const PlanExplanationCitation = z.object({ rule_id: PlanRuleId }).strict();
+export type PlanExplanationCitation = z.infer<typeof PlanExplanationCitation>;
+
+/** Who worded an explanation: Tatva's rule table (template) or a model rewording it. */
+export const PlanExplanationReader = z.enum(['rules', 'model']);
+export type PlanExplanationReader = z.infer<typeof PlanExplanationReader>;
+
+/** One "Why?" answer. */
+export const PlanExplanation = z
+  .object({
+    text: z.string().min(1).max(PLAN_EXPLANATION_MAX_TEXT),
+    citations: z.array(PlanExplanationCitation).max(PLAN_EXPLANATION_MAX_CITATIONS),
+    reader: PlanExplanationReader,
+  })
+  .strict();
+export type PlanExplanation = z.infer<typeof PlanExplanation>;
+
+/** Where an entry's displayed source comes from: the catalogue itself, the server's recomputed
+ * finding (site screening rows differ per plot), or nowhere (geometry has no source). */
+export const PlanRuleSourceFrom = z.enum(['catalogue', 'finding', 'none']);
+export type PlanRuleSourceFrom = z.infer<typeof PlanRuleSourceFrom>;
+
+/** A rule catalogue entry as the API returns it. */
+export const PlanRuleEntry = z
+  .object({
+    id: PlanRuleId,
+    title: z.string().min(1).max(120),
+    /** `check` for a rule the checker raises; `generator` for a basis the generator states. */
+    kind: z.enum(['check', 'generator']),
+    basis: PlanRuleBasis,
+    what_it_checks: z.string().min(1).max(400),
+    why_it_matters: z.string().min(1).max(400),
+    source: z.string().max(600).nullable(),
+    source_from: PlanRuleSourceFrom,
+    verified: z.boolean(),
+    version: z.string().min(1).max(60),
+  })
+  .strict();
+export type PlanRuleEntry = z.infer<typeof PlanRuleEntry>;
+
+/** What to explain: a finding the server recomputes, or a generated layout by index. */
+export const PlanExplainTarget = z.discriminatedUnion('kind', [
+  z
+    .object({
+      kind: z.literal('finding'),
+      rule_id: PlanRuleId,
+      element_ids: z.array(z.string().min(1).max(40)).max(50),
+    })
+    .strict(),
+  z.object({ kind: z.literal('variant'), index: z.number().int().min(0).max(5) }).strict(),
+]);
+export type PlanExplainTarget = z.infer<typeof PlanExplainTarget>;
+
+/** `POST /api/v1/plans/:id/explain` body. */
+export const PlanExplainRequest = z
+  .object({ version: z.number().int().min(1), target: PlanExplainTarget })
+  .strict();
+export type PlanExplainRequest = z.infer<typeof PlanExplainRequest>;
+
+/** Why the rule-table text was shown instead of a model's wording. */
+export const PlanExplainFallbackReason = z.enum([
+  'ai_off',
+  'consent_required',
+  'limit_reached',
+  'model_failed',
+  'model_refused',
+]);
+export type PlanExplainFallbackReason = z.infer<typeof PlanExplainFallbackReason>;
+
+/** `POST /api/v1/plans/:id/explain` result: the explanation, the catalogue entry for each cited
+ * id, and the source line to show per citation (from the catalogue or the recomputed finding). */
+export const PlanExplainResult = z
+  .object({
+    explanation: PlanExplanation,
+    rules: z.array(PlanRuleEntry).max(PLAN_EXPLANATION_MAX_CITATIONS),
+    sources: z
+      .array(z.object({ rule_id: PlanRuleId, source: z.string().max(1200).nullable() }).strict())
+      .max(PLAN_EXPLANATION_MAX_CITATIONS),
+    fallback_reason: PlanExplainFallbackReason.optional(),
+    run_id: z.uuid().optional(),
+  })
+  .strict();
+export type PlanExplainResult = z.infer<typeof PlanExplainResult>;
+
+/**
+ * Advice an explanation never gives (D-DS-273; proposal): structural, legal, approval or
+ * compliance judgements and guarantees. Patterns are case-insensitive regular expression sources,
+ * shared by the `plan_explain` hook in `@tatva/ai` and the engine's explanation guard.
+ */
+export const PLAN_ADVICE_PHRASES: readonly { phrase: string; pattern: string }[] = [
+  {
+    phrase: 'structurally safe',
+    pattern: String.raw`\bstructural(?:ly)?\s+(?:safe|sound|fine|ok(?:ay)?|stable)\b`,
+  },
+  { phrase: 'safe', pattern: String.raw`\b(?:is|are|will\s+be|it's)\s+(?:perfectly\s+)?safe\b` },
+  { phrase: 'load-bearing', pattern: String.raw`\bload[\s-]?bearing\b` },
+  { phrase: 'compliant', pattern: String.raw`\b(?:non-?)?complian(?:t|ce)\b` },
+  { phrase: 'approved', pattern: String.raw`\bapprov(?:ed|al|able)\b` },
+  { phrase: 'legal', pattern: String.raw`\b(?:il)?legal(?:ly)?\b` },
+  { phrase: 'as per law', pattern: String.raw`\b(?:as\s+per|by|under\s+the)\s+law\b` },
+  {
+    phrase: 'you can build',
+    pattern: String.raw`\byou\s+(?:can|may|are\s+allowed\s+to|are\s+free\s+to)\s+build\b`,
+  },
+  { phrase: 'allowed', pattern: String.raw`\b(?:is|are)\s+(?:allowed|permitted|permissible)\b` },
+  { phrase: 'guaranteed', pattern: String.raw`\bguarantee(?:d|s)?\b` },
+  { phrase: 'you must', pattern: String.raw`\byou\s+must\b` },
+  { phrase: 'certified', pattern: String.raw`\bcertif(?:y|ied|icate|ication)\b` },
+];
+
+/**
+ * Words that name a code, clause or law (D-DS-273): an explanation may use one only when the
+ * inputs it was given hold the same word (a catalogue source or the finding), so a model cannot
+ * cite a source Tatva does not hold.
+ */
+export const PLAN_SOURCE_WORDS_PATTERN = String.raw`\b(?:clause|section|bye[\s-]?laws?|NBC|National\s+Building\s+Code|IS\s?\d{2,}|act|regulations?|code)\b`;
 
 /** Why a Studio capability is on or off for this member, in the gateway's refusal order. */
 export const PlanAiStatusReason = z.enum([

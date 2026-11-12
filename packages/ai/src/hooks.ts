@@ -5,6 +5,8 @@ import {
   PlanEditStep,
   PlanToolName,
   PlanExplanationOutput,
+  PLAN_ADVICE_PHRASES,
+  PLAN_SOURCE_WORDS_PATTERN,
   type AiCapability,
 } from '@tatva/contracts';
 import type { ZodType } from 'zod';
@@ -166,25 +168,6 @@ function schemaIssues(schema: ZodType, output: unknown): BusinessViolation[] {
     path: ['$', ...i.path.map(String)].join('.'),
     rule: 'schema',
   }));
-}
-
-/**
- * The shared Studio check (DS-042, D-DS-201): a coordinate, size or rotation key anywhere is
- * `coordinate` and ends the check; then any schema miss is `schema`; then a measurement in the
- * named free-text fields is `measurement`.
- */
-function studioIssues(
-  schema: ZodType,
-  output: unknown,
-  freeText: (o: Record<string, unknown>) => { path: string; value: unknown }[],
-): BusinessViolation[] {
-  const coords = coordinateKeys(output, '$', []);
-  if (coords.length) return coords;
-  const schemaMiss = schemaIssues(schema, output);
-  if (schemaMiss.length) return schemaMiss;
-  return freeText(output as Record<string, unknown>).flatMap(({ path, value }) =>
-    measurementIssues(value, path),
-  );
 }
 
 /** Quote form: NFC, lower case, commas and semicolons as spaces, single spaces (as the engine's
@@ -358,29 +341,58 @@ export function planEditIssues(
   return issues;
 }
 
+const PLAN_ADVICE = PLAN_ADVICE_PHRASES.map((p) => new RegExp(p.pattern, 'i'));
+const PLAN_SOURCE_WORDS = new RegExp(PLAN_SOURCE_WORDS_PATTERN, 'gi');
+// A number standing alone, as the engine's explanation guard reads it: not inside a rule id.
+const PLAN_NUMBER_RE = /(?<![A-Za-z0-9-])\d[\d,]*(?:\.\d+)?/g;
+const planNumbers = (text: string) =>
+  [...text.matchAll(PLAN_NUMBER_RE)].map((m) => Number(m[0].replace(/,/g, '')));
+const wordForm = (s: string) => s.toLowerCase().replace(/[\s-]+/g, ' ');
+
 /**
- * `plan_explain` (DS-042): the shared check on every explanation's text; and each `rule_id` must
- * be one the caller gave (`params.rule_ids`, checked when given), so an explanation never cites a
- * rule the checker did not raise (`unknown_rule`).
+ * `plan_explain` (DS-042; DS-046, D-DS-272 and D-DS-273). The schema and coordinate check; each
+ * `rule_id` must be one the caller gave (`params.rule_ids`, checked when given): `unknown_rule`;
+ * an advice phrase (structural, legal, approval or compliance judgement, a guarantee):
+ * `advice`. With `params.inputs_text` (the template, the finding and the catalogue entries the
+ * model was given), a code or clause word the inputs do not hold is `invented_source` and a
+ * number they do not hold is `unsourced_number`; without it, any measurement is refused
+ * (`measurement`, the DS-042 rule).
  */
 export function planExplainIssues(
   output: unknown,
   params?: Record<string, unknown>,
 ): BusinessViolation[] {
-  const issues = studioIssues(PlanExplanationOutput, output, (o) =>
-    (o.explanations as { text: string }[]).map((e, i) => ({
-      path: `$.explanations[${i}].text`,
-      value: e.text,
-    })),
-  );
-  if (issues.length) return issues;
+  const inputs = typeof params?.inputs_text === 'string' ? params.inputs_text : null;
+  const coords = coordinateKeys(output, '$', []);
+  if (coords.length) return coords;
+  const schemaMiss = schemaIssues(PlanExplanationOutput, output);
+  if (schemaMiss.length) return schemaMiss;
+  const list = (output as PlanExplanationOutput).explanations;
   const given = params?.rule_ids;
-  if (!Array.isArray(given)) return [];
-  return (output as PlanExplanationOutput).explanations.flatMap((e, i) =>
-    given.includes(e.rule_id)
-      ? []
-      : [{ path: `$.explanations[${i}].rule_id`, rule: 'unknown_rule' }],
-  );
+  if (Array.isArray(given)) {
+    const foreign = list.flatMap((e, i) =>
+      given.includes(e.rule_id)
+        ? []
+        : [{ path: `$.explanations[${i}].rule_id`, rule: 'unknown_rule' }],
+    );
+    if (foreign.length) return foreign;
+  }
+  const issues: BusinessViolation[] = [];
+  const allowed = inputs === null ? null : new Set(planNumbers(inputs));
+  list.forEach((e, i) => {
+    const path = `$.explanations[${i}].text`;
+    if (PLAN_ADVICE.some((re) => re.test(e.text))) issues.push({ path, rule: 'advice' });
+    if (inputs === null || allowed === null) {
+      issues.push(...measurementIssues(e.text, path));
+      return;
+    }
+    const have = wordForm(inputs);
+    if ([...e.text.matchAll(PLAN_SOURCE_WORDS)].some((m) => !have.includes(wordForm(m[0]))))
+      issues.push({ path, rule: 'invented_source' });
+    if (planNumbers(e.text).some((n) => !allowed.has(n)))
+      issues.push({ path, rule: 'unsourced_number' });
+  });
+  return issues;
 }
 
 export const OUTPUT_HOOKS: Partial<Record<AiCapability, OutputHook>> = {

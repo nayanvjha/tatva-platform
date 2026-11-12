@@ -36,6 +36,7 @@ import {
   interiorPoint,
   planBounds,
   validatePlan,
+  explainVariant,
 } from '@tatva/design';
 import { useState } from 'react';
 import { FloorRooms, floorsProblem, FloorsStep, withFloorSummary } from './FloorsStep';
@@ -43,6 +44,7 @@ import { DescribeStep } from './DescribeStep';
 import { area, len, lenBoth } from './format';
 import { SiteSetup, type SiteSetupResult } from './SiteSetup';
 import styles from './studio.module.css';
+import { WhyButton } from './WhyPanel';
 
 /** DS-021: an independent house gets a Floors step after Home; a flat stays on one floor.
  * DS-051: every plotted home (independent house, row house, villa) gets the Floors step. */
@@ -969,6 +971,22 @@ export function BriefWizard({
                     {isV2(variant) ? (
                       <VariantScore variant={variant} vastuAsked={brief.vastu} />
                     ) : null}
+                    <WhyButton
+                      explain={() =>
+                        explainVariant(
+                          {
+                            key: variant.key,
+                            title: variant.title,
+                            description: variant.description,
+                            reasons: isV2(variant) ? variant.reasons : null,
+                            findings,
+                          },
+                          brief,
+                        )
+                      }
+                      findings={findings}
+                      ariaLabel={`Why layout ${variant.key}, ${variant.title}?`}
+                    />
                   </div>
                 );
               })}

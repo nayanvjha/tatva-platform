@@ -284,6 +284,38 @@ describe('Studio output hooks (DS-042, D-DS-201)', () => {
     ]);
   });
 
+  it('plan_explain (DS-046): with its inputs, refuses a foreign citation, advice, an invented source and an unsourced number', () => {
+    const hook = OUTPUT_HOOKS.plan_explain!;
+    const inputs =
+      'Kitchen: about 4.9 m² inside the walls, under 5.5 m². Flag for professional review. Haryana Building Code 2017 7.4(1), verified';
+    const params = { rule_ids: ['RM-02'], inputs_text: inputs };
+    const one = (text: string, rule_id = 'RM-02') => ({
+      explanations: [{ rule_id, text }],
+      flags,
+    });
+    expect(
+      hook(one('The kitchen is about 4.9 m², under 5.5 m² in the building code table.'), params),
+    ).toEqual([]);
+    expect(hook(one('Small kitchen.', 'RM-09'), params)).toEqual([
+      { path: '$.explanations[0].rule_id', rule: 'unknown_rule' },
+    ]);
+    expect(hook(one('It is structurally safe but small.'), params)).toEqual([
+      { path: '$.explanations[0].text', rule: 'advice' },
+    ]);
+    expect(hook(one('Widen it and the plan will be approved.'), params)).toEqual([
+      { path: '$.explanations[0].text', rule: 'advice' },
+    ]);
+    expect(hook(one('NBC 2016 clause 8 sets this.'), params)).toEqual([
+      { path: '$.explanations[0].text', rule: 'invented_source' },
+      { path: '$.explanations[0].text', rule: 'unsourced_number' },
+    ]);
+    expect(hook(one('It needs about 7 m².'), params)).toEqual([
+      { path: '$.explanations[0].text', rule: 'unsourced_number' },
+    ]);
+    // Digits inside a rule id are not numbers.
+    expect(hook(one('RM-02 is the kitchen check.'), params)).toEqual([]);
+  });
+
   it('plan_render has no text hook', () => {
     expect(OUTPUT_HOOKS.plan_render).toBeUndefined();
   });
