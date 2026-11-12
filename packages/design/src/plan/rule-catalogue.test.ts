@@ -24,6 +24,7 @@ import {
   planRuleEntry,
 } from './rule-catalogue';
 import { STAIR_RULES } from './stairs';
+import { WET_AREA_RULES } from './wet';
 import { PLAN_RULES_VERSION, validatePlan } from './validate';
 
 /**
@@ -138,6 +139,16 @@ describe('plan rule catalogue (DS-046)', () => {
       expect(PLAN_RULE_CATALOGUE[r.id]!.basis).toBe(r.basis);
     }
     for (const p of VASTU_PREFERENCES) expect(PLAN_RULE_CATALOGUE[p.id]!.source).toBe(VASTU_SOURCE);
+    // DS-052: the water and air rules carry the checker's own table values.
+    for (const r of WET_AREA_RULES) {
+      const e = PLAN_RULE_CATALOGUE[r.id]!;
+      expect(e.title, r.id).toBe(r.title);
+      expect(e.basis, r.id).toBe(r.basis);
+      if (r.id === 'PL-WET-03') expect(e.source_from).toBe('finding');
+      else expect(e.source, r.id).toBe(r.source);
+    }
+    expect(PLAN_RULE_CATALOGUE['PL-VENT-01']!.verified).toBe(true);
+    expect(PLAN_RULE_CATALOGUE['PL-KIT-02']!.verified).toBe(false);
     expect(PLAN_RULE_CATALOGUE['PL-GEN-ROOMS']!.source).toBe(ROOM_TABLE_SOURCE);
     expect(PLAN_RULE_CATALOGUE['PL-GEN-SCORE']!.source).toBe(GENERATOR_SCORE_SOURCE);
   });

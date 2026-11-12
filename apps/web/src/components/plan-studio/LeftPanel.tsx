@@ -366,6 +366,11 @@ export function Checks({
                     {f.source ? `Source: ${f.source}` : 'Source: measured from the plan'}
                   </span>
                 </button>
+                <WhyButton
+                  explain={() => explainFinding(f, names)}
+                  findings={[f]}
+                  ariaLabel={whyLabel(f, names)}
+                />
               </li>
             ))}
           </ul>

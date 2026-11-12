@@ -2,6 +2,9 @@ import type { PlanFinding, PlanRuleEntry } from '@tatva/contracts';
 import { ROOM_MINIMUMS } from '../rules';
 import {
   DOOR_SOURCE,
+  KITCHEN_FIGURES,
+  sourceRef,
+  WET_RULE_BASES,
   DOOR_WIDTH,
   ROOM_TABLE_SOURCE,
   VASTU_PREFERENCES,
@@ -9,6 +12,7 @@ import {
   WINDOW_SOURCE,
 } from './india';
 import { STAIR_ASSUMPTION_LABEL, STAIR_RULES } from './stairs';
+import { PLUMBER_POINTER, WET_AREA_RULES } from './wet';
 import { PLAN_RULES_VERSION } from './validate';
 
 /**
@@ -62,6 +66,30 @@ const BATH = ROOM_MINIMUMS.bathroom!;
 const S = STAIR_RULES;
 const VASTU_WHY =
   'Some families plan rooms by Vastu. Tatva shows it only because you switched Vastu on and set the facing. It is a preference, not a building rule, and you can switch it off.';
+
+/** A DS-052 entry from `WET_AREA_RULES`; `verifiedSource` names the registered source of a
+ * regulation entry, whose `verified` flag the entry carries. */
+function wetEntry(
+  id: string,
+  what_it_checks: string,
+  why_it_matters: string,
+  verifiedSource?: string,
+): Draft {
+  const r = WET_AREA_RULES.find((x) => x.id === id)!;
+  return {
+    id,
+    title: r.title,
+    kind: 'check',
+    basis: r.basis,
+    what_it_checks,
+    why_it_matters,
+    source: r.source,
+    verified:
+      r.basis === 'regulation' && verifiedSource !== undefined
+        ? sourceRef(verifiedSource)?.verified === true
+        : false,
+  };
+}
 
 const DRAFTS: Draft[] = [
   geometric(
@@ -333,6 +361,50 @@ const DRAFTS: Draft[] = [
       'The checks always use the current list, so older numbers on the plot may differ from what is checked.',
     source: null,
   },
+  // DS-052 water and air checks: title, basis and source from `WET_AREA_RULES` (the table the
+  // checker's findings use); PL-WET-03 changes basis and source with what sits below, so its
+  // source line is the recomputed finding's.
+  wetEntry(
+    'PL-WET-01',
+    'Whether each wet area (bathroom, kitchen or utility) shares a wall with, or sits within about one passage of, another wet area.',
+    `Wet rooms grouped together keep pipe runs short. ${PLUMBER_POINTER}`,
+  ),
+  wetEntry(
+    'PL-WET-02',
+    'Walls shared by two wet rooms, which are likely service walls for pipes.',
+    `It points out where pipes are likely to run; it is a note, not a problem. ${PLUMBER_POINTER}`,
+  ),
+  {
+    ...wetEntry(
+      'PL-WET-03',
+      'A bathroom, kitchen or utility on an upper floor that sits over a room on the floor below, or over wet rooms below.',
+      `Water over a room below is a common leak risk; wet rooms stacked over wet rooms keep vertical runs short. ${PLUMBER_POINTER}`,
+    ),
+    source: null,
+    source_from: 'finding',
+  },
+  wetEntry(
+    'PL-KIT-01',
+    `Whether any kitchen layout that fits puts the sink, hob and fridge within the work triangle in the guide: each leg ${mm(KITCHEN_FIGURES.triangle_leg_min_mm.value)} to ${mm(KITCHEN_FIGURES.triangle_leg_max_mm.value)} mm, ${mm(KITCHEN_FIGURES.triangle_total_max_mm.value)} mm in all.`,
+    `The guide is a kitchen planning guideline Tatva holds, not a building rule. ${PLUMBER_POINTER}`,
+  ),
+  wetEntry(
+    'PL-KIT-02',
+    `Whether a kitchen layout fits with a usable counter of at least ${mm(KITCHEN_FIGURES.counter_run_min_mm.value)} mm.`,
+    `The counter length is a Tatva guide for a sink, a hob and a preparation area. ${PLUMBER_POINTER}`,
+  ),
+  wetEntry(
+    'PL-VENT-01',
+    'Whether a bathroom has a window or ventilator on an outside wall, or a shaft beside it.',
+    'Tatva holds this from the building code table it uses, so a bathroom without outside air is flagged for a professional to look at.',
+    WET_RULE_BASES.bath_outside_air.source_id,
+  ),
+  wetEntry(
+    'PL-VENT-02',
+    'Whether a kitchen has a window on an outside wall.',
+    'Tatva holds this from the building code table it uses, so a kitchen without a window to open air is flagged for a professional to look at.',
+    WET_RULE_BASES.kitchen_outside_air.source_id,
+  ),
   {
     id: 'PL-GEN-ROOMS',
     title: 'Generated room sizes',

@@ -1,6 +1,6 @@
 # Plan rules catalogue
 
-Generated from `PLAN_RULE_CATALOGUE` in `packages/design/src/plan/rule-catalogue.ts` (DS-046, D-DS-270), rules version `plan-rules-2026.11-v1`. It is the single source of citations for "Why?" answers: an explanation cites only these ids, and the source shown beside it is the one here (for site screening, the rule row named on the finding the server recomputed). Sources are imported from the engine tables (`rules.ts`, `india`, `stairs.ts`), never retyped; a test holds them equal.
+Generated from `PLAN_RULE_CATALOGUE` in `packages/design/src/plan/rule-catalogue.ts` (DS-046, D-DS-270; DS-052 water and air rules added after its merge), rules version `plan-rules-2026.11-v1`. It is the single source of citations for "Why?" answers: an explanation cites only these ids, and the source shown beside it is the one here (for site screening, the rule row named on the finding the server recomputed). Sources are imported from the engine tables (`rules.ts`, `india`, `stairs.ts`), never retyped; a test holds them equal.
 
 Verified means the source string records a check in its primary source (regulation basis only). Geometry checks have no source. Vastu items are preferences, not rules. Regulation items are flagged for professional review, never certified; nothing here is structural, legal or approval advice.
 
@@ -42,5 +42,12 @@ Regenerate after a rule change: `node -e "console.log(require('./packages/design
 | PL-SITE-04 | Height and number of floors | check | guideline | The site rule row named on the finding | No |
 | PL-SITE-05 | Road side not set | check | geometric | None | No |
 | PL-SITE-06 | Site rule list out of date | check | guideline | None | No |
+| PL-WET-01 | Wet room not grouped with another | check | assumption | Tatva assumption: one passage (1,050 mm) plus two internal walls (2 x 115 mm) and a margin: wet rooms one passage apart count as grouped; D-DS-281 | No |
+| PL-WET-02 | Walls shared by wet rooms (likely service walls) | check | geometric | None | No |
+| PL-WET-03 | Wet room over a room on the floor below | check | regulation | The site rule row named on the finding | No |
+| PL-KIT-01 | Kitchen work triangle | check | guideline | Kitchen Planning Guidelines with Access Standards, Code references IRC 2015 and ICC A117.1-2009; PDF dated 28 Apr 2022, Guideline 3 | No |
+| PL-KIT-02 | Kitchen counter run | check | assumption | Tatva assumption: a working least usable counter for a sink, a hob and a preparation area (NKBA Guideline 25 asks 4,013 mm in all, sized for United States kitchens); D-DS-283 | No |
+| PL-VENT-01 | Bathroom outside air | check | regulation | Haryana Building Code 2017, 2017, consolidation to 25.05.2023, 7.4(4)(i)(a) and (ii), with 7.11(6) | Yes |
+| PL-VENT-02 | Kitchen outside air | check | regulation | Haryana Building Code 2017, 2017, consolidation to 25.05.2023, 7.4(3)(iv) with 7.4(2)(iii) | Yes |
 | PL-GEN-ROOMS | Generated room sizes | generator | assumption | Tatva assumption (spec 03 §10), not a code value | No |
 | PL-GEN-SCORE | Layout score | generator | assumption | Tatva assumption (D-DS-157): generator v2 score weights and bands, not a code value | No |
