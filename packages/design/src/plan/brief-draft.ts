@@ -166,16 +166,17 @@ const KITCHEN_WORDS: Record<'open' | 'closed', RegExp> = {
 const VASTU = /\bvastu\b|वास्तु/i;
 const NEGATION = /\b(no|not|without|nahi|nahin|na)\b|नहीं|बिना|ना\b/i;
 
-/** Fixed, plain questions per field (no measurement, no money figure). */
+/** Fixed, plain questions per field (no measurement, no money figure, and no word a number
+ * reader takes for a count, such as the Hinglish "do"). */
 export const BRIEF_QUESTION_TEXT: Record<PlanBriefField, string> = {
   plot: 'How wide and how deep is the plot or flat? Give both sizes with a unit, feet or metres.',
   facing:
-    'Which way does the entrance side face: north, east, south or west? You can say you do not know.',
+    'Which way does the entrance side face: north, east, south or west? Or say it is not known yet.',
   home: 'Is it an apartment (a flat) or an independent house?',
-  bedrooms: 'How many bedrooms do you want?',
-  bathrooms: 'How many bathrooms do you want?',
-  kitchen: 'Do you want a closed kitchen or an open kitchen?',
-  extras: 'Which extra rooms do you want, such as a pooja room or a study?',
+  bedrooms: 'How many bedrooms would you like?',
+  bathrooms: 'How many bathrooms would you like?',
+  kitchen: 'Would you like a closed kitchen or an open kitchen?',
+  extras: 'Which extra rooms would you like, such as a pooja room or a study?',
   priorities: 'What matters most to you, such as elders at home or working from home?',
   vastu: 'Should the layout follow Vastu as a preference?',
   budget: 'Which budget band suits you: essential, comfort, premium or luxury? You can skip this.',
