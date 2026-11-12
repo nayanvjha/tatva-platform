@@ -1,7 +1,9 @@
 import {
   AssistantStep,
   PlanBriefDraft,
-  PlanEditStepOutput,
+  PLAN_EDIT_MAX_TOOL_CALLS,
+  PlanEditStep,
+  PlanToolName,
   PlanExplanationOutput,
   type AiCapability,
 } from '@tatva/contracts';
@@ -278,12 +280,82 @@ export function copyPlanBriefQuotes(output: unknown, params: Record<string, unkn
   return o;
 }
 
-/** `plan_edit` (DS-042): the shared check on the reply and on every tool argument that is text. */
-export function planEditIssues(output: unknown): BusinessViolation[] {
-  return studioIssues(PlanEditStepOutput, output, (o) => [
-    { path: '$.reply', value: o.reply },
-    { path: '$.tools', value: o.tools },
-  ]);
+/**
+ * DS-045 (D-DS-261): tool names that would change trust, the site or the plan's basis. Refused by
+ * name, with any name that reads like one (review, verify, approve, source, calibrate, confirm).
+ */
+export const PLAN_TRUST_TOOL_NAMES: readonly string[] = [
+  'set_wall_source',
+  'mark_reviewed',
+  'set_review',
+  'add_review',
+  'confirm_extracted',
+  'approve_plan',
+  'site_verify',
+  'set_status',
+  'set_plot',
+  'set_underlay',
+  'calibrate_underlay',
+];
+const TRUST_TOOL_RE = /review|verif|approv|source|calibrat|confirm|status|underlay|plot/i;
+
+/**
+ * `plan_edit` (DS-045, D-DS-261; replaces DS-042's `p1` check). In order: a coordinate key
+ * anywhere is `coordinate`; a tool that would touch trust is `trust_tool`; a tool outside the
+ * closed list is `unknown_tool`; more than eight calls is `too_many_calls`; then any `PlanEditStep`
+ * schema miss is `schema`. Then a measurement in the reply, the question or a room name that the
+ * person did not write (`params.user_text`) is `measurement`, and a money figure is `budget`; and
+ * every quote must be the person's own words: `not_quoted`. The turn (`planAssistantTurn`) checks
+ * that each quote states its number, the rooms, grounding and the engine preview.
+ */
+export function planEditIssues(
+  output: unknown,
+  params?: Record<string, unknown>,
+): BusinessViolation[] {
+  const coords = coordinateKeys(output, '$', []);
+  if (coords.length) return coords;
+  const o = (output ?? {}) as { tool_calls?: unknown };
+  const calls = Array.isArray(o.tool_calls) ? (o.tool_calls as { name?: unknown }[]) : [];
+  const named: BusinessViolation[] = [];
+  calls.forEach((c, i) => {
+    const name = typeof c?.name === 'string' ? c.name : '';
+    const path = `$.tool_calls[${i}].name`;
+    if (PLAN_TRUST_TOOL_NAMES.includes(name) || TRUST_TOOL_RE.test(name))
+      named.push({ path, rule: 'trust_tool' });
+    else if (!(PlanToolName.options as readonly string[]).includes(name))
+      named.push({ path, rule: 'unknown_tool' });
+  });
+  if (named.length) return named;
+  if (calls.length > PLAN_EDIT_MAX_TOOL_CALLS)
+    return [{ path: '$.tool_calls', rule: 'too_many_calls' }];
+  const schemaMiss = schemaIssues(PlanEditStep, output);
+  if (schemaMiss.length) return schemaMiss;
+  const step = output as PlanEditStep;
+  const said = typeof params?.user_text === 'string' ? params.user_text : null;
+  const issues: BusinessViolation[] = [];
+  const text = (path: string, value: string) => {
+    const m = MEASUREMENT_RE.exec(value.replace(/-/g, ' '));
+    if (m && !(said && isQuote(said, m[0]))) issues.push({ path, rule: 'measurement' });
+    if (MONEY_RE.test(value)) issues.push({ path, rule: 'budget' });
+  };
+  text('$.reply', step.reply);
+  if (step.ask) text('$.ask.text', step.ask.text);
+  step.tool_calls.forEach((c, i) => {
+    const args = c.args as Record<string, unknown>;
+    if (typeof args.name === 'string') text(`$.tool_calls[${i}].args.name`, args.name);
+    if (!said) return;
+    const quotes: [string, unknown][] = [
+      ['quote', args.quote],
+      ...(['delta', 'size', 'height'] as const).map((k): [string, unknown] => [
+        `${k}.quote`,
+        (args[k] as { quote?: unknown } | undefined)?.quote,
+      ]),
+    ];
+    for (const [k, q] of quotes)
+      if (q !== undefined && !isQuote(said, q))
+        issues.push({ path: `$.tool_calls[${i}].args.${k}`, rule: 'not_quoted' });
+  });
+  return issues;
 }
 
 /**
@@ -323,7 +395,8 @@ export const OUTPUT_HOOKS: Partial<Record<AiCapability, OutputHook>> = {
   // DS-042 (D-DS-201): the Studio text capabilities. `plan_render` has no text hook. DS-044
   // replaces the `plan_brief` check for the `PlanBriefDraft` shape.
   plan_brief: planBriefIssues,
-  plan_edit: (output) => planEditIssues(output),
+  // DS-045: the `PlanEditStep` check (tool names, schema, measurements, quotes).
+  plan_edit: planEditIssues,
   plan_explain: planExplainIssues,
 };
 

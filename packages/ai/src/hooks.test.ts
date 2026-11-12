@@ -145,7 +145,6 @@ describe('Studio output hooks (DS-042, D-DS-201)', () => {
     flags,
   };
   const said = 'A flat on a 30 x 40 ft plot, east facing, two bedrooms and a pooja room';
-  const step = { reply: 'I will ask the editor to add a door.', tools: [], flags };
   const explanation = {
     explanations: [{ rule_id: 'room.min_area', text: 'This bedroom is small for two beds.' }],
     flags,
@@ -216,19 +215,55 @@ describe('Studio output hooks (DS-042, D-DS-201)', () => {
     expect(MONEY_RE.test('बजट 30 लाख')).toBe(true);
   });
 
-  it('plan_edit: clean passes; a coordinate key, a measurement or a schema miss is refused', () => {
+  it('plan_edit (DS-045): a clean PlanEditStep passes; coordinates, trust and unknown tools, nine calls, schema, measurements and unquoted numbers are refused', () => {
     const hook = OUTPUT_HOOKS.plan_edit!;
-    expect(hook(step)).toEqual([]);
+    const said = { user_text: 'make the kitchen 1 ft wider' };
+    const resize = {
+      name: 'resize_room',
+      args: {
+        room_id: 'room2',
+        side: 'east',
+        change: 'grow',
+        delta: { value: 1, unit: 'ft', quote: '1 ft' },
+      },
+    };
+    const ok = { reply: 'Here is the change.', tool_calls: [resize], flags };
+    expect(hook(ok, said)).toEqual([]);
     expect(
-      hook({ ...step, tools: [{ name: 'move_wall', args: { wall_id: 'w1', x: 1 } }] }),
-    ).toEqual([{ path: '$.tools[0].args.x', rule: 'coordinate' }]);
-    expect(hook({ ...step, reply: 'I moved the wall 1.2 m to the north.' })).toEqual([
+      hook({ ...ok, tool_calls: [{ name: 'add_window', args: { room_id: 'r', x_mm: 1 } }] }, said),
+    ).toEqual([{ path: '$.tool_calls[0].args.x_mm', rule: 'coordinate' }]);
+    expect(
+      hook({ ...ok, tool_calls: [{ name: 'set_wall_source', args: { ids: ['w1'] } }] }, said),
+    ).toEqual([{ path: '$.tool_calls[0].name', rule: 'trust_tool' }]);
+    expect(hook({ ...ok, tool_calls: [{ name: 'mark_site_verified', args: {} }] }, said)).toEqual([
+      { path: '$.tool_calls[0].name', rule: 'trust_tool' },
+    ]);
+    expect(
+      hook({ ...ok, tool_calls: [{ name: 'remove_wall', args: { wall: 'w1' } }] }, said),
+    ).toEqual([{ path: '$.tool_calls[0].name', rule: 'unknown_tool' }]);
+    expect(hook({ ...ok, tool_calls: Array(9).fill(resize) }, said)).toEqual([
+      { path: '$.tool_calls', rule: 'too_many_calls' },
+    ]);
+    expect(hook({ reply: 'Hi', flags }, said)).toEqual([{ path: '$.tool_calls', rule: 'schema' }]);
+    expect(hook({ ...ok, tools: [] }, said)[0]).toMatchObject({ rule: 'schema' });
+    expect(hook({ ...ok, reply: 'The kitchen is now 4.4 m wide.' }, said)).toEqual([
       { path: '$.reply', rule: 'measurement' },
     ]);
-    expect(hook({ ...step, tools: [{ name: 'add_room', args: { width: '3 m' } }] })).toEqual([
-      { path: '$.tools[0].args.width', rule: 'measurement' },
+    // A size the person wrote may be repeated.
+    expect(hook({ ...ok, reply: 'Adding 1 ft to the kitchen.' }, said)).toEqual([]);
+    const invented = {
+      ...resize,
+      args: { ...resize.args, delta: { value: 3, unit: 'ft', quote: '3 ft' } },
+    };
+    expect(hook({ ...ok, tool_calls: [invented] }, said)).toEqual([
+      { path: '$.tool_calls[0].args.delta.quote', rule: 'not_quoted' },
     ]);
-    expect(hook({ reply: 'Hi', flags })).toEqual([{ path: '$.tools', rule: 'schema' }]);
+    expect(
+      hook(
+        { ...ok, tool_calls: [{ name: 'set_facing', args: { facing: 'east', quote: 'east' } }] },
+        said,
+      ),
+    ).toEqual([{ path: '$.tool_calls[0].args.quote', rule: 'not_quoted' }]);
   });
 
   it('plan_explain: clean passes; a coordinate key, a measurement, a schema miss or an unknown rule is refused', () => {
