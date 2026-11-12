@@ -11,6 +11,7 @@ import {
 } from '@tatva/design';
 import { useState } from 'react';
 import { printBoq } from './boq-print';
+import { DrawingSheetsCard, type SheetsAccount } from './DrawingSheetsCard';
 import { download, safeFileName, STEP_LABEL } from './format';
 import { Modal } from './Modal';
 import styles from './studio.module.css';
@@ -18,8 +19,9 @@ import styles from './studio.module.css';
 /**
  * Exports (spec §4 S27). Every file is made in the browser from the same plan: SVG and PNG
  * drawings, DXF for CAD tools (DS-062: the shared layer standard, one file per floor,
- * millimetres), the plan as JSON, a print sheet the browser can save as PDF, and the current 3D
- * view as a picture.
+ * millimetres), the plan as JSON, a quick print sheet the browser can save as PDF, and the current
+ * 3D view as a picture. DS-063: drawing sheets made on the server from the saved version
+ * (`DrawingSheetsCard`), which needs the plan saved to the member's account (`sheets`).
  */
 
 /** "WALLS, OPENINGS, ... and STAIRS": the plan DXF layers, from the engine's list. */
@@ -42,6 +44,7 @@ export function ExportDialog({
   levelId,
   status,
   has3d,
+  sheets = null,
 }: {
   open: boolean;
   onClose: () => void;
@@ -51,6 +54,8 @@ export function ExportDialog({
   levelId?: string;
   status: PlanStatusStep;
   has3d: boolean;
+  /** DS-063: the saved plan on the member's account; null while the web has no sign-in. */
+  sheets?: SheetsAccount | null;
 }) {
   const [msg, setMsg] = useState<string | null>(null);
   const multi = plan.levels.length > 1;
@@ -160,15 +165,16 @@ export function ExportDialog({
       </p>
       {multi ? (
         <p className={styles.muted} role="note">
-          {`The PDF, PNG and SVG show the ${level.name} only (the floor on screen). The DXF gives one file per floor. The plan file holds every floor.`}
+          {`Quick print, PNG and SVG show the ${level.name} only (the floor on screen). The DXF gives one file per floor, and the drawing sheets one sheet per floor. The plan file holds every floor.`}
         </p>
       ) : null}
       <div className={styles.grid2}>
+        <DrawingSheetsCard account={sheets} />
         <button type="button" className={`${styles.card}`} onClick={pdf}>
-          <span className={styles.cardTitle}>PDF sheet</span>
+          <span className={styles.cardTitle}>Quick print (this browser)</span>
           <span className={styles.caption}>
-            Plan with names, areas, overall sizes and a title line. Opens the print window: choose
-            Save as PDF.
+            Plan with names, areas, overall sizes and a title line, made by this browser with no
+            scale. Opens the print window: choose Save as PDF.
           </span>
         </button>
         <button type="button" className={styles.card} onClick={() => dxf()}>
@@ -275,9 +281,9 @@ export function ExportDialog({
         Concept drawings: not for construction until professionally reviewed and site verified.
       </p>
       <p className={styles.caption}>
-        The DXF holds wall and room dimensions and your own dimensions and notes. The PDF, PNG and
-        SVG do not show your dimensions and notes yet; they are saved with the plan and in the plan
-        file.
+        The DXF holds wall and room dimensions and your own dimensions and notes. Quick print, the
+        drawing sheets, PNG and SVG do not show your dimensions and notes yet; they are saved with
+        the plan and in the plan file.
       </p>
     </Modal>
   );

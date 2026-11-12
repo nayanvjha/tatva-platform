@@ -204,6 +204,13 @@ async function seedEverything(): Promise<void> {
     INSERT INTO home_plans (owner_user_id, title, current_version) VALUES (${erased}, 'My flat', 1) RETURNING id`;
   await sql`INSERT INTO home_plan_versions (plan_id, version, scene, findings, errors, warnings, status, created_by)
             VALUES (${plan!.id}, 1, '{}'::jsonb, '[]'::jsonb, 0, 0, 'user_edited', ${erased})`;
+  // DS-063 (0043): the person's drawing sheet exports go, their PDF file marked deleted for J-15.
+  const [sheets] = await sql<{ id: string }[]>`
+    INSERT INTO files (owner_user_id, purpose, storage_key, mime, size_bytes, derivation)
+    VALUES (${erased}, 'plan_export', 'exports/plans/diff.pdf', 'application/pdf', 2000, 'plan_export')
+    RETURNING id`;
+  await sql`INSERT INTO plan_exports (plan_id, version, requested_by_user_id, status, stage, file_id)
+            VALUES (${plan!.id}, 1, ${erased}, 'ready', 'ready', ${sheets!.id})`;
   await sql`INSERT INTO ai_runs (user_id, capability, prompt_version, input_hash, consent_version, data_left_india)
             VALUES (${erased}, 'design_brief', 'v1', ${hex64()}, 'v1', false)`;
   await sql`INSERT INTO ai_usage (user_id, capability, period_start) VALUES (${erased}, 'design_brief', current_date)`;
@@ -262,6 +269,7 @@ describe('the deletion diff (D-TC-111)', () => {
     expect(files).toEqual([
       { purpose: 'cover', deleted: true },
       { purpose: 'message', deleted: false },
+      { purpose: 'plan_export', deleted: true },
     ]);
     expect(await sql`SELECT note FROM reports WHERE reporter_user_id = ${erased}`).toEqual([
       { note: null },

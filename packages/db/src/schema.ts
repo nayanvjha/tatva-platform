@@ -621,6 +621,8 @@ export const filePurpose = pgEnum('file_purpose', [
   'board_export',
   // 0030 (TC-3): content library images, server-only, owned by the library holder (D-TC-37, D-TC-52).
   'library_asset',
+  // 0043 (DS-063): plan drawing sheets made by J-39, server-only, deleted after delivery (D-DS-252).
+  'plan_export',
 ]);
 export const fileVisibility = pgEnum('file_visibility', ['public', 'private']);
 export const scanStatus = pgEnum('scan_status', ['pending', 'clean', 'blocked']);
@@ -1548,6 +1550,8 @@ export const M13_DESIGN_TABLES = ['design_projects', 'design_versions'] as const
 export const M17_DESIGN_ASSISTANT_TABLES = ['design_assistant_sessions'] as const;
 /** 0039 home plans (Plan Studio PS-1, D-PS-15). */
 export const M20_HOME_PLAN_TABLES = ['home_plans', 'home_plan_versions'] as const;
+/** 0043 plan exports (DS-063, D-DS-252); declared after `homePlanVersions`. */
+export const M22_PLAN_EXPORT_TABLES = ['plan_exports'] as const;
 /** 0031 content library (Track C Part 3, D-TC-38); the tables are declared at the end of this file. */
 export const M14_LIBRARY_TABLES = [
   'content_sources',
@@ -1664,6 +1668,7 @@ export const ALL_TABLES = [
   ...M19_PRO_DOCUMENT_TABLES,
   ...M20_HOME_PLAN_TABLES,
   ...M21_PROJECT_RECORD_TABLES,
+  ...M22_PLAN_EXPORT_TABLES,
 ] as const;
 
 // ---------------------------------------------------------------------------------------------
@@ -2116,6 +2121,30 @@ export const homePlanVersions = pgTable('home_plan_versions', {
     .notNull()
     .references(() => users.id, { onDelete: 'restrict' }),
   createdAt: tstz('created_at').notNull().defaultNow(),
+});
+
+/** Drawing sheets made on the server by J-39 (migration 0043, DS-063, D-DS-252). */
+export const planExports = pgTable('plan_exports', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  planId: uuid('plan_id')
+    .notNull()
+    .references(() => homePlans.id, { onDelete: 'cascade' }),
+  version: integer('version').notNull(),
+  kind: text('kind').notNull().default('sheets'),
+  requestedByUserId: uuid('requested_by_user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  status: text('status').notNull().default('queued'),
+  stage: text('stage').notNull().default('queued'),
+  options: jsonb('options').notNull().default({}),
+  progressDone: integer('progress_done').notNull().default(0),
+  progressTotal: integer('progress_total').notNull().default(0),
+  pageCount: integer('page_count'),
+  byteSize: integer('byte_size'),
+  fileId: uuid('file_id').references(() => files.id, { onDelete: 'set null' }),
+  failureReason: text('failure_reason'),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
 });
 
 // ---------------------------------------------------------------------------------------------

@@ -1029,3 +1029,18 @@ at merge. No existing response shape changes (D-FO-06).
 - No other change. `package.json` is 0.68.0, reserved in `RESERVATIONS.md` (DS-044 holds 0.67.0,
   not merged at reservation time); if the order of merges changes, the next free minor is used at
   merge.
+
+## 0.69.0 (12 November 2026, drawing sheets as a server PDF, DS-063; version set at merge)
+
+- `plan-export.ts` (new): `PlanSheetsSetting` (`features.plan_sheets`: `enabled`, `url_ttl_seconds`
+  60 to 3600, `sweep_after_minutes` 5 to 1440), `PlanSheetPaper` (`A4`, `A3`), `PlanSheetSchedules`,
+  `CreatePlanSheets` (`version` optional, `paper`, `levels` optional, 1 to 10 distinct level ids,
+  `schedules`), `PlanExportKind` (`sheets`), `PlanExportStatus`, `PlanExportStage` (`queued`,
+  `reading_plan`, `drawing_sheets`, `writing_file`, `ready`, `failed`, `cancelled`),
+  `PlanExportFailure` (`render`, `plan_gone`, `cancelled`), `PlanExport` and `PlanSheetsJob`.
+- `FilePurpose` and `SERVER_ONLY_PURPOSES` gain `plan_export` (migration 0043).
+- Server events `plan_sheets_requested { plan_id, paper, level_count }` and
+  `plan_sheets_delivered { plan_id, page_count }` (D-DS-256).
+- Error codes `PLAN_VERSION_NOT_FOUND` (409) and `PLAN_LEVEL_NOT_FOUND` (422).
+- Additive only. Reserved in `RESERVATIONS.md` (DS-044 holds 0.67.0 and DS-051 0.68.0); if the
+  merge order changes, the next free minor is used at merge.
