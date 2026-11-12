@@ -55,35 +55,7 @@ export function planMaterial(id: string) {
   return PLAN_MATERIALS.find((m) => m.id === id);
 }
 
-/** Vastu zones as preferences only (spec §7.1 PL-VASTU), read only when the person turned Vastu on
- * and set the facing. Never a code; the source is popular practice, labelled as such. */
-export const VASTU_PREFERENCES: readonly {
-  id: string;
-  types: RoomType[];
-  zone: 'ne' | 'se' | 'sw' | 'nw';
-  text: string;
-}[] = [
-  {
-    id: 'PL-VASTU-01',
-    types: ['kitchen'],
-    zone: 'se',
-    text: 'Kitchen in the south-east part of the home',
-  },
-  {
-    id: 'PL-VASTU-02',
-    types: ['master_bedroom'],
-    zone: 'sw',
-    text: 'Master bedroom in the south-west part of the home',
-  },
-  {
-    id: 'PL-VASTU-03',
-    types: ['pooja'],
-    zone: 'ne',
-    text: 'Pooja room in the north-east part of the home',
-  },
-];
-export const VASTU_SOURCE =
-  'Popular Vastu practice: a preference, not a building rule (29-KB _CONVENTIONS rule 6)';
+/** DS-051: `VASTU_PREFERENCES` and `VASTU_SOURCE` moved to `./india/vastu.ts` (re-exported). */
 
 /** Fixed colours for the 3D view (lighting and glass), kept with the materials. */
 export const SCENE_COLOURS = {
