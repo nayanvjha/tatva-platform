@@ -21,6 +21,6 @@ export default fixture({
       bath2: 6_789_500,
       passage: 11_653_500,
     },
-    findings: ['PL-MEAS-01', 'RM-02'],
+    findings: ['PL-MEAS-01', 'RM-02', 'PL-KIT-01', 'PL-VENT-01', 'PL-WET-01', 'PL-WET-02'],
   },
 });

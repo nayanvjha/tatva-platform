@@ -133,6 +133,36 @@
    "rule_id": "PL-MEAS-01",
    "severity": "info",
    "source": null
+  },
+  {
+   "basis": "assumption",
+   "element_ids": [
+    "bath1"
+   ],
+   "message": "Master bathroom does not share a wall with, or sit next to, another wet area (bathroom, kitchen or utility). Pipe runs may be longer. Layout guidance only: ask a plumber or engineer.",
+   "rule_id": "PL-WET-01",
+   "severity": "warning",
+   "source": "Tatva assumption: one passage (1,050 mm) plus two internal walls (2 x 115 mm) and a margin: wet rooms one passage apart count as grouped; D-DS-281"
+  },
+  {
+   "basis": "geometric",
+   "element_ids": [
+    "w9"
+   ],
+   "message": "Likely service walls: the wall between Common bathroom and Kitchen. Layout guidance only: ask a plumber or engineer.",
+   "rule_id": "PL-WET-02",
+   "severity": "info",
+   "source": null
+  },
+  {
+   "basis": "regulation",
+   "element_ids": [
+    "bath2"
+   ],
+   "message": "Common bathroom has no window or ventilator on an outside wall and no shaft beside it. The Haryana code asks for outside air, or a fan to the outside or a shaft open to the sky. Flag for professional review. Layout guidance only: ask a plumber or engineer.",
+   "rule_id": "PL-VENT-01",
+   "severity": "warning",
+   "source": "Haryana Building Code 2017, 2017, consolidation to 25.05.2023, 7.4(4)(i)(a) and (ii), with 7.11(6)"
   }
  ],
  "ladder": [

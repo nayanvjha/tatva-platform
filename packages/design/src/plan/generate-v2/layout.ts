@@ -1,7 +1,8 @@
 import type { PlanBrief } from '@tatva/contracts';
 import type { Point } from '../../geometry';
 import { interiorPoint } from '../analyse';
-import { activeVastuPreferences, PASSAGE_MM } from '../india';
+import { activeVastuPreferences, PASSAGE_MM, WALL_TYPES } from '../india';
+import { kitchenKindsFitting } from '../kitchen';
 import type { AdjacencyEdge } from './adjacency';
 import { DOOR_ALONG_MM, deadEnds, trimRun } from './corridors';
 import {
@@ -80,6 +81,35 @@ export interface Candidate {
   vastu: VastuScore | null;
   /** DS-021: the ranking value when a bias applies (score plus bias); absent, the score. */
   rank?: number;
+  /** DS-052: 1 when every kitchen fits a parallel, L, U or island layout (by size), else 0. */
+  kitchenFit: number;
+}
+
+/**
+ * DS-052 sub-task 9: whether every kitchen of a layout fits a layout better than a single wall,
+ * read from the size of its largest cell less an internal wall (openings are not placed yet).
+ * Used only to break ties between layouts of equal score (D-DS-286), so it never trades a room
+ * minimum or any scored quality for a kitchen layout.
+ */
+export function kitchenFitOf(p: Programme, cells: readonly Cell[]): number {
+  const wall = WALL_TYPES.interior.default_mm;
+  for (const r of p.rooms) {
+    if (r.type !== 'kitchen') continue;
+    const own = cells.filter((c) => c.room === r.id);
+    if (!own.length) return 0;
+    const big = own.reduce((m, c) =>
+      (c.rect.x1 - c.rect.x0) * (c.rect.y1 - c.rect.y0) >
+      (m.rect.x1 - m.rect.x0) * (m.rect.y1 - m.rect.y0)
+        ? c
+        : m,
+    );
+    const kinds = kitchenKindsFitting(
+      big.rect.x1 - big.rect.x0 - wall,
+      big.rect.y1 - big.rect.y0 - wall,
+    );
+    if (!kinds.some((k) => k !== 'single_wall')) return 0;
+  }
+  return 1;
 }
 
 const isRectQ = (f: Frame) => isAxisRect(f.poly);
@@ -866,13 +896,15 @@ function evaluate(
     stats,
     quick,
     vastu,
+    kitchenFit: kitchenFitOf(ctx.p, cells),
   };
   if (ctx.bias) cand.rank = quick.score + ctx.bias(cells);
   return cand;
 }
 
 /** Ranking: main score (DS-021: plus the bias, when one applies), then (when asked for) Vastu
- * preferences met, then candidate index. */
+ * preferences met, then (DS-052) a kitchen that fits a layout better than a single wall, then
+ * candidate index. */
 export function better(a: Candidate, b: Candidate): number {
   const ra = a.rank ?? a.quick.score;
   const rb = b.rank ?? b.quick.score;
@@ -880,6 +912,7 @@ export function better(a: Candidate, b: Candidate): number {
   const va = a.vastu?.met ?? 0;
   const vb = b.vastu?.met ?? 0;
   if (va !== vb) return vb - va;
+  if (a.kitchenFit !== b.kitchenFit) return b.kitchenFit - a.kitchenFit;
   return a.index - b.index;
 }
 

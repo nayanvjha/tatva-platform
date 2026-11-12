@@ -53,6 +53,8 @@ import {
   type Units,
 } from './format';
 import { SitePanel } from './SitePanel';
+import { KitchenLayoutCards, WET_NOTE, WetAreasToggle } from './WetAreasPanel';
+import type { KitchenPick } from './wet-overlay';
 import styles from './studio.module.css';
 
 /** A length field that accepts mm, cm, m, ft and in ("3.6 m", "11 ft 10 in") and applies on Enter
@@ -135,6 +137,10 @@ export function Inspector({
   onRoomSizes = () => {},
   showSite = true,
   onShowSite = () => {},
+  wetOverlay = false,
+  onWetOverlay = () => {},
+  kitchenPick = null,
+  onKitchenPick = () => {},
 }: {
   plan: PlanScene;
   analysis: PlanAnalysis;
@@ -156,6 +162,11 @@ export function Inspector({
   /** DS-018: the Site layer on the drawing. */
   showSite?: boolean;
   onShowSite?: (on: boolean) => void;
+  /** DS-052: the "Wet areas" overlay and the kitchen layout card shown on the canvas. */
+  wetOverlay?: boolean;
+  onWetOverlay?: (on: boolean) => void;
+  kitchenPick?: KitchenPick | null;
+  onKitchenPick?: (pick: KitchenPick | null) => void;
 }) {
   // Single-item panels are PS-1's; two or more items get the summary panel (DS-028).
   const selection = singleItem(set);
@@ -259,6 +270,21 @@ export function Inspector({
           </p>
         ) : null}
         <SizeGuide plan={plan} type={room.type} units={units} />
+        {room.type === 'kitchen' ? (
+          <KitchenLayoutCards
+            plan={plan}
+            analysis={analysis}
+            roomId={room.id}
+            units={units}
+            pick={kitchenPick?.roomId === room.id ? kitchenPick.kind : null}
+            onPick={(kind) => onKitchenPick(kind ? { roomId: room.id, kind } : null)}
+          />
+        ) : null}
+        {room.type === 'bathroom' || room.type === 'kitchen' || room.type === 'utility' ? (
+          <p className={styles.caption} data-testid="wet-note">
+            {WET_NOTE}
+          </p>
+        ) : null}
         <RoomSides analysis={analysis} roomId={room.id} units={units} run={run} />
         <p className={styles.caption}>
           {isAxisRectangle(g)
@@ -782,6 +808,7 @@ export function Inspector({
       </label>
       <p className={styles.caption}>Tatva never guesses which way a home faces.</p>
       <SitePanel plan={plan} units={units} run={run} showSite={showSite} onShowSite={onShowSite} />
+      <WetAreasToggle on={wetOverlay} onChange={onWetOverlay} />
       <LengthField
         label="Wall height"
         mm={plan.wall_height.value_mm}
