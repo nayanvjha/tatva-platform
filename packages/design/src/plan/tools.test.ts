@@ -353,10 +353,31 @@ describe('proposal and the fixed reader in the turn shape (DS-045)', () => {
   it('refuses a trust change as a proposal', () => {
     const b = buildProposal(
       apt2,
-      [{ type: 'set_wall_source', ids: [apt2.walls[0]!.id], source: 'ai_estimate' }],
+      [{ type: 'set_wall_source', ids: [apt2.walls[0]!.id], source: 'calibrated' }],
       'x',
     );
     expect(b).toMatchObject({ ok: false, kind: 'trust_field' });
+  });
+
+  it('lets an edit lower a source but never raise one', () => {
+    const estimated = applyPlanCommand(apt2, {
+      type: 'set_wall_source',
+      ids: apt2.walls.map((w) => w.id),
+      source: 'ai_estimate',
+    });
+    // Moving a generated (AI estimate) wall makes it the person's: not a trust change.
+    const r = planToolCommands(SAMPLES[0]!.call, estimated, SAMPLES[0]!.said);
+    if (!r.ok) throw new Error('resize');
+    expect(buildProposal(estimated, r.commands, r.summary).ok).toBe(true);
+    const verified = {
+      ...apt2,
+      walls: apt2.walls.map((w) => ({
+        ...w,
+        length: { ...w.length, source: 'site_verified' as const },
+      })),
+    };
+    expect(trustChanged(apt2, verified)).toBe(true);
+    expect(trustChanged(verified, apt2)).toBe(false);
   });
 
   it('answers in the turn shape from the fixed reader, with examples when it cannot read', () => {

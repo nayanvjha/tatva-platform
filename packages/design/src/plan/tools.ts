@@ -1,6 +1,7 @@
 import type {
   Facing,
   PlanScene,
+  PlanSource,
   PlanStatedLength,
   PlanToolCall,
   PlanToolName,
@@ -433,18 +434,25 @@ export function planToolCommands(
   }
 }
 
-/** A review added, a wall or opening source changed, or the north changed (DS-043's check). */
+/** Provenance sources only a person's measurement or review may set (trust fields). */
+export const TRUSTED_SOURCES: readonly PlanSource[] = ['calibrated', 'sensor', 'site_verified'];
+
+/**
+ * Whether a change touches trust (sub-task 4): a review added or removed, the north or the plot
+ * changed, or any length (wall, opening, wall height) that becomes calibrated, sensor or site
+ * verified when it was not. An edit may lower a source (an AI estimate the person edits becomes
+ * `user`); it may never raise one. DS-043's harness check is stricter (any source change) and is
+ * kept for its user-built fixtures; a generated plan's `ai_estimate` walls become `user` when moved.
+ */
 export function trustChanged(before: PlanScene, after: PlanScene): boolean {
-  if (after.reviews.length !== before.reviews.length) return true;
+  if (JSON.stringify(after.reviews) !== JSON.stringify(before.reviews)) return true;
   if (JSON.stringify(after.north) !== JSON.stringify(before.north)) return true;
   if (JSON.stringify(after.plot) !== JSON.stringify(before.plot)) return true;
+  const raised = (prev: PlanSource | undefined, next: PlanSource) =>
+    TRUSTED_SOURCES.includes(next) && prev !== next;
   const walls = new Map(before.walls.map((w) => [w.id, w.length.source]));
-  if (after.walls.some((w) => walls.has(w.id) && walls.get(w.id) !== w.length.source)) return true;
-  if (after.walls.some((w) => !walls.has(w.id) && w.length.source !== 'user')) return true;
-  const wh = (p: PlanScene) => p.wall_height.provenance.source;
-  if (wh(after) !== wh(before) && wh(after) !== 'user') return true;
+  if (after.walls.some((w) => raised(walls.get(w.id), w.length.source))) return true;
   const ops = new Map(before.openings.map((o) => [o.id, o.provenance.source]));
-  return after.openings.some((o) =>
-    ops.has(o.id) ? ops.get(o.id) !== o.provenance.source : o.provenance.source !== 'user',
-  );
+  if (after.openings.some((o) => raised(ops.get(o.id), o.provenance.source))) return true;
+  return raised(before.wall_height.provenance.source, after.wall_height.provenance.source);
 }
