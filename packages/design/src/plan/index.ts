@@ -39,3 +39,4 @@ export * from './site-checks';
 export * from './site-rules';
 export * from './benchmark';
 export * from './rule-catalogue';
+export * from './explain';
