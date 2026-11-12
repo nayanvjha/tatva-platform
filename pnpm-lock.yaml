@@ -362,6 +362,9 @@ importers:
       '@tatva/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@tatva/design':
+        specifier: workspace:*
+        version: link:../../packages/design
       '@tatva/storage':
         specifier: workspace:*
         version: link:../../packages/storage
