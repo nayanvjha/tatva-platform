@@ -224,19 +224,44 @@ export function planRuleIdsFromText(text: string): string[] {
       line
         .split(',')
         .map((s) => s.trim())
-        .filter((s) => /^[a-z][a-z0-9_.-]{0,79}$/.test(s)),
+        .filter((s) => /^[A-Za-z][A-Za-z0-9_.-]{0,79}$/.test(s)),
     ),
   ].slice(0, 20);
 }
 
-export function fakePlanExplanation(ruleIds: readonly string[]): PlanExplanationOutput {
+/**
+ * The explain fake. DS-046: when the request carries a `Template:` line (the rule-table text the
+ * API sends), the first cited rule is explained with that text, so the fake rewords nothing and
+ * adds nothing; other ids get the DS-042 pointer text.
+ */
+export function fakePlanExplanation(
+  ruleIds: readonly string[],
+  template: string | null = null,
+): PlanExplanationOutput {
   return {
-    explanations: ruleIds.slice(0, 20).map((rule_id) => ({
+    explanations: ruleIds.slice(0, 20).map((rule_id, i) => ({
       rule_id,
-      text: `The plan checker raised ${rule_id}. Open the finding to see what it refers to.`,
+      text:
+        i === 0 && template
+          ? firstSentences(template, 400)
+          : `The plan checker raised ${rule_id}. Open the finding to see what it refers to.`,
     })),
     flags: { ...NO_FLAGS },
   };
+}
+
+/** Whole sentences from the start of `text`, at most `max` characters. */
+function firstSentences(text: string, max: number): string {
+  if (text.length <= max) return text;
+  const cut = text.slice(0, max);
+  const end = cut.lastIndexOf('. ');
+  return end > 0 ? cut.slice(0, end + 1) : cut.slice(0, cut.lastIndexOf(' '));
+}
+
+/** The `Template:` line of an explain request, or null. */
+export function planTemplateFromText(text: string): string | null {
+  const t = /^Template:[ \t]*(.+)$/m.exec(text)?.[1]?.trim();
+  return t ? t : null;
 }
 
 /**

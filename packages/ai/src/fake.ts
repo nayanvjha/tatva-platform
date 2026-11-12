@@ -17,6 +17,7 @@ import {
   fakePlanExplanation,
   fakePlanRenderConcepts,
   planRuleIdsFromText,
+  planTemplateFromText,
 } from './fake-plan';
 import { fakeClientUpdate, fakeProBrief, fakeQuotation } from './fake-pro';
 import { intakeFixture } from './intake-fixtures';
@@ -201,7 +202,7 @@ function structured(req: StructuredRequest, started: number): StructuredResult {
     (req.capability === 'plan_brief' ? fakePlanBriefDraft(req.user_text) : undefined) ??
     (req.capability === 'plan_edit' ? fakePlanEditStep(req.user_text) : undefined) ??
     (req.capability === 'plan_explain'
-      ? fakePlanExplanation(planRuleIdsFromText(req.user_text))
+      ? fakePlanExplanation(planRuleIdsFromText(req.user_text), planTemplateFromText(req.user_text))
       : undefined) ??
     FAKE_OUTPUTS[req.capability] ?? { text: 'ok' };
   return {

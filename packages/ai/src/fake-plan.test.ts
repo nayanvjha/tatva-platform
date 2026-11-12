@@ -15,6 +15,7 @@ import {
   fakePlanBriefDraft,
   fakePlanExplanation,
   planRuleIdsFromText,
+  planTemplateFromText,
 } from './fake-plan';
 import { OUTPUT_HOOKS } from './hooks';
 
@@ -215,6 +216,33 @@ describe('plan_explain fake (DS-042)', () => {
     expect(fakePlanExplanation([]).explanations).toEqual([]);
     expect(planRuleIdsFromText('Rules: DROP TABLE; , ok.rule')).toEqual(['ok.rule']);
     expect(planRuleIdsFromText('no rules line')).toEqual([]);
+  });
+});
+
+describe('plan_explain fake (DS-046)', () => {
+  it('reads engine rule ids and returns the template text for the first one', async () => {
+    const t =
+      'Explain this finding.\nTemplate: Kitchen: about 4.9 m² inside the walls. What this check looks at: size.\nRules: RM-02';
+    expect(planRuleIdsFromText(t)).toEqual(['RM-02']);
+    expect(planTemplateFromText(t)).toBe(
+      'Kitchen: about 4.9 m² inside the walls. What this check looks at: size.',
+    );
+    const out = PlanExplanationOutput.parse(
+      (await fake.generateText(text('plan_explain', t))).output,
+    );
+    expect(out.explanations).toEqual([
+      {
+        rule_id: 'RM-02',
+        text: 'Kitchen: about 4.9 m² inside the walls. What this check looks at: size.',
+      },
+    ]);
+  });
+
+  it('keeps whole sentences when the template is long', () => {
+    const long = `${'One sentence here. '.repeat(40)}`.trim();
+    const out = fakePlanExplanation(['RM-02'], long);
+    expect(out.explanations[0]!.text.length).toBeLessThanOrEqual(400);
+    expect(out.explanations[0]!.text.endsWith('.')).toBe(true);
   });
 });
 
