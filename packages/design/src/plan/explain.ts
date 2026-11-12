@@ -108,7 +108,7 @@ export interface ExplainableVariant {
   key: string;
   title: string;
   description?: string | null;
-  reasons?: readonly { tone: 'good' | 'bad'; text: string }[] | null;
+  reasons?: readonly { tone: 'good' | 'bad' | 'info'; text: string }[] | null;
   findings: readonly PlanFinding[];
 }
 

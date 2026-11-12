@@ -19,6 +19,8 @@ import {
   PlanBoqQuery,
   PlanAssistantTurnRequest,
   type PlanAssistantTurnResult,
+  PlanExplainRequest,
+  type PlanExplainResult,
   PlanBriefReadRequest,
   type PlanBriefReadResult,
   SavePlan,
@@ -38,6 +40,7 @@ import { RateLimit } from '../../common/rate-limit/rate-limit.decorator';
 import { ZodPipe } from '../../common/validation/zod.pipe';
 import { PlanAiService } from './plan-ai.service';
 import { PlanAssistantService } from './plan-assistant.service';
+import { PlanExplainService } from './plan-explain.service';
 import { PlanBriefService } from './plan-brief.service';
 import { PlanExportsService } from './plan-exports.service';
 import { PlansService } from './plans.service';
@@ -81,6 +84,7 @@ export class PlansController {
     private readonly briefs: PlanBriefService,
     private readonly assistant: PlanAssistantService,
     private readonly exports: PlanExportsService,
+    private readonly explainer: PlanExplainService,
   ) {}
 
   @Get('status')
@@ -193,6 +197,24 @@ export class PlansController {
     @Body(new ZodPipe(PlanAssistantTurnRequest)) body: PlanAssistantTurnRequest,
   ): Promise<PlanAssistantTurnResult> {
     return this.assistant.turn(actor, id, body);
+  }
+
+  /**
+   * DS-046 (D-DS-272; proposal): "Why?" for one finding or one generated layout of the member's own
+   * stored plan, grounded in the plan rule catalogue. The server recomputes the finding (or the
+   * layouts) from the stored version; a rule id the checker does not raise there is a 404. With
+   * `plan_explain` off (every seed) the rule-table template answers. Writes nothing.
+   */
+  @Post(':id/explain')
+  @Access(WRITE)
+  @RateLimit(AI_WRITE)
+  @HttpCode(200)
+  explain(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Body(new ZodPipe(PlanExplainRequest)) body: PlanExplainRequest,
+  ): Promise<PlanExplainResult> {
+    return this.explainer.explain(actor, id, body);
   }
 
   /** DS-063: drawing sheets made on the server (J-39). Owner only, while `features.plan_studio`

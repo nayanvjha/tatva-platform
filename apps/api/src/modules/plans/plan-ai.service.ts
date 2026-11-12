@@ -73,6 +73,11 @@ export interface PlanAiCallInput {
    * hook checks quotes and measurements against these only. Default: `userText` before a plant.
    */
   said?: string;
+  /**
+   * DS-046: the text a `plan_explain` answer may draw on (the template, the finding and the
+   * catalogue entries it was given). Passed to the hook only; never stored.
+   */
+  inputsText?: string;
 }
 
 /**
@@ -262,6 +267,7 @@ export class PlanAiService {
       const hookParams = {
         user_text: input.said ?? userText.split(PLANTED)[0]!,
         ...(ruleIds ? { rule_ids: ruleIds } : {}),
+        ...(input.inputsText !== undefined ? { inputs_text: input.inputsText } : {}),
       };
       const copy = OUTPUT_COPIES[capability];
       const copied = copy ? copy(res.output, hookParams) : res.output;
