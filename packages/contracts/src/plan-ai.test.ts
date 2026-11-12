@@ -210,7 +210,7 @@ describe('plan assistant shapes (DS-045)', () => {
       else if (v && typeof v === 'object') {
         const o = v as Record<string, unknown>;
         if (o.properties && typeof o.properties === 'object')
-          out.push(...Object.keys(o.properties as object));
+          out.push(...Object.keys(o.properties));
         Object.values(o).forEach(walk);
       }
     };
