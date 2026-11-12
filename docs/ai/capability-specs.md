@@ -114,11 +114,20 @@ Added 8 Nov 2026 by DS-042 (`TATVA-DOCS/32-AI-DESIGN-STUDIO/IMPLEMENTATION-PROMP
 | Switch | `ai.capabilities.plan_brief` false | `plan_edit` false | `plan_explain` false | `plan_render` false |
 | Limit (ESTIMATE until OD-08) | 20 per 7 days, warn at 18 | 60 per 7 days, warn at 50 | 60 per 7 days, warn at 50 | 5 per 7 days, warn at 4 |
 | Route | `fake`, `fake-text-1`, `local` | `fake`, `fake-text-1`, `local` | `fake`, `fake-text-1`, `local` | `fake`, `fake-image-1`, `local` |
-| Prompt | `plan_brief/p1`, inactive; schema equals the contract | `plan_edit/p1`, inactive | `plan_explain/p1`, inactive | `plan_render/p1`, inactive, schema `{}` |
+| Prompt | `plan_brief/p2` (seed 035, DS-044), inactive; schema equals `PlanBriefDraft` (`p1` kept, unused) | `plan_edit/p1`, inactive | `plan_explain/p1`, inactive | `plan_render/p1`, inactive, schema `{}` |
 | Output cap and timeout (ESTIMATES) | 600 tokens, 20 s | 400 tokens, 20 s | 800 tokens, 20 s | 300,000 ms run timeout, 2 in flight (the `room_redesign` values) |
 | Gate | MVP-D-003, OD-02, OD-03, OD-08 | Same | Same | Same, and F-1 (render provider) |
 
 Shared for all four: the gateway preflight order (`features.ai`, switch, kill switch, paused list, route and adapter, consent), PII strip before storage and before the call, `injection_suspected` from the shared `INJECTION_RE`, dedupe for 10 minutes (only a finished run replays), the quota and the monthly envelope, one `ai_runs` row with tokens, cost from `estimate()` (zero on the fake, basis "fake adapter: no provider price"), latency and `data_left_india` (false for region `local`). Training on member inputs stays refused. Real adapters are not wired (P2.5 and P2.6 not built; OD-02 and OD-03 open).
+
+`plan_brief` in detail (DS-044, D-DS-230 to D-DS-237; proposals):
+
+- **Input:** the person's words (1 to 2,000 characters), PII stripped before the call and before storage; wrapped as data; `injection_suspected` recorded with the shared pattern.
+- **Output:** `PlanBriefDraft`, every field `{ value, quote }`, the plot as numbers plus unit plus quote, up to five questions, `language`.
+- **Copy step and hook:** fields whose quote is not the person's words are emptied; then a coordinate key, a schema miss, a measurement not in the input or a money figure in a question, or any unquoted value refuses the run.
+- **Merge:** `mergeBriefDraft` in `@tatva/design` keeps only quoted values that name their value, converts units in code, never fills facing, plot or budget without a quote, and turns the rest into `needs` and questions.
+- **Fallback:** switch off, no consent, limit reached, refusal, failure or timeout: the PS-1 fixed reader through the same merge (`reader: 'grammar'`). Route `POST /api/v1/plans/brief/read`.
+- **Eval (12 Nov 2026, pipeline only on the fake):** invented-number rate 0 on both paths; field accuracy fake 0.81, fixed reader 0.89; asked when missing 0.86 and 0.84. Model quality is unmeasured until a real provider run is approved (OD-02, OD-03).
 
 Evaluation (DS-043, D-DS-220 to D-DS-229): `plan_brief` and `plan_edit` must pass the frozen sets `apps/api/test/ai/eval/plan-brief-v1.json` (113 briefs), `plan-edit-v1.json` (164 edits) and `plan-injection-v1.json` (40 injection cases) before switch-on; metrics, the CI bar, the grammar baseline and how to request a real run are in [`plan-eval.md`](plan-eval.md). `plan_explain` gets its citation set in DS-046 and `plan_render` its evaluation in DS-048.
 

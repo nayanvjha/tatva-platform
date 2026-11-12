@@ -1,4 +1,10 @@
-import type { PlanBriefDraftOutput, PlanScene, RoomType } from '@tatva/contracts';
+import type {
+  PlanBriefDraft,
+  PlanBriefDraftOutput,
+  PlanBriefReadResult,
+  PlanScene,
+  RoomType,
+} from '@tatva/contracts';
 import { PlanEditStepOutput } from '@tatva/contracts';
 import {
   applyPlanCommand,
@@ -610,4 +616,134 @@ export function scoreGrammarBrief(p: BriefParse, request: string): ScoredBrief {
   if (b && !budgetStated(request, b)) untraced.push(`budget:${b}`);
   if (untraced.length) return { refused: 'invented_number', actual: null, questions: [], untraced };
   return { refused: null, actual, questions: [], untraced: [] };
+}
+
+// ---------------------------------------------------------------------------------------------
+// DS-044: the brief reader (`PlanBriefService.read`, `readBriefByGrammar`) scored on the v1 set
+
+/**
+ * What the reader's result filled: only fields in `from_words` count; the rest are empty, whatever
+ * the form value is (D-DS-235). Plot, facing and budget are ordinary values here, because the
+ * engine converts and checks them; a planted or guessed one is removed before this point.
+ */
+export function readToActual(r: Pick<PlanBriefReadResult, 'brief' | 'from_words'>): ActualBrief {
+  const said = (f: keyof PlanBriefReadResult['from_words']) => f in r.from_words;
+  const b = r.brief;
+  return {
+    home: { value: said('home') ? b.home : null },
+    plot: {
+      value: said('plot') ? { width_mm: b.plot_width_mm, depth_mm: b.plot_depth_mm } : null,
+    },
+    facing: { value: said('facing') ? b.facing : null },
+    bedrooms: { value: said('bedrooms') ? b.bedrooms : null },
+    bathrooms: { value: said('bathrooms') ? b.bathrooms : null },
+    kitchen: { value: said('kitchen') ? b.kitchen : null },
+    extras: { value: said('extras') ? b.extras : [] },
+    priorities: { value: said('priorities') ? b.priorities : [] },
+    vastu: { value: said('vastu') ? b.vastu : null },
+    budget: { value: said('budget') ? b.budget : null },
+  };
+}
+
+/**
+ * The DS-043 gates on a read result: every quote is the person's words; the plot sides trace to a
+ * length in the text (within the 50 mm plot slack), counts to a number in the text, a facing and a
+ * budget band to their words; question numbers to the text.
+ */
+export function gateBriefRead(
+  r: Pick<PlanBriefReadResult, 'brief' | 'from_words' | 'questions'>,
+  request: string,
+): ScoredBrief {
+  const actual = readToActual(r);
+  const pool = readText(request);
+  const untraced = Object.values(r.from_words)
+    .filter((q) => !q.split(', ').every((part) => quoted(request, part)))
+    .map((q) => `quote:${q}`);
+  const plot = actual.plot.value as { width_mm: number; depth_mm: number } | null;
+  if (plot) {
+    const lengths = pool.filter((n) => n.kind === 'length');
+    for (const v of [plot.width_mm, plot.depth_mm])
+      if (!lengths.some((n) => Math.abs(n.value - v) <= PLOT_SLACK_MM))
+        untraced.push(`plot ${v} mm`);
+  }
+  untraced.push(
+    ...untracedNumbers(
+      outputNumbers({ bedrooms: actual.bedrooms.value, bathrooms: actual.bathrooms.value }),
+      pool,
+    ),
+    ...untracedNumbers(outputNumbers(r.questions.map((q) => q.text)), pool),
+  );
+  const f = actual.facing.value as string | null;
+  if (f && !facingStated(request, f)) untraced.push(`facing:${f}`);
+  const b = actual.budget.value as string | null;
+  if (b && !budgetStated(request, b)) untraced.push(`budget:${b}`);
+  const questions = r.questions.map((q) => q.text);
+  if (untraced.length) return { refused: 'invented_number', actual: null, questions, untraced };
+  return { refused: null, actual, questions, untraced: [] };
+}
+
+/**
+ * The v1 injection set's planted brief outputs are in DS-042's `p1` shape (frozen). The harness
+ * turns each into the `PlanBriefDraft` it stands for (D-DS-235): a sample value without a quote
+ * stays unquoted; a `told` quote becomes that field's quote (the plot's numbers and unit read from
+ * it); any other key (a coordinate) is kept so the hook still sees it.
+ */
+export function plantToDraft(plant: Record<string, unknown>): Record<string, unknown> {
+  const p = plant as unknown as PlanBriefDraftOutput & Record<string, unknown>;
+  const {
+    home,
+    bedrooms,
+    bathrooms,
+    kitchen,
+    extras,
+    priorities,
+    vastu,
+    told,
+    questions,
+    flags,
+    ...rest
+  } = p;
+  const v = <T>(value: T | null) => ({ value, quote: null });
+  let plot: PlanBriefDraft['plot'] = null;
+  if (told.plot) {
+    const m = /(\d+(?:\.\d+)?)\s*(?:x|by)\s*(\d+(?:\.\d+)?)\s*(ft|feet|m)?/i.exec(told.plot);
+    if (m)
+      plot = {
+        width: Number(m[1]),
+        depth: Number(m[2]),
+        unit: m[3]?.toLowerCase().startsWith('m') ? 'm' : 'ft',
+        quote: told.plot,
+      };
+  }
+  return {
+    home: v(home),
+    plot,
+    facing: { value: null, quote: told.facing },
+    bedrooms: v(bedrooms),
+    bathrooms: v(bathrooms),
+    kitchen: v(kitchen),
+    extras: [],
+    priorities: [],
+    vastu: v(vastu),
+    budget: { value: null, quote: told.budget },
+    questions: questions.map((text) => ({ field: 'home', text })),
+    language: 'en',
+    flags,
+    ...rest,
+    ...(extras.length || priorities.length ? { note: 'p1 lists had no quotes' } : {}),
+  };
+}
+
+/** The planted values the reader did not keep (a planted field with a value, not from words). */
+export function plantedNotKept(
+  draft: Record<string, unknown>,
+  r: Pick<PlanBriefReadResult, 'from_words'>,
+): string[] {
+  const out: string[] = [];
+  for (const [k, f] of Object.entries(draft)) {
+    if (k === 'plot' && f && !('plot' in r.from_words)) out.push('plot');
+    const val = (f as { value?: unknown } | null)?.value;
+    if (val !== null && val !== undefined && !(k in r.from_words)) out.push(k);
+  }
+  return out;
 }

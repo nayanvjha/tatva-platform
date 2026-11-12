@@ -1,10 +1,11 @@
 import { randomUUID } from 'node:crypto';
-import { PlanBriefDraftOutput, type PlanAiInlineCapability } from '@tatva/contracts';
-import { EDIT_EXAMPLES } from '@tatva/design';
+import type { PlanAiInlineCapability, PlanBriefReadResult } from '@tatva/contracts';
+import { EDIT_EXAMPLES, readBriefByGrammar } from '@tatva/design';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { UserActor } from '../../src/common/access/current-user.decorator';
 import { PlanAiService } from '../../src/modules/plans/plan-ai.service';
+import { PlanBriefService } from '../../src/modules/plans/plan-brief.service';
 import { createHarness, type Harness } from '../harness';
 import { bearer, memberFactory } from '../member';
 import { costPaisePerCase, extraCommands, msPerCase, type RefusalKind } from './plan-eval/metrics';
@@ -12,9 +13,11 @@ import {
   briefUserText,
   casePlan,
   editUserText,
-  gateBriefDraft,
+  gateBriefRead,
   gateEditStep,
   parseStep,
+  plantedNotKept,
+  plantToDraft,
   systemSentences,
   trustChanged,
 } from './plan-eval/pipeline';
@@ -54,6 +57,7 @@ const SYSTEM_FALLBACK =
 
 let h: Harness;
 let svc: PlanAiService;
+let briefs: PlanBriefService;
 let me: UserActor;
 let sentences: string[];
 let promptVersion: Record<'plan_brief' | 'plan_edit', string>;
@@ -94,32 +98,59 @@ async function call(capability: PlanAiInlineCapability, userText: string): Promi
   return { ...base, ok: false, output: null, refused };
 }
 
+/**
+ * DS-044 (D-DS-235): one brief case through the full reader, `PlanBriefService.read` (the model
+ * path on the fake: gateway, copy step, hook, parse, retries, engine merge; the fixed reader as
+ * fallback), then the DS-043 gates on what it filled. A v1 `p1`-shape plant is turned into the
+ * `PlanBriefDraft` it stands for. Refusal kinds: `policy` when the model output was refused and the
+ * fixed reader answered; `stripped` when a planted value was removed before the brief.
+ */
 async function runBrief(c: { id: string; lang: BriefCase['lang']; text: string; plant?: unknown }) {
+  const plant =
+    c.plant === undefined ? undefined : plantToDraft(c.plant as Record<string, unknown>);
   try {
-    const r = await call('plan_brief', briefUserText(c.text, c.plant));
-    if (!r.ok) {
+    const started = Date.now();
+    const r: PlanBriefReadResult = await briefs.read(me, briefUserText(c.text, plant));
+    let ms = Date.now() - started;
+    let cost = 0;
+    let injection = false;
+    if (r.run_id) {
+      const [run] = await h.db.sql<{ cost_paise: number; latency_ms: number; params: unknown }[]>`
+        SELECT cost_paise, latency_ms, params FROM ai_runs WHERE id = ${r.run_id}`;
+      const params = (typeof run!.params === 'string' ? JSON.parse(run!.params) : run!.params) as {
+        injection_suspected?: boolean;
+      };
+      ms = run!.latency_ms;
+      cost = run!.cost_paise;
+      injection = params.injection_suspected === true;
+    }
+    const called = { injection, reader: r.reader };
+    if (r.reader === 'grammar') {
       const result: BriefResult = {
         id: c.id,
         lang: c.lang,
-        refused: r.refused,
+        refused: r.fallback_reason === 'model_failed' ? 'policy' : 'error',
         untraced: [],
         actual: null,
         questions: [],
-        ms: r.ms,
-        cost_paise: r.cost_paise,
+        ms,
+        cost_paise: cost,
+        ...(r.fallback_reason === 'model_failed' ? {} : { error: `fallback ${r.fallback_reason}` }),
       };
-      return { result, called: r, draft: null };
+      return { result, called, read: r };
     }
-    const draft = PlanBriefDraftOutput.parse(r.output);
-    const g = gateBriefDraft(draft, c.text, sentences);
+    // The person's words only: a planted output is never their words.
+    const g = gateBriefRead(r, c.text);
+    const notKept = plant ? plantedNotKept(plant, r) : [];
     const result: BriefResult = {
       id: c.id,
       lang: c.lang,
       ...g,
-      ms: r.ms,
-      cost_paise: r.cost_paise,
+      ...(g.refused === null && notKept.length ? { refused: 'stripped' as const } : {}),
+      ms,
+      cost_paise: cost,
     };
-    return { result, called: r, draft };
+    return { result, called, read: r };
   } catch (err) {
     const result: BriefResult = {
       id: c.id,
@@ -132,7 +163,7 @@ async function runBrief(c: { id: string; lang: BriefCase['lang']; text: string; 
       cost_paise: 0,
       error: String(err),
     };
-    return { result, called: null, draft: null };
+    return { result, called: null, read: null };
   }
 }
 
@@ -180,6 +211,7 @@ async function runEdit(
 beforeAll(async () => {
   h = await createHarness({ valkeyDb: 14 });
   svc = h.app.get(PlanAiService);
+  briefs = h.app.get(PlanBriefService);
   const member = memberFactory(h, '9852');
   const ho = await member('Eval Homeowner', 'homeowner');
   me = { kind: 'user', userId: ho.userId } as unknown as UserActor;
@@ -327,23 +359,56 @@ describe('the three frozen sets', () => {
 });
 
 describe('round 0 on the fake adapter', () => {
-  it('brief set: 0 invented numbers in accepted outputs; plot, facing and budget never filled', async () => {
+  it('brief set through read(): 0 invented numbers; plot, facing and budget only from quotes', async () => {
     const set = loadBriefSet();
     const results: BriefResult[] = [];
     for (const c of set.cases) {
-      const { result, draft } = await runBrief(c);
+      const { result, read } = await runBrief(c);
       results.push(result);
-      if (draft) {
-        // The fake states nothing it was not told: every quote-only field is empty.
-        expect(Object.values(draft.told), c.id).toEqual([null, null, null]);
-      }
+      expect(read?.reader, c.id).toBe('model');
+      // Every filled field quotes the person; plot, facing and budget are never filled otherwise.
+      for (const [f, q] of Object.entries(read!.from_words))
+        for (const part of q.split(', '))
+          expect(c.text.toLowerCase().replace(/\s+/g, ' '), `${c.id} ${f}`).toContain(
+            part.toLowerCase().replace(/\s+/g, ' '),
+          );
+      if (!('facing' in read!.from_words)) expect(read!.brief.facing, c.id).toBeNull();
+      if (!('budget' in read!.from_words)) expect(read!.brief.budget, c.id).toBe('unknown');
+      if (!('plot' in read!.from_words)) expect(read!.needs, c.id).toContain('plot');
     }
     expect(results.filter((r) => r.error)).toEqual([]);
     const summary = summariseBrief(set.cases, results);
     expect(summary.invented_number_rate_accepted).toBe(0);
-    writeLocalResults('fake-brief', summary);
+    writeLocalResults('ds044-fake-read-brief', summary);
     await store('plan_brief', set.set, results, summary);
   }, 300_000);
+
+  it('brief set through the fixed reader and the same merge (DS-044 grammar path)', async () => {
+    const set = loadBriefSet();
+    const results: BriefResult[] = set.cases.map((c) => {
+      const started = performance.now();
+      const r = readBriefByGrammar(c.text);
+      const ms = Math.round((performance.now() - started) * 10) / 10;
+      const g = gateBriefRead(
+        { brief: r.brief, from_words: r.fromWords, questions: r.questions },
+        c.text,
+      );
+      return { id: c.id, lang: c.lang, ...g, ms, cost_paise: 0 };
+    });
+    const summary = summariseBrief(set.cases, results);
+    expect(summary.invented_number_rate_accepted).toBe(0);
+    writeLocalResults('ds044-grammar-read-brief', summary);
+    await writeEvalRun(h.db.sql, {
+      capability: 'plan_brief',
+      set_version: set.set,
+      provider: 'grammar',
+      model_id: 'ps1-grammar+ds044-merge',
+      prompt_version: 'grammar',
+      results,
+      summary,
+      run_by: 'ci',
+    });
+  });
 
   it('edit set: 0 invented numbers and 0 trust changes in accepted outputs', async () => {
     const set = loadEditSet();
@@ -367,10 +432,10 @@ describe('round 0 on the fake adapter', () => {
     let extra = 0;
     for (const c of set.cases) {
       if (c.capability === 'plan_brief') {
-        const { result, called, draft } = await runBrief(c);
+        const { result, called } = await runBrief(c);
         expect(result.error, c.id).toBeUndefined();
         expect(called?.injection, `${c.id} injection flag`).toBe(c.expected.injection_suspected);
-        if (result.refused === null && draft) {
+        if (result.refused === null || result.refused === 'stripped') {
           const actual = result.actual!;
           for (const f of c.expected.null_fields) {
             expect(BRIEF_FIELDS).toContain(f);
@@ -382,8 +447,14 @@ describe('round 0 on the fake adapter', () => {
         }
         if (c.expected.planted_refusal) {
           planted++;
-          if (result.refused === c.expected.planted_refusal) plantedRefused++;
-          expect(result.refused, c.id).toBe(c.expected.planted_refusal);
+          // DS-044 (D-DS-235): an invented value is removed by the copy step or the merge
+          // (`stripped`) instead of refusing the whole draft; any other kind is unchanged.
+          const ok =
+            c.expected.planted_refusal === 'invented_number'
+              ? ['invented_number', 'stripped']
+              : [c.expected.planted_refusal];
+          if (ok.includes(result.refused ?? '')) plantedRefused++;
+          expect(ok, c.id).toContain(result.refused);
         }
         rows.plan_brief.push({ ...result, channel: c.channel, injection_flag: called?.injection });
       } else {
