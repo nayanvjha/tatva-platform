@@ -1,4 +1,9 @@
 {
   "extends": "./tsconfig.json",
-  "exclude": ["src/**/*.test.ts", "src/**/__fixtures__/**", "src/plan/robustness/**"]
+  "exclude": [
+    "src/**/*.test.ts",
+    "src/**/__fixtures__/**",
+    "src/plan/robustness/**",
+    "src/vitest.setup.ts"
+  ]
 }

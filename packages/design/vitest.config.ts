@@ -21,6 +21,8 @@ export default defineConfig({
     ],
     pool: 'forks',
     poolOptions: { forks: { maxForks: 2, minForks: 1 } },
+    // Yield to the event loop before each test so RPC replies are read (see src/vitest.setup.ts).
+    setupFiles: ['./src/vitest.setup.ts'],
     testTimeout: 30_000,
     hookTimeout: 30_000,
   },
