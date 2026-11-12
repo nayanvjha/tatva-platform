@@ -427,38 +427,46 @@ export function arrangeWorkPoints(runs: readonly CounterRun[]): WorkPoint[] | nu
   const lo = KITCHEN_FIGURES.triangle_leg_min_mm.value;
   const hi = KITCHEN_FIGURES.triangle_leg_max_mm.value;
   const max = KITCHEN_FIGURES.triangle_total_max_mm.value;
-  const apart = (a: (typeof slots)[number], b: (typeof slots)[number]) =>
-    a !== b && (a.run !== b.run || Math.abs(a.t - b.t) >= gap);
-  let best: { key: [number, number, number]; pts: WorkPoint[] } | null = null;
-  for (const s of slots)
-    for (const h of slots) {
-      if (!apart(s, h)) continue;
-      for (const f of slots) {
-        if (!apart(s, f) || !apart(h, f)) continue;
-        const legs = [dist(s.at, h.at), dist(h.at, f.at), dist(f.at, s.at)];
-        const total = legs[0]! + legs[1]! + legs[2]!;
-        const out =
-          legs.reduce((m, l) => m + (l < lo ? lo - l : l > hi ? l - hi : 0), 0) +
-          Math.max(0, total - max);
-        const misses = legs.filter((l) => l < lo || l > hi).length + (total > max ? 1 : 0);
-        const key: [number, number, number] = [misses, Math.round(out), Math.round(total)];
+  const n = slots.length;
+  const apart = (a: number, b: number) =>
+    slots[a]!.run !== slots[b]!.run || Math.abs(slots[a]!.t - slots[b]!.t) >= gap;
+  const d = new Array<number>(n * n);
+  for (let a = 0; a < n; a++)
+    for (let b = 0; b < n; b++) d[a * n + b] = dist(slots[a]!.at, slots[b]!.at);
+  const miss = (l: number) => (l < lo ? lo - l : l > hi ? l - hi : 0);
+  // The triangle does not depend on which point is which, so each set of three slots is tried
+  // once (in slot order: sink, hob, fridge).
+  let best: [number, number, number, number, number, number] | null = null;
+  for (let a = 0; a < n; a++)
+    for (let b = a + 1; b < n; b++) {
+      if (!apart(a, b)) continue;
+      for (let c = b + 1; c < n; c++) {
+        if (!apart(a, c) || !apart(b, c)) continue;
+        const l0 = d[a * n + b]!;
+        const l1 = d[b * n + c]!;
+        const l2 = d[c * n + a]!;
+        const total = l0 + l1 + l2;
+        const misses =
+          (miss(l0) > 0 ? 1 : 0) +
+          (miss(l1) > 0 ? 1 : 0) +
+          (miss(l2) > 0 ? 1 : 0) +
+          (total > max ? 1 : 0);
+        const out = Math.round(miss(l0) + miss(l1) + miss(l2) + Math.max(0, total - max));
+        const t = Math.round(total);
         if (
           !best ||
-          key[0] < best.key[0] ||
-          (key[0] === best.key[0] &&
-            (key[1] < best.key[1] || (key[1] === best.key[1] && key[2] < best.key[2])))
+          misses < best[0] ||
+          (misses === best[0] && (out < best[1] || (out === best[1] && t < best[2])))
         )
-          best = {
-            key,
-            pts: [
-              { kind: 'sink', at: s.at },
-              { kind: 'hob', at: h.at },
-              { kind: 'fridge', at: f.at },
-            ],
-          };
+          best = [misses, out, t, a, b, c];
       }
     }
-  return best?.pts ?? null;
+  if (!best) return null;
+  return [
+    { kind: 'sink', at: slots[best[3]]!.at },
+    { kind: 'hob', at: slots[best[4]]!.at },
+    { kind: 'fridge', at: slots[best[5]]!.at },
+  ];
 }
 
 function notFitting(kind: KitchenLayoutKind): string {
