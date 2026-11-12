@@ -255,7 +255,7 @@ function readLen(s: string): number | null {
   return Number.isFinite(bare) ? Math.round(bare) : null;
 }
 
-function outsideEdges(an: PlanAnalysis, roomId: string) {
+export function outsideEdges(an: PlanAnalysis, roomId: string) {
   const face = an.rooms.find((r) => r.room.id === roomId)?.face;
   if (face === null || face === undefined) return [];
   return an.edges
@@ -272,6 +272,123 @@ function sharedEdge(an: PlanAnalysis, a: string, b: string) {
       .filter((e) => e.faces.includes(fa) && e.faces.includes(fb))
       .sort((x, y) => y.t1 - y.t0 - (x.t1 - x.t0))[0] ?? null
   );
+}
+
+type Placed =
+  | { ok: true; command: Extract<PlanCommand, { type: 'add_opening' }>; width_mm: number }
+  | { ok: false; reason: string };
+
+type Compass = 'north' | 'east' | 'south' | 'west';
+
+/** The compass side of a room an edge lies on (north is up the sheet), from the room's centre. */
+export function edgeSide(
+  an: PlanAnalysis,
+  roomId: string,
+  e: PlanAnalysis['edges'][number],
+): Compass {
+  const poly = an.rooms.find((r) => r.room.id === roomId)?.polygon ?? [];
+  const cx = poly.reduce((s, p) => s + p.x, 0) / Math.max(1, poly.length);
+  const cy = poly.reduce((s, p) => s + p.y, 0) / Math.max(1, poly.length);
+  const mx = (e.p.x + e.q.x) / 2;
+  const my = (e.p.y + e.q.y) / 2;
+  if (Math.abs(e.q.x - e.p.x) >= Math.abs(e.q.y - e.p.y)) return my < cy ? 'north' : 'south';
+  return mx < cx ? 'west' : 'east';
+}
+
+/**
+ * DS-045: the grammar's window placement, shared with the plan assistant's `add_window` tool. The
+ * longest free outside wall piece of the room (or, with `side`, the longest on that compass side)
+ * gets a window of the default height and sill, centred, up to 1,500 mm wide with 200 mm each side.
+ */
+export function placeWindow(
+  plan: PlanScene,
+  an: PlanAnalysis,
+  room: PlanScene['rooms'][number],
+  side?: Compass,
+): Placed {
+  const edges = outsideEdges(an, room.id).filter((e) => !side || edgeSide(an, room.id, e) === side);
+  for (const e of edges) {
+    const len = e.t1 - e.t0;
+    const used = plan.openings.filter(
+      (o) => o.wall_id === e.wall_id && o.offset_mm >= e.t0 && o.offset_mm <= e.t1,
+    );
+    const width = Math.min(1_500, len - 400);
+    if (width < 600 || used.length) continue;
+    return {
+      ok: true,
+      width_mm: width,
+      command: {
+        type: 'add_opening',
+        opening: {
+          wall_id: e.wall_id,
+          kind: 'window',
+          offset_mm: Math.round((e.t0 + e.t1) / 2),
+          width_mm: width,
+          height_mm: WINDOW_DEFAULT.height_mm,
+          sill_mm:
+            room.type === 'kitchen' ? WINDOW_DEFAULT.kitchen_sill_mm : WINDOW_DEFAULT.sill_mm,
+          swing: 'none',
+          side: 1,
+        },
+      },
+    };
+  }
+  return {
+    ok: false,
+    reason: side
+      ? `${room.name} has no free outside wall on its ${side} side long enough for a window.`
+      : `${room.name} has no free outside wall long enough for a window.`,
+  };
+}
+
+/** DS-045: the grammar's door or opening between two rooms, on their longest shared wall piece. */
+export function placeDoorBetween(
+  plan: PlanScene,
+  an: PlanAnalysis,
+  a: PlanScene['rooms'][number],
+  b: PlanScene['rooms'][number],
+  kind: 'door' | 'opening',
+  word: string = kind,
+): Placed {
+  const e = sharedEdge(an, a.id, b.id);
+  if (!e) return { ok: false, reason: `${a.name} and ${b.name} do not share a wall.` };
+  const wet = !isHabitable(a.type) || !isHabitable(b.type);
+  const width = Math.min(
+    kind === 'door' ? (wet ? DOOR_WIDTH.wet : DOOR_WIDTH.habitable) : 1_200,
+    e.t1 - e.t0 - 200,
+  );
+  if (width < 600) return { ok: false, reason: `The shared wall is too short for a ${word}.` };
+  const w = an.walls.get(e.wall_id)!;
+  const side = projectOnWall(w, { x: a.anchor.x_mm, y: a.anchor.y_mm }).off >= 0 ? 1 : -1;
+  return {
+    ok: true,
+    width_mm: width,
+    command: {
+      type: 'add_opening',
+      opening: {
+        wall_id: e.wall_id,
+        kind,
+        offset_mm: Math.round((e.t0 + e.t1) / 2),
+        width_mm: width,
+        height_mm: wet ? DOOR_HEIGHT.wet : DOOR_HEIGHT.habitable,
+        sill_mm: 0,
+        swing: kind === 'door' ? 'left' : 'none',
+        side,
+      },
+    },
+  };
+}
+
+/** DS-045: ids of the openings of a kind on a room's walls (and, with `b`, shared with `b`). */
+export function openingIdsIn(
+  an: PlanAnalysis,
+  kind: 'door' | 'window' | 'opening',
+  a: string,
+  b: string | null = null,
+): string[] {
+  return an.openings
+    .filter((o) => o.opening.kind === kind && o.sides.includes(a) && (!b || o.sides.includes(b)))
+    .map((o) => o.opening.id);
 }
 
 export function parsePlanEdit(
@@ -365,71 +482,26 @@ export function parsePlanEdit(
   if ((m = /^add (?:a |another )?window (?:to|in) (?:the )?(.+)$/.exec(t))) {
     const room = findRoom(plan, m[1]!, selected);
     if (!room) return notFound(m[1]!);
-    const edges = outsideEdges(an, room.id);
-    for (const e of edges) {
-      const len = e.t1 - e.t0;
-      const used = plan.openings.filter(
-        (o) => o.wall_id === e.wall_id && o.offset_mm >= e.t0 && o.offset_mm <= e.t1,
-      );
-      const width = Math.min(1_500, len - 400);
-      if (width < 600 || used.length) continue;
-      return {
-        ok: true,
-        commands: [
-          {
-            type: 'add_opening',
-            opening: {
-              wall_id: e.wall_id,
-              kind: 'window',
-              offset_mm: Math.round((e.t0 + e.t1) / 2),
-              width_mm: width,
-              height_mm: WINDOW_DEFAULT.height_mm,
-              sill_mm:
-                room.type === 'kitchen' ? WINDOW_DEFAULT.kitchen_sill_mm : WINDOW_DEFAULT.sill_mm,
-              swing: 'none',
-              side: 1,
-            },
-          },
-        ],
-        summary: `${room.name}: a ${width.toLocaleString('en-IN')} mm window on its outside wall.`,
-      };
-    }
-    return { ok: false, reason: `${room.name} has no free outside wall long enough for a window.` };
+    const placed = placeWindow(plan, an, room);
+    if (!placed.ok) return placed;
+    return {
+      ok: true,
+      commands: [placed.command],
+      summary: `${room.name}: a ${placed.width_mm.toLocaleString('en-IN')} mm window on its outside wall.`,
+    };
   }
   if ((m = /^add (?:a )?(door|opening|arch) between (?:the )?(.+?) and (?:the )?(.+)$/.exec(t))) {
     const a = findRoom(plan, m[2]!, selected);
     const b = findRoom(plan, m[3]!, selected);
     if (!a) return notFound(m[2]!);
     if (!b) return notFound(m[3]!);
-    const e = sharedEdge(an, a.id, b.id);
-    if (!e) return { ok: false, reason: `${a.name} and ${b.name} do not share a wall.` };
-    const wet = !isHabitable(a.type) || !isHabitable(b.type);
     const kind = m[1] === 'door' ? 'door' : 'opening';
-    const width = Math.min(
-      kind === 'door' ? (wet ? DOOR_WIDTH.wet : DOOR_WIDTH.habitable) : 1_200,
-      e.t1 - e.t0 - 200,
-    );
-    if (width < 600) return { ok: false, reason: `The shared wall is too short for a ${m[1]}.` };
-    const w = an.walls.get(e.wall_id)!;
-    const side = projectOnWall(w, { x: a.anchor.x_mm, y: a.anchor.y_mm }).off >= 0 ? 1 : -1;
+    const placed = placeDoorBetween(plan, an, a, b, kind, m[1]);
+    if (!placed.ok) return placed;
     return {
       ok: true,
-      commands: [
-        {
-          type: 'add_opening',
-          opening: {
-            wall_id: e.wall_id,
-            kind,
-            offset_mm: Math.round((e.t0 + e.t1) / 2),
-            width_mm: width,
-            height_mm: wet ? DOOR_HEIGHT.wet : DOOR_HEIGHT.habitable,
-            sill_mm: 0,
-            swing: kind === 'door' ? 'left' : 'none',
-            side,
-          },
-        },
-      ],
-      summary: `A ${width.toLocaleString('en-IN')} mm ${kind} between ${a.name} and ${b.name}.`,
+      commands: [placed.command],
+      summary: `A ${placed.width_mm.toLocaleString('en-IN')} mm ${kind} between ${a.name} and ${b.name}.`,
     };
   }
   if (
@@ -447,11 +519,7 @@ export function parsePlanEdit(
     if (!a) return notFound(m[2]!);
     const b = m[3] ? findRoom(plan, m[3], selected) : null;
     if (m[3] && !b) return notFound(m[3]);
-    const ids = an.openings
-      .filter(
-        (o) => o.opening.kind === kind && o.sides.includes(a.id) && (!b || o.sides.includes(b.id)),
-      )
-      .map((o) => o.opening.id);
+    const ids = openingIdsIn(an, kind, a.id, b?.id ?? null);
     if (!ids.length) return { ok: false, reason: `No ${kind}s found there.` };
     return {
       ok: true,
