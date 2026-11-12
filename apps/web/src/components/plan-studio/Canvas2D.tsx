@@ -171,6 +171,8 @@ export interface CanvasProps {
   levelDrawing?: LevelDrawing;
   /** DS-015: the picked stair or floor opening (shown in the inspector). */
   selectedPart?: string | null;
+  /** DS-045: the after-state outlines of the rooms an open assistant proposal changes. */
+  proposalOutline?: { x: number; y: number }[][] | null;
   /** DS-015: a stair or floor opening was clicked with the Select tool. */
   onPickPart?: (part: { kind: 'stair' | 'void'; id: string }) => void;
   /** DS-015: the Stair tool: the foot point and the way the stair goes up (quarter turns). */
@@ -1859,6 +1861,17 @@ export function Canvas2D(props: CanvasProps) {
           idPrefix={idPrefix}
           ghost={ghostEl}
         />
+        {props.proposalOutline?.length ? (
+          <g aria-hidden="true" data-testid="proposal-outline">
+            {props.proposalOutline.map((poly, i) => (
+              <polygon
+                key={i}
+                className={styles.proposalGhost}
+                points={poly.map((q) => `${q.x},${q.y}`).join(' ')}
+              />
+            ))}
+          </g>
+        ) : null}
         {props.levelDrawing && isLayerVisible(plan, 'stairs') ? (
           <StairLayer
             drawing={props.levelDrawing}

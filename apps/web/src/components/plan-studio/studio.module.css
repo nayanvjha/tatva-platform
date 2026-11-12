@@ -1932,3 +1932,34 @@
   border-radius: var(--tv-radius-field);
   background: var(--tv-bg-subtle);
 }
+
+/* DS-045: the plan assistant panel. */
+.selChip {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 var(--tv-space-8);
+  min-height: var(--tv-tag-height);
+  border-radius: var(--tv-radius-xs);
+  background: var(--tv-bg-subtle);
+  color: var(--tv-text-secondary);
+}
+
+.bubbleText {
+  margin: 0;
+}
+
+.readerNote {
+  margin: var(--tv-space-4) 0 0;
+  color: var(--tv-text-tertiary);
+  font-size: var(--tv-type-caption-size);
+}
+
+.proposalGhost {
+  stroke: var(--tv-color-brand);
+  stroke-width: 2;
+  stroke-dasharray: 6 4;
+  vector-effect: non-scaling-stroke;
+  fill: var(--tv-color-brand-subtle);
+  fill-opacity: 0.35;
+  pointer-events: none;
+}

@@ -167,6 +167,8 @@ export function Editor({
   const multi = doc.levels.length > 1;
   const plan = useMemo(() => focusLevel(doc, activeLevel), [doc, activeLevel]);
   const [showGhost, setShowGhost] = useState(true);
+  // DS-045: the after-state room outlines of an open assistant proposal.
+  const [proposalOutline, setProposalOutline] = useState<{ x: number; y: number }[][] | null>(null);
   const [part, setPart] = useState<{ kind: 'stair' | 'void'; id: string } | null>(null);
   // DS-006: the plan image lives on a level; the editor shows the active level's.
   const underlay = levelUnderlay(plan);
@@ -330,6 +332,24 @@ export function Editor({
       });
     },
     [fail, onLevel],
+  );
+
+  /**
+   * DS-045: an assistant proposal applied as one undo step (the same `runPlan` as manual edits);
+   * the new plan, or null when the engine refuses it.
+   */
+  const applyAssistant = useCallback(
+    (commands: PlanCommand[]): PlanScene | null => {
+      try {
+        const next = runPlan(history, onLevel(commands));
+        setHistory(next);
+        return next.present;
+      } catch (e) {
+        fail(e instanceof PlanCommandError ? e.message : 'That change could not be made.');
+        return null;
+      }
+    },
+    [history, onLevel, fail],
   );
 
   /** DS-015: the Stair tool needs two floors; it says so instead of doing nothing. */
@@ -1154,6 +1174,12 @@ export function Editor({
               if (pick) setPart({ kind: 'stair', id: pick });
               setView('2d');
             }}
+            assistant={{
+              present: doc,
+              apply: applyAssistant,
+              undo,
+              preview: setProposalOutline,
+            }}
             onRestore={(scene) => {
               setHistory((h) => pushPlan(h, scene));
               setFitKey((x) => x + 1);
@@ -1191,6 +1217,7 @@ export function Editor({
                 if (s.items.length) setRightOpen(true);
               }}
               levelDrawing={drawing}
+              proposalOutline={leftTab === 'assistant' ? proposalOutline : null}
               selectedPart={part?.id ?? null}
               onPickPart={(p) => {
                 setPart(p);
