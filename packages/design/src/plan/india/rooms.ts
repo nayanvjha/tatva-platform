@@ -1,6 +1,6 @@
-import type { PlanScene, RoomType } from '@tatva/contracts';
+import type { HomeKind, PlanScene, RoomType } from '@tatva/contracts';
 import { ROOM_MINIMUMS, type RoomMinimumRule } from '../../rules';
-import { type FigureBasis, TATVA_ASSUMPTION } from './sources';
+import { basisLabel, type FigureBasis, sourceLine, TATVA_ASSUMPTION } from './sources';
 
 /**
  * India room table for the plan generator and checks (spec §10; moved here from `india.ts` by
@@ -142,5 +142,44 @@ export function roomMinimumFor(
     source: `City rule set ${cityId}: ${
       city.source.source_id === TATVA_ASSUMPTION ? 'assumption' : city.source.source_id
     }${'clause' in city.source && city.source.clause ? `, ${city.source.clause}` : ''}`,
+  };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Size guide for the room inspector (DS-051 section 7)
+
+export interface RoomSizeGuide {
+  min_area_mm2: number;
+  min_width_mm: number;
+  /** "Regulation", "Tatva guide" and so on, for the basis badge. */
+  min_badge: string;
+  min_source: string;
+  target_area_mm2: number;
+  /** Always "Tatva guide" today: every target is an assumption. */
+  target_badge: string;
+  target_source: string;
+}
+
+/** The size guide for a room type (the first table row of that type), or null for types the
+ * table does not size (`other` covers both store and passage, so it has no single guide). */
+export function roomSizeGuide(
+  type: RoomType,
+  cityId: string | null = null,
+  home: HomeKind | null = null,
+  targetOf: ((home: HomeKind, key: PlanRoomKey) => number | null) | null = null,
+): RoomSizeGuide | null {
+  if (type === 'other') return null;
+  const row = Object.values(ROOM_TABLE).find((r) => r.type === type);
+  if (!row) return null;
+  const reg = row.min_basis === 'regulation' ? roomMinimumFor(type, cityId) : undefined;
+  const target = (home && targetOf?.(home, row.key)) ?? row.target_area_mm2;
+  return {
+    min_area_mm2: reg ? reg.min_area_mm2 : row.min_area_mm2,
+    min_width_mm: reg ? reg.min_width_mm : row.min_width_mm,
+    min_badge: basisLabel(row.min_source),
+    min_source: reg && cityId && CITY_ROOM_OVERRIDES[cityId]?.[type] ? reg.source : sourceLine(row.min_source),
+    target_area_mm2: target,
+    target_badge: basisLabel(row.target_source),
+    target_source: sourceLine(row.target_source),
   };
 }
