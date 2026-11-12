@@ -10,8 +10,14 @@ import {
   PlanBriefDraftOutput,
   PlanBriefReadRequest,
   PlanBriefReadResult,
+  PlanEditStep,
   PlanEditStepOutput,
   PlanExplanationOutput,
+  PLAN_EDIT_STEP_P2_JSON_SCHEMA,
+  PlanAssistantTurnRequest,
+  PlanAssistantTurnResult,
+  PlanToolCall,
+  PlanToolName,
 } from './index';
 import { z } from './zod';
 
@@ -191,5 +197,84 @@ describe('PlanBriefDraft (DS-044)', () => {
     };
     expect(PlanBriefReadResult.safeParse(result).success).toBe(true);
     expect(PlanBriefReadResult.safeParse({ ...result, scene: {} }).success).toBe(false);
+  });
+});
+
+/** DS-045 (D-DS-260, D-DS-261, D-DS-263): the edit section. */
+describe('plan assistant shapes (DS-045)', () => {
+  const COORD = /^(?:x|y|z|[a-z_]*_mm|rotation(?:_deg)?|position|coordinates?)$/;
+  const keysOf = (schema: unknown): string[] => {
+    const out: string[] = [];
+    const walk = (v: unknown) => {
+      if (Array.isArray(v)) v.forEach(walk);
+      else if (v && typeof v === 'object') {
+        const o = v as Record<string, unknown>;
+        if (o.properties && typeof o.properties === 'object')
+          out.push(...Object.keys(o.properties as object));
+        Object.values(o).forEach(walk);
+      }
+    };
+    walk(schema);
+    return out;
+  };
+
+  it('has a closed tool list with no coordinate key in any argument shape', () => {
+    expect(PlanToolName.options).toHaveLength(12);
+    const keys = keysOf(z.toJSONSchema(PlanToolCall));
+    expect(keys.length).toBeGreaterThan(10);
+    expect(keys.filter((k) => COORD.test(k))).toEqual([]);
+  });
+
+  it('accepts a quoted resize and refuses an unknown tool, a missing quote and extra keys', () => {
+    const ok = {
+      name: 'resize_room',
+      args: {
+        room_id: 'room4',
+        side: 'east',
+        change: 'grow',
+        delta: { value: 1, unit: 'ft', quote: '1 ft' },
+      },
+    };
+    expect(PlanToolCall.safeParse(ok).success).toBe(true);
+    expect(PlanToolCall.safeParse({ name: 'remove_wall', args: { wall: 'w1' } }).success).toBe(
+      false,
+    );
+    expect(
+      PlanToolCall.safeParse({ ...ok, args: { ...ok.args, delta: { value: 1, unit: 'ft' } } })
+        .success,
+    ).toBe(false);
+    expect(PlanToolCall.safeParse({ ...ok, args: { ...ok.args, x_mm: 10 } }).success).toBe(false);
+  });
+
+  it('caps a step at eight tool calls and keeps it strict', () => {
+    const call = { name: 'swap_rooms', args: { a: 'room1', b: 'room2' } };
+    const step = {
+      reply: 'Here is the change.',
+      tool_calls: [call],
+      flags: { injection_suspected: false },
+    };
+    expect(PlanEditStep.safeParse(step).success).toBe(true);
+    expect(PlanEditStep.safeParse({ ...step, tool_calls: Array(9).fill(call) }).success).toBe(
+      false,
+    );
+    expect(PlanEditStep.safeParse({ ...step, scene: {} }).success).toBe(false);
+    expect(PLAN_EDIT_STEP_P2_JSON_SCHEMA).toMatchObject({ type: 'object' });
+  });
+
+  it('bounds the turn request and keeps the result free of a saved plan', () => {
+    expect(
+      PlanAssistantTurnRequest.safeParse({ text: 'x', selection: [], version: 1 }).success,
+    ).toBe(true);
+    expect(
+      PlanAssistantTurnRequest.safeParse({ text: 'x'.repeat(601), selection: [], version: 1 })
+        .success,
+    ).toBe(false);
+    expect(
+      PlanAssistantTurnRequest.safeParse({ text: 'x', selection: Array(21).fill('r'), version: 1 })
+        .success,
+    ).toBe(false);
+    const result = { reader: 'grammar', reply: 'ok', proposal: null, fallback_reason: 'ai_off' };
+    expect(PlanAssistantTurnResult.safeParse(result).success).toBe(true);
+    expect(PlanAssistantTurnResult.safeParse({ ...result, scene: {} }).success).toBe(false);
   });
 });

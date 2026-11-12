@@ -1017,3 +1017,19 @@ at merge. No existing response shape changes (D-FO-06).
   model output with it. Every shape is strict and holds no coordinate key (D-DS-230 to D-DS-233).
 - `package.json` is 0.67.0, reserved in `RESERVATIONS.md`; if another Part merges first the next
   free minor is used at merge.
+
+## 0.70.0 (12 November 2026, tool-calling plan assistant on the fake adapter, DS-045; version set at merge)
+
+- `plan-ai.ts` edit section (new, additive): `PlanToolName` (twelve tools, a closed list),
+  `PlanToolQuote`, `PlanLengthUnit`, `PlanSide`, `PlanStatedLength` (`value`, `unit`, optional
+  `inches`, `quote`), `PlanToolCall` (a strict argument shape per tool; no coordinate key),
+  `PLAN_EDIT_MAX_TOOL_CALLS` (8), `PlanAssistantAsk`, `PlanEditStep` (`reply`, optional `ask`,
+  `tool_calls`, `flags`), `PlanAssistantTurnRequest` (`text` 1 to 600, `selection` up to 20 ids,
+  `version`), `PlanAssistantBlockKind`, `PlanAssistantFallbackReason`, `PlanAssistantCommand`,
+  `PlanAreaChange`, `PlanAssistantProposal`, `PlanAssistantTurnResult` (route
+  `POST /api/v1/plans/:id/assistant/turn`), and `PLAN_EDIT_STEP_P2_JSON_SCHEMA` (seed 037's
+  inactive `p2` prompt row).
+- `PlanEditStepOutput` and `PlanEditToolCall` (DS-042 `p1`) stay for seed 034's stored schema only
+  (D-DS-260 to D-DS-264).
+- `package.json` is 0.70.0, reserved in `RESERVATIONS.md` (0.68.0 DS-051 and 0.69.0 DS-063 are
+  reserved ahead of it); if the order of merges changes the next free minor is used at merge.
