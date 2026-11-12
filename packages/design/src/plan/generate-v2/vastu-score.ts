@@ -1,6 +1,11 @@
 import type { Facing, PlanScene, RoomType } from '@tatva/contracts';
 import type { Point } from '../../geometry';
-import { activeVastuPreferences, VASTU_PREFERENCES, type VastuPreference, VASTU_SOURCE } from '../india';
+import {
+  activeVastuPreferences,
+  VASTU_PREFERENCES,
+  type VastuPreference,
+  VASTU_SOURCE,
+} from '../india';
 import { compassZone } from '../validate';
 
 /**

@@ -27,10 +27,10 @@ export const TATVA_ASSUMPTION = 'tatva-assumption' as const;
 
 /** Where one figure (or one note) comes from. */
 export type FigureBasis =
-  | { source_id: string; clause?: string }
-  | { source_id: typeof TATVA_ASSUMPTION; reason: string };
+  { source_id: string; clause?: string } | { source_id: typeof TATVA_ASSUMPTION; reason: string };
 
-const MBBL_URL = 'https://www.mohua.gov.in/static/uploads/2026/07/0e33558a9326c8a89f945cae00cc3647.pdf';
+const MBBL_URL =
+  'https://www.mohua.gov.in/static/uploads/2026/07/0e33558a9326c8a89f945cae00cc3647.pdf';
 
 export const INDIA_SOURCES: readonly SourceRef[] = [
   {
@@ -65,7 +65,8 @@ export const INDIA_SOURCES: readonly SourceRef[] = [
   },
   {
     id: 'ibm-imy-2019-dimension-stones',
-    title: 'Indian Minerals Yearbook 2019, Part III, 30.21 Slate, Sandstone and Other Dimension Stones',
+    title:
+      'Indian Minerals Yearbook 2019, Part III, 30.21 Slate, Sandstone and Other Dimension Stones',
     publisher: 'Indian Bureau of Mines, Ministry of Mines',
     edition_or_date: '58th edition (final release)',
     url: 'https://ibm.gov.in/writereaddata/files/05022022154826Slate_Other%20Dimension_2019.pdf',
@@ -168,7 +169,9 @@ export function sourceLine(b: FigureBasis): string {
 }
 
 /** A plain basis label for badges: a code value, national guidance, or a Tatva guide. */
-export function basisLabel(b: FigureBasis): 'Regulation' | 'National guidance' | 'Tatva guide' | 'Published source' {
+export function basisLabel(
+  b: FigureBasis,
+): 'Regulation' | 'National guidance' | 'Tatva guide' | 'Published source' {
   if (b.source_id === TATVA_ASSUMPTION) return 'Tatva guide';
   if (b.source_id === 'hbc-2017') return 'Regulation';
   if (b.source_id === 'mbbl-2016') return 'National guidance';

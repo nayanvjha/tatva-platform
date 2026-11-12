@@ -130,7 +130,9 @@ export function planCityId(plan: Pick<PlanScene, 'site'>): string | null {
 export function roomMinimumFor(
   type: RoomType,
   cityId: string | null,
-  overrides: Readonly<Record<string, Partial<Record<RoomType, CityRoomOverride>>>> = CITY_ROOM_OVERRIDES,
+  overrides: Readonly<
+    Record<string, Partial<Record<RoomType, CityRoomOverride>>>
+  > = CITY_ROOM_OVERRIDES,
 ): RoomMinimumRule | undefined {
   const base = ROOM_MINIMUMS[type];
   const city = cityId ? overrides[cityId]?.[type] : undefined;
@@ -177,7 +179,10 @@ export function roomSizeGuide(
     min_area_mm2: reg ? reg.min_area_mm2 : row.min_area_mm2,
     min_width_mm: reg ? reg.min_width_mm : row.min_width_mm,
     min_badge: basisLabel(row.min_source),
-    min_source: reg && cityId && CITY_ROOM_OVERRIDES[cityId]?.[type] ? reg.source : sourceLine(row.min_source),
+    min_source:
+      reg && cityId && CITY_ROOM_OVERRIDES[cityId]?.[type]
+        ? reg.source
+        : sourceLine(row.min_source),
     target_area_mm2: target,
     target_badge: basisLabel(row.target_source),
     target_source: sourceLine(row.target_source),

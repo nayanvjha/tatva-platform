@@ -74,9 +74,15 @@ describe('DS-051 generator wiring: typologies and Vastu as a soft preference onl
   }
 
   it('reads villa targets from the typology and leaves the other homes on the table', () => {
-    expect(roomTargetArea('living', brief('apartment', false))).toBe(ROOM_TABLE.living.target_area_mm2);
-    expect(roomTargetArea('living', brief('row_house', false))).toBe(ROOM_TABLE.living.target_area_mm2);
+    expect(roomTargetArea('living', brief('apartment', false))).toBe(
+      ROOM_TABLE.living.target_area_mm2,
+    );
+    expect(roomTargetArea('living', brief('row_house', false))).toBe(
+      ROOM_TABLE.living.target_area_mm2,
+    );
     expect(roomTargetArea('living', brief('villa', false))).toBe(20_000_000);
-    expect(roomTargetArea('kitchen', brief('villa', false))).toBe(ROOM_TABLE.kitchen.target_area_mm2);
+    expect(roomTargetArea('kitchen', brief('villa', false))).toBe(
+      ROOM_TABLE.kitchen.target_area_mm2,
+    );
   });
 });

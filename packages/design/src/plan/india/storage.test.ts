@@ -38,7 +38,9 @@ describe('DS-051 regional material notes', () => {
     expect(new Set(ids).size).toBe(ids.length);
     for (const n of REGIONAL_MATERIAL_NOTES) {
       expect(n.source.source_id).not.toBe('tatva-assumption');
-      expect(`${n.material} ${n.use} ${n.note}`).not.toMatch(/₹|\brs\.?\s|\bprice|\bcost|\brate\b/i);
+      expect(`${n.material} ${n.use} ${n.note}`).not.toMatch(
+        /₹|\brs\.?\s|\bprice|\bcost|\brate\b/i,
+      );
     }
   });
 

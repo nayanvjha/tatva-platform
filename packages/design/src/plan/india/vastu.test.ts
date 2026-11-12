@@ -39,9 +39,24 @@ describe('DS-051 Vastu preference set', () => {
     expect(
       VASTU_PREFERENCES.map(({ id, types, zone, text }) => ({ id, types, zone, text })),
     ).toEqual([
-      { id: 'PL-VASTU-01', types: ['kitchen'], zone: 'se', text: 'Kitchen in the south-east part of the home' },
-      { id: 'PL-VASTU-02', types: ['master_bedroom'], zone: 'sw', text: 'Master bedroom in the south-west part of the home' },
-      { id: 'PL-VASTU-03', types: ['pooja'], zone: 'ne', text: 'Pooja room in the north-east part of the home' },
+      {
+        id: 'PL-VASTU-01',
+        types: ['kitchen'],
+        zone: 'se',
+        text: 'Kitchen in the south-east part of the home',
+      },
+      {
+        id: 'PL-VASTU-02',
+        types: ['master_bedroom'],
+        zone: 'sw',
+        text: 'Master bedroom in the south-west part of the home',
+      },
+      {
+        id: 'PL-VASTU-03',
+        types: ['pooja'],
+        zone: 'ne',
+        text: 'Pooja room in the north-east part of the home',
+      },
     ]);
     expect(VASTU_RULE_SETS.default!.decided_source).toBeNull();
   });
@@ -78,16 +93,21 @@ describe('DS-051 Vastu preference set', () => {
     expect(activeVastuPreferences({ vastu: false })).toEqual([]);
     expect(activeVastuPreferences({ vastu: true }).length).toBe(3);
     expect(
-      activeVastuPreferences({ vastu: true, vastu_preferences: ['PL-VASTU-03', 'PL-VASTU-99'] }).map(
-        (p) => p.id,
-      ),
+      activeVastuPreferences({
+        vastu: true,
+        vastu_preferences: ['PL-VASTU-03', 'PL-VASTU-99'],
+      }).map((p) => p.id),
     ).toEqual(['PL-VASTU-03']);
     const p = plan(brief);
     const off = { ...p, brief: { ...p.brief!, vastu_preferences: [] } };
     expect(validatePlan(off).some((f) => f.rule_id.startsWith('PL-VASTU'))).toBe(false);
     expect(vastuScore(off)).toBeNull();
     const one = { ...p, brief: { ...p.brief!, vastu_preferences: ['PL-VASTU-01'] } };
-    const ids = new Set(validatePlan(one).filter((f) => f.rule_id.startsWith('PL-VASTU')).map((f) => f.rule_id));
+    const ids = new Set(
+      validatePlan(one)
+        .filter((f) => f.rule_id.startsWith('PL-VASTU'))
+        .map((f) => f.rule_id),
+    );
     for (const id of ids) expect(id).toBe('PL-VASTU-01');
     const s = vastuScore(one);
     if (s) expect(s.items.map((i) => i.id)).toEqual(['PL-VASTU-01']);

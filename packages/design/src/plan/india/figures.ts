@@ -29,6 +29,9 @@ export function allIndiaFigures(): { where: string; basis: FigureBasis }[] {
         out.push({ where: `vastu ${set.id} ${p.id} support`, basis: { source_id: s } });
     }
   // The RERA carpet area rule (india.ts) and its registered source.
-  out.push({ where: 'carpet area (RERA_CARPET_SOURCE)', basis: { source_id: 'rera-2016', clause: 'section 2(k)' } });
+  out.push({
+    where: 'carpet area (RERA_CARPET_SOURCE)',
+    basis: { source_id: 'rera-2016', clause: 'section 2(k)' },
+  });
   return out;
 }

@@ -163,7 +163,8 @@ export type Facing = z.infer<typeof Facing>;
 
 /** DS-051 (contracts version set at merge): `row_house` and `villa` added (D-DS-240). Older
  * briefs with `apartment` or `independent_house` read unchanged. */
-export const HOME_KIND_MESSAGE = 'Choose an apartment, an independent house, a row house or a villa.';
+export const HOME_KIND_MESSAGE =
+  'Choose an apartment, an independent house, a row house or a villa.';
 export const HomeKind = z.enum(['apartment', 'independent_house', 'row_house', 'villa'], {
   message: HOME_KIND_MESSAGE,
 });

@@ -11,7 +11,10 @@ describe('DS-051 reviewed room table', () => {
         expect(rule, r.key).toBeDefined();
         expect(r.min_area_mm2).toBe(rule!.min_area_mm2);
         expect(r.min_width_mm).toBe(rule!.min_width_mm);
-        expect(r.min_source).toEqual({ source_id: 'hbc-2017', clause: `Table 7.4(1), ${rule!.id}` });
+        expect(r.min_source).toEqual({
+          source_id: 'hbc-2017',
+          clause: `Table 7.4(1), ${rule!.id}`,
+        });
       } else {
         expect(rule, r.key).toBeUndefined();
         expect(r.min_source.source_id).toBe('tatva-assumption');
@@ -28,7 +31,12 @@ describe('DS-051 reviewed room table', () => {
 
   it('keeps the PS-1 values (a moved table, not a changed one)', () => {
     expect(
-      Object.values(ROOM_TABLE).map((r) => [r.key, r.target_area_mm2, r.min_area_mm2, r.min_width_mm]),
+      Object.values(ROOM_TABLE).map((r) => [
+        r.key,
+        r.target_area_mm2,
+        r.min_area_mm2,
+        r.min_width_mm,
+      ]),
     ).toMatchInlineSnapshot(`
       [
         [
@@ -129,7 +137,11 @@ describe('DS-051 reviewed room table', () => {
     expect(Object.keys(CITY_ROOM_OVERRIDES)).toEqual([]);
     const overrides = {
       'test-city': {
-        kitchen: { min_area_mm2: 6_000_000, min_width_mm: 2_000, source: { source_id: 'mbbl-2016' } },
+        kitchen: {
+          min_area_mm2: 6_000_000,
+          min_width_mm: 2_000,
+          source: { source_id: 'mbbl-2016' },
+        },
       },
     };
     expect(roomMinimumFor('kitchen', null, overrides)).toBe(ROOM_MINIMUMS.kitchen);
@@ -148,6 +160,8 @@ describe('DS-051 reviewed room table', () => {
     expect(k.target_badge).toBe('Tatva guide');
     expect(roomSizeGuide('pooja')!.min_badge).toBe('Tatva guide');
     expect(roomSizeGuide('other')).toBeNull();
-    expect(roomSizeGuide('living', null, 'villa', typologyTargetMm2)!.target_area_mm2).toBe(20_000_000);
+    expect(roomSizeGuide('living', null, 'villa', typologyTargetMm2)!.target_area_mm2).toBe(
+      20_000_000,
+    );
   });
 });

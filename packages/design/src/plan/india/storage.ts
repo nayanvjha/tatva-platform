@@ -44,7 +44,15 @@ export const STORAGE_ELEMENTS: Record<StorageElementId, StorageElement> = {
     label: 'Loft',
     placement:
       'A storage shelf built high on the wall, above a door, a passage or a wardrobe, reached by a ladder.',
-    room_types: ['bedroom', 'master_bedroom', 'kids_bedroom', 'kitchen', 'other', 'utility', 'foyer'],
+    room_types: [
+      'bedroom',
+      'master_bedroom',
+      'kids_bedroom',
+      'kitchen',
+      'other',
+      'utility',
+      'foyer',
+    ],
     sizes: [
       {
         label: 'Clear headroom under the loft, at least',
@@ -78,19 +86,26 @@ export const STORAGE_ELEMENTS: Record<StorageElementId, StorageElement> = {
   shoe_rack: {
     id: 'shoe_rack',
     label: 'Shoe rack',
-    placement: 'Near the main door, inside the foyer or the living room, so shoes stay at the entrance.',
+    placement:
+      'Near the main door, inside the foyer or the living room, so shoes stay at the entrance.',
     room_types: ['foyer', 'living'],
     sizes: [
       { label: 'Depth', min: 300, max: 400, unit: 'mm', source: SIZE_ASSUMPTION('depth') },
       { label: 'Width', min: 600, max: 1_200, unit: 'mm', source: SIZE_ASSUMPTION('width') },
-      { label: 'Height', max: 1_050, unit: 'mm', source: SIZE_ASSUMPTION('height, below a hand rest') },
+      {
+        label: 'Height',
+        max: 1_050,
+        unit: 'mm',
+        source: SIZE_ASSUMPTION('height, below a hand rest'),
+      },
     ],
     clearance: 'Clear of the main door swing, with standing room in front to sit or bend.',
   },
   pooja_unit: {
     id: 'pooja_unit',
     label: 'Pooja unit',
-    placement: 'A wall unit for prayer when the home has no pooja room, usually in the living or dining area.',
+    placement:
+      'A wall unit for prayer when the home has no pooja room, usually in the living or dining area.',
     room_types: ['living', 'dining', 'kitchen', 'foyer'],
     sizes: [
       { label: 'Width', min: 450, max: 1_200, unit: 'mm', source: SIZE_ASSUMPTION('width') },
