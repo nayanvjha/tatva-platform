@@ -467,3 +467,31 @@ describe('J-10 deletion and the project record (PR-1, D-PR1-14)', () => {
     expect(left).toEqual({ p: 0, e: 0, l: 0, v: 0, c: 0 });
   });
 });
+
+describe('J-10 deletion and drawing sheets (DS-063, D-DS-252)', () => {
+  it("removes the person's plan exports and marks their PDFs deleted for J-15", async () => {
+    const sql = temp.sql;
+    const due = await memberInGrace('+919800000063', "now() - interval '1 hour'");
+    const [plan] = await sql<{ id: string }[]>`
+      INSERT INTO home_plans (owner_user_id, title, current_version) VALUES (${due.id}, 'My flat', 1)
+      RETURNING id`;
+    await sql`INSERT INTO home_plan_versions (plan_id, version, scene, findings, errors, warnings, status, created_by)
+              VALUES (${plan!.id}, 1, '{}'::jsonb, '[]'::jsonb, 0, 0, 'user_edited', ${due.id})`;
+    const [pdf] = await sql<{ id: string }[]>`
+      INSERT INTO files (owner_user_id, purpose, storage_key, mime, size_bytes, derivation)
+      VALUES (${due.id}, 'plan_export', 'exports/plans/del.pdf', 'application/pdf', 2000, 'plan_export')
+      RETURNING id`;
+    await sql`INSERT INTO plan_exports (plan_id, version, requested_by_user_id, status, stage, file_id)
+              VALUES (${plan!.id}, 1, ${due.id}, 'ready', 'ready', ${pdf!.id})`;
+    await sql`INSERT INTO plan_exports (plan_id, version, requested_by_user_id)
+              VALUES (${plan!.id}, 1, ${due.id})`;
+
+    expect(await runDeletion(sql)).toEqual({ erased: 1 });
+
+    const [left] = await sql<{ exports: number; plans: number; pdf_gone: boolean }[]>`
+      SELECT (SELECT count(*)::int FROM plan_exports WHERE requested_by_user_id = ${due.id}) AS exports,
+             (SELECT count(*)::int FROM home_plans WHERE owner_user_id = ${due.id}) AS plans,
+             (SELECT deleted_at IS NOT NULL FROM files WHERE id = ${pdf!.id}) AS pdf_gone`;
+    expect(left).toEqual({ exports: 0, plans: 0, pdf_gone: true });
+  });
+});
