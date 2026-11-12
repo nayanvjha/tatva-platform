@@ -1015,5 +1015,6 @@ at merge. No existing response shape changes (D-FO-06).
 - `FilePurpose` and `SERVER_ONLY_PURPOSES` gain `plan_export` (migration 0043).
 - Server events `plan_sheets_requested { plan_id, paper, level_count }` and
   `plan_sheets_delivered { plan_id, page_count }` (D-DS-256).
+- Error codes `PLAN_VERSION_NOT_FOUND` (409) and `PLAN_LEVEL_NOT_FOUND` (422).
 - Additive only. Reserved in `RESERVATIONS.md` (DS-044 holds 0.67.0 and DS-051 0.68.0); if the
   merge order changes, the next free minor is used at merge.

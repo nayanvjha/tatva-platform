@@ -1,5 +1,6 @@
 import {
   PlanLimitsSetting,
+  PlanSheetsSetting,
   BoardExportSetting,
   AiConcurrencySetting,
   AiEnvelopeSetting,
@@ -148,6 +149,8 @@ export const SETTING = {
   planLimits: { key: 'limits.plans', schema: PlanLimitsSetting },
   /** DS-019 (seed 033): generator v2 by default when no engine is asked for; off (v1). */
   planGeneratorV2: { key: 'features.plan_generator_v2', schema: FeatureSwitchSetting },
+  /** DS-063 drawing sheets switch, signed URL life and sweep age (seed 036, D-DS-253). */
+  planSheets: { key: 'features.plan_sheets', schema: PlanSheetsSetting },
   aiRoutes: { key: 'ai.routes', schema: AiRoutesSetting },
   aiLimits: { key: 'ai.limits', schema: AiLimitsSetting },
   aiEnvelope: { key: 'ai.envelope_paise_month', schema: AiEnvelopeSetting },

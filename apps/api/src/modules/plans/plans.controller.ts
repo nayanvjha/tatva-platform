@@ -14,10 +14,12 @@ import {
 } from '@nestjs/common';
 import {
   CreatePlan,
+  CreatePlanSheets,
   GeneratePlanRequest,
   PlanBoqQuery,
   SavePlan,
   type PlanBoq,
+  type PlanExport,
   type GeneratePlanResult,
   type PlanDetail,
   type PlanAiStatus,
@@ -31,6 +33,7 @@ import { ApiError } from '../../common/errors/api-error';
 import { RateLimit } from '../../common/rate-limit/rate-limit.decorator';
 import { ZodPipe } from '../../common/validation/zod.pipe';
 import { PlanAiService } from './plan-ai.service';
+import { PlanExportsService } from './plan-exports.service';
 import { PlansService } from './plans.service';
 
 const uuid = new ParseUUIDPipe({ exceptionFactory: () => new ApiError('NOT_FOUND') });
@@ -60,6 +63,7 @@ export class PlansController {
   constructor(
     private readonly plans: PlansService,
     private readonly planAi: PlanAiService,
+    private readonly exports: PlanExportsService,
   ) {}
 
   @Get('status')
@@ -137,6 +141,43 @@ export class PlansController {
     const { csv, filename } = await this.plans.boqCsv(actor, id, query);
     res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
     return csv;
+  }
+
+  /** DS-063: drawing sheets made on the server (J-39). Owner only, while `features.plan_studio`
+   * and `features.plan_sheets` are on. 201 for a new export, 200 for the active one. */
+  @Post(':id/exports/sheets')
+  @Access(WRITE)
+  @RateLimit(L_PLAN)
+  async createSheets(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Body(new ZodPipe(CreatePlanSheets)) body: CreatePlanSheets,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<PlanExport> {
+    const result = await this.exports.create(actor, id, body);
+    res.status(result.status);
+    return result.body;
+  }
+
+  @Get(':id/exports/:exportId')
+  @Access(READ)
+  getExport(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Param('exportId', uuid) exportId: string,
+  ): Promise<PlanExport> {
+    return this.exports.get(actor, id, exportId);
+  }
+
+  @Delete(':id/exports/:exportId')
+  @Access(WRITE)
+  @HttpCode(204)
+  async removeExport(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Param('exportId', uuid) exportId: string,
+  ): Promise<void> {
+    await this.exports.remove(actor, id, exportId);
   }
 
   @Put(':id')

@@ -1,0 +1,232 @@
+import { Inject, Injectable } from '@nestjs/common';
+import { PlanSceneAny, type CreatePlanSheets, type PlanExport } from '@tatva/contracts';
+import { upgradePlan } from '@tatva/design';
+import type { DbHandle } from '@tatva/db';
+import { PLAN_SHEETS_JOB, type PlanSheetsData, type Storage } from '@tatva/storage';
+import type { Queue } from 'bullmq';
+import { sql } from 'drizzle-orm';
+import type { UserActor } from '../../common/access/current-user.decorator';
+import { ServerEventsService } from '../../common/analytics/server-events.service';
+import { ApiError } from '../../common/errors/api-error';
+import { DB, EXPORT_JOBS, STORAGE } from '../../infra/infra.module';
+import { SETTING } from '../settings/keys';
+import { SettingsService } from '../settings/settings.service';
+import { PlansService } from './plans.service';
+
+interface ExportRow {
+  id: string;
+  plan_id: string;
+  version: number;
+  kind: PlanExport['kind'];
+  status: PlanExport['status'];
+  stage: PlanExport['stage'];
+  progress_done: number;
+  progress_total: number;
+  page_count: number | null;
+  byte_size: number | null;
+  failure_reason: PlanExport['failure_reason'];
+  created_at: string;
+  storage_key: string | null;
+  file_id: string | null;
+  title: string;
+  paper: string | null;
+}
+
+/** "Our house, drawing sheets v3 A3.pdf", safe for a phone's or a laptop's file system. */
+export function planSheetsFileName(title: string, version: number, paper: string | null): string {
+  const safe = [...title]
+    .map((ch) => (ch.charCodeAt(0) < 32 || '\\/:*?"<>|'.includes(ch) ? ' ' : ch))
+    .join('')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return `${safe || 'Plan'}, drawing sheets v${version}${paper ? ` ${paper}` : ''}.pdf`;
+}
+
+/**
+ * DS-063 drawing sheets (D-DS-250 to D-DS-256), modelled on the board PDF export
+ * (`boards/exports.service.ts`). Owner only, while `features.plan_studio` and
+ * `features.plan_sheets` are both on (404 otherwise, as every switched-off plan route; not-owner
+ * and not-found are the same 404). One active export per plan: a second request returns the
+ * active one with 200. The worker (J-39) reads only the asked version; the ready file is handed out
+ * as a short-lived signed URL with the setting's life (at most 3,600 s); storage keys are never
+ * returned. `DELETE` cancels a running export (the job stops at its next sheet and keeps nothing)
+ * or removes a ready file at once; J-39's sweep removes anything left after the sweep age.
+ */
+@Injectable()
+export class PlanExportsService {
+  constructor(
+    @Inject(DB) private readonly handle: DbHandle,
+    private readonly plans: PlansService,
+    private readonly settings: SettingsService,
+    private readonly events: ServerEventsService,
+    @Inject(STORAGE) private readonly storage: Storage,
+    @Inject(EXPORT_JOBS) private readonly jobs: Queue,
+  ) {}
+
+  private get db() {
+    return this.handle.db;
+  }
+
+  private async setting() {
+    await this.plans.assertOn();
+    const s = await this.settings.get(SETTING.planSheets.key, SETTING.planSheets.schema);
+    if (!s.enabled) throw new ApiError('NOT_FOUND');
+    return s;
+  }
+
+  private async row(me: string, planId: string, exportId: string): Promise<ExportRow> {
+    const rows = (await this.db.execute(sql`
+      SELECT e.id, e.plan_id, e.version, e.kind, e.status, e.stage, e.progress_done, e.progress_total,
+             e.page_count, e.byte_size, e.failure_reason,
+             to_char(e.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS created_at,
+             f.storage_key, e.file_id, p.title, e.options->>'paper' AS paper
+        FROM plan_exports e
+        JOIN home_plans p ON p.id = e.plan_id AND p.owner_user_id = ${me} AND p.deleted_at IS NULL
+        LEFT JOIN files f ON f.id = e.file_id AND f.deleted_at IS NULL
+       WHERE e.id = ${exportId} AND e.plan_id = ${planId}`)) as unknown as ExportRow[];
+    const row = rows[0];
+    if (!row) throw new ApiError('NOT_FOUND');
+    return row;
+  }
+
+  private async view(row: ExportRow, ttl: number): Promise<PlanExport> {
+    let url: string | null = null;
+    let expires: string | null = null;
+    if (row.status === 'ready' && row.storage_key) {
+      const signed = await this.storage.signedRead(
+        row.storage_key,
+        'application/pdf',
+        Math.min(ttl, 3_600),
+      );
+      url = signed.url;
+      expires = signed.expiresAt.toISOString();
+    }
+    return {
+      id: row.id,
+      plan_id: row.plan_id,
+      version: row.version,
+      kind: row.kind,
+      status: row.status,
+      stage: row.stage,
+      progress_done: row.progress_done,
+      progress_total: row.progress_total,
+      page_count: row.page_count,
+      byte_size: row.byte_size,
+      file_name: planSheetsFileName(row.title, row.version, row.paper),
+      url,
+      url_expires_at: expires,
+      failure_reason: row.failure_reason,
+      created_at: row.created_at,
+    };
+  }
+
+  async create(
+    actor: UserActor,
+    planId: string,
+    body: CreatePlanSheets,
+  ): Promise<{ status: number; body: PlanExport }> {
+    const s = await this.setting();
+    const me = actor.userId;
+    const created = await this.db.transaction(async (tx) => {
+      const [plan] = (await tx.execute(sql`
+        SELECT id, current_version FROM home_plans
+         WHERE id = ${planId} AND owner_user_id = ${me} AND deleted_at IS NULL
+         FOR UPDATE`)) as unknown as { id: string; current_version: number }[];
+      if (!plan || plan.current_version < 1) throw new ApiError('NOT_FOUND');
+      const [active] = (await tx.execute(sql`
+        SELECT id FROM plan_exports
+         WHERE plan_id = ${planId} AND kind = 'sheets' AND status IN ('queued', 'preparing')`)) as unknown as {
+        id: string;
+      }[];
+      if (active) return { id: active.id, fresh: false };
+      const version = body.version ?? plan.current_version;
+      const [stored] = (await tx.execute(sql`
+        SELECT scene FROM home_plan_versions WHERE plan_id = ${planId} AND version = ${version}`)) as unknown as {
+        scene: unknown;
+      }[];
+      if (!stored) throw new ApiError('PLAN_VERSION_NOT_FOUND');
+      const parsed = PlanSceneAny.safeParse(stored.scene);
+      if (!parsed.success) throw new Error(`Stored plan ${planId} does not parse as a plan scene`);
+      const scene = upgradePlan(parsed.data);
+      const known = new Set(scene.levels.map((l) => l.id));
+      if (body.levels?.some((l) => !known.has(l))) throw new ApiError('PLAN_LEVEL_NOT_FOUND');
+      const levelCount = body.levels?.length ?? scene.levels.length;
+      const options = {
+        paper: body.paper,
+        ...(body.levels ? { levels: body.levels } : {}),
+        schedules: body.schedules,
+      };
+      const [row] = (await tx.execute(sql`
+        INSERT INTO plan_exports (plan_id, version, requested_by_user_id, options)
+        VALUES (${planId}, ${version}, ${me}, ${JSON.stringify(options)}::jsonb)
+        RETURNING id`)) as unknown as { id: string }[];
+      await this.events.write(tx, { userId: me, role: actor.activeRole }, 'plan_sheets_requested', {
+        plan_id: planId,
+        paper: body.paper,
+        level_count: levelCount,
+      });
+      return { id: row!.id, fresh: true };
+    });
+    if (created.fresh) {
+      const data: PlanSheetsData = { export_id: created.id };
+      await this.jobs.add(PLAN_SHEETS_JOB, data, { jobId: `j39-${created.id}` });
+    }
+    return {
+      status: created.fresh ? 201 : 200,
+      body: await this.view(await this.row(me, planId, created.id), s.url_ttl_seconds),
+    };
+  }
+
+  /** The export with a fresh signed URL while the file exists; 404 after the sweep. */
+  async get(actor: UserActor, planId: string, exportId: string): Promise<PlanExport> {
+    const s = await this.setting();
+    return this.view(await this.row(actor.userId, planId, exportId), s.url_ttl_seconds);
+  }
+
+  /**
+   * Cancels a running export (kept as `cancelled` for the sweep, so the job stops at its next
+   * sheet), or removes a ready, failed or cancelled one with its file at once. A ready file
+   * removed this way counts as delivered.
+   */
+  async remove(actor: UserActor, planId: string, exportId: string): Promise<void> {
+    await this.setting();
+    const me = actor.userId;
+    const row = await this.row(me, planId, exportId);
+    let key: string | null = null;
+    await this.db.transaction(async (tx) => {
+      const [cancelled] = (await tx.execute(sql`
+        UPDATE plan_exports SET status = 'cancelled', stage = 'cancelled', failure_reason = 'cancelled',
+                                updated_at = now()
+         WHERE id = ${row.id} AND status IN ('queued', 'preparing')
+        RETURNING id`)) as unknown as { id: string }[];
+      if (cancelled) return;
+      // Read again under the transaction: the job may have finished since the first read.
+      const [now] = (await tx.execute(sql`
+        SELECT e.status, e.page_count, e.file_id, f.storage_key
+          FROM plan_exports e LEFT JOIN files f ON f.id = e.file_id
+         WHERE e.id = ${row.id} FOR UPDATE OF e`)) as unknown as {
+        status: string;
+        page_count: number | null;
+        file_id: string | null;
+        storage_key: string | null;
+      }[];
+      if (!now) return;
+      await tx.execute(sql`DELETE FROM plan_exports WHERE id = ${row.id}`);
+      if (now.file_id) {
+        await tx.execute(
+          sql`UPDATE files SET deleted_at = coalesce(deleted_at, now()) WHERE id = ${now.file_id}`,
+        );
+      }
+      key = now.storage_key;
+      if (now.status === 'ready') {
+        await this.events.write(
+          tx,
+          { userId: me, role: actor.activeRole },
+          'plan_sheets_delivered',
+          { plan_id: planId, page_count: now.page_count ?? 0 },
+        );
+      }
+    });
+    if (key) await this.storage.remove(key);
+  }
+}

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { ERROR_STATUS } from './errors';
 import { FilePurpose, SERVER_ONLY_PURPOSES } from './files';
 import {
   CreatePlanSheets,
@@ -62,5 +63,7 @@ describe('plan export contracts (DS-063)', () => {
     expect(Object.keys(PlanExport.shape)).not.toContain('storage_key');
     expect(FilePurpose.options).toContain('plan_export');
     expect(SERVER_ONLY_PURPOSES).toContain('plan_export');
+    expect(ERROR_STATUS.PLAN_VERSION_NOT_FOUND).toBe(409);
+    expect(ERROR_STATUS.PLAN_LEVEL_NOT_FOUND).toBe(422);
   });
 });
