@@ -104,6 +104,7 @@ import { describeChange } from './a11y/describe';
 import { LiveRegions } from './a11y/LiveRegions';
 import { openingLabel, roomLabel, wallLabel } from './a11y/names';
 import { savePlan } from './store';
+import { type KitchenPick, wetDrawing } from './wet-overlay';
 import styles from './studio.module.css';
 import { findWalls } from './upload';
 import { type Mode3D, View3D } from './View3D';
@@ -219,6 +220,9 @@ export function Editor({
   const [menuKey, setMenuKey] = useState(0);
   // DS-018: the Site layer (plot, roads, envelope) is shown unless the person hides it.
   const [showSite, setShowSite] = useState(true);
+  // DS-052: the "Wet areas" overlay and the kitchen layout card previewed on the canvas.
+  const [wetOn, setWetOn] = useState(false);
+  const [kitchenPick, setKitchenPick] = useState<KitchenPick | null>(null);
   const [snapBack, setSnapBackState] = useState(() => readFlag(SNAP_BACK_KEY));
   // DS-029: the measure tool's points, and automatic room sizes (on this device, D-DS-085).
   const [measurePts, setMeasurePts] = useState<Pt[]>([]);
@@ -1211,6 +1215,7 @@ export function Editor({
               fitKey={fitKey}
               snapBack={snapBack}
               showSite={showSite}
+              wetDrawing={wetDrawing(plan, analysis, wetOn, kitchenPick)}
               onSelect={(s) => {
                 setSelection(s);
                 setPart(null);
@@ -1386,6 +1391,10 @@ export function Editor({
             onRoomSizes={setRoomSizes}
             showSite={showSite}
             onShowSite={setShowSite}
+            wetOverlay={wetOn}
+            onWetOverlay={setWetOn}
+            kitchenPick={kitchenPick}
+            onKitchenPick={setKitchenPick}
           />
         </aside>
       </div>

@@ -4,6 +4,7 @@ import type { FigureBasis } from './sources';
 import { STORAGE_ELEMENTS } from './storage';
 import { HOME_TYPOLOGIES } from './typologies';
 import { VASTU_RULE_SETS } from './vastu';
+import { wetAreaFigures } from './wet-areas';
 
 /** DS-051: every figure (and every sourced note) in the India data with where it sits, for the
  * registry-integrity test and the research document's review table. */
@@ -33,5 +34,7 @@ export function allIndiaFigures(): { where: string; basis: FigureBasis }[] {
     where: 'carpet area (RERA_CARPET_SOURCE)',
     basis: { source_id: 'rera-2016', clause: 'section 2(k)' },
   });
+  // DS-052: kitchen, wet-area and ventilation figures.
+  out.push(...wetAreaFigures());
   return out;
 }

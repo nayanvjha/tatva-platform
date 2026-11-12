@@ -19,6 +19,6 @@ export default fixture({
     rooms: 4,
     faces: 4,
     areas: { room1: 16_000_000, room2: 16_000_000, room3: 16_000_000, room4: 16_000_000 },
-    findings: ['PL-GEO-04', 'PL-WIN-01', 'PL-WIN-01', 'PL-WIN-01'],
+    findings: ['PL-GEO-04', 'PL-WIN-01', 'PL-WIN-01', 'PL-WIN-01', 'PL-VENT-02'],
   },
 });

@@ -17,6 +17,7 @@ import {
   explainFinding,
   planElementNames,
   vastuNote,
+  isWaterAndAirRule,
 } from '@tatva/design';
 import { Check, Lock } from 'lucide-react';
 import { type KeyboardEvent, useId, useMemo, useState } from 'react';
@@ -191,6 +192,15 @@ export function LeftPanel({
   );
 }
 
+/** DS-052: the basis badge on a water and air finding. */
+const BASIS_BADGE: Record<PlanFinding['basis'], string> = {
+  regulation: 'Regulation',
+  guideline: 'Published guide',
+  assumption: 'Tatva guide',
+  geometric: 'From the plan',
+  preference: 'Preference',
+};
+
 export function Checks({
   findings,
   plan,
@@ -244,7 +254,9 @@ export function Checks({
     multi && filter !== 'all' ? findings.filter((f) => f.level_id === filter) : findings;
   const all = [...shown].sort((a, b) => order[a.severity] - order[b.severity]);
   // DS-051: preferences (Vastu) sit under their own heading, never mixed with errors.
-  const sorted = all.filter((f) => f.basis !== 'preference');
+  // DS-052: water and air (wet areas, kitchen, ventilation) sit in their own group.
+  const waterAir = all.filter((f) => f.basis !== 'preference' && isWaterAndAirRule(f.rule_id));
+  const sorted = all.filter((f) => f.basis !== 'preference' && !isWaterAndAirRule(f.rule_id));
   const preferences = all.filter((f) => f.basis === 'preference');
   const vastuHint = vastuNote(plan);
   // DS-046: element names for "Why?" (rooms and floors of the whole plan).
@@ -326,6 +338,39 @@ export function Checks({
           </ul>
         </section>
       ))}
+      {waterAir.length ? (
+        <section aria-label="Water and air">
+          <h3 className={styles.h3}>Water and air</h3>
+          <p className={styles.caption}>
+            Layout guidance only. A plumber or engineer designs pipes and drainage.
+          </p>
+          <ul className={styles.list}>
+            {waterAir.map((f, i) => (
+              <li key={i}>
+                <button
+                  type="button"
+                  className={`${styles.finding} ${styles.findingButton} ${f.severity === 'warning' ? styles.sevWarning : f.severity === 'error' ? styles.sevError : styles.sevInfo}`}
+                  onClick={() => select(f)}
+                >
+                  <span className={styles.badge}>{BASIS_BADGE[f.basis]}</span>{' '}
+                  <strong>{`${f.rule_id} · ${f.severity === 'warning' ? 'Warning' : f.severity === 'error' ? 'Error' : 'Note'}`}</strong>
+                  {multi && f.level_id ? (
+                    <span
+                      className={styles.caption}
+                    >{` · ${levels.find((l) => l.id === f.level_id)?.name ?? ''}`}</span>
+                  ) : null}
+                  <br />
+                  {f.message}
+                  <br />
+                  <span className={styles.caption}>
+                    {f.source ? `Source: ${f.source}` : 'Source: measured from the plan'}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
       {preferences.length || vastuHint ? (
         <section aria-label="Preferences">
           <h3 className={styles.h3}>Preferences</h3>

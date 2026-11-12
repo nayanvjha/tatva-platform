@@ -27,6 +27,7 @@ export default fixture({
       'PL-WIN-01',
       'PL-WIN-01',
       'PL-WIN-01',
+      'PL-VENT-02',
     ],
   },
 });

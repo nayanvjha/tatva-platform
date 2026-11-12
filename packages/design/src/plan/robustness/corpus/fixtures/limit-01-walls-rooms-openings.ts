@@ -18,6 +18,11 @@ export default fixture({
       'PL-GEO-04',
       ...Array<string>(60).fill('PL-WIN-01'),
       ...Array<string>(66).fill('RM-01'),
+      // DS-052: 13 bathroom cells and 12 kitchen cells have no window on an outside wall; the
+      // wet cells that share walls give one list of service walls.
+      ...Array<string>(13).fill('PL-VENT-01'),
+      ...Array<string>(12).fill('PL-VENT-02'),
+      'PL-WET-02',
     ],
   },
 });

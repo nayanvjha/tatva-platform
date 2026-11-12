@@ -9,6 +9,7 @@ import { VASTU_PREFERENCES } from '../india';
 import { DEFAULT_BRIEF } from '../language';
 import { allProvenance, normalisePlanProvenance, provenance } from '../model';
 import { statusLadder, validatePlan } from '../validate';
+import { WET_AREA_RULES } from '../wet';
 import { anyPlanWithOpeningsArb, fcOptions, parsed } from './arbitraries';
 
 /**
@@ -22,6 +23,8 @@ const KNOWN_RULE_IDS = (() => {
   const ids = new Set([...src.matchAll(/rule_id: '([A-Z0-9-]+)'/g)].map((m) => m[1]!));
   for (const r of Object.values(ROOM_MINIMUMS)) ids.add(r.id);
   for (const v of VASTU_PREFERENCES) ids.add(v.id);
+  // DS-052: the water and air rules live in wet.ts, kitchen.ts and ventilation.ts.
+  for (const r of WET_AREA_RULES) ids.add(r.id);
   return ids;
 })();
 

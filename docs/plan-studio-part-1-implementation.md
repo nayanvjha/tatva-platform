@@ -76,3 +76,23 @@ DS-021 (8 Nov 2026, D-DS-175 to D-DS-184):
 - `vastu.ts`: the three default preferences, `activeVastuPreferences`, the facing note and the banned-word check (D-DS-241, D-DS-245). More preferences wait on SD-13.
 
 The full source list with URLs and access dates, and the room table review, are in `TATVA-DOCS/32-AI-DESIGN-STUDIO/research/DS-051-indian-home-data.md`.
+
+## Water and air: wet areas, kitchens and ventilation (DS-052)
+
+Layout checks only. No pipe is sized, routed or sloped; every finding ends "Layout guidance only: ask a plumber or engineer." Figures and their sources are in `packages/design/src/plan/india/wet-areas.ts` (NKBA Kitchen Planning Guidelines, Haryana Building Code 2017 clauses, or labelled Tatva assumptions) and in `TATVA-DOCS/32-AI-DESIGN-STUDIO/research/DS-052-wet-areas-sources.md`.
+
+| Rule | Severity | Basis | What it checks |
+|---|---|---|---|
+| `PL-WET-01` | warning | assumption | A bathroom, kitchen or utility that neither shares 600 mm of wall with nor sits within 1,500 mm of another wet room (only when a floor has two or more) |
+| `PL-WET-02` | info | geometric | The walls wet rooms share: the likely service walls |
+| `PL-WET-03` | warning or info | regulation (bathroom, HBC 7.4(4)(i)(b)) or assumption | Multi-level plans only: a wet room over a habitable room below (warning), or stacked over wet rooms (info). Skipped on one-level plans |
+| `PL-KIT-01` | warning | guideline (NKBA G3) | No fitting kitchen layout gives a work triangle with each leg 1,200 to 2,700 mm and at most 7,900 mm in all |
+| `PL-KIT-02` | warning | assumption ("Tatva guide") | The best fitting layout gives under 2,400 mm of usable counter, or no layout fits |
+| `PL-VENT-01` | warning | regulation (HBC 7.4(4)(i)(a), (ii)) | A bathroom with no window or ventilator on an outside wall and no shaft void beside it |
+| `PL-VENT-02` | warning | regulation (HBC 7.4(3)(iv), 7.4(2)(iii)) | A kitchen with no window on an outside wall |
+
+- `wet.ts`: `wetClusters`, `sharedWetWalls`, `wetStackPairs`, the findings, `WET_AREA_RULES` (for DS-046's catalogue) and `isWaterAndAirRule`.
+- `kitchen.ts`: `kitchenLayoutCandidates` (parallel, L, U, island, single wall; four-cornered kitchens only), `workTriangle`, `counterRun`, `arrangeWorkPoints`, `kitchenKindsFitting` (size only, for the generator). Candidates are computed, never stored (D-DS-282).
+- `ventilation.ts`: `hasOutsideWindow`, `hasShaft`, the findings.
+- Generator v2 breaks score ties towards a kitchen that fits better than a single wall (D-DS-286); wet clustering and stacking were already scored.
+- Web: a "Water and air" group in Checks, a "Show wet areas on the plan" switch with a legend in the plan inspector, kitchen layout cards with a canvas preview, and a fixed note on kitchen, bathroom and utility inspectors (D-DS-289).

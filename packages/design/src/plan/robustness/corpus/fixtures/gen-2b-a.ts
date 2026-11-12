@@ -22,6 +22,14 @@ export default fixture({
       bath1: 4_320_000,
       bed2: 16_330_000,
     },
-    findings: ['PL-DOOR-01', 'PL-MEAS-01', 'RM-02', 'RM-04'],
+    findings: [
+      'PL-DOOR-01',
+      'PL-MEAS-01',
+      'RM-02',
+      'RM-04',
+      'PL-VENT-01',
+      'PL-WET-01',
+      'PL-WET-02',
+    ],
   },
 });

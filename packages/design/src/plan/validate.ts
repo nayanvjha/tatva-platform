@@ -7,7 +7,10 @@ import { levelsByElevation, levelStackFindings } from './levels';
 import { defaultLevel, isUnscaledEstimate, levelView, planNorth } from './model';
 import { siteFindings } from './site-checks';
 import { stairFindings, stairLinks } from './stairs';
+import { ventilationFindings } from './ventilation';
 import { voidFindings } from './voids';
+import { kitchenFindings } from './kitchen';
+import { wetClusterFindings, wetStackFindings } from './wet';
 import {
   DOOR_SOURCE,
   DOOR_WIDTH,
@@ -65,6 +68,8 @@ export function validatePlan(plan: PlanScene, analysis?: PlanAnalysis): PlanFind
     for (const level of levelsByElevation(plan))
       extra.push(...voidFindings(plan, level.id, analyses.get(level.id)));
   if (multi) extra.push(...levelStackFindings(plan));
+  // DS-052: wet rooms over the floor below (PL-WET-03); only with more than one level.
+  if (multi) extra.push(...wetStackFindings(plan, analyses));
   // DS-018: site screening (PL-SITE-01 to 06) replaces PL-GEO-05 when a site is set.
   if (plan.site) extra.push(...siteFindings(plan, analyses));
   out.push(
@@ -466,6 +471,13 @@ function validateLevel(
       }
     }
   }
+  // DS-052: water and air (PL-WET-01, PL-WET-02, PL-KIT-01, PL-KIT-02, PL-VENT-01, PL-VENT-02).
+  // Layout guidance only; rooms not closed by walls are skipped.
+  out.push(
+    ...wetClusterFindings(plan, analysis),
+    ...kitchenFindings(plan, analysis),
+    ...ventilationFindings(plan, analysis),
+  );
   return out;
 }
 
