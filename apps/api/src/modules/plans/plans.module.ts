@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { AiModule } from '../ai/ai.module';
 import { PlanAiService } from './plan-ai.service';
+import { PlanAssistantService } from './plan-assistant.service';
 import { PlanBriefService } from './plan-brief.service';
 import { PlansController } from './plans.controller';
 import { PlansService } from './plans.service';
@@ -8,12 +9,13 @@ import { PlansService } from './plans.service';
 /**
  * Plan Studio (PS-1): whole-home plans as versions, checked by `@tatva/design` on the server.
  * DS-042: the Studio AI door (`PlanAiService`) runs through the AI gateway and registry from
- * `AiModule`; every Studio capability is off. DS-044: the brief reader (`PlanBriefService`).
+ * `AiModule`; every Studio capability is off. DS-044: the brief reader (`PlanBriefService`). DS-045:
+ * the plan assistant turn (`PlanAssistantService`).
  */
 @Module({
   imports: [AiModule],
   controllers: [PlansController],
-  providers: [PlansService, PlanAiService, PlanBriefService],
-  exports: [PlanAiService, PlanBriefService],
+  providers: [PlansService, PlanAiService, PlanBriefService, PlanAssistantService],
+  exports: [PlanAiService, PlanBriefService, PlanAssistantService],
 })
 export class PlansModule {}

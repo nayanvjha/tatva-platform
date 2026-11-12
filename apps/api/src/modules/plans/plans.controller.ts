@@ -16,6 +16,8 @@ import {
   CreatePlan,
   GeneratePlanRequest,
   PlanBoqQuery,
+  PlanAssistantTurnRequest,
+  type PlanAssistantTurnResult,
   PlanBriefReadRequest,
   type PlanBriefReadResult,
   SavePlan,
@@ -33,6 +35,7 @@ import { ApiError } from '../../common/errors/api-error';
 import { RateLimit } from '../../common/rate-limit/rate-limit.decorator';
 import { ZodPipe } from '../../common/validation/zod.pipe';
 import { PlanAiService } from './plan-ai.service';
+import { PlanAssistantService } from './plan-assistant.service';
 import { PlanBriefService } from './plan-brief.service';
 import { PlansService } from './plans.service';
 
@@ -73,6 +76,7 @@ export class PlansController {
     private readonly plans: PlansService,
     private readonly planAi: PlanAiService,
     private readonly briefs: PlanBriefService,
+    private readonly assistant: PlanAssistantService,
   ) {}
 
   @Get('status')
@@ -168,6 +172,23 @@ export class PlansController {
     const { csv, filename } = await this.plans.boqCsv(actor, id, query);
     res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
     return csv;
+  }
+
+  /**
+   * DS-045 (D-DS-263; proposal): one plan assistant turn on the member's own stored plan. With
+   * `plan_edit` off (every seed) the fixed reader answers (`reader: 'grammar'`). Returns a previewed
+   * proposal, never a saved plan: it writes no plan or version. 409 when `version` is stale.
+   */
+  @Post(':id/assistant/turn')
+  @Access(WRITE)
+  @RateLimit(AI_WRITE)
+  @HttpCode(200)
+  assistantTurn(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Body(new ZodPipe(PlanAssistantTurnRequest)) body: PlanAssistantTurnRequest,
+  ): Promise<PlanAssistantTurnResult> {
+    return this.assistant.turn(actor, id, body);
   }
 
   @Put(':id')

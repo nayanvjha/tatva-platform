@@ -308,6 +308,7 @@ describe('route coverage', () => {
       'POST /api/v1/me/devices session',
       'POST /api/v1/notifications/read session',
       'POST /api/v1/plans session',
+      'POST /api/v1/plans/:id/assistant/turn session',
       'POST /api/v1/plans/brief/read session',
       'POST /api/v1/plans/generate session',
       'POST /api/v1/pro-documents/:id/new-version session',
