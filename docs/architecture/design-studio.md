@@ -250,6 +250,39 @@ Drawing sheets are made on the server from a saved plan version, as ADR 0007 ask
 
 Sheets are A4 or A3 landscape: a title block, a notes strip with the fixed disclaimers, one plan per level at one standard scale with a scale bar, a north arrow only from `planNorth`, then door, window, furniture and material schedules continued over sheets. The web card in the Export dialog needs the plan saved to the member's account; until web sign-in exists it shows why it cannot be used.
 
+## 2.7m Home requirements (BF-030)
+
+The beginner conversation keeps what the person wants in `HomeRequirements` (`packages/contracts/src/plan-requirements.ts`, `schema: 'home-req-1'`), apart from the plan (`PlanScene` is `.strict()`; BF-080 decides the project file). Each value has an entry in `sources` when the person said it (`said`, with the quote), answered a question (`answered`, with the answer label) or Tatva assumed it (`assumed`). No entry means "Not known yet". Decisions D-BF-0300 to D-BF-0309.
+
+| Field | Values | In `PlanBrief` |
+|---|---|---|
+| `home` | `HomeKind` or null | `home` (base value when null, marked assumed) |
+| `plot` | `{ width_mm, depth_mm }`, 3,000 to 60,000, or null | `plot_width_mm`, `plot_depth_mm`; required, never taken from the base |
+| `plot_area` | `{ value, unit: sq_ft, sq_yd, sq_m or gaj }` or null | Not carried (an area is not yet a size) |
+| `facing` | `Facing` or null | `facing` (stays null when unknown) |
+| `north` | `{ bearing_deg, source: user, drawing or same_as_facing_assumed }` or null | Not carried (BF-191) |
+| `floors` | `{ count: 1 to 3, layout: PlanHomeLayout or null }` or null | `floors`, `kind`; two or three floors without a programme use `defaultFloorProgramme`, marked assumed |
+| `floor_programme`, `stair` | optional, as `PlanBrief` | `floors`, `stair` (lossless round trip) |
+| `bedrooms`, `bathrooms` | 1 to 4 or null | same (base value when null) |
+| `attached_baths` | 0 to 4, at most `bathrooms` and `bedrooms`, or null | Not carried (BF-044) |
+| `kitchen` | `open`, `closed` or null | `kitchen` (base value when null) |
+| `extras`, `priorities` | arrays, at most 6 | same |
+| `parking_cars` | 0, 1, 2 or null | Not carried (BF-044) |
+| `elder_bedroom_ground` | boolean or null | Not carried (BF-044) |
+| `vastu_mode` | `follow`, `practical`, `off`, `unknown` (default) | `vastu` is true for `follow` and `practical` |
+| `vastu_preferences` | optional ids | same |
+| `units` | `PlanDisplayUnits`, default `imperial` (SD-29) | Not carried |
+| `budget` | `BudgetBand`, default `unknown` | `budget` |
+| `wishes` | up to 10 texts of 1 to 200 characters, shown as plain text only | Not carried |
+
+Engine (`packages/design/src/plan/requirements.ts`, pure, never throws):
+- `emptyRequirements()`: every field "Not known yet".
+- `requirementsFromBrief(brief, fromWords, { unquoted })`: quoted fields are `said`; unquoted fields are copied and `assumed` (`assume`, the wizard and round trip) or left unknown (`unknown`, the conversation).
+- `briefFromRequirements(req, base)`: `{ ok: true, brief, assumed }` or `{ ok: false, needs }`; the round trip `briefFromRequirements(requirementsFromBrief(b)).brief` equals `b` (200 fast-check runs).
+- `applyRequirementPatch(req, patch, 'said' | 'answered')`: each field needs its quote; a field that would break the schema is left unchanged and returned in `dropped`.
+
+`InterpretResult` (`requirements`, `commands`, `question`, `answer`, `refusal`, `not_understood`) carries `reader: 'rule' | 'model'` on every branch for the honesty label. No route uses these shapes yet (BF-110).
+
 ## 2.8 Switches
 
 | Switch | Where | Default |
