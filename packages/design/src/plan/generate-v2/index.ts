@@ -10,6 +10,7 @@ import {
   FIT_SHARE,
   ruleCapCannotFit,
 } from '../cannot-fit';
+import { isHardFinding } from '../hard-checks';
 import { SCREENING_NOTE } from '../site';
 import { checkBriefOnSite } from '../site-checks';
 import { allowedFootprint } from '../site-limits';
@@ -239,7 +240,9 @@ function finish(
   const scene = sceneFor(input, frame, name, c.strategy, seed, opened.scene);
   const analysis = analysePlan(scene);
   const findings = validatePlan(scene, analysis);
-  if (findings.some((f) => f.severity === 'error' || f.rule_id === 'PL-GEO-04')) return null;
+  // BF-042: a hard site limit (PL-SITE-01 to 04 as a warning) removes the candidate too.
+  if (findings.some((f) => f.severity === 'error' || f.rule_id === 'PL-GEO-04' || isHardFinding(f)))
+    return null;
   const stats = statsFromPlan(
     scene,
     frame.entranceWorld,

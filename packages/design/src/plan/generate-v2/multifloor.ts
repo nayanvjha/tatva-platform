@@ -7,6 +7,7 @@ import { createBlankPlan, DEFAULT_LEVEL_ID, levelView, planLength, provenance } 
 import { buildableEnvelope, resolveSiteRules, SCREENING_NOTE, siteArea } from '../site';
 import { applyStairCommand } from '../stairs';
 import { type CannotFit, cannotFitWords, ruleCapCannotFit } from '../cannot-fit';
+import { isHardFinding } from '../hard-checks';
 import { allowedFootprint } from '../site-limits';
 import { validatePlan } from '../validate';
 import { type AdjacencyEdge, buildAdjacency } from './adjacency';
@@ -835,6 +836,7 @@ function layoutHome(
     (f) =>
       f.severity === 'error' ||
       f.rule_id === 'PL-GEO-04' ||
+      isHardFinding(f) ||
       (f.basis === 'regulation' && /^PL-STAIR-0[1-5]$/.test(f.rule_id)),
   );
   if (bad.length)
