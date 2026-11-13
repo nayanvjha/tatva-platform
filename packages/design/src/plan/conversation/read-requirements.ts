@@ -69,7 +69,8 @@ const MAX_TEXT = 4_000;
 /** Not a letter, mark or digit (a word edge that also works for Devanagari). */
 const B0 = String.raw`(?<![\p{L}\p{M}\p{N}])`;
 const B1 = String.raw`(?![\p{L}\p{M}\p{N}])`;
-const re = (src: string) => new RegExp(src, 'u');
+/** NFC like the text, so a Devanagari nukta letter matches in either spelling. */
+const re = (src: string) => new RegExp(src.normalize('NFC'), 'u');
 
 const COUNT_WORDS: Record<string, number> = {
   one: 1,
@@ -112,7 +113,7 @@ const PARKING_BARE = re(
 const FLOORS: { re: RegExp; count: 1 | 2 | 3; layout: 'single' | 'g_plus' | 'duplex' }[] = [
   {
     re: re(
-      String.raw`${B0}(?:single[- ]stor(?:e)?y|single floor|one floor|1 floor|one[- ]stor(?:e)?y|ek manzil(?:a)?|एक मंज़िल(?:ा)?|एक मंजिल(?:ा)?)${B1}`,
+      String.raw`${B0}(?:single[- ]stor(?:e)?y|single floor|one floor|1 floor|ek floor|one[- ]stor(?:e)?y|ek manzil(?:a)?|एक मंज़िल(?:ा)?|एक मंजिल(?:ा)?)${B1}`,
     ),
     count: 1,
     layout: 'single',
@@ -124,7 +125,7 @@ const FLOORS: { re: RegExp; count: 1 | 2 | 3; layout: 'single' | 'g_plus' | 'dup
   },
   {
     re: re(
-      String.raw`${B0}(?:two floors|2 floors|double[- ]stor(?:e)?y|two[- ]stor(?:e)?y|2[- ]stor(?:e)?y|do manzil(?:a)?|g ?\+ ?1|ground plus one|ground \+ 1|दो मंज़िल(?:ा)?|दो मंजिल(?:ा)?|दो फ्लोर|जी ?\+ ?1)${B1}`,
+      String.raw`${B0}(?:two floors|2 floors|double[- ]stor(?:e)?y|two[- ]stor(?:e)?y|2[- ]stor(?:e)?y|do manzil(?:a)?|do floor (?:ka|ki|ke|wala|wali)|g ?\+ ?1|ground plus one|ground \+ 1|दो मंज़िल(?:ा)?|दो मंजिल(?:ा)?|दो फ्लोर|जी ?\+ ?1)${B1}`,
     ),
     count: 2,
     layout: 'g_plus',
@@ -144,7 +145,7 @@ const FLOORS_TOO_MANY = re(
 
 // Elders and the ground floor.
 const ELDER = String.raw`(?:parents|elders?|seniors?|senior citizens?|grand ?parents|dadi|nani|dada|nana|maa papa|mummy papa|मम्मी पापा|माता पिता|माँ पापा|बुज़ुर्ग|बुजुर्ग|दादी|नानी)`;
-const GROUND = String.raw`(?:ground floor|neeche|niche|downstairs|(?:cannot|can'?t|can not) climb(?: the)? stairs|ground par|नीचे|ग्राउंड फ्लोर|भूतल)`;
+const GROUND = String.raw`(?:ground floor|neeche|niche|downstairs|(?:cannot|can'?t|can not) climb(?: the)? stairs|ground par|नीचे|ग्राउंड फ्लोर|भूतल|सीढ़ियाँ नहीं चढ़ सकते|सीढ़ी नहीं चढ़ सकते)`;
 const ELDER_RE = re(String.raw`${B0}${ELDER}${B1}`);
 const ELDER_GROUND = [
   re(String.raw`${B0}${ELDER}${B1}[^.!?।]{0,80}?${B0}${GROUND}${B1}`),
