@@ -225,7 +225,7 @@ describe('plan assistant shapes (DS-045)', () => {
   };
 
   it('has a closed tool list with no coordinate key in any argument shape', () => {
-    expect(PlanToolName.options).toHaveLength(13);
+    expect(PlanToolName.options).toHaveLength(15); // BF-070: add_lock, remove_lock
     const keys = keysOf(z.toJSONSchema(PlanToolCall));
     expect(keys.length).toBeGreaterThan(10);
     expect(keys.filter((k) => COORD.test(k))).toEqual([]);
@@ -323,6 +323,58 @@ describe('set_north tool (BF-191, 0.75.0)', () => {
     expect(text).not.toContain('set_north');
     const step = { reply: 'ok', tool_calls: [ok], flags: { injection_suspected: false } };
     expect(PlanEditStep.safeParse(step).success).toBe(true);
+  });
+});
+
+describe('add_lock and remove_lock tools (BF-070, 0.76.0)', () => {
+  const call = (args: unknown) => PlanToolCall.safeParse({ name: 'add_lock', args }).success;
+
+  it('are in the closed list', () => {
+    expect(PlanToolName.options).toContain('add_lock');
+    expect(PlanToolName.options).toContain('remove_lock');
+  });
+
+  it('add_lock takes a room reference, outer_walls or plot, with the quote', () => {
+    for (const what of [
+      { id: 'room3' },
+      { type: 'pooja' },
+      { name: 'Bedroom 2' },
+      { selected: true },
+      { towards: 'front', type: 'bedroom' },
+      'outer_walls',
+      'plot',
+    ])
+      expect(call({ what, quote: 'keep it' }), JSON.stringify(what)).toBe(true);
+    expect(call({ what: { name: 'Bedroom 2' }, size_only: true, quote: 'keep its size' })).toBe(
+      true,
+    );
+  });
+
+  it('add_lock refuses coordinates, a missing quote, unknown kinds and unknown keys', () => {
+    for (const args of [
+      { what: { x: 1, y: 2 }, quote: 'keep' },
+      { what: { position: 'front' }, quote: 'keep' },
+      { what: { type: 'pooja' } },
+      { what: 'garden', quote: 'keep' },
+      { what: { selected: false }, quote: 'keep' },
+      { what: 'plot', quote: 'keep', x_mm: 1 },
+      { what: { type: 'pooja', name: 'Pooja' }, quote: 'keep' },
+    ])
+      expect(call(args), JSON.stringify(args)).toBe(false);
+  });
+
+  it('remove_lock takes a lock id only', () => {
+    const rm = (args: unknown) => PlanToolCall.safeParse({ name: 'remove_lock', args }).success;
+    expect(rm({ lock_id: 'lock-1' })).toBe(true);
+    expect(rm({ lock_id: 'lock-1', quote: 'x' })).toBe(false);
+    expect(rm({ lock_id: 'Lock 1' })).toBe(false);
+    expect(rm({})).toBe(false);
+  });
+
+  it('leaves the stored p2 prompt schema without the lock tools (no seed in BF-070)', () => {
+    const text = JSON.stringify(PLAN_EDIT_STEP_P2_JSON_SCHEMA);
+    expect(text).not.toContain('add_lock');
+    expect(text).not.toContain('remove_lock');
   });
 });
 
