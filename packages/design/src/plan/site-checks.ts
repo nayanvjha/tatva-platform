@@ -4,7 +4,8 @@ import { analysePlan, type PlanAnalysis } from './analyse';
 import { builtUpArea, planFootprint } from './areas';
 import { columnPolygon } from './columns';
 import { wallFaces } from './faces';
-import { briefAreaNeed, checkBrief, generatePlans, type GenerateResult } from './generate';
+import { briefNeedOnSite, type CannotFit, cannotFitForArea, FIT_SHARE } from './cannot-fit';
+import { checkBrief, generatePlans, type GenerateResult } from './generate';
 import { levelHeight } from './levels';
 import { EXTERIOR_WALL_MM, levelView, planLength } from './model';
 import {
@@ -22,6 +23,7 @@ import {
   type SiteLimit,
   YOUR_NUMBERS_SOURCE,
 } from './site';
+import { allowedFootprint } from './site-limits';
 import { SITE_RULES_VERSION } from './site-rules';
 
 /**
@@ -323,7 +325,7 @@ export function outerSizeForEnvelope(rect: EnvelopeRect): EnvelopeRect {
 
 export type BriefOnSiteResult =
   | { ok: true; envelope: SiteEnvelope | null; outer: EnvelopeRect | null }
-  | { ok: false; reason: string; suggestion: string };
+  | { ok: false; reason: string; suggestion: string; cannot_fit?: CannotFit };
 
 /**
  * `checkBrief` against the plot (sub-task 9): the area allowed is the envelope's area, capped by
@@ -351,22 +353,20 @@ export function checkBriefOnSite(
       suggestion: 'Lower the setbacks, or choose a larger plot.',
     };
   const plotArea = siteArea(site);
-  const caps: { area: number; why: string }[] = [
-    { area: env.area_mm2, why: 'the buildable area after setbacks' },
-  ];
-  if (r.ground_coverage_pct)
-    caps.push({
-      area: (r.ground_coverage_pct.value / 100) * plotArea,
-      why: `the ${pct(r.ground_coverage_pct.value)} per cent coverage limit`,
-    });
-  if (r.far) caps.push({ area: r.far.value * plotArea, why: `the FAR limit of ${r.far.value}` });
-  const cap = caps.reduce((a, b) => (b.area < a.area ? b : a));
-  const xs = env.polygon.map((p) => p.x);
-  const ys = env.polygon.map((p) => p.y);
-  const longSide = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
-  const need = briefAreaNeed(brief, longSide);
-  if (need > cap.area * 0.95) {
-    const plotNeed = Math.ceil((plotArea * need) / (cap.area * 0.95) / 1_000_000);
+  // BF-042: the cap is `allowedFootprint` on one floor (the same min of envelope, coverage and FAR).
+  const fp = allowedFootprint(site, r, 1);
+  const cap = {
+    area: fp.allowed_mm2,
+    why:
+      fp.limiting === 'coverage'
+        ? `the ${pct(fp.coverage!.value)} per cent coverage limit`
+        : fp.limiting === 'far'
+          ? `the FAR limit of ${fp.far!.value}`
+          : 'the buildable area after setbacks',
+  };
+  const need = briefNeedOnSite(brief, env);
+  if (need > cap.area * FIT_SHARE) {
+    const plotNeed = Math.ceil((plotArea * need) / (cap.area * FIT_SHARE) / 1_000_000);
     return {
       ok: false,
       reason: `These rooms need at least about ${fmtM2(need)} at their minimum sizes, and this plot allows about ${fmtM2(cap.area)} on one floor (${cap.why}). ${SCREENING_NOTE}`,
@@ -374,6 +374,7 @@ export function checkBriefOnSite(
         brief.bedrooms > 1
           ? `Remove a bedroom, or choose a plot of at least about ${plotNeed.toLocaleString('en-IN')} m².`
           : `Choose a plot of at least about ${plotNeed.toLocaleString('en-IN')} m².`,
+      cannot_fit: cannotFitForArea(brief, site, r, 1, need),
     };
   }
   return {
@@ -419,7 +420,8 @@ export function generatePlansOnSite(
   onStage?: Parameters<typeof generatePlans>[1],
 ): GenerateResult {
   const check = checkBriefOnSite(brief, site);
-  if (!check.ok) return check;
+  // v1 keeps its words-only refusal (its CannotFit arrives with BF-043).
+  if (!check.ok) return { ok: false, reason: check.reason, suggestion: check.suggestion };
   if (!check.outer)
     return {
       ok: false,
