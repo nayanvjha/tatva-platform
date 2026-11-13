@@ -10,6 +10,7 @@ import {
   PlanPriority,
   PlanStairChoice,
   PLAN_MAX_FLOORS,
+  VastuRuleId,
 } from './plan';
 import { PLAN_EDIT_MAX_TOOL_CALLS, PlanBriefField, PlanBriefQuote, PlanToolCall } from './plan-ai';
 import { RoomType } from './portfolio';
@@ -139,10 +140,8 @@ const requirementValues = {
   parking_cars: z.literal([0, 1, 2]).nullable(),
   elder_bedroom_ground: z.boolean().nullable(),
   vastu_mode: VastuMode,
-  vastu_preferences: z
-    .array(z.string().regex(/^PL-VASTU-\d{2}$/))
-    .max(20)
-    .optional(),
+  /** BF-191 (0.75.0): `PL-VASTU-nn` and the Vastu engine v2 `VR-` ids. */
+  vastu_preferences: z.array(VastuRuleId).max(20).optional(),
   /** Default `imperial` (feet and inches, SD-29 recommendation A, D-BF-0302). */
   units: PlanDisplayUnits,
   /** The existing five bands; default `unknown` (D-BF-0303). */

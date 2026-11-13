@@ -202,6 +202,18 @@ describe('HomeRequirements', () => {
   });
 });
 
+describe('vastu_preferences ids (BF-191, 0.75.0)', () => {
+  it('takes the old PL-VASTU ids and the VR ids, and refuses other strings', () => {
+    const base = HomeRequirements.parse(full);
+    for (const ids of [['PL-VASTU-01'], ['VR-ROOM-05', 'VR-ENT-01'], []])
+      expect(HomeRequirements.safeParse({ ...base, vastu_preferences: ids }).success).toBe(true);
+    for (const bad of ['kitchen', 'VR-ROOM', 'VR-FOO-01'])
+      expect(HomeRequirements.safeParse({ ...base, vastu_preferences: [bad] }).success, bad).toBe(
+        false,
+      );
+  });
+});
+
 describe('RequirementPatch', () => {
   it('takes any value field with its quotes', () => {
     expect(

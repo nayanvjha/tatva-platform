@@ -234,6 +234,8 @@ export const PlanToolName = z.enum([
   'set_wall_height',
   'set_finish',
   'set_facing',
+  /** BF-191 (0.75.0): true north from a number or a side the person stated (D-BF-1918). */
+  'set_north',
 ]);
 export type PlanToolName = z.infer<typeof PlanToolName>;
 
@@ -319,6 +321,16 @@ export const PlanToolCall = z.discriminatedUnion('name', [
       .regex(/^[a-z][a-z0-9-]*$/),
   }),
   tool('set_facing', { facing: Facing, quote: PlanToolQuote }),
+  /**
+   * BF-191: true north, clockwise from the top of the sheet, 0 to under 360 degrees, with the
+   * person's words that state the number or the side ("north is to the left of the drawing").
+   * `site_verified` is never set by a tool call; only `user` or `drawing`.
+   */
+  tool('set_north', {
+    bearing_deg: z.number().min(0).lt(360),
+    source: z.enum(['user', 'drawing']),
+    quote: PlanToolQuote,
+  }),
 ]);
 export type PlanToolCall = z.infer<typeof PlanToolCall>;
 
@@ -602,6 +614,23 @@ export const PLAN_BRIEF_DRAFT_JSON_SCHEMA = z.toJSONSchema(PlanBriefDraftOutput)
 /** DS-044: the `p2` row's schema (seed 035; a test keeps them equal). */
 export const PLAN_BRIEF_DRAFT_P2_JSON_SCHEMA = z.toJSONSchema(PlanBriefDraft);
 export const PLAN_EDIT_STEP_JSON_SCHEMA = z.toJSONSchema(PlanEditStepOutput);
-/** DS-045: the `plan_edit` `p2` row's schema (seed 037; a test keeps them equal). */
-export const PLAN_EDIT_STEP_P2_JSON_SCHEMA = z.toJSONSchema(PlanEditStep);
+/**
+ * DS-045: the `plan_edit` `p2` row's schema (seed 037; a test keeps them equal). BF-191: the stored
+ * row lists the DS-045 twelve tools; `set_north` is accepted by `PlanToolCall` but is offered to a
+ * model only by a later prompt row (BF-191 adds no seed), so this schema leaves it out.
+ */
+const PlanEditStepP2 = PlanEditStep.extend({
+  tool_calls: z
+    .array(
+      z.discriminatedUnion(
+        'name',
+        PlanToolCall.options.filter((o) => o.shape.name.value !== 'set_north') as unknown as [
+          (typeof PlanToolCall.options)[number],
+          ...(typeof PlanToolCall.options)[number][],
+        ],
+      ),
+    )
+    .max(PLAN_EDIT_MAX_TOOL_CALLS),
+});
+export const PLAN_EDIT_STEP_P2_JSON_SCHEMA = z.toJSONSchema(PlanEditStepP2);
 export const PLAN_EXPLANATION_JSON_SCHEMA = z.toJSONSchema(PlanExplanationOutput);
