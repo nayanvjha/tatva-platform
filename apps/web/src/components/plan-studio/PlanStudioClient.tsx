@@ -21,13 +21,18 @@ export function PlanStudio({
   fixture = null,
   generatorV2 = false,
   simple = false,
+  openPlanId = null,
 }: {
   fixture?: PlanFixtureId | null;
   /** DS-019: generator v2 as the wizard's default engine. */
   generatorV2?: boolean;
   /** BF-011: `PLAN_STUDIO_SIMPLE=on`, read on the server. */
   simple?: boolean;
+  /** BF-012: a saved plan to open at once (`?open=`, from the examples page). */
+  openPlanId?: string | null;
 }) {
   if (fixture) return <FixtureStudio fixture={fixture} />;
-  return <PlanStudioApp generatorV2={generatorV2} simpleAvailable={simple} />;
+  return (
+    <PlanStudioApp generatorV2={generatorV2} simpleAvailable={simple} openPlanId={openPlanId} />
+  );
 }

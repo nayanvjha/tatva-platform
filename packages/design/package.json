@@ -20,7 +20,8 @@
     "bench:recognition": "tsc -p tsconfig.build.json && node scripts/recognition-benchmark.mjs run && prettier --write benchmark/reports",
     "bench:recognition:generate": "tsc -p tsconfig.build.json && node scripts/recognition-benchmark.mjs generate && prettier --write benchmark/recognition-v0",
     "bench:plan": "tsc -p tsconfig.build.json && node scripts/plan-benchmark.mjs && prettier --write benchmark/reports/plan-v2.*",
-    "bench:plan:multifloor": "tsc -p tsconfig.build.json && node scripts/plan-benchmark-multifloor.mjs && prettier --write benchmark/reports/plan-v2-multifloor.*"
+    "bench:plan:multifloor": "tsc -p tsconfig.build.json && node scripts/plan-benchmark-multifloor.mjs && prettier --write benchmark/reports/plan-v2-multifloor.*",
+    "bench:plan:regression": "tsc -p tsconfig.build.json && node scripts/plan-regression.mjs && prettier --write benchmark/reports/plan-regression.*"
   },
   "dependencies": {
     "@tatva/contracts": "workspace:*"

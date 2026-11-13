@@ -250,11 +250,14 @@ export function BriefWizard({
   onDone,
   onCancel,
   defaultEngine = 'v1',
+  initialText,
 }: {
   onDone: (scene: PlanScene) => void;
   onCancel: () => void;
   /** DS-019: the default layout engine (`PLAN_GENERATOR_V2=on` mirrors the API setting). */
   defaultEngine?: 'v1' | 'v2';
+  /** BF-012 (D-BF-0120): the home screen's words, the Describe step's starting text. */
+  initialText?: string;
 }) {
   const [step, setStep] = useState(0);
   const [brief, setBrief] = useState<PlanBrief>(DEFAULT_BRIEF);
@@ -430,7 +433,7 @@ export function BriefWizard({
       {name === 'Describe' ? (
         <>
           <h3 className={styles.h3}>Describe your home</h3>
-          <DescribeStep brief={brief} onBrief={fromDescribe} />
+          <DescribeStep brief={brief} onBrief={fromDescribe} initialText={initialText} />
         </>
       ) : null}
 
