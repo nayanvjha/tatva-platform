@@ -56,3 +56,30 @@ export function writeRoomSizes(planId: string, prefs: RoomSizePrefs): void {
     /* storage blocked: the choice lasts for this visit only */
   }
 }
+
+/**
+ * BF-011 (D-BF-0110, D-BF-0115): Simple or Advanced editing, a device setting. It is read and
+ * written only here, held in `PlanStudioApp` and passed down as a prop; it is never kept in
+ * `Editor` state and never stored in a plan, a draft or a plan file.
+ */
+export const PLAN_MODE_KEY = 'tatva.plans.mode.v1';
+export type PlanMode = 'simple' | 'advanced';
+
+/** The saved mode; anything other than "advanced" (missing, blocked, damaged) reads as Simple. */
+export function readMode(): PlanMode {
+  try {
+    if (typeof window === 'undefined') return 'simple';
+    return window.localStorage.getItem(PLAN_MODE_KEY) === 'advanced' ? 'advanced' : 'simple';
+  } catch {
+    return 'simple';
+  }
+}
+
+export function writeMode(mode: PlanMode): void {
+  try {
+    if (typeof window === 'undefined') return;
+    window.localStorage.setItem(PLAN_MODE_KEY, mode === 'advanced' ? 'advanced' : 'simple');
+  } catch {
+    /* storage blocked or full: the mode lasts for this visit only */
+  }
+}

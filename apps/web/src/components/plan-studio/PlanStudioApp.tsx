@@ -14,6 +14,7 @@ import { BriefWizard, PlanThumb } from './BriefWizard';
 import { Editor } from './Editor';
 import { download, safeFileName } from './format';
 import { Modal } from './Modal';
+import { type PlanMode, readMode, writeMode } from './prefs';
 import {
   deletePlan,
   listPlans,
@@ -34,9 +35,30 @@ type Screen =
   { kind: 'home' } | { kind: 'editor'; id: string; scene: PlanScene; underlayUrl: string | null };
 type Start = null | 'choose' | 'generate' | 'upload' | 'blank' | 'import';
 
-/** DS-019: `generatorV2` makes generator v2 the wizard's default (`PLAN_GENERATOR_V2=on`). */
-export default function PlanStudioApp({ generatorV2 = false }: { generatorV2?: boolean }) {
+/**
+ * DS-019: `generatorV2` makes generator v2 the wizard's default (`PLAN_GENERATOR_V2=on`).
+ * BF-011: `simpleAvailable` (`PLAN_STUDIO_SIMPLE=on`) offers Simple and Advanced editing.
+ */
+export default function PlanStudioApp({
+  generatorV2 = false,
+  simpleAvailable = false,
+}: {
+  generatorV2?: boolean;
+  simpleAvailable?: boolean;
+}) {
   const [screen, setScreen] = useState<Screen>({ kind: 'home' });
+  // BF-011 (D-BF-0115): the one place the mode lives. It is read before the first render, so the
+  // editor never flashes the other mode, and it is passed down as a prop. With the switch off it
+  // is always Advanced (the PS-1 editor) and no mode control renders.
+  const [savedMode, setSavedMode] = useState<PlanMode>(() =>
+    simpleAvailable ? readMode() : 'advanced',
+  );
+  const mode: PlanMode = simpleAvailable ? savedMode : 'advanced';
+  const changeMode = (next: PlanMode) => {
+    if (!simpleAvailable) return;
+    writeMode(next);
+    setSavedMode(next);
+  };
   const [plans, setPlans] = useState<StoredPlanMeta[]>(() => listPlans());
   const [start, setStart] = useState<Start>(null);
   const [canSave] = useState(() => storageAvailable());
@@ -55,6 +77,9 @@ export default function PlanStudioApp({ generatorV2 = false }: { generatorV2?: b
         planId={screen.id}
         initial={screen.scene}
         underlayUrl={screen.underlayUrl}
+        simpleAvailable={simpleAvailable}
+        mode={mode}
+        onModeChange={changeMode}
         onExit={() => {
           setPlans(listPlans());
           setScreen({ kind: 'home' });

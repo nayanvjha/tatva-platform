@@ -87,6 +87,7 @@ import { Modal } from './Modal';
 import { measureText, measureTotal } from './canvas/ActiveLayer';
 import type { Pt } from './canvas/hit';
 import {
+  type PlanMode,
   readFlag,
   readRoomSizes,
   type RoomSizePrefs,
@@ -151,11 +152,19 @@ export function Editor({
   initial,
   underlayUrl,
   onExit,
+  simpleAvailable = false,
+  mode = 'advanced',
+  onModeChange,
 }: {
   planId: string;
   initial: PlanScene;
   underlayUrl: string | null;
   onExit: () => void;
+  /** BF-011: the server switch `PLAN_STUDIO_SIMPLE=on`. Off: the PS-1 editor, unchanged. */
+  simpleAvailable?: boolean;
+  /** BF-011 (D-BF-0115): held by `PlanStudioApp`; the editor keeps no mode of its own. */
+  mode?: PlanMode;
+  onModeChange?: (mode: PlanMode) => void;
 }) {
   const [history, setHistory] = useState(() => startPlanHistory(initial));
   // DS-015: `doc` is the whole plan (saved, undone, exported as a file); `plan` is the active
