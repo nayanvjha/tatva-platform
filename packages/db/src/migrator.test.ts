@@ -144,7 +144,8 @@ describe('seeds', () => {
     // `features.project_record` (seed 032; its three `limits.rate` keys merge into an existing key);
     // and DS-019's `features.plan_generator_v2` (seed 033); DS-042's seed 034 merges into existing
     // `ai.*` keys and adds none; and DS-063's `features.plan_sheets` (seed 036).
-    expect(settingsCount?.n).toBe(80);
+    // EC-003 adds `features.flags` (seed 039).
+    expect(settingsCount?.n).toBe(81);
     expect(noticeCount?.n).toBe(3);
     const [categories] = await temp.sql<{ active: number; total: number }[]>`
       SELECT count(*) FILTER (WHERE status = 'active')::int AS active, count(*)::int AS total FROM categories`;
