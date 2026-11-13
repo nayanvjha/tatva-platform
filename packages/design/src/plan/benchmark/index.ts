@@ -14,9 +14,21 @@ import {
 import { generatePlansOnSite } from '../site-checks';
 import { validatePlan } from '../validate';
 import { PLAN_FIXTURE_LABEL, PLAN_FIXTURE_SET, type PlanFixture, planFixtures } from './fixtures';
+import {
+  emptySiteTally,
+  limitCell,
+  SITE_RULE_WORDS,
+  type SiteFindingCounts,
+  type SiteLimitsUsed,
+  siteLimitsUsed,
+  sumSiteTallies,
+  tallySiteFindings,
+} from './site-limits';
 
 export * from './fixtures';
 export * from './multifloor';
+export * from './site-baseline';
+export * from './site-limits';
 
 /**
  * The plan generator benchmark (DS-019 sub-task 15): runs v1 (where it can run: no site, or a
@@ -43,6 +55,12 @@ export interface EngineFixtureResult {
   area_error_mean_pct: number | null;
   area_error_max_pct: number | null;
   room_minimum_warnings: number;
+  /** BF-040: returned variants with at least one finding of each site rule (warnings only). */
+  site_findings: SiteFindingCounts;
+  /** BF-040: returned variants with any of PL-SITE-01 to PL-SITE-04. */
+  variants_with_site_limit: number;
+  /** BF-040: variants where a site check was skipped because two rules could apply (info). */
+  site_ambiguous: number;
   /** Least pairwise distance between the returned variants (null with fewer than two). */
   min_distance: number | null;
   scores: number[];
@@ -56,6 +74,8 @@ export interface PlanFixtureResult {
   description: string;
   shape: PlanFixture['shape'];
   expect_refusal: boolean;
+  /** BF-040: the plot area and limits used (null with no site), worked out from the site. */
+  site_limits: SiteLimitsUsed | null;
   v1: EngineFixtureResult;
   v2: EngineFixtureResult;
 }
@@ -70,6 +90,10 @@ export interface EngineSummary {
   area_error_mean_pct: number | null;
   area_error_max_pct: number | null;
   room_minimum_warnings_per_variant: number | null;
+  /** BF-040: variants with any site limit finding, and per rule. */
+  variants_with_site_limit: number;
+  site_findings: SiteFindingCounts;
+  site_ambiguous: number;
   min_distance: number | null;
   refusals_as_expected_share: number | null;
   runtime_median_ms: number | null;
@@ -193,6 +217,7 @@ function measure(
       area_error_mean_pct: null,
       area_error_max_pct: null,
       room_minimum_warnings: 0,
+      ...emptySiteTally(),
       min_distance: null,
       scores: [],
       runtime_ms: null,
@@ -208,6 +233,7 @@ function measure(
   let shouldMet = 0;
   let shouldOf = 0;
   let rm = 0;
+  const site = emptySiteTally();
   const errs: number[] = [];
   const maxes: number[] = [];
   const scores: number[] = [];
@@ -217,6 +243,7 @@ function measure(
     if (!findings.some((x) => x.severity === 'error')) valid++;
     if (!findings.some((x) => x.rule_id === 'PL-GEO-04')) reachable++;
     rm += findings.filter((x) => RM.has(x.rule_id)).length;
+    tallySiteFindings(site, findings);
     const stats = statsFromPlan(scene, run.entrance);
     const s = scoreLayout(p, adj, stats);
     mustMet += s.metrics.must_met;
@@ -250,6 +277,7 @@ function measure(
     area_error_mean_pct: errs.length ? round1(errs.reduce((a, b) => a + b, 0) / errs.length) : null,
     area_error_max_pct: maxes.length ? round1(Math.max(...maxes)) : null,
     room_minimum_warnings: rm,
+    ...site,
     min_distance: minD === null ? null : Math.round(minD * 1000) / 1000,
     scores,
     runtime_ms: runtime === null ? null : Math.round(runtime * 10) / 10,
@@ -291,6 +319,7 @@ export function summarisePlanEngine(rows: EngineFixtureResult[]): EngineSummary 
     room_minimum_warnings_per_variant: variants
       ? round1(sum('room_minimum_warnings') / variants)
       : null,
+    ...sumSiteTallies(withV),
     min_distance: dists.length ? Math.min(...dists) : null,
     refusals_as_expected_share: share(ran.filter((r) => r.refusal_as_expected).length, ran.length),
     runtime_median_ms: quantile(times, 0.5),
@@ -328,6 +357,7 @@ export function runPlanBenchmark(opts: PlanBenchmarkOptions = {}): PlanBenchmark
       description: f.description,
       shape: f.shape,
       expect_refusal: f.expect_refusal,
+      site_limits: f.site ? siteLimitsUsed(f.site) : null,
       v1: measure(f, r1, r1b, r1 ? t1 : null),
       v2: measure(f, r2, r2b, t2),
     };
@@ -462,6 +492,7 @@ export function planBenchmarkMarkdown(r: PlanBenchmarkReport): string {
     '- **Runtime:** time for one brief (all variants) in Node, median and 95th percentile over the briefs. Machine-specific; a busy laptop is slower.',
     '- **Determinism:** the share of briefs where two runs gave byte-identical output.',
     '',
+    ...planSiteSection(r),
     '## Per fixture',
     '',
     '| Fixture | Shape | v1 variants | v1 should | v1 area error | v2 variants | v2 should | v2 area error | v2 scores | v2 ms |',
@@ -475,6 +506,41 @@ export function planBenchmarkMarkdown(r: PlanBenchmarkReport): string {
     '',
   ];
   return lines.join('\n');
+}
+
+/** BF-040: the "Plot limits (site findings)" section of the report. */
+function planSiteSection(r: PlanBenchmarkReport): string[] {
+  const s = r.summary;
+  const onSite = r.results.filter((x) => x.site_limits);
+  const tot = (e: EngineSummary) =>
+    `${e.variants_with_site_limit} of ${e.variants} (PL-SITE-01 ${e.site_findings.site01}, PL-SITE-02 ${e.site_findings.site02}, PL-SITE-03 ${e.site_findings.site03}, PL-SITE-04 ${e.site_findings.site04}; checks skipped ${e.site_ambiguous})`;
+  const vcell = (e: EngineFixtureResult) =>
+    e.ran ? (e.refused ? 'refused' : String(e.variants)) : 'cannot run';
+  const n = (e: EngineFixtureResult, k: keyof SiteFindingCounts) =>
+    e.ran && !e.refused ? String(e.site_findings[k]) : '-';
+  const m = (e: EngineFixtureResult, v: number) => (e.ran && !e.refused ? String(v) : '-');
+  return [
+    '## Plot limits (site findings)',
+    '',
+    `Counted by BF-040 for every returned layout on the ${onSite.length} fixtures with a plot, from the same plan checks as the validity column.`,
+    '',
+    ...SITE_RULE_WORDS,
+    '',
+    '| Engine | Layouts with a plot limit finding |',
+    '|---|---|',
+    `| v1 (all it ran) | ${tot(s.v1)} |`,
+    `| v2 (all) | ${tot(s.v2)} |`,
+    `| v1 (comparable) | ${tot(s.v1_comparable)} |`,
+    `| v2 (comparable) | ${tot(s.v2_comparable)} |`,
+    '',
+    '| Fixture | Shape | Plot area (m²) | Coverage limit used | FAR limit used | v1 variants | v1 with a limit | v2 variants | v2 PL-SITE-01 | v2 PL-SITE-02 | v2 PL-SITE-03 | v2 PL-SITE-04 | v2 with a limit | v2 checks skipped |',
+    '|---|---|---|---|---|---|---|---|---|---|---|---|---|---|',
+    ...onSite.map((x) => {
+      const l = x.site_limits!;
+      return `| ${x.fixture_id} | ${x.shape} | ${l.plot_area_m2} | ${limitCell(l.coverage_pct, '%')} | ${limitCell(l.far)} | ${vcell(x.v1)} | ${m(x.v1, x.v1.variants_with_site_limit)} | ${vcell(x.v2)} | ${n(x.v2, 'site01')} | ${n(x.v2, 'site02')} | ${n(x.v2, 'site03')} | ${n(x.v2, 'site04')} | ${m(x.v2, x.v2.variants_with_site_limit)} | ${m(x.v2, x.v2.site_ambiguous)} |`;
+    }),
+    '',
+  ];
 }
 
 export const planBenchmarkHash = (r: PlanBenchmarkReport) =>

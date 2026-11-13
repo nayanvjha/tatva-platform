@@ -197,8 +197,9 @@ Every area line in the Quantities tab carries its definition; a line that cannot
 - **Distinct variants.** Two variants count as distinct when at least 0.2 of the room pairs that touch in either do not touch in the other (D-DS-160). With fewer distinct valid layouts, fewer are returned with a plain reason in `problems`; never near-copies.
 - **Determinism.** No `Math.random`, no `Date`, no module state (a test reads the sources). The seed is an FNV-1a hash of the canonical JSON of the input with extras, priorities and road order sorted; mulberry32 is written in `rng.ts`. Iteration counts are fixed. The caller may pass a clock check (`overTime`); the API stops at 5 s with "This took too long; try fewer rooms or a simpler plot."
 - **Benchmark.** `packages/design/src/plan/benchmark/`: 42 synthetic briefs (a regression set, not a measure of homeowner satisfaction) across 1 to 4 bedrooms, rectangle, L-shaped, splayed and corner plots, every facing, Vastu on and off, every extra and priority, and four refusals. `pnpm --filter @tatva/design bench:plan` writes `benchmark/reports/plan-v2.json` and `.md`. `benchmark.test.ts` asserts the hard targets per fixture (validity, reachability, `must`, refusals, determinism); `should` adjacency, area error and runtime are reported (D-DS-159). Timings: `pnpm --filter @tatva/design test:perf` (on demand).
+- **Plot limit counts (BF-040).** Each fixture result in both benchmarks carries `site_findings` (`site01` to `site04`: returned layouts with at least one PL-SITE-01 to PL-SITE-04 warning), `variants_with_site_limit` (layouts with any of the four) and `site_ambiguous` (layouts where a check was skipped because two rules could apply, an `info` finding, counted apart). They come from the same `validatePlan` call as validity, so the generators run no extra time and every output hash is unchanged. Fixture results also carry `site_limits` (plot area, coverage and FAR limit used, worked out with `siteArea` and `resolveSiteRules`; null means "Not checked"). The reports have a "Plot limits (site findings)" section. `benchmark/site-baseline.ts` holds `SITE_LIMIT_BASELINE`, a per-fixture ceiling that `site-findings.test.ts` asserts; BF-042 lowers it to 0 (D-BF-0400 to D-BF-0402).
 - **Where it runs.** In the browser (the wizard) and the API. No Web Worker yet: measured in Node, a 4BHK on a rectangle runs at a p95 of 217 ms (10 runs), under the 300 ms threshold; the browser time is a Playwright step not yet run (D-DS-164).
-- **Not yet.** A solver (DS-020), furniture (DS-036), kitchen and wet-area detail (DS-052). v2 fills the whole buildable envelope, so on a plot whose coverage or FAR limit is below the envelope area the layout gets PL-SITE-02 or 03 warnings (21 of 52 benchmark site variants).
+- **Not yet.** A solver (DS-020), furniture (DS-036), kitchen and wet-area detail (DS-052). v2 fills the whole buildable envelope, so on a plot whose coverage or FAR limit is below the envelope area the layout gets PL-SITE-02 warnings: 21 of 52 benchmark site variants, measured by BF-040 on 14 Nov 2026 (s05, s06, l02, l04, t02, t04 and c04, 3 each; one t04 variant also has PL-SITE-01).
 
 ## 2.7i Multi-floor generation (DS-021, part of generator v2)
 
@@ -283,6 +284,47 @@ Engine (`packages/design/src/plan/requirements.ts`, pure, never throws):
 
 `InterpretResult` (`requirements`, `commands`, `question`, `answer`, `refusal`, `not_understood`) carries `reader: 'rule' | 'model'` on every branch for the honesty label. No route uses these shapes yet (BF-110).
 
+## 2.7n Simple and Advanced modes (BF-011)
+
+The server switch `PLAN_STUDIO_SIMPLE=on` (read in `apps/web/src/app/site/studio/plan/page.tsx`, off unless set) offers two editing modes. With it off the editor is the PS-1 editor, unchanged, and no mode control renders.
+
+- **The mode** is a device setting, `'simple'` or `'advanced'`, under `tatva.plans.mode.v1` in browser storage. It is read and written only through `readMode` and `writeMode` in `PS/prefs.ts` (default and any unknown value: Simple; blocked storage: the visit only). `PlanStudioApp` holds it and passes `mode` and `onModeChange` to `Editor` as props; `Editor` keeps no mode state, and the mode is never stored in a plan, a draft or a plan file (D-BF-0115).
+- **Simple** shows Plans, the plan name, the status badge, the saved status, Undo and Redo (with words), a 2D and 3D switch, Export, "Advanced editing", the floor bar for multi-floor plans, and the canvas (select, pan, zoom) with "Read my plan as a list" (the `PlanOutline` in a dialog) and Zoom in, Zoom out and Fit to screen. It hides, without removing, the left panel and its tabs (Assistant included), the inspector, the drawing toolbar, Isometric, Walk, the units switch, Shortcuts, Render, Share and the two drawer toggles. Single-key tool shortcuts are off. Sizes start from `simpleUnits` (`PS/units-display.ts`: feet and inches unless the plan is metric, SD-29's recommendation); canvas labels move to the helper in BF-060.
+- **Advanced** is the PS-1 editor with one control added: "Back to simple view", first in the top bar's right group.
+- Switching says "Advanced editing is on" or "Simple view is on" politely and keeps focus on the switch. Decisions D-BF-0110 to D-BF-0116. Tests: `PS/mode.test.tsx`, `PS/units-display.test.ts`, `apps/web/e2e/plan-modes.spec.ts` (projects `plan-modes` and `plan-modes-phone`, with `PLAN_STUDIO_E2E=on PLAN_STUDIO_SIMPLE_E2E=on`).
+
+## 2.7o Beginner reader and question planner (BF-031)
+
+The beginner conversation reads a sentence with `readRequirementsByGrammar(text, base?)` and asks what is still missing with `planQuestions(requirements, { asked, notSure, pending })`, both in `packages/design/src/plan/conversation/` and exported from `@tatva/design`. Both are rule-based (no model); the screen labels the reader "Understood by Tatva's rule-based reader (not AI)". Decisions D-BF-0310 to D-BF-0319.
+
+**Reader.** It runs `readBriefByGrammar` (unchanged; the API brief route still uses it), maps the result with `requirementsFromBrief(..., { unquoted: 'unknown' })` so no `DEFAULT_BRIEF` value is passed off as an answer, then reads the beginner fields. Every value is kept only when its quote is in the person's words (`isQuoteOf`), and everything goes through `applyRequirementPatch`.
+
+| Field | Read from (examples) | Not read |
+|---|---|---|
+| `parking_cars` | "parking for 2 cars", "two car parking", "2 gaadi", "दो गाड़ी की पार्किंग"; "no parking", "parking nahi chahiye" (0) | a bare "parking" or "garage": no count, listed in `pending`; 3 or more cars: dropped and asked |
+| `floors` | "single storey", "ek floor" (1); "two floors", "G+1", "do manzil", "दो मंज़िला" (2); "duplex" (2, duplex); "G+2", "three floors" (3) | "ground floor" in a room or elder phrase; G+3 and more; two different counts |
+| `elder_bedroom_ground` | an elder word ("parents", "dadi", "मम्मी पापा") and "ground floor", "neeche", "downstairs", "cannot climb stairs" in the same sentence | elders alone (they set only the `elders` priority) |
+| `attached_baths` | "2 attached bathrooms", "दो अटैच्ड बाथरूम" | no count written: listed in `pending` |
+| `plot_area` | "1200 sq ft", "1,200 square feet", "150 sq yards", "100 sq m", "200 gaj", "२०० गज" | never turned into `plot`; gaj never converted |
+| `vastu_mode` | follow: "as per vastu", "strictly", "100% vastu", "vastu ke hisaab se", a bare "vastu"; practical: "if possible", "thoda vastu"; off: "no vastu", "vastu nahi chahiye" | |
+| `units` | feet words: imperial; metre words: metric; both: both | yards and gaj set no unit |
+| `facing` | Latin forms through `parseBrief` ("east face", "purab mukhi"); Devanagari with "मुखी" here | |
+| `wishes` | any sentence nothing above read, in the person's words, plain text, at most 10 | |
+
+When the home kind is not said, it is `independent_house`, marked assumed, with the line "Tatva assumed a house on its own plot, you can change this". An apartment is never assumed.
+
+**Questions.** One at a time, in this order, skipping a field already asked, marked "I'm not sure", or said or answered:
+
+1. Plot, when null (blocking). Plain, from a stated area (width and depth pairs whose product is exactly the area, at most four), or gaj (no options, asks for feet or metres).
+2. Floors, when not stated and the home is not an apartment.
+3. Bedrooms, when not stated or dropped as out of range.
+4. Parking, only when the person said "parking" with no count.
+5. Facing, only when Vastu is follow or practical, or a wish mentions sun, light or direction.
+
+Never asked here: budget, kitchen, bathrooms, home kind, Vastu mode (BF-193 owns the Vastu question). Strings are in the BF-010 copy deck under `question.*`; picture keys are `plot-<w>x<d>` (`-m` for metres), `floors-1` to `floors-3`, `bedrooms-1` to `bedrooms-4`, `parking-0` to `parking-2`, `compass-n`, `-e`, `-s`, `-w`.
+
+**Eval.** `apps/api/test/ai/eval/plan-brief-v3.json` is v2 plus 63 beginner cases with `expected_requirements`; `apps/api/test/ai/plan-eval/beginner-reader.test.ts` requires zero invented numbers and records accuracy per language.
+
 ## 2.8 Switches
 
 | Switch | Where | Default |
@@ -292,6 +334,7 @@ Engine (`packages/design/src/plan/requirements.ts`, pure, never throws):
 | `features.plan_generator_v2` setting | `PlansService.generate` (engine when none is asked for); seed 033 | off (v1) |
 | `features.plan_sheets` setting | `PlanExportsService` (sheets routes) and the J-39 sweep age; seed 036 | off |
 | `PLAN_GENERATOR_V2=on` environment variable | `apps/web/src/app/site/studio/plan/page.tsx` (the wizard's default engine; mirrors the setting, the web has no member sign-in) | off (v1) |
+| `PLAN_STUDIO_SIMPLE=on` environment variable | `apps/web/src/app/site/studio/plan/page.tsx` (offers Simple and Advanced editing, BF-011; the mode itself is a device setting) | off (PS-1 editor) |
 
 ## 2.9 Route map
 

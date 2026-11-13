@@ -10,6 +10,16 @@ import { provenance } from '../model';
 import { makeSite, nationalRuleSet, rectSite } from '../site';
 import { validatePlan } from '../validate';
 import { PLAN_FIXTURE_LABEL } from './fixtures';
+import {
+  emptySiteTally,
+  limitCell,
+  SITE_RULE_WORDS,
+  type SiteFindingCounts,
+  type SiteLimitsUsed,
+  siteLimitsUsed,
+  sumSiteTallies,
+  tallySiteFindings,
+} from './site-limits';
 
 /**
  * The multi-floor benchmark (DS-021 sub-task 15): synthetic two- and three-floor briefs added to
@@ -350,6 +360,14 @@ export interface MultiFloorResult {
   void_linked: number;
   exterior_stacked: number;
   wet_stacking: (number | null)[];
+  /** BF-040: homes with at least one finding of each site rule (warnings only). */
+  site_findings: SiteFindingCounts;
+  /** BF-040: homes with any of PL-SITE-01 to PL-SITE-04. */
+  variants_with_site_limit: number;
+  /** BF-040: homes where a site check was skipped because two rules could apply (info). */
+  site_ambiguous: number;
+  /** BF-040: the plot area and limits used (null with no site), worked out from the site. */
+  site_limits: SiteLimitsUsed | null;
   scores: number[];
   /** True when every returned home has its own stair position (null with fewer than two). */
   distinct_cores: boolean | null;
@@ -369,6 +387,10 @@ export interface MultiFloorSummary {
   exterior_stacked_share: number | null;
   wet_stacking_mean: number | null;
   wet_stacking_min: number | null;
+  /** BF-040: homes with any site limit finding, and per rule. */
+  variants_with_site_limit: number;
+  site_findings: SiteFindingCounts;
+  site_ambiguous: number;
   refusals_as_expected_share: number | null;
   determinism_share: number | null;
   runtime_median_ms: number | null;
@@ -411,6 +433,8 @@ function measure(
     void_linked: 0,
     exterior_stacked: 0,
     wet_stacking: [],
+    ...emptySiteTally(),
+    site_limits: fx.site ? siteLimitsUsed(fx.site) : null,
     scores: [],
     distinct_cores: null,
     problems: res.problems,
@@ -427,6 +451,7 @@ function measure(
     if (!fs.some((x) => x.basis === 'regulation' && /^PL-STAIR-0[1-5]$/.test(x.rule_id)))
       out.stair_valid++;
     if (!fs.some((x) => x.rule_id === 'PL-VOID-01')) out.void_linked++;
+    tallySiteFindings(out, fs);
     if (v.metrics.exterior_walls_stacked) out.exterior_stacked++;
     out.wet_stacking.push(v.metrics.wet_stacking_ratio);
     out.scores.push(v.score);
@@ -467,6 +492,7 @@ export function summariseMultiFloor(rows: MultiFloorResult[]): MultiFloorSummary
       ? Math.round((wet.reduce((a, c) => a + c, 0) / wet.length) * 1000) / 1000
       : null,
     wet_stacking_min: wet.length ? Math.min(...wet) : null,
+    ...sumSiteTallies(withV),
     refusals_as_expected_share: share(
       rows.filter((r) => r.refusal_as_expected).length,
       rows.length,
@@ -596,6 +622,7 @@ export function multiFloorMarkdown(r: MultiFloorReport): string {
     '- **Determinism:** two runs gave byte-identical output.',
     '- **Runtime:** time for one brief (all homes) in Node. Machine-specific.',
     '',
+    ...mfSiteSection(r),
     '## Per fixture',
     '',
     '| Fixture | Floors | Homes | Valid | Stair valid | Void linked | Walls stacked | Wet stacking | Scores | ms |',
@@ -617,6 +644,31 @@ export function multiFloorMarkdown(r: MultiFloorReport): string {
     '',
   ];
   return lines.join('\n');
+}
+
+/** BF-040: the "Plot limits (site findings)" section of the multi-floor report. */
+function mfSiteSection(r: MultiFloorReport): string[] {
+  const s = r.summary;
+  const onSite = r.results.filter((x) => x.site_limits);
+  const n = (x: MultiFloorResult, v: number) => (x.refused ? '-' : String(v));
+  return [
+    '## Plot limits (site findings)',
+    '',
+    `Counted by BF-040 for every returned home on the ${onSite.length} fixtures with a plot, on every level, from the same plan checks as the validity row.`,
+    '',
+    ...SITE_RULE_WORDS,
+    '',
+    `Homes with a plot limit finding: ${s.variants_with_site_limit} of ${s.variants} (PL-SITE-01 ${s.site_findings.site01}, PL-SITE-02 ${s.site_findings.site02}, PL-SITE-03 ${s.site_findings.site03}, PL-SITE-04 ${s.site_findings.site04}; checks skipped ${s.site_ambiguous}).`,
+    '',
+    '| Fixture | Floors | Plot area (m²) | Coverage limit used | FAR limit used | Homes | PL-SITE-01 | PL-SITE-02 | PL-SITE-03 | PL-SITE-04 | With a limit | Checks skipped |',
+    '|---|---|---|---|---|---|---|---|---|---|---|---|',
+    ...onSite.map((x) => {
+      const l = x.site_limits!;
+      const f = x.site_findings;
+      return `| ${x.fixture_id} | ${x.floors} | ${l.plot_area_m2} | ${limitCell(l.coverage_pct, '%')} | ${limitCell(l.far)} | ${x.refused ? 'refused' : x.variants} | ${n(x, f.site01)} | ${n(x, f.site02)} | ${n(x, f.site03)} | ${n(x, f.site04)} | ${n(x, x.variants_with_site_limit)} | ${n(x, x.site_ambiguous)} |`;
+    }),
+    '',
+  ];
 }
 
 export const multiFloorHash = (r: MultiFloorReport) =>

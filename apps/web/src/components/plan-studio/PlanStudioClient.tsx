@@ -20,11 +20,14 @@ const FixtureStudio = dynamic(() => import('./FixtureStudio'), { ssr: false });
 export function PlanStudio({
   fixture = null,
   generatorV2 = false,
+  simple = false,
 }: {
   fixture?: PlanFixtureId | null;
   /** DS-019: generator v2 as the wizard's default engine. */
   generatorV2?: boolean;
+  /** BF-011: `PLAN_STUDIO_SIMPLE=on`, read on the server. */
+  simple?: boolean;
 }) {
   if (fixture) return <FixtureStudio fixture={fixture} />;
-  return <PlanStudioApp generatorV2={generatorV2} />;
+  return <PlanStudioApp generatorV2={generatorV2} simpleAvailable={simple} />;
 }

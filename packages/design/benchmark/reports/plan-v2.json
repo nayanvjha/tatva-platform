@@ -1,7 +1,7 @@
 {
   "fixture_set": "plan-v2",
   "label": "synthetic briefs: a regression set, not a measure of homeowner satisfaction",
-  "run_date": "2026-11-08",
+  "run_date": "2026-11-14",
   "runtime_note": "Runtimes are machine-specific: measured in Node on the laptop that ran the script.",
   "results": [
     {
@@ -9,6 +9,7 @@
       "description": "1BHK, 7.5 m by 9 m, facing unknown",
       "shape": "none",
       "expect_refusal": false,
+      "site_limits": null,
       "v1": {
         "ran": true,
         "refused": false,
@@ -24,9 +25,17 @@
         "area_error_mean_pct": 22.6,
         "area_error_max_pct": 49.3,
         "room_minimum_warnings": 6,
+        "site_findings": {
+          "site01": 0,
+          "site02": 0,
+          "site03": 0,
+          "site04": 0
+        },
+        "variants_with_site_limit": 0,
+        "site_ambiguous": 0,
         "min_distance": 0,
         "scores": [55, 77, 68],
-        "runtime_ms": 2.4,
+        "runtime_ms": 8.5,
         "output_hash": "45c8e916",
         "deterministic": true
       },
@@ -45,9 +54,17 @@
         "area_error_mean_pct": 12.4,
         "area_error_max_pct": 45.9,
         "room_minimum_warnings": 7,
+        "site_findings": {
+          "site01": 0,
+          "site02": 0,
+          "site03": 0,
+          "site04": 0
+        },
+        "variants_with_site_limit": 0,
+        "site_ambiguous": 0,
         "min_distance": 0.455,
         "scores": [85, 77, 91],
-        "runtime_ms": 83.3,
+        "runtime_ms": 289.7,
         "output_hash": "d10840b5",
         "deterministic": true
       }
@@ -57,6 +74,7 @@
       "description": "1BHK open kitchen with balcony, east facing",
       "shape": "none",
       "expect_refusal": false,
+      "site_limits": null,
       "v1": {
         "ran": true,
         "refused": false,
@@ -72,9 +90,17 @@
         "area_error_mean_pct": 22.2,
         "area_error_max_pct": 45.2,
         "room_minimum_warnings": 5,
+        "site_findings": {
+          "site01": 0,
+          "site02": 0,
+          "site03": 0,
+          "site04": 0
+        },
+        "variants_with_site_limit": 0,
+        "site_ambiguous": 0,
         "min_distance": 0,
         "scores": [58, 72, 67],
-        "runtime_ms": 2.3,
+        "runtime_ms": 38,
         "output_hash": "278fb46e",
         "deterministic": true
       },
@@ -93,9 +119,17 @@
         "area_error_mean_pct": 18.7,
         "area_error_max_pct": 66.2,
         "room_minimum_warnings": 6,
+        "site_findings": {
+          "site01": 0,
+          "site02": 0,
+          "site03": 0,
+          "site04": 0
+        },
+        "variants_with_site_limit": 0,
+        "site_ambiguous": 0,
         "min_distance": 0.533,
         "scores": [84, 72, 86],
-        "runtime_ms": 92.9,
+        "runtime_ms": 607.8,
         "output_hash": "59cddb7",
         "deterministic": true
       }
@@ -105,6 +139,7 @@
       "description": "2BHK, 9 m by 12 m, the wizard default",
       "shape": "none",
       "expect_refusal": false,
+      "site_limits": null,
       "v1": {
         "ran": true,
         "refused": false,
@@ -120,9 +155,17 @@
         "area_error_mean_pct": 16.2,
         "area_error_max_pct": 106.5,
         "room_minimum_warnings": 4,
+        "site_findings": {
+          "site01": 0,
+          "site02": 0,
+          "site03": 0,
+          "site04": 0
+        },
+        "variants_with_site_limit": 0,
+        "site_ambiguous": 0,
         "min_distance": 0.083,
         "scores": [68, 88, 60],
-        "runtime_ms": 3.7,
+        "runtime_ms": 8.6,
         "output_hash": "67f32379",
         "deterministic": true
       },
@@ -141,9 +184,17 @@
         "area_error_mean_pct": 9.5,
         "area_error_max_pct": 38.8,
         "room_minimum_warnings": 4,
+        "site_findings": {
+          "site01": 0,
+          "site02": 0,
+          "site03": 0,
+          "site04": 0
+        },
+        "variants_with_site_limit": 0,
+        "site_ambiguous": 0,
         "min_distance": 0.4,
         "scores": [89, 86, 86],
-        "runtime_ms": 96,
+        "runtime_ms": 309.3,
         "output_hash": "5a5089a5",
         "deterministic": true
       }
@@ -153,6 +204,7 @@
       "description": "2BHK, north facing, Vastu on, pooja",
       "shape": "none",
       "expect_refusal": false,
+      "site_limits": null,
       "v1": {
         "ran": true,
         "refused": false,
@@ -168,9 +220,17 @@
         "area_error_mean_pct": 30.6,
         "area_error_max_pct": 203.7,
         "room_minimum_warnings": 5,
+        "site_findings": {
+          "site01": 0,
+          "site02": 0,
+          "site03": 0,
+          "site04": 0
+        },
+        "variants_with_site_limit": 0,
+        "site_ambiguous": 0,
         "min_distance": 0.067,
         "scores": [70, 82, 64],
-        "runtime_ms": 3.8,
+        "runtime_ms": 16.6,
         "output_hash": "bec6e043",
         "deterministic": true
       },
@@ -189,9 +249,17 @@
         "area_error_mean_pct": 11.1,
         "area_error_max_pct": 42.8,
         "room_minimum_warnings": 5,
+        "site_findings": {
+          "site01": 0,
+          "site02": 0,
+          "site03": 0,
+          "site04": 0
+        },
+        "variants_with_site_limit": 0,
+        "site_ambiguous": 0,
         "min_distance": 0.444,
         "scores": [90, 83, 87],
-        "runtime_ms": 173.6,
+        "runtime_ms": 474.9,
         "output_hash": "d742cda0",
         "deterministic": true
       }
@@ -201,6 +269,7 @@
       "description": "2BHK with elders at home and utility",
       "shape": "none",
       "expect_refusal": false,
+      "site_limits": null,
       "v1": {
         "ran": true,
         "refused": false,
@@ -216,9 +285,17 @@
         "area_error_mean_pct": 23.5,
         "area_error_max_pct": 116.3,
         "room_minimum_warnings": 4,
+        "site_findings": {
+          "site01": 0,
+          "site02": 0,
+          "site03": 0,
+          "site04": 0
+        },
+        "variants_with_site_limit": 0,
+        "site_ambiguous": 0,
         "min_distance": 0.067,
         "scores": [69, 90, 65],
-        "runtime_ms": 4.2,
+        "runtime_ms": 29.4,
         "output_hash": "132a6831",
         "deterministic": true
       },
@@ -237,9 +314,17 @@
         "area_error_mean_pct": 11.1,
         "area_error_max_pct": 43.7,
         "room_minimum_warnings": 4,
+        "site_findings": {
+          "site01": 0,
+          "site02": 0,
+          "site03": 0,
+          "site04": 0
+        },
+        "variants_with_site_limit": 0,
+        "site_ambiguous": 0,
         "min_distance": 0.412,
         "scores": [92, 89, 86],
-        "runtime_ms": 99.9,
+        "runtime_ms": 905.8,
         "output_hash": "6e77dc0e",
         "deterministic": true
       }
@@ -249,6 +334,7 @@
       "description": "2BHK on a wide shallow plot, south facing",
       "shape": "none",
       "expect_refusal": false,
+      "site_limits": null,
       "v1": {
         "ran": true,
         "refused": false,
@@ -264,9 +350,17 @@
         "area_error_mean_pct": 17.3,
         "area_error_max_pct": 108.9,
         "room_minimum_warnings": 1,
+        "site_findings": {
+          "site01": 0,
+          "site02": 0,
+          "site03": 0,
+          "site04": 0
+        },
+        "variants_with_site_limit": 0,
+        "site_ambiguous": 0,
         "min_distance": 0.083,
         "scores": [58, 89, 68],
-        "runtime_ms": 2.2,
+        "runtime_ms": 10.5,
         "output_hash": "7f19874c",
         "deterministic": true
       },
@@ -285,9 +379,17 @@
         "area_error_mean_pct": 13,
         "area_error_max_pct": 63.4,
         "room_minimum_warnings": 2,
+        "site_findings": {
+          "site01": 0,
+          "site02": 0,
+          "site03": 0,
+          "site04": 0
+        },
+        "variants_with_site_limit": 0,
+        "site_ambiguous": 0,
         "min_distance": 0.438,
         "scores": [81, 88, 87],
-        "runtime_ms": 71.8,
+        "runtime_ms": 384.5,
         "output_hash": "9e877d35",
         "deterministic": true
       }
@@ -297,6 +399,7 @@
       "description": "2BHK on a narrow deep plot, west facing",
       "shape": "none",
       "expect_refusal": false,
+      "site_limits": null,
       "v1": {
         "ran": true,
         "refused": false,
@@ -312,9 +415,17 @@
         "area_error_mean_pct": 20.3,
         "area_error_max_pct": 59.6,
         "room_minimum_warnings": 4,
+        "site_findings": {
+          "site01": 0,
+          "site02": 0,
+          "site03": 0,
+          "site04": 0
+        },
+        "variants_with_site_limit": 0,
+        "site_ambiguous": 0,
         "min_distance": 0.563,
         "scores": [68, 77],
-        "runtime_ms": 1.6,
+        "runtime_ms": 9.9,
         "output_hash": "639b179f",
         "deterministic": true
       },
@@ -333,9 +444,17 @@
         "area_error_mean_pct": 17.1,
         "area_error_max_pct": 51.1,
         "room_minimum_warnings": 7,
+        "site_findings": {
+          "site01": 0,
+          "site02": 0,
+          "site03": 0,
+          "site04": 0
+        },
+        "variants_with_site_limit": 0,
+        "site_ambiguous": 0,
         "min_distance": 0.333,
         "scores": [89, 77, 86],
-        "runtime_ms": 81.4,
+        "runtime_ms": 490.6,
         "output_hash": "f99acd9f",
         "deterministic": true
       }
@@ -345,6 +464,7 @@
       "description": "3BHK, 10 m by 14 m, pooja and utility",
       "shape": "none",
       "expect_refusal": false,
+      "site_limits": null,
       "v1": {
         "ran": true,
         "refused": false,
@@ -360,9 +480,17 @@
         "area_error_mean_pct": 16.7,
         "area_error_max_pct": 84.4,
         "room_minimum_warnings": 5,
+        "site_findings": {
+          "site01": 0,
+          "site02": 0,
+          "site03": 0,
+          "site04": 0
+        },
+        "variants_with_site_limit": 0,
+        "site_ambiguous": 0,
         "min_distance": 0.05,
         "scores": [77, 81, 76],
-        "runtime_ms": 3.3,
+        "runtime_ms": 9.4,
         "output_hash": "48390b5b",
         "deterministic": true
       },
@@ -381,9 +509,17 @@
         "area_error_mean_pct": 14.6,
         "area_error_max_pct": 72.5,
         "room_minimum_warnings": 4,
+        "site_findings": {
+          "site01": 0,
+          "site02": 0,
+          "site03": 0,
+          "site04": 0
+        },
+        "variants_with_site_limit": 0,
+        "site_ambiguous": 0,
         "min_distance": 0.409,
         "scores": [90, 82, 90],
-        "runtime_ms": 101.9,
+        "runtime_ms": 351,
         "output_hash": "aad995e9",
         "deterministic": true
       }
@@ -393,6 +529,7 @@
       "description": "3BHK, east facing, Vastu on, children, 3 baths",
       "shape": "none",
       "expect_refusal": false,
+      "site_limits": null,
       "v1": {
         "ran": true,
         "refused": false,
@@ -408,9 +545,17 @@
         "area_error_mean_pct": 33.8,
         "area_error_max_pct": 194.3,
         "room_minimum_warnings": 3,
+        "site_findings": {
+          "site01": 0,
+          "site02": 0,
+          "site03": 0,
+          "site04": 0
+        },
+        "variants_with_site_limit": 0,
+        "site_ambiguous": 0,
         "min_distance": 0,
         "scores": [67, 73, 66],
-        "runtime_ms": 4,
+        "runtime_ms": 40.1,
         "output_hash": "2f1d392f",
         "deterministic": true
       },
@@ -429,9 +574,17 @@
         "area_error_mean_pct": 19.3,
         "area_error_max_pct": 65,
         "room_minimum_warnings": 5,
+        "site_findings": {
+          "site01": 0,
+          "site02": 0,
+          "site03": 0,
+          "site04": 0
+        },
+        "variants_with_site_limit": 0,
+        "site_ambiguous": 0,
         "min_distance": 0.577,
         "scores": [83, 73, 89],
-        "runtime_ms": 120.8,
+        "runtime_ms": 800.7,
         "output_hash": "34b5a9f9",
         "deterministic": true
       }
@@ -441,6 +594,7 @@
       "description": "3BHK with study, work from home and storage",
       "shape": "none",
       "expect_refusal": false,
+      "site_limits": null,
       "v1": {
         "ran": true,
         "refused": false,
@@ -456,9 +610,17 @@
         "area_error_mean_pct": 18.7,
         "area_error_max_pct": 107.8,
         "room_minimum_warnings": 3,
+        "site_findings": {
+          "site01": 0,
+          "site02": 0,
+          "site03": 0,
+          "site04": 0
+        },
+        "variants_with_site_limit": 0,
+        "site_ambiguous": 0,
         "min_distance": 0,
         "scores": [63, 84, 64],
-        "runtime_ms": 3.4,
+        "runtime_ms": 88.3,
         "output_hash": "27de82a3",
         "deterministic": true
       },
@@ -477,9 +639,17 @@
         "area_error_mean_pct": 10.4,
         "area_error_max_pct": 49.9,
         "room_minimum_warnings": 3,
+        "site_findings": {
+          "site01": 0,
+          "site02": 0,
+          "site03": 0,
+          "site04": 0
+        },
+        "variants_with_site_limit": 0,
+        "site_ambiguous": 0,
         "min_distance": 0.391,
         "scores": [86, 84, 90],
-        "runtime_ms": 140.1,
+        "runtime_ms": 765.1,
         "output_hash": "1c7222e5",
         "deterministic": true
       }
@@ -489,6 +659,7 @@
       "description": "3BHK with bigger living and bedrooms, foyer, south facing",
       "shape": "none",
       "expect_refusal": false,
+      "site_limits": null,
       "v1": {
         "ran": true,
         "refused": false,
@@ -504,9 +675,17 @@
         "area_error_mean_pct": 19.8,
         "area_error_max_pct": 127.2,
         "room_minimum_warnings": 4,
+        "site_findings": {
+          "site01": 0,
+          "site02": 0,
+          "site03": 0,
+          "site04": 0
+        },
+        "variants_with_site_limit": 0,
+        "site_ambiguous": 0,
         "min_distance": 0,
         "scores": [66, 78, 66],
-        "runtime_ms": 5.9,
+        "runtime_ms": 18.8,
         "output_hash": "e182674e",
         "deterministic": true
       },
@@ -525,9 +704,17 @@
         "area_error_mean_pct": 19.9,
         "area_error_max_pct": 53.4,
         "room_minimum_warnings": 4,
+        "site_findings": {
+          "site01": 0,
+          "site02": 0,
+          "site03": 0,
+          "site04": 0
+        },
+        "variants_with_site_limit": 0,
+        "site_ambiguous": 0,
         "min_distance": 0.462,
         "scores": [81, 75, 79],
-        "runtime_ms": 160.6,
+        "runtime_ms": 1190.2,
         "output_hash": "2919054",
         "deterministic": true
       }
@@ -537,6 +724,7 @@
       "description": "3BHK open kitchen, west facing, Vastu on",
       "shape": "none",
       "expect_refusal": false,
+      "site_limits": null,
       "v1": {
         "ran": true,
         "refused": false,
@@ -552,9 +740,17 @@
         "area_error_mean_pct": 15.2,
         "area_error_max_pct": 66.6,
         "room_minimum_warnings": 1,
+        "site_findings": {
+          "site01": 0,
+          "site02": 0,
+          "site03": 0,
+          "site04": 0
+        },
+        "variants_with_site_limit": 0,
+        "site_ambiguous": 0,
         "min_distance": 0,
         "scores": [77, 85, 77],
-        "runtime_ms": 3,
+        "runtime_ms": 17.5,
         "output_hash": "baab77d2",
         "deterministic": true
       },
@@ -573,9 +769,17 @@
         "area_error_mean_pct": 13.6,
         "area_error_max_pct": 55.8,
         "room_minimum_warnings": 2,
+        "site_findings": {
+          "site01": 0,
+          "site02": 0,
+          "site03": 0,
+          "site04": 0
+        },
+        "variants_with_site_limit": 0,
+        "site_ambiguous": 0,
         "min_distance": 0.458,
         "scores": [92, 82, 90],
-        "runtime_ms": 137.2,
+        "runtime_ms": 1440.1,
         "output_hash": "3bf63695",
         "deterministic": true
       }
@@ -585,6 +789,7 @@
       "description": "4BHK, 4 baths, foyer, study, store and balcony",
       "shape": "none",
       "expect_refusal": false,
+      "site_limits": null,
       "v1": {
         "ran": true,
         "refused": false,
@@ -600,9 +805,17 @@
         "area_error_mean_pct": 27.5,
         "area_error_max_pct": 147.2,
         "room_minimum_warnings": 15,
+        "site_findings": {
+          "site01": 0,
+          "site02": 0,
+          "site03": 0,
+          "site04": 0
+        },
+        "variants_with_site_limit": 0,
+        "site_ambiguous": 0,
         "min_distance": 0.034,
         "scores": [59, 67, 66],
-        "runtime_ms": 4.9,
+        "runtime_ms": 51.8,
         "output_hash": "e2a4ae27",
         "deterministic": true
       },
@@ -621,9 +834,17 @@
         "area_error_mean_pct": 24.4,
         "area_error_max_pct": 99.4,
         "room_minimum_warnings": 10,
+        "site_findings": {
+          "site01": 0,
+          "site02": 0,
+          "site03": 0,
+          "site04": 0
+        },
+        "variants_with_site_limit": 0,
+        "site_ambiguous": 0,
         "min_distance": 0.553,
         "scores": [77, 64, 82],
-        "runtime_ms": 196.4,
+        "runtime_ms": 2990.9,
         "output_hash": "bb36193e",
         "deterministic": true
       }
@@ -633,6 +854,7 @@
       "description": "4BHK, 3 baths, elders and children, north facing",
       "shape": "none",
       "expect_refusal": false,
+      "site_limits": null,
       "v1": {
         "ran": true,
         "refused": false,
@@ -648,9 +870,17 @@
         "area_error_mean_pct": 20.9,
         "area_error_max_pct": 84.4,
         "room_minimum_warnings": 3,
+        "site_findings": {
+          "site01": 0,
+          "site02": 0,
+          "site03": 0,
+          "site04": 0
+        },
+        "variants_with_site_limit": 0,
+        "site_ambiguous": 0,
         "min_distance": 0,
         "scores": [72, 78, 73],
-        "runtime_ms": 4.2,
+        "runtime_ms": 97.4,
         "output_hash": "7da15ab7",
         "deterministic": true
       },
@@ -669,9 +899,17 @@
         "area_error_mean_pct": 22,
         "area_error_max_pct": 93.9,
         "room_minimum_warnings": 6,
+        "site_findings": {
+          "site01": 0,
+          "site02": 0,
+          "site03": 0,
+          "site04": 0
+        },
+        "variants_with_site_limit": 0,
+        "site_ambiguous": 0,
         "min_distance": 0.393,
         "scores": [83, 75, 85],
-        "runtime_ms": 160.7,
+        "runtime_ms": 2012.9,
         "output_hash": "60cf9d3c",
         "deterministic": true
       }
@@ -681,6 +919,7 @@
       "description": "4BHK, south facing, Vastu on, every extra",
       "shape": "none",
       "expect_refusal": false,
+      "site_limits": null,
       "v1": {
         "ran": true,
         "refused": false,
@@ -696,9 +935,17 @@
         "area_error_mean_pct": 26.2,
         "area_error_max_pct": 80.3,
         "room_minimum_warnings": 5,
+        "site_findings": {
+          "site01": 0,
+          "site02": 0,
+          "site03": 0,
+          "site04": 0
+        },
+        "variants_with_site_limit": 0,
+        "site_ambiguous": 0,
         "min_distance": 0.029,
         "scores": [67, 71, 70],
-        "runtime_ms": 4.9,
+        "runtime_ms": 19.8,
         "output_hash": "254a4a02",
         "deterministic": true
       },
@@ -717,9 +964,17 @@
         "area_error_mean_pct": 22.3,
         "area_error_max_pct": 68.5,
         "room_minimum_warnings": 9,
+        "site_findings": {
+          "site01": 0,
+          "site02": 0,
+          "site03": 0,
+          "site04": 0
+        },
+        "variants_with_site_limit": 0,
+        "site_ambiguous": 0,
         "min_distance": 0.565,
         "scores": [74, 69, 77],
-        "runtime_ms": 226.7,
+        "runtime_ms": 1049.6,
         "output_hash": "397bef8a",
         "deterministic": true
       }
@@ -729,6 +984,7 @@
       "description": "4BHK with every priority, east facing",
       "shape": "none",
       "expect_refusal": false,
+      "site_limits": null,
       "v1": {
         "ran": true,
         "refused": false,
@@ -744,9 +1000,17 @@
         "area_error_mean_pct": 28.3,
         "area_error_max_pct": 107.7,
         "room_minimum_warnings": 7,
+        "site_findings": {
+          "site01": 0,
+          "site02": 0,
+          "site03": 0,
+          "site04": 0
+        },
+        "variants_with_site_limit": 0,
+        "site_ambiguous": 0,
         "min_distance": 0,
         "scores": [58, 68, 61],
-        "runtime_ms": 2.8,
+        "runtime_ms": 11.3,
         "output_hash": "ebb5ebd4",
         "deterministic": true
       },
@@ -765,9 +1029,17 @@
         "area_error_mean_pct": 25.5,
         "area_error_max_pct": 72.3,
         "room_minimum_warnings": 9,
+        "site_findings": {
+          "site01": 0,
+          "site02": 0,
+          "site03": 0,
+          "site04": 0
+        },
+        "variants_with_site_limit": 0,
+        "site_ambiguous": 0,
         "min_distance": 0.429,
         "scores": [71, 68, 83],
-        "runtime_ms": 137.3,
+        "runtime_ms": 605.9,
         "output_hash": "ba313fe0",
         "deterministic": true
       }
@@ -777,6 +1049,7 @@
       "description": "1BHK, south facing, Vastu on, pooja and store",
       "shape": "none",
       "expect_refusal": false,
+      "site_limits": null,
       "v1": {
         "ran": true,
         "refused": false,
@@ -792,9 +1065,17 @@
         "area_error_mean_pct": 12.6,
         "area_error_max_pct": 42.6,
         "room_minimum_warnings": 5,
+        "site_findings": {
+          "site01": 0,
+          "site02": 0,
+          "site03": 0,
+          "site04": 0
+        },
+        "variants_with_site_limit": 0,
+        "site_ambiguous": 0,
         "min_distance": 0,
         "scores": [73, 77, 79],
-        "runtime_ms": 1.9,
+        "runtime_ms": 10.4,
         "output_hash": "141e1a4b",
         "deterministic": true
       },
@@ -813,9 +1094,17 @@
         "area_error_mean_pct": 12.2,
         "area_error_max_pct": 42.3,
         "room_minimum_warnings": 5,
+        "site_findings": {
+          "site01": 0,
+          "site02": 0,
+          "site03": 0,
+          "site04": 0
+        },
+        "variants_with_site_limit": 0,
+        "site_ambiguous": 0,
         "min_distance": 0.438,
         "scores": [87, 75, 92],
-        "runtime_ms": 61.7,
+        "runtime_ms": 218.3,
         "output_hash": "14f90b56",
         "deterministic": true
       }
@@ -825,6 +1114,7 @@
       "description": "2BHK with foyer and store, large living, west facing",
       "shape": "none",
       "expect_refusal": false,
+      "site_limits": null,
       "v1": {
         "ran": true,
         "refused": false,
@@ -840,9 +1130,17 @@
         "area_error_mean_pct": 22.8,
         "area_error_max_pct": 113.6,
         "room_minimum_warnings": 4,
+        "site_findings": {
+          "site01": 0,
+          "site02": 0,
+          "site03": 0,
+          "site04": 0
+        },
+        "variants_with_site_limit": 0,
+        "site_ambiguous": 0,
         "min_distance": 0,
         "scores": [65, 81, 62],
-        "runtime_ms": 2.5,
+        "runtime_ms": 5.9,
         "output_hash": "764ba90c",
         "deterministic": true
       },
@@ -861,9 +1159,17 @@
         "area_error_mean_pct": 14.9,
         "area_error_max_pct": 51.6,
         "room_minimum_warnings": 5,
+        "site_findings": {
+          "site01": 0,
+          "site02": 0,
+          "site03": 0,
+          "site04": 0
+        },
+        "variants_with_site_limit": 0,
+        "site_ambiguous": 0,
         "min_distance": 0.4,
         "scores": [87, 82, 83],
-        "runtime_ms": 86.8,
+        "runtime_ms": 548,
         "output_hash": "566edca2",
         "deterministic": true
       }
@@ -873,6 +1179,7 @@
       "description": "3BHK, north facing, children, balcony, utility",
       "shape": "none",
       "expect_refusal": false,
+      "site_limits": null,
       "v1": {
         "ran": true,
         "refused": false,
@@ -888,9 +1195,17 @@
         "area_error_mean_pct": 21.9,
         "area_error_max_pct": 147.5,
         "room_minimum_warnings": 5,
+        "site_findings": {
+          "site01": 0,
+          "site02": 0,
+          "site03": 0,
+          "site04": 0
+        },
+        "variants_with_site_limit": 0,
+        "site_ambiguous": 0,
         "min_distance": 0,
         "scores": [70, 86, 70],
-        "runtime_ms": 2.5,
+        "runtime_ms": 6.7,
         "output_hash": "29a98d89",
         "deterministic": true
       },
@@ -909,9 +1224,17 @@
         "area_error_mean_pct": 13,
         "area_error_max_pct": 64.3,
         "room_minimum_warnings": 5,
+        "site_findings": {
+          "site01": 0,
+          "site02": 0,
+          "site03": 0,
+          "site04": 0
+        },
+        "variants_with_site_limit": 0,
+        "site_ambiguous": 0,
         "min_distance": 0.577,
         "scores": [89, 84, 90],
-        "runtime_ms": 106.1,
+        "runtime_ms": 663.6,
         "output_hash": "f7377403",
         "deterministic": true
       }
@@ -921,6 +1244,7 @@
       "description": "2BHK independent house, study, work from home",
       "shape": "none",
       "expect_refusal": false,
+      "site_limits": null,
       "v1": {
         "ran": true,
         "refused": false,
@@ -936,9 +1260,17 @@
         "area_error_mean_pct": 16.5,
         "area_error_max_pct": 112.8,
         "room_minimum_warnings": 4,
+        "site_findings": {
+          "site01": 0,
+          "site02": 0,
+          "site03": 0,
+          "site04": 0
+        },
+        "variants_with_site_limit": 0,
+        "site_ambiguous": 0,
         "min_distance": 0.071,
         "scores": [67, 83, 61],
-        "runtime_ms": 2.1,
+        "runtime_ms": 8.1,
         "output_hash": "383b427d",
         "deterministic": true
       },
@@ -957,9 +1289,17 @@
         "area_error_mean_pct": 11,
         "area_error_max_pct": 43.8,
         "room_minimum_warnings": 4,
+        "site_findings": {
+          "site01": 0,
+          "site02": 0,
+          "site03": 0,
+          "site04": 0
+        },
+        "variants_with_site_limit": 0,
+        "site_ambiguous": 0,
         "min_distance": 0.421,
         "scores": [87, 83, 88],
-        "runtime_ms": 79.1,
+        "runtime_ms": 291,
         "output_hash": "6fb3ad6a",
         "deterministic": true
       }
@@ -969,6 +1309,12 @@
       "description": "2BHK on a 12 m by 18 m plot, road at the top",
       "shape": "rectangle",
       "expect_refusal": false,
+      "site_limits": {
+        "plot_area_m2": 216,
+        "coverage_pct": 65,
+        "far": 1.8,
+        "rule_set": "National guidance: Model Building Bye-Laws 2016"
+      },
       "v1": {
         "ran": true,
         "refused": false,
@@ -984,9 +1330,17 @@
         "area_error_mean_pct": 17,
         "area_error_max_pct": 89.6,
         "room_minimum_warnings": 2,
+        "site_findings": {
+          "site01": 0,
+          "site02": 0,
+          "site03": 0,
+          "site04": 0
+        },
+        "variants_with_site_limit": 0,
+        "site_ambiguous": 0,
         "min_distance": 0.083,
         "scores": [67, 87, 61],
-        "runtime_ms": 2.2,
+        "runtime_ms": 8.9,
         "output_hash": "c618aab9",
         "deterministic": true
       },
@@ -1005,9 +1359,17 @@
         "area_error_mean_pct": 11.5,
         "area_error_max_pct": 51.1,
         "room_minimum_warnings": 1,
+        "site_findings": {
+          "site01": 0,
+          "site02": 0,
+          "site03": 0,
+          "site04": 0
+        },
+        "variants_with_site_limit": 0,
+        "site_ambiguous": 0,
         "min_distance": 0.4,
         "scores": [88, 86, 86],
-        "runtime_ms": 76.9,
+        "runtime_ms": 259.5,
         "output_hash": "2d98511c",
         "deterministic": true
       }
@@ -1017,6 +1379,12 @@
       "description": "3BHK on a 15 m by 16 m plot, road on the right, east facing",
       "shape": "rectangle",
       "expect_refusal": false,
+      "site_limits": {
+        "plot_area_m2": 240,
+        "coverage_pct": 65,
+        "far": 1.8,
+        "rule_set": "National guidance: Model Building Bye-Laws 2016"
+      },
       "v1": {
         "ran": true,
         "refused": false,
@@ -1032,9 +1400,17 @@
         "area_error_mean_pct": 30.5,
         "area_error_max_pct": 207.9,
         "room_minimum_warnings": 3,
+        "site_findings": {
+          "site01": 0,
+          "site02": 0,
+          "site03": 0,
+          "site04": 0
+        },
+        "variants_with_site_limit": 0,
+        "site_ambiguous": 0,
         "min_distance": 0.059,
         "scores": [72, 78, 69],
-        "runtime_ms": 2.8,
+        "runtime_ms": 11.2,
         "output_hash": "3616cb70",
         "deterministic": true
       },
@@ -1053,9 +1429,17 @@
         "area_error_mean_pct": 9.6,
         "area_error_max_pct": 49.4,
         "room_minimum_warnings": 4,
+        "site_findings": {
+          "site01": 0,
+          "site02": 0,
+          "site03": 0,
+          "site04": 0
+        },
+        "variants_with_site_limit": 0,
+        "site_ambiguous": 0,
         "min_distance": 0.455,
         "scores": [88, 88, 86],
-        "runtime_ms": 82.3,
+        "runtime_ms": 362.9,
         "output_hash": "1056c42b",
         "deterministic": true
       }
@@ -1065,6 +1449,12 @@
       "description": "3BHK on a 13 m by 18 m plot, road at the bottom, Vastu on, north facing",
       "shape": "rectangle",
       "expect_refusal": false,
+      "site_limits": {
+        "plot_area_m2": 234,
+        "coverage_pct": 65,
+        "far": 1.8,
+        "rule_set": "National guidance: Model Building Bye-Laws 2016"
+      },
       "v1": {
         "ran": true,
         "refused": false,
@@ -1080,9 +1470,17 @@
         "area_error_mean_pct": 18.3,
         "area_error_max_pct": 86.4,
         "room_minimum_warnings": 3,
+        "site_findings": {
+          "site01": 0,
+          "site02": 0,
+          "site03": 0,
+          "site04": 0
+        },
+        "variants_with_site_limit": 0,
+        "site_ambiguous": 0,
         "min_distance": 0.045,
         "scores": [75, 79, 74],
-        "runtime_ms": 4.2,
+        "runtime_ms": 14.8,
         "output_hash": "747a4565",
         "deterministic": true
       },
@@ -1101,9 +1499,17 @@
         "area_error_mean_pct": 16.6,
         "area_error_max_pct": 62.6,
         "room_minimum_warnings": 5,
+        "site_findings": {
+          "site01": 0,
+          "site02": 0,
+          "site03": 0,
+          "site04": 0
+        },
+        "variants_with_site_limit": 0,
+        "site_ambiguous": 0,
         "min_distance": 0.464,
         "scores": [87, 79, 86],
-        "runtime_ms": 117.2,
+        "runtime_ms": 543.5,
         "output_hash": "6bc5c66c",
         "deterministic": true
       }
@@ -1113,6 +1519,12 @@
       "description": "2BHK on a 16 m by 12 m plot, road on the left, west facing",
       "shape": "rectangle",
       "expect_refusal": false,
+      "site_limits": {
+        "plot_area_m2": 192,
+        "coverage_pct": 65,
+        "far": 1.8,
+        "rule_set": "National guidance: Model Building Bye-Laws 2016"
+      },
       "v1": {
         "ran": true,
         "refused": false,
@@ -1128,9 +1540,17 @@
         "area_error_mean_pct": 14.3,
         "area_error_max_pct": 100.6,
         "room_minimum_warnings": 3,
+        "site_findings": {
+          "site01": 0,
+          "site02": 0,
+          "site03": 0,
+          "site04": 0
+        },
+        "variants_with_site_limit": 0,
+        "site_ambiguous": 0,
         "min_distance": 0,
         "scores": [63, 89, 67],
-        "runtime_ms": 2.2,
+        "runtime_ms": 6.8,
         "output_hash": "571115f3",
         "deterministic": true
       },
@@ -1149,9 +1569,17 @@
         "area_error_mean_pct": 9.3,
         "area_error_max_pct": 39.6,
         "room_minimum_warnings": 7,
+        "site_findings": {
+          "site01": 0,
+          "site02": 0,
+          "site03": 0,
+          "site04": 0
+        },
+        "variants_with_site_limit": 0,
+        "site_ambiguous": 0,
         "min_distance": 0.474,
         "scores": [88, 88, 84],
-        "runtime_ms": 78.8,
+        "runtime_ms": 314.1,
         "output_hash": "89e0a67f",
         "deterministic": true
       }
@@ -1161,6 +1589,12 @@
       "description": "1BHK on a 10 m by 13 m plot, no road set",
       "shape": "rectangle",
       "expect_refusal": false,
+      "site_limits": {
+        "plot_area_m2": 130,
+        "coverage_pct": 65,
+        "far": 1.8,
+        "rule_set": "National guidance: Model Building Bye-Laws 2016"
+      },
       "v1": {
         "ran": true,
         "refused": false,
@@ -1176,9 +1610,17 @@
         "area_error_mean_pct": 33.1,
         "area_error_max_pct": 97.8,
         "room_minimum_warnings": 4,
+        "site_findings": {
+          "site01": 0,
+          "site02": 3,
+          "site03": 0,
+          "site04": 0
+        },
+        "variants_with_site_limit": 3,
+        "site_ambiguous": 0,
         "min_distance": 0,
         "scores": [63, 63, 78],
-        "runtime_ms": 1.7,
+        "runtime_ms": 11,
         "output_hash": "5acbb1c2",
         "deterministic": true
       },
@@ -1197,9 +1639,17 @@
         "area_error_mean_pct": 7.8,
         "area_error_max_pct": 27.3,
         "room_minimum_warnings": 5,
+        "site_findings": {
+          "site01": 0,
+          "site02": 3,
+          "site03": 0,
+          "site04": 0
+        },
+        "variants_with_site_limit": 3,
+        "site_ambiguous": 0,
         "min_distance": 0.385,
         "scores": [91, 83, 95],
-        "runtime_ms": 55,
+        "runtime_ms": 215.6,
         "output_hash": "32c0349c",
         "deterministic": true
       }
@@ -1209,6 +1659,12 @@
       "description": "4BHK on a 18 m by 24 m plot, road at the top, foyer and study",
       "shape": "rectangle",
       "expect_refusal": false,
+      "site_limits": {
+        "plot_area_m2": 432,
+        "coverage_pct": 55,
+        "far": 1.65,
+        "rule_set": "National guidance: Model Building Bye-Laws 2016"
+      },
       "v1": {
         "ran": true,
         "refused": false,
@@ -1224,9 +1680,17 @@
         "area_error_mean_pct": 29.5,
         "area_error_max_pct": 92,
         "room_minimum_warnings": 7,
+        "site_findings": {
+          "site01": 0,
+          "site02": 3,
+          "site03": 0,
+          "site04": 0
+        },
+        "variants_with_site_limit": 3,
+        "site_ambiguous": 0,
         "min_distance": 0,
         "scores": [60, 68, 62],
-        "runtime_ms": 3.4,
+        "runtime_ms": 12.8,
         "output_hash": "37fffa7b",
         "deterministic": true
       },
@@ -1245,9 +1709,17 @@
         "area_error_mean_pct": 22.5,
         "area_error_max_pct": 68.2,
         "room_minimum_warnings": 3,
+        "site_findings": {
+          "site01": 0,
+          "site02": 3,
+          "site03": 0,
+          "site04": 0
+        },
+        "variants_with_site_limit": 3,
+        "site_ambiguous": 0,
         "min_distance": 0.5,
         "scores": [74, 73, 79],
-        "runtime_ms": 160.9,
+        "runtime_ms": 728.7,
         "output_hash": "8424adda",
         "deterministic": true
       }
@@ -1257,6 +1729,12 @@
       "description": "2BHK on an L-shaped plot (15 m by 18 m less 6 m by 7 m at the back right)",
       "shape": "l_shape",
       "expect_refusal": false,
+      "site_limits": {
+        "plot_area_m2": 228,
+        "coverage_pct": 65,
+        "far": 1.8,
+        "rule_set": "National guidance: Model Building Bye-Laws 2016"
+      },
       "v1": {
         "ran": false,
         "refused": false,
@@ -1272,6 +1750,14 @@
         "area_error_mean_pct": null,
         "area_error_max_pct": null,
         "room_minimum_warnings": 0,
+        "site_findings": {
+          "site01": 0,
+          "site02": 0,
+          "site03": 0,
+          "site04": 0
+        },
+        "variants_with_site_limit": 0,
+        "site_ambiguous": 0,
         "min_distance": null,
         "scores": [],
         "runtime_ms": null,
@@ -1293,9 +1779,17 @@
         "area_error_mean_pct": 22.3,
         "area_error_max_pct": 56.9,
         "room_minimum_warnings": 5,
+        "site_findings": {
+          "site01": 0,
+          "site02": 0,
+          "site03": 0,
+          "site04": 0
+        },
+        "variants_with_site_limit": 0,
+        "site_ambiguous": 0,
         "min_distance": 0.438,
         "scores": [83, 77, 82],
-        "runtime_ms": 96.6,
+        "runtime_ms": 563.4,
         "output_hash": "817b100e",
         "deterministic": true
       }
@@ -1305,6 +1799,12 @@
       "description": "3BHK on an L-shaped plot, Vastu on, east facing",
       "shape": "l_shape",
       "expect_refusal": false,
+      "site_limits": {
+        "plot_area_m2": 272,
+        "coverage_pct": 55,
+        "far": 1.65,
+        "rule_set": "National guidance: Model Building Bye-Laws 2016"
+      },
       "v1": {
         "ran": false,
         "refused": false,
@@ -1320,6 +1820,14 @@
         "area_error_mean_pct": null,
         "area_error_max_pct": null,
         "room_minimum_warnings": 0,
+        "site_findings": {
+          "site01": 0,
+          "site02": 0,
+          "site03": 0,
+          "site04": 0
+        },
+        "variants_with_site_limit": 0,
+        "site_ambiguous": 0,
         "min_distance": null,
         "scores": [],
         "runtime_ms": null,
@@ -1341,9 +1849,17 @@
         "area_error_mean_pct": 31,
         "area_error_max_pct": 67.3,
         "room_minimum_warnings": 2,
+        "site_findings": {
+          "site01": 0,
+          "site02": 3,
+          "site03": 0,
+          "site04": 0
+        },
+        "variants_with_site_limit": 3,
+        "site_ambiguous": 0,
         "min_distance": 0.524,
         "scores": [81, 71, 76],
-        "runtime_ms": 70.9,
+        "runtime_ms": 423.9,
         "output_hash": "5c420424",
         "deterministic": true
       }
@@ -1353,6 +1869,12 @@
       "description": "1BHK on a small L-shaped plot, facing unknown",
       "shape": "l_shape",
       "expect_refusal": false,
+      "site_limits": {
+        "plot_area_m2": 148,
+        "coverage_pct": 65,
+        "far": 1.8,
+        "rule_set": "National guidance: Model Building Bye-Laws 2016"
+      },
       "v1": {
         "ran": false,
         "refused": false,
@@ -1368,6 +1890,14 @@
         "area_error_mean_pct": null,
         "area_error_max_pct": null,
         "room_minimum_warnings": 0,
+        "site_findings": {
+          "site01": 0,
+          "site02": 0,
+          "site03": 0,
+          "site04": 0
+        },
+        "variants_with_site_limit": 0,
+        "site_ambiguous": 0,
         "min_distance": null,
         "scores": [],
         "runtime_ms": null,
@@ -1389,9 +1919,17 @@
         "area_error_mean_pct": 12.9,
         "area_error_max_pct": 33.5,
         "room_minimum_warnings": 1,
+        "site_findings": {
+          "site01": 0,
+          "site02": 0,
+          "site03": 0,
+          "site04": 0
+        },
+        "variants_with_site_limit": 0,
+        "site_ambiguous": 0,
         "min_distance": 0.364,
         "scores": [95, 76, 83],
-        "runtime_ms": 68.2,
+        "runtime_ms": 479,
         "output_hash": "fb955f65",
         "deterministic": true
       }
@@ -1401,6 +1939,12 @@
       "description": "3BHK on a wide L-shaped plot with study, south facing",
       "shape": "l_shape",
       "expect_refusal": false,
+      "site_limits": {
+        "plot_area_m2": 318,
+        "coverage_pct": 55,
+        "far": 1.65,
+        "rule_set": "National guidance: Model Building Bye-Laws 2016"
+      },
       "v1": {
         "ran": false,
         "refused": false,
@@ -1416,6 +1960,14 @@
         "area_error_mean_pct": null,
         "area_error_max_pct": null,
         "room_minimum_warnings": 0,
+        "site_findings": {
+          "site01": 0,
+          "site02": 0,
+          "site03": 0,
+          "site04": 0
+        },
+        "variants_with_site_limit": 0,
+        "site_ambiguous": 0,
         "min_distance": null,
         "scores": [],
         "runtime_ms": null,
@@ -1437,9 +1989,17 @@
         "area_error_mean_pct": 35.7,
         "area_error_max_pct": 76.1,
         "room_minimum_warnings": 8,
+        "site_findings": {
+          "site01": 0,
+          "site02": 3,
+          "site03": 0,
+          "site04": 0
+        },
+        "variants_with_site_limit": 3,
+        "site_ambiguous": 0,
         "min_distance": 0.481,
         "scores": [70, 77, 75],
-        "runtime_ms": 63.3,
+        "runtime_ms": 351.5,
         "output_hash": "4199105b",
         "deterministic": true
       }
@@ -1449,6 +2009,12 @@
       "description": "2BHK on a plot whose right side splays out by 2 m",
       "shape": "trapezoid",
       "expect_refusal": false,
+      "site_limits": {
+        "plot_area_m2": 208,
+        "coverage_pct": 65,
+        "far": 1.8,
+        "rule_set": "National guidance: Model Building Bye-Laws 2016"
+      },
       "v1": {
         "ran": false,
         "refused": false,
@@ -1464,6 +2030,14 @@
         "area_error_mean_pct": null,
         "area_error_max_pct": null,
         "room_minimum_warnings": 0,
+        "site_findings": {
+          "site01": 0,
+          "site02": 0,
+          "site03": 0,
+          "site04": 0
+        },
+        "variants_with_site_limit": 0,
+        "site_ambiguous": 0,
         "min_distance": null,
         "scores": [],
         "runtime_ms": null,
@@ -1485,9 +2059,17 @@
         "area_error_mean_pct": 14,
         "area_error_max_pct": 51.1,
         "room_minimum_warnings": 3,
+        "site_findings": {
+          "site01": 0,
+          "site02": 0,
+          "site03": 0,
+          "site04": 0
+        },
+        "variants_with_site_limit": 0,
+        "site_ambiguous": 0,
         "min_distance": 0.45,
         "scores": [89, 91, 85],
-        "runtime_ms": 129,
+        "runtime_ms": 827.1,
         "output_hash": "6a68efaa",
         "deterministic": true
       }
@@ -1497,6 +2079,12 @@
       "description": "3BHK on a plot whose right side splays out by 3 m, Vastu on, west facing",
       "shape": "trapezoid",
       "expect_refusal": false,
+      "site_limits": {
+        "plot_area_m2": 261,
+        "coverage_pct": 55,
+        "far": 1.65,
+        "rule_set": "National guidance: Model Building Bye-Laws 2016"
+      },
       "v1": {
         "ran": false,
         "refused": false,
@@ -1512,6 +2100,14 @@
         "area_error_mean_pct": null,
         "area_error_max_pct": null,
         "room_minimum_warnings": 0,
+        "site_findings": {
+          "site01": 0,
+          "site02": 0,
+          "site03": 0,
+          "site04": 0
+        },
+        "variants_with_site_limit": 0,
+        "site_ambiguous": 0,
         "min_distance": null,
         "scores": [],
         "runtime_ms": null,
@@ -1533,9 +2129,17 @@
         "area_error_mean_pct": 12.8,
         "area_error_max_pct": 61,
         "room_minimum_warnings": 2,
+        "site_findings": {
+          "site01": 0,
+          "site02": 3,
+          "site03": 0,
+          "site04": 0
+        },
+        "variants_with_site_limit": 3,
+        "site_ambiguous": 0,
         "min_distance": 0.476,
         "scores": [88, 85, 86],
-        "runtime_ms": 128.7,
+        "runtime_ms": 938.3,
         "output_hash": "4fdbb48b",
         "deterministic": true
       }
@@ -1545,6 +2149,12 @@
       "description": "2BHK on a plot whose right side narrows by 1.5 m",
       "shape": "trapezoid",
       "expect_refusal": false,
+      "site_limits": {
+        "plot_area_m2": 204,
+        "coverage_pct": 65,
+        "far": 1.8,
+        "rule_set": "National guidance: Model Building Bye-Laws 2016"
+      },
       "v1": {
         "ran": false,
         "refused": false,
@@ -1560,6 +2170,14 @@
         "area_error_mean_pct": null,
         "area_error_max_pct": null,
         "room_minimum_warnings": 0,
+        "site_findings": {
+          "site01": 0,
+          "site02": 0,
+          "site03": 0,
+          "site04": 0
+        },
+        "variants_with_site_limit": 0,
+        "site_ambiguous": 0,
         "min_distance": null,
         "scores": [],
         "runtime_ms": null,
@@ -1581,9 +2199,17 @@
         "area_error_mean_pct": 11.4,
         "area_error_max_pct": 42.7,
         "room_minimum_warnings": 3,
+        "site_findings": {
+          "site01": 0,
+          "site02": 0,
+          "site03": 0,
+          "site04": 0
+        },
+        "variants_with_site_limit": 0,
+        "site_ambiguous": 0,
         "min_distance": 0.474,
         "scores": [87, 86, 85],
-        "runtime_ms": 104,
+        "runtime_ms": 522,
         "output_hash": "6d979578",
         "deterministic": true
       }
@@ -1593,6 +2219,12 @@
       "description": "4BHK on a large splayed plot, east facing",
       "shape": "trapezoid",
       "expect_refusal": false,
+      "site_limits": {
+        "plot_area_m2": 407,
+        "coverage_pct": 55,
+        "far": 1.65,
+        "rule_set": "National guidance: Model Building Bye-Laws 2016"
+      },
       "v1": {
         "ran": false,
         "refused": false,
@@ -1608,6 +2240,14 @@
         "area_error_mean_pct": null,
         "area_error_max_pct": null,
         "room_minimum_warnings": 0,
+        "site_findings": {
+          "site01": 0,
+          "site02": 0,
+          "site03": 0,
+          "site04": 0
+        },
+        "variants_with_site_limit": 0,
+        "site_ambiguous": 0,
         "min_distance": null,
         "scores": [],
         "runtime_ms": null,
@@ -1629,9 +2269,17 @@
         "area_error_mean_pct": 21.2,
         "area_error_max_pct": 70.2,
         "room_minimum_warnings": 2,
+        "site_findings": {
+          "site01": 1,
+          "site02": 3,
+          "site03": 0,
+          "site04": 0
+        },
+        "variants_with_site_limit": 3,
+        "site_ambiguous": 0,
         "min_distance": 0.448,
         "scores": [81, 79, 79],
-        "runtime_ms": 162.3,
+        "runtime_ms": 997,
         "output_hash": "98e2e9ad",
         "deterministic": true
       }
@@ -1641,6 +2289,12 @@
       "description": "2BHK on a corner plot, roads at the top (9 m) and right (12 m)",
       "shape": "corner",
       "expect_refusal": false,
+      "site_limits": {
+        "plot_area_m2": 208,
+        "coverage_pct": 65,
+        "far": 1.8,
+        "rule_set": "National guidance: Model Building Bye-Laws 2016"
+      },
       "v1": {
         "ran": true,
         "refused": false,
@@ -1656,9 +2310,17 @@
         "area_error_mean_pct": 9,
         "area_error_max_pct": 52.7,
         "room_minimum_warnings": 5,
+        "site_findings": {
+          "site01": 0,
+          "site02": 0,
+          "site03": 0,
+          "site04": 0
+        },
+        "variants_with_site_limit": 0,
+        "site_ambiguous": 0,
         "min_distance": 0,
         "scores": [69, 87, 90],
-        "runtime_ms": 2,
+        "runtime_ms": 10.5,
         "output_hash": "e92aeabd",
         "deterministic": true
       },
@@ -1677,9 +2339,17 @@
         "area_error_mean_pct": 11.4,
         "area_error_max_pct": 32.8,
         "room_minimum_warnings": 2,
+        "site_findings": {
+          "site01": 0,
+          "site02": 0,
+          "site03": 0,
+          "site04": 0
+        },
+        "variants_with_site_limit": 0,
+        "site_ambiguous": 0,
         "min_distance": 0.5,
         "scores": [89, 86],
-        "runtime_ms": 42.1,
+        "runtime_ms": 205.3,
         "output_hash": "b33b73c3",
         "deterministic": true
       }
@@ -1689,6 +2359,12 @@
       "description": "3BHK on a corner plot, entrance on the top road, Vastu on, north facing",
       "shape": "corner",
       "expect_refusal": false,
+      "site_limits": {
+        "plot_area_m2": 270,
+        "coverage_pct": 55,
+        "far": 1.65,
+        "rule_set": "National guidance: Model Building Bye-Laws 2016"
+      },
       "v1": {
         "ran": true,
         "refused": false,
@@ -1704,9 +2380,17 @@
         "area_error_mean_pct": 28.9,
         "area_error_max_pct": 222.2,
         "room_minimum_warnings": 4,
+        "site_findings": {
+          "site01": 0,
+          "site02": 0,
+          "site03": 0,
+          "site04": 0
+        },
+        "variants_with_site_limit": 0,
+        "site_ambiguous": 0,
         "min_distance": 0,
         "scores": [70, 75, 69],
-        "runtime_ms": 3.2,
+        "runtime_ms": 15.7,
         "output_hash": "cf278321",
         "deterministic": true
       },
@@ -1725,9 +2409,17 @@
         "area_error_mean_pct": 18,
         "area_error_max_pct": 80.7,
         "room_minimum_warnings": 5,
+        "site_findings": {
+          "site01": 0,
+          "site02": 0,
+          "site03": 0,
+          "site04": 0
+        },
+        "variants_with_site_limit": 0,
+        "site_ambiguous": 0,
         "min_distance": 0.481,
         "scores": [85, 74, 87],
-        "runtime_ms": 123.8,
+        "runtime_ms": 895,
         "output_hash": "c0ba5e89",
         "deterministic": true
       }
@@ -1737,6 +2429,12 @@
       "description": "1BHK on a small corner plot, roads at the top and left",
       "shape": "corner",
       "expect_refusal": false,
+      "site_limits": {
+        "plot_area_m2": 143,
+        "coverage_pct": 65,
+        "far": 1.8,
+        "rule_set": "National guidance: Model Building Bye-Laws 2016"
+      },
       "v1": {
         "ran": true,
         "refused": false,
@@ -1752,9 +2450,17 @@
         "area_error_mean_pct": 29.6,
         "area_error_max_pct": 48.8,
         "room_minimum_warnings": 6,
+        "site_findings": {
+          "site01": 0,
+          "site02": 0,
+          "site03": 0,
+          "site04": 0
+        },
+        "variants_with_site_limit": 0,
+        "site_ambiguous": 0,
         "min_distance": 0,
         "scores": [59, 59, 68],
-        "runtime_ms": 2.1,
+        "runtime_ms": 6.6,
         "output_hash": "f1620ce7",
         "deterministic": true
       },
@@ -1773,9 +2479,17 @@
         "area_error_mean_pct": 18.8,
         "area_error_max_pct": 70,
         "room_minimum_warnings": 2,
+        "site_findings": {
+          "site01": 0,
+          "site02": 0,
+          "site03": 0,
+          "site04": 0
+        },
+        "variants_with_site_limit": 0,
+        "site_ambiguous": 0,
         "min_distance": 0.6,
         "scores": [86, 92],
-        "runtime_ms": 44.2,
+        "runtime_ms": 345.4,
         "output_hash": "996cb0cd",
         "deterministic": true
       }
@@ -1785,6 +2499,12 @@
       "description": "4BHK on a large corner plot, entrance on the bottom road",
       "shape": "corner",
       "expect_refusal": false,
+      "site_limits": {
+        "plot_area_m2": 456,
+        "coverage_pct": 55,
+        "far": 1.65,
+        "rule_set": "National guidance: Model Building Bye-Laws 2016"
+      },
       "v1": {
         "ran": true,
         "refused": false,
@@ -1800,9 +2520,17 @@
         "area_error_mean_pct": 24.3,
         "area_error_max_pct": 110.3,
         "room_minimum_warnings": 9,
+        "site_findings": {
+          "site01": 0,
+          "site02": 3,
+          "site03": 0,
+          "site04": 0
+        },
+        "variants_with_site_limit": 3,
+        "site_ambiguous": 0,
         "min_distance": 0.038,
         "scores": [61, 70, 65],
-        "runtime_ms": 3.8,
+        "runtime_ms": 18.9,
         "output_hash": "53f5e8e2",
         "deterministic": true
       },
@@ -1821,9 +2549,17 @@
         "area_error_mean_pct": 21.1,
         "area_error_max_pct": 67.8,
         "room_minimum_warnings": 6,
+        "site_findings": {
+          "site01": 0,
+          "site02": 3,
+          "site03": 0,
+          "site04": 0
+        },
+        "variants_with_site_limit": 3,
+        "site_ambiguous": 0,
         "min_distance": 0.6,
         "scores": [73, 69, 81],
-        "runtime_ms": 172.8,
+        "runtime_ms": 762.1,
         "output_hash": "39814277",
         "deterministic": true
       }
@@ -1833,6 +2569,7 @@
       "description": "Outer size 5.5 m by 9 m: under the 6 m least side",
       "shape": "none",
       "expect_refusal": true,
+      "site_limits": null,
       "v1": {
         "ran": true,
         "refused": true,
@@ -1848,9 +2585,17 @@
         "area_error_mean_pct": null,
         "area_error_max_pct": null,
         "room_minimum_warnings": 0,
+        "site_findings": {
+          "site01": 0,
+          "site02": 0,
+          "site03": 0,
+          "site04": 0
+        },
+        "variants_with_site_limit": 0,
+        "site_ambiguous": 0,
         "min_distance": null,
         "scores": [],
-        "runtime_ms": 0.1,
+        "runtime_ms": 0.3,
         "output_hash": "22868720",
         "deterministic": true
       },
@@ -1869,9 +2614,17 @@
         "area_error_mean_pct": null,
         "area_error_max_pct": null,
         "room_minimum_warnings": 0,
+        "site_findings": {
+          "site01": 0,
+          "site02": 0,
+          "site03": 0,
+          "site04": 0
+        },
+        "variants_with_site_limit": 0,
+        "site_ambiguous": 0,
         "min_distance": null,
         "scores": [],
-        "runtime_ms": 0.1,
+        "runtime_ms": 0.3,
         "output_hash": "583e85ee",
         "deterministic": true
       }
@@ -1881,6 +2634,7 @@
       "description": "4BHK with 4 baths in 8 m by 9 m",
       "shape": "none",
       "expect_refusal": true,
+      "site_limits": null,
       "v1": {
         "ran": true,
         "refused": true,
@@ -1896,9 +2650,17 @@
         "area_error_mean_pct": null,
         "area_error_max_pct": null,
         "room_minimum_warnings": 0,
+        "site_findings": {
+          "site01": 0,
+          "site02": 0,
+          "site03": 0,
+          "site04": 0
+        },
+        "variants_with_site_limit": 0,
+        "site_ambiguous": 0,
         "min_distance": null,
         "scores": [],
-        "runtime_ms": 0.2,
+        "runtime_ms": 0.5,
         "output_hash": "c87434a7",
         "deterministic": true
       },
@@ -1917,9 +2679,17 @@
         "area_error_mean_pct": null,
         "area_error_max_pct": null,
         "room_minimum_warnings": 0,
+        "site_findings": {
+          "site01": 0,
+          "site02": 0,
+          "site03": 0,
+          "site04": 0
+        },
+        "variants_with_site_limit": 0,
+        "site_ambiguous": 0,
         "min_distance": null,
         "scores": [],
-        "runtime_ms": 0.1,
+        "runtime_ms": 0.2,
         "output_hash": "b576a71d",
         "deterministic": true
       }
@@ -1929,6 +2699,12 @@
       "description": "Setbacks of 4 m on an 8 m by 9 m plot leave nothing to build on",
       "shape": "rectangle",
       "expect_refusal": true,
+      "site_limits": {
+        "plot_area_m2": 72,
+        "coverage_pct": 65,
+        "far": 1.8,
+        "rule_set": "National guidance: Model Building Bye-Laws 2016"
+      },
       "v1": {
         "ran": true,
         "refused": true,
@@ -1944,9 +2720,17 @@
         "area_error_mean_pct": null,
         "area_error_max_pct": null,
         "room_minimum_warnings": 0,
+        "site_findings": {
+          "site01": 0,
+          "site02": 0,
+          "site03": 0,
+          "site04": 0
+        },
+        "variants_with_site_limit": 0,
+        "site_ambiguous": 0,
         "min_distance": null,
         "scores": [],
-        "runtime_ms": 0.2,
+        "runtime_ms": 2.4,
         "output_hash": "2560389a",
         "deterministic": true
       },
@@ -1965,9 +2749,17 @@
         "area_error_mean_pct": null,
         "area_error_max_pct": null,
         "room_minimum_warnings": 0,
+        "site_findings": {
+          "site01": 0,
+          "site02": 0,
+          "site03": 0,
+          "site04": 0
+        },
+        "variants_with_site_limit": 0,
+        "site_ambiguous": 0,
         "min_distance": null,
         "scores": [],
-        "runtime_ms": 0.1,
+        "runtime_ms": 5.5,
         "output_hash": "62169340",
         "deterministic": true
       }
@@ -1977,6 +2769,12 @@
       "description": "3BHK on a 9 m by 10 m plot with setbacks",
       "shape": "rectangle",
       "expect_refusal": true,
+      "site_limits": {
+        "plot_area_m2": 90,
+        "coverage_pct": 65,
+        "far": 1.8,
+        "rule_set": "National guidance: Model Building Bye-Laws 2016"
+      },
       "v1": {
         "ran": true,
         "refused": true,
@@ -1992,9 +2790,17 @@
         "area_error_mean_pct": null,
         "area_error_max_pct": null,
         "room_minimum_warnings": 0,
+        "site_findings": {
+          "site01": 0,
+          "site02": 0,
+          "site03": 0,
+          "site04": 0
+        },
+        "variants_with_site_limit": 0,
+        "site_ambiguous": 0,
         "min_distance": null,
         "scores": [],
-        "runtime_ms": 0.1,
+        "runtime_ms": 0.5,
         "output_hash": "5f6c53de",
         "deterministic": true
       },
@@ -2013,9 +2819,17 @@
         "area_error_mean_pct": null,
         "area_error_max_pct": null,
         "room_minimum_warnings": 0,
+        "site_findings": {
+          "site01": 0,
+          "site02": 0,
+          "site03": 0,
+          "site04": 0
+        },
+        "variants_with_site_limit": 0,
+        "site_ambiguous": 0,
         "min_distance": null,
         "scores": [],
-        "runtime_ms": 0.1,
+        "runtime_ms": 0.5,
         "output_hash": "4d40ba4",
         "deterministic": true
       }
@@ -2032,10 +2846,18 @@
       "area_error_mean_pct": 22.3,
       "area_error_max_pct": 222.2,
       "room_minimum_warnings_per_variant": 1.6,
+      "site_findings": {
+        "site01": 0,
+        "site02": 9,
+        "site03": 0,
+        "site04": 0
+      },
+      "variants_with_site_limit": 9,
+      "site_ambiguous": 0,
       "min_distance": 0,
       "refusals_as_expected_share": 1,
-      "runtime_median_ms": 2.5,
-      "runtime_p95_ms": 4.9,
+      "runtime_median_ms": 10.5,
+      "runtime_p95_ms": 88.3,
       "determinism_share": 1
     },
     "v2": {
@@ -2048,10 +2870,18 @@
       "area_error_mean_pct": 16.4,
       "area_error_max_pct": 99.4,
       "room_minimum_warnings_per_variant": 1.5,
+      "site_findings": {
+        "site01": 1,
+        "site02": 21,
+        "site03": 0,
+        "site04": 0
+      },
+      "variants_with_site_limit": 21,
+      "site_ambiguous": 0,
       "min_distance": 0.333,
       "refusals_as_expected_share": 1,
-      "runtime_median_ms": 96,
-      "runtime_p95_ms": 173.6,
+      "runtime_median_ms": 490.6,
+      "runtime_p95_ms": 1440.1,
       "determinism_share": 1
     },
     "v1_comparable": {
@@ -2064,10 +2894,18 @@
       "area_error_mean_pct": 22.3,
       "area_error_max_pct": 222.2,
       "room_minimum_warnings_per_variant": 1.6,
+      "site_findings": {
+        "site01": 0,
+        "site02": 9,
+        "site03": 0,
+        "site04": 0
+      },
+      "variants_with_site_limit": 9,
+      "site_ambiguous": 0,
       "min_distance": 0,
       "refusals_as_expected_share": 1,
-      "runtime_median_ms": 2.8,
-      "runtime_p95_ms": 4.9,
+      "runtime_median_ms": 11.2,
+      "runtime_p95_ms": 88.3,
       "determinism_share": 1
     },
     "v2_comparable": {
@@ -2080,10 +2918,18 @@
       "area_error_mean_pct": 15.4,
       "area_error_max_pct": 99.4,
       "room_minimum_warnings_per_variant": 1.7,
+      "site_findings": {
+        "site01": 0,
+        "site02": 9,
+        "site03": 0,
+        "site04": 0
+      },
+      "variants_with_site_limit": 9,
+      "site_ambiguous": 0,
       "min_distance": 0.333,
       "refusals_as_expected_share": 1,
-      "runtime_median_ms": 99.9,
-      "runtime_p95_ms": 196.4,
+      "runtime_median_ms": 543.5,
+      "runtime_p95_ms": 2012.9,
       "determinism_share": 1
     }
   },
@@ -2140,7 +2986,7 @@
     {
       "name": "Runtime p95 per brief (Node, machine-specific)",
       "target": "under 2,000 ms",
-      "value": "173.6 ms",
+      "value": "1440.1 ms",
       "met": true,
       "hard": false
     }

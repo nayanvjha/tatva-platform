@@ -84,9 +84,12 @@ import { LevelPartInspector } from './LevelPartInspector';
 import { levelDrawing } from './canvas/LevelLayer';
 import { LeftPanel, type LeftTab } from './LeftPanel';
 import { Modal } from './Modal';
+import { MODE_ANNOUNCEMENT, ModeSwitch } from './ModeSwitch';
+import { PlanOutline } from './PlanOutline';
 import { measureText, measureTotal } from './canvas/ActiveLayer';
 import type { Pt } from './canvas/hit';
 import {
+  type PlanMode,
   readFlag,
   readRoomSizes,
   type RoomSizePrefs,
@@ -107,6 +110,7 @@ import { savePlan } from './store';
 import { type KitchenPick, wetDrawing } from './wet-overlay';
 import styles from './studio.module.css';
 import { findWalls } from './upload';
+import { simpleUnits } from './units-display';
 import { type Mode3D, View3D } from './View3D';
 
 type ViewMode = '2d' | Mode3D;
@@ -151,12 +155,23 @@ export function Editor({
   initial,
   underlayUrl,
   onExit,
+  simpleAvailable = false,
+  mode = 'advanced',
+  onModeChange,
 }: {
   planId: string;
   initial: PlanScene;
   underlayUrl: string | null;
   onExit: () => void;
+  /** BF-011: the server switch `PLAN_STUDIO_SIMPLE=on`. Off: the PS-1 editor, unchanged. */
+  simpleAvailable?: boolean;
+  /** BF-011 (D-BF-0115): held by `PlanStudioApp`; the editor keeps no mode of its own. */
+  mode?: PlanMode;
+  onModeChange?: (mode: PlanMode) => void;
 }) {
+  // BF-011: Simple mode shows the canvas, Undo, Redo, 2D and 3D, Export and the plan as a list;
+  // every other PS-1 control is hidden, not removed (D-BF-0112).
+  const simple = simpleAvailable && mode === 'simple';
   const [history, setHistory] = useState(() => startPlanHistory(initial));
   // DS-015: `doc` is the whole plan (saved, undone, exported as a file); `plan` is the active
   // floor as the canvas and panels see it (`focusLevel`, D-DS-137). Commands always run on `doc`.
@@ -179,8 +194,13 @@ export function Editor({
   const [selectionState, setSelection] = useState<SelectionSet>(EMPTY_SELECTION);
   const [view, setView] = useState<ViewMode>('2d');
   // DS-006: the plan's unit preference picks the first view; 'both' (every PS-1 plan) shows mm.
-  const [units, setUnits] = useState<Units>(
-    initial.display_units === 'imperial' ? 'imperial' : 'metric',
+  // BF-011 (D-BF-0113): Simple mode starts from the person's units, feet unless the plan is metric.
+  const [units, setUnits] = useState<Units>(() =>
+    simple
+      ? simpleUnits(initial.display_units)
+      : initial.display_units === 'imperial'
+        ? 'imperial'
+        : 'metric',
   );
   const columnSize = useMemo(() => {
     const r = readColumnSize(columnText, units);
@@ -262,6 +282,28 @@ export function Editor({
     setSingleKeysState(on);
     writeFlag(SINGLE_KEYS_OFF_KEY, !on);
   }, []);
+  // BF-011: switching modes asks `PlanStudioApp` (which saves it), says it politely, and keeps
+  // focus on the switch, which moves within the top bar when the mode changes.
+  const modeSwitchRef = useRef<HTMLButtonElement>(null);
+  const refocusModeSwitch = useRef(false);
+  const switchMode = useCallback(
+    (next: PlanMode) => {
+      refocusModeSwitch.current = true;
+      // Isometric and Walk are hidden in Simple mode (D-BF-0112), so either one becomes 3D.
+      if (next === 'simple') setView((v) => (v === 'iso' || v === 'walk' ? 'orbit' : v));
+      onModeChange?.(next);
+      announcer.say(MODE_ANNOUNCEMENT[next]);
+    },
+    [onModeChange, announcer],
+  );
+  useEffect(() => {
+    if (!refocusModeSwitch.current) return;
+    refocusModeSwitch.current = false;
+    modeSwitchRef.current?.focus();
+  }, [mode]);
+  // BF-011 (D-BF-0111): in Simple mode the left panel is hidden, so the plan as a list opens in
+  // a dialog instead.
+  const [listOpen, setListOpen] = useState(false);
   const lastAction = useRef<'undo' | 'redo' | null>(null);
   const undo = useCallback(() => {
     lastAction.current = 'undo';
@@ -552,7 +594,8 @@ export function Editor({
         return;
       if (view !== '2d' && el?.tagName === 'CANVAS') return;
       const has = selection.items.length > 0 && view === '2d';
-      const s = matchShortcut(e, { selection: has, singleKeys });
+      // BF-011 (D-BF-0114): single-key tool shortcuts are off in Simple mode.
+      const s = matchShortcut(e, { selection: has, singleKeys: singleKeys && !simple });
       if (!s) return;
       switch (s.id) {
         case 'selection.duplicate':
@@ -634,6 +677,7 @@ export function Editor({
     nudge,
     rotateSelection,
     singleKeys,
+    simple,
     undo,
     redo,
     stepLevel,
@@ -929,6 +973,11 @@ export function Editor({
 
   /** "Plan as a list": the left panel's list tab, with focus on its heading (DS-030). */
   const openOutline = () => {
+    if (simple) {
+      setListOpen(true);
+      requestAnimationFrame(() => document.getElementById(outlineHeadingId)?.focus());
+      return;
+    }
     setLeftTab('outline');
     setLeftOpen(true);
     requestAnimationFrame(() => document.getElementById(outlineHeadingId)?.focus());
@@ -963,6 +1012,8 @@ export function Editor({
 
   const view2d = view === '2d';
   const has3d = !view2d;
+  // BF-011: Simple mode has no drawing toolbar, so the canvas only selects (and pans and zooms).
+  const shownTool: Tool = simple ? 'select' : tool;
   const unavailableButton = (label: string, title: string, body: string) => (
     <button
       type="button"
@@ -975,7 +1026,7 @@ export function Editor({
   );
 
   return (
-    <div className={styles.app}>
+    <div className={simple ? `${styles.app} ${styles.simpleApp}` : styles.app}>
       <a
         className={styles.skipLink}
         href={`#${canvasId}`}
@@ -997,7 +1048,7 @@ export function Editor({
       >
         Skip to the plan as a list
       </a>
-      <header className={styles.topbar}>
+      <header className={simple ? `${styles.topbar} ${styles.simpleTopbar}` : styles.topbar}>
         <button type="button" className={styles.btnGhost} onClick={onExit}>
           <ArrowLeft size={16} aria-hidden="true" /> Plans
         </button>
@@ -1023,29 +1074,56 @@ export function Editor({
           {saved}
         </span>
         <span className={styles.spacer} />
-        <span className={styles.group}>
-          <button
-            type="button"
-            className={styles.iconBtn}
-            aria-label="Undo"
-            title="Undo (Ctrl or Cmd + Z)"
-            disabled={!history.past.length}
-            onClick={undo}
-          >
-            <Undo2 size={16} aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            className={styles.iconBtn}
-            aria-label="Redo"
-            title="Redo (Shift + Ctrl or Cmd + Z)"
-            disabled={!history.future.length}
-            onClick={redo}
-          >
-            <Redo2 size={16} aria-hidden="true" />
-          </button>
-        </span>
-        <span className={styles.seg} role="group" aria-label="View">
+        {simpleAvailable && !simple ? (
+          <ModeSwitch ref={modeSwitchRef} mode="advanced" onSwitch={switchMode} />
+        ) : null}
+        {simple ? (
+          // BF-011: no icon-only control in Simple mode, so Undo and Redo show their words.
+          <span className={styles.group}>
+            <button
+              type="button"
+              className={styles.btn}
+              title="Undo (Ctrl or Cmd + Z)"
+              disabled={!history.past.length}
+              onClick={undo}
+            >
+              <Undo2 size={16} aria-hidden="true" /> Undo
+            </button>
+            <button
+              type="button"
+              className={styles.btn}
+              title="Redo (Shift + Ctrl or Cmd + Z)"
+              disabled={!history.future.length}
+              onClick={redo}
+            >
+              <Redo2 size={16} aria-hidden="true" /> Redo
+            </button>
+          </span>
+        ) : (
+          <span className={styles.group}>
+            <button
+              type="button"
+              className={styles.iconBtn}
+              aria-label="Undo"
+              title="Undo (Ctrl or Cmd + Z)"
+              disabled={!history.past.length}
+              onClick={undo}
+            >
+              <Undo2 size={16} aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              className={styles.iconBtn}
+              aria-label="Redo"
+              title="Redo (Shift + Ctrl or Cmd + Z)"
+              disabled={!history.future.length}
+              onClick={redo}
+            >
+              <Redo2 size={16} aria-hidden="true" />
+            </button>
+          </span>
+        )}
+        <span className={styles.seg} role="group" aria-label={simple ? 'Plan view' : 'View'}>
           {(
             [
               ['2d', '2D'],
@@ -1053,63 +1131,69 @@ export function Editor({
               ['iso', 'Isometric'],
               ['walk', 'Walk'],
             ] as [ViewMode, string][]
-          ).map(([v, label]) => (
+          )
+            .filter(([v]) => !simple || v === '2d' || v === 'orbit')
+            .map(([v, label]) => (
+              <button
+                key={v}
+                type="button"
+                className={`${styles.btn} ${view === v ? styles.active : ''}`}
+                aria-pressed={view === v}
+                onClick={() => setView(v)}
+                disabled={!plan.walls.length && v !== '2d'}
+              >
+                {label}
+              </button>
+            ))}
+        </span>
+        {simple ? null : (
+          <>
+            <span className={styles.seg} role="group" aria-label="Units">
+              <button
+                type="button"
+                className={`${styles.btn} ${units === 'metric' ? styles.active : ''}`}
+                aria-pressed={units === 'metric'}
+                onClick={() => setUnits('metric')}
+              >
+                mm
+              </button>
+              <button
+                type="button"
+                className={`${styles.btn} ${units === 'imperial' ? styles.active : ''}`}
+                aria-pressed={units === 'imperial'}
+                onClick={() => setUnits('imperial')}
+              >
+                ft
+              </button>
+            </span>
             <button
-              key={v}
               type="button"
-              className={`${styles.btn} ${view === v ? styles.active : ''}`}
-              aria-pressed={view === v}
-              onClick={() => setView(v)}
-              disabled={!plan.walls.length && v !== '2d'}
+              className={styles.btn}
+              onClick={openOutline}
+              aria-controls={leftId}
+              data-testid="plan-as-list"
             >
-              {label}
+              <List size={16} aria-hidden="true" /> Plan as a list
             </button>
-          ))}
-        </span>
-        <span className={styles.seg} role="group" aria-label="Units">
-          <button
-            type="button"
-            className={`${styles.btn} ${units === 'metric' ? styles.active : ''}`}
-            aria-pressed={units === 'metric'}
-            onClick={() => setUnits('metric')}
-          >
-            mm
-          </button>
-          <button
-            type="button"
-            className={`${styles.btn} ${units === 'imperial' ? styles.active : ''}`}
-            aria-pressed={units === 'imperial'}
-            onClick={() => setUnits('imperial')}
-          >
-            ft
-          </button>
-        </span>
-        <button
-          type="button"
-          className={styles.btn}
-          onClick={openOutline}
-          aria-controls={leftId}
-          data-testid="plan-as-list"
-        >
-          <List size={16} aria-hidden="true" /> Plan as a list
-        </button>
-        <button
-          type="button"
-          className={styles.btn}
-          onClick={() => setSheetOpen(true)}
-          title="Keyboard shortcuts (?)"
-        >
-          <Keyboard size={16} aria-hidden="true" /> Shortcuts
-        </button>
-        {unavailableButton(
-          'Render',
-          'AI render is not connected',
-          'Photo-style AI renders need a paid image model, which is a founder decision (OD-02, OD-08). Until then, the 3D view with your chosen floor and wall finishes is the honest picture of this plan, and you can download it from Export.',
-        )}
-        {unavailableButton(
-          'Share',
-          'Sharing needs sign-in',
-          'A share link needs the plan saved to a Tatva account. Web sign-in is not built yet. Export a PDF or PNG to share for now.',
+            <button
+              type="button"
+              className={styles.btn}
+              onClick={() => setSheetOpen(true)}
+              title="Keyboard shortcuts (?)"
+            >
+              <Keyboard size={16} aria-hidden="true" /> Shortcuts
+            </button>
+            {unavailableButton(
+              'Render',
+              'AI render is not connected',
+              'Photo-style AI renders need a paid image model, which is a founder decision (OD-02, OD-08). Until then, the 3D view with your chosen floor and wall finishes is the honest picture of this plan, and you can download it from Export.',
+            )}
+            {unavailableButton(
+              'Share',
+              'Sharing needs sign-in',
+              'A share link needs the plan saved to a Tatva account. Web sign-in is not built yet. Export a PDF or PNG to share for now.',
+            )}
+          </>
         )}
         <button
           type="button"
@@ -1119,78 +1203,86 @@ export function Editor({
         >
           Export
         </button>
-        <button
-          ref={leftToggle}
-          type="button"
-          className={`${styles.iconBtn} ${styles.drawerToggle}`}
-          aria-label="Assistant and checks panel"
-          aria-expanded={leftOpen}
-          aria-controls={leftId}
-          onClick={() => toggleDrawer('left')}
-        >
-          <PanelLeft size={16} aria-hidden="true" />
-        </button>
-        <button
-          ref={rightToggle}
-          type="button"
-          className={`${styles.iconBtn} ${styles.drawerToggle}`}
-          aria-label="Inspector panel"
-          aria-expanded={rightOpen}
-          aria-controls={inspectorId}
-          onClick={() => toggleDrawer('right')}
-        >
-          <PanelRight size={16} aria-hidden="true" />
-        </button>
+        {simple ? (
+          <ModeSwitch ref={modeSwitchRef} mode="simple" onSwitch={switchMode} />
+        ) : (
+          <>
+            <button
+              ref={leftToggle}
+              type="button"
+              className={`${styles.iconBtn} ${styles.drawerToggle}`}
+              aria-label="Assistant and checks panel"
+              aria-expanded={leftOpen}
+              aria-controls={leftId}
+              onClick={() => toggleDrawer('left')}
+            >
+              <PanelLeft size={16} aria-hidden="true" />
+            </button>
+            <button
+              ref={rightToggle}
+              type="button"
+              className={`${styles.iconBtn} ${styles.drawerToggle}`}
+              aria-label="Inspector panel"
+              aria-expanded={rightOpen}
+              aria-controls={inspectorId}
+              onClick={() => toggleDrawer('right')}
+            >
+              <PanelRight size={16} aria-hidden="true" />
+            </button>
+          </>
+        )}
       </header>
 
-      <div className={styles.body}>
-        <aside
-          id={leftId}
-          tabIndex={-1}
-          className={`${styles.left} ${leftOpen ? '' : styles.drawerClosed}`}
-          aria-label="Assistant and checks"
-          onKeyDown={(e) => drawerKey(e, 'left')}
-        >
-          <LeftPanel
-            tab={leftTab}
-            onTab={setLeftTab}
-            plan={plan}
-            analysis={analysis}
-            findings={findings}
-            ladder={ladder}
-            selection={selection}
-            units={units}
-            planId={planId}
-            run={run}
-            onSelect={(s) => {
-              setSelection(s);
-              setView('2d');
-            }}
-            status={status}
-            outlineHeadingId={outlineHeadingId}
-            doc={doc}
-            activeLevel={activeLevel}
-            onLevelFinding={(levelId, ids) => {
-              goToLevel(levelId);
-              const s = selectionFromIds(focusLevel(doc, levelId), ids);
-              if (s.items.length) setSelection(s);
-              const pick = ids.find((id) => doc.stairs.some((x) => x.id === id));
-              if (pick) setPart({ kind: 'stair', id: pick });
-              setView('2d');
-            }}
-            assistant={{
-              present: doc,
-              apply: applyAssistant,
-              undo,
-              preview: setProposalOutline,
-            }}
-            onRestore={(scene) => {
-              setHistory((h) => pushPlan(h, scene));
-              setFitKey((x) => x + 1);
-              setToast('Version restored. Undo goes back.');
-            }}
-          />
-        </aside>
+      <div className={simple ? `${styles.body} ${styles.simpleBody}` : styles.body}>
+        {simple ? null : (
+          <aside
+            id={leftId}
+            tabIndex={-1}
+            className={`${styles.left} ${leftOpen ? '' : styles.drawerClosed}`}
+            aria-label="Assistant and checks"
+            onKeyDown={(e) => drawerKey(e, 'left')}
+          >
+            <LeftPanel
+              tab={leftTab}
+              onTab={setLeftTab}
+              plan={plan}
+              analysis={analysis}
+              findings={findings}
+              ladder={ladder}
+              selection={selection}
+              units={units}
+              planId={planId}
+              run={run}
+              onSelect={(s) => {
+                setSelection(s);
+                setView('2d');
+              }}
+              status={status}
+              outlineHeadingId={outlineHeadingId}
+              doc={doc}
+              activeLevel={activeLevel}
+              onLevelFinding={(levelId, ids) => {
+                goToLevel(levelId);
+                const s = selectionFromIds(focusLevel(doc, levelId), ids);
+                if (s.items.length) setSelection(s);
+                const pick = ids.find((id) => doc.stairs.some((x) => x.id === id));
+                if (pick) setPart({ kind: 'stair', id: pick });
+                setView('2d');
+              }}
+              assistant={{
+                present: doc,
+                apply: applyAssistant,
+                undo,
+                preview: setProposalOutline,
+              }}
+              onRestore={(scene) => {
+                setHistory((h) => pushPlan(h, scene));
+                setFitKey((x) => x + 1);
+                setToast('Version restored. Undo goes back.');
+              }}
+            />
+          </aside>
+        )}
 
         <main className={styles.canvasWrap} aria-label="Plan">
           {view2d ? (
@@ -1201,7 +1293,7 @@ export function Editor({
               analysis={analysis}
               findings={canvasFindings}
               selection={selection}
-              tool={tool}
+              tool={shownTool}
               units={units}
               snapOn={snapOn}
               gridMm={gridMm}
@@ -1253,7 +1345,8 @@ export function Editor({
           ) : (
             <View3D plan={plan} mode={view} doc={doc} levelId={activeLevel} />
           )}
-          {view2d ? (
+          {/* BF-011: Simple mode shows the floor bar for multi-floor plans only. */}
+          {view2d && (!simple || multi) ? (
             <LevelBar
               doc={doc}
               active={activeLevel}
@@ -1265,7 +1358,7 @@ export function Editor({
           ) : null}
 
           <div className={styles.hud}>
-            {plan.walls.length === 0 && view2d && tool === 'wall' && !underlay ? (
+            {plan.walls.length === 0 && view2d && shownTool === 'wall' && !underlay ? (
               <p className={styles.hint}>Start here: click to place the first corner of a wall.</p>
             ) : null}
             {hint && view2d ? <p className={styles.hint}>{hint}</p> : null}
@@ -1277,7 +1370,7 @@ export function Editor({
                 onCancel={() => setNoteDraft(null)}
               />
             ) : null}
-            {view2d && tool === 'measure' && measurePts.length >= 2 ? (
+            {view2d && shownTool === 'measure' && measurePts.length >= 2 ? (
               <div className={styles.measurePanel} role="status" aria-label="Measurement">
                 <span>
                   {measureText(
@@ -1352,180 +1445,225 @@ export function Editor({
               </p>
             ) : null}
           </div>
+          {simple ? (
+            // BF-011: the plan as a list and zoom stay one tap away without the hidden panels
+            // (D-BF-0111, D-BF-0116). Words from the BF-010 copy deck.
+            <div className={styles.simpleCanvasBar}>
+              <button
+                type="button"
+                className={styles.btn}
+                onClick={openOutline}
+                data-testid="plan-as-list"
+              >
+                <List size={16} aria-hidden="true" /> Read my plan as a list
+              </button>
+              {view2d ? (
+                <span className={styles.group} role="group" aria-label="Zoom">
+                  <button
+                    type="button"
+                    className={styles.btn}
+                    onClick={() => setZoomRequest((z) => ({ n: z.n + 1, factor: 0.8 }))}
+                  >
+                    <ZoomIn size={16} aria-hidden="true" /> Zoom in
+                  </button>
+                  <button
+                    type="button"
+                    className={styles.btn}
+                    onClick={() => setZoomRequest((z) => ({ n: z.n + 1, factor: 1.25 }))}
+                  >
+                    <ZoomOut size={16} aria-hidden="true" /> Zoom out
+                  </button>
+                  <button
+                    type="button"
+                    className={styles.btn}
+                    onClick={() => setFitKey((x) => x + 1)}
+                  >
+                    <Maximize size={16} aria-hidden="true" /> Fit to screen
+                  </button>
+                </span>
+              ) : null}
+            </div>
+          ) : null}
           <div className={styles.north}>
             {plan.facing ? `Entrance (top) faces ${plan.facing}` : 'Orientation not given'}
           </div>
         </main>
 
-        <aside
-          id={inspectorId}
-          tabIndex={-1}
-          className={`${styles.right} ${rightOpen ? '' : styles.drawerClosed}`}
-          aria-label="Inspector"
-          onKeyDown={(e) => drawerKey(e, 'right')}
-        >
-          {part ? (
-            <LevelPartInspector
-              doc={doc}
-              part={part}
+        {simple ? null : (
+          <aside
+            id={inspectorId}
+            tabIndex={-1}
+            className={`${styles.right} ${rightOpen ? '' : styles.drawerClosed}`}
+            aria-label="Inspector"
+            onKeyDown={(e) => drawerKey(e, 'right')}
+          >
+            {part ? (
+              <LevelPartInspector
+                doc={doc}
+                part={part}
+                findings={findings}
+                units={units}
+                run={run}
+                onClose={() => setPart(null)}
+              />
+            ) : null}
+            <Inspector
+              plan={plan}
+              analysis={analysis}
+              selection={selection}
               findings={findings}
               units={units}
               run={run}
-              onClose={() => setPart(null)}
+              onSelect={setSelection}
+              onRotate={rotateSelection}
+              onDuplicate={duplicateSelection}
+              onDelete={deleteSelection}
+              snapBack={snapBack}
+              onSnapBack={setSnapBack}
+              roomSizes={roomSizes}
+              onRoomSizes={setRoomSizes}
+              showSite={showSite}
+              onShowSite={setShowSite}
+              wetOverlay={wetOn}
+              onWetOverlay={setWetOn}
+              kitchenPick={kitchenPick}
+              onKitchenPick={setKitchenPick}
             />
-          ) : null}
-          <Inspector
-            plan={plan}
-            analysis={analysis}
-            selection={selection}
-            findings={findings}
-            units={units}
-            run={run}
-            onSelect={setSelection}
-            onRotate={rotateSelection}
-            onDuplicate={duplicateSelection}
-            onDelete={deleteSelection}
-            snapBack={snapBack}
-            onSnapBack={setSnapBack}
-            roomSizes={roomSizes}
-            onRoomSizes={setRoomSizes}
-            showSite={showSite}
-            onShowSite={setShowSite}
-            wetOverlay={wetOn}
-            onWetOverlay={setWetOn}
-            kitchenPick={kitchenPick}
-            onKitchenPick={setKitchenPick}
-          />
-        </aside>
+          </aside>
+        )}
       </div>
 
-      <footer className={styles.bottombar} role="toolbar" aria-label="Drawing tools">
-        {TOOLS.map((t) => {
-          const s = shortcut(t.shortcut);
-          const key = s.keys[0]!;
-          return (
-            <button
-              key={t.id}
-              type="button"
-              className={`${styles.tool} ${tool === t.id && view2d ? styles.toolActive : ''}`}
-              aria-pressed={tool === t.id}
-              disabled={!view2d}
-              onClick={() => pickTool(t.id)}
-              title={`${s.label} (${key})${t.more ? `. ${t.more}` : ''}`}
+      {simple ? null : (
+        <footer className={styles.bottombar} role="toolbar" aria-label="Drawing tools">
+          {TOOLS.map((t) => {
+            const s = shortcut(t.shortcut);
+            const key = s.keys[0]!;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                className={`${styles.tool} ${tool === t.id && view2d ? styles.toolActive : ''}`}
+                aria-pressed={tool === t.id}
+                disabled={!view2d}
+                onClick={() => pickTool(t.id)}
+                title={`${s.label} (${key})${t.more ? `. ${t.more}` : ''}`}
+              >
+                <t.icon size={18} aria-hidden="true" />
+                {s.label}
+                <span className={styles.kbd}>{key}</span>
+              </button>
+            );
+          })}
+          {underlay ? (
+            <>
+              <span className={styles.divider} />
+              <button
+                type="button"
+                className={`${styles.tool} ${tool === 'calibrate' ? styles.toolActive : ''}`}
+                disabled={!view2d}
+                onClick={() => setTool('calibrate')}
+              >
+                <Ruler size={18} aria-hidden="true" />
+                Calibrate
+                <span className={styles.kbd}>{underlay.calibrated ? 'set' : 'needed'}</span>
+              </button>
+              <button
+                type="button"
+                className={styles.tool}
+                disabled={!view2d || finding || !underlayUrl}
+                onClick={() => void runFinder()}
+                title={
+                  underlayUrl
+                    ? 'Experimental wall finder'
+                    : 'Open the image again to use the wall finder'
+                }
+              >
+                <ScanLine size={18} aria-hidden="true" />
+                {finding ? 'Finding' : 'Find walls'}
+                <span className={styles.kbd}>beta</span>
+              </button>
+            </>
+          ) : null}
+          <span className={styles.divider} />
+          <label className={styles.row}>
+            <input type="checkbox" checked={snapOn} onChange={(e) => setSnapOn(e.target.checked)} />
+            <span className={styles.muted}>Snap</span>
+          </label>
+          <label className={styles.row}>
+            <span className={styles.muted}>Grid</span>
+            <select
+              className={styles.select}
+              value={gridMm}
+              onChange={(e) => setGridMm(Number(e.target.value))}
+              aria-label="Grid step"
             >
-              <t.icon size={18} aria-hidden="true" />
-              {s.label}
-              <span className={styles.kbd}>{key}</span>
-            </button>
-          );
-        })}
-        {underlay ? (
-          <>
-            <span className={styles.divider} />
-            <button
-              type="button"
-              className={`${styles.tool} ${tool === 'calibrate' ? styles.toolActive : ''}`}
-              disabled={!view2d}
-              onClick={() => setTool('calibrate')}
-            >
-              <Ruler size={18} aria-hidden="true" />
-              Calibrate
-              <span className={styles.kbd}>{underlay.calibrated ? 'set' : 'needed'}</span>
-            </button>
-            <button
-              type="button"
-              className={styles.tool}
-              disabled={!view2d || finding || !underlayUrl}
-              onClick={() => void runFinder()}
-              title={
-                underlayUrl
-                  ? 'Experimental wall finder'
-                  : 'Open the image again to use the wall finder'
+              <option value={50}>{len(50, units)}</option>
+              <option value={100}>{len(100, units)}</option>
+              <option value={250}>{len(250, units)}</option>
+              <option value={500}>{len(500, units)}</option>
+            </select>
+          </label>
+          <label className={styles.row}>
+            <span className={styles.muted}>Angle step</span>
+            <select
+              className={styles.select}
+              value={angleStep === null ? 'off' : String(angleStep)}
+              onChange={(e) =>
+                setAngleStep(
+                  e.target.value === 'off' ? null : (Number(e.target.value) as AngleStep),
+                )
               }
+              aria-label="Angle step"
             >
-              <ScanLine size={18} aria-hidden="true" />
-              {finding ? 'Finding' : 'Find walls'}
-              <span className={styles.kbd}>beta</span>
+              {ANGLE_STEPS.map((a) => (
+                <option key={a} value={String(a)}>{`${a} degrees`}</option>
+              ))}
+              <option value="off">Off</option>
+            </select>
+          </label>
+          {view2d && tool === 'wall' ? (
+            <TypedEntry units={units} chain={chainInfo} onPlace={placeTypedCorner} />
+          ) : null}
+          {view2d && tool === 'column' ? (
+            <ColumnSizeEntry value={columnText} units={units} onChange={setColumnText} />
+          ) : null}
+          <span className={styles.spacer} />
+          <span className={styles.group} role="group" aria-label="Zoom">
+            <button
+              type="button"
+              className={styles.iconBtn}
+              aria-label="Zoom out"
+              title="Zoom out (or pinch, or scroll)"
+              onClick={() => setZoomRequest((z) => ({ n: z.n + 1, factor: 1.25 }))}
+              disabled={!view2d}
+            >
+              <ZoomOut size={16} aria-hidden="true" />
             </button>
-          </>
-        ) : null}
-        <span className={styles.divider} />
-        <label className={styles.row}>
-          <input type="checkbox" checked={snapOn} onChange={(e) => setSnapOn(e.target.checked)} />
-          <span className={styles.muted}>Snap</span>
-        </label>
-        <label className={styles.row}>
-          <span className={styles.muted}>Grid</span>
-          <select
-            className={styles.select}
-            value={gridMm}
-            onChange={(e) => setGridMm(Number(e.target.value))}
-            aria-label="Grid step"
-          >
-            <option value={50}>{len(50, units)}</option>
-            <option value={100}>{len(100, units)}</option>
-            <option value={250}>{len(250, units)}</option>
-            <option value={500}>{len(500, units)}</option>
-          </select>
-        </label>
-        <label className={styles.row}>
-          <span className={styles.muted}>Angle step</span>
-          <select
-            className={styles.select}
-            value={angleStep === null ? 'off' : String(angleStep)}
-            onChange={(e) =>
-              setAngleStep(e.target.value === 'off' ? null : (Number(e.target.value) as AngleStep))
-            }
-            aria-label="Angle step"
-          >
-            {ANGLE_STEPS.map((a) => (
-              <option key={a} value={String(a)}>{`${a} degrees`}</option>
-            ))}
-            <option value="off">Off</option>
-          </select>
-        </label>
-        {view2d && tool === 'wall' ? (
-          <TypedEntry units={units} chain={chainInfo} onPlace={placeTypedCorner} />
-        ) : null}
-        {view2d && tool === 'column' ? (
-          <ColumnSizeEntry value={columnText} units={units} onChange={setColumnText} />
-        ) : null}
-        <span className={styles.spacer} />
-        <span className={styles.group} role="group" aria-label="Zoom">
-          <button
-            type="button"
-            className={styles.iconBtn}
-            aria-label="Zoom out"
-            title="Zoom out (or pinch, or scroll)"
-            onClick={() => setZoomRequest((z) => ({ n: z.n + 1, factor: 1.25 }))}
-            disabled={!view2d}
-          >
-            <ZoomOut size={16} aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            className={styles.iconBtn}
-            aria-label="Zoom in"
-            title="Zoom in (or pinch, or scroll)"
-            onClick={() => setZoomRequest((z) => ({ n: z.n + 1, factor: 0.8 }))}
-            disabled={!view2d}
-          >
-            <ZoomIn size={16} aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            className={styles.btn}
-            onClick={() => setFitKey((x) => x + 1)}
-            disabled={!view2d}
-          >
-            <Maximize size={16} aria-hidden="true" /> Fit
-          </button>
-        </span>
-        <span className={styles.caption}>
-          <Box size={12} aria-hidden="true" />{' '}
-          {`${analysis.rooms.filter((r) => r.polygon).length} rooms · ${findings.filter((f) => f.severity === 'error').length} errors · ${findings.filter((f) => f.severity === 'warning').length} warnings`}
-        </span>
-      </footer>
+            <button
+              type="button"
+              className={styles.iconBtn}
+              aria-label="Zoom in"
+              title="Zoom in (or pinch, or scroll)"
+              onClick={() => setZoomRequest((z) => ({ n: z.n + 1, factor: 0.8 }))}
+              disabled={!view2d}
+            >
+              <ZoomIn size={16} aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              className={styles.btn}
+              onClick={() => setFitKey((x) => x + 1)}
+              disabled={!view2d}
+            >
+              <Maximize size={16} aria-hidden="true" /> Fit
+            </button>
+          </span>
+          <span className={styles.caption}>
+            <Box size={12} aria-hidden="true" />{' '}
+            {`${analysis.rooms.filter((r) => r.polygon).length} rooms · ${findings.filter((f) => f.severity === 'error').length} errors · ${findings.filter((f) => f.severity === 'warning').length} warnings`}
+          </span>
+        </footer>
+      )}
 
       <ShortcutSheet
         open={sheetOpen}
@@ -1590,6 +1728,22 @@ export function Editor({
           </div>
         </form>
       </Modal>
+      {simple ? (
+        <Modal open={listOpen} onClose={() => setListOpen(false)} title="Read my plan as a list">
+          <PlanOutline
+            plan={plan}
+            analysis={analysis}
+            findings={findings}
+            status={status}
+            headingId={outlineHeadingId}
+            onSelect={(s) => {
+              setSelection(s);
+              setView('2d');
+              setListOpen(false);
+            }}
+          />
+        </Modal>
+      ) : null}
       <Modal
         open={unavailable !== null}
         onClose={() => setUnavailable(null)}
