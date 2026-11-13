@@ -7,7 +7,7 @@ import {
 } from '@tatva/contracts';
 import { applyRequirementPatch } from '@tatva/design';
 import { CircleAlert, MessageCircle, X } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createAnnouncer } from '../a11y/announce';
 import { LiveRegions } from '../a11y/LiveRegions';
 import type { PlanMode } from '../prefs';
@@ -105,9 +105,11 @@ export function Conversation({
   const firstOptionRef = useRef<HTMLButtonElement>(null);
   const regionRef = useRef<HTMLElement>(null);
   const turnsRef = useRef(turns);
-  turnsRef.current = turns;
   const contextRef = useRef(context);
-  contextRef.current = context;
+  useLayoutEffect(() => {
+    turnsRef.current = turns;
+    contextRef.current = context;
+  });
   const focusOption = useRef(false);
 
   useEffect(() => () => announcer.dispose(), [announcer]);
@@ -127,7 +129,7 @@ export function Conversation({
     try {
       p = interpret(words, contextRef.current);
     } catch (err) {
-      p = Promise.reject(err);
+      p = Promise.reject(err instanceof Error ? err : new Error(String(err)));
     }
     p.then(
       (result) => {
@@ -367,6 +369,7 @@ export function Conversation({
         onChoose={send}
         firstOptionRef={firstOptionRef}
         disabled={busy}
+        scrollKey={`${layout}-${sheet}-${status}`}
       />
       {status === 'reading' || status === 'generating' ? (
         <div className={styles.status} role="status">

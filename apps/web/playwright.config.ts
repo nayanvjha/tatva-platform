@@ -3,9 +3,11 @@ import { defineConfig, devices } from '@playwright/test';
 // Plan Studio scripts (DS-027) run only when asked: PLAN_STUDIO_E2E=on turns the studio on in the
 // test server and adds the plan-perf and plan-behaviour projects. The default run is unchanged.
 const planStudio = process.env.PLAN_STUDIO_E2E === 'on';
-const PLAN_SPECS = /plan-(perf|behaviour|a11y|touch|floors|generator-v2|boq|modes|home)\.spec\.ts$/;
-// BF-011: PLAN_STUDIO_SIMPLE_E2E=on also turns the Simple mode switch on, for plan-modes and
-// plan-home (BF-012) only, so the other plan specs keep running with it off.
+const PLAN_SPECS =
+  /plan-(perf|behaviour|a11y|touch|floors|generator-v2|boq|modes|home|conversation)\.spec\.ts$/;
+// BF-011: PLAN_STUDIO_SIMPLE_E2E=on also turns the Simple mode switch on, for plan-modes,
+// plan-home (BF-012) and plan-conversation (BF-020) only, so the other plan specs keep running
+// with it off.
 const planSimple = planStudio && process.env.PLAN_STUDIO_SIMPLE_E2E === 'on';
 
 /**
@@ -121,6 +123,17 @@ export default defineConfig({
           {
             name: 'plan-home-phone',
             testMatch: /plan-home\.spec\.ts$/,
+            use: { ...devices['Pixel 7'] },
+          },
+          // BF-020: the conversation shell, as a laptop panel and a phone bottom sheet.
+          {
+            name: 'plan-conversation',
+            testMatch: /plan-conversation\.spec\.ts$/,
+            use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
+          },
+          {
+            name: 'plan-conversation-phone',
+            testMatch: /plan-conversation\.spec\.ts$/,
             use: { ...devices['Pixel 7'] },
           },
           {

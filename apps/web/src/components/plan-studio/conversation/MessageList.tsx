@@ -2,7 +2,7 @@
 
 import type { InterpretReader, PlanConversationTurn } from '@tatva/contracts';
 import { Info } from 'lucide-react';
-import type { Ref } from 'react';
+import { type Ref, useEffect, useRef } from 'react';
 import { HONESTY_LABELS } from '../honesty';
 import { CONV_COPY as C } from './copy';
 import styles from './conversation.module.css';
@@ -23,6 +23,7 @@ export function MessageList({
   onChoose,
   firstOptionRef,
   disabled = false,
+  scrollKey,
 }: {
   turns: readonly PlanConversationTurn[];
   /** Words being read now (not yet a turn). */
@@ -32,41 +33,58 @@ export function MessageList({
   /** The first option of the latest question, for focus. */
   firstOptionRef?: Ref<HTMLButtonElement>;
   disabled?: boolean;
+  /** Changes when the space for the list changes (sheet height), to keep the newest in view. */
+  scrollKey?: string;
 }) {
   const lastQuestion = turns.findLastIndex((t) => t.result?.kind === 'question');
+  const logRef = useRef<HTMLDivElement>(null);
+  // The newest message stays in view.
+  useEffect(() => {
+    const el = logRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [turns.length, pending, scrollKey]);
   return (
-    <ol className={styles.messages} role="log" aria-live="off" aria-label={C['conv.log_aria']}>
-      {turns.map((t, i) => (
-        <li
-          key={t.id}
-          className={`${styles.msg} ${t.from === 'person' ? styles.msgPerson : styles.msgTatva}`}
-        >
-          <p className={styles.who}>{t.from === 'person' ? C['conv.you'] : C['conv.tatva']}</p>
-          {t.from === 'person' ? (
-            <p className={styles.body}>{t.text}</p>
-          ) : (
-            <TatvaBody
-              turn={t}
-              onChoose={onChoose}
-              disabled={disabled}
-              optionRef={i === lastQuestion ? firstOptionRef : undefined}
-            />
-          )}
-          {t.from === 'tatva' && t.result ? (
-            <p className={styles.honest}>
-              <Info size={16} aria-hidden="true" />
-              <span>{labelFor(t.result.reader)}</span>
-            </p>
-          ) : null}
-        </li>
-      ))}
-      {pending ? (
-        <li className={`${styles.msg} ${styles.msgPerson}`}>
-          <p className={styles.who}>{C['conv.you']}</p>
-          <p className={styles.body}>{pending}</p>
-        </li>
-      ) : null}
-    </ol>
+    <div
+      ref={logRef}
+      className={styles.messages}
+      role="log"
+      aria-live="off"
+      aria-label={C['conv.log_aria']}
+      tabIndex={0}
+    >
+      <ol className={styles.list}>
+        {turns.map((t, i) => (
+          <li
+            key={t.id}
+            className={`${styles.msg} ${t.from === 'person' ? styles.msgPerson : styles.msgTatva}`}
+          >
+            <p className={styles.who}>{t.from === 'person' ? C['conv.you'] : C['conv.tatva']}</p>
+            {t.from === 'person' ? (
+              <p className={styles.body}>{t.text}</p>
+            ) : (
+              <TatvaBody
+                turn={t}
+                onChoose={onChoose}
+                disabled={disabled}
+                optionRef={i === lastQuestion ? firstOptionRef : undefined}
+              />
+            )}
+            {t.from === 'tatva' && t.result ? (
+              <p className={styles.honest}>
+                <Info size={16} aria-hidden="true" />
+                <span>{labelFor(t.result.reader)}</span>
+              </p>
+            ) : null}
+          </li>
+        ))}
+        {pending ? (
+          <li className={`${styles.msg} ${styles.msgPerson}`}>
+            <p className={styles.who}>{C['conv.you']}</p>
+            <p className={styles.body}>{pending}</p>
+          </li>
+        ) : null}
+      </ol>
+    </div>
   );
 }
 

@@ -25,6 +25,12 @@
   text-align: center;
 }
 
+@media (max-width: 767.98px) {
+  .planArea {
+    place-items: start center;
+  }
+}
+
 .planEmpty {
   max-width: var(--tv-layout-measure);
   margin: 0;
@@ -157,13 +163,22 @@
 .messages {
   flex: 1;
   min-height: 0;
-  margin: 0;
   padding: var(--tv-space-16);
   overflow-y: auto;
-  list-style: none;
+}
+
+.messages:focus-visible {
+  outline: var(--tv-border-width-focus) solid var(--tv-focus-ring);
+  outline-offset: calc(var(--tv-border-width-focus) * -1);
+}
+
+.list {
   display: flex;
   flex-direction: column;
   gap: var(--tv-space-12);
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 .msg {
