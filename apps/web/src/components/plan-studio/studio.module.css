@@ -2089,3 +2089,65 @@
   margin: 0;
   overflow-wrap: anywhere;
 }
+
+/* ---------- BF-011: Simple mode ---------- */
+/* No drawing toolbar row, and no side panels: the canvas takes the width. */
+.simpleApp {
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+.simpleBody {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* One line from 1,024 px; on a phone the bar wraps instead of scrolling sideways. */
+.simpleTopbar {
+  flex-wrap: wrap;
+  overflow-x: visible;
+  gap: var(--tv-space-8);
+  row-gap: var(--tv-space-4);
+}
+
+.simpleTopbar .nameInput {
+  min-width: 8rem;
+  height: var(--tv-target-min);
+}
+
+/* Targets of at least 44 by 44 px in Simple mode. */
+.simpleTopbar :where(.btn, .btnPrimary, .btnGhost),
+.simpleCanvasBar .btn {
+  min-height: var(--tv-target-min);
+  min-width: var(--tv-target-min);
+}
+
+.simpleTopbar .seg button {
+  min-height: var(--tv-target-min);
+  min-width: var(--tv-target-min);
+}
+
+.modeSwitch {
+  white-space: nowrap;
+}
+
+/* "Read my plan as a list" and zoom, over the bottom of the canvas. */
+.simpleCanvasBar {
+  position: absolute;
+  left: var(--tv-space-12);
+  right: var(--tv-space-12);
+  bottom: var(--tv-space-12);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--tv-space-8);
+  align-items: center;
+  pointer-events: none;
+}
+
+.simpleCanvasBar > * {
+  pointer-events: auto;
+}
+
+@media (max-width: 48rem) {
+  .simpleTopbar .spacer {
+    display: none;
+  }
+}
