@@ -100,7 +100,11 @@ export class FilesService {
       this.settings.get(SETTING.aiIntake.key, SETTING.aiIntake.schema),
     ]);
     // EC-003: `room_upload` is the sub-switch for AI photo uploads, under `features.ai`.
-    if (!flag.enabled || !capabilities?.room_analysis || !(await this.features.isOn('room_upload'))) {
+    if (
+      !flag.enabled ||
+      !capabilities?.room_analysis ||
+      !(await this.features.isOn('room_upload'))
+    ) {
       throw new ApiError('FILE_PURPOSE_NOT_ALLOWED', { purpose: body.purpose });
     }
     const held = await this.db.db

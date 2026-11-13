@@ -114,6 +114,8 @@ const ON: AppFlags = { ...OFF, ai: true };
 function serve(flags: AppFlags, me: Me = baseMe) {
   mockAuth.state = { kind: 'signed_in', me };
   mockRequest.mockImplementation((path: string) => {
+    // EC-003: an API without the one route; the app reads the four switches instead.
+    if (path === '/app/features') return Promise.reject(new Error('no route'));
     if (path === '/app/flags') return Promise.resolve(flags);
     if (path === '/me') return Promise.resolve(me);
     if (path === '/me/homeowner-profile') return Promise.resolve({ locality: null });
@@ -156,10 +158,10 @@ describe('features.ai off (AC-1)', () => {
     expect(mockStackScreens).toContain('locality');
   });
 
-  it('a deep link into the ai group leaves for Discover', async () => {
+  it('a deep link into the ai group shows Not available (EC-003, spec 7.6)', async () => {
     await primeFlags(OFF);
     render(<AiLayout />);
-    expect(mockReplace).toHaveBeenCalledWith('/');
+    expect(screen.getByText("This part of Tatva isn't available yet.")).toBeTruthy();
   });
 
   it('the Canvas tab has no "Design with AI" hero', async () => {

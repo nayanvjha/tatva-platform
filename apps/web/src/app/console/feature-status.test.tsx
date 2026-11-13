@@ -65,13 +65,19 @@ describe('EC-A-01 Feature status (EC-003)', () => {
 
   it('says why: a follower names what it follows, an off parent is named, an override says which way', () => {
     expect(
-      whyText(flag({ follows: 'design_canvas', here: { state: 'on', source: 'follows', missing: [] } }), byId),
+      whyText(
+        flag({ follows: 'design_canvas', here: { state: 'on', source: 'follows', missing: [] } }),
+        byId,
+      ),
     ).toBe('Follows another feature: Room designer');
     expect(whyText(flag({ here: { state: 'off', source: 'requires', missing: [] } }), byId)).toBe(
       'Needs a feature that is off: AI area, Room photo upload',
     );
     expect(
-      whyText(flag({ override: false, here: { state: 'off', source: 'override', missing: [] } }), byId),
+      whyText(
+        flag({ override: false, here: { state: 'off', source: 'override', missing: [] } }),
+        byId,
+      ),
     ).toBe('Staff override (Off)');
   });
 

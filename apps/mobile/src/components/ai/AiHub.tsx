@@ -1,3 +1,4 @@
+import { featureState, useFeatures } from '@/lib/features';
 import { router } from 'expo-router';
 import { FileText, History } from 'lucide-react-native';
 import { useEffect, useRef } from 'react';
@@ -38,6 +39,7 @@ export function AiHub() {
   const me = auth.kind === 'signed_in' ? auth.me : null;
   const role = me?.active_role === 'professional' ? 'professional' : 'homeowner';
   const offline = useIsOffline();
+  const features = useFeatures();
   const { status, failed, reload } = useAiStatus();
   const consent = useAiConsent({ status, role, onChanged: reload });
   const suspended = me !== null && (me.status === 'suspended' || me.suspension !== null);
@@ -52,9 +54,12 @@ export function AiHub() {
     openFirstUse();
   }, [needsConsent, suspended, offline, status, openFirstUse]);
 
+  // EC-003 (D-EC-02): room reading is ON but no real AI provider is set up here.
+  const notSetUp = featureState(features, 'photo_analysis') === 'not_set_up';
   let panel: AiStateName | null = null;
   if (offline) panel = 'offline';
   else if (suspended) panel = 'account_restricted';
+  else if (notSetUp && role === 'homeowner') panel = 'not_set_up';
   else if (status && (status.paused || !status.enabled)) panel = 'service_paused';
   else if (needsConsent && consent.declined) panel = 'consent_declined';
   // While the sheet is open it is the "Consent needed" state itself (68.2); no second copy behind it.

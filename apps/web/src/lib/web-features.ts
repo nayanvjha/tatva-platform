@@ -1,4 +1,9 @@
-import { FEATURE_FLAG_BY_ID, flagDefault, type FeatureFlagId, type FlagEnv } from '@tatva/contracts';
+import {
+  FEATURE_FLAG_BY_ID,
+  flagDefault,
+  type FeatureFlagId,
+  type FlagEnv,
+} from '@tatva/contracts';
 
 /**
  * EC-003: the web has no member sign-in yet (003a), so the public site reads its switches from
@@ -21,7 +26,12 @@ export function webEnv(raw: string | undefined): FlagEnv {
 
 export function webFlagOn(id: WebFlag, env: Record<string, string | undefined>): boolean {
   const own = env[WEB_FLAG_VARS[id]];
-  const on = own === 'on' ? true : own === 'off' ? false : flagDefault(FEATURE_FLAG_BY_ID.get(id)!, webEnv(env.APP_ENV));
+  const on =
+    own === 'on'
+      ? true
+      : own === 'off'
+        ? false
+        : flagDefault(FEATURE_FLAG_BY_ID.get(id)!, webEnv(env.APP_ENV));
   // Generator v2 needs Plan Studio itself (the registry's `requires`).
   if (id === 'plan_generator_v2') return on && webFlagOn('plan_generation', env);
   return on;

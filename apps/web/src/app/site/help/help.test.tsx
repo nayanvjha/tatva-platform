@@ -5,7 +5,9 @@ import HelpPage from './page';
 
 describe('EC-X-05 web help (EC-003)', () => {
   it('shows how Tatva uses AI and every label with its meaning', () => {
-    const out = renderToStaticMarkup(<HelpPage />).replace(/&#x27;/g, "'").replace(/&quot;/g, '"');
+    const out = renderToStaticMarkup(<HelpPage />)
+      .replace(/&#x27;/g, "'")
+      .replace(/&quot;/g, '"');
     expect(out).toContain('How Tatva uses AI');
     expect(out).toContain('What the labels mean');
     for (const s of ECOSYSTEM_HELP.labels.sections)

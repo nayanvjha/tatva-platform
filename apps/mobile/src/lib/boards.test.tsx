@@ -163,7 +163,8 @@ describe('boardProblemOf', () => {
   });
 });
 
-describe('GET /app/flags', () => {
+const on = { state: 'on', missing: [] };
+describe('GET /app/features as the four app flags (EC-003)', () => {
   it('starts off, turns on when the API says so, and a failed read keeps the last answer', async () => {
     expect(currentAppFlags()).toEqual({
       canvas: false,
@@ -171,16 +172,35 @@ describe('GET /app/flags', () => {
       canvas_prefs: false,
       ai: false,
     });
-    mockRequest.mockResolvedValueOnce({ canvas: false, boards: true });
+    mockRequest.mockResolvedValueOnce({ flags: { collections: on } });
     await refreshAppFlags();
-    expect(currentAppFlags()).toEqual({ canvas: false, boards: true });
+    expect(currentAppFlags()).toEqual({
+      canvas: false,
+      boards: true,
+      canvas_prefs: false,
+      ai: false,
+    });
     mockRequest.mockRejectedValueOnce(new NetworkError('r', false));
     await refreshAppFlags();
-    expect(currentAppFlags()).toEqual({ canvas: false, boards: true });
+    expect(currentAppFlags()).toMatchObject({ canvas: false, boards: true });
+  });
+
+  it('an older API without the route is read through GET /app/flags', async () => {
+    mockRequest
+      .mockRejectedValueOnce(new Error('404'))
+      .mockResolvedValueOnce({ canvas: true, boards: false, canvas_prefs: false, ai: false });
+    await refreshAppFlags();
+    expect(currentAppFlags()).toEqual({
+      canvas: true,
+      boards: false,
+      canvas_prefs: false,
+      ai: false,
+    });
+    expect(mockRequest).toHaveBeenLastCalledWith('/app/flags', expect.anything());
   });
 
   it('the hook reads once and updates its screen', async () => {
-    mockRequest.mockResolvedValueOnce({ canvas: true, boards: true });
+    mockRequest.mockResolvedValueOnce({ flags: { inspiration_feed: on, collections: on } });
     const { result } = renderHook(() => useAppFlags());
     expect(result.current).toEqual({
       canvas: false,
@@ -191,7 +211,7 @@ describe('GET /app/flags', () => {
     await act(async () => {
       for (let i = 0; i < 6; i += 1) await Promise.resolve();
     });
-    expect(result.current).toEqual({ canvas: true, boards: true });
-    expect(mockRequest).toHaveBeenCalledWith('/app/flags', expect.anything());
+    expect(result.current).toMatchObject({ canvas: true, boards: true });
+    expect(mockRequest).toHaveBeenCalledWith('/app/features', expect.anything());
   });
 });

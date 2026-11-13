@@ -190,8 +190,7 @@ export class AiGatewayService {
     const capabilities: AiStatus['capabilities'] = {};
     for (const c of AiCapabilityLive.options) {
       const entry: AiStatus['capabilities'][typeof c] = {
-        enabled:
-          flag.enabled && Boolean(caps?.[c]) && !paused.includes(c) && this.setUp(routes[c]),
+        enabled: flag.enabled && Boolean(caps?.[c]) && !paused.includes(c) && this.setUp(routes[c]),
       };
       const limit = limits?.[c];
       if (limit) {

@@ -339,6 +339,12 @@ function AccountSettings({ me }: { me: Me }) {
 
   const helpGroup = (
     <RowGroup title="Help">
+      {/* EC-X-05: how Tatva uses AI and what the labels mean, in the app (also on the web). */}
+      <ListRow
+        title="How Tatva uses AI and labels"
+        dense={pro}
+        onPress={() => router.push('/account/help')}
+      />
       <ExternalRow title="Help and support" path="/help" dense={pro} />
       <ListRow title="Changed your number?" dense={pro} onPress={() => setNumberSheet(true)} />
       <ExternalRow title="Terms" path="/terms" dense={pro} />

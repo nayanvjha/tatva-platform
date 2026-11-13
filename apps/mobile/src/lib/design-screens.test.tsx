@@ -121,14 +121,15 @@ beforeEach(() => {
 
 describe('Adapt to my room on an idea', () => {
   it('shows only while the switch is on, and never to the idea maker', async () => {
-    mockRequest.mockResolvedValue({ enabled: false });
+    // EC-003: the switch comes from GET /app/features (`design_canvas`).
+    mockRequest.mockResolvedValue({ flags: { design_canvas: { state: 'off', missing: [] } } });
     const off = wrap(<AdaptToRoom ideaId={IDEA} own={false} />);
     await flush();
     expect(screen.queryByText('Adapt to my room')).toBeNull();
     off.unmount();
 
     resetDesignStatus();
-    mockRequest.mockResolvedValue({ enabled: true });
+    mockRequest.mockResolvedValue({ flags: { design_canvas: { state: 'on', missing: [] } } });
     const own = wrap(<AdaptToRoom ideaId={IDEA} own />);
     await flush();
     expect(screen.queryByText('Adapt to my room')).toBeNull();

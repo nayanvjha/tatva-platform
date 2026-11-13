@@ -38,7 +38,9 @@ const code = (body: unknown) => ErrorEnvelope.parse(body).error.code;
 let restore: { key: string; value: unknown }[] = [];
 async function remember(...keys: string[]) {
   for (const key of keys) {
-    const [row] = await h.db.sql<{ value: unknown }[]>`SELECT value FROM settings WHERE key = ${key}`;
+    const [row] = await h.db.sql<
+      { value: unknown }[]
+    >`SELECT value FROM settings WHERE key = ${key}`;
     restore.push({ key, value: row!.value });
   }
 }
@@ -78,7 +80,8 @@ describe('GET /app/features (EC-003)', () => {
     await overrides({ collections: false });
     expect((await features()).collections?.state).toBe('off');
     // A capability on without the AI area stays off; with it, the fake runs in test, so "on".
-    await h.db.sql`UPDATE settings SET value = value || '{"room_analysis":true}' WHERE key = 'ai.capabilities'`;
+    await h.db
+      .sql`UPDATE settings SET value = value || '{"room_analysis":true}' WHERE key = 'ai.capabilities'`;
     expect((await features()).photo_analysis?.state).toBe('off');
     await setting('features.ai', { enabled: true });
     const f = await features();
@@ -114,7 +117,7 @@ describe('each flag controls its feature (EC-003)', () => {
         SELECT value FROM settings WHERE key = ${s.key}`;
       await setting(s.key, { ...row!.value, [field]: true });
       const read = async () =>
-        ((await h.settings.get(s.key, s.schema as never)) as Record<string, unknown>)[field];
+        (await h.settings.get<Record<string, unknown>>(s.key, s.schema as never))[field];
       // Stored on: on for a built flag, off for one that is not built (room_redesign).
       expect(await read()).toBe(flag.built);
       await overrides({ [flag.id]: false });
@@ -128,15 +131,19 @@ describe('each flag controls its feature (EC-003)', () => {
   it('room_upload: an AI photo upload is refused while the sub-switch is off', async () => {
     await remember('features.ai', 'ai.capabilities');
     await setting('features.ai', { enabled: true });
-    await h.db.sql`UPDATE settings SET value = value || '{"room_analysis":true}' WHERE key = 'ai.capabilities'`;
+    await h.db
+      .sql`UPDATE settings SET value = value || '{"room_analysis":true}' WHERE key = 'ai.capabilities'`;
     const bytes = readFileSync(join(__dirname, 'ai/fixtures', INTAKE_FIXTURES[0]!.file));
     const upload = () =>
-      request(server()).post('/api/v1/files').set(bearer(ho.token)).send({
-        purpose: 'ai_input',
-        mime: 'image/png',
-        size_bytes: bytes.length,
-        sha256: sha(bytes),
-      });
+      request(server())
+        .post('/api/v1/files')
+        .set(bearer(ho.token))
+        .send({
+          purpose: 'ai_input',
+          mime: 'image/png',
+          size_bytes: bytes.length,
+          sha256: sha(bytes),
+        });
     await overrides({ room_upload: false });
     expect(code((await upload().expect(403)).body)).toBe('FILE_PURPOSE_NOT_ALLOWED');
     await overrides({});

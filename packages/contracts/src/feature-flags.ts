@@ -557,7 +557,8 @@ export interface ResolveInput {
   /** Stored switches by `key#field`; absent counts as off. */
   stored: ReadonlyMap<string, boolean>;
   /** Whether each outside need is met in this environment, or per flag (AI keys differ by route). */
-  setUp: Readonly<Record<FeatureNeed, boolean>> | ((need: FeatureNeed, id: FeatureFlagId) => boolean);
+  setUp:
+    Readonly<Record<FeatureNeed, boolean>> | ((need: FeatureNeed, id: FeatureFlagId) => boolean);
 }
 
 /** Every flag's state (rules 1 to 6). Pure, so the API, the tests and the console agree. */
@@ -648,7 +649,9 @@ export const AdminFeatureFlag = z
     backing: z.array(z.string()),
     follows: FeatureFlagId.nullable(),
     requires: z.array(FeatureFlagId),
-    defaults: z.object({ local: z.boolean(), staging: z.boolean(), production: z.boolean() }).strict(),
+    defaults: z
+      .object({ local: z.boolean(), staging: z.boolean(), production: z.boolean() })
+      .strict(),
     override: z.boolean().nullable(),
     here: z
       .object({

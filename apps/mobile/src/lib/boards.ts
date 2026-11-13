@@ -1,6 +1,6 @@
 import {
   AddBoardItemResult,
-  AppFlags,
+  type AppFlags,
   BoardDetail,
   BoardExtras,
   BoardItem,
@@ -20,11 +20,17 @@ import {
   type UpdateBoard,
   type UpdateBoardItem,
 } from '@tatva/contracts';
-import { useEffect, useSyncExternalStore } from 'react';
-import { AppState } from 'react-native';
 import { z } from 'zod';
 import { api, ApiError, NetworkError } from './api';
 import { dropCache, readCache, writeCache } from './offline-cache';
+import {
+  currentFeatures,
+  featureOn,
+  refreshFeatures,
+  resetFeatures,
+  useFeatures,
+  type Features,
+} from './features';
 
 /**
  * The app's boards data layer (MB-3 T11): the `/boards` reads and writes, the save suggestion,
@@ -404,44 +410,38 @@ function forgetBoardLimits(): void {
 }
 
 // ---------------------------------------------------------------------------------------------
-// GET /app/flags
-
-const FLAGS_OFF: AppFlags = { canvas: false, boards: false, canvas_prefs: false, ai: false };
-
-let flags: AppFlags = FLAGS_OFF;
-let loaded = false;
-let inflight: Promise<AppFlags> | null = null;
-const listeners = new Set<(f: AppFlags) => void>();
+// GET /app/flags, now read through GET /app/features (EC-003)
 
 /**
- * Asks the API which Amendment A areas the app may show. Any failure keeps the last answer (off
- * until one arrives): a switch that cannot be read never turns a surface on.
+ * The four Amendment A switches, derived from the central registry (`lib/features`), so every
+ * surface that asks `useAppFlags()` reads the one route. Stable per answer for
+ * `useSyncExternalStore`.
+ */
+let flagsFrom: Features | null = null;
+let flags: AppFlags = { canvas: false, boards: false, canvas_prefs: false, ai: false };
+
+function toAppFlags(f: Features): AppFlags {
+  if (f === flagsFrom) return flags;
+  flagsFrom = f;
+  flags = {
+    canvas: featureOn(f, 'inspiration_feed'),
+    boards: featureOn(f, 'collections'),
+    canvas_prefs: featureOn(f, 'canvas_prefs'),
+    ai: featureOn(f, 'ai'),
+  };
+  return flags;
+}
+
+/**
+ * Asks the API which areas the app may show. Any failure keeps the last answer (off until one
+ * arrives): a switch that cannot be read never turns a surface on.
  */
 export function refreshAppFlags(): Promise<AppFlags> {
-  inflight ??= Promise.resolve()
-    // An answer that is not an object (an empty test double) counts as a failure and keeps the
-    // last answer, rather than leaving the flags undefined.
-    .then(() => api.request('/app/flags', { schema: AppFlags }))
-    .then((raw: AppFlags | undefined) =>
-      typeof raw === 'object' ? raw : Promise.reject(new Error('no flags')),
-    )
-    .then(
-      (next) => {
-        flags = next;
-        loaded = true;
-        for (const l of listeners) l(next);
-        return next;
-      },
-      () => flags,
-    )
-    .finally(() => {
-      inflight = null;
-    });
-  return inflight;
+  return refreshFeatures().then(toAppFlags);
 }
 
 export function currentAppFlags(): AppFlags {
-  return flags;
+  return toAppFlags(currentFeatures());
 }
 
 /** Tests only: forget the answer (and any board limits learnt from the server). */
@@ -449,29 +449,11 @@ export function resetAppFlags(): void {
   forgetBoardLimits();
   sharedWith.clear();
   draft = null;
-  flags = FLAGS_OFF;
-  loaded = false;
-  inflight = null;
-  listeners.clear();
+  flagsFrom = null;
+  resetFeatures();
 }
-
-const subscribe = (l: () => void) => {
-  const fn = () => l();
-  listeners.add(fn);
-  return () => {
-    listeners.delete(fn);
-  };
-};
 
 /** The flags, read once per launch and again on every return to the foreground. */
 export function useAppFlags(): AppFlags {
-  const value = useSyncExternalStore(subscribe, currentAppFlags, currentAppFlags);
-  useEffect(() => {
-    if (!loaded) void refreshAppFlags();
-    const sub = AppState.addEventListener('change', (s) => {
-      if (s === 'active') void refreshAppFlags();
-    });
-    return () => sub.remove();
-  }, []);
-  return value;
+  return toAppFlags(useFeatures());
 }

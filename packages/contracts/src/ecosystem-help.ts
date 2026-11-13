@@ -28,7 +28,7 @@ export const ECOSYSTEM_HELP: {
     lines: [
       'AI helps with words and pictures: reading a room photo, turning your words into a brief, and drawing ideas for a room.',
       'Everything AI makes is marked "Made with AI". An AI picture is an idea, not a plan: it is not measured and it is not a building drawing.',
-      'Sizes, areas, quantities and costs come from Tatva\'s own fixed calculations, never from AI.',
+      "Sizes, areas, quantities and costs come from Tatva's own fixed calculations, never from AI.",
       'AI never shows a made-up answer. If a feature is not ready in this version, it says "Not set up yet" and keeps your photo and choices.',
       'Nothing is sent to an AI service until you agree, and you can turn AI off any time in Account.',
     ],
@@ -45,7 +45,8 @@ export const ECOSYSTEM_HELP: {
           },
           {
             term: 'Similar product',
-            meaning: 'A real product that looks like the item in the design. Looks similar, not the same item.',
+            meaning:
+              'A real product that looks like the item in the design. Looks similar, not the same item.',
           },
           {
             term: 'AI approximation',
@@ -53,7 +54,8 @@ export const ECOSYSTEM_HELP: {
           },
           {
             term: 'Custom concept',
-            meaning: 'Meant to be made to order, for example built-in storage. Ask a professional for a price.',
+            meaning:
+              'Meant to be made to order, for example built-in storage. Ask a professional for a price.',
           },
         ],
       },
@@ -71,7 +73,7 @@ export const ECOSYSTEM_HELP: {
         ],
       },
       {
-        title: 'AI and Tatva\'s own tools',
+        title: "AI and Tatva's own tools",
         terms: [
           { term: 'Made with AI', meaning: 'An AI service made this picture or text.' },
           {
@@ -80,11 +82,12 @@ export const ECOSYSTEM_HELP: {
           },
           {
             term: 'Not set up yet',
-            meaning: 'The feature is switched on for testing but something it needs is missing, so it shows no result.',
+            meaning:
+              'The feature is switched on for testing but something it needs is missing, so it shows no result.',
           },
           {
             term: 'Rule-based, not AI',
-            meaning: 'Tatva\'s fixed reader worked this out from your words. No AI was used.',
+            meaning: "Tatva's fixed reader worked this out from your words. No AI was used.",
           },
         ],
       },
@@ -93,13 +96,18 @@ export const ECOSYSTEM_HELP: {
         terms: [
           {
             term: 'Estimated',
-            meaning: 'Typed by you, suggested by Tatva, or traced from a drawing without a known scale.',
+            meaning:
+              'Typed by you, suggested by Tatva, or traced from a drawing without a known scale.',
           },
-          { term: 'Calibrated', meaning: 'Taken from a plan with a known scale or a laser reading.' },
+          {
+            term: 'Calibrated',
+            meaning: 'Taken from a plan with a known scale or a laser reading.',
+          },
           { term: 'Site verified', meaning: 'Confirmed on site by a named person.' },
           {
             term: 'No size yet',
-            meaning: 'A room started from a photo. Add two wall lengths to see areas and quantities.',
+            meaning:
+              'A room started from a photo. Add two wall lengths to see areas and quantities.',
           },
         ],
       },
@@ -107,21 +115,27 @@ export const ECOSYSTEM_HELP: {
         title: 'Vastu',
         intro: 'Vastu results use only these words, always with their reasons.',
         terms: [
-          { term: 'Strongly aligned with your preferences', meaning: 'Matches the preferences you chose.' },
+          {
+            term: 'Strongly aligned with your preferences',
+            meaning: 'Matches the preferences you chose.',
+          },
           { term: 'Mostly aligned', meaning: 'Matches most of them.' },
           { term: 'Some considerations', meaning: 'A few points you may want to look at.' },
-          { term: 'Alternative suggested', meaning: 'Tatva shows another arrangement to consider.' },
+          {
+            term: 'Alternative suggested',
+            meaning: 'Tatva shows another arrangement to consider.',
+          },
           { term: 'Not evaluated', meaning: 'North or the plot facing is not set yet.' },
         ],
-        footer:
-          'Vastu is traditional guidance. It is not a building rule or an engineering check.',
+        footer: 'Vastu is traditional guidance. It is not a building rule or an engineering check.',
       },
       {
         title: 'Estimates',
         terms: [
           {
             term: 'Indicative estimate',
-            meaning: 'Worked out by Tatva from listed prices and rates, each with its source and date.',
+            meaning:
+              'Worked out by Tatva from listed prices and rates, each with its source and date.',
           },
           {
             term: 'Supplier quotation',

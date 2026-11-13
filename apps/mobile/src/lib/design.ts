@@ -1,3 +1,4 @@
+import { featureOn, resetFeatures, useFeatures, useFeaturesLoaded } from './features';
 import {
   AdaptCandidate,
   AdaptResult,
@@ -134,32 +135,17 @@ export const designApi = {
 export const exportDesign = (id: string, format: DesignExportFormat) =>
   designApi.exportDesign(id, format);
 
-let known: boolean | null = null;
-
 /** Whether the design studio is on. Off until the answer arrives; a failure keeps it off. */
 export function useDesignEnabled(): boolean | null {
-  const [enabled, setEnabled] = useState<boolean | null>(known);
-  useEffect(() => {
-    let live = true;
-    designApi
-      .status()
-      .then((s) => {
-        known = s.enabled;
-        if (live) setEnabled(s.enabled);
-      })
-      .catch(() => {
-        if (live) setEnabled(known ?? false);
-      });
-    return () => {
-      live = false;
-    };
-  }, []);
-  return enabled;
+  // EC-003: read from the one route, `GET /app/features` (`design_canvas`); null until it answers.
+  const features = useFeatures();
+  const loaded = useFeaturesLoaded();
+  return loaded ? featureOn(features, 'design_canvas') : null;
 }
 
 /** Test hook: forget the cached switch. */
 export function resetDesignStatus(): void {
-  known = null;
+  resetFeatures();
 }
 
 /**
