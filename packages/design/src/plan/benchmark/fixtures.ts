@@ -30,7 +30,8 @@ const brief = (p: Partial<PlanBrief>): PlanBrief => ({ ...DEFAULT_BRIEF, ...p })
 
 const SETBACKS = { front: 3_000, rear: 1_500, side: 1_000 };
 
-function withRoads(
+/** A site with roads on the given edges, an entrance edge and national rules (exported for BF-041). */
+export function withRoads(
   site: PlanSite,
   roads: [number, number][],
   entrance: number | null,
@@ -55,7 +56,7 @@ const poly = (pts: [number, number][]) =>
   );
 
 /** An L-shaped plot: a rectangle with its back right corner cut away. */
-const lPlot = (w: number, d: number, cutW: number, cutD: number) =>
+export const lPlot = (w: number, d: number, cutW: number, cutD: number) =>
   poly([
     [0, 0],
     [w, 0],
@@ -66,7 +67,7 @@ const lPlot = (w: number, d: number, cutW: number, cutD: number) =>
   ]);
 
 /** A plot whose right side is splayed outwards by `splay` at the back. */
-const trapezoid = (w: number, d: number, splay: number) =>
+export const trapezoid = (w: number, d: number, splay: number) =>
   poly([
     [0, 0],
     [w, 0],
