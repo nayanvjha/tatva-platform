@@ -204,29 +204,28 @@ describe('ask box (BF-012)', () => {
     expect(onAsk).toHaveBeenCalledWith('A 3BHK house on a 30 by 40 feet plot');
   });
 
-  it('hands the words to the wizard\'s "Describe your home" (D-BF-0120)', () => {
+  it('hands the words to the conversation; the wizard stays behind "Other ways to start" (BF-020)', async () => {
     mount(<PlanStudioApp simpleAvailable />);
     type(ask(), 'Teen kamre ka ghar chahiye, ek pooja room bhi');
     click(HOME_COPY['home.submit']);
-    const dialog = document.querySelector('dialog[open]')!;
-    expect(dialog.textContent).toContain('1. Describe');
-    expect(dialog.querySelector('textarea')!.value).toBe(
-      'Teen kamre ka ghar chahiye, ek pooja room bhi',
-    );
-    // Cancel, then "Other ways to start" and Generate: the Describe step starts empty again.
-    click('Cancel');
+    await act(async () => {});
+    const log = document.querySelector('[role="log"]')!;
+    expect(log.textContent).toContain('Teen kamre ka ghar chahiye, ek pooja room bhi');
+    expect(document.querySelector('dialog[open]')).toBeNull();
+    // Back home, then "Other ways to start" and Generate: the Describe step starts empty.
+    click('Back');
     click(HOME_COPY['home.other_ways']);
     clickStarting('Generate');
     expect(document.querySelector<HTMLTextAreaElement>('dialog[open] textarea')!.value).toBe('');
   });
 
-  it('shows markup as text, never as HTML', () => {
+  it('shows markup as text, never as HTML', async () => {
     mount(<PlanStudioApp simpleAvailable />);
     const markup = '<b>bold</b><img src=x onerror=alert(1)>';
     type(ask(), markup);
     click(HOME_COPY['home.submit']);
-    const area = document.querySelector<HTMLTextAreaElement>('dialog[open] textarea')!;
-    expect(area.value).toBe(markup);
+    await act(async () => {});
+    expect(document.querySelector('[role="log"]')!.textContent).toContain(markup);
     expect(document.querySelector('b, img')).toBeNull();
   });
 
