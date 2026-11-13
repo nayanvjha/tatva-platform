@@ -283,6 +283,38 @@ Engine (`packages/design/src/plan/requirements.ts`, pure, never throws):
 
 `InterpretResult` (`requirements`, `commands`, `question`, `answer`, `refusal`, `not_understood`) carries `reader: 'rule' | 'model'` on every branch for the honesty label. No route uses these shapes yet (BF-110).
 
+## 2.7n Beginner reader and question planner (BF-031)
+
+The beginner conversation reads a sentence with `readRequirementsByGrammar(text, base?)` and asks what is still missing with `planQuestions(requirements, { asked, notSure, pending })`, both in `packages/design/src/plan/conversation/` and exported from `@tatva/design`. Both are rule-based (no model); the screen labels the reader "Understood by Tatva's rule-based reader (not AI)". Decisions D-BF-0310 to D-BF-0319.
+
+**Reader.** It runs `readBriefByGrammar` (unchanged; the API brief route still uses it), maps the result with `requirementsFromBrief(..., { unquoted: 'unknown' })` so no `DEFAULT_BRIEF` value is passed off as an answer, then reads the beginner fields. Every value is kept only when its quote is in the person's words (`isQuoteOf`), and everything goes through `applyRequirementPatch`.
+
+| Field | Read from (examples) | Not read |
+|---|---|---|
+| `parking_cars` | "parking for 2 cars", "two car parking", "2 gaadi", "दो गाड़ी की पार्किंग"; "no parking", "parking nahi chahiye" (0) | a bare "parking" or "garage": no count, listed in `pending`; 3 or more cars: dropped and asked |
+| `floors` | "single storey", "ek floor" (1); "two floors", "G+1", "do manzil", "दो मंज़िला" (2); "duplex" (2, duplex); "G+2", "three floors" (3) | "ground floor" in a room or elder phrase; G+3 and more; two different counts |
+| `elder_bedroom_ground` | an elder word ("parents", "dadi", "मम्मी पापा") and "ground floor", "neeche", "downstairs", "cannot climb stairs" in the same sentence | elders alone (they set only the `elders` priority) |
+| `attached_baths` | "2 attached bathrooms", "दो अटैच्ड बाथरूम" | no count written: listed in `pending` |
+| `plot_area` | "1200 sq ft", "1,200 square feet", "150 sq yards", "100 sq m", "200 gaj", "२०० गज" | never turned into `plot`; gaj never converted |
+| `vastu_mode` | follow: "as per vastu", "strictly", "100% vastu", "vastu ke hisaab se", a bare "vastu"; practical: "if possible", "thoda vastu"; off: "no vastu", "vastu nahi chahiye" | |
+| `units` | feet words: imperial; metre words: metric; both: both | yards and gaj set no unit |
+| `facing` | Latin forms through `parseBrief` ("east face", "purab mukhi"); Devanagari with "मुखी" here | |
+| `wishes` | any sentence nothing above read, in the person's words, plain text, at most 10 | |
+
+When the home kind is not said, it is `independent_house`, marked assumed, with the line "Tatva assumed a house on its own plot, you can change this". An apartment is never assumed.
+
+**Questions.** One at a time, in this order, skipping a field already asked, marked "I'm not sure", or said or answered:
+
+1. Plot, when null (blocking). Plain, from a stated area (width and depth pairs whose product is exactly the area, at most four), or gaj (no options, asks for feet or metres).
+2. Floors, when not stated and the home is not an apartment.
+3. Bedrooms, when not stated or dropped as out of range.
+4. Parking, only when the person said "parking" with no count.
+5. Facing, only when Vastu is follow or practical, or a wish mentions sun, light or direction.
+
+Never asked here: budget, kitchen, bathrooms, home kind, Vastu mode (BF-193 owns the Vastu question). Strings are in the BF-010 copy deck under `question.*`; picture keys are `plot-<w>x<d>` (`-m` for metres), `floors-1` to `floors-3`, `bedrooms-1` to `bedrooms-4`, `parking-0` to `parking-2`, `compass-n`, `-e`, `-s`, `-w`.
+
+**Eval.** `apps/api/test/ai/eval/plan-brief-v3.json` is v2 plus 63 beginner cases with `expected_requirements`; `apps/api/test/ai/plan-eval/beginner-reader.test.ts` requires zero invented numbers and records accuracy per language.
+
 ## 2.8 Switches
 
 | Switch | Where | Default |
