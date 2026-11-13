@@ -10,7 +10,7 @@ import {
   type PlanSite,
   type PlanStairChoice,
 } from '@tatva/contracts';
-import { LEVEL_NAMES, resolveSiteRules } from '@tatva/design';
+import { defaultFloorProgramme, LEVEL_NAMES, resolveSiteRules } from '@tatva/design';
 import { useState } from 'react';
 import styles from './studio.module.css';
 
@@ -42,29 +42,9 @@ const EXTRAS: [PlanFloorBrief['extras'][number], string][] = [
   ['foyer', 'Foyer'],
 ];
 
-const blankFloor = (kitchen: PlanFloorBrief['kitchen']): PlanFloorBrief => ({
-  bedrooms: kitchen === 'none' ? 2 : 1,
-  bathrooms: kitchen === 'none' ? 2 : 1,
-  kitchen,
-  extras: [],
-});
-
-/** The floors a layout kind starts with, from the single-floor brief's rooms. */
-export function startFloors(
-  brief: PlanBrief,
-  kind: PlanHomeLayout,
-  count: number,
-): PlanFloorBrief[] {
-  const ground: PlanFloorBrief = {
-    bedrooms: brief.bedrooms,
-    bathrooms: brief.bathrooms,
-    kitchen: brief.kitchen,
-    extras: [...brief.extras],
-  };
-  if (kind === 'single') return [ground];
-  if (kind === 'duplex') return [{ ...ground, bedrooms: 1, bathrooms: 1 }, blankFloor('none')];
-  return [ground, ...Array.from({ length: count - 1 }, () => blankFloor('none'))];
-}
+/** The floors a layout kind starts with, from the single-floor brief's rooms. BF-030
+ * (D-BF-0305): moved to the engine as `defaultFloorProgramme`; re-exported under the old name. */
+export const startFloors = defaultFloorProgramme;
 
 /** The plot's floor limit for the wizard (screening), or null. */
 export function plotFloorLimit(site: PlanSite | null): { value: number; source: string } | null {
