@@ -16,7 +16,7 @@ import {
 
 /**
  * BF-040: plot limit findings (PL-SITE-01 to PL-SITE-04) per returned layout may not grow past
- * the measured baseline (a ceiling, D-BF-0402; BF-042 lowers it to 0). One test per fixture keeps
+ * the measured baseline (a ceiling, D-BF-0402; BF-042 lowered every value to 0, D-BF-0422). One test per fixture keeps
  * each well under the 30 s limit. Output hashes are asserted by `benchmark.test.ts`.
  */
 
@@ -24,6 +24,11 @@ const siteFixtures = planFixtures().filter((f) => f.site);
 const mfSiteFixtures = multiFloorFixtures().filter((f) => f.site);
 
 describe('plot limit baseline (BF-040)', () => {
+  it('is 0 for every v2 and multi-floor fixture after BF-042', () => {
+    expect(Object.values(SITE_LIMIT_BASELINE.v2).every((n) => n === 0)).toBe(true);
+    expect(Object.values(SITE_LIMIT_BASELINE.multifloor).every((n) => n === 0)).toBe(true);
+  });
+
   it('covers every fixture with a plot and no others', () => {
     expect(Object.keys(SITE_LIMIT_BASELINE.v2).sort()).toEqual(
       siteFixtures.map((f) => f.id).sort(),

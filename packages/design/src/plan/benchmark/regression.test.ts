@@ -149,12 +149,24 @@ describe('plan regression set: shape', () => {
 
   it('names a fixing prompt and a recorded failure for every known gap', () => {
     for (const c of cases.filter((x) => x.known_gap)) {
-      expect(['BF-042', 'BF-043', 'BF-044', 'BF-192']).toContain(c.known_gap!.fixed_by);
+      expect(['BF-043', 'BF-044', 'BF-192']).toContain(c.known_gap!.fixed_by);
       expect(c.known_gap!.note.length).toBeGreaterThan(10);
     }
+    // BF-042 cleared its gaps: no case waits on it any more.
+    expect(cases.filter((x) => (x.known_gap?.fixed_by as string) === 'BF-042')).toEqual([]);
     // Parking waits on BF-044.
     for (const c of cases.filter((x) => x.tags.includes('parking')))
       expect(c.known_gap?.fixed_by).toBe('BF-044');
+  });
+});
+
+describe('plan regression set: no plot limit finding after BF-042', () => {
+  it('no option of any case carries PL-SITE-01 to PL-SITE-04', () => {
+    for (const c of cases.filter((x) => x.known_gap?.fails_as.kind === 'hard_findings'))
+      expect(
+        (c.known_gap!.fails_as as { rules: string[] }).rules.filter((r) => r.startsWith('PL-SITE')),
+        c.id,
+      ).toEqual([]);
   });
 });
 

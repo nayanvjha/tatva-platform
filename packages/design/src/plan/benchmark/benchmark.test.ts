@@ -17,6 +17,67 @@ const committed = JSON.parse(
 ) as { results: { fixture_id: string; v2: { output_hash: string } }[] };
 const committedHash = new Map(committed.results.map((r) => [r.fixture_id, r.v2.output_hash]));
 
+/**
+ * BF-042 (D-BF-0421): v2 output hashes from the report committed before BF-042 (main c798a27) for
+ * every fixture with no plot. The cap needs a plot, so these must not move.
+ */
+const NO_SITE_HASH_BEFORE_BF042: Readonly<Record<string, string>> = Object.freeze({
+  'r01-1bhk-small': 'd10840b5',
+  'r02-1bhk-open': '59cddb7',
+  'r03-2bhk-default': '5a5089a5',
+  'r04-2bhk-vastu-n': 'd742cda0',
+  'r05-2bhk-elders': '6e77dc0e',
+  'r06-2bhk-wide': '9e877d35',
+  'r07-2bhk-narrow': 'f99acd9f',
+  'r08-3bhk-default': 'aad995e9',
+  'r09-3bhk-vastu-e': '34b5a9f9',
+  'r10-3bhk-wfh': '1c7222e5',
+  'r11-3bhk-large': '2919054',
+  'r12-3bhk-open-vastu-w': '3bf63695',
+  'r13-4bhk': 'bb36193e',
+  'r14-4bhk-family': '60cf9d3c',
+  'r15-4bhk-vastu-s': '397bef8a',
+  'r16-4bhk-large': 'ba313fe0',
+  'r17-1bhk-vastu-s': '14f90b56',
+  'r18-2bhk-foyer-w': '566edca2',
+  'r19-3bhk-children-n': 'f7377403',
+  'r20-2bhk-house': '6fb3ad6a',
+  'x01-too-narrow': '583e85ee',
+  'x02-too-many-rooms': 'b576a71d',
+});
+
+/**
+ * BF-042 (D-BF-0421): the fixtures whose v2 hash changed. The first seven had their frame capped
+ * (they were the 21 of 52); x04 refuses as before, and its refusal now also carries a CannotFit.
+ */
+const BF042_CHANGED_HASHES: readonly string[] = [
+  's05-rect-noroad',
+  's06-rect-4bhk',
+  'l02-lshape-3bhk-vastu',
+  'l04-lshape-3bhk',
+  't02-trap-3bhk',
+  't04-trap-4bhk',
+  'c04-corner-4bhk',
+  'x04-site-too-small',
+];
+
+describe('no-site output is byte-identical after BF-042', () => {
+  it.each(fixtures.filter((f) => !f.site).map((f) => [f.id]))('%s', (id) => {
+    expect(NO_SITE_HASH_BEFORE_BF042[id]).toBeDefined();
+    const r = runPlanBenchmark({ only: [id], repeat: false }).results[0]!;
+    expect(r.v2.output_hash).toBe(NO_SITE_HASH_BEFORE_BF042[id]);
+  });
+  it('lists every no-site fixture and only those', () => {
+    expect(Object.keys(NO_SITE_HASH_BEFORE_BF042).sort()).toEqual(
+      fixtures
+        .filter((f) => !f.site)
+        .map((f) => f.id)
+        .sort(),
+    );
+    expect(BF042_CHANGED_HASHES.every((id) => fixtures.find((f) => f.id === id)?.site)).toBe(true);
+  });
+});
+
 describe('plan generator benchmark fixtures', () => {
   it('has at least 40 labelled briefs spanning the required cases', () => {
     expect(fixtures.length).toBeGreaterThanOrEqual(40);

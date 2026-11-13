@@ -32,7 +32,7 @@
       "scores": [87, 86, 79],
       "distinct_cores": true,
       "problems": [],
-      "runtime_ms": 454.1,
+      "runtime_ms": 436.3,
       "output_hash": "cd7cd4a7",
       "deterministic": true
     },
@@ -64,7 +64,7 @@
       "scores": [81, 69, 64],
       "distinct_cores": true,
       "problems": [],
-      "runtime_ms": 721.9,
+      "runtime_ms": 520.6,
       "output_hash": "54e58e0e",
       "deterministic": true
     },
@@ -96,7 +96,7 @@
       "scores": [64, 64, 61],
       "distinct_cores": true,
       "problems": [],
-      "runtime_ms": 417.5,
+      "runtime_ms": 262.8,
       "output_hash": "5098aa03",
       "deterministic": true
     },
@@ -128,7 +128,7 @@
       "scores": [76, 73, 73],
       "distinct_cores": true,
       "problems": [],
-      "runtime_ms": 416.6,
+      "runtime_ms": 267.5,
       "output_hash": "36420851",
       "deterministic": true
     },
@@ -160,7 +160,7 @@
       "scores": [74, 80, 78],
       "distinct_cores": true,
       "problems": [],
-      "runtime_ms": 458.6,
+      "runtime_ms": 189.5,
       "output_hash": "1c64b119",
       "deterministic": true
     },
@@ -192,7 +192,7 @@
       "scores": [68, 75, 72],
       "distinct_cores": true,
       "problems": [],
-      "runtime_ms": 472.1,
+      "runtime_ms": 197.1,
       "output_hash": "d4d60889",
       "deterministic": true
     },
@@ -224,7 +224,7 @@
       "scores": [66, 69, 66],
       "distinct_cores": true,
       "problems": ["Elders at home: one bedroom moved from the first floor to the ground floor."],
-      "runtime_ms": 421.2,
+      "runtime_ms": 123.5,
       "output_hash": "e55b574b",
       "deterministic": true
     },
@@ -256,7 +256,7 @@
       "scores": [66, 73, 65],
       "distinct_cores": true,
       "problems": [],
-      "runtime_ms": 817.5,
+      "runtime_ms": 117.6,
       "output_hash": "cac67586",
       "deterministic": true
     },
@@ -288,7 +288,7 @@
       "scores": [63, 73, 63],
       "distinct_cores": true,
       "problems": [],
-      "runtime_ms": 597.4,
+      "runtime_ms": 197.9,
       "output_hash": "57ca73eb",
       "deterministic": true
     },
@@ -320,7 +320,7 @@
       "scores": [89, 81, 81],
       "distinct_cores": true,
       "problems": [],
-      "runtime_ms": 543.7,
+      "runtime_ms": 186.3,
       "output_hash": "a9960a35",
       "deterministic": true
     },
@@ -352,7 +352,7 @@
       "scores": [88, 81, 82],
       "distinct_cores": true,
       "problems": [],
-      "runtime_ms": 493.6,
+      "runtime_ms": 147.7,
       "output_hash": "9e28bfe2",
       "deterministic": true
     },
@@ -384,7 +384,7 @@
       "scores": [63, 60, 76],
       "distinct_cores": true,
       "problems": [],
-      "runtime_ms": 482.2,
+      "runtime_ms": 149.7,
       "output_hash": "51a59fa2",
       "deterministic": true
     },
@@ -416,7 +416,7 @@
       "scores": [88, 84, 83],
       "distinct_cores": true,
       "problems": [],
-      "runtime_ms": 1120.5,
+      "runtime_ms": 161.7,
       "output_hash": "9c2d6f7d",
       "deterministic": true
     },
@@ -453,7 +453,7 @@
       "scores": [86, 88, 81],
       "distinct_cores": true,
       "problems": [],
-      "runtime_ms": 1431.7,
+      "runtime_ms": 141.9,
       "output_hash": "a764758f",
       "deterministic": true
     },
@@ -472,14 +472,14 @@
       "stair_valid": 3,
       "void_linked": 3,
       "exterior_stacked": 3,
-      "wet_stacking": [0, 0.657, 0.581],
+      "wet_stacking": [0.195, 0.65, 0.581],
       "site_findings": {
         "site01": 0,
-        "site02": 3,
+        "site02": 0,
         "site03": 0,
         "site04": 0
       },
-      "variants_with_site_limit": 3,
+      "variants_with_site_limit": 0,
       "site_ambiguous": 0,
       "site_limits": {
         "plot_area_m2": 216,
@@ -487,11 +487,11 @@
         "far": 1.8,
         "rule_set": "National guidance: Model Building Bye-Laws 2016"
       },
-      "scores": [67, 76, 72],
+      "scores": [76, 75, 72],
       "distinct_cores": true,
       "problems": [],
-      "runtime_ms": 715.8,
-      "output_hash": "fa6554d9",
+      "runtime_ms": 142.8,
+      "output_hash": "4af6d844",
       "deterministic": true
     },
     {
@@ -527,7 +527,7 @@
       "scores": [],
       "distinct_cores": null,
       "problems": [],
-      "runtime_ms": 0.4,
+      "runtime_ms": 0.2,
       "output_hash": "d6c64175",
       "deterministic": true
     },
@@ -559,7 +559,7 @@
       "scores": [],
       "distinct_cores": null,
       "problems": [],
-      "runtime_ms": 0.6,
+      "runtime_ms": 0.2,
       "output_hash": "de703c6a",
       "deterministic": true
     },
@@ -591,7 +591,7 @@
       "scores": [],
       "distinct_cores": null,
       "problems": [],
-      "runtime_ms": 0.3,
+      "runtime_ms": 0.1,
       "output_hash": "de703c6a",
       "deterministic": true
     },
@@ -628,7 +628,7 @@
       "scores": [],
       "distinct_cores": null,
       "problems": [],
-      "runtime_ms": 0.9,
+      "runtime_ms": 0.8,
       "output_hash": "12d22a22",
       "deterministic": true
     },
@@ -660,7 +660,7 @@
       "scores": [65, 64, 58],
       "distinct_cores": true,
       "problems": [],
-      "runtime_ms": 1273.7,
+      "runtime_ms": 326.9,
       "output_hash": "34fa7e61",
       "deterministic": true
     }
@@ -673,21 +673,21 @@
     "stair_valid_share": 1,
     "void_linked_share": 1,
     "exterior_stacked_share": 1,
-    "wet_stacking_mean": 0.626,
+    "wet_stacking_mean": 0.63,
     "wet_stacking_min": 0,
     "site_findings": {
       "site01": 0,
-      "site02": 3,
+      "site02": 0,
       "site03": 0,
       "site04": 0
     },
-    "variants_with_site_limit": 3,
+    "variants_with_site_limit": 0,
     "site_ambiguous": 0,
     "refusals_as_expected_share": 1,
     "determinism_share": 1,
-    "runtime_median_ms": 472.1,
-    "runtime_p95_ms": 1273.7,
-    "runtime_g2_max_ms": 1273.7
+    "runtime_median_ms": 149.7,
+    "runtime_p95_ms": 436.3,
+    "runtime_g2_max_ms": 326.9
   },
   "targets": [
     {
@@ -742,14 +742,14 @@
     {
       "name": "Wet stacking (mean; minimum to be set from this run)",
       "target": "reported; see the decision log (D-DS-182)",
-      "value": "mean 0.626, least 0",
+      "value": "mean 0.63, least 0",
       "met": true,
       "hard": false
     },
     {
       "name": "Runtime of the slowest G+2 brief (Node, machine-specific)",
       "target": "under the 5,000 ms API limit",
-      "value": "1273.7 ms",
+      "value": "326.9 ms",
       "met": true,
       "hard": false
     }
