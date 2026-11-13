@@ -7,6 +7,7 @@ import {
   createBlankPlan,
   normalisePlanProvenance,
   parseLength,
+  type VastuEngineVersion,
 } from '@tatva/design';
 import { FileUp, PenLine, Sparkles, Trash2 } from 'lucide-react';
 import { useState } from 'react';
@@ -47,10 +48,13 @@ export default function PlanStudioApp({
   generatorV2 = false,
   simpleAvailable = false,
   openPlanId = null,
+  vastuEngine = 'v1',
 }: {
   generatorV2?: boolean;
   simpleAvailable?: boolean;
   openPlanId?: string | null;
+  /** BF-191: which Vastu engine the editor's checks read (`PLAN_VASTU_ENGINE`, default v1). */
+  vastuEngine?: VastuEngineVersion;
 }) {
   const [screen, setScreen] = useState<Screen>(() => {
     const scene = simpleAvailable && openPlanId ? loadPlan(openPlanId) : null;
@@ -97,6 +101,7 @@ export default function PlanStudioApp({
         initial={screen.scene}
         underlayUrl={screen.underlayUrl}
         simpleAvailable={simpleAvailable}
+        vastuEngine={vastuEngine}
         mode={mode}
         onModeChange={changeMode}
         onExit={() => {
