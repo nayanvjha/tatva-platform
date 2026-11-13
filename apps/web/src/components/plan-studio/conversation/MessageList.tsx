@@ -1,0 +1,155 @@
+'use client';
+
+import type { InterpretReader, PlanConversationTurn } from '@tatva/contracts';
+import { Info } from 'lucide-react';
+import type { Ref } from 'react';
+import { HONESTY_LABELS } from '../honesty';
+import { CONV_COPY as C } from './copy';
+import styles from './conversation.module.css';
+
+/** The honesty label for who read the words (07 section 6, D-BF-0205). */
+export const labelFor = (reader: InterpretReader): string =>
+  reader === 'rule' ? HONESTY_LABELS.ruleReader : HONESTY_LABELS.model;
+
+/**
+ * BF-020: the conversation's messages, as a `log`. Every message says who spoke as visible text,
+ * and every Tatva reply carries its honesty label. All text is rendered as text, never as markup.
+ * The log's own live announcements are off: `Conversation` announces each new reply once, without
+ * the label, through its polite live region.
+ */
+export function MessageList({
+  turns,
+  pending,
+  onChoose,
+  firstOptionRef,
+  disabled = false,
+}: {
+  turns: readonly PlanConversationTurn[];
+  /** Words being read now (not yet a turn). */
+  pending?: string | null;
+  /** An option tap or a suggestion chip: sends these words. */
+  onChoose: (text: string) => void;
+  /** The first option of the latest question, for focus. */
+  firstOptionRef?: Ref<HTMLButtonElement>;
+  disabled?: boolean;
+}) {
+  const lastQuestion = turns.findLastIndex((t) => t.result?.kind === 'question');
+  return (
+    <ol className={styles.messages} role="log" aria-live="off" aria-label={C['conv.log_aria']}>
+      {turns.map((t, i) => (
+        <li
+          key={t.id}
+          className={`${styles.msg} ${t.from === 'person' ? styles.msgPerson : styles.msgTatva}`}
+        >
+          <p className={styles.who}>{t.from === 'person' ? C['conv.you'] : C['conv.tatva']}</p>
+          {t.from === 'person' ? (
+            <p className={styles.body}>{t.text}</p>
+          ) : (
+            <TatvaBody
+              turn={t}
+              onChoose={onChoose}
+              disabled={disabled}
+              optionRef={i === lastQuestion ? firstOptionRef : undefined}
+            />
+          )}
+          {t.from === 'tatva' && t.result ? (
+            <p className={styles.honest}>
+              <Info size={16} aria-hidden="true" />
+              <span>{labelFor(t.result.reader)}</span>
+            </p>
+          ) : null}
+        </li>
+      ))}
+      {pending ? (
+        <li className={`${styles.msg} ${styles.msgPerson}`}>
+          <p className={styles.who}>{C['conv.you']}</p>
+          <p className={styles.body}>{pending}</p>
+        </li>
+      ) : null}
+    </ol>
+  );
+}
+
+function TatvaBody({
+  turn,
+  onChoose,
+  optionRef,
+  disabled,
+}: {
+  turn: PlanConversationTurn;
+  onChoose: (text: string) => void;
+  optionRef?: Ref<HTMLButtonElement>;
+  disabled: boolean;
+}) {
+  const r = turn.result;
+  if (!r) return <p className={styles.body}>{turn.text}</p>;
+  switch (r.kind) {
+    case 'requirements': {
+      const lines = turn.text.split('\n').filter((l) => l.trim());
+      return (
+        <>
+          <p className={styles.body}>{C['understanding.title']}</p>
+          <ul className={styles.lines}>
+            {lines.map((l, i) => (
+              <li key={i}>{l}</li>
+            ))}
+          </ul>
+        </>
+      );
+    }
+    case 'question':
+      return (
+        <>
+          <p className={styles.body}>{r.question}</p>
+          {r.options?.length ? (
+            <ul className={styles.chips}>
+              {r.options.map((o, i) => (
+                <li key={o.id}>
+                  <button
+                    type="button"
+                    className={styles.option}
+                    ref={i === 0 ? optionRef : undefined}
+                    disabled={disabled}
+                    onClick={() => onChoose(o.label)}
+                  >
+                    {o.label}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </>
+      );
+    case 'not_understood':
+      return (
+        <>
+          <p className={styles.body}>{C['not_understood.title']}</p>
+          {r.suggestions.length ? (
+            <>
+              <p className={styles.body}>{C['not_understood.body']}</p>
+              <ul className={styles.chips}>
+                {r.suggestions.slice(0, 3).map((s) => (
+                  <li key={s}>
+                    <button
+                      type="button"
+                      className={styles.chip}
+                      disabled={disabled}
+                      onClick={() => onChoose(s)}
+                    >
+                      {s}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : null}
+        </>
+      );
+    case 'refusal':
+      return <p className={styles.body}>{r.message}</p>;
+    case 'commands':
+      return <p className={styles.body}>{r.summary}</p>;
+    case 'answer':
+      return <p className={styles.body}>{r.text}</p>;
+  }
+}
