@@ -1,0 +1,4474 @@
+{
+  "set": "plan-regression-v1",
+  "label": "synthetic plots and families: test inputs, not market statistics and not local rules",
+  "run_date": "2026-11-14",
+  "runtime_note": "Runtimes are machine-specific: measured in Node on the laptop that ran the script.",
+  "vastu_note": "Vastu modes: until BF-192 adds them, \"follow\" and \"where practical\" both run as Vastu on, so their results are the same.",
+  "cases": 120,
+  "results": [
+    {
+      "id": "small-20x30-north",
+      "group": "small",
+      "tags": ["orientation"],
+      "description": "1BHK, 1 bath on a 20 x 30 ft (6.1 x 9.15 m) plot, road and entrance north, facing north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "20 x 30 ft (6.1 x 9.15 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "1BHK, 1 bath",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "cannot_fit",
+        "cause": "rule_cap"
+      },
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "These rooms need at least about 46.3 m² at their minimum sizes, and this plot allows about 36.3 m² on one floor (the 65 per cent coverage limit). Screening only: confirm with your local authority. Choose a plot of at least about 75 m².",
+      "cause": "rule_cap",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 0.5
+    },
+    {
+      "id": "small-20x30-east",
+      "group": "small",
+      "tags": ["orientation"],
+      "description": "1BHK, 1 bath on a 20 x 30 ft (6.1 x 9.15 m) plot, road and entrance east, facing east (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "20 x 30 ft (6.1 x 9.15 m)",
+        "shape": "rectangle",
+        "road": "east",
+        "rooms": "1BHK, 1 bath",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "cannot_fit",
+        "cause": "too_small"
+      },
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "These rooms need at least about 50.2 m² at their minimum sizes, and this plot allows about 32.9 m² on one floor (the buildable area after setbacks). Screening only: confirm with your local authority. Choose a plot of at least about 90 m².",
+      "cause": "too_small",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 1.8
+    },
+    {
+      "id": "small-20x30-south",
+      "group": "small",
+      "tags": ["orientation"],
+      "description": "1BHK, 1 bath on a 20 x 30 ft (6.1 x 9.15 m) plot, road and entrance south, facing south (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "20 x 30 ft (6.1 x 9.15 m)",
+        "shape": "rectangle",
+        "road": "south",
+        "rooms": "1BHK, 1 bath",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "cannot_fit",
+        "cause": "rule_cap"
+      },
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "These rooms need at least about 46.3 m² at their minimum sizes, and this plot allows about 36.3 m² on one floor (the 65 per cent coverage limit). Screening only: confirm with your local authority. Choose a plot of at least about 75 m².",
+      "cause": "rule_cap",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 0.4
+    },
+    {
+      "id": "small-20x30-west",
+      "group": "small",
+      "tags": ["orientation"],
+      "description": "1BHK, 1 bath on a 20 x 30 ft (6.1 x 9.15 m) plot, road and entrance west, facing west (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "20 x 30 ft (6.1 x 9.15 m)",
+        "shape": "rectangle",
+        "road": "west",
+        "rooms": "1BHK, 1 bath",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "cannot_fit",
+        "cause": "too_small"
+      },
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "These rooms need at least about 50.2 m² at their minimum sizes, and this plot allows about 32.9 m² on one floor (the buildable area after setbacks). Screening only: confirm with your local authority. Choose a plot of at least about 90 m².",
+      "cause": "too_small",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 0.3
+    },
+    {
+      "id": "small-20x40-north",
+      "group": "small",
+      "tags": ["orientation"],
+      "description": "1BHK, 1 bath on a 20 x 40 ft (6.1 x 12.2 m) plot, road and entrance north, facing north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "20 x 40 ft (6.1 x 12.2 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "1BHK, 1 bath",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "cannot_fit",
+        "cause": "rule_cap"
+      },
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "These rooms need at least about 51.1 m² at their minimum sizes, and this plot allows about 48.4 m² on one floor (the 65 per cent coverage limit). Screening only: confirm with your local authority. Choose a plot of at least about 83 m².",
+      "cause": "rule_cap",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 0.3
+    },
+    {
+      "id": "small-20x40-east",
+      "group": "small",
+      "tags": ["orientation"],
+      "description": "1BHK, 1 bath on a 20 x 40 ft (6.1 x 12.2 m) plot, road and entrance east, facing east (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "20 x 40 ft (6.1 x 12.2 m)",
+        "shape": "rectangle",
+        "road": "east",
+        "rooms": "1BHK, 1 bath",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "cannot_fit",
+        "cause": "rule_cap"
+      },
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "These rooms need at least about 53.4 m² at their minimum sizes, and this plot allows about 48.4 m² on one floor (the 65 per cent coverage limit). Screening only: confirm with your local authority. Choose a plot of at least about 87 m².",
+      "cause": "rule_cap",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 0.3
+    },
+    {
+      "id": "small-20x40-south",
+      "group": "small",
+      "tags": ["orientation"],
+      "description": "1BHK, 1 bath on a 20 x 40 ft (6.1 x 12.2 m) plot, road and entrance south, facing south (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "20 x 40 ft (6.1 x 12.2 m)",
+        "shape": "rectangle",
+        "road": "south",
+        "rooms": "1BHK, 1 bath",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "cannot_fit",
+        "cause": "rule_cap"
+      },
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "These rooms need at least about 51.1 m² at their minimum sizes, and this plot allows about 48.4 m² on one floor (the 65 per cent coverage limit). Screening only: confirm with your local authority. Choose a plot of at least about 83 m².",
+      "cause": "rule_cap",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 0.3
+    },
+    {
+      "id": "small-20x40-west",
+      "group": "small",
+      "tags": ["orientation"],
+      "description": "1BHK, 1 bath on a 20 x 40 ft (6.1 x 12.2 m) plot, road and entrance west, facing west (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "20 x 40 ft (6.1 x 12.2 m)",
+        "shape": "rectangle",
+        "road": "west",
+        "rooms": "1BHK, 1 bath",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "cannot_fit",
+        "cause": "rule_cap"
+      },
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "These rooms need at least about 53.4 m² at their minimum sizes, and this plot allows about 48.4 m² on one floor (the 65 per cent coverage limit). Screening only: confirm with your local authority. Choose a plot of at least about 87 m².",
+      "cause": "rule_cap",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 0.4
+    },
+    {
+      "id": "small-25x30-north",
+      "group": "small",
+      "tags": ["orientation"],
+      "description": "1BHK, 1 bath on a 25 x 30 ft (7.6 x 9.15 m) plot, road and entrance north, facing north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "25 x 30 ft (7.6 x 9.15 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "1BHK, 1 bath",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "cannot_fit",
+        "cause": "rule_cap"
+      },
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "These rooms need at least about 47.8 m² at their minimum sizes, and this plot allows about 45.2 m² on one floor (the 65 per cent coverage limit). Screening only: confirm with your local authority. Choose a plot of at least about 78 m².",
+      "cause": "rule_cap",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 0.4
+    },
+    {
+      "id": "small-25x30-east",
+      "group": "small",
+      "tags": ["orientation"],
+      "description": "1BHK, 1 bath on a 25 x 30 ft (7.6 x 9.15 m) plot, road and entrance east, facing east (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "25 x 30 ft (7.6 x 9.15 m)",
+        "shape": "rectangle",
+        "road": "east",
+        "rooms": "1BHK, 1 bath",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "cannot_fit",
+        "cause": "rule_cap"
+      },
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "These rooms need at least about 50.2 m² at their minimum sizes, and this plot allows about 45.2 m² on one floor (the 65 per cent coverage limit). Screening only: confirm with your local authority. Choose a plot of at least about 82 m².",
+      "cause": "rule_cap",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 0.4
+    },
+    {
+      "id": "small-25x30-south",
+      "group": "small",
+      "tags": ["orientation"],
+      "description": "1BHK, 1 bath on a 25 x 30 ft (7.6 x 9.15 m) plot, road and entrance south, facing south (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "25 x 30 ft (7.6 x 9.15 m)",
+        "shape": "rectangle",
+        "road": "south",
+        "rooms": "1BHK, 1 bath",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "cannot_fit",
+        "cause": "rule_cap"
+      },
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "These rooms need at least about 47.8 m² at their minimum sizes, and this plot allows about 45.2 m² on one floor (the 65 per cent coverage limit). Screening only: confirm with your local authority. Choose a plot of at least about 78 m².",
+      "cause": "rule_cap",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 0.5
+    },
+    {
+      "id": "small-25x30-west",
+      "group": "small",
+      "tags": ["orientation"],
+      "description": "1BHK, 1 bath on a 25 x 30 ft (7.6 x 9.15 m) plot, road and entrance west, facing west (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "25 x 30 ft (7.6 x 9.15 m)",
+        "shape": "rectangle",
+        "road": "west",
+        "rooms": "1BHK, 1 bath",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "cannot_fit",
+        "cause": "rule_cap"
+      },
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "These rooms need at least about 50.2 m² at their minimum sizes, and this plot allows about 45.2 m² on one floor (the 65 per cent coverage limit). Screening only: confirm with your local authority. Choose a plot of at least about 82 m².",
+      "cause": "rule_cap",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 0.3
+    },
+    {
+      "id": "medium-30x40-north",
+      "group": "medium",
+      "tags": ["orientation"],
+      "description": "2BHK, 2 baths on a 30 x 40 ft (9.15 x 12.2 m) plot, road and entrance north, facing north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "30 x 40 ft (9.15 x 12.2 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "2BHK, 2 baths",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": {
+        "fixed_by": "BF-042",
+        "note": "Options break a plot limit (coverage or FAR) and are shown. BF-042 caps the footprint; any room minimum finding listed then moves to BF-043.",
+        "fails_as": {
+          "kind": "hard_findings",
+          "rules": ["PL-SITE-02", "RM-02", "RM-04"]
+        }
+      },
+      "outcome": "options",
+      "options": 3,
+      "hard_per_option": [2, 3, 3],
+      "hard_rules": ["PL-SITE-02", "RM-02", "RM-04"],
+      "scores": [88, 88, 86],
+      "refusal": null,
+      "cause": null,
+      "held": false,
+      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 2, 3, 3 (PL-SITE-02, RM-02, RM-04).",
+      "as_recorded": true,
+      "runtime_ms": 265.1
+    },
+    {
+      "id": "medium-30x40-east",
+      "group": "medium",
+      "tags": ["orientation"],
+      "description": "2BHK, 2 baths on a 30 x 40 ft (9.15 x 12.2 m) plot, road and entrance east, facing east (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "30 x 40 ft (9.15 x 12.2 m)",
+        "shape": "rectangle",
+        "road": "east",
+        "rooms": "2BHK, 2 baths",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": {
+        "fixed_by": "BF-043",
+        "note": "Refused by the layout search with no calculated cause, though the area screening passes. BF-043 widens the search or returns a CannotFit with numbers.",
+        "fails_as": {
+          "kind": "refused",
+          "cause": null
+        }
+      },
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "The rooms do not fit this plot with every room reachable and the rules met. Remove a bedroom, or choose a larger plot.",
+      "cause": null,
+      "held": false,
+      "message": "Expected at least 1 option(s) with zero hard findings; got refused: The rooms do not fit this plot with every room reachable and the rules met. Remove a bedroom, or choose a larger plot..",
+      "as_recorded": true,
+      "runtime_ms": 38.2
+    },
+    {
+      "id": "medium-30x40-south",
+      "group": "medium",
+      "tags": ["orientation"],
+      "description": "2BHK, 2 baths on a 30 x 40 ft (9.15 x 12.2 m) plot, road and entrance south, facing south (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "30 x 40 ft (9.15 x 12.2 m)",
+        "shape": "rectangle",
+        "road": "south",
+        "rooms": "2BHK, 2 baths",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": {
+        "fixed_by": "BF-042",
+        "note": "Options break a plot limit (coverage or FAR) and are shown. BF-042 caps the footprint; any room minimum finding listed then moves to BF-043.",
+        "fails_as": {
+          "kind": "hard_findings",
+          "rules": ["PL-SITE-02", "RM-02", "RM-04"]
+        }
+      },
+      "outcome": "options",
+      "options": 3,
+      "hard_per_option": [2, 3, 3],
+      "hard_rules": ["PL-SITE-02", "RM-02", "RM-04"],
+      "scores": [88, 89, 88],
+      "refusal": null,
+      "cause": null,
+      "held": false,
+      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 2, 3, 3 (PL-SITE-02, RM-02, RM-04).",
+      "as_recorded": true,
+      "runtime_ms": 256.7
+    },
+    {
+      "id": "medium-30x40-west",
+      "group": "medium",
+      "tags": ["orientation"],
+      "description": "2BHK, 2 baths on a 30 x 40 ft (9.15 x 12.2 m) plot, road and entrance west, facing west (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "30 x 40 ft (9.15 x 12.2 m)",
+        "shape": "rectangle",
+        "road": "west",
+        "rooms": "2BHK, 2 baths",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": {
+        "fixed_by": "BF-043",
+        "note": "Refused by the layout search with no calculated cause, though the area screening passes. BF-043 widens the search or returns a CannotFit with numbers.",
+        "fails_as": {
+          "kind": "refused",
+          "cause": null
+        }
+      },
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "The rooms do not fit this plot with every room reachable and the rules met. Remove a bedroom, or choose a larger plot.",
+      "cause": null,
+      "held": false,
+      "message": "Expected at least 1 option(s) with zero hard findings; got refused: The rooms do not fit this plot with every room reachable and the rules met. Remove a bedroom, or choose a larger plot..",
+      "as_recorded": true,
+      "runtime_ms": 36.9
+    },
+    {
+      "id": "medium-30x50-north",
+      "group": "medium",
+      "tags": ["orientation"],
+      "description": "2BHK, 2 baths on a 30 x 50 ft (9.15 x 15.25 m) plot, road and entrance north, facing north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "30 x 50 ft (9.15 x 15.25 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "2BHK, 2 baths",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": {
+        "fixed_by": "BF-042",
+        "note": "Options break a plot limit (coverage or FAR) and are shown. BF-042 caps the footprint; any room minimum finding listed then moves to BF-043.",
+        "fails_as": {
+          "kind": "hard_findings",
+          "rules": ["PL-SITE-02", "RM-02", "RM-04"]
+        }
+      },
+      "outcome": "options",
+      "options": 3,
+      "hard_per_option": [1, 3, 3],
+      "hard_rules": ["PL-SITE-02", "RM-02", "RM-04"],
+      "scores": [89, 87, 85],
+      "refusal": null,
+      "cause": null,
+      "held": false,
+      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 1, 3, 3 (PL-SITE-02, RM-02, RM-04).",
+      "as_recorded": true,
+      "runtime_ms": 403.5
+    },
+    {
+      "id": "medium-30x50-east",
+      "group": "medium",
+      "tags": ["orientation"],
+      "description": "2BHK, 2 baths on a 30 x 50 ft (9.15 x 15.25 m) plot, road and entrance east, facing east (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "30 x 50 ft (9.15 x 15.25 m)",
+        "shape": "rectangle",
+        "road": "east",
+        "rooms": "2BHK, 2 baths",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": {
+        "fixed_by": "BF-043",
+        "note": "Refused by the layout search with no calculated cause, though the area screening passes. BF-043 widens the search or returns a CannotFit with numbers.",
+        "fails_as": {
+          "kind": "refused",
+          "cause": null
+        }
+      },
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "The rooms do not fit this plot with every room reachable and the rules met. Remove a bedroom, or choose a larger plot.",
+      "cause": null,
+      "held": false,
+      "message": "Expected at least 1 option(s) with zero hard findings; got refused: The rooms do not fit this plot with every room reachable and the rules met. Remove a bedroom, or choose a larger plot..",
+      "as_recorded": true,
+      "runtime_ms": 30.4
+    },
+    {
+      "id": "medium-30x50-south",
+      "group": "medium",
+      "tags": ["orientation"],
+      "description": "2BHK, 2 baths on a 30 x 50 ft (9.15 x 15.25 m) plot, road and entrance south, facing south (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "30 x 50 ft (9.15 x 15.25 m)",
+        "shape": "rectangle",
+        "road": "south",
+        "rooms": "2BHK, 2 baths",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": {
+        "fixed_by": "BF-042",
+        "note": "Options break a plot limit (coverage or FAR) and are shown. BF-042 caps the footprint; any room minimum finding listed then moves to BF-043.",
+        "fails_as": {
+          "kind": "hard_findings",
+          "rules": ["PL-SITE-02", "RM-02", "RM-04"]
+        }
+      },
+      "outcome": "options",
+      "options": 3,
+      "hard_per_option": [1, 3, 2],
+      "hard_rules": ["PL-SITE-02", "RM-02", "RM-04"],
+      "scores": [89, 87, 86],
+      "refusal": null,
+      "cause": null,
+      "held": false,
+      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 1, 3, 2 (PL-SITE-02, RM-02, RM-04).",
+      "as_recorded": true,
+      "runtime_ms": 252.7
+    },
+    {
+      "id": "medium-30x50-west",
+      "group": "medium",
+      "tags": ["orientation"],
+      "description": "2BHK, 2 baths on a 30 x 50 ft (9.15 x 15.25 m) plot, road and entrance west, facing west (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "30 x 50 ft (9.15 x 15.25 m)",
+        "shape": "rectangle",
+        "road": "west",
+        "rooms": "2BHK, 2 baths",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": {
+        "fixed_by": "BF-043",
+        "note": "Refused by the layout search with no calculated cause, though the area screening passes. BF-043 widens the search or returns a CannotFit with numbers.",
+        "fails_as": {
+          "kind": "refused",
+          "cause": null
+        }
+      },
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "The rooms do not fit this plot with every room reachable and the rules met. Remove a bedroom, or choose a larger plot.",
+      "cause": null,
+      "held": false,
+      "message": "Expected at least 1 option(s) with zero hard findings; got refused: The rooms do not fit this plot with every room reachable and the rules met. Remove a bedroom, or choose a larger plot..",
+      "as_recorded": true,
+      "runtime_ms": 34.3
+    },
+    {
+      "id": "medium-35x50-north",
+      "group": "medium",
+      "tags": ["orientation"],
+      "description": "2BHK, 2 baths on a 35 x 50 ft (10.65 x 15.25 m) plot, road and entrance north, facing north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "35 x 50 ft (10.65 x 15.25 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "2BHK, 2 baths",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": {
+        "fixed_by": "BF-043",
+        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
+        "fails_as": {
+          "kind": "hard_findings",
+          "rules": ["RM-01", "RM-02", "RM-04"]
+        }
+      },
+      "outcome": "options",
+      "options": 3,
+      "hard_per_option": [1, 3, 3],
+      "hard_rules": ["RM-01", "RM-02", "RM-04"],
+      "scores": [90, 87, 85],
+      "refusal": null,
+      "cause": null,
+      "held": false,
+      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 1, 3, 3 (RM-01, RM-02, RM-04).",
+      "as_recorded": true,
+      "runtime_ms": 242.4
+    },
+    {
+      "id": "medium-35x50-east",
+      "group": "medium",
+      "tags": ["orientation"],
+      "description": "2BHK, 2 baths on a 35 x 50 ft (10.65 x 15.25 m) plot, road and entrance east, facing east (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "35 x 50 ft (10.65 x 15.25 m)",
+        "shape": "rectangle",
+        "road": "east",
+        "rooms": "2BHK, 2 baths",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": {
+        "fixed_by": "BF-043",
+        "note": "Refused by the layout search with no calculated cause, though the area screening passes. BF-043 widens the search or returns a CannotFit with numbers.",
+        "fails_as": {
+          "kind": "refused",
+          "cause": null
+        }
+      },
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "The rooms do not fit this plot with every room reachable and the rules met. Remove a bedroom, or choose a larger plot.",
+      "cause": null,
+      "held": false,
+      "message": "Expected at least 1 option(s) with zero hard findings; got refused: The rooms do not fit this plot with every room reachable and the rules met. Remove a bedroom, or choose a larger plot..",
+      "as_recorded": true,
+      "runtime_ms": 35.1
+    },
+    {
+      "id": "medium-35x50-south",
+      "group": "medium",
+      "tags": ["orientation"],
+      "description": "2BHK, 2 baths on a 35 x 50 ft (10.65 x 15.25 m) plot, road and entrance south, facing south (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "35 x 50 ft (10.65 x 15.25 m)",
+        "shape": "rectangle",
+        "road": "south",
+        "rooms": "2BHK, 2 baths",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": {
+        "fixed_by": "BF-043",
+        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
+        "fails_as": {
+          "kind": "hard_findings",
+          "rules": ["RM-01", "RM-02", "RM-04"]
+        }
+      },
+      "outcome": "options",
+      "options": 3,
+      "hard_per_option": [1, 3, 4],
+      "hard_rules": ["RM-01", "RM-02", "RM-04"],
+      "scores": [91, 88, 87],
+      "refusal": null,
+      "cause": null,
+      "held": false,
+      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 1, 3, 4 (RM-01, RM-02, RM-04).",
+      "as_recorded": true,
+      "runtime_ms": 218.6
+    },
+    {
+      "id": "medium-35x50-west",
+      "group": "medium",
+      "tags": ["orientation"],
+      "description": "2BHK, 2 baths on a 35 x 50 ft (10.65 x 15.25 m) plot, road and entrance west, facing west (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "35 x 50 ft (10.65 x 15.25 m)",
+        "shape": "rectangle",
+        "road": "west",
+        "rooms": "2BHK, 2 baths",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": {
+        "fixed_by": "BF-043",
+        "note": "Refused by the layout search with no calculated cause, though the area screening passes. BF-043 widens the search or returns a CannotFit with numbers.",
+        "fails_as": {
+          "kind": "refused",
+          "cause": null
+        }
+      },
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "The rooms do not fit this plot with every room reachable and the rules met. Remove a bedroom, or choose a larger plot.",
+      "cause": null,
+      "held": false,
+      "message": "Expected at least 1 option(s) with zero hard findings; got refused: The rooms do not fit this plot with every room reachable and the rules met. Remove a bedroom, or choose a larger plot..",
+      "as_recorded": true,
+      "runtime_ms": 21.4
+    },
+    {
+      "id": "large-40x60-north",
+      "group": "large",
+      "tags": ["orientation"],
+      "description": "3BHK, 2 baths on a 40 x 60 ft (12.2 x 18.3 m) plot, road and entrance north, facing north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "40 x 60 ft (12.2 x 18.3 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "3BHK, 2 baths",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": {
+        "fixed_by": "BF-043",
+        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
+        "fails_as": {
+          "kind": "hard_findings",
+          "rules": ["RM-02", "RM-04"]
+        }
+      },
+      "outcome": "options",
+      "options": 3,
+      "hard_per_option": [1, 1, 0],
+      "hard_rules": ["RM-02", "RM-04"],
+      "scores": [88, 85, 88],
+      "refusal": null,
+      "cause": null,
+      "held": false,
+      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 1, 1, 0 (RM-02, RM-04).",
+      "as_recorded": true,
+      "runtime_ms": 154.6
+    },
+    {
+      "id": "large-40x60-east",
+      "group": "large",
+      "tags": ["orientation"],
+      "description": "3BHK, 2 baths on a 40 x 60 ft (12.2 x 18.3 m) plot, road and entrance east, facing east (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "40 x 60 ft (12.2 x 18.3 m)",
+        "shape": "rectangle",
+        "road": "east",
+        "rooms": "3BHK, 2 baths",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": {
+        "fixed_by": "BF-043",
+        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
+        "fails_as": {
+          "kind": "hard_findings",
+          "rules": ["RM-04"]
+        }
+      },
+      "outcome": "options",
+      "options": 1,
+      "hard_per_option": [1],
+      "hard_rules": ["RM-04"],
+      "scores": [88],
+      "refusal": null,
+      "cause": null,
+      "held": false,
+      "message": "Expected zero hard findings in every option; got 1 option(s), hard findings 1 (RM-04).",
+      "as_recorded": true,
+      "runtime_ms": 70.9
+    },
+    {
+      "id": "large-40x60-south",
+      "group": "large",
+      "tags": ["orientation"],
+      "description": "3BHK, 2 baths on a 40 x 60 ft (12.2 x 18.3 m) plot, road and entrance south, facing south (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "40 x 60 ft (12.2 x 18.3 m)",
+        "shape": "rectangle",
+        "road": "south",
+        "rooms": "3BHK, 2 baths",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": {
+        "fixed_by": "BF-043",
+        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
+        "fails_as": {
+          "kind": "hard_findings",
+          "rules": ["RM-04"]
+        }
+      },
+      "outcome": "options",
+      "options": 3,
+      "hard_per_option": [0, 1, 0],
+      "hard_rules": ["RM-04"],
+      "scores": [88, 85, 88],
+      "refusal": null,
+      "cause": null,
+      "held": false,
+      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 0, 1, 0 (RM-04).",
+      "as_recorded": true,
+      "runtime_ms": 145
+    },
+    {
+      "id": "large-40x60-west",
+      "group": "large",
+      "tags": ["orientation"],
+      "description": "3BHK, 2 baths on a 40 x 60 ft (12.2 x 18.3 m) plot, road and entrance west, facing west (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "40 x 60 ft (12.2 x 18.3 m)",
+        "shape": "rectangle",
+        "road": "west",
+        "rooms": "3BHK, 2 baths",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": {
+        "fixed_by": "BF-043",
+        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
+        "fails_as": {
+          "kind": "hard_findings",
+          "rules": ["RM-04"]
+        }
+      },
+      "outcome": "options",
+      "options": 1,
+      "hard_per_option": [1],
+      "hard_rules": ["RM-04"],
+      "scores": [88],
+      "refusal": null,
+      "cause": null,
+      "held": false,
+      "message": "Expected zero hard findings in every option; got 1 option(s), hard findings 1 (RM-04).",
+      "as_recorded": true,
+      "runtime_ms": 99.3
+    },
+    {
+      "id": "large-50x80-north",
+      "group": "large",
+      "tags": ["orientation"],
+      "description": "3BHK, 2 baths on a 50 x 80 ft (15.25 x 24.4 m) plot, road and entrance north, facing north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "50 x 80 ft (15.25 x 24.4 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "3BHK, 2 baths",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": {
+        "fixed_by": "BF-042",
+        "note": "Options break a plot limit (coverage or FAR) and are shown. BF-042 caps the footprint; any room minimum finding listed then moves to BF-043.",
+        "fails_as": {
+          "kind": "hard_findings",
+          "rules": ["PL-SITE-02", "RM-04"]
+        }
+      },
+      "outcome": "options",
+      "options": 3,
+      "hard_per_option": [1, 2, 2],
+      "hard_rules": ["PL-SITE-02", "RM-04"],
+      "scores": [86, 84, 89],
+      "refusal": null,
+      "cause": null,
+      "held": false,
+      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 1, 2, 2 (PL-SITE-02, RM-04).",
+      "as_recorded": true,
+      "runtime_ms": 224.7
+    },
+    {
+      "id": "large-50x80-east",
+      "group": "large",
+      "tags": ["orientation"],
+      "description": "3BHK, 2 baths on a 50 x 80 ft (15.25 x 24.4 m) plot, road and entrance east, facing east (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "50 x 80 ft (15.25 x 24.4 m)",
+        "shape": "rectangle",
+        "road": "east",
+        "rooms": "3BHK, 2 baths",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": {
+        "fixed_by": "BF-043",
+        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
+        "fails_as": {
+          "kind": "hard_findings",
+          "rules": ["RM-01", "RM-04"]
+        }
+      },
+      "outcome": "options",
+      "options": 2,
+      "hard_per_option": [0, 3],
+      "hard_rules": ["RM-01", "RM-04"],
+      "scores": [87, 81],
+      "refusal": null,
+      "cause": null,
+      "held": false,
+      "message": "Expected zero hard findings in every option; got 2 option(s), hard findings 0, 3 (RM-01, RM-04).",
+      "as_recorded": true,
+      "runtime_ms": 70.3
+    },
+    {
+      "id": "large-50x80-south",
+      "group": "large",
+      "tags": ["orientation"],
+      "description": "3BHK, 2 baths on a 50 x 80 ft (15.25 x 24.4 m) plot, road and entrance south, facing south (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "50 x 80 ft (15.25 x 24.4 m)",
+        "shape": "rectangle",
+        "road": "south",
+        "rooms": "3BHK, 2 baths",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": {
+        "fixed_by": "BF-042",
+        "note": "Options break a plot limit (coverage or FAR) and are shown. BF-042 caps the footprint; any room minimum finding listed then moves to BF-043.",
+        "fails_as": {
+          "kind": "hard_findings",
+          "rules": ["PL-SITE-02", "RM-04"]
+        }
+      },
+      "outcome": "options",
+      "options": 3,
+      "hard_per_option": [1, 2, 1],
+      "hard_rules": ["PL-SITE-02", "RM-04"],
+      "scores": [86, 84, 86],
+      "refusal": null,
+      "cause": null,
+      "held": false,
+      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 1, 2, 1 (PL-SITE-02, RM-04).",
+      "as_recorded": true,
+      "runtime_ms": 133.7
+    },
+    {
+      "id": "large-50x80-west",
+      "group": "large",
+      "tags": ["orientation"],
+      "description": "3BHK, 2 baths on a 50 x 80 ft (15.25 x 24.4 m) plot, road and entrance west, facing west (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "50 x 80 ft (15.25 x 24.4 m)",
+        "shape": "rectangle",
+        "road": "west",
+        "rooms": "3BHK, 2 baths",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": {
+        "fixed_by": "BF-043",
+        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
+        "fails_as": {
+          "kind": "hard_findings",
+          "rules": ["RM-04"]
+        }
+      },
+      "outcome": "options",
+      "options": 2,
+      "hard_per_option": [0, 1],
+      "hard_rules": ["RM-04"],
+      "scores": [87, 78],
+      "refusal": null,
+      "cause": null,
+      "held": false,
+      "message": "Expected zero hard findings in every option; got 2 option(s), hard findings 0, 1 (RM-04).",
+      "as_recorded": true,
+      "runtime_ms": 94.2
+    },
+    {
+      "id": "large-60x90-north",
+      "group": "large",
+      "tags": ["orientation"],
+      "description": "3BHK, 2 baths on a 60 x 90 ft (18.3 x 27.45 m) plot, road and entrance north, facing north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "60 x 90 ft (18.3 x 27.45 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "3BHK, 2 baths",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": {
+        "fixed_by": "BF-042",
+        "note": "Options break a plot limit (coverage or FAR) and are shown. BF-042 caps the footprint; any room minimum finding listed then moves to BF-043.",
+        "fails_as": {
+          "kind": "hard_findings",
+          "rules": ["PL-SITE-02", "RM-04"]
+        }
+      },
+      "outcome": "options",
+      "options": 3,
+      "hard_per_option": [1, 2, 2],
+      "hard_rules": ["PL-SITE-02", "RM-04"],
+      "scores": [85, 84, 86],
+      "refusal": null,
+      "cause": null,
+      "held": false,
+      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 1, 2, 2 (PL-SITE-02, RM-04).",
+      "as_recorded": true,
+      "runtime_ms": 287.6
+    },
+    {
+      "id": "large-60x90-east",
+      "group": "large",
+      "tags": ["orientation"],
+      "description": "3BHK, 2 baths on a 60 x 90 ft (18.3 x 27.45 m) plot, road and entrance east, facing east (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "60 x 90 ft (18.3 x 27.45 m)",
+        "shape": "rectangle",
+        "road": "east",
+        "rooms": "3BHK, 2 baths",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": {
+        "fixed_by": "BF-042",
+        "note": "Options break a plot limit (coverage or FAR) and are shown. BF-042 caps the footprint; any room minimum finding listed then moves to BF-043.",
+        "fails_as": {
+          "kind": "hard_findings",
+          "rules": ["PL-SITE-02", "RM-02"]
+        }
+      },
+      "outcome": "options",
+      "options": 3,
+      "hard_per_option": [2, 1, 1],
+      "hard_rules": ["PL-SITE-02", "RM-02"],
+      "scores": [82, 87, 84],
+      "refusal": null,
+      "cause": null,
+      "held": false,
+      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 2, 1, 1 (PL-SITE-02, RM-02).",
+      "as_recorded": true,
+      "runtime_ms": 196.9
+    },
+    {
+      "id": "large-60x90-south",
+      "group": "large",
+      "tags": ["orientation"],
+      "description": "3BHK, 2 baths on a 60 x 90 ft (18.3 x 27.45 m) plot, road and entrance south, facing south (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "60 x 90 ft (18.3 x 27.45 m)",
+        "shape": "rectangle",
+        "road": "south",
+        "rooms": "3BHK, 2 baths",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": {
+        "fixed_by": "BF-042",
+        "note": "Options break a plot limit (coverage or FAR) and are shown. BF-042 caps the footprint; any room minimum finding listed then moves to BF-043.",
+        "fails_as": {
+          "kind": "hard_findings",
+          "rules": ["PL-SITE-02", "RM-04"]
+        }
+      },
+      "outcome": "options",
+      "options": 3,
+      "hard_per_option": [1, 2, 2],
+      "hard_rules": ["PL-SITE-02", "RM-04"],
+      "scores": [85, 84, 88],
+      "refusal": null,
+      "cause": null,
+      "held": false,
+      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 1, 2, 2 (PL-SITE-02, RM-04).",
+      "as_recorded": true,
+      "runtime_ms": 174.7
+    },
+    {
+      "id": "large-60x90-west",
+      "group": "large",
+      "tags": ["orientation"],
+      "description": "3BHK, 2 baths on a 60 x 90 ft (18.3 x 27.45 m) plot, road and entrance west, facing west (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "60 x 90 ft (18.3 x 27.45 m)",
+        "shape": "rectangle",
+        "road": "west",
+        "rooms": "3BHK, 2 baths",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": {
+        "fixed_by": "BF-042",
+        "note": "Options break a plot limit (coverage or FAR) and are shown. BF-042 caps the footprint; any room minimum finding listed then moves to BF-043.",
+        "fails_as": {
+          "kind": "hard_findings",
+          "rules": ["PL-SITE-02", "RM-01", "RM-02"]
+        }
+      },
+      "outcome": "options",
+      "options": 3,
+      "hard_per_option": [2, 1, 2],
+      "hard_rules": ["PL-SITE-02", "RM-01", "RM-02"],
+      "scores": [82, 86, 84],
+      "refusal": null,
+      "cause": null,
+      "held": false,
+      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 2, 1, 2 (PL-SITE-02, RM-01, RM-02).",
+      "as_recorded": true,
+      "runtime_ms": 181.3
+    },
+    {
+      "id": "narrow-15x50-north",
+      "group": "narrow",
+      "tags": ["orientation"],
+      "description": "1BHK, 1 bath on a 15 x 50 ft (4.55 x 15.25 m) plot, road and entrance north, facing north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "15 x 50 ft (4.55 x 15.25 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "1BHK, 1 bath",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "cannot_fit",
+        "cause": "rule_cap"
+      },
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "These rooms need at least about 55.9 m² at their minimum sizes, and this plot allows about 45.1 m² on one floor (the 65 per cent coverage limit). Screening only: confirm with your local authority. Choose a plot of at least about 91 m².",
+      "cause": "rule_cap",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 0.4
+    },
+    {
+      "id": "narrow-15x50-east",
+      "group": "narrow",
+      "tags": ["orientation"],
+      "description": "1BHK, 1 bath on a 15 x 50 ft (4.55 x 15.25 m) plot, road and entrance east, facing east (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "15 x 50 ft (4.55 x 15.25 m)",
+        "shape": "rectangle",
+        "road": "east",
+        "rooms": "1BHK, 1 bath",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "cannot_fit",
+        "cause": "too_small"
+      },
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "These rooms need at least about 58.2 m² at their minimum sizes, and this plot allows about 43.5 m² on one floor (the buildable area after setbacks). Screening only: confirm with your local authority. Choose a plot of at least about 98 m².",
+      "cause": "too_small",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 0.3
+    },
+    {
+      "id": "narrow-15x50-south",
+      "group": "narrow",
+      "tags": ["orientation"],
+      "description": "1BHK, 1 bath on a 15 x 50 ft (4.55 x 15.25 m) plot, road and entrance south, facing south (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "15 x 50 ft (4.55 x 15.25 m)",
+        "shape": "rectangle",
+        "road": "south",
+        "rooms": "1BHK, 1 bath",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "cannot_fit",
+        "cause": "rule_cap"
+      },
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "These rooms need at least about 55.9 m² at their minimum sizes, and this plot allows about 45.1 m² on one floor (the 65 per cent coverage limit). Screening only: confirm with your local authority. Choose a plot of at least about 91 m².",
+      "cause": "rule_cap",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 0.3
+    },
+    {
+      "id": "narrow-15x50-west",
+      "group": "narrow",
+      "tags": ["orientation"],
+      "description": "1BHK, 1 bath on a 15 x 50 ft (4.55 x 15.25 m) plot, road and entrance west, facing west (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "15 x 50 ft (4.55 x 15.25 m)",
+        "shape": "rectangle",
+        "road": "west",
+        "rooms": "1BHK, 1 bath",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "cannot_fit",
+        "cause": "too_small"
+      },
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "These rooms need at least about 58.2 m² at their minimum sizes, and this plot allows about 43.5 m² on one floor (the buildable area after setbacks). Screening only: confirm with your local authority. Choose a plot of at least about 98 m².",
+      "cause": "too_small",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 0.3
+    },
+    {
+      "id": "narrow-18x60-north",
+      "group": "narrow",
+      "tags": ["orientation"],
+      "description": "1BHK, 1 bath on a 18 x 60 ft (5.5 x 18.3 m) plot, road and entrance north, facing north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "18 x 60 ft (5.5 x 18.3 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "1BHK, 1 bath",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": {
+        "fixed_by": "BF-042",
+        "note": "Options break a plot limit (coverage or FAR) and are shown. BF-042 caps the footprint; any room minimum finding listed then moves to BF-043.",
+        "fails_as": {
+          "kind": "hard_findings",
+          "rules": ["PL-SITE-02", "RM-01", "RM-04"]
+        }
+      },
+      "outcome": "options",
+      "options": 2,
+      "hard_per_option": [2, 3],
+      "hard_rules": ["PL-SITE-02", "RM-01", "RM-04"],
+      "scores": [92, 90],
+      "refusal": null,
+      "cause": null,
+      "held": false,
+      "message": "Expected zero hard findings in every option; got 2 option(s), hard findings 2, 3 (PL-SITE-02, RM-01, RM-04).",
+      "as_recorded": true,
+      "runtime_ms": 92.4
+    },
+    {
+      "id": "narrow-18x60-east",
+      "group": "narrow",
+      "tags": ["orientation"],
+      "description": "1BHK, 1 bath on a 18 x 60 ft (5.5 x 18.3 m) plot, road and entrance east, facing east (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "18 x 60 ft (5.5 x 18.3 m)",
+        "shape": "rectangle",
+        "road": "east",
+        "rooms": "1BHK, 1 bath",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "cannot_fit",
+        "cause": "rule_cap"
+      },
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "These rooms need at least about 63 m² at their minimum sizes, and this plot allows about 65.4 m² on one floor (the 65 per cent coverage limit). Screening only: confirm with your local authority. Choose a plot of at least about 103 m².",
+      "cause": "rule_cap",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 0.3
+    },
+    {
+      "id": "narrow-18x60-south",
+      "group": "narrow",
+      "tags": ["orientation"],
+      "description": "1BHK, 1 bath on a 18 x 60 ft (5.5 x 18.3 m) plot, road and entrance south, facing south (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "18 x 60 ft (5.5 x 18.3 m)",
+        "shape": "rectangle",
+        "road": "south",
+        "rooms": "1BHK, 1 bath",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": {
+        "fixed_by": "BF-042",
+        "note": "Options break a plot limit (coverage or FAR) and are shown. BF-042 caps the footprint; any room minimum finding listed then moves to BF-043.",
+        "fails_as": {
+          "kind": "hard_findings",
+          "rules": ["PL-SITE-02", "RM-01", "RM-04"]
+        }
+      },
+      "outcome": "options",
+      "options": 2,
+      "hard_per_option": [2, 3],
+      "hard_rules": ["PL-SITE-02", "RM-01", "RM-04"],
+      "scores": [92, 90],
+      "refusal": null,
+      "cause": null,
+      "held": false,
+      "message": "Expected zero hard findings in every option; got 2 option(s), hard findings 2, 3 (PL-SITE-02, RM-01, RM-04).",
+      "as_recorded": true,
+      "runtime_ms": 103.5
+    },
+    {
+      "id": "narrow-18x60-west",
+      "group": "narrow",
+      "tags": ["orientation"],
+      "description": "1BHK, 1 bath on a 18 x 60 ft (5.5 x 18.3 m) plot, road and entrance west, facing west (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "18 x 60 ft (5.5 x 18.3 m)",
+        "shape": "rectangle",
+        "road": "west",
+        "rooms": "1BHK, 1 bath",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "cannot_fit",
+        "cause": "rule_cap"
+      },
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "These rooms need at least about 63 m² at their minimum sizes, and this plot allows about 65.4 m² on one floor (the 65 per cent coverage limit). Screening only: confirm with your local authority. Choose a plot of at least about 103 m².",
+      "cause": "rule_cap",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 0.7
+    },
+    {
+      "id": "narrow-20x70-north",
+      "group": "narrow",
+      "tags": ["orientation"],
+      "description": "1BHK, 1 bath on a 20 x 70 ft (6.1 x 21.35 m) plot, road and entrance north, facing north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "20 x 70 ft (6.1 x 21.35 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "1BHK, 1 bath",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": {
+        "fixed_by": "BF-042",
+        "note": "Options break a plot limit (coverage or FAR) and are shown. BF-042 caps the footprint; any room minimum finding listed then moves to BF-043.",
+        "fails_as": {
+          "kind": "hard_findings",
+          "rules": ["PL-SITE-02", "RM-01"]
+        }
+      },
+      "outcome": "options",
+      "options": 2,
+      "hard_per_option": [2, 2],
+      "hard_rules": ["PL-SITE-02", "RM-01"],
+      "scores": [92, 90],
+      "refusal": null,
+      "cause": null,
+      "held": false,
+      "message": "Expected zero hard findings in every option; got 2 option(s), hard findings 2, 2 (PL-SITE-02, RM-01).",
+      "as_recorded": true,
+      "runtime_ms": 99.2
+    },
+    {
+      "id": "narrow-20x70-east",
+      "group": "narrow",
+      "tags": ["orientation"],
+      "description": "1BHK, 1 bath on a 20 x 70 ft (6.1 x 21.35 m) plot, road and entrance east, facing east (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "20 x 70 ft (6.1 x 21.35 m)",
+        "shape": "rectangle",
+        "road": "east",
+        "rooms": "1BHK, 1 bath",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": {
+        "fixed_by": "BF-043",
+        "note": "Refused by the layout search with no calculated cause, though the area screening passes. BF-043 widens the search or returns a CannotFit with numbers.",
+        "fails_as": {
+          "kind": "refused",
+          "cause": null
+        }
+      },
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "The rooms do not fit this plot with every room reachable and the rules met. Choose a larger plot.",
+      "cause": null,
+      "held": false,
+      "message": "Expected at least 1 option(s) with zero hard findings; got refused: The rooms do not fit this plot with every room reachable and the rules met. Choose a larger plot..",
+      "as_recorded": true,
+      "runtime_ms": 19.5
+    },
+    {
+      "id": "narrow-20x70-south",
+      "group": "narrow",
+      "tags": ["orientation"],
+      "description": "1BHK, 1 bath on a 20 x 70 ft (6.1 x 21.35 m) plot, road and entrance south, facing south (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "20 x 70 ft (6.1 x 21.35 m)",
+        "shape": "rectangle",
+        "road": "south",
+        "rooms": "1BHK, 1 bath",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": {
+        "fixed_by": "BF-042",
+        "note": "Options break a plot limit (coverage or FAR) and are shown. BF-042 caps the footprint; any room minimum finding listed then moves to BF-043.",
+        "fails_as": {
+          "kind": "hard_findings",
+          "rules": ["PL-SITE-02", "RM-01"]
+        }
+      },
+      "outcome": "options",
+      "options": 2,
+      "hard_per_option": [2, 2],
+      "hard_rules": ["PL-SITE-02", "RM-01"],
+      "scores": [92, 90],
+      "refusal": null,
+      "cause": null,
+      "held": false,
+      "message": "Expected zero hard findings in every option; got 2 option(s), hard findings 2, 2 (PL-SITE-02, RM-01).",
+      "as_recorded": true,
+      "runtime_ms": 83.8
+    },
+    {
+      "id": "narrow-20x70-west",
+      "group": "narrow",
+      "tags": ["orientation"],
+      "description": "1BHK, 1 bath on a 20 x 70 ft (6.1 x 21.35 m) plot, road and entrance west, facing west (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "20 x 70 ft (6.1 x 21.35 m)",
+        "shape": "rectangle",
+        "road": "west",
+        "rooms": "1BHK, 1 bath",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": {
+        "fixed_by": "BF-043",
+        "note": "Refused by the layout search with no calculated cause, though the area screening passes. BF-043 widens the search or returns a CannotFit with numbers.",
+        "fails_as": {
+          "kind": "refused",
+          "cause": null
+        }
+      },
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "The rooms do not fit this plot with every room reachable and the rules met. Choose a larger plot.",
+      "cause": null,
+      "held": false,
+      "message": "Expected at least 1 option(s) with zero hard findings; got refused: The rooms do not fit this plot with every room reachable and the rules met. Choose a larger plot..",
+      "as_recorded": true,
+      "runtime_ms": 20
+    },
+    {
+      "id": "wide-50x30-north",
+      "group": "wide",
+      "tags": ["orientation"],
+      "description": "2BHK, 2 baths on a 50 x 30 ft (15.25 x 9.15 m) plot, road and entrance north, facing north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "50 x 30 ft (15.25 x 9.15 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "2BHK, 2 baths",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": {
+        "fixed_by": "BF-043",
+        "note": "Refused by the layout search with no calculated cause, though the area screening passes. BF-043 widens the search or returns a CannotFit with numbers.",
+        "fails_as": {
+          "kind": "refused",
+          "cause": null
+        }
+      },
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "The rooms do not fit this plot with every room reachable and the rules met. Remove a bedroom, or choose a larger plot.",
+      "cause": null,
+      "held": false,
+      "message": "Expected at least 1 option(s) with zero hard findings; got refused: The rooms do not fit this plot with every room reachable and the rules met. Remove a bedroom, or choose a larger plot..",
+      "as_recorded": true,
+      "runtime_ms": 22.5
+    },
+    {
+      "id": "wide-50x30-east",
+      "group": "wide",
+      "tags": ["orientation"],
+      "description": "2BHK, 2 baths on a 50 x 30 ft (15.25 x 9.15 m) plot, road and entrance east, facing east (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "50 x 30 ft (15.25 x 9.15 m)",
+        "shape": "rectangle",
+        "road": "east",
+        "rooms": "2BHK, 2 baths",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": {
+        "fixed_by": "BF-042",
+        "note": "Options break a plot limit (coverage or FAR) and are shown. BF-042 caps the footprint; any room minimum finding listed then moves to BF-043.",
+        "fails_as": {
+          "kind": "hard_findings",
+          "rules": ["PL-SITE-02", "RM-02", "RM-04"]
+        }
+      },
+      "outcome": "options",
+      "options": 3,
+      "hard_per_option": [1, 3, 3],
+      "hard_rules": ["PL-SITE-02", "RM-02", "RM-04"],
+      "scores": [89, 87, 86],
+      "refusal": null,
+      "cause": null,
+      "held": false,
+      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 1, 3, 3 (PL-SITE-02, RM-02, RM-04).",
+      "as_recorded": true,
+      "runtime_ms": 162.3
+    },
+    {
+      "id": "wide-50x30-south",
+      "group": "wide",
+      "tags": ["orientation"],
+      "description": "2BHK, 2 baths on a 50 x 30 ft (15.25 x 9.15 m) plot, road and entrance south, facing south (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "50 x 30 ft (15.25 x 9.15 m)",
+        "shape": "rectangle",
+        "road": "south",
+        "rooms": "2BHK, 2 baths",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": {
+        "fixed_by": "BF-043",
+        "note": "Refused by the layout search with no calculated cause, though the area screening passes. BF-043 widens the search or returns a CannotFit with numbers.",
+        "fails_as": {
+          "kind": "refused",
+          "cause": null
+        }
+      },
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "The rooms do not fit this plot with every room reachable and the rules met. Remove a bedroom, or choose a larger plot.",
+      "cause": null,
+      "held": false,
+      "message": "Expected at least 1 option(s) with zero hard findings; got refused: The rooms do not fit this plot with every room reachable and the rules met. Remove a bedroom, or choose a larger plot..",
+      "as_recorded": true,
+      "runtime_ms": 24
+    },
+    {
+      "id": "wide-50x30-west",
+      "group": "wide",
+      "tags": ["orientation"],
+      "description": "2BHK, 2 baths on a 50 x 30 ft (15.25 x 9.15 m) plot, road and entrance west, facing west (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "50 x 30 ft (15.25 x 9.15 m)",
+        "shape": "rectangle",
+        "road": "west",
+        "rooms": "2BHK, 2 baths",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": {
+        "fixed_by": "BF-042",
+        "note": "Options break a plot limit (coverage or FAR) and are shown. BF-042 caps the footprint; any room minimum finding listed then moves to BF-043.",
+        "fails_as": {
+          "kind": "hard_findings",
+          "rules": ["PL-SITE-02", "RM-02", "RM-04"]
+        }
+      },
+      "outcome": "options",
+      "options": 3,
+      "hard_per_option": [1, 3, 3],
+      "hard_rules": ["PL-SITE-02", "RM-02", "RM-04"],
+      "scores": [90, 86, 86],
+      "refusal": null,
+      "cause": null,
+      "held": false,
+      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 1, 3, 3 (PL-SITE-02, RM-02, RM-04).",
+      "as_recorded": true,
+      "runtime_ms": 202.4
+    },
+    {
+      "id": "wide-60x35-north",
+      "group": "wide",
+      "tags": ["orientation"],
+      "description": "2BHK, 2 baths on a 60 x 35 ft (18.3 x 10.65 m) plot, road and entrance north, facing north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "60 x 35 ft (18.3 x 10.65 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "2BHK, 2 baths",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": {
+        "fixed_by": "BF-043",
+        "note": "Refused by the layout search with no calculated cause, though the area screening passes. BF-043 widens the search or returns a CannotFit with numbers.",
+        "fails_as": {
+          "kind": "refused",
+          "cause": null
+        }
+      },
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "The rooms do not fit this plot with every room reachable and the rules met. Remove a bedroom, or choose a larger plot.",
+      "cause": null,
+      "held": false,
+      "message": "Expected at least 1 option(s) with zero hard findings; got refused: The rooms do not fit this plot with every room reachable and the rules met. Remove a bedroom, or choose a larger plot..",
+      "as_recorded": true,
+      "runtime_ms": 23.6
+    },
+    {
+      "id": "wide-60x35-east",
+      "group": "wide",
+      "tags": ["orientation"],
+      "description": "2BHK, 2 baths on a 60 x 35 ft (18.3 x 10.65 m) plot, road and entrance east, facing east (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "60 x 35 ft (18.3 x 10.65 m)",
+        "shape": "rectangle",
+        "road": "east",
+        "rooms": "2BHK, 2 baths",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": {
+        "fixed_by": "BF-043",
+        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
+        "fails_as": {
+          "kind": "hard_findings",
+          "rules": ["RM-01", "RM-02", "RM-04"]
+        }
+      },
+      "outcome": "options",
+      "options": 3,
+      "hard_per_option": [0, 3, 3],
+      "hard_rules": ["RM-01", "RM-02", "RM-04"],
+      "scores": [90, 84, 86],
+      "refusal": null,
+      "cause": null,
+      "held": false,
+      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 0, 3, 3 (RM-01, RM-02, RM-04).",
+      "as_recorded": true,
+      "runtime_ms": 174.1
+    },
+    {
+      "id": "wide-60x35-south",
+      "group": "wide",
+      "tags": ["orientation"],
+      "description": "2BHK, 2 baths on a 60 x 35 ft (18.3 x 10.65 m) plot, road and entrance south, facing south (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "60 x 35 ft (18.3 x 10.65 m)",
+        "shape": "rectangle",
+        "road": "south",
+        "rooms": "2BHK, 2 baths",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": {
+        "fixed_by": "BF-043",
+        "note": "Refused by the layout search with no calculated cause, though the area screening passes. BF-043 widens the search or returns a CannotFit with numbers.",
+        "fails_as": {
+          "kind": "refused",
+          "cause": null
+        }
+      },
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "The rooms do not fit this plot with every room reachable and the rules met. Remove a bedroom, or choose a larger plot.",
+      "cause": null,
+      "held": false,
+      "message": "Expected at least 1 option(s) with zero hard findings; got refused: The rooms do not fit this plot with every room reachable and the rules met. Remove a bedroom, or choose a larger plot..",
+      "as_recorded": true,
+      "runtime_ms": 18.3
+    },
+    {
+      "id": "wide-60x35-west",
+      "group": "wide",
+      "tags": ["orientation"],
+      "description": "2BHK, 2 baths on a 60 x 35 ft (18.3 x 10.65 m) plot, road and entrance west, facing west (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "60 x 35 ft (18.3 x 10.65 m)",
+        "shape": "rectangle",
+        "road": "west",
+        "rooms": "2BHK, 2 baths",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": {
+        "fixed_by": "BF-043",
+        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
+        "fails_as": {
+          "kind": "hard_findings",
+          "rules": ["RM-01", "RM-02", "RM-04"]
+        }
+      },
+      "outcome": "options",
+      "options": 3,
+      "hard_per_option": [0, 3, 4],
+      "hard_rules": ["RM-01", "RM-02", "RM-04"],
+      "scores": [89, 85, 87],
+      "refusal": null,
+      "cause": null,
+      "held": false,
+      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 0, 3, 4 (RM-01, RM-02, RM-04).",
+      "as_recorded": true,
+      "runtime_ms": 116.2
+    },
+    {
+      "id": "irregular-l-north",
+      "group": "irregular",
+      "tags": ["orientation", "l_shape"],
+      "description": "2BHK, 2 baths on an L-shaped plot (40 x 55 ft less 15 x 20 ft at the back right), road north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "40 x 55 ft (12.2 x 16.75 m) less 15 x 20 ft",
+        "shape": "l_shape",
+        "road": "north",
+        "rooms": "2BHK, 2 baths",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": {
+        "fixed_by": "BF-043",
+        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
+        "fails_as": {
+          "kind": "hard_findings",
+          "rules": ["RM-01", "RM-02", "RM-04"]
+        }
+      },
+      "outcome": "options",
+      "options": 3,
+      "hard_per_option": [3, 3, 3],
+      "hard_rules": ["RM-01", "RM-02", "RM-04"],
+      "scores": [83, 74, 75],
+      "refusal": null,
+      "cause": null,
+      "held": false,
+      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 3, 3, 3 (RM-01, RM-02, RM-04).",
+      "as_recorded": true,
+      "runtime_ms": 158.7
+    },
+    {
+      "id": "irregular-trap-north",
+      "group": "irregular",
+      "tags": ["orientation", "trapezoid"],
+      "description": "2BHK, 2 baths on a trapezoid plot (35 x 50 ft, right side splayed out 8 ft at the back), road north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "35 x 50 ft (10.65 x 15.25 m), splayed 8 ft",
+        "shape": "trapezoid",
+        "road": "north",
+        "rooms": "2BHK, 2 baths",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": {
+        "fixed_by": "BF-043",
+        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
+        "fails_as": {
+          "kind": "hard_findings",
+          "rules": ["RM-02", "RM-04"]
+        }
+      },
+      "outcome": "options",
+      "options": 3,
+      "hard_per_option": [1, 1, 1],
+      "hard_rules": ["RM-02", "RM-04"],
+      "scores": [89, 87, 83],
+      "refusal": null,
+      "cause": null,
+      "held": false,
+      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 1, 1, 1 (RM-02, RM-04).",
+      "as_recorded": true,
+      "runtime_ms": 219.1
+    },
+    {
+      "id": "irregular-l-east",
+      "group": "irregular",
+      "tags": ["orientation", "l_shape"],
+      "description": "2BHK, 2 baths on an L-shaped plot (40 x 55 ft less 15 x 20 ft at the back right), road east (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "40 x 55 ft (12.2 x 16.75 m) less 15 x 20 ft",
+        "shape": "l_shape",
+        "road": "east",
+        "rooms": "2BHK, 2 baths",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": {
+        "fixed_by": "BF-043",
+        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
+        "fails_as": {
+          "kind": "hard_findings",
+          "rules": ["RM-01", "RM-04"]
+        }
+      },
+      "outcome": "options",
+      "options": 2,
+      "hard_per_option": [0, 2],
+      "hard_rules": ["RM-01", "RM-04"],
+      "scores": [76, 77],
+      "refusal": null,
+      "cause": null,
+      "held": false,
+      "message": "Expected zero hard findings in every option; got 2 option(s), hard findings 0, 2 (RM-01, RM-04).",
+      "as_recorded": true,
+      "runtime_ms": 89.4
+    },
+    {
+      "id": "irregular-trap-east",
+      "group": "irregular",
+      "tags": ["orientation", "trapezoid"],
+      "description": "2BHK, 2 baths on a trapezoid plot (35 x 50 ft, right side splayed out 8 ft at the back), road east (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "35 x 50 ft (10.65 x 15.25 m), splayed 8 ft",
+        "shape": "trapezoid",
+        "road": "east",
+        "rooms": "2BHK, 2 baths",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": {
+        "fixed_by": "BF-043",
+        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
+        "fails_as": {
+          "kind": "hard_findings",
+          "rules": ["RM-01", "RM-02", "RM-04"]
+        }
+      },
+      "outcome": "options",
+      "options": 2,
+      "hard_per_option": [3, 1],
+      "hard_rules": ["RM-01", "RM-02", "RM-04"],
+      "scores": [81, 80],
+      "refusal": null,
+      "cause": null,
+      "held": false,
+      "message": "Expected zero hard findings in every option; got 2 option(s), hard findings 3, 1 (RM-01, RM-02, RM-04).",
+      "as_recorded": true,
+      "runtime_ms": 117.6
+    },
+    {
+      "id": "irregular-l-south",
+      "group": "irregular",
+      "tags": ["orientation", "l_shape"],
+      "description": "2BHK, 2 baths on an L-shaped plot (40 x 55 ft less 15 x 20 ft at the back right), road south (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "40 x 55 ft (12.2 x 16.75 m) less 15 x 20 ft",
+        "shape": "l_shape",
+        "road": "south",
+        "rooms": "2BHK, 2 baths",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": {
+        "fixed_by": "BF-043",
+        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
+        "fails_as": {
+          "kind": "hard_findings",
+          "rules": ["RM-01", "RM-02", "RM-04"]
+        }
+      },
+      "outcome": "options",
+      "options": 3,
+      "hard_per_option": [2, 3, 3],
+      "hard_rules": ["RM-01", "RM-02", "RM-04"],
+      "scores": [78, 77, 79],
+      "refusal": null,
+      "cause": null,
+      "held": false,
+      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 2, 3, 3 (RM-01, RM-02, RM-04).",
+      "as_recorded": true,
+      "runtime_ms": 152
+    },
+    {
+      "id": "irregular-trap-south",
+      "group": "irregular",
+      "tags": ["orientation", "trapezoid"],
+      "description": "2BHK, 2 baths on a trapezoid plot (35 x 50 ft, right side splayed out 8 ft at the back), road south (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "35 x 50 ft (10.65 x 15.25 m), splayed 8 ft",
+        "shape": "trapezoid",
+        "road": "south",
+        "rooms": "2BHK, 2 baths",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": {
+        "fixed_by": "BF-043",
+        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
+        "fails_as": {
+          "kind": "hard_findings",
+          "rules": ["RM-02", "RM-04"]
+        }
+      },
+      "outcome": "options",
+      "options": 3,
+      "hard_per_option": [1, 1, 1],
+      "hard_rules": ["RM-02", "RM-04"],
+      "scores": [89, 86, 87],
+      "refusal": null,
+      "cause": null,
+      "held": false,
+      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 1, 1, 1 (RM-02, RM-04).",
+      "as_recorded": true,
+      "runtime_ms": 153.7
+    },
+    {
+      "id": "irregular-l-west",
+      "group": "irregular",
+      "tags": ["orientation", "l_shape"],
+      "description": "2BHK, 2 baths on an L-shaped plot (40 x 55 ft less 15 x 20 ft at the back right), road west (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "40 x 55 ft (12.2 x 16.75 m) less 15 x 20 ft",
+        "shape": "l_shape",
+        "road": "west",
+        "rooms": "2BHK, 2 baths",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": {
+        "fixed_by": "BF-043",
+        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
+        "fails_as": {
+          "kind": "hard_findings",
+          "rules": ["RM-01", "RM-04"]
+        }
+      },
+      "outcome": "options",
+      "options": 2,
+      "hard_per_option": [2, 2],
+      "hard_rules": ["RM-01", "RM-04"],
+      "scores": [81, 79],
+      "refusal": null,
+      "cause": null,
+      "held": false,
+      "message": "Expected zero hard findings in every option; got 2 option(s), hard findings 2, 2 (RM-01, RM-04).",
+      "as_recorded": true,
+      "runtime_ms": 122.9
+    },
+    {
+      "id": "irregular-trap-west",
+      "group": "irregular",
+      "tags": ["orientation", "trapezoid"],
+      "description": "2BHK, 2 baths on a trapezoid plot (35 x 50 ft, right side splayed out 8 ft at the back), road west (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "35 x 50 ft (10.65 x 15.25 m), splayed 8 ft",
+        "shape": "trapezoid",
+        "road": "west",
+        "rooms": "2BHK, 2 baths",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": {
+        "fixed_by": "BF-043",
+        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
+        "fails_as": {
+          "kind": "hard_findings",
+          "rules": ["RM-01", "RM-04"]
+        }
+      },
+      "outcome": "options",
+      "options": 2,
+      "hard_per_option": [2, 1],
+      "hard_rules": ["RM-01", "RM-04"],
+      "scores": [82, 80],
+      "refusal": null,
+      "cause": null,
+      "held": false,
+      "message": "Expected zero hard findings in every option; got 2 option(s), hard findings 2, 1 (RM-01, RM-04).",
+      "as_recorded": true,
+      "runtime_ms": 111
+    },
+    {
+      "id": "irregular-cut-corner-north",
+      "group": "irregular",
+      "tags": ["cut_corner"],
+      "description": "2BHK, 2 baths on a 35 x 50 ft plot with the back right corner cut 10 ft each way, road north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "35 x 50 ft (10.65 x 15.25 m), corner cut 10 ft",
+        "shape": "cut_corner",
+        "road": "north",
+        "rooms": "2BHK, 2 baths",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": {
+        "fixed_by": "BF-043",
+        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
+        "fails_as": {
+          "kind": "hard_findings",
+          "rules": ["RM-01", "RM-02", "RM-04"]
+        }
+      },
+      "outcome": "options",
+      "options": 3,
+      "hard_per_option": [1, 3, 3],
+      "hard_rules": ["RM-01", "RM-02", "RM-04"],
+      "scores": [90, 89, 89],
+      "refusal": null,
+      "cause": null,
+      "held": false,
+      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 1, 3, 3 (RM-01, RM-02, RM-04).",
+      "as_recorded": true,
+      "runtime_ms": 211.5
+    },
+    {
+      "id": "irregular-l-g1",
+      "group": "irregular",
+      "tags": ["l_shape", "floors"],
+      "description": "G+1 (2BHK below, 2 bedrooms above) on the L-shaped plot: multi-floor needs a rectangle (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "40 x 55 ft (12.2 x 16.75 m) less 15 x 20 ft",
+        "shape": "l_shape",
+        "road": "north",
+        "rooms": "G+1: 2BHK below, 2 bedrooms above",
+        "floors": 2,
+        "vastu_mode": "off"
+      },
+      "engine_path": "multifloor",
+      "expect": {
+        "kind": "cannot_fit",
+        "cause": "shape_unsupported"
+      },
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "Homes on two or three floors need a rectangular buildable area for now. Enter a rectangle inside the buildable area, or choose one floor.",
+      "cause": "shape_unsupported",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 1.9
+    },
+    {
+      "id": "irregular-trap-g1",
+      "group": "irregular",
+      "tags": ["trapezoid", "floors"],
+      "description": "G+1 (2BHK below, 2 bedrooms above) on the trapezoid plot: multi-floor needs a rectangle (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "35 x 50 ft (10.65 x 15.25 m), splayed 8 ft",
+        "shape": "trapezoid",
+        "road": "north",
+        "rooms": "G+1: 2BHK below, 2 bedrooms above",
+        "floors": 2,
+        "vastu_mode": "off"
+      },
+      "engine_path": "multifloor",
+      "expect": {
+        "kind": "cannot_fit",
+        "cause": "shape_unsupported"
+      },
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "Homes on two or three floors need a rectangular buildable area for now. Enter a rectangle inside the buildable area, or choose one floor.",
+      "cause": "shape_unsupported",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 0.2
+    },
+    {
+      "id": "rooms-1bhk-plain",
+      "group": "room_sets",
+      "tags": [],
+      "description": "1BHK, 1 bath on a 30 x 50 ft (9.15 x 15.25 m) plot, road north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "30 x 50 ft (9.15 x 15.25 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "1BHK, 1 bath",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": {
+        "fixed_by": "BF-042",
+        "note": "Options break a plot limit (coverage or FAR) and are shown. BF-042 caps the footprint; any room minimum finding listed then moves to BF-043.",
+        "fails_as": {
+          "kind": "hard_findings",
+          "rules": ["PL-SITE-02", "RM-02", "RM-04"]
+        }
+      },
+      "outcome": "options",
+      "options": 3,
+      "hard_per_option": [1, 2, 3],
+      "hard_rules": ["PL-SITE-02", "RM-02", "RM-04"],
+      "scores": [96, 79, 90],
+      "refusal": null,
+      "cause": null,
+      "held": false,
+      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 1, 2, 3 (PL-SITE-02, RM-02, RM-04).",
+      "as_recorded": true,
+      "runtime_ms": 94.7
+    },
+    {
+      "id": "rooms-1bhk-pooja",
+      "group": "room_sets",
+      "tags": ["pooja"],
+      "description": "1BHK, 1 bath, pooja on a 30 x 50 ft (9.15 x 15.25 m) plot, road north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "30 x 50 ft (9.15 x 15.25 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "1BHK, 1 bath, pooja",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": {
+        "fixed_by": "BF-042",
+        "note": "Options break a plot limit (coverage or FAR) and are shown. BF-042 caps the footprint; any room minimum finding listed then moves to BF-043.",
+        "fails_as": {
+          "kind": "hard_findings",
+          "rules": ["PL-SITE-02", "RM-02"]
+        }
+      },
+      "outcome": "options",
+      "options": 3,
+      "hard_per_option": [1, 2, 2],
+      "hard_rules": ["PL-SITE-02", "RM-02"],
+      "scores": [95, 77, 96],
+      "refusal": null,
+      "cause": null,
+      "held": false,
+      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 1, 2, 2 (PL-SITE-02, RM-02).",
+      "as_recorded": true,
+      "runtime_ms": 94.5
+    },
+    {
+      "id": "rooms-1bhk-study",
+      "group": "room_sets",
+      "tags": ["study"],
+      "description": "1BHK, 1 bath, study on a 30 x 50 ft (9.15 x 15.25 m) plot, road north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "30 x 50 ft (9.15 x 15.25 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "1BHK, 1 bath, study",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": {
+        "fixed_by": "BF-042",
+        "note": "Options break a plot limit (coverage or FAR) and are shown. BF-042 caps the footprint; any room minimum finding listed then moves to BF-043.",
+        "fails_as": {
+          "kind": "hard_findings",
+          "rules": ["PL-SITE-02", "RM-02", "RM-04"]
+        }
+      },
+      "outcome": "options",
+      "options": 3,
+      "hard_per_option": [1, 3, 3],
+      "hard_rules": ["PL-SITE-02", "RM-02", "RM-04"],
+      "scores": [94, 78, 91],
+      "refusal": null,
+      "cause": null,
+      "held": false,
+      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 1, 3, 3 (PL-SITE-02, RM-02, RM-04).",
+      "as_recorded": true,
+      "runtime_ms": 97.5
+    },
+    {
+      "id": "rooms-1bhk-elders",
+      "group": "room_sets",
+      "tags": ["elders"],
+      "description": "1BHK, 1 bath, elders at home on a 30 x 50 ft (9.15 x 15.25 m) plot, road north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "30 x 50 ft (9.15 x 15.25 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "1BHK, 1 bath, elders at home",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": {
+        "fixed_by": "BF-042",
+        "note": "Options break a plot limit (coverage or FAR) and are shown. BF-042 caps the footprint; any room minimum finding listed then moves to BF-043.",
+        "fails_as": {
+          "kind": "hard_findings",
+          "rules": ["PL-SITE-02", "RM-02"]
+        }
+      },
+      "outcome": "options",
+      "options": 3,
+      "hard_per_option": [1, 2, 2],
+      "hard_rules": ["PL-SITE-02", "RM-02"],
+      "scores": [96, 79, 88],
+      "refusal": null,
+      "cause": null,
+      "held": false,
+      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 1, 2, 2 (PL-SITE-02, RM-02).",
+      "as_recorded": true,
+      "runtime_ms": 87.7
+    },
+    {
+      "id": "rooms-2bhk-plain",
+      "group": "room_sets",
+      "tags": [],
+      "description": "2BHK, 2 baths on a 30 x 50 ft (9.15 x 15.25 m) plot, road north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "30 x 50 ft (9.15 x 15.25 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "2BHK, 2 baths",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": {
+        "fixed_by": "BF-042",
+        "note": "Options break a plot limit (coverage or FAR) and are shown. BF-042 caps the footprint; any room minimum finding listed then moves to BF-043.",
+        "fails_as": {
+          "kind": "hard_findings",
+          "rules": ["PL-SITE-02", "RM-02", "RM-04"]
+        }
+      },
+      "outcome": "options",
+      "options": 3,
+      "hard_per_option": [1, 3, 3],
+      "hard_rules": ["PL-SITE-02", "RM-02", "RM-04"],
+      "scores": [89, 87, 85],
+      "refusal": null,
+      "cause": null,
+      "held": false,
+      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 1, 3, 3 (PL-SITE-02, RM-02, RM-04).",
+      "as_recorded": true,
+      "runtime_ms": 170.8
+    },
+    {
+      "id": "rooms-2bhk-pooja",
+      "group": "room_sets",
+      "tags": ["pooja"],
+      "description": "2BHK, 2 baths, pooja on a 30 x 50 ft (9.15 x 15.25 m) plot, road north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "30 x 50 ft (9.15 x 15.25 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "2BHK, 2 baths, pooja",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": {
+        "fixed_by": "BF-042",
+        "note": "Options break a plot limit (coverage or FAR) and are shown. BF-042 caps the footprint; any room minimum finding listed then moves to BF-043.",
+        "fails_as": {
+          "kind": "hard_findings",
+          "rules": ["PL-SITE-02", "RM-02", "RM-04"]
+        }
+      },
+      "outcome": "options",
+      "options": 3,
+      "hard_per_option": [1, 3, 2],
+      "hard_rules": ["PL-SITE-02", "RM-02", "RM-04"],
+      "scores": [90, 82, 87],
+      "refusal": null,
+      "cause": null,
+      "held": false,
+      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 1, 3, 2 (PL-SITE-02, RM-02, RM-04).",
+      "as_recorded": true,
+      "runtime_ms": 198.6
+    },
+    {
+      "id": "rooms-2bhk-study",
+      "group": "room_sets",
+      "tags": ["study"],
+      "description": "2BHK, 2 baths, study on a 30 x 50 ft (9.15 x 15.25 m) plot, road north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "30 x 50 ft (9.15 x 15.25 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "2BHK, 2 baths, study",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": {
+        "fixed_by": "BF-042",
+        "note": "Options break a plot limit (coverage or FAR) and are shown. BF-042 caps the footprint; any room minimum finding listed then moves to BF-043.",
+        "fails_as": {
+          "kind": "hard_findings",
+          "rules": ["PL-SITE-02", "RM-01", "RM-02"]
+        }
+      },
+      "outcome": "options",
+      "options": 2,
+      "hard_per_option": [3, 2],
+      "hard_rules": ["PL-SITE-02", "RM-01", "RM-02"],
+      "scores": [87, 88],
+      "refusal": null,
+      "cause": null,
+      "held": false,
+      "message": "Expected zero hard findings in every option; got 2 option(s), hard findings 3, 2 (PL-SITE-02, RM-01, RM-02).",
+      "as_recorded": true,
+      "runtime_ms": 127.5
+    },
+    {
+      "id": "rooms-2bhk-elders",
+      "group": "room_sets",
+      "tags": ["elders"],
+      "description": "2BHK, 2 baths, elders at home on a 30 x 50 ft (9.15 x 15.25 m) plot, road north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "30 x 50 ft (9.15 x 15.25 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "2BHK, 2 baths, elders at home",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": {
+        "fixed_by": "BF-042",
+        "note": "Options break a plot limit (coverage or FAR) and are shown. BF-042 caps the footprint; any room minimum finding listed then moves to BF-043.",
+        "fails_as": {
+          "kind": "hard_findings",
+          "rules": ["PL-SITE-02", "RM-02", "RM-04"]
+        }
+      },
+      "outcome": "options",
+      "options": 3,
+      "hard_per_option": [1, 3, 3],
+      "hard_rules": ["PL-SITE-02", "RM-02", "RM-04"],
+      "scores": [90, 87, 86],
+      "refusal": null,
+      "cause": null,
+      "held": false,
+      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 1, 3, 3 (PL-SITE-02, RM-02, RM-04).",
+      "as_recorded": true,
+      "runtime_ms": 133.2
+    },
+    {
+      "id": "rooms-3bhk-plain",
+      "group": "room_sets",
+      "tags": [],
+      "description": "3BHK, 2 baths on a 30 x 50 ft (9.15 x 15.25 m) plot, road north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "30 x 50 ft (9.15 x 15.25 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "3BHK, 2 baths",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": {
+        "fixed_by": "BF-042",
+        "note": "Options break a plot limit (coverage or FAR) and are shown. BF-042 caps the footprint; any room minimum finding listed then moves to BF-043.",
+        "fails_as": {
+          "kind": "hard_findings",
+          "rules": ["PL-SITE-02", "RM-01", "RM-02", "RM-04"]
+        }
+      },
+      "outcome": "options",
+      "options": 3,
+      "hard_per_option": [4, 6, 2],
+      "hard_rules": ["PL-SITE-02", "RM-01", "RM-02", "RM-04"],
+      "scores": [89, 85, 90],
+      "refusal": null,
+      "cause": null,
+      "held": false,
+      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 4, 6, 2 (PL-SITE-02, RM-01, RM-02, RM-04).",
+      "as_recorded": true,
+      "runtime_ms": 132.9
+    },
+    {
+      "id": "rooms-3bhk-pooja",
+      "group": "room_sets",
+      "tags": ["pooja"],
+      "description": "3BHK, 2 baths, pooja on a 30 x 50 ft (9.15 x 15.25 m) plot, road north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "30 x 50 ft (9.15 x 15.25 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "3BHK, 2 baths, pooja",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": {
+        "fixed_by": "BF-042",
+        "note": "Options break a plot limit (coverage or FAR) and are shown. BF-042 caps the footprint; any room minimum finding listed then moves to BF-043.",
+        "fails_as": {
+          "kind": "hard_findings",
+          "rules": ["PL-SITE-02", "RM-01", "RM-02", "RM-04"]
+        }
+      },
+      "outcome": "options",
+      "options": 3,
+      "hard_per_option": [3, 7, 2],
+      "hard_rules": ["PL-SITE-02", "RM-01", "RM-02", "RM-04"],
+      "scores": [90, 79, 89],
+      "refusal": null,
+      "cause": null,
+      "held": false,
+      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 3, 7, 2 (PL-SITE-02, RM-01, RM-02, RM-04).",
+      "as_recorded": true,
+      "runtime_ms": 227.2
+    },
+    {
+      "id": "rooms-3bhk-study",
+      "group": "room_sets",
+      "tags": ["study"],
+      "description": "3BHK, 2 baths, study on a 30 x 50 ft (9.15 x 15.25 m) plot, road north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "30 x 50 ft (9.15 x 15.25 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "3BHK, 2 baths, study",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "cannot_fit",
+        "cause": "rule_cap"
+      },
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "These rooms need at least about 86.2 m² at their minimum sizes, and this plot allows about 90.7 m² on one floor (the 65 per cent coverage limit). Screening only: confirm with your local authority. Remove a bedroom, or choose a plot of at least about 140 m².",
+      "cause": "rule_cap",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 0.4
+    },
+    {
+      "id": "rooms-3bhk-elders",
+      "group": "room_sets",
+      "tags": ["elders"],
+      "description": "3BHK, 2 baths, elders at home on a 30 x 50 ft (9.15 x 15.25 m) plot, road north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "30 x 50 ft (9.15 x 15.25 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "3BHK, 2 baths, elders at home",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": {
+        "fixed_by": "BF-042",
+        "note": "Options break a plot limit (coverage or FAR) and are shown. BF-042 caps the footprint; any room minimum finding listed then moves to BF-043.",
+        "fails_as": {
+          "kind": "hard_findings",
+          "rules": ["PL-SITE-02", "RM-01", "RM-02", "RM-04"]
+        }
+      },
+      "outcome": "options",
+      "options": 3,
+      "hard_per_option": [4, 6, 2],
+      "hard_rules": ["PL-SITE-02", "RM-01", "RM-02", "RM-04"],
+      "scores": [90, 85, 90],
+      "refusal": null,
+      "cause": null,
+      "held": false,
+      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 4, 6, 2 (PL-SITE-02, RM-01, RM-02, RM-04).",
+      "as_recorded": true,
+      "runtime_ms": 204
+    },
+    {
+      "id": "rooms-4bhk-plain",
+      "group": "room_sets",
+      "tags": [],
+      "description": "4BHK, 3 baths on a 30 x 50 ft (9.15 x 15.25 m) plot, road north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "30 x 50 ft (9.15 x 15.25 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "4BHK, 3 baths",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "cannot_fit",
+        "cause": "rule_cap"
+      },
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "These rooms need at least about 88 m² at their minimum sizes, and this plot allows about 90.7 m² on one floor (the 65 per cent coverage limit). Screening only: confirm with your local authority. Remove a bedroom, or choose a plot of at least about 143 m².",
+      "cause": "rule_cap",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 1
+    },
+    {
+      "id": "rooms-4bhk-pooja",
+      "group": "room_sets",
+      "tags": ["pooja"],
+      "description": "4BHK, 3 baths, pooja on a 30 x 50 ft (9.15 x 15.25 m) plot, road north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "30 x 50 ft (9.15 x 15.25 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "4BHK, 3 baths, pooja",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "cannot_fit",
+        "cause": "rule_cap"
+      },
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "These rooms need at least about 89.2 m² at their minimum sizes, and this plot allows about 90.7 m² on one floor (the 65 per cent coverage limit). Screening only: confirm with your local authority. Remove a bedroom, or choose a plot of at least about 145 m².",
+      "cause": "rule_cap",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 0.3
+    },
+    {
+      "id": "rooms-4bhk-study",
+      "group": "room_sets",
+      "tags": ["study"],
+      "description": "4BHK, 3 baths, study on a 30 x 50 ft (9.15 x 15.25 m) plot, road north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "30 x 50 ft (9.15 x 15.25 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "4BHK, 3 baths, study",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "cannot_fit",
+        "cause": "rule_cap"
+      },
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "These rooms need at least about 97.5 m² at their minimum sizes, and this plot allows about 90.7 m² on one floor (the 65 per cent coverage limit). Screening only: confirm with your local authority. Remove a bedroom, or choose a plot of at least about 158 m².",
+      "cause": "rule_cap",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 0.3
+    },
+    {
+      "id": "rooms-4bhk-elders",
+      "group": "room_sets",
+      "tags": ["elders"],
+      "description": "4BHK, 3 baths, elders at home on a 30 x 50 ft (9.15 x 15.25 m) plot, road north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "30 x 50 ft (9.15 x 15.25 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "4BHK, 3 baths, elders at home",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "cannot_fit",
+        "cause": "rule_cap"
+      },
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "These rooms need at least about 88 m² at their minimum sizes, and this plot allows about 90.7 m² on one floor (the 65 per cent coverage limit). Screening only: confirm with your local authority. Remove a bedroom, or choose a plot of at least about 143 m².",
+      "cause": "rule_cap",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 0.4
+    },
+    {
+      "id": "rooms-2bhk-parking",
+      "group": "room_sets",
+      "tags": ["parking"],
+      "description": "2BHK, 2 baths with parking for one car on a 30 x 50 ft (9.15 x 15.25 m) plot, road north",
+      "inputs": {
+        "plot": "30 x 50 ft (9.15 x 15.25 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "2BHK, 2 baths, parking for one car",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "not_supported",
+        "reason": "Parking is not yet a programme item",
+        "refusal": "(brief): Unrecognized key: \"parking_cars\""
+      },
+      "known_gap": {
+        "fixed_by": "BF-044",
+        "note": "Parking is not yet a programme item. BF-044 adds it.",
+        "fails_as": {
+          "kind": "not_supported"
+        }
+      },
+      "outcome": "not_supported",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "(brief): Unrecognized key: \"parking_cars\"",
+      "cause": null,
+      "held": true,
+      "message": null,
+      "as_recorded": true,
+      "runtime_ms": 1.9
+    },
+    {
+      "id": "rooms-3bhk-parking",
+      "group": "room_sets",
+      "tags": ["parking"],
+      "description": "3BHK, 2 baths with parking for one car on a 30 x 50 ft (9.15 x 15.25 m) plot, road north",
+      "inputs": {
+        "plot": "30 x 50 ft (9.15 x 15.25 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "3BHK, 2 baths, parking for one car",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "not_supported",
+        "reason": "Parking is not yet a programme item",
+        "refusal": "(brief): Unrecognized key: \"parking_cars\""
+      },
+      "known_gap": {
+        "fixed_by": "BF-044",
+        "note": "Parking is not yet a programme item. BF-044 adds it.",
+        "fails_as": {
+          "kind": "not_supported"
+        }
+      },
+      "outcome": "not_supported",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "(brief): Unrecognized key: \"parking_cars\"",
+      "cause": null,
+      "held": true,
+      "message": null,
+      "as_recorded": true,
+      "runtime_ms": 0.2
+    },
+    {
+      "id": "typology-row-house",
+      "group": "typology",
+      "tags": [],
+      "description": "Row house: 2BHK, 2 baths on a 25 x 60 ft (7.6 x 18.3 m) plot shared on both sides (side setbacks 0), road north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "25 x 60 ft (7.6 x 18.3 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "2BHK, 2 baths",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": {
+        "fixed_by": "BF-042",
+        "note": "Options break a plot limit (coverage or FAR) and are shown. BF-042 caps the footprint; any room minimum finding listed then moves to BF-043.",
+        "fails_as": {
+          "kind": "hard_findings",
+          "rules": ["PL-SITE-02", "RM-01", "RM-02", "RM-04"]
+        }
+      },
+      "outcome": "options",
+      "options": 3,
+      "hard_per_option": [1, 4, 4],
+      "hard_rules": ["PL-SITE-02", "RM-01", "RM-02", "RM-04"],
+      "scores": [90, 80, 86],
+      "refusal": null,
+      "cause": null,
+      "held": false,
+      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 1, 4, 4 (PL-SITE-02, RM-01, RM-02, RM-04).",
+      "as_recorded": true,
+      "runtime_ms": 161.8
+    },
+    {
+      "id": "typology-villa",
+      "group": "typology",
+      "tags": ["pooja", "study"],
+      "description": "Villa: 4BHK, 4 baths, foyer, pooja, study, balcony on a 60 x 90 ft (18.3 x 27.45 m) plot with generous setbacks, road north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "60 x 90 ft (18.3 x 27.45 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "4BHK, 4 baths, foyer, pooja, study, balcony",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": {
+        "fixed_by": "BF-042",
+        "note": "Options break a plot limit (coverage or FAR) and are shown. BF-042 caps the footprint; any room minimum finding listed then moves to BF-043.",
+        "fails_as": {
+          "kind": "hard_findings",
+          "rules": ["PL-SITE-02", "RM-01", "RM-02", "RM-04"]
+        }
+      },
+      "outcome": "options",
+      "options": 3,
+      "hard_per_option": [5, 9, 2],
+      "hard_rules": ["PL-SITE-02", "RM-01", "RM-02", "RM-04"],
+      "scores": [72, 66, 78],
+      "refusal": null,
+      "cause": null,
+      "held": false,
+      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 5, 9, 2 (PL-SITE-02, RM-01, RM-02, RM-04).",
+      "as_recorded": true,
+      "runtime_ms": 229.4
+    },
+    {
+      "id": "floors-30x50-g-north",
+      "group": "floors",
+      "tags": [],
+      "description": "Ground only: 2BHK on a 30 x 50 ft (9.15 x 15.25 m) plot, road north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "30 x 50 ft (9.15 x 15.25 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "Ground only: 2BHK",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": {
+        "fixed_by": "BF-042",
+        "note": "Options break a plot limit (coverage or FAR) and are shown. BF-042 caps the footprint; any room minimum finding listed then moves to BF-043.",
+        "fails_as": {
+          "kind": "hard_findings",
+          "rules": ["PL-SITE-02", "RM-02", "RM-04"]
+        }
+      },
+      "outcome": "options",
+      "options": 3,
+      "hard_per_option": [1, 3, 3],
+      "hard_rules": ["PL-SITE-02", "RM-02", "RM-04"],
+      "scores": [89, 86, 86],
+      "refusal": null,
+      "cause": null,
+      "held": false,
+      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 1, 3, 3 (PL-SITE-02, RM-02, RM-04).",
+      "as_recorded": true,
+      "runtime_ms": 119
+    },
+    {
+      "id": "floors-30x50-g1-north",
+      "group": "floors",
+      "tags": [],
+      "description": "G+1: 2BHK below, 2 bedrooms above on a 30 x 50 ft (9.15 x 15.25 m) plot, road north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "30 x 50 ft (9.15 x 15.25 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "G+1: 2BHK below, 2 bedrooms above",
+        "floors": 2,
+        "vastu_mode": "off"
+      },
+      "engine_path": "multifloor",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": {
+        "fixed_by": "BF-042",
+        "note": "Options break a plot limit (coverage or FAR) and are shown. BF-042 caps the footprint; any room minimum finding listed then moves to BF-043.",
+        "fails_as": {
+          "kind": "hard_findings",
+          "rules": ["PL-SITE-02", "RM-01", "RM-02", "RM-04"]
+        }
+      },
+      "outcome": "options",
+      "options": 3,
+      "hard_per_option": [2, 3, 4],
+      "hard_rules": ["PL-SITE-02", "RM-01", "RM-02", "RM-04"],
+      "scores": [74, 64, 59],
+      "refusal": null,
+      "cause": null,
+      "held": false,
+      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 2, 3, 4 (PL-SITE-02, RM-01, RM-02, RM-04).",
+      "as_recorded": true,
+      "runtime_ms": 415.4
+    },
+    {
+      "id": "floors-30x50-g2-north",
+      "group": "floors",
+      "tags": [],
+      "description": "G+2: 2BHK below, 2 bedrooms on each floor above on a 30 x 50 ft (9.15 x 15.25 m) plot, road north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "30 x 50 ft (9.15 x 15.25 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "G+2: 2BHK below, 2 bedrooms on each floor above",
+        "floors": 3,
+        "vastu_mode": "off"
+      },
+      "engine_path": "multifloor",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": {
+        "fixed_by": "BF-042",
+        "note": "Options break a plot limit (coverage or FAR) and are shown. BF-042 caps the footprint; any room minimum finding listed then moves to BF-043.",
+        "fails_as": {
+          "kind": "hard_findings",
+          "rules": ["PL-SITE-02", "PL-SITE-03", "RM-01", "RM-02", "RM-04"]
+        }
+      },
+      "outcome": "options",
+      "options": 3,
+      "hard_per_option": [2, 4, 6],
+      "hard_rules": ["PL-SITE-02", "PL-SITE-03", "RM-01", "RM-02", "RM-04"],
+      "scores": [75, 68, 67],
+      "refusal": null,
+      "cause": null,
+      "held": false,
+      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 2, 4, 6 (PL-SITE-02, PL-SITE-03, RM-01, RM-02, RM-04).",
+      "as_recorded": true,
+      "runtime_ms": 436.8
+    },
+    {
+      "id": "floors-30x50-duplex-north",
+      "group": "floors",
+      "tags": [],
+      "description": "Duplex: 1 bedroom below, 3 above on a 30 x 50 ft (9.15 x 15.25 m) plot, road north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "30 x 50 ft (9.15 x 15.25 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "Duplex: 1 bedroom below, 3 above",
+        "floors": 2,
+        "vastu_mode": "off"
+      },
+      "engine_path": "multifloor",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": {
+        "fixed_by": "BF-042",
+        "note": "Options break a plot limit (coverage or FAR) and are shown. BF-042 caps the footprint; any room minimum finding listed then moves to BF-043.",
+        "fails_as": {
+          "kind": "hard_findings",
+          "rules": ["PL-SITE-02", "RM-02", "RM-04"]
+        }
+      },
+      "outcome": "options",
+      "options": 3,
+      "hard_per_option": [2, 3, 2],
+      "hard_rules": ["PL-SITE-02", "RM-02", "RM-04"],
+      "scores": [80, 80, 70],
+      "refusal": null,
+      "cause": null,
+      "held": false,
+      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 2, 3, 2 (PL-SITE-02, RM-02, RM-04).",
+      "as_recorded": true,
+      "runtime_ms": 250
+    },
+    {
+      "id": "floors-30x50-g-east",
+      "group": "floors",
+      "tags": ["orientation"],
+      "description": "Ground only: 2BHK on a 30 x 50 ft (9.15 x 15.25 m) plot, road east (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "30 x 50 ft (9.15 x 15.25 m)",
+        "shape": "rectangle",
+        "road": "east",
+        "rooms": "Ground only: 2BHK",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": {
+        "fixed_by": "BF-043",
+        "note": "Refused by the layout search with no calculated cause, though the area screening passes. BF-043 widens the search or returns a CannotFit with numbers.",
+        "fails_as": {
+          "kind": "refused",
+          "cause": null
+        }
+      },
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "The rooms do not fit this plot with every room reachable and the rules met. Remove a bedroom, or choose a larger plot.",
+      "cause": null,
+      "held": false,
+      "message": "Expected at least 1 option(s) with zero hard findings; got refused: The rooms do not fit this plot with every room reachable and the rules met. Remove a bedroom, or choose a larger plot..",
+      "as_recorded": true,
+      "runtime_ms": 20
+    },
+    {
+      "id": "floors-30x50-g1-east",
+      "group": "floors",
+      "tags": ["orientation"],
+      "description": "G+1: 2BHK below, 2 bedrooms above on a 30 x 50 ft (9.15 x 15.25 m) plot, road east (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "30 x 50 ft (9.15 x 15.25 m)",
+        "shape": "rectangle",
+        "road": "east",
+        "rooms": "G+1: 2BHK below, 2 bedrooms above",
+        "floors": 2,
+        "vastu_mode": "off"
+      },
+      "engine_path": "multifloor",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": {
+        "fixed_by": "BF-043",
+        "note": "Refused by the stair search, though the area screening passes. BF-043 widens the search or returns a CannotFit with numbers.",
+        "fails_as": {
+          "kind": "refused",
+          "cause": "stair_no_space"
+        }
+      },
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "The rooms do not fit round a stair on this plot with every room reachable and the checks met. Remove a bedroom from an upper floor, or choose a larger plot.",
+      "cause": "stair_no_space",
+      "held": false,
+      "message": "Expected at least 1 option(s) with zero hard findings; got refused: The rooms do not fit round a stair on this plot with every room reachable and the checks met. Remove a bedroom from an upper floor, or choose a larger plot. [cause stair_no_space].",
+      "as_recorded": true,
+      "runtime_ms": 79.2
+    },
+    {
+      "id": "floors-30x50-g2-east",
+      "group": "floors",
+      "tags": ["orientation"],
+      "description": "G+2: 2BHK below, 2 bedrooms on each floor above on a 30 x 50 ft (9.15 x 15.25 m) plot, road east (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "30 x 50 ft (9.15 x 15.25 m)",
+        "shape": "rectangle",
+        "road": "east",
+        "rooms": "G+2: 2BHK below, 2 bedrooms on each floor above",
+        "floors": 3,
+        "vastu_mode": "off"
+      },
+      "engine_path": "multifloor",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": {
+        "fixed_by": "BF-043",
+        "note": "Refused by the stair search, though the area screening passes. BF-043 widens the search or returns a CannotFit with numbers.",
+        "fails_as": {
+          "kind": "refused",
+          "cause": "stair_no_space"
+        }
+      },
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "The rooms do not fit round a stair on this plot with every room reachable and the checks met. Remove a bedroom from an upper floor, or choose a larger plot.",
+      "cause": "stair_no_space",
+      "held": false,
+      "message": "Expected at least 1 option(s) with zero hard findings; got refused: The rooms do not fit round a stair on this plot with every room reachable and the checks met. Remove a bedroom from an upper floor, or choose a larger plot. [cause stair_no_space].",
+      "as_recorded": true,
+      "runtime_ms": 80.1
+    },
+    {
+      "id": "floors-40x60-g-north",
+      "group": "floors",
+      "tags": [],
+      "description": "Ground only: 2BHK on a 40 x 60 ft (12.2 x 18.3 m) plot, road north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "40 x 60 ft (12.2 x 18.3 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "Ground only: 2BHK",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": {
+        "fixed_by": "BF-043",
+        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
+        "fails_as": {
+          "kind": "hard_findings",
+          "rules": ["RM-04"]
+        }
+      },
+      "outcome": "options",
+      "options": 3,
+      "hard_per_option": [0, 1, 0],
+      "hard_rules": ["RM-04"],
+      "scores": [88, 86, 86],
+      "refusal": null,
+      "cause": null,
+      "held": false,
+      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 0, 1, 0 (RM-04).",
+      "as_recorded": true,
+      "runtime_ms": 122.3
+    },
+    {
+      "id": "floors-40x60-g1-north",
+      "group": "floors",
+      "tags": [],
+      "description": "G+1: 2BHK below, 2 bedrooms above on a 40 x 60 ft (12.2 x 18.3 m) plot, road north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "40 x 60 ft (12.2 x 18.3 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "G+1: 2BHK below, 2 bedrooms above",
+        "floors": 2,
+        "vastu_mode": "off"
+      },
+      "engine_path": "multifloor",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": {
+        "fixed_by": "BF-043",
+        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
+        "fails_as": {
+          "kind": "hard_findings",
+          "rules": ["RM-02", "RM-04"]
+        }
+      },
+      "outcome": "options",
+      "options": 3,
+      "hard_per_option": [1, 1, 1],
+      "hard_rules": ["RM-02", "RM-04"],
+      "scores": [64, 72, 57],
+      "refusal": null,
+      "cause": null,
+      "held": false,
+      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 1, 1, 1 (RM-02, RM-04).",
+      "as_recorded": true,
+      "runtime_ms": 277
+    },
+    {
+      "id": "floors-40x60-g2-north",
+      "group": "floors",
+      "tags": [],
+      "description": "G+2: 2BHK below, 2 bedrooms on each floor above on a 40 x 60 ft (12.2 x 18.3 m) plot, road north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "40 x 60 ft (12.2 x 18.3 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "G+2: 2BHK below, 2 bedrooms on each floor above",
+        "floors": 3,
+        "vastu_mode": "off"
+      },
+      "engine_path": "multifloor",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": {
+        "fixed_by": "BF-042",
+        "note": "Options break a plot limit (coverage or FAR) and are shown. BF-042 caps the footprint; any room minimum finding listed then moves to BF-043.",
+        "fails_as": {
+          "kind": "hard_findings",
+          "rules": ["PL-SITE-03", "RM-04"]
+        }
+      },
+      "outcome": "options",
+      "options": 3,
+      "hard_per_option": [1, 2, 3],
+      "hard_rules": ["PL-SITE-03", "RM-04"],
+      "scores": [69, 70, 69],
+      "refusal": null,
+      "cause": null,
+      "held": false,
+      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 1, 2, 3 (PL-SITE-03, RM-04).",
+      "as_recorded": true,
+      "runtime_ms": 236.5
+    },
+    {
+      "id": "floors-40x60-duplex-north",
+      "group": "floors",
+      "tags": [],
+      "description": "Duplex: 1 bedroom below, 3 above on a 40 x 60 ft (12.2 x 18.3 m) plot, road north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "40 x 60 ft (12.2 x 18.3 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "Duplex: 1 bedroom below, 3 above",
+        "floors": 2,
+        "vastu_mode": "off"
+      },
+      "engine_path": "multifloor",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": {
+        "fixed_by": "BF-043",
+        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
+        "fails_as": {
+          "kind": "hard_findings",
+          "rules": ["RM-04"]
+        }
+      },
+      "outcome": "options",
+      "options": 3,
+      "hard_per_option": [0, 1, 2],
+      "hard_rules": ["RM-04"],
+      "scores": [70, 88, 70],
+      "refusal": null,
+      "cause": null,
+      "held": false,
+      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 0, 1, 2 (RM-04).",
+      "as_recorded": true,
+      "runtime_ms": 124.6
+    },
+    {
+      "id": "floors-40x60-g-east",
+      "group": "floors",
+      "tags": ["orientation"],
+      "description": "Ground only: 2BHK on a 40 x 60 ft (12.2 x 18.3 m) plot, road east (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "40 x 60 ft (12.2 x 18.3 m)",
+        "shape": "rectangle",
+        "road": "east",
+        "rooms": "Ground only: 2BHK",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": {
+        "fixed_by": "BF-043",
+        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
+        "fails_as": {
+          "kind": "hard_findings",
+          "rules": ["RM-01", "RM-04"]
+        }
+      },
+      "outcome": "options",
+      "options": 2,
+      "hard_per_option": [0, 2],
+      "hard_rules": ["RM-01", "RM-04"],
+      "scores": [85, 83],
+      "refusal": null,
+      "cause": null,
+      "held": false,
+      "message": "Expected zero hard findings in every option; got 2 option(s), hard findings 0, 2 (RM-01, RM-04).",
+      "as_recorded": true,
+      "runtime_ms": 55.8
+    },
+    {
+      "id": "floors-40x60-g1-east",
+      "group": "floors",
+      "tags": ["orientation"],
+      "description": "G+1: 2BHK below, 2 bedrooms above on a 40 x 60 ft (12.2 x 18.3 m) plot, road east (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "40 x 60 ft (12.2 x 18.3 m)",
+        "shape": "rectangle",
+        "road": "east",
+        "rooms": "G+1: 2BHK below, 2 bedrooms above",
+        "floors": 2,
+        "vastu_mode": "off"
+      },
+      "engine_path": "multifloor",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": {
+        "fixed_by": "BF-043",
+        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
+        "fails_as": {
+          "kind": "hard_findings",
+          "rules": ["RM-01", "RM-04"]
+        }
+      },
+      "outcome": "options",
+      "options": 3,
+      "hard_per_option": [0, 0, 3],
+      "hard_rules": ["RM-01", "RM-04"],
+      "scores": [71, 66, 64],
+      "refusal": null,
+      "cause": null,
+      "held": false,
+      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 0, 0, 3 (RM-01, RM-04).",
+      "as_recorded": true,
+      "runtime_ms": 143.8
+    },
+    {
+      "id": "floors-40x60-g2-east",
+      "group": "floors",
+      "tags": ["orientation"],
+      "description": "G+2: 2BHK below, 2 bedrooms on each floor above on a 40 x 60 ft (12.2 x 18.3 m) plot, road east (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "40 x 60 ft (12.2 x 18.3 m)",
+        "shape": "rectangle",
+        "road": "east",
+        "rooms": "G+2: 2BHK below, 2 bedrooms on each floor above",
+        "floors": 3,
+        "vastu_mode": "off"
+      },
+      "engine_path": "multifloor",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": {
+        "fixed_by": "BF-043",
+        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
+        "fails_as": {
+          "kind": "hard_findings",
+          "rules": ["RM-04"]
+        }
+      },
+      "outcome": "options",
+      "options": 3,
+      "hard_per_option": [0, 0, 3],
+      "hard_rules": ["RM-04"],
+      "scores": [76, 69, 71],
+      "refusal": null,
+      "cause": null,
+      "held": false,
+      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 0, 0, 3 (RM-04).",
+      "as_recorded": true,
+      "runtime_ms": 227.2
+    },
+    {
+      "id": "five-bed-single",
+      "group": "five_bedrooms",
+      "tags": [],
+      "description": "5 bedrooms on one floor on a 40 x 60 ft (12.2 x 18.3 m) plot: the brief allows at most 4",
+      "inputs": {
+        "plot": "40 x 60 ft (12.2 x 18.3 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "5BHK, 4 baths",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "not_supported",
+        "reason": "A one-floor brief holds at most 4 bedrooms (PlanBrief cap); 5 bedrooms need two floors.",
+        "refusal": "bedrooms: Too big: expected number to be <=4"
+      },
+      "known_gap": null,
+      "outcome": "not_supported",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "bedrooms: Too big: expected number to be <=4",
+      "cause": null,
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 0.7
+    },
+    {
+      "id": "five-bed-g1",
+      "group": "five_bedrooms",
+      "tags": ["floors"],
+      "description": "G+1 with 5 bedrooms (3 below with the kitchen, 2 above) on a 40 x 60 ft (12.2 x 18.3 m) plot, road north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "40 x 60 ft (12.2 x 18.3 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "G+1: 3BHK below, 2 bedrooms above",
+        "floors": 2,
+        "vastu_mode": "off"
+      },
+      "engine_path": "multifloor",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": {
+        "fixed_by": "BF-043",
+        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
+        "fails_as": {
+          "kind": "hard_findings",
+          "rules": ["RM-02", "RM-04"]
+        }
+      },
+      "outcome": "options",
+      "options": 3,
+      "hard_per_option": [1, 1, 0],
+      "hard_rules": ["RM-02", "RM-04"],
+      "scores": [71, 64, 64],
+      "refusal": null,
+      "cause": null,
+      "held": false,
+      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 1, 1, 0 (RM-02, RM-04).",
+      "as_recorded": true,
+      "runtime_ms": 202.7
+    },
+    {
+      "id": "vastu-30x40-north-follow",
+      "group": "vastu",
+      "tags": ["orientation", "pooja"],
+      "description": "2BHK, 2 baths, pooja on a 30 x 40 ft (9.15 x 12.2 m) plot, facing north, Vastu follow (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "30 x 40 ft (9.15 x 12.2 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "2BHK, 2 baths, pooja",
+        "floors": 1,
+        "vastu_mode": "follow"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": {
+        "fixed_by": "BF-042",
+        "note": "Options break a plot limit (coverage or FAR) and are shown. BF-042 caps the footprint; any room minimum finding listed then moves to BF-043.",
+        "fails_as": {
+          "kind": "hard_findings",
+          "rules": ["PL-SITE-02", "RM-02", "RM-04"]
+        }
+      },
+      "outcome": "options",
+      "options": 3,
+      "hard_per_option": [2, 3, 3],
+      "hard_rules": ["PL-SITE-02", "RM-02", "RM-04"],
+      "scores": [90, 84, 87],
+      "refusal": null,
+      "cause": null,
+      "held": false,
+      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 2, 3, 3 (PL-SITE-02, RM-02, RM-04).",
+      "as_recorded": true,
+      "runtime_ms": 113.6
+    },
+    {
+      "id": "vastu-30x40-north-practical",
+      "group": "vastu",
+      "tags": ["orientation", "pooja"],
+      "description": "2BHK, 2 baths, pooja on a 30 x 40 ft (9.15 x 12.2 m) plot, facing north, Vastu where practical (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "30 x 40 ft (9.15 x 12.2 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "2BHK, 2 baths, pooja",
+        "floors": 1,
+        "vastu_mode": "practical"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": {
+        "fixed_by": "BF-042",
+        "note": "Options break a plot limit (coverage or FAR) and are shown. BF-042 caps the footprint; any room minimum finding listed then moves to BF-043.",
+        "fails_as": {
+          "kind": "hard_findings",
+          "rules": ["PL-SITE-02", "RM-02", "RM-04"]
+        }
+      },
+      "outcome": "options",
+      "options": 3,
+      "hard_per_option": [2, 3, 3],
+      "hard_rules": ["PL-SITE-02", "RM-02", "RM-04"],
+      "scores": [90, 84, 87],
+      "refusal": null,
+      "cause": null,
+      "held": false,
+      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 2, 3, 3 (PL-SITE-02, RM-02, RM-04).",
+      "as_recorded": true,
+      "runtime_ms": 133.5
+    },
+    {
+      "id": "vastu-30x40-north-off",
+      "group": "vastu",
+      "tags": ["orientation", "pooja"],
+      "description": "2BHK, 2 baths, pooja on a 30 x 40 ft (9.15 x 12.2 m) plot, facing north, Vastu off (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "30 x 40 ft (9.15 x 12.2 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "2BHK, 2 baths, pooja",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": {
+        "fixed_by": "BF-042",
+        "note": "Options break a plot limit (coverage or FAR) and are shown. BF-042 caps the footprint; any room minimum finding listed then moves to BF-043.",
+        "fails_as": {
+          "kind": "hard_findings",
+          "rules": ["PL-SITE-02", "RM-02", "RM-04"]
+        }
+      },
+      "outcome": "options",
+      "options": 3,
+      "hard_per_option": [2, 3, 3],
+      "hard_rules": ["PL-SITE-02", "RM-02", "RM-04"],
+      "scores": [90, 84, 87],
+      "refusal": null,
+      "cause": null,
+      "held": false,
+      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 2, 3, 3 (PL-SITE-02, RM-02, RM-04).",
+      "as_recorded": true,
+      "runtime_ms": 127.1
+    },
+    {
+      "id": "vastu-30x40-east-follow",
+      "group": "vastu",
+      "tags": ["orientation", "pooja"],
+      "description": "2BHK, 2 baths, pooja on a 30 x 40 ft (9.15 x 12.2 m) plot, facing east, Vastu follow (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "30 x 40 ft (9.15 x 12.2 m)",
+        "shape": "rectangle",
+        "road": "east",
+        "rooms": "2BHK, 2 baths, pooja",
+        "floors": 1,
+        "vastu_mode": "follow"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": {
+        "fixed_by": "BF-043",
+        "note": "Refused by the layout search with no calculated cause, though the area screening passes. BF-043 widens the search or returns a CannotFit with numbers.",
+        "fails_as": {
+          "kind": "refused",
+          "cause": null
+        }
+      },
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "The rooms do not fit this plot with every room reachable and the rules met. Remove a bedroom, or choose a larger plot.",
+      "cause": null,
+      "held": false,
+      "message": "Expected at least 1 option(s) with zero hard findings; got refused: The rooms do not fit this plot with every room reachable and the rules met. Remove a bedroom, or choose a larger plot..",
+      "as_recorded": true,
+      "runtime_ms": 15.1
+    },
+    {
+      "id": "vastu-30x40-east-practical",
+      "group": "vastu",
+      "tags": ["orientation", "pooja"],
+      "description": "2BHK, 2 baths, pooja on a 30 x 40 ft (9.15 x 12.2 m) plot, facing east, Vastu where practical (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "30 x 40 ft (9.15 x 12.2 m)",
+        "shape": "rectangle",
+        "road": "east",
+        "rooms": "2BHK, 2 baths, pooja",
+        "floors": 1,
+        "vastu_mode": "practical"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": {
+        "fixed_by": "BF-043",
+        "note": "Refused by the layout search with no calculated cause, though the area screening passes. BF-043 widens the search or returns a CannotFit with numbers.",
+        "fails_as": {
+          "kind": "refused",
+          "cause": null
+        }
+      },
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "The rooms do not fit this plot with every room reachable and the rules met. Remove a bedroom, or choose a larger plot.",
+      "cause": null,
+      "held": false,
+      "message": "Expected at least 1 option(s) with zero hard findings; got refused: The rooms do not fit this plot with every room reachable and the rules met. Remove a bedroom, or choose a larger plot..",
+      "as_recorded": true,
+      "runtime_ms": 15.2
+    },
+    {
+      "id": "vastu-30x40-east-off",
+      "group": "vastu",
+      "tags": ["orientation", "pooja"],
+      "description": "2BHK, 2 baths, pooja on a 30 x 40 ft (9.15 x 12.2 m) plot, facing east, Vastu off (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "30 x 40 ft (9.15 x 12.2 m)",
+        "shape": "rectangle",
+        "road": "east",
+        "rooms": "2BHK, 2 baths, pooja",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": {
+        "fixed_by": "BF-043",
+        "note": "Refused by the layout search with no calculated cause, though the area screening passes. BF-043 widens the search or returns a CannotFit with numbers.",
+        "fails_as": {
+          "kind": "refused",
+          "cause": null
+        }
+      },
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "The rooms do not fit this plot with every room reachable and the rules met. Remove a bedroom, or choose a larger plot.",
+      "cause": null,
+      "held": false,
+      "message": "Expected at least 1 option(s) with zero hard findings; got refused: The rooms do not fit this plot with every room reachable and the rules met. Remove a bedroom, or choose a larger plot..",
+      "as_recorded": true,
+      "runtime_ms": 14.5
+    },
+    {
+      "id": "vastu-30x40-south-follow",
+      "group": "vastu",
+      "tags": ["orientation", "pooja"],
+      "description": "2BHK, 2 baths, pooja on a 30 x 40 ft (9.15 x 12.2 m) plot, facing south, Vastu follow (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "30 x 40 ft (9.15 x 12.2 m)",
+        "shape": "rectangle",
+        "road": "south",
+        "rooms": "2BHK, 2 baths, pooja",
+        "floors": 1,
+        "vastu_mode": "follow"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": {
+        "fixed_by": "BF-042",
+        "note": "Options break a plot limit (coverage or FAR) and are shown. BF-042 caps the footprint; any room minimum finding listed then moves to BF-043.",
+        "fails_as": {
+          "kind": "hard_findings",
+          "rules": ["PL-SITE-02", "RM-01", "RM-02", "RM-04"]
+        }
+      },
+      "outcome": "options",
+      "options": 3,
+      "hard_per_option": [3, 3, 3],
+      "hard_rules": ["PL-SITE-02", "RM-01", "RM-02", "RM-04"],
+      "scores": [89, 84, 85],
+      "refusal": null,
+      "cause": null,
+      "held": false,
+      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 3, 3, 3 (PL-SITE-02, RM-01, RM-02, RM-04).",
+      "as_recorded": true,
+      "runtime_ms": 87.8
+    },
+    {
+      "id": "vastu-30x40-south-practical",
+      "group": "vastu",
+      "tags": ["orientation", "pooja"],
+      "description": "2BHK, 2 baths, pooja on a 30 x 40 ft (9.15 x 12.2 m) plot, facing south, Vastu where practical (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "30 x 40 ft (9.15 x 12.2 m)",
+        "shape": "rectangle",
+        "road": "south",
+        "rooms": "2BHK, 2 baths, pooja",
+        "floors": 1,
+        "vastu_mode": "practical"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": {
+        "fixed_by": "BF-042",
+        "note": "Options break a plot limit (coverage or FAR) and are shown. BF-042 caps the footprint; any room minimum finding listed then moves to BF-043.",
+        "fails_as": {
+          "kind": "hard_findings",
+          "rules": ["PL-SITE-02", "RM-01", "RM-02", "RM-04"]
+        }
+      },
+      "outcome": "options",
+      "options": 3,
+      "hard_per_option": [3, 3, 3],
+      "hard_rules": ["PL-SITE-02", "RM-01", "RM-02", "RM-04"],
+      "scores": [89, 84, 85],
+      "refusal": null,
+      "cause": null,
+      "held": false,
+      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 3, 3, 3 (PL-SITE-02, RM-01, RM-02, RM-04).",
+      "as_recorded": true,
+      "runtime_ms": 94
+    },
+    {
+      "id": "vastu-30x40-south-off",
+      "group": "vastu",
+      "tags": ["orientation", "pooja"],
+      "description": "2BHK, 2 baths, pooja on a 30 x 40 ft (9.15 x 12.2 m) plot, facing south, Vastu off (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "30 x 40 ft (9.15 x 12.2 m)",
+        "shape": "rectangle",
+        "road": "south",
+        "rooms": "2BHK, 2 baths, pooja",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": {
+        "fixed_by": "BF-042",
+        "note": "Options break a plot limit (coverage or FAR) and are shown. BF-042 caps the footprint; any room minimum finding listed then moves to BF-043.",
+        "fails_as": {
+          "kind": "hard_findings",
+          "rules": ["PL-SITE-02", "RM-02", "RM-04"]
+        }
+      },
+      "outcome": "options",
+      "options": 3,
+      "hard_per_option": [2, 3, 3],
+      "hard_rules": ["PL-SITE-02", "RM-02", "RM-04"],
+      "scores": [90, 84, 86],
+      "refusal": null,
+      "cause": null,
+      "held": false,
+      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 2, 3, 3 (PL-SITE-02, RM-02, RM-04).",
+      "as_recorded": true,
+      "runtime_ms": 85.1
+    },
+    {
+      "id": "vastu-30x40-west-follow",
+      "group": "vastu",
+      "tags": ["orientation", "pooja"],
+      "description": "2BHK, 2 baths, pooja on a 30 x 40 ft (9.15 x 12.2 m) plot, facing west, Vastu follow (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "30 x 40 ft (9.15 x 12.2 m)",
+        "shape": "rectangle",
+        "road": "west",
+        "rooms": "2BHK, 2 baths, pooja",
+        "floors": 1,
+        "vastu_mode": "follow"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": {
+        "fixed_by": "BF-043",
+        "note": "Refused by the layout search with no calculated cause, though the area screening passes. BF-043 widens the search or returns a CannotFit with numbers.",
+        "fails_as": {
+          "kind": "refused",
+          "cause": null
+        }
+      },
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "The rooms do not fit this plot with every room reachable and the rules met. Remove a bedroom, or choose a larger plot.",
+      "cause": null,
+      "held": false,
+      "message": "Expected at least 1 option(s) with zero hard findings; got refused: The rooms do not fit this plot with every room reachable and the rules met. Remove a bedroom, or choose a larger plot..",
+      "as_recorded": true,
+      "runtime_ms": 12.7
+    },
+    {
+      "id": "vastu-30x40-west-practical",
+      "group": "vastu",
+      "tags": ["orientation", "pooja"],
+      "description": "2BHK, 2 baths, pooja on a 30 x 40 ft (9.15 x 12.2 m) plot, facing west, Vastu where practical (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "30 x 40 ft (9.15 x 12.2 m)",
+        "shape": "rectangle",
+        "road": "west",
+        "rooms": "2BHK, 2 baths, pooja",
+        "floors": 1,
+        "vastu_mode": "practical"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": {
+        "fixed_by": "BF-043",
+        "note": "Refused by the layout search with no calculated cause, though the area screening passes. BF-043 widens the search or returns a CannotFit with numbers.",
+        "fails_as": {
+          "kind": "refused",
+          "cause": null
+        }
+      },
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "The rooms do not fit this plot with every room reachable and the rules met. Remove a bedroom, or choose a larger plot.",
+      "cause": null,
+      "held": false,
+      "message": "Expected at least 1 option(s) with zero hard findings; got refused: The rooms do not fit this plot with every room reachable and the rules met. Remove a bedroom, or choose a larger plot..",
+      "as_recorded": true,
+      "runtime_ms": 12
+    },
+    {
+      "id": "vastu-30x40-west-off",
+      "group": "vastu",
+      "tags": ["orientation", "pooja"],
+      "description": "2BHK, 2 baths, pooja on a 30 x 40 ft (9.15 x 12.2 m) plot, facing west, Vastu off (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "30 x 40 ft (9.15 x 12.2 m)",
+        "shape": "rectangle",
+        "road": "west",
+        "rooms": "2BHK, 2 baths, pooja",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": {
+        "fixed_by": "BF-043",
+        "note": "Refused by the layout search with no calculated cause, though the area screening passes. BF-043 widens the search or returns a CannotFit with numbers.",
+        "fails_as": {
+          "kind": "refused",
+          "cause": null
+        }
+      },
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "The rooms do not fit this plot with every room reachable and the rules met. Remove a bedroom, or choose a larger plot.",
+      "cause": null,
+      "held": false,
+      "message": "Expected at least 1 option(s) with zero hard findings; got refused: The rooms do not fit this plot with every room reachable and the rules met. Remove a bedroom, or choose a larger plot..",
+      "as_recorded": true,
+      "runtime_ms": 12.1
+    },
+    {
+      "id": "impossible-4bhk-20x30",
+      "group": "impossible",
+      "tags": [],
+      "description": "4BHK on a 20 x 30 ft (6.1 x 9.15 m) plot on one floor (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "20 x 30 ft (6.1 x 9.15 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "4BHK, 3 baths",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "cannot_fit",
+        "cause": "rule_cap"
+      },
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "These rooms need at least about 78.4 m² at their minimum sizes, and this plot allows about 36.3 m² on one floor (the 65 per cent coverage limit). Screening only: confirm with your local authority. Remove a bedroom, or choose a plot of at least about 127 m².",
+      "cause": "rule_cap",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 0.3
+    },
+    {
+      "id": "impossible-parking-15ft",
+      "group": "impossible",
+      "tags": ["parking", "narrow"],
+      "description": "1BHK with parking for one car on a 15 x 50 ft (4.55 x 15.25 m) plot (a 15 ft frontage)",
+      "inputs": {
+        "plot": "15 x 50 ft (4.55 x 15.25 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "1BHK, 1 bath, parking for one car",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "not_supported",
+        "reason": "Parking is not yet a programme item; after BF-044 this case becomes cannot_fit (too_narrow).",
+        "refusal": "(brief): Unrecognized key: \"parking_cars\""
+      },
+      "known_gap": {
+        "fixed_by": "BF-044",
+        "note": "Parking is not yet a programme item. BF-044 adds it.",
+        "fails_as": {
+          "kind": "not_supported"
+        }
+      },
+      "outcome": "not_supported",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "(brief): Unrecognized key: \"parking_cars\"",
+      "cause": null,
+      "held": true,
+      "message": null,
+      "as_recorded": true,
+      "runtime_ms": 0.2
+    },
+    {
+      "id": "impossible-too-narrow-12ft",
+      "group": "impossible",
+      "tags": ["narrow"],
+      "description": "1BHK on a 12 x 60 ft (3.65 x 18.3 m) plot with 1 m side setbacks: under 2 m left between them",
+      "inputs": {
+        "plot": "12 x 60 ft (3.65 x 18.3 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "1BHK, 1 bath",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "cannot_fit",
+        "cause": "too_narrow"
+      },
+      "known_gap": {
+        "fixed_by": "BF-043",
+        "note": "The refusal names the area, not the width: under 2 m is left between the side setbacks. BF-043 returns a CannotFit with the cause too_narrow.",
+        "fails_as": {
+          "kind": "refused",
+          "cause": "too_small"
+        }
+      },
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "These rooms need at least about 60.7 m² at their minimum sizes, and this plot allows about 26.1 m² on one floor (the buildable area after setbacks). Screening only: confirm with your local authority. Choose a plot of at least about 164 m².",
+      "cause": "too_small",
+      "held": false,
+      "message": "Expected no options, cause too_narrow; got refused: These rooms need at least about 60.7 m² at their minimum sizes, and this plot allows about 26.1 m² on one floor (the buildable area after setbacks). Screening only: confirm with your local authority. Choose a plot of at least about 164 m². [cause too_small].",
+      "as_recorded": true,
+      "runtime_ms": 0.1
+    },
+    {
+      "id": "impossible-g1-stair-20x40",
+      "group": "impossible",
+      "tags": ["floors"],
+      "description": "G+1 (1BHK below, 1 bedroom above) on a 20 x 40 ft (6.1 x 12.2 m) plot: no room for the stair as well (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "20 x 40 ft (6.1 x 12.2 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "G+1: 1BHK below, 1 bedroom above",
+        "floors": 2,
+        "vastu_mode": "off"
+      },
+      "engine_path": "multifloor",
+      "expect": {
+        "kind": "cannot_fit",
+        "cause": "stair_no_space"
+      },
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "The stair needs about 9.4 m² on each floor; the ground floor has room for its rooms only without it. Remove a bedroom from the ground floor, or choose a larger plot.",
+      "cause": "stair_no_space",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 0.3
+    },
+    {
+      "id": "impossible-4bhk-coverage-30x40",
+      "group": "impossible",
+      "tags": [],
+      "description": "4BHK with 4 baths and every extra on a 30 x 40 ft (9.15 x 12.2 m) plot with small setbacks: the coverage limit decides",
+      "inputs": {
+        "plot": "30 x 40 ft (9.15 x 12.2 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "4BHK, 4 baths, every extra",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "cannot_fit",
+        "cause": "rule_cap"
+      },
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "These rooms need at least about 106.3 m² at their minimum sizes, and this plot allows about 72.6 m² on one floor (the 65 per cent coverage limit). Screening only: confirm with your local authority. Remove a bedroom, or choose a plot of at least about 173 m².",
+      "cause": "rule_cap",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 0.1
+    }
+  ],
+  "groups": [
+    {
+      "group": "small",
+      "cases": 12,
+      "options_shown": 0,
+      "options_with_hard": 0,
+      "held": 12,
+      "known_gaps": 0
+    },
+    {
+      "group": "medium",
+      "cases": 12,
+      "options_shown": 18,
+      "options_with_hard": 18,
+      "held": 0,
+      "known_gaps": 12
+    },
+    {
+      "group": "large",
+      "cases": 12,
+      "options_shown": 30,
+      "options_with_hard": 25,
+      "held": 0,
+      "known_gaps": 12
+    },
+    {
+      "group": "narrow",
+      "cases": 12,
+      "options_shown": 8,
+      "options_with_hard": 8,
+      "held": 6,
+      "known_gaps": 6
+    },
+    {
+      "group": "wide",
+      "cases": 8,
+      "options_shown": 12,
+      "options_with_hard": 10,
+      "held": 0,
+      "known_gaps": 8
+    },
+    {
+      "group": "irregular",
+      "cases": 11,
+      "options_shown": 23,
+      "options_with_hard": 22,
+      "held": 2,
+      "known_gaps": 9
+    },
+    {
+      "group": "room_sets",
+      "cases": 18,
+      "options_shown": 32,
+      "options_with_hard": 32,
+      "held": 5,
+      "known_gaps": 13
+    },
+    {
+      "group": "typology",
+      "cases": 2,
+      "options_shown": 6,
+      "options_with_hard": 6,
+      "held": 0,
+      "known_gaps": 2
+    },
+    {
+      "group": "floors",
+      "cases": 14,
+      "options_shown": 32,
+      "options_with_hard": 24,
+      "held": 0,
+      "known_gaps": 14
+    },
+    {
+      "group": "five_bedrooms",
+      "cases": 2,
+      "options_shown": 3,
+      "options_with_hard": 2,
+      "held": 1,
+      "known_gaps": 1
+    },
+    {
+      "group": "vastu",
+      "cases": 12,
+      "options_shown": 18,
+      "options_with_hard": 18,
+      "held": 0,
+      "known_gaps": 12
+    },
+    {
+      "group": "impossible",
+      "cases": 5,
+      "options_shown": 0,
+      "options_with_hard": 0,
+      "held": 3,
+      "known_gaps": 2
+    },
+    {
+      "group": "orientation (tag)",
+      "cases": 82,
+      "options_shown": 114,
+      "options_with_hard": 101,
+      "held": 18,
+      "known_gaps": 64
+    }
+  ]
+}
