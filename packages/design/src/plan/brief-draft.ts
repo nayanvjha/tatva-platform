@@ -162,7 +162,7 @@ const HOME_WORDS: Record<HomeKind, RegExp> = {
 };
 
 const KITCHEN_WORDS: Record<'open' | 'closed', RegExp> = {
-  open: /\bopen\b|ओपन|खुला|खुली/i,
+  open: /\bopen\b|\bkhul[ai]\b|ओपन|खुला|खुली/i,
   closed: /\b(closed|close|separate|enclosed)\b|बंद|अलग/i,
 };
 
@@ -402,7 +402,13 @@ export function grammarDraft(text: string, base: PlanBrief = DEFAULT_BRIEF) {
     home: field(p.brief.home, qt.home),
     plot,
     facing: field(p.brief.facing, qt.facing),
-    bedrooms: field(p.brief.bedrooms, qt.bedrooms),
+    // BF-031: a count above 4 is passed on, so the merge drops it as out of range and asks.
+    bedrooms: qt.bedroomsOutOfRange
+      ? {
+          value: qt.bedroomsOutOfRange.value,
+          quote: qt.bedroomsOutOfRange.quote.slice(0, 120),
+        }
+      : field(p.brief.bedrooms, qt.bedrooms),
     bathrooms: field(p.brief.bathrooms, qt.bathrooms),
     kitchen: field(p.brief.kitchen, qt.kitchen),
     extras: Object.entries(qt.extras).map(([value, quote]) => ({

@@ -284,3 +284,67 @@ describe('the fixed reader through the same merge', () => {
     });
   });
 });
+
+describe('BF-031: extended facing, Hinglish counts and new words', () => {
+  it.each([
+    ['East face plot, 2BHK', 'east', 'east face'],
+    ['north side facing house', 'north', 'north side facing'],
+    ['purab mukhi ghar chahiye', 'east', 'purab mukhi'],
+    ['poorab facing plot', 'east', 'poorab facing'],
+    ['uttar mukhi makaan', 'north', 'uttar mukhi'],
+    ['dakshin facing kothi', 'south', 'dakshin facing'],
+    ['paschim mukhi plot hai', 'west', 'paschim mukhi'],
+    ['the house is facing west', 'west', 'facing west'],
+  ])('reads the facing in "%s"', (text, facing, quote) => {
+    const r = readBriefByGrammar(text);
+    expect(r.brief.facing).toBe(facing);
+    expect(r.fromWords.facing).toBe(quote);
+  });
+
+  it.each([
+    ['ek bedroom ka flat', 1],
+    ['do kamre ka ghar', 2],
+    ['teen bhk flat chahiye', 3],
+    ['char kamra wala ghar', 4],
+    ['3 kamre chahiye', 3],
+  ])('reads the Hinglish count in "%s"', (text, n) => {
+    expect(readBriefByGrammar(text).brief.bedrooms).toBe(n);
+    expect(readBriefByGrammar(text).fromWords.bedrooms).toBeDefined();
+  });
+
+  it('never reads the English "do" as a number', () => {
+    const r = readBriefByGrammar('What do you need for a flat with a study?');
+    expect(r.fromWords.bedrooms).toBeUndefined();
+    expect(r.needs).toContain('bedrooms');
+  });
+
+  it('drops 5BHK and more as out of range and asks', () => {
+    for (const t of ['We need a 5BHK house', 'six bedrooms please', 'paanch bedroom ka ghar']) {
+      const r = readBriefByGrammar(t);
+      expect(r.brief.bedrooms, t).toBe(DEFAULT_BRIEF.bedrooms);
+      expect(r.dropped, t).toContainEqual({ field: 'bedrooms', reason: 'out_of_range' });
+      expect(r.needs, t).toContain('bedrooms');
+    }
+  });
+
+  it('two different bedroom counts are asked about, not picked', () => {
+    const r = readBriefByGrammar('2BHK aur 3BHK dono ek hi flat mein');
+    expect(r.fromWords.bedrooms).toBeUndefined();
+    expect(r.needs).toContain('bedrooms');
+  });
+
+  it('reads the new study, storage, balcony, open kitchen and elders words', () => {
+    const r = readBriefByGrammar(
+      'padhai ka kamra, lots of cupboards, two balconies, khuli rasoi, dadi saath rehti hain',
+    );
+    expect(r.brief.extras).toEqual(expect.arrayContaining(['study', 'balcony']));
+    expect(r.brief.priorities).toEqual(expect.arrayContaining(['storage', 'elders']));
+    expect(r.brief.kitchen).toBe('open');
+    expect(readBriefByGrammar('open rasoi, wardrobes').brief.priorities).toContain('storage');
+  });
+
+  it('a Vastu said not to be wanted is not read as wanted', () => {
+    for (const t of ['vastu nahi chahiye', "don't need vastu", 'vastu not needed'])
+      expect(readBriefByGrammar(t).brief.vastu, t).toBe(false);
+  });
+});
