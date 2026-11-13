@@ -1,11 +1,24 @@
 // @vitest-environment jsdom
-import { DEFAULT_BRIEF, generatePlansV2 } from '@tatva/design';
+import type { PlanSite } from '@tatva/contracts';
+import {
+  allowedFootprint,
+  DEFAULT_BRIEF,
+  generatePlansV2,
+  nationalRuleSet,
+  openSpaceOf,
+  provenance,
+  rectSite,
+  siteScreening,
+} from '@tatva/design';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it } from 'vitest';
+import { coverageLine, OPEN_SPACE_LABEL, OpenSpaceShape, openSpaceWords } from './canvas/OpenSpace';
+import { area } from './format';
 import {
   BriefWizard,
+  CannotFitBlock,
   ENGINE_LABEL,
   SCORE_NOTE,
   VASTU_NEEDS_FACING,
@@ -111,5 +124,81 @@ describe('brief wizard engine choice', () => {
       l.textContent?.includes('Use the new layout engine'),
     )!;
     expect(box.querySelector('input')!.checked).toBe(true);
+  });
+});
+
+describe('plot limits on the layout card (BF-042)', () => {
+  const road = {
+    edge_index: 0,
+    road_width_mm: { value_mm: 9_000, provenance: provenance('user', 9_000) },
+  };
+  /** 18 m by 24 m (432 m²) on national rules: the BF-040 s06 plot, where coverage is the cap. */
+  const site: PlanSite = {
+    ...rectSite(18_000, 24_000, 'user'),
+    road_edges: [road],
+    entrance_edge: 0,
+    rule_set: nationalRuleSet({ front: 3_000, rear: 1_500, side: 1_000 }),
+  };
+  const b = { ...DEFAULT_BRIEF, home: 'independent_house' as const, bedrooms: 3, bathrooms: 2 };
+
+  it('says how much of the plot the layout covers and the limit used, from the engine', () => {
+    const res = generatePlansV2({ brief: b, site });
+    if (!res.ok) throw new Error(res.reason);
+    const scene = res.variants[0]!.scene;
+    const s = siteScreening(scene)!;
+    const x = ((s.footprint_mm2! / s.plot_area_mm2) * 100).toLocaleString('en-IN', {
+      maximumFractionDigits: 0,
+    });
+    const y = allowedFootprint(site).coverage!.value;
+    expect(coverageLine(scene)).toBe(
+      `Covers about ${x}% of the plot. The limit used is ${y}% (national guidance). Screening only: confirm with your local authority.`,
+    );
+    expect(Number(x)).toBeLessThanOrEqual(y);
+    expect(coverageLine({ ...scene, site: null })).toBeNull();
+  });
+
+  it('draws the open space with its measured area, labelled garden or parking', () => {
+    const res = generatePlansV2({ brief: b, site });
+    if (!res.ok) throw new Error(res.reason);
+    const scene = res.variants[0]!.scene;
+    const o = openSpaceOf(scene)!;
+    const html = renderToStaticMarkup(
+      <svg>
+        <OpenSpaceShape plan={scene} units="metric" fontMm={300} />
+      </svg>,
+    );
+    const w = openSpaceWords(o, 'metric');
+    expect(w.area).toBe(area(o.area_mm2, 'metric'));
+    expect(w.sr).toBe(`Open space, about ${area(o.area_mm2, 'metric')}`);
+    expect(html).toContain(OPEN_SPACE_LABEL);
+    expect(html).toContain(`aria-label="${w.sr}"`);
+    expect(OPEN_SPACE_LABEL).toBe('Open space (garden or parking)');
+    // In feet as well, from the same measured area.
+    expect(openSpaceWords(o, 'imperial').area).toBe(area(o.area_mm2, 'imperial'));
+    // No figure in the words is typed: change the area and every figure changes.
+    expect(openSpaceWords({ area_mm2: 12_345_678 }, 'metric').sr).toContain('12.3 m²');
+  });
+
+  it('a refusal shows the limit, its source and the changes that would fit', () => {
+    const small: PlanSite = {
+      ...rectSite(6_100, 12_200, 'user'),
+      road_edges: [road],
+      entrance_edge: 0,
+      rule_set: nationalRuleSet({ front: 1_500, rear: 1_000, side: 0 }),
+    };
+    const res = generatePlansV2({
+      brief: { ...b, bedrooms: 3, bathrooms: 3, extras: ['pooja', 'study'] },
+      site: small,
+    });
+    expect(res.ok).toBe(false);
+    if (res.ok || !res.cannot_fit) throw new Error('fixture');
+    const html = renderToStaticMarkup(<CannotFitBlock cf={res.cannot_fit} />);
+    const pct = res.cannot_fit.limit!.value;
+    expect(html).toContain(
+      `National guidance allows a house to cover about ${pct}% of a plot this size.`,
+    );
+    for (const r of res.cannot_fit.relax_suggestions)
+      expect(html).toContain(r.label.replace(/&/g, '&amp;'));
+    expect(html).not.toMatch(/\b(illegal|approved|compliant)\b/i);
   });
 });

@@ -37,10 +37,13 @@ import {
   planBounds,
   validatePlan,
   explainVariant,
+  cannotFitWords,
+  type CannotFit,
 } from '@tatva/design';
 import { useState } from 'react';
 import { FloorRooms, floorsProblem, FloorsStep, withFloorSummary } from './FloorsStep';
 import { DescribeStep } from './DescribeStep';
+import { coverageLine, OpenSpaceShape } from './canvas/OpenSpace';
 import { area, len, lenBoth } from './format';
 import { SiteSetup, type SiteSetupResult } from './SiteSetup';
 import styles from './studio.module.css';
@@ -167,6 +170,15 @@ export function PlanThumb({ scene, label }: { scene: PlanScene; label: string })
       role="img"
       aria-label={label}
     >
+      {/* BF-042: the open space the house leaves on its plot (hatch only at this size). */}
+      {scene.site ? (
+        <OpenSpaceShape
+          plan={scene}
+          units="metric"
+          fontMm={Math.max(220, (b.maxX - b.minX) / 40)}
+          showLabel={false}
+        />
+      ) : null}
       {an.rooms.map((r) =>
         r.polygon ? (
           <polygon
@@ -193,6 +205,36 @@ export function PlanThumb({ scene, label }: { scene: PlanScene; label: string })
         );
       })}
     </svg>
+  );
+}
+
+/**
+ * BF-042: why a home cannot fit, in plain words from the engine's CannotFit (the limit, its
+ * source, and the changes that would fit). Text lines for now; buttons arrive with BF-050.
+ */
+export function CannotFitBlock({ cf }: { cf: CannotFit }) {
+  const words = cannotFitWords(cf);
+  return (
+    <div className={styles.openSpaceNote} aria-label="Why this does not fit">
+      {words.map((w) => (
+        <p key={w} className={styles.openSpaceNote}>
+          {w}
+        </p>
+      ))}
+      {cf.limit ? <p className={styles.openSpaceNote}>{`Source: ${cf.limit.source}`}</p> : null}
+      {cf.relax_suggestions.length ? (
+        <>
+          <p className={styles.openSpaceNote}>Changes that would fit:</p>
+          <ul className={styles.list} aria-label="Changes that would fit">
+            {cf.relax_suggestions.map((r) => (
+              <li key={r.kind + r.label} className={styles.caption}>
+                {r.label}
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : null}
+    </div>
   );
 }
 
@@ -266,7 +308,11 @@ export function BriefWizard({
   const [d, setD] = useState('40');
   const [stages, setStages] = useState<string[]>([]);
   const [result, setResult] = useState<Generated[] | null>(null);
-  const [refused, setRefused] = useState<{ reason: string; suggestion: string } | null>(null);
+  const [refused, setRefused] = useState<{
+    reason: string;
+    suggestion: string;
+    cannot_fit?: CannotFit;
+  } | null>(null);
   const [pick, setPick] = useState<string | null>(null);
   const [sizeError, setSizeError] = useState<string | null>(null);
   // DS-018: the plot setup (optional), and whether its screen is showing.
@@ -350,7 +396,11 @@ export function BriefWizard({
     } else res = site ? generatePlansOnSite(brief, site.site, stage) : generatePlans(brief, stage);
     setStages(seen);
     if (!res.ok) {
-      setRefused({ reason: res.reason, suggestion: res.suggestion });
+      setRefused({
+        reason: res.reason,
+        suggestion: res.suggestion,
+        ...('cannot_fit' in res && res.cannot_fit ? { cannot_fit: res.cannot_fit } : {}),
+      });
       return;
     }
     const list = res.variants.map((variant) => ({
@@ -896,6 +946,7 @@ export function BriefWizard({
               <p className={styles.error}>
                 {refused.reason === TOO_LONG ? TOO_LONG : `${refused.reason} ${refused.suggestion}`}
               </p>
+              {refused.cannot_fit ? <CannotFitBlock cf={refused.cannot_fit} /> : null}
               {engine === 'v2' && !multi ? (
                 <button
                   type="button"
@@ -971,6 +1022,9 @@ export function BriefWizard({
                       </span>
                       <span className={styles.caption}>{ENGINE_LABEL}</span>
                     </button>
+                    {isV2(variant) && variant.scene.site ? (
+                      <p className={styles.openSpaceNote}>{coverageLine(variant.scene)}</p>
+                    ) : null}
                     {isV2(variant) ? (
                       <VariantScore variant={variant} vastuAsked={brief.vastu} />
                     ) : null}
