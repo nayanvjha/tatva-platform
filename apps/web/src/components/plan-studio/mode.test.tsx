@@ -68,7 +68,12 @@ function openStudio(simpleAvailable: boolean) {
   document.body.appendChild(host);
   root = createRoot(host);
   act(() => root!.render(<PlanStudioApp simpleAvailable={simpleAvailable} />));
-  const open = [...host.querySelectorAll('button')].find((b) => nameOf(b) === 'Open');
+  // BF-012: the Simple home lists saved designs under "Continue my design"; "Open Modes".
+  const more = [...host.querySelectorAll('button')].find((b) => nameOf(b) === 'Continue my design');
+  if (more) act(() => more.click());
+  const open = [...host.querySelectorAll('button')].find(
+    (b) => nameOf(b) === 'Open' || nameOf(b) === 'Open Modes',
+  );
   expect(open).toBeTruthy();
   act(() => open!.click());
   flushFrames();
