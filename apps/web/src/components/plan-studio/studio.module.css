@@ -1833,7 +1833,7 @@
 .openSpaceNote {
   margin: 0;
   color: var(--tv-text-secondary);
-  font-size: max(12px, var(--tv-type-small-size));
+  font-size: var(--tv-type-small-size);
 }
 
 /* DS-021: per-floor thumbnails on a layout card, labelled by floor name. */
