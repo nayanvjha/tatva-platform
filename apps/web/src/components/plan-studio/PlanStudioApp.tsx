@@ -173,6 +173,13 @@ export default function PlanStudioApp({
     </Modal>
   );
 
+  // BF-021: the conversation offers "Upload a plan I have" while the plot is not known.
+  const uploadModal = (
+    <Modal open={start === 'upload'} onClose={() => setStart(null)} title="Upload a floor plan">
+      <UploadStart onDone={(scene, url) => open(scene, url)} />
+    </Modal>
+  );
+
   if (screen.kind === 'conversation') {
     return (
       <div className={`${styles.app} ${styles.homeApp}`}>
@@ -185,6 +192,7 @@ export default function PlanStudioApp({
             setDraftExists(hasDraft());
             setScreen({ kind: 'home' });
           }}
+          onUpload={() => setStart('upload')}
           onConfirm={(draft) =>
             new Promise<ConfirmOutcome>((settle) => {
               confirmRef.current = { draft, settle };
@@ -198,6 +206,7 @@ export default function PlanStudioApp({
           }
         />
         {generateModal}
+        {uploadModal}
       </div>
     );
   }
@@ -254,9 +263,7 @@ export default function PlanStudioApp({
         ) : null}
       </Modal>
       {generateModal}
-      <Modal open={start === 'upload'} onClose={() => setStart(null)} title="Upload a floor plan">
-        <UploadStart onDone={(scene, url) => open(scene, url)} />
-      </Modal>
+      {uploadModal}
       <Modal open={start === 'blank'} onClose={() => setStart(null)} title="Draw from scratch">
         <BlankStart onDone={(scene) => open(scene)} />
       </Modal>

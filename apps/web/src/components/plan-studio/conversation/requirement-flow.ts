@@ -113,7 +113,7 @@ function assume(
   values: Partial<HomeRequirements>,
 ): HomeRequirements {
   const next = { ...req, ...values, sources: { ...req.sources, [field]: ASSUMED } };
-  return HomeRequirements.safeParse(next).success ? (next as HomeRequirements) : req;
+  return HomeRequirements.safeParse(next).success ? (next) : req;
 }
 
 const MAX_BATHROOMS = 4;

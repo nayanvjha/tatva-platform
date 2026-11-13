@@ -2,21 +2,42 @@
 
 import {
   type HomeRequirements,
+  type InterpretResult,
+  PLAN_CONVERSATION_MAX_TURNS,
   PLAN_CONVERSATION_TEXT_MAX,
   type PlanConversationTurn,
+  type RequirementField,
 } from '@tatva/contracts';
-import { applyRequirementPatch } from '@tatva/design';
+import { applyRequirementPatch, PLANNED_QUESTION_TEXT, type PlannedQuestion } from '@tatva/design';
 import { CircleAlert, MessageCircle, X } from 'lucide-react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createAnnouncer } from '../a11y/announce';
 import { LiveRegions } from '../a11y/LiveRegions';
 import type { PlanMode } from '../prefs';
 import { Composer } from './Composer';
-import { CONV_COPY as C } from './copy';
+import { CONV_COPY as C, fill } from './copy';
 import styles from './conversation.module.css';
-import { type ConversationContext, type Interpret, replyText } from './interpret';
+import {
+  type ConversationContext,
+  type Interpret,
+  patchFills,
+  readPending,
+  replyText,
+} from './interpret';
 import { MessageList } from './MessageList';
+import { QuestionCard } from './QuestionCard';
+import {
+  applyNotSure,
+  emptyFlow,
+  flowState,
+  isGiven,
+  mergePending,
+  nextStep,
+  type RequirementFlowDraft,
+  withDefaults,
+} from './requirement-flow';
 import { initialTurnState, type TurnEvent, turnReducer, type TurnState } from './turn-machine';
+import { cardAnnouncement, linesToText, understandingLines, valueWords } from './understanding';
 
 export type ConversationLayout = 'panel' | 'drawer' | 'sheet';
 export type SheetHeight = 'peek' | 'half' | 'full';
@@ -76,6 +97,10 @@ export function Conversation({
   onConfirm,
   initialState,
   initialSheet = 'half',
+  flow: flowProp,
+  onFlow,
+  onUpload,
+  confirmGenerates = false,
 }: {
   turns: readonly PlanConversationTurn[];
   onTurns: (turns: PlanConversationTurn[]) => void;
@@ -92,6 +117,16 @@ export function Conversation({
   /** Tests only: start in a given machine state. */
   initialState?: TurnState;
   initialSheet?: SheetHeight;
+  /** BF-021: the requirement flow, kept by the caller with the draft (own state when absent). */
+  flow?: RequirementFlowDraft;
+  onFlow?: (next: RequirementFlowDraft) => void;
+  /** BF-021: "Upload a plan I have" when the plot is not known. */
+  onUpload?: () => void;
+  /**
+   * BF-021 (D-BF-0211): false until BF-032, so the confirm step shows the card and the interim
+   * line instead of "Looks right, make my designs".
+   */
+  confirmGenerates?: boolean;
 }) {
   const [machine, setMachine] = useState<TurnState>(() => initialState ?? initialTurnState());
   const machineRef = useRef(machine);
@@ -104,13 +139,25 @@ export function Conversation({
   const fieldRef = useRef<HTMLTextAreaElement>(null);
   const firstOptionRef = useRef<HTMLButtonElement>(null);
   const regionRef = useRef<HTMLElement>(null);
+  const [ownFlow, setOwnFlow] = useState<RequirementFlowDraft>(emptyFlow);
+  const flow = flowProp ?? ownFlow;
+  // BF-021: the card waiting for an answer may show an error; "Type the size later" hides the
+  // blocked buttons until the next step.
+  const [cardError, setCardError] = useState<{ field: RequirementField; text: string } | null>(
+    null,
+  );
+  const [typeLater, setTypeLater] = useState(false);
   const turnsRef = useRef(turns);
   const contextRef = useRef(context);
+  const flowRef = useRef(flow);
   useLayoutEffect(() => {
     turnsRef.current = turns;
     contextRef.current = context;
+    flowRef.current = flow;
   });
   const focusOption = useRef(false);
+  const focusQuestion = useRef(false);
+  const questionRef = useRef<HTMLParagraphElement>(null);
 
   useEffect(() => () => announcer.dispose(), [announcer]);
 
@@ -119,6 +166,91 @@ export function Conversation({
     machineRef.current = next;
     setMachine(next);
     return next;
+  };
+
+  /** Saves turns, requirements and flow together, so later steps in the same tick build on them. */
+  const commit = (next: {
+    turns?: PlanConversationTurn[];
+    requirements?: HomeRequirements;
+    flow?: RequirementFlowDraft;
+  }) => {
+    if (next.turns) {
+      const t = next.turns.slice(-PLAN_CONVERSATION_MAX_TURNS);
+      turnsRef.current = t;
+      onTurns(t);
+    }
+    if (next.requirements) {
+      contextRef.current = { ...contextRef.current, requirements: next.requirements };
+      onRequirements?.(next.requirements);
+    }
+    if (next.flow) {
+      flowRef.current = next.flow;
+      if (onFlow) onFlow(next.flow);
+      else setOwnFlow(next.flow);
+    }
+  };
+
+  const tatvaTurn = (text: string, result: InterpretResult): PlanConversationTurn => ({
+    id: turnId(),
+    at: new Date().toISOString(),
+    from: 'tatva',
+    text: text.slice(0, PLAN_CONVERSATION_TEXT_MAX),
+    result,
+  });
+
+  /** A plain Tatva message on the rule path (it carries the honesty label like every reply). */
+  const sayTurn = (text: string) =>
+    tatvaTurn(text, { kind: 'answer', reader: 'rule', text, sources: [] });
+
+  const questionTurn = (q: PlannedQuestion) =>
+    tatvaTurn(q.text, {
+      kind: 'question',
+      reader: 'rule',
+      question: q.text,
+      slot: q.field,
+      options: q.options.map((o) => ({ id: o.id, label: o.label, patch: o.patch })),
+    });
+
+  /**
+   * BF-021 (D-BF-0210): after every step, ask the flow what comes next. An open question that is
+   * still unanswered stays open; otherwise the next question is asked (the machine's `ask`),
+   * or Tatva says it has what it needs, or the flow waits for the plot.
+   */
+  const advance = (
+    req: HomeRequirements,
+    flowIn: RequirementFlowDraft,
+    turnsIn: readonly PlanConversationTurn[],
+  ) => {
+    let f = flowIn;
+    const t = [...turnsIn];
+    let say: string | null = null;
+    if (f.open) {
+      dispatch({ type: 'ask' });
+    } else {
+      const step = nextStep(flowState(req, f));
+      if (step.kind === 'question') {
+        const q = step.question;
+        f = {
+          ...f,
+          asked: [...f.asked.filter((x) => x !== q.field), q.field],
+          questionsAsked: f.questionsAsked + 1,
+          open: q.field,
+          readySaid: false,
+        };
+        t.push(questionTurn(q));
+        dispatch({ type: 'ask' });
+        focusQuestion.current = true;
+        if (layout === 'sheet') setSheet((h) => (h === 'peek' ? 'half' : h));
+        say = q.text;
+      } else if ((step.kind === 'ready' || step.kind === 'cap_reached') && !f.readySaid) {
+        f = { ...f, readySaid: true };
+        t.push(sayTurn(C['flow.ready']));
+        say = C['flow.ready'];
+      }
+    }
+    setTypeLater(false);
+    commit({ turns: t, requirements: req, flow: f });
+    if (say) announcer.say(say);
   };
 
   const read = (words: string, seq: number) => {
@@ -137,15 +269,35 @@ export function Conversation({
         // A late answer after cancel or a newer sentence is ignored.
         if (now.seq !== seq || now.status !== 'reading') return;
         const at = new Date().toISOString();
-        const reply = replyText(result, words, before);
-        onTurns([
-          ...turnsRef.current,
-          { id: turnId(), at, from: 'person', text: words },
-          { id: turnId(), at, from: 'tatva', text: reply, result },
-        ]);
-        if (result.kind === 'requirements' && onRequirements)
-          onRequirements(applyRequirementPatch(before, result.patch, 'said').requirements);
+        const person: PlanConversationTurn = { id: turnId(), at, from: 'person', text: words };
         setPending(null);
+        if (result.kind === 'requirements') {
+          // BF-021: the words are a patch; fields they fill are "You said", asked questions are
+          // not repeated, and the open question closes if its field was filled.
+          const req = withDefaults(
+            applyRequirementPatch(before, result.patch, 'said').requirements,
+          );
+          let f: RequirementFlowDraft = { ...flowRef.current, confirmed: false };
+          f = {
+            ...f,
+            pending: mergePending(
+              f.pending,
+              result.reader === 'rule' ? readPending(words, before) : [],
+              req,
+            ),
+          };
+          if (f.open && isGiven(req, f.open)) {
+            f = { ...f, open: null };
+            setCardError(null);
+          }
+          const lines = understandingLines(req, f.pending);
+          dispatch({ type: 'result', kind: result.kind, seq });
+          announcer.say(cardAnnouncement(lines));
+          advance(req, f, [...turnsRef.current, person, tatvaTurn(linesToText(lines), result)]);
+          return;
+        }
+        const reply = replyText(result, words, before);
+        commit({ turns: [...turnsRef.current, person, tatvaTurn(reply, result)] });
         focusOption.current = result.kind === 'question' && (result.options?.length ?? 0) > 0;
         dispatch({ type: 'result', kind: result.kind, seq });
         announcer.say(reply);
@@ -160,6 +312,171 @@ export function Conversation({
         announcer.say(C['conv.read_error'], { assertive: true });
       },
     );
+  };
+
+  /** The open question's turn, so an answer can find its options. */
+  const openQuestion = () => {
+    const field = flowRef.current.open;
+    if (!field) return null;
+    const t = turnsRef.current.findLast(
+      (x) => x.result?.kind === 'question' && x.result.slot === field,
+    );
+    return t?.result?.kind === 'question' ? { field, result: t.result } : null;
+  };
+
+  /** Starts an answer in the machine: an answer is read like a sentence (send, then result). */
+  const startAnswer = (): number => {
+    if (machineRef.current.status === 'error') dispatch({ type: 'cancel' });
+    return dispatch({ type: 'send' }).seq;
+  };
+
+  /** An option was chosen: its patch is applied as "answered", the label being the quote. */
+  const choose = (optionId: string) => {
+    const q = openQuestion();
+    const option = q?.result.options?.find((o) => o.id === optionId);
+    if (!q || !option?.patch) return;
+    const seq = startAnswer();
+    const before = contextRef.current.requirements;
+    const applied = applyRequirementPatch(before, option.patch, 'answered');
+    if (applied.dropped.length > 0 || !isGiven(applied.requirements, q.field)) {
+      // Section 14: requirements stay unchanged and the card stays open.
+      setCardError({ field: q.field, text: C['question.option_error'] });
+      dispatch({ type: 'result', kind: 'question', seq });
+      announcer.say(C['question.option_error'], { assertive: true });
+      return;
+    }
+    setCardError(null);
+    const req = withDefaults(applied.requirements);
+    const f = {
+      ...flowRef.current,
+      open: null,
+      confirmed: false,
+      pending: flowRef.current.pending.filter((x) => x !== q.field),
+    };
+    dispatch({ type: 'result', kind: 'requirements', seq });
+    advance(req, f, turnsRef.current);
+  };
+
+  /** "I'm not sure": the plot blocks; other fields take their default, marked "Tatva assumed". */
+  const notSure = () => {
+    const q = openQuestion();
+    if (!q) return;
+    const seq = startAnswer();
+    setCardError(null);
+    const f: RequirementFlowDraft = {
+      ...flowRef.current,
+      open: null,
+      confirmed: false,
+      notSure: [...flowRef.current.notSure.filter((x) => x !== q.field), q.field],
+    };
+    dispatch({ type: 'result', kind: 'requirements', seq });
+    if (q.field === 'plot') {
+      const words = PLANNED_QUESTION_TEXT.plotNotSure;
+      commit({ turns: [...turnsRef.current, sayTurn(words)], flow: f });
+      setTypeLater(false);
+      announcer.say(words);
+      return;
+    }
+    const req = withDefaults(applyNotSure(contextRef.current.requirements, q.field));
+    advance(req, f, turnsRef.current);
+  };
+
+  /** "Type my answer": the words go through the same reader and must fill the asked field. */
+  const typeAnswer = (words: string) => {
+    const q = openQuestion();
+    if (!q) return;
+    const seq = startAnswer();
+    if (machineRef.current.status !== 'reading') return;
+    const before = contextRef.current.requirements;
+    const typed = words.slice(0, PLAN_CONVERSATION_TEXT_MAX);
+    setCardError(null);
+    let p: Promise<Awaited<ReturnType<Interpret>>>;
+    try {
+      p = interpret(typed, contextRef.current);
+    } catch (err) {
+      p = Promise.reject(err instanceof Error ? err : new Error(String(err)));
+    }
+    p.then(
+      (result) => {
+        const now = machineRef.current;
+        if (now.seq !== seq || now.status !== 'reading') return;
+        const applied =
+          result.kind === 'requirements' && patchFills(result.patch, q.field)
+            ? applyRequirementPatch(before, result.patch, 'answered')
+            : null;
+        if (!applied || !isGiven(applied.requirements, q.field)) {
+          setCardError({ field: q.field, text: C['question.type_error'] });
+          dispatch({ type: 'result', kind: 'question', seq });
+          announcer.say(C['question.type_error'], { assertive: true });
+          return;
+        }
+        const req = withDefaults(applied.requirements);
+        const f = {
+          ...flowRef.current,
+          open: null,
+          confirmed: false,
+          pending: mergePending(
+            flowRef.current.pending.filter((x) => x !== q.field),
+            result.reader === 'rule' ? readPending(typed, before) : [],
+            req,
+          ),
+        };
+        dispatch({ type: 'result', kind: 'requirements', seq });
+        advance(req, f, turnsRef.current);
+      },
+      () => {
+        const now = machineRef.current;
+        if (now.seq !== seq || now.status !== 'reading') return;
+        // Section 14: BF-020's error state; the question stays open.
+        setFailedText(typed);
+        dispatch({ type: 'fail', seq });
+        announcer.say(C['conv.read_error'], { assertive: true });
+      },
+    );
+  };
+
+  /** "Make my designs": the confirm step with the full understanding card (D-BF-0211). */
+  const makeDesigns = () => {
+    const req = contextRef.current.requirements;
+    const lines = understandingLines(req, flowRef.current.pending);
+    const t = [
+      ...turnsRef.current,
+      tatvaTurn(linesToText(lines), {
+        kind: 'requirements',
+        reader: 'rule',
+        patch: { quotes: [] },
+        quotes: [],
+      }),
+    ];
+    if (!confirmGenerates) t.push(sayTurn(C['flow.confirm_interim']));
+    commit({ turns: t, flow: { ...flowRef.current, confirmed: true } });
+    // The machine is at `confirming` after the last answer. After a reload it starts at rest, so
+    // the confirm step is reached the same way an answer reaches it (send, then the result).
+    if (machineRef.current.status !== 'confirming') {
+      const s = dispatch({ type: 'send' });
+      if (s.status === 'reading') dispatch({ type: 'result', kind: 'requirements', seq: s.seq });
+    }
+    announcer.say(
+      confirmGenerates
+        ? cardAnnouncement(lines)
+        : `${cardAnnouncement(lines)} ${C['flow.confirm_interim']}`,
+    );
+  };
+
+  /** The read-only line of an answered question card. */
+  const answerLine = (field: RequirementField): string | null => {
+    const req = contextRef.current.requirements;
+    const src = req.sources[field];
+    if (src && (src.kind === 'said' || src.kind === 'answered'))
+      return fill(C['question.your_answer'], { answer: src.quote });
+    if (flow.notSure.includes(field)) {
+      if (field === 'facing') return C['question.facing.not_sure_reply'];
+      const value = src?.kind === 'assumed' ? valueWords(req, field) : null;
+      return value
+        ? fill(C['question.assumed_line'], { value })
+        : fill(C['question.your_answer'], { answer: C['question.not_sure'] });
+    }
+    return null;
   };
 
   const send = (raw: string) => {
@@ -229,9 +546,13 @@ export function Conversation({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Focus moves to the first option when a question arrives.
+  // Focus moves to the first option when a question arrives; for a requirement question (BF-021)
+  // it moves to the question text, so the question is read first.
   useEffect(() => {
-    if (focusOption.current && machine.status === 'asking') {
+    if (focusQuestion.current && machine.status === 'asking') {
+      focusQuestion.current = false;
+      questionRef.current?.focus();
+    } else if (focusOption.current && machine.status === 'asking') {
       focusOption.current = false;
       firstOptionRef.current?.focus();
     }
@@ -258,6 +579,19 @@ export function Conversation({
 
   const status = machine.status;
   const busy = status === 'reading' || status === 'generating';
+  // BF-021: what the flow offers below the messages when no question is open.
+  const step = flow.open ? null : nextStep(flowState(context.requirements, flow));
+  const hasCard = turns.some((t) => t.result?.kind === 'requirements');
+  const offerMake =
+    hasCard &&
+    !flow.confirmed &&
+    !busy &&
+    status !== 'error' &&
+    (step?.kind === 'ready' || step?.kind === 'cap_reached');
+  const offerBlocked = hasCard && !busy && step?.kind === 'blocked' && !typeLater;
+  const lastQuestionAt = turns.findLastIndex(
+    (t) => t.result?.kind === 'question' && t.result.slot !== undefined,
+  );
 
   const more = () => setSheet((h) => (h === 'peek' ? 'half' : 'full'));
   const less = () => setSheet((h) => (h === 'full' ? 'half' : 'peek'));
@@ -370,6 +704,25 @@ export function Conversation({
         firstOptionRef={firstOptionRef}
         disabled={busy}
         scrollKey={`${layout}-${sheet}-${status}`}
+        renderQuestion={(t, i) => {
+          const r = t.result;
+          if (r?.kind !== 'question' || !r.slot) return null;
+          const open = i === lastQuestionAt && flow.open === r.slot;
+          return (
+            <QuestionCard
+              question={r.question}
+              options={r.options ?? []}
+              open={open}
+              answer={open ? null : answerLine(r.slot)}
+              error={open && cardError?.field === r.slot ? cardError.text : null}
+              disabled={busy}
+              questionRef={open ? questionRef : undefined}
+              onChoose={choose}
+              onNotSure={notSure}
+              onType={typeAnswer}
+            />
+          );
+        }}
       />
       {status === 'reading' || status === 'generating' ? (
         <div className={styles.status} role="status">
@@ -379,7 +732,37 @@ export function Conversation({
           </button>
         </div>
       ) : null}
-      {status === 'confirming' && onConfirm ? (
+      {offerMake ? (
+        <div className={styles.status}>
+          <button
+            type="button"
+            className={`${styles.btn} ${styles.btnPrimary}`}
+            onClick={makeDesigns}
+          >
+            {C['flow.make']}
+          </button>
+        </div>
+      ) : null}
+      {offerBlocked ? (
+        <div className={`${styles.status} ${styles.row}`}>
+          {onUpload ? (
+            <button type="button" className={styles.btn} onClick={onUpload}>
+              {C['flow.upload']}
+            </button>
+          ) : null}
+          <button
+            type="button"
+            className={`${styles.btn} ${styles.btnGhost}`}
+            onClick={() => {
+              setTypeLater(true);
+              fieldRef.current?.focus();
+            }}
+          >
+            {C['flow.type_later']}
+          </button>
+        </div>
+      ) : null}
+      {status === 'confirming' && onConfirm && confirmGenerates && flow.confirmed ? (
         <div className={styles.status}>
           <button type="button" className={styles.btn} onClick={confirm}>
             {C['understanding.go']}
