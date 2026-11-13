@@ -2,6 +2,7 @@ import {
   type HomeRequirements,
   InterpretResult,
   type RequirementField,
+  type RequirementPatch,
   type RequirementQuote,
   type RequirementValueKey,
 } from '@tatva/contracts';
@@ -9,11 +10,15 @@ import { emptyRequirements, readRequirementsByGrammar } from '@tatva/design';
 import { CONV_COPY, CONV_SUGGESTIONS } from './copy';
 
 /**
- * BF-020 (D-BF-0203, REVIEW): the interim interpreter, until BF-021 adds the question flow and
- * BF-110 wires a model behind the same interface. It runs in the browser only and makes no
- * network call. It uses BF-031's `readRequirementsByGrammar` (merged) and returns a
- * `requirements` result with `reader: 'rule'`, or `not_understood` with the home examples as
- * suggestions when nothing was read.
+ * BF-021 (D-BF-0213, REVIEW): the rule-based interpreter of the beginner conversation, for first
+ * sentences, later sentences and typed answers alike. It runs in the browser only and makes no
+ * network call (BF-110 later puts a model behind the same `Interpret` interface). It calls BF-031's
+ * `readRequirementsByGrammar(text, context.requirements)`, which builds requirements with
+ * `unquoted: 'unknown'`: a plot the person did not give stays unknown, so the plot question fires;
+ * nothing is ever assumed here. It returns a `requirements` result with a `RequirementPatch` (only
+ * fields read from these words, each with its quote, so `mergeBriefDraft`'s quote gate and
+ * `applyRequirementPatch` both hold) and `reader: 'rule'`, or `not_understood` with the three
+ * home examples from `copy.md` as suggestions when nothing was read.
  */
 export interface ConversationContext {
   /** What is known so far (empty requirements before the first sentence). */
@@ -94,8 +99,8 @@ export function ruleInterpretNow(text: string, context: ConversationContext): In
 
 /**
  * The words of Tatva's reply for a result (the turn's `text`; the label is added on screen).
- * For `requirements` this is the plain list of everything understood so far (BF-021 replaces it
- * with the understanding card).
+ * For `requirements` from another caller this is the plain list read from the words; the
+ * conversation itself writes the understanding card's lines instead (BF-021).
  */
 export function replyText(
   result: InterpretResult,
@@ -124,3 +129,21 @@ export function replyText(
 }
 
 export const startRequirements = (): HomeRequirements => emptyRequirements();
+
+/**
+ * The fields the words named without a value (a bare "parking", BF-031 D-BF-0312), so the flow can
+ * ask about them. Rule path only; a model reader (BF-110) reports none.
+ */
+export function readPending(text: string, before: HomeRequirements): RequirementField[] {
+  try {
+    return readRequirementsByGrammar(text, before).pending;
+  } catch {
+    return [];
+  }
+}
+
+/** True when a patch carries a value for the asked field (a typed answer must fill it). */
+export function patchFills(patch: RequirementPatch, field: RequirementField): boolean {
+  const keys = (Object.keys(FIELD_OF) as RequirementValueKey[]).filter((k) => FIELD_OF[k] === field);
+  return keys.some((k) => patch[k] !== undefined && patch[k] !== null);
+}
