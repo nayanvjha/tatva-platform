@@ -340,6 +340,20 @@ With `PLAN_STUDIO_SIMPLE=on`, `/studio/plan` opens on `PS/HomeAsk.tsx`, "What wo
 
 Tests: `PS/home-ask.test.tsx`, `PS/examples.test.ts`, `apps/web/src/app/site/studio/plan/examples/page.test.tsx`, `apps/web/e2e/plan-home.spec.ts` (projects `plan-home` and `plan-home-phone`, with `PLAN_STUDIO_E2E=on PLAN_STUDIO_SIMPLE_E2E=on`). Decisions D-BF-0120 to D-BF-0125.
 
+## 2.7q Vastu engine v2 (BF-191)
+
+`packages/design/src/plan/vastu/` (types, words, north, zones, rules, evaluate). Pure: no clock, no randomness.
+
+- **Rules are data** in the `VastuRule` shape of spec `10` section 3. `rules/default.ts` holds the three active preferences under their BF-190 ids (VR-ROOM-05 kitchen south-east, VR-ROOM-02 master bedroom south-west, VR-ROOM-07 pooja north-east) with `LEGACY_VASTU_IDS` from PL-VASTU-01 to 03; they keep the zone each preference always used. `rules/candidate.ts` holds the 45 BF-190 candidates (42 verified) unchanged, all inactive.
+- **Activation** (`activeVastuRules`): nothing for mode `off` or `unknown`; only the three defaults while `VASTU_RULE_SETS.default.decided_source` is null (SD-13 open); never a rule with `verified: false`; narrowed by `vastu_preferences` (old and new ids). `proposedVastuRules()` lists the other 42 for Advanced as "Proposed, not yet in use".
+- **North** (`resolveNorth`): a stored north wins over the facing; then a `user` or `drawing` north from the requirements; then north from the facing (`from_facing`, `assumed: true`, never stored); else null and every directional rule is Not evaluated. Spec names map onto the contract: `site_plan` is `drawing`, `same_as_facing_assumed` is `from_facing`. `set_north` no longer clears a facing the person stated (D-BF-1913).
+- **Zones** (`zoneGrid`, method `grid3x3`): the area (buildable polygon, else site plot, else plot rectangle or outline, else the box of the nodes) is turned into a north-up frame by the bearing, its box split in thirds each way: `nw n ne / w centre e / sw s se`. A room's zone is the zone of its area centroid; `zoneShares` gives the share in each zone (outer cells run on, so shares sum to 1).
+- **Statuses** per rule: Matches (centroid in an accepted zone), Partly matches (centroid outside, at least one third of the area inside; Tatva assumption), Does not match, Not applicable (a condition is false), Not evaluated (no direction, element missing, room not closed, no area, a condition the plan cannot answer, or a check type not modelled yet: fixtures, furniture, the open centre, windows). The main door is read from the site's entrance edge.
+- **Plan label**: Matches selected preferences, Mostly aligned (at least 0.6 of the priority weight), Needs attention, Not evaluated; Alternative suggested is set by BF-192 and BF-194 through `alternative_suggested`.
+- **Switch**: `validatePlan(plan, analysis, { vastuEngine })` reads v2 only when asked; v1 (four quadrants from `facing`, PL-VASTU ids) is the default everywhere until BF-180, then the flag is removed one release later. Generator v2's `vastuScore` stays on v1 until BF-192.
+- **Words**: every Vastu string passes `vastuWordingOk`, which now also bans "100%", "compliant", "guaranteed", "dosh" and "bad luck" (multi-word entries and "%" handled). `VASTU_NO_DIRECTION_TEXT` is the one no-direction string for BF-191 to BF-194.
+- **Tool**: `set_north` (bearing, `user` or `drawing`, quote) is in the closed tool list; the quote must name north and state the degrees or the side of the drawing. A site-verified north stays a trust field. The rule-based reader reads "north is 30 degrees" and "north is to the left of the drawing".
+
 ## 2.8 Switches
 
 | Switch | Where | Default |
@@ -349,6 +363,7 @@ Tests: `PS/home-ask.test.tsx`, `PS/examples.test.ts`, `apps/web/src/app/site/stu
 | `features.plan_generator_v2` setting | `PlansService.generate` (engine when none is asked for); seed 033 | off (v1) |
 | `features.plan_sheets` setting | `PlanExportsService` (sheets routes) and the J-39 sweep age; seed 036 | off |
 | `PLAN_GENERATOR_V2=on` environment variable | `apps/web/src/app/site/studio/plan/page.tsx` (the wizard's default engine; mirrors the setting, the web has no member sign-in) | off (v1) |
+| `PLAN_VASTU_ENGINE=v2` environment variable | `apps/web/src/app/site/studio/plan/page.tsx` (`planVastuEngine`; the editor's checks read the Vastu engine v2, BF-191) | v1 (today's four-quadrant findings) |
 | `PLAN_STUDIO_SIMPLE=on` environment variable | `apps/web/src/app/site/studio/plan/page.tsx` (offers Simple and Advanced editing, BF-011; the mode itself is a device setting); with it on, the home is "What would you like to build?" (BF-012), and with `PLAN_STUDIO=on` too, `apps/web/src/app/site/studio/plan/examples/page.tsx` shows the example homes | off (PS-1 editor and home) |
 
 ## 2.9 Route map
