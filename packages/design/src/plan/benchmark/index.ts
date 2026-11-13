@@ -29,6 +29,8 @@ export * from './fixtures';
 export * from './multifloor';
 export * from './site-baseline';
 export * from './site-limits';
+export * from './regression';
+export * from './regression-expect';
 
 /**
  * The plan generator benchmark (DS-019 sub-task 15): runs v1 (where it can run: no site, or a
