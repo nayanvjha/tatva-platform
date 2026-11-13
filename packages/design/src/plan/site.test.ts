@@ -297,6 +297,31 @@ describe('facing is never guessed', () => {
     expect(facingForNorth(12)).toBeNull();
   });
 
+  it('set_north keeps a facing the person stated (BF-191, D-BF-1913, changes D-DS-145)', () => {
+    // Before BF-191 a north off a quarter turn cleared the facing and a quarter turn rewrote it.
+    // North and facing are now kept apart: a stored north wins for Vastu zones, and PL-NORTH-01
+    // says when the two disagree.
+    const stated = applyPlanCommand(base, { type: 'set_facing', facing: 'east' });
+    const turned = applyPlanCommand(stated, {
+      type: 'set_north',
+      north: { bearing_deg: 30, source: 'user', note: null },
+    });
+    expect(turned.facing).toBe('east');
+    expect(turned.north?.bearing_deg).toBe(30);
+    const quarter = applyPlanCommand(stated, {
+      type: 'set_north',
+      north: { bearing_deg: 0, source: 'user', note: null },
+    });
+    expect(quarter.facing).toBe('east');
+    expect(applyPlanCommand(turned, { type: 'set_north', north: null }).facing).toBe('east');
+    expect(() =>
+      applyPlanCommand(stated, {
+        type: 'set_north',
+        north: { bearing_deg: 360, source: 'user', note: null },
+      }),
+    ).toThrow('North must be 0 to 359 degrees.');
+  });
+
   it('site commands are one step each and do not mark the plan edited', () => {
     const plan = applyPlanCommands(base, [
       { type: 'set_road_edge', edge_index: 0, road_width_mm: 9_000, source: 'user' },
