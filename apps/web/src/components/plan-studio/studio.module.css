@@ -2163,3 +2163,226 @@
     display: none;
   }
 }
+
+/* ---------- BF-012: Simple home, "What would you like to build?" ---------- */
+/* One centred column; the ask box first. One bronze button (Start my design). */
+.askInner {
+  max-width: var(--tv-layout-reading-max);
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-space-32);
+}
+
+.askHead {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-space-12);
+}
+
+.askTitle {
+  margin: 0;
+  font-family: var(--tv-font-family-display);
+  font-size: var(--tv-type-title-1-size);
+  line-height: var(--tv-type-title-1-line);
+  font-weight: var(--tv-font-weight-regular);
+}
+
+.askTitle:focus {
+  outline: none;
+}
+
+.askTitle:focus-visible {
+  outline: var(--tv-border-width-focus) solid var(--tv-focus-ring);
+  outline-offset: var(--tv-space-4);
+}
+
+.askBox,
+.askGroup {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-space-8);
+}
+
+.askLabel {
+  margin: 0;
+  font-weight: var(--tv-font-weight-medium);
+}
+
+.askHint {
+  margin: 0;
+  color: var(--tv-text-secondary);
+  font-size: var(--tv-type-small-size);
+}
+
+/* At least four lines tall; body size so phones do not zoom on focus. */
+.askField {
+  width: 100%;
+  min-height: 8rem;
+  padding: var(--tv-space-12);
+  border: var(--tv-border-width-hairline) solid var(--tv-border-control);
+  border-radius: var(--tv-radius-field);
+  background: var(--tv-surface-card);
+  color: var(--tv-text-primary);
+  font: inherit;
+  font-size: var(--tv-type-body-size);
+  line-height: var(--tv-type-body-line);
+  resize: vertical;
+}
+
+.askField:focus {
+  outline: var(--tv-border-width-focus) solid var(--tv-focus-ring);
+  outline-offset: 0;
+}
+
+.askAlert:empty {
+  display: none;
+}
+
+.askError {
+  display: flex;
+  align-items: center;
+  gap: var(--tv-space-8);
+  margin: 0;
+  color: var(--tv-status-danger-text);
+}
+
+.askSubmit {
+  align-self: flex-end;
+  min-height: var(--tv-target-min);
+  padding: 0 var(--tv-space-16);
+  font-size: var(--tv-type-body-size);
+}
+
+.askChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--tv-space-8);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.askChip {
+  min-height: var(--tv-target-min);
+  padding: var(--tv-space-8) var(--tv-space-12);
+  border: var(--tv-border-width-hairline) solid var(--tv-border-control);
+  border-radius: var(--tv-radius-ctl);
+  background: var(--tv-surface-card);
+  color: var(--tv-text-primary);
+  font: inherit;
+  font-size: var(--tv-type-small-size);
+  text-align: left;
+  cursor: pointer;
+}
+
+.askChip:hover {
+  background: var(--tv-action-secondary-bg-hover);
+}
+
+.askChip:focus-visible {
+  outline: var(--tv-border-width-focus) solid var(--tv-focus-ring);
+  outline-offset: var(--tv-border-width-focus);
+}
+
+.askActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--tv-space-8);
+}
+
+.askAction {
+  min-height: var(--tv-target-min);
+  min-width: var(--tv-target-min);
+  padding: 0 var(--tv-space-12);
+  font-size: var(--tv-type-body-size);
+  text-decoration: none;
+}
+
+.askOther {
+  margin: 0;
+}
+
+.askOther .askAction {
+  padding: 0;
+  text-decoration: underline;
+}
+
+.askSave {
+  display: flex;
+  align-items: center;
+  gap: var(--tv-space-8);
+  margin: 0;
+  color: var(--tv-text-secondary);
+  font-size: var(--tv-type-small-size);
+}
+
+.askPlans {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.askPlan {
+  display: flex;
+  align-items: center;
+  gap: var(--tv-space-12);
+  padding: var(--tv-space-12) 0;
+  border-bottom: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+}
+
+.askThumb {
+  flex: 0 0 5rem;
+  width: 5rem;
+}
+
+.askPlanText {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-space-4);
+  overflow-wrap: anywhere;
+}
+
+/* BF-012: the examples page. */
+.exampleList {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+  gap: var(--tv-space-16);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.exampleCard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-space-8);
+  padding: var(--tv-space-16);
+  border: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+  border-radius: var(--tv-radius-card);
+  background: var(--tv-surface-card);
+}
+
+.exampleCard .askAction {
+  align-self: flex-start;
+}
+
+@media (max-width: 48rem) {
+  .askInner {
+    gap: var(--tv-space-24);
+  }
+
+  .askSubmit,
+  .askActions > .askAction {
+    width: 100%;
+    align-self: stretch;
+  }
+
+  .askActions {
+    flex-direction: column;
+  }
+}
