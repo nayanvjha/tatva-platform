@@ -1,0 +1,33 @@
+/* EC-X-05 Help: one reading column on the public shell's tokens. */
+.page {
+  max-width: 44rem;
+  margin: 0 auto;
+  padding: var(--tv-space-32) var(--tv-space-16) var(--tv-space-48);
+  display: grid;
+  gap: var(--tv-space-32);
+}
+.section,
+.group {
+  display: grid;
+  gap: var(--tv-space-12);
+}
+.lines {
+  display: grid;
+  gap: var(--tv-space-8);
+  padding-left: 1.25em;
+}
+.terms {
+  display: grid;
+  gap: var(--tv-space-12);
+  margin: 0;
+}
+.term dt {
+  font-weight: var(--tv-font-weight-medium);
+}
+.term dd {
+  margin: 0;
+  color: var(--tv-text-secondary);
+}
+.footer {
+  color: var(--tv-text-secondary);
+}
