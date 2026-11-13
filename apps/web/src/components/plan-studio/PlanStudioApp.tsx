@@ -12,6 +12,7 @@ import { FileUp, PenLine, Sparkles, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { BriefWizard, PlanThumb } from './BriefWizard';
 import { Editor } from './Editor';
+import { HOME_COPY, HomeAsk } from './HomeAsk';
 import { download, safeFileName } from './format';
 import { Modal } from './Modal';
 import { type PlanMode, readMode, writeMode } from './prefs';
@@ -38,15 +39,32 @@ type Start = null | 'choose' | 'generate' | 'upload' | 'blank' | 'import';
 /**
  * DS-019: `generatorV2` makes generator v2 the wizard's default (`PLAN_GENERATOR_V2=on`).
  * BF-011: `simpleAvailable` (`PLAN_STUDIO_SIMPLE=on`) offers Simple and Advanced editing.
+ * BF-012: with `simpleAvailable`, home is "What would you like to build?" (`HomeAsk`); the words go
+ * to the brief wizard's Describe step (D-BF-0120). `openPlanId` opens a saved plan straight away
+ * (the examples page's "Start from this example").
  */
 export default function PlanStudioApp({
   generatorV2 = false,
   simpleAvailable = false,
+  openPlanId = null,
 }: {
   generatorV2?: boolean;
   simpleAvailable?: boolean;
+  openPlanId?: string | null;
 }) {
-  const [screen, setScreen] = useState<Screen>({ kind: 'home' });
+  const [screen, setScreen] = useState<Screen>(() => {
+    const scene = simpleAvailable && openPlanId ? loadPlan(openPlanId) : null;
+    if (!scene || !openPlanId) return { kind: 'home' };
+    // The plan id leaves the address once opened, so a reload or "Plans" returns home.
+    try {
+      window.history.replaceState(null, '', window.location.pathname);
+    } catch {
+      // Opening still works without a history API.
+    }
+    return { kind: 'editor', id: openPlanId, scene, underlayUrl: null };
+  });
+  // BF-012 (D-BF-0120): the words from the home ask box, read once by the wizard's Describe step.
+  const [askText, setAskText] = useState<string | null>(null);
   // BF-011 (D-BF-0115): the one place the mode lives. It is read before the first render, so the
   // editor never flashes the other mode, and it is passed down as a prop. With the switch off it
   // is always Advanced (the PS-1 editor) and no mode control renders.
@@ -68,6 +86,7 @@ export default function PlanStudioApp({
     const id = newPlanId();
     savePlan(id, scene);
     setStart(null);
+    setAskText(null);
     setScreen({ kind: 'editor', id, scene, underlayUrl });
   };
 
@@ -88,8 +107,129 @@ export default function PlanStudioApp({
     );
   }
 
+  const closeStart = () => {
+    setStart(null);
+    setAskText(null);
+  };
+
   return (
     <div className={`${styles.app} ${styles.homeApp}`}>
+      {simpleAvailable ? (
+        <HomeAsk
+          plans={plans}
+          canSave={canSave}
+          onAsk={(text) => {
+            setAskText(text);
+            setStart('generate');
+          }}
+          onOpen={(id, scene) => setScreen({ kind: 'editor', id, scene, underlayUrl: null })}
+          onDelete={setConfirmDelete}
+          onUpload={() => setStart('upload')}
+          onOtherWays={() => setStart('choose')}
+        />
+      ) : (
+        <PlanStudioHome
+          plans={plans}
+          canSave={canSave}
+          setStart={setStart}
+          setConfirmDelete={setConfirmDelete}
+          onOpen={(id, scene) => setScreen({ kind: 'editor', id, scene, underlayUrl: null })}
+        />
+      )}
+
+      <Modal open={start === 'choose'} onClose={() => setStart(null)} title="Start a plan">
+        <div className={styles.grid3}>
+          <button type="button" className={styles.card} onClick={() => setStart('generate')}>
+            <Sparkles size={20} aria-hidden="true" />
+            <span className={styles.cardTitle}>Generate</span>
+            <span className={styles.caption}>From a brief</span>
+          </button>
+          <button type="button" className={styles.card} onClick={() => setStart('upload')}>
+            <FileUp size={20} aria-hidden="true" />
+            <span className={styles.cardTitle}>Upload</span>
+            <span className={styles.caption}>PNG, JPG, PDF</span>
+          </button>
+          <button type="button" className={styles.card} onClick={() => setStart('blank')}>
+            <PenLine size={20} aria-hidden="true" />
+            <span className={styles.cardTitle}>Blank</span>
+            <span className={styles.caption}>Draw it yourself</span>
+          </button>
+        </div>
+        {simpleAvailable ? (
+          // BF-012: the Simple home has no file link of its own, so it stays one click away here.
+          <p className={styles.caption}>
+            <button type="button" className={styles.btnGhost} onClick={() => setStart('import')}>
+              {HOME_COPY['home.other.file']}
+            </button>
+          </p>
+        ) : null}
+      </Modal>
+      <Modal open={start === 'generate'} onClose={closeStart} title="New plan" wide>
+        <BriefWizard
+          onCancel={closeStart}
+          onDone={(scene) => open(scene)}
+          defaultEngine={generatorV2 ? 'v2' : 'v1'}
+          initialText={askText ?? undefined}
+        />
+      </Modal>
+      <Modal open={start === 'upload'} onClose={() => setStart(null)} title="Upload a floor plan">
+        <UploadStart onDone={(scene, url) => open(scene, url)} />
+      </Modal>
+      <Modal open={start === 'blank'} onClose={() => setStart(null)} title="Draw from scratch">
+        <BlankStart onDone={(scene) => open(scene)} />
+      </Modal>
+      <Modal
+        open={start === 'import'}
+        onClose={() => setStart(null)}
+        title="Open a Tatva plan file"
+      >
+        <ImportStart onDone={(scene) => open(scene)} />
+      </Modal>
+      <Modal
+        open={confirmDelete !== null}
+        onClose={() => setConfirmDelete(null)}
+        title="Delete this plan?"
+      >
+        <p
+          className={styles.muted}
+        >{`"${confirmDelete?.name}" and its versions will be removed from this device. This cannot be undone.`}</p>
+        <div className={styles.row}>
+          <button type="button" className={styles.btn} onClick={() => setConfirmDelete(null)}>
+            Cancel
+          </button>
+          <button
+            type="button"
+            className={styles.btnPrimary}
+            onClick={() => {
+              if (confirmDelete) deletePlan(confirmDelete.id);
+              setConfirmDelete(null);
+              setPlans(listPlans());
+            }}
+          >
+            Delete
+          </button>
+        </div>
+      </Modal>
+    </div>
+  );
+}
+
+/** PS-1's home screen, unchanged; shown when `PLAN_STUDIO_SIMPLE` is off (BF-012). */
+function PlanStudioHome({
+  plans,
+  canSave,
+  setStart,
+  setConfirmDelete,
+  onOpen,
+}: {
+  plans: StoredPlanMeta[];
+  canSave: boolean;
+  setStart: (s: Start) => void;
+  setConfirmDelete: (p: StoredPlanMeta) => void;
+  onOpen: (id: string, scene: PlanScene) => void;
+}) {
+  return (
+    <>
       <header className={styles.topbar}>
         <span className={styles.brand}>Tatva Plan Studio</span>
         <span className={styles.badge}>Preview</span>
@@ -147,9 +287,7 @@ export default function PlanStudioApp({
                   <button
                     type="button"
                     className={styles.btnGhost}
-                    onClick={() =>
-                      scene && setScreen({ kind: 'editor', id: p.id, scene, underlayUrl: null })
-                    }
+                    onClick={() => scene && onOpen(p.id, scene)}
                     disabled={!scene}
                   >
                     {scene ? <PlanThumb scene={scene} label={p.name} /> : null}
@@ -183,9 +321,7 @@ export default function PlanStudioApp({
                       type="button"
                       className={styles.btn}
                       disabled={!scene}
-                      onClick={() =>
-                        scene && setScreen({ kind: 'editor', id: p.id, scene, underlayUrl: null })
-                      }
+                      onClick={() => scene && onOpen(p.id, scene)}
                     >
                       Open
                     </button>
@@ -209,72 +345,7 @@ export default function PlanStudioApp({
           </p>
         </div>
       </main>
-
-      <Modal open={start === 'choose'} onClose={() => setStart(null)} title="Start a plan">
-        <div className={styles.grid3}>
-          <button type="button" className={styles.card} onClick={() => setStart('generate')}>
-            <Sparkles size={20} aria-hidden="true" />
-            <span className={styles.cardTitle}>Generate</span>
-            <span className={styles.caption}>From a brief</span>
-          </button>
-          <button type="button" className={styles.card} onClick={() => setStart('upload')}>
-            <FileUp size={20} aria-hidden="true" />
-            <span className={styles.cardTitle}>Upload</span>
-            <span className={styles.caption}>PNG, JPG, PDF</span>
-          </button>
-          <button type="button" className={styles.card} onClick={() => setStart('blank')}>
-            <PenLine size={20} aria-hidden="true" />
-            <span className={styles.cardTitle}>Blank</span>
-            <span className={styles.caption}>Draw it yourself</span>
-          </button>
-        </div>
-      </Modal>
-      <Modal open={start === 'generate'} onClose={() => setStart(null)} title="New plan" wide>
-        <BriefWizard
-          onCancel={() => setStart(null)}
-          onDone={(scene) => open(scene)}
-          defaultEngine={generatorV2 ? 'v2' : 'v1'}
-        />
-      </Modal>
-      <Modal open={start === 'upload'} onClose={() => setStart(null)} title="Upload a floor plan">
-        <UploadStart onDone={(scene, url) => open(scene, url)} />
-      </Modal>
-      <Modal open={start === 'blank'} onClose={() => setStart(null)} title="Draw from scratch">
-        <BlankStart onDone={(scene) => open(scene)} />
-      </Modal>
-      <Modal
-        open={start === 'import'}
-        onClose={() => setStart(null)}
-        title="Open a Tatva plan file"
-      >
-        <ImportStart onDone={(scene) => open(scene)} />
-      </Modal>
-      <Modal
-        open={confirmDelete !== null}
-        onClose={() => setConfirmDelete(null)}
-        title="Delete this plan?"
-      >
-        <p
-          className={styles.muted}
-        >{`"${confirmDelete?.name}" and its versions will be removed from this device. This cannot be undone.`}</p>
-        <div className={styles.row}>
-          <button type="button" className={styles.btn} onClick={() => setConfirmDelete(null)}>
-            Cancel
-          </button>
-          <button
-            type="button"
-            className={styles.btnPrimary}
-            onClick={() => {
-              if (confirmDelete) deletePlan(confirmDelete.id);
-              setConfirmDelete(null);
-              setPlans(listPlans());
-            }}
-          >
-            Delete
-          </button>
-        </div>
-      </Modal>
-    </div>
+    </>
   );
 }
 

@@ -48,6 +48,8 @@ const noSidewaysScroll = (page: Page) =>
 /** A plan from the brief wizard's defaults (the rule-based generator, as PS-1 ships it). */
 async function openGeneratedPlan(page: Page) {
   await page.goto(`${BASE}/studio/plan`, { waitUntil: 'load' });
+  // BF-012: the Simple home keeps the PS-1 starts under "Other ways to start".
+  await page.getByRole('button', { name: 'Other ways to start' }).click();
   await page
     .getByRole('button', { name: /Generate/ })
     .first()
@@ -63,6 +65,15 @@ async function openGeneratedPlan(page: Page) {
   await page.getByRole('button', { name: /^Generate (\d+ )?layouts$/ }).click();
   await page.getByRole('button', { name: 'Open this layout' }).first().click();
   await expect(page.locator('svg[role="application"]')).toBeVisible();
+}
+
+/** BF-012: the Simple home lists saved designs under "Continue my design" ("Open <name>"). */
+async function openFromHome(page: Page) {
+  await page.getByRole('button', { name: 'Continue my design' }).click();
+  await page
+    .getByRole('button', { name: /^Open / })
+    .first()
+    .click();
 }
 
 /** The editor's top bar (the site's own banner is a header too). */
@@ -119,7 +130,7 @@ test.describe('Simple and Advanced modes (BF-011)', () => {
 
     // Remembers the mode: reload and open the plan again from the home screen.
     await page.reload({ waitUntil: 'load' });
-    await page.getByRole('button', { name: 'Open', exact: true }).first().click();
+    await openFromHome(page);
     await expect(btn(page, 'Back to simple view')).toBeVisible();
     await expect(btn(page, 'Isometric')).toBeVisible();
 
@@ -153,11 +164,11 @@ test.describe('Simple and Advanced modes (BF-011)', () => {
     await openGeneratedPlan(page);
     await btn(page, 'Advanced editing').click();
     await page.reload({ waitUntil: 'load' });
-    await page.getByRole('button', { name: 'Open', exact: true }).first().click();
+    await openFromHome(page);
     await expect(btn(page, 'Back to simple view')).toBeVisible();
     await btn(page, 'Back to simple view').click();
     await page.reload({ waitUntil: 'load' });
-    await page.getByRole('button', { name: 'Open', exact: true }).first().click();
+    await openFromHome(page);
     await expect(btn(page, 'Advanced editing')).toBeVisible();
   });
 });

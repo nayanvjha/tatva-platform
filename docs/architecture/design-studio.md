@@ -326,6 +326,20 @@ Never asked here: budget, kitchen, bathrooms, home kind, Vastu mode (BF-193 owns
 
 **Eval.** `apps/api/test/ai/eval/plan-brief-v3.json` is v2 plus 63 beginner cases with `expected_requirements`; `apps/api/test/ai/plan-eval/beginner-reader.test.ts` requires zero invented numbers and records accuracy per language.
 
+## 2.7p Simple home screen and example homes (BF-012)
+
+With `PLAN_STUDIO_SIMPLE=on`, `/studio/plan` opens on `PS/HomeAsk.tsx`, "What would you like to build?"; with it off, `PlanStudioApp` renders the PS-1 home (`PlanStudioHome`, unchanged). `HomeAsk` holds only the words being typed; `PlanStudioApp` keeps the mode, the saved plans and every start, and passes them in (D-BF-0115). Words come from the BF-010 copy deck (`HOME_COPY`, keys `home.*`).
+
+- **Ask box.** A labelled `textarea` (1 to 2,000 characters, as `PlanBriefReadRequest`), the hint as its description, and "Start my design" (the one bronze button). An empty or blank submit shows `home.error_empty` (`role="alert"`, linked by `aria-describedby`). Five example chips fill the box and move focus to it; they never submit.
+- **Hand-off (D-BF-0120).** A valid submit opens the existing brief wizard with the words as `initialText`, which `DescribeStep` reads once as its starting text. Nothing is read or sent until the person presses "Read my words". BF-020 replaces this hand-off with the conversation. The words never go into the address.
+- **Other starts.** "Continue my design" (only when something is saved) shows every saved design, newest first, with a thumbnail, "Last changed" date (`en-IN`), "Open {project}" and "Delete {project}"; a plan that no longer parses keeps the PS-1 "could not be read" download. "Upload a plan I have" opens `UploadStart`. "Other ways to start" opens the PS-1 choose dialog (Generate, Upload, Blank), plus "Open a Tatva plan file" in Simple only. "See examples" links to `/studio/plan/examples`.
+- **Saving line.** "Your designs are kept in this browser on this device only.", or, when `storageAvailable()` is false, "This browser does not allow saving, so your design will be lost when you close the tab."
+- **Focus.** On first load the ask box when nothing is saved, otherwise the `h1`.
+
+**Example homes (D-BF-0122, D-BF-0123).** `/studio/plan/examples` (`apps/web/src/app/site/studio/plan/examples/page.tsx`) is `notFound()` unless both `PLAN_STUDIO=on` and `PLAN_STUDIO_SIMPLE=on` (`examplesEnabled` in `PS/examples-page.ts`), titled "Example homes | Tatva", never indexed. `PS/ExampleHomes.tsx` (browser only) lays out the three fixed briefs in `PS/examples.ts` one at a time with the words "Making three example homes": a 2BHK flat (30 by 40 ft, open kitchen), a 3BHK independent house on a 30 by 40 ft plot facing east with a pooja room, and a 4BHK duplex on a 40 by 60 ft plot facing north (two floors of 2 bedrooms and 2 bathrooms; pooja room below, balcony above; internal stair). One floor uses `generatePlansV2`, two floors `generatePlansMultiFloor` with the wizard's floor summary, so the engine's seed is the hash of the fixed brief. The first layout is used only when `validatePlan` finds no error and no `PL-SITE-*` finding; an example that fails is skipped with "One example could not be made on this device." Each card shows the brief in words, a thumbnail, the room count, the built-up area in sq ft over every floor, and "Example home, made by Tatva's layout engine from the brief shown. Not a real project." "Start from this example" saves the plan with `savePlan` (origin `generated`, as the engine made it) and goes to `/studio/plan?open=<plan id>`; the page reads the id (contract `PlanId`, Simple only) and `PlanStudioApp` opens it, then removes it from the address.
+
+Tests: `PS/home-ask.test.tsx`, `PS/examples.test.ts`, `apps/web/src/app/site/studio/plan/examples/page.test.tsx`, `apps/web/e2e/plan-home.spec.ts` (projects `plan-home` and `plan-home-phone`, with `PLAN_STUDIO_E2E=on PLAN_STUDIO_SIMPLE_E2E=on`). Decisions D-BF-0120 to D-BF-0125.
+
 ## 2.8 Switches
 
 | Switch | Where | Default |
@@ -335,7 +349,7 @@ Never asked here: budget, kitchen, bathrooms, home kind, Vastu mode (BF-193 owns
 | `features.plan_generator_v2` setting | `PlansService.generate` (engine when none is asked for); seed 033 | off (v1) |
 | `features.plan_sheets` setting | `PlanExportsService` (sheets routes) and the J-39 sweep age; seed 036 | off |
 | `PLAN_GENERATOR_V2=on` environment variable | `apps/web/src/app/site/studio/plan/page.tsx` (the wizard's default engine; mirrors the setting, the web has no member sign-in) | off (v1) |
-| `PLAN_STUDIO_SIMPLE=on` environment variable | `apps/web/src/app/site/studio/plan/page.tsx` (offers Simple and Advanced editing, BF-011; the mode itself is a device setting) | off (PS-1 editor) |
+| `PLAN_STUDIO_SIMPLE=on` environment variable | `apps/web/src/app/site/studio/plan/page.tsx` (offers Simple and Advanced editing, BF-011; the mode itself is a device setting); with it on, the home is "What would you like to build?" (BF-012), and with `PLAN_STUDIO=on` too, `apps/web/src/app/site/studio/plan/examples/page.tsx` shows the example homes | off (PS-1 editor and home) |
 
 ## 2.9 Route map
 
@@ -343,7 +357,8 @@ Never asked here: budget, kitchen, bathrooms, home kind, Vastu mode (BF-193 owns
 
 | Route | State |
 |---|---|
-| `/studio/plan` | exists (PS-1: home and editor in one page) |
+| `/studio/plan` | exists (PS-1: home and editor in one page; BF-012 Simple home with `PLAN_STUDIO_SIMPLE=on`; `?open=<plan id>` opens a plan saved in this browser) |
+| `/studio/plan/examples` | exists (BF-012: example homes; behind `PLAN_STUDIO` and `PLAN_STUDIO_SIMPLE`) |
 | `/studio` | proposed by DS-009 (dashboard) |
 | `/studio/sign-in` | proposed by DS-008 |
 | `/studio/projects/[id]` | proposed by DS-009 |

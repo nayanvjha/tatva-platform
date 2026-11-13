@@ -82,13 +82,16 @@ export function DescribeStep({
   brief,
   onBrief,
   readBrief,
+  initialText,
 }: {
   brief: PlanBrief;
   /** The brief changed; `plotFromPerson` when the plot came from their words or answer. */
   onBrief: (b: PlanBrief, plotFromPerson: boolean) => void;
   readBrief?: (text: string, base: PlanBrief) => Promise<PlanBriefReadResult>;
+  /** BF-012 (D-BF-0120): starting words from the home screen, read once when the step opens. */
+  initialText?: string;
 }) {
-  const [text, setText] = useState('');
+  const [text, setText] = useState(() => initialText ?? '');
   const [stage, setStage] = useState<'idle' | 'reading' | 'done' | 'error'>('idle');
   const [result, setResult] = useState<PlanBriefReadResult | null>(null);
   const [answered, setAnswered] = useState<PlanBriefField[]>([]);
