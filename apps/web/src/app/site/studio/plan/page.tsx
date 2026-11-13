@@ -28,5 +28,13 @@ export default async function PlanStudioPage({
   });
   // DS-019: the web has no member sign-in to read the API setting `features.plan_generator_v2`,
   // so the server switch PLAN_GENERATOR_V2=on mirrors it here (off unless set, D-DS-163).
-  return <PlanStudio fixture={fixture} generatorV2={process.env.PLAN_GENERATOR_V2 === 'on'} />;
+  // BF-011: PLAN_STUDIO_SIMPLE=on offers the Simple editing mode (off unless set). It is read
+  // here on the server, so the browser cannot turn Simple mode on by itself.
+  return (
+    <PlanStudio
+      fixture={fixture}
+      generatorV2={process.env.PLAN_GENERATOR_V2 === 'on'}
+      simple={process.env.PLAN_STUDIO_SIMPLE === 'on'}
+    />
+  );
 }
