@@ -19,6 +19,9 @@ import {
   isPlottedHome,
   activeVastuPreferences,
   sourceLine,
+  DEFAULT_VASTU_RULES,
+  VASTU_ID_TO_LEGACY,
+  VASTU_NOTE,
   VASTU_PREFERENCE_NOTE,
   VASTU_PREFERENCES,
   type GeneratedVariant,
@@ -37,10 +40,13 @@ import {
   planBounds,
   validatePlan,
   explainVariant,
+  cannotFitWords,
+  type CannotFit,
 } from '@tatva/design';
 import { useState } from 'react';
 import { FloorRooms, floorsProblem, FloorsStep, withFloorSummary } from './FloorsStep';
 import { DescribeStep } from './DescribeStep';
+import { coverageLine, OpenSpaceShape } from './canvas/OpenSpace';
 import { area, len, lenBoth } from './format';
 import { SiteSetup, type SiteSetupResult } from './SiteSetup';
 import styles from './studio.module.css';
@@ -77,8 +83,15 @@ const STAGE_LABEL: Record<GenerationStageV2 | GenerationStageMF, string> = {
 export const ENGINE_LABEL = 'Tatva layout engine (rule based, no AI)';
 export const SCORE_NOTE =
   'The score adds six parts, each out of 100: room sizes against the brief, rooms that should touch, outside walls for daylight, passage space, room shapes and plumbing rooms together. The weights are Tatva assumptions, not a rule and not a measure of what you will like.';
-export const VASTU_NOTE = 'A preference, not a building rule.';
+// BF-191: the note comes from the engine (`generate-v2/vastu-score.ts`), not a copy here.
+export { VASTU_NOTE };
 export const VASTU_NEEDS_FACING = 'Set which way the plot faces to see Vastu preferences.';
+
+/** BF-191: the wizard's preference list, read from the engine's default rules through the legacy
+ * map, so a brief keeps storing the `PL-VASTU-nn` ids generator v1 and v2 read. */
+const WIZARD_VASTU_PREFERENCES = DEFAULT_VASTU_RULES.map((r) =>
+  VASTU_PREFERENCES.find((p) => p.id === VASTU_ID_TO_LEGACY[r.id])!,
+);
 
 type AnyVariant = GeneratedVariant | GeneratedVariantV2 | GeneratedVariantMF;
 const isV2 = (v: AnyVariant): v is GeneratedVariantV2 | GeneratedVariantMF =>
@@ -167,6 +180,15 @@ export function PlanThumb({ scene, label }: { scene: PlanScene; label: string })
       role="img"
       aria-label={label}
     >
+      {/* BF-042: the open space the house leaves on its plot (hatch only at this size). */}
+      {scene.site ? (
+        <OpenSpaceShape
+          plan={scene}
+          units="metric"
+          fontMm={Math.max(220, (b.maxX - b.minX) / 40)}
+          showLabel={false}
+        />
+      ) : null}
       {an.rooms.map((r) =>
         r.polygon ? (
           <polygon
@@ -193,6 +215,36 @@ export function PlanThumb({ scene, label }: { scene: PlanScene; label: string })
         );
       })}
     </svg>
+  );
+}
+
+/**
+ * BF-042: why a home cannot fit, in plain words from the engine's CannotFit (the limit, its
+ * source, and the changes that would fit). Text lines for now; buttons arrive with BF-050.
+ */
+export function CannotFitBlock({ cf }: { cf: CannotFit }) {
+  const words = cannotFitWords(cf);
+  return (
+    <div className={styles.openSpaceNote} aria-label="Why this does not fit">
+      {words.map((w) => (
+        <p key={w} className={styles.openSpaceNote}>
+          {w}
+        </p>
+      ))}
+      {cf.limit ? <p className={styles.openSpaceNote}>{`Source: ${cf.limit.source}`}</p> : null}
+      {cf.relax_suggestions.length ? (
+        <>
+          <p className={styles.openSpaceNote}>Changes that would fit:</p>
+          <ul className={styles.list} aria-label="Changes that would fit">
+            {cf.relax_suggestions.map((r) => (
+              <li key={r.kind + r.label} className={styles.caption}>
+                {r.label}
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : null}
+    </div>
   );
 }
 
@@ -266,7 +318,11 @@ export function BriefWizard({
   const [d, setD] = useState('40');
   const [stages, setStages] = useState<string[]>([]);
   const [result, setResult] = useState<Generated[] | null>(null);
-  const [refused, setRefused] = useState<{ reason: string; suggestion: string } | null>(null);
+  const [refused, setRefused] = useState<{
+    reason: string;
+    suggestion: string;
+    cannot_fit?: CannotFit;
+  } | null>(null);
   const [pick, setPick] = useState<string | null>(null);
   const [sizeError, setSizeError] = useState<string | null>(null);
   // DS-018: the plot setup (optional), and whether its screen is showing.
@@ -350,7 +406,11 @@ export function BriefWizard({
     } else res = site ? generatePlansOnSite(brief, site.site, stage) : generatePlans(brief, stage);
     setStages(seen);
     if (!res.ok) {
-      setRefused({ reason: res.reason, suggestion: res.suggestion });
+      setRefused({
+        reason: res.reason,
+        suggestion: res.suggestion,
+        ...('cannot_fit' in res && res.cannot_fit ? { cannot_fit: res.cannot_fit } : {}),
+      });
       return;
     }
     const list = res.variants.map((variant) => ({
@@ -702,7 +762,7 @@ export function BriefWizard({
               {!brief.facing ? (
                 <p className={styles.muted}>Set the entrance facing first.</p>
               ) : null}
-              {VASTU_PREFERENCES.map((p) => {
+              {WIZARD_VASTU_PREFERENCES.map((p) => {
                 const on = activeVastuPreferences({ ...brief, vastu: true }).some(
                   (a) => a.id === p.id,
                 );
@@ -896,6 +956,7 @@ export function BriefWizard({
               <p className={styles.error}>
                 {refused.reason === TOO_LONG ? TOO_LONG : `${refused.reason} ${refused.suggestion}`}
               </p>
+              {refused.cannot_fit ? <CannotFitBlock cf={refused.cannot_fit} /> : null}
               {engine === 'v2' && !multi ? (
                 <button
                   type="button"
@@ -971,6 +1032,9 @@ export function BriefWizard({
                       </span>
                       <span className={styles.caption}>{ENGINE_LABEL}</span>
                     </button>
+                    {isV2(variant) && variant.scene.site ? (
+                      <p className={styles.openSpaceNote}>{coverageLine(variant.scene)}</p>
+                    ) : null}
                     {isV2(variant) ? (
                       <VariantScore variant={variant} vastuAsked={brief.vastu} />
                     ) : null}

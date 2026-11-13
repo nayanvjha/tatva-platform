@@ -633,6 +633,38 @@ export function parsePlanEdit(
       };
     }
   }
+  // BF-191 (D-BF-1918): true north from a number or a side of the drawing the person states.
+  // "north is 30 degrees", "set north to 30°", "north is to the left of the drawing". Never from
+  // the screen or the drawing's top edge unless the person says so; the source is `user`.
+  if (
+    (m =
+      /^(?:set )?(?:the )?north(?: arrow)? (?:is |to |at |points )?(?:at )?(\d+(?:\.\d+)?) ?(?:°|deg|degrees?)(?: clockwise)?(?: from the top)?(?: of the (?:drawing|sheet|plan|page))?$/.exec(
+        t,
+      ))
+  ) {
+    const b = Number(m[1]);
+    if (!(b >= 0 && b < 360)) return { ok: false, reason: 'North must be 0 to 359 degrees.' };
+    return {
+      ok: true,
+      commands: [{ type: 'set_north', north: { bearing_deg: b, source: 'user', note: null } }],
+      summary: `North is ${b} degrees clockwise from the top of the drawing.`,
+    };
+  }
+  if (
+    (m =
+      /^(?:set )?(?:the )?north(?: arrow)? (?:is |points |faces )?(?:to |towards |at |on )?(?:the )?(top|up|right|bottom|down|left)(?: side)?(?: of the (?:drawing|sheet|plan|page))?$/.exec(
+        t,
+      ))
+  ) {
+    const side = m[1]!;
+    const b =
+      side === 'top' || side === 'up' ? 0 : side === 'right' ? 90 : side === 'left' ? 270 : 180;
+    return {
+      ok: true,
+      commands: [{ type: 'set_north', north: { bearing_deg: b, source: 'user', note: null } }],
+      summary: `North is to the ${side === 'up' ? 'top' : side === 'down' ? 'bottom' : side} of the drawing (${b} degrees clockwise from the top).`,
+    };
+  }
   if (
     (m =
       /^(?:the )?(?:entrance|front|plot|home|house) (?:faces|facing) (north|east|south|west)$|^(north|east|south|west) facing$/.exec(

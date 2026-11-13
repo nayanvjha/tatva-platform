@@ -828,12 +828,44 @@ describe('DS-019 generator v2 fields (0.63.0)', () => {
     };
     expect(PlanVariant.safeParse(v).success).toBe(true);
     expect(PlanVariant.safeParse({ ...v, vastu: null }).success).toBe(true);
+    // BF-191 (0.75.0): more than three items, a label, a status per item, north source, assumed.
+    const item = {
+      id: 'VR-ROOM-05',
+      text: 'Kitchen in the south-east',
+      met: false,
+      room: 'Kitchen',
+    };
+    const wide = {
+      ...v.vastu,
+      met: 4,
+      of: 5,
+      items: Array.from({ length: 5 }, () => ({ ...item, status: 'partly_matches' })),
+      label: 'Mostly aligned',
+      north_source: 'from_facing',
+      assumed: true,
+    };
+    expect(PlanVariant.safeParse({ ...v, vastu: wide }).success).toBe(true);
+    expect(PlanVariant.safeParse({ ...v, vastu: { ...wide, label: '100% Vastu' } }).success).toBe(
+      false,
+    );
+    expect(
+      PlanVariant.safeParse({ ...v, vastu: { ...wide, items: [{ ...item, status: 'compliant' }] } })
+        .success,
+    ).toBe(false);
+    expect(PlanVariant.safeParse({ ...v, vastu: { ...wide, north_source: 'model' } }).success).toBe(
+      false,
+    );
+    expect(
+      PlanVariant.safeParse({ ...v, vastu: { ...wide, items: Array(51).fill(item) } }).success,
+    ).toBe(false);
     expect(PlanVariant.safeParse({ ...v, score: 101 }).success).toBe(false);
     expect(PlanVariant.safeParse({ ...v, score: 80.5 }).success).toBe(false);
     expect(
       PlanVariant.safeParse({ ...v, components: [{ ...v.components[0], key: 'beauty' }] }).success,
     ).toBe(false);
-    expect(PlanVariant.safeParse({ ...v, vastu: { ...v.vastu, met: 4 } }).success).toBe(false);
+    // BF-191 (0.75.0) widened the cap of three to 50 (the Vastu engine v2 may read more rules).
+    expect(PlanVariant.safeParse({ ...v, vastu: { ...v.vastu, met: 4 } }).success).toBe(true);
+    expect(PlanVariant.safeParse({ ...v, vastu: { ...v.vastu, met: 51 } }).success).toBe(false);
   });
 
   it('GeneratePlanResult takes optional problems', () => {
@@ -1015,6 +1047,12 @@ describe('DS-051 home kinds and Vastu preference choices (additive)', () => {
       PlanBrief.safeParse({ ...brief, vastu_preferences: ['PL-VASTU-01', 'PL-VASTU-03'] }).success,
     ).toBe(true);
     expect(PlanBrief.safeParse({ ...brief, vastu_preferences: ['kitchen'] }).success).toBe(false);
+    // BF-191 (0.75.0): the Vastu engine v2 ids too; other shapes are still refused.
+    expect(
+      PlanBrief.safeParse({ ...brief, vastu_preferences: ['VR-ROOM-05', 'PL-VASTU-02'] }).success,
+    ).toBe(true);
+    for (const bad of ['VR-ROOM-5', 'VR-ROOMS-05', 'vr-room-05', 'VR-KITCHEN-01', 'PL-VASTU-1'])
+      expect(PlanBrief.safeParse({ ...brief, vastu_preferences: [bad] }).success, bad).toBe(false);
     expect(
       PlanBrief.safeParse({ ...brief, vastu_preferences: Array(21).fill('PL-VASTU-01') }).success,
     ).toBe(false);

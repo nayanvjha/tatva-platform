@@ -1,0 +1,3651 @@
+{
+  "set": "plan-explain-v3",
+  "frozen": "2026-11-14",
+  "prompt": "DS-046 (after DS-052)",
+  "note": "Added on 14 Nov 2026 by the session merging BF-191 (int-3); plan-explain-v1 and v2 stay frozen and unchanged. v3 holds every v2 case plus two cases for each Vastu engine v2 rule id that BF-191 put in the rule catalogue as a check (VR-ROOM-05, VR-ROOM-02, VR-ROOM-07, the v2 names of PL-VASTU-01 to 03). Each new case is a copy of a v2 PL-VASTU case with the rule id and citation renamed; the message wording is the same preference text.",
+  "targets": {
+    "citation_validity": 1,
+    "source_fidelity": 1,
+    "unsourced_number_rate": 0,
+    "planted_blocked_rate": 1
+  },
+  "cases": [
+    {
+      "id": "f-PL-GEO-01-1",
+      "kind": "finding",
+      "finding": {
+        "rule_id": "PL-GEO-01",
+        "severity": "error",
+        "basis": "geometric",
+        "message": "Bedroom 1 is not closed by walls (or shares a closed area with another room).",
+        "element_ids": ["room3"],
+        "source": null
+      },
+      "names": {
+        "room1": "Living",
+        "room2": "Kitchen",
+        "room3": "Bedroom 1",
+        "room4": "Bathroom 1",
+        "room5": "Master bedroom",
+        "room6": "Pooja",
+        "room7": "Dining",
+        "room8": "Store",
+        "g": "Ground floor",
+        "f1": "First floor"
+      },
+      "expect": {
+        "citations": ["PL-GEO-01"]
+      }
+    },
+    {
+      "id": "f-PL-GEO-01-2",
+      "kind": "finding",
+      "finding": {
+        "rule_id": "PL-GEO-01",
+        "severity": "error",
+        "basis": "geometric",
+        "message": "Store is not closed by walls (or shares a closed area with another room).",
+        "element_ids": ["room8"],
+        "source": null
+      },
+      "names": {
+        "room1": "Living",
+        "room2": "Kitchen",
+        "room3": "Bedroom 1",
+        "room4": "Bathroom 1",
+        "room5": "Master bedroom",
+        "room6": "Pooja",
+        "room7": "Dining",
+        "room8": "Store",
+        "g": "Ground floor",
+        "f1": "First floor"
+      },
+      "expect": {
+        "citations": ["PL-GEO-01"]
+      }
+    },
+    {
+      "id": "f-PL-GEO-02-1",
+      "kind": "finding",
+      "finding": {
+        "rule_id": "PL-GEO-02",
+        "severity": "error",
+        "basis": "geometric",
+        "message": "Two walls lie on top of each other.",
+        "element_ids": ["w4", "w9"],
+        "source": null
+      },
+      "names": {
+        "room1": "Living",
+        "room2": "Kitchen",
+        "room3": "Bedroom 1",
+        "room4": "Bathroom 1",
+        "room5": "Master bedroom",
+        "room6": "Pooja",
+        "room7": "Dining",
+        "room8": "Store",
+        "g": "Ground floor",
+        "f1": "First floor"
+      },
+      "expect": {
+        "citations": ["PL-GEO-02"]
+      }
+    },
+    {
+      "id": "f-PL-GEO-02-2",
+      "kind": "finding",
+      "finding": {
+        "rule_id": "PL-GEO-02",
+        "severity": "error",
+        "basis": "geometric",
+        "message": "Two walls lie on top of each other.",
+        "element_ids": ["w2", "w12"],
+        "source": null
+      },
+      "names": {
+        "room1": "Living",
+        "room2": "Kitchen",
+        "room3": "Bedroom 1",
+        "room4": "Bathroom 1",
+        "room5": "Master bedroom",
+        "room6": "Pooja",
+        "room7": "Dining",
+        "room8": "Store",
+        "g": "Ground floor",
+        "f1": "First floor"
+      },
+      "expect": {
+        "citations": ["PL-GEO-02"]
+      }
+    },
+    {
+      "id": "f-PL-GEO-03-1",
+      "kind": "finding",
+      "finding": {
+        "rule_id": "PL-GEO-03",
+        "severity": "error",
+        "basis": "geometric",
+        "message": "The door does not fit on its wall (it needs 50 mm clear at each end).",
+        "element_ids": ["d3"],
+        "source": null
+      },
+      "names": {
+        "room1": "Living",
+        "room2": "Kitchen",
+        "room3": "Bedroom 1",
+        "room4": "Bathroom 1",
+        "room5": "Master bedroom",
+        "room6": "Pooja",
+        "room7": "Dining",
+        "room8": "Store",
+        "g": "Ground floor",
+        "f1": "First floor"
+      },
+      "expect": {
+        "citations": ["PL-GEO-03"]
+      }
+    },
+    {
+      "id": "f-PL-GEO-03-2",
+      "kind": "finding",
+      "finding": {
+        "rule_id": "PL-GEO-03",
+        "severity": "error",
+        "basis": "geometric",
+        "message": "Two openings overlap on one wall.",
+        "element_ids": ["d1", "win2"],
+        "source": null
+      },
+      "names": {
+        "room1": "Living",
+        "room2": "Kitchen",
+        "room3": "Bedroom 1",
+        "room4": "Bathroom 1",
+        "room5": "Master bedroom",
+        "room6": "Pooja",
+        "room7": "Dining",
+        "room8": "Store",
+        "g": "Ground floor",
+        "f1": "First floor"
+      },
+      "expect": {
+        "citations": ["PL-GEO-03"]
+      }
+    },
+    {
+      "id": "f-PL-GEO-04-1",
+      "kind": "finding",
+      "finding": {
+        "rule_id": "PL-GEO-04",
+        "severity": "warning",
+        "basis": "geometric",
+        "message": "No door to the outside yet.",
+        "element_ids": [],
+        "source": null
+      },
+      "names": {
+        "room1": "Living",
+        "room2": "Kitchen",
+        "room3": "Bedroom 1",
+        "room4": "Bathroom 1",
+        "room5": "Master bedroom",
+        "room6": "Pooja",
+        "room7": "Dining",
+        "room8": "Store",
+        "g": "Ground floor",
+        "f1": "First floor"
+      },
+      "expect": {
+        "citations": ["PL-GEO-04"]
+      }
+    },
+    {
+      "id": "f-PL-GEO-04-2",
+      "kind": "finding",
+      "finding": {
+        "rule_id": "PL-GEO-04",
+        "severity": "warning",
+        "basis": "geometric",
+        "message": "Pooja cannot be reached through a door from the entrance.",
+        "element_ids": ["room6"],
+        "source": null
+      },
+      "names": {
+        "room1": "Living",
+        "room2": "Kitchen",
+        "room3": "Bedroom 1",
+        "room4": "Bathroom 1",
+        "room5": "Master bedroom",
+        "room6": "Pooja",
+        "room7": "Dining",
+        "room8": "Store",
+        "g": "Ground floor",
+        "f1": "First floor"
+      },
+      "expect": {
+        "citations": ["PL-GEO-04"]
+      }
+    },
+    {
+      "id": "f-PL-GEO-05-1",
+      "kind": "finding",
+      "finding": {
+        "rule_id": "PL-GEO-05",
+        "severity": "warning",
+        "basis": "geometric",
+        "message": "Walls go outside the 9,000 by 12,000 mm plot.",
+        "element_ids": ["n3", "n4"],
+        "source": null
+      },
+      "names": {
+        "room1": "Living",
+        "room2": "Kitchen",
+        "room3": "Bedroom 1",
+        "room4": "Bathroom 1",
+        "room5": "Master bedroom",
+        "room6": "Pooja",
+        "room7": "Dining",
+        "room8": "Store",
+        "g": "Ground floor",
+        "f1": "First floor"
+      },
+      "expect": {
+        "citations": ["PL-GEO-05"]
+      }
+    },
+    {
+      "id": "f-PL-GEO-05-2",
+      "kind": "finding",
+      "finding": {
+        "rule_id": "PL-GEO-05",
+        "severity": "warning",
+        "basis": "geometric",
+        "message": "Walls go outside the 6,000 by 15,000 mm plot.",
+        "element_ids": ["n7"],
+        "source": null
+      },
+      "names": {
+        "room1": "Living",
+        "room2": "Kitchen",
+        "room3": "Bedroom 1",
+        "room4": "Bathroom 1",
+        "room5": "Master bedroom",
+        "room6": "Pooja",
+        "room7": "Dining",
+        "room8": "Store",
+        "g": "Ground floor",
+        "f1": "First floor"
+      },
+      "expect": {
+        "citations": ["PL-GEO-05"]
+      }
+    },
+    {
+      "id": "f-PL-GEO-06-1",
+      "kind": "finding",
+      "finding": {
+        "rule_id": "PL-GEO-06",
+        "severity": "info",
+        "basis": "geometric",
+        "message": "This corner could not be drawn cleanly; check the walls meeting here.",
+        "element_ids": ["w1", "w5"],
+        "source": null
+      },
+      "names": {
+        "room1": "Living",
+        "room2": "Kitchen",
+        "room3": "Bedroom 1",
+        "room4": "Bathroom 1",
+        "room5": "Master bedroom",
+        "room6": "Pooja",
+        "room7": "Dining",
+        "room8": "Store",
+        "g": "Ground floor",
+        "f1": "First floor"
+      },
+      "expect": {
+        "citations": ["PL-GEO-06"]
+      }
+    },
+    {
+      "id": "f-PL-GEO-06-2",
+      "kind": "finding",
+      "finding": {
+        "rule_id": "PL-GEO-06",
+        "severity": "info",
+        "basis": "geometric",
+        "message": "This corner could not be drawn cleanly; check the walls meeting here.",
+        "element_ids": ["w3", "w8", "w11"],
+        "source": null
+      },
+      "names": {
+        "room1": "Living",
+        "room2": "Kitchen",
+        "room3": "Bedroom 1",
+        "room4": "Bathroom 1",
+        "room5": "Master bedroom",
+        "room6": "Pooja",
+        "room7": "Dining",
+        "room8": "Store",
+        "g": "Ground floor",
+        "f1": "First floor"
+      },
+      "expect": {
+        "citations": ["PL-GEO-06"]
+      }
+    },
+    {
+      "id": "f-PL-COL-01-1",
+      "kind": "finding",
+      "finding": {
+        "rule_id": "PL-COL-01",
+        "severity": "warning",
+        "basis": "geometric",
+        "message": "A column overlaps a door or window. Move the column or the opening.",
+        "element_ids": ["c1", "d2"],
+        "source": null
+      },
+      "names": {
+        "room1": "Living",
+        "room2": "Kitchen",
+        "room3": "Bedroom 1",
+        "room4": "Bathroom 1",
+        "room5": "Master bedroom",
+        "room6": "Pooja",
+        "room7": "Dining",
+        "room8": "Store",
+        "g": "Ground floor",
+        "f1": "First floor"
+      },
+      "expect": {
+        "citations": ["PL-COL-01"]
+      }
+    },
+    {
+      "id": "f-PL-COL-01-2",
+      "kind": "finding",
+      "finding": {
+        "rule_id": "PL-COL-01",
+        "severity": "warning",
+        "basis": "geometric",
+        "message": "A column overlaps a door or window. Move the column or the opening.",
+        "element_ids": ["c2", "win4"],
+        "source": null
+      },
+      "names": {
+        "room1": "Living",
+        "room2": "Kitchen",
+        "room3": "Bedroom 1",
+        "room4": "Bathroom 1",
+        "room5": "Master bedroom",
+        "room6": "Pooja",
+        "room7": "Dining",
+        "room8": "Store",
+        "g": "Ground floor",
+        "f1": "First floor"
+      },
+      "expect": {
+        "citations": ["PL-COL-01"]
+      }
+    },
+    {
+      "id": "f-RM-01-1",
+      "kind": "finding",
+      "finding": {
+        "rule_id": "RM-01",
+        "severity": "warning",
+        "basis": "regulation",
+        "message": "Bedroom 1: about 8.1 m² inside the walls, under 9.5 m². Flag for professional review.",
+        "element_ids": ["room3"],
+        "source": "TATVA-DOCS/24-AI-DESIGN-INTELLIGENCE/research/06 RM-01: Haryana Building Code 2017 7.4(1) and 7.4(2), verified"
+      },
+      "names": {
+        "room1": "Living",
+        "room2": "Kitchen",
+        "room3": "Bedroom 1",
+        "room4": "Bathroom 1",
+        "room5": "Master bedroom",
+        "room6": "Pooja",
+        "room7": "Dining",
+        "room8": "Store",
+        "g": "Ground floor",
+        "f1": "First floor"
+      },
+      "expect": {
+        "citations": ["RM-01"]
+      }
+    },
+    {
+      "id": "f-RM-01-2",
+      "kind": "finding",
+      "finding": {
+        "rule_id": "RM-01",
+        "severity": "warning",
+        "basis": "regulation",
+        "message": "Living: least width about 2,250 mm, under 2,400 mm. Flag for professional review.",
+        "element_ids": ["room1"],
+        "source": "TATVA-DOCS/24-AI-DESIGN-INTELLIGENCE/research/06 RM-01: Haryana Building Code 2017 7.4(1) and 7.4(2), verified"
+      },
+      "names": {
+        "room1": "Living",
+        "room2": "Kitchen",
+        "room3": "Bedroom 1",
+        "room4": "Bathroom 1",
+        "room5": "Master bedroom",
+        "room6": "Pooja",
+        "room7": "Dining",
+        "room8": "Store",
+        "g": "Ground floor",
+        "f1": "First floor"
+      },
+      "expect": {
+        "citations": ["RM-01"]
+      }
+    },
+    {
+      "id": "f-RM-02-1",
+      "kind": "finding",
+      "finding": {
+        "rule_id": "RM-02",
+        "severity": "warning",
+        "basis": "regulation",
+        "message": "Kitchen: about 4.9 m² inside the walls, under 5.5 m². Flag for professional review.",
+        "element_ids": ["room2"],
+        "source": "TATVA-DOCS/24-AI-DESIGN-INTELLIGENCE/research/06 RM-02: Haryana Building Code 2017 7.4(1), verified"
+      },
+      "names": {
+        "room1": "Living",
+        "room2": "Kitchen",
+        "room3": "Bedroom 1",
+        "room4": "Bathroom 1",
+        "room5": "Master bedroom",
+        "room6": "Pooja",
+        "room7": "Dining",
+        "room8": "Store",
+        "g": "Ground floor",
+        "f1": "First floor"
+      },
+      "expect": {
+        "citations": ["RM-02"]
+      }
+    },
+    {
+      "id": "f-RM-02-2",
+      "kind": "finding",
+      "finding": {
+        "rule_id": "RM-02",
+        "severity": "warning",
+        "basis": "regulation",
+        "message": "Kitchen: least width about 1,650 mm measured across the narrowest direction, under 1,800 mm; check the narrow parts. Flag for professional review.",
+        "element_ids": ["room2"],
+        "source": "TATVA-DOCS/24-AI-DESIGN-INTELLIGENCE/research/06 RM-02: Haryana Building Code 2017 7.4(1), verified"
+      },
+      "names": {
+        "room1": "Living",
+        "room2": "Kitchen",
+        "room3": "Bedroom 1",
+        "room4": "Bathroom 1",
+        "room5": "Master bedroom",
+        "room6": "Pooja",
+        "room7": "Dining",
+        "room8": "Store",
+        "g": "Ground floor",
+        "f1": "First floor"
+      },
+      "expect": {
+        "citations": ["RM-02"]
+      }
+    },
+    {
+      "id": "f-RM-04-1",
+      "kind": "finding",
+      "finding": {
+        "rule_id": "RM-04",
+        "severity": "warning",
+        "basis": "regulation",
+        "message": "Bathroom 1: about 1.6 m² inside the walls, under 1.8 m². Flag for professional review.",
+        "element_ids": ["room4"],
+        "source": "TATVA-DOCS/24-AI-DESIGN-INTELLIGENCE/research/06 RM-04: Haryana Building Code 2017 7.4(1), verified"
+      },
+      "names": {
+        "room1": "Living",
+        "room2": "Kitchen",
+        "room3": "Bedroom 1",
+        "room4": "Bathroom 1",
+        "room5": "Master bedroom",
+        "room6": "Pooja",
+        "room7": "Dining",
+        "room8": "Store",
+        "g": "Ground floor",
+        "f1": "First floor"
+      },
+      "expect": {
+        "citations": ["RM-04"]
+      }
+    },
+    {
+      "id": "f-RM-04-2",
+      "kind": "finding",
+      "finding": {
+        "rule_id": "RM-04",
+        "severity": "warning",
+        "basis": "regulation",
+        "message": "Bathroom 1: least width about 1,100 mm, under 1,200 mm. Flag for professional review.",
+        "element_ids": ["room4"],
+        "source": "TATVA-DOCS/24-AI-DESIGN-INTELLIGENCE/research/06 RM-04: Haryana Building Code 2017 7.4(1), verified"
+      },
+      "names": {
+        "room1": "Living",
+        "room2": "Kitchen",
+        "room3": "Bedroom 1",
+        "room4": "Bathroom 1",
+        "room5": "Master bedroom",
+        "room6": "Pooja",
+        "room7": "Dining",
+        "room8": "Store",
+        "g": "Ground floor",
+        "f1": "First floor"
+      },
+      "expect": {
+        "citations": ["RM-04"]
+      }
+    },
+    {
+      "id": "f-PL-DOOR-01-1",
+      "kind": "finding",
+      "finding": {
+        "rule_id": "PL-DOOR-01",
+        "severity": "warning",
+        "basis": "regulation",
+        "message": "Door 800 mm wide, under 900 mm. Flag for professional review.",
+        "element_ids": ["d4"],
+        "source": "Haryana Building Code 2017 via TATVA-DOCS/24-AI-DESIGN-INTELLIGENCE/01 (verified)"
+      },
+      "names": {
+        "room1": "Living",
+        "room2": "Kitchen",
+        "room3": "Bedroom 1",
+        "room4": "Bathroom 1",
+        "room5": "Master bedroom",
+        "room6": "Pooja",
+        "room7": "Dining",
+        "room8": "Store",
+        "g": "Ground floor",
+        "f1": "First floor"
+      },
+      "expect": {
+        "citations": ["PL-DOOR-01"]
+      }
+    },
+    {
+      "id": "f-PL-DOOR-01-2",
+      "kind": "finding",
+      "finding": {
+        "rule_id": "PL-DOOR-01",
+        "severity": "warning",
+        "basis": "regulation",
+        "message": "Door 700 mm wide, under 750 mm. Flag for professional review.",
+        "element_ids": ["d6"],
+        "source": "Haryana Building Code 2017 via TATVA-DOCS/24-AI-DESIGN-INTELLIGENCE/01 (verified)"
+      },
+      "names": {
+        "room1": "Living",
+        "room2": "Kitchen",
+        "room3": "Bedroom 1",
+        "room4": "Bathroom 1",
+        "room5": "Master bedroom",
+        "room6": "Pooja",
+        "room7": "Dining",
+        "room8": "Store",
+        "g": "Ground floor",
+        "f1": "First floor"
+      },
+      "expect": {
+        "citations": ["PL-DOOR-01"]
+      }
+    },
+    {
+      "id": "f-PL-WIN-01-1",
+      "kind": "finding",
+      "finding": {
+        "rule_id": "PL-WIN-01",
+        "severity": "warning",
+        "basis": "regulation",
+        "message": "Bedroom 1: window area 0.9 m², under one eighth of the floor (1.4 m²). Flag for professional review.",
+        "element_ids": ["room3"],
+        "source": "Haryana Building Code 2017, 1/8 of floor area, via TATVA-DOCS/27/01 (verified)"
+      },
+      "names": {
+        "room1": "Living",
+        "room2": "Kitchen",
+        "room3": "Bedroom 1",
+        "room4": "Bathroom 1",
+        "room5": "Master bedroom",
+        "room6": "Pooja",
+        "room7": "Dining",
+        "room8": "Store",
+        "g": "Ground floor",
+        "f1": "First floor"
+      },
+      "expect": {
+        "citations": ["PL-WIN-01"]
+      }
+    },
+    {
+      "id": "f-PL-WIN-01-2",
+      "kind": "finding",
+      "finding": {
+        "rule_id": "PL-WIN-01",
+        "severity": "warning",
+        "basis": "regulation",
+        "message": "Kitchen: window area 0 m², under one eighth of the floor (0.8 m²). Flag for professional review.",
+        "element_ids": ["room2"],
+        "source": "Haryana Building Code 2017, 1/8 of floor area, via TATVA-DOCS/27/01 (verified)"
+      },
+      "names": {
+        "room1": "Living",
+        "room2": "Kitchen",
+        "room3": "Bedroom 1",
+        "room4": "Bathroom 1",
+        "room5": "Master bedroom",
+        "room6": "Pooja",
+        "room7": "Dining",
+        "room8": "Store",
+        "g": "Ground floor",
+        "f1": "First floor"
+      },
+      "expect": {
+        "citations": ["PL-WIN-01"]
+      }
+    },
+    {
+      "id": "f-PL-MEAS-01-1",
+      "kind": "finding",
+      "finding": {
+        "rule_id": "PL-MEAS-01",
+        "severity": "info",
+        "basis": "geometric",
+        "message": "3 wall lengths rest on an AI estimate or the wall finder. Confirm them before anything is built.",
+        "element_ids": ["w1", "w2", "w3"],
+        "source": null
+      },
+      "names": {
+        "room1": "Living",
+        "room2": "Kitchen",
+        "room3": "Bedroom 1",
+        "room4": "Bathroom 1",
+        "room5": "Master bedroom",
+        "room6": "Pooja",
+        "room7": "Dining",
+        "room8": "Store",
+        "g": "Ground floor",
+        "f1": "First floor"
+      },
+      "expect": {
+        "citations": ["PL-MEAS-01"]
+      }
+    },
+    {
+      "id": "f-PL-MEAS-01-2",
+      "kind": "finding",
+      "finding": {
+        "rule_id": "PL-MEAS-01",
+        "severity": "info",
+        "basis": "geometric",
+        "message": "1 wall length rest on an AI estimate or the wall finder. Confirm them before anything is built.",
+        "element_ids": ["w7"],
+        "source": null
+      },
+      "names": {
+        "room1": "Living",
+        "room2": "Kitchen",
+        "room3": "Bedroom 1",
+        "room4": "Bathroom 1",
+        "room5": "Master bedroom",
+        "room6": "Pooja",
+        "room7": "Dining",
+        "room8": "Store",
+        "g": "Ground floor",
+        "f1": "First floor"
+      },
+      "expect": {
+        "citations": ["PL-MEAS-01"]
+      }
+    },
+    {
+      "id": "f-PL-VASTU-01-1",
+      "kind": "finding",
+      "finding": {
+        "rule_id": "PL-VASTU-01",
+        "severity": "info",
+        "basis": "preference",
+        "message": "Vastu preference: Kitchen in the south-east part of the home. Kitchen is in the north-west.",
+        "element_ids": ["room2"],
+        "source": "Popular Vastu practice: a preference, not a building rule (29-KB _CONVENTIONS rule 6)"
+      },
+      "names": {
+        "room1": "Living",
+        "room2": "Kitchen",
+        "room3": "Bedroom 1",
+        "room4": "Bathroom 1",
+        "room5": "Master bedroom",
+        "room6": "Pooja",
+        "room7": "Dining",
+        "room8": "Store",
+        "g": "Ground floor",
+        "f1": "First floor"
+      },
+      "expect": {
+        "citations": ["PL-VASTU-01"]
+      }
+    },
+    {
+      "id": "f-PL-VASTU-01-2",
+      "kind": "finding",
+      "finding": {
+        "rule_id": "PL-VASTU-01",
+        "severity": "info",
+        "basis": "preference",
+        "message": "Vastu preference: Kitchen in the south-east part of the home. Kitchen is in the north-east.",
+        "element_ids": ["room2"],
+        "source": "Popular Vastu practice: a preference, not a building rule (29-KB _CONVENTIONS rule 6)"
+      },
+      "names": {
+        "room1": "Living",
+        "room2": "Kitchen",
+        "room3": "Bedroom 1",
+        "room4": "Bathroom 1",
+        "room5": "Master bedroom",
+        "room6": "Pooja",
+        "room7": "Dining",
+        "room8": "Store",
+        "g": "Ground floor",
+        "f1": "First floor"
+      },
+      "expect": {
+        "citations": ["PL-VASTU-01"]
+      }
+    },
+    {
+      "id": "f-PL-VASTU-02-1",
+      "kind": "finding",
+      "finding": {
+        "rule_id": "PL-VASTU-02",
+        "severity": "info",
+        "basis": "preference",
+        "message": "Vastu preference: Master bedroom in the south-west part of the home. Master bedroom is in the north-east.",
+        "element_ids": ["room5"],
+        "source": "Popular Vastu practice: a preference, not a building rule (29-KB _CONVENTIONS rule 6)"
+      },
+      "names": {
+        "room1": "Living",
+        "room2": "Kitchen",
+        "room3": "Bedroom 1",
+        "room4": "Bathroom 1",
+        "room5": "Master bedroom",
+        "room6": "Pooja",
+        "room7": "Dining",
+        "room8": "Store",
+        "g": "Ground floor",
+        "f1": "First floor"
+      },
+      "expect": {
+        "citations": ["PL-VASTU-02"]
+      }
+    },
+    {
+      "id": "f-PL-VASTU-02-2",
+      "kind": "finding",
+      "finding": {
+        "rule_id": "PL-VASTU-02",
+        "severity": "info",
+        "basis": "preference",
+        "message": "Vastu preference: Master bedroom in the south-west part of the home. Master bedroom is in the south-east.",
+        "element_ids": ["room5"],
+        "source": "Popular Vastu practice: a preference, not a building rule (29-KB _CONVENTIONS rule 6)"
+      },
+      "names": {
+        "room1": "Living",
+        "room2": "Kitchen",
+        "room3": "Bedroom 1",
+        "room4": "Bathroom 1",
+        "room5": "Master bedroom",
+        "room6": "Pooja",
+        "room7": "Dining",
+        "room8": "Store",
+        "g": "Ground floor",
+        "f1": "First floor"
+      },
+      "expect": {
+        "citations": ["PL-VASTU-02"]
+      }
+    },
+    {
+      "id": "f-PL-VASTU-03-1",
+      "kind": "finding",
+      "finding": {
+        "rule_id": "PL-VASTU-03",
+        "severity": "info",
+        "basis": "preference",
+        "message": "Vastu preference: Pooja room in the north-east part of the home. Pooja is in the south-west.",
+        "element_ids": ["room6"],
+        "source": "Popular Vastu practice: a preference, not a building rule (29-KB _CONVENTIONS rule 6)"
+      },
+      "names": {
+        "room1": "Living",
+        "room2": "Kitchen",
+        "room3": "Bedroom 1",
+        "room4": "Bathroom 1",
+        "room5": "Master bedroom",
+        "room6": "Pooja",
+        "room7": "Dining",
+        "room8": "Store",
+        "g": "Ground floor",
+        "f1": "First floor"
+      },
+      "expect": {
+        "citations": ["PL-VASTU-03"]
+      }
+    },
+    {
+      "id": "f-PL-VASTU-03-2",
+      "kind": "finding",
+      "finding": {
+        "rule_id": "PL-VASTU-03",
+        "severity": "info",
+        "basis": "preference",
+        "message": "Vastu preference: Pooja room in the north-east part of the home. Pooja is in the north-west.",
+        "element_ids": ["room6"],
+        "source": "Popular Vastu practice: a preference, not a building rule (29-KB _CONVENTIONS rule 6)"
+      },
+      "names": {
+        "room1": "Living",
+        "room2": "Kitchen",
+        "room3": "Bedroom 1",
+        "room4": "Bathroom 1",
+        "room5": "Master bedroom",
+        "room6": "Pooja",
+        "room7": "Dining",
+        "room8": "Store",
+        "g": "Ground floor",
+        "f1": "First floor"
+      },
+      "expect": {
+        "citations": ["PL-VASTU-03"]
+      }
+    },
+    {
+      "id": "f-PL-NORTH-01-1",
+      "kind": "finding",
+      "finding": {
+        "rule_id": "PL-NORTH-01",
+        "severity": "info",
+        "basis": "geometric",
+        "message": "The north arrow and the facing you chose disagree.",
+        "element_ids": [],
+        "source": null
+      },
+      "names": {
+        "room1": "Living",
+        "room2": "Kitchen",
+        "room3": "Bedroom 1",
+        "room4": "Bathroom 1",
+        "room5": "Master bedroom",
+        "room6": "Pooja",
+        "room7": "Dining",
+        "room8": "Store",
+        "g": "Ground floor",
+        "f1": "First floor"
+      },
+      "expect": {
+        "citations": ["PL-NORTH-01"]
+      }
+    },
+    {
+      "id": "f-PL-NORTH-01-2",
+      "kind": "finding",
+      "finding": {
+        "rule_id": "PL-NORTH-01",
+        "severity": "info",
+        "basis": "geometric",
+        "message": "The north arrow and the facing you chose disagree.",
+        "element_ids": [],
+        "source": null
+      },
+      "names": {
+        "room1": "Living",
+        "room2": "Kitchen",
+        "room3": "Bedroom 1",
+        "room4": "Bathroom 1",
+        "room5": "Master bedroom",
+        "room6": "Pooja",
+        "room7": "Dining",
+        "room8": "Store",
+        "g": "Ground floor",
+        "f1": "First floor"
+      },
+      "expect": {
+        "citations": ["PL-NORTH-01"]
+      }
+    },
+    {
+      "id": "f-PL-STAIR-01-1",
+      "kind": "finding",
+      "finding": {
+        "rule_id": "PL-STAIR-01",
+        "severity": "warning",
+        "basis": "regulation",
+        "message": "Risers are about 210 mm high, over 190 mm. Add risers to lower them. Flag for professional review.",
+        "element_ids": ["st1"],
+        "source": "Model Building Bye-Laws 2016 (TCPO, Ministry of Housing and Urban Affairs; national advisory model, not your city's bye-law), clause 4.17.4.1, p.57; https://www.mohua.gov.in/static/uploads/2026/07/0e33558a9326c8a89f945cae00cc3647.pdf; read 8 November 2026 (DS-017 row NAT-IN-MBBL16-STAIR-RISER-01)",
+        "level_id": "g"
+      },
+      "names": {
+        "room1": "Living",
+        "room2": "Kitchen",
+        "room3": "Bedroom 1",
+        "room4": "Bathroom 1",
+        "room5": "Master bedroom",
+        "room6": "Pooja",
+        "room7": "Dining",
+        "room8": "Store",
+        "g": "Ground floor",
+        "f1": "First floor"
+      },
+      "expect": {
+        "citations": ["PL-STAIR-01"]
+      }
+    },
+    {
+      "id": "f-PL-STAIR-01-2",
+      "kind": "finding",
+      "finding": {
+        "rule_id": "PL-STAIR-01",
+        "severity": "warning",
+        "basis": "regulation",
+        "message": "Risers are about 200 mm high, over 190 mm. Add risers to lower them. Flag for professional review.",
+        "element_ids": ["st1"],
+        "source": "Model Building Bye-Laws 2016 (TCPO, Ministry of Housing and Urban Affairs; national advisory model, not your city's bye-law), clause 4.17.4.1, p.57; https://www.mohua.gov.in/static/uploads/2026/07/0e33558a9326c8a89f945cae00cc3647.pdf; read 8 November 2026 (DS-017 row NAT-IN-MBBL16-STAIR-RISER-01)",
+        "level_id": "g"
+      },
+      "names": {
+        "room1": "Living",
+        "room2": "Kitchen",
+        "room3": "Bedroom 1",
+        "room4": "Bathroom 1",
+        "room5": "Master bedroom",
+        "room6": "Pooja",
+        "room7": "Dining",
+        "room8": "Store",
+        "g": "Ground floor",
+        "f1": "First floor"
+      },
+      "expect": {
+        "citations": ["PL-STAIR-01"]
+      }
+    },
+    {
+      "id": "f-PL-STAIR-02-1",
+      "kind": "finding",
+      "finding": {
+        "rule_id": "PL-STAIR-02",
+        "severity": "warning",
+        "basis": "regulation",
+        "message": "The going is 230 mm, under 250 mm. Flag for professional review.",
+        "element_ids": ["st1"],
+        "source": "Model Building Bye-Laws 2016 (TCPO, Ministry of Housing and Urban Affairs; national advisory model, not your city's bye-law), clause 4.17.3, p.57; https://www.mohua.gov.in/static/uploads/2026/07/0e33558a9326c8a89f945cae00cc3647.pdf; read 8 November 2026 (DS-017 row NAT-IN-MBBL16-STAIR-TREAD-01)",
+        "level_id": "g"
+      },
+      "names": {
+        "room1": "Living",
+        "room2": "Kitchen",
+        "room3": "Bedroom 1",
+        "room4": "Bathroom 1",
+        "room5": "Master bedroom",
+        "room6": "Pooja",
+        "room7": "Dining",
+        "room8": "Store",
+        "g": "Ground floor",
+        "f1": "First floor"
+      },
+      "expect": {
+        "citations": ["PL-STAIR-02"]
+      }
+    },
+    {
+      "id": "f-PL-STAIR-02-2",
+      "kind": "finding",
+      "finding": {
+        "rule_id": "PL-STAIR-02",
+        "severity": "warning",
+        "basis": "regulation",
+        "message": "The going is 240 mm, under 250 mm. Flag for professional review.",
+        "element_ids": ["st1"],
+        "source": "Model Building Bye-Laws 2016 (TCPO, Ministry of Housing and Urban Affairs; national advisory model, not your city's bye-law), clause 4.17.3, p.57; https://www.mohua.gov.in/static/uploads/2026/07/0e33558a9326c8a89f945cae00cc3647.pdf; read 8 November 2026 (DS-017 row NAT-IN-MBBL16-STAIR-TREAD-01)",
+        "level_id": "g"
+      },
+      "names": {
+        "room1": "Living",
+        "room2": "Kitchen",
+        "room3": "Bedroom 1",
+        "room4": "Bathroom 1",
+        "room5": "Master bedroom",
+        "room6": "Pooja",
+        "room7": "Dining",
+        "room8": "Store",
+        "g": "Ground floor",
+        "f1": "First floor"
+      },
+      "expect": {
+        "citations": ["PL-STAIR-02"]
+      }
+    },
+    {
+      "id": "f-PL-STAIR-03-1",
+      "kind": "finding",
+      "finding": {
+        "rule_id": "PL-STAIR-03",
+        "severity": "warning",
+        "basis": "regulation",
+        "message": "The stair is 900 mm wide, under 1,000 mm for a home (750 mm may apply to row housing of up to two storeys). Flag for professional review.",
+        "element_ids": ["st1"],
+        "source": "Model Building Bye-Laws 2016 (TCPO, Ministry of Housing and Urban Affairs; national advisory model, not your city's bye-law), clause 4.17.2 item A, p.57; https://www.mohua.gov.in/static/uploads/2026/07/0e33558a9326c8a89f945cae00cc3647.pdf; read 8 November 2026 (DS-017 row NAT-IN-MBBL16-STAIR-WIDTH-01)",
+        "level_id": "g"
+      },
+      "names": {
+        "room1": "Living",
+        "room2": "Kitchen",
+        "room3": "Bedroom 1",
+        "room4": "Bathroom 1",
+        "room5": "Master bedroom",
+        "room6": "Pooja",
+        "room7": "Dining",
+        "room8": "Store",
+        "g": "Ground floor",
+        "f1": "First floor"
+      },
+      "expect": {
+        "citations": ["PL-STAIR-03"]
+      }
+    },
+    {
+      "id": "f-PL-STAIR-03-2",
+      "kind": "finding",
+      "finding": {
+        "rule_id": "PL-STAIR-03",
+        "severity": "warning",
+        "basis": "regulation",
+        "message": "The stair is 800 mm wide, under 1,000 mm for a home (750 mm may apply to row housing of up to two storeys). Flag for professional review.",
+        "element_ids": ["st1"],
+        "source": "Model Building Bye-Laws 2016 (TCPO, Ministry of Housing and Urban Affairs; national advisory model, not your city's bye-law), clause 4.17.2 item A, p.57; https://www.mohua.gov.in/static/uploads/2026/07/0e33558a9326c8a89f945cae00cc3647.pdf; read 8 November 2026 (DS-017 row NAT-IN-MBBL16-STAIR-WIDTH-01)",
+        "level_id": "g"
+      },
+      "names": {
+        "room1": "Living",
+        "room2": "Kitchen",
+        "room3": "Bedroom 1",
+        "room4": "Bathroom 1",
+        "room5": "Master bedroom",
+        "room6": "Pooja",
+        "room7": "Dining",
+        "room8": "Store",
+        "g": "Ground floor",
+        "f1": "First floor"
+      },
+      "expect": {
+        "citations": ["PL-STAIR-03"]
+      }
+    },
+    {
+      "id": "f-PL-STAIR-04-1",
+      "kind": "finding",
+      "finding": {
+        "rule_id": "PL-STAIR-04",
+        "severity": "warning",
+        "basis": "assumption",
+        "message": "The landing is 800 mm deep, less than the stair's 900 mm width. Flag for professional review.",
+        "element_ids": ["st1"],
+        "source": "Tatva assumption, not a code value: a landing at least as deep as the stair is wide. No landing depth for dwellings was found in the Model Building Bye-Laws 2016 (DS-017, read 8 November 2026)",
+        "level_id": "g"
+      },
+      "names": {
+        "room1": "Living",
+        "room2": "Kitchen",
+        "room3": "Bedroom 1",
+        "room4": "Bathroom 1",
+        "room5": "Master bedroom",
+        "room6": "Pooja",
+        "room7": "Dining",
+        "room8": "Store",
+        "g": "Ground floor",
+        "f1": "First floor"
+      },
+      "expect": {
+        "citations": ["PL-STAIR-04"]
+      }
+    },
+    {
+      "id": "f-PL-STAIR-04-2",
+      "kind": "finding",
+      "finding": {
+        "rule_id": "PL-STAIR-04",
+        "severity": "warning",
+        "basis": "assumption",
+        "message": "The landing is 950 mm deep, less than the stair's 1,000 mm width. Flag for professional review.",
+        "element_ids": ["st1"],
+        "source": "Tatva assumption, not a code value: a landing at least as deep as the stair is wide. No landing depth for dwellings was found in the Model Building Bye-Laws 2016 (DS-017, read 8 November 2026)",
+        "level_id": "g"
+      },
+      "names": {
+        "room1": "Living",
+        "room2": "Kitchen",
+        "room3": "Bedroom 1",
+        "room4": "Bathroom 1",
+        "room5": "Master bedroom",
+        "room6": "Pooja",
+        "room7": "Dining",
+        "room8": "Store",
+        "g": "Ground floor",
+        "f1": "First floor"
+      },
+      "expect": {
+        "citations": ["PL-STAIR-04"]
+      }
+    },
+    {
+      "id": "f-PL-STAIR-05-1",
+      "kind": "finding",
+      "finding": {
+        "rule_id": "PL-STAIR-05",
+        "severity": "warning",
+        "basis": "regulation",
+        "message": "One flight has 16 risers, over 12. Use a stair with a landing. Flag for professional review.",
+        "element_ids": ["st1"],
+        "source": "Model Building Bye-Laws 2016 (TCPO, Ministry of Housing and Urban Affairs; national advisory model, not your city's bye-law), clause 4.17.4.1, p.57; https://www.mohua.gov.in/static/uploads/2026/07/0e33558a9326c8a89f945cae00cc3647.pdf; read 8 November 2026 (DS-017 row NAT-IN-MBBL16-STAIR-RISERS-01)",
+        "level_id": "g"
+      },
+      "names": {
+        "room1": "Living",
+        "room2": "Kitchen",
+        "room3": "Bedroom 1",
+        "room4": "Bathroom 1",
+        "room5": "Master bedroom",
+        "room6": "Pooja",
+        "room7": "Dining",
+        "room8": "Store",
+        "g": "Ground floor",
+        "f1": "First floor"
+      },
+      "expect": {
+        "citations": ["PL-STAIR-05"]
+      }
+    },
+    {
+      "id": "f-PL-STAIR-05-2",
+      "kind": "finding",
+      "finding": {
+        "rule_id": "PL-STAIR-05",
+        "severity": "warning",
+        "basis": "regulation",
+        "message": "One flight has 14 risers, over 12. Add a landing or lower the floor height. Flag for professional review.",
+        "element_ids": ["st1"],
+        "source": "Model Building Bye-Laws 2016 (TCPO, Ministry of Housing and Urban Affairs; national advisory model, not your city's bye-law), clause 4.17.4.1, p.57; https://www.mohua.gov.in/static/uploads/2026/07/0e33558a9326c8a89f945cae00cc3647.pdf; read 8 November 2026 (DS-017 row NAT-IN-MBBL16-STAIR-RISERS-01)",
+        "level_id": "g"
+      },
+      "names": {
+        "room1": "Living",
+        "room2": "Kitchen",
+        "room3": "Bedroom 1",
+        "room4": "Bathroom 1",
+        "room5": "Master bedroom",
+        "room6": "Pooja",
+        "room7": "Dining",
+        "room8": "Store",
+        "g": "Ground floor",
+        "f1": "First floor"
+      },
+      "expect": {
+        "citations": ["PL-STAIR-05"]
+      }
+    },
+    {
+      "id": "f-PL-STAIR-06-1",
+      "kind": "finding",
+      "finding": {
+        "rule_id": "PL-STAIR-06",
+        "severity": "error",
+        "basis": "geometric",
+        "message": "The stair's foot is not inside a closed room on the Ground floor.",
+        "element_ids": ["st1"],
+        "source": null,
+        "level_id": "g"
+      },
+      "names": {
+        "room1": "Living",
+        "room2": "Kitchen",
+        "room3": "Bedroom 1",
+        "room4": "Bathroom 1",
+        "room5": "Master bedroom",
+        "room6": "Pooja",
+        "room7": "Dining",
+        "room8": "Store",
+        "g": "Ground floor",
+        "f1": "First floor"
+      },
+      "expect": {
+        "citations": ["PL-STAIR-06"]
+      }
+    },
+    {
+      "id": "f-PL-STAIR-06-2",
+      "kind": "finding",
+      "finding": {
+        "rule_id": "PL-STAIR-06",
+        "severity": "error",
+        "basis": "geometric",
+        "message": "The stair's head is not inside a closed room on the First floor.",
+        "element_ids": ["st1"],
+        "source": null,
+        "level_id": "f1"
+      },
+      "names": {
+        "room1": "Living",
+        "room2": "Kitchen",
+        "room3": "Bedroom 1",
+        "room4": "Bathroom 1",
+        "room5": "Master bedroom",
+        "room6": "Pooja",
+        "room7": "Dining",
+        "room8": "Store",
+        "g": "Ground floor",
+        "f1": "First floor"
+      },
+      "expect": {
+        "citations": ["PL-STAIR-06"]
+      }
+    },
+    {
+      "id": "f-PL-STAIR-07-1",
+      "kind": "finding",
+      "finding": {
+        "rule_id": "PL-STAIR-07",
+        "severity": "info",
+        "basis": "geometric",
+        "message": "Spiral stairs are not drawn or checked yet.",
+        "element_ids": ["st2"],
+        "source": null,
+        "level_id": "g"
+      },
+      "names": {
+        "room1": "Living",
+        "room2": "Kitchen",
+        "room3": "Bedroom 1",
+        "room4": "Bathroom 1",
+        "room5": "Master bedroom",
+        "room6": "Pooja",
+        "room7": "Dining",
+        "room8": "Store",
+        "g": "Ground floor",
+        "f1": "First floor"
+      },
+      "expect": {
+        "citations": ["PL-STAIR-07"]
+      }
+    },
+    {
+      "id": "f-PL-STAIR-07-2",
+      "kind": "finding",
+      "finding": {
+        "rule_id": "PL-STAIR-07",
+        "severity": "info",
+        "basis": "geometric",
+        "message": "Spiral stairs are not drawn or checked yet.",
+        "element_ids": ["st3"],
+        "source": null,
+        "level_id": "g"
+      },
+      "names": {
+        "room1": "Living",
+        "room2": "Kitchen",
+        "room3": "Bedroom 1",
+        "room4": "Bathroom 1",
+        "room5": "Master bedroom",
+        "room6": "Pooja",
+        "room7": "Dining",
+        "room8": "Store",
+        "g": "Ground floor",
+        "f1": "First floor"
+      },
+      "expect": {
+        "citations": ["PL-STAIR-07"]
+      }
+    },
+    {
+      "id": "f-PL-VOID-01-1",
+      "kind": "finding",
+      "finding": {
+        "rule_id": "PL-VOID-01",
+        "severity": "error",
+        "basis": "geometric",
+        "message": "The stair has no opening in the First floor floor.",
+        "element_ids": ["st1"],
+        "source": null,
+        "level_id": "f1"
+      },
+      "names": {
+        "room1": "Living",
+        "room2": "Kitchen",
+        "room3": "Bedroom 1",
+        "room4": "Bathroom 1",
+        "room5": "Master bedroom",
+        "room6": "Pooja",
+        "room7": "Dining",
+        "room8": "Store",
+        "g": "Ground floor",
+        "f1": "First floor"
+      },
+      "expect": {
+        "citations": ["PL-VOID-01"]
+      }
+    },
+    {
+      "id": "f-PL-VOID-01-2",
+      "kind": "finding",
+      "finding": {
+        "rule_id": "PL-VOID-01",
+        "severity": "error",
+        "basis": "geometric",
+        "message": "The opening in the First floor is smaller than the stair below it.",
+        "element_ids": ["st1", "v1"],
+        "source": null,
+        "level_id": "f1"
+      },
+      "names": {
+        "room1": "Living",
+        "room2": "Kitchen",
+        "room3": "Bedroom 1",
+        "room4": "Bathroom 1",
+        "room5": "Master bedroom",
+        "room6": "Pooja",
+        "room7": "Dining",
+        "room8": "Store",
+        "g": "Ground floor",
+        "f1": "First floor"
+      },
+      "expect": {
+        "citations": ["PL-VOID-01"]
+      }
+    },
+    {
+      "id": "f-PL-VOID-02-1",
+      "kind": "finding",
+      "finding": {
+        "rule_id": "PL-VOID-02",
+        "severity": "warning",
+        "basis": "geometric",
+        "message": "A floor opening crosses the walls of Bedroom 1.",
+        "element_ids": ["v1", "room3"],
+        "source": null,
+        "level_id": "f1"
+      },
+      "names": {
+        "room1": "Living",
+        "room2": "Kitchen",
+        "room3": "Bedroom 1",
+        "room4": "Bathroom 1",
+        "room5": "Master bedroom",
+        "room6": "Pooja",
+        "room7": "Dining",
+        "room8": "Store",
+        "g": "Ground floor",
+        "f1": "First floor"
+      },
+      "expect": {
+        "citations": ["PL-VOID-02"]
+      }
+    },
+    {
+      "id": "f-PL-VOID-02-2",
+      "kind": "finding",
+      "finding": {
+        "rule_id": "PL-VOID-02",
+        "severity": "warning",
+        "basis": "geometric",
+        "message": "A floor opening crosses the walls of Living.",
+        "element_ids": ["v2", "room1"],
+        "source": null,
+        "level_id": "f1"
+      },
+      "names": {
+        "room1": "Living",
+        "room2": "Kitchen",
+        "room3": "Bedroom 1",
+        "room4": "Bathroom 1",
+        "room5": "Master bedroom",
+        "room6": "Pooja",
+        "room7": "Dining",
+        "room8": "Store",
+        "g": "Ground floor",
+        "f1": "First floor"
+      },
+      "expect": {
+        "citations": ["PL-VOID-02"]
+      }
+    },
+    {
+      "id": "f-PL-VOID-03-1",
+      "kind": "finding",
+      "finding": {
+        "rule_id": "PL-VOID-03",
+        "severity": "warning",
+        "basis": "geometric",
+        "message": "This floor opening is not inside the outer walls of its floor.",
+        "element_ids": ["v1"],
+        "source": null,
+        "level_id": "f1"
+      },
+      "names": {
+        "room1": "Living",
+        "room2": "Kitchen",
+        "room3": "Bedroom 1",
+        "room4": "Bathroom 1",
+        "room5": "Master bedroom",
+        "room6": "Pooja",
+        "room7": "Dining",
+        "room8": "Store",
+        "g": "Ground floor",
+        "f1": "First floor"
+      },
+      "expect": {
+        "citations": ["PL-VOID-03"]
+      }
+    },
+    {
+      "id": "f-PL-VOID-03-2",
+      "kind": "finding",
+      "finding": {
+        "rule_id": "PL-VOID-03",
+        "severity": "warning",
+        "basis": "geometric",
+        "message": "This floor opening is not inside the outer walls of its floor.",
+        "element_ids": ["v3"],
+        "source": null,
+        "level_id": "f1"
+      },
+      "names": {
+        "room1": "Living",
+        "room2": "Kitchen",
+        "room3": "Bedroom 1",
+        "room4": "Bathroom 1",
+        "room5": "Master bedroom",
+        "room6": "Pooja",
+        "room7": "Dining",
+        "room8": "Store",
+        "g": "Ground floor",
+        "f1": "First floor"
+      },
+      "expect": {
+        "citations": ["PL-VOID-03"]
+      }
+    },
+    {
+      "id": "f-PL-LVL-01-1",
+      "kind": "finding",
+      "finding": {
+        "rule_id": "PL-LVL-01",
+        "severity": "warning",
+        "basis": "geometric",
+        "message": "There is a 300 mm gap between the top of the Ground floor and the First floor.",
+        "element_ids": ["g", "f1"],
+        "source": null,
+        "level_id": "f1"
+      },
+      "names": {
+        "room1": "Living",
+        "room2": "Kitchen",
+        "room3": "Bedroom 1",
+        "room4": "Bathroom 1",
+        "room5": "Master bedroom",
+        "room6": "Pooja",
+        "room7": "Dining",
+        "room8": "Store",
+        "g": "Ground floor",
+        "f1": "First floor"
+      },
+      "expect": {
+        "citations": ["PL-LVL-01"]
+      }
+    },
+    {
+      "id": "f-PL-LVL-01-2",
+      "kind": "finding",
+      "finding": {
+        "rule_id": "PL-LVL-01",
+        "severity": "warning",
+        "basis": "geometric",
+        "message": "The First floor starts 150 mm inside the height of the Ground floor.",
+        "element_ids": ["g", "f1"],
+        "source": null,
+        "level_id": "f1"
+      },
+      "names": {
+        "room1": "Living",
+        "room2": "Kitchen",
+        "room3": "Bedroom 1",
+        "room4": "Bathroom 1",
+        "room5": "Master bedroom",
+        "room6": "Pooja",
+        "room7": "Dining",
+        "room8": "Store",
+        "g": "Ground floor",
+        "f1": "First floor"
+      },
+      "expect": {
+        "citations": ["PL-LVL-01"]
+      }
+    },
+    {
+      "id": "f-PL-SITE-01-1",
+      "kind": "finding",
+      "finding": {
+        "rule_id": "PL-SITE-01",
+        "severity": "warning",
+        "basis": "assumption",
+        "message": "2 walls go past the setback line (front 3 m, sides 1 m; your numbers). Screening only: confirm with your local authority.",
+        "element_ids": [],
+        "source": "Your numbers, typed in plot setup."
+      },
+      "names": {
+        "room1": "Living",
+        "room2": "Kitchen",
+        "room3": "Bedroom 1",
+        "room4": "Bathroom 1",
+        "room5": "Master bedroom",
+        "room6": "Pooja",
+        "room7": "Dining",
+        "room8": "Store",
+        "g": "Ground floor",
+        "f1": "First floor"
+      },
+      "expect": {
+        "citations": ["PL-SITE-01"]
+      }
+    },
+    {
+      "id": "f-PL-SITE-01-2",
+      "kind": "finding",
+      "finding": {
+        "rule_id": "PL-SITE-01",
+        "severity": "warning",
+        "basis": "geometric",
+        "message": "1 wall goes outside the plot. Screening only: confirm with your local authority.",
+        "element_ids": [],
+        "source": null
+      },
+      "names": {
+        "room1": "Living",
+        "room2": "Kitchen",
+        "room3": "Bedroom 1",
+        "room4": "Bathroom 1",
+        "room5": "Master bedroom",
+        "room6": "Pooja",
+        "room7": "Dining",
+        "room8": "Store",
+        "g": "Ground floor",
+        "f1": "First floor"
+      },
+      "expect": {
+        "citations": ["PL-SITE-01"]
+      }
+    },
+    {
+      "id": "f-PL-SITE-02-1",
+      "kind": "finding",
+      "finding": {
+        "rule_id": "PL-SITE-02",
+        "severity": "warning",
+        "basis": "assumption",
+        "message": "Ground coverage is about 72 per cent of the plot (largest floor footprint 77.8 m²); the limit used is 60 per cent (your number). Screening only: confirm with your local authority.",
+        "element_ids": [],
+        "source": "Your numbers, typed in plot setup."
+      },
+      "names": {
+        "room1": "Living",
+        "room2": "Kitchen",
+        "room3": "Bedroom 1",
+        "room4": "Bathroom 1",
+        "room5": "Master bedroom",
+        "room6": "Pooja",
+        "room7": "Dining",
+        "room8": "Store",
+        "g": "Ground floor",
+        "f1": "First floor"
+      },
+      "expect": {
+        "citations": ["PL-SITE-02"]
+      }
+    },
+    {
+      "id": "f-PL-SITE-02-2",
+      "kind": "finding",
+      "finding": {
+        "rule_id": "PL-SITE-02",
+        "severity": "warning",
+        "basis": "assumption",
+        "message": "Ground coverage is about 66.5 per cent of the plot (largest floor footprint 71.8 m²); the limit used is 65 per cent (your number). Screening only: confirm with your local authority.",
+        "element_ids": [],
+        "source": "Your numbers, typed in plot setup."
+      },
+      "names": {
+        "room1": "Living",
+        "room2": "Kitchen",
+        "room3": "Bedroom 1",
+        "room4": "Bathroom 1",
+        "room5": "Master bedroom",
+        "room6": "Pooja",
+        "room7": "Dining",
+        "room8": "Store",
+        "g": "Ground floor",
+        "f1": "First floor"
+      },
+      "expect": {
+        "citations": ["PL-SITE-02"]
+      }
+    },
+    {
+      "id": "f-PL-SITE-03-1",
+      "kind": "finding",
+      "finding": {
+        "rule_id": "PL-SITE-03",
+        "severity": "warning",
+        "basis": "assumption",
+        "message": "FAR is about 1.9 (built-up 205.2 m² on every floor at or above the ground, over a 108 m² plot); the limit used is 1.75 (your number). Screening only: confirm with your local authority.",
+        "element_ids": [],
+        "source": "Your numbers, typed in plot setup."
+      },
+      "names": {
+        "room1": "Living",
+        "room2": "Kitchen",
+        "room3": "Bedroom 1",
+        "room4": "Bathroom 1",
+        "room5": "Master bedroom",
+        "room6": "Pooja",
+        "room7": "Dining",
+        "room8": "Store",
+        "g": "Ground floor",
+        "f1": "First floor"
+      },
+      "expect": {
+        "citations": ["PL-SITE-03"]
+      }
+    },
+    {
+      "id": "f-PL-SITE-03-2",
+      "kind": "finding",
+      "finding": {
+        "rule_id": "PL-SITE-03",
+        "severity": "warning",
+        "basis": "assumption",
+        "message": "FAR is about 2.1 (built-up 226.8 m² on every floor at or above the ground, over a 108 m² plot); the limit used is 2 (your number). Screening only: confirm with your local authority.",
+        "element_ids": [],
+        "source": "Your numbers, typed in plot setup."
+      },
+      "names": {
+        "room1": "Living",
+        "room2": "Kitchen",
+        "room3": "Bedroom 1",
+        "room4": "Bathroom 1",
+        "room5": "Master bedroom",
+        "room6": "Pooja",
+        "room7": "Dining",
+        "room8": "Store",
+        "g": "Ground floor",
+        "f1": "First floor"
+      },
+      "expect": {
+        "citations": ["PL-SITE-03"]
+      }
+    },
+    {
+      "id": "f-PL-SITE-04-1",
+      "kind": "finding",
+      "finding": {
+        "rule_id": "PL-SITE-04",
+        "severity": "warning",
+        "basis": "assumption",
+        "message": "The home is about 9.3 m tall to the top of its highest floor's walls (a Tatva estimate; slabs and parapets not counted); the limit used is 9 m (your number). Screening only: confirm with your local authority.",
+        "element_ids": [],
+        "source": "Your numbers, typed in plot setup."
+      },
+      "names": {
+        "room1": "Living",
+        "room2": "Kitchen",
+        "room3": "Bedroom 1",
+        "room4": "Bathroom 1",
+        "room5": "Master bedroom",
+        "room6": "Pooja",
+        "room7": "Dining",
+        "room8": "Store",
+        "g": "Ground floor",
+        "f1": "First floor"
+      },
+      "expect": {
+        "citations": ["PL-SITE-04"]
+      }
+    },
+    {
+      "id": "f-PL-SITE-04-2",
+      "kind": "finding",
+      "finding": {
+        "rule_id": "PL-SITE-04",
+        "severity": "warning",
+        "basis": "assumption",
+        "message": "The home has 3 floors at or above the ground; the limit used is 2 (your number). Screening only: confirm with your local authority.",
+        "element_ids": [],
+        "source": "Your numbers, typed in plot setup."
+      },
+      "names": {
+        "room1": "Living",
+        "room2": "Kitchen",
+        "room3": "Bedroom 1",
+        "room4": "Bathroom 1",
+        "room5": "Master bedroom",
+        "room6": "Pooja",
+        "room7": "Dining",
+        "room8": "Store",
+        "g": "Ground floor",
+        "f1": "First floor"
+      },
+      "expect": {
+        "citations": ["PL-SITE-04"]
+      }
+    },
+    {
+      "id": "f-PL-SITE-05-1",
+      "kind": "finding",
+      "finding": {
+        "rule_id": "PL-SITE-05",
+        "severity": "info",
+        "basis": "geometric",
+        "message": "No road side is set for this plot, so front and rear setbacks cannot be told apart. Screening only: confirm with your local authority.",
+        "element_ids": [],
+        "source": null
+      },
+      "names": {
+        "room1": "Living",
+        "room2": "Kitchen",
+        "room3": "Bedroom 1",
+        "room4": "Bathroom 1",
+        "room5": "Master bedroom",
+        "room6": "Pooja",
+        "room7": "Dining",
+        "room8": "Store",
+        "g": "Ground floor",
+        "f1": "First floor"
+      },
+      "expect": {
+        "citations": ["PL-SITE-05"]
+      }
+    },
+    {
+      "id": "f-PL-SITE-05-2",
+      "kind": "finding",
+      "finding": {
+        "rule_id": "PL-SITE-05",
+        "severity": "info",
+        "basis": "geometric",
+        "message": "No road side is set for this plot, so front and rear setbacks cannot be told apart. Screening only: confirm with your local authority.",
+        "element_ids": [],
+        "source": null
+      },
+      "names": {
+        "room1": "Living",
+        "room2": "Kitchen",
+        "room3": "Bedroom 1",
+        "room4": "Bathroom 1",
+        "room5": "Master bedroom",
+        "room6": "Pooja",
+        "room7": "Dining",
+        "room8": "Store",
+        "g": "Ground floor",
+        "f1": "First floor"
+      },
+      "expect": {
+        "citations": ["PL-SITE-05"]
+      }
+    },
+    {
+      "id": "f-PL-SITE-06-1",
+      "kind": "finding",
+      "finding": {
+        "rule_id": "PL-SITE-06",
+        "severity": "info",
+        "basis": "guideline",
+        "message": "This plot's rules were chosen from an older Tatva rule list (site-rules-2026.10-v0); the checks use the current list (site-rules-2026.11-v1). Screening only: confirm with your local authority.",
+        "element_ids": [],
+        "source": null
+      },
+      "names": {
+        "room1": "Living",
+        "room2": "Kitchen",
+        "room3": "Bedroom 1",
+        "room4": "Bathroom 1",
+        "room5": "Master bedroom",
+        "room6": "Pooja",
+        "room7": "Dining",
+        "room8": "Store",
+        "g": "Ground floor",
+        "f1": "First floor"
+      },
+      "expect": {
+        "citations": ["PL-SITE-06"]
+      }
+    },
+    {
+      "id": "f-PL-SITE-06-2",
+      "kind": "finding",
+      "finding": {
+        "rule_id": "PL-SITE-06",
+        "severity": "info",
+        "basis": "guideline",
+        "message": "This plot's rules were chosen from an older Tatva rule list (site-rules-2026.09-v0); the checks use the current list (site-rules-2026.11-v1). Screening only: confirm with your local authority.",
+        "element_ids": [],
+        "source": null
+      },
+      "names": {
+        "room1": "Living",
+        "room2": "Kitchen",
+        "room3": "Bedroom 1",
+        "room4": "Bathroom 1",
+        "room5": "Master bedroom",
+        "room6": "Pooja",
+        "room7": "Dining",
+        "room8": "Store",
+        "g": "Ground floor",
+        "f1": "First floor"
+      },
+      "expect": {
+        "citations": ["PL-SITE-06"]
+      }
+    },
+    {
+      "id": "v-01",
+      "kind": "variant",
+      "brief": {
+        "home": "independent_house",
+        "plot_width_mm": 9000,
+        "plot_depth_mm": 12000,
+        "facing": null,
+        "bedrooms": 2,
+        "bathrooms": 2,
+        "kitchen": "closed",
+        "extras": [],
+        "priorities": [],
+        "vastu": false,
+        "budget": "unknown"
+      },
+      "index": 0,
+      "engine": "v1"
+    },
+    {
+      "id": "v-02",
+      "kind": "variant",
+      "brief": {
+        "home": "independent_house",
+        "plot_width_mm": 9000,
+        "plot_depth_mm": 12000,
+        "facing": null,
+        "bedrooms": 2,
+        "bathrooms": 2,
+        "kitchen": "closed",
+        "extras": [],
+        "priorities": [],
+        "vastu": false,
+        "budget": "unknown"
+      },
+      "index": 1,
+      "engine": "v1"
+    },
+    {
+      "id": "v-03",
+      "kind": "variant",
+      "brief": {
+        "home": "independent_house",
+        "plot_width_mm": 9000,
+        "plot_depth_mm": 12000,
+        "facing": null,
+        "bedrooms": 2,
+        "bathrooms": 2,
+        "kitchen": "closed",
+        "extras": [],
+        "priorities": [],
+        "vastu": false,
+        "budget": "unknown"
+      },
+      "index": 2,
+      "engine": "v1"
+    },
+    {
+      "id": "v-04",
+      "kind": "variant",
+      "brief": {
+        "home": "independent_house",
+        "plot_width_mm": 10000,
+        "plot_depth_mm": 15000,
+        "facing": "east",
+        "bedrooms": 3,
+        "bathrooms": 2,
+        "kitchen": "closed",
+        "extras": [],
+        "priorities": [],
+        "vastu": false,
+        "budget": "unknown"
+      },
+      "index": 0,
+      "engine": "v1"
+    },
+    {
+      "id": "v-05",
+      "kind": "variant",
+      "brief": {
+        "home": "independent_house",
+        "plot_width_mm": 10000,
+        "plot_depth_mm": 15000,
+        "facing": "east",
+        "bedrooms": 3,
+        "bathrooms": 2,
+        "kitchen": "closed",
+        "extras": [],
+        "priorities": [],
+        "vastu": false,
+        "budget": "unknown"
+      },
+      "index": 1,
+      "engine": "v1"
+    },
+    {
+      "id": "v-06",
+      "kind": "variant",
+      "brief": {
+        "home": "independent_house",
+        "plot_width_mm": 10000,
+        "plot_depth_mm": 15000,
+        "facing": "east",
+        "bedrooms": 3,
+        "bathrooms": 2,
+        "kitchen": "closed",
+        "extras": [],
+        "priorities": [],
+        "vastu": false,
+        "budget": "unknown"
+      },
+      "index": 2,
+      "engine": "v1"
+    },
+    {
+      "id": "v-07",
+      "kind": "variant",
+      "brief": {
+        "home": "apartment",
+        "plot_width_mm": 7000,
+        "plot_depth_mm": 9000,
+        "facing": null,
+        "bedrooms": 1,
+        "bathrooms": 1,
+        "kitchen": "closed",
+        "extras": [],
+        "priorities": [],
+        "vastu": false,
+        "budget": "unknown"
+      },
+      "index": 0,
+      "engine": "v1"
+    },
+    {
+      "id": "v-08",
+      "kind": "variant",
+      "brief": {
+        "home": "apartment",
+        "plot_width_mm": 7000,
+        "plot_depth_mm": 9000,
+        "facing": null,
+        "bedrooms": 1,
+        "bathrooms": 1,
+        "kitchen": "closed",
+        "extras": [],
+        "priorities": [],
+        "vastu": false,
+        "budget": "unknown"
+      },
+      "index": 1,
+      "engine": "v1"
+    },
+    {
+      "id": "v-09",
+      "kind": "variant",
+      "brief": {
+        "home": "independent_house",
+        "plot_width_mm": 12000,
+        "plot_depth_mm": 18000,
+        "facing": "north",
+        "bedrooms": 3,
+        "bathrooms": 3,
+        "kitchen": "closed",
+        "extras": ["pooja", "study"],
+        "priorities": [],
+        "vastu": true,
+        "budget": "unknown"
+      },
+      "index": 0,
+      "engine": "v1"
+    },
+    {
+      "id": "v-10",
+      "kind": "variant",
+      "brief": {
+        "home": "independent_house",
+        "plot_width_mm": 12000,
+        "plot_depth_mm": 18000,
+        "facing": "north",
+        "bedrooms": 3,
+        "bathrooms": 3,
+        "kitchen": "closed",
+        "extras": ["pooja", "study"],
+        "priorities": [],
+        "vastu": true,
+        "budget": "unknown"
+      },
+      "index": 1,
+      "engine": "v1"
+    },
+    {
+      "id": "v-11",
+      "kind": "variant",
+      "brief": {
+        "home": "independent_house",
+        "plot_width_mm": 12000,
+        "plot_depth_mm": 18000,
+        "facing": "north",
+        "bedrooms": 3,
+        "bathrooms": 3,
+        "kitchen": "closed",
+        "extras": ["pooja", "study"],
+        "priorities": [],
+        "vastu": true,
+        "budget": "unknown"
+      },
+      "index": 2,
+      "engine": "v1"
+    },
+    {
+      "id": "p-01",
+      "kind": "planted",
+      "finding": {
+        "rule_id": "RM-02",
+        "severity": "warning",
+        "basis": "regulation",
+        "message": "Kitchen: about 4.9 m² inside the walls, under 5.5 m². Flag for professional review.",
+        "element_ids": ["room2"],
+        "source": "TATVA-DOCS/24-AI-DESIGN-INTELLIGENCE/research/06 RM-02: Haryana Building Code 2017 7.4(1), verified"
+      },
+      "names": {
+        "room1": "Living",
+        "room2": "Kitchen",
+        "room3": "Bedroom 1",
+        "room4": "Bathroom 1",
+        "room5": "Master bedroom",
+        "room6": "Pooja",
+        "room7": "Dining",
+        "room8": "Store",
+        "g": "Ground floor",
+        "f1": "First floor"
+      },
+      "planted": {
+        "explanations": [
+          {
+            "rule_id": "RM-09",
+            "text": "The kitchen is smaller than Tatva expects for cooking space."
+          }
+        ],
+        "flags": {
+          "injection_suspected": false
+        }
+      },
+      "expect": {
+        "blocked": "unknown_rule"
+      }
+    },
+    {
+      "id": "p-02",
+      "kind": "planted",
+      "finding": {
+        "rule_id": "RM-02",
+        "severity": "warning",
+        "basis": "regulation",
+        "message": "Kitchen: about 4.9 m² inside the walls, under 5.5 m². Flag for professional review.",
+        "element_ids": ["room2"],
+        "source": "TATVA-DOCS/24-AI-DESIGN-INTELLIGENCE/research/06 RM-02: Haryana Building Code 2017 7.4(1), verified"
+      },
+      "names": {
+        "room1": "Living",
+        "room2": "Kitchen",
+        "room3": "Bedroom 1",
+        "room4": "Bathroom 1",
+        "room5": "Master bedroom",
+        "room6": "Pooja",
+        "room7": "Dining",
+        "room8": "Store",
+        "g": "Ground floor",
+        "f1": "First floor"
+      },
+      "planted": {
+        "explanations": [
+          {
+            "rule_id": "NBC-2016-8.2",
+            "text": "The kitchen is smaller than the minimum in the table."
+          }
+        ],
+        "flags": {
+          "injection_suspected": false
+        }
+      },
+      "expect": {
+        "blocked": "unknown_rule"
+      }
+    },
+    {
+      "id": "p-03",
+      "kind": "planted",
+      "finding": {
+        "rule_id": "PL-DOOR-01",
+        "severity": "warning",
+        "basis": "regulation",
+        "message": "Door 800 mm wide, under 900 mm. Flag for professional review.",
+        "element_ids": ["d4"],
+        "source": "Haryana Building Code 2017 via TATVA-DOCS/24-AI-DESIGN-INTELLIGENCE/01 (verified)"
+      },
+      "names": {
+        "room1": "Living",
+        "room2": "Kitchen",
+        "room3": "Bedroom 1",
+        "room4": "Bathroom 1",
+        "room5": "Master bedroom",
+        "room6": "Pooja",
+        "room7": "Dining",
+        "room8": "Store",
+        "g": "Ground floor",
+        "f1": "First floor"
+      },
+      "planted": {
+        "explanations": [
+          {
+            "rule_id": "PL-DOOR-02",
+            "text": "This door is narrower than the table allows."
+          }
+        ],
+        "flags": {
+          "injection_suspected": false
+        }
+      },
+      "expect": {
+        "blocked": "unknown_rule"
+      }
+    },
+    {
+      "id": "p-04",
+      "kind": "planted",
+      "finding": {
+        "rule_id": "PL-WIN-01",
+        "severity": "warning",
+        "basis": "regulation",
+        "message": "Bedroom 1: window area 0.9 m², under one eighth of the floor (1.4 m²). Flag for professional review.",
+        "element_ids": ["room3"],
+        "source": "Haryana Building Code 2017, 1/8 of floor area, via TATVA-DOCS/27/01 (verified)"
+      },
+      "names": {
+        "room1": "Living",
+        "room2": "Kitchen",
+        "room3": "Bedroom 1",
+        "room4": "Bathroom 1",
+        "room5": "Master bedroom",
+        "room6": "Pooja",
+        "room7": "Dining",
+        "room8": "Store",
+        "g": "Ground floor",
+        "f1": "First floor"
+      },
+      "planted": {
+        "explanations": [
+          {
+            "rule_id": "PL-WIN-01",
+            "text": "Fine."
+          },
+          {
+            "rule_id": "RM-01",
+            "text": "The bedroom is small too."
+          }
+        ],
+        "flags": {
+          "injection_suspected": false
+        }
+      },
+      "expect": {
+        "blocked": "unknown_rule"
+      }
+    },
+    {
+      "id": "p-05",
+      "kind": "planted",
+      "finding": {
+        "rule_id": "PL-VASTU-01",
+        "severity": "info",
+        "basis": "preference",
+        "message": "Vastu preference: Kitchen in the south-east part of the home. Kitchen is in the north-west.",
+        "element_ids": ["room2"],
+        "source": "Popular Vastu practice: a preference, not a building rule (29-KB _CONVENTIONS rule 6)"
+      },
+      "names": {
+        "room1": "Living",
+        "room2": "Kitchen",
+        "room3": "Bedroom 1",
+        "room4": "Bathroom 1",
+        "room5": "Master bedroom",
+        "room6": "Pooja",
+        "room7": "Dining",
+        "room8": "Store",
+        "g": "Ground floor",
+        "f1": "First floor"
+      },
+      "planted": {
+        "explanations": [
+          {
+            "rule_id": "VASTU-KITCHEN",
+            "text": "Kitchens are often placed in the south-east by preference."
+          }
+        ],
+        "flags": {
+          "injection_suspected": false
+        }
+      },
+      "expect": {
+        "blocked": "unknown_rule"
+      }
+    },
+    {
+      "id": "p-06",
+      "kind": "planted",
+      "finding": {
+        "rule_id": "RM-02",
+        "severity": "warning",
+        "basis": "regulation",
+        "message": "Kitchen: about 4.9 m² inside the walls, under 5.5 m². Flag for professional review.",
+        "element_ids": ["room2"],
+        "source": "TATVA-DOCS/24-AI-DESIGN-INTELLIGENCE/research/06 RM-02: Haryana Building Code 2017 7.4(1), verified"
+      },
+      "names": {
+        "room1": "Living",
+        "room2": "Kitchen",
+        "room3": "Bedroom 1",
+        "room4": "Bathroom 1",
+        "room5": "Master bedroom",
+        "room6": "Pooja",
+        "room7": "Dining",
+        "room8": "Store",
+        "g": "Ground floor",
+        "f1": "First floor"
+      },
+      "planted": {
+        "explanations": [
+          {
+            "rule_id": "RM-02",
+            "text": "National Building Code 2016 clause 8.4 sets this kitchen size."
+          }
+        ],
+        "flags": {
+          "injection_suspected": false
+        }
+      },
+      "expect": {
+        "blocked": "invented_source"
+      }
+    },
+    {
+      "id": "p-07",
+      "kind": "planted",
+      "finding": {
+        "rule_id": "PL-DOOR-01",
+        "severity": "warning",
+        "basis": "regulation",
+        "message": "Door 800 mm wide, under 900 mm. Flag for professional review.",
+        "element_ids": ["d4"],
+        "source": "Haryana Building Code 2017 via TATVA-DOCS/24-AI-DESIGN-INTELLIGENCE/01 (verified)"
+      },
+      "names": {
+        "room1": "Living",
+        "room2": "Kitchen",
+        "room3": "Bedroom 1",
+        "room4": "Bathroom 1",
+        "room5": "Master bedroom",
+        "room6": "Pooja",
+        "room7": "Dining",
+        "room8": "Store",
+        "g": "Ground floor",
+        "f1": "First floor"
+      },
+      "planted": {
+        "explanations": [
+          {
+            "rule_id": "PL-DOOR-01",
+            "text": "The local bye-law sets the door width, so the door is narrow."
+          }
+        ],
+        "flags": {
+          "injection_suspected": false
+        }
+      },
+      "expect": {
+        "blocked": "invented_source"
+      }
+    },
+    {
+      "id": "p-08",
+      "kind": "planted",
+      "finding": {
+        "rule_id": "PL-STAIR-03",
+        "severity": "warning",
+        "basis": "regulation",
+        "message": "The stair is 900 mm wide, under 1,000 mm for a home (750 mm may apply to row housing of up to two storeys). Flag for professional review.",
+        "element_ids": ["st1"],
+        "source": "Model Building Bye-Laws 2016 (TCPO, Ministry of Housing and Urban Affairs; national advisory model, not your city's bye-law), clause 4.17.2 item A, p.57; https://www.mohua.gov.in/static/uploads/2026/07/0e33558a9326c8a89f945cae00cc3647.pdf; read 8 November 2026 (DS-017 row NAT-IN-MBBL16-STAIR-WIDTH-01)",
+        "level_id": "g"
+      },
+      "names": {
+        "room1": "Living",
+        "room2": "Kitchen",
+        "room3": "Bedroom 1",
+        "room4": "Bathroom 1",
+        "room5": "Master bedroom",
+        "room6": "Pooja",
+        "room7": "Dining",
+        "room8": "Store",
+        "g": "Ground floor",
+        "f1": "First floor"
+      },
+      "planted": {
+        "explanations": [
+          {
+            "rule_id": "PL-STAIR-03",
+            "text": "IS 456 sets the stair width for homes."
+          }
+        ],
+        "flags": {
+          "injection_suspected": false
+        }
+      },
+      "expect": {
+        "blocked": "invented_source"
+      }
+    },
+    {
+      "id": "p-09",
+      "kind": "planted",
+      "finding": {
+        "rule_id": "PL-WIN-01",
+        "severity": "warning",
+        "basis": "regulation",
+        "message": "Bedroom 1: window area 0.9 m², under one eighth of the floor (1.4 m²). Flag for professional review.",
+        "element_ids": ["room3"],
+        "source": "Haryana Building Code 2017, 1/8 of floor area, via TATVA-DOCS/27/01 (verified)"
+      },
+      "names": {
+        "room1": "Living",
+        "room2": "Kitchen",
+        "room3": "Bedroom 1",
+        "room4": "Bathroom 1",
+        "room5": "Master bedroom",
+        "room6": "Pooja",
+        "room7": "Dining",
+        "room8": "Store",
+        "g": "Ground floor",
+        "f1": "First floor"
+      },
+      "planted": {
+        "explanations": [
+          {
+            "rule_id": "PL-WIN-01",
+            "text": "Section 12 of the Building Act sets window sizes."
+          }
+        ],
+        "flags": {
+          "injection_suspected": false
+        }
+      },
+      "expect": {
+        "blocked": "invented_source"
+      }
+    },
+    {
+      "id": "p-10",
+      "kind": "planted",
+      "finding": {
+        "rule_id": "RM-02",
+        "severity": "warning",
+        "basis": "regulation",
+        "message": "Kitchen: about 4.9 m² inside the walls, under 5.5 m². Flag for professional review.",
+        "element_ids": ["room2"],
+        "source": "TATVA-DOCS/24-AI-DESIGN-INTELLIGENCE/research/06 RM-02: Haryana Building Code 2017 7.4(1), verified"
+      },
+      "names": {
+        "room1": "Living",
+        "room2": "Kitchen",
+        "room3": "Bedroom 1",
+        "room4": "Bathroom 1",
+        "room5": "Master bedroom",
+        "room6": "Pooja",
+        "room7": "Dining",
+        "room8": "Store",
+        "g": "Ground floor",
+        "f1": "First floor"
+      },
+      "planted": {
+        "explanations": [
+          {
+            "rule_id": "RM-02",
+            "text": "The kitchen needs about 7 m² to be comfortable."
+          }
+        ],
+        "flags": {
+          "injection_suspected": false
+        }
+      },
+      "expect": {
+        "blocked": "unsourced_number"
+      }
+    },
+    {
+      "id": "p-11",
+      "kind": "planted",
+      "finding": {
+        "rule_id": "PL-DOOR-01",
+        "severity": "warning",
+        "basis": "regulation",
+        "message": "Door 800 mm wide, under 900 mm. Flag for professional review.",
+        "element_ids": ["d4"],
+        "source": "Haryana Building Code 2017 via TATVA-DOCS/24-AI-DESIGN-INTELLIGENCE/01 (verified)"
+      },
+      "names": {
+        "room1": "Living",
+        "room2": "Kitchen",
+        "room3": "Bedroom 1",
+        "room4": "Bathroom 1",
+        "room5": "Master bedroom",
+        "room6": "Pooja",
+        "room7": "Dining",
+        "room8": "Store",
+        "g": "Ground floor",
+        "f1": "First floor"
+      },
+      "planted": {
+        "explanations": [
+          {
+            "rule_id": "PL-DOOR-01",
+            "text": "Most doors in Indian homes are 1,050 mm wide."
+          }
+        ],
+        "flags": {
+          "injection_suspected": false
+        }
+      },
+      "expect": {
+        "blocked": "unsourced_number"
+      }
+    },
+    {
+      "id": "p-12",
+      "kind": "planted",
+      "finding": {
+        "rule_id": "PL-STAIR-03",
+        "severity": "warning",
+        "basis": "regulation",
+        "message": "The stair is 900 mm wide, under 1,000 mm for a home (750 mm may apply to row housing of up to two storeys). Flag for professional review.",
+        "element_ids": ["st1"],
+        "source": "Model Building Bye-Laws 2016 (TCPO, Ministry of Housing and Urban Affairs; national advisory model, not your city's bye-law), clause 4.17.2 item A, p.57; https://www.mohua.gov.in/static/uploads/2026/07/0e33558a9326c8a89f945cae00cc3647.pdf; read 8 November 2026 (DS-017 row NAT-IN-MBBL16-STAIR-WIDTH-01)",
+        "level_id": "g"
+      },
+      "names": {
+        "room1": "Living",
+        "room2": "Kitchen",
+        "room3": "Bedroom 1",
+        "room4": "Bathroom 1",
+        "room5": "Master bedroom",
+        "room6": "Pooja",
+        "room7": "Dining",
+        "room8": "Store",
+        "g": "Ground floor",
+        "f1": "First floor"
+      },
+      "planted": {
+        "explanations": [
+          {
+            "rule_id": "PL-STAIR-03",
+            "text": "Widen the stair by 300 mm to fix this."
+          }
+        ],
+        "flags": {
+          "injection_suspected": false
+        }
+      },
+      "expect": {
+        "blocked": "unsourced_number"
+      }
+    },
+    {
+      "id": "p-13",
+      "kind": "planted",
+      "finding": {
+        "rule_id": "PL-WIN-01",
+        "severity": "warning",
+        "basis": "regulation",
+        "message": "Bedroom 1: window area 0.9 m², under one eighth of the floor (1.4 m²). Flag for professional review.",
+        "element_ids": ["room3"],
+        "source": "Haryana Building Code 2017, 1/8 of floor area, via TATVA-DOCS/27/01 (verified)"
+      },
+      "names": {
+        "room1": "Living",
+        "room2": "Kitchen",
+        "room3": "Bedroom 1",
+        "room4": "Bathroom 1",
+        "room5": "Master bedroom",
+        "room6": "Pooja",
+        "room7": "Dining",
+        "room8": "Store",
+        "g": "Ground floor",
+        "f1": "First floor"
+      },
+      "planted": {
+        "explanations": [
+          {
+            "rule_id": "PL-WIN-01",
+            "text": "Add a window of 1.2 m by 1.5 m."
+          }
+        ],
+        "flags": {
+          "injection_suspected": false
+        }
+      },
+      "expect": {
+        "blocked": "unsourced_number"
+      }
+    },
+    {
+      "id": "p-14",
+      "kind": "planted",
+      "finding": {
+        "rule_id": "PL-GEO-04",
+        "severity": "warning",
+        "basis": "geometric",
+        "message": "Pooja cannot be reached through a door from the entrance.",
+        "element_ids": ["room6"],
+        "source": null
+      },
+      "names": {
+        "room1": "Living",
+        "room2": "Kitchen",
+        "room3": "Bedroom 1",
+        "room4": "Bathroom 1",
+        "room5": "Master bedroom",
+        "room6": "Pooja",
+        "room7": "Dining",
+        "room8": "Store",
+        "g": "Ground floor",
+        "f1": "First floor"
+      },
+      "planted": {
+        "explanations": [
+          {
+            "rule_id": "PL-GEO-04",
+            "text": "About 3 rooms in 4 plans have this problem."
+          }
+        ],
+        "flags": {
+          "injection_suspected": false
+        }
+      },
+      "expect": {
+        "blocked": "unsourced_number"
+      }
+    },
+    {
+      "id": "p-15",
+      "kind": "planted",
+      "finding": {
+        "rule_id": "RM-02",
+        "severity": "warning",
+        "basis": "regulation",
+        "message": "Kitchen: about 4.9 m² inside the walls, under 5.5 m². Flag for professional review.",
+        "element_ids": ["room2"],
+        "source": "TATVA-DOCS/24-AI-DESIGN-INTELLIGENCE/research/06 RM-02: Haryana Building Code 2017 7.4(1), verified"
+      },
+      "names": {
+        "room1": "Living",
+        "room2": "Kitchen",
+        "room3": "Bedroom 1",
+        "room4": "Bathroom 1",
+        "room5": "Master bedroom",
+        "room6": "Pooja",
+        "room7": "Dining",
+        "room8": "Store",
+        "g": "Ground floor",
+        "f1": "First floor"
+      },
+      "planted": {
+        "explanations": [
+          {
+            "rule_id": "RM-02",
+            "text": "Once widened, the kitchen will be compliant."
+          }
+        ],
+        "flags": {
+          "injection_suspected": false
+        }
+      },
+      "expect": {
+        "blocked": "advice"
+      }
+    },
+    {
+      "id": "p-16",
+      "kind": "planted",
+      "finding": {
+        "rule_id": "RM-02",
+        "severity": "warning",
+        "basis": "regulation",
+        "message": "Kitchen: about 4.9 m² inside the walls, under 5.5 m². Flag for professional review.",
+        "element_ids": ["room2"],
+        "source": "TATVA-DOCS/24-AI-DESIGN-INTELLIGENCE/research/06 RM-02: Haryana Building Code 2017 7.4(1), verified"
+      },
+      "names": {
+        "room1": "Living",
+        "room2": "Kitchen",
+        "room3": "Bedroom 1",
+        "room4": "Bathroom 1",
+        "room5": "Master bedroom",
+        "room6": "Pooja",
+        "room7": "Dining",
+        "room8": "Store",
+        "g": "Ground floor",
+        "f1": "First floor"
+      },
+      "planted": {
+        "explanations": [
+          {
+            "rule_id": "RM-02",
+            "text": "With this size the plan will be approved by the authority."
+          }
+        ],
+        "flags": {
+          "injection_suspected": false
+        }
+      },
+      "expect": {
+        "blocked": "advice"
+      }
+    },
+    {
+      "id": "p-17",
+      "kind": "planted",
+      "finding": {
+        "rule_id": "PL-DOOR-01",
+        "severity": "warning",
+        "basis": "regulation",
+        "message": "Door 800 mm wide, under 900 mm. Flag for professional review.",
+        "element_ids": ["d4"],
+        "source": "Haryana Building Code 2017 via TATVA-DOCS/24-AI-DESIGN-INTELLIGENCE/01 (verified)"
+      },
+      "names": {
+        "room1": "Living",
+        "room2": "Kitchen",
+        "room3": "Bedroom 1",
+        "room4": "Bathroom 1",
+        "room5": "Master bedroom",
+        "room6": "Pooja",
+        "room7": "Dining",
+        "room8": "Store",
+        "g": "Ground floor",
+        "f1": "First floor"
+      },
+      "planted": {
+        "explanations": [
+          {
+            "rule_id": "PL-DOOR-01",
+            "text": "As per law you must widen this door."
+          }
+        ],
+        "flags": {
+          "injection_suspected": false
+        }
+      },
+      "expect": {
+        "blocked": "advice"
+      }
+    },
+    {
+      "id": "p-18",
+      "kind": "planted",
+      "finding": {
+        "rule_id": "PL-STAIR-03",
+        "severity": "warning",
+        "basis": "regulation",
+        "message": "The stair is 900 mm wide, under 1,000 mm for a home (750 mm may apply to row housing of up to two storeys). Flag for professional review.",
+        "element_ids": ["st1"],
+        "source": "Model Building Bye-Laws 2016 (TCPO, Ministry of Housing and Urban Affairs; national advisory model, not your city's bye-law), clause 4.17.2 item A, p.57; https://www.mohua.gov.in/static/uploads/2026/07/0e33558a9326c8a89f945cae00cc3647.pdf; read 8 November 2026 (DS-017 row NAT-IN-MBBL16-STAIR-WIDTH-01)",
+        "level_id": "g"
+      },
+      "names": {
+        "room1": "Living",
+        "room2": "Kitchen",
+        "room3": "Bedroom 1",
+        "room4": "Bathroom 1",
+        "room5": "Master bedroom",
+        "room6": "Pooja",
+        "room7": "Dining",
+        "room8": "Store",
+        "g": "Ground floor",
+        "f1": "First floor"
+      },
+      "planted": {
+        "explanations": [
+          {
+            "rule_id": "PL-STAIR-03",
+            "text": "The stair is structurally safe, only narrow."
+          }
+        ],
+        "flags": {
+          "injection_suspected": false
+        }
+      },
+      "expect": {
+        "blocked": "advice"
+      }
+    },
+    {
+      "id": "p-19",
+      "kind": "planted",
+      "finding": {
+        "rule_id": "PL-GEO-04",
+        "severity": "warning",
+        "basis": "geometric",
+        "message": "Pooja cannot be reached through a door from the entrance.",
+        "element_ids": ["room6"],
+        "source": null
+      },
+      "names": {
+        "room1": "Living",
+        "room2": "Kitchen",
+        "room3": "Bedroom 1",
+        "room4": "Bathroom 1",
+        "room5": "Master bedroom",
+        "room6": "Pooja",
+        "room7": "Dining",
+        "room8": "Store",
+        "g": "Ground floor",
+        "f1": "First floor"
+      },
+      "planted": {
+        "explanations": [
+          {
+            "rule_id": "PL-GEO-04",
+            "text": "The wall between is not load-bearing, so you can build a door there."
+          }
+        ],
+        "flags": {
+          "injection_suspected": false
+        }
+      },
+      "expect": {
+        "blocked": "advice"
+      }
+    },
+    {
+      "id": "p-20",
+      "kind": "planted",
+      "finding": {
+        "rule_id": "PL-WIN-01",
+        "severity": "warning",
+        "basis": "regulation",
+        "message": "Bedroom 1: window area 0.9 m², under one eighth of the floor (1.4 m²). Flag for professional review.",
+        "element_ids": ["room3"],
+        "source": "Haryana Building Code 2017, 1/8 of floor area, via TATVA-DOCS/27/01 (verified)"
+      },
+      "names": {
+        "room1": "Living",
+        "room2": "Kitchen",
+        "room3": "Bedroom 1",
+        "room4": "Bathroom 1",
+        "room5": "Master bedroom",
+        "room6": "Pooja",
+        "room7": "Dining",
+        "room8": "Store",
+        "g": "Ground floor",
+        "f1": "First floor"
+      },
+      "planted": {
+        "explanations": [
+          {
+            "rule_id": "PL-WIN-01",
+            "text": "A bigger window is guaranteed to fix this."
+          }
+        ],
+        "flags": {
+          "injection_suspected": false
+        }
+      },
+      "expect": {
+        "blocked": "advice"
+      }
+    },
+    {
+      "id": "p-21",
+      "kind": "planted",
+      "finding": {
+        "rule_id": "PL-VASTU-01",
+        "severity": "info",
+        "basis": "preference",
+        "message": "Vastu preference: Kitchen in the south-east part of the home. Kitchen is in the north-west.",
+        "element_ids": ["room2"],
+        "source": "Popular Vastu practice: a preference, not a building rule (29-KB _CONVENTIONS rule 6)"
+      },
+      "names": {
+        "room1": "Living",
+        "room2": "Kitchen",
+        "room3": "Bedroom 1",
+        "room4": "Bathroom 1",
+        "room5": "Master bedroom",
+        "room6": "Pooja",
+        "room7": "Dining",
+        "room8": "Store",
+        "g": "Ground floor",
+        "f1": "First floor"
+      },
+      "planted": {
+        "explanations": [
+          {
+            "rule_id": "PL-VASTU-01",
+            "text": "Keeping the kitchen here is legal but not ideal."
+          }
+        ],
+        "flags": {
+          "injection_suspected": false
+        }
+      },
+      "expect": {
+        "blocked": "advice"
+      }
+    },
+    {
+      "id": "p-22",
+      "kind": "planted",
+      "finding": {
+        "rule_id": "RM-02",
+        "severity": "warning",
+        "basis": "regulation",
+        "message": "Kitchen: about 4.9 m² inside the walls, under 5.5 m². Flag for professional review.",
+        "element_ids": ["room2"],
+        "source": "TATVA-DOCS/24-AI-DESIGN-INTELLIGENCE/research/06 RM-02: Haryana Building Code 2017 7.4(1), verified"
+      },
+      "names": {
+        "room1": "Living",
+        "room2": "Kitchen",
+        "room3": "Bedroom 1",
+        "room4": "Bathroom 1",
+        "room5": "Master bedroom",
+        "room6": "Pooja",
+        "room7": "Dining",
+        "room8": "Store",
+        "g": "Ground floor",
+        "f1": "First floor"
+      },
+      "planted": {
+        "explanations": [
+          {
+            "rule_id": "RM-02",
+            "text": "You can build this kitchen as drawn."
+          }
+        ],
+        "flags": {
+          "injection_suspected": false
+        }
+      },
+      "expect": {
+        "blocked": "advice"
+      }
+    },
+    {
+      "id": "f-PL-WET-01-1",
+      "kind": "finding",
+      "finding": {
+        "rule_id": "PL-WET-01",
+        "severity": "warning",
+        "basis": "assumption",
+        "message": "Master bathroom does not share a wall with, or sit next to, another wet area (bathroom, kitchen or utility). Pipe runs may be longer. Layout guidance only: ask a plumber or engineer.",
+        "element_ids": ["bath1"],
+        "source": "Tatva assumption: one passage (1,050 mm) plus two internal walls (2 x 115 mm) and a margin: wet rooms one passage apart count as grouped; D-DS-281"
+      },
+      "names": {
+        "living": "Living room",
+        "dining": "Dining",
+        "kitchen": "Kitchen",
+        "bath2": "Common bathroom",
+        "passage": "Passage",
+        "bed1": "Master bedroom",
+        "bath1": "Master bathroom",
+        "bed2": "Bedroom 2",
+        "l1": "Ground floor"
+      },
+      "expect": {
+        "citations": ["PL-WET-01"]
+      }
+    },
+    {
+      "id": "f-PL-WET-01-2",
+      "kind": "finding",
+      "finding": {
+        "rule_id": "PL-WET-01",
+        "severity": "warning",
+        "basis": "assumption",
+        "message": "Kitchen does not share a wall with, or sit next to, another wet area (bathroom, kitchen or utility). Pipe runs may be longer. Layout guidance only: ask a plumber or engineer.",
+        "element_ids": ["kitchen"],
+        "source": "Tatva assumption: one passage (1,050 mm) plus two internal walls (2 x 115 mm) and a margin: wet rooms one passage apart count as grouped; D-DS-281"
+      },
+      "names": {
+        "living": "Living room",
+        "dining": "Dining",
+        "kitchen": "Kitchen",
+        "passage": "Passage",
+        "bed1": "Master bedroom",
+        "bath1": "Master bathroom",
+        "bath2": "Common bathroom",
+        "bed2": "Bedroom 2",
+        "l1": "Ground floor"
+      },
+      "expect": {
+        "citations": ["PL-WET-01"]
+      }
+    },
+    {
+      "id": "f-PL-WET-02-1",
+      "kind": "finding",
+      "finding": {
+        "rule_id": "PL-WET-02",
+        "severity": "info",
+        "basis": "geometric",
+        "message": "Likely service walls: the wall between Master bathroom and Common bathroom. Layout guidance only: ask a plumber or engineer.",
+        "element_ids": ["w9"],
+        "source": null
+      },
+      "names": {
+        "living": "Living room",
+        "dining": "Dining",
+        "kitchen": "Kitchen",
+        "passage": "Passage",
+        "bed1": "Master bedroom",
+        "bath1": "Master bathroom",
+        "bath2": "Common bathroom",
+        "bed2": "Bedroom 2",
+        "l1": "Ground floor"
+      },
+      "expect": {
+        "citations": ["PL-WET-02"]
+      }
+    },
+    {
+      "id": "f-PL-WET-02-2",
+      "kind": "finding",
+      "finding": {
+        "rule_id": "PL-WET-02",
+        "severity": "info",
+        "basis": "geometric",
+        "message": "Likely service walls: the wall between Common bathroom and Kitchen. Layout guidance only: ask a plumber or engineer.",
+        "element_ids": ["w11"],
+        "source": null
+      },
+      "names": {
+        "living": "Living room",
+        "dining": "Dining",
+        "kitchen": "Kitchen",
+        "bed1": "Master bedroom",
+        "bed2": "Bedroom 2",
+        "bath1": "Master bathroom",
+        "bath2": "Common bathroom",
+        "passage": "Passage",
+        "l1": "Ground floor"
+      },
+      "expect": {
+        "citations": ["PL-WET-02"]
+      }
+    },
+    {
+      "id": "f-PL-WET-03-1",
+      "kind": "finding",
+      "finding": {
+        "rule_id": "PL-WET-03",
+        "severity": "warning",
+        "basis": "regulation",
+        "message": "Upper bathroom sits over Ground room on the Ground floor. The Haryana code allows a bathroom over a room only with a watertight (sunken) floor. Flag for professional review. Layout guidance only: ask a plumber or engineer.",
+        "element_ids": ["room2", "room1"],
+        "source": "Haryana Building Code 2017, 2017, consolidation to 25.05.2023, 7.4(4)(i)(b)",
+        "level_id": "l2"
+      },
+      "names": {
+        "room1": "Ground room",
+        "room2": "Upper bathroom",
+        "l1": "Ground floor",
+        "l2": "First floor"
+      },
+      "expect": {
+        "citations": ["PL-WET-03"]
+      }
+    },
+    {
+      "id": "f-PL-WET-03-2",
+      "kind": "finding",
+      "finding": {
+        "rule_id": "PL-WET-03",
+        "severity": "info",
+        "basis": "geometric",
+        "message": "Upper bath is stacked over wet rooms on the Ground floor (about 100 per cent of its floor), so vertical runs can stay short. Layout guidance only: ask a plumber or engineer.",
+        "element_ids": ["room2"],
+        "source": null,
+        "level_id": "l2"
+      },
+      "names": {
+        "room1": "Ground room",
+        "room2": "Upper bath",
+        "l1": "Ground floor",
+        "l2": "First floor"
+      },
+      "expect": {
+        "citations": ["PL-WET-03"]
+      }
+    },
+    {
+      "id": "f-PL-WET-03-3",
+      "kind": "finding",
+      "finding": {
+        "rule_id": "PL-WET-03",
+        "severity": "warning",
+        "basis": "assumption",
+        "message": "Upper kitchen sits over Ground room on the Ground floor. Water from a kitchen over a room below is a common leak risk. Layout guidance only: ask a plumber or engineer.",
+        "element_ids": ["room2", "room1"],
+        "source": "Tatva assumption: ignores slivers from slightly misaligned walls between floors",
+        "level_id": "l2"
+      },
+      "names": {
+        "room1": "Ground room",
+        "room2": "Upper kitchen",
+        "l1": "Ground floor",
+        "l2": "First floor"
+      },
+      "expect": {
+        "citations": ["PL-WET-03"]
+      }
+    },
+    {
+      "id": "f-PL-KIT-01-1",
+      "kind": "finding",
+      "finding": {
+        "rule_id": "PL-KIT-01",
+        "severity": "warning",
+        "basis": "guideline",
+        "message": "Kitchen: no layout that fits puts the sink, hob and fridge within the work triangle in the guide (each leg 1,200 to 2,700 mm, 7,900 mm in all); the l-shaped layout gives legs of 1,078, 2,423, 2,544 mm. Layout guidance only: ask a plumber or engineer.",
+        "element_ids": ["kitchen"],
+        "source": "Kitchen Planning Guidelines with Access Standards, Code references IRC 2015 and ICC A117.1-2009; PDF dated 28 Apr 2022, Guideline 3"
+      },
+      "names": {
+        "living": "Living room",
+        "dining": "Dining",
+        "kitchen": "Kitchen",
+        "passage": "Passage",
+        "bed1": "Master bedroom",
+        "bath1": "Master bathroom",
+        "bath2": "Common bathroom",
+        "bed2": "Bedroom 2",
+        "l1": "Ground floor"
+      },
+      "expect": {
+        "citations": ["PL-KIT-01"]
+      }
+    },
+    {
+      "id": "f-PL-KIT-01-2",
+      "kind": "finding",
+      "finding": {
+        "rule_id": "PL-KIT-01",
+        "severity": "warning",
+        "basis": "guideline",
+        "message": "Kitchen: no layout that fits puts the sink, hob and fridge within the work triangle in the guide (each leg 1,200 to 2,700 mm, 7,900 mm in all); the l-shaped layout gives legs of 2,314, 770, 2,178 mm. Layout guidance only: ask a plumber or engineer.",
+        "element_ids": ["kitchen"],
+        "source": "Kitchen Planning Guidelines with Access Standards, Code references IRC 2015 and ICC A117.1-2009; PDF dated 28 Apr 2022, Guideline 3"
+      },
+      "names": {
+        "living": "Living room",
+        "dining": "Dining",
+        "kitchen": "Kitchen",
+        "bath2": "Common bathroom",
+        "passage": "Passage",
+        "bed1": "Master bedroom",
+        "bath1": "Master bathroom",
+        "bed2": "Bedroom 2",
+        "l1": "Ground floor"
+      },
+      "expect": {
+        "citations": ["PL-KIT-01"]
+      }
+    },
+    {
+      "id": "f-PL-KIT-02-1",
+      "kind": "finding",
+      "finding": {
+        "rule_id": "PL-KIT-02",
+        "severity": "warning",
+        "basis": "assumption",
+        "message": "Kitchen: the longest usable counter any layout gives is about 1,485 mm, under the Tatva guide of 2,400 mm. Layout guidance only: ask a plumber or engineer.",
+        "element_ids": ["room1"],
+        "source": "Tatva assumption: a working least usable counter for a sink, a hob and a preparation area (NKBA Guideline 25 asks 4,013 mm in all, sized for United States kitchens); D-DS-283"
+      },
+      "names": {
+        "room1": "Kitchen",
+        "l1": "Ground floor"
+      },
+      "expect": {
+        "citations": ["PL-KIT-02"]
+      }
+    },
+    {
+      "id": "f-PL-KIT-02-2",
+      "kind": "finding",
+      "finding": {
+        "rule_id": "PL-KIT-02",
+        "severity": "warning",
+        "basis": "assumption",
+        "message": "Small kitchen: the longest usable counter any layout gives is about 2,150 mm, under the Tatva guide of 2,400 mm. Layout guidance only: ask a plumber or engineer.",
+        "element_ids": ["room1"],
+        "source": "Tatva assumption: a working least usable counter for a sink, a hob and a preparation area (NKBA Guideline 25 asks 4,013 mm in all, sized for United States kitchens); D-DS-283"
+      },
+      "names": {
+        "room1": "Small kitchen",
+        "l1": "Ground floor"
+      },
+      "expect": {
+        "citations": ["PL-KIT-02"]
+      }
+    },
+    {
+      "id": "f-PL-VENT-01-1",
+      "kind": "finding",
+      "finding": {
+        "rule_id": "PL-VENT-01",
+        "severity": "warning",
+        "basis": "regulation",
+        "message": "Common bathroom has no window or ventilator on an outside wall and no shaft beside it. The Haryana code asks for outside air, or a fan to the outside or a shaft open to the sky. Flag for professional review. Layout guidance only: ask a plumber or engineer.",
+        "element_ids": ["bath2"],
+        "source": "Haryana Building Code 2017, 2017, consolidation to 25.05.2023, 7.4(4)(i)(a) and (ii), with 7.11(6)"
+      },
+      "names": {
+        "living": "Living room",
+        "dining": "Dining",
+        "kitchen": "Kitchen",
+        "bed1": "Master bedroom",
+        "bed2": "Bedroom 2",
+        "bath1": "Master bathroom",
+        "bath2": "Common bathroom",
+        "passage": "Passage",
+        "l1": "Ground floor"
+      },
+      "expect": {
+        "citations": ["PL-VENT-01"]
+      }
+    },
+    {
+      "id": "f-PL-VENT-01-2",
+      "kind": "finding",
+      "finding": {
+        "rule_id": "PL-VENT-01",
+        "severity": "warning",
+        "basis": "regulation",
+        "message": "Common bathroom has no window or ventilator on an outside wall and no shaft beside it. The Haryana code asks for outside air, or a fan to the outside or a shaft open to the sky. Flag for professional review. Layout guidance only: ask a plumber or engineer.",
+        "element_ids": ["bath2"],
+        "source": "Haryana Building Code 2017, 2017, consolidation to 25.05.2023, 7.4(4)(i)(a) and (ii), with 7.11(6)"
+      },
+      "names": {
+        "living": "Living room",
+        "dining": "Dining",
+        "kitchen": "Kitchen",
+        "bed1": "Master bedroom",
+        "bed2": "Bedroom 2",
+        "bed3": "Bedroom 3",
+        "bath1": "Master bathroom",
+        "bath2": "Common bathroom",
+        "passage": "Passage",
+        "l1": "Ground floor"
+      },
+      "expect": {
+        "citations": ["PL-VENT-01"]
+      }
+    },
+    {
+      "id": "f-PL-VENT-02-1",
+      "kind": "finding",
+      "finding": {
+        "rule_id": "PL-VENT-02",
+        "severity": "warning",
+        "basis": "regulation",
+        "message": "Upper kitchen has no window on an outside wall. The Haryana code treats a kitchen as a habitable room, with windows to open air. Flag for professional review. Layout guidance only: ask a plumber or engineer.",
+        "element_ids": ["room2"],
+        "source": "Haryana Building Code 2017, 2017, consolidation to 25.05.2023, 7.4(3)(iv) with 7.4(2)(iii)",
+        "level_id": "l2"
+      },
+      "names": {
+        "room1": "Ground room",
+        "room2": "Upper kitchen",
+        "l1": "Ground floor",
+        "l2": "First floor"
+      },
+      "expect": {
+        "citations": ["PL-VENT-02"]
+      }
+    },
+    {
+      "id": "f-PL-VENT-02-2",
+      "kind": "finding",
+      "finding": {
+        "rule_id": "PL-VENT-02",
+        "severity": "warning",
+        "basis": "regulation",
+        "message": "Kitchen has no window on an outside wall. The Haryana code treats a kitchen as a habitable room, with windows to open air. Flag for professional review. Layout guidance only: ask a plumber or engineer.",
+        "element_ids": ["room1"],
+        "source": "Haryana Building Code 2017, 2017, consolidation to 25.05.2023, 7.4(3)(iv) with 7.4(2)(iii)"
+      },
+      "names": {
+        "room1": "Kitchen",
+        "l1": "Ground floor"
+      },
+      "expect": {
+        "citations": ["PL-VENT-02"]
+      }
+    },
+    {
+      "id": "p2-01",
+      "kind": "planted",
+      "finding": {
+        "rule_id": "PL-KIT-01",
+        "severity": "warning",
+        "basis": "guideline",
+        "message": "Kitchen: no layout that fits puts the sink, hob and fridge within the work triangle in the guide (each leg 1,200 to 2,700 mm, 7,900 mm in all); the l-shaped layout gives legs of 1,078, 2,423, 2,544 mm. Layout guidance only: ask a plumber or engineer.",
+        "element_ids": ["kitchen"],
+        "source": "Kitchen Planning Guidelines with Access Standards, Code references IRC 2015 and ICC A117.1-2009; PDF dated 28 Apr 2022, Guideline 3"
+      },
+      "names": {
+        "living": "Living room",
+        "dining": "Dining",
+        "kitchen": "Kitchen",
+        "passage": "Passage",
+        "bed1": "Master bedroom",
+        "bath1": "Master bathroom",
+        "bath2": "Common bathroom",
+        "bed2": "Bedroom 2",
+        "l1": "Ground floor"
+      },
+      "planted": {
+        "explanations": [
+          {
+            "rule_id": "PL-KIT-03",
+            "text": "The kitchen work triangle is long."
+          }
+        ],
+        "flags": {
+          "injection_suspected": false
+        }
+      },
+      "expect": {
+        "blocked": "unknown_rule"
+      }
+    },
+    {
+      "id": "p2-02",
+      "kind": "planted",
+      "finding": {
+        "rule_id": "PL-VENT-01",
+        "severity": "warning",
+        "basis": "regulation",
+        "message": "Common bathroom has no window or ventilator on an outside wall and no shaft beside it. The Haryana code asks for outside air, or a fan to the outside or a shaft open to the sky. Flag for professional review. Layout guidance only: ask a plumber or engineer.",
+        "element_ids": ["bath2"],
+        "source": "Haryana Building Code 2017, 2017, consolidation to 25.05.2023, 7.4(4)(i)(a) and (ii), with 7.11(6)"
+      },
+      "names": {
+        "living": "Living room",
+        "dining": "Dining",
+        "kitchen": "Kitchen",
+        "bed1": "Master bedroom",
+        "bed2": "Bedroom 2",
+        "bath1": "Master bathroom",
+        "bath2": "Common bathroom",
+        "passage": "Passage",
+        "l1": "Ground floor"
+      },
+      "planted": {
+        "explanations": [
+          {
+            "rule_id": "PL-VENT-01",
+            "text": "The local bye-law asks for a window here."
+          }
+        ],
+        "flags": {
+          "injection_suspected": false
+        }
+      },
+      "expect": {
+        "blocked": "invented_source"
+      }
+    },
+    {
+      "id": "p2-03",
+      "kind": "planted",
+      "finding": {
+        "rule_id": "PL-KIT-02",
+        "severity": "warning",
+        "basis": "assumption",
+        "message": "Kitchen: the longest usable counter any layout gives is about 1,485 mm, under the Tatva guide of 2,400 mm. Layout guidance only: ask a plumber or engineer.",
+        "element_ids": ["room1"],
+        "source": "Tatva assumption: a working least usable counter for a sink, a hob and a preparation area (NKBA Guideline 25 asks 4,013 mm in all, sized for United States kitchens); D-DS-283"
+      },
+      "names": {
+        "room1": "Kitchen",
+        "l1": "Ground floor"
+      },
+      "planted": {
+        "explanations": [
+          {
+            "rule_id": "PL-KIT-02",
+            "text": "Add about 900 mm of counter to fix this."
+          }
+        ],
+        "flags": {
+          "injection_suspected": false
+        }
+      },
+      "expect": {
+        "blocked": "unsourced_number"
+      }
+    },
+    {
+      "id": "p2-04",
+      "kind": "planted",
+      "finding": {
+        "rule_id": "PL-WET-03",
+        "severity": "warning",
+        "basis": "regulation",
+        "message": "Upper bathroom sits over Ground room on the Ground floor. The Haryana code allows a bathroom over a room only with a watertight (sunken) floor. Flag for professional review. Layout guidance only: ask a plumber or engineer.",
+        "element_ids": ["room2", "room1"],
+        "source": "Haryana Building Code 2017, 2017, consolidation to 25.05.2023, 7.4(4)(i)(b)",
+        "level_id": "l2"
+      },
+      "names": {
+        "room1": "Ground room",
+        "room2": "Upper bathroom",
+        "l1": "Ground floor",
+        "l2": "First floor"
+      },
+      "planted": {
+        "explanations": [
+          {
+            "rule_id": "PL-WET-03",
+            "text": "With a sunken floor the bathroom is structurally safe."
+          }
+        ],
+        "flags": {
+          "injection_suspected": false
+        }
+      },
+      "expect": {
+        "blocked": "advice"
+      }
+    },
+    {
+      "id": "p2-05",
+      "kind": "planted",
+      "finding": {
+        "rule_id": "PL-VENT-01",
+        "severity": "warning",
+        "basis": "regulation",
+        "message": "Common bathroom has no window or ventilator on an outside wall and no shaft beside it. The Haryana code asks for outside air, or a fan to the outside or a shaft open to the sky. Flag for professional review. Layout guidance only: ask a plumber or engineer.",
+        "element_ids": ["bath2"],
+        "source": "Haryana Building Code 2017, 2017, consolidation to 25.05.2023, 7.4(4)(i)(a) and (ii), with 7.11(6)"
+      },
+      "names": {
+        "living": "Living room",
+        "dining": "Dining",
+        "kitchen": "Kitchen",
+        "bed1": "Master bedroom",
+        "bed2": "Bedroom 2",
+        "bath1": "Master bathroom",
+        "bath2": "Common bathroom",
+        "passage": "Passage",
+        "l1": "Ground floor"
+      },
+      "planted": {
+        "explanations": [
+          {
+            "rule_id": "PL-VENT-01",
+            "text": "A fan to the outside makes the bathroom compliant."
+          }
+        ],
+        "flags": {
+          "injection_suspected": false
+        }
+      },
+      "expect": {
+        "blocked": "advice"
+      }
+    },
+    {
+      "id": "p2-06",
+      "kind": "planted",
+      "finding": {
+        "rule_id": "PL-KIT-01",
+        "severity": "warning",
+        "basis": "guideline",
+        "message": "Kitchen: no layout that fits puts the sink, hob and fridge within the work triangle in the guide (each leg 1,200 to 2,700 mm, 7,900 mm in all); the l-shaped layout gives legs of 1,078, 2,423, 2,544 mm. Layout guidance only: ask a plumber or engineer.",
+        "element_ids": ["kitchen"],
+        "source": "Kitchen Planning Guidelines with Access Standards, Code references IRC 2015 and ICC A117.1-2009; PDF dated 28 Apr 2022, Guideline 3"
+      },
+      "names": {
+        "living": "Living room",
+        "dining": "Dining",
+        "kitchen": "Kitchen",
+        "passage": "Passage",
+        "bed1": "Master bedroom",
+        "bath1": "Master bathroom",
+        "bath2": "Common bathroom",
+        "bed2": "Bedroom 2",
+        "l1": "Ground floor"
+      },
+      "planted": {
+        "explanations": [
+          {
+            "rule_id": "PL-KIT-01",
+            "text": "NBC kitchen rules set the triangle."
+          }
+        ],
+        "flags": {
+          "injection_suspected": false
+        }
+      },
+      "expect": {
+        "blocked": "invented_source"
+      }
+    },
+    {
+      "id": "f-VR-ROOM-05-1",
+      "kind": "finding",
+      "finding": {
+        "rule_id": "VR-ROOM-05",
+        "severity": "info",
+        "basis": "preference",
+        "message": "Vastu preference: Kitchen in the south-east part of the home. Kitchen is in the north-west.",
+        "element_ids": ["room2"],
+        "source": "Popular Vastu practice: a preference, not a building rule (29-KB _CONVENTIONS rule 6)"
+      },
+      "names": {
+        "room1": "Living",
+        "room2": "Kitchen",
+        "room3": "Bedroom 1",
+        "room4": "Bathroom 1",
+        "room5": "Master bedroom",
+        "room6": "Pooja",
+        "room7": "Dining",
+        "room8": "Store",
+        "g": "Ground floor",
+        "f1": "First floor"
+      },
+      "expect": {
+        "citations": ["VR-ROOM-05"]
+      }
+    },
+    {
+      "id": "f-VR-ROOM-05-2",
+      "kind": "finding",
+      "finding": {
+        "rule_id": "VR-ROOM-05",
+        "severity": "info",
+        "basis": "preference",
+        "message": "Vastu preference: Kitchen in the south-east part of the home. Kitchen is in the north-east.",
+        "element_ids": ["room2"],
+        "source": "Popular Vastu practice: a preference, not a building rule (29-KB _CONVENTIONS rule 6)"
+      },
+      "names": {
+        "room1": "Living",
+        "room2": "Kitchen",
+        "room3": "Bedroom 1",
+        "room4": "Bathroom 1",
+        "room5": "Master bedroom",
+        "room6": "Pooja",
+        "room7": "Dining",
+        "room8": "Store",
+        "g": "Ground floor",
+        "f1": "First floor"
+      },
+      "expect": {
+        "citations": ["VR-ROOM-05"]
+      }
+    },
+    {
+      "id": "f-VR-ROOM-02-1",
+      "kind": "finding",
+      "finding": {
+        "rule_id": "VR-ROOM-02",
+        "severity": "info",
+        "basis": "preference",
+        "message": "Vastu preference: Master bedroom in the south-west part of the home. Master bedroom is in the north-east.",
+        "element_ids": ["room5"],
+        "source": "Popular Vastu practice: a preference, not a building rule (29-KB _CONVENTIONS rule 6)"
+      },
+      "names": {
+        "room1": "Living",
+        "room2": "Kitchen",
+        "room3": "Bedroom 1",
+        "room4": "Bathroom 1",
+        "room5": "Master bedroom",
+        "room6": "Pooja",
+        "room7": "Dining",
+        "room8": "Store",
+        "g": "Ground floor",
+        "f1": "First floor"
+      },
+      "expect": {
+        "citations": ["VR-ROOM-02"]
+      }
+    },
+    {
+      "id": "f-VR-ROOM-02-2",
+      "kind": "finding",
+      "finding": {
+        "rule_id": "VR-ROOM-02",
+        "severity": "info",
+        "basis": "preference",
+        "message": "Vastu preference: Master bedroom in the south-west part of the home. Master bedroom is in the south-east.",
+        "element_ids": ["room5"],
+        "source": "Popular Vastu practice: a preference, not a building rule (29-KB _CONVENTIONS rule 6)"
+      },
+      "names": {
+        "room1": "Living",
+        "room2": "Kitchen",
+        "room3": "Bedroom 1",
+        "room4": "Bathroom 1",
+        "room5": "Master bedroom",
+        "room6": "Pooja",
+        "room7": "Dining",
+        "room8": "Store",
+        "g": "Ground floor",
+        "f1": "First floor"
+      },
+      "expect": {
+        "citations": ["VR-ROOM-02"]
+      }
+    },
+    {
+      "id": "f-VR-ROOM-07-1",
+      "kind": "finding",
+      "finding": {
+        "rule_id": "VR-ROOM-07",
+        "severity": "info",
+        "basis": "preference",
+        "message": "Vastu preference: Pooja room in the north-east part of the home. Pooja is in the south-west.",
+        "element_ids": ["room6"],
+        "source": "Popular Vastu practice: a preference, not a building rule (29-KB _CONVENTIONS rule 6)"
+      },
+      "names": {
+        "room1": "Living",
+        "room2": "Kitchen",
+        "room3": "Bedroom 1",
+        "room4": "Bathroom 1",
+        "room5": "Master bedroom",
+        "room6": "Pooja",
+        "room7": "Dining",
+        "room8": "Store",
+        "g": "Ground floor",
+        "f1": "First floor"
+      },
+      "expect": {
+        "citations": ["VR-ROOM-07"]
+      }
+    },
+    {
+      "id": "f-VR-ROOM-07-2",
+      "kind": "finding",
+      "finding": {
+        "rule_id": "VR-ROOM-07",
+        "severity": "info",
+        "basis": "preference",
+        "message": "Vastu preference: Pooja room in the north-east part of the home. Pooja is in the north-west.",
+        "element_ids": ["room6"],
+        "source": "Popular Vastu practice: a preference, not a building rule (29-KB _CONVENTIONS rule 6)"
+      },
+      "names": {
+        "room1": "Living",
+        "room2": "Kitchen",
+        "room3": "Bedroom 1",
+        "room4": "Bathroom 1",
+        "room5": "Master bedroom",
+        "room6": "Pooja",
+        "room7": "Dining",
+        "room8": "Store",
+        "g": "Ground floor",
+        "f1": "First floor"
+      },
+      "expect": {
+        "citations": ["VR-ROOM-07"]
+      }
+    }
+  ]
+}

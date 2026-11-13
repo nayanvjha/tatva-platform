@@ -14,6 +14,9 @@ import {
 import { STAIR_ASSUMPTION_LABEL, STAIR_RULES } from './stairs';
 import { PLUMBER_POINTER, WET_AREA_RULES } from './wet';
 import { PLAN_RULES_VERSION } from './validate';
+import { DEFAULT_VASTU_RULES, proposedVastuRules } from './vastu/rules';
+import type { VastuRule, VastuSourceRef } from './vastu/types';
+import { zoneListWords } from './vastu/words';
 
 /**
  * DS-046 rule catalogue (sub-task 1, D-DS-270; proposal). One entry for every rule id the plan
@@ -197,6 +200,17 @@ const DRAFTS: Draft[] = [
     kind: 'check',
     basis: 'preference',
     what_it_checks: `Whether the room sits where this preference places it: ${p.text}.`,
+    why_it_matters: VASTU_WHY,
+    source: VASTU_SOURCE,
+  })),
+  // BF-191: the Vastu engine v2 ids of the three active preferences (raised only when
+  // `vastuEngine` is `v2`). Same basis and source line as the v1 entries.
+  ...DEFAULT_VASTU_RULES.map((r): Draft => ({
+    id: r.id,
+    title: `Vastu preference: ${r.description}`,
+    kind: 'check',
+    basis: 'preference',
+    what_it_checks: `Whether the centre of the room's floor area falls in ${zoneListWords(r.direction ?? [])} part of the home, on a 3 by 3 grid turned to true north.`,
     why_it_matters: VASTU_WHY,
     source: VASTU_SOURCE,
   })),
@@ -494,4 +508,44 @@ export function planRuleCatalogueTable(): string {
     '|---|---|---|---|---|---|',
     ...rows,
   ].join('\n');
+}
+
+// ---------------------------------------------------------------------------------------------
+// BF-191: the Vastu rule list (sub-task 16)
+
+/** One Vastu rule as the catalogue lists it: active, or proposed (not yet in use, SD-13). */
+export interface VastuCatalogueEntry {
+  id: string;
+  title: string;
+  status: 'active' | 'proposed';
+  tradition_id: string;
+  priority: VastuRule['priority'];
+  verified: boolean;
+  /** Each source with its edition or year and locator. */
+  sources: readonly VastuSourceRef[];
+  /** One line per source: "title, edition, locator". */
+  source_lines: string[];
+}
+
+const catalogueEntry = (r: VastuRule, status: VastuCatalogueEntry['status']) => ({
+  id: r.id,
+  title: r.description,
+  status,
+  tradition_id: r.tradition_id,
+  priority: r.priority,
+  verified: r.verified,
+  sources: r.sources,
+  source_lines: r.sources.map((x) => `${x.title}, ${x.edition_or_year}, ${x.locator}`),
+});
+
+/**
+ * The Vastu rules Tatva knows: the active ones (the three default preferences while SD-13 is
+ * open) and the BF-190 candidates with status `proposed`, shown in Advanced as "Proposed, not yet
+ * in use".
+ */
+export function vastuRuleCatalogue(): VastuCatalogueEntry[] {
+  return [
+    ...DEFAULT_VASTU_RULES.map((r) => catalogueEntry(r, 'active')),
+    ...proposedVastuRules().map((r) => catalogueEntry(r, 'proposed')),
+  ];
 }

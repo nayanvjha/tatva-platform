@@ -6,6 +6,9 @@ import { applyLevelCommand } from '../levels';
 import { createBlankPlan, DEFAULT_LEVEL_ID, levelView, planLength, provenance } from '../model';
 import { buildableEnvelope, resolveSiteRules, SCREENING_NOTE, siteArea } from '../site';
 import { applyStairCommand } from '../stairs';
+import { type CannotFit, cannotFitWords, ruleCapCannotFit } from '../cannot-fit';
+import { isHardFinding } from '../hard-checks';
+import { allowedFootprint } from '../site-limits';
 import { validatePlan } from '../validate';
 import { type AdjacencyEdge, buildAdjacency } from './adjacency';
 import { wallsFromCells } from './build';
@@ -175,7 +178,14 @@ export interface GeneratedVariantMF {
 
 export type GenerateMFResult =
   | { ok: true; variants: GeneratedVariantMF[]; problems: string[]; seed: number }
-  | { ok: false; reason: string; suggestion: string; problems: string[] };
+  | {
+      ok: false;
+      reason: string;
+      suggestion: string;
+      problems: string[];
+      /** BF-042: the structured cause and numbers for a rule cap refusal. */
+      cannot_fit?: CannotFit;
+    };
 
 const fmtM2 = (mm2: number) =>
   `${(mm2 / 1_000_000).toLocaleString('en-IN', { maximumFractionDigits: 1 })} m²`;
@@ -214,7 +224,26 @@ export function multiFloorName(brief: PlanBrief): string {
   return `${label}, ${beds} bedroom${beds === 1 ? '' : 's'}, ${m(brief.plot_width_mm)} by ${m(brief.plot_depth_mm)}`;
 }
 
-type Refusal = { ok: false; reason: string; suggestion: string; problems: string[] };
+type Refusal = {
+  ok: false;
+  reason: string;
+  suggestion: string;
+  problems: string[];
+  cannot_fit?: CannotFit;
+};
+
+/** BF-042: a rule cap refusal for a home on two or three floors (no relax suggestions yet: the
+ * fit precheck is the single-floor one, so none would be checked against this home). */
+function ruleCap(brief: PlanBrief, site: PlanSite, floors: number, need: number): Refusal {
+  const cannot_fit = ruleCapCannotFit(brief, site, null, floors, need, false);
+  return {
+    ok: false,
+    reason: `${cannotFitWords(cannot_fit).join(' ')} ${SCREENING_NOTE}`,
+    suggestion: 'Choose fewer rooms on each floor, or a larger plot.',
+    problems: [],
+    cannot_fit,
+  };
+}
 const refuse = (reason: string, suggestion: string, problems: string[] = []): Refusal => ({
   ok: false,
   reason,
@@ -807,6 +836,7 @@ function layoutHome(
     (f) =>
       f.severity === 'error' ||
       f.rule_id === 'PL-GEO-04' ||
+      isHardFinding(f) ||
       (f.basis === 'regulation' && /^PL-STAIR-0[1-5]$/.test(f.rule_id)),
   );
   if (bad.length)
@@ -889,7 +919,15 @@ export function generatePlansMultiFloor(
       'Use at least 6 m by 6 m (about 20 ft by 20 ft).',
     );
   }
-  const frame = makeFrame(brief, site, env);
+  // BF-042: every floor uses the same frame, capped at min(coverage x plot, FAR x plot / floors,
+  // envelope), so the outer walls still stack (DS-021).
+  const allow = site && env ? allowedFootprint(site, null, fps.length) : null;
+  const frame = makeFrame(
+    brief,
+    site,
+    env,
+    allow && allow.limiting !== 'envelope' ? allow.allowed_mm2 : null,
+  );
   if ('error' in frame) return refuse(frame.error, 'Lower the setbacks, or choose a larger plot.');
   if (!isAxisRect(frame.poly))
     return refuse(
@@ -906,8 +944,12 @@ export function generatePlansMultiFloor(
   const area = frame.W * frame.D;
   const hallArea = spec.hall_along_mm * spec.hall_across_mm;
   const longSide = Math.max(frame.W, frame.D);
+  if (site && frame.cap?.over)
+    return ruleCap(brief, site, fps.length, Math.max(...fps.map((f) => floorNeed(f, longSide))));
   for (const f of fps) {
     const need = floorNeed(f, longSide);
+    // BF-042: rooms that do not fit a capped frame are a rule cap; the stair check below stays.
+    if (site && frame.cap && need > area * 0.95) return ruleCap(brief, site, fps.length, need);
     if (need > area * 0.95)
       return refuse(
         `The rooms on the ${f.name.toLowerCase()} need at least about ${fmtM2(need)} at their minimum sizes, and the floor gives about ${fmtM2(area)}.`,

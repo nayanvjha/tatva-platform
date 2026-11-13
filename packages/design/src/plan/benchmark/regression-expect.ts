@@ -1,10 +1,13 @@
 import type { PlanFinding } from '@tatva/contracts';
+import type { CannotFitCause } from '../cannot-fit';
+import { HARD_RULE_IDS, isHardFinding as isHardSiteFinding } from '../hard-checks';
 
 /**
  * What the plan generator regression set (BF-041) counts as a hard finding, in one place
  * (D-BF-0410). `09` section 4.2 lists the hard checks of the Phase 04 end state; this is the part
- * of that list the plan checks raise today. BF-042 and BF-043 move the list into the engine (an
- * option with a hard finding is then never shown); until then this is its only home.
+ * of that list the plan checks raise today. BF-042 moved the hard site limits into the engine
+ * (`plan/hard-checks.ts`, D-BF-0422): the generators never show an option with one, and this list
+ * calls the engine's `isHardFinding` for them, so there is one list. BF-043 moves the rest.
  *
  * Hard today:
  * - any finding with severity `error` (rooms not closed, walls on top of each other, an opening
@@ -20,19 +23,15 @@ import type { PlanFinding } from '@tatva/contracts';
  * and never removes an option.
  */
 
-export const HARD_SITE_RULES: readonly string[] = [
-  'PL-SITE-01',
-  'PL-SITE-02',
-  'PL-SITE-03',
-  'PL-SITE-04',
-];
+/** The hard site limits, from the engine (BF-042). */
+export const HARD_SITE_RULES: readonly string[] = HARD_RULE_IDS;
 export const HARD_ROOM_MINIMUM_RULES: readonly string[] = ['RM-01', 'RM-02', 'RM-04'];
 
-/** True when the finding is hard (see the list above). */
-export function isHardFinding(f: Pick<PlanFinding, 'rule_id' | 'severity' | 'basis'>): boolean {
+/** True when the finding is hard for the regression set (see the list above). */
+export function isRegressionHard(f: Pick<PlanFinding, 'rule_id' | 'severity' | 'basis'>): boolean {
   if (f.severity === 'error') return true;
   if (f.rule_id === 'PL-GEO-04') return true;
-  if (HARD_SITE_RULES.includes(f.rule_id)) return f.severity !== 'info';
+  if (isHardSiteFinding(f)) return true;
   if (HARD_ROOM_MINIMUM_RULES.includes(f.rule_id)) return f.basis === 'regulation';
   return false;
 }
@@ -41,17 +40,13 @@ export function isHardFinding(f: Pick<PlanFinding, 'rule_id' | 'severity' | 'bas
 export function hardFindingsOf<T extends Pick<PlanFinding, 'rule_id' | 'severity' | 'basis'>>(
   findings: readonly T[],
 ): T[] {
-  return findings.filter(isHardFinding);
+  return findings.filter(isRegressionHard);
 }
 
-/** The causes a "cannot fit" answer will carry (`09` section 4.5). */
-export type CannotFitCause =
-  'too_small' | 'too_narrow' | 'rule_cap' | 'shape_unsupported' | 'stair_no_space';
-
 /**
- * The cause a refusal's words point to. Interim: the engines refuse with words only until BF-042
- * and BF-043 add a structured `CannotFit`, so the regression set reads the cause from the
- * refusal text. Null when the words do not name one of the five causes.
+ * The cause a refusal's words point to, for refusals that carry no structured `CannotFit` yet
+ * (BF-042 adds it to the area and rule cap refusals; BF-043 to the rest). Null when the words do
+ * not name one of the five causes.
  */
 export function refusalCause(reason: string): CannotFitCause | null {
   const r = reason.toLowerCase();

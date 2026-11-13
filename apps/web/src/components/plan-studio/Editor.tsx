@@ -44,6 +44,7 @@ import {
   focusLevel,
   levelsByElevation,
   STAIR_RULES,
+  type VastuEngineVersion,
   withActiveLevel,
 } from '@tatva/design';
 import {
@@ -158,6 +159,7 @@ export function Editor({
   simpleAvailable = false,
   mode = 'advanced',
   onModeChange,
+  vastuEngine = 'v1',
 }: {
   planId: string;
   initial: PlanScene;
@@ -168,6 +170,8 @@ export function Editor({
   /** BF-011 (D-BF-0115): held by `PlanStudioApp`; the editor keeps no mode of its own. */
   mode?: PlanMode;
   onModeChange?: (mode: PlanMode) => void;
+  /** BF-191 (D-BF-1917): `PLAN_VASTU_ENGINE`; v1 (today's findings) unless set to v2. */
+  vastuEngine?: VastuEngineVersion;
 }) {
   // BF-011: Simple mode shows the canvas, Undo, Redo, 2D and 3D, Export and the plan as a list;
   // every other PS-1 control is hidden, not removed (D-BF-0112).
@@ -328,8 +332,11 @@ export function Editor({
   }, [plan, selectionState]);
   // DS-015: checks and the ladder are for the whole home; the canvas gets the active floor's.
   const findings = useMemo(
-    () => validatePlan(doc, activeLevel === defaultLevel(doc).id ? analysis : undefined),
-    [doc, activeLevel, analysis],
+    () =>
+      validatePlan(doc, activeLevel === defaultLevel(doc).id ? analysis : undefined, {
+        vastuEngine,
+      }),
+    [doc, activeLevel, analysis, vastuEngine],
   );
   const canvasFindings = useMemo(
     () =>

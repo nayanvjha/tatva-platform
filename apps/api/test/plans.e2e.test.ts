@@ -13,6 +13,7 @@ import {
   downgradePlan,
   generatePlans,
   makeSite,
+  nationalRuleSet,
   planLength,
   rectSite,
   provenance,
@@ -1033,6 +1034,34 @@ describe('plan-2 (DS-006)', () => {
     expect(res.refused).toMatch(
       /^The stair needs about [\d.]+ m² on each floor; .+ Remove a bedroom from the ground floor, or choose a larger plot\.$/,
     );
+  });
+
+  it('33. a national-rule plot over 250 m² returns v2 layouts with no coverage finding (BF-042)', async () => {
+    // 18 m by 24 m (432 m²): national guidance caps coverage below the buildable area, which
+    // BF-040 measured breaking PL-SITE-02 on every layout; the server recomputes the cap itself.
+    const site = {
+      ...rectSite(18_000, 24_000, 'user'),
+      road_edges: [{ edge_index: 0, road_width_mm: planLength(12_000, 'user') }],
+      entrance_edge: 0,
+      rule_set: nationalRuleSet({ front: 3_000, rear: 1_500, side: 1_000 }),
+    };
+    const res = GeneratePlanResult.parse(
+      (
+        await request(server())
+          .post(`${BASE}/generate`)
+          .set(bearer(ho.token))
+          .send({
+            brief: { ...DEFAULT_BRIEF, home: 'independent_house', bedrooms: 4, bathrooms: 4 },
+            site,
+            engine: 'v2',
+          })
+          .expect(200)
+      ).body,
+    );
+    expect(res.refused).toBeNull();
+    expect(res.variants.length).toBeGreaterThanOrEqual(1);
+    for (const v of res.variants)
+      expect(v.findings.filter((f) => f.rule_id === 'PL-SITE-02')).toEqual([]);
   });
 
   it('14. a stored row that parses as neither version is a 500 that leaks no scene content', async () => {
