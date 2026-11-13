@@ -1810,6 +1810,32 @@
   pointer-events: none;
 }
 
+/* BF-042: open space the house leaves on the plot. Quiet: a low-contrast hatch, no fill colour,
+   so the meaning is carried by the label as well as the pattern. */
+.openSpace {
+  stroke: none;
+  pointer-events: none;
+}
+
+.openSpaceHatch {
+  stroke: var(--tv-color-olive);
+  stroke-opacity: 0.35;
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+.openSpaceLabel {
+  fill: var(--tv-text-secondary);
+  font-family: var(--tv-font-family-text);
+  pointer-events: none;
+}
+
+.openSpaceNote {
+  margin: 0;
+  color: var(--tv-text-secondary);
+  font-size: max(12px, var(--tv-type-small-size));
+}
+
 /* DS-021: per-floor thumbnails on a layout card, labelled by floor name. */
 .floorThumbs {
   display: grid;

@@ -66,7 +66,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 1.8
+      "runtime_ms": 0.6
     },
     {
       "id": "small-20x30-south",
@@ -97,7 +97,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 0.4
+      "runtime_ms": 0.3
     },
     {
       "id": "small-20x30-west",
@@ -252,7 +252,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 0.4
+      "runtime_ms": 0.3
     },
     {
       "id": "small-25x30-north",
@@ -283,7 +283,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 0.4
+      "runtime_ms": 0.2
     },
     {
       "id": "small-25x30-east",
@@ -314,7 +314,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 0.4
+      "runtime_ms": 0.3
     },
     {
       "id": "small-25x30-south",
@@ -345,7 +345,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 0.5
+      "runtime_ms": 0.2
     },
     {
       "id": "small-25x30-west",
@@ -397,24 +397,24 @@
         "min": 1
       },
       "known_gap": {
-        "fixed_by": "BF-042",
-        "note": "Options break a plot limit (coverage or FAR) and are shown. BF-042 caps the footprint; any room minimum finding listed then moves to BF-043.",
+        "fixed_by": "BF-043",
+        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
         "fails_as": {
           "kind": "hard_findings",
-          "rules": ["PL-SITE-02", "RM-02", "RM-04"]
+          "rules": ["RM-01", "RM-02", "RM-04"]
         }
       },
       "outcome": "options",
       "options": 3,
-      "hard_per_option": [2, 3, 3],
-      "hard_rules": ["PL-SITE-02", "RM-02", "RM-04"],
-      "scores": [88, 88, 86],
+      "hard_per_option": [2, 4, 3],
+      "hard_rules": ["RM-01", "RM-02", "RM-04"],
+      "scores": [86, 86, 90],
       "refusal": null,
       "cause": null,
       "held": false,
-      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 2, 3, 3 (PL-SITE-02, RM-02, RM-04).",
+      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 2, 4, 3 (RM-01, RM-02, RM-04).",
       "as_recorded": true,
-      "runtime_ms": 265.1
+      "runtime_ms": 116.7
     },
     {
       "id": "medium-30x40-east",
@@ -452,7 +452,7 @@
       "held": false,
       "message": "Expected at least 1 option(s) with zero hard findings; got refused: The rooms do not fit this plot with every room reachable and the rules met. Remove a bedroom, or choose a larger plot..",
       "as_recorded": true,
-      "runtime_ms": 38.2
+      "runtime_ms": 22
     },
     {
       "id": "medium-30x40-south",
@@ -473,24 +473,24 @@
         "min": 1
       },
       "known_gap": {
-        "fixed_by": "BF-042",
-        "note": "Options break a plot limit (coverage or FAR) and are shown. BF-042 caps the footprint; any room minimum finding listed then moves to BF-043.",
+        "fixed_by": "BF-043",
+        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
         "fails_as": {
           "kind": "hard_findings",
-          "rules": ["PL-SITE-02", "RM-02", "RM-04"]
+          "rules": ["RM-01", "RM-02", "RM-04"]
         }
       },
       "outcome": "options",
       "options": 3,
-      "hard_per_option": [2, 3, 3],
-      "hard_rules": ["PL-SITE-02", "RM-02", "RM-04"],
-      "scores": [88, 89, 88],
+      "hard_per_option": [3, 4, 3],
+      "hard_rules": ["RM-01", "RM-02", "RM-04"],
+      "scores": [85, 86, 90],
       "refusal": null,
       "cause": null,
       "held": false,
-      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 2, 3, 3 (PL-SITE-02, RM-02, RM-04).",
+      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 3, 4, 3 (RM-01, RM-02, RM-04).",
       "as_recorded": true,
-      "runtime_ms": 256.7
+      "runtime_ms": 117.6
     },
     {
       "id": "medium-30x40-west",
@@ -528,7 +528,7 @@
       "held": false,
       "message": "Expected at least 1 option(s) with zero hard findings; got refused: The rooms do not fit this plot with every room reachable and the rules met. Remove a bedroom, or choose a larger plot..",
       "as_recorded": true,
-      "runtime_ms": 36.9
+      "runtime_ms": 18.6
     },
     {
       "id": "medium-30x50-north",
@@ -549,24 +549,24 @@
         "min": 1
       },
       "known_gap": {
-        "fixed_by": "BF-042",
-        "note": "Options break a plot limit (coverage or FAR) and are shown. BF-042 caps the footprint; any room minimum finding listed then moves to BF-043.",
+        "fixed_by": "BF-043",
+        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
         "fails_as": {
           "kind": "hard_findings",
-          "rules": ["PL-SITE-02", "RM-02", "RM-04"]
+          "rules": ["RM-02", "RM-04"]
         }
       },
       "outcome": "options",
       "options": 3,
-      "hard_per_option": [1, 3, 3],
-      "hard_rules": ["PL-SITE-02", "RM-02", "RM-04"],
-      "scores": [89, 87, 85],
+      "hard_per_option": [1, 2, 2],
+      "hard_rules": ["RM-02", "RM-04"],
+      "scores": [88, 89, 85],
       "refusal": null,
       "cause": null,
       "held": false,
-      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 1, 3, 3 (PL-SITE-02, RM-02, RM-04).",
+      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 1, 2, 2 (RM-02, RM-04).",
       "as_recorded": true,
-      "runtime_ms": 403.5
+      "runtime_ms": 151.6
     },
     {
       "id": "medium-30x50-east",
@@ -604,7 +604,7 @@
       "held": false,
       "message": "Expected at least 1 option(s) with zero hard findings; got refused: The rooms do not fit this plot with every room reachable and the rules met. Remove a bedroom, or choose a larger plot..",
       "as_recorded": true,
-      "runtime_ms": 30.4
+      "runtime_ms": 32.8
     },
     {
       "id": "medium-30x50-south",
@@ -625,24 +625,24 @@
         "min": 1
       },
       "known_gap": {
-        "fixed_by": "BF-042",
-        "note": "Options break a plot limit (coverage or FAR) and are shown. BF-042 caps the footprint; any room minimum finding listed then moves to BF-043.",
+        "fixed_by": "BF-043",
+        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
         "fails_as": {
           "kind": "hard_findings",
-          "rules": ["PL-SITE-02", "RM-02", "RM-04"]
+          "rules": ["RM-02", "RM-04"]
         }
       },
       "outcome": "options",
       "options": 3,
-      "hard_per_option": [1, 3, 2],
-      "hard_rules": ["PL-SITE-02", "RM-02", "RM-04"],
-      "scores": [89, 87, 86],
+      "hard_per_option": [1, 2, 2],
+      "hard_rules": ["RM-02", "RM-04"],
+      "scores": [88, 89, 87],
       "refusal": null,
       "cause": null,
       "held": false,
-      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 1, 3, 2 (PL-SITE-02, RM-02, RM-04).",
+      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 1, 2, 2 (RM-02, RM-04).",
       "as_recorded": true,
-      "runtime_ms": 252.7
+      "runtime_ms": 167.7
     },
     {
       "id": "medium-30x50-west",
@@ -680,7 +680,7 @@
       "held": false,
       "message": "Expected at least 1 option(s) with zero hard findings; got refused: The rooms do not fit this plot with every room reachable and the rules met. Remove a bedroom, or choose a larger plot..",
       "as_recorded": true,
-      "runtime_ms": 34.3
+      "runtime_ms": 19.6
     },
     {
       "id": "medium-35x50-north",
@@ -718,7 +718,7 @@
       "held": false,
       "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 1, 3, 3 (RM-01, RM-02, RM-04).",
       "as_recorded": true,
-      "runtime_ms": 242.4
+      "runtime_ms": 165.1
     },
     {
       "id": "medium-35x50-east",
@@ -756,7 +756,7 @@
       "held": false,
       "message": "Expected at least 1 option(s) with zero hard findings; got refused: The rooms do not fit this plot with every room reachable and the rules met. Remove a bedroom, or choose a larger plot..",
       "as_recorded": true,
-      "runtime_ms": 35.1
+      "runtime_ms": 19
     },
     {
       "id": "medium-35x50-south",
@@ -794,7 +794,7 @@
       "held": false,
       "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 1, 3, 4 (RM-01, RM-02, RM-04).",
       "as_recorded": true,
-      "runtime_ms": 218.6
+      "runtime_ms": 147.3
     },
     {
       "id": "medium-35x50-west",
@@ -832,7 +832,7 @@
       "held": false,
       "message": "Expected at least 1 option(s) with zero hard findings; got refused: The rooms do not fit this plot with every room reachable and the rules met. Remove a bedroom, or choose a larger plot..",
       "as_recorded": true,
-      "runtime_ms": 21.4
+      "runtime_ms": 14
     },
     {
       "id": "large-40x60-north",
@@ -870,7 +870,7 @@
       "held": false,
       "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 1, 1, 0 (RM-02, RM-04).",
       "as_recorded": true,
-      "runtime_ms": 154.6
+      "runtime_ms": 105.5
     },
     {
       "id": "large-40x60-east",
@@ -908,7 +908,7 @@
       "held": false,
       "message": "Expected zero hard findings in every option; got 1 option(s), hard findings 1 (RM-04).",
       "as_recorded": true,
-      "runtime_ms": 70.9
+      "runtime_ms": 50.6
     },
     {
       "id": "large-40x60-south",
@@ -946,7 +946,7 @@
       "held": false,
       "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 0, 1, 0 (RM-04).",
       "as_recorded": true,
-      "runtime_ms": 145
+      "runtime_ms": 107.2
     },
     {
       "id": "large-40x60-west",
@@ -984,7 +984,7 @@
       "held": false,
       "message": "Expected zero hard findings in every option; got 1 option(s), hard findings 1 (RM-04).",
       "as_recorded": true,
-      "runtime_ms": 99.3
+      "runtime_ms": 57.1
     },
     {
       "id": "large-50x80-north",
@@ -1005,24 +1005,24 @@
         "min": 1
       },
       "known_gap": {
-        "fixed_by": "BF-042",
-        "note": "Options break a plot limit (coverage or FAR) and are shown. BF-042 caps the footprint; any room minimum finding listed then moves to BF-043.",
+        "fixed_by": "BF-043",
+        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
         "fails_as": {
           "kind": "hard_findings",
-          "rules": ["PL-SITE-02", "RM-04"]
+          "rules": ["RM-04"]
         }
       },
       "outcome": "options",
       "options": 3,
-      "hard_per_option": [1, 2, 2],
-      "hard_rules": ["PL-SITE-02", "RM-04"],
-      "scores": [86, 84, 89],
+      "hard_per_option": [0, 1, 1],
+      "hard_rules": ["RM-04"],
+      "scores": [87, 85, 90],
       "refusal": null,
       "cause": null,
       "held": false,
-      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 1, 2, 2 (PL-SITE-02, RM-04).",
+      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 0, 1, 1 (RM-04).",
       "as_recorded": true,
-      "runtime_ms": 224.7
+      "runtime_ms": 195
     },
     {
       "id": "large-50x80-east",
@@ -1060,7 +1060,7 @@
       "held": false,
       "message": "Expected zero hard findings in every option; got 2 option(s), hard findings 0, 3 (RM-01, RM-04).",
       "as_recorded": true,
-      "runtime_ms": 70.3
+      "runtime_ms": 86.4
     },
     {
       "id": "large-50x80-south",
@@ -1081,24 +1081,24 @@
         "min": 1
       },
       "known_gap": {
-        "fixed_by": "BF-042",
-        "note": "Options break a plot limit (coverage or FAR) and are shown. BF-042 caps the footprint; any room minimum finding listed then moves to BF-043.",
+        "fixed_by": "BF-043",
+        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
         "fails_as": {
           "kind": "hard_findings",
-          "rules": ["PL-SITE-02", "RM-04"]
+          "rules": ["RM-04"]
         }
       },
       "outcome": "options",
       "options": 3,
-      "hard_per_option": [1, 2, 1],
-      "hard_rules": ["PL-SITE-02", "RM-04"],
-      "scores": [86, 84, 86],
+      "hard_per_option": [0, 1, 0],
+      "hard_rules": ["RM-04"],
+      "scores": [86, 85, 86],
       "refusal": null,
       "cause": null,
       "held": false,
-      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 1, 2, 1 (PL-SITE-02, RM-04).",
+      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 0, 1, 0 (RM-04).",
       "as_recorded": true,
-      "runtime_ms": 133.7
+      "runtime_ms": 160.7
     },
     {
       "id": "large-50x80-west",
@@ -1136,7 +1136,7 @@
       "held": false,
       "message": "Expected zero hard findings in every option; got 2 option(s), hard findings 0, 1 (RM-04).",
       "as_recorded": true,
-      "runtime_ms": 94.2
+      "runtime_ms": 74.5
     },
     {
       "id": "large-60x90-north",
@@ -1157,24 +1157,24 @@
         "min": 1
       },
       "known_gap": {
-        "fixed_by": "BF-042",
-        "note": "Options break a plot limit (coverage or FAR) and are shown. BF-042 caps the footprint; any room minimum finding listed then moves to BF-043.",
+        "fixed_by": "BF-043",
+        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
         "fails_as": {
           "kind": "hard_findings",
-          "rules": ["PL-SITE-02", "RM-04"]
+          "rules": ["RM-04"]
         }
       },
       "outcome": "options",
       "options": 3,
-      "hard_per_option": [1, 2, 2],
-      "hard_rules": ["PL-SITE-02", "RM-04"],
-      "scores": [85, 84, 86],
+      "hard_per_option": [0, 1, 0],
+      "hard_rules": ["RM-04"],
+      "scores": [87, 88, 86],
       "refusal": null,
       "cause": null,
       "held": false,
-      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 1, 2, 2 (PL-SITE-02, RM-04).",
+      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 0, 1, 0 (RM-04).",
       "as_recorded": true,
-      "runtime_ms": 287.6
+      "runtime_ms": 173
     },
     {
       "id": "large-60x90-east",
@@ -1195,24 +1195,24 @@
         "min": 1
       },
       "known_gap": {
-        "fixed_by": "BF-042",
-        "note": "Options break a plot limit (coverage or FAR) and are shown. BF-042 caps the footprint; any room minimum finding listed then moves to BF-043.",
+        "fixed_by": "BF-043",
+        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
         "fails_as": {
           "kind": "hard_findings",
-          "rules": ["PL-SITE-02", "RM-02"]
+          "rules": ["RM-01", "RM-02", "RM-04"]
         }
       },
       "outcome": "options",
       "options": 3,
-      "hard_per_option": [2, 1, 1],
-      "hard_rules": ["PL-SITE-02", "RM-02"],
-      "scores": [82, 87, 84],
+      "hard_per_option": [1, 0, 3],
+      "hard_rules": ["RM-01", "RM-02", "RM-04"],
+      "scores": [74, 86, 82],
       "refusal": null,
       "cause": null,
       "held": false,
-      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 2, 1, 1 (PL-SITE-02, RM-02).",
+      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 1, 0, 3 (RM-01, RM-02, RM-04).",
       "as_recorded": true,
-      "runtime_ms": 196.9
+      "runtime_ms": 94.3
     },
     {
       "id": "large-60x90-south",
@@ -1233,24 +1233,24 @@
         "min": 1
       },
       "known_gap": {
-        "fixed_by": "BF-042",
-        "note": "Options break a plot limit (coverage or FAR) and are shown. BF-042 caps the footprint; any room minimum finding listed then moves to BF-043.",
+        "fixed_by": "BF-043",
+        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
         "fails_as": {
           "kind": "hard_findings",
-          "rules": ["PL-SITE-02", "RM-04"]
+          "rules": ["RM-04"]
         }
       },
       "outcome": "options",
       "options": 3,
-      "hard_per_option": [1, 2, 2],
-      "hard_rules": ["PL-SITE-02", "RM-04"],
-      "scores": [85, 84, 88],
+      "hard_per_option": [0, 1, 1],
+      "hard_rules": ["RM-04"],
+      "scores": [87, 87, 88],
       "refusal": null,
       "cause": null,
       "held": false,
-      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 1, 2, 2 (PL-SITE-02, RM-04).",
+      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 0, 1, 1 (RM-04).",
       "as_recorded": true,
-      "runtime_ms": 174.7
+      "runtime_ms": 114.5
     },
     {
       "id": "large-60x90-west",
@@ -1271,24 +1271,24 @@
         "min": 1
       },
       "known_gap": {
-        "fixed_by": "BF-042",
-        "note": "Options break a plot limit (coverage or FAR) and are shown. BF-042 caps the footprint; any room minimum finding listed then moves to BF-043.",
+        "fixed_by": "BF-043",
+        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
         "fails_as": {
           "kind": "hard_findings",
-          "rules": ["PL-SITE-02", "RM-01", "RM-02"]
+          "rules": ["RM-02", "RM-04"]
         }
       },
       "outcome": "options",
       "options": 3,
-      "hard_per_option": [2, 1, 2],
-      "hard_rules": ["PL-SITE-02", "RM-01", "RM-02"],
-      "scores": [82, 86, 84],
+      "hard_per_option": [1, 0, 1],
+      "hard_rules": ["RM-02", "RM-04"],
+      "scores": [74, 86, 80],
       "refusal": null,
       "cause": null,
       "held": false,
-      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 2, 1, 2 (PL-SITE-02, RM-01, RM-02).",
+      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 1, 0, 1 (RM-02, RM-04).",
       "as_recorded": true,
-      "runtime_ms": 181.3
+      "runtime_ms": 96.2
     },
     {
       "id": "narrow-15x50-north",
@@ -1319,7 +1319,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 0.4
+      "runtime_ms": 0.5
     },
     {
       "id": "narrow-15x50-east",
@@ -1350,7 +1350,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 0.3
+      "runtime_ms": 0.5
     },
     {
       "id": "narrow-15x50-south",
@@ -1381,7 +1381,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 0.3
+      "runtime_ms": 0.5
     },
     {
       "id": "narrow-15x50-west",
@@ -1412,7 +1412,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 0.3
+      "runtime_ms": 0.5
     },
     {
       "id": "narrow-18x60-north",
@@ -1433,24 +1433,24 @@
         "min": 1
       },
       "known_gap": {
-        "fixed_by": "BF-042",
-        "note": "Options break a plot limit (coverage or FAR) and are shown. BF-042 caps the footprint; any room minimum finding listed then moves to BF-043.",
+        "fixed_by": "BF-043",
+        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
         "fails_as": {
           "kind": "hard_findings",
-          "rules": ["PL-SITE-02", "RM-01", "RM-04"]
+          "rules": ["RM-01", "RM-04"]
         }
       },
       "outcome": "options",
       "options": 2,
-      "hard_per_option": [2, 3],
-      "hard_rules": ["PL-SITE-02", "RM-01", "RM-04"],
-      "scores": [92, 90],
+      "hard_per_option": [1, 2],
+      "hard_rules": ["RM-01", "RM-04"],
+      "scores": [93, 90],
       "refusal": null,
       "cause": null,
       "held": false,
-      "message": "Expected zero hard findings in every option; got 2 option(s), hard findings 2, 3 (PL-SITE-02, RM-01, RM-04).",
+      "message": "Expected zero hard findings in every option; got 2 option(s), hard findings 1, 2 (RM-01, RM-04).",
       "as_recorded": true,
-      "runtime_ms": 92.4
+      "runtime_ms": 60.5
     },
     {
       "id": "narrow-18x60-east",
@@ -1481,7 +1481,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 0.3
+      "runtime_ms": 0.4
     },
     {
       "id": "narrow-18x60-south",
@@ -1502,24 +1502,24 @@
         "min": 1
       },
       "known_gap": {
-        "fixed_by": "BF-042",
-        "note": "Options break a plot limit (coverage or FAR) and are shown. BF-042 caps the footprint; any room minimum finding listed then moves to BF-043.",
+        "fixed_by": "BF-043",
+        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
         "fails_as": {
           "kind": "hard_findings",
-          "rules": ["PL-SITE-02", "RM-01", "RM-04"]
+          "rules": ["RM-01", "RM-04"]
         }
       },
       "outcome": "options",
       "options": 2,
-      "hard_per_option": [2, 3],
-      "hard_rules": ["PL-SITE-02", "RM-01", "RM-04"],
-      "scores": [92, 90],
+      "hard_per_option": [1, 2],
+      "hard_rules": ["RM-01", "RM-04"],
+      "scores": [93, 90],
       "refusal": null,
       "cause": null,
       "held": false,
-      "message": "Expected zero hard findings in every option; got 2 option(s), hard findings 2, 3 (PL-SITE-02, RM-01, RM-04).",
+      "message": "Expected zero hard findings in every option; got 2 option(s), hard findings 1, 2 (RM-01, RM-04).",
       "as_recorded": true,
-      "runtime_ms": 103.5
+      "runtime_ms": 59.1
     },
     {
       "id": "narrow-18x60-west",
@@ -1550,7 +1550,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 0.7
+      "runtime_ms": 0.4
     },
     {
       "id": "narrow-20x70-north",
@@ -1571,24 +1571,24 @@
         "min": 1
       },
       "known_gap": {
-        "fixed_by": "BF-042",
-        "note": "Options break a plot limit (coverage or FAR) and are shown. BF-042 caps the footprint; any room minimum finding listed then moves to BF-043.",
+        "fixed_by": "BF-043",
+        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
         "fails_as": {
           "kind": "hard_findings",
-          "rules": ["PL-SITE-02", "RM-01"]
+          "rules": ["RM-01", "RM-04"]
         }
       },
       "outcome": "options",
       "options": 2,
-      "hard_per_option": [2, 2],
-      "hard_rules": ["PL-SITE-02", "RM-01"],
-      "scores": [92, 90],
+      "hard_per_option": [1, 2],
+      "hard_rules": ["RM-01", "RM-04"],
+      "scores": [95, 92],
       "refusal": null,
       "cause": null,
       "held": false,
-      "message": "Expected zero hard findings in every option; got 2 option(s), hard findings 2, 2 (PL-SITE-02, RM-01).",
+      "message": "Expected zero hard findings in every option; got 2 option(s), hard findings 1, 2 (RM-01, RM-04).",
       "as_recorded": true,
-      "runtime_ms": 99.2
+      "runtime_ms": 56.3
     },
     {
       "id": "narrow-20x70-east",
@@ -1626,7 +1626,7 @@
       "held": false,
       "message": "Expected at least 1 option(s) with zero hard findings; got refused: The rooms do not fit this plot with every room reachable and the rules met. Choose a larger plot..",
       "as_recorded": true,
-      "runtime_ms": 19.5
+      "runtime_ms": 13.7
     },
     {
       "id": "narrow-20x70-south",
@@ -1647,24 +1647,24 @@
         "min": 1
       },
       "known_gap": {
-        "fixed_by": "BF-042",
-        "note": "Options break a plot limit (coverage or FAR) and are shown. BF-042 caps the footprint; any room minimum finding listed then moves to BF-043.",
+        "fixed_by": "BF-043",
+        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
         "fails_as": {
           "kind": "hard_findings",
-          "rules": ["PL-SITE-02", "RM-01"]
+          "rules": ["RM-01", "RM-04"]
         }
       },
       "outcome": "options",
       "options": 2,
-      "hard_per_option": [2, 2],
-      "hard_rules": ["PL-SITE-02", "RM-01"],
-      "scores": [92, 90],
+      "hard_per_option": [1, 2],
+      "hard_rules": ["RM-01", "RM-04"],
+      "scores": [95, 92],
       "refusal": null,
       "cause": null,
       "held": false,
-      "message": "Expected zero hard findings in every option; got 2 option(s), hard findings 2, 2 (PL-SITE-02, RM-01).",
+      "message": "Expected zero hard findings in every option; got 2 option(s), hard findings 1, 2 (RM-01, RM-04).",
       "as_recorded": true,
-      "runtime_ms": 83.8
+      "runtime_ms": 53.7
     },
     {
       "id": "narrow-20x70-west",
@@ -1702,7 +1702,7 @@
       "held": false,
       "message": "Expected at least 1 option(s) with zero hard findings; got refused: The rooms do not fit this plot with every room reachable and the rules met. Choose a larger plot..",
       "as_recorded": true,
-      "runtime_ms": 20
+      "runtime_ms": 11.3
     },
     {
       "id": "wide-50x30-north",
@@ -1740,7 +1740,7 @@
       "held": false,
       "message": "Expected at least 1 option(s) with zero hard findings; got refused: The rooms do not fit this plot with every room reachable and the rules met. Remove a bedroom, or choose a larger plot..",
       "as_recorded": true,
-      "runtime_ms": 22.5
+      "runtime_ms": 15.3
     },
     {
       "id": "wide-50x30-east",
@@ -1761,24 +1761,24 @@
         "min": 1
       },
       "known_gap": {
-        "fixed_by": "BF-042",
-        "note": "Options break a plot limit (coverage or FAR) and are shown. BF-042 caps the footprint; any room minimum finding listed then moves to BF-043.",
+        "fixed_by": "BF-043",
+        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
         "fails_as": {
           "kind": "hard_findings",
-          "rules": ["PL-SITE-02", "RM-02", "RM-04"]
+          "rules": ["RM-02", "RM-04"]
         }
       },
       "outcome": "options",
       "options": 3,
-      "hard_per_option": [1, 3, 3],
-      "hard_rules": ["PL-SITE-02", "RM-02", "RM-04"],
-      "scores": [89, 87, 86],
+      "hard_per_option": [1, 2, 2],
+      "hard_rules": ["RM-02", "RM-04"],
+      "scores": [87, 88, 87],
       "refusal": null,
       "cause": null,
       "held": false,
-      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 1, 3, 3 (PL-SITE-02, RM-02, RM-04).",
+      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 1, 2, 2 (RM-02, RM-04).",
       "as_recorded": true,
-      "runtime_ms": 162.3
+      "runtime_ms": 85.3
     },
     {
       "id": "wide-50x30-south",
@@ -1816,7 +1816,7 @@
       "held": false,
       "message": "Expected at least 1 option(s) with zero hard findings; got refused: The rooms do not fit this plot with every room reachable and the rules met. Remove a bedroom, or choose a larger plot..",
       "as_recorded": true,
-      "runtime_ms": 24
+      "runtime_ms": 14.4
     },
     {
       "id": "wide-50x30-west",
@@ -1837,24 +1837,24 @@
         "min": 1
       },
       "known_gap": {
-        "fixed_by": "BF-042",
-        "note": "Options break a plot limit (coverage or FAR) and are shown. BF-042 caps the footprint; any room minimum finding listed then moves to BF-043.",
+        "fixed_by": "BF-043",
+        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
         "fails_as": {
           "kind": "hard_findings",
-          "rules": ["PL-SITE-02", "RM-02", "RM-04"]
+          "rules": ["RM-02", "RM-04"]
         }
       },
       "outcome": "options",
       "options": 3,
-      "hard_per_option": [1, 3, 3],
-      "hard_rules": ["PL-SITE-02", "RM-02", "RM-04"],
-      "scores": [90, 86, 86],
+      "hard_per_option": [1, 2, 2],
+      "hard_rules": ["RM-02", "RM-04"],
+      "scores": [88, 89, 85],
       "refusal": null,
       "cause": null,
       "held": false,
-      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 1, 3, 3 (PL-SITE-02, RM-02, RM-04).",
+      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 1, 2, 2 (RM-02, RM-04).",
       "as_recorded": true,
-      "runtime_ms": 202.4
+      "runtime_ms": 93.1
     },
     {
       "id": "wide-60x35-north",
@@ -1892,7 +1892,7 @@
       "held": false,
       "message": "Expected at least 1 option(s) with zero hard findings; got refused: The rooms do not fit this plot with every room reachable and the rules met. Remove a bedroom, or choose a larger plot..",
       "as_recorded": true,
-      "runtime_ms": 23.6
+      "runtime_ms": 11.8
     },
     {
       "id": "wide-60x35-east",
@@ -1930,7 +1930,7 @@
       "held": false,
       "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 0, 3, 3 (RM-01, RM-02, RM-04).",
       "as_recorded": true,
-      "runtime_ms": 174.1
+      "runtime_ms": 82.6
     },
     {
       "id": "wide-60x35-south",
@@ -1968,7 +1968,7 @@
       "held": false,
       "message": "Expected at least 1 option(s) with zero hard findings; got refused: The rooms do not fit this plot with every room reachable and the rules met. Remove a bedroom, or choose a larger plot..",
       "as_recorded": true,
-      "runtime_ms": 18.3
+      "runtime_ms": 10
     },
     {
       "id": "wide-60x35-west",
@@ -2006,7 +2006,7 @@
       "held": false,
       "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 0, 3, 4 (RM-01, RM-02, RM-04).",
       "as_recorded": true,
-      "runtime_ms": 116.2
+      "runtime_ms": 83.9
     },
     {
       "id": "irregular-l-north",
@@ -2044,7 +2044,7 @@
       "held": false,
       "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 3, 3, 3 (RM-01, RM-02, RM-04).",
       "as_recorded": true,
-      "runtime_ms": 158.7
+      "runtime_ms": 109.3
     },
     {
       "id": "irregular-trap-north",
@@ -2082,7 +2082,7 @@
       "held": false,
       "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 1, 1, 1 (RM-02, RM-04).",
       "as_recorded": true,
-      "runtime_ms": 219.1
+      "runtime_ms": 164.2
     },
     {
       "id": "irregular-l-east",
@@ -2120,7 +2120,7 @@
       "held": false,
       "message": "Expected zero hard findings in every option; got 2 option(s), hard findings 0, 2 (RM-01, RM-04).",
       "as_recorded": true,
-      "runtime_ms": 89.4
+      "runtime_ms": 83.2
     },
     {
       "id": "irregular-trap-east",
@@ -2158,7 +2158,7 @@
       "held": false,
       "message": "Expected zero hard findings in every option; got 2 option(s), hard findings 3, 1 (RM-01, RM-02, RM-04).",
       "as_recorded": true,
-      "runtime_ms": 117.6
+      "runtime_ms": 137.8
     },
     {
       "id": "irregular-l-south",
@@ -2196,7 +2196,7 @@
       "held": false,
       "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 2, 3, 3 (RM-01, RM-02, RM-04).",
       "as_recorded": true,
-      "runtime_ms": 152
+      "runtime_ms": 147.7
     },
     {
       "id": "irregular-trap-south",
@@ -2234,7 +2234,7 @@
       "held": false,
       "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 1, 1, 1 (RM-02, RM-04).",
       "as_recorded": true,
-      "runtime_ms": 153.7
+      "runtime_ms": 171.8
     },
     {
       "id": "irregular-l-west",
@@ -2272,7 +2272,7 @@
       "held": false,
       "message": "Expected zero hard findings in every option; got 2 option(s), hard findings 2, 2 (RM-01, RM-04).",
       "as_recorded": true,
-      "runtime_ms": 122.9
+      "runtime_ms": 92
     },
     {
       "id": "irregular-trap-west",
@@ -2310,7 +2310,7 @@
       "held": false,
       "message": "Expected zero hard findings in every option; got 2 option(s), hard findings 2, 1 (RM-01, RM-04).",
       "as_recorded": true,
-      "runtime_ms": 111
+      "runtime_ms": 65.4
     },
     {
       "id": "irregular-cut-corner-north",
@@ -2348,7 +2348,7 @@
       "held": false,
       "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 1, 3, 3 (RM-01, RM-02, RM-04).",
       "as_recorded": true,
-      "runtime_ms": 211.5
+      "runtime_ms": 163.8
     },
     {
       "id": "irregular-l-g1",
@@ -2379,7 +2379,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 1.9
+      "runtime_ms": 1.6
     },
     {
       "id": "irregular-trap-g1",
@@ -2431,24 +2431,24 @@
         "min": 1
       },
       "known_gap": {
-        "fixed_by": "BF-042",
-        "note": "Options break a plot limit (coverage or FAR) and are shown. BF-042 caps the footprint; any room minimum finding listed then moves to BF-043.",
+        "fixed_by": "BF-043",
+        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
         "fails_as": {
           "kind": "hard_findings",
-          "rules": ["PL-SITE-02", "RM-02", "RM-04"]
+          "rules": ["RM-02"]
         }
       },
       "outcome": "options",
       "options": 3,
-      "hard_per_option": [1, 2, 3],
-      "hard_rules": ["PL-SITE-02", "RM-02", "RM-04"],
-      "scores": [96, 79, 90],
+      "hard_per_option": [0, 1, 1],
+      "hard_rules": ["RM-02"],
+      "scores": [86, 80, 90],
       "refusal": null,
       "cause": null,
       "held": false,
-      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 1, 2, 3 (PL-SITE-02, RM-02, RM-04).",
+      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 0, 1, 1 (RM-02).",
       "as_recorded": true,
-      "runtime_ms": 94.7
+      "runtime_ms": 78.8
     },
     {
       "id": "rooms-1bhk-pooja",
@@ -2469,24 +2469,24 @@
         "min": 1
       },
       "known_gap": {
-        "fixed_by": "BF-042",
-        "note": "Options break a plot limit (coverage or FAR) and are shown. BF-042 caps the footprint; any room minimum finding listed then moves to BF-043.",
+        "fixed_by": "BF-043",
+        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
         "fails_as": {
           "kind": "hard_findings",
-          "rules": ["PL-SITE-02", "RM-02"]
+          "rules": ["RM-02"]
         }
       },
       "outcome": "options",
       "options": 3,
-      "hard_per_option": [1, 2, 2],
-      "hard_rules": ["PL-SITE-02", "RM-02"],
-      "scores": [95, 77, 96],
+      "hard_per_option": [0, 1, 1],
+      "hard_rules": ["RM-02"],
+      "scores": [86, 79, 97],
       "refusal": null,
       "cause": null,
       "held": false,
-      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 1, 2, 2 (PL-SITE-02, RM-02).",
+      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 0, 1, 1 (RM-02).",
       "as_recorded": true,
-      "runtime_ms": 94.5
+      "runtime_ms": 68.7
     },
     {
       "id": "rooms-1bhk-study",
@@ -2507,24 +2507,24 @@
         "min": 1
       },
       "known_gap": {
-        "fixed_by": "BF-042",
-        "note": "Options break a plot limit (coverage or FAR) and are shown. BF-042 caps the footprint; any room minimum finding listed then moves to BF-043.",
+        "fixed_by": "BF-043",
+        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
         "fails_as": {
           "kind": "hard_findings",
-          "rules": ["PL-SITE-02", "RM-02", "RM-04"]
+          "rules": ["RM-02", "RM-04"]
         }
       },
       "outcome": "options",
       "options": 3,
-      "hard_per_option": [1, 3, 3],
-      "hard_rules": ["PL-SITE-02", "RM-02", "RM-04"],
-      "scores": [94, 78, 91],
+      "hard_per_option": [1, 2, 2],
+      "hard_rules": ["RM-02", "RM-04"],
+      "scores": [94, 78, 90],
       "refusal": null,
       "cause": null,
       "held": false,
-      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 1, 3, 3 (PL-SITE-02, RM-02, RM-04).",
+      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 1, 2, 2 (RM-02, RM-04).",
       "as_recorded": true,
-      "runtime_ms": 97.5
+      "runtime_ms": 86.3
     },
     {
       "id": "rooms-1bhk-elders",
@@ -2545,24 +2545,24 @@
         "min": 1
       },
       "known_gap": {
-        "fixed_by": "BF-042",
-        "note": "Options break a plot limit (coverage or FAR) and are shown. BF-042 caps the footprint; any room minimum finding listed then moves to BF-043.",
+        "fixed_by": "BF-043",
+        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
         "fails_as": {
           "kind": "hard_findings",
-          "rules": ["PL-SITE-02", "RM-02"]
+          "rules": ["RM-02"]
         }
       },
       "outcome": "options",
       "options": 3,
-      "hard_per_option": [1, 2, 2],
-      "hard_rules": ["PL-SITE-02", "RM-02"],
-      "scores": [96, 79, 88],
+      "hard_per_option": [0, 1, 1],
+      "hard_rules": ["RM-02"],
+      "scores": [86, 80, 90],
       "refusal": null,
       "cause": null,
       "held": false,
-      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 1, 2, 2 (PL-SITE-02, RM-02).",
+      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 0, 1, 1 (RM-02).",
       "as_recorded": true,
-      "runtime_ms": 87.7
+      "runtime_ms": 77.4
     },
     {
       "id": "rooms-2bhk-plain",
@@ -2583,24 +2583,24 @@
         "min": 1
       },
       "known_gap": {
-        "fixed_by": "BF-042",
-        "note": "Options break a plot limit (coverage or FAR) and are shown. BF-042 caps the footprint; any room minimum finding listed then moves to BF-043.",
+        "fixed_by": "BF-043",
+        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
         "fails_as": {
           "kind": "hard_findings",
-          "rules": ["PL-SITE-02", "RM-02", "RM-04"]
+          "rules": ["RM-02", "RM-04"]
         }
       },
       "outcome": "options",
       "options": 3,
-      "hard_per_option": [1, 3, 3],
-      "hard_rules": ["PL-SITE-02", "RM-02", "RM-04"],
-      "scores": [89, 87, 85],
+      "hard_per_option": [1, 2, 2],
+      "hard_rules": ["RM-02", "RM-04"],
+      "scores": [88, 89, 85],
       "refusal": null,
       "cause": null,
       "held": false,
-      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 1, 3, 3 (PL-SITE-02, RM-02, RM-04).",
+      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 1, 2, 2 (RM-02, RM-04).",
       "as_recorded": true,
-      "runtime_ms": 170.8
+      "runtime_ms": 94.8
     },
     {
       "id": "rooms-2bhk-pooja",
@@ -2621,24 +2621,24 @@
         "min": 1
       },
       "known_gap": {
-        "fixed_by": "BF-042",
-        "note": "Options break a plot limit (coverage or FAR) and are shown. BF-042 caps the footprint; any room minimum finding listed then moves to BF-043.",
+        "fixed_by": "BF-043",
+        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
         "fails_as": {
           "kind": "hard_findings",
-          "rules": ["PL-SITE-02", "RM-02", "RM-04"]
+          "rules": ["RM-02", "RM-04"]
         }
       },
       "outcome": "options",
       "options": 3,
-      "hard_per_option": [1, 3, 2],
-      "hard_rules": ["PL-SITE-02", "RM-02", "RM-04"],
-      "scores": [90, 82, 87],
+      "hard_per_option": [1, 2, 2],
+      "hard_rules": ["RM-02", "RM-04"],
+      "scores": [90, 84, 87],
       "refusal": null,
       "cause": null,
       "held": false,
-      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 1, 3, 2 (PL-SITE-02, RM-02, RM-04).",
+      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 1, 2, 2 (RM-02, RM-04).",
       "as_recorded": true,
-      "runtime_ms": 198.6
+      "runtime_ms": 107.4
     },
     {
       "id": "rooms-2bhk-study",
@@ -2659,24 +2659,24 @@
         "min": 1
       },
       "known_gap": {
-        "fixed_by": "BF-042",
-        "note": "Options break a plot limit (coverage or FAR) and are shown. BF-042 caps the footprint; any room minimum finding listed then moves to BF-043.",
+        "fixed_by": "BF-043",
+        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
         "fails_as": {
           "kind": "hard_findings",
-          "rules": ["PL-SITE-02", "RM-01", "RM-02"]
+          "rules": ["RM-01", "RM-02"]
         }
       },
       "outcome": "options",
       "options": 2,
-      "hard_per_option": [3, 2],
-      "hard_rules": ["PL-SITE-02", "RM-01", "RM-02"],
-      "scores": [87, 88],
+      "hard_per_option": [4, 4],
+      "hard_rules": ["RM-01", "RM-02"],
+      "scores": [85, 89],
       "refusal": null,
       "cause": null,
       "held": false,
-      "message": "Expected zero hard findings in every option; got 2 option(s), hard findings 3, 2 (PL-SITE-02, RM-01, RM-02).",
+      "message": "Expected zero hard findings in every option; got 2 option(s), hard findings 4, 4 (RM-01, RM-02).",
       "as_recorded": true,
-      "runtime_ms": 127.5
+      "runtime_ms": 81.1
     },
     {
       "id": "rooms-2bhk-elders",
@@ -2697,24 +2697,24 @@
         "min": 1
       },
       "known_gap": {
-        "fixed_by": "BF-042",
-        "note": "Options break a plot limit (coverage or FAR) and are shown. BF-042 caps the footprint; any room minimum finding listed then moves to BF-043.",
+        "fixed_by": "BF-043",
+        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
         "fails_as": {
           "kind": "hard_findings",
-          "rules": ["PL-SITE-02", "RM-02", "RM-04"]
+          "rules": ["RM-02", "RM-04"]
         }
       },
       "outcome": "options",
       "options": 3,
-      "hard_per_option": [1, 3, 3],
-      "hard_rules": ["PL-SITE-02", "RM-02", "RM-04"],
-      "scores": [90, 87, 86],
+      "hard_per_option": [1, 2, 2],
+      "hard_rules": ["RM-02", "RM-04"],
+      "scores": [88, 89, 87],
       "refusal": null,
       "cause": null,
       "held": false,
-      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 1, 3, 3 (PL-SITE-02, RM-02, RM-04).",
+      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 1, 2, 2 (RM-02, RM-04).",
       "as_recorded": true,
-      "runtime_ms": 133.2
+      "runtime_ms": 123.2
     },
     {
       "id": "rooms-3bhk-plain",
@@ -2735,24 +2735,24 @@
         "min": 1
       },
       "known_gap": {
-        "fixed_by": "BF-042",
-        "note": "Options break a plot limit (coverage or FAR) and are shown. BF-042 caps the footprint; any room minimum finding listed then moves to BF-043.",
+        "fixed_by": "BF-043",
+        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
         "fails_as": {
           "kind": "hard_findings",
-          "rules": ["PL-SITE-02", "RM-01", "RM-02", "RM-04"]
+          "rules": ["RM-01", "RM-02", "RM-04"]
         }
       },
       "outcome": "options",
       "options": 3,
-      "hard_per_option": [4, 6, 2],
-      "hard_rules": ["PL-SITE-02", "RM-01", "RM-02", "RM-04"],
-      "scores": [89, 85, 90],
+      "hard_per_option": [4, 5, 3],
+      "hard_rules": ["RM-01", "RM-02", "RM-04"],
+      "scores": [87, 88, 92],
       "refusal": null,
       "cause": null,
       "held": false,
-      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 4, 6, 2 (PL-SITE-02, RM-01, RM-02, RM-04).",
+      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 4, 5, 3 (RM-01, RM-02, RM-04).",
       "as_recorded": true,
-      "runtime_ms": 132.9
+      "runtime_ms": 126.9
     },
     {
       "id": "rooms-3bhk-pooja",
@@ -2773,24 +2773,24 @@
         "min": 1
       },
       "known_gap": {
-        "fixed_by": "BF-042",
-        "note": "Options break a plot limit (coverage or FAR) and are shown. BF-042 caps the footprint; any room minimum finding listed then moves to BF-043.",
+        "fixed_by": "BF-043",
+        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
         "fails_as": {
           "kind": "hard_findings",
-          "rules": ["PL-SITE-02", "RM-01", "RM-02", "RM-04"]
+          "rules": ["RM-01", "RM-02", "RM-04"]
         }
       },
       "outcome": "options",
       "options": 3,
-      "hard_per_option": [3, 7, 2],
-      "hard_rules": ["PL-SITE-02", "RM-01", "RM-02", "RM-04"],
-      "scores": [90, 79, 89],
+      "hard_per_option": [4, 6, 4],
+      "hard_rules": ["RM-01", "RM-02", "RM-04"],
+      "scores": [90, 81, 91],
       "refusal": null,
       "cause": null,
       "held": false,
-      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 3, 7, 2 (PL-SITE-02, RM-01, RM-02, RM-04).",
+      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 4, 6, 4 (RM-01, RM-02, RM-04).",
       "as_recorded": true,
-      "runtime_ms": 227.2
+      "runtime_ms": 134.4
     },
     {
       "id": "rooms-3bhk-study",
@@ -2842,24 +2842,24 @@
         "min": 1
       },
       "known_gap": {
-        "fixed_by": "BF-042",
-        "note": "Options break a plot limit (coverage or FAR) and are shown. BF-042 caps the footprint; any room minimum finding listed then moves to BF-043.",
+        "fixed_by": "BF-043",
+        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
         "fails_as": {
           "kind": "hard_findings",
-          "rules": ["PL-SITE-02", "RM-01", "RM-02", "RM-04"]
+          "rules": ["RM-01", "RM-02", "RM-04"]
         }
       },
       "outcome": "options",
       "options": 3,
-      "hard_per_option": [4, 6, 2],
-      "hard_rules": ["PL-SITE-02", "RM-01", "RM-02", "RM-04"],
-      "scores": [90, 85, 90],
+      "hard_per_option": [4, 5, 4],
+      "hard_rules": ["RM-01", "RM-02", "RM-04"],
+      "scores": [87, 88, 91],
       "refusal": null,
       "cause": null,
       "held": false,
-      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 4, 6, 2 (PL-SITE-02, RM-01, RM-02, RM-04).",
+      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 4, 5, 4 (RM-01, RM-02, RM-04).",
       "as_recorded": true,
-      "runtime_ms": 204
+      "runtime_ms": 100.9
     },
     {
       "id": "rooms-4bhk-plain",
@@ -2890,7 +2890,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 1
+      "runtime_ms": 0.4
     },
     {
       "id": "rooms-4bhk-pooja",
@@ -2952,7 +2952,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 0.3
+      "runtime_ms": 0.4
     },
     {
       "id": "rooms-4bhk-elders",
@@ -2983,7 +2983,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 0.4
+      "runtime_ms": 0.3
     },
     {
       "id": "rooms-2bhk-parking",
@@ -3021,7 +3021,7 @@
       "held": true,
       "message": null,
       "as_recorded": true,
-      "runtime_ms": 1.9
+      "runtime_ms": 0.4
     },
     {
       "id": "rooms-3bhk-parking",
@@ -3059,7 +3059,7 @@
       "held": true,
       "message": null,
       "as_recorded": true,
-      "runtime_ms": 0.2
+      "runtime_ms": 0.1
     },
     {
       "id": "typology-row-house",
@@ -3080,24 +3080,24 @@
         "min": 1
       },
       "known_gap": {
-        "fixed_by": "BF-042",
-        "note": "Options break a plot limit (coverage or FAR) and are shown. BF-042 caps the footprint; any room minimum finding listed then moves to BF-043.",
+        "fixed_by": "BF-043",
+        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
         "fails_as": {
           "kind": "hard_findings",
-          "rules": ["PL-SITE-02", "RM-01", "RM-02", "RM-04"]
+          "rules": ["RM-01", "RM-02", "RM-04"]
         }
       },
       "outcome": "options",
       "options": 3,
-      "hard_per_option": [1, 4, 4],
-      "hard_rules": ["PL-SITE-02", "RM-01", "RM-02", "RM-04"],
-      "scores": [90, 80, 86],
+      "hard_per_option": [0, 3, 2],
+      "hard_rules": ["RM-01", "RM-02", "RM-04"],
+      "scores": [91, 83, 85],
       "refusal": null,
       "cause": null,
       "held": false,
-      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 1, 4, 4 (PL-SITE-02, RM-01, RM-02, RM-04).",
+      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 0, 3, 2 (RM-01, RM-02, RM-04).",
       "as_recorded": true,
-      "runtime_ms": 161.8
+      "runtime_ms": 79.8
     },
     {
       "id": "typology-villa",
@@ -3118,24 +3118,24 @@
         "min": 1
       },
       "known_gap": {
-        "fixed_by": "BF-042",
-        "note": "Options break a plot limit (coverage or FAR) and are shown. BF-042 caps the footprint; any room minimum finding listed then moves to BF-043.",
+        "fixed_by": "BF-043",
+        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
         "fails_as": {
           "kind": "hard_findings",
-          "rules": ["PL-SITE-02", "RM-01", "RM-02", "RM-04"]
+          "rules": ["RM-01", "RM-02", "RM-04"]
         }
       },
       "outcome": "options",
       "options": 3,
-      "hard_per_option": [5, 9, 2],
-      "hard_rules": ["PL-SITE-02", "RM-01", "RM-02", "RM-04"],
-      "scores": [72, 66, 78],
+      "hard_per_option": [5, 8, 1],
+      "hard_rules": ["RM-01", "RM-02", "RM-04"],
+      "scores": [76, 68, 76],
       "refusal": null,
       "cause": null,
       "held": false,
-      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 5, 9, 2 (PL-SITE-02, RM-01, RM-02, RM-04).",
+      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 5, 8, 1 (RM-01, RM-02, RM-04).",
       "as_recorded": true,
-      "runtime_ms": 229.4
+      "runtime_ms": 202
     },
     {
       "id": "floors-30x50-g-north",
@@ -3156,24 +3156,24 @@
         "min": 1
       },
       "known_gap": {
-        "fixed_by": "BF-042",
-        "note": "Options break a plot limit (coverage or FAR) and are shown. BF-042 caps the footprint; any room minimum finding listed then moves to BF-043.",
+        "fixed_by": "BF-043",
+        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
         "fails_as": {
           "kind": "hard_findings",
-          "rules": ["PL-SITE-02", "RM-02", "RM-04"]
+          "rules": ["RM-02", "RM-04"]
         }
       },
       "outcome": "options",
       "options": 3,
-      "hard_per_option": [1, 3, 3],
-      "hard_rules": ["PL-SITE-02", "RM-02", "RM-04"],
-      "scores": [89, 86, 86],
+      "hard_per_option": [1, 2, 2],
+      "hard_rules": ["RM-02", "RM-04"],
+      "scores": [87, 88, 88],
       "refusal": null,
       "cause": null,
       "held": false,
-      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 1, 3, 3 (PL-SITE-02, RM-02, RM-04).",
+      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 1, 2, 2 (RM-02, RM-04).",
       "as_recorded": true,
-      "runtime_ms": 119
+      "runtime_ms": 124.9
     },
     {
       "id": "floors-30x50-g1-north",
@@ -3194,24 +3194,24 @@
         "min": 1
       },
       "known_gap": {
-        "fixed_by": "BF-042",
-        "note": "Options break a plot limit (coverage or FAR) and are shown. BF-042 caps the footprint; any room minimum finding listed then moves to BF-043.",
+        "fixed_by": "BF-043",
+        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
         "fails_as": {
           "kind": "hard_findings",
-          "rules": ["PL-SITE-02", "RM-01", "RM-02", "RM-04"]
+          "rules": ["RM-01", "RM-02", "RM-04"]
         }
       },
       "outcome": "options",
       "options": 3,
-      "hard_per_option": [2, 3, 4],
-      "hard_rules": ["PL-SITE-02", "RM-01", "RM-02", "RM-04"],
-      "scores": [74, 64, 59],
+      "hard_per_option": [2, 3, 3],
+      "hard_rules": ["RM-01", "RM-02", "RM-04"],
+      "scores": [70, 67, 66],
       "refusal": null,
       "cause": null,
       "held": false,
-      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 2, 3, 4 (PL-SITE-02, RM-01, RM-02, RM-04).",
+      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 2, 3, 3 (RM-01, RM-02, RM-04).",
       "as_recorded": true,
-      "runtime_ms": 415.4
+      "runtime_ms": 367.1
     },
     {
       "id": "floors-30x50-g2-north",
@@ -3232,24 +3232,24 @@
         "min": 1
       },
       "known_gap": {
-        "fixed_by": "BF-042",
-        "note": "Options break a plot limit (coverage or FAR) and are shown. BF-042 caps the footprint; any room minimum finding listed then moves to BF-043.",
+        "fixed_by": "BF-043",
+        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
         "fails_as": {
           "kind": "hard_findings",
-          "rules": ["PL-SITE-02", "PL-SITE-03", "RM-01", "RM-02", "RM-04"]
+          "rules": ["RM-01", "RM-02", "RM-04"]
         }
       },
       "outcome": "options",
       "options": 3,
-      "hard_per_option": [2, 4, 6],
-      "hard_rules": ["PL-SITE-02", "PL-SITE-03", "RM-01", "RM-02", "RM-04"],
-      "scores": [75, 68, 67],
+      "hard_per_option": [2, 3, 6],
+      "hard_rules": ["RM-01", "RM-02", "RM-04"],
+      "scores": [75, 70, 68],
       "refusal": null,
       "cause": null,
       "held": false,
-      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 2, 4, 6 (PL-SITE-02, PL-SITE-03, RM-01, RM-02, RM-04).",
+      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 2, 3, 6 (RM-01, RM-02, RM-04).",
       "as_recorded": true,
-      "runtime_ms": 436.8
+      "runtime_ms": 300
     },
     {
       "id": "floors-30x50-duplex-north",
@@ -3270,24 +3270,24 @@
         "min": 1
       },
       "known_gap": {
-        "fixed_by": "BF-042",
-        "note": "Options break a plot limit (coverage or FAR) and are shown. BF-042 caps the footprint; any room minimum finding listed then moves to BF-043.",
+        "fixed_by": "BF-043",
+        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
         "fails_as": {
           "kind": "hard_findings",
-          "rules": ["PL-SITE-02", "RM-02", "RM-04"]
+          "rules": ["RM-01", "RM-02", "RM-04"]
         }
       },
       "outcome": "options",
       "options": 3,
-      "hard_per_option": [2, 3, 2],
-      "hard_rules": ["PL-SITE-02", "RM-02", "RM-04"],
-      "scores": [80, 80, 70],
+      "hard_per_option": [3, 2, 2],
+      "hard_rules": ["RM-01", "RM-02", "RM-04"],
+      "scores": [76, 79, 69],
       "refusal": null,
       "cause": null,
       "held": false,
-      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 2, 3, 2 (PL-SITE-02, RM-02, RM-04).",
+      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 3, 2, 2 (RM-01, RM-02, RM-04).",
       "as_recorded": true,
-      "runtime_ms": 250
+      "runtime_ms": 237
     },
     {
       "id": "floors-30x50-g-east",
@@ -3325,7 +3325,7 @@
       "held": false,
       "message": "Expected at least 1 option(s) with zero hard findings; got refused: The rooms do not fit this plot with every room reachable and the rules met. Remove a bedroom, or choose a larger plot..",
       "as_recorded": true,
-      "runtime_ms": 20
+      "runtime_ms": 25.8
     },
     {
       "id": "floors-30x50-g1-east",
@@ -3363,7 +3363,7 @@
       "held": false,
       "message": "Expected at least 1 option(s) with zero hard findings; got refused: The rooms do not fit round a stair on this plot with every room reachable and the checks met. Remove a bedroom from an upper floor, or choose a larger plot. [cause stair_no_space].",
       "as_recorded": true,
-      "runtime_ms": 79.2
+      "runtime_ms": 99.7
     },
     {
       "id": "floors-30x50-g2-east",
@@ -3396,12 +3396,12 @@
       "hard_per_option": [],
       "hard_rules": [],
       "scores": [],
-      "refusal": "The rooms do not fit round a stair on this plot with every room reachable and the checks met. Remove a bedroom from an upper floor, or choose a larger plot.",
+      "refusal": "The stair needs about 9.4 m² on each floor; the ground floor has room for its rooms only without it. Remove a bedroom from the ground floor, or choose a larger plot.",
       "cause": "stair_no_space",
       "held": false,
-      "message": "Expected at least 1 option(s) with zero hard findings; got refused: The rooms do not fit round a stair on this plot with every room reachable and the checks met. Remove a bedroom from an upper floor, or choose a larger plot. [cause stair_no_space].",
+      "message": "Expected at least 1 option(s) with zero hard findings; got refused: The stair needs about 9.4 m² on each floor; the ground floor has room for its rooms only without it. Remove a bedroom from the ground floor, or choose a larger plot. [cause stair_no_space].",
       "as_recorded": true,
-      "runtime_ms": 80.1
+      "runtime_ms": 1.2
     },
     {
       "id": "floors-40x60-g-north",
@@ -3439,7 +3439,7 @@
       "held": false,
       "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 0, 1, 0 (RM-04).",
       "as_recorded": true,
-      "runtime_ms": 122.3
+      "runtime_ms": 142.4
     },
     {
       "id": "floors-40x60-g1-north",
@@ -3477,7 +3477,7 @@
       "held": false,
       "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 1, 1, 1 (RM-02, RM-04).",
       "as_recorded": true,
-      "runtime_ms": 277
+      "runtime_ms": 191
     },
     {
       "id": "floors-40x60-g2-north",
@@ -3498,24 +3498,24 @@
         "min": 1
       },
       "known_gap": {
-        "fixed_by": "BF-042",
-        "note": "Options break a plot limit (coverage or FAR) and are shown. BF-042 caps the footprint; any room minimum finding listed then moves to BF-043.",
+        "fixed_by": "BF-043",
+        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
         "fails_as": {
           "kind": "hard_findings",
-          "rules": ["PL-SITE-03", "RM-04"]
+          "rules": ["RM-01", "RM-04"]
         }
       },
       "outcome": "options",
       "options": 3,
-      "hard_per_option": [1, 2, 3],
-      "hard_rules": ["PL-SITE-03", "RM-04"],
-      "scores": [69, 70, 69],
+      "hard_per_option": [1, 1, 3],
+      "hard_rules": ["RM-01", "RM-04"],
+      "scores": [68, 75, 67],
       "refusal": null,
       "cause": null,
       "held": false,
-      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 1, 2, 3 (PL-SITE-03, RM-04).",
+      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 1, 1, 3 (RM-01, RM-04).",
       "as_recorded": true,
-      "runtime_ms": 236.5
+      "runtime_ms": 228.7
     },
     {
       "id": "floors-40x60-duplex-north",
@@ -3553,7 +3553,7 @@
       "held": false,
       "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 0, 1, 2 (RM-04).",
       "as_recorded": true,
-      "runtime_ms": 124.6
+      "runtime_ms": 156.7
     },
     {
       "id": "floors-40x60-g-east",
@@ -3591,7 +3591,7 @@
       "held": false,
       "message": "Expected zero hard findings in every option; got 2 option(s), hard findings 0, 2 (RM-01, RM-04).",
       "as_recorded": true,
-      "runtime_ms": 55.8
+      "runtime_ms": 77.1
     },
     {
       "id": "floors-40x60-g1-east",
@@ -3629,7 +3629,7 @@
       "held": false,
       "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 0, 0, 3 (RM-01, RM-04).",
       "as_recorded": true,
-      "runtime_ms": 143.8
+      "runtime_ms": 145.2
     },
     {
       "id": "floors-40x60-g2-east",
@@ -3667,7 +3667,7 @@
       "held": false,
       "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 0, 0, 3 (RM-04).",
       "as_recorded": true,
-      "runtime_ms": 227.2
+      "runtime_ms": 169.5
     },
     {
       "id": "five-bed-single",
@@ -3699,7 +3699,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 0.7
+      "runtime_ms": 0.5
     },
     {
       "id": "five-bed-g1",
@@ -3737,7 +3737,7 @@
       "held": false,
       "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 1, 1, 0 (RM-02, RM-04).",
       "as_recorded": true,
-      "runtime_ms": 202.7
+      "runtime_ms": 189.6
     },
     {
       "id": "vastu-30x40-north-follow",
@@ -3758,24 +3758,24 @@
         "min": 1
       },
       "known_gap": {
-        "fixed_by": "BF-042",
-        "note": "Options break a plot limit (coverage or FAR) and are shown. BF-042 caps the footprint; any room minimum finding listed then moves to BF-043.",
+        "fixed_by": "BF-043",
+        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
         "fails_as": {
           "kind": "hard_findings",
-          "rules": ["PL-SITE-02", "RM-02", "RM-04"]
+          "rules": ["RM-01", "RM-02", "RM-04"]
         }
       },
       "outcome": "options",
       "options": 3,
-      "hard_per_option": [2, 3, 3],
-      "hard_rules": ["PL-SITE-02", "RM-02", "RM-04"],
-      "scores": [90, 84, 87],
+      "hard_per_option": [3, 6, 3],
+      "hard_rules": ["RM-01", "RM-02", "RM-04"],
+      "scores": [90, 80, 85],
       "refusal": null,
       "cause": null,
       "held": false,
-      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 2, 3, 3 (PL-SITE-02, RM-02, RM-04).",
+      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 3, 6, 3 (RM-01, RM-02, RM-04).",
       "as_recorded": true,
-      "runtime_ms": 113.6
+      "runtime_ms": 129.7
     },
     {
       "id": "vastu-30x40-north-practical",
@@ -3796,24 +3796,24 @@
         "min": 1
       },
       "known_gap": {
-        "fixed_by": "BF-042",
-        "note": "Options break a plot limit (coverage or FAR) and are shown. BF-042 caps the footprint; any room minimum finding listed then moves to BF-043.",
+        "fixed_by": "BF-043",
+        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
         "fails_as": {
           "kind": "hard_findings",
-          "rules": ["PL-SITE-02", "RM-02", "RM-04"]
+          "rules": ["RM-01", "RM-02", "RM-04"]
         }
       },
       "outcome": "options",
       "options": 3,
-      "hard_per_option": [2, 3, 3],
-      "hard_rules": ["PL-SITE-02", "RM-02", "RM-04"],
-      "scores": [90, 84, 87],
+      "hard_per_option": [3, 6, 3],
+      "hard_rules": ["RM-01", "RM-02", "RM-04"],
+      "scores": [90, 80, 85],
       "refusal": null,
       "cause": null,
       "held": false,
-      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 2, 3, 3 (PL-SITE-02, RM-02, RM-04).",
+      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 3, 6, 3 (RM-01, RM-02, RM-04).",
       "as_recorded": true,
-      "runtime_ms": 133.5
+      "runtime_ms": 118.7
     },
     {
       "id": "vastu-30x40-north-off",
@@ -3834,24 +3834,24 @@
         "min": 1
       },
       "known_gap": {
-        "fixed_by": "BF-042",
-        "note": "Options break a plot limit (coverage or FAR) and are shown. BF-042 caps the footprint; any room minimum finding listed then moves to BF-043.",
+        "fixed_by": "BF-043",
+        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
         "fails_as": {
           "kind": "hard_findings",
-          "rules": ["PL-SITE-02", "RM-02", "RM-04"]
+          "rules": ["RM-01", "RM-02", "RM-04"]
         }
       },
       "outcome": "options",
       "options": 3,
-      "hard_per_option": [2, 3, 3],
-      "hard_rules": ["PL-SITE-02", "RM-02", "RM-04"],
-      "scores": [90, 84, 87],
+      "hard_per_option": [2, 6, 3],
+      "hard_rules": ["RM-01", "RM-02", "RM-04"],
+      "scores": [90, 80, 86],
       "refusal": null,
       "cause": null,
       "held": false,
-      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 2, 3, 3 (PL-SITE-02, RM-02, RM-04).",
+      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 2, 6, 3 (RM-01, RM-02, RM-04).",
       "as_recorded": true,
-      "runtime_ms": 127.1
+      "runtime_ms": 103.2
     },
     {
       "id": "vastu-30x40-east-follow",
@@ -3889,7 +3889,7 @@
       "held": false,
       "message": "Expected at least 1 option(s) with zero hard findings; got refused: The rooms do not fit this plot with every room reachable and the rules met. Remove a bedroom, or choose a larger plot..",
       "as_recorded": true,
-      "runtime_ms": 15.1
+      "runtime_ms": 15
     },
     {
       "id": "vastu-30x40-east-practical",
@@ -3927,7 +3927,7 @@
       "held": false,
       "message": "Expected at least 1 option(s) with zero hard findings; got refused: The rooms do not fit this plot with every room reachable and the rules met. Remove a bedroom, or choose a larger plot..",
       "as_recorded": true,
-      "runtime_ms": 15.2
+      "runtime_ms": 15
     },
     {
       "id": "vastu-30x40-east-off",
@@ -3965,7 +3965,7 @@
       "held": false,
       "message": "Expected at least 1 option(s) with zero hard findings; got refused: The rooms do not fit this plot with every room reachable and the rules met. Remove a bedroom, or choose a larger plot..",
       "as_recorded": true,
-      "runtime_ms": 14.5
+      "runtime_ms": 14.3
     },
     {
       "id": "vastu-30x40-south-follow",
@@ -3986,24 +3986,24 @@
         "min": 1
       },
       "known_gap": {
-        "fixed_by": "BF-042",
-        "note": "Options break a plot limit (coverage or FAR) and are shown. BF-042 caps the footprint; any room minimum finding listed then moves to BF-043.",
+        "fixed_by": "BF-043",
+        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
         "fails_as": {
           "kind": "hard_findings",
-          "rules": ["PL-SITE-02", "RM-01", "RM-02", "RM-04"]
+          "rules": ["RM-01", "RM-02", "RM-04"]
         }
       },
       "outcome": "options",
       "options": 3,
-      "hard_per_option": [3, 3, 3],
-      "hard_rules": ["PL-SITE-02", "RM-01", "RM-02", "RM-04"],
-      "scores": [89, 84, 85],
+      "hard_per_option": [3, 6, 3],
+      "hard_rules": ["RM-01", "RM-02", "RM-04"],
+      "scores": [90, 80, 86],
       "refusal": null,
       "cause": null,
       "held": false,
-      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 3, 3, 3 (PL-SITE-02, RM-01, RM-02, RM-04).",
+      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 3, 6, 3 (RM-01, RM-02, RM-04).",
       "as_recorded": true,
-      "runtime_ms": 87.8
+      "runtime_ms": 95
     },
     {
       "id": "vastu-30x40-south-practical",
@@ -4024,24 +4024,24 @@
         "min": 1
       },
       "known_gap": {
-        "fixed_by": "BF-042",
-        "note": "Options break a plot limit (coverage or FAR) and are shown. BF-042 caps the footprint; any room minimum finding listed then moves to BF-043.",
+        "fixed_by": "BF-043",
+        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
         "fails_as": {
           "kind": "hard_findings",
-          "rules": ["PL-SITE-02", "RM-01", "RM-02", "RM-04"]
+          "rules": ["RM-01", "RM-02", "RM-04"]
         }
       },
       "outcome": "options",
       "options": 3,
-      "hard_per_option": [3, 3, 3],
-      "hard_rules": ["PL-SITE-02", "RM-01", "RM-02", "RM-04"],
-      "scores": [89, 84, 85],
+      "hard_per_option": [3, 6, 3],
+      "hard_rules": ["RM-01", "RM-02", "RM-04"],
+      "scores": [90, 80, 86],
       "refusal": null,
       "cause": null,
       "held": false,
-      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 3, 3, 3 (PL-SITE-02, RM-01, RM-02, RM-04).",
+      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 3, 6, 3 (RM-01, RM-02, RM-04).",
       "as_recorded": true,
-      "runtime_ms": 94
+      "runtime_ms": 89.3
     },
     {
       "id": "vastu-30x40-south-off",
@@ -4062,24 +4062,24 @@
         "min": 1
       },
       "known_gap": {
-        "fixed_by": "BF-042",
-        "note": "Options break a plot limit (coverage or FAR) and are shown. BF-042 caps the footprint; any room minimum finding listed then moves to BF-043.",
+        "fixed_by": "BF-043",
+        "note": "Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.",
         "fails_as": {
           "kind": "hard_findings",
-          "rules": ["PL-SITE-02", "RM-02", "RM-04"]
+          "rules": ["RM-01", "RM-02", "RM-04"]
         }
       },
       "outcome": "options",
       "options": 3,
-      "hard_per_option": [2, 3, 3],
-      "hard_rules": ["PL-SITE-02", "RM-02", "RM-04"],
-      "scores": [90, 84, 86],
+      "hard_per_option": [2, 6, 3],
+      "hard_rules": ["RM-01", "RM-02", "RM-04"],
+      "scores": [90, 80, 85],
       "refusal": null,
       "cause": null,
       "held": false,
-      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 2, 3, 3 (PL-SITE-02, RM-02, RM-04).",
+      "message": "Expected zero hard findings in every option; got 3 option(s), hard findings 2, 6, 3 (RM-01, RM-02, RM-04).",
       "as_recorded": true,
-      "runtime_ms": 85.1
+      "runtime_ms": 95.5
     },
     {
       "id": "vastu-30x40-west-follow",
@@ -4117,7 +4117,7 @@
       "held": false,
       "message": "Expected at least 1 option(s) with zero hard findings; got refused: The rooms do not fit this plot with every room reachable and the rules met. Remove a bedroom, or choose a larger plot..",
       "as_recorded": true,
-      "runtime_ms": 12.7
+      "runtime_ms": 16.1
     },
     {
       "id": "vastu-30x40-west-practical",
@@ -4155,7 +4155,7 @@
       "held": false,
       "message": "Expected at least 1 option(s) with zero hard findings; got refused: The rooms do not fit this plot with every room reachable and the rules met. Remove a bedroom, or choose a larger plot..",
       "as_recorded": true,
-      "runtime_ms": 12
+      "runtime_ms": 13.1
     },
     {
       "id": "vastu-30x40-west-off",
@@ -4193,7 +4193,7 @@
       "held": false,
       "message": "Expected at least 1 option(s) with zero hard findings; got refused: The rooms do not fit this plot with every room reachable and the rules met. Remove a bedroom, or choose a larger plot..",
       "as_recorded": true,
-      "runtime_ms": 12.1
+      "runtime_ms": 13.6
     },
     {
       "id": "impossible-4bhk-20x30",
@@ -4224,7 +4224,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 0.3
+      "runtime_ms": 0.8
     },
     {
       "id": "impossible-parking-15ft",
@@ -4300,13 +4300,13 @@
       "held": false,
       "message": "Expected no options, cause too_narrow; got refused: These rooms need at least about 60.7 m² at their minimum sizes, and this plot allows about 26.1 m² on one floor (the buildable area after setbacks). Screening only: confirm with your local authority. Choose a plot of at least about 164 m². [cause too_small].",
       "as_recorded": true,
-      "runtime_ms": 0.1
+      "runtime_ms": 0.5
     },
     {
       "id": "impossible-g1-stair-20x40",
       "group": "impossible",
       "tags": ["floors"],
-      "description": "G+1 (1BHK below, 1 bedroom above) on a 20 x 40 ft (6.1 x 12.2 m) plot: no room for the stair as well (national guidance; setbacks by plot size are a Tatva assumption)",
+      "description": "G+1 (1BHK below, 1 bedroom above) on a 20 x 40 ft (6.1 x 12.2 m) plot: under the coverage limit the ground floor rooms do not fit, let alone the stair (national guidance; setbacks by plot size are a Tatva assumption)",
       "inputs": {
         "plot": "20 x 40 ft (6.1 x 12.2 m)",
         "shape": "rectangle",
@@ -4318,7 +4318,7 @@
       "engine_path": "multifloor",
       "expect": {
         "kind": "cannot_fit",
-        "cause": "stair_no_space"
+        "cause": "rule_cap"
       },
       "known_gap": null,
       "outcome": "refused",
@@ -4326,12 +4326,12 @@
       "hard_per_option": [],
       "hard_rules": [],
       "scores": [],
-      "refusal": "The stair needs about 9.4 m² on each floor; the ground floor has room for its rooms only without it. Remove a bedroom from the ground floor, or choose a larger plot.",
-      "cause": "stair_no_space",
+      "refusal": "National guidance allows a house to cover about 65% of a plot this size. These rooms need at least about 49.8 m²; the house may cover about 48.4 m² of this plot. Screening only: confirm with your local authority. Choose fewer rooms on each floor, or a larger plot.",
+      "cause": "rule_cap",
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 0.3
+      "runtime_ms": 0.7
     },
     {
       "id": "impossible-4bhk-coverage-30x40",
@@ -4362,7 +4362,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 0.1
+      "runtime_ms": 0.7
     }
   ],
   "groups": [
@@ -4386,7 +4386,7 @@
       "group": "large",
       "cases": 12,
       "options_shown": 30,
-      "options_with_hard": 25,
+      "options_with_hard": 17,
       "held": 0,
       "known_gaps": 12
     },
@@ -4418,7 +4418,7 @@
       "group": "room_sets",
       "cases": 18,
       "options_shown": 32,
-      "options_with_hard": 32,
+      "options_with_hard": 29,
       "held": 5,
       "known_gaps": 13
     },
@@ -4426,7 +4426,7 @@
       "group": "typology",
       "cases": 2,
       "options_shown": 6,
-      "options_with_hard": 6,
+      "options_with_hard": 5,
       "held": 0,
       "known_gaps": 2
     },
@@ -4466,7 +4466,7 @@
       "group": "orientation (tag)",
       "cases": 82,
       "options_shown": 114,
-      "options_with_hard": 101,
+      "options_with_hard": 93,
       "held": 18,
       "known_gaps": 64
     }

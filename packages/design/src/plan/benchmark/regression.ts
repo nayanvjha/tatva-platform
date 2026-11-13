@@ -14,7 +14,8 @@ import {
 import { checkBriefOnSite } from '../site-checks';
 import { validatePlan } from '../validate';
 import { lPlot, trapezoid } from './fixtures';
-import { type CannotFitCause, hardFindingsOf, refusalCause } from './regression-expect';
+import type { CannotFitCause } from '../cannot-fit';
+import { hardFindingsOf, refusalCause } from './regression-expect';
 
 /**
  * The plan generator regression set (BF-041, `15` section 2): Indian plot and family cases, each
@@ -79,7 +80,7 @@ export type RecordedFailure =
   /** The contract refuses the input. */
   | { kind: 'not_supported' };
 
-export type FixingPrompt = 'BF-042' | 'BF-043' | 'BF-044' | 'BF-192';
+export type FixingPrompt = 'BF-043' | 'BF-044' | 'BF-192';
 
 export interface KnownGap {
   fixed_by: FixingPrompt;
@@ -318,8 +319,6 @@ const SCREENED: Record<string, CannotFitCause> = {
 };
 
 const GAP_NOTES: Record<string, string> = {
-  'BF-042:hard':
-    'Options break a plot limit (coverage or FAR) and are shown. BF-042 caps the footprint; any room minimum finding listed then moves to BF-043.',
   'BF-043:hard':
     'Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.',
   'BF-043:refused':
@@ -332,15 +331,17 @@ const GAP_NOTES: Record<string, string> = {
 };
 
 /** Recorded failures measured on 14 Nov 2026 (see `records/BF-041.md`): case, fixing prompt, how
- * it fails today (`hard:` rule ids, `refused:` cause or empty, `not_supported`). */
+ * it fails today (`hard:` rule ids, `refused:` cause or empty, `not_supported`). BF-042 cleared
+ * every plot limit finding: its 40 cases now show options with room minimum findings only, so
+ * they moved to BF-043 with the rules measured after the cap (`records/BF-042.md`). */
 const GAPS: [string, FixingPrompt, string][] = [
-  ['medium-30x40-north', 'BF-042', 'hard:PL-SITE-02,RM-02,RM-04'],
+  ['medium-30x40-north', 'BF-043', 'hard:RM-01,RM-02,RM-04'],
   ['medium-30x40-east', 'BF-043', 'refused:'],
-  ['medium-30x40-south', 'BF-042', 'hard:PL-SITE-02,RM-02,RM-04'],
+  ['medium-30x40-south', 'BF-043', 'hard:RM-01,RM-02,RM-04'],
   ['medium-30x40-west', 'BF-043', 'refused:'],
-  ['medium-30x50-north', 'BF-042', 'hard:PL-SITE-02,RM-02,RM-04'],
+  ['medium-30x50-north', 'BF-043', 'hard:RM-02,RM-04'],
   ['medium-30x50-east', 'BF-043', 'refused:'],
-  ['medium-30x50-south', 'BF-042', 'hard:PL-SITE-02,RM-02,RM-04'],
+  ['medium-30x50-south', 'BF-043', 'hard:RM-02,RM-04'],
   ['medium-30x50-west', 'BF-043', 'refused:'],
   ['medium-35x50-north', 'BF-043', 'hard:RM-01,RM-02,RM-04'],
   ['medium-35x50-east', 'BF-043', 'refused:'],
@@ -350,24 +351,24 @@ const GAPS: [string, FixingPrompt, string][] = [
   ['large-40x60-east', 'BF-043', 'hard:RM-04'],
   ['large-40x60-south', 'BF-043', 'hard:RM-04'],
   ['large-40x60-west', 'BF-043', 'hard:RM-04'],
-  ['large-50x80-north', 'BF-042', 'hard:PL-SITE-02,RM-04'],
+  ['large-50x80-north', 'BF-043', 'hard:RM-04'],
   ['large-50x80-east', 'BF-043', 'hard:RM-01,RM-04'],
-  ['large-50x80-south', 'BF-042', 'hard:PL-SITE-02,RM-04'],
+  ['large-50x80-south', 'BF-043', 'hard:RM-04'],
   ['large-50x80-west', 'BF-043', 'hard:RM-04'],
-  ['large-60x90-north', 'BF-042', 'hard:PL-SITE-02,RM-04'],
-  ['large-60x90-east', 'BF-042', 'hard:PL-SITE-02,RM-02'],
-  ['large-60x90-south', 'BF-042', 'hard:PL-SITE-02,RM-04'],
-  ['large-60x90-west', 'BF-042', 'hard:PL-SITE-02,RM-01,RM-02'],
-  ['narrow-18x60-north', 'BF-042', 'hard:PL-SITE-02,RM-01,RM-04'],
-  ['narrow-18x60-south', 'BF-042', 'hard:PL-SITE-02,RM-01,RM-04'],
-  ['narrow-20x70-north', 'BF-042', 'hard:PL-SITE-02,RM-01'],
+  ['large-60x90-north', 'BF-043', 'hard:RM-04'],
+  ['large-60x90-east', 'BF-043', 'hard:RM-01,RM-02,RM-04'],
+  ['large-60x90-south', 'BF-043', 'hard:RM-04'],
+  ['large-60x90-west', 'BF-043', 'hard:RM-02,RM-04'],
+  ['narrow-18x60-north', 'BF-043', 'hard:RM-01,RM-04'],
+  ['narrow-18x60-south', 'BF-043', 'hard:RM-01,RM-04'],
+  ['narrow-20x70-north', 'BF-043', 'hard:RM-01,RM-04'],
   ['narrow-20x70-east', 'BF-043', 'refused:'],
-  ['narrow-20x70-south', 'BF-042', 'hard:PL-SITE-02,RM-01'],
+  ['narrow-20x70-south', 'BF-043', 'hard:RM-01,RM-04'],
   ['narrow-20x70-west', 'BF-043', 'refused:'],
   ['wide-50x30-north', 'BF-043', 'refused:'],
-  ['wide-50x30-east', 'BF-042', 'hard:PL-SITE-02,RM-02,RM-04'],
+  ['wide-50x30-east', 'BF-043', 'hard:RM-02,RM-04'],
   ['wide-50x30-south', 'BF-043', 'refused:'],
-  ['wide-50x30-west', 'BF-042', 'hard:PL-SITE-02,RM-02,RM-04'],
+  ['wide-50x30-west', 'BF-043', 'hard:RM-02,RM-04'],
   ['wide-60x35-north', 'BF-043', 'refused:'],
   ['wide-60x35-east', 'BF-043', 'hard:RM-01,RM-02,RM-04'],
   ['wide-60x35-south', 'BF-043', 'refused:'],
@@ -381,43 +382,43 @@ const GAPS: [string, FixingPrompt, string][] = [
   ['irregular-l-west', 'BF-043', 'hard:RM-01,RM-04'],
   ['irregular-trap-west', 'BF-043', 'hard:RM-01,RM-04'],
   ['irregular-cut-corner-north', 'BF-043', 'hard:RM-01,RM-02,RM-04'],
-  ['rooms-1bhk-plain', 'BF-042', 'hard:PL-SITE-02,RM-02,RM-04'],
-  ['rooms-1bhk-pooja', 'BF-042', 'hard:PL-SITE-02,RM-02'],
-  ['rooms-1bhk-study', 'BF-042', 'hard:PL-SITE-02,RM-02,RM-04'],
-  ['rooms-1bhk-elders', 'BF-042', 'hard:PL-SITE-02,RM-02'],
-  ['rooms-2bhk-plain', 'BF-042', 'hard:PL-SITE-02,RM-02,RM-04'],
-  ['rooms-2bhk-pooja', 'BF-042', 'hard:PL-SITE-02,RM-02,RM-04'],
-  ['rooms-2bhk-study', 'BF-042', 'hard:PL-SITE-02,RM-01,RM-02'],
-  ['rooms-2bhk-elders', 'BF-042', 'hard:PL-SITE-02,RM-02,RM-04'],
-  ['rooms-3bhk-plain', 'BF-042', 'hard:PL-SITE-02,RM-01,RM-02,RM-04'],
-  ['rooms-3bhk-pooja', 'BF-042', 'hard:PL-SITE-02,RM-01,RM-02,RM-04'],
-  ['rooms-3bhk-elders', 'BF-042', 'hard:PL-SITE-02,RM-01,RM-02,RM-04'],
-  ['typology-row-house', 'BF-042', 'hard:PL-SITE-02,RM-01,RM-02,RM-04'],
-  ['typology-villa', 'BF-042', 'hard:PL-SITE-02,RM-01,RM-02,RM-04'],
-  ['floors-30x50-g-north', 'BF-042', 'hard:PL-SITE-02,RM-02,RM-04'],
-  ['floors-30x50-g1-north', 'BF-042', 'hard:PL-SITE-02,RM-01,RM-02,RM-04'],
-  ['floors-30x50-g2-north', 'BF-042', 'hard:PL-SITE-02,PL-SITE-03,RM-01,RM-02,RM-04'],
-  ['floors-30x50-duplex-north', 'BF-042', 'hard:PL-SITE-02,RM-02,RM-04'],
+  ['rooms-1bhk-plain', 'BF-043', 'hard:RM-02'],
+  ['rooms-1bhk-pooja', 'BF-043', 'hard:RM-02'],
+  ['rooms-1bhk-study', 'BF-043', 'hard:RM-02,RM-04'],
+  ['rooms-1bhk-elders', 'BF-043', 'hard:RM-02'],
+  ['rooms-2bhk-plain', 'BF-043', 'hard:RM-02,RM-04'],
+  ['rooms-2bhk-pooja', 'BF-043', 'hard:RM-02,RM-04'],
+  ['rooms-2bhk-study', 'BF-043', 'hard:RM-01,RM-02'],
+  ['rooms-2bhk-elders', 'BF-043', 'hard:RM-02,RM-04'],
+  ['rooms-3bhk-plain', 'BF-043', 'hard:RM-01,RM-02,RM-04'],
+  ['rooms-3bhk-pooja', 'BF-043', 'hard:RM-01,RM-02,RM-04'],
+  ['rooms-3bhk-elders', 'BF-043', 'hard:RM-01,RM-02,RM-04'],
+  ['typology-row-house', 'BF-043', 'hard:RM-01,RM-02,RM-04'],
+  ['typology-villa', 'BF-043', 'hard:RM-01,RM-02,RM-04'],
+  ['floors-30x50-g-north', 'BF-043', 'hard:RM-02,RM-04'],
+  ['floors-30x50-g1-north', 'BF-043', 'hard:RM-01,RM-02,RM-04'],
+  ['floors-30x50-g2-north', 'BF-043', 'hard:RM-01,RM-02,RM-04'],
+  ['floors-30x50-duplex-north', 'BF-043', 'hard:RM-01,RM-02,RM-04'],
   ['floors-30x50-g-east', 'BF-043', 'refused:'],
   ['floors-30x50-g1-east', 'BF-043', 'refused:stair_no_space'],
   ['floors-30x50-g2-east', 'BF-043', 'refused:stair_no_space'],
   ['floors-40x60-g-north', 'BF-043', 'hard:RM-04'],
   ['floors-40x60-g1-north', 'BF-043', 'hard:RM-02,RM-04'],
-  ['floors-40x60-g2-north', 'BF-042', 'hard:PL-SITE-03,RM-04'],
+  ['floors-40x60-g2-north', 'BF-043', 'hard:RM-01,RM-04'],
   ['floors-40x60-duplex-north', 'BF-043', 'hard:RM-04'],
   ['floors-40x60-g-east', 'BF-043', 'hard:RM-01,RM-04'],
   ['floors-40x60-g1-east', 'BF-043', 'hard:RM-01,RM-04'],
   ['floors-40x60-g2-east', 'BF-043', 'hard:RM-04'],
   ['five-bed-g1', 'BF-043', 'hard:RM-02,RM-04'],
-  ['vastu-30x40-north-follow', 'BF-042', 'hard:PL-SITE-02,RM-02,RM-04'],
-  ['vastu-30x40-north-practical', 'BF-042', 'hard:PL-SITE-02,RM-02,RM-04'],
-  ['vastu-30x40-north-off', 'BF-042', 'hard:PL-SITE-02,RM-02,RM-04'],
+  ['vastu-30x40-north-follow', 'BF-043', 'hard:RM-01,RM-02,RM-04'],
+  ['vastu-30x40-north-practical', 'BF-043', 'hard:RM-01,RM-02,RM-04'],
+  ['vastu-30x40-north-off', 'BF-043', 'hard:RM-01,RM-02,RM-04'],
   ['vastu-30x40-east-follow', 'BF-043', 'refused:'],
   ['vastu-30x40-east-practical', 'BF-043', 'refused:'],
   ['vastu-30x40-east-off', 'BF-043', 'refused:'],
-  ['vastu-30x40-south-follow', 'BF-042', 'hard:PL-SITE-02,RM-01,RM-02,RM-04'],
-  ['vastu-30x40-south-practical', 'BF-042', 'hard:PL-SITE-02,RM-01,RM-02,RM-04'],
-  ['vastu-30x40-south-off', 'BF-042', 'hard:PL-SITE-02,RM-02,RM-04'],
+  ['vastu-30x40-south-follow', 'BF-043', 'hard:RM-01,RM-02,RM-04'],
+  ['vastu-30x40-south-practical', 'BF-043', 'hard:RM-01,RM-02,RM-04'],
+  ['vastu-30x40-south-off', 'BF-043', 'hard:RM-01,RM-02,RM-04'],
   ['vastu-30x40-west-follow', 'BF-043', 'refused:'],
   ['vastu-30x40-west-practical', 'BF-043', 'refused:'],
   ['vastu-30x40-west-off', 'BF-043', 'refused:'],
@@ -905,7 +906,7 @@ export function regressionCases(): RegressionCase[] {
       id: 'impossible-g1-stair-20x40',
       group: 'impossible',
       tags: ['floors'],
-      description: `G+1 (1BHK below, 1 bedroom above) on a ${plotWords(20, 40)} plot: no room for the stair as well (${SETBACK_WORDS})`,
+      description: `G+1 (1BHK below, 1 bedroom above) on a ${plotWords(20, 40)} plot: under the coverage limit the ground floor rooms do not fit, let alone the stair (${SETBACK_WORDS})`,
       inputs: {
         plot: plotWords(20, 40),
         shape: 'rectangle',
@@ -917,7 +918,9 @@ export function regressionCases(): RegressionCase[] {
       brief: floorsBrief(tiny, [floor(1, 1, 'closed'), floor(1, 1, 'none')], 'north'),
       site: tiny,
       engine_path: 'multifloor',
-      expect: { kind: 'cannot_fit', cause: 'stair_no_space' },
+      // BF-042: with the frame capped to the coverage limit the cause is the cap (calculated in
+      // the refusal's CannotFit); before BF-042 the stair was the first thing not to fit.
+      expect: { kind: 'cannot_fit', cause: 'rule_cap' },
     });
     const capped = onRoad(rectFt(30, 40), 0, { front: 1_000, rear: 0, side: 0 });
     add({
@@ -1017,7 +1020,8 @@ function runCase(c: RegressionCase): Ran {
       outcome: 'refused',
       ...empty,
       refusal: `${res.reason} ${res.suggestion}`.trim(),
-      cause: refusalCause(res.reason),
+      // BF-042: the structured cause when the engine gives one; the words otherwise.
+      cause: res.cannot_fit?.cause ?? refusalCause(res.reason),
     };
   const rules = new Set<string>();
   const hard: number[] = [];
