@@ -6,7 +6,7 @@ import { expect, type Page, test } from '@playwright/test';
 // BF-012 walk in a real browser: the Simple home screen "What would you like to build?" and the
 // examples page, on a laptop (1440 by 900, project plan-home) and a phone (Pixel 7, project
 // plan-home-phone). It runs axe-core (MPL-2.0, D-DS-094) for serious or critical violations,
-// fills the ask box from a chip, hands the words to the wizard's Describe step, opens an example
+// fills the ask box from a chip, hands the words to the conversation (BF-020), opens an example
 // in the editor, and checks that nothing scrolls sideways at phone width. Not part of the default
 // run:
 //   PLAN_STUDIO_E2E=on PLAN_STUDIO_SIMPLE_E2E=on pnpm --filter @tatva/web exec playwright test \
@@ -62,7 +62,7 @@ test.describe('Simple home screen (BF-012)', () => {
     await page.reload({ waitUntil: 'load' });
   });
 
-  test('asks one question; a chip fills the box; the words reach "Describe your home"', async ({
+  test('asks one question; a chip fills the box; the words open the conversation', async ({
     page,
   }, info) => {
     const h1 = page.getByRole('heading', { level: 1 });
@@ -102,10 +102,9 @@ test.describe('Simple home screen (BF-012)', () => {
     await expect(askBox(page)).toHaveValue(chip);
     await expect(askBox(page)).toBeFocused();
     await page.getByRole('button', { name: 'Start my design' }).click();
-    const dialog = page.locator('dialog[open]');
-    await expect(dialog.getByText('1. Describe')).toBeVisible();
-    await expect(dialog.locator('textarea')).toHaveValue(chip);
-    if (!phone(info.project.name)) await shot(page, 'handoff-1440.png');
+    // BF-020: the words now open the conversation, not the wizard.
+    await expect(page.getByRole('log', { name: 'Conversation with Tatva' })).toContainText(chip);
+    await expect(page.locator('dialog[open]')).toHaveCount(0);
   });
 
   test('"Other ways to start" keeps the PS-1 starts one click away', async ({ page }) => {

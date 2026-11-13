@@ -39,6 +39,7 @@ export const HOME_COPY = {
     'A 4BHK house with a bedroom for my parents on the ground floor and parking for one car',
   'home.example.5': 'Teen kamre ka ghar chahiye, ek pooja room bhi',
   'home.continue': 'Continue my design',
+  'home.continue_draft': 'Continue where I left off',
   'home.continue_title': 'Your designs',
   'home.continue_changed': 'Last changed {date}',
   'home.open': 'Open {project}',
@@ -79,6 +80,8 @@ export function changedDate(iso: string): string {
  * BF-012: the Simple home screen, "What would you like to build?" (bf-home sheet). It holds only
  * the words being typed; the mode, the saved plans and every start live in `PlanStudioApp`
  * (D-BF-0115), which passes them in. Submitting hands the words to `onAsk` (D-BF-0120).
+ * BF-020: `onAsk` now starts or continues the draft conversation. With a draft, "Continue my
+ * design" shows "Continue where I left off" first.
  */
 export function HomeAsk({
   plans,
@@ -88,6 +91,8 @@ export function HomeAsk({
   onDelete,
   onUpload,
   onOtherWays,
+  hasDraft = false,
+  onContinueDraft,
   examplesHref = '/studio/plan/examples',
 }: {
   plans: readonly StoredPlanMeta[];
@@ -97,6 +102,9 @@ export function HomeAsk({
   onDelete: (plan: StoredPlanMeta) => void;
   onUpload: () => void;
   onOtherWays: () => void;
+  /** BF-020: a draft conversation is kept on this device. */
+  hasDraft?: boolean;
+  onContinueDraft?: () => void;
   examplesHref?: string;
 }) {
   const [text, setText] = useState('');
@@ -108,9 +116,11 @@ export function HomeAsk({
   const errorId = useId();
   const listId = useId();
   const hasPlans = plans.length > 0;
+  const draft = hasDraft && onContinueDraft !== undefined;
+  const canContinue = hasPlans || draft;
 
   // First load only: the ask box when nothing is saved yet, otherwise the heading.
-  const hadPlansAtStart = useRef(hasPlans);
+  const hadPlansAtStart = useRef(canContinue);
   useEffect(() => {
     if (hadPlansAtStart.current) headingRef.current?.focus();
     else askRef.current?.focus();
@@ -204,7 +214,7 @@ export function HomeAsk({
             </ul>
           </div>
           <div className={styles.askActions}>
-            {hasPlans ? (
+            {canContinue ? (
               <button
                 type="button"
                 className={`${styles.btn} ${styles.askAction}`}
@@ -229,7 +239,7 @@ export function HomeAsk({
               {C['home.examples']}
             </a>
           </div>
-          {hasPlans && showPlans ? (
+          {canContinue && showPlans ? (
             <section id={listId} className={styles.askGroup} aria-labelledby={`${listId}-t`}>
               <h2 id={`${listId}-t`} className={styles.h2}>
                 {C['home.continue_title']}
@@ -238,6 +248,18 @@ export function HomeAsk({
                 <HardDrive size={16} aria-hidden="true" />
                 {C['save.device']}
               </p>
+              {draft ? (
+                <p>
+                  <button
+                    type="button"
+                    className={`${styles.btn} ${styles.askAction}`}
+                    onClick={onContinueDraft}
+                  >
+                    <ArrowRight size={16} aria-hidden="true" />
+                    {C['home.continue_draft']}
+                  </button>
+                </p>
+              ) : null}
               <ul className={styles.askPlans}>
                 {plans.map((p) => (
                   <SavedPlan key={p.id} meta={p} onOpen={onOpen} onDelete={onDelete} />

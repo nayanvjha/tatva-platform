@@ -310,3 +310,28 @@ export const InterpretResult = z.discriminatedUnion('kind', [
     .strict(),
 ]);
 export type InterpretResult = z.infer<typeof InterpretResult>;
+
+/**
+ * BF-020 (contracts 0.74.0, D-BF-0200, REVIEW): one turn of the beginner conversation. `from` says
+ * who spoke; a Tatva turn carries the `InterpretResult` it shows (and so its `reader`, which picks
+ * the honesty label). Text is shown as plain text only, never as markup. Kept with the project on
+ * this device (D-BF-0201); parsed with this schema on every read, so a damaged turn is dropped.
+ */
+export const PLAN_CONVERSATION_MAX_TURNS = 200;
+export const PLAN_CONVERSATION_TEXT_MAX = 2_000;
+
+export const PlanConversationTurn = z
+  .object({
+    id: z.string().trim().min(1).max(64),
+    at: z.iso.datetime({ offset: false }),
+    from: z.enum(['person', 'tatva']),
+    text: z.string().max(PLAN_CONVERSATION_TEXT_MAX),
+    result: InterpretResult.optional(),
+  })
+  .strict();
+export type PlanConversationTurn = z.infer<typeof PlanConversationTurn>;
+
+export const PlanConversation = z
+  .object({ turns: z.array(PlanConversationTurn).max(PLAN_CONVERSATION_MAX_TURNS) })
+  .strict();
+export type PlanConversation = z.infer<typeof PlanConversation>;

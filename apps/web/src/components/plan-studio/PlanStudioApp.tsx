@@ -9,8 +9,17 @@ import {
   parseLength,
 } from '@tatva/design';
 import { FileUp, PenLine, Sparkles, Trash2 } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { BriefWizard, PlanThumb } from './BriefWizard';
+import type { ConfirmOutcome } from './conversation/Conversation';
+import { ConversationScreen } from './conversation/ConversationScreen';
+import {
+  type ConversationDraft,
+  hasDraft,
+  moveDraftToPlan,
+  newDraft,
+  readDraft,
+} from './conversation/draft-store';
 import { Editor } from './Editor';
 import { HOME_COPY, HomeAsk } from './HomeAsk';
 import { download, safeFileName } from './format';
@@ -33,7 +42,9 @@ import styles from './studio.module.css';
 import { ACCEPT, loadPlanFile, UNCALIBRATED_MM_PER_PX } from './upload';
 
 type Screen =
-  { kind: 'home' } | { kind: 'editor'; id: string; scene: PlanScene; underlayUrl: string | null };
+  | { kind: 'home' }
+  | { kind: 'editor'; id: string; scene: PlanScene; underlayUrl: string | null }
+  | { kind: 'conversation'; draft: ConversationDraft; initialText: string | null };
 type Start = null | 'choose' | 'generate' | 'upload' | 'blank' | 'import';
 
 /**
@@ -42,6 +53,10 @@ type Start = null | 'choose' | 'generate' | 'upload' | 'blank' | 'import';
  * BF-012: with `simpleAvailable`, home is "What would you like to build?" (`HomeAsk`); the words go
  * to the brief wizard's Describe step (D-BF-0120). `openPlanId` opens a saved plan straight away
  * (the examples page's "Start from this example").
+ * BF-020: with `simpleAvailable`, the home ask box starts or continues the draft conversation
+ * (`ConversationScreen`); the wizard hand-off stays behind "Other ways to start". "Looks right,
+ * make my designs" opens the wizard with the person's words until BF-021 (D-BF-0203); the plan
+ * it makes takes the draft's id and the conversation moves to that plan (D-BF-0201).
  */
 export default function PlanStudioApp({
   generatorV2 = false,
@@ -81,6 +96,12 @@ export default function PlanStudioApp({
   const [start, setStart] = useState<Start>(null);
   const [canSave] = useState(() => storageAvailable());
   const [confirmDelete, setConfirmDelete] = useState<StoredPlanMeta | null>(null);
+  const [draftExists, setDraftExists] = useState(() => simpleAvailable && hasDraft());
+  // BF-020: the open "make my designs" request from the conversation, settled by the wizard.
+  const confirmRef = useRef<{
+    draft: ConversationDraft;
+    settle: (o: ConfirmOutcome) => void;
+  } | null>(null);
 
   const open = (scene: PlanScene, underlayUrl: string | null = null) => {
     const id = newPlanId();
@@ -110,7 +131,71 @@ export default function PlanStudioApp({
   const closeStart = () => {
     setStart(null);
     setAskText(null);
+    const pending = confirmRef.current;
+    confirmRef.current = null;
+    pending?.settle('cancelled');
   };
+
+  const startConversation = (initialText: string | null) => {
+    const draft = readDraft() ?? newDraft(newPlanId());
+    setScreen({ kind: 'conversation', draft, initialText });
+  };
+
+  const generateModal = (
+    <Modal open={start === 'generate'} onClose={closeStart} title="New plan" wide>
+      <BriefWizard
+        onCancel={closeStart}
+        onDone={(scene) => {
+          const pending = confirmRef.current;
+          confirmRef.current = null;
+          if (!pending) {
+            open(scene);
+            return;
+          }
+          // The plan made from the draft takes the draft's id; its conversation moves with it.
+          const id = pending.draft.id;
+          savePlan(id, scene);
+          moveDraftToPlan(id);
+          setDraftExists(false);
+          setStart(null);
+          setAskText(null);
+          pending.settle('generated');
+          setScreen({ kind: 'editor', id, scene, underlayUrl: null });
+        }}
+        defaultEngine={generatorV2 ? 'v2' : 'v1'}
+        initialText={askText ?? undefined}
+      />
+    </Modal>
+  );
+
+  if (screen.kind === 'conversation') {
+    return (
+      <div className={`${styles.app} ${styles.homeApp}`}>
+        <ConversationScreen
+          draft={screen.draft}
+          initialText={screen.initialText}
+          mode={mode}
+          onBack={() => {
+            setPlans(listPlans());
+            setDraftExists(hasDraft());
+            setScreen({ kind: 'home' });
+          }}
+          onConfirm={(draft) =>
+            new Promise<ConfirmOutcome>((settle) => {
+              confirmRef.current = { draft, settle };
+              const words = draft.conversation.turns
+                .filter((t) => t.from === 'person')
+                .map((t) => t.text.trim().replace(/[.\s]+$/, ''))
+                .join('. ');
+              setAskText(words.slice(0, 2_000) || null);
+              setStart('generate');
+            })
+          }
+        />
+        {generateModal}
+      </div>
+    );
+  }
 
   return (
     <div className={`${styles.app} ${styles.homeApp}`}>
@@ -118,10 +203,9 @@ export default function PlanStudioApp({
         <HomeAsk
           plans={plans}
           canSave={canSave}
-          onAsk={(text) => {
-            setAskText(text);
-            setStart('generate');
-          }}
+          hasDraft={draftExists}
+          onContinueDraft={() => startConversation(null)}
+          onAsk={(text) => startConversation(text)}
           onOpen={(id, scene) => setScreen({ kind: 'editor', id, scene, underlayUrl: null })}
           onDelete={setConfirmDelete}
           onUpload={() => setStart('upload')}
@@ -164,14 +248,7 @@ export default function PlanStudioApp({
           </p>
         ) : null}
       </Modal>
-      <Modal open={start === 'generate'} onClose={closeStart} title="New plan" wide>
-        <BriefWizard
-          onCancel={closeStart}
-          onDone={(scene) => open(scene)}
-          defaultEngine={generatorV2 ? 'v2' : 'v1'}
-          initialText={askText ?? undefined}
-        />
-      </Modal>
+      {generateModal}
       <Modal open={start === 'upload'} onClose={() => setStart(null)} title="Upload a floor plan">
         <UploadStart onDone={(scene, url) => open(scene, url)} />
       </Modal>
