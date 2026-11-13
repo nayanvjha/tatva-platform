@@ -1,0 +1,156 @@
+import { mkdirSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { expect, type Page, test } from '@playwright/test';
+
+// BF-011 walk in a real browser: Simple and Advanced modes of the plan editor, on a laptop
+// (1440 by 900, project plan-modes) and a phone (Pixel 7, project plan-modes-phone). It opens a
+// generated plan, checks that Simple shows only the kept controls, runs axe-core (MPL-2.0,
+// D-DS-094) for serious or critical violations, switches to Advanced, reloads, switches back,
+// and checks that nothing scrolls sideways at phone width. Not part of the default run:
+//   PLAN_STUDIO_E2E=on PLAN_STUDIO_SIMPLE_E2E=on pnpm --filter @tatva/web exec playwright test \
+//     --project=plan-modes --project=plan-modes-phone
+// Screenshots go to the BF-011 record folder.
+const BASE = 'http://localhost:3000';
+const AXE = createRequire(import.meta.url).resolve('axe-core/axe.min.js');
+const SHOTS =
+  process.env.PLAN_MODES_OUT ??
+  '../../../TATVA-DOCS/32-AI-DESIGN-STUDIO/BEGINNER-FIRST-TRANSFORMATION/records/BF-011';
+
+interface AxeResult {
+  violations: { id: string; impact: string | null; help: string; nodes: { target: string[] }[] }[];
+}
+
+async function serious(page: Page, label: string) {
+  await page.addScriptTag({ path: AXE });
+  const result = await page.evaluate(async () => {
+    const w = window as unknown as {
+      axe: { run: (ctx: Document, o: object) => Promise<AxeResult> };
+    };
+    return w.axe.run(document, {
+      runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] },
+      resultTypes: ['violations'],
+    });
+  });
+  const bad = result.violations
+    .filter((v) => v.impact === 'serious' || v.impact === 'critical')
+    .map(
+      (v) =>
+        `${label}: ${v.id} (${v.help}) at ${v.nodes.map((n) => n.target.join(' ')).join('; ')}`,
+    );
+  expect(bad).toEqual([]);
+}
+
+const noSidewaysScroll = (page: Page) =>
+  page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+
+/** A 2BHK from the brief wizard (the rule-based generator, as PS-1 ships it). */
+async function openGeneratedPlan(page: Page) {
+  await page.goto(`${BASE}/studio/plan`, { waitUntil: 'load' });
+  await page
+    .getByRole('button', { name: /Generate/ })
+    .first()
+    .click();
+  await page.getByLabel(/width/).fill('30');
+  await page.getByLabel(/depth/).fill('40');
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  await page.getByRole('button', { name: '2BHK' }).click();
+  for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'Next', exact: true }).click();
+  await page.getByRole('button', { name: 'Generate layouts' }).click();
+  await page.getByRole('button', { name: 'Open this layout' }).first().click();
+  await expect(page.locator('svg[role="application"]')).toBeVisible();
+}
+
+const top = (page: Page) => page.locator('header');
+const btn = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+
+async function expectSimple(page: Page) {
+  for (const name of ['Plans', 'Undo', 'Redo', '2D', '3D', 'Export', 'Advanced editing'])
+    await expect(top(page).getByRole('button', { name, exact: true })).toBeVisible();
+  await expect(top(page).getByRole('textbox', { name: 'Plan name' })).toBeVisible();
+  await expect(btn(page, 'Read my plan as a list')).toBeVisible();
+  for (const name of ['Isometric', 'Walk', 'mm', 'ft', 'Shortcuts', 'Render', 'Share'])
+    await expect(btn(page, name)).toHaveCount(0);
+  await expect(page.getByRole('toolbar', { name: 'Drawing tools' })).toHaveCount(0);
+  await expect(page.locator('aside')).toHaveCount(0);
+}
+
+test.describe('Simple and Advanced modes (BF-011)', () => {
+  test.skip(
+    process.env.PLAN_STUDIO_SIMPLE_E2E !== 'on',
+    'set PLAN_STUDIO_E2E=on PLAN_STUDIO_SIMPLE_E2E=on to run',
+  );
+
+  test('Simple shows the kept controls, Advanced shows PS-1, and it remembers the mode', async ({
+    page,
+  }, info) => {
+    mkdirSync(SHOTS, { recursive: true });
+    const phone = info.project.name.endsWith('phone');
+    const tag = phone ? 'pixel7' : '1440';
+    await openGeneratedPlan(page);
+
+    // Simple (the default).
+    await expectSimple(page);
+    await serious(page, 'simple');
+    expect(await noSidewaysScroll(page)).toBe(true);
+    await page.screenshot({ path: `${SHOTS}/simple-${tag}.png` });
+
+    // The plan as a list opens in a dialog.
+    await btn(page, 'Read my plan as a list').click();
+    await expect(page.getByRole('dialog').getByTestId('plan-outline')).toBeVisible();
+    await serious(page, 'simple plan as a list');
+    await page.keyboard.press('Escape');
+
+    // Advanced.
+    await btn(page, 'Advanced editing').click();
+    await expect(btn(page, 'Back to simple view')).toBeFocused();
+    for (const name of ['Isometric', 'mm', 'Shortcuts'])
+      await expect(btn(page, name)).toBeVisible();
+    await expect(page.getByRole('toolbar', { name: 'Drawing tools' })).toBeVisible();
+    // The inspector is a side panel on a laptop and a drawer on a phone.
+    await expect(page.locator('aside[aria-label="Inspector"]')).toHaveCount(1);
+    await page.screenshot({ path: `${SHOTS}/advanced-${tag}.png` });
+
+    // Remembers the mode: reload and open the plan again from the home screen.
+    await page.reload({ waitUntil: 'load' });
+    await page.getByRole('button', { name: 'Open', exact: true }).first().click();
+    await expect(btn(page, 'Back to simple view')).toBeVisible();
+    await expect(btn(page, 'Isometric')).toBeVisible();
+
+    // Back to Simple.
+    await btn(page, 'Back to simple view').click();
+    await expect(btn(page, 'Advanced editing')).toBeFocused();
+    await expectSimple(page);
+
+    if (phone) {
+      expect(await noSidewaysScroll(page)).toBe(true);
+      // The record also wants 375 px, the narrowest phone width in the brief.
+      await page.setViewportSize({ width: 375, height: 812 });
+      await expectSimple(page);
+      expect(await noSidewaysScroll(page)).toBe(true);
+      await page.screenshot({ path: `${SHOTS}/simple-375.png` });
+      await btn(page, 'Advanced editing').click();
+      await page.screenshot({ path: `${SHOTS}/advanced-375.png` });
+      await btn(page, 'Back to simple view').click();
+    } else {
+      // One line on a laptop from 1,024 px: every kept control shares the top row.
+      await page.setViewportSize({ width: 1024, height: 768 });
+      const ys = await top(page)
+        .locator('button, input')
+        .evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
+      expect(Math.max(...ys) - Math.min(...ys)).toBeLessThan(8);
+      await page.screenshot({ path: `${SHOTS}/simple-1024.png` });
+    }
+  });
+
+  test('remembers the mode: a reload keeps Advanced', async ({ page }) => {
+    await openGeneratedPlan(page);
+    await btn(page, 'Advanced editing').click();
+    await page.reload({ waitUntil: 'load' });
+    await page.getByRole('button', { name: 'Open', exact: true }).first().click();
+    await expect(btn(page, 'Back to simple view')).toBeVisible();
+    await btn(page, 'Back to simple view').click();
+    await page.reload({ waitUntil: 'load' });
+    await page.getByRole('button', { name: 'Open', exact: true }).first().click();
+    await expect(btn(page, 'Advanced editing')).toBeVisible();
+  });
+});

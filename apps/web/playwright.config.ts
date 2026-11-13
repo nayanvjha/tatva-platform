@@ -3,7 +3,10 @@ import { defineConfig, devices } from '@playwright/test';
 // Plan Studio scripts (DS-027) run only when asked: PLAN_STUDIO_E2E=on turns the studio on in the
 // test server and adds the plan-perf and plan-behaviour projects. The default run is unchanged.
 const planStudio = process.env.PLAN_STUDIO_E2E === 'on';
-const PLAN_SPECS = /plan-(perf|behaviour|a11y|touch|floors|generator-v2|boq)\.spec\.ts$/;
+const PLAN_SPECS = /plan-(perf|behaviour|a11y|touch|floors|generator-v2|boq|modes)\.spec\.ts$/;
+// BF-011: PLAN_STUDIO_SIMPLE_E2E=on also turns the Simple mode switch on, for plan-modes only, so
+// the other plan specs keep running with it off.
+const planSimple = planStudio && process.env.PLAN_STUDIO_SIMPLE_E2E === 'on';
 
 /**
  * Web smoke (spec §21: Playwright for admin and the public web). Runs against a production
@@ -35,6 +38,7 @@ export default defineConfig({
         // The stub serves the stand-in signed image links (e2e/stub-api.ts).
         IMAGE_ORIGINS: 'http://127.0.0.1:4100',
         ...(planStudio ? { PLAN_STUDIO: 'on' } : {}),
+        ...(planSimple ? { PLAN_STUDIO_SIMPLE: 'on' } : {}),
       },
     },
   ],
@@ -96,6 +100,17 @@ export default defineConfig({
             name: 'plan-a11y',
             testMatch: /plan-a11y\.spec\.ts$/,
             use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
+          },
+          // BF-011: Simple and Advanced modes, on a laptop and a phone.
+          {
+            name: 'plan-modes',
+            testMatch: /plan-modes\.spec\.ts$/,
+            use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
+          },
+          {
+            name: 'plan-modes-phone',
+            testMatch: /plan-modes\.spec\.ts$/,
+            use: { ...devices['Pixel 7'] },
           },
           {
             name: 'plan-touch',
