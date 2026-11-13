@@ -283,6 +283,15 @@ Engine (`packages/design/src/plan/requirements.ts`, pure, never throws):
 
 `InterpretResult` (`requirements`, `commands`, `question`, `answer`, `refusal`, `not_understood`) carries `reader: 'rule' | 'model'` on every branch for the honesty label. No route uses these shapes yet (BF-110).
 
+## 2.7n Simple and Advanced modes (BF-011)
+
+The server switch `PLAN_STUDIO_SIMPLE=on` (read in `apps/web/src/app/site/studio/plan/page.tsx`, off unless set) offers two editing modes. With it off the editor is the PS-1 editor, unchanged, and no mode control renders.
+
+- **The mode** is a device setting, `'simple'` or `'advanced'`, under `tatva.plans.mode.v1` in browser storage. It is read and written only through `readMode` and `writeMode` in `PS/prefs.ts` (default and any unknown value: Simple; blocked storage: the visit only). `PlanStudioApp` holds it and passes `mode` and `onModeChange` to `Editor` as props; `Editor` keeps no mode state, and the mode is never stored in a plan, a draft or a plan file (D-BF-0115).
+- **Simple** shows Plans, the plan name, the status badge, the saved status, Undo and Redo (with words), a 2D and 3D switch, Export, "Advanced editing", the floor bar for multi-floor plans, and the canvas (select, pan, zoom) with "Read my plan as a list" (the `PlanOutline` in a dialog) and Zoom in, Zoom out and Fit to screen. It hides, without removing, the left panel and its tabs (Assistant included), the inspector, the drawing toolbar, Isometric, Walk, the units switch, Shortcuts, Render, Share and the two drawer toggles. Single-key tool shortcuts are off. Sizes start from `simpleUnits` (`PS/units-display.ts`: feet and inches unless the plan is metric, SD-29's recommendation); canvas labels move to the helper in BF-060.
+- **Advanced** is the PS-1 editor with one control added: "Back to simple view", first in the top bar's right group.
+- Switching says "Advanced editing is on" or "Simple view is on" politely and keeps focus on the switch. Decisions D-BF-0110 to D-BF-0116. Tests: `PS/mode.test.tsx`, `PS/units-display.test.ts`, `apps/web/e2e/plan-modes.spec.ts` (projects `plan-modes` and `plan-modes-phone`, with `PLAN_STUDIO_E2E=on PLAN_STUDIO_SIMPLE_E2E=on`).
+
 ## 2.8 Switches
 
 | Switch | Where | Default |
@@ -292,6 +301,7 @@ Engine (`packages/design/src/plan/requirements.ts`, pure, never throws):
 | `features.plan_generator_v2` setting | `PlansService.generate` (engine when none is asked for); seed 033 | off (v1) |
 | `features.plan_sheets` setting | `PlanExportsService` (sheets routes) and the J-39 sweep age; seed 036 | off |
 | `PLAN_GENERATOR_V2=on` environment variable | `apps/web/src/app/site/studio/plan/page.tsx` (the wizard's default engine; mirrors the setting, the web has no member sign-in) | off (v1) |
+| `PLAN_STUDIO_SIMPLE=on` environment variable | `apps/web/src/app/site/studio/plan/page.tsx` (offers Simple and Advanced editing, BF-011; the mode itself is a device setting) | off (PS-1 editor) |
 
 ## 2.9 Route map
 
