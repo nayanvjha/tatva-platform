@@ -43,3 +43,4 @@ export * from './kitchen';
 export * from './ventilation';
 export * from './rule-catalogue';
 export * from './explain';
+export * from './requirements';

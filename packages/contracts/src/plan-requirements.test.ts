@@ -173,6 +173,15 @@ describe('HomeRequirements', () => {
     ).toBe(false);
   });
 
+  it('a duplex has exactly two floors', () => {
+    expect(
+      HomeRequirements.safeParse({ ...empty, floors: { count: 3, layout: 'duplex' } }).success,
+    ).toBe(false);
+    expect(
+      HomeRequirements.safeParse({ ...empty, floors: { count: 2, layout: 'duplex' } }).success,
+    ).toBe(true);
+  });
+
   it('caps wishes at 10 of 1 to 200 characters', () => {
     expect(HomeRequirements.safeParse({ ...empty, wishes: ['x'.repeat(200)] }).success).toBe(true);
     expect(HomeRequirements.safeParse({ ...empty, wishes: ['x'.repeat(201)] }).success).toBe(false);

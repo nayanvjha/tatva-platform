@@ -169,6 +169,8 @@ export const HomeRequirements = z
       issue('Attached bathrooms cannot be more than the bedrooms', ['attached_baths']);
     if (r.floors && r.floor_programme && r.floors.count !== r.floor_programme.length)
       issue('The floor count and the floors listed do not agree', ['floor_programme']);
+    if (r.floors?.layout === 'duplex' && r.floors.count !== 2)
+      issue('A duplex has exactly two floors', ['floors']);
   });
 export type HomeRequirements = z.infer<typeof HomeRequirements>;
 
