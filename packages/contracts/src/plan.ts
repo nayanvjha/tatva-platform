@@ -159,6 +159,16 @@ export const PlanRoom = z
 export type PlanRoom = z.infer<typeof PlanRoom>;
 
 export const Facing = z.enum(['north', 'east', 'south', 'west']);
+
+/**
+ * BF-191 (0.75.0): a Vastu rule id. The DS-051 preference ids `PL-VASTU-nn` (still read; the
+ * engine maps PL-VASTU-01 to 03 onto VR-ROOM-05, 02 and 07) and the BF-190 ids `VR-<code>-<nn>`
+ * (D-BF-1900).
+ */
+export const VastuRuleId = z
+  .string()
+  .regex(/^(?:PL-VASTU-\d{2}|VR-(?:SITE|ENT|ROOM|INT|WATER|STAIR|OPEN)-\d{2})$/);
+export type VastuRuleId = z.infer<typeof VastuRuleId>;
 export type Facing = z.infer<typeof Facing>;
 
 /** DS-051 (contracts version set at merge): `row_house` and `villa` added (D-DS-240). Older
@@ -251,12 +261,10 @@ export const PlanBrief = z
     /**
      * DS-051 (additive, D-DS-241): which Vastu preferences are switched on, by id
      * (`PL-VASTU-nn`). Absent: every preference in the default set. Read only when `vastu` is
-     * true and the facing is set. An id the engine does not know is ignored.
+     * true and the facing is set. An id the engine does not know is ignored. BF-191 (0.75.0,
+     * additive): also the Vastu engine v2 ids `VR-<code>-<nn>` (`VastuRuleId`).
      */
-    vastu_preferences: z
-      .array(z.string().regex(/^PL-VASTU-\d{2}$/))
-      .max(20)
-      .optional(),
+    vastu_preferences: z.array(VastuRuleId).max(20).optional(),
     budget: BudgetBand,
     floors: z
       .array(PlanFloorBrief)
@@ -1260,11 +1268,31 @@ export const PlanScoreReason = z
 export type PlanScoreReason = z.infer<typeof PlanScoreReason>;
 
 /** DS-019: the Vastu preference score, separate from the score: only the three existing
- * preferences, only when Vastu is on and the facing is known. A preference, not a building rule. */
+ * preferences, only when Vastu is on and the facing is known. A preference, not a building rule.
+ * BF-191 (0.75.0, additive): up to 50 items and counts (the Vastu engine v2 may read more rules
+ * once SD-13 is decided); optional plan `label`, `north_source`, `assumed`, and a `status` per
+ * item. Old documents parse unchanged. */
+export const PlanVastuStatus = z.enum([
+  'matches',
+  'partly_matches',
+  'does_not_match',
+  'not_applicable',
+  'not_evaluated',
+]);
+export type PlanVastuStatus = z.infer<typeof PlanVastuStatus>;
+export const PlanVastuLabel = z.enum([
+  'Matches selected preferences',
+  'Mostly aligned',
+  'Needs attention',
+  'Alternative suggested',
+  'Not evaluated',
+]);
+export type PlanVastuLabel = z.infer<typeof PlanVastuLabel>;
+export const PLAN_VASTU_MAX_ITEMS = 50;
 export const PlanVastuScore = z
   .object({
-    met: z.number().int().min(0).max(3),
-    of: z.number().int().min(0).max(3),
+    met: z.number().int().min(0).max(PLAN_VASTU_MAX_ITEMS),
+    of: z.number().int().min(0).max(PLAN_VASTU_MAX_ITEMS),
     items: z
       .array(
         z
@@ -1273,11 +1301,17 @@ export const PlanVastuScore = z
             text: z.string().max(120),
             met: z.boolean(),
             room: z.string().max(80).nullable(),
+            status: PlanVastuStatus.optional(),
           })
           .strict(),
       )
-      .max(3),
+      .max(PLAN_VASTU_MAX_ITEMS),
     note: z.string().max(200),
+    label: PlanVastuLabel.optional(),
+    /** Where north came from; `from_facing` is derived from the facing, never stored. */
+    north_source: z.enum(['user', 'drawing', 'site_verified', 'from_facing']).optional(),
+    /** True when north was taken from the facing. */
+    assumed: z.boolean().optional(),
   })
   .strict();
 export type PlanVastuScore = z.infer<typeof PlanVastuScore>;

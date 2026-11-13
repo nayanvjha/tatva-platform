@@ -22,6 +22,10 @@ import {
   WINDOW_FLOOR_RATIO,
   WINDOW_SOURCE,
 } from './india';
+import { evaluateVastu } from './vastu/evaluate';
+import { vastuSettingsFromBrief } from './vastu/rules';
+import type { VastuEngineVersion } from './vastu/types';
+import { elementWords, VASTU_ASSUMED_NORTH_TEXT, ZONE_WORDS } from './vastu/words';
 
 /**
  * Plan checks (spec §7.1). Deterministic, with a rule id, a basis and a source on every finding.
@@ -39,7 +43,12 @@ const mm = (v: number) => Math.round(v).toLocaleString('en-IN');
  * given, is the lowest level's. One plan-wide check follows: PL-NORTH-01 (info only) when a stored
  * north and the facing disagree by more than 1 degree. Nothing is corrected.
  */
-export function validatePlan(plan: PlanScene, analysis?: PlanAnalysis): PlanFinding[] {
+export function validatePlan(
+  plan: PlanScene,
+  analysis?: PlanAnalysis,
+  options: PlanValidateOptions = {},
+): PlanFinding[] {
+  const vastuEngine = options.vastuEngine ?? 'v1';
   const lowest = defaultLevel(plan).id;
   const out: PlanFinding[] = [];
   const multi = plan.levels.length > 1;
@@ -58,6 +67,7 @@ export function validatePlan(plan: PlanScene, analysis?: PlanAnalysis): PlanFind
       levelView(plan, level.id),
       analyses.get(level.id)!,
       reach ? { ...reach, isEntrance: level.id === reach.entranceLevel } : undefined,
+      vastuEngine === 'v1',
     );
     out.push(...(multi ? found.map((f) => ({ ...f, level_id: level.id })) : found));
   }
@@ -94,6 +104,45 @@ export function validatePlan(plan: PlanScene, analysis?: PlanAnalysis): PlanFind
         source: null,
       });
     }
+  }
+  // BF-191: the v2 Vastu engine (3 by 3 grid on true north, area centroid) only when asked.
+  if (vastuEngine === 'v2') out.push(...vastuV2Findings(plan, analyses, multi));
+  return out;
+}
+
+/** BF-191: options for `validatePlan`. `vastuEngine` defaults to `v1` (D-BF-1917). */
+export interface PlanValidateOptions {
+  /** `v1`: today's four-quadrant findings (PL-VASTU-nn). `v2`: the Vastu engine v2 (VR-...). */
+  vastuEngine?: VastuEngineVersion;
+}
+
+/**
+ * BF-191: Vastu findings from the v2 engine. Only rules that partly match or do not match become
+ * `info` findings with basis `preference` (as v1: a matching rule adds nothing). With no north and
+ * no facing nothing is added; the editor shows the plain note instead.
+ */
+function vastuV2Findings(
+  plan: PlanScene,
+  analyses: ReadonlyMap<string, PlanAnalysis>,
+  multi: boolean,
+): PlanFinding[] {
+  const settings = vastuSettingsFromBrief(plan.brief);
+  if (settings.vastu_mode !== 'follow') return [];
+  const report = evaluateVastu(plan, settings, { analyses });
+  const out: PlanFinding[] = [];
+  for (const r of report.results) {
+    if (r.status !== 'partly_matches' && r.status !== 'does_not_match') continue;
+    const rooms = r.rooms.filter((x) => x.status !== 'matches');
+    const where = r.zone ? ` The ${elementWords(r.element)} is in the ${ZONE_WORDS[r.zone]}.` : '';
+    const f: PlanFinding = {
+      rule_id: r.rule_id,
+      severity: 'info',
+      basis: 'preference',
+      message: `Vastu preference: ${r.text}${where}${report.assumed ? ` ${VASTU_ASSUMED_NORTH_TEXT}` : ''}`,
+      element_ids: rooms.map((x) => x.id),
+      source: VASTU_SOURCE,
+    };
+    out.push(multi && rooms[0] ? { ...f, level_id: rooms[0].level_id } : f);
   }
   return out;
 }
@@ -167,6 +216,7 @@ function validateLevel(
   plan: PlanScene,
   analysis: PlanAnalysis,
   reach?: Reach & { isEntrance: boolean },
+  vastuV1 = true,
 ): PlanFinding[] {
   const out: PlanFinding[] = [];
   const f = (x: PlanFinding) => out.push(x);
@@ -446,7 +496,7 @@ function validateLevel(
   }
   // PL-VASTU: preferences only. DS-051: only the preferences the person kept switched on; with
   // no facing there is no finding (the editor shows `vastuNote` instead).
-  const vastuPrefs = activeVastuPreferences(plan.brief);
+  const vastuPrefs = vastuV1 ? activeVastuPreferences(plan.brief) : [];
   if (vastuPrefs.length && plan.facing && closedRooms.length) {
     const xs = plan.nodes.map((n) => n.x_mm);
     const ys = plan.nodes.map((n) => n.y_mm);

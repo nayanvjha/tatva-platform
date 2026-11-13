@@ -854,12 +854,19 @@ export function applySiteCommand(plan: PlanScene, c: SiteCommand): PlanScene {
       };
     }
     case 'set_north': {
-      // The sheet-top facing follows a north set on a quarter turn, and is cleared by any other
-      // north; clearing north leaves the facing as it was (D-DS-145).
+      // BF-191 (D-BF-1913, changes D-DS-145): north and facing are kept apart. A facing the
+      // person stated is never cleared or rewritten by north; a stored north wins over the facing
+      // for Vastu zones, and PL-NORTH-01 says when the two disagree. With no facing yet, a north
+      // on a quarter turn still fills the sheet-top facing, as before. Clearing north leaves the
+      // facing as it was.
       if (c.north === null) return { ...plan, north: null };
       if (!(c.north.bearing_deg >= 0 && c.north.bearing_deg < 360))
         throw new PlanCommandError('North must be 0 to 359 degrees.');
-      return { ...plan, north: c.north, facing: facingForNorth(c.north.bearing_deg) };
+      return {
+        ...plan,
+        north: c.north,
+        facing: plan.facing ?? facingForNorth(c.north.bearing_deg),
+      };
     }
     case 'set_rule_set': {
       const site = needSite(plan);

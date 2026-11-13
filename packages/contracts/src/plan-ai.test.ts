@@ -225,7 +225,7 @@ describe('plan assistant shapes (DS-045)', () => {
   };
 
   it('has a closed tool list with no coordinate key in any argument shape', () => {
-    expect(PlanToolName.options).toHaveLength(12);
+    expect(PlanToolName.options).toHaveLength(13);
     const keys = keysOf(z.toJSONSchema(PlanToolCall));
     expect(keys.length).toBeGreaterThan(10);
     expect(keys.filter((k) => COORD.test(k))).toEqual([]);
@@ -282,6 +282,47 @@ describe('plan assistant shapes (DS-045)', () => {
     const result = { reader: 'grammar', reply: 'ok', proposal: null, fallback_reason: 'ai_off' };
     expect(PlanAssistantTurnResult.safeParse(result).success).toBe(true);
     expect(PlanAssistantTurnResult.safeParse({ ...result, scene: {} }).success).toBe(false);
+  });
+});
+
+describe('set_north tool (BF-191, 0.75.0)', () => {
+  const ok = {
+    name: 'set_north',
+    args: { bearing_deg: 30, source: 'user', quote: 'north is 30 degrees' },
+  };
+
+  it('is in the closed list and takes a bearing, user or drawing, and a quote', () => {
+    expect(PlanToolName.options).toContain('set_north');
+    expect(PlanToolCall.safeParse(ok).success).toBe(true);
+    expect(PlanToolCall.safeParse({ ...ok, args: { ...ok.args, source: 'drawing' } }).success).toBe(
+      true,
+    );
+    expect(PlanToolCall.safeParse({ ...ok, args: { ...ok.args, bearing_deg: 0 } }).success).toBe(
+      true,
+    );
+  });
+
+  it('refuses site_verified, a bearing out of range, a missing quote and extra keys', () => {
+    for (const args of [
+      { ...ok.args, source: 'site_verified' },
+      { ...ok.args, source: 'from_facing' },
+      { ...ok.args, bearing_deg: 360 },
+      { ...ok.args, bearing_deg: -0.5 },
+      { bearing_deg: 30, source: 'user' },
+      { ...ok.args, facing: 'north' },
+    ])
+      expect(
+        PlanToolCall.safeParse({ name: 'set_north', args }).success,
+        JSON.stringify(args),
+      ).toBe(false);
+  });
+
+  it('keeps the stored p2 prompt schema to the DS-045 twelve tools (no seed in BF-191)', () => {
+    const text = JSON.stringify(PLAN_EDIT_STEP_P2_JSON_SCHEMA);
+    expect(text).toContain('"set_facing"');
+    expect(text).not.toContain('set_north');
+    const step = { reply: 'ok', tool_calls: [ok], flags: { injection_suspected: false } };
+    expect(PlanEditStep.safeParse(step).success).toBe(true);
   });
 });
 

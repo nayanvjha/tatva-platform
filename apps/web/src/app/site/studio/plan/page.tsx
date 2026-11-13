@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import { PlanId } from '@tatva/contracts';
 import { planFixtureFromQuery } from '@/components/plan-studio/fixture';
 import { PlanStudio } from '@/components/plan-studio/PlanStudioClient';
+import { planVastuEngine } from '@/components/plan-studio/vastu-engine';
 
 /**
  * Plan Studio (PS-1, TATVA-DOCS/32-AI-DESIGN-STUDIO/03). Behind the server switch
@@ -40,6 +41,7 @@ export default async function PlanStudioPage({
     <PlanStudio
       fixture={fixture}
       generatorV2={process.env.PLAN_GENERATOR_V2 === 'on'}
+      vastuEngine={planVastuEngine({ PLAN_VASTU_ENGINE: process.env.PLAN_VASTU_ENGINE })}
       simple={simple}
       openPlanId={simple && open.success ? open.data : null}
     />

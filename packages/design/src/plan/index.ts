@@ -48,3 +48,4 @@ export * from './rule-catalogue';
 export * from './explain';
 export * from './requirements';
 export * from './conversation';
+export * from './vastu';

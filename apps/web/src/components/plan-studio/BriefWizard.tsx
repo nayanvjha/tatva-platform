@@ -19,6 +19,9 @@ import {
   isPlottedHome,
   activeVastuPreferences,
   sourceLine,
+  DEFAULT_VASTU_RULES,
+  VASTU_ID_TO_LEGACY,
+  VASTU_NOTE,
   VASTU_PREFERENCE_NOTE,
   VASTU_PREFERENCES,
   type GeneratedVariant,
@@ -80,8 +83,15 @@ const STAGE_LABEL: Record<GenerationStageV2 | GenerationStageMF, string> = {
 export const ENGINE_LABEL = 'Tatva layout engine (rule based, no AI)';
 export const SCORE_NOTE =
   'The score adds six parts, each out of 100: room sizes against the brief, rooms that should touch, outside walls for daylight, passage space, room shapes and plumbing rooms together. The weights are Tatva assumptions, not a rule and not a measure of what you will like.';
-export const VASTU_NOTE = 'A preference, not a building rule.';
+// BF-191: the note comes from the engine (`generate-v2/vastu-score.ts`), not a copy here.
+export { VASTU_NOTE };
 export const VASTU_NEEDS_FACING = 'Set which way the plot faces to see Vastu preferences.';
+
+/** BF-191: the wizard's preference list, read from the engine's default rules through the legacy
+ * map, so a brief keeps storing the `PL-VASTU-nn` ids generator v1 and v2 read. */
+const WIZARD_VASTU_PREFERENCES = DEFAULT_VASTU_RULES.map((r) =>
+  VASTU_PREFERENCES.find((p) => p.id === VASTU_ID_TO_LEGACY[r.id])!,
+);
 
 type AnyVariant = GeneratedVariant | GeneratedVariantV2 | GeneratedVariantMF;
 const isV2 = (v: AnyVariant): v is GeneratedVariantV2 | GeneratedVariantMF =>
@@ -752,7 +762,7 @@ export function BriefWizard({
               {!brief.facing ? (
                 <p className={styles.muted}>Set the entrance facing first.</p>
               ) : null}
-              {VASTU_PREFERENCES.map((p) => {
+              {WIZARD_VASTU_PREFERENCES.map((p) => {
                 const on = activeVastuPreferences({ ...brief, vastu: true }).some(
                   (a) => a.id === p.id,
                 );
