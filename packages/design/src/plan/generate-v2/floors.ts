@@ -54,6 +54,34 @@ export function singleFloorBrief(brief: PlanBrief): PlanBrief {
   };
 }
 
+const blankFloor = (kitchen: PlanFloorBrief['kitchen']): PlanFloorBrief => ({
+  bedrooms: kitchen === 'none' ? 2 : 1,
+  bathrooms: kitchen === 'none' ? 2 : 1,
+  kitchen,
+  extras: [],
+});
+
+/**
+ * BF-030 (D-BF-0305): the floors a layout kind starts with, from the single-floor brief's rooms.
+ * Moved unchanged from the web wizard's `startFloors` (`FloorsStep.tsx`), which now re-exports it,
+ * so the wizard and `briefFromRequirements` split floors the same way.
+ */
+export function defaultFloorProgramme(
+  brief: Pick<PlanBrief, 'bedrooms' | 'bathrooms' | 'kitchen' | 'extras'>,
+  kind: PlanHomeLayout,
+  count: number,
+): PlanFloorBrief[] {
+  const ground: PlanFloorBrief = {
+    bedrooms: brief.bedrooms,
+    bathrooms: brief.bathrooms,
+    kitchen: brief.kitchen,
+    extras: [...brief.extras],
+  };
+  if (kind === 'single') return [ground];
+  if (kind === 'duplex') return [{ ...ground, bedrooms: 1, bathrooms: 1 }, blankFloor('none')];
+  return [ground, ...Array.from({ length: count - 1 }, () => blankFloor('none'))];
+}
+
 export interface FloorProgramme {
   index: number;
   level_id: string;
