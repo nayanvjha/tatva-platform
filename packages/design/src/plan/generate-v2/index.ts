@@ -3,7 +3,16 @@ import { analysePlan } from '../analyse';
 import type { GenerationStage } from '../generate';
 import { planNameForBrief } from '../generate';
 import { createBlankPlan, planLength } from '../model';
+import {
+  briefNeedOnSite,
+  type CannotFit,
+  cannotFitWords,
+  FIT_SHARE,
+  ruleCapCannotFit,
+} from '../cannot-fit';
+import { SCREENING_NOTE } from '../site';
 import { checkBriefOnSite } from '../site-checks';
+import { allowedFootprint } from '../site-limits';
 import { validatePlan } from '../validate';
 import { type AdjacencyEdge, buildAdjacency } from './adjacency';
 import { wallsFromCells } from './build';
@@ -30,7 +39,12 @@ export * from './rng';
 export * from './score';
 export * from './vastu-score';
 export {
+  frameOuterArea,
   makeFrame,
+  minFrameDepth,
+  minFrameWidth,
+  shrinkFrame,
+  type FrameCap,
   V2_STRATEGIES,
   topFacingFor,
   zoneRooms,
@@ -83,7 +97,25 @@ export interface GeneratedVariantV2 {
 
 export type GenerateV2Result =
   | { ok: true; variants: GeneratedVariantV2[]; problems: string[]; seed: number }
-  | { ok: false; reason: string; suggestion: string; problems: string[] };
+  | {
+      ok: false;
+      reason: string;
+      suggestion: string;
+      problems: string[];
+      /** BF-042: the structured cause and numbers, when the refusal is about area or a rule cap. */
+      cannot_fit?: CannotFit;
+    };
+
+/**
+ * BF-042: the refusal for a frame that cannot be shrunk to the allowed footprint, or that is too
+ * small for the rooms once shrunk (cause `rule_cap`), with the limit named in plain words.
+ */
+export function ruleCapRefusal(cf: CannotFit): { reason: string; suggestion: string } {
+  return {
+    reason: `${cannotFitWords(cf).join(' ')} ${SCREENING_NOTE}`,
+    suggestion: cf.relax_suggestions[0]?.label ?? 'Choose fewer rooms, or a larger plot.',
+  };
+}
 
 export const TOO_LONG = 'This took too long; try fewer rooms or a simpler plot.';
 /** Least share of room pairs whose touching differs for two variants to count as distinct
@@ -244,7 +276,15 @@ export function generatePlansV2(
   onStage('reading_brief', null);
   const check = checkBriefOnSite(brief, site);
   if (!check.ok) return { ...check, problems: [] };
-  const frame = makeFrame(brief, site, site && check.envelope?.ok ? check.envelope : null);
+  const env = site && check.envelope?.ok ? check.envelope : null;
+  // BF-042: the allowed footprint caps the frame when coverage or FAR is below the envelope.
+  const fp = site && env ? allowedFootprint(site, null, 1) : null;
+  const frame = makeFrame(
+    brief,
+    site,
+    env,
+    fp && fp.limiting !== 'envelope' ? fp.allowed_mm2 : null,
+  );
   if ('error' in frame)
     return {
       ok: false,
@@ -252,6 +292,13 @@ export function generatePlansV2(
       suggestion: 'Lower the setbacks, or choose a larger plot.',
       problems: [],
     };
+  if (site && env && frame.cap) {
+    const need = briefNeedOnSite(brief, env);
+    if (frame.cap.over || need > frame.cap.outer_mm2 * FIT_SHARE) {
+      const cannot_fit = ruleCapCannotFit(brief, site, null, 1, need);
+      return { ok: false, ...ruleCapRefusal(cannot_fit), problems: [], cannot_fit };
+    }
+  }
   const p = buildProgramme(brief);
   const adj = buildAdjacency(p);
   const seed = seedFor({ brief, site });
