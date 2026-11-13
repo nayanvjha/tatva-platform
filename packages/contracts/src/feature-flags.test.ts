@@ -1,0 +1,189 @@
+import { describe, expect, it } from 'vitest';
+import {
+  AppFeatures,
+  FEATURE_FLAGS,
+  FeatureFlagId,
+  FeatureFlagsSetting,
+  backingPath,
+  flagDefault,
+  resolveFeatureFlags,
+  type FeatureNeed,
+  type FlagEnv,
+  type ResolveInput,
+} from './feature-flags';
+
+const NONE_SET_UP: Record<FeatureNeed, boolean> = {
+  ai_key: false,
+  rate_source: false,
+  vastu_source: false,
+};
+const ALL_SET_UP: Record<FeatureNeed, boolean> = {
+  ai_key: true,
+  rate_source: true,
+  vastu_source: true,
+};
+
+const input = (over: Partial<ResolveInput> = {}): ResolveInput => ({
+  appEnv: 'staging',
+  overrides: {},
+  stored: new Map(),
+  setUp: ALL_SET_UP,
+  ...over,
+});
+
+const PART_4 = [
+  'room_upload',
+  'photo_analysis',
+  'ai_redesign',
+  'redesign_variations',
+  'catalogue',
+  'product_search',
+  'product_matching',
+  'inspiration_feed',
+  'collections',
+  'design_canvas',
+  'editor_2d',
+  'editor_3d',
+  'furniture_placement',
+  'material_editing',
+  'vastu',
+  'cost_estimation',
+  'plan_generation',
+  'design_exports',
+  'sharing',
+  'supplier_onboarding',
+  'professional_workflows',
+  'project_management',
+];
+
+describe('feature flag registry (EC-003)', () => {
+  it('names the 22 flags of Part 4 and web sign-in, each once, with plain titles', () => {
+    expect(FEATURE_FLAGS.filter((f) => f.brief).map((f) => f.id)).toEqual(PART_4);
+    expect(FEATURE_FLAGS.map((f) => f.id)).toEqual(FeatureFlagId.options);
+    expect(new Set(FEATURE_FLAGS.map((f) => f.id)).size).toBe(FEATURE_FLAGS.length);
+    expect(FEATURE_FLAGS.find((f) => f.id === 'web_sign_in')?.built).toBe(false);
+    for (const f of FEATURE_FLAGS) {
+      expect(f.title.length).toBeGreaterThan(2);
+      expect(`${f.title} ${f.note}`).not.toMatch(/—/);
+    }
+  });
+
+  it('gives every stored switch exactly one owner, so an override reaches one feature', () => {
+    const owners = new Map<string, string>();
+    for (const f of FEATURE_FLAGS)
+      for (const b of f.backing) {
+        expect(owners.get(backingPath(b)), backingPath(b)).toBeUndefined();
+        owners.set(backingPath(b), f.id);
+      }
+    // The 17 features.* switches 001 found and the 12 AI capabilities all have an owner.
+    expect([...owners.keys()].filter((k) => k.startsWith('features.')).length).toBe(17);
+    expect([...owners.keys()].filter((k) => k.startsWith('ai.capabilities')).length).toBe(12);
+  });
+
+  it('a following flag has no switch of its own and follows a built flag', () => {
+    for (const f of FEATURE_FLAGS.filter((x) => x.follows)) {
+      expect(f.backing).toEqual([]);
+      expect(FEATURE_FLAGS.find((x) => x.id === f.follows)?.built).toBe(true);
+    }
+  });
+
+  it('D-EC-01: built features are ON in local and staging, OFF in production and test', () => {
+    for (const env of ['local', 'staging'] as FlagEnv[]) {
+      const r = resolveFeatureFlags(input({ appEnv: env }));
+      for (const f of FEATURE_FLAGS) {
+        const want = f.built && f.testingDefault !== false;
+        expect({ id: f.id, env, on: r[f.id].on }).toEqual({ id: f.id, env, on: want });
+      }
+    }
+    for (const env of ['production', 'test'] as FlagEnv[]) {
+      const r = resolveFeatureFlags(input({ appEnv: env }));
+      for (const f of FEATURE_FLAGS) {
+        // With every stored switch off, only sub-switches stay on, and only when their area is on.
+        expect({ id: f.id, on: r[f.id].on }).toEqual({
+          id: f.id,
+          on: f.built && f.id === 'sharing',
+        });
+      }
+    }
+  });
+
+  it('the console default columns agree with the resolver', () => {
+    for (const env of ['local', 'staging', 'production'] as FlagEnv[]) {
+      const r = resolveFeatureFlags(input({ appEnv: env }));
+      for (const f of FEATURE_FLAGS.filter((x) => !x.follows && !x.requires))
+        expect({ id: f.id, d: flagDefault(f, env) }).toEqual({ id: f.id, d: r[f.id].on });
+    }
+  });
+
+  it('production keeps what a stored switch already turned on (no live feature switched off)', () => {
+    const stored = new Map([
+      ['features.boards#enabled', true],
+      ['features.canvas#enabled', true],
+    ]);
+    const r = resolveFeatureFlags(input({ appEnv: 'production', stored }));
+    expect(r.collections.state).toBe('on');
+    expect(r.inspiration_feed.state).toBe('on');
+    expect(r.design_canvas.state).toBe('off');
+  });
+
+  it('an override wins in every environment, and switches off what requires it', () => {
+    for (const env of FlagEnvs) {
+      const r = resolveFeatureFlags(
+        input({ appEnv: env, overrides: { ai: false, collections: true } }),
+      );
+      expect(r.ai).toMatchObject({ on: false, source: 'override' });
+      expect(r.collections).toMatchObject({ on: true, source: 'override' });
+      for (const id of ['room_upload', 'photo_analysis', 'design_brief', 'plan_ai'] as const)
+        expect({ id, ...r[id] }).toMatchObject({ id, on: false });
+    }
+    const off = resolveFeatureFlags(input({ overrides: { design_canvas: false } }));
+    for (const id of [
+      'editor_2d',
+      'furniture_placement',
+      'material_editing',
+      'design_assistant',
+    ] as const)
+      expect({ id, on: off[id].on }).toEqual({ id, on: false });
+  });
+
+  it('an override cannot switch on a feature that is not built', () => {
+    const r = resolveFeatureFlags(input({ overrides: { catalogue: true, ai_redesign: true } }));
+    expect(r.catalogue).toMatchObject({ on: false, state: 'off', source: 'not_built' });
+    expect(r.ai_redesign).toMatchObject({ on: false, state: 'off', source: 'not_built' });
+  });
+
+  it('D-EC-02: ON without a provider key is not_set_up and names what is missing', () => {
+    const r = resolveFeatureFlags(input({ setUp: NONE_SET_UP }));
+    expect(r.photo_analysis).toEqual({
+      on: true,
+      state: 'not_set_up',
+      source: 'environment',
+      missing: ['ai_key'],
+    });
+    expect(r.cost_estimation).toMatchObject({ state: 'not_set_up', missing: ['rate_source'] });
+    expect(r.vastu).toMatchObject({ state: 'not_set_up', missing: ['vastu_source'] });
+    // Not needing a key, upload still works while reading waits for one.
+    expect(r.room_upload.state).toBe('on');
+    // Off features never report what they miss.
+    const off = resolveFeatureFlags(input({ setUp: NONE_SET_UP, overrides: { ai: false } }));
+    expect(off.photo_analysis).toMatchObject({ state: 'off', missing: [] });
+  });
+
+  it('licensed content is a legal gate: staging keeps the stored switch', () => {
+    expect(resolveFeatureFlags(input()).licensed_content.on).toBe(false);
+    const stored = new Map([['features.licensed_content#enabled', true]]);
+    expect(resolveFeatureFlags(input({ stored })).licensed_content.on).toBe(true);
+  });
+
+  it('parses the override row and an app answer with unknown later flags', () => {
+    expect(FeatureFlagsSetting.parse({ overrides: {} })).toEqual({ overrides: {} });
+    expect(() => FeatureFlagsSetting.parse({ overrides: { nope: true } })).toThrow();
+    const later = AppFeatures.parse({
+      flags: { collections: { state: 'on', missing: [] } },
+      extra: 1,
+    });
+    expect(later.flags.collections?.state).toBe('on');
+  });
+});
+
+const FlagEnvs: FlagEnv[] = ['local', 'test', 'staging', 'production'];

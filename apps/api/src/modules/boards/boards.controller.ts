@@ -48,6 +48,7 @@ import { CurrentUser, type UserActor } from '../../common/access/current-user.de
 import { ApiError } from '../../common/errors/api-error';
 import { RateLimit } from '../../common/rate-limit/rate-limit.decorator';
 import { ZodPipe } from '../../common/validation/zod.pipe';
+import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { BoardsService } from './boards.service';
 import { CanvasService } from './canvas.service';
 import { ExportsService } from './exports.service';
@@ -95,6 +96,7 @@ export class BoardsController {
     private readonly shares: SharesService,
     private readonly canvas: CanvasService,
     private readonly exports: ExportsService,
+    private readonly features: FeatureFlagsService,
   ) {}
 
   @Get()
@@ -323,6 +325,8 @@ export class BoardsController {
     @Headers('idempotency-key') key: string | undefined,
     @Res({ passthrough: true }) res: Response,
   ): Promise<Share> {
+    // EC-003 `sharing`: no new share while the sub-switch is off; existing shares can be removed.
+    await this.features.assertOn('sharing');
     const result = await this.shares.create(actor, id, body, key);
     res.status(result.status);
     if (result.replayed) res.setHeader('Idempotent-Replayed', 'true');

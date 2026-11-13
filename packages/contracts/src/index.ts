@@ -38,3 +38,4 @@ export * from './assistant';
 export * from './community';
 export * from './library';
 export * from './project-record';
+export * from './feature-flags';

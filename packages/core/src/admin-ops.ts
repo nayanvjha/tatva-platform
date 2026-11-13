@@ -186,6 +186,16 @@ export const ADMIN_OPS_ROUTES: readonly AdminRoute[] = [
     reason: 'C2',
     audit: ['settings.update'],
   },
+  // EC-003 Feature status (EC-A-01, EC-A-10): a read for every staff role; no member data, keys as
+  // yes or no only. Changes go through `settings:set features.flags` (C1, audited).
+  {
+    row: 103,
+    method: 'GET',
+    path: '/admin/features',
+    grants: { ops: 'A', support: 'A', super_admin: 'A' },
+    reason: 'none',
+    audit: [],
+  },
   // Project record Part 1 (PR1.4, ADM-PR-01, D-PR1-52): read only, every staff role, each read audited
   // with the access reason. Rows 101 and 102 sit outside the 08 §5 numbering, which predates projects.
   {

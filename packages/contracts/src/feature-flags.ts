@@ -1,0 +1,686 @@
+import { z } from 'zod';
+
+/**
+ * EC-003 central feature flag registry (TATVA-DOCS/36-HOME-DESIGN-ECOSYSTEM, Part 4, D-EC-01,
+ * D-EC-02). One typed list of every user-facing feature, the existing switch each one owns (a
+ * `features.*` value or an `ai.capabilities` key), and one resolver every surface uses:
+ *
+ * 1. A feature that is not built is off everywhere and has no entry point (spec section 7.7).
+ * 2. A feature that follows another has that one's state (no second switch for the same code).
+ * 3. A staff override in `features.flags` wins (changed with a reason and an audit row).
+ * 4. A feature with its own switch is ON in `local` and `staging` (D-EC-01) unless the registry
+ *    marks it a legal or consent gate; in `production` and `test` the stored switch decides
+ *    (seeded off), so production stays off until the founder signs off.
+ * 5. A sub-switch with no stored switch of its own is on; its area's switch carries the default.
+ * 6. A feature whose `requires` are off is off.
+ *
+ * ON never bypasses consent, limits, payments or security. A feature that is ON but needs
+ * something outside the code (an AI provider key, a rate source) answers `not_set_up` and the
+ * screen says so; it never shows a made-up result (D-EC-02).
+ */
+
+export const FeatureFlagId = z.enum([
+  // The 22 flags of Part 4, in its order.
+  'room_upload',
+  'photo_analysis',
+  'ai_redesign',
+  'redesign_variations',
+  'catalogue',
+  'product_search',
+  'product_matching',
+  'inspiration_feed',
+  'collections',
+  'design_canvas',
+  'editor_2d',
+  'editor_3d',
+  'furniture_placement',
+  'material_editing',
+  'vastu',
+  'cost_estimation',
+  'plan_generation',
+  'design_exports',
+  'sharing',
+  'supplier_onboarding',
+  'professional_workflows',
+  'project_management',
+  // Added by 001 (prerequisite 003a, D-EC-07).
+  'web_sign_in',
+  // Switches that existed before 003 and are not one of the 22: each feature has a named flag.
+  'ai',
+  'design_brief',
+  'moodboard',
+  'design_assistant',
+  'plan_ai',
+  'plan_generator_v2',
+  'canvas_prefs',
+  'licensed_content',
+  'studio',
+  'studio_foryou',
+  'studio_web',
+  'studio_facets',
+  'community',
+  'portfolio_pairing',
+]);
+export type FeatureFlagId = z.infer<typeof FeatureFlagId>;
+
+/** Things outside the code a feature can be waiting for (spec section 7.5). */
+export const FeatureNeed = z.enum(['ai_key', 'rate_source', 'vastu_source']);
+export type FeatureNeed = z.infer<typeof FeatureNeed>;
+
+export const FlagEnv = z.enum(['local', 'test', 'staging', 'production']);
+export type FlagEnv = z.infer<typeof FlagEnv>;
+
+export const FeatureState = z.enum(['on', 'off', 'not_set_up']);
+export type FeatureState = z.infer<typeof FeatureState>;
+
+/** Why a flag has its state, shown on the console's Feature status page (EC-A-01). */
+export const FeatureSource = z.enum([
+  'not_built',
+  'follows',
+  'override',
+  'environment',
+  'switch',
+  'sub_switch',
+  'requires',
+]);
+export type FeatureSource = z.infer<typeof FeatureSource>;
+
+export type FeatureArea =
+  | 'Room photo and AI'
+  | 'Products'
+  | 'Ideas and boards'
+  | 'Room design'
+  | 'House plans'
+  | 'People and projects'
+  | 'Web'
+  | 'AI helpers'
+  | 'Design Studio';
+
+/** A stored switch a flag owns: the boolean `field` of the settings row `key`. */
+export interface FlagBacking {
+  key: string;
+  field: string;
+}
+
+export interface FeatureFlagDef {
+  id: FeatureFlagId;
+  /** Plain words for staff (EC-A-01). */
+  title: string;
+  area: FeatureArea;
+  /** One of the 22 flags of Part 4. */
+  brief: boolean;
+  built: boolean;
+  backing: readonly FlagBacking[];
+  follows?: FeatureFlagId;
+  requires?: readonly FeatureFlagId[];
+  needs?: readonly FeatureNeed[];
+  /** False for a legal or consent gate that ON must not bypass (Part 4): staging keeps the stored switch. */
+  testingDefault?: false;
+  /** What staff read on EC-A-01: where it lives, what is missing, which prompt finishes it. */
+  note: string;
+}
+
+const feature = (name: string): FlagBacking => ({ key: `features.${name}`, field: 'enabled' });
+const capability = (name: string): FlagBacking => ({ key: 'ai.capabilities', field: name });
+
+export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
+  {
+    id: 'room_upload',
+    title: 'Room photo upload',
+    area: 'Room photo and AI',
+    brief: true,
+    built: true,
+    backing: [],
+    requires: ['ai'],
+    note: 'Sub-switch for AI photo uploads (POST /files purpose ai_input). Needs the AI area on.',
+  },
+  {
+    id: 'photo_analysis',
+    title: 'Room photo reading',
+    area: 'Room photo and AI',
+    brief: true,
+    built: true,
+    backing: [capability('room_analysis')],
+    requires: ['ai', 'room_upload'],
+    needs: ['ai_key'],
+    note: 'Reads a room photo (ai.capabilities.room_analysis). Needs a real AI provider key.',
+  },
+  {
+    id: 'ai_redesign',
+    title: 'AI room redesign',
+    area: 'Room photo and AI',
+    brief: true,
+    built: false,
+    backing: [capability('room_redesign')],
+    needs: ['ai_key'],
+    note: 'Not built: no route starts a redesign yet. Prompt 009.',
+  },
+  {
+    id: 'redesign_variations',
+    title: 'Several redesign versions',
+    area: 'Room photo and AI',
+    brief: true,
+    built: false,
+    backing: [],
+    note: 'Not built. Prompts 009 and 011.',
+  },
+  {
+    id: 'catalogue',
+    title: 'Product catalogue',
+    area: 'Products',
+    brief: true,
+    built: false,
+    backing: [],
+    note: 'Not built. Prompt 004; waits on D-EC-05 (sources) and D-EC-06 (supplier accounts).',
+  },
+  {
+    id: 'product_search',
+    title: 'Product search',
+    area: 'Products',
+    brief: true,
+    built: false,
+    backing: [],
+    note: 'Not built. Prompt 006.',
+  },
+  {
+    id: 'product_matching',
+    title: 'Products matched to a design',
+    area: 'Products',
+    brief: true,
+    built: false,
+    backing: [],
+    note: 'Not built. Prompt 010.',
+  },
+  {
+    id: 'inspiration_feed',
+    title: 'Ideas feed',
+    area: 'Ideas and boards',
+    brief: true,
+    built: true,
+    backing: [feature('canvas')],
+    note: 'The Ideas feed in the Canvas tab (features.canvas).',
+  },
+  {
+    id: 'collections',
+    title: 'Boards',
+    area: 'Ideas and boards',
+    brief: true,
+    built: true,
+    backing: [feature('boards')],
+    note: 'Boards and the board canvas (features.boards).',
+  },
+  {
+    id: 'design_canvas',
+    title: 'Room designer',
+    area: 'Room design',
+    brief: true,
+    built: true,
+    backing: [feature('design_studio')],
+    note: 'Room projects and the scene editor on the phone (features.design_studio).',
+  },
+  {
+    id: 'editor_2d',
+    title: '2D room editor',
+    area: 'Room design',
+    brief: true,
+    built: true,
+    backing: [],
+    follows: 'design_canvas',
+    note: 'Part of the room designer; follows its switch. Its own switch comes with Prompt 012.',
+  },
+  {
+    id: 'editor_3d',
+    title: '3D editor',
+    area: 'Room design',
+    brief: true,
+    built: false,
+    backing: [],
+    note: 'Not built (3D viewing exists in Plan Studio on the web). Prompt 013.',
+  },
+  {
+    id: 'furniture_placement',
+    title: 'Placing furniture',
+    area: 'Room design',
+    brief: true,
+    built: true,
+    backing: [],
+    follows: 'design_canvas',
+    note: 'A tool of the room designer; follows its switch. Furniture on house plans: Prompt 012.',
+  },
+  {
+    id: 'material_editing',
+    title: 'Changing materials',
+    area: 'Room design',
+    brief: true,
+    built: true,
+    backing: [],
+    follows: 'design_canvas',
+    note: 'A tool of the room designer; follows its switch.',
+  },
+  {
+    id: 'vastu',
+    title: 'Vastu checks',
+    area: 'House plans',
+    brief: true,
+    built: true,
+    backing: [],
+    follows: 'plan_generation',
+    needs: ['vastu_source'],
+    note: 'Three basic preferences in Plan Studio. The rule source (SD-13) is not decided. Prompt 015.',
+  },
+  {
+    id: 'cost_estimation',
+    title: 'Cost estimate',
+    area: 'House plans',
+    brief: true,
+    built: true,
+    backing: [],
+    follows: 'plan_generation',
+    needs: ['rate_source'],
+    note: 'Quantities only; no rate source (SD-12), so no prices. Prompt 016.',
+  },
+  {
+    id: 'plan_generation',
+    title: 'House plans',
+    area: 'House plans',
+    brief: true,
+    built: true,
+    backing: [feature('plan_studio')],
+    note: 'Plans API (features.plan_studio) and web Plan Studio (PLAN_STUDIO, same default).',
+  },
+  {
+    id: 'design_exports',
+    title: 'Exports',
+    area: 'Room design',
+    brief: true,
+    built: true,
+    backing: [feature('board_export'), feature('plan_sheets')],
+    note: 'Board PDF (features.board_export) and plan drawing sheets (features.plan_sheets).',
+  },
+  {
+    id: 'sharing',
+    title: 'Sharing',
+    area: 'Ideas and boards',
+    brief: true,
+    built: true,
+    backing: [],
+    note: 'Sub-switch for sharing boards into a conversation and room design links.',
+  },
+  {
+    id: 'supplier_onboarding',
+    title: 'Supplier accounts',
+    area: 'Products',
+    brief: true,
+    built: false,
+    backing: [],
+    note: 'Not built. Prompt 017; waits on D-EC-06.',
+  },
+  {
+    id: 'professional_workflows',
+    title: 'Professional AI drafts',
+    area: 'People and projects',
+    brief: true,
+    built: true,
+    backing: [capability('pro_brief'), capability('boq_draft'), capability('client_update')],
+    requires: ['ai'],
+    needs: ['ai_key'],
+    note: 'Brief, quantities and client update drafts for professionals. Needs a real AI key.',
+  },
+  {
+    id: 'project_management',
+    title: 'Project record',
+    area: 'People and projects',
+    brief: true,
+    built: true,
+    backing: [feature('project_record')],
+    note: 'Projects and estimates in a conversation (features.project_record).',
+  },
+  {
+    id: 'web_sign_in',
+    title: 'Web sign-in',
+    area: 'Web',
+    brief: false,
+    built: false,
+    backing: [],
+    note: 'Not built. Prerequisite 003a; waits on D-EC-07.',
+  },
+  {
+    id: 'ai',
+    title: 'AI area',
+    area: 'AI helpers',
+    brief: false,
+    built: true,
+    backing: [feature('ai')],
+    note: 'Consent, AI history and every AI route (features.ai).',
+  },
+  {
+    id: 'design_brief',
+    title: 'Brief from words',
+    area: 'AI helpers',
+    brief: false,
+    built: true,
+    backing: [capability('design_brief')],
+    requires: ['ai'],
+    needs: ['ai_key'],
+    note: 'ai.capabilities.design_brief.',
+  },
+  {
+    id: 'moodboard',
+    title: 'AI moodboard',
+    area: 'AI helpers',
+    brief: false,
+    built: true,
+    backing: [capability('moodboard')],
+    requires: ['ai'],
+    needs: ['ai_key'],
+    note: 'ai.capabilities.moodboard.',
+  },
+  {
+    id: 'design_assistant',
+    title: 'Design assistant',
+    area: 'AI helpers',
+    brief: false,
+    built: true,
+    backing: [capability('design_assistant')],
+    requires: ['ai', 'design_canvas'],
+    needs: ['ai_key'],
+    note: 'Conversation in the room designer (ai.capabilities.design_assistant).',
+  },
+  {
+    id: 'plan_ai',
+    title: 'Plan AI helpers',
+    area: 'AI helpers',
+    brief: false,
+    built: true,
+    backing: [
+      capability('plan_brief'),
+      capability('plan_edit'),
+      capability('plan_explain'),
+      capability('plan_render'),
+    ],
+    requires: ['ai', 'plan_generation'],
+    needs: ['ai_key'],
+    note: 'Brief, edit, explain and render for plans (ai.capabilities.plan_*).',
+  },
+  {
+    id: 'plan_generator_v2',
+    title: 'Plan generator version 2',
+    area: 'House plans',
+    brief: false,
+    built: true,
+    backing: [feature('plan_generator_v2')],
+    requires: ['plan_generation'],
+    note: 'Default layout engine v2 (features.plan_generator_v2, web PLAN_GENERATOR_V2).',
+  },
+  {
+    id: 'canvas_prefs',
+    title: 'Ideas preferences',
+    area: 'Ideas and boards',
+    brief: false,
+    built: true,
+    backing: [feature('canvas_prefs')],
+    note: 'Preference picker and soft filter on Ideas (features.canvas_prefs).',
+  },
+  {
+    id: 'licensed_content',
+    title: 'Licensed outside content',
+    area: 'Ideas and boards',
+    brief: false,
+    built: true,
+    backing: [feature('licensed_content')],
+    testingDefault: false,
+    note: 'A legal gate (OD-01), not a test switch: stays as stored on staging too.',
+  },
+  {
+    id: 'studio',
+    title: 'Design Studio browse',
+    area: 'Design Studio',
+    brief: false,
+    built: true,
+    backing: [feature('studio')],
+    note: 'Design Studio feed and detail (features.studio).',
+  },
+  {
+    id: 'studio_foryou',
+    title: 'For you feed',
+    area: 'Design Studio',
+    brief: false,
+    built: true,
+    backing: [feature('studio_foryou')],
+    requires: ['studio'],
+    note: 'features.studio_foryou.',
+  },
+  {
+    id: 'studio_web',
+    title: 'Design Studio on the web',
+    area: 'Design Studio',
+    brief: false,
+    built: true,
+    backing: [feature('studio_web')],
+    requires: ['studio'],
+    note: 'features.studio_web.',
+  },
+  {
+    id: 'studio_facets',
+    title: 'Design Studio filters',
+    area: 'Design Studio',
+    brief: false,
+    built: true,
+    backing: [feature('studio_facets')],
+    requires: ['studio'],
+    note: 'features.studio_facets.',
+  },
+  {
+    id: 'community',
+    title: 'Community posts',
+    area: 'Design Studio',
+    brief: false,
+    built: true,
+    backing: [feature('community')],
+    note: 'features.community.',
+  },
+  {
+    id: 'portfolio_pairing',
+    title: 'Before and after pairs in portfolios',
+    area: 'People and projects',
+    brief: false,
+    built: true,
+    backing: [{ key: 'features.portfolio', field: 'pairing' }],
+    note: 'features.portfolio.pairing.',
+  },
+];
+
+export const FEATURE_FLAG_BY_ID: ReadonlyMap<FeatureFlagId, FeatureFlagDef> = new Map(
+  FEATURE_FLAGS.map((f) => [f.id, f]),
+);
+
+/** `settings.features.flags` (seed 039): per-environment staff overrides, empty by default. */
+export const FEATURE_FLAGS_KEY = 'features.flags';
+export const FeatureFlagsSetting = z
+  .object({ overrides: z.partialRecord(FeatureFlagId, z.boolean()) })
+  .strict();
+export type FeatureFlagsSetting = z.infer<typeof FeatureFlagsSetting>;
+
+/** The settings keys flags own, for the settings overlay and the audit history. */
+export const FLAG_BACKING_KEYS: readonly string[] = [
+  ...new Set(FEATURE_FLAGS.flatMap((f) => f.backing.map((b) => b.key))),
+];
+
+/** `key#field`, the lookup name of a stored switch. */
+export const backingPath = (b: FlagBacking) => `${b.key}#${b.field}`;
+
+/** Environments where an owned switch defaults to ON (D-EC-01). */
+export const TESTING_ENVS: ReadonlySet<FlagEnv> = new Set(['local', 'staging']);
+
+export interface FlagBaseInput {
+  appEnv: FlagEnv;
+  override: boolean | undefined;
+  /** The stored switch: true when any switch the flag owns is on. */
+  stored: boolean;
+}
+
+/**
+ * Rules 1, 3, 4 and 5 for one flag, before `follows` and `requires`. The settings overlay uses this
+ * on the switch a flag owns, so every existing check in the API answers the registry's state.
+ */
+export function flagBase(
+  def: FeatureFlagDef,
+  input: FlagBaseInput,
+): { on: boolean; source: FeatureSource } {
+  if (!def.built) return { on: false, source: 'not_built' };
+  if (input.override !== undefined) return { on: input.override, source: 'override' };
+  if (def.backing.length === 0) return { on: true, source: 'sub_switch' };
+  if (TESTING_ENVS.has(input.appEnv) && def.testingDefault !== false) {
+    return { on: true, source: 'environment' };
+  }
+  return { on: input.stored, source: 'switch' };
+}
+
+/** The default for an environment with no override and every stored switch off (EC-A-01 columns). */
+export function flagDefault(def: FeatureFlagDef, appEnv: FlagEnv): boolean {
+  if (!def.built || def.follows) return false;
+  if (def.backing.length === 0) return true;
+  return TESTING_ENVS.has(appEnv) && def.testingDefault !== false;
+}
+
+export interface ResolvedFlag {
+  on: boolean;
+  state: FeatureState;
+  source: FeatureSource;
+  /** Present needs that are not met, in registry order. Empty when on and set up, or off. */
+  missing: FeatureNeed[];
+}
+
+export interface ResolveInput {
+  appEnv: FlagEnv;
+  overrides: FeatureFlagsSetting['overrides'];
+  /** Stored switches by `key#field`; absent counts as off. */
+  stored: ReadonlyMap<string, boolean>;
+  /** Whether each outside need is met in this environment, or per flag (AI keys differ by route). */
+  setUp: Readonly<Record<FeatureNeed, boolean>> | ((need: FeatureNeed, id: FeatureFlagId) => boolean);
+}
+
+/** Every flag's state (rules 1 to 6). Pure, so the API, the tests and the console agree. */
+export function resolveFeatureFlags(input: ResolveInput): Record<FeatureFlagId, ResolvedFlag> {
+  const out = new Map<FeatureFlagId, ResolvedFlag>();
+  const visit = (id: FeatureFlagId, seen: Set<FeatureFlagId>): ResolvedFlag => {
+    const done = out.get(id);
+    if (done) return done;
+    if (seen.has(id)) throw new Error(`feature flag cycle at ${id}`);
+    seen.add(id);
+    const def = FEATURE_FLAG_BY_ID.get(id)!;
+    let on: boolean;
+    let source: FeatureSource;
+    if (!def.built) {
+      on = false;
+      source = 'not_built';
+    } else if (def.follows) {
+      on = visit(def.follows, seen).on;
+      source = 'follows';
+    } else {
+      const stored = def.backing.some((b) => input.stored.get(backingPath(b)) === true);
+      ({ on, source } = flagBase(def, {
+        appEnv: input.appEnv,
+        override: input.overrides[id],
+        stored,
+      }));
+    }
+    if (on && (def.requires ?? []).some((r) => !visit(r, seen).on)) {
+      on = false;
+      source = 'requires';
+    }
+    const met = (n: FeatureNeed) =>
+      typeof input.setUp === 'function' ? input.setUp(n, id) : input.setUp[n];
+    const missing = on ? (def.needs ?? []).filter((n) => !met(n)) : [];
+    const resolved: ResolvedFlag = {
+      on,
+      state: !on ? 'off' : missing.length > 0 ? 'not_set_up' : 'on',
+      source,
+      missing,
+    };
+    out.set(id, resolved);
+    return resolved;
+  };
+  for (const f of FEATURE_FLAGS) visit(f.id, new Set());
+  return Object.fromEntries(out) as Record<FeatureFlagId, ResolvedFlag>;
+}
+
+/** Adapters that may produce AI output in an environment (D-EC-02): the fake only in tests. */
+export const FAKE_AI_ENVS: ReadonlySet<FlagEnv> = new Set(['local', 'test']);
+
+// ---------------------------------------------------------------------------------------------
+// GET /app/features: the one route the app reads every feature from (EC-003).
+
+export const AppFeature = z.object({ state: FeatureState, missing: z.array(FeatureNeed) });
+export type AppFeature = z.infer<typeof AppFeature>;
+
+/**
+ * Not strict on purpose: a later build may add flags, and an installed build must keep parsing the
+ * answer. A flag missing from the answer counts as off in the app.
+ */
+export const AppFeatures = z.object({
+  flags: z.partialRecord(FeatureFlagId, AppFeature),
+});
+export type AppFeatures = z.infer<typeof AppFeatures>;
+
+// ---------------------------------------------------------------------------------------------
+// GET /admin/features: the console's Feature status page (EC-A-01) and AI providers (EC-A-10).
+
+export const AdminFeatureChange = z
+  .object({
+    at: z.string(),
+    action: z.string(),
+    key: z.string().nullable(),
+    actor: z.string().nullable(),
+    reason: z.string().nullable(),
+  })
+  .strict();
+export type AdminFeatureChange = z.infer<typeof AdminFeatureChange>;
+
+export const AdminFeatureFlag = z
+  .object({
+    id: FeatureFlagId,
+    title: z.string(),
+    area: z.string(),
+    brief: z.boolean(),
+    built: z.boolean(),
+    note: z.string(),
+    backing: z.array(z.string()),
+    follows: FeatureFlagId.nullable(),
+    requires: z.array(FeatureFlagId),
+    defaults: z.object({ local: z.boolean(), staging: z.boolean(), production: z.boolean() }).strict(),
+    override: z.boolean().nullable(),
+    here: z
+      .object({
+        state: FeatureState,
+        source: FeatureSource,
+        missing: z.array(FeatureNeed),
+      })
+      .strict(),
+    last_change: AdminFeatureChange.nullable(),
+  })
+  .strict();
+export type AdminFeatureFlag = z.infer<typeof AdminFeatureFlag>;
+
+export const AdminAiProvider = z
+  .object({
+    name: z.string(),
+    /** Yes or no only: the key's value never leaves the server (spec 12.12). Null: needs no key. */
+    key_configured: z.boolean().nullable(),
+    adapter_built: z.boolean(),
+    allowed_here: z.boolean(),
+    enabled_in_settings: z.boolean(),
+    used_by: z.array(z.string()),
+  })
+  .strict();
+export type AdminAiProvider = z.infer<typeof AdminAiProvider>;
+
+export const AdminFeatureStatus = z
+  .object({
+    environment: FlagEnv,
+    flags: z.array(AdminFeatureFlag),
+    needs: z.record(FeatureNeed, z.boolean()),
+    providers: z.array(AdminAiProvider),
+  })
+  .strict();
+export type AdminFeatureStatus = z.infer<typeof AdminFeatureStatus>;

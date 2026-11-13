@@ -17,6 +17,7 @@ import { and, eq, isNull, or, sql } from 'drizzle-orm';
 import { ApiError } from '../../common/errors/api-error';
 import { DB, MEDIA_JOBS, STORAGE } from '../../infra/infra.module';
 import { SETTING } from '../settings/keys';
+import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { SettingsService } from '../settings/settings.service';
 
 type FileRow = typeof schema.files.$inferSelect;
@@ -58,6 +59,7 @@ export class FilesService {
     @Inject(STORAGE) private readonly storage: Storage,
     @Inject(MEDIA_JOBS) private readonly media: Queue<ProcessFileData>,
     private readonly settings: SettingsService,
+    private readonly features: FeatureFlagsService,
   ) {}
 
   async create(userId: string, body: CreateFile): Promise<CreateFileResult> {
@@ -97,7 +99,8 @@ export class FilesService {
       this.settings.getOptional(SETTING.aiCapabilities.key, SETTING.aiCapabilities.schema),
       this.settings.get(SETTING.aiIntake.key, SETTING.aiIntake.schema),
     ]);
-    if (!flag.enabled || !capabilities?.room_analysis) {
+    // EC-003: `room_upload` is the sub-switch for AI photo uploads, under `features.ai`.
+    if (!flag.enabled || !capabilities?.room_analysis || !(await this.features.isOn('room_upload'))) {
       throw new ApiError('FILE_PURPOSE_NOT_ALLOWED', { purpose: body.purpose });
     }
     const held = await this.db.db

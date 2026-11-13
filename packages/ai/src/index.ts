@@ -13,3 +13,4 @@ export * from './validate';
 export * from './licence';
 export * from './fake-pro';
 export * from './pro-tools';
+export * from './adapters';

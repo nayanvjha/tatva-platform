@@ -63,6 +63,13 @@ export const EnvSchema = z
     /** 08 §1.15: settings (maintenance, limits) are cached for at most 60 s. */
     SETTINGS_CACHE_MS: z.coerce.number().int().min(0).max(60_000).default(60_000),
     SENTRY_DSN: z.string().url().optional(),
+    /**
+     * EC-003 (D-EC-03): AI provider keys, set as Railway variables, never in code or chat. Only
+     * whether each is present is ever shown (console Feature status, EC-A-10); the value is not
+     * logged or returned. The adapters that use them arrive with Prompts 008 and 009.
+     */
+    GEMINI_API_KEY: z.string().min(1).optional(),
+    OPENAI_API_KEY: z.string().min(1).optional(),
     /** HMAC key for phone hashes and OTP code hashes (07 principle 10). 32+ characters, from Secrets Manager. */
     OTP_HMAC_KEY: z.string().min(32),
     /**
