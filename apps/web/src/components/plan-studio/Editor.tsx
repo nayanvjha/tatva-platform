@@ -110,6 +110,7 @@ import { savePlan } from './store';
 import { type KitchenPick, wetDrawing } from './wet-overlay';
 import styles from './studio.module.css';
 import { findWalls } from './upload';
+import { simpleUnits } from './units-display';
 import { type Mode3D, View3D } from './View3D';
 
 type ViewMode = '2d' | Mode3D;
@@ -193,8 +194,13 @@ export function Editor({
   const [selectionState, setSelection] = useState<SelectionSet>(EMPTY_SELECTION);
   const [view, setView] = useState<ViewMode>('2d');
   // DS-006: the plan's unit preference picks the first view; 'both' (every PS-1 plan) shows mm.
-  const [units, setUnits] = useState<Units>(
-    initial.display_units === 'imperial' ? 'imperial' : 'metric',
+  // BF-011 (D-BF-0113): Simple mode starts from the person's units, feet unless the plan is metric.
+  const [units, setUnits] = useState<Units>(() =>
+    simple
+      ? simpleUnits(initial.display_units)
+      : initial.display_units === 'imperial'
+        ? 'imperial'
+        : 'metric',
   );
   const columnSize = useMemo(() => {
     const r = readColumnSize(columnText, units);
