@@ -2109,8 +2109,15 @@
 }
 
 .simpleTopbar .nameInput {
+  /* A small starting width, so the bar shrinks the name before it wraps (1,024 px on one line). */
+  flex: 1 1 8rem;
   min-width: 8rem;
+  max-width: 16rem;
   height: var(--tv-target-min);
+}
+
+.simpleTopbar :where(.btn, .btnPrimary, .btnGhost) {
+  padding: 0 var(--tv-space-12);
 }
 
 /* Targets of at least 44 by 44 px in Simple mode. */
@@ -2144,6 +2151,11 @@
 
 .simpleCanvasBar > * {
   pointer-events: auto;
+}
+
+.simpleCanvasBar .group {
+  flex-wrap: wrap;
+  gap: var(--tv-space-8);
 }
 
 @media (max-width: 48rem) {

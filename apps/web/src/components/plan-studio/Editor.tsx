@@ -1345,7 +1345,8 @@ export function Editor({
           ) : (
             <View3D plan={plan} mode={view} doc={doc} levelId={activeLevel} />
           )}
-          {view2d ? (
+          {/* BF-011: Simple mode shows the floor bar for multi-floor plans only. */}
+          {view2d && (!simple || multi) ? (
             <LevelBar
               doc={doc}
               active={activeLevel}

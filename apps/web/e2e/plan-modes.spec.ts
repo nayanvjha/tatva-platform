@@ -1,5 +1,6 @@
 import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { join } from 'node:path';
 import { expect, type Page, test } from '@playwright/test';
 
 // BF-011 walk in a real browser: Simple and Advanced modes of the plan editor, on a laptop
@@ -11,7 +12,8 @@ import { expect, type Page, test } from '@playwright/test';
 //     --project=plan-modes --project=plan-modes-phone
 // Screenshots go to the BF-011 record folder.
 const BASE = 'http://localhost:3000';
-const AXE = createRequire(import.meta.url).resolve('axe-core/axe.min.js');
+// Resolved from the web package (Playwright loads this spec as CommonJS, without import.meta).
+const AXE = createRequire(join(process.cwd(), 'package.json')).resolve('axe-core/axe.min.js');
 const SHOTS =
   process.env.PLAN_MODES_OUT ??
   '../../../TATVA-DOCS/32-AI-DESIGN-STUDIO/BEGINNER-FIRST-TRANSFORMATION/records/BF-011';
@@ -43,24 +45,29 @@ async function serious(page: Page, label: string) {
 const noSidewaysScroll = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
 
-/** A 2BHK from the brief wizard (the rule-based generator, as PS-1 ships it). */
+/** A plan from the brief wizard's defaults (the rule-based generator, as PS-1 ships it). */
 async function openGeneratedPlan(page: Page) {
   await page.goto(`${BASE}/studio/plan`, { waitUntil: 'load' });
   await page
     .getByRole('button', { name: /Generate/ })
     .first()
     .click();
+  // Step 1 (Describe) is optional; step 2 asks for the plot size.
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
   await page.getByLabel(/width/).fill('30');
   await page.getByLabel(/depth/).fill('40');
-  await page.getByRole('button', { name: 'Next', exact: true }).click();
-  await page.getByRole('button', { name: '2BHK' }).click();
-  for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'Next', exact: true }).click();
-  await page.getByRole('button', { name: 'Generate layouts' }).click();
+  // The default rooms, people and preferences, through to the review.
+  const generate = page.getByRole('button', { name: /^Generate (\d+ )?layouts$/ });
+  for (let i = 0; i < 6 && !(await generate.isVisible()); i++)
+    await page.getByRole('button', { name: 'Next', exact: true }).click();
+  await page.getByRole('button', { name: /^Generate (\d+ )?layouts$/ }).click();
   await page.getByRole('button', { name: 'Open this layout' }).first().click();
   await expect(page.locator('svg[role="application"]')).toBeVisible();
 }
 
-const top = (page: Page) => page.locator('header');
+/** The editor's top bar (the site's own banner is a header too). */
+const top = (page: Page) =>
+  page.locator('header').filter({ has: page.getByRole('textbox', { name: 'Plan name' }) });
 const btn = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 
 async function expectSimple(page: Page) {
