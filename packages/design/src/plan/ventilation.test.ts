@@ -16,16 +16,62 @@ describe('DS-052 ventilation (PL-VENT-01, PL-VENT-02)', () => {
     expect(f[0]!.source).toMatch(/Haryana Building Code 2017.*7\.4\(4\)\(i\)\(a\)/);
   });
 
-  it('accepts a ventilator on an outside wall', () => {
+  it('accepts a 600 by 500 ventilator on an outside wall (BF-045)', () => {
+    let p = rect(blank(), 0, 0, 2_000, 2_400, 'Bathroom', 'bathroom');
+    p = opening(p, 1_000, 0, 'window', 600, 1_800, 500);
+    expect(run(p)).toEqual([]);
+  });
+
+  it('warns on a 600 by 450 ventilator with both areas and the HBC 7.4(1) source (BF-045)', () => {
     let p = rect(blank(), 0, 0, 2_000, 2_400, 'Bathroom', 'bathroom');
     p = opening(p, 1_000, 0, 'window', 600, 1_800, 450);
+    const f = run(p);
+    expect(f.map((x) => x.rule_id)).toEqual(['PL-VENT-01']);
+    expect(f[0]).toMatchObject({ severity: 'warning', basis: 'regulation' });
+    expect(f[0]!.message).toContain('about 0.27 m²');
+    expect(f[0]!.message).toContain('0.3 m², at least 0.3 m wide');
+    expect(f[0]!.message).toContain('combined bath and WC');
+    expect(f[0]!.message).not.toMatch(/approved|compliant/i);
+    expect(f[0]!.source).toMatch(/Haryana Building Code 2017.*7\.4\(1\)/);
+  });
+
+  it('accepts two small openings adding up to 0.3 m2 with one at least 300 mm wide', () => {
+    let p = rect(blank(), 0, 0, 2_000, 2_400, 'Bathroom', 'bathroom');
+    p = opening(p, 500, 0, 'window', 400, 1_800, 500); // 0.20 m2
+    p = opening(p, 1_500, 0, 'window', 300, 1_800, 350); // 0.105 m2
     expect(run(p)).toEqual([]);
+  });
+
+  it('warns on a 250 mm wide slot of 0.3 m2 (width)', () => {
+    // The plan schema keeps drawn openings at 300 mm or wider, so the slot is set directly.
+    let p = rect(blank(), 0, 0, 2_000, 2_400, 'Bathroom', 'bathroom');
+    p = opening(p, 1_000, 0, 'window', 600, 1_000, 500);
+    const slot = {
+      ...p,
+      openings: p.openings.map((o) => ({ ...o, width_mm: 250, height_mm: 1_200 })),
+    };
+    const f = run(slot);
+    expect(f.map((x) => x.rule_id)).toEqual(['PL-VENT-01']);
+    expect(f[0]!.message).toContain('about 0.3 m²');
+    expect(f[0]!.message).toContain('The widest is about 0.25 m wide.');
+  });
+
+  it('ignores a window with zero height in the sum and does not throw', () => {
+    let p = rect(blank(), 0, 0, 2_000, 2_400, 'Bathroom', 'bathroom');
+    p = opening(p, 1_000, 0, 'window', 600, 1_800, 500);
+    const zero = {
+      ...p,
+      openings: p.openings.map((o) => ({ ...o, height_mm: 0 })),
+    };
+    const f = run(zero);
+    expect(f.map((x) => x.rule_id)).toEqual(['PL-VENT-01']);
+    expect(f[0]!.source).toMatch(/7\.4\(4\)\(i\)\(a\)/);
   });
 
   it('does not count a window onto another room', () => {
     let p = rect(blank(), 0, 0, 4_000, 3_000, 'Bedroom', 'bedroom');
     p = rect(p, 4_000, 0, 2_000, 2_400, 'Bathroom', 'bathroom');
-    p = opening(p, 4_000, 1_200, 'window', 600, 1_800, 450);
+    p = opening(p, 4_000, 1_200, 'window', 600, 1_800, 500);
     expect(run(p).map((x) => x.rule_id)).toEqual(['PL-VENT-01']);
   });
 

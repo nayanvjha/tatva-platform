@@ -145,7 +145,12 @@ describe('plan rule catalogue (DS-046)', () => {
       expect(e.title, r.id).toBe(r.title);
       expect(e.basis, r.id).toBe(r.basis);
       if (r.id === 'PL-WET-03') expect(e.source_from).toBe('finding');
-      else expect(e.source, r.id).toBe(r.source);
+      else if (r.id === 'PL-VENT-01') {
+        // BF-045: presence or size, so the finding names the clause that applies.
+        expect(e.source_from).toBe('finding');
+        expect(e.source).toContain(r.source!);
+        expect(e.source).toMatch(/7\.4\(1\)/);
+      } else expect(e.source, r.id).toBe(r.source);
     }
     expect(PLAN_RULE_CATALOGUE['PL-VENT-01']!.verified).toBe(true);
     expect(PLAN_RULE_CATALOGUE['PL-KIT-02']!.verified).toBe(false);
