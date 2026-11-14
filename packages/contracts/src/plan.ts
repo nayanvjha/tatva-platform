@@ -382,6 +382,20 @@ export const PlanLimits = {
   layers: 32,
 } as const;
 
+/** BF-043 (0.77.0): which layout generator made a plan and its version (`v2-mf` is generator
+ * v2's path for two or three floors). Rule based, never a model name. The server stamps it on
+ * generation and never takes one from a client. */
+export const PlanGeneratorStamp = z
+  .object({
+    engine: z.enum(['v1', 'v2', 'v2-mf']),
+    version: z
+      .string()
+      .regex(/^\d+\.\d+\.\d+$/)
+      .max(20),
+  })
+  .strict();
+export type PlanGeneratorStamp = z.infer<typeof PlanGeneratorStamp>;
+
 const planOrigin = z
   .object({
     kind: z.enum(['generated', 'uploaded', 'blank']),
@@ -389,6 +403,8 @@ const planOrigin = z
     seed: z.number().int().nullable(),
     /** True once a person changed a generated plan (status ladder, spec §7.2). */
     edited: z.boolean(),
+    /** BF-043 (0.77.0, additive): the generator stamp; absent on older plans. */
+    generator: PlanGeneratorStamp.optional(),
   })
   .strict();
 
@@ -1335,12 +1351,79 @@ export const PlanVariant = z
   .strict();
 export type PlanVariant = z.infer<typeof PlanVariant>;
 
-/** DS-019 (0.63.0): `problems` (optional) says in plain words why a layout is missing. */
+/** BF-043 (0.77.0): why no layout can be offered (`09` section 4.5). `too_long` is the time
+ * limit and `engine_error` an unexpected failure, so every refusal has a cause. */
+export const PlanCannotFitCause = z.enum([
+  'too_small',
+  'too_narrow',
+  'rule_cap',
+  'shape_unsupported',
+  'stair_no_space',
+  'too_long',
+  'engine_error',
+]);
+export type PlanCannotFitCause = z.infer<typeof PlanCannotFitCause>;
+
+/** BF-043 (0.77.0): one change that passes the fit precheck, in plain words with its patch. */
+export const PlanRelaxSuggestion = z
+  .object({
+    kind: z.enum([
+      'fewer_bedrooms',
+      'remove_extra',
+      'more_floors',
+      'larger_plot',
+      'lower_setbacks',
+    ]),
+    label: z.string().max(300),
+    brief_patch: z
+      .object({
+        bedrooms: z.number().int().min(1).max(4).optional(),
+        bathrooms: z.number().int().min(1).max(4).optional(),
+        extras: z.array(PlanExtra).max(6).optional(),
+      })
+      .strict(),
+    floors_above_ground: z.number().int().min(1).max(3).optional(),
+    min_plot_m2: z.number().int().positive().optional(),
+    setbacks_mm: z
+      .object({
+        front: z.number().int().min(0),
+        rear: z.number().int().min(0),
+        side: z.number().int().min(0),
+      })
+      .strict()
+      .optional(),
+  })
+  .strict();
+export type PlanRelaxSuggestion = z.infer<typeof PlanRelaxSuggestion>;
+
+/** BF-043 (0.77.0): the structured "cannot fit" answer. Every number is worked out by the engine
+ * from plan arithmetic (areas, widths, counts); none is personal data. */
+export const PlanCannotFit = z
+  .object({
+    cause: PlanCannotFitCause,
+    numbers: z.record(z.string().max(40), z.number()),
+    limit: z
+      .object({
+        kind: z.enum(['coverage', 'far', 'envelope', 'height', 'floors']),
+        value: z.number(),
+        basis: z.enum(['regulation', 'guideline', 'assumption']),
+        source: z.string().max(300),
+      })
+      .strict()
+      .optional(),
+    relax_suggestions: z.array(PlanRelaxSuggestion).max(10),
+  })
+  .strict();
+export type PlanCannotFit = z.infer<typeof PlanCannotFit>;
+
+/** DS-019 (0.63.0): `problems` (optional) says in plain words why a layout is missing.
+ * BF-043 (0.77.0): `cannot_fit` (optional) carries the cause and numbers of a refusal. */
 export const GeneratePlanResult = z
   .object({
     variants: z.array(PlanVariant),
     refused: z.string().nullable(),
     problems: z.array(z.string().max(300)).max(3).optional(),
+    cannot_fit: PlanCannotFit.optional(),
   })
   .strict();
 export type GeneratePlanResult = z.infer<typeof GeneratePlanResult>;
