@@ -13,7 +13,7 @@ const BASE = 'http://localhost:3000';
 const SHOTS =
   process.env.PLAN_MULTI_FLOOR_OUT ??
   '../../../TATVA-DOCS/32-AI-DESIGN-STUDIO/IMPLEMENTATION-PROMPTS/records/DS-021';
-const ENGINE = 'Tatva layout engine (rule based, no AI)';
+const ENGINE = "Made by Tatva's layout rules (not AI)";
 
 const shot = (page: Page, name: string) =>
   page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: false });

@@ -1,20 +1,13 @@
 import type { PlanBrief, PlanFinding, PlanScene } from '@tatva/contracts';
-import {
-  analysePlan,
-  builtUpArea,
-  generatePlansMultiFloor,
-  generatePlansV2,
-  isMultiFloorBrief,
-  validatePlan,
-} from '@tatva/design';
+import { analysePlan, builtUpArea, generateHome, validatePlan } from '@tatva/design';
 import { withFloorSummary } from './FloorsStep';
 
 /**
  * BF-012 (D-BF-0122): three example homes, made in the browser by the layout engine from fixed
  * briefs. The engine's seed is a hash of the brief (`seedFor`), so a fixed brief is a fixed seed
- * and the same example comes out every time. Each goes through the same path the wizard uses with
- * generator v2: one floor through `generatePlansV2`, two floors through `generatePlansMultiFloor`
- * with the wizard's floor summary. The first layout (the engine's best score) is the example.
+ * and the same example comes out every time. Each goes through the same path the wizard uses:
+ * `generateHome` (BF-043) with generator v2, one floor or two floors with the wizard's floor
+ * summary, so no example carries a hard finding. The first option (the best score) is the example.
  *
  * An example is shown only when `validatePlan` finds no error and no `PL-SITE-*` finding
  * (`exampleProblem`). The fixed briefs below pass that test (`examples.test.ts`).
@@ -115,11 +108,10 @@ export function exampleProblem(findings: readonly PlanFinding[]): string | null 
 /** One example home, or null when the engine refuses or the checks fail. Never throws. */
 export function makeExample(e: ExampleBrief): ExampleHome | null {
   try {
-    const res = isMultiFloorBrief(e.brief)
-      ? generatePlansMultiFloor({ brief: e.brief, site: null })
-      : generatePlansV2({ brief: e.brief, site: null });
+    // BF-043: through the single entry, so an example never has a hard finding.
+    const res = generateHome(e.brief, null);
     if (!res.ok) return null;
-    const first = res.variants[0];
+    const first = res.options[0];
     if (!first) return null;
     const scene: PlanScene = { ...first.scene, name: e.name };
     if (exampleProblem(validatePlan(scene))) return null;
