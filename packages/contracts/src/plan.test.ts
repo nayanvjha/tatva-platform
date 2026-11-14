@@ -1210,8 +1210,8 @@ describe('BF-044 parking and attached baths (0.80.0)', () => {
         min_frontage_mm: 9_000,
       }).success,
     ).toBe(true);
-    expect(
-      PlanRelaxSuggestion.safeParse({ ...s, brief_patch: { parking_cars: 3 } }).success,
-    ).toBe(false);
+    expect(PlanRelaxSuggestion.safeParse({ ...s, brief_patch: { parking_cars: 3 } }).success).toBe(
+      false,
+    );
   });
 });
