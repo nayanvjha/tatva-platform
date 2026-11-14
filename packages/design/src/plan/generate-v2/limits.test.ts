@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { planFixtures } from '../benchmark/fixtures';
 import { WORST_BRIEF, worstSite } from '../fixtures/worst-brief';
-import { isHardFinding } from '../hard-checks';
+import { isHardSiteFinding } from '../hard-checks';
 import { allowedFootprint, openSpaceOf } from '../site-limits';
 import { validatePlan } from '../validate';
 import { generatePlansV2, TOO_LONG } from './index';
@@ -46,7 +46,7 @@ describe('generator v2 within the plot limits (BF-042)', () => {
     if (!res.ok) return;
     expect(res.variants.length).toBeGreaterThan(0);
     for (const v of res.variants) {
-      expect(validatePlan(v.scene).filter(isHardFinding)).toEqual([]);
+      expect(validatePlan(v.scene).filter(isHardSiteFinding)).toEqual([]);
       const o = openSpaceOf(v.scene)!;
       expect(o.footprint_mm2).toBeLessThanOrEqual(allowedFootprint(f.site!).allowed_mm2 + 1);
     }
