@@ -27,6 +27,7 @@ export function MessageList({
   disabled = false,
   scrollKey,
   renderQuestion,
+  renderCard,
 }: {
   turns: readonly PlanConversationTurn[];
   /** Words being read now (not yet a turn). */
@@ -40,6 +41,8 @@ export function MessageList({
   scrollKey?: string;
   /** BF-021: draws a requirement question (a question turn with a `slot`) as a question card. */
   renderQuestion?: (turn: PlanConversationTurn, index: number) => ReactNode;
+  /** BF-032: draws an understanding card live (the editable confirm card); undefined: as saved. */
+  renderCard?: (turn: PlanConversationTurn, index: number) => ReactNode;
 }) {
   const lastQuestion = turns.findLastIndex((t) => t.result?.kind === 'question');
   const logRef = useRef<HTMLDivElement>(null);
@@ -72,7 +75,9 @@ export function MessageList({
                 question={
                   renderQuestion && t.result?.kind === 'question' && t.result.slot
                     ? renderQuestion(t, i)
-                    : undefined
+                    : renderCard && t.result?.kind === 'requirements'
+                      ? renderCard(t, i)
+                      : undefined
                 }
                 onChoose={onChoose}
                 disabled={disabled}
@@ -115,6 +120,8 @@ function TatvaBody({
   if (!r) return <p className={styles.body}>{turn.text}</p>;
   switch (r.kind) {
     case 'requirements': {
+      // BF-032: the live, editable card when the conversation draws one.
+      if (question !== undefined) return <>{question}</>;
       // BF-021: the understanding card, kept in the turn's text as it was at that moment.
       const card = linesFromText(turn.text);
       if (card) return <UnderstandingCard lines={card} />;

@@ -4,10 +4,10 @@ import { defineConfig, devices } from '@playwright/test';
 // test server and adds the plan-perf and plan-behaviour projects. The default run is unchanged.
 const planStudio = process.env.PLAN_STUDIO_E2E === 'on';
 const PLAN_SPECS =
-  /plan-(perf|behaviour|a11y|touch|floors|generator-v2|boq|modes|home|conversation|requirements|durable-save)\.spec\.ts$/;
+  /plan-(perf|behaviour|a11y|touch|floors|generator-v2|boq|modes|home|conversation|requirements|durable-save|confirm)\.spec\.ts$/;
 // BF-011: PLAN_STUDIO_SIMPLE_E2E=on also turns the Simple mode switch on, for plan-modes,
-// plan-home (BF-012), plan-conversation (BF-020) and plan-requirements (BF-021) only, so the
-// other plan specs keep running with it off.
+// plan-home (BF-012), plan-conversation (BF-020), plan-requirements (BF-021) and plan-confirm
+// (BF-032) only, so the other plan specs keep running with it off.
 const planSimple = planStudio && process.env.PLAN_STUDIO_SIMPLE_E2E === 'on';
 
 /**
@@ -157,6 +157,17 @@ export default defineConfig({
             name: 'plan-durable-save-phone',
             testMatch: /plan-durable-save\.spec\.ts$/,
             use: { ...devices['Pixel 7'], viewport: { width: 390, height: 844 } },
+          },
+          // BF-032: confirm and correct (script 3), laptop and phone.
+          {
+            name: 'plan-confirm',
+            testMatch: /plan-confirm\.spec\.ts$/,
+            use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
+          },
+          {
+            name: 'plan-confirm-phone',
+            testMatch: /plan-confirm\.spec\.ts$/,
+            use: { ...devices['Pixel 7'] },
           },
           {
             name: 'plan-touch',

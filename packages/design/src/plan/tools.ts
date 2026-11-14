@@ -72,6 +72,8 @@ export const PLAN_TOOL_COMMANDS: Record<PlanToolName, readonly PlanCommand['type
   // BF-070 (D-BF-0702): the lock tools change locks, never the plan (`planToolStep`).
   add_lock: [],
   remove_lock: [],
+  // BF-032 (D-BF-0324): a requirement change, never a plan command (`applySetRequirement`).
+  set_requirement: [],
 };
 
 /** Commands no assistant tool may produce: they change trust, the site or the plan's basis. */
@@ -458,6 +460,12 @@ export function planToolCommands(
       case 'remove_lock':
         // BF-070 (D-BF-0702): a lock change is not a plan edit; `planToolStep` handles it.
         throw new Refusal('unsupported', 'keeping things is a lock change, not a plan edit');
+      case 'set_requirement':
+        // BF-032 (D-BF-0324): it changes the requirements only, through `applySetRequirement`.
+        throw new Refusal(
+          'unsupported',
+          'set_requirement changes the requirements, not the plan; use applySetRequirement',
+        );
       case 'set_north': {
         const { bearing_deg, source, quote } = call.args;
         if (!(bearing_deg >= 0 && bearing_deg < 360))

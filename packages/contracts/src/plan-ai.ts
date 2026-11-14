@@ -9,6 +9,7 @@ import {
   PlanPriority,
   PlanRuleBasis,
 } from './plan';
+import { PlanBriefField, PlanBriefQuote, RequirementPatch } from './plan-requirement-patch';
 import { RoomType } from './portfolio';
 import { z } from './zod';
 
@@ -67,23 +68,9 @@ export type PlanBriefDraftOutput = z.infer<typeof PlanBriefDraftOutput>;
 // ---------------------------------------------------------------------------------------------
 // DS-044 brief section (D-DS-230 to D-DS-233; proposals). DS-045 owns the edit section below.
 
-/** The brief fields a reader can fill, in the order the wizard shows them. */
-export const PlanBriefField = z.enum([
-  'home',
-  'plot',
-  'facing',
-  'bedrooms',
-  'bathrooms',
-  'kitchen',
-  'extras',
-  'priorities',
-  'vastu',
-  'budget',
-]);
-export type PlanBriefField = z.infer<typeof PlanBriefField>;
-
-/** A quote of the person's own words: a substring of what they typed, at most 120 characters. */
-export const PlanBriefQuote = z.string().trim().min(1).max(120);
+// BF-032: `PlanBriefField` and `PlanBriefQuote` live in the leaf `plan-requirement-patch.ts`
+// (no import cycle with `plan-requirements.ts`); they are imported above and exported here.
+export { PlanBriefField, PlanBriefQuote };
 
 const quoted = <T extends z.ZodType>(value: T) =>
   z.object({ value: value.nullable(), quote: PlanBriefQuote.nullable() }).strict();
@@ -241,6 +228,11 @@ export const PlanToolName = z.enum([
   'add_lock',
   /** BF-070: stop keeping something; always a proposal that needs Apply (D-BF-0702). */
   'remove_lock',
+  /**
+   * BF-032 (0.79.0): change the home's requirements, never the plan (D-BF-0324). The engine
+   * applies it with `applySetRequirement`; the plan tool mapper refuses it.
+   */
+  'set_requirement',
 ]);
 export type PlanToolName = z.infer<typeof PlanToolName>;
 
@@ -371,6 +363,14 @@ export const PlanToolCall = z.discriminatedUnion('name', [
   }),
   /** BF-070: stop keeping something. Always shown as a proposal ("Stop keeping ...?"). */
   tool('remove_lock', { lock_id: PlanId }),
+  /**
+   * BF-032 (D-BF-0324): a change to `HomeRequirements` (a `RequirementPatch`, BF-030), as the
+   * person's edit on the understanding card makes it. No geometry: it changes the requirements
+   * only, through `applySetRequirement`. The plot in a patch is the person's own size; a model is
+   * not offered this tool (it is left out of the stored `p2` schema, and the gateway refuses any
+   * `_mm` key in model output), so AI never sets a size through it.
+   */
+  tool('set_requirement', { patch: RequirementPatch }),
 ]);
 export type PlanToolCall = z.infer<typeof PlanToolCall>;
 
@@ -660,7 +660,13 @@ export const PLAN_EDIT_STEP_JSON_SCHEMA = z.toJSONSchema(PlanEditStepOutput);
  * accepted by `PlanToolCall` but are offered to a model only by a later prompt row (neither prompt
  * adds a seed), so this schema leaves them out.
  */
-const PLAN_EDIT_P2_LEFT_OUT: readonly PlanToolName[] = ['set_north', 'add_lock', 'remove_lock'];
+const PLAN_EDIT_P2_LEFT_OUT: readonly PlanToolName[] = [
+  'set_north',
+  'add_lock',
+  'remove_lock',
+  // BF-032: requirement edits come from the person's own card edits, not from a model.
+  'set_requirement',
+];
 const PlanEditStepP2 = PlanEditStep.extend({
   tool_calls: z
     .array(

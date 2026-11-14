@@ -1,5 +1,5 @@
 import { HomeRequirements, RequirementField, type RequirementSource } from '@tatva/contracts';
-import { type PlannedQuestion, planQuestions } from '@tatva/design';
+import { applySetRequirement, type PlannedQuestion, planQuestions } from '@tatva/design';
 import { z } from 'zod';
 
 /**
@@ -159,4 +159,69 @@ export function applyNotSure(req: HomeRequirements, field: RequirementField): Ho
   if (field === 'bedrooms')
     return withDefaults(assume(req, 'bedrooms', { bedrooms: NOT_SURE_BEDROOMS }));
   return req;
+}
+
+/** What one card edit leaves behind (BF-032). */
+export interface EditOutcome {
+  requirements: HomeRequirements;
+  flow: RequirementFlowDraft;
+  /** Fields the engine would not change; when not empty, nothing was saved. */
+  dropped: RequirementField[];
+  /** True when the edit made the facing question relevant and the cap still allows it. */
+  askFacing: boolean;
+}
+
+/**
+ * BF-032 (D-BF-0321, D-BF-0322, REVIEW): one line edited on the understanding card. The
+ * `set_requirement` call is applied with `applySetRequirement` (the person's own value, "You
+ * said"). Every field it changes joins `asked`, so `planQuestions` never asks it again, and leaves
+ * `notSure` and `pending`. An edit asks nothing new, with one exception: Vastu set to follow or
+ * where practical while the front direction is not known makes the facing question relevant; it is
+ * asked once, through `nextStep`, only when the four-question cap allows. Otherwise the facing
+ * line stays "Not known yet". When the engine drops any field, nothing is saved. Pure.
+ */
+export function applyEdit(
+  requirements: HomeRequirements,
+  flow: RequirementFlowDraft,
+  call: unknown,
+): EditOutcome {
+  const r = applySetRequirement(requirements, call);
+  const named = new Set<RequirementField>(
+    (
+      ((call as { args?: { patch?: { quotes?: { field?: unknown }[] } } })?.args?.patch?.quotes ??
+        []) as { field?: unknown }[]
+    )
+      .map((q) => q.field)
+      .filter((f): f is RequirementField => RequirementField.safeParse(f).success)
+      .map((f) => (f === 'vastu' ? 'vastu_mode' : f)),
+  );
+  if (!r.valid || r.dropped.length > 0)
+    return {
+      requirements,
+      flow,
+      dropped: r.dropped.length ? r.dropped : [...named],
+      askFacing: false,
+    };
+  const req = withDefaults(r.requirements);
+  const touched = [...named];
+  const next: RequirementFlowDraft = {
+    ...flow,
+    asked: [...flow.asked, ...touched.filter((f) => !flow.asked.includes(f))].slice(-40),
+    notSure: flow.notSure.filter((f) => !named.has(f)),
+    pending: mergePending(
+      flow.pending.filter((f) => !named.has(f)),
+      [],
+      req,
+    ),
+  };
+  let askFacing = false;
+  if (
+    named.has('vastu_mode') &&
+    (req.vastu_mode === 'follow' || req.vastu_mode === 'practical') &&
+    req.facing === null
+  ) {
+    const step = nextStep(flowState(req, { ...next, open: null }));
+    askFacing = step.kind === 'question' && step.question.field === 'facing';
+  }
+  return { requirements: req, flow: next, dropped: [], askFacing };
 }

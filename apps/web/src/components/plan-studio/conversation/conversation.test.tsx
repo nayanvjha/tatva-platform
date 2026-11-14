@@ -247,12 +247,15 @@ describe('errors and cancel (BF-020 section 14)', () => {
         onConfirm={onConfirm}
         confirmGenerates
         flow={{ ...emptyFlow(), confirmed: true, readySaid: true }}
+        // BF-032: "Looks right, make my designs" needs a plot.
+        requirements={{ ...startRequirements(), plot: { width_mm: 9_144, depth_mm: 12_192 } }}
       />,
     );
     click(C['understanding.go']);
     await flush();
-    expect(host.textContent).toContain(C['generate.error']);
-    expect(tatvaMessages()).toHaveLength(1);
+    // BF-032: the failure is said as a Tatva message too, and Try again stays.
+    expect(host.textContent).toContain(C['generate.failed']);
+    expect(tatvaMessages()).toHaveLength(2);
     click(C['common.retry']);
     await flush();
     expect(onConfirm).toHaveBeenCalledTimes(2);

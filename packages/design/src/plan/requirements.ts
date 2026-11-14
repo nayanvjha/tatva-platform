@@ -4,6 +4,7 @@ import {
   PlanBrief,
   type PlanBriefField,
   type PlanHomeLayout,
+  PlanToolCall,
   REQUIREMENT_VALUE_KEYS,
   type RequirementField,
   type RequirementPatch,
@@ -335,4 +336,43 @@ export function applyRequirementPatch(
     else dropped.push(field);
   }
   return { requirements: current, dropped };
+}
+
+export interface ApplySetRequirementResult extends ApplyRequirementPatchResult {
+  /** False when the call is not a valid `set_requirement` call (requirements unchanged). */
+  valid: boolean;
+}
+
+/**
+ * BF-032 (D-BF-0324, REVIEW): the `set_requirement` command, the one way the understanding card's
+ * edits (and a later `commands` result carrying `set_requirement`, BF-072) change the
+ * requirements. The call is checked against the contract (`PlanToolCall`); its patch is applied
+ * with `applyRequirementPatch(req, patch, 'said')`, so every edited field becomes "You said" with
+ * the edited label as its quote (D-BF-0321). A field whose value would break `HomeRequirements`
+ * is left unchanged and listed in `dropped`. An invalid call changes nothing and lists the fields
+ * it named. It never touches a plan. Pure; never throws.
+ */
+export function applySetRequirement(
+  req: HomeRequirements,
+  call: unknown,
+): ApplySetRequirementResult {
+  const parsed = PlanToolCall.safeParse(call);
+  if (!parsed.success || parsed.data.name !== 'set_requirement') {
+    const patch = (call as { args?: { patch?: unknown } } | null)?.args?.patch;
+    const named =
+      patch && typeof patch === 'object'
+        ? [
+            ...new Set(
+              Object.keys(patch)
+                .filter((k): k is RequirementValueKey =>
+                  (REQUIREMENT_VALUE_KEYS as string[]).includes(k),
+                )
+                .map((k) => FIELD_OF_VALUE[k]),
+            ),
+          ]
+        : [];
+    return { requirements: req, dropped: named, valid: false };
+  }
+  const r = applyRequirementPatch(req, parsed.data.args.patch, 'said');
+  return { ...r, valid: true };
 }

@@ -44,8 +44,9 @@ import {
   PARKING_SIZE_NOTE,
   pointAt,
   parkingSizeWords,
+  type GenerateHomeResult,
 } from '@tatva/design';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { FloorRooms, floorsProblem, FloorsStep, withFloorSummary } from './FloorsStep';
 import { HONESTY_LABELS } from './honesty';
 import { DescribeStep } from './DescribeStep';
@@ -324,11 +325,30 @@ interface Generated {
   findings: PlanFinding[];
 }
 
+/** BF-032: one engine stage in the words the Layouts step lists ("Placing rooms (layout A)"). */
+export function stageText(
+  s: GenerationStageV2 | GenerationStageMF,
+  v: string | null,
+  l?: string | null,
+): string {
+  const floor = l ? LEVEL_NAMES[Number(l.slice(1)) - 1]?.toLowerCase() : null;
+  return `${STAGE_LABEL[s]}${v ? ` (layout ${v}${floor ? `, ${floor}` : ''})` : ''}`;
+}
+
+/** BF-032: layouts already made from the conversation (`startDesigns`), so they are not made twice. */
+export interface WizardLayouts {
+  home: Extract<GenerateHomeResult, { ok: true }>;
+  stages: string[];
+}
+
 export function BriefWizard({
   onDone,
   onCancel,
   defaultEngine = 'v1',
   initialText,
+  initialBrief,
+  startAt,
+  initialLayouts,
 }: {
   onDone: (scene: PlanScene) => void;
   onCancel: () => void;
@@ -336,29 +356,49 @@ export function BriefWizard({
   defaultEngine?: 'v1' | 'v2';
   /** BF-012 (D-BF-0120): the home screen's words, the Describe step's starting text. */
   initialText?: string;
+  /**
+   * BF-032 (D-BF-0320): the brief from the conversation's requirements. With `startAt:
+   * 'Layouts'` the wizard opens at its Layouts step with this brief; absent, nothing changes.
+   */
+  initialBrief?: PlanBrief;
+  startAt?: 'Layouts';
+  /** BF-032: the layouts already made for `initialBrief`; without them the step makes them. */
+  initialLayouts?: WizardLayouts;
 }) {
-  const [step, setStep] = useState(0);
-  const [brief, setBrief] = useState<PlanBrief>(DEFAULT_BRIEF);
+  const opening = startAt === 'Layouts' && initialBrief ? initialBrief : null;
+  const [step, setStep] = useState(() =>
+    opening ? (isPlottedHome(opening.home) ? STEPS_HOUSE : STEPS_FLAT).length : 0,
+  );
+  const [brief, setBrief] = useState<PlanBrief>(opening ?? DEFAULT_BRIEF);
   const [unit, setUnit] = useState<'m' | 'ft'>('ft');
-  const [w, setW] = useState('30');
-  const [d, setD] = useState('40');
-  const [stages, setStages] = useState<string[]>([]);
-  const [result, setResult] = useState<Generated[] | null>(null);
+  const [w, setW] = useState(() =>
+    opening ? String(Math.round((opening.plot_width_mm / 304.8) * 10) / 10) : '30',
+  );
+  const [d, setD] = useState(() =>
+    opening ? String(Math.round((opening.plot_depth_mm / 304.8) * 10) / 10) : '40',
+  );
+  const seeded = opening && initialLayouts ? initialLayouts : null;
+  const [stages, setStages] = useState<string[]>(seeded?.stages ?? []);
+  const [result, setResult] = useState<Generated[] | null>(
+    seeded
+      ? seeded.home.options.map((o) => ({ variant: o.variant, findings: o.soft_findings }))
+      : null,
+  );
   const [refused, setRefused] = useState<{
     reason: string;
     suggestion: string;
     cannot_fit?: CannotFit;
   } | null>(null);
-  const [pick, setPick] = useState<string | null>(null);
+  const [pick, setPick] = useState<string | null>(() => result?.[0]?.variant.key ?? null);
   const [sizeError, setSizeError] = useState<string | null>(null);
   // DS-018: the plot setup (optional), and whether its screen is showing.
   const [site, setSite] = useState<SiteSetupResult | null>(null);
   const [siteOpen, setSiteOpen] = useState(false);
   // DS-019: which layout engine runs, and why some layouts are missing.
   const [engine, setEngine] = useState<'v1' | 'v2'>(defaultEngine);
-  const [problems, setProblems] = useState<string[]>([]);
+  const [problems, setProblems] = useState<string[]>(seeded?.home.problems ?? []);
   // BF-043: whether the engine removed layouts with a hard finding (said in words, never a count).
-  const [checkedMore, setCheckedMore] = useState(false);
+  const [checkedMore, setCheckedMore] = useState(() => (seeded?.home.removed.count ?? 0) > 0);
 
   const set = (p: Partial<PlanBrief>) => setBrief((b) => ({ ...b, ...p }));
   // DS-021: steps by name (a flat has no Floors step).
@@ -413,8 +453,7 @@ export function BriefWizard({
       v: string | null,
       l?: string | null,
     ) => {
-      const floor = l ? LEVEL_NAMES[Number(l.slice(1)) - 1]?.toLowerCase() : null;
-      seen.push(`${STAGE_LABEL[s]}${v ? ` (layout ${v}${floor ? `, ${floor}` : ''})` : ''}`);
+      seen.push(stageText(s, v, l));
     };
     // BF-043: every layout comes through `generateHome`, which routes two or three floors to the
     // multi-floor path and one floor to the engine chosen here, removes any layout with a hard
@@ -445,6 +484,15 @@ export function BriefWizard({
     setResult(list);
     setPick(list[0]?.variant.key ?? null);
   };
+
+  // BF-032: opened at Layouts with a brief and no layouts yet: make them once, as Review does.
+  const madeOnOpen = useRef(false);
+  useEffect(() => {
+    if (madeOnOpen.current || !opening || seeded) return;
+    madeOnOpen.current = true;
+    generate();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const onSite = site ? checkBriefOnSite(brief, site.site) : null;
   const floorIssue = multi ? floorsProblem(brief) : null;
