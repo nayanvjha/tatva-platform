@@ -368,6 +368,41 @@ Tests: `PS/honesty.test.ts`, `PS/conversation/turn-machine.test.ts`, `PS/convers
 - **Words**: every Vastu string passes `vastuWordingOk`, which now also bans "100%", "compliant", "guaranteed", "dosh" and "bad luck" (multi-word entries and "%" handled). `VASTU_NO_DIRECTION_TEXT` is the one no-direction string for BF-191 to BF-194.
 - **Tool**: `set_north` (bearing, `user` or `drawing`, quote) is in the closed tool list; the quote must name north and state the degrees or the side of the drawing. A site-verified north stays a trust field. The rule-based reader reads "north is 30 degrees" and "north is to the left of the drawing".
 
+## 2.7s generateHome: one entry point with a self-check (BF-043)
+
+Every layout Tatva offers comes through `packages/design/src/plan/generate-home.ts` `generateHome(input, site?, options)` (D-BF-0430). It takes a `PlanBrief` or `HomeRequirements` (BF-030; a missing plot returns `needs`), routes two or three floors to the multi-floor path and one floor to generator v2 (v1 only when Advanced asks for it), passes the hard check hook into the search, checks every returned option again (`validatePlan` plus `engineFindings`; a hard finding there throws in tests and is dropped and logged without the brief in production), stamps `scene.origin.generator = { engine, version }` (`PLAN_GENERATOR_VERSION` 2.1.0) and returns up to three `HomeOption`s with `soft_findings` and `removed { count, by_rule }`, or a `CannotFit`. Callers: the BriefWizard, the API's `plans.service.ts` `generate()` (with `GENERATE_TIME_LIMIT_MS` as `overTime`; the response fills `cannot_fit`), the example homes, and BF-032's `startDesigns`.
+
+**The hard class (`plan/hard-checks.ts`, `HARD_RULE_IDS`, `isHardFinding`).** A candidate with any of these is removed inside the search (`isHard` hook on v2 `finish`, multi-floor `finishFloor` and the whole-home check; `KEEP_HARD` = 24 tries per strategy) and never shown:
+
+| Hard finding | Rule ids | Cause when every candidate is removed |
+|---|---|---|
+| Any error (walls not closed, overlaps, openings, `PL-STAIR-06`) | severity `error` | `too_narrow` (`stair_no_space` for a stair rule) |
+| A room no door path reaches, an upper floor no stair reaches | `PL-GEO-04` | `too_narrow` |
+| A plot limit broken | `PL-SITE-01` to `PL-SITE-04` as warnings | `rule_cap` |
+| A room under its regulation minimum (HBC 2017) | `RM-01`, `RM-02`, `RM-04`, basis `regulation` | `too_small` |
+| Walls on two or more levels and no stair (engine only) | `PL-GEN-STAIR` | `stair_no_space` |
+| A missed `must` adjacency (engine only, counted) | `PL-GEN-ADJ` | `too_narrow` |
+
+With the hook the search sizes each regulated room's least width plus `NET_ALLOWANCE_MM` (230 mm, one outer wall) and drops a layout early when a room cannot reach its minimum inside the walls (`generate-v2/net-minimums.ts`, D-BF-0431). Without the hook output is byte-identical.
+
+**The cause table (`REFUSAL_TABLE`, D-BF-0433, D-BF-0434).** Every refusal has a cause and calculated numbers:
+
+| Refusal | Cause | Numbers |
+|---|---|---|
+| Buildable area narrower than the widest room, or than a room and a passage | `too_narrow` | `width_mm`, `depth_mm`, `min_width_mm` |
+| Outer size under 6 m; rooms over the outer size; setbacks leave no area | `too_small` | `width_mm`, `depth_mm`, `min_side_mm`; `need_mm2`, `available_mm2`; `plot_mm2` |
+| Rooms over the allowed footprint (BF-042) | `too_small` or `rule_cap` | `need_mm2`, `allowed_mm2`, `plot_mm2`, `envelope_mm2`, limits |
+| Floors or height over the plot's rule; FAR over the floors | `rule_cap` | `floors`, `max_floors`; `height_mm`, `max_height_mm`; `need_total_mm2`, `allowed_total_mm2` |
+| `makeFrame`: too small or too narrow for outer walls | `too_narrow` | buildable sides, `min_width_mm` |
+| Two or three floors off a rectangle; v1 off a rectangle | `shape_unsupported` | `corners` |
+| No stair meets the checks; no room for the stair hall | `stair_no_space` | `floor_to_floor_mm`; `hall_mm2`, `need_mm2`, `floor_area_mm2` |
+| A floor too small for its rooms | `too_small` | `need_mm2`, `floor_area_mm2` |
+| Every candidate removed by hard checks | most common removal | `candidates_removed`, `removed_<cause>`, `need_mm2`, `available_mm2`, sides, `frame_depth_mm`, `min_depth_mm` |
+| Time limit | `too_long` | none |
+| Unexpected exception or unmapped refusal | `engine_error` | none |
+
+Relax suggestions reuse BF-042's builder and are kept only when the relaxed input passes the area and width prechecks (D-BF-0435). The regression report (`plan-regression.md`) lists options before and after room minimums became hard: 182 options (153 with a hard finding) before, 131 (0) after; cases with a valid option 23 before, 59 after (D-BF-0437).
+
 ## 2.8 Switches
 
 | Switch | Where | Default |

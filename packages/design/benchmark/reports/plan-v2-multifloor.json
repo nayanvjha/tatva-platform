@@ -32,7 +32,7 @@
       "scores": [87, 86, 79],
       "distinct_cores": true,
       "problems": [],
-      "runtime_ms": 436.3,
+      "runtime_ms": 225.4,
       "output_hash": "cd7cd4a7",
       "deterministic": true
     },
@@ -64,7 +64,7 @@
       "scores": [81, 69, 64],
       "distinct_cores": true,
       "problems": [],
-      "runtime_ms": 520.6,
+      "runtime_ms": 275.5,
       "output_hash": "54e58e0e",
       "deterministic": true
     },
@@ -96,7 +96,7 @@
       "scores": [64, 64, 61],
       "distinct_cores": true,
       "problems": [],
-      "runtime_ms": 262.8,
+      "runtime_ms": 141.2,
       "output_hash": "5098aa03",
       "deterministic": true
     },
@@ -128,7 +128,7 @@
       "scores": [76, 73, 73],
       "distinct_cores": true,
       "problems": [],
-      "runtime_ms": 267.5,
+      "runtime_ms": 239.7,
       "output_hash": "36420851",
       "deterministic": true
     },
@@ -160,7 +160,7 @@
       "scores": [74, 80, 78],
       "distinct_cores": true,
       "problems": [],
-      "runtime_ms": 189.5,
+      "runtime_ms": 173.6,
       "output_hash": "1c64b119",
       "deterministic": true
     },
@@ -192,7 +192,7 @@
       "scores": [68, 75, 72],
       "distinct_cores": true,
       "problems": [],
-      "runtime_ms": 197.1,
+      "runtime_ms": 142,
       "output_hash": "d4d60889",
       "deterministic": true
     },
@@ -224,7 +224,7 @@
       "scores": [66, 69, 66],
       "distinct_cores": true,
       "problems": ["Elders at home: one bedroom moved from the first floor to the ground floor."],
-      "runtime_ms": 123.5,
+      "runtime_ms": 144.4,
       "output_hash": "e55b574b",
       "deterministic": true
     },
@@ -256,7 +256,7 @@
       "scores": [66, 73, 65],
       "distinct_cores": true,
       "problems": [],
-      "runtime_ms": 117.6,
+      "runtime_ms": 163.3,
       "output_hash": "cac67586",
       "deterministic": true
     },
@@ -288,7 +288,7 @@
       "scores": [63, 73, 63],
       "distinct_cores": true,
       "problems": [],
-      "runtime_ms": 197.9,
+      "runtime_ms": 224.5,
       "output_hash": "57ca73eb",
       "deterministic": true
     },
@@ -320,7 +320,7 @@
       "scores": [89, 81, 81],
       "distinct_cores": true,
       "problems": [],
-      "runtime_ms": 186.3,
+      "runtime_ms": 197.1,
       "output_hash": "a9960a35",
       "deterministic": true
     },
@@ -352,7 +352,7 @@
       "scores": [88, 81, 82],
       "distinct_cores": true,
       "problems": [],
-      "runtime_ms": 147.7,
+      "runtime_ms": 142.3,
       "output_hash": "9e28bfe2",
       "deterministic": true
     },
@@ -384,7 +384,7 @@
       "scores": [63, 60, 76],
       "distinct_cores": true,
       "problems": [],
-      "runtime_ms": 149.7,
+      "runtime_ms": 116.3,
       "output_hash": "51a59fa2",
       "deterministic": true
     },
@@ -416,7 +416,7 @@
       "scores": [88, 84, 83],
       "distinct_cores": true,
       "problems": [],
-      "runtime_ms": 161.7,
+      "runtime_ms": 144.5,
       "output_hash": "9c2d6f7d",
       "deterministic": true
     },
@@ -453,7 +453,7 @@
       "scores": [86, 88, 81],
       "distinct_cores": true,
       "problems": [],
-      "runtime_ms": 141.9,
+      "runtime_ms": 142.4,
       "output_hash": "a764758f",
       "deterministic": true
     },
@@ -490,7 +490,7 @@
       "scores": [76, 75, 72],
       "distinct_cores": true,
       "problems": [],
-      "runtime_ms": 142.8,
+      "runtime_ms": 156.7,
       "output_hash": "4af6d844",
       "deterministic": true
     },
@@ -628,7 +628,7 @@
       "scores": [],
       "distinct_cores": null,
       "problems": [],
-      "runtime_ms": 0.8,
+      "runtime_ms": 0.9,
       "output_hash": "12d22a22",
       "deterministic": true
     },
@@ -660,7 +660,7 @@
       "scores": [65, 64, 58],
       "distinct_cores": true,
       "problems": [],
-      "runtime_ms": 326.9,
+      "runtime_ms": 374.9,
       "output_hash": "34fa7e61",
       "deterministic": true
     }
@@ -685,9 +685,9 @@
     "site_ambiguous": 0,
     "refusals_as_expected_share": 1,
     "determinism_share": 1,
-    "runtime_median_ms": 149.7,
-    "runtime_p95_ms": 436.3,
-    "runtime_g2_max_ms": 326.9
+    "runtime_median_ms": 144.4,
+    "runtime_p95_ms": 275.5,
+    "runtime_g2_max_ms": 374.9
   },
   "targets": [
     {
@@ -749,7 +749,7 @@
     {
       "name": "Runtime of the slowest G+2 brief (Node, machine-specific)",
       "target": "under the 5,000 ms API limit",
-      "value": "326.9 ms",
+      "value": "374.9 ms",
       "met": true,
       "hard": false
     }
