@@ -46,7 +46,12 @@ const noSidewaysScroll = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
 
 /** A plan from the brief wizard's defaults (the rule-based generator, as PS-1 ships it). */
-async function openGeneratedPlan(page: Page) {
+// BF-046: Simple mode's review and layouts steps show no engine choice; screenshots for its record.
+const BF046_SHOTS =
+  process.env.PLAN_BF046_OUT ??
+  '../../../TATVA-DOCS/32-AI-DESIGN-STUDIO/BEGINNER-FIRST-TRANSFORMATION/records/BF-046';
+
+async function openGeneratedPlan(page: Page, bf046Tag?: string) {
   await page.goto(`${BASE}/studio/plan`, { waitUntil: 'load' });
   // BF-012: the Simple home keeps the PS-1 starts under "Other ways to start".
   await page.getByRole('button', { name: 'Other ways to start' }).click();
@@ -62,7 +67,16 @@ async function openGeneratedPlan(page: Page) {
   const generate = page.getByRole('button', { name: /^Generate (\d+ )?layouts$/ });
   for (let i = 0; i < 6 && !(await generate.isVisible()); i++)
     await page.getByRole('button', { name: 'Next', exact: true }).click();
+  await expect(page.getByRole('checkbox', { name: /layout engine/ })).toHaveCount(0);
+  await expect(page.getByText(/layout engine/)).toHaveCount(0);
+  if (bf046Tag) {
+    mkdirSync(BF046_SHOTS, { recursive: true });
+    if (bf046Tag === '375') await page.setViewportSize({ width: 375, height: 812 });
+    await page.screenshot({ path: `${BF046_SHOTS}/simple-review-${bf046Tag}.png` });
+  }
   await page.getByRole('button', { name: /^Generate (\d+ )?layouts$/ }).click();
+  await expect(page.getByText(/layout engine/)).toHaveCount(0);
+  if (bf046Tag) await page.screenshot({ path: `${BF046_SHOTS}/simple-layouts-${bf046Tag}.png` });
   await page.getByRole('button', { name: 'Open this layout' }).first().click();
   await expect(page.locator('svg[role="application"]')).toBeVisible();
 }
@@ -104,7 +118,7 @@ test.describe('Simple and Advanced modes (BF-011)', () => {
     mkdirSync(SHOTS, { recursive: true });
     const phone = info.project.name.endsWith('phone');
     const tag = phone ? 'pixel7' : '1440';
-    await openGeneratedPlan(page);
+    await openGeneratedPlan(page, phone ? '375' : '1440');
 
     // Simple (the default).
     await expectSimple(page);
