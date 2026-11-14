@@ -1,6 +1,17 @@
-import type { AssistantNumber, PlanFinding, PlanScene, PlanSide, RoomType } from '@tatva/contracts';
+import type {
+  AssistantNumber,
+  DesignContextRoom,
+  DesignPlanSummary,
+  PlanDisplayUnits,
+  PlanFinding,
+  PlanScene,
+  PlanSide,
+  RoomType,
+} from '@tatva/contracts';
 import { analysePlan, type PlanAnalysis } from './analyse';
 import { numbersIn } from './brief-draft';
+import { areaText, roomSize, type SimpleUnits } from './display-units';
+import { roomZone } from './refs';
 import { edgeSide, outsideEdges } from './language';
 import { validatePlan } from './validate';
 
@@ -156,4 +167,60 @@ export function planSummaryNumbers(s: PlanSummaryForModel): AssistantNumber[] {
     { value: s.wall_height_mm, unit: 'mm', source: 'wall height' },
     { value: s.rooms.length, unit: 'nos', source: 'rooms' },
   ];
+}
+
+/**
+ * BF-070 (D-BF-0705, D-BF-0706; REVIEW): the plan in short for the design context (spec `07`
+ * section 3), built on `planSummaryForModel` floor by floor. Each room: id, floor, type, name
+ * (capped at `PLAN_SUMMARY_NAME_MAX`, phone numbers and emails are removed by the caller), size as
+ * width by depth in the person's units ("12 ft x 14 ft 6 in", or metres), area ("174 sq ft"), the
+ * compass zone and the rooms it shares a wall with. Never a coordinate, a node or a wall position:
+ * sizes are text in the person's units, never millimetres.
+ *
+ * The zone comes from `scene.facing` only (`roomZone`, `compassZone`); with no facing it is
+ * `unknown`. `north` is accepted for the later switch to BF-191's true-north zones and is NOT used
+ * here (D-BF-0705): the zone is never worked out from a bearing in this prompt.
+ */
+export function summarisePlan(
+  scene: PlanScene,
+  units: PlanDisplayUnits | SimpleUnits,
+  north: PlanScene['north'] = scene.north,
+): DesignPlanSummary {
+  void north; // Not used for zones until BF-191's true north is adopted (D-BF-0705).
+  const u: SimpleUnits = units === 'metric' ? 'metric' : 'imperial';
+  const rooms: DesignContextRoom[] = [];
+  for (const level of scene.levels) {
+    const here = scene.rooms.filter((r) => r.level_id === level.id);
+    if (!here.length) continue;
+    const an = analysePlan(scene, level.id);
+    const base = planSummaryForModel(scene, [], [], an);
+    for (const room of here) {
+      const b = base.rooms.find((r) => r.id === room.id);
+      const g = an.rooms.find((r) => r.room.id === room.id);
+      const poly = g?.polygon && g.polygon.length >= 3 ? g.polygon : null;
+      let size: string | null = null;
+      if (poly) {
+        const xs = poly.map((p) => p.x);
+        const ys = poly.map((p) => p.y);
+        size = roomSize(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys), u);
+      }
+      rooms.push({
+        id: room.id,
+        level_id: level.id,
+        type: room.type,
+        name: b?.name ?? cap(room.name, PLAN_SUMMARY_NAME_MAX),
+        size,
+        area: poly && g ? areaText(g.area_mm2, u) : null,
+        zone: roomZone(scene, room.id, an),
+        neighbours: b?.neighbours ?? [],
+        outer_sides: b?.outer_sides ?? [],
+      });
+    }
+  }
+  return {
+    facing: scene.facing ?? 'unknown',
+    levels: scene.levels.map((l) => ({ id: l.id, name: cap(l.name, PLAN_SUMMARY_NAME_MAX) })),
+    rooms,
+    truncated: false,
+  };
 }

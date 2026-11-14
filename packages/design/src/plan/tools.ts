@@ -69,6 +69,9 @@ export const PLAN_TOOL_COMMANDS: Record<PlanToolName, readonly PlanCommand['type
   set_finish: ['set_style'],
   set_facing: ['set_facing'],
   set_north: ['set_north'],
+  // BF-070 (D-BF-0702): the lock tools change locks, never the plan (`planToolStep`).
+  add_lock: [],
+  remove_lock: [],
 };
 
 /** Commands no assistant tool may produce: they change trust, the site or the plan's basis. */
@@ -451,6 +454,10 @@ export function planToolCommands(
           `The entrance side faces ${call.args.facing}.`,
         );
       }
+      case 'add_lock':
+      case 'remove_lock':
+        // BF-070 (D-BF-0702): a lock change is not a plan edit; `planToolStep` handles it.
+        throw new Refusal('unsupported', 'keeping things is a lock change, not a plan edit');
       case 'set_north': {
         const { bearing_deg, source, quote } = call.args;
         if (!(bearing_deg >= 0 && bearing_deg < 360))

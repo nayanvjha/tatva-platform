@@ -166,7 +166,12 @@ const COORD = /^(?:x|y|z|[a-z_]*_mm|rotation(?:_deg)?|position|coordinates?)$/;
 
 describe('plan assistant tools (DS-045)', () => {
   it('covers every tool once, and each maps only to its listed existing command types', () => {
-    expect(SAMPLES.map((s) => s.call.name).sort()).toEqual([...PlanToolName.options].sort());
+    // BF-070: the lock tools make lock changes, not plan commands (`tool-step.test.ts`).
+    const LOCK_TOOLS = ['add_lock', 'remove_lock'];
+    expect(SAMPLES.map((s) => s.call.name).sort()).toEqual(
+      PlanToolName.options.filter((n) => !LOCK_TOOLS.includes(n)).sort(),
+    );
+    for (const name of LOCK_TOOLS) expect(PLAN_TOOL_COMMANDS[name as PlanToolName]).toEqual([]);
     for (const { call, said } of SAMPLES) {
       const r = planToolCommands(call, apt2, said);
       expect(r.ok, call.name).toBe(true);
