@@ -153,15 +153,36 @@ describe('plan regression set: shape', () => {
 
   it('names a fixing prompt and a recorded failure for every known gap', () => {
     for (const c of cases.filter((x) => x.known_gap)) {
-      expect(['BF-044', 'BF-192']).toContain(c.known_gap!.fixed_by);
+      expect(['BF-192']).toContain(c.known_gap!.fixed_by);
       expect(c.known_gap!.note.length).toBeGreaterThan(10);
     }
-    // BF-042 and BF-043 cleared their gaps: no case waits on them any more.
-    for (const done of ['BF-042', 'BF-043'])
+    // BF-042, BF-043 and BF-044 cleared their gaps: no case waits on them any more.
+    for (const done of ['BF-042', 'BF-043', 'BF-044'])
       expect(cases.filter((x) => (x.known_gap?.fixed_by as string) === done)).toEqual([]);
-    // Parking waits on BF-044.
     for (const c of cases.filter((x) => x.tags.includes('parking')))
-      expect(c.known_gap?.fixed_by).toBe('BF-044');
+      expect(c.known_gap).toBeUndefined();
+  });
+
+  it('BF-044: parking, elders and attached-bath cases are in the set', () => {
+    for (const cars of [1, 2])
+      for (const id of [
+        '30x40-north',
+        '30x50-north',
+        '30x50-east',
+        '30x50-south',
+        '30x50-west',
+        '40x60-north',
+      ])
+        expect(
+          cases.some((c) => c.id === `parking-${cars}car-${id}` && c.brief.parking_cars === cars),
+        ).toBe(true);
+    expect(cases.some((c) => c.tags.includes('elders') && c.inputs.floors === 1)).toBe(true);
+    expect(cases.some((c) => c.tags.includes('elders') && c.inputs.floors === 2)).toBe(true);
+    for (const n of [0, 1, 2, 3])
+      expect(cases.find((c) => c.id === `attached-3bhk-${n}`)?.brief.attached_baths).toBe(n);
+    const narrow = cases.find((c) => c.id === 'impossible-parking-15ft')!;
+    expect(narrow.expect).toEqual({ kind: 'cannot_fit', cause: 'too_narrow' });
+    expect(narrow.brief.parking_cars).toBe(1);
   });
 });
 
