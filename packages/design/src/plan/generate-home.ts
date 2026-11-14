@@ -77,8 +77,9 @@ import { validatePlan } from './validate';
  */
 
 /** The generator version written on every option (D-BF-0432). Bump it when output changes
- * (BF-044: 2.2.0, the car porch and the elders' bedroom). */
-export const PLAN_GENERATOR_VERSION = '2.2.0';
+ * (BF-044: 2.2.0, the car porch and the elders' bedroom; BF-045: 2.2.1, the 600 by 500 mm
+ * ventilator). */
+export const PLAN_GENERATOR_VERSION = '2.2.1';
 
 export type GeneratorEngine = 'v1' | 'v2' | 'v2-mf';
 

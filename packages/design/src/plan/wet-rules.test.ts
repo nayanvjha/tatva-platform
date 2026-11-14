@@ -91,7 +91,7 @@ describe('DS-052 rule catalogue', () => {
   it('keeps the counts of sourced figures and assumptions as the research document says', () => {
     const f = wetAreaFigures();
     const assumed = f.filter((x) => x.basis.source_id === TATVA_ASSUMPTION).length;
-    expect({ sourced: f.length - assumed, assumed }).toEqual({ sourced: 9, assumed: 13 });
+    expect({ sourced: f.length - assumed, assumed }).toEqual({ sourced: 11, assumed: 13 }); // BF-045 adds two HBC 7.4(1) figures
   });
 });
 

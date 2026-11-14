@@ -12,7 +12,7 @@ import type { FigureBasis } from './sources';
 
 export interface WetFigure {
   value: number;
-  unit: 'mm' | 'share';
+  unit: 'mm' | 'mm2' | 'share';
   basis: FigureBasis;
 }
 
@@ -106,6 +106,17 @@ export const WET_FIGURES = {
     value: 300,
     unit: 'mm',
     basis: assume("about one wall's thickness: a shaft drawn against the bathroom wall counts"),
+  },
+  /** BF-045: research/06 row RM-06 (verified, S8); also research/03 row 10 (HBC 7.4(1), p.58). */
+  bath_opening_min_mm2: {
+    value: 300_000,
+    unit: 'mm2',
+    basis: hbc('7.4(1), combined bath and WC, opening on an outside wall'),
+  },
+  bath_opening_min_width_mm: {
+    value: 300,
+    unit: 'mm',
+    basis: hbc('7.4(1), combined bath and WC, opening on an outside wall'),
   },
 } as const satisfies Record<string, WetFigure>;
 
