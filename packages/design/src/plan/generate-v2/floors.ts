@@ -6,8 +6,8 @@ import {
   type PlanFloorBrief,
   type PlanHomeLayout,
 } from '@tatva/contracts';
-import type { RoomReq } from '../generate';
-import type { PlanRoomKey } from '../india';
+import { attachOrder, ELDERS_BEDROOM_NAME, type RoomReq } from '../generate';
+import { PARKING_ROOM_ID, PARKING_ROOM_NAME, type PlanRoomKey } from '../india';
 import { programmeFromRooms, type Programme, type Zone } from './programme';
 
 /**
@@ -193,7 +193,13 @@ function eldersMove(
       };
     out[from]!.bathrooms--;
     g.bathrooms++;
-    moved.push('one bathroom');
+    // BF-044 (D-BF-0442): a second bathroom moves down when the floor above keeps one, so the
+    // elders' bedroom can have its own and the ground floor keeps a common one.
+    if (out[from]!.bathrooms >= 2 && g.attached_baths === undefined) {
+      out[from]!.bathrooms--;
+      g.bathrooms++;
+      moved.push('two bathrooms');
+    } else moved.push('one bathroom');
     sources.add(from);
   }
   const names = [...sources].sort().map((i) => `the ${LEVEL_NAMES[i]!.toLowerCase()}`);
@@ -205,10 +211,24 @@ function eldersMove(
 
 /** The rooms of one floor, in the fixed order `roomsForBrief` uses. Bedroom numbers run on
  * through the floors of one home; the first bedroom of each home is its master bedroom. */
-function floorRooms(f: PlanFloorBrief, brief: PlanBrief, bedroomStart: number): RoomReq[] {
+function floorRooms(
+  f: PlanFloorBrief,
+  brief: PlanBrief,
+  bedroomStart: number,
+  ground = false,
+  kidsAt = 2,
+): RoomReq[] {
   const out: RoomReq[] = [];
   const kitchen = f.kitchen !== 'none';
   const living = kitchen || f.living === true;
+  // BF-044: the car porch is on the ground floor only (the floor's own count, else the brief's).
+  const cars = ground ? (f.parking_cars ?? brief.parking_cars ?? 0) : 0;
+  if (cars > 0)
+    out.push({
+      key: 'parking',
+      id: PARKING_ROOM_ID,
+      name: cars === 2 ? `${PARKING_ROOM_NAME} (2 cars)` : PARKING_ROOM_NAME,
+    });
   if (living && f.extras.includes('foyer')) out.push({ key: 'foyer', id: 'foyer', name: 'Foyer' });
   if (living)
     out.push({ key: 'living', id: 'living', name: kitchen ? 'Living room' : 'Family lounge' });
@@ -224,35 +244,55 @@ function floorRooms(f: PlanFloorBrief, brief: PlanBrief, bedroomStart: number): 
   if (f.extras.includes('pooja')) out.push({ key: 'pooja', id: 'pooja', name: 'Pooja' });
   if (f.extras.includes('store')) out.push({ key: 'store', id: 'store', name: 'Store' });
   if (f.extras.includes('balcony')) out.push({ key: 'balcony', id: 'balcony', name: 'Balcony' });
+  // BF-044: with elders at home, the ground floor's second bedroom (its only one, when it has
+  // one) is the elders' bedroom.
+  const eldersK =
+    ground && brief.priorities.includes('elders') && f.bedrooms > 0
+      ? f.bedrooms === 1
+        ? 0
+        : 1
+      : null;
   const beds: string[] = [];
   for (let k = 0; k < f.bedrooms; k++) {
     const i = bedroomStart + k;
     const key: PlanRoomKey =
       i === 1
         ? 'master_bedroom'
-        : brief.priorities.includes('children') && i === 2
+        : brief.priorities.includes('children') && i === kidsAt && k !== eldersK
           ? 'kids_bedroom'
           : 'bedroom';
     out.push({
       key,
       id: `bed${i}`,
+      ...(k === eldersK ? { elders: true as const } : {}),
       name:
-        i === 1 ? 'Master bedroom' : key === 'kids_bedroom' ? "Children's bedroom" : `Bedroom ${i}`,
+        k === eldersK
+          ? ELDERS_BEDROOM_NAME
+          : i === 1
+            ? 'Master bedroom'
+            : key === 'kids_bedroom'
+              ? "Children's bedroom"
+              : `Bedroom ${i}`,
     });
     beds.push(`bed${i}`);
   }
   if (f.extras.includes('study')) out.push({ key: 'study', id: 'study', name: 'Study' });
   // Bathrooms as `roomsForBrief`: attached to this floor's bedrooms in order while more than one
-  // remains; the rest are common.
+  // remains; the rest are common (BF-044: or exactly the floor's `attached_baths`).
   let baths = f.bathrooms;
   let n = 1;
-  const attachTo = f.bathrooms >= 2 ? Math.min(f.bedrooms, f.bathrooms - 1) : 0;
-  for (let k = 0; k < attachTo; k++) {
+  const attachTo = attachOrder(
+    beds,
+    f.bathrooms,
+    f.attached_baths,
+    eldersK !== null ? beds[eldersK]! : null,
+  );
+  for (const bed of attachTo) {
     out.push({
       key: 'bath_attached',
       id: `bath${n}`,
-      name: beds[k] === 'bed1' ? 'Master bathroom' : `Bathroom ${n}`,
-      attachedTo: beds[k]!,
+      name: bed === 'bed1' ? 'Master bathroom' : `Bathroom ${n}`,
+      attachedTo: bed,
     });
     baths--;
     n++;
@@ -294,7 +334,13 @@ export function floorProgrammes(brief: PlanBrief): FloorsResult {
   const floors = moved.floors.map((f, i): FloorProgramme => {
     const start = (bedCount.get(dwellingOf[i]!) ?? 0) + 1;
     bedCount.set(dwellingOf[i]!, start - 1 + f.bedrooms);
-    const rooms = floorRooms(f, brief, start);
+    // BF-044: with elders at home and two or more ground-floor bedrooms, the elders' bedroom is
+    // the home's second, so the children's bedroom is the third.
+    const kidsAt =
+      dwellingOf[i] === 0 && brief.priorities.includes('elders') && moved.floors[0]!.bedrooms >= 2
+        ? 3
+        : 2;
+    const rooms = floorRooms(f, brief, start, i === 0, kidsAt);
     const hasPublic = rooms.some((r) => PUBLIC.includes(r.key));
     const front =
       i > 0 && !hasPublic
