@@ -973,6 +973,20 @@
   vector-effect: non-scaling-stroke;
 }
 
+/* BF-044: the car porch's open road side (a gap over the room outline, then a dashed line). */
+.thumbOpenGap {
+  stroke: var(--tv-color-chalk-2);
+  stroke-width: 3;
+  vector-effect: non-scaling-stroke;
+}
+
+.thumbOpenSide {
+  stroke: var(--tv-color-ink-1);
+  stroke-width: 1;
+  stroke-dasharray: 4 3;
+  vector-effect: non-scaling-stroke;
+}
+
 .thumbText {
   fill: var(--tv-text-secondary);
   font-family: var(--tv-font-family-text);

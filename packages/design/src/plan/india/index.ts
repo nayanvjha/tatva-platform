@@ -6,3 +6,4 @@ export * from './regional-materials';
 export * from './vastu';
 export * from './figures';
 export * from './wet-areas';
+export * from './parking';

@@ -4,7 +4,7 @@
   "run_date": "2026-11-14",
   "runtime_note": "Runtimes are machine-specific: measured in Node on the laptop that ran the script.",
   "vastu_note": "Vastu modes: until BF-192 adds them, \"follow\" and \"where practical\" both run as Vastu on, so their results are the same.",
-  "cases": 120,
+  "cases": 139,
   "results": [
     {
       "id": "small-20x30-north",
@@ -175,7 +175,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 0.3,
+      "runtime_ms": 0.9,
       "before": {
         "options": 0,
         "with_hard": 0
@@ -315,7 +315,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 0.3,
+      "runtime_ms": 0.4,
       "before": {
         "options": 0,
         "with_hard": 0
@@ -385,7 +385,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 0.3,
+      "runtime_ms": 0.2,
       "before": {
         "options": 0,
         "with_hard": 0
@@ -455,7 +455,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 104.1,
+      "runtime_ms": 105.2,
       "before": {
         "options": 3,
         "with_hard": 3
@@ -490,7 +490,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 16.1,
+      "runtime_ms": 18.9,
       "before": {
         "options": 0,
         "with_hard": 0
@@ -525,7 +525,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 117.3,
+      "runtime_ms": 101.1,
       "before": {
         "options": 3,
         "with_hard": 3
@@ -560,7 +560,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 19.4,
+      "runtime_ms": 17.4,
       "before": {
         "options": 0,
         "with_hard": 0
@@ -595,7 +595,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 65.5,
+      "runtime_ms": 66.8,
       "before": {
         "options": 3,
         "with_hard": 3
@@ -630,7 +630,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 24.9,
+      "runtime_ms": 20.3,
       "before": {
         "options": 0,
         "with_hard": 0
@@ -665,7 +665,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 113.6,
+      "runtime_ms": 90,
       "before": {
         "options": 3,
         "with_hard": 3
@@ -700,7 +700,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 20.2,
+      "runtime_ms": 24.1,
       "before": {
         "options": 0,
         "with_hard": 0
@@ -735,7 +735,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 144.7,
+      "runtime_ms": 131.9,
       "before": {
         "options": 3,
         "with_hard": 3
@@ -770,7 +770,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 13.2,
+      "runtime_ms": 13.8,
       "before": {
         "options": 0,
         "with_hard": 0
@@ -805,7 +805,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 115,
+      "runtime_ms": 130.1,
       "before": {
         "options": 3,
         "with_hard": 3
@@ -840,7 +840,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 17.8,
+      "runtime_ms": 16.2,
       "before": {
         "options": 0,
         "with_hard": 0
@@ -875,7 +875,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 95.9,
+      "runtime_ms": 91,
       "before": {
         "options": 3,
         "with_hard": 2
@@ -910,7 +910,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 57.1,
+      "runtime_ms": 47.6,
       "before": {
         "options": 1,
         "with_hard": 1
@@ -945,7 +945,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 85.7,
+      "runtime_ms": 77.9,
       "before": {
         "options": 3,
         "with_hard": 1
@@ -980,7 +980,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 50.5,
+      "runtime_ms": 42.2,
       "before": {
         "options": 1,
         "with_hard": 1
@@ -1015,7 +1015,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 95.7,
+      "runtime_ms": 82.5,
       "before": {
         "options": 3,
         "with_hard": 2
@@ -1050,7 +1050,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 61.3,
+      "runtime_ms": 52.5,
       "before": {
         "options": 2,
         "with_hard": 1
@@ -1085,7 +1085,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 104,
+      "runtime_ms": 95,
       "before": {
         "options": 3,
         "with_hard": 1
@@ -1120,7 +1120,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 42.7,
+      "runtime_ms": 44.4,
       "before": {
         "options": 2,
         "with_hard": 1
@@ -1155,7 +1155,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 73.8,
+      "runtime_ms": 76.3,
       "before": {
         "options": 3,
         "with_hard": 1
@@ -1190,7 +1190,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 47.7,
+      "runtime_ms": 47,
       "before": {
         "options": 3,
         "with_hard": 2
@@ -1225,7 +1225,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 82.5,
+      "runtime_ms": 78,
       "before": {
         "options": 3,
         "with_hard": 2
@@ -1260,7 +1260,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 44.9,
+      "runtime_ms": 45.2,
       "before": {
         "options": 3,
         "with_hard": 2
@@ -1330,7 +1330,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 0.4,
+      "runtime_ms": 0.5,
       "before": {
         "options": 0,
         "with_hard": 0
@@ -1365,7 +1365,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 0.3,
+      "runtime_ms": 0.5,
       "before": {
         "options": 0,
         "with_hard": 0
@@ -1400,7 +1400,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 0.4,
+      "runtime_ms": 0.5,
       "before": {
         "options": 0,
         "with_hard": 0
@@ -1435,7 +1435,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 12.7,
+      "runtime_ms": 12.8,
       "before": {
         "options": 2,
         "with_hard": 2
@@ -1470,7 +1470,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 0.3,
+      "runtime_ms": 0.4,
       "before": {
         "options": 0,
         "with_hard": 0
@@ -1505,7 +1505,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 12.2,
+      "runtime_ms": 12.4,
       "before": {
         "options": 2,
         "with_hard": 2
@@ -1540,7 +1540,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 0.3,
+      "runtime_ms": 0.4,
       "before": {
         "options": 0,
         "with_hard": 0
@@ -1575,7 +1575,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 42.4,
+      "runtime_ms": 43.2,
       "before": {
         "options": 2,
         "with_hard": 2
@@ -1610,7 +1610,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 11.1,
+      "runtime_ms": 11.3,
       "before": {
         "options": 0,
         "with_hard": 0
@@ -1645,7 +1645,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 40.9,
+      "runtime_ms": 41.3,
       "before": {
         "options": 2,
         "with_hard": 2
@@ -1680,7 +1680,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 10.4,
+      "runtime_ms": 10.6,
       "before": {
         "options": 0,
         "with_hard": 0
@@ -1750,7 +1750,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 48.7,
+      "runtime_ms": 48.4,
       "before": {
         "options": 3,
         "with_hard": 3
@@ -1785,7 +1785,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 12.8,
+      "runtime_ms": 14.1,
       "before": {
         "options": 0,
         "with_hard": 0
@@ -1820,7 +1820,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 48.6,
+      "runtime_ms": 48.1,
       "before": {
         "options": 3,
         "with_hard": 3
@@ -1890,7 +1890,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 66.8,
+      "runtime_ms": 66,
       "before": {
         "options": 3,
         "with_hard": 2
@@ -1960,7 +1960,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 64.9,
+      "runtime_ms": 64.3,
       "before": {
         "options": 3,
         "with_hard": 2
@@ -1995,7 +1995,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 70.3,
+      "runtime_ms": 68,
       "before": {
         "options": 3,
         "with_hard": 3
@@ -2030,7 +2030,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 110.7,
+      "runtime_ms": 108.5,
       "before": {
         "options": 3,
         "with_hard": 3
@@ -2065,7 +2065,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 42.5,
+      "runtime_ms": 44.5,
       "before": {
         "options": 2,
         "with_hard": 1
@@ -2100,7 +2100,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 54.8,
+      "runtime_ms": 51,
       "before": {
         "options": 2,
         "with_hard": 2
@@ -2135,7 +2135,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 154,
+      "runtime_ms": 107.9,
       "before": {
         "options": 3,
         "with_hard": 3
@@ -2170,7 +2170,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 98,
+      "runtime_ms": 77.4,
       "before": {
         "options": 3,
         "with_hard": 3
@@ -2205,7 +2205,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 42.2,
+      "runtime_ms": 43,
       "before": {
         "options": 2,
         "with_hard": 2
@@ -2240,7 +2240,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 44,
+      "runtime_ms": 44.4,
       "before": {
         "options": 2,
         "with_hard": 2
@@ -2275,7 +2275,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 124.1,
+      "runtime_ms": 126.2,
       "before": {
         "options": 3,
         "with_hard": 3
@@ -2310,7 +2310,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 1.7,
+      "runtime_ms": 1.8,
       "before": {
         "options": 0,
         "with_hard": 0
@@ -2345,7 +2345,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 0.1,
+      "runtime_ms": 0.2,
       "before": {
         "options": 0,
         "with_hard": 0
@@ -2415,7 +2415,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 61.1,
+      "runtime_ms": 53,
       "before": {
         "options": 3,
         "with_hard": 2
@@ -2450,7 +2450,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 49,
+      "runtime_ms": 46.8,
       "before": {
         "options": 3,
         "with_hard": 3
@@ -2476,18 +2476,18 @@
       },
       "known_gap": null,
       "outcome": "options",
-      "options": 3,
-      "hard_per_option": [0, 0, 0],
+      "options": 1,
+      "hard_per_option": [0],
       "hard_rules": [],
-      "scores": [86, 80, 90],
+      "scores": [79],
       "refusal": null,
       "cause": null,
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 58.9,
+      "runtime_ms": 58.3,
       "before": {
-        "options": 3,
+        "options": 2,
         "with_hard": 2
       }
     },
@@ -2520,7 +2520,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 48.7,
+      "runtime_ms": 58.4,
       "before": {
         "options": 3,
         "with_hard": 3
@@ -2555,7 +2555,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 65.2,
+      "runtime_ms": 63.3,
       "before": {
         "options": 3,
         "with_hard": 3
@@ -2590,7 +2590,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 50.3,
+      "runtime_ms": 50.2,
       "before": {
         "options": 2,
         "with_hard": 2
@@ -2619,13 +2619,13 @@
       "options": 2,
       "hard_per_option": [0, 0],
       "hard_rules": [],
-      "scores": [87, 87],
+      "scores": [77, 89],
       "refusal": null,
       "cause": null,
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 49.4,
+      "runtime_ms": 58.1,
       "before": {
         "options": 3,
         "with_hard": 3
@@ -2660,7 +2660,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 45.1,
+      "runtime_ms": 46,
       "before": {
         "options": 3,
         "with_hard": 3
@@ -2695,7 +2695,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 49.3,
+      "runtime_ms": 50.3,
       "before": {
         "options": 3,
         "with_hard": 3
@@ -2751,24 +2751,24 @@
       },
       "engine_path": "v2",
       "expect": {
-        "kind": "options",
-        "min": 1
+        "kind": "cannot_fit",
+        "cause": "too_small"
       },
       "known_gap": null,
-      "outcome": "options",
-      "options": 2,
-      "hard_per_option": [0, 0],
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
       "hard_rules": [],
-      "scores": [84, 83],
-      "refusal": null,
-      "cause": null,
+      "scores": [],
+      "refusal": "Every layout Tatva tried left a room below its minimum size. These rooms need at least about 76.7 m² at their minimum sizes, and this plot allows about 90.7 m²; walls and passages need the rest. Ask for 2 bedrooms instead of 3.",
+      "cause": "too_small",
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 43.6,
+      "runtime_ms": 90.4,
       "before": {
-        "options": 3,
-        "with_hard": 3
+        "options": 2,
+        "with_hard": 2
       }
     },
     {
@@ -2905,7 +2905,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 0.2,
+      "runtime_ms": 0.3,
       "before": {
         "options": 0,
         "with_hard": 0
@@ -2915,7 +2915,7 @@
       "id": "rooms-2bhk-parking",
       "group": "room_sets",
       "tags": ["parking"],
-      "description": "2BHK, 2 baths with parking for one car on a 30 x 50 ft (9.15 x 15.25 m) plot, road north",
+      "description": "2BHK, 2 baths with parking for one car on a 30 x 50 ft (9.15 x 15.25 m) plot, road north (national guidance; setbacks by plot size are a Tatva assumption)",
       "inputs": {
         "plot": "30 x 50 ft (9.15 x 15.25 m)",
         "shape": "rectangle",
@@ -2926,38 +2926,31 @@
       },
       "engine_path": "v2",
       "expect": {
-        "kind": "not_supported",
-        "reason": "Parking is not yet a programme item",
-        "refusal": "(brief): Unrecognized key: \"parking_cars\""
+        "kind": "cannot_fit",
+        "cause": "too_small"
       },
-      "known_gap": {
-        "fixed_by": "BF-044",
-        "note": "Parking is not yet a programme item. BF-044 adds it.",
-        "fails_as": {
-          "kind": "not_supported"
-        }
-      },
-      "outcome": "not_supported",
+      "known_gap": null,
+      "outcome": "refused",
       "options": 0,
       "hard_per_option": [],
       "hard_rules": [],
       "scores": [],
-      "refusal": "(brief): Unrecognized key: \"parking_cars\"",
-      "cause": null,
+      "refusal": "Every layout Tatva tried left a room below its minimum size. These rooms need at least about 82 m² at their minimum sizes, and this plot allows about 90.7 m²; walls and passages need the rest. Ask for 1 bedroom instead of 2.",
+      "cause": "too_small",
       "held": true,
       "message": null,
-      "as_recorded": true,
-      "runtime_ms": 0.3,
+      "as_recorded": null,
+      "runtime_ms": 93.1,
       "before": {
-        "options": 0,
-        "with_hard": 0
+        "options": 2,
+        "with_hard": 2
       }
     },
     {
       "id": "rooms-3bhk-parking",
       "group": "room_sets",
       "tags": ["parking"],
-      "description": "3BHK, 2 baths with parking for one car on a 30 x 50 ft (9.15 x 15.25 m) plot, road north",
+      "description": "3BHK, 2 baths with parking for one car on a 30 x 50 ft (9.15 x 15.25 m) plot, road north (national guidance; setbacks by plot size are a Tatva assumption)",
       "inputs": {
         "plot": "30 x 50 ft (9.15 x 15.25 m)",
         "shape": "rectangle",
@@ -2968,31 +2961,689 @@
       },
       "engine_path": "v2",
       "expect": {
-        "kind": "not_supported",
-        "reason": "Parking is not yet a programme item",
-        "refusal": "(brief): Unrecognized key: \"parking_cars\""
+        "kind": "cannot_fit",
+        "cause": "rule_cap"
       },
-      "known_gap": {
-        "fixed_by": "BF-044",
-        "note": "Parking is not yet a programme item. BF-044 adds it.",
-        "fails_as": {
-          "kind": "not_supported"
-        }
-      },
-      "outcome": "not_supported",
+      "known_gap": null,
+      "outcome": "refused",
       "options": 0,
       "hard_per_option": [],
       "hard_rules": [],
       "scores": [],
-      "refusal": "(brief): Unrecognized key: \"parking_cars\"",
-      "cause": null,
+      "refusal": "These rooms need at least about 91.5 m² at their minimum sizes, and this plot allows about 90.7 m² on one floor (the 65 per cent coverage limit). Screening only: confirm with your local authority. Remove a bedroom, or choose a plot of at least about 149 m².",
+      "cause": "rule_cap",
       "held": true,
       "message": null,
-      "as_recorded": true,
-      "runtime_ms": 0.2,
+      "as_recorded": null,
+      "runtime_ms": 0.8,
       "before": {
         "options": 0,
         "with_hard": 0
+      }
+    },
+    {
+      "id": "parking-1car-30x40-north",
+      "group": "parking",
+      "tags": ["parking"],
+      "description": "2BHK, 2 baths with parking for 1 car on a 30 x 40 ft (9.15 x 12.2 m) plot, road north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "30 x 40 ft (9.15 x 12.2 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "2BHK, 2 baths, parking for 1 car",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "cannot_fit",
+        "cause": "rule_cap"
+      },
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "These rooms need at least about 77.2 m² at their minimum sizes, and this plot allows about 72.6 m² on one floor (the 65 per cent coverage limit). Screening only: confirm with your local authority. Remove a bedroom, or choose a plot of at least about 126 m².",
+      "cause": "rule_cap",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 0.5,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
+    },
+    {
+      "id": "parking-2car-30x40-north",
+      "group": "parking",
+      "tags": ["parking"],
+      "description": "2BHK, 2 baths with parking for 2 cars on a 30 x 40 ft (9.15 x 12.2 m) plot, road north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "30 x 40 ft (9.15 x 12.2 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "2BHK, 2 baths, parking for 2 cars",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "cannot_fit",
+        "cause": "rule_cap"
+      },
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "These rooms need at least about 92.1 m² at their minimum sizes, and this plot allows about 72.6 m² on one floor (the 65 per cent coverage limit). Screening only: confirm with your local authority. Remove a bedroom, or choose a plot of at least about 150 m².",
+      "cause": "rule_cap",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 0.6,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
+    },
+    {
+      "id": "parking-1car-30x50-north",
+      "group": "parking",
+      "tags": ["parking", "orientation"],
+      "description": "2BHK, 2 baths with parking for 1 car on a 30 x 50 ft (9.15 x 15.25 m) plot, road north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "30 x 50 ft (9.15 x 15.25 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "2BHK, 2 baths, parking for 1 car",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "cannot_fit",
+        "cause": "too_small"
+      },
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "Every layout Tatva tried left a room below its minimum size. These rooms need at least about 82 m² at their minimum sizes, and this plot allows about 90.7 m²; walls and passages need the rest. Ask for 1 bedroom instead of 2.",
+      "cause": "too_small",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 87.3,
+      "before": {
+        "options": 2,
+        "with_hard": 2
+      }
+    },
+    {
+      "id": "parking-2car-30x50-north",
+      "group": "parking",
+      "tags": ["parking", "orientation"],
+      "description": "2BHK, 2 baths with parking for 2 cars on a 30 x 50 ft (9.15 x 15.25 m) plot, road north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "30 x 50 ft (9.15 x 15.25 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "2BHK, 2 baths, parking for 2 cars",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "cannot_fit",
+        "cause": "rule_cap"
+      },
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "These rooms need at least about 96.9 m² at their minimum sizes, and this plot allows about 90.7 m² on one floor (the 65 per cent coverage limit). Screening only: confirm with your local authority. Remove a bedroom, or choose a plot of at least about 157 m².",
+      "cause": "rule_cap",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 0.4,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
+    },
+    {
+      "id": "parking-1car-30x50-east",
+      "group": "parking",
+      "tags": ["parking", "orientation"],
+      "description": "2BHK, 2 baths with parking for 1 car on a 30 x 50 ft (9.15 x 15.25 m) plot, road east (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "30 x 50 ft (9.15 x 15.25 m)",
+        "shape": "rectangle",
+        "road": "east",
+        "rooms": "2BHK, 2 baths, parking for 1 car",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "cannot_fit",
+        "cause": "rule_cap"
+      },
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "National guidance allows a house to cover about 65% of a plot this size. These rooms need at least about 86 m²; the house may cover about 90.7 m² of this plot. Screening only: confirm with your local authority. Ask for 1 bedroom instead of 2.",
+      "cause": "rule_cap",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 0.8,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
+    },
+    {
+      "id": "parking-2car-30x50-east",
+      "group": "parking",
+      "tags": ["parking", "orientation"],
+      "description": "2BHK, 2 baths with parking for 2 cars on a 30 x 50 ft (9.15 x 15.25 m) plot, road east (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "30 x 50 ft (9.15 x 15.25 m)",
+        "shape": "rectangle",
+        "road": "east",
+        "rooms": "2BHK, 2 baths, parking for 2 cars",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "cannot_fit",
+        "cause": "rule_cap"
+      },
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "These rooms need at least about 100.8 m² at their minimum sizes, and this plot allows about 90.7 m² on one floor (the 65 per cent coverage limit). Screening only: confirm with your local authority. Remove a bedroom, or choose a plot of at least about 164 m².",
+      "cause": "rule_cap",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 0.4,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
+    },
+    {
+      "id": "parking-1car-30x50-south",
+      "group": "parking",
+      "tags": ["parking", "orientation"],
+      "description": "2BHK, 2 baths with parking for 1 car on a 30 x 50 ft (9.15 x 15.25 m) plot, road south (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "30 x 50 ft (9.15 x 15.25 m)",
+        "shape": "rectangle",
+        "road": "south",
+        "rooms": "2BHK, 2 baths, parking for 1 car",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "cannot_fit",
+        "cause": "too_small"
+      },
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "Every layout Tatva tried left a room below its minimum size. These rooms need at least about 82 m² at their minimum sizes, and this plot allows about 90.7 m²; walls and passages need the rest. Ask for 1 bedroom instead of 2.",
+      "cause": "too_small",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 63.7,
+      "before": {
+        "options": 2,
+        "with_hard": 2
+      }
+    },
+    {
+      "id": "parking-2car-30x50-south",
+      "group": "parking",
+      "tags": ["parking", "orientation"],
+      "description": "2BHK, 2 baths with parking for 2 cars on a 30 x 50 ft (9.15 x 15.25 m) plot, road south (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "30 x 50 ft (9.15 x 15.25 m)",
+        "shape": "rectangle",
+        "road": "south",
+        "rooms": "2BHK, 2 baths, parking for 2 cars",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "cannot_fit",
+        "cause": "rule_cap"
+      },
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "These rooms need at least about 96.9 m² at their minimum sizes, and this plot allows about 90.7 m² on one floor (the 65 per cent coverage limit). Screening only: confirm with your local authority. Remove a bedroom, or choose a plot of at least about 157 m².",
+      "cause": "rule_cap",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 0.4,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
+    },
+    {
+      "id": "parking-1car-30x50-west",
+      "group": "parking",
+      "tags": ["parking", "orientation"],
+      "description": "2BHK, 2 baths with parking for 1 car on a 30 x 50 ft (9.15 x 15.25 m) plot, road west (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "30 x 50 ft (9.15 x 15.25 m)",
+        "shape": "rectangle",
+        "road": "west",
+        "rooms": "2BHK, 2 baths, parking for 1 car",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "cannot_fit",
+        "cause": "rule_cap"
+      },
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "National guidance allows a house to cover about 65% of a plot this size. These rooms need at least about 86 m²; the house may cover about 90.7 m² of this plot. Screening only: confirm with your local authority. Ask for 1 bedroom instead of 2.",
+      "cause": "rule_cap",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 1.4,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
+    },
+    {
+      "id": "parking-2car-30x50-west",
+      "group": "parking",
+      "tags": ["parking", "orientation"],
+      "description": "2BHK, 2 baths with parking for 2 cars on a 30 x 50 ft (9.15 x 15.25 m) plot, road west (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "30 x 50 ft (9.15 x 15.25 m)",
+        "shape": "rectangle",
+        "road": "west",
+        "rooms": "2BHK, 2 baths, parking for 2 cars",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "cannot_fit",
+        "cause": "rule_cap"
+      },
+      "known_gap": null,
+      "outcome": "refused",
+      "options": 0,
+      "hard_per_option": [],
+      "hard_rules": [],
+      "scores": [],
+      "refusal": "These rooms need at least about 100.8 m² at their minimum sizes, and this plot allows about 90.7 m² on one floor (the 65 per cent coverage limit). Screening only: confirm with your local authority. Remove a bedroom, or choose a plot of at least about 164 m².",
+      "cause": "rule_cap",
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 0.3,
+      "before": {
+        "options": 0,
+        "with_hard": 0
+      }
+    },
+    {
+      "id": "parking-1car-40x60-north",
+      "group": "parking",
+      "tags": ["parking"],
+      "description": "3BHK, 2 baths with parking for 1 car on a 40 x 60 ft (12.2 x 18.3 m) plot, road north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "40 x 60 ft (12.2 x 18.3 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "3BHK, 2 baths, parking for 1 car",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": null,
+      "outcome": "options",
+      "options": 2,
+      "hard_per_option": [0, 0],
+      "hard_rules": [],
+      "scores": [83, 90],
+      "refusal": null,
+      "cause": null,
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 116.1,
+      "before": {
+        "options": 3,
+        "with_hard": 3
+      }
+    },
+    {
+      "id": "parking-2car-40x60-north",
+      "group": "parking",
+      "tags": ["parking"],
+      "description": "3BHK, 2 baths with parking for 2 cars on a 40 x 60 ft (12.2 x 18.3 m) plot, road north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "40 x 60 ft (12.2 x 18.3 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "3BHK, 2 baths, parking for 2 cars",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": null,
+      "outcome": "options",
+      "options": 1,
+      "hard_per_option": [0],
+      "hard_rules": [],
+      "scores": [67],
+      "refusal": null,
+      "cause": null,
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 85.9,
+      "before": {
+        "options": 2,
+        "with_hard": 2
+      }
+    },
+    {
+      "id": "elders-g1-30x50",
+      "group": "elders",
+      "tags": ["elders", "floors"],
+      "description": "G+1 with elders at home (2BHK below, 2 bedrooms above) on a 30 x 50 ft (9.15 x 15.25 m) plot, road north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "30 x 50 ft (9.15 x 15.25 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "G+1: 2BHK below, 2 bedrooms above, elders at home",
+        "floors": 2,
+        "vastu_mode": "off"
+      },
+      "engine_path": "multifloor",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": null,
+      "outcome": "options",
+      "options": 2,
+      "hard_per_option": [0, 0],
+      "hard_rules": [],
+      "scores": [67, 69],
+      "refusal": null,
+      "cause": null,
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 204.8,
+      "before": {
+        "options": 3,
+        "with_hard": 3
+      }
+    },
+    {
+      "id": "elders-g1-40x60",
+      "group": "elders",
+      "tags": ["elders", "floors"],
+      "description": "G+1 with elders at home (2BHK below, 2 bedrooms above) on a 40 x 60 ft (12.2 x 18.3 m) plot, road north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "40 x 60 ft (12.2 x 18.3 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "G+1: 2BHK below, 2 bedrooms above, elders at home",
+        "floors": 2,
+        "vastu_mode": "off"
+      },
+      "engine_path": "multifloor",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": null,
+      "outcome": "options",
+      "options": 3,
+      "hard_per_option": [0, 0, 0],
+      "hard_rules": [],
+      "scores": [58, 72, 69],
+      "refusal": null,
+      "cause": null,
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 186.8,
+      "before": {
+        "options": 3,
+        "with_hard": 3
+      }
+    },
+    {
+      "id": "elders-single-40x60",
+      "group": "elders",
+      "tags": ["elders"],
+      "description": "3BHK with elders at home on one floor on a 40 x 60 ft (12.2 x 18.3 m) plot, road north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "40 x 60 ft (12.2 x 18.3 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "3BHK, 2 baths, elders at home",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": null,
+      "outcome": "options",
+      "options": 2,
+      "hard_per_option": [0, 0],
+      "hard_rules": [],
+      "scores": [81, 88],
+      "refusal": null,
+      "cause": null,
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 67.2,
+      "before": {
+        "options": 3,
+        "with_hard": 2
+      }
+    },
+    {
+      "id": "attached-3bhk-0",
+      "group": "attached_baths",
+      "tags": ["attached_baths"],
+      "description": "3BHK, 3 baths, 0 attached to bedrooms, on a 40 x 60 ft (12.2 x 18.3 m) plot, road north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "40 x 60 ft (12.2 x 18.3 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "3BHK, 3 baths, 0 attached",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": null,
+      "outcome": "options",
+      "options": 2,
+      "hard_per_option": [0, 0],
+      "hard_rules": [],
+      "scores": [97, 93],
+      "refusal": null,
+      "cause": null,
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 67.2,
+      "before": {
+        "options": 3,
+        "with_hard": 2
+      }
+    },
+    {
+      "id": "attached-3bhk-1",
+      "group": "attached_baths",
+      "tags": ["attached_baths"],
+      "description": "3BHK, 3 baths, 1 attached to bedrooms, on a 40 x 60 ft (12.2 x 18.3 m) plot, road north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "40 x 60 ft (12.2 x 18.3 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "3BHK, 3 baths, 1 attached",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": null,
+      "outcome": "options",
+      "options": 3,
+      "hard_per_option": [0, 0, 0],
+      "hard_rules": [],
+      "scores": [91, 82, 93],
+      "refusal": null,
+      "cause": null,
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 94.1,
+      "before": {
+        "options": 3,
+        "with_hard": 1
+      }
+    },
+    {
+      "id": "attached-3bhk-2",
+      "group": "attached_baths",
+      "tags": ["attached_baths"],
+      "description": "3BHK, 3 baths, 2 attached to bedrooms, on a 40 x 60 ft (12.2 x 18.3 m) plot, road north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "40 x 60 ft (12.2 x 18.3 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "3BHK, 3 baths, 2 attached",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": null,
+      "outcome": "options",
+      "options": 3,
+      "hard_per_option": [0, 0, 0],
+      "hard_rules": [],
+      "scores": [82, 79, 83],
+      "refusal": null,
+      "cause": null,
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 71.5,
+      "before": {
+        "options": 3,
+        "with_hard": 3
+      }
+    },
+    {
+      "id": "attached-3bhk-3",
+      "group": "attached_baths",
+      "tags": ["attached_baths"],
+      "description": "3BHK, 3 baths, 3 attached to bedrooms, on a 40 x 60 ft (12.2 x 18.3 m) plot, road north (national guidance; setbacks by plot size are a Tatva assumption)",
+      "inputs": {
+        "plot": "40 x 60 ft (12.2 x 18.3 m)",
+        "shape": "rectangle",
+        "road": "north",
+        "rooms": "3BHK, 3 baths, 3 attached",
+        "floors": 1,
+        "vastu_mode": "off"
+      },
+      "engine_path": "v2",
+      "expect": {
+        "kind": "options",
+        "min": 1
+      },
+      "known_gap": null,
+      "outcome": "options",
+      "options": 1,
+      "hard_per_option": [0],
+      "hard_rules": [],
+      "scores": [81],
+      "refusal": null,
+      "cause": null,
+      "held": true,
+      "message": null,
+      "as_recorded": null,
+      "runtime_ms": 36.5,
+      "before": {
+        "options": 3,
+        "with_hard": 2
       }
     },
     {
@@ -3024,7 +3675,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 49.6,
+      "runtime_ms": 50.5,
       "before": {
         "options": 3,
         "with_hard": 2
@@ -3059,7 +3710,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 104.3,
+      "runtime_ms": 107.3,
       "before": {
         "options": 3,
         "with_hard": 3
@@ -3094,7 +3745,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 53.7,
+      "runtime_ms": 54.1,
       "before": {
         "options": 3,
         "with_hard": 3
@@ -3129,7 +3780,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 259.8,
+      "runtime_ms": 125.8,
       "before": {
         "options": 3,
         "with_hard": 3
@@ -3164,7 +3815,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 201.1,
+      "runtime_ms": 170,
       "before": {
         "options": 3,
         "with_hard": 3
@@ -3199,7 +3850,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 150.5,
+      "runtime_ms": 147,
       "before": {
         "options": 3,
         "with_hard": 3
@@ -3234,7 +3885,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 13.6,
+      "runtime_ms": 13.9,
       "before": {
         "options": 0,
         "with_hard": 0
@@ -3269,7 +3920,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 51.1,
+      "runtime_ms": 53.6,
       "before": {
         "options": 0,
         "with_hard": 0
@@ -3304,7 +3955,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 1.1,
+      "runtime_ms": 1.2,
       "before": {
         "options": 0,
         "with_hard": 0
@@ -3339,7 +3990,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 67.2,
+      "runtime_ms": 68.8,
       "before": {
         "options": 3,
         "with_hard": 1
@@ -3374,7 +4025,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 108.4,
+      "runtime_ms": 107.5,
       "before": {
         "options": 3,
         "with_hard": 3
@@ -3409,7 +4060,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 183.5,
+      "runtime_ms": 181.5,
       "before": {
         "options": 3,
         "with_hard": 3
@@ -3444,7 +4095,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 102.5,
+      "runtime_ms": 101,
       "before": {
         "options": 3,
         "with_hard": 2
@@ -3479,7 +4130,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 45.7,
+      "runtime_ms": 40,
       "before": {
         "options": 2,
         "with_hard": 1
@@ -3514,7 +4165,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 142.4,
+      "runtime_ms": 134,
       "before": {
         "options": 3,
         "with_hard": 1
@@ -3549,7 +4200,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 172,
+      "runtime_ms": 170,
       "before": {
         "options": 3,
         "with_hard": 1
@@ -3585,7 +4236,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 0.2,
+      "runtime_ms": 0.4,
       "before": {
         "options": 0,
         "with_hard": 0
@@ -3620,7 +4271,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 129.9,
+      "runtime_ms": 129.6,
       "before": {
         "options": 3,
         "with_hard": 2
@@ -3655,7 +4306,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 52.2,
+      "runtime_ms": 51.2,
       "before": {
         "options": 3,
         "with_hard": 3
@@ -3690,7 +4341,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 48.4,
+      "runtime_ms": 49.1,
       "before": {
         "options": 3,
         "with_hard": 3
@@ -3725,7 +4376,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 40.2,
+      "runtime_ms": 40.6,
       "before": {
         "options": 3,
         "with_hard": 3
@@ -3760,7 +4411,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 13.8,
+      "runtime_ms": 14.4,
       "before": {
         "options": 0,
         "with_hard": 0
@@ -3795,7 +4446,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 13.7,
+      "runtime_ms": 14.3,
       "before": {
         "options": 0,
         "with_hard": 0
@@ -3830,7 +4481,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 13.5,
+      "runtime_ms": 14,
       "before": {
         "options": 0,
         "with_hard": 0
@@ -3865,7 +4516,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 43.6,
+      "runtime_ms": 43.2,
       "before": {
         "options": 3,
         "with_hard": 3
@@ -3900,7 +4551,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 42.8,
+      "runtime_ms": 42.3,
       "before": {
         "options": 3,
         "with_hard": 3
@@ -3935,7 +4586,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 38,
+      "runtime_ms": 38.5,
       "before": {
         "options": 3,
         "with_hard": 3
@@ -3970,7 +4621,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 13.7,
+      "runtime_ms": 14.2,
       "before": {
         "options": 0,
         "with_hard": 0
@@ -4005,7 +4656,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 13.2,
+      "runtime_ms": 14,
       "before": {
         "options": 0,
         "with_hard": 0
@@ -4040,7 +4691,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 13.5,
+      "runtime_ms": 13.8,
       "before": {
         "options": 0,
         "with_hard": 0
@@ -4085,7 +4736,7 @@
       "id": "impossible-parking-15ft",
       "group": "impossible",
       "tags": ["parking", "narrow"],
-      "description": "1BHK with parking for one car on a 15 x 50 ft (4.55 x 15.25 m) plot (a 15 ft frontage)",
+      "description": "1BHK with parking for one car on a 15 x 50 ft (4.55 x 15.25 m) plot (a 15 ft frontage): a car and a room beside it need more width at the road",
       "inputs": {
         "plot": "15 x 50 ft (4.55 x 15.25 m)",
         "shape": "rectangle",
@@ -4096,28 +4747,21 @@
       },
       "engine_path": "v2",
       "expect": {
-        "kind": "not_supported",
-        "reason": "Parking is not yet a programme item; after BF-044 this case becomes cannot_fit (too_narrow).",
-        "refusal": "(brief): Unrecognized key: \"parking_cars\""
+        "kind": "cannot_fit",
+        "cause": "too_narrow"
       },
-      "known_gap": {
-        "fixed_by": "BF-044",
-        "note": "Parking is not yet a programme item. BF-044 adds it.",
-        "fails_as": {
-          "kind": "not_supported"
-        }
-      },
-      "outcome": "not_supported",
+      "known_gap": null,
+      "outcome": "refused",
       "options": 0,
       "hard_per_option": [],
       "hard_rules": [],
       "scores": [],
-      "refusal": "(brief): Unrecognized key: \"parking_cars\"",
-      "cause": null,
+      "refusal": "A car needs about 9 ft of width at the road side, and a room beside the car porch needs more. Your plot has about 14 ft there after the open space at the sides. Sized from the Haryana Building Code garage minimum; check with your architect. A plot about 19 ft wide at the road would take the car porch.",
+      "cause": "too_narrow",
       "held": true,
       "message": null,
-      "as_recorded": true,
-      "runtime_ms": 0.1,
+      "as_recorded": null,
+      "runtime_ms": 0.3,
       "before": {
         "options": 0,
         "with_hard": 0
@@ -4187,7 +4831,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 0.7,
+      "runtime_ms": 0.4,
       "before": {
         "options": 0,
         "with_hard": 0
@@ -4222,7 +4866,7 @@
       "held": true,
       "message": null,
       "as_recorded": null,
-      "runtime_ms": 0.5,
+      "runtime_ms": 0.6,
       "before": {
         "options": 0,
         "with_hard": 0
@@ -4281,10 +4925,10 @@
     {
       "group": "room_sets",
       "cases": 18,
-      "options_shown": 23,
+      "options_shown": 19,
       "options_with_hard": 0,
-      "held": 16,
-      "known_gaps": 2
+      "held": 18,
+      "known_gaps": 0
     },
     {
       "group": "typology",
@@ -4323,15 +4967,39 @@
       "cases": 5,
       "options_shown": 0,
       "options_with_hard": 0,
+      "held": 5,
+      "known_gaps": 0
+    },
+    {
+      "group": "parking",
+      "cases": 12,
+      "options_shown": 3,
+      "options_with_hard": 0,
+      "held": 12,
+      "known_gaps": 0
+    },
+    {
+      "group": "elders",
+      "cases": 3,
+      "options_shown": 7,
+      "options_with_hard": 0,
+      "held": 3,
+      "known_gaps": 0
+    },
+    {
+      "group": "attached_baths",
+      "cases": 4,
+      "options_shown": 9,
+      "options_with_hard": 0,
       "held": 4,
-      "known_gaps": 1
+      "known_gaps": 0
     },
     {
       "group": "orientation (tag)",
-      "cases": 82,
+      "cases": 90,
       "options_shown": 78,
       "options_with_hard": 0,
-      "held": 82,
+      "held": 90,
       "known_gaps": 0
     }
   ]

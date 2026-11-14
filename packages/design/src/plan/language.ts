@@ -48,6 +48,14 @@ export interface BriefQuotes {
   bedroomsOutOfRange?: { value: number; quote: string };
   extras: Partial<Record<PlanBrief['extras'][number], string>>;
   priorities: Partial<Record<PlanBrief['priorities'][number], string>>;
+  /** BF-044: parking asked for. `cars` only when the person said the number ("2 car parking");
+   * a bare "parking", "car porch" or "gaadi ke liye jagah" keeps it unknown (never assumed). */
+  parking?: { quote: string; cars: 1 | 2 | null };
+  /** BF-044: attached bathrooms said ("attached bathroom in every bedroom", "2 attached
+   * bathrooms"); `every` when said for every bedroom. */
+  attached?: { quote: string; count: number | null; every: boolean };
+  /** BF-044: the elders' (parents') bedroom said to be downstairs or on the ground floor. */
+  eldersGround?: string;
 }
 
 export interface BriefParse {
@@ -234,6 +242,69 @@ export function parseBrief(text: string, base: PlanBrief = DEFAULT_BRIEF): Brief
       understood.push(label);
     }
   }
+  // BF-044 (rule based, never a model): parking, attached bathrooms, parents downstairs.
+  const CAR_N = String.raw`(1|2|one|two|ek|do)`;
+  const carCount = (w: string): 1 | 2 => (/^(1|one|ek)$/.test(w) ? 1 : 2);
+  if (
+    (m = new RegExp(String.raw`\b${CAR_N}[- ]?cars? (?:parking|porch)\b`).exec(t)) ||
+    (m = new RegExp(String.raw`\b(?:parking|car porch|porch|space) for ${CAR_N} cars?\b`).exec(
+      t,
+    )) ||
+    (m = new RegExp(String.raw`\b${CAR_N} (?:gaadi|gaadiyon|gadi|gaadiyan) ke liye jagah\b`).exec(
+      t,
+    ))
+  ) {
+    const cars = carCount(m[1]!);
+    b.parking_cars = cars;
+    quotes.parking = { quote: q(m), cars };
+    understood.push(`parking for ${cars} car${cars === 1 ? '' : 's'}`);
+  } else if ((m = /\b(?:car porch|car parking|parking|gaa?di ke liye jagah)\b/.exec(t))) {
+    quotes.parking = { quote: q(m), cars: null };
+    understood.push('parking (how many cars is not said)');
+  }
+  if (
+    (m =
+      /\battached (?:bath ?rooms?|baths|toilets?|washrooms?) (?:in|with|for) (?:every|each|all(?: the)?) (?:bed ?rooms?|rooms?)\b|\b(?:every|each|all(?: the)?) (?:bed ?rooms?|rooms?) (?:with|has|have|having) (?:an? )?attached (?:bath ?rooms?|baths|toilets?|washrooms?)\b/.exec(
+        t,
+      ))
+  ) {
+    quotes.attached = { quote: q(m), count: null, every: true };
+    understood.push('an attached bathroom in every bedroom');
+  } else if (
+    (m = /\b([1-4]|one|two|three|four) attached (?:bath ?rooms?|baths|toilets?|washrooms?)\b/.exec(
+      t,
+    ))
+  ) {
+    quotes.attached = { quote: q(m), count: n(m[1]!), every: false };
+    understood.push(`${n(m[1]!)} attached bathroom${n(m[1]!) === 1 ? '' : 's'}`);
+  }
+  if (
+    (m =
+      /\b(?:parents'?|elders'?|grand ?parents'?|maa papa ka|mummy papa ka) (?:bed ?room|room|kamra) (?:downstairs|on the ground floor|on ground floor|neeche)\b|\b(?:downstairs|ground floor) (?:bed ?room|room) for (?:the )?(?:parents|elders|grand ?parents)\b/.exec(
+        t,
+      ))
+  ) {
+    quotes.eldersGround = q(m);
+    if (!b.priorities.includes('elders')) {
+      b.priorities.push('elders');
+      quotes.priorities.elders = q(m);
+      understood.push('elders at home');
+    }
+    understood.push("the elders' bedroom on the ground floor");
+  }
+  if (quotes.attached) {
+    // "Every bedroom" counts the bedrooms only when the person said them; a count beyond the
+    // bathrooms raises the bathrooms when they were not said, else stays within them.
+    const want = quotes.attached.every
+      ? quotes.bedrooms
+        ? b.bedrooms
+        : null
+      : quotes.attached.count;
+    if (want !== null) {
+      if (want > b.bathrooms && !quotes.bathrooms) b.bathrooms = Math.min(4, want);
+      b.attached_baths = Math.min(want, b.bedrooms, b.bathrooms);
+    }
+  }
   if ((m = /\bvastu\b/.exec(t)) && !VASTU_OFF_RE.test(t)) {
     b.vastu = true;
     quotes.vastu = q(m);
@@ -256,9 +327,7 @@ export function parseBrief(text: string, base: PlanBrief = DEFAULT_BRIEF): Brief
     }
   b.bathrooms = Math.min(4, Math.max(1, b.bathrooms));
   const ignored = (
-    t.match(
-      /\b(garage|parking|lift|staircase|stairs|floors?|storey|basement|terrace|garden|pool)\b/g,
-    ) ?? []
+    t.match(/\b(garage|lift|staircase|stairs|floors?|storey|basement|terrace|garden|pool)\b/g) ?? []
   ).filter((x, i, a) => a.indexOf(x) === i);
   return { brief: b, understood, ignored, quotes };
 }

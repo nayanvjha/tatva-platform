@@ -34,20 +34,31 @@ export type CannotFitCause =
 export type CannotFitLimitKind = 'coverage' | 'far' | 'envelope' | 'height' | 'floors';
 
 export type RelaxKind =
-  'fewer_bedrooms' | 'remove_extra' | 'more_floors' | 'larger_plot' | 'lower_setbacks';
+  | 'fewer_bedrooms'
+  | 'remove_extra'
+  | 'more_floors'
+  | 'larger_plot'
+  | 'lower_setbacks'
+  // BF-044: one car instead of two, or no parking; a plot wider at the road.
+  | 'fewer_cars'
+  | 'wider_plot';
 
 export interface RelaxSuggestion {
   kind: RelaxKind;
   /** Plain words for the person, numbers filled in from the engine. */
   label: string;
   /** The change to the brief (empty for a plot change). */
-  brief_patch: Partial<Pick<PlanBrief, 'bedrooms' | 'bathrooms' | 'extras'>>;
+  brief_patch: Partial<
+    Pick<PlanBrief, 'bedrooms' | 'bathrooms' | 'extras' | 'parking_cars' | 'attached_baths'>
+  >;
   /** `more_floors`: the floors above the ground to build. */
   floors_above_ground?: number;
   /** `larger_plot`: the smallest plot area (whole m²) that passes the precheck. */
   min_plot_m2?: number;
   /** `lower_setbacks`: the setbacks that pass the precheck (your own numbers only). */
   setbacks_mm?: { front: number; rear: number; side: number };
+  /** BF-044 `wider_plot`: the road-side width (whole mm) the car porch and a room beside it need. */
+  min_frontage_mm?: number;
 }
 
 export interface CannotFit {
@@ -60,6 +71,26 @@ export interface CannotFit {
     source: string;
   };
   relax_suggestions: RelaxSuggestion[];
+}
+
+/** BF-044: one car instead of two, then no parking, for a brief that asks for parking. The
+ * caller keeps only those that pass its precheck. */
+export function parkingRelax(brief: PlanBrief): RelaxSuggestion[] {
+  const cars = brief.parking_cars ?? 0;
+  const out: RelaxSuggestion[] = [];
+  if (cars === 2)
+    out.push({
+      kind: 'fewer_cars',
+      label: 'Park one car instead of two.',
+      brief_patch: { parking_cars: 1 },
+    });
+  if (cars > 0)
+    out.push({
+      kind: 'fewer_cars',
+      label: 'Leave out the parking.',
+      brief_patch: { parking_cars: 0 },
+    });
+  return out;
 }
 
 /** The share of the allowed area a brief's minimum may use (as `checkBriefOnSite`). */
@@ -158,13 +189,24 @@ export function relaxSuggestions(
       bedrooms: brief.bedrooms - 1,
       bathrooms: Math.min(brief.bathrooms, brief.bedrooms - 1),
     };
-    if (fits(b))
+    // BF-044: attached bathrooms stay within the fewer bedrooms and bathrooms.
+    const attached =
+      brief.attached_baths !== undefined
+        ? Math.min(brief.attached_baths, b.bedrooms, b.bathrooms)
+        : undefined;
+    const withAttached = attached === undefined ? b : { ...b, attached_baths: attached };
+    if (fits(withAttached))
       out.push({
         kind: 'fewer_bedrooms',
         label: `Ask for ${b.bedrooms} bedroom${b.bedrooms === 1 ? '' : 's'} instead of ${brief.bedrooms}.`,
-        brief_patch: { bedrooms: b.bedrooms, bathrooms: b.bathrooms },
+        brief_patch: {
+          bedrooms: b.bedrooms,
+          bathrooms: b.bathrooms,
+          ...(attached === undefined ? {} : { attached_baths: attached }),
+        },
       });
   }
+  out.push(...parkingRelax(brief).filter((x) => fits({ ...brief, ...x.brief_patch })));
   for (const e of brief.extras) {
     const extras = brief.extras.filter((x) => x !== e);
     if (fits({ ...brief, extras }))

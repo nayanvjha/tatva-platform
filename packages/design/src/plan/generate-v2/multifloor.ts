@@ -1,7 +1,8 @@
 import type { PlanBrief, PlanFinding, PlanOpening, PlanScene, PlanSite } from '@tatva/contracts';
 import type { Point } from '../../geometry';
 import { analysePlan, projectOnWall } from '../analyse';
-import { DOOR_HEIGHT, DOOR_WIDTH, PASSAGE_MM } from '../india';
+import { DOOR_HEIGHT, DOOR_WIDTH, PARKING_ROOM_ID, parkingCarsOf, PASSAGE_MM } from '../india';
+import { carveRects, porchRect } from './porch';
 import { applyLevelCommand } from '../levels';
 import { createBlankPlan, DEFAULT_LEVEL_ID, levelView, planLength, provenance } from '../model';
 import { buildableEnvelope, resolveSiteRules, SCREENING_NOTE, siteArea } from '../site';
@@ -298,6 +299,8 @@ interface FloorCtxIn {
   stack: boolean;
   /** BF-043: the hard check hook (null: the filter before BF-043, unchanged output). */
   hook: HardHook | null;
+  /** BF-044: the ground floor's car porch cell and the floor less the hall and the porch. */
+  porch?: { rect: Rect; poly: Point[] };
 }
 
 function floorDoorSegs(core: StairCore, k: number, n: number, W: number, D: number) {
@@ -341,7 +344,7 @@ function layoutFloor(
   ];
   const segs = floorDoorSegs(core, k, n, frame.W, frame.D);
   const doorSegs = new Map<string, Seg[]>(hallInAccess ? [[STAIR_ROOM_ID, segs.inner]] : []);
-  const local: Frame = { ...frame, poly: inp.poly };
+  const local: Frame = { ...frame, poly: inp.porch ? inp.porch.poly : inp.poly };
   const entranceSegs: [Point, Point][] = [];
   if (k === 0)
     for (let i = 0; i < inp.poly.length; i++) {
@@ -364,7 +367,10 @@ function layoutFloor(
     accessRooms,
     elders: inp.elders,
     seed: hash32(canonicalJson([inp.seed, core.key, strategy, k])),
-    fixed: [hallCell],
+    fixed: inp.porch
+      ? [hallCell, { room: PARKING_ROOM_ID, rect: inp.porch.rect, poly: rectPoly(inp.porch.rect) }]
+      : [hallCell],
+    ...(inp.porch ? { outerPoly: inp.poly } : {}),
     ...(inp.hook ? { netMin: netMinimums(p) } : {}),
     ...(k > 0 ? { entryId: STAIR_ROOM_ID } : {}),
     ...(doorSegs.size ? { doorSegs } : {}),
@@ -495,6 +501,27 @@ function finishFloor(
     result,
     wet: wetPieces(c.cells, p),
   };
+}
+
+/** BF-044: the porch placements for a ground floor (none needed: one empty entry; a porch that
+ * fits nowhere beside the hall: no entry, so the floor does not fit). */
+function porchOptions(
+  frame: Frame,
+  floor: FloorProgramme,
+  core: StairCore,
+): ({ rect: Rect; poly: Point[] } | undefined)[] {
+  if (!floor.programme.rooms.some((r) => r.key === 'parking')) return [undefined];
+  const cars = Math.max(1, parkingCarsOf(floor.brief));
+  const h = core.hall;
+  const out: { rect: Rect; poly: Point[] }[] = [];
+  for (const side of ['left', 'right'] as const) {
+    const rect = porchRect(frame.W, cars, side);
+    const overlaps = rect.x0 < h.x1 && h.x0 < rect.x1 && rect.y0 < h.y1 && h.y0 < rect.y1;
+    if (overlaps || rect.y1 >= frame.D) continue;
+    const poly = carveRects(frame.W, frame.D, [h, rect]);
+    if (poly) out.push({ rect, poly });
+  }
+  return out;
 }
 
 /** An external stair hall's own outside door, on its landing strip's outer edge. */
@@ -835,22 +862,30 @@ function layoutHome(
       onStage('zoning', slot, floor.level_id);
       onStage('sizing_rooms', slot, floor.level_id);
       const below = floor.index > 0 ? results[floor.index - 1]!.wet : null;
-      const r = layoutFloor(
-        {
-          frame,
-          poly,
-          floor,
-          core,
-          floors: fps,
-          seed,
-          below,
-          elders,
-          stack: biasStack,
-          hook,
-        },
-        s,
-        overTime,
-      );
+      // BF-044: a ground floor with a car porch tries it at the front left, then the front right
+      // corner, beside the stair hall (never over it).
+      const porches = floor.index === 0 ? porchOptions(frame, floor, core) : [undefined];
+      let r: FloorResult | 'timeout' | null = null;
+      for (const porch of porches) {
+        r = layoutFloor(
+          {
+            frame,
+            poly,
+            floor,
+            core,
+            floors: fps,
+            seed,
+            below,
+            elders,
+            stack: biasStack,
+            hook,
+            ...(porch ? { porch } : {}),
+          },
+          s,
+          overTime,
+        );
+        if (r) break;
+      }
       if (r === 'timeout') return { timeout: true };
       onStage('building_walls', slot, floor.level_id);
       onStage('placing_doors_windows', slot, floor.level_id);

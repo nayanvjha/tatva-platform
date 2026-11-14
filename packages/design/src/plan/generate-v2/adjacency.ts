@@ -9,6 +9,8 @@ import type { Programme } from './programme';
 
 export const ENTRANCE = 'entrance';
 export const OUTSIDE = 'outside';
+/** BF-044: the road side, for the car porch (its outside wall on the entrance side). */
+export const ENTRANCE_ROAD = 'entrance_road';
 
 export interface AdjacencyEdge {
   rule: AdjacencyRuleKey;
@@ -72,6 +74,17 @@ export function buildAdjacency(p: Programme, opts: AdjacencyOptions = {}): Adjac
       wet.filter((x) => x.id !== w.id).map((x) => x.id),
     );
   for (const s of has('study')) add('study_living', s.id, 'not_bedroom');
+  // BF-044: the car porch on the road side (when the floor has a main door), beside a hall.
+  for (const c of has('parking')) {
+    if (opts.entrance !== false) add('parking_entrance', c.id, ENTRANCE_ROAD);
+    const halls = [...has('foyer'), ...(living ? [living] : [])].map((r) => r.id);
+    if (halls.length) add('parking_hall', c.id, 'hall', halls);
+  }
+  // BF-044: the elders' bedroom has its own bathroom or a common one beside it. Left out when the
+  // floor has neither (the brief then cannot meet it; nothing to arrange).
+  const commons = has('bath_common').map((r) => r.id);
+  for (const e of p.rooms.filter((r) => r.elders))
+    if (p.bathOf.has(e.id) || commons.length) add('elders_bath', e.id, 'elders_bath', commons);
   const near = [...(kitchen ? [kitchen.id] : []), ...(dining ? [dining.id] : [])];
   if (near.length)
     for (const b of p.rooms.filter((r) => r.key === 'bath_common'))

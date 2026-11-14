@@ -428,6 +428,17 @@ Relax suggestions reuse BF-042's builder and are kept only when the relaxed inpu
 - **Storage** (D-BF-0709): in the browser, locks live only in BF-020's `draft-store.ts` keys: a `locks` field in `tatva.plans.draft.v1` and beside `turns` in `tatva.plans.conversation.v1.<planId>`, parsed lock by lock; they move with the conversation. The editor does not use the design history or the context yet (BF-072, BF-073).
 - **Sizes**: BF-011's `feetInches`, `metres`, `roomSize`, `simpleUnits` moved to the engine (`display-units.ts`, plus `areaText`); `apps/web/.../units-display.ts` re-exports them.
 
+## 2.7u Parking, the elders' bedroom and attached bathrooms (BF-044)
+
+`packages/design/src/plan/`: `india/parking.ts`, `parking-fit.ts`, `generate-v2/porch.ts`; changes in `generate.ts` (`roomsForBrief`, `attachOrder`), `generate-v2/` (programme, adjacency, layout, openings, score, zoning, floors, multifloor), `generate-home.ts`, `cannot-fit.ts`, `areas.ts`, `language.ts`, `brief-draft.ts`, `requirements.ts`. Contracts 0.80.0 (`parking_cars`, `attached_baths`). Decisions D-BF-0440 to D-BF-0449.
+
+- **Car porch** (D-BF-0440, D-BF-0441): room key `parking`, sized from HBC 2017 Table 7.4(1) garage (2,750 by 5,400 mm clear; borrowing it for an open porch is a labelled assumption). Generator v2 carves it out of a front corner before the search (both corners tried; on two or three floors, on the ground floor beside the stair hall), so the rooms are laid out round it. Must edge ADJ-11: its road side is a wide `opening` at least the bay width. Out of area fit, compactness and carpet area; in the footprint and coverage.
+- **Cannot fit** (D-BF-0446): `generateHome` checks the frontage first (`frontageCheck`: bay plus the narrowest front room plus one outer wall) and answers `too_narrow` with `frontage_mm`, `bay_width_mm`, `needed_mm` and relax suggestions (fewer cars, no parking, a wider plot); a porch over the coverage or FAR cap is BF-042's `rule_cap`. Parking always runs on v2.
+- **Elders** (D-BF-0442): the second bedroom (or the only one) is the "Elders' bedroom" on the ground floor; must edge ADJ-13 needs its own bathroom or a common one beside it with doors at most 3,000 mm apart.
+- **Attached bathrooms** (D-BF-0444): `attached_baths` attaches exactly that many, master first, then the elders'; absent, the fixed rule is unchanged (asserted).
+- **Reader** (D-BF-0447): parking, attached bathrooms and parents downstairs with quotes (`BriefRead.family`); no car count is ever assumed.
+- **`parkingFit(plan, cars)`** (D-BF-0448): read-only check of the open space at the road edge; BF-071's `add_parking` will call it.
+
 ## 2.8 Switches
 
 | Switch | Where | Default |

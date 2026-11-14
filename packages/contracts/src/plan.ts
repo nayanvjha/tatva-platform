@@ -204,6 +204,15 @@ export const PLAN_FLOOR_LIMIT_MESSAGE = 'Tatva lays out up to three floors.';
 /** DS-021: a duplex's kitchen rule, word for word. */
 export const PLAN_DUPLEX_KITCHEN_MESSAGE = 'A duplex needs one kitchen.';
 
+/** BF-044 (0.80.0): the most cars a car porch holds (side by side). */
+export const PLAN_MAX_PARKING_CARS = 2;
+/** BF-044: the refusals for attached bathrooms and parking, word for word. */
+export const PLAN_ATTACHED_OVER_BATHS_MESSAGE =
+  'Attached bathrooms cannot be more than the bathrooms you asked for';
+export const PLAN_ATTACHED_OVER_BEDROOMS_MESSAGE =
+  'Attached bathrooms cannot be more than the bedrooms';
+export const PLAN_PARKING_GROUND_ONLY_MESSAGE = 'Parking can only be on the ground floor';
+
 /** DS-021: a floor's kitchen; `none` for a floor without one (an upper floor of a duplex). */
 export const PlanFloorKitchen = z.enum(['closed', 'open', 'none']);
 export type PlanFloorKitchen = z.infer<typeof PlanFloorKitchen>;
@@ -222,6 +231,12 @@ export const PlanFloorBrief = z
     extras: z.array(PlanExtra).max(6),
     living: z.boolean().optional(),
     label: z.string().trim().min(1).max(40).optional(),
+    /** BF-044 (0.80.0, additive): cars to park in a car porch; only the ground floor may hold it
+     * (refined on `PlanBrief`). Absent: no porch. */
+    parking_cars: z.number().int().min(0).max(PLAN_MAX_PARKING_CARS).optional(),
+    /** BF-044 (0.80.0, additive): how many of this floor's bathrooms are attached to bedrooms.
+     * Absent: the generator's fixed rule. At most the floor's bathrooms and bedrooms. */
+    attached_baths: z.number().int().min(0).max(4).optional(),
   })
   .strict();
 export type PlanFloorBrief = z.infer<typeof PlanFloorBrief>;
@@ -273,12 +288,36 @@ export const PlanBrief = z
       .optional(),
     stair: PlanStairChoice.optional(),
     kind: PlanHomeLayout.optional(),
+    /** BF-044 (0.80.0, additive): cars to park in a car porch on the road side (0 to 2). Absent
+     * or 0: no porch, today's behaviour exactly. With floors, the porch is on the ground floor. */
+    parking_cars: z.number().int().min(0).max(PLAN_MAX_PARKING_CARS).optional(),
+    /** BF-044 (0.80.0, additive): how many bathrooms are attached to bedrooms (master first,
+     * then the elders' bedroom, then in order); the rest are common. Absent: the generator's
+     * fixed rule. At most `bathrooms` and at most `bedrooms`. */
+    attached_baths: z.number().int().min(0).max(4).optional(),
   })
   .strict()
   .superRefine((b, ctx) => {
     const issue = (message: string, path: (string | number)[]) =>
       ctx.addIssue({ code: 'custom', message, path });
     const floors = b.floors;
+    // BF-044: attached bathrooms within the bathrooms and bedrooms; parking on the ground only.
+    if (b.attached_baths !== undefined) {
+      if (b.attached_baths > b.bathrooms)
+        issue(PLAN_ATTACHED_OVER_BATHS_MESSAGE, ['attached_baths']);
+      if (b.attached_baths > b.bedrooms)
+        issue(PLAN_ATTACHED_OVER_BEDROOMS_MESSAGE, ['attached_baths']);
+    }
+    floors?.forEach((f, i) => {
+      if (f.attached_baths !== undefined) {
+        if (f.attached_baths > f.bathrooms)
+          issue(PLAN_ATTACHED_OVER_BATHS_MESSAGE, ['floors', i, 'attached_baths']);
+        if (f.attached_baths > f.bedrooms)
+          issue(PLAN_ATTACHED_OVER_BEDROOMS_MESSAGE, ['floors', i, 'attached_baths']);
+      }
+      if (i > 0 && (f.parking_cars ?? 0) > 0)
+        issue(PLAN_PARKING_GROUND_ONLY_MESSAGE, ['floors', i, 'parking_cars']);
+    });
     if (!floors) {
       if (b.kind && b.kind !== 'single') issue('A G+1 or a duplex needs its floors', ['floors']);
       if (b.stair) issue('A stair needs two or more floors', ['stair']);
@@ -1373,6 +1412,9 @@ export const PlanRelaxSuggestion = z
       'more_floors',
       'larger_plot',
       'lower_setbacks',
+      // BF-044 (0.80.0, additive): one car instead of two or no parking; a wider road side.
+      'fewer_cars',
+      'wider_plot',
     ]),
     label: z.string().max(300),
     brief_patch: z
@@ -1380,10 +1422,15 @@ export const PlanRelaxSuggestion = z
         bedrooms: z.number().int().min(1).max(4).optional(),
         bathrooms: z.number().int().min(1).max(4).optional(),
         extras: z.array(PlanExtra).max(6).optional(),
+        /** BF-044 (0.80.0, additive). */
+        parking_cars: z.number().int().min(0).max(PLAN_MAX_PARKING_CARS).optional(),
+        attached_baths: z.number().int().min(0).max(4).optional(),
       })
       .strict(),
     floors_above_ground: z.number().int().min(1).max(3).optional(),
     min_plot_m2: z.number().int().positive().optional(),
+    /** BF-044 (0.80.0, additive): the road-side width a wider plot needs (calculated). */
+    min_frontage_mm: z.number().int().positive().optional(),
     setbacks_mm: z
       .object({
         front: z.number().int().min(0),

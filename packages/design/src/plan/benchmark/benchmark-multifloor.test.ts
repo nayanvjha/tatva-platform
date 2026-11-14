@@ -68,9 +68,26 @@ const MF_NO_SITE_HASH_BEFORE_BF042: Readonly<Record<string, string>> = Object.fr
   'mf20-worst-g2': '34fa7e61',
 });
 
+/** BF-044 (D-BF-0445): the elders fixtures changed on purpose (the elders' bedroom is named,
+ * a second bathroom moves down with it when the floor above keeps one, and it must have a
+ * bathroom attached or beside it); every other hash holds. */
+const MF_BF044_ELDERS_HASHES: Readonly<Record<string, string>> = Object.freeze({
+  'mf07-duplex-elders': '3fc20ba2',
+  'mf08-g1-elders': 'e42185f8',
+  'mf20-worst-g2': '9e5f4f20',
+});
+
 describe('multi-floor no-site output is byte-identical after BF-042', () => {
   it.each(mf.filter((f) => !f.site).map((f) => [f.id]))('%s', (id) => {
     const r = runMultiFloorBenchmark({ only: [id], repeat: false }).results[0]!;
-    expect(r.output_hash).toBe(MF_NO_SITE_HASH_BEFORE_BF042[id]);
+    expect(r.output_hash).toBe(MF_BF044_ELDERS_HASHES[id] ?? MF_NO_SITE_HASH_BEFORE_BF042[id]);
+  });
+  it('BF-044 changed only the fixtures with elders at home', () => {
+    expect(Object.keys(MF_BF044_ELDERS_HASHES).sort()).toEqual(
+      mf
+        .filter((f) => !f.site && f.brief.priorities.includes('elders'))
+        .map((f) => f.id)
+        .sort(),
+    );
   });
 });
