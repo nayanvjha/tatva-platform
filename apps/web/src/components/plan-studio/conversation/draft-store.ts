@@ -7,6 +7,7 @@ import {
   type PlanConversationTurn,
   PlanId,
 } from '@tatva/contracts';
+import { RequirementFlowDraft } from './requirement-flow';
 
 /**
  * BF-020 (D-BF-0201, REVIEW): the one store of conversation turns, on this device. Before a plan
@@ -31,7 +32,15 @@ export interface ConversationDraft {
   requirements: HomeRequirements | null;
   /** BF-070: what the person asked Tatva to keep. Absent in drafts saved before BF-070. */
   locks?: Lock[];
+  /**
+   * BF-021: the requirement flow (asked, not sure, pending, questions asked, the open question),
+   * so a reload resumes at the same question. Optional: a BF-020 draft has none.
+   */
+  flow?: RequirementFlowDraft;
 }
+
+const REQUIRED_KEYS = ['conversation', 'id', 'requirements'];
+const OPTIONAL_KEYS = ['flow', 'locks'];
 
 function storage(): Storage | null {
   try {
@@ -85,19 +94,25 @@ export function parseLocks(raw: unknown): Lock[] {
 export function parseDraft(raw: unknown): ConversationDraft | null {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
   const o = raw as Record<string, unknown>;
-  const keys = Object.keys(o).sort().join(',');
-  if (keys !== 'conversation,id,requirements' && keys !== 'conversation,id,locks,requirements')
-    return null;
+  const keys = Object.keys(o);
+  if (!REQUIRED_KEYS.every((k) => keys.includes(k))) return null;
+  if (keys.some((k) => !REQUIRED_KEYS.includes(k) && !OPTIONAL_KEYS.includes(k))) return null;
   const id = PlanId.safeParse(o.id);
   const conversation = PlanConversation.safeParse(o.conversation);
   const requirements = HomeRequirements.nullable().safeParse(o.requirements);
   if (!id.success || !conversation.success || !requirements.success) return null;
-  return {
+  const draft: ConversationDraft = {
     id: id.data,
     conversation: conversation.data,
     requirements: requirements.data,
     ...('locks' in o ? { locks: parseLocks(o.locks) } : {}),
   };
+  if ('flow' in o) {
+    const flow = RequirementFlowDraft.safeParse(o.flow);
+    if (!flow.success) return null;
+    draft.flow = flow.data;
+  }
+  return draft;
 }
 
 export function readDraft(): ConversationDraft | null {

@@ -90,13 +90,13 @@ test.describe('Conversation shell (BF-020)', () => {
     await expect(region).toBeVisible();
     await expect(log).toContainText(SENTENCE);
     await expect(log).toContainText('Here is what I understood', { timeout: 1_000 });
-    await expect(log.getByText(RULE_LABEL)).toHaveCount(1);
+    // BF-021: the understanding card is followed by the first missing essential, as a question
+    // card that takes focus.
+    await expect(log.getByText(RULE_LABEL)).toHaveCount(2);
     await expect(log.getByText('You', { exact: true })).toHaveCount(1);
-    await expect(log.getByText('Tatva', { exact: true })).toHaveCount(1);
+    await expect(log.getByText('Tatva', { exact: true })).toHaveCount(2);
     await expect(page.getByText('Your plan will appear here')).toBeVisible();
-    await expect(
-      page.getByRole('textbox', { name: 'Tell Tatva what you would like' }),
-    ).toBeFocused();
+    await expect(log.getByText('How many floors would you like?', { exact: true })).toBeFocused();
     await noAiWord(page);
     await serious(page, 'conversation');
 
@@ -137,7 +137,7 @@ test.describe('Conversation shell (BF-020)', () => {
     await box.fill('hello there');
     await page.getByRole('button', { name: 'Send', exact: true }).click();
     await expect(log).toContainText('I could not understand that yet');
-    await expect(log.getByText(RULE_LABEL)).toHaveCount(2);
+    await expect(log.getByText(RULE_LABEL)).toHaveCount(3);
     await noAiWord(page);
 
     // Markup shows as text.
@@ -152,7 +152,7 @@ test.describe('Conversation shell (BF-020)', () => {
     await page.getByRole('button', { name: 'Continue where I left off' }).click();
     await expect(log).toContainText(SENTENCE);
     await expect(log).toContainText('I could not understand that yet');
-    await expect(log.getByText(RULE_LABEL)).toHaveCount(3);
+    await expect(log.getByText(RULE_LABEL)).toHaveCount(4);
     await noAiWord(page);
     await serious(page, 'restored');
   });

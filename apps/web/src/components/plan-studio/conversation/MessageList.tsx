@@ -2,10 +2,12 @@
 
 import type { InterpretReader, PlanConversationTurn } from '@tatva/contracts';
 import { Info } from 'lucide-react';
-import { type Ref, useEffect, useRef } from 'react';
+import { type ReactNode, type Ref, useEffect, useRef } from 'react';
 import { HONESTY_LABELS } from '../honesty';
 import { CONV_COPY as C } from './copy';
 import styles from './conversation.module.css';
+import { linesFromText } from './understanding';
+import { UnderstandingCard } from './UnderstandingCard';
 
 /** The honesty label for who read the words (07 section 6, D-BF-0205). */
 export const labelFor = (reader: InterpretReader): string =>
@@ -24,6 +26,7 @@ export function MessageList({
   firstOptionRef,
   disabled = false,
   scrollKey,
+  renderQuestion,
 }: {
   turns: readonly PlanConversationTurn[];
   /** Words being read now (not yet a turn). */
@@ -35,6 +38,8 @@ export function MessageList({
   disabled?: boolean;
   /** Changes when the space for the list changes (sheet height), to keep the newest in view. */
   scrollKey?: string;
+  /** BF-021: draws a requirement question (a question turn with a `slot`) as a question card. */
+  renderQuestion?: (turn: PlanConversationTurn, index: number) => ReactNode;
 }) {
   const lastQuestion = turns.findLastIndex((t) => t.result?.kind === 'question');
   const logRef = useRef<HTMLDivElement>(null);
@@ -64,6 +69,11 @@ export function MessageList({
             ) : (
               <TatvaBody
                 turn={t}
+                question={
+                  renderQuestion && t.result?.kind === 'question' && t.result.slot
+                    ? renderQuestion(t, i)
+                    : undefined
+                }
                 onChoose={onChoose}
                 disabled={disabled}
                 optionRef={i === lastQuestion ? firstOptionRef : undefined}
@@ -90,11 +100,13 @@ export function MessageList({
 
 function TatvaBody({
   turn,
+  question,
   onChoose,
   optionRef,
   disabled,
 }: {
   turn: PlanConversationTurn;
+  question?: ReactNode;
   onChoose: (text: string) => void;
   optionRef?: Ref<HTMLButtonElement>;
   disabled: boolean;
@@ -103,6 +115,9 @@ function TatvaBody({
   if (!r) return <p className={styles.body}>{turn.text}</p>;
   switch (r.kind) {
     case 'requirements': {
+      // BF-021: the understanding card, kept in the turn's text as it was at that moment.
+      const card = linesFromText(turn.text);
+      if (card) return <UnderstandingCard lines={card} />;
       const lines = turn.text.split('\n').filter((l) => l.trim());
       return (
         <>
@@ -116,6 +131,7 @@ function TatvaBody({
       );
     }
     case 'question':
+      if (question !== undefined) return <>{question}</>;
       return (
         <>
           <p className={styles.body}>{r.question}</p>
