@@ -973,6 +973,20 @@
   vector-effect: non-scaling-stroke;
 }
 
+/* BF-044: the car porch's open road side (a gap over the room outline, then a dashed line). */
+.thumbOpenGap {
+  stroke: var(--tv-color-chalk-2);
+  stroke-width: 3;
+  vector-effect: non-scaling-stroke;
+}
+
+.thumbOpenSide {
+  stroke: var(--tv-color-ink-1);
+  stroke-width: 1;
+  stroke-dasharray: 4 3;
+  vector-effect: non-scaling-stroke;
+}
+
 .thumbText {
   fill: var(--tv-text-secondary);
   font-family: var(--tv-font-family-text);
@@ -2411,4 +2425,34 @@
   .askActions {
     flex-direction: column;
   }
+}
+
+/* BF-080: storage full and private window notices; the person's change stays on screen. */
+.storageNotice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tv-space-8);
+  margin: var(--tv-space-8) 0;
+  padding: var(--tv-space-8) var(--tv-space-12);
+  border: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+  border-radius: var(--tv-radius-card);
+  background: var(--tv-surface-card);
+}
+
+.storageNoticeText {
+  display: flex;
+  align-items: center;
+  gap: var(--tv-space-8);
+  margin: 0;
+  flex: 1 1 16rem;
+  color: var(--tv-status-danger-text);
+  font-size: var(--tv-type-small-size);
+}
+
+.saveStatus {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--tv-space-4);
+  min-width: 0;
 }

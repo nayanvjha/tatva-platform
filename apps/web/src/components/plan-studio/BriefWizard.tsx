@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  PlanBrief as PlanBriefSchema,
   type PlanBrief,
   type PlanFinding,
   PlanScene as PlanSceneSchema,
@@ -38,8 +39,14 @@ import {
   explainVariant,
   cannotFitWords,
   type CannotFit,
+  attachOrder,
+  isCarPorchRoom,
+  PARKING_SIZE_NOTE,
+  pointAt,
+  parkingSizeWords,
+  type GenerateHomeResult,
 } from '@tatva/design';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { FloorRooms, floorsProblem, FloorsStep, withFloorSummary } from './FloorsStep';
 import { HONESTY_LABELS } from './honesty';
 import { DescribeStep } from './DescribeStep';
@@ -201,6 +208,23 @@ export function PlanThumb({ scene, label }: { scene: PlanScene; label: string })
           />
         ) : null,
       )}
+      {/* BF-044: the car porch's open road side as a dashed line. */}
+      {an.openings.map((o) => {
+        if (!o.wall || o.opening.kind !== 'opening') return null;
+        const porch = o.sides.find((id) => {
+          const room = scene.rooms.find((x) => x.id === id);
+          return room ? isCarPorchRoom(room) : false;
+        });
+        if (!porch || !o.sides.includes(null)) return null;
+        const a = pointAt(o.wall, o.opening.offset_mm - o.opening.width_mm / 2);
+        const c = pointAt(o.wall, o.opening.offset_mm + o.opening.width_mm / 2);
+        return (
+          <g key={`o${o.opening.id}`} data-porch-open-side="">
+            <line className={styles.thumbOpenGap} x1={a.x} y1={a.y} x2={c.x} y2={c.y} />
+            <line className={styles.thumbOpenSide} x1={a.x} y1={a.y} x2={c.x} y2={c.y} />
+          </g>
+        );
+      })}
       {an.rooms.map((r) => {
         if (!r.polygon) return null;
         const p = interiorPoint(r.polygon);
@@ -301,11 +325,30 @@ interface Generated {
   findings: PlanFinding[];
 }
 
+/** BF-032: one engine stage in the words the Layouts step lists ("Placing rooms (layout A)"). */
+export function stageText(
+  s: GenerationStageV2 | GenerationStageMF,
+  v: string | null,
+  l?: string | null,
+): string {
+  const floor = l ? LEVEL_NAMES[Number(l.slice(1)) - 1]?.toLowerCase() : null;
+  return `${STAGE_LABEL[s]}${v ? ` (layout ${v}${floor ? `, ${floor}` : ''})` : ''}`;
+}
+
+/** BF-032: layouts already made from the conversation (`startDesigns`), so they are not made twice. */
+export interface WizardLayouts {
+  home: Extract<GenerateHomeResult, { ok: true }>;
+  stages: string[];
+}
+
 export function BriefWizard({
   onDone,
   onCancel,
   defaultEngine = 'v1',
   initialText,
+  initialBrief,
+  startAt,
+  initialLayouts,
 }: {
   onDone: (scene: PlanScene) => void;
   onCancel: () => void;
@@ -313,29 +356,49 @@ export function BriefWizard({
   defaultEngine?: 'v1' | 'v2';
   /** BF-012 (D-BF-0120): the home screen's words, the Describe step's starting text. */
   initialText?: string;
+  /**
+   * BF-032 (D-BF-0320): the brief from the conversation's requirements. With `startAt:
+   * 'Layouts'` the wizard opens at its Layouts step with this brief; absent, nothing changes.
+   */
+  initialBrief?: PlanBrief;
+  startAt?: 'Layouts';
+  /** BF-032: the layouts already made for `initialBrief`; without them the step makes them. */
+  initialLayouts?: WizardLayouts;
 }) {
-  const [step, setStep] = useState(0);
-  const [brief, setBrief] = useState<PlanBrief>(DEFAULT_BRIEF);
+  const opening = startAt === 'Layouts' && initialBrief ? initialBrief : null;
+  const [step, setStep] = useState(() =>
+    opening ? (isPlottedHome(opening.home) ? STEPS_HOUSE : STEPS_FLAT).length : 0,
+  );
+  const [brief, setBrief] = useState<PlanBrief>(opening ?? DEFAULT_BRIEF);
   const [unit, setUnit] = useState<'m' | 'ft'>('ft');
-  const [w, setW] = useState('30');
-  const [d, setD] = useState('40');
-  const [stages, setStages] = useState<string[]>([]);
-  const [result, setResult] = useState<Generated[] | null>(null);
+  const [w, setW] = useState(() =>
+    opening ? String(Math.round((opening.plot_width_mm / 304.8) * 10) / 10) : '30',
+  );
+  const [d, setD] = useState(() =>
+    opening ? String(Math.round((opening.plot_depth_mm / 304.8) * 10) / 10) : '40',
+  );
+  const seeded = opening && initialLayouts ? initialLayouts : null;
+  const [stages, setStages] = useState<string[]>(seeded?.stages ?? []);
+  const [result, setResult] = useState<Generated[] | null>(
+    seeded
+      ? seeded.home.options.map((o) => ({ variant: o.variant, findings: o.soft_findings }))
+      : null,
+  );
   const [refused, setRefused] = useState<{
     reason: string;
     suggestion: string;
     cannot_fit?: CannotFit;
   } | null>(null);
-  const [pick, setPick] = useState<string | null>(null);
+  const [pick, setPick] = useState<string | null>(() => result?.[0]?.variant.key ?? null);
   const [sizeError, setSizeError] = useState<string | null>(null);
   // DS-018: the plot setup (optional), and whether its screen is showing.
   const [site, setSite] = useState<SiteSetupResult | null>(null);
   const [siteOpen, setSiteOpen] = useState(false);
   // DS-019: which layout engine runs, and why some layouts are missing.
   const [engine, setEngine] = useState<'v1' | 'v2'>(defaultEngine);
-  const [problems, setProblems] = useState<string[]>([]);
+  const [problems, setProblems] = useState<string[]>(seeded?.home.problems ?? []);
   // BF-043: whether the engine removed layouts with a hard finding (said in words, never a count).
-  const [checkedMore, setCheckedMore] = useState(false);
+  const [checkedMore, setCheckedMore] = useState(() => (seeded?.home.removed.count ?? 0) > 0);
 
   const set = (p: Partial<PlanBrief>) => setBrief((b) => ({ ...b, ...p }));
   // DS-021: steps by name (a flat has no Floors step).
@@ -390,8 +453,7 @@ export function BriefWizard({
       v: string | null,
       l?: string | null,
     ) => {
-      const floor = l ? LEVEL_NAMES[Number(l.slice(1)) - 1]?.toLowerCase() : null;
-      seen.push(`${STAGE_LABEL[s]}${v ? ` (layout ${v}${floor ? `, ${floor}` : ''})` : ''}`);
+      seen.push(stageText(s, v, l));
     };
     // BF-043: every layout comes through `generateHome`, which routes two or three floors to the
     // multi-floor path and one floor to the engine chosen here, removes any layout with a hard
@@ -423,8 +485,69 @@ export function BriefWizard({
     setPick(list[0]?.variant.key ?? null);
   };
 
+  // BF-032: opened at Layouts with a brief and no layouts yet: make them once, as Review does.
+  const madeOnOpen = useRef(false);
+  useEffect(() => {
+    if (madeOnOpen.current || !opening || seeded) return;
+    madeOnOpen.current = true;
+    generate();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const onSite = site ? checkBriefOnSite(brief, site.site) : null;
   const floorIssue = multi ? floorsProblem(brief) : null;
+  // BF-044: the contract's plain words for attached bathrooms over the bathrooms or bedrooms,
+  // shown next to the stepper (Next waits until it is fixed).
+  const attachedIssue = (() => {
+    if (brief.attached_baths === undefined) return null;
+    const p = PlanBriefSchema.safeParse(brief);
+    return p.success
+      ? null
+      : (p.error.issues.find((i) => i.path[0] === 'attached_baths')?.message ?? null);
+  })();
+  const setParking = (cars: 0 | 1 | 2) =>
+    setBrief((b) => {
+      const { parking_cars: _p, ...rest } = b;
+      return cars ? { ...rest, parking_cars: cars } : rest;
+    });
+  // The attached count the fixed rule gives when the person has not set one.
+  const attachedShown =
+    brief.attached_baths ??
+    attachOrder(
+      Array.from({ length: brief.bedrooms }, (_, i) => `bed${i + 1}`),
+      brief.bathrooms,
+      undefined,
+      null,
+    ).length;
+  const parkingPicker = (
+    <fieldset className={styles.field}>
+      <legend className={styles.h3}>Parking</legend>
+      <div className={styles.chips}>
+        {(
+          [
+            [0, 'None'],
+            [1, 'Parking for 1 car'],
+            [2, 'Parking for 2 cars'],
+          ] as const
+        ).map(([n, l]) => (
+          <button
+            key={n}
+            type="button"
+            className={`${styles.chip} ${(brief.parking_cars ?? 0) === n ? styles.chipOn : ''}`}
+            aria-pressed={(brief.parking_cars ?? 0) === n}
+            onClick={() => setParking(n)}
+          >
+            {l}
+          </button>
+        ))}
+      </div>
+      {brief.parking_cars ? (
+        <p className={styles.caption}>
+          {`Car porch on the road side, ${parkingSizeWords(brief.parking_cars, unit)} inside. ${PARKING_SIZE_NOTE}`}
+        </p>
+      ) : null}
+    </fieldset>
+  );
   const precheck: { ok: true } | { ok: false; reason: string; suggestion: string } = multi
     ? floorIssue
       ? { ok: false, reason: floorIssue, suggestion: '' }
@@ -624,7 +747,12 @@ export function BriefWizard({
         <FloorsStep brief={brief} site={site?.site ?? null} onChange={setBrief} />
       ) : null}
 
-      {name === 'Rooms' && multi ? <FloorRooms brief={brief} onChange={setBrief} /> : null}
+      {name === 'Rooms' && multi ? (
+        <>
+          <FloorRooms brief={brief} onChange={setBrief} />
+          {parkingPicker}
+        </>
+      ) : null}
 
       {name === 'Rooms' && !multi ? (
         <>
@@ -657,10 +785,26 @@ export function BriefWizard({
               onChange={(v) => set({ bathrooms: v })}
             />
           </div>
-          <p className={styles.caption}>
-            With two or more bathrooms, the first goes inside the master bedroom and the last is
-            common.
-          </p>
+          <div className={styles.field}>
+            <Counter
+              label="Attached bathrooms"
+              value={attachedShown}
+              min={0}
+              max={Math.min(4, Math.max(brief.bathrooms, attachedShown))}
+              onChange={(v) => set({ attached_baths: v })}
+            />
+            {attachedIssue ? (
+              <p className={styles.error} role="alert">
+                {`${attachedIssue}.`}
+              </p>
+            ) : (
+              <p className={styles.caption}>
+                {brief.attached_baths === undefined
+                  ? 'With two or more bathrooms, the first goes inside the master bedroom and the last is common.'
+                  : "Attached bathrooms go inside the master bedroom first, then the elders' bedroom, then the others; the rest are common."}
+              </p>
+            )}
+          </div>
           <fieldset className={styles.field}>
             <legend className={styles.h3}>Kitchen</legend>
             <div className={styles.chips}>
@@ -682,6 +826,7 @@ export function BriefWizard({
               </button>
             </div>
           </fieldset>
+          {parkingPicker}
           <fieldset className={styles.field}>
             <legend className={styles.h3}>Also include</legend>
             <div className={styles.chips}>
@@ -735,6 +880,11 @@ export function BriefWizard({
               </button>
             ))}
           </div>
+          {brief.priorities.includes('elders') ? (
+            <p className={styles.caption}>
+              {`Tatva puts an Elders' bedroom on the ground floor with an attached bathroom, or one next to it a few steps from its door.`}
+            </p>
+          ) : null}
           <p className={styles.caption}>
             Bigger rooms take space from the others; the checks show what that costs.
           </p>
@@ -863,7 +1013,10 @@ export function BriefWizard({
                             `${LEVEL_NAMES[i]}: ${f.bedrooms} bedrooms, ${f.bathrooms} bathrooms, ${f.kitchen === 'none' ? 'no kitchen' : `${f.kitchen} kitchen`}${f.extras.length ? `, ${f.extras.join(', ')}` : ''}`,
                         )
                         .join('; ')
-                    : `${brief.bedrooms} bedrooms, ${brief.bathrooms} bathrooms, ${brief.kitchen} kitchen${brief.extras.length ? `, ${brief.extras.join(', ')}` : ''}`}
+                    : `${brief.bedrooms} bedrooms, ${brief.bathrooms} bathrooms${brief.attached_baths !== undefined ? ` (${brief.attached_baths} attached)` : ''}, ${brief.kitchen} kitchen${brief.extras.length ? `, ${brief.extras.join(', ')}` : ''}`}
+                  {brief.parking_cars
+                    ? `; parking for ${brief.parking_cars} car${brief.parking_cars === 1 ? '' : 's'}`
+                    : ''}
                 </td>
                 <td>
                   <button
@@ -1088,7 +1241,7 @@ export function BriefWizard({
           <button
             type="button"
             className={styles.btnPrimary}
-            disabled={name === 'Rooms' && floorIssue !== null}
+            disabled={name === 'Rooms' && (floorIssue !== null || attachedIssue !== null)}
             onClick={() => {
               if (name === 'Home' && !applySize()) return;
               setStep((s) => s + 1);

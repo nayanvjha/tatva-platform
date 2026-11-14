@@ -145,7 +145,7 @@ describe('briefFromRequirements', () => {
     expect(r.ok && r.brief.vastu).toBe(vastu);
   });
 
-  it('keeps the beginner-only fields out of the brief', () => {
+  it('BF-044: carries parking and attached baths, and the elder bedroom as elders', () => {
     const r = briefFromRequirements(
       withPlot({
         parking_cars: 2,
@@ -161,8 +161,17 @@ describe('briefFromRequirements', () => {
     );
     expect(r.ok).toBe(true);
     if (r.ok) {
-      for (const k of ['parking_cars', 'elder_bedroom_ground', 'attached_baths', 'north', 'units'])
+      expect(r.brief.parking_cars).toBe(2);
+      expect(r.brief.attached_baths).toBe(1);
+      expect(r.brief.priorities).toContain('elders');
+      for (const k of ['elder_bedroom_ground', 'north', 'units'])
         expect(PlanBriefKeys(r.brief)).not.toContain(k);
+      // And back: the brief's parking and attached baths reach the requirements once each.
+      const req = requirementsFromBrief(r.brief);
+      expect(req.parking_cars).toBe(2);
+      expect(req.attached_baths).toBe(1);
+      const again = briefFromRequirements(req);
+      expect(again.ok && again.brief).toEqual(r.brief);
     }
   });
 

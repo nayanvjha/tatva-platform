@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { analysePlan } from '../analyse';
 import { ADJACENCY_RULES } from '../india';
 import { DEFAULT_BRIEF } from '../language';
-import { buildAdjacency, ENTRANCE } from './adjacency';
+import { buildAdjacency, ENTRANCE, ENTRANCE_ROAD } from './adjacency';
 import { generatePlansV2 } from './index';
 import { buildProgramme } from './programme';
 
@@ -74,5 +74,40 @@ describe('generator v2 adjacency graph (DS-019 sub-task 4)', () => {
           ).toBe(true);
       }
     }
+  });
+});
+
+describe('BF-044 adjacency: car porch and elders', () => {
+  it('adds the must edge to the road side and the should edge beside a hall for a porch', () => {
+    const edges = buildAdjacency(buildProgramme({ ...DEFAULT_BRIEF, parking_cars: 1 }));
+    const road = edges.find((e) => e.rule === 'parking_entrance')!;
+    expect(road).toMatchObject({ id: 'ADJ-11', kind: 'must', a: 'parking', b: ENTRANCE_ROAD });
+    const hall = edges.find((e) => e.rule === 'parking_hall')!;
+    expect(hall.kind).toBe('should');
+    expect(hall.alternatives).toContain('living');
+    // An upper floor (no main door) never asks for the road side.
+    const up = buildAdjacency(buildProgramme({ ...DEFAULT_BRIEF, parking_cars: 1 }), {
+      entrance: false,
+    });
+    expect(up.some((e) => e.rule === 'parking_entrance')).toBe(false);
+    expect(
+      buildAdjacency(buildProgramme(DEFAULT_BRIEF)).some((e) => e.rule.startsWith('parking')),
+    ).toBe(false);
+  });
+
+  it("adds a must edge for the elders' bedroom and its bathroom", () => {
+    const p = buildProgramme({
+      ...DEFAULT_BRIEF,
+      bedrooms: 3,
+      bathrooms: 2,
+      priorities: ['elders'],
+    });
+    const e = buildAdjacency(p).find((x) => x.rule === 'elders_bath')!;
+    expect(e).toMatchObject({ id: 'ADJ-13', kind: 'must', a: 'bed2' });
+    expect(e.alternatives).toEqual(p.rooms.filter((r) => r.key === 'bath_common').map((r) => r.id));
+    expect(ADJACENCY_RULES.elders_bath.kind).toBe('must');
+    expect(
+      buildAdjacency(buildProgramme(DEFAULT_BRIEF)).some((x) => x.rule === 'elders_bath'),
+    ).toBe(false);
   });
 });

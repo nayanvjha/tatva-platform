@@ -6,6 +6,7 @@ import {
   isQuoteOf,
   mergeBriefDraft,
   numbersIn,
+  PARKING_CARS_QUESTION,
   readBriefByGrammar,
 } from './brief-draft';
 import { DEFAULT_BRIEF } from './language';
@@ -346,5 +347,59 @@ describe('BF-031: extended facing, Hinglish counts and new words', () => {
   it('a Vastu said not to be wanted is not read as wanted', () => {
     for (const t of ['vastu nahi chahiye', "don't need vastu", 'vastu not needed'])
       expect(readBriefByGrammar(t).brief.vastu, t).toBe(false);
+  });
+});
+
+describe('BF-044 reader: parking and family words (rule based)', () => {
+  it.each([
+    ['3BHK with parking for 1 car', 1, 'parking for 1 car'],
+    ['2 car parking please', 2, '2 car parking'],
+    ['need two-car porch', 2, 'two-car porch'],
+    ['do gaadi ke liye jagah chahiye', 2, 'do gaadi ke liye jagah'],
+    ['ek car parking', 1, 'ek car parking'],
+  ])('%s', (text, cars, quote) => {
+    const r = readBriefByGrammar(text);
+    expect(r.brief.parking_cars).toBe(cars);
+    expect(r.family?.parking_cars).toEqual({ value: cars, quote });
+    expect(r.ignored).not.toContain('parking');
+  });
+
+  it.each(['3BHK with parking', 'a car porch', 'gaadi ke liye jagah'])(
+    'never assumes a car count: %s',
+    (text) => {
+      const r = readBriefByGrammar(text);
+      expect(r.brief.parking_cars).toBeUndefined();
+      expect(r.family?.parking_cars).toBeUndefined();
+      expect(r.family?.parking_cars_unknown?.quote.length).toBeGreaterThan(3);
+      expect(PARKING_CARS_QUESTION).toBe('For how many cars?');
+    },
+  );
+
+  it('reads an attached bathroom in every bedroom when the bedrooms are said', () => {
+    const r = readBriefByGrammar('3BHK with attached bathroom in every bedroom');
+    expect(r.brief.attached_baths).toBe(3);
+    expect(r.brief.bathrooms).toBe(3);
+    expect(r.family?.attached_baths).toEqual({
+      value: 3,
+      quote: 'attached bathroom in every bedroom',
+    });
+    // Without the bedrooms said, no number is set.
+    expect(readBriefByGrammar('attached bathroom in every bedroom').brief.attached_baths).toBe(
+      undefined,
+    );
+    // Said bathrooms are kept; the attached count stays within them.
+    const two = readBriefByGrammar('3BHK, 2 bathrooms, attached bathroom in every bedroom');
+    expect(two.brief.bathrooms).toBe(2);
+    expect(two.brief.attached_baths).toBe(2);
+  });
+
+  it("reads parents' room downstairs as elders at home, with its words", () => {
+    const r = readBriefByGrammar("2BHK, parents' room downstairs");
+    expect(r.brief.priorities).toContain('elders');
+    expect(r.family?.elders_ground).toEqual({ quote: "parents' room downstairs" });
+  });
+
+  it('keeps garage out of scope', () => {
+    expect(readBriefByGrammar('2BHK with a garage').ignored).toContain('garage');
   });
 });

@@ -56,40 +56,40 @@ beforeEach(() => {
 });
 
 describe('plan store (on this device)', () => {
-  it('saves, lists, loads and deletes a plan', () => {
+  it('saves, lists, loads and deletes a plan', async () => {
     const plan = createBlankPlan('Flat 12B');
-    expect(savePlan('p1', plan).ok).toBe(true);
-    expect(listPlans().map((p) => p.name)).toEqual(['Flat 12B']);
-    expect(loadPlan('p1')?.name).toBe('Flat 12B');
-    deletePlan('p1');
-    expect(listPlans()).toEqual([]);
-    expect(loadPlan('p1')).toBeNull();
+    expect((await savePlan('p1', plan)).ok).toBe(true);
+    expect((await listPlans()).map((p) => p.name)).toEqual(['Flat 12B']);
+    expect((await loadPlan('p1'))?.name).toBe('Flat 12B');
+    await deletePlan('p1');
+    expect(await listPlans()).toEqual([]);
+    expect(await loadPlan('p1')).toBeNull();
   });
 
-  it('refuses a damaged or out-of-range plan instead of trusting it', () => {
+  it('refuses a damaged or out-of-range plan instead of trusting it', async () => {
     const bad = { ...createBlankPlan('Bad'), walls: [{ id: 'w1', a: 'x', b: 'y' }] } as never;
-    expect(savePlan('p2', bad).ok).toBe(false);
+    expect((await savePlan('p2', bad)).ok).toBe(false);
     window.localStorage.setItem('tatva.plans.plan.v1.p3', '{"schema":"plan-1"');
-    expect(loadPlan('p3')).toBeNull();
+    expect(await loadPlan('p3')).toBeNull();
   });
 
-  it('a layout from generateHome saves with its generator stamp and no hard finding (BF-043)', () => {
+  it('a layout from generateHome saves with its generator stamp and no hard finding (BF-043)', async () => {
     const res = generateHome({ ...DEFAULT_BRIEF, bedrooms: 3 }, null, { engine: 'v2' });
     if (!res.ok) throw new Error('fixture');
     const scene = res.options[0]!.scene;
     expect(validatePlan(scene).filter(isHardFinding)).toEqual([]);
-    expect(savePlan('p5', scene).ok).toBe(true);
-    expect(loadPlan('p5')?.origin.generator).toEqual({
+    expect((await savePlan('p5', scene)).ok).toBe(true);
+    expect((await loadPlan('p5'))?.origin.generator).toEqual({
       engine: 'v2',
       version: PLAN_GENERATOR_VERSION,
     });
-    deletePlan('p5');
+    await deletePlan('p5');
   });
 
-  it('keeps at most 20 named versions', () => {
+  it('keeps at most 20 named versions', async () => {
     const plan = createBlankPlan('V');
-    for (let i = 0; i < MAX_VERSIONS + 3; i++) addVersion('p4', `v${i}`, plan);
-    expect(listVersions('p4')).toHaveLength(MAX_VERSIONS);
+    for (let i = 0; i < MAX_VERSIONS + 3; i++) await addVersion('p4', `v${i}`, plan);
+    expect(await listVersions('p4')).toHaveLength(MAX_VERSIONS);
   });
 });
 
@@ -105,7 +105,7 @@ describe('plan-2 on this device (DS-006)', () => {
       room_type: 'bedroom',
     });
 
-  it('loads a plan-1 draft saved before plan-2 as plan-2, and saves plan-2', () => {
+  it('loads a plan-1 draft saved before plan-2 as plan-2, and saves plan-2', async () => {
     const v1 = downgradePlan(room())!;
     expect(v1.schema).toBe('plan-1');
     window.localStorage.setItem('tatva.plans.plan.v1.old', JSON.stringify(v1));
@@ -113,18 +113,18 @@ describe('plan-2 on this device (DS-006)', () => {
       'tatva.plans.versions.v1.old',
       JSON.stringify([{ id: 'v1', label: 'Before', at: '2026-11-01T10:00:00.000Z', scene: v1 }]),
     );
-    const loaded = loadPlan('old')!;
+    const loaded = (await loadPlan('old'))!;
     expect(loaded.schema).toBe('plan-2');
     expect(downgradePlan(loaded)).toEqual(v1);
-    expect(listVersions('old')[0]!.scene.schema).toBe('plan-2');
-    expect(savePlan('old', loaded).ok).toBe(true);
+    expect((await listVersions('old'))[0]!.scene.schema).toBe('plan-2');
+    expect((await savePlan('old', loaded)).ok).toBe(true);
     const stored = JSON.parse(window.localStorage.getItem('tatva.plans.plan.v1.old')!) as {
       schema: string;
     };
     expect(stored.schema).toBe('plan-2');
   });
 
-  it('keeps furniture and annotations through an edit and a save', () => {
+  it('keeps furniture and annotations through an edit and a save', async () => {
     const base = room();
     const plan: PlanScene = {
       ...base,
@@ -168,8 +168,8 @@ describe('plan-2 on this device (DS-006)', () => {
     const edited = applyPlanCommand(plan, { type: 'set_name', name: 'Flat 12B, v2' });
     expect(edited.furniture).toEqual(plan.furniture);
     expect(edited.annotations).toEqual(plan.annotations);
-    expect(savePlan('p5', edited).ok).toBe(true);
-    expect(loadPlan('p5')!.furniture).toEqual(plan.furniture);
+    expect((await savePlan('p5', edited)).ok).toBe(true);
+    expect((await loadPlan('p5'))!.furniture).toEqual(plan.furniture);
   });
 
   it('imports plan-1 and plan-2 files and refuses a newer schema', () => {

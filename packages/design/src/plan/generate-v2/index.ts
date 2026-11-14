@@ -22,6 +22,7 @@ import {
   KEEP,
   KEEP_HARD,
   type LayoutCtx,
+  better,
   SEARCH_BUDGET,
   searchStrategy,
 } from './layout';
@@ -39,6 +40,10 @@ import {
 } from './score';
 import { vastuScore, type VastuScore } from './vastu-score';
 import { type Frame, makeFrame, V2_STRATEGIES, type StrategyKey, toWorld } from './zoning';
+import { isAxisRect } from './geom';
+import { parkingCarsOf, PARKING_ROOM_ID } from '../india';
+import { carveRects, porchRect, type PorchSide } from './porch';
+import { rectPoly } from './stair-core';
 
 export * from './adjacency';
 export * from './corridors';
@@ -66,6 +71,11 @@ export * from './stair-core';
 export * from './stacking';
 export * from './multifloor';
 export * from './net-minimums';
+export * from './porch';
+
+/** BF-044: the refusal for a car porch on a buildable area that is not a rectangle. */
+export const PORCH_NEEDS_RECTANGLE =
+  'Tatva draws a car porch only on a rectangular buildable area for now.';
 
 /**
  * Generator v2 (DS-019): a rule-based layout engine with no language model and no learned model.
@@ -372,6 +382,33 @@ export function generatePlansV2(
     seed,
     ...(hook ? { netMin: netMinimums(p) } : {}),
   };
+  // BF-044: with a car porch, the search runs twice, the porch carved at the front left and at
+  // the front right corner, and the two ranked lists are merged.
+  const cars = p.rooms.some((r) => r.key === 'parking') ? Math.max(1, parkingCarsOf(brief)) : 0;
+  let ctxs: LayoutCtx[] = [ctx];
+  if (cars) {
+    if (!isAxisRect(frame.poly))
+      return {
+        ok: false,
+        reason: PORCH_NEEDS_RECTANGLE,
+        suggestion: 'Leave out the parking, or draw the plot as a rectangle.',
+        problems: [],
+      };
+    ctxs = (['left', 'right'] as PorchSide[]).flatMap((side, i) => {
+      const rect = porchRect(frame.W, cars, side);
+      const poly = carveRects(frame.W, frame.D, [rect]);
+      if (!poly || rect.y1 >= frame.D || rect.x1 - rect.x0 >= frame.W) return [];
+      return [
+        {
+          ...ctx,
+          frame: { ...frame, poly },
+          outerPoly: frame.poly,
+          seed: (seed + i * 0x9e3779b1) >>> 0,
+          fixed: [{ room: PARKING_ROOM_ID, rect, poly: rectPoly(rect) }],
+        },
+      ];
+    });
+  }
   const name = planNameForBrief(brief);
   const overTime = options.overTime ?? (() => false);
   const budget = options.budget ?? SEARCH_BUDGET;
@@ -381,7 +418,11 @@ export function generatePlansV2(
   for (const spec of V2_STRATEGIES) {
     onStage('zoning', spec.key);
     onStage('sizing_rooms', spec.key);
-    const res = searchStrategy(ctx, spec.key, budget, overTime);
+    const runs = ctxs.map((c) => searchStrategy(c, spec.key, budget, overTime));
+    const res = {
+      timedOut: runs.some((r) => r.timedOut),
+      ranked: runs.length === 1 ? runs[0]!.ranked : runs.flatMap((r) => r.ranked).sort(better),
+    };
     if (res.timedOut || overTime())
       return {
         ok: false,

@@ -1,4 +1,5 @@
 import { createRequire } from 'node:module';
+import { join } from 'node:path';
 import { expect, type Page, test } from '@playwright/test';
 
 // DS-030 accessibility script in a real browser: axe-core (MPL-2.0, D-DS-094) on each editor
@@ -8,7 +9,8 @@ import { expect, type Page, test } from '@playwright/test';
 //   PLAN_STUDIO_E2E=on PLAN_A11Y=1 pnpm --filter @tatva/web exec playwright test --project=plan-a11y
 // The jsdom versions run on every check (src/components/plan-studio/a11y/*.test.tsx).
 const BASE = 'http://localhost:3000';
-const AXE = createRequire(import.meta.url).resolve('axe-core/axe.min.js');
+// Resolved from the web package (Playwright loads this spec as CommonJS, without import.meta).
+const AXE = createRequire(join(process.cwd(), 'package.json')).resolve('axe-core/axe.min.js');
 
 interface AxeResult {
   violations: { id: string; impact: string | null; help: string; nodes: { target: string[] }[] }[];

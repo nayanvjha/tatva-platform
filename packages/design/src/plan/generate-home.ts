@@ -12,10 +12,19 @@ import {
   type CannotFitCause,
   fitsOnSite,
   type RelaxSuggestion,
+  parkingRelax,
   relaxSuggestions,
   scaleSiteToArea,
 } from './cannot-fit';
-import { briefAreaNeed, checkBrief, type GeneratedVariant, generatePlans } from './generate';
+import { EXTERIOR_WALL_MM } from './model';
+import { feet, PARKING_SIZE_NOTE, parkingCarsOf, parkingClearWidth, ROOM_TABLE } from './india';
+import {
+  briefAreaNeed,
+  checkBrief,
+  type GeneratedVariant,
+  generatePlans,
+  V1_NO_PARKING,
+} from './generate';
 import {
   chooseStair,
   FLOOR_TO_FLOOR_MM,
@@ -34,6 +43,7 @@ import {
   minFrameDepth,
   minFrameWidth,
   buildProgramme,
+  PORCH_NEEDS_RECTANGLE,
   singleFloorBrief,
   TOO_LONG,
 } from './generate-v2';
@@ -66,8 +76,9 @@ import { validatePlan } from './validate';
  * requirement, the `needs` list. Same input, same output: nothing here reads a clock.
  */
 
-/** The generator version written on every option (D-BF-0432). Bump it when output changes. */
-export const PLAN_GENERATOR_VERSION = '2.1.0';
+/** The generator version written on every option (D-BF-0432). Bump it when output changes
+ * (BF-044: 2.2.0, the car porch and the elders' bedroom). */
+export const PLAN_GENERATOR_VERSION = '2.2.0';
 
 export type GeneratorEngine = 'v1' | 'v2' | 'v2-mf';
 
@@ -204,9 +215,18 @@ export function widestRoomMin(brief: PlanBrief): number {
   if (isMultiFloorBrief(brief)) {
     const fp = floorProgrammes(brief);
     if (fp.ok)
-      return Math.max(...fp.floors.flatMap((f) => f.programme.rooms.map((r) => r.min_width_mm)));
+      return Math.max(
+        ...fp.floors.flatMap((f) =>
+          f.programme.rooms.filter((r) => r.key !== 'parking').map((r) => r.min_width_mm),
+        ),
+      );
   }
-  return Math.max(...buildProgramme(singleFloorBrief(brief)).rooms.map((r) => r.min_width_mm));
+  // BF-044: the car porch's width is the frontage precheck's, not a room width.
+  return Math.max(
+    ...buildProgramme(singleFloorBrief(brief))
+      .rooms.filter((r) => r.key !== 'parking')
+      .map((r) => r.min_width_mm),
+  );
 }
 
 /** The width precheck (D-BF-0434): true when the buildable area is at least as wide as the rooms
@@ -298,6 +318,21 @@ const has = (s: string) => (r: string) => r.includes(s);
 /** One table, tested path by path (`generate-home.test.ts`). Order matters: first match wins. */
 export const REFUSAL_TABLE: readonly RefusalRow[] = [
   { path: 'time limit', match: (r) => r === TOO_LONG, cause: 'too_long', numbers: () => ({}) },
+  {
+    path: 'v2: car porch on a buildable area that is not a rectangle',
+    match: (r) => r === PORCH_NEEDS_RECTANGLE,
+    cause: 'shape_unsupported',
+    numbers: (c): Record<string, number> => {
+      const env = c.site ? envelopeOf(c.site) : null;
+      return env && env.ok ? { corners: env.polygon.length } : {};
+    },
+  },
+  {
+    path: 'v1: no car porch',
+    match: (r) => r === V1_NO_PARKING,
+    cause: 'shape_unsupported',
+    numbers: (c) => ({ parking_cars: parkingCarsOf(c.brief) }),
+  },
   {
     path: 'v1 envelope not a rectangle',
     match: (r) => r === NON_RECTANGLE_ENVELOPE,
@@ -535,12 +570,20 @@ export function relaxFor(ctx: Ctx, cause: CannotFitCause, fromSearch: boolean): 
     list = [];
     if (brief.bedrooms > 1) {
       const b = brief.bedrooms - 1;
+      const baths = Math.min(brief.bathrooms, b);
       list.push({
         kind: 'fewer_bedrooms',
         label: `Ask for ${b} bedroom${b === 1 ? '' : 's'} instead of ${brief.bedrooms}.`,
-        brief_patch: { bedrooms: b, bathrooms: Math.min(brief.bathrooms, b) },
+        brief_patch: {
+          bedrooms: b,
+          bathrooms: baths,
+          ...(brief.attached_baths !== undefined
+            ? { attached_baths: Math.min(brief.attached_baths, b, baths) }
+            : {}),
+        },
       });
     }
+    list.push(...parkingRelax(brief));
     for (const e of brief.extras)
       list.push({
         kind: 'remove_extra',
@@ -663,7 +706,12 @@ export function generateHome(
     if (!fp.ok)
       return { ok: false, needs: ['floors'], reason: fp.reason, suggestion: fp.suggestion };
   }
-  const engine: GeneratorEngine = multi ? 'v2-mf' : options.engine === 'v1' ? 'v1' : 'v2';
+  // BF-044 (D-BF-0446): v1 draws no car porch, so a brief with parking always uses v2.
+  const engine: GeneratorEngine = multi
+    ? 'v2-mf'
+    : options.engine === 'v1' && parkingCarsOf(one) === 0
+      ? 'v1'
+      : 'v2';
   const ctx: Ctx = {
     brief: one,
     site: site ?? null,
@@ -691,6 +739,24 @@ export function generateHome(
       [],
     );
   };
+  // BF-044: the frontage precheck (item 7), before everything else: the road side must take the
+  // car porch, the narrowest front room beside it and one outer wall.
+  const porch = frontageCheck(one, ctx.site);
+  if (porch && porch.numbers.frontage_mm < porch.numbers.needed_mm) {
+    const n = porch.numbers;
+    const cf: CannotFit = {
+      cause: 'too_narrow',
+      numbers: n,
+      relax_suggestions: frontageRelax(ctx, n),
+    };
+    const cars = parkingCarsOf(one);
+    return refusal(
+      cf,
+      `${cars === 2 ? 'Two cars need' : 'A car needs'} about ${feet(n.bay_width_mm)} ft of width at the road side, and a room beside the car porch needs more. Your plot has about ${feet(n.frontage_mm)} ft there after the open space at the sides. ${PARKING_SIZE_NOTE}`,
+      cf.relax_suggestions[0]?.label ?? 'Leave out the parking, or choose a wider plot.',
+      [],
+    );
+  }
   const width = ctx.site ? buildableWidth(ctx.site) : null;
   if (width !== null && width < widestRoomMin(one))
     return narrow(widestRoomMin(one), 'the widest of these rooms needs');
@@ -787,6 +853,76 @@ export function generateHome(
     engine,
     ...(assumed ? { assumed } : {}),
   };
+}
+
+/**
+ * BF-044: the frontage precheck's numbers for a brief with parking (null without): the frame's
+ * entrance edge (`frontage_mm`, on the outer walls' centre line, as generator v2 lays out), the
+ * porch's clear width for its cars (`bay_width_mm`, HBC 2017 garage minimum), and what the road
+ * side needs (`needed_mm`: the bay, the narrowest front-band room's least width, one outer wall).
+ */
+export function frontageCheck(
+  brief: PlanBrief,
+  site: PlanSite | null,
+): { numbers: { frontage_mm: number; bay_width_mm: number; needed_mm: number } } | null {
+  const cars = parkingCarsOf(brief);
+  if (cars <= 0) return null;
+  const front = isMultiFloorBrief(brief)
+    ? (() => {
+        const fp = floorProgrammes(brief);
+        return fp.ok ? fp.floors[0]!.programme.rooms : [];
+      })()
+    : buildProgramme(brief).rooms;
+  const narrowest = front
+    .filter((r) => r.zone === 'public' && r.key !== 'parking')
+    .reduce((m, r) => Math.min(m, r.min_width_mm), ROOM_TABLE.living.min_width_mm);
+  // The buildable width at the road (not the coverage-capped frame: a cap is the area check's).
+  const env = site ? envelopeOf(site) : null;
+  const frame = makeFrame(brief, site, env && env.ok ? env : null);
+  if ('error' in frame) return null;
+  const bay = parkingClearWidth(cars);
+  return {
+    numbers: {
+      frontage_mm: frame.W,
+      bay_width_mm: bay,
+      needed_mm: bay + narrowest + EXTERIOR_WALL_MM,
+    },
+  };
+}
+
+/** BF-044: relax suggestions for a frontage too narrow: fewer cars or none (each kept only if it
+ * passes the prechecks), and a plot wider at the road by the shortfall (calculated). */
+function frontageRelax(
+  ctx: Ctx,
+  n: { frontage_mm: number; bay_width_mm: number; needed_mm: number },
+): RelaxSuggestion[] {
+  const out: RelaxSuggestion[] = [];
+  for (const s of parkingRelax(ctx.brief)) {
+    const b = { ...ctx.brief, ...s.brief_patch };
+    const f = frontageCheck(b, ctx.site);
+    if ((!f || f.numbers.frontage_mm >= f.numbers.needed_mm) && passesPrecheck(b, ctx.site))
+      out.push(s);
+  }
+  const plotWidth = ctx.site ? plotRoadWidth(ctx.brief, ctx.site) : ctx.brief.plot_width_mm;
+  const wider = Math.ceil((plotWidth + n.needed_mm - n.frontage_mm) / 50) * 50;
+  out.push({
+    kind: 'wider_plot',
+    label: `A plot about ${feet(wider)} ft wide at the road would take the car porch.`,
+    brief_patch: {},
+    min_frontage_mm: wider,
+  });
+  return out;
+}
+
+/** The plot's width along the road side (the entrance side of the frame is the local top, so
+ * along the road is local x: the plot's x extent, or its y extent when the frame is turned). */
+function plotRoadWidth(brief: PlanBrief, site: PlanSite): number {
+  const env = envelopeOf(site);
+  const frame = makeFrame(brief, site, env.ok ? env : null);
+  const xs = site.plot.map((p) => p.x_mm);
+  const ys = site.plot.map((p) => p.y_mm);
+  const turned = !('error' in frame) && frame.quarter % 2 === 1;
+  return Math.round(turned ? Math.max(...ys) - Math.min(...ys) : Math.max(...xs) - Math.min(...xs));
 }
 
 /** The single-floor frame's depth from the entrance side and the least depth the strategies

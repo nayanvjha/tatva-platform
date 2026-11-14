@@ -31,6 +31,7 @@ export function ConversationScreen({
   onConfirm,
   interpret = ruleInterpret,
   onUpload,
+  confirmGenerates = false,
 }: {
   draft: ConversationDraft;
   initialText: string | null;
@@ -40,6 +41,8 @@ export function ConversationScreen({
   interpret?: Interpret;
   /** BF-021: "Upload a plan I have" when the plot is not known (the existing upload). */
   onUpload?: () => void;
+  /** BF-032: the confirm card is editable and makes designs (`PlanStudioApp` passes true). */
+  confirmGenerates?: boolean;
 }) {
   const layout = useConversationLayout();
   const [draft, setDraft] = useState<ConversationDraft>(initialDraft);
@@ -89,6 +92,7 @@ export function ConversationScreen({
           onFlow={(flow) => save({ flow })}
           onUpload={onUpload}
           onConfirm={() => onConfirm(latest.current)}
+          confirmGenerates={confirmGenerates}
         />
       </div>
     </>

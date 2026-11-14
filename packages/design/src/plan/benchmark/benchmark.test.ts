@@ -61,11 +61,29 @@ const BF042_CHANGED_HASHES: readonly string[] = [
   'x04-site-too-small',
 ];
 
+/**
+ * BF-044 (D-BF-0445): the no-site fixtures with elders at home changed on purpose (the elders'
+ * bedroom is named and must have a bathroom attached or beside it); every other hash holds.
+ */
+const BF044_ELDERS_HASHES: Readonly<Record<string, string>> = Object.freeze({
+  'r05-2bhk-elders': 'dfc15455',
+  'r14-4bhk-family': 'e6a0b8ce',
+  'r16-4bhk-large': '7b01cf88',
+});
+
 describe('no-site output is byte-identical after BF-042', () => {
   it.each(fixtures.filter((f) => !f.site).map((f) => [f.id]))('%s', (id) => {
     expect(NO_SITE_HASH_BEFORE_BF042[id]).toBeDefined();
     const r = runPlanBenchmark({ only: [id], repeat: false }).results[0]!;
-    expect(r.v2.output_hash).toBe(NO_SITE_HASH_BEFORE_BF042[id]);
+    expect(r.v2.output_hash).toBe(BF044_ELDERS_HASHES[id] ?? NO_SITE_HASH_BEFORE_BF042[id]);
+  });
+  it('BF-044 changed only the fixtures with elders at home', () => {
+    expect(Object.keys(BF044_ELDERS_HASHES).sort()).toEqual(
+      fixtures
+        .filter((f) => !f.site && f.brief.priorities.includes('elders'))
+        .map((f) => f.id)
+        .sort(),
+    );
   });
   it('lists every no-site fixture and only those', () => {
     expect(Object.keys(NO_SITE_HASH_BEFORE_BF042).sort()).toEqual(

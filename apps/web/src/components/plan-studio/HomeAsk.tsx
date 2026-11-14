@@ -10,10 +10,10 @@ import {
   Images,
   Trash2,
 } from 'lucide-react';
-import { useEffect, useId, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { PlanThumb } from './BriefWizard';
 import { download, safeFileName } from './format';
-import { loadPlan, loadRawPlan, type StoredPlanMeta } from './store';
+import { loadRawPlan, type StoredPlanMeta } from './store';
 import styles from './studio.module.css';
 
 /**
@@ -94,6 +94,8 @@ export function HomeAsk({
   hasDraft = false,
   onContinueDraft,
   examplesHref = '/studio/plan/examples',
+  scenes = {},
+  notice = null,
 }: {
   plans: readonly StoredPlanMeta[];
   canSave: boolean;
@@ -106,6 +108,10 @@ export function HomeAsk({
   hasDraft?: boolean;
   onContinueDraft?: () => void;
   examplesHref?: string;
+  /** BF-080: each saved plan, read from the browser database by `PlanStudioApp` (null: damaged). */
+  scenes?: Readonly<Record<string, PlanScene | null>>;
+  /** BF-080: a storage note (private window, a design that could not be moved). */
+  notice?: ReactNode;
 }) {
   const [text, setText] = useState('');
   const [error, setError] = useState(false);
@@ -144,6 +150,7 @@ export function HomeAsk({
       </header>
       <main className={styles.home}>
         <div className={styles.askInner}>
+          {notice}
           <div className={styles.askHead}>
             <h1 ref={headingRef} tabIndex={-1} className={styles.askTitle}>
               {C['home.title']}
@@ -262,7 +269,13 @@ export function HomeAsk({
               ) : null}
               <ul className={styles.askPlans}>
                 {plans.map((p) => (
-                  <SavedPlan key={p.id} meta={p} onOpen={onOpen} onDelete={onDelete} />
+                  <SavedPlan
+                    key={p.id}
+                    meta={p}
+                    scene={scenes[p.id] ?? null}
+                    onOpen={onOpen}
+                    onDelete={onDelete}
+                  />
                 ))}
               </ul>
             </section>
@@ -291,14 +304,15 @@ export function HomeAsk({
 
 function SavedPlan({
   meta,
+  scene,
   onOpen,
   onDelete,
 }: {
   meta: StoredPlanMeta;
+  scene: PlanScene | null;
   onOpen: (id: string, scene: PlanScene) => void;
   onDelete: (plan: StoredPlanMeta) => void;
 }) {
-  const [scene] = useState(() => loadPlan(meta.id));
   return (
     <li className={styles.askPlan}>
       <div className={styles.askThumb}>
@@ -315,11 +329,12 @@ function SavedPlan({
             <button
               type="button"
               className={styles.btn}
-              onClick={() => {
-                const raw = loadRawPlan(meta.id);
-                if (raw)
-                  download(`${safeFileName(meta.name)}.unreadable.json`, 'application/json', raw);
-              }}
+              onClick={() =>
+                void loadRawPlan(meta.id).then((raw) => {
+                  if (raw)
+                    download(`${safeFileName(meta.name)}.unreadable.json`, 'application/json', raw);
+                })
+              }
             >
               {C['home.unreadable_download']}
             </button>

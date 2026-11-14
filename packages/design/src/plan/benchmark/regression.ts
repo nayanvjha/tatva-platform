@@ -44,7 +44,11 @@ export type RegressionGroup =
   | 'floors'
   | 'five_bedrooms'
   | 'vastu'
-  | 'impossible';
+  | 'impossible'
+  // BF-044
+  | 'parking'
+  | 'elders'
+  | 'attached_baths';
 
 export const REGRESSION_GROUPS: readonly RegressionGroup[] = [
   'small',
@@ -59,6 +63,9 @@ export const REGRESSION_GROUPS: readonly RegressionGroup[] = [
   'five_bedrooms',
   'vastu',
   'impossible',
+  'parking',
+  'elders',
+  'attached_baths',
 ];
 
 /** Vastu as the person chose it. Until BF-192 adds modes, `follow` and `practical` both mean
@@ -82,7 +89,7 @@ export type RecordedFailure =
   /** The contract refuses the input. */
   | { kind: 'not_supported' };
 
-export type FixingPrompt = 'BF-044' | 'BF-192';
+export type FixingPrompt = 'BF-192';
 
 export interface KnownGap {
   fixed_by: FixingPrompt;
@@ -286,7 +293,6 @@ export function contractRefusal(input: unknown): string | null {
 // The cases
 
 const OPTIONS: RegressionExpect = { kind: 'options', min: 1 };
-const PARKING_REASON = 'Parking is not yet a programme item';
 
 /**
  * Cases the area screening refuses with calculated numbers (the rooms at their minimum sizes need
@@ -360,19 +366,37 @@ const REFUSED_AFTER_HARD: Record<string, CannotFitCause> = {
   'vastu-30x40-west-off': 'too_narrow',
 };
 
-const GAP_NOTES: Record<string, string> = {
-  'BF-044:not_supported': 'Parking is not yet a programme item. BF-044 adds it.',
+/**
+ * BF-044 (D-BF-0441, D-BF-0442): parking, elders and attached-bath cases measured on 14 Nov 2026
+ * that return a CannotFit with a calculated cause. The car porch counts in the ground coverage
+ * (conservative, D-BF-0441), so on 30 x 40 and 30 x 50 ft plots (65 per cent coverage) most briefs
+ * with a porch go over the limit (`rule_cap`) or leave a room under its minimum (`too_small`);
+ * `rooms-3bhk-elders` had options before BF-044 and now needs a common bathroom beside the elders'
+ * bedroom, which this plot cannot give with every room at its minimum. Numbers are in each refusal.
+ */
+const BF044_MEASURED: Record<string, CannotFitCause> = {
+  'rooms-3bhk-elders': 'too_small',
+  'rooms-2bhk-parking': 'too_small',
+  'rooms-3bhk-parking': 'rule_cap',
+  'parking-1car-30x40-north': 'rule_cap',
+  'parking-2car-30x40-north': 'rule_cap',
+  'parking-1car-30x50-north': 'too_small',
+  'parking-2car-30x50-north': 'rule_cap',
+  'parking-1car-30x50-east': 'rule_cap',
+  'parking-2car-30x50-east': 'rule_cap',
+  'parking-1car-30x50-south': 'too_small',
+  'parking-2car-30x50-south': 'rule_cap',
+  'parking-1car-30x50-west': 'rule_cap',
+  'parking-2car-30x50-west': 'rule_cap',
 };
+
+const GAP_NOTES: Record<string, string> = {};
 
 /** Recorded failures measured on 14 Nov 2026 (see `records/BF-041.md`): case, fixing prompt, how
  * it fails today (`hard:` rule ids, `refused:` cause or empty, `not_supported`). BF-042 cleared
- * every plot limit finding and BF-043 every room minimum and uncaused refusal (no option has a
- * hard finding; every refusal has a calculated cause), so only the parking gaps remain. */
-const GAPS: [string, FixingPrompt, string][] = [
-  ['rooms-2bhk-parking', 'BF-044', 'not_supported'],
-  ['rooms-3bhk-parking', 'BF-044', 'not_supported'],
-  ['impossible-parking-15ft', 'BF-044', 'not_supported'],
-];
+ * every plot limit finding, BF-043 every room minimum and uncaused refusal, and BF-044 the
+ * parking gaps, so none remain. */
+const GAPS: [string, FixingPrompt, string][] = [];
 
 function gapOf(fixed_by: FixingPrompt, fails: string): KnownGap {
   const [kind, rest = ''] = fails.split(':') as [string, string?];
@@ -396,7 +420,7 @@ const KNOWN: Record<string, KnownGap> = Object.fromEntries(
 export function regressionCases(): RegressionCase[] {
   const out: RegressionCase[] = [];
   const add = (c: Omit<RegressionCase, 'known_gap'>) => {
-    const screened = SCREENED[c.id] ?? REFUSED_AFTER_HARD[c.id];
+    const screened = SCREENED[c.id] ?? REFUSED_AFTER_HARD[c.id] ?? BF044_MEASURED[c.id];
     const gap = KNOWN[c.id];
     const withExpect: RegressionCase = screened
       ? { ...c, expect: { kind: 'cannot_fit', cause: screened } }
@@ -583,14 +607,14 @@ export function regressionCases(): RegressionCase[] {
         expect: OPTIONS,
       });
   }
+  // BF-044: parking for one car on the same plot (the porch is part of the programme now).
   for (const n of [2, 3]) {
     const r = BHK[n]!;
-    const brief = singleBrief(rs, r, 'north', false);
     add({
       id: `rooms-${n}bhk-parking`,
       group: 'room_sets',
       tags: ['parking'],
-      description: `${roomWords(r)} with parking for one car on a ${plotWords(30, 50)} plot, road north`,
+      description: `${roomWords(r)} with parking for one car on a ${plotWords(30, 50)} plot, road north (${SETBACK_WORDS})`,
       inputs: {
         plot: plotWords(30, 50),
         shape: 'rectangle',
@@ -599,15 +623,114 @@ export function regressionCases(): RegressionCase[] {
         floors: 1,
         vastu_mode: 'off',
       },
-      brief,
+      brief: singleBrief(rs, r, 'north', false, { parking_cars: 1 }),
       site: rs,
-      attempt: { parking_cars: 1 },
       engine_path: 'v2',
-      expect: {
-        kind: 'not_supported',
-        reason: PARKING_REASON,
-        refusal: contractRefusal({ ...brief, parking_cars: 1 }) ?? '',
+      expect: OPTIONS,
+    });
+  }
+
+  // BF-044: parking for one and two cars on 30 x 40, 30 x 50 (each orientation) and 40 x 60 ft.
+  for (const [w, d, bhk, sides] of [
+    [30, 40, 2, ['north']],
+    [30, 50, 2, SIDES],
+    [40, 60, 3, ['north']],
+  ] as const)
+    for (const side of sides)
+      for (const cars of [1, 2] as const) {
+        const site = onRoad(rectFt(w, d), SIDES.indexOf(side));
+        const r = BHK[bhk]!;
+        const words = `parking for ${cars} car${cars === 1 ? '' : 's'}`;
+        add({
+          id: `parking-${cars}car-${w}x${d}-${side}`,
+          group: 'parking',
+          tags: ['parking', ...(sides.length > 1 ? ['orientation'] : [])],
+          description: `${roomWords(r)} with ${words} on a ${plotWords(w, d)} plot, road ${side} (${SETBACK_WORDS})`,
+          inputs: {
+            plot: plotWords(w, d),
+            shape: 'rectangle',
+            road: side,
+            rooms: `${roomWords(r)}, ${words}`,
+            floors: 1,
+            vastu_mode: 'off',
+          },
+          brief: singleBrief(site, r, side, false, { parking_cars: cars }),
+          site,
+          engine_path: 'v2',
+          expect: OPTIONS,
+        });
+      }
+
+  // BF-044: elders at home on two floors (the elders' bedroom on the ground floor).
+  for (const [w, d] of [
+    [30, 50],
+    [40, 60],
+  ] as const) {
+    const site = onRoad(rectFt(w, d), 0);
+    add({
+      id: `elders-g1-${w}x${d}`,
+      group: 'elders',
+      tags: ['elders', 'floors'],
+      description: `G+1 with elders at home (2BHK below, 2 bedrooms above) on a ${plotWords(w, d)} plot, road north (${SETBACK_WORDS})`,
+      inputs: {
+        plot: plotWords(w, d),
+        shape: 'rectangle',
+        road: 'north',
+        rooms: 'G+1: 2BHK below, 2 bedrooms above, elders at home',
+        floors: 2,
+        vastu_mode: 'off',
       },
+      brief: floorsBrief(site, [floor(2, 2, 'closed'), floor(2, 2, 'none')], 'north', {
+        priorities: ['elders'],
+      }),
+      site,
+      engine_path: 'multifloor',
+      expect: OPTIONS,
+    });
+  }
+  {
+    const site = onRoad(rectFt(40, 60), 0);
+    add({
+      id: 'elders-single-40x60',
+      group: 'elders',
+      tags: ['elders'],
+      description: `3BHK with elders at home on one floor on a ${plotWords(40, 60)} plot, road north (${SETBACK_WORDS})`,
+      inputs: {
+        plot: plotWords(40, 60),
+        shape: 'rectangle',
+        road: 'north',
+        rooms: `${roomWords({ ...BHK[3]!, priorities: ['elders'] })}`,
+        floors: 1,
+        vastu_mode: 'off',
+      },
+      brief: singleBrief(site, { ...BHK[3]!, priorities: ['elders'] }, 'north', false),
+      site,
+      engine_path: 'v2',
+      expect: OPTIONS,
+    });
+  }
+
+  // BF-044: attached bathrooms 0 to 3 on a 3BHK with 3 bathrooms (40 x 60 ft, road north).
+  for (const n of [0, 1, 2, 3]) {
+    const site = onRoad(rectFt(40, 60), 0);
+    const r: Rooms = { bedrooms: 3, bathrooms: 3 };
+    add({
+      id: `attached-3bhk-${n}`,
+      group: 'attached_baths',
+      tags: ['attached_baths'],
+      description: `3BHK, 3 baths, ${n} attached to bedrooms, on a ${plotWords(40, 60)} plot, road north (${SETBACK_WORDS})`,
+      inputs: {
+        plot: plotWords(40, 60),
+        shape: 'rectangle',
+        road: 'north',
+        rooms: `${roomWords(r)}, ${n} attached`,
+        floors: 1,
+        vastu_mode: 'off',
+      },
+      brief: singleBrief(site, r, 'north', false, { attached_baths: n }),
+      site,
+      engine_path: 'v2',
+      expect: OPTIONS,
     });
   }
 
@@ -804,12 +927,11 @@ export function regressionCases(): RegressionCase[] {
       expect: { kind: 'cannot_fit', cause: expectedSiteCause(site) },
     });
     const narrow = onRoad(rectFt(15, 50), 0);
-    const nb = singleBrief(narrow, BHK[1]!, 'north', false);
     add({
       id: 'impossible-parking-15ft',
       group: 'impossible',
       tags: ['parking', 'narrow'],
-      description: `1BHK with parking for one car on a ${plotWords(15, 50)} plot (a 15 ft frontage)`,
+      description: `1BHK with parking for one car on a ${plotWords(15, 50)} plot (a 15 ft frontage): a car and a room beside it need more width at the road`,
       inputs: {
         plot: plotWords(15, 50),
         shape: 'rectangle',
@@ -818,15 +940,10 @@ export function regressionCases(): RegressionCase[] {
         floors: 1,
         vastu_mode: 'off',
       },
-      brief: nb,
+      brief: singleBrief(narrow, BHK[1]!, 'north', false, { parking_cars: 1 }),
       site: narrow,
-      attempt: { parking_cars: 1 },
       engine_path: 'v2',
-      expect: {
-        kind: 'not_supported',
-        reason: `${PARKING_REASON}; after BF-044 this case becomes cannot_fit (too_narrow).`,
-        refusal: contractRefusal({ ...nb, parking_cars: 1 }) ?? '',
-      },
+      expect: { kind: 'cannot_fit', cause: 'too_narrow' },
     });
     const thin = onRoad(rectFt(12, 60), 0, { front: 1_500, rear: 1_000, side: 1_000 });
     add({

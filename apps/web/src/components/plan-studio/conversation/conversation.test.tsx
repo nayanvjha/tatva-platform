@@ -38,6 +38,14 @@ function polyfillDialog() {
 
 let root: Root | null = null;
 let host: HTMLElement;
+/** BF-080: the studio opens the browser store before its first screen shows. */
+async function settleStudio() {
+  for (let i = 0; i < 6; i++)
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 0));
+    });
+}
+
 function mount(node: React.ReactNode) {
   host = document.createElement('div');
   document.body.appendChild(host);
@@ -239,12 +247,15 @@ describe('errors and cancel (BF-020 section 14)', () => {
         onConfirm={onConfirm}
         confirmGenerates
         flow={{ ...emptyFlow(), confirmed: true, readySaid: true }}
+        // BF-032: "Looks right, make my designs" needs a plot.
+        requirements={{ ...startRequirements(), plot: { width_mm: 9_144, depth_mm: 12_192 } }}
       />,
     );
     click(C['understanding.go']);
     await flush();
-    expect(host.textContent).toContain(C['generate.error']);
-    expect(tatvaMessages()).toHaveLength(1);
+    // BF-032: the failure is said as a Tatva message too, and Try again stays.
+    expect(host.textContent).toContain(C['generate.failed']);
+    expect(tatvaMessages()).toHaveLength(2);
     click(C['common.retry']);
     await flush();
     expect(onConfirm).toHaveBeenCalledTimes(2);
@@ -283,6 +294,7 @@ describe('layout (BF-020 requirement 9)', () => {
 describe('keeping turns on this device (BF-020 requirement 7)', () => {
   it('restores the draft after a remount, from "Continue where I left off"', async () => {
     mount(<PlanStudioApp simpleAvailable />);
+    await settleStudio();
     type('A 3BHK house on a 30 by 40 feet plot');
     act(() => {
       host.querySelector('form')!.requestSubmit();
@@ -294,6 +306,7 @@ describe('keeping turns on this device (BF-020 requirement 7)', () => {
     unmount();
 
     mount(<PlanStudioApp simpleAvailable />);
+    await settleStudio();
     click(HOME_COPY['home.continue']);
     click(C['home.continue_draft']);
     await flush();
@@ -315,7 +328,7 @@ describe('keeping turns on this device (BF-020 requirement 7)', () => {
     expect(moveDraftToPlan('abc123')).toBe(false);
   });
 
-  it('drops a damaged draft, or one from a newer version, without a crash', () => {
+  it('drops a damaged draft, or one from a newer version, without a crash', async () => {
     window.localStorage.setItem(DRAFT_KEY, '{not json');
     expect(readDraft()).toBeNull();
     window.localStorage.setItem(
@@ -328,6 +341,7 @@ describe('keeping turns on this device (BF-020 requirement 7)', () => {
       parseDraft({ id: 'abc', conversation: { turns: [{ from: 'ai' }] }, requirements: null }),
     ).toBeNull();
     mount(<PlanStudioApp simpleAvailable />);
+    await settleStudio();
     expect(button(HOME_COPY['home.continue'])).toBeNull();
   });
 
@@ -336,6 +350,7 @@ describe('keeping turns on this device (BF-020 requirement 7)', () => {
       throw new Error('full');
     });
     mount(<PlanStudioApp simpleAvailable />);
+    await settleStudio();
     type('A 3BHK house');
     act(() => {
       host.querySelector('form')!.requestSubmit();

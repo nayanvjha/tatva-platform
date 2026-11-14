@@ -433,16 +433,62 @@ export interface BriefRead extends BriefDraftMerge {
   language: PlanBriefLanguage;
   understood?: string[];
   ignored?: string[];
+  /** BF-044 (the fixed reader only): parking, attached bathrooms and the elders' bedroom
+   * downstairs, each with the person's words. A car count is set only when it was said; a bare
+   * "parking" sets `parking_cars_unknown` so the question flow asks "For how many cars?". */
+  family?: BriefFamilyRead;
 }
+
+export interface BriefFamilyRead {
+  parking_cars?: { value: 1 | 2; quote: string };
+  parking_cars_unknown?: { quote: string };
+  attached_baths?: { value: number; quote: string };
+  elders_ground?: { quote: string };
+}
+
+/** BF-044: the question for a car count the person did not say. */
+export const PARKING_CARS_QUESTION = 'For how many cars?';
 
 /** The fixed reader end to end: the browser path without a session, and the API's fallback. */
 export function readBriefByGrammar(text: string, base: PlanBrief = DEFAULT_BRIEF): BriefRead {
   const g = grammarDraft(text, base);
+  const merged = mergeBriefDraft(g.draft, text, base);
+  // BF-044: the family words, each kept only when its quote is the person's own words.
+  const qt = parseBrief(text, base).quotes;
+  const family: BriefFamilyRead = {};
+  const brief = { ...merged.brief };
+  if (qt.parking && isQuoteOf(text, qt.parking.quote)) {
+    if (qt.parking.cars !== null) {
+      family.parking_cars = { value: qt.parking.cars, quote: qt.parking.quote };
+      brief.parking_cars = qt.parking.cars;
+    } else family.parking_cars_unknown = { quote: qt.parking.quote };
+  }
+  if (qt.attached && isQuoteOf(text, qt.attached.quote)) {
+    const want = qt.attached.every
+      ? merged.fromWords.bedrooms
+        ? brief.bedrooms
+        : null
+      : qt.attached.count;
+    if (want !== null) {
+      if (want > brief.bathrooms && !merged.fromWords.bathrooms)
+        brief.bathrooms = Math.min(4, want);
+      const value = Math.min(want, brief.bedrooms, brief.bathrooms);
+      family.attached_baths = { value, quote: qt.attached.quote };
+      brief.attached_baths = value;
+    }
+  }
+  if (qt.eldersGround && isQuoteOf(text, qt.eldersGround)) {
+    family.elders_ground = { quote: qt.eldersGround };
+    if (!brief.priorities.includes('elders'))
+      brief.priorities = [...brief.priorities, 'elders' as const].slice(0, 6);
+  }
   return {
     reader: 'grammar',
     language: g.draft.language,
-    ...mergeBriefDraft(g.draft, text, base),
+    ...merged,
+    brief,
     understood: g.understood,
     ignored: g.ignored,
+    ...(Object.keys(family).length ? { family } : {}),
   };
 }

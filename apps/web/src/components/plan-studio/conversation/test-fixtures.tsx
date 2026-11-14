@@ -1,6 +1,6 @@
-import type { InterpretResult, PlanConversationTurn } from '@tatva/contracts';
+import type { HomeRequirements, InterpretResult, PlanConversationTurn } from '@tatva/contracts';
 import { useState } from 'react';
-import { Conversation, type ConversationLayout } from './Conversation';
+import { type ConfirmOutcome, Conversation, type ConversationLayout } from './Conversation';
 import { type Interpret, ruleInterpret, startRequirements } from './interpret';
 import type { RequirementFlowDraft } from './requirement-flow';
 import type { TurnState } from './turn-machine';
@@ -74,14 +74,17 @@ export function Harness({
   onConfirm,
   confirmGenerates,
   flow,
+  requirements,
 }: {
   interpret?: Interpret;
   initial?: PlanConversationTurn[];
   layout?: ConversationLayout;
   initialState?: TurnState;
-  onConfirm?: () => Promise<'generated' | 'cancelled' | 'failed'>;
+  onConfirm?: () => Promise<ConfirmOutcome>;
   confirmGenerates?: boolean;
   flow?: RequirementFlowDraft;
+  /** BF-032: the requirements the conversation starts with (none known by default). */
+  requirements?: HomeRequirements;
 }) {
   const [turns, setTurns] = useState(initial);
   return (
@@ -89,7 +92,7 @@ export function Harness({
       turns={turns}
       onTurns={setTurns}
       interpret={interpret}
-      context={{ requirements: startRequirements() }}
+      context={{ requirements: requirements ?? startRequirements() }}
       layout={layout}
       mode="simple"
       initialState={initialState}

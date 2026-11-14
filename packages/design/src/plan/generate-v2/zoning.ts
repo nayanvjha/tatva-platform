@@ -81,7 +81,7 @@ export function frameOuterArea(poly: readonly Point[]): number {
 export function minFrameDepth(p: Programme): number {
   const widest = (zone: ProgrammeRoom['zone'], base: number) =>
     p.rooms
-      .filter((r) => r.zone === zone && !r.attachedTo)
+      .filter((r) => r.zone === zone && !r.attachedTo && r.key !== 'parking')
       .reduce(
         (m, r) =>
           Math.max(m, p.bathOf.has(r.id) ? Math.max(r.min_width_mm, 3_000) : r.min_width_mm),
@@ -92,7 +92,12 @@ export function minFrameDepth(p: Programme): number {
 
 /** The least frame width (D-BF-0420): the widest room minimum beside one passage. */
 export function minFrameWidth(p: Programme): number {
-  return p.rooms.reduce((m, r) => Math.max(m, r.min_width_mm), 3_000) + PASSAGE_MM;
+  // BF-044: the porch's road-side width is checked on its own (the frontage precheck).
+  return (
+    p.rooms
+      .filter((r) => r.key !== 'parking')
+      .reduce((m, r) => Math.max(m, r.min_width_mm), 3_000) + PASSAGE_MM
+  );
 }
 
 /**
@@ -382,13 +387,20 @@ export interface Zoned {
 
 /** Rooms per band for a strategy (attached bathrooms travel with their bedroom). */
 export function zoneRooms(p: Programme, s: StrategyKey): Zoned {
-  const free = p.rooms.filter((r) => !r.attachedTo);
+  // BF-044: the car porch is a fixed cell, never in a band.
+  const free = p.rooms.filter((r) => !r.attachedTo && r.key !== 'parking');
   const front: ProgrammeRoom[] = [];
   const middle: ProgrammeRoom[] = [];
   const back: ProgrammeRoom[] = [];
+  // BF-044 (D-BF-0442): an elders' bedroom without its own bathroom takes the first common
+  // bathroom into the bedroom band, so the two can share a wall.
+  const eldersBath =
+    s === 'A' && p.rooms.some((r) => r.elders && !p.bathOf.has(r.id))
+      ? (free.find((r) => r.key === 'bath_common')?.id ?? null)
+      : null;
   for (const r of free) {
     if (r.zone === 'public') front.push(r);
-    else if (r.zone === 'private') back.push(r);
+    else if (r.zone === 'private' || r.id === eldersBath) back.push(r);
     else if (s === 'A') middle.push(r);
     else if (r.key === 'kitchen' || (r.key === 'utility' && s === 'B')) front.push(r);
     else back.push(r);

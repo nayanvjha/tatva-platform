@@ -107,7 +107,10 @@ import { createAnnouncer } from './a11y/announce';
 import { describeChange } from './a11y/describe';
 import { LiveRegions } from './a11y/LiveRegions';
 import { openingLabel, roomLabel, wallLabel } from './a11y/names';
-import { savePlan } from './store';
+import { type OpenedProject } from './ProjectFileActions';
+import { downloadProject } from './project-file';
+import { SAVE_COPY, SaveExplainer, StorageNotice } from './SaveNotice';
+import { savePlan, type SaveResult } from './store';
 import { type KitchenPick, wetDrawing } from './wet-overlay';
 import styles from './studio.module.css';
 import { findWalls } from './upload';
@@ -160,6 +163,9 @@ export function Editor({
   mode = 'advanced',
   onModeChange,
   vastuEngine = 'v1',
+  privateMode = false,
+  onOpenProject,
+  notes = [],
 }: {
   planId: string;
   initial: PlanScene;
@@ -172,6 +178,12 @@ export function Editor({
   onModeChange?: (mode: PlanMode) => void;
   /** BF-191 (D-BF-1917): `PLAN_VASTU_ENGINE`; v1 (today's findings) unless set to v2. */
   vastuEngine?: VastuEngineVersion;
+  /** BF-080 item 14: IndexedDB would not open (private window); designs are not kept. */
+  privateMode?: boolean;
+  /** BF-080 item 10: a project file opened from the Export dialog, as a new design. */
+  onOpenProject?: (p: OpenedProject) => void;
+  /** BF-080 section 14: what to say after opening a file (for example an image left out). */
+  notes?: readonly string[];
 }) {
   // BF-011: Simple mode shows the canvas, Undo, Redo, 2D and 3D, Export and the plan as a list;
   // every other PS-1 control is hidden, not removed (D-BF-0112).
@@ -222,6 +234,9 @@ export function Editor({
   const [hint, setHint] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [saved, setSaved] = useState<string>('Saved');
+  // BF-080: a failed save keeps its reason on screen; storage full also shows the notice (item 13).
+  const [saveFailed, setSaveFailed] = useState(false);
+  const [storageFull, setStorageFull] = useState(false);
   const [fitKey, setFitKey] = useState(0);
   // DS-030: the zoom buttons (a single-pointer way to zoom, SC 2.5.1).
   const [zoomRequest, setZoomRequest] = useState({ n: 0, factor: 1 });
@@ -512,21 +527,32 @@ export function Editor({
   );
 
   // Autosave, debounced.
+  // BF-080: saving is asynchronous (IndexedDB); the change stays on screen whatever the result.
   const first = useRef(true);
   useEffect(() => {
+    const done = (r: SaveResult) => {
+      setSaveFailed(!r.ok);
+      if (!r.ok && r.code === 'quota') setStorageFull(true);
+      if (r.ok) setStorageFull(false);
+      return r;
+    };
     if (first.current) {
       first.current = false;
-      savePlan(planId, doc);
+      void savePlan(planId, doc).then((r) => {
+        if (!done(r).ok && !r.ok) setSaved(r.reason);
+      });
       return;
     }
     setSaved('Saving');
     const t = setTimeout(() => {
-      const r = savePlan(planId, doc);
-      setSaved(
-        r.ok
-          ? `Saved ${new Date(r.at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}`
-          : r.reason,
-      );
+      void savePlan(planId, doc).then((r) => {
+        done(r);
+        setSaved(
+          r.ok
+            ? `Saved ${new Date(r.at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}`
+            : r.reason,
+        );
+      });
     }, 500);
     return () => clearTimeout(t);
   }, [doc, planId]);
@@ -1077,9 +1103,23 @@ export function Editor({
         >
           {STEP_LABEL[status]}
         </span>
-        <span className={styles.saved} role="status" title="Saved in this browser only">
-          {saved}
-        </span>
+        {simple ? (
+          // BF-080 (D-BF-0805): one status string at every width, with its explanation.
+          <span className={styles.saveStatus}>
+            <span className={styles.saved} role="status">
+              {saved === 'Saving'
+                ? SAVE_COPY['save.saving']
+                : saveFailed
+                  ? saved
+                  : SAVE_COPY['save.device']}
+            </span>
+            <SaveExplainer />
+          </span>
+        ) : (
+          <span className={styles.saved} role="status" title={SAVE_COPY['save.explain']}>
+            {saved}
+          </span>
+        )}
         <span className={styles.spacer} />
         {simpleAvailable && !simple ? (
           <ModeSwitch ref={modeSwitchRef} mode="advanced" onSwitch={switchMode} />
@@ -1239,6 +1279,16 @@ export function Editor({
           </>
         )}
       </header>
+      <StorageNotice
+        problem={storageFull ? 'quota' : privateMode ? 'private' : null}
+        onDownload={() => void downloadProject(planId, doc)}
+        onSeeDesigns={onExit}
+      />
+      {notes.map((n) => (
+        <p key={n} className={styles.storageNotice} role="status">
+          {n}
+        </p>
+      ))}
 
       <div className={simple ? `${styles.body} ${styles.simpleBody}` : styles.body}>
         {simple ? null : (
@@ -1699,6 +1749,8 @@ export function Editor({
         levelId={activeLevel}
         status={status}
         has3d={has3d}
+        planId={planId}
+        onOpenProject={onOpenProject}
       />
       <Modal open={calib !== null} onClose={() => setCalib(null)} title="Set the scale">
         <p
