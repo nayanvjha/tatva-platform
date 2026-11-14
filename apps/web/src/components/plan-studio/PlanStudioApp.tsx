@@ -56,7 +56,8 @@ type Screen =
 type Start = null | 'choose' | 'generate' | 'upload' | 'blank' | 'import';
 
 /**
- * DS-019: `generatorV2` makes generator v2 the wizard's default (`PLAN_GENERATOR_V2=on`).
+ * DS-019: `generatorV2` makes generator v2 the wizard's default. BF-046 (D-BF-0460): the page
+ * works it out from `PLAN_GENERATOR_V2` and `APP_ENV` (`engine-default.ts`).
  * BF-011: `simpleAvailable` (`PLAN_STUDIO_SIMPLE=on`) offers Simple and Advanced editing.
  * BF-012: with `simpleAvailable`, home is "What would you like to build?" (`HomeAsk`); the words go
  * to the brief wizard's Describe step (D-BF-0120). `openPlanId` opens a saved plan straight away
@@ -270,6 +271,7 @@ export default function PlanStudioApp({
           setScreen({ kind: 'editor', id, scene, underlayUrl: null });
         }}
         defaultEngine={generatorV2 ? 'v2' : 'v1'}
+        mode={mode}
         initialText={askText ?? undefined}
         {...(fromRequirements
           ? {
