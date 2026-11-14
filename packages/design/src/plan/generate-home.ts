@@ -17,13 +17,7 @@ import {
   scaleSiteToArea,
 } from './cannot-fit';
 import { EXTERIOR_WALL_MM } from './model';
-import {
-  feet,
-  PARKING_SIZE_NOTE,
-  parkingCarsOf,
-  parkingClearWidth,
-  ROOM_TABLE,
-} from './india';
+import { feet, PARKING_SIZE_NOTE, parkingCarsOf, parkingClearWidth, ROOM_TABLE } from './india';
 import {
   briefAreaNeed,
   checkBrief,
