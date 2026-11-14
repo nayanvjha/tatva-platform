@@ -511,7 +511,7 @@
   gap: var(--tv-space-12);
   padding: var(--tv-space-12);
   border: var(--tv-border-width-hairline) solid var(--tv-border-default);
-  border-radius: var(--tv-radius-ctl);
+  border-radius: var(--tv-radius-tile);
   background: var(--tv-surface-raised);
 }
 .efieldset {
