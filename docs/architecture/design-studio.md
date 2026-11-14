@@ -464,6 +464,10 @@ Relax suggestions reuse BF-042's builder and are kept only when the relaxed inpu
 - **Where the entries are** (D-BF-0808): BF-060's project menu is not built, so both entries are in the editor's Export dialog ("Your project", every width); "Open a project file" is also in "Other ways to start" on the Simple home, and the Advanced home's "Open a Tatva plan file" now takes project files. BF-060 moves them into `ProjectMenu.tsx`.
 - **Words** (D-BF-0805): Simple shows "Saving" or "Saved on this device only" at every width, with "What does this mean?" opening "Your design is kept in this browser on this device. Clearing the browser's data deletes it. Download your project to keep a copy."; Advanced keeps "Saved 14:32" with that explanation as its title. Storage full and private windows show the copy-deck notices with "Download my project" (and "See my designs" when full); the change stays on screen.
 
+## 2.7x Bathroom ventilator size (BF-045)
+
+`VENTILATOR` is 600 by 500 mm (0.30 m², HBC 2017 7.4(1) via research/06 RM-06) and `PL-VENT-01` (`plan/ventilation.ts`) also sums a bathroom's outside openings against 0.3 m² with one at least 0.3 m wide (D-BF-0450, D-BF-0451).
+
 ## 2.8 Switches
 
 | Switch | Where | Default |
