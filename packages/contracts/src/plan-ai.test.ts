@@ -225,10 +225,20 @@ describe('plan assistant shapes (DS-045)', () => {
   };
 
   it('has a closed tool list with no coordinate key in any argument shape', () => {
-    expect(PlanToolName.options).toHaveLength(15); // BF-070: add_lock, remove_lock
-    const keys = keysOf(z.toJSONSchema(PlanToolCall));
+    // BF-070: add_lock, remove_lock; BF-032: set_requirement.
+    expect(PlanToolName.options).toHaveLength(16);
+    // BF-032 (D-BF-0324): `set_requirement` carries the person's plot size (`width_mm`,
+    // `depth_mm`) and no position; it is checked on its own below and never offered to a model.
+    const geometry = PlanToolCall.options.filter((o) => o.shape.name.value !== 'set_requirement');
+    const keys = keysOf(geometry.map((o) => z.toJSONSchema(o)));
     expect(keys.length).toBeGreaterThan(10);
     expect(keys.filter((k) => COORD.test(k))).toEqual([]);
+    const setReq = PlanToolCall.options.find((o) => o.shape.name.value === 'set_requirement')!;
+    expect(keysOf(z.toJSONSchema(setReq)).filter((k) => COORD.test(k))).toEqual([
+      'width_mm',
+      'depth_mm',
+    ]);
+    expect(JSON.stringify(PLAN_EDIT_STEP_P2_JSON_SCHEMA)).not.toContain('set_requirement');
   });
 
   it('accepts a quoted resize and refuses an unknown tool, a missing quote and extra keys', () => {
