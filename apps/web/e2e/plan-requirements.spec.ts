@@ -182,9 +182,10 @@ test.describe('Requirement conversation (BF-021)', () => {
         'I have what I need to start. You can change anything before I make your designs.',
       );
       await page.getByRole('button', { name: 'Make my designs' }).click();
-      await expect(log).toContainText(
-        'Making designs from this screen arrives in the next update. You can use Other ways to start meanwhile.',
-      );
+      // BF-032: the confirm step is the editable card with "Looks right, make my designs".
+      await expect(
+        page.getByRole('button', { name: 'Looks right, make my designs' }),
+      ).toBeVisible();
       expect(script.steps.length).toBeLessThanOrEqual(4);
       const tatva = await log.getByText('Tatva', { exact: true }).count();
       await expect(log.getByText(RULE_LABEL)).toHaveCount(tatva);
