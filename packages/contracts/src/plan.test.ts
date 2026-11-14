@@ -27,6 +27,10 @@ import {
   GeneratePlanResult,
   PlanCannotFit,
   PlanGeneratorStamp,
+  PlanRelaxSuggestion,
+  PLAN_ATTACHED_OVER_BATHS_MESSAGE,
+  PLAN_ATTACHED_OVER_BEDROOMS_MESSAGE,
+  PLAN_PARKING_GROUND_ONLY_MESSAGE,
   PlanSite,
   PlanVariant,
   isSimpleRing,
@@ -1134,6 +1138,80 @@ describe('BF-043 generator stamp and cannot fit (0.77.0)', () => {
     expect(
       GeneratePlanResult.safeParse({ variants: [], refused: null, cannot_fit: { cause: 'x' } })
         .success,
+    ).toBe(false);
+  });
+});
+
+describe('BF-044 parking and attached baths (0.80.0)', () => {
+  const brief = {
+    home: 'independent_house',
+    plot_width_mm: 9_000,
+    plot_depth_mm: 15_000,
+    facing: 'north',
+    bedrooms: 3,
+    bathrooms: 2,
+    kitchen: 'closed',
+    extras: [],
+    priorities: [],
+    vastu: false,
+    budget: 'unknown',
+  } as const;
+
+  it('takes parking_cars 0 to 2 and attached_baths within bathrooms and bedrooms', () => {
+    expect(PlanBrief.safeParse(brief).success).toBe(true);
+    for (const n of [0, 1, 2])
+      expect(PlanBrief.safeParse({ ...brief, parking_cars: n }).success).toBe(true);
+    expect(PlanBrief.safeParse({ ...brief, parking_cars: 3 }).success).toBe(false);
+    expect(PlanBrief.safeParse({ ...brief, parking_cars: 1.5 }).success).toBe(false);
+    expect(PlanBrief.safeParse({ ...brief, attached_baths: 2 }).success).toBe(true);
+    expect(PlanBrief.safeParse({ ...brief, attached_baths: 0 }).success).toBe(true);
+  });
+
+  it('refuses more attached bathrooms than bathrooms or bedrooms, in plain words', () => {
+    const over = PlanBrief.safeParse({ ...brief, attached_baths: 3 });
+    expect(over.success).toBe(false);
+    expect(over.error!.issues[0]!.message).toBe(PLAN_ATTACHED_OVER_BATHS_MESSAGE);
+    const beds = PlanBrief.safeParse({ ...brief, bedrooms: 1, bathrooms: 2, attached_baths: 2 });
+    expect(beds.success).toBe(false);
+    expect(beds.error!.issues[0]!.message).toBe(PLAN_ATTACHED_OVER_BEDROOMS_MESSAGE);
+  });
+
+  it('allows parking on the ground floor only', () => {
+    const floors = [
+      { bedrooms: 2, bathrooms: 2, kitchen: 'closed', extras: [], parking_cars: 1 },
+      { bedrooms: 2, bathrooms: 2, kitchen: 'none', extras: [], attached_baths: 1 },
+    ];
+    expect(PlanBrief.safeParse({ ...brief, floors }).success).toBe(true);
+    const up = PlanBrief.safeParse({
+      ...brief,
+      floors: [floors[0], { ...floors[1], parking_cars: 1 }],
+    });
+    expect(up.success).toBe(false);
+    expect(up.error!.issues[0]!.message).toBe(PLAN_PARKING_GROUND_ONLY_MESSAGE);
+    const over = PlanBrief.safeParse({
+      ...brief,
+      floors: [floors[0], { ...floors[1], attached_baths: 3 }],
+    });
+    expect(over.success).toBe(false);
+  });
+
+  it('relax suggestions may change the cars and name a frontage', () => {
+    const s = {
+      kind: 'fewer_cars',
+      label: 'Park one car instead of two.',
+      brief_patch: { parking_cars: 1 },
+    };
+    expect(PlanRelaxSuggestion.safeParse(s).success).toBe(true);
+    expect(
+      PlanRelaxSuggestion.safeParse({
+        kind: 'wider_plot',
+        label: 'A plot about 9 m wide at the road.',
+        brief_patch: {},
+        min_frontage_mm: 9_000,
+      }).success,
+    ).toBe(true);
+    expect(
+      PlanRelaxSuggestion.safeParse({ ...s, brief_patch: { parking_cars: 3 } }).success,
     ).toBe(false);
   });
 });
