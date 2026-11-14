@@ -144,6 +144,8 @@ export function readPending(text: string, before: HomeRequirements): Requirement
 
 /** True when a patch carries a value for the asked field (a typed answer must fill it). */
 export function patchFills(patch: RequirementPatch, field: RequirementField): boolean {
-  const keys = (Object.keys(FIELD_OF) as RequirementValueKey[]).filter((k) => FIELD_OF[k] === field);
+  const keys = (Object.keys(FIELD_OF) as RequirementValueKey[]).filter(
+    (k) => FIELD_OF[k] === field,
+  );
   return keys.some((k) => patch[k] !== undefined && patch[k] !== null);
 }

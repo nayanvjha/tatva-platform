@@ -62,6 +62,9 @@ export const CONV_COPY = {
   'question.option_error': 'That answer could not be used. Please try another option.',
   'question.your_answer': 'Your answer: {answer}',
   'question.assumed_line': 'Tatva assumed: {value}, you can change this',
+  'value.floors_one': 'One floor',
+  'value.bedroom_one': '1 bedroom',
+  'value.bedrooms': '{n} bedrooms',
   'question.facing.not_sure_reply':
     'That is fine. Vastu and sunlight checks will show "Not checked" until you add the direction.',
   'flow.ready': 'I have what I need to start. You can change anything before I make your designs.',

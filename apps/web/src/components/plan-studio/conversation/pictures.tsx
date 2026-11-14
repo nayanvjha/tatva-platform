@@ -104,14 +104,16 @@ function Cars({ n }: { n: number }) {
   );
 }
 
-/** A house plan with an arrow out of its front, pointing the way the front faces (north up). */
+/**
+ * A house plan with an arrow out of its front, pointing the way the front faces. The small arrow
+ * in the corner is north, always up.
+ */
 function Compass({ side }: { side: 'n' | 'e' | 's' | 'w' }) {
   const turn = { n: 180, e: 270, s: 0, w: 90 }[side];
   return (
     <Svg>
-      <text x={32} y={9} textAnchor="middle" className={styles.pictureText} stroke="none">
-        N
-      </text>
+      <line x1={52} y1={14} x2={52} y2={4} />
+      <polyline points="48,8 52,4 56,8" />
       <g transform={`rotate(${turn} 32 34)`}>
         <rect x={20} y={20} width={24} height={24} rx={1} />
         <line x1={32} y1={44} x2={32} y2={58} />

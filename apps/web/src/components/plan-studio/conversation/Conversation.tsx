@@ -471,7 +471,16 @@ export function Conversation({
       return fill(C['question.your_answer'], { answer: src.quote });
     if (flow.notSure.includes(field)) {
       if (field === 'facing') return C['question.facing.not_sure_reply'];
-      const value = src?.kind === 'assumed' ? valueWords(req, field) : null;
+      const value =
+        src?.kind !== 'assumed'
+          ? null
+          : field === 'floors' && req.floors?.count === 1
+            ? C['value.floors_one'].toLowerCase()
+            : field === 'bedrooms' && req.bedrooms !== null
+              ? req.bedrooms === 1
+                ? C['value.bedroom_one']
+                : fill(C['value.bedrooms'], { n: String(req.bedrooms) })
+              : valueWords(req, field);
       return value
         ? fill(C['question.assumed_line'], { value })
         : fill(C['question.your_answer'], { answer: C['question.not_sure'] });

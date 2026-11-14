@@ -464,10 +464,6 @@
   height: 3rem;
   color: var(--tv-text-secondary);
 }
-.pictureText {
-  fill: currentColor;
-  font-size: var(--tv-type-caption-size);
-}
 .qtype {
   display: grid;
   gap: var(--tv-space-8);
