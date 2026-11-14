@@ -90,7 +90,7 @@ describe('plans API with the India data (DS-051)', () => {
           await request(server())
             .post(`${BASE}/generate`)
             .set(bearer(ho.token))
-            .send({ brief: b })
+            .send({ brief: b, engine: 'v2' })
             .expect(200)
         ).body,
       );
@@ -109,7 +109,10 @@ describe('plans API with the India data (DS-051)', () => {
           await request(server())
             .post(`${BASE}/generate`)
             .set(bearer(ho.token))
-            .send({ brief: { ...brief, home, plot_width_mm: 11_000, plot_depth_mm: 15_000 } })
+            .send({
+              brief: { ...brief, home, plot_width_mm: 11_000, plot_depth_mm: 15_000 },
+              engine: 'v2',
+            })
             .expect(200)
         ).body,
       );

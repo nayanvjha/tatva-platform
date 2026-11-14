@@ -66,7 +66,12 @@ export class PlanExplainService {
       extra = [found.message, found.source];
     } else {
       if (!plan.brief) throw new ApiError('NOT_FOUND');
-      const generated = await this.plans.generate(plan.brief, plan.site ?? undefined);
+      // int-4 (BF-043 follow-up): regenerate with the engine that made this plan (its stamp), so
+      // explaining a v2 layout never falls back to v1, which now refuses briefs it cannot lay out
+      // without a hard finding. Older plans carry no stamp: they are explained from v2's layouts.
+      const stamp = plan.origin?.generator?.engine;
+      const engine = stamp === 'v1' ? 'v1' : 'v2';
+      const generated = await this.plans.generate(plan.brief, plan.site ?? undefined, engine);
       const v = generated.variants[target.index];
       if (!v) throw new ApiError('NOT_FOUND');
       template = explainVariant(v, plan.brief);
