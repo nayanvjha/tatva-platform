@@ -1,5 +1,5 @@
 import type { PlanFinding, PlanScene } from '@tatva/contracts';
-import { generatePlans } from '../generate';
+import { generateHome } from '../generate-home';
 import {
   buildAdjacency,
   buildProgramme,
@@ -11,7 +11,6 @@ import {
   touchingPairs,
   variantDistance,
 } from '../generate-v2';
-import { generatePlansOnSite } from '../site-checks';
 import { validatePlan } from '../validate';
 import { PLAN_FIXTURE_LABEL, PLAN_FIXTURE_SET, type PlanFixture, planFixtures } from './fixtures';
 import {
@@ -128,8 +127,18 @@ interface EngineRun {
   json: string;
 }
 
+/** BF-043: v1 runs through `generateHome` (engine `v1`, Advanced only), so its options pass the
+ * same hard check filter as v2's; v2 below stays the engine called directly, so its output hashes
+ * keep the no-site identity. */
 function runV1(f: PlanFixture): EngineRun | null {
-  const res = f.site ? generatePlansOnSite(f.brief, f.site) : generatePlans(f.brief);
+  const home = generateHome(f.brief, f.site, { engine: 'v1', strict: true });
+  const res = home.ok
+    ? { ok: true as const, variants: home.options.map((o) => o.variant) }
+    : {
+        ok: false as const,
+        reason: 'cannot_fit' in home ? home.reason : (home.reason ?? ''),
+        suggestion: 'cannot_fit' in home ? home.suggestion : (home.suggestion ?? ''),
+      };
   if (!res.ok) {
     // v1 cannot run inside a plot shape that is not a rectangle: not a refusal of the brief.
     if (f.site && res.reason.startsWith('This plot shape needs the next layout engine'))

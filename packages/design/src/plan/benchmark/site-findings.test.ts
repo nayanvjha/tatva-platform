@@ -24,7 +24,8 @@ const siteFixtures = planFixtures().filter((f) => f.site);
 const mfSiteFixtures = multiFloorFixtures().filter((f) => f.site);
 
 describe('plot limit baseline (BF-040)', () => {
-  it('is 0 for every v2 and multi-floor fixture after BF-042', () => {
+  it('is 0 for every v1, v2 and multi-floor fixture after BF-042 and BF-043', () => {
+    expect(Object.values(SITE_LIMIT_BASELINE.v1).every((n) => n === 0)).toBe(true);
     expect(Object.values(SITE_LIMIT_BASELINE.v2).every((n) => n === 0)).toBe(true);
     expect(Object.values(SITE_LIMIT_BASELINE.multifloor).every((n) => n === 0)).toBe(true);
   });
@@ -33,6 +34,10 @@ describe('plot limit baseline (BF-040)', () => {
     expect(Object.keys(SITE_LIMIT_BASELINE.v2).sort()).toEqual(
       siteFixtures.map((f) => f.id).sort(),
     );
+    expect(Object.keys(SITE_LIMIT_BASELINE.v1).sort()).toEqual(
+      siteFixtures.map((f) => f.id).sort(),
+    );
+    expect(Object.isFrozen(SITE_LIMIT_BASELINE.v1)).toBe(true);
     expect(Object.keys(SITE_LIMIT_BASELINE.multifloor).sort()).toEqual(
       mfSiteFixtures.map((f) => f.id).sort(),
     );
@@ -41,12 +46,14 @@ describe('plot limit baseline (BF-040)', () => {
   });
 });
 
-describe('v2 plot limit findings within the baseline (BF-040)', () => {
+describe('v1 and v2 plot limit findings within the baseline (BF-040, BF-043)', () => {
   it.each(siteFixtures.map((f) => [f.id]))('%s', (id) => {
     const r = runPlanBenchmark({ only: [id], repeat: false }).results[0]!;
     expect(r.site_limits).not.toBeNull();
     expect(r.v2.variants_with_site_limit).toBeLessThanOrEqual(SITE_LIMIT_BASELINE.v2[id]!);
     expect(r.v2.variants_with_site_limit).toBeLessThanOrEqual(r.v2.variants);
+    // BF-043: v1 (through generateHome) is held to the same baseline.
+    expect(r.v1.variants_with_site_limit).toBeLessThanOrEqual(SITE_LIMIT_BASELINE.v1[id]!);
   });
 });
 

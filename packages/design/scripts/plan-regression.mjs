@@ -18,6 +18,8 @@ mkdirSync(reports, { recursive: true });
 // One warm-up pass so the first case's time does not include loading the engine.
 design.runRegression({ only: ['medium-30x40-north'] });
 const report = design.runRegression({
+  // BF-043: each case also runs without the hard check hook for the before and after table.
+  compareBefore: true,
   now: () => performance.now(),
   runDate: process.env.BENCHMARK_RUN_DATE ?? new Date().toISOString().slice(0, 10),
 });

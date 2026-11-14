@@ -1,6 +1,5 @@
 import { PlanBrief as PlanBriefSchema } from '@tatva/contracts';
 import type { Facing, PlanBrief, PlanFloorBrief, PlanSite } from '@tatva/contracts';
-import { generatePlansMultiFloor, generatePlansV2, singleFloorBrief } from '../generate-v2';
 import { DEFAULT_BRIEF } from '../language';
 import { provenance } from '../model';
 import {
@@ -11,11 +10,14 @@ import {
   resolveSiteRules,
   siteArea,
 } from '../site';
+import { generatePlansMultiFloor, generatePlansV2, singleFloorBrief } from '../generate-v2';
 import { checkBriefOnSite } from '../site-checks';
+import { generateHome } from '../generate-home';
+import { engineFindings } from '../hard-checks';
 import { validatePlan } from '../validate';
 import { lPlot, trapezoid } from './fixtures';
 import type { CannotFitCause } from '../cannot-fit';
-import { hardFindingsOf, refusalCause } from './regression-expect';
+import { hardFindingsOf } from './regression-expect';
 
 /**
  * The plan generator regression set (BF-041, `15` section 2): Indian plot and family cases, each
@@ -80,7 +82,7 @@ export type RecordedFailure =
   /** The contract refuses the input. */
   | { kind: 'not_supported' };
 
-export type FixingPrompt = 'BF-043' | 'BF-044' | 'BF-192';
+export type FixingPrompt = 'BF-044' | 'BF-192';
 
 export interface KnownGap {
   fixed_by: FixingPrompt;
@@ -318,111 +320,55 @@ const SCREENED: Record<string, CannotFitCause> = {
   'rooms-4bhk-elders': 'rule_cap',
 };
 
+/**
+ * BF-043 (D-BF-0437): cases that expected options and now return no option. Room minimums became
+ * hard (D-BF-0431) and the search was widened first (a wall allowance in the search and
+ * `KEEP_HARD` tries); these still have no layout with zero hard findings, so each returns a
+ * CannotFit with its calculated cause, and the expectation follows. Most have the road on the
+ * long side: the house can be about 6 m deep from the entrance, and the layouts need about 8.8 m
+ * (`frame_depth_mm` and `min_depth_mm` in the numbers), which BF-041 recorded as "refused with no
+ * cause".
+ */
+const REFUSED_AFTER_HARD: Record<string, CannotFitCause> = {
+  'medium-30x40-east': 'too_narrow',
+  'medium-30x40-west': 'too_narrow',
+  'medium-30x50-east': 'too_narrow',
+  'medium-30x50-west': 'too_narrow',
+  'medium-35x50-east': 'too_narrow',
+  'medium-35x50-west': 'too_narrow',
+  'narrow-18x60-north': 'too_narrow',
+  'narrow-18x60-south': 'too_narrow',
+  'narrow-20x70-east': 'too_narrow',
+  'narrow-20x70-west': 'too_narrow',
+  'wide-50x30-north': 'too_narrow',
+  'wide-50x30-south': 'too_narrow',
+  'wide-60x35-north': 'too_narrow',
+  'wide-60x35-south': 'too_narrow',
+  'rooms-2bhk-study': 'too_small',
+  'rooms-3bhk-pooja': 'too_small',
+  'floors-30x50-g-east': 'too_narrow',
+  'floors-30x50-g1-east': 'stair_no_space',
+  'floors-30x50-g2-east': 'stair_no_space',
+  'vastu-30x40-north-follow': 'too_small',
+  'vastu-30x40-north-practical': 'too_small',
+  'vastu-30x40-east-follow': 'too_narrow',
+  'vastu-30x40-east-practical': 'too_narrow',
+  'vastu-30x40-east-off': 'too_narrow',
+  'vastu-30x40-south-off': 'too_small',
+  'vastu-30x40-west-follow': 'too_narrow',
+  'vastu-30x40-west-practical': 'too_narrow',
+  'vastu-30x40-west-off': 'too_narrow',
+};
+
 const GAP_NOTES: Record<string, string> = {
-  'BF-043:hard':
-    'Options have a room under its regulation minimum (RM-01, RM-02 or RM-04). BF-043 removes such options and widens the search before refusing.',
-  'BF-043:refused':
-    'Refused by the layout search with no calculated cause, though the area screening passes. BF-043 widens the search or returns a CannotFit with numbers.',
-  'BF-043:refused:stair_no_space':
-    'Refused by the stair search, though the area screening passes. BF-043 widens the search or returns a CannotFit with numbers.',
-  'BF-043:refused:too_small':
-    'The refusal names the area, not the width: under 2 m is left between the side setbacks. BF-043 returns a CannotFit with the cause too_narrow.',
   'BF-044:not_supported': 'Parking is not yet a programme item. BF-044 adds it.',
 };
 
 /** Recorded failures measured on 14 Nov 2026 (see `records/BF-041.md`): case, fixing prompt, how
  * it fails today (`hard:` rule ids, `refused:` cause or empty, `not_supported`). BF-042 cleared
- * every plot limit finding: its 40 cases now show options with room minimum findings only, so
- * they moved to BF-043 with the rules measured after the cap (`records/BF-042.md`). */
+ * every plot limit finding and BF-043 every room minimum and uncaused refusal (no option has a
+ * hard finding; every refusal has a calculated cause), so only the parking gaps remain. */
 const GAPS: [string, FixingPrompt, string][] = [
-  ['medium-30x40-north', 'BF-043', 'hard:RM-01,RM-02,RM-04'],
-  ['medium-30x40-east', 'BF-043', 'refused:'],
-  ['medium-30x40-south', 'BF-043', 'hard:RM-01,RM-02,RM-04'],
-  ['medium-30x40-west', 'BF-043', 'refused:'],
-  ['medium-30x50-north', 'BF-043', 'hard:RM-02,RM-04'],
-  ['medium-30x50-east', 'BF-043', 'refused:'],
-  ['medium-30x50-south', 'BF-043', 'hard:RM-02,RM-04'],
-  ['medium-30x50-west', 'BF-043', 'refused:'],
-  ['medium-35x50-north', 'BF-043', 'hard:RM-01,RM-02,RM-04'],
-  ['medium-35x50-east', 'BF-043', 'refused:'],
-  ['medium-35x50-south', 'BF-043', 'hard:RM-01,RM-02,RM-04'],
-  ['medium-35x50-west', 'BF-043', 'refused:'],
-  ['large-40x60-north', 'BF-043', 'hard:RM-02,RM-04'],
-  ['large-40x60-east', 'BF-043', 'hard:RM-04'],
-  ['large-40x60-south', 'BF-043', 'hard:RM-04'],
-  ['large-40x60-west', 'BF-043', 'hard:RM-04'],
-  ['large-50x80-north', 'BF-043', 'hard:RM-04'],
-  ['large-50x80-east', 'BF-043', 'hard:RM-01,RM-04'],
-  ['large-50x80-south', 'BF-043', 'hard:RM-04'],
-  ['large-50x80-west', 'BF-043', 'hard:RM-04'],
-  ['large-60x90-north', 'BF-043', 'hard:RM-04'],
-  ['large-60x90-east', 'BF-043', 'hard:RM-01,RM-02,RM-04'],
-  ['large-60x90-south', 'BF-043', 'hard:RM-04'],
-  ['large-60x90-west', 'BF-043', 'hard:RM-02,RM-04'],
-  ['narrow-18x60-north', 'BF-043', 'hard:RM-01,RM-04'],
-  ['narrow-18x60-south', 'BF-043', 'hard:RM-01,RM-04'],
-  ['narrow-20x70-north', 'BF-043', 'hard:RM-01,RM-04'],
-  ['narrow-20x70-east', 'BF-043', 'refused:'],
-  ['narrow-20x70-south', 'BF-043', 'hard:RM-01,RM-04'],
-  ['narrow-20x70-west', 'BF-043', 'refused:'],
-  ['wide-50x30-north', 'BF-043', 'refused:'],
-  ['wide-50x30-east', 'BF-043', 'hard:RM-02,RM-04'],
-  ['wide-50x30-south', 'BF-043', 'refused:'],
-  ['wide-50x30-west', 'BF-043', 'hard:RM-02,RM-04'],
-  ['wide-60x35-north', 'BF-043', 'refused:'],
-  ['wide-60x35-east', 'BF-043', 'hard:RM-01,RM-02,RM-04'],
-  ['wide-60x35-south', 'BF-043', 'refused:'],
-  ['wide-60x35-west', 'BF-043', 'hard:RM-01,RM-02,RM-04'],
-  ['irregular-l-north', 'BF-043', 'hard:RM-01,RM-02,RM-04'],
-  ['irregular-trap-north', 'BF-043', 'hard:RM-02,RM-04'],
-  ['irregular-l-east', 'BF-043', 'hard:RM-01,RM-04'],
-  ['irregular-trap-east', 'BF-043', 'hard:RM-01,RM-02,RM-04'],
-  ['irregular-l-south', 'BF-043', 'hard:RM-01,RM-02,RM-04'],
-  ['irregular-trap-south', 'BF-043', 'hard:RM-02,RM-04'],
-  ['irregular-l-west', 'BF-043', 'hard:RM-01,RM-04'],
-  ['irregular-trap-west', 'BF-043', 'hard:RM-01,RM-04'],
-  ['irregular-cut-corner-north', 'BF-043', 'hard:RM-01,RM-02,RM-04'],
-  ['rooms-1bhk-plain', 'BF-043', 'hard:RM-02'],
-  ['rooms-1bhk-pooja', 'BF-043', 'hard:RM-02'],
-  ['rooms-1bhk-study', 'BF-043', 'hard:RM-02,RM-04'],
-  ['rooms-1bhk-elders', 'BF-043', 'hard:RM-02'],
-  ['rooms-2bhk-plain', 'BF-043', 'hard:RM-02,RM-04'],
-  ['rooms-2bhk-pooja', 'BF-043', 'hard:RM-02,RM-04'],
-  ['rooms-2bhk-study', 'BF-043', 'hard:RM-01,RM-02'],
-  ['rooms-2bhk-elders', 'BF-043', 'hard:RM-02,RM-04'],
-  ['rooms-3bhk-plain', 'BF-043', 'hard:RM-01,RM-02,RM-04'],
-  ['rooms-3bhk-pooja', 'BF-043', 'hard:RM-01,RM-02,RM-04'],
-  ['rooms-3bhk-elders', 'BF-043', 'hard:RM-01,RM-02,RM-04'],
-  ['typology-row-house', 'BF-043', 'hard:RM-01,RM-02,RM-04'],
-  ['typology-villa', 'BF-043', 'hard:RM-01,RM-02,RM-04'],
-  ['floors-30x50-g-north', 'BF-043', 'hard:RM-02,RM-04'],
-  ['floors-30x50-g1-north', 'BF-043', 'hard:RM-01,RM-02,RM-04'],
-  ['floors-30x50-g2-north', 'BF-043', 'hard:RM-01,RM-02,RM-04'],
-  ['floors-30x50-duplex-north', 'BF-043', 'hard:RM-01,RM-02,RM-04'],
-  ['floors-30x50-g-east', 'BF-043', 'refused:'],
-  ['floors-30x50-g1-east', 'BF-043', 'refused:stair_no_space'],
-  ['floors-30x50-g2-east', 'BF-043', 'refused:stair_no_space'],
-  ['floors-40x60-g-north', 'BF-043', 'hard:RM-04'],
-  ['floors-40x60-g1-north', 'BF-043', 'hard:RM-02,RM-04'],
-  ['floors-40x60-g2-north', 'BF-043', 'hard:RM-01,RM-04'],
-  ['floors-40x60-duplex-north', 'BF-043', 'hard:RM-04'],
-  ['floors-40x60-g-east', 'BF-043', 'hard:RM-01,RM-04'],
-  ['floors-40x60-g1-east', 'BF-043', 'hard:RM-01,RM-04'],
-  ['floors-40x60-g2-east', 'BF-043', 'hard:RM-04'],
-  ['five-bed-g1', 'BF-043', 'hard:RM-02,RM-04'],
-  ['vastu-30x40-north-follow', 'BF-043', 'hard:RM-01,RM-02,RM-04'],
-  ['vastu-30x40-north-practical', 'BF-043', 'hard:RM-01,RM-02,RM-04'],
-  ['vastu-30x40-north-off', 'BF-043', 'hard:RM-01,RM-02,RM-04'],
-  ['vastu-30x40-east-follow', 'BF-043', 'refused:'],
-  ['vastu-30x40-east-practical', 'BF-043', 'refused:'],
-  ['vastu-30x40-east-off', 'BF-043', 'refused:'],
-  ['vastu-30x40-south-follow', 'BF-043', 'hard:RM-01,RM-02,RM-04'],
-  ['vastu-30x40-south-practical', 'BF-043', 'hard:RM-01,RM-02,RM-04'],
-  ['vastu-30x40-south-off', 'BF-043', 'hard:RM-01,RM-02,RM-04'],
-  ['vastu-30x40-west-follow', 'BF-043', 'refused:'],
-  ['vastu-30x40-west-practical', 'BF-043', 'refused:'],
-  ['vastu-30x40-west-off', 'BF-043', 'refused:'],
-  ['impossible-too-narrow-12ft', 'BF-043', 'refused:too_small'],
   ['rooms-2bhk-parking', 'BF-044', 'not_supported'],
   ['rooms-3bhk-parking', 'BF-044', 'not_supported'],
   ['impossible-parking-15ft', 'BF-044', 'not_supported'],
@@ -450,7 +396,7 @@ const KNOWN: Record<string, KnownGap> = Object.fromEntries(
 export function regressionCases(): RegressionCase[] {
   const out: RegressionCase[] = [];
   const add = (c: Omit<RegressionCase, 'known_gap'>) => {
-    const screened = SCREENED[c.id];
+    const screened = SCREENED[c.id] ?? REFUSED_AFTER_HARD[c.id];
     const gap = KNOWN[c.id];
     const withExpect: RegressionCase = screened
       ? { ...c, expect: { kind: 'cannot_fit', cause: screened } }
@@ -986,6 +932,9 @@ export interface RegressionResult {
   /** Why the case did not hold, in words (null when it held). */
   message: string | null;
   runtime_ms: number | null;
+  /** BF-043: the same case through the engines without the hard check hook (before room
+   * minimums became hard), when the report asks for it; null otherwise. */
+  before: { options: number; with_hard: number } | null;
 }
 
 export interface RegressionOptions {
@@ -993,6 +942,8 @@ export interface RegressionOptions {
   only?: readonly string[];
   /** A clock for runtimes (the script passes `performance.now`); none: not timed. */
   now?: () => number;
+  /** BF-043: also run each case without the hard check hook, for the before and after table. */
+  compareBefore?: boolean;
 }
 
 interface Ran {
@@ -1011,33 +962,53 @@ function runCase(c: RegressionCase): Ran {
     const words = contractRefusal({ ...c.brief, ...c.attempt });
     if (words) return { outcome: 'not_supported', ...empty, refusal: words, cause: null };
   }
-  const res =
-    c.engine_path === 'v2'
-      ? generatePlansV2({ brief: singleFloorBrief(c.brief), site: c.site })
-      : generatePlansMultiFloor({ brief: c.brief, site: c.site });
+  // BF-043: every case goes through the single entry, which routes by the brief (one floor to
+  // v2, two or three to the multi-floor path) and refuses with a structured CannotFit. Strict:
+  // a hard finding in a returned option throws (a bug), so the case shows as `threw`.
+  const res = generateHome(c.brief, c.site, { strict: true });
   if (!res.ok)
     return {
       outcome: 'refused',
       ...empty,
-      refusal: `${res.reason} ${res.suggestion}`.trim(),
-      // BF-042: the structured cause when the engine gives one; the words otherwise.
-      cause: res.cannot_fit?.cause ?? refusalCause(res.reason),
+      refusal: 'cannot_fit' in res ? `${res.reason} ${res.suggestion}`.trim() : null,
+      cause: 'cannot_fit' in res ? res.cannot_fit.cause : null,
     };
   const rules = new Set<string>();
   const hard: number[] = [];
-  for (const v of res.variants) {
-    const h = hardFindingsOf(validatePlan(v.scene));
+  for (const o of res.options) {
+    const h = hardFindingsOf([...validatePlan(o.scene), ...engineFindings(o.scene)]);
     hard.push(h.length);
     for (const f of h) rules.add(f.rule_id);
   }
   return {
     outcome: 'options',
-    options: res.variants.length,
+    options: res.options.length,
     hard_per_option: hard,
     hard_rules: [...rules].sort(),
-    scores: res.variants.map((v) => v.score),
+    scores: res.options.map((o) => o.score ?? 0),
     refusal: null,
     cause: null,
+  };
+}
+
+/**
+ * BF-043: the case as the engines answered before room minimums became hard (generator v2 or the
+ * multi-floor path called directly, no hook, `KEEP` tries): options shown and how many of them
+ * carry a hard finding by today's list.
+ */
+export function runBefore(c: RegressionCase): { options: number; with_hard: number } {
+  if (c.attempt && contractRefusal({ ...c.brief, ...c.attempt }))
+    return { options: 0, with_hard: 0 };
+  const res =
+    c.engine_path === 'v2'
+      ? generatePlansV2({ brief: singleFloorBrief(c.brief), site: c.site })
+      : generatePlansMultiFloor({ brief: c.brief, site: c.site });
+  if (!res.ok) return { options: 0, with_hard: 0 };
+  return {
+    options: res.variants.length,
+    with_hard: res.variants.filter(
+      (v) => hardFindingsOf([...validatePlan(v.scene), ...engineFindings(v.scene)]).length > 0,
+    ).length,
   };
 }
 
@@ -1081,7 +1052,11 @@ function matchesRecorded(f: RecordedFailure, r: Ran): boolean {
   }
 }
 
-export function runRegressionCase(c: RegressionCase, now?: () => number): RegressionResult {
+export function runRegressionCase(
+  c: RegressionCase,
+  now?: () => number,
+  compareBefore = false,
+): RegressionResult {
   const t0 = now?.() ?? null;
   let ran: Ran;
   try {
@@ -1115,6 +1090,7 @@ export function runRegressionCase(c: RegressionCase, now?: () => number): Regres
     ...j,
     as_recorded: c.known_gap ? matchesRecorded(c.known_gap.fails_as, ran) : null,
     runtime_ms: t,
+    before: compareBefore ? runBefore(c) : null,
   };
 }
 
@@ -1153,7 +1129,7 @@ export function runRegression(
   opts: RegressionOptions & { runDate?: string } = {},
 ): RegressionReport {
   const cases = regressionCases().filter((c) => !opts.only || opts.only.includes(c.id));
-  const results = cases.map((c) => runRegressionCase(c, opts.now));
+  const results = cases.map((c) => runRegressionCase(c, opts.now, opts.compareBefore));
   const groups = REGRESSION_GROUPS.map((g) =>
     summarise(
       g,
@@ -1199,6 +1175,35 @@ const outcomeWords = (r: RegressionResult) =>
 
 const cell = (s: string) => s.replace(/\|/g, '\\|');
 
+/** BF-043: options before and after room minimums became hard, by group (when measured). */
+function beforeAfter(r: RegressionReport): string[] {
+  if (r.results.some((x) => !x.before)) return [];
+  const row = (name: string, rows: RegressionResult[]) => {
+    const b = rows.map((x) => x.before!);
+    const valid = (x: RegressionResult) =>
+      x.outcome === 'options' && x.hard_per_option.every((n) => n === 0);
+    const validBefore = (x: RegressionResult) =>
+      x.before!.options > 0 && x.before!.with_hard < x.before!.options;
+    return `| ${name} | ${b.reduce((s, x) => s + x.options, 0)} | ${b.reduce((s, x) => s + x.with_hard, 0)} | ${rows.filter(validBefore).length} | ${rows.reduce((s, x) => s + x.options, 0)} | ${rows.reduce((s, x) => s + x.hard_per_option.filter((n) => n > 0).length, 0)} | ${rows.filter(valid).length} |`;
+  };
+  return [
+    '## Before and after room minimums became hard (BF-043)',
+    '',
+    'Before: generator v2 and the multi-floor path called directly, as after BF-042 (no hard check hook). After: `generateHome`, which removes every candidate with a hard finding inside the search, sizes regulated rooms for their minimum inside the walls, and tries up to `KEEP_HARD` layouts per strategy. "Cases with a valid option" counts cases with at least one option and no hard finding in it (after BF-043, every option shown).',
+    '',
+    '| Group | Options before | With a hard finding before | Cases with a valid option before | Options after | With a hard finding after | Cases with options after |',
+    '|---|---|---|---|---|---|---|',
+    ...REGRESSION_GROUPS.filter((g) => r.results.some((x) => x.group === g)).map((g) =>
+      row(
+        g,
+        r.results.filter((x) => x.group === g),
+      ),
+    ),
+    row('all', r.results),
+    '',
+  ];
+}
+
 /** The report in plain words: a summary by group, the known gaps, then one row per case. */
 export function regressionMarkdown(r: RegressionReport): string {
   const gaps = r.results.filter((x) => x.known_gap);
@@ -1220,6 +1225,7 @@ export function regressionMarkdown(r: RegressionReport): string {
         `| ${g.group} | ${g.cases} | ${g.options_shown} | ${g.options_with_hard} | ${g.held} | ${g.known_gaps} |`,
     ),
     '',
+    ...beforeAfter(r),
     '## Known gaps',
     '',
     gaps.length ? '| Case | Fixed by | Fails today as | Still as recorded | Note |' : 'None.',

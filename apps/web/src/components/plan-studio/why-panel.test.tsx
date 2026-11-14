@@ -124,7 +124,8 @@ describe('"Why?" on the checks list (DS-046)', () => {
 
 describe('"Why?" on generated layout cards (DS-046)', () => {
   it('each layout card has a Why? that explains the layout from its own reasons', () => {
-    mount(<BriefWizard onCancel={() => {}} onDone={() => {}} />);
+    // BF-043: v1 shows no layout with a room under its minimum; the default brief gets v2 layouts.
+    mount(<BriefWizard onCancel={() => {}} onDone={() => {}} defaultEngine="v2" />);
     const click = (label: string) => {
       const b = [...host!.querySelectorAll<HTMLButtonElement>('button')].find(
         (x) => x.textContent === label,
@@ -136,7 +137,7 @@ describe('"Why?" on generated layout cards (DS-046)', () => {
       act(() => b.click());
     };
     for (let i = 0; i < 5; i++) click('Next');
-    click('Generate 3 layouts');
+    click('Generate layouts');
     const buttons = whyButtons();
     expect(buttons.length).toBeGreaterThanOrEqual(1);
     expect(buttons[0]!.getAttribute('aria-label')).toMatch(/^Why layout A, /);

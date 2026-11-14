@@ -1,4 +1,4 @@
-import type { PlanBrief, PlanOpening, PlanScene, PlanSite } from '@tatva/contracts';
+import type { PlanBrief, PlanFinding, PlanOpening, PlanScene, PlanSite } from '@tatva/contracts';
 import type { Point } from '../../geometry';
 import { analysePlan, projectOnWall } from '../analyse';
 import { DOOR_HEIGHT, DOOR_WIDTH, PASSAGE_MM } from '../india';
@@ -7,10 +7,11 @@ import { createBlankPlan, DEFAULT_LEVEL_ID, levelView, planLength, provenance } 
 import { buildableEnvelope, resolveSiteRules, SCREENING_NOTE, siteArea } from '../site';
 import { applyStairCommand } from '../stairs';
 import { type CannotFit, cannotFitWords, ruleCapCannotFit } from '../cannot-fit';
-import { isHardFinding } from '../hard-checks';
+import { adjacencyFinding, engineFindings, isHardSiteFinding } from '../hard-checks';
 import { allowedFootprint } from '../site-limits';
 import { validatePlan } from '../validate';
 import { type AdjacencyEdge, buildAdjacency } from './adjacency';
+import { NET_ALLOWANCE_MM, netAwareProgramme, netMinimums } from './net-minimums';
 import { wallsFromCells } from './build';
 import {
   floorProgrammes,
@@ -20,7 +21,14 @@ import {
   LEVEL_NAMES,
 } from './floors';
 import { isAxisRect, type Rect } from './geom';
-import { type Candidate, type Cell, KEEP, type LayoutCtx, searchStrategy } from './layout';
+import {
+  type Candidate,
+  type Cell,
+  KEEP,
+  KEEP_HARD,
+  type LayoutCtx,
+  searchStrategy,
+} from './layout';
 import {
   type AccessPlan,
   type AccessRoom,
@@ -67,6 +75,8 @@ import { type Frame, makeFrame, toWorld, V2_STRATEGIES, type StrategyKey } from 
 import {
   DISTINCT_MIN,
   type GenerateV2Input,
+  type HardHook,
+  ruleIdsOf,
   TOO_LONG,
   touchingPairs,
   variantDistance,
@@ -210,7 +220,7 @@ function seedOf(input: GenerateV2Input): number {
 
 /** The smallest floor area a floor's rooms need (as v1's `briefAreaNeed`: room minimums plus a
  * passage allowance along the long side). */
-function floorNeed(f: FloorProgramme, longSide: number): number {
+export function floorNeed(f: FloorProgramme, longSide: number): number {
   return f.programme.rooms.reduce((s, r) => s + r.min_area_mm2, 0) + PASSAGE_MM * longSide * 1.5;
 }
 
@@ -286,6 +296,8 @@ interface FloorCtxIn {
   elders: boolean;
   /** Bias the layout towards wet rooms over the floor below (false only in tests). */
   stack: boolean;
+  /** BF-043: the hard check hook (null: the filter before BF-043, unchanged output). */
+  hook: HardHook | null;
 }
 
 function floorDoorSegs(core: StairCore, k: number, n: number, W: number, D: number) {
@@ -353,6 +365,7 @@ function layoutFloor(
     elders: inp.elders,
     seed: hash32(canonicalJson([inp.seed, core.key, strategy, k])),
     fixed: [hallCell],
+    ...(inp.hook ? { netMin: netMinimums(p) } : {}),
     ...(k > 0 ? { entryId: STAIR_ROOM_ID } : {}),
     ...(doorSegs.size ? { doorSegs } : {}),
     ...(below && below.length && inp.stack
@@ -362,10 +375,22 @@ function layoutFloor(
   const res = searchStrategy(ctx, strategy, MF_BUDGET, overTime);
   if (res.timedOut) return 'timeout';
   let tries = 0;
+  const keep = inp.hook ? KEEP_HARD : KEEP;
   for (const c of res.ranked) {
-    if (tries >= KEEP) break;
+    if (tries >= keep) break;
     tries++;
-    const f = finishFloor(ctx, c, floor, core, adj, accessRooms, doorSegs, segs.outer, strategy);
+    const f = finishFloor(
+      ctx,
+      c,
+      floor,
+      core,
+      adj,
+      accessRooms,
+      doorSegs,
+      segs.outer,
+      strategy,
+      inp.hook,
+    );
     if (f) return f;
   }
   return null;
@@ -381,6 +406,7 @@ function finishFloor(
   doorSegs: Map<string, Seg[]>,
   outerSegs: Seg[],
   strategy: StrategyKey,
+  hook: HardHook | null = null,
 ): FloorResult | null {
   const k = floor.index;
   const p = floor.programme;
@@ -434,6 +460,15 @@ function finishFloor(
   }
   const analysis = analysePlan(scene);
   const findings = validatePlan(scene, analysis);
+  // BF-043: with the hook, every hard finding on this floor removes it, so the next ranked floor
+  // layout is tried; an upper floor's own reachability waits for the whole-home check.
+  if (hook) {
+    const bad = findings.filter((f) => hook.isHard(f) && !(k > 0 && f.rule_id === 'PL-GEO-04'));
+    if (bad.length) {
+      hook.onRemoved(ruleIdsOf(bad));
+      return null;
+    }
+  }
   if (findings.some((f) => f.severity === 'error')) return null;
   // The ground floor is reached from its outside doors; an upper floor only through its stair,
   // which the whole-home check confirms.
@@ -445,7 +480,10 @@ function finishFloor(
     analysis,
   );
   const result = scoreLayout(p, adj, stats);
-  if (result.mustMissing.length) return null;
+  if (result.mustMissing.length) {
+    hook?.onRemoved(ruleIdsOf([adjacencyFinding(result.mustMissing)]));
+    return null;
+  }
   return {
     level_id: floor.level_id,
     name: floor.name,
@@ -781,6 +819,7 @@ function layoutHome(
   onStage: MultiFloorStage,
   overTime: () => boolean,
   biasStack = true,
+  hook: HardHook | null = null,
 ): HomeTry {
   const poly = carveHall(frame.W, frame.D, core.hall);
   onStage('placing_stair', slot, null);
@@ -807,6 +846,7 @@ function layoutHome(
           below,
           elders,
           stack: biasStack,
+          hook,
         },
         s,
         overTime,
@@ -832,15 +872,21 @@ function layoutHome(
   const scene = assemble(input, frame, results, core, name, slot, seed);
   onStage('checking', slot, null);
   const findings = validatePlan(scene);
-  const bad = findings.filter(
-    (f) =>
-      f.severity === 'error' ||
-      f.rule_id === 'PL-GEO-04' ||
-      isHardFinding(f) ||
-      (f.basis === 'regulation' && /^PL-STAIR-0[1-5]$/.test(f.rule_id)),
-  );
-  if (bad.length)
+  const stairRule = (f: PlanFinding) =>
+    f.basis === 'regulation' && /^PL-STAIR-0[1-5]$/.test(f.rule_id);
+  const bad = hook
+    ? [...findings, ...engineFindings(scene)].filter((f) => hook.isHard(f) || stairRule(f))
+    : findings.filter(
+        (f) =>
+          f.severity === 'error' ||
+          f.rule_id === 'PL-GEO-04' ||
+          isHardSiteFinding(f) ||
+          stairRule(f),
+      );
+  if (bad.length) {
+    hook?.onRemoved(ruleIdsOf(bad));
     return { problem: `the finished home failed a check (${bad[0]!.rule_id}: ${bad[0]!.message})` };
+  }
   const home = scoreHome(results, fps, core, stack);
   const ground = levelView(scene, LEVEL_IDS[0]);
   const v = vastuScore(ground);
@@ -886,6 +932,13 @@ export interface GenerateMFOptions {
   /** Prefer wet rooms over the floor below (default true; false gives the unbiased run that
    * the stacking test compares against). */
   stacking?: boolean;
+  /** BF-043: the hard check hook, as `GenerateV2Options.isHard` (per floor and whole home). */
+  isHard?: (f: PlanFinding) => boolean;
+  /** BF-043: told the hard rule ids of each candidate the hook removed. */
+  onRemoved?: (ruleIds: string[]) => void;
+  /** BF-043: the width added to regulated rooms in the search with the hook (default
+   * `NET_ALLOWANCE_MM`; 0 keeps only the early minimum check). */
+  netAllowanceMm?: number;
 }
 
 /**
@@ -901,6 +954,9 @@ export function generatePlansMultiFloor(
   const { brief } = input;
   const site = input.site ?? null;
   const overTime = options.overTime ?? (() => false);
+  const hook: HardHook | null = options.isHard
+    ? { isHard: options.isHard, onRemoved: options.onRemoved ?? (() => {}) }
+    : null;
   onStage('reading_brief', null, null);
   const fp = floorProgrammes(brief);
   if (!fp.ok) return refuse(fp.reason, fp.suggestion);
@@ -985,6 +1041,12 @@ export function generatePlansMultiFloor(
         : ['internal'];
   const chosen: { variant: GeneratedVariantMF; pairs: Set<string> }[] = [];
   const problems: string[] = [...notes];
+  // BF-043: with the hook, regulated rooms are sized for their minimum inside the walls (after the
+  // area screening above, which reads the unchanged minimums).
+  const allowance = options.netAllowanceMm ?? NET_ALLOWANCE_MM;
+  const run = hook
+    ? fps.map((f) => ({ ...f, programme: netAwareProgramme(f.programme, allowance) }))
+    : fps;
   for (const slot of SLOTS) {
     const cores = kinds.flatMap((kind) =>
       coreCandidates(frame.W, frame.D, spec, kind, slot.family),
@@ -1000,7 +1062,7 @@ export function generatePlansMultiFloor(
         const t = layoutHome(
           input,
           frame,
-          fps,
+          run,
           core,
           slot.key,
           strategy,
@@ -1009,6 +1071,7 @@ export function generatePlansMultiFloor(
           onStage,
           overTime,
           options.stacking !== false,
+          hook,
         );
         if (t.timeout || overTime())
           return refuse(TOO_LONG, 'Try fewer floors, or fewer rooms on each floor.', problems);

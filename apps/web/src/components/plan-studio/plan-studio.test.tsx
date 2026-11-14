@@ -7,7 +7,10 @@ import {
   validatePlan,
   DEFAULT_BRIEF,
   downgradePlan,
+  generateHome,
   generatePlans,
+  isHardFinding,
+  PLAN_GENERATOR_VERSION,
 } from '@tatva/design';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -68,6 +71,19 @@ describe('plan store (on this device)', () => {
     expect(savePlan('p2', bad).ok).toBe(false);
     window.localStorage.setItem('tatva.plans.plan.v1.p3', '{"schema":"plan-1"');
     expect(loadPlan('p3')).toBeNull();
+  });
+
+  it('a layout from generateHome saves with its generator stamp and no hard finding (BF-043)', () => {
+    const res = generateHome({ ...DEFAULT_BRIEF, bedrooms: 3 }, null, { engine: 'v2' });
+    if (!res.ok) throw new Error('fixture');
+    const scene = res.options[0]!.scene;
+    expect(validatePlan(scene).filter(isHardFinding)).toEqual([]);
+    expect(savePlan('p5', scene).ok).toBe(true);
+    expect(loadPlan('p5')?.origin.generator).toEqual({
+      engine: 'v2',
+      version: PLAN_GENERATOR_VERSION,
+    });
+    deletePlan('p5');
   });
 
   it('keeps at most 20 named versions', () => {

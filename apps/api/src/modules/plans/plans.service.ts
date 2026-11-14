@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
   type CreatePlan,
   type GeneratePlanResult,
@@ -19,10 +19,7 @@ import {
 import {
   boqCsv,
   currentStatus,
-  generatePlans,
-  generatePlansOnSite,
-  generatePlansMultiFloor,
-  generatePlansV2,
+  generateHome,
   isMultiFloorBrief,
   singleFloorBrief,
   type LadderStep,
@@ -74,6 +71,8 @@ export const GENERATE_TIME_LIMIT_MS = 5_000;
 
 @Injectable()
 export class PlansService {
+  private readonly log = new Logger(PlansService.name);
+
   constructor(
     @Inject(DB) private readonly handle: DbHandle,
     private readonly settings: SettingsService,
@@ -307,92 +306,63 @@ export class PlansService {
    * DS-018: with a site the brief is checked against the buildable area the server works out
    * (nothing the client computed is trusted) and plans are placed inside it.
    * DS-019: `engine` picks v1 or v2; absent, the setting `features.plan_generator_v2` decides (off:
-   * v1, unchanged output). v2's scores and reasons are worked out here, never taken from a client,
-   * and it stops at `GENERATE_TIME_LIMIT_MS` with a refusal rather than hanging.
-   * DS-021: two or three floors go to the multi-floor path; single-floor routing is unchanged. */
+   * v1). v2's scores and reasons are worked out here, never taken from a client, and it stops at
+   * `GENERATE_TIME_LIMIT_MS` with a refusal rather than hanging.
+   * DS-021: two or three floors go to the multi-floor path, whatever `engine` says.
+   * BF-043: every path runs through `generateHome`, which removes any layout with a hard finding,
+   * stamps each scene with the generator that made it (`origin.generator`, set here, never taken
+   * from a client) and answers a refusal with a structured `cannot_fit`. */
   async generate(
     brief: PlanBrief,
     site?: PlanSite,
     engine?: PlanGeneratorEngine,
   ): Promise<GeneratePlanResult> {
     await this.assertOn();
-    // DS-021: a brief with one floor in `floors` is read as its single-floor brief (a brief
-    // without `floors` is passed through unchanged). Two or three floors always go to generator
-    // v2's multi-floor path, whatever `engine` or the setting says: v1 cannot lay out floors
-    // (D-DS-179).
     const one = singleFloorBrief(brief);
-    if (isMultiFloorBrief(one)) return this.generateFloors(one, site);
-    brief = one;
-    const use =
-      engine ??
-      ((await this.settings.get(SETTING.planGeneratorV2.key, SETTING.planGeneratorV2.schema))
-        .enabled
-        ? 'v2'
-        : 'v1');
-    if (use === 'v2') {
-      const t0 = performance.now();
-      const res = generatePlansV2({ brief, site: site ?? null }, undefined, {
-        overTime: () => performance.now() - t0 > GENERATE_TIME_LIMIT_MS,
-      });
-      if (!res.ok)
+    const use: PlanGeneratorEngine = isMultiFloorBrief(one)
+      ? 'v2'
+      : (engine ??
+        ((await this.settings.get(SETTING.planGeneratorV2.key, SETTING.planGeneratorV2.schema))
+          .enabled
+          ? 'v2'
+          : 'v1'));
+    const t0 = performance.now();
+    const res = generateHome(one, site ?? null, {
+      engine: use,
+      overTime: () => performance.now() - t0 > GENERATE_TIME_LIMIT_MS,
+      // Logged without the brief (`09` section 4): the message names the engine and rule ids only.
+      onBug: (message) => this.log.error(message),
+    });
+    if (!res.ok) {
+      if (!('cannot_fit' in res))
         return {
           variants: [],
-          refused: `${res.reason} ${res.suggestion}`,
-          ...(res.problems.length ? { problems: res.problems } : {}),
+          refused: `${res.reason ?? 'Some details are missing.'} ${res.suggestion ?? ''}`.trim(),
         };
-      return {
-        variants: res.variants.map((v) => ({
-          key: v.key,
-          title: v.title,
-          scene: v.scene,
-          findings: validatePlan(v.scene),
-          engine: 'v2' as const,
-          score: v.score,
-          components: v.components,
-          reasons: v.reasons,
-          vastu: v.vastu,
-        })),
-        refused: null,
-        ...(res.problems.length ? { problems: res.problems } : {}),
-      };
-    }
-    const res = site ? generatePlansOnSite(brief, site) : generatePlans(brief);
-    if (!res.ok) return { variants: [], refused: `${res.reason} ${res.suggestion}` };
-    return {
-      variants: res.variants.map((v) => ({
-        key: v.key,
-        title: v.title,
-        scene: v.scene,
-        findings: validatePlan(v.scene),
-      })),
-      refused: null,
-    };
-  }
-  /** DS-021: homes on two or three floors (generator v2, no AI). The server works out the
-   * stair, every check and every score; nothing a client sent is trusted, and nothing is stored. */
-  private generateFloors(brief: PlanBrief, site?: PlanSite): GeneratePlanResult {
-    const t0 = performance.now();
-    const res = generatePlansMultiFloor({ brief, site: site ?? null }, undefined, {
-      overTime: () => performance.now() - t0 > GENERATE_TIME_LIMIT_MS,
-    });
-    const problems = res.problems.slice(0, 3).map((p) => p.slice(0, 300));
-    if (!res.ok)
+      const problems = res.problems.slice(0, 3).map((p) => p.slice(0, 300));
       return {
         variants: [],
-        refused: `${res.reason} ${res.suggestion}`,
+        refused: `${res.reason} ${res.suggestion}`.trim(),
         ...(problems.length ? { problems } : {}),
+        cannot_fit: res.cannot_fit,
       };
+    }
+    const problems = res.problems.slice(0, 3).map((p) => p.slice(0, 300));
     return {
-      variants: res.variants.map((v) => ({
-        key: v.key,
-        title: v.title,
-        scene: v.scene,
-        findings: validatePlan(v.scene),
-        engine: 'v2' as const,
-        score: v.score,
-        components: v.components as GeneratePlanResult['variants'][number]['components'],
-        reasons: v.reasons,
-        vastu: v.vastu,
+      variants: res.options.map((o) => ({
+        key: o.key,
+        title: o.title,
+        scene: o.scene,
+        findings: validatePlan(o.scene),
+        ...(o.score !== null
+          ? {
+              engine: 'v2' as const,
+              score: o.score,
+              components: o.components as GeneratePlanResult['variants'][number]['components'],
+              reasons: o.reasons,
+              vastu: o.vastu,
+            }
+          : {}),
       })),
       refused: null,
       ...(problems.length ? { problems } : {}),

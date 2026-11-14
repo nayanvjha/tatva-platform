@@ -2,7 +2,7 @@ import type { PlanBrief, PlanSite } from '@tatva/contracts';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { generatePlansV2 } from './generate-v2';
-import { isHardFinding } from './hard-checks';
+import { isHardSiteFinding } from './hard-checks';
 import { DEFAULT_BRIEF } from './language';
 import { provenance } from './model';
 import { buildableEnvelope, nationalRuleSet, rectSite, resolveSiteRules, siteArea } from './site';
@@ -175,7 +175,7 @@ describe('property: v2 never returns a layout over a plot limit (BF-042)', () =>
           const res = generatePlansV2({ brief, site }, () => {}, { budget: 60 });
           if (!res.ok) return true;
           for (const v of res.variants)
-            expect(siteFindings(v.scene).filter(isHardFinding)).toEqual([]);
+            expect(siteFindings(v.scene).filter(isHardSiteFinding)).toEqual([]);
           return true;
         },
       ),

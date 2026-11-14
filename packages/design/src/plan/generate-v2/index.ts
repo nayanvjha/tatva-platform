@@ -1,4 +1,4 @@
-import type { PlanBrief, PlanScene, PlanSite } from '@tatva/contracts';
+import type { PlanBrief, PlanFinding, PlanScene, PlanSite } from '@tatva/contracts';
 import { analysePlan } from '../analyse';
 import type { GenerationStage } from '../generate';
 import { planNameForBrief } from '../generate';
@@ -10,14 +10,22 @@ import {
   FIT_SHARE,
   ruleCapCannotFit,
 } from '../cannot-fit';
-import { isHardFinding } from '../hard-checks';
+import { adjacencyFinding, engineFindings, isBaseHardFinding } from '../hard-checks';
 import { SCREENING_NOTE } from '../site';
 import { checkBriefOnSite } from '../site-checks';
 import { allowedFootprint } from '../site-limits';
 import { validatePlan } from '../validate';
 import { type AdjacencyEdge, buildAdjacency } from './adjacency';
 import { wallsFromCells } from './build';
-import { type Candidate, KEEP, type LayoutCtx, SEARCH_BUDGET, searchStrategy } from './layout';
+import {
+  type Candidate,
+  KEEP,
+  KEEP_HARD,
+  type LayoutCtx,
+  SEARCH_BUDGET,
+  searchStrategy,
+} from './layout';
+import { NET_ALLOWANCE_MM, netAwareProgramme, netMinimums } from './net-minimums';
 import { type AccessRoom, PASSAGE_ID, placeOpenings } from './openings';
 import { buildProgramme, type Programme } from './programme';
 import { canonicalJson, hash32 } from './rng';
@@ -34,7 +42,7 @@ import { type Frame, makeFrame, V2_STRATEGIES, type StrategyKey, toWorld } from 
 
 export * from './adjacency';
 export * from './corridors';
-export { SEARCH_BUDGET, KEEP, slice as sliceV2 } from './layout';
+export { SEARCH_BUDGET, KEEP, KEEP_HARD, slice as sliceV2 } from './layout';
 export * from './programme';
 export * from './rng';
 export * from './score';
@@ -57,6 +65,7 @@ export * from './floors';
 export * from './stair-core';
 export * from './stacking';
 export * from './multifloor';
+export * from './net-minimums';
 
 /**
  * Generator v2 (DS-019): a rule-based layout engine with no language model and no learned model.
@@ -81,7 +90,28 @@ export interface GenerateV2Options {
   budget?: number;
   /** The caller's clock check (the API's time limit); the engine never reads a clock itself. */
   overTime?: () => boolean;
+  /** BF-043: the hard check hook. A candidate with a finding this says is hard (plan checks plus
+   * `engineFindings`) is dropped and the next ranked candidate tried, up to `KEEP_HARD` per
+   * strategy. Absent, the filter before BF-043 runs (errors, `PL-GEO-04`, hard site limits) with
+   * `KEEP` tries, so output is byte-identical. */
+  isHard?: (f: PlanFinding) => boolean;
+  /** BF-043: told the hard rule ids of each candidate the hook removed (for the counts). */
+  onRemoved?: (ruleIds: string[]) => void;
+  /** BF-043: the width added to regulated rooms in the search with the hook (default
+   * `NET_ALLOWANCE_MM`; 0 keeps only the early minimum check). */
+  netAllowanceMm?: number;
 }
+
+/** BF-043: the hook as the finish step reads it. */
+export interface HardHook {
+  isHard: (f: PlanFinding) => boolean;
+  onRemoved: (ruleIds: string[]) => void;
+}
+
+/** The distinct rule ids of a list of findings, in order. */
+export const ruleIdsOf = (fs: readonly PlanFinding[]): string[] => [
+  ...new Set(fs.map((f) => f.rule_id)),
+];
 
 export interface GeneratedVariantV2 {
   key: StrategyKey;
@@ -225,6 +255,7 @@ function finish(
   name: string,
   seed: number,
   c: Candidate,
+  hook: HardHook | null = null,
 ): Finished | null {
   const built = wallsFromCells(p, c.cells);
   if (!built.ok) return null;
@@ -241,8 +272,14 @@ function finish(
   const analysis = analysePlan(scene);
   const findings = validatePlan(scene, analysis);
   // BF-042: a hard site limit (PL-SITE-01 to 04 as a warning) removes the candidate too.
-  if (findings.some((f) => f.severity === 'error' || f.rule_id === 'PL-GEO-04' || isHardFinding(f)))
-    return null;
+  // BF-043: with the hook, the whole hard class does (room minimums, no stair).
+  if (hook) {
+    const bad = [...findings, ...engineFindings(scene)].filter(hook.isHard);
+    if (bad.length) {
+      hook.onRemoved(ruleIdsOf(bad));
+      return null;
+    }
+  } else if (findings.some(isBaseHardFinding)) return null;
   const stats = statsFromPlan(
     scene,
     frame.entranceWorld,
@@ -250,7 +287,11 @@ function finish(
     analysis,
   );
   const s = scoreLayout(p, adj, stats);
-  if (s.mustMissing.length) return null;
+  if (s.mustMissing.length) {
+    // BF-043: a missed `must` adjacency was always a drop; the hook counts it.
+    hook?.onRemoved(ruleIdsOf([adjacencyFinding(s.mustMissing)]));
+    return null;
+  }
   const spec = V2_STRATEGIES.find((x) => x.key === c.strategy)!;
   return {
     variant: {
@@ -302,7 +343,13 @@ export function generatePlansV2(
       return { ok: false, ...ruleCapRefusal(cannot_fit), problems: [], cannot_fit };
     }
   }
-  const p = buildProgramme(brief);
+  const hook: HardHook | null = options.isHard
+    ? { isHard: options.isHard, onRemoved: options.onRemoved ?? (() => {}) }
+    : null;
+  // BF-043: with the hook, regulated rooms are sized for their minimum inside the walls.
+  const p = hook
+    ? netAwareProgramme(buildProgramme(brief), options.netAllowanceMm ?? NET_ALLOWANCE_MM)
+    : buildProgramme(brief);
   const adj = buildAdjacency(p);
   const seed = seedFor({ brief, site });
   const accessRooms: AccessRoom[] = [
@@ -323,10 +370,12 @@ export function generatePlansV2(
     accessRooms,
     elders: brief.priorities.includes('elders'),
     seed,
+    ...(hook ? { netMin: netMinimums(p) } : {}),
   };
   const name = planNameForBrief(brief);
   const overTime = options.overTime ?? (() => false);
   const budget = options.budget ?? SEARCH_BUDGET;
+  const keep = hook ? KEEP_HARD : KEEP;
   const chosen: Finished[] = [];
   const problems: string[] = [];
   for (const spec of V2_STRATEGIES) {
@@ -346,7 +395,7 @@ export function generatePlansV2(
     let tooClose: string | null = null;
     let tries = 0;
     for (const c of res.ranked) {
-      if (tries >= KEEP) break;
+      if (tries >= keep) break;
       const pairs = touchingPairs(c.stats.shared);
       const near = chosen.find((x) => variantDistance(pairs, x.pairs) < DISTINCT_MIN);
       if (near) {
@@ -363,6 +412,7 @@ export function generatePlansV2(
         `${name} (${spec.key})`,
         seed,
         c,
+        hook,
       );
       if (!f) continue;
       if (chosen.some((x) => variantDistance(f.pairs, x.pairs) < DISTINCT_MIN)) continue;

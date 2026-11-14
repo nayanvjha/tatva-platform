@@ -29,6 +29,10 @@ const finding = (p: Partial<PlanFinding>): PlanFinding => ({
 });
 
 describe('hardFindingsOf (D-BF-0410)', () => {
+  it('is the engine list since BF-043 (no stair is hard too)', () => {
+    const noStair = finding({ rule_id: 'PL-GEN-STAIR', severity: 'error', basis: 'geometric' });
+    expect(hardFindingsOf([noStair])).toEqual([noStair]);
+  });
   it('keeps errors, plot limits and regulation room minimums; drops the rest', () => {
     const error = finding({ rule_id: 'PL-GEO-01', severity: 'error', basis: 'geometric' });
     const coverage = finding({ rule_id: 'PL-SITE-02', basis: 'guideline' });
@@ -149,11 +153,12 @@ describe('plan regression set: shape', () => {
 
   it('names a fixing prompt and a recorded failure for every known gap', () => {
     for (const c of cases.filter((x) => x.known_gap)) {
-      expect(['BF-043', 'BF-044', 'BF-192']).toContain(c.known_gap!.fixed_by);
+      expect(['BF-044', 'BF-192']).toContain(c.known_gap!.fixed_by);
       expect(c.known_gap!.note.length).toBeGreaterThan(10);
     }
-    // BF-042 cleared its gaps: no case waits on it any more.
-    expect(cases.filter((x) => (x.known_gap?.fixed_by as string) === 'BF-042')).toEqual([]);
+    // BF-042 and BF-043 cleared their gaps: no case waits on them any more.
+    for (const done of ['BF-042', 'BF-043'])
+      expect(cases.filter((x) => (x.known_gap?.fixed_by as string) === done)).toEqual([]);
     // Parking waits on BF-044.
     for (const c of cases.filter((x) => x.tags.includes('parking')))
       expect(c.known_gap?.fixed_by).toBe('BF-044');
