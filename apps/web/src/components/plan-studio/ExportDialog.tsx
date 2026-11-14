@@ -14,6 +14,7 @@ import { printBoq } from './boq-print';
 import { DrawingSheetsCard, type SheetsAccount } from './DrawingSheetsCard';
 import { download, safeFileName, STEP_LABEL } from './format';
 import { Modal } from './Modal';
+import { type OpenedProject, ProjectFileActions } from './ProjectFileActions';
 import styles from './studio.module.css';
 
 /**
@@ -45,6 +46,8 @@ export function ExportDialog({
   status,
   has3d,
   sheets = null,
+  planId,
+  onOpenProject,
 }: {
   open: boolean;
   onClose: () => void;
@@ -56,6 +59,10 @@ export function ExportDialog({
   has3d: boolean;
   /** DS-063: the saved plan on the member's account; null while the web has no sign-in. */
   sheets?: SheetsAccount | null;
+  /** BF-080: the saved design's id, for "Download my project" (until BF-060's project menu). */
+  planId?: string;
+  /** BF-080: "Open a project file" opens the file as a new design. */
+  onOpenProject?: (p: OpenedProject) => void;
 }) {
   const [msg, setMsg] = useState<string | null>(null);
   const multi = plan.levels.length > 1;
@@ -159,6 +166,14 @@ export function ExportDialog({
 
   return (
     <Modal open={open} onClose={onClose} title="Export">
+      {planId ? (
+        <section aria-labelledby={`${planId}-project`} className={styles.list}>
+          <h3 id={`${planId}-project`} className={styles.cardTitle}>
+            Your project
+          </h3>
+          <ProjectFileActions planId={planId} plan={plan} onOpened={onOpenProject} />
+        </section>
+      ) : null}
       <p className={styles.muted}>
         Files are made on this device from the plan as it is now. Status on every drawing:{' '}
         {STEP_LABEL[status]}.

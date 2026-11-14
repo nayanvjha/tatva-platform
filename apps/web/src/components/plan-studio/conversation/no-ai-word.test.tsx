@@ -18,6 +18,14 @@ import { TURN_STATUSES } from './turn-machine';
 
 let root: Root | null = null;
 let host: HTMLElement;
+/** BF-080: the studio opens the browser store before its first screen shows. */
+async function settleStudio() {
+  for (let i = 0; i < 6; i++)
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 0));
+    });
+}
+
 function mount(node: React.ReactNode) {
   host = document.createElement('div');
   document.body.appendChild(host);
@@ -87,6 +95,7 @@ describe('no "AI" word on the rule path', () => {
 
   it('the conversation screen and the home screen', async () => {
     mount(<PlanStudioApp simpleAvailable />);
+    await settleStudio();
     assertNoAiWord(renderedText(host));
     act(() => {
       const area = host.querySelector('textarea')!;

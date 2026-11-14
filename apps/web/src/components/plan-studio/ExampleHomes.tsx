@@ -52,10 +52,10 @@ export default function ExampleHomes({
     };
   }, []);
 
-  const start = (home: ExampleHome) => {
+  const start = async (home: ExampleHome) => {
     const id = newPlanId();
     // The engine's own origin stays: `generated`, with its variant and seed.
-    const saved = savePlan(id, home.scene);
+    const saved = await savePlan(id, home.scene);
     if (!saved.ok) {
       setSaveError(true);
       return;
@@ -111,7 +111,7 @@ export default function ExampleHomes({
                     type="button"
                     className={`${styles.btn} ${styles.askAction}`}
                     aria-label={C['examples.start_aria'].replace('{name}', h.name)}
-                    onClick={() => start(h)}
+                    onClick={() => void start(h)}
                   >
                     {C['examples.start']}
                   </button>

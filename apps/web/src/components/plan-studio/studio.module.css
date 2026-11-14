@@ -2412,3 +2412,33 @@
     flex-direction: column;
   }
 }
+
+/* BF-080: storage full and private window notices; the person's change stays on screen. */
+.storageNotice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tv-space-8);
+  margin: var(--tv-space-8) 0;
+  padding: var(--tv-space-8) var(--tv-space-12);
+  border: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+  border-radius: var(--tv-radius-card);
+  background: var(--tv-surface-card);
+}
+
+.storageNoticeText {
+  display: flex;
+  align-items: center;
+  gap: var(--tv-space-8);
+  margin: 0;
+  flex: 1 1 16rem;
+  color: var(--tv-status-danger-text);
+  font-size: var(--tv-type-small-size);
+}
+
+.saveStatus {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--tv-space-4);
+  min-width: 0;
+}

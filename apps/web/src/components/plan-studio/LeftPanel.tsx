@@ -20,7 +20,7 @@ import {
   isWaterAndAirRule,
 } from '@tatva/design';
 import { Check, Lock } from 'lucide-react';
-import { type KeyboardEvent, useId, useMemo, useState } from 'react';
+import { type KeyboardEvent, useEffect, useId, useMemo, useState } from 'react';
 import { AssistantPanel } from './AssistantPanel';
 import { BoqView } from './BoqView';
 import { STATE_LABEL, STEP_LABEL, type Units } from './format';
@@ -568,9 +568,19 @@ function Versions({
   plan: PlanScene;
   onRestore: (s: PlanScene) => void;
 }) {
-  const [list, setList] = useState<StoredVersion[]>(() => listVersions(planId));
+  // BF-080: versions are read from the browser database, so the list fills in after a moment.
+  const [list, setList] = useState<StoredVersion[]>([]);
   const [label, setLabel] = useState('');
   const [msg, setMsg] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    void listVersions(planId).then((l) => {
+      if (live) setList(l);
+    });
+    return () => {
+      live = false;
+    };
+  }, [planId]);
   return (
     <div className={styles.panel}>
       <h2 className={styles.h2}>Versions</h2>
@@ -582,10 +592,13 @@ function Versions({
         className={styles.row}
         onSubmit={(e) => {
           e.preventDefault();
-          const r = addVersion(planId, label || `Version ${list.length + 1}`, plan);
-          setMsg(r.ok ? 'Version saved.' : r.reason);
-          setList(listVersions(planId));
+          const name = label || `Version ${list.length + 1}`;
           setLabel('');
+          void (async () => {
+            const r = await addVersion(planId, name, plan);
+            setMsg(r.ok ? 'Version saved.' : r.reason);
+            setList(await listVersions(planId));
+          })();
         }}
       >
         <input
@@ -624,10 +637,11 @@ function Versions({
               <button
                 type="button"
                 className={styles.btnGhost}
-                onClick={() => {
-                  deleteVersion(planId, v.id);
-                  setList(listVersions(planId));
-                }}
+                onClick={() =>
+                  void deleteVersion(planId, v.id)
+                    .then(() => listVersions(planId))
+                    .then(setList)
+                }
               >
                 Delete
               </button>
