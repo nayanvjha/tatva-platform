@@ -12,7 +12,13 @@ import {
   PLAN_MAX_FLOORS,
   VastuRuleId,
 } from './plan';
-import { PLAN_EDIT_MAX_TOOL_CALLS, PlanBriefField, PlanBriefQuote, PlanToolCall } from './plan-ai';
+import {
+  PLAN_EDIT_MAX_TOOL_CALLS,
+  PlanBriefField,
+  PlanBriefQuote,
+  PlanSide,
+  PlanToolCall,
+} from './plan-ai';
 import { RoomType } from './portfolio';
 import { z } from './zod';
 
@@ -195,38 +201,147 @@ export const RequirementPatch = z
 export type RequirementPatch = z.infer<typeof RequirementPatch>;
 
 /**
- * A reference to a room without coordinates: by id, by type, or by name (spec `08` section 1).
- * BF-070's resolver turns it into one room or a question.
+ * BF-070 (0.76.0, D-BF-0701, D-BF-0708; REVIEW): a compass zone as the engine reads it from the
+ * facing (`compassZone`), or `unknown` when the facing is not set. True north (BF-191) is not used
+ * for zones yet (D-BF-0705).
  */
-export const RoomRef = z.union([
-  z.object({ id: PlanId }).strict(),
-  z.object({ type: RoomType }).strict(),
-  z.object({ name: z.string().trim().min(1).max(40) }).strict(),
-]);
-export type RoomRef = z.infer<typeof RoomRef>;
+export const LockZone = z.enum(['ne', 'se', 'sw', 'nw', 'unknown']);
+export type LockZone = z.infer<typeof LockZone>;
 
-/** A constraint later commands must respect (shell; BF-070 enforces it). */
+/** What a lock keeps (D-BF-0701; tolerances are Tatva estimates, enforced by `checkLocks`). */
+export const LockKind = z.enum(['room', 'room_size', 'outer_walls', 'plot']);
+export type LockKind = z.infer<typeof LockKind>;
+
+/** Most locks kept at once. */
+export const LOCKS_MAX = 20;
+
+/**
+ * BF-070 (0.76.0; completes BF-030's shell): something the person asked Tatva to keep. A `room` or
+ * `room_size` lock names the room by id and also by type, compass zone and floor, so it still
+ * matches after `regenerate` makes new room ids (spec `08` rule 6, `checkLocksAcrossRegenerate`).
+ * `outer_walls` and `plot` locks carry no room fields. `label` is the plain sentence shown to the
+ * person ("Keep the Pooja room"); `quote` is the person's own words (a substring of what they
+ * typed), or null for a lock set by a tap. No coordinate is stored.
+ */
 export const Lock = z
   .object({
     id: PlanId,
-    what: z.enum(['room', 'outer_walls', 'plot', 'room_size']),
-    room_ref: RoomRef.optional(),
-    created_from: Quote.nullable(),
+    kind: LockKind,
+    room_id: PlanId.optional(),
+    room_type: RoomType.optional(),
+    zone: LockZone.optional(),
+    level_id: PlanId.optional(),
+    label: z.string().trim().min(1).max(120),
+    quote: Quote.nullable(),
+    created_at: z.iso.datetime({ offset: false }),
   })
-  .strict();
+  .strict()
+  .superRefine((l, ctx) => {
+    const roomKind = l.kind === 'room' || l.kind === 'room_size';
+    const fields = [l.room_id, l.room_type, l.zone, l.level_id];
+    if (roomKind && fields.some((f) => f === undefined))
+      ctx.addIssue({
+        code: 'custom',
+        message: 'A room lock needs the room id, type, zone and floor',
+        path: ['room_id'],
+      });
+    if (!roomKind && fields.some((f) => f !== undefined))
+      ctx.addIssue({
+        code: 'custom',
+        message: 'Only a room lock names a room',
+        path: ['room_id'],
+      });
+  });
 export type Lock = z.infer<typeof Lock>;
 
+/** What a selected thing is (the editor's `SelectionKind`, plus furniture and stairs). */
+export const DesignSelectionKind = z.enum([
+  'room',
+  'wall',
+  'opening',
+  'node',
+  'annotation',
+  'dimension',
+  'column',
+  'furniture',
+  'stair',
+  'other',
+]);
+export type DesignSelectionKind = z.infer<typeof DesignSelectionKind>;
+
+/** Longest room name in the context (the DS-045 `PLAN_SUMMARY_NAME_MAX`). */
+export const DESIGN_CONTEXT_NAME_MAX = 60;
+/** Most conversation turns in the context (spec `07` section 3). */
+export const DESIGN_CONTEXT_TURNS = 6;
+/** Longest turn text in the context (an estimate, D-BF-0706). */
+export const DESIGN_CONTEXT_TURN_TEXT_MAX = 500;
+
 /**
- * The design context sent with every turn (spec `07` section 3). SHELL: BF-070 adds the plan
- * summary and the last turns; only these fields exist now.
+ * One room in the design context: its id, floor, type, name, size as width by depth in the
+ * person's units ("12 ft x 14 ft 6 in"), area ("174 sq ft"), compass zone and the rooms it shares
+ * a wall with. Sizes are text in the person's units, never millimetres; no coordinate, node or wall
+ * position is carried. `size` and `area` are null for a room not closed by walls.
+ */
+export const DesignContextRoom = z
+  .object({
+    id: PlanId,
+    level_id: PlanId,
+    type: RoomType,
+    name: z.string().max(DESIGN_CONTEXT_NAME_MAX),
+    size: z.string().max(60).nullable(),
+    area: z.string().max(30).nullable(),
+    zone: LockZone,
+    neighbours: z.array(PlanId).max(50),
+    outer_sides: z.array(PlanSide).max(4),
+  })
+  .strict();
+export type DesignContextRoom = z.infer<typeof DesignContextRoom>;
+
+/** The plan in short (spec `07` section 3): no raw geometry. `truncated` when rooms were cut. */
+export const DesignPlanSummary = z
+  .object({
+    facing: z.union([Facing, z.literal('unknown')]),
+    levels: z
+      .array(z.object({ id: PlanId, name: z.string().max(DESIGN_CONTEXT_NAME_MAX) }).strict())
+      .max(30),
+    rooms: z.array(DesignContextRoom).max(300),
+    truncated: z.boolean(),
+  })
+  .strict();
+export type DesignPlanSummary = z.infer<typeof DesignPlanSummary>;
+
+/** One recent turn: who spoke, the words (phone numbers and emails removed) and the result kind. */
+export const DesignContextTurn = z
+  .object({
+    from: z.enum(['person', 'tatva']),
+    text: z.string().max(DESIGN_CONTEXT_TURN_TEXT_MAX),
+    result_kind: z
+      .enum(['requirements', 'commands', 'question', 'answer', 'refusal', 'not_understood'])
+      .nullable(),
+  })
+  .strict();
+export type DesignContextTurn = z.infer<typeof DesignContextTurn>;
+
+/**
+ * The design context sent with every turn (spec `07` section 3; BF-070 completes BF-030's shell):
+ * the project id, the requirements, the locks, the active floor, the selection (ids and kinds), the
+ * plan in short, the last six turns, the units, and the Vastu mode and preferences. Built and
+ * checked by `buildDesignContext` in `@tatva/design`. It never carries a phone number, an email
+ * address or a coordinate. `summary` is null (with `summary_error`) when there is no plan or the
+ * plan could not be read.
  */
 export const DesignContext = z
   .object({
+    project_id: PlanId.nullable(),
     requirements: HomeRequirements,
-    locks: z.array(Lock).max(20),
+    locks: z.array(Lock).max(LOCKS_MAX),
     level_id: PlanId.nullable(),
-    selection: z.array(PlanId).max(50),
+    selection: z.array(z.object({ id: PlanId, kind: DesignSelectionKind }).strict()).max(50),
+    summary: DesignPlanSummary.nullable(),
+    summary_error: z.string().max(200).nullable(),
+    turns: z.array(DesignContextTurn).max(DESIGN_CONTEXT_TURNS),
     units: PlanDisplayUnits,
+    vastu: z.object({ mode: VastuMode, preferences: z.array(VastuRuleId).max(20) }).strict(),
   })
   .strict();
 export type DesignContext = z.infer<typeof DesignContext>;

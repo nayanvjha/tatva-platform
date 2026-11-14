@@ -241,49 +241,97 @@ describe('RequirementPatch', () => {
   });
 });
 
-describe('Lock and DesignContext (shells for BF-070)', () => {
-  it('accepts a room lock by type and an outer walls lock', () => {
-    expect(
-      Lock.safeParse({
-        id: 'lock-1',
-        what: 'room',
-        room_ref: { type: 'pooja' },
-        created_from: 'keep the pooja room',
-      }).success,
-    ).toBe(true);
-    expect(Lock.safeParse({ id: 'lock-2', what: 'outer_walls', created_from: null }).success).toBe(
-      true,
-    );
+describe('Lock and DesignContext (BF-070, 0.76.0)', () => {
+  const at = '2026-11-14T10:00:00.000Z';
+  const roomLock = {
+    id: 'lock-1',
+    kind: 'room',
+    room_id: 'room3',
+    room_type: 'pooja',
+    zone: 'ne',
+    level_id: 'l1',
+    label: 'Keep the Pooja room',
+    quote: 'keep the pooja room',
+    created_at: at,
+  };
+  const wallsLock = {
+    id: 'lock-2',
+    kind: 'outer_walls',
+    label: 'Keep the outside walls',
+    quote: null,
+    created_at: at,
+  };
+
+  it('accepts a room lock with id, type, zone and floor, and an outer walls lock', () => {
+    expect(Lock.safeParse(roomLock).success).toBe(true);
+    expect(Lock.safeParse({ ...roomLock, kind: 'room_size', zone: 'unknown' }).success).toBe(true);
+    expect(Lock.safeParse(wallsLock).success).toBe(true);
+    expect(Lock.safeParse({ ...wallsLock, kind: 'plot' }).success).toBe(true);
   });
 
-  it('rejects a coordinate room reference and an unknown lock kind', () => {
+  it('refuses a room lock without its type, zone or floor, and a plot lock naming a room', () => {
+    for (const k of ['room_id', 'room_type', 'zone', 'level_id']) {
+      const l: Record<string, unknown> = { ...roomLock };
+      delete l[k];
+      expect(Lock.safeParse(l).success, k).toBe(false);
+    }
+    expect(Lock.safeParse({ ...wallsLock, room_id: 'room3' }).success).toBe(false);
+  });
+
+  it('refuses coordinates, unknown keys, an unknown kind and the old shell shape', () => {
+    expect(Lock.safeParse({ ...roomLock, x_mm: 1 }).success).toBe(false);
+    expect(Lock.safeParse({ ...roomLock, kind: 'garden' }).success).toBe(false);
+    expect(Lock.safeParse({ ...roomLock, zone: 'centre' }).success).toBe(false);
+    expect(Lock.safeParse({ id: 'l', what: 'plot', created_from: null }).success).toBe(false);
+  });
+
+  const context = {
+    project_id: 'abc123',
+    requirements: full,
+    locks: [roomLock],
+    level_id: 'l1',
+    selection: [{ id: 'room3', kind: 'room' }],
+    summary: {
+      facing: 'east',
+      levels: [{ id: 'l1', name: 'Ground floor' }],
+      rooms: [
+        {
+          id: 'room3',
+          level_id: 'l1',
+          type: 'pooja',
+          name: 'Pooja',
+          size: '5 ft x 6 ft',
+          area: '30 sq ft',
+          zone: 'ne',
+          neighbours: ['room2'],
+          outer_sides: ['north', 'east'],
+        },
+      ],
+      truncated: false,
+    },
+    summary_error: null,
+    turns: [{ from: 'person', text: 'keep the pooja room', result_kind: null }],
+    units: 'imperial',
+    vastu: { mode: 'practical', preferences: [] },
+  };
+
+  it('DesignContext holds every spec 07 section 3 field', () => {
+    expect(DesignContext.safeParse(context).success).toBe(true);
     expect(
-      Lock.safeParse({ id: 'l', what: 'room', room_ref: { x: 1, y: 2 }, created_from: null })
+      DesignContext.safeParse({ ...context, summary: null, summary_error: 'No plan yet.' }).success,
+    ).toBe(true);
+  });
+
+  it('DesignContext refuses raw geometry, more than six turns and unknown keys', () => {
+    expect(DesignContext.safeParse({ ...context, plan: {} }).success).toBe(false);
+    const room = { ...context.summary.rooms[0], x_mm: 10 };
+    expect(
+      DesignContext.safeParse({ ...context, summary: { ...context.summary, rooms: [room] } })
         .success,
     ).toBe(false);
-    expect(Lock.safeParse({ id: 'l', what: 'garden', created_from: null }).success).toBe(false);
-  });
-
-  it('DesignContext holds requirements, locks, level, selection and units', () => {
-    expect(
-      DesignContext.safeParse({
-        requirements: full,
-        locks: [{ id: 'l1', what: 'plot', created_from: null }],
-        level_id: 'l1',
-        selection: ['r1'],
-        units: 'imperial',
-      }).success,
-    ).toBe(true);
-    expect(
-      DesignContext.safeParse({
-        requirements: full,
-        locks: [],
-        level_id: null,
-        selection: [],
-        units: 'imperial',
-        plan: {},
-      }).success,
-    ).toBe(false);
+    const turns = Array.from({ length: 7 }, () => context.turns[0]);
+    expect(DesignContext.safeParse({ ...context, turns }).success).toBe(false);
+    expect(DesignContext.safeParse({ ...context, selection: ['room3'] }).success).toBe(false);
   });
 });
 

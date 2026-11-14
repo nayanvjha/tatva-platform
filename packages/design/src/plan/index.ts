@@ -50,3 +50,8 @@ export * from './explain';
 export * from './requirements';
 export * from './conversation';
 export * from './vastu';
+export * from './display-units';
+export * from './refs';
+export * from './locks';
+export * from './design-history';
+export * from './tool-step';
