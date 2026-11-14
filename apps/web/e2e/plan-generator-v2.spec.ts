@@ -10,6 +10,7 @@ import { expect, type Page, test } from '@playwright/test';
 // Web Worker decision, D-DS-164). Screenshots go to the record folder. Not part of the default run:
 //   PLAN_STUDIO_E2E=on PLAN_GENERATOR_V2_WALK=1 pnpm --filter @tatva/web exec playwright test --project=plan-generator-v2
 // Written for DS-019; not run in its session (the founder or a later session runs it).
+// BF-046: generator v2 is the default on test builds, so the walk no longer ticks a checkbox.
 const BASE = 'http://localhost:3000';
 const SHOTS =
   process.env.PLAN_GENERATOR_V2_OUT ??
@@ -48,7 +49,6 @@ test.describe('Generator v2 walk (DS-019)', () => {
     await next(page);
     await page.getByRole('button', { name: '3BHK' }).click();
     await next(page, 3);
-    await page.getByRole('checkbox', { name: 'Try the new layout engine' }).check();
     await page.getByRole('button', { name: 'Generate layouts' }).click();
     await expect(page.getByText(ENGINE).first()).toBeVisible();
     await expect(page.getByText(/Score \d+ out of 100/).first()).toBeVisible();
@@ -100,7 +100,6 @@ test.describe('Generator v2 walk (DS-019)', () => {
     await next(page, 3);
     await page.getByRole('checkbox', { name: 'Show Vastu preferences' }).check();
     await next(page);
-    await page.getByRole('checkbox', { name: 'Try the new layout engine' }).check();
     await page.getByRole('button', { name: 'Generate layouts' }).click();
     await expect(page.getByText(/Vastu preferences: \d of \d met/).first()).toBeVisible();
     await expect(page.getByText('A preference, not a building rule.').first()).toBeVisible();
@@ -115,7 +114,6 @@ test.describe('Generator v2 walk (DS-019)', () => {
     await next(page);
     await page.getByRole('button', { name: '4BHK' }).click();
     await next(page, 3);
-    await page.getByRole('checkbox', { name: 'Try the new layout engine' }).check();
     await expect(page.getByText(/need at least about/)).toBeVisible();
     await shot(page, '3-refused');
   });
@@ -129,7 +127,6 @@ test.describe('Generator v2 walk (DS-019)', () => {
     await next(page);
     await page.getByRole('button', { name: '4BHK' }).click();
     await next(page, 3);
-    await page.getByRole('checkbox', { name: 'Try the new layout engine' }).check();
     const t0 = Date.now();
     await page.getByRole('button', { name: 'Generate layouts' }).click();
     await expect(page.getByText(ENGINE).first()).toBeVisible();
