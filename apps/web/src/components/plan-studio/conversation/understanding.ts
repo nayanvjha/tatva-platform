@@ -91,7 +91,14 @@ export function valueWords(req: HomeRequirements, field: RequirementField): stri
     case 'bedrooms':
       return req.bedrooms === null ? null : String(req.bedrooms);
     case 'bathrooms':
-      return req.bathrooms === null ? null : String(req.bathrooms);
+      if (req.bathrooms === null) return null;
+      // BF-032: attached bathrooms, once given, travel with the bathroom count.
+      return req.attached_baths === null
+        ? String(req.bathrooms)
+        : fill(C['understanding.attached_value'], {
+            n: String(req.bathrooms),
+            attached: String(req.attached_baths),
+          });
     case 'kitchen':
       return req.kitchen;
     case 'parking_cars':
@@ -108,6 +115,8 @@ export function valueWords(req: HomeRequirements, field: RequirementField): stri
       return req.budget === 'unknown' ? null : req.budget;
     case 'units':
       return UNIT_WORDS[req.units];
+    case 'wishes':
+      return req.wishes.length ? req.wishes.join('; ') : null;
     default:
       return null;
   }
@@ -128,29 +137,43 @@ const LABEL: Partial<Record<RequirementField, string>> = {
   vastu_mode: C['understanding.line.vastu'],
   budget: C['understanding.line.budget'],
   units: C['understanding.line.units'],
+  wishes: C['understanding.line.wishes'],
 };
 
 /**
  * The card's lines. Always: home, plot, floors, bedrooms, bathrooms, kitchen, front, Vastu,
  * budget and units. Only when known (or asked about): the plot area, parking, extra rooms and the
- * elders' bedroom.
+ * elders' bedroom. BF-032: `all` (the editable confirm card) shows every line a person can change,
+ * so each "Not known yet" line has its "Add" button, and wishes; a flat's floors line says it is
+ * not needed.
  */
 export function understandingLines(
   req: HomeRequirements,
   pending: readonly RequirementField[] = [],
+  opts: { all?: boolean } = {},
 ): UnderstandingLine[] {
+  const all = opts.all === true;
   const fields: RequirementField[] = ['home', 'plot'];
   if (req.plot_area) fields.push('plot_area');
   fields.push('floors', 'bedrooms', 'bathrooms', 'kitchen');
-  if (req.parking_cars !== null || pending.includes('parking_cars')) fields.push('parking_cars');
+  if (all || req.parking_cars !== null || pending.includes('parking_cars'))
+    fields.push('parking_cars');
   fields.push('facing');
-  if (req.extras.length) fields.push('extras');
-  if (req.elder_bedroom_ground !== null) fields.push('elder_bedroom_ground');
+  if (all || req.extras.length) fields.push('extras');
+  if (all || req.elder_bedroom_ground !== null) fields.push('elder_bedroom_ground');
   fields.push('vastu_mode', 'budget', 'units');
+  if (all) fields.push('wishes');
   return fields.map((field) => {
     const label = LABEL[field]!;
-    const value = valueWords(req, field);
     const src = req.sources[field];
+    if (all && field === 'floors' && req.home === 'apartment')
+      return {
+        field,
+        text: `${label}: ${C['understanding.flat_floors']}`,
+        badge: src ? 'assumed' : 'unknown',
+        quote: null,
+      };
+    const value = valueWords(req, field);
     if (value === null) return { field, text: label, badge: 'unknown', quote: null };
     const said = src?.kind === 'said' || src?.kind === 'answered';
     return {
@@ -160,6 +183,38 @@ export function understandingLines(
       quote: said ? src.quote : null,
     };
   });
+}
+
+/** BF-032: the lines that have an editor ("Change" or "Add"); the type of home and area do not. */
+export const EDITABLE_FIELDS: readonly RequirementField[] = [
+  'plot',
+  'floors',
+  'bedrooms',
+  'bathrooms',
+  'kitchen',
+  'parking_cars',
+  'facing',
+  'extras',
+  'elder_bedroom_ground',
+  'vastu_mode',
+  'budget',
+  'units',
+  'wishes',
+];
+
+/** True when a line can be changed on the card (a flat's floors cannot). */
+export const isEditable = (req: HomeRequirements, field: RequirementField): boolean =>
+  EDITABLE_FIELDS.includes(field) && !(field === 'floors' && req.home === 'apartment');
+
+/** The line's name inside "Change {field}" and "Add {field}", in lower case ("plot size"). */
+export function lineName(field: RequirementField): string {
+  const name =
+    field === 'plot'
+      ? C['field.plot']
+      : field === 'facing'
+        ? C['field.facing']
+        : (LABEL[field] ?? field);
+  return name.charAt(0).toLowerCase() + name.slice(1);
 }
 
 const BADGES: LineBadge[] = ['said', 'assumed', 'unknown'];

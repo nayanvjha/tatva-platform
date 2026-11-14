@@ -8,7 +8,12 @@ import {
   type PlanConversationTurn,
   type RequirementField,
 } from '@tatva/contracts';
-import { applyRequirementPatch, PLANNED_QUESTION_TEXT, type PlannedQuestion } from '@tatva/design';
+import {
+  applyRequirementPatch,
+  briefFromRequirements,
+  PLANNED_QUESTION_TEXT,
+  type PlannedQuestion,
+} from '@tatva/design';
 import { CircleAlert, MessageCircle, X } from 'lucide-react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createAnnouncer } from '../a11y/announce';
@@ -24,9 +29,11 @@ import {
   readPending,
   replyText,
 } from './interpret';
+import type { SetRequirementCall } from './LineEditor';
 import { MessageList } from './MessageList';
 import { QuestionCard } from './QuestionCard';
 import {
+  applyEdit,
   applyNotSure,
   emptyFlow,
   flowState,
@@ -38,6 +45,7 @@ import {
 } from './requirement-flow';
 import { initialTurnState, type TurnEvent, turnReducer, type TurnState } from './turn-machine';
 import { cardAnnouncement, linesToText, understandingLines, valueWords } from './understanding';
+import { UnderstandingCard } from './UnderstandingCard';
 
 export type ConversationLayout = 'panel' | 'drawer' | 'sheet';
 export type SheetHeight = 'peek' | 'half' | 'full';
@@ -75,8 +83,12 @@ const turnId = () => {
   }
 };
 
-/** What `onConfirm` reports back: designs made, the person closed it, or it failed. */
-export type ConfirmOutcome = 'generated' | 'cancelled' | 'failed';
+/**
+ * What `onConfirm` reports back: designs made, the person closed it, or it failed. BF-032: or no
+ * layout could be offered, with the wizard's own explanation (`no_layouts`), which the
+ * conversation shows as a Tatva message while the card stays editable (requirement 9).
+ */
+export type ConfirmOutcome = 'generated' | 'cancelled' | 'failed' | { no_layouts: string };
 
 /**
  * BF-020: the conversation shell (message list, composer, live regions, turn machine). It holds
@@ -123,8 +135,8 @@ export function Conversation({
   /** BF-021: "Upload a plan I have" when the plot is not known. */
   onUpload?: () => void;
   /**
-   * BF-021 (D-BF-0211): false until BF-032, so the confirm step shows the card and the interim
-   * line instead of "Looks right, make my designs".
+   * BF-021 (D-BF-0211): false shows the card and the interim line at the confirm step. BF-032:
+   * true makes the confirm card editable line by line, with "Looks right, make my designs".
    */
   confirmGenerates?: boolean;
 }) {
@@ -438,7 +450,7 @@ export function Conversation({
   /** "Make my designs": the confirm step with the full understanding card (D-BF-0211). */
   const makeDesigns = () => {
     const req = contextRef.current.requirements;
-    const lines = understandingLines(req, flowRef.current.pending);
+    const lines = understandingLines(req, flowRef.current.pending, { all: confirmGenerates });
     const t = [
       ...turnsRef.current,
       tatvaTurn(linesToText(lines), {
@@ -461,6 +473,41 @@ export function Conversation({
         ? cardAnnouncement(lines)
         : `${cardAnnouncement(lines)} ${C['flow.confirm_interim']}`,
     );
+  };
+
+  /** Moves the machine to `confirming` the way an answer does (send, then the result). */
+  const toConfirming = () => {
+    if (machineRef.current.status === 'confirming') return;
+    if (machineRef.current.status === 'error') dispatch({ type: 'cancel' });
+    const s = dispatch({ type: 'send' });
+    if (s.status === 'reading') dispatch({ type: 'result', kind: 'requirements', seq: s.seq });
+  };
+
+  /**
+   * BF-032 (D-BF-0321, D-BF-0322): Save on one card line. The `set_requirement` call goes through
+   * `applyEdit` (the engine's `applySetRequirement`); the card turn's text follows, so a reload
+   * shows the edit. Nothing new is asked, except the facing question after a Vastu edit when it
+   * is relevant and the cap allows. Returns the inline error, or null when saved.
+   */
+  const editLine = (field: RequirementField, call: SetRequirementCall): string | null => {
+    const out = applyEdit(contextRef.current.requirements, flowRef.current, call);
+    if (out.dropped.length > 0) {
+      announcer.say(C['understanding.edit_invalid'], { assertive: true });
+      return C['understanding.edit_invalid'];
+    }
+    const at = turnsRef.current.findLastIndex((t) => t.result?.kind === 'requirements');
+    const lines = understandingLines(out.requirements, out.flow.pending, { all: true });
+    const t = turnsRef.current.map((x, i) =>
+      i === at ? { ...x, text: linesToText(lines).slice(0, PLAN_CONVERSATION_TEXT_MAX) } : x,
+    );
+    const line = lines.find((l) => l.field === field);
+    if (line) announcer.say(`${line.text}. ${C['badge.said']}.`);
+    if (out.askFacing) {
+      advance(out.requirements, { ...out.flow, open: null, confirmed: false }, t);
+      return null;
+    }
+    commit({ turns: t, requirements: out.requirements, flow: out.flow });
+    return null;
   };
 
   /** The read-only line of an answered question card. */
@@ -534,15 +581,29 @@ export function Conversation({
     if (now.seq !== seq || now.status !== 'generating') return;
     if (outcome === 'generated') dispatch({ type: 'generated', seq });
     else if (outcome === 'cancelled') dispatch({ type: 'cancel' });
-    else {
+    else if (typeof outcome === 'object') {
+      // BF-032 requirement 9: the wizard's explanation as a Tatva message; the card stays.
+      dispatch({ type: 'cancel' });
+      commit({ turns: [...turnsRef.current, sayTurn(outcome.no_layouts)] });
+      toConfirming();
+      announcer.say(outcome.no_layouts);
+    } else {
       dispatch({ type: 'fail', seq });
-      announcer.say(C['generate.error'], { assertive: true });
+      if (confirmGenerates) commit({ turns: [...turnsRef.current, sayTurn(C['generate.failed'])] });
+      announcer.say(confirmGenerates ? C['generate.failed'] : C['generate.error'], {
+        assertive: true,
+      });
     }
   };
 
   const confirm = () => {
+    // BF-032: after a closed wizard or a reload the card is still there; go back to confirming.
+    if (confirmGenerates) toConfirming();
     const s = dispatch({ type: 'confirm' });
-    if (s.status === 'generating') void generate(s.seq);
+    if (s.status === 'generating') {
+      announcer.say(C['understanding.generating']);
+      void generate(s.seq);
+    }
   };
 
   // The home ask box's words are the first sentence (BF-020 requirement 8).
@@ -601,6 +662,12 @@ export function Conversation({
   const lastQuestionAt = turns.findLastIndex(
     (t) => t.result?.kind === 'question' && t.result.slot !== undefined,
   );
+  // BF-032: the confirm card (the latest understanding card after "Make my designs") is editable.
+  const liveCardAt =
+    confirmGenerates && onConfirm && flow.confirmed && !flow.open
+      ? turns.findLastIndex((t) => t.result?.kind === 'requirements')
+      : -1;
+  const mapped = liveCardAt >= 0 ? briefFromRequirements(context.requirements) : null;
 
   const more = () => setSheet((h) => (h === 'peek' ? 'half' : 'full'));
   const less = () => setSheet((h) => (h === 'full' ? 'half' : 'peek'));
@@ -713,6 +780,23 @@ export function Conversation({
         firstOptionRef={firstOptionRef}
         disabled={busy}
         scrollKey={`${layout}-${sheet}-${status}`}
+        renderCard={(t, i) =>
+          i === liveCardAt ? (
+            <UnderstandingCard
+              lines={understandingLines(context.requirements, flow.pending, { all: true })}
+              editing={{
+                requirements: context.requirements,
+                onSave: editLine,
+                onEditing: (open) => {
+                  if (open && layout === 'sheet') setSheet('full');
+                },
+                needs: mapped && !mapped.ok ? mapped.needs : [],
+                onGo: confirm,
+                busy: busy || status === 'error',
+              }}
+            />
+          ) : undefined
+        }
         renderQuestion={(t, i) => {
           const r = t.result;
           if (r?.kind !== 'question' || !r.slot) return null;
@@ -735,7 +819,13 @@ export function Conversation({
       />
       {status === 'reading' || status === 'generating' ? (
         <div className={styles.status} role="status">
-          <span>{status === 'reading' ? C['conv.reading'] : C['generate.title']}</span>
+          <span>
+            {status === 'reading'
+              ? C['conv.reading']
+              : confirmGenerates
+                ? C['understanding.generating']
+                : C['generate.title']}
+          </span>
           <button type="button" className={`${styles.btn} ${styles.btnGhost}`} onClick={cancel}>
             {C['common.cancel']}
           </button>
@@ -771,18 +861,15 @@ export function Conversation({
           </button>
         </div>
       ) : null}
-      {status === 'confirming' && onConfirm && confirmGenerates && flow.confirmed ? (
-        <div className={styles.status}>
-          <button type="button" className={styles.btn} onClick={confirm}>
-            {C['understanding.go']}
-          </button>
-        </div>
-      ) : null}
       {status === 'error' ? (
         <div className={styles.error}>
           <p>
             <CircleAlert size={16} aria-hidden="true" />{' '}
-            {machine.errorFrom === 'generating' ? C['generate.error'] : C['conv.read_error']}
+            {machine.errorFrom === 'generating'
+              ? confirmGenerates
+                ? C['generate.failed']
+                : C['generate.error']
+              : C['conv.read_error']}
           </p>
           <div className={styles.row}>
             <button type="button" className={styles.btn} onClick={retry}>
