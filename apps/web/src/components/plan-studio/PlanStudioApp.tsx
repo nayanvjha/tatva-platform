@@ -1,6 +1,6 @@
 'use client';
 
-import type { PlanScene } from '@tatva/contracts';
+import type { PlanBrief, PlanScene } from '@tatva/contracts';
 import {
   applyPlanCommand,
   applyPlanCommands,
@@ -11,7 +11,7 @@ import {
 } from '@tatva/design';
 import { FileUp, PenLine, Sparkles, Trash2 } from 'lucide-react';
 import { useRef, useState } from 'react';
-import { BriefWizard, PlanThumb } from './BriefWizard';
+import { BriefWizard, PlanThumb, stageText, type WizardLayouts } from './BriefWizard';
 import type { ConfirmOutcome } from './conversation/Conversation';
 import { ConversationScreen } from './conversation/ConversationScreen';
 import {
@@ -21,6 +21,7 @@ import {
   newDraft,
   readDraft,
 } from './conversation/draft-store';
+import { noLayoutsText, startDesigns } from './conversation/generate-from-requirements';
 import { Editor } from './Editor';
 import { HOME_COPY, HomeAsk } from './HomeAsk';
 import { download, safeFileName } from './format';
@@ -106,6 +107,12 @@ export default function PlanStudioApp({
     draft: ConversationDraft;
     settle: (o: ConfirmOutcome) => void;
   } | null>(null);
+  // BF-032 (D-BF-0320): the brief and layouts made from the conversation's requirements, shown in
+  // the wizard's Layouts step until BF-050 brings option cards.
+  const [fromRequirements, setFromRequirements] = useState<{
+    brief: PlanBrief;
+    layouts: WizardLayouts;
+  } | null>(null);
 
   const open = (scene: PlanScene, underlayUrl: string | null = null) => {
     const id = newPlanId();
@@ -136,6 +143,7 @@ export default function PlanStudioApp({
   const closeStart = () => {
     setStart(null);
     setAskText(null);
+    setFromRequirements(null);
     const pending = confirmRef.current;
     confirmRef.current = null;
     pending?.settle('cancelled');
@@ -164,11 +172,19 @@ export default function PlanStudioApp({
           setDraftExists(false);
           setStart(null);
           setAskText(null);
+          setFromRequirements(null);
           pending.settle('generated');
           setScreen({ kind: 'editor', id, scene, underlayUrl: null });
         }}
         defaultEngine={generatorV2 ? 'v2' : 'v1'}
         initialText={askText ?? undefined}
+        {...(fromRequirements
+          ? {
+              initialBrief: fromRequirements.brief,
+              startAt: 'Layouts' as const,
+              initialLayouts: fromRequirements.layouts,
+            }
+          : {})}
       />
     </Modal>
   );
@@ -193,15 +209,40 @@ export default function PlanStudioApp({
             setScreen({ kind: 'home' });
           }}
           onUpload={() => setStart('upload')}
+          confirmGenerates
           onConfirm={(draft) =>
             new Promise<ConfirmOutcome>((settle) => {
-              confirmRef.current = { draft, settle };
-              const words = draft.conversation.turns
-                .filter((t) => t.from === 'person')
-                .map((t) => t.text.trim().replace(/[.\s]+$/, ''))
-                .join('. ');
-              setAskText(words.slice(0, 2_000) || null);
-              setStart('generate');
+              // BF-032 (D-BF-0320): the requirements become a brief and the layouts are made
+              // once through `generateHome`; the wizard opens at its Layouts step with them. A
+              // tick first, so "Making designs for your home" shows before the engine runs.
+              window.setTimeout(() => {
+                const req = draft.requirements;
+                if (!req) {
+                  settle('failed');
+                  return;
+                }
+                const stages: string[] = [];
+                let made: ReturnType<typeof startDesigns>;
+                try {
+                  made = startDesigns(req, generatorV2 ? 'v2' : 'v1', (s, v, l) =>
+                    stages.push(stageText(s, v, l)),
+                  );
+                } catch {
+                  settle('failed');
+                  return;
+                }
+                if (!made.ok) {
+                  settle('failed');
+                  return;
+                }
+                if (!made.home.ok) {
+                  settle({ no_layouts: noLayoutsText(made.home) });
+                  return;
+                }
+                confirmRef.current = { draft, settle };
+                setFromRequirements({ brief: made.brief, layouts: { home: made.home, stages } });
+                setStart('generate');
+              }, 0);
             })
           }
         />
