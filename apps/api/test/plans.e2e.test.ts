@@ -1165,6 +1165,47 @@ describe('plan-2 (DS-006)', () => {
     expect(bad.status).toBe(400);
   });
 
+  it('36. a brief with parking_cars: 1 returns options with a car porch, or a too-narrow refusal (BF-044)', async () => {
+    const ask = async (body: Record<string, unknown>) =>
+      GeneratePlanResult.parse(
+        (
+          await request(server())
+            .post(`${BASE}/generate`)
+            .set(bearer(ho.token))
+            .send(body)
+            .expect(200)
+        ).body,
+      );
+    const cases = regressionCases();
+    const wide = cases.find((c) => c.id === 'parking-1car-40x60-north')!;
+    expect(wide.brief.parking_cars).toBe(1);
+    const res = await ask({ brief: wide.brief, site: wide.site });
+    expect(res.refused).toBeNull();
+    expect(res.variants.length).toBeGreaterThanOrEqual(1);
+    for (const v of res.variants) {
+      const porch = v.scene.rooms.find((r) => r.id === 'parking');
+      expect(porch?.name).toBe('Car porch');
+      expect(
+        v.scene.openings.some(
+          (o) => o.kind === 'opening' && o.swing === 'none' && o.width_mm >= 2_750,
+        ),
+      ).toBe(true);
+    }
+    // The 15 ft frontage: too narrow, with the numbers worked out on the server.
+    const narrow = cases.find((c) => c.id === 'impossible-parking-15ft')!;
+    const no = await ask({ brief: narrow.brief, site: narrow.site });
+    expect(no.variants).toEqual([]);
+    expect(no.cannot_fit?.cause).toBe('too_narrow');
+    expect(no.cannot_fit!.numbers.bay_width_mm).toBe(2_750);
+    expect(no.refused).toMatch(/A car needs about 9 ft of width at the road side/);
+    // Attached bathrooms over the bathrooms are refused by the contract.
+    await request(server())
+      .post(`${BASE}/generate`)
+      .set(bearer(ho.token))
+      .send({ brief: { ...DEFAULT_BRIEF, bathrooms: 1, attached_baths: 2 } })
+      .expect(400);
+  });
+
   it('14. a stored row that parses as neither version is a 500 that leaks no scene content', async () => {
     const plan = PlanDetail.parse((await create(room()).expect(201)).body);
     await h.db.sql`
