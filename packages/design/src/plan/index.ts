@@ -39,6 +39,7 @@ export * from './site-checks';
 export * from './site-limits';
 export * from './hard-checks';
 export * from './cannot-fit';
+export * from './generate-home';
 export * from './site-rules';
 export * from './benchmark';
 export * from './wet';
